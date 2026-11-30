@@ -48,10 +48,13 @@ fixes. botdot updates itself from Settings → Updates.
 - **Root on the machine reaches every account**: its data, its bots and the logins they hold. The
   installer says so, and so does the sign-up page, before the passkey is made. Keep root to yourself, and don't let an account's owner be root on the machine
   unless they are its admin.
-- **The bots' computers reach the machine's network** ([ADR 034](docs/adr/034-a-bots-computer-reaches-the-local-network-and-its-own-loopback.md)):
+- **On a server install, the bots' computers reach the machine's network** ([ADR 034](docs/adr/034-a-bots-computer-reaches-the-local-network-and-its-own-loopback.md)):
   the local network, the cloud's metadata address (`169.254.169.254`) on a VPS, and mail ports 25
   and 465 anywhere. Run botdot where its network holds nothing a bot shouldn't reach, or block those
-  for the accounts' Linux users in the machine's own firewall.
+  for the accounts' Linux users in the machine's own firewall. The desktop app's botdot on a Linux
+  computer itself (`BOT_DOT_LOCAL_HOST`, ADR 170) and a managed machine (`BOT_DOT_MANAGED`, ADR 154)
+  are the exceptions: there root's firewall (`botdot-egress`, #984) refuses the accounts' Linux users
+  private and link-local addresses, the metadata address included, and ports 25 and 465.
 - A job's call (ADR 026) needs no session: the front door passes `/call/<account>/<bot>/<job>` to that
   account's botdot server, and the job's key alone lets it in, from the internet too when the front door
   is public. The front door slows down repeated wrong keys. Treat a call key like a password.

@@ -19,16 +19,16 @@ Une équipe de bots IA que tu diriges par chat, sur ton propre serveur
 ```
 botdot est l'appli Android de botdot, un logiciel open source qui te donne une équipe de bots IA que tu diriges par chat.
 
-Tu ne configures pas les bots à la main. Tu dis au Chef de cabinet ce dont tu as besoin : il crée un bot pour la mission, le fait travailler et te fait son rapport. Chaque bot a une seule mission, ses propres instructions, outils, autorisations, fichiers et planning, et une liste de ce qu'il ne fait jamais.
+Tu ne configures pas les bots à la main. Tu dis au Chef de cabinet ce dont tu as besoin : il crée un bot pour la mission, le fait travailler et te fait son rapport. Chaque bot a une seule mission, ses propres instructions, outils, autorisations, fichiers et planning, et une liste de ce qu'il ne fait jamais.
 
 Ce que tu peux faire dans l'appli
 • Discuter avec chaque bot et avec le Chef de cabinet. Partager des fichiers, des photos et du texte dans une discussion depuis n'importe quelle appli.
-• Pour toi : un script, un identifiant ou toute action risquée attend ton accord, en montrant exactement ce qui serait exécuté. Approuve ou refuse dans l'appli ou directement depuis la notification.
-• Le Tableau : des valeurs en direct que tes bots tiennent à jour, comme les e-mails non lus, ta prochaine réunion ou la température d'une pièce, avec des interrupteurs et des listes à côté.
-• Les groupes : réunis deux à six bots dans une même discussion. Écris une fois : ils répondent et se passent le travail.
-• Les projets : un objectif, une équipe de bots avec un responsable, une discussion d'équipe, des objectifs chiffrés et un calendrier de choses à faire.
-• Les pages : un bot rédige une page pour toi et la tient à jour selon un planning, avec des chiffres et des graphiques en direct.
-• L'ordinateur des bots : chaque bot qui l'utilise y a son propre écran et son navigateur, sur ton serveur ou sur un PC virtuel externe.
+• Pour toi : un script, un identifiant ou toute action risquée attend ton accord, en montrant exactement ce qui serait exécuté. Approuve ou refuse dans l'appli ou directement depuis la notification.
+• Le Tableau : des valeurs en direct que tes bots tiennent à jour, comme les e-mails non lus, ta prochaine réunion ou la température d'une pièce, avec des interrupteurs et des listes à côté.
+• Les groupes : réunis deux à six bots dans une même discussion. Écris une fois : ils répondent et se passent le travail.
+• Les projets : un objectif, une équipe de bots avec un responsable, une discussion d'équipe, des objectifs chiffrés et un calendrier de choses à faire.
+• Les pages : un bot rédige une page pour toi et la tient à jour selon un planning, avec des chiffres et des graphiques en direct.
+• L'ordinateur des bots : chaque bot qui l'utilise y a son propre écran et son navigateur, sur ton serveur ou sur un PC virtuel externe.
 • Des notifications quand un bot répond, termine ou a besoin de toi, envoyées directement par ton botdot, sans service de push intermédiaire.
 
 Il te faut un compte botdot

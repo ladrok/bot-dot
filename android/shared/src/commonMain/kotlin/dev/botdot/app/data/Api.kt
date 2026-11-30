@@ -174,7 +174,7 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
                     throw e
                 } catch (e: IOException) {
                     // The answer began and broke off: its status still says whether botdot took the request.
-                    throw ApiException(tr("Can't reach botdot. Is Tailscale on? ({why})", "why" to why(e)), res.status.value, sent = true)
+                    throw ApiException(tr("Can't reach botdot. Check the connection, or Tailscale if you use it. ({why})", "why" to why(e)), res.status.value, sent = true)
                 }
             }
         } catch (e: ApiException) {
@@ -182,7 +182,7 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {
-            throw ApiException(tr("Can't reach botdot. Is Tailscale on? ({why})", "why" to why(e)), sent = sentOf(e, went))
+            throw ApiException(tr("Can't reach botdot. Check the connection, or Tailscale if you use it. ({why})", "why" to why(e)), sent = sentOf(e, went))
         }
     }
 
@@ -874,7 +874,7 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {
-            gone(part); throw ApiException(tr("Can't reach botdot. Is Tailscale on? ({why})", "why" to why(e)))
+            gone(part); throw ApiException(tr("Can't reach botdot. Check the connection, or Tailscale if you use it. ({why})", "why" to why(e)))
         }
     }
 
@@ -939,7 +939,7 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {
-            throw ApiException(tr("Can't reach botdot. Is Tailscale on? ({why})", "why" to why(e)))
+            throw ApiException(tr("Can't reach botdot. Check the connection, or Tailscale if you use it. ({why})", "why" to why(e)))
         }
     }
 
@@ -961,7 +961,7 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {
-            throw ApiException(tr("Can't reach botdot. Is Tailscale on? ({why})", "why" to why(e)))
+            throw ApiException(tr("Can't reach botdot. Check the connection, or Tailscale if you use it. ({why})", "why" to why(e)))
         }
     }
 

@@ -75,7 +75,7 @@ test('web: the page keeps the feed\'s list of what waits, from its first message
   say('hello', { lastEventId: 9 });
   assert.equal(state.approvals, null, 'a server that lists nothing');
   // The refresh that follows an `approvals` event draws it: the page already listens to it for that.
-  assert.match(app, /\['run_started', 'run_finished', 'run_waits', 'bot_message', 'waiting', 'chief_reply', 'chief_suggestion', 'approvals', 'asks', 'bots', 'reset'\]\.forEach\(\(t\) => es\.addEventListener\(t, soon\)\);/);
+  assert.match(app, /\['run_started', 'run_finished', 'run_waits', 'bot_message', 'waiting', 'chief_reply', 'chief_edited', 'chief_suggestion', 'approvals', 'asks', 'bots', 'reset'\]\.forEach\(\(t\) => es\.addEventListener\(t, soon\)\);/);
 });
 
 test('web: after a yes whose answer has `carriesOn`, the faded card says the label, " · " and who carries on', async () => {

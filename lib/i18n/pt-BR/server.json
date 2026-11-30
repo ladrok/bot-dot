@@ -623,5 +623,9 @@
   "Asking to add an MCP server": "Pedindo para adicionar um servidor MCP",
   "Using one of your MCP servers": "Usando um dos seus servidores MCP",
   "used one of the owner's MCP servers": "usou um dos servidores MCP do dono",
-  "Source": "Origem"
+  "Source": "Origem",
+  "Moving to the new version.": "Passando para a nova versão.",
+  "Your account is on the new version of botdot": "Sua conta está na nova versão do botdot",
+  "Your account is on the new version of botdot.": "Sua conta está na nova versão do botdot.",
+  "The move is done.": "A mudança foi concluída."
 }

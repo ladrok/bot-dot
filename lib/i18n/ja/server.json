@@ -619,5 +619,9 @@
   "Asking to add an MCP server": "MCPサーバーの追加を求めています",
   "Using one of your MCP servers": "あなたのMCPサーバーを使用中",
   "used one of the owner's MCP servers": "オーナーのMCPサーバーを使いました",
-  "Source": "取得元"
+  "Source": "取得元",
+  "Moving to the new version.": "新しいバージョンに移行中です。",
+  "Your account is on the new version of botdot": "アカウントはbotdotの新しいバージョンになりました",
+  "Your account is on the new version of botdot.": "アカウントはbotdotの新しいバージョンになりました。",
+  "The move is done.": "移行は完了しました。"
 }

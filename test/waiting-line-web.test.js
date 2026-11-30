@@ -111,7 +111,7 @@ test('web: only "ok" on the chat\'s own running run holds the line', () => {
   // The page reads the field with the runs, on every refresh. The feed's `run_waits` (docs/api.md, "An action in a
   // connected app") brings one when a run begins to wait and when it stops, and so does an ask that comes or goes.
   assert.match(app, /const \[bots, runs, activity, chief, cfg\] = await Promise\.all\(\[api\('\/bots'\), api\('\/runs\?limit=200'\)/);
-  assert.match(app, /\['run_started', 'run_finished', 'run_waits', 'bot_message', 'waiting', 'chief_reply', 'chief_suggestion', 'approvals', 'asks', 'bots', 'reset'\]\.forEach\(\(t\) => es\.addEventListener\(t, soon\)\);/);
+  assert.match(app, /\['run_started', 'run_finished', 'run_waits', 'bot_message', 'waiting', 'chief_reply', 'chief_edited', 'chief_suggestion', 'approvals', 'asks', 'bots', 'reset'\]\.forEach\(\(t\) => es\.addEventListener\(t, soon\)\);/);
   assert.match(cut('function renderBotChat(root', '// Rejects when the task did not go'), /placeStatusLines\(\);\n\}/, 'a bot\'s chat places its line each time it is drawn');
 });
 

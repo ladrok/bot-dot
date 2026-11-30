@@ -623,5 +623,9 @@
   "used one of the owner's MCP servers": "usó uno de los servidores MCP del dueño",
   "This is too long to show in full, so it can't be approved. Decline it.": "Es demasiado largo para mostrarlo entero, así que no se puede aprobar. Recházalo.",
   "This job no longer exists.": "Esta tarea ya no existe.",
-  "Source": "Origen"
+  "Source": "Origen",
+  "Moving to the new version.": "Pasando a la versión nueva.",
+  "Your account is on the new version of botdot": "Tu cuenta está en la versión nueva de botdot",
+  "Your account is on the new version of botdot.": "Tu cuenta está en la versión nueva de botdot.",
+  "The move is done.": "El cambio está hecho."
 }

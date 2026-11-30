@@ -683,5 +683,9 @@
   "Using one of your MCP servers": "Nutzt einen deiner MCP-Server",
   "used one of the owner's MCP servers": "hat einen MCP-Server des Besitzers genutzt",
   "This is too long to show in full, so it can't be approved. Decline it.": "Das ist zu lang, um es ganz zu zeigen, daher kann es nicht genehmigt werden. Lehne es ab.",
-  "This job no longer exists.": "Diesen Job gibt es nicht mehr."
+  "This job no longer exists.": "Diesen Job gibt es nicht mehr.",
+  "Moving to the new version.": "Wechsel auf die neue Version.",
+  "Your account is on the new version of botdot": "Dein Konto ist auf der neuen Version von botdot",
+  "Your account is on the new version of botdot.": "Dein Konto ist auf der neuen Version von botdot.",
+  "The move is done.": "Der Wechsel ist geschafft."
 }

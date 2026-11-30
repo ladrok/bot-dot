@@ -243,7 +243,7 @@ class ChiefChatModel(private val app: BotDotApp, start: String) : ViewModel() {
                     // What waits in this chat changed: the event carries the list as it stands now.
                     ev.type == "queued" -> Queued.event(ev)?.let { (c, list) -> chat?.takeIf { c == "chief:${it.id}" }?.let { chat = it.copy(queuedValue = list); kick(whole = false) } }
                     ev.type.startsWith("chief_") || ev.type == "plan_closed" ->
-                        if (chatId != null && ev.data.str("chatId") == chatId) kick(whole = ev.type == "chief_suggestion" || ev.type == "plan_closed")
+                        if (chatId != null && ev.data.str("chatId") == chatId) kick(whole = ev.type == "chief_suggestion" || ev.type == "plan_closed" || ev.type == "chief_edited")
                 }
             }
         }

@@ -90,3 +90,15 @@ test('web: the card is drawn in the Chief chat in place of the text, wired, and 
   assert.match(app, /\.vu-card/);
   assert.ok(index.indexOf('<script src="/blocks.js"></script>') < index.indexOf('<script src="/version-update.js"></script>'));
 });
+
+// The note follows the account's update (#1804): botdot edits the message in place and says `chief_edited`, and the page
+// reads the chat again when it is on screen (after the reply that is still coming), and the list through its refresh.
+test('web: a note edited in place is read again: the chat on screen at once, behind a reply that is coming, and the list', () => {
+  const feed = read('feed.js');
+  assert.match(feed, /\['run_started'[^\]]*'chief_edited'[^\]]*\]\.forEach\(\(t\) => es\.addEventListener\(t, soon\)\)/, "the list's line (the head) follows");
+  const at = feed.indexOf("es.addEventListener('chief_edited'");
+  assert.ok(at > 0, 'a listener of its own');
+  const handler = feed.slice(at, feed.indexOf('\n  });', at));
+  assert.match(handler, /state\.view !== 'chief' \|\| d\.chatId !== state\.chatId\) return/, 'only the chat that is open');
+  assert.match(handler, /if \(state\.chatStream\) state\.chatReload = true;\s+else showChat\(d\.chatId\)/);
+});

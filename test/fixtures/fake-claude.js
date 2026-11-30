@@ -269,15 +269,15 @@ const finish = () => {
     // While $FAKE_OUT/background exists, it leaves a command running (Bash run_in_background), as Claude Code 2.1.310+
     // does when told not to sleep (#641): a first result that only says it waits, then, once the task is told as ended
     // ($FAKE_OUT/background-ms.txt ms later, default 300), a second turn whose result is the reply.
-    // While $FAKE_OUT/subagent.json exists, it starts a background subagent as Claude Code 2.1.332 reports one (#1802): the
+    // While $FAKE_OUT/helper.json exists, it starts a background helper as Claude Code 2.1.332 reports one (#1802): the
     // Agent call, system/task_started, a first result that only says it waits, then task_updated lines, task_notification
     // and a second result with the reply. Its fields: ms (how long the task runs, default 300), every (ms between
     // task_updated lines, none by default), status (of the notification, default "completed"), tool (false: no Agent call
     // before task_started, as for a kind of task botdot does not know by its tool name), notified (false: no
     // task_notification at all).
-    if (has('subagent.json') && !end.waited) {
+    if (has('helper.json') && !end.waited) {
       end.waited = true;
-      const o = JSON.parse(fs.readFileSync(path.join(OUT, 'subagent.json'), 'utf8'));
+      const o = JSON.parse(fs.readFileSync(path.join(OUT, 'helper.json'), 'utf8'));
       const line = (ev) => console.log(JSON.stringify({ session_id: SID, ...ev }));
       if (o.tool !== false) line({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'toolu_ag1', name: 'Agent', input: { description: 'review', prompt: 'review it', run_in_background: true } }] } });
       line({ type: 'system', subtype: 'task_started', task_id: 'a1b2c3', tool_use_id: 'toolu_ag1', task_type: 'local_agent', description: 'review' });

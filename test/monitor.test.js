@@ -82,26 +82,26 @@ test('a run that wrote its reply and left a command running ends with that reply
   } finally { await quiet.stop(); }
 });
 
-// A background subagent (#1802): Claude Code 2.1.332 reports each task it starts, whatever its kind: the Agent call,
+// A background helper (#1802): Claude Code 2.1.332 reports each task it starts, whatever its kind: the Agent call,
 // system/task_started with the task's id, a first result that only says what it waits for, task_updated while it works,
 // task_notification when it ends (completed, failed or killed) and a second result with the reply. The first result
-// must not end the run: botdot ends Claude Code 5 s after it, and the subagents with it.
-const subagent = (srv, spec) => fs.writeFileSync(path.join(srv.out, 'subagent.json'), JSON.stringify(spec));
-const noSubagent = (srv) => { fs.rmSync(path.join(srv.out, 'subagent.json'), { force: true }); fs.rmSync(path.join(srv.out, 'result.txt'), { force: true }); };
-async function subagentRun(server, spec, name) {
+// must not end the run: botdot ends Claude Code 5 s after it, and the helpers with it.
+const helper = (srv, spec) => fs.writeFileSync(path.join(srv.out, 'helper.json'), JSON.stringify(spec));
+const noHelper = (srv) => { fs.rmSync(path.join(srv.out, 'helper.json'), { force: true }); fs.rmSync(path.join(srv.out, 'result.txt'), { force: true }); };
+async function helperRun(server, spec, name) {
   const bot = await makeBot(server, { name, allowedTools: ['Read'] });
-  subagent(server, spec);
+  helper(server, spec);
   fs.writeFileSync(path.join(server.out, 'result.txt'), 'Merged: no blockers.');
   try {
     const r = await server.api(`/bots/${bot.id}/run`, { method: 'POST', body: { prompt: 'Have it reviewed' } });
     return await server.finished(r.data.id);
-  } finally { noSubagent(server); }
+  } finally { noHelper(server); }
 }
 
-test('a background subagent keeps the run going to the reply it brings, past the first result and the 5 s that follow it', async () => {
+test('a background helper keeps the run going to the reply it brings, past the first result and the 5 s that follow it', async () => {
   const slow = await startServer({ env: { BOT_DOT_KILL_AFTER_MS: '200' } });
   try {
-    const meta = await subagentRun(slow, { ms: 1200 }, 'Auditor');
+    const meta = await helperRun(slow, { ms: 1200 }, 'Auditor');
     assert.equal(meta.status, 'success', meta.error);
     assert.equal(meta.result, 'Merged: no blockers.');
     assert.equal(meta.backgroundStopped, undefined);
@@ -109,8 +109,8 @@ test('a background subagent keeps the run going to the reply it brings, past the
 });
 
 for (const status of ['failed', 'killed']) {
-  test(`a background subagent that ${status} lets the run end with the reply after it`, async () => {
-    const meta = await subagentRun(srv, { ms: 300, status }, `Auditor ${status}`);
+  test(`a background helper that ${status} lets the run end with the reply after it`, async () => {
+    const meta = await helperRun(srv, { ms: 300, status }, `Auditor ${status}`);
     assert.equal(meta.status, 'success', meta.error);
     assert.equal(meta.result, 'Merged: no blockers.');
   });
@@ -119,7 +119,7 @@ for (const status of ['failed', 'killed']) {
 test('a task of a kind botdot does not know by its tool name is counted by its task_started too', async () => {
   const slow = await startServer({ env: { BOT_DOT_KILL_AFTER_MS: '200' } });
   try {
-    const meta = await subagentRun(slow, { ms: 1200, tool: false }, 'Workflow Runner');
+    const meta = await helperRun(slow, { ms: 1200, tool: false }, 'Workflow Runner');
     assert.equal(meta.status, 'success', meta.error);
     assert.equal(meta.result, 'Merged: no blockers.');
   } finally { await slow.stop(); }
@@ -129,12 +129,12 @@ test('a task that reports as it works is not cut by the idle stop, and one that 
   const quiet = await startServer({ env: { BOT_DOT_RUN_IDLE_MS: '1000', BOT_DOT_KILL_AFTER_MS: '200' } });
   try {
     // 3.5 s of work in a run whose idle limit is 1 s: each task_updated line starts the 1 s again.
-    const worked = await subagentRun(quiet, { ms: 3500, every: 300 }, 'Long Auditor');
+    const worked = await helperRun(quiet, { ms: 3500, every: 300 }, 'Long Auditor');
     assert.equal(worked.status, 'success', worked.error);
     assert.equal(worked.result, 'Merged: no blockers.');
     assert.equal(worked.backgroundStopped, undefined);
     // The same task with nothing said for 3.5 s is silent for longer than the limit.
-    const silent = await subagentRun(quiet, { ms: 3500 }, 'Quiet Auditor');
+    const silent = await helperRun(quiet, { ms: 3500 }, 'Quiet Auditor');
     assert.equal(silent.status, 'success', silent.error);
     assert.equal(silent.backgroundStopped, 'idle');
     assert.match(silent.result, /^Four reviewers are auditing it/);

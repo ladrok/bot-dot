@@ -24,12 +24,13 @@ function setup(t, { lang = 'en' } = {}) {
   const posted = [];
   const edits = [];
   const gone = { chat: false };
+  const run = { revision: 'abc1234def5678' }; // what the server runs: the full revision of the version said
   let at = NOON;
   const asks = asksLib.create(dataDir);
-  const make = () => offerLib.create({ dataDir, asks, post: (m) => { posted.push(m); return 'chat-1'; }, edit: (chatId, key, patch) => { if (gone.chat) return false; edits.push({ chatId, key, ...patch }); return true; }, quietHours: () => QUIET, language: () => lang, now: () => at });
+  const make = () => offerLib.create({ dataDir, asks, post: (m) => { posted.push(m); return 'chat-1'; }, running: async () => run.revision, edit: (chatId, key, patch) => { if (gone.chat) return false; edits.push({ chatId, key, ...patch }); return true; }, quietHours: () => QUIET, language: () => lang, now: () => at });
   const cards = () => asks.list().filter((a) => a.kind === 'update');
   const view = (a = cards()[0]) => asksLib.proposalView(a, undefined, { lang, now: at });
-  return { offer: make(), again: make, asks, posted, edits, gone, dataDir, cards, view, set: (ms) => { at = ms; } };
+  return { offer: make(), again: make, asks, posted, edits, gone, run, dataDir, cards, view, set: (ms) => { at = ms; } };
 }
 
 test('a version that waits is one card with Now and Tonight, whose first is its act', (t) => {
@@ -270,7 +271,7 @@ test('the deadline passing changes the words: as soon as the bots are idle', (t)
   assert.equal(s.edits[0].versionUpdate.body, 'Your account moves to it as soon as your bots are idle.');
 });
 
-test('while the account moves the note says it restarts the bots, and once moved that it is on the new version', (t) => {
+test('while the account moves the note says it restarts the bots, and once moved that it is on the new version', async (t) => {
   const s = setup(t);
   s.offer.tell(ready());
   const card = s.cards()[0].id;
@@ -280,7 +281,7 @@ test('while the account moves the note says it restarts the bots, and once moved
   assert.equal(moving.versionUpdate.body, 'Your bots restart in a minute or two.');
   assert.equal(moving.text, "Moving to the new version. Your bots restart in a minute or two.\n\nWhat's new:\n- Updates wait for idle\n- Hats for every bot", 'the titles it was said with stay, whatever the move tells');
   assert.equal(moving.versionUpdate.cardId, card, 'the card still waits, moving');
-  s.offer.tell({ state: 'none' });
+  await s.offer.tell({ state: 'none' });
   assert.deepEqual(s.cards(), []);
   const moved = s.edits.at(-1);
   assert.deepEqual(moved.versionUpdate, {
@@ -290,38 +291,60 @@ test('while the account moves the note says it restarts the bots, and once moved
   assert.equal('cardId' in moved.versionUpdate, false, 'no Open card button: the card is gone');
   assert.equal(moved.text, "Your account is on the new version of botdot. The move is done.\n\nWhat's new:\n- Updates wait for idle\n- Hats for every bot");
   const n = s.edits.length;
-  s.offer.tell({ state: 'none' }); // told again: nothing more to say
+  await s.offer.tell({ state: 'none' }); // told again: nothing more to say
   assert.equal(s.edits.length, n);
   assert.equal(s.posted.length, 1);
 });
 
-test('the note says the latest in the owner\'s language, and keeps following after a restart', (t) => {
+test('the note says the latest in the owner\'s language, and keeps following after a restart', async (t) => {
   const s = setup(t, { lang: 'pl' });
   s.offer.tell(ready());
   const again = s.again(); // the server restarted: what was said is in its file
   again.tell({ state: 'moving', version: 'abc1234', deadline: DEADLINE });
   assert.equal(s.edits.length, 1);
   assert.equal(s.edits[0].versionUpdate.head, 'Przechodzę na nową wersję');
-  s.again().tell({ state: 'none' });
+  await s.again().tell({ state: 'none' });
   assert.equal(s.edits.at(-1).versionUpdate.head, 'Twoje konto jest na nowej wersji botdot');
   assert.equal(s.edits.at(-1).versionUpdate.body, 'Przejście zakończone.');
   assert.equal(s.posted.length, 1, 'nothing is said twice');
 });
 
-test('a version that moved while its note was held through quiet hours is not said, and no note changes', (t) => {
+test('none after a switch that failed or was kept does not say the account moved: it runs the old version', async (t) => {
+  const s = setup(t);
+  s.run.revision = '0123456aaaa'; // the old version
+  s.offer.tell(ready());
+  s.offer.tell({ state: 'moving', version: 'abc1234', deadline: DEADLINE });
+  await s.offer.tell({ state: 'none' });
+  assert.equal(s.edits.at(-1).versionUpdate.head, 'Moving to the new version', 'nothing said of a move that did not happen');
+  assert.equal(s.edits.length, 1);
+  s.set(NOON + 11 * 60_000); // asked again later: now it does run the new one
+  s.run.revision = 'abc1234def5678';
+  await s.offer.tell({ state: 'none' });
+  assert.equal(s.edits.at(-1).versionUpdate.head, 'Your account is on the new version of botdot');
+});
+
+test('a server that cannot tell what it runs does not say the account moved', async (t) => {
+  const s = setup(t);
+  s.run.revision = null;
+  s.offer.tell(ready());
+  await s.offer.tell({ state: 'none' });
+  assert.deepEqual(s.edits, []);
+});
+
+test('a version that moved while its note was held through quiet hours is not said, and no note changes', async (t) => {
   const s = setup(t);
   s.set(NIGHT);
   s.offer.tell(ready());
   assert.deepEqual(s.posted, []);
   s.offer.tell({ state: 'moving', version: 'abc1234', deadline: DEADLINE });
-  s.offer.tell({ state: 'none' });
+  await s.offer.tell({ state: 'none' });
   s.set(NIGHT + 10 * HOUR);
   s.offer.check();
   assert.deepEqual(s.posted, []);
   assert.deepEqual(s.edits, []);
 });
 
-test('a held note is said with where the update stands when it is finally posted', (t) => {
+test('a held note is said with where the update stands when it is finally posted', async (t) => {
   const s = setup(t);
   s.set(NIGHT);
   s.offer.tell(ready({ when: 'manual' }));
@@ -334,22 +357,23 @@ test('a held note is said with where the update stands when it is finally posted
   assert.deepEqual(s.edits, [], 'it was said as it stands: nothing to edit');
 });
 
-test('a note that is gone (its chat was deleted) is let go, and a newer version has a note of its own', (t) => {
+test('a note that is gone (its chat was deleted) is let go, and a newer version has a note of its own', async (t) => {
   const s = setup(t);
   s.offer.tell(ready());
   s.gone.chat = true;
   s.offer.tell({ state: 'moving', version: 'abc1234', deadline: DEADLINE });
   assert.deepEqual(s.edits, []);
   s.gone.chat = false;
-  s.offer.tell({ state: 'none' });
+  await s.offer.tell({ state: 'none' });
   assert.deepEqual(s.edits, [], 'it is not looked for again');
   s.offer.tell(ready({ version: 'def5678' }));
   assert.equal(s.posted.length, 2);
-  s.offer.tell({ state: 'none' });
+  s.run.revision = 'def5678aaaa';
+  await s.offer.tell({ state: 'none' });
   assert.equal(s.edits.at(-1).key, 'def5678');
 });
 
-test('an offer for another version does not change the note of the one said', (t) => {
+test('an offer for another version does not change the note of the one said', async (t) => {
   const s = setup(t);
   s.offer.tell(ready());
   s.offer.tell(ready({ version: 'def5678', when: 'ready' }));

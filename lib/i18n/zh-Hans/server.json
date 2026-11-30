@@ -619,5 +619,9 @@
   "used one of the owner's MCP servers": "使用了主人的一个 MCP 服务器",
   "This is too long to show in full, so it can't be approved. Decline it.": "内容太长，无法完整显示，所以不能批准。请拒绝。",
   "This job no longer exists.": "这个任务已经不存在了。",
-  "Source": "来源"
+  "Source": "来源",
+  "Moving to the new version.": "正在切换到新版本。",
+  "Your account is on the new version of botdot": "你的账号已在 botdot 新版本上",
+  "Your account is on the new version of botdot.": "你的账号已在 botdot 新版本上。",
+  "The move is done.": "切换已完成。"
 }

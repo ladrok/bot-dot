@@ -222,7 +222,7 @@ connectorApprovals.start(); // no run of before the start waits for an answer an
 irreversibleSteps.start();
 const backups = require('./lib/backup').create({ dataDir: B.DATA_DIR, memory: B.memory, revision: process.env.BOT_DOT_REVISION, account: ACCOUNT || null, audit, computer: B.computers });
 // A backup that stops working is said by the Chief, once and not at night (#1017).
-const updateOffer = require('./lib/update-offer').create({ dataDir: B.DATA_DIR, asks, post: (m) => chief.post(m), quietHours: () => B.settings.get().quietHours, language: () => B.settings.get().language }); // a new version that waits, said in the Chief's chat (#1690, ADR 271)
+const updateOffer = require('./lib/update-offer').create({ dataDir: B.DATA_DIR, asks, post: (m) => chief.post(m), edit: (chatId, key, patch) => chief.editNote(chatId, key, patch), quietHours: () => B.settings.get().quietHours, language: () => B.settings.get().language }); // a new version that waits, said in the Chief's chat (#1690, ADR 271)
 const backupAlert = require('./lib/backup-alert').create({ dataDir: B.DATA_DIR, post: (text) => chief.post(text), quietHours: () => B.settings.get().quietHours });
 // Tools installed on the botdot server for one bot, on the owner's OK (ADR 007).
 // A bot's ask for a connected app: its card, and a line in the Chief's chat (ADR 168).

@@ -619,5 +619,9 @@
   "Asking to add an MCP server": "Meminta izin menambah server MCP",
   "Using one of your MCP servers": "Memakai salah satu server MCP-mu",
   "used one of the owner's MCP servers": "memakai salah satu server MCP milik pemilik",
-  "Source": "Asal"
+  "Source": "Asal",
+  "Moving to the new version.": "Pindah ke versi baru.",
+  "Your account is on the new version of botdot": "Akunmu sudah memakai versi baru botdot",
+  "Your account is on the new version of botdot.": "Akunmu sudah memakai versi baru botdot.",
+  "The move is done.": "Pindahnya sudah selesai."
 }

@@ -623,5 +623,9 @@
   "used one of the owner's MCP servers": "использовал один из MCP-серверов владельца",
   "This is too long to show in full, so it can't be approved. Decline it.": "Это слишком длинно, чтобы показать целиком, поэтому одобрить это нельзя. Отклоните.",
   "This job no longer exists.": "Этого задания больше нет.",
-  "Source": "Источник"
+  "Source": "Источник",
+  "Moving to the new version.": "Переход на новую версию.",
+  "Your account is on the new version of botdot": "Аккаунт теперь на новой версии botdot",
+  "Your account is on the new version of botdot.": "Аккаунт теперь на новой версии botdot.",
+  "The move is done.": "Переход завершён."
 }

@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const passkey = require('./fixtures/soft-passkey');
 const { startFrontDoor } = require('./front-door-helpers');
-const { startServer, waitFor } = require('./helpers');
+const { startServer, waitFor, feed } = require('./helpers');
 
 const ROOM = { 'x-botdot-room': '1' };
 const offer = (over = {}) => ({ state: 'ready', version: 'abc1234', from: '0123456', when: 'manual', plan: null, deadline: '2999-01-01T10:00:00.000Z', notes: [{ title: 'Updates wait for idle' }], busy: true, ...over });
@@ -98,4 +98,47 @@ test('moving says it on the card, and none takes it away', async () => {
   assert.deepEqual(moving.acts, []);
   await srv.api('/update/offer', { method: 'POST', headers: ROOM, body: { state: 'none' } });
   assert.deepEqual(await cards(), []);
+});
+
+// The note follows the update (#1804): one message, edited in place, and `chief_edited` so open apps read the chat again.
+test('the note in the chat follows the update: Tonight, moving, moved, and the list line follows its head', async (t) => {
+  const events = await feed(srv);
+  t.after(() => events.close());
+  await events.wait('hello');
+  await srv.api('/update/offer', { method: 'POST', headers: ROOM, body: offer({ version: 'fed9876', deadline: '2999-01-01T10:00:00.000Z' }) });
+  const said = () => waitFor(async () => { const all = []; for (const c of (await srv.api('/chief')).data.chats || []) for (const [index, m] of ((await srv.api(`/chief/chats/${c.id}`)).data.messages || []).entries()) if (m.versionUpdate?.version === 'fed9876') all.push({ ...m, chatId: c.id, index }); return all.length ? all : null; }, { what: 'the note of fed9876' });
+  const [first] = await said();
+  assert.match(first.versionUpdate.body, /when you say, or by itself on/);
+  let seen = 0;
+  const next = async (state, check) => {
+    const heard = events.wait('chief_edited', (d) => d.chatId === first.chatId);
+    await srv.api('/update/offer', { method: 'POST', headers: ROOM, body: state });
+    const d = (await heard).data;
+    assert.equal(d.chat, `chief:${first.chatId}`);
+    assert.equal(d.index, first.index);
+    const all = await said();
+    assert.equal(all.length, 1, 'one note, edited in place');
+    assert.equal(all[0].at, first.at, 'its time is kept');
+    assert.equal(all[0].notice, true);
+    check(all[0]);
+    seen += 1;
+  };
+  await next(offer({ version: 'fed9876', plan: 'night' }), (m) => {
+    assert.equal(m.versionUpdate.body, 'Your account moves to it tonight, when your bots are idle.');
+    assert.equal(m.text.split('\n')[0], 'A new version of botdot is ready. Your account moves to it tonight, when your bots are idle.');
+    assert.match(m.text, /- Updates wait for idle/);
+  });
+  await next({ state: 'moving', version: 'fed9876' }, (m) => {
+    assert.equal(m.versionUpdate.head, 'Moving to the new version');
+    assert.equal(m.versionUpdate.body, 'Your bots restart in a minute or two.');
+    assert.equal(m.text.split('\n')[0], 'Moving to the new version. Your bots restart in a minute or two.');
+  });
+  assert.ok((await srv.api('/chief')).data.chats.some((c) => c.preview === 'Moving to the new version'), "the list's line follows the head");
+  await next({ state: 'none' }, (m) => {
+    assert.deepEqual(m.versionUpdate, { head: 'Your account is on the new version of botdot', version: 'fed9876', body: 'The move is done.', heading: "What's new", notes: [{ title: 'Updates wait for idle' }] });
+    assert.equal(m.text.split('\n')[0], 'Your account is on the new version of botdot. The move is done.');
+    assert.match(m.text, /What's new:\n- Updates wait for idle/);
+  });
+  assert.ok((await srv.api('/chief')).data.chats.some((c) => c.preview === 'Your account is on the new version of botdot'));
+  assert.equal(seen, 3);
 });

@@ -661,5 +661,9 @@
   "Start its screen": "Ekranını aç",
   "Copy its files": "Dosyalarını kopyala",
   "Erase it": "Sil",
-  "Source": "Kaynak"
+  "Source": "Kaynak",
+  "Moving to the new version.": "Yeni sürüme geçiliyor.",
+  "Your account is on the new version of botdot": "Hesabın botdot'un yeni sürümünde",
+  "Your account is on the new version of botdot.": "Hesabın botdot'un yeni sürümünde.",
+  "The move is done.": "Geçiş tamam."
 }

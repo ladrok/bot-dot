@@ -269,6 +269,27 @@ const finish = () => {
     // While $FAKE_OUT/background exists, it leaves a command running (Bash run_in_background), as Claude Code 2.1.310+
     // does when told not to sleep (#641): a first result that only says it waits, then, once the task is told as ended
     // ($FAKE_OUT/background-ms.txt ms later, default 300), a second turn whose result is the reply.
+    // While $FAKE_OUT/helper.json exists, it starts a background helper as Claude Code 2.1.332 reports one (#1802): the
+    // Agent call, system/task_started, a first result that only says it waits, then task_updated lines, task_notification
+    // and a second result with the reply. Its fields: ms (how long the task runs, default 300), every (ms between
+    // task_updated lines, none by default), status (of the notification, default "completed"), tool (false: no Agent call
+    // before task_started, as for a kind of task botdot does not know by its tool name), notified (false: no
+    // task_notification at all).
+    if (has('helper.json') && !end.waited) {
+      end.waited = true;
+      const o = JSON.parse(fs.readFileSync(path.join(OUT, 'helper.json'), 'utf8'));
+      const line = (ev) => console.log(JSON.stringify({ session_id: SID, ...ev }));
+      if (o.tool !== false) line({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'toolu_ag1', name: 'Agent', input: { description: 'review', prompt: 'review it', run_in_background: true } }] } });
+      line({ type: 'system', subtype: 'task_started', task_id: 'a1b2c3', tool_use_id: 'toolu_ag1', task_type: 'local_agent', description: 'review' });
+      line({ type: 'result', subtype: 'success', is_error: false, result: 'Four reviewers are auditing it; I will merge their findings.', total_cost_usd: 0.01, usage: USAGE, num_turns: 1, duration_ms: 5 });
+      if (o.every) setInterval(() => line({ type: 'system', subtype: 'task_updated', task_id: 'a1b2c3', patch: { status: 'running' } }), o.every).unref();
+      setTimeout(() => {
+        line({ type: 'system', subtype: 'task_updated', task_id: 'a1b2c3', patch: { status: o.status || 'completed' } });
+        if (o.notified !== false) line({ type: 'system', subtype: 'task_notification', task_id: 'a1b2c3', tool_use_id: 'toolu_ag1', status: o.status || 'completed', summary: 'review' });
+        end();
+      }, o.ms || 300);
+      return;
+    }
     if (has('background') && !end.waited) {
       end.waited = true;
       console.log(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'bg1', name: 'Bash', input: { command: 'until test -e ready; do sleep 2; done', run_in_background: true } }] } }));

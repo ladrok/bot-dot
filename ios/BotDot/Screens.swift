@@ -43,7 +43,7 @@ struct AddressView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("botdot").font(.largeTitle.bold())
-            Text(tr("Your botdot's address, the one you open in the browser. The phone reaches it through Tailscale, so keep Tailscale on."))
+            Text(tr("Your botdot's address, the one you open in the browser. On a tailnet, keep Tailscale on in the phone."))
                 .foregroundStyle(.secondary)
             TextField("my-vm.my-tailnet.ts.net", text: $typed)
                 .textContentType(.URL)

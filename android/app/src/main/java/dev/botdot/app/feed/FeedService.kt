@@ -70,7 +70,7 @@ class FeedService : Service() {
                 when (st) {
                     Feed.State.Connected -> line
                     Feed.State.Connecting -> Status(tr("Connecting…"))
-                    Feed.State.Retrying -> Status(tr("Can't reach botdot. Is Tailscale on? Trying again…"))
+                    Feed.State.Retrying -> Status(tr("Can't reach botdot. Check the connection, or Tailscale if you use it. Trying again…"))
                     Feed.State.Off -> Status(tr("Not connected"))
                 }
             }.distinctUntilChanged().collect { line ->

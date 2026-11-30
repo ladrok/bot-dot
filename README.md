@@ -13,7 +13,7 @@
 
 A messenger-style app for a team of **bots**. Each bot is a Claude Code agent with one job, its own tools, permissions, workspace and schedule. You tell the **Chief of Staff** what you need in a chat, and it makes the bots, runs them and reports back. Anything risky waits for your OK.
 
-It runs on your own Linux server, each account walled off under rootless Docker and gVisor, with the official Claude Code CLI signed in to your own Claude subscription or API key. No telemetry. You use it in the browser, in the [Android app](#android) or in the [desktop app](#desktop-app) for Windows, Mac and Linux. Rather not run a server? We host it for you for €29 a month at [botdot.app](https://botdot.app) ([FAQ](docs/FAQ.md#is-it-a-hosted-service)).
+It runs on your own Linux server, each account walled off under rootless Docker and gVisor, with the official Claude Code CLI signed in to your own Claude subscription or API key. No telemetry. You use it in the browser, in the [Android app](#android) or in the [desktop app](#desktop-app) for Windows, Mac and Linux. botdot is free and open source, and there is no hosted version yet: you run it on a server of your own ([FAQ](docs/FAQ.md#is-it-a-hosted-service)).
 
 ## Install
 

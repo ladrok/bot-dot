@@ -8,13 +8,13 @@ Paste each block into Play Console → Grow users → Store presence → Main st
 botdot
 ```
 
-## Short description (80): 43
+## Short description (80): 29
 
 ```
-用聊天指挥的一支 AI 机器人团队，运行在你自己的服务器上，或交给 botdot 托管
+用聊天指挥的一支 AI 机器人团队，运行在你自己的服务器上
 ```
 
-## Full description (4000): 895
+## Full description (4000): 875
 
 ```
 这是 botdot 的 Android 应用。botdot 是开源软件，给你一支用聊天指挥的 AI 机器人团队。
@@ -32,7 +32,7 @@ botdot
 • 机器人回复、完成或需要你时会发通知，直接从你的 botdot 发出，中间没有推送服务。
 
 你需要一个 botdot 账号
-应用会连接到 botdot 服务器，没有服务器就什么都不显示。用一条命令把 botdot 安装到你自己的 Linux 服务器或虚拟机上（开源，MIT 许可证：github.com/ladrok/bot-dot），使用 botdot 服务器管理员给你的账号，或在 botdot.app 使用托管服务。
+应用会连接到 botdot 服务器，没有服务器就什么都不显示。用一条命令把 botdot 安装到你自己的 Linux 服务器或虚拟机上（开源，MIT 许可证：github.com/ladrok/bot-dot），或使用 botdot 服务器管理员给你的账号。
 
 你的 AI 账号
 每个机器人都运行在 Claude Code 上。每个账号用自己的 Claude 订阅或 Anthropic API 密钥登录，或使用它选择的其他模型服务商。botdot 是独立的开源项目，并非由 Anthropic 制作，也与 Anthropic 无关联。

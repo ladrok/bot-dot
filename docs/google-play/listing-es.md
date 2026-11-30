@@ -8,13 +8,13 @@ Paste each block into Play Console → Grow users → Store presence → Main st
 botdot
 ```
 
-## Short description (80): 73
+## Short description (80): 55
 
 ```
-Tu equipo de bots de IA por chat, en tu propio servidor o alojado para ti
+Tu equipo de bots de IA por chat, en tu propio servidor
 ```
 
-## Full description (4000): 2391
+## Full description (4000): 2354
 
 ```
 botdot es la app de Android de botdot, software de código abierto que te da un equipo de bots de IA que diriges por chat.
@@ -32,7 +32,7 @@ Lo que puedes hacer en la app
 • Notificaciones cuando un bot responde, termina o te necesita, enviadas directamente desde tu botdot, sin ningún servicio de notificaciones de por medio.
 
 Necesitas una cuenta de botdot
-La app se conecta a un servidor de botdot y sin él no muestra nada. Instala botdot en tu propio servidor o VM Linux con un solo comando (código abierto, licencia MIT: github.com/ladrok/bot-dot), usa una cuenta que te dé el administrador de un servidor de botdot, o deja que te lo alojen en botdot.app.
+La app se conecta a un servidor de botdot y sin él no muestra nada. Instala botdot en tu propio servidor o VM Linux con un solo comando (código abierto, licencia MIT: github.com/ladrok/bot-dot), o usa una cuenta que te dé el administrador de un servidor de botdot.
 
 Tu cuenta de IA
 Todos los bots funcionan con Claude Code. Cada cuenta inicia sesión con su propia suscripción de Claude o clave de API de Anthropic, o usa otro proveedor de modelos que elija. botdot es un proyecto independiente de código abierto, no creado por Anthropic ni afiliado a ella.

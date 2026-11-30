@@ -9,6 +9,9 @@ Please report it privately through GitHub: **Security → Report a vulnerability
 repository. Don't open a public issue. Include what you found, how to reproduce it, and which version
 (commit) you used. You'll get an answer within a week.
 
+If you can't use GitHub's private reporting, email **info@botdot.app** instead. Please don't put
+exploit details in a public place.
+
 ## Supported versions
 
 Only the latest version on `main` (and the images, apps and releases built from it) gets security
@@ -30,28 +33,28 @@ fixes. botdot updates itself from Settings → Updates.
   group may write in), and systemd starts root's one step for it: `install.sh --requested`, a copy of
   the installer that only root can change (`/var/lib/botdot/bin`), with a fixed command line. It reads
   the file names, makes only an account whose name is an account's name and that the front door's
-  data has as an account, and installs or starts nothing else on the machine. A front door taken
-  over could make accounts, and nothing more. The admin page, which makes and revokes the links, is the
-  admin's session alone.
+  data has as an account, and installs or starts nothing else on the machine. The admin page, which
+  makes and revokes the links, is the admin's session alone.
+- **A front door taken over can do what the admin page does**: make, suspend, resume and delete
+  accounts, start an update, and set up the off-site backup. The off-site backup reaches every
+  account's data. The front door names its repository (`OFFSITE-SET`, `offsite_set` in `install.sh`),
+  and root checks only that the address is a Hetzner Storage Box's, which anyone can rent. So a front
+  door taken over can point the nightly backup of every account at a Storage Box of its own. On a
+  machine that has no repository password yet, root makes one and hands it to the front door
+  (`offsite-password.json`, which the admin page shows until the admin has kept it), and with it that backup can be
+  read. Where the password was set before, the front door never gets it, and a backup it points
+  elsewhere stays encrypted with it. After any doubt about the front door, check the repository
+  address: `BOT_DOT_OFFSITE_REPO` in `front-door/.env` in botdot's folder.
 - **Root on the machine reaches every account**: its data, its bots and the logins they hold. The
   installer says so, and so does the sign-up page, before the passkey is made. Keep root to yourself, and don't let an account's owner be root on the machine
   unless they are its admin.
-- A managed machine (ADR 154) is one VPS per customer, holding one account or several, and has no
-  admin page: the front door serves no `/admin`. Its admin is the fleet console, outside this
-  repository, which reaches the machine only through an agent that connects out, opens no port and
-  runs a closed list of signed commands by writing root's request files and reading its status and
-  load files, as the front door does. The console never sees inside an account. gVisor stays on a
-  one-account machine too: an escape from a computer would be root on the VPS, where the agent's
-  console key and the backup keys are.
-- **A managed machine's computers can't reach its network** (#984). Each account's computers and
-  containers leave as that account's Linux user, and on a managed machine root's firewall
-  (`botdot-egress`, in place before any account's Docker starts) refuses every new connection of
-  those users to private ranges (`10/8`, `172.16/12`, `192.168/16`, `100.64/10`, `198.18/15`,
-  `fc00::/7`), to link-local addresses (`169.254/16`, `fe80::/10`, so the cloud's metadata and
-  cloud-init's user-data at `169.254.169.254`) and to TCP ports 25 and 465 anywhere, so a bot sends no
-  spam from the VPS's address. DNS to the machine's resolvers stays open, and so does the machine
-  itself (the front door, Caddy) and every answer. The front door's and Caddy's own traffic isn't
-  touched. A machine that isn't managed keeps ADR 034: its computers reach the local network.
+- **On a server install, the bots' computers reach the machine's network** ([ADR 034](docs/adr/034-a-bots-computer-reaches-the-local-network-and-its-own-loopback.md)):
+  the local network, the cloud's metadata address (`169.254.169.254`) on a VPS, and mail ports 25
+  and 465 anywhere. Run botdot where its network holds nothing a bot shouldn't reach, or block those
+  for the accounts' Linux users in the machine's own firewall. The desktop app's botdot on a Linux
+  computer itself (`BOT_DOT_LOCAL_HOST`, ADR 170) and a managed machine (`BOT_DOT_MANAGED`, ADR 154)
+  are the exceptions: there root's firewall (`botdot-egress`, #984) refuses the accounts' Linux users
+  private and link-local addresses, the metadata address included, and ports 25 and 465.
 - A job's call (ADR 026) needs no session: the front door passes `/call/<account>/<bot>/<job>` to that
   account's botdot server, and the job's key alone lets it in, from the internet too when the front door
   is public. The front door slows down repeated wrong keys. Treat a call key like a password.

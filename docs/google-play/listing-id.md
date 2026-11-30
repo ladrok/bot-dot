@@ -8,13 +8,13 @@ Paste each block into Play Console → Grow users → Store presence → Main st
 botdot
 ```
 
-## Short description (80): 73
+## Short description (80): 57
 
 ```
-Tim bot AI yang kamu atur lewat chat, di servermu atau hosting siap pakai
+Tim bot AI yang kamu atur lewat chat, di servermu sendiri
 ```
 
-## Full description (4000): 2278
+## Full description (4000): 2238
 
 ```
 botdot adalah aplikasi Android untuk botdot, software open source yang memberimu tim bot AI yang kamu atur lewat chat.
@@ -32,7 +32,7 @@ Yang bisa kamu lakukan di aplikasi
 • Notifikasi saat bot membalas, selesai, atau menunggumu, dikirim langsung dari botdot milikmu, tanpa layanan push di antaranya.
 
 Kamu perlu akun botdot
-Aplikasi ini terhubung ke server botdot dan tidak menampilkan apa pun tanpanya. Pasang botdot di server atau VM Linux-mu sendiri dengan satu perintah (open source, lisensi MIT: github.com/ladrok/bot-dot), pakai akun dari admin server botdot, atau pakai hosting siap pakai di botdot.app.
+Aplikasi ini terhubung ke server botdot dan tidak menampilkan apa pun tanpanya. Pasang botdot di server atau VM Linux-mu sendiri dengan satu perintah (open source, lisensi MIT: github.com/ladrok/bot-dot), atau pakai akun dari admin server botdot.
 
 Akun AI-mu
 Setiap bot berjalan di Claude Code. Tiap akun masuk dengan langganan Claude atau kunci API Anthropic miliknya sendiri, atau memakai penyedia model lain yang dipilihnya. botdot adalah proyek open source independen, tidak dibuat oleh atau berafiliasi dengan Anthropic.

@@ -8,13 +8,13 @@ Paste each block into Play Console → Grow users → Store presence → Main st
 botdot
 ```
 
-## Short description (80): 69
+## Short description (80): 57
 
 ```
-Sohbetle yönettiğin yapay zekâ bot ekibi; kendi sunucunda ya da bizde
+Sohbetle yönettiğin yapay zekâ bot ekibi, kendi sunucunda
 ```
 
-## Full description (4000): 2392
+## Full description (4000): 2329
 
 ```
 botdot, sohbetle yönettiğin bir yapay zekâ bot ekibi sunan açık kaynaklı botdot yazılımının Android uygulamasıdır.
@@ -32,7 +32,7 @@ Uygulamada neler yapabilirsin
 • Bir bot yanıt verdiğinde, işini bitirdiğinde ya da seni beklediğinde bildirim; arada hiçbir anlık bildirim servisi olmadan doğrudan botdot'undan gelir.
 
 Bir botdot hesabına ihtiyacın var
-Uygulama bir botdot sunucusuna bağlanır ve sunucu olmadan hiçbir şey göstermez. botdot'u tek bir komutla kendi Linux sunucuna ya da sanal makinene kur (açık kaynak, MIT lisansı: github.com/ladrok/bot-dot), bir botdot sunucusunun yöneticisinin sana verdiği bir hesabı kullan ya da botdot'u botdot.app'te senin için barındırılmış olarak kullan.
+Uygulama bir botdot sunucusuna bağlanır ve sunucu olmadan hiçbir şey göstermez. botdot'u tek bir komutla kendi Linux sunucuna ya da sanal makinene kur (açık kaynak, MIT lisansı: github.com/ladrok/bot-dot) ya da bir botdot sunucusunun yöneticisinin sana verdiği bir hesabı kullan.
 
 Yapay zekâ hesabın
 Her bot Claude Code üzerinde çalışır. Her hesap kendi Claude aboneliği ya da Anthropic API anahtarıyla giriş yapar veya kendi seçtiği başka bir model sağlayıcısını kullanır. botdot bağımsız, açık kaynaklı bir projedir; Anthropic tarafından yapılmamıştır ve Anthropic ile bağlantılı değildir.

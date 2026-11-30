@@ -8,7 +8,7 @@ The answers for App Store Connect, matching the app as `ios/project.yml` builds 
 
 ## App Privacy
 
-Data leaves the iPhone only for the botdot server the user signs in to: their own, or a machine that gives them an account (the hosted service is one). Apple counts that as collected by the developer where the developer runs the machine, so it is declared, linked to the user, for App Functionality only, never for tracking.
+Data leaves the iPhone only for the botdot server the user signs in to: their own, or a machine that gives them an account. Apple counts that as collected by the developer where the developer runs the machine, so it is declared, linked to the user, for App Functionality only, never for tracking.
 
 - Do you or your third-party partners collect data from this app? **Yes.**
 - Used for tracking? **No**, for every type. No tracking domains.
@@ -62,7 +62,7 @@ Does the app contain, show or access third-party content? **No**: what it shows 
 
 ## Digital Services Act (EU)
 
-The trader / non-trader status is the owner's own declaration (App Store Connect → Business → the account). The hosted botdot is a paid service, so the expected answer is **trader**, with the address, phone and email that the EU App Store then shows. The owner decides and fills it in.
+The trader / non-trader status is the owner's own declaration (App Store Connect → Business → the account). The app is free and botdot sells no hosted service at launch, so whether the owner is a **trader** is theirs to decide (a trader's address, phone and email are then shown on the EU App Store). The owner decides and fills it in.
 
 ## Pricing and Availability
 

@@ -58,7 +58,7 @@ fun ConnectScreen(current: String?, onConnected: (String) -> Unit) {
     ) {
         Logo(size = Type.s32)
         Spacer(Modifier.height(Space.s8))
-        Text(tr("Your botdot's address, the one you open in the browser. The phone reaches it through Tailscale, so keep Tailscale on."),
+        Text(tr("Your botdot's address, the one you open in the browser. On a tailnet, keep Tailscale on in the phone."),
             color = p.muted, style = MaterialTheme.typography.bodyLarge)
         Spacer(Modifier.height(Space.s24))
         Field(

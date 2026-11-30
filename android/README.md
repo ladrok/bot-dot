@@ -1,6 +1,6 @@
 # botdot for Android
 
-A native Kotlin app (Jetpack Compose) for your botdot. It talks to botdot through Tailscale, the same way your browser does, using the API in [../docs/api.md](../docs/api.md).
+A native Kotlin app (Jetpack Compose) for your botdot. It talks to botdot at the address your browser uses (a public domain, or a tailnet with Tailscale on in the phone), using the API in [../docs/api.md](../docs/api.md).
 
 ## What it does
 
@@ -41,7 +41,7 @@ Android shows a small permanent "Connected" notification for the open connection
 
 ## Install on your phone
 
-The app is built on GitHub once a night when it changed (or when the owner runs **Actions → Android → Run workflow**, or **Actions → Build all → Run workflow**, on `main`) and published on the repo's **Releases** page as **botdot for Android 0.1.x**. The server image, built after it the same night, carries the newest one too, so once botdot is updated the app updates itself: **A new version of the app is ready · Install** shows on the home screen, and **Settings → Updates** shows **This phone · Update available · Update**. Install downloads it from your botdot over Tailscale and opens Android's installer. The first time, Android asks you to allow installing apps from botdot. Your settings stay.
+The app is built on GitHub once a night when it changed (or when the owner runs **Actions → Android → Run workflow**, or **Actions → Build all → Run workflow**, on `main`) and published on the repo's **Releases** page as **botdot for Android 0.1.x**. The server image, built after it the same night, carries the newest one too, so once botdot is updated the app updates itself: **A new version of the app is ready · Install** shows on the home screen, and **Settings → Updates** shows **This phone · Update available · Update**. Install downloads it from your botdot and opens Android's installer. The first time, Android asks you to allow installing apps from botdot. Your settings stay.
 
 The first install (or if something goes wrong): open the Releases page on your phone (signed in to GitHub), download the `.apk` and install it.
 
@@ -64,7 +64,7 @@ A debug build and a release build are signed differently, so switching between t
 
 Or open the `android` folder in Android Studio and press Run.
 
-When the app first opens, enter your botdot's address, e.g. `my-vm.my-tailnet.ts.net`, with Tailscale on. Behind a front door ([ADR 028](../docs/adr/028-botdot-serves-several-accounts-on-one-machine-each-walled-off.md)) the app then signs in once with your account's passkey and stays signed in until it is signed out. The sign-in is the front door's own page, in the phone's browser (a Custom Tab): the password manager you use there (Proton Pass, Bitwarden, Google's) offers the passkey, and the page sends the browser back to the app with a one-time code that only this app's secret turns into its session (docs/api.md, "The front door"). Any domain and any build work, a debug build too; nothing is set on the server. If the browser stays on the page after the passkey, tap **Back to the app**. More: [Install on Linux](../docs/install-linux.md#the-android-apps-sign-in).
+When the app first opens, enter your botdot's address, e.g. `botdot.example.com`, or `my-vm.my-tailnet.ts.net` with Tailscale on. Behind a front door ([ADR 028](../docs/adr/028-botdot-serves-several-accounts-on-one-machine-each-walled-off.md)) the app then signs in once with your account's passkey and stays signed in until it is signed out. The sign-in is the front door's own page, in the phone's browser (a Custom Tab): the password manager you use there (Proton Pass, Bitwarden, Google's) offers the passkey, and the page sends the browser back to the app with a one-time code that only this app's secret turns into its session (docs/api.md, "The front door"). Any domain and any build work, a debug build too; nothing is set on the server. If the browser stays on the page after the passkey, tap **Back to the app**. More: [Install on Linux](../docs/install-linux.md#the-android-apps-sign-in).
 
 **Checks** (CI runs them too): `./gradlew testDebugUnitTest :shared:testAndroidHostTest` (unit tests; `:shared:iosSimulatorArm64Test` runs the shared ones in the iOS simulator, on a Mac), `./gradlew :app:connectedDebugAndroidTest` with an emulator or phone connected (the browser's way back to the app after the sign-in; CI runs it on an emulator) and `./gradlew lintDebug` (new lint problems fail; the ones already there are in `app/lint-baseline.xml`). In debug builds each request to botdot shows in Logcat under the tag `botdot-http`.
 

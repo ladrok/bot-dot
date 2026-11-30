@@ -19,15 +19,15 @@ A messenger for your own team of AI bots. Each bot is a Claude Code agent with o
 
 ### Is it a hosted service?
 
-It is both. botdot is free, open source software you install on a Linux server or VM of your own, where your bots, chats and logins stay on that machine. Or we run it for you as a hosted service, for €29 a month, at [botdot.app](https://botdot.app).
+No. botdot is free, open source software you install on a Linux server or VM of your own, where your bots, chats and logins stay on that machine. There is no hosted version yet: nobody runs botdot for you.
 
 ### Which AI models does it use?
 
-Claude only. Every bot and the Chief of Staff run as the official Claude Code CLI (`claude -p`), and there is no support for other models or providers. You pick the default model and reasoning level in **Settings**, and any bot can use its own ([Settings: model and reasoning level](user-guide.md#settings-model-and-reasoning-level)). The list of models is read from Anthropic's documentation, so new ones show up by themselves.
+Claude by default, and other providers too. Every bot and the Chief of Staff run as the official Claude Code CLI (`claude -p`), signed in to your Claude subscription or an Anthropic API key. In **Settings** you can also connect providers that offer an Anthropic-compatible API (DeepSeek, Z.ai GLM, MiniMax, OpenCode Go, OpenRouter, an Ollama on your network, or another address): Claude Code then runs on that provider's model, and the default, the Chief and each bot can pick any connected provider's model ([ADR 267](adr/267-several-providers-at-once-and-the-model-decides-which-one-runs.md)). You pick the default model and reasoning level in **Settings**, and any bot can use its own ([Settings: model and reasoning level](user-guide.md#settings-model-and-reasoning-level)). The list of models is read from Anthropic's documentation, so new ones show up by themselves.
 
 ### What does it cost?
 
-botdot itself is free and open source under the [MIT licence](../LICENSE): run it yourself and you pay for the server you run it on. The hosted service costs €29 a month, server included. Either way, what costs money besides is Claude: each account signs in with its own Claude subscription (Pro, Max or Ultra), whose usage limits its bots' runs count against, or with an Anthropic API key, paid as you go. Runs that use the bots' computer cost more, because screenshots count as input.
+botdot itself is free and open source under the [MIT licence](../LICENSE): run it yourself and you pay for the server you run it on. What costs money besides is the model: each account signs in with its own Claude subscription (Pro, Max or Ultra), whose usage limits its bots' runs count against, or with an Anthropic API key, paid as you go, or connects another provider with a key of its own. Runs that use the bots' computer cost more, because screenshots count as input.
 
 ### Can I use my Claude subscription for bots that run unattended?
 
@@ -151,7 +151,7 @@ Yes. Each bot keeps short notes it reads on every run, and every bot reads a sha
 
 ### What is the bots' computer?
 
-One Ubuntu desktop per account, in a container that stays on, where bots with **Uses the computer** work with the mouse, keyboard, screenshots, a shell and files. Each bot gets a screen and a [Camoufox](https://camoufox.com) browser of its own there, and you can watch it live or take control. All the bots on it work as the same user, with sudo, so they are not walled off from each other ([Bots with a computer](user-guide.md#bots-with-a-computer)).
+One Ubuntu desktop per account, in a container that stays on, where every bot works with the mouse, keyboard, screenshots, a shell and files. Each bot gets a screen and a [Camoufox](https://camoufox.com) browser of its own there, and you can watch it live or take control. All the bots on it work as the same user, with sudo, so they are not walled off from each other ([Bots with a computer](user-guide.md#bots-with-a-computer)).
 
 ### Can bots use my apps, like Gmail or GitHub?
 

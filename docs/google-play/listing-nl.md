@@ -8,13 +8,13 @@ Paste each block into Play Console → Grow users → Store presence → Main st
 botdot
 ```
 
-## Short description (80): 76
+## Short description (80): 66
 
 ```
-Een team van AI-bots dat je via chat aanstuurt, op je eigen server of gehost
+Een team van AI-bots dat je via chat aanstuurt, op je eigen server
 ```
 
-## Full description (4000): 2273
+## Full description (4000): 2231
 
 ```
 botdot is de Android-app voor botdot, opensourcesoftware die je een team van AI-bots geeft dat je via chat aanstuurt.
@@ -32,7 +32,7 @@ Wat je in de app kunt doen
 • Meldingen als een bot antwoordt, klaar is of op je wacht, rechtstreeks vanaf je botdot, zonder pushdienst ertussen.
 
 Je hebt een botdot-account nodig
-De app maakt verbinding met een botdot-server en toont niets zonder. Installeer botdot met één opdracht op je eigen Linux-server of VM (open source, MIT-licentie: github.com/ladrok/bot-dot), gebruik een account dat de beheerder van een botdot-server je geeft, of laat botdot voor je hosten op botdot.app.
+De app maakt verbinding met een botdot-server en toont niets zonder. Installeer botdot met één opdracht op je eigen Linux-server of VM (open source, MIT-licentie: github.com/ladrok/bot-dot), of gebruik een account dat de beheerder van een botdot-server je geeft.
 
 Je AI-account
 Elke bot draait op Claude Code. Elk account logt in met een eigen Claude-abonnement of Anthropic API-sleutel, of gebruikt een andere modelprovider naar keuze. botdot is een onafhankelijk opensourceproject, niet gemaakt door of verbonden aan Anthropic.

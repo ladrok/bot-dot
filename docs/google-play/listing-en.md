@@ -10,13 +10,13 @@ The text keeps to Play's metadata policy: no price, ranking or "best", no keywor
 botdot
 ```
 
-## Short description (80): 71
+## Short description (80): 53
 
 ```
-A team of AI bots you run by chat, on your own server or hosted for you
+A team of AI bots you run by chat, on your own server
 ```
 
-## Full description (4000): 2101
+## Full description (4000): 2059
 
 ```
 botdot is the Android app for botdot, open source software that gives you a team of AI bots you run by chat.
@@ -34,7 +34,7 @@ What you can do in the app
 • Notifications when a bot replies, finishes or needs you, sent straight from your botdot, with no push service in between.
 
 You need a botdot account
-The app connects to a botdot server and shows nothing without one. Install botdot on your own Linux server or VM with one command (open source, MIT licence: github.com/ladrok/bot-dot), use an account the admin of a botdot server gives you, or have botdot hosted for you at botdot.app.
+The app connects to a botdot server and shows nothing without one. Install botdot on your own Linux server or VM with one command (open source, MIT licence: github.com/ladrok/bot-dot), or use an account the admin of a botdot server gives you.
 
 Your AI account
 Every bot runs on Claude Code. Each account signs in with its own Claude subscription or Anthropic API key, or uses another model provider it chooses. botdot is an independent open source project, not made by or affiliated with Anthropic.

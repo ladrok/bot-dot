@@ -8,13 +8,13 @@ Paste each block into Play Console → Grow users → Store presence → Main st
 botdot
 ```
 
-## Short description (80): 39
+## Short description (80): 30
 
 ```
-チャットで動かすAIボットのチーム。自分のサーバーでもホスティングでも使えます
+チャットで動かすAIボットのチーム。自分のサーバーで動きます
 ```
 
-## Full description (4000): 1190
+## Full description (4000): 1167
 
 ```
 botdotのAndroidアプリです。botdotは、チャットで動かすAIボットのチームを持てるオープンソースソフトウェアです。
@@ -32,7 +32,7 @@ botdotのAndroidアプリです。botdotは、チャットで動かすAIボッ�
 • ボットが返信したとき、完了したとき、あなたの対応が必要なときに通知。プッシュサービスを介さず、あなたのbotdotから直接届きます。
 
 botdotのアカウントが必要です
-アプリはbotdotサーバーに接続して使います。サーバーがなければ何も表示されません。自分のLinuxサーバーやVMにコマンド1つでbotdotをインストールする（オープンソース、MITライセンス：github.com/ladrok/bot-dot）か、botdotサーバーの管理者から受け取ったアカウントを使うか、botdot.appでホスティングを利用してください。
+アプリはbotdotサーバーに接続して使います。サーバーがなければ何も表示されません。自分のLinuxサーバーやVMにコマンド1つでbotdotをインストールする（オープンソース、MITライセンス：github.com/ladrok/bot-dot）か、botdotサーバーの管理者から受け取ったアカウントを使ってください。
 
 AIのアカウント
 すべてのボットはClaude Codeで動きます。各アカウントは自分のClaudeサブスクリプションかAnthropic APIキーでサインインするか、選んだ別のモデルプロバイダーを使います。botdotは独立したオープンソースプロジェクトであり、Anthropicが作ったものでも、Anthropicと提携しているものでもありません。

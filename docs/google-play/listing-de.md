@@ -8,13 +8,13 @@ Paste each block into Play Console → Grow users → Store presence → Main st
 botdot
 ```
 
-## Short description (80): 73
+## Short description (80): 67
 
 ```
-Ein Team aus KI-Bots, gesteuert per Chat, auf deinem Server oder gehostet
+Ein Team aus KI-Bots, gesteuert per Chat, auf deinem eigenen Server
 ```
 
-## Full description (4000): 2418
+## Full description (4000): 2374
 
 ```
 botdot ist die Android-App für botdot, eine Open-Source-Software, die dir ein Team aus KI-Bots gibt, das du per Chat steuerst.
@@ -32,7 +32,7 @@ Was du in der App tun kannst
 • Benachrichtigungen, wenn ein Bot antwortet, fertig ist oder dich braucht, direkt von deinem botdot, ohne Push-Dienst dazwischen.
 
 Du brauchst ein botdot-Konto
-Die App verbindet sich mit einem botdot-Server und zeigt ohne ihn nichts. Installiere botdot mit einem Befehl auf deinem eigenen Linux-Server oder deiner VM (Open Source, MIT-Lizenz: github.com/ladrok/bot-dot), nutze ein Konto, das dir der Admin eines botdot-Servers gibt, oder lass botdot für dich auf botdot.app hosten.
+Die App verbindet sich mit einem botdot-Server und zeigt ohne ihn nichts. Installiere botdot mit einem Befehl auf deinem eigenen Linux-Server oder deiner VM (Open Source, MIT-Lizenz: github.com/ladrok/bot-dot), oder nutze ein Konto, das dir der Admin eines botdot-Servers gibt.
 
 Dein KI-Konto
 Jeder Bot läuft mit Claude Code. Jedes Konto meldet sich mit seinem eigenen Claude-Abo oder Anthropic-API-Schlüssel an oder nutzt einen anderen Modellanbieter seiner Wahl. botdot ist ein unabhängiges Open-Source-Projekt, nicht von Anthropic entwickelt und nicht mit Anthropic verbunden.

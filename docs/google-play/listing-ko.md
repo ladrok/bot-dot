@@ -8,13 +8,13 @@ Paste each block into Play Console → Grow users → Store presence → Main st
 botdot
 ```
 
-## Short description (80): 43
+## Short description (80): 33
 
 ```
-채팅으로 움직이는 AI 봇 팀. 내 서버에서 직접 운영하거나 호스팅으로 쓰세요
+채팅으로 움직이는 AI 봇 팀. 내 서버에서 직접 운영하세요
 ```
 
-## Full description (4000): 1149
+## Full description (4000): 1125
 
 ```
 채팅으로 움직이는 AI 봇 팀을 만들어 주는 오픈 소스 소프트웨어, botdot의 Android 앱이에요.
@@ -32,7 +32,7 @@ botdot
 • 봇이 답하거나, 일을 마치거나, 확인이 필요할 때 알림을 보내요. 중간에 푸시 서비스 없이 내 botdot에서 바로 와요.
 
 botdot 계정이 필요해요
-앱은 botdot 서버에 연결되며, 서버가 없으면 아무것도 표시하지 않아요. 명령 하나로 내 Linux 서버나 VM에 botdot을 설치하거나(오픈 소스, MIT 라이선스: github.com/ladrok/bot-dot), botdot 서버 관리자가 준 계정을 쓰거나, botdot.app에서 호스팅을 받으세요.
+앱은 botdot 서버에 연결되며, 서버가 없으면 아무것도 표시하지 않아요. 명령 하나로 내 Linux 서버나 VM에 botdot을 설치하거나(오픈 소스, MIT 라이선스: github.com/ladrok/bot-dot), botdot 서버 관리자가 준 계정을 쓰세요.
 
 AI 계정
 모든 봇은 Claude Code로 실행돼요. 각 계정은 자신의 Claude 구독이나 Anthropic API 키로 로그인하거나, 직접 고른 다른 모델 제공자를 써요. botdot은 독립 오픈 소스 프로젝트이며, Anthropic이 만들거나 Anthropic과 제휴한 제품이 아니에요.

@@ -215,6 +215,44 @@ test('a reply that names a member gives it the next turn and no other; nobody, a
   assert.deepEqual(repliesOf(c4, four.data.id), []);
 });
 
+test('a reply that names a member by its whole name, "@Claude Coder", gives it the next turn, as "@ClaudeCoder" does; the turn is told to write the one-word form', async () => {
+  const { group, bots: [alfa, coder, claude] } = await team(srv, 'Whole names', ['Spaced Alfa', 'Spaced Coder', 'Spaced']);
+  // The bot "Spaced" and the bot "Spaced Coder" both are members: the longest name is the one named.
+  reply(srv, alfa, "@Spaced Coder, please post here how far you are, and what you still need.");
+  reply(srv, coder, 'Half way.');
+  reply(srv, claude, 'I was never asked.');
+  const one = await send(srv, group, { text: '@SpacedAlfa start the work.' });
+  const c = await settled(srv, group, one.data.id);
+  assert.deepEqual(repliesOf(c, one.data.id).map((r) => [r.botId, r.handedBy?.id]), [[alfa.id, undefined], [coder.id, alfa.id]]);
+  assert.equal(ranOf(srv, claude).length, 0, 'the shorter name is not named');
+
+  // The same in its one-word form, and a short name that is a member's whole name by itself.
+  reply(srv, alfa, '@SpacedCoder, please post here how far you are.');
+  const two = await send(srv, group, { text: '@SpacedAlfa again.' });
+  const c2 = await settled(srv, group, two.data.id);
+  assert.deepEqual(repliesOf(c2, two.data.id).map((r) => [r.botId, r.handedBy?.id]), [[alfa.id, undefined], [coder.id, alfa.id]]);
+
+  // The owner's own message names a member by its whole name too.
+  reply(srv, claude, 'Here.');
+  const three = await send(srv, group, { text: 'Hello @spaced   coder, are you there?' });
+  assert.deepEqual([three.status, three.data.to], [201, [coder.id]]);
+  await settled(srv, group, three.data.id);
+
+  // A name in code names nobody, spaced or not.
+  reply(srv, alfa, 'The way to name it is `@Spaced Coder`.');
+  const four = await send(srv, group, { text: '@SpacedAlfa how do I name it?' });
+  const c4 = await settled(srv, group, four.data.id);
+  assert.deepEqual(repliesOf(c4, four.data.id).map((r) => r.botId), [alfa.id]);
+});
+
+test('the hand-on rule says to write the mention exactly as in the brackets, in one word', () => {
+  const members = [{ id: 'a', name: 'Issue Writer', emoji: '📝' }, { id: 'b', name: 'Claude Coder', emoji: '🧑‍💻', description: '' }];
+  const note = turnNote(members[0], { group: { name: 'Dev' }, members, mentioned: false });
+  assert.ok(note.includes('Claude Coder (@ClaudeCoder)'), 'the list gives the one-word form in brackets');
+  assert.match(RULES.handOn, /exactly as in the brackets in the list above, in one word \(the member "Claude Coder \(@ClaudeCoder\)" is named "@ClaudeCoder", never "@Claude Coder"\), and say what it needs from you/);
+  assert.equal(count(note, RULES.handOn), 1);
+});
+
 test('a member a turn already waits for gets no second one from a reply; a member that had its turn gets another, after those that wait', async () => {
   const { group, bots: [alfa, bravo, charlie] } = await team(srv, 'Waiting', ['Wait Alfa', 'Wait Bravo', 'Wait Charlie']);
   // Alfa names Bravo, whose turn is still to come: nothing is added, and Bravo's turn stays the owner's.

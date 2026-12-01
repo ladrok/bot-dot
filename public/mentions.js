@@ -1,6 +1,9 @@
 // Mentions: "@" plus the name of a bot, a bot's job or a skill in a chat message, saying the message is
 // about it (CONTEXT.md: Mention). Reference only: nothing is sent, run, loaded or granted.
-//   - bot: its name without spaces, each word capitalised: @FleetDoctor (the Chief is @ChiefOfStaff)
+//   - bot: its name without spaces, each word capitalised: @FleetDoctor (the Chief is @ChiefOfStaff); also its whole
+//     name, its words apart as in its name and in any case: @Fleet Doctor (not across a line break, and the longest
+//     name wins: "@Claude Coder" is Claude Coder, not Claude). A model or a person writes it so as often as the
+//     squashed one, and it is what they meant.
 //   - job: bot then job: @FleetDoctor/MorningCheck
 //   - skill: its name as is: @weekly-report
 //   - page (#473): a bot's page (or the Chief's), its title squashed as a bot's name: @IssueList, or @FleetDoctor/IssueList
@@ -83,6 +86,23 @@ function pagesInScope({ chat, pages = [] }) {
 const tilesInScope = ({ tiles = [] }) => tiles.filter((t) => t && t.title && shortName(t.title) && t.kind !== 'page' && t.kind !== 'group');
 const projectsInScope = ({ projects = [] }) => projects.filter((p) => p && p.id && p.name && shortName(p.name));
 
+// A bot named by its whole name (a name of two words or more), as "@Fleet Doctor": the words of its name that have
+// letters or digits, apart by spaces (never a line break), ending where no word goes on. { bot, end } of the longest
+// such name at the "@" that starts at `at`, or null. "@all" in a group is no member's mention, whatever follows it.
+const WORD_GO_ON = '(?![\\p{L}\\p{N}_-]|/[\\p{L}\\p{N}_-])';
+function wholeName(text, at, ctx) {
+  let best = null;
+  for (const bot of ctx.bots || []) {
+    const words = String(bot.name || '').trim().split(/\s+/).map((w) => w.replace(/[^\p{L}\p{N}_-]/gu, '')).filter(Boolean);
+    if (words.length < 2) continue;
+    const re = new RegExp(`@${words.join('[^\\S\\r\\n]+')}${WORD_GO_ON}`, 'iuy');
+    re.lastIndex = at;
+    const m = re.exec(text);
+    if (m && (!best || m[0].length > best.text.length)) best = { bot: bot.id, text: m[0] };
+  }
+  return best;
+}
+
 function skillsInScope({ chat, bots = [], library = [] }) {
   if (chat === CHIEF) return library;
   const bot = bots.find((b) => b.id === chat);
@@ -143,13 +163,20 @@ function findMentions(text, ctx) {
   const skills = skillsInScope(ctx);
   const files = findFiles(text);
   const out = [];
+  let upto = 0; // where the last mention ended: a whole name's words are no mentions of their own
   for (const m of String(text || '').matchAll(TOKEN)) {
-    if (files.some((f) => m.index >= f.start && m.index < f.end)) continue;
+    if (m.index < upto || files.some((f) => m.index >= f.start && m.index < f.end)) continue;
     const r = resolve(m[1], m[2], ctx, skills);
-    if (!r) continue;
-    const { whole, ...what } = r;
-    const t = whole ? m[0] : `@${m[1]}`;
-    out.push({ ...what, text: t, start: m.index, end: m.index + t.length });
+    const t = !r ? '' : r.whole ? m[0] : `@${m[1]}`;
+    const named = ctx.all && same(m[1], ALL) ? null : wholeName(String(text), m.index, ctx);
+    if (named && named.text.length > t.length) {
+      out.push({ kind: 'bot', bot: named.bot, text: named.text, start: m.index, end: m.index + named.text.length });
+      upto = m.index + named.text.length;
+    } else if (r) {
+      const { whole, ...what } = r;
+      out.push({ ...what, text: t, start: m.index, end: m.index + t.length });
+      upto = m.index + t.length;
+    }
   }
   return [...out, ...files].sort((a, b) => a.start - b.start);
 }

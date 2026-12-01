@@ -767,6 +767,22 @@ test("web: a member named in a reply is drawn as a mention, from the reply's tex
   assert.doesNotThrow(() => p.ctx.drawReplyMentions({ querySelectorAll: () => [box] }, 'group:g1'));
 });
 
+test('web: a member named in a reply by its whole name, "@Issue Writer", is drawn as one mention over all of it', () => {
+  const p = page();
+  const n = { data: 'Over to @Issue Writer, please. And @issue   writer.', parentElement: { closest: () => null }, replaced: null, replaceWith(parts) { n.replaced = parts.parts; } };
+  Object.assign(p.ctx.document, {
+    createTreeWalker: (root, what, filter) => { const taken = root.nodes.filter((x) => filter.acceptNode(x) === 1); let i = -1; const w = { currentNode: null, nextNode: () => { i++; w.currentNode = taken[i] || null; return !!w.currentNode; } }; return w; },
+    createDocumentFragment: () => ({ parts: [], append(x) { this.parts.push(x); } }),
+    createElement: (tag) => ({ tag }),
+  });
+  p.ctx.NodeFilter = { SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2 };
+  p.ctx.drawReplyMentions({ querySelectorAll: (sel) => (sel === '.g-row .md' ? [{ nodes: [n] }] : []) }, 'group:g1');
+  const [before, one, between, two, after] = plain(n.replaced);
+  assert.deepEqual([before, between, after], ['Over to ', ', please. And ', '.'], 'the whole name is drawn, and no word of it stays beside the mention');
+  assert.deepEqual([one.title, one.className, two.title], ['@Issue Writer', 'mention', '@issue   writer']);
+  assert.match(one.innerHTML, /Issue Writer$/);
+});
+
 test('web: under the chat stands one line per working member, with its name and what it says it is doing, and one "Stop all"', async () => {
   const p = page();
   const c = p.chat([message('m1', 'Ship it.')], { working: [{ botId: 'coder', runId: 'r5', messageId: 'm1', startedAt: at(2), openingLine: 'Running the tests' }, { botId: 'reviewer', runId: 'r6', messageId: 'm1', startedAt: at(3) }] });

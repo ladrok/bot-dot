@@ -6,6 +6,7 @@
     "worlds: the bots (the Chief included, as id 'chief'), their jobs and picked skills, and the skill library; account: the Claude account's skills, which '/' also runs (after the library's, minus names the library has) unless the bot's disabledSkills names them (#236). A bot with useSkills false has no skills.",
     "cases: { name, world, chat, text?, matches?, typed?, suggestions? }. chat is 'chief' or a bot id: skills in scope are the whole library in the Chief chat, the bot's picked skills in its own chat.",
     "matches: the mentions found in text, in order, as { kind: bot|job|skill, text, bot?, job?, skill? } (bot and job are ids, skill a name; text is the part of the message that is the mention).",
+    "A bot is also named by its whole name, its words apart as in its name, in any case: '@Fleet Doctor' (text is all of it) is the bot, when the name is followed by a character that is no part of a word, or by the end of the text. It is no mention across a line break. The longest name wins ('@Claude Coder' names Claude Coder, not Claude). In a group '@all' stays no member's mention.",
     "suggestions: the rows offered while the text before the cursor is typed, in order, as the text a pick inserts (followed by a space). [] means no list. Rows: bots, then jobs, then skills; a skill named like a bot is left out; after '@Bot/' only that bot's jobs; matching is a case-insensitive 'contains' on the short name.",
     "picks: { name, world, chat, before, pick, after, jobsNext }. before and after are the whole message with '|' where the cursor is. pick is the text of the suggested row (for the text before the cursor) that is picked. Picking puts the row's text in place of the '@…' before the cursor and the rest of that word, then a space unless a space (not a line break) follows already; the cursor goes after the space. jobsNext: a bot was picked and the space is new, so a '/' typed next replaces the space and lists the bot's jobs.",
     "renamed: the team with the Chief named by the owner (#41). '@ChiefOfStaff' still means the Chief beside its name, and is not suggested.",
@@ -70,6 +71,16 @@
       ],
       "library": []
     },
+    "claude": {
+      "all": true,
+      "bots": [
+        { "id": "claude", "name": "Claude", "jobs": [] },
+        { "id": "coder", "name": "Claude  Coder", "jobs": [] },
+        { "id": "all", "name": "All Stars", "jobs": [] },
+        { "id": "pi", "name": "Pi", "jobs": [] }
+      ],
+      "library": []
+    },
     "pages": {
       "bots": [
         { "id": "chief", "name": "Chief of Staff", "jobs": [] },
@@ -108,6 +119,26 @@
       "matches": [{ "kind": "job", "text": "@fleetdoctor/morningcheck", "bot": "fleet", "job": "j1" }, { "kind": "bot", "text": "@TODOKEEPER", "bot": "todo" }] },
     { "name": "a job that doesn't exist leaves just the bot", "world": "team", "chat": "chief", "text": "@FleetDoctor/Nope",
       "matches": [{ "kind": "bot", "text": "@FleetDoctor", "bot": "fleet" }] },
+    { "name": "a bot by its whole name, words apart", "world": "team", "chat": "chief", "text": "@Fleet Doctor, please check the disks",
+      "matches": [{ "kind": "bot", "text": "@Fleet Doctor", "bot": "fleet" }] },
+    { "name": "a bot by its whole name ignores case and the spaces between its words", "world": "team", "chat": "chief", "text": "ask @fleet   DOCTOR. Then @Todo Keeper",
+      "matches": [{ "kind": "bot", "text": "@fleet   DOCTOR", "bot": "fleet" }, { "kind": "bot", "text": "@Todo Keeper", "bot": "todo" }] },
+    { "name": "a bot by its whole name at the end of the text", "world": "team", "chat": "chief", "text": "Over to @Fleet Doctor",
+      "matches": [{ "kind": "bot", "text": "@Fleet Doctor", "bot": "fleet" }] },
+    { "name": "the whole name has no line break between its words", "world": "team", "chat": "chief", "text": "@Fleet\nDoctor",
+      "matches": [] },
+    { "name": "the whole name ends at the end of a word", "world": "team", "chat": "chief", "text": "@Fleet Doctors and @Fleet Doctor_x",
+      "matches": [] },
+    { "name": "a whole name is not read inside a word", "world": "team", "chat": "chief", "text": "mail me@Fleet Doctor",
+      "matches": [] },
+    { "name": "the squashed name still works beside the whole one", "world": "claude", "chat": "chief", "text": "@ClaudeCoder and @Claude",
+      "matches": [{ "kind": "bot", "text": "@ClaudeCoder", "bot": "coder" }, { "kind": "bot", "text": "@Claude", "bot": "claude" }] },
+    { "name": "the longest name wins: Claude Coder is not Claude", "world": "claude", "chat": "chief", "text": "@Claude Coder, please post here how far you are",
+      "matches": [{ "kind": "bot", "text": "@Claude Coder", "bot": "coder" }] },
+    { "name": "a shorter bot's name followed by other words is that bot", "world": "claude", "chat": "chief", "text": "@Claude Code is great, and @Claude, you too",
+      "matches": [{ "kind": "bot", "text": "@Claude", "bot": "claude" }, { "kind": "bot", "text": "@Claude", "bot": "claude" }] },
+    { "name": "in a group @all stays no member's mention, even before a member's whole name", "world": "claude", "chat": "group:g1", "text": "@all Stars, listen",
+      "matches": [] },
     { "name": "a skill, its name as is", "world": "team", "chat": "chief", "text": "Use @weekly-report for it",
       "matches": [{ "kind": "skill", "text": "@weekly-report", "skill": "weekly-report" }] },
     { "name": "a skill, ignoring case", "world": "team", "chat": "chief", "text": "@Weekly-Report",

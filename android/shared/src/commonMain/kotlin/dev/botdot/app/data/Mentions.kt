@@ -3,7 +3,9 @@ package dev.botdot.app.data
 /**
  * Mentions: "@" plus the name of a bot, a bot's job or a skill in a chat message, saying the message is about it
  * (CONTEXT.md: Mention). Reference only: nothing is sent, run, loaded or granted.
- *   - bot: its name without spaces, each word capitalised: @FleetDoctor (the Chief is @ChiefOfStaff)
+ *   - bot: its name without spaces, each word capitalised: @FleetDoctor (the Chief is @ChiefOfStaff); also its whole name,
+ *     its words apart as in its name and in any case: @Fleet Doctor (not across a line break, and the longest name wins:
+ *     "@Claude Coder" is Claude Coder, not Claude)
  *   - job: bot then job: @FleetDoctor/MorningCheck
  *   - skill: its name as is: @weekly-report
  *   - page (#473): a bot's page (or the Chief's), its title squashed as a bot's name: @IssueList, or @FleetDoctor/IssueList
@@ -172,39 +174,67 @@ object Mentions {
     data class Row(val kind: Kind, val text: String, val label: String, val bot: String? = null, val job: String? = null, val skill: String? = null, val about: String = "",
                    val page: String? = null, val tile: String? = null, val project: String? = null)
 
+    /** Where a whole name ends: no character of a word goes on, and no "/" with a name after it. */
+    private const val WORD_GO_ON = "(?![\\p{L}\\p{N}_-]|/[\\p{L}\\p{N}_-])"
+
+    /**
+     * A bot named by its whole name (a name of two words or more), as "@Fleet Doctor": the words of its name that have
+     * letters or digits, apart by spaces (never a line break), ending where no word goes on. The longest such name at
+     * the "@" that is at [at], or null.
+     */
+    private fun wholeName(text: String, at: Int, w: World): Found? {
+        var best: Found? = null
+        for (bot in w.bots) {
+            val words = bot.name.trim().split(SPACES).map(::nameChars).filter { it.isNotEmpty() }
+            if (words.size < 2) continue
+            val m = Regex("@" + words.joinToString("[^\\S\\r\\n]+") + WORD_GO_ON, RegexOption.IGNORE_CASE).find(text, at)?.takeIf { it.range.first == at } ?: continue
+            if (best == null || m.value.length > best.text.length) best = Found(Kind.BOT, m.value, at, at + m.value.length, bot = bot.id)
+        }
+        return best
+    }
+
     /** The mentions in a text, in order; a file's among them, and a name inside a file's mention is none. */
     fun find(text: String, w: World): List<Found> {
         if ('@' !in text) return emptyList()
         val files = findFiles(text)
-        return (TOKEN.findAll(text).filter { m -> files.none { m.range.first >= it.start && m.range.first < it.end } }.mapNotNull { m ->
-            val a = m.groupValues[1]
-            val b = m.groups[2]?.value
-            val start = m.range.first
-            if (w.all && same(a, ALL)) return@mapNotNull null
-            // The Chief keeps its role's mention beside the name the owner gave it (CHIEF_ALIAS).
-            val bot = w.bots.firstOrNull { same(shortName(it.name), a) } ?: if (same(CHIEF_ALIAS, a)) w.bots.firstOrNull { it.id == CHIEF } else null
-            val flat = if (b == null) m.value else "@$a" // the mention without what follows its "/"
-            if (bot != null) {
-                val job = b?.let { j -> bot.jobs.firstOrNull { same(shortName(it.name), j) } }
-                val page = if (job == null && b != null) w.pages.firstOrNull { it.bot == bot.id && it.title.isNotBlank() && same(shortName(it.title), b) } else null
-                if (job != null) Found(Kind.JOB, m.value, start, m.range.last + 1, bot = bot.id, job = job.id)
-                else if (page != null) Found(Kind.PAGE, m.value, start, m.range.last + 1, bot = bot.id, page = page.slug)
-                else "@$a".let { Found(Kind.BOT, it, start, start + it.length, bot = bot.id) }
-            } else {
-                val page = w.pagesInScope.firstOrNull { same(shortName(it.title), a) }
-                val tile = if (page == null) w.tiles.firstOrNull { same(shortName(it.title), a) } else null
-                val project = if (page == null && tile == null) w.projects.firstOrNull { same(shortName(it.name), a) } else null
-                when {
-                    page != null -> Found(Kind.PAGE, flat, start, start + flat.length, bot = page.bot, page = page.slug)
-                    tile != null -> Found(Kind.TILE, flat, start, start + flat.length, tile = tile.id)
-                    project != null -> Found(Kind.PROJECT, flat, start, start + flat.length, project = project.id)
-                    else -> {
-                        val skill = w.skills.firstOrNull { same(it, a) } ?: return@mapNotNull null
-                        Found(Kind.SKILL, flat, start, start + flat.length, skill = skill)
-                    }
-                }
-            }
-        }.toList() + files).sortedBy { it.start }
+        val out = mutableListOf<Found>()
+        var upto = 0 // where the last mention ended: a whole name's words are no mentions of their own
+        for (m in TOKEN.findAll(text)) {
+            if (m.range.first < upto || files.any { m.range.first >= it.start && m.range.first < it.end }) continue
+            val token = tokenFound(m, w)
+            val named = if (w.all && same(m.groupValues[1], ALL)) null else wholeName(text, m.range.first, w)
+            val found = if (named != null && (token == null || named.text.length > token.text.length)) named else token ?: continue
+            out += found
+            upto = found.end
+        }
+        return (out + files).sortedBy { it.start }
+    }
+
+    /** What the "@a" or "@a/b" token [m] stands for, or null. */
+    private fun tokenFound(m: MatchResult, w: World): Found? {
+        val a = m.groupValues[1]
+        val b = m.groups[2]?.value
+        val start = m.range.first
+        if (w.all && same(a, ALL)) return null
+        // The Chief keeps its role's mention beside the name the owner gave it (CHIEF_ALIAS).
+        val bot = w.bots.firstOrNull { same(shortName(it.name), a) } ?: if (same(CHIEF_ALIAS, a)) w.bots.firstOrNull { it.id == CHIEF } else null
+        val flat = if (b == null) m.value else "@$a" // the mention without what follows its "/"
+        if (bot != null) {
+            val job = b?.let { j -> bot.jobs.firstOrNull { same(shortName(it.name), j) } }
+            val page = if (job == null && b != null) w.pages.firstOrNull { it.bot == bot.id && it.title.isNotBlank() && same(shortName(it.title), b) } else null
+            return if (job != null) Found(Kind.JOB, m.value, start, m.range.last + 1, bot = bot.id, job = job.id)
+            else if (page != null) Found(Kind.PAGE, m.value, start, m.range.last + 1, bot = bot.id, page = page.slug)
+            else "@$a".let { Found(Kind.BOT, it, start, start + it.length, bot = bot.id) }
+        }
+        val page = w.pagesInScope.firstOrNull { same(shortName(it.title), a) }
+        val tile = if (page == null) w.tiles.firstOrNull { same(shortName(it.title), a) } else null
+        val project = if (page == null && tile == null) w.projects.firstOrNull { same(shortName(it.name), a) } else null
+        return when {
+            page != null -> Found(Kind.PAGE, flat, start, start + flat.length, bot = page.bot, page = page.slug)
+            tile != null -> Found(Kind.TILE, flat, start, start + flat.length, tile = tile.id)
+            project != null -> Found(Kind.PROJECT, flat, start, start + flat.length, project = project.id)
+            else -> w.skills.firstOrNull { same(it, a) }?.let { Found(Kind.SKILL, flat, start, start + flat.length, skill = it) }
+        }
     }
 
     /**

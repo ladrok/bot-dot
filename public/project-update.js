@@ -30,9 +30,11 @@ const ProjectUpdate = (() => {
   // The card a Needs you row names, as the page holds it now: the item of Needs you (an ask or a login or payment request, the
   // list drawInlineCards in needs.js reads), or null when it is gone. The update is a snapshot of what waited when it was
   // written, and its card goes when the owner answers it or it is dropped.
-  const known = () => typeof needsItems === 'function' && typeof state === 'object' && Array.isArray(state?.asks);
+  // Both lists the cards come from must have been read (the asks and the login and payment requests): a list not read yet, or
+  // one that failed to load, is not a list of nothing waiting.
+  const known = () => typeof needsItems === 'function' && typeof state === 'object' && Array.isArray(state?.asks) && typeof loginReq === 'object' && loginReq?.read === true;
   const needOf = (id) => (known() ? needsItems().find((x) => (x.kind === 'ask' ? x.a?.id : x.kind === 'login' || x.kind === 'pay' ? x.r?.id : null) === id) || null : null);
-  // Whether the row's card still waits. Until the page has read its asks it is not known: the row stays as recorded.
+  // Whether the row's card still waits. Until the page has read its cards it is not known: the row stays as recorded.
   const waits = (id) => !known() || !!needOf(id);
   // A row with a card follows it: Open card while it waits (it opens that card where it stands), the faded line once it does not.
   const cardRow = (x) => {

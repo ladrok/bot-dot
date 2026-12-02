@@ -150,10 +150,10 @@ test('web: a question with no card is Open chat, and a question that has nowhere
 // The page's cards as needsItems() hands them: an ask (a), a login or a payment request (r).
 const ask = (id) => ({ key: `ask:${id}`, kind: 'ask', a: { id } });
 const req = (id, kind = 'login') => ({ key: `req:${id}`, kind, r: { id } });
-const follow = (items, asks = [{ id: 'x' }]) => {
+const follow = (items, asks = [{ id: 'x' }], read = true) => {
   const st = { asks }, opened = [], views = [];
   const live = { items };
-  const ctx = { document: { querySelectorAll: () => [] }, state: st, needsItems: () => live.items, openNeedInChat: (x) => opened.push(x.key), setView: (...a) => views.push(a) };
+  const ctx = { loginReq: { read }, document: { querySelectorAll: () => [] }, state: st, needsItems: () => live.items, openNeedInChat: (x) => opened.push(x.key), setView: (...a) => views.push(a) };
   return { ...ctx, live, opened, views, pu: page(ctx) };
 };
 const rowEl = (id) => {
@@ -179,9 +179,11 @@ test('web: a Needs you row whose card is answered is faded, says so and has no O
   assert.equal(follow([]).pu.html(busy).includes('warn gone'), true, 'nothing waits: every card is gone');
 });
 
-test('web: before the page has read its asks the row stays as recorded, and a row without a card is unchanged', () => {
+test('web: before the page has read its cards the row stays as recorded, and a row without a card is unchanged', () => {
   const unread = follow([], null).pu.html(busy);
   assert.doesNotMatch(unread, /warn gone|data-pu-bot="infra" hidden|class="pu-gone">/);
+  const noRequests = follow([], [{ id: 'x' }], false).pu.html(busy);
+  assert.doesNotMatch(noRequests, /warn gone|data-pu-bot="infra" hidden|class="pu-gone">/, 'the login and payment requests are not read yet (or failed): a request that waits is not shown as gone');
   const noCard = follow([]).pu.html({ ...busy, needs: [{ botId: 'qa', name: 'QA Tester', text: 'Which staging?' }] });
   assert.match(noCard, /<div class="kit-callout warn"><b class="pu-name">QA Tester asks<\/b><p class="pu-call">Which staging\?<\/p><button type="button" class="btn primary" data-pu-bot="qa">Open chat<\/button><\/div>/);
 });
@@ -221,6 +223,7 @@ test('web: Open card opens that card where it stands, and a card that is gone op
 
 test('web: the rows follow their cards in the Chief\'s chat, the dock and the Project Manager\'s chat', () => {
   assert.match(read('needs.js'), /function drawChatCards\(\) \{\s*\n\s*if \(typeof ProjectUpdate === 'object'\) ProjectUpdate\.sync\(document\)/, 'whenever the list of cards is drawn, everywhere the card stands');
+  assert.match(read('login-requests.js'), /list = await api\('\/vault\/requests'\)[\s\S]*loginReq\.read = true/, 'a poll that read the requests says so');
   assert.match(read('chief.js'), /ProjectUpdate\.wire\(root\)/);
   assert.match(read('bot-chat.js'), /ProjectUpdate\.wire\(thread\)/);
 });

@@ -6,6 +6,7 @@ async function pollLoginRequests() {
   loginReq.polledAt = Date.now();
   let list;
   try { list = await api('/vault/requests'); } catch { return; }
+  loginReq.read = true; // the requests have been read: a project update's row can tell a request that is gone from one not yet read
   // Ones being saved in the background are as good as answered.
   loginReq.pending = list.filter((r) => !loginReq.saving.has(r.id));
   showNeeds();

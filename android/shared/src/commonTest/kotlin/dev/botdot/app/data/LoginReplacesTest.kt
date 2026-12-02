@@ -9,7 +9,7 @@ import kotlin.test.assertTrue
 
 /**
  * A login request the Chief joined stands in the Chief's chat and the bot's, and one that replaces a saved login
- * names it, starts from its username and type, and saves under its name (docs/api.md "Login requests", #1818).
+ * names it, starts from its username and type, and saves by its id (docs/api.md "Login requests", #1818).
  * `test/login-chief-replace-web.test.js` holds the web page's side.
  */
 class LoginReplacesTest {
@@ -42,7 +42,7 @@ class LoginReplacesTest {
         assertFalse(r.chiefAsked)
         assertNull(r.replaces)
         assertNull(LoginReplaces.line(r, VaultTypes.Sent("login", "")))
-        assertNull(LoginReplaces.nameSent(r, VaultTypes.Sent("login", "")))
+        assertNull(LoginReplaces.idSent(r, VaultTypes.Sent("login", "")))
         assertEquals("", r.askedUsername)
     }
 
@@ -50,22 +50,25 @@ class LoginReplacesTest {
         val r = request("""{"id":"r1","site":"a.example","type":"login",$bot,"replaces":{"id":"e1","name":"OpenRouter Qwotz prod","username":"qwotz","type":"api-token"}}""")
         assertEquals("qwotz", r.askedUsername)
         assertEquals("api-token", r.askedType)
-        assertEquals("OpenRouter Qwotz prod", LoginReplaces.nameSent(r, VaultTypes.Sent("api-token", "qwotz")))
+        assertEquals("e1", LoginReplaces.idSent(r, VaultTypes.Sent("api-token", "qwotz")))
         assertEquals("Saving replaces the secret of OpenRouter Qwotz prod, which Coder already uses. Its bots and its name stay.", LoginReplaces.line(r, VaultTypes.Sent("api-token", "qwotz")))
     }
 
-    @Test fun aSaveSendsTheEntrysNameOnlyWhenItReplacesOne() {
+    @Test fun aSaveNamesTheEntryByItsIdOnlyWhenItReplacesOne() {
         val sent = VaultTypes.Sent("api-token", "qwotz")
-        val replacing = VaultTypes.requestSave(sent, "new", name = "OpenRouter Qwotz prod")
-        assertEquals("\"OpenRouter Qwotz prod\"", replacing["name"].toString())
-        assertFalse(VaultTypes.requestSave(sent, "new").containsKey("name"), "a new login is named as the request says")
+        val replacing = VaultTypes.requestSave(sent, "new", replaces = "e1")
+        assertEquals("\"e1\"", replacing["replaces"].toString())
+        assertFalse(replacing.containsKey("name"), "the entry keeps its own name: the card sends none")
+        assertFalse(VaultTypes.requestSave(sent, "new").containsKey("replaces"), "a new login names no entry")
     }
 
-    @Test fun aSaveWithAnEditedUsernameSendsNoNameSoItIsNotASecondItemOfTheSameName() {
+    @Test fun aSaveThatIsNotOfTheReplacedLoginSendsNoIdSoItIsAnOrdinarySave() {
         val r = request("""{"id":"r1","site":"a.example","type":"login",$bot,"replaces":{"id":"e1","name":"OpenRouter Qwotz prod","username":"qwotz","type":"api-token"}}""")
-        assertNull(LoginReplaces.nameSent(r, VaultTypes.Sent("api-token", "qwotz2")), "the upsert matches on site and username: a new item, named as the request says")
-        assertEquals("OpenRouter Qwotz prod", LoginReplaces.nameSent(r, VaultTypes.Sent("api-token", "QWOTZ")), "the server matches the username without regard to case")
-        assertNull(LoginReplaces.line(r, VaultTypes.Sent("api-token", "qwotz2")), "the card does not say it replaces what the save no longer lands on")
+        assertNull(LoginReplaces.idSent(r, VaultTypes.Sent("api-token", "qwotz2")), "another username")
+        assertEquals("e1", LoginReplaces.idSent(r, VaultTypes.Sent("api-token", "QWOTZ")), "the username without regard to case")
+        assertNull(LoginReplaces.idSent(r, VaultTypes.Sent("login", "qwotz")), "another type")
+        assertNull(LoginReplaces.line(r, VaultTypes.Sent("api-token", "qwotz2")), "the card does not say it replaces what the save is no longer of")
+        assertNull(LoginReplaces.line(r, VaultTypes.Sent("login", "qwotz")))
         assertEquals(LoginReplaces.line(r, VaultTypes.Sent("api-token", "qwotz")), LoginReplaces.line(r, VaultTypes.Sent("api-token", "Qwotz")))
     }
 
@@ -79,27 +82,28 @@ class LoginReplacesTest {
         assertNull(sent.username)
         assertFalse(LoginReplaces.landsOn(r, sent))
         assertNull(LoginReplaces.line(r, sent), "the card does not say it replaces what the save will not update")
-        assertNull(LoginReplaces.nameSent(r, sent))
+        assertNull(LoginReplaces.idSent(r, sent))
     }
 
     @Test fun aSaveWithNoUsernameLandsOnlyOnAnEntryWithNoUsernameOfItsOwnType() {
         val r = request(bareOther)
         assertTrue(LoginReplaces.landsOn(r, VaultTypes.Sent("other", null)))
-        assertEquals("Deploy key", LoginReplaces.nameSent(r, VaultTypes.Sent("other", null)))
+        assertEquals("e1", LoginReplaces.idSent(r, VaultTypes.Sent("other", null)))
         assertNotNull(LoginReplaces.line(r, VaultTypes.Sent("other", null)))
         // Another type with no username: the server adds a new item beside it.
         assertFalse(LoginReplaces.landsOn(r, VaultTypes.Sent("login", "")))
-        assertNull(LoginReplaces.nameSent(r, VaultTypes.Sent("login", "")))
+        assertNull(LoginReplaces.idSent(r, VaultTypes.Sent("login", "")))
         // The same type but a username typed: it matches by username, and the entry has none.
         assertFalse(LoginReplaces.landsOn(r, VaultTypes.Sent("other", "someone")))
         // A server from before the types names no type: the entry of any type is the one.
         assertTrue(LoginReplaces.landsOn(r, VaultTypes.Sent(null, "")))
     }
 
-    @Test fun aSaveWithAUsernameMatchesByUsernameWhateverItsType() {
+    @Test fun aSaveWithAUsernameIsOfTheEntryOfThatUsernameAndType() {
         val r = request(tokenOfQwotz)
-        assertTrue(LoginReplaces.landsOn(r, VaultTypes.Sent("login", "QWOTZ")))
-        assertFalse(LoginReplaces.landsOn(r, VaultTypes.Sent("login", "qwotz2")))
+        assertTrue(LoginReplaces.landsOn(r, VaultTypes.Sent("api-token", "QWOTZ")))
+        assertFalse(LoginReplaces.landsOn(r, VaultTypes.Sent("login", "QWOTZ")), "the type was changed away from the entry's")
+        assertFalse(LoginReplaces.landsOn(r, VaultTypes.Sent("api-token", "qwotz2")))
         assertFalse(LoginReplaces.landsOn(r, VaultTypes.Sent("api-token", null)), "the entry has a username: a save with none is a new item")
     }
 }

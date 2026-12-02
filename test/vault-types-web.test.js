@@ -280,7 +280,7 @@ test('web: the dialog has the Type control above its new-login fields, set from 
 });
 
 test('web: Save in the dialog sends the chosen type, and for Other no username', () => {
-  assert.match(dialog, /const body = \{ action: 'save', name: loginRequestNameSent\(r, form\.name\.value\.trim\(\), typed\), \.\.\.typed, password: form\.password\.value \};/);
+  assert.match(dialog, /const body = \{ action: 'save', name: loginRequestNameSent\(r, form\.name\.value\.trim\(\), lands\), \.\.\.typed, password: form\.password\.value, \.\.\.\(lands \? \{ replaces: r\.replaces\.id \} : \{\}\) \};/);
   // Other has no username field to put the cursor in.
   assert.match(dialog, /\(ask\.username \|\| !form\.username \? form\.password : form\.username\)\.focus\(\)/);
 });

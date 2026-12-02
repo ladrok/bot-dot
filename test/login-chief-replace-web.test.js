@@ -84,38 +84,41 @@ test('web: a failed save opens the request again with the type, username and nam
   assert.deepEqual([asking.type, asking.username, asking.name], ['other', 'someone', 'My own name']);
 });
 
-test('web: a save with an edited username is a new item, named as the request says, not a second item of the replaced one\'s name', () => {
-  const sent = (typedName, username, r = REQUEST) => dialogCtx.loginRequestNameSent(r, typedName, { type: 'api-token', username });
+test('web: a save that is not of the replaced login is a new item, named as the request says, not a second item of the replaced one\'s name', () => {
+  const sent = (typedName, username, r = REQUEST, type = 'api-token') => dialogCtx.loginRequestNameSent(r, typedName, dialogCtx.loginRequestLands(r, { type, username }));
   assert.equal(sent('OpenRouter Qwotz prod', 'qwotz'), 'OpenRouter Qwotz prod', 'the username as it was: it updates the entry, under its name');
-  assert.equal(sent('OpenRouter Qwotz prod', 'QWOTZ'), 'OpenRouter Qwotz prod', 'the server matches the username without regard to case');
+  assert.equal(sent('OpenRouter Qwotz prod', 'QWOTZ'), 'OpenRouter Qwotz prod', 'the username without regard to case');
   assert.equal(sent('OpenRouter Qwotz prod', 'qwotz2'), 'openrouter.example.ai', 'another username: a new item, named as the request says');
+  assert.equal(sent('OpenRouter Qwotz prod', 'qwotz', REQUEST, 'login'), 'openrouter.example.ai', 'another type: not the replaced login either');
   assert.equal(sent('My own name', 'qwotz2'), 'My own name', 'a name the owner typed is sent as typed');
   assert.equal(sent('openrouter.example.ai', 'qwotz2', { ...REQUEST, replaces: null }), 'openrouter.example.ai', 'no entry to replace: as typed');
   // After a failed save the request opens again with the name that was sent, and still names its own.
   const again = { ...REQUEST, name: 'OpenRouter Qwotz prod', askedName: 'openrouter.example.ai', typed: true };
   assert.equal(sent('OpenRouter Qwotz prod', 'qwotz2', again), 'openrouter.example.ai');
-  assert.match(dialog, /name: loginRequestNameSent\(r, form\.name\.value\.trim\(\), typed\)/);
+  assert.match(dialog, /name: loginRequestNameSent\(r, form\.name\.value\.trim\(\), lands\)/);
 });
 
-test('web: the line that says the save replaces an entry goes while the save, as it will be sent, does not land on it', () => {
+test('web: a save of the replaced login names it by its id; any other save sends none', () => {
+  assert.match(dialog, /const lands = loginRequestLands\(r, typed\);/);
+  assert.match(dialog, /\.\.\.\(lands \? \{ replaces: r\.replaces\.id \} : \{\}\)/);
+});
+
+test('web: the line that says the save replaces an entry goes while the save, as it will be sent, is not of that login', () => {
   const lands = (body, r = REQUEST) => dialogCtx.loginRequestLands(r, body);
   assert.equal(lands({ type: 'api-token', username: 'qwotz' }), true);
   assert.equal(lands({ type: 'api-token', username: 'Qwotz' }), true);
   assert.equal(lands({ type: 'api-token', username: 'qwotz2' }), false);
   assert.equal(lands({ type: 'api-token', username: 'qwotz' }, { ...REQUEST, replaces: null }), false);
-  // A save with a username matches by username, whatever its type (the server's upsert).
-  assert.equal(lands({ type: 'login', username: 'qwotz' }), true);
-  // A type with no username sends none: the server then matches only an entry with no username, of the same type.
-  assert.equal(lands({ type: 'other' }), false, 'switched to Other: no username is sent, so it is a second item');
-  assert.equal(lands({ type: 'api-token' }), false, 'the entry has a username: a save with none does not match it');
+  // The type changed away from the entry's: the line goes, and the save is an ordinary one.
+  assert.equal(lands({ type: 'login', username: 'qwotz' }), false);
+  // A type with no username sends none: not the entry of qwotz.
+  assert.equal(lands({ type: 'other' }), false, 'switched to Other: no username is sent');
+  assert.equal(lands({ type: 'api-token' }), false, 'the entry has a username: a save with none is not of it');
   const bare = { ...REQUEST, replaces: { ...REQUEST.replaces, username: '', type: 'other' } };
   assert.equal(lands({ type: 'other' }, bare), true, 'an entry with no username, of the same type');
-  assert.equal(lands({ type: 'login', username: '' }, bare), false, 'of another type: the server adds a new item');
+  assert.equal(lands({ type: 'login', username: '' }, bare), false, 'of another type');
   assert.equal(lands({ type: 'login', username: '' }, { ...bare, replaces: { ...bare.replaces, type: 'login' } }), true);
   assert.equal(lands({ username: '' }, bare), true, 'a save that names no type changes the entry of any type');
-  // The name a save sends comes from the same predicate.
-  assert.equal(dialogCtx.loginRequestNameSent(REQUEST, 'OpenRouter Qwotz prod', { type: 'other' }), 'openrouter.example.ai', 'switched to Other: named as the request says');
-  assert.equal(dialogCtx.loginRequestNameSent(bare, bare.replaces.name, { type: 'other' }), bare.replaces.name);
   assert.match(dialog, /replacesNote\.hidden = !loginRequestLands\(r, vaultTypeBody\(form\)\)/);
 });
 

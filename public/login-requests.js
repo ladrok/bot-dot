@@ -71,33 +71,33 @@ function loginRequestConfirm(r, e) {
 }
 
 // What a save of the request puts in the fields (#1818): when it replaces a login already shared with the bot
-// (`replaces`, docs/api.md), that login's name, username and type, so the save updates it in place through the same
-// upsert and keeps its id and its bots. Otherwise what the request says, and so after a failed save, which opens it
+// (`replaces`, docs/api.md), that login's name, username and type, so the save, which sends its id, updates it in
+// place and keeps its id and its bots. Otherwise what the request says, and so after a failed save, which opens it
 // again (`typed`) with the type and username the owner chose.
 function loginRequestAsking(r) {
   const e = r.typed ? null : r.replaces;
   return e ? { ...r, name: e.name, username: e.username || '', type: e.type || r.type } : r;
 }
 
-// Whether a save lands on the login the request replaces. `body` is what the save will send (vaultTypeBody(form)), and
-// the rule is the server's upsert (lib/vault.js): a save with a username matches the entry of that username, without
-// regard to case, of whatever type; a save with none (a type with no username field sends none) matches only an entry
-// with no username, and of the same type, unless the save names no type. Anything else makes a new item.
+// Whether the save, as it will be sent (`body`: vaultTypeBody(form)), is of the login the request replaces: the
+// username, without regard to case, and the type are the entry's own (a type with no username field sends none, which
+// is an entry with none). Then the save names the entry by its id (`replaces`) and the server updates that one; the
+// line says so only then, and with another username or type the save is an ordinary one, which the server matches on
+// site and username as it always did.
 function loginRequestLands(r, body) {
   const e = r.replaces;
   if (!e) return false;
-  const username = String(body.username ?? '').toLowerCase();
-  if (username) return username === String(e.username || '').toLowerCase();
-  return !e.username && (body.type === undefined || body.type === (e.type || 'login'));
+  return String(body.username ?? '').toLowerCase() === String(e.username || '').toLowerCase()
+    && (body.type === undefined || body.type === (e.type || 'login'));
 }
 
-// The name a save sends. "Save as" starts from the replaced login's name; when the owner changes the save so that it
-// makes a new item (loginRequestLands), and leaves that name as it was, the item is named as the request says
-// (`askedName` after a failed save, which opens it again with what was sent), not a second item of the same name that
-// api_request and the Chief could not tell apart (#1818). A name the owner typed is sent as typed.
-function loginRequestNameSent(r, typedName, body) {
+// The name a save sends. "Save as" starts from the replaced login's name, which the save keeps by sending it. A save
+// that is not of that login (loginRequestLands) with that name left as it was is a new item, named as the request says
+// (`askedName` after a failed save, which opens it again with what was sent), not a second item of the replaced one's
+// name that api_request and the Chief could not tell apart. A name the owner typed is sent as typed.
+function loginRequestNameSent(r, typedName, lands) {
   const e = r.replaces;
-  if (!e || loginRequestLands(r, body) || typedName !== e.name) return typedName;
+  if (!e || lands || typedName !== e.name) return typedName;
   return r.askedName ?? r.name;
 }
 
@@ -230,7 +230,9 @@ function openLoginRequest(r, host = null) {
   form.onsubmit = (e) => {
     e.preventDefault();
     const typed = vaultTypeBody(form);
-    const body = { action: 'save', name: loginRequestNameSent(r, form.name.value.trim(), typed), ...typed, password: form.password.value };
+    const lands = loginRequestLands(r, typed);
+    // The entry's id when the save is of the login the line named: the server updates that item, not whichever matches.
+    const body = { action: 'save', name: loginRequestNameSent(r, form.name.value.trim(), lands), ...typed, password: form.password.value, ...(lands ? { replaces: r.replaces.id } : {}) };
     if (form.unlockPassword) { body.unlockPassword = form.unlockPassword.value; form.unlockPassword.value = ''; }
     loginReq.saving.add(r.id);
     m.close();

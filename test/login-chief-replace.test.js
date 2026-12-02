@@ -253,6 +253,92 @@ test('an entry without a username is replaced by a save of its own type, which t
   assert.deepEqual(entries.map((e) => e.id), [entry.id]);
 });
 
+test('two items of the site and username where only the second is shared: the card names none, since a plain save would land on the first', async () => {
+  const first = await save({ name: 'Prod token', site: 'shadow.example.ai', username: 'alice', password: 'prod-secret', type: 'api-token' }); // not shared, saved first
+  const second = await save({ name: 'Web login', site: 'shadow.example.ai', username: 'alice', password: 'web-secret', type: 'login', allowedBots: [bot.id], allowedHosts: ['127.0.0.1'] });
+  const id = await botAsks('shadow.example.ai', { username: 'alice' });
+  assert.equal((await open(id)).replaces, null, 'upsert would pick Prod token, which the bot does not use');
+  // Not by the id of the shared one either: that is not what the request replaces.
+  const refused = await answer(id, { action: 'save', name: 'Web login', username: 'alice', type: 'login', password: 'x', replaces: second.id });
+  assert.equal(refused.status, 409, JSON.stringify(refused.data));
+  assert.equal((await open(id)).status, 'pending', 'the pop-up stays open');
+  assert.equal(await secretOf('Web login'), 'web-secret');
+  await answer(id, { action: 'decline' });
+  assert.ok(first.id !== second.id);
+});
+
+test('two items of the site and username where the first is shared: the card names the first', async () => {
+  const first = await save({ name: 'Shared first', site: 'firstwins.example.ai', username: 'alice', password: 'k1', allowedBots: [bot.id] });
+  await save({ name: 'Shared second', site: 'firstwins.example.ai', username: 'alice', password: 'k2', allowedBots: [bot.id] });
+  const id = await botAsks('firstwins.example.ai', { username: 'alice' });
+  assert.equal((await open(id)).replaces.id, first.id, 'the one upsert would update');
+  await answer(id, { action: 'decline' });
+});
+
+test('a save with the replaces id updates that exact entry: its id, name and bots stay, the new secret, the bot added', async () => {
+  const other = await makeBot(srv, { name: 'Third bot' });
+  const entry = await save({ name: 'Keep my name', site: 'byid.example.ai', username: 'qwotz', password: 'old-secret', type: 'api-token', allowedBots: [other.id], allowedHosts: ['127.0.0.1'] });
+  // The entry is shared with `bot` too, so the request replaces it; `other` keeps its share.
+  await srv.api(`/vault/${entry.id}`, { method: 'PUT', body: { allowedBots: [other.id, bot.id] } });
+  const id = await botAsks('byid.example.ai', { username: 'qwotz', type: 'api-token' });
+  const { replaces } = await open(id);
+  assert.equal(replaces.id, entry.id);
+  // No name sent: the entry keeps its own, whatever the request is called.
+  const saved = await answer(id, { action: 'save', username: 'qwotz', type: 'api-token', password: 'new-secret', replaces: entry.id });
+  assert.equal(saved.status, 200, JSON.stringify(saved.data));
+  assert.equal(saved.data.loginName, 'Keep my name');
+  const entries = (await srv.api('/vault')).data.filter((e) => e.site === 'byid.example.ai');
+  assert.deepEqual(entries.map((e) => e.id), [entry.id], 'the same item, no second one');
+  assert.equal(entries[0].name, 'Keep my name');
+  assert.deepEqual([...entries[0].allowedBots].sort(), [bot.id, other.id].sort());
+  assert.deepEqual(entries[0].allowedHosts, ['127.0.0.1']);
+  assert.equal(await secretOf('Keep my name'), 'new-secret');
+});
+
+test('a save with the replaces id renames the entry only when the owner typed another name, and takes the username and type sent', async () => {
+  const entry = await save({ name: 'Old name', site: 'rename.example.ai', username: 'Qwotz', password: 'old', type: 'login', allowedBots: [bot.id] });
+  const id = await botAsks('rename.example.ai', { username: 'qwotz' });
+  assert.equal((await open(id)).replaces.id, entry.id);
+  const saved = await answer(id, { action: 'save', name: 'New name', username: 'qwotz', type: 'api-token', password: 'new', replaces: entry.id });
+  assert.equal(saved.status, 200, JSON.stringify(saved.data));
+  const [e] = (await srv.api('/vault')).data.filter((x) => x.site === 'rename.example.ai');
+  assert.deepEqual([e.id, e.name, e.username, e.type], [entry.id, 'New name', 'qwotz', 'api-token']);
+});
+
+test('the save by id never lands on another entry of the site and username: the unshared first one is left as it was', async () => {
+  const prod = await save({ name: 'Prod token 2', site: 'twin.example.ai', username: 'alice', password: 'prod-secret', type: 'api-token' });
+  const web = await save({ name: 'Web login 2', site: 'twin.example.ai', username: 'alice', password: 'web-secret', allowedBots: [bot.id], allowedHosts: ['127.0.0.1'] });
+  const id = await botAsks('twin.example.ai', { username: 'alice' });
+  assert.equal((await answer(id, { action: 'save', username: 'alice', password: 'x', replaces: prod.id })).status, 409, 'a foreign id (not shared with the bot)');
+  assert.equal((await answer(id, { action: 'save', username: 'alice', password: 'x', replaces: web.id })).status, 409, 'and the shared one is not what the request replaces');
+  assert.equal(await secretOf('Web login 2'), 'web-secret');
+  const entries = (await srv.api('/vault')).data.filter((e) => e.site === 'twin.example.ai');
+  assert.deepEqual(entries.map((e) => [e.name, e.type]), [['Prod token 2', 'api-token'], ['Web login 2', 'login']], 'nothing renamed, nothing added');
+  await answer(id, { action: 'decline' });
+});
+
+test('a stale or foreign replaces id is refused, and the request stays open', async () => {
+  const entry = await save({ name: 'Stale', site: 'stale.example.ai', username: 'bob', password: 'old', allowedBots: [bot.id], allowedHosts: ['127.0.0.1'] });
+  const id = await botAsks('stale.example.ai', { username: 'bob' });
+  assert.equal((await open(id)).replaces.id, entry.id);
+  for (const replaces of ['nope1234', entry.id.toUpperCase() + 'x', 7]) {
+    const r = await answer(id, { action: 'save', username: 'bob', password: 'new', replaces });
+    assert.equal(r.status, 409, `${replaces}: ${JSON.stringify(r.data)}`);
+    assert.match(r.data.error, /has changed/);
+  }
+  assert.equal((await open(id)).status, 'pending');
+  assert.equal(await secretOf('Stale'), 'old', 'nothing saved');
+  // The entry is taken away from the bot meanwhile: the id the card named is stale now.
+  await srv.api(`/vault/${entry.id}`, { method: 'PUT', body: { allowedBots: [] } });
+  assert.equal((await answer(id, { action: 'save', username: 'bob', password: 'new', replaces: entry.id })).status, 409);
+  assert.equal((await open(id)).status, 'pending');
+  // A request that replaces nothing takes no replaces id.
+  const none = await botAsks('nothing-here.example.ai');
+  assert.equal((await answer(none, { action: 'save', username: 'bob', password: 'new', replaces: entry.id })).status, 409);
+  await answer(id, { action: 'decline' });
+  await answer(none, { action: 'decline' });
+});
+
 // ---------- what the Chief and the bots are told ----------
 
 test('the Chief\'s prompt sends a new value of a saved password or token to request_login, never to the Passwords page', () => {

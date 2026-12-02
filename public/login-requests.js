@@ -217,8 +217,8 @@ async function saveLoginInBackground(r, body) {
     unlockPill('ok', tr('Saved. {bot} will continue.', { bot: r.bot.name }));
     if (body.unlockPassword) pollBitwarden();
   } catch (err) {
-    // Opened again with the type the owner chose and the username they typed, so the next try saves what they meant.
-    const again = () => { const x = loginReq.pending.find((y) => y.id === r.id); if (x && !$('#modal').open) openLoginRequest({ ...x, type: body.type, username: body.username ?? x.username, typed: true }, shownCardOf(x)); };
+    // Opened again with the type the owner chose and the username and name they typed, so the next try saves what they meant.
+    const again = () => { const x = loginReq.pending.find((y) => y.id === r.id); if (x && !$('#modal').open) openLoginRequest({ ...x, type: body.type, username: body.username ?? x.username, name: body.name ?? x.name, typed: true }, shownCardOf(x)); };
     unlockPill('err', /not right/i.test(err.message) ? tr('Wrong master password, login not saved') : tr('Login not saved: {error}', { error: err.message }), again);
     loginReq.snoozed.add(r.id); // reopened from the pill, not popped up again by itself
   } finally {

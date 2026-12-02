@@ -287,6 +287,6 @@ test('web: Save in the dialog sends the chosen type, and for Other no username',
 
 test('web: a save that failed opens the dialog again with the chosen type and the typed username', () => {
   const saving = cut('async function saveLoginInBackground(r, body)', '// ---------- presence ----------');
-  assert.match(saving, /openLoginRequest\(\{ \.\.\.x, type: body\.type, username: body\.username \?\? x\.username, typed: true \}, shownCardOf\(x\)\)/, 'Other sent no username: the one of the request stays');
+  assert.match(saving, /openLoginRequest\(\{ \.\.\.x, type: body\.type, username: body\.username \?\? x\.username, name: body\.name \?\? x\.name, typed: true \}, shownCardOf\(x\)\)/, 'Other sent no username: the one of the request stays');
   assert.match(saving, /body\.password = body\.unlockPassword = null;/, 'never the secret');
 });

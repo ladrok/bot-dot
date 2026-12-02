@@ -77,9 +77,9 @@ test('web: the pop-up fills "Save as", the username and the type from the entry 
   assert.match(dialog, /\$\{loginRequestReplaces\(r\)\}/);
 });
 
-test('web: a failed save opens the request again with the type and username the owner chose, not the entry\'s', () => {
-  assert.match(app, /openLoginRequest\(\{ \.\.\.x, type: body\.type, username: body\.username \?\? x\.username, typed: true \}/);
-  const again = { ...REQUEST, type: 'other', username: 'someone', typed: true };
+test('web: a failed save opens the request again with the type, username and name the owner sent, not the entry\'s', () => {
+  assert.match(app, /openLoginRequest\(\{ \.\.\.x, type: body\.type, username: body\.username \?\? x\.username, name: body\.name \?\? x\.name, typed: true \}/);
+  const again = { ...REQUEST, type: 'other', username: 'someone', name: 'My own name', typed: true };
   const asking = dialogCtx.loginRequestAsking(again);
-  assert.deepEqual([asking.type, asking.username], ['other', 'someone']);
+  assert.deepEqual([asking.type, asking.username, asking.name], ['other', 'someone', 'My own name']);
 });

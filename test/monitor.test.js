@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const { startServer, makeBot, heldRun } = require('./helpers');
 const fs = require('fs');
 const path = require('path');
-const { withoutMonitor, monitorDenied, backgroundWork } = require('../lib/bots');
+const { withoutMonitor, monitorDenied, backgroundWork, backgroundTurns } = require('../lib/bots');
 
 let srv;
 before(async () => { srv = await startServer(); });
@@ -163,4 +163,76 @@ test('background work is counted by the tasks Claude Code reports, and a call th
   assert.equal(w.count, 0);
   w.see(ended('zz', 'nothing', 'failed'));
   assert.equal(w.count, 0, 'never below none');
+});
+
+// Claude Code 2.1.331 backgrounds a helper by itself (the Agent call has no run_in_background), goes on with a top-level
+// turn of its own after each task_notification and writes ONE result at the very end, with the first turn's text,
+// result_index 0 and that turn's duration only (#1815). The reply is the last turn's, which the result does not hold.
+const VERDICT = 'Two issues can be closed now.\n\n[[ask: Close #1? | Yes | Not now]]\n[[ask: Close #2? | Yes | Not now]]';
+const verdictRun = async (spec, name, result = VERDICT) => {
+  const bot = await makeBot(srv, { name, allowedTools: ['Read'] });
+  helper(srv, spec);
+  fs.writeFileSync(path.join(srv.out, 'result.txt'), result);
+  try {
+    const r = await srv.api(`/bots/${bot.id}/run`, { method: 'POST', body: { prompt: 'Review my list' } });
+    return await srv.finished(r.data.id);
+  } finally { noHelper(srv); }
+};
+
+test('a run whose turns went on after its helpers ended has the last turn as its reply, and the whole run as its duration (#1815)', async () => {
+  const meta = await verdictRun({ deferred: true, helpers: 3, ms: 250 }, 'Reviewer');
+  assert.equal(meta.status, 'success', meta.error);
+  assert.equal(meta.result, 'Two issues can be closed now.', 'the verdict without its ask lines, not the first turn, not "Part 2 is done"');
+  assert.deepEqual(meta.questions, ['Close #1?', 'Close #2?']);
+  assert.deepEqual(meta.questionChoices, [['Yes', 'Not now'], ['Yes', 'Not now']]);
+  assert.ok(meta.durationMs >= 700, `the run's own time, not the first turn's 5 ms: ${meta.durationMs}`);
+});
+
+test('the result of a run with background turns that has no ask line is the last turn, as it is written (#1815)', async () => {
+  const meta = await verdictRun({ deferred: true, helpers: 1, ms: 100 }, 'Plain Reviewer', 'Nothing to close.');
+  assert.equal(meta.result, 'Nothing to close.');
+  assert.equal(meta.questions, undefined);
+});
+
+test('a run with a result per turn (2.1.332) still ends with the last result\'s reply, and one without background work with its result (#1815)', async () => {
+  const meta = await helperRun(srv, { ms: 200 }, 'Per Turn Auditor');
+  assert.equal(meta.result, 'Merged: no blockers.');
+  const bot = await makeBot(srv, { name: 'Plain Worker', allowedTools: ['Read'] });
+  fs.writeFileSync(path.join(srv.out, 'result.txt'), 'All done.');
+  try {
+    const r = await srv.api(`/bots/${bot.id}/run`, { method: 'POST', body: { prompt: 'Do it' } });
+    const plain = await srv.finished(r.data.id);
+    assert.equal(plain.result, 'All done.');
+    assert.equal(plain.durationMs, 5, 'the result line\'s own duration, as before');
+  } finally { fs.rmSync(path.join(srv.out, 'result.txt'), { force: true }); }
+});
+
+test('the last top-level text counts only from a turn that began after a task_notification (#1815)', () => {
+  const text = (t, parent = null) => ({ type: 'assistant', parent_tool_use_id: parent, message: { content: [{ type: 'text', text: t }] } });
+  const init = { type: 'system', subtype: 'init' };
+  const notified = { type: 'system', subtype: 'task_notification', task_id: 'a1', status: 'completed' };
+  const w = backgroundTurns();
+  w.see(init);
+  w.see(text('First turn.'));
+  assert.equal(w.reply, null, 'a first turn alone is the result\'s');
+  w.see(notified);
+  w.see(text('Still the first turn.'));
+  assert.equal(w.reply, null, 'a notification alone starts no turn');
+  w.see(init);
+  w.see(text('A helper\'s words.', 'toolu_1'));
+  assert.equal(w.reply, null, 'a helper\'s own message is not the run\'s');
+  w.see({ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'tool_use', id: 't', name: 'Read', input: {} }] } });
+  assert.equal(w.reply, null, 'a turn with no text says nothing yet');
+  w.see(text('Group C is done.'));
+  w.see(notified);
+  w.see(init);
+  w.see(text('  The verdict.  '));
+  assert.equal(w.reply, 'The verdict.');
+  w.see({ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'thinking', thinking: 'hm' }] } });
+  assert.equal(w.reply, 'The verdict.', 'a message with no text leaves the last one');
+  const again = backgroundTurns();
+  again.see(init);
+  again.see(init); // an init with no notification before it (a resumed session) is not a turn after background work
+  again.see(text('Only turn.'));
+  assert.equal(again.reply, null);
 });

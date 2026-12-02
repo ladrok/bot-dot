@@ -274,11 +274,38 @@ const finish = () => {
     // and a second result with the reply. Its fields: ms (how long the task runs, default 300), every (ms between
     // task_updated lines, none by default), status (of the notification, default "completed"), tool (false: no Agent call
     // before task_started, as for a kind of task botdot does not know by its tool name), notified (false: no
-    // task_notification at all).
+    // task_notification at all), deferred (as Claude Code 2.1.331 writes a run, #1815: `helpers` Agent calls with no
+    // run_in_background, backgrounded by Claude Code itself; the text of a first turn and no result for it; then, `ms`
+    // after each other, a task_notification, a top-level system/init and a short turn of its own, the last with the reply
+    // ($FAKE_OUT/result.txt); and then ONE result, with the first turn's text, result_index 0 and that turn's duration).
     if (has('helper.json') && !end.waited) {
       end.waited = true;
       const o = JSON.parse(fs.readFileSync(path.join(OUT, 'helper.json'), 'utf8'));
       const line = (ev) => console.log(JSON.stringify({ session_id: SID, ...ev }));
+      if (o.deferred) {
+        const ids = Array.from({ length: o.helpers || 2 }, (_, i) => i + 1);
+        const turn = (id, text) => line({ type: 'assistant', parent_tool_use_id: null, message: { id, content: [{ type: 'text', text }] } });
+        for (const i of ids) {
+          line({ type: 'assistant', parent_tool_use_id: null, message: { id: 'msg_first', content: [{ type: 'tool_use', id: `toolu_ag${i}`, name: 'Agent', input: { description: `part ${i}`, prompt: 'check it' } }] } });
+          line({ type: 'system', subtype: 'task_started', task_id: `h${i}`, tool_use_id: `toolu_ag${i}`, task_type: 'local_agent', is_backgrounded: true });
+        }
+        turn('msg_first', 'I will come back with the verdict.');
+        line({ type: 'assistant', parent_tool_use_id: 'toolu_ag1', message: { id: 'msg_child', content: [{ type: 'text', text: 'A helper says: all fine.' }] } }); // a helper's own words are not the reply
+        let step = 0;
+        const next = () => {
+          const i = ids[step++];
+          line({ type: 'system', subtype: 'task_notification', task_id: `h${i}`, tool_use_id: `toolu_ag${i}`, status: 'completed', summary: `part ${i}` });
+          line({ type: 'system', subtype: 'init', model: 'fake-model' });
+          if (step < ids.length) { turn(`msg_turn${step}`, `Part ${i} is done. Waiting for the others.`); setTimeout(next, o.ms || 300); return; }
+          turn('msg_last', result);
+          line({ type: 'result', subtype: 'success', is_error: false, result: 'I will come back with the verdict.', total_cost_usd: 0.01, usage: USAGE, num_turns: 9, duration_ms: 5, result_index: 0, begun_message_ids: ['msg_first'] });
+          const gone = () => { if (!fs.existsSync(path.join(OUT, 'linger'))) process.exit(0); };
+          gone();
+          setInterval(gone, 20);
+        };
+        setTimeout(next, o.ms || 300);
+        return;
+      }
       if (o.tool !== false) line({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'toolu_ag1', name: 'Agent', input: { description: 'review', prompt: 'review it', run_in_background: true } }] } });
       line({ type: 'system', subtype: 'task_started', task_id: 'a1b2c3', tool_use_id: 'toolu_ag1', task_type: 'local_agent', description: 'review' });
       line({ type: 'result', subtype: 'success', is_error: false, result: 'Four reviewers are auditing it; I will merge their findings.', total_cost_usd: 0.01, usage: USAGE, num_turns: 1, duration_ms: 5 });

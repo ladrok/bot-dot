@@ -77,6 +77,35 @@ test('a deleted bot leaves its team in every project', async () => {
   assert.ok(list.every((c) => c.teams.every((t) => !t.bots.includes(extra.id))), JSON.stringify(list.map((c) => c.teams)));
 });
 
+test('#1820: a bot in a team of one project and the Project Manager of another reaches both to-dos, and names which', async () => {
+  const [first, second] = (await srv.api('/company/list')).data.projects.map((c) => c.id);
+  const pm = await makeBot(srv, { name: 'Both Ways', emoji: '🧭' });
+  assert.equal((await srv.api(at('/company/teams', first), { method: 'POST', body: { name: 'Ops', bots: [pm.id] } })).status, 200);
+  assert.equal((await srv.api(at('/company', second), { method: 'PATCH', body: { lead: pm.id } })).status, 200);
+  await srv.api(at('/company/todos', first), { method: 'POST', body: { text: 'Fernhill chore' } });
+  await srv.api(at('/company/todos', second), { method: 'POST', body: { text: 'Mealwise chore' } });
+  const { rec, token } = await heldRun(srv, pm, 'What is on the lists?');
+  assert.equal(rec.self.env.SELF_TODOS, '1');
+  let r = (await self(srv, token, 'todos', { action: 'list' })).data;
+  assert.equal(r.ok, false);
+  assert.match(r.error, /You work on several projects \("Fernhill", "Mealwise"\): say which with project/);
+  r = (await self(srv, token, 'todos', { action: 'list', project: 'Fernhill' })).data;
+  assert.match(r.text, /Fernhill chore/);
+  r = (await self(srv, token, 'todos', { action: 'list', project: 'Mealwise' })).data;
+  assert.match(r.text, /Mealwise chore/);
+  const chore = (await srv.api(at('/company', second))).data.company.todos.find((x) => x.text === 'Mealwise chore');
+  r = (await self(srv, token, 'todos', { action: 'set', id: chore.id, done: true, project: 'Mealwise' })).data;
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.ok((await srv.api(at('/company', second))).data.company.todos.find((x) => x.id === chore.id).done);
+  r = (await self(srv, token, 'todos', { action: 'list', project: 'Nowhere' })).data;
+  assert.match(r.error, /You work on no project called "Nowhere"\. Yours: "Fernhill", "Mealwise"/);
+  // Its other project tools are the team's only: the cards of the project it runs stay shut, those of its team open.
+  r = (await self(srv, token, 'cards', { action: 'list', project: 'Mealwise' })).data;
+  assert.match(r.error, /no team of a project called "Mealwise"/);
+  srv.unhold();
+  await srv.api(at('/company', second), { method: 'PATCH', body: { lead: null } });
+});
+
 test('a bot on teams of two projects is told the to-dos of each and names the project its tools work on', async () => {
   const [first, second] = (await srv.api('/company/list')).data.projects.map((c) => c.id);
   assert.equal((await srv.api(at('/company/teams', first), { method: 'POST', body: { name: 'Writers', bots: [b.id] } })).status, 200);

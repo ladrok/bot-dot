@@ -28,3 +28,5 @@ ADR 110 gave the company (the Projects place, spec #687) a list of the owner's t
 - Android shows the old list until it is drawn there with the same filters.
 
 _Amended by [ADR 190](190-the-owners-dated-to-do-starts-its-bot-on-its-day.md): the owner's item for a bot dated for a later day, and each next item of its repeat, starts the bot on its day too._
+
+_Amended by [#1820](https://github.com/ladrok/bot-dot/issues/1820) ([decision](../decisions/2026-12-02-the-project-manager-keeps-the-project-to-do-without-joining-a-team.md)): the project's Project Manager (ADR 230), though in no team, has the bots' to-do tools for every project it runs and counts as a bot of the project for assigning; it deletes none._

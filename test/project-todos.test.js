@@ -181,7 +181,69 @@ test('a bot in no team of the project has no to-do tools and is refused', async 
   assert.equal(rec.self.env.SELF_PROJECT, '0');
   assert.doesNotMatch(rec.system, /list_project_todos/);
   const r = (await self(srv, token, 'todos', { action: 'list' })).data;
-  assert.deepEqual([r.ok, r.error], [false, 'You are in no team of a project.']);
+  assert.deepEqual([r.ok, r.error], [false, 'You are in no team of a project and run none as its Project Manager.']);
+  assert.equal(rec.self.env.SELF_TODOS, '0');
+  srv.unhold();
+});
+
+test("#1820: the project's Project Manager, no member of a team, lists, adds, ticks and assigns to itself, and only the to-dos", async (t) => {
+  const pm = await makeBot(srv, { name: 'Todo Boss', emoji: '🧭' });
+  const open = await srv.api('/company/todos', { method: 'POST', body: { text: 'Send the newsletter', due: '2099-02-01' } });
+  const item = open.data.todos.at(-1);
+  assert.equal((await srv.api('/company', { method: 'PATCH', body: { lead: pm.id } })).status, 200);
+  t.after(() => srv.api('/company', { method: 'PATCH', body: { lead: null } }));
+
+  const { rec, token } = await heldRun(srv, pm, 'Clear the to-dos.');
+  assert.equal(rec.self.env.SELF_TODOS, '1', 'its run has the to-do tools');
+  assert.equal(rec.self.env.SELF_PROJECT, '0', 'not the calendar, cards, goals or board');
+  assert.match(rec.stdin + rec.system, /The project's to-do is yours to keep: list_project_todos, add_project_todo, and set_project_todo/);
+  assert.match(rec.stdin + rec.system, /Only the owner deletes an item/);
+  const tools = rpcClient(t, 'self-mcp.js', rec.self.env);
+  const names = (await tools.request('tools/list')).tools.map((x) => x.name);
+  assert.deepEqual(names.filter((n) => /project_todo/.test(n)), ['list_project_todos', 'add_project_todo', 'set_project_todo']);
+  assert.ok(!names.some((n) => /project_(calendar|event|card|goal)|board|read_project_source/.test(n)), names.join(', '));
+  assert.ok(!names.some((n) => /delete|remove.*todo/i.test(n)), 'no delete tool');
+
+  let r = (await self(srv, token, 'todos', { action: 'list' })).data;
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.match(r.text, /Send the newsletter/);
+  r = (await self(srv, token, 'todos', { action: 'set', id: item.id, done: true })).data;
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.match(r.text, /Send the newsletter.*done\)/);
+  assert.ok((await todos()).find((x) => x.id === item.id).done);
+  assert.match(await tools.text('list_project_todos', { filter: 'done' }), /Send the newsletter/);
+
+  // It adds, to the owner, to a bot of the project, and to itself ("me"): it is a bot of the project it runs.
+  assert.equal((await self(srv, token, 'todos', { action: 'add', text: 'Plan the week', assignee: 'me' })).data.ok, true);
+  assert.equal((await todos()).at(-1).bot, pm.id);
+  r = (await self(srv, token, 'todos', { action: 'add', text: 'Draft the posts', assignee: 'Todo Helper' })).data;
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal((await todos()).at(-1).bot, b.id);
+  r = (await self(srv, token, 'todos', { action: 'add', text: 'Ask Todo Boss', assignee: 'Todo Boss' })).data;
+  assert.equal(r.ok, true, 'by name too');
+  r = (await self(srv, token, 'todos', { action: 'add', text: 'x', assignee: 'Todo Loner' })).data;
+  assert.equal(r.ok, false, 'a bot outside the project is refused');
+  assert.equal((await self(srv, token, 'todos', { action: 'delete', id: item.id })).data.ok, false, 'it never deletes');
+  assert.ok((await todos()).some((x) => x.id === item.id));
+
+  // The other project tools stay shut for it.
+  assert.deepEqual((await self(srv, token, 'cards', { action: 'list' })).data.error, 'You are in no team of a project.');
+  assert.deepEqual((await self(srv, token, 'calendar', { action: 'list' })).data.error, 'You are in no team of a project.');
+  srv.unhold();
+});
+
+test("#1820: a bot that is neither a member nor the Project Manager is still refused, with the Project Manager picked", async (t) => {
+  const pm = await makeBot(srv, { name: 'Todo Boss Two', emoji: '🪭' });
+  assert.equal((await srv.api('/company', { method: 'PATCH', body: { lead: pm.id } })).status, 200);
+  t.after(() => srv.api('/company', { method: 'PATCH', body: { lead: null } }));
+  const { rec, token } = await heldRun(srv, loner, 'Hello.');
+  assert.equal(rec.self.env.SELF_TODOS, '0');
+  assert.doesNotMatch(rec.system, /list_project_todos/);
+  for (const action of ['list', 'add', 'set']) {
+    const r = (await self(srv, token, 'todos', { action, text: 'x', id: 'x' })).data;
+    assert.equal(r.ok, false);
+    assert.match(r.error, /You are in no team of a project and run none/);
+  }
   srv.unhold();
 });
 

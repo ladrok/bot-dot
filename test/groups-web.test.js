@@ -59,7 +59,7 @@ function page({ features = ['groups', 'unread'], bots = BOTS, groups = [DEV], re
     mentionSig: () => state.bots.map((b) => b.name).join('|'), messageKey: () => 'k'.repeat(32), withFailed: (a, b) => a || b, readyFiles: (l) => l || [],
     dashStrip: () => '<button class="dash" data-contact="dashboard"></button>', fitStrip() {}, chiefFigure: () => '<chief>', hitHTML: () => '', openChiefChat() {}, openGroupMenu() {}, reducedMotion: () => true,
     $: (sel, root) => (root ? root.querySelector(sel) : doc[sel] ?? null), $$: (sel, root) => (root ? root.querySelectorAll(sel) : Array.isArray(doc[sel]) ? doc[sel] : []),
-    document: { activeElement: null }, gaps: [], scrollToNew() {}, wireChoices() {}, markSearch() {}, setSendBusy() {}, openRun: (id) => said.opened.push(id),
+    document: { activeElement: null }, gaps: [], scrollToNew() {}, redrawChat: (thread, atEnd, draw) => { draw(); if (atEnd) thread.scrollTop = thread.scrollHeight; }, wireChoices() {}, markSearch() {}, setSendBusy() {}, openRun: (id) => said.opened.push(id),
     jumpTo: (row) => { state.jump = null; if (row) said.jumped.push(row.id); return !!row; },
     EventSource, requestAnimationFrame: (fn) => said.frames.push(fn), draftSource: (t) => t,
   });

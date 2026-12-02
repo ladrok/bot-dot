@@ -786,10 +786,11 @@ function renderGroupChat() {
   if (root.dataset.sig !== sig) {
     const atBottom = !root.dataset.sig || thread.scrollHeight - thread.scrollTop - thread.clientHeight < 120;
     root.dataset.sig = sig;
-    items.innerHTML = groupThreadHTML(g, chat, newFirst);
-    items.classList.toggle('empty', !!$('.chat-empty', items));
-    drawReplyMentions(items, key);
-    if (atBottom) thread.scrollTop = thread.scrollHeight;
+    redrawChat(thread, atBottom, () => {
+      items.innerHTML = groupThreadHTML(g, chat, newFirst);
+      items.classList.toggle('empty', !!$('.chat-empty', items));
+      drawReplyMentions(items, key);
+    });
     scrollToNew(thread);
     $$('[data-expand]', items).forEach((el) => (el.onclick = (e) => { if (!e.target.closest('a') && getSelection().isCollapsed) el.firstElementChild.classList.toggle('clamp'); })); // a click that ends a selection (to quote it) folds nothing
     $$('[data-details]', items).forEach((el) => (el.onclick = () => openRun(el.dataset.details)));

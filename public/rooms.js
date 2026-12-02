@@ -335,11 +335,10 @@ function renderRoomChat(root, r) {
   const atBottom = !root.dataset.sig || thread.scrollHeight - thread.scrollTop - thread.clientHeight < 120;
   root.dataset.sig = sig;
   const items = $('.r-items', thread);
-  items.innerHTML = roomThreadHTML(r, chat);
+  redrawChat(thread, atBottom, () => { items.innerHTML = roomThreadHTML(r, chat); });
   $$('[data-expand]', items).forEach((el) => (el.onclick = (e) => { if (!e.target.closest('a') && getSelection().isCollapsed) el.firstElementChild.classList.toggle('clamp'); }));
   const earlier = $('[data-earlier]', items);
   if (earlier) earlier.onclick = () => { earlier.disabled = true; loadRoomChat(r.id, chat.items[0]?.id || ''); };
-  if (atBottom) thread.scrollTop = thread.scrollHeight;
 }
 
 // The bots a mention can name in a room (app.js, mentionCtx): every bot in it, told apart by account.

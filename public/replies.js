@@ -166,6 +166,14 @@ function keepFold(thread, fold, top, atEnd) {
   const toEnd = thread.scrollHeight - thread.clientHeight - thread.scrollTop;
   if (toEnd > 0) thread.scrollTop += Math.min(toEnd, Math.max(0, room));
 }
+// A chat draws its rows again (`draw` swaps them in) and keeps the owner's place: at its end it ends at its end, read
+// further up it stays on the text it showed. WebKit (Safari, the Mac app) resets a scroll box's position when its rows
+// are parsed again with innerHTML (Chrome does not), so the place is put back, as the Chief's chat does (#1073, #1822).
+function redrawChat(thread, atEnd, draw) {
+  const at = thread.scrollTop;
+  draw();
+  thread.scrollTop = atEnd ? thread.scrollHeight : at;
+}
 // A chat that gets shorter or taller (a plan above the message box, the box growing with what is typed) stays at its
 // end when it was there.
 const heldChats = new WeakMap(); // thread -> its last height

@@ -664,5 +664,6 @@
   "Keypad": "Tastierino",
   "Privacy policy": "Informativa sulla privacy",
   "Only what is in this file loads": "Si carica solo il contenuto del file",
-  "The files beside it load, nothing from the internet": "Si caricano i file accanto, niente da internet"
+  "The files beside it load, nothing from the internet": "Si caricano i file accanto, niente da internet",
+  "This no longer waits for your OK.": "Non attende più il tuo OK."
 }

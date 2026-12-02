@@ -284,6 +284,8 @@ class MainActivity : ComponentActivity() {
                 val botsNow by app.store.bots.value.collectAsState()
                 val groupsNow by app.store.groups.value.collectAsState()
                 val chiefNow by app.store.chief.value.collectAsState()
+                val needsHeld by app.store.needs.value.collectAsState()
+                val cardsWaiting = remember(needsHeld) { dev.botdot.app.data.ProjectUpdateCard.waiting(needsHeld) } // the cards a project update's Needs you rows follow (#1810)
                 // The chats' Android conversations follow the lists (#1116): the Chief and the pinned bots on the launcher,
                 // a deleted bot's or group's shortcut gone. On the notifier's own lane, beside what it rings.
                 LaunchedEffect(botsNow, groupsNow) {
@@ -441,7 +443,7 @@ class MainActivity : ComponentActivity() {
                 CompositionLocalProvider(LocalListToggle provides toggleList.takeIf { panes && !keypad }, LocalChiefName provides chiefName,
                     dev.botdot.app.ui.LocalOpenConnectors provides { nav.navigate("connectors") },
                     // The rows of a project update's card open a chat, the cards in Needs you or the project's Board (#1755).
-                    dev.botdot.app.ui.LocalProjectUpdateWays provides dev.botdot.app.ui.ProjectUpdateWays(botsNow, { open(it) }, { goSpace(it) }),
+                    dev.botdot.app.ui.LocalProjectUpdateWays provides dev.botdot.app.ui.ProjectUpdateWays(botsNow, { open(it) }, { goSpace(it) }, cardsWaiting),
                     // A bot's name in a message opens its chat; the Chief's, the latest chat of the Chief.
                     dev.botdot.app.ui.LocalOpenChat provides { id -> open(if (id == dev.botdot.app.data.Mentions.CHIEF) "chief/latest" else "bot/$id") }) {
                 // The first-run question for that name, once the phone is in (not while it connects or signs in).

@@ -83,4 +83,20 @@ class ProjectUpdateCardTest {
         val message = ChiefMessage(role = "chief", projectUpdate = "k", updateValue = update)
         assertEquals("Qwotz Development", message.update?.projectName)
     }
+
+    // A Needs you row follows its card (#1810; web: test/project-update-card-web.test.js): the cards that wait now, with where each opens.
+    @Test fun theCardsThatWaitAreTheAsksAndTheRequestsTheAppHolds() {
+        val group = kotlinx.serialization.json.JsonPrimitive("g1")
+        val held = Needs(
+            requests = listOf(LoginRequest(id = "req1", bot = BotRef("infra")), LoginRequest(id = "pay1", kind = "card")),
+            asks = listOf(Ask(id = "ask1", bot = BotRef("qa")), Ask(id = "ask2", bot = BotRef("qa"), groupIdValue = group), Ask(id = "ask3")),
+        )
+        assertEquals(
+            mapOf("req1" to "bot/infra", "pay1" to "needs", "ask1" to "bot/qa", "ask2" to "group/g1", "ask3" to "needs"),
+            ProjectUpdateCard.waiting(held), "a team's chat before its bot's, the Chief's and nobody's cards in Needs you",
+        )
+        assertEquals(emptyMap(), ProjectUpdateCard.waiting(Needs()), "nothing waits: every card is gone")
+        assertNull(ProjectUpdateCard.waiting(null), "not read yet: the rows stay as recorded")
+        assertNull(ProjectUpdateCard.waiting(Needs(cardsRead = false)), "a list that failed to load is empty, not a list of nothing waiting: the rows stay as recorded")
+    }
 }

@@ -689,6 +689,7 @@ function chatsOfAsk(x) {
 // the open bot's chat and the open Chief chat follow at once, as the banner does (showNeeds). Without this a card
 // that came meanwhile stood only in Needs you, under a chat that said "Waiting for your OK", until the next refresh.
 function drawChatCards() {
+  if (typeof ProjectUpdate === 'object') ProjectUpdate.sync(document); // a project update's Needs you rows follow their cards: in the Chief's chat (dock or full view) and the Project Manager's
   if (state.view === 'bot' && state.botId && $('#view-bot')?.dataset.bot === state.botId) updateChatNeeds($('#bot-thread'), state.botId);
   if (state.view === 'chief' && state.chatId) {
     updateChatNeeds($('#chat-thread'), 'chief');

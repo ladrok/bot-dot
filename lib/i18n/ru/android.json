@@ -664,5 +664,6 @@
   "Keypad": "Панель клавиш",
   "Privacy policy": "Политика конфиденциальности",
   "Only what is in this file loads": "Загружается только то, что есть в файле",
-  "The files beside it load, nothing from the internet": "Файлы рядом загружаются, из интернета — ничего"
+  "The files beside it load, nothing from the internet": "Файлы рядом загружаются, из интернета — ничего",
+  "This no longer waits for your OK.": "Это больше не ждёт вашего согласия."
 }

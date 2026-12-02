@@ -634,5 +634,6 @@
   "Keypad": "Keypad",
   "Privacy policy": "Kebijakan privasi",
   "Only what is in this file loads": "Hanya isi file ini yang dimuat",
-  "The files beside it load, nothing from the internet": "File di sebelahnya dimuat, tidak ada dari internet"
+  "The files beside it load, nothing from the internet": "File di sebelahnya dimuat, tidak ada dari internet",
+  "This no longer waits for your OK.": "Ini sudah tidak menunggu persetujuanmu."
 }

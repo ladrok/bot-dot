@@ -1982,5 +1982,6 @@
   "Open {name} · {size}": "Ouvrir {name} · {size}",
   "{n} changes, newest first. Tap a title for more.": "{n} nouveautés, les plus récentes d'abord. Touche un titre pour en savoir plus.",
   "Only what is in this file loads": "Seul le contenu de ce fichier est chargé",
-  "The files beside it load, nothing from the internet": "Les fichiers voisins sont chargés, rien depuis internet"
+  "The files beside it load, nothing from the internet": "Les fichiers voisins sont chargés, rien depuis internet",
+  "Saving replaces the secret of {name}, which {bot} already uses. Its bots and its name stay.": "L'enregistrement remplace la valeur enregistrée de {name}, que {bot} utilise déjà. Ses bots et son nom restent les mêmes."
 }

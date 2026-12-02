@@ -1,0 +1,184 @@
+// The Chief opens a login request for a bot (#1818): when the bot has an open one for that site already, the Chief
+// joins it (one request, one save answers both waits) and it stands in the Chief's chat too; and a request for a
+// site whose login is already shared with the bot says which entry a save replaces, so the pop-up can name it and
+// fill it in, and the save updates that entry in place. The server through its API, on the built-in vault.
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const crypto = require('crypto');
+
+process.env.BOT_DOT_VAULT_KEY = crypto.randomBytes(32).toString('hex');
+const loginRequests = require('../lib/login-requests');
+const { startServer, makeBot, heldRun } = require('./helpers');
+
+// ---------- the request (lib/login-requests.js) ----------
+
+test('the Chief asks for a login the bot asked for: the same request, marked as the Chief\'s too, still the bot\'s run\'s wait', () => {
+  const events = [];
+  const off = loginRequests.onRunWaits((r, waits) => events.push([r.id, waits]));
+  const mine = loginRequests.create({ botId: 'b1', runId: 'run1', site: 'joined.example.com', from: 'bot' });
+  assert.equal(mine.chiefAsked, undefined, 'a bot\'s own request is not marked');
+  const chiefs = loginRequests.create({ botId: 'b1', site: 'joined.example.com', from: 'chief', reason: 'A new key.' });
+  assert.equal(chiefs.id, mine.id, 'one request');
+  assert.equal(chiefs.chiefAsked, true);
+  assert.equal(chiefs.from, 'bot', 'it stays the bot\'s: its run waits for it');
+  assert.equal(loginRequests.waitsFor('run1'), true);
+  assert.deepEqual(events, [[mine.id, true]], 'no second wait of the run opened');
+  assert.equal(loginRequests.pending().filter((r) => r.site === 'joined.example.com').length, 1);
+  // Asked twice, still one.
+  assert.equal(loginRequests.create({ botId: 'b1', site: 'joined.example.com', from: 'chief' }).id, mine.id);
+  loginRequests.settle(mine.id, 'declined');
+  off();
+});
+
+test('a request of the Chief\'s is the Chief\'s alone, a bot\'s that nobody joined the bot\'s alone, and a card is never joined', () => {
+  const chief = loginRequests.create({ botId: 'b2', site: 'chief-only.example.com', from: 'chief' });
+  assert.equal(chief.chiefAsked, undefined);
+  assert.equal(loginRequests.create({ botId: 'b2', runId: 'r2', site: 'chief-only.example.com', from: 'bot' }).id, chief.id, 'a bot joining the Chief\'s request is as before');
+  const card = loginRequests.create({ botId: 'b2', runId: 'r2', site: 'pay.example.com', from: 'bot', kind: 'card', card: { id: 'c', name: 'Visa', last4: '1111' } });
+  const again = loginRequests.create({ botId: 'b2', site: 'pay.example.com', from: 'chief', kind: 'card', card: { id: 'c', name: 'Visa', last4: '1111' } });
+  assert.equal(again.id, card.id);
+  assert.equal(again.chiefAsked, undefined, 'a payment is the bot\'s');
+  for (const r of loginRequests.pending()) loginRequests.settle(r.id, 'declined');
+});
+
+// ---------- through the server ----------
+
+let srv; let bot; let token; let echo; let echoed;
+const open = async (id) => (await srv.api('/vault/requests')).data.find((r) => r.id === id);
+const answer = (id, body) => srv.api(`/vault/requests/${id}`, { method: 'POST', body });
+const asBot = (p, body) => srv.api(`/vault/session/${p}`, { method: body ? 'POST' : 'GET', body, headers: { 'X-Vault-Token': token } });
+const asked = (r) => { assert.equal(r.status, 201, JSON.stringify(r.data)); return r.data.id; };
+const botAsks = (site, extra = {}) => asBot('request', { site, reason: 'It rejects the key.', ...extra }).then(asked);
+const chiefAsks = (site, extra = {}) => srv.asChief('/vault/requests', { method: 'POST', body: { site, forBot: bot.id, reason: 'A new key.', ...extra } }).then(asked);
+const save = async (body) => { const r = await srv.api('/vault', { method: 'POST', body }); assert.equal(r.status, 201, JSON.stringify(r.data)); return r.data; };
+// What the saved secret of a login is, as a server that echoes its Authorization header sees it.
+const secretOf = async (login) => {
+  const r = await asBot('http', { login, url: `http://127.0.0.1:${echo.address().port}/`, headers: { Authorization: 'Bearer {{password}}' } });
+  assert.equal(r.data.ok, true, JSON.stringify(r.data));
+  return echoed.at(-1);
+};
+
+before(async () => {
+  echoed = [];
+  echo = http.createServer((req, res) => { echoed.push(String(req.headers.authorization || '').replace('Bearer ', '')); res.end('ok'); });
+  await new Promise((r) => echo.listen(0, '127.0.0.1', r));
+  srv = await startServer();
+  bot = await makeBot(srv);
+  ({ token } = await heldRun(srv, bot));
+});
+after(async () => { echo.close(); await srv.stop(); });
+
+test('POST /api/vault/requests of the Chief joins the bot\'s open request: the same id, marked chiefAsked, from still the bot', async () => {
+  const mine = await botAsks('joined-api.example.com');
+  const chiefs = await chiefAsks('joined-api.example.com');
+  assert.equal(chiefs, mine);
+  const view = await open(mine);
+  assert.equal(view.from, 'bot');
+  assert.equal(view.chiefAsked, true);
+  assert.equal((await srv.api('/vault/requests')).data.filter((r) => r.site === 'joined-api.example.com').length, 1);
+  await answer(mine, { action: 'decline' });
+});
+
+test('one save answers both waits: the bot\'s run and the Chief\'s tool', async () => {
+  const mine = await botAsks('both-wait.example.com');
+  assert.equal(await chiefAsks('both-wait.example.com'), mine);
+  const botWait = asBot(`request/${mine}/wait`);
+  const chiefWait = srv.asChief(`/vault/requests/${mine}/wait`);
+  const saved = await answer(mine, { action: 'save', name: 'Both', username: 'bart', password: 'both-secret' });
+  assert.equal(saved.data.status, 'saved');
+  for (const w of [await botWait, await chiefWait]) assert.deepEqual([w.data.status, w.data.loginName], ['saved', 'Both']);
+});
+
+test('GET /api/vault/requests: a request for a site whose login is shared with the bot names the entry a save replaces', async () => {
+  const entry = await save({ name: 'OpenRouter Qwotz prod', site: 'openrouter.example.ai', username: 'qwotz', password: 'old-key', type: 'api-token', allowedBots: [bot.id] });
+  const id = await chiefAsks('openrouter.example.ai', { username: 'qwotz' });
+  const view = await open(id);
+  assert.deepEqual(view.replaces, { id: entry.id, name: 'OpenRouter Qwotz prod', username: 'qwotz', type: 'api-token' });
+  assert.equal(view.existing.find((e) => e.id === entry.id).allowed, true, 'existing is as before');
+  await answer(id, { action: 'decline' });
+});
+
+test('a request that names no username still finds the one login of that site shared with the bot; several, or none, find none', async () => {
+  const one = await save({ name: 'Only key', site: 'one.example.ai', username: 'zed', password: 'k1', allowedBots: [bot.id] });
+  const id = await chiefAsks('one.example.ai');
+  assert.equal((await open(id)).replaces.id, one.id);
+  assert.equal((await open(id)).replaces.username, 'zed', 'its username, so the save lands on it');
+  await answer(id, { action: 'decline' });
+
+  await save({ name: 'First', site: 'two.example.ai', username: 'a', password: 'k', allowedBots: [bot.id] });
+  await save({ name: 'Second', site: 'two.example.ai', username: 'b', password: 'k', allowedBots: [bot.id] });
+  const two = await chiefAsks('two.example.ai');
+  assert.equal((await open(two)).replaces, null, 'which one is not known');
+  await answer(two, { action: 'decline' });
+  const named = await chiefAsks('two.example.ai', { username: 'B' });
+  assert.equal((await open(named)).replaces.name, 'Second', 'the username says which, whatever its case');
+  await answer(named, { action: 'decline' });
+
+  const none = await chiefAsks('nothing.example.ai');
+  assert.equal((await open(none)).replaces, null);
+  await answer(none, { action: 'decline' });
+});
+
+test('a login saved for the site but not shared with the bot is not named: the owner shares it, as before', async () => {
+  await save({ name: 'Not shared', site: 'private.example.ai', username: 'me', password: 'k' });
+  const id = await chiefAsks('private.example.ai', { username: 'me' });
+  const view = await open(id);
+  assert.equal(view.replaces, null);
+  assert.equal(view.existing[0].allowed, false);
+  await answer(id, { action: 'decline' });
+});
+
+test('saving the name, username and type the request names updates that entry in place: its id and bots stay, no second entry', async () => {
+  const other = await makeBot(srv, { name: 'Second bot' });
+  const entry = await save({ name: 'Qwotz key', site: 'bank.com', username: 'qwotz', password: 'old-secret', type: 'api-token', allowedBots: [bot.id, other.id], allowedHosts: ['127.0.0.1'] });
+  assert.equal(await secretOf('Qwotz key'), 'old-secret');
+  // A bot's request the Chief joined, as in the report.
+  const mine = await botAsks('bank.com');
+  assert.equal(await chiefAsks('bank.com', { username: 'qwotz' }), mine);
+  const { replaces } = await open(mine);
+  assert.equal(replaces.id, entry.id);
+  // What the pop-up fills in from it.
+  const saved = await answer(mine, { action: 'save', name: replaces.name, username: replaces.username, type: replaces.type, password: 'new-secret' });
+  assert.equal(saved.data.status, 'saved');
+  assert.equal(saved.data.loginName, 'Qwotz key');
+  const entries = (await srv.api('/vault')).data.filter((e) => e.site === 'bank.com');
+  assert.equal(entries.length, 1, 'no second entry');
+  assert.equal(entries[0].id, entry.id, 'the same id');
+  assert.deepEqual([...entries[0].allowedBots].sort(), [bot.id, other.id].sort(), 'its bots stay');
+  assert.deepEqual(entries[0].allowedHosts, ['127.0.0.1'], 'and its hosts');
+  assert.equal(await secretOf('Qwotz key'), 'new-secret', 'the secret is the new one');
+});
+
+test('an entry without a username is replaced by a save of its own type, which the request names', async () => {
+  const entry = await save({ name: 'Bare token', site: 'bare.example.ai', password: 'old', type: 'api-token', allowedBots: [bot.id] });
+  const id = await chiefAsks('bare.example.ai'); // asked as a login: the entry's type is what keeps the save on it
+  const { replaces } = await open(id);
+  assert.deepEqual([replaces.id, replaces.username, replaces.type], [entry.id, '', 'api-token']);
+  await answer(id, { action: 'save', name: replaces.name, username: replaces.username, type: replaces.type, password: 'new' });
+  const entries = (await srv.api('/vault')).data.filter((e) => e.site === 'bare.example.ai');
+  assert.deepEqual(entries.map((e) => e.id), [entry.id]);
+});
+
+// ---------- what the Chief and the bots are told ----------
+
+test('the Chief\'s prompt sends a new value of a saved password or token to request_login, never to the Passwords page', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'lib', 'chief.js'), 'utf8');
+  assert.match(src, /give a new value for a password or a token that is already saved[^\n]*call request_login for that site and username/);
+  assert.match(src, /replaces its secret in place, so its bots stay/);
+  assert.match(src, /Never send them to the Passwords page for it/);
+  assert.doesNotMatch(src, /a password, a token or a card the user changes on the Passwords page/, 'the line that said the opposite is gone');
+  assert.match(src, /a card the user changes on the Passwords page; a password or a token is replaced with request_login/);
+});
+
+test('the Chief\'s and the bots\' request_login descriptions say it replaces a saved login\'s secret in place', () => {
+  const chief = require('../lib/mcp-server').TOOLS.find((t) => t.name === 'request_login').description;
+  assert.match(chief, /new value of a saved login/);
+  assert.match(chief, /replaces its secret in place/);
+  assert.match(chief, /Never send the user to the Passwords page/);
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'lib', 'vault-mcp.js'), 'utf8');
+  const bots = src.slice(src.indexOf("name: 'request_login'"), src.indexOf("name: 'save_to_vault'"));
+  assert.match(bots, /new value of a login already shared with you/);
+  assert.match(bots, /replaces its secret in place/);
+  assert.match(bots, /Never tell the owner to change it in Passwords/);
+});

@@ -1930,5 +1930,6 @@
   "Open {name} · {size}": "{name} öffnen · {size}",
   "{n} changes, newest first. Tap a title for more.": "{n} Änderungen, die neuesten zuerst. Tippe auf einen Titel für mehr.",
   "Only what is in this file loads": "Nur der Inhalt dieser Datei wird geladen",
-  "The files beside it load, nothing from the internet": "Dateien daneben werden geladen, nichts aus dem Internet"
+  "The files beside it load, nothing from the internet": "Dateien daneben werden geladen, nichts aus dem Internet",
+  "Saving replaces the secret of {name}, which {bot} already uses. Its bots and its name stay.": "Speichern ersetzt den gespeicherten Wert von {name}, den {bot} bereits nutzt. Seine Bots und sein Name bleiben gleich."
 }

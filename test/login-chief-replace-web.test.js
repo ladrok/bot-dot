@@ -1,0 +1,85 @@
+// The web page for #1818. A login request the Chief joined (`chiefAsked`) stands in the Chief's chat and in the bot's,
+// one request, one card; and the pop-up of a request that replaces a saved login (`replaces`) says which one, and
+// fills in "Save as", the username and the type from it, so a save updates that entry. The page's own code, cut out
+// of public/ and run on stand-ins.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const vm = require('vm');
+const { page, plain, CODER } = require('./need-cards');
+const { words } = require('./web-page');
+const { webSource } = require('./web-source');
+
+const app = webSource();
+const cut = (from, to) => {
+  const a = app.indexOf(from), b = app.indexOf(to, a);
+  assert.ok(a >= 0 && b > a, `the page has "${from}" … "${to}"`);
+  return app.slice(a, b);
+};
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const text = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+
+const LOGIN = { id: 'r1', kind: 'login', site: 'openrouter.example.ai', name: 'openrouter.example.ai', username: '', from: 'bot', botId: 'coder', bot: CODER, existing: [] };
+const withRequests = (requests) => {
+  const p = page({ state: { bots: [CODER] } });
+  p.ctx.loginReq.pending = requests;
+  return p;
+};
+const keys = (p, scope) => plain(p.chatNeeds(scope).map((x) => x.key));
+
+test('web: a login request the Chief joined stands in the Chief\'s chat and in the bot\'s', () => {
+  const p = withRequests([{ ...LOGIN, chiefAsked: true }]);
+  assert.deepEqual(keys(p, 'chief'), ['req:r1']);
+  assert.deepEqual(keys(p, 'coder'), ['req:r1']);
+});
+
+test('web: a bot\'s own request stays in the bot\'s chat, the Chief\'s own in the Chief\'s', () => {
+  const p = withRequests([LOGIN, { ...LOGIN, id: 'r2', from: 'chief' }]);
+  assert.deepEqual(keys(p, 'coder'), ['req:r1']);
+  assert.deepEqual(keys(p, 'chief'), ['req:r2']);
+});
+
+test('web: a request the Chief joined that was asked in a group stands in that group alone, as before', () => {
+  const p = withRequests([{ ...LOGIN, chiefAsked: true, groupId: 'g1', groupName: 'Writers' }]);
+  assert.deepEqual(keys(p, 'chief'), []);
+});
+
+// ---------- the pop-up ----------
+
+const dialogCtx = vm.createContext({ ...words, esc });
+vm.runInContext(`${cut('const LOGIN_SEARCH_ABOVE', 'function openLoginRequest(r, host = null)')}\nthis.loginRequestReplaces = loginRequestReplaces; this.loginRequestAsking = loginRequestAsking;`, dialogCtx);
+const dialog = cut('function openLoginRequest(r, host = null)', 'async function saveLoginInBackground');
+const REPLACES = { id: 'e1', name: 'OpenRouter Qwotz prod', username: 'qwotz', type: 'api-token' };
+const REQUEST = { ...LOGIN, bot: { id: 'coder', name: 'Coder' }, replaces: REPLACES, existing: [{ id: 'e1', name: 'OpenRouter Qwotz prod', username: 'qwotz', allowed: true }] };
+
+test('web: the pop-up of a request that replaces a saved login names the entry and says its bots stay', () => {
+  const said = text(dialogCtx.loginRequestReplaces(REQUEST));
+  assert.match(said, /Saving replaces the secret of OpenRouter Qwotz prod , which Coder already uses\./);
+  assert.match(said, /Its bots and its name stay\./);
+  assert.equal(dialogCtx.loginRequestReplaces({ ...REQUEST, replaces: null }), '', 'none to replace: the dialog is as before');
+  assert.equal(dialogCtx.loginRequestReplaces({ ...REQUEST, replaces: undefined }), '', 'an older server sends none');
+});
+
+test('web: the entry\'s name is escaped', () => {
+  const html = dialogCtx.loginRequestReplaces({ ...REQUEST, replaces: { ...REPLACES, name: '<img src=x onerror=1>' } });
+  assert.doesNotMatch(html, /<img/);
+  assert.match(html, /&lt;img src=x onerror=1&gt;/);
+});
+
+test('web: the pop-up fills "Save as", the username and the type from the entry it replaces', () => {
+  const asking = dialogCtx.loginRequestAsking(REQUEST);
+  assert.deepEqual([asking.name, asking.username, asking.type], ['OpenRouter Qwotz prod', 'qwotz', 'api-token']);
+  const plainAsk = dialogCtx.loginRequestAsking({ ...LOGIN, type: 'login' });
+  assert.deepEqual([plainAsk.name, plainAsk.username, plainAsk.type], ['openrouter.example.ai', '', 'login'], 'no entry: what the request says');
+  assert.match(dialog, /const ask = loginRequestAsking\(r\);/);
+  assert.match(dialog, /\$\{vaultTypeControl\(ask\.type\)\}/);
+  assert.match(dialog, /\$\{vaultTypeFields\(ask\.type, \{ username: ask\.username \}\)\}/);
+  assert.match(dialog, /name="name" value="\$\{esc\(ask\.name\)\}"/);
+  assert.match(dialog, /\$\{loginRequestReplaces\(r\)\}/);
+});
+
+test('web: a failed save opens the request again with the type and username the owner chose, not the entry\'s', () => {
+  assert.match(app, /openLoginRequest\(\{ \.\.\.x, type: body\.type, username: body\.username \?\? x\.username, typed: true \}/);
+  const again = { ...REQUEST, type: 'other', username: 'someone', typed: true };
+  const asking = dialogCtx.loginRequestAsking(again);
+  assert.deepEqual([asking.type, asking.username], ['other', 'someone']);
+});

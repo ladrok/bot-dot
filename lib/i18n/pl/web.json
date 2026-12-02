@@ -1972,5 +1972,6 @@
   "{name} failed": "{name}: nie udało się",
   "Open card": "Otwórz kartę",
   "Update since {when}": "Zmiany od {when}",
-  "Project update": "Aktualizacja projektu"
+  "Project update": "Aktualizacja projektu",
+  "Saving replaces the secret of {name}, which {bot} already uses. Its bots and its name stay.": "Zapis zastąpi zapisaną wartość {name}, której {bot} już używa. Boty i nazwa zostają bez zmian."
 }

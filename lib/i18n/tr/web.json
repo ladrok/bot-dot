@@ -1930,5 +1930,6 @@
   "Open {name} · {size}": "Aç: {name} · {size}",
   "{n} changes, newest first. Tap a title for more.": "{n} değişiklik, en yenisi başta. Ayrıntı için bir başlığa dokun.",
   "Only what is in this file loads": "Yalnızca bu dosyadakiler yüklenir",
-  "The files beside it load, nothing from the internet": "Yanındaki dosyalar yüklenir, internetten hiçbir şey yüklenmez"
+  "The files beside it load, nothing from the internet": "Yanındaki dosyalar yüklenir, internetten hiçbir şey yüklenmez",
+  "Saving replaces the secret of {name}, which {bot} already uses. Its bots and its name stay.": "Kaydedince {name} kaydının değeri değişir; {bot} bunu zaten kullanıyor. Botları ve adı aynı kalır."
 }

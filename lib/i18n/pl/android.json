@@ -1534,5 +1534,6 @@
   "Bots on its models will run on the default model instead.": "Boty na jego modelach będą działać na modelu domyślnym.",
   "Remove {name} from this message": "Usuń „{name}” z tej wiadomości",
   "Unfolded": "Rozwinięty",
-  "This no longer waits for your OK.": "To już nie czeka na twoją zgodę."
+  "This no longer waits for your OK.": "To już nie czeka na twoją zgodę.",
+  "Saving replaces the secret of {name}, which {bot} already uses. Its bots and its name stay.": "Zapis zastąpi zapisaną wartość {name}, której {bot} już używa. Boty i nazwa zostają bez zmian."
 }

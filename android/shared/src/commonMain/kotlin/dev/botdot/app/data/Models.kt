@@ -1211,6 +1211,13 @@ data class CardRef(val id: String = "", val name: String = "", val brand: String
 @Serializable
 data class ExistingLogin(val id: String, val name: String = "", val username: String = "", val allowed: Boolean = false)
 
+/**
+ * The login already shared with the bot that a save of a request replaces (`replaces` of a login request, #1818): the
+ * card names it and fills in its username and type, so that the save updates it in place.
+ */
+@Serializable
+data class ReplacedLogin(val id: String, val name: String = "", val username: String = "", val type: String = "login")
+
 /** A login saved for another website than the one a bot asks a login for (see OtherLogins). */
 @Serializable
 data class OtherLogin(val id: String, val name: String = "", val username: String = "", val site: String = "")
@@ -1233,12 +1240,29 @@ data class LoginRequest(
     val existing: List<ExistingLogin> = emptyList(),
     // The saved logins of other websites; a server from before them sends none.
     val others: List<OtherLogin> = emptyList(),
+    // A bot's request that the Chief asked for too (#1818): it stands in the Chief's chat as well as the bot's.
+    val chiefAsked: Boolean = false,
+    // The saved login a save replaces, when one is shared with the bot; a server from before it sends none.
+    val replaces: ReplacedLogin? = null,
     // The group it was asked in (docs/api.md, "A card and a question in a group"), kept as it came. Read it through [group].
     @SerialName("groupId") val groupIdValue: JsonElement? = null,
     @SerialName("groupName") val groupNameValue: JsonElement? = null,
 ) {
     /** The group it was asked in, or null: a card of its bot's own chat. */
     val group: GroupRef? get() = GroupRef.of(groupIdValue, groupNameValue)
+
+    /** The username the card starts with: the replaced login's, so that the save lands on it, else the one asked for. */
+    val askedUsername: String get() = replaces?.username ?: username
+
+    /** The type the card starts with: the replaced login's, else the one asked for. */
+    val askedType: String get() = replaces?.type ?: type
+
+    /**
+     * Whether its card stands at the end of the Chief's chat ([chief]) or of the chat of bot [scope] (outside a group): the
+     * Chief's own request in the Chief's, a bot's in its bot's, and one the Chief joined (`chiefAsked`) in both (#1818).
+     */
+    fun standsInChat(chief: Boolean, scope: String): Boolean =
+        if (chief) from == "chief" || chiefAsked else bot?.id == scope && from != "chief"
 }
 
 @Serializable

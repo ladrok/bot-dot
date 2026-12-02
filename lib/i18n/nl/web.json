@@ -1930,5 +1930,6 @@
   "Showing its start (up to 1 MB or 1,000 lines).": "Het begin wordt getoond (tot 1 MB of 1000 regels).",
   "Download it to see everything.": "Download het om alles te zien.",
   "Open {name} · {size}": "{name} openen · {size}",
-  "{n} changes, newest first. Tap a title for more.": "{n} wijzigingen, nieuwste eerst. Tik op een titel voor meer."
+  "{n} changes, newest first. Tap a title for more.": "{n} wijzigingen, nieuwste eerst. Tik op een titel voor meer.",
+  "Saving replaces the secret of {name}, which {bot} already uses. Its bots and its name stay.": "Opslaan vervangt de opgeslagen waarde van {name}, die {bot} al gebruikt. De bots en de naam blijven hetzelfde."
 }

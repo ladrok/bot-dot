@@ -137,6 +137,7 @@ import dev.botdot.app.data.MemoryCard
 import dev.botdot.app.data.MemoryChange
 import dev.botdot.app.data.memoryCard
 import dev.botdot.app.data.OtherLogin
+import dev.botdot.app.data.LoginReplaces
 import dev.botdot.app.data.OtherLogins
 import dev.botdot.app.data.standsInChat
 import dev.botdot.app.data.CardGroups
@@ -314,8 +315,8 @@ fun NeedsYouScreen(app: BotDotApp, onChat: (String) -> Unit = {}, onDone: (() ->
                         onDecline = { act(tr("Declined")) { api!!.answerRequest(r.id, buildJsonObject { put("action", "decline") }) } })
                     else if (r.id in saving) Busy(tr("Saving login…"))
                     else LoginRequestCard(r, who, bitwardenLocked = locked, features = features,
-                        type = chosenType[r.id] ?: VaultTypes.of(r.type).id, onType = { chosenType[r.id] = it },
-                        user = typedUser[r.id] ?: r.username, onUser = { typedUser[r.id] = it },
+                        type = chosenType[r.id] ?: VaultTypes.of(r.askedType).id, onType = { chosenType[r.id] = it },
+                        user = typedUser[r.id] ?: r.askedUsername, onUser = { typedUser[r.id] = it },
                         onUse = { loginId -> act(tr("{name} can use it now", "name" to (r.bot?.name ?: tr("The bot")))) { api!!.answerRequest(r.id, buildJsonObject { put("action", "allow"); put("loginId", loginId) }) } },
                         // A login of another website, after the second question. A refusal (the login has 20
                         // additional hosts already) is the server's sentence, told like every other error; the request stays.
@@ -323,7 +324,7 @@ fun NeedsYouScreen(app: BotDotApp, onChat: (String) -> Unit = {}, onDone: (() ->
                         onUseOther = { loginId, answered -> act(tr("{name} can use it on {site} now", "name" to (r.bot?.name ?: tr("The bot")), "site" to r.site)) { api!!.answerRequest(r.id, buildJsonObject { put("action", "allow"); put("loginId", loginId) }) }.invokeOnCompletion { answered() } },
                         onSave = { sent, pw, master ->
                             api?.let { a ->
-                                app.saveLogin(a, r.id, VaultTypes.requestSave(sent, pw, master), r.bot?.name ?: tr("The bot"))
+                                app.saveLogin(a, r.id, VaultTypes.requestSave(sent, pw, master, LoginReplaces.nameSent(r)), r.bot?.name ?: tr("The bot"))
                             }
                         },
                         onDecline = { act(tr("Declined")) { api!!.answerRequest(r.id, buildJsonObject { put("action", "decline") }) } })
@@ -484,7 +485,7 @@ fun ChatNeeds(app: BotDotApp, scope: String, only: Set<String>? = null, except: 
     // Under a message that names cards (`only`, ADR 252): those cards alone, wherever they stand. At the end of the
     // chat: none of the cards a message of it names (`except`), which stand under that message.
     val myAsks = asks.filter { a -> (if (only != null) a.id in only else a.standsInChat(scope) && a.id !in except) && decided.none { it.key == "a:${a.id}" } }
-    val reqs = requests.filter { r -> (if (only != null) r.id in only else here(r.group) && (group != null || if (chief) r.from == "chief" else r.bot?.id == scope && r.from != "chief") && r.id !in except) && decided.none { it.key == "r:${r.id}" } }
+    val reqs = requests.filter { r -> (if (only != null) r.id in only else here(r.group) && (group != null || r.standsInChat(chief, scope)) && r.id !in except) && decided.none { it.key == "r:${r.id}" } }
     // A locked Bitwarden stands in the chat of the bot that waits for it, where it is unlocked.
     val locked = bw?.configured == true && bw.unlocked == false
     val bwHere = locked && only == null && !chief && group == null && bw?.wantedBy?.id == scope
@@ -529,11 +530,11 @@ fun ChatNeeds(app: BotDotApp, scope: String, only: Set<String>? = null, except: 
                 onDecline = { answerRequest(r, tr("Declined")) { api!!.answerRequest(r.id, buildJsonObject { put("action", "decline") }) } })
             else if (r.id in saving) Busy(tr("Saving login…"))
             else LoginRequestCard(r, who, named = shown, bitwardenLocked = locked, features = features,
-                type = chosenType[r.id] ?: VaultTypes.of(r.type).id, onType = { chosenType[r.id] = it },
-                user = typedUser[r.id] ?: r.username, onUser = { typedUser[r.id] = it },
+                type = chosenType[r.id] ?: VaultTypes.of(r.askedType).id, onType = { chosenType[r.id] = it },
+                user = typedUser[r.id] ?: r.askedUsername, onUser = { typedUser[r.id] = it },
                 onUse = { loginId -> answerRequest(r, tr("{name} can use it now", "name" to botName)) { api!!.answerRequest(r.id, buildJsonObject { put("action", "allow"); put("loginId", loginId) }) } },
                 onUseOther = { loginId, answeredIt -> answerRequest(r, tr("{name} can use it on {site} now", "name" to botName, "site" to r.site)) { api!!.answerRequest(r.id, buildJsonObject { put("action", "allow"); put("loginId", loginId) }) }.invokeOnCompletion { answeredIt() } },
-                onSave = { sent, pw, master -> api?.let { a -> app.saveLogin(a, r.id, VaultTypes.requestSave(sent, pw, master), botName) } },
+                onSave = { sent, pw, master -> api?.let { a -> app.saveLogin(a, r.id, VaultTypes.requestSave(sent, pw, master, LoginReplaces.nameSent(r)), botName) } },
                 onDecline = { answerRequest(r, tr("Declined")) { api!!.answerRequest(r.id, buildJsonObject { put("action", "decline") }) } })
         }
         jobs.forEach { (b, j) ->
@@ -815,9 +816,10 @@ private fun LoginRequestCard(r: LoginRequest, who: Named, named: Boolean = true,
                     modifier = Modifier.clip(Radius.small).clickable(onClickLabel = if (othersOpen) tr("Hide the list") else tr("Show the list")) { othersOpen = !othersOpen }.padding(Space.s8))
                 if (othersOpen) OtherLoginsList(others, typed, { typed = it }) { picked = it.id }
             }
+            LoginReplaces.line(r)?.let { Muted(it) }
             if (usable.isNotEmpty()) Muted(tr("Or save a new one:"))
             else Muted(tr("It goes straight into your vault{where}. The bot never sees the password.", "where" to if (bitwardenLocked) " (Bitwarden)" else ""))
-            if (VaultTypes.shows(features)) Choice(VaultTypes.CONTROL, type, VaultTypes.options(features, r.type), onType)
+            if (VaultTypes.shows(features)) Choice(VaultTypes.CONTROL, type, VaultTypes.options(features, r.askedType), onType)
             fields.username?.let { label ->
                 Field(user, onUser, label = { Text(label) }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, autoCorrectEnabled = false),

@@ -70,11 +70,28 @@ function loginRequestConfirm(r, e) {
         </div>`;
 }
 
+// What a save of the request puts in the fields (#1818): when it replaces a login already shared with the bot
+// (`replaces`, docs/api.md), that login's name, username and type, so the save updates it in place through the same
+// upsert and keeps its id and its bots. Otherwise what the request says, and so after a failed save, which opens it
+// again (`typed`) with the type and username the owner chose.
+function loginRequestAsking(r) {
+  const e = r.typed ? null : r.replaces;
+  return e ? { ...r, name: e.name, username: e.username || '', type: e.type || r.type } : r;
+}
+
+// The line that says which login a save replaces; nothing when it replaces none.
+function loginRequestReplaces(r) {
+  const e = r.replaces;
+  if (!e) return '';
+  return `<div class="req-note req-replaces">🔁 ${tr('Saving replaces the secret of {name}, which {bot} already uses. Its bots and its name stay.', { name: `<b>${esc(e.name)}</b>`, bot: esc(r.bot.name) })}</div>`;
+}
+
 // host: the request's card, where the form opens in place of a dialog (openInline).
 function openLoginRequest(r, host = null) {
   if (r.kind === 'card') return openCardApproval(r, host);
   loginReq.shown = r.id;
   const reusable = r.existing.filter((e) => !e.allowed);
+  const ask = loginRequestAsking(r);
   const m = (host ? (html) => openInline(host, html) : openModal)(`
     <form id="login-request" autocomplete="off">
       <div class="modal-head"><h2>🔐 ${tr('{bot} needs a login', { bot: botLabel(r.bot) })}</h2><button type="button" class="btn ghost" data-dismiss>✕</button></div>
@@ -89,12 +106,13 @@ function openLoginRequest(r, host = null) {
           <fieldset><legend>${tr('Already in your Passwords')}</legend>
             ${reusable.map((e) => `<div class="req-existing"><span>🔑 <b>${esc(e.name)}</b> ${e.username ? `· ${esc(e.username)}` : ''}</span><button type="button" class="btn sm" data-allow="${esc(e.id)}">${tr('Let {bot} use it', { bot: esc(r.bot.name) })}</button></div>`).join('')}
           </fieldset>` : ''}
+        ${loginRequestReplaces(r)}
         ${loginRequestOthers(r)}
         ${reusable.length || (r.others || []).length ? `<div class="faint" style="font-size:12px;text-align:center">${tr('or save a new one:')}</div>` : ''}
         ${state.bw?.configured && state.bw.unlocked ? `<div class="req-note bw-hint">${tr('Already in your Bitwarden? Move it into the <b>bot-dot</b> folder there (edit the item → Folder), then {check}.', { check: `<button type="button" class="link-btn" id="req-recheck">${tr('check Bitwarden again')}</button>` })}</div>` : ''}
-        ${vaultTypeControl(r.type)}
-        ${vaultTypeFields(r.type, { username: r.username })}
-        <label class="field">${tr('Save as')}<input type="text" name="name" value="${esc(r.name)}"></label>
+        ${vaultTypeControl(ask.type)}
+        ${vaultTypeFields(ask.type, { username: ask.username })}
+        <label class="field">${tr('Save as')}<input type="text" name="name" value="${esc(ask.name)}"></label>
         ${state.bw?.configured && !state.bw.unlocked ? `<label class="field">${tr('Bitwarden master password')} <span class="hint">${tr('Bitwarden is locked; this unlocks it so the login is saved there')}</span><input type="password" name="unlockPassword" autocomplete="current-password" required></label>` : ''}
         <div class="req-note">🛡 ${state.bw?.configured ? tr("Goes straight into your Bitwarden (bot-dot folder). The AI never sees it, and it isn't written to the chat or logs.") : tr("Goes straight into your encrypted Passwords. The AI never sees it, and it isn't written to the chat or logs.")}
           ${tr('Only continue if you expected this request: web pages can try to trick bots into asking.')}</div>
@@ -107,8 +125,8 @@ function openLoginRequest(r, host = null) {
     </form>`);
   m.dataset.request = r.id;
   const form = $('#login-request', m);
-  wireVaultType(form, { username: r.username });
-  setTimeout(() => (r.username || !form.username ? form.password : form.username).focus(), 50);
+  wireVaultType(form, { username: ask.username });
+  setTimeout(() => (ask.username || !form.username ? form.password : form.username).focus(), 50);
   const answer = async (body, msg) => {
     try {
       await api(`/vault/requests/${r.id}`, { method: 'POST', body });
@@ -200,7 +218,7 @@ async function saveLoginInBackground(r, body) {
     if (body.unlockPassword) pollBitwarden();
   } catch (err) {
     // Opened again with the type the owner chose and the username they typed, so the next try saves what they meant.
-    const again = () => { const x = loginReq.pending.find((y) => y.id === r.id); if (x && !$('#modal').open) openLoginRequest({ ...x, type: body.type, username: body.username ?? x.username }, shownCardOf(x)); };
+    const again = () => { const x = loginReq.pending.find((y) => y.id === r.id); if (x && !$('#modal').open) openLoginRequest({ ...x, type: body.type, username: body.username ?? x.username, typed: true }, shownCardOf(x)); };
     unlockPill('err', /not right/i.test(err.message) ? tr('Wrong master password, login not saved') : tr('Login not saved: {error}', { error: err.message }), again);
     loginReq.snoozed.add(r.id); // reopened from the pill, not popped up again by itself
   } finally {

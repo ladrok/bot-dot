@@ -662,15 +662,16 @@ const fromChief = (x) => (x.kind === 'job' ? (changeOf(x.job) ? changeOf(x.job).
   : x.kind === 'tile' ? (changeOf(x.t) ? changeOf(x.t).by : x.t.changedBy) !== 'bot'
   : x.kind === 'ask' ? (['skill', 'vault-remove'].includes(x.a.kind) && !x.a.botId) || (x.a.kind === 'connect-app' && !x.a.botId) || x.a.kind === 'update' || x.a.kind === 'chief-action' || x.a.chief === true
   : x.kind === 'login' || x.kind === 'pay' ? x.r.from === 'chief' : false);
-// A missing app's card the Chief offered for a bot in a chat (`chatId`) stands in that chat and in the bot's.
-const inBothChats = (x) => x.kind === 'ask' && (ToolCard.is(x.a) || (x.a.kind === 'bot-change' && x.a.by === 'chief') || (x.a.kind === 'connect-app' && !!x.a.botId && !!x.a.chatId));
+// A missing app's card the Chief offered for a bot in a chat (`chatId`) stands in that chat and in the bot's. A login
+// request of a bot that the Chief asked for too (`chiefAsked`, #1818: one request, one save answers both) stands in both.
+const inBothChats = (x) => (x.kind === 'login' && x.r.chiefAsked === true) || (x.kind === 'ask' && (ToolCard.is(x.a) || (x.a.kind === 'bot-change' && x.a.by === 'chief') || (x.a.kind === 'connect-app' && !!x.a.botId && !!x.a.chatId)));
 function chatNeeds(scope) {
   const suggested = scope === 'chief' ? [] : tileSuggestions().filter((x) => x.s.bot === scope); // a group's id is no bot's: none there
   return [...suggested, ...needsItems().filter((x) => {
     if (x.kind === 'bitwarden') return !!x.bot && x.bot.id === scope; // in the chat of the bot that waits for it (wantedBy), if one does
     if (x.kind === 'suggestion') return false; // a plan already has its buttons in the chat
     if (x.group || String(scope).startsWith('group:')) return !!x.group && scope === `group:${x.group.id}`; // asked in a group: at the end of that group, and in no bot's own chat
-    if (inBothChats(x)) return scope === 'chief' || x.a.botId === scope;
+    if (inBothChats(x)) return scope === 'chief' || (x.kind === 'login' ? x.r.botId : x.a.botId) === scope;
     if (scope === 'chief') return fromChief(x);
     const botId = x.kind === 'job' ? x.bot.id : x.kind === 'tile' ? x.t.bot : x.kind === 'memory' ? x.p.botId : x.kind === 'ask' ? x.a.botId : x.r.botId;
     return botId === scope && !fromChief(x);

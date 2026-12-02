@@ -76,7 +76,7 @@ test('web: the line stands under the logins of this site and above the new-login
   const at = (s) => { const i = dialog.indexOf(s); assert.ok(i >= 0, `the dialog has ${s}`); return i; };
   assert.ok(at("<legend>${tr('Already in your Passwords')}</legend>") < at('${loginRequestOthers(r)}'));
   assert.ok(at('${loginRequestOthers(r)}') < at('or save a new one:'));
-  assert.ok(at('or save a new one:') < at('${vaultTypeFields(r.type'), 'the new-login fields, which follow the type (VAULT-005)');
+  assert.ok(at('or save a new one:') < at('${vaultTypeFields(ask.type'), 'the new-login fields, which follow the type (VAULT-005)');
   assert.match(dialog, /\$\{reusable\.length \|\| \(r\.others \|\| \[\]\)\.length \? `<div class="faint"[^`]*>\$\{tr\('or save a new one:'\)\}<\/div>` : ''\}/, 'and "or save a new one" only when there is a login to choose');
 });
 

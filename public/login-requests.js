@@ -70,11 +70,50 @@ function loginRequestConfirm(r, e) {
         </div>`;
 }
 
+// What a save of the request puts in the fields (#1818): when it replaces a login already shared with the bot
+// (`replaces`, docs/api.md), that login's name, username and type, so the save, which sends its id, updates it in
+// place and keeps its id and its bots. Otherwise what the request says, and so after a failed save, which opens it
+// again (`typed`) with the type and username the owner chose.
+function loginRequestAsking(r) {
+  const e = r.typed ? null : r.replaces;
+  return e ? { ...r, name: e.name, username: e.username || '', type: e.type || r.type } : r;
+}
+
+// Whether the save, as it will be sent (`body`: vaultTypeBody(form)), is of the login the request replaces: the
+// username, without regard to case, and the type are the entry's own (a type with no username field sends none, which
+// is an entry with none). Then the save names the entry by its id (`replaces`) and the server updates that one; the
+// line says so only then, and with another username or type the save is an ordinary one, which the server matches on
+// site and username as it always did.
+function loginRequestLands(r, body) {
+  const e = r.replaces;
+  if (!e) return false;
+  return String(body.username ?? '').toLowerCase() === String(e.username || '').toLowerCase()
+    && (body.type === undefined || body.type === (e.type || 'login'));
+}
+
+// The name a save sends. "Save as" starts from the replaced login's name, which the save keeps by sending it. A save
+// that is not of that login (loginRequestLands) with that name left as it was is a new item, named as the request says
+// (`askedName` after a failed save, which opens it again with what was sent), not a second item of the replaced one's
+// name that api_request and the Chief could not tell apart. A name the owner typed is sent as typed.
+function loginRequestNameSent(r, typedName, lands) {
+  const e = r.replaces;
+  if (!e || lands || typedName !== e.name) return typedName;
+  return r.askedName ?? r.name;
+}
+
+// The line that says which login a save replaces; nothing when it replaces none.
+function loginRequestReplaces(r) {
+  const e = r.replaces;
+  if (!e) return '';
+  return `<div class="req-note req-replaces">🔁 ${tr('Saving replaces the secret of {name}, which {bot} already uses. Its bots and its name stay.', { name: `<b>${esc(e.name)}</b>`, bot: esc(r.bot.name) })}</div>`;
+}
+
 // host: the request's card, where the form opens in place of a dialog (openInline).
 function openLoginRequest(r, host = null) {
   if (r.kind === 'card') return openCardApproval(r, host);
   loginReq.shown = r.id;
   const reusable = r.existing.filter((e) => !e.allowed);
+  const ask = loginRequestAsking(r);
   const m = (host ? (html) => openInline(host, html) : openModal)(`
     <form id="login-request" autocomplete="off">
       <div class="modal-head"><h2>🔐 ${tr('{bot} needs a login', { bot: botLabel(r.bot) })}</h2><button type="button" class="btn ghost" data-dismiss>✕</button></div>
@@ -89,12 +128,13 @@ function openLoginRequest(r, host = null) {
           <fieldset><legend>${tr('Already in your Passwords')}</legend>
             ${reusable.map((e) => `<div class="req-existing"><span>🔑 <b>${esc(e.name)}</b> ${e.username ? `· ${esc(e.username)}` : ''}</span><button type="button" class="btn sm" data-allow="${esc(e.id)}">${tr('Let {bot} use it', { bot: esc(r.bot.name) })}</button></div>`).join('')}
           </fieldset>` : ''}
+        ${loginRequestReplaces(r)}
         ${loginRequestOthers(r)}
         ${reusable.length || (r.others || []).length ? `<div class="faint" style="font-size:12px;text-align:center">${tr('or save a new one:')}</div>` : ''}
         ${state.bw?.configured && state.bw.unlocked ? `<div class="req-note bw-hint">${tr('Already in your Bitwarden? Move it into the <b>bot-dot</b> folder there (edit the item → Folder), then {check}.', { check: `<button type="button" class="link-btn" id="req-recheck">${tr('check Bitwarden again')}</button>` })}</div>` : ''}
-        ${vaultTypeControl(r.type)}
-        ${vaultTypeFields(r.type, { username: r.username })}
-        <label class="field">${tr('Save as')}<input type="text" name="name" value="${esc(r.name)}"></label>
+        ${vaultTypeControl(ask.type)}
+        ${vaultTypeFields(ask.type, { username: ask.username })}
+        <label class="field">${tr('Save as')}<input type="text" name="name" value="${esc(ask.name)}"></label>
         ${state.bw?.configured && !state.bw.unlocked ? `<label class="field">${tr('Bitwarden master password')} <span class="hint">${tr('Bitwarden is locked; this unlocks it so the login is saved there')}</span><input type="password" name="unlockPassword" autocomplete="current-password" required></label>` : ''}
         <div class="req-note">🛡 ${state.bw?.configured ? tr("Goes straight into your Bitwarden (bot-dot folder). The AI never sees it, and it isn't written to the chat or logs.") : tr("Goes straight into your encrypted Passwords. The AI never sees it, and it isn't written to the chat or logs.")}
           ${tr('Only continue if you expected this request: web pages can try to trick bots into asking.')}</div>
@@ -107,8 +147,16 @@ function openLoginRequest(r, host = null) {
     </form>`);
   m.dataset.request = r.id;
   const form = $('#login-request', m);
-  wireVaultType(form, { username: r.username });
-  setTimeout(() => (r.username || !form.username ? form.password : form.username).focus(), 50);
+  wireVaultType(form, { username: ask.username });
+  // The line says the save replaces a login only while the save, as it will be sent, lands on it.
+  const replacesNote = $('.req-replaces', m);
+  if (replacesNote) {
+    const sync = () => { replacesNote.hidden = !loginRequestLands(r, vaultTypeBody(form)); };
+    form.addEventListener('input', sync);
+    form.addEventListener('change', sync);
+    sync(); // once now: a request opened again after a failed save has the username the owner sent, which may not be the entry's
+  }
+  setTimeout(() => (ask.username || !form.username ? form.password : form.username).focus(), 50);
   const answer = async (body, msg) => {
     try {
       await api(`/vault/requests/${r.id}`, { method: 'POST', body });
@@ -181,7 +229,10 @@ function openLoginRequest(r, host = null) {
   $('[data-dismiss]', m).onclick = () => { loginReq.snoozed.add(r.id); m.close(); };
   form.onsubmit = (e) => {
     e.preventDefault();
-    const body = { action: 'save', name: form.name.value.trim(), ...vaultTypeBody(form), password: form.password.value };
+    const typed = vaultTypeBody(form);
+    const lands = loginRequestLands(r, typed);
+    // The entry's id when the save is of the login the line named: the server updates that item, not whichever matches.
+    const body = { action: 'save', name: loginRequestNameSent(r, form.name.value.trim(), lands), ...typed, password: form.password.value, ...(lands ? { replaces: r.replaces.id } : {}) };
     if (form.unlockPassword) { body.unlockPassword = form.unlockPassword.value; form.unlockPassword.value = ''; }
     loginReq.saving.add(r.id);
     m.close();
@@ -199,8 +250,8 @@ async function saveLoginInBackground(r, body) {
     unlockPill('ok', tr('Saved. {bot} will continue.', { bot: r.bot.name }));
     if (body.unlockPassword) pollBitwarden();
   } catch (err) {
-    // Opened again with the type the owner chose and the username they typed, so the next try saves what they meant.
-    const again = () => { const x = loginReq.pending.find((y) => y.id === r.id); if (x && !$('#modal').open) openLoginRequest({ ...x, type: body.type, username: body.username ?? x.username }, shownCardOf(x)); };
+    // Opened again with the type the owner chose and the username and name they typed, so the next try saves what they meant.
+    const again = () => { const x = loginReq.pending.find((y) => y.id === r.id); if (x && !$('#modal').open) openLoginRequest({ ...x, type: body.type, username: body.username ?? x.username, name: body.name ?? x.name, askedName: x.name, typed: true }, shownCardOf(x)); };
     unlockPill('err', /not right/i.test(err.message) ? tr('Wrong master password, login not saved') : tr('Login not saved: {error}', { error: err.message }), again);
     loginReq.snoozed.add(r.id); // reopened from the pill, not popped up again by itself
   } finally {

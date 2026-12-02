@@ -136,9 +136,14 @@ object VaultTypes {
         return Sent(if (unknownKept) null else t.id, if (t.username == null) null else username)
     }
 
-    /** The answer that saves a new item from a login request's card (docs/api.md "Login requests"). [master]: Bitwarden's master password, when it is locked. */
-    fun requestSave(sent: Sent, password: String, master: String = ""): JsonObject = buildJsonObject {
+    /**
+     * The answer that saves a new item from a login request's card (docs/api.md "Login requests"). [master]: Bitwarden's
+     * master password, when it is locked. [replaces]: the id of the login the card said it replaces (`replaces` of the
+     * request), so the server updates that item and keeps its name; none for any other save.
+     */
+    fun requestSave(sent: Sent, password: String, master: String = "", replaces: String? = null): JsonObject = buildJsonObject {
         put("action", "save")
+        replaces?.let { put("replaces", it) }
         sent.type?.let { put("type", it) }
         sent.username?.let { put("username", it) }
         put("password", password)

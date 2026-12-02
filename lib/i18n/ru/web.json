@@ -1982,5 +1982,6 @@
   "Showing its start (up to 1 MB or 1,000 lines).": "Показано начало (до 1 МБ или 1000 строк).",
   "Download it to see everything.": "Скачайте, чтобы увидеть всё.",
   "Open {name} · {size}": "Открыть {name} · {size}",
-  "{n} changes, newest first. Tap a title for more.": "Изменений: {n}, сначала новые. Нажмите на заголовок, чтобы узнать больше."
+  "{n} changes, newest first. Tap a title for more.": "Изменений: {n}, сначала новые. Нажмите на заголовок, чтобы узнать больше.",
+  "Saving replaces the secret of {name}, which {bot} already uses. Its bots and its name stay.": "При сохранении заменится сохранённое значение «{name}», которое {bot} уже использует. Боты и название останутся прежними."
 }

@@ -1982,5 +1982,6 @@
   "Showing its start (up to 1 MB or 1,000 lines).": "Mostrando o começo (até 1 MB ou 1.000 linhas).",
   "Download it to see everything.": "Baixe para ver tudo.",
   "Open {name} · {size}": "Abrir {name} · {size}",
-  "{n} changes, newest first. Tap a title for more.": "{n} mudanças, das mais novas para as mais antigas. Toque num título para ver mais."
+  "{n} changes, newest first. Tap a title for more.": "{n} mudanças, das mais novas para as mais antigas. Toque num título para ver mais.",
+  "Saving replaces the secret of {name}, which {bot} already uses. Its bots and its name stay.": "Salvar substitui o valor salvo de {name}, que {bot} já usa. Os bots dele e o nome continuam os mesmos."
 }

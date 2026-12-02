@@ -649,5 +649,6 @@
   "Keypad": "Toetsenblok",
   "Privacy policy": "Privacybeleid",
   "The files beside it load, nothing from the internet": "Bestanden ernaast worden geladen, niets van internet",
-  "This no longer waits for your OK.": "Dit wacht niet meer op je akkoord."
+  "This no longer waits for your OK.": "Dit wacht niet meer op je akkoord.",
+  "Saving replaces the secret of {name}, which {bot} already uses. Its bots and its name stay.": "Opslaan vervangt de opgeslagen waarde van {name}, die {bot} al gebruikt. De bots en de naam blijven hetzelfde."
 }

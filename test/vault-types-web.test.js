@@ -272,21 +272,21 @@ test("web: a save sets the editor aside; refused, it comes back with the server'
 // ---------- the "needs a login" dialog ----------
 
 test('web: the dialog has the Type control above its new-login fields, set from the type of the request', () => {
-  assert.ok(at(dialog, "tr('or save a new one:')") < at(dialog, '${vaultTypeControl(r.type)}'));
-  assert.match(dialog, /\$\{vaultTypeControl\(r\.type\)\}\s*\$\{vaultTypeFields\(r\.type, \{ username: r\.username \}\)\}/, 'the fields right under it');
-  assert.match(dialog, /wireVaultType\(form, \{ username: r\.username \}\);/, 'and they follow the choice');
+  assert.ok(at(dialog, "tr('or save a new one:')") < at(dialog, '${vaultTypeControl(ask.type)}'));
+  assert.match(dialog, /\$\{vaultTypeControl\(ask\.type\)\}\s*\$\{vaultTypeFields\(ask\.type, \{ username: ask\.username \}\)\}/, 'the fields right under it');
+  assert.match(dialog, /wireVaultType\(form, \{ username: ask\.username \}\);/, 'and they follow the choice');
   assert.doesNotMatch(dialog, /Username, email or token ID|Password, token or key/);
   assert.match(dialog, /tr\('\{bot\} needs a login', \{ bot: botLabel\(r\.bot\) \}\)\}<\/h2>/, 'the heading stays');
 });
 
 test('web: Save in the dialog sends the chosen type, and for Other no username', () => {
-  assert.match(dialog, /const body = \{ action: 'save', name: form\.name\.value\.trim\(\), \.\.\.vaultTypeBody\(form\), password: form\.password\.value \};/);
+  assert.match(dialog, /const body = \{ action: 'save', name: loginRequestNameSent\(r, form\.name\.value\.trim\(\), lands\), \.\.\.typed, password: form\.password\.value, \.\.\.\(lands \? \{ replaces: r\.replaces\.id \} : \{\}\) \};/);
   // Other has no username field to put the cursor in.
-  assert.match(dialog, /\(r\.username \|\| !form\.username \? form\.password : form\.username\)\.focus\(\)/);
+  assert.match(dialog, /\(ask\.username \|\| !form\.username \? form\.password : form\.username\)\.focus\(\)/);
 });
 
 test('web: a save that failed opens the dialog again with the chosen type and the typed username', () => {
   const saving = cut('async function saveLoginInBackground(r, body)', '// ---------- presence ----------');
-  assert.match(saving, /openLoginRequest\(\{ \.\.\.x, type: body\.type, username: body\.username \?\? x\.username \}, shownCardOf\(x\)\)/, 'Other sent no username: the one of the request stays');
+  assert.match(saving, /openLoginRequest\(\{ \.\.\.x, type: body\.type, username: body\.username \?\? x\.username, name: body\.name \?\? x\.name, askedName: x\.name, typed: true \}, shownCardOf\(x\)\)/, 'Other sent no username: the one of the request stays');
   assert.match(saving, /body\.password = body\.unlockPassword = null;/, 'never the secret');
 });

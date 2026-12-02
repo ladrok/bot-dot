@@ -54,7 +54,7 @@ final class ProjectTests: XCTestCase {
 
     /// A project's Overview: its words and where an entry opens come from the shared layer.
     func testTheOverviewSaysEachEntryAndWhereItOpens() {
-        let e = OverviewEntry(id: "w1", botId: "b1", chatId: nil, groupId: nil, name: "Coder", state: "failed", text: "", at: "")
+        let e = OverviewEntry(id: "w1", botId: "b1", chatId: nil, groupId: nil, name: "Coder", state: "failed", text: "", at: "", index: nil)
         XCTAssertEqual(Overviews.shared.text(e: e), "Failed")
         XCTAssertEqual(Overviews.shared.meta(e: e), "Failed")
         XCTAssertNotNil(Overviews.shared.open(destination: "bot/b1"))
@@ -65,7 +65,7 @@ final class ProjectTests: XCTestCase {
     func testTheOverviewIsTheBoardsTilesOnABotdotWithOverviewBoard() {
         XCTAssertTrue(Overviews.shared.page(features: ["project-overview"]))
         XCTAssertFalse(Overviews.shared.page(features: ["project-overview", "overview-board"]))
-        let work = OverviewEntry(id: "w1", botId: "b1", chatId: nil, groupId: nil, name: "Coder", state: "working", text: "Writing **the page**", at: "")
+        let work = OverviewEntry(id: "w1", botId: "b1", chatId: nil, groupId: nil, name: "Coder", state: "working", text: "Writing **the page**", at: "", index: nil)
         let d = ProjectOverview(projectId: "p1", at: "2026-11-15T09:00:00Z", work: [work], blockers: [], replies: [])
         let s = OverviewState(snapshot: d, files: nil, error: nil, filesError: nil)
         for k in ["work", "blockers", "replies"] {

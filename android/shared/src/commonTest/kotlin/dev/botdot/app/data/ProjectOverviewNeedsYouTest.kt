@@ -30,6 +30,16 @@ class ProjectOverviewNeedsYouTest {
         assertEquals(listOf("r1"), ProjectOverview.withoutCarded(listOf(question, chief), setOf("c1")).map { it.id })
         assertEquals(listOf("r1", "chief"), ProjectOverview.withoutCarded(listOf(question, chief), emptySet()).map { it.id })
     }
+    @Test
+    fun aQuestionNamesItsMessageForTheChatToGoTo() {
+        assertEquals(ChatHit(runId = "r1", bot = BotRef(id = "b1")), question.jump(), "a bot's question is its run")
+        val chief = OverviewEntry(id = "chief", chatId = "c1", name = "Chief", state = "asks", index = 7)
+        assertEquals(ChatHit(chatId = "c1", index = 7), chief.jump(), "the Chief's is its place in the chat")
+        assertEquals(null, chief.copy(index = null).jump(), "an older server sends no place: the chat only opens")
+        assertEquals(null, question.copy(groupId = "g1").jump(), "a team chat has no jump to a message yet")
+        assertEquals(null, failure.jump(), "only a question stands for one message")
+    }
+
     private fun ask(json: String): Ask = Api.JSON.decodeFromString(Ask.serializer(), json)
 
     @Test

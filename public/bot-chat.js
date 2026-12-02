@@ -530,15 +530,16 @@ function renderBotChat(root = $('#view-bot'), botId = state.botId, docked = null
     });
     followBotRuns(runs.filter((r) => r.status === 'running'), root);
     if (!docked) markSearch(); // what you searched for, marked in the chat
-    // From a search match: that run (older runs than the chat shows open on their own).
-    if (!docked && state.jump?.runId && state.jump.bot?.id === bot.id) {
-      const id = state.jump.runId;
-      const row = $(`[data-details="${CSS.escape(id)}"]`, thread)?.closest('.bubble-row');
-      // Between bots it's folded: open it (and the message that started it) so the match shows, and keep it open.
-      state.keepOpen = id;
-      [row, row?.previousElementSibling].forEach((el) => el && $$('details.notes-fold', el).forEach((d) => { d.open = true; }));
-      if (!jumpTo(row)) openRun(id);
-    }
+  }
+  // From a search match or a question in Needs you: that run, also in a chat that is drawn already (older runs than
+  // the chat shows open on their own).
+  if (!docked && state.jump?.runId && state.jump.bot?.id === bot.id) {
+    const id = state.jump.runId;
+    const row = $(`[data-details="${CSS.escape(id)}"]`, thread)?.closest('.bubble-row');
+    // Between bots it's folded: open it (and the message that started it) so the match shows, and keep it open.
+    state.keepOpen = id;
+    [row, row?.previousElementSibling].forEach((el) => el && $$('details.notes-fold', el).forEach((d) => { d.open = true; }));
+    if (!jumpTo(row)) openRun(id);
   }
   // A reply that is new in the open chat arrives (a reply arrives): the reply side of its run's row, with its
   // quick answers. What started the run stands still.

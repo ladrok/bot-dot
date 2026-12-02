@@ -184,6 +184,7 @@ internal fun rememberOverviewFeed(ui: CompanyUi, c: Company): OverviewState {
 
 /** Where a row of the overview opens ([Overviews.open]): its team chat, its bot, a Chief chat, or the Chief. */
 internal fun overviewOpener(ui: CompanyUi, c: Company, ways: CompanyWays): (OverviewEntry) -> Unit = { x ->
+    ui.app.jump = x.jump() // a question: the chat goes to its message once it is open (BotChatScreen, ChiefScreen)
     when (val to = Overviews.open(x.destination(c, ui.bots.value, ui.app.store.version.value.value?.features))) {
         is Overviews.Open.Team -> ways.onTeam?.invoke(to.groupId) ?: ways.onNeeds()
         is Overviews.Open.Bot -> ways.onBot(to.botId)

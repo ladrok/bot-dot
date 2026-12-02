@@ -27,8 +27,11 @@ const ProjectOverview = (() => {
     const b = x.botId && botById(x.botId);
     return b ? botFigure(b.color, b.state, 'sm', b.outfit, b.id) : '<span class="avatar sm" aria-hidden="true"></span>';
   }
+  // A question's row names the message it is: the run of a bot's or a team chat's question, the place in the Chief's
+  // chat. A tap goes there (wire), the way a search match does.
+  const aim = (x) => (x.state !== 'asks' ? '' : x.chatId ? (Number.isInteger(x.index) ? ` data-po-index="${x.index}"` : '') : x.id ? ` data-po-run="${esc(x.id)}"` : '');
   function rows(items, empty = '') {
-    return items.length ? items.map((x) => `<div class="po-row po-who" ${x.groupId ? `data-po-group="${esc(x.groupId)}"` : x.chatId ? `data-po-chief="${esc(x.chatId)}"` : x.botId ? `data-po-bot="${esc(x.botId)}"` : 'data-po-chat'}>${head(x)}
+    return items.length ? items.map((x) => `<div class="po-row po-who" ${x.groupId ? `data-po-group="${esc(x.groupId)}"` : x.chatId ? `data-po-chief="${esc(x.chatId)}"` : x.botId ? `data-po-bot="${esc(x.botId)}"` : 'data-po-chat'}${aim(x)}>${head(x)}
       <button type="button" class="po-meta"><b>${esc(x.name)}</b><span>${esc(label(x.state))}${x.at ? ` · ${esc(ago(x.at))}` : ''}</span></button><span class="po-text md">${x.text ? mdPreview(x.text) : esc(label(x.state))}</span></div>`).join('') : empty ? `<p class="po-empty">${empty}</p>` : '';
   }
   function html(c) {
@@ -81,9 +84,11 @@ const ProjectOverview = (() => {
     // A row holds links, so it is no <button>: its name is the button, a tap anywhere else in it opens the chat as
     // well, and a link opens only itself.
     const open = (sel, go) => root.querySelectorAll(sel).forEach((b) => b.onclick = (e) => { if (!e.target.closest('a')) go(b); });
-    open('[data-po-bot]', (b) => setView('bot', b.dataset.poBot));
-    open('[data-po-group]', (b) => setView('group', b.dataset.poGroup));
-    open('[data-po-chief]', (b) => Dock.openChief(b.dataset.poChief));
+    // A question's row goes to its message: the chat opens at it, or is already open and goes to it (state.jump, as a
+    // search match: list.js, chief.js, bot-chat.js, groups.js). An older snapshot has no index: the chat only opens.
+    open('[data-po-bot]', (b) => { state.jump = b.dataset.poRun ? { runId: b.dataset.poRun, bot: { id: b.dataset.poBot } } : null; setView('bot', b.dataset.poBot); });
+    open('[data-po-group]', (b) => { state.jump = b.dataset.poRun ? { runId: b.dataset.poRun, group: { id: b.dataset.poGroup } } : null; setView('group', b.dataset.poGroup); });
+    open('[data-po-chief]', (b) => { state.jump = b.dataset.poIndex ? { chatId: b.dataset.poChief, index: Number(b.dataset.poIndex) } : null; Dock.openChief(b.dataset.poChief); });
     open('[data-po-chat]', () => Dock.openDefault());
     root.querySelectorAll('[data-po-file]').forEach((b) => b.onclick = () => c.folder && Files.openFolderFile(folder(), b.dataset.poFile));
     root.querySelector('[data-po-folder]')?.addEventListener('click', () => Files.openFolder(folder()));

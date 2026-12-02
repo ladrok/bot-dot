@@ -79,19 +79,25 @@ function loginRequestAsking(r) {
   return e ? { ...r, name: e.name, username: e.username || '', type: e.type || r.type } : r;
 }
 
-// Whether a save with this username lands on the login the request replaces: the server's upsert matches on site and
-// username, without regard to case. With another username it makes a new item.
-function loginRequestLands(r, username) {
-  return !!r.replaces && String(username ?? '').toLowerCase() === String(r.replaces.username || '').toLowerCase();
+// Whether a save lands on the login the request replaces. `body` is what the save will send (vaultTypeBody(form)), and
+// the rule is the server's upsert (lib/vault.js): a save with a username matches the entry of that username, without
+// regard to case, of whatever type; a save with none (a type with no username field sends none) matches only an entry
+// with no username, and of the same type, unless the save names no type. Anything else makes a new item.
+function loginRequestLands(r, body) {
+  const e = r.replaces;
+  if (!e) return false;
+  const username = String(body.username ?? '').toLowerCase();
+  if (username) return username === String(e.username || '').toLowerCase();
+  return !e.username && (body.type === undefined || body.type === (e.type || 'login'));
 }
 
-// The name a save sends. "Save as" starts from the replaced login's name; when the owner changes the username so
-// that the save makes a new item, and leaves that name as it was, the item is named as the request says (`askedName`
-// after a failed save, which opens it again with what was sent), not a second item of the same name that api_request
-// and the Chief could not tell apart (#1818). A name the owner typed is sent as typed.
-function loginRequestNameSent(r, typedName, username) {
+// The name a save sends. "Save as" starts from the replaced login's name; when the owner changes the save so that it
+// makes a new item (loginRequestLands), and leaves that name as it was, the item is named as the request says
+// (`askedName` after a failed save, which opens it again with what was sent), not a second item of the same name that
+// api_request and the Chief could not tell apart (#1818). A name the owner typed is sent as typed.
+function loginRequestNameSent(r, typedName, body) {
   const e = r.replaces;
-  if (!e || loginRequestLands(r, username) || typedName !== e.name) return typedName;
+  if (!e || loginRequestLands(r, body) || typedName !== e.name) return typedName;
   return r.askedName ?? r.name;
 }
 
@@ -142,10 +148,10 @@ function openLoginRequest(r, host = null) {
   m.dataset.request = r.id;
   const form = $('#login-request', m);
   wireVaultType(form, { username: ask.username });
-  // The line says the save replaces a login only while the username is the one it would replace.
+  // The line says the save replaces a login only while the save, as it will be sent, lands on it.
   const replacesNote = $('.req-replaces', m);
   if (replacesNote) {
-    const sync = () => { replacesNote.hidden = !loginRequestLands(r, vaultTypeBody(form).username); };
+    const sync = () => { replacesNote.hidden = !loginRequestLands(r, vaultTypeBody(form)); };
     form.addEventListener('input', sync);
     form.addEventListener('change', sync);
     sync(); // once now: a request opened again after a failed save has the username the owner sent, which may not be the entry's
@@ -224,7 +230,7 @@ function openLoginRequest(r, host = null) {
   form.onsubmit = (e) => {
     e.preventDefault();
     const typed = vaultTypeBody(form);
-    const body = { action: 'save', name: loginRequestNameSent(r, form.name.value.trim(), typed.username), ...typed, password: form.password.value };
+    const body = { action: 'save', name: loginRequestNameSent(r, form.name.value.trim(), typed), ...typed, password: form.password.value };
     if (form.unlockPassword) { body.unlockPassword = form.unlockPassword.value; form.unlockPassword.value = ''; }
     loginReq.saving.add(r.id);
     m.close();

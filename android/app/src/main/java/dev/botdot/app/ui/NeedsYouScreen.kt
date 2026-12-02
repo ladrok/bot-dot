@@ -785,6 +785,8 @@ private fun LoginRequestCard(r: LoginRequest, who: Named, named: Boolean = true,
     // type: the one that was asked for, until the owner changes it; the new-login fields follow it (VaultTypes).
     // It and the typed username are kept by the screen, so that they outlive a save that failed.
     val fields = VaultTypes.requestFields(type, features)
+    // What a save would send now: the line and the name it sends are both worked out from it (LoginReplaces).
+    val sentNow = VaultTypes.sent(type, user, features)
     var pw by remember(r.id) { mutableStateOf("") }
     var master by remember(r.id) { mutableStateOf("") }
     val others = OtherLogins.of(r)
@@ -816,7 +818,7 @@ private fun LoginRequestCard(r: LoginRequest, who: Named, named: Boolean = true,
                     modifier = Modifier.clip(Radius.small).clickable(onClickLabel = if (othersOpen) tr("Hide the list") else tr("Show the list")) { othersOpen = !othersOpen }.padding(Space.s8))
                 if (othersOpen) OtherLoginsList(others, typed, { typed = it }) { picked = it.id }
             }
-            LoginReplaces.line(r, user)?.let { Muted(it) }
+            LoginReplaces.line(r, sentNow)?.let { Muted(it) }
             if (usable.isNotEmpty()) Muted(tr("Or save a new one:"))
             else Muted(tr("It goes straight into your vault{where}. The bot never sees the password.", "where" to if (bitwardenLocked) " (Bitwarden)" else ""))
             if (VaultTypes.shows(features)) Choice(VaultTypes.CONTROL, type, VaultTypes.options(features, r.askedType), onType)
@@ -831,7 +833,7 @@ private fun LoginRequestCard(r: LoginRequest, who: Named, named: Boolean = true,
                 fileError?.let { Text(it, color = p.err, style = MaterialTheme.typography.bodyMedium) }
             } else PasswordField(pw, { pw = it }, fields.secret)
             if (bitwardenLocked) PasswordField(master, { master = it }, tr("Bitwarden master password (it's locked)"))
-            Buttons(tr("Save"), { onSave(VaultTypes.sent(type, user, features), pw, master); pw = ""; master = "" }, tr("Decline"), onDecline, enabled = pw.isNotEmpty())
+            Buttons(tr("Save"), { onSave(sentNow, pw, master); pw = ""; master = "" }, tr("Decline"), onDecline, enabled = pw.isNotEmpty())
         }
     }
 }

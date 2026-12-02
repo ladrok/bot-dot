@@ -47,11 +47,15 @@ RUN apt-get update \
 # Authlib 1.9.1 fixes CVE-2026-96760 (fixed from 1.9.0; 1.9.5 is pinned); FastMCP brings it at 1.7.2 (#660).
 # FastMCP stays on 3.2: cua-computer-server 0.3.46 asks for fastmcp<3.3, so 4.x waits for a cua release that takes it.
 # proxy-addr 2.0.8 fixes CVE-2026-90711; the base's supergateway brings 2.0.7 with its express.
+# cross-spawn 7.1.2 fixes CVE-2026-137199 (fixed from 7.1.0); the base's supergateway brings 7.0.6 through its MCP SDK, and npm 10.x
+# bundles 7.0.6 itself up to 10.9.11, so npm 11.21.3 (it bundles none) replaces 10.9.9. The last check fails the build if a 7.0.6 is left.
 # Pillow 13.0.0 fixes CVE-2026-112403 and certifi 2026.10.19 GHSA-6q48-6c7w-9gw2 (2026.10.23 is pinned); both come as dependencies.
 # pip 26.3 vendors certifi 2026.10.23 too: the venv's pip 26.2.1 carries its own copy at 2026.6.17.
-RUN npm install -g npm@10.9.9 \
- && npm --prefix /usr/lib/node_modules/supergateway install --omit=dev --no-save --no-audit --no-fund 'proxy-addr@2.0.8' \
- && npm --prefix /usr/lib/node_modules/supergateway ls --omit=dev proxy-addr \
+RUN npm install -g npm@11.21.3 \
+ && npm --prefix /usr/lib/node_modules/supergateway install --omit=dev --no-save --no-audit --no-fund 'proxy-addr@2.0.8' 'cross-spawn@7.1.2' \
+ && npm --prefix /usr/lib/node_modules/supergateway ls --omit=dev proxy-addr cross-spawn \
+ && stale="$(find /usr/lib/node_modules -path '*/cross-spawn/package.json' -exec grep -LE '"version": "(7\.[1-9][0-9]*|[89]|[1-9][0-9])\.' {} +)" \
+ && { test -z "$stale" || { echo "cross-spawn older than 7.1.0 left in: $stale" >&2; exit 1; }; } \
  && npm cache clean --force \
  && /opt/computer-server/venv/bin/pip install --no-cache-dir 'pip==26.3' \
  && /opt/computer-server/venv/bin/pip install --no-cache-dir \

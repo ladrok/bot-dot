@@ -222,9 +222,30 @@ test('a Chief request for another username than the bot\'s is its own card in th
   assert.equal((await srv.api('/vault')).data.filter((e) => e.site === 'own-two.example.ai').length, 2, 'no third item');
 });
 
+test('a request that names no username replaces only a shared login of its own type: a token asked for beside a web password replaces nothing', async () => {
+  const web = await save({ name: 'PVE web', site: 'pve.example.ai', username: 'alice', password: 'web-pass', type: 'login', allowedBots: [bot.id], allowedHosts: ['127.0.0.1'] });
+  const id = await botAsks('pve.example.ai', { type: 'api-token' });
+  const view = await open(id);
+  assert.equal(view.type, 'api-token');
+  assert.equal(view.replaces, null, 'Alice\'s web password is another secret: the save does not land on it');
+  await answer(id, { action: 'save', name: 'PVE token', username: '', type: 'api-token', password: 'the-token' });
+  const entries = (await srv.api('/vault')).data.filter((e) => e.site === 'pve.example.ai');
+  assert.equal(entries.length, 2, 'a second item, as before');
+  assert.equal(await secretOf('PVE web'), 'web-pass', 'the web password is as it was');
+  assert.ok(entries.some((e) => e.id === web.id));
+
+  // The same site asked as a login (no type) still finds the web login: the one of its own type.
+  const asLogin = await chiefAsks('pve.example.ai');
+  assert.equal((await open(asLogin)).replaces.id, web.id);
+  await answer(asLogin, { action: 'decline' });
+});
+
 test('an entry without a username is replaced by a save of its own type, which the request names', async () => {
   const entry = await save({ name: 'Bare token', site: 'bare.example.ai', password: 'old', type: 'api-token', allowedBots: [bot.id] });
-  const id = await chiefAsks('bare.example.ai'); // asked as a login: the entry's type is what keeps the save on it
+  const asLogin = await chiefAsks('bare.example.ai'); // asked as a login: a save of that type would add an item, so none is named
+  assert.equal((await open(asLogin)).replaces, null);
+  await answer(asLogin, { action: 'decline' });
+  const id = await chiefAsks('bare.example.ai', { type: 'api-token' });
   const { replaces } = await open(id);
   assert.deepEqual([replaces.id, replaces.username, replaces.type], [entry.id, '', 'api-token']);
   await answer(id, { action: 'save', name: replaces.name, username: replaces.username, type: replaces.type, password: 'new' });

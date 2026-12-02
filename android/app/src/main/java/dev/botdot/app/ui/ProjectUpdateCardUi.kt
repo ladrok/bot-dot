@@ -29,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
@@ -50,9 +51,11 @@ import dev.botdot.app.data.tr
 
 /**
  * Where a project update's rows open: [open] takes a route of the screens ("bot/<id>", "group/<id>", "chief/<id>",
- * "needs"), [project] a project's id (its Board); [bots] are the heads of its rows. Given once, where the screens are (MainActivity).
+ * "needs"), [project] a project's id (its Board); [bots] are the heads of its rows. [cards]: the cards that wait in Needs you now, each
+ * with where it opens ([ProjectUpdateCard.waiting]), null until the app has read them: a Needs you row follows its card (#1810).
+ * Given once, where the screens are (MainActivity).
  */
-class ProjectUpdateWays(val bots: List<Bot>?, val open: (String) -> Unit, val project: (String) -> Unit)
+class ProjectUpdateWays(val bots: List<Bot>?, val open: (String) -> Unit, val project: (String) -> Unit, val cards: Map<String, String>? = null)
 
 val LocalProjectUpdateWays = compositionLocalOf<ProjectUpdateWays?> { null }
 
@@ -99,8 +102,13 @@ fun ProjectUpdateCardUi(u: ProjectUpdateCard, key: String) {
         }
         if (unfolded) {
             if (u.needs.isNotEmpty()) UpdateSection(tr("Needs you")) {
-                u.needs.forEach { x -> UpdateCallout("warn", tr("{name} asks", "name" to x.name), x.text, if (x.cardId != null) tr("Open card") else tr("Open chat"), primary = true,
-                    onClick = if (x.cardId != null) ({ ways?.open("needs") }) else x.destination?.let { d -> { ways?.open(d) } }) }
+                u.needs.forEach { x ->
+                    // A row with a card follows it: Open card (that card's chat) while it waits, a faded line once it does not.
+                    val card = x.cardId?.let { id -> ways?.cards.let { held -> if (held == null) "needs" else held[id] } }
+                    UpdateCallout("warn", tr("{name} asks", "name" to x.name), x.text, if (x.cardId != null) tr("Open card") else tr("Open chat"), primary = true,
+                        gone = if (x.cardId != null && card == null) tr("This no longer waits for your OK.") else null,
+                        onClick = if (x.cardId != null) card?.let { to -> { ways?.open(to) } } else x.destination?.let { d -> { ways?.open(d) } })
+                }
             }
             if (u.blockers.isNotEmpty()) UpdateSection(tr("Blockers")) {
                 u.blockers.forEach { x -> UpdateCallout("err", tr("{name} failed", "name" to x.name), x.text, tr("Open chat"), primary = false, onClick = x.destination?.let { d -> { ways?.open(d) } }) }
@@ -171,13 +179,15 @@ private fun Modifier.drawTopLine(color: androidx.compose.ui.graphics.Color): Mod
 
 /** The kit's callout with its button: Needs you (warn, **Open card**) and Blockers (err, **Open chat**). */
 @Composable
-private fun UpdateCallout(level: String, title: String, text: String, button: String, primary: Boolean, onClick: (() -> Unit)?) {
+private fun UpdateCallout(level: String, title: String, text: String, button: String, primary: Boolean, onClick: (() -> Unit)?, gone: String? = null) {
     val p = LocalPaper.current
     val (fg, bg) = levelColors(level)
-    Row(Modifier.fillMaxWidth().clip(Radius.card).background(bg).padding(horizontal = Space.s16, vertical = Space.s12), horizontalArrangement = Arrangement.spacedBy(Space.s12), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().alpha(if (gone != null) 0.5f else 1f).clip(Radius.card).background(bg).padding(horizontal = Space.s16, vertical = Space.s12), horizontalArrangement = Arrangement.spacedBy(Space.s12), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.s4)) {
             Text(title, color = fg, fontWeight = FontWeight.SemiBold)
             UpdateText(text, p.text, Modifier.fillMaxWidth(), lines = Int.MAX_VALUE)
+            // A card that no longer waits (answered or dropped): the row is faded, says so, and has no button.
+            if (gone != null) Text(gone, color = p.muted, fontSize = Type.s12)
         }
         // A button that opens nothing is no button: a row with nowhere to go has none.
         if (onClick != null) Box(

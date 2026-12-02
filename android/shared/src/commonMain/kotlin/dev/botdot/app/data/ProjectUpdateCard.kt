@@ -89,6 +89,21 @@ data class ProjectUpdateCard(
             )
         }
 
+        /**
+         * The cards that wait for the owner now, each with where it opens: the asks and the login and payment requests the app
+         * holds (the list the web page's Needs you rows follow, #1810), the card's group or bot chat, else Needs you. The update
+         * keeps its rows' `cardId` for good and the card does not: it goes when answered or dropped. Null: the app has not read
+         * its cards yet, and a row stays as recorded.
+         */
+        fun waiting(needs: Needs?): Map<String, String>? {
+            needs ?: return null
+            val route = { group: GroupRef?, bot: BotRef? -> group?.let { "group/${it.id}" } ?: bot?.let { "bot/${it.id}" } ?: "needs" }
+            return buildMap {
+                needs.requests.forEach { put(it.id, route(it.group, it.bot)) }
+                needs.asks.forEach { put(it.id, route(it.group, it.bot)) }
+            }
+        }
+
         /** The block kit's level, `ok` for what it does not know. */
         fun level(l: String?): String = l?.takeIf { it in LEVELS } ?: "ok"
 

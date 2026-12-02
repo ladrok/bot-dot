@@ -1533,5 +1533,6 @@
   "Connected. Its models are in the Model list.": "Połączono. Jego modele są na liście modeli.",
   "Bots on its models will run on the default model instead.": "Boty na jego modelach będą działać na modelu domyślnym.",
   "Remove {name} from this message": "Usuń „{name}” z tej wiadomości",
-  "Unfolded": "Rozwinięty"
+  "Unfolded": "Rozwinięty",
+  "This no longer waits for your OK.": "To już nie czeka na twoją zgodę."
 }

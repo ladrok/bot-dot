@@ -107,4 +107,49 @@ class ProjectUpdateCardUiTest {
         rule.onNodeWithText("Qwotz Development").performClick()
         rule.onNodeWithText("<img src=x onerror=alert(1)> bold", substring = true).assertExists()
     }
+
+    // A Needs you row follows its card (#1810): while it waits, Open card opens that card's chat; once it does not, the row is
+    // faded, says so and has no button. A row without a card is unchanged.
+    private fun showWith(c: ProjectUpdateCard, cards: Map<String, String>?) {
+        rule.setContent {
+            CompositionLocalProvider(LocalProjectUpdateWays provides ProjectUpdateWays(null, { opened += it }, { projects += it }, cards)) { Column { ProjectUpdateCardUi(c, "k1") } }
+        }
+        rule.onNodeWithText("Qwotz Development").performClick() // unfolds
+    }
+
+    @Test fun aCardThatWaitsOpensItsChat() {
+        showWith(card(busy), mapOf("ask9" to "bot/qa"))
+        rule.onNodeWithText("QA Tester asks").assertExists()
+        rule.onAllNodesWithText("This no longer waits for your OK.").assertCountEquals(0)
+        rule.onNodeWithText("Open card").performClick()
+        assertEquals("that card's chat, not the Needs you page", listOf("bot/qa"), opened)
+    }
+
+    @Test fun aCardThatIsAnsweredIsFadedWithNoButton() {
+        showWith(card(busy), emptyMap())
+        rule.onNodeWithText("QA Tester asks").assertExists()
+        rule.onNodeWithText("May I sign in to staging?").assertExists()
+        rule.onNodeWithText("This no longer waits for your OK.").assertExists()
+        rule.onAllNodesWithText("Open card").assertCountEquals(0)
+        rule.onNodeWithText("1 needs you").assertExists()
+    }
+
+    @Test fun beforeTheAppHasReadItsCardsTheRowStaysAsRecorded() {
+        showWith(card(busy), null)
+        rule.onNodeWithText("Open card").performClick()
+        assertEquals(listOf("needs"), opened)
+        rule.onAllNodesWithText("This no longer waits for your OK.").assertCountEquals(0)
+    }
+
+    @Test fun theRowFollowsItsCardWhileTheCardIsOpen() {
+        val cards = androidx.compose.runtime.mutableStateOf<Map<String, String>?>(mapOf("ask9" to "needs"))
+        rule.setContent {
+            CompositionLocalProvider(LocalProjectUpdateWays provides ProjectUpdateWays(null, { opened += it }, { }, cards.value)) { Column { ProjectUpdateCardUi(card(busy), "k1") } }
+        }
+        rule.onNodeWithText("Qwotz Development").performClick() // unfolds
+        rule.onNodeWithText("Open card").assertExists()
+        rule.runOnIdle { cards.value = emptyMap() }
+        rule.onAllNodesWithText("Open card").assertCountEquals(0)
+        rule.onNodeWithText("This no longer waits for your OK.").assertExists()
+    }
 }

@@ -61,7 +61,7 @@ test('web: a busy update has its callouts, goals with the kit bar, a tick per do
   const html = page().html(busy);
   const order = ['Needs you', 'Blockers', 'Goals', 'Done', 'In progress', 'Decisions', 'Latest replies'].map((h) => html.indexOf(`<h3>${h}`));
   assert.ok(order.every((n, i) => n >= 0 && (!i || n > order[i - 1])), `the sections stand in the order of the design: ${order}`);
-  assert.match(html, /<div class="kit-callout warn"><b class="pu-name">Infra Admin asks<\/b><p class="pu-call">May I sign in to staging\?<\/p><button type="button" class="btn primary" data-pu-card="ask9" data-pu-bot="infra">Open card<\/button><\/div>/);
+  assert.match(html, /<div class="kit-callout warn" data-pu-need="ask9"><b class="pu-name">Infra Admin asks<\/b><p class="pu-call">May I sign in to staging\?<\/p><button type="button" class="btn primary" data-pu-card="ask9" data-pu-bot="infra">Open card<\/button><span class="pu-gone" hidden>This no longer waits for your OK\.<\/span><\/div>/);
   assert.match(html, /<div class="kit-callout err"><b class="pu-name">Infra Admin failed<\/b>[\s\S]*data-pu-bot="infra">Open chat<\/button>/);
   assert.match(html, /<span class="pu-value">4<small>of 6 steps<\/small><\/span>/);
   assert.match(html, /<div class="kit-bar"><i style="width:67%;--c:var\(--ok\)"><\/i><\/div>/);
@@ -143,4 +143,84 @@ test('web: a question with no card is Open chat, and a question that has nowhere
   assert.match(html, /Which staging\?<\/p><button type="button" class="btn primary" data-pu-bot="qa">Open chat<\/button>/);
   assert.doesNotMatch(html, /Open card/);
   assert.match(html, /<b class="pu-name">Nobody asks<\/b><p class="pu-call">Alone<\/p><\/div>/);
+});
+
+// ---- the row follows its card (#1810) ----
+
+// The page's cards as needsItems() hands them: an ask (a), a login or a payment request (r).
+const ask = (id) => ({ key: `ask:${id}`, kind: 'ask', a: { id } });
+const req = (id, kind = 'login') => ({ key: `req:${id}`, kind, r: { id } });
+const follow = (items, asks = [{ id: 'x' }]) => {
+  const st = { asks }, opened = [], views = [];
+  const live = { items };
+  const ctx = { document: { querySelectorAll: () => [] }, state: st, needsItems: () => live.items, openNeedInChat: (x) => opened.push(x.key), setView: (...a) => views.push(a) };
+  return { ...ctx, live, opened, views, pu: page(ctx) };
+};
+const rowEl = (id) => {
+  const hidden = { button: false, line: true }, cls = new Set(['kit-callout']);
+  const button = { dataset: { puCard: id }, get hidden() { return hidden.button; }, set hidden(v) { hidden.button = v; } };
+  const line = { get hidden() { return hidden.line; }, set hidden(v) { hidden.line = v; } };
+  const row = { dataset: { puNeed: id }, classList: { toggle: (c, on) => (on ? cls.add(c) : cls.delete(c)), contains: (c) => cls.has(c) }, querySelector: (q) => (q === '[data-pu-card]' ? button : q === '.pu-gone' ? line : null) };
+  return { row, button, line, cls };
+};
+
+test('web: a Needs you row whose card is answered is faded, says so and has no Open card', () => {
+  const { pu } = follow([ask('ask9')]);
+  const waiting = pu.html(busy);
+  assert.match(waiting, /<div class="kit-callout warn" data-pu-need="ask9">/);
+  assert.match(waiting, /data-pu-card="ask9" data-pu-bot="infra">Open card<\/button><span class="pu-gone" hidden>/, 'the card waits: the button shows, the line is hidden');
+  const gone = follow([ask('other')]).pu.html(busy);
+  assert.match(gone, /<div class="kit-callout warn gone" data-pu-need="ask9">/);
+  assert.match(gone, /data-pu-card="ask9" data-pu-bot="infra" hidden>Open card<\/button><span class="pu-gone">This no longer waits for your OK\.<\/span>/, 'no button, the line says it');
+  assert.match(gone, /<b class="pu-name">Infra Admin asks<\/b><p class="pu-call">May I sign in to staging\?<\/p>/, 'the words stay as recorded');
+  assert.match(gone, /<span class="kit-pill warn">1 needs you<\/span>/, 'the pills stay as recorded');
+  assert.equal(follow([req('ask9'), ask('z')]).pu.html(busy).includes('warn gone'), false, 'a login request is a card that waits too');
+  assert.equal(follow([req('ask9', 'pay')]).pu.html(busy).includes('warn gone'), false, 'and so is a payment');
+  assert.equal(follow([]).pu.html(busy).includes('warn gone'), true, 'nothing waits: every card is gone');
+});
+
+test('web: before the page has read its asks the row stays as recorded, and a row without a card is unchanged', () => {
+  const unread = follow([], null).pu.html(busy);
+  assert.doesNotMatch(unread, /warn gone|data-pu-bot="infra" hidden|class="pu-gone">/);
+  const noCard = follow([]).pu.html({ ...busy, needs: [{ botId: 'qa', name: 'QA Tester', text: 'Which staging?' }] });
+  assert.match(noCard, /<div class="kit-callout warn"><b class="pu-name">QA Tester asks<\/b><p class="pu-call">Which staging\?<\/p><button type="button" class="btn primary" data-pu-bot="qa">Open chat<\/button><\/div>/);
+});
+
+test('web: sync follows the card as the list changes, in both directions', () => {
+  const f = follow([ask('ask9')]);
+  const { row, button, line, cls } = rowEl('ask9');
+  const root = { querySelectorAll: (sel) => (sel === '[data-pu] [data-pu-need]' ? [row] : []) };
+  f.pu.sync(root);
+  assert.deepEqual([cls.has('gone'), button.hidden, line.hidden], [false, false, true]);
+  f.live.items = [];
+  f.pu.sync(root);
+  assert.deepEqual([cls.has('gone'), button.hidden, line.hidden], [true, true, false], 'answered: faded, no button, the line');
+  f.live.items = [req('ask9')];
+  f.pu.sync(root);
+  assert.deepEqual([cls.has('gone'), button.hidden, line.hidden], [false, false, true], 'back (a request that arrived late): the button again');
+  assert.doesNotThrow(() => f.pu.sync(null));
+});
+
+test('web: Open card opens that card where it stands, and a card that is gone opens nothing', () => {
+  const f = follow([ask('ask9')]);
+  const b = { dataset: { puCard: 'ask9', puBot: 'infra' }, closest: () => null, onclick: null };
+  f.pu.wire({ querySelectorAll: (sel) => (/data-pu-card/.test(sel) && !/data-pu-project|toggle/.test(sel) ? [b] : []) });
+  b.onclick({ target: b });
+  assert.deepEqual(f.opened, ['ask:ask9'], 'openNeedInChat of its item, not the Needs you page');
+  assert.deepEqual(f.views, []);
+  f.live.items = [req('ask9')];
+  b.onclick({ target: b });
+  assert.deepEqual(f.opened, ['ask:ask9', 'req:ask9'], 'a login request opens as well');
+  f.live.items = [];
+  b.onclick({ target: b });
+  assert.equal(f.opened.length, 2);
+  assert.deepEqual(f.views, [], 'gone: not even the Needs you page');
+  f.live.items = [ask('ask9')];
+  f.pu.wire({ querySelectorAll: () => [] });
+});
+
+test('web: the rows follow their cards in the Chief\'s chat, the dock and the Project Manager\'s chat', () => {
+  assert.match(read('needs.js'), /function drawChatCards\(\) \{\s*\n\s*if \(typeof ProjectUpdate === 'object'\) ProjectUpdate\.sync\(document\)/, 'whenever the list of cards is drawn, everywhere the card stands');
+  assert.match(read('chief.js'), /ProjectUpdate\.wire\(root\)/);
+  assert.match(read('bot-chat.js'), /ProjectUpdate\.wire\(thread\)/);
 });

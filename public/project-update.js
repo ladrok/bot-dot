@@ -27,6 +27,18 @@ const ProjectUpdate = (() => {
   const section = (title, body, n) => `<section class="pu-sec"><h3>${title}${n != null ? ` <span class="n">${n}</span>` : ''}</h3>${body}</section>`;
   // A button that opens nothing is no button: a row with no card, bot, group or chat to go to has none.
   const callout = (x, tone, title, button, card = '') => `<div class="kit-callout ${tone}"><b class="pu-name">${title}</b><p class="pu-call">${text(x.text)}</p>${card || target(x) ? `<button type="button" class="btn${tone === 'warn' ? ' primary' : ''}"${card}${target(x)}>${button}</button>` : ''}</div>`;
+  // The card a Needs you row names, as the page holds it now: the item of Needs you (an ask or a login or payment request, the
+  // list drawInlineCards in needs.js reads), or null when it is gone. The update is a snapshot of what waited when it was
+  // written, and its card goes when the owner answers it or it is dropped.
+  const known = () => typeof needsItems === 'function' && typeof state === 'object' && Array.isArray(state?.asks);
+  const needOf = (id) => (known() ? needsItems().find((x) => (x.kind === 'ask' ? x.a?.id : x.kind === 'login' || x.kind === 'pay' ? x.r?.id : null) === id) || null : null);
+  // Whether the row's card still waits. Until the page has read its asks it is not known: the row stays as recorded.
+  const waits = (id) => !known() || !!needOf(id);
+  // A row with a card follows it: Open card while it waits (it opens that card where it stands), the faded line once it does not.
+  const cardRow = (x) => {
+    const id = str(x.cardId), on = waits(id);
+    return `<div class="kit-callout warn${on ? '' : ' gone'}" data-pu-need="${esc(id)}"><b class="pu-name">${tr('{name} asks', { name: esc(str(x.name)) })}</b><p class="pu-call">${text(x.text)}</p><button type="button" class="btn primary" data-pu-card="${esc(id)}"${target(x)}${on ? '' : ' hidden'}>${tr('Open card')}</button><span class="pu-gone"${on ? ' hidden' : ''}>${tr('This no longer waits for your OK.')}</span></div>`;
+  };
   const head = (x) => (x.chatId || x.botId || x.groupId ? ProjectOverview.head(x) : '<span class="pu-none" aria-hidden="true"></span>');
   const who = (x, when = '') => `<span class="pu-who-line"><button type="button" class="pu-who">${esc(str(x.name))}</button>${when ? `<span class="pu-when">${esc(when)}</span>` : ''}</span>`;
   const rowPill = { working: ['info', tr('Working')], planned: ['plan', tr('To-do')], asks: ['warn', tr('Asks')] };
@@ -35,7 +47,7 @@ const ProjectUpdate = (() => {
     const pills = list(u.pills).map((x) => `<span class="kit-pill ${level(x.level)}">${esc(str(x.text))}</span>`).join('');
     const needs = list(u.needs), blockers = list(u.blockers), goals = list(u.goals), done = list(u.done), work = list(u.work), decisions = list(u.decisions), replies = list(u.replies);
     const sec = [];
-    if (needs.length) sec.push(section(tr('Needs you'), needs.map((x) => callout(x, 'warn', tr('{name} asks', { name: esc(str(x.name)) }), x.cardId ? tr('Open card') : tr('Open chat'), x.cardId ? ` data-pu-card="${esc(str(x.cardId))}"` : '')).join('')));
+    if (needs.length) sec.push(section(tr('Needs you'), needs.map((x) => (x.cardId ? cardRow(x) : callout(x, 'warn', tr('{name} asks', { name: esc(str(x.name)) }), tr('Open chat')))).join('')));
     if (blockers.length) sec.push(section(tr('Blockers'), blockers.map((x) => callout(x, 'err', tr('{name} failed', { name: esc(str(x.name)) }), tr('Open chat'))).join('')));
     if (goals.length) sec.push(section(tr('Goals'), `<div class="pu-goals">${goals.map((g) => {
       const pct = typeof g.ratio === 'number' && Number.isFinite(g.ratio) ? Math.round(Math.min(1, Math.max(0, g.ratio)) * 100) : null;
@@ -58,6 +70,24 @@ const ProjectUpdate = (() => {
         ${p.id ? `<button type="button" class="btn ghost sm pu-board" data-pu-project="${esc(str(p.id))}">${tr('Board')}${ICON.chev}</button>` : ''}</div>
       ${pills ? `<div class="pu-pills">${pills}</div>` : ''}${body ? `<div class="pu-body"${open ? '' : ' hidden'}>${body}</div>` : ''}</article>`;
   }
+  // Open card opens that card where it stands (openNeedInChat, needs.js). A card that is gone opens nothing: the row says so.
+  function openCard(id) {
+    const x = needOf(id);
+    if (x && typeof openNeedInChat === 'function') return openNeedInChat(x);
+    if (!known()) return setView('needs'); // the page has not read its cards yet: the general page is all there is
+    sync(document);
+  }
+  // The Needs you rows follow their cards as the list of cards changes (needs.js drawChatCards): in the Chief's chat, in the dock
+  // and in the Project Manager's chat alike. The pills stay as recorded.
+  function sync(root) {
+    root?.querySelectorAll?.('[data-pu] [data-pu-need]').forEach((row) => {
+      const on = waits(row.dataset.puNeed);
+      row.classList.toggle('gone', !on);
+      const b = row.querySelector('[data-pu-card]'), g = row.querySelector('.pu-gone');
+      if (b) b.hidden = !on;
+      if (g) g.hidden = on;
+    });
+  }
   // A card holds links, so a row is no <button>: its name is the button, a tap anywhere else in it opens the chat as
   // well, and a link opens only itself.
   function wire(root) {
@@ -72,15 +102,16 @@ const ProjectUpdate = (() => {
         unfold(card.dataset.puKey, on);
       };
     });
+    sync(root);
     root.querySelectorAll('[data-pu] [data-pu-card], [data-pu] [data-pu-bot], [data-pu] [data-pu-group], [data-pu] [data-pu-chief]').forEach((b) => {
       b.onclick = (e) => {
         if (e.target.closest('a')) return;
-        if (b.dataset.puCard) return setView('needs');
+        if (b.dataset.puCard) return openCard(b.dataset.puCard);
         if (b.dataset.puGroup) return setView('group', b.dataset.puGroup);
         if (b.dataset.puChief) return Dock.openChief(b.dataset.puChief);
         if (b.dataset.puBot) setView('bot', b.dataset.puBot);
       };
     });
   }
-  return { html, wire, of, preview, unfold };
+  return { html, wire, sync, of, preview, unfold };
 })();

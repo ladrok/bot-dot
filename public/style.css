@@ -3852,6 +3852,9 @@ button.po-meta:focus-visible { outline: 2px solid var(--focus-ring); outline-off
 .pu-sec .kit-callout b { margin: 0; }
 .pu-sec .kit-callout .pu-call { grid-column: 1; }
 .pu-sec .kit-callout .btn { grid-column: 2; grid-row: 1 / span 2; }
+.pu-sec .kit-callout .btn[hidden], .pu-gone[hidden] { display: none; }
+.pu-gone { grid-column: 1; color: var(--muted); font-size: var(--fs-12); }
+.pu-sec .kit-callout.gone { opacity: .5; }
 .pu-rows { display: grid; gap: var(--sp-12); }
 .pu-row { display: grid; grid-template-columns: var(--sp-24) minmax(0, 1fr) auto; gap: var(--sp-12); align-items: start; cursor: pointer; }
 .pu-row > .avatar, .pu-row > .cf-you, .pu-none { width: var(--sp-24); height: var(--sp-24); margin: 0; }

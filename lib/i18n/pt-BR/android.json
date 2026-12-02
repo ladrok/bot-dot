@@ -664,5 +664,6 @@
   "Keypad": "Teclado",
   "Privacy policy": "Política de privacidade",
   "Only what is in this file loads": "Só carrega o que está neste arquivo",
-  "The files beside it load, nothing from the internet": "Os arquivos ao lado carregam, nada da internet"
+  "The files beside it load, nothing from the internet": "Os arquivos ao lado carregam, nada da internet",
+  "This no longer waits for your OK.": "Isto não aguarda mais sua aprovação."
 }

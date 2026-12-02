@@ -55,7 +55,7 @@ RUN npm install -g npm@11.21.3 \
  && npm --prefix /usr/lib/node_modules/supergateway install --omit=dev --no-save --no-audit --no-fund 'proxy-addr@2.0.8' 'cross-spawn@7.1.2' \
  && npm --prefix /usr/lib/node_modules/supergateway ls --omit=dev proxy-addr cross-spawn \
  && stale="$(find /usr/lib/node_modules -path '*/cross-spawn/package.json' -exec grep -LE '"version": "(7\.[1-9][0-9]*|[89]|[1-9][0-9])\.' {} +)" \
- && test -z "$stale" || { echo "cross-spawn older than 7.1.0 left in: $stale" >&2; exit 1; } \
+ && { test -z "$stale" || { echo "cross-spawn older than 7.1.0 left in: $stale" >&2; exit 1; }; } \
  && npm cache clean --force \
  && /opt/computer-server/venv/bin/pip install --no-cache-dir 'pip==26.3' \
  && /opt/computer-server/venv/bin/pip install --no-cache-dir \

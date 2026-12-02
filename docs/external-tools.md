@@ -13,7 +13,7 @@ Status: **ok** = newest stable, **behind** = a newer stable exists, **held** = b
 | Tailscale on the server | `install.sh` (`Installing Tailscale`) | `curl https://tailscale.com/install.sh \| sh`, then Tailscale's signed apt repository | Kept on purpose: the machine's way in from the tailnet, so its security fixes should arrive with `apt upgrade`, as Docker's do. Upstream newest 1.104.5. |
 | Tailscale in the computer | `deploy/desktop/botdot-tailscale:26`, `:67` | `pkgs.tailscale.com/stable` newest tarball, checked against its published sha256 | Kept on purpose: integrity checked, and a computer gets the day's security fixes when it first joins the tailnet. Userspace and shields-up. |
 | Rootless Docker, uidmap, slirp4netns, acl | `install.sh` (`MISSING`) | The distribution's apt or dnf packages | Normal for host packages. |
-| Debian/Ubuntu packages in the images | `Dockerfile:34`, `deploy/desktop/Dockerfile:39`, `:65`, `deploy/desktop/botdot-boat-kit:35` | apt, no versions | Rebuild changes them; the Trivy gate in `images.yml` catches critical CVEs. |
+| Debian/Ubuntu packages in the images | `Dockerfile:34`, `deploy/desktop/Dockerfile:39`, `:69`, `deploy/desktop/botdot-boat-kit:35` | apt, no versions | Rebuild changes them; the Trivy gate in `images.yml` catches critical CVEs. |
 | Rust crates (ranges) | `desktop/src-tauri/Cargo.toml` | Semver ranges (`"2"`, `"0.22"`) | Held exactly by the committed `Cargo.lock`, so builds are reproducible. Fine as is. |
 | Lima VM image | `desktop/src-tauri/src/local/lima.rs:117` | `template:ubuntu-24.04`, the cloud image of the day | The local Mac server's OS. |
 | WSL distribution | `desktop/src-tauri/src/local/wsl.rs:11` | `Ubuntu-24.04` from the Microsoft Store | The local Windows server's OS. |
@@ -50,10 +50,11 @@ The kit installs the same pins on an External Virtual PC; `test/boat-screen.test
 | --- | --- | --- | --- | --- |
 | cua base image | `cua-ubuntu-24.04:docker-latest` by digest | `deploy/desktop/Dockerfile:4` | not checked (tag is `docker-latest`) | pinned by digest |
 | micromamba | 2.9.0 | `deploy/desktop/Dockerfile:5`-`13` | 2.9.0-0 | ok |
-| npm | 10.9.9 | `deploy/desktop/Dockerfile:51` | 12.2.2 (10.x line kept for the base's Node) | ok on its line |
-| proxy-addr (in supergateway) | 2.0.8 | `deploy/desktop/Dockerfile:52` | 2.0.8 | ok |
-| pip (computer-server venv) | 26.3 | `deploy/desktop/Dockerfile:55`, kit `:65` | 26.3 | ok |
-| cua-computer-server | 0.3.46 | `deploy/desktop/Dockerfile:57`, kit `:67` | 0.3.46 | ok |
+| npm | 11.21.3 | `deploy/desktop/Dockerfile:54` | 12.2.3 (held on 11.x: the smaller step from 10.x, which bundles cross-spawn 7.0.6 up to 10.9.11; 11.x bundles none; the base's Node is 22.23.2) | held |
+| proxy-addr (in supergateway) | 2.0.8 | `deploy/desktop/Dockerfile:55` | 2.0.8 | ok |
+| cross-spawn (in supergateway) | 7.1.2 | `deploy/desktop/Dockerfile:55` | 7.1.2 | ok |
+| pip (computer-server venv) | 26.3 | `deploy/desktop/Dockerfile:60`, kit `:65` | 26.3 | ok |
+| cua-computer-server | 0.3.46 | `deploy/desktop/Dockerfile:62`, kit `:67` | 0.3.46 | ok |
 | FastAPI | 0.144.0 | same line | 0.162.0 | held (#601) |
 | FastMCP | 3.2.4 | same line | 4.1.6 | held (cua-computer-server asks for <3.3) |
 | PyJWT | 2.15.1 | same line | 2.15.1 | ok |
@@ -61,8 +62,8 @@ The kit installs the same pins on an External Virtual PC; `test/boat-screen.test
 | Pillow | 13.0.0 | same line | 13.0.0 | ok |
 | certifi | 2026.10.23 | same line, and `:106`, kit `:74` | 2026.10.23 | ok |
 | websockify | 0.13.0 | kit `:69` | 0.13.0 | ok |
-| Chrome headless shell | 152.0.7977.30, sha256 | `deploy/desktop/Dockerfile:68` | not checked (endpoint blocked); version Hyperframes 0.9 asks for | held |
-| Camoufox launcher | `camoufox[geoip]==0.5.9` | `deploy/desktop/Dockerfile:106`, kit `:74` | 0.5.9 | ok (#1055) |
+| Chrome headless shell | 152.0.7977.30, sha256 | `deploy/desktop/Dockerfile:73` | not checked (endpoint blocked); version Hyperframes 0.9 asks for | held |
+| Camoufox launcher | `camoufox[geoip]==0.5.9` | `deploy/desktop/Dockerfile:117`, kit `:74` | 0.5.9 | ok (#1055) |
 | Camoufox browser | 158.0.1-beta.41, the build the launcher pairs with (`camoufox fetch`) | `deploy/desktop/Dockerfile`, kit | v158.0.1-beta.41 | ok |
 | Tailscale | newest stable at run time | `deploy/desktop/botdot-tailscale:26` | 1.104.5 | unpinned on purpose |
 | x11vnc, python3-venv, gcc and others (kit) | unpinned | kit `:35` | n/a | unpinned |

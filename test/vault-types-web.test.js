@@ -280,13 +280,13 @@ test('web: the dialog has the Type control above its new-login fields, set from 
 });
 
 test('web: Save in the dialog sends the chosen type, and for Other no username', () => {
-  assert.match(dialog, /const body = \{ action: 'save', name: form\.name\.value\.trim\(\), \.\.\.vaultTypeBody\(form\), password: form\.password\.value \};/);
+  assert.match(dialog, /const body = \{ action: 'save', name: loginRequestNameSent\(r, form\.name\.value\.trim\(\), typed\.username\), \.\.\.typed, password: form\.password\.value \};/);
   // Other has no username field to put the cursor in.
   assert.match(dialog, /\(ask\.username \|\| !form\.username \? form\.password : form\.username\)\.focus\(\)/);
 });
 
 test('web: a save that failed opens the dialog again with the chosen type and the typed username', () => {
   const saving = cut('async function saveLoginInBackground(r, body)', '// ---------- presence ----------');
-  assert.match(saving, /openLoginRequest\(\{ \.\.\.x, type: body\.type, username: body\.username \?\? x\.username, name: body\.name \?\? x\.name, typed: true \}, shownCardOf\(x\)\)/, 'Other sent no username: the one of the request stays');
+  assert.match(saving, /openLoginRequest\(\{ \.\.\.x, type: body\.type, username: body\.username \?\? x\.username, name: body\.name \?\? x\.name, askedName: x\.name, typed: true \}, shownCardOf\(x\)\)/, 'Other sent no username: the one of the request stays');
   assert.match(saving, /body\.password = body\.unlockPassword = null;/, 'never the secret');
 });

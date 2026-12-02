@@ -79,6 +79,22 @@ function loginRequestAsking(r) {
   return e ? { ...r, name: e.name, username: e.username || '', type: e.type || r.type } : r;
 }
 
+// Whether a save with this username lands on the login the request replaces: the server's upsert matches on site and
+// username, without regard to case. With another username it makes a new item.
+function loginRequestLands(r, username) {
+  return !!r.replaces && String(username ?? '').toLowerCase() === String(r.replaces.username || '').toLowerCase();
+}
+
+// The name a save sends. "Save as" starts from the replaced login's name; when the owner changes the username so
+// that the save makes a new item, and leaves that name as it was, the item is named as the request says (`askedName`
+// after a failed save, which opens it again with what was sent), not a second item of the same name that api_request
+// and the Chief could not tell apart (#1818). A name the owner typed is sent as typed.
+function loginRequestNameSent(r, typedName, username) {
+  const e = r.replaces;
+  if (!e || loginRequestLands(r, username) || typedName !== e.name) return typedName;
+  return r.askedName ?? r.name;
+}
+
 // The line that says which login a save replaces; nothing when it replaces none.
 function loginRequestReplaces(r) {
   const e = r.replaces;
@@ -126,6 +142,13 @@ function openLoginRequest(r, host = null) {
   m.dataset.request = r.id;
   const form = $('#login-request', m);
   wireVaultType(form, { username: ask.username });
+  // The line says the save replaces a login only while the username is the one it would replace.
+  const replacesNote = $('.req-replaces', m);
+  if (replacesNote) {
+    const sync = () => { replacesNote.hidden = !loginRequestLands(r, vaultTypeBody(form).username); };
+    form.addEventListener('input', sync);
+    form.addEventListener('change', sync);
+  }
   setTimeout(() => (ask.username || !form.username ? form.password : form.username).focus(), 50);
   const answer = async (body, msg) => {
     try {
@@ -199,7 +222,8 @@ function openLoginRequest(r, host = null) {
   $('[data-dismiss]', m).onclick = () => { loginReq.snoozed.add(r.id); m.close(); };
   form.onsubmit = (e) => {
     e.preventDefault();
-    const body = { action: 'save', name: form.name.value.trim(), ...vaultTypeBody(form), password: form.password.value };
+    const typed = vaultTypeBody(form);
+    const body = { action: 'save', name: loginRequestNameSent(r, form.name.value.trim(), typed.username), ...typed, password: form.password.value };
     if (form.unlockPassword) { body.unlockPassword = form.unlockPassword.value; form.unlockPassword.value = ''; }
     loginReq.saving.add(r.id);
     m.close();
@@ -218,7 +242,7 @@ async function saveLoginInBackground(r, body) {
     if (body.unlockPassword) pollBitwarden();
   } catch (err) {
     // Opened again with the type the owner chose and the username and name they typed, so the next try saves what they meant.
-    const again = () => { const x = loginReq.pending.find((y) => y.id === r.id); if (x && !$('#modal').open) openLoginRequest({ ...x, type: body.type, username: body.username ?? x.username, name: body.name ?? x.name, typed: true }, shownCardOf(x)); };
+    const again = () => { const x = loginReq.pending.find((y) => y.id === r.id); if (x && !$('#modal').open) openLoginRequest({ ...x, type: body.type, username: body.username ?? x.username, name: body.name ?? x.name, askedName: x.name, typed: true }, shownCardOf(x)); };
     unlockPill('err', /not right/i.test(err.message) ? tr('Wrong master password, login not saved') : tr('Login not saved: {error}', { error: err.message }), again);
     loginReq.snoozed.add(r.id); // reopened from the pill, not popped up again by itself
   } finally {

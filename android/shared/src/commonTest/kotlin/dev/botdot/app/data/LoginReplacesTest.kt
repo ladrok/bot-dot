@@ -41,7 +41,7 @@ class LoginReplacesTest {
         assertFalse(r.chiefAsked)
         assertNull(r.replaces)
         assertNull(LoginReplaces.line(r))
-        assertNull(LoginReplaces.nameSent(r))
+        assertNull(LoginReplaces.nameSent(r, VaultTypes.Sent("login", "")))
         assertEquals("", r.askedUsername)
     }
 
@@ -49,7 +49,7 @@ class LoginReplacesTest {
         val r = request("""{"id":"r1","site":"a.example","type":"login",$bot,"replaces":{"id":"e1","name":"OpenRouter Qwotz prod","username":"qwotz","type":"api-token"}}""")
         assertEquals("qwotz", r.askedUsername)
         assertEquals("api-token", r.askedType)
-        assertEquals("OpenRouter Qwotz prod", LoginReplaces.nameSent(r))
+        assertEquals("OpenRouter Qwotz prod", LoginReplaces.nameSent(r, VaultTypes.Sent("api-token", "qwotz")))
         assertEquals("Saving replaces the secret of OpenRouter Qwotz prod, which Coder already uses. Its bots and its name stay.", LoginReplaces.line(r))
     }
 
@@ -58,5 +58,13 @@ class LoginReplacesTest {
         val replacing = VaultTypes.requestSave(sent, "new", name = "OpenRouter Qwotz prod")
         assertEquals("\"OpenRouter Qwotz prod\"", replacing["name"].toString())
         assertFalse(VaultTypes.requestSave(sent, "new").containsKey("name"), "a new login is named as the request says")
+    }
+
+    @Test fun aSaveWithAnEditedUsernameSendsNoNameSoItIsNotASecondItemOfTheSameName() {
+        val r = request("""{"id":"r1","site":"a.example","type":"login",$bot,"replaces":{"id":"e1","name":"OpenRouter Qwotz prod","username":"qwotz","type":"api-token"}}""")
+        assertNull(LoginReplaces.nameSent(r, VaultTypes.Sent("api-token", "qwotz2")), "the upsert matches on site and username: a new item, named as the request says")
+        assertEquals("OpenRouter Qwotz prod", LoginReplaces.nameSent(r, VaultTypes.Sent("api-token", "QWOTZ")), "the server matches the username without regard to case")
+        assertNull(LoginReplaces.line(r, "qwotz2"), "the card does not say it replaces what the save no longer lands on")
+        assertEquals(LoginReplaces.line(r), LoginReplaces.line(r, "Qwotz"))
     }
 }

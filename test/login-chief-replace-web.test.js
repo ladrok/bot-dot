@@ -46,7 +46,7 @@ test('web: a request the Chief joined that was asked in a group stands in that g
 // ---------- the pop-up ----------
 
 const dialogCtx = vm.createContext({ ...words, esc });
-vm.runInContext(`${cut('const LOGIN_SEARCH_ABOVE', 'function openLoginRequest(r, host = null)')}\nthis.loginRequestReplaces = loginRequestReplaces; this.loginRequestAsking = loginRequestAsking;`, dialogCtx);
+vm.runInContext(`${cut('const LOGIN_SEARCH_ABOVE', 'function openLoginRequest(r, host = null)')}\nthis.loginRequestReplaces = loginRequestReplaces; this.loginRequestAsking = loginRequestAsking; this.loginRequestNameSent = loginRequestNameSent; this.loginRequestLands = loginRequestLands;`, dialogCtx);
 const dialog = cut('function openLoginRequest(r, host = null)', 'async function saveLoginInBackground');
 const REPLACES = { id: 'e1', name: 'OpenRouter Qwotz prod', username: 'qwotz', type: 'api-token' };
 const REQUEST = { ...LOGIN, bot: { id: 'coder', name: 'Coder' }, replaces: REPLACES, existing: [{ id: 'e1', name: 'OpenRouter Qwotz prod', username: 'qwotz', allowed: true }] };
@@ -78,8 +78,29 @@ test('web: the pop-up fills "Save as", the username and the type from the entry 
 });
 
 test('web: a failed save opens the request again with the type, username and name the owner sent, not the entry\'s', () => {
-  assert.match(app, /openLoginRequest\(\{ \.\.\.x, type: body\.type, username: body\.username \?\? x\.username, name: body\.name \?\? x\.name, typed: true \}/);
+  assert.match(app, /openLoginRequest\(\{ \.\.\.x, type: body\.type, username: body\.username \?\? x\.username, name: body\.name \?\? x\.name, askedName: x\.name, typed: true \}/);
   const again = { ...REQUEST, type: 'other', username: 'someone', name: 'My own name', typed: true };
   const asking = dialogCtx.loginRequestAsking(again);
   assert.deepEqual([asking.type, asking.username, asking.name], ['other', 'someone', 'My own name']);
+});
+
+test('web: a save with an edited username is a new item, named as the request says, not a second item of the replaced one\'s name', () => {
+  const sent = (typedName, username, r = REQUEST) => dialogCtx.loginRequestNameSent(r, typedName, username);
+  assert.equal(sent('OpenRouter Qwotz prod', 'qwotz'), 'OpenRouter Qwotz prod', 'the username as it was: it updates the entry, under its name');
+  assert.equal(sent('OpenRouter Qwotz prod', 'QWOTZ'), 'OpenRouter Qwotz prod', 'the server matches the username without regard to case');
+  assert.equal(sent('OpenRouter Qwotz prod', 'qwotz2'), 'openrouter.example.ai', 'another username: a new item, named as the request says');
+  assert.equal(sent('My own name', 'qwotz2'), 'My own name', 'a name the owner typed is sent as typed');
+  assert.equal(sent('openrouter.example.ai', 'qwotz2', { ...REQUEST, replaces: null }), 'openrouter.example.ai', 'no entry to replace: as typed');
+  // After a failed save the request opens again with the name that was sent, and still names its own.
+  const again = { ...REQUEST, name: 'OpenRouter Qwotz prod', askedName: 'openrouter.example.ai', typed: true };
+  assert.equal(sent('OpenRouter Qwotz prod', 'qwotz2', again), 'openrouter.example.ai');
+  assert.match(dialog, /name: loginRequestNameSent\(r, form\.name\.value\.trim\(\), typed\.username\)/);
+});
+
+test('web: the line that says the save replaces an entry goes while the username is not the entry\'s', () => {
+  assert.equal(dialogCtx.loginRequestLands(REQUEST, 'qwotz'), true);
+  assert.equal(dialogCtx.loginRequestLands(REQUEST, 'Qwotz'), true);
+  assert.equal(dialogCtx.loginRequestLands(REQUEST, 'qwotz2'), false);
+  assert.equal(dialogCtx.loginRequestLands({ ...REQUEST, replaces: null }, 'qwotz'), false);
+  assert.match(dialog, /replacesNote\.hidden = !loginRequestLands\(r, vaultTypeBody\(form\)\.username\)/);
 });

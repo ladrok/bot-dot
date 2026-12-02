@@ -324,7 +324,7 @@ fun NeedsYouScreen(app: BotDotApp, onChat: (String) -> Unit = {}, onDone: (() ->
                         onUseOther = { loginId, answered -> act(tr("{name} can use it on {site} now", "name" to (r.bot?.name ?: tr("The bot")), "site" to r.site)) { api!!.answerRequest(r.id, buildJsonObject { put("action", "allow"); put("loginId", loginId) }) }.invokeOnCompletion { answered() } },
                         onSave = { sent, pw, master ->
                             api?.let { a ->
-                                app.saveLogin(a, r.id, VaultTypes.requestSave(sent, pw, master, LoginReplaces.nameSent(r)), r.bot?.name ?: tr("The bot"))
+                                app.saveLogin(a, r.id, VaultTypes.requestSave(sent, pw, master, LoginReplaces.nameSent(r, sent)), r.bot?.name ?: tr("The bot"))
                             }
                         },
                         onDecline = { act(tr("Declined")) { api!!.answerRequest(r.id, buildJsonObject { put("action", "decline") }) } })
@@ -534,7 +534,7 @@ fun ChatNeeds(app: BotDotApp, scope: String, only: Set<String>? = null, except: 
                 user = typedUser[r.id] ?: r.askedUsername, onUser = { typedUser[r.id] = it },
                 onUse = { loginId -> answerRequest(r, tr("{name} can use it now", "name" to botName)) { api!!.answerRequest(r.id, buildJsonObject { put("action", "allow"); put("loginId", loginId) }) } },
                 onUseOther = { loginId, answeredIt -> answerRequest(r, tr("{name} can use it on {site} now", "name" to botName, "site" to r.site)) { api!!.answerRequest(r.id, buildJsonObject { put("action", "allow"); put("loginId", loginId) }) }.invokeOnCompletion { answeredIt() } },
-                onSave = { sent, pw, master -> api?.let { a -> app.saveLogin(a, r.id, VaultTypes.requestSave(sent, pw, master, LoginReplaces.nameSent(r)), botName) } },
+                onSave = { sent, pw, master -> api?.let { a -> app.saveLogin(a, r.id, VaultTypes.requestSave(sent, pw, master, LoginReplaces.nameSent(r, sent)), botName) } },
                 onDecline = { answerRequest(r, tr("Declined")) { api!!.answerRequest(r.id, buildJsonObject { put("action", "decline") }) } })
         }
         jobs.forEach { (b, j) ->
@@ -816,7 +816,7 @@ private fun LoginRequestCard(r: LoginRequest, who: Named, named: Boolean = true,
                     modifier = Modifier.clip(Radius.small).clickable(onClickLabel = if (othersOpen) tr("Hide the list") else tr("Show the list")) { othersOpen = !othersOpen }.padding(Space.s8))
                 if (othersOpen) OtherLoginsList(others, typed, { typed = it }) { picked = it.id }
             }
-            LoginReplaces.line(r)?.let { Muted(it) }
+            LoginReplaces.line(r, user)?.let { Muted(it) }
             if (usable.isNotEmpty()) Muted(tr("Or save a new one:"))
             else Muted(tr("It goes straight into your vault{where}. The bot never sees the password.", "where" to if (bitwardenLocked) " (Bitwarden)" else ""))
             if (VaultTypes.shows(features)) Choice(VaultTypes.CONTROL, type, VaultTypes.options(features, r.askedType), onType)

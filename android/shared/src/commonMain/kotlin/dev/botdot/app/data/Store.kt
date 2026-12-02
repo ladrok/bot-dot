@@ -178,7 +178,8 @@ class Store(
             val asks = async { runCatching { a.asks() } }
             val all = listOf(requests, bw, memory, asks).awaitAll()
             all.firstOrNull { it.isSuccess } ?: all.first().getOrThrow() // all failed: say why
-            Needs(requests.await().getOrDefault(emptyList()), bw.await().getOrNull(), memory.await().getOrDefault(emptyList()), asks.await().getOrDefault(emptyList()))
+            Needs(requests.await().getOrDefault(emptyList()), bw.await().getOrNull(), memory.await().getOrDefault(emptyList()), asks.await().getOrDefault(emptyList()),
+                cardsRead = requests.await().isSuccess && asks.await().isSuccess)
         }
     }
 
@@ -450,6 +451,8 @@ data class Needs(
     val bitwarden: BitwardenStatus? = null,
     val memory: List<MemoryChange> = emptyList(),
     val asks: List<Ask> = emptyList(),
+    /** Whether both lists of cards, [requests] and [asks], were read: a list that failed to load is empty, not a list of nothing waiting. */
+    val cardsRead: Boolean = true,
 ) {
     val bitwardenLocked get() = bitwarden?.let { it.configured && !it.unlocked } == true
 }

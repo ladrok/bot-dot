@@ -97,5 +97,6 @@ class ProjectUpdateCardTest {
         )
         assertEquals(emptyMap(), ProjectUpdateCard.waiting(Needs()), "nothing waits: every card is gone")
         assertNull(ProjectUpdateCard.waiting(null), "not read yet: the rows stay as recorded")
+        assertNull(ProjectUpdateCard.waiting(Needs(cardsRead = false)), "a list that failed to load is empty, not a list of nothing waiting: the rows stay as recorded")
     }
 }

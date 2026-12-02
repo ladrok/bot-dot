@@ -104,3 +104,23 @@ test('web: the line that says the save replaces an entry goes while the username
   assert.equal(dialogCtx.loginRequestLands({ ...REQUEST, replaces: null }, 'qwotz'), false);
   assert.match(dialog, /replacesNote\.hidden = !loginRequestLands\(r, vaultTypeBody\(form\)\.username\)/);
 });
+
+test('web: the line is worked out when the pop-up opens, so a reopen after a failed save with an edited username hides it', () => {
+  // The reopened request: the username the owner sent (qwotz2), `typed`, and still `replaces` the entry of qwotz.
+  const reopened = { ...REQUEST, username: 'qwotz2', typed: true };
+  assert.equal(dialogCtx.loginRequestLands(reopened, dialogCtx.loginRequestAsking(reopened).username), false, 'it asks with qwotz2: no replacement');
+  // sync() runs once after its listeners are on, not only on input and change.
+  const wired = dialog.slice(dialog.indexOf('const replacesNote'), dialog.indexOf('setTimeout(() => (ask.username'));
+  assert.match(wired, /form\.addEventListener\('input', sync\);\s*form\.addEventListener\('change', sync\);\s*sync\(\);/);
+  // Run that wiring on stand-ins: the form holds the reopened username.
+  const note = { hidden: false };
+  const listeners = [];
+  const form = { addEventListener: (t) => listeners.push(t) };
+  const ctx = vm.createContext({ ...words, esc, form, m: {}, r: reopened, $: () => note, vaultTypeBody: () => ({ username: reopened.username }), loginRequestLands: dialogCtx.loginRequestLands });
+  vm.runInContext(wired, ctx);
+  assert.equal(note.hidden, true, 'hidden at once');
+  assert.deepEqual(listeners, ['input', 'change']);
+  const same = { hidden: true };
+  vm.runInContext(wired, vm.createContext({ form, m: {}, r: REQUEST, $: () => same, vaultTypeBody: () => ({ username: 'qwotz' }), loginRequestLands: dialogCtx.loginRequestLands }));
+  assert.equal(same.hidden, false, 'a username that still matches shows it');
+});

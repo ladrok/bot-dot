@@ -148,6 +148,7 @@ function openLoginRequest(r, host = null) {
     const sync = () => { replacesNote.hidden = !loginRequestLands(r, vaultTypeBody(form).username); };
     form.addEventListener('input', sync);
     form.addEventListener('change', sync);
+    sync(); // once now: a request opened again after a failed save has the username the owner sent, which may not be the entry's
   }
   setTimeout(() => (ask.username || !form.username ? form.password : form.username).focus(), 50);
   const answer = async (body, msg) => {

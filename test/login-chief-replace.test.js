@@ -42,6 +42,48 @@ test('a request of the Chief\'s is the Chief\'s alone, a bot\'s that nobody join
   for (const r of loginRequests.pending()) loginRequests.settle(r.id, 'declined');
 });
 
+test('the Chief names the username and type the bot\'s request did not: the joined request takes them, and says it changed', () => {
+  let changed = 0;
+  const on = () => { changed++; };
+  loginRequests.onChange(on);
+  const mine = loginRequests.create({ botId: 'b3', runId: 'r3', site: 'takes.example.ai', from: 'bot' });
+  assert.deepEqual([mine.username, mine.type], ['', 'login']);
+  const before = changed;
+  const joined = loginRequests.create({ botId: 'b3', site: 'takes.example.ai', from: 'chief', username: 'qwotz', type: 'api-token' });
+  assert.equal(joined.id, mine.id, 'still one request');
+  assert.equal(joined.chiefAsked, true);
+  assert.deepEqual([joined.username, joined.type], ['qwotz', 'api-token'], 'the Chief\'s, which the bot\'s left unsaid');
+  assert.ok(changed > before, 'changed was emitted');
+  // What the bot named stays: the Chief fills a gap, it does not overwrite.
+  const named = loginRequests.create({ botId: 'b3', runId: 'r3b', site: 'keeps.example.ai', from: 'bot', username: 'Bart', type: 'other' });
+  const kept = loginRequests.create({ botId: 'b3', site: 'keeps.example.ai', from: 'chief', username: 'bart', type: 'api-token' });
+  assert.equal(kept.id, named.id, 'the same login by another case is the same request');
+  assert.deepEqual([kept.username, kept.type], ['Bart', 'other']);
+  loginRequests.settle(mine.id, 'declined'); loginRequests.settle(named.id, 'declined');
+});
+
+test('the Chief names another username than the bot\'s request: its own request, the bot\'s untouched, each answered by its own save', async () => {
+  const mine = loginRequests.create({ botId: 'b4', runId: 'r4', site: 'differs.example.ai', from: 'bot', username: 'zed' });
+  const chiefs = loginRequests.create({ botId: 'b4', site: 'differs.example.ai', from: 'chief', username: 'qwotz', type: 'api-token' });
+  assert.notEqual(chiefs.id, mine.id, 'two requests');
+  assert.equal(chiefs.from, 'chief');
+  assert.equal(chiefs.chiefAsked, undefined);
+  assert.deepEqual([mine.username, mine.chiefAsked, mine.from], ['zed', undefined, 'bot'], 'the bot\'s is as it was');
+  assert.equal(loginRequests.waitsFor('r4'), true, 'the bot\'s run still waits for its own');
+  // Asked again, by either, each finds its own.
+  assert.equal(loginRequests.create({ botId: 'b4', site: 'differs.example.ai', from: 'chief', username: 'QWOTZ' }).id, chiefs.id);
+  assert.equal(loginRequests.create({ botId: 'b4', runId: 'r4', site: 'differs.example.ai', from: 'bot', username: 'zed' }).id, mine.id);
+  // One save answers one wait.
+  const botWait = loginRequests.wait(mine.id, 5000);
+  const chiefWait = loginRequests.wait(chiefs.id, 5000);
+  loginRequests.settle(chiefs.id, 'saved', 'Qwotz');
+  assert.deepEqual([(await chiefWait).status, (await chiefWait).loginName], ['saved', 'Qwotz']);
+  assert.equal(loginRequests.get(mine.id).status, 'pending', 'the bot\'s waits on');
+  assert.equal(loginRequests.waitsFor('r4'), true);
+  loginRequests.settle(mine.id, 'saved', 'Zed');
+  assert.equal((await botWait).loginName, 'Zed');
+});
+
 // ---------- through the server ----------
 
 let srv; let bot; let token; let echo; let echoed;
@@ -148,6 +190,36 @@ test('saving the name, username and type the request names updates that entry in
   assert.deepEqual([...entries[0].allowedBots].sort(), [bot.id, other.id].sort(), 'its bots stay');
   assert.deepEqual(entries[0].allowedHosts, ['127.0.0.1'], 'and its hosts');
   assert.equal(await secretOf('Qwotz key'), 'new-secret', 'the secret is the new one');
+});
+
+test('a joined request takes the Chief\'s username, so two logins of the site shared with the bot still name the right one', async () => {
+  await save({ name: 'Join A', site: 'join-two.example.ai', username: 'a', password: 'k', allowedBots: [bot.id] });
+  const second = await save({ name: 'Join B', site: 'join-two.example.ai', username: 'b', password: 'k', type: 'api-token', allowedBots: [bot.id] });
+  const mine = await botAsks('join-two.example.ai'); // the bot named no username
+  assert.equal(await chiefAsks('join-two.example.ai', { username: 'b', type: 'api-token' }), mine, 'joined');
+  const view = await open(mine);
+  assert.deepEqual([view.username, view.type, view.chiefAsked], ['b', 'api-token', true]);
+  assert.equal(view.replaces.id, second.id, 'the card names the login that the save replaces');
+  await answer(mine, { action: 'decline' });
+});
+
+test('a Chief request for another username than the bot\'s is its own card in the Chief\'s chat, each with its own replaces', async () => {
+  const a = await save({ name: 'Own A', site: 'own-two.example.ai', username: 'a', password: 'k', allowedBots: [bot.id] });
+  const b = await save({ name: 'Own B', site: 'own-two.example.ai', username: 'b', password: 'k', allowedBots: [bot.id] });
+  const mine = await botAsks('own-two.example.ai', { username: 'a' });
+  const chiefs = await chiefAsks('own-two.example.ai', { username: 'b' });
+  assert.notEqual(chiefs, mine);
+  const [botView, chiefView] = [await open(mine), await open(chiefs)];
+  assert.deepEqual([botView.from, botView.chiefAsked, botView.replaces.id], ['bot', undefined, a.id]);
+  assert.deepEqual([chiefView.from, chiefView.chiefAsked, chiefView.replaces.id], ['chief', undefined, b.id]);
+  const botWait = asBot(`request/${mine}/wait`);
+  const chiefWait = srv.asChief(`/vault/requests/${chiefs}/wait`);
+  await answer(chiefs, { action: 'save', name: 'Own B', username: 'b', password: 'new-b' });
+  assert.equal((await chiefWait).data.status, 'saved');
+  assert.equal((await open(mine)).status, 'pending', 'the bot\'s own request waits on');
+  await answer(mine, { action: 'save', name: 'Own A', username: 'a', password: 'new-a' });
+  assert.equal((await botWait).data.status, 'saved');
+  assert.equal((await srv.api('/vault')).data.filter((e) => e.site === 'own-two.example.ai').length, 2, 'no third item');
 });
 
 test('an entry without a username is replaced by a save of its own type, which the request names', async () => {

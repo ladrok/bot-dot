@@ -8,6 +8,7 @@
 process.env.BOT_DOT_RUNS_MAX = '1';
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
+const { rpcClient } = require('./memory-helpers');
 const { startServer, restartServer, makeBot, heldRun, self, hookCall, waitFor, feed, readData, setQueue, sleep } = require('./helpers');
 
 let srv;
@@ -167,6 +168,118 @@ test('the run is given an http hook, which hands Claude what was steered and say
   await ranAll(srv, bot, 1);
 });
 
+// A call as Claude Code posts it: its own fields first (a subagent's call has agent_id and agent_type), then the tool's.
+const posted = (event, extra = {}) => ({ session_id: 's1', transcript_path: '/tmp/s1.jsonl', cwd: '/tmp', prompt_id: 'p1', permission_mode: 'default', ...extra, effort: 'high', hook_event_name: event, tool_name: 'Bash', tool_input: { command: 'ls' }, tool_response: 'x'.repeat(2e6) });
+const subagent = { agent_id: 'afa0df6c3a20b4795', agent_type: 'general-purpose' };
+const contextOf = (out) => out.hookSpecificOutput ?? null;
+
+test('the hook is for a failed tool call too: both events are given the same hook, and the Stop hook is beside them', async () => {
+  const bot = await makeBot(srv, { name: 'Failer', emoji: '💥' });
+  const h = await heldRun(srv, bot, 'Fail some tools');
+  const { PostToolUse, PostToolUseFailure } = h.rec.settings.hooks;
+  assert.deepEqual(Object.keys(h.rec.settings.hooks).sort(), ['PostToolUse', 'PostToolUseFailure', 'Stop']);
+  assert.notDeepEqual(h.rec.settings.hooks.Stop, PostToolUse, 'its own route, not the tool hook');
+  assert.deepEqual(PostToolUseFailure, PostToolUse);
+  // A failed call picks up a steered message, and the answer is in the words of its own event.
+  const w = (await send(srv, bot, { prompt: 'Try port 2222 instead' })).data;
+  await steer(srv, bot, w.id);
+  const out = contextOf(await hookCall(h.rec.settings, posted('PostToolUseFailure')));
+  assert.equal(out.hookEventName, 'PostToolUseFailure');
+  assert.ok(out.additionalContext.includes('Try port 2222 instead'));
+  assert.deepEqual(await hookCall(h.rec.settings, posted('PostToolUseFailure')), {}, 'read once');
+  srv.unhold();
+  srv.release(h.rec);
+  await ranAll(srv, bot, 1);
+});
+
+test('a tool call of a subagent takes nothing: the message waits for the run itself, at its next call', async () => {
+  const bot = await makeBot(srv, { name: 'Delegator', emoji: '🧑‍🤝‍🧑' });
+  const h = await heldRun(srv, bot, 'Delegate the search');
+  const w = (await send(srv, bot, { prompt: 'Skip the archive folder' })).data;
+  await steer(srv, bot, w.id);
+  // A subagent's calls, after either event, are answered with nothing.
+  for (const event of ['PostToolUse', 'PostToolUseFailure']) assert.deepEqual(await hookCall(h.rec.settings, posted(event, subagent)), {});
+  // Still steered, on disk and in the list, and not on the run's record.
+  assert.deepEqual(waitingIn(srv, bot).map((x) => [x.runId, x.steering]), [[w.id, h.run.id]]);
+  assert.deepEqual((await botOf(srv, bot)).queued.map((q) => [q.id, q.steering]), [[w.id, true]]);
+  assert.equal((await srv.api(`/runs/${h.run.id}?events=0`)).data.steered?.length ?? 0, 0);
+  // The run's own call (no agent_id) reads it.
+  const out = contextOf(await hookCall(h.rec.settings, posted('PostToolUse')));
+  assert.ok(out.additionalContext.includes('Skip the archive folder'));
+  assert.deepEqual((await botOf(srv, bot)).queued, []);
+  assert.deepEqual((await srv.api(`/runs/${h.run.id}?events=0`)).data.steered.map((x) => x.id), [w.id]);
+  srv.unhold();
+  srv.release(h.rec);
+  await ranAll(srv, bot, 1);
+});
+
+test("a subagent's login wait that ended for a steered message is the call that reads it", async (t) => {
+  const bot = await makeBot(srv, { name: 'Handoff', emoji: '🤝' });
+  const h = await heldRun(srv, bot, 'Have the helper log in');
+  const vault = rpcClient(t, 'vault-mcp.js', { VAULT_URL: `${srv.base}/api/vault`, VAULT_TOKEN: h.token });
+  const inVault = { ...subagent, tool_name: 'mcp__vault__request_login' };
+  const waiting = vault.text('request_login', { site: 'shop.example.com', reason: 'To pay.' });
+  const r = await waitFor(async () => (await srv.api('/vault/requests')).data.find((x) => x.site === 'shop.example.com'), { what: 'the login request' });
+  const w = (await send(srv, bot, { prompt: 'Use the other shop instead' })).data;
+  await steer(srv, bot, w.id);
+  // The wait ends for the message, and tells the one waiting that it follows.
+  assert.match(await waiting, /their message follows/);
+  // That subagent's other calls take nothing; a call of the tool that waited, from the run's own agent or not, does as it is.
+  assert.deepEqual(await hookCall(h.rec.settings, { ...posted('PostToolUse', subagent), tool_name: 'Bash' }), {});
+  assert.deepEqual((await botOf(srv, bot)).queued.map((q) => [q.id, q.steering]), [[w.id, true]], 'still waiting');
+  // The call that reports on request_login takes it: asking again would end at once, with nobody to read it.
+  const out = contextOf(await hookCall(h.rec.settings, { ...posted('PostToolUse', subagent), tool_name: inVault.tool_name }));
+  assert.ok(out.additionalContext.includes('Use the other shop instead'));
+  assert.deepEqual((await botOf(srv, bot)).queued, []);
+  assert.deepEqual((await srv.api(`/runs/${h.run.id}?events=0`)).data.steered.map((x) => x.id), [w.id]);
+  // Read once; and with no wait ended for steered, that call takes nothing.
+  assert.deepEqual(await hookCall(h.rec.settings, { ...posted('PostToolUse', subagent), tool_name: inVault.tool_name }), {});
+  const w2 = (await send(srv, bot, { prompt: 'And the blue one' })).data;
+  await steer(srv, bot, w2.id);
+  assert.deepEqual(await hookCall(h.rec.settings, { ...posted('PostToolUse', subagent), tool_name: inVault.tool_name }), {});
+  assert.deepEqual((await botOf(srv, bot)).queued.map((q) => q.id), [w2.id], 'still the run\'s own to read');
+  await takeBack(srv, bot, w2.id);
+  await srv.api(`/vault/requests/${r.id}`, { method: 'POST', body: { action: 'decline' } });
+  srv.unhold();
+  srv.release(h.rec);
+  await ranAll(srv, bot, 1);
+});
+
+test("a login wait that ended for a message taken back leaves no promise for the next one", async (t) => {
+  const bot = await makeBot(srv, { name: 'Takeback', emoji: '↩️' });
+  const h = await heldRun(srv, bot, 'Have the helper log in');
+  const vault = rpcClient(t, 'vault-mcp.js', { VAULT_URL: `${srv.base}/api/vault`, VAULT_TOKEN: h.token });
+  const inVault = { ...posted('PostToolUse', subagent), tool_name: 'mcp__vault__request_login' };
+  const waiting = vault.text('request_login', { site: 'shop.example.com', reason: 'To pay.' });
+  await waitFor(async () => (await srv.api('/vault/requests')).data.find((x) => x.site === 'shop.example.com'), { what: 'the login request' });
+  const a = (await send(srv, bot, { prompt: 'Message A' })).data;
+  await steer(srv, bot, a.id);
+  assert.match(await waiting, /their message follows/);
+  // The owner takes A back; the helper asks again and the owner approves it as it is; then B is steered.
+  await takeBack(srv, bot, a.id);
+  // A message steered after the wait ended was never promised to that helper, whatever else is marked.
+  const early = (await send(srv, bot, { prompt: 'Message C' })).data;
+  await steer(srv, bot, early.id);
+  assert.deepEqual(await hookCall(h.rec.settings, inVault), {});
+  assert.deepEqual((await botOf(srv, bot)).queued.map((q) => q.id), [early.id], 'still the run\'s own to read');
+  await takeBack(srv, bot, early.id);
+  const again = vault.text('request_login', { site: 'shop.example.com', reason: 'To pay.' });
+  const r2 = await waitFor(async () => (await srv.api('/vault/requests')).data.find((x) => x.site === 'shop.example.com'), { what: 'the second login request' });
+  await srv.api(`/vault/requests/${r2.id}`, { method: 'POST', body: { action: 'decline' } });
+  await again;
+  const b = (await send(srv, bot, { prompt: 'Message B' })).data;
+  await steer(srv, bot, b.id);
+  // That helper was never told a message follows: its call takes nothing, and B stays for the run's own agent.
+  assert.deepEqual(await hookCall(h.rec.settings, inVault), {});
+  assert.deepEqual((await botOf(srv, bot)).queued.map((q) => [q.id, q.steering]), [[b.id, true]]);
+  assert.equal((await srv.api(`/runs/${h.run.id}?events=0`)).data.steered?.length ?? 0, 0);
+  const out = contextOf(await hookCall(h.rec.settings, posted('PostToolUse')));
+  assert.ok(out.additionalContext.includes('Message B'));
+  srv.unhold();
+  srv.release(h.rec);
+  await ranAll(srv, bot, 1);
+});
+
 test('a later run is told what the owner steered into an earlier one', async () => {
   const bot = await makeBot(srv, { name: 'Rememberer', emoji: '🧠' });
   srv.reply('First done.');
@@ -302,6 +415,19 @@ test('Stop: a run is kept from ending at most three times, and what is steered a
   const runs = await ranAll(srv, bot, 2);
   assert.deepEqual(runs.find((r) => r.id === h.run.id).steered.map((x) => x.text), ['More 1', 'More 2', 'More 3', 'More 4']);
   assert.equal(runs.find((r) => r.id === again.id).prompt, 'More 5', 'the message that was not read starts as its own run');
+});
+
+test('Stop: its body is never looked into, so an answer that holds "agent_id" is the run\'s own end and reads the message', async () => {
+  const bot = await makeBot(srv, { name: 'Stop Prefix', emoji: '🔖' });
+  const h = await heldRun(srv, bot, 'Explain the hook fields');
+  const w = (await send(srv, bot, { prompt: 'Also list the fields' })).data;
+  assert.equal((await steer(srv, bot, w.id)).status, 200);
+  const out = await hookCall(h.rec.settings, { hook_event_name: 'Stop', stop_hook_active: false, ...subagent, last_assistant_message: 'Claude Code sends "agent_id": "x" for a subagent.' });
+  assert.equal(out.decision, 'block');
+  assert.ok(out.reason.includes('Also list the fields'));
+  srv.unhold();
+  srv.release(h.rec);
+  await ranAll(srv, bot, 1);
 });
 
 test('Stop: a run that takes no steered message has no Stop hook, and a call to the route for one reads nothing', async () => {

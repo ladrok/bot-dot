@@ -20,6 +20,12 @@ A teammate (bot-dot Manager) handed Infra Admin a task, then sent two additions 
 - **A run that ends before reading it** leaves it as any message that waits: a priority message or reply starts as a run of its own, once; a note wakes the bot (ADR 049).
 - **The owner's own messages are unchanged:** they are sorted (ADR 106) or steered with Steer, and the owner still cannot steer into a run a teammate started.
 
+Amended on 2026-12-03, the run that is writing its answer:
+
+- **Read when the run is about to end, too.** The run's `Stop` hook (ADR 040, amendment of 2026-12-03) reads what a teammate sent since the run's last tool call, a priority message and a note alike, as the tool hook does: the run goes on in the same run, with the message framed as a bot's words, at most three times. A teammate's message that arrives while the answer is written no longer starts a run of its own.
+- **The answer a waiting teammate gets is the last one.** A bot that waits for the answer of a message read this way is given the reply the run ends on (`answersChains`), the second answer, which is told to cover what was asked before and the message; the first stays in the run's log.
+- **Only a run that ends without reading it** (a Stop, a crash, a run with no final answer to ask, or after the three) leaves it to start as its own run, or wake the bot as a note, as above.
+
 ## Alternatives
 
 - **Every teammate's message to a bot at work into its run, unsorted.** Rejected by the owner: a teammate may write about something else, which needs a run of its own.

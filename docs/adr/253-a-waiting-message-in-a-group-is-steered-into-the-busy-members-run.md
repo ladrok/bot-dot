@@ -22,6 +22,11 @@ A message waits in a group in two ways: its turn is in a busy member's queue (th
 - **What the apps see.** A message has `steering`, the ids of the members steered to and not read yet, while it waits; `waitsFor` lists only those not steered. The apps draw "Steering…" in place of "Waits until … is free" once nobody is left to wait for, with "Take back" alone; while some member is still to be steered to, "Steer" stays. Pressed again: the members not marked yet are tried; `409` when none can take it and none was marked.
 - **The Project Manager's message and a member's post** are not the owner's to steer: `404`.
 
+Amended on 2026-12-03, the run that is writing its answer:
+
+- **Read when the member's run is about to end, too.** The run's `Stop` hook (ADR 040, amendment of 2026-12-03) reads a message steered into it since its last tool call, files included, as the tool hook does, and the member goes on in the same run, at most three times. The Stop hook has the tool hook's 900 s time limit in a group, for the copying of the files. The message is then read as above: no turn of its own, and the member's reply, in the group, is the last answer of the run.
+- **Not read before the run ends** (a Stop, a crash, or after the three) the turn starts as its own turn, once, as above.
+
 ## Alternatives
 
 - **Steer into any run of the member, in whatever chat.** Rejected: the answer would stand in a chat where the owner did not write, and the owner would see a message in the group and no reply to it there.
@@ -31,6 +36,6 @@ A message waits in a group in two ways: its turn is in a busy member's queue (th
 ## Consequences
 
 - Every turn of a group that has tools may now read a steered message at its next tool call, as a run in a bot's own chat can (the hook was already in its settings).
-- A member's run that makes no more tool calls before its reply never reads it: the message then starts as its own turn, as if it had not been steered.
+- A member's run that ends without a tool call or a final answer to ask about (a Stop, a crash) never reads it: the message then starts as its own turn, as if it had not been steered.
 - The run that read it holds the message in its record (`steered`); the group's chat draws it once, as the owner's message where it was written, and not again with the reply.
 - `steering` is new on a group's message and `group-steer` in `features` (docs/api.md, "Steer in a group"). The iOS app catches up with the Android app ([#1355](https://github.com/ladrok/bot-dot/issues/1355)).

@@ -168,8 +168,32 @@ test('Stop: a message steered into the Chief\'s reply is read when it is about t
   assert.deepEqual(done.messages.map((m) => [m.role, (m.steered || []).map((x) => x.text)]), [['user', []], ['chief', ['And the quarterly report', 'Two', 'Three']], ['user', []], ['chief', []]]);
 });
 
-test('Stop: a turn botdot started has no Stop hook, and its route reads nothing', async (t) => {
+test('Stop: a turn the owner started has the Stop hook and a turn botdot started has none, neither the tool hook (an answered card)', async (t) => {
   t.after(() => srv.unhold());
+  const chat = await newChat();
+  srv.hold();
+  await say(chat, 'Make a bot that reads the news');
+  const owners = await chiefTurn(srv, "the owner's turn", (x) => /Make a bot that reads the news$/.test(x.stdin));
+  assert.equal(owners.settings?.hooks?.Stop?.length, 1, 'a turn the owner started is given the Stop hook');
+  srv.unhold();
+  srv.release(owners);
+  await quiet(chat);
+  // The owner's yes on a change the Chief asked for starts a turn of botdot's, not the owner's.
+  const bot = (await srv.asChief('/bots', { method: 'POST', body: { name: 'News Watcher', prompt: 'Read the news.', allowedTools: ['Read'] }, headers: { 'X-Chief-Chat': chat } })).data;
+  await srv.asChief(`/bots/${bot.id}`, { method: 'PUT', body: { systemPrompt: 'Never delete mail.' }, headers: { 'X-Chief-Chat': chat } });
+  const card = (await srv.api('/asks')).data.find((a) => a.botId === bot.id);
+  srv.hold();
+  await srv.api(`/asks/${card.id}`, { method: 'POST', body: { yes: true } });
+  const botdots = await chiefTurn(srv, "botdot's turn about the card", (x) => /The user said yes on the card/.test(x.stdin));
+  assert.equal(botdots.botdot.env.BOT_DOT_TURN, 'botdot');
+  assert.equal(botdots.settings?.hooks?.Stop, undefined, 'a turn botdot started reads no message of the owner: no Stop hook');
+  assert.equal(botdots.settings?.hooks?.PostToolUse, undefined, 'and no tool hook');
+  srv.unhold();
+  srv.release(botdots);
+  await quiet(chat);
+});
+
+test("Stop: the route is the Chief's own: the owner's key is refused", async () => {
   const out = await srv.api('/chief/steer-stop', { method: 'POST', body: {} });
   assert.equal(out.status, 403, 'the Chief\'s own route');
 });

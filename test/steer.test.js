@@ -238,3 +238,82 @@ test('ADR 278: what the owner steered into a run is among the words a note of it
   assert.equal(kept.note.source, 'owner');
   assert.equal((await remember('Moves the build', 'Move the build to staging')).note.source, 'owner', 'its task, as before');
 });
+
+// The Stop hook (ADR 040, amendment of 2026-12-03): the run's main agent is about to end with its final answer, and what
+// was steered since its last tool call is read then, in the same run. Called as Claude Code would, with the answer it
+// ends on in the body.
+const stopCall = (h, text = 'All done.') => hookCall(h.rec.settings, { hook_event_name: 'Stop', stop_hook_active: false, last_assistant_message: text });
+
+test('Stop: a message steered into the run is read when it is about to end, the run goes on, and it is read once', async () => {
+  const bot = await makeBot(srv, { name: 'Stop Reader', emoji: '🛑' });
+  const f = await feed(srv);
+  srv.reply('Final answer for both.');
+  const h = await heldRun(srv, bot, 'Write the report');
+  const hooks = h.rec.settings.hooks.Stop;
+  assert.equal(hooks?.length, 1, 'a run that takes steered messages is given the Stop hook');
+  const hook = hooks[0].hooks[0];
+  assert.deepEqual([hook.type, new URL(hook.url).hostname, new URL(hook.url).pathname], ['http', '127.0.0.1', '/api/self/session/steer-stop']);
+  assert.deepEqual(hook.headers, { 'X-Run-Token': h.token, 'X-Bot-Dot': '1' });
+  assert.equal(h.rec.settings.hooks.PostToolUse.length, 1, 'beside the tool hook');
+  // Nothing steered: nothing said, and the run ends.
+  assert.deepEqual(await stopCall(h), {});
+  const w = (await send(srv, bot, { prompt: 'Also add a summary table', key: 'stop-key-1' })).data;
+  assert.equal((await steer(srv, bot, w.id)).status, 200);
+  const out = await stopCall(h, 'x'.repeat(2e6));
+  assert.deepEqual(Object.keys(out).sort(), ['decision', 'reason'], 'the run is kept from ending, with the message as the reason');
+  assert.equal(out.decision, 'block');
+  assert.match(out.reason, /The owner has sent you a message while you work/);
+  assert.ok(out.reason.includes('Also add a summary table'));
+  assert.match(out.reason, /had already written your final answer/);
+  assert.match(out.reason, /replaces the earlier one/);
+  // Read, and recorded as any steered message is: out of the queue, on the run, on the feed.
+  assert.deepEqual(waitingIn(srv, bot), []);
+  assert.deepEqual((await botOf(srv, bot)).queued, []);
+  const going = (await srv.api(`/runs/${h.run.id}?events=0`)).data;
+  assert.deepEqual(going.steered.map((x) => [x.id, x.text]), [[w.id, 'Also add a summary table']]);
+  assert.deepEqual((await f.wait('run_steered', (d) => d.runId === h.run.id)).data.steered.map((x) => x.id), [w.id]);
+  f.close();
+  assert.deepEqual(await stopCall(h), {}, 'read once: the next Stop ends it');
+  srv.unhold();
+  srv.release(h.rec);
+  const runs = await ranAll(srv, bot, 1);
+  assert.deepEqual(runs.map((r) => [r.id, r.status, r.steered.length]), [[h.run.id, 'success', 1]], 'no run of its own for it');
+});
+
+test('Stop: a run is kept from ending at most three times, and what is steered after that starts as its own run', async () => {
+  const bot = await makeBot(srv, { name: 'Stop Limit', emoji: '♾️' });
+  const h = await heldRun(srv, bot, 'Never ending');
+  for (let i = 1; i <= 3; i++) {
+    const w = (await send(srv, bot, { prompt: `More ${i}` })).data;
+    await steer(srv, bot, w.id);
+    assert.equal((await stopCall(h)).decision, 'block', `kept from ending the ${i}. time`);
+  }
+  const last = (await send(srv, bot, { prompt: 'More 4' })).data;
+  await steer(srv, bot, last.id);
+  assert.deepEqual(await stopCall(h), {}, 'the fourth time it may end');
+  assert.deepEqual(waitingIn(srv, bot).map((x) => [x.runId, x.steering]), [[last.id, h.run.id]], 'still waiting, steered');
+  // The tool hook still reads it: the limit is on Stop alone.
+  assert.match(await toolCall(srv, h.token), /More 4/);
+  const again = (await send(srv, bot, { prompt: 'More 5' })).data;
+  await steer(srv, bot, again.id);
+  assert.deepEqual(await stopCall(h), {}, 'and Stop stays at its limit');
+  srv.unhold();
+  srv.release(h.rec);
+  const runs = await ranAll(srv, bot, 2);
+  assert.deepEqual(runs.find((r) => r.id === h.run.id).steered.map((x) => x.text), ['More 1', 'More 2', 'More 3', 'More 4']);
+  assert.equal(runs.find((r) => r.id === again.id).prompt, 'More 5', 'the message that was not read starts as its own run');
+});
+
+test('Stop: a run that takes no steered message has no Stop hook, and a call to the route for one reads nothing', async () => {
+  const bot = await makeBot(srv, { name: 'Stop Chief Run', emoji: '🚫' });
+  srv.hold();
+  await srv.asChief(`/bots/${bot.id}/run`, { method: 'POST', body: { prompt: 'The Chief asks for a stop test' } });
+  const rec = await srv.nextRun((x) => isRunOf(bot)(x) && x.stdin.startsWith('The Chief asks for a stop test'));
+  assert.equal(rec.settings?.hooks?.Stop, undefined);
+  const out = await self(srv, rec.self.env.RUN_TOKEN, 'steer-stop');
+  assert.deepEqual([out.status, out.data], [200, {}]);
+  assert.equal((await srv.api('/self/session/steer-stop', { method: 'POST', body: {}, headers: { 'X-Run-Token': 'nope' } })).status, 403);
+  srv.unhold();
+  srv.release(rec);
+  await ranAll(srv, bot, 1);
+});

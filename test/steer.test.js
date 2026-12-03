@@ -245,6 +245,41 @@ test("a subagent's login wait that ended for a steered message is the call that 
   await ranAll(srv, bot, 1);
 });
 
+test("a login wait that ended for a message taken back leaves no promise for the next one", async (t) => {
+  const bot = await makeBot(srv, { name: 'Takeback', emoji: '↩️' });
+  const h = await heldRun(srv, bot, 'Have the helper log in');
+  const vault = rpcClient(t, 'vault-mcp.js', { VAULT_URL: `${srv.base}/api/vault`, VAULT_TOKEN: h.token });
+  const inVault = { ...posted('PostToolUse', subagent), tool_name: 'mcp__vault__request_login' };
+  const waiting = vault.text('request_login', { site: 'shop.example.com', reason: 'To pay.' });
+  await waitFor(async () => (await srv.api('/vault/requests')).data.find((x) => x.site === 'shop.example.com'), { what: 'the login request' });
+  const a = (await send(srv, bot, { prompt: 'Message A' })).data;
+  await steer(srv, bot, a.id);
+  assert.match(await waiting, /their message follows/);
+  // The owner takes A back; the helper asks again and the owner approves it as it is; then B is steered.
+  await takeBack(srv, bot, a.id);
+  // A message steered after the wait ended was never promised to that helper, whatever else is marked.
+  const early = (await send(srv, bot, { prompt: 'Message C' })).data;
+  await steer(srv, bot, early.id);
+  assert.deepEqual(await hookCall(h.rec.settings, inVault), {});
+  assert.deepEqual((await botOf(srv, bot)).queued.map((q) => q.id), [early.id], 'still the run\'s own to read');
+  await takeBack(srv, bot, early.id);
+  const again = vault.text('request_login', { site: 'shop.example.com', reason: 'To pay.' });
+  const r2 = await waitFor(async () => (await srv.api('/vault/requests')).data.find((x) => x.site === 'shop.example.com'), { what: 'the second login request' });
+  await srv.api(`/vault/requests/${r2.id}`, { method: 'POST', body: { action: 'decline' } });
+  await again;
+  const b = (await send(srv, bot, { prompt: 'Message B' })).data;
+  await steer(srv, bot, b.id);
+  // That helper was never told a message follows: its call takes nothing, and B stays for the run's own agent.
+  assert.deepEqual(await hookCall(h.rec.settings, inVault), {});
+  assert.deepEqual((await botOf(srv, bot)).queued.map((q) => [q.id, q.steering]), [[b.id, true]]);
+  assert.equal((await srv.api(`/runs/${h.run.id}?events=0`)).data.steered?.length ?? 0, 0);
+  const out = contextOf(await hookCall(h.rec.settings, posted('PostToolUse')));
+  assert.ok(out.additionalContext.includes('Message B'));
+  srv.unhold();
+  srv.release(h.rec);
+  await ranAll(srv, bot, 1);
+});
+
 test('a later run is told what the owner steered into an earlier one', async () => {
   const bot = await makeBot(srv, { name: 'Rememberer', emoji: '🧠' });
   srv.reply('First done.');

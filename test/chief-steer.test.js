@@ -128,3 +128,72 @@ test('after a restart a steered message the reply did not read starts once; one 
   assert.deepEqual((await own.api(`/chief/chats/${id}/queued/${read.id}/steer`, { method: 'POST' })).status, 409);
   assert.equal(own.runs().filter((x) => isChief(x) && /Read before$/.test(x.stdin)).length, 0, 'the read one never starts');
 });
+
+// The Stop hook (ADR 040, amendment of 2026-12-03): the reply is about to end, and what was steered since the last tool
+// call is read then, in the same turn.
+const stopCall = (turn, text = 'Done.') => hookCall(turn.settings, { hook_event_name: 'Stop', stop_hook_active: false, last_assistant_message: text });
+
+test('Stop: a message steered into the Chief\'s reply is read when it is about to end and the turn goes on, at most three times', async (t) => {
+  t.after(() => srv.unhold());
+  const id = await newChat();
+  srv.hold();
+  await say(id, 'Plan the month');
+  const turn = await chiefTurn(srv, 'the first turn', (x) => /Plan the month$/.test(x.stdin));
+  const stop = turn.settings.hooks.Stop;
+  assert.equal(stop?.length, 1, 'a turn the owner started is given the Stop hook');
+  assert.deepEqual([stop[0].hooks[0].type, new URL(stop[0].hooks[0].url).pathname, stop[0].hooks[0].headers['X-Chief-Chat']], ['http', '/api/chief/steer-stop', id]);
+  assert.equal(turn.settings.hooks.PostToolUse.length, 1, 'beside the tool hook');
+  assert.deepEqual(await stopCall(turn), {}, 'nothing steered: it ends');
+  const steered = async (text) => { const w = (await say(id, text)).data.queued.at(-1); assert.equal((await steer(id, w.id)).status, 200); return w; };
+  const w = await steered('And the quarterly report');
+  const out = await stopCall(turn, 'x'.repeat(2e6));
+  assert.deepEqual([out.decision, Object.keys(out).sort()], ['block', ['decision', 'reason']]);
+  assert.match(out.reason, /I sent you another message while you work, and pressed Steer/);
+  assert.ok(out.reason.includes('And the quarterly report'));
+  assert.match(out.reason, /had already written your reply/);
+  assert.deepEqual((await chatOf(id)).queued, []);
+  assert.deepEqual((await chatOf(id)).messages.at(-1).steered.map((x) => x.id), [w.id]);
+  assert.deepEqual(await stopCall(turn), {}, 'read once');
+  await steered('Two'); assert.equal((await stopCall(turn)).decision, 'block');
+  await steered('Three'); assert.equal((await stopCall(turn)).decision, 'block');
+  const late = await steered('Four');
+  assert.deepEqual(await stopCall(turn), {}, 'the limit is three');
+  assert.deepEqual((await chatOf(id)).queued.map((q) => [q.id, q.steering]), [[late.id, true]]);
+  srv.reply('Everything.');
+  srv.release(turn);
+  const next = await chiefTurn(srv, "the message that was not read, as its own turn", (x) => /Four/.test(x.stdin));
+  srv.unhold();
+  srv.release(next);
+  const done = await quiet(id);
+  assert.deepEqual(done.messages.map((m) => [m.role, (m.steered || []).map((x) => x.text)]), [['user', []], ['chief', ['And the quarterly report', 'Two', 'Three']], ['user', []], ['chief', []]]);
+});
+
+test('Stop: a turn the owner started has the Stop hook and a turn botdot started has none, neither the tool hook (an answered card)', async (t) => {
+  t.after(() => srv.unhold());
+  const chat = await newChat();
+  srv.hold();
+  await say(chat, 'Make a bot that reads the news');
+  const owners = await chiefTurn(srv, "the owner's turn", (x) => /Make a bot that reads the news$/.test(x.stdin));
+  assert.equal(owners.settings?.hooks?.Stop?.length, 1, 'a turn the owner started is given the Stop hook');
+  srv.unhold();
+  srv.release(owners);
+  await quiet(chat);
+  // The owner's yes on a change the Chief asked for starts a turn of botdot's, not the owner's.
+  const bot = (await srv.asChief('/bots', { method: 'POST', body: { name: 'News Watcher', prompt: 'Read the news.', allowedTools: ['Read'] }, headers: { 'X-Chief-Chat': chat } })).data;
+  await srv.asChief(`/bots/${bot.id}`, { method: 'PUT', body: { systemPrompt: 'Never delete mail.' }, headers: { 'X-Chief-Chat': chat } });
+  const card = (await srv.api('/asks')).data.find((a) => a.botId === bot.id);
+  srv.hold();
+  await srv.api(`/asks/${card.id}`, { method: 'POST', body: { yes: true } });
+  const botdots = await chiefTurn(srv, "botdot's turn about the card", (x) => /The user said yes on the card/.test(x.stdin));
+  assert.equal(botdots.botdot.env.BOT_DOT_TURN, 'botdot');
+  assert.equal(botdots.settings?.hooks?.Stop, undefined, 'a turn botdot started reads no message of the owner: no Stop hook');
+  assert.equal(botdots.settings?.hooks?.PostToolUse, undefined, 'and no tool hook');
+  srv.unhold();
+  srv.release(botdots);
+  await quiet(chat);
+});
+
+test("Stop: the route is the Chief's own: the owner's key is refused", async () => {
+  const out = await srv.api('/chief/steer-stop', { method: 'POST', body: {} });
+  assert.equal(out.status, 403, 'the Chief\'s own route');
+});

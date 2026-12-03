@@ -7,7 +7,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { startServer, makeBot, heldRun, self, waitFor, readData } = require('./helpers');
+const { startServer, makeBot, heldRun, self, hookCall, waitFor, readData } = require('./helpers');
 
 let srv;
 before(async () => { srv = await startServer(); });
@@ -172,4 +172,51 @@ test('ADR 278: what a teammate steered into an owner\'s run is no word of the ow
   srv.release(m.rec);
   srv.release(work.rec);
   unsorted();
+});
+
+// The Stop hook (ADR 040, amendment of 2026-12-03; ADR 224): what a teammate sent into a run is read also when the run is
+// about to end with its final answer, and the run goes on with it. A teammate that waits for the answer gets the answer
+// that ends the run, the second one.
+const stopCall = (h, text = 'All done.') => hookCall(h.rec.settings, { hook_event_name: 'Stop', stop_hook_active: false, last_assistant_message: text });
+
+test("Stop: a teammate's message and note are read when the run is about to end, and a teammate that waits gets the answer the run ends on", async (t) => {
+  t.after(unsorted);
+  const manager = await makeBot(srv, { name: 'Stop Manager', emoji: '🧑‍✈️' });
+  const admin = await makeBot(srv, { name: 'Stop Infra', emoji: '🔧' });
+  srv.reply('The first answer.');
+  const work = await heldRun(srv, admin, 'Prepare the DNS records');
+  assert.equal(work.rec.settings.hooks.Stop?.length, 1, 'a run that takes teammates\' messages has the Stop hook');
+  assert.equal(work.rec.settings.hooks.Stop[0].hooks[0].timeout, 10);
+  const m = await heldRun(srv, manager, 'Ask Infra to add the www record');
+  assert.deepEqual(await stopCall(work), {}, 'nothing sent: the run ends');
+
+  sorts('{"decision":"steer","run":1}');
+  assert.equal((await message(m.token, admin, 'Bart also wants the TTL at 300.')).delivered, 'steered');
+  assert.equal((await message(m.token, admin, 'FYI the zone is example.org.', false)).delivered, 'steered');
+  assert.deepEqual(waitingIn(admin).map((x) => x.steering), [work.run.id], 'waits in the queue, marked for this run');
+  const out = await stopCall(work);
+  assert.equal(out.decision, 'block');
+  assert.match(out.reason, /🧑‍✈️ Stop Manager, another bot of the owner's team, has sent you a message while you work/);
+  assert.match(out.reason, /Bart also wants the TTL at 300\./);
+  assert.match(out.reason, /Stop Manager, another bot of the owner's team, has sent you a note while you work/);
+  assert.match(out.reason, /FYI the zone is example\.org\./);
+  assert.match(out.reason, /Stop Manager waits for the answer: your final reply reaches it by itself when this run ends/);
+  assert.match(out.reason, /had already written your final answer/);
+  assert.deepEqual(waitingIn(admin), [], 'out of the queue');
+  assert.deepEqual((await srv.api(`/bots/${admin.id}/inbox`)).data, [], 'and of the inbox');
+  assert.deepEqual((await steeredOf(work.run.id)).map((x) => [x.text, x.fromBot?.name]), [['Bart also wants the TTL at 300.', 'Stop Manager'], ['FYI the zone is example.org.', 'Stop Manager']]);
+  assert.deepEqual(await stopCall(work), {}, 'read once');
+
+  // The run ends on its second answer, and that is what the manager is given: once, and not the first.
+  srv.reply('The second answer, with the TTL.');
+  srv.release(m.rec);
+  srv.release(work.rec);
+  await srv.finished(work.run.id);
+  const back = await srv.nextRun((x) => isRunOf(manager)(x) && x.stdin.includes('The second answer, with the TTL.'), "the manager's follow-up");
+  assert.doesNotMatch(back.stdin, /The first answer\./);
+  srv.release(back);
+  srv.unhold();
+  await ended(manager);
+  assert.equal((await runsOf(admin)).length, 1, 'no run of its own for either message');
+  assert.equal((await runsOf(manager)).filter((r) => r.trigger === 'replies').length, 1);
 });

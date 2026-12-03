@@ -8,7 +8,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { startServer, makeBot, heldRun, self, waitFor, feed, sleep } = require('./helpers');
+const { startServer, makeBot, heldRun, self, hookCall, waitFor, feed, sleep } = require('./helpers');
 const { shortName } = require('../public/mentions.js');
 
 let srv;
@@ -21,6 +21,7 @@ const takeBack = (group, id) => srv.api(`/group-chats/${group.id}/messages/${id}
 const chatOf = async (group) => (await srv.api(`/group-chats/${group.id}/chat?limit=200`)).data;
 const messageIn = async (group, id) => (await chatOf(group)).items.find((x) => x.type === 'message' && x.id === id);
 const isRunOf = (bot) => (x) => x.args.includes(`${bot.emoji} ${bot.name}`);
+const stopCall = (rec, text = 'All done.') => hookCall(rec.settings, { hook_event_name: 'Stop', stop_hook_active: false, last_assistant_message: text });
 const toolCall = async (token) => (await self(srv, token, 'steer')).data.hookSpecificOutput?.additionalContext ?? null;
 // A group has two bots at least: a member that is never written to, and messages that mention the one under test.
 const startGroup = async (name, bots) => {
@@ -161,4 +162,48 @@ test('a message whose line waits for the lines before it is steered to all its b
   assert.equal(srv.runs().filter(isRunOf(dev)).length, 0, 'Dev has no turn of the second message yet');
   srv.unhold();
   srv.release(rec);
+});
+
+// The Stop hook (ADR 040, amendment of 2026-12-03; ADR 253): a group's message steered into the member's run is read also
+// when the run is about to end with its final answer, files and all, and starts no turn of its own.
+test('Stop: a message steered into the member\'s run is read when it is about to end, with its files, and starts no turn', async (t) => {
+  const infra = await makeBot(srv, { name: 'Stop Member', emoji: '🛑' });
+  const group = await startGroup('Stop group', [infra]);
+  const f = await feed(srv);
+  t.after(() => f.close());
+  await f.wait('hello');
+  srv.hold();
+  await send(group, { text: to(infra, 'Set up the staging key') });
+  const rec = await srv.nextRun((x) => x.self?.env && isRunOf(infra)(x), 'the first turn of Stop Member');
+  // The hooks the run is given wait as long as a group's files take to copy, as the tool hook does.
+  assert.deepEqual([rec.settings.hooks.PostToolUse[0].hooks[0].timeout, rec.settings.hooks.Stop?.[0].hooks[0].timeout], [900, 900]);
+  const file = (await srv.api(`/uploads?to=group:${group.id}`, { method: 'POST', raw: Buffer.from('stop entries'), headers: { 'X-File-Name': 'stop.txt' } })).data;
+  const two = (await send(group, { text: to(infra, 'And the production key too'), attachments: [file] })).data;
+  assert.deepEqual(await stopCall(rec), {}, 'nothing steered: the run ends');
+  assert.equal((await steer(group, two.id)).status, 200);
+  await f.wait('group_message', (d) => d.message.id === two.id && d.message.steering?.[0] === infra.id);
+
+  const out = await stopCall(rec, 'Staging key set.');
+  assert.equal(out.decision, 'block');
+  assert.match(out.reason, /The owner has sent you a message in the group chat "Stop group" while you work/);
+  assert.ok(out.reason.includes('And the production key too'));
+  assert.ok(out.reason.includes('stop entries'), 'its file is copied to the run\'s folder and named');
+  assert.match(out.reason, /had already written your final answer/);
+  assert.deepEqual(await stopCall(rec), {}, 'read once');
+  // Read: a started message, nothing waits for it, no Steer and no Take back.
+  const now = await waitFor(async () => { const m = await messageIn(group, two.id); return m.canTakeBack === false && m.waitsFor.length === 0 ? m : null; }, { what: 'the steered message to be read' });
+  assert.equal(now.steering, undefined);
+  assert.deepEqual([(await steer(group, two.id)).status, (await takeBack(group, two.id)).status], [409, 409]);
+  const runId = (await chatOf(group)).working[0].runId;
+  const going = (await srv.api(`/runs/${runId}?events=0`)).data;
+  assert.deepEqual(going.steered.map((x) => x.text), [to(infra, 'And the production key too')]);
+  assert.equal(fs.readFileSync(path.join(srv.data, 'workspaces', infra.id, going.steered[0].attachments[0].file), 'utf8'), 'stop entries');
+
+  srv.unhold();
+  srv.release(rec);
+  await waitFor(async () => (await chatOf(group)).working.length === 0 ? true : null, { what: 'the turn to end' });
+  await sleep(400);
+  assert.equal(srv.runs().filter(isRunOf(infra)).length, 1, 'no turn of its own for the message the Stop read');
+  const m = await messageIn(group, two.id);
+  assert.deepEqual([m.steering, m.waitsFor, m.canTakeBack], [undefined, [], false]);
 });

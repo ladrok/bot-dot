@@ -505,7 +505,8 @@ function fakeDocker() {
 }
 
 // One tool call's steer hook, as Claude Code runs an `http` hook (ADR 040): the call's details posted as JSON to its
-// url with its headers. Answers the parsed body of a 2xx answer, or null (Claude Code then goes on as it was).
+// url with its headers, the hook of the event the call names (PostToolUse, or PostToolUseFailure for a failed call).
+// Answers the parsed body of a 2xx answer, or null (Claude Code then goes on as it was).
 async function hookCall(settings, input = { hook_event_name: 'PostToolUse', tool_name: 'Read' }) {
   const hook = settings.hooks[input.hook_event_name || 'PostToolUse'][0].hooks[0];
   const res = await fetch(hook.url, { method: 'POST', headers: { ...hook.headers, 'Content-Type': 'application/json' }, body: JSON.stringify(input) });

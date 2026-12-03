@@ -22,7 +22,7 @@ const quiet = (id, on = srv) => waitFor(async () => { const c = await chatOf(id,
 const onDisk = (on = srv) => (fs.existsSync(path.join(on.data, 'chief-waiting-turns.json')) ? readData(on.data, 'chief-waiting-turns.json') : {});
 const upload = async (name, text) => (await srv.api('/uploads?to=chief', { method: 'POST', raw: Buffer.from(text), headers: { 'X-File-Name': name } })).data;
 // A tool call of the turn: its hook, as Claude Code runs it, and what it hands Claude (null for nothing).
-const toolCall = async (turn) => (await hookCall(turn.settings, { hook_event_name: 'PostToolUse', tool_name: 'Read', tool_response: 'x'.repeat(2e6) })).hookSpecificOutput || null;
+const toolCall = async (turn, event = 'PostToolUse', extra = {}) => (await hookCall(turn.settings, { ...extra, hook_event_name: event, tool_name: 'Read', tool_response: 'x'.repeat(2e6) })).hookSpecificOutput || null;
 
 test('a message steered into the Chief\'s reply is read at its next tool call, in the same turn, and stands on that reply', async (t) => {
   const events = await feed(srv);
@@ -33,6 +33,7 @@ test('a message steered into the Chief\'s reply is read at its next tool call, i
   await say(id, 'Plan my week');
   const turn = await chiefTurn(srv, 'the first turn');
   assert.equal(turn.settings?.hooks?.PostToolUse?.length, 1, 'a turn the owner started is given the hook');
+  assert.deepEqual(turn.settings.hooks.PostToolUseFailure, turn.settings.hooks.PostToolUse, 'for a failed call too');
   assert.equal(turn.settingsMode, 0o600, 'in a private file: it holds the Chief\'s key');
   const hook = turn.settings.hooks.PostToolUse[0].hooks[0];
   assert.deepEqual([hook.type, new URL(hook.url).pathname, hook.headers['X-Chief-Chat'], hook.headers['X-Bot-Dot']], ['http', '/api/chief/steer', id, '1']);
@@ -48,8 +49,11 @@ test('a message steered into the Chief\'s reply is read at its next tool call, i
   assert.equal(onDisk()[id][0].steering, true, 'marked on disk');
   assert.equal((await steer(id, w.id)).status, 200, 'pressed again: steered once');
 
-  const read = await toolCall(turn);
-  assert.equal(read.hookEventName, 'PostToolUse');
+  // A call of a subagent takes nothing; a failed call of the turn's own reads it, under its own event.
+  assert.equal(await toolCall(turn, 'PostToolUse', { agent_id: 'afa0df6c3a20b4795', agent_type: 'general-purpose' }), null);
+  assert.deepEqual((await chatOf(id)).queued.map((q) => [q.id, q.steering]), [[w.id, true]], 'still waiting');
+  const read = await toolCall(turn, 'PostToolUseFailure');
+  assert.equal(read.hookEventName, 'PostToolUseFailure');
   assert.match(read.additionalContext, /I sent you another message while you work, and pressed Steer/);
   assert.ok(read.additionalContext.includes('Also book the dentist'));
   assert.ok(read.additionalContext.includes(file.file), 'told of its file');

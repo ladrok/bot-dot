@@ -8,6 +8,7 @@
 process.env.BOT_DOT_RUNS_MAX = '1';
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
+const { rpcClient } = require('./memory-helpers');
 const { startServer, restartServer, makeBot, heldRun, self, hookCall, waitFor, feed, readData, setQueue, sleep } = require('./helpers');
 
 let srv;
@@ -207,6 +208,38 @@ test('a tool call of a subagent takes nothing: the message waits for the run its
   assert.ok(out.additionalContext.includes('Skip the archive folder'));
   assert.deepEqual((await botOf(srv, bot)).queued, []);
   assert.deepEqual((await srv.api(`/runs/${h.run.id}?events=0`)).data.steered.map((x) => x.id), [w.id]);
+  srv.unhold();
+  srv.release(h.rec);
+  await ranAll(srv, bot, 1);
+});
+
+test("a subagent's login wait that ended for a steered message is the call that reads it", async (t) => {
+  const bot = await makeBot(srv, { name: 'Handoff', emoji: '🤝' });
+  const h = await heldRun(srv, bot, 'Have the helper log in');
+  const vault = rpcClient(t, 'vault-mcp.js', { VAULT_URL: `${srv.base}/api/vault`, VAULT_TOKEN: h.token });
+  const inVault = { ...subagent, tool_name: 'mcp__vault__request_login' };
+  const waiting = vault.text('request_login', { site: 'shop.example.com', reason: 'To pay.' });
+  const r = await waitFor(async () => (await srv.api('/vault/requests')).data.find((x) => x.site === 'shop.example.com'), { what: 'the login request' });
+  const w = (await send(srv, bot, { prompt: 'Use the other shop instead' })).data;
+  await steer(srv, bot, w.id);
+  // The wait ends for the message, and tells the one waiting that it follows.
+  assert.match(await waiting, /their message follows/);
+  // That subagent's other calls take nothing; a call of the tool that waited, from the run's own agent or not, does as it is.
+  assert.deepEqual(await hookCall(h.rec.settings, { ...posted('PostToolUse', subagent), tool_name: 'Bash' }), {});
+  assert.deepEqual((await botOf(srv, bot)).queued.map((q) => [q.id, q.steering]), [[w.id, true]], 'still waiting');
+  // The call that reports on request_login takes it: asking again would end at once, with nobody to read it.
+  const out = contextOf(await hookCall(h.rec.settings, { ...posted('PostToolUse', subagent), tool_name: inVault.tool_name }));
+  assert.ok(out.additionalContext.includes('Use the other shop instead'));
+  assert.deepEqual((await botOf(srv, bot)).queued, []);
+  assert.deepEqual((await srv.api(`/runs/${h.run.id}?events=0`)).data.steered.map((x) => x.id), [w.id]);
+  // Read once; and with no wait ended for steered, that call takes nothing.
+  assert.deepEqual(await hookCall(h.rec.settings, { ...posted('PostToolUse', subagent), tool_name: inVault.tool_name }), {});
+  const w2 = (await send(srv, bot, { prompt: 'And the blue one' })).data;
+  await steer(srv, bot, w2.id);
+  assert.deepEqual(await hookCall(h.rec.settings, { ...posted('PostToolUse', subagent), tool_name: inVault.tool_name }), {});
+  assert.deepEqual((await botOf(srv, bot)).queued.map((q) => q.id), [w2.id], 'still the run\'s own to read');
+  await takeBack(srv, bot, w2.id);
+  await srv.api(`/vault/requests/${r.id}`, { method: 'POST', body: { action: 'decline' } });
   srv.unhold();
   srv.release(h.rec);
   await ranAll(srv, bot, 1);

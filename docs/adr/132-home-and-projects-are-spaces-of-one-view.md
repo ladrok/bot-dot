@@ -7,6 +7,8 @@
 
 - **Changed by:** [ADR 236](236-a-project-opens-a-fixed-overview-and-keeps-its-board.md): the fixed overview is the default; the saved Board remains separately accessible.
 
+- **Changed by:** [ADR 283](283-a-wide-window-is-a-list-and-one-main-panel.md): on the web page from 1001 px, Home opens on the Home page of the main panel, not the Chief's chat, and Home's chat fills the main panel beside the list, with no column of its own; a project keeps its chat column.
+
 - **Changed by:** [#1826](https://github.com/ladrok/bot-dot/issues/1826): the square's number is what the project's page lists under Needs you, not only its team bots' asks (the Amendment below).
 
 ## Context

@@ -123,7 +123,7 @@ The bot the user picks in a project's settings to talk to all its teams: the use
 _Avoid_: PM, coordinator
 
 **Space**:
-Home or one project: what the page shows at a time, each with its board, its Needs you, its keys and one chat on the right ([ADR 132](docs/adr/132-home-and-projects-are-spaces-of-one-view.md)). A wide window moves between them with the rail on the left. Not a page of the keypad, and not a place (the old word for Bots and Projects).
+Home or one project: what the page shows at a time ([ADR 132](docs/adr/132-home-and-projects-are-spaces-of-one-view.md)). On the web page from 1001 px, Home is the list and the main panel ([ADR 283](docs/adr/283-a-wide-window-is-a-list-and-one-main-panel.md)); a project's space keeps its page, its Needs you, its keys and its chat column, and Android's wide window its keypad and one chat on the right. A wide window moves between them with the rail on the left. Not a page of the keypad, and not a place (the old word for Bots and Projects).
 _Avoid_: workspace, tab, place (for a space)
 
 **Standup**:

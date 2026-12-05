@@ -95,7 +95,7 @@ The team as pages of keys, with the Board's values and Needs you above them ([AD
 _Avoid_: grid, dashboard, launcher, home screen
 
 **Main panel**:
-The right side of a wide web window, from 1001 px ([ADR 283](docs/adr/283-a-wide-window-is-a-list-and-one-main-panel.md)): the Home page, or the one open chat with its settings panel. The **Home page** is the Home space's first page (not the space itself, see Space): the Board's tiles chosen for Home as large values, each with "Open" and the bot that keeps it, then Today with its tabs (Needs you; Activity is to come, #1857). A project's space keeps its own page.
+The right side of a wide web window, from 1001 px ([ADR 283](docs/adr/283-a-wide-window-is-a-list-and-one-main-panel.md)): the Home page, or the one open chat with its settings panel. The **Home page** is the Home space's first page (not the space itself, see Space): the Board's tiles chosen for Home as large values, each with "Open" and the bot that keeps it, then Today with its tabs: Needs you, and Activity, the runs of today since midnight, newest first, one line each (the bot's head and name, what it did, the time), from what Settings > Activity reads. The tab last open is kept on the device. A project's space keeps its own page.
 _Avoid_: dashboard, home screen, detail pane
 
 **Page**:

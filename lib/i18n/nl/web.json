@@ -1942,5 +1942,7 @@
   "{names} had nothing to add": {
     "one": "{names} had niets toe te voegen",
     "other": "{names} hadden niets toe te voegen"
-  }
+  },
+  "Stopped": "Gestopt",
+  "No runs today yet.": "Vandaag nog geen uitvoeringen"
 }

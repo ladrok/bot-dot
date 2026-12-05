@@ -1887,5 +1887,7 @@
   "Saving replaces the secret of {name}, which {bot} already uses. Its bots and its name stay.": "Menyimpan akan mengganti nilai tersimpan {name}, yang sudah dipakai {bot}. Bot-nya dan namanya tetap sama.",
   "{names} had nothing to add": {
     "other": "{names} tidak punya tambahan"
-  }
+  },
+  "Stopped": "Dihentikan",
+  "No runs today yet.": "Belum ada proses hari ini"
 }

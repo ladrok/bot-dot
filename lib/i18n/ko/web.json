@@ -1887,5 +1887,7 @@
   "Saving replaces the secret of {name}, which {bot} already uses. Its bots and its name stay.": "저장하면 {bot}이(가) 이미 쓰고 있는 {name}의 저장된 값이 바뀌어요. 쓰는 봇과 이름은 그대로예요.",
   "{names} had nothing to add": {
     "other": "{names}이(가) 덧붙일 말이 없었어요"
-  }
+  },
+  "Stopped": "중지됨",
+  "No runs today yet.": "오늘은 아직 실행 기록이 없어요"
 }

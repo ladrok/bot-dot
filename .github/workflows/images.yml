@@ -1,5 +1,5 @@
-# Builds botdot's two images for Intel (amd64) and ARM (arm64) and publishes them, private, to
-# GitHub's container registry:
+# Builds botdot's two images for Intel (amd64) and ARM (arm64) and publishes them, public (anyone pulls them
+# without a login), to GitHub's container registry:
 #   ghcr.io/<owner>/bot-dot          the app, with llama.cpp and the bge-m3 model
 #   ghcr.io/<owner>/bot-dot-desktop  the bots' computer (cua Ubuntu + Camoufox)
 # Each platform builds natively on GitHub's own machines (amd64 on ubuntu-latest, arm64 on ubuntu-24.04-arm) and

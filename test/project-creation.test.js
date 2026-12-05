@@ -3,6 +3,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { startServer, waitFor } = require('./helpers');
 const { rpcClient } = require('./memory-helpers');
+const fs = require('node:fs');
+const path = require('node:path');
 test('a conversation creation retries without duplicating the project or first message', async () => {
   let srv = await startServer();
   try {
@@ -160,5 +162,29 @@ test('an existing bot joins the proposed team as it is: reviewed, not copied, an
     const res = await client.request('tools/call', { name: 'set_company_team', arguments: { project: c2.id, firstStep: 'Fix one bug', proposal: [{ existing: coder.id, team: 'Dev' }] } });
     assert.notEqual(res.isError, true, res.content?.[0]?.text);
     assert.equal(JSON.parse(res.content[0].text).proposal[0].bot, coder.id);
+  } finally { await srv.stop(); }
+});
+
+test('the creation brief shows the review as staged now, the owner\'s edits included', async () => {
+  const creation = require('../lib/project-creation');
+  const srv = await startServer();
+  try {
+    const c = (await srv.api('/company', { method: 'POST', body: { start: 'Prepare the launch', conversation: true, key: 'creation-test-004' } })).data;
+    const plan = { firstStep: 'Draft one launch message', proposal: [{ name: 'Launch Writer', prompt: 'Draft launch messages. Never publish them.', description: 'Drafts launch messages', tools: ['Read', 'Write'], connects: ['gmail'], logins: ['Shopify'], team: 'Launch', computer: true }] };
+    const staged = await srv.asChief(`/company/teams?project=${c.id}`, { method: 'POST', headers: { 'X-Chief-Chat': c.chiefChat }, body: plan });
+    assert.equal(staged.status, 200, JSON.stringify(staged.data));
+    const read = async () => (await srv.api(`/company?project=${c.id}`)).data.company;
+    let text = creation.brief(await read());
+    for (const s of ['as staged now', 'Draft one launch message', 'Launch Writer', 'Draft launch messages. Never publish them.', 'Read, Write', 'gmail', 'Shopify', 'computer', 'start from the review as staged now']) assert.ok(text.includes(s), s);
+    // The owner renames the bot on its card, adds a bot, and writes in the change box.
+    const cards = (await read()).proposal;
+    await srv.api(`/company?project=${c.id}`, { method: 'PATCH', body: { proposal: [{ ...cards[0], name: 'Post Writer' }, { name: 'Reviewer', description: 'Checks posts', prompt: 'Check each post.', team: 'Launch' }] } });
+    text = creation.brief(await read());
+    assert.ok(text.includes('Post Writer') && text.includes('Reviewer') && !text.includes('Launch Writer'), 'the edit, not the Chief\'s first draft');
+    fs.writeFileSync(path.join(srv.out, 'company-chat.txt'), JSON.stringify({ say: 'Added a note.', bots: (await read()).proposal }));
+    await srv.api(`/company/proposal/chat?project=${c.id}`, { method: 'POST', body: { text: 'Keep the Reviewer on mornings only' } });
+    text = creation.brief(await read());
+    assert.ok(text.includes('Keep the Reviewer on mornings only') && text.includes('Added a note.'), 'the last lines of the change box');
+    assert.equal(creation.brief({ ...(await read()), phase: 'running' }), '', 'nothing once it runs');
   } finally { await srv.stop(); }
 });

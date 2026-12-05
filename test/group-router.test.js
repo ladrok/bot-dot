@@ -141,7 +141,7 @@ test('a message without a mention goes to the member the router picked; the deci
 
 test('while the router is deciding nobody is next, and once it has picked only the picked are', async () => {
   const { bots: [infra, tester, boss], group } = await team(srv);
-  setRoute(srv, { 'route.txt': '{"members":[2]}', 'route-ms.txt': '1000' });
+  setRoute(srv, { 'route.txt': '{"members":[2]}', 'route-ms.txt': '400' });
   const sent = (await send(srv, group, { text: 'Run the regression suite on staging.' })).data;
   assert.deepEqual([sent.next, sent.to.length], [[], 3], 'every member is still in it, and none is next');
   const message = (c) => c.items.find((x) => x.id === sent.id);

@@ -70,8 +70,13 @@ test('a turn is told once when to answer, pass, hand on and end; a handed-on tur
   const facts = { group: { name: 'Dev' }, members, mentioned: false };
   const note = turnNote(members[1], facts);
   // Each rule of the wording, each once; the rule of a message sent with "@all" (#124) not at all.
-  const { together, after, working, teamAfter, toLead, closing, pm, handed: handedRule, afterClosing, ...rules } = RULES; // teamAfter, toLead, closing: a team's chat only (ADR 201); pm: the Project Manager's message (ADR 217); handed, afterClosing: a handed-on turn only (ADR 229)
+  const { together, after, working, teamAfter, toLead, closing, pm, handed: handedRule, afterClosing, named, ...rules } = RULES; // teamAfter, toLead, closing: a team's chat only (ADR 201); pm: the Project Manager's message (ADR 217); handed, afterClosing: a handed-on turn only (ADR 229); named: in the place of answer, for a member the owner named alone (#1830)
   for (const rule of Object.values(rules)) assert.equal(count(note, rule), 1, rule);
+  assert.equal(count(note, named), 0, 'a member the owner did not name alone may pass');
+  const alone = turnNote(members[1], { ...facts, mentioned: true, mentionedAlone: true });
+  assert.equal(count(alone, named), 1, 'a member named alone is told never to pass, once');
+  assert.equal(count(alone, rules.answer), 0, 'in the place of the rule to answer or pass');
+  for (const rule of Object.values(rules).filter((r) => r !== rules.answer)) assert.equal(count(alone, rule), 1, rule);
   assert.equal(count(note, together), 0);
   assert.equal(count(note, after), 0, 'nobody answered before the first turn');
   assert.equal(count(note, working), 0, 'nobody works in the background (#509)');

@@ -21,7 +21,8 @@ const chatOf = async (g) => (await srv.api(`/group-chats/${g.id}/chat`)).data;
 const settled = (g, id) => waitFor(async () => {
   const c = await chatOf(g);
   const m = c.items.find((x) => x.type === 'message' && x.id === id);
-  return m && !c.working.length && !m.next.length && !m.waitsFor.length ? c : null;
+  // Not while the router decides: nobody is next then, and no turn has started (the message can still be taken back).
+  return m && !m.canTakeBack && !c.working.length && !m.next.length && !m.waitsFor.length ? c : null;
 }, { timeout: 20_000, what: `the line of message ${id} to end` });
 
 let lead, writer, poster, team;

@@ -75,6 +75,23 @@ test('a member that was paused is named among those that had nothing to add', as
   assert.equal(ranOf(c).length, 0);
 });
 
+test('who had nothing to add is kept when the line ends: resuming a paused member later changes nothing under it', async () => {
+  const { group, bots: [a, b, c] } = await team(['Max', 'Nell', 'Ola']);
+  const job = (await srv.api(`/bots/${c.id}/jobs`, { method: 'POST', body: { name: 'Nightly', kind: 'ai', cron: '0 3 * * *', prompt: 'Do it.' } })).data;
+  const setPaused = (paused) => srv.api(`/bots/${c.id}/jobs/${job.id}`, { method: 'PUT', body: { enabled: !paused } });
+  await setPaused(true);
+  reply(a, PASS);
+  reply(b, PASS);
+  const m = await settled(group, (await send(group, 'Anything to add?')).data.id);
+  assert.deepEqual(m.silent, [a.id, b.id, c.id]);
+  const silentNow = async () => (await chatOf(group)).items.find((x) => x.id === m.id).silent;
+  await setPaused(false);
+  assert.deepEqual(await silentNow(), [a.id, b.id, c.id], 'resumed later: it was paused when the line ended');
+  await setPaused(true);
+  assert.deepEqual(await silentNow(), [a.id, b.id, c.id], 'paused again: the same');
+  await setPaused(false);
+});
+
 test('a member the owner named alone is told never to pass; two named, or a hand-on, keep the pass', () => {
   const members = [{ id: 'a', name: 'Issue Writer', emoji: '📝' }, { id: 'b', name: 'Coder', emoji: '🧑‍💻' }, { id: 'c', name: 'Reviewer', emoji: '🔍' }];
   const group = { name: 'Dev' };

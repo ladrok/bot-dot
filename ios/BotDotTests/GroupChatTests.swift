@@ -41,7 +41,7 @@ final class GroupChatTests: XCTestCase {
         XCTAssertTrue(QuickAnswers.shared.away(put: [:], key: "r1", flag: true))
 
         let asked = GroupMessageView(message: message.message, question: message.message.question, questionColor: "#7f77dd", questionBot: nil,
-                                     byName: nil, byColor: nil, byBot: nil, byOutfit: nil, waits: "")
+                                     byName: nil, byColor: nil, byBot: nil, byOutfit: nil, waits: "", silent: "")
         let answer = ImageRenderer(content: GroupMessageRow(view: asked, figure: figure, onQuestion: { _ in }).frame(width: 320))
         XCTAssertNotNil(answer.cgImage, "a tapped answer with its question above it draws")
     }

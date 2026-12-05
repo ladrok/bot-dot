@@ -210,7 +210,6 @@
   "They need an address of their own, which the admin's next update of botdot sets up. Download it to open it on your phone.": "Hanno bisogno di un indirizzo proprio, che verrà configurato al prossimo aggiornamento di botdot da parte dell'amministratore. Scaricala per aprirla sul telefono.",
   "{name} has no scheduled jobs. Ask it, or the Chief, for one: \"check the news every morning at 8\".": "{name} non ha attività pianificate. Chiedine una a lui o al Capo: «controlla le notizie ogni mattina alle 8».",
   "Review and approve": "Rivedi e approva",
-  "Ask the Chief for a bot": "Chiedi un bot al Capo",
   "Couldn't reset": "Impossibile reimpostare",
   "Copied into {place}": "Copiato in {place}",
   "Couldn't copy its files": "Impossibile copiarne i file",

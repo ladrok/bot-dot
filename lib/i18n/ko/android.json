@@ -202,7 +202,6 @@
   "They need an address of their own, which the admin's next update of botdot sets up. Download it to open it on your phone.": "고유 주소가 필요한데, 관리자가 다음에 botdot을 업데이트하면 설정돼요. 휴대폰에서 열려면 다운로드하세요.",
   "{name} has no scheduled jobs. Ask it, or the Chief, for one: \"check the news every morning at 8\".": "{name}에게는 예약 작업이 없어요. 봇이나 비서실장에게 요청해 보세요: \"매일 아침 8시에 뉴스 확인해 줘\".",
   "Review and approve": "검토 후 승인",
-  "Ask the Chief for a bot": "비서실장에게 봇 요청",
   "Couldn't reset": "초기화하지 못했어요",
   "Copied into {place}": "{place}에 복사됨",
   "Couldn't copy its files": "파일을 복사하지 못했어요",

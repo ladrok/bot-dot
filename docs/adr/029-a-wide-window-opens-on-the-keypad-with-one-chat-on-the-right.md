@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (2026-10-17, the owner's pick of option B in the keypad mockups)
 - **Owning task:** [#495](https://github.com/ladrok/bot-dot/issues/495), of the spec [#494](https://github.com/ladrok/bot-dot/issues/494)
-- **Changed by:** [ADR 283](283-a-wide-window-is-a-list-and-one-main-panel.md): on the web page the keypad is gone from 1001 px, replaced by a list and one main panel; the pure rules (`Keypad.pages`, `Keypad.digits`, `Keypad.status`) stand
+- **Changed by:** [ADR 283](283-a-wide-window-is-a-list-and-one-main-panel.md): on the web page from 1001 px and on Android from 840 dp the keypad is gone, replaced by a list and one main panel; the pure rules (`Keypad.pages`, `Keypad.digits`, `Keypad.status`) stand
 
 ## Context
 

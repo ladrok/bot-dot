@@ -241,11 +241,14 @@ fun refreshLine(t: Tile): String? {
     return tr("Refreshes {when}. Ask the Chief of Staff to change it.", "when" to now)
 }
 
+/** The bot a tile belongs to: the one it names. A group has no bot: it takes the one whose tiles are in it. null: the Chief's, or tiles of several bots. */
+private fun tileOwner(t: Tile, tiles: List<Tile>): String? = t.bot ?: tiles.filter { it.parent == t.id }.mapNotNull { it.bot }.toSet().singleOrNull().takeIf { t.kind == "group" }
+
 /** A tile's dot colour: its own, else its bot's. A group has no bot: it takes the one whose tiles are in it (the Chief's when they're mixed). */
-fun tileColor(t: Tile, tiles: List<Tile>, bots: List<Bot>): String {
-    val owner = t.bot ?: tiles.filter { it.parent == t.id }.mapNotNull { it.bot }.toSet().singleOrNull().takeIf { t.kind == "group" }
-    return t.color ?: bots.firstOrNull { it.id == owner }?.color ?: CHIEF_COLOR
-}
+fun tileColor(t: Tile, tiles: List<Tile>, bots: List<Bot>): String = t.color ?: bots.firstOrNull { it.id == tileOwner(t, tiles) }?.color ?: CHIEF_COLOR
+
+/** The bot that keeps a tile, whose chat Home's "Open <bot>" button opens ([tileOwner]); null: the Chief keeps it. */
+fun tileKeeper(t: Tile, tiles: List<Tile>, bots: List<Bot>): Bot? = bots.firstOrNull { it.id == tileOwner(t, tiles) }
 
 /** Whether a tap on a tile asks "are you sure" first (its confirm, docs/api.md "A tile that asks first"). */
 fun tileAsksFirst(confirm: String?, tap: String, on: Boolean?): Boolean = when {

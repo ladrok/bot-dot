@@ -1,19 +1,19 @@
 package dev.botdot.app.data
 
 /**
- * The keypad: the home of a window from 840 dp wide (#494). Its pages are the list's own order ([ListLayout.rows])
- * cut where a category begins, so the list and the keypad never disagree: the pinned bots and groups (in one order
- * where the server shares it, #276, else the bots first), each category A to Z with its bots and then its groups,
- * and Other last. Its keys answer a hardware keyboard. The
- * web page and the Mac draw the same rule, and the iPhone draws its keypad from it (#1370). Nothing here asks the
- * botdot server anything.
+ * The keypad's rules (#494, ADR 283): the pages of the team, the digits and the status. A window from 840 dp wide is a
+ * list and one main panel (ADR 283); the list's rows, a phone's keys and a project's team keys are drawn from these
+ * pages. Its pages are the list's own order ([ListLayout.rows]) cut where a category begins, so every view agrees: the
+ * pinned bots and groups (in one order where the server shares it, #276, else the bots first), each category A to Z
+ * with its bots and then its groups, and Other last. A hardware keyboard's presses answer them. The web page draws the
+ * same rule, and the iPhone draws its keypad from it (#1370). Nothing here asks the botdot server anything.
  */
 object Keypad {
-    /** The narrowest window, in dp, whose home is the keypad: three keys and a chat fit. Narrower ones keep the list. */
+    /** The narrowest window, in dp, whose home is a list and one main panel (ADR 283). Narrower ones keep the list beside the chat. */
     const val WIDE = 840
     /** The narrowest window, in dp, that shows the list beside the chat. */
     const val LIST = 600
-    /** The least and the most the chat beside the keypad takes, in dp; between them, two fifths of the window. */
+    /** The least and the most the chat beside a project's page takes, in dp; between them, two fifths of the window. */
     const val CHAT_LEAST = 360
     const val CHAT_MOST = 480
 
@@ -21,17 +21,20 @@ object Keypad {
     val PINNED: String get() = tr("Pinned")
     val OTHER: String get() = tr("Other")
 
-    /** What a window shows as its home: the list alone (a phone), the list beside the chat, or the keypad beside the chat. */
-    enum class Home { PHONE, LIST, KEYPAD }
+    /**
+     * What a window shows as its home: the list alone (a phone), the list beside the chat, or from 840 dp the list and one
+     * main panel, Home or the chat that is open ([PANEL], ADR 283).
+     */
+    enum class Home { PHONE, LIST, PANEL }
 
     /** The home of a window [width] dp wide. */
     fun home(width: Int) = when {
-        width >= WIDE -> Home.KEYPAD
+        width >= WIDE -> Home.PANEL
         width >= LIST -> Home.LIST
         else -> Home.PHONE
     }
 
-    /** How wide the chat beside the keypad is in a window [window] dp wide. */
+    /** How wide the chat beside a project's page is in a window [window] dp wide. */
     fun chatWidth(window: Int) = (window * 2 / 5).coerceIn(CHAT_LEAST, CHAT_MOST)
 
     enum class Kind { PINNED, CATEGORY, OTHER }

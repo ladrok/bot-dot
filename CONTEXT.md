@@ -83,7 +83,7 @@ What follows the user's OK on a card: the bot or the Chief of Staff goes on with
 _Avoid_: resume (a Claude session is resumed), retry, rerun
 
 **Board**:
-The owner's one page of tiles for the things they use most, under short headings. The Chief of Staff builds it by chat, and any bot may suggest a tile for it. The list shows it as one row above the Chief of Staff; a wide web window shows the tiles chosen for Home as large values at the top of the main panel's Home page ([ADR 283](docs/adr/283-a-wide-window-is-a-list-and-one-main-panel.md)), and a phone's home and Android's keypad as one line above their keys. Its API paths, feed event and data file keep its earlier name, `dashboard`.
+The owner's one page of tiles for the things they use most, under short headings. The Chief of Staff builds it by chat, and any bot may suggest a tile for it. The list shows it as one row above the Chief of Staff; a wide web window shows the tiles chosen for Home as large values at the top of the main panel's Home page ([ADR 283](docs/adr/283-a-wide-window-is-a-list-and-one-main-panel.md)), and a phone's home as one line above its keys. On Android from 840 dp the same tiles are Home's ([ADR 283](docs/adr/283-a-wide-window-is-a-list-and-one-main-panel.md)). Its API paths, feed event and data file keep its earlier name, `dashboard`.
 _Avoid_: dashboard, home, panel
 
 **Tile**:
@@ -91,11 +91,11 @@ One thing on the Board: a switch, a button, a value, a list, a note, a group of 
 _Avoid_: card (a card waits in Needs you), widget
 
 **Keypad**:
-The team as pages of keys, with the Board's values and Needs you above them ([ADR 029](docs/adr/029-a-wide-window-opens-on-the-keypad-with-one-chat-on-the-right.md)): a phone's home, and Android's wide window (with one chat on the right) until its own ticket. On the web page from 1001 px the list and the main panel replace it ([ADR 283](docs/adr/283-a-wide-window-is-a-list-and-one-main-panel.md)).
+The team as pages of keys, with the Board's values and Needs you above them ([ADR 029](docs/adr/029-a-wide-window-opens-on-the-keypad-with-one-chat-on-the-right.md)): a phone's home. On the web page from 1001 px and on Android from 840 dp the list and the main panel replace it ([ADR 283](docs/adr/283-a-wide-window-is-a-list-and-one-main-panel.md)).
 _Avoid_: grid, dashboard, launcher, home screen
 
 **Main panel**:
-The right side of a wide web window, from 1001 px ([ADR 283](docs/adr/283-a-wide-window-is-a-list-and-one-main-panel.md)): the Home page, or the one open chat with its settings panel. The **Home page** is the Home space's first page (not the space itself, see Space): the Board's tiles chosen for Home as large values, each with "Open" and the bot that keeps it, then Today with its tabs: Needs you, and Activity, the runs of today since midnight, newest first, one line each (the bot's head and name, what it did, the time), from what Settings > Activity reads. The tab last open is kept on the device. A project's space keeps its own page.
+The right side of a wide window, from 1001 px on the web page and 840 dp on Android ([ADR 283](docs/adr/283-a-wide-window-is-a-list-and-one-main-panel.md)): the Home page, or the one open chat with its settings panel. The **Home page** is the Home space's first page (not the space itself, see Space): the Board's tiles chosen for Home as large values, each with "Open" and the bot that keeps it, then Today with its tabs: Needs you, and Activity, the runs of today since midnight, newest first, one line each (the bot's head and name, what it did, the time), from what Settings > Activity reads. The tab last open is kept on the device. A project's space keeps its own page.
 _Avoid_: dashboard, home screen, detail pane
 
 **Page**:
@@ -123,7 +123,7 @@ The bot the user picks in a project's settings to talk to all its teams: the use
 _Avoid_: PM, coordinator
 
 **Space**:
-Home or one project: what the page shows at a time ([ADR 132](docs/adr/132-home-and-projects-are-spaces-of-one-view.md)). On the web page from 1001 px, Home is the list and the main panel ([ADR 283](docs/adr/283-a-wide-window-is-a-list-and-one-main-panel.md)); a project's space keeps its page, its Needs you, its keys and its chat column, and Android's wide window its keypad and one chat on the right. A wide window moves between them with the rail on the left. Not a page of the keypad, and not a place (the old word for Bots and Projects).
+Home or one project: what the page shows at a time ([ADR 132](docs/adr/132-home-and-projects-are-spaces-of-one-view.md)). On the web page from 1001 px and on Android from 840 dp, Home is the list and the main panel ([ADR 283](docs/adr/283-a-wide-window-is-a-list-and-one-main-panel.md)); a project's space keeps its page, its Needs you, its keys and its chat column. A wide window moves between them with the rail on the left. Not a page of the keypad, and not a place (the old word for Bots and Projects).
 _Avoid_: workspace, tab, place (for a space)
 
 **Standup**:

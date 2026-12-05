@@ -188,7 +188,7 @@ On a machine with several accounts, yes, once the admin turns **Shared rooms** o
 | | |
 | --- | --- |
 | **Web page** | Works in any modern browser, on a computer or a phone |
-| **Android** | A native app with notifications, **Reply** and **Approve** on them, sharing files to a bot, and the keypad on tablets and foldables ([botdot for Android](../android/README.md)) |
+| **Android** | A native app with notifications, **Reply** and **Approve** on them, sharing files to a bot, and a list with one main panel on tablets and foldables ([botdot for Android](../android/README.md)) |
 | **iPhone and iPad** | No app: use the web page, and add it to the Home Screen |
 | **Windows and Mac** | The [desktop app](desktop.md), a window onto your botdot that can also run one on the computer itself, or the web page |
 

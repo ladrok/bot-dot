@@ -210,7 +210,6 @@
   "They need an address of their own, which the admin's next update of botdot sets up. Download it to open it on your phone.": "Им нужен собственный адрес — его настроит следующее обновление botdot у администратора. Скачайте страницу, чтобы открыть её на телефоне.",
   "{name} has no scheduled jobs. Ask it, or the Chief, for one: \"check the news every morning at 8\".": "У {name} нет заданий по расписанию. Попросите его или Шефа добавить: «проверяй новости каждое утро в 8».",
   "Review and approve": "Проверить и одобрить",
-  "Ask the Chief for a bot": "Попросите Шефа о боте",
   "Couldn't reset": "Не удалось сбросить",
   "Copied into {place}": "Скопировано в {place}",
   "Couldn't copy its files": "Не удалось скопировать файлы",

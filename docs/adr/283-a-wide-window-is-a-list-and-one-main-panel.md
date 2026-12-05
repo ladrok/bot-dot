@@ -4,6 +4,7 @@
 - **Owning task:** [#1856](https://github.com/ladrok/bot-dot/issues/1856), of the spec [#1853](https://github.com/ladrok/bot-dot/issues/1853)
 - **Builds on:** [ADR 005](005-read-positions-on-the-server.md) (one open chat: untouched)
 - **Amends:** [ADR 132](132-home-and-projects-are-spaces-of-one-view.md): the rail and the spaces stand, but from 1001 px Home opens on its Home page, not the Chief's chat, and Home's chat fills the main panel rather than a column at a fixed place; a project keeps its chat column
+- **Android:** [#1859](https://github.com/ladrok/bot-dot/issues/1859) does the same on Android from 840 dp, see "Android" below
 - **Amends:** [ADR 029](029-a-wide-window-opens-on-the-keypad-with-one-chat-on-the-right.md): on the web page the keypad is gone from 1001 px; the list and the main panel replace it. Its pure rules (`Keypad.pages`, `Keypad.digits`, `Keypad.status`) stand
 
 ## Context
@@ -21,7 +22,16 @@ Two facts constrain it, as in ADR 029: one chat is open at a time (ADR 005), and
 - **Below 1001 px there is no Home and nothing else changes:** the same structure (the list, a phone's home, the chat), in the soft shell's look. The Board row of the narrow list still opens the Board's page.
 - **A project keeps its page and chat.** A project's space (ADR 132, ADRs 235 and 236) is its own page with the project's chat column; only its look is the shell's.
 - **The chat column's width handle goes.** The chat is the main panel and takes what the list leaves; the owner sizes the list (`--side-w`), as on narrower windows. A project's chat column keeps its handle.
-- **No server, API or Android change.** The keypad's markup, styles and scripts (the Board strip, the key grid, the chat handle) are removed from the web page; the phone's home keeps its keys.
+- **No server or API change.** The keypad's markup, styles and scripts (the Board strip, the key grid, the chat handle) are removed from the web page; the phone's home keeps its keys.
+
+## Android
+
+[#1859](https://github.com/ladrok/bot-dot/issues/1859) gives Android the same structure from 840 dp wide (a landscape tablet, an open foldable, a desktop window); below that nothing changes, and the list beside the chat from 600 dp stays.
+
+- **The list is `PanelList`**, drawn from the same `Keypad.pages`: the Board, Chief of Staff and Needs you rows first (the Chief's with its unread dots, Needs you with its count), then every page with its fold, its count and its rows, each a head, a name, its `Keypad.status` line, and the first nine with their digit. A row is dragged with the same `Keypad.move`. `Keypad.pages`, `Keypad.digits` and `Keypad.status` are unchanged; `Keypad.home(840)` is now the main panel, and the keypad's composables are removed.
+- **The main panel is `HomePage`, or the open chat.** Home is the Board's tiles with "Open <bot>" (`tileKeeper`, the Chief where it has none), then Today with the tabs Needs you and Activity. The Needs you tab is the Needs you screen's cards, embedded; the Board row and Back lead to Home, Esc and the Chief row open the Chief's chat, 1–9 open a key.
+- **Activity is the web page's, on the phone's runs** (`TodayRuns.of`): the runs that started on the owner's calendar day, in the phone's time zone, newest first, a quiet run and one waiting its turn left out; a line says the run's own words (`TodayRuns.said`: Working…, what it reported, Stopped, Couldn't finish). The tab last open is kept on the device (`Settings.homeTab`) and the list's Needs you row opens Home on its tab.
+- **A project's space keeps its page and its chat column**, as on the web page, with no list.
 
 ## Alternatives
 
@@ -32,5 +42,5 @@ Two facts constrain it, as in ADR 029: one chat is open at a time (ADR 005), and
 ## Consequences
 
 - The wide window shows a list again; its width handle now exists from 1001 px too.
-- ADR 029's "A wide window shows no list", the keypad's pages as keys and the Board strip above them no longer hold on the web page; Android keeps ADR 029's keypad until its own ticket (#1859); the desktop app shows the web page (ADR 137) and gets this layout with it. The main panel takes all the room the list leaves, a document's viewer included: the keypad's rule that widened the chat column for the viewer is gone.
+- ADR 029's "A wide window shows no list", the keypad's pages as keys and the Board strip above them no longer hold on the web page; Android does the same from 840 dp (#1859); the desktop app shows the web page (ADR 137) and gets this layout with it. The main panel takes all the room the list leaves, a document's viewer included: the keypad's rule that widened the chat column for the viewer is gone.
 - The Needs you banner stays hidden from 1001 px: the list's Needs you row and Home's tab say what waits.

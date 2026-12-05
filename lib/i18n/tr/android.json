@@ -191,7 +191,6 @@
   "They need an address of their own, which the admin's next update of botdot sets up. Download it to open it on your phone.": "Bunların kendi adresi olmalı; yöneticinin bir sonraki botdot güncellemesi bunu kurar. Telefonunda açmak için indir.",
   "{name} has no scheduled jobs. Ask it, or the Chief, for one: \"check the news every morning at 8\".": "{name} için zamanlanmış iş yok. Ondan ya da Şeften bir tane iste: \"her sabah 8'de haberlere bak\".",
   "Review and approve": "İncele ve onayla",
-  "Ask the Chief for a bot": "Şeften bir bot iste",
   "Couldn't reset": "Sıfırlanamadı",
   "Copied into {place}": "Şuraya kopyalandı: {place}",
   "Couldn't copy its files": "Dosyaları kopyalanamadı",

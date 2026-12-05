@@ -105,14 +105,15 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
 private const val PINS = ListLayout.PINS // the big figures on top (the Chief, the bots and groups you pinned): drag a row above them to pin it
-private const val CHIEF = "chief"
+private const val CHIEF = CHIEF_ROW
 
 /**
  * The contact list: the Chief and the bots and groups you pinned as big figures on top (in your order), then the
  * rest, by category: a category's bots, then its groups.
  * [active]: whose chat is open beside the list ("chief", a bot's id or a group's row, "group:<id>"), on a screen wide enough for both.
- * [keypad]: from 840 dp the same bots and groups as keys, a page per category ([KeypadView]), under the same buttons,
- * Needs you and Board; the search shows what it finds in their place. [keys]: the hardware keyboard's presses for it.
+ * [panel]: from 840 dp (ADR 283) the list of a list and one main panel: the Board, the Chief and Needs you, then the pages of
+ * [Keypad.pages] as rows with their status lines ([PanelList]); the search shows what it finds in their place. [keys]: the
+ * hardware keyboard's presses for it (the digits, Esc, Ctrl+K). [onHome]: the Board row, which opens Home in the main panel.
  * [sections]: on a phone, the same pages one under the other as sections of keys ([KeypadSections]) under Needs you
  * and the Board, over the Chief's message box; the search shows what it finds in their place.
  * [spaces] (#840): the title switches spaces while there are projects; [railed]: the rail beside it holds the logo,
@@ -120,7 +121,7 @@ private const val CHIEF = "chief"
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: String? = null, onBot: (String) -> Unit, onGroup: (String) -> Unit, onChief: () -> Unit, onNew: () -> Unit, onDashboard: () -> Unit, onHit: (ChatHit) -> Unit, onNeedsYou: () -> Unit, onOpen: (String) -> Unit, shows: ListWidth.Shows = ListWidth.Shows.ALL, keypad: Boolean = false, keys: KeyRelay? = null, sections: Boolean = false, spaces: SpaceWays? = null, railed: Boolean = false, searchAsk: Int = 0) {
+internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: String? = null, onBot: (String) -> Unit, onGroup: (String) -> Unit, onChief: () -> Unit, onNew: () -> Unit, onDashboard: () -> Unit, onHit: (ChatHit) -> Unit, onNeedsYou: () -> Unit, onOpen: (String) -> Unit, shows: ListWidth.Shows = ListWidth.Shows.ALL, panel: Boolean = false, onHome: () -> Unit = {}, keys: KeyRelay? = null, sections: Boolean = false, spaces: SpaceWays? = null, railed: Boolean = false, searchAsk: Int = 0) {
     val p = LocalPaper.current
     // A list too narrow for names (beside the chat, dragged there): figures only, a mark for the Board, and no search.
     val figures = shows == ListWidth.Shows.FIGURES
@@ -200,7 +201,7 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
     val chiefWho = chiefNamed()
     val chiefName = chiefWho.name
     val needsWho = remember(waiting, chiefWho) { waiting.map { if (it.color == null) chiefWho else Named("", it.color, it.outfit) } }
-    val needs = needsWho.size
+    val needs = waitingCount(waiting) // the one count, for the list's row and for Home's tab
     val chief by store.chief.value.collectAsState()
     val chiefBusy = chief?.busy == true // the logo's dot pulses while it works
     val dash by store.dashboard.value.collectAsState()
@@ -270,17 +271,16 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
         layout.add(b, layout.removeAt(a))
         haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
     }
-    // Saves the row [id]'s new place ([ListLayout.change]): where the list's drag let it go, or the keypad's (#499).
+    // Saves the row [id]'s new place ([ListLayout.change]): where the list's drag let it go, or the list's pages' (#499).
     // The list is read again after it, saved or not.
-    fun save(id: String, change: JsonObject) {
+    suspend fun saved(id: String, change: JsonObject) {
         val group = groupById[id]
-        scope.launch {
-            runCatching { if (group != null) api?.updateGroup(group.id, change) else api?.updateBot(id, change) }
-                .onFailure { android.widget.Toast.makeText(context, it.message ?: tr("Couldn't save"), android.widget.Toast.LENGTH_LONG).show() }
-            load()
-            syncLayout() // didn't save: back where it was (the same list again changes nothing by itself)
-        }
+        runCatching { if (group != null) api?.updateGroup(group.id, change) else api?.updateBot(id, change) }
+            .onFailure { android.widget.Toast.makeText(context, it.message ?: tr("Couldn't save"), android.widget.Toast.LENGTH_LONG).show() }
+        load()
+        syncLayout() // didn't save: back where it was (the same list again changes nothing by itself)
     }
+    fun save(id: String, change: JsonObject) { scope.launch { saved(id, change) } }
     // Let go: save where the row ended up: its place among the pinned ones, or its category and place there. A bot's
     // place is counted among the bots and a group's among the groups (ListLayout.dropped).
     fun dropped() {
@@ -349,7 +349,7 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
             NeedsFigures(needsWho)
         }
     }
-    // Above the keys, on the keypad and on a phone: what went wrong, a newer app, Needs you as one card (#397), the
+    // Above the keys, on a phone: what went wrong, a newer app, Needs you as one card (#397), the
     // Board's numbers and Rooms.
     @Composable
     fun AboveKeys() {
@@ -368,8 +368,8 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
         BoardCards(dash, bots.orEmpty(), onClick = onDashboard, onEdit = if (dev.botdot.app.data.HomeTiles.shows(server?.features)) ({ choosingHome = true }) else null)
         RoomsRow(app) { onOpen("rooms") }
     }
-    // The keypad, and a phone's sections: the list's own order cut into pages, each bot and group a key that says what its row says.
-    val pages = remember(bots, groupsNow, keypad, sections, shared) { if (keypad || sections) Keypad.pages(bots.orEmpty(), groups, shared) else emptyList() }
+    // The wide list's rows and a phone's sections: the list's own order cut into pages, each bot and group a row or a key that says what its row says.
+    val pages = remember(bots, groupsNow, panel, sections, shared) { if (panel || sections) Keypad.pages(bots.orEmpty(), groups, shared) else emptyList() }
     // A working key's time moves on once a minute.
     val now by produceState(System.currentTimeMillis()) { while (true) { delay(60_000); value = System.currentTimeMillis() } }
     // The bots a card in Needs you waits for: their keys say Needs you (#397).
@@ -406,7 +406,7 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
     var spaceSheet by remember { mutableStateOf(false) }
     if (spaceSheet && spaces?.shown == true) SpaceSheet(spaces) { spaceSheet = false }
     val focusManager = LocalFocusManager.current
-    if (keypad) KeypadKeys(keys, pages, keysShown = q.isEmpty(), onKey = openKey,
+    if (panel) KeypadKeys(keys, pages, keysShown = q.isEmpty(), onKey = openKey,
         // Esc: the Chief's chat again, and out of the message box it was typed in.
         onChief = { focusManager.clearFocus(); onChief() },
         onSearch = { searching = true; askSearch++ }, folded = folded)
@@ -462,13 +462,29 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
             if (feedbackOn) RoundButton(Icons.Filled.FeedbackIcon, tr("Feedback")) { feedbackOpen = true }
         }
         if ((searching || query.isNotEmpty()) && !figures) SearchField(query, askSearch) { query = it }
-        // The keypad, while the search finds nothing to show in its place.
-        if (keypad && q.isEmpty()) Column(Modifier.fillMaxSize().navigationBarsPadding()) {
-            AboveKeys()
-            KeypadView(pages, active, ::look, onKey = openKey, onAsk = onNew, modifier = Modifier.weight(1f), digitsShown = keyboard,
-                // A key dragged to another place or page: saved as the list's drag saves a row.
-                onMove = { k, place -> save(k.id, ListLayout.change(place, group = k is Keypad.Key.OfGroup, pinned = k.pinned)) },
-                folded = folded, onFold = foldPage)
+        // The wide list, while the search finds nothing to show in its place; pulled down, everything again.
+        if (panel && q.isEmpty()) PullToRefreshBox(
+            isRefreshing = refreshing,
+            onRefresh = { scope.launch { refreshing = true; load(); refreshing = false } },
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            PanelList(pages, active, ::look, folded, onFold = foldPage, onKey = openKey, digitsShown = keyboard,
+                // A row dragged to another place or page: saved as the list's drag saves a row.
+                onMove = { k, place -> saved(k.id, ListLayout.change(place, group = k is Keypad.Key.OfGroup, pinned = k.pinned)) },
+            ) {
+                if (error != null) item(key = "error") { Text(error!!, color = p.err, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(Space.s16)) }
+                if (dev.botdot.app.data.AppUpdate.newer(server) != null) item(key = "update") {
+                    Column(Modifier.padding(horizontal = Space.s12, vertical = Space.s8)) {
+                        AppUpdateBanner(api, server) { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show() }
+                    }
+                }
+                // The top group, as the web page's: Home (the Board), the Chief and Needs you, the one thing that waits for the owner.
+                topGroup(active, chiefName, chiefBusy, chief?.unread ?: 0, needs, onBoard = onHome, onChief = onChief, onNeeds = onNeedsYou)
+                item(key = "rooms") { RoomsRow(app) { onOpen("rooms") } }
+                if (bots?.isEmpty() == true && groups.isEmpty()) item(key = "empty") {
+                    Text(tr("No bots yet. Ask the Chief of Staff to make one."), color = p.muted, modifier = Modifier.padding(Space.s16))
+                }
+            }
         }
         // A phone's sections, while the search finds nothing to show in their place; pulled down, everything again.
         else if (sections && q.isEmpty()) PullToRefreshBox(

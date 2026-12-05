@@ -67,7 +67,7 @@ import dev.botdot.app.data.tr
 import dev.botdot.app.data.trn
 import kotlinx.serialization.json.JsonElement
 
-// The pieces of the home screen that the list's rows and the keypad's keys share (HomeScreen, KeypadView).
+// The pieces of the home screen that the list's rows and a phone's keys share (HomeScreen, KeypadSections).
 
 /**
  * A big figure on top of the list: the Chief, or a bot you pinned, with its new replies' dots under its head and its
@@ -266,7 +266,7 @@ internal fun BoardCards(dash: dev.botdot.app.data.Dashboard?, bots: List<Bot>, o
 
 /** A note's text on the strip (#1505): plain, folded to its block's lines, fading at the bottom when there is more. */
 @Composable
-private fun NoteText(b: dev.botdot.app.data.Block) {
+internal fun NoteText(b: dev.botdot.app.data.Block) {
     val p = LocalPaper.current
     var more by remember(b.text, b.lines) { mutableStateOf(false) }
     Text(BoardKit.plain(b.text.orEmpty()), color = p.text, fontSize = Type.s12, lineHeight = Type.s12 * 1.45f, maxLines = b.lines ?: NOTE_LINES, overflow = TextOverflow.Clip,

@@ -36,3 +36,31 @@ class HomeTilesTest {
         assertEquals(listOf("led", "g"), HomeTiles.move(listOf("led", "g"), "led", "nope"))
     }
 }
+
+/** The bot a tile of Home belongs to, whose "Open <bot>" button opens its chat (ADR 283). */
+class TileKeeperTest {
+    private val coder = Bot(id = "coder", name = "Coder", color = "#378add")
+    private val cook = Bot(id = "cook", name = "Cook", color = "#e24b4a")
+    private val bots = listOf(coder, cook)
+
+    @Test fun theBotAATileNames() {
+        val t = Tile(id = "t", title = "Builds", bot = "coder")
+        assertEquals(coder, tileKeeper(t, listOf(t), bots))
+    }
+
+    @Test fun aGroupTakesTheOneBotWhoseTilesAreInIt() {
+        val g = Tile(id = "g", title = "Kitchen", kind = "group")
+        val tiles = listOf(g, Tile(id = "a", title = "Oven", parent = "g", bot = "cook"), Tile(id = "b", title = "Fridge", parent = "g", bot = "cook"))
+        assertEquals(cook, tileKeeper(g, tiles, bots))
+        assertEquals("its colour is the same bot's", cook.color, tileColor(g, tiles, bots))
+    }
+
+    @Test fun aTileOfNoBotOrOfSeveralIsTheChiefs() {
+        val own = Tile(id = "t", title = "Weather")
+        assertEquals(null, tileKeeper(own, listOf(own), bots))
+        val g = Tile(id = "g", title = "Mixed", kind = "group")
+        val mixed = listOf(g, Tile(id = "a", title = "A", parent = "g", bot = "cook"), Tile(id = "b", title = "B", parent = "g", bot = "coder"))
+        assertEquals(null, tileKeeper(g, mixed, bots))
+        assertEquals("a bot that is gone", null, tileKeeper(Tile(id = "t", title = "Old", bot = "gone"), emptyList(), bots))
+    }
+}

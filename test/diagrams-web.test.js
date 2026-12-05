@@ -40,7 +40,7 @@ function page() {
       replaceWith(k) { const sib = this.parent.children; k.parent = this.parent; sib[sib.indexOf(this)] = k; this.parent = null; },
       remove() { if (this.parent) this.parent.children.splice(this.parent.children.indexOf(this), 1); this.parent = null; },
       setAttribute(n, v) { this.attrs[n] = String(v); },
-      matches(sel) { return sel === 'pre.mermaid-src' && this.tagName === 'PRE' && this.className.split(' ').includes('mermaid-src'); },
+      matches(sel) { return sel === '.diagram' ? this.className.split(' ').includes('diagram') : sel === 'pre.mermaid-src' && this.tagName === 'PRE' && this.className.split(' ').includes('mermaid-src'); },
       querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
       querySelectorAll(sel) { const out = []; const walk = (e) => { for (const c of e.children) { if (c.matches(sel)) out.push(c); walk(c); } }; walk(this); return out; },
       addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); },

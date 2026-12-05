@@ -16,7 +16,6 @@ const WAIT_MS = 20000; // a frame that says nothing by then did not load, or is 
 let frame = null; // the promise of the frame, ready to draw; a frame that failed is made again by the next block
 const asked = new Map(); // a drawing asked of the frame, by its id -> what to do with the answer
 const drawings = new Map(); // the scheme and a source -> the promise of its SVG, so a thread drawn again draws no diagram again
-const shown = new Set(); // each drawing on the page, { figure, pre }, drawn again when the system turns light or dark
 // The system's scheme: Mermaid draws in its dark or default theme by it (diagram-frame.js), so a drawing is kept per scheme.
 const SCHEME = root.matchMedia?.('(prefers-color-scheme: dark)');
 const scheme = () => (SCHEME ? (SCHEME.matches ? 'dark' : 'light') : 'dark');
@@ -140,7 +139,6 @@ async function drawBlock(pre) {
   pre.replaceWith(figure);
   pre.hidden = true;
   figure.append(picture, pre, toggle);
-  shown.add({ figure, pre });
 }
 
 // Every diagram block in `node`, or `node` itself, that is not drawn or being drawn yet.
@@ -157,16 +155,18 @@ function watch(el) {
   draw(el);
 }
 
-// When the system turns light or dark, each drawing on the page is its code again and is drawn anew in that scheme;
-// one no longer on the page is forgotten.
+// When the system turns light or dark, each drawing on the page is its code again and is drawn anew in that scheme.
+// The drawings are looked up on the page then, so one gone with a thread drawn again is not kept anywhere.
 function redraw() {
-  for (const d of [...shown]) {
-    shown.delete(d);
-    if (!d.figure.isConnected) continue;
-    d.pre.hidden = false;
-    delete d.pre.dataset.diagram;
-    d.figure.replaceWith(d.pre);
-    draw(d.pre);
+  const body = root.document?.body;
+  if (!body) return;
+  for (const figure of body.querySelectorAll('.diagram')) {
+    const pre = figure.querySelector('pre.mermaid-src');
+    if (!pre) continue;
+    pre.hidden = false;
+    delete pre.dataset.diagram;
+    figure.replaceWith(pre);
+    draw(pre);
   }
 }
 SCHEME?.addEventListener?.('change', redraw);

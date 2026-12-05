@@ -72,3 +72,16 @@ test('web: Home is the page\'s start from 1001 px and the Chief below it; narrow
   assert.match(read('boot.js'), /if \(!isWide\(\) && state\.view === 'home'\) setView\('dashboard'\)/, 'a window made narrower leaves Home');
   assert.match(read('index.html'), /<section id="view-home" class="view page home hidden"><\/section>/);
 });
+
+test('web: Home is drawn as soon as it opens, before the Board is read: its Today and Needs you wait for no refresh', () => {
+  const view = cut('function show({ view: v, panel, via }, fresh = false) {', "$('#chat-row').classList.toggle('hidden'");
+  const drawn = view.indexOf("if (changed && v === 'home') renderHome();");
+  assert.ok(drawn > 0, 'showing Home draws it');
+  assert.ok(drawn > view.indexOf("#home-panel').forEach((el) => { el.dataset.sig = ''; })"), 'after the cards are marked to be drawn again');
+  // With the Board not read yet, Home still has its frame: the heading of Today, its tabs and its panel.
+  const { ctx, state } = page({ items: [{ key: 'a' }] });
+  state.dash = null;
+  assert.equal(ctx.homeBoardHTML(), '', 'the tiles come with the Board');
+  assert.match(home, /<h2 id="home-today">\$\{tr\('Today'\)\}<\/h2>/, 'Today is in the frame, so the list\'s Needs you row can scroll to it');
+});
+

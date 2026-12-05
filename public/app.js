@@ -1586,6 +1586,7 @@ function show({ view: v, panel, via }, fresh = false) {
   if (changed && (v === 'dashboard' || v === 'home')) loadDash();
   if (changed && v === 'setup') { delete $('#view-setup').dataset.ready; state.setup = null; }
   if (changed) { needsDone.clear(); needsOpen.clear(); $$('#view-needs, #home-panel').forEach((el) => { el.dataset.sig = ''; }); stayOnNeeds(); }
+  if (changed && v === 'home') renderHome(); // at once: its frame and Needs you wait for no Board refresh, which fills the tiles in
   if (changed && v === 'group') loadGroupChat(state.groupId); // what was said there while another view was open
   if (changed && from === 'dashboard') Motion.leave($('#view-dashboard'), 'm-board-out'); // towards its key
   $$('.view').forEach((el) => el.classList.toggle('hidden', el.id !== `view-${v}`));

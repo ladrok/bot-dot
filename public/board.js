@@ -754,12 +754,18 @@ function closeHomePick() {
   homePick = null;
 }
 // The new list saved, and drawn at once: the line, and the list here.
+// The tiles chosen for Home, drawn where they show at once: the narrow list's Board row, and Home's own tiles when it is
+// on screen (a drag or a tick there needs no Board reload), then the pick list hung from Home's heading again.
+function drawHomeTiles() {
+  renderContacts();
+  if (state.view === 'home') renderHome();
+  drawHomePick();
+}
 async function saveHome(home) {
   const before = state.dash.home;
   state.dash.home = home;
-  renderContacts();
-  drawHomePick();
-  try { await api('/dashboard/layout', { method: 'PUT', body: { home } }); } catch (e) { state.dash.home = before; renderContacts(); drawHomePick(); toast(e.message, true); }
+  drawHomeTiles();
+  try { await api('/dashboard/layout', { method: 'PUT', body: { home } }); } catch (e) { state.dash.home = before; drawHomeTiles(); toast(e.message, true); }
 }
 function toggleHome(id) {
   const on = homeRows().on;

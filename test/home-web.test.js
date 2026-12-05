@@ -85,3 +85,12 @@ test('web: Home is drawn as soon as it opens, before the Board is read: its Toda
   assert.match(home, /<h2 id="home-today">\$\{tr\('Today'\)\}<\/h2>/, 'Today is in the frame, so the list\'s Needs you row can scroll to it');
 });
 
+test('web: a tile ticked or moved in the pick list shows on Home at once, before the Board is read again', () => {
+  const board = read('board.js');
+  const save = board.slice(board.indexOf('async function saveHome(home) {'), board.indexOf('function toggleHome(id) {'));
+  assert.match(save, /state\.dash\.home = home;\n {2}drawHomeTiles\(\);/, 'drawn before the layout is saved');
+  assert.match(save, /state\.dash\.home = before; drawHomeTiles\(\);/, 'and drawn back when the save fails');
+  const draw = board.slice(board.indexOf('function drawHomeTiles() {'), board.indexOf('async function saveHome(home) {'));
+  assert.match(draw, /renderContacts\(\);\n {2}if \(state\.view === 'home'\) renderHome\(\);\n {2}drawHomePick\(\);/, 'Home when it is on screen, then the pick list on its new heading');
+});
+

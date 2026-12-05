@@ -1,11 +1,11 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!-- The dark window before Compose draws (#1854): light icons on the bars. -->
     <style name="Theme.BotDot" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/paper_bg</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
     </style>
     <color name="paper_bg">#000000</color>
 </resources>

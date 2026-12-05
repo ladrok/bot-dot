@@ -151,3 +151,37 @@ test("the owner picks a bot as the Project Manager: it talks to the teams from i
   assert.equal((await srv.api(`/bots/${boss.id}`, { method: 'DELETE' })).status, 200);
   assert.equal((await srv.api('/company')).data.company.lead, undefined);
 });
+
+test("a bot that manages two projects has its own count of botdot's writes in each (#1828)", async () => {
+  const boss = await makeBot(srv, { name: 'Dual', emoji: '🎛️', prompt: 'Runs two projects.' });
+  const made = await srv.api('/company', { method: 'POST', body: { start: 'A second project' } });
+  assert.equal(made.status, 201, JSON.stringify(made.data));
+  const second = made.data.id;
+  const at = (p, id) => `${p}?project=${encodeURIComponent(id)}`;
+  const t2 = (await srv.api(at('/company/teams', second), { method: 'POST', body: { name: 'Side', bots: [lead.id, writer.id], lead: lead.id } })).data.teams[0];
+  await waitFor(() => teamChat(t2.id), { what: "the second project's team chat" });
+  assert.equal((await srv.api(at('/company', projectId), { method: 'PATCH', body: { lead: boss.id } })).status, 200);
+  assert.equal((await srv.api(at('/company', second), { method: 'PATCH', body: { lead: boss.id } })).status, 200);
+  // A run botdot starts counts; one the owner starts does not. So the team's answer, a run botdot starts, writes.
+  reply(lead, 'Both are on track.');
+  srv.hold();
+  await srv.api(`/bots/${boss.id}/run`, { method: 'POST', body: { prompt: 'Keep both projects going.' } });
+  const own = await srv.nextRun((x) => x.self?.env && x.stdin.includes('Keep both projects going.'), "the Project Manager's run");
+  assert.equal((await self(srv, own.self.env.RUN_TOKEN, 'team-chat', { project: projectId, team: team.id, text: 'How is it going?' })).status, 201);
+  srv.release(own);
+  const turn = await srv.nextRun((x) => x.args.includes(`${lead.emoji} ${lead.name}`) && (x.stdin + x.system).includes('How is it going?'), "the lead's turn");
+  srv.release(turn);
+  const told = await srv.nextRun((x) => x.args.includes(`${boss.emoji} ${boss.name}`) && x.stdin.includes('<team-answer>'), "the Project Manager's run with the team's answer");
+  const write = (project, team, i) => self(srv, told.self.env.RUN_TOKEN, 'team-chat', { project, team, text: `Ping ${i}` });
+  const hops = require('../lib/project-manager').MAX_HOPS;
+  // The first project's allowance is used up: its next write is refused...
+  for (let i = 0; i < hops; i++) assert.equal((await write(projectId, team.id, i)).status, 201, `write ${i + 1} in the first project`);
+  const refused = await write(projectId, team.id, hops);
+  assert.equal(refused.status, 429);
+  assert.match(refused.data.error, /Tell the owner where it stands/);
+  // ...and the second project still has its whole one.
+  for (let i = 0; i < hops; i++) assert.equal((await write(second, t2.id, i)).status, 201, `write ${i + 1} in the second project`);
+  assert.equal((await write(second, t2.id, hops)).status, 429);
+  srv.unhold();
+  srv.release(told);
+});

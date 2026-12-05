@@ -415,8 +415,9 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
     /** "Allow all" or "Decline all" on the card of everything one run waits on (`ask-batches`): each ask answered as its own card would. */
     suspend fun answerAskBatch(id: String, yes: Boolean, ids: List<String>): BatchAnswered =
         BatchAnswered.of(send("POST", "/asks/batch/${enc(id)}", buildJsonObject { put("yes", yes); putJsonArray("ids") { ids.forEach { add(it) } } }))
+    /** The messages in every chat that match [q]; with [groups] the members' turns in the groups too (`groups` in `features`). */
+    suspend fun search(q: String, groups: Boolean = false): List<ChatHit> = json.decodeFromString(get(searchPath(q, groups)))
     /** Every bot's latest runs, newest first. */
-    suspend fun search(q: String): List<ChatHit> = json.decodeFromString(get("/search?q=${enc(q)}"))
     suspend fun recentRuns(limit: Int = 200): List<Run> = json.decodeFromString(get("/runs?limit=$limit"))
 
     /**
@@ -1228,6 +1229,9 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
         }
 
         fun enc(s: String): String = formEncode(s).replace("+", "%20")
+
+        /** The search of the messages in every chat; [groups] asks for the members' turns in the groups too (docs/api.md, `GET /api/search`). */
+        fun searchPath(q: String, groups: Boolean): String = "/search?q=${enc(q)}${if (groups) "&groups=1" else ""}"
 
         /** "my-vm.tail1234.ts.net" -> "https://my-vm.tail1234.ts.net"; null if it can't be an address. */
         fun normalize(input: String): String? {

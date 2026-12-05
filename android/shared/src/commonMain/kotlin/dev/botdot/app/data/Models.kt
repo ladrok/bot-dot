@@ -848,10 +848,13 @@ fun isReplayOf(id: String?, hello: String?): Boolean {
 @Serializable
 data class BotRef(val id: String = "", val name: String = "", val emoji: String = "🤖", val color: String? = null)
 
-/** A message the search box found: a bot's run (runId, bot, fromBot between bots) or a Chief reply (chatId, index). snippet marks matches with «…». */
+/**
+ * A message the search box found, or one a tap goes to: a bot's run (runId, bot, fromBot between bots), a member's turn
+ * in a group (runId, bot, group) or a Chief reply (chatId, index). snippet marks matches with «…».
+ */
 @Serializable
 data class ChatHit(
-    val runId: String? = null, val bot: BotRef? = null, val fromBot: BotRef? = null,
+    val runId: String? = null, val bot: BotRef? = null, val fromBot: BotRef? = null, val group: GroupRef? = null,
     val chatId: String? = null, val index: Int? = null, val title: String? = null,
     val at: String? = null, val snippet: String = "",
 )

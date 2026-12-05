@@ -34,6 +34,7 @@ import dev.botdot.app.data.FeedEvent
 import dev.botdot.app.data.ChiefName
 import dev.botdot.app.data.FigureDef
 import dev.botdot.app.data.GroupRef
+import dev.botdot.app.data.GroupJump
 import dev.botdot.app.data.groupKey
 import dev.botdot.app.data.groupOfChat
 import dev.botdot.app.data.ToolCard
@@ -242,7 +243,7 @@ class Notifier(
                 message(chat, Sender(d.str("botId"), asks?.title ?: name, d.str("botColor")), body, at, open = if (asks != null) chat else oneFile(d) ?: chat)
             }
             // A turn in a group ended. No reply in a group notifies: only one that asks the owner something
-            // (`notify: true`), under "<Bot> asks" in the group's name, and a tap opens the group.
+            // (`notify: true`), under "<Bot> asks" in the group's name, and a tap opens the group at that turn.
             "group_run_finished" -> {
                 val group = d.str("groupId").ifEmpty { return }
                 val chat = groupKey(group)
@@ -250,7 +251,7 @@ class Notifier(
                 val name = d.str("botName").ifBlank { tr("A bot") }
                 val asks = asksNotice(true, d.str("title"), name, d.str("result"), d["question"].textOrNull())
                 message(chat, Sender(d.str("botId"), asks?.title ?: tr("{name} asks", "name" to name), d.str("botColor")), asks?.body ?: runText(d.str("status"), d.str("result"), d.str("problem"), d.str("error"), ""), at,
-                    title = groupNameOf(group) ?: tr("A group"), open = chat)
+                    title = groupNameOf(group) ?: tr("A group"), open = GroupJump.target(group, d.str("id"))) // a tap opens the group at the turn that asks
             }
             // The group was read, in any app, or its question ended: its notification goes.
             "group_unread", "group_asks" -> groupSettled(ev)?.let { c -> cancelWhere { it == c } }

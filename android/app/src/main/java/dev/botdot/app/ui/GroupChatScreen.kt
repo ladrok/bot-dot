@@ -201,10 +201,12 @@ class GroupChatModel(private val app: BotDotApp, val groupId: String) : ViewMode
     fun leave() { newFirst = null }
 
     /** Waits for the chat, and brings in the reply the line is at: one from while the app was away, or one further back. */
-    suspend fun reachNew(): Boolean {
-        val id = newFirst ?: return false
+    suspend fun reachNew(): Boolean = newFirst?.let { reach(it) } ?: false
+
+    /** Waits for the chat, and brings in the reply of run [id]: one from while the app was away, or one further back. */
+    suspend fun reach(id: String): Boolean {
         snapshotFlow { loaded }.first { it }
-        load()
+        if (!held.has(id)) load()
         if (!held.has(id) && held.more) load(REACH)
         return held.has(id)
     }
@@ -433,9 +435,28 @@ fun GroupChatScreen(app: BotDotApp, groupId: String, onSettings: () -> Unit, onN
     // Who is next, of the one message the rule picks (Groups.next): its heads stand under the working lines.
     val namedHere by remember { derivedStateOf { newestNames(vm.rows.filterIsInstance<GroupItem.Reply>().map { it.run.id to it.run.cards.takeIf { _ -> it.run.status == "success" } }) } }
     val next by remember { derivedStateOf { Groups.next(vm.rows.filterIsInstance<GroupItem.Message>().map { it.message }, vm.working) } }
+    // From a search match, a question in Needs you or a tapped notification: go to that reply (older pages until it is
+    // there), open the fold it is in and mark it for a moment, as a tap on the question an answer quotes does.
+    var marked by remember { mutableStateOf<String?>(null) }
+    val jump = app.jump
+    LaunchedEffect(vm.loaded, jump) {
+        val j = jump?.takeIf { vm.loaded && it.group?.id == groupId } ?: return@LaunchedEffect
+        try {
+            val runId = j.runId ?: return@LaunchedEffect
+            if (!vm.reach(runId)) return@LaunchedEffect
+            Groups.folded(vm.rows)[runId]?.let { openFolds[it] = true }
+            val at = withTimeoutOrNull(1_000) { snapshotFlow { shown.indexOfFirst { (it as? GroupItem)?.id == runId } }.first { it >= 0 } } ?: return@LaunchedEffect
+            listState.scrollToItem(1 + at) // below it: what the chat ends with
+            marked = runId
+            delay(1400)
+            marked = null
+        } finally {
+            if (app.jump === j) app.jump = null
+        }
+    }
     // New replies: the "New" line above the first of them, and the report that reads the group in every app.
     NewReplies(app, chatKey, group?.unread ?: 0, arrive = { vm.arrive() }, leave = { vm.leave() }) {
-        if (!vm.reachNew()) return@NewReplies
+        if (app.jump != null || !vm.reachNew()) return@NewReplies // a message the chat goes to is where it opens
         listState.showFromTop {
             val i = shown.indexOfFirst { (it as? GroupItem)?.id == vm.newFirst }
             (1 + i).takeIf { i >= 0 && listState.layoutInfo.totalItemsCount == 1 + shown.size }
@@ -563,7 +584,7 @@ fun GroupChatScreen(app: BotDotApp, groupId: String, onSettings: () -> Unit, onN
                                 // Its first turns went, and it still waits for a busy member: for whom.
                                 waitsLine(x.message, bots).let { if (it.isNotEmpty()) Text(it, color = p.faint, fontSize = Type.s12, modifier = Modifier.padding(top = Space.s4, end = Space.s8)) }
                             }
-                            is GroupItem.Reply -> Column(Modifier.arrives(arrivals, x.id), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
+                            is GroupItem.Reply -> Column(Modifier.arrives(arrivals, x.id).background(markedFill(marked == x.id), Radius.small), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
                                 val bot = bots.firstOrNull { it.id == x.run.botId }
                                 if (x.id == vm.newFirst) NewLine(memberColor(bots, x.run.botId, x.run.botColor))
                                 // The answer buttons of the group's open question stand under the reply that asked: an
@@ -581,6 +602,11 @@ fun GroupChatScreen(app: BotDotApp, groupId: String, onSettings: () -> Unit, onN
         }
     }
 }
+
+/** The fill of a reply the chat went to: it shows for a moment, then fades ([RunBlock] has the same for a bot's). */
+@Composable
+private fun markedFill(on: Boolean): androidx.compose.ui.graphics.Color =
+    androidx.compose.animation.animateColorAsState(if (on) LocalPaper.current.sunk else androidx.compose.ui.graphics.Color.Transparent, label = "marked").value
 
 /**
  * The row a team's answer folds its members' replies under (ADR 201): their small heads and names, and how many; a

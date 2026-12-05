@@ -71,6 +71,7 @@ import dev.botdot.app.data.BrowserSignIn
 import dev.botdot.app.data.Handoff
 import dev.botdot.app.data.ProjectChats
 import dev.botdot.app.data.UploadedFiles
+import dev.botdot.app.data.GroupJump
 import dev.botdot.app.data.groupKey
 import dev.botdot.app.data.groupOfChat
 import dev.botdot.app.data.tr
@@ -169,8 +170,12 @@ class MainActivity : ComponentActivity() {
                     if (t.startsWith("bot:") || t.startsWith("chief:") || t.startsWith("group:") || t.startsWith("room:") || t == "needs") panelOff.value()
                     when {
                         t.startsWith("bot:") -> nav.navigate("bot/${t.removePrefix("bot:")}") { launchSingleTop = true }
-                        // A card or a question asked in a group: its notification opens the group.
-                        t.startsWith("group:") -> nav.navigate("group/${t.removePrefix("group:")}") { launchSingleTop = true }
+                        // A card or a question asked in a group: its notification opens the group, at the turn that asks
+                        // (as a search hit does, GroupChatScreen).
+                        t.startsWith("group:") -> GroupJump.parse(t)?.let { to ->
+                            app.jump = to.hit()
+                            nav.navigate("group/${to.groupId}") { launchSingleTop = true }
+                        }
                         t.startsWith("chief:") -> nav.navigate("chief/${t.removePrefix("chief:").ifBlank { "latest" }}") { launchSingleTop = true }
                         t == "needs" -> nav.navigate("needs") { launchSingleTop = true }
                         // A new message in a shared room (room_notice): its notification opens the room.
@@ -398,7 +403,7 @@ class MainActivity : ComponentActivity() {
                         },
                         onNew = { open("chief/new") },
                         onDashboard = { open("dashboard") },
-                        onHit = { h -> app.jump = h; if (h.chatId != null) open("chief/${h.chatId}") else h.bot?.let { open("bot/${it.id}") } },
+                        onHit = { h -> app.jump = h; if (h.chatId != null) open("chief/${h.chatId}") else if (h.group != null) open("group/${h.group?.id}") else h.bot?.let { open("bot/${it.id}") } },
                         onNeedsYou = { open("needs") },
                         onOpen = { open(it) },
                         // Beside the chat the list's width says what a row shows.

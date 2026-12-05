@@ -1,4 +1,6 @@
 # Web/server and Android checks. Publishing workflows call this first, so a failed check blocks publication.
+# A push to main runs them too, on what that push changed, as its pull request did: main shows its own check
+# (docs/decisions/2026-12-05-tests-run-on-a-push-to-main-like-a-pull-request.md).
 #
 # Where they run: every job on GitHub's own throwaway machines, whoever opened the pull request (#528). The
 # repository is public, so a fork's pull request may change this file: test/workflows.test.js fails when any
@@ -7,6 +9,8 @@ name: Tests
 
 on:
   pull_request:
+  push:
+    branches: [main]
   workflow_call:
     # Which parts to test: both by default.
     inputs:
@@ -44,7 +48,8 @@ jobs:
       installer: ${{ steps.which.outputs.installer }}
     steps:
       # A pull request's checkout is its merge commit: the first parent is the base, so the diff is the change.
-      - if: github.event_name == 'pull_request'
+      # A push to main checks out the pushed commit: its first parent is main before it, so the same diff holds.
+      - if: github.event_name == 'pull_request' || github.event_name == 'push'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
@@ -75,7 +80,7 @@ jobs:
           ^(README|docs/install-linux)\.md$
           ^tests/integration/(install-real\..*|test-install\.js|install-prereqs\..*)$
           ^\.github/workflows/(tests|install|images)\.yml$'
-          if [ "$EVENT" = pull_request ]; then
+          if [ "$EVENT" = pull_request ] || [ "$EVENT" = push ]; then
             FILES="$(git diff --name-only HEAD^1 HEAD)"
             printf '%s\n' "$FILES"
             SERVER=false ANDROID=false PHONES=false INSTALLER=false

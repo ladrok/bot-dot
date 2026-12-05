@@ -548,3 +548,11 @@ test('web: Home shows a project\'s team bots and its team chat with no filter; N
   assert.equal((html.match(/kp-proj/g) || []).length, 1, 'none on an ask of a Home bot');
 });
 
+test('web: the list is drawn again for Needs you only when the count its row shows changes, counted batched on both sides', () => {
+  const list = read('list.js');
+  const draw = list.slice(list.indexOf('function drawKeypadNeeds('), list.indexOf('function wireNeedRows('));
+  assert.match(draw, /\|\| needsWaiting\(\) !== drawnNeeds\) \{ keysWaiting = waiting; renderContacts\(\); \}/, 'a run waiting on three asks is one card: no redraw on every refresh');
+  assert.doesNotMatch(draw, /waits\.length !== drawnNeeds/);
+  assert.match(list, /drawnNeeds = needsWaiting\(\);/, 'the row\'s count is the same function');
+});
+

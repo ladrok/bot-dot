@@ -408,7 +408,7 @@ function drawKeypadNeeds(items, open, waits = items, see = open) {
   }
   const waiting = needsBots(waits);
   const teams = teamKeysFrom(waits);
-  if ([...waiting].join() !== [...keysWaiting].join() || !sameSet(teams, groupKeysWaiting) || waits.length !== drawnNeeds) { keysWaiting = waiting; renderContacts(); }
+  if ([...waiting].join() !== [...keysWaiting].join() || !sameSet(teams, groupKeysWaiting) || needsWaiting() !== drawnNeeds) { keysWaiting = waiting; renderContacts(); } // the row's count, batched as it is drawn
 }
 // A Needs you row's buttons (drawKeypadNeeds, and a project's own Needs you in company-home.js): No and Allow
 // answer it, Review opens it, its words show it (`see`), "+N more" opens the Needs you page.

@@ -185,3 +185,72 @@ test("a bot that manages two projects has its own count of botdot's writes in ea
   srv.unhold();
   srv.release(told);
 });
+
+test("the owner writing to the bot starts its count again in every project, not only the one its run writes to (#1828)", async () => {
+  const boss = await makeBot(srv, { name: 'Owned', emoji: '🪑', prompt: 'Runs two projects.' });
+  const made = await srv.api('/company', { method: 'POST', body: { start: 'A third project' } });
+  assert.equal(made.status, 201, JSON.stringify(made.data));
+  const other = made.data.id;
+  const at = (p, id) => `${p}?project=${encodeURIComponent(id)}`;
+  const t3 = (await srv.api(at('/company/teams', other), { method: 'POST', body: { name: 'Third', bots: [lead.id, writer.id], lead: lead.id } })).data.teams[0];
+  await waitFor(() => teamChat(t3.id), { what: "the third project's team chat" });
+  assert.equal((await srv.api(at('/company', projectId), { method: 'PATCH', body: { lead: boss.id } })).status, 200);
+  assert.equal((await srv.api(at('/company', other), { method: 'PATCH', body: { lead: boss.id } })).status, 200);
+  const hops = require('../lib/project-manager').MAX_HOPS;
+  // Lets every run that is held go, until nothing has run or waited for two seconds: a turn's end may start the next
+  // one (a team's answer comes back as a run).
+  const idle = async () => {
+    let since = Date.now();
+    await waitFor(async () => {
+      for (const x of srv.runs()) srv.release(x);
+      if (((await srv.api('/runs')).data || []).some((r) => ['running', 'queued'].includes(r.status))) since = Date.now();
+      return Date.now() - since > 2000;
+    }, { timeout: 40_000, what: 'the queued turns to end' });
+  };
+  srv.unhold();
+  await idle(); // the earlier test's queued turns
+  const ownRun = async (prompt) => {
+    srv.hold();
+    await srv.api(`/bots/${boss.id}/run`, { method: 'POST', body: { prompt } });
+    return srv.nextRun((x) => x.self?.env && x.stdin.includes(prompt), "the Project Manager's run");
+  };
+  const told = (answer, what) => srv.nextRun((x) => x.args.includes(`${boss.emoji} ${boss.name}`) && x.stdin.includes('<team-answer>') && x.stdin.includes(answer), what);
+  const write = (run, project, team, text) => self(srv, run.self.env.RUN_TOKEN, 'team-chat', { project, team, text });
+  reply(lead, 'Noted once.');
+  // The owner starts a run; its write brings the team's answer back as a run botdot starts. That run uses up the second project's allowance.
+  const own = await ownRun('Keep both going.');
+  assert.equal((await write(own, projectId, team.id, 'Status?')).status, 201);
+  srv.release(own);
+  srv.release(await srv.nextRun((x) => x.args.includes(`${lead.emoji} ${lead.name}`) && (x.stdin + x.system).includes('Status?'), "the lead's turn"));
+  const first = await told('Noted once.', "the Project Manager's run with the team's answer");
+  for (let i = 0; i < hops; i++) assert.equal((await write(first, other, t3.id, `Ping ${i}`)).status, 201);
+  assert.equal((await write(first, other, t3.id, 'One more')).status, 429, 'the third project is used up');
+  srv.release(first);
+  srv.unhold();
+  await idle();
+  // The owner writes to the bot again and its run writes in the FIRST project: that must start the third project's count too.
+  reply(lead, 'Noted twice.');
+  const own2 = await ownRun('Back again.');
+  assert.equal((await write(own2, projectId, team.id, 'Status again?')).status, 201);
+  srv.release(own2);
+  srv.release(await srv.nextRun((x) => x.args.includes(`${lead.emoji} ${lead.name}`) && (x.stdin + x.system).includes('Status again?'), "the lead's turn"));
+  const second = await told('Noted twice.', "the Project Manager's run with the next answer");
+  assert.equal((await write(second, other, t3.id, 'After the owner wrote')).status, 201, 'no 429 right after the owner wrote');
+  srv.unhold();
+  srv.release(second);
+});
+
+test("a Chief chat has one count across the projects it writes to (#1828, ADR 217)", async () => {
+  const made = await srv.api('/company', { method: 'POST', body: { start: 'A fourth project' } });
+  assert.equal(made.status, 201, JSON.stringify(made.data));
+  const at = (p, id) => `${p}?project=${encodeURIComponent(id)}`;
+  const t4 = (await srv.api(at('/company/teams', made.data.id), { method: 'POST', body: { name: 'Fourth', bots: [lead.id, writer.id], lead: lead.id } })).data.teams[0];
+  await waitFor(() => teamChat(t4.id), { what: "the fourth project's team chat" });
+  const hops = require('../lib/project-manager').MAX_HOPS;
+  // A project's own Chief chat no turn of the owner's stands in: botdot's turns there write alternately in two projects.
+  const chat = (await srv.api(at('/company/chief-chat', made.data.id), { method: 'POST' })).data.chatId;
+  const chief = (id, i) => srv.asChief(`/company/teams/${id}/message`, { method: 'POST', headers: { 'X-Chief-Chat': chat }, body: { text: `Chief ping ${i}` } });
+  const results = [];
+  for (let i = 0; i < hops + 1; i++) results.push((await chief(i % 2 ? t4.id : team.id, i)).status);
+  assert.deepEqual(results, [...Array(hops).fill(201), 429], 'three writes in all, not three in each project');
+});

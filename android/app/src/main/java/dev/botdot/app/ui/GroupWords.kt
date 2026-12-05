@@ -65,6 +65,12 @@ internal fun waitsLine(m: GroupMessage, bots: List<Bot>): String {
     return if (names.isEmpty()) "" else if (names.size > 1) tr("Waits until {names} are free", "names" to namesList(names)) else tr("Waits until {names} is free", "names" to namesList(names))
 }
 
+/** Under an owner's message nobody answered: who had nothing to add, in one faint line. "" when it was answered. */
+internal fun silentLine(m: GroupMessage, bots: List<Bot>): String {
+    val names = m.silent.map { memberName(bots, it) }
+    return if (names.isEmpty()) "" else trn(names.size, "{names} had nothing to add", "{names} had nothing to add", "names" to namesList(names))
+}
+
 /** Under a message that waits while Claude is signed out: no turn is given until the sign-in. */
 internal val WAITS_FOR_SIGN_IN: String get() = tr("Waits until Claude is signed in")
 

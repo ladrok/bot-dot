@@ -139,6 +139,19 @@ test('a message without a mention goes to the member the router picked; the deci
   assert.deepEqual(message.to, [tester.id]);
 });
 
+test('while the router is deciding nobody is next, and once it has picked only the picked are', async () => {
+  const { bots: [infra, tester, boss], group } = await team(srv);
+  setRoute(srv, { 'route.txt': '{"members":[2]}', 'route-ms.txt': '1000' });
+  const sent = (await send(srv, group, { text: 'Run the regression suite on staging.' })).data;
+  assert.deepEqual([sent.next, sent.to.length], [[], 3], 'every member is still in it, and none is next');
+  const message = (c) => c.items.find((x) => x.id === sent.id);
+  assert.deepEqual(message(await chatOf(srv, group)).next, []);
+  await waitFor(async () => (kept(srv, group).find((x) => x.id === sent.id)?.routing ? null : true), { what: 'the router to answer' });
+  await settled(srv, group, sent.id);
+  assert.deepEqual([ranOf(srv, infra).length, ranOf(srv, tester).length, ranOf(srv, boss).length], [0, 1, 0]);
+  setRoute(srv, {});
+});
+
 test('a picked member still hands the work on to one the router left out', async () => {
   const { bots: [infra, tester, boss], group } = await team(srv);
   setRoute(srv, { 'route.txt': '{"members":[1]}' });

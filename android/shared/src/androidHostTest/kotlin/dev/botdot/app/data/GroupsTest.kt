@@ -162,6 +162,13 @@ class GroupsTest {
         assertSame("an event of a group that a later app would know", had, Groups.on(had, event("group_renamed", """{"groupId":"g1"}""")))
     }
 
+    @Test fun aMessageNobodyAnsweredKeepsWhoPassed() {
+        val silent = GroupMessage.of(Json.parseToJsonElement("""{"id":"m1","text":"Is the sky blue?","at":"2026-10-08T09:00:00Z","to":["writer","coder"],"waitsFor":[],"next":[],"canTakeBack":false,"silent":["coder","writer"]}"""))
+        assertEquals(listOf("coder", "writer"), silent?.silent)
+        val answered = GroupMessage.of(Json.parseToJsonElement("""{"id":"m2","text":"And the sea?","at":"2026-10-08T09:00:00Z","to":["coder"],"waitsFor":[],"next":[],"canTakeBack":false}"""))
+        assertEquals("an answered message has none", emptyList<String>(), answered?.silent)
+    }
+
     @Test fun aGroupsChatIsItsMessagesAndItsRepliesEachWithItsBot() {
         val page = GroupChatPage.of("""{"items":[
             {"type":"message","id":"m1","text":"The settings page needs a dark mode switch.","at":"2026-10-08T09:00:00Z","to":["writer","coder"],"waitsFor":[],"next":[],"canTakeBack":false},

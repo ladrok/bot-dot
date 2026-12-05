@@ -636,5 +636,8 @@
   "Only what is in this file loads": "このファイル内の内容だけを読み込みます",
   "The files beside it load, nothing from the internet": "隣のファイルは読み込まれ、インターネットからは何も読み込まれません",
   "This no longer waits for your OK.": "これはもう承認を待っていません。",
-  "Saving replaces the secret of {name}, which {bot} already uses. Its bots and its name stay.": "保存すると、{bot}がすでに使っている{name}の保存済みの値が置き換えられます。使えるボットと名前はそのままです。"
+  "Saving replaces the secret of {name}, which {bot} already uses. Its bots and its name stay.": "保存すると、{bot}がすでに使っている{name}の保存済みの値が置き換えられます。使えるボットと名前はそのままです。",
+  "{names} had nothing to add": {
+    "other": "{names}は特に付け加えることがありませんでした"
+  }
 }

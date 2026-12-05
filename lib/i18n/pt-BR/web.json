@@ -1983,5 +1983,10 @@
   "Download it to see everything.": "Baixe para ver tudo.",
   "Open {name} · {size}": "Abrir {name} · {size}",
   "{n} changes, newest first. Tap a title for more.": "{n} mudanças, das mais novas para as mais antigas. Toque num título para ver mais.",
-  "Saving replaces the secret of {name}, which {bot} already uses. Its bots and its name stay.": "Salvar substitui o valor salvo de {name}, que {bot} já usa. Os bots dele e o nome continuam os mesmos."
+  "Saving replaces the secret of {name}, which {bot} already uses. Its bots and its name stay.": "Salvar substitui o valor salvo de {name}, que {bot} já usa. Os bots dele e o nome continuam os mesmos.",
+  "{names} had nothing to add": {
+    "one": "{names} não tinha nada a acrescentar",
+    "many": "{names} não tinham nada a acrescentar",
+    "other": "{names} não tinham nada a acrescentar"
+  }
 }

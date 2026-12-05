@@ -611,5 +611,9 @@
   "Only what is in this file loads": "Yalnızca bu dosyadakiler yüklenir",
   "The files beside it load, nothing from the internet": "Yanındaki dosyalar yüklenir, internetten hiçbir şey yüklenmez",
   "This no longer waits for your OK.": "Bu artık onayını beklemiyor.",
-  "Saving replaces the secret of {name}, which {bot} already uses. Its bots and its name stay.": "Kaydedince {name} kaydının değeri değişir; {bot} bunu zaten kullanıyor. Botları ve adı aynı kalır."
+  "Saving replaces the secret of {name}, which {bot} already uses. Its bots and its name stay.": "Kaydedince {name} kaydının değeri değişir; {bot} bunu zaten kullanıyor. Botları ve adı aynı kalır.",
+  "{names} had nothing to add": {
+    "one": "{names} ekleyecek bir şey bulmadı",
+    "other": "{names} ekleyecek bir şey bulmadı"
+  }
 }

@@ -1983,5 +1983,10 @@
   "Download it to see everything.": "Скачайте, чтобы увидеть всё.",
   "Open {name} · {size}": "Открыть {name} · {size}",
   "{n} changes, newest first. Tap a title for more.": "Изменений: {n}, сначала новые. Нажмите на заголовок, чтобы узнать больше.",
-  "Saving replaces the secret of {name}, which {bot} already uses. Its bots and its name stay.": "При сохранении заменится сохранённое значение «{name}», которое {bot} уже использует. Боты и название останутся прежними."
+  "Saving replaces the secret of {name}, which {bot} already uses. Its bots and its name stay.": "При сохранении заменится сохранённое значение «{name}», которое {bot} уже использует. Боты и название останутся прежними.",
+  "{names} had nothing to add": {
+    "one": "Нечего добавить: {names}",
+    "few": "Нечего добавить: {names}",
+    "many": "Нечего добавить: {names}"
+  }
 }

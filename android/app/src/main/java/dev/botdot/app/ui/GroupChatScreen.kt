@@ -561,7 +561,8 @@ fun GroupChatScreen(app: BotDotApp, groupId: String, onSettings: () -> Unit, onN
                                 }
                                 if (x.message.byChief) ManagerMessage(x.message, bots.firstOrNull { it.id == x.message.asBot }) else MyBubble(x.message.text, x.message.attachments)
                                 // Its first turns went, and it still waits for a busy member: for whom.
-                                waitsLine(x.message, bots).let { if (it.isNotEmpty()) Text(it, color = p.faint, fontSize = Type.s12, modifier = Modifier.padding(top = Space.s4, end = Space.s8)) }
+                                // Or it ended with no reply at all: who had nothing to add. It notifies nobody and is no reply.
+                                waitsLine(x.message, bots).ifEmpty { silentLine(x.message, bots) }.let { if (it.isNotEmpty()) Text(it, color = p.faint, fontSize = Type.s12, modifier = Modifier.padding(top = Space.s4, end = Space.s8)) }
                             }
                             is GroupItem.Reply -> Column(Modifier.arrives(arrivals, x.id), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
                                 val bot = bots.firstOrNull { it.id == x.run.botId }

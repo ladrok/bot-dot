@@ -1931,5 +1931,9 @@
   "Download it to see everything.": "Download het om alles te zien.",
   "Open {name} · {size}": "{name} openen · {size}",
   "{n} changes, newest first. Tap a title for more.": "{n} wijzigingen, nieuwste eerst. Tik op een titel voor meer.",
-  "Saving replaces the secret of {name}, which {bot} already uses. Its bots and its name stay.": "Opslaan vervangt de opgeslagen waarde van {name}, die {bot} al gebruikt. De bots en de naam blijven hetzelfde."
+  "Saving replaces the secret of {name}, which {bot} already uses. Its bots and its name stay.": "Opslaan vervangt de opgeslagen waarde van {name}, die {bot} al gebruikt. De bots en de naam blijven hetzelfde.",
+  "{names} had nothing to add": {
+    "one": "{names} had niets toe te voegen",
+    "other": "{names} hadden niets toe te voegen"
+  }
 }

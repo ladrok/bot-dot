@@ -75,7 +75,7 @@ class ListPanelUiTest {
      * what a dragged row sends, [needs] how many cards wait, [asked] counts a press of the Needs you row.
      */
     @Composable
-    private fun Wide(relay: KeyRelay = KeyRelay(), width: Int = 1280, list: List<Keypad.Page> = pages, onMove: (Keypad.Key, ListLayout.Place) -> Unit = { _, _ -> }, needs: Int = 2, asked: () -> Unit = {}, lookOf: (Keypad.Key) -> KeyLook = ::look) {
+    private fun Wide(relay: KeyRelay = KeyRelay(), width: Int = 1280, list: List<Keypad.Page> = pages, onMove: suspend (Keypad.Key, ListLayout.Place) -> Unit = { _, _ -> }, needs: Int = 2, asked: () -> Unit = {}, lookOf: (Keypad.Key) -> KeyLook = ::look) {
         val nav = rememberNavController()
         val entry by nav.currentBackStackEntryAsState()
         val route = entry?.destination?.route
@@ -314,6 +314,13 @@ class ListPanelUiTest {
         assertEquals("a row of another page: its place there", 1, moves.size)
         assertTrue(moves.last().startsWith("reviewer {\"group\":\"Home\""))
         rule.onNodeWithText("The Home page").assertIsDisplayed() // and no chat was opened
+    }
+
+    @Test fun aRowWhoseSaveChangedNothingGoesBackWhereItWas() {
+        rule.setContent { Wide(onMove = { _, _ -> }) } // the save failed: the same pages again
+        val before = rule.onNodeWithText("Reviewer").fetchSemanticsNode().boundsInRoot
+        drag("Reviewer", onto = "Cook")
+        assertEquals(before, rule.onNodeWithText("Reviewer").fetchSemanticsNode().boundsInRoot)
     }
 
     // Where a dragged row landed is a pure rule: the page it stands under and its place there.

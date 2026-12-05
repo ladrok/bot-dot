@@ -33,6 +33,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.Alignment
@@ -216,14 +219,14 @@ internal const val CHIEF_ROW = "chief"
 /**
  * The list under the top group: [pages] ([Keypad.pages]) as headed groups of [PanelRow]s, the Pinned page first and
  * without a heading, a category's heading folding it (#171). Press and hold a row, then drag it to another place or
- * page: where it lands is [Keypad.move], saved by [onMove] as a key of the old keypad was; nothing is called when it
+ * page: where it lands is [Keypad.move], saved by [onMove] (it returns once the list is read again, and the row then stands where the list puts it); nothing is called when it
  * would stay where it is. [lead]: the rows above the pages (the Board, the Chief, Needs you). [digits]: the digit of a
  * row, shown while a hardware keyboard is attached. [active]: the row whose chat is in the main panel.
  */
 @Composable
 internal fun PanelList(
     pages: List<Keypad.Page>, active: String?, look: (Keypad.Key) -> KeyLook, folded: Set<String>, onFold: (Keypad.Page) -> Unit,
-    onKey: (Keypad.Key) -> Unit, onMove: (Keypad.Key, ListLayout.Place) -> Unit, modifier: Modifier = Modifier, digitsShown: Boolean = false,
+    onKey: (Keypad.Key) -> Unit, onMove: suspend (Keypad.Key, ListLayout.Place) -> Unit, modifier: Modifier = Modifier, digitsShown: Boolean = false,
     lead: LazyListScope.() -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
@@ -232,6 +235,8 @@ internal fun PanelList(
     // The rows as they stand: each page's marker, then its keys (none while it is folded). While a row is dragged, this is the order you see.
     val flat = remember(pages, folded) { pages.flatMapIndexed { i, page -> listOf("$PAGE$i") + (if (Keypad.isFolded(page, folded)) emptyList() else page.keys.map { it.id }) } }
     val order = remember(flat) { mutableStateListOf<String>().apply { addAll(flat) } }
+    val scope = rememberCoroutineScope()
+    val rows by rememberUpdatedState(flat)
     var dragging by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
     val reorder = rememberReorderableLazyListState(listState) { from, to ->
@@ -248,7 +253,8 @@ internal fun PanelList(
         haptic.performHapticFeedback(HapticFeedbackType.GestureEnd)
         val place = landing(order, id, pages, folded)
         if (place == null) { order.clear(); order.addAll(flat); return } // it stays where it was
-        onMove(keyById.getValue(id), place)
+        // Saved, or not: the rows stand as the list says then (a save that failed leaves the same pages, so the row goes back).
+        scope.launch { onMove(keyById.getValue(id), place); order.clear(); order.addAll(rows) }
     }
     LazyColumn(modifier.fillMaxSize().testTag(PANEL_LIST), state = listState, contentPadding = WindowInsets.navigationBars.asPaddingValues()) {
         lead()

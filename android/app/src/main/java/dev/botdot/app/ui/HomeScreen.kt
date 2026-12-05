@@ -273,15 +273,14 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
     }
     // Saves the row [id]'s new place ([ListLayout.change]): where the list's drag let it go, or the list's pages' (#499).
     // The list is read again after it, saved or not.
-    fun save(id: String, change: JsonObject) {
+    suspend fun saved(id: String, change: JsonObject) {
         val group = groupById[id]
-        scope.launch {
-            runCatching { if (group != null) api?.updateGroup(group.id, change) else api?.updateBot(id, change) }
-                .onFailure { android.widget.Toast.makeText(context, it.message ?: tr("Couldn't save"), android.widget.Toast.LENGTH_LONG).show() }
-            load()
-            syncLayout() // didn't save: back where it was (the same list again changes nothing by itself)
-        }
+        runCatching { if (group != null) api?.updateGroup(group.id, change) else api?.updateBot(id, change) }
+            .onFailure { android.widget.Toast.makeText(context, it.message ?: tr("Couldn't save"), android.widget.Toast.LENGTH_LONG).show() }
+        load()
+        syncLayout() // didn't save: back where it was (the same list again changes nothing by itself)
     }
+    fun save(id: String, change: JsonObject) { scope.launch { saved(id, change) } }
     // Let go: save where the row ended up: its place among the pinned ones, or its category and place there. A bot's
     // place is counted among the bots and a group's among the groups (ListLayout.dropped).
     fun dropped() {
@@ -471,7 +470,7 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
         ) {
             PanelList(pages, active, ::look, folded, onFold = foldPage, onKey = openKey, digitsShown = keyboard,
                 // A row dragged to another place or page: saved as the list's drag saves a row.
-                onMove = { k, place -> save(k.id, ListLayout.change(place, group = k is Keypad.Key.OfGroup, pinned = k.pinned)) },
+                onMove = { k, place -> saved(k.id, ListLayout.change(place, group = k is Keypad.Key.OfGroup, pinned = k.pinned)) },
             ) {
                 if (error != null) item(key = "error") { Text(error!!, color = p.err, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(Space.s16)) }
                 if (dev.botdot.app.data.AppUpdate.newer(server) != null) item(key = "update") {

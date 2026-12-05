@@ -22,6 +22,8 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
@@ -68,6 +70,10 @@ data class Paper(
     val raise: Color, val raise2: Color, val fill: Color, val hi: Color,
     /** The soft shell (#1854), from the web page's tokens: the outermost surface the window floats on, a count's chip, the words in the dot's colour and in the mention blue, a step under [text], and the marks that are no words. */
     val canvas: Color, val chip: Color, val dotText: Color, val mentionText: Color, val text2: Color, val dim: Color,
+    /** The rail is a dark block in both themes (#1858): [rail] is its ground, [rail2] what the space on screen stands on, [railText] its words and icons. */
+    val rail: Color, val rail2: Color, val railText: Color,
+    /** How dark a sunken thing's top edge is, as the web page's `--sink` (a count's chip, a field). */
+    val sink: Float,
     /** The shadow scale (--sh-sm, --sh-md, --sh-lg): `sm` for rows and buttons, `md` for raised rows, tiles and the message box, `lg` for the window, the rail, a menu and a dialog. */
     val sh: ShadowScale,
     /** Whether this is the dark paper: what a bot's deep tone, the system bars and Material's colour scheme follow. */
@@ -91,6 +97,7 @@ val LightPaper = Paper(
     dot = Color(0xFFD85A30), mention = Color(0xFF378ADD), warnLine = Color(0xFFEF9F27),
     raise = Color(0xFFCDCDCF), raise2 = Color(0xFFE2E2E4), fill = Color(0xFFC2C2C4), hi = Color(0xA6FFFFFF),
     canvas = Color(0xFFB4B4B6), chip = Color(0xFFC9C9CB), dotText = Color(0xFF8A3616), mentionText = Color(0xFF15508A), text2 = Color(0xFF2A2A2D), dim = Color(0xFF6E6E72),
+    rail = Color(0xFF262628), rail2 = Color(0xFF454548), railText = Color(0xFFECECEE), sink = 0.10f,
     sh = ShadowScale(Shadow(1.dp, 2.dp, 0.08f), Shadow(8.dp, 20.dp, 0.10f), Shadow(30.dp, 80.dp, 0.22f)),
     dark = false,
 )
@@ -104,6 +111,7 @@ val DarkPaper = Paper(
     dot = Color(0xFFD85A30), mention = Color(0xFF378ADD), warnLine = Color(0xFFEF9F27),
     raise = Color(0xFF0F0F0F), raise2 = Color(0xFF171717), fill = Color(0xFF232323), hi = Color(0x0FFFFFFF),
     canvas = Color(0xFF050505), chip = Color(0xFF29292B), dotText = Color(0xFFEC7A52), mentionText = Color(0xFF7CC0FF), text2 = Color(0xFFD0D0D0), dim = Color(0xFF5F5F5F),
+    rail = Color(0xFF000000), rail2 = Color(0xFF2A2A2C), railText = Color(0xFFECECEE), sink = 0.6f,
     sh = ShadowScale(Shadow(0.dp, 0.dp, 0f), Shadow(8.dp, 24.dp, 0.5f), Shadow(30.dp, 80.dp, 0.7f)),
     dark = true,
 )
@@ -214,6 +222,51 @@ fun Modifier.raised(shape: Shape, color: Color? = null): Modifier = composed {
         clipPath(Path().apply { addOutline(outline) }) { drawRect(p.hi, size = Size(size.width, 1.dp.toPx())) }
     }
 }
+
+/**
+ * A level of the shadow scale ([Paper.sh]) under [shape] (#1858). Android has no blur radius to set: the shadow is the
+ * platform's own, its depth taken from the level's blur (a quarter of it, so `sm` is a hairline, `md` lifts a row and
+ * `lg` a window) and its black from the level's opacity. A level with no opacity (dark's `sm`) draws nothing.
+ */
+fun Modifier.shadowed(level: Shadow, shape: Shape): Modifier =
+    if (level.alpha <= 0f) this
+    else shadow(level.blur / 4, shape, clip = false, ambientColor = Color.Black.copy(alpha = level.alpha), spotColor = Color.Black.copy(alpha = level.alpha))
+
+/** The selected row (#1858): a [raised] surface under the `md` shadow, as the web page's `[aria-current]` row. */
+fun Modifier.lifted(shape: Shape, color: Color? = null): Modifier = composed { shadowed(LocalPaper.current.sh.md, shape).raised(shape, color) }
+
+/**
+ * A sunken surface (#1858), as the web page's `--sink`: [color] (a count's chip, a field's sunk grey) in [shape], with a
+ * soft dark line along its top edge, as if lit from above. A field or a count that is typed into or read, not pressed.
+ */
+fun Modifier.sunken(shape: Shape, color: Color? = null): Modifier = composed {
+    val p = LocalPaper.current
+    val fill = color ?: p.sunk
+    clip(shape).drawBehind {
+        val outline = shape.createOutline(size, layoutDirection, this)
+        drawOutline(outline, fill)
+        val depth = 3.dp.toPx()
+        clipPath(Path().apply { addOutline(outline) }) {
+            drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = p.sink), Color.Transparent), endY = depth), size = Size(size.width, depth))
+        }
+    }
+}
+
+/**
+ * The paper of the rail (#1858), a dark block in both themes: its words and icons are [Paper.railText], the space on
+ * screen stands on [Paper.rail2], and a count's chip keeps its own colours. Whatever the rail
+ * draws with [LocalPaper] (the logo, an icon) reads on it.
+ */
+fun Paper.onRail(): Paper = copy(
+    text = railText, muted = railText, faint = railText,
+    sunk = rail2, line = rail2, line2 = rail2, raise = rail, raise2 = rail2, fill = rail2, bg = rail, panel = rail, hi = railText.copy(alpha = 0.08f), dark = true,
+)
+
+/**
+ * The surface the list stands on when the window is one rounded surface (#1858): the window's own, [Paper.panel]. Null
+ * where the list stands on the page's [Paper.bg] (a phone, which has no window around it).
+ */
+val LocalGround = staticCompositionLocalOf<Color?> { null }
 
 /** A secondary button (#723): filled, not ringed. The same parameters as Material's OutlinedButton, whose place it takes. */
 @Composable

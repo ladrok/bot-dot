@@ -48,6 +48,9 @@
   --raise-2: #e2e2e4;
   --fill: #c2c2c4;
   --chip: #c9c9cb;         /* a count beside a row */
+  --rail: #262628;         /* the rail: a dark block in both themes, light text on it (--rail-text), --rail-2 under the space on screen */
+  --rail-2: #454548;
+  --rail-text: #ececee;
   --hi: #ffffffa6;
   --lift: inset 0 1px 0 var(--hi);
   --sink: inset 0 1px 2px rgba(0, 0, 0, .10);
@@ -117,6 +120,9 @@
     --raise-2: #171717;
     --fill: #232323;
     --chip: #29292b;
+    --rail: #000000;
+    --rail-2: #2a2a2c;
+    --rail-text: #ececee;
     --hi: #ffffff0f;
     --sink: inset 0 1px 2px rgba(0, 0, 0, .6);
     --sh-sm: inset 0 1px 0 var(--hi);

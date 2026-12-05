@@ -415,7 +415,7 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
     val keyboard = config.keyboard == Configuration.KEYBOARD_QWERTY && config.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_NO
 
     CompositionLocalProvider(LocalListShows provides shows) {
-    Column(modifier.background(p.bg)) {
+    Column(modifier.background(LocalGround.current ?: p.bg)) {
         // The logo and the list's buttons: in a row, or one under the other in a list of figures, which has no search.
         if (figures) Column(Modifier.fillMaxWidth().statusBarsPadding().padding(vertical = Space.s8), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.s8)) {
             Logo(busy = chiefBusy || bots.orEmpty().any { it.running })
@@ -607,7 +607,7 @@ private fun SearchField(value: String, ask: Int, onChange: (String) -> Unit) {
         cursorBrush = androidx.compose.ui.graphics.SolidColor(p.text),
         modifier = Modifier.fillMaxWidth().padding(horizontal = Space.s12, vertical = Space.s4).focusRequester(focus),
         decorationBox = { field ->
-            Row(Modifier.clip(CircleShape).background(p.sunk).padding(horizontal = Space.s16, vertical = Space.s8), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.sunken(CircleShape).padding(horizontal = Space.s16, vertical = Space.s8), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { if (value.isEmpty()) Text(tr("Search"), color = p.faint, style = MaterialTheme.typography.bodyLarge); field() }
                 if (value.isNotEmpty()) Text("✕", color = p.muted, modifier = Modifier.clickable { onChange("") }.padding(start = Space.s8))
             }

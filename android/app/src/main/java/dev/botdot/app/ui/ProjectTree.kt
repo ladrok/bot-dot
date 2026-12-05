@@ -105,9 +105,7 @@ private fun ProjectChiefButton(ui: CompanyUi, c: Company, open: (String) -> Unit
     RoundButton(if (waiting > 0) "$name ($waiting)" else name, modifier, onClick = tap, content = {
         Box(contentAlignment = Alignment.Center) {
             BotFigure(CHIEF_COLOR, if (chief?.busy == true) "working" else "idle", 28, FigureDef.CHIEF)
-            if (waiting > 0) Box(Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-6).dp).defaultMinSize(minWidth = 16.dp, minHeight = 16.dp).clip(CircleShape).background(p.text).padding(horizontal = Space.s4), contentAlignment = Alignment.Center) {
-                Text(if (waiting > 99) "99+" else waiting.toString(), color = p.bg, fontSize = Type.s12, fontWeight = FontWeight.SemiBold)
-            }
+            CountChip(waiting, Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-6).dp), hot = true)
         }
     })
 }

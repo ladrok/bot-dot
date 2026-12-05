@@ -78,7 +78,7 @@ test('a busy update carries every section with the ids the apps link by', () => 
 
 test('a source failure of a goal is a blocker and a goal with no figures is not drawn', () => {
   const c = base({ objectives: [{ id: 'members', name: 'Members', current: 12, target: 50, source: { app: 'hubspot', what: 'Active members', failed: 'HubSpot is not connected' } }, { id: 'tidy', name: 'Tidy up' }] });
-  const u = make(c, snap());
+  const u = make(c, require('../lib/project-overview').overview(c, { bots: [], runs: [] })); // the update reads the failed source from the snapshot
   assert.deepEqual(u.blockers, [{ name: 'Members', text: 'HubSpot is not connected' }]);
   assert.deepEqual(u.goals.map((g) => [g.id, g.value, g.of]), [['members', '12', '/ 50']]);
 });
@@ -127,14 +127,16 @@ test('the update reaches the manager and the Chief chat as data beside its text'
 test('a team whose report is missing or unavailable is named in notes, as text names it', () => {
   const teams = [
     { id: 't1', name: 'Dev', bots: ['infra'], lead: 'infra', lastReport: { text: 'All green', at: '2026-11-25T08:00:00.000Z', bot: 'infra', runId: 'rep1' } },
-    { id: 't2', name: 'Ops', bots: ['qa'], lead: 'qa' },
+    { id: 't2', name: 'Ops', bots: ['qa'], lead: 'qa', report: 'daily' },
     { id: 't3', name: 'Sales', bots: ['x'], lead: 'x', lastReport: { unavailable: true, at: '2026-11-25T08:00:00.000Z' } },
-    { id: 't4', name: 'Old', bots: ['y'], lead: 'y', lastReport: { text: 'Stale', at: '2026-11-01T08:00:00.000Z', bot: 'y', runId: 'rep0' } },
+    { id: 't4', name: 'Old', bots: ['y'], lead: 'y', report: 'weekly', lastReport: { text: 'Stale', at: '2026-11-01T08:00:00.000Z', bot: 'y', runId: 'rep0' } },
+    { id: 't5', name: 'Quiet', bots: ['z'], lead: 'z' },
   ];
   const c = { ...base(), teams };
   const u = make(c, snap());
   assert.deepEqual(u.notes, ['No new recorded team report: Ops.', 'Saved report unavailable for this update: Sales.', 'No new recorded team report: Old.']);
   const t = text(c, snap(), { since, language: 'en' });
   for (const n of u.notes) assert.ok(t.includes(n), `text says it too: ${n}`);
-  assert.equal(make({ ...base(), teams: [teams[0]] }, snap()).notes, undefined, 'every team reported: no notes');
+  assert.ok(!t.includes('Quiet'), 'a team with no report rhythm is not named as missing');
+  assert.equal(make({ ...base(), teams: [teams[0], teams[4]] }, snap()).notes, undefined, 'every team that reports did, and one has no rhythm: no notes');
 });

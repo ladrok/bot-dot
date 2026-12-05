@@ -52,7 +52,7 @@ test('recorded completion, current work, failures, decisions and open questions 
 
 test('goal progress and a failed objective source reach the same update as other recorded work', () => {
   const project = c({ objectives: [{ id: 'users', name: 'Sign-ups', current: 12, target: 50, source: { app: 'stripe', what: 'Active accounts', failed: 'Analytics connection failed' } }] });
-  const output = text(project, { work: [], blockers: [], replies: [] });
+  const output = text(project, require('../lib/project-overview').overview(project, { bots: [], runs: [] }));
   assert.match(output, /Goal progress\n• Sign-ups: 12 \/ 50/);
   assert.match(output, /Blockers\n• Sign-ups: Analytics connection failed/);
 });

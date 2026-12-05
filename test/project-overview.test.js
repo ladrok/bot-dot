@@ -95,3 +95,54 @@ test('an entry keeps the Markdown and lines the bot wrote, cut at 600 characters
   assert.ok(cut.length <= 605);
   assert.ok(of('x'.repeat(700)).length <= 601);
 });
+
+// Blockers tell the truth (ADR 236, docs/decisions/2026-12-11-blockers-are-per-job-and-the-update-reads-them.md).
+const failures = (runs, c = { id: 'p', bots: ['b'] }, extra = {}) => require('../lib/project-overview').overview(c, { bots: [{ id: 'b', name: 'Writer' }], runs, ...extra }).blockers;
+
+test('a failed nightly job stays a blocker when the same bot answers an unrelated chat message afterwards', () => {
+  const blockers = failures([
+    { id: 'reply', botId: 'b', status: 'success', result: 'Sure', endedAt: '2026-11-13T12:00:00Z' },
+    { id: 'night', botId: 'b', jobId: 'j1', jobName: 'Nightly backup', status: 'error', error: 'Disk full', endedAt: '2026-11-13T03:00:00Z' },
+  ]);
+  assert.deepEqual(blockers.map((x) => [x.id, x.state, x.text]), [['night', 'failed', 'Disk full']]);
+});
+
+test('a failed job is cleared by that job succeeding later, not by another job of the bot failing or succeeding', () => {
+  const fail = (id, jobId, at) => ({ id, botId: 'b', jobId, jobName: jobId, status: 'error', error: `${jobId} failed`, endedAt: at });
+  const ok = (id, jobId, at) => ({ id, botId: 'b', jobId, jobName: jobId, status: 'success', result: 'done', endedAt: at });
+  assert.deepEqual(failures([fail('a1', 'j1', '2026-11-13T03:00:00Z'), ok('a2', 'j1', '2026-11-14T03:00:00Z')]), [], 'its own success clears it');
+  assert.deepEqual(failures([ok('a2', 'j1', '2026-11-14T03:00:00Z'), fail('a3', 'j1', '2026-11-15T03:00:00Z')]).map((x) => x.id), ['a3'], 'a later failure stands');
+  assert.deepEqual(failures([fail('a1', 'j1', '2026-11-13T03:00:00Z'), ok('b2', 'j2', '2026-11-14T03:00:00Z')]).map((x) => x.id), ['a1'], 'another job does not clear it');
+  assert.deepEqual(failures([fail('a1', 'j1', '2026-11-13T03:00:00Z'), fail('b1', 'j2', '2026-11-14T03:00:00Z')]).map((x) => x.id), ['b1', 'a1'], 'each failed job is one blocker');
+});
+
+test('without a job a failure is the chat\'s: a later success in that chat clears it, one in another chat does not', () => {
+  const c = { id: 'p', bots: ['b'], teams: [{ id: 't', bots: ['b'] }] };
+  const groups = [{ id: 'g', team: 't' }];
+  const run = (id, status, at, groupId) => ({ id, botId: 'b', status, ...(status === 'error' ? { error: 'Broke' } : { result: 'Fine' }), ...(groupId ? { groupId } : {}), endedAt: at });
+  assert.deepEqual(failures([run('own', 'error', '2026-11-13T01:00:00Z'), run('own2', 'success', '2026-11-13T02:00:00Z')], c, { groups }), []);
+  assert.deepEqual(failures([run('own', 'error', '2026-11-13T01:00:00Z'), run('team', 'success', '2026-11-13T02:00:00Z', 'g')], c, { groups }).map((x) => x.id), ['own']);
+  assert.deepEqual(failures([run('team', 'error', '2026-11-13T01:00:00Z', 'g'), run('own2', 'success', '2026-11-13T02:00:00Z')], c, { groups }).map((x) => x.id), ['team']);
+});
+
+test('the failure of a job the bot no longer has is no blocker', () => {
+  const { overview } = require('../lib/project-overview');
+  const runs = [{ id: 'night', botId: 'b', jobId: 'gone', status: 'error', error: 'Disk full', endedAt: '2026-11-13T03:00:00Z' }];
+  assert.equal(overview({ id: 'p', bots: ['b'] }, { bots: [{ id: 'b', name: 'Writer', jobs: [{ id: 'other' }] }], runs }).blockers.length, 0);
+  assert.equal(overview({ id: 'p', bots: ['b'] }, { bots: [{ id: 'b', name: 'Writer', jobs: [{ id: 'gone' }] }], runs }).blockers.length, 1);
+});
+
+test('a goal whose source failed is a blocker, and the board and the update count it the same', () => {
+  const { overview } = require('../lib/project-overview');
+  const { card, text } = require('../lib/project-updates');
+  const { clean } = require('../lib/company');
+  const c = clean({ id: 'p', name: 'Garden', phase: 'running', startedAt: '2026-11-12T00:00:00Z', objectives: [{ id: 'users', name: 'Sign-ups', current: 12, target: 50, source: { app: 'stripe', what: 'Active accounts', failed: 'Analytics connection failed', triedAt: '2026-11-13T05:00:00Z' } }, { id: 'ok', name: 'Fine', current: 1, target: 2, source: { app: 'stripe', what: 'x' } }] });
+  const snapshot = overview(c, { bots: [], runs: [], now: '2026-11-13T06:00:00Z' });
+  assert.deepEqual(snapshot.blockers, [{ id: 'goal:users', objectiveId: 'users', name: 'Sign-ups', state: 'failed', kind: 'source', text: 'Analytics connection failed', at: '2026-11-13T05:00:00Z' }]);
+  const u = card(c, snapshot, { language: 'en' });
+  assert.deepEqual(u.blockers, [{ name: 'Sign-ups', text: 'Analytics connection failed' }], 'the update names it once, with no run to open');
+  assert.equal(u.pills.find((p) => p.level === 'err').text, '1 blocker');
+  assert.match(text(c, snapshot, { language: 'en' }), /Blockers\n• Sign-ups: Analytics connection failed\n\n/);
+  assert.equal(snapshot.blockers.length, u.blockers.length, 'one reading, one count');
+  assert.match(require('../lib/project-board-note').boardNote(c, { snapshot }), /Blockers tile:[^\n]*\n- Sign-ups \(failed, [^)]*\): Analytics connection failed/);
+});

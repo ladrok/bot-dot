@@ -340,7 +340,7 @@ class ProjectDesk(private val store: Store, private val api: Api, private val sc
             suggested = c?.suggestion?.takeIf { on("teams") },
             addsTeam = on("teams"),
             teamCandidates = if (c != null && on("teams")) ManyProjects.teamCandidates(c, bots) else emptyList(),
-            todo = if (c != null && on("todo")) ProjectTodo.panel(c, bots, here, x.todoFilter, features) else null,
+            todo = if (c != null && on("todo")) ProjectTodo.panel(c, bots, x.todoFilter, features) else null,
             adding = x.adding,
             canvas = c?.let { BoardCanvas.arranged(f, it.layout, BoardCanvas.tiles(f, it, false, board, cards, filesTile)) },
             logins = c != null && ProjectLogins.FEATURE in f,

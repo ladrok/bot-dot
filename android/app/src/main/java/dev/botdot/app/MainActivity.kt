@@ -420,7 +420,6 @@ class MainActivity : ComponentActivity() {
                     Box(modifier) {
                         CompanyScreen(app, wide = true, ways = CompanyWays(
                             onBot = { open("bot/$it") },
-                            onBotSay = { bot, words -> app.botWords = bot to words; open("bot/$bot") },
                             onChief = { panelKept = SettingsPanel.chosen(panelKept, room); nav.popBackStack("home", inclusive = false) },
                             onNeeds = { open("needs") },
                             onChiefSay = { app.chiefWords = it; open("chief/new") },
@@ -487,9 +486,7 @@ class MainActivity : ComponentActivity() {
                     composable("bot/{id}?attach={attach}", arguments = attachArg) { e ->
                         val (files, shared) = remember { takeShared(e.arguments?.getString("attach") == "1") }
                         val id = e.arguments?.getString("id") ?: ""
-                        // Words the Projects floor started for this bot (a standup's Reply), else what was shared.
-                        val text = remember { app.botWords?.takeIf { it.first == id }?.second?.also { app.botWords = null } ?: shared }
-                        BotChatScreen(app, id, files, text, onJobs = { panelKept = SettingsPanel.jobs(panelKept, id) }, onSettings = { panelKept = SettingsPanel.toggle(panelKept, id) }, onNeeds = { nav.navigate("needs") }, onLearned = { panelKept = SettingsPanel.settings(id, it) },
+                        BotChatScreen(app, id, files, shared, onJobs = { panelKept = SettingsPanel.jobs(panelKept, id) }, onSettings = { panelKept = SettingsPanel.toggle(panelKept, id) }, onNeeds = { nav.navigate("needs") }, onLearned = { panelKept = SettingsPanel.settings(id, it) },
                             // A group made from this bot's chat is in the list and open.
                             onSignIn = { nav.navigate("settings") { launchSingleTop = true } }, onGroup = { openGroup(it) }, onScreen = { nav.navigate("screen/$id") }, onFiles = { nav.navigate("files/$id") }) { nav.popBackStack() }
                     }
@@ -534,7 +531,6 @@ class MainActivity : ComponentActivity() {
                         Box(Modifier.fillMaxSize()) {
                             CompanyScreen(app, wide = wide, ways = dev.botdot.app.ui.CompanyWays(
                                 onBot = { dock(ProjectChats.Open(ProjectChats.BOT, it)) },
-                                onBotSay = { bot, words -> app.botWords = bot to words; dock(ProjectChats.Open(ProjectChats.BOT, bot)) },
                                 onChief = { dock(ProjectChats.Open(ProjectChats.CHIEF, "latest")) },
                                 onNeeds = { nav.navigate("needs") },
                                 onChiefSay = { app.chiefWords = it; open("chief/new") },
@@ -554,9 +550,7 @@ class MainActivity : ComponentActivity() {
                                     else if (o.kind == ProjectChats.TEAM) GroupChatScreen(app, o.id, onSettings = { panelKept = SettingsPanel.toggle(panelKept, groupKey(o.id)) }, onNeeds = { undock { nav.navigate("needs") } },
                                         onSignIn = { undock { nav.navigate("settings") { launchSingleTop = true } } }) { undock() }
                                     else {
-                                        // Words the floor started for this bot (a standup's Reply).
-                                        val text = remember { app.botWords?.takeIf { it.first == o.id }?.second?.also { app.botWords = null } ?: "" }
-                                        BotChatScreen(app, o.id, emptyList(), text, onJobs = { panelKept = SettingsPanel.jobs(panelKept, o.id) }, onSettings = { panelKept = SettingsPanel.toggle(panelKept, o.id) },
+                                        BotChatScreen(app, o.id, emptyList(), "", onJobs = { panelKept = SettingsPanel.jobs(panelKept, o.id) }, onSettings = { panelKept = SettingsPanel.toggle(panelKept, o.id) },
                                             onNeeds = { undock { nav.navigate("needs") } }, onLearned = { panelKept = SettingsPanel.settings(o.id, it) },
                                             onSignIn = { undock { nav.navigate("settings") { launchSingleTop = true } } }, onGroup = { undock { openGroup(it) } },
                                             onScreen = { undock { nav.navigate("screen/${o.id}") } }, onFiles = { undock { nav.navigate("files/${o.id}") } }) { undock() }

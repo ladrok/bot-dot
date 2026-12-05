@@ -323,14 +323,6 @@ test('asksOf: a project also lists what was asked in its teams\' group chats, th
   assert.equal(Keypad.asksOf(items, null, projects, groups), items);
 });
 
-test('a project\'s To-do lists only its own asks and its team bots\' questions, as its Needs you does', () => {
-  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'public', 'company-home.js'), 'utf8');
-  const panel = src.slice(src.indexOf('function todoPanelHTML'), src.indexOf('function todoPanelHTML') + 600);
-  assert.match(panel, /waits = asks \? projectNeeds\(c\)/);
-  assert.match(panel, /asking = asks \? projectAsking\(c\)/);
-  assert.doesNotMatch(src, /\bwaits = needs\(\)/, 'the To-do\'s buttons answer the rows it shows');
-});
-
 test('leadOf: a member\'s ask is drawn under its team\'s lead in a project; a lead\'s, a stranger\'s and a lone bot\'s are not (ADR 148)', () => {
   assert.equal(Keypad.leadOf(projects[0], 'planner'), 'ops');
   assert.equal(Keypad.leadOf(projects[0], 'ops'), null);

@@ -541,7 +541,6 @@
   "Keep going": "Продолжать",
   "Change direction": "Сменить курс",
   "This week": "Эта неделя",
-  "Standup": "Планёрка",
   "Dismiss": "Скрыть",
   "In {n} teams": {
     "one": "В {n} команде",
@@ -583,7 +582,6 @@
   "Make lead": "Сделать лидером",
   "Team": "Команда",
   "Overview": "Обзор",
-  "Standup: {text}": "Планёрка: {text}",
   "Switched off {n} jobs of the project's bots.": {
     "one": "Выключено {n} задание ботов проекта.",
     "few": "Выключено {n} задания ботов проекта.",

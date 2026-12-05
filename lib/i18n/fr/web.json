@@ -541,7 +541,6 @@
   "Keep going": "Continuer",
   "Change direction": "Changer de cap",
   "This week": "Cette semaine",
-  "Standup": "Point du matin",
   "Dismiss": "Ignorer",
   "In {n} teams": {
     "one": "Dans {n} équipe",
@@ -583,7 +582,6 @@
   "Make lead": "Nommer responsable",
   "Team": "Équipe",
   "Overview": "Vue d'ensemble",
-  "Standup: {text}": "Point du matin : {text}",
   "Switched off {n} jobs of the project's bots.": {
     "one": "{n} tâche des bots du projet désactivée.",
     "many": "{n} tâches des bots du projet désactivées.",

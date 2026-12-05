@@ -40,7 +40,7 @@ test("the Chief in the project's own chat is told the board's tiles and what eac
   assert.match(said, /Goal tiles: Waitlist \(12 of 100\)/);
   assert.doesNotMatch(said, /Calendar tile|Files tile/, 'the apps draw the calendar and the files only once the project runs');
   assert.match(said, /Needs you tile: [^\n]*No question waits\./);
-  assert.match(said, /To-do tile: 2 open/);
+  assert.match(said, /To-do tile: 2 open, 0 done; it lists only these to-dos, so the count is the to-dos and not what waits for the owner, which is in Needs you/);
 });
 
 test("a run the owner forgot is not in the board the Project Manager is told (ADR 016)", async () => {

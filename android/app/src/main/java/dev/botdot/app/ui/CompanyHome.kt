@@ -86,8 +86,6 @@ internal class CompanyWays(
     val onChief: () -> Unit = {},
     val onNeeds: () -> Unit = {},
     val onChiefSay: (String) -> Unit = {},
-    /** A bot's chat with words started in its box (a standup's Reply). */
-    val onBotSay: (bot: String, words: String) -> Unit = { bot, _ -> onBot(bot) },
     /** A team's chat, from its name (#697, #705): the id of its group; null where the botdot has no team chats. */
     val onTeam: ((String) -> Unit)? = null,
     /** A project's folder in Files, alone (#702, #703): its name. */
@@ -256,7 +254,7 @@ private fun CompanyHomeBody(ui: CompanyUi, c: Company, ways: CompanyWays, overvi
                     id == "suggest" -> c.suggestion?.let { sg -> Tile(id) { m, _ -> Box(m) { SuggestedCard(ui, c, sg) } } }
                     id == "new-team" -> Tile(id) { m, _ -> Box(m) { NewTeam(ui, c, addOwn.takeIf { ownBots && c.bots.isEmpty() }) } }
                     id == "calendar" -> Tile(id) { m, _ -> Box(m) { CalendarTile(ui, c, bots) } }
-                    id == "todo" -> Tile(id) { m, _ -> Column(m) { TodoPanel(ui, c, bots, here, ways, features) } }
+                    id == "todo" -> Tile(id) { m, _ -> Column(m) { TodoPanel(ui, c, bots, features) } }
                     id == "files" -> filesAt?.let { at -> Tile(id) { m, _ -> Box(m) { ProjectFilesTile(ui, c, at, ways.onFolderFile) } } }
                     else -> null
                 }
@@ -290,7 +288,7 @@ private fun CompanyHomeBody(ui: CompanyUi, c: Company, ways: CompanyWays, overvi
             if (dev.botdot.app.data.ProjectCalendar.FEATURE in features && on("calendar")) CalendarTile(ui, c, bots)
             if (filesAt != null) ProjectFilesTile(ui, c, filesAt, ways.onFolderFile)
         }
-        if (on("todo")) TodoPanel(ui, c, bots, here, ways, features)
+        if (on("todo")) TodoPanel(ui, c, bots, features)
         if (feed != null && on("replies")) OverviewTile("replies", feed, bots, openEntry)
         }
         }
@@ -577,16 +575,6 @@ internal fun Modifier.dashedBox(color: Color): Modifier = clip(Radius.card).draw
 }
 
 // ---------- You, and a team ----------
-
-@Composable
-internal fun YouRow(head: @Composable () -> Unit, text: String, action: @Composable () -> Unit) {
-    val p = LocalPaper.current
-    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
-        head()
-        Text(text, color = p.text, fontSize = Type.s14, lineHeight = Type.line20, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = Space.s12))
-        action()
-    }
-}
 
 @Composable
 internal fun SmallButton(label: String, onClick: () -> Unit) {

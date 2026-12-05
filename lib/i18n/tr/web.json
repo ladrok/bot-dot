@@ -527,7 +527,6 @@
   "Keep going": "Devam et",
   "Change direction": "Yön değiştir",
   "This week": "Bu hafta",
-  "Standup": "Sabah özeti",
   "Dismiss": "Kapat",
   "In {n} teams": {
     "one": "{n} ekipte",
@@ -567,7 +566,6 @@
   "Make lead": "Lider yap",
   "Team": "Ekip",
   "Overview": "Genel bakış",
-  "Standup: {text}": "Sabah özeti: {text}",
   "Switched off {n} jobs of the project's bots.": {
     "one": "Projenin botlarına ait {n} iş kapatıldı.",
     "other": "Projenin botlarına ait {n} iş kapatıldı."

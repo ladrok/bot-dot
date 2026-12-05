@@ -513,7 +513,6 @@
   "Keep going": "このまま続ける",
   "Change direction": "方針を変える",
   "This week": "今週",
-  "Standup": "朝会",
   "Dismiss": "閉じる",
   "In {n} teams": {
     "other": "{n}チームに所属"
@@ -551,7 +550,6 @@
   "Make lead": "リーダーにする",
   "Team": "チーム",
   "Overview": "概要",
-  "Standup: {text}": "朝会：{text}",
   "Switched off {n} jobs of the project's bots.": {
     "other": "プロジェクトのボットのジョブを{n}件オフにしました。"
   },

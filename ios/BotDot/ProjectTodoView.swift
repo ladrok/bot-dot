@@ -2,18 +2,13 @@ import SwiftUI
 import BotdotShared
 
 /// The project's To-do (#692; Android's TodoPanel): what it holds is the shared ProjectTodo.panel. Its title and
-/// number, the filters, what waits for the owner here (Approve or Review) and the bots that ask (Reply), the items
-/// (whom each is for, its chip, its tick and Delete), and Add a task with whom and when.
+/// number (its open items), the filters, the week's plan, the items (whom each is for, its chip, its tick and Delete),
+/// and Add a task with whom and when. What waits for the owner is in Needs you, not here (#1833).
 struct TodoPanelView: View {
     let panel: ProjectTodo.Panel
     let adding: Bool
     let figure: FigureDef?
     let model: ProjectModel
-    let onApprove: (String) -> Void
-    let onReview: () -> Void
-    let onBot: (Bot) -> Void
-    /// A standup block's Reply: the lead's chat (its id) with the words in its box.
-    var onReply: (String, String) -> Void = { _, _ in }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -29,24 +24,6 @@ struct TodoPanelView: View {
                 .pickerStyle(.segmented)
             }
             if let plan = panel.plan { PlanCardView(plan: plan, rows: panel.planRows, model: model) }
-            if !panel.standup.isEmpty { StandupView(lines: panel.standup, onReply: onReply) }
-            ForEach(Array(panel.waits.enumerated()), id: \.offset) { _, w in
-                HStack(spacing: 12) {
-                    Text(w.text).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
-                    if let id = w.permission {
-                        Button(tr("Approve")) { onApprove(id) }.buttonStyle(.bordered).font(.caption)
-                    } else {
-                        Button(tr("Review"), action: onReview).buttonStyle(.bordered).font(.caption)
-                    }
-                }
-            }
-            ForEach(panel.asking, id: \.id) { b in
-                HStack(spacing: 12) {
-                    ProjectHead(bot: b, figure: figure, size: 28)
-                    Text(ProjectRules.shared.question(b: b) ?? "").font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
-                    Button(tr("Reply")) { onBot(b) }.buttonStyle(.bordered).font(.caption)
-                }
-            }
             ForEach(panel.rows, id: \.todo.id) { r in row(r) }
             AddTodoRow(full: panel.full, forBots: panel.forBots, adding: adding, figure: figure, model: model)
             if let decisions = panel.decisions { DecisionsView(decisions: decisions, ongoing: panel.ongoing, model: model) }
@@ -257,38 +234,6 @@ private struct PlanCardView: View {
         busy = true
         let text = typed
         Task { if await model.changePlan(text) { typed = ""; changing = false }; busy = false }
-    }
-}
-
-/// The morning standup (#698; Android's StandupCard): per team, in its colour, what got done, what is next and what
-/// blocks it; a block that waits for the owner has Reply, into the lead's chat.
-private struct StandupView: View {
-    let lines: [ProjectStandup.Line]
-    let onReply: (String, String) -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(tr("Standup")).font(.subheadline.weight(.semibold))
-            ForEach(Array(lines.enumerated()), id: \.offset) { _, l in
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 8) {
-                        Circle().fill(ContactRow.tint(l.team.color)).frame(width: 8, height: 8)
-                        Text(l.team.name).font(.caption.weight(.semibold))
-                    }
-                    if let done = l.done { Label(done, systemImage: "checkmark").font(.subheadline).foregroundStyle(ContactRow.tint(l.team.color)) }
-                    if let next = l.next { Label(next, systemImage: "arrow.right").font(.subheadline).foregroundStyle(.secondary) }
-                    if let blocked = l.blocked {
-                        HStack {
-                            Label(blocked, systemImage: "exclamationmark.circle").font(.subheadline).foregroundStyle(l.asks ? .orange : .secondary)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            if l.asks { Button(tr("Reply")) { onReply(l.bot, ProjectStandup.shared.reply(l: l)) }.buttonStyle(.bordered).font(.caption) }
-                        }
-                    }
-                }
-            }
-        }
-        .padding(12)
-        .background(Color.secondary.opacity(0.1), in: .rect(cornerRadius: 12))
     }
 }
 

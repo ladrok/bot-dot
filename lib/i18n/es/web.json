@@ -541,7 +541,6 @@
   "Keep going": "Seguir así",
   "Change direction": "Cambiar de rumbo",
   "This week": "Esta semana",
-  "Standup": "Parte diario",
   "Dismiss": "Descartar",
   "In {n} teams": {
     "one": "En {n} equipo",
@@ -583,7 +582,6 @@
   "Make lead": "Hacer líder",
   "Team": "Equipo",
   "Overview": "Resumen",
-  "Standup: {text}": "Parte diario: {text}",
   "Switched off {n} jobs of the project's bots.": {
     "one": "Se desactivó {n} tarea de los bots del proyecto.",
     "many": "Se desactivaron {n} tareas de los bots del proyecto.",

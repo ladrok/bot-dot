@@ -397,6 +397,21 @@ test('web: a letter typed with nothing focused goes into the open chat\'s box, a
   assert.equal(box.value, 'Hi!');
 });
 
+test('web: in the Projects space off a project\'s page the keys are the page\'s: the Home list is hidden there', () => {
+  const p = page({ view: 'bot', botId: 'b1' });
+  p.doc['#app'] = element({}, { classList: { contains: (c) => c === 'place-company' } });
+  p.ctx.Company = { spaceKeys: () => null }; // project settings open, adding a project, a project in setup
+  assert.equal(p.key('2'), false);
+  assert.equal(p.key('Escape'), false);
+  assert.equal(p.key('k', { ctrlKey: true }), false);
+  assert.deepEqual([p.said.views, p.said.chief], [[], []], 'nothing of the hidden list opened');
+  p.ctx.Company = { spaceKeys: () => [{ key: 'a' }] }; // on a project's page its own keys work
+  assert.ok(p.key('1'));
+  p.doc['#app'] = element({}, { classList: { contains: () => false } }); // and back in Home the list's keys work
+  p.ctx.Company = { spaceKeys: () => null };
+  assert.ok(p.key('2'));
+});
+
 test('web: the keys do nothing below 1001 px, under a dialog, or for a key already taken', () => {
   const narrow = page({ shown: false });
   assert.equal(narrow.key('1'), false);

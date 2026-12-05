@@ -428,7 +428,9 @@ function onListKey(e) {
   // Send, a picture (#1072). Its Esc closes it and nothing else.
   if (e.defaultPrevented || e.isComposing || $('dialog[open]')) return;
   const project = typeof Company !== 'undefined' && Company.spaceKeys ? Company.spaceKeys() : null;
-  if (!project && !isWide()) return;
+  // The Home list's keys belong to the Home space. In Projects off a project's page (its settings, adding a project,
+  // one in setup) `spaceKeys()` is null and that list is hidden: the keys are the page's.
+  if (!project && (!isWide() || $('#app')?.classList.contains('place-company'))) return;
   const t = e.target;
   const inField = !!(t?.isContentEditable || t?.matches?.('input, textarea, select'));
   let digits;

@@ -277,7 +277,7 @@ test('the docs: the user guide section "Board", the API section "The Board", and
     '_Avoid_: resume (a Claude session is resumed), retry, rerun',
     '',
     '**Board**:',
-    'The owner\'s one page of tiles for the things they use most, under short headings. The Chief of Staff builds it by chat, and any bot may suggest a tile for it. The list shows it as one row above the Chief of Staff; a wide web window shows the tiles chosen for Home as large values at the top of the main panel\'s Home page ([ADR 283](docs/adr/283-a-wide-window-is-a-list-and-one-main-panel.md)), and a phone\'s home and Android\'s keypad as one line above their keys. Its API paths, feed event and data file keep its earlier name, `dashboard`.',
+    'The owner\'s one page of tiles for the things they use most, under short headings. The Chief of Staff builds it by chat, and any bot may suggest a tile for it. The list shows it as one row above the Chief of Staff; a wide web window shows the tiles chosen for Home as large values at the top of the main panel\'s Home page ([ADR 283](docs/adr/283-a-wide-window-is-a-list-and-one-main-panel.md)), and a phone\'s home as one line above its keys. On Android from 840 dp the same tiles are Home\'s ([ADR 283](docs/adr/283-a-wide-window-is-a-list-and-one-main-panel.md)). Its API paths, feed event and data file keep its earlier name, `dashboard`.',
     '_Avoid_: dashboard, home, panel',
     '',
     '**Tile**:',

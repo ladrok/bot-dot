@@ -202,7 +202,6 @@
   "They need an address of their own, which the admin's next update of botdot sets up. Download it to open it on your phone.": "専用のアドレスが必要で、管理者が次にbotdotをアップデートすると用意されます。スマホで開くにはダウンロードしてください。",
   "{name} has no scheduled jobs. Ask it, or the Chief, for one: \"check the news every morning at 8\".": "{name}にはスケジュールジョブがありません。{name}かチーフに頼んでください。例：「毎朝8時にニュースをチェックして」",
   "Review and approve": "確認して承認",
-  "Ask the Chief for a bot": "チーフにボットを頼む",
   "Couldn't reset": "リセットできませんでした",
   "Copied into {place}": "{place}にコピーしました",
   "Couldn't copy its files": "ファイルをコピーできませんでした",

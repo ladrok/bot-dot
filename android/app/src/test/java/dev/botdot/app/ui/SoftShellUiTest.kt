@@ -38,8 +38,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The soft shell on today's screens (#1858), read from the pixels: the selected row of the list and the lit key of the
- * keypad are raised, a count is a sunken chip (the strong one in the dot's colour when it waits for you), the rail is a
+ * The soft shell on today's screens (#1858), read from the pixels: the selected row of the list, the Board row and the lit row of
+ * the wide list are raised, a count is a sunken chip (the strong one in the dot's colour when it waits for you), the rail is a
  * dark block with Settings in a block of its own, and a wide screen is one rounded window with the chat a card in it.
  * Both papers, as the system picks them: the values are Paper's, never a literal here.
  */
@@ -88,41 +88,56 @@ class SoftShellUiTest {
         }
     }
 
-    @Test fun theLitKeyOfTheKeypadIsRaisedLight() = litKey("light", LightPaper)
-    @Test fun theLitKeyOfTheKeypadIsRaisedDark() = litKey("dark", DarkPaper)
+    @Test fun theLitRowOfTheWideListIsRaisedLight() = litRow("light", LightPaper)
+    @Test fun theLitRowOfTheWideListIsRaisedDark() = litRow("dark", DarkPaper)
 
-    private fun litKey(name: String, p: Paper) {
+    private fun litRow(name: String, p: Paper) {
         val bots = listOf(Bot(id = "cook", name = "Cook", color = "#e24b4a"), Bot(id = "coder", name = "Coder", color = "#378add"))
         val pages = Keypad.pages(bots, emptyList())
         val look = { k: Keypad.Key -> (k as Keypad.Key.OfBot).bot.let { KeyLook(it.name, "Ready", it.color) } }
         run {
             within(p) {
                 Box(Modifier.fillMaxSize().background(p.bg)) {
-                    KeypadView(pages, active = "cook", look = look, onKey = {}, onAsk = {}, modifier = Modifier.fillMaxSize())
+                    PanelList(pages, active = "cook", look = look, folded = emptySet(), onFold = {}, onKey = {}, onMove = { _, _ -> }) {}
                 }
             }
             val bitmap = rule.onNode(isSelected()).captureToImage().asAndroidBitmap()
             val density = rule.activity.resources.displayMetrics.density
-            val corner = Color(bitmap.getPixel((6 * density).toInt(), (bitmap.height / 2)))
-            assertColor("$name: the lit key is the raised surface", p.raise2, corner)
-            rule.onNodeWithText("Coder").assertExists() // the other key stays a quiet key
+            val corner = Color(bitmap.getPixel((4 * density).toInt(), (bitmap.height / 2)))
+            assertColor("$name: the lit row is the raised surface", p.raise2, corner)
+            rule.onNodeWithText("Coder").assertExists() // the other row stays on the ground
         }
     }
 
-    @Test fun aWorkingKeyKeepsItsPatchOnAPanesGroundInTheWindowLight() = workingKey("light", LightPaper)
-    @Test fun aWorkingKeyKeepsItsPatchOnAPanesGroundInTheWindowDark() = workingKey("dark", DarkPaper)
+    @Test fun theBoardRowIsRaisedWhileHomeIsOpenAndAllCountsStaySunkenChipsLight() = boardRow("light", LightPaper)
+    @Test fun theBoardRowIsRaisedWhileHomeIsOpenAndAllCountsStaySunkenChipsDark() = boardRow("dark", DarkPaper)
 
-    // A project's page and Home both stand on paneGround(): in the window it is the window's own surface, so a working
-    // key's patch (the page's colour) still stands out from it.
+    private fun boardRow(name: String, p: Paper) {
+        run {
+            within(p) {
+                Column(Modifier.fillMaxSize().background(p.bg)) {
+                    NavRow(BOARD_MARK, "Board", active = true, tag = NAV_BOARD, onClick = {})
+                    NavRow(NEEDS_MARK, "Needs you", active = false, tag = NAV_NEEDS, after = { CountChip(3, hot = true) }, onClick = {})
+                }
+            }
+            assertColor("$name: the Board row is the raised surface", p.raise2, pixel(NAV_BOARD, 4f, 30f))
+            assertColor("$name: Needs you is on the ground", p.bg, pixel(NAV_NEEDS, 4f, 30f))
+            rule.onNodeWithTag(COUNT_HOT, useUnmergedTree = true).assertExists()
+        }
+    }
+
+    @Test fun aTeamKeyKeepsItsPatchOnAPanesGroundInTheWindowLight() = workingKey("light", LightPaper)
+    @Test fun aTeamKeyKeepsItsPatchOnAPanesGroundInTheWindowDark() = workingKey("dark", DarkPaper)
+
+    // A project's page stands on paneGround(): in the window it is the window's own surface, so a working key's patch (the
+    // page's colour) still stands out from it.
     private fun workingKey(name: String, p: Paper) {
-        val bots = listOf(Bot(id = "cook", name = "Cook", color = "#e24b4a"))
-        val pages = Keypad.pages(bots, emptyList())
-        val look = { k: Keypad.Key -> (k as Keypad.Key.OfBot).bot.let { KeyLook(it.name, "Working", it.color, status = Keypad.status(running = true)) } }
+        val look = KeyLook("Cook", "Working", "#e24b4a", status = Keypad.status(running = true))
         run {
             within(p) {
                 CompositionLocalProvider(LocalGround provides p.panel) {
                     Box(Modifier.fillMaxSize().background(paneGround()).testTag("pane")) {
-                        KeypadView(pages, active = null, look = look, onKey = {}, onAsk = {}, modifier = Modifier.fillMaxSize())
+                        TeamKey(look, crown = false, wide = true) {}
                     }
                 }
             }

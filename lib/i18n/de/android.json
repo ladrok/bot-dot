@@ -1084,7 +1084,6 @@
   "They need an address of their own, which the admin's next update of botdot sets up. Download it to open it on your phone.": "Interaktive Seiten brauchen eine eigene Adresse, die das nächste Update von botdot durch den Admin einrichtet. Lade die Seite herunter, um sie auf deinem Handy zu öffnen.",
   "{name} has no scheduled jobs. Ask it, or the Chief, for one: \"check the news every morning at 8\".": "{name} hat keine geplanten Jobs. Bitte ihn oder den Stabschef um einen: „prüfe jeden Morgen um 8 die Nachrichten“.",
   "Review and approve": "Prüfen und genehmigen",
-  "Ask the Chief for a bot": "Bitte den Stabschef um einen Bot",
   "Couldn't reset": "Zurücksetzen fehlgeschlagen",
   "Copied into {place}": "Kopiert nach {place}",
   "Couldn't copy its files": "Seine Dateien konnten nicht kopiert werden",

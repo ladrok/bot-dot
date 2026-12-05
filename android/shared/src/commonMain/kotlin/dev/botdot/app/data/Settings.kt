@@ -48,6 +48,12 @@ class Settings(private val store: DataStore<Preferences>) {
     @Throws(Exception::class)
     suspend fun setListWidth(dp: Int?) = store.edit { if (dp == null) it.remove(LIST_WIDTH) else it[LIST_WIDTH] = dp }
 
+    // The tab of Home's Today that was open (ADR 283): "needs" or "activity"; none: Needs you. Kept on this device.
+    private val HOME_TAB = stringPreferencesKey("home_tab")
+    val homeTab: Flow<String?> = store.data.map { it[HOME_TAB] }.distinctUntilChanged()
+    @Throws(Exception::class)
+    suspend fun setHomeTab(id: String) = store.edit { it[HOME_TAB] = id }
+
     // The space on screen (#840, Spaces): a project's id, or none for Home; "company" from before spaces (the
     // switch was on Projects) is read by Spaces.remembered.
     private val PLACE = stringPreferencesKey("place")

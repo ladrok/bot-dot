@@ -1,5 +1,11 @@
 package dev.botdot.app.data
 
+import kotlin.time.Clock
+import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlinx.datetime.todayIn
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -182,3 +188,30 @@ fun stripNote(t: Tile): Block? =
 
 /** How many lines a note's text is folded to on the strip when its block says none: the Board's fold. */
 const val NOTE_LINES = 3
+
+/**
+ * Today's runs, for the Activity tab of Home's Today (ADR 283): the latest runs the app keeps ([Store.recent]) that
+ * started on [today]'s date in the owner's time zone, newest first, as the web page's Activity lists them. The same
+ * list says how many ran, and [said] is what a line reads after the bot's name.
+ */
+object TodayRuns {
+    /**
+     * The runs of [runs] that started today, newest first. A quiet run (nothing to say) and one still waiting its turn
+     * are left out: neither is something a bot did, as on the web page's Home (#1857).
+     */
+    fun of(runs: List<Run>, today: LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault()), zone: TimeZone = TimeZone.currentSystemDefault()): List<Run> =
+        runs.filter { r -> !r.quiet && r.status != "queued" && startedOn(r.startedAt, zone) == today }.sortedByDescending { it.startedAt }
+
+    /** The date [iso] falls on in [zone]; null for a time that does not read. */
+    fun startedOn(iso: String, zone: TimeZone = TimeZone.currentSystemDefault()): LocalDate? =
+        runCatching { Instant.parse(iso).toLocalDateTime(zone).date }.getOrNull()
+
+    /** What the run did, in one line: what it is doing, the words it ended with, or that it stopped or did not finish. */
+    fun said(r: Run): String = when {
+        r.status == "running" -> tr("Working…")
+        r.status == "success" -> r.update?.summary?.trim()?.takeIf { it.isNotEmpty() }
+            ?: plainText(r.result.orEmpty()).replace('\n', ' ').trim().take(120).ifBlank { r.jobName?.takeIf { it.isNotBlank() } ?: tr("Done") }
+        r.status == "stopped" || r.status == "interrupted" -> tr("Stopped")
+        else -> tr("Couldn't finish")
+    }
+}

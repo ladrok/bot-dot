@@ -6,6 +6,9 @@ import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
@@ -24,8 +27,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * A team's chat on Home (#697) moves as a bot's key does: pressed, held and dragged to another place, on the keypad
- * and in a phone's sections, with the update the list's drag sends for a group.
+ * A team's chat on Home (#697) moves as a bot's row or key does: pressed, held and dragged to another place, in the list
+ * of a wide window and in a phone's sections, with the update the list's drag sends for a group.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class, qualifiers = "w1280dp-h800dp")
@@ -61,19 +64,18 @@ class KeypadTeamDragTest {
     }
 
     @Test @Config(qualifiers = "w840dp-h600dp")
-    fun onTheKeypadATeamsKeyMovesAmongThePinnedAndOntoAPage() {
+    fun inTheListATeamsRowMovesAmongThePinnedAndOntoAPage() {
         val moves = mutableListOf<String>()
         rule.setContent {
             Row(Modifier.fillMaxSize()) {
-                HomePanes(Keypad.home(840), 840, listShown = true,
-                    keypad = { m -> KeypadView(pages, active = null, look = ::look, onKey = {}, onAsk = {}, modifier = m, onMove = { k, p -> moves += sent(k, p) }) },
-                    list = {},
-                ) { m -> Box(m) { Text("The Chief's chat") } }
+                HomePanes(Keypad.home(840), 840, listShown = true, projectPage = false, page = {},
+                    list = { Box(Modifier.width(320.dp).fillMaxHeight()) { PanelList(pages, active = null, look = ::look, folded = emptySet(), onFold = {}, onKey = {}, onMove = { k, p -> moves += sent(k, p) }) {} } },
+                ) { m -> Box(m) { Text("The main panel") } }
             }
         }
         drag("Growth Team", onto = "Alfred")
         assertEquals(listOf("""group:g1 {"pinned":1}"""), moves)
-        drag("Growth Team", onto = "Work")
+        drag("Growth Team", onto = "Coder")
         assertEquals("""group:g1 {"category":"Work","order":1,"pinned":0}""", moves.last())
     }
 

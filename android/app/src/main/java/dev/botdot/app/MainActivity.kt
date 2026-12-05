@@ -48,6 +48,9 @@ import dev.botdot.app.ui.CompanyScreen
 import dev.botdot.app.ui.CompanyWays
 import dev.botdot.app.ui.Space
 import dev.botdot.app.ui.SpaceRail
+import dev.botdot.app.ui.BOARD
+import dev.botdot.app.ui.HomePage
+import dev.botdot.app.ui.HomeTab
 import dev.botdot.app.ui.rememberSpaceWays
 import dev.botdot.app.data.Spaces
 import dev.botdot.app.ui.HomePanes
@@ -134,9 +137,9 @@ class MainActivity : ComponentActivity() {
     /** Files shared from another app (Share → botdot), waiting for you to pick who gets them. */
     private val sharedUris = mutableStateOf<List<Uri>>(emptyList())
     private val sharedText = mutableStateOf("")
-    /** The presses of a hardware keyboard, for the keypad while it is on screen. */
+    /** The presses of a hardware keyboard, for the list while a list and a main panel are on screen. */
     private val keys = KeyRelay()
-    /** The keys whose press the keypad used: their release is its too, so nothing else acts on half a press. */
+    /** The keys whose press the list used: their release is its too, so nothing else acts on half a press. */
     private val keysUsed = mutableSetOf<Int>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -215,9 +218,15 @@ class MainActivity : ComponentActivity() {
                 val entry by nav.currentBackStackEntryAsState()
                 val route = entry?.destination?.route
                 val panes = wide && route != null && route != "connect" && route != "sign-in" && route != "share" && route != "paused"
-                // What stands left of the chat: from 840 dp the keypad in place of the list (Keypad.home).
+                // From 840 dp a list and one main panel (ADR 283): Home, or the chat that is open (Keypad.home).
                 val home = if (panes) Keypad.home(width.value.toInt()) else Keypad.Home.PHONE
-                val keypad = home == Keypad.Home.KEYPAD
+                val mainPanel = home == Keypad.Home.PANEL
+                var space by rememberSaveable { mutableStateOf(Spaces.HOME) }
+                var newSpace by rememberSaveable { mutableStateOf(false) } // "New project": the start screen, no project yet
+                // A project's space keeps its own page, its chat in a column beside it; Home is the list and the main panel (ADR 283).
+                val projectPage = mainPanel && (space != Spaces.HOME || newSpace)
+                // Home's page is in the main panel: no chat, no settings panel. Where a project's page stands, "home" is the Chief's chat in its column.
+                val homePage = mainPanel && !projectPage
                 // The front door asks this botdot's sign-in (none yet, or signed out everywhere): its screen, in place of
                 // all, also after a visit to the address (the same one, given again).
                 val signInFor by app.session.signInNeeded.collectAsState()
@@ -255,13 +264,13 @@ class MainActivity : ComponentActivity() {
                 var panelKept by rememberSaveable(stateSaver = SettingsPanel.Saver) { mutableStateOf<Panel?>(null) }
                 // The chat open in the sheet over a project's page, while the sheet is up: its panel is that chat's.
                 var dockedChat by remember { mutableStateOf<String?>(null) }
-                val chat = SettingsPanel.chatOf(route, entry?.arguments?.getString("id"), wide, dockedChat)
+                val chat = SettingsPanel.chatOf(route, entry?.arguments?.getString("id"), wide && !homePage, dockedChat)
                 // The list's width, which the owner drags (ListGrip); kept on this device.
                 var listWanted by rememberSaveable { mutableStateOf<Int?>(null) }
                 LaunchedEffect(Unit) { listWanted = app.settings.listWidthNow() }
                 val listWidth = ListWidth.fitting(listWanted, width.value.toInt())
-                // Beside the keypad the panel takes the chat's column, as it does where there is no room beside a chat.
-                val room = wide && !keypad && SettingsPanel.room(width.value.toInt(), listShown = panes && listShown, list = listWidth)
+                // Beside a project's page the panel takes the chat's column; else it stands beside the chat when there is room (the list is always shown from 840 dp).
+                val room = wide && !projectPage && SettingsPanel.room(width.value.toInt(), listShown = panes && (listShown || mainPanel), list = listWidth)
                 val panel = SettingsPanel.follow(panelKept, chat, room)
                 LaunchedEffect(panel) { panelKept = panel }
                 panelOff.value = { panelKept = SettingsPanel.chosen(panelKept, room) }
@@ -290,7 +299,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 // Spaces (#836, #840), in place of "Bots | Projects": Home and each open project. From 840 dp the rail picks
-                // one and the project's page takes the keypad's place, its default chat beside it; on a phone and beside
+                // one and the project's page takes the list's place, its default chat beside it; on a phone and beside
                 // the list the title picks one and the project opens as the Projects screen did. Kept on this device.
                 val features = app.store.version.value.collectAsState().value?.features
                 val projectList by app.store.projectList.collectAsState()
@@ -310,9 +319,8 @@ class MainActivity : ComponentActivity() {
                 val projects = Spaces.projects(features, projectList, companyHeld?.company)
                 val projectIds = projects.map { it.id }
                 val spaceList = remember(projects, botsNow, waitingNow, groupsNow, needsHeld) { Spaces.list(projects, botsNow.orEmpty(), waitingNow, groupsNow.orEmpty(), needsHeld) }
-                var space by rememberSaveable { mutableStateOf(Spaces.HOME) }
-                var newSpace by rememberSaveable { mutableStateOf(false) } // "New project": the start screen, no project yet
                 var searchAsk by rememberSaveable { mutableStateOf(0) }
+                var scrollToToday by remember { mutableStateOf(false) } // the list's Needs you row asks Home to scroll to Today
                 fun goSpace(id: String, keep: Boolean = true) {
                     val request = ++conversationRequest
                     space = id
@@ -321,12 +329,12 @@ class MainActivity : ComponentActivity() {
                     if (keep) scope.launch { app.settings.setSpace(id) }
                     if (id == Spaces.HOME) {
                         // Back to the Chief's chat, from the project or a chat opened on it (#757).
-                        if (keypad || route == "company" || runCatching { nav.getBackStackEntry("company") }.isSuccess) nav.popBackStack("home", inclusive = false)
+                        if (mainPanel || route == "company" || runCatching { nav.getBackStackEntry("company") }.isSuccess) nav.popBackStack("home", inclusive = false)
                         return
                     }
                     app.store.showProject(id)
                     scope.launch { app.settings.setProject(id) }
-                    if (keypad) {
+                    if (mainPanel) {
                         val project = projects.firstOrNull { it.id == id }
                         val entryAtRequest = nav.currentBackStackEntry
                         scope.launch {
@@ -350,7 +358,7 @@ class MainActivity : ComponentActivity() {
                     app.store.newProject()
                     newSpace = true
                     panelKept = null
-                    if (keypad) nav.popBackStack("home", inclusive = false) else if (wide) nav.openBeside("company") else nav.navigate("company") { launchSingleTop = true }
+                    if (mainPanel) nav.popBackStack("home", inclusive = false) else if (wide) nav.openBeside("company") else nav.navigate("company") { launchSingleTop = true }
                 }
                 // Beside the list, one chat takes the other's place; the Chief's is the one below them all.
                 fun open(to: String) { conversationRequest++; panelKept = SettingsPanel.chosen(panelKept, room); if (wide) nav.openBeside(to) else nav.navigate(to) { launchSingleTop = true } }
@@ -359,7 +367,7 @@ class MainActivity : ComponentActivity() {
                 // From a botdot with projects the spaces are there before the first one: it starts from them (#853).
                 // Kept while the spaces are the same, so a bot's work does not rebuild the NavHost below (#1114).
                 val spaceWays = rememberSpaceWays(spaceList, if (newSpace) "" else space, on = dev.botdot.app.data.CompanySetup.shows(features), pick = { goSpace(it) }, new = { startProject() }, newBot = { startBot() })
-                val railed = keypad && spaceWays.shown
+                val railed = mainPanel && spaceWays.shown
                 // A device that was in a project opens in it again, once the projects are read; one that is gone is Home.
                 var placeKept by rememberSaveable { mutableStateOf(false) }
                 LaunchedEffect(features, route, companyHeld) {
@@ -384,13 +392,13 @@ class MainActivity : ComponentActivity() {
                 // Back from the project on a phone, or beside the list: Home again.
                 var lastRoute by remember { mutableStateOf<String?>(null) }
                 LaunchedEffect(route) {
-                    if (!keypad && lastRoute == "company" && route == "home" && (space != Spaces.HOME || newSpace)) { space = Spaces.HOME; newSpace = false; app.settings.setSpace(Spaces.HOME) }
+                    if (!mainPanel && lastRoute == "company" && route == "home" && (space != Spaces.HOME || newSpace)) { space = Spaces.HOME; newSpace = false; app.settings.setSpace(Spaces.HOME) }
                     lastRoute = route
                 }
                 // The window grew past 840 dp with the project open beside the list: it moves left of the chat.
-                LaunchedEffect(keypad, route) {
-                    if (keypad && route == "company") nav.popBackStack("home", inclusive = false)
-                    else if (!keypad && route == "home" && (space != Spaces.HOME || newSpace) && placeKept) { if (wide) nav.openBeside("company") else nav.navigate("company") { launchSingleTop = true } }
+                LaunchedEffect(mainPanel, route) {
+                    if (mainPanel && route == "company") nav.popBackStack("home", inclusive = false)
+                    else if (!mainPanel && route == "home" && (space != Spaces.HOME || newSpace) && placeKept) { if (wide) nav.openBeside("company") else nav.navigate("company") { launchSingleTop = true } }
                 }
                 @Composable
                 fun Home(modifier: Modifier) {
@@ -399,6 +407,8 @@ class MainActivity : ComponentActivity() {
                         app, modifier,
                         active = when {
                             !panes -> null
+                            // Home's page, and the Board's own page under it: the Board row.
+                            mainPanel && (route == "home" || route == "dashboard") -> BOARD
                             route == "home" || route?.startsWith("chief") == true -> "chief"
                             route == "company" -> "company"
                             route.startsWith("group/") -> id?.let { groupKey(it) }
@@ -409,17 +419,19 @@ class MainActivity : ComponentActivity() {
                         onChief = {
                             // The Chief chat that has new replies; with none, the latest.
                             val fresh = app.store.chief.value.value?.chats?.firstOrNull { it.unread > 0 }?.id
-                            if (fresh != null) open("chief/$fresh") else { panelKept = SettingsPanel.chosen(panelKept, room); if (wide) nav.popBackStack("home", inclusive = false) else nav.navigate("chief/latest") }
+                            if (fresh != null) open("chief/$fresh") else if (mainPanel) open("chief/latest") else { panelKept = SettingsPanel.chosen(panelKept, room); if (wide) nav.popBackStack("home", inclusive = false) else nav.navigate("chief/latest") }
                         },
                         onNew = { open("chief/new") },
                         onDashboard = { open("dashboard") },
                         onHit = { h -> app.jump = h; if (h.chatId != null) open("chief/${h.chatId}") else if (h.group != null) open("group/${h.group?.id}") else h.bot?.let { open("bot/${it.id}") } },
-                        onNeedsYou = { open("needs") },
+                        // Beside Home's page: its Today, at the tab of what waits.
+                        onNeedsYou = if (mainPanel) ({ scope.launch { app.settings.setHomeTab(HomeTab.NEEDS.id) }; scrollToToday = true; panelKept = SettingsPanel.chosen(panelKept, room); nav.popBackStack("home", inclusive = false) }) else ({ open("needs") }),
+                        onHome = { panelKept = SettingsPanel.chosen(panelKept, room); nav.popBackStack("home", inclusive = false) },
                         onOpen = { open(it) },
                         // Beside the chat the list's width says what a row shows.
-                        shows = if (panes && !keypad) ListWidth.shows(listWidth) else ListWidth.Shows.ALL,
-                        keypad = keypad,
-                        keys = keys.takeIf { keypad },
+                        shows = if (panes) ListWidth.shows(listWidth) else ListWidth.Shows.ALL,
+                        panel = mainPanel,
+                        keys = keys.takeIf { mainPanel },
                         // A phone: the pages as sections of keys, and each chat full screen.
                         sections = home == Keypad.Home.PHONE,
                         spaces = spaceWays,
@@ -450,11 +462,11 @@ class MainActivity : ComponentActivity() {
 
                 // The name the owner gave the Chief (ChiefName), for every screen that shows it.
                 val chiefName by app.store.chiefName.collectAsState()
-                // Beside the keypad there is no list to hide.
+                // From 840 dp there is no list to hide.
                 // Back from a missing app's sign-in page: its card asks how the connection stands (ConnectAsks).
                 val inFront by app.resumed.collectAsState()
                 LaunchedEffect(inFront) { if (inFront) dev.botdot.app.ui.ConnectAsks.check(app) }
-                CompositionLocalProvider(LocalListToggle provides toggleList.takeIf { panes && !keypad }, LocalChiefName provides chiefName,
+                CompositionLocalProvider(LocalListToggle provides toggleList.takeIf { panes && !mainPanel }, LocalChiefName provides chiefName,
                     dev.botdot.app.ui.LocalOpenConnectors provides { nav.navigate("connectors") },
                     // The rows of a project update's card open a chat, the cards in Needs you or the project's Board (#1755).
                     dev.botdot.app.ui.LocalProjectUpdateWays provides dev.botdot.app.ui.ProjectUpdateWays(botsNow, { open(it) }, { goSpace(it) }, cardsWaiting),
@@ -472,8 +484,8 @@ class MainActivity : ComponentActivity() {
                 if (railed) SpaceRail(spaceWays, busy = chiefNow?.busy == true || botsNow.orEmpty().any { it.running },
                     onSearch = { if (space != Spaces.HOME || newSpace) goSpace(Spaces.HOME); searchAsk++ }, onSettings = { open("settings") })
                 WindowSurface(panes) {
-                HomePanes(home, width.value.toInt(), listShown,
-                    keypad = { m -> if (keypad && (space != Spaces.HOME || newSpace)) ProjectPane(m) else Home(m) },
+                HomePanes(home, width.value.toInt(), listShown, projectPage,
+                    page = { m -> ProjectPane(m) },
                     list = {
                         Home(Modifier.width(listWidth.dp).fillMaxHeight())
                         // What is kept is the width the list ended at, not how far the finger went past its limits.
@@ -499,7 +511,9 @@ class MainActivity : ComponentActivity() {
                         PausedScreen(app)
                     }
                     composable("home") {
-                        if (wide) ChiefScreen(app, "latest", emptyList(), "", onSettings = { panelKept = SettingsPanel.toggle(panelKept, SettingsPanel.CHIEF) }, onNeeds = { nav.navigate("needs") },
+                        if (homePage) HomePage(app, onOpenBot = { open("bot/$it") }, onChief = { open("chief/latest") }, onAllTiles = { open("dashboard") }, onChat = { open("chief/$it") },
+                            scrollToToday = scrollToToday, onScrolled = { scrollToToday = false })
+                        else if (wide) ChiefScreen(app, "latest", emptyList(), "", onSettings = { panelKept = SettingsPanel.toggle(panelKept, SettingsPanel.CHIEF) }, onNeeds = { nav.navigate("needs") },
                             onBot = { open("bot/$it") }, onScreen = { nav.navigate("screen/$it") }, onSkills = { nav.navigate("skills") }, onSignIn = { nav.navigate("settings") { launchSingleTop = true } }, onFiles = { nav.navigate("files/${UploadedFiles.CHIEF}") }, onGroup = { openGroup(it) }, onProject = { goSpace(it) }) {}
                         else Home(Modifier.fillMaxSize())
                     }
@@ -670,7 +684,7 @@ class MainActivity : ComponentActivity() {
         outState.putString(SHARED_TEXT, sharedText.value)
     }
 
-    // A hardware keyboard: the keypad on screen answers its digits, Esc and Ctrl+K before anything else does
+    // A hardware keyboard: the list on screen answers its digits, Esc and Ctrl+K before anything else does
     // (Keypad.action), and leaves a field that has focus everything else. RestrictedApi is suppressed because
     // androidx.core marks its own override of the platform's public Activity.dispatchKeyEvent as library-only.
     @SuppressLint("RestrictedApi")
@@ -684,7 +698,7 @@ class MainActivity : ComponentActivity() {
         return super.dispatchKeyEvent(event)
     }
 
-    /** A key the keypad knows, as [Keypad.Press] names it; null for any other. */
+    /** A key the list knows, as [Keypad.Press] names it; null for any other. */
     private fun pressOf(event: KeyEvent): Keypad.Press? {
         val key = when (val code = event.keyCode) {
             in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 -> "${code - KeyEvent.KEYCODE_0}"

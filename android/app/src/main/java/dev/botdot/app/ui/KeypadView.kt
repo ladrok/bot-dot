@@ -83,14 +83,11 @@ import dev.botdot.app.data.Bot
 import dev.botdot.app.data.tr
 import kotlinx.serialization.json.JsonElement
 
-// The keypad drawn (#496, quiet keys #636): every page one under the other (#516). A key is a head and a name, with
-// no frame: one dot on the head says its state, and a line under the name only while it works. The pinned keys are
-// the first row, without a heading; the categories flow side by side, each its name over its keys. The digits 1 to 9
-// are Keypad.digits (#366); what a key of a hardware keyboard does is Keypad.action; where a dragged key lands is
+// The keys of a phone's home (#498, #636) and of a project's team, and what the owner's hardware keyboard does in the
+// list (ADR 283): a key is a head and a name, with no frame, and a line under the name says its state. The pinned keys
+// are the first row, without a heading; the categories flow side by side, each its name over its keys. The digits 1 to
+// 9 are Keypad.digits (#366); what a key of a hardware keyboard does is Keypad.action; where a dragged key lands is
 // Keypad.move (#499).
-
-/** The last place on the keypad, after the last page: adding a bot starts in the Chief's chat. */
-internal const val ASK_FOR_A_BOT = "Ask the Chief for a bot"
 
 /**
  * What a key shows: the head (or a group's [members]) and the name; [line]: what the list's row has for it, shown
@@ -105,8 +102,8 @@ internal data class KeyLook(
 )
 
 /**
- * A key dragged across the keypad (#499): which, how far, and where each key, page heading and the last place stand
- * in the window, to find what it is let go on.
+ * A key dragged across a phone's home (#499): which, how far, and where each key and page heading stand in the window,
+ * to find what it is let go on.
  */
 private class KeyDrag {
     var key by mutableStateOf<Keypad.Key?>(null)
@@ -115,9 +112,8 @@ private class KeyDrag {
     var start = Offset.Zero
     val keys = mutableMapOf<String, Rect>()
     val heads = mutableMapOf<Int, Rect>()
-    var lastPlace: Rect? = null // the last place, which asks the Chief for a bot
 
-    /** Where the dragged [key] would land on [pages]: a page's heading, another key, or the last place. */
+    /** Where the dragged [key] would land on [pages]: a page's heading or another key. */
     fun aim(key: Keypad.Key, pages: List<Keypad.Page>): Aim? {
         val at = start + moved
         heads.entries.firstOrNull { it.key in pages.indices && it.value.contains(at) }?.let { return Aim(it.key, null) }
@@ -125,7 +121,7 @@ private class KeyDrag {
             val on = page.keys.indexOfFirst { it.id != key.id && keys[it.id]?.contains(at) == true }
             if (on >= 0) return Aim(i, on)
         }
-        return if (pages.isNotEmpty() && lastPlace?.contains(at) == true) Aim(pages.lastIndex, pages.last().keys.size) else null
+        return null
     }
 
     /** The pages as they are now, and who saves where a key lands ([rememberKeyDrag]); null: no key moves. */
@@ -189,41 +185,6 @@ internal fun phoneColumns(width: Float): Int = ((width + PHONE_GAP.value) / (PHO
 internal fun phoneKeyWidth(widthPx: Float, gapPx: Float, columns: Int): Float = floor((widthPx - gapPx * (columns - 1)) / columns)
 
 /**
- * The keypad: every page, the pinned keys first and the categories after them side by side, and all of it scrolls.
- * [active]: the key whose chat is open beside it, which stays lit. [digitsShown]: a hardware keyboard is attached, and
- * each key shows its digit. [onAsk]: the last place, which asks the Chief for a bot. [onMove]: a key pressed and held,
- * then dragged onto another key or onto a page's heading, and the place it is to have there ([Keypad.move]); nothing
- * is called when it would stay where it is. [folded]: the list's folded categories, whose pages show only their
- * heading (#171); [onFold]: a category's heading tapped, to fold or open it.
- */
-@Composable
-internal fun KeypadView(
-    pages: List<Keypad.Page>, active: String?, look: (Keypad.Key) -> KeyLook,
-    onKey: (Keypad.Key) -> Unit, onAsk: () -> Unit, modifier: Modifier = Modifier, digitsShown: Boolean = false,
-    onMove: ((Keypad.Key, ListLayout.Place) -> Unit)? = null,
-    folded: Set<String> = emptySet(), onFold: ((Keypad.Page) -> Unit)? = null,
-) {
-    val drag = rememberKeyDrag(pages, onMove)
-    val dragged = drag.key
-    val aim = dragged?.let { drag.aim(it, pages) }
-    val digits = Keypad.digits(pages, Keypad.shownKeys(pages, folded))
-    // While a key is dragged the keys stand still, so the finger moves the key and not the page.
-    Column(modifier.fillMaxWidth().testTag(KEYPAD_PAGES).verticalScroll(rememberScrollState(), enabled = dragged == null).padding(horizontal = Space.s16, vertical = Space.s12)) {
-        KeyPages(pages, folded, onFold,
-            heading = { i -> drag.heading(i) },
-            headingLit = { i -> aim == Aim(i, null) },
-            onHeadingGone = { i -> drag.heads.remove(i) },
-        ) { i, n, k ->
-            DisposableEffect(k.id) { onDispose { drag.keys.remove(k.id) } }
-            QuietKey(look(k), WIDE_KEY, lit = k.id == active, aimed = aim == Aim(i, n), number = if (digitsShown) Keypad.digitOf(digits, k) else 0, modifier = drag.of(k)) { onKey(k) }
-        }
-        // The last place, after the last page's keys; with no bot yet, alone, where the first one is asked for.
-        AskKey(onAsk, aimed = pages.isNotEmpty() && aim == Aim(pages.lastIndex, pages.last().keys.size),
-            modifier = Modifier.padding(top = Space.s12).onGloballyPositioned { drag.lastPlace = it.boundsInRoot() })
-    }
-}
-
-/**
  * [pages] as quiet keys: the pinned page's keys in the first row with no heading, then each other page, its name over
  * its keys, side by side as they fit. [heading]: what a page's heading carries (where it stands, for a drag);
  * [headingLit]: a dragged key is over it. [key]: draws the key [k], the [n]th of the page [i].
@@ -285,9 +246,6 @@ private fun folds(page: Keypad.Page, onFold: ((Keypad.Page) -> Unit)?) = onFold 
 private fun Modifier.folding(page: Keypad.Page, folded: Boolean, onFold: ((Keypad.Page) -> Unit)?): Modifier =
     if (!folds(page, onFold)) this
     else clickable(onClickLabel = if (folded) tr("Show this category") else tr("Hide this category")) { onFold?.invoke(page) }
-
-/** The tag of the keypad's pages, which scroll (KeypadUiTest). */
-internal const val KEYPAD_PAGES = "keypad-pages"
 
 private val KEY_SHAPE = Radius.card
 
@@ -356,7 +314,7 @@ internal const val KEY_STATE = "key-state"
 
 /** The head on a key, or a group's heads. */
 @Composable
-private fun KeyHead(look: KeyLook, size: Int) {
+internal fun KeyHead(look: KeyLook, size: Int) {
     if (look.members != null) GroupPicture(look.members, size) else BotFigure(look.color, look.state, size, look.outfit)
 }
 
@@ -370,13 +328,7 @@ private fun KeyHead(look: KeyLook, size: Int) {
 private fun KeyState(look: KeyLook) {
     val p = LocalPaper.current
     val kind = look.status.kind
-    val dot = when (kind) {
-        Keypad.StatusKind.WORKING, Keypad.StatusKind.DONE -> p.ok
-        Keypad.StatusKind.NEEDS -> p.warn
-        Keypad.StatusKind.UNREAD -> p.mention
-        Keypad.StatusKind.FAILED -> p.err
-        Keypad.StatusKind.IDLE -> p.line2
-    }
+    val dot = statusDot(kind, p)
     val loud = Keypad.loud(kind)
     val live = kind == Keypad.StatusKind.WORKING && look.line.isNotBlank()
     val text = if (!live) look.status.text else if (look.who.isNotEmpty()) "${look.who}: ${look.line}" else look.line
@@ -391,9 +343,18 @@ private fun KeyState(look: KeyLook) {
     }
 }
 
+/** The colour of the dot beside a status's words: green while it works or is done, amber when it needs the owner, blue with new replies, red when it failed, grey when idle. */
+internal fun statusDot(kind: Keypad.StatusKind, p: Paper): Color = when (kind) {
+    Keypad.StatusKind.WORKING, Keypad.StatusKind.DONE -> p.ok
+    Keypad.StatusKind.NEEDS -> p.warn
+    Keypad.StatusKind.UNREAD -> p.mention
+    Keypad.StatusKind.FAILED -> p.err
+    Keypad.StatusKind.IDLE -> p.line2
+}
+
 /** A key's scale: 1, and once when its bot goes from Working to Done, up to 1.03 and back (#496). */
 @Composable
-private fun donePop(kind: Keypad.StatusKind): Float {
+internal fun donePop(kind: Keypad.StatusKind): Float {
     val scale = remember { Animatable(1f) }
     var was by remember { mutableStateOf(kind) }
     LaunchedEffect(kind) {
@@ -402,23 +363,6 @@ private fun donePop(kind: Keypad.StatusKind): Float {
         if (done) { scale.animateTo(1.03f, Motion.enter(Motion.FAST)); scale.animateTo(1f, Motion.exit()) }
     }
     return scale.value
-}
-
-/**
- * The last place on the keypad: a dashed head that opens a new chat with the Chief, to ask it for a bot. [aimed]: a
- * dragged key is over it, and would go last on the last page.
- */
-@Composable
-private fun AskKey(onAsk: () -> Unit, modifier: Modifier = Modifier, aimed: Boolean = false) {
-    val p = LocalPaper.current
-    val size = WIDE_KEY
-    Column(modifier.width(size.width).clip(KEY_SHAPE).clickable(onClick = onAsk).padding(horizontal = Space.s8, vertical = Space.s12), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(size.head.dp).drawBehind {
-            drawCircle(if (aimed) p.text else p.line2, style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))))
-        }, contentAlignment = Alignment.Center) { Text("+", color = p.faint, fontSize = Type.s20) }
-        Spacer(Modifier.height(Space.s8))
-        Text(tr("Ask the Chief for a bot"), color = p.faint, fontSize = Type.s12, lineHeight = Type.line16, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-    }
 }
 
 /** How tall the fade over the Chief's field is, and the room under a phone's last keys that it covers. */
@@ -524,18 +468,21 @@ internal fun KeypadKeys(relay: KeyRelay?, pages: List<Keypad.Page>, keysShown: B
 }
 
 /**
- * The home of a wide window, left of the chat: the keypad from 840 dp, else the list, which the owner can hide
- * ([listShown]). [home]: what the window's width gives ([Keypad.home]); [window]: that width, in dp. The chat stays
- * in one place whatever stands beside it, so what is typed in it stays when the window is resized.
+ * The home of a wide window (ADR 283): from 840 dp ([Keypad.Home.PANEL]) the list stands left of the main panel, which
+ * is Home or the chat that is open ([chat]); a project's page ([projectPage]) takes the list's place, its chat in a
+ * column beside it. Narrower, the list stands beside the chat while the owner shows it ([listShown]). [window]: the
+ * window's width, in dp. The chat stays in one place whatever stands beside it, so what is typed in it stays when the
+ * window is resized.
  */
 @Composable
-internal fun RowScope.HomePanes(home: Keypad.Home, window: Int, listShown: Boolean, keypad: @Composable (Modifier) -> Unit, list: @Composable () -> Unit, chat: @Composable (Modifier) -> Unit) {
-    if (home == Keypad.Home.KEYPAD) {
-        keypad(Modifier.weight(1f).fillMaxHeight())
-        // In a window the chat is a card of its own (#1858), so a gap parts it from the keypad; else a line does.
+internal fun RowScope.HomePanes(home: Keypad.Home, window: Int, listShown: Boolean, projectPage: Boolean, page: @Composable (Modifier) -> Unit, list: @Composable () -> Unit, chat: @Composable (Modifier) -> Unit) {
+    val columned = home == Keypad.Home.PANEL && projectPage
+    if (columned) {
+        page(Modifier.weight(1f).fillMaxHeight())
+        // In a window the chat is a card of its own (#1858), so a gap parts it from the page; else a line does.
         if (LocalGround.current != null) Spacer(Modifier.width(Space.s8)) else Box(Modifier.width(1.dp).fillMaxHeight().background(LocalPaper.current.line))
-    } else if (home == Keypad.Home.LIST && listShown) list()
-    chat(if (home == Keypad.Home.KEYPAD) Modifier.width(Keypad.chatWidth(window).dp).fillMaxHeight() else Modifier.weight(1f).fillMaxHeight())
+    } else if (home == Keypad.Home.PANEL || (home == Keypad.Home.LIST && listShown)) list()
+    chat(if (columned) Modifier.width(Keypad.chatWidth(window).dp).fillMaxHeight() else Modifier.weight(1f).fillMaxHeight())
 }
 
 /**

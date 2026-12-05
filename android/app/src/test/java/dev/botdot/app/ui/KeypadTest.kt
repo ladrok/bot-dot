@@ -269,11 +269,11 @@ class KeypadTest {
 
     // Width
 
-    @Test fun theKeypadIsTheHomeFrom840AndTheListFrom600() {
+    @Test fun aListAndOneMainPanelAreTheHomeFrom840AndTheListBesideTheChatFrom600() {
         assertEquals(Keypad.Home.PHONE, Keypad.home(599))
         assertEquals(Keypad.Home.LIST, Keypad.home(600))
         assertEquals(Keypad.Home.LIST, Keypad.home(839))
-        assertEquals(Keypad.Home.KEYPAD, Keypad.home(840))
+        assertEquals(Keypad.Home.PANEL, Keypad.home(840))
     }
 
     // A key's status words are muted, its colour in the dot; only Needs you keeps colour and weight (#724)

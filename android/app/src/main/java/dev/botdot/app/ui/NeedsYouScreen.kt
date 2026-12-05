@@ -66,6 +66,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.heightIn
@@ -158,12 +159,16 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/** Everything waiting for you: bots asking for logins or to pay, Bitwarden, jobs and memory changes to approve. */
+/**
+ * Everything waiting for you: bots asking for logins or to pay, Bitwarden, jobs and memory changes to approve.
+ * [home]: the cards stand in Home's Today tab (ADR 283), under what Home puts above them, in one list with it: no top bar,
+ * and no way back to leave after the last card.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NeedsYouScreen(app: BotDotApp, onChat: (String) -> Unit = {}, onDone: (() -> Unit)? = null, onBack: () -> Unit) {
+fun NeedsYouScreen(app: BotDotApp, onChat: (String) -> Unit = {}, onDone: (() -> Unit)? = null, home: HomeEmbed? = null, onBack: () -> Unit) {
     // After the last card, back where the screen was opened from: only while it is the screen in front.
-    val leave = onDone ?: onBack
+    val leave = if (home != null) ({}) else onDone ?: onBack
     val p = LocalPaper.current
     val api by app.api.collectAsState()
     val scope = rememberCoroutineScope()
@@ -273,32 +278,37 @@ fun NeedsYouScreen(app: BotDotApp, onChat: (String) -> Unit = {}, onDone: (() ->
         )
     }
 
+    // AI jobs and memory changes need only a yes; a script, logins, payments and Bitwarden need you to look.
+    // Every answer at once, then the lists once (#1112): not a read of four lists after each.
+    @Composable
+    fun ApproveAll(modifier: Modifier) {
+        val label = all.label ?: return
+        Button(onClick = {
+            scope.launch {
+                coroutineScope {
+                    all.jobs.forEach { (b, j) -> launch { answer(jobKey(b, j), jobWho(b, j), jobCard(j).title, true) { api!!.approveJob(b.id, j.id, true) } } }
+                    all.memory.forEach { m -> launch { answer("m:${m.id}", memWho(m), memoryCard(m, features).title, true) { api!!.settleMemoryChange(m.id, true) } } }
+                }
+                load()
+                answered()
+            }
+        }, colors = ButtonDefaults.buttonColors(containerColor = p.ink, contentColor = p.inkText), modifier = modifier) { Text(label) }
+    }
+
     Scaffold(
         containerColor = p.bg,
         snackbarHost = { BotSnackbarHost(snack) },
         topBar = {
-            TopAppBar(navigationIcon = { BackButton(onBack) }, colors = TopAppBarDefaults.topAppBarColors(containerColor = p.bg),
+            if (home == null) TopAppBar(navigationIcon = { BackButton(onBack) }, colors = TopAppBarDefaults.topAppBarColors(containerColor = p.bg),
                 title = { Text(tr("Needs you"), style = MaterialTheme.typography.titleMedium) },
-                actions = {
-                    // AI jobs and memory changes need only a yes; a script, logins, payments and Bitwarden need you to look.
-                    all.label?.let { label ->
-                        // Every answer at once, then the lists once (#1112): not a read of four lists after each.
-                        Button(onClick = {
-                            scope.launch {
-                                coroutineScope {
-                                    all.jobs.forEach { (b, j) -> launch { answer(jobKey(b, j), jobWho(b, j), jobCard(j).title, true) { api!!.approveJob(b.id, j.id, true) } } }
-                                    all.memory.forEach { m -> launch { answer("m:${m.id}", memWho(m), memoryCard(m, features).title, true) { api!!.settleMemoryChange(m.id, true) } } }
-                                }
-                                load()
-                                answered()
-                            }
-                        }, colors = ButtonDefaults.buttonColors(containerColor = p.ink, contentColor = p.inkText), modifier = Modifier.padding(end = Space.s8)) { Text(label) }
-                    }
-                })
+                actions = { ApproveAll(Modifier.padding(end = Space.s8)) })
         },
     ) { pad ->
         PullToRefreshBox(isRefreshing = refreshing, onRefresh = { scope.launch { refreshing = true; load(); refreshing = false } }, modifier = Modifier.padding(pad).fillMaxSize()) {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(Space.s16), verticalArrangement = Arrangement.spacedBy(Space.s12)) {
+            LazyColumn(Modifier.fillMaxSize(), state = home?.state ?: rememberLazyListState(), contentPadding = PaddingValues(Space.s16), verticalArrangement = Arrangement.spacedBy(Space.s12)) {
+                home?.top?.invoke(this)
+                // In Home the button stands over the cards, where the top bar would hold it.
+                if (home != null && all.label != null) item(key = "approve-all") { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { ApproveAll(Modifier) } }
                 if (loaded && requests.isEmpty() && !locked && waitingJobs.isEmpty() && memory.isEmpty() && plans.isEmpty() && asks.isEmpty() && tiles.isEmpty()) item {
                     Text(tr("All done."), color = p.muted, modifier = Modifier.padding(Space.s12))
                 }

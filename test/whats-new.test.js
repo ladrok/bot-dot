@@ -24,6 +24,13 @@ test("every note in whats-new/ has a title and 2 to 4 points, and a name that is
   for (const n of whatsNew.read(NOTES)) assert.equal(n.error, undefined, `whats-new/${n.id}.md ${n.error}`);
 });
 
+test('no note in whats-new/ is dated after today: one dated ahead hides every later note until its day', () => {
+  // Today anywhere on Earth (UTC+14 is the furthest ahead), so a note dated the day it is written always passes.
+  const today = new Date(Date.now() + 14 * 3600e3).toISOString().slice(0, 10);
+  const ahead = whatsNew.read(NOTES).map((n) => n.id).filter((id) => id.slice(0, 10) > today);
+  assert.deepEqual(ahead, [], `notes dated after ${today}: give each the day it is merged`);
+});
+
 test('every note has a Polish twin in whats-new/pl/ by the same rules, and every twin an English note (#646)', () => {
   const english = fs.readdirSync(NOTES).filter((f) => f.endsWith('.md') && f !== 'README.md').sort();
   const polish = fs.readdirSync(path.join(NOTES, 'pl')).sort();
@@ -95,6 +102,41 @@ test('unseen notes: none at first, then every new one newest first, until seen',
   assert.deepEqual(w.unseen(), [], 'an older id never takes it back');
   assert.throws(() => w.seen('../etc'), /which note/);
   assert.throws(() => w.seen('2099-01-01-future'), /which note/, 'only a note there is');
+});
+
+test('an id from before the notes got their merge dates had exactly the notes that sorted at or before it then', () => {
+  for (const [old, now] of Object.entries(whatsNew.RENAMED)) assert.equal(old.slice(10), now.slice(10), `${old}: only its date changes`);
+  const K1 = '2026-12-01-zz-kept', K2 = '2026-12-04-not-renamed', LATE = '2026-12-06-next';
+  const R1 = '2026-12-01-a-member-is-named-by-its-whole-name'; // 12-06 then
+  const R2 = '2026-12-02-a-chat-you-read-back-up-stays-where-you-are'; // 12-09 then
+  const R3 = '2026-12-02-a-new-secret-for-a-saved-login-is-typed-where-you-talk'; // 12-08 then
+  const R4 = '2026-12-05-a-group-message-nobody-answered-says-so'; // 12-11 then
+  const R5 = '2026-12-05-todo-counts-only-todos'; // 12-10 then
+  const dir = tmp();
+  for (const id of [K1, R1, R2, R3, K2, R4, R5, LATE]) write(dir, id);
+  const ids = (notes) => notes.map((n) => n.id).sort();
+  // An account that saw a-new-secret (12-08 then): a-chat (12-09), the 12-10 and 12-11 notes and one added since show.
+  const dataDir = tmp();
+  fs.writeFileSync(path.join(dataDir, 'whats-new.json'), JSON.stringify({ seen: '2026-12-08-a-new-secret-for-a-saved-login-is-typed-where-you-talk' }));
+  const w = whatsNew.create({ dir, dataDir });
+  assert.deepEqual(ids(w.unseen()), [R2, R4, R5, LATE]);
+  w.seen(LATE);
+  assert.deepEqual(w.unseen(), [], 'seen in the ids now');
+  // An account that saw the newest note then: only the one added since.
+  const all = tmp();
+  fs.writeFileSync(path.join(all, 'whats-new.json'), JSON.stringify({ seen: '2026-12-11-a-group-message-nobody-answered-says-so' }));
+  assert.deepEqual(ids(whatsNew.create({ dir, dataDir: all }).unseen()), [LATE]);
+  // A server not yet updated says its newest note by its id then: the update brings exactly what it lacks.
+  assert.deepEqual(ids(whatsNew.after(K1, { dir })), [R1, R2, R3, K2, R4, R5, LATE], 'a kept id: not the kept note it has, all renamed ones');
+  assert.deepEqual(ids(whatsNew.after('2026-12-10-todo-counts-only-todos', { dir })), [R4, LATE]);
+  assert.deepEqual(ids(whatsNew.after(R5, { dir })), [LATE], 'an id now has the notes up to it');
+  // A report fixed in a note (#1569), either id old or new, against a server's newest note, old or new.
+  assert.equal(whatsNew.ships(K2, K1), true, 'a kept id has the kept notes before it');
+  assert.equal(whatsNew.ships(K2, R2), false, 'a kept id from then lacked a-chat (12-09 then)');
+  assert.equal(whatsNew.ships('2026-12-11-a-group-message-nobody-answered-says-so', '2026-12-11-a-group-message-nobody-answered-says-so'), true, 'both old');
+  assert.equal(whatsNew.ships(LATE, '2026-12-11-a-group-message-nobody-answered-says-so'), true, 'fixed under the old id, server updated');
+  assert.equal(whatsNew.ships('2026-12-10-todo-counts-only-todos', R4), false, 'a server without the fix is never said to have it');
+  assert.equal(whatsNew.ships(R5, R2), true, 'ids now compare as they are');
 });
 
 test("a note whose name starts another's sorts by its id, so a new account has seen both and the newest is the longer", () => {

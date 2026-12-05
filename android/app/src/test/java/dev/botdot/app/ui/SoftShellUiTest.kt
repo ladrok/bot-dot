@@ -109,6 +109,35 @@ class SoftShellUiTest {
         }
     }
 
+    @Test fun aWorkingKeyKeepsItsPatchOnAPanesGroundInTheWindowLight() = workingKey("light", LightPaper)
+    @Test fun aWorkingKeyKeepsItsPatchOnAPanesGroundInTheWindowDark() = workingKey("dark", DarkPaper)
+
+    // A project's page and Home both stand on paneGround(): in the window it is the window's own surface, so a working
+    // key's patch (the page's colour) still stands out from it.
+    private fun workingKey(name: String, p: Paper) {
+        val bots = listOf(Bot(id = "cook", name = "Cook", color = "#e24b4a"))
+        val pages = Keypad.pages(bots, emptyList())
+        val look = { k: Keypad.Key -> (k as Keypad.Key.OfBot).bot.let { KeyLook(it.name, "Working", it.color, status = Keypad.status(running = true)) } }
+        run {
+            within(p) {
+                CompositionLocalProvider(LocalGround provides p.panel) {
+                    Box(Modifier.fillMaxSize().background(paneGround()).testTag("pane")) {
+                        KeypadView(pages, active = null, look = look, onKey = {}, onAsk = {}, modifier = Modifier.fillMaxSize())
+                    }
+                }
+            }
+            rule.waitForIdle()
+            assertColor("$name: the pane stands on the window's surface", p.panel, pixel("pane", 2f, 2f))
+            // Along the key's name, the key's own patch (the page's colour) shows beside the words, on the window's surface.
+            val name0 = rule.onNodeWithText("Cook").fetchSemanticsNode().boundsInRoot
+            val bitmap = rule.onNodeWithTag("pane").captureToImage().asAndroidBitmap()
+            val y = ((name0.top + name0.bottom) / 2).toInt().coerceIn(0, bitmap.height - 1)
+            val near = { c: Color, w: Color -> listOf(w.red - c.red, w.green - c.green, w.blue - c.blue).all { kotlin.math.abs(it) <= 2f / 255 } }
+            val row = (0 until bitmap.width).map { Color(bitmap.getPixel(it, y)) }
+            assertTrue("$name: the working key's patch, the page's colour, shows on the pane", row.any { near(it, p.bg) })
+        }
+    }
+
     @Test fun aCountIsASunkenChipLight() = chips("light", LightPaper)
     @Test fun aCountIsASunkenChipDark() = chips("dark", DarkPaper)
 

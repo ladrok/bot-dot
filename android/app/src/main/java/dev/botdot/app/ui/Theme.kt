@@ -268,6 +268,9 @@ fun Paper.onRail(): Paper = copy(
  */
 val LocalGround = staticCompositionLocalOf<Color?> { null }
 
+/** The ground a pane stands on: the window's [LocalGround] on a wide screen, the page's [Paper.bg] on a phone (#1858). */
+@Composable fun paneGround(p: Paper = LocalPaper.current): Color = LocalGround.current ?: p.bg
+
 /** A secondary button (#723): filled, not ringed. The same parameters as Material's OutlinedButton, whose place it takes. */
 @Composable
 fun SecondaryButton(

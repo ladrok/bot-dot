@@ -254,7 +254,7 @@ internal fun CompanyScreen(app: BotDotApp, wide: Boolean, ways: CompanyWays = Co
         ui.follow(settingsOf)
         return ProjectSettings(ui, settingsOf, wide, ways)
     }
-    Column(Modifier.fillMaxSize().background(p.bg).imePadding()) {
+    Column(Modifier.fillMaxSize().background(paneGround(p)).imePadding()) {
         Spacer(Modifier.statusBarsPadding())
         val c = held?.company
         when {

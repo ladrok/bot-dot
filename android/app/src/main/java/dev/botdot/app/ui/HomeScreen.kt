@@ -416,7 +416,7 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
     val keyboard = config.keyboard == Configuration.KEYBOARD_QWERTY && config.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_NO
 
     CompositionLocalProvider(LocalListShows provides shows) {
-    Column(modifier.background(LocalGround.current ?: p.bg)) {
+    Column(modifier.background(paneGround(p))) {
         // The logo and the list's buttons: in a row, or one under the other in a list of figures, which has no search.
         if (figures) Column(Modifier.fillMaxWidth().statusBarsPadding().padding(vertical = Space.s8), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.s8)) {
             Logo(busy = chiefBusy || bots.orEmpty().any { it.running })

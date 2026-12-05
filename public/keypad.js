@@ -183,6 +183,30 @@ function teamWaits(project, items, groups, asking = []) {
   return out;
 }
 
+// What waits for the owner in a project (ADR 132): what its page lists under Needs you, as one number for its rail
+// square. The cards (a batch counts each of its asks) of the project's bots (its teams' and its own `bots`), those asked
+// in one of its teams' chats and those asked in its own Chief chat (`chiefChat`, the card's `a.chatId`); a question of
+// one of those bots in its own chat (`asking`: the ids of the bots with one); and a question a member put in a team
+// chat (`g.asks`), unless a card already waits there. items: the Needs you entries; groups: the account's chats, a
+// team's with its `team`. The same rule is Spaces.projectWaits on Android.
+function projectWaits(project, items, groups, asking = []) {
+  const own = new Set([...(project?.teams || []).flatMap((t) => t.bots || []), ...(project?.bots || [])]);
+  const teams = new Set((project?.teams || []).map((t) => t.id));
+  const chats = new Set((groups || []).filter((g) => g?.team && teams.has(g.team)).map((g) => g.id));
+  const chief = project?.chiefChat || null;
+  const carded = new Set();
+  let n = 0;
+  for (const x of (items || []).flatMap((y) => (y?.kind === 'batch' ? y.items || [] : [y]))) {
+    const chat = x?.group?.id && chats.has(x.group.id) ? x.group.id : null;
+    if (!chat && !own.has(x?.bot?.id) && !(chief && x?.a?.chatId === chief)) continue;
+    if (chat) carded.add(chat);
+    n += 1;
+  }
+  for (const id of new Set(asking || [])) if (own.has(id)) n += 1;
+  for (const g of groups || []) if (chats.has(g?.id) && g.asks && typeof g.asks === 'object' && !carded.has(g.id)) n += 1;
+  return n;
+}
+
 // The team chats whose key on Home says "Needs you": the groups (the account's chats, a team's with its `team`) of a team
 // that waits on its project's page by the same rule, `teamWaits` (ADR 205), so Home and the project's chip never differ.
 // A group that is no team's chat, or a team in no project, is not in it. Returns a Set of group ids.
@@ -199,7 +223,7 @@ function teamKeysWaiting(projects, items, groups, asking = []) {
   return out;
 }
 
-const api = { byPlace, byPin, categoryNames, pages, digits, digitOf, press, move, pin, status, seen, projectOf, asksOf, blockersFirst, leadOf, homeTeam, teamWaits, teamKeysWaiting };
+const api = { byPlace, byPin, categoryNames, pages, digits, digitOf, press, move, pin, status, seen, projectOf, asksOf, blockersFirst, leadOf, homeTeam, teamWaits, projectWaits, teamKeysWaiting };
 if (typeof module === 'object' && module.exports) module.exports = api;
 else root.Keypad = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

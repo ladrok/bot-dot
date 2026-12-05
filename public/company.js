@@ -129,8 +129,8 @@ const Company = (() => {
   // Home and "+", the way to the first one (#853): there is no "Bots | Projects" switch.
   const WIDE = '(min-width: 1001px)';
   const railOn = () => shows();
-  // What waits for the owner in a project: its team bots' asks, as its tree row counts them.
-  const asksIn = (p) => (p.teams || []).reduce((sum, t) => sum + (t.bots || []).reduce((k, id) => k + (botById(id) ? waits(id) : 0), 0), 0);
+  // What waits for the owner in a project: all its Needs you lists (Keypad.projectWaits, ADR 132), not only its team bots' asks.
+  const asksIn = (p) => (Company.waitsIn ? Company.waitsIn(p) : 0);
   const square = (p, on) => {
     const n = asksIn(p);
     return `<button type="button" class="rail-sq${p.archived ? ' old' : ''}${hereAttr(on)}" data-space="${esc(p.id)}" style="--c:${esc(p.color || '#8e7cff')}" title="${esc(nameOf(p))}" aria-label="${esc(nameOf(p))}${n ? ` (${n})` : ''}">${esc(I18n.upper(nameOf(p).charAt(0)))}${n ? `<span class="rail-n">${n > 99 ? '99+' : n}</span>` : ''}</button>`;

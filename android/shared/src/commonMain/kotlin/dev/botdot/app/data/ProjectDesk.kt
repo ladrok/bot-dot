@@ -317,7 +317,7 @@ class ProjectDesk(private val store: Store, private val api: Api, private val sc
         val filesTile = c != null && ProjectFiles.FEATURE in f && on(ProjectFiles.PIECE) && c.phase == "running" && c.folder != null
         return ProjectState(
             shows = CompanySetup.shows(features),
-            spaces = Spaces.list(projects, bots, waiting),
+            spaces = Spaces.list(projects, bots, waiting, groups, needs),
             project = c,
             loaded = held != null,
             error = error,

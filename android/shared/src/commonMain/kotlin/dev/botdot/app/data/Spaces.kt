@@ -31,11 +31,29 @@ object Spaces {
         return { id -> (waits[id] ?: 0) + if (id in asking) 1 else 0 }
     }
 
-    /** The rail's and the sheet's projects, each with its count. */
-    fun list(projects: List<Company>, bots: List<Bot>, waiting: List<Waiting>): List<Space> {
-        val asks = asksOf(bots, waiting)
-        return projects.map { c -> Space(c.id, ManyProjects.nameOf(c), c.color ?: ManyProjects.DEFAULT_COLOR, ManyProjects.waits(c, bots, asks)) }
+    /**
+     * What waits for the owner in [c] (ADR 132): what its page lists under Needs you, as the one number of its rail
+     * square and sheet row. The asks of its team bots and its own bots ([ManyProjects.waits]); the cards of [needs]
+     * asked in one of its teams' chats or in its own Chief chat ([Company.chiefChat]) by a bot that is none of its own
+     * (an own bot's card is counted above); and a question a member put in a team chat ([Group.asks]), unless a card
+     * already waits there. No server change: the web page's Keypad.projectWaits is the same rule.
+     */
+    fun projectWaits(c: Company, bots: List<Bot>, waiting: List<Waiting>, groups: List<Group> = emptyList(), needs: Needs? = null): Int {
+        val bot = ManyProjects.waits(c, bots, asksOf(bots, waiting))
+        val own = teamBots(listOf(c))
+        val teams = c.teams.map { it.id }.toSet()
+        val chats = groups.filter { it.team != null && it.team in teams }.map { it.id }.toSet()
+        val chief = c.chiefChat?.takeIf { it.isNotEmpty() }
+        val cards = needs?.asks.orEmpty()
+        val others = cards.count { a -> a.bot?.id !in own && ((a.group?.id?.let { it in chats } == true) || (chief != null && a.chatId == chief)) }
+        val carded = cards.mapNotNull { it.group?.id } + waiting.mapNotNull { it.group }
+        val questions = groups.count { it.id in chats && it.asks != null && it.id !in carded }
+        return bot + others + questions
     }
+
+    /** The rail's and the sheet's projects, each with its count ([projectWaits]). */
+    fun list(projects: List<Company>, bots: List<Bot>, waiting: List<Waiting>, groups: List<Group> = emptyList(), needs: Needs? = null): List<Space> =
+        projects.map { c -> Space(c.id, ManyProjects.nameOf(c), c.color ?: ManyProjects.DEFAULT_COLOR, projectWaits(c, bots, waiting, groups, needs)) }
 
     /**
      * The space to open: the one [saved] when it is still there; [LEGACY_PROJECTS] (the switch was on Projects) is the

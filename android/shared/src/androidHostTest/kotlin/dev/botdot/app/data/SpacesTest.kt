@@ -36,6 +36,40 @@ class SpacesTest {
         assertEquals(listOf(Spaces.Space("p1", "Shop", "#34c759", 2), Spaces.Space("p2", "Gym", ManyProjects.DEFAULT_COLOR, 0)), list)
     }
 
+    // ---------- what waits in a project: the square's count (ADR 132, #1826) ----------
+
+    private val teamChat = Group(id = "g-growth", team = "t1")
+    private fun card(id: String, bot: String? = null, group: String? = null, chat: String? = null) = Ask(
+        id = id, kind = "bot-change", bot = bot?.let { BotRef(id = it) },
+        groupIdValue = group?.let { JsonPrimitive(it) }, chatIdValue = chat?.let { JsonPrimitive(it) },
+    )
+
+    @Test fun aMembersQuestionInATeamChatLightsTheSquare() {
+        assertEquals(0, Spaces.projectWaits(gym, bots, emptyList(), listOf(teamChat)))
+        val asked = teamChat.copy(asksValue = JsonObject(mapOf("botId" to JsonPrimitive("b2"), "text" to JsonPrimitive("Which?"))))
+        val list = Spaces.list(listOf(shop, gym), emptyList(), emptyList(), listOf(asked))
+        assertEquals(listOf(1, 0), list.map { it.asks })
+        // A card asked in that chat is its one wait: the question is not counted over it.
+        val needs = Needs(asks = listOf(card("a1", group = "g-growth")))
+        assertEquals(1, Spaces.projectWaits(shop, emptyList(), emptyList(), listOf(asked), needs))
+    }
+
+    @Test fun aCardInTheProjectsChiefChatLightsTheSquare() {
+        val chiefs = shop.copy(chiefChat = "cc1")
+        assertEquals(0, Spaces.projectWaits(chiefs, emptyList(), emptyList(), emptyList(), Needs(asks = listOf(card("a1", chat = "cc-other")))))
+        val list = Spaces.list(listOf(chiefs, gym), emptyList(), emptyList(), emptyList(), Needs(asks = listOf(card("a1", chat = "cc1"), card("a2", bot = "b9", chat = "cc1"))))
+        assertEquals(listOf(2, 0), list.map { it.asks })
+    }
+
+    @Test fun aTeamChatCardOfABotThatIsCountedAlreadyIsNotCountedTwice() {
+        val waiting = listOf(Waiting("#fff", "Allow?", bot = "b2", group = "g-growth"))
+        val needs = Needs(asks = listOf(card("a1", bot = "b2", group = "g-growth"), card("a2", group = "g-growth"), card("a3", bot = "outsider", group = "g-growth")))
+        // b2's own ask (once), and the two cards of the chat from the Chief and from a bot of no team here.
+        assertEquals(3, Spaces.projectWaits(shop, listOf(Bot(id = "b2", name = "Writer")), waiting, listOf(teamChat), needs))
+        // A bot of the project itself, outside its teams.
+        assertEquals(1, Spaces.projectWaits(shop.copy(bots = listOf("home")), listOf(Bot(id = "home", name = "Cook")), listOf(Waiting("#fff", "Allow?", bot = "home")), emptyList(), null))
+    }
+
     @Test fun aWorkingBotsQuestionIsNotCountedYet() {
         val working = listOf(Bot(id = "b1", name = "Scout", running = true, asksValue = asking))
         assertEquals(0, Spaces.asksOf(working, emptyList())("b1"))

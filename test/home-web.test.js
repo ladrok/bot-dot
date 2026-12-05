@@ -94,3 +94,11 @@ test('web: a tile ticked or moved in the pick list shows on Home at once, before
   assert.match(draw, /renderContacts\(\);\n {2}if \(state\.view === 'home'\) renderHome\(\);\n {2}drawHomePick\(\);/, 'Home when it is on screen, then the pick list on its new heading');
 });
 
+test('web: Esc or a digit in Home\'s "Tiles on home" pick list stays in it: Home is not swapped for a chat', () => {
+  assert.match(read('board.js'), /if \(homePick && e\.key === 'Escape'\) \{ e\.preventDefault\(\); closeHomePick\(\); \}/, 'its Esc closes it and is taken');
+  const list = read('list.js');
+  const keys = list.slice(list.indexOf('function onListKey(e) {'));
+  const guard = keys.indexOf("if (typeof homePickOpen === 'function' && homePickOpen()) return;");
+  assert.ok(guard > 0 && guard < keys.indexOf('Keypad.press('), 'the list\'s keys wait while it is open');
+});
+

@@ -809,7 +809,7 @@ function dragHome(e, el) {
 document.addEventListener('pointerdown', (e) => {
   if (homePick && !homePick.dim && !homePick.pop.contains(e.target) && !e.target.closest('[data-home-edit]')) closeHomePick();
 }, true);
-document.addEventListener('keydown', (e) => { if (homePick && e.key === 'Escape') closeHomePick(); });
+document.addEventListener('keydown', (e) => { if (homePick && e.key === 'Escape') { e.preventDefault(); closeHomePick(); } }); // its Esc closes it and nothing else
 window.addEventListener('resize', () => placeHomePick());
 
 async function removeTile(t) {

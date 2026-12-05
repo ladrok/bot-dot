@@ -427,6 +427,8 @@ function onListKey(e) {
   // Under any open dialog: the modal, the spaces sheet (#839), an ask-first question such as the password warning on
   // Send, a picture (#1072). Its Esc closes it and nothing else.
   if (e.defaultPrevented || e.isComposing || $('dialog[open]')) return;
+  // Home's "Tiles on home" pick list is a dialog of its own (role="dialog", no <dialog>): its keys are its rows'.
+  if (typeof homePickOpen === 'function' && homePickOpen()) return;
   const project = typeof Company !== 'undefined' && Company.spaceKeys ? Company.spaceKeys() : null;
   // The Home list's keys belong to the Home space. In Projects off a project's page (its settings, adding a project,
   // one in setup) `spaceKeys()` is null and that list is hidden: the keys are the page's.

@@ -79,11 +79,11 @@ function reply(doc, ...sources) {
 }
 // diagrams.js in a page of its own, with its console's errors kept. The frame answers as diagram-frame.js would:
 // ready (or not), then each source drawn as an SVG that holds it, and a source that says "oops" not read.
-function load() {
+function load(mq) {
   const doc = page();
   const errors = [], listeners = [];
   const ctx = vm.createContext({
-    ...words, document: doc, console: { error: (...a) => errors.push(a.join(' ')) }, location: { origin: ORIGIN },
+    ...words, document: doc, ...(mq ? { matchMedia: () => mq } : {}), console: { error: (...a) => errors.push(a.join(' ')) }, location: { origin: ORIGIN },
     setTimeout: (...a) => setTimeout(...a), clearTimeout: (...a) => clearTimeout(...a), // the test's, which a test may mock
     addEventListener: (type, fn) => { if (type === 'message') listeners.push(fn); },
     removeEventListener: (type, fn) => { const i = listeners.indexOf(fn); if (i >= 0) listeners.splice(i, 1); },
@@ -432,4 +432,51 @@ test('a diagram has room on the page: its drawing fits the bubble, what is hidde
   assert.match(css, /\n\.md \.diagram-svg svg \{[^}]*max-width: 100%;[^}]*\}/);
   assert.match(css, /\n\.md \.diagram-note \{[^}]*color: var\(--muted\);[^}]*\}/);
   assert.match(css, /\n\.diagram-frame \{[^}]*position: fixed; left: -10000px;[^}]*visibility: hidden;[^}]*\}/);
+});
+
+// The system's scheme, as matchMedia gives it: dark until it is switched, with the page's change listeners.
+function scheme(dark = true) {
+  const listeners = [];
+  return { matches: dark, addEventListener: (type, fn) => { if (type === 'change') listeners.push(fn); }, switch(to) { this.matches = to; for (const fn of listeners) fn({ matches: to }); } };
+}
+
+test('a drawing is drawn again when the system turns light or dark, as Mermaid draws in the theme of the scheme', async () => {
+  const mq = scheme(true);
+  const { doc, Diagrams, ready, answer, drawn } = load(mq);
+  const md = reply(doc, 'flowchart LR\n  A --> B');
+  Diagrams.draw(md);
+  ready();
+  await settle();
+  answer();
+  await settle();
+  const dark = figureOf(md);
+  assert.ok(dark, 'drawn in the dark scheme');
+  mq.switch(false);
+  await settle();
+  answer();
+  await settle();
+  assert.deepEqual(drawn, ['flowchart LR\n  A --> B', 'flowchart LR\n  A --> B'], 'asked of the frame again, not taken from the dark drawing');
+  const light = figureOf(md);
+  assert.ok(light && light !== dark, 'a new drawing in the place of the dark one');
+  assert.equal(md.children.filter((c) => c.className === 'diagram').length, 1);
+});
+
+test('a thread drawn again in the same scheme takes the drawing it already has, and one in the other scheme asks again', async () => {
+  const mq = scheme(true);
+  const { doc, Diagrams, ready, answer, drawn } = load(mq);
+  Diagrams.draw(reply(doc, 'flowchart TD\n  X --> Y'));
+  ready();
+  await settle();
+  answer();
+  await settle();
+  Diagrams.draw(reply(doc, 'flowchart TD\n  X --> Y'));
+  await settle();
+  answer();
+  assert.equal(drawn.length, 1, 'the same scheme: no new drawing');
+  mq.matches = false;
+  Diagrams.draw(reply(doc, 'flowchart TD\n  X --> Y'));
+  await settle();
+  answer();
+  await settle();
+  assert.equal(drawn.length, 2, 'the other scheme: drawn again');
 });

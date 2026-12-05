@@ -116,6 +116,19 @@ test('a failed job is cleared by that job succeeding later, not by another job o
   assert.deepEqual(failures([fail('a1', 'j1', '2026-11-13T03:00:00Z'), fail('b1', 'j2', '2026-11-14T03:00:00Z')]).map((x) => x.id), ['b1', 'a1'], 'each failed job is one blocker');
 });
 
+test('a failure is cleared only by a later success: a later run that is stopped, running or queued neither clears it nor is one', () => {
+  const run = (id, status, at, extra = {}) => ({ id, botId: 'b', jobId: 'j1', jobName: 'Nightly', status, ...(status === 'error' ? { error: 'Disk full' } : { result: 'x' }), endedAt: at, ...extra });
+  const failed = run('f', 'error', '2026-11-13T01:00:00Z');
+  for (const status of ['stopped', 'running', 'queued']) {
+    assert.deepEqual(failures([failed, run('later', status, '2026-11-13T02:00:00Z')]).map((x) => [x.id, x.state]), [['f', 'failed']], `a later ${status} run clears nothing`);
+  }
+  assert.deepEqual(failures([failed, run('stop', 'stopped', '2026-11-13T02:00:00Z'), run('ok', 'success', '2026-11-13T03:00:00Z')]), [], 'a success after the stopped run clears it');
+  assert.deepEqual(failures([failed, run('ok', 'success', '2026-11-13T02:00:00Z'), run('stop', 'stopped', '2026-11-13T03:00:00Z')]), [], 'a stopped run after the success does not bring it back');
+  assert.deepEqual(failures([run('stop', 'stopped', '2026-11-13T02:00:00Z')]), [], 'a stopped run is not a failure');
+  const chat = (id, status, at) => ({ id, botId: 'b', status, ...(status === 'error' ? { error: 'Broke' } : { result: 'x' }), endedAt: at });
+  assert.deepEqual(failures([chat('c', 'error', '2026-11-13T01:00:00Z'), chat('s', 'stopped', '2026-11-13T02:00:00Z')]).map((x) => x.id), ['c'], 'the same for a run without a job');
+});
+
 test('without a job a failure is the chat\'s: a later success in that chat clears it, one in another chat does not', () => {
   const c = { id: 'p', bots: ['b'], teams: [{ id: 't', bots: ['b'] }] };
   const groups = [{ id: 'g', team: 't' }];

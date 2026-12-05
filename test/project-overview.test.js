@@ -132,6 +132,23 @@ test('the failure of a job the bot no longer has is no blocker', () => {
   assert.equal(overview({ id: 'p', bots: ['b'] }, { bots: [{ id: 'b', name: 'Writer', jobs: [{ id: 'gone' }] }], runs }).blockers.length, 1);
 });
 
+test('the failure of a one-time job stands although the job is removed as it starts, and a deleted repeating job still has none', () => {
+  const { overview } = require('../lib/project-overview');
+  const bots = [{ id: 'b', name: 'Writer', jobs: [] }];
+  const at = (run) => overview({ id: 'p', bots: ['b'] }, { bots, runs: [{ botId: 'b', jobId: 'j-at', status: 'error', error: 'Disk full', endedAt: '2026-11-13T03:00:00Z', ...run }] }).blockers.map((x) => x.id);
+  assert.deepEqual(at({ id: 'ai', oneTime: true }), ['ai'], 'a one-time AI run');
+  assert.deepEqual(at({ id: 'script', kind: 'script', once: true }), ['script'], 'a one-time script run');
+  assert.deepEqual(at({ id: 'gone' }), [], 'a repeating job the bot no longer has');
+});
+
+test('failures never push a waiting question out of the blockers', () => {
+  const { overview } = require('../lib/project-overview');
+  const runs = Array.from({ length: 25 }, (_, i) => ({ id: `f${i}`, botId: 'b', jobId: `j${i}`, status: 'error', error: 'Broke', endedAt: `2026-11-13T03:${String(i).padStart(2, '0')}:00Z` }));
+  const blockers = overview({ id: 'p', bots: ['b'] }, { bots: [{ id: 'b', name: 'Writer' }], runs, asks: new Map([['b', { text: 'Which headline?', runId: 'q', at: '2026-11-13T12:00:00Z' }]]) }).blockers;
+  assert.equal(blockers.filter((x) => x.state === 'failed').length, 20);
+  assert.deepEqual(blockers.filter((x) => x.state === 'asks').map((x) => x.text), ['Which headline?']);
+});
+
 test('a goal whose source failed is a blocker, and the board and the update count it the same', () => {
   const { overview } = require('../lib/project-overview');
   const { card, text } = require('../lib/project-updates');

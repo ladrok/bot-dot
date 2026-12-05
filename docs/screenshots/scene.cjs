@@ -1,5 +1,5 @@
 // README screenshots of botdot's web page, from a staged demo scene.
-// Run from the repository's root: node docs/screenshots/scene.cjs <raw dir>, then node docs/screenshots/frame.cjs <raw dir> docs/screenshots
+// Run from the repository's root: [SCHEME=light|dark] node docs/screenshots/scene.cjs <raw dir>, then node docs/screenshots/frame.cjs <raw dir> docs/screenshots
 // A real botdot server with the tests' stand-in Claude (test/fixtures/fake-claude.js) and scratch data. Only the data
 // is staged; every pixel is the app's own code. Server and browser clock: Europe/Brussels.
 process.env.TZ = 'Europe/Brussels';
@@ -13,6 +13,8 @@ const { shortName } = require(path.join(ROOT, 'public', 'mentions.js'));
 const OUT = path.resolve(process.argv[2] || '.');
 fs.mkdirSync(OUT, { recursive: true });
 const ENV = { TZ: 'Europe/Brussels' };
+// The system's scheme the browser reports (#1854): SCHEME=light or SCHEME=dark (the default); the README's screenshots are dark.
+const SCHEME = process.env.SCHEME === 'light' ? 'light' : 'dark';
 const only = process.env.ONLY ? process.env.ONLY.split(',') : null;
 const want = (name) => !only || only.includes(name);
 
@@ -204,8 +206,8 @@ const PAGE = [
     // ---- the pictures ----
     browser = await chromium.launch();
     const errors = [];
-    const wide = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: 'dark', timezoneId: 'Europe/Brussels', locale: 'en-GB' });
-    const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, colorScheme: 'dark', timezoneId: 'Europe/Brussels', locale: 'en-GB' });
+    const wide = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: SCHEME, timezoneId: 'Europe/Brussels', locale: 'en-GB' });
+    const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, colorScheme: SCHEME, timezoneId: 'Europe/Brussels', locale: 'en-GB' });
     const open = async (ctx, hash) => {
       const p = await ctx.newPage();
       p.on('pageerror', (e) => errors.push(`${hash}: ${e.message}`));
@@ -220,7 +222,7 @@ const PAGE = [
     if (want('web-home.png')) { const p = await open(wide, `#bot/${news.id}`); await shot(p, 'web-home.png'); await p.close(); }
     if (want('web-board.png')) { const p = await open(wide, '#dashboard'); await p.waitForSelector('#view-dashboard .dash-grid'); await shot(p, 'web-board.png'); await p.close(); }
     if (want('web-page.png')) {
-      const tall = await browser.newContext({ viewport: { width: 1440, height: 1250 }, deviceScaleFactor: 2, colorScheme: 'dark', timezoneId: 'Europe/Brussels', locale: 'en-GB' });
+      const tall = await browser.newContext({ viewport: { width: 1440, height: 1250 }, deviceScaleFactor: 2, colorScheme: SCHEME, timezoneId: 'Europe/Brussels', locale: 'en-GB' });
       const p = await open(tall, `#bot/${watch.id}`);
       await p.locator('#bot-thread .page-chip').first().click();
       const viewer = p.locator('#doc-viewer');

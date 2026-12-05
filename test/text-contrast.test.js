@@ -1,44 +1,51 @@
-// Text reads on every background (#445): each text token in public/style.css is at least 4.5:1 (WCAG AA)
-// on bg, panel and sunk, and muted stays stronger than faint. The page is dark only (#14).
+// Text reads on every background in both themes (#445, #1854): each text token in public/style.css is at least 4.5:1
+// (WCAG AA) on bg, panel and sunk, and muted stays stronger than faint. The page follows the system: the light values
+// are the soft grey of design/soft-shell-mockup.html (its faint, warn and dot texts a little darker, to pass), the dark
+// ones today's.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { read } = require('./web-page');
 const { webSource } = require('./web-source');
+const { themes, hexOf, luminance, ratio } = require('./theme-tokens');
 
 const css = read('style.css');
+const t = Object.fromEntries(Object.entries(themes(css)).map(([name, tokens]) => [name, hexOf(tokens)]));
 
-// The tokens of a block of style.css: `--name: #rrggbb;` → { name: '#rrggbb' }.
-function tokens(block) {
-  return Object.fromEntries([...block.matchAll(/--([a-z0-9-]+):\s*(#[0-9a-f]{6})\b/gi)].map(([, k, v]) => [k, v.toLowerCase()]));
-}
-
-const t = tokens(css.match(/:root \{([^}]*)\}/)[1]);
-
-function luminance(hex) {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
-    .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-const ratio = (a, b) => {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
-};
-
-const TEXT = ['text', 'muted', 'faint', 'err', 'ok-text', 'warn-text'];
+const TEXT = ['text', 'muted', 'faint', 'err', 'ok-text', 'warn-text', 'dot-text', 'mention-text', 'text-2'];
 const BACKGROUNDS = ['bg', 'panel', 'sunk'];
 
-test('every text token is at least 4.5:1 on bg, panel and sunk', () => {
-  for (const fg of TEXT) {
-    for (const bg of BACKGROUNDS) {
-      assert.ok(t[fg] && t[bg], `--${fg} and --${bg} are set`);
-      const r = ratio(t[fg], t[bg]);
-      assert.ok(r >= 4.5, `--${fg} ${t[fg]} on --${bg} ${t[bg]} is ${r.toFixed(2)}:1`);
+for (const theme of ['light', 'dark']) {
+  test(`${theme}: every text token is at least 4.5:1 on bg, panel and sunk`, () => {
+    for (const fg of TEXT) {
+      for (const bg of BACKGROUNDS) {
+        assert.ok(t[theme][fg] && t[theme][bg], `--${fg} and --${bg} are set`);
+        const r = ratio(t[theme][fg], t[theme][bg]);
+        assert.ok(r >= 4.5, `${theme}: --${fg} ${t[theme][fg]} on --${bg} ${t[theme][bg]} is ${r.toFixed(2)}:1`);
+      }
     }
-  }
+  });
+
+  test(`${theme}: text on a raised surface, a chip, a button and a tinted state reads too`, () => {
+    const pairs = [['text', 'raise-2'], ['muted', 'raise-2'], ['faint', 'raise-2'], ['text', 'chip'], ['muted', 'chip'], ['text', 'fill'], ['muted', 'fill'],
+      ['ink-text', 'ink'], ['ink-text', 'err'], ['ok-text', 'ok-soft'], ['warn-text', 'warn-soft'], ['err', 'err-soft']];
+    for (const [fg, bg] of pairs) {
+      const r = ratio(t[theme][fg], t[theme][bg]);
+      assert.ok(r >= 4.5, `${theme}: --${fg} ${t[theme][fg]} on --${bg} ${t[theme][bg]} is ${r.toFixed(2)}:1`);
+    }
+  });
+}
+
+test('muted is stronger than faint: lighter on the dark page, darker on the light one', () => {
+  assert.ok(luminance(t.dark.muted) > luminance(t.dark.faint), `${t.dark.muted} is lighter than ${t.dark.faint}`);
+  assert.ok(luminance(t.light.muted) < luminance(t.light.faint), `${t.light.muted} is darker than ${t.light.faint}`);
 });
 
-test('muted is stronger than faint: lighter on the dark page', () => {
-  assert.ok(luminance(t.muted) > luminance(t.faint), `${t.muted} is lighter than ${t.faint}`);
+test('the surfaces step up in lightness the nearer they are to you, in both themes', () => {
+  for (const theme of ['light', 'dark']) {
+    const l = (k) => luminance(t[theme][k]);
+    assert.ok(l('canvas') !== l('panel'), `${theme}: the canvas is not the window`);
+    assert.ok(l('raise-2') > l('raise'), `${theme}: a raised card is lighter than its pane`);
+  }
 });
 
 test('ok and warn words take the text shades, while dots, fills and borders keep the old colours', () => {

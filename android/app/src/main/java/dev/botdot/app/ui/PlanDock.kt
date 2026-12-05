@@ -107,7 +107,7 @@ private fun Open(plan: Plan, accent: Color, onFold: () -> Unit) {
     Box(
         Modifier.fillMaxWidth().height(24.dp).clickable(onClickLabel = tr("Fold the plan"), role = Role.Button, onClick = onFold).semantics { stateDescription = tr("Open") },
         contentAlignment = Alignment.Center,
-    ) { Box(Modifier.width(32.dp).height(4.dp).clip(CircleShape).background(Color(0xFF5F5F5F))) }
+    ) { Box(Modifier.width(32.dp).height(4.dp).clip(CircleShape).background(p.dim)) }
     Row(Modifier.fillMaxWidth().padding(start = Space.s16, end = Space.s16, bottom = Space.s8), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s12)) {
         Text(tr("Plan"), color = p.text, fontWeight = FontWeight.SemiBold, fontSize = Type.s16)
         Text(tr("{done} of {total}", "done" to plan.done, "total" to plan.total), color = p.muted, fontFamily = FontFamily.Monospace, fontSize = Type.s12)
@@ -149,11 +149,11 @@ private fun StepRow(s: Plan.Step, accent: Color) {
             when (s.status) {
                 Plan.DONE -> Icon(Icons.Filled.Check, null, tint = p.ok, modifier = Modifier.size(20.dp))
                 Plan.DOING -> CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = accent)
-                else -> Box(Modifier.size(13.dp).border(1.5.dp, Color(0xFF5F5F5F), CircleShape))
+                else -> Box(Modifier.size(13.dp).border(1.5.dp, p.dim, CircleShape))
             }
         }
         Column(Modifier.weight(1f)) {
-            Text(s.text, color = when (s.status) { Plan.DONE -> p.faint; Plan.DOING -> p.text; else -> Color(0xFFD0D0D0) }, fontSize = Type.s14, lineHeight = Type.line20,
+            Text(s.text, color = when (s.status) { Plan.DONE -> p.faint; Plan.DOING -> p.text; else -> p.text2 }, fontSize = Type.s14, lineHeight = Type.line20,
                 textDecoration = if (s.status == Plan.DONE) TextDecoration.LineThrough else null)
             if (s.status == Plan.DOING && s.doing.isNotEmpty() && s.doing != s.text) Text(s.doing, color = p.muted, fontSize = Type.s12)
         }
@@ -170,7 +170,7 @@ private fun Stopped(plan: Plan, onDismiss: () -> Unit) {
     if (plan.done > 0) StoppedRow(trn(plan.done, "{n} step done", "{n} steps done"), p.faint) { Icon(Icons.Filled.Check, null, tint = p.ok, modifier = Modifier.size(20.dp)) }
     plan.now?.takeIf { it.status != Plan.DONE }?.let { now -> StoppedRow(now.text, p.warnText) { Icon(Icons.Filled.Close, null, tint = p.warn, modifier = Modifier.size(20.dp)) } }
     if (plan.left > 0) StoppedRow(trn(plan.left, "{n} step not started", "{n} steps not started"), p.faint) {
-        Canvas(Modifier.size(13.dp)) { drawCircle(Color(0xFF5F5F5F), style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f, 3f)))) }
+        Canvas(Modifier.size(13.dp)) { drawCircle(p.dim, style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f, 3f)))) }
     }
     Box(
         Modifier.padding(start = Space.s12, bottom = Space.s8).heightIn(min = 48.dp).clip(CircleShape).clickable(onClickLabel = tr("Dismiss the plan"), role = Role.Button, onClick = onDismiss).padding(horizontal = Space.s12),

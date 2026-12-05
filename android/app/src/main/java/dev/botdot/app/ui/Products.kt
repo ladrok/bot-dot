@@ -165,7 +165,7 @@ fun ProductCards(list: List<Product>, modifier: Modifier = Modifier) {
                 if (pick.off > 0) Text("−${pick.off}%", color = p.okText, fontSize = Type.s12, fontFamily = GeistMono, modifier = Modifier.padding(bottom = Space.s4))
             }
             ProductFacts(pick, arrives = false)
-            if (pick.why.isNotEmpty()) Text(pick.why, color = Color(0xFFD0D0D0), fontSize = Type.s14)
+            if (pick.why.isNotEmpty()) Text(pick.why, color = p.text2, fontSize = Type.s14)
             if (pick.arrives.isNotEmpty()) Text(pick.arrives, color = p.muted, fontSize = Type.s12)
             val saver = LocalProductSaver.current?.takeIf { pick.url.isNotEmpty() }
             if (pick.url.isNotEmpty()) Row(Modifier.padding(top = Space.s8), horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
@@ -217,7 +217,7 @@ private fun ProductFacts(x: Product, arrives: Boolean) {
             Text(String.format(java.util.Locale.ROOT, "%.1f", x.rating), color = p.muted, fontSize = Type.s12, maxLines = 1)
         }
         bits.forEachIndexed { i, b ->
-            if (i > 0 || x.rating != null) Box(Modifier.size(3.dp).clip(CircleShape).background(Color(0xFF5F5F5F)))
+            if (i > 0 || x.rating != null) Box(Modifier.size(3.dp).clip(CircleShape).background(p.dim))
             Text(b, color = p.muted, fontSize = Type.s12, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         }
     }

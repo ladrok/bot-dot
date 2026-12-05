@@ -1,7 +1,9 @@
 package dev.botdot.app.ui
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
@@ -34,5 +36,14 @@ class DepthTest {
         assertEquals(Color(0xFF171717), DarkPaper.raise2)
         assertEquals(Color(0xFF232323), DarkPaper.fill)
         assertEquals(Color(0x0FFFFFFF), DarkPaper.hi)
+    }
+
+    @Test fun theLightSurfacesAreTheMockupsAndHigherIsLighter() {
+        assertEquals(Color(0xFFCDCDCF), LightPaper.raise)
+        assertEquals(Color(0xFFE2E2E4), LightPaper.raise2)
+        assertEquals(Color(0xFFC2C2C4), LightPaper.fill)
+        assertEquals(Color(0xA6FFFFFF), LightPaper.hi)
+        assertTrue(LightPaper.raise2.luminance() > LightPaper.raise.luminance())
+        assertTrue(DarkPaper.raise2.luminance() > DarkPaper.raise.luminance())
     }
 }

@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { rulesOf } = require('./css-rules');
+const { themes } = require('./theme-tokens');
 
 const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'style.css'), 'utf8');
 const rules = rulesOf(css);
@@ -19,13 +20,21 @@ const ringless = (d, sel) => {
   for (const k of ['border', 'border-top', 'border-bottom', 'border-left', 'border-right']) assert.doesNotMatch(d[k] || '', /1px/, `${sel}: no 1px ${k}`);
 };
 
-test('the surfaces are tokens of :root, and the same as Android\'s', () => {
+test('the surfaces are tokens of :root, and the same as Android\'s (the dark ones: the later :root, in the dark media block, wins here)', () => {
   const root = rule(':root');
   assert.equal(root['--raise'], '#0f0f0f');
   assert.equal(root['--raise-2'], '#171717');
   assert.equal(root['--fill'], '#232323');
   assert.equal(root['--hi'], '#ffffff0f');
   assert.equal(root['--lift'], 'inset 0 1px 0 var(--hi)');
+});
+
+test('the light surfaces are the soft grey of the mockup, higher is lighter, and the shadow scale is a token each way', () => {
+  const { light, dark } = themes(css);
+  assert.deepEqual([light.raise, light['raise-2'], light.fill, light.hi], ['#cdcdcf', '#e2e2e4', '#c2c2c4', '#ffffffa6']);
+  assert.equal(light.lift, 'inset 0 1px 0 var(--hi)');
+  for (const t of [light, dark]) for (const k of ['sh-sm', 'sh-md', 'sh-lg', 'sink']) assert.ok(t[k], `--${k}`);
+  assert.doesNotMatch(css, /var\(--shadow(-lg)?\)/, 'the old shadow tokens are the scale now');
 });
 
 test('raised parts have a lighter surface and the light on their top edge, no border', () => {

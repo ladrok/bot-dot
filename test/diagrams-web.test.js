@@ -276,12 +276,13 @@ test('a frame without Mermaid leaves the code with the note, and the next block 
 });
 
 // diagram-frame.js in a frame of its own, after a stand-in Mermaid (or none), with the page that holds it.
-function frameWith(mermaid) {
+function frameWith(mermaid, { dark } = {}) {
   const said = [], listeners = [];
   const parent = { postMessage: (data, origin) => said.push({ data, origin }) };
   const settings = [];
   const ctx = vm.createContext({
     parent, location: { origin: ORIGIN },
+    ...(dark === undefined ? {} : { matchMedia: (q) => ({ matches: q === '(prefers-color-scheme: dark)' && dark }) }),
     addEventListener: (type, fn) => { if (type === 'message') listeners.push(fn); },
     mermaid: mermaid && {
       initialize: (s) => settings.push(s),
@@ -307,6 +308,18 @@ test('the frame sets Mermaid to strict, says it is ready, and draws what its pag
     { data: { id: 1, svg: '<svg id="diagram-1">flowchart LR\n  A --> B</svg>' }, origin: ORIGIN },
     { data: { id: 2, error: 'Parse error on line 1' }, origin: ORIGIN },
   ]);
+});
+
+test('the frame draws in the system\'s theme: Mermaid\'s dark on the dark page, its default on the light one (#1854), and again when the system changed', async () => {
+  const light = frameWith(true, { dark: false });
+  assert.equal(light.settings[0].theme, 'default');
+  assert.equal(light.settings[0].themeVariables.background, '#cdcdcf');
+  const dark = frameWith(true, { dark: true });
+  assert.equal(dark.settings[0].theme, 'dark');
+  assert.equal(dark.settings[0].themeVariables.background, '#000000');
+  await light.send({ id: 1, source: 'flowchart LR' });
+  assert.equal(light.settings.length, 2, 'asked again before each drawing');
+  assert.equal(light.settings[1].theme, 'default');
 });
 
 test('the frame answers only its page, from the same address, and says so when Mermaid is not there', async () => {

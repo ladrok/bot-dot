@@ -80,6 +80,14 @@ class SoftShellUiTest {
         }
     }
 
+    @Test fun thePinnedFiguresStandOnTheListsGroundInTheWindowAndOnThePageOnAPhone() {
+        for (p in listOf(LightPaper, DarkPaper)) {
+            assertEquals("in the window: the window's ground", p.panel, pinsGround(p, dragRow = false, ground = p.panel))
+            assertEquals("on a phone: the page", p.bg, pinsGround(p, dragRow = false, ground = null))
+            assertEquals("while a row is dragged: sunk", p.sunk, pinsGround(p, dragRow = true, ground = p.panel))
+        }
+    }
+
     @Test fun theLitKeyOfTheKeypadIsRaisedLight() = litKey("light", LightPaper)
     @Test fun theLitKeyOfTheKeypadIsRaisedDark() = litKey("dark", DarkPaper)
 

@@ -65,6 +65,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -527,7 +528,7 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
                         row == PINS -> ReorderableItem(reorder, key = PINS) {
                             // While you drag a row, the big figures stand out: above them is where bots get pinned.
                             val dragRow = dragging.let { it != null && it !in pins }
-                            val ground by animateColorAsState(if (dragRow) p.sunk else p.bg, tween(200), label = "pins")
+                            val ground by animateColorAsState(pinsGround(p, dragRow, LocalGround.current), tween(200), label = "pins")
                             // A list of figures has no room for a row of them: one under the other, in the order they have.
                             if (figures) Column(Modifier.fillMaxWidth().padding(vertical = Space.s4).background(ground), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Pin(CHIEF_COLOR, if (chiefBusy) "working" else "idle", chiefName, active = active == CHIEF, outfit = FigureDef.CHIEF, unread = chief?.unread ?: 0, onClick = onChief)
@@ -650,3 +651,6 @@ private fun ConnectionDot(state: Feed.State) {
     if (state != Feed.State.Retrying) return
     Text(tr("Can't reach botdot"), color = LocalPaper.current.warnText, fontSize = Type.s12, modifier = Modifier.padding(end = Space.s4))
 }
+
+/** The pinned figures' ground: sunk while a row is dragged above them, else the list's own ground (the window's [LocalGround] on a wide screen, the page's [Paper.bg] on a phone), so they are no patch of another colour. */
+internal fun pinsGround(p: Paper, dragRow: Boolean, ground: Color?): Color = if (dragRow) p.sunk else ground ?: p.bg

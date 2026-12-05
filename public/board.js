@@ -736,6 +736,7 @@ function drawHomePick() {
 }
 function placeHomePick() {
   if (!homePick || homePick.pop.classList.contains('ask-sheet')) return;
+  if (!homePick.anchor.isConnected) { const h = $('#view-home .home-head'); if (h) { homePick.anchor = h; h.classList.add('editing'); } }
   const at = $('[data-home-edit]', homePick.anchor) || homePick.anchor;
   if (!at.isConnected) return closeHomePick();
   const r = at.getBoundingClientRect();

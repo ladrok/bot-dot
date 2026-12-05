@@ -299,7 +299,7 @@ class MainActivity : ComponentActivity() {
                 }
                 val projects = Spaces.projects(features, projectList, companyHeld?.company)
                 val projectIds = projects.map { it.id }
-                val spaceList = remember(projects, botsNow, waitingNow) { Spaces.list(projects, botsNow.orEmpty(), waitingNow) }
+                val spaceList = remember(projects, botsNow, waitingNow, groupsNow, needsHeld) { Spaces.list(projects, botsNow.orEmpty(), waitingNow, groupsNow.orEmpty(), needsHeld) }
                 var space by rememberSaveable { mutableStateOf(Spaces.HOME) }
                 var newSpace by rememberSaveable { mutableStateOf(false) } // "New project": the start screen, no project yet
                 var searchAsk by rememberSaveable { mutableStateOf(0) }

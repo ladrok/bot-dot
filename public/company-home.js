@@ -824,6 +824,9 @@
   Company.steps.home = home;
   // What waits for the owner of one bot, as its desk counts it: the tree of projects shows it too (#689).
   Company.asksOf = (id) => info().asks(id);
+  // What waits for the owner in a whole project, as the rail's square counts it (Keypad.projectWaits, ADR 132): its
+  // team bots' and its own bots' asks, the cards and questions of its team chats and the cards of its Chief chat.
+  Company.waitsIn = (p) => Keypad.projectWaits(p, needs(), state.groups, state.bots.filter(question).map((b) => b.id));
   // The team's part of its chat's settings panel (groups.js renderGroupSettings, ADR 205): its goal, its lead and its
   // reports, for a team of the project on screen. null for any other.
   const teamHere = (id) => (state.company?.teams || []).find((t) => t.id === id) || null;

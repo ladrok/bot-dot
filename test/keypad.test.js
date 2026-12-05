@@ -366,6 +366,30 @@ test('teamWaits: an ask in a team chat is that team\'s chat; a bot\'s own ask is
   assert.deepEqual(Keypad.teamWaits(project, [], [{ id: 'g-dev', team: 'dev', asks: { botId: 'qa', text: 'Which?' } }]), { dev: { bots: [], chat: 1 } });
 });
 
+// ---------- what waits in a project: the square's count (ADR 132) ----------
+
+test('projectWaits: the square counts what the project page lists: team bots and its own bots, team-chat cards and questions, the Chief chat\'s cards', () => {
+  const project = { id: 'p1', chiefChat: 'cc1', bots: ['solo'], teams: [{ id: 'dev', bots: ['coder', 'qa'], lead: 'coder' }] };
+  const groups = [{ id: 'g-dev', team: 'dev' }, { id: 'g-other' }];
+  const none = Keypad.projectWaits(project, [], groups);
+  assert.equal(none, 0);
+  // A team bot's card and a bot of the project itself: as the square counted the first before.
+  assert.equal(Keypad.projectWaits(project, [{ kind: 'ask', bot: { id: 'coder' } }, { kind: 'ask', bot: { id: 'solo' } }], groups), 2);
+  // A bot's own question in its chat.
+  assert.equal(Keypad.projectWaits(project, [], groups, ['qa', 'outsider']), 1);
+  // A card asked in a team chat by the Chief or by a bot of no team of the project still waits in this project.
+  assert.equal(Keypad.projectWaits(project, [{ kind: 'ask', group: { id: 'g-dev' } }, { kind: 'ask', bot: { id: 'outsider' }, group: { id: 'g-dev' } }], groups), 2);
+  // A member's question in a team chat lights the square; a card in the same chat is that chat's one wait, not two.
+  assert.equal(Keypad.projectWaits(project, [], [{ id: 'g-dev', team: 'dev', asks: { botId: 'qa', text: 'Which?' } }]), 1);
+  assert.equal(Keypad.projectWaits(project, [{ kind: 'ask', group: { id: 'g-dev' } }], [{ id: 'g-dev', team: 'dev', asks: { botId: 'qa', text: 'Which?' } }]), 1);
+  // A card the Chief asked in the project's own Chief chat, alone or in a batch; another project's Chief chat is not ours.
+  assert.equal(Keypad.projectWaits(project, [{ kind: 'ask', a: { chatId: 'cc1' } }], groups), 1);
+  assert.equal(Keypad.projectWaits(project, [{ kind: 'batch', items: [{ a: { chatId: 'cc1' } }, { a: { chatId: 'cc1' } }] }], groups), 2);
+  assert.equal(Keypad.projectWaits(project, [{ kind: 'ask', a: { chatId: 'cc-other' } }, { kind: 'ask' }], groups), 0);
+  // Not the project's: a bot and a chat of nobody here.
+  assert.equal(Keypad.projectWaits(project, [{ kind: 'ask', bot: { id: 'outsider' } }], [{ id: 'g-other', asks: { botId: 'x', text: '?' } }]), 0);
+});
+
 // ---------- a team's key on Home says Needs you as its chip in the project does ----------
 
 test('teamKeysWaiting: a team chat\'s key waits when its team\'s chip would, a member\'s own ask included', () => {

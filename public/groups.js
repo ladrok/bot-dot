@@ -1114,6 +1114,8 @@ function followGroups(es) {
     if (open(d.groupId)) open(d.groupId).asks = g.asks;
     renderContacts();
     redrawGroup(d.groupId);
+    // A team chat's question is in its project's square (Keypad.projectWaits, #1826): the rail counts it now.
+    if (g.team && typeof Company !== 'undefined') Company.drawRail?.();
   });
   on('group_limit', (d) => {
     const g = groupById(d.groupId);

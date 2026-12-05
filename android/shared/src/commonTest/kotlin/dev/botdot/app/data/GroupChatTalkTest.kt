@@ -338,13 +338,13 @@ class GroupChatTalkTest {
             when {
                 a.method == "POST" && a.path == "/group-chats/g1/go-on" ->
                     if (refuse) 409 to """{"error":"The group is not stopped."}""" else { stopped = false; 200 to """{"wentOn":true,"messages":[]}""" }
-                a.path == "/group-chats/g1/chat" -> 200 to page(emptyList(), limit = if (stopped) """{"text":"Stopped after 20 replies."}""" else "null")
+                a.path == "/group-chats/g1/chat" -> 200 to page(emptyList(), limit = if (stopped) """{"replies":20,"waits":["b2"],"messages":["m1"],"text":"Stopped after 20 replies."}""" else "null")
                 else -> 404 to "{}"
             }
         }
         val (_, chat) = chat(fake)
         chat.start()
-        until("the limit line is drawn") { chat.state.value.limit == "Stopped after 20 replies." }
+        until("the limit line is drawn") { chat.state.value.limit == "The group stopped after 20 replies without you. Reviewer is next." }
         chat.goOn()
         until("the line goes") { chat.state.value.limit == null }
         refuse = true

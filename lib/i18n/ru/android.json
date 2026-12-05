@@ -666,5 +666,15 @@
   "Only what is in this file loads": "Загружается только то, что есть в файле",
   "The files beside it load, nothing from the internet": "Файлы рядом загружаются, из интернета — ничего",
   "This no longer waits for your OK.": "Это больше не ждёт вашего согласия.",
-  "Saving replaces the secret of {name}, which {bot} already uses. Its bots and its name stay.": "При сохранении заменится сохранённое значение «{name}», которое {bot} уже использует. Боты и название останутся прежними."
+  "Saving replaces the secret of {name}, which {bot} already uses. Its bots and its name stay.": "При сохранении заменится сохранённое значение «{name}», которое {bot} уже использует. Боты и название останутся прежними.",
+  "The group stopped after {n} replies without you.": {
+    "one": "Группа остановилась после {n} ответа без вас.",
+    "few": "Группа остановилась после {n} ответов без вас.",
+    "many": "Группа остановилась после {n} ответов без вас."
+  },
+  "{names} are next.": {
+    "one": "Следующий: {names}.",
+    "few": "Следующие: {names}.",
+    "many": "Следующие: {names}."
+  }
 }

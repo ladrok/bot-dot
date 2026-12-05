@@ -120,15 +120,34 @@ data class GroupAsks(val botId: String, val botName: String, val text: String, v
     }
 }
 
-/** A line of the group that stopped at the limit (`limit`): the server's sentence, to draw with "Go on". */
-data class GroupLimit(val text: String, val messages: List<String> = emptyList(), val waits: List<String> = emptyList()) {
+/**
+ * A line of the group that stopped at the limit (`limit`): how many replies it took ([replies]), the ids of the members
+ * whose turn waits ([waits], in the order they will have it) and of the stopped messages. The sentence is drawn here,
+ * from those, in the owner's language, never from the server's English `text`, which is for older apps (docs/api.md, "The limit").
+ */
+data class GroupLimit(val replies: Int = 0, val messages: List<String> = emptyList(), val waits: List<String> = emptyList()) {
+    /**
+     * The line under the last reply, to draw with "Go on": "The group stopped after 12 replies without you. Reviewer is next."
+     * [names]: the names of [waits] that the app knows, in order; none leaves the second sentence out, as does a
+     * server that sends no count of replies (then only "The group stopped.").
+     */
+    fun words(names: List<String>): String {
+        if (replies <= 0) return STOPPED
+        val stopped = trn(replies, "The group stopped after {n} reply without you.", "The group stopped after {n} replies without you.")
+        if (names.isEmpty()) return stopped
+        return "$stopped " + trn(names.size, "{names} is next.", "{names} are next.", "names" to GroupChat.namesList(names))
+    }
+
+    /** The names of [waits] among [bots], in order; a bot that is gone has none. */
+    fun names(bots: List<Bot>): List<String> = waits.mapNotNull { id -> bots.firstOrNull { it.id == id }?.name }
+
     companion object {
-        /** What the line says when the server sends no sentence. */
+        /** What the line says when the server sends no count of replies. */
         val STOPPED: String get() = tr("The group stopped.")
 
         fun of(v: JsonElement?): GroupLimit? {
             val o = v as? JsonObject ?: return null
-            return GroupLimit(o["text"].textOrNull() ?: STOPPED, texts(o["messages"]), texts(o["waits"]))
+            return GroupLimit((o["replies"] as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull ?: 0, texts(o["messages"]), texts(o["waits"]))
         }
     }
 }

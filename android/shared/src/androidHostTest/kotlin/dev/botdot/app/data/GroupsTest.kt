@@ -3,6 +3,7 @@ package dev.botdot.app.data
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import mockwebserver3.MockResponse
@@ -75,7 +76,7 @@ class GroupsTest {
         assertEquals(GroupLast("r2", "reviewer", "Reviewer", "success", "2026-10-08T09:02:00Z", "I will review it."), g.last)
         assertEquals(listOf("coder"), g.working)
         assertEquals(GroupAsks("coder", "Coder", "Which one?", "r3", "2026-10-08T09:03:00Z"), g.asks)
-        assertEquals(GroupLimit("The group stopped after 12 replies without you.", listOf("m1"), listOf("reviewer")), g.limit)
+        assertEquals(GroupLimit(12, listOf("m1"), listOf("reviewer")), g.limit)
     }
 
     @Test fun aNewGroupHasNoneOfItAndAFieldOfAnotherKindLeavesTheGroupsReadable() {
@@ -89,7 +90,7 @@ class GroupsTest {
         // One entry this app cannot read is left out, and the others are still there.
         assertEquals(listOf("g1", "g3"), groups("""[{"id":"g1","name":"A"},{"name":"no id"},7,{"id":"g3","name":"C"}]""").map { it.id })
         assertEquals("an answer that is no list", emptyList<Group>(), groups("""{"error":"Not found"}"""))
-        assertEquals(GroupLimit.STOPPED, groups("""[{"id":"g1","limit":{"replies":12}}]""").single().limit?.text)
+        assertEquals(GroupLimit.STOPPED, groups("""[{"id":"g1","limit":{"waits":["coder"]}}]""").single().limit?.words(listOf("Coder")))
     }
 
     @Test fun theListPutsAGroupAmongTheGroups() {
@@ -135,13 +136,37 @@ class GroupsTest {
         assertEquals(GroupLast("r3", "reviewer", "Reviewer", "error", "2026-10-08T09:02:00Z", "Claude is not signed in."), failed[0].last)
     }
 
+    @Test fun theStoppedLineIsBuiltFromTheCountAndTheMembersWhoWaitNotFromTheServersEnglish() {
+        val bots = listOf(Bot(id = "coder", name = "Coder"), Bot(id = "reviewer", name = "Reviewer"), Bot(id = "writer", name = "Writer"))
+        val one = GroupLimit(12, listOf("m1"), listOf("reviewer"))
+        assertEquals("The group stopped after 12 replies without you. Reviewer is next.", one.words(one.names(bots)))
+        val two = GroupLimit(12, listOf("m1"), listOf("coder", "gone", "reviewer"))
+        assertEquals("a bot that is gone has no name", listOf("Coder", "Reviewer"), two.names(bots))
+        assertEquals("The group stopped after 12 replies without you. Coder and Reviewer are next.", two.words(two.names(bots)))
+        assertEquals("nobody waits: no second sentence", "The group stopped after 12 replies without you.", GroupLimit(12).words(emptyList()))
+        assertEquals("a count of one is a reply", "The group stopped after 1 reply without you. Coder is next.", GroupLimit(1, waits = listOf("coder")).let { it.words(it.names(bots)) })
+        assertEquals("a server that sends no count", "The group stopped.", GroupLimit.of(Json.parseToJsonElement("""{"text":"The group stopped after 12 replies without you.","waits":["coder"]}""")).let { it!!.words(it.names(bots)) })
+    }
+
+    @Test fun theStoppedLineSpeaksTheOwnersLanguage() {
+        val forms = { text: String -> JsonObject(listOf("one", "few", "many", "other").associateWith { JsonPrimitive(text) }) }
+        I18n.use("pl", JsonObject(mapOf(
+            "The group stopped after {n} replies without you." to forms("Grupa zatrzymała się po {n} odpowiedziach bez Ciebie."),
+            "{names} are next." to forms("Teraz: {names}."),
+            "{names} and {last}" to JsonPrimitive("{names} i {last}"),
+        )))
+        try {
+            assertEquals("Grupa zatrzymała się po 12 odpowiedziach bez Ciebie. Teraz: Coder i Reviewer.", GroupLimit(12).words(listOf("Coder", "Reviewer")))
+        } finally { I18n.use("en", null) }
+    }
+
     @Test fun theFeedSetsAndEndsItsQuestionItsStoppedLineAndItsNewReplies() {
         val before = groups("""[{"id":"g1","name":"Dev"}]""")
         val asked = Groups.on(before, event("group_asks", """{"chat":"group:g1","groupId":"g1","asks":{"botId":"coder","botName":"Coder","text":"Which one?","runId":"r3"}}"""))
         assertEquals("Which one?", asked[0].asks?.text)
         assertNull(Groups.on(asked, event("group_asks", """{"groupId":"g1","asks":null}"""))[0].asks)
         val stopped = Groups.on(before, event("group_limit", """{"groupId":"g1","limit":{"replies":12,"text":"The group stopped after 12 replies without you.","messages":["m1"],"waits":["coder"]}}"""))
-        assertEquals("The group stopped after 12 replies without you.", stopped[0].limit?.text)
+        assertEquals(GroupLimit(12, listOf("m1"), listOf("coder")), stopped[0].limit)
         assertNull(Groups.on(stopped, event("group_limit", """{"groupId":"g1","limit":null}"""))[0].limit)
         val new = Groups.on(before, event("group_unread", """{"chat":"group:g1","groupId":"g1","unread":3,"firstUnread":"r1"}"""))
         assertEquals(3 to "r1", new[0].unread to new[0].firstUnread)

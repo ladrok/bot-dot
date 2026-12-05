@@ -1423,6 +1423,16 @@
   "Decision": "Decisión",
   "Fact": "Dato",
   "The group stopped.": "El grupo se detuvo.",
+  "The group stopped after {n} replies without you.": {
+    "one": "El grupo se detuvo tras {n} respuesta sin ti.",
+    "many": "El grupo se detuvo tras {n} respuestas sin ti.",
+    "other": "El grupo se detuvo tras {n} respuestas sin ti."
+  },
+  "{names} are next.": {
+    "one": "Sigue {names}.",
+    "many": "Siguen {names}.",
+    "other": "Siguen {names}."
+  },
   "a group": "un grupo",
   "Stopped": "Detenido",
   "A change waits for your OK": "Un cambio espera tu aprobación",

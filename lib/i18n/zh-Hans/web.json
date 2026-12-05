@@ -969,6 +969,12 @@
   "What you write here, all of them read.": "你在这里写的，它们都会读到。",
   "Earlier messages": "更早的消息",
   "The group stopped.": "群组已停止。",
+  "The group stopped after {n} replies without you.": {
+    "other": "群组在回复了 {n} 条后停止，期间你没有发言。"
+  },
+  "{names} are next.": {
+    "other": "接下来轮到 {names}。"
+  },
   "Go on": "继续",
   "Stop {name}": "停止 {name}",
   "Stop all": "全部停止",

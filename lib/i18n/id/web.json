@@ -969,6 +969,12 @@
   "What you write here, all of them read.": "Apa pun yang kamu tulis di sini dibaca semuanya.",
   "Earlier messages": "Pesan sebelumnya",
   "The group stopped.": "Grup berhenti.",
+  "The group stopped after {n} replies without you.": {
+    "other": "Grup berhenti setelah {n} balasan tanpa kamu."
+  },
+  "{names} are next.": {
+    "other": "Berikutnya: {names}."
+  },
   "Go on": "Lanjutkan",
   "Stop {name}": "Hentikan {name}",
   "Stop all": "Hentikan semua",

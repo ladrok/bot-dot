@@ -484,6 +484,14 @@
   "What you write here, all of them read.": "Wat je hier schrijft, lezen ze allemaal.",
   "Earlier messages": "Eerdere berichten",
   "The group stopped.": "De groep is gestopt.",
+  "The group stopped after {n} replies without you.": {
+    "one": "De groep is na {n} antwoord zonder jou gestopt.",
+    "other": "De groep is na {n} antwoorden zonder jou gestopt."
+  },
+  "{names} are next.": {
+    "one": "{names} is aan de beurt.",
+    "other": "{names} zijn aan de beurt."
+  },
   "Go on": "Doorgaan",
   "Stop {name}": "{name} stoppen",
   "Stop all": "Alles stoppen",

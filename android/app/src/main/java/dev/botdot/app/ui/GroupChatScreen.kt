@@ -517,7 +517,7 @@ fun GroupChatScreen(app: BotDotApp, groupId: String, onSettings: () -> Unit, onN
                         Column {
                             // The replies being written, under the member's name, each in the bubble its reply will have.
                             vm.drafts.forEach { (w, text) -> androidx.compose.runtime.key(w.runId) { GroupDraft(text, bots.firstOrNull { it.id == w.botId }, memberName(bots, w.botId), memberColor(bots, w.botId)) } }
-                            vm.limit?.let { StoppedLine(it.text) { vm.goOn() } }
+                            vm.limit?.let { StoppedLine(it.words(it.names(bots))) { vm.goOn() } }
                             // The owner's message on its way: above one line "Working…" while no member works, which the
                             // members' own lines replace; under what waits already while some do.
                             val sent = vm.sent
@@ -641,7 +641,7 @@ private fun GroupDraft(text: String, bot: Bot?, name: String, color: String?) {
     }
 }
 
-/** The line that the group stopped at the limit of replies, in the server's sentence, with "Go on". */
+/** The line that the group stopped at the limit of replies, in the owner's language and saying who is next, with "Go on". */
 @Composable
 private fun StoppedLine(text: String, onGoOn: () -> Unit) {
     val p = LocalPaper.current

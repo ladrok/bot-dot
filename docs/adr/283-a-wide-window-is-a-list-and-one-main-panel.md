@@ -30,5 +30,5 @@ Two facts constrain it, as in ADR 029: one chat is open at a time (ADR 005), and
 ## Consequences
 
 - The wide window shows a list again; its width handle now exists from 1001 px too.
-- ADR 029's "A wide window shows no list", the keypad's pages as keys and the Board strip above them no longer hold on the web page; Android and the Mac keep ADR 029's keypad until their own tickets.
+- ADR 029's "A wide window shows no list", the keypad's pages as keys and the Board strip above them no longer hold on the web page; Android keeps ADR 029's keypad until its own ticket (#1859); the desktop app shows the web page (ADR 137) and gets this layout with it. The main panel takes all the room the list leaves, a document's viewer included: the keypad's rule that widened the chat column for the viewer is gone.
 - The Needs you banner stays hidden from 1001 px: the list's Needs you row and Home's tab say what waits.

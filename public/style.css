@@ -2299,10 +2299,6 @@ a.file-path svg { width: 13px; height: 13px; flex: none; align-self: center; fil
 a.file-path code { color: inherit; }
 /* A bot's name in a message, a link to its chat: blue as a mention is, underlined as a link is. */
 a.bot-link, .chat-thread .bubble.from-bot .md a.bot-link { color: var(--mention-text); text-decoration: underline; text-underline-offset: 2px; }
-/* In a wide window the chat is one narrow column right of the keypad: it widens to hold the viewer beside it. */
-@media (min-width: 1001px) {
-  .main.viewing { width: calc(var(--chat-w, clamp(400px, 38vw, 560px)) + 540px); max-width: calc(100vw - 320px); }
-}
 @container column (width < 780px) {
   .doc-viewer { position: fixed; inset: 0; z-index: 30; width: auto; border-left: 0; }
   .dv-back { display: grid; margin-left: calc(var(--sp-8) * -1); }

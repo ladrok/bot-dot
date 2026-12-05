@@ -5,6 +5,8 @@
 
 **Automatic reporting is superseded by [ADR 240](240-project-updates-use-recorded-work-in-the-primary-conversation.md).** Legacy settings and history remain; approved plan execution remains unchanged.
 
+**Amendment (#1833):** the apps no longer draw the standup card or its **Reply** in the To-do panel, and a lead's ask no longer counts there; what waits for the owner shows in Needs you only ([ADR 245](245-the-project-overview-is-the-board.md), [ADR 252](252-a-card-stands-in-the-chat-that-names-it.md)). `standupToday` is still sent.
+
 ## Context
 
 A project (ADR 110) has teams, each with one lead that answers for its team (ADR 114). The owner wants each workday's start in one place: what every team got done, does next and is blocked on, without opening every lead's chat, and one message rather than one per lead.

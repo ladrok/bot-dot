@@ -84,7 +84,7 @@
   --t3: 260ms;             /* slow: a phone's change of screen, new messages, a key's pop */
   --out: cubic-bezier(.2, .8, .2, 1); /* what enters */
   --in: cubic-bezier(.4, 0, 1, 1);    /* what leaves */
-  color-scheme: light dark; /* the system's choice: the dark values below, and the browser's own controls and dates, follow it (docs/decisions/2026-12-12-the-web-page-and-android-follow-the-system-light-or-dark.md) */
+  color-scheme: light dark; /* the system's choice: the dark values below, and the browser's own controls and dates, follow it (docs/decisions/2026-12-05-the-web-page-and-android-follow-the-system-light-or-dark.md) */
 }
 /* Dark: today's look. Only the tokens of the soft shell are new here (--canvas, --chip, --sh-*, --dot-text, --text-2, --dim). */
 @media (prefers-color-scheme: dark) {

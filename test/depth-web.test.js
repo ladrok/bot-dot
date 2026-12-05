@@ -42,7 +42,7 @@ test('raised parts have a lighter surface and the light on their top edge, no bo
     const d = rule(sel);
     ringless(d, sel);
     assert.match(`${d.background || ''} ${d['--key-bg'] || ''}`, /var\(--raise-2\)/, `${sel}: on --raise-2`);
-    assert.match(d['box-shadow'] || '', /var\(--lift\)/, `${sel}: lit from above`);
+    assert.match(d['box-shadow'] || '', /var\(--(?:lift|sh-sm|sh-md)\)/, `${sel}: lit from above`); // --sh-sm and --sh-md carry the light of --lift in their own inset layer (#1855)
   }
 });
 

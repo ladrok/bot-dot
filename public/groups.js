@@ -492,6 +492,12 @@ function waitsLine(m) {
   const names = (Array.isArray(m.waitsFor) ? m.waitsFor : []).map((id) => memberName(id));
   return names.length ? (names.length > 1 ? tr('Waits until {names} are free', { names: namesList(names) }) : tr('Waits until {names} is free', { names: namesList(names) })) : '';
 }
+// An owner's message nobody answered (`silent`, ADR 019): the members that had nothing to add. One faint line under
+// the bubble: it notifies nobody and is no reply. '' when it was answered, or is still going.
+function silentLine(m) {
+  const names = (Array.isArray(m.silent) ? m.silent : []).map((id) => memberName(id));
+  return names.length ? trn(names.length, '{names} had nothing to add', '{names} had nothing to add', { names: namesList(names) }) : '';
+}
 // A message none of whose turns has started, and that waits: for a busy member, or for Claude to be signed in.
 // It is drawn at the end of the chat, faded, with "Take back", as a waiting message in a bot's chat is.
 // A message whose busy members were all steered (ADR 253) still waits, until a run of theirs reads it.
@@ -514,7 +520,7 @@ function groupNameHTML(botId, color, name) {
 // asked, unless it stands right under that reply (prev: the row before it); a tap goes to the question.
 function groupMessageHTML(m, chat, prev = null) {
   const text = typeof m.text === 'string' ? m.text : '';
-  const waits = waitsLine(m);
+  const waits = waitsLine(m) || silentLine(m); // a message that waits is not over, so it is never both
   // The Project Manager's message (ADR 217): on the bots' side, never the owner's bubble, with the head and name of
   // the bot the owner picked (`as`, ADR 230), or the Chief's when the Chief wrote it.
   const as = m.by === 'chief' && m.as ? botById(m.as) : null;
@@ -790,7 +796,7 @@ function renderGroupChat() {
   const items = $('.g-items', thread);
   // A search match among folded replies opens them (ADR 201).
   if (state.jump?.runId && state.jump.group?.id === g.id) { const f = groupFolded(chatItems(chat)).get(state.jump.runId); if (f) openFolds.add(f); }
-  const sig = JSON.stringify([chatItems(chat).map((x) => (x.type === 'message' ? [x.id, x.text, x.waitsFor, x.canTakeBack, x.attachments, x.answer] : [x.id, x.run.status, x.run.endedAt])),
+  const sig = JSON.stringify([chatItems(chat).map((x) => (x.type === 'message' ? [x.id, x.text, x.waitsFor, x.canTakeBack, x.attachments, x.answer, x.silent] : [x.id, x.run.status, x.run.endedAt])),
     chat.more, chat.asks?.runId || null, newFirst, signedOut.on, mentionSig(), g.name, look, [...openFolds]]);
   if (root.dataset.sig !== sig) {
     const atBottom = !root.dataset.sig || thread.scrollHeight - thread.scrollTop - thread.clientHeight < 120;

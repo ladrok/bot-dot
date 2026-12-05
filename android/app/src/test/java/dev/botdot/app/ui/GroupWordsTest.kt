@@ -74,6 +74,13 @@ class GroupWordsTest {
         assertFalse(text.contains("cook"))
     }
 
+    @Test fun aMessageNobodyAnsweredSaysWhoHadNothingToAdd() {
+        assertEquals("Coder had nothing to add", silentLine(message(""""silent":["coder"]"""), bots))
+        assertEquals("Coder and Reviewer had nothing to add", silentLine(message(""""silent":["coder","reviewer"]"""), bots))
+        assertEquals("Coder, Reviewer and Issue Writer had nothing to add", silentLine(message(""""silent":["coder","reviewer","writer"]"""), bots))
+        assertEquals("a message that was answered says nothing", "", silentLine(message(""""waitsFor":[],"next":[]"""), bots))
+    }
+
     @Test fun aMessageThatWaitsSaysForWhom() {
         assertEquals("Waits until Coder is free", waitsLine(message(""""waitsFor":["coder"],"canTakeBack":true"""), bots))
         assertEquals("Waits until Coder and Reviewer are free", waitsLine(message(""""waitsFor":["coder","reviewer"]"""), bots))

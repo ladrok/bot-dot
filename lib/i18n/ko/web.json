@@ -1883,5 +1883,8 @@
   "{n} changes, newest first. Tap a title for more.": "변경 사항 {n}개, 최신순이에요. 제목을 누르면 자세히 볼 수 있어요.",
   "Only what is in this file loads": "이 파일 안의 내용만 불러와요",
   "The files beside it load, nothing from the internet": "옆에 있는 파일은 불러오고, 인터넷에서는 아무것도 불러오지 않아요",
-  "Saving replaces the secret of {name}, which {bot} already uses. Its bots and its name stay.": "저장하면 {bot}이(가) 이미 쓰고 있는 {name}의 저장된 값이 바뀌어요. 쓰는 봇과 이름은 그대로예요."
+  "Saving replaces the secret of {name}, which {bot} already uses. Its bots and its name stay.": "저장하면 {bot}이(가) 이미 쓰고 있는 {name}의 저장된 값이 바뀌어요. 쓰는 봇과 이름은 그대로예요.",
+  "{names} had nothing to add": {
+    "other": "{names}이(가) 덧붙일 말이 없었어요"
+  }
 }

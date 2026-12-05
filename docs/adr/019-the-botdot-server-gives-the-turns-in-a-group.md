@@ -83,6 +83,12 @@ Amended by [ADR 079](079-a-later-message-in-a-group-waits-for-the-line-before-it
 
 Amended by [ADR 080](080-a-long-turn-in-a-group-goes-on-in-the-background.md) (2026-10-23): a turn still at work after 90 seconds goes on in the background; its line, and a later message, go on without it, and its reply hands on when it lands.
 
+Amended by [#1830](https://github.com/ladrok/bot-dot/issues/1830) (2026-12-11), a message nobody answered says so:
+
+- **Each pass still shows nothing.** What changes is the message: when its line is over and none of its turns ended as a reply, the owner's bubble had no answer and nothing under it, so "they had nothing", "still coming" and "it broke" looked the same, and the owner resent it or named members blindly, which costs more runs. The message now carries `silent`, the members that passed (and the paused members it was for), and the apps draw one faint line under it, "{names} had nothing to add". It notifies nobody and is no reply. It describes the state of the message, not the passes, and it is never drawn for a message with a reply (a failed or stopped turn is a reply), a stopped line, a line at the limit or a post. No button comes with it: the owner types `@all` to ask everyone.
+- **A member the owner named alone may not pass.** The turn is told, in place of `RULES.answer`, to answer, to say in a line why it is not its own and whose it is, or to hand it on (`RULES.named`), as the team's lead is told (ADR 201). With two or more members named, the pass stays: `RULES.after` and `RULES.end` need it when the first has said it all.
+- **While the router is deciding, nobody is next.** The line of a message is every member until ADR 081's answer arrives, which drew every member's face before it shrank to those picked; `next` is empty meanwhile.
+
 ## Alternatives
 
 - **The bots decide among themselves with `message_bot`.** Nothing to build on the server. Rejected: the limit is twenty hops per chain and not per message of the owner's, the messages are folded into each bot's own chat, and nothing but a model's judgement ends the exchange.

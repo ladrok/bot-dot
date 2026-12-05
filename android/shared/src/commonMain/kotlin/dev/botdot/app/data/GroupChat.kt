@@ -54,7 +54,8 @@ class GroupReplyView(
  * The owner's message in a group. [question]: the member's question it answers with one of its buttons, drawn above
  * it unless the reply that asked stands right before it. [byName], [byColor], [byBot]: the Project Manager wrote it
  * (ADR 217), as the Chief or as the project's lead; null for the owner's own. [waits]: under it, the members whose
- * turn waits because they are busy ("" for none).
+ * turn waits because they are busy ("" for none). [silent]: under it, the members that had nothing to add when nobody
+ * answered it ("" when it was answered).
  */
 class GroupMessageView(
     val message: GroupMessage,
@@ -67,6 +68,7 @@ class GroupMessageView(
     /** What the writer's head wears: the lead's outfit, or the Chief's. */
     val byOutfit: JsonElement?,
     val waits: String,
+    val silent: String = "",
 )
 
 /** One row of a group's chat: the owner's message or a member's reply. */
@@ -678,6 +680,7 @@ class GroupChat(
             byBot = if (m.byChief) lead else null,
             byOutfit = if (m.byChief) lead?.outfit ?: FigureDef.CHIEF else null,
             waits = waitsLine(m, bots),
+            silent = silentLine(m, bots),
         )
     }
 
@@ -728,6 +731,12 @@ class GroupChat(
         fun waitsLine(m: GroupMessage, bots: List<Bot>): String {
             val names = m.waitsFor.map { memberName(bots, it) }
             return if (names.isEmpty()) "" else if (names.size > 1) tr("Waits until {names} are free", "names" to namesList(names)) else tr("Waits until {names} is free", "names" to namesList(names))
+        }
+
+        /** Under an owner's message nobody answered: "Coder and Reviewer had nothing to add"; "" when it was answered. */
+        fun silentLine(m: GroupMessage, bots: List<Bot>): String {
+            val names = m.silent.map { memberName(bots, it) }
+            return if (names.isEmpty()) "" else trn(names.size, "{names} had nothing to add", "{names} had nothing to add", "names" to namesList(names))
         }
 
         /**

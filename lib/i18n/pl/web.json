@@ -1981,5 +1981,10 @@
   "Open card": "Otwórz kartę",
   "Update since {when}": "Zmiany od {when}",
   "Project update": "Aktualizacja projektu",
-  "Saving replaces the secret of {name}, which {bot} already uses. Its bots and its name stay.": "Zapis zastąpi zapisaną wartość {name}, której {bot} już używa. Boty i nazwa zostają bez zmian."
+  "Saving replaces the secret of {name}, which {bot} already uses. Its bots and its name stay.": "Zapis zastąpi zapisaną wartość {name}, której {bot} już używa. Boty i nazwa zostają bez zmian.",
+  "{names} had nothing to add": {
+    "one": "{names} nie ma nic do dodania",
+    "few": "{names} nie mają nic do dodania",
+    "many": "{names} nie mają nic do dodania"
+  }
 }

@@ -819,6 +819,22 @@ test('web: under the chat stands one line per working member, with its name and 
   assert.match(css, /\.g-working \.status-line \{/);
 });
 
+test('web: an owner\'s message nobody answered says who had nothing to add, in one faint line that is no reply', () => {
+  const p = page();
+  const silent = message('m1', 'Is the sky blue?', { silent: ['coder', 'reviewer'] });
+  const c = p.chat([silent, message('m2', 'And the sea?', { silent: ['writer'] }), message('m3', 'Thanks.')]);
+  const rows = p.ctx.groupThreadHTML(p.group(), c);
+  assert.match(rows, /data-gmsg="m1">[\s\S]*?<div class="bubble-meta"><span>Coder and Reviewer had nothing to add<\/span>/);
+  assert.match(rows, /data-gmsg="m2">[\s\S]*?<div class="bubble-meta"><span>Issue Writer had nothing to add<\/span>/);
+  assert.equal((rows.match(/had nothing to add/g) || []).length, 2, 'a message that was answered says nothing of it');
+  assert.doesNotMatch(rows, /data-reply=/, 'no new reply');
+  assert.equal(p.ctx.silentLine({ silent: ['coder', 'reviewer', 'writer'] }), 'Coder, Reviewer and Issue Writer had nothing to add');
+  assert.equal(p.ctx.silentLine({ silent: [] }), '');
+  assert.equal(p.ctx.silentLine({}), '');
+  // The Project Manager's message says it too.
+  assert.match(p.ctx.groupThreadHTML(p.group(), p.chat([message('m4', 'Plan it.', { by: 'chief', silent: ['coder'] })])), /<span>Coder had nothing to add<\/span>/);
+});
+
 test('web: a message that waits for a busy member is drawn as waiting and says for whom, with "Take back"', async () => {
   const p = page({ reply: async (path, opts) => (opts.method === 'DELETE' ? { text: '@Coder also bump the version.', attachments: [{ name: 'notes.txt', file: 'uploads/notes.txt', size: 12 }] } : { items: [] }) });
   const waits = message('m2', '@Coder also bump the version.', { at: at(5), to: ['coder'], waitsFor: ['coder'], next: ['coder'], canTakeBack: true, attachments: [{ name: 'notes.txt', file: 'uploads/notes.txt', size: 12 }] });

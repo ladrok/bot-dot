@@ -1991,5 +1991,10 @@
   "{n} changes, newest first. Tap a title for more.": "{n} nouveautés, les plus récentes d'abord. Touche un titre pour en savoir plus.",
   "Only what is in this file loads": "Seul le contenu de ce fichier est chargé",
   "The files beside it load, nothing from the internet": "Les fichiers voisins sont chargés, rien depuis internet",
-  "Saving replaces the secret of {name}, which {bot} already uses. Its bots and its name stay.": "L'enregistrement remplace la valeur enregistrée de {name}, que {bot} utilise déjà. Ses bots et son nom restent les mêmes."
+  "Saving replaces the secret of {name}, which {bot} already uses. Its bots and its name stay.": "L'enregistrement remplace la valeur enregistrée de {name}, que {bot} utilise déjà. Ses bots et son nom restent les mêmes.",
+  "{names} had nothing to add": {
+    "one": "{names} n'avait rien à ajouter",
+    "many": "{names} n'avaient rien à ajouter",
+    "other": "{names} n'avaient rien à ajouter"
+  }
 }

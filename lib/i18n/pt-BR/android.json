@@ -667,6 +667,11 @@
   "The files beside it load, nothing from the internet": "Os arquivos ao lado carregam, nada da internet",
   "This no longer waits for your OK.": "Isto não aguarda mais sua aprovação.",
   "Saving replaces the secret of {name}, which {bot} already uses. Its bots and its name stay.": "Salvar substitui o valor salvo de {name}, que {bot} já usa. Os bots dele e o nome continuam os mesmos.",
+  "{names} had nothing to add": {
+    "one": "{names} não tinha nada a acrescentar",
+    "many": "{names} não tinham nada a acrescentar",
+    "other": "{names} não tinham nada a acrescentar"
+  },
   "The group stopped after {n} replies without you.": {
     "one": "O grupo parou após {n} resposta sem você.",
     "many": "O grupo parou após {n} respostas sem você.",

@@ -24,6 +24,13 @@ test("every note in whats-new/ has a title and 2 to 4 points, and a name that is
   for (const n of whatsNew.read(NOTES)) assert.equal(n.error, undefined, `whats-new/${n.id}.md ${n.error}`);
 });
 
+test('no note in whats-new/ is dated after today: one dated ahead hides every later note until its day', () => {
+  // Today anywhere on Earth (UTC+14 is the furthest ahead), so a note dated the day it is written always passes.
+  const today = new Date(Date.now() + 14 * 3600e3).toISOString().slice(0, 10);
+  const ahead = whatsNew.read(NOTES).map((n) => n.id).filter((id) => id.slice(0, 10) > today);
+  assert.deepEqual(ahead, [], `notes dated after ${today}: give each the day it is merged`);
+});
+
 test('every note has a Polish twin in whats-new/pl/ by the same rules, and every twin an English note (#646)', () => {
   const english = fs.readdirSync(NOTES).filter((f) => f.endsWith('.md') && f !== 'README.md').sort();
   const polish = fs.readdirSync(path.join(NOTES, 'pl')).sort();
@@ -95,6 +102,20 @@ test('unseen notes: none at first, then every new one newest first, until seen',
   assert.deepEqual(w.unseen(), [], 'an older id never takes it back');
   assert.throws(() => w.seen('../etc'), /which note/);
   assert.throws(() => w.seen('2099-01-01-future'), /which note/, 'only a note there is');
+});
+
+test('a seen id past the newest note (one renamed to an earlier day) comes back to the newest, so the next note shows', () => {
+  const dir = tmp(), dataDir = tmp();
+  write(dir, '2026-12-05-renamed');
+  fs.writeFileSync(path.join(dataDir, 'whats-new.json'), JSON.stringify({ seen: '2026-12-11-renamed' }));
+  const w = whatsNew.create({ dir, dataDir });
+  assert.deepEqual(w.unseen(), [], 'nothing shows again');
+  write(dir, '2026-12-06-next');
+  assert.deepEqual(w.unseen().map((n) => n.id), ['2026-12-06-next'], 'the next note shows at once');
+  const empty = tmp(), kept = tmp();
+  fs.writeFileSync(path.join(kept, 'whats-new.json'), JSON.stringify({ seen: '2026-12-11-renamed' }));
+  whatsNew.create({ dir: empty, dataDir: kept });
+  assert.equal(JSON.parse(fs.readFileSync(path.join(kept, 'whats-new.json'), 'utf8')).seen, '2026-12-11-renamed', 'no notes: kept as it was');
 });
 
 test("a note whose name starts another's sorts by its id, so a new account has seen both and the newest is the longer", () => {

@@ -34,6 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -83,7 +84,7 @@ internal fun rememberSpaceWays(list: List<Spaces.Space>, current: String, on: Bo
 internal const val SPACE_RAIL = "space-rail"
 internal const val SPACE_SHEET = "space-sheet"
 internal const val SPACE_TITLE = "space-title"
-private val RAIL_WIDTH = 76.dp
+private val RAIL_WIDTH = 60.dp
 
 /** A project's square: its colour, its first letter. */
 @Composable
@@ -95,13 +96,9 @@ internal fun SpaceSquare(name: String, color: String, size: Dp) {
     }
 }
 
-/** What waits in a space, as a small white count; nothing while nothing waits. */
+/** What waits in a space, as a count in the strong dot colour (#1858: it waits for you); nothing while nothing waits. */
 @Composable
-internal fun SpaceCount(n: Int, modifier: Modifier = Modifier) {
-    val p = LocalPaper.current
-    if (n > 0) Text(n.toString(), color = p.inkText, fontSize = Type.s12, fontWeight = FontWeight.SemiBold,
-        modifier = modifier.clip(Radius.pill).background(p.ink).padding(horizontal = 6.dp))
-}
+internal fun SpaceCount(n: Int, modifier: Modifier = Modifier) = CountChip(n, modifier, hot = true)
 
 /**
  * A phone's title (C-4, C-5): the logo on Home, a project's square and name in a project, with a chevron that opens
@@ -161,57 +158,66 @@ private fun SheetRow(here: Boolean, label: String, count: Int = 0, onClick: () -
 }
 
 /**
- * The rail from 840 dp (C-1, C-2): Home (the logo), one square per project with its count, "+" for a new project,
- * then search and settings at the bottom. A short bar at its left edge marks the space on screen. Shown on a botdot
- * with projects, also before the first one (#853).
+ * The rail from 840 dp (C-1, C-2), a dark floating block (#1858): Home (the logo), one square per project with its
+ * count, "+" for a new project, and search at its foot. Settings stands apart in a block of its own under it. The
+ * space on screen stands on a lighter patch. Shown on a botdot with projects, also before the first one (#853).
  */
 @Composable
 internal fun SpaceRail(ways: SpaceWays, busy: Boolean, onSearch: () -> Unit, onSettings: () -> Unit) {
-    val p = LocalPaper.current
-    Row(Modifier.fillMaxHeight()) {
-        Column(Modifier.width(RAIL_WIDTH).fillMaxHeight().statusBarsPadding().navigationBarsPadding().padding(vertical = Space.s12).testTag(SPACE_RAIL),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.s12)) {
-            RailItem(here = ways.current == Spaces.HOME, label = tr("Home"), onClick = { ways.pick(Spaces.HOME) }) {
-                Box(Modifier.size(44.dp).clip(Radius.card).background(p.sunk), contentAlignment = Alignment.Center) { Logo(size = Type.s14, busy = busy) }
-            }
-            Box(Modifier.width(28.dp).padding(vertical = Space.s4).heightIn(min = 1.dp, max = 1.dp).background(p.line))
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.s12)) {
-                ways.list.forEach { s ->
-                    RailItem(here = ways.current == s.id, label = s.name, onClick = { ways.pick(s.id) }) {
-                        Box {
-                            SpaceSquare(s.name, s.color, 44.dp)
-                            SpaceCount(s.asks, Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-6).dp))
+    val outer = LocalPaper.current
+    val shape = Radius.card
+    Column(Modifier.width(RAIL_WIDTH).fillMaxHeight().testTag(SPACE_RAIL), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
+        CompositionLocalProvider(LocalPaper provides outer.onRail()) {
+            val p = LocalPaper.current
+            Column(Modifier.weight(1f).fillMaxWidth().shadowed(p.sh.lg, shape).raised(shape, p.rail).padding(vertical = Space.s12).testTag(SPACE_RAIL_BLOCK),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.s8)) {
+                RailItem(here = ways.current == Spaces.HOME, label = tr("Home"), onClick = { ways.pick(Spaces.HOME) }) {
+                    Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { Logo(size = Type.s14, busy = busy) }
+                }
+                Box(Modifier.width(24.dp).padding(vertical = Space.s4).heightIn(min = 1.dp, max = 1.dp).background(p.line))
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.s8)) {
+                    ways.list.forEach { s ->
+                        RailItem(here = ways.current == s.id, label = s.name, onClick = { ways.pick(s.id) }) {
+                            Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                                SpaceSquare(s.name, s.color, 32.dp)
+                                SpaceCount(s.asks, Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp))
+                            }
+                        }
+                    }
+                    // "+": New bot or New project (#853).
+                    var menu by remember { mutableStateOf(false) }
+                    Box {
+                        RailItem(here = false, label = tr("New"), onClick = { menu = true }) {
+                            Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Filled.Add, null, tint = p.text, modifier = Modifier.size(20.dp))
+                            }
+                        }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(text = { Text(tr("New bot"), color = outer.text) }, onClick = { menu = false; ways.newBot() })
+                            DropdownMenuItem(text = { Text(tr("New project"), color = outer.text) }, onClick = { menu = false; ways.new() })
                         }
                     }
                 }
-                // "+": New bot or New project (#853).
-                var menu by remember { mutableStateOf(false) }
-                Box {
-                    RailItem(here = false, label = tr("New"), onClick = { menu = true }) {
-                        Box(Modifier.size(44.dp).clip(Radius.card).border(1.dp, p.line2, Radius.card), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Filled.Add, null, tint = p.muted, modifier = Modifier.size(20.dp))
-                        }
-                    }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text(tr("New bot"), color = p.text) }, onClick = { menu = false; ways.newBot() })
-                        DropdownMenuItem(text = { Text(tr("New project"), color = p.text) }, onClick = { menu = false; ways.new() })
-                    }
-                }
+                Spacer(Modifier.weight(1f))
+                RoundButton(Icons.Filled.Search, tr("Search"), onClick = onSearch)
             }
-            Spacer(Modifier.weight(1f))
-            RoundButton(Icons.Filled.Search, tr("Search"), onClick = onSearch)
-            RoundButton(Icons.Filled.Settings, tr("Settings"), onClick = onSettings)
+            // Settings, apart: a block of its own at the foot, as dark as the rail.
+            Box(Modifier.fillMaxWidth().shadowed(p.sh.lg, shape).raised(shape, p.rail).padding(vertical = Space.s8).testTag(SPACE_RAIL_FOOT), contentAlignment = Alignment.Center) {
+                RoundButton(Icons.Filled.Settings, tr("Settings"), onClick = onSettings)
+            }
         }
-        Box(Modifier.width(1.dp).fillMaxHeight().background(p.line))
     }
 }
+
+internal const val SPACE_RAIL_BLOCK = "space-rail-block"
+internal const val SPACE_RAIL_FOOT = "space-rail-foot"
 
 @Composable
 private fun RailItem(here: Boolean, label: String, onClick: () -> Unit, content: @Composable () -> Unit) {
     val p = LocalPaper.current
     Box(Modifier.width(RAIL_WIDTH), contentAlignment = Alignment.Center) {
-        if (here) Box(Modifier.align(Alignment.CenterStart).width(3.dp).heightIn(min = 20.dp, max = 20.dp).clip(Radius.pill).background(p.text))
-        Box(Modifier.clip(Radius.card).clickable(onClickLabel = label, role = Role.Button, onClick = onClick).semantics { contentDescription = label; selected = here }) { content() }
+        Box(Modifier.then(if (here) Modifier.raised(Radius.small, p.rail2) else Modifier.clip(Radius.small))
+            .clickable(onClickLabel = label, role = Role.Button, onClick = onClick).semantics { contentDescription = label; selected = here }) { content() }
     }
 }
 

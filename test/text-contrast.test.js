@@ -27,7 +27,7 @@ for (const theme of ['light', 'dark']) {
 
   test(`${theme}: text on a raised surface, a chip, a button and a tinted state reads too`, () => {
     const pairs = [['text', 'raise-2'], ['muted', 'raise-2'], ['faint', 'raise-2'], ['text', 'chip'], ['muted', 'chip'], ['text', 'fill'], ['muted', 'fill'],
-      ['ink-text', 'ink'], ['ink-text', 'err'], ['ok-text', 'ok-soft'], ['warn-text', 'warn-soft'], ['err', 'err-soft']];
+      ['ink-text', 'ink'], ['ink-text', 'dot-text'], ['rail-text', 'rail'], ['rail-text', 'rail-2'], ['ink-text', 'err'], ['ok-text', 'ok-soft'], ['warn-text', 'warn-soft'], ['err', 'err-soft']];
     for (const [fg, bg] of pairs) {
       const r = ratio(t[theme][fg], t[theme][bg]);
       assert.ok(r >= 4.5, `${theme}: --${fg} ${t[theme][fg]} on --${bg} ${t[theme][bg]} is ${r.toFixed(2)}:1`);

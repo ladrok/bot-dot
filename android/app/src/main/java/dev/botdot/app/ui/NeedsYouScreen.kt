@@ -205,8 +205,9 @@ fun NeedsYouScreen(app: BotDotApp, onChat: (String) -> Unit = {}, onDone: (() ->
     val saving by app.savingLogins.collectAsState()
     var refreshing by remember { mutableStateOf(false) }
 
-    // Passwords are typed here: keep this screen out of screenshots and the app switcher's preview.
-    Secure()
+    // Passwords are typed here: keep this screen out of screenshots and the app switcher's preview. In Home (a wide window)
+    // only while a card that takes a password stands there: Home is the window's first page and is not secret in itself.
+    if (home == null || (bw?.configured == true && bw.unlocked == false) || requests.any { it.kind != "card" }) Secure()
 
     // After you answered something, or pulled to refresh: all of it again, at once.
     suspend fun load() = coroutineScope { listOf(store.needs, store.bots, store.chief, store.dashboard).forEach { launch { it.refresh() } } }

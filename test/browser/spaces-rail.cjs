@@ -1,6 +1,6 @@
 // Optional browser check of the spaces (#837, #839): node test/browser/spaces-rail.cjs [shots dir]
 // In a wide window with a project the "Bots | Projects" switch gives way to the rail: Home, the project's square, "+",
-// and the top bar's tools at its foot. Home opens the Chief, the project its team chat, and the chat column stands at
+// the top bar's search, admin and feedback tools under them, and Settings in a block of its own at its foot. Home opens the Chief, the project its team chat, and the chat column stands at
 // the same place in both, at the default width and at one the owner set. The space is remembered, a gone project falls
 // back to Home, and with no project the rail holds Home and "+" (#853). Home shows every bot, team ones too. Below 1001 px (#839) the title
 // opens the spaces sheet and the bottom field the space's chat, full screen, Back the project again. Scratch data only.
@@ -36,7 +36,7 @@ const { unfoldTeams } = require('../helpers');
     assert.equal(await page.locator('#place-switch').isVisible(), false, 'no place switch beside the rail');
     assert.equal(await page.locator('#rail .rail-sq').count(), 1, 'one square per project');
     assert.equal(await page.locator('#rail .rail-sq').textContent(), 'Q', 'the project\'s first letter');
-    for (const sel of ['#rail .rail-home #brand', '#rail [data-rail-new]', '#rail .rail-foot #search-btn', '#rail .rail-foot #more-btn']) assert.ok(await page.locator(sel).isVisible(), `${sel} in the rail`);
+    for (const sel of ['#rail .rail-home #brand', '#rail [data-rail-new]', '#rail .rail-tools #search-btn', '#rail .rail-foot #more-btn']) assert.ok(await page.locator(sel).isVisible(), `${sel} in the rail`);
     assert.equal(await page.locator('.side-head').isVisible(), false, 'no top bar left over the keypad');
     assert.equal(await page.locator('#rail .rail-home.here').count(), 1, 'Home is the space on screen');
 
@@ -62,7 +62,7 @@ const { unfoldTeams } = require('../helpers');
 
     const def = await check('default');
     assert.equal(def.chat.w, 547, 'the bot view\'s default chat width (38vw)');
-    assert.equal(def.rail.w, 76, 'a narrow rail');
+    assert.equal(def.rail.w, 80, 'a narrow rail');
     await page.evaluate(() => document.querySelector('#app').style.setProperty('--chat-w', '480px'));
     assert.equal((await check('owner')).chat.w, 480, 'a width the owner set holds in both');
     await page.evaluate(() => document.querySelector('#app').style.removeProperty('--chat-w'));

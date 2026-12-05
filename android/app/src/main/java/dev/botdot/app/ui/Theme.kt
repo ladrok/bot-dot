@@ -68,6 +68,8 @@ data class Paper(
     val raise: Color, val raise2: Color, val fill: Color, val hi: Color,
     /** The soft shell (#1854), from the web page's tokens: the outermost surface the window floats on, a count's chip, the words in the dot's colour and in the mention blue, a step under [text], and the marks that are no words. */
     val canvas: Color, val chip: Color, val dotText: Color, val mentionText: Color, val text2: Color, val dim: Color,
+    /** The rail's dark blocks (the web page's `--rail*`): dark in both themes; [rail2] is what is on in it, [railText] its icons and letters. */
+    val rail: Color, val rail2: Color, val railText: Color,
     /** The shadow scale (--sh-sm, --sh-md, --sh-lg): `sm` for rows and buttons, `md` for raised rows, tiles and the message box, `lg` for the window, the rail, a menu and a dialog. */
     val sh: ShadowScale,
     /** Whether this is the dark paper: what a bot's deep tone, the system bars and Material's colour scheme follow. */
@@ -91,6 +93,7 @@ val LightPaper = Paper(
     dot = Color(0xFFD85A30), mention = Color(0xFF378ADD), warnLine = Color(0xFFEF9F27),
     raise = Color(0xFFCDCDCF), raise2 = Color(0xFFE2E2E4), fill = Color(0xFFC2C2C4), hi = Color(0xA6FFFFFF),
     canvas = Color(0xFFB4B4B6), chip = Color(0xFFC9C9CB), dotText = Color(0xFF8A3616), mentionText = Color(0xFF15508A), text2 = Color(0xFF2A2A2D), dim = Color(0xFF6E6E72),
+    rail = Color(0xFF262628), rail2 = Color(0xFF454548), railText = Color(0xFFECECEE),
     sh = ShadowScale(Shadow(1.dp, 2.dp, 0.08f), Shadow(8.dp, 20.dp, 0.10f), Shadow(30.dp, 80.dp, 0.22f)),
     dark = false,
 )
@@ -104,6 +107,7 @@ val DarkPaper = Paper(
     dot = Color(0xFFD85A30), mention = Color(0xFF378ADD), warnLine = Color(0xFFEF9F27),
     raise = Color(0xFF0F0F0F), raise2 = Color(0xFF171717), fill = Color(0xFF232323), hi = Color(0x0FFFFFFF),
     canvas = Color(0xFF050505), chip = Color(0xFF29292B), dotText = Color(0xFFEC7A52), mentionText = Color(0xFF7CC0FF), text2 = Color(0xFFD0D0D0), dim = Color(0xFF5F5F5F),
+    rail = Color(0xFF000000), rail2 = Color(0xFF2A2A2C), railText = Color(0xFFECECEE),
     sh = ShadowScale(Shadow(0.dp, 0.dp, 0f), Shadow(8.dp, 24.dp, 0.5f), Shadow(30.dp, 80.dp, 0.7f)),
     dark = true,
 )

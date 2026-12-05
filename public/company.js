@@ -133,7 +133,7 @@ const Company = (() => {
   const asksIn = (p) => (Company.waitsIn ? Company.waitsIn(p) : 0);
   const square = (p, on) => {
     const n = asksIn(p);
-    return `<button type="button" class="rail-sq${p.archived ? ' old' : ''}${hereAttr(on)}" data-space="${esc(p.id)}" style="--c:${esc(p.color || '#8e7cff')}" title="${esc(nameOf(p))}" aria-label="${esc(nameOf(p))}${n ? ` (${n})` : ''}">${esc(I18n.upper(nameOf(p).charAt(0)))}${n ? `<span class="rail-n">${n > 99 ? '99+' : n}</span>` : ''}</button>`;
+    return `<button type="button" class="rail-sq${p.archived ? ' old' : ''}${hereAttr(on)}" data-space="${esc(p.id)}" style="--c:${esc(p.color || '#8e7cff')}" title="${esc(nameOf(p))}" aria-label="${esc(nameOf(p))}${n ? ` (${n})` : ''}"><span class="sq">${esc(I18n.upper(nameOf(p).charAt(0)))}</span>${n ? `<span class="rail-n">${n > 99 ? '99+' : n}</span>` : ''}</button>`;
   };
   function drawRail() {
     const rail = $('#rail');
@@ -146,11 +146,16 @@ const Company = (() => {
     const inProject = (p) => !home && !adding && p.id === state.company?.id;
     const old = archivedOnes();
     // Drawn again only when it changed: a click on a square drawn again under the pointer is lost.
-    const html = `<div class="rail-home${home ? ' here' : ''}" data-space="home"></div>
+    // Two dark blocks on the rail's frame (the soft shell, #1855): the spaces with the search, admin and feedback tools
+    // under them, and Settings in a block of its own at the foot.
+    const html = `<div class="rail-main">
+      <div class="rail-home${home ? ' here' : ''}" data-space="home"></div>
       <div class="rail-sep"></div>
       ${listed().map((p) => square(p, inProject(p))).join('')}
       ${old.length ? `<div class="rail-sep"></div>${old.map((p) => square(p, inProject(p))).join('')}` : ''}
       <button type="button" class="rail-add${!home && adding ? ' here' : ''}" data-rail-new aria-haspopup="menu" aria-label="${tr('New')}" title="${tr('New')}">${ICON.plus}</button>
+      <div class="rail-tools"></div>
+      </div>
       <div class="rail-foot"></div>`;
     if (rail.dataset.html !== html) {
       // The logo and the tools are moved out first: they are the page's own, with their handlers.
@@ -165,15 +170,16 @@ const Company = (() => {
     $('.rail-home', rail).classList.toggle('here', home);
     $('.rail-home', rail).setAttribute('aria-current', String(home));
   }
-  // The logo is the rail's Home, and the search, admin, feedback and Settings buttons stand at its foot; back in the
-  // top bar where there is no rail.
+  // The logo is the rail's Home, the search, admin and feedback buttons stand at the foot of its spaces, and Settings in
+  // the block of its own at the rail's foot; all back in the top bar where there is no rail.
   function placeTools(inRail) {
-    const rail = $('#rail'), brand = $('#brand'), tools = $('.side-tools');
+    const rail = $('#rail'), brand = $('#brand'), tools = $('.side-tools'), settings = $('#more-btn');
     if (!rail || !brand || !tools) return;
-    const homeBox = $('.rail-home', rail), foot = $('.rail-foot', rail);
-    if (inRail && homeBox && foot) {
+    const homeBox = $('.rail-home', rail), toolBox = $('.rail-tools', rail), foot = $('.rail-foot', rail);
+    if (inRail && homeBox && toolBox && foot) {
       if (brand.parentNode !== homeBox) homeBox.appendChild(brand);
-      if (tools.parentNode !== foot) foot.appendChild(tools);
+      if (tools.parentNode !== toolBox) toolBox.appendChild(tools);
+      if (settings && settings.parentNode !== foot) foot.appendChild(settings);
       brand.setAttribute('role', 'button');
       brand.tabIndex = 0;
       brand.setAttribute('aria-label', tr('Home'));
@@ -183,6 +189,7 @@ const Company = (() => {
     const head = $('.side-head');
     if (brand.parentNode !== head) head.prepend(brand);
     if (tools.parentNode !== head) head.appendChild(tools);
+    if (settings && settings.parentNode !== tools) tools.appendChild(settings); // the last of the tools, as in the page's markup
     brand.removeAttribute('title');
     // Below a wide window, Home's title: the logo with a chevron opens the spaces (#839).
     if (!$('.brand-chev', brand)) brand.insertAdjacentHTML('beforeend', `<span class="brand-chev">${ICON.down}</span>`);

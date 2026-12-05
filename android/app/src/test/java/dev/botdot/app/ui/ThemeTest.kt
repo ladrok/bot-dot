@@ -1,9 +1,11 @@
 package dev.botdot.app.ui
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
@@ -51,6 +53,29 @@ class ThemeTest {
         assertEquals(Shadow(8.dp, 20.dp, 0.10f), LightPaper.sh.md)
         assertEquals(Shadow(30.dp, 80.dp, 0.7f), DarkPaper.sh.lg)
         assertEquals(Shadow(0.dp, 0.dp, 0f), DarkPaper.sh.sm)
+    }
+
+    @Test fun theRailIsADarkBlockInBothThemesAndTheSunkenEdgeFollowsTheTheme() {
+        for (p in listOf(LightPaper, DarkPaper)) {
+            assertTrue(p.rail.luminance() < 0.05f)
+            assertTrue(p.railText.luminance() > 0.5f)
+            assertTrue(p.rail2.luminance() > p.rail.luminance()) // the space on screen stands out of the rail
+        }
+        assertEquals(Color(0xFF262628), LightPaper.rail)
+        assertEquals(Color(0xFF000000), DarkPaper.rail)
+        assertEquals(0.10f, LightPaper.sink)
+        assertEquals(0.6f, DarkPaper.sink)
+    }
+
+    @Test fun whatTheRailDrawsReadsOnIt() {
+        for (p in listOf(LightPaper, DarkPaper)) {
+            val rail = p.onRail()
+            assertEquals(p.railText, rail.text)
+            assertEquals(p.rail, rail.bg)
+            assertEquals(p.rail2, rail.sunk)
+            assertEquals(p.inkText, rail.inkText) // a count's chip keeps its own words
+            assertTrue(rail.dark)
+        }
     }
 
     @Test fun noScreenPicksTheDarkPaperByName() {

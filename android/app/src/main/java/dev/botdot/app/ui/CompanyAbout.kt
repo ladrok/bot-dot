@@ -451,7 +451,7 @@ private fun SwotGrid(ui: CompanyUi, c: Company) {
             Cell(tr("Weaknesses"), w?.weaknesses.orEmpty(), p.warnText, Modifier.weight(1f).fillMaxHeight())
         }
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Space.s4)) {
-            Cell(tr("Opportunities"), w?.opportunities.orEmpty(), p.mention, Modifier.weight(1f).fillMaxHeight())
+            Cell(tr("Opportunities"), w?.opportunities.orEmpty(), p.mentionText, Modifier.weight(1f).fillMaxHeight())
             Cell(tr("Threats"), w?.threats.orEmpty(), p.err, Modifier.weight(1f).fillMaxHeight())
         }
         if (w != null && w.firstTest.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top = Space.s4).raised(Radius.card).padding(Space.s12), verticalAlignment = Alignment.CenterVertically) {

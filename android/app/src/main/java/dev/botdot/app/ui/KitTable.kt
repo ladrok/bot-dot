@@ -148,7 +148,7 @@ private fun TableCellView(c: TableCell, type: String, soft: Boolean, small: Bool
                 refs.forEachIndexed { i, r ->
                     if (i > 0) Text(" · ", color = p.faint, fontSize = if (small) Type.s12 else Type.s12, fontFamily = FontFamily.Monospace)
                     val url = r.url?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
-                    Text(r.text, color = p.mention, fontSize = if (small) Type.s12 else Type.s12, fontFamily = FontFamily.Monospace,
+                    Text(r.text, color = p.mentionText, fontSize = if (small) Type.s12 else Type.s12, fontFamily = FontFamily.Monospace,
                         modifier = if (url != null) Modifier.clickable { runCatching { uri.openUri(url) } } else Modifier)
                 }
             }

@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -69,6 +70,7 @@ import dev.botdot.app.data.OpeningLine
 import kotlin.math.PI
 import kotlin.math.cos
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.getValue
@@ -160,6 +162,29 @@ fun RoundButton(label: String, modifier: Modifier = Modifier, size: Dp = 40.dp, 
 @Composable
 fun RoundButton(icon: ImageVector, label: String, modifier: Modifier = Modifier, size: Dp = 40.dp, dot: Boolean = false, onClick: () -> Unit) =
     RoundButton(label, modifier, size, dot, onClick) { Icon(icon, contentDescription = null, tint = LocalPaper.current.text, modifier = Modifier.size(20.dp)) }
+
+/**
+ * A count beside a row (#1858): a small sunken chip, as the web page's `.count`, in [Paper.chip] with [Paper.muted] digits.
+ * [hot]: something waits for the owner, so the chip is the strong dot colour ([Paper.dotText], whose words pass 4.5:1)
+ * and is not sunken. Nothing for a count of 0.
+ */
+@Composable
+fun CountChip(n: Int, modifier: Modifier = Modifier, hot: Boolean = false) {
+    val p = LocalPaper.current
+    if (n <= 0) return
+    Box(
+        modifier.defaultMinSize(minWidth = 24.dp, minHeight = 24.dp).testTag(if (hot) COUNT_HOT else COUNT_CHIP)
+            .then(if (hot) Modifier.clip(Radius.pill).background(p.dotText) else Modifier.sunken(Radius.pill, p.chip))
+            .padding(horizontal = Space.s8),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(if (n > 99) "99+" else n.toString(), color = if (hot) p.inkText else p.muted, fontSize = Type.s12, fontWeight = if (hot) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+    }
+}
+
+/** The tags of a count's chip and of the strong one (the tests of the counts). */
+const val COUNT_CHIP = "count-chip"
+const val COUNT_HOT = "count-hot"
 
 /** On a wide screen, where the list stands beside the chat: hides or shows the list. On a phone: null (there's Back). */
 val LocalListToggle = compositionLocalOf<(() -> Unit)?> { null }
@@ -958,7 +983,7 @@ fun Composer(
             if (files != null) RoundButton(Icons.Filled.Add, tr("Attach files"), size = 48.dp) { pick.launch("*/*") }
             Row(
                 // 2 dp around Send's 48 dp: the box stays as tall as it was, and its circle where it was (#1113).
-                Modifier.weight(1f).raised(if (tall) Radius.card else Radius.pill).padding(start = Space.s16, top = 2.dp, end = 2.dp, bottom = 2.dp),
+                Modifier.weight(1f).lifted(if (tall) Radius.card else Radius.pill).padding(start = Space.s16, top = 2.dp, end = 2.dp, bottom = 2.dp),
                 verticalAlignment = Alignment.Bottom,
             ) {
                 BasicTextField(

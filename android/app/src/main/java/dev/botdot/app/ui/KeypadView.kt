@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -299,9 +300,9 @@ private fun QuietKey(look: KeyLook, size: KeySize, modifier: Modifier = Modifier
     val p = LocalPaper.current
     val pop = donePop(look.status.kind)
     val live = look.status.kind == Keypad.StatusKind.WORKING
-    val ground by animateColorAsState(if (lit) p.raise2 else if (live) p.panel else Color.Transparent, Motion.enter(), label = "key ground")
+    val ground by animateColorAsState(if (lit) p.raise2 else if (live) (if (LocalGround.current != null) p.bg else p.panel) else Color.Transparent, Motion.enter(), label = "key ground")
     Box(
-        modifier.width(size.width).graphicsLayer { scaleX = pop; scaleY = pop }.then(if (lit) Modifier.raised(KEY_SHAPE, ground) else Modifier.clip(KEY_SHAPE).background(ground))
+        modifier.width(size.width).graphicsLayer { scaleX = pop; scaleY = pop }.then(if (lit) Modifier.lifted(KEY_SHAPE, ground) else Modifier.clip(KEY_SHAPE).background(ground))
             .then(if (aimed) Modifier.border(1.dp, p.text, KEY_SHAPE) else Modifier)
             .semantics { selected = lit }.clickable(onClickLabel = look.name, onClick = onClick).padding(horizontal = Space.s8, vertical = Space.s12),
     ) {
@@ -470,7 +471,7 @@ internal fun KeypadSections(
                 }
             }
         }
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(FADE).background(Brush.verticalGradient(listOf(Color.Transparent, p.bg))).testTag(SECTIONS_FADE))
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(FADE).background(Brush.verticalGradient(listOf(Color.Transparent, LocalGround.current ?: p.bg))).testTag(SECTIONS_FADE))
         }
         val shape = Radius.pill
         val name = LocalChiefName.current
@@ -531,10 +532,31 @@ internal fun KeypadKeys(relay: KeyRelay?, pages: List<Keypad.Page>, keysShown: B
 internal fun RowScope.HomePanes(home: Keypad.Home, window: Int, listShown: Boolean, keypad: @Composable (Modifier) -> Unit, list: @Composable () -> Unit, chat: @Composable (Modifier) -> Unit) {
     if (home == Keypad.Home.KEYPAD) {
         keypad(Modifier.weight(1f).fillMaxHeight())
-        Box(Modifier.width(1.dp).fillMaxHeight().background(LocalPaper.current.line))
+        // In a window the chat is a card of its own (#1858), so a gap parts it from the keypad; else a line does.
+        if (LocalGround.current != null) Spacer(Modifier.width(Space.s8)) else Box(Modifier.width(1.dp).fillMaxHeight().background(LocalPaper.current.line))
     } else if (home == Keypad.Home.LIST && listShown) list()
     chat(if (home == Keypad.Home.KEYPAD) Modifier.width(Keypad.chatWidth(window).dp).fillMaxHeight() else Modifier.weight(1f).fillMaxHeight())
 }
+
+/**
+ * The window of a wide screen (#1858): one rounded surface in [Paper.panel] with the `lg` shadow, on the canvas. The list
+ * or the keypad stands on it ([LocalGround]); the chat beside them is a rounded card of the page's own [Paper.bg]
+ * ([windowCard]). With [windowed] off (a phone, a sign-in) it is only the row [content] stands in.
+ */
+@Composable
+internal fun RowScope.WindowSurface(windowed: Boolean, content: @Composable RowScope.() -> Unit) {
+    val p = LocalPaper.current
+    if (!windowed) return Row(Modifier.weight(1f).fillMaxHeight(), content = content)
+    Row(Modifier.weight(1f).fillMaxHeight().shadowed(p.sh.lg, Radius.card).testTag(WINDOW_SURFACE).clip(Radius.card).background(p.panel).padding(Space.s8)) {
+        CompositionLocalProvider(LocalGround provides p.panel) { content() }
+    }
+}
+
+internal const val WINDOW_SURFACE = "window-surface"
+
+/** The chat's card in a [WindowSurface]: [Paper.bg] in the card's corners. */
+@Composable
+internal fun windowCard(windowed: Boolean): Modifier = if (windowed) Modifier.clip(Radius.card).background(LocalPaper.current.bg) else Modifier
 
 /** Opens a chat beside the list or the keypad: it takes the place of the one open, and Back leads to the Chief's. */
 internal fun NavController.openBeside(route: String) = navigate(route) { popUpTo("home"); launchSingleTop = true }

@@ -81,7 +81,7 @@ internal fun Pin(color: String?, state: String, name: String, modifier: Modifier
     val shape = Radius.card
     val figures = LocalListShows.current == ListWidth.Shows.FIGURES // no room for its name
     Column(
-        Modifier.width(if (figures) 64.dp else 74.dp).graphicsLayer { scaleX = 1f + 0.1f * lift; scaleY = scaleX }.clip(shape).background(if (active) p.sunk else Color.Transparent)
+        Modifier.width(if (figures) 64.dp else 74.dp).graphicsLayer { scaleX = 1f + 0.1f * lift; scaleY = scaleX }.then(if (active) Modifier.lifted(shape, p.raise2) else Modifier.clip(shape))
             .then(modifier).clickable(onClickLabel = name, onClick = onClick).padding(horizontal = Space.s4, vertical = Space.s8),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -115,7 +115,7 @@ internal fun Contact(color: String?, state: String, name: String, sub: String, t
         Column(
             Modifier.fillMaxWidth().padding(horizontal = Space.s4)
                 .graphicsLayer { scaleX = 1f + 0.03f * lift; scaleY = scaleX }
-                .clip(shape).background(if (active) p.sunk else Color.Transparent)
+                .then(if (active) Modifier.lifted(shape, p.raise2) else Modifier.clip(shape))
                 .then(modifier).clickable(onClickLabel = name, onClick = onClick).padding(top = Space.s8, bottom = Space.s4),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -131,7 +131,7 @@ internal fun Contact(color: String?, state: String, name: String, sub: String, t
         Modifier.fillMaxWidth().padding(horizontal = Space.s8)
             .graphicsLayer { scaleX = 1f + 0.03f * lift; scaleY = scaleX }
             .then(if (lift > 0.01f) Modifier.shadow(8.dp * lift, shape).background(p.panel.copy(alpha = lift), shape) else Modifier)
-            .clip(shape).background(if (active) p.sunk else Color.Transparent)
+            .then(if (active) Modifier.lifted(shape, p.raise2) else Modifier.clip(shape))
             .then(modifier).clickable(onClick = onClick).padding(horizontal = Space.s8, vertical = Space.s8),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -18,13 +18,19 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -40,10 +46,14 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import android.view.KeyEvent
 import dev.botdot.app.ui.CompanyScreen
 import dev.botdot.app.ui.CompanyWays
+import dev.botdot.app.ui.Space
 import dev.botdot.app.ui.SpaceRail
 import dev.botdot.app.ui.rememberSpaceWays
 import dev.botdot.app.data.Spaces
 import dev.botdot.app.ui.HomePanes
+import dev.botdot.app.ui.LocalGround
+import dev.botdot.app.ui.WindowSurface
+import dev.botdot.app.ui.windowCard
 import dev.botdot.app.ui.KeyRelay
 import dev.botdot.app.data.Keypad
 import dev.botdot.app.ui.openBeside
@@ -452,10 +462,16 @@ class MainActivity : ComponentActivity() {
                     dev.botdot.app.ui.LocalOpenChat provides { id -> open(if (id == dev.botdot.app.data.Mentions.CHIEF) "chief/latest" else "bot/$id") }) {
                 // The first-run question for that name, once the phone is in (not while it connects or signs in).
                 if (route != null && route != "connect" && route != "sign-in" && route != "paused") ChiefNameQuestion(app)
-                Row(Modifier.fillMaxSize().background(p.bg).then(if (wide) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)) else Modifier)) {
+                // A wide screen is a window on the canvas (#1858): the system's bars and cutouts are the canvas's, and the rail and
+                // the window float on it. Elsewhere the page fills the screen as before.
+                Row(Modifier.fillMaxSize().background(if (panes) p.canvas else p.bg)
+                    .then(if (panes) Modifier.windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)).padding(Space.s12)
+                    else if (wide) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)) else Modifier),
+                    horizontalArrangement = if (panes) Arrangement.spacedBy(Space.s12) else Arrangement.Start) {
                 // The rail of spaces (#840), from 840 dp while there are projects.
                 if (railed) SpaceRail(spaceWays, busy = chiefNow?.busy == true || botsNow.orEmpty().any { it.running },
                     onSearch = { if (space != Spaces.HOME || newSpace) goSpace(Spaces.HOME); searchAsk++ }, onSettings = { open("settings") })
+                WindowSurface(panes) {
                 HomePanes(home, width.value.toInt(), listShown,
                     keypad = { m -> if (keypad && (space != Spaces.HOME || newSpace)) ProjectPane(m) else Home(m) },
                     list = {
@@ -464,8 +480,8 @@ class MainActivity : ComponentActivity() {
                         ListGrip(listWidth, onWidth = { listWanted = it?.let { w -> ListWidth.fitting(w, width.value.toInt()) } }, onKeep = { scope.launch { app.settings.setListWidth(listWanted) } })
                     },
                 ) { chatPane ->
-                Box(chatPane) {
-                CompositionLocalProvider(LocalChatCovered provides (shown != null && !room)) {
+                Box(chatPane.then(windowCard(panes))) {
+                CompositionLocalProvider(LocalGround provides null, LocalChatCovered provides (shown != null && !room)) {
                 // Screens move as one system (#496), not with Navigation's 700 ms fade.
                 NavHost(nav, startDestination = "home", modifier = Modifier.fillMaxSize(),
                     enterTransition = ScreenMotion.enter(wide), exitTransition = ScreenMotion.exit(wide),
@@ -610,13 +626,14 @@ class MainActivity : ComponentActivity() {
                 // Beside the chat the chat narrows at once, and the panel slides into its place.
                 AnimatedVisibility(shown != null && room, enter = Motion.panelIn, exit = Motion.panelOut) {
                     Row {
-                        Box(Modifier.width(1.dp).fillMaxHeight().background(p.line))
-                        Box(Modifier.width(SettingsPanel.WIDTH.dp).fillMaxHeight()) {
-                            CompositionLocalProvider(LocalPanelClose provides { panelKept = null }) {
+                        if (panes) Spacer(Modifier.width(Space.s8)) else Box(Modifier.width(1.dp).fillMaxHeight().background(p.line))
+                        Box(Modifier.width(SettingsPanel.WIDTH.dp).fillMaxHeight().then(windowCard(panes))) {
+                            CompositionLocalProvider(LocalGround provides null, LocalPanelClose provides { panelKept = null }) {
                                 if (shown == null) lastPanel.value?.let { panelContent(it) } else if (room) panelContent(shown)
                             }
                         }
                     }
+                }
                 }
                 }
                 // Back closes the panel, the jobs first where they were opened from the settings.

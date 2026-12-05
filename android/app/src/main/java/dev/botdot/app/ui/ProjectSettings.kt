@@ -111,7 +111,7 @@ internal fun ProjectSettings(ui: CompanyUi, c: Company, wide: Boolean, ways: Com
     val features = server?.features.orEmpty()
     val bots = ui.bots.collectAsState().value.orEmpty()
     fun patch(fields: JsonObject) { ui.call({ it.patchCompany(fields) }) }
-    Column(Modifier.fillMaxSize().background(p.bg).statusBarsPadding().imePadding()) {
+    Column(Modifier.fillMaxSize().background(paneGround(p)).statusBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(start = Space.s4, end = Space.s16, top = Space.s8), verticalAlignment = Alignment.CenterVertically) {
             BackButton { ui.settingsOpen = false }
             Text(ManyProjects.nameOf(c), color = p.text, fontSize = Type.s24, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)

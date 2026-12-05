@@ -8,7 +8,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
-const { themes: webThemes, hexOf, shadowOf } = require('../test/theme-tokens');
+const { themes: webThemes, hexOf, shadowOf, luminance } = require('../test/theme-tokens');
 const FILES = {
   web: 'public/style.css',
   android: 'android/app/src/main/java/dev/botdot/app/ui/Theme.kt',
@@ -96,6 +96,29 @@ for (const theme of ['light', 'dark']) {
 
 test('the shadow scale is the same on the web page and on Android, in both themes', () => {
   assert.deepEqual(androidShadows(read(FILES.android)), webShadows(read(FILES.web)));
+});
+
+// The sunk edge: the web page's `--sink` is an inset shadow of black at some opacity; Android's `Paper.sink` is that opacity.
+test("the sunken edge's darkness is the same on the web page and on Android, in both themes", () => {
+  const kt = read(FILES.android);
+  const web = webThemes(read(FILES.web));
+  for (const theme of ['light', 'dark']) {
+    const head = theme === 'light' ? 'val LightPaper = Paper(' : 'val DarkPaper = Paper(';
+    const android = Number(block(kt, head, '(', ')').match(/\bsink = ([\d.]+)f/)[1]);
+    const alpha = Number(web[theme].sink.match(/inset 0 1px 2px rgba\(0,\s*0,\s*0,\s*([\d.]+)\)/)[1]);
+    assert.equal(android, alpha, `${theme}: sink`);
+  }
+});
+
+test('the rail is a dark block in both themes, with light words on it', () => {
+  for (const theme of ['light', 'dark']) {
+    const t = themes(theme);
+    for (const app of Object.keys(t)) {
+      for (const k of ['rail', 'rail2', 'railText']) assert.ok(t[app][k], `${theme} ${app}: ${k}`);
+      assert.ok(luminance(t[app].rail) < 0.05, `${theme} ${app}: the rail is dark`);
+      assert.ok(luminance(t[app].railText) > 0.5, `${theme} ${app}: its words are light`);
+    }
+  }
 });
 
 test('the accents are tokens of every app and the same in both themes: the dot, the mention blue and the warning line', () => {

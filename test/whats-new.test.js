@@ -125,9 +125,18 @@ test('an id from before the notes got their merge dates is read in the ids now: 
   assert.deepEqual(w2.unseen(), []);
   write(dir, '2026-12-06-next');
   assert.deepEqual(w2.unseen().map((n) => n.id), ['2026-12-06-next']);
+  // A note added after the renames, dated before the old id, still shows to an account that saw that old id.
+  const late = tmp();
+  fs.writeFileSync(path.join(late, 'whats-new.json'), JSON.stringify({ seen: '2026-12-11-a-group-message-nobody-answered-says-so' }));
+  assert.deepEqual(whatsNew.create({ dir, dataDir: late }).unseen().map((n) => n.id), ['2026-12-06-next']);
   // A server not yet updated says its newest note by its old id: the update brings what that server lacks.
   assert.deepEqual(whatsNew.after('2026-12-10-todo-counts-only-todos', { dir }).map((n) => n.id), ['2026-12-06-next', '2026-12-05-todo-counts-only-todos', '2026-12-05-a-group-message-nobody-answered-says-so']);
   assert.deepEqual(whatsNew.after('2026-12-04-not-renamed', { dir }).map((n) => n.id), ['2026-12-06-next', '2026-12-05-todo-counts-only-todos', '2026-12-05-a-group-message-nobody-answered-says-so'], 'an id never renamed is itself');
+  // A report fixed in a note (#1569), either id old or new, against a server's newest note, old or new.
+  assert.equal(whatsNew.ships('2026-12-11-a-group-message-nobody-answered-says-so', '2026-12-11-a-group-message-nobody-answered-says-so', dir), true, 'both old');
+  assert.equal(whatsNew.ships('2026-12-06-next', '2026-12-11-a-group-message-nobody-answered-says-so', dir), true, 'fixed under the old id, server updated');
+  assert.equal(whatsNew.ships('2026-12-10-todo-counts-only-todos', '2026-12-05-a-group-message-nobody-answered-says-so', dir), false, 'a server without the fix is never said to have it');
+  assert.equal(whatsNew.ships('2026-12-04-not-renamed', '2026-12-02-a-chat-you-read-back-up-stays-where-you-are', dir), true, 'new ids compare as they are');
 });
 
 test("a note whose name starts another's sorts by its id, so a new account has seen both and the newest is the longer", () => {

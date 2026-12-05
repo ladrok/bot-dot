@@ -23,10 +23,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.DatePicker
@@ -63,11 +60,9 @@ import dev.botdot.app.data.CompanyFloor
 import dev.botdot.app.data.Decision
 import dev.botdot.app.data.I18n
 import dev.botdot.app.data.ProjectDecisions
-import dev.botdot.app.data.ProjectStandup
 import dev.botdot.app.data.ProjectTodo
 import dev.botdot.app.data.Repeat
 import dev.botdot.app.data.Todo
-import dev.botdot.app.data.Waiting
 import dev.botdot.app.data.tr
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -95,26 +90,20 @@ internal fun YouHead(size: Int = 24) {
 }
 
 /**
- * The To-do panel under the floor (#692, #694, #698; web: todoPanelHTML in public/company-home.js): All, You, Bots and
- * Done; in All and You the week's plan, the standup, what waits for the owner and the bots that ask; the project's
- * items, each with whom it is for, its chip (how it repeats, that its bot works, its due day), its tick and Delete;
- * Add a task with who and when; then the decisions. A server without `project-todos` gets the owner's tasks as before.
+ * The To-do panel under the floor (#692, #694; web: todoPanelHTML in public/company-home.js): All, You, Bots and
+ * Done; in All and You the week's plan; the project's items, each with whom it is for, its chip (how it repeats, that
+ * its bot works, its due day), its tick and Delete; Add a task with who and when; then the decisions. What waits for
+ * the owner is in Needs you, not here (#1833). A server without `project-todos` gets the owner's tasks as before.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-/** [waiting]: what waits in this project only (Spaces.needsIn), as its Needs you lists it. */
-internal fun TodoPanel(ui: CompanyUi, c: Company, bots: List<Bot>, waiting: List<Waiting>, ways: CompanyWays, features: Collection<String>) {
+internal fun TodoPanel(ui: CompanyUi, c: Company, bots: List<Bot>, features: Collection<String>) {
     val p = LocalPaper.current
     var filter by rememberSaveable { mutableStateOf("all") }
     // What it holds and its number are the shared ProjectTodo.panel (both phones).
-    val panel = ProjectTodo.panel(c, bots, waiting, filter, features)
+    val panel = ProjectTodo.panel(c, bots, filter, features)
     val full = panel.full
-    val asks = panel.asks
-    val waits = panel.waits
-    val asking = panel.asking
     val n = panel.count
-    val chief = chiefNamed()
-    @Composable fun head(color: String?, outfit: kotlinx.serialization.json.JsonElement?) = BotFigure(color ?: chief.color, "idle", 28, if (color == null) chief.outfit else outfit)
     Column(Modifier.fillMaxWidth().cardRing("todo").raised(Radius.card).padding(Space.s16),
         verticalArrangement = Arrangement.spacedBy(Space.s12)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -123,19 +112,7 @@ internal fun TodoPanel(ui: CompanyUi, c: Company, bots: List<Bot>, waiting: List
             if (n > 0) Text(n.toString(), color = p.inkText, fontSize = Type.s12, fontWeight = FontWeight.SemiBold, modifier = Modifier.clip(CircleShape).background(p.ink).padding(horizontal = Space.s8, vertical = Space.s4))
         }
         if (full) Filters(filter) { filter = it }
-        if (asks) {
-            PlanCard(ui, c)
-            if (ProjectStandup.FEATURE in features) StandupCard(c, bots, ways)
-            waits.forEach { w ->
-                YouRow({ head(w.color, w.outfit) }, w.text) {
-                    val id = w.permission
-                    if (id != null) SmallButton(tr("Approve")) {
-                        ui.scope.launch { runCatching { (ui.api ?: throw dev.botdot.app.data.ApiException(tr("Can't reach botdot."))).answerAsk(id, true) }.onFailure { ui.tell(it.message) }; ui.app.store.needs.refresh() }
-                    } else SmallButton(tr("Review"), onClick = ways.onNeeds)
-                }
-            }
-            asking.forEach { b -> YouRow({ head(b.color, b.outfit) }, question(b).orEmpty()) { SmallButton(tr("Reply")) { ways.onBot(b.id) } } }
-        }
+        if (panel.plan != null) PlanCard(ui, c)
         panel.rows.forEach { r -> TodoRow(ui, r, full) }
         if (full) AddTodo(ui, c, bots) else AddTask(ui, bots)
         if (ProjectDecisions.FEATURE in features) Decisions(ui, c)
@@ -280,44 +257,6 @@ private fun AddTask(ui: CompanyUi, bots: List<Bot>) {
         if (t.text.isEmpty() || adding) return@AskField
         adding = true
         ui.call({ it.addTodo(t.text, t.bot) }) { ok -> adding = false; if (ok) typed = "" }
-    }
-}
-
-/** The morning standup (#698): per team, in its colour, what got done, what is next and what blocks it; a block that waits for the owner has Reply, into the lead's chat. */
-@Composable
-private fun StandupCard(c: Company, bots: List<Bot>, ways: CompanyWays) {
-    val p = LocalPaper.current
-    val leads = ProjectStandup.lines(c, bots)
-    if (leads.isEmpty()) return
-    Column(Modifier.fillMaxWidth().clip(Radius.card).background(p.sunk).padding(Space.s12), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("Standup"), color = p.text, fontSize = Type.s14, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            ByChief()
-        }
-        leads.forEach { l ->
-            val team = l.team
-            val color = parseColor(team.color, p.muted)
-            Column(verticalArrangement = Arrangement.spacedBy(Space.s4)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Dot(team.color)
-                    Text(team.name, color = p.text, fontSize = Type.s12, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = Space.s8))
-                }
-                @Composable fun line(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String?, tint: androidx.compose.ui.graphics.Color, action: (@Composable () -> Unit)? = null) {
-                    if (text.isNullOrBlank()) return
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(icon, null, tint = tint, modifier = Modifier.size(16.dp))
-                        Text(text, color = p.text, fontSize = Type.s14, lineHeight = Type.line20, modifier = Modifier.weight(1f).padding(horizontal = Space.s8))
-                        action?.invoke()
-                    }
-                }
-                line(Icons.Filled.Check, l.done, color)
-                line(Icons.AutoMirrored.Filled.ArrowForward, l.next, p.muted)
-                val reply: (@Composable () -> Unit)? = if (l.asks) {
-                    { SmallButton(tr("Reply")) { ways.onBotSay(l.bot, ProjectStandup.reply(l)) } }
-                } else null
-                line(Icons.Outlined.ErrorOutline, l.blocked, if (l.asks) p.warnText else p.muted, reply)
-            }
-        }
     }
 }
 

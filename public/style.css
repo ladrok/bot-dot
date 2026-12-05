@@ -3256,14 +3256,6 @@ button.ct-team:hover, button.ct-team.here { background: var(--sunk); color: var(
 .cf-report-at { display: block; margin-top: var(--sp-4); font-size: var(--fs-12); color: var(--faint); }
 .cf-plan.approved .cf-plan-items li::before { content: "✓"; border-color: transparent; background: var(--ok-soft); color: var(--ok-text); }
 .cf-plan .co-ask { margin-top: var(--sp-12); }
-.cf-su-team { padding-top: var(--sp-12); }
-.cf-su-team + .cf-su-team { margin-top: var(--sp-8); border-top: 1px solid var(--line); }
-.cf-su-name { display: flex; align-items: center; gap: var(--sp-8); font-size: var(--fs-14); font-weight: 600; }
-.cf-su { display: flex; align-items: center; gap: var(--sp-12); min-height: 32px; }
-.cf-su svg { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.cf-su.done svg { stroke: var(--ok-text); }
-.cf-su.blocked svg { stroke: var(--warn-text); }
-.cf-su.asks .cf-row-text { color: var(--warn-text); }
 .cf-suggest { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-12); min-height: 160px; padding: var(--sp-16); border: 1px dashed color-mix(in srgb, var(--c) 60%, var(--line-2)); border-radius: var(--r-14); text-align: center; }
 .cf-suggest-text { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; max-width: 100%; }
 .cf-suggest-text b { font-size: var(--fs-14); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

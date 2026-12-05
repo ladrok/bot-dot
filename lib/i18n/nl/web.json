@@ -1186,7 +1186,6 @@
   "Keep going": "Doorgaan",
   "Change direction": "Koers wijzigen",
   "This week": "Deze week",
-  "Standup": "Stand-up",
   "Dismiss": "Negeren",
   "In {n} teams": {
     "one": "In {n} team",
@@ -1226,7 +1225,6 @@
   "Make lead": "Teamleider maken",
   "Team": "Team",
   "Overview": "Overzicht",
-  "Standup: {text}": "Stand-up: {text}",
   "Switched off {n} jobs of the project's bots.": {
     "one": "{n} taak van de bots van het project uitgezet.",
     "other": "{n} taken van de bots van het project uitgezet."

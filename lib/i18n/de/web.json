@@ -527,7 +527,6 @@
   "Keep going": "Weitermachen",
   "Change direction": "Richtung ändern",
   "This week": "Diese Woche",
-  "Standup": "Standup",
   "Dismiss": "Verwerfen",
   "In {n} teams": {
     "one": "In {n} Team",
@@ -567,7 +566,6 @@
   "Make lead": "Zum Teamleiter machen",
   "Team": "Team",
   "Overview": "Übersicht",
-  "Standup: {text}": "Standup: {text}",
   "Switched off {n} jobs of the project's bots.": {
     "one": "{n} Job der Bots des Projekts ausgeschaltet.",
     "other": "{n} Jobs der Bots des Projekts ausgeschaltet."

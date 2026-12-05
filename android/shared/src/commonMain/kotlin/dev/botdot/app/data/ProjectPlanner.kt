@@ -118,49 +118,39 @@ object ProjectTodo {
     class Row(val todo: Todo, val bot: Bot?, val chip: Chip?, val late: Boolean)
 
     /**
-     * The To-do panel (#692; Android's TodoPanel) under [filter]: its title, the asks that wait for the owner here
-     * ([waiting], what waits in this project only, and the team bots' questions, on All and You), its items, and the
-     * number by its title. Before [FEATURE] it is the older "You" list: every open task and the last five done.
+     * The To-do panel (#692; Android's TodoPanel) under [filter]: its title, its items, and the number by its title,
+     * the open items. What waits for the owner (a card, a bot's question) is not here: Needs you shows it, once
+     * (#1833). Before [FEATURE] it is the older "You" list: every open task and the last five done.
      */
     class Panel(
         val full: Boolean,
         val title: String,
         val filter: String,
-        /** The asks shown above the items: what waits, and the bots asking a question. */
-        val asks: Boolean,
-        val waits: List<Waiting>,
-        val asking: List<Bot>,
         val rows: List<Row>,
         val count: Int,
         /** Whom an item may be for, beside the owner. */
         val forBots: List<Bot>,
-        /** The week's plan above the asks (on All and You): its rows, whether it waits for Approve; null for none. */
+        /** The week's plan above the items (on All and You): its rows, whether it waits for Approve; null for none. */
         val plan: WeekPlan? = null,
         val planRows: List<ProjectPlan.Row> = emptyList(),
-        /** The morning standup (#698, project-standup), on All and You. */
-        val standup: List<ProjectStandup.Line> = emptyList(),
         /** The owner's decisions (#694, company-decisions): the last five, newest first; null: no section. */
         val decisions: List<Decision>? = null,
         /** An ongoing project: a check-in's decision is its monthly review. */
         val ongoing: Boolean = false,
     )
 
-    fun panel(c: Company, bots: List<Bot>, waiting: List<Waiting>, filter: String, features: Collection<String>?): Panel {
+    fun panel(c: Company, bots: List<Bot>, filter: String, features: Collection<String>?): Panel {
         val f = features.orEmpty()
         val full = FEATURE in f
-        val asks = !full || filter == "all" || filter == "you"
-        val waits = if (asks) waiting else emptyList()
-        val asking = if (asks) Spaces.askingIn(c, bots) { ProjectRules.question(it) != null } else emptyList()
+        val showsPlan = !full || filter == "all" || filter == "you"
         val items = if (full) shown(c.todos, filter) else CompanyFloor.todos(c.todos)
-        val standupAsks = if (asks && ProjectStandup.FEATURE in f) ProjectStandup.asks(c, bots).size else 0
         val rows = items.map { t -> bots.firstOrNull { it.id == t.bot }.let { b -> Row(t, b, if (full) chip(t, b) else null, late(t)) } }
         return Panel(
-            full = full, title = if (full) tr("To-do") else tr("You"), filter = filter, asks = asks, waits = waits, asking = asking, rows = rows,
-            count = if (filter == "done") 0 else waits.size + asking.size + items.count { !it.done } + standupAsks,
+            full = full, title = if (full) tr("To-do") else tr("You"), filter = filter, rows = rows,
+            count = if (filter == "done") 0 else items.count { !it.done },
             forBots = projectBots(c, bots),
-            plan = if (asks) ProjectPlan.of(c) else null,
-            planRows = if (asks) ProjectPlan.rows(c) else emptyList(),
-            standup = if (asks && ProjectStandup.FEATURE in f) ProjectStandup.lines(c, bots) else emptyList(),
+            plan = if (showsPlan) ProjectPlan.of(c) else null,
+            planRows = if (showsPlan) ProjectPlan.rows(c) else emptyList(),
             decisions = if (ProjectDecisions.FEATURE in f) ProjectDecisions.shown(c.decisions) else null,
             ongoing = c.ongoing,
         )
@@ -319,25 +309,9 @@ object ProjectDecisions {
     fun dayOf(d: Decision): String? = d.at?.let { runCatching { kotlin.time.Instant.parse(it).toLocalDateTime(TimeZone.currentSystemDefault()).date.toString() }.getOrNull() }
 }
 
+/** The morning standup (#698): its setting stays in a project's settings; its card is no longer drawn in the To-do (#1833). */
 object ProjectStandup {
     const val FEATURE = "company-standup"
-
-    /** The leads that answered today, of teams the project still has. */
-    fun leads(c: Company): List<StandupLead> = c.standupToday?.leads.orEmpty().filter { l -> l.at != null && c.teams.any { it.id == l.team } }
-
-    /** The leads whose team waits for the owner, of bots that are still there: counted in what waits, with Reply. */
-    fun asks(c: Company, bots: List<Bot>): List<StandupLead> = leads(c).filter { l -> l.asks && bots.any { it.id == l.bot } }
-
-    /** A lead's line in the standup: its team, what got done, what is next, what blocks it and whether that waits for the owner (Reply). */
-    class Line(val team: CompanyTeam, val done: String?, val next: String?, val blocked: String?, val asks: Boolean, val bot: String)
-
-    fun lines(c: Company, bots: List<Bot>): List<Line> = leads(c).mapNotNull { l ->
-        val team = c.teams.firstOrNull { it.id == l.team } ?: return@mapNotNull null
-        Line(team, l.done?.takeIf { it.isNotBlank() }, l.next?.takeIf { it.isNotBlank() }, l.blocked?.takeIf { it.isNotBlank() }, l.asks && bots.any { it.id == l.bot }, l.bot)
-    }
-
-    /** What Reply puts in the lead's chat. */
-    fun reply(l: Line): String = tr("Standup: {text}", "text" to l.blocked.orEmpty()) + "\n"
 }
 
 /** The week's plan the Chief drafts (#673) as the To-do shows it: its items, each with its team and the colour of the objective it moves. */

@@ -397,13 +397,9 @@ struct ProjectPage: View {
         }
     }
 
-    /// The To-do (#692): Approve answers a permission here, Review opens Needs you, Reply the asking bot's chat.
+    /// The To-do (#692): the items and the week's plan; what waits for the owner is in Needs you (#1833).
     private func todoPanel(_ todo: ProjectTodo.Panel, _ s: ProjectState) -> some View {
-        TodoPanelView(panel: todo, adding: s.adding, figure: figure, model: model,
-                      onApprove: { id in Task { _ = try? await home.answer(permission: id, yes: true) } },
-                      onReview: { needsOpen = true },
-                      onBot: { b in chat = ChatRoute(botId: b.id, name: b.name) },
-                      onReply: { id, words in chat = ChatRoute(botId: id, name: s.bots.first(where: { $0.id == id })?.name ?? "", words: words) })
+        TodoPanelView(panel: todo, adding: s.adding, figure: figure, model: model)
             .listRowSeparator(.hidden)
     }
 

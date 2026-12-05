@@ -513,7 +513,6 @@
   "Keep going": "Lanjutkan",
   "Change direction": "Ubah arah",
   "This week": "Minggu ini",
-  "Standup": "Standup",
   "Dismiss": "Tutup",
   "In {n} teams": {
     "other": "Di {n} tim"
@@ -551,7 +550,6 @@
   "Make lead": "Jadikan ketua",
   "Team": "Tim",
   "Overview": "Ringkasan",
-  "Standup: {text}": "Standup: {text}",
   "Switched off {n} jobs of the project's bots.": {
     "other": "{n} tugas bot proyek ini dimatikan."
   },

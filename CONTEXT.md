@@ -123,7 +123,7 @@ Home or one project: what the page shows at a time, each with its board, its Nee
 _Avoid_: workspace, tab, place (for a space)
 
 **Standup**:
-A project's three lines per team each workday morning (done, next, blocked), written by each team's lead and merged by the Chief of Staff into one message and one card in Projects ([ADR 117](docs/adr/117-a-morning-standup-is-a-short-call-per-lead-and-one-chief-message.md)). Not a lead's report on its own rhythm, and not a checkup.
+A project's three lines per team each workday morning (done, next, blocked), written by each team's lead and merged by the Chief of Staff into one message ([ADR 117](docs/adr/117-a-morning-standup-is-a-short-call-per-lead-and-one-chief-message.md)). No card draws it in the To-do panel any more (what waits for the owner is in Needs you). Not a lead's report on its own rhythm, and not a checkup.
 _Avoid_: daily report, status update (for the standup itself)
 
 **The project's folder**:

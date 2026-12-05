@@ -145,7 +145,7 @@ final class ProjectTests: XCTestCase {
     func testTheToDosChipsAreTheSharedOnesInThePhonesWords() {
         let c = CompanySetup.shared.of(answer: #"{"id":"c1","phase":"running","todos":[{"id":"r","text":"Report","repeat":{"every":"day"}},{"id":"w","text":"Fix","bot":"a"}]}"#)
         let bots = [Api.companion.JSON.decodeFromString(deserializer: Bot.companion.serializer(), string: #"{"id":"a","name":"Ada","running":true}"#) as! Bot]
-        let panel = ProjectTodo.shared.panel(c: c, bots: bots, waiting: [], filter: "all", features: [ProjectTodo.shared.FEATURE])
+        let panel = ProjectTodo.shared.panel(c: c, bots: bots, filter: "all", features: [ProjectTodo.shared.FEATURE])
         XCTAssertEqual(panel.rows.map { TodoWords.chip($0) }, ["Daily", "Working"])
         XCTAssertEqual(TodoWords.day(ISODay.string(.now)), "Today")
         XCTAssertEqual(TodoWords.filter("bots"), "Bots")

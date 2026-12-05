@@ -14,7 +14,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.YearMonth
 
 /**
- * The project's To-do, calendar, standup and decisions on Android (#706): the rules the web page has
+ * The project's To-do, calendar, standup setting and decisions on Android (#706): the rules the web page has
  * (public/company-todo.js, company-calendar.js, company-floor.js), the project as the server sends it, and the calls
  * on the same routes and bodies as the web page (docs/api.md "The Company").
  */
@@ -43,42 +43,40 @@ class ProjectPlannerTest {
         "standupToday":{"day":"2026-10-29","leads":[{"team":"t1","bot":"a","done":"Drafted invites","next":"Send them","blocked":"Needs the list","asks":true,"at":"2026-10-29T09:00:00Z"},
                                                     {"team":"gone","bot":"b","done":"x","at":"2026-10-29T09:00:00Z"}]}}"""
 
-    @Test fun readsTheProjectsToDoCalendarStandupAndDecisions() {
+    @Test fun readsTheProjectsToDoCalendarStandupSettingAndDecisions() {
         val c = CompanySetup.of(project)
         assertEquals(Repeat("week", days = listOf(1)), c.todos[0].repeat)
         assertEquals("2026-11-02", c.todos[0].due)
         assertEquals("18:00", c.events[0].time)
         assertEquals("most users are Polish", c.decisions[0].why)
         assertEquals("09:00", c.standup!!.time)
-        assertEquals(listOf("t1"), ProjectStandup.leads(c).map { it.team }) // a team that is gone is left out
-        assertEquals(1, ProjectStandup.asks(c, listOf(Bot("a", "A"))).size)
-        assertEquals(0, ProjectStandup.asks(c, listOf(Bot("b", "B"))).size) // its lead is gone
+        assertEquals("a", c.standupToday!!.leads[0].bot) // still read; the To-do no longer draws it (#1833)
         // A project from a server before #692-#698: none of it.
         val older = CompanySetup.of("""{"id":"c1","phase":"running","todos":[{"id":"x","text":"t","done":false}]}""")
         assertNull(older.todos[0].due); assertNull(older.standupToday); assertTrue(older.decisions.isEmpty()); assertTrue(older.events.isEmpty())
     }
 
-    @Test fun thePanelHoldsItsAsksItemsChipsAndNumberForBothPhones() {
+    @Test fun thePanelHoldsItsItemsChipsAndNumberForBothPhones() {
         val c = CompanySetup.of("""{"id":"c1","phase":"running","teams":[{"id":"t1","name":"Crew","bots":["a"]}],"todos":[
             {"id":"r","text":"Report","repeat":{"every":"day"}},{"id":"w","text":"Fix","bot":"a"},{"id":"l","text":"Pay","due":"2020-01-01"},
             {"id":"d","text":"Old","done":true,"doneAt":"2026-10-01T00:00:00Z"}]}""")
         val bots = listOf(Bot("a", "Ada", running = true), Bot("z", "Zed"))
-        val waits = listOf(Waiting(null, "Ada wants to send mail", bot = "a"))
-        val all = ProjectTodo.panel(c, bots, waits, "all", listOf(ProjectTodo.FEATURE))
+        val all = ProjectTodo.panel(c, bots, "all", listOf(ProjectTodo.FEATURE))
         assertEquals("To-do", all.title)
         assertEquals(listOf("l", "r", "w"), all.rows.map { it.todo.id })
         assertEquals(listOf(ProjectTodo.Chip.DUE, ProjectTodo.Chip.REPEAT, ProjectTodo.Chip.WORKING), all.rows.map { it.chip })
         assertTrue("its due day passed", all.rows[0].late)
-        assertEquals("one wait and three open items", 4, all.count)
+        assertEquals("the three open items: what waits for the owner is in Needs you, not counted here (#1833)", 3, all.count)
         assertEquals(listOf("a"), all.forBots.map { it.id })
-        val bySelf = ProjectTodo.panel(c, bots, waits, "bots", listOf(ProjectTodo.FEATURE))
-        assertFalse("Bots: no asks", bySelf.asks); assertEquals(listOf("w"), bySelf.rows.map { it.todo.id }); assertEquals(1, bySelf.count)
-        assertEquals(0, ProjectTodo.panel(c, bots, waits, "done", listOf(ProjectTodo.FEATURE)).count)
-        val older = ProjectTodo.panel(c, bots, waits, "all", emptyList())
+        val bySelf = ProjectTodo.panel(c, bots, "bots", listOf(ProjectTodo.FEATURE))
+        assertEquals(listOf("w"), bySelf.rows.map { it.todo.id }); assertEquals(1, bySelf.count)
+        assertEquals(0, ProjectTodo.panel(c, bots, "done", listOf(ProjectTodo.FEATURE)).count)
+        val older = ProjectTodo.panel(c, bots, "all", emptyList())
         assertEquals("You", older.title); assertNull("no chips before the full To-do", older.rows.first().chip)
+        assertEquals("the older list counts its open tasks", 3, older.count)
     }
 
-    @Test fun thePanelHasThePlanTheStandupAndTheDecisions() {
+    @Test fun thePanelHasThePlanAndTheDecisionsAndNoStandup() {
         val c = CompanySetup.of("""{"id":"c1","phase":"running","teams":[{"id":"t1","name":"Crew","color":"#ff9500","bots":["a"]}],
             "objectives":[{"id":"o1","name":"Users","color":"#34c759","target":100}],
             "plan":{"items":[{"text":"Ship sign-up","objective":"o1","team":"t1"},{"text":"Write docs"}],"approved":false},
@@ -88,21 +86,19 @@ class ProjectPlannerTest {
                 {"id":"d2","text":"","by":"checkin","day":30,"decision":"keep","at":"2026-11-16T10:00:00Z"}]}""")
         val bots = listOf(Bot("a", "Ada"))
         val f = listOf(ProjectTodo.FEATURE, ProjectStandup.FEATURE, ProjectDecisions.FEATURE)
-        val p = ProjectTodo.panel(c, bots, emptyList(), "all", f)
+        val p = ProjectTodo.panel(c, bots, "all", f)
         assertEquals(listOf("Ship sign-up", "Write docs"), p.planRows.map { it.text })
         assertEquals("Crew", p.planRows[0].team?.name); assertEquals("#34c759", p.planRows[0].color); assertNull(p.planRows[1].team)
         assertFalse(p.plan!!.approved)
-        assertEquals("a lead of a team that is gone is left out", listOf("Crew"), p.standup.map { it.team.name })
-        assertTrue(p.standup.single().asks)
-        assertEquals("Standup: Need a logo\n", ProjectStandup.reply(p.standup.single()))
+        assertEquals("a standup that asks adds nothing to the number: Needs you holds it", 0, p.count)
         assertEquals("newest first", listOf("d2", "d1"), p.decisions!!.map { it.id })
         assertEquals("Day 30 check-in: Keep going", ProjectDecisions.textOf(p.decisions!![0], ongoing = false))
         assertEquals("Monthly review: Keep going", ProjectDecisions.textOf(p.decisions!![0], ongoing = true))
         assertEquals("Polish first", ProjectDecisions.textOf(p.decisions!![1], ongoing = false))
         assertTrue(ProjectDecisions.dayOf(p.decisions!![1])!!.startsWith("2026-11-1"))
-        val bots2 = ProjectTodo.panel(c, bots, emptyList(), "bots", f)
-        assertNull("Bots: no plan", bots2.plan); assertTrue(bots2.standup.isEmpty()); assertEquals(2, bots2.decisions?.size)
-        assertNull("no decisions without company-decisions", ProjectTodo.panel(c, bots, emptyList(), "all", listOf(ProjectTodo.FEATURE)).decisions)
+        val bots2 = ProjectTodo.panel(c, bots, "bots", f)
+        assertNull("Bots: no plan", bots2.plan); assertEquals(2, bots2.decisions?.size)
+        assertNull("no decisions without company-decisions", ProjectTodo.panel(c, bots, "all", listOf(ProjectTodo.FEATURE)).decisions)
     }
 
     @Test fun eachFilterShowsWhatTheWebShows() {

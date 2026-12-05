@@ -513,7 +513,6 @@
   "Keep going": "继续推进",
   "Change direction": "调整方向",
   "This week": "本周",
-  "Standup": "站会",
   "Dismiss": "忽略",
   "In {n} teams": {
     "other": "在 {n} 个团队中"
@@ -551,7 +550,6 @@
   "Make lead": "设为负责人",
   "Team": "团队",
   "Overview": "概览",
-  "Standup: {text}": "站会：{text}",
   "Switched off {n} jobs of the project's bots.": {
     "other": "已关闭项目机器人的 {n} 个任务。"
   },

@@ -1,12 +1,14 @@
 // One look on every app (#447): the colour tokens of the web page (public/style.css) and Android (Paper in Theme.kt)
-// are the same set, with the same value. Both are dark only (#14), so the value is the dark one. A token one
-// app has alone is named below with its reason; any other token missing in an app, or with another value there, fails.
+// are the same set, with the same value, in both themes (#1854: each follows the system, light or dark), and so is the
+// shadow scale. A token one app has alone is named below with its reason; any other token missing in an app, or with
+// another value there, fails.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
+const { themes: webThemes, hexOf, shadowOf } = require('../test/theme-tokens');
 const FILES = {
   web: 'public/style.css',
   android: 'android/app/src/main/java/dev/botdot/app/ui/Theme.kt',
@@ -32,18 +34,32 @@ function block(text, head, open = '{', close = '}') {
   assert.fail(`${head} is closed`);
 }
 
-// { name: '#rrggbb' } of each app: its dark value.
+// { light: { name: '#rrggbb' }, dark: { … } } of the web page: `--line-2` is `line2`, as Android names it.
 function web(css) {
-  assert.doesNotMatch(css, /prefers-color-scheme|data-theme/, 'style.css: one theme, no light one');
-  return Object.fromEntries([...block(css, ':root {').matchAll(/--([a-z0-9-]+):\s*(#[0-9a-f]{8}|#[0-9a-f]{6}|#[0-9a-f]{3})\b/gi)]
-    .map(([, k, v]) => [camel(k), long(v)]));
+  const t = webThemes(css);
+  return Object.fromEntries(['light', 'dark'].map((theme) => [theme, Object.fromEntries(Object.entries(hexOf(t[theme])).map(([k, v]) => [camel(k), v]))]));
 }
 
+// The same of Android's two papers: 0xAARRGGBB → '#rrggbb', or '#rrggbbaa' when it is not opaque.
 function android(kt) {
-  assert.doesNotMatch(kt, /LightPaper|isSystemInDarkTheme|lightColorScheme/, 'Theme.kt: one Paper, no light one');
-  // 0xAARRGGBB → '#rrggbb', or '#rrggbbaa' when it is not opaque.
-  return Object.fromEntries([...block(kt, 'val DarkPaper = Paper(', '(', ')').matchAll(/(\w+)\s*=\s*Color\(0x([0-9a-f]{2})([0-9a-f]{6})\)/gi)]
+  const paper = (head) => Object.fromEntries([...block(kt, head, '(', ')').matchAll(/(\w+)\s*=\s*Color\(0x([0-9a-f]{2})([0-9a-f]{6})\)/gi)]
     .map(([, k, a, v]) => [k, `#${v}${a.toLowerCase() === 'ff' ? '' : a}`.toLowerCase()]));
+  return { light: paper('val LightPaper = Paper('), dark: paper('val DarkPaper = Paper(') };
+}
+
+// The shadow scale: { sm: { y, blur, alpha }, md, lg } of each theme, the web page's first outer layer of --sh-* and Android's Shadow(…).
+function webShadows(css) {
+  const t = webThemes(css);
+  return Object.fromEntries(['light', 'dark'].map((theme) => [theme, Object.fromEntries(['sm', 'md', 'lg'].map((k) => [k, shadowOf(t[theme][`sh-${k}`])]))]));
+}
+function androidShadows(kt) {
+  const one = (head) => {
+    const scale = block(kt.slice(kt.indexOf(head)), 'sh = ShadowScale(', '(', ')');
+    const levels = [...scale.matchAll(/Shadow\((\d+)\.dp, (\d+)\.dp, ([\d.]+)f\)/g)].map(([, y, blur, alpha]) => ({ y: Number(y), blur: Number(blur), alpha: Number(alpha) }));
+    assert.equal(levels.length, 3, `${head}: three shadows`);
+    return { sm: levels[0], md: levels[1], lg: levels[2] };
+  };
+  return { light: one('val LightPaper = Paper('), dark: one('val DarkPaper = Paper(') };
 }
 
 function long(hex) {
@@ -51,7 +67,7 @@ function long(hex) {
   return h.length === 4 ? `#${[...h.slice(1)].map((c) => c + c).join('')}` : h;
 }
 
-const themes = () => ({ web: web(read(FILES.web)), android: android(read(FILES.android)) });
+const themes = (theme) => { const w = web(read(FILES.web)), a = android(read(FILES.android)); return { web: w[theme], android: a[theme] }; };
 
 // What differs between the apps' themes: one line per token that is missing in an app or has another value.
 function differences(t) {
@@ -72,21 +88,40 @@ function differences(t) {
   return out;
 }
 
-test('the web page and Android have the same colour tokens with the same values', () => {
-  assert.deepEqual(differences(themes()), []);
+for (const theme of ['light', 'dark']) {
+  test(`${theme}: the web page and Android have the same colour tokens with the same values`, () => {
+    assert.deepEqual(differences(themes(theme)), []);
+  });
+}
+
+test('the shadow scale is the same on the web page and on Android, in both themes', () => {
+  assert.deepEqual(androidShadows(read(FILES.android)), webShadows(read(FILES.web)));
 });
 
-test('the accents are tokens of every app: the dot, the mention blue and the warning line', () => {
-  const t = themes();
-  for (const app of Object.keys(t)) {
-    assert.equal(t[app].dot, '#d85a30', `${app}: dot`);
-    assert.equal(t[app].mention, '#378add', `${app}: mention`);
-    assert.equal(t[app].warnLine, '#ef9f27', `${app}: warnLine`);
+test('the accents are tokens of every app and the same in both themes: the dot, the mention blue and the warning line', () => {
+  for (const theme of ['light', 'dark']) {
+    const t = themes(theme);
+    for (const app of Object.keys(t)) {
+      assert.equal(t[app].dot, '#d85a30', `${theme} ${app}: dot`);
+      assert.equal(t[app].mention, '#378add', `${theme} ${app}: mention`);
+      assert.equal(t[app].warnLine, '#ef9f27', `${theme} ${app}: warnLine`);
+    }
   }
 });
 
+test("both themes have the soft shell's surfaces: canvas, window (panel), main (bg, raise), raised (raise2), sunk and chip", () => {
+  for (const theme of ['light', 'dark']) {
+    const t = themes(theme);
+    for (const app of Object.keys(t)) for (const k of ['canvas', 'bg', 'panel', 'raise', 'raise2', 'sunk', 'chip', 'line', 'dotText', 'warnText']) assert.ok(t[app][k], `${theme} ${app}: ${k}`);
+  }
+  assert.equal(themes('light').web.canvas, '#b4b4b6');
+  assert.equal(themes('light').web.panel, '#d5d5d7');
+  assert.equal(themes('light').web.raise2, '#e2e2e4');
+  assert.equal(themes('dark').web.chip, '#29292b');
+});
+
 test('a token changed in one app alone, or missing there, is found', () => {
-  const t = themes();
+  const t = themes('light');
   const changed = structuredClone(t);
   changed.android.mention = '#000000';
   assert.deepEqual(differences(changed), ['mention: web #378add, android #000000']);

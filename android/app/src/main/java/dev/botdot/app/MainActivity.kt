@@ -130,8 +130,8 @@ class MainActivity : ComponentActivity() {
     private val keysUsed = mutableSetOf<Int>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Dark only (#14): light icons on the bars, whatever the system says.
-        enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
+        // The bars follow the system (#1854): light icons on a dark device, dark icons on a light one.
+        enableEdgeToEdge(SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT), SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
         // Only the first time: when the phone turns, the same intent would share its files (or open its chat) again.
         if (savedInstanceState == null) handle(intent)

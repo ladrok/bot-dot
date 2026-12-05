@@ -81,8 +81,8 @@ internal class Tones(val main: Color, val deep: Color, val white: Color, val ink
 
 @Composable
 private fun tones(color: String?, def: FigureDef): Tones {
-    // The app is dark only (#14).
-    return remember(color, def) { tonesOf(color, dark = true, def) }
+    val dark = LocalPaper.current.dark // its deep tone mixes towards white on a dark paper and towards black on a light one
+    return remember(color, def, dark) { tonesOf(color, dark, def) }
 }
 
 /** A bot without a colour, or with one that isn't a colour, is grey. */

@@ -29,7 +29,7 @@ botdot looks like a messenger: every bot is a head in its own colour in the side
 - **On a phone**, you get the contact list first; tap a contact to open the chat.
 - **Notifications in a browser:** **⚙ Settings → Notifications on this device** turns on the notifications the Android app shows (replies, a bot's question, and what needs you) for the browser you are in: on a computer, on Android, and on an iPhone or iPad. The browser asks once whether botdot may show notifications. On an iPhone or iPad, add botdot to the Home Screen first (Share → **Add to Home Screen**), open it from there, and turn the switch on in its Settings: Safari's tab gets none. Your botdot server sends them itself, encrypted for that browser, through the browser maker's push service (Apple's, Google's or Mozilla's), which can't read them. A tap opens the chat or the card. Turn the switch off to stop them on that device.
 - **What's new:** after the admin updates botdot, the first time you open the web page or the Android app a small pop-up lists every change since the one you saw last, newest first: the newest three in full, the others as titles you tap to open, with **Got it**. It shows once: closed on one, it doesn't show on the other. An update that changes nothing you would notice shows nothing.
-- **Design:** the "Mono" theme is dark only, on the web page and on Android, whatever your system's setting. The mockups it was chosen from are in [design/mockups.html](../design/mockups.html).
+- **Design:** the "Mono" theme is light or dark as your system says, on the web page and on Android, and there is no setting for it. The mockups it was chosen from are in [design/mockups.html](../design/mockups.html).
 
 ## What it does
 

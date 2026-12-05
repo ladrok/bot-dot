@@ -15,7 +15,10 @@ const WAIT_MS = 20000; // a frame that says nothing by then did not load, or is 
 
 let frame = null; // the promise of the frame, ready to draw; a frame that failed is made again by the next block
 const asked = new Map(); // a drawing asked of the frame, by its id -> what to do with the answer
-const drawings = new Map(); // a source -> the promise of its SVG, so a thread drawn again draws no diagram again
+const drawings = new Map(); // the scheme and a source -> the promise of its SVG, so a thread drawn again draws no diagram again
+// The system's scheme: Mermaid draws in its dark or default theme by it (diagram-frame.js), so a drawing is kept per scheme.
+const SCHEME = root.matchMedia?.('(prefers-color-scheme: dark)');
+const scheme = () => (SCHEME ? (SCHEME.matches ? 'dark' : 'light') : 'dark');
 let count = 0; // for each drawing's own id
 
 // The frame Mermaid draws in: out of sight, but laid out, as Mermaid measures its text.
@@ -51,21 +54,22 @@ root.addEventListener('message', (e) => {
 
 // The SVG of a source. One that Mermaid can't read stays failed; one that waited on a frame that failed is tried again.
 function svgOf(doc, source) {
-  let svg = drawings.get(source);
+  const key = `${scheme()}\n${source}`;
+  let svg = drawings.get(key);
   if (!svg) {
     svg = load(doc).then((el) => new Promise((resolve, reject) => {
       const id = ++count;
       // A frame that does not answer is stuck: the next block gets a new one, and this source is tried again then.
       const timer = setTimeout(() => {
         asked.delete(id);
-        drawings.delete(source);
+        drawings.delete(key);
         if (el.isConnected) { frame = null; el.remove(); }
         reject(new Error(`${FRAME} did not answer`));
       }, WAIT_MS);
       asked.set(id, { from: el.contentWindow, resolve: (v) => { clearTimeout(timer); resolve(v); }, reject: (e) => { clearTimeout(timer); reject(e); } });
       el.contentWindow.postMessage({ id, source }, root.location.origin);
-    }), (e) => { drawings.delete(source); throw e; });
-    drawings.set(source, svg);
+    }), (e) => { drawings.delete(key); throw e; });
+    drawings.set(key, svg);
   }
   return svg;
 }
@@ -150,6 +154,22 @@ function watch(el) {
   new MutationObserver((changes) => { for (const c of changes) for (const node of c.addedNodes) draw(node); }).observe(el, { childList: true, subtree: true });
   draw(el);
 }
+
+// When the system turns light or dark, each drawing on the page is its code again and is drawn anew in that scheme.
+// The drawings are looked up on the page then, so one gone with a thread drawn again is not kept anywhere.
+function redraw() {
+  const body = root.document?.body;
+  if (!body) return;
+  for (const figure of body.querySelectorAll('.diagram')) {
+    const pre = figure.querySelector('pre.mermaid-src');
+    if (!pre) continue;
+    pre.hidden = false;
+    delete pre.dataset.diagram;
+    figure.replaceWith(pre);
+    draw(pre);
+  }
+}
+SCHEME?.addEventListener?.('change', redraw);
 
 root.Diagrams = { draw, watch, scrub };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

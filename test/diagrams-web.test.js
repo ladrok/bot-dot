@@ -40,7 +40,7 @@ function page() {
       replaceWith(k) { const sib = this.parent.children; k.parent = this.parent; sib[sib.indexOf(this)] = k; this.parent = null; },
       remove() { if (this.parent) this.parent.children.splice(this.parent.children.indexOf(this), 1); this.parent = null; },
       setAttribute(n, v) { this.attrs[n] = String(v); },
-      matches(sel) { return sel === 'pre.mermaid-src' && this.tagName === 'PRE' && this.className.split(' ').includes('mermaid-src'); },
+      matches(sel) { return sel === '.diagram' ? this.className.split(' ').includes('diagram') : sel === 'pre.mermaid-src' && this.tagName === 'PRE' && this.className.split(' ').includes('mermaid-src'); },
       querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
       querySelectorAll(sel) { const out = []; const walk = (e) => { for (const c of e.children) { if (c.matches(sel)) out.push(c); walk(c); } }; walk(this); return out; },
       addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); },
@@ -79,11 +79,11 @@ function reply(doc, ...sources) {
 }
 // diagrams.js in a page of its own, with its console's errors kept. The frame answers as diagram-frame.js would:
 // ready (or not), then each source drawn as an SVG that holds it, and a source that says "oops" not read.
-function load() {
+function load(mq) {
   const doc = page();
   const errors = [], listeners = [];
   const ctx = vm.createContext({
-    ...words, document: doc, console: { error: (...a) => errors.push(a.join(' ')) }, location: { origin: ORIGIN },
+    ...words, document: doc, ...(mq ? { matchMedia: () => mq } : {}), console: { error: (...a) => errors.push(a.join(' ')) }, location: { origin: ORIGIN },
     setTimeout: (...a) => setTimeout(...a), clearTimeout: (...a) => clearTimeout(...a), // the test's, which a test may mock
     addEventListener: (type, fn) => { if (type === 'message') listeners.push(fn); },
     removeEventListener: (type, fn) => { const i = listeners.indexOf(fn); if (i >= 0) listeners.splice(i, 1); },
@@ -276,12 +276,13 @@ test('a frame without Mermaid leaves the code with the note, and the next block 
 });
 
 // diagram-frame.js in a frame of its own, after a stand-in Mermaid (or none), with the page that holds it.
-function frameWith(mermaid) {
+function frameWith(mermaid, { dark } = {}) {
   const said = [], listeners = [];
   const parent = { postMessage: (data, origin) => said.push({ data, origin }) };
   const settings = [];
   const ctx = vm.createContext({
     parent, location: { origin: ORIGIN },
+    ...(dark === undefined ? {} : { matchMedia: (q) => ({ matches: q === '(prefers-color-scheme: dark)' && dark }) }),
     addEventListener: (type, fn) => { if (type === 'message') listeners.push(fn); },
     mermaid: mermaid && {
       initialize: (s) => settings.push(s),
@@ -307,6 +308,18 @@ test('the frame sets Mermaid to strict, says it is ready, and draws what its pag
     { data: { id: 1, svg: '<svg id="diagram-1">flowchart LR\n  A --> B</svg>' }, origin: ORIGIN },
     { data: { id: 2, error: 'Parse error on line 1' }, origin: ORIGIN },
   ]);
+});
+
+test('the frame draws in the system\'s theme: Mermaid\'s dark on the dark page, its default on the light one (#1854), and again when the system changed', async () => {
+  const light = frameWith(true, { dark: false });
+  assert.equal(light.settings[0].theme, 'default');
+  assert.equal(light.settings[0].themeVariables.background, '#cdcdcf');
+  const dark = frameWith(true, { dark: true });
+  assert.equal(dark.settings[0].theme, 'dark');
+  assert.equal(dark.settings[0].themeVariables.background, '#000000');
+  await light.send({ id: 1, source: 'flowchart LR' });
+  assert.equal(light.settings.length, 2, 'asked again before each drawing');
+  assert.equal(light.settings[1].theme, 'default');
 });
 
 test('the frame answers only its page, from the same address, and says so when Mermaid is not there', async () => {
@@ -419,4 +432,51 @@ test('a diagram has room on the page: its drawing fits the bubble, what is hidde
   assert.match(css, /\n\.md \.diagram-svg svg \{[^}]*max-width: 100%;[^}]*\}/);
   assert.match(css, /\n\.md \.diagram-note \{[^}]*color: var\(--muted\);[^}]*\}/);
   assert.match(css, /\n\.diagram-frame \{[^}]*position: fixed; left: -10000px;[^}]*visibility: hidden;[^}]*\}/);
+});
+
+// The system's scheme, as matchMedia gives it: dark until it is switched, with the page's change listeners.
+function scheme(dark = true) {
+  const listeners = [];
+  return { matches: dark, addEventListener: (type, fn) => { if (type === 'change') listeners.push(fn); }, switch(to) { this.matches = to; for (const fn of listeners) fn({ matches: to }); } };
+}
+
+test('a drawing is drawn again when the system turns light or dark, as Mermaid draws in the theme of the scheme', async () => {
+  const mq = scheme(true);
+  const { doc, Diagrams, ready, answer, drawn } = load(mq);
+  const md = reply(doc, 'flowchart LR\n  A --> B');
+  Diagrams.draw(md);
+  ready();
+  await settle();
+  answer();
+  await settle();
+  const dark = figureOf(md);
+  assert.ok(dark, 'drawn in the dark scheme');
+  mq.switch(false);
+  await settle();
+  answer();
+  await settle();
+  assert.deepEqual(drawn, ['flowchart LR\n  A --> B', 'flowchart LR\n  A --> B'], 'asked of the frame again, not taken from the dark drawing');
+  const light = figureOf(md);
+  assert.ok(light && light !== dark, 'a new drawing in the place of the dark one');
+  assert.equal(md.children.filter((c) => c.className === 'diagram').length, 1);
+});
+
+test('a thread drawn again in the same scheme takes the drawing it already has, and one in the other scheme asks again', async () => {
+  const mq = scheme(true);
+  const { doc, Diagrams, ready, answer, drawn } = load(mq);
+  Diagrams.draw(reply(doc, 'flowchart TD\n  X --> Y'));
+  ready();
+  await settle();
+  answer();
+  await settle();
+  Diagrams.draw(reply(doc, 'flowchart TD\n  X --> Y'));
+  await settle();
+  answer();
+  assert.equal(drawn.length, 1, 'the same scheme: no new drawing');
+  mq.matches = false;
+  Diagrams.draw(reply(doc, 'flowchart TD\n  X --> Y'));
+  await settle();
+  answer();
+  await settle();
+  assert.equal(drawn.length, 2, 'the other scheme: drawn again');
 });

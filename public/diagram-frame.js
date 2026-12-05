@@ -5,24 +5,27 @@
 
 (function (root) {
 
-// Drawn only when asked, at the strict level (no script, no click handler, labels cleaned), in the dark theme on the
-// page's black and in its font. Mermaid puts no error drawing of its own on the frame: a failed block is the page's.
-const SETTINGS = {
-  startOnLoad: false, securityLevel: 'strict', suppressErrorRendering: true, theme: 'dark',
-  themeVariables: { background: '#000000', fontFamily: 'Geist, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' },
-};
+// Drawn only when asked, at the strict level (no script, no click handler, labels cleaned), in the system's theme on
+// the page's surface and in its font (#1854: the dark theme on black, Mermaid's default on the light grey). Mermaid puts
+// no error drawing of its own on the frame: a failed block is the page's.
+const settings = (dark) => ({
+  startOnLoad: false, securityLevel: 'strict', suppressErrorRendering: true, theme: dark ? 'dark' : 'default',
+  themeVariables: { background: dark ? '#000000' : '#cdcdcf', fontFamily: 'Geist, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' },
+});
+// What the system says now; dark where the frame cannot ask.
+const isDark = () => root.matchMedia?.('(prefers-color-scheme: dark)').matches ?? true;
 
 const page = root.parent;
 const say = (message) => page.postMessage(message, root.location.origin);
 
-try { root.mermaid.initialize(SETTINGS); }
+try { root.mermaid.initialize(settings(isDark())); }
 catch (e) { say({ ready: false, error: `Mermaid did not load: ${e.message}` }); return; }
 
 root.addEventListener('message', async (e) => {
   if (e.source !== page || e.origin !== root.location.origin) return;
   const { id, source } = e.data || {};
   if (!Number.isInteger(id) || typeof source !== 'string') return;
-  try { say({ id, svg: (await root.mermaid.render(`diagram-${id}`, source)).svg }); }
+  try { root.mermaid.initialize(settings(isDark())); say({ id, svg: (await root.mermaid.render(`diagram-${id}`, source)).svg }); }
   catch (err) { say({ id, error: String(err?.message || err) }); }
 });
 say({ ready: true });

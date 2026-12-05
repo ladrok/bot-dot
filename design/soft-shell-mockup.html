@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Soft shell</title>
+<style>
+@font-face { font-family: Geist; src: url("../public/fonts/Geist.ttf") format("truetype"); font-weight: 100 900; font-display: swap; }
+:root {
+  --sp-4: 4px; --sp-8: 8px; --sp-12: 12px; --sp-16: 16px; --sp-24: 24px; --sp-32: 32px; --sp-48: 48px; --sp-64: 64px;
+  --fs-12: 12px; --fs-14: 14px; --fs-16: 16px; --fs-20: 20px; --fs-24: 24px; --fs-32: 32px; --fs-64: 64px;
+  --r-8: 8px; --r-14: 14px; --r-24: 24px; --r-pill: 99px;
+  --t1: 120ms; --t2: 200ms; --out: cubic-bezier(.2, .8, .2, 1);
+  --font: Geist, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --dot: #d85a30; --ok: #2f9e6e; --warn: #c98a1c; --mention: #378add;
+}
+/* Light: the reference's soft grey. Surfaces step up in lightness the nearer they are to you. */
+:root, :root[data-theme="light"] {
+  color-scheme: light;
+  --canvas: #b4b4b6; --window: #d5d5d7; --main: #cdcdcf; --raised: #e2e2e4; --sunk: #c4c4c6; --chip: #c9c9cb;
+  --line: #bdbdc0; --line-soft: #c8c8ca;
+  --text: #1c1c1e; --muted: #424245; --faint: #545458;
+  --warn-text: #7a4f00; --dot-text: #a8431f;
+  --rail: #262628; --rail-2: #454548; --rail-text: #ececee;
+  --ink: #1c1c1e; --ink-text: #f4f4f5;
+  --hi: rgba(255, 255, 255, .65);
+  --sh-sm: 0 1px 2px rgba(0, 0, 0, .08), inset 0 1px 0 var(--hi);
+  --sh-md: 0 8px 20px rgba(0, 0, 0, .10), 0 1px 2px rgba(0, 0, 0, .08), inset 0 1px 0 var(--hi);
+  --sh-lg: 0 30px 80px rgba(0, 0, 0, .22), 0 2px 6px rgba(0, 0, 0, .08);
+  --sink: inset 0 1px 2px rgba(0, 0, 0, .10);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #050505; --window: #141415; --main: #0e0e0f; --raised: #232325; --sunk: #1b1b1d; --chip: #29292b;
+  --line: #262628; --line-soft: #1f1f21;
+  --text: #f2f2f3; --muted: #a6a6aa; --faint: #8e8e92;
+  --warn-text: #e2a846; --dot-text: #ec7a52;
+  --rail: #000; --rail-2: #2a2a2c; --rail-text: #ececee;
+  --ink: #f2f2f3; --ink-text: #0e0e0f;
+  --hi: rgba(255, 255, 255, .06);
+  --sh-sm: inset 0 1px 0 var(--hi);
+  --sh-md: 0 8px 24px rgba(0, 0, 0, .5), inset 0 1px 0 var(--hi);
+  --sh-lg: 0 30px 80px rgba(0, 0, 0, .7);
+  --sink: inset 0 1px 2px rgba(0, 0, 0, .6);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; min-height: 100vh; background: var(--canvas); color: var(--text); font: var(--fs-14)/1.5 var(--font); -webkit-font-smoothing: antialiased; padding: var(--sp-24) var(--sp-16) var(--sp-48); transition: background var(--t2) var(--out); }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+h1, h2, h3, p { margin: 0; }
+svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+:focus-visible { outline: 2px solid var(--muted); outline-offset: 2px; }
+
+/* The mockup's own controls, outside the window */
+.controls { max-width: 1320px; margin: 0 auto var(--sp-16); display: flex; gap: var(--sp-12); justify-content: flex-end; flex-wrap: wrap; }
+.seg { display: inline-flex; padding: 3px; border-radius: var(--r-pill); background: var(--sunk); box-shadow: var(--sink); }
+.seg button { border: 0; background: transparent; padding: var(--sp-4) var(--sp-12); border-radius: var(--r-pill); color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--raised); color: var(--text); box-shadow: var(--sh-sm); }
+
+/* The shell: a floating rail beside one window */
+.shell { max-width: 1320px; margin: 0 auto; display: flex; gap: var(--sp-16); align-items: stretch; height: min(860px, calc(100vh - 110px)); min-height: 640px; }
+
+.rail-col { width: 80px; flex: none; display: flex; flex-direction: column; gap: var(--sp-12); padding: var(--sp-8); border-radius: var(--r-24); background: var(--window); box-shadow: var(--sh-lg); }
+.rail { flex: 1; background: var(--rail); border-radius: var(--r-14); padding: var(--sp-12) 0; display: flex; flex-direction: column; align-items: center; gap: var(--sp-8); color: var(--rail-text); box-shadow: 0 6px 16px rgba(0, 0, 0, .25), inset 0 1px 0 rgba(255, 255, 255, .08); }
+.rail-logo { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: var(--fs-16); letter-spacing: -.04em; }
+.rail-logo i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--dot); margin-left: 1px; position: relative; top: 1px; }
+.rail-sep { width: 24px; height: 1px; background: var(--rail-2); margin: var(--sp-4) 0; }
+.rail-btn { width: 44px; height: 44px; border-radius: var(--r-8); border: 0; background: transparent; color: var(--rail-text); display: grid; place-items: center; opacity: .78; position: relative; transition: background var(--t1) var(--out), opacity var(--t1) var(--out); }
+.rail-btn:hover { opacity: 1; background: rgba(255, 255, 255, .06); }
+.rail-btn[aria-current="page"] { opacity: 1; background: var(--rail-2); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); }
+.rail-btn .sq { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; font-size: var(--fs-12); font-weight: 600; color: #fff; }
+.rail-btn .badge { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--dot); box-shadow: 0 0 0 2px var(--rail); }
+.rail-foot { background: var(--rail); border-radius: var(--r-14); padding: var(--sp-8) 0; display: grid; place-items: center; box-shadow: 0 6px 16px rgba(0, 0, 0, .25), inset 0 1px 0 rgba(255, 255, 255, .08); }
+
+.window { flex: 1; min-width: 0; display: flex; border-radius: var(--r-24); background: var(--window); box-shadow: var(--sh-lg); padding: var(--sp-8); gap: var(--sp-8); }
+
+/* The list */
+.side { width: 320px; flex: none; display: flex; flex-direction: column; padding: var(--sp-16) var(--sp-16) var(--sp-8); overflow-y: auto; scrollbar-width: none; }
+.side-top { display: flex; align-items: center; justify-content: space-between; height: 24px; margin-bottom: var(--sp-24); }
+.lights { display: flex; gap: var(--sp-8); }
+.lights i { width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 .5px rgba(0, 0, 0, .2); }
+.lights i:nth-child(1) { background: #e8776f; } .lights i:nth-child(2) { background: #e6bd5c; } .lights i:nth-child(3) { background: #6dc68a; }
+.icon-btn { width: 32px; height: 32px; border-radius: var(--r-8); border: 0; background: transparent; color: var(--muted); display: grid; place-items: center; }
+.icon-btn:hover { background: var(--sunk); color: var(--text); }
+
+.account { display: flex; align-items: center; gap: var(--sp-12); border: 0; background: transparent; padding: var(--sp-4); margin: 0 calc(-1 * var(--sp-4)) var(--sp-24); border-radius: var(--r-14); text-align: left; }
+.account:hover { background: var(--sunk); }
+.account .pic { width: 48px; height: 48px; border-radius: 50%; background: var(--ink); color: var(--ink-text); display: grid; place-items: center; font-weight: 600; font-size: var(--fs-16); box-shadow: 0 4px 10px rgba(0, 0, 0, .2), 0 0 0 3px var(--raised); flex: none; }
+.account .who { min-width: 0; }
+.account .name { font-size: var(--fs-16); font-weight: 600; display: flex; align-items: center; gap: var(--sp-4); }
+.account .name svg { width: 14px; height: 14px; color: var(--muted); }
+.account .host { color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.group-label { display: flex; align-items: center; justify-content: space-between; color: var(--faint); padding: 0 var(--sp-4); margin-bottom: var(--sp-8); height: 24px; }
+.group { padding-bottom: var(--sp-16); margin-bottom: var(--sp-16); border-bottom: 1px solid var(--line); }
+.group:last-child { border-bottom: 0; }
+.item { width: 100%; display: flex; align-items: center; gap: var(--sp-12); height: 44px; padding: 0 var(--sp-12); border: 1px solid transparent; border-radius: var(--r-14); background: transparent; text-align: left; font-size: var(--fs-16); color: var(--text); transition: background var(--t1) var(--out); }
+.item:hover { background: var(--sunk); }
+.item[aria-current="page"] { background: var(--raised); box-shadow: var(--sh-md); border-color: var(--hi); font-weight: 600; }
+.item .label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item .sub { display: block; font-size: var(--fs-12); color: var(--faint); font-weight: 400; line-height: 1.3; }
+.item.two { height: 52px; }
+.count { min-width: 24px; height: 24px; padding: 0 var(--sp-8); border-radius: var(--r-pill); background: var(--chip); color: var(--muted); font-size: var(--fs-12); display: grid; place-items: center; font-variant-numeric: tabular-nums; box-shadow: var(--sink); }
+.count.hot { background: var(--dot-text); font-weight: 600; color: #fff; box-shadow: none; }
+.state { font-size: var(--fs-12); color: var(--muted); display: inline-flex; align-items: center; gap: var(--sp-4); white-space: nowrap; }
+.state.asks { color: var(--warn-text); font-weight: 600; }
+.new-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dot); flex: none; }
+
+.field { display: flex; align-items: center; gap: var(--sp-8); height: 44px; padding: 0 var(--sp-12); border-radius: var(--r-14); background: var(--sunk); box-shadow: var(--sink); color: var(--faint); margin-bottom: var(--sp-12); }
+.field input { border: 0; background: transparent; outline: 0; flex: 1; min-width: 0; font-size: var(--fs-16); color: var(--text); }
+.field input::placeholder { color: var(--faint); }
+.add { width: 24px; height: 24px; border-radius: 50%; border: 1px dashed var(--faint); background: transparent; color: var(--muted); display: grid; place-items: center; padding: 0; }
+.add svg { width: 14px; height: 14px; }
+
+.tree { border-radius: var(--r-14); border: 1px solid var(--line); padding: var(--sp-8); }
+.node { width: 100%; display: flex; align-items: center; gap: var(--sp-12); height: 40px; padding: 0 var(--sp-8); border: 0; border-radius: var(--r-8); background: transparent; font-size: var(--fs-14); text-align: left; color: var(--text); }
+.node:hover { background: var(--sunk); }
+.node[aria-current="true"] { background: var(--chip); font-weight: 600; }
+.node .label { flex: 1; }
+.node svg { color: var(--muted); }
+.kids { margin-left: 18px; padding-left: var(--sp-8); border-left: 1px solid var(--line); }
+
+/* The main panel */
+.grip { width: 4px; align-self: center; height: 40px; border-radius: var(--r-pill); background: var(--line); flex: none; margin: 0 -2px; }
+.main { flex: 1; min-width: 0; background: var(--main); border-radius: var(--r-14); box-shadow: inset 0 0 0 1px var(--line-soft); overflow: hidden; display: flex; flex-direction: column; }
+.page { flex: 1; overflow-y: auto; padding: var(--sp-48) var(--sp-48) var(--sp-32); }
+.page[hidden] { display: none; }
+.page h1 { font-size: var(--fs-32); font-weight: 600; letter-spacing: -.02em; line-height: 1.2; margin-bottom: var(--sp-32); }
+.page h2 { font-size: var(--fs-24); font-weight: 600; letter-spacing: -.015em; line-height: 1.2; }
+
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--sp-16); margin-bottom: var(--sp-48); }
+.tile { display: flex; flex-direction: column; gap: var(--sp-12); }
+.tile-card { background: var(--raised); border-radius: var(--r-14); box-shadow: var(--sh-md); border: 1px solid var(--hi); padding: var(--sp-16) var(--sp-24) var(--sp-24); }
+.tile-card .what { font-size: var(--fs-16); display: flex; align-items: center; gap: var(--sp-8); }
+.tile-card .what .head { width: 20px; height: 20px; }
+.tile-card .val { font-size: var(--fs-64); font-weight: 400; letter-spacing: -.04em; line-height: 1; margin-top: var(--sp-24); font-variant-numeric: tabular-nums; }
+.tile-card .val small { font-size: var(--fs-16); letter-spacing: 0; color: var(--muted); margin-left: var(--sp-8); }
+.link-btn { display: inline-flex; align-items: center; justify-content: space-between; gap: var(--sp-8); height: 44px; padding: 0 var(--sp-16); border-radius: var(--r-14); border: 1px dashed var(--line); background: transparent; font-size: var(--fs-16); color: var(--text); }
+.link-btn:hover { background: var(--sunk); }
+
+.tabs { display: flex; gap: var(--sp-32); margin: var(--sp-16) 0 var(--sp-24); border-bottom: 1px solid var(--line); }
+.tab { border: 0; background: transparent; padding: 0 0 var(--sp-12); font-size: var(--fs-16); color: var(--faint); position: relative; display: inline-flex; gap: var(--sp-8); align-items: center; }
+.tab[aria-selected="true"] { color: var(--text); }
+.tab[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; border-radius: var(--r-pill); background: var(--text); opacity: .7; }
+.tab .count { height: 20px; min-width: 20px; }
+
+.cards { display: grid; gap: var(--sp-12); max-width: 720px; }
+.card { background: var(--raised); border-radius: var(--r-14); box-shadow: var(--sh-sm); border: 1px solid var(--hi); padding: var(--sp-16); display: grid; gap: var(--sp-12); }
+.card-top { display: flex; align-items: center; gap: var(--sp-12); }
+.card-top .head { width: 32px; height: 32px; }
+.card-top .from { font-weight: 600; }
+.card-top .when { color: var(--faint); margin-left: auto; font-size: var(--fs-12); }
+.card p { font-size: var(--fs-16); max-width: 60ch; }
+.card .detail { color: var(--muted); font-size: var(--fs-14); }
+.btns { display: flex; gap: var(--sp-8); flex-wrap: wrap; }
+.btn { height: 36px; padding: 0 var(--sp-16); border-radius: var(--r-8); border: 1px solid var(--line); background: transparent; font-weight: 600; }
+.btn:hover { background: var(--sunk); }
+.btn.primary { background: var(--ink); color: var(--ink-text); border-color: var(--ink); box-shadow: 0 2px 6px rgba(0, 0, 0, .18); }
+.btn.primary:hover { opacity: .9; }
+.act-list { max-width: 720px; display: grid; }
+.act { display: flex; align-items: center; gap: var(--sp-12); padding: var(--sp-12) 0; border-bottom: 1px solid var(--line); font-size: var(--fs-16); }
+.act .head { width: 24px; height: 24px; }
+.act .when { margin-left: auto; color: var(--faint); font-size: var(--fs-12); white-space: nowrap; }
+
+/* A bot's chat in the same panel */
+.chat { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.chat[hidden] { display: none; }
+.chat-head { display: flex; align-items: center; gap: var(--sp-12); padding: var(--sp-24) var(--sp-32) var(--sp-16); }
+.chat-head .head { width: 40px; height: 40px; }
+.chat-head .t { font-size: var(--fs-20); font-weight: 600; letter-spacing: -.01em; line-height: 1.2; }
+.chat-head .s { color: var(--muted); display: flex; align-items: center; gap: var(--sp-8); }
+.chat-head .s .spin { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+.chat-head .tools { margin-left: auto; display: flex; gap: var(--sp-4); }
+.thread { flex: 1; overflow-y: auto; padding: var(--sp-16) var(--sp-32); display: flex; flex-direction: column; gap: var(--sp-24); }
+.msg { max-width: 64ch; font-size: var(--fs-16); line-height: 1.6; }
+.msg.me { align-self: flex-end; background: var(--ink); color: var(--ink-text); padding: var(--sp-12) var(--sp-16); border-radius: var(--r-14) var(--r-14) var(--r-8) var(--r-14); }
+.msg ul { margin: var(--sp-8) 0 0; padding-left: var(--sp-24); }
+.new-line { display: flex; align-items: center; gap: var(--sp-12); color: var(--dot-text); font-size: var(--fs-12); font-weight: 600; }
+.new-line::before, .new-line::after { content: ""; flex: 1; height: 1px; background: var(--dot); opacity: .4; }
+.doing { color: var(--muted); display: flex; align-items: center; gap: var(--sp-8); font-size: var(--fs-14); }
+.composer { margin: 0 var(--sp-32) var(--sp-24); display: flex; align-items: center; gap: var(--sp-12); min-height: 52px; padding: var(--sp-8) var(--sp-8) var(--sp-8) var(--sp-16); border-radius: var(--r-14); background: var(--raised); box-shadow: var(--sh-md); border: 1px solid var(--hi); }
+.composer input { flex: 1; border: 0; background: transparent; outline: 0; font-size: var(--fs-16); }
+.composer input::placeholder { color: var(--faint); }
+.send { width: 36px; height: 36px; border-radius: var(--r-8); border: 0; background: var(--ink); color: var(--ink-text); display: grid; place-items: center; }
+
+/* Narrow: the rail lies along the bottom, the list fills the window, the panel follows it */
+@media (max-width: 980px) {
+  .side { width: 280px; }
+  .page { padding: var(--sp-32) var(--sp-24); }
+}
+@media (max-width: 760px) {
+  body { padding: var(--sp-16) var(--sp-16) var(--sp-96, 96px); }
+  .shell { flex-direction: column-reverse; height: auto; min-height: 0; }
+  .rail-col { width: 100%; flex-direction: row; padding: var(--sp-8); }
+  .rail, .rail-foot { flex-direction: row; padding: 0 var(--sp-8); height: 60px; }
+  .rail { overflow-x: auto; scrollbar-width: none; }
+  .rail-sep { width: 1px; height: 24px; margin: 0 var(--sp-4); }
+  .rail-foot { width: 60px; padding: 0; }
+  .window { flex-direction: column; }
+  .side { width: 100%; overflow: visible; }
+  .grip, .lights { display: none; }
+  .main { min-height: 600px; }
+  .page { padding: var(--sp-24) var(--sp-16); }
+  .page h1 { font-size: var(--fs-24); margin-bottom: var(--sp-24); }
+  .chat-head, .thread { padding-left: var(--sp-16); padding-right: var(--sp-16); }
+  .composer { margin: 0 var(--sp-16) var(--sp-16); }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="controls">
+  <div class="seg" role="group" aria-label="Screen">
+    <button type="button" data-screen="home" aria-pressed="true">Home</button>
+    <button type="button" data-screen="chat" aria-pressed="false">Bot chat</button>
+  </div>
+  <div class="seg" role="group" aria-label="Theme">
+    <button type="button" data-theme-set="light" aria-pressed="true">Light</button>
+    <button type="button" data-theme-set="dark" aria-pressed="false">Dark</button>
+  </div>
+</div>
+
+<div class="shell">
+  <!-- The rail: Home, a square per project, a new project; Settings apart at its foot -->
+  <div class="rail-col">
+    <nav class="rail" aria-label="Spaces">
+      <div class="rail-logo" aria-label="botdot">b<i></i></div>
+      <span class="rail-sep"></span>
+      <button class="rail-btn" type="button" aria-current="page" title="Home" aria-label="Home"><svg class="i" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/></svg><span class="badge"></span></button>
+      <button class="rail-btn" type="button" title="Kitchen" aria-label="Kitchen"><span class="sq" style="background:#8a6a4a">K</span></button>
+      <button class="rail-btn" type="button" title="Newsletter" aria-label="Newsletter"><span class="sq" style="background:#4a6a8a">N</span></button>
+      <button class="rail-btn" type="button" title="Taxes" aria-label="Taxes"><span class="sq" style="background:#5f7a52">T</span></button>
+      <button class="rail-btn" type="button" title="New project" aria-label="New project"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    </nav>
+    <div class="rail-foot">
+      <button class="rail-btn" type="button" title="Settings" aria-label="Settings"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    </div>
+  </div>
+
+  <div class="window">
+    <!-- The list: Board, the Chief and Needs you, bots, groups -->
+    <aside class="side">
+      <div class="side-top">
+        <span></span>
+        <button class="icon-btn" type="button" title="Search" aria-label="Search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
+      </div>
+
+
+      <div class="group">
+        <button class="item" type="button" data-go="home" aria-current="page"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg><span class="label">Board</span></button>
+        <button class="item" type="button" data-go="chat"><span class="head" data-head="chief"></span><span class="label">Chief of Staff</span></button>
+        <button class="item" type="button" data-go="home"><svg class="i" viewBox="0 0 24 24"><path d="M12 4a6 6 0 0 0-6 6v3l-2 3h16l-2-3v-3a6 6 0 0 0-6-6zM10 19a2 2 0 0 0 4 0"/></svg><span class="label">Needs you</span><span class="count hot">2</span></button>
+      </div>
+
+      <div class="group">
+        <div class="group-label"><span>Bots</span><button class="add" type="button" title="New bot" aria-label="New bot"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
+        <button class="item two" type="button" data-go="chat" id="inbox-item"><span class="head" data-head="inbox"></span><span class="label">Inbox Sorter<span class="sub">Sorted 14 emails, 2 to answer</span></span><span class="new-dot" aria-label="New reply"></span></button>
+        <button class="item two" type="button" data-go="chat"><span class="head" data-head="brief"></span><span class="label">Morning Brief<span class="sub">Reading the news</span></span><span class="state">Working</span></button>
+        <button class="item two" type="button" data-go="chat"><span class="head" data-head="invoice"></span><span class="label">Invoice Chaser<span class="sub">Send 3 reminders today?</span></span><span class="state asks">Asks</span></button>
+        <button class="item two" type="button" data-go="chat"><span class="head" data-head="coder"></span><span class="label">Claude Coder<span class="sub">Opened a pull request</span></span></button>
+      </div>
+
+      <div class="group">
+        <div class="group-label"><span>Groups</span></div>
+        <button class="item" type="button" data-go="chat"><span class="stack" aria-hidden="true"></span><span class="label">Launch team</span><span class="count">3</span></button>
+      </div>
+
+    </aside>
+
+    <span class="grip" aria-hidden="true"></span>
+
+    <main class="main">
+      <!-- Home: the Board's values, then Needs you and Activity -->
+      <section class="page" id="home">
+        <h1>Board</h1>
+        <div class="tiles">
+          <div class="tile">
+            <div class="tile-card">
+              <div class="what"><span class="head" data-head="inbox"></span>Emails to answer</div>
+              <div class="val">2<small>of 14 new</small></div>
+            </div>
+            <button class="link-btn" type="button" data-go="chat">Open Inbox Sorter <svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+          </div>
+          <div class="tile">
+            <div class="tile-card">
+              <div class="what"><span class="head" data-head="invoice"></span>Unpaid invoices</div>
+              <div class="val">3<small>€4,180</small></div>
+            </div>
+            <button class="link-btn" type="button" data-go="chat">Open Invoice Chaser <svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+          </div>
+        </div>
+
+        <h2>Today</h2>
+        <div class="tabs" role="tablist">
+          <button class="tab" role="tab" aria-selected="true" data-tab="needs">Needs you <span class="count">2</span></button>
+          <button class="tab" role="tab" aria-selected="false" data-tab="activity">Activity</button>
+        </div>
+
+        <div class="cards" data-panel="needs">
+          <article class="card">
+            <div class="card-top"><span class="head" data-head="invoice"></span><span class="from">Invoice Chaser</span><span class="when">9:12</span></div>
+            <p>Send a reminder to the 3 clients whose invoices are 14 days late?</p>
+            <div class="detail">Northwind Studio, €1,900 · Okafor &amp; Daughters, €1,480 · Lumen Print, €800</div>
+            <div class="btns"><button class="btn primary" type="button">Send 3 reminders</button><button class="btn" type="button">Decline</button></div>
+          </article>
+          <article class="card">
+            <div class="card-top"><span class="head" data-head="chief"></span><span class="from">Chief of Staff</span><span class="when">8:40</span></div>
+            <p>Claude Coder needs ripgrep to search the site's code. Install it for Claude Coder only?</p>
+            <div class="detail">ripgrep 14.1 from conda-forge, no root</div>
+            <div class="btns"><button class="btn primary" type="button">Install ripgrep</button><button class="btn" type="button">Decline</button></div>
+          </article>
+        </div>
+        <div class="act-list" data-panel="activity" hidden>
+          <div class="act"><span class="head" data-head="inbox"></span>Inbox Sorter sorted 14 emails<span class="when">9:30</span></div>
+          <div class="act"><span class="head" data-head="coder"></span>Claude Coder opened a pull request<span class="when">9:05</span></div>
+          <div class="act"><span class="head" data-head="brief"></span>Morning Brief sent today's brief<span class="when">7:00</span></div>
+        </div>
+      </section>
+
+      <!-- A bot's chat -->
+      <section class="chat" id="chat" hidden>
+        <div class="chat-head">
+          <span class="head" data-head="inbox"></span>
+          <div>
+            <div class="t">Inbox Sorter</div>
+            <div class="s"><span class="spin" aria-hidden="true"></span>Working: drafting a reply to Lumen Print</div>
+          </div>
+          <div class="tools">
+            <button class="icon-btn" type="button" title="Stop" aria-label="Stop"><svg class="i" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
+            <button class="icon-btn" type="button" title="Settings" aria-label="Bot settings"><svg class="i" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
+          </div>
+        </div>
+        <div class="thread">
+          <div class="msg me">Sort this morning's mail and tell me what needs me.</div>
+          <div class="new-line">New</div>
+          <div class="msg">I sorted 14 new emails. Two need your answer:
+            <ul>
+              <li>Lumen Print asks if the invoice can move to January.</li>
+              <li>Your accountant needs the Q4 receipts by Friday.</li>
+            </ul>
+          </div>
+          <div class="msg">The other 12 are newsletters and receipts, filed under Read later and Receipts.</div>
+          <div class="doing"><span class="head" data-head="inbox" style="width:20px;height:20px"></span>Drafting a reply to Lumen Print</div>
+        </div>
+        <div class="composer">
+          <input type="text" placeholder="Message Inbox Sorter" aria-label="Message Inbox Sorter">
+          <button class="send" type="button" aria-label="Send"><svg class="i" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<script>
+// A bot is a head in its colour with a hat; the face shows its state (Milestone 1).
+const BOTS = {
+  chief:   { c: '#2b2b2e', hat: 'top' },
+  inbox:   { c: '#3f7fd0', hat: 'cap' },
+  brief:   { c: '#d0a03f', hat: 'beanie' },
+  invoice: { c: '#c8553d', hat: 'bowler' },
+  coder:   { c: '#5a9a6a', hat: 'cap' },
+};
+const HATS = {
+  top: '<rect x="8" y="1" width="8" height="6" rx="1"/><rect x="5" y="6.5" width="14" height="2" rx="1"/>',
+  cap: '<path d="M5 8.5a7 5 0 0 1 14 0z"/><rect x="12" y="7.5" width="9" height="1.8" rx=".9"/>',
+  beanie: '<path d="M5.5 9a6.5 6 0 0 1 13 0z"/><circle cx="12" cy="2.6" r="1.6"/>',
+  bowler: '<path d="M7 8a5 5 0 0 1 10 0z"/><rect x="4.5" y="7.2" width="15" height="1.8" rx=".9"/>',
+};
+function head(id) {
+  const b = BOTS[id];
+  return `<svg viewBox="0 0 24 24" style="width:100%;height:100%;display:block" aria-hidden="true">
+    <circle cx="12" cy="14.5" r="8.5" fill="${b.c}"/>
+    <circle cx="9.2" cy="14" r="1.2" fill="#fff"/><circle cx="14.8" cy="14" r="1.2" fill="#fff"/>
+    <path d="M9.6 17.6q2.4 1.4 4.8 0" stroke="#fff" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+    <g fill="${id === 'chief' ? '#d85a30' : '#1c1c1e'}">${HATS[b.hat]}</g></svg>`;
+}
+document.querySelectorAll('[data-head]').forEach(el => {
+  if (!el.style.width) Object.assign(el.style, { width: el.closest('.item') ? '28px' : '', height: el.closest('.item') ? '28px' : '' });
+  el.style.display = 'block'; el.style.flex = 'none';
+  el.innerHTML = head(el.dataset.head);
+});
+// A group: its members' heads overlapping
+document.querySelectorAll('.stack').forEach(el => {
+  el.style.cssText = 'display:flex;width:28px;height:28px;flex:none;position:relative';
+  el.innerHTML = ['inbox', 'brief', 'coder'].map((id, n) =>
+    `<span style="position:absolute;left:${n * 6}px;top:${n % 2 ? 6 : 0}px;width:18px;height:18px;border-radius:50%;box-shadow:0 0 0 2px var(--window)">${head(id)}</span>`).join('');
+});
+
+const $$ = s => [...document.querySelectorAll(s)];
+function show(screen) {
+  document.getElementById('home').hidden = screen !== 'home';
+  document.getElementById('chat').hidden = screen !== 'chat';
+  $$('[data-screen]').forEach(b => b.setAttribute('aria-pressed', b.dataset.screen === screen));
+  $$('.item').forEach(i => i.removeAttribute('aria-current'));
+  (screen === 'home' ? $$('.item[data-go="home"]')[0] : document.getElementById('inbox-item')).setAttribute('aria-current', 'page');
+}
+$$('[data-screen]').forEach(b => b.onclick = () => show(b.dataset.screen));
+$$('[data-go]').forEach(b => b.addEventListener('click', () => show(b.dataset.go)));
+$$('[data-theme-set]').forEach(b => b.onclick = () => {
+  document.documentElement.dataset.theme = b.dataset.themeSet;
+  $$('[data-theme-set]').forEach(x => x.setAttribute('aria-pressed', x === b));
+});
+$$('[data-tab]').forEach(t => t.onclick = () => {
+  $$('[data-tab]').forEach(x => x.setAttribute('aria-selected', x === t));
+  $$('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== t.dataset.tab);
+});
+</script>

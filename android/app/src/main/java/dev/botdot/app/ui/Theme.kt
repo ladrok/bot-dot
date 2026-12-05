@@ -35,6 +35,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.composed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -49,7 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** botdot's "Mono" look, the same colors as the web page (public/style.css). Dark only, whatever the system says (#14). */
+/** botdot's "Mono" look, the same colors as the web page (public/style.css), light or dark as the system says (#1854). */
 @Immutable
 data class Paper(
     val bg: Color, val panel: Color, val sunk: Color, val line: Color, val line2: Color,
@@ -62,6 +66,33 @@ data class Paper(
     val dot: Color, val mention: Color, val warnLine: Color,
     /** Depth (#723): higher is lighter. A pane takes [raise], a card, a menu or the composer [raise2] with [hi] along its top edge ([raised]); a secondary button is [fill]. */
     val raise: Color, val raise2: Color, val fill: Color, val hi: Color,
+    /** The soft shell (#1854), from the web page's tokens: the outermost surface the window floats on, a count's chip, the words in the dot's colour and in the mention blue, a step under [text], and the marks that are no words. */
+    val canvas: Color, val chip: Color, val dotText: Color, val mentionText: Color, val text2: Color, val dim: Color,
+    /** The shadow scale (--sh-sm, --sh-md, --sh-lg): `sm` for rows and buttons, `md` for raised rows, tiles and the message box, `lg` for the window, the rail, a menu and a dialog. */
+    val sh: ShadowScale,
+    /** Whether this is the dark paper: what a bot's deep tone, the system bars and Material's colour scheme follow. */
+    val dark: Boolean,
+)
+
+/** One level of the shadow scale: how far below the surface it falls, how soft it is, and its black's opacity. */
+@Immutable
+data class Shadow(val y: Dp, val blur: Dp, val alpha: Float)
+
+/** The three levels (`sm`, `md`, `lg`), as the web page's `--sh-*`: dark falls deeper, as black on black needs. */
+@Immutable
+data class ShadowScale(val sm: Shadow, val md: Shadow, val lg: Shadow)
+
+val LightPaper = Paper(
+    bg = Color(0xFFCDCDCF), panel = Color(0xFFD5D5D7), sunk = Color(0xFFC4C4C6), line = Color(0xFFC8C8CA), line2 = Color(0xFFBDBDC0),
+    text = Color(0xFF1C1C1E), muted = Color(0xFF424245), faint = Color(0xFF4A4A4E),
+    ink = Color(0xFF1C1C1E), inkText = Color(0xFFF4F4F5),
+    ok = Color(0xFF2F9E6E), okSoft = Color(0xFFC3DCCF), err = Color(0xFF98190F), errSoft = Color(0xFFE8C8C5), warn = Color(0xFFC98A1C), warnSoft = Color(0xFFE3D4A9),
+    okText = Color(0xFF0A5A36), warnText = Color(0xFF6B4300),
+    dot = Color(0xFFD85A30), mention = Color(0xFF378ADD), warnLine = Color(0xFFEF9F27),
+    raise = Color(0xFFCDCDCF), raise2 = Color(0xFFE2E2E4), fill = Color(0xFFC2C2C4), hi = Color(0xA6FFFFFF),
+    canvas = Color(0xFFB4B4B6), chip = Color(0xFFC9C9CB), dotText = Color(0xFF8A3616), mentionText = Color(0xFF15508A), text2 = Color(0xFF2A2A2D), dim = Color(0xFF6E6E72),
+    sh = ShadowScale(Shadow(1.dp, 2.dp, 0.08f), Shadow(8.dp, 20.dp, 0.10f), Shadow(30.dp, 80.dp, 0.22f)),
+    dark = false,
 )
 
 val DarkPaper = Paper(
@@ -72,6 +103,9 @@ val DarkPaper = Paper(
     okText = Color(0xFF45C78E), warnText = Color(0xFFE2A846),
     dot = Color(0xFFD85A30), mention = Color(0xFF378ADD), warnLine = Color(0xFFEF9F27),
     raise = Color(0xFF0F0F0F), raise2 = Color(0xFF171717), fill = Color(0xFF232323), hi = Color(0x0FFFFFFF),
+    canvas = Color(0xFF050505), chip = Color(0xFF29292B), dotText = Color(0xFFEC7A52), mentionText = Color(0xFF7CC0FF), text2 = Color(0xFFD0D0D0), dim = Color(0xFF5F5F5F),
+    sh = ShadowScale(Shadow(0.dp, 0.dp, 0f), Shadow(8.dp, 24.dp, 0.5f), Shadow(30.dp, 80.dp, 0.7f)),
+    dark = true,
 )
 
 val LocalPaper = staticCompositionLocalOf { DarkPaper }
@@ -81,7 +115,7 @@ val LocalPaper = staticCompositionLocalOf { DarkPaper }
  * a sheet, a menu or a switch Material draws by itself looks like the rest. Containers are the web page's raised greys;
  * no tint is laid over a surface by its elevation.
  */
-internal fun botDotColors(p: Paper) = darkColorScheme().copy(
+internal fun botDotColors(p: Paper) = (if (p.dark) darkColorScheme() else lightColorScheme()).copy(
     primary = p.ink, onPrimary = p.inkText, primaryContainer = p.fill, onPrimaryContainer = p.text, inversePrimary = p.inkText,
     secondary = p.muted, onSecondary = p.inkText, secondaryContainer = p.sunk, onSecondaryContainer = p.text,
     tertiary = p.mention, onTertiary = p.inkText, tertiaryContainer = p.fill, onTertiaryContainer = p.text,
@@ -116,7 +150,7 @@ internal val BotDotType = Typography(
 
 @Composable
 fun BotDotTheme(content: @Composable () -> Unit) {
-    val p = DarkPaper
+    val p = if (isSystemInDarkTheme()) DarkPaper else LightPaper
     val figure = (LocalContext.current.applicationContext as? BotDotApp)?.figure?.collectAsState()?.value
     CompositionLocalProvider(LocalPaper provides p, LocalFigure provides figure) {
         val language = dev.botdot.app.data.I18n.language // the words' locale: the language's own CJK forms (ADR 280)
@@ -171,10 +205,14 @@ object Radius {
 }
 
 /** A raised surface (#723): [color] in [shape], a line of light along its top edge, and no border. */
-fun Modifier.raised(shape: Shape, color: Color = DarkPaper.raise2): Modifier = clip(shape).drawBehind {
-    val outline = shape.createOutline(size, layoutDirection, this)
-    drawOutline(outline, color)
-    clipPath(Path().apply { addOutline(outline) }) { drawRect(DarkPaper.hi, size = Size(size.width, 1.dp.toPx())) }
+fun Modifier.raised(shape: Shape, color: Color? = null): Modifier = composed {
+    val p = LocalPaper.current
+    val fill = color ?: p.raise2
+    clip(shape).drawBehind {
+        val outline = shape.createOutline(size, layoutDirection, this)
+        drawOutline(outline, fill)
+        clipPath(Path().apply { addOutline(outline) }) { drawRect(p.hi, size = Size(size.width, 1.dp.toPx())) }
+    }
 }
 
 /** A secondary button (#723): filled, not ringed. The same parameters as Material's OutlinedButton, whose place it takes. */

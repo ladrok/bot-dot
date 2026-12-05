@@ -2,6 +2,7 @@ package dev.botdot.app.ui
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.io.File
@@ -28,6 +29,32 @@ class ThemeTest {
         assertEquals(p.fill, s.surfaceContainerHighest)
         assertEquals(p.mention, s.tertiary)
         assertEquals(p.inkText, s.onError)
+    }
+
+    @Test fun theLightPaperIsTheSoftGreyAndMaterialFollowsIt() {
+        val p = LightPaper
+        val s = botDotColors(p)
+        assertEquals(false, p.dark)
+        assertEquals(true, DarkPaper.dark)
+        assertEquals(Color(0xFFCDCDCF), p.bg)
+        assertEquals(Color(0xFFD5D5D7), p.panel)
+        assertEquals(Color(0xFFE2E2E4), p.raise2)
+        assertEquals(Color(0xFFB4B4B6), p.canvas)
+        assertEquals(p.ink, s.inverseSurface)
+        assertEquals(p.bg, s.background)
+        assertEquals(p.raise2, s.surfaceContainer)
+        assertEquals(p.inkText, s.onError)
+        assertEquals(p.err, s.error)
+    }
+
+    @Test fun bothPapersHaveTheShadowScale() {
+        assertEquals(Shadow(8.dp, 20.dp, 0.10f), LightPaper.sh.md)
+        assertEquals(Shadow(30.dp, 80.dp, 0.7f), DarkPaper.sh.lg)
+        assertEquals(Shadow(0.dp, 0.dp, 0f), DarkPaper.sh.sm)
+    }
+
+    @Test fun noScreenPicksTheDarkPaperByName() {
+        assertEquals(emptyList<String>(), scan(Regex("""(?<!val )(?<!Paper\()\bDarkPaper\b"""), setOf("Theme.kt")))
     }
 
     @Test fun materialsCornersAreBotdots() {

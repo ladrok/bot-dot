@@ -467,13 +467,13 @@ private fun inline(s: String, color: Color, p: Paper, paths: PathActions? = null
 /** A file path as a link: blue, a tap opens it, and tagged for [pathLongPress]. */
 private fun AnnotatedString.Builder.pathLink(path: String, p: Paper, paths: PathActions, content: AnnotatedString.Builder.() -> Unit) {
     val start = length
-    withLink(LinkAnnotation.Clickable(path, TextLinkStyles(SpanStyle(color = p.mention)), { paths.open(path, path.substringAfterLast('/')) })) { content() }
+    withLink(LinkAnnotation.Clickable(path, TextLinkStyles(SpanStyle(color = p.mentionText)), { paths.open(path, path.substringAfterLast('/')) })) { content() }
     addStringAnnotation(PATH_TAG, path, start, length)
 }
 
 /** Plain text with its web addresses linked and, with [paths], its file paths. */
 private fun linkedReplyText(s: String, color: Color, p: Paper, paths: PathActions?, sites: Boolean, bots: BotLinks?): AnnotatedString {
-    if (paths == null) return linkedChatText(AnnotatedString(s), color, sites, bots, p.mention)
+    if (paths == null) return linkedChatText(AnnotatedString(s), color, sites, bots, p.mentionText)
     return buildAnnotatedString {
         var at = 0
         for (f in filePathsIn(s)) {

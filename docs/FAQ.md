@@ -192,7 +192,7 @@ On a machine with several accounts, yes, once the admin turns **Shared rooms** o
 | **iPhone and iPad** | No app: use the web page, and add it to the Home Screen |
 | **Windows and Mac** | The [desktop app](desktop.md), a window onto your botdot that can also run one on the computer itself, or the web page |
 
-The look is dark, on the web and on Android.
+The look is light or dark as your system says, on the web and on Android.
 
 ### How do I get the Android app?
 

@@ -1,7 +1,8 @@
 // Optional browser check of the spaces (#837, #839): node test/browser/spaces-rail.cjs [shots dir]
 // In a wide window with a project the "Bots | Projects" switch gives way to the rail: Home, the project's square, "+",
-// the top bar's search, admin and feedback tools under them, and Settings in a block of its own at its foot. Home opens the Chief, the project its team chat, and the chat column stands at
-// the same place in both, at the default width and at one the owner set. The space is remembered, a gone project falls
+// the top bar's search, admin and feedback tools under them, and Settings in a block of its own at its foot. Home is
+// the list and the main panel (ADR 283), the project its own page with its chat column; the rail and Settings stand at
+// the same place in both. The space is remembered, a gone project falls
 // back to Home, and with no project the rail holds Home and "+" (#853). Home shows every bot, team ones too. Below 1001 px (#839) the title
 // opens the spaces sheet and the bottom field the space's chat, full screen, Back the project again. Scratch data only.
 const assert = require('node:assert/strict');
@@ -37,45 +38,39 @@ const { unfoldTeams } = require('../helpers');
     assert.equal(await page.locator('#rail .rail-sq').count(), 1, 'one square per project');
     assert.equal(await page.locator('#rail .rail-sq').textContent(), 'Q', 'the project\'s first letter');
     for (const sel of ['#rail .rail-home #brand', '#rail [data-rail-new]', '#rail .rail-tools #search-btn', '#rail .rail-foot #more-btn']) assert.ok(await page.locator(sel).isVisible(), `${sel} in the rail`);
-    assert.equal(await page.locator('.side-head').isVisible(), false, 'no top bar left over the keypad');
     assert.equal(await page.locator('#rail .rail-home.here').count(), 1, 'Home is the space on screen');
 
     const frame = () => page.evaluate(() => {
       const r = (el) => { const b = el.getBoundingClientRect(); return { x: Math.round(b.x), w: Math.round(b.width) }; };
-      const chat = document.querySelector('.app.place-company') ? document.querySelector('#chat-row') : document.querySelector('.main');
-      return { rail: r(document.querySelector('#rail')), settings: r(document.querySelector('#more-btn')), chat: r(chat) };
+      return { rail: r(document.querySelector('#rail')), settings: r(document.querySelector('#more-btn')) };
     });
     const check = async (tag) => {
       const home = await frame();
       if (shots) await page.screenshot({ path: path.join(shots, `spaces-${tag}-home.png`) });
       await page.locator('#rail .rail-sq').click();
-      await page.locator('#view-group #group-name', { hasText: 'Quotz IT team' }).waitFor();
+      await page.locator('#view-company h1', { hasText: 'Quotz IT' }).waitFor();
       assert.equal(await page.locator('#rail .rail-sq.here').count(), 1, `${tag}: the project is the space on screen`);
       const project = await frame();
       if (shots) await page.screenshot({ path: path.join(shots, `spaces-${tag}-project.png`) });
       assert.deepEqual(project, home, `${tag}: nothing moves on a change of space`);
       await page.locator('#rail #brand').click();
-      await page.waitForFunction(() => !document.querySelector('.app.place-company') && !document.querySelector('#view-chief').classList.contains('hidden'));
-      assert.deepEqual(await frame(), home, `${tag}: and back, on the Chief`);
+      await page.waitForFunction(() => !document.querySelector('.app.place-company') && !document.querySelector('#view-home').classList.contains('hidden'));
+      assert.deepEqual(await frame(), home, `${tag}: and back, on Home`);
       return home;
     };
 
     const def = await check('default');
-    assert.equal(def.chat.w, 547, 'the bot view\'s default chat width (38vw)');
     assert.equal(def.rail.w, 80, 'a narrow rail');
-    await page.evaluate(() => document.querySelector('#app').style.setProperty('--chat-w', '480px'));
-    assert.equal((await check('owner')).chat.w, 480, 'a width the owner set holds in both');
-    await page.evaluate(() => document.querySelector('#app').style.removeProperty('--chat-w'));
     await page.setViewportSize({ width: 1300, height: 800 });
-    assert.equal((await check('narrow')).chat.w, 494, '38vw, the same in both');
+    await check('narrow');
     await page.setViewportSize({ width: 1440, height: 900 });
 
     // The space is remembered: the project opens again after a reload.
     await page.locator('#rail .rail-sq').click();
-    await page.locator('#view-group #group-name', { hasText: 'Quotz IT team' }).waitFor();
+    await page.locator('#view-company h1', { hasText: 'Quotz IT' }).waitFor();
     assert.equal(await page.evaluate(() => localStorage.getItem('botdot.place')), c.id, 'the project\'s id is the space');
     await page.goto(srv.base);
-    await page.locator('#view-group #group-name', { hasText: 'Quotz IT team' }).waitFor({ timeout: 20000 });
+    await page.locator('#view-company h1', { hasText: 'Quotz IT' }).waitFor({ timeout: 20000 });
     assert.equal(await page.locator('#rail .rail-sq.here').count(), 1, 'the project again');
     // A project that is gone: Home.
     await page.evaluate(() => localStorage.setItem('botdot.place', 'gone'));
@@ -86,12 +81,12 @@ const { unfoldTeams } = require('../helpers');
     // A project's address still opens it.
     await page.goto(`${srv.base}/#company`);
     await page.reload();
-    await page.locator('#view-group #group-name', { hasText: 'Quotz IT team' }).waitFor({ timeout: 20000 });
+    await page.locator('#view-company h1', { hasText: 'Quotz IT' }).waitFor({ timeout: 20000 });
 
     // Home shows every bot and chat, the team's too, with no filter over the keys.
     await page.locator('#rail #brand').click();
     await page.waitForFunction(() => !document.querySelector('.app.place-company'));
-    const homeNames = await page.locator('#kp-keys .key .name').allInnerTexts();
+    const homeNames = await page.locator('#contacts .contact .name').allInnerTexts();
     for (const name of ['Ops Watchkeeper', 'Recipe Finder', 'Quotz IT team']) assert.ok(homeNames.includes(name), `Home: ${name}`);
     assert.equal(await page.locator('.kp-filter, [data-home-bots]').count(), 0, 'no filter');
     await page.locator('#rail .rail-sq').click();

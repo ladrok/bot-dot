@@ -1,6 +1,7 @@
-// Optional browser check of the project chat column's handle (#833): node test/browser/project-chat-width.cjs [shots dir]
-// In a wide window the chat column's left edge drags: the board widens as the chat narrows, the width holds over a
-// reload and in Bots, a double-click puts the default back, and a hidden chat has no handle. Scratch data only.
+// Optional browser check of the project chat column's handle (#833, ADR 283): node test/browser/project-chat-width.cjs [shots dir]
+// In a wide window the project chat column's left edge drags: the board widens as the chat narrows, the width holds over
+// a reload, a double-click puts the default back, and a hidden chat has no handle. Bots has no chat handle and
+// does not take that width: the chat is the main panel and takes what the list leaves. Scratch data only.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { chromium } = require('playwright');
@@ -26,8 +27,9 @@ const { startServer, makeBot, writeData } = require('../helpers');
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`${srv.base}/#company`);
-    await page.locator('#view-group #group-name', { hasText: 'Quotz IT team' }).waitFor({ timeout: 20000 });
+    await page.locator('#view-company h1', { hasText: 'Quotz IT' }).waitFor({ timeout: 20000 });
 
+    await page.locator('#app.proj-chat').waitFor();
     const box = async (sel) => page.locator(sel).boundingBox();
     const widths = async () => ({ board: Math.round((await box('#view-company')).width), chat: Math.round((await box('#chat-row')).width) });
     const grip = page.locator('#proj-chat-grip');
@@ -62,21 +64,26 @@ const { startServer, makeBot, writeData } = require('../helpers');
     await page.mouse.down();
     await page.mouse.move(100, g2.y + 200, { steps: 4 });
     await page.mouse.up();
-    assert.deepEqual(await widths(), { board: 1512 - 76 - 900, chat: 900 }, 'the chat\'s widest');
+    const widest = await widths();
+    assert.equal(widest.chat, 900, 'the chat\'s widest');
+    assert.equal(widest.board + widest.chat, before.board + before.chat, 'and the board keeps the rest');
     if (shots) await page.screenshot({ path: path.join(shots, 'project-chat-wide.png') });
 
     // Back to 440; it holds over a reload and in Bots.
     await page.evaluate(() => { localStorage.setItem('botdot.chat.width', '440'); });
-    await page.reload();
-    await page.locator('#view-group #group-name', { hasText: 'Quotz IT team' }).waitFor({ timeout: 20000 });
+    await page.goto('about:blank');
+    await page.goto(`${srv.base}/#company`);
+    await page.locator('#view-company h1', { hasText: 'Quotz IT' }).waitFor({ timeout: 20000 });
+    await page.locator('#app.proj-chat').waitFor();
     assert.equal((await widths()).chat, 440, 'over a reload');
     await page.locator('#rail .brand:visible').click();
     await page.waitForFunction(() => !document.querySelector('.app.place-company'));
-    assert.equal(Math.round((await box('.main')).width), 440, 'the Bots chat has the same width');
+    assert.ok((await box('.main')).width > 700, 'the Bots chat is the main panel: it takes what the list leaves, not the project chat\'s width');
     assert.ok(!(await shown('#proj-chat-grip')), 'no project handle in Bots');
-    assert.ok(await shown('#chat-grip'), 'the Bots handle is still there');
+    assert.equal(await page.locator('#chat-grip').count(), 0, 'and no handle of the Bots chat: it is the main panel');
+    assert.ok(await shown('#side-grip'), 'the owner sizes the list instead');
     await page.locator('#rail .rail-sq:visible').click();
-    await page.locator('#view-group #group-name', { hasText: 'Quotz IT team' }).waitFor();
+    await page.locator('#view-company h1', { hasText: 'Quotz IT' }).waitFor();
 
     // A double-click puts the default back.
     { const r = await box('#chat-row'); await page.mouse.dblclick(r.x, r.y + 200); }

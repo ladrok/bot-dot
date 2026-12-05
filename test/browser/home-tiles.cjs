@@ -1,7 +1,7 @@
 // Optional browser check of choosing the Board tiles on home (#447): NODE_PATH=<directory containing playwright> node test/browser/home-tiles.cjs
-// At 1440px the strip over the keys shows every tile until one is chosen; the pencil beside it shows on hover and
-// opens the list of the Board's tiles: unchecking one takes it off at once, checking puts it last, dragging a grip
-// reorders, and it is saved. On a phone (390px) a long press on the strip opens the same list as a sheet.
+// At 1440px Home shows every tile until one is chosen; the pencil beside its Board heading opens the list of the
+// Board's tiles (ADR 283): unchecking one takes it off at once, checking puts it last, dragging a grip
+// reorders, and it is saved. On a phone (390px) a long press on the Board's line opens the same list as a sheet.
 // SHOTS=<folder> keeps a picture of each. Scratch data and the stand-in Claude only.
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -28,12 +28,12 @@ const { startServer, makeBot, waitFor } = require('../helpers');
     const shot = async (p, name) => { if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, `${name}.png`) }); };
     await page.goto(srv.base);
     await page.waitForFunction(() => typeof setView === 'function' && state.bots?.length === 1 && state.dash);
-    const titles = () => page.locator('#kp-board .kp-card .kit-label').allInnerTexts();
+    await page.locator('#contacts [data-nav="home"]').click(); // Home, the main panel's first page
+    await page.locator('#view-home .home-tile').first().waitFor();
+    const titles = () => page.locator('#view-home .home-card .what > span').allInnerTexts();
     assert.deepEqual(await titles(), ['Living room LED strip', 'Bedroom lights', 'Mailbox last opened', 'Servers'], 'automatic: every tile without a group');
-    const pen = page.locator('#kp-board [data-home-edit]');
-    assert.equal(await pen.evaluate((el) => getComputedStyle(el).opacity), '0', 'the pencil hides until hover');
-    await page.locator('#kp-board').hover();
-    await waitFor(async () => (await pen.evaluate((el) => getComputedStyle(el).opacity)) === '1', { what: 'the pencil on hover' });
+    const pen = page.locator('#view-home [data-home-edit]');
+    assert.ok(await pen.isVisible(), 'the pencil beside the Board heading');
     await pen.click();
     const pop = page.locator('.home-pop');
     await pop.waitFor();
@@ -56,7 +56,7 @@ const { startServer, makeBot, waitFor } = require('../helpers');
     await shot(page, 'wide-drag');
     await page.mouse.up();
     await waitFor(async () => (await srv.api('/dashboard')).data.home.join() === [led.id, mail.id, bed.id, cpu.id].join(), { what: 'the new order saved' });
-    assert.deepEqual(await titles(), ['Living room LED strip', 'Mailbox last opened', 'Bedroom lights', 'Proxmox CPU']);
+    await waitFor(async () => (await titles()).join() === 'Living room LED strip,Mailbox last opened,Bedroom lights,Proxmox CPU', { what: 'the new order on Home' });
     await shot(page, 'wide-pick');
     await page.keyboard.press('Escape');
     await pop.waitFor({ state: 'detached' });

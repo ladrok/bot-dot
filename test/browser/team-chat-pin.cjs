@@ -1,5 +1,5 @@
 // Optional browser check of pinning a team's chat on Home: node test/browser/team-chat-pin.cjs [shots dir]
-// A team's chat stands on Home as a key in Other by itself. Its panel's Pinned switch puts it below the Chief, and
+// A team's chat stands in the list as a row in Other by itself. Its panel's Pinned switch puts it below the Chief, and
 // takes it back to Other. Scratch data only.
 const path = require('node:path');
 const assert = require('node:assert/strict');
@@ -18,12 +18,12 @@ const { startServer, makeBot } = require('../helpers');
     await makeBot(srv, { name: 'Day Planner', color: '#378add' });
     await srv.api('/company', { method: 'POST', body: { start: 'qwotz' } });
     await srv.api('/company/teams', { method: 'POST', body: { name: 'Qwotz Dev', bots: [a.id, b.id], lead: a.id } });
-    browser = await chromium.launch();
+    browser = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}) });
     const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark' })).newPage();
     const errors = []; page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(srv.base);
-    const pinned = page.locator('.kp-pinned .key[data-key]', { hasText: 'Qwotz Dev' });
-    const other = page.locator('.kp-cats .key[data-key]', { hasText: 'Qwotz Dev' });
+    const pinned = page.locator('#contacts .contact[data-pin]', { hasText: 'Qwotz Dev' });
+    const other = page.locator('#contacts .contact[data-group]', { hasText: 'Qwotz Dev' });
     await other.waitFor({ timeout: 20000 });
     assert.equal(await pinned.count(), 0);
     await other.click();

@@ -417,7 +417,7 @@ test('a team\'s key on Home: Needs you from the team rule, after Working, redraw
   assert.match(list, /Keypad\.teamKeysWaiting\(spaceProjects\(\)/);
   const needs = list.slice(list.indexOf('function drawKeypadNeeds'), list.indexOf('// A Needs you row\'s buttons'));
   assert.match(needs, /sameSet\(teams, groupKeysWaiting\)[\s\S]*renderContacts\(\)/, 'a change of what waits redraws the keys');
-  assert.match(list.slice(list.indexOf('function renderContacts'), list.indexOf('const reducedMotion')), /groupKeysWaiting = teamKeysFrom[\s\S]*drawKeypad\(\)/, 'a bot\'s question redraws through renderContacts');
+  assert.match(list.slice(list.indexOf('function renderContacts'), list.indexOf('const reducedMotion')), /groupKeysWaiting = teamKeysFrom[\s\S]*glideContacts\(drawContacts\)/, 'a bot\'s question redraws through renderContacts');
   // Working still comes before Needs you.
   assert.equal(Keypad.status({ running: true, needs: true }).kind, 'working');
   assert.equal(Keypad.status({ needs: true }).kind, 'needs');

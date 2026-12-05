@@ -66,6 +66,7 @@
   --fs-20: 20px;
   --fs-24: 24px;
   --fs-32: 32px;
+  --fs-64: 64px;
   --sp-4: 4px;
   --sp-8: 8px;
   --sp-12: 12px;
@@ -177,14 +178,12 @@ html.kb .composer, html.kb .kp-chief { margin-bottom: var(--sp-12); }
 .sidebar { width: var(--side-w, 300px); container-type: inline-size; container-name: side; flex: none; display: flex; flex-direction: column; background: var(--panel); padding-top: env(safe-area-inset-top); }
 /* The list's right edge, dragged to resize it (list.js, initSideGrip): no width of its own, a strip of 9px to catch
    the pointer, and a small pill (the soft shell's grip, #1855) that darkens while it is touched. Only where the list
-   has its full layout (see responsive). The chat's left edge beside the keypad (initChatGrip, #28) is the same handle
-   (see the keypad). */
-.side-grip, .chat-grip { display: none; position: relative; flex: none; width: 0; z-index: 3; outline: none; touch-action: none; }
-.side-grip::before, .chat-grip::before { content: ""; position: absolute; top: 0; bottom: 0; left: -5px; width: 9px; cursor: col-resize; }
-.side-grip::after, .chat-grip::after { content: ""; position: absolute; top: 50%; left: -2px; width: 4px; height: 40px; margin-top: -20px; border-radius: var(--r-pill); background: var(--line-2); transition: background var(--t1) var(--out); pointer-events: none; }
+   has its full layout (see responsive). A project's chat column has the same handle (#proj-chat-grip, initChatGrip, #833). */
+.side-grip, #proj-chat-grip { display: none; position: relative; flex: none; width: 0; z-index: 3; outline: none; touch-action: none; }
+.side-grip::before, #proj-chat-grip::before { content: ""; position: absolute; top: 0; bottom: 0; left: -5px; width: 9px; cursor: col-resize; }
+.side-grip::after, #proj-chat-grip::after { content: ""; position: absolute; top: 50%; left: -2px; width: 4px; height: 40px; margin-top: -20px; border-radius: var(--r-pill); background: var(--line-2); transition: background var(--t1) var(--out); pointer-events: none; }
 .side-grip:hover::after, .side-grip.dragging::after, .side-grip:focus-visible::after,
-.chat-grip:hover::after, .chat-grip.dragging::after, .chat-grip:focus-visible::after { background: var(--faint); }
-#proj-chat-grip { display: none; } /* shown only beside a project's chat column (#833) */
+#proj-chat-grip:hover::after, #proj-chat-grip.dragging::after, #proj-chat-grip:focus-visible::after { background: var(--faint); }
 /* The top bar (#635): the logo, the notices, the search field while it is open, and the tools at the right. */
 .side-head { display: flex; align-items: center; gap: var(--sp-8); min-height: 64px; padding: var(--sp-16) var(--sp-16) var(--sp-12) var(--sp-24); }
 /* The logo: "bot" and a big coral dot, which pulses softly while the Chief or a bot is working. */
@@ -2021,42 +2020,84 @@ a.g-name:hover, a.g-name:focus-visible { text-decoration: underline; text-underl
 .pick-hint { font-size: var(--fs-12); }
 #bot-picker .send-note { padding: 0; }
 
-/* ---------- the keypad: a wide window's home (keypad.js, ADR 029) ----------
-   Where three keys and a chat fit, the list gives way to the keypad and the chat is one column on the right: the
-   Chief's, or the opened key's. Narrower windows keep the list. Quiet keys (#635): plain numbers, a row per thing that
-   waits, and keys of a head and a name, with no frame but the open one's. The keys' heads are the list's, still under
-   reduced motion as there; the keypad moves nothing of its own. */
-.keypad { display: none; }
-@media (min-width: 1001px) {
-  .sidebar { flex: 1; width: auto; max-width: none; min-width: 0; background: none; } /* the window's own surface shows (the soft shell, below) */
-  .side-head { padding: var(--sp-16) var(--sp-24) var(--sp-12) var(--sp-32); }
-  .side-grip { display: none; }
-  /* The chat: the owner's width (--chat-w, set by its handle, #28), and the keypad keeps 560. */
-  .chat-grip { display: block; }
-  .main { flex: none; width: var(--chat-w, clamp(400px, 38vw, 560px)); max-width: calc(100vw - 560px); }
-  .app:not(.place-company) .main { background: var(--raise); } /* the chat: a lighter pane (#723) */
-  #needs-banner { display: none; } /* Needs you is on the keypad */
-  .search { max-width: 420px; margin-left: auto; }
-  .keypad { display: flex; flex-direction: column; gap: var(--sp-24); flex: 1; min-height: 0; padding: var(--sp-8) var(--sp-32) 0; }
-  .sidebar:not(.searching) .contacts { display: none; }
-  .sidebar.searching .keypad { flex: none; padding-bottom: var(--sp-8); }
-  .sidebar.searching .kp-keys { display: none; }
-}
-/* ---------- the soft shell (#1855, docs/decisions/2026-12-05-the-soft-shell-is-drawn-by-a-window-around-the-list-and-the-main-pane.md) ----------
-   A wide window floats on the canvas: the rail (above) and one rounded window, the list on the window's own surface and
-   the main pane a lighter, lined one inside it. Narrower windows keep their structure: no canvas, no frame, the
-   same surfaces. */
+/* ---------- the wide layout: a list and one main panel (list.js, home.js; ADR 283) ----------
+   From 1001 px a floating rail (below) and one rounded window (the soft shell, #1855): the list on the window's own surface
+   and, right of it, the main panel, a lighter lined pane that takes the rest: Home, or the chat that is open with its
+   settings panel. The list is the owner's width (--side-w, set by the handle between them), 320 until then. Narrower
+   windows keep their structure: no canvas, no frame, the same surfaces. */
 @media (min-width: 1001px) {
   .app { gap: var(--sp-16); padding: var(--sp-16); background: var(--canvas); }
   .window { flex: 1; min-width: 0; display: flex; padding: var(--sp-8); border-radius: var(--window-r); background: var(--panel); box-shadow: var(--sh-lg); }
+  .sidebar { flex: none; width: var(--side-w, 320px); max-width: calc(100vw - 560px); background: none; } /* the window's own surface shows */
+  .side-head { padding: var(--sp-16) var(--sp-16) var(--sp-12) var(--sp-24); }
+  .side-grip { margin-right: var(--sp-8); }
+  .side-grip::before { left: 0; width: 8px; }
+  .side-grip::after { left: 2px; }
+  .app:not(.place-company) .main { background: var(--raise); } /* the main panel: a lighter pane (#723) */
   .main { overflow: clip; border-radius: var(--r-14); outline: 1px solid var(--line); outline-offset: -1px; }
-  .chat-grip { margin-right: var(--sp-8); }
-  .chat-grip::before { left: 0; width: 8px; }
-  .chat-grip::after { left: 2px; }
+  #needs-banner { display: none; } /* Needs you is in the list and on Home */
+  .search { max-width: 420px; margin-left: auto; }
   .app.place-company:not(.has-rail) .main { margin-left: var(--sp-8); }
 }
+/* The list's rows from 1001 px (list.js, drawContacts): the Board, the Chief and Needs you are a line each (.nav); a bot or a
+   group is two: its head, its name and its status line (Keypad.status). The open row is raised (.contact.active, above). */
+@media (min-width: 1001px) {
+  .contacts { padding: var(--sp-4) var(--sp-16) var(--sp-16); }
+  .contact { gap: var(--sp-12); padding: var(--sp-8) var(--sp-12); }
+  .contact.active { box-shadow: var(--sh-md), inset 0 0 0 1px var(--hi); }
+  .contact .avatar, .contact .group-pic { width: 34px; height: 34px; }
+  .contact .group-pic > i { width: 22px; height: 22px; }
+  .contact .group-pic > i:nth-child(3) { left: 6px; }
+  .contact .name { font-size: var(--fs-16); font-weight: 400; letter-spacing: 0; }
+  .contact.active .name { font-weight: 600; }
+  .contact.nav { min-height: 48px; padding-top: 0; padding-bottom: 0; }
+  .contact .nav-ico { display: grid; place-items: center; width: 34px; height: 34px; flex: none; font-style: normal; color: var(--muted); }
+  .contact .nav-ico svg { width: 20px; height: 20px; }
+  .contact.active .nav-ico { color: var(--text); }
+  .contact .st { min-width: 0; }
+  .contact .key-st { display: flex; align-items: center; margin: 0; text-align: left; }
+  .contact .key-st > span { display: block; min-width: 0; white-space: nowrap; text-overflow: ellipsis; -webkit-line-clamp: unset; }
+  .contact .key-st::before { margin-top: 0; }
+  .contact-sep { margin: var(--sp-8) var(--sp-4); }
+  .group-head { margin: var(--sp-8) var(--sp-4) var(--sp-4) var(--sp-8); }
+}
+/* A count that asks for the owner (the list's Needs you, Home's tab): the dot's colour, white on it (#1855). */
+.count.hot { background: var(--dot-text); box-shadow: none; color: var(--ink-text); font-weight: 600; }
 
-/* Over the keys: the Board's numbers, then Needs you, a row per thing that waits, and Rooms beside it. */
+/* ---------- Home: the main panel's first page (home.js, ADR 283) ----------
+   The Board's tiles as large values, each with the button that opens the bot that keeps it, then Today with its tabs. */
+#view-home { padding: var(--sp-48) var(--sp-48) var(--sp-32); }
+.home-head { display: flex; align-items: center; gap: var(--sp-12); margin-bottom: var(--sp-32); }
+.home-head h1 { flex: 1; min-width: 0; margin: 0; font-size: var(--fs-32); font-weight: 600; letter-spacing: -.02em; line-height: 1.2; }
+.home-tools { flex: none; display: flex; align-items: center; gap: var(--sp-8); }
+.home-none { margin: 0 0 var(--sp-24); color: var(--muted); }
+.home-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--sp-16); margin-bottom: var(--sp-48); }
+.home-tile { display: flex; flex-direction: column; gap: var(--sp-12); min-width: 0; }
+.home-card { flex: 1; min-width: 0; padding: var(--sp-16) var(--sp-24) var(--sp-24); border-radius: var(--r-14); background: var(--raise-2); box-shadow: var(--sh-md), inset 0 0 0 1px var(--hi); }
+.home-card .what { display: flex; align-items: center; gap: var(--sp-8); min-width: 0; font-size: var(--fs-16); }
+.home-card .what > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-card .what .avatar { width: 20px; height: 20px; }
+.home-card .kp-card { margin-top: var(--sp-24); }
+.home-card .kp-card .kit-num { font-size: var(--fs-64); font-weight: 400; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+.home-card .kp-card .kit-num.words { font-size: var(--fs-24); letter-spacing: -.01em; line-height: 1.25; }
+.home-card .kp-card .kit-num small { margin-left: var(--sp-8); font-size: var(--fs-16); letter-spacing: 0; }
+.home-card .kp-card .tile-note { font-size: var(--fs-16); }
+.home-card .kp-card .kit-spark { margin-bottom: var(--sp-8); }
+.open-btn { display: inline-flex; align-items: center; justify-content: space-between; gap: var(--sp-8); height: 44px; padding: 0 var(--sp-16); border: 0; outline: 1px dashed var(--line-2); outline-offset: -1px; border-radius: var(--r-14); background: transparent; color: var(--text); font: inherit; font-size: var(--fs-16); cursor: pointer; }
+.open-btn:hover { background: var(--sunk); }
+.open-btn span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#view-home h2 { margin: 0; font-size: var(--fs-24); font-weight: 600; letter-spacing: -.015em; line-height: 1.2; }
+.tabs { display: flex; gap: var(--sp-32); margin: var(--sp-16) 0 var(--sp-24); box-shadow: inset 0 -1px 0 var(--line-2); }
+.tab { position: relative; display: inline-flex; align-items: center; gap: var(--sp-8); padding: 0 0 var(--sp-12); border: 0; background: transparent; color: var(--faint); font: inherit; font-size: var(--fs-16); cursor: pointer; }
+.tab[aria-selected="true"] { color: var(--text); }
+.tab[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; border-radius: var(--r-pill); background: var(--text); opacity: .7; }
+.tab .count { height: 20px; min-width: 20px; margin-left: 0; font-size: var(--fs-12); line-height: 20px; }
+@container main (max-width: 640px) { #view-home { padding: var(--sp-24) var(--sp-16) var(--sp-24); } .home-card .kp-card .kit-num { font-size: var(--fs-32); } }
+@media (prefers-reduced-motion: no-preference) { .open-btn { transition: background var(--t1) var(--out); } }
+
+
+/* A phone's home: the Board's numbers, then Needs you, a row per thing that waits, and Rooms beside it. The Board's numbers
+   are Home's tiles too (home.js), so the rules of .kp-card serve both. */
 .kp-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-24) var(--sp-12); min-height: 0; }
 .kp-head > .hidden + .kp-rooms { margin-left: auto; }
 /* Needs you comes first, above the numbers: it is the one thing that waits for the owner (#1187). Rooms stays beside it. */
@@ -2075,9 +2116,7 @@ a.g-name:hover, a.g-name:focus-visible { text-decoration: underline; text-underl
 .kp-card .kit-num.words { font-size: var(--fs-20); letter-spacing: -.01em; } /* words on one line, as on the Board (#726) */
 .kp-card .kit-num.words.long { overflow-wrap: break-word; line-height: 1.25; } /* a line of words breaks between words */
 .kp-card:has(.kit-num.words.long) { grid-column: 1 / -1; } /* a narrow keypad and a phone: the whole row */
-@container side (width >= 520px) { .kp-card:has(.kit-num.words.long) { grid-column: span 2; } } /* wide: two columns */
 .kp-card.kp-note { grid-column: 1 / -1; } /* a note's text (#1502): the whole row on a narrow keypad and a phone */
-@container side (width >= 520px) { .kp-card.kp-note { grid-column: span 2; } } /* wide: two columns */
 .kp-card .tile-note { color: var(--text); overflow-wrap: break-word; }
 .kp-card .kit-num small { font-size: var(--fs-12); color: var(--muted); font-weight: 400; }
 .kp-card .kit-spark { flex: none; width: 56px; min-width: 0; height: 22px; margin: 0 0 var(--sp-8) auto; }
@@ -2129,15 +2168,9 @@ a.g-name:hover, a.g-name:focus-visible { text-decoration: underline; text-underl
 /* Shared rooms, beside Needs you (rooms.js). */
 .kp-rooms { flex: none; display: flex; align-items: center; gap: var(--sp-8); border: 0; background: transparent; padding: var(--sp-8) var(--sp-12); border-radius: var(--r-8); color: var(--muted); font: inherit; font-size: var(--fs-12); cursor: pointer; }
 .kp-rooms:hover { background: var(--sunk); color: var(--text); }
-/* The keys: the top row (the Chief and the pinned keys), then the categories side by side where they fit, each a
-   small plain name over its keys (#635). More than fit scroll. */
-.kp-keys { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: var(--sp-24); }
-.kp-page-keys { display: flex; flex-wrap: wrap; gap: var(--sp-8); }
+/* A phone's categories side by side where they fit, each a small plain name over its keys (#635). */
 .kp-cats { display: flex; flex-wrap: wrap; gap: var(--sp-16) var(--sp-32); margin-top: var(--sp-32); }
-.kp-page-head { margin: 0 0 var(--sp-4) var(--sp-12); font: inherit; font-size: var(--fs-12); line-height: 18px; color: var(--muted); } /* close to its own keys, at their inset (#1187) */
-.kp-cats .key { justify-content: flex-start; padding-top: var(--sp-4); }
-/* A key: its head with the dot of its state, its name, and while it works what it says it does. The open one sits in a
-   soft box; the rest have none. */
+/* A key of a phone's home: its head, its name and its status line. The open one sits in a soft box; the rest have none. */
 .key { --key-bg: transparent; position: relative; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-8); width: 132px; min-height: 112px; padding: var(--sp-12) var(--sp-8); border: 0; border-radius: var(--r-14); background: var(--key-bg); text-align: center; font: inherit; color: inherit; cursor: pointer; }
 .key:hover { --key-bg: var(--sunk); }
 .key.active { --key-bg: var(--raise-2); box-shadow: var(--sh-md); } /* the open one is raised above the others (#1855) */
@@ -2146,10 +2179,11 @@ a.g-name:hover, a.g-name:focus-visible { text-decoration: underline; text-underl
 .key .avatar, .key .group-pic { width: 52px; height: 52px; }
 .key .group-pic > i { width: 33px; height: 33px; }
 .key .group-pic > i:nth-child(3) { left: 10px; }
-/* A key's name wraps to two balanced lines before it is cut with an ellipsis, as the phone's keypad does: a longer name of a
+/* A key's name wraps to two balanced lines before it is cut with an ellipsis: a longer name of a
    language, «Начальник штаба», shows whole, and a long German word breaks at a hyphen (hyphens needs <html lang>). */
 .key .name { max-width: 100%; font-size: var(--fs-14); font-weight: 400; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: break-word; hyphens: auto; text-wrap: balance; }
-/* A key's status line (list.js, keyState, #664): a dot and the status's words, in the state's colour. */
+/* A status line (list.js, keyState, #664): a dot and the status's words, in the state's colour. A key of a phone's home has
+   it, and so does a row of the list from 1001 px. */
 .key-st { display: inline-flex; align-items: flex-start; gap: var(--sp-8); max-width: 100%; margin-top: calc(var(--sp-4) * -1); font-size: var(--fs-12); line-height: 1.35; color: var(--muted); text-align: center; } /* muted words, the state's colour in its dot only (#724) */
 .key-st::before { content: ""; flex: none; width: 6px; height: 6px; margin-top: var(--sp-4); border-radius: 50%; background: var(--line-2); }
 .key-st > span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: break-word; } /* two lines: "Needs you" and "Couldn't finish" read in full (#1187) */
@@ -2158,27 +2192,15 @@ a.g-name:hover, a.g-name:focus-visible { text-decoration: underline; text-underl
 .key-st.needs::before { background: var(--warn); }
 .key-st.unread::before { background: var(--mention); }
 .key-st.failed::before { background: var(--err); }
-/* A key dragged (#499): it fades where it was; the key, the top row or the category it would land on is marked. */
-.key.drag-ghost { opacity: .35; }
-.key.drop-on { box-shadow: inset 0 0 0 1px var(--text); }
-.kp-pinned.drop-on .kp-page-keys { border-radius: var(--r-14); box-shadow: inset 0 0 0 1px var(--line-2); }
-.kp-page-head.drop-on { color: var(--text); }
 /* A category's name folds its page (#171), as the list's heading does. Folded, a chevron says so, with the dot of a bot
-   that asks and a green dot while one of its bots works. The keypad adds no motion, so neither turns nor pulses. */
+   that asks and a green dot while one of its bots works. */
 .kp-fold { display: flex; align-items: center; gap: 0; border: 0; padding: 0; background: transparent; font: inherit; color: inherit; cursor: pointer; }
 .kp-fold:hover { color: var(--text); }
 .kp-fold .chev { display: inline-block; margin-left: var(--sp-8); font-size: var(--fs-12); }
 .kp-fold .chev.closed { transform: rotate(-90deg); }
 .kp-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--c); margin-left: var(--sp-8); }
 .kp-busy { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); margin-left: var(--sp-8); }
-.kp-page.folded .kp-page-keys:empty, .kp-section.folded .kp-sec-keys { display: none; }
-/* A narrow keypad (an open page beside the chat leaves it ~320px): the keys and categories wrap, nothing scrolls
-   sideways; below 480 Needs you takes the whole width under the strip. */
-@container side (width < 480px) {
-  .keypad { gap: var(--sp-16); }
-  .keypad .kp-needs { flex: 1 1 100%; }
-  .keypad .key { width: 112px; }
-}
+.kp-section.folded .kp-sec-keys { display: none; }
 
 /* ---------- the keypad on a phone: its home below the list's phone width (list.js, drawKeypadSections; #498) ----------
    Needs you, the Board's numbers three a row, the pinned keys, then the categories side by side where they fit, and the
@@ -2277,10 +2299,6 @@ a.file-path svg { width: 13px; height: 13px; flex: none; align-self: center; fil
 a.file-path code { color: inherit; }
 /* A bot's name in a message, a link to its chat: blue as a mention is, underlined as a link is. */
 a.bot-link, .chat-thread .bubble.from-bot .md a.bot-link { color: var(--mention-text); text-decoration: underline; text-underline-offset: 2px; }
-/* In a wide window the chat is one narrow column right of the keypad: it widens to hold the viewer beside it. */
-@media (min-width: 1001px) {
-  .main.viewing { width: calc(var(--chat-w, clamp(400px, 38vw, 560px)) + 540px); max-width: calc(100vw - 320px); }
-}
 @container column (width < 780px) {
   .doc-viewer { position: fixed; inset: 0; z-index: 30; width: auto; border-left: 0; }
   .dv-back { display: grid; margin-left: calc(var(--sp-8) * -1); }
@@ -2889,7 +2907,7 @@ body.files-open .doc-viewer { position: fixed; inset: 0; z-index: 40; width: aut
 .company-side svg, .co-start svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .company-side { display: none; flex-direction: column; gap: var(--sp-4); padding: var(--sp-4) var(--sp-16) var(--sp-12) var(--sp-24); }
 .app.place-company .company-side { display: flex; }
-.app.place-company .keypad, .app.place-company .contacts, .app.place-company .kp-phone { display: none !important; }
+.app.place-company .contacts, .app.place-company .kp-phone { display: none !important; }
 .co-label { font: var(--fs-12)/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--faint); padding: var(--sp-12) var(--sp-8) var(--sp-8); }
 .co-row { display: flex; align-items: center; gap: var(--sp-12); min-height: 40px; padding: var(--sp-8) var(--sp-12); border: 0; border-radius: var(--r-8); background: transparent; color: var(--text); text-align: left; cursor: pointer; }
 .co-row:hover, .co-row.here { background: var(--sunk); }
@@ -2929,7 +2947,6 @@ button.ct-team:hover, button.ct-team.here { background: var(--sunk); color: var(
 /* A wide window in Company: the left column as in the mockups, the company beside it. */
 @media (min-width: 1001px) {
   .app.place-company .sidebar { flex: none; width: var(--rail-w); background: none; }
-  .app.place-company .chat-grip { display: none; }
   .app.place-company .main { flex: 1; width: auto; max-width: none; }
 }
 .co-steps { display: flex; gap: var(--sp-8); list-style: none; margin: 0 auto; padding: var(--sp-16) 0 0; max-width: 984px; }
@@ -3636,9 +3653,7 @@ dialog.co-delete .modal-foot { border-top: 0; }
   .app.has-rail .sidebar:not(.search-open):not(.searching) .side-head:not(.noted) { display: none; }
   .app.has-rail .side-head { min-height: 0; padding: var(--sp-16) var(--sp-32) 0; }
   .app.has-rail .side-head .search { margin-left: 0; }
-  .app.has-rail .keypad { padding-top: var(--sp-24); }
-  /* The chat column is as wide on Home as in a project: the same edge, nothing moves on a change of space. */
-  .app.has-rail:not(.place-company) .main { max-width: calc(100vw - 560px); }
+  /* The project's chat column is as wide as the main panel's chat beside the list: the same edge. */
   .app.has-rail.place-company .main { --proj-chat-w: max(400px, min(var(--chat-w, clamp(400px, 38vw, 560px)), 100vw - 560px)); }
 }
 .rail > * { position: relative; }

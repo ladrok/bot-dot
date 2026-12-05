@@ -190,6 +190,7 @@
   "Remove from Board": "从看板移除",
   "Sent to {name}": "已发给 {name}",
   "Tiles on home": "主页上的磁贴",
+  "All tiles": "全部磁贴",
   "Remove “{title}” from your Board?": "要从看板移除“{title}”吗？",
   "Remove “{title}”?": "要移除“{title}”吗？",
   "It holds {n} tiles.": {

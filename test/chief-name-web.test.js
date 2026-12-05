@@ -52,8 +52,8 @@ test('a search finds the Chief by its name and by its role', () => {
   assert.ok(!ctx.chiefMatches('news'));
 });
 
-test('the list, the keys, the panel and the chat head say the name, never a fixed "Chief of Staff"', () => {
-  for (const [from, to] of [['function drawContacts', '\n}\n'], ['function chiefKeyHTML', '\n}\n'], ['function drawPanelHead', '\n}\n'], ['function renderChief()', "wireComposer($('form.composer', root)"]]) {
+test('the list, a phone\'s home, the panel and the chat head say the name, never a fixed "Chief of Staff"', () => {
+  for (const [from, to] of [['function chiefRowHTML', '\n}\n'], ['function drawKeypadSections', '\n}\n'], ['function drawPanelHead', '\n}\n'], ['function renderChief()', "wireComposer($('form.composer', root)"]]) {
     const part = cut(from, to);
     assert.doesNotMatch(part, /Chief of Staff/, from);
     assert.match(part, /chief(Name|Title)\(/, from); // chiefTitle(): the name, or the role in the page's language (#647)

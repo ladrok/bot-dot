@@ -28,7 +28,8 @@ const { startServer, makeBot, waitFor } = require('../helpers');
     const shot = async (name) => { if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `${name}.png`) }); };
     await page.goto(srv.base);
     await page.waitForFunction(() => typeof setView === 'function' && state.bots?.length === 1);
-    await page.locator('[data-board]:visible').first().click();
+    await page.locator('#contacts [data-nav="home"]').click(); // Home, and from it the Board's page
+    await page.locator('#view-home [data-board-all]').click();
     await page.waitForSelector('#view-dashboard .dash-grid');
     const tile = page.locator(`#view-dashboard [data-tile="${mail.id}"]`);
     const pen = tile.locator('[data-tile-edit]');

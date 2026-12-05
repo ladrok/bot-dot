@@ -114,13 +114,15 @@ const Company = (() => {
     $('#app').classList.toggle('place-company', shows() && place === 'company');
     drawRail();
   }
+  // What Home shows: its page beside the list from 1001 px (home.js), else the Chief's chat.
+  const homeView = () => (isWide() ? 'home' : 'chief');
   function choose(p) {
     // A project is up, or a chat docked on it (#757): asked before the place changes, as Dock asks the place.
     const onProjects = state.view === 'company' || (typeof Dock !== 'undefined' && Dock.docked());
     place = p === 'company' ? 'company' : 'bots';
     keep();
     drawPlace();
-    if (place === 'company') { drawSide(); setView('company'); } else if (onProjects) { setView('chief'); showList(); renderContacts(); }
+    if (place === 'company') { drawSide(); setView('company'); } else if (onProjects) { setView(homeView()); showList(); renderContacts(); }
   }
 
   // ---------- the rail of spaces (#837, ADR 132) ----------
@@ -259,7 +261,7 @@ const Company = (() => {
   function enter(id) {
     if (id === 'home') {
       choose('bots');
-      if (state.view !== 'chief') { setView('chief'); showList(); } // Home opens on the Chief's chat
+      if (state.view !== homeView()) { setView(homeView()); showList(); } // Home opens on its page from 1001 px, else on the Chief's chat
       return;
     }
     place = 'company';
@@ -785,7 +787,7 @@ const Company = (() => {
         place = 'bots';
         shownId = state.company?.id || null;
         keep();
-        if (state.view === 'company') setView('chief'); // opened on the space before it was known to be gone
+        if (state.view === 'company') setView(homeView()); // opened on the space before it was known to be gone
       }
       drawPlace();
       drawSide();

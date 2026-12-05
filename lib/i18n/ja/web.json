@@ -190,6 +190,7 @@
   "Remove from Board": "ボードから削除",
   "Sent to {name}": "{name}に送信しました",
   "Tiles on home": "ホームのタイル",
+  "All tiles": "すべてのタイル",
   "Remove “{title}” from your Board?": "「{title}」をボードから削除しますか？",
   "Remove “{title}”?": "「{title}」を削除しますか？",
   "It holds {n} tiles.": {

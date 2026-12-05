@@ -197,6 +197,7 @@
   "Remove from Board": "Panodan kaldır",
   "Sent to {name}": "Gönderildi: {name}",
   "Tiles on home": "Ana ekrandaki kutucuklar",
+  "All tiles": "Tüm kutucuklar",
   "Remove “{title}” from your Board?": "“{title}” Panondan kaldırılsın mı?",
   "Remove “{title}”?": "“{title}” kaldırılsın mı?",
   "It holds {n} tiles.": {

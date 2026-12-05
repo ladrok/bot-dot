@@ -1,9 +1,10 @@
-// Optional browser check of the keypad's quiet keys (#397, #635): NODE_PATH=<directory containing playwright> node test/browser/keypad-look.cjs
-// Six bots (two pinned, three categories) and a Board of four tiles. At 1440px the strip over the keys is a plain
-// number per tile, Needs you a row with No and Allow, and each key a head, a name and one status line (#664): what it
-// does while it works, Needs you, unread, Done, Couldn't finish or Idle, each in its colour. The categories stand side by side. On a phone (390px)
-// the numbers are two a row and never scroll sideways, and the Chief's field is at the bottom. SHOTS=<folder> keeps a
-// picture of each. Scratch data and the stand-in Claude only; the states a run would give are set on the page.
+// Optional browser check of the list's rows and Home (#397, #635, ADR 283): NODE_PATH=<directory containing playwright> node test/browser/list-look.cjs
+// Six bots (two pinned, three categories) and a Board of four tiles. At 1440px the list stands beside Home: Home shows a
+// large number per tile, Needs you as its first tab with a card and Decline and Allow, and each row of the list a head, a
+// name and one status line (#664): what it does while it works, Needs you, unread, Done, Couldn't finish or Idle, each
+// in its colour. The categories stand one under the other. On a phone (390px) the home keeps its numbers, two a row,
+// never scrolling sideways, and the Chief's field is at the bottom. SHOTS=<folder> keeps a picture of each. Scratch data
+// and the stand-in Claude only; the states a run would give are set on the page.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { chromium } = require('playwright');
@@ -53,30 +54,38 @@ const { startServer, makeBot } = require('../helpers');
     }, { news: news.id, home: home.id, inbox: inbox.id, plan: plan.id, watch: watch.id, recipe: recipe.id });
     await set();
 
-    assert.equal(await page.locator('#kp-board .kp-card').count(), 4, 'one number per tile');
-    assert.deepEqual((await page.locator('#kp-board .kp-card .kit-label').allInnerTexts()), ['Living room', 'Heating', 'Disk', 'Unread mail']);
-    assert.equal(await page.locator('#kp-board .kp-card .kit-spark').count(), 2, 'the values with their recent values have a sparkline');
-    assert.equal(await page.locator('#kp-board .kp-card .kit-bar').count(), 1, 'the disk its bar');
-    assert.equal(await page.locator('#kp-needs .kp-need').innerText().then((t) => t.replace(/\s+/g, ' ')), 'Home Helper wants to reboot the router No Allow');
-    const st = async (name) => { const el = page.locator(`#kp-keys .key[title^="${name}"] .key-st`); return [(await el.getAttribute('class')).replace('key-st ', ''), await el.innerText()]; };
+    await page.evaluate(() => setView('home'));
+    await page.locator('#view-home .home-card').first().waitFor();
+    assert.equal(await page.locator('#view-home .home-tile').count(), 4, 'one large number per tile');
+    assert.deepEqual((await page.locator('#view-home .home-card .what > span').allInnerTexts()), ['Living room', 'Heating', 'Disk', 'Unread mail']);
+    assert.equal(await page.locator('#view-home .home-card .kit-spark').count(), 2, 'the values with their recent values have a sparkline');
+    assert.equal(await page.locator('#view-home .home-card .kit-bar').count(), 1, 'the disk its bar');
+    assert.equal(await page.locator('#view-home .home-tile [data-open-keeper]').count(), 4, 'each with the button that opens its bot');
+    assert.equal(await page.locator('#home-tab-needs .count').innerText(), '1', 'Needs you, with how many wait');
+    assert.match(await page.locator('#home-panel .need-card').innerText().then((t) => t.replace(/\s+/g, ' ')), /Home Helper.*reboot the router.*Decline.*Allow/, 'its card: who asks, what for, Decline and Allow');
+    assert.equal(await page.locator('#contacts [data-nav="needs"] .count').innerText(), '1', 'the list\'s Needs you row counts it too');
+    const st = async (name) => { const el = page.locator(`#contacts .contact[title^="${name}"] .key-st`); return [(await el.getAttribute('class')).replace('key-st ', ''), await el.innerText()]; };
     assert.deepEqual(await st('News Monitor'), ['working', 'Reading 14 feeds…']);
     assert.deepEqual(await st('Home Helper'), ['needs', 'Needs you']);
     assert.deepEqual(await st('Inbox Triage'), ['unread', '2 unread']);
     assert.deepEqual(await st('Weekly Planner'), ['done', 'Done']);
     assert.deepEqual(await st('Recipe Finder'), ['failed', "Couldn't finish"]);
-    assert.deepEqual(await st('Chief of Staff'), ['idle', 'Idle']);
-    assert.equal(await page.locator('#kp-keys .key-dot').count(), 0, 'no dot on a head');
-    const colour = (name) => page.locator(`#kp-keys .key[title^="${name}"] .key-st`).evaluate((el) => getComputedStyle(el).color);
+    assert.equal(await page.locator('#contacts .contact[data-contact="chief"] .key-st').count(), 0, 'the Chief\'s row has its name and the dots of its new replies, no status line');
+    assert.equal(await page.locator('#contacts .key-dot').count(), 0, 'no dot on a head');
+    const colour = (name) => page.locator(`#contacts .contact[title^="${name}"] .key-st`).evaluate((el) => getComputedStyle(el).color);
     assert.equal(await colour('News Monitor'), await colour('Inbox Triage'), 'muted words, the state\'s colour in its dot (#724)');
     assert.notEqual(await colour('News Monitor'), await colour('Home Helper'), 'Needs you keeps its colour');
-    const dot = (name) => page.locator(`#kp-keys .key[title^="${name}"] .key-st`).evaluate((el) => getComputedStyle(el, '::before').backgroundColor);
+    const dot = (name) => page.locator(`#contacts .contact[title^="${name}"] .key-st`).evaluate((el) => getComputedStyle(el, '::before').backgroundColor);
     assert.notEqual(await dot('News Monitor'), await dot('Inbox Triage'), 'each state in its dot\'s colour');
-    const top = async (name) => (await page.locator(`#kp-keys .key[title^="${name}"]`).boundingBox()).y;
-    assert.equal(await top('Inbox Triage'), await top('Server Watch'), 'the categories side by side');
-    await page.evaluate((id) => setView('bot', id), watch.id); // its key in the soft box of the open one
+    const left = async (name) => (await page.locator(`#contacts .contact[title^="${name}"]`).boundingBox()).x;
+    assert.equal(await left('Inbox Triage'), await left('Server Watch'), 'one list: every row at the same left edge');
+    assert.ok((await page.locator('#contacts .contact[title^="Server Watch"]').boundingBox()).y > (await page.locator('#contacts .contact[title^="Inbox Triage"]').boundingBox()).y, 'the categories one under the other');
+    await shot('home-wide');
+    await page.evaluate((id) => setView('bot', id), watch.id); // the open one's row is marked, and its chat is the main panel
     await page.waitForTimeout(500);
     await set();
-    await shot('keypad-wide');
+    assert.equal(await page.locator('#contacts .contact.active').getAttribute('title'), 'Server Watch');
+    await shot('chat-wide');
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.evaluate(() => showList());
@@ -87,9 +96,9 @@ const { startServer, makeBot } = require('../helpers');
     assert.ok(strip[0] <= strip[1], 'the numbers wrap, nothing scrolls sideways');
     assert.match(await page.locator('#kp-phone-needs').innerText(), /Home Helper/);
     assert.match(await page.locator('#kp-chief').innerText(), /Chief of Staff/);
-    await shot('keypad-phone');
+    await shot('home-phone');
     assert.deepEqual(errors, []);
-    console.log('ok: the keypad\'s numbers, Needs you and key status lines, wide and on a phone');
+    console.log("ok: Home's numbers and Needs you, the list's status lines, wide and on a phone");
   } finally {
     await browser?.close();
     await srv.stop();

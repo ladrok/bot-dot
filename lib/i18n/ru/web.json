@@ -204,6 +204,7 @@
   "Remove from Board": "Убрать с Доски",
   "Sent to {name}": "Отправлено: {name}",
   "Tiles on home": "Плитки на главной",
+  "All tiles": "Все плитки",
   "Remove “{title}” from your Board?": "Убрать «{title}» с Доски?",
   "Remove “{title}”?": "Удалить «{title}»?",
   "It holds {n} tiles.": {

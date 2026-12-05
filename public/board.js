@@ -48,6 +48,8 @@ new ResizeObserver(() => fitStrip()).observe($('#contacts')); // a wider or narr
 
 let dashLoading = null;
 const gotDash = (d) => { state.dash = d; renderContacts(); showNeeds(); drawHomePick(); if (state.view === 'dashboard') renderDashboard(); };
+// The Board is on screen: its own page, or Home's tiles (home.js).
+const boardShown = () => state.view === 'dashboard' || state.view === 'home';
 function loadDash(quiet = false) {
   if (dashLoading) return dashLoading;
   dashLoading = api(quiet ? '/dashboard?quiet' : '/dashboard/refresh', quiet ? {} : { method: 'POST' }).then(gotDash)
@@ -76,10 +78,10 @@ let dashTicks = 0;
 setInterval(() => {
   if (document.hidden) return;
   dashTicks += 1;
-  if (state.view === 'dashboard') loadDash();
+  if (boardShown()) loadDash();
   else if (dashTicks % 4 === 0) loadDash(true);
 }, 15_000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) loadDash(state.view !== 'dashboard'); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) loadDash(!boardShown()); });
 
 const LEVEL = { ok: 'var(--ok)', warn: 'var(--warn)', bad: 'var(--err)' };
 const TINT = { ...LEVEL, faint: 'var(--faint)', muted: 'var(--muted)', text: 'var(--text)' };
@@ -734,6 +736,7 @@ function drawHomePick() {
 }
 function placeHomePick() {
   if (!homePick || homePick.pop.classList.contains('ask-sheet')) return;
+  if (!homePick.anchor.isConnected) { const h = $('#view-home .home-head'); if (h) { homePick.anchor = h; h.classList.add('editing'); } }
   const at = $('[data-home-edit]', homePick.anchor) || homePick.anchor;
   if (!at.isConnected) return closeHomePick();
   const r = at.getBoundingClientRect();
@@ -751,12 +754,18 @@ function closeHomePick() {
   homePick = null;
 }
 // The new list saved, and drawn at once: the line, and the list here.
+// The tiles chosen for Home, drawn where they show at once: the narrow list's Board row, and Home's own tiles when it is
+// on screen (a drag or a tick there needs no Board reload), then the pick list hung from Home's heading again.
+function drawHomeTiles() {
+  renderContacts();
+  if (state.view === 'home') renderHome();
+  drawHomePick();
+}
 async function saveHome(home) {
   const before = state.dash.home;
   state.dash.home = home;
-  renderContacts();
-  drawHomePick();
-  try { await api('/dashboard/layout', { method: 'PUT', body: { home } }); } catch (e) { state.dash.home = before; renderContacts(); drawHomePick(); toast(e.message, true); }
+  drawHomeTiles();
+  try { await api('/dashboard/layout', { method: 'PUT', body: { home } }); } catch (e) { state.dash.home = before; drawHomeTiles(); toast(e.message, true); }
 }
 function toggleHome(id) {
   const on = homeRows().on;
@@ -800,7 +809,7 @@ function dragHome(e, el) {
 document.addEventListener('pointerdown', (e) => {
   if (homePick && !homePick.dim && !homePick.pop.contains(e.target) && !e.target.closest('[data-home-edit]')) closeHomePick();
 }, true);
-document.addEventListener('keydown', (e) => { if (homePick && e.key === 'Escape') closeHomePick(); });
+document.addEventListener('keydown', (e) => { if (homePick && e.key === 'Escape') { e.preventDefault(); closeHomePick(); } }); // its Esc closes it and nothing else
 window.addEventListener('resize', () => placeHomePick());
 
 async function removeTile(t) {

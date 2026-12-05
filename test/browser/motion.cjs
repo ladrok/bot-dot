@@ -1,6 +1,6 @@
 // Optional browser check of the motion system (#497): NODE_PATH=<directory containing playwright> node test/browser/motion.cjs
-// A bot and a Board of two tiles. At 1440px the Board grows out of its key with its tiles one after another and,
-// left, stays drawn over the chat untouchable until it has shrunk away; the settings panel slides in; a dialog grows
+// A bot and a Board of two tiles. At 1440px the Board's page, opened from Home's "All tiles", grows with its tiles one
+// after another and, left, stays drawn over the chat untouchable until it has shrunk away; the settings panel slides in; a dialog grows
 // in and fades out; a fold grows and shrinks (both without the newest CSS, so as in Firefox); the toast rises. On a phone (390px) a key pushes its chat in over the list and Back pulls it out.
 // With reduced motion only fades are left. The page is told it is no test browser (navigator.webdriver), which
 // would skip the exits. SHOTS=<folder> keeps a picture mid-movement. Scratch data and the stand-in Claude only.
@@ -33,13 +33,12 @@ const { startServer, makeBot } = require('../helpers');
     assert.equal(await page.evaluate(() => document.documentElement.classList.contains('m-exits-off')), false);
     assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--t2').trim()), '200ms');
 
-    // 1. The Board grows out of its key, its tiles after it.
-    await page.locator('#kp-board [data-board]').click();
+    // 1. The Board's page grows, its tiles after it.
+    await page.locator('#contacts [data-nav="home"]').click(); // the list's Board row is Home; its tiles are the Board's page
+    await page.locator('#view-home [data-board-all]').click();
     assert.ok(await has('#view-dashboard', 'm-board-in'));
     assert.equal(await anim('#view-dashboard'), 'm-grow');
     await page.locator('#view-dashboard .tile').first().waitFor();
-    const origin = await page.evaluate(() => document.querySelector('#view-dashboard').style.getPropertyValue('--m-origin'));
-    assert.match(origin, /^-?\d+(\.\d+)?px -?\d+(\.\d+)?px$/, 'from where its key is');
     await shot('board-in');
     await page.waitForTimeout(500);
     assert.equal(await has('#view-dashboard', 'm-board-in'), false, 'the class goes once it has played');
@@ -146,7 +145,7 @@ const { startServer, makeBot } = require('../helpers');
     assert.equal(await anim('#view-dashboard'), 'm-fade-out');
 
     assert.deepEqual(errors, []);
-    console.log('PASS: the Board grows out of its key, its tiles after it, and shrinks away untouchable over the chat; shown again at once it stands in place; the panel slides in; a dialog grows in, closes at once and its picture fades out, also on Esc; a fold grows and shrinks and turns round; the toast rises and sinks; a phone pushes the chat in over the list and Back pulls it out; reduced motion fades only; no browser errors.');
+    console.log("PASS: the Board's page grows from Home's All tiles, its tiles after it, and shrinks away untouchable over the chat; shown again at once it stands in place; the panel slides in; a dialog grows in, closes at once and its picture fades out, also on Esc; a fold grows and shrinks and turns round; the toast rises and sinks; a phone pushes the chat in over the list and Back pulls it out; reduced motion fades only; no browser errors.");
   } finally {
     await browser?.close();
     await srv.stop();

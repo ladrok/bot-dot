@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { literals, FILES } = require('../scripts/check-css-tokens');
 
-const SCALES = ['--fs-12', '--fs-14', '--fs-16', '--fs-20', '--fs-24', '--fs-32', '--sp-4', '--sp-8', '--sp-12', '--sp-16',
+const SCALES = ['--fs-12', '--fs-14', '--fs-16', '--fs-20', '--fs-24', '--fs-32', '--fs-64', '--sp-4', '--sp-8', '--sp-12', '--sp-16',
   '--sp-24', '--sp-32', '--sp-48', '--sp-64', '--sp-96', '--r-8', '--r-14', '--r-pill'];
 // The value each token is set to in css: { '--fs-12': '12px', ... }.
 const tokens = (css) => Object.fromEntries([...css.matchAll(/(--(?:fs|sp|r)-[\w]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));

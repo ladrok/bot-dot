@@ -1,7 +1,7 @@
 // Optional browser check of readable answers and Board text values (#726), at 390 and at 1440 pixels wide:
 //   NODE_PATH=<directory containing playwright> node test/browser/readable-width.cjs
 // A bot's long answer stops its lines at about 62 characters while its table is not held to that, the owner's
-// bubble keeps 76%; a Board value in words ("Eco until 17:00") is drawn at 20px on one line, a number stays big.
+// bubble keeps 76%; a Board value in words ("Eco until 17:00") is drawn at 20px on one line (24px on Home from 1001 px), a number stays big.
 // The runs are stood in for on /api/runs. Scratch data and fake Claude only.
 //   SHOTS=<folder>  also save screenshots there
 const assert = require('node:assert/strict');
@@ -30,7 +30,7 @@ const ANSWER = [
     const temp = await add({ kind: 'value', title: 'Living room', section: 'Home', bot: doctor.id, unit: '°C' });
     await srv.asChief(`/dashboard/tiles/${temp.id}/value`, { method: 'PUT', body: { value: 21.5 } });
     const runs = [{ id: 'r1', botId: doctor.id, status: 'success', trigger: 'manual', prompt: 'Check why the backup failed last night and tell me what you changed, and whether tonight\'s run is safe.', customPrompt: true, startedAt: t(0), endedAt: t(7), result: ANSWER, steps: { count: 12, rows: [] } }];
-    browser = await chromium.launch({ headless: true });
+    browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}) });
     const errors = [];
     for (const [name, viewport] of [['phone', { width: 390, height: 844 }], ['wide', { width: 1440, height: 900 }]]) {
       const context = await browser.newContext({ viewport, deviceScaleFactor: 2 });
@@ -60,12 +60,15 @@ const ANSWER = [
       await shot('chat');
       await page.goto(srv.base);
       await page.waitForFunction(() => typeof setView === 'function' && state.bots?.length === 1);
-      await page.waitForFunction(() => document.querySelectorAll('.kp-card .kit-num').length === 2, null, { timeout: 5000 }).catch(() => {});
-      const strip = await page.evaluate(() => [...document.querySelectorAll('.kp-card .kit-num')].map((v) => ({ text: v.textContent, size: getComputedStyle(v).fontSize })));
-      assert.equal(strip.find((v) => v.text.startsWith('Eco'))?.size, '20px', `${name}: words at 20px on the home strip too: ${JSON.stringify(strip)}`);
-      assert.ok(parseFloat(strip.find((v) => v.text.startsWith('21.5'))?.size) > 20, `${name}: the number stays big on the strip`);
+      // A phone's Board line, or Home's tiles: the numbers that are shown.
+      if (viewport.width > 1000) await page.locator('#contacts [data-nav="home"]').click();
+      await page.waitForFunction((sel) => [...document.querySelectorAll(sel)].filter((v) => v.offsetParent).length === 2, '.kp-card .kit-num', { timeout: 5000 }).catch(() => {});
+      const strip = await page.evaluate((sel) => [...document.querySelectorAll(sel)].filter((v) => v.offsetParent).map((v) => ({ text: v.textContent, size: getComputedStyle(v).fontSize })), '.kp-card .kit-num');
+      const homeWords = viewport.width > 1000 ? '24px' : '20px'; // Home's large values (ADR 283) set words a size up
+      assert.equal(strip.find((v) => v.text.startsWith('Eco'))?.size, homeWords, `${name}: words at ${homeWords} on home too: ${JSON.stringify(strip)}`);
+      assert.ok(parseFloat(strip.find((v) => v.text.startsWith('21.5'))?.size) > 20, `${name}: the number stays big on home`);
       await shot('home');
-      await page.locator('[data-board]:visible').first().click(); // the keypad's line of the Board
+      await page.locator(viewport.width > 1000 ? '[data-board-all]' : '[data-board]:visible').first().click(); // Home's "All tiles", or a phone's line of the Board
       await page.waitForFunction(() => document.querySelectorAll('#view-dashboard [data-tile]').length === 2);
       await page.waitForFunction(() => !document.querySelector('.main')?.getAnimations({ subtree: true }).length);
       const vals = await page.evaluate(() => [...document.querySelectorAll('#view-dashboard :is(.tile-val, .kit-num)')].map((v) => ({ text: v.textContent, words: v.classList.contains('words'), size: getComputedStyle(v).fontSize, lines: Math.round(v.getBoundingClientRect().height / parseFloat(getComputedStyle(v).lineHeight)) })));

@@ -194,7 +194,7 @@ const note = (fields) => ({ id: 't1', kind: 'note', title: 'Shopping', parent: n
 test('web: the list shows no strip before the Board has loaded, and none while searching', () => {
   assert.equal(strip(undefined), '');
   assert.equal(strip(null), '');
-  assert.ok(app.includes('if (!q) items.push(dashStrip());'), 'drawContacts leaves it out while the search box has text');
+  assert.ok(app.includes('if (!q) lead.push(dashStrip());'), 'drawContacts leaves it out while the search box has text');
 });
 
 test('web: with no tile to show, the strip reads "Board · Nothing on it yet" and opens the Board', () => {
@@ -277,7 +277,7 @@ test('the docs: the user guide section "Board", the API section "The Board", and
     '_Avoid_: resume (a Claude session is resumed), retry, rerun',
     '',
     '**Board**:',
-    'The owner\'s one page of tiles for the things they use most, under short headings. The Chief of Staff builds it by chat, and any bot may suggest a tile for it. The list shows it as one strip above the Chief of Staff: its tiles\' names and values, or "Nothing on it yet"; the keypad as one line of the same above its pages. Its API paths, feed event and data file keep its earlier name, `dashboard`.',
+    'The owner\'s one page of tiles for the things they use most, under short headings. The Chief of Staff builds it by chat, and any bot may suggest a tile for it. The list shows it as one row above the Chief of Staff; a wide web window shows the tiles chosen for Home as large values at the top of the main panel\'s Home page ([ADR 283](docs/adr/283-a-wide-window-is-a-list-and-one-main-panel.md)), and a phone\'s home and Android\'s keypad as one line above their keys. Its API paths, feed event and data file keep its earlier name, `dashboard`.',
     '_Avoid_: dashboard, home, panel',
     '',
     '**Tile**:',
@@ -286,7 +286,7 @@ test('the docs: the user guide section "Board", the API section "The Board", and
     '',
   ].join('\n')), 'Board and Tile, after Needs you and its two terms');
   assert.ok(context.indexOf('**Needs you**:') < context.indexOf('**Card**:') && context.indexOf('**Card**:') < context.indexOf('**Carry on**:') && context.indexOf('**Carry on**:') < context.indexOf('**Board**:'), 'Needs you, Card, Carry on, Board');
-  assert.equal(context.split('\n').filter((line) => OLD.test(line)).length, 4, 'the earlier name: where the term records it, its Avoid line, and the Avoid lines of the Admin page (ADR 028) and the Keypad (ADR 029)');
+  assert.equal(context.split('\n').filter((line) => OLD.test(line)).length, 5, 'the earlier name: where the term records it, its Avoid line, and the Avoid lines of the Admin page (ADR 028), the Keypad (ADR 029) and the Main panel (ADR 283)');
 });
 
 test('package.json and the server describe botdot without the earlier name', () => {
@@ -319,7 +319,7 @@ test('web: the Board is looked at again on its own, so a tile\'s "5 minutes ago"
   let tick = null, onVisible = null;
   const document = { hidden: false, addEventListener: (type, fn) => { if (type === 'visibilitychange') onVisible = fn; } };
   const page = vm.createContext({
-    state: { view: 'chief' }, document, loadDash: (quiet = false) => calls.push(quiet),
+    state: { view: 'chief' }, document, boardShown: () => page.state.view === 'dashboard' || page.state.view === 'home', loadDash: (quiet = false) => calls.push(quiet),
     setInterval: (fn, ms) => { assert.equal(ms, 15_000); tick = fn; },
   });
   vm.runInContext(cut("// While it's on screen, the stale tiles are read again", 'const LEVEL = {'), page);

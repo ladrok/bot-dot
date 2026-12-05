@@ -39,7 +39,9 @@ const { startServer, makeBot, waitFor, heldRun, self } = require('../helpers');
     assert.equal(await tiles.first().locator('.tile-title').innerText(), 'Weekly server health');
     assert.equal(await tiles.first().locator('.tile-page svg').count(), 1, 'a page mark');
     assert.ok((await tiles.nth(1).innerText()).includes('Post on Tuesday'), 'its first lines');
-    assert.ok((await page.locator('#kp-board .kit-label').allInnerTexts()).includes('Weekly server health'), 'on home');
+    await page.evaluate(() => setView('home'));
+    await waitFor(async () => (await page.locator('#view-home .home-card .what > span').allInnerTexts()).includes('Weekly server health'), { what: 'the page tile on Home' });
+    await page.evaluate(() => setView('dashboard'));
     await shot(page, 'wide-board');
 
     await tiles.nth(1).click();

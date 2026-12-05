@@ -32,7 +32,7 @@
   --violet: #8b7cf6;
   --violet-soft: #1e1a33;
   /* The app's scales (#721, the tokens of public/style.css): sizes, spacings and radii are these. Weights 400 and 600. */
-  --fs-12: 12px; --fs-14: 14px; --fs-16: 16px; --fs-20: 20px; --fs-24: 24px; --fs-32: 32px;
+  --fs-12: 12px; --fs-14: 14px; --fs-16: 16px; --fs-20: 20px; --fs-24: 24px; --fs-32: 32px; --fs-64: 64px;
   --sp-4: 4px; --sp-8: 8px; --sp-12: 12px; --sp-16: 16px; --sp-24: 24px; --sp-32: 32px; --sp-48: 48px; --sp-64: 64px; --sp-96: 96px;
   --r-8: 8px; --r-14: 14px; --r-pill: 99px;
   --radius: var(--r-14);

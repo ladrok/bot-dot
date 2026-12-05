@@ -3,7 +3,7 @@
 $('#more-btn').onclick = () => setView('settings');
 // What an address names: its view, the id after it, and a bot's skill (#botsettings/<bot>/skill/<name>). Read at
 // load (below) and on every change of the address, Back and Forward included (#1500).
-const routeViews = () => ['chief', 'dashboard', 'bot', 'group', 'rooms', 'needs', ...Panel.NAMES, 'runs', 'vault', 'storage', 'skills', 'pages', 'company', 'settings', 'setup', 'connectors'];
+const routeViews = () => ['chief', 'home', 'dashboard', 'bot', 'group', 'rooms', 'needs', ...Panel.NAMES, 'runs', 'vault', 'storage', 'skills', 'pages', 'company', 'settings', 'setup', 'connectors'];
 function readRoute(hash) {
   const [view, sub, what, skill] = String(hash || '').slice(1).split('/');
   let name;
@@ -43,12 +43,14 @@ $('#feedback-btn').onclick = () => openFeedback();
 initSideGrip();
 initChatGrip();
 initSearch(); // the search field behind its icon in the top bar (list.js)
+// Crossing 1001 px: the list is drawn as the window's width asks, and Home (the main panel's page) gives way to the Board's own page.
+matchMedia(WIDE).addEventListener('change', () => { if (!isWide() && state.view === 'home') setView('dashboard'); renderContacts(); });
 initQuote(); // the Quote button by text selected in a chat (chief.js)
 // The pages opened from Settings (or Setup) go back there.
 document.addEventListener('click', (e) => { if (e.target.closest('[data-sub-back]')) setView(state.subFrom || 'settings'); });
 document.addEventListener('click', (e) => { if (e.target.closest('[data-sign-in]')) setView('setup'); }); // the standing line's "Sign in"
 $('#contact-search').oninput = () => { searchChats(); renderContacts(); markSearch(); };
-addEventListener('keydown', onKeypadKey); // the keypad's keys, where it is shown
+addEventListener('keydown', onListKey); // the list's keys: digits, Esc and Ctrl+K, from 1001 px
 document.addEventListener('click', (e) => {
   if (!e.target.closest('[data-back]')) return;
   if (e.target.closest('#chat-row') && CHAT_VIEWS.includes(state.view)) backFromChat(); else showList();
@@ -107,7 +109,7 @@ document.addEventListener('click', (e) => {
     setView('setup');
   } else {
     // Without an address: the space this device last had (#837), a project or Home's Chief.
-    const space = typeof Company !== 'undefined' && (state.features || []).includes('company') && Company.place() === 'company' ? 'company' : 'chief';
+    const space = typeof Company !== 'undefined' && (state.features || []).includes('company') && Company.place() === 'company' ? 'company' : isWide() ? 'home' : 'chief';
     setView(known ? view : space, routeSub({ view, sub }));
     if (!known) showList(); // phones start on the contact list
     showWhatsNew(); // after an update: what changed, once (whats-new.js)

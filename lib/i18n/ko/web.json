@@ -190,6 +190,7 @@
   "Remove from Board": "보드에서 제거",
   "Sent to {name}": "{name}에게 보냄",
   "Tiles on home": "홈에 표시할 타일",
+  "All tiles": "모든 타일",
   "Remove “{title}” from your Board?": "보드에서 “{title}”을(를) 제거할까요?",
   "Remove “{title}”?": "“{title}”을(를) 제거할까요?",
   "It holds {n} tiles.": {

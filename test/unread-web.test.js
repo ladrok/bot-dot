@@ -77,7 +77,8 @@ test('web: in a Chief chat the line goes above the message the server named, or 
 
 test('web: the app draws the dots after the time, for a bot and for the Chief in coral', () => {
   const app = webSource();
-  assert.match(app, /<span class="time">\$\{esc\(shortTime\(r\?\.startedAt\)\)\}<\/span>\$\{line\.after\}<\/div>/);
+  assert.match(app, /<span class="time">\$\{esc\(shortTime\(r\?\.startedAt\)\)\}<\/span>\$\{line\.after\}`\}<\/div>/, 'a narrow row: the dots after the time');
+  assert.match(app, /\$\{wide \? Unread\.dots\(Unread\.count\(b\), b\.color\) : ''\}/, 'a wide row: after its name and status line (ADR 283)');
   assert.match(app, /after: asks \? Unread\.mark\(b\.color\) : Unread\.dots\(Unread\.count\(b\), b\.color\) \};/, 'the dots, or the mark of a bot that asks (contactLine, SURE-003)');
   assert.match(app, /<span class="time">\$\{esc\(shortTime\(chat\?\.updatedAt\)\)\}<\/span>\$\{Unread\.dots\(state\.chiefUnread, CHIEF_COLOR\)\}<\/div>/);
   assert.match(app, /const CHIEF_COLOR = '#d85a30';/);

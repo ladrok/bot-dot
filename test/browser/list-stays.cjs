@@ -1,6 +1,6 @@
-// Optional browser check that the list, the keypad and a phone's home stay as they are when nothing in them changed
-// (#1065): node test/browser/list-stays.cjs
-// The list is drawn again ten times, as a working line elsewhere makes it: its rows and keys are the same nodes, a key
+// Optional browser check that the list, Home and a phone's home stay as they are when nothing in them changed
+// (#1065, ADR 283): node test/browser/list-stays.cjs
+// The list is drawn again ten times, as a working line elsewhere makes it: its rows and keys are the same nodes, a row
 // keeps its focus, and a click between a press and its release opens the chat. A real change still draws it.
 // Scratch data and fake Claude only. CHROME_PATH picks the browser.
 const assert = require('node:assert/strict');
@@ -20,15 +20,15 @@ const { startServer, makeBot, sleep } = require('../helpers');
       const page = await (await browser.newContext({ viewport: { width, height: 860 } })).newPage();
       page.on('pageerror', (e) => errors.push(e.message));
       await page.goto(`${srv.base}/`);
-      await page.waitForFunction(() => document.querySelector('#contacts [data-contact]') && document.querySelector('#kp-keys [data-key]'));
+      await page.waitForFunction(() => document.querySelector('#contacts [data-contact]'));
       await sleep(500);
       const marks = await page.evaluate(() => {
-        const all = [...document.querySelectorAll('#contacts [data-contact], #kp-keys [data-key], #kp-sections [data-section-key], #kp-chief, #kp-board [data-board]')];
+        const all = [...document.querySelectorAll('#contacts [data-contact], #contacts [data-nav], #kp-sections [data-section-key], #kp-chief, #kp-phone-board [data-board], #view-home .home-tile')];
         all.forEach((el) => { el.dataset.mark = 'kept'; });
-        document.querySelector('#kp-keys [data-key]')?.focus();
+        document.querySelector('#contacts [data-contact]:not([data-contact="chief"])')?.focus();
         let drawn = 0;
         const watch = new MutationObserver((list) => { drawn += list.filter((m) => m.type === 'childList').length; });
-        for (const id of ['contacts', 'kp-keys', 'kp-sections', 'kp-chief', 'kp-board', 'kp-phone-board']) { const el = document.getElementById(id); if (el) watch.observe(el, { childList: true }); }
+        for (const id of ['contacts', 'kp-sections', 'kp-chief', 'kp-phone-board', 'home-board']) { const el = document.getElementById(id); if (el) watch.observe(el, { childList: true }); }
         for (let i = 0; i < 10; i++) renderContacts();
         const left = all.filter((el) => !el.isConnected).length;
         const recs = watch.takeRecords().filter((m) => m.type === 'childList');
@@ -40,9 +40,9 @@ const { startServer, makeBot, sleep } = require('../helpers');
       });
       assert.ok(marks.count > 4, `${width}: rows and keys found (${marks.count})`);
       assert.deepEqual([marks.left, marks.drawn], [0, 0], `${width}: nothing drawn again (${marks.where})`);
-      if (width > 1000) assert.ok(marks.focused, 'a key keeps its focus');
+      if (width > 1000) assert.ok(marks.focused, 'a row keeps its focus');
       // A press, ten redraws, the release: the chat opens.
-      const row = page.locator(width > 1000 ? `#kp-keys [data-key]:has-text("Quotz")` : `#contacts [data-contact="${bot.id}"], #kp-sections [data-section-key]:has-text("Quotz")`).first();
+      const row = page.locator(width > 1000 ? `#contacts [data-contact="${bot.id}"]` : `#contacts [data-contact="${bot.id}"], #kp-sections [data-section-key]:has-text("Quotz")`).first();
       if (await row.isVisible()) {
         const b = await row.boundingBox();
         await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);

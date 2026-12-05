@@ -580,7 +580,7 @@ test('web: a bot with `asks` reads "Asks: <question>" in the list\'s stronger co
   const row = cut('function drawContacts(', '// ---------- search in every chat');
   assert.match(row, /const line = botLine\(b\);/);
   assert.match(app, /return contactLine\(b, state\.runs\.find\(\(r\) => r\.botId === b\.id\), working\);/, 'its newest run and its working line (botLine, also the keypad\'s)');
-  assert.match(row, /<span class="time">\$\{esc\(shortTime\(r\?\.startedAt\)\)\}<\/span>\$\{line\.after\}<\/div>\s*<div class="prev \$\{line\.cls\}">\$\{esc\(line\.prev\)\}<\/div>/);
+  assert.match(row, /<span class="time">\$\{esc\(shortTime\(r\?\.startedAt\)\)\}<\/span>\$\{line\.after\}`\}<\/div>\s*\$\{wide \? statusLine\(b\) : `<div class="prev \$\{line\.cls\}">\$\{esc\(line\.prev\)\}<\/div>`\}/, 'a narrow row: the line and the mark; a wide one says its status (ADR 283)');
   assert.equal(Unread.mark('red;background:url(x)'), '<span class="asks-mark" style="--c:#888780" aria-label="Asks you">?</span>', 'only a colour gets into the style');
   assert.match(css, /\.contact \.prev\.asks \{ color: var\(--text\); font-weight: 600; \}/);
   assert.match(css, /\.asks-mark \{ width: 18px; height: 18px; border-radius: 50%; background: var\(--c\); color: #fff;[^}]*flex: none;[^}]*\}/, 'round, in the bot\'s colour, and never squeezed by a long name');

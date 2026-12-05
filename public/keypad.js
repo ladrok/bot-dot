@@ -1,10 +1,10 @@
-// The keypad (ADR 029, #495): in a wide window the list gives way to every page of keys at once, one under the other
-// (#508), one key per bot or group, and one chat on the right. This file holds its three rules and draws nothing:
-//   - the pages: from the list's own order (pinned, categories A to Z, Other), so list and keypad never disagree.
-//     The list draws its rows from these pages too.
-//   - the digits (#366): a bot's own hotkey, else the free digits counted across the shown keys.
+// The keypad's rules (ADR 029, #495; ADR 283): the web page's keypad is gone, and a wide window is a list and one main
+// panel; these rules stay, and the list's rows and a phone's keys are drawn from them. This file holds them and draws nothing:
+//   - the pages: from the list's own order (pinned, categories A to Z, Other), so every view agrees. The list draws its
+//     rows from these pages, a bot before the groups of its page.
+//   - the digits (#366): a bot's own hotkey, else the free digits counted across the shown rows.
 //   - a key press: what 1–9, Esc and Ctrl+K do.
-//   - a move (#499): where a dragged key lands, as the place the list's drag gives a row.
+//   - a move (#499): where a dragged row lands, as the place the list's drag gives a row.
 // A plain <script>, as window.Keypad; the tests load it with require.
 
 (function (root) {

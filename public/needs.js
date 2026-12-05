@@ -112,8 +112,9 @@ function showNeeds() {
     banner.innerHTML = `${needsFigures(items)}<span>${tr('Waiting for your OK')}</span><button class="btn sm primary" id="needs-open">${tr('Review')}</button>`;
     $('#needs-open').onclick = review;
   }
-  drawKeypadNeeds(state.view === 'needs' ? [] : items, openNeed, items, openNeedInChat); // the same, on the keypad, a row each
+  drawKeypadNeeds(state.view === 'needs' ? [] : items, openNeed, items, openNeedInChat); // the same, on a phone's home, a row each
   if (state.view === 'needs') renderNeeds();
+  if (state.view === 'home') renderHome(); // Home's tab holds these cards (home.js), and its Board the tiles
   drawChatCards(); // the cards at the end of the open bot's or Chief's chat
   if (state.view === 'group') drawGroupCards(); // the cards at the end of the open group (groups.js)
   if (typeof Company !== 'undefined') Company.drawRail?.(); // a project's square counts these cards (Keypad.projectWaits, #1826)
@@ -584,23 +585,33 @@ function renderNeeds() {
   if (open.length) { clearTimeout(needsLeaving); needsLeaving = null; }
   needsSeen = now.seen;
   if (now.leave && state.cameFrom) needsLeaving = setTimeout(() => { needsLeaving = null; if (state.view === 'needs') leaveNeeds(); }, NeedsReturn.DELAY);
-  const all = approveAll(open);
-  // Draw again only when the cards change: the regular refresh would otherwise swallow clicks.
-  const sig = JSON.stringify([open.map((x) => [x.key, x.job?.cron, x.job?.prompt, x.job?.script, x.chat?.waiting?.text, needLive(x)]), [...needsDone.keys()], all.label, all.line]);
-  if (root.dataset.sig === sig || filling(root, open)) return;
-  root.dataset.sig = sig;
-  const drawn = batched(open);
-  // An answered card moves to its place among the answered ones and the rest close up; a new one arrives (motion.js).
-  Motion.flip(root, '.need-grid > .need-card', 'data-need', () => (root.innerHTML = `
+  const drawn = drawNeedCards(root, items, (open, all) => `
     <div class="section-head"><div class="title-back">${needsBack()}<h1>${tr('Needs you')}</h1>${open.length ? '' : `<p>${tr('All done.')}</p>`}${all.line ? `<p class="needs-left">${esc(all.line)}</p>` : ''}</div>
-      ${all.label ? `<button class="btn primary" id="needs-all">${esc(all.label)}</button>` : ''}</div>
-    <div class="need-grid">${drawn.map((x) => needCardHTML(x)).join('')}${[...needsDone.values()].join('')}</div>`));
-  wireNeedCards(root, items);
-  wireBatchCards(root, drawn);
+      ${all.label ? `<button class="btn primary" id="needs-all">${esc(all.label)}</button>` : ''}</div>`);
+  if (!drawn) return;
+  const all = drawn.all;
   const back = $('[data-needs-back]', root);
   if (back) back.onclick = () => { if (!leaveNeeds()) showList(); };
   const button = $('#needs-all', root);
   if (button) button.onclick = async () => { for (const x of all.takes) await decide(x, true, false); refreshNeeds(); };
+}
+
+// The cards of what waits, drawn into `root`: the Needs you page's and Home's tab (home.js). head(open, all): what stands
+// above the grid. Drawn again only when the cards change: the regular refresh would otherwise swallow clicks. → { all }
+// (approveAll), or null when nothing was drawn.
+function drawNeedCards(root, items, head = () => '') {
+  const open = items.filter((x) => !needsDone.has(x.key));
+  const all = approveAll(open);
+  const sig = JSON.stringify([open.map((x) => [x.key, x.job?.cron, x.job?.prompt, x.job?.script, x.chat?.waiting?.text, needLive(x)]), [...needsDone.keys()], all.label, all.line]);
+  if (root.dataset.sig === sig || filling(root, open)) return null;
+  root.dataset.sig = sig;
+  const drawn = batched(open);
+  // An answered card moves to its place among the answered ones and the rest close up; a new one arrives (motion.js).
+  Motion.flip(root, '.need-grid > .need-card', 'data-need', () => (root.innerHTML = `${head(open, all)}
+    <div class="need-grid">${drawn.map((x) => needCardHTML(x)).join('')}${[...needsDone.values()].join('')}</div>`));
+  wireNeedCards(root, items);
+  wireBatchCards(root, drawn);
+  return { all };
 }
 
 // A form open in a card that still waits (openInline) is not drawn away while it is filled in: the cards follow

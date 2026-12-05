@@ -83,7 +83,7 @@ What follows the user's OK on a card: the bot or the Chief of Staff goes on with
 _Avoid_: resume (a Claude session is resumed), retry, rerun
 
 **Board**:
-The owner's one page of tiles for the things they use most, under short headings. The Chief of Staff builds it by chat, and any bot may suggest a tile for it. The list shows it as one strip above the Chief of Staff: its tiles' names and values, or "Nothing on it yet"; the keypad as one line of the same above its pages. Its API paths, feed event and data file keep its earlier name, `dashboard`.
+The owner's one page of tiles for the things they use most, under short headings. The Chief of Staff builds it by chat, and any bot may suggest a tile for it. The list shows it as one row above the Chief of Staff; a wide web window shows the tiles chosen for Home as large values at the top of the main panel's Home page ([ADR 283](docs/adr/283-a-wide-window-is-a-list-and-one-main-panel.md)), and a phone's home and Android's keypad as one line above their keys. Its API paths, feed event and data file keep its earlier name, `dashboard`.
 _Avoid_: dashboard, home, panel
 
 **Tile**:
@@ -91,15 +91,19 @@ One thing on the Board: a switch, a button, a value, a list, a note, a group of 
 _Avoid_: card (a card waits in Needs you), widget
 
 **Keypad**:
-The home of a wide window ([ADR 029](docs/adr/029-a-wide-window-opens-on-the-keypad-with-one-chat-on-the-right.md)): the team as pages of keys, with the Board's values and Needs you above them and one chat on the right, the Chief of Staff's until the user opens a key. A narrower window shows the list instead.
+The team as pages of keys, with the Board's values and Needs you above them ([ADR 029](docs/adr/029-a-wide-window-opens-on-the-keypad-with-one-chat-on-the-right.md)): a phone's home, and Android's wide window (with one chat on the right) until its own ticket. On the web page from 1001 px the list and the main panel replace it ([ADR 283](docs/adr/283-a-wide-window-is-a-list-and-one-main-panel.md)).
 _Avoid_: grid, dashboard, launcher, home screen
 
+**Main panel**:
+The right side of a wide web window, from 1001 px ([ADR 283](docs/adr/283-a-wide-window-is-a-list-and-one-main-panel.md)): the Home page, or the one open chat with its settings panel. The **Home page** is the Home space's first page (not the space itself, see Space): the Board's tiles chosen for Home as large values, each with "Open" and the bot that keeps it, then Today with its tabs (Needs you; Activity is to come, #1857). A project's space keeps its own page.
+_Avoid_: dashboard, home screen, detail pane
+
 **Page**:
-One part of the keypad (for what a bot writes, see A bot's page): the pinned bots and groups, one category, or Other, in the list's order. A page with no bot or group is left out, except Pinned on the web page, which always stands first with the Chief of Staff's key. Every app shows every page at once, one under the other under its heading.
+One part of the keypad (for what a bot writes, see A bot's page): the pinned bots and groups, one category, or Other, in the list's order. A page with no bot or group is left out. The wide web window's list draws its rows from the same pages. Every app shows every page at once, one under the other under its heading.
 _Avoid_: tab, screen, folder
 
 **Key**:
-One bot or group on a page of the keypad, with its head (a group's: up to three of its members' heads), its name and its line. A bot can have its own digit (its hotkey, set in its settings or by the Chief), shown on its key wherever it stands; the digits no bot holds number the other keys 1 to 9, counted across the pages. Opening a key opens that chat.
+One bot or group on a page of the keypad, with its head (a group's: up to three of its members' heads), its name and its line. A bot can have its own digit (its hotkey, set in its settings or by the Chief), shown on its key wherever it stands; the digits no bot holds number the other keys 1 to 9, counted across the pages. On a wide web window the list's rows take the same digits. Opening a key opens that chat.
 _Avoid_: tile (a tile is the Board's), button, card (a card waits in Needs you), shortcut
 
 **Helper**:
@@ -119,7 +123,7 @@ The bot the user picks in a project's settings to talk to all its teams: the use
 _Avoid_: PM, coordinator
 
 **Space**:
-Home or one project: what the page shows at a time, each with its board, its Needs you, its keys and one chat on the right ([ADR 132](docs/adr/132-home-and-projects-are-spaces-of-one-view.md)). A wide window moves between them with the rail on the left. Not a page of the keypad, and not a place (the old word for Bots and Projects).
+Home or one project: what the page shows at a time ([ADR 132](docs/adr/132-home-and-projects-are-spaces-of-one-view.md)). On the web page from 1001 px, Home is the list and the main panel ([ADR 283](docs/adr/283-a-wide-window-is-a-list-and-one-main-panel.md)); a project's space keeps its page, its Needs you, its keys and its chat column, and Android's wide window its keypad and one chat on the right. A wide window moves between them with the rail on the left. Not a page of the keypad, and not a place (the old word for Bots and Projects).
 _Avoid_: workspace, tab, place (for a space)
 
 **Standup**:

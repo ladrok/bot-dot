@@ -137,6 +137,7 @@ test('web: an Activity line is the bot\'s head and name, what it did, and the ti
   assert.equal(ctx.homeRunLine(run('r', 'mail', at(9, 0), { status: 'running' })), 'Working…');
   assert.equal(ctx.homeRunLine(run('e', 'mail', at(9, 0), { status: 'error' })), "Couldn't finish");
   assert.equal(ctx.homeRunLine(run('s', 'mail', at(9, 0), { status: 'interrupted' })), 'Stopped');
+  assert.equal(ctx.homeRunLine(run('t', 'mail', at(9, 0), { status: 'stopped', result: 'half an answer' })), 'Stopped', 'a run ended with Stop');
   assert.equal(ctx.homeRunLine(run('j', 'mail', at(9, 0), { result: '', jobName: 'Morning sweep' })), 'Morning sweep');
   assert.equal(ctx.homeRunLine(run('d', 'mail', at(9, 0), { result: '' })), 'Done');
   const bad = ctx.homeActivityHTML([run('x', 'mail', at(9, 0), { botName: '<img onerror=x>', result: '<b>hi</b>' })], NOON.getTime());

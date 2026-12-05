@@ -62,7 +62,7 @@ function homeToday(runs, now = Date.now()) {
 function homeRunLine(r) {
   if (r.status === 'running') return tr('Working…');
   if (r.status === 'error') return tr("Couldn't finish");
-  if (r.status === 'interrupted') return tr('Stopped');
+  if (r.status === 'interrupted' || r.status === 'stopped') return tr('Stopped');
   return (typeof ProjectUpdate === 'object' && ProjectUpdate.preview(r)) || plain(r.result) || r.jobName || tr('Done');
 }
 const homeRunHTML = (r) => `<li class="act">${runFigure(r)}<span class="act-what"><b>${esc(r.botName || botById(r.botId)?.name || '')}</b> ${esc(homeRunLine(r))}</span><time class="when" datetime="${esc(r.startedAt)}">${esc(shortTime(r.startedAt))}</time></li>`;

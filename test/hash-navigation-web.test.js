@@ -27,7 +27,7 @@ function page(view = 'chief', { routed = true, sub, built = true, panel = null, 
     document: { documentElement: { dataset: {} }, addEventListener: noop },
     showChat: (id) => { state.chatId = id; drawn.push(`chat/${id}`); },
     setPanel: (what) => { panels.push(what); if (what === 'close') state.panel = null; },
-    matchMedia: () => ({ matches: false }), requestAnimationFrame: noop,
+    matchMedia: () => ({ matches: false, addEventListener: noop }), requestAnimationFrame: noop,
     addEventListener: (type, fn) => { listeners[type] = fn; },
     // As app.js: the id goes with its view, and the address then says the view (writeHash).
     setView: (next, id) => {
@@ -36,7 +36,7 @@ function page(view = 'chief', { routed = true, sub, built = true, panel = null, 
       state.view = next;
       opened.push(id ? `${next}/${id}` : next);
     },
-    initSideGrip: noop, initChatGrip: noop, initSearch: noop, initQuote: noop, onKeypadKey: noop,
+    initSideGrip: noop, initChatGrip: noop, initSearch: noop, initQuote: noop, onListKey: noop, WIDE: '(min-width: 1001px)', isWide: () => false, renderContacts: noop,
   });
   // The page's own openChiefChat (chief.js) and openRun (runs.js), with what they draw.
   vm.runInContext(cut('// Open the Chief on this chat', '// The owner reads at the end'), ctx);

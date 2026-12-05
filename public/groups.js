@@ -86,14 +86,18 @@ function groupLine(g) {
   if (g.last && typeof g.last === 'object') return { who: memberName(g.last.botId, g.last.botName), prev: plain(g.last.text) || (g.last.status === 'success' ? tr('Done.') : tr("Couldn't finish")), cls: '', after: dots };
   return { who: '', prev: '', cls: '', after: dots };
 }
-function groupContactHTML(g) {
+function groupContactHTML(g, wide = false) {
   const line = groupLine(g);
   const place = g.pinned > 0 ? `data-pin="${g.pinned}"` : `data-group="${esc(g.category || '')}" data-place="${groupsIn(g.category || '').indexOf(g) + 1}"`;
+  // From 1001 px a group is a row of two lines like a bot: its name over its status (list.js, statusLine); below it, over its last message.
+  const body = wide
+    ? `<div class="grow"><div class="top"><span class="name">${esc(g.name)}</span></div>${statusLine(g)}</div>${line.after}`
+    : `<div class="grow"><div class="top"><span class="name">${esc(g.name)}</span><span class="time">${esc(shortTime(g.last?.at))}</span>${line.after}</div>
+        <div class="prev ${line.cls}">${line.who ? `<span class="who">${esc(line.who)}:</span> ` : ''}${esc(line.prev)}</div></div>`;
   return `
       <button class="contact ${state.view === 'group' && state.groupId === g.id ? 'active' : ''}" data-contact="group:${esc(g.id)}" data-kind="group" ${place} draggable="true" title="${esc(g.name)}">
         ${groupPicture(g)}
-        <div class="grow"><div class="top"><span class="name">${esc(g.name)}</span><span class="time">${esc(shortTime(g.last?.at))}</span>${line.after}</div>
-        <div class="prev ${line.cls}">${line.who ? `<span class="who">${esc(line.who)}:</span> ` : ''}${esc(line.prev)}</div></div>
+        ${body}
       </button>`;
 }
 

@@ -16,7 +16,7 @@ lib.Figure.use(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'lib', 'fig
 
 const BOT_COLORS = [['#1d9e75', 'Teal'], ['#378add', 'Blue'], ['#7f77dd', 'Purple'], ['#d4537e', 'Pink'], ['#e24b4a', 'Red'], ['#ef9f27', 'Amber'], ['#639922', 'Green'], ['#888780', 'Grey']];
 const botFigure = (color, st = 'idle', size = '', outfit = null) => `<div class="avatar head ${size}">${lib.Figure.svg(st, color, outfit)}</div>`;
-const src = [cut('const keyState = ', '// section: on a phone'), cut('// The six lines a bot', '\nasync function renderSetup')].join('\n');
+const src = [cut('const keyState = ', '// A key of a phone\'s home'), cut('// The six lines a bot', '\nasync function renderSetup')].join('\n');
 
 const card = () => {
   const ctx = vm.createContext({ ...words, esc, BOT_COLORS, botFigure, Keypad: lib.Keypad });

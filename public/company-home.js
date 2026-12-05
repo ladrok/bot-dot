@@ -254,7 +254,7 @@
   // ⋯ opens the team beside the board (its lead, its report). Which teams are unfolded is kept per project on this
   // device. The row or key whose chat is in the column is highlighted.
   const leadFirst = (t) => { const ids = t.bots.filter((id) => botById(id)); return ids.includes(t.lead) ? [t.lead, ...ids.filter((id) => id !== t.lead)] : ids; };
-  // The keys of a project's page in reading order: 1-9 open its teams' chats (list.js, onKeypadKey).
+  // The keys of a project's page in reading order: 1-9 open its teams' chats (list.js, onListKey).
   const keysOf = (c) => (c?.teams || []).filter((t) => leadFirst(t).length).map((t) => (state.groups || []).find((g) => g.team === t.id)).filter(Boolean);
   const UNFOLD = 'botdot.teamsOpen';
   const unfoldedAll = () => { try { return JSON.parse(localStorage.getItem(UNFOLD) || '{}') || {}; } catch { return {}; } };

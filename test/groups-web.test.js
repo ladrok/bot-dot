@@ -36,6 +36,7 @@ function page({ features = ['groups', 'unread'], bots = BOTS, groups = [DEV], re
   class EventSource { constructor(url) { this.url = url; this.closed = false; said.streams.push(this); } close() { this.closed = true; } }
   const doc = {};
   const stores = {};
+  let wideOn = false; // a window from 1001 px: the list draws the Board, the Chief and Needs you as rows (ADR 283)
   const lib = vm.createContext({ ...words });
   for (const f of ['mentions.js', 'unread.js', 'opening-line.js', 'panel.js', 'keypad.js']) vm.runInContext(read(f), lib);
   const ctx = vm.createContext({
@@ -62,6 +63,7 @@ function page({ features = ['groups', 'unread'], bots = BOTS, groups = [DEV], re
     document: { activeElement: null }, gaps: [], scrollToNew() {}, redrawChat: (thread, atEnd, draw) => { draw(); if (atEnd) thread.scrollTop = thread.scrollHeight; }, wireChoices() {}, markSearch() {}, setSendBusy() {}, openRun: (id) => said.opened.push(id),
     jumpTo: (row) => { state.jump = null; if (row) said.jumped.push(row.id); return !!row; },
     EventSource, requestAnimationFrame: (fn) => said.frames.push(fn), draftSource: (t) => t,
+    matchMedia: () => ({ matches: wideOn }),
   });
   said.modal = () => element();
   vm.runInContext(`${cut('const botById = ', 'const colorOf = ')}
@@ -89,7 +91,7 @@ function page({ features = ['groups', 'unread'], bots = BOTS, groups = [DEV], re
       drag: (id) => { dragId = id; }, chat: () => groupChat, open: (c) => { groupChat = c; }, replyDrafts, followGroups, followGroupDrafts });`, ctx);
   // A chat that is read, as loadGroupChat leaves it.
   const chat = (items = [], more = {}) => { const c = { id: state.groupId, items: new Map(), more: false, working: [], asks: null, limit: null, loaded: false, want: 50, asked: 0 }; ctx.takeGroupPage(c, { items, more: false, working: [], asks: null, limit: null, ...more }); ctx.open(c); return c; };
-  return { ctx, state, said, doc, chat, group: () => state.groups[0] };
+  return { ctx, state, said, doc, chat, group: () => state.groups[0], wide: (on = true) => { wideOn = on; } };
 }
 
 // ---------- old and new ----------
@@ -481,6 +483,26 @@ test("web: a group is one row in its category, after the category's bots; a pinn
   p.ctx.drawContacts();
   const pins = [...list.innerHTML.matchAll(/data-contact="([^"]*)"[^>]*data-pin="(\d+)"/g)].map((m) => `${m[1]}:${m[2]}`);
   assert.deepEqual(pins, ['group:g3:1', 'shopper:2']);
+});
+
+test('web: from 1001 px a group is a row of two lines, its name over its status, below it a row with its last message', () => {
+  const p = page();
+  const list = element();
+  p.doc['#contacts'] = list;
+  p.doc['#contact-search'] = { value: '' };
+  p.state.view = 'group';
+  p.state.groupId = 'g1';
+  p.wide();
+  p.ctx.drawContacts();
+  const rows = [...list.innerHTML.matchAll(/data-contact="([^"]*)"|data-nav="([^"]*)"/g)].map((m) => m[1] ?? `nav ${m[2]}`);
+  assert.deepEqual(rows.slice(0, 3), ['nav home', 'chief', 'nav needs'], 'the Board, the Chief and Needs you stand first');
+  const row = list.innerHTML.match(/<button class="contact active" data-contact="group:g1"[\s\S]*?<\/button>/)[0];
+  assert.match(row, /<div class="st"><span class="key-st /, 'its status line');
+  assert.doesNotMatch(row, /class="time"|class="prev/, 'no time and no preview');
+  p.wide(false);
+  p.ctx.drawContacts();
+  assert.match(list.innerHTML, /<button class="contact active" data-contact="group:g1"[\s\S]*?class="time"[\s\S]*?class="prev/, 'narrower: the time and the last message, as before');
+  assert.doesNotMatch(list.innerHTML, /data-nav=/);
 });
 
 test('web: the search box finds a group by its name, its category and its members, and a hit in a group opens the group', () => {

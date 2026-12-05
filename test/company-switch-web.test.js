@@ -7,7 +7,8 @@ const { read } = require('./web-page');
 test('web: Bots from the Projects screen or a chat docked on it opens the Chief', () => {
   const choose = read('company.js').match(/function choose\(p\) \{[\s\S]*?\n  \}/)[0];
   assert.match(choose, /const onProjects = state\.view === 'company' \|\| \(typeof Dock !== 'undefined' && Dock\.docked\(\)\);\n[\s\S]*place = p === 'company'/, 'asked before the place changes');
-  assert.match(choose, /else if \(onProjects\) \{ setView\('chief'\); showList\(\); renderContacts\(\); \}/);
+  assert.match(choose, /else if \(onProjects\) \{ setView\(homeView\(\)\); showList\(\); renderContacts\(\); \}/);
+  assert.match(read('company.js'), /const homeView = \(\) => \(isWide\(\) \? 'home' : 'chief'\);/, 'Home where the main panel has one, the Chief below it (ADR 283)');
 });
 
 test('Android: Home from a project, or a chat opened on it, goes back to the Chief (spaces, #840)', () => {

@@ -147,8 +147,8 @@ function listenFeed(es) {
   es.addEventListener('dashboard', (e) => {
     let d = {};
     try { d = JSON.parse(e.data); } catch { /* not ours */ }
-    if (d.tile && state.dash) { state.dash.tiles = state.dash.tiles.map((t) => (t.id === d.tile.id ? d.tile : t)); if (state.view === 'dashboard') renderDashboard(); }
-    else loadDash(state.view !== 'dashboard');
+    if (d.tile && state.dash) { state.dash.tiles = state.dash.tiles.map((t) => (t.id === d.tile.id ? d.tile : t)); if (state.view === 'dashboard') renderDashboard(); else if (state.view === 'home') renderHome(); }
+    else loadDash(!boardShown());
     if (typeof DocViewer !== 'undefined') DocViewer.tileChanged(d.tile?.id); // a page whose blocks read it (#395)
     if (typeof AnswerViews === 'object') AnswerViews.tileChanged(d.tile?.id); // an answer view bound to it, in the open chat (#1630)
   });

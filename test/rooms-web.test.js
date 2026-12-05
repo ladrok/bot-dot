@@ -60,11 +60,11 @@ function page({ answer = () => [200, { rooms: [ROOM], invites: [INVITE] }], myBo
 
 // ---------- where it is ----------
 
-test('web: the page loads rooms.js after boot.js, and has a Rooms view and a Rooms button on both keypads', () => {
+test('web: the page loads rooms.js after boot.js, and has a Rooms view and a Rooms button on a phone\'s home (the list has its row)', () => {
   const place = (s) => html.indexOf(`<script src="${s}">`);
   assert.ok(place('/rooms.js') > place('/boot.js') && place('/boot.js') > place('/feed.js'), 'not between feed.js and boot.js');
   assert.match(html, /<section id="view-rooms" class="view hidden"><\/section>/);
-  assert.match(html, /id="kp-rooms"/);
+  assert.doesNotMatch(html, /id="kp-rooms"/, 'the wide keypad is gone (ADR 283): the list holds the Rooms row');
   assert.match(html, /id="kp-phone-rooms"/);
   // The session says it: on or off, and whose session it is.
   assert.ok(settings.includes("if (typeof setRoomsOn === 'function') setRoomsOn(session?.rooms === true, session?.account, session?.roomLinks === true);"));
@@ -77,7 +77,7 @@ test('web: while rooms are off nothing of them is asked for or shown; on, the li
   const p = page();
   assert.equal(p.ctx.roomsRowHTML(), '');
   p.ctx.drawRoomsKeys();
-  assert.equal(p.els['#kp-rooms'].classList.contains('hidden'), true);
+  assert.equal(p.els['#kp-phone-rooms'].classList.contains('hidden'), true);
   assert.deepEqual(p.said.calls, []);
   assert.equal(p.said.streams.length, 0);
 
@@ -89,7 +89,7 @@ test('web: while rooms are off nothing of them is asked for or shown; on, the li
   assert.match(p.ctx.roomsRowHTML(), /data-contact="rooms"/);
   assert.match(p.ctx.roomsRowHTML(), /1 invite/, 'the invite waiting is on the Rooms place');
   p.ctx.drawRoomsKeys();
-  assert.equal(p.els['#kp-rooms'].classList.contains('hidden'), false);
+  assert.equal(p.els['#kp-phone-rooms'].classList.contains('hidden'), false);
   assert.match(p.els['#kp-phone-rooms'].innerHTML, /Rooms/);
 
   // Turned off: the stream closes, everything goes, and an open room view goes to the Chief.

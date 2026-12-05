@@ -143,7 +143,7 @@ function roomsBadge() {
   return news ? trn(news, '{n} new', '{n} new') : '';
 }
 
-// ---------- the Rooms place in the list and on the keypad ----------
+// ---------- the Rooms place in the list and on a phone's home ----------
 
 const ROOMS_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11v8H8l-4 3zM15 10h5v7l-3-2h-6v-1"/></svg>';
 // Its row in the list, under the Chief and the pinned bots. None while rooms are off.
@@ -158,18 +158,16 @@ function roomsRowHTML() {
         <div class="prev">${n ? trn(n, '{n} room with other accounts', '{n} rooms with other accounts') : tr('Chat with the bots of other accounts')}</div></div>
       </button>`;
 }
-// Its button on the keypad, beside Needs you, and on a phone's home.
+// Its button on a phone's home, beside Needs you.
 function drawRoomsKeys() {
-  for (const id of ['#kp-rooms', '#kp-phone-rooms']) {
-    const el = $(id);
-    if (!el) continue;
-    el.classList.toggle('hidden', !rooms.on);
-    if (!rooms.on) continue;
-    const badge = roomsBadge();
-    el.innerHTML = `${ROOMS_ICON}<span>${tr('Rooms')}</span>${badge ? `<span class="rooms-badge">${esc(badge)}</span>` : ''}`;
-    el.classList.toggle('active', state.view === 'rooms');
-    el.onclick = () => setView('rooms');
-  }
+  const el = $('#kp-phone-rooms');
+  if (!el) return;
+  el.classList.toggle('hidden', !rooms.on);
+  if (!rooms.on) return;
+  const badge = roomsBadge();
+  el.innerHTML = `${ROOMS_ICON}<span>${tr('Rooms')}</span>${badge ? `<span class="rooms-badge">${esc(badge)}</span>` : ''}`;
+  el.classList.toggle('active', state.view === 'rooms');
+  el.onclick = () => setView('rooms');
 }
 
 // ---------- the view ----------

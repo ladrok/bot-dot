@@ -1,0 +1,34 @@
+# ADR-283: A wide window is a list and one main panel
+
+- **Status:** Proposed (the owner accepts it on merge)
+- **Owning task:** [#1856](https://github.com/ladrok/bot-dot/issues/1856), of the spec [#1853](https://github.com/ladrok/bot-dot/issues/1853)
+- **Builds on:** [ADR 132](132-home-and-projects-are-spaces-of-one-view.md) (the rail and the spaces stand), [ADR 005](005-read-positions-on-the-server.md) (one open chat: untouched)
+- **Amends:** [ADR 029](029-a-wide-window-opens-on-the-keypad-with-one-chat-on-the-right.md): on the web page the keypad is gone from 1001 px; the list and the main panel replace it. Its pure rules (`Keypad.pages`, `Keypad.digits`, `Keypad.status`) stand
+
+## Context
+
+ADR 029 made the keypad a wide window's home: the Board's values and Needs you above keys in rows of three, one chat column on the right. The owner's soft-shell mockup (`design/soft-shell-mockup.html`, spec #1853) draws a different wide window: a list on the left, and one main panel that is Home, or the chat that is open. #1854 and #1855 gave the page its tokens and its frame; this is the structure inside the frame.
+
+Two facts constrain it, as in ADR 029: one chat is open at a time (ADR 005), and the order of the list is the owner's, one rule for every view (`Keypad.pages`).
+
+## Decision
+
+- **From 1001 px the web page is a list and one main panel.** The list is the one the page already draws below that width, in the mockup's rows: Board, the Chief of Staff and Needs you (with its count) stand first; then the bots, and the groups among them, in `Keypad.pages` order, each a head, a name and its `Keypad.status` line, with the unread dots after the name. Folding, search, drag and the glide of a row are the narrow list's, written once.
+- **The main panel is Home, or the open chat with its settings panel.** The Board row opens Home and so does the page's start; a bot, a group or the Chief opens its chat as before (`setView`, ADR 005). Esc opens the Chief, 1–9 open a key (`Keypad.digits`), Ctrl+K searches.
+- **Home** is the Board's tiles as large values, each with an "Open <bot>" button under it that opens the bot that keeps the tile (the Chief where it has none), then a "Today" heading and a row of tabs. The first tab is Needs you, with its count: its cards are the Needs you page's, answered with the same calls (`drawNeedCards`, shared by both). The tabs are a list, so another tab (Activity, #1857) is one entry more. The Board's own page stays, reached by "All tiles"; the Board's tiles on Home are the ones chosen for it (#447).
+- **Below 1001 px there is no Home and nothing else changes:** the same structure (the list, a phone's home, the chat), in the soft shell's look. The Board row of the narrow list still opens the Board's page.
+- **A project keeps its page and chat.** A project's space (ADR 132, ADRs 235 and 236) is its own page with the project's chat column; only its look is the shell's.
+- **The chat column's width handle goes.** The chat is the main panel and takes what the list leaves; the owner sizes the list (`--side-w`), as on narrower windows. A project's chat column keeps its handle.
+- **No server, API or Android change.** The keypad's markup, styles and scripts (the Board strip, the key grid, the chat handle) are removed from the web page; the phone's home keeps its keys.
+
+## Alternatives
+
+- **A Groups section apart from the bots.** The mockup has one; refused: the list's order and the digits would then differ from `Keypad.pages`, which puts a category's bots and groups together. Groups stand where the pages put them.
+- **Keep the keypad and draw Home beside it.** Refused: two ways to open a bot at one width, and the keypad's grid cannot hold a head, a name and a status line in the list's width.
+- **Home on every width.** Refused for now: a phone and a narrow window already have the Board's page and the phone's home; the issue asks for Home from 1001 px.
+
+## Consequences
+
+- The wide window shows a list again; its width handle now exists from 1001 px too.
+- ADR 029's "A wide window shows no list", the keypad's pages as keys and the Board strip above them no longer hold on the web page; Android and the Mac keep ADR 029's keypad until their own tickets.
+- The Needs you banner stays hidden from 1001 px: the list's Needs you row and Home's tab say what waits.

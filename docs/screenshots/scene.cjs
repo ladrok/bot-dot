@@ -1,5 +1,5 @@
 // README screenshots of botdot's web page, from a staged demo scene.
-// Run from the repository's root: [SCHEME=light|dark] node docs/screenshots/scene.cjs <raw dir>, then node docs/screenshots/frame.cjs <raw dir> docs/screenshots
+// Run from the repository's root: [SCHEME=light|dark|both] node docs/screenshots/scene.cjs <raw dir>, then node docs/screenshots/frame.cjs <raw dir> docs/screenshots
 // A real botdot server with the tests' stand-in Claude (test/fixtures/fake-claude.js) and scratch data. Only the data
 // is staged; every pixel is the app's own code. Server and browser clock: Europe/Brussels.
 process.env.TZ = 'Europe/Brussels';
@@ -10,11 +10,12 @@ const { chromium } = require(require.resolve('playwright', { paths: [ROOT, proce
 const { startServer, makeBot, self, waitFor, writeData } = require(path.join(ROOT, 'test', 'helpers'));
 const { shortName } = require(path.join(ROOT, 'public', 'mentions.js'));
 
-const OUT = path.resolve(process.argv[2] || '.');
-fs.mkdirSync(OUT, { recursive: true });
+const BASE_OUT = path.resolve(process.argv[2] || '.');
+fs.mkdirSync(BASE_OUT, { recursive: true });
 const ENV = { TZ: 'Europe/Brussels' };
-// The system's scheme the browser reports (#1854): SCHEME=light or SCHEME=dark (the default); the README's screenshots are dark.
-const SCHEME = process.env.SCHEME === 'light' ? 'light' : 'dark';
+// The system's scheme the browser reports (#1854): SCHEME=light or SCHEME=dark (the default; the README's screenshots are
+// dark), or SCHEME=both: every picture in both schemes, the dark ones in <raw dir>/dark and the light in <raw dir>/light.
+const SCHEMES = process.env.SCHEME === 'both' ? ['dark', 'light'] : [process.env.SCHEME === 'light' ? 'light' : 'dark'];
 const only = process.env.ONLY ? process.env.ONLY.split(',') : null;
 const want = (name) => !only || only.includes(name);
 
@@ -206,6 +207,9 @@ const PAGE = [
     // ---- the pictures ----
     browser = await chromium.launch();
     const errors = [];
+    for (const SCHEME of SCHEMES) {
+    const OUT = SCHEMES.length > 1 ? path.join(BASE_OUT, SCHEME) : BASE_OUT;
+    fs.mkdirSync(OUT, { recursive: true });
     const wide = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: SCHEME, timezoneId: 'Europe/Brussels', locale: 'en-GB' });
     const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, colorScheme: SCHEME, timezoneId: 'Europe/Brussels', locale: 'en-GB' });
     const open = async (ctx, hash) => {
@@ -219,7 +223,10 @@ const PAGE = [
     };
     const shot = async (p, name) => { await p.waitForTimeout(800); await p.screenshot({ path: path.join(OUT, name) }); console.log('wrote', name); };
 
-    if (want('web-home.png')) { const p = await open(wide, `#bot/${news.id}`); await shot(p, 'web-home.png'); await p.close(); }
+    // Home, the main panel's first page: the Board's tiles as large values, Today with Needs you (ADR 283).
+    if (want('web-home.png')) { const p = await open(wide, '#home'); await p.waitForSelector('#view-home .home-tiles .home-card'); await p.waitForSelector('#home-panel .need-card'); await shot(p, 'web-home.png'); await p.close(); }
+    // A bot's chat in the main panel, with its list beside it.
+    if (want('web-bot.png')) { const p = await open(wide, `#bot/${news.id}`); await shot(p, 'web-bot.png'); await p.close(); }
     if (want('web-board.png')) { const p = await open(wide, '#dashboard'); await p.waitForSelector('#view-dashboard .dash-grid'); await shot(p, 'web-board.png'); await p.close(); }
     if (want('web-page.png')) {
       const tall = await browser.newContext({ viewport: { width: 1440, height: 1250 }, deviceScaleFactor: 2, colorScheme: SCHEME, timezoneId: 'Europe/Brussels', locale: 'en-GB' });
@@ -250,6 +257,7 @@ const PAGE = [
     if (want('phone-chat.png')) { const p = await open(phone, `#bot/${news.id}`); await p.evaluate(() => { const t = document.querySelector('#bot-thread'); for (let el = t; el; el = el.parentElement) if (el.scrollHeight > el.clientHeight + 4 && getComputedStyle(el).overflowY !== 'visible') { el.scrollTop = 0; break; } }); await shot(p, 'phone-chat.png'); await p.close(); }
     if (want('phone-board.png')) { const p = await open(phone, '#dashboard'); await p.waitForSelector('#view-dashboard .dash-grid'); await shot(p, 'phone-board.png'); await p.close(); }
     if (want('phone-needs-you.png')) { const p = await open(phone, '#needs'); await shot(p, 'phone-needs-you.png'); await p.close(); }
+    }
     if (errors.length) console.log('browser errors:\n' + errors.join('\n'));
   } finally {
     await browser?.close();

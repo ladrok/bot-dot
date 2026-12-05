@@ -204,6 +204,7 @@
   "Remove from Board": "Retirer du Tableau",
   "Sent to {name}": "Envoyé à {name}",
   "Tiles on home": "Tuiles de l'accueil",
+  "All tiles": "Toutes les tuiles",
   "Remove “{title}” from your Board?": "Retirer « {title} » de ton Tableau ?",
   "Remove “{title}”?": "Supprimer « {title} » ?",
   "It holds {n} tiles.": {

@@ -48,6 +48,8 @@ new ResizeObserver(() => fitStrip()).observe($('#contacts')); // a wider or narr
 
 let dashLoading = null;
 const gotDash = (d) => { state.dash = d; renderContacts(); showNeeds(); drawHomePick(); if (state.view === 'dashboard') renderDashboard(); };
+// The Board is on screen: its own page, or Home's tiles (home.js).
+const boardShown = () => state.view === 'dashboard' || state.view === 'home';
 function loadDash(quiet = false) {
   if (dashLoading) return dashLoading;
   dashLoading = api(quiet ? '/dashboard?quiet' : '/dashboard/refresh', quiet ? {} : { method: 'POST' }).then(gotDash)
@@ -76,10 +78,10 @@ let dashTicks = 0;
 setInterval(() => {
   if (document.hidden) return;
   dashTicks += 1;
-  if (state.view === 'dashboard') loadDash();
+  if (boardShown()) loadDash();
   else if (dashTicks % 4 === 0) loadDash(true);
 }, 15_000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) loadDash(state.view !== 'dashboard'); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) loadDash(!boardShown()); });
 
 const LEVEL = { ok: 'var(--ok)', warn: 'var(--warn)', bad: 'var(--err)' };
 const TINT = { ...LEVEL, faint: 'var(--faint)', muted: 'var(--muted)', text: 'var(--text)' };

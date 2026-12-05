@@ -204,6 +204,7 @@
   "Remove from Board": "Quitar del Tablero",
   "Sent to {name}": "Enviado a {name}",
   "Tiles on home": "Mosaicos en el inicio",
+  "All tiles": "Todos los mosaicos",
   "Remove “{title}” from your Board?": "¿Quitar «{title}» de tu Tablero?",
   "Remove “{title}”?": "¿Quitar «{title}»?",
   "It holds {n} tiles.": {

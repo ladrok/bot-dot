@@ -194,7 +194,7 @@ const note = (fields) => ({ id: 't1', kind: 'note', title: 'Shopping', parent: n
 test('web: the list shows no strip before the Board has loaded, and none while searching', () => {
   assert.equal(strip(undefined), '');
   assert.equal(strip(null), '');
-  assert.ok(app.includes('if (!q) items.push(dashStrip());'), 'drawContacts leaves it out while the search box has text');
+  assert.ok(app.includes('if (!q) lead.push(dashStrip());'), 'drawContacts leaves it out while the search box has text');
 });
 
 test('web: with no tile to show, the strip reads "Board · Nothing on it yet" and opens the Board', () => {
@@ -319,7 +319,7 @@ test('web: the Board is looked at again on its own, so a tile\'s "5 minutes ago"
   let tick = null, onVisible = null;
   const document = { hidden: false, addEventListener: (type, fn) => { if (type === 'visibilitychange') onVisible = fn; } };
   const page = vm.createContext({
-    state: { view: 'chief' }, document, loadDash: (quiet = false) => calls.push(quiet),
+    state: { view: 'chief' }, document, boardShown: () => page.state.view === 'dashboard' || page.state.view === 'home', loadDash: (quiet = false) => calls.push(quiet),
     setInterval: (fn, ms) => { assert.equal(ms, 15_000); tick = fn; },
   });
   vm.runInContext(cut("// While it's on screen, the stale tiles are read again", 'const LEVEL = {'), page);

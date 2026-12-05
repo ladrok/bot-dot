@@ -1496,7 +1496,7 @@ function renderStatus() {
   if (!state.status?.claudeBin) toast(tr('Claude Code CLI not found. Bots cannot run.'), true);
 }
 
-// Views: chief | bot (with state.botId) | group (with state.groupId, groups.js) | rooms (with state.roomId, rooms.js) | runs | skills | vault | storage | settings | setup | connectors | dashboard | needs.
+// Views: chief | bot (with state.botId) | group (with state.groupId, groups.js) | rooms (with state.roomId, rooms.js) | home (from 1001 px, home.js) | runs | skills | vault | storage | settings | setup | connectors | dashboard | needs.
 // A bot's settings, its jobs and the Chief's settings are no views: they are drawn in the panel beside
 // the chat (panel.js). setView still takes their names, botsettings, botjobs and chiefsettings, and the
 // address keeps them. A group's panel is groupsettings.
@@ -1509,6 +1509,7 @@ const panelPage = () => Panel.page(state.view, state.panel);
 let covered = false; // the panel is over the chat, as last seen
 let placedChat = null; // the chat show() last put on screen ('group:<id>', chatInView), null for any other view
 function setView(v, sub) {
+  if (v === 'home' && !isWide()) v = 'dashboard'; // Home is the main panel's page beside the list; narrower, the Board's own page is its place
   if (BOT_NAMES.includes(v) && sub) state.botId = sub;
   if (GROUP_NAMES.includes(v) && sub) state.groupId = sub;
   if (v === 'rooms') state.roomId = sub || null; // a room, or the list of rooms (rooms.js)
@@ -1582,9 +1583,9 @@ function show({ view: v, panel, via }, fresh = false) {
   if (changed && v === 'connectors') delete $('#view-connectors').dataset.ready; // fresh data each visit
   if (changed && v === 'vault') delete $('#view-vault').dataset.ready;
   if (changed && v === 'storage' && typeof StoragePage !== 'undefined') queueMicrotask(() => StoragePage.open()); // fresh each visit (storage.js)
-  if (changed && v === 'dashboard') loadDash();
+  if (changed && (v === 'dashboard' || v === 'home')) loadDash();
   if (changed && v === 'setup') { delete $('#view-setup').dataset.ready; state.setup = null; }
-  if (changed) { needsDone.clear(); needsOpen.clear(); delete $('#view-needs').dataset.sig; stayOnNeeds(); }
+  if (changed) { needsDone.clear(); needsOpen.clear(); $$('#view-needs, #home-panel').forEach((el) => { el.dataset.sig = ''; }); stayOnNeeds(); }
   if (changed && v === 'group') loadGroupChat(state.groupId); // what was said there while another view was open
   if (changed && from === 'dashboard') Motion.leave($('#view-dashboard'), 'm-board-out'); // towards its key
   $$('.view').forEach((el) => el.classList.toggle('hidden', el.id !== `view-${v}`));

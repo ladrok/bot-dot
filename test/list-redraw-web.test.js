@@ -1,4 +1,4 @@
-// The list, the keypad and a phone's home draw nothing that did not change (#1065): a working line that changes every
+// The list and a phone's home draw nothing that did not change (#1065): a working line that changes every
 // second elsewhere leaves their rows and keys as they are, so a press on one is not lost. The page's own code, cut out
 // of public/list.js, against stand-in elements that count what is drawn into them.
 const { test } = require('node:test');
@@ -12,21 +12,20 @@ const box = () => {
   return el;
 };
 
-test('web: the same HTML is not drawn again into the list, the keypad or a phone\'s home (#1065)', () => {
+test('web: the same HTML is not drawn again into the list or a phone\'s home (#1065)', () => {
   const ctx = vm.createContext({});
-  vm.runInContext(`${cut('const drawnKey = ', '// Where the window is wide enough')} this.drawHTML = drawHTML;`, ctx);
+  vm.runInContext(`${cut('const drawnKey = ', '// The Chief\'s row (Esc)')} this.drawHTML = drawHTML;`, ctx);
   const el = box();
   assert.equal(ctx.drawHTML(el, '<b>a</b>'), true);
   assert.equal(ctx.drawHTML(el, '<b>a</b>'), false, 'the same again draws nothing');
   assert.equal(ctx.drawHTML(el, '<b>b</b>'), true);
   assert.equal(el.draws, 2);
   assert.equal(ctx.drawHTML(null, 'x'), false, 'no element, nothing drawn');
-  // Every place of the list, the keypad and a phone's home goes through it.
-  const list = cut('function drawContacts(', '// ---------- the keypad');
+  // Every place of the list and a phone's home goes through it.
+  const list = cut('function drawContacts(', '// ---------- the pages of rows and keys');
   assert.match(list, /if \(!drew\) return false; \/\/ the rows as they stand, wired already\n  before\(\);\n  drawHTML\(\$\('#contacts'\), html\);/);
-  const keypad = cut('// ---------- the keypad', '// Drag a key (#499)');
-  assert.doesNotMatch(keypad.replace('  el.innerHTML = html;', ''), /\.innerHTML =/, 'the keypad and a phone\'s home draw only through drawHTML');
-  assert.match(keypad, /drawHTML\(keys, /);
+  const keypad = cut('// ---------- the pages of rows and keys', '// Digits, Esc and Ctrl+K');
+  assert.doesNotMatch(keypad.replaceAll('  el.innerHTML = html;', ''), /\.innerHTML =/, 'a phone\'s home draws only through drawHTML');
   assert.match(keypad, /drawHTML\(sections, /);
   assert.match(keypad, /drawHTML\(chief, /);
   assert.match(keypad, /if \(!drawHTML\(el, boardLine\(\)\)\) return;/);
@@ -45,7 +44,7 @@ test('web: a list that stayed as it was is not measured for its glide (#1065)', 
 
 test('web: a head\'s clock phase alone is no change (#1065)', () => {
   const ctx = vm.createContext({});
-  vm.runInContext(`${cut('const drawnKey = ', '// Where the window is wide enough')} this.drawHTML = drawHTML;`, ctx);
+  vm.runInContext(`${cut('const drawnKey = ', '// The Chief\'s row (Esc)')} this.drawHTML = drawHTML;`, ctx);
   const el = box();
   ctx.drawHTML(el, '<svg style="--c:#d85a30;--ph:-2.62s"></svg>');
   assert.equal(ctx.drawHTML(el, '<svg style="--c:#d85a30;--ph:-2.73s"></svg>'), false, 'the head that stands moves on by itself');

@@ -145,7 +145,7 @@ test('web: a browser that keeps nothing (private mode) still resizes', () => {
   assert.equal(width(), null);
 });
 
-test('web: the handle is a separator the keyboard reaches, between the list and the chat', () => {
+test('web: the handle is a separator the keyboard reaches, between the list and the main panel', () => {
   const grip = html.match(/<div class="side-grip"[^>]*>/);
   assert.ok(grip, 'index.html has the handle');
   assert.match(grip[0], /id="side-grip"/);
@@ -162,8 +162,10 @@ const cssAt = (wide, side = 300) => rulesAt(css, wide, side);
 const GRIP = [{ tag: 'div', classes: ['app'], index: 1 }, { tag: 'div', classes: ['side-grip'], index: 2 }];
 const SIDE = [{ tag: 'div', classes: ['app'], index: 1 }, { tag: 'aside', classes: ['sidebar'], index: 1 }];
 
-test('web: the handle is there only while the list has its full layout (a window from 761 to 1000)', () => {
-  assert.equal(winner(cssAt(1400), GRIP, 'display').value, 'none', 'wider, the keypad has no handle');
+test('web: the handle is there while the list has its full layout (a window from 761 up; ADR 283)', () => {
+  assert.notEqual(winner(cssAt(1400), GRIP, 'display').value, 'none', 'from 1001 the list stands beside the main panel, with the handle');
+  assert.equal(winner(cssAt(1400), SIDE, 'width').value, 'var(--side-w, 320px)', 'the list is 320 until the owner drags it');
+  assert.equal(winner(cssAt(1400), SIDE, 'max-width').value, 'calc(100vw - 560px)', 'the main panel keeps 560');
   for (const wide of [761, 1000]) {
     assert.notEqual(winner(cssAt(wide), GRIP, 'display').value, 'none', `${wide}`);
     assert.match(winner(cssAt(wide), SIDE, 'width').value, /^var\(--side-w, (300|260)px\)$/, `${wide}`);

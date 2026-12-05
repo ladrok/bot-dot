@@ -43,12 +43,8 @@
       </div>
       <!-- Bots or Company (company.js, #669): the company's own place, from a server with `company`. -->
       <nav class="company-side" id="company-side" aria-label="Projects" data-t-aria-label></nav>
-      <!-- A wide window's home in place of the list (list.js, drawKeypad; ADR 029): the Board's values and Needs you,
-           then the Chief and the pinned keys, then every category (#508, #635). The stylesheet shows one or the other. -->
-      <div class="keypad" id="keypad">
-        <div class="kp-head"><div class="kp-board" id="kp-board"></div><div class="kp-needs hidden" id="kp-needs" role="group" aria-label="Needs you" data-t-aria-label></div><button type="button" class="kp-rooms hidden" id="kp-rooms"></button></div>
-        <div class="kp-keys" id="kp-keys"></div>
-      </div>
+      <!-- The list (list.js, drawContacts): from 1001 px the Board, the Chief and Needs you, then the bots and groups, beside
+           the main panel (ADR 283). -->
       <div class="contacts" id="contacts"></div>
       <!-- A phone's home in place of the list (list.js, drawKeypadSections; #498): the Board's values, Needs you, the
            keys and the Chief's field. The stylesheet shows it below the list's phone width. -->
@@ -60,13 +56,13 @@
     </aside>
     <!-- The list's right edge: dragged to make the list wider or narrower (list.js, initSideGrip). -->
     <div class="side-grip" id="side-grip" role="separator" aria-orientation="vertical" aria-label="Width of the list" data-t-aria-label aria-valuemin="72" aria-valuemax="480" tabindex="0"></div>
-    <!-- Beside the keypad, the chat's left edge: dragged to make the chat wider or narrower (list.js, initChatGrip). -->
-    <div class="chat-grip" id="chat-grip" role="separator" aria-orientation="vertical" aria-label="Width of the chat" data-t-aria-label aria-valuemin="400" aria-valuemax="900" tabindex="0"></div>
 
     <main class="main">
       <div id="needs-banner" class="login-banner hidden"></div>
-      <!-- In a project, the chat column's left edge: the same width as the chat beside the keypad (list.js, initChatGrip). -->
-      <div class="chat-grip" id="proj-chat-grip" role="separator" aria-orientation="vertical" aria-label="Width of the chat" data-t-aria-label aria-valuemin="400" aria-valuemax="900" tabindex="0"></div>
+      <!-- In a project, the chat column's left edge: dragged to make the chat wider or narrower (list.js, initChatGrip). -->
+      <div id="proj-chat-grip" role="separator" aria-orientation="vertical" aria-label="Width of the chat" data-t-aria-label aria-valuemin="400" aria-valuemax="900" tabindex="0"></div>
+      <!-- Home, from 1001 px: the Board's tiles, then Today with Needs you (home.js, ADR 283). -->
+      <section id="view-home" class="view page home hidden"></section>
       <section id="view-dashboard" class="view page hidden"></section>
       <!-- The chat and, right of it, the panel with that chat's settings (panel.js). -->
       <div class="chat-row" id="chat-row">
@@ -158,6 +154,7 @@
   <script src="/project-update.js"></script>
   <script src="/version-update.js"></script>
   <script src="/board.js"></script>
+  <script src="/home.js"></script>
   <script src="/login-requests.js"></script>
   <script src="/to-latest.js"></script>
   <script src="/replies.js"></script>

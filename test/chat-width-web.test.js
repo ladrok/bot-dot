@@ -1,7 +1,7 @@
-// The chat's width beside the keypad on the web page (#28): the part of public/app.js that keeps it, cut out and
-// run against stand-in elements and a stand-in localStorage: the limits, the drag, the arrow keys, the
-// double-click and what is remembered. And the stylesheet: the handle is there only beside the keypad (a window
-// wider than 1000), and the keypad keeps its room.
+// The width of a project's chat column on the web page (#28, #833): the part of public/list.js that keeps it, cut out
+// and run against stand-in elements and a stand-in localStorage: the limits, the drag, the arrow keys, the
+// double-click and what is remembered. The main panel beside the list has no width of its own any more (ADR 283): it takes
+// what the list leaves, and the handle is the project's alone.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('vm');
@@ -13,7 +13,7 @@ const css = read('style.css');
 const html = read('index.html');
 
 // The page with what the browser kept from last time. The chat column's right edge is the window's, at 1400;
-// `most`: the widest the stylesheet lets the chat be in this window (its max-width).
+// `most`: the widest the stylesheet lets the chat be in this window.
 function page({ most = Infinity, kept = {}, storage = true } = {}) {
   const store = new Map(Object.entries(kept));
   const vars = new Map();
@@ -21,11 +21,11 @@ function page({ most = Infinity, kept = {}, storage = true } = {}) {
   const attrs = new Map();
   const captured = [];
   const grip = element({}, { setAttribute: (k, v) => attrs.set(k, String(v)), setPointerCapture: (id) => captured.push(id) });
-  const main = element({}, { getBoundingClientRect: () => {
+  const column = element({}, { getBoundingClientRect: () => {
     const width = Math.min(most, Number.parseFloat(vars.get('--chat-w') || '480'));
     return { left: 1400 - width, right: 1400, width };
   } });
-  const doc = element({ '#app': app, '#chat-grip': grip, '.main': main });
+  const doc = element({ '#app': app, '#proj-chat-grip': grip, '#chat-row': column });
   const localStorage = storage
     ? { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) }
     : { getItem() { throw new Error('private mode'); }, setItem() { throw new Error('private mode'); }, removeItem() { throw new Error('private mode'); } };
@@ -37,7 +37,7 @@ function page({ most = Infinity, kept = {}, storage = true } = {}) {
   return { ctx, win, fire, grip, captured, width: () => vars.get('--chat-w') ?? null, side: () => vars.get('--side-w') ?? null, kept: () => store.get('botdot.chat.width') ?? null, value: () => attrs.get('aria-valuenow') };
 }
 
-test('web: the chat beside the keypad is never narrower than 400 or wider than 900', () => {
+test('web: a project\'s chat column is never narrower than 400 or wider than 900', () => {
   const { ctx } = page();
   assert.equal(ctx.chatWidth(120), 400);
   assert.equal(ctx.chatWidth(612.6), 613);
@@ -79,7 +79,7 @@ test('web: a click on the divider that drags nowhere keeps nothing', () => {
   narrow.fire('pointerdown', { button: 0, clientX: 959 });
   narrow.fire('pointerup', { clientX: 959 });
   assert.equal(narrow.kept(), '800', 'a narrow window showing 441 does not become what is kept');
-  assert.equal(narrow.width(), '800px', 'the stylesheet, not this number, keeps the keypad its room');
+  assert.equal(narrow.width(), '800px', 'the stylesheet, not this number, keeps the board its room');
   assert.equal(narrow.value(), '441', 'the handle says the width the chat has');
 });
 
@@ -136,33 +136,26 @@ test('web: a browser that keeps nothing (private mode) still resizes the chat', 
   assert.equal(width(), null);
 });
 
-test('web: the divider is a separator the keyboard reaches, between the keypad and the chat', () => {
-  const grip = html.match(/<div class="chat-grip"[^>]*>/);
+test('web: the divider is a separator the keyboard reaches, between a project\'s board and its chat', () => {
+  const grip = html.match(/<div id="proj-chat-grip"[^>]*>/);
   assert.ok(grip, 'index.html has the handle');
-  assert.match(grip[0], /id="chat-grip"/);
+  assert.doesNotMatch(html, /id="chat-grip"/, 'the main panel beside the list has no handle (ADR 283)');
   assert.match(grip[0], /role="separator"/);
   assert.match(grip[0], /aria-orientation="vertical"/);
   assert.match(grip[0], /aria-label="Width of the chat"/);
   assert.match(grip[0], /tabindex="0"/);
   assert.match(grip[0], /aria-valuemin="400"/);
   assert.match(grip[0], /aria-valuemax="900"/);
-  assert.match(html, /<\/aside>[\s\S]*<div class="side-grip"[^>]*><\/div>\s*(<!--[^>]*-->\s*)?<div class="chat-grip"[^>]*><\/div>\s*<main class="main">/);
   assert.match(webSource(), /^initSideGrip\(\);\ninitChatGrip\(\);$/m);
 });
 
 const APP = { tag: 'div', classes: ['app'], index: 1 };
-const GRIP = [APP, { tag: 'div', classes: ['chat-grip'], index: 3 }];
 const MAIN = [APP, { tag: 'main', classes: ['main'], index: 4 }];
-const shown = (wide) => winner(rulesAt(css, wide), GRIP, 'display')?.value !== 'none';
 
-test('web: the divider is there only beside the keypad (a window wider than 1000)', () => {
-  for (const wide of [1001, 1280, 1920]) assert.equal(shown(wide), true, `${wide}`);
-  for (const wide of [1000, 900, 760, 400]) assert.equal(shown(wide), false, `${wide}: the list has its own handle, or none`);
-});
-
-test('web: beside the keypad the chat is the owner\'s width, the stylesheet\'s until then, and the keypad keeps 560', () => {
-  const rules = rulesAt(css, 1280);
-  assert.equal(winner(rules, MAIN, 'width').value, 'var(--chat-w, clamp(400px, 38vw, 560px))');
-  assert.equal(winner(rules, MAIN, 'max-width').value, 'calc(100vw - 560px)');
-  assert.equal(winner(rulesAt(css, 900), MAIN, 'max-width'), null, 'in a narrower window the chat takes what the list leaves');
+test('web: the main panel has no width of its own: it takes what the list leaves, beside the list', () => {
+  for (const wide of [1001, 1280, 1920, 900]) {
+    const rules = rulesAt(css, wide);
+    assert.equal(winner(rules, MAIN, 'width'), null, `${wide}: no width`);
+    assert.equal(winner(rules, MAIN, 'max-width'), null, `${wide}: no cap`);
+  }
 });

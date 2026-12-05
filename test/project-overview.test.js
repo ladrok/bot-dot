@@ -163,3 +163,26 @@ test('a goal whose source failed is a blocker, and the board and the update coun
   assert.equal(snapshot.blockers.length, u.blockers.length, 'one reading, one count');
   assert.match(require('../lib/project-board-note').boardNote(c, { snapshot }), /Blockers tile:[^\n]*\n- Sign-ups \(failed, [^)]*\): Analytics connection failed/);
 });
+
+test('failing jobs never push a failed goal source or a question out, and the update counts what the board lists', () => {
+  const { overview } = require('../lib/project-overview');
+  const { card } = require('../lib/project-updates');
+  const { clean } = require('../lib/company');
+  const c = clean({ id: 'p', name: 'Garden', phase: 'running', startedAt: '2026-11-12T00:00:00Z', bots: ['b'], objectives: [{ id: 'users', name: 'Sign-ups', current: 12, target: 50, source: { app: 'stripe', what: 'Active accounts', failed: 'Analytics connection failed', triedAt: '2026-11-13T05:00:00Z' } }] });
+  const runs = Array.from({ length: 25 }, (_, i) => ({ id: `f${i}`, botId: 'b', jobId: `j${i}`, status: 'error', error: 'Broke', endedAt: `2026-11-13T03:${String(i).padStart(2, '0')}:00Z` }));
+  const snapshot = overview(c, { bots: [{ id: 'b', name: 'Writer' }], runs, asks: new Map([['b', { text: 'Which headline?', runId: 'q', at: '2026-11-13T12:00:00Z' }]]), now: '2026-11-13T13:00:00Z' });
+  const failed = snapshot.blockers.filter((x) => x.state === 'failed');
+  assert.equal(failed.length, 20, 'the failed rows are cut to the update\'s own cap');
+  assert.ok(failed.some((x) => x.id === 'goal:users'), 'the failed source survives 25 failing jobs');
+  assert.deepEqual(snapshot.blockers.filter((x) => x.state === 'asks').map((x) => x.text), ['Which headline?']);
+  const u = card(c, snapshot, { language: 'en' });
+  assert.equal(u.blockers.length, failed.length, 'one reading, one count');
+  assert.ok(u.blockers.some((x) => x.name === 'Sign-ups'));
+  assert.equal(u.pills.find((p) => p.level === 'err').text, '20 blockers');
+  // The Chief's own failed reply takes a row of the same 20, so the board never lists more than the update.
+  const withChief = overview(c, { bots: [{ id: 'b', name: 'Writer' }], runs, chief: { chatId: 'c', name: 'Chief', messages: [{ role: 'chief', error: 'Broke', at: '2026-11-13T12:30:00Z' }] }, now: '2026-11-13T13:00:00Z' });
+  const failedWithChief = withChief.blockers.filter((x) => x.state === 'failed');
+  assert.equal(failedWithChief.length, 20);
+  assert.ok(failedWithChief.some((x) => x.id === 'chief') && failedWithChief.some((x) => x.id === 'goal:users'));
+  assert.equal(card(c, withChief, { language: 'en' }).blockers.length, 20);
+});

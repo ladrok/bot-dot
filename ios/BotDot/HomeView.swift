@@ -124,6 +124,7 @@ struct HomeView: View {
         if let to = HomeSearch.shared.opens(h: h) {
             switch onEnum(of: to) {
             case .chief(let c): NavigationLink(value: ChiefRoute(chatId: c.chatId)) { label }
+            case .group(let g): NavigationLink(value: GroupRoute(groupId: g.id, name: g.name)) { label }
             case .bot(let b): NavigationLink(value: ChatRoute(botId: b.id, name: b.name)) { label }
             }
         } else {

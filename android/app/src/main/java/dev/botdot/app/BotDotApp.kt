@@ -73,8 +73,11 @@ class BotDotApp : Application(), SingletonImageLoader.Factory {
         })
     }
 
-    /** The search match to show when its chat opens (set by the home screen's search). */
-    var jump: dev.botdot.app.data.ChatHit? = null
+    /**
+     * The message to show when its chat opens: a search match, a question in Needs you, a tapped group notification. Watched,
+     * so a team chat that is open already goes to it too.
+     */
+    var jump by androidx.compose.runtime.mutableStateOf<dev.botdot.app.data.ChatHit?>(null)
 
     /** The board tile the owner pointed at with its pencil (ADR 276): the chip in the project's chat and the ring on the tile, until it is sent or taken off. */
     var cardTarget by androidx.compose.runtime.mutableStateOf<dev.botdot.app.data.CardEdit.Target?>(null)

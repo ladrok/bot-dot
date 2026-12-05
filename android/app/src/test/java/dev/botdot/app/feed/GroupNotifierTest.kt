@@ -73,6 +73,9 @@ class GroupNotifierTest {
         assertTrue(File(src, "feed/Receivers.kt").readText().contains("PushNotices.reply(a, chat, text, k)"))
         val shared = File(src, "../../../../../../../shared/src/commonMain/kotlin/dev/botdot/app/data/PushNotices.kt").readText()
         assertTrue(shared.contains("is ReplyTo.Group -> api.sendToGroup(to.id, words, emptyList(), key)"))
-        assertTrue("a tapped notification opens the group", File(src, "MainActivity.kt").readText().contains("t.startsWith(\"group:\") -> nav.navigate(\"group/\${t.removePrefix(\"group:\")}\")"))
+        assertTrue("a tapped notification of a question opens the group at the turn that asks", notifier.contains("open = GroupJump.target(group, d.str(\"id\"))"))
+        val main = File(src, "MainActivity.kt").readText()
+        assertTrue("a tapped notification opens the group, and the chat goes to that turn", main.contains("t.startsWith(\"group:\") -> GroupJump.parse(t)?.let { to ->") && main.contains("app.jump = to.hit()") && main.contains("nav.navigate(\"group/\${to.groupId}\")"))
+        assertTrue("a search hit in a group opens the group", main.contains("else if (h.group != null) open(\"group/\${h.group?.id}\")"))
     }
 }

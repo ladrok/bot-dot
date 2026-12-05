@@ -262,6 +262,7 @@ data class GroupSent(val message: GroupMessage?, val wentOn: Boolean, val messag
  * on what the feed says waits of a job or a tile; docs/api.md, "A card and a question in a group"). Such a card
  * stands at the end of that group's chat and in no bot's own, and its notification opens the group.
  */
+@Serializable
 data class GroupRef(val id: String, val name: String) {
     companion object {
         /** From the two fields as they came; null without an id: a card of a bot's own chat. */

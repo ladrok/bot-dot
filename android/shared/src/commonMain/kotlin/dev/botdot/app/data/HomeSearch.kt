@@ -28,14 +28,19 @@ object HomeSearch {
 
     /** The messages botdot finds for [q], none for fewer than [MIN] letters or when it can't be asked. */
     @Throws(Exception::class)
-    suspend fun hits(api: Api, q: String): List<ChatHit> {
+    suspend fun hits(api: Api, q: String): List<ChatHit> = hits(api, q, groups = false)
+
+    /** The same, with the members' turns in the groups when the server has [groups] ([hasGroups] of its `features`). */
+    @Throws(Exception::class)
+    suspend fun hits(api: Api, q: String, groups: Boolean): List<ChatHit> {
         if (q.length < MIN) return emptyList()
-        return try { api.search(q) } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
+        return try { api.search(q, groups) } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
     }
 
-    /** Whose chat a hit is in: "Chief · Week", "Scout → Coder" (one bot asked another), or the bot. */
+    /** Whose chat a hit is in: "Chief · Week", "Coder · Dev" (a member's turn in a group), "Scout → Coder" (one bot asked another), or the bot. */
     fun who(h: ChatHit, chiefName: String): String = when {
         h.chatId != null -> listOf(chiefName, h.title.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ")
+        h.group != null -> listOf(h.bot?.name.orEmpty(), h.group.name).filter { it.isNotEmpty() }.joinToString(" · ")
         h.fromBot != null -> "${h.fromBot.name} → ${h.bot?.name.orEmpty()}"
         else -> h.bot?.name.orEmpty()
     }
@@ -48,14 +53,16 @@ object HomeSearch {
         else part.split('»', limit = 2).let { listOf(Piece(it[0], true), Piece(it.getOrElse(1) { "" }, false)) }
     }.filter { it.text.isNotEmpty() }
 
-    /** Where a hit opens: the Chief's conversation, or the bot's chat. */
+    /** Where a hit opens: the Chief's conversation, a group's chat, or the bot's chat. */
     sealed class Opens {
         data class Chief(val chatId: String) : Opens()
+        data class Group(val id: String, val name: String) : Opens()
         data class Bot(val id: String, val name: String) : Opens()
     }
 
     fun opens(h: ChatHit): Opens? = when {
         h.chatId != null -> Opens.Chief(h.chatId)
+        h.group != null -> Opens.Group(h.group.id, h.group.name)
         h.bot != null -> Opens.Bot(h.bot.id, h.bot.name)
         else -> null
     }

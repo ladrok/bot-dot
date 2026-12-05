@@ -221,12 +221,13 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
     var searching by rememberSaveable { mutableStateOf(false) } // the search box shows only once you ask for it
     val q = if (figures) "" else dev.botdot.app.data.HomeSearch.query(query) // a list of figures has no search box
     var hits by remember { mutableStateOf<List<ChatHit>>(emptyList()) }
-    LaunchedEffect(q, api) {
+    val searchesGroups = dev.botdot.app.data.hasGroups(featuresNow) // with the members' turns in the groups
+    LaunchedEffect(q, api, searchesGroups) {
         SearchMarks.terms = SearchMarks.of(q) // marked in the chats you open from here
         hits = emptyList()
         if (q.length < dev.botdot.app.data.HomeSearch.MIN) return@LaunchedEffect
         delay(250)
-        hits = api?.let { dev.botdot.app.data.HomeSearch.hits(it, q) }.orEmpty()
+        hits = api?.let { dev.botdot.app.data.HomeSearch.hits(it, q, searchesGroups) }.orEmpty()
     }
     // The list, as keys: the big figures (PINS), then each category's heading ("g:<name>"), its bots' ids and its
     // groups' rows ("group:<id>"), in your order. While you drag, this is the order you see; letting go saves where
@@ -624,6 +625,7 @@ private fun Hit(h: ChatHit, bots: List<Bot>, onClick: () -> Unit) {
     val who = androidx.compose.ui.text.buildAnnotatedString {
         when {
             h.chatId != null -> { bot(chief); append(" · ${h.title.orEmpty()}") }
+            h.group != null -> { bot(mark(h.bot)); append(" · ${h.group?.name}") } // a member's turn in a group: whose, and in which group
             h.fromBot != null -> { bot(mark(h.fromBot)); append(" → "); bot(mark(h.bot)) }
             else -> bot(mark(h.bot))
         }

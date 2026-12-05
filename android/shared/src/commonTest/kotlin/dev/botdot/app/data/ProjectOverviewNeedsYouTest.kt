@@ -36,7 +36,7 @@ class ProjectOverviewNeedsYouTest {
         val chief = OverviewEntry(id = "chief", chatId = "c1", name = "Chief", state = "asks", index = 7)
         assertEquals(ChatHit(chatId = "c1", index = 7), chief.jump(), "the Chief's is its place in the chat")
         assertEquals(null, chief.copy(index = null).jump(), "an older server sends no place: the chat only opens")
-        assertEquals(null, question.copy(groupId = "g1").jump(), "a team chat has no jump to a message yet")
+        assertEquals(ChatHit(runId = "r1", group = GroupRef("g1", "")), question.copy(groupId = "g1").jump(), "a team chat's is its run, in its group")
         assertEquals(null, failure.jump(), "only a question stands for one message")
     }
 

@@ -31,12 +31,12 @@ data class NeedsYou(val questions: List<OverviewEntry>, val asks: List<Ask>, val
 data class OverviewEntry(val id: String, val botId: String? = null, val chatId: String? = null, val groupId: String? = null, val name: String = "", val state: String = "", val text: String = "", val at: String = "", val index: Int? = null) {
     /**
      * The message a question stands for, for the chat to go to when it opens (the same [ChatHit] a search match is): a bot's
-     * question is its run, the Chief's its place in the chat (`index`). A team chat's has none yet; an older server sends no
-     * `index`, and the chat only opens. Only a question: no other row stands for one message.
+     * question is its run, also in a team chat (with its group), the Chief's its place in the chat (`index`). An older
+     * server sends no `index`, and the chat only opens. Only a question: no other row stands for one message.
      */
     fun jump(): ChatHit? = when {
         state != ProjectOverview.ASKS -> null
-        groupId != null -> null
+        groupId != null -> id.takeIf { it.isNotBlank() }?.let { ChatHit(runId = it, group = GroupRef(groupId, "")) }
         chatId != null -> index?.let { ChatHit(chatId = chatId, index = it) }
         botId != null && id.isNotBlank() -> ChatHit(runId = id, bot = BotRef(id = botId))
         else -> null

@@ -1997,5 +1997,7 @@
     "one": "{names} não tinha nada a acrescentar",
     "many": "{names} não tinham nada a acrescentar",
     "other": "{names} não tinham nada a acrescentar"
-  }
+  },
+  "Stopped": "Parado",
+  "No runs today yet.": "Nenhuma execução hoje ainda"
 }

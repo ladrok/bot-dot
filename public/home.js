@@ -2,14 +2,19 @@
 // From 1001 px the list stands on the left and one main panel on the right: this page, or the chat that is open. Home is
 // the Board's tiles as large values, each with the button that opens the bot that keeps it, then "Today" with a row of
 // tabs. Needs you is the first tab: its cards, answered here with the calls the Needs you page uses (needs.js,
-// drawNeedCards). The tabs are a list: another tab is one entry more. Narrower than 1001 px there is no Home: the Board's
-// own page is the place the Board row leads to (app.js, setView).
+// drawNeedCards). Activity is the second: today's runs, from what Settings > Activity reads (runs.js, activityRuns). The
+// tabs are a list: another tab is one entry more. Narrower than 1001 px there is no Home: the Board's own page is the place
+// the Board row leads to (app.js, setView).
 
 const HOME_ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 const HOME_TABS = [
   { id: 'needs', label: () => tr('Needs you'), count: () => batched(needsItems()).length, draw: drawHomeNeeds },
+  { id: 'activity', label: () => tr('Activity'), count: () => 0, draw: drawHomeActivity },
 ];
-state.homeTab = HOME_TABS[0].id;
+// The tab last open is kept on this device, as the Board's filter is.
+const HOME_TAB_KEY = 'botdot.home.tab';
+const keptHomeTab = () => { try { const id = localStorage.getItem(HOME_TAB_KEY); return HOME_TABS.some((t) => t.id === id) ? id : null; } catch { return null; } };
+state.homeTab = keptHomeTab() || HOME_TABS[0].id;
 
 // The bot that keeps a tile: the one it names, or the one whose tiles a group holds; a tile with neither is the Chief's.
 const tileKeeper = (t) => botById(t.bot || groupBot(t)) || null;
@@ -35,12 +40,60 @@ function homeBoardHTML() {
 }
 const homeTabsHTML = () => HOME_TABS.map((t) => {
   const n = t.count?.() || 0;
-  return `<button type="button" class="tab" role="tab" id="home-tab-${t.id}" aria-controls="home-panel" aria-selected="${t.id === state.homeTab}" data-home-tab="${t.id}">${esc(t.label())}${n ? `<span class="count${t.id === 'needs' ? ' hot' : ''}">${n}</span>` : ''}</button>`;
+  const on = t.id === state.homeTab;
+  return `<button type="button" class="tab" role="tab" id="home-tab-${t.id}" aria-controls="home-panel" aria-selected="${on}" tabindex="${on ? 0 : -1}" data-home-tab="${t.id}">${esc(t.label())}${n ? `<span class="count${t.id === 'needs' ? ' hot' : ''}">${n}</span>` : ''}</button>`;
 }).join('');
 
 // The Needs you tab: the cards that wait, or "All done."
 function drawHomeNeeds(panel) {
   drawNeedCards(panel, needsItems(), (open) => (open.length ? '' : `<p class="home-none">${tr('All done.')}</p>`));
+}
+
+// The Activity tab: today's runs, newest first, one line each: the bot's head and name, what it did, and when. The runs
+// are Settings > Activity's (activityRuns: the bots' own chats and their turns in groups), those that started since
+// midnight here. A quiet run (nothing to say) and one still waiting its turn are not something a bot did.
+function homeToday(runs, now = Date.now()) {
+  const midnight = new Date(now);
+  midnight.setHours(0, 0, 0, 0);
+  return runs.filter((r) => !r.quiet && r.status !== 'queued' && r.startedAt && new Date(r.startedAt) >= midnight)
+    .sort((a, b) => String(b.startedAt).localeCompare(String(a.startedAt)));
+}
+// What a run did, in a few words: its reply as the list shows it, or how it ended.
+function homeRunLine(r) {
+  if (r.status === 'running') return tr('Working…');
+  if (r.status === 'error') return tr("Couldn't finish");
+  if (r.status === 'interrupted' || r.status === 'stopped') return tr('Stopped');
+  return (typeof ProjectUpdate === 'object' && ProjectUpdate.preview(r)) || plain(r.result) || r.jobName || tr('Done');
+}
+const homeRunHTML = (r) => `<li class="act">${runFigure(r)}<span class="act-what"><b>${esc(r.botName || botById(r.botId)?.name || '')}</b> ${esc(homeRunLine(r))}</span><time class="when" datetime="${esc(r.startedAt)}">${esc(shortTime(r.startedAt))}</time></li>`;
+function homeActivityHTML(runs = activityRuns(), now = Date.now()) {
+  const today = homeToday(runs, now);
+  return today.length ? `<ul class="act-list">${today.map(homeRunHTML).join('')}</ul>` : `<p class="home-none">${tr('No runs today yet.')}</p>`;
+}
+function drawHomeActivity(panel) {
+  drawHTML(panel, homeActivityHTML());
+}
+
+// Another tab: kept for this device, drawn at once; from the keyboard its tab keeps the focus the redraw would drop.
+function pickHomeTab(id, focus = false) {
+  if (!HOME_TABS.some((t) => t.id === id)) return;
+  state.homeTab = id;
+  try { localStorage.setItem(HOME_TAB_KEY, id); } catch { /* private window */ }
+  renderHome();
+  if (focus) $(`#home-tab-${id}`)?.focus();
+}
+// The tablist's keys (WAI-ARIA): left and right (and Home, End) move to a tab and open it. They are the tabs' own:
+// the list's key handler (list.js) sees them already taken.
+function homeTabKey(e) {
+  const tab = e.target.closest?.('[data-home-tab]');
+  if (!tab || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+  const i = HOME_TABS.findIndex((t) => t.id === tab.dataset.homeTab);
+  const n = HOME_TABS.length;
+  const to = { ArrowRight: (i + 1) % n, ArrowLeft: (i - 1 + n) % n, Home: 0, End: n - 1 }[e.key];
+  if (to === undefined) return;
+  e.preventDefault();
+  e.stopPropagation();
+  pickHomeTab(HOME_TABS[to].id, true);
 }
 
 function renderHome() {
@@ -59,16 +112,20 @@ function renderHome() {
       const edit = e.target.closest('[data-home-edit]');
       if (edit) return homePickOpen() ? closeHomePick() : openHomePick(edit.closest('.home-head'));
       const tab = e.target.closest('[data-home-tab]');
-      if (tab) { state.homeTab = tab.dataset.homeTab; renderHome(); }
+      if (tab) pickHomeTab(tab.dataset.homeTab);
     });
+    root.addEventListener('keydown', homeTabKey);
   }
   drawHTML($('#home-board', root), homeBoardHTML());
   fadeNotes($('#home-board', root));
   const tab = HOME_TABS.find((t) => t.id === state.homeTab) || HOME_TABS[0];
   state.homeTab = tab.id;
   drawHTML($('#home-tabs', root), homeTabsHTML());
-  $('#home-panel', root).setAttribute('aria-labelledby', `home-tab-${tab.id}`);
-  tab.draw($('#home-panel', root));
+  const panel = $('#home-panel', root);
+  panel.setAttribute('aria-labelledby', `home-tab-${tab.id}`);
+  // Another tab's page starts empty: what the last one drew is not compared against (the cards' and the rows' own checks).
+  if (panel.dataset.tab !== tab.id) { panel.dataset.tab = tab.id; panel.dataset.sig = ''; panel._drawn = null; panel.innerHTML = ''; }
+  tab.draw(panel);
 }
 
 // The list's Board and Needs you rows (list.js): Home at its top, or at Today where the cards wait.

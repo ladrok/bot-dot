@@ -1887,5 +1887,7 @@
   "Saving replaces the secret of {name}, which {bot} already uses. Its bots and its name stay.": "保存すると、{bot}がすでに使っている{name}の保存済みの値が置き換えられます。使えるボットと名前はそのままです。",
   "{names} had nothing to add": {
     "other": "{names}は特に付け加えることがありませんでした"
-  }
+  },
+  "Stopped": "停止",
+  "No runs today yet.": "今日の実行はまだありません"
 }

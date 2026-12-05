@@ -1987,5 +1987,7 @@
     "one": "{names} nie ma nic do dodania",
     "few": "{names} nie mają nic do dodania",
     "many": "{names} nie mają nic do dodania"
-  }
+  },
+  "Stopped": "Zatrzymano",
+  "No runs today yet.": "Dziś jeszcze brak przebiegów"
 }

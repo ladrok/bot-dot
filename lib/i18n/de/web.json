@@ -1942,5 +1942,7 @@
   "{names} had nothing to add": {
     "one": "{names} hatte nichts hinzuzufügen",
     "other": "{names} hatten nichts hinzuzufügen"
-  }
+  },
+  "Stopped": "Gestoppt",
+  "No runs today yet.": "Heute noch keine Durchläufe"
 }

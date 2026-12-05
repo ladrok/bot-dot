@@ -3,25 +3,34 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('vm');
-const { read, cut, esc, words } = require('./web-page');
+const { read, cut, esc, words, element } = require('./web-page');
 
 const home = read('home.js');
 const texts = (h) => h.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const BOTS = [{ id: 'mail', name: 'Inbox Triage', color: '#7f77dd', state: 'idle' }, { id: 'house', name: 'Home Helper', color: '#1d9e75', state: 'idle' }];
 
 // home.js with what it takes from the other scripts: the Board's tiles, the keeper of a tile, the Needs you items.
-function page({ tiles = [], items = [] } = {}) {
+// The list's drawHTML (list.js), as the page has it: what is drawn already is left alone.
+const listDraw = (() => { const l = read('list.js'); return l.slice(l.indexOf('const drawnKey'), l.indexOf('// The Chief\'s row (Esc)')); })();
+function page({ tiles = [], items = [], runs = [], kept = null, root = null } = {}) {
   const state = { dash: { tiles }, bots: BOTS };
+  const store = new Map(kept ? [['botdot.home.tab', kept]] : []);
+  const els = root ? { '#view-home': root, ...root.parts } : {};
   const ctx = vm.createContext({
     ...words, esc, state, PEN: '<svg></svg>',
     boardTiles: () => tiles, canHome: () => true, chiefTitle: () => 'Chief of Staff', chiefFigure: () => '<i class="chief"></i>',
     botById: (id) => BOTS.find((b) => b.id === id) || null, groupBot: (t) => t.group || null,
     botFigure: (color) => `<i class="head" data-c="${color}"></i>`, stripKpi: (t, label = t.title) => `<span class="kp-card">${esc(label)}|${esc(t.value)}</span>`,
     needsItems: () => items, batched: (list) => list,
-    drawNeedCards() {},
+    drawNeedCards: (panel) => { panel.innerHTML = '<div class="need-grid"></div>'; panel.dataset.sig = 'cards'; },
+    activityRuns: () => runs, runFigure: (r) => `<i class="head" data-bot="${r.botId}"></i>`, plain: (t) => String(t || '').replace(/[#*_`]+/g, ' ').replace(/\s+/g, ' ').trim(),
+    shortTime: (iso) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
+    $: (sel, from) => (from && from !== root ? from.querySelector?.(sel) : els[sel]) || null,
+    fadeNotes() {}, canHome: () => true, setView() {}, openChief() {}, homePickOpen: () => false,
+    localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, v) },
   });
-  vm.runInContext(`${home}\nObject.assign(this, { HOME_TABS, homeTileHTML, homeBoardHTML, homeTabsHTML });`, ctx);
-  return { ctx, state };
+  vm.runInContext(`${listDraw}\n${home}\nObject.assign(this, { HOME_TABS, homeTileHTML, homeBoardHTML, homeTabsHTML, homeToday, homeRunLine, homeActivityHTML, pickHomeTab, homeTabKey, renderHome });`, ctx);
+  return { ctx, state, store };
 }
 
 test('web: a tile on Home is its keeper\'s head and its value, with the button that opens the keeper under it', () => {
@@ -50,13 +59,14 @@ test('web: Home\'s heading has the tiles chosen for it, a pencil for which, and 
 test('web: Today\'s tabs are a list: Needs you first, with how many wait, selected', () => {
   const items = [{ key: 'a' }, { key: 'b' }];
   const { ctx } = page({ items });
-  assert.deepEqual([...ctx.HOME_TABS.map((t) => t.id)], ['needs']);
+  assert.deepEqual([...ctx.HOME_TABS.map((t) => t.id)], ['needs', 'activity']);
   const h = ctx.homeTabsHTML();
-  assert.match(h, /<button type="button" class="tab" role="tab" id="home-tab-needs" aria-controls="home-panel" aria-selected="true" data-home-tab="needs">Needs you<span class="count hot">2<\/span><\/button>/);
-  assert.equal(texts(page().ctx.homeTabsHTML()), 'Needs you', 'no count while nothing waits');
-  // Another tab is one entry more (Activity, #1857).
-  ctx.HOME_TABS.push({ id: 'activity', label: () => 'Activity', count: () => 0, draw() {} });
-  assert.equal((ctx.homeTabsHTML().match(/role="tab"/g) || []).length, 2);
+  assert.match(h, /<button type="button" class="tab" role="tab" id="home-tab-needs" aria-controls="home-panel" aria-selected="true" tabindex="0" data-home-tab="needs">Needs you<span class="count hot">2<\/span><\/button>/);
+  assert.match(h, /id="home-tab-activity" aria-controls="home-panel" aria-selected="false" tabindex="-1" data-home-tab="activity">Activity<\/button>/, 'no count on Activity, and only the open tab is reached by Tab');
+  assert.equal(texts(page().ctx.homeTabsHTML()), 'Needs you Activity', 'no count while nothing waits');
+  // Another tab is one entry more.
+  ctx.HOME_TABS.push({ id: 'third', label: () => 'Third', count: () => 0, draw() {} });
+  assert.equal((ctx.homeTabsHTML().match(/role="tab"/g) || []).length, 3);
 });
 
 test('web: Home\'s cards are the Needs you page\'s: both draw them with drawNeedCards', () => {
@@ -102,3 +112,110 @@ test('web: Esc or a digit in Home\'s "Tiles on home" pick list stays in it: Home
   assert.ok(guard > 0 && guard < keys.indexOf('Keypad.press('), 'the list\'s keys wait while it is open');
 });
 
+
+// ---------- Activity (#1857) ----------
+const at = (h, m, d = 0) => { const t = new Date(); t.setDate(t.getDate() + d); t.setHours(h, m, 0, 0); return t.toISOString(); };
+const run = (id, botId, startedAt, over = {}) => ({ id, botId, botName: BOTS.find((b) => b.id === botId)?.name, startedAt, status: 'success', result: `${id} done`, ...over });
+const NOON = new Date(); NOON.setHours(12, 0, 0, 0);
+
+test('web: Activity is today\'s runs, since local midnight, newest first; yesterday, quiet and waiting runs are not in it', () => {
+  const { ctx } = page();
+  const today = ctx.homeToday([
+    run('old', 'mail', at(9, 5)), run('new', 'house', at(11, 30)), run('mid', 'mail', at(10, 0)),
+    run('yesterday', 'mail', at(23, 59, -1)), run('quiet', 'mail', at(11, 0), { quiet: true }),
+    run('queued', 'mail', at(11, 10), { status: 'queued' }), run('nostart', 'mail', undefined),
+  ], NOON.getTime());
+  assert.deepEqual([...today.map((r) => r.id)], ['new', 'mid', 'old']);
+  assert.deepEqual([...ctx.homeToday([run('late', 'mail', at(0, 1))], NOON.getTime()).map((r) => r.id)], ['late'], 'a minute after midnight is today');
+  assert.deepEqual([...ctx.homeToday([run('then', 'mail', at(12, 0, -1))], NOON.getTime())], [], 'the same time yesterday is not');
+});
+
+test('web: an Activity line is the bot\'s head and name, what it did, and the time', () => {
+  const { ctx } = page();
+  const h = ctx.homeActivityHTML([run('a', 'mail', at(9, 30), { result: '**Sorted** 14 emails' })], NOON.getTime());
+  assert.match(h, /^<ul class="act-list"><li class="act"><i class="head" data-bot="mail"><\/i><span class="act-what"><b>Inbox Triage<\/b> Sorted 14 emails<\/span><time class="when" datetime="[^"]+">09:30<\/time><\/li><\/ul>$/);
+  assert.equal(ctx.homeRunLine(run('r', 'mail', at(9, 0), { status: 'running' })), 'Working…');
+  assert.equal(ctx.homeRunLine(run('e', 'mail', at(9, 0), { status: 'error' })), "Couldn't finish");
+  assert.equal(ctx.homeRunLine(run('s', 'mail', at(9, 0), { status: 'interrupted' })), 'Stopped');
+  assert.equal(ctx.homeRunLine(run('t', 'mail', at(9, 0), { status: 'stopped', result: 'half an answer' })), 'Stopped', 'a run ended with Stop');
+  assert.equal(ctx.homeRunLine(run('j', 'mail', at(9, 0), { result: '', jobName: 'Morning sweep' })), 'Morning sweep');
+  assert.equal(ctx.homeRunLine(run('d', 'mail', at(9, 0), { result: '' })), 'Done');
+  const bad = ctx.homeActivityHTML([run('x', 'mail', at(9, 0), { botName: '<img onerror=x>', result: '<b>hi</b>' })], NOON.getTime());
+  assert.ok(!/<img|<b>hi/.test(bad), 'what a bot wrote is text, not markup');
+});
+
+test('web: a day with no run says so in one plain line', () => {
+  const { ctx } = page();
+  assert.equal(ctx.homeActivityHTML([run('old', 'mail', at(9, 0, -1))], NOON.getTime()), '<p class="home-none">No runs today yet.</p>');
+  assert.equal(ctx.homeActivityHTML([], NOON.getTime()), '<p class="home-none">No runs today yet.</p>');
+});
+
+test('web: Activity reads the runs Settings > Activity reads, and is drawn again with each refresh like Needs you', () => {
+  assert.match(home, /homeActivityHTML\(runs = activityRuns\(\)/);
+  assert.match(read('runs.js'), /function activityRuns\(\)/);
+  assert.match(cut('function showNeeds() {', 'function '), /if \(state\.view === 'home'\) renderHome\(\);/, 'every refresh draws Home\'s open tab');
+});
+
+// Home's root with the parts renderHome draws into.
+const homeRoot = () => {
+  const parts = {};
+  const root = element(parts);
+  for (const id of ['#home-board', '#home-tabs', '#home-panel']) parts[id] = element({}, { setAttribute() {} });
+  root.parts = parts;
+  return root;
+};
+
+test('web: the tab opens drawn at once and keeps its place on the device: back on Needs you its cards come back', () => {
+  const root = homeRoot();
+  const { ctx, state, store } = page({ root, runs: [run('a', 'mail', new Date().toISOString())] });
+  ctx.renderHome();
+  assert.equal(root.parts['#home-panel'].dataset.tab, 'needs');
+  assert.match(root.parts['#home-panel'].innerHTML, /need-grid/);
+  ctx.pickHomeTab('activity');
+  assert.equal(state.homeTab, 'activity');
+  assert.equal(store.get('botdot.home.tab'), 'activity', 'kept for this device');
+  assert.match(root.parts['#home-panel'].innerHTML, /class="act-list"/, 'its rows are there at once');
+  assert.match(root.parts['#home-tabs'].innerHTML, /id="home-tab-activity"[^>]*aria-selected="true"/);
+  ctx.pickHomeTab('needs');
+  assert.match(root.parts['#home-panel'].innerHTML, /need-grid/, 'the cards are drawn again, not skipped as drawn');
+  assert.ok(!/act-list/.test(root.parts['#home-panel'].innerHTML));
+});
+
+test('web: a new run shows on the open Activity tab at the next draw; the tab kept on the device opens the page', () => {
+  const root = homeRoot();
+  const runs = [];
+  const { ctx } = page({ root, runs, kept: 'activity' });
+  ctx.renderHome();
+  assert.match(root.parts['#home-panel'].innerHTML, /No runs today yet/, 'a stored Activity opens on Activity');
+  runs.push(run('a', 'mail', new Date().toISOString()));
+  ctx.renderHome();
+  assert.match(root.parts['#home-panel'].innerHTML, /class="act-list"/, 'the run that came is drawn');
+  assert.equal(page({ kept: 'nonsense' }).state.homeTab, 'needs', 'a tab that is not one is not kept');
+});
+
+test('web: the arrow keys, Home and End move between the tabs, and the list\'s key handler never sees them', () => {
+  const root = homeRoot();
+  const { ctx, state } = page({ root });
+  ctx.renderHome();
+  const press = (key, id) => {
+    const e = { key, target: { closest: () => ({ dataset: { homeTab: id } }) }, prevented: false, stopped: false, preventDefault() { this.prevented = true; }, stopPropagation() { this.stopped = true; } };
+    ctx.homeTabKey(e);
+    return e;
+  };
+  let e = press('ArrowRight', 'needs');
+  assert.equal(state.homeTab, 'activity');
+  assert.ok(e.prevented && e.stopped, 'the key is taken');
+  press('ArrowRight', 'activity');
+  assert.equal(state.homeTab, 'needs', 'it wraps round');
+  press('ArrowLeft', 'needs');
+  assert.equal(state.homeTab, 'activity');
+  press('Home', 'activity');
+  assert.equal(state.homeTab, 'needs');
+  press('End', 'needs');
+  assert.equal(state.homeTab, 'activity');
+  e = press('a', 'needs');
+  assert.ok(!e.prevented && !e.stopped, 'a key that is not the tabs\' is left to the page');
+  assert.equal(state.homeTab, 'activity');
+  assert.match(read('list.js'), /if \(e\.defaultPrevented \|\| e\.isComposing/, 'a key already taken is not the list\'s');
+  assert.match(home, /root\.addEventListener\('keydown', homeTabKey\)/);
+});

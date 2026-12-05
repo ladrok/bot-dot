@@ -969,16 +969,24 @@ test("web: a card asked in the group is at the end of its chat with its bot's na
   assert.match(app, /if \(state\.view === 'group'\) drawGroupCards\(\);/);
 });
 
-test('web: when the group stopped at the limit the chat says so in the server\'s words, with "Go on"', async () => {
+test('web: when the group stopped at the limit the chat says so, with who is next, built from the count and who waits, with "Go on"', async () => {
   const went = { ok: true, wentOn: true, messages: [message('m1', 'Keep correcting.', { next: ['coder'] })] };
   const p = page({ reply: async (path, opts) => (opts.method === 'POST' ? went : { items: [] }) });
   const limit = { at: at(9), replies: 12, waits: ['coder'], messages: ['m1'], text: 'The group stopped after 12 replies without you.' };
   const c = p.chat([message('m1', 'Keep correcting.', { atLimit: true, next: ['coder'] }), reply('r1', CODER, 'Corrected.')], { limit });
   const tail = p.ctx.groupTailHTML(p.group(), c);
   // Under it stands the head of the member whose turn waits (who is next, below).
-  assert.equal(tail.replace(/<div class="g-next".*$/, ''), '<div class="g-limit" role="status"><span>The group stopped after 12 replies without you.</span><button type="button" class="btn sm" data-go-on>Go on</button></div>');
+  assert.equal(tail.replace(/<div class="g-next".*$/, ''), '<div class="g-limit" role="status"><span>The group stopped after 12 replies without you. Coder is next.</span><button type="button" class="btn sm" data-go-on>Go on</button></div>');
   assert.equal(p.ctx.groupLimitHTML(null), '');
-  assert.match(p.ctx.groupLimitHTML({ text: '<b>12</b>' }), /<span>&lt;b&gt;12&lt;\/b&gt;<\/span>/, 'text, never markup');
+  // The sentence is the page's own, in its language, from `replies` and `waits`: the server's English `text` is for older apps.
+  const words = (l) => texts(p.ctx.groupLimitHTML(l)).replace(/ Go on$/, '');
+  assert.equal(words({ replies: 12, waits: ['coder', 'reviewer'], text: 'The group stopped after 12 replies without you.' }), 'The group stopped after 12 replies without you. Coder and Reviewer are next.');
+  assert.equal(words({ replies: 12, waits: ['coder', 'reviewer', 'writer'] }), 'The group stopped after 12 replies without you. Coder, Reviewer and Issue Writer are next.');
+  assert.equal(words({ replies: 12, waits: [] }), 'The group stopped after 12 replies without you.', 'nobody waits: no names part');
+  assert.equal(words({ replies: 12, waits: ['gone', 'coder'] }), 'The group stopped after 12 replies without you. Coder is next.', 'a bot the page does not know is left out');
+  assert.equal(words({ replies: 12, waits: ['gone'] }), 'The group stopped after 12 replies without you.');
+  assert.equal(words({ replies: 1, waits: ['coder'] }), 'The group stopped after 1 reply without you. Coder is next.');
+  assert.equal(words({ text: '<b>12</b>' }), 'The group stopped.', 'no count: never the server\'s text, and never markup');
   // "Go on" is the group's route; the line goes at once.
   await p.ctx.goOnGroup('g1', { disabled: false });
   assert.deepEqual(p.said.calls[0], ['POST', '/group-chats/g1/go-on']);
@@ -1584,7 +1592,7 @@ test('web: in a group the owner\'s message arrives on Send, once, and the server
   assert.match(view.tail.innerHTML, /<div class="chat-sent"><div class="bubble-row from-me" data-sent>/);
   assert.equal(view.sent(), true, 'the page\'s own bubble moves');
   // A member's line changes under it and the end of the chat is built again: the bubble stands.
-  c.limit = { text: 'The group stopped.' };
+  c.limit = { replies: 12, waits: [] };
   p.ctx.renderGroupChat();
   assert.match(view.tail.innerHTML, /data-sent/);
   assert.equal(view.sent(), null, 'drawn again, and not marked');

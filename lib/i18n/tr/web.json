@@ -1000,6 +1000,14 @@
   "What you write here, all of them read.": "Buraya yazdığını hepsi okur.",
   "Earlier messages": "Önceki mesajlar",
   "The group stopped.": "Grup durdu.",
+  "The group stopped after {n} replies without you.": {
+    "one": "Sen yazmadan {n} yanıt geldikten sonra grup durdu.",
+    "other": "Sen yazmadan {n} yanıt geldikten sonra grup durdu."
+  },
+  "{names} are next.": {
+    "one": "Sıradaki: {names}.",
+    "other": "Sıradaki: {names}."
+  },
   "Go on": "Devam et",
   "Stop {name}": "Durdur: {name}",
   "Stop all": "Hepsini durdur",

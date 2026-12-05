@@ -163,6 +163,37 @@ test('a turn that ended with a hand-on names its next member from the moment it 
   assert.deepEqual([chat.get('g1', 'm1').next, chat.working('g1').map((w) => w.botId)], [[], ['b1']]);
 });
 
+// A line that stops at the limit has not ended, yet the group's notes (ADR 139) must hold what is open by the time
+// the owner arrives: the stop folds them, once, and the line going on later folds nothing more by itself.
+test('a line that stops at the limit folds the group\'s notes,', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-stop-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const bots = [{ id: 'a1', name: 'Stop Alfa', emoji: '🤖' }, { id: 'b1', name: 'Stop Bravo', emoji: '🤖' }];
+  const group = { id: 'g1', name: 'Stop', members: ['a1', 'b1'] };
+  const file = path.join(dir, 'messages.json');
+  fs.writeFileSync(file, JSON.stringify([{ id: 'm1', text: 'Keep correcting.', at: new Date().toISOString(), to: ['a1'], line: ['b1'], turns: [] }]));
+  const records = new Map();
+  for (let i = 1; i <= LIMIT; i++) records.set(`r${i}`, { id: `r${i}`, botId: i % 2 ? 'a1' : 'b1', groupId: 'g1', groupMessageId: 'm1', status: 'success', startedAt: new Date().toISOString() });
+  const folded = [];
+  const chat = create({
+    groups: { get: (id) => (id === group.id ? group : null), messagesFile: () => file },
+    bot: (id) => bots.find((b) => b.id === id) || null, paused: () => false, claudeOut: () => false, readAt: () => null, emit: () => {},
+    ended: (groupId) => folded.push(groupId),
+    runs: {
+      newId: () => `r${records.size + 1}`, record: (id) => records.get(id) || null, waits: () => false, drain: () => {}, openingLine: () => null,
+      atWork: () => [], turns: () => [...records.values()], steering: () => null, steered: () => null, ask: () => 'started',
+    },
+  });
+  chat.turnEnded(records.get(`r${LIMIT}`));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual([chat.limitOf('g1')?.waits, folded], [['b1'], ['g1']], 'it stopped, and the notes were folded once');
+  assert.equal(chat.get('g1', 'm1').done, undefined, 'the line has not ended');
+  // Asked again, with nothing new, it folds nothing more.
+  chat.turnEnded(records.get(`r${LIMIT}`));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(folded, ['g1']);
+});
+
 test('a reply that names a member gives it the next turn and no other; nobody, a bot outside the group and the member itself give none', async (t) => {
   const { group, bots: [alfa, bravo, charlie] } = await team(srv, 'Handing', ['Hand Alfa', 'Hand Bravo', 'Hand Charlie']);
   const outside = await makeBot(srv, { name: 'Hand Outsider', emoji: '🚪' });

@@ -615,5 +615,13 @@
   "{names} had nothing to add": {
     "one": "{names} ekleyecek bir şey bulmadı",
     "other": "{names} ekleyecek bir şey bulmadı"
+  },
+  "The group stopped after {n} replies without you.": {
+    "one": "Sen yazmadan {n} yanıt geldikten sonra grup durdu.",
+    "other": "Sen yazmadan {n} yanıt geldikten sonra grup durdu."
+  },
+  "{names} are next.": {
+    "one": "Sıradaki: {names}.",
+    "other": "Sıradaki: {names}."
   }
 }

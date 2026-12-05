@@ -971,6 +971,16 @@
   "What you write here, all of them read.": "Wszystkie czytają to, co tu piszesz.",
   "Earlier messages": "Wcześniejsze wiadomości",
   "The group stopped.": "Grupa się zatrzymała.",
+  "The group stopped after {n} replies without you.": {
+    "one": "Grupa zatrzymała się po {n} odpowiedzi bez ciebie.",
+    "few": "Grupa zatrzymała się po {n} odpowiedziach bez ciebie.",
+    "many": "Grupa zatrzymała się po {n} odpowiedziach bez ciebie."
+  },
+  "{names} are next.": {
+    "one": "Następny: {names}.",
+    "few": "Następni: {names}.",
+    "many": "Następni: {names}."
+  },
   "Go on": "Kontynuuj",
   "Stop all": "Zatrzymaj wszystkie",
   "Stop {name}": "Zatrzymaj {name}",

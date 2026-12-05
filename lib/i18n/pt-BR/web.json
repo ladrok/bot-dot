@@ -1031,6 +1031,16 @@
   "What you write here, all of them read.": "Todos leem o que você escreve aqui.",
   "Earlier messages": "Mensagens anteriores",
   "The group stopped.": "O grupo parou.",
+  "The group stopped after {n} replies without you.": {
+    "one": "O grupo parou após {n} resposta sem você.",
+    "many": "O grupo parou após {n} respostas sem você.",
+    "other": "O grupo parou após {n} respostas sem você."
+  },
+  "{names} are next.": {
+    "one": "Agora é a vez de {names}.",
+    "many": "Agora é a vez de {names}.",
+    "other": "Agora é a vez de {names}."
+  },
   "Go on": "Continuar",
   "Stop {name}": "Parar {name}",
   "Stop all": "Parar todos",

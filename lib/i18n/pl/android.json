@@ -151,6 +151,16 @@
     "many": "Usunąć {n} elementów? Foldery znikną razem z zawartością. Tego nie da się cofnąć."
   },
   "The group stopped.": "Grupa się zatrzymała.",
+  "The group stopped after {n} replies without you.": {
+    "one": "Grupa zatrzymała się po {n} odpowiedzi bez ciebie.",
+    "few": "Grupa zatrzymała się po {n} odpowiedziach bez ciebie.",
+    "many": "Grupa zatrzymała się po {n} odpowiedziach bez ciebie."
+  },
+  "{names} are next.": {
+    "one": "Następny: {names}.",
+    "few": "Następni: {names}.",
+    "many": "Następni: {names}."
+  },
   "all: every member at once": "all: wszyscy członkowie naraz",
   "Remembered:": "Zapamiętane:",
   "Remembered for all bots:": "Zapamiętane dla wszystkich botów:",

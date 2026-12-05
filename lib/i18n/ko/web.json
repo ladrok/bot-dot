@@ -969,6 +969,12 @@
   "What you write here, all of them read.": "여기에 쓰면 모두가 읽어요.",
   "Earlier messages": "이전 메시지",
   "The group stopped.": "그룹이 멈췄어요.",
+  "The group stopped after {n} replies without you.": {
+    "other": "내 메시지 없이 답변 {n}개가 오가서 그룹이 멈췄어요."
+  },
+  "{names} are next.": {
+    "other": "다음 차례: {names}."
+  },
   "Go on": "계속",
   "Stop {name}": "{name} 중지",
   "Stop all": "모두 중지",

@@ -80,6 +80,14 @@
     "other": "{n} Elemente löschen? Ordner werden mit ihrem Inhalt gelöscht. Das lässt sich nicht rückgängig machen."
   },
   "The group stopped.": "Die Gruppe hat angehalten.",
+  "The group stopped after {n} replies without you.": {
+    "one": "Die Gruppe hat nach {n} Antwort ohne dich angehalten.",
+    "other": "Die Gruppe hat nach {n} Antworten ohne dich angehalten."
+  },
+  "{names} are next.": {
+    "one": "{names} ist als Nächstes dran.",
+    "other": "{names} sind als Nächstes dran."
+  },
   "all: every member at once": "all: alle Mitglieder auf einmal",
   "New chat": "Neuer Chat",
   "It could not be answered.": "Das konnte nicht beantwortet werden.",

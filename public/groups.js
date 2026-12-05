@@ -649,13 +649,22 @@ function groupThreadHTML(g, chat, newFirst = null) {
   }).join('');
 }
 
-// The end of the chat, under the last reply: the line that the group stopped at the limit, with "Go on"; one line
+// The end of the chat, under the last reply: the line that the group stopped at the limit and who is next, with "Go on"; one line
 // per member at work, with its name and what it says it is doing, and one "Stop all"; the heads of who is next; then
 // the messages that wait.
 // The cards stand after it (updateChatNeeds).
 function groupLimitHTML(limit) {
-  const text = typeof limit?.text === 'string' ? limit.text.trim() : '';
-  return limit ? `<div class="g-limit" role="status"><span>${esc(text || tr('The group stopped.'))}</span><button type="button" class="btn sm" data-go-on>${tr('Go on')}</button></div>` : '';
+  return limit ? `<div class="g-limit" role="status"><span>${esc(groupLimitText(limit))}</span><button type="button" class="btn sm" data-go-on>${tr('Go on')}</button></div>` : '';
+}
+// What it says, in the page's language, from the server's `replies` and `waits` (never its English `text`, which is for
+// older apps): "The group stopped after 12 replies without you. Coder and Reviewer are next." No names part when
+// nobody that the page knows waits. Android's GroupLimit.words has the same words.
+function groupLimitText(limit) {
+  const n = Number.isInteger(limit.replies) && limit.replies > 0 ? limit.replies : 0;
+  if (!n) return tr('The group stopped.');
+  const names = (Array.isArray(limit.waits) ? limit.waits : []).map(botById).filter(Boolean).map((b) => b.name);
+  const stopped = trn(n, 'The group stopped after {n} reply without you.', 'The group stopped after {n} replies without you.');
+  return names.length ? `${stopped} ${trn(names.length, '{names} is next.', '{names} are next.', { names: namesList(names) })}` : stopped;
 }
 // Stop for one member's run, a small square before "Stop all": only where several members work (one alone is
 // ended by "Stop all"). It ends that run alone: the others go on, and its line goes on with the next member.

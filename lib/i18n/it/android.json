@@ -671,5 +671,15 @@
     "one": "{names} non aveva nulla da aggiungere",
     "many": "{names} non avevano nulla da aggiungere",
     "other": "{names} non avevano nulla da aggiungere"
+  },
+  "The group stopped after {n} replies without you.": {
+    "one": "Il gruppo si è fermato dopo {n} risposta senza di te.",
+    "many": "Il gruppo si è fermato dopo {n} risposte senza di te.",
+    "other": "Il gruppo si è fermato dopo {n} risposte senza di te."
+  },
+  "{names} are next.": {
+    "one": "Tocca a {names}.",
+    "many": "Tocca a {names}.",
+    "other": "Tocca a {names}."
   }
 }

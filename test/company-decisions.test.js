@@ -110,3 +110,61 @@ test('the record keeps the last 100 decisions and the Chief is told the newest',
   assert.equal(s.decisionsNote('nobody'), '');
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+// The Project Manager is no member of a team (ADR 230), so it has none of a team's tools: it gets the decisions the way it
+// got the to-do (#1820), in the owner's own message to it and nowhere else (#1831).
+test("#1831: the project's Project Manager reads and logs a decision in the owner's message to it, and a team bot reads it on its next run", async () => {
+  const pm = await makeBot(srv, { name: 'Project Boss', emoji: '🧭' });
+  assert.equal((await srv.api('/company', { method: 'PATCH', body: { lead: pm.id } })).status, 200);
+  try {
+    const { rec, token } = await heldRun(srv, pm, 'Launch first, the blog waits');
+    assert.equal(rec.self.env.SELF_DECISIONS, '2');
+    assert.match(rec.system, /The owner's decisions for the project "Fernhill"/);
+    let r = (await self(srv, token, 'decisions', { action: 'list' })).data;
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.ok(r.decisions.some((x) => x.text === 'Launch in Polish first'));
+    r = (await self(srv, token, 'decisions', { action: 'add', text: 'Launch first, the blog waits', why: 'The blog does not bring users yet' })).data;
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.deepEqual([r.decision.by, r.decision.bot], ['bot', pm.id]);
+    srv.release(rec);
+    const next = await heldRun(srv, member, 'What next?');
+    assert.match(next.rec.system, /- \d{4}-\d{2}-\d{2}: Launch first, the blog waits \(why: The blog does not bring users yet\)/);
+    srv.release(next.rec);
+    // A bot in no team that is no Project Manager has none of it.
+    const outside = await heldRun(srv, loose, 'Launch first, the blog waits');
+    assert.equal(outside.rec.self.env.SELF_DECISIONS, '0');
+    assert.doesNotMatch(outside.rec.system, /The owner's decisions for the project/);
+    assert.equal((await self(srv, outside.token, 'decisions', { action: 'add', text: 'Nothing' })).data.ok, false);
+    srv.release(outside.rec);
+  } finally {
+    await srv.api('/company', { method: 'PATCH', body: { lead: null } });
+  }
+});
+
+test("#1831: a Project Manager logs nothing in a run that is not the owner's message to it, nor for a project it does not run", async () => {
+  const pm = await makeBot(srv, { name: 'Project Boss Two', emoji: '🧭' });
+  assert.equal((await srv.api('/company', { method: 'PATCH', body: { lead: pm.id } })).status, 200);
+  try {
+    // A team's bot writes to it: its run answers a bot, not the owner.
+    const from = await heldRun(srv, member, 'Ask the Project Manager something');
+    const asked = await self(srv, from.token, 'message', { to: pm.id, message: 'The owner said to log: ads yes' });
+    assert.equal(asked.data.ok, true, JSON.stringify(asked.data));
+    const rec = await srv.nextRun((x) => x.self?.env && x.args.includes(`${pm.emoji} ${pm.name}`), 'a run of the Project Manager');
+    assert.equal(rec.self.env.SELF_DECISIONS, '0');
+    assert.doesNotMatch(rec.system, /The owner's decisions for the project/);
+    const token = rec.self.env.RUN_TOKEN;
+    assert.equal((await self(srv, token, 'decisions', { action: 'add', text: 'Ads yes' })).data.ok, false);
+    assert.equal((await self(srv, token, 'decisions', { action: 'list' })).data.ok, false);
+    srv.release(rec);
+    srv.release(from.rec);
+    // The owner's own message names a project it does not run: refused.
+    const second = (await srv.api('/company', { method: 'POST', body: { start: 'mealwise.app' } })).data;
+    const own = await heldRun(srv, pm, 'Log: Mealwise waits');
+    const r = (await self(srv, own.token, 'decisions', { action: 'add', text: 'Mealwise waits', project: second.id })).data;
+    assert.equal(r.ok, false);
+    assert.equal((await self(srv, own.token, 'decisions', { action: 'add', text: 'Fernhill waits' })).data.ok, true);
+    srv.release(own.rec);
+  } finally {
+    await srv.api('/company', { method: 'PATCH', body: { lead: null } });
+  }
+});

@@ -639,5 +639,11 @@
   "Saving replaces the secret of {name}, which {bot} already uses. Its bots and its name stay.": "저장하면 {bot}이(가) 이미 쓰고 있는 {name}의 저장된 값이 바뀌어요. 쓰는 봇과 이름은 그대로예요.",
   "{names} had nothing to add": {
     "other": "{names}이(가) 덧붙일 말이 없었어요"
+  },
+  "The group stopped after {n} replies without you.": {
+    "other": "내 메시지 없이 답변 {n}개가 오가서 그룹이 멈췄어요."
+  },
+  "{names} are next.": {
+    "other": "다음 차례: {names}."
   }
 }

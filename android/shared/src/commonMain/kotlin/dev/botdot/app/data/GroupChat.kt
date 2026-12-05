@@ -641,7 +641,7 @@ class GroupChat(
             },
             next = next,
             nextWords = if (next.isEmpty()) "" else tr("Next: {names}", "names" to namesList(next.map { it.name })),
-            limit = limit?.text,
+            limit = limit?.let { it.words(it.names(bots)) },
             waiting = waits.map { GroupWaitingView(it, waitsWords(it, bots), canSteerGroup(features) && waitsLine(it, bots).isNotEmpty()) },
             sent = outbox.sent?.unlessIn(ownWords()),
             sending = outbox.sending,

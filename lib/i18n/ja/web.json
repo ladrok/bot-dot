@@ -969,6 +969,12 @@
   "What you write here, all of them read.": "ここに書いたことは全員が読みます。",
   "Earlier messages": "以前のメッセージ",
   "The group stopped.": "グループが停止しました。",
+  "The group stopped after {n} replies without you.": {
+    "other": "あなたの発言なしに{n}件の返信が続き、グループが停止しました。"
+  },
+  "{names} are next.": {
+    "other": "次は{names}です。"
+  },
   "Go on": "続ける",
   "Stop {name}": "{name}を停止",
   "Stop all": "すべて停止",

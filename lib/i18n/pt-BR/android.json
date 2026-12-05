@@ -671,5 +671,15 @@
     "one": "{names} não tinha nada a acrescentar",
     "many": "{names} não tinham nada a acrescentar",
     "other": "{names} não tinham nada a acrescentar"
+  },
+  "The group stopped after {n} replies without you.": {
+    "one": "O grupo parou após {n} resposta sem você.",
+    "many": "O grupo parou após {n} respostas sem você.",
+    "other": "O grupo parou após {n} respostas sem você."
+  },
+  "{names} are next.": {
+    "one": "Agora é a vez de {names}.",
+    "many": "Agora é a vez de {names}.",
+    "other": "Agora é a vez de {names}."
   }
 }

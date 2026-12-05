@@ -654,5 +654,13 @@
   "{names} had nothing to add": {
     "one": "{names} had niets toe te voegen",
     "other": "{names} hadden niets toe te voegen"
+  },
+  "The group stopped after {n} replies without you.": {
+    "one": "De groep is na {n} antwoord zonder jou gestopt.",
+    "other": "De groep is na {n} antwoorden zonder jou gestopt."
+  },
+  "{names} are next.": {
+    "one": "{names} is aan de beurt.",
+    "other": "{names} zijn aan de beurt."
   }
 }

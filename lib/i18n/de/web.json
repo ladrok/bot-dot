@@ -1000,6 +1000,14 @@
   "What you write here, all of them read.": "Was du hier schreibst, lesen alle.",
   "Earlier messages": "Frühere Nachrichten",
   "The group stopped.": "Die Gruppe hat angehalten.",
+  "The group stopped after {n} replies without you.": {
+    "one": "Die Gruppe hat nach {n} Antwort ohne dich angehalten.",
+    "other": "Die Gruppe hat nach {n} Antworten ohne dich angehalten."
+  },
+  "{names} are next.": {
+    "one": "{names} ist als Nächstes dran.",
+    "other": "{names} sind als Nächstes dran."
+  },
   "Go on": "Weitermachen",
   "Stop {name}": "{name} stoppen",
   "Stop all": "Alle stoppen",

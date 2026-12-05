@@ -666,5 +666,15 @@
   "Only what is in this file loads": "Seul le contenu de ce fichier est chargé",
   "The files beside it load, nothing from the internet": "Les fichiers voisins sont chargés, rien depuis internet",
   "This no longer waits for your OK.": "Ceci n'attend plus ton accord.",
-  "Saving replaces the secret of {name}, which {bot} already uses. Its bots and its name stay.": "L'enregistrement remplace la valeur enregistrée de {name}, que {bot} utilise déjà. Ses bots et son nom restent les mêmes."
+  "Saving replaces the secret of {name}, which {bot} already uses. Its bots and its name stay.": "L'enregistrement remplace la valeur enregistrée de {name}, que {bot} utilise déjà. Ses bots et son nom restent les mêmes.",
+  "The group stopped after {n} replies without you.": {
+    "one": "Le groupe s'est arrêté après {n} réponse sans toi.",
+    "many": "Le groupe s'est arrêté après {n} réponses sans toi.",
+    "other": "Le groupe s'est arrêté après {n} réponses sans toi."
+  },
+  "{names} are next.": {
+    "one": "C'est au tour de {names}.",
+    "many": "C'est au tour de {names}.",
+    "other": "C'est au tour de {names}."
+  }
 }

@@ -1031,6 +1031,16 @@
   "What you write here, all of them read.": "Всё, что вы пишете здесь, читают все они.",
   "Earlier messages": "Предыдущие сообщения",
   "The group stopped.": "Группа остановилась.",
+  "The group stopped after {n} replies without you.": {
+    "one": "Группа остановилась после {n} ответа без вас.",
+    "few": "Группа остановилась после {n} ответов без вас.",
+    "many": "Группа остановилась после {n} ответов без вас."
+  },
+  "{names} are next.": {
+    "one": "Следующий: {names}.",
+    "few": "Следующие: {names}.",
+    "many": "Следующие: {names}."
+  },
   "Go on": "Продолжить",
   "Stop {name}": "Остановить {name}",
   "Stop all": "Остановить всех",

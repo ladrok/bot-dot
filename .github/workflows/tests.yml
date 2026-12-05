@@ -48,7 +48,8 @@ jobs:
       installer: ${{ steps.which.outputs.installer }}
     steps:
       # A pull request's checkout is its merge commit: the first parent is the base, so the diff is the change.
-      # A push to main checks out the pushed commit: its first parent is main before it, so the same diff holds.
+      # A push to main diffs main before the push (github.event.before) against the pushed commit, so a push of several
+      # commits counts them all; when that commit can't be found (a force-push), everything runs.
       - if: github.event_name == 'pull_request' || github.event_name == 'push'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -56,6 +57,7 @@ jobs:
       - id: which
         env:
           EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
           SERVER: ${{ toJSON(inputs.server) != 'false' }}
           ANDROID: ${{ toJSON(inputs.android) != 'false' }}
         run: |
@@ -80,8 +82,17 @@ jobs:
           ^(README|docs/install-linux)\.md$
           ^tests/integration/(install-real\..*|test-install\.js|install-prereqs\..*)$
           ^\.github/workflows/(tests|install|images)\.yml$'
-          if [ "$EVENT" = pull_request ] || [ "$EVENT" = push ]; then
+          FILES=
+          if [ "$EVENT" = pull_request ]; then
             FILES="$(git diff --name-only HEAD^1 HEAD)"
+          elif [ "$EVENT" = push ]; then
+            if git cat-file -e "$BEFORE^{commit}" 2>/dev/null || git fetch -q --depth=1 origin "$BEFORE" 2>/dev/null; then
+              FILES="$(git diff --name-only "$BEFORE" HEAD)"
+            else
+              EVENT=unknown-before
+            fi
+          fi
+          if [ "$EVENT" = pull_request ] || [ "$EVENT" = push ]; then
             printf '%s\n' "$FILES"
             SERVER=false ANDROID=false PHONES=false INSTALLER=false
             if printf '%s\n' "$FILES" | grep -qvE '^(android|ios)/' || printf '%s\n' "$FILES" | grep -qE '(\.md|/ui/Theme\.kt)$'; then SERVER=true; fi

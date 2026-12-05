@@ -42,12 +42,15 @@ test('the changes job gives the installer output: true on every event but a pull
   assert.match(which.run, /else\s+PHONES=true INSTALLER=true\s+fi/, 'a call from a workflow, and a run by hand, run every test');
   assert.match(which.run, /INSTALLER=false/);
   // The pull request's own step, run on a diff.
-  const run = (files, event = 'pull_request') => {
-    const script = which.run.replace('git diff --name-only HEAD^1 HEAD', `printf '%s\\n' ${files.map((f) => `'${f}'`).join(' ')}`);
+  // A push stands in git: main before it is found (found) or not, and its diff to the pushed commit is `files`.
+  const run = (files, event = 'pull_request', found = true) => {
+    const list = `printf '%s\\n' ${files.map((f) => `'${f}'`).join(' ')}`;
+    const script = which.run.replace('git diff --name-only HEAD^1 HEAD', list).replace('git diff --name-only "$BEFORE" HEAD', list)
+      .replace('git cat-file -e "$BEFORE^{commit}" 2>/dev/null || git fetch -q --depth=1 origin "$BEFORE" 2>/dev/null', found ? 'true' : 'false');
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-changes-'));
     try {
       const out = path.join(dir, 'out');
-      const r = spawnSync('bash', ['-eo', 'pipefail', '-c', script], { env: { PATH: process.env.PATH, EVENT: event, GITHUB_OUTPUT: out }, encoding: 'utf8' });
+      const r = spawnSync('bash', ['-eo', 'pipefail', '-c', script], { env: { PATH: process.env.PATH, EVENT: event, SERVER: 'true', ANDROID: 'true', GITHUB_OUTPUT: out }, encoding: 'utf8' });
       assert.equal(r.status, 0, r.stderr);
       return Object.fromEntries(fs.readFileSync(out, 'utf8').trim().split('\n').map((l) => l.split('=')));
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
@@ -64,6 +67,9 @@ test('the changes job gives the installer output: true on every event but a pull
   assert.deepEqual(run(['lib/jobs.js', 'docs/api.md'], 'push'), run(['lib/jobs.js', 'docs/api.md']));
   assert.equal(run(['install.sh'], 'push').installer, 'true');
   assert.equal(run(['android/app/build.gradle.kts'], 'push').server, 'false');
+  assert.equal(tests.jobs.changes.steps.find((st) => st.id === 'which').env.BEFORE, '${{ github.event.before }}', 'a push diffs every commit it carried');
+  assert.match(which.run, /git diff --name-only "\$BEFORE" HEAD/);
+  assert.deepEqual(run(['lib/jobs.js'], 'push', false), { server: 'true', android: 'true', phones: 'true', installer: 'true' }, 'main before the push not found: everything runs');
   // The one that is not a pull request.
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-changes-'));
   try {

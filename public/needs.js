@@ -116,6 +116,7 @@ function showNeeds() {
   if (state.view === 'needs') renderNeeds();
   drawChatCards(); // the cards at the end of the open bot's or Chief's chat
   if (state.view === 'group') drawGroupCards(); // the cards at the end of the open group (groups.js)
+  if (typeof Company !== 'undefined') Company.drawRail?.(); // a project's square counts these cards (Keypad.projectWaits, #1826)
 }
 
 // A row of Needs you that answers in place (answersInline) says only a line: its words open the card where it stands, at

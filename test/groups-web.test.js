@@ -1228,6 +1228,30 @@ test('web: the feed keeps the row and the open chat as the server says them, and
   assert.match(app, /if \(typeof followGroups === 'function'\) followGroups\(es\);/, 'on each feed the page opens (feed.js)');
 });
 
+test('web: a team chat\'s question or its answer redraws the rail, whose square counts it (#1826)', () => {
+  const p = page({ reply: async () => ({ items: [] }) });
+  p.chat([message('m1', 'All clear?')]);
+  const heard = {};
+  p.doc['#modal'] = { open: false };
+  let drawn = 0;
+  p.ctx.Company = { drawRail: () => { drawn++; } };
+  p.ctx.followGroups({ addEventListener: (type, fn) => { (heard[type] ||= []).push(fn); } });
+  const say = (type, d) => heard[type].forEach((fn) => fn({ data: JSON.stringify(d) }));
+  const asks = { botId: 'coder', botName: 'Coder', text: 'Which branch?', runId: 'r1', at: at(3) };
+  // A chat that is no team's is in no project's square: the rail has nothing to redraw.
+  say('group_asks', { chat: 'group:g1', groupId: 'g1', asks });
+  assert.equal(drawn, 0);
+  p.group().team = 't1';
+  say('group_asks', { chat: 'group:g1', groupId: 'g1', asks });
+  assert.equal(drawn, 1, 'the new question is counted at once');
+  say('group_asks', { chat: 'group:g1', groupId: 'g1', asks: null });
+  assert.equal(drawn, 2, 'the answered one is not counted any more');
+  say('group_asks', { groupId: 'other', asks });
+  assert.equal(drawn, 2, 'a chat the page does not hold changes nothing');
+  // The cards of Needs you are in the square too: showNeeds draws it (needs.js).
+  assert.match(read('needs.js'), /Company\.drawRail\?\.\(\); \/\/ a project's square counts these cards/);
+});
+
 // ---------- a turn's working line (ALV-004; docs/api.md, "The working line") ----------
 
 const NEW = ['groups', 'unread', 'working-line'];

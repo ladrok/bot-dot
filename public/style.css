@@ -2042,7 +2042,7 @@ a.g-name:hover, a.g-name:focus-visible { text-decoration: underline; text-underl
   .sidebar.searching .keypad { flex: none; padding-bottom: var(--sp-8); }
   .sidebar.searching .kp-keys { display: none; }
 }
-/* ---------- the soft shell (#1855, docs/decisions/2026-12-05-the-web-page-and-android-follow-the-system-light-or-dark.md) ----------
+/* ---------- the soft shell (#1855, docs/decisions/2026-12-05-the-soft-shell-is-drawn-by-a-window-around-the-list-and-the-main-pane.md) ----------
    A wide window floats on the canvas: the rail (above) and one rounded window, the list on the window's own surface and
    the main pane a lighter, lined one inside it. Narrower windows keep their structure: no canvas, no frame, the
    same surfaces. */

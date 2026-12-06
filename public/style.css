@@ -32,6 +32,9 @@
   --mention: #378add;      /* jobs and skills mentioned in your bubbles: one blue, as in the apps */
   --mention-text: #15508a; /* a word in that blue on a surface: a SWOT's Opportunities, a work chip */
   --warn-line: #ef9f27;    /* the border of a warning on a card */
+  --cal-dot: #5b45d6;      /* the Calendar tile's dot and the project's items in it; web only, as the check-in and Files accents (#1889) */
+  --files-dot: #8a5a00;    /* the Files tile's dot */
+  --checkin: #8a6a00;      /* a check-in's chip and dot in the calendar */
   --ok: #2f9e6e;           /* dots, fills and switches; text takes --ok-text */
   --ok-text: #0a5a36;
   --ok-soft: #c3dccf;
@@ -119,6 +122,9 @@
     --warn: #e2a846;
     --warn-text: #e2a846;
     --warn-soft: #2c2413;
+    --cal-dot: #8e7cff;
+    --files-dot: #e8b44a;
+    --checkin: #f5c542;
     --fig-ink: #ffffff;
     --raise: #0f0f0f;
     --raise-2: #171717;
@@ -159,6 +165,9 @@
   --warn: #e2a846;
   --warn-text: #e2a846;
   --warn-soft: #2c2413;
+  --cal-dot: #8e7cff;
+  --files-dot: #e8b44a;
+  --checkin: #f5c542;
   --fig-ink: #ffffff;
   --raise: #0f0f0f;
   --raise-2: #171717;
@@ -3466,7 +3475,7 @@ button.cf-chip:hover { color: var(--text); }
 .cf-side .cf-new, .cf-side .cf-suggest { grid-column: 1 / -1; }
 /* The Calendar tile (#695): this week's days, today lit, a dot under a day with something on it; the next items. */
 .cf-cal { grid-column: 1 / -1; display: flex; flex-direction: column; gap: var(--sp-16); padding: var(--sp-16) var(--sp-16); border: 0; border-radius: var(--r-14); background: var(--raise-2); box-shadow: var(--lift); cursor: pointer; }
-.cf-cal .cf-room-head .cf-dot { --c: #8e7cff; }
+.cf-cal .cf-room-head .cf-dot { --c: var(--cal-dot); }
 .cf-cal-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--sp-8); }
 .cf-cal-day { display: flex; flex-direction: column; align-items: center; gap: var(--sp-4); padding: var(--sp-8) 0 var(--sp-8); border: 0; border-radius: var(--r-14); background: transparent; color: var(--text); font: inherit; cursor: pointer; }
 .cf-cal-day:hover { background: var(--fill); }
@@ -3486,7 +3495,9 @@ button.cf-chip:hover { color: var(--text); }
 .cf-cal-rep { flex: none; width: 15px; height: 15px; fill: none; stroke: var(--faint); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 /* The Files tile (project-files): the folder's newest files; a click opens the folder, a row its file. */
 .cf-files { grid-column: 1 / -1; display: flex; flex-direction: column; gap: var(--sp-8); padding: var(--sp-16); border: 0; border-radius: var(--r-14); background: var(--raise-2); box-shadow: var(--lift); cursor: pointer; min-width: 0; }
-.cf-files .cf-room-head .cf-dot { --c: #e8b44a; }
+.cf-files .cf-room-head .cf-dot { --c: var(--files-dot); }
+.cf-files-line, .cf-files-problem, .cf-cal-error { margin: 0; font-size: var(--fs-12); color: var(--muted); }
+.cf-files-problem, .cf-cal-error { color: var(--err); }
 .cf-files-rows { display: flex; flex-direction: column; min-width: 0; }
 .cf-files-row { display: flex; align-items: center; gap: var(--sp-12); min-height: 40px; padding: 0 var(--sp-4); border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-14); text-align: left; cursor: pointer; min-width: 0; }
 .cf-files-row:hover { background: var(--fill); }

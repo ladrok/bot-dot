@@ -1823,5 +1823,8 @@
     "one": "{names} no tenía nada que añadir",
     "many": "{names} no tenían nada que añadir",
     "other": "{names} no tenían nada que añadir"
-  }
+  },
+  "Appearance": "Apariencia",
+  "Light": "Claro",
+  "Dark": "Oscuro"
 }

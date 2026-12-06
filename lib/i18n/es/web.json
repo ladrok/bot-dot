@@ -1999,5 +1999,8 @@
     "other": "{names} no tenían nada que añadir"
   },
   "Stopped": "Detenido",
-  "No runs today yet.": "Hoy aún no hay ejecuciones"
+  "No runs today yet.": "Hoy aún no hay ejecuciones",
+  "Appearance": "Apariencia",
+  "Light": "Claro",
+  "Dark": "Oscuro"
 }

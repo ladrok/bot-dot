@@ -4,7 +4,9 @@ import dev.botdot.app.data.without
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -52,7 +54,10 @@ import dev.botdot.app.ui.BOARD
 import dev.botdot.app.ui.HomePage
 import dev.botdot.app.ui.HomeTab
 import dev.botdot.app.ui.rememberSpaceWays
+import dev.botdot.app.data.Appearance
 import dev.botdot.app.data.Spaces
+import androidx.compose.ui.graphics.toArgb
+import dev.botdot.app.ui.paperOf
 import dev.botdot.app.ui.HomePanes
 import dev.botdot.app.ui.LocalGround
 import dev.botdot.app.ui.WindowSurface
@@ -142,9 +147,25 @@ class MainActivity : ComponentActivity() {
     /** The keys whose press the list used: their release is its too, so nothing else acts on half a press. */
     private val keysUsed = mutableSetOf<Int>()
 
+    /**
+     * The bars follow the system (#1854) until an appearance is chosen (#1867): light icons on a dark paper, dark icons on a light
+     * one. The window behind the first frame takes the paper's colour, which the window theme (values-night) only knows by
+     * the device.
+     */
+    private fun showBars(appearance: Appearance) {
+        val style = when (appearance) {
+            Appearance.System -> SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
+            Appearance.Light -> SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+            Appearance.Dark -> SystemBarStyle.dark(Color.TRANSPARENT)
+        }
+        enableEdgeToEdge(style, style)
+        val device = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        window.setBackgroundDrawable(ColorDrawable(paperOf(appearance.dark(device)).bg.toArgb()))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
-        // The bars follow the system (#1854): light icons on a dark device, dark icons on a light one.
-        enableEdgeToEdge(SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT), SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT))
+        val app = BotDotApp.of(this)
+        showBars(app.appearance.current)
         super.onCreate(savedInstanceState)
         // Only the first time: when the phone turns, the same intent would share its files (or open its chat) again.
         if (savedInstanceState == null) handle(intent)
@@ -153,9 +174,11 @@ class MainActivity : ComponentActivity() {
             sharedUris.value = androidx.core.os.BundleCompat.getParcelableArrayList(savedInstanceState, SHARED_URIS, Uri::class.java).orEmpty()
             sharedText.value = savedInstanceState.getString(SHARED_TEXT).orEmpty()
         }
-        val app = BotDotApp.of(this)
 
         setContent {
+            // The bars' icons and the window behind Compose follow the appearance chosen in Settings (#1867).
+            val appearance = app.appearance.current
+            LaunchedEffect(appearance) { showBars(appearance) }
             BotDotTheme {
                 DocumentViewerHost() // a file opened in the app (#251), over whatever is on screen
                 val server by app.settings.server.collectAsState(initial = "…")

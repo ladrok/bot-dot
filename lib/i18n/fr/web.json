@@ -1999,5 +1999,8 @@
     "other": "{names} n'avaient rien à ajouter"
   },
   "Stopped": "Arrêté",
-  "No runs today yet.": "Aucune exécution aujourd'hui"
+  "No runs today yet.": "Aucune exécution aujourd'hui",
+  "Appearance": "Apparence",
+  "Light": "Clair",
+  "Dark": "Sombre"
 }

@@ -644,5 +644,8 @@
   },
   "{names} are next.": {
     "other": "Berikutnya: {names}."
-  }
+  },
+  "Appearance": "Tampilan",
+  "Light": "Terang",
+  "Dark": "Gelap"
 }

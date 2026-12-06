@@ -395,6 +395,13 @@ fun SettingsScreen(
             val proxyApi = api
             if (adv && proxyApi != null && dev.botdot.app.data.Proxies.shows(server?.features)) ProxySection(proxyApi, ::tell, ::saved)
 
+            // The appearance of the app on this device (#1867): System, Light or Dark, kept here and not in the account, drawn at once.
+            Choice(tr("Appearance"), app.appearance.current.id, listOf("system" to tr("System"), "light" to tr("Light"), "dark" to tr("Dark"))) { to ->
+                app.appearance.choose(dev.botdot.app.data.Appearance.of(to))
+                saved()
+            }
+            Rule()
+
             // The interface's language (#645): saved by itself, and every screen draws again in it at once.
             if (server?.features?.contains(I18n.FEATURE) == true) {
                 Choice(tr("Language"), I18n.language, I18n.choices) { to ->

@@ -644,5 +644,8 @@
   },
   "{names} are next.": {
     "other": "次は{names}です。"
-  }
+  },
+  "Appearance": "外観",
+  "Light": "ライト",
+  "Dark": "ダーク"
 }

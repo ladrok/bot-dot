@@ -644,5 +644,8 @@
   },
   "{names} are next.": {
     "other": "다음 차례: {names}."
-  }
+  },
+  "Appearance": "화면 모드",
+  "Light": "라이트",
+  "Dark": "다크"
 }

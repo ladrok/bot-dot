@@ -1889,5 +1889,8 @@
     "other": "{names}이(가) 덧붙일 말이 없었어요"
   },
   "Stopped": "중지됨",
-  "No runs today yet.": "오늘은 아직 실행 기록이 없어요"
+  "No runs today yet.": "오늘은 아직 실행 기록이 없어요",
+  "Appearance": "화면 모드",
+  "Light": "라이트",
+  "Dark": "다크"
 }

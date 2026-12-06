@@ -64,6 +64,15 @@ class BotDotApp : Application(), SingletonImageLoader.Factory {
     lateinit var notifier: Notifier
     val feed by lazy { Feed(scope, feedKeep(getSharedPreferences("feed", MODE_PRIVATE))) }
 
+    /** The appearance chosen on this device (#1867): System, Light or Dark. Read as the app starts, so the first frame is drawn in it. */
+    val appearance by lazy {
+        val prefs = getSharedPreferences("appearance", MODE_PRIVATE)
+        dev.botdot.app.data.AppearanceStore(object : dev.botdot.app.data.AppearanceStore.Keep {
+            override fun read() = prefs.getString("appearance", null)
+            override fun write(value: String?) { prefs.edit { if (value == null) remove("appearance") else putString("appearance", value) } }
+        })
+    }
+
     /** Each chat's plan as the owner left it: folded or open, and the stopped plans dismissed (PlanMemory). */
     val plans by lazy {
         val prefs = getSharedPreferences("plan", MODE_PRIVATE)

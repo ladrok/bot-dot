@@ -644,5 +644,8 @@
   },
   "{names} are next.": {
     "other": "接下来轮到 {names}。"
-  }
+  },
+  "Appearance": "外观",
+  "Light": "浅色",
+  "Dark": "深色"
 }

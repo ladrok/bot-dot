@@ -1944,5 +1944,8 @@
     "other": "{names} hadden niets toe te voegen"
   },
   "Stopped": "Gestopt",
-  "No runs today yet.": "Vandaag nog geen uitvoeringen"
+  "No runs today yet.": "Vandaag nog geen uitvoeringen",
+  "Appearance": "Weergave",
+  "Light": "Licht",
+  "Dark": "Donker"
 }

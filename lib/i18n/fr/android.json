@@ -680,5 +680,8 @@
     "one": "C'est au tour de {names}.",
     "many": "C'est au tour de {names}.",
     "other": "C'est au tour de {names}."
-  }
+  },
+  "Appearance": "Apparence",
+  "Light": "Clair",
+  "Dark": "Sombre"
 }

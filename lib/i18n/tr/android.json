@@ -622,5 +622,8 @@
   "{names} are next.": {
     "one": "Sıradaki: {names}.",
     "other": "Sıradaki: {names}."
-  }
+  },
+  "Appearance": "Görünüm",
+  "Light": "Açık",
+  "Dark": "Koyu"
 }

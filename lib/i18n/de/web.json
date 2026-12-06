@@ -1944,5 +1944,8 @@
     "other": "{names} hatten nichts hinzuzufügen"
   },
   "Stopped": "Gestoppt",
-  "No runs today yet.": "Heute noch keine Durchläufe"
+  "No runs today yet.": "Heute noch keine Durchläufe",
+  "Appearance": "Darstellung",
+  "Light": "Hell",
+  "Dark": "Dunkel"
 }

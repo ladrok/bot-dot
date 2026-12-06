@@ -1889,5 +1889,8 @@
     "other": "{names} tidak punya tambahan"
   },
   "Stopped": "Dihentikan",
-  "No runs today yet.": "Belum ada proses hari ini"
+  "No runs today yet.": "Belum ada proses hari ini",
+  "Appearance": "Tampilan",
+  "Light": "Terang",
+  "Dark": "Gelap"
 }

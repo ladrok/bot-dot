@@ -1532,5 +1532,8 @@
   "{names} had nothing to add": {
     "one": "{names} hatte nichts hinzuzufügen",
     "other": "{names} hatten nichts hinzuzufügen"
-  }
+  },
+  "Appearance": "Darstellung",
+  "Light": "Hell",
+  "Dark": "Dunkel"
 }

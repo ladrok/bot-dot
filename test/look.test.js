@@ -425,6 +425,7 @@ test('a [[draft]] block in a look\'s answer is posted as the mail draft\'s card 
   assert.equal((await w.tickAt('2026-10-05T09:30:00Z')).posted, true);
   assert.deepEqual(w.posted, ['Anna waits 3 days for your answer on Plans. Bob too, on Invoice.']);
   assert.deepEqual(w.offered[0].draft, { to: 'Anna <anna@example.com>', subject: 'Re: Plans', text: 'Hi Anna, Friday works.', state: 'draft' });
+  assert.equal(w.offered[0].prepare, true, 'a plain look is told to write a draft: its card is one the owner\'s tap sends (ADR 291)');
   const raised = JSON.parse(fs.readFileSync(path.join(w.dir, 'looks.json'), 'utf8')).raised;
   assert.equal(raised[0].text, 'Anna waits 3 days for your answer on Plans. Bob too, on Invoice.\nDraft to Anna <anna@example.com>: Re: Plans', 'the record names the draft');
 
@@ -439,6 +440,12 @@ test('a [[draft]] block in a look\'s answer is posted as the mail draft\'s card 
   const plain = make();
   await plain.tickAt('2026-10-05T09:30:00Z');
   assert.equal(plain.offered[0].draft, undefined);
+  // A brief, a hand-off or the get-to-know-me look is not told to write a draft: one it writes anyway is a card as ever, with no one-tap send.
+  const brief = make({ answer: `Your day.\n\n${block()}` });
+  brief.settings.lookTimes = ['09:00', '16:00'];
+  const r = await brief.tickAt('2026-10-05T09:00:00Z');
+  assert.deepEqual([r.posted, r.kind], [true, 'brief']);
+  assert.deepEqual([brief.offered[0].draft.subject, brief.offered[0].prepare], ['Re: Plans', undefined]);
   const nothing = make({ answer: `NOTHING\n${block()}` });
   assert.equal((await nothing.tickAt('2026-10-05T09:30:00Z')).posted, false, 'NOTHING stays nothing');
 });

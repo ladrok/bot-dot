@@ -168,3 +168,19 @@ test("closedCardNote: a turn after a card of questions is told it closed, unless
   assert.equal(closedCardNote({ role: 'chief', text: 'Done.' }, 'status?'), '', 'no card, nothing to say');
   assert.equal(closedCardNote(undefined, 'Hi'), '');
 });
+
+// ADR 288: what of an owner's answer to a question of the Chief's is typed, and what is a tap on its own words.
+test('typedOf: a message that equals an answer button is tapped, a card of questions answers question by question (ADR 288)', () => {
+  const { typedOf } = require('../lib/choices');
+  const buttons = { text: 'Is Anna your co-founder?', choices: ['Anna is my co-founder', 'A colleague'] };
+  assert.deepEqual(typedOf(buttons, 'Anna is my co-founder'), { tapped: true, typed: [] });
+  assert.deepEqual(typedOf(buttons, '  anna is my   Co-founder. '), { tapped: true, typed: [] }, 'case, spacing and the end mark are not a difference');
+  assert.deepEqual(typedOf(buttons, 'Anna is my co-founder, and we met in 2019'), { tapped: false, typed: ['Anna is my co-founder, and we met in 2019'] });
+  assert.deepEqual(typedOf({ text: 'Who is Anna?' }, 'My co-founder'), { tapped: false, typed: ['My co-founder'] }, 'no buttons: whatever came is typed');
+
+  const card = { text: 'Two questions', questions: ['Who is Anna?', 'Where do you live?'], questionChoices: [['Anna is my co-founder', 'A friend'], null] };
+  // The question of the card is the Chief's: only what follows "→" is the owner's.
+  assert.deepEqual(typedOf(card, 'Who is Anna?\n→ Anna is my co-founder\n\nWhere do you live?\n→ In Lodz, near the park'), { tapped: true, typed: ['In Lodz, near the park'] });
+  assert.deepEqual(typedOf(card, 'Who is Anna?\n→ She started the firm with me\n\nWhere do you live?\n→ –'), { tapped: false, typed: ['She started the firm with me'] }, 'a dash is no answer');
+  assert.deepEqual(typedOf(card, 'Where do you live?\n→ Warsaw'), { tapped: false, typed: ['Where do you live?\n→ Warsaw'] }, 'not the whole card, as the apps send it: a message the owner typed');
+});

@@ -2,6 +2,7 @@
 
 - **Status:** Accepted; its chip decisions superseded by [ADR 024](024-a-done-memory-change-is-no-row-under-a-reply.md) (2026-10-13)
 - **Owning task:** MEM-006
+- **Changed by:** [ADR 288](288-a-typed-answer-to-the-chiefs-own-question-is-the-owners-word.md) (an answer typed to a question marked as the Chief's own is the owner's word; "An answer to a look's message is never the owner's word" holds for every other unasked message)
 - **Amended by:** [ADR 278](278-a-note-is-the-owners-only-when-it-holds-the-owners-own-words.md) (a note the Chief files is the user's word only with the user's words quoted; otherwise it is `bot`)
 
 ## Context
@@ -79,7 +80,7 @@ No product surveyed documents an orchestrator that writes into another agent's m
 - **Supersedes, in [ADR 015](015-the-server-records-who-said-a-note.md):** "What the Chief's tools file is `bot` until ADR 017 is built". It is `owner` or `outside` now, and the Chief no longer reaches `POST /api/memory/shared`.
 - **Supersedes, in [ADR 016](016-a-forgotten-note-is-erased-and-a-removed-one-ends.md):** "The Chief's tools are handed no removed note" (above), "A Chief reply can be left out by the owner's mark only", and of what a forget does not reach, "a Chief reply that quoted the forgotten thing, and another bot's run that held it": the Chief's forget names both.
 - **The Chief has to save first.** In a turn where it looked at a bot's run, read a file or recalled a past chat before it saved, the note is "after outside content", is unpinned before a bot's own conclusions when a pinned set is full, and can be changed by any bot. That it saves first rests on a sentence of its instructions; the milestone's live run shows whether it holds.
-- **An answer to a look's message is never the owner's word.** "Yes, and remember that I like those" is saved as outside content in that one turn. The owner says it again in a later message for it to count.
+- **An answer to a look's message is never the owner's word** (changed by [ADR 288](288-a-typed-answer-to-the-chiefs-own-question-is-the-owners-word.md) for a message marked as the Chief's own question, when the owner typed the answer). "Yes, and remember that I like those" is saved as outside content in that one turn. The owner says it again in a later message for it to count.
 - **A turn botdot started cannot save what it learned.** The Chief says what it would save, and the owner tells it to.
 - **A note filed with the wrong bot** is seen on the chip only, and corrected by chat. (Superseded by [ADR 024](024-a-done-memory-change-is-no-row-under-a-reply.md): there is no chip; it is seen in the Chief's reply, which names where it filed the note.) A bot created later is filed nothing that was filed with each bot it fitted before.
 - **A chat's turns cost more tokens than a single telling would:** the pinned shared notes and the Chief's own, up to 5,000 characters each, go with every turn.

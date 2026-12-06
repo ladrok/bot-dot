@@ -121,6 +121,9 @@ async function startServer({ dir, env = {}, broker = false, wait = true, account
       // How many runs of one bot go at once (ADR 062): a test file of what waits behind a busy bot sets 1 for the
       // whole file, before it starts its server (oneRunAtATime).
       ...(process.env.BOT_DOT_RUNS_MAX ? { BOT_DOT_RUNS_MAX: process.env.BOT_DOT_RUNS_MAX } : {}),
+      // What the Claude Code stand-in says of itself (lib/setup.js claudeCode) is not asked of it at every start in a test
+      // file that sets this before it starts its server and does not test that.
+      ...(process.env.BOT_DOT_CLAUDE_FACTS ? { BOT_DOT_CLAUDE_FACTS: process.env.BOT_DOT_CLAUDE_FACTS } : {}),
       // What a restart cut off carries on by itself (ADR 140) only in a test file that sets this to on before it
       // starts its server: the others count the runs a restart leaves.
       BOT_DOT_RESTART_CARRY_ON: process.env.BOT_DOT_RESTART_CARRY_ON || 'off',

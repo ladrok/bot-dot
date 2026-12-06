@@ -337,7 +337,7 @@ if (process.argv[2] === 'import-account' || process.argv[2] === 'delete-account'
       doors.askConsoleDelete(account);
       const until = Date.now() + (Number(process.env.FRONT_DOOR_CONSOLE_DELETE_WAIT_MS) || 150_000);
       const pause = new Int32Array(new SharedArrayBuffer(4));
-      while (doors.accountExists(account) && Date.now() < until) Atomics.wait(pause, 0, 0, 250);
+      while (doors.accountExists(account) && Date.now() < until) Atomics.wait(pause, 0, 0, Math.max(1, Math.min(250, until - Date.now())));
       // Not refused: the running front door goes on deleting it, and root's step erases it once it has. Asked again
       // then, it says deleted.
       if (doors.accountExists(account)) {

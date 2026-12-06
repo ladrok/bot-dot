@@ -12,45 +12,77 @@ const script = path.join(__dirname, '..', 'deploy', 'staging.sh');
 // A stand-in for the machine's Docker: an image store in a file. It logs what changes the store (tag, rm,
 // builder prune) and refuses, as Docker does without force, to remove an image a container uses or a bare id
 // that has more than one name. `docker __build REF` is what the stand-in make images does for each image.
-const dockerStub = `#!${process.execPath}
-const fs = require('node:fs');
-const [store, log] = [process.env.STUB_STORE, process.env.STUB_DOCKER_LOG];
-const s = JSON.parse(fs.readFileSync(store, 'utf8'));
-const save = () => fs.writeFileSync(store, JSON.stringify(s));
-const a = process.argv.slice(2);
-const byRef = (r) => s.images.find((i) => i.id === r || i.tags.includes(r));
-const repo = (t) => t.slice(0, t.lastIndexOf(':'));
-const flag = (n) => { const i = a.indexOf(n); return i < 0 ? undefined : a[i + 1]; };
-if (a[0] === 'info') { console.log(process.env.STUB_DIR); process.exit(0); }
-if (a[0] === 'image' && a[1] === 'inspect') { const i = byRef(a.at(-1)); if (!i) process.exit(1); console.log(i.id); process.exit(0); }
-if (a[0] === 'image' && a[1] === 'ls') {
-  const filters = []; a.forEach((x, k) => { if (x === '--filter') filters.push(a[k + 1]); });
-  const only = a.length > 2 && !a.at(-1).startsWith('-') && a.at(-2) !== '--filter' && a.at(-2) !== '--format' ? a.at(-1) : null;
-  let rows = s.images;
-  if (filters.includes('dangling=true')) rows = rows.filter((i) => !i.tags.length);
-  if (filters.includes('label=dev.botdot.self-built=true')) rows = rows.filter((i) => i.self);
-  if (only) { for (const i of rows) for (const t of i.tags) if (repo(t) === only) console.log(t + ' ' + i.id); process.exit(0); }
-  for (const i of rows) console.log(i.id);
-  process.exit(0);
+// The script calls docker some forty times, so the stand-in is awk, not a program of Node's: starting Node
+// takes 65 ms a call, and five deploys in a row took 13 s of it. The store is one line per image
+// (`img`, id, 1 if botdot built it, its names), one per image a container uses (`used`) and the count of builds (`n`).
+const dockerAwk = String.raw`
+function repo(t) { i = 0; for (j = length(t); j > 0; j--) if (substr(t, j, 1) == ":") { i = j; break }; return substr(t, 1, i - 1) }
+function has(k, t,   m, c) { c = split(tags[k], m, " "); for (x = 1; x <= c; x++) if (m[x] == t) return 1; return 0 }
+function without(k, t,   m, c, out) { c = split(tags[k], m, " "); out = ""; for (x = 1; x <= c; x++) if (m[x] != t) out = out (out == "" ? "" : " ") m[x]; tags[k] = out }
+function count(k,   m) { return split(tags[k], m, " ") }
+function byRef(r,   k) { for (k = 1; k <= n; k++) if (id[k] == r || has(k, r)) return k; return 0 }
+function save(   k, u) {
+  printf "" > store
+  for (k = 1; k <= n; k++) printf "img\t%s\t%s\t%s\n", id[k], self[k], tags[k] >> store
+  for (u in used) printf "used\t%s\n", u >> store
+  printf "n\t%d\n", builds >> store
+  close(store)
 }
-if (a[0] !== '__build') fs.appendFileSync(log, 'docker ' + a.join(' ') + '\\n');
-if (a[0] === 'tag') { const i = byRef(a[1]); for (const o of s.images) o.tags = o.tags.filter((t) => t !== a[2]); i.tags.push(a[2]); save(); process.exit(0); }
-if (a[0] === 'image' && a[1] === 'rm') {
-  const r = a[2]; const i = byRef(r);
-  if (!i) process.exit(1);
-  if (i.tags.includes(r) && i.tags.length > 1) { i.tags = i.tags.filter((t) => t !== r); save(); process.exit(0); }
-  if (i.id === r && i.tags.length > 1) process.exit(1);
-  if (s.used.includes(i.id)) process.exit(1);
-  s.images = s.images.filter((x) => x !== i); save(); process.exit(0);
-}
-if (a[0] === '__build') {
-  s.n = (s.n || 0) + 1;
-  for (const o of s.images) o.tags = o.tags.filter((t) => t !== a[1]);
-  // Docker's containerd image store drops the image a build took the name of, unless another name holds it.
-  if (process.env.STUB_DROPS_REPLACED) s.images = s.images.filter((o) => o.tags.length || !o.self || s.used.includes(o.id) || /old|used/.test(o.id));
-  s.images.push({ id: 'sha256:' + repo(a[1]).replace(/\\W/g, '') + '-b' + s.n, tags: [a[1]], self: true }); save(); process.exit(0);
+function drop(k,   y) { for (y = k; y < n; y++) { id[y] = id[y + 1]; self[y] = self[y + 1]; tags[y] = tags[y + 1] }; n-- }
+BEGIN {
+  store = ENVIRON["STUB_STORE"]; logf = ENVIRON["STUB_DOCKER_LOG"]
+  while ((getline line < store) > 0) {
+    split(line, f, "\t")
+    if (f[1] == "img") { n++; id[n] = f[2]; self[n] = f[3]; tags[n] = f[4] } else if (f[1] == "used") used[f[2]] = 1; else if (f[1] == "n") builds = f[2] + 0
+  }
+  close(store)
+  c = ARGC - 1
+  for (i = 1; i <= c; i++) a[i] = ARGV[i]
+  if (a[1] == "info") { print ENVIRON["STUB_DIR"]; exit 0 }
+  if (a[1] == "image" && a[2] == "inspect") { k = byRef(a[c]); if (!k) exit 1; print id[k]; exit 0 }
+  if (a[1] == "image" && a[2] == "ls") {
+    dangling = 0; labelled = 0
+    for (i = 1; i <= c; i++) if (a[i] == "--filter") { if (a[i + 1] == "dangling=true") dangling = 1; if (a[i + 1] == "label=dev.botdot.self-built=true") labelled = 1 }
+    only = (c > 4 && substr(a[c], 1, 1) != "-" && a[c - 1] != "--filter" && a[c - 1] != "--format") ? a[c] : ""
+    for (k = 1; k <= n; k++) {
+      if (dangling && count(k)) continue
+      if (labelled && self[k] != 1) continue
+      if (only != "") { m = split(tags[k], t, " "); for (x = 1; x <= m; x++) if (repo(t[x]) == only) print t[x] " " id[k] }
+      else print id[k]
+    }
+    exit 0
+  }
+  if (a[1] != "__build") { line = "docker"; for (i = 1; i <= c; i++) line = line " " a[i]; print line >> logf; close(logf) }
+  if (a[1] == "tag") {
+    k = byRef(a[2]); if (!k) exit 1
+    for (y = 1; y <= n; y++) without(y, a[3])
+    tags[k] = tags[k] (tags[k] == "" ? "" : " ") a[3]; save(); exit 0
+  }
+  if (a[1] == "image" && a[2] == "rm") {
+    r = a[3]; k = byRef(r)
+    if (!k) exit 1
+    if (has(k, r) && count(k) > 1) { without(k, r); save(); exit 0 }
+    if (id[k] == r && count(k) > 1) exit 1
+    if (id[k] in used) exit 1
+    drop(k); save(); exit 0
+  }
+  if (a[1] == "__build") {
+    builds++
+    for (y = 1; y <= n; y++) without(y, a[2])
+    # Docker's containerd image store drops the image a build took the name of, unless another name holds it.
+    if (ENVIRON["STUB_DROPS_REPLACED"] != "") {
+      for (y = n; y >= 1; y--) if (!(count(y) || self[y] != 1 || (id[y] in used) || id[y] ~ /old|used/)) drop(y)
+    }
+    name = repo(a[2]); gsub(/[^A-Za-z0-9_]/, "", name)
+    n++; id[n] = "sha256:" name "-b" builds; self[n] = 1; tags[n] = a[2]; save(); exit 0
+  }
+  exit 0
 }
 `;
+const dockerStub = `#!/bin/sh\nexec awk -f "$STUB_DOCKER_AWK" "$@"\n`;
+// The store a test gives, and what is left of it, as the stand-in keeps it.
+const storeText = ({ images, used = [], n = 0 }) => [...images.map((i) => `img\t${i.id}\t${i.self ? 1 : 0}\t${i.tags.join(' ')}`), ...used.map((u) => `used\t${u}`), `n\t${n}`].join('\n') + '\n';
+const storeImages = (text) => text.split('\n').filter((l) => l.startsWith('img\t')).map((l) => { const [, id, self, tags] = l.split('\t'); return { id, self: self === '1', tags: tags.split(' ').filter(Boolean) }; });
 
 // What the machine's Docker holds before a deploy: the running images, their previous ones, an earlier build's
 // nameless leftover, a stopped bot's computer from an older build, and images that are not botdot's.
@@ -79,7 +111,8 @@ function staging(t, { ref = 'feature-x', freeGb = 100, dirty = '', env = {}, ima
   fs.mkdirSync(path.join(src, 'deploy'), { recursive: true });
   fs.mkdirSync(path.join(src, '.git'));
   fs.mkdirSync(bin);
-  fs.writeFileSync(store, JSON.stringify(images));
+  fs.writeFileSync(store, storeText(images));
+  fs.writeFileSync(path.join(dir, 'docker.awk'), dockerAwk);
   fs.copyFileSync(script, path.join(src, 'deploy', 'staging.sh'));
   fs.writeFileSync(path.join(src, 'install.sh'), `echo "install.sh BOT_DOT_IMAGE=$BOT_DOT_IMAGE BOT_DOT_COMPUTER_IMAGE=$BOT_DOT_COMPUTER_IMAGE" >> "${log}"\n${installFails ? 'exit 1\n' : ''}`);
   const stub = (name, body) => fs.writeFileSync(path.join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
@@ -90,12 +123,12 @@ function staging(t, { ref = 'feature-x', freeGb = 100, dirty = '', env = {}, ima
   const args = ref === null ? [] : [ref];
   const r = spawnSync('sh', [path.join(src, 'deploy', 'staging.sh'), ...args], {
     encoding: 'utf8',
-    env: { PATH: `${bin}:${process.env.PATH}`, BOT_DOT_DIR: dir, STUB_DIR: dir, STUB_STORE: store, STUB_DOCKER_LOG: dockerLog, ...env },
+    env: { PATH: `${bin}:${process.env.PATH}`, BOT_DOT_DIR: dir, STUB_DIR: dir, STUB_STORE: store, STUB_DOCKER_AWK: path.join(dir, 'docker.awk'), STUB_DOCKER_LOG: dockerLog, ...env },
   });
   const read = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim().split('\n').filter(Boolean) : []);
-  const after = JSON.parse(fs.readFileSync(store, 'utf8'));
-  const named = Object.fromEntries(after.images.flatMap((i) => i.tags.map((tag) => [tag, i.id])));
-  return { ...r, calls: read(log), docker: read(dockerLog), ids: after.images.map((i) => i.id).sort(), named };
+  const after = storeImages(fs.readFileSync(store, 'utf8'));
+  const named = Object.fromEntries(after.flatMap((i) => i.tags.map((tag) => [tag, i.id])));
+  return { ...r, calls: read(log), docker: read(dockerLog), ids: after.map((i) => i.id).sort(), named };
 }
 
 test('staging takes the branch, builds both images and installs them, in that order', (t) => {

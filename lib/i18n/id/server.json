@@ -646,5 +646,9 @@
   "Refreshing a card": "Memuat ulang kartu",
   "Refresh a card of your project": "Muat ulang kartu di proyekmu",
   "Your memory is full, so not every fact could be saved. Ask the Chief to remove old notes, then tap Remember these again.": "Ingatanmu penuh, jadi tidak semua fakta bisa disimpan. Minta Kepala Staf menghapus catatan lama, lalu ketuk “Ingat ini” lagi.",
-  "That card was put away": "Kartu itu sudah disingkirkan."
+  "That card was put away": "Kartu itu sudah disingkirkan.",
+  "That message has no facts to remember": "Pesan itu tidak punya fakta untuk diingat.",
+  "Choose at least one line to keep": "Pilih setidaknya satu baris untuk disimpan.",
+  "That card has no such line": "Kartu itu tidak punya baris seperti itu.",
+  "Say whether to remember the facts or put the card away": "Katakan apakah faktanya diingat atau kartunya disingkirkan."
 }

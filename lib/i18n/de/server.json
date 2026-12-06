@@ -710,5 +710,9 @@
   "Refreshing a card": "Aktualisiert eine Karte",
   "Refresh a card of your project": "Eine Karte deines Projekts aktualisieren",
   "Your memory is full, so not every fact could be saved. Ask the Chief to remove old notes, then tap Remember these again.": "Dein Gedächtnis ist voll, deshalb konnten nicht alle Fakten gespeichert werden. Bitte den Stabschef, alte Notizen zu entfernen, und tippe dann noch einmal auf „Merken“.",
-  "That card was put away": "Diese Karte wurde weggelegt."
+  "That card was put away": "Diese Karte wurde weggelegt.",
+  "That message has no facts to remember": "Diese Nachricht enthält keine Fakten zum Merken.",
+  "Choose at least one line to keep": "Wähle mindestens eine Zeile zum Behalten aus.",
+  "That card has no such line": "Auf dieser Karte gibt es keine solche Zeile.",
+  "Say whether to remember the facts or put the card away": "Sag, ob die Fakten gemerkt oder die Karte weggelegt werden soll."
 }

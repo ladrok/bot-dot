@@ -646,5 +646,9 @@
   "Refreshing a card": "正在刷新卡片",
   "Refresh a card of your project": "刷新你项目的一张卡片",
   "Your memory is full, so not every fact could be saved. Ask the Chief to remove old notes, then tap Remember these again.": "你的记忆已满，所以没能保存所有内容。请让幕僚长删除旧笔记，然后再点一次“记住这些”。",
-  "That card was put away": "这张卡片已被收起。"
+  "That card was put away": "这张卡片已被收起。",
+  "That message has no facts to remember": "这条消息里没有可记住的内容。",
+  "Choose at least one line to keep": "请至少选一行保留。",
+  "That card has no such line": "这张卡片上没有这一行。",
+  "Say whether to remember the facts or put the card away": "请说明是要记住这些内容，还是收起这张卡片。"
 }

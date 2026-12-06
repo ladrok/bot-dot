@@ -650,5 +650,9 @@
   "Refreshing a card": "Actualizando una tarjeta",
   "Refresh a card of your project": "Actualizar una tarjeta de tu proyecto",
   "Your memory is full, so not every fact could be saved. Ask the Chief to remove old notes, then tap Remember these again.": "Tu memoria está llena, así que no se pudieron guardar todos los datos. Pídele al Jefe que quite notas antiguas y vuelve a tocar «Recordar esto».",
-  "That card was put away": "Esa tarjeta se guardó aparte."
+  "That card was put away": "Esa tarjeta se guardó aparte.",
+  "That message has no facts to remember": "Ese mensaje no tiene datos que recordar.",
+  "Choose at least one line to keep": "Elige al menos una línea para guardar.",
+  "That card has no such line": "Esa tarjeta no tiene esa línea.",
+  "Say whether to remember the facts or put the card away": "Di si hay que recordar los datos o guardar la tarjeta aparte."
 }

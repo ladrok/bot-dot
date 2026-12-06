@@ -64,13 +64,13 @@ const PROGRESS = 'todo-progress';
 // The item's one line of where it stands: plain text, '' for none. The page escapes it when it draws it.
 const note = (t) => (typeof t.note === 'string' ? t.note.trim() : '');
 // What the item came out with, as a tap target: { kind: 'file' | 'card' | 'run', ref, name } — a file by its name, a card by its
-// title, a run by none (the page says "Run") — or null for none, and for a card that is no longer on the board.
+// title, a run by none (the page says "Run"; `bot` is the bot that made it, when the server says) — or null for none, and for a card that is no longer on the board.
 function result(t, cards = []) {
   const r = t.result;
   if (!r || typeof r.ref !== 'string' || !r.ref) return null;
   if (r.kind === 'file') return { kind: 'file', ref: r.ref, name: r.ref.split('/').pop() };
   if (r.kind === 'card') { const c = (cards || []).find((x) => x.id === r.ref); return c ? { kind: 'card', ref: r.ref, name: String(c.title || '') } : null; }
-  return r.kind === 'run' ? { kind: 'run', ref: r.ref, name: '' } : null;
+  return r.kind === 'run' ? { kind: 'run', ref: r.ref, name: '', ...(typeof r.bot === 'string' && r.bot ? { bot: r.bot } : {}) } : null;
 }
 // The first day an item added now gets: the day it has, or its rhythm's first (a weekly one on a day of its weekdays, a monthly
 // one on its day), as botdot makes it whole (settle in lib/company.js); '' for none.

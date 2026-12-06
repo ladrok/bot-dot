@@ -213,7 +213,7 @@ private fun TodoRow(ui: CompanyUi, desk: ProjectDesk, r: ProjectTodo.Row, full: 
             r.by?.let { Text(it, color = p.faint, fontSize = Type.s12, lineHeight = Type.line16, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             // What the bot or the Chief recorded (ADR 286): its note, plain text, and what came out of it as a tap target.
             if (r.note.isNotEmpty()) Text(r.note, color = p.muted, fontSize = Type.s12, lineHeight = Type.line16, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            r.result?.let { res -> TodoResult(ui, c, t, res, ways) }
+            r.result?.let { res -> TodoResult(ui, c, res, ways) }
         }
         if (r.hold == ProjectTodo.Hold.DONE) {
             UndoLine(tr("Done")) { ui.scope.launch { desk.untickTodo(t.id) } }
@@ -267,13 +267,14 @@ private fun SwipeRow(swipes: ProjectTodo.Swipes, done: Boolean, deleteWords: Str
         }) { content() }
 }
 
-/** What came out of an item (ADR 286): a file opens in Files over the project's folder, a run in its bot's chat; a card is named only. */
+/** What came out of an item (ADR 286): a file opens in Files over the project's folder, a run in the chat of the bot that made it; a card is named only. */
 @Composable
-private fun TodoResult(ui: CompanyUi, c: Company, t: Todo, res: ProjectTodo.Result, ways: CompanyWays) {
+private fun TodoResult(ui: CompanyUi, c: Company, res: ProjectTodo.Result, ways: CompanyWays) {
     val p = LocalPaper.current
     val open: (() -> Unit)? = when (res.kind) {
         "file" -> c.folder?.let { f -> { ways.onFolderFile(f.name, res.ref) } }
-        "run" -> t.bot?.let { b -> { ui.app.jump = ChatHit(runId = res.ref, bot = BotRef(id = b)); ways.onBot(b) } }
+        // the chat of the bot that made the run (the item's bot may be another, or none); no bot said, no tap target
+        "run" -> res.bot?.let { b -> { ui.app.jump = ChatHit(runId = res.ref, bot = BotRef(id = b)); ways.onBot(b) } }
         else -> null
     }
     val icon = if (res.kind == "run") Icons.Filled.PlayArrow else Icons.Filled.Description

@@ -231,8 +231,8 @@ object ProjectTodo {
     /** The item's one line of where it stands: plain text, "" for none. */
     fun note(t: Todo): String = t.note?.trim().orEmpty()
 
-    /** What the item came out with, as a tap target: its [kind], its [ref] and its [name] (a file's, a card's title; none for a run). */
-    data class Result(val kind: String, val ref: String, val name: String)
+    /** What the item came out with, as a tap target: its [kind], its [ref] and its [name] (a file's, a card's title; none for a run) and for a run [bot], the bot that made it (null: the app cannot say whose chat it is in). */
+    data class Result(val kind: String, val ref: String, val name: String, val bot: String? = null)
 
     /** The item's result as a tap target: null for none, and for a card that is no longer on the board. */
     fun result(t: Todo, cards: List<ProjectCard>): Result? {
@@ -240,7 +240,7 @@ object ProjectTodo {
         return when (r.kind) {
             "file" -> Result("file", r.ref, r.ref.substringAfterLast('/'))
             "card" -> cards.firstOrNull { it.id == r.ref }?.let { Result("card", r.ref, it.title) }
-            "run" -> Result("run", r.ref, "")
+            "run" -> Result("run", r.ref, "", r.bot?.takeIf { it.isNotBlank() })
             else -> null
         }
     }

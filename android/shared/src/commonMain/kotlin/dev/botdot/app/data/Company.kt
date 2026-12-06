@@ -198,9 +198,9 @@ data class Todo(
 @Serializable
 data class TodoDoing(val by: String = "", val since: String = "")
 
-/** What came out of a to-do item (ADR 286): [kind] `file` (its [ref] a path from the project's folder), `card` (a card's id) or `run` (a run's id). */
+/** What came out of a to-do item (ADR 286): [kind] `file` (its [ref] a path from the project's folder), `card` (a card's id) or `run` (a run's id, with [bot], the bot that made the run: its chat is where the run is; an item from before has none). */
 @Serializable
-data class TodoResult(val kind: String = "", val ref: String = "")
+data class TodoResult(val kind: String = "", val ref: String = "", val bot: String? = null)
 
 /** How a to-do item repeats (#692): every day, on weekdays ([days], 0 is Sunday), on a day of the month, or every [n] days. */
 @Serializable

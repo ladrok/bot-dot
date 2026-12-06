@@ -133,3 +133,23 @@ test('a running project tells its calendar and files; a question waits in Needs 
   assert.match(note, /- the owner \(planned\): Item 0/);
   assert.match(note, /- and 2 more/);
 });
+
+test("a to-do someone is doing says its note, one line and inert, and the To-do tile no longer calls every open item a planned row (ADR 286)", () => {
+  const c = { phase: 'running', board: ['work', 'todo'], todos: [{ id: 't1', text: 'Send the numbers', done: false }, { id: 't2', text: 'Call Mia', done: false }] };
+  const snapshot = {
+    work: [
+      { id: 't1', kind: 'todo', name: 'Bookkeeper', state: 'working', text: 'Send the numbers', note: 'Waiting for the <b>API</b>\nkey', at: new Date().toISOString() },
+      { id: 't2', name: 'Bookkeeper', state: 'planned', text: 'Call Mia', at: '' },
+    ],
+    blockers: [], replies: [],
+  };
+  const note = boardNote(c, { snapshot, cards: [] });
+  assert.match(note, /- Bookkeeper \(working[^\n]*\): Send the numbers \(note: "Waiting for the [^\n]*API[^\n]* key"\)\n/);
+  assert.doesNotMatch(note, /<b>/, 'the note is inert, like the text');
+  assert.match(note, /- Bookkeeper \(planned\): Call Mia\n/, 'a row without a note has none');
+  assert.match(note, /To-do tile: 2 open, 0 done;[^\n]*"working" when someone says they are doing it, else "planned"/);
+  assert.doesNotMatch(note, /are also the "planned" rows/);
+  const long = boardNote(c, { snapshot: { work: [{ name: 'A', state: 'working', text: 't', note: 'n'.repeat(300), at: '' }], blockers: [], replies: [] }, cards: [] });
+  const kept = long.match(/note: "(n+)[^"]*"/);
+  assert.ok(kept && kept[1].length <= 140 && kept[1].length >= 130, `the note is cut at 140 (${kept?.[1].length})`);
+});

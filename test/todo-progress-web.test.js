@@ -41,6 +41,7 @@ test('a result is a tap target with a name: a file by its name, a card by its ti
   assert.deepEqual(T.result(item({ result: { kind: 'file', ref: 'reports/q3.md' } }), cards), { kind: 'file', ref: 'reports/q3.md', name: 'q3.md' });
   assert.deepEqual(T.result(item({ result: { kind: 'card', ref: 'c1' } }), cards), { kind: 'card', ref: 'c1', name: 'Open issues' });
   assert.deepEqual(T.result(item({ result: { kind: 'run', ref: 'r1' } }), cards), { kind: 'run', ref: 'r1', name: '' });
+  assert.deepEqual(T.result(item({ result: { kind: 'run', ref: 'r1', bot: 'b2' } }), cards), { kind: 'run', ref: 'r1', name: '', bot: 'b2' }, 'a run says the bot that made it');
   assert.equal(T.result(item({ result: { kind: 'card', ref: 'gone' } }), cards), null, 'a card that is gone is not drawn');
   assert.equal(T.result(item({ result: { kind: 'mail', ref: 'x' } }), cards), null);
   assert.equal(T.result(item(), cards), null);

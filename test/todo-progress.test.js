@@ -171,9 +171,11 @@ test('a result that is a run must be a run of the bot that names it; the owner a
   assert.ok(refused(r), "another bot's run is not its result");
   r = await asBot(bot, 'set', { id: one.id, result: { kind: 'run', ref: mine } });
   assert.equal(r.status, 200, JSON.stringify(r.data));
-  assert.deepEqual((await itemOf(one.id)).result, { kind: 'run', ref: mine });
-  r = await srv.asChief(`/company/todos/${one.id}`, { method: 'PUT', body: { result: { kind: 'run', ref: theirs } } });
+  assert.deepEqual((await itemOf(one.id)).result, { kind: 'run', ref: mine, bot: bot.id }, 'the run says the bot that made it');
+  r = await srv.asChief(`/company/todos/${one.id}`, { method: 'PUT', body: { result: { kind: 'run', ref: theirs, bot: bot.id } } });
   assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.deepEqual((await itemOf(one.id)).result, { kind: 'run', ref: theirs, bot: other.id }, "the Chief's run of another bot is that bot's, whatever bot was sent, and the item stays the first bot's");
+  assert.equal((await itemOf(one.id)).bot, bot.id);
   r = await srv.asChief(`/company/todos/${one.id}`, { method: 'PUT', body: { result: { kind: 'run', ref: far } } });
   assert.ok(refused(r), 'a run of a bot outside the project is not its result');
   r = await srv.asChief(`/company/todos/${one.id}`, { method: 'PUT', body: { result: { kind: 'run', ref: 'no-such-run' } } });
@@ -299,6 +301,8 @@ test('progress.note, progress.doing and progress.result keep only what is valid'
   assert.equal(progress.doing({ by: 'b1' }), null, 'no moment, no doing');
   assert.equal(progress.doing(true), null);
   assert.deepEqual(progress.result({ kind: 'run', ref: 'r1', extra: 1 }), { kind: 'run', ref: 'r1' });
+  assert.deepEqual(progress.result({ kind: 'run', ref: 'r1', bot: 'b2' }), { kind: 'run', ref: 'r1', bot: 'b2' });
+  assert.deepEqual(progress.result({ kind: 'file', ref: 'a.md', bot: 'b2' }), { kind: 'file', ref: 'a.md' }, 'only a run has a bot');
   assert.equal(progress.result({ kind: 'mail', ref: 'x' }), null);
   assert.equal(progress.result({ kind: 'file' }), null);
 });

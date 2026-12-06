@@ -23,11 +23,11 @@ class ProjectProgressTest {
 
     @Test fun theProgressFieldsAreReadFromWhatTheServerSends() {
         val c = CompanySetup.of("""{"id":"c1","phase":"running","todos":[{"id":"x","text":"t","done":false,"bot":"b1","doing":{"by":"b1","since":"2026-12-09T08:00:00.000Z"},
-            "note":"Waiting for the API key","noteBy":"b1","result":{"kind":"file","ref":"reports/q3.md"}}]}""")
+            "note":"Waiting for the API key","noteBy":"b1","result":{"kind":"run","ref":"r9","bot":"b2"}}]}""")
         val t = c.todos.single()
         assertEquals(TodoDoing("b1", "2026-12-09T08:00:00.000Z"), t.doing)
         assertEquals(listOf("Waiting for the API key", "b1"), listOf(t.note, t.noteBy))
-        assertEquals(TodoResult("file", "reports/q3.md"), t.result)
+        assertEquals(TodoResult("run", "r9", "b2"), t.result)
         assertNull(CompanySetup.of("""{"id":"c1","todos":[{"id":"y","text":"t"}]}""").todos.single().doing, "an older server sends none")
     }
 
@@ -59,7 +59,8 @@ class ProjectProgressTest {
             item(id = "b", result = TodoResult("card", "k1")),
             item(id = "c", result = TodoResult("card", "gone")),
             item(id = "d", result = TodoResult("file", "reports/q3.md")),
-            item(id = "e", result = TodoResult("run", "r1")),
+            item(id = "e", bot = "b1", result = TodoResult("run", "r1", "b2")),
+            item(id = "f", bot = "b1", result = TodoResult("run", "r2")),
         ))
         val on = ProjectTodo.panel(c, listOf(Bot("b1", "Demo")), "all", listOf(ProjectTodo.FEATURE, ProjectTodo.PROGRESS)).rows.associateBy { it.todo.id }
         assertEquals(ProjectTodo.Chip.WORKING, on.getValue("a").chip)
@@ -67,7 +68,8 @@ class ProjectProgressTest {
         assertEquals(ProjectTodo.Result("card", "k1", "Open issues"), on.getValue("b").result)
         assertNull(on.getValue("c").result, "a card that is gone is not drawn")
         assertEquals(ProjectTodo.Result("file", "reports/q3.md", "q3.md"), on.getValue("d").result, "a file by its name")
-        assertEquals(ProjectTodo.Result("run", "r1", ""), on.getValue("e").result)
+        assertEquals(ProjectTodo.Result("run", "r1", "", "b2"), on.getValue("e").result, "a run carries the bot that made it, not the item's bot")
+        assertNull(on.getValue("f").result?.bot, "an item from before says no bot: no chat to open")
         val off = ProjectTodo.panel(c, listOf(Bot("b1", "Demo")), "all", listOf(ProjectTodo.FEATURE)).rows.associateBy { it.todo.id }
         assertEquals("", off.getValue("a").note, "an older server: no note")
         assertNull(off.getValue("d").result)

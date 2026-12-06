@@ -183,6 +183,71 @@ test('a card is asked, answered, built, refreshed when a day passed, and goes wi
   assert.deepEqual(store.list('p1'), []);
 });
 
+test('a card keeps its title after the first build: a refresh updates the body and how, a Change takes a new title (#1869)', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'project-cards-title-'));
+  const store = cards.create({ file: path.join(dir, 'cards.json'), now: () => new Date('2026-10-01T09:00:00Z') });
+  let c = store.add('p1', { ask: 'Open bugs' });
+  c = store.questions('p1', c.id, { title: 'GitHub issues', questions: [] });
+  store.building('p1', c.id);
+  c = store.built('p1', c.id, cards.cardOf('```card\n{"title":"Open bugs","value":"7","how":"Read the issues page."}\n```'));
+  assert.equal(c.title, 'Open bugs', 'the first build names it');
+  store.building('p1', c.id);
+  c = store.built('p1', c.id, cards.cardOf('```card\n{"title":"Pull requests awaiting review","value":"9","how":"Read the issues page, again."}\n```'));
+  assert.equal(c.title, 'Open bugs', 'a refresh does not rename it');
+  assert.equal(c.body.value, '9');
+  assert.equal(store.list('p1')[0].how, 'Read the issues page, again.');
+  // A refresh that failed and then worked keeps it too.
+  store.building('p1', c.id);
+  store.built('p1', c.id, { error: 'GitHub said no' });
+  store.building('p1', c.id);
+  c = store.built('p1', c.id, cards.cardOf('```card\n{"title":"Another name","value":"10","how":"Read it."}\n```'));
+  assert.equal(c.title, 'Open bugs');
+  // A Change asks anew, and its first build names the card again.
+  c = store.reask('p1', c.id, { ask: 'Open bugs in acme/api' });
+  store.questions('p1', c.id, { questions: [] });
+  store.building('p1', c.id);
+  c = store.built('p1', c.id, cards.cardOf('```card\n{"title":"API bugs","value":"2","how":"Read the API."}\n```'));
+  assert.equal(c.title, 'API bugs');
+  // The refresh prompt tells the run the title stays.
+  assert.match(cards.buildPrompts({ card: c, project: 'B' }).prompt, /Its title stays: API bugs/);
+  assert.doesNotMatch(cards.buildPrompts({ card: { ask: 'x', answers: [] }, project: 'B' }).prompt, /title stays/);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('due() returns a card that waits to be built, not one that waits for an answer; a Close after a Change during a build is no build (#1869)', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'project-cards-due-'));
+  let at = new Date('2026-10-01T09:00:00Z');
+  const store = cards.create({ file: path.join(dir, 'cards.json'), now: () => at });
+  const starter = store.add('p1', { ask: 'A starter card' });
+  store.questions('p1', starter.id, { title: 'Starter', questions: [] });
+  const answered = store.add('p1', { ask: 'An answered card' });
+  store.questions('p1', answered.id, { title: 'Answered', questions: [{ q: 'Which?', choices: [] }] });
+  store.answer('p1', answered.id, 'This');
+  const open = store.add('p1', { ask: 'A card with an open question' });
+  store.questions('p1', open.id, { title: 'Open', questions: [{ q: 'Which?', choices: [] }] });
+  const unasked = store.add('p1', { ask: 'A card never asked' });
+  assert.deepEqual(store.due(['p1'], at).map((x) => x.card.id).sort(), [starter.id, answered.id].sort());
+  assert.deepEqual(store.due(['p2'], at), []);
+  assert.deepEqual(store.interrupted(['p1']), [], 'no build was going');
+  // A build that a restart cut off.
+  store.building('p1', starter.id);
+  assert.deepEqual(store.interrupted(['p1']).map((x) => x.card.id), [starter.id]);
+  assert.deepEqual(store.interrupted(['p2']), []);
+  void unasked;
+  // A Change made during a build and then Closed: the card is not left `building` with no run behind it.
+  store.built('p1', starter.id, cards.cardOf('```card\n{"title":"Starter","value":"1","how":"Read it."}\n```'));
+  store.building('p1', starter.id);
+  store.reask('p1', starter.id, { ask: 'A starter card, changed' });
+  assert.equal(store.cancel('p1', starter.id).state, 'ready', 'it has a body');
+  assert.equal(store.get('p1', starter.id).was, undefined);
+  const bare = store.add('p1', { ask: 'A card that never showed' });
+  store.questions('p1', bare.id, { questions: [] });
+  store.building('p1', bare.id);
+  store.reask('p1', bare.id, { ask: 'Changed' });
+  assert.equal(store.cancel('p1', bare.id).state, 'failed', 'no body to show');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 // ---------- the server ----------
 
 let srv;

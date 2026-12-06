@@ -623,5 +623,6 @@
   "Moving to the new version.": "正在切换到新版本。",
   "Your account is on the new version of botdot": "你的账号已在 botdot 新版本上",
   "Your account is on the new version of botdot.": "你的账号已在 botdot 新版本上。",
-  "The move is done.": "切换已完成。"
+  "The move is done.": "切换已完成。",
+  "The build took too long.": "制作卡片用时过长。"
 }

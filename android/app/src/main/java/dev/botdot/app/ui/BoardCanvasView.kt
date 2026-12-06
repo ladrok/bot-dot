@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
@@ -45,7 +46,7 @@ import kotlin.math.roundToInt
 internal class Tile(val id: String, val open: Int = 0, val draw: @Composable (Modifier, Boolean) -> Unit)
 
 /**
- * A long press anywhere inside, even on a tile's own buttons: seen before them (the Initial pass), so once [onHold]
+ * A long press anywhere inside, even on a tile's own buttons (but not in a text field: [onHold] says no there, [FieldBounds]): seen before them (the Initial pass), so once [onHold]
  * takes it the held finger is the tile's and the buttons get nothing, not even the lift. A tap, a swipe or two fingers
  * before the press is long go on to the buttons and the page as before. [onDrag] gets how far the finger is from where
  * it went down; [onEnd] whether it moved.
@@ -115,6 +116,7 @@ private fun BoardCanvasFree(tiles: List<Tile>, saved: Map<String, BoardCanvas.R>
     var zoom by remember { mutableFloatStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
     var held by remember { mutableStateOf<String?>(null) }
+    val fields = remember { FieldBounds() }
     val density = LocalDensity.current.density
     val unit = 1.dp
     Layout(
@@ -136,11 +138,13 @@ private fun BoardCanvasFree(tiles: List<Tile>, saved: Map<String, BoardCanvas.R>
             }
         },
         content = {
-            Box(Modifier.size(unit * BoardCanvas.W, unit * BoardCanvas.height(drawn)).pointerInput(ids) {
+            Box(Modifier.size(unit * BoardCanvas.W, unit * BoardCanvas.height(drawn)).then(fields.tracking()).pointerInput(ids) {
                 var edge: String? = null
                 var from = places
                 holdAndDrag(
                     onHold = hold@{ at ->
+                        // A long press in a text field is the field's (ADR 130), not the tile's.
+                        if (fields.holdsLocal(at)) return@hold false
                         val (id, from0) = BoardCanvas.held(shown, (at.x / density).toDouble(), (at.y / density).toDouble()) ?: return@hold false
                         edge = from0
                         from = now
@@ -152,12 +156,14 @@ private fun BoardCanvasFree(tiles: List<Tile>, saved: Map<String, BoardCanvas.R>
                     onEnd = { moved -> if (moved) save(now); held = null },
                 )
             }) {
-                for (t in tiles) {
-                    val r = drawn[t.id] ?: continue
-                    Box(Modifier.offset(unit * r.x, unit * r.y).size(unit * r.w, unit * r.h)) {
-                        t.draw(Modifier.matchParentSize(), true)
-                        // The held tile is outlined while the finger has it.
-                        if (held == t.id) Box(Modifier.matchParentSize().border(2.dp, p.text, Radius.card))
+                CompositionLocalProvider(LocalFieldBounds provides fields) {
+                    for (t in tiles) {
+                        val r = drawn[t.id] ?: continue
+                        Box(Modifier.offset(unit * r.x, unit * r.y).size(unit * r.w, unit * r.h)) {
+                            t.draw(Modifier.matchParentSize(), true)
+                            // The held tile is outlined while the finger has it.
+                            if (held == t.id) Box(Modifier.matchParentSize().border(2.dp, p.text, Radius.card))
+                        }
                     }
                 }
             }

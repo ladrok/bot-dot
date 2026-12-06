@@ -43,15 +43,49 @@ class BoardCanvasTest {
         assertEquals("all of it: no pan", 0.0 to 0.0, BoardCanvas.panIn(1.0, 800.0, 600.0, -300.0, -100.0))
     }
 
+    @Test fun aButtonOfFixedHeightMovesWhereverItIsPressedAndNeverResizesTallOrShort() {
+        val l = mapOf("new-card" to R(0, 0, 392, 64), "new-team" to R(400, 0, 392, 64), "goal:a" to R(0, 80, 592, 260))
+        for (id in listOf("new-card" to 0, "new-team" to 400)) {
+            val x = id.second.toDouble()
+            assertEquals(id.first to null, BoardCanvas.held(l, x + 200.0, 32.0))
+            assertEquals("its top, in the middle: moves", id.first to null, BoardCanvas.held(l, x + 200.0, 10.0))
+            assertEquals("its bottom: moves", id.first to null, BoardCanvas.held(l, x + 200.0, 60.0))
+            assertEquals("its right side: width only", id.first to "e", BoardCanvas.held(l, x + 385.0, 10.0))
+            assertEquals("its left side: width only", id.first to "w", BoardCanvas.held(l, x + 5.0, 60.0))
+        }
+        assertEquals("a tall tile still resizes from its top edge", "goal:a" to "n", BoardCanvas.held(l, 300.0, 90.0))
+    }
+
     @Test fun aHeldTileMovesFromItsMiddleAndResizesFromNearItsEdges() {
         val l = mapOf("goal:a" to R(0, 0, 592, 260), "files" to R(608, 0, 392, 260))
         assertEquals("goal:a" to null, BoardCanvas.held(l, 300.0, 100.0))
         assertEquals("goal:a" to "s", BoardCanvas.held(l, 300.0, 250.0))
         assertEquals("goal:a" to "se", BoardCanvas.held(l, 580.0, 250.0))
         assertEquals("files" to "w", BoardCanvas.held(l, 615.0, 100.0))
+        // From the top too, as the web's edgeAt does (n, ne, nw).
+        assertEquals("goal:a" to "n", BoardCanvas.held(l, 300.0, 10.0))
+        assertEquals("goal:a" to "nw", BoardCanvas.held(l, 10.0, 10.0))
+        assertEquals("goal:a" to "ne", BoardCanvas.held(l, 580.0, 10.0))
+        assertEquals("files" to "nw", BoardCanvas.held(l, 615.0, 10.0))
+        assertEquals("files" to "sw", BoardCanvas.held(l, 615.0, 250.0))
         assertNull(BoardCanvas.held(l, 1100.0, 100.0))
         assertNull("never arranged", BoardCanvas.arranged(listOf(BoardCanvas.FEATURE), null, l.keys.toList()))
         assertEquals(listOf("goal:a", "files"), BoardCanvas.readOrder(listOf(BoardCanvas.FEATURE), mapOf("files" to listOf(608.0, 0.0, 392.0, 260.0), "goal:a" to listOf(0.0, 0.0, 592.0, 260.0)), l.keys.toList()))
+    }
+
+    @Test fun theBoardAPhoneSendsTidyUpIsItsTilesInTheOrderTheyTakeFreeSpots() {
+        val f = listOf(BoardCanvas.FEATURE, ProjectFiles.FEATURE)
+        fun company(layout: String = "") = CompanySetup.of("""{"id":"p1","name":"Kitchen","phase":"running","day":12$layout}""")
+        val ids = BoardCanvas.tiles(f, company(), false, false, null, true)
+        assertTrue(ids.containsAll(listOf("days", "todo", "files")))
+        // Never arranged: every tile shown, each at a place (the first free spots, as the column and a long press take them).
+        val seen = BoardCanvas.seen(f, company(), null, true)!!
+        assertEquals(ids.toSet(), seen.keys)
+        assertEquals(BoardCanvas.raw(BoardCanvas.complete(null, ids)), seen)
+        // Arranged, or without the canvas, or with no tile: nothing, and Tidy up sends what it always sent.
+        assertNull(BoardCanvas.seen(f, company(""","layout":{"days":[0,0,1200,140]}"""), null, true))
+        assertNull(BoardCanvas.seen(emptyList(), company(), null, true))
+        assertNull("no tile", BoardCanvas.seen(f, CompanySetup.of("""{"id":"p1","phase":"running","board":[]}"""), null, false))
     }
 
     @Test fun kinds() {

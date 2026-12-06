@@ -22,6 +22,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.io.Buffer
 import kotlinx.io.writeString
+import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -369,6 +370,26 @@ class ProjectDeskTest {
     }
 
     @Test fun twoTidyTapsAtOnceAskOnce() = twoTapsAtOnce("/company/layout/tidy", """{"chatId":"c1"}""") { it.tidy().isNotEmpty() }
+
+    /** What the Tidy up tap sent botdot, as the body of its POST. */
+    private suspend fun FakeBotdot.tidied(): String = asked().single { it.method == "POST" && it.path.endsWith("/company/layout/tidy") }.body
+
+    @Test fun tidySendsTheBoardAsShownOnlyWhereItWasNeverArranged() = runTest {
+        // Never arranged: the tiles shown go with it, so the Chief reads every one (docs/api.md, "Tidy up").
+        val never = FakeBotdot { a -> if (a.method == "POST") 200 to """{"chatId":"c1"}""" else 200 to kitchen }
+        val (_, desk) = desk(never, all + BoardCanvas.FEATURE + ProjectFiles.FEATURE)
+        until("the project") { desk.state.value.project != null }
+        assertEquals("c1", desk.tidy())
+        val sent = Api.JSON.parseToJsonElement(never.tidied()).jsonObject["layout"]?.jsonObject
+        assertNotNull(sent, never.tidied())
+        assertTrue(sent.keys.containsAll(listOf("card:k1", "new-card", "days", "files")), sent.keys.toString())
+        // Arranged: its own layout stands, nothing of the phone's goes.
+        val arranged = FakeBotdot { a -> if (a.method == "POST") 200 to """{"chatId":"c1"}""" else 200 to "{}" }
+        val (_, again) = desk(arranged, all + BoardCanvas.FEATURE, kitchen.dropLast(1) + ""","layout":{"card:k1":[0,0,392,220]}}""")
+        until("the project") { again.state.value.project != null }
+        assertEquals("c1", again.tidy())
+        assertEquals("{}", arranged.tidied())
+    }
 
     @Test fun twoChiefChatTapsAtOnceMakeOneChat() = twoTapsAtOnce("/company/chief-chat", """{"chatId":"c1"}""") { it.chiefChat().isNotEmpty() }
 

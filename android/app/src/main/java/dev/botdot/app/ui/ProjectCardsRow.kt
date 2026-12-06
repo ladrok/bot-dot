@@ -153,7 +153,7 @@ internal fun CardSlot(st: CardsState, s: ProjectCards.Slot, m: Modifier, canvas:
             st.send({ if (k == null) it.addCard(text) else it.changeCard(k.id, text) }) { ok -> if (!ok) { st.refused = text; st.open = k?.id ?: ProjectCards.NEW } }
         }
         is ProjectCards.Slot.Questions -> QuestionsCard(m, s.card,
-            onAnswer = { text -> st.send({ it.answerCard(s.card.id, text) }) },
+            onAnswer = { text, done -> st.send({ it.answerCard(s.card.id, text) }, done) },
             onClose = { st.leave(st.closing, s.card.id) { it.cancelCard(s.card.id) } })
         is ProjectCards.Slot.Card -> BoardCard(m, s.card, fresh = s.card.id in st.fresh, canvas = canvas,
             onRefresh = { st.send({ it.refreshCard(s.card.id) }) },
@@ -260,12 +260,13 @@ private fun AskCard(modifier: Modifier, card: ProjectCard?, start: String, onClo
 /** The Chief's questions for a card, in its place on the board. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun QuestionsCard(modifier: Modifier, k: ProjectCard, onAnswer: (String) -> Unit, onClose: () -> Unit) {
+internal fun QuestionsCard(modifier: Modifier, k: ProjectCard, onAnswer: (String, (Boolean) -> Unit) -> Unit, onClose: () -> Unit) {
     val p = LocalPaper.current
     val q = k.next
     var other by rememberSaveable(k.id, k.answers.size) { mutableStateOf("") }
     var sent by remember(k.id, k.answers.size) { mutableStateOf(false) }
-    fun answer(text: String) { if (!sent && text.isNotBlank()) { sent = true; onAnswer(text.trim()) } }
+    // Locked from the tap until the server answered: a refusal (said by `done`) unlocks it, and the words stay for another try (#1872).
+    fun answer(text: String) { if (!sent && text.isNotBlank()) { sent = true; onAnswer(text.trim()) { ok -> if (!ok) sent = false } } }
     Column(modifier.cardBox(p).padding(Space.s12), verticalArrangement = Arrangement.spacedBy(Space.s12)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             ChiefHead()

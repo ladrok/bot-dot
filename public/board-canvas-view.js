@@ -175,7 +175,8 @@
     if (!el.classList.contains('bc-tile')) return null;
     const r = el.getBoundingClientRect();
     let edge = '';
-    if (y < r.top + near) edge += 'n'; else if (y > r.bottom - near) edge += 's';
+    // A button (New card, New team) keeps its height: no top or bottom edge, or most of it would resize to nothing.
+    if (B.resizesTall(el.dataset.tile, near)) { if (y < r.top + near) edge += 'n'; else if (y > r.bottom - near) edge += 's'; }
     if (x < r.left + near) edge += 'w'; else if (x > r.right - near) edge += 'e';
     return edge || null;
   }

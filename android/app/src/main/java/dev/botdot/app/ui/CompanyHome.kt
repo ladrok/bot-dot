@@ -264,8 +264,11 @@ private fun CompanyHomeBody(ui: CompanyUi, c: Company, ways: CompanyWays, overvi
         // The flow of a project never arranged; with the canvas, a long press here starts it.
         // On a width the canvas would be drawn too small at (ADR 147, ADR 273) the board is read as a column: the tiles are arranged on a wider screen.
         val roomy = !BoardCanvas.column(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.toDouble())
-        Column(Modifier.fillMaxWidth().then(if (canvas && roomy) Modifier.pointerInput(Unit) {
-            holdAndDrag(onHold = { started = true; haptic.performHapticFeedback(HapticFeedbackType.LongPress); true })
+        // A long press in a text field is the field's (ADR 130): it neither starts the canvas nor saves a layout.
+        val flowFields = remember { FieldBounds() }
+        androidx.compose.runtime.CompositionLocalProvider(LocalFieldBounds provides flowFields) {
+        Column(Modifier.fillMaxWidth().then(flowFields.tracking()).then(if (canvas && roomy) Modifier.pointerInput(Unit) {
+            holdAndDrag(onHold = { at -> if (flowFields.holdsLocal(at)) false else { started = true; haptic.performHapticFeedback(HapticFeedbackType.LongPress); true } })
         } else Modifier), verticalArrangement = Arrangement.spacedBy(Space.s16)) {
         if (needsTile) needsBox(Modifier)
         feed?.let { f -> listOf("work", "blockers").filter { on(it) }.forEach { k -> OverviewTile(k, f, bots, openEntry) } }
@@ -290,6 +293,7 @@ private fun CompanyHomeBody(ui: CompanyUi, c: Company, ways: CompanyWays, overvi
         }
         if (on("todo")) TodoPanel(ui, c, bots, features)
         if (feed != null && on("replies")) OverviewTile("replies", feed, bots, openEntry)
+        }
         }
         }
         }

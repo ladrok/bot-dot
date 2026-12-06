@@ -19,7 +19,10 @@ object BoardCanvas {
     private const val MAX_H = 4000
 
     /** A kind's smallest, its first size and, for a button (New team, New card), its tallest: as tall as a button. */
-    class Kind(val minW: Int, val minH: Int, val w: Int, val h: Int, val maxH: Int = MAX_H)
+    class Kind(val minW: Int, val minH: Int, val w: Int, val h: Int, val maxH: Int = MAX_H) {
+        /** Whether the owner can change its height: not a button, whose height is all but fixed. */
+        val resizesTall get() = maxH - minH >= NEAR
+    }
     val KINDS = mapOf(
         "days" to Kind(480, 96, 1200, 140),
         "goal" to Kind(320, 160, 592, 260),
@@ -174,6 +177,21 @@ object BoardCanvas {
         return complete(saved, tiles)
     }
 
+    /**
+     * The board as the phone shows it, for Tidy up (docs/api.md, `layout`: "what the app measured"; the web page sends
+     * `BoardView.seen`): every tile of a board never arranged, each at the first free spot in [tiles]' order, which is the
+     * order the column and a first long press take. Null where botdot needs nothing: an arranged board keeps its own
+     * layout, and there is no canvas, or no tile, to send. The phone does not measure its flow (ADR 130), so botdot keeps
+     * this as `layoutBack` too, and "Put it back" after a phone's Tidy restores it, a canvas the owner never saw on the
+     * web, in place of the flow (docs/decisions/2026-12-06-tidy-from-a-phone-sends-the-board-shown.md).
+     */
+    fun seen(f: Collection<String>, c: Company, cards: List<ProjectCards.Slot>?, files: Boolean): Map<String, List<Int>>? {
+        if (FEATURE !in f) return null
+        val ids = tiles(f, c, false, ProjectOverview.BOARD in f, cards, files)
+        if (ids.isEmpty() || arranged(f, c.layout, ids) != null) return null
+        return raw(complete(null, ids))
+    }
+
     /** A board the owner arranged: its [tiles] in the order a phone's column reads them (ADR 147); null while never arranged. */
     fun readOrder(f: Collection<String>, layout: Map<String, List<Double>>?, tiles: List<String>): List<String>? = arranged(f, layout, tiles)?.let(::order)
 
@@ -195,13 +213,16 @@ object BoardCanvas {
 
     /**
      * The tile a finger held at ([x], [y]) on the canvas takes, and from where: null to move it, else the edges it
-     * resizes from ("s", "e", "w", "se", "sw"). Null for no tile there.
+     * resizes from: n or s, then e or w ("n", "ne", "nw", "s", "se", "sw", "e", "w"), as the web's edgeAt gives them. A
+     * tile whose height cannot change (a button: New card, New team) has no n or s, or a press near its top or bottom
+     * would start a resize that does nothing and its move band would be a few units wide. Null for no tile there.
      */
     fun held(layout: Map<String, R>, x: Double, y: Double): Pair<String, String?>? {
         val (id, r) = layout.entries.lastOrNull { (_, r) -> x >= r.x && x <= r.right && y >= r.y && y <= r.bottom } ?: return null
+        val tall = KINDS.getValue(kindOf(id)!!).resizesTall
         val edge = buildString {
-            if (y > r.bottom - NEAR) append('s')
-            if (x > r.right - NEAR) append('e') else if (x < r.x + NEAR) append('w')
+            if (tall) { if (y < r.y + NEAR) append('n') else if (y > r.bottom - NEAR) append('s') }
+            if (x < r.x + NEAR) append('w') else if (x > r.right - NEAR) append('e')
         }.ifEmpty { null }
         return id to edge
     }

@@ -242,7 +242,8 @@ function mentionables() {
 // Which projects a mention can name (#700): the ones the page holds (company.js reads them and keeps them current
 // as the feed's `project` events come), so a change of a project asks for nothing. Before that has run, the ones
 // loadMentionProjects read.
-const heldProjects = () => (state.features.includes('projects-many') ? state.projects : state.company ? [state.company] : null) || null;
+// With several projects, only a list Company.load read counts: a `project` event alone builds a part of it.
+const heldProjects = () => (state.features.includes('projects-many') ? (typeof Company !== 'undefined' && Company.listed() ? state.projects : null) : state.company ? [state.company] : null) || null;
 const mentionProjects = () => (heldProjects() || state.mentionProjects || []).map(({ id, name, color }) => ({ id, name, color }));
 // The account's projects, for mentions (#700): read from the botdot for a cold load, before the page holds them, at most once
 // a minute (feed.js `reset` asks for it again).

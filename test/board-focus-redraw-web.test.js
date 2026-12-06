@@ -131,20 +131,21 @@ test('web: the Files tile draws through the signature, and its key is the list, 
 function mentions(features) {
   const reads = [];
   const heard = {};
+  let listed = true; // Company.load has read the list
   const state = { features, projects: [{ id: 'p1', name: 'Fernhill', color: '#3aa76d' }], company: { id: 'p1', name: 'Fernhill', color: '#3aa76d' } };
   const ctx = vm.createContext({
     window: { EventSource: true }, state, JSON, Date, setTimeout: () => 0, clearTimeout() {}, setInterval() {}, refresh() {}, setAway() {}, $: () => ({ open: false }),
     EventSource: class { addEventListener(type, fn) { (heard[type] ||= []).push(fn); } close() {} },
     FeedWatch, document: { hidden: false, addEventListener() {} }, addEventListener() {},
     api: (p) => { reads.push(p); return Promise.resolve({ projects: [] }); },
-    Company: { projectChanged(d) { state.projects = [...state.projects.filter((p) => p.id !== d.id), ...(d.project ? [d.project] : [])]; state.company = state.projects.find((p) => p.id === state.company?.id) || null; }, changed() {} },
+    Company: { projectChanged(d) { state.projects = [...state.projects.filter((p) => p.id !== d.id), ...(d.project ? [d.project] : [])]; state.company = state.projects.find((p) => p.id === state.company?.id) || null; }, changed() {}, listed: () => listed },
     loadMentionPages: () => null, String, I18n: { upper: (s) => s },
   });
   vm.runInContext(`${cut('const mentionCtx = (chat)', '// The account\'s projects too')}
     ${cut('function mentionables()', '// Every page of the account')}
     ${cut('function followFeed()', '// ---------- boot ----------')}
     this.mentionables = mentionables; followFeed();`, ctx);
-  return { ctx, reads, say: (type, d) => (heard[type] || []).forEach((fn) => fn({ data: JSON.stringify(d), lastEventId: '' })), names: () => JSON.parse(JSON.stringify(ctx.mentionables().projects)).map((p) => p.name) };
+  return { ctx, reads, listed: (v) => { listed = v; }, say: (type, d) => (heard[type] || []).forEach((fn) => fn({ data: JSON.stringify(d), lastEventId: '' })), names: () => JSON.parse(JSON.stringify(ctx.mentionables().projects)).map((p) => p.name) };
 }
 
 test('web: ten `project` events read no /company/list, and the mention list follows the projects the page holds', () => {
@@ -168,6 +169,7 @@ test('web: the company event reads nothing either, and a botdot with one project
 
 test('web: before the projects are read, the throttled read is the fallback', async () => {
   const m = mentions(['project-mentions', 'projects-many']);
+  m.listed(false);
   m.ctx.state.projects = undefined;
   m.ctx.state.company = null;
   vm.runInContext(`${cut('function loadMentionProjects()', '// Every page of the account')}\nthis.loadMentionProjects = loadMentionProjects;`, m.ctx);
@@ -180,6 +182,29 @@ test('web: before the projects are read, the throttled read is the fallback', as
   vm.runInContext(`${cut('function loadMentionProjects()', '// Every page of the account')}\nthis.loadMentionProjects = loadMentionProjects;`, loaded.ctx);
   assert.equal(loaded.ctx.loadMentionProjects(), null, 'with the projects known there is nothing to read');
   assert.deepEqual(loaded.reads, []);
+});
+
+test('web: a list a `project` event alone built is not trusted: the mentions keep the throttled read until Company.load read the list', async () => {
+  const m = mentions(['project-mentions', 'projects-many']);
+  m.listed(false); // the first Company.load failed; an event then built a one-project list
+  vm.runInContext(`${cut('function loadMentionProjects()', '// Every page of the account')}\nthis.loadMentionProjects = loadMentionProjects;`, m.ctx);
+  m.ctx.api = (p) => { m.reads.push(p); return Promise.resolve({ projects: [{ id: 'p1', name: 'Fernhill', color: '#111' }, { id: 'p2', name: 'Orchard', color: '#222' }] }); };
+  m.say('project', { id: 'p1', project: { id: 'p1', name: 'Fernhill', color: '#3aa76d' } });
+  assert.deepEqual(m.names(), [], 'the partial list is not offered');
+  await m.ctx.loadMentionProjects();
+  assert.deepEqual(m.reads, ['/company/list'], 'the fallback still reads');
+  assert.deepEqual(m.names().sort(), ['Fernhill', 'Orchard']);
+  m.listed(true); // Company.load read it: the page's list is the one
+  m.say('project', { id: 'p3', project: { id: 'p3', name: 'Grove', color: '#333' } });
+  assert.ok(m.names().includes('Grove'));
+});
+
+test('web: the home\'s key holds the bots of the project\'s open to-dos, whether or not they are in a team', () => {
+  const home = read('company-home.js');
+  const ctx = vm.createContext({ Set, Array });
+  vm.runInContext(`${home.slice(home.indexOf('  const projectBotIds '), home.indexOf('  Company.steps.sig = '))}\nthis.projectBotIds = projectBotIds;`, ctx);
+  const ids = [...ctx.projectBotIds({ id: 'p1', teams: [{ bots: ['a'] }], bots: ['b'], todos: [{ bot: 'x' }, { bot: 'y', done: true }, { text: 'nobody' }] })].sort();
+  assert.deepEqual(ids, ['a', 'b', 'x']);
 });
 
 test('web: the feed handlers no longer reset the mentions\' read for a change of one project', () => {

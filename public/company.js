@@ -34,6 +34,7 @@ const Company = (() => {
   const storedId = place === 'company' && stored !== 'company' ? stored : null;
   const keep = () => { try { localStorage.setItem(KEY, place === 'company' ? shownId || 'company' : 'home'); } catch { /* private mode */ } };
   let loaded = false;
+  let listRead = false; // load() has read the list of projects (a `project` event alone builds only a part of it)
   // What the start screen holds before Go: the sources picked so far.
   const draft = { sources: [], text: '', key: null, basis: null };
   const conversationOn = () => state.features.includes('project-conversation');
@@ -68,6 +69,7 @@ const Company = (() => {
     try {
       if (many()) {
         state.projects = (await api('/company/list')).projects || [];
+        listRead = true;
         state.company = adding ? null : state.projects.find((p) => p.id === shownId) || firstShown(state.projects);
       } else state.company = (await api('/company')).company;
       loaded = true;
@@ -795,5 +797,5 @@ const Company = (() => {
     });
   }
 
-  return { init, render, redraw, drawSide, drawRail, enter, railOn, projects, onProjectPage, changed, projectChanged, put, load, choose, go, steps, ICON, place: () => place, stepBar, sourcesHTML, at, pickHTML, toolsHTML, wirePick, show, startNew, gearHTML, chiefHTML, tidyHTML, openProjectChief, openSettings, closeSettings, removed, deleteProject, PIECES, piecesOf, onBoard, pieceLabel, missing };
+  return { init, render, redraw, listed: () => listRead, drawSide, drawRail, enter, railOn, projects, onProjectPage, changed, projectChanged, put, load, choose, go, steps, ICON, place: () => place, stepBar, sourcesHTML, at, pickHTML, toolsHTML, wirePick, show, startNew, gearHTML, chiefHTML, tidyHTML, openProjectChief, openSettings, closeSettings, removed, deleteProject, PIECES, piecesOf, onBoard, pieceLabel, missing };
 })();

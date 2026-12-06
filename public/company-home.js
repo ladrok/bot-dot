@@ -838,9 +838,9 @@
   // The keys of the project on screen, in reading order, while its page is up (#838): 1-9 open them, Esc the Chief.
   Company.spaceKeys = () => (Company.onProjectPage?.() ? keysOf(state.company) : null);
   // The floor also shows the bots' states, what waits for the owner, the Chief's line and the open team.
-  // Which of the account's bots the project on screen draws live: its teams', its own and those its overview names. Every
+  // Which of the account's bots the project on screen draws live: its teams', its own, those of its open to-dos (the item shows whether the bot works) and those its overview names. Every
   // other bot's ticking working line draws nothing here.
-  const projectBotIds = (c) => new Set([...(c?.bots || []), ...(c?.lead ? [c.lead] : []), ...(c?.teams || []).flatMap((t) => t.bots || []), ...(typeof ProjectOverview !== 'undefined' ? ProjectOverview.bots(c?.id) : [])]);
+  const projectBotIds = (c) => new Set([...(c?.bots || []), ...(c?.lead ? [c.lead] : []), ...(c?.teams || []).flatMap((t) => t.bots || []), ...(c?.todos || []).filter((t) => !t.done && t.bot).map((t) => t.bot), ...(typeof ProjectOverview !== 'undefined' ? ProjectOverview.bots(c?.id) : [])]);
   Company.steps.sig = () => {
     const mine = projectBotIds(state.company);
     return [unfolded(state.company), state.company?.bots || null, Company.calendar?.sig(), Company.files?.sig(), window.BoardView?.sig(), teamOpen, changing, menuFor, sourceFor, apps, filter, menu, pick,

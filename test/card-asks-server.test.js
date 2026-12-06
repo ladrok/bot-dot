@@ -87,3 +87,16 @@ test("a bot's add names the questions, so its reply asks the owner", async () =>
   assert.equal(c.text, 'Which board?');
   srv.unhold();
 });
+
+// The Project Manager is told the board as the owner sees it: Needs you holds the card's question, by the real snapshot
+// path of lib/project-manager.js (a project update's snapshot leaves the card rows out; this one does not).
+test("the Chief in the project's chat is told a card's question under Needs you", async () => {
+  questions([{ q: 'Which quarter?', choices: ['Q1', 'Q2'] }]);
+  const r = await srv.asChief('/company/cards?brief=1', { method: 'POST', body: { ask: 'Quarterly revenue' } });
+  assert.equal(r.status, 201, JSON.stringify(r.data));
+  const chat = (await srv.api('/company/chief-chat', { method: 'POST' })).data.chatId;
+  const sent = await srv.api(`/chief/chats/${chat}/messages`, { method: 'POST', body: { text: 'What waits for me?' } });
+  assert.ok(sent.status < 300, JSON.stringify(sent.data));
+  const turn = await srv.nextRun((x) => x.stdin.includes('What waits for me?'), "the Chief's turn");
+  assert.match(turn.stdin, /Needs you tile: [^\n]*\n(?:- [^\n]*\n)*- Open PRs \(asks[^\n]*\): Which quarter\?/);
+});

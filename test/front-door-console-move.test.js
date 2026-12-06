@@ -10,7 +10,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
-const { spawnSync } = require('child_process');
+const { spawnSync, execFile } = require('child_process');
 const passkey = require('./fixtures/soft-passkey');
 const { startFrontDoor, standIn } = require('./front-door-helpers');
 
@@ -31,6 +31,21 @@ function ask(door, env, ...args) {
   assert.equal(r.stdout.split('\n').filter(Boolean).length, 1, `one line:\n${r.stdout}${r.stderr}`);
   return { status: r.status, said: JSON.parse(r.stdout) };
 }
+// As ask, without blocking this process: a test that holds a stand-in server (the account's botdot server) in it must
+// keep answering the front door while the command waits for it, or the front door's delete waits out its 90 s.
+function askLater(door, env, ...args) {
+  return new Promise((resolve, reject) => {
+    execFile(process.execPath, ['front-door.js', ...args, '--by', 'console'], {
+      cwd: path.join(__dirname, '..'),
+      env: { PATH: process.env.PATH, FRONT_DOOR_ORIGIN: door.origin, FRONT_DOOR_DATA: door.data, ...env },
+      encoding: 'utf8',
+    }, (e, stdout, stderr) => {
+      if (e && typeof e.code !== 'number') return reject(e);
+      try { assert.equal(stdout.split('\n').filter(Boolean).length, 1, `one line:\n${stdout}${stderr}`); } catch (x) { return reject(x); }
+      resolve({ status: e ? e.code : 0, said: JSON.parse(stdout) });
+    });
+  });
+}
 const data = (door) => JSON.parse(fs.readFileSync(path.join(door.data, 'front-door.json'), 'utf8'));
 // The other machine's front-door.json: carl, with a passkey and a session that must not come along.
 function record(t, extra = {}) {
@@ -47,11 +62,12 @@ test('managed, several: an imported account has what the other machine kept of i
   const env = { FRONT_DOOR_MANAGED: '1', FRONT_DOOR_FIRST_ACCOUNT: 'owner', FRONT_DOOR_SETUP_KEY: SETUP_KEY };
   const load = tmp(t);
   fs.writeFileSync(path.join(load, 'machine.json'), JSON.stringify({ at: new Date().toISOString(), cpus: 12, ramTotal: 23.4 * GB, ramUsed: 2 * GB, diskTotal: 400 * GB, diskUsed: 20 * GB }));
-  const door = await startFrontDoor({ env: { ...env, FRONT_DOOR_LOAD: load } });
+  // The running front door looks for what the console asked to delete every second, not every 2 s: the wait of 1 ms below ends long before it does.
+  const door = await startFrontDoor({ env: { ...env, FRONT_DOOR_LOAD: load, FRONT_DOOR_CONSOLE_DELETE_MS: '1000' } });
   const carl = await standIn(door, 'carl');
   t.after(async () => { await door.stop(); carl.close(); });
 
-  const made = ask(door, { ...env, FRONT_DOOR_LOAD: load }, 'import-account', '--account', 'carl', '--record', record(t));
+  const made = await askLater(door, { ...env, FRONT_DOOR_LOAD: load }, 'import-account', '--account', 'carl', '--record', record(t));
   assert.deepEqual([made.status, made.said], [0, { state: 'imported', account: 'carl' }]);
   const kept = data(door);
   const { userId, imported, ...rest } = kept.accounts.carl;
@@ -61,7 +77,7 @@ test('managed, several: an imported account has what the other machine kept of i
   assert.deepEqual(Object.values(kept.passkeys || {}).filter((k) => k.account === 'carl'), [], 'no passkey comes along');
   assert.deepEqual(Object.values(kept.sessions || {}).filter((s) => s.account === 'carl'), [], 'nor a session');
 
-  const link = ask(door, env, 'sign-in-link', '--account', 'carl');
+  const link = await askLater(door, env, 'sign-in-link', '--account', 'carl');
   assert.equal(link.said.state, 'made');
   const p = new URL(link.said.url).pathname;
   const b = door.browser();
@@ -71,26 +87,26 @@ test('managed, several: an imported account has what the other machine kept of i
   assert.equal(done.status, 201, done.text);
   assert.equal((await b.get('/api/bots')).status, 200, 'carl is in, on a passkey made here');
 
-  const again = ask(door, env, 'import-account', '--account', 'carl', '--record', record(t));
+  const again = await askLater(door, env, 'import-account', '--account', 'carl', '--record', record(t));
   assert.deepEqual([again.status, again.said.state, again.said.error], [3, 'refused', 'This machine has an account carl already.']);
   // dora's login is the name of an account here: refused, never imported without the login its owner signs in with.
   const doraRecord = path.join(tmp(t), 'front-door.json');
   fs.writeFileSync(doraRecord, JSON.stringify({ accounts: { dora: { created: '2026-10-01T10:00:00.000Z', login: 'carl' } } }));
-  const taken = ask(door, { ...env, FRONT_DOOR_LOAD: load }, 'import-account', '--account', 'dora', '--record', doraRecord);
+  const taken = await askLater(door, { ...env, FRONT_DOOR_LOAD: load }, 'import-account', '--account', 'dora', '--record', doraRecord);
   assert.deepEqual([taken.status, taken.said.state, taken.said.error], [3, 'refused', 'The login carl of the account dora is taken on this machine.']);
   assert.ok(!data(door).accounts.dora);
 
   // The wait ran out before the running front door deleted carl: not refused, still deleting, and no audit entry.
-  const slow = ask(door, { ...env, FRONT_DOOR_CONSOLE_DELETE_WAIT_MS: '1' }, 'delete-account', '--account', 'carl');
+  const slow = await askLater(door, { ...env, FRONT_DOOR_CONSOLE_DELETE_WAIT_MS: '1' }, 'delete-account', '--account', 'carl');
   assert.deepEqual([slow.status, slow.said], [0, { state: 'deleting', account: 'carl' }]);
-  const gone = ask(door, env, 'delete-account', '--account', 'carl');
+  const gone = await askLater(door, env, 'delete-account', '--account', 'carl');
   assert.deepEqual(gone.said, { state: 'deleted', account: 'carl' });
   assert.ok(!data(door).accounts.carl);
   assert.ok(data(door).deleted.carl, 'named for root\'s step to erase');
   assert.equal((await b.get('/api/bots')).status, 401, 'its session ends');
-  const again2 = ask(door, env, 'delete-account', '--account', 'carl');
+  const again2 = await askLater(door, env, 'delete-account', '--account', 'carl');
   assert.deepEqual(again2.said, { state: 'deleted', account: 'carl' }, 'asked again once deleted: deleted');
-  const none = ask(door, env, 'delete-account', '--account', 'dora');
+  const none = await askLater(door, env, 'delete-account', '--account', 'dora');
   assert.deepEqual([none.status, none.said.state, none.said.error], [3, 'refused', 'There is no account dora.']);
 
   const entries = JSON.parse(`[${fs.readFileSync(path.join(door.data, 'audit.jsonl'), 'utf8').trim().split('\n').join(',')}]`).filter((e) => e.actor === 'console');

@@ -61,17 +61,19 @@ test('it is the same after a restart: the minute depends on the job and the day 
 });
 
 test('due, next and lastDueBetween agree: every run is found by each, none twice', () => {
+  // Asked of every minute of 25 days (a month's end and the 1st among them, and weeks of weekdays): dueAt is the slow one, 31 candidates a minute.
+  const [from, to] = ['2026-03-29T00:00Z', '2026-04-23T00:00Z'];
   for (const expr of ['0 8 * * *', '30 7 * * 1-5', '0 8,20 * * *', '5 0 * * *', '55 23 * * *', '0 9 1 * *', '15 6 * * 0']) {
     const j = job(expr, { id: `j-${expr}` });
-    const runs = dueMinutes(j, '2026-03-01T00:00Z', '2026-05-15T00:00Z');
+    const runs = dueMinutes(j, from, to);
     assert.ok(runs.length > 0, expr);
     // next, chained from just before the first run, lists the same runs in the same order
     const chain = [];
-    for (let at = nextRun(j, new Date(Date.parse('2026-03-01T00:00Z') - MIN)); at && at < Date.parse('2026-05-15T00:00Z'); at = nextRun(j, at)) chain.push(at.getTime());
+    for (let at = nextRun(j, new Date(Date.parse(from) - MIN)); at && at < Date.parse(to); at = nextRun(j, at)) chain.push(at.getTime());
     assert.deepEqual(chain, runs, `${expr}: next lists the minutes that are due`);
     assert.equal(new Set(runs).size, runs.length, expr);
     // the last run of a downtime is the last that is due in it
-    for (const [a, b] of [['2026-03-10T00:00Z', '2026-03-20T12:00Z'], ['2026-04-01T08:00Z', '2026-04-01T08:30Z'], ['2026-04-02T23:59Z', '2026-04-04T00:01Z']]) {
+    for (const [a, b] of [['2026-04-05T00:00Z', '2026-04-14T12:00Z'], ['2026-04-01T08:00Z', '2026-04-01T08:30Z'], ['2026-04-02T23:59Z', '2026-04-04T00:01Z']]) {
       const inside = runs.filter((t) => t > Date.parse(a) && t < Date.parse(b));
       const got = lastDueBetween(j, new Date(a), new Date(b));
       assert.equal(got ? got.getTime() : null, inside.length ? inside.at(-1) : null, `${expr}: ${a} to ${b}`);

@@ -7,6 +7,8 @@ const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+// Every restart below asks the stand-in Claude nothing of itself (BOT_DOT_CLAUDE_FACTS): that is not what this file tests.
+process.env.BOT_DOT_CLAUDE_FACTS = JSON.stringify({ version: '2.1.280 (fake)', promptFile: true });
 const { startServer, restartServer, makeBot, writeData, withAlways, sleep } = require('./helpers');
 const asksLib = require('../lib/asks');
 const { heldPermissions, grantWords, staleChange } = asksLib;

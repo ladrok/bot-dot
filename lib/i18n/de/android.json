@@ -1535,5 +1535,8 @@
   },
   "Appearance": "Darstellung",
   "Light": "Hell",
-  "Dark": "Dunkel"
+  "Dark": "Dunkel",
+  "Starts next": "Ist als Nächste dran",
+  "Waiting its turn · {n} ahead": "Wartet, bis sie dran ist · {n} davor",
+  "Thinking of questions…": "Überlegt sich Fragen…"
 }

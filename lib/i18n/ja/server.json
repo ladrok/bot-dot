@@ -628,5 +628,18 @@
   "The build took too long.": "カードの作成に時間がかかりすぎました。",
   "{name} asked for this after reading outside content. Build it?": "{name}が外部の内容を読んだ後に依頼しました。作成しますか？",
   "Build it": "作成する",
-  "Build the card with its one answer, or Close to drop it.": "用意された回答でカードを作成するか、閉じて取り消してください。"
+  "Build the card with its one answer, or Close to drop it.": "用意された回答でカードを作成するか、閉じて取り消してください。",
+  "Took too long; trying again soon": "時間がかかりすぎました。まもなく再試行します",
+  "Claude gave no answer; trying again soon": "Claudeから回答がありませんでした。まもなく再試行します",
+  "Claude isn't signed in": "Claudeにサインインしていません",
+  "Couldn't reach Claude; trying again soon": "Claudeに接続できませんでした。まもなく再試行します",
+  "Claude was busy; trying again soon": "Claudeが混み合っていました。まもなく再試行します",
+  "Claude's usage limit was reached": "Claudeの利用上限に達しました",
+  "Took more steps than allowed": "許可された手数を超えました",
+  "Stopped": "停止",
+  "The build did not finish": "作成が完了しませんでした",
+  "Took too long": "時間がかかりすぎました",
+  "Claude gave no answer": "Claudeから回答がありませんでした",
+  "Couldn't reach Claude": "Claudeに接続できませんでした",
+  "Claude was busy": "Claudeが混み合っていました"
 }

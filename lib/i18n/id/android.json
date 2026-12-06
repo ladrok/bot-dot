@@ -647,5 +647,8 @@
   },
   "Appearance": "Tampilan",
   "Light": "Terang",
-  "Dark": "Gelap"
+  "Dark": "Gelap",
+  "Starts next": "Dimulai berikutnya",
+  "Waiting its turn · {n} ahead": "Menunggu giliran · {n} di depan",
+  "Thinking of questions…": "Memikirkan pertanyaan…"
 }

@@ -647,5 +647,8 @@
   },
   "Appearance": "화면 모드",
   "Light": "라이트",
-  "Dark": "다크"
+  "Dark": "다크",
+  "Starts next": "다음으로 시작해요",
+  "Waiting its turn · {n} ahead": "차례를 기다리는 중 · 앞에 {n}개",
+  "Thinking of questions…": "질문을 생각하는 중…"
 }

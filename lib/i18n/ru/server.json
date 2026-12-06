@@ -632,5 +632,18 @@
   "The build took too long.": "Создание карточки заняло слишком много времени.",
   "{name} asked for this after reading outside content. Build it?": "Запрос от {name} после чтения внешнего контента. Создать карточку?",
   "Build it": "Создать",
-  "Build the card with its one answer, or Close to drop it.": "Создайте карточку её единственным ответом или закройте, чтобы отказаться от неё."
+  "Build the card with its one answer, or Close to drop it.": "Создайте карточку её единственным ответом или закройте, чтобы отказаться от неё.",
+  "Took too long; trying again soon": "Заняло слишком много времени; скоро будет новая попытка",
+  "Claude gave no answer; trying again soon": "Claude не ответил; скоро будет новая попытка",
+  "Claude isn't signed in": "Вход в Claude не выполнен",
+  "Couldn't reach Claude; trying again soon": "Не удалось связаться с Claude; скоро будет новая попытка",
+  "Claude was busy; trying again soon": "Claude был занят; скоро будет новая попытка",
+  "Claude's usage limit was reached": "Достигнут лимит использования Claude",
+  "Took more steps than allowed": "Потребовалось больше шагов, чем разрешено",
+  "Stopped": "Остановлено",
+  "The build did not finish": "Создание не завершилось",
+  "Took too long": "Заняло слишком много времени",
+  "Claude gave no answer": "Claude не ответил",
+  "Couldn't reach Claude": "Не удалось связаться с Claude",
+  "Claude was busy": "Claude был занят"
 }

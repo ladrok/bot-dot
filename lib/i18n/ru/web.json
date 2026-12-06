@@ -2002,5 +2002,8 @@
   "No runs today yet.": "Сегодня запусков пока нет",
   "Appearance": "Оформление",
   "Light": "Светлая",
-  "Dark": "Тёмная"
+  "Dark": "Тёмная",
+  "Starts next": "Начнётся следующей",
+  "Waiting its turn · {n} ahead": "Ждёт своей очереди · впереди: {n}",
+  "Thinking of questions…": "Продумывание вопросов…"
 }

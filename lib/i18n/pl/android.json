@@ -1552,5 +1552,8 @@
   },
   "Appearance": "Wygląd",
   "Light": "Jasny",
-  "Dark": "Ciemny"
+  "Dark": "Ciemny",
+  "Starts next": "Rusza jako następna",
+  "Waiting its turn · {n} ahead": "Czeka na swoją kolej · przed nią: {n}",
+  "Thinking of questions…": "Wymyślanie pytań…"
 }

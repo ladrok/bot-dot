@@ -252,8 +252,11 @@ internal fun QuestionsCard(modifier: Modifier, k: ProjectCard, onAnswer: (String
                 }
             }
         }
-        if (q == null) Waiting()
-        else {
+        if (q == null) {
+            // Every question answered: the card waits in the line of builds (#1880), or the Chief still thinks of its questions.
+            val line = if (k.questions != null) ProjectCards.queueLine(k) else null
+            if (line != null) QueuedLine(line) else Waiting()
+        } else {
             Text(q.q, color = p.text, fontSize = Type.s16, fontWeight = FontWeight.SemiBold, lineHeight = Type.line24)
             if (q.choices.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s8), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
                 q.choices.forEach { x ->
@@ -279,12 +282,19 @@ private fun SaidChip(text: String) {
         modifier = Modifier.widthIn(max = 240.dp).clip(Radius.pill).background(p.fill).padding(horizontal = Space.s12, vertical = Space.s4))
 }
 
+/** A card that waits its turn to be built, in a quiet line (#1880): "Starts next", or how many builds are ahead. */
+@Composable
+private fun QueuedLine(line: String) {
+    val p = LocalPaper.current
+    Text(line, color = p.faint, fontSize = Type.s14, modifier = Modifier.padding(vertical = Space.s4))
+}
+
 /** Three dots while the Chief thinks of its questions. */
 @Composable
 private fun Waiting() {
     val p = LocalPaper.current
     val t by rememberInfiniteTransition(label = "asking").animateFloat(0.3f, 1f, infiniteRepeatable(tween(600), RepeatMode.Reverse), label = "a")
-    Row(horizontalArrangement = Arrangement.spacedBy(Space.s4), modifier = Modifier.padding(vertical = Space.s8).semantics { contentDescription = tr("Working") }) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Space.s4), modifier = Modifier.padding(vertical = Space.s8).semantics { contentDescription = tr("Thinking of questions…") }) {
         repeat(3) { i -> Box(Modifier.size(6.dp).alpha(if (i == 1) 1.3f - t else t).clip(CircleShape).background(p.muted)) }
     }
 }
@@ -313,13 +323,13 @@ private fun BoardCard(modifier: Modifier, k: ProjectCard, fresh: Boolean, size: 
             CompositionLocalProvider(LocalDensity provides scaled) { Text(k.name, color = p.muted, fontSize = Type.s14, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)) }
             CardPencil("card:${k.id}", k.name)
             val spin by rememberInfiniteTransition(label = "refresh").animateFloat(0f, 360f, infiniteRepeatable(tween(1000, easing = LinearEasing)), label = "r")
-            Box(Modifier.rotate(if (k.building) spin else 0f)) { CardIcon(Icons.Filled.Refresh, tr("Refresh")) { if (!k.building) onRefresh() } }
+            Box(Modifier.rotate(if (k.building) spin else 0f)) { CardIcon(Icons.Filled.Refresh, tr("Refresh")) { if (!k.building && !k.waiting) onRefresh() } }
             Box {
                 CardIcon(Icons.Filled.MoreHoriz, tr("More")) { menu = true }
                 DropdownMenu(menu, { menu = false }) {
                     if (onSize != null) TextSizeRow(size, onSize)
                     MenuRow(Icons.Outlined.Edit, tr("Change"), p.text) { menu = false; onChange() }
-                    MenuRow(Icons.Filled.Refresh, tr("Refresh"), p.text) { menu = false; if (!k.building) onRefresh() }
+                    MenuRow(Icons.Filled.Refresh, tr("Refresh"), p.text) { menu = false; if (!k.building && !k.waiting) onRefresh() }
                     MenuRow(Icons.Outlined.Delete, tr("Remove"), p.err) { menu = false; onRemove() }
                 }
             }
@@ -333,6 +343,8 @@ private fun BoardCard(modifier: Modifier, k: ProjectCard, fresh: Boolean, size: 
                     // A card that needs one of the owner's servers no login of the project reaches (#804): which, and Add login.
                     val said = if (onLogin != null) tr("No login for {host}", "host" to k.needsLogin.orEmpty()) else k.error ?: tr("Could not build it")
                     if (k.failed) Text(said, color = if (body != null) p.faint else p.err, fontSize = Type.s12, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    // In the line of builds, one at a time (#1880): where it stands; its Refresh waits, as while it builds.
+                    ProjectCards.queueLine(k)?.let { QueuedLine(it) }
                     // A button keeps its size: only the card's text grows.
                     if (onLogin != null) CompositionLocalProvider(LocalDensity provides d) { SmallButton(tr("Add login"), onClick = onLogin) }
                 }

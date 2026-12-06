@@ -195,6 +195,10 @@ A message the Chief of Staff wrote to the user after a look, without being asked
 An unasked message can be marked as **a question of the Chief's**: one it asks to learn something about the user. What the user types in answer is their own word (a note saved from it first, with their words quoted, is theirs); a tap on one of its answer buttons is the Chief's text, not theirs (ADR 288).
 _Avoid_: proactive message, nudge, push, tip of the day
 
+**Facts card**:
+The card under the message of the one look that gets to know the user from 30 days of their mail and calendar (ADR 290): up to 8 facts it read, each a line the user can strike out, with Remember these and Not now. The user's tap saves the lines kept as shared notes, with no model, marked as read from their mail (not as something the user said) with the topic "from your mail"; a fact that is a note already is not saved twice. The message keeps its own answer buttons under the card.
+_Avoid_: profile card, onboarding card, memory screen
+
 **Checkup**:
 A Chief of Staff turn the botdot server starts by itself on the days and at the time the user set (weekday mornings unless they say otherwise), in which the Chief only reads how the bots did since the last checkup: the chats the user started, the jobs, the messages between bots and the Board. It always runs and may always search the web, and has no switch for either. It asks no bot. It ends with at most three proposals, each with its evidence, or with nothing. It is not a look: its message is not an unasked message, is not rated and does not count toward the Chief's unasked messages a day.
 _Avoid_: fleet checkup, healthcheck, fleet report, audit

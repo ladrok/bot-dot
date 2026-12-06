@@ -737,6 +737,7 @@ data class ChiefMessage(
     val questionChoices: List<List<String>?>? = null, // each question's choices (null for one without), drawn under its box
     val actions: List<ChiefAction>? = null, // what it did while replying
     val draft: MailDraft? = null, // a mail draft waiting for the owner's word to send it (`mail-draft`, #415)
+    val facts: Facts? = null, // the facts a get-to-know-me look read, as the "Remember these" card (`facts-card`, ADR 290); its answer buttons stay under it
     val unasked: Boolean = false, // the Chief wrote it without being asked: it gets 👍 and 👎 (Ratings)
     val rating: String? = null, // an unasked message: "up" or "down" as the owner rated it, or none
     // A Chief reply: what the owner steered into it and it read (`chief-steer`, ADR 040), kept as it came. Read it through [steered].

@@ -1969,5 +1969,13 @@
   "Updates daily": "Wordt dagelijks bijgewerkt",
   "Updates weekly": "Wordt wekelijks bijgewerkt",
   "Updates monthly": "Wordt maandelijks bijgewerkt",
-  "Updates only when you refresh it": "Wordt alleen bijgewerkt als je het vernieuwt"
+  "Updates only when you refresh it": "Wordt alleen bijgewerkt als je het vernieuwt",
+  "From your mail": "Uit je mail",
+  "Tap a line to strike it out.": "Tik op een regel om hem door te strepen.",
+  "Remember these": "Onthoud dit",
+  "These were notes already": "Dit waren al notities",
+  "Remembered {n} notes": {
+    "one": "{n} notitie onthouden",
+    "other": "{n} notities onthouden"
+  }
 }

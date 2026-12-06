@@ -670,5 +670,12 @@
   "Updates daily": "每天更新",
   "Updates weekly": "每周更新",
   "Updates monthly": "每月更新",
-  "Updates only when you refresh it": "仅在你刷新时更新"
+  "Updates only when you refresh it": "仅在你刷新时更新",
+  "From your mail": "来自你的邮件",
+  "Tap a line to strike it out.": "点按一行即可划掉。",
+  "Remember these": "记住这些",
+  "These were notes already": "这些已经是笔记了",
+  "Remembered {n} notes": {
+    "other": "已记住 {n} 条笔记"
+  }
 }

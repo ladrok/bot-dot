@@ -1918,6 +1918,13 @@
   "Updates weekly": "毎週更新",
   "Updates monthly": "毎月更新",
   "Updates only when you refresh it": "更新は手動のときだけ",
+  "From your mail": "メールから",
+  "Tap a line to strike it out.": "行をタップすると取り消し線が付きます。",
+  "Remember these": "覚えておく",
+  "These were notes already": "すでにメモにありました",
+  "Remembered {n} notes": {
+    "other": "{n}件をメモに残しました"
+  },
   "Arrow keys move it, Shift and arrow keys resize it": "矢印キーで移動、Shift と矢印キーでサイズ変更",
   "Resized {name}": "{name}のサイズを変更しました",
   "Moved {name}": "{name}を移動しました",

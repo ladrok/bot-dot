@@ -7,6 +7,7 @@ import dev.botdot.app.data.QuickAnswers
 import dev.botdot.app.data.chiefCardAt
 import dev.botdot.app.data.withClosedCards
 import dev.botdot.app.data.MailCard
+import dev.botdot.app.data.FactsCard
 import dev.botdot.app.data.PLAN_APPROVAL
 import dev.botdot.app.data.without
 import dev.botdot.app.data.steered
@@ -331,6 +332,9 @@ fun ChiefScreen(app: BotDotApp, startChatId: String, shared: List<Uri>, sharedTe
                                 MailDraftCard(mail, mail.bot ?: bot?.name, screen = bot?.computer == "linux",
                                     onBot = { bot?.let { onBot(it.id) } }, onScreen = { bot?.let { onScreen(it.id) } }) { text, key -> sendFrom(text, key) }
                             }
+                            // The "Remember these" card of a get-to-know-me look (ADR 290): under the message, above its answer buttons, which stay.
+                            val facts = FactsCard.card(m, features)
+                            if (facts != null) FactsCardView(facts, onAnswer = { keep -> vm.answerFacts(index, keep) }, onError = { e -> scope.launch { snack.showError(e.message ?: tr("Couldn't save")) } })
                             if (cardOpen && !busy && mail == null) {
                                 Choices(m.choices, m.yes, CHIEF_COLOR, putaway = if (hasChoicesDismiss(features) && chatId != null) Putaway(QuickAnswers.chiefKey(chatId.orEmpty(), index), m.choicesDismissed) { app.api.value?.dismissChiefChoices(chatId.orEmpty(), index, it) ?: throw ApiException(NOT_CONNECTED) } else null) { text, key -> sendFrom(text, key) }
                                 Questions(m.questions, m.questionChoices, of = "chief:${chatId.orEmpty()}:${m.at.orEmpty()}") { text, key -> sendFrom(text, key) }

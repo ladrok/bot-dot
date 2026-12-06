@@ -2028,6 +2028,15 @@
   "Updates weekly": "Se met à jour chaque semaine",
   "Updates monthly": "Se met à jour chaque mois",
   "Updates only when you refresh it": "Se met à jour seulement quand tu l'actualises",
+  "From your mail": "Depuis ta messagerie",
+  "Tap a line to strike it out.": "Touche une ligne pour la barrer.",
+  "Remember these": "Retenir ça",
+  "These were notes already": "C’étaient déjà des notes",
+  "Remembered {n} notes": {
+    "one": "{n} note retenue",
+    "many": "{n} de notes retenues",
+    "other": "{n} notes retenues"
+  },
   "Arrow keys move it, Shift and arrow keys resize it": "Les flèches le déplacent, Maj et les flèches le redimensionnent",
   "Resized {name}": "{name} redimensionné",
   "Moved {name}": "{name} déplacé",

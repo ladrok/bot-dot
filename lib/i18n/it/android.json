@@ -710,6 +710,15 @@
   "Updates weekly": "Si aggiorna ogni settimana",
   "Updates monthly": "Si aggiorna ogni mese",
   "Updates only when you refresh it": "Si aggiorna solo quando la aggiorni",
+  "From your mail": "Dalla tua posta",
+  "Tap a line to strike it out.": "Tocca una riga per barrarla.",
+  "Remember these": "Ricorda questi",
+  "These were notes already": "Erano già note",
+  "Remembered {n} notes": {
+    "one": "{n} nota ricordata",
+    "many": "{n} di note ricordate",
+    "other": "{n} note ricordate"
+  },
   "Refresh {name}": "Aggiorna {name}",
   "From {first} to {last}, low {lo}, high {hi}": "Da {first} a {last}, minimo {lo}, massimo {hi}",
   "{label}: {value}": "{label}: {value}"

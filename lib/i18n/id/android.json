@@ -674,6 +674,13 @@
   "Updates weekly": "Diperbarui setiap minggu",
   "Updates monthly": "Diperbarui setiap bulan",
   "Updates only when you refresh it": "Hanya diperbarui saat kamu memuat ulang",
+  "From your mail": "Dari emailmu",
+  "Tap a line to strike it out.": "Ketuk satu baris untuk mencoretnya.",
+  "Remember these": "Ingat ini",
+  "These were notes already": "Semuanya sudah jadi catatan",
+  "Remembered {n} notes": {
+    "other": "{n} catatan diingat"
+  },
   "Refresh {name}": "Muat ulang {name}",
   "From {first} to {last}, low {lo}, high {hi}": "Dari {first} ke {last}, terendah {lo}, tertinggi {hi}",
   "{label}: {value}": "{label}: {value}"

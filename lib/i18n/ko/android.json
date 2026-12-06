@@ -674,6 +674,13 @@
   "Updates weekly": "매주 업데이트",
   "Updates monthly": "매월 업데이트",
   "Updates only when you refresh it": "직접 새로고침할 때만 업데이트",
+  "From your mail": "메일에서",
+  "Tap a line to strike it out.": "줄을 누르면 취소선이 그어져요.",
+  "Remember these": "기억하기",
+  "These were notes already": "이미 메모에 있었어요",
+  "Remembered {n} notes": {
+    "other": "메모 {n}개를 기억했어요"
+  },
   "Refresh {name}": "{name} 새로고침",
   "From {first} to {last}, low {lo}, high {hi}": "{first}에서 {last}까지, 최저 {lo}, 최고 {hi}",
   "{label}: {value}": "{label}: {value}"

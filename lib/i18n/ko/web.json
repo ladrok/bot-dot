@@ -1918,6 +1918,13 @@
   "Updates weekly": "매주 업데이트",
   "Updates monthly": "매월 업데이트",
   "Updates only when you refresh it": "직접 새로고침할 때만 업데이트",
+  "From your mail": "메일에서",
+  "Tap a line to strike it out.": "줄을 누르면 취소선이 그어져요.",
+  "Remember these": "기억하기",
+  "These were notes already": "이미 메모에 있었어요",
+  "Remembered {n} notes": {
+    "other": "메모 {n}개를 기억했어요"
+  },
   "Arrow keys move it, Shift and arrow keys resize it": "화살표 키로 이동하고, Shift와 화살표 키로 크기를 바꿔요",
   "Resized {name}": "{name} 크기를 바꿨어요",
   "Moved {name}": "{name}을(를) 이동했어요",

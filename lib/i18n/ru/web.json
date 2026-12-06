@@ -2028,6 +2028,15 @@
   "Updates weekly": "Обновляется каждую неделю",
   "Updates monthly": "Обновляется каждый месяц",
   "Updates only when you refresh it": "Обновляется только по вашему запросу",
+  "From your mail": "Из вашей почты",
+  "Tap a line to strike it out.": "Нажмите на строку, чтобы вычеркнуть её.",
+  "Remember these": "Запомнить это",
+  "These were notes already": "Это уже были заметки",
+  "Remembered {n} notes": {
+    "one": "Запомнена {n} заметка",
+    "few": "Запомнены {n} заметки",
+    "many": "Запомнено {n} заметок"
+  },
   "Arrow keys move it, Shift and arrow keys resize it": "Стрелки перемещают плитку, Shift и стрелки меняют её размер",
   "Resized {name}": "Размер изменён: {name}",
   "Moved {name}": "Перемещено: {name}",

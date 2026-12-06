@@ -1918,6 +1918,13 @@
   "Updates weekly": "Diperbarui setiap minggu",
   "Updates monthly": "Diperbarui setiap bulan",
   "Updates only when you refresh it": "Hanya diperbarui saat kamu memuat ulang",
+  "From your mail": "Dari emailmu",
+  "Tap a line to strike it out.": "Ketuk satu baris untuk mencoretnya.",
+  "Remember these": "Ingat ini",
+  "These were notes already": "Semuanya sudah jadi catatan",
+  "Remembered {n} notes": {
+    "other": "{n} catatan diingat"
+  },
   "Arrow keys move it, Shift and arrow keys resize it": "Tombol panah memindahkannya, Shift dan tombol panah mengubah ukurannya",
   "Resized {name}": "Ukuran {name} diubah",
   "Moved {name}": "{name} dipindahkan",

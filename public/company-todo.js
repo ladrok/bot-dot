@@ -164,6 +164,9 @@ function rhythm(k, due, at = new Date()) {
   if (k === 'week') return { every: 'week', days: [due ? new Date(`${due}T12:00:00Z`).getUTCDay() : at.getDay()] };
   return k === 'days' ? { every: 'days', n: 2 } : { every: k };
 }
+// The repeat a rhythm button of When gives while the item has `repeat` and `due`: the same rhythm again keeps what it has (Weekly on
+// its days, Every N days at its N); another one is `rhythm`'s.
+const pickRhythm = (k, repeat, due, at = new Date()) => (k && repeat?.every === k ? repeat : rhythm(k, due, at));
 // A weekday flipped in a weekly repeat; the last one stays.
 function flipDay(r, d) {
   const days = r.days.includes(d) ? r.days.filter((x) => x !== d) : [...r.days, d];
@@ -171,7 +174,7 @@ function flipDay(r, d) {
 }
 const everyN = (r, n) => ({ ...r, n: Math.max(2, Math.min(365, Math.round(Number(n)) || 2)) });
 
-const api = { FILTERS, DONE, today, shown, dueKind, open, addDays, nextMonday, editable, changes, quickPicks, startLine, rhythm, flipDay, everyN, chip, repeats, firstDay, startsBot, attribution, PROGRESS, note, result };
+const api = { FILTERS, DONE, today, shown, dueKind, open, addDays, nextMonday, editable, changes, quickPicks, startLine, rhythm, pickRhythm, flipDay, everyN, chip, repeats, firstDay, startsBot, attribution, PROGRESS, note, result };
 if (typeof module === 'object' && module.exports) module.exports = api;
 else root.CompanyTodo = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

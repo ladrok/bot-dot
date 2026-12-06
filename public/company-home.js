@@ -702,10 +702,15 @@
     wireEdit(root, c);
     $$('[data-cf-filter]', root).forEach((b) => (b.onclick = () => { filter = b.dataset.cfFilter; Company.redraw(); }));
     $('[data-cf-who]', root)?.addEventListener('click', () => { menu = menu === 'who' ? null : 'who'; Company.redraw(); });
-    $('[data-cf-when]', root)?.addEventListener('click', () => { menu = menu === 'when' ? null : 'when'; Company.redraw(); });
+    $('[data-cf-when]', root)?.addEventListener('click', () => {
+      // Opening When over typed words takes them over: what was read becomes the pick and leaves the text (CompanyFloor.takeOver).
+      if (menu !== 'when') { const field = $('#cf-add input', root); const t = CompanyFloor.takeOver(field?.value || '', state.bots, pick, { today: CompanyTodo.today(), skip: dropped }); if (field) field.value = t.input; pick = { ...pick, due: t.due, repeat: t.repeat }; }
+      menu = menu === 'when' ? null : 'when';
+      Company.redraw();
+    });
     $$('[data-cf-pick]', root).forEach((b) => (b.onclick = () => { pick.bot = b.dataset.cfPick || null; menu = null; Company.redraw(); $('#cf-add input')?.focus(); }));
     $('[data-cf-due]', root)?.addEventListener('change', (e) => { pick.due = e.target.value; Company.redraw(); });
-    $$('[data-cf-rhythm]', root).forEach((b) => (b.onclick = () => { pick.repeat = CompanyTodo.rhythm(b.dataset.cfRhythm, pick.due); Company.redraw(); }));
+    $$('[data-cf-rhythm]', root).forEach((b) => (b.onclick = () => { pick.repeat = CompanyTodo.pickRhythm(b.dataset.cfRhythm, pick.repeat, pick.due); Company.redraw(); }));
     $$('[data-cf-day]', root).forEach((b) => (b.onclick = () => { pick.repeat = CompanyTodo.flipDay(pick.repeat, Number(b.dataset.cfDay)); Company.redraw(); }));
     $('[data-cf-n]', root)?.addEventListener('change', (e) => { pick.repeat = CompanyTodo.everyN(pick.repeat, e.target.value); Company.redraw(); });
     $$('[data-cf-lead]', root).forEach((b) => (b.onclick = () => send(`/company/teams/${encodeURIComponent(teamOpen)}`, 'PUT', { lead: b.dataset.cfLead })));

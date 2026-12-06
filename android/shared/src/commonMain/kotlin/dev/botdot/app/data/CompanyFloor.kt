@@ -141,6 +141,21 @@ object CompanyFloor {
         return Adding(t, due?.takeIf { it.isNotEmpty() } ?: t.due.takeIf { it.isNotEmpty() }, repeat ?: t.repeat, t.match?.let { input.substring(it.first, it.second) }.orEmpty())
     }
 
+    /** What opening When over typed words leaves: the typed text without the words that were read, and the day and rhythm now picked. */
+    class TakenOver(val typed: String, val due: String?, val repeat: Repeat?)
+
+    /**
+     * Opening When over typed words takes them over: the day and rhythm that were read become the owner's picks and the words leave the typed
+     * text (the "@Bot" stays), so the picks of When act on them: flipping a weekday, Weekly and None work on what was read, and None is no
+     * rhythm though the words said one. With nothing read, the picks and the text stay as they were. Web: takeOver() in public/company-floor.js.
+     */
+    fun takeOver(input: String, bots: List<Bot>, due: String?, repeat: Repeat?, when_: When): TakenOver {
+        val a = adding(input, bots, due, repeat, when_)
+        val m = a.task.match
+        if (a.read.isEmpty() || m == null) return TakenOver(input, due?.takeIf { it.isNotEmpty() }, repeat)
+        return TakenOver(input.substring(0, m.first).trimEnd { it.isWhitespace() || it == ',' || it == ';' || it == ':' }, a.due, a.repeat)
+    }
+
     // ---------- a day or a rhythm at the end of a task (#1890; web: the same in public/company-floor.js) ----------
 
     private class Phrase(val start: Int, val due: String, val repeat: Repeat?)

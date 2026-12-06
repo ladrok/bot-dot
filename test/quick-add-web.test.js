@@ -35,3 +35,8 @@ test('web: dropped words are forgotten once the task is added, and come back if 
   assert.match(form, /pick = fresh\(\);\s*dropped = '';/);
   assert.match(form, /pick = was; dropped = kept;/);
 });
+
+test('web: opening When over typed words takes them over, and its Weekly keeps the days it has', () => {
+  assert.match(home, /if \(menu !== 'when'\) \{ const field = \$\('#cf-add input', root\); const t = CompanyFloor\.takeOver\(field\?\.value \|\| '', state\.bots, pick, \{ today: CompanyTodo\.today\(\), skip: dropped \}\); if \(field\) field\.value = t\.input; pick = \{ \.\.\.pick, due: t\.due, repeat: t\.repeat \}; \}/);
+  assert.match(home, /pick\.repeat = CompanyTodo\.pickRhythm\(b\.dataset\.cfRhythm, pick\.repeat, pick\.due\);/);
+});

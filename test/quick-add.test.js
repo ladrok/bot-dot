@@ -75,3 +75,35 @@ test('adding: what the owner picked by hand wins, else the words read; `read` is
   const none = Floor.adding('Call the bank', table.bots, { due: '2026-12-20' }, ctx);
   assert.deepEqual([none.due, none.repeat], ['2026-12-20', null]);
 });
+
+// Opening When over typed words takes them over (the review of #1972): the day and rhythm that were read become the picks and leave
+// the text, so flipping a weekday, "Weekly" and "None" act on them instead of on nothing, and None means no rhythm.
+const Todo = require('../public/company-todo.js');
+
+test('When over a typed weekly phrase: a weekday can be flipped, Weekly keeps the day read, and None is no rhythm', () => {
+  const ctx = { today: table.today, words };
+  const typed = '@Bookkeeper invoices every Monday';
+  const t = Floor.takeOver(typed, table.bots, {}, ctx);
+  assert.equal(t.input, '@Bookkeeper invoices', 'the words that were read leave the text, the bot stays');
+  assert.deepEqual(t.repeat, { every: 'week', days: [1] });
+  let pick = { bot: null, due: t.due, repeat: t.repeat };
+  pick = { ...pick, repeat: Todo.flipDay(pick.repeat, 2) }; // Tue: flipDay used to be handed null
+  assert.deepEqual(Floor.adding(t.input, table.bots, pick, ctx).repeat, { every: 'week', days: [1, 2] });
+  assert.deepEqual(Todo.pickRhythm('week', pick.repeat, pick.due), { every: 'week', days: [1, 2] }, 'Weekly while weekly keeps its days');
+  pick = { ...pick, repeat: Todo.pickRhythm('', pick.repeat, pick.due) };
+  const after = Floor.adding(t.input, table.bots, pick, ctx);
+  assert.equal(after.repeat, null, 'None is no rhythm: the words are not there to bring it back');
+  assert.equal(after.text, 'invoices');
+  assert.deepEqual(Todo.pickRhythm('day', null, ''), { every: 'day' });
+  assert.deepEqual(Todo.pickRhythm('week', { every: 'day' }, '2026-12-11'), { every: 'week', days: [5] }, 'another rhythm to Weekly: the due day\'s weekday');
+});
+
+test('takeOver: a day read is the due, what was picked stays, and nothing read changes nothing', () => {
+  const ctx = { today: table.today, words };
+  const day = Floor.takeOver('Call the bank tomorrow', table.bots, { repeat: { every: 'day' } }, ctx);
+  assert.deepEqual([day.input, day.due, day.repeat], ['Call the bank', '2026-12-07', { every: 'day' }]);
+  const none = Floor.takeOver('Call the bank', table.bots, { due: '2026-12-20' }, ctx);
+  assert.deepEqual([none.input, none.due, none.repeat], ['Call the bank', '2026-12-20', null]);
+  const hand = Floor.takeOver('Call the bank tomorrow', table.bots, { due: '2026-12-20' }, ctx);
+  assert.deepEqual([hand.input, hand.due], ['Call the bank tomorrow', '2026-12-20'], 'a day picked by hand: the words were never read, they stay');
+});

@@ -66,6 +66,13 @@ object ProjectTodo {
         else -> Repeat(every)
     }
 
+    /**
+     * The repeat a rhythm button of When gives while the item has [repeat] and [due]: the same rhythm again keeps what it has (Weekly on its
+     * days, Every N days at its N); another one is [rhythm]'s. Web: pickRhythm in public/company-todo.js.
+     */
+    fun rhythmPick(every: String, repeat: Repeat?, due: String?, now: LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault())): Repeat? =
+        if (every.isNotEmpty() && repeat?.every == every) repeat else rhythm(every, due, now)
+
     /** A weekday as the server counts it: 0 is Sunday. */
     fun weekday(d: LocalDate): Int = d.dayOfWeek.isoDayNumber % 7
 
@@ -326,6 +333,10 @@ object ProjectTodo {
         val a = CompanyFloor.adding(typed, bots, due, repeat, CompanyFloor.When(today = now, skip = dropped))
         return Preview(a.due, a.repeat, a.read, addWords(typed, bots, who, a.due, a.repeat, now, day))
     }
+
+    /** Opening When over typed words (#1890): see [CompanyFloor.takeOver]. */
+    fun takeOver(typed: String, bots: List<Bot>, due: String?, repeat: Repeat?, dropped: String, now: String = today()): CompanyFloor.TakenOver =
+        CompanyFloor.takeOver(typed, bots, due, repeat, CompanyFloor.When(today = now, skip = dropped))
 
     /** Who added, edited or ticked an item. */
     enum class By { TICKED, EDITED, ADDED }

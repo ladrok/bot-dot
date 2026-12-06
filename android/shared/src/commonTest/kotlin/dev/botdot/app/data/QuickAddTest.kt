@@ -108,6 +108,25 @@ class QuickAddTest {
         assertEquals(listOf("2026-12-11", "Friday"), listOf(p.due, p.read))
     }
 
+    @Test fun openingWhenOverTypedWordsTakesThemOverSoNoneIsNoRhythm() {
+        val typed = "@Bookkeeper invoices every Monday"
+        val t = ProjectTodo.takeOver(typed, bots, null, null, "", "2026-12-06")
+        assertEquals("@Bookkeeper invoices", t.typed, "the words that were read leave the text, the bot stays")
+        assertEquals(Repeat("week", days = listOf(1)), t.repeat)
+        var repeat: Repeat? = ProjectTodo.flipDay(t.repeat!!, 2)
+        assertEquals(Repeat("week", days = listOf(1, 2)), repeat)
+        assertEquals(Repeat("week", days = listOf(1, 2)), ProjectTodo.rhythmPick("week", repeat, t.due), "Weekly while weekly keeps its days")
+        repeat = ProjectTodo.rhythmPick("", repeat, t.due)
+        assertNull(repeat)
+        val after = ProjectTodo.preview(t.typed, bots, null, t.due, repeat, "", "2026-12-06") { it }
+        assertNull(after.repeat, "None is no rhythm: the words are not there to bring it back")
+        assertEquals(Repeat("week", days = listOf(5)), ProjectTodo.rhythmPick("week", Repeat("day"), "2026-12-11"))
+        val day = ProjectTodo.takeOver("Call the bank tomorrow", bots, null, Repeat("day"), "", "2026-12-06")
+        assertEquals(listOf("Call the bank", "2026-12-07", Repeat("day")), listOf(day.typed, day.due, day.repeat))
+        val hand = ProjectTodo.takeOver("Call the bank tomorrow", bots, "2026-12-20", null, "", "2026-12-06")
+        assertEquals(listOf("Call the bank tomorrow", "2026-12-20"), listOf(hand.typed, hand.due), "a day picked by hand: the words stay")
+    }
+
     private companion object {
         val WHEN_KINDS = arrayOf("today", "tomorrow", "daily", "monthly", "every", "on", "of", "dayWord",
             "sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday",

@@ -351,6 +351,12 @@ private fun AddTodo(ui: CompanyUi, desk: ProjectDesk, adding: Boolean, c: Compan
     var whenOpen by remember { mutableStateOf(false) }
     val bot = who?.let { id -> bots.firstOrNull { it.id == id } }
     val pv = ProjectTodo.preview(typed, bots, who, due, repeat, dropped, day = ::dateLabel)
+    // Opening When over typed words takes them over: what was read becomes the pick and leaves the text, so None is no rhythm.
+    fun openWhen() {
+        val t = ProjectTodo.takeOver(typed, bots, due, repeat, dropped)
+        typed = t.typed; due = t.due; repeat = t.repeat
+        whenOpen = true
+    }
     // "@Bot text" gives it to that bot; one at a time, while [adding] Add waits.
     fun go() {
         if (adding) return
@@ -375,15 +381,15 @@ private fun AddTodo(ui: CompanyUi, desk: ProjectDesk, adding: Boolean, c: Compan
         val r = pv.repeat
         val whenWords = if (r != null) ProjectTodo.rhythmLabel(r, ::weekdayName) else pv.due?.let(::dueLabel)
         if (whenWords != null) Text(whenWords, color = p.text, fontSize = Type.s12, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = 90.dp).clip(Radius.pill).background(p.sunk).clickable(onClickLabel = tr("Due")) { whenOpen = true }.padding(horizontal = Space.s12, vertical = Space.s8))
-        else RoundButton(Icons.Outlined.CalendarMonth, tr("Due"), size = 40.dp) { whenOpen = true }
+            modifier = Modifier.widthIn(max = 90.dp).clip(Radius.pill).background(p.sunk).clickable(onClickLabel = tr("Due")) { openWhen() }.padding(horizontal = Space.s12, vertical = Space.s8))
+        else RoundButton(Icons.Outlined.CalendarMonth, tr("Due"), size = 40.dp) { openWhen() }
         // The words it understood stay text if the owner says so: a misread day would delay a bot's start.
         if (pv.read.isNotEmpty()) RoundButton(Icons.Filled.Close, tr("Keep “{words}” as text", "words" to pv.read), size = 40.dp) { dropped = pv.read }
         // Says that adding sends the bot to work, or starts it on a day (ADR 190): "Send to Ada", "Add · starts Ada on Fri".
         GoButton(pv.addWords, enabled = typed.isNotBlank(), busy = adding, modifier = Modifier.widthIn(max = 180.dp), maxLines = 1) { go() }
     }
     if (whenOpen) ModalBottomSheet(onDismissRequest = { whenOpen = false }) {
-        WhenSheet(pv.due, pv.repeat) { d, rr -> due = d; repeat = rr }
+        WhenSheet(due, repeat) { d, rr -> due = d; repeat = rr }
     }
 }
 
@@ -407,7 +413,7 @@ private fun WhenSheet(due: String?, repeat: Repeat?, quick: List<ProjectTodo.Qui
                 modifier = Modifier.weight(1f).clip(Radius.card).background(p.raise2).clickable { picking = true }.padding(horizontal = Space.s16, vertical = Space.s12))
             if (due != null) RoundButton(Icons.Filled.Close, tr("Remove"), size = 40.dp, modifier = Modifier.padding(start = Space.s8)) { onChange(null, repeat) }
         }
-        Chips(ProjectTodo.RHYTHMS.map { it to words[it].orEmpty() }, repeat?.every ?: "") { onChange(due, ProjectTodo.rhythm(it, due)) }
+        Chips(ProjectTodo.RHYTHMS.map { it to words[it].orEmpty() }, repeat?.every ?: "") { onChange(due, ProjectTodo.rhythmPick(it, repeat, due)) }
         val r = repeat
         if (r?.every == "week") FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s8), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
             listOf(1, 2, 3, 4, 5, 6, 0).forEach { d ->

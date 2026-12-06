@@ -221,6 +221,14 @@ function adding(input, bots, picked = {}, when = {}) {
   const t = task(input, bots, { ...when, due: picked?.due || '', repeat: picked?.repeat || null });
   return { ...t, due: picked?.due || t.due, repeat: picked?.repeat || t.repeat, read: t.match ? String(input).slice(t.match[0], t.match[1]) : '' };
 }
+// Opening When over typed words takes them over: { input, due, repeat }. The day and rhythm that were read become the owner's picks and the
+// words leave the typed text (the "@Bot" stays), so the picks of When act on them: flipping a weekday, Weekly and None work on what was
+// read, and None is no rhythm though the words said one. With nothing read, the picks stay as they were and the text too.
+function takeOver(input, bots, picked = {}, when = {}) {
+  const a = adding(input, bots, picked, when);
+  if (!a.read) return { input: String(input || ''), due: picked?.due || '', repeat: picked?.repeat || null };
+  return { input: String(input).slice(0, a.match[0]).replace(/[\s,;:]+$/, ''), due: a.due, repeat: a.repeat };
+}
 const pageWords = () => { try { return typeof I18n !== 'undefined' && I18n.phrases && typeof I18n.phrases === 'object' ? I18n.phrases : {}; } catch (e) { return {}; } };
 
 // ---------- how an objective is shown (#690) ----------
@@ -274,7 +282,7 @@ function decision(input, because = pageBecause()) {
   return m ? { text: m[1].replace(/[,;:]$/, '').trim(), why: m[2] } : { text: typed, why: '' };
 }
 
-const api = { WIDE, room, floor, objectiveOf, task, adding, seatOf, decision, displayOf, pace, chart, firstDay, checkinDate, stepsDone };
+const api = { WIDE, room, floor, objectiveOf, task, adding, takeOver, seatOf, decision, displayOf, pace, chart, firstDay, checkinDate, stepsDone };
 if (typeof module === 'object' && module.exports) module.exports = api;
 else root.CompanyFloor = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

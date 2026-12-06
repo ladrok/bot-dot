@@ -40,6 +40,13 @@ Everything a language needs is in its own files: no shared code and no shared li
    | `noSource` | a figure's source that says there is none ("none", "unknown", "no source") |
    | `nameEndings` | an ending your grammar puts on a name ("Alfred" → "Alfredowi"), so a bot's declined name is still a link. Not in Chinese, Japanese or Korean letters: a name beside them is a link as it is, and a particle ("Annaは", "Anna의") stays outside it |
    | `password` | a word for "password" |
+   | `today`, `tomorrow` | the day, at the end of a task typed in Add a task ("Call the bank tomorrow") |
+   | `daily`, `monthly` | a rhythm of every day or every month there ("daily", "every day"; "monthly") |
+   | `every` | the word before a weekday that makes a weekly rhythm ("every" Monday, Polish "co" and "w każdy"); a plural or case the language needs goes in the weekday's own list |
+   | `on` | a word that goes with a weekday or a date and is taken with it ("on", "by", "next" Friday; Polish "w", "do"; German "am") |
+   | `of`, `dayWord` | the word between a day and its month ("3rd **of** January"; Spanish "de") and what follows a day's number ("3**rd**", "5**日**", "5**일**"); leave a kind out when the language has none |
+   | `sunday` … `saturday` | each weekday in every form the language takes after "on" or "every" (Polish "środa", "środę", "środy"); a short form only when it is no other common word |
+   | `january` … `december` | each month as a day is written with it ("12 grudnia", "12月"); a number may stand before or after it |
 
    `phrases.json` may also declare **`elision`** for a language that writes "d'Anna" for "de Anna" (French): `{ "words": { "de": "d'", "que": "qu'", "le": "l'", "la": "l'" }, "silentH": ["hélène", "henri"] }`. After a placeholder is filled, the word right before it becomes its elided form when the value's first word is plain letters starting with a vowel or one of the mute-h words (and keeps its form otherwise: "de Bob", "de Hugo"); a text that is not in the dictionary, a value like `app.js` or an address, and a string with no placeholder are never touched. [elision.js](elision.js) is the rule; the server hands the data out with the dictionary (`elision` of `GET /api/i18n/<code>`), and the web page and Android apply it in their own `tr()` (the web page's values may be HTML, as a bot's name is with its mark in front, so it looks at the text the value shows: tags are skipped). So write "de {name}", never "d'{name}".
 

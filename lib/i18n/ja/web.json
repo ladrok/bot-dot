@@ -1917,5 +1917,6 @@
   "Updates daily": "毎日更新",
   "Updates weekly": "毎週更新",
   "Updates monthly": "毎月更新",
-  "Updates only when you refresh it": "更新は手動のときだけ"
+  "Updates only when you refresh it": "更新は手動のときだけ",
+  "Keep “{words}” as text": "「{words}」を文字のままにする"
 }

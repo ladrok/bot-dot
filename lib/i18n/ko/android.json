@@ -673,5 +673,6 @@
   "Updates daily": "매일 업데이트",
   "Updates weekly": "매주 업데이트",
   "Updates monthly": "매월 업데이트",
-  "Updates only when you refresh it": "직접 새로고침할 때만 업데이트"
+  "Updates only when you refresh it": "직접 새로고침할 때만 업데이트",
+  "Keep “{words}” as text": "텍스트로 유지: “{words}”"
 }

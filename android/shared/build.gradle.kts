@@ -70,7 +70,7 @@ kotlin {
 // The rules every app is checked against, in the repository's test/fixtures (the web page's tests read the same files),
 // and the figure definition the app bundles (FigureTest). commonTest reads them by key (TestFiles.kt fixture()): the
 // build writes where each one is, on Android's host and in the iOS simulator alike.
-val fixtures = mapOf(
+val fixtures = (mapOf(
     "mentionsTable" to "test/fixtures/mentions.json",
     "releaseVectors" to "test/fixtures/release-signing/vectors.json",
     "quoteCases" to "test/fixtures/quote-cases.json",
@@ -84,11 +84,15 @@ val fixtures = mapOf(
     "botNames" to "test/fixtures/bot-names.json",
     "pluralRules" to "test/fixtures/plural-rules.json",
     "polishPhrases" to "lib/i18n/pl/phrases.json",
+    "quickAddCases" to "test/fixtures/quick-add-cases.json",
     "figureCases" to "test/fixtures/figure-cases.json",
     "pushSeals" to "test/fixtures/push-seals.json",
     "figureDefinition" to "lib/figure.json",
     "uiCases" to "test/fixtures/ui-cases.json",
     "uiCatalog" to "lib/ui-catalog.json",
+) + (rootProject.file("../lib/i18n").listFiles().orEmpty()
+    // Every offered language's phrases (lib/i18n/<code>/phrases.json), as the apps get them from the server: "phrases-de".
+    .filter { File(it, "phrases.json").isFile }.sortedBy { it.name }.associate { "phrases-${it.name}" to "lib/i18n/${it.name}/phrases.json" })
 ).mapValues { rootProject.file("../${it.value}") }
 
 abstract class WriteFixtures : DefaultTask() {

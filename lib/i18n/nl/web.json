@@ -1972,5 +1972,6 @@
   "Updates daily": "Wordt dagelijks bijgewerkt",
   "Updates weekly": "Wordt wekelijks bijgewerkt",
   "Updates monthly": "Wordt maandelijks bijgewerkt",
-  "Updates only when you refresh it": "Wordt alleen bijgewerkt als je het vernieuwt"
+  "Updates only when you refresh it": "Wordt alleen bijgewerkt als je het vernieuwt",
+  "Keep “{words}” as text": "“{words}” als tekst laten staan"
 }

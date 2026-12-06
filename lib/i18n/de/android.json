@@ -1561,5 +1561,6 @@
   "Updates daily": "Wird täglich aktualisiert",
   "Updates weekly": "Wird wöchentlich aktualisiert",
   "Updates monthly": "Wird monatlich aktualisiert",
-  "Updates only when you refresh it": "Wird nur auf deinen Wunsch aktualisiert"
+  "Updates only when you refresh it": "Wird nur auf deinen Wunsch aktualisiert",
+  "Keep “{words}” as text": "„{words}“ als Text beibehalten"
 }

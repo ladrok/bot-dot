@@ -27,3 +27,17 @@ fun assertArrayEquals(expected: FloatArray, actual: FloatArray, delta: Float, me
     assertEquals(expected.size, actual.size, message)
     for (i in expected.indices) assertEquals(expected[i], actual[i], delta, (message?.let { "$it: " } ?: "") + "[$i]")
 }
+
+/**
+ * The words of [kind] of every offered language but English (lib/i18n/<code>/phrases.json), as the server hands them to the apps with
+ * the dictionary and [I18n.phrases] gives them: what the quick-add cases read with.
+ */
+fun allPhrases(vararg kinds: String): Map<String, List<String>> {
+    val files = FIXTURES.keys.filter { it.startsWith("phrases-") }
+    return kinds.associateWith { kind ->
+        files.flatMap { key ->
+            (kotlinx.serialization.json.Json.parseToJsonElement(fixture(key)) as kotlinx.serialization.json.JsonObject)[kind]
+                .let { it as? kotlinx.serialization.json.JsonArray }?.map { (it as kotlinx.serialization.json.JsonPrimitive).content }.orEmpty()
+        }.distinct()
+    }
+}

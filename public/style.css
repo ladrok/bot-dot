@@ -3370,6 +3370,9 @@ button.cf-result span { overflow: hidden; text-overflow: ellipsis; white-space: 
 .cf-who, .cf-when { display: grid; place-items: center; flex: none; min-width: 32px; height: 32px; padding: 0 var(--sp-4); border: 0; border-radius: var(--r-pill); background: none; color: var(--muted); font: inherit; font-size: var(--fs-12); white-space: nowrap; cursor: pointer; }
 .cf-when svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .cf-when.set { padding: 0 var(--sp-12); background: var(--sunk); color: var(--text); }
+.cf-when-clear { display: grid; place-items: center; flex: none; width: 28px; height: 28px; margin-left: calc(-1 * var(--sp-4)); padding: 0; border: 0; border-radius: var(--r-pill); background: none; color: var(--muted); font: inherit; font-size: var(--fs-16); line-height: 1; cursor: pointer; }
+.cf-when-clear[hidden] { display: none; }
+.cf-when-clear:hover { color: var(--text); }
 /* Editing an item (#1882): its text, its chip (or the empty spot where it would be) and its head are the controls, so
    none looks like a button until it is under the pointer; "Done · Undo" and "Deleted · Undo" are a line, not a control. */
 .cf-edit-text { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: text; }

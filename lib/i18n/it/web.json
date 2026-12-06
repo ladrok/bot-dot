@@ -2027,5 +2027,6 @@
   "Updates daily": "Si aggiorna ogni giorno",
   "Updates weekly": "Si aggiorna ogni settimana",
   "Updates monthly": "Si aggiorna ogni mese",
-  "Updates only when you refresh it": "Si aggiorna solo quando la aggiorni"
+  "Updates only when you refresh it": "Si aggiorna solo quando la aggiorni",
+  "Keep “{words}” as text": "Mantieni «{words}» come testo"
 }

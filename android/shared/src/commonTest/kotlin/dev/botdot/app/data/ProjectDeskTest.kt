@@ -130,6 +130,24 @@ class ProjectDeskTest {
         assertEquals("bots", desk.state.value.todo?.filter, "only the four filters")
     }
 
+    @Test fun aTypedDayAndRhythmAreSentAsTheDueAndRepeatTheOwnersPickWins() = runTest {
+        val fake = FakeBotdot { a -> if (a.method == "GET") 200 to "{}" else 200 to kitchen }
+        val (_, desk) = desk(fake, all + ProjectTodo.FEATURE)
+        until("the To-do") { desk.state.value.todo != null }
+        assertTrue(desk.addTyped("@Ada plan the menu every Monday", null, null, null))
+        val added = fake.asked().last { it.path == "/company/todos" }
+        assertTrue(added.body.contains("\"text\":\"plan the menu\"") && added.body.contains("\"bot\":\"b1\""), added.body)
+        assertTrue(added.body.contains("\"every\":\"week\"") && added.body.contains("\"days\":[1]"), added.body)
+        assertTrue(desk.addTyped("send the deck tomorrow", null, "2030-01-02", null))
+        val picked = fake.asked().last { it.path == "/company/todos" }
+        assertTrue(picked.body.contains("\"due\":\"2030-01-02\""), picked.body)
+        assertTrue(desk.addTyped("send the deck tomorrow", null, null, null, "tomorrow"))
+        val dropped = fake.asked().last { it.path == "/company/todos" }
+        assertTrue(dropped.body.contains("\"text\":\"send the deck tomorrow\"") && !dropped.body.contains("\"due\""), dropped.body)
+        assertTrue(desk.addTodo("send the deck tomorrow", null, null, null), "the plain add reads no words: the iOS row sends what it is told")
+        assertTrue(fake.asked().last { it.path == "/company/todos" }.body.contains("\"text\":\"send the deck tomorrow\""))
+    }
+
     @Test fun aBoardTheOwnerArrangedReadsInItsCanvasOrderOnAPhone() = runTest {
         // Files under the days line, the card at the top: a phone's column reads them from the top (ADR 147).
         val arranged = kitchen.dropLast(1) + ""","layout":{"card:k1":[0,0,392,220],"days":[0,236,1200,140],"files":[0,392,392,260]}}"""

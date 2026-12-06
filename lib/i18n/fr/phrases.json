@@ -12,5 +12,30 @@
   "elision": {
     "words": { "de": "d'", "que": "qu'", "le": "l'", "la": "l'" },
     "silentH": ["habitude", "hébergement", "hélène", "henri", "heure", "heures", "hier", "hippolyte", "histoire", "hiver", "homme", "hommes", "honoré", "hôpital", "hôtel", "huile", "humain", "humour"]
-  }
+  },
+  "today": ["aujourd'hui", "aujourd’hui"],
+  "tomorrow": ["demain"],
+  "daily": ["tous les jours", "chaque jour", "quotidiennement"],
+  "monthly": ["tous les mois", "chaque mois", "mensuellement"],
+  "every": ["chaque", "tous les", "toutes les"],
+  "on": ["le", "ce", "pour", "avant", "d'ici", "d’ici"],
+  "sunday": ["dimanche", "dimanches"],
+  "monday": ["lundi", "lundis"],
+  "tuesday": ["mardi", "mardis"],
+  "wednesday": ["mercredi", "mercredis"],
+  "thursday": ["jeudi", "jeudis"],
+  "friday": ["vendredi", "vendredis"],
+  "saturday": ["samedi", "samedis"],
+  "january": ["janvier"],
+  "february": ["février"],
+  "march": ["mars"],
+  "april": ["avril"],
+  "may": ["mai"],
+  "june": ["juin"],
+  "july": ["juillet"],
+  "august": ["août"],
+  "september": ["septembre"],
+  "october": ["octobre"],
+  "november": ["novembre"],
+  "december": ["décembre"]
 }

@@ -316,6 +316,17 @@ object ProjectTodo {
         }
     }
 
+    /**
+     * What the Add row shows for what is typed (#1890): the day and rhythm that adding would give ([due], [repeat]: the owner's pick, else
+     * the words read), the words that were [read] ("" for none; the row can drop them, which stay text), and what the button says.
+     */
+    class Preview(val due: String?, val repeat: Repeat?, val read: String, val addWords: String)
+
+    fun preview(typed: String, bots: List<Bot>, who: String?, due: String?, repeat: Repeat?, dropped: String, now: String = today(), day: (String) -> String): Preview {
+        val a = CompanyFloor.adding(typed, bots, due, repeat, CompanyFloor.When(today = now, skip = dropped))
+        return Preview(a.due, a.repeat, a.read, addWords(typed, bots, who, a.due, a.repeat, now, day))
+    }
+
     /** Who added, edited or ticked an item. */
     enum class By { TICKED, EDITED, ADDED }
     data class Attribution(val kind: By, val who: String, val at: String? = null)

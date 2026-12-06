@@ -46,19 +46,182 @@ function floor(company, bots, info) {
 // or null.
 const objectiveOf = (team, objectives) => (objectives || []).find((o) => o.color && team?.color && o.color.toLowerCase() === team.color.toLowerCase()) || null;
 
-// "@Bot text": { text, bot } with the bot whose name follows the @ (the longest that fits, any case), and the rest as
-// the task. Anything else is the owner's own task: { text, bot: null }.
-function task(input, bots) {
-  const text = String(input || '').trim();
-  if (!text.startsWith('@')) return { text, bot: null };
-  const after = text.slice(1);
-  const fits = (bots || [])
-    .filter((b) => b.name && after.toLowerCase().startsWith(b.name.toLowerCase()) && /^(\s|$)/.test(after.slice(b.name.length)))
-    .sort((a, b) => b.name.length - a.name.length)[0];
-  if (!fits) return { text, bot: null };
-  const rest = after.slice(fits.name.length).trim();
-  return rest ? { text: rest, bot: fits.id } : { text, bot: null };
+// ---------- a day or a rhythm at the end of a task (#1890) ----------
+// "Call the bank tomorrow", "@Bookkeeper invoices every Monday", "pay rent 12 Dec": one phrase at the very end of the task
+// is a day or a rhythm. Today, tomorrow, a weekday (its next day, never today), a day and its month (the next one), daily,
+// monthly, and every <weekday>. The words are English's, here, and those of every other offered language
+// (lib/i18n/<code>/phrases.json, ADR 280, which the page and the phones get with the dictionary): no Intl, so the phones'
+// CompanyFloor.kt reads the same words the same way (test/fixtures/quick-add-cases.json is both's table).
+const EN = {
+  today: ['today'], tomorrow: ['tomorrow', 'tmrw'], daily: ['daily', 'every day', 'everyday'], monthly: ['monthly', 'every month'],
+  every: ['every', 'each'], on: ['on', 'by', 'next', 'this'], of: ['of'], dayWord: ['st', 'nd', 'rd', 'th'],
+  sunday: ['sunday'], monday: ['monday', 'mon'], tuesday: ['tuesday', 'tue', 'tues'], wednesday: ['wednesday'], thursday: ['thursday', 'thu', 'thur', 'thurs'],
+  friday: ['friday', 'fri'], saturday: ['saturday'],
+  january: ['january', 'jan'], february: ['february', 'feb'], march: ['march', 'mar'], april: ['april', 'apr'], may: ['may'], june: ['june', 'jun'],
+  july: ['july', 'jul'], august: ['august', 'aug'], september: ['september', 'sep', 'sept'], october: ['october', 'oct'], november: ['november', 'nov'],
+  december: ['december', 'dec'],
+};
+const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+// Letters are compared one UTF-16 unit to one, so a place in the folded text is a place in the typed one: a dotted or
+// dotless i is i (Turkish "İ", "ı"), a curly apostrophe is a straight one.
+const fold = (s) => { let out = ''; for (let i = 0; i < s.length; i++) { const c = s[i]; const l = c === 'İ' || c === 'ı' ? 'i' : c === '’' ? "'" : c.toLowerCase(); out += l.length === 1 ? l : c; } return out; };
+const norm = (s) => fold(String(s || '')).replace(/\s+/g, ' ').trim();
+const isSpace = (c) => /\s/.test(c);
+const isAlnum = (c) => /[\p{L}\p{Nd}]/u.test(c);
+const isDigit = (c) => c >= '0' && c <= '9';
+// Chinese and Japanese letters: written without spaces, so a word there may stand against its neighbour.
+const isCjk = (c) => { const n = (c || '\0').charCodeAt(0); return (n >= 0x3040 && n <= 0x30ff) || (n >= 0x3400 && n <= 0x4dbf) || (n >= 0x4e00 && n <= 0x9fff) || (n >= 0xf900 && n <= 0xfaff); };
+// One kind's phrases, English's and the other languages', folded, the longest first.
+function listsOf(words) {
+  const out = {};
+  for (const k of Object.keys(EN)) out[k] = [...new Set([...EN[k], ...(Array.isArray(words?.[k]) ? words[k].filter((p) => typeof p === 'string') : [])].map(norm).filter(Boolean))].sort((a, b) => b.length - a.length);
+  return out;
 }
+const skipSpaces = (f, i) => { while (i > 0 && isSpace(f[i - 1])) i--; return i; };
+// Where `p` starts when `f` ends with it at `end` (a space in `p` is any run of spaces), or -1.
+function endsAt(f, end, p) {
+  let i = end;
+  for (let j = p.length; j > 0; j--) {
+    if (p[j - 1] === ' ') { if (i === 0 || !isSpace(f[i - 1])) return -1; i = skipSpaces(f, i); } else { if (i === 0 || f[i - 1] !== p[j - 1]) return -1; i--; }
+  }
+  return i;
+}
+// The start of the longest phrase of `list` that ends at `end`, as a word of its own (it starts a word, or against Chinese or
+// Japanese letters), or -1. `bare`: with no word boundary before it (a day's "th" after its number).
+function find(f, end, list, bare = false) {
+  let best = -1;
+  for (const p of list) {
+    const s = endsAt(f, end, p);
+    if (s < 0 || (best >= 0 && s >= best)) continue;
+    if (!bare && s > 0 && isAlnum(f[s - 1]) && !isCjk(f[s - 1]) && !isCjk(p[0])) continue;
+    best = s;
+  }
+  return best;
+}
+// The start of a phrase of `list` that stands before `i`, apart from it by a space (or against it in Chinese or Japanese), or -1.
+function before(f, i, list) {
+  const e = skipSpaces(f, i);
+  const s = find(f, e, list);
+  return s >= 0 && (e < i || isCjk(f[e - 1]) || isCjk(f[i])) ? s : -1;
+}
+// The earliest start of a phrase of any of `kinds` ending at `end`: { start, at } (the kind's place in `kinds`), or null.
+function longest(f, end, L, kinds) {
+  let best = null;
+  kinds.forEach((k, at) => { const s = find(f, end, L[k]); if (s >= 0 && (!best || s < best.start)) best = { start: s, at }; });
+  return best;
+}
+// A day number of one or two digits that ends at `end`: { start, n } or null.
+function digitsAt(f, end) {
+  let s = end;
+  while (s > 0 && isDigit(f[s - 1]) && end - s < 2) s--;
+  if (s === end || (s > 0 && isDigit(f[s - 1]))) return null;
+  return { start: s, n: Number(f.slice(s, end)) };
+}
+// The day `n` of month `m` (1-12) that comes next from `today` (today itself counts); 29 February waits for a leap year.
+function nextDate(today, m, n) {
+  const y = Number(today.slice(0, 4));
+  for (let k = 0; k <= 8; k++) {
+    const d = new Date(Date.UTC(y + k, m - 1, n, 12));
+    if (d.getUTCMonth() !== m - 1 || d.getUTCDate() !== n) continue;
+    const day = d.toISOString().slice(0, 10);
+    if (day >= today) return day;
+  }
+  return '';
+}
+const plusDays = (day, n) => { const d = new Date(`${day}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+// The phrase at the end of `body`: { start, due, repeat } or null. `when`: { today, words, due, repeat } (what the owner already
+// picked by hand: a phrase for it is not read).
+function phraseAt(body, when) {
+  const f = fold(body);
+  const L = listsOf(when.words);
+  const end = f.length;
+  const dow = new Date(`${when.today}T12:00:00Z`).getUTCDay();
+  const ons = (s) => { for (let n = 0; n < 2; n++) { const b = before(f, s, L.on); if (b < 0) break; s = b; } return s; };
+  // A weekday, with "every" before it: a weekly rhythm, else its next day.
+  const wd = longest(f, end, L, WEEKDAYS);
+  if (wd) {
+    const s = ons(wd.start);
+    const every = before(f, s, L.every);
+    if (every >= 0) return { start: every, due: '', repeat: { every: 'week', days: [wd.at] } };
+    return { start: s, due: plusDays(when.today, ((wd.at - dow + 6) % 7) + 1), repeat: null };
+  }
+  // A day and its month: "Dec 12", "3rd of January", "12. Dezember", "12月5日".
+  let date = null;
+  const suffix = find(f, end, L.dayWord, true);
+  const first = digitsAt(f, suffix >= 0 ? suffix : end) || (suffix >= 0 ? digitsAt(f, end) : null);
+  if (first) {
+    const p = first.start;
+    const e = skipSpaces(f, p);
+    const m = longest(f, e, L, MONTHS);
+    if (m && (e < p || isCjk(f[e - 1]) || isCjk(f[p]))) date = { start: m.start, month: m.at + 1, day: first.n };
+  }
+  if (!date) {
+    const m = longest(f, end, L, MONTHS);
+    if (m) {
+      let e = skipSpaces(f, m.start);
+      const of = find(f, e, L.of);
+      if (of >= 0 && e > of) e = skipSpaces(f, of);
+      if (e > 0 && f[e - 1] === '.') e--;
+      const dw = find(f, e, L.dayWord, true);
+      const d = digitsAt(f, dw >= 0 ? dw : e);
+      if (d) date = { start: d.start, month: m.at + 1, day: d.n };
+    }
+  }
+  if (date) {
+    const day = nextDate(when.today, date.month, date.day);
+    return day ? { start: ons(date.start), due: day, repeat: null } : null;
+  }
+  const word = longest(f, end, L, ['today', 'tomorrow', 'daily', 'monthly']);
+  if (!word) return null;
+  return [
+    { start: word.start, due: when.today, repeat: null },
+    { start: word.start, due: plusDays(when.today, 1), repeat: null },
+    { start: word.start, due: '', repeat: { every: 'day' } },
+    { start: word.start, due: '', repeat: { every: 'month' } },
+  ][word.at];
+}
+
+// The task the owner typed: { text, bot, due, repeat, match }.
+//   - "@Bot text": the bot whose name follows the @ (the longest that fits, any case), and the rest as the task. Anything else
+//     is the owner's own task, bot null.
+//   - With `when` ({ today: "2026-12-06" on the owner's calendar, words: what lib/i18n/phrases.js hands out, the page's own
+//     I18n.phrases when left out, due and repeat: what the owner picked by hand, skip: the words they dropped }), a day or a
+//     rhythm at the end of the task is read out of it: `text` is the task without those words, `due` ("" for none), `repeat`
+//     (null for none), and `match` the [start, end) of the words in `input`. What was picked by hand wins: words for it are
+//     left in the text. Words the owner dropped (`skip`) are left too, and a phrase that would leave no task is no phrase.
+function task(input, bots, when = null) {
+  const raw = String(input || '');
+  const typed = raw.trim();
+  const lead = typed ? raw.indexOf(typed) : 0;
+  let text = typed;
+  let bot = null;
+  let at = lead;
+  if (typed.startsWith('@')) {
+    const after = typed.slice(1);
+    const fits = (bots || [])
+      .filter((b) => b.name && after.toLowerCase().startsWith(b.name.toLowerCase()) && /^(\s|$)/.test(after.slice(b.name.length)))
+      .sort((a, b) => b.name.length - a.name.length)[0];
+    const tail = fits ? after.slice(fits.name.length) : '';
+    if (fits && tail.trim()) { text = tail.trim(); bot = fits.id; at = lead + 1 + fits.name.length + (tail.length - tail.trimStart().length); }
+  }
+  const out = { text, bot, due: '', repeat: null, match: null };
+  if (!when?.today || !text) return out;
+  const found = phraseAt(text, { ...when, words: when.words ?? pageWords() });
+  if (!found) return out;
+  if ((found.due && when.due) || (found.repeat && when.repeat)) return out;
+  const rest = text.slice(0, found.start).replace(/[\s,;:]+$/, '');
+  if (!rest || (when.skip && norm(text.slice(found.start)) === norm(when.skip))) return out;
+  return { text: rest, bot, due: found.due, repeat: found.repeat, match: [at + found.start, at + text.length] };
+}
+// What adding `input` gives, with what the owner picked by hand (`picked`: { due, repeat }): the task, and the day and the rhythm
+// that were picked, else those read out of the words (`task()` leaves words for a pick in the text); `read`: the words that were
+// understood, as typed ("" for none). The Add row's preview and what it sends are this one thing.
+function adding(input, bots, picked = {}, when = {}) {
+  const t = task(input, bots, { ...when, due: picked?.due || '', repeat: picked?.repeat || null });
+  return { ...t, due: picked?.due || t.due, repeat: picked?.repeat || t.repeat, read: t.match ? String(input).slice(t.match[0], t.match[1]) : '' };
+}
+const pageWords = () => { try { return typeof I18n !== 'undefined' && I18n.phrases && typeof I18n.phrases === 'object' ? I18n.phrases : {}; } catch (e) { return {}; } };
 
 // ---------- how an objective is shown (#690) ----------
 const DAYS = 90;
@@ -111,7 +274,7 @@ function decision(input, because = pageBecause()) {
   return m ? { text: m[1].replace(/[,;:]$/, '').trim(), why: m[2] } : { text: typed, why: '' };
 }
 
-const api = { WIDE, room, floor, objectiveOf, task, seatOf, decision, displayOf, pace, chart, firstDay, checkinDate, stepsDone };
+const api = { WIDE, room, floor, objectiveOf, task, adding, seatOf, decision, displayOf, pace, chart, firstDay, checkinDate, stepsDone };
 if (typeof module === 'object' && module.exports) module.exports = api;
 else root.CompanyFloor = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

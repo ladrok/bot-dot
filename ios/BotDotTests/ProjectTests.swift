@@ -38,6 +38,64 @@ final class ProjectTests: XCTestCase {
         XCTAssertNotNil(ImageRenderer(content: QuestionsCard(card: c.cards[1], figure: nil, onClose: {}, onAnswer: { _ in true }).frame(width: 320)).cgImage)
     }
 
+    /// The server sends the tones ok, bad and muted (lib/project-cards.js TONES) and never "good": ok is green.
+    func testAGoodChangeIsGreenABadOneRedAndTheRestGrey() {
+        XCTAssertEqual(CardBodyView.toneColor("ok"), .green)
+        XCTAssertEqual(CardBodyView.toneColor("bad"), .red)
+        XCTAssertEqual(CardBodyView.toneColor("muted"), .secondary)
+        XCTAssertEqual(CardBodyView.toneColor(nil), .secondary)
+        XCTAssertEqual(CardBodyView.toneColor("good"), .secondary, "a word botdot does not send is not green")
+    }
+
+    /// A card on the canvas shows the whole lines its height holds, one at least (Android's FitRows).
+    func testACardOnTheCanvasShowsTheWholeLinesItsHeightHolds() {
+        let rows: [CGFloat] = [20, 20, 20, 20]
+        XCTAssertEqual(FitRows.shown(heights: rows, room: 100, spacing: 4), 4, "20 x 4 and three gaps is 92")
+        XCTAssertEqual(FitRows.shown(heights: rows, room: 91, spacing: 4), 3, "the fourth would be cut: it is left out whole")
+        XCTAssertEqual(FitRows.shown(heights: rows, room: 5, spacing: 4), 1, "one at least")
+        XCTAssertEqual(FitRows.shown(heights: rows, room: nil, spacing: 4), 4, "no height to hold them: all")
+        XCTAssertEqual(FitRows.shown(heights: rows, room: .infinity, spacing: 4), 4)
+        XCTAssertEqual(FitRows.shown(heights: [], room: 50, spacing: 4), 0)
+    }
+
+    /// A card's text size steps through botdot's sizes; the menu has its row only on a botdot that has it.
+    func testACardsTextSizeStepsThroughBotdotsSizes() {
+        XCTAssertEqual(ProjectCards.shared.stepSize(now: 1.0, by: 1)?.doubleValue, 1.25)
+        XCTAssertNil(ProjectCards.shared.stepSize(now: 1.0, by: -1))
+        XCTAssertNil(ProjectCards.shared.stepSize(now: 2.0, by: 1))
+    }
+
+    /// Cards drawn as a tile of the canvas, larger, building, failed without a login, and a list with a ref, a link and a pill.
+    func testACardDrawsLargerBuildingFailedAndAsAListWithAPill() {
+        let json = """
+        {"id":"p1","name":"Kitchen","phase":"running","cards":[
+          {"id":"k1","ask":"Issues","state":"ready","textSize":1.5,"body":{"show":"list","list":[
+            {"text":"Fix the sink","ref":"#12","tag":"Open","level":"warn","url":"https://example.com/12"},
+            {"text":"Order tiles","tag":"Done","level":"ok","url":"http://example.com/13"},
+            {"text":"Paint"}]}},
+          {"id":"k2","ask":"Stars","state":"ready","body":{"show":"table","rows":[
+            {"label":"Stars","value":"12","change":"+3","tone":"ok"},{"label":"Forks","value":"4","change":"-1","tone":"bad"},{"label":"Issues","value":"9"}]}},
+          {"id":"k3","ask":"Visits","state":"ready","body":{"show":"spark","value":"9","sub":"up","tone":"ok","points":[1,3,2,5]}},
+          {"id":"k4","ask":"Weekly","state":"ready","body":{"show":"bars","bars":[{"label":"Mon","value":2},{"label":"Tue","value":5}]}},
+          {"id":"k5","ask":"Proxmox","state":"failed","needsLogin":"pve.lan"},
+          {"id":"k6","ask":"Tiles","state":"building","steps":2},
+          {"id":"k7","ask":"Tiles","state":"building","steps":2,"body":{"show":"number","value":"7"}}]}
+        """
+        let c = CompanySetup.shared.of(answer: json)
+        XCTAssertEqual(c.cards.count, 7)
+        for card in c.cards {
+            for canvas in [false, true] {
+                let view = BoardCard(card: card, fresh: false, canvas: canvas, onChange: {}, onRefresh: {}, onRemove: {},
+                                     onSize: { _ in true }, onLogin: card.needsLogin == nil ? nil : {}).frame(width: 320, height: canvas ? 120 : nil)
+                XCTAssertNotNil(ImageRenderer(content: view).cgImage, "card \(card.id) draws, on the canvas \(canvas)")
+            }
+        }
+        XCTAssertEqual(c.cards[0].textSize, 1.5)
+        XCTAssertEqual(c.cards[4].needsLogin, "pve.lan")
+        XCTAssertTrue(c.cards[5].building && c.cards[5].body == nil, "the shimmer is for a card with no body yet")
+        XCTAssertTrue(c.cards[6].building && c.cards[6].body != nil, "a refresh keeps the body and spins the icon")
+    }
+
     /// A project's settings: the shared words and rules reach Swift (what each sends is the shared ProjectDeskTest's).
     func testTheSettingsWordsAndRulesReachSwift() async {
         XCTAssertEqual(ProjectSettingWords.shared.rhythms.map { $0.label }, ["Off", "Daily", "Twice a week", "Weekly"])

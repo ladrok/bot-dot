@@ -4,8 +4,8 @@ import BotdotShared
 
 /// The cards made by Claude on a project's board (#776; Android's ProjectCardsRow, the rules are ProjectCards'): two to
 /// a line, a table or a list on a line of its own; New card turns in place into the ask field, the Chief's questions
-/// follow in the same place; a building card shows its live line and a bar; one built a moment ago has a green
-/// outline. Each card's menu: Change, Refresh, Remove.
+/// follow in the same place; a card building for the first time shows a shimmer, its live line and a bar; one built a
+/// moment ago has a green outline. Each card's menu: its text's small and large A, Change, Refresh, Remove.
 struct CardsRow: View {
     let model: ProjectModel
     let state: ProjectState
@@ -13,6 +13,10 @@ struct CardsRow: View {
     let figure: FigureDef?
     /// The pieces to add under New card's ask: on an arranged board only under New card's own tile.
     var pieces = true
+    /// Drawn as a tile of the canvas (#784): a card's lines are the whole ones its height holds.
+    var canvas = false
+    /// A failed card's Add login: the project's settings, where its logins are.
+    var onLogin: () -> Void = {}
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -51,10 +55,13 @@ struct CardsRow: View {
                 await model.answer(q.card.id, text)
             }
         case .card(let k):
-            BoardCard(card: k.card, fresh: state.fresh.contains(k.card.id),
-                      onChange: { model.openCard(k.card.id) },
-                      onRefresh: { Task { await model.refreshCard(k.card.id) } },
-                      onRemove: { Task { await model.removeCard(k.card.id) } })
+            let id = k.card.id
+            BoardCard(card: k.card, fresh: state.fresh.contains(id), figure: figure, canvas: canvas,
+                      onChange: { model.openCard(id) },
+                      onRefresh: { Task { await model.refreshCard(id) } },
+                      onRemove: { Task { await model.removeCard(id) } },
+                      onSize: state.sizes ? { to in await model.sizeCard(id, to) } : nil,
+                      onLogin: state.logins && k.card.failed && k.card.needsLogin != nil ? onLogin : nil)
         }
     }
 }
@@ -62,9 +69,10 @@ struct CardsRow: View {
 /// The Chief's small head, as the ask field and the questions show it.
 private struct ChiefHead: View {
     let figure: FigureDef?
+    var size: CGFloat = 28
     var body: some View {
         if let figure {
-            FigureView(drawing: FigurePaint.shared.small(def: figure, color: ChiefColorKt.CHIEF_COLOR, outfit: FigureDef.companion.CHIEF, dark: true)).frame(width: 28, height: 28)
+            FigureView(drawing: FigurePaint.shared.small(def: figure, color: ChiefColorKt.CHIEF_COLOR, outfit: FigureDef.companion.CHIEF, dark: true)).frame(width: size, height: size)
         }
     }
 }
@@ -170,64 +178,237 @@ struct QuestionsCard: View {
     }
 }
 
-/// A card on the board: its title and menu; while it builds its live line and a bar; built, its number, list, table,
-/// bars or line; failed, why.
+/// A card's text drawn [scale] times its normal size (card-text-size), still following the phone's Dynamic Type.
+struct CardFont: ViewModifier {
+    @ScaledMetric private var points: CGFloat
+    private let scale: CGFloat
+    private let weight: Font.Weight
+    private let design: Font.Design
+
+    init(_ style: Font.TextStyle, scale: Double, weight: Font.Weight, design: Font.Design) {
+        _points = ScaledMetric(wrappedValue: Self.normal(style), relativeTo: style)
+        self.scale = CGFloat(scale)
+        self.weight = weight
+        self.design = design
+    }
+
+    /// A style's size at the default Dynamic Type.
+    private static func normal(_ style: Font.TextStyle) -> CGFloat {
+        switch style {
+        case .title2: return 22
+        case .subheadline: return 15
+        case .caption: return 12
+        case .caption2: return 11
+        default: return 17
+        }
+    }
+
+    func body(content: Content) -> some View { content.font(.system(size: points * scale, weight: weight, design: design)) }
+}
+
+extension View {
+    func cardFont(_ style: Font.TextStyle, scale: Double = 1, weight: Font.Weight = .regular, design: Font.Design = .default) -> some View {
+        modifier(CardFont(style, scale: scale, weight: weight, design: design))
+    }
+}
+
+/// A card on the board: its title, refresh and menu; then what it shows, or while it is built for the first time its
+/// shimmer, live line and bar; failed, why. [canvas]: a tile of the arranged board, its lines the whole ones that fit.
 struct BoardCard: View {
     let card: ProjectCard
     let fresh: Bool
+    var figure: FigureDef? = nil
+    var canvas = false
     let onChange: () -> Void
     let onRefresh: () -> Void
     let onRemove: () -> Void
+    /// A step of its text size, from a botdot with `card-text-size`: whether botdot took it. Nil: no size row.
+    var onSize: ((Double) async -> Bool)? = nil
+    /// A failed card that needs a login the project has none of: Add login. Nil otherwise.
+    var onLogin: (() -> Void)? = nil
+    /// Its text size as the owner just chose it, until botdot's answer brings the card's own back (nil: the card's).
+    @State private var chosen: Double?
+    /// Only the last step's refusal takes a size back: an earlier one is already overtaken.
+    @State private var sent = 0
+    @State private var spinning = false
+
+    private var scale: Double { chosen ?? card.textSize }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(card.name).font(.subheadline.weight(.semibold)).lineLimit(2)
+                Text(card.name).cardFont(.subheadline, scale: scale, weight: .semibold).lineLimit(2)
                 Spacer(minLength: 0)
+                Button { if !card.building { onRefresh() } } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .rotationEffect(.degrees(spinning ? 360 : 0))
+                        .animation(spinning ? .linear(duration: 1).repeatForever(autoreverses: false) : .default, value: spinning)
+                        .frame(width: 28, height: 28)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(tr("Refresh"))
+                .accessibilityIdentifier("card-refresh-\(card.id)")
                 Menu {
+                    if onSize != nil { sizeRow }
                     Button(tr("Change"), action: onChange)
-                    Button(tr("Refresh"), action: onRefresh)
+                    Button(tr("Refresh"), action: onRefresh).disabled(card.building)
                     Button(tr("Remove"), role: .destructive, action: onRemove)
                 } label: { Image(systemName: "ellipsis").frame(width: 28, height: 28) }
                 .accessibilityLabel(tr("More"))
             }
-            if card.building {
-                Text(ProjectCards.shared.stepText(s: card.step)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                ProgressView(value: Double(ProjectCards.shared.progress(steps: card.steps)))
+            if card.building, card.body == nil {
+                BuildingCard(card: card, figure: figure, scale: scale)
+            } else {
+                if let content = card.body { CardBodyView(content: content, scale: scale, canvas: canvas) }
+                if card.failed { failure }
             }
-            if let content = card.body { CardBodyView(content: content) }
-            if card.failed, let error = card.error { Text(error).font(.caption).foregroundStyle(.red) }
         }
         .cardBox(outline: fresh ? .green : nil)
         .accessibilityIdentifier("card-\(card.id)")
+        .onChange(of: card.building, initial: true) { _, now in spinning = now }
+        .onChange(of: card.textSize) { chosen = nil }
+    }
+
+    /// A small A and a large A at the top of the menu: its text a step smaller or larger; the menu stays open.
+    @ViewBuilder
+    private var sizeRow: some View {
+        ControlGroup {
+            sizeStep(-1, tr("Smaller text"), "textformat.size.smaller")
+            sizeStep(1, tr("Larger text"), "textformat.size.larger")
+        }
+    }
+
+    private func sizeStep(_ by: Int, _ label: String, _ icon: String) -> some View {
+        let to = ProjectCards.shared.stepSize(now: scale, by: Int32(by))?.doubleValue
+        return Button { if let to { choose(to) } } label: { Label(label, systemImage: icon) }
+            .disabled(to == nil)
+            .menuActionDismissBehavior(.disabled)
+            .accessibilityIdentifier("card-size-\(by < 0 ? "smaller" : "larger")")
+    }
+
+    /// Drawn at once, and back to botdot's if botdot refuses it.
+    private func choose(_ to: Double) {
+        guard let onSize else { return }
+        sent += 1
+        let mine = sent
+        chosen = to
+        Task { if !(await onSize(to)), mine == sent { chosen = nil } }
+    }
+
+    /// Why a failed card failed, or that it needs a login of the project's (#804) with Add login. Over a body kept from before, quieter.
+    @ViewBuilder
+    private var failure: some View {
+        let said = onLogin != nil ? tr("No login for {host}", ["host": card.needsLogin ?? ""]) : card.error ?? tr("Could not build it")
+        Text(said).cardFont(.caption, scale: scale).foregroundStyle(card.body != nil ? Color.secondary : .red).lineLimit(2)
+        // A button keeps its size: only the card's text grows.
+        if let onLogin { Button(tr("Add login"), action: onLogin).buttonStyle(.bordered).controlSize(.small) }
     }
 }
 
-/// What a built card shows, plain text drawn as text (ADR 004): a number, a list, a table, bars or a line.
+/// A card built for the first time: a shimmer, the run's line beside the Chief's head, and a bar.
+private struct BuildingCard: View {
+    let card: ProjectCard
+    let figure: FigureDef?
+    let scale: Double
+    @State private var glow = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 8) {
+                RoundedRectangle(cornerRadius: 6).frame(width: 56, height: 28)
+                Capsule().frame(height: 8)
+                Capsule().frame(height: 8).padding(.trailing, 60)
+            }
+            .foregroundStyle(Color.secondary.opacity(0.25))
+            .opacity(glow ? 1 : 0.45)
+            .animation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true), value: glow)
+            .accessibilityHidden(true)
+            HStack(spacing: 8) {
+                ChiefHead(figure: figure, size: 20)
+                Text(ProjectCards.shared.stepText(s: card.step)).cardFont(.subheadline, scale: scale).lineLimit(1)
+            }
+            ProgressView(value: Double(ProjectCards.shared.progress(steps: Int32(card.steps)))).tint(.green)
+        }
+        .onAppear { glow = true }
+    }
+}
+
+/// The whole lines a height holds, one at least (Android's FitRows, web's ProjectCards.fit): the rest are not drawn.
+struct FitRows: Layout {
+    var spacing: CGFloat = 4
+
+    /// How many of the lines of [heights] fit [room]: whole ones, one at least; all when there is no room to measure.
+    static func shown(heights: [CGFloat], room: CGFloat?, spacing: CGFloat) -> Int {
+        var used: CGFloat = 0
+        var n = 0
+        for (i, h) in heights.enumerated() {
+            let add = h + (i > 0 ? spacing : 0)
+            if let room, room.isFinite, n > 0, used + add > room { break }
+            used += add
+            n += 1
+        }
+        return n
+    }
+
+    private func lines(_ proposal: ProposedViewSize, _ subviews: Subviews) -> (sizes: [CGSize], shown: Int) {
+        let sizes = subviews.map { $0.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) }
+        return (sizes, Self.shown(heights: sizes.map { $0.height }, room: proposal.height, spacing: spacing))
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let (sizes, shown) = lines(proposal, subviews)
+        let used = sizes.prefix(shown)
+        let width = proposal.width ?? used.map { $0.width }.max() ?? 0
+        return CGSize(width: width, height: used.map { $0.height }.reduce(0, +) + spacing * CGFloat(max(0, shown - 1)))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let (sizes, shown) = lines(ProposedViewSize(width: bounds.width, height: bounds.height), subviews)
+        var y = bounds.minY
+        for (i, s) in subviews.enumerated() {
+            if i < shown {
+                s.place(at: CGPoint(x: bounds.minX, y: y), anchor: .topLeading, proposal: ProposedViewSize(width: bounds.width, height: sizes[i].height))
+                y += sizes[i].height + spacing
+            } else {
+                // Out of the tile, which clips: a line that doesn't fit is not drawn.
+                s.place(at: CGPoint(x: bounds.minX, y: bounds.maxY + 10_000), anchor: .topLeading, proposal: ProposedViewSize(width: bounds.width, height: sizes[i].height))
+            }
+        }
+    }
+}
+
+/// What a built card shows, plain text drawn as text (ADR 004): a number, a list, a table, bars or a line, its text
+/// [scale] times its normal size. [canvas]: on an arranged board the lines are the whole ones the tile's height holds.
 struct CardBodyView: View {
     let content: CardBody
+    var scale: Double = 1
+    var canvas = false
+    @Environment(\.openURL) private var openURL
+
+    /// A change's or note's colour: green when it is "ok", red when "bad", else grey (botdot sends only those three).
+    static func toneColor(_ tone: String?) -> Color {
+        switch ProjectCards.shared.tone(t: tone) {
+        case "ok": return .green
+        case "bad": return .red
+        default: return .secondary
+        }
+    }
 
     var body: some View {
         let body = content
         switch body.show {
         case "list":
-            VStack(alignment: .leading, spacing: 4) {
-                ForEach(Array(body.list.prefix(Int(ProjectCards.shared.FLOW_LIST)).enumerated()), id: \.offset) { _, x in
-                    HStack(alignment: .firstTextBaseline) {
-                        Text("•").foregroundStyle(.secondary)
-                        Text(x.text).font(.subheadline).lineLimit(2)
-                        if let tag = x.tag { Spacer(minLength: 0); Text(tag).font(.caption).foregroundStyle(.secondary) }
-                    }
-                }
+            lines(body.list.count, flow: Int(ProjectCards.shared.FLOW_LIST)) { n in
+                ForEach(Array(body.list.prefix(n).enumerated()), id: \.offset) { _, x in listLine(x) }
             }
         case "table":
-            VStack(spacing: 4) {
-                ForEach(Array(body.rows.prefix(Int(ProjectCards.shared.FLOW_ROWS)).enumerated()), id: \.offset) { _, r in
+            lines(body.rows.count, flow: Int(ProjectCards.shared.FLOW_ROWS)) { n in
+                ForEach(Array(body.rows.prefix(n).enumerated()), id: \.offset) { _, r in
                     HStack {
-                        Text(r.label).font(.subheadline).lineLimit(1)
+                        Text(r.label).cardFont(.subheadline, scale: scale).lineLimit(1)
                         Spacer(minLength: 8)
-                        Text(r.value).font(.subheadline.monospacedDigit())
-                        if let change = r.change { Text(change).font(.caption).foregroundStyle(r.tone == "bad" ? .red : r.tone == "good" ? .green : .secondary) }
+                        Text(r.value).cardFont(.subheadline, scale: scale).monospacedDigit()
+                        if let change = r.change { Text(change).cardFont(.caption, scale: scale).foregroundStyle(Self.toneColor(r.tone)) }
                     }
                 }
             }
@@ -236,8 +417,9 @@ struct CardBodyView: View {
             HStack(alignment: .bottom, spacing: 4) {
                 ForEach(Array(body.bars.enumerated()), id: \.offset) { i, b in
                     VStack(spacing: 2) {
-                        RoundedRectangle(cornerRadius: 2).fill(.tint).frame(height: 48 * CGFloat(heights[i].floatValue))
-                        Text(b.label).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                        // The last bar, the newest, is green.
+                        RoundedRectangle(cornerRadius: 2).fill(i == body.bars.count - 1 ? Color.green : Color.secondary.opacity(0.3)).frame(height: 48 * CGFloat(heights[i].floatValue))
+                        Text(b.label).cardFont(.caption2, scale: scale).foregroundStyle(.secondary).lineLimit(1)
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -246,11 +428,41 @@ struct CardBodyView: View {
         default:
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(body.value).font(.title2.weight(.semibold)).lineLimit(1)
-                    if let sub = body.sub { Text(sub).font(.caption).foregroundStyle(body.tone == "bad" ? .red : body.tone == "good" ? .green : .secondary) }
+                    Text(body.value).cardFont(.title2, scale: scale, weight: .semibold).lineLimit(1)
+                    if let sub = body.sub { Text(sub).cardFont(.caption, scale: scale).foregroundStyle(Self.toneColor(body.tone)) }
                 }
-                if body.show == "spark", body.points.count > 1 { Spark(points: body.points.map { $0.doubleValue }).frame(height: 28) }
+                if body.show == "spark", body.points.count > 1 {
+                    Spark(points: body.points.map { $0.doubleValue }).foregroundStyle(body.tone == "bad" ? Color.red : .green).frame(height: 28)
+                }
             }
+        }
+    }
+
+    /// A card's lines one under another: the first [flow] in the row of cards; on an arranged board as many whole ones as its height holds.
+    @ViewBuilder
+    private func lines<Rows: View>(_ count: Int, flow: Int, @ViewBuilder rows: (Int) -> Rows) -> some View {
+        let n = Int(ProjectCards.shared.shownLines(n: Int32(count), flow: Int32(flow), fit: canvas))
+        if canvas {
+            FitRows { rows(n) }.clipped()
+        } else {
+            VStack(spacing: 4) { rows(n) }
+        }
+    }
+
+    /// A line of a list card: its ref, its words, its pill; a link (https only) opens in the browser.
+    @ViewBuilder
+    private func listLine(_ x: CardItem) -> some View {
+        let row = HStack(alignment: .firstTextBaseline, spacing: 8) {
+            if let ref = x.ref { Text(ref).cardFont(.caption, scale: scale, design: .monospaced).foregroundStyle(.secondary).lineLimit(1) }
+            Text(x.text).cardFont(.subheadline, scale: scale).lineLimit(2)
+            Spacer(minLength: 0)
+            if let tag = x.tag { StatusPill(text: tag, level: x.level, scale: scale) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        if let link = x.url, link.hasPrefix("https://"), let url = URL(string: link) {
+            Button { openURL(url) } label: { row.contentShape(.rect) }.buttonStyle(.plain)
+        } else {
+            row
         }
     }
 }

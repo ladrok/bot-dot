@@ -263,7 +263,7 @@ struct ProjectPage: View {
             // Needs you is never an arranged tile: always first, above them (ADR 252).
             tile("needs", s, c)
             // The board as the owner arranged it (#784), on a wide screen: the canvas itself, its tiles moved and resized there.
-            BoardCanvasView(places: canvas, tile: { id in tile(id, s, c) }, onArrange: { await model.arrange($0) })
+            BoardCanvasView(places: canvas, tile: { id in tile(id, s, c, canvas: true) }, onArrange: { await model.arrange($0) })
                 .listRowSeparator(.hidden)
             if s.teamsOnBoard {
                 TeamKeysView(model: model, state: s, figure: figure, unfolded: $unfolded, routes: routes)
@@ -283,7 +283,7 @@ struct ProjectPage: View {
 
     /// One tile of an arranged board, by its id (BoardCanvas.tiles).
     @ViewBuilder
-    private func tile(_ id: String, _ s: ProjectState, _ c: Company) -> some View {
+    private func tile(_ id: String, _ s: ProjectState, _ c: Company, canvas: Bool = false) -> some View {
         switch id {
         case "needs":
             if let n = s.needsYou {
@@ -310,7 +310,7 @@ struct ProjectPage: View {
             if id.hasPrefix("goal:"), let o = s.goals.first(where: { "goal:\($0.id)" == id }) {
                 Goals(goals: [o]).listRowSeparator(.hidden)
             } else if let slots = s.cards, let one = slots.first(where: { ProjectCards.shared.tileOf(s: $0) == id }) {
-                CardsRow(model: model, state: s, slots: [one], figure: figure, pieces: id == "new-card").listRowSeparator(.hidden)
+                CardsRow(model: model, state: s, slots: [one], figure: figure, pieces: id == "new-card", canvas: canvas, onLogin: { settings = true }).listRowSeparator(.hidden)
             }
         }
     }
@@ -355,7 +355,7 @@ struct ProjectPage: View {
             Text(s.goal).foregroundStyle(.secondary).listRowSeparator(.hidden)
         }
         if let slots = s.cards {
-            CardsRow(model: model, state: s, slots: slots, figure: figure).listRowSeparator(.hidden)
+            CardsRow(model: model, state: s, slots: slots, figure: figure, onLogin: { settings = true }).listRowSeparator(.hidden)
         }
         if s.calendar { CalendarTileView(model: model, bots: s.bots, figure: figure).listRowSeparator(.hidden) }
         // The bot the Chief suggests and New team (the board's "teams" piece), under the cards as on Android.

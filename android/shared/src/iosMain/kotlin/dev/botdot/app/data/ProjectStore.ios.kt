@@ -36,6 +36,8 @@ class ProjectStore(private val home: HomeStore) {
     @Throws(Exception::class) suspend fun answer(card: String, text: String): Boolean = desk.answer(card, text)
     @Throws(Exception::class) suspend fun closeQuestions(card: String) = desk.closeQuestions(card)
     @Throws(Exception::class) suspend fun refreshCard(card: String) = desk.refreshCard(card)
+    /** A card's text drawn [size] times its normal size: true once botdot took it, false (said) when it refused. */
+    @Throws(Exception::class) suspend fun sizeCard(card: String, size: Double): Boolean = desk.sizeCard(card, size)
     /** The arranged board after a tile was moved or resized, saved whole; false when botdot refused it. */
     @Throws(Exception::class) suspend fun arrange(layout: Map<String, BoardCanvas.R>): Boolean = desk.arrange(layout)
     @Throws(Exception::class) suspend fun removeCard(card: String) = desk.removeCard(card)

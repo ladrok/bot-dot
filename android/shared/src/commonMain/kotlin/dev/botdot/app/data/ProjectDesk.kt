@@ -137,6 +137,8 @@ class ProjectState(
     val standup: Boolean = false,
     /** Its settings' Vault logins (`project-logins`). */
     val logins: Boolean = false,
+    /** A card's menu steps its text size (`card-text-size`, [ProjectCards.TEXT_SIZE]). */
+    val sizes: Boolean = false,
     /** Its Overview as a page (ADR 236), from a botdot with `project-overview` but not `overview-board`: drawn again when the features come. */
     val overview: Boolean = false,
     /**
@@ -344,6 +346,7 @@ class ProjectDesk(private val store: Store, private val api: Api, private val sc
             adding = x.adding,
             canvas = c?.let { BoardCanvas.arranged(f, it.layout, BoardCanvas.tiles(f, it, false, board, cards, filesTile)) },
             logins = c != null && ProjectLogins.FEATURE in f,
+            sizes = c != null && ProjectCards.TEXT_SIZE in f,
             tidying = x.tidying,
             chief = c != null && ManyProjects.CHIEF in f,
             chiefName = chiefName,
@@ -473,6 +476,10 @@ class ProjectDesk(private val store: Store, private val api: Api, private val sc
 
     @Throws(Exception::class)
     suspend fun refreshCard(card: String) { call { it.refreshCard(card) } }
+
+    /** A card's text drawn [size] times its normal size (its menu's small and large A). Whether botdot took it; refused, it said why. */
+    @Throws(Exception::class)
+    suspend fun sizeCard(card: String, size: Double): Boolean = call { it.sizeCard(card, size) }
 
     /** The week's plan: Approve, or a change asked of the Chief in [text]. True once botdot took it. */
     @Throws(Exception::class)

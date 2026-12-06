@@ -226,12 +226,12 @@ private fun CompanyHomeBody(ui: CompanyUi, c: Company, ways: CompanyWays, overvi
         } else {
         // The owner's arrangement (#784): every tile where it was put, on a canvas scaled to the screen.
         if (canvas && (saved != null || started)) {
-            val cards = rememberCards(ui, c)
+            val cards = rememberCards(ui)
             // Needs you is never an arranged tile: always first, above them (ADR 252).
             if (needsTile) needsBox(Modifier)
             // Which tiles the board has, in the order they take free spots, is the shared BoardCanvas.tiles (both phones).
-            val slots = if (dev.botdot.app.data.ProjectCards.shows(features, c)) cards.slots() else null
-            val slotOf = slots.orEmpty().associateBy { cards.tileOf(it) }
+            val slots = if (dev.botdot.app.data.ProjectCards.shows(features, c)) cards?.slots() else null
+            val slotOf = slots.orEmpty().associateBy { dev.botdot.app.data.ProjectCards.tileOf(it) }
             val ids = BoardCanvas.tiles(features, c, false, one, slots, filesAt != null)
                 .filterNot { it.startsWith("goal:") && it.removePrefix("goal:") in ui.removingGoals }
             val tiles = ids.mapNotNull { id ->
@@ -241,16 +241,16 @@ private fun CompanyHomeBody(ui: CompanyUi, c: Company, ways: CompanyWays, overvi
                         // An ongoing project's monthly review (#925) stands where the 90-day line would.
                         else c.checkin?.let { k -> Tile(id) { m, _ -> Box(m) { CheckinCard(ui, k, ways, c.name.ifBlank { c.start }, ongoing = true) } } }
                     id.startsWith("goal:") -> c.objectives.firstOrNull { "goal:${it.id}" == id }?.let { o -> Tile(id) { m, _ -> Box(m) { GoalCard(ui, c, o, ways.onGoalChat.takeIf { GoalAsk.shows(features) }, GoalAsk.removes(features)) } } }
-                    id == "new-card" || id.startsWith("card:") -> slotOf[id]?.let { s ->
+                    id == "new-card" || id.startsWith("card:") -> cards?.let { st -> slotOf[id]?.let { s ->
                         // New card opened: its ask and the picks under it get a card's height, not the button's.
                         val asks = s is dev.botdot.app.data.ProjectCards.Slot.Ask && s.card == null
                         Tile(id, open = if (asks) BoardCanvas.KINDS.getValue("card").h else 0) { m, fixed -> Column(m, verticalArrangement = Arrangement.spacedBy(Space.s12)) {
                             // On the canvas a card fills its tile, its list as many lines as it holds; in the phone's column
                             // it takes its own height, as in the flow. The ask keeps its picks under it.
-                            CardSlot(cards, s, if (fixed) Modifier.fillMaxWidth().weight(1f, fill = s is dev.botdot.app.data.ProjectCards.Slot.Card) else Modifier.fillMaxWidth(), canvas = fixed)
-                            if (asks) CardPicks(cards, dev.botdot.app.data.ProjectBoard.missing(features, c))
+                            CardSlot(st, s, if (fixed) Modifier.fillMaxWidth().weight(1f, fill = s is dev.botdot.app.data.ProjectCards.Slot.Card) else Modifier.fillMaxWidth(), canvas = fixed)
+                            if (asks) CardPicks(st)
                         } }
-                    }
+                    } }
                     id == "suggest" -> c.suggestion?.let { sg -> Tile(id) { m, _ -> Box(m) { SuggestedCard(ui, c, sg) } } }
                     id == "new-team" -> Tile(id) { m, _ -> Box(m) { NewTeam(ui, c, addOwn.takeIf { ownBots && c.bots.isEmpty() }) } }
                     id == "calendar" -> Tile(id) { m, _ -> Box(m) { CalendarTile(ui, c, bots) } }
@@ -283,7 +283,7 @@ private fun CompanyHomeBody(ui: CompanyUi, c: Company, ways: CompanyWays, overvi
             verticalArrangement = Arrangement.spacedBy(Space.s12)) {
             if (!goals) Board(c)
             // The cards made by Claude, at the top of the floor (#776).
-            if (dev.botdot.app.data.ProjectCards.shows(features, c)) ProjectCardsRow(ui, c, dev.botdot.app.data.ProjectBoard.missing(features, c))
+            if (dev.botdot.app.data.ProjectCards.shows(features, c)) ProjectCardsRow(ui)
             if (on("teams")) {
                 c.suggestion?.let { SuggestedCard(ui, c, it) }
                 NewTeam(ui, c, addOwn.takeIf { ownBots && c.bots.isEmpty() })

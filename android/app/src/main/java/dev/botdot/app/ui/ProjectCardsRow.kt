@@ -46,10 +46,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -76,19 +74,16 @@ import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import dev.botdot.app.data.Api
 import dev.botdot.app.data.CardBody
 import dev.botdot.app.data.CardItem
-import dev.botdot.app.data.Company
 import dev.botdot.app.data.ProjectCard
 import dev.botdot.app.data.ProjectBoard
 import dev.botdot.app.data.ProjectCards
-import dev.botdot.app.data.ProjectLogins
+import dev.botdot.app.data.ProjectDesk
+import dev.botdot.app.data.ProjectState
 import dev.botdot.app.data.tr
-import kotlinx.coroutines.delay
-import kotlinx.serialization.json.add
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.putJsonArray
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 /**
  * The cards made by Claude at the top of a project's floor (#776; web: public/project-cards.js; the rules are
@@ -97,85 +92,56 @@ import kotlinx.serialization.json.putJsonArray
  * answers as chips, ready answers and an Other field); while a run builds a card it shows its title, a shimmer, one live
  * line and a bar; a card built a moment ago has a green outline. Each card: refresh, and a menu Change, Refresh, Remove.
  */
-/** What the cards share while drawn (#776): the one open (a Change, or [ProjectCards.NEW]), refused words, fresh cards. */
-internal class CardsState(
-    val ui: CompanyUi, val c: Company, openState: MutableState<String?>, refusedState: MutableState<String?>, val fresh: List<String>, val logins: Boolean = false, val sizes: Boolean = false,
-    /** Cards closed or removed whose answer has not come yet: off the row at once ([ProjectCards.slots]). */
-    val closing: MutableList<String> = mutableListOf(), val removing: MutableList<String> = mutableListOf(),
-) {
-    var open by openState
-    var refused by refusedState
-    // A card removed meanwhile closes its Change.
-    val shown get() = open?.takeIf { it == ProjectCards.NEW || c.cards.any { k -> k.id == it } }
-    fun send(block: suspend (Api) -> Company, done: (Boolean) -> Unit = {}) = ui.call(block, done = done)
-    fun slots(): List<ProjectCards.Slot> = ProjectCards.slots(c.cards, shown, closing.toSet(), removing.toSet())
-    /** [id] off the row now, then [block] sent; its answer, or its refusal, draws the row again. */
-    fun leave(list: MutableList<String>, id: String, block: suspend (Api) -> Company) {
-        list += id
-        send(block) { list -= id }
-    }
-    /** The board's tile of [s] (#784): its card's, or New card's ([ProjectCards.tileOf]). */
-    fun tileOf(s: ProjectCards.Slot): String = ProjectCards.tileOf(s)
+/**
+ * What the cards share while drawn (#776): the project's shared [ProjectDesk] (ADR 242), which holds the open ask, the
+ * refused words, the fresh cards and the cards on their way off, and [s], what it says now. Each tap is sent from the
+ * screen's [scope]; a card's Add login opens the project's settings ([onLogin]).
+ */
+internal class CardsState(val desk: ProjectDesk, val s: ProjectState, private val scope: CoroutineScope, val onLogin: () -> Unit) {
+    fun slots(): List<ProjectCards.Slot> = s.cards.orEmpty()
+    fun send(block: suspend (ProjectDesk) -> Unit) { scope.launch { block(desk) } }
+    /** The board's tile of [slot] (#784): its card's, or New card's ([ProjectCards.tileOf]). */
+    fun tileOf(slot: ProjectCards.Slot): String = ProjectCards.tileOf(slot)
 }
 
+/** The cards as the project's desk has them; null while there is no desk (no botdot to reach). */
 @Composable
-internal fun rememberCards(ui: CompanyUi, c: Company): CardsState {
-    val open = rememberSaveable(c.id) { mutableStateOf<String?>(null) }
-    // Words the server refused: back in the ask field when it opens again.
-    val refused = rememberSaveable(c.id) { mutableStateOf<String?>(null) }
-    // Cards built a moment ago: a green outline for a few seconds.
-    val fresh = remember(c.id) { mutableStateListOf<String>() }
-    var before by remember(c.id) { mutableStateOf(c.cards) }
-    LaunchedEffect(c.cards) {
-        val built = ProjectCards.justBuilt(before, c.cards)
-        before = c.cards
-        if (built.isEmpty()) return@LaunchedEffect
-        fresh.addAll(built)
-        try { delay(4000) } finally { fresh.removeAll(built) }
-    }
-    val server by ui.app.store.version.value.collectAsState()
-    val closing = remember(c.id) { mutableStateListOf<String>() }
-    val removing = remember(c.id) { mutableStateListOf<String>() }
-    val st = CardsState(ui, c, open, refused, fresh, logins = ProjectLogins.FEATURE in server?.features.orEmpty(), sizes = ProjectCards.TEXT_SIZE in server?.features.orEmpty(), closing = closing, removing = removing)
+internal fun rememberCards(ui: CompanyUi): CardsState? {
+    val desk = ui.desk ?: return null
+    val s by desk.state.collectAsState()
     // Back on Close: the ask field closes, nothing is sent.
-    BackHandler(enabled = st.shown != null) { st.open = null }
-    return st
+    BackHandler(enabled = s.asking != null) { desk.closeCard() }
+    return CardsState(desk, s, ui.scope) { ui.settingsOpen = true }
 }
 
 /** One card, the ask field, the questions or New card, in [m]; [canvas]: on an arranged board, a card's list fits its height. */
 @Composable
 internal fun CardSlot(st: CardsState, s: ProjectCards.Slot, m: Modifier, canvas: Boolean = false) {
     when (s) {
-        is ProjectCards.Slot.New -> NewCardTile(m, fill = canvas) { st.refused = null; st.open = ProjectCards.NEW }
-        is ProjectCards.Slot.Ask -> AskCard(m, s.card, st.refused ?: s.card?.name.orEmpty(), onClose = { st.open = null }) { text ->
-            val k = s.card
-            st.open = null
-            st.send({ if (k == null) it.addCard(text) else it.changeCard(k.id, text) }) { ok -> if (!ok) { st.refused = text; st.open = k?.id ?: ProjectCards.NEW } }
-        }
+        is ProjectCards.Slot.New -> NewCardTile(m, fill = canvas) { st.desk.openCard(ProjectCards.NEW) }
+        // Refused, the desk opens the field again with the words ([ProjectState.refused]).
+        is ProjectCards.Slot.Ask -> AskCard(m, s.card, st.s.refused ?: s.card?.name.orEmpty(), onClose = { st.desk.closeCard() }) { text -> st.send { it.ask(text) } }
         is ProjectCards.Slot.Questions -> QuestionsCard(m, s.card,
-            onAnswer = { text, done -> st.send({ it.answerCard(s.card.id, text) }, done) },
-            onClose = { st.leave(st.closing, s.card.id) { it.cancelCard(s.card.id) } })
-        is ProjectCards.Slot.Card -> BoardCard(m, s.card, fresh = s.card.id in st.fresh, canvas = canvas,
-            onRefresh = { st.send({ it.refreshCard(s.card.id) }) },
-            onChange = { st.refused = null; st.open = s.card.id },
-            onRemove = { st.leave(st.removing, s.card.id) { it.removeCard(s.card.id) } },
-            onSize = if (st.sizes) ({ to, done -> st.send({ it.sizeCard(s.card.id, to) }, done) }) else null,
-            onLogin = if (st.logins && s.card.failed && s.card.needsLogin != null) ({ st.ui.settingsOpen = true }) else null)
+            onAnswer = { text, done -> st.send { done(it.answer(s.card.id, text)) } },
+            onClose = { st.send { it.closeQuestions(s.card.id) } })
+        is ProjectCards.Slot.Card -> BoardCard(m, s.card, fresh = s.card.id in st.s.fresh, size = st.s.textSize(s.card), canvas = canvas,
+            onRefresh = { st.send { it.refreshCard(s.card.id) } },
+            onChange = { st.desk.openCard(s.card.id) },
+            onRemove = { st.send { it.removeCard(s.card.id) } },
+            onSize = if (st.s.sizes) ({ to -> st.send { it.sizeCard(s.card.id, to) } }) else null,
+            onLogin = if (st.s.addsLogin(s.card)) st.onLogin else null)
     }
 }
 
 /** The board's pieces not on it yet (#780), as picks under the ask of a new card. */
 @Composable
-internal fun CardPicks(st: CardsState, pieces: List<String>) {
-    if (st.shown == ProjectCards.NEW && pieces.isNotEmpty()) PiecePicks(pieces) { k ->
-        st.open = null
-        st.send({ it.patchCompany(buildJsonObject { putJsonArray("board") { ProjectBoard.toggled(st.c, k).forEach { x -> add(x) } } }) })
-    }
+internal fun CardPicks(st: CardsState) {
+    if (st.s.asking == ProjectCards.NEW && st.s.pieces.isNotEmpty()) PiecePicks(st.s.pieces) { k -> st.send { it.putPiece(k) } }
 }
 
 @Composable
-internal fun ProjectCardsRow(ui: CompanyUi, c: Company, pieces: List<String> = emptyList()) {
-    val st = rememberCards(ui, c)
+internal fun ProjectCardsRow(ui: CompanyUi) {
+    val st = rememberCards(ui) ?: return
     Column(verticalArrangement = Arrangement.spacedBy(Space.s12)) {
         ProjectCards.lines(st.slots()).forEach { line ->
             Row(Modifier.fillMaxWidth().then(if (line.size > 1) Modifier.height(IntrinsicSize.Min) else Modifier), horizontalArrangement = Arrangement.spacedBy(Space.s12)) {
@@ -183,7 +149,7 @@ internal fun ProjectCardsRow(ui: CompanyUi, c: Company, pieces: List<String> = e
                 if (line.size == 1 && !line[0].wide) Spacer(Modifier.weight(1f))
             }
         }
-        CardPicks(st, pieces)
+        CardPicks(st)
     }
 }
 
@@ -333,15 +299,14 @@ private fun CardIcon(icon: ImageVector, label: String, onClick: () -> Unit) {
     }
 }
 
-/** A card: its title, refresh and the menu; then what it shows, or while it is built for the first time its shimmer, line and bar. */
+/**
+ * A card: its title, refresh and the menu; then what it shows, or while it is built for the first time its shimmer, line
+ * and bar. [size]: its text size (card-text-size) as the desk draws it, the one picked at once ([ProjectState.textSize]).
+ */
 @Composable
-private fun BoardCard(modifier: Modifier, k: ProjectCard, fresh: Boolean, canvas: Boolean = false, onRefresh: () -> Unit, onChange: () -> Unit, onRemove: () -> Unit, onLogin: (() -> Unit)? = null, onSize: ((Double, (Boolean) -> Unit) -> Unit)? = null) {
+private fun BoardCard(modifier: Modifier, k: ProjectCard, fresh: Boolean, size: Double, canvas: Boolean = false, onRefresh: () -> Unit, onChange: () -> Unit, onRemove: () -> Unit, onLogin: (() -> Unit)? = null, onSize: ((Double) -> Unit)? = null) {
     val p = LocalPaper.current
     var menu by remember(k.id) { mutableStateOf(false) }
-    // Its text size (card-text-size): drawn at once from the menu, back to botdot's if botdot refuses it.
-    var size by remember(k.id, k.textSize) { mutableStateOf(k.textSize) }
-    // Only the last step's refusal puts the size back: an earlier one is already overtaken.
-    var sent by remember(k.id) { mutableStateOf(0) }
     val d = LocalDensity.current
     val scaled = Density(d.density, d.fontScale * size.toFloat())
     Column(modifier.heightIn(min = 148.dp).cardRing("card:${k.id}").cardBox(p, if (fresh) p.ok else null).padding(start = Space.s16, end = Space.s8, top = Space.s8, bottom = Space.s16),
@@ -354,7 +319,7 @@ private fun BoardCard(modifier: Modifier, k: ProjectCard, fresh: Boolean, canvas
             Box {
                 CardIcon(Icons.Filled.MoreHoriz, tr("More")) { menu = true }
                 DropdownMenu(menu, { menu = false }) {
-                    if (onSize != null) TextSizeRow(size) { to -> val was = size; val mine = ++sent; size = to; onSize(to) { ok -> if (!ok && mine == sent) size = was } }
+                    if (onSize != null) TextSizeRow(size, onSize)
                     MenuRow(Icons.Outlined.Edit, tr("Change"), p.text) { menu = false; onChange() }
                     MenuRow(Icons.Filled.Refresh, tr("Refresh"), p.text) { menu = false; if (!k.building) onRefresh() }
                     MenuRow(Icons.Outlined.Delete, tr("Remove"), p.err) { menu = false; onRemove() }

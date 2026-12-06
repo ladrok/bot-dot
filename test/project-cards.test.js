@@ -464,6 +464,13 @@ test("the questions store what the card reads; a card with no word on it, from b
   assert.equal(c.reads, 'own', 'no answer: the rule alone');
   c = store.add('p1', { ask: 'Weather in Kraków' });
   assert.equal(store.questions('p1', c.id, { title: 'W', questions: [], apps: [] }).reads, 'web');
+  // A web card whose notes name a file stays the web's when it is changed and the questions call gives no choice.
+  c = store.add('p1', { ask: 'Latest release notes' });
+  c = store.questions('p1', c.id, { title: 'Releases', questions: [], apps: [], reads: 'web' });
+  store.building('p1', c.id);
+  store.built('p1', c.id, cards.cardOf('{"value": "v2.1", "how": "Read the CHANGELOG file on github.com"}'));
+  store.reask('p1', c.id, { ask: 'add the last 5 releases' });
+  assert.equal(store.questions('p1', c.id, null).reads, 'web', 'a Change with no answer keeps the web');
   // A build that ended NEEDS LOGIN keeps the project's once the owner added the login and it is built again.
   c = store.add('p1', { ask: 'Proxmox VMs' });
   c = store.questions('p1', c.id, { title: 'VMs', questions: [], apps: [] });

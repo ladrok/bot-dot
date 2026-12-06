@@ -1555,5 +1555,6 @@
   "Dark": "Ciemny",
   "Starts next": "Rusza jako następna",
   "Waiting its turn · {n} ahead": "Czeka na swoją kolej · przed nią: {n}",
-  "Thinking of questions…": "Wymyślanie pytań…"
+  "Thinking of questions…": "Wymyślanie pytań…",
+  "Couldn't refresh · from {when}": "Nie udało się zaktualizować · odczyt {when}"
 }

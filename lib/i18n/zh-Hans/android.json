@@ -650,5 +650,6 @@
   "Dark": "深色",
   "Starts next": "下一个开始",
   "Waiting its turn · {n} ahead": "排队等候 · 前面还有 {n} 个",
-  "Thinking of questions…": "正在想问题…"
+  "Thinking of questions…": "正在想问题…",
+  "Couldn't refresh · from {when}": "更新失败 · 数据来自{when}"
 }

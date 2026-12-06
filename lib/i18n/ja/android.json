@@ -650,5 +650,6 @@
   "Dark": "ダーク",
   "Starts next": "次に作成します",
   "Waiting its turn · {n} ahead": "順番待ち · 前に{n}件",
-  "Thinking of questions…": "質問を考えています…"
+  "Thinking of questions…": "質問を考えています…",
+  "Couldn't refresh · from {when}": "更新できませんでした · {when}の値"
 }

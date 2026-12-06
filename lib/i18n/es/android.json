@@ -1829,5 +1829,6 @@
   "Dark": "Oscuro",
   "Starts next": "Empieza la siguiente",
   "Waiting its turn · {n} ahead": "Espera su turno · {n} por delante",
-  "Thinking of questions…": "Pensando en las preguntas…"
+  "Thinking of questions…": "Pensando en las preguntas…",
+  "Couldn't refresh · from {when}": "No se pudo actualizar · de {when}"
 }

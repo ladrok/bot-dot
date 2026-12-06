@@ -443,7 +443,8 @@ test("a card reads the project or the web, never both: a login or the folder nam
   assert.equal(cards.readsOf(k({ how: 'Called api_request with "Mealie" for /api/plan.' })), 'own', 'its last build used a login');
   assert.equal(cards.readsOf(k({ how: 'read_project_file site/plan.md, counted the ticks.' })), 'own', 'its last build read the folder');
   assert.equal(cards.readsOf(k({ state: 'failed', needsLogin: 'food.home.ts.net' })), 'own', 'it ended NEEDS LOGIN');
-  assert.equal(cards.readsOf(k({ how: 'Read the CHANGELOG file on github.com' })), 'web', "a web build's notes naming a file are no folder");
+  assert.equal(cards.readsOf(k({ reads: 'web', how: 'Read the CHANGELOG file on github.com' })), 'web', "a web build's notes naming a file are no folder");
+  assert.equal(cards.readsOf(k({ ask: 'Open tasks in plan.md', how: 'Read the file site/plan.md, counted unchecked boxes' })), 'own', "a card from before `reads` whose notes name its files stays the project's");
   assert.match(cards.buildPrompts({ card: { ask: 'x', answers: [] }, project: 'B', web: false, folder: true }).system, /- how: .*name each tool of the project's you called \(list_project_files, read_project_file, api_request\)/);
   assert.equal(cards.readsOf(k({ earlier: [{ ask: 'Mealie plan', answers: [] }], ask: 'add a graph', reads: 'web' }), [MEALIE]), 'own', "a Change keeps a login card the project's");
   assert.equal(cards.readsOf(k({ reads: 'web', ask: 'Profile views on dev.to' }), [MEALIE]), 'web', 'a word that only holds "file" is no folder');

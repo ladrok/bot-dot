@@ -257,6 +257,10 @@ _Avoid_: untrusted input, external data
 Something true about the user for a time ("in Berlin this week"), kept as a note with the day it ends.
 _Avoid_: temporary memory, expiry, TTL
 
+**Date**:
+The day a note is about (a passport that expires, a birthday), with how many days ahead it matters and whether it comes every year. The Chief tells the owner of it when it comes near; the note is not removed. A passing state's end is no date.
+_Avoid_: reminder, deadline, expiry
+
 **Site**:
 The website a note is about, saved as a host ("energa.pl"). The note arrives with the page when its bot opens that site, or one below it, in its browser. A note about no website has none.
 _Avoid_: domain, URL, tag

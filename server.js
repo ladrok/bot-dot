@@ -84,7 +84,7 @@ const vaultHttp = require('./lib/vault-http');
 const pageBlocks = require('./lib/page-blocks');
 // The owner's Board. Its tiles read and act through a saved login, a script or their bot (see dashboard.js).
 // A bot's page reads tiles too (#395): their kpis and charts keep the recent values the page shows.
-const dashboard = require('./lib/dashboard').create(B.DATA_DIR, { feed, run: runTileSource, pageKeeps: (id) => B.pages.keepsOf(id), language: () => B.settings.get().language });
+const dashboard = require('./lib/dashboard').create(B.DATA_DIR, { feed, run: runTileSource, pageKeeps: (id) => B.pages.keepsOf(id), language: () => B.settings.get().language, botName: (id) => B.bots.get(id)?.name });
 B.pages.inspectWith((markdown, botId) => pageBlocks.inspect(markdown, { tile: (ref) => dashboard.forPage(ref, botId) }));
 dashboard.pagesWith((botId, ref) => require('./lib/routes/pages').pageTileInfo(botId, ref)); // a page's tile on the Board (#451)
 B.tilesOf((botId) => dashboard.pushable(botId));

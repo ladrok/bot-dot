@@ -466,3 +466,59 @@ test('on a real botdot the Chief\'s review proposes removing the older shared no
   const after = (await srv.api('/memory')).data.shared.map((n) => n.id);
   assert.ok(!after.includes(older.id) && after.includes(newer.id));
 });
+
+// ---------- the record of answered offers (ADR 292) ----------
+
+function reviewWith({ dir, now = () => new Date('2026-12-07T10:00:00Z') }) {
+  return review.create({
+    dataDir: dir, now,
+    memory: { lastReview: () => null, setLastReview: () => {}, notesOf: () => [], reviewSettings: () => ({ model: 'opus' }) },
+    skills: { list: () => [], read: () => null }, bots: { list: () => BOTS, get: (id) => BOTS.find((b) => b.id === id) },
+    asks: { list: () => [], add: () => {} }, attachSkill: () => {}, run: async () => 'NOTHING', post: () => 'c1',
+  });
+}
+const CARD = { kind: 'skill', botId: null, forBots: ['b1'], written: { from: 'review', name: 'expense-filing', description: 'When filing', instructions: 'Open the sheet.', key: 'skill:expense-filing', replaces: [] } };
+
+test('a no on a review card is in the record, for 90 days, and the review is told it and never proposes it', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chief-review-'));
+  after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const t = { v: new Date('2026-12-07T10:00:00Z') };
+  const r = reviewWith({ dir, now: () => t.v });
+  r.declined(CARD);
+  const saved = JSON.parse(fs.readFileSync(path.join(dir, 'offers.json'), 'utf8')).offers;
+  assert.deepEqual(saved.map((o) => [o.answer, o.source, o.by.id, o.keys]), [['no', 'review', 'chief', ['review:skill:expense-filing']]]);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'chief-review.json'), 'utf8')).declined, [], 'the review\'s own file holds no owner\'s no any more');
+  assert.ok(r.input().keys.has('skill:expense-filing'));
+  assert.match(r.input().skipped.join('\n'), /turned down: Proposes a skill for [^“]*“expense-filing”/);
+  t.v = new Date(new Date('2026-12-07T10:00:00Z').getTime() + 91 * 864e5);
+  assert.equal(r.input().keys.has('skill:expense-filing'), false, 'free after 90 days: where it was 180 days, it is now 90 (the owner\'s decision)');
+});
+
+test('a yes on a review card is kept in the record with its offer', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chief-review-'));
+  after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const skill = { name: 'expense-filing', description: 'When filing', instructions: 'Open the sheet.' };
+  const r = review.create({
+    dataDir: dir, memory: { getNote: () => null, removeNote: () => {} }, skills: { read: () => null, save: () => skill },
+    bots: { list: () => BOTS, get: (id) => BOTS.find((b) => b.id === id) }, asks: { list: () => [], add: () => {} }, attachSkill: () => {}, run: async () => 'NOTHING', post: () => 'c1',
+  });
+  r.approve({ ...CARD, written: { ...CARD.written, replaces: [] } });
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'offers.json'), 'utf8')).offers.map((o) => [o.answer, o.source]), [['yes', 'review']]);
+});
+
+test('the nos the review kept before are carried into the record once, and a proposal that lost its trial stays in its own file', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chief-review-'));
+  after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const day = (n) => new Date(new Date('2026-12-07T10:00:00Z').getTime() - n * 864e5).toISOString();
+  fs.writeFileSync(path.join(dir, 'chief-review.json'), JSON.stringify({ declined: [
+    { key: 'skill:a', line: 'Proposes a skill for Cook: “a”', at: day(30) },
+    { key: 'skill:b', line: 'Proposes a skill for Cook: “b”', at: day(120) }, // within the 180 days it was, outside the 90 it is
+    { key: 'skill:c', line: 'Proposes a skill for Cook: “c” (worse on past tasks)', at: day(30) },
+  ] }));
+  const r = reviewWith({ dir });
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'offers.json'), 'utf8')).offers.map((o) => o.keys), [['review:skill:a']], 'only what still holds');
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'chief-review.json'), 'utf8')).declined.map((d) => d.key), ['skill:c']);
+  assert.deepEqual([...r.input().keys].sort(), ['skill:a', 'skill:c'], 'nothing it declined is offered again because of the move');
+  reviewWith({ dir });
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'offers.json'), 'utf8')).offers.length, 1, 'once');
+});

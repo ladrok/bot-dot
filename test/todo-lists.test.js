@@ -123,7 +123,7 @@ test('the Chief\'s card tools answer one line of the card', async () => {
   let r = await srv.asChief('/company/cards?brief=1', { method: 'POST', body: { ask: 'Open issues of Buildr' } });
   assert.equal(r.status, 201, JSON.stringify(r.data));
   assert.deepEqual(Object.keys(r.data), ['text']);
-  assert.match(r.data.text, /^Added card \w+ "Open issues of Buildr".* to the board\.$/);
+  assert.match(r.data.text, /^Added card \w+ "Open issues of Buildr".* to the board\. It has no question: the Chief builds it at once\.$/); // it waited for the questions (#1885)
   const list = (await srv.asChief('/company/cards')).data.text;
   assert.match(list, /Open issues of Buildr/);
   const id = list.match(/card (\w+)/)[1];

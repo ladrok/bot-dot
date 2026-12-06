@@ -70,6 +70,15 @@ class SpacesTest {
         assertEquals(1, Spaces.projectWaits(shop.copy(bots = listOf("home")), listOf(Bot(id = "home", name = "Cook")), listOf(Waiting("#fff", "Allow?", bot = "home")), emptyList(), null))
     }
 
+    @Test fun aBoardCardWhoseNextQuestionWaitsLightsTheSquare() {
+        val open = ProjectCard(id = "k1", state = "asking", questions = listOf(CardQuestion("Which?")))
+        val answered = ProjectCard(id = "k2", state = "asking", questions = listOf(CardQuestion("Which?")), answers = listOf(CardAnswer("Which?", "x")))
+        val unasked = ProjectCard(id = "k3", state = "asking")
+        val ready = ProjectCard(id = "k4", state = "ready")
+        assertEquals(1, Spaces.projectWaits(shop.copy(cards = listOf(open, answered, unasked, ready)), emptyList(), emptyList()))
+        assertEquals(0, Spaces.projectWaits(shop, emptyList(), emptyList()))
+    }
+
     @Test fun aWorkingBotsQuestionIsNotCountedYet() {
         val working = listOf(Bot(id = "b1", name = "Scout", running = true, asksValue = asking))
         assertEquals(0, Spaces.asksOf(working, emptyList())("b1"))

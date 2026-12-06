@@ -41,10 +41,15 @@ test("a bot of the project sees the board's cards, and changes the one the owner
   assert.match(r.text, /^Now card c2 "Customer calls" \(ready.*text 1\.25x/, 'textSize alone: only its text, nothing asked again');
   r = (await self(srv, token, 'cards', { action: 'change', card: 'calls', textSize: 5 })).data;
   assert.equal(r.ok, false);
+  // The change waits for the Chief's questions about it (#1885), so a question makes the card ask and says it.
+  const questionsFile = path.join(srv.out, 'card-questions.txt');
+  fs.writeFileSync(questionsFile, JSON.stringify({ title: 'Buildr Open Issues', questions: [{ q: 'Which kind of graph?', choices: ['Bars', 'Line'] }] }));
   r = (await self(srv, token, 'cards', { action: 'change', card: 'buildr', change: 'add a graph', textSize: 1.5 })).data;
+  fs.rmSync(questionsFile);
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal((await cardNow('c1')).textSize, 1.5, 'a change with textSize does both');
   assert.match(r.text, /^Changing card c1 "Buildr Open Issues"/);
+  assert.match(r.text, /"Which kind of graph\?" \(Bars \/ Line\).*by its id c1/);
   const c = await cardNow('c1');
   assert.deepEqual([c.state, c.ask, c.changing, c.body.value], ['asking', 'add a graph', true, '12']);
   const stored = require('../lib/jsonfile').readJson(path.join(srv.data, 'project-cards.json'), {})[pid].find((x) => x.id === 'c1');
@@ -141,7 +146,7 @@ test('a bot of the project adds a card, which asks its questions on the board', 
   assert.match(r.text, /^Added card \w+ "Open PRs of kordal\/buildr" \(waits for the owner.s answers[^)]*\) to the board/);
   const added = (await srv.api('/company')).data.company.cards.find((c) => c.ask === 'Open PRs of kordal/buildr');
   assert.equal(added.state, 'asking');
-  assert.match(r.text, /The Chief builds it/, 'a clean run: no wait for the owner (#1874)');
+  assert.match(r.text, /the Chief builds it at once/, 'a clean run: no wait for the owner (#1874)');
   // The build slot is held by the Chief's card above: no questions means it waits in line for its build, not for the owner.
   const asked = await waitFor(async () => { const k = await cardNow(added.id); return k.questions ? k : null; }, { what: 'its questions' });
   assert.deepEqual(asked.questions, [], 'with no questions it is built at once');

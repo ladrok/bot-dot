@@ -48,7 +48,9 @@ object Spaces {
         val others = cards.count { a -> a.bot?.id !in own && ((a.group?.id?.let { it in chats } == true) || (chief != null && a.chatId == chief)) }
         val carded = cards.mapNotNull { it.group?.id } + waiting.mapNotNull { it.group }
         val questions = groups.count { it.id in chats && it.asks != null && it.id !in carded }
-        return bot + others + questions
+        // A board card whose next question waits for the owner is one wait too, as its row in the project's Needs you (#1885).
+        val boardCards = c.cards.count { it.asking && it.next != null }
+        return bot + others + questions + boardCards
     }
 
     /** The rail's and the sheet's projects, each with its count ([projectWaits]). */

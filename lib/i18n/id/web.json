@@ -1892,5 +1892,10 @@
   "No runs today yet.": "Belum ada proses hari ini",
   "Appearance": "Tampilan",
   "Light": "Terang",
-  "Dark": "Gelap"
+  "Dark": "Gelap",
+  "Next week": "Minggu depan",
+  "No date": "Tanpa tanggal",
+  "Stop repeating": "Berhenti mengulang",
+  "{bot} starts on it today": "{bot} mulai mengerjakannya hari ini",
+  "{bot} starts on it on that day": "{bot} mulai mengerjakannya pada hari itu"
 }

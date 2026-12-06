@@ -2,6 +2,7 @@ package dev.botdot.app.data
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -33,11 +34,12 @@ object ProjectTodo {
     /**
      * What a filter shows. All: every open item; You: the owner's open items; Bots: the bots' open items; Done: the
      * done ones, newest first. Open items by their due day, the earliest first, those without one after them in the
-     * order they were added.
+     * order they were added. [keep]: the ids of items ticked a moment ago, which the open filters still show (#1882:
+     * they are done, and are drawn so, "Done · Undo").
      */
-    fun shown(todos: List<Todo>, filter: String): List<Todo> {
+    fun shown(todos: List<Todo>, filter: String, keep: Set<String> = emptySet()): List<Todo> {
         if (filter == "done") return todos.filter { it.done }.sortedByDescending { it.doneAt ?: it.at ?: "" }.take(DONE)
-        return todos.filter { !it.done && when (filter) { "you" -> it.bot == null; "bots" -> it.bot != null; else -> true } }
+        return todos.filter { (!it.done || it.id in keep) && when (filter) { "you" -> it.bot == null; "bots" -> it.bot != null; else -> true } }
             .withIndex().sortedWith(compareBy<IndexedValue<Todo>>({ it.value.due ?: "9999-99-99" }, { it.index })).map { it.value }
     }
 
@@ -82,6 +84,89 @@ object ProjectTodo {
         else -> tr("Every {n} days", "n" to (r.n ?: 2))
     }
 
+    // ---------- editing an item (#1882) ----------
+
+    /**
+     * What an edit asks for: only what is set. [text]; [bot] (a bot's id, "" the owner); [due] ("" no date); [repeat], or
+     * [stopRepeat] to stop it. The web page has the same (public/company-todo.js `changes`).
+     */
+    data class Edit(val text: String? = null, val bot: String? = null, val due: String? = null, val repeat: Repeat? = null, val stopRepeat: Boolean = false)
+
+    /** Only an open item can be edited. */
+    fun editable(t: Todo): Boolean = !t.done
+
+    /**
+     * `PUT /api/company/todos/:id` for [e]: the fields that differ from [t], none when nothing does. Never `by`: botdot takes
+     * it from who is signed in, and an owner's edit takes ADR 278's `textBy` off by itself. The text is the trimmed one,
+     * and an empty text is no change.
+     */
+    fun changes(t: Todo, e: Edit): JsonObject = buildJsonObject {
+        e.text?.trim()?.takeIf { it.isNotEmpty() && it != t.text }?.let { put("text", it) }
+        e.bot?.takeIf { it != (t.bot ?: "") }?.let { put("bot", it) }
+        e.due?.takeIf { it != (t.due ?: "") }?.let { put("due", it) }
+        if (e.stopRepeat) { if (t.repeat != null) put("repeat", JsonNull) } else e.repeat?.takeIf { it != t.repeat }?.let { put("repeat", repeatJson(it)) }
+    }
+
+    /** What the quick picks over an item's When sheet are. */
+    enum class Quick { TOMORROW, NEXT_WEEK, NO_DATE, STOP_REPEAT }
+
+    private fun addDays(day: String, n: Int): String = LocalDate.parse(day).plus(n, DateTimeUnit.DAY).toString()
+
+    /** The Monday after [now]: a week on from a Monday. */
+    fun nextMonday(now: String): String = addDays(now, 8 - LocalDate.parse(now).dayOfWeek.isoDayNumber)
+
+    /**
+     * The picks to offer for [t]: Tomorrow, Next week (the Monday after today), No date (only for an item with a day and no
+     * repeat: a repeat's day is its rhythm's) and Stop repeating (only for a repeat); one that would change nothing is left out.
+     */
+    fun quickPicks(t: Todo, now: String = today()): List<Quick> {
+        if (!editable(t)) return emptyList()
+        return listOfNotNull(
+            Quick.TOMORROW.takeIf { t.due != addDays(now, 1) },
+            Quick.NEXT_WEEK.takeIf { t.due != nextMonday(now) },
+            Quick.NO_DATE.takeIf { !t.due.isNullOrEmpty() && t.repeat == null },
+            Quick.STOP_REPEAT.takeIf { t.repeat != null },
+        )
+    }
+
+    /** The edit a pick makes. */
+    fun quickEdit(q: Quick, now: String = today()): Edit = when (q) {
+        Quick.TOMORROW -> Edit(due = addDays(now, 1))
+        Quick.NEXT_WEEK -> Edit(due = nextMonday(now))
+        Quick.NO_DATE -> Edit(due = "")
+        Quick.STOP_REPEAT -> Edit(stopRepeat = true)
+    }
+
+    /** A pick's words. */
+    fun quickWords(q: Quick): String = when (q) {
+        Quick.TOMORROW -> tr("Tomorrow")
+        Quick.NEXT_WEEK -> tr("Next week")
+        Quick.NO_DATE -> tr("No date")
+        Quick.STOP_REPEAT -> tr("Stop repeating")
+    }
+
+    enum class Start { TODAY, LATER }
+
+    /**
+     * Whether the owner's change [e] makes a bot start on [t], as the phone says it ("{bot} starts on it today", or "on that
+     * day"): ADR 190 and #1870 — the owner's own move of the day or of the bot starts it again on its day (it clears
+     * `started`), and botdot looks every 15 minutes. An undated item, one for the owner, one another added, an edit of its
+     * words only, and a day before yesterday (an old list is not started) start nothing.
+     */
+    fun startLine(t: Todo, e: Edit, now: String = today()): Start? {
+        if (t.by != "you") return null
+        val bot = (e.bot ?: t.bot).takeUnless { it.isNullOrEmpty() }
+        val due = (e.due ?: t.due).takeUnless { it.isNullOrEmpty() }
+        if (bot == null || due == null) return null
+        val moved = (e.bot != null && e.bot != (t.bot ?: "")) || (e.due != null && e.due != (t.due ?: ""))
+        if (!moved || due < addDays(now, -1)) return null
+        return if (due <= now) Start.TODAY else Start.LATER
+    }
+
+    /** What the phone says of [start]: the bot's name in it. */
+    fun startWords(start: Start, bot: String): String =
+        if (start == Start.TODAY) tr("{bot} starts on it today", "bot" to bot) else tr("{bot} starts on it on that day", "bot" to bot)
+
     /** `POST /api/company/todos`: the text, and whom it is for, its due day and how it repeats when they are set. */
     fun addBody(text: String, bot: String?, due: String?, repeat: Repeat?): JsonObject = buildJsonObject {
         put("text", text)
@@ -114,8 +199,18 @@ object ProjectTodo {
     /** Its due day has passed and it is still open: its chip in the warning colour. */
     fun late(t: Todo): Boolean = !t.done && dueKind(t.due) == Due.LATE
 
-    /** One item as the panel draws it: the item, whom it is for (null: the owner), its chip and whether it is late. */
-    class Row(val todo: Todo, val bot: Bot?, val chip: Chip?, val late: Boolean)
+    /** How an item is drawn: as it is, ticked a moment ago ("Done · Undo"), or deleted and waiting for its DELETE ("Deleted · Undo"). */
+    enum class Hold { NONE, DONE, DELETED }
+
+    /**
+     * What the page keeps for Undo (#1882, [ProjectDesk]): [done] the ids ticked a moment ago, [reopening] those among them
+     * being ticked off again (drawn open while botdot answers), [deleted] those deleted and waiting for Undo, [sent] those
+     * among them whose DELETE went (drawn no more).
+     */
+    data class Held(val done: Set<String> = emptySet(), val reopening: Set<String> = emptySet(), val deleted: Set<String> = emptySet(), val sent: Set<String> = emptySet())
+
+    /** One item as the panel draws it: the item, whom it is for (null: the owner), its chip, whether it is late, and its [hold]. */
+    class Row(val todo: Todo, val bot: Bot?, val chip: Chip?, val late: Boolean, val hold: Hold = Hold.NONE)
 
     /**
      * The To-do panel (#692; Android's TodoPanel) under [filter]: its title, its items, and the number by its title,
@@ -139,15 +234,20 @@ object ProjectTodo {
         val ongoing: Boolean = false,
     )
 
-    fun panel(c: Company, bots: List<Bot>, filter: String, features: Collection<String>?): Panel {
+    fun panel(c: Company, bots: List<Bot>, filter: String, features: Collection<String>?, held: Held = Held()): Panel {
         val f = features.orEmpty()
         val full = FEATURE in f
         val showsPlan = !full || filter == "all" || filter == "you"
-        val items = if (full) shown(c.todos, filter) else CompanyFloor.todos(c.todos)
-        val rows = items.map { t -> bots.firstOrNull { it.id == t.bot }.let { b -> Row(t, b, if (full) chip(t, b) else null, late(t)) } }
+        val items = if (full) shown(c.todos, filter, held.done) else CompanyFloor.todos(c.todos)
+        val rows = items.filter { it.id !in held.sent }.map { t0 ->
+            val deleted = t0.id in held.deleted
+            val lingers = full && t0.done && t0.id in held.done && t0.id !in held.reopening && filter != "done"
+            val t = if (t0.id in held.reopening) t0.copy(done = false) else t0
+            bots.firstOrNull { it.id == t.bot }.let { b -> Row(t, b, if (full) chip(t, b) else null, late(t), if (deleted) Hold.DELETED else if (lingers) Hold.DONE else Hold.NONE) }
+        }
         return Panel(
             full = full, title = if (full) tr("To-do") else tr("You"), filter = filter, rows = rows,
-            count = if (filter == "done") 0 else items.count { !it.done },
+            count = if (filter == "done") 0 else rows.count { !it.todo.done && it.hold == Hold.NONE },
             forBots = projectBots(c, bots),
             plan = if (showsPlan) ProjectPlan.of(c) else null,
             planRows = if (showsPlan) ProjectPlan.rows(c) else emptyList(),

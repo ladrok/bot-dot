@@ -1535,5 +1535,10 @@
   },
   "Appearance": "Darstellung",
   "Light": "Hell",
-  "Dark": "Dunkel"
+  "Dark": "Dunkel",
+  "Next week": "Nächste Woche",
+  "No date": "Kein Datum",
+  "Stop repeating": "Nicht mehr wiederholen",
+  "{bot} starts on it today": "{bot} fängt heute damit an",
+  "{bot} starts on it on that day": "{bot} fängt an dem Tag damit an"
 }

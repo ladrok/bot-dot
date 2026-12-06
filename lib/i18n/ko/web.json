@@ -1892,5 +1892,10 @@
   "No runs today yet.": "오늘은 아직 실행 기록이 없어요",
   "Appearance": "화면 모드",
   "Light": "라이트",
-  "Dark": "다크"
+  "Dark": "다크",
+  "Next week": "다음 주",
+  "No date": "날짜 없음",
+  "Stop repeating": "반복 중지",
+  "{bot} starts on it today": "{bot}의 작업이 오늘 시작돼요",
+  "{bot} starts on it on that day": "{bot}의 작업이 그날 시작돼요"
 }

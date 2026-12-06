@@ -122,12 +122,23 @@ internal fun CardSlot(st: CardsState, s: ProjectCards.Slot, m: Modifier, canvas:
         is ProjectCards.Slot.Questions -> QuestionsCard(m, s.card,
             onAnswer = { text, done -> st.send { done(it.answer(s.card.id, text)) } },
             onClose = { st.send { it.closeQuestions(s.card.id) } })
+        // A removed card stands as "Removed · Undo" until its DELETE is sent (#1882); Undo sends nothing.
+        is ProjectCards.Slot.Removed -> RemovedCard(m, canvas) { st.desk.undoRemoveCard(s.card.id) }
         is ProjectCards.Slot.Card -> BoardCard(m, s.card, fresh = s.card.id in st.state.fresh, size = st.state.textSize(s.card), canvas = canvas,
             onRefresh = { st.send { it.refreshCard(s.card.id) } },
             onChange = { st.desk.openCard(s.card.id) },
             onRemove = { st.send { it.removeCard(s.card.id) } },
             onSize = if (st.state.sizes) ({ to -> st.send { it.sizeCard(s.card.id, to) } }) else null,
             onLogin = if (st.state.addsLogin(s.card)) st.onLogin else null)
+    }
+}
+
+/** "Removed · Undo" in the place of a card removed a moment ago (#1882): a line, not a control that stays. */
+@Composable
+private fun RemovedCard(modifier: Modifier, fill: Boolean, onUndo: () -> Unit) {
+    val p = LocalPaper.current
+    Box(modifier.then(if (fill) Modifier.fillMaxSize() else Modifier).heightIn(min = 44.dp).clip(Radius.card).background(p.fill), contentAlignment = Alignment.Center) {
+        UndoLine(tr("Removed"), onUndo)
     }
 }
 

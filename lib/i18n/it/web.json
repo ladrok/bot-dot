@@ -2002,5 +2002,10 @@
   "No runs today yet.": "Oggi ancora nessuna esecuzione",
   "Appearance": "Aspetto",
   "Light": "Chiaro",
-  "Dark": "Scuro"
+  "Dark": "Scuro",
+  "Next week": "Settimana prossima",
+  "No date": "Senza data",
+  "Stop repeating": "Non ripetere più",
+  "{bot} starts on it today": "{bot} inizia oggi",
+  "{bot} starts on it on that day": "{bot} inizia quel giorno"
 }

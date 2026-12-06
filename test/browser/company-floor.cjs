@@ -92,7 +92,7 @@ const { unfoldTeams } = require('../helpers');
         assert.equal(await page.locator('#cf-add input').inputValue(), '');
         const todo = (await srv.api('/company')).data.company.todos.find((t) => t.text === 'send the weekly numbers');
         assert.equal(todo.bot, id('Weekly Report'));
-        await page.locator('.cf-todo input[data-cf-todo="d1"]').check();
+        await page.locator('.cf-todo input[data-cf-todo="d1"]').click(); // the row is drawn again as "Done · Undo" at once, so check() would not find it
         await waitFor(async () => (await srv.api('/company')).data.company.todos.find((t) => t.id === 'd1').done, { what: 'the task ticked' });
         // A bot's chat docked on the Projects screen, then Bots: the Chief's chat, not the Projects screen (#757).
         await page.locator(`.sp-keys [data-cf-bot="${id('Billing Helper')}"]`).click();
@@ -120,7 +120,7 @@ const { unfoldTeams } = require('../helpers');
         await page.locator('#cf-add input').press('Enter');
         const weekly = await waitFor(async () => (await srv.api('/company')).data.company.todos.find((t) => t.text === 'Count active users'), { what: 'the weekly task' });
         assert.deepEqual([weekly.due, weekly.repeat], ['2026-11-02', { every: 'week', days: [1] }]);
-        await page.locator(`.cf-todo input[data-cf-todo="${weekly.id}"]`).check();
+        await page.locator(`.cf-todo input[data-cf-todo="${weekly.id}"]`).click();
         await waitFor(async () => (await srv.api('/company')).data.company.todos.some((t) => t.text === 'Count active users' && !t.done && t.due === '2026-11-09'), { what: 'the next weekly task' });
       } else {
         const [floor, panel] = await Promise.all(['.cf-floor', '.cf-panel'].map((s) => page.locator(s).boundingBox()));

@@ -7,7 +7,7 @@ const vm = require('vm');
 const { read, cut, esc } = require('./web-page');
 
 function page(features = ['choices-dismiss']) {
-  const ctx = vm.createContext({ esc, state: { features }, tr: (t) => t });
+  const ctx = vm.createContext({ esc, state: { features }, tr: (t) => t, Undo: require('../public/undo.js') });
   vm.runInContext(`${cut('// The text colour that reads best on a filled colour', '// Several questions at once')}\nObject.assign(this, { choicesHTML, choicesPut, dismissUndo });`, ctx);
   return ctx;
 }
@@ -35,7 +35,7 @@ test('web: what the owner chose here wins over a list the server has not changed
   const { choicesHTML, choicesPut, dismissUndo } = page();
   choicesPut.set('r1', true); // dismissed here, the list still says it is not
   assert.equal(choicesHTML(['Yes', 'No'], -1, '', 'r1', quickOf('r1', URL, false)), '');
-  dismissUndo.set('r1', 1); // its few seconds are not over: a redraw keeps the line
+  dismissUndo.start('r1', () => {}); // its few seconds are not over: a redraw keeps the line
   const line = choicesHTML(['Yes', 'No'], -1, '', 'r1', quickOf('r1', URL, false));
   assert.match(line, /<div class="choices-undo" data-quick="r1"[^>]*>Answers hidden · <button type="button" data-putback>Undo<\/button><\/div>/);
   assert.match(line, /<div class="choices"[^>]* hidden>.*data-choice="Yes"/, 'the row stands hidden beside the line, so Undo after a redraw has it to bring back');

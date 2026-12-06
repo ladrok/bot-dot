@@ -12,7 +12,7 @@ const panel = home.slice(home.indexOf('function todoPanelHTML'), home.indexOf('/
 
 test('web: the To-do panel draws the items, the week plan and the decisions, and no card, question or standup', () => {
   assert.ok(panel.length > 200, 'found the panel');
-  assert.match(panel, /const items = CompanyTodo\.shown\(c\.todos, filter\);/);
+  assert.match(panel, /const items = CompanyTodo\.shown\(c\.todos, filter, new Set\(lingering\.keys\(\)\)\);/);
   assert.match(panel, /\$\{asks \? planHTML\(c\) : ''\}/, 'the plan keeps its Approve here for now');
   assert.match(panel, /decisionsHTML\(c\)/);
   for (const gone of ['projectNeeds', 'projectAsking', 'standup', 'data-cf-need', 'data-cf-reply', 'needLine', 'actLabel', 'answersInline']) {
@@ -21,7 +21,7 @@ test('web: the To-do panel draws the items, the week plan and the decisions, and
 });
 
 test('web: the number by To-do is the open items, and none under Done', () => {
-  assert.match(panel, /const n = filter === 'done' \? 0 : items\.length;/);
+  assert.match(panel, /const n = filter === 'done' \? 0 : CompanyTodo\.open\(items\.filter\(\(t\) => !deleting\.has\(t\.id\)\)\);/);
 });
 
 test('web: the standup card and its Reply are gone, with their styles', () => {

@@ -647,5 +647,10 @@
   },
   "Appearance": "外观",
   "Light": "浅色",
-  "Dark": "深色"
+  "Dark": "深色",
+  "Next week": "下周",
+  "No date": "无日期",
+  "Stop repeating": "停止重复",
+  "{bot} starts on it today": "{bot}今天开始处理",
+  "{bot} starts on it on that day": "{bot}会在那天开始处理"
 }

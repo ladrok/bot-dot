@@ -158,7 +158,7 @@ test('automatic Chief entry stops after the wide column disappears while explici
 test('finishing an empty bot-list load invalidates the project home so its Chief field can appear', () => {
   const state = { company: { lead: 'gone' }, bots: [], groups: [], botsKnown: false };
   const ctx = vm.createContext({ state, Company: { steps: {} }, window: {}, unfolded: () => [], needs: () => [],
-    boardFor: null, teamFor: null, teamOpen: null, changing: false, menuFor: null, sourceFor: null, apps: null, filter: 'all', menu: null, pick: null,
+    boardFor: null, teamFor: null, teamOpen: null, changing: false, menuFor: null, sourceFor: null, apps: null, filter: 'all', menu: null, pick: null, editing: null, lingering: new Map(), deleting: new Set(), deleteHolds: { keys: () => [] },
   });
   const home = read('company-home.js');
   vm.runInContext(home.slice(home.indexOf('  const projectBotIds ')).replace(/\n\}\)\(\);\s*$/, ''), ctx);

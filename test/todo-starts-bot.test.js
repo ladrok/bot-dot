@@ -31,6 +31,8 @@ before(async () => {
       { id: 'toggle1', text: 'Toggle me', bot: mine.id, due: day, started: day, by: 'you', done: false, at: new Date().toISOString() },
       { id: 'trip1', text: 'Round trip', bot: old.id, due: '2099-01-01', by: 'you', done: false, at: new Date().toISOString() },
       { id: 'undated1', text: 'Repeat me', bot: mine.id, by: 'you', done: false, at: new Date().toISOString() },
+      // The owner edits it in place (#1882): another bot, a later day, today.
+      { id: 'edit1', text: 'Edited in place', bot: old.id, due: '2099-03-03', by: 'you', done: false, at: new Date().toISOString() },
     ],
   });
 });
@@ -130,4 +132,20 @@ test("a bot moves, toggles and reassigns the owner's items: no run (POST /api/se
     assert.equal((await runsOn(mine, 'Toggle me')).length, 0);
     for (const id of ['later2', 'toggle1']) { const t = await item(id); assert.equal(t.started, t.due, id); }
   } finally { srv.unhold(); }
+});
+
+// ---------- #1882: the owner's edit of an item in place is the owner's own move ----------
+
+test("the owner edits an item in place: the words alone start nothing, a move to today starts its bot, once", async () => {
+  assert.equal((await srv.api('/company/todos/edit1', { method: 'PUT', body: { text: 'Edited in place, with a fix' } })).status, 200);
+  await quiet();
+  assert.equal((await runsOn(old, 'Edited in place')).length, 0, 'a typo starts nothing');
+  const r = await srv.api('/company/todos/edit1', { method: 'PUT', body: { due: serverDay() } });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal((await item('edit1')).started, undefined, "the owner's move clears the mark, so the next look starts it");
+  const runs = await waitFor(async () => { const x = await runsOn(old, 'Edited in place'); return x.length ? x : null; }, { what: 'the bot started on the item the owner moved to today' });
+  assert.equal(runs.length, 1);
+  await quiet();
+  assert.equal((await runsOn(old, 'Edited in place')).length, 1, 'once for its day');
+  assert.equal((await item('edit1')).by, 'you', 'the edit is the owner\'s and keeps who added it');
 });

@@ -647,5 +647,10 @@
   },
   "Appearance": "外観",
   "Light": "ライト",
-  "Dark": "ダーク"
+  "Dark": "ダーク",
+  "Next week": "来週",
+  "No date": "日付なし",
+  "Stop repeating": "繰り返しを止める",
+  "{bot} starts on it today": "{bot}が今日取りかかります",
+  "{bot} starts on it on that day": "{bot}がその日に取りかかります"
 }

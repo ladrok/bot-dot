@@ -4,7 +4,9 @@ import dev.botdot.app.data.without
 import dev.botdot.app.data.locale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,10 +19,12 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Person
@@ -38,6 +42,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +57,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.botdot.app.data.Bot
@@ -114,7 +120,7 @@ internal fun TodoPanel(ui: CompanyUi, c: Company, bots: List<Bot>, features: Col
         }
         if (full) Filters(panel.filter, desk::todoFilter)
         if (panel.plan != null) PlanCard(ui, c)
-        panel.rows.forEach { r -> TodoRow(ui, desk, r, full) }
+        panel.rows.forEach { r -> key(r.todo.id) { TodoRow(ui, desk, r, full, c, bots) } }
         if (full) AddTodo(ui, desk, s.adding, c, bots) else AddTask(ui, desk, s.adding)
         if (ProjectDecisions.FEATURE in features) Decisions(ui, desk, c)
     }
@@ -134,35 +140,107 @@ private fun Filters(on: String, onPick: (String) -> Unit) {
     }
 }
 
-/** An item: whom it is for, its text, its chip, its tick, and Delete (the owner's alone) on a server with the full To-do. */
+/** "Done · Undo", "Deleted · Undo" or "Removed · Undo" (#1882): the line stands a few seconds, and Undo sends nothing the owner would lose. */
 @Composable
-private fun TodoRow(ui: CompanyUi, desk: ProjectDesk, r: ProjectTodo.Row, full: Boolean) {
+internal fun UndoLine(what: String, onUndo: () -> Unit) {
     val p = LocalPaper.current
-    val t = r.todo
-    val bot = r.bot
-    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (bot != null) BotFigure(bot.color, "idle", 24, bot.outfit) else YouHead()
-        Text(t.text, color = if (t.done) p.faint else p.text, fontSize = Type.s14, lineHeight = Type.line20, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = Space.s12))
-        if (full) TodoChip(r)
-        Checkbox(t.done, { done -> ui.scope.launch { desk.tickTodo(t.id, done) } }, colors = CheckboxDefaults.colors(checkedColor = p.ink, checkmarkColor = p.inkText, uncheckedColor = p.line2),
-            modifier = Modifier.semantics { contentDescription = tr("Done") })
-        if (full) RoundButton(Icons.Filled.Close, tr("Delete"), size = 32.dp) { ui.scope.launch { desk.deleteTodo(t.id) } }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("$what · ", color = p.muted, fontSize = Type.s14)
+        Text(tr("Undo"), color = p.text, fontSize = Type.s14, textDecoration = TextDecoration.Underline,
+            modifier = Modifier.clickable(onClickLabel = tr("Undo"), onClick = onUndo).heightIn(min = 44.dp).padding(horizontal = Space.s4).wrapContentHeight(Alignment.CenterVertically))
     }
 }
 
-/** How it repeats, else that its bot works now, else its due day (late in the warning colour): ProjectTodo.chip. */
+/**
+ * An item: whom it is for, its text, its chip, its tick, and Delete (the owner's alone) on a server with the full To-do.
+ * Editing it (#1882) is its own pieces, no new buttons: a long press on its text opens a field in the row, a tap on its chip
+ * (or the empty spot where it would be) the When sheet with quick picks, a tap on its head the Who menu. Ticked a moment
+ * ago it reads "Done · Undo"; deleted, "Deleted · Undo" in its place.
+ */
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
-private fun TodoChip(r: ProjectTodo.Row) {
+private fun TodoRow(ui: CompanyUi, desk: ProjectDesk, r: ProjectTodo.Row, full: Boolean, c: Company, bots: List<Bot>) {
     val p = LocalPaper.current
     val t = r.todo
+    val bot = r.bot
+    if (r.hold == ProjectTodo.Hold.DELETED) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) { UndoLine(tr("Deleted")) { desk.undoDeleteTodo(t.id) } }
+        return
+    }
+    val canEdit = full && ProjectTodo.editable(t)
+    var editing by remember(t.id) { mutableStateOf(false) }
+    var whoOpen by remember(t.id) { mutableStateOf(false) }
+    var whenOpen by remember(t.id) { mutableStateOf(false) }
+    if (editing && canEdit) { EditText(ui, desk, t, bot) { editing = false }; return }
+    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box {
+            Box(Modifier.then(if (canEdit) Modifier.clip(CircleShape).clickable(onClickLabel = bot?.name ?: tr("You")) { whoOpen = true } else Modifier)) {
+                if (bot != null) BotFigure(bot.color, "idle", 24, bot.outfit) else YouHead()
+            }
+            DropdownMenu(whoOpen, { whoOpen = false }) {
+                DropdownMenuItem({ Text(tr("You"), color = p.text) }, { whoOpen = false; ui.scope.launch { desk.editTodo(t.id, ProjectTodo.Edit(bot = "")) } }, leadingIcon = { YouHead() })
+                ProjectTodo.projectBots(c, bots).forEach { b ->
+                    DropdownMenuItem({ Text(b.name, color = p.text) }, { whoOpen = false; ui.scope.launch { desk.editTodo(t.id, ProjectTodo.Edit(bot = b.id)) } }, leadingIcon = { BotFigure(b.color, "idle", 24, b.outfit) })
+                }
+            }
+        }
+        Text(t.text, color = if (t.done) p.faint else p.text, fontSize = Type.s14, lineHeight = Type.line20, maxLines = 3, overflow = TextOverflow.Ellipsis,
+            textDecoration = if (t.done) TextDecoration.LineThrough else null,
+            modifier = Modifier.weight(1f).padding(horizontal = Space.s12).then(if (canEdit) Modifier.combinedClickable(onLongClickLabel = tr("Edit"), onLongClick = { editing = true }, onClick = {}) else Modifier))
+        if (r.hold == ProjectTodo.Hold.DONE) {
+            UndoLine(tr("Done")) { ui.scope.launch { desk.untickTodo(t.id) } }
+        } else {
+            if (full) TodoChip(r, if (canEdit) ({ whenOpen = true }) else null)
+            Checkbox(t.done, { done -> ui.scope.launch { desk.tickTodo(t.id, done) } }, colors = CheckboxDefaults.colors(checkedColor = p.ink, checkmarkColor = p.inkText, uncheckedColor = p.line2),
+                modifier = Modifier.semantics { contentDescription = tr("Done") })
+            if (full) RoundButton(Icons.Filled.Close, tr("Delete"), size = 32.dp) { ui.scope.launch { desk.deleteTodo(t.id) } }
+        }
+    }
+    if (whenOpen) ModalBottomSheet(onDismissRequest = { whenOpen = false }) {
+        // The picks and the sheet send only what differs (ProjectTodo.changes); the item itself is what the sheet shows.
+        WhenSheet(t.due, t.repeat, quick = ProjectTodo.quickPicks(t), onQuick = { q -> whenOpen = false; ui.scope.launch { desk.editTodo(t.id, ProjectTodo.quickEdit(q)) } }) { d, rr ->
+            ui.scope.launch { desk.editTodo(t.id, ProjectTodo.Edit(due = d ?: "", repeat = rr, stopRepeat = rr == null)) }
+        }
+    }
+}
+
+/** An item's text turned into a field in its row: Save (or Done on the keyboard) sends only a change, Cancel restores it. Max 300. */
+@Composable
+private fun EditText(ui: CompanyUi, desk: ProjectDesk, t: Todo, bot: Bot?, onClose: () -> Unit) {
+    var typed by rememberSaveable(t.id) { mutableStateOf(t.text) }
+    var busy by remember { mutableStateOf(false) }
+    fun save() {
+        if (busy) return
+        busy = true
+        ui.scope.launch { try { if (desk.editTodo(t.id, ProjectTodo.Edit(text = typed))) onClose() } finally { busy = false } }
+    }
+    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
+        if (bot != null) BotFigure(bot.color, "idle", 24, bot.outfit) else YouHead()
+        Field(typed, { typed = it.take(300) }, singleLine = true, enabled = !busy,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { save() }),
+            modifier = Modifier.weight(1f).semantics { contentDescription = tr("Edit") })
+        RoundButton(Icons.Filled.Check, tr("Save"), size = 40.dp) { save() }
+        RoundButton(Icons.Filled.Close, tr("Cancel"), size = 40.dp) { onClose() }
+    }
+}
+
+/** How it repeats, else that its bot works now, else its due day (late in the warning colour): ProjectTodo.chip. [onClick] makes it the way to the When sheet (#1882), also where it is empty. */
+@Composable
+private fun TodoChip(r: ProjectTodo.Row, onClick: (() -> Unit)?) {
+    val p = LocalPaper.current
+    val t = r.todo
+    val tap = if (onClick != null) Modifier.clickable(onClickLabel = tr("Due"), onClick = onClick) else Modifier
     val (text, color) = when (r.chip) {
         ProjectTodo.Chip.REPEAT -> ProjectTodo.rhythmLabel(t.repeat!!, ::weekdayName) to p.muted
         ProjectTodo.Chip.WORKING -> tr("Working") to p.okText
         ProjectTodo.Chip.DUE -> dueLabel(t.due!!) to if (r.late) p.warnText else p.muted
-        null -> return
+        null -> {
+            if (onClick != null) RoundButton(Icons.Outlined.CalendarMonth, tr("Due"), size = 32.dp, onClick = onClick)
+            return
+        }
     }
     Text(text, color = color, fontSize = Type.s12, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.widthIn(max = 110.dp).clip(Radius.pill).background(p.sunk).padding(horizontal = Space.s8, vertical = Space.s4))
+        modifier = Modifier.widthIn(max = 110.dp).clip(Radius.pill).background(p.sunk).then(tap).padding(horizontal = Space.s8, vertical = Space.s4))
 }
 
 /** Add a task: whom it is for (a head that opens the project's bots), the text, when (a day and how it repeats), Add. "@Bot text" still gives it to that bot. */
@@ -212,11 +290,18 @@ private fun AddTodo(ui: CompanyUi, desk: ProjectDesk, adding: Boolean, c: Compan
 /** When: a day (picked on a calendar, or none) and how it repeats; a weekly one on its weekdays, a custom one every N days. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun WhenSheet(due: String?, repeat: Repeat?, onChange: (String?, Repeat?) -> Unit) {
+private fun WhenSheet(due: String?, repeat: Repeat?, quick: List<ProjectTodo.Quick> = emptyList(), onQuick: (ProjectTodo.Quick) -> Unit = {}, onChange: (String?, Repeat?) -> Unit) {
     val p = LocalPaper.current
     var picking by remember { mutableStateOf(false) }
     val words = mapOf("" to tr("None"), "day" to tr("Daily"), "week" to tr("Weekly"), "month" to tr("Monthly"), "days" to tr("Custom"))
     Column(Modifier.fillMaxWidth().padding(horizontal = Space.s16).padding(bottom = Space.s24).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(Space.s16)) {
+        // The quick picks of an item's chip (#1882): Tomorrow, Next week, No date, Stop repeating.
+        if (quick.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s8), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
+            quick.forEach { q ->
+                Text(ProjectTodo.quickWords(q), color = p.text, fontSize = Type.s14,
+                    modifier = Modifier.clip(Radius.pill).background(p.sunk).clickable { onQuick(q) }.heightIn(min = 44.dp).padding(horizontal = Space.s16).wrapContentHeight(Alignment.CenterVertically))
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(due?.let(::dueLabel) ?: tr("Due"), color = if (due != null) p.text else p.muted, fontSize = Type.s16,
                 modifier = Modifier.weight(1f).clip(Radius.card).background(p.raise2).clickable { picking = true }.padding(horizontal = Space.s16, vertical = Space.s12))

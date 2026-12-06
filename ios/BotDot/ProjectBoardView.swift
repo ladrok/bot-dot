@@ -97,6 +97,9 @@ struct CardSlotView: View {
             QuestionsCard(card: q.card, figure: figure, onClose: { Task { await model.closeQuestions(q.card.id) } }) { text in
                 await model.answer(q.card.id, text)
             }
+        case .removed(let r):
+            UndoLine(what: tr("Removed")) { model.undoRemoveCard(r.card.id) }
+                .frame(maxWidth: .infinity, minHeight: 44).background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 14))
         case .card(let k):
             let id = k.card.id
             BoardCard(card: k.card, fresh: state.fresh.contains(id), figure: figure, canvas: canvas,

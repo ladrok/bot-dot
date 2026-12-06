@@ -1552,5 +1552,10 @@
   },
   "Appearance": "Wygląd",
   "Light": "Jasny",
-  "Dark": "Ciemny"
+  "Dark": "Ciemny",
+  "Next week": "Następny tydzień",
+  "No date": "Bez daty",
+  "Stop repeating": "Przestań powtarzać",
+  "{bot} starts on it today": "{bot} zaczyna dzisiaj",
+  "{bot} starts on it on that day": "{bot} zaczyna tego dnia"
 }

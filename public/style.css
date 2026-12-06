@@ -1588,6 +1588,8 @@ input[type=checkbox], input[type=radio] { accent-color: var(--text); }
   .run-steps > summary, .chat-menu button, .doc-menu button, .pc-menu button, .kp-fold { min-height: 44px; }
   .sub-back, .page-back { min-height: 44px; }
   .cf-weekdays button { min-height: 44px; }
+  .cf-check { min-width: 44px; min-height: 44px; margin: calc(-1 * var(--sp-8)) 0; }
+  .cf-quick button, .cf-chip.empty { min-height: 44px; }
   .back-btn { width: 44px; height: 44px; }
   .bubble-meta, .block-foot { gap: var(--sp-12); }
   .send-btn, .attach-btn, .bubble-meta button, .reply-btn, .btn.sm, .tile-edit, .cf-del, .icon-btn.sm { position: relative; }
@@ -3347,6 +3349,33 @@ button.ct-team:hover, button.ct-team.here { background: var(--sunk); color: var(
 .cf-who, .cf-when { display: grid; place-items: center; flex: none; min-width: 32px; height: 32px; padding: 0 var(--sp-4); border: 0; border-radius: var(--r-pill); background: none; color: var(--muted); font: inherit; font-size: var(--fs-12); white-space: nowrap; cursor: pointer; }
 .cf-when svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .cf-when.set { padding: 0 var(--sp-12); background: var(--sunk); color: var(--text); }
+/* Editing an item (#1882): its text, its chip (or the empty spot where it would be) and its head are the controls, so
+   none looks like a button until it is under the pointer; "Done · Undo" and "Deleted · Undo" are a line, not a control. */
+.cf-edit-text { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: text; }
+.cf-edit-text:hover { text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: var(--sp-4); }
+.cf-todo .cf-who { min-width: 0; height: auto; padding: 0; }
+button.cf-chip { border: 0; font: inherit; font-size: var(--fs-12); cursor: pointer; }
+button.cf-chip:hover { color: var(--text); }
+.cf-chip.empty { padding: var(--sp-4) var(--sp-8); background: none; opacity: 0; }
+.cf-chip.empty svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cf-row:hover .cf-chip.empty, .cf-row:focus-within .cf-chip.empty, .cf-chip.empty[aria-expanded="true"] { opacity: 1; }
+@media (hover: none) { .cf-chip.empty { opacity: 0.6; } }
+.cf-edit { gap: var(--sp-8); }
+.cf-edit input { flex: 1; min-width: 0; padding: var(--sp-8) var(--sp-12); border: 1px solid var(--line-2); border-radius: var(--r-8); background: var(--sunk); color: var(--text); font: inherit; font-size: var(--fs-14); }
+.cf-edit .icon-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cf-undo { font-size: var(--fs-12); color: var(--muted); white-space: nowrap; }
+.cf-undo button { border: 0; background: none; padding: 0; font: inherit; color: var(--text); text-decoration: underline; cursor: pointer; }
+.cf-row.cf-undo-row .cf-undo { font-size: var(--fs-14); }
+.cf-check { display: grid; place-items: center; flex: none; }
+/* An item's menu stands right under its row, its Who at the head's side and its When at the chip's. */
+.cf-menu-anchor { position: relative; height: 0; z-index: 5; }
+.cf-menu-anchor > .cf-menu { top: var(--sp-4); }
+.cf-menu-anchor.who > .cf-menu { right: auto; left: 0; }
+.cf-quick { display: flex; flex-wrap: wrap; gap: var(--sp-8); }
+.cf-quick button { padding: var(--sp-4) var(--sp-12); border: 0; border-radius: var(--r-pill); background: var(--sunk); color: var(--text); font: inherit; font-size: var(--fs-12); cursor: pointer; }
+.cf-quick button:hover { background: var(--line); }
+.pc-card.pc-undo { align-items: center; justify-content: center; min-height: 150px; background: none; box-shadow: none; border: 1px dashed var(--line-2); color: var(--muted); font-size: var(--fs-14); }
+.pc-undo button { border: 0; background: none; padding: 0; font: inherit; color: var(--text); text-decoration: underline; cursor: pointer; }
 .cf-menu { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-8); border: 1px solid var(--line-2); border-radius: var(--r-14); background: var(--bg); }
 .cf-menu > button { display: flex; align-items: center; gap: var(--sp-12); min-height: 36px; padding: var(--sp-4) var(--sp-8); border: 0; border-radius: var(--r-8); background: none; color: var(--text); font: inherit; font-size: var(--fs-14); text-align: left; cursor: pointer; }
 .cf-menu > button:hover { background: var(--sunk); }

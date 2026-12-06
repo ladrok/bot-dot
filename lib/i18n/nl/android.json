@@ -664,5 +664,10 @@
   },
   "Appearance": "Weergave",
   "Light": "Licht",
-  "Dark": "Donker"
+  "Dark": "Donker",
+  "Next week": "Volgende week",
+  "No date": "Geen datum",
+  "Stop repeating": "Niet meer herhalen",
+  "{bot} starts on it today": "{bot} begint er vandaag aan",
+  "{bot} starts on it on that day": "{bot} begint er die dag aan"
 }

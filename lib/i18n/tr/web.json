@@ -1947,5 +1947,10 @@
   "No runs today yet.": "Bugün henüz çalışma yok",
   "Appearance": "Görünüm",
   "Light": "Açık",
-  "Dark": "Koyu"
+  "Dark": "Koyu",
+  "Next week": "Gelecek hafta",
+  "No date": "Tarih yok",
+  "Stop repeating": "Tekrarı durdur",
+  "{bot} starts on it today": "{bot} bugün başlıyor",
+  "{bot} starts on it on that day": "{bot} o gün başlıyor"
 }

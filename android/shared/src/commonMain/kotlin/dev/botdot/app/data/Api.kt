@@ -974,7 +974,7 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
      * the first (an older botdot's one company) or while a new one is started.
      */
     @kotlin.concurrent.Volatile var project: String? = null
-    private fun co(path: String) = ManyProjects.at(path, project)
+    private fun co(path: String, project: String? = this.project) = ManyProjects.at(path, project)
     /** Every project (#689): `GET /api/company/list`. */
     suspend fun companyList(): List<Company> = ManyProjects.list(get("/company/list"))
     /** Deletes a project, the one shown unless [id] names another (#701, #791); with [dropFolder] its folder (#702) goes with what it holds. */
@@ -1050,7 +1050,10 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
     /** The project's To-do (#692): an item with whom it is for, its due day and how it repeats; Delete is the owner's. */
     suspend fun addTodo(text: String, bot: String?, due: String?, repeat: Repeat?): Company =
         CompanySetup.of(send("POST", co("/company/todos"), ProjectTodo.addBody(text, bot, due, repeat)))
-    suspend fun deleteTodo(id: String): Company = CompanySetup.of(send("DELETE", co("/company/todos/${enc(id)}")))
+    /** Deletes an item of [project] (the one shown while it is held for Undo may no longer be the shown one). */
+    suspend fun deleteTodo(id: String, project: String? = this.project): Company = CompanySetup.of(send("DELETE", co("/company/todos/${enc(id)}", project)))
+    /** Edits an item (#1882): [fields] are [ProjectTodo.changes], only what differs and never `by`. The company as it is now, since a repeat may move its day. */
+    suspend fun updateTodo(id: String, fields: JsonObject): Company = CompanySetup.of(send("PUT", co("/company/todos/${enc(id)}"), fields))
     /** The Files tile (project-files): the newest files of the project's folder; `off`, none, while the computer is off. */
     suspend fun projectFiles(id: String? = project): RecentFiles = json.decodeFromString(RecentFiles.serializer(), get(ManyProjects.at("/company/files", id)))
     suspend fun projectOverview(id: String): ProjectOverview = json.decodeFromString(ProjectOverview.serializer(), get(ManyProjects.at("/company/overview", id)))
@@ -1079,7 +1082,7 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
     suspend fun sizeCard(id: String, size: Double): Company = CompanySetup.of(send("PUT", co("/company/cards/${enc(id)}"), ProjectCards.textSizeBody(size)))
     suspend fun cancelCard(id: String): Company = CompanySetup.of(send("POST", co("/company/cards/${enc(id)}/cancel")))
     suspend fun refreshCard(id: String): Company = CompanySetup.of(send("POST", co("/company/cards/${enc(id)}/refresh")))
-    suspend fun removeCard(id: String): Company = CompanySetup.of(send("DELETE", co("/company/cards/${enc(id)}")))
+    suspend fun removeCard(id: String, project: String? = this.project): Company = CompanySetup.of(send("DELETE", co("/company/cards/${enc(id)}", project)))
 
     // ---------- skills and connectors ----------
 

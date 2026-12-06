@@ -22,9 +22,11 @@
   const fresh = new Set();
   const FRESH_MS = 4000;
   // Cards the owner closed (X on the questions) or removed, until the server answers: gone from the row at once, a
-  // closed Change back as the card it was. A refusal puts them back.
+  // closed Change back as the card it was. A refusal puts them back. A removed card stands as "Removed · Undo" in its
+  // place for a few seconds (`removeHolds`, public/undo.js), and its DELETE is sent after them (#1882).
   const closing = new Set();
   const removing = new Set();
+  const removeHolds = Undo.holds();
 
   const on = () => (state.features || []).includes('project-cards');
   const tone = (t) => (t === 'ok' || t === 'bad' || t === 'muted' ? ` ${t}` : '');
@@ -95,6 +97,9 @@
     return `<div class="pc-card${wide(c)}${fresh.has(c.id) ? ' fresh' : ''}${c.state === 'failed' ? ' failed' : ''}" data-pc-card="${esc(c.id)}"${size}>${head}${c.body ? bodyHTML(c.body) : ''}${failed}</div>`;
   }
 
+  // A removed card's place for a few seconds: "Removed · Undo". It keeps the card's id, so on an arranged board it stands in the card's tile.
+  const undoHTML = (cid) => `<div class="pc-card pc-undo" data-pc-card="${esc(cid)}"><span>${tr('Removed')} · <button type="button" data-pc-undo="${esc(cid)}">${tr('Undo')}</button></span></div>`;
+
   // ---------- the ask and the questions ----------
   function askHTML(value, cid = '') {
     return `<form class="pc-ask wide" id="pc-ask" data-pc-for="${esc(cid)}">${chiefFigure()}
@@ -136,8 +141,8 @@
     }
     if (menu && !cards.some((k) => k.id === menu)) menu = null;
     if (open && open !== 'new' && !cards.some((k) => k.id === open)) open = null;
-    const items = cards.filter((k) => !removing.has(k.id) && !(closing.has(k.id) && k.state === 'asking' && !k.changing))
-      .map((k) => (open === k.id ? askHTML(k.title || k.ask, k.id) : closing.has(k.id) && k.state === 'asking' ? cardHTML({ ...k, state: 'ready' }) : k.state === 'asking' ? questionsHTML(k) : cardHTML(k)));
+    const items = cards.filter((k) => !(removing.has(k.id) && !removeHolds.has(k.id)) && !(closing.has(k.id) && k.state === 'asking' && !k.changing))
+      .map((k) => (removing.has(k.id) ? undoHTML(k.id) : open === k.id ? askHTML(k.title || k.ask, k.id) : closing.has(k.id) && k.state === 'asking' ? cardHTML({ ...k, state: 'ready' }) : k.state === 'asking' ? questionsHTML(k) : cardHTML(k)));
     const full = cards.length >= 12;
     const tail = open === 'new' ? askHTML('') + picksHTML(c) : full ? '' : `<button type="button" class="pc-new" data-pc-new>${ICON.plus}${tr('New card')}</button>`;
     return `<div class="pc-row">${items.join('')}${tail}</div>`;
@@ -155,6 +160,21 @@
     Company.redraw();
     send(path, method, {}).finally(() => { set.delete(cid); Company.redraw(); });
   }
+  // Remove: the card stands as "Removed · Undo" for a few seconds (the focus on Undo), then the DELETE goes, or as the
+  // page is left; Undo sends nothing, so the card comes back as it was. The address is made now, for this project.
+  function removeCard(cid) {
+    const url = Company.at(at(cid));
+    removing.add(cid);
+    removeHolds.start(cid, async ({ leaving }) => {
+      Company.redraw(); // its line goes
+      try { Company.changed({ company: await api(url, { method: 'DELETE', body: {}, ...(leaving ? { keepalive: true } : {}) }) }); } catch (e) { toast(e.message, true); }
+      removing.delete(cid);
+      Company.redraw();
+    });
+    Company.redraw();
+    document.querySelector(`[data-pc-undo="${CSS.escape(cid)}"]`)?.focus();
+  }
+  addEventListener('pagehide', () => { removeHolds.flush(); });
 
   function wire(root) {
     // On an arranged board the cards stand in the canvas's tiles, out of their row (board-canvas-view.js).
@@ -213,7 +233,14 @@
       // Only the last step's refusal puts a size back: an earlier one is already overtaken.
       send(at(k.id), 'PUT', { textSize: to }).then((ok) => { if (!ok && mine === sizeSent) { k.textSize = was; Company.redraw(); } });
     }));
-    $$('[data-pc-remove]', root).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); menu = null; leave(removing, b.dataset.pcRemove, at(b.dataset.pcRemove), 'DELETE'); }));
+    $$('[data-pc-remove]', root).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); menu = null; removeCard(b.dataset.pcRemove); }));
+    $$('[data-pc-undo]', root).forEach((b) => (b.onclick = () => {
+      const cid = b.dataset.pcUndo;
+      if (!removeHolds.cancel(cid)) return;
+      removing.delete(cid);
+      Company.redraw();
+      document.querySelector(`[data-pc-menu="${CSS.escape(cid)}"]`)?.focus();
+    }));
     if (menu) document.addEventListener('click', () => { if (menu) { menu = null; Company.redraw(); } }, { once: true });
   }
 

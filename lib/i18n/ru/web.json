@@ -2002,5 +2002,10 @@
   "No runs today yet.": "Сегодня запусков пока нет",
   "Appearance": "Оформление",
   "Light": "Светлая",
-  "Dark": "Тёмная"
+  "Dark": "Тёмная",
+  "Next week": "На следующей неделе",
+  "No date": "Без даты",
+  "Stop repeating": "Не повторять",
+  "{bot} starts on it today": "{bot} приступит к этому сегодня",
+  "{bot} starts on it on that day": "{bot} приступит к этому в тот день"
 }

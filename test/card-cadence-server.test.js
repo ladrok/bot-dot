@@ -85,6 +85,17 @@ test('the owner sets the period from the card; an unknown one is refused; the Ch
   assert.match(line, /updates weekly/);
 });
 
+test("a Change that also sets the period is closed back to the old period too: Close restores what the card was", async () => {
+  put([{ title: 'Open bugs', age: 1000, every: 'week' }]);
+  let r = await srv.api('/company/cards/k1', { method: 'PUT', body: { ask: 'Open bugs in acme/api', every: 'month' } });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.cards[0].every, 'month', 'the new rhythm shows while the change is open');
+  r = await srv.api('/company/cards/k1/cancel', { method: 'POST' });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.cards[0].every, 'week', 'closed: the old rhythm is back with the old ask');
+  assert.equal(r.data.cards[0].ask, 'Open bugs');
+});
+
 test("the Chief refreshes a card by its title or id: built now, then not again within the hour, and not while it asks", async () => {
   srv.hold();
   put([{ title: 'Open bugs', age: 2 * 60 * 60 * 1000, every: 'manual' }, { title: 'Asks', age: 2 * 60 * 60 * 1000, state: 'asking', questions: [{ q: 'Which?', choices: [] }], answers: [], body: undefined }]);

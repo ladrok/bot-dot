@@ -24,6 +24,13 @@ test("every note in whats-new/ has a title and 2 to 4 points, and a name that is
   for (const n of whatsNew.read(NOTES)) assert.equal(n.error, undefined, `whats-new/${n.id}.md ${n.error}`);
 });
 
+test('no note in whats-new/ is dated after today: one dated ahead hides every later note until its day', () => {
+  // Today anywhere on Earth (UTC+14 is the furthest ahead), so a note dated the day it is written always passes.
+  const today = new Date(Date.now() + 14 * 3600e3).toISOString().slice(0, 10);
+  const ahead = whatsNew.read(NOTES).map((n) => n.id).filter((id) => id.slice(0, 10) > today);
+  assert.deepEqual(ahead, [], `notes dated after ${today}: give each the day it is merged`);
+});
+
 test('every note has a Polish twin in whats-new/pl/ by the same rules, and every twin an English note (#646)', () => {
   const english = fs.readdirSync(NOTES).filter((f) => f.endsWith('.md') && f !== 'README.md').sort();
   const polish = fs.readdirSync(path.join(NOTES, 'pl')).sort();
@@ -95,6 +102,112 @@ test('unseen notes: none at first, then every new one newest first, until seen',
   assert.deepEqual(w.unseen(), [], 'an older id never takes it back');
   assert.throws(() => w.seen('../etc'), /which note/);
   assert.throws(() => w.seen('2099-01-01-future'), /which note/, 'only a note there is');
+});
+
+test('an id from before the notes got their merge dates had exactly the notes that sorted at or before it then', () => {
+  for (const [old, now] of Object.entries(whatsNew.RENAMED)) assert.equal(old.slice(10), now.slice(10), `${old}: only its date changes`);
+  const K1 = '2026-12-01-zz-kept', K2 = '2026-12-04-not-renamed', LATE = '2026-12-06-next';
+  const R1 = '2026-12-01-a-member-is-named-by-its-whole-name'; // 12-06 then
+  const R2 = '2026-12-02-a-chat-you-read-back-up-stays-where-you-are'; // 12-09 then
+  const R3 = '2026-12-02-a-new-secret-for-a-saved-login-is-typed-where-you-talk'; // 12-08 then
+  const R4 = '2026-12-05-a-group-message-nobody-answered-says-so'; // 12-11 then
+  const R5 = '2026-12-05-todo-counts-only-todos'; // 12-10 then
+  const dir = tmp();
+  for (const id of [K1, R1, R2, R3, K2, R4, R5, LATE]) write(dir, id);
+  const ids = (notes) => notes.map((n) => n.id).sort();
+  // An account that saw a-new-secret (12-08 then): a-chat (12-09), the 12-10 and 12-11 notes and one added since show.
+  const dataDir = tmp();
+  fs.writeFileSync(path.join(dataDir, 'whats-new.json'), JSON.stringify({ seen: '2026-12-08-a-new-secret-for-a-saved-login-is-typed-where-you-talk' }));
+  const w = whatsNew.create({ dir, dataDir });
+  assert.deepEqual(ids(w.unseen()), [R2, R4, R5, LATE]);
+  w.seen(LATE);
+  assert.deepEqual(w.unseen(), [], 'seen in the ids now');
+  // An account that saw the newest note then: only the one added since.
+  const all = tmp();
+  fs.writeFileSync(path.join(all, 'whats-new.json'), JSON.stringify({ seen: '2026-12-11-a-group-message-nobody-answered-says-so' }));
+  assert.deepEqual(ids(whatsNew.create({ dir, dataDir: all }).unseen()), [LATE]);
+  // A server not yet updated says its newest note by its id then: the update brings exactly what it lacks.
+  assert.deepEqual(ids(whatsNew.after(K1, { dir })), [R1, R2, R3, K2, R4, R5, LATE], 'a kept id: not the kept note it has, all renamed ones');
+  assert.deepEqual(ids(whatsNew.after('2026-12-10-todo-counts-only-todos', { dir })), [R4, LATE]);
+  assert.deepEqual(ids(whatsNew.after(R5, { dir })), [LATE], 'an id now has the notes up to it');
+  // A report fixed in a note (#1569), either id old or new, against a server's newest note, old or new.
+  assert.equal(whatsNew.ships(K2, K1), true, 'a kept id has the kept notes before it');
+  assert.equal(whatsNew.ships(K2, R2), false, 'a kept id from then lacked a-chat (12-09 then)');
+  assert.equal(whatsNew.ships('2026-12-11-a-group-message-nobody-answered-says-so', '2026-12-11-a-group-message-nobody-answered-says-so'), true, 'both old');
+  assert.equal(whatsNew.ships(LATE, '2026-12-11-a-group-message-nobody-answered-says-so'), true, 'fixed under the old id, server updated');
+  assert.equal(whatsNew.ships('2026-12-10-todo-counts-only-todos', R4), false, 'a server without the fix is never said to have it');
+  assert.equal(whatsNew.ships(R5, R2), true, 'ids now compare as they are');
+});
+
+test('the notes merged while that rename was open, dated 12 to 17 December, are read by their old ids too', () => {
+  for (const [old, now] of Object.entries(whatsNew.RENAMED)) assert.equal(old.slice(10), now.slice(10), `${old}: only its date changes`);
+  const L1 = '2026-12-12-choose-light-or-dark', L3 = '2026-12-14-android-board-fixes', L5 = '2026-12-17-moving-a-tile-keeps-the-tiles-of-your-other-devices';
+  const N1 = '2026-12-06-choose-light-or-dark', N2 = '2026-12-06-cards-never-get-stuck', N3 = '2026-12-06-android-board-fixes', N5 = '2026-12-06-moving-a-tile-keeps-the-tiles-of-your-other-devices';
+  const K = '2026-12-05-the-web-page-has-a-soft-shell'; // kept its id, merged before the 12 to 17 December notes
+  const FIRST = '2026-12-05-todo-counts-only-todos'; // renamed by the first rename (12-10 then)
+  const LATE = '2026-12-06-edit-a-to-do-and-undo-for-tick-delete-and-remove'; // merged after them, sorts before them
+  const dir = tmp();
+  for (const id of [K, FIRST, N1, N2, N3, N5, LATE]) write(dir, id);
+  const ids = (notes) => notes.map((n) => n.id).sort();
+  // An account that saw android-board-fixes (12-14 then): what sorted after it, and the note added since, show.
+  const dataDir = tmp();
+  fs.writeFileSync(path.join(dataDir, 'whats-new.json'), JSON.stringify({ seen: L3 }));
+  assert.deepEqual(ids(whatsNew.create({ dir, dataDir }).unseen()), [N5, LATE].sort(), 'not the notes up to 12-14 then, nor the kept one');
+  // An account that saw the newest of them: only the note added since, though it sorts before.
+  const all = tmp();
+  fs.writeFileSync(path.join(all, 'whats-new.json'), JSON.stringify({ seen: L5 }));
+  assert.deepEqual(ids(whatsNew.create({ dir, dataDir: all }).unseen()), [LATE]);
+  // An account on an id of the first rename (12-10 then) has none of them: every one shows.
+  const first = tmp();
+  fs.writeFileSync(path.join(first, 'whats-new.json'), JSON.stringify({ seen: '2026-12-10-todo-counts-only-todos' }));
+  assert.deepEqual(ids(whatsNew.create({ dir, dataDir: first }).unseen()), [K, N1, N2, N3, N5, LATE].sort(), 'a note kept after the first rename still shows there');
+  // A server not yet updated says its newest note by its old id.
+  assert.deepEqual(ids(whatsNew.after(L1, { dir })), [N2, N3, N5, LATE].sort(), 'an old id had the one it was, and the kept ones before it');
+  assert.deepEqual(ids(whatsNew.after(L5, { dir })), [LATE]);
+  assert.deepEqual(ids(whatsNew.after(N3, { dir })), [N1, N2, N5, LATE].sort(), 'an id now has the notes up to it');
+  // A report fixed in one of them (#1569), under either id, against a server's newest note, old or new.
+  assert.equal(whatsNew.ships(L5, N2), true, 'fixed under the id now, server on an old id');
+  assert.equal(whatsNew.ships(L5, '2026-12-13-cards-never-get-stuck'), true, 'both old');
+  assert.equal(whatsNew.ships(L1, '2026-12-13-cards-never-get-stuck'), false, 'a server without the fix is never said to have it');
+  assert.equal(whatsNew.ships(L1, N2), false);
+  assert.equal(whatsNew.ships(L5, K), true, 'the kept note was there before the 12 to 17 December ones');
+  assert.equal(whatsNew.ships(L5, LATE), false, 'the note merged after them is not there');
+  assert.equal(whatsNew.ships('2026-12-11-blockers-show-every-failure', N1), false, 'a server on the first rename lacks them');
+  assert.equal(whatsNew.ships('2026-12-11-blockers-show-every-failure', K), false, 'and the kept note too, as before');
+  assert.equal(whatsNew.ships(LATE, N1), true, 'ids now compare as they are');
+  assert.equal(whatsNew.ships(N1, LATE), false);
+});
+
+test('closing the pop-up on a kept note among renamed ones keeps every renamed note after it seen too', () => {
+  const dir = tmp();
+  const LATE = '2026-12-06-edit-a-to-do-and-undo-for-tick-delete-and-remove'; // kept, merged after the renamed ones, sorts among them
+  const K = '2026-12-05-the-web-page-has-a-soft-shell', FIRST = '2026-12-05-todo-counts-only-todos';
+  for (const id of [K, FIRST, LATE, ...Object.values(whatsNew.RENAMED).filter((n) => n.startsWith('2026-12-06-'))]) write(dir, id);
+  // Every old id of both renames, then the pop-up closed on the newest note shown (entries[0].id of unseen()).
+  for (const old of Object.keys(whatsNew.RENAMED)) {
+    const dataDir = tmp();
+    fs.writeFileSync(path.join(dataDir, 'whats-new.json'), JSON.stringify({ seen: old }));
+    const w = whatsNew.create({ dir, dataDir });
+    const shown = w.unseen();
+    if (shown.length) w.seen(shown[0].id);
+    assert.deepEqual(w.unseen(), [], `${old}: closed once, nothing comes back`);
+    assert.deepEqual(whatsNew.create({ dir, dataDir }).unseen(), [], `${old}: still none after a restart`);
+  }
+  // The case on main: seen is its newest old id; only LATE shows, and closing it leaves no note to come back.
+  const L5 = '2026-12-17-moving-a-tile-keeps-the-tiles-of-your-other-devices';
+  const dataDir = tmp();
+  fs.writeFileSync(path.join(dataDir, 'whats-new.json'), JSON.stringify({ seen: L5 }));
+  const w = whatsNew.create({ dir, dataDir });
+  assert.deepEqual(w.unseen().map((n) => n.id), [LATE]);
+  w.seen(LATE);
+  assert.deepEqual(w.unseen(), []);
+  // A note after it still shows, and an older id never takes it back.
+  write(dir, '2026-12-07-next');
+  assert.deepEqual(w.unseen().map((n) => n.id), ['2026-12-07-next']);
+  w.seen(K);
+  assert.deepEqual(w.unseen().map((n) => n.id), ['2026-12-07-next'], 'an older id leaves what was seen as it is');
+  w.seen('2026-12-07-next');
+  assert.deepEqual(w.unseen(), []);
 });
 
 test("a note whose name starts another's sorts by its id, so a new account has seen both and the newest is the longer", () => {

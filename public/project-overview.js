@@ -4,6 +4,9 @@ const ProjectOverview = (() => {
   const snapshots = new Map();
   const stateOf = (id) => { if (!snapshots.has(id)) snapshots.set(id, { at: 0, busy: false, data: null, error: '', files: null, filesError: '', said: '', saidFiles: '' }); return snapshots.get(id); };
   const boardOn = () => !!state.features?.includes('overview-board');
+  // The overview page always lists the files; a board only when its Files tile can show them: a project folder, `project-files`
+  // and the tile on the board, so a board without it never asks for /company/files.
+  const showsFiles = (c) => !boardOn() || (!!c.folder && !!state.features?.includes('project-files') && Company.onBoard?.(c, 'files') !== false);
   function refresh(c, force = false) {
     const s = stateOf(c.id);
     if (s.busy || (!force && Date.now() - s.at < 30_000)) return;
@@ -16,7 +19,7 @@ const ProjectOverview = (() => {
       if (r.projectId !== c.id) throw new Error(tr('Information unavailable'));
       s.data = r; s.error = ''; s.said = '';
     }).catch((e) => { s.error = e.message || tr("Couldn't refresh"); }).finally(repaint);
-    const files = api(filesPath).then((r) => { s.files = r; s.filesError = ''; s.saidFiles = ''; })
+    const files = !showsFiles(c) ? Promise.resolve() : api(filesPath).then((r) => { s.files = r; s.filesError = ''; s.saidFiles = ''; })
       .catch((e) => { s.filesError = e.message || tr("Couldn't load files"); }).finally(repaint);
     return Promise.all([data, files]).finally(() => { s.at = Date.now(); s.busy = false; repaint(); });
   }

@@ -104,7 +104,7 @@ test('web: the overview tiles show how long ago in a time element the page can a
 
 test('web: one fetcher for /company/files: the overview\'s refresh, on a board and on the overview page; the Files tile only reads it', async () => {
   const files = { state: 'on', files: [{ path: 'a.txt', name: 'a.txt', at: '2026-11-13T12:00:00Z' }] };
-  const b = board(['overview-board'], { '/company/overview': snap('x'), '/company/files': files });
+  const b = board(['overview-board', 'project-files'], { '/company/overview': snap('x'), '/company/files': files });
   const first = b.ctx.Company.files.tile(b.c);
   assert.match(first, /Loading…/, 'before the first answer');
   await b.settle();
@@ -124,9 +124,26 @@ test('web: one fetcher for /company/files: the overview\'s refresh, on a board a
   assert.equal(page.calls.api.filter((p) => p.startsWith('/company/files')).length, 1, 'the overview page asks for its own list');
 });
 
+test('web: a board asks for /company/files only when it can show them: a folder, project-files and the Files tile on it', async () => {
+  const files = { state: 'on', files: [] };
+  const reads = async (features, tweak) => {
+    const b = board(features, { '/company/overview': snap('x'), '/company/files': files });
+    tweak?.(b);
+    await b.PO.refresh(b.c, true);
+    b.ticks[0]();
+    await b.settle();
+    return b.calls.api.filter((p) => p.startsWith('/company/files')).length;
+  };
+  assert.equal(await reads(['overview-board', 'project-files']), 2, 'the baseline: the refresh and the poll');
+  assert.equal(await reads(['overview-board', 'project-files'], (b) => { b.c.folder = null; }), 0, 'no folder');
+  assert.equal(await reads(['overview-board']), 0, 'no project-files');
+  assert.equal(await reads(['overview-board', 'project-files'], (b) => { b.ctx.Company.onBoard = (c, k) => k !== 'files'; }), 0, 'the Files tile taken off the board');
+  assert.equal(await reads(['project-overview'], (b) => { b.c.folder = null; }), 2, 'the overview page always shows its files');
+});
+
 test('web: the Files tile says why it has no list: loading, the computer off, no files, or the read failed (#1889)', async () => {
   const answers = { '/company/overview': snap('x'), '/company/files': { state: 'off', files: [] } };
-  const b = board(['overview-board'], answers);
+  const b = board(['overview-board', 'project-files'], answers);
   const line = (html) => (html.match(/<p class="cf-files-line">([^<]*)<\/p>/) || [])[1];
   assert.equal(line(b.ctx.Company.files.tile(b.c)), 'Loading…', 'only before the first answer');
   await b.settle();
@@ -149,7 +166,7 @@ test('web: the Files tile says why it has no list: loading, the computer off, no
   answers['/company/files'] = { state: 'on', files: [{ path: 'a.txt', name: 'a.txt', at: '2026-11-13T12:00:00Z' }] };
   await b.PO.refresh(b.c, true);
   assert.doesNotMatch(b.ctx.Company.files.tile(b.c), /cf-files-problem/, 'read again: no problem');
-  const never = board(['overview-board'], { '/company/overview': snap('x'), '/company/files': new Error('Offline') });
+  const never = board(['overview-board', 'project-files'], { '/company/overview': snap('x'), '/company/files': new Error('Offline') });
   never.ctx.Company.files.tile(never.c);
   await never.settle();
   const html = never.ctx.Company.files.tile(never.c);
@@ -159,7 +176,7 @@ test('web: the Files tile says why it has no list: loading, the computer off, no
 
 test('web: the Files tile of another project does not show the last one\'s files', async () => {
   const answers = { '/company/overview': snap('x'), '/company/files': { state: 'on', files: [{ path: 'a.txt', name: 'a.txt', at: 'x' }] } };
-  const b = board(['overview-board'], answers);
+  const b = board(['overview-board', 'project-files'], answers);
   b.ctx.Company.files.tile(b.c);
   await b.settle();
   assert.match(b.ctx.Company.files.tile(b.c), /a\.txt/);
@@ -170,7 +187,7 @@ test('web: the Files tile of another project does not show the last one\'s files
 
 test('web: the overview page and the Files tile word the files the same way', async () => {
   const answers = { '/company/overview': snap('x'), '/company/files': { state: 'off', files: [] } };
-  const b = board(['overview-board'], answers);
+  const b = board(['overview-board', 'project-files'], answers);
   await b.PO.refresh(b.c, true);
   assert.match(b.PO.html(b.c), /<p>Files are unavailable while the computer is off\.<\/p>/);
   assert.match(b.ctx.Company.files.tile(b.c), /Files are unavailable while the computer is off\./);
@@ -178,7 +195,7 @@ test('web: the overview page and the Files tile word the files the same way', as
 
 test('web: the page\'s signature changes with what the Files tile says, and not with the time it was read', async () => {
   const answers = { '/company/overview': snap('x'), '/company/files': { state: 'off', files: [] } };
-  const b = board(['overview-board'], answers);
+  const b = board(['overview-board', 'project-files'], answers);
   await b.PO.refresh(b.c, true);
   const off = JSON.stringify(b.PO.sig('p1'));
   await b.PO.refresh(b.c, true);

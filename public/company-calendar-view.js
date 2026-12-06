@@ -32,7 +32,7 @@
     const from = CAL.monday(CAL.today());
     ask(from, CAL.addDays(from, 13))
       .then((items) => { tile.items = items; tile.key = key; tile.error = ''; tile.failed = null; Company.redraw(); if (open) month.load(); })
-      .catch((e) => { const first = !tile.error; tile.error = e.message || tr("Couldn't refresh"); tile.said = false; tile.failed = { key, at: Date.now() }; if (first) Company.redraw(); })
+      .catch((e) => { const first = !tile.error, msg = e.message || tr("Couldn't refresh"); if (tile.error !== msg) tile.said = false; tile.error = msg; tile.failed = { key, at: Date.now() }; if (first) Company.redraw(); })
       .finally(() => { tile.asking = false; });
   }
 

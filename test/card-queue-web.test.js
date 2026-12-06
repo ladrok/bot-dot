@@ -11,15 +11,24 @@ const { esc } = require('./web-page');
 const source = (f) => fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8');
 const PL = JSON.parse(source('../lib/i18n/pl/web.json'));
 
-function cards(list, { polish = false } = {}) {
+function cards(list, { polish = false, menu = null } = {}) {
+  // The menu of a card opens as the owner opens it: its button's click, then the row is drawn again.
+  const buttons = [];
   const ctx = vm.createContext({
     state: { features: ['project-cards'] }, esc, CSS: { escape: (x) => x },
     tr: (t, v) => String(polish ? PL[t] ?? t : t).replace(/\{(\w+)\}/g, (m, k) => v?.[k] ?? m),
     Company: { redraw() {}, missing: () => [], pieceLabel: (k) => k },
-    chiefFigure: () => '', kitSpark: () => '', kitLevel: (l) => l, $: () => null, $$: () => [], document: {}, window: {}, api: async () => ({}), toast() {},
+    chiefFigure: () => '', kitSpark: () => '', kitLevel: (l) => l, $: (sel) => (sel.startsWith('.pc-row') ? {} : null), $$: (sel) => (sel === '[data-pc-menu]' ? buttons : []), document: {}, window: {}, api: async () => ({}), toast() {},
   });
   vm.runInContext(source('project-cards.js'), ctx);
-  return ctx.window.ProjectCards.html({ phase: 'running', cards: list });
+  const project = { phase: 'running', cards: list };
+  if (menu) {
+    buttons.push({ dataset: { pcMenu: menu } });
+    ctx.window.ProjectCards.html(project);
+    ctx.window.ProjectCards.wire({});
+    buttons[0].onclick({ stopPropagation() {} });
+  }
+  return ctx.window.ProjectCards.html(project);
 }
 const asking = (extra) => ({ id: 'k1', ask: 'Open bugs', title: 'Bugs', state: 'asking', questions: [{ q: 'Which?', choices: ['a'] }], answers: [{ q: 'Which?', a: 'a' }], ...extra });
 const ready = (extra) => ({ id: 'k2', ask: 'Sales', title: 'Sales', state: 'ready', answers: [], body: { show: 'number', value: '7' }, ...extra });
@@ -55,4 +64,11 @@ test('a ready or a failed card in the line says so under its body and its Refres
 
 test('the line is said in the interface language', () => {
   assert.match(cards([asking({ queued: 2 })], { polish: true }), new RegExp(`pc-queued">${PL['Waiting its turn · {n} ahead'].replace('{n}', '2')}<`));
+});
+
+test("the menu's Refresh is off for a card in the line or building, as the button beside it, and on for a card in none", () => {
+  const menuRefresh = (card) => { const html = cards([card], { menu: card.id }); return html.match(/<button[^>]*role="menuitem" data-pc-refresh="[^"]*"[^>]*>/)[0]; };
+  assert.match(menuRefresh(ready({ queued: 2 })), /disabled/);
+  assert.match(menuRefresh(ready({ state: 'building' })), /disabled/);
+  assert.doesNotMatch(menuRefresh(ready()), /disabled/);
 });

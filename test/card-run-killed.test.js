@@ -101,6 +101,18 @@ test('a card run that stopAll ended says who ended it; one that timed out does n
   chief.stopAll('signout', 'claude');
   await assert.rejects(signout, (e) => e.stopped === 'signout');
   const slow = build('A card that takes too long');
-  await assert.rejects(slow, (e) => e.stopped === undefined && /a card failed/.test(e.message));
+  await assert.rejects(slow, (e) => e.stopped === undefined && e.timeout === true && /a card failed/.test(e.message));
   fs.rmSync(path.join(out, 'hold'), { force: true });
+});
+
+test('a run that timed out after writing to stderr is tagged `timeout`, though its stderr is what its message says (#1880)', async () => {
+  fs.writeFileSync(path.join(out, 'hold'), '');
+  fs.writeFileSync(path.join(out, 'stderr-noise'), '');
+  await assert.rejects(build('A card that warns and takes too long'), (e) => e.timeout === true && e.stopped === undefined && /Warning: the connection is slow/.test(e.message) && !/exit code/.test(e.message));
+  fs.rmSync(path.join(out, 'hold'), { force: true });
+  fs.rmSync(path.join(out, 'stderr-noise'), { force: true });
+  // A run that fails by itself is no timeout.
+  fs.writeFileSync(path.join(out, 'fail.txt'), 'API Error: 529 overloaded_error');
+  await assert.rejects(build('A card Claude failed'), (e) => e.timeout === undefined && e.stopped === undefined && /529/.test(e.message));
+  fs.rmSync(path.join(out, 'fail.txt'), { force: true });
 });

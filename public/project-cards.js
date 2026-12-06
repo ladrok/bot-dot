@@ -70,7 +70,7 @@
   function menuHTML(c) {
     return `<div class="pc-menu" role="menu">${sizing() ? sizeHTML(c) : ''}
       <button type="button" role="menuitem" data-pc-change="${esc(c.id)}">${ICON.pen}${tr('Change')}</button>
-      <button type="button" role="menuitem" data-pc-refresh="${esc(c.id)}">${ICON.refresh}${tr('Refresh')}</button>
+      <button type="button" role="menuitem" data-pc-refresh="${esc(c.id)}"${c.state === 'building' || waits(c) ? ' disabled' : ''}>${ICON.refresh}${tr('Refresh')}</button>
       <button type="button" role="menuitem" class="danger" data-pc-remove="${esc(c.id)}">${ICON.trash}${tr('Remove')}</button>
     </div>`;
   }

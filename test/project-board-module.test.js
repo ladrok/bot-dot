@@ -241,7 +241,7 @@ test('a card that failed for a passing reason a fourth time says it with no "soo
     for (let i = 0; i < 3; i++) world.cards.built(pid, id, { error: 'x', transient: true }); // three failures that passed
     world.board.queue(pid, id);
     await waitFor(() => world.pending().length === 1, 'the retry');
-    world.pending()[0].reject(runError(what));
+    world.pending()[0].reject(runError(what, what === 'exit code 143' ? { timeout: true } : {}));
     const k = await waitFor(() => { const x = world.cards.get(pid, id); return x.state === 'failed' && x.tries === 4 && x; }, 'the fourth failure');
     assert.equal(k.error, line);
     assert.equal(k.transient, true);
@@ -250,8 +250,9 @@ test('a card that failed for a passing reason a fourth time says it with no "soo
 
 const CLASSES = [
   // [what the run threw, the card's line, whether it is tried again soon]
-  ['exit code 143', 'Took too long; trying again soon', true],
-  ['exit code null', 'Took too long; trying again soon', true],
+  ['exit code 143', 'Took too long; trying again soon', true, { timeout: true }],
+  ['Warning: the connection is slow', 'Took too long; trying again soon', true, { timeout: true }], // its stderr comes first in the text
+  ['exit code 143', 'The build did not finish', false], // no timer, no signal and nobody's stop: not known to be one that passes
   ['no answer', 'Claude gave no answer; trying again soon', true],
   ['Failed to authenticate. API Error: 401 {"type":"error","error":{"type":"authentication_error"}}', "Claude isn't signed in", true],
   ['Not logged in · Please run /login', "Claude isn't signed in", true],
@@ -262,9 +263,9 @@ const CLASSES = [
   ['Reached max turns (30)', 'Took more steps than allowed', false],
   ['TypeError: cannot read properties of undefined (reading \'x\') at /srv/botdot/lib/x.js:12:3', 'The build did not finish', false],
 ];
-for (const [what, line, transient] of CLASSES) {
+for (const [what, line, transient, extra] of CLASSES) {
   test(`a run that threw "${what.slice(0, 40)}" fails its card as "${line}"${transient ? ', tried again soon' : ', not tried again soon'}`, async () => {
-    const { card } = await failsWith(runError(what));
+    const { card } = await failsWith(runError(what, extra));
     assert.equal(card.error, line);
     assert.equal(card.transient, transient ? true : undefined);
     assert.equal(card.tries, transient ? 1 : undefined);
@@ -288,7 +289,7 @@ test('a build that took past its deadline fails its card as too long, tried agai
 });
 
 test('A run the owner had ended (stopAll) is not transient: the card says Stopped and waits for the daily rule, not 15 minutes', async () => {
-  const { pid, id, card } = await failsWith(runError('exit code 143', { stopped: 'owner' }));
+  const { pid, id, card } = await failsWith(runError('exit code 143', { stopped: 'owner', timeout: true }));
   assert.equal(card.error, 'Stopped');
   assert.equal(card.transient, undefined);
   assert.equal(card.tries, undefined);
@@ -302,7 +303,7 @@ test('A run the owner had ended (stopAll) is not transient: the card says Stoppe
 });
 
 test('a run that Claude being signed out stopped is transient: signed out is not the owner asking for a stop', async () => {
-  const { card } = await failsWith(runError('exit code 143', { stopped: 'signout' }));
+  const { card } = await failsWith(runError('exit code 143', { stopped: 'signout', timeout: true }));
   assert.equal(card.error, "Claude isn't signed in");
   assert.equal(card.transient, true);
 });
@@ -501,4 +502,17 @@ test('every project that still has a card in the line is told when the line move
   world.calls[3].resolve(shown('A3'));
   await waitFor(() => !world.board.building(), 'the line to end');
   assert.equal(world.notified.includes(b), false, 'no card of B is in the line: nothing to tell it');
+});
+
+test("the owner's Refresh of a card that already waits in the line keeps its count of failures that passed", async () => {
+  const { a, ids } = await lineUp();
+  world.cards.building(a, ids.a2);
+  world.cards.built(a, ids.a2, { error: 'x', transient: true });
+  world.cards.built(a, ids.a2, { error: 'x', transient: true });
+  assert.equal(world.cards.get(a, ids.a2).tries, 2);
+  world.board.refresh(a, ids.a2); // A2 is in the line behind A1's build: nothing to start again
+  assert.equal(world.cards.get(a, ids.a2).tries, 2, 'the count stays');
+  assert.equal(world.cards.get(a, ids.a2).transient, true);
+  world.board.refresh(a, ids.a1); // the card that is being built
+  assert.equal(world.cards.get(a, ids.a1).state, 'building');
 });

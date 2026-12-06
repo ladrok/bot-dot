@@ -688,5 +688,8 @@
   "No date": "Sem data",
   "Stop repeating": "Parar de repetir",
   "{bot} starts on it today": "{bot} começa hoje",
-  "{bot} starts on it on that day": "{bot} começa nesse dia"
+  "{bot} starts on it on that day": "{bot} começa nesse dia",
+  "Starts next": "Começa em seguida",
+  "Waiting its turn · {n} ahead": "Aguardando a vez · {n} na frente",
+  "Thinking of questions…": "Pensando nas perguntas…"
 }

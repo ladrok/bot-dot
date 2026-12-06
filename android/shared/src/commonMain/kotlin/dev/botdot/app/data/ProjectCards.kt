@@ -28,6 +28,11 @@ data class ProjectCard(
     /** A failed card's host of the owner's own that no login of the project reaches (#804, [ProjectLogins]). */
     val needsLogin: String? = null,
     val changing: Boolean = false,
+    /**
+     * How many builds are before it in the line, the one under way counting one (0 starts next): only a card that waits
+     * for its run has it (`card-queue`, #1880). Cards are built one at a time, across every project.
+     */
+    val queued: Int? = null,
     /** Its text drawn this many times its normal size ([ProjectCards.TEXT_SIZES], card-text-size). */
     val textSize: Double = 1.0,
 ) {
@@ -35,6 +40,8 @@ data class ProjectCard(
     val asking: Boolean get() = state == "asking"
     val building: Boolean get() = state == "building"
     val failed: Boolean get() = state == "failed"
+    /** In the line of builds: it waits its turn, and cannot be refreshed again meanwhile. */
+    val waiting: Boolean get() = queued != null
     /** The question that waits for its answer: null while the Chief is asked or once all are answered. */
     val next: CardQuestion? get() = questions?.getOrNull(answers.size)
 }
@@ -163,6 +170,9 @@ object ProjectCards {
 
     /** How far the building card's bar is, 0 to 1: a step at a time, never full before it is built. */
     fun progress(steps: Int): Float = minOf(92, 12 + steps * 14) / 100f
+
+    /** What a card in the line of builds says (#1880): "Starts next", or how many are ahead. Null in no line. */
+    fun queueLine(k: ProjectCard): String? = k.queued?.let { if (it <= 0) tr("Starts next") else tr("Waiting its turn · {n} ahead", "n" to it) }
 
     /** The questions' dashes: one per question once there are two or more, done, now or to come. */
     fun dashes(k: ProjectCard): List<String> {

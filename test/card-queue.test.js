@@ -59,6 +59,9 @@ beforeEach(async () => {
   await new Promise((r) => setTimeout(r, 30));
   calls = []; stopped = 0; killed = 0; stopEnds = true;
   questions = { title: 'Card', questions: [] };
+  // The board is shared by every test: the project of the test before is put away, or its cards that failed (a first build
+  // that failed is read again, and a failure that passes sooner, #1880) are built by this test's sweep.
+  if (pid) co.store.of(pid).patch({ archived: true });
   pid = co.store.start({ start: `project${++project}.app` }).id;
 });
 const card = (cid) => co.board.cards.get(pid, cid);

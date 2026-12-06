@@ -630,5 +630,18 @@
   "The build took too long.": "Het bouwen van de kaart duurde te lang.",
   "{name} asked for this after reading outside content. Build it?": "{name} vroeg hierom na het lezen van inhoud van buitenaf. Bouwen?",
   "Build it": "Bouwen",
-  "Build the card with its one answer, or Close to drop it.": "Bouw de kaart met het ene antwoord, of sluit hem om hem te laten vallen."
+  "Build the card with its one answer, or Close to drop it.": "Bouw de kaart met het ene antwoord, of sluit hem om hem te laten vallen.",
+  "Took too long; trying again soon": "Duurde te lang; er volgt snel een nieuwe poging",
+  "Claude gave no answer; trying again soon": "Claude gaf geen antwoord; er volgt snel een nieuwe poging",
+  "Claude isn't signed in": "Claude is niet ingelogd",
+  "Couldn't reach Claude; trying again soon": "Claude was niet bereikbaar; er volgt snel een nieuwe poging",
+  "Claude was busy; trying again soon": "Claude was druk bezig; er volgt snel een nieuwe poging",
+  "Claude's usage limit was reached": "De gebruikslimiet van Claude is bereikt",
+  "Took more steps than allowed": "Had meer stappen nodig dan toegestaan",
+  "Stopped": "Gestopt",
+  "The build did not finish": "Het bouwen is niet afgerond",
+  "Took too long": "Duurde te lang",
+  "Claude gave no answer": "Claude gaf geen antwoord",
+  "Couldn't reach Claude": "Claude was niet bereikbaar",
+  "Claude was busy": "Claude was druk bezig"
 }

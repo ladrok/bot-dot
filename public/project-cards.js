@@ -72,14 +72,17 @@
   function menuHTML(c) {
     return `<div class="pc-menu" role="menu">${sizing() ? sizeHTML(c) : ''}
       <button type="button" role="menuitem" data-pc-change="${esc(c.id)}">${ICON.pen}${tr('Change')}</button>
-      <button type="button" role="menuitem" data-pc-refresh="${esc(c.id)}">${ICON.refresh}${tr('Refresh')}</button>
+      <button type="button" role="menuitem" data-pc-refresh="${esc(c.id)}"${c.state === 'building' || waits(c) ? ' disabled' : ''}>${ICON.refresh}${tr('Refresh')}</button>
       <button type="button" role="menuitem" class="danger" data-pc-remove="${esc(c.id)}">${ICON.trash}${tr('Remove')}</button>
     </div>`;
   }
+  // A card in the line of builds, one at a time (#1880, `queued`: how many builds are before it, 0 starts next): it says so.
+  const waits = (c) => Number.isInteger(c.queued);
+  const queuedHTML = (c) => `<div class="pc-queued">${c.queued <= 0 ? tr('Starts next') : tr('Waiting its turn · {n} ahead', { n: c.queued })}</div>`;
   function cardHTML(c) {
     const busy = c.state === 'building';
     const head = `<div class="pc-head"><span class="pc-title">${esc(c.title || c.ask)}</span>
-      <button type="button" class="icon-btn pc-icon${busy ? ' spin' : ''}" data-pc-refresh="${esc(c.id)}" aria-label="${tr('Refresh')}" title="${tr('Refresh')}"${busy ? ' disabled' : ''}>${ICON.refresh}</button>
+      <button type="button" class="icon-btn pc-icon${busy ? ' spin' : ''}" data-pc-refresh="${esc(c.id)}" aria-label="${tr('Refresh')}" title="${tr('Refresh')}"${busy || waits(c) ? ' disabled' : ''}>${ICON.refresh}</button>
       <button type="button" class="icon-btn pc-icon" data-pc-menu="${esc(c.id)}" aria-label="${tr('More')}" aria-expanded="${menu === c.id}">${ICON.more}</button>
       ${menu === c.id ? menuHTML(c) : ''}</div>`;
     if (busy && !c.body) {
@@ -94,7 +97,7 @@
     const said = login ? tr('No login for {host}', { host: c.needsLogin }) : c.error || tr('Could not build it');
     const failed = c.state === 'failed' ? `<div class="pc-failed${c.body ? ' quiet' : ''}" title="${esc(said)}">${esc(said)}</div>${login ? `<button type="button" class="btn sm pc-login" data-pc-login>${tr('Add login')}</button>` : ''}` : '';
     const size = sizeOf(c) !== 1 ? ` style="--pc-text:${sizeOf(c)}"` : '';
-    return `<div class="pc-card${wide(c)}${fresh.has(c.id) ? ' fresh' : ''}${c.state === 'failed' ? ' failed' : ''}" data-pc-card="${esc(c.id)}"${size}>${head}${c.body ? bodyHTML(c.body) : ''}${failed}</div>`;
+    return `<div class="pc-card${wide(c)}${fresh.has(c.id) ? ' fresh' : ''}${c.state === 'failed' ? ' failed' : ''}" data-pc-card="${esc(c.id)}"${size}>${head}${c.body ? bodyHTML(c.body) : ''}${failed}${waits(c) ? queuedHTML(c) : ''}</div>`;
   }
 
   // A removed card's place for a few seconds: "Removed · Undo". It keeps the card's id, so on an arranged board it stands in the card's tile.
@@ -113,7 +116,8 @@
     const dashes = qs.length > 1 ? `<span class="pc-dashes">${qs.map((_, i) => `<i class="${i < c.answers.length ? 'done' : i === c.answers.length ? 'now' : ''}"></i>`).join('')}</span>` : '';
     // The ask stands in the head until the Chief names the card: not twice.
     const said = [...(c.title && c.title !== c.ask ? [`<span class="pc-said"><span class="co-chip on">${esc(c.ask)}</span></span>`] : []), ...c.answers.map((a) => `<span class="pc-said">${esc(a.q)}<span class="co-chip on">${esc(a.a)}</span></span>`)].join('');
-    const now = !q ? `<div class="pc-wait"><i></i><i></i><i></i></div>`
+    // Every question answered: the card waits for its build (`queued`), or the Chief still thinks of its questions.
+    const now = !q ? (c.questions && waits(c) ? queuedHTML(c) : `<div class="pc-wait" role="img" aria-label="${tr('Thinking of questions…')}"><i></i><i></i><i></i></div>`)
       : `<div class="pc-q">${esc(q.q)}</div>
         <div class="pc-choices">${q.choices.map((x) => `<button type="button" class="co-chip" data-pc-pick="${esc(x)}">${esc(x)}</button>`).join('')}</div>
         <form class="pc-other" data-pc-other="${esc(c.id)}"><input name="other" autocomplete="off" maxlength="120" placeholder="${tr('Other')}" aria-label="${tr('Other')}" /><button type="submit" class="pc-go" aria-label="${tr('Send')}">${ICON.go}</button></form>`;

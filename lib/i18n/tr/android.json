@@ -630,5 +630,8 @@
   "No date": "Tarih yok",
   "Stop repeating": "Tekrarı durdur",
   "{bot} starts on it today": "{bot} bugün başlıyor",
-  "{bot} starts on it on that day": "{bot} o gün başlıyor"
+  "{bot} starts on it on that day": "{bot} o gün başlıyor",
+  "Starts next": "Sıradaki bu",
+  "Waiting its turn · {n} ahead": "Sırasını bekliyor · önünde {n} var",
+  "Thinking of questions…": "Sorular düşünülüyor…"
 }

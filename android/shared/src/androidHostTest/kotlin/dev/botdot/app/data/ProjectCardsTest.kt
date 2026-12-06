@@ -194,4 +194,19 @@ class ProjectCardsTest {
         assertEquals(emptySet<String>(), ProjectCards.justBuilt(listOf(ready, other), listOf(ready, other)))
         assertEquals(emptySet<String>(), ProjectCards.justBuilt(listOf(building), listOf(building.copy(state = "failed"))))
     }
+
+    @Test fun aCardInTheLineOfBuildsSaysWhereItStands() {
+        val line = CompanySetup.of("""{"id":"c1","name":"Botdot","phase":"running","cards":[
+            {"id":"a","ask":"A","state":"asking","answers":[{"q":"Q","a":"x"}],"questions":[{"q":"Q","choices":[]}],"queued":0},
+            {"id":"b","ask":"B","state":"ready","answers":[],"queued":3,"body":{"show":"number","value":"1"}},
+            {"id":"c","ask":"C","state":"failed","answers":[],"error":"Stopped"},
+            {"id":"d","ask":"D","state":"asking","answers":[]}]}""").cards
+        assertEquals(0, line[0].queued)
+        assertEquals("Starts next", ProjectCards.queueLine(line[0]))
+        assertEquals("Waiting its turn \u00b7 3 ahead", ProjectCards.queueLine(line[1]))
+        assertNull(line[2].queued)
+        assertNull("an older botdot sends no place: no line", ProjectCards.queueLine(line[2]))
+        assertNull("the Chief still thinks of its questions: the dots", ProjectCards.queueLine(line[3]))
+        assertTrue(line[0].waiting && line[1].waiting && !line[2].waiting)
+    }
 }

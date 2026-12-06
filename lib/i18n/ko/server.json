@@ -628,5 +628,18 @@
   "The build took too long.": "카드를 만드는 데 시간이 너무 오래 걸렸어요.",
   "{name} asked for this after reading outside content. Build it?": "{name}이(가) 외부 내용을 읽은 뒤 요청했어요. 만들까요?",
   "Build it": "만들기",
-  "Build the card with its one answer, or Close to drop it.": "하나뿐인 답으로 카드를 만들거나, 닫아서 버리세요."
+  "Build the card with its one answer, or Close to drop it.": "하나뿐인 답으로 카드를 만들거나, 닫아서 버리세요.",
+  "Took too long; trying again soon": "시간이 너무 오래 걸렸어요. 곧 다시 시도해요",
+  "Claude gave no answer; trying again soon": "Claude가 답하지 않았어요. 곧 다시 시도해요",
+  "Claude isn't signed in": "Claude에 로그인하지 않았어요",
+  "Couldn't reach Claude; trying again soon": "Claude에 연결하지 못했어요. 곧 다시 시도해요",
+  "Claude was busy; trying again soon": "Claude가 바빴어요. 곧 다시 시도해요",
+  "Claude's usage limit was reached": "Claude 사용 한도에 도달했어요",
+  "Took more steps than allowed": "허용된 것보다 많은 단계가 필요했어요",
+  "Stopped": "중지됨",
+  "The build did not finish": "만들기를 끝내지 못했어요",
+  "Took too long": "시간이 너무 오래 걸렸어요",
+  "Claude gave no answer": "Claude가 답하지 않았어요",
+  "Couldn't reach Claude": "Claude에 연결하지 못했어요",
+  "Claude was busy": "Claude가 바빴어요"
 }

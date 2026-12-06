@@ -652,5 +652,8 @@
   "No date": "날짜 없음",
   "Stop repeating": "반복 중지",
   "{bot} starts on it today": "{bot}의 작업이 오늘 시작돼요",
-  "{bot} starts on it on that day": "{bot}의 작업이 그날 시작돼요"
+  "{bot} starts on it on that day": "{bot}의 작업이 그날 시작돼요",
+  "Starts next": "다음으로 시작해요",
+  "Waiting its turn · {n} ahead": "차례를 기다리는 중 · 앞에 {n}개",
+  "Thinking of questions…": "질문을 생각하는 중…"
 }

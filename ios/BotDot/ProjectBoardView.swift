@@ -205,8 +205,11 @@ struct QuestionsCard: View {
                         .disabled(sent || other.trimmingCharacters(in: .whitespaces).isEmpty)
                         .accessibilityLabel(tr("Send"))
                 }
+            } else if card.questions != nil, let line = ProjectCards.shared.queueLine(k: card) {
+                // Every question answered: the card waits its turn in the line of builds (#1880).
+                Text(line).font(.subheadline).foregroundStyle(.secondary)
             } else {
-                ProgressView().frame(maxWidth: .infinity)
+                ProgressView().frame(maxWidth: .infinity).accessibilityLabel(tr("Thinking of questions…"))
             }
         }
         .cardBox()
@@ -287,7 +290,7 @@ struct BoardCard: View {
                 Spacer(minLength: 0)
                 // The pencil points the project's chat at this card (ADR 276); a card still being built has no title of its own yet.
                 CardPencil(id: "card:\(card.id)", label: card.name)
-                Button { if !card.building { onRefresh() } } label: {
+                Button { if !card.building && !card.waiting { onRefresh() } } label: {
                     Image(systemName: "arrow.clockwise")
                         .rotationEffect(.degrees(spinning ? 360 : 0))
                         .animation(spinning ? .linear(duration: 1).repeatForever(autoreverses: false) : .default, value: spinning)
@@ -299,7 +302,7 @@ struct BoardCard: View {
                 Menu {
                     if onSize != nil { sizeRow }
                     Button(tr("Change"), action: onChange)
-                    Button(tr("Refresh"), action: onRefresh).disabled(card.building)
+                    Button(tr("Refresh"), action: onRefresh).disabled(card.building || card.waiting)
                     Button(tr("Remove"), role: .destructive, action: onRemove)
                 } label: { Image(systemName: "ellipsis").frame(width: 28, height: 28) }
                 .accessibilityLabel(tr("More"))
@@ -309,6 +312,8 @@ struct BoardCard: View {
             } else {
                 if let content = card.body { CardBodyView(content: content, scale: scale, canvas: canvas) }
                 if card.failed { failure }
+                // In the line of builds, one at a time (#1880): where it stands; its Refresh waits, as while it builds.
+                if let line = ProjectCards.shared.queueLine(k: card) { Text(line).cardFont(.caption, scale: scale).foregroundStyle(.secondary) }
             }
         }
         .cardBox(outline: fresh ? .green : nil)

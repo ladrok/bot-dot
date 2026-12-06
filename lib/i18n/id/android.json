@@ -652,5 +652,8 @@
   "No date": "Tanpa tanggal",
   "Stop repeating": "Berhenti mengulang",
   "{bot} starts on it today": "{bot} mulai mengerjakannya hari ini",
-  "{bot} starts on it on that day": "{bot} mulai mengerjakannya pada hari itu"
+  "{bot} starts on it on that day": "{bot} mulai mengerjakannya pada hari itu",
+  "Starts next": "Dimulai berikutnya",
+  "Waiting its turn · {n} ahead": "Menunggu giliran · {n} di depan",
+  "Thinking of questions…": "Memikirkan pertanyaan…"
 }

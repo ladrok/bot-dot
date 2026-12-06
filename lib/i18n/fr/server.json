@@ -632,5 +632,18 @@
   "The build took too long.": "La création de la carte a pris trop de temps.",
   "{name} asked for this after reading outside content. Build it?": "{name} l’a demandée après avoir lu du contenu extérieur. La créer ?",
   "Build it": "Créer",
-  "Build the card with its one answer, or Close to drop it.": "Créez la carte avec son unique réponse, ou fermez-la pour l’abandonner."
+  "Build the card with its one answer, or Close to drop it.": "Créez la carte avec son unique réponse, ou fermez-la pour l’abandonner.",
+  "Took too long; trying again soon": "Trop long ; nouvel essai bientôt",
+  "Claude gave no answer; trying again soon": "Claude n'a pas répondu ; nouvel essai bientôt",
+  "Claude isn't signed in": "Claude n'est pas connecté",
+  "Couldn't reach Claude; trying again soon": "Claude est injoignable ; nouvel essai bientôt",
+  "Claude was busy; trying again soon": "Claude était occupé ; nouvel essai bientôt",
+  "Claude's usage limit was reached": "La limite d'utilisation de Claude est atteinte",
+  "Took more steps than allowed": "A demandé plus d'étapes que permis",
+  "Stopped": "Arrêté",
+  "The build did not finish": "La création n'a pas abouti",
+  "Took too long": "Trop long",
+  "Claude gave no answer": "Claude n'a pas répondu",
+  "Couldn't reach Claude": "Claude est injoignable",
+  "Claude was busy": "Claude était occupé"
 }

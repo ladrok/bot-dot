@@ -1557,5 +1557,8 @@
   "No date": "Bez daty",
   "Stop repeating": "Przestań powtarzać",
   "{bot} starts on it today": "{bot} zaczyna dzisiaj",
-  "{bot} starts on it on that day": "{bot} zaczyna tego dnia"
+  "{bot} starts on it on that day": "{bot} zaczyna tego dnia",
+  "Starts next": "Rusza jako następna",
+  "Waiting its turn · {n} ahead": "Czeka na swoją kolej · przed nią: {n}",
+  "Thinking of questions…": "Wymyślanie pytań…"
 }

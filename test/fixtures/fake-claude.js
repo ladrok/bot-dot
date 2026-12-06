@@ -440,6 +440,8 @@ const released = () => !(fs.existsSync(path.join(OUT, 'hold')) || (who && fs.exi
 process.stdin.on('data', (c) => { rec.stdin += c; });
 process.stdin.on('end', () => {
   save();
+  // While $FAKE_OUT/stderr-noise exists a run writes a line to stderr first, as Claude Code may before it is ended.
+  if (fs.existsSync(path.join(OUT, 'stderr-noise'))) process.stderr.write('Warning: the connection is slow\n');
   // Optional tool events, emitted before a held reply finishes.
   const eventsFile = path.join(OUT, 'events.json');
   if (fs.existsSync(eventsFile)) {

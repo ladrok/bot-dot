@@ -2680,6 +2680,8 @@ button.pg-row { width: 100%; background: none; font: inherit; text-align: left; 
 /* The row of cards shows a list's first items; on an arranged board a card shows as many as it holds (ProjectCards.fit). */
 .pc-row .pc-more { display: none; }
 .pc-failed { color: var(--err); font-size: var(--fs-14); }
+.pc-queued { color: var(--faint); font-size: var(--fs-14); }
+.pc-card .pc-queued { font-size: calc(var(--fs-14) * var(--pc-text)); }
 .pc-failed.quiet { color: var(--faint); font-size: var(--fs-12); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pc-big b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* A card's text at the size picked on its menu (card-text-size): each piece's own size times --pc-text. */

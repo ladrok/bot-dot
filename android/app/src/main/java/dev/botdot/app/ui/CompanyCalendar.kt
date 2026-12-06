@@ -103,9 +103,12 @@ private fun WhoHead(x: CalendarItem, bots: List<Bot>) {
 @Composable
 private fun ItemRow(x: CalendarItem, bots: List<Bot>, whenText: String, onEdit: (() -> Unit)? = null, onDelete: (() -> Unit)? = null, picked: Boolean = false) {
     val p = LocalPaper.current
+    // A to-do that is past its day stands on today too, in words and in the warning tone: "Late since 2 Dec" (ADR 116, #1890).
+    val late = ProjectCalendar.lateWords(x) { dateLabel(it) }
     Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).clip(Radius.small).background(if (picked) p.sunk else p.panel.copy(alpha = 0f))
         .then(if (onEdit != null) Modifier.clickable(onClickLabel = x.title, onClick = onEdit) else Modifier), verticalAlignment = Alignment.CenterVertically) {
-        Text(whenText, color = p.faint, fontSize = Type.s12, fontFamily = GeistMono, maxLines = 1, modifier = Modifier.width(72.dp))
+        if (late != null) Text(late, color = p.warnText, fontSize = Type.s12, fontFamily = GeistMono, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(88.dp))
+        else Text(whenText, color = p.faint, fontSize = Type.s12, fontFamily = GeistMono, maxLines = 1, modifier = Modifier.width(72.dp))
         WhoHead(x, bots)
         Text(titleOf(x), color = if (x.done) p.faint else p.text, fontSize = Type.s14, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = Space.s12))
         if (ProjectCalendar.repeats(x)) Icon(Icons.Filled.Repeat, null, tint = p.faint, modifier = Modifier.size(16.dp))

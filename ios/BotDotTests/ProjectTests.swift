@@ -112,7 +112,7 @@ final class ProjectTests: XCTestCase {
 
     /// A project's Overview: its words and where an entry opens come from the shared layer.
     func testTheOverviewSaysEachEntryAndWhereItOpens() {
-        let e = OverviewEntry(id: "w1", botId: "b1", chatId: nil, groupId: nil, name: "Coder", state: "failed", text: "", at: "", index: nil, cardId: nil, choices: [])
+        let e = OverviewEntry(id: "w1", botId: "b1", chatId: nil, groupId: nil, name: "Coder", state: "failed", text: "", at: "", index: nil, cardId: nil, choices: [], kind: nil, note: nil)
         XCTAssertEqual(Overviews.shared.text(e: e), "Failed")
         XCTAssertEqual(Overviews.shared.meta(e: e), "Failed")
         XCTAssertNotNil(Overviews.shared.open(destination: "bot/b1"))
@@ -121,7 +121,7 @@ final class ProjectTests: XCTestCase {
 
     /// A board card's question in Needs you (card-asks-in-needs, #1885): its row is the Chief's, opens no chat, and draws with its choices.
     func testACardsQuestionIsARowWithChoicesThatOpensNoChat() {
-        let row = OverviewEntry(id: "card:k1", botId: nil, chatId: nil, groupId: nil, name: "Open PRs", state: "asks", text: "Which repository?", at: "", index: nil, cardId: "k1", choices: ["acme/api", "acme/web"])
+        let row = OverviewEntry(id: "card:k1", botId: nil, chatId: nil, groupId: nil, name: "Open PRs", state: "asks", text: "Which repository?", at: "", index: nil, cardId: "k1", choices: ["acme/api", "acme/web"], kind: nil, note: nil)
         XCTAssertEqual(row.choices, ["acme/api", "acme/web"])
         XCTAssertNil(Overviews.shared.open(destination: nil), "a tap on the row opens no chat")
         let rows = OverviewRows(items: [row], empty: nil, onOpen: { _ in }, onAnswer: { _, _ in true })
@@ -132,7 +132,7 @@ final class ProjectTests: XCTestCase {
     func testTheOverviewIsTheBoardsTilesOnABotdotWithOverviewBoard() {
         XCTAssertTrue(Overviews.shared.page(features: ["project-overview"]))
         XCTAssertFalse(Overviews.shared.page(features: ["project-overview", "overview-board"]))
-        let work = OverviewEntry(id: "w1", botId: "b1", chatId: nil, groupId: nil, name: "Coder", state: "working", text: "Writing **the page**", at: "", index: nil, cardId: nil, choices: [])
+        let work = OverviewEntry(id: "w1", botId: "b1", chatId: nil, groupId: nil, name: "Coder", state: "working", text: "Writing **the page**", at: "", index: nil, cardId: nil, choices: [], kind: nil, note: nil)
         let d = ProjectOverview(projectId: "p1", at: "2026-11-15T09:00:00Z", work: [work], blockers: [], replies: [])
         let s = OverviewState(snapshot: d, files: nil, error: nil, filesError: nil)
         for k in ["work", "blockers", "replies"] {

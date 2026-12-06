@@ -48,7 +48,9 @@
     if (x.day === CAL.addDays(now, 1)) return tr('Tomorrow');
     return short(x.day, { weekday: 'short', day: 'numeric' });
   }
-  const rowHTML = (x, when) => `<div class="cf-cal-row${x.done ? ' done' : ''}"><span class="cf-cal-when">${esc(when)}</span>${whoOf(x)}<span class="cf-row-text">${esc(titleOf(x))}</span>${x.repeat || (x.runs || 0) > 1 ? REPEAT : ''}</div>`;
+  // A late to-do carried over to today (#1890): its own day's copy is as it was; this one says how long it has been waiting, in the late tone.
+  const lateWhen = (x) => tr('Late since {day}', { day: short(CAL.since(x), { day: 'numeric', month: 'short' }) });
+  const rowHTML = (x, when) => `<div class="cf-cal-row${x.done ? ' done' : ''}${CAL.isLate(x) ? ' late' : ''}"><span class="cf-cal-when">${esc(CAL.isLate(x) ? lateWhen(x) : when)}</span>${whoOf(x)}<span class="cf-row-text">${esc(titleOf(x))}</span>${x.repeat || (x.runs || 0) > 1 ? REPEAT : ''}</div>`;
 
   function tileHTML(c) {
     refresh(c);
@@ -102,7 +104,7 @@
     const heads = CAL.week(now).map((d) => `<span class="cf-month-wd">${esc(short(d, { weekday: 'short' }))}</span>`).join('');
     const cells = CAL.month(month.ym).map(({ day, out }) => {
       const on = days.get(day) || [];
-      const chips = on.slice(0, CAL.IN_DAY).map((x) => `<span class="cf-month-chip" style="--c:${esc(colorOfItem(x))}">${x.time ? `${esc(x.time)} ` : ''}${esc(titleOf(x))}</span>`).join('');
+      const chips = on.slice(0, CAL.IN_DAY).map((x) => `<span class="cf-month-chip${CAL.isLate(x) ? ' late' : ''}" style="--c:${esc(colorOfItem(x))}">${x.time ? `${esc(x.time)} ` : ''}${esc(titleOf(x))}</span>`).join('');
       const more = on.length > CAL.IN_DAY ? `<span class="cf-month-more">+${on.length - CAL.IN_DAY}</span>` : '';
       return `<button type="button" class="cf-month-cell${out ? ' out' : ''}${day === now ? ' today' : ''}${day === month.day ? ' sel' : ''}" data-cf-month-day="${day}"><b>${Number(day.slice(8))}</b>${chips}${more}${on.length ? `<i style="--c:${esc(colorOfItem(on[0]))}"></i>` : ''}</button>`;
     }).join('');

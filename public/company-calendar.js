@@ -1,7 +1,8 @@
 // The project's calendar (#695, ADR 116): the rules of the floor's Calendar tile and its month. This file draws nothing
 // (company-calendar-view.js does):
 //   - the week: Monday to Sunday of today's week, the days with something on them marked.
-//   - next: what is still to come from today, the earliest first, done to-dos and past check-ins left out.
+//   - next: what is still to come from today, the earliest first, done to-dos and past check-ins left out; the open to-dos that are
+//     late come first (#1890: the server puts a late copy of each on today, `late: true`, `due` its own day).
 //   - the month: whole weeks from the Monday on or before its 1st to the Sunday on or after its last day.
 // Days are "YYYY-MM-DD" strings; the server sends each item on its day (docs/api.md, The calendar).
 // A plain <script>, as window.CompanyCalendar; the tests load it with require.
@@ -44,14 +45,24 @@ function byDay(items) {
   return out;
 }
 
-// What is still to come from `now` (a day): open items only, today's first.
-const next = (items, now, n = NEXT) => (Array.isArray(items) ? items : []).filter((x) => x.day >= now && !x.done).slice(0, n);
+// A late copy of an open to-do (#1890): the server puts it on its today, `late: true`, with `due` its own day. Its own day keeps the
+// item as it was, so a day lists an id once, and it is the copy on today that is late.
+const isLate = (x) => x.late === true;
+// The day it was due, for "since {day}"; null for an item that is not a late copy.
+const since = (x) => (isLate(x) && x.due ? x.due : null);
+
+// What is still to come from `now` (a day): open items only, the late ones at the top (kept whatever day the server counted as
+// today: its clock may differ from this device's), then today's first.
+function next(items, now, n = NEXT) {
+  const open = (Array.isArray(items) ? items : []).filter((x) => !x.done && (isLate(x) || x.day >= now));
+  return [...open.filter(isLate), ...open.filter((x) => !isLate(x))].slice(0, n);
+}
 
 // Whether an item is the owner's to change on the calendar: only events are; a to-do, a check-in and a job have their
 // own places.
 const editable = (x) => x.kind === 'event';
 
-const api = { NEXT, IN_DAY, addDays, today, monday, week, month, shift, byDay, next, editable };
+const api = { NEXT, IN_DAY, addDays, today, monday, week, month, shift, byDay, next, editable, isLate, since };
 if (typeof module === 'object' && module.exports) module.exports = api;
 else root.CompanyCalendar = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

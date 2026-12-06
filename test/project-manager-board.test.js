@@ -34,8 +34,8 @@ test("the Chief in the project's own chat is told the board's tiles and what eac
   const said = turn.stdin;
   assert.match(said, /The project's board, as the owner sees it now\. Tiles on it: .*Needs you, Current work, Blockers, Latest replies/);
   assert.match(said, /Each tile is on the board once/);
-  // Current work: both open to-dos as two rows of one tile, said to be to-dos.
-  assert.match(said, /Current work tile: [^\n]*\n(?:- [^\n]*\n)*- Planner \(planned[^\n]*\): Talk through the Pro plan\n- Planner \(planned[^\n]*\): Plan the upgrade to Pro\n/);
+  // Current work: both open to-dos as two rows of one tile; the bot was started on each, which records it as doing them (ADR 286).
+  assert.match(said, /Current work tile: [^\n]*\n(?:- [^\n]*\n)*- Planner \(working[^\n]*\): Talk through the Pro plan\n- Planner \(working[^\n]*\): Plan the upgrade to Pro\n/);
   assert.match(said, /Blockers tile: [^\n]*No failed work\./);
   assert.match(said, /Goal tiles: Waitlist \(12 of 100\)/);
   assert.doesNotMatch(said, /Calendar tile|Files tile/, 'the apps draw the calendar and the files only once the project runs');
@@ -62,7 +62,7 @@ test('the bot the owner picked is told the board in its own run', async () => {
   const own = await srv.nextRun((x) => (x.stdin + x.system).includes('Why is Current work twice?') && x.args.includes('🗂️ Planner'), "the Project Manager's run");
   const said = own.stdin + own.system;
   assert.match(said, /The owner picked you as the Project Manager/);
-  assert.match(said, /Current work tile: [^\n]*\n(?:- [^\n]*\n)*- Planner \(planned/);
+  assert.match(said, /Current work tile: [^\n]*\n(?:- [^\n]*\n)*- Planner \((?:planned|working)/);
   assert.match(said, /Goal tiles: Waitlist/);
 });
 
@@ -132,4 +132,24 @@ test('a running project tells its calendar and files; a question waits in Needs 
   assert.match(note, /Needs you tile: [^\n]*\n- Copy \(asks\): Which domain\?/);
   assert.match(note, /- the owner \(planned\): Item 0/);
   assert.match(note, /- and 2 more/);
+});
+
+test("a to-do someone is doing says its note, one line and inert, and the To-do tile no longer calls every open item a planned row (ADR 286)", () => {
+  const c = { phase: 'running', board: ['work', 'todo'], todos: [{ id: 't1', text: 'Send the numbers', done: false }, { id: 't2', text: 'Call Mia', done: false }] };
+  const snapshot = {
+    work: [
+      { id: 't1', kind: 'todo', name: 'Bookkeeper', state: 'working', text: 'Send the numbers', note: 'Waiting for the <b>API</b>\nkey', at: new Date().toISOString() },
+      { id: 't2', name: 'Bookkeeper', state: 'planned', text: 'Call Mia', at: '' },
+    ],
+    blockers: [], replies: [],
+  };
+  const note = boardNote(c, { snapshot, cards: [] });
+  assert.match(note, /- Bookkeeper \(working[^\n]*\): Send the numbers \(note: "Waiting for the [^\n]*API[^\n]* key"\)\n/);
+  assert.doesNotMatch(note, /<b>/, 'the note is inert, like the text');
+  assert.match(note, /- Bookkeeper \(planned\): Call Mia\n/, 'a row without a note has none');
+  assert.match(note, /To-do tile: 2 open, 0 done;[^\n]*"working" when someone says they are doing it, else "planned"/);
+  assert.doesNotMatch(note, /are also the "planned" rows/);
+  const long = boardNote(c, { snapshot: { work: [{ name: 'A', state: 'working', text: 't', note: 'n'.repeat(300), at: '' }], blockers: [], replies: [] }, cards: [] });
+  const kept = long.match(/note: "(n+)[^"]*"/);
+  assert.ok(kept && kept[1].length <= 140 && kept[1].length >= 130, `the note is cut at 140 (${kept?.[1].length})`);
 });

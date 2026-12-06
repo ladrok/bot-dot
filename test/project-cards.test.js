@@ -383,9 +383,9 @@ test("a card's text size (card-text-size): the owner's on its menu, the Chief's 
 // ---------- a chart, and several cards in one ask (#1510) ----------
 
 test('a new card asked again after a restart splits as its first ask would; a part made from such an ask does not', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'lib', 'routes', 'company.js'), 'utf8');
-  const due = src.slice(src.indexOf('function cardsDue('), src.indexOf('setInterval(() => { try { cardsDue()'));
-  assert.match(due, /askCard\(c\.id, card, !card\.part && !card\.earlier\?\.length\)/);
+  const src = fs.readFileSync(path.join(__dirname, '..', 'lib', 'project-board.js'), 'utf8');
+  const due = src.slice(src.indexOf('function due('), src.indexOf('function resume('));
+  assert.match(due, /asked\(c\.id, card, !card\.part && !card\.earlier\?\.length\)/);
   assert.match(src, /const card = cards\.add\(pid, \{ ask, part: !split, by, hold \}\);/);
 });
 

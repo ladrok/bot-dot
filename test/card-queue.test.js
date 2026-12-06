@@ -61,11 +61,11 @@ beforeEach(async () => {
   questions = { title: 'Card', questions: [] };
   pid = co.store.start({ start: `project${++project}.app` }).id;
 });
-const card = (cid) => co.cards.get(pid, cid);
+const card = (cid) => co.board.cards.get(pid, cid);
 // A card as the owner's New card makes it, its questions asked: none, or the ones given.
 function newCard(ask, qs = []) {
-  const k = co.cards.add(pid, { ask });
-  co.cards.questions(pid, k.id, { title: ask, questions: qs.map((q) => ({ q, choices: [] })) });
+  const k = co.board.cards.add(pid, { ask });
+  co.board.cards.questions(pid, k.id, { title: ask, questions: qs.map((q) => ({ q, choices: [] })) });
   return k.id;
 }
 const pending = () => calls.filter((c) => !c.settled);
@@ -73,8 +73,8 @@ const pending = () => calls.filter((c) => !c.settled);
 test('a build that never ends is given up on at its deadline: the card fails, the run is killed, the next card is built', async () => {
   const hung = newCard('A card that hangs');
   const next = newCard('The next card');
-  co.queueCard(pid, hung);
-  co.queueCard(pid, next);
+  co.board.queue(pid, hung);
+  co.board.queue(pid, next);
   await waitFor(() => calls.length === 1, 'the first build');
   stopEnds = false; // the stand-in never answers: it ignores everything but the kill below
   const started = Date.now();
@@ -90,10 +90,10 @@ test('a build that never ends is given up on at its deadline: the card fails, th
 
 test('a Change made during the card\'s own build, with no question, builds the card from the new ask once the old run ends', async () => {
   const id = newCard('Open bugs');
-  co.queueCard(pid, id);
+  co.board.queue(pid, id);
   await waitFor(() => calls.length === 1, 'the build');
   stopEnds = false; // the old run is still ending when the questions are in
-  co.changeCard(pid, id, 'Open bugs of acme/api');
+  co.board.change(pid, id, 'Open bugs of acme/api');
   assert.equal(stopped, 1, 'the run of the old card is ended at the Change');
   await waitFor(() => card(id).questions, 'the change\'s questions (none)');
   calls[0].resolve(shown('Old')); // the old run's answer comes late: dropped
@@ -107,15 +107,15 @@ test('a Change made during the card\'s own build, with no question, builds the c
 
 test('the same with one question, answered while the old run ends', async () => {
   const id = newCard('Open bugs');
-  co.queueCard(pid, id);
+  co.board.queue(pid, id);
   await waitFor(() => calls.length === 1, 'the build');
   stopEnds = false;
   questions = { title: 'Bugs', questions: [{ q: 'Which repository?' }] };
-  co.changeCard(pid, id, 'Open bugs of acme');
+  co.board.change(pid, id, 'Open bugs of acme');
   await waitFor(() => card(id).questions?.length === 1, 'the question');
   assert.equal(card(id).state, 'asking');
-  co.cards.answer(pid, id, 'acme/api');
-  co.queueCard(pid, id); // the answer route queues a card whose questions are answered: its own run is still at work
+  co.board.cards.answer(pid, id, 'acme/api');
+  co.board.queue(pid, id); // the answer route queues a card whose questions are answered: its own run is still at work
   calls[0].reject(new Error('a card failed: killed'));
   await waitFor(() => calls.length === 2, 'the build of the answered card');
   assert.deepEqual(calls[1].answers, [{ q: 'Which repository?', a: 'acme/api' }]);
@@ -126,14 +126,14 @@ test('the same with one question, answered while the old run ends', async () => 
 test('a Change made while the card waits behind another build is not built without its questions; Close puts the old card back', async () => {
   const first = newCard('First');
   const second = newCard('Second');
-  co.queueCard(pid, first);
-  co.queueCard(pid, second);
+  co.board.queue(pid, first);
+  co.board.queue(pid, second);
   await waitFor(() => calls.length === 1, 'the first build');
   // Make the second card a built one, as a daily refresh would queue it.
-  co.cards.building(pid, second);
-  co.cards.built(pid, second, { title: 'Second', body: { show: 'number', value: '5' }, how: 'Read it.' });
+  co.board.cards.building(pid, second);
+  co.board.cards.built(pid, second, { title: 'Second', body: { show: 'number', value: '5' }, how: 'Read it.' });
   questions = { title: 'Second', questions: [{ q: 'Which?' }] };
-  co.changeCard(pid, second, 'Second, changed');
+  co.board.change(pid, second, 'Second, changed');
   await waitFor(() => card(second).questions?.length === 1, 'the question');
   calls[0].resolve(shown('First'));
   await waitFor(() => card(first).state === 'ready', 'the first card built');
@@ -142,23 +142,23 @@ test('a Change made while the card waits behind another build is not built witho
   assert.equal(card(second).state, 'asking');
   assert.ok(card(second).was, 'what it was stays for Close');
   // Its answer builds it.
-  co.cards.answer(pid, second, 'This');
-  co.queueCard(pid, second);
+  co.board.cards.answer(pid, second, 'This');
+  co.board.queue(pid, second);
   await waitFor(() => calls.length === 2, 'the build once answered');
   assert.deepEqual(calls[1].answers, [{ q: 'Which?', a: 'This' }]);
   calls[1].resolve(shown('Second', '6'));
   await waitFor(() => card(second).state === 'ready' && card(second).body.value === '6', 'the changed card built');
   // Close, with the card changed again behind a build.
   const third = newCard('Third');
-  co.queueCard(pid, third);
+  co.board.queue(pid, third);
   await waitFor(() => calls.length === 3, 'the third build');
-  co.cards.building(pid, second);
-  co.cards.built(pid, second, { title: 'Second', body: { show: 'number', value: '7' }, how: 'Read it.' });
-  co.queueCard(pid, second);
+  co.board.cards.building(pid, second);
+  co.board.cards.built(pid, second, { title: 'Second', body: { show: 'number', value: '7' }, how: 'Read it.' });
+  co.board.queue(pid, second);
   questions = { title: 'Second', questions: [{ q: 'Which?' }] };
-  co.changeCard(pid, second, 'Second, changed again');
+  co.board.change(pid, second, 'Second, changed again');
   await waitFor(() => card(second).questions?.length === 1, 'the question');
-  const closed = co.closeCard(pid, second);
+  const closed = co.board.close(pid, second);
   assert.equal(closed.state, 'ready');
   assert.equal(closed.ask, 'Second, changed');
   assert.equal(closed.body.value, '7');
@@ -170,10 +170,10 @@ test('a Change made while the card waits behind another build is not built witho
 test('Remove during a build ends the run at once and the next card starts', async () => {
   const going = newCard('Going');
   const next = newCard('Next');
-  co.queueCard(pid, going);
-  co.queueCard(pid, next);
+  co.board.queue(pid, going);
+  co.board.queue(pid, next);
   await waitFor(() => calls.length === 1, 'the build');
-  co.removeCard(pid, going);
+  co.board.remove(pid, going);
   assert.equal(stopped, 1, 'its run was ended');
   assert.equal(card(going), null);
   await waitFor(() => calls.length === 2, 'the next card to be built');
@@ -186,14 +186,14 @@ test('a card removed while it waits is passed over; a project taken off the boar
   const going = newCard('Going');
   const gone = newCard('Gone');
   const after = newCard('After');
-  co.queueCard(pid, going);
-  co.queueCard(pid, gone);
-  co.queueCard(pid, after);
+  co.board.queue(pid, going);
+  co.board.queue(pid, gone);
+  co.board.queue(pid, after);
   await waitFor(() => calls.length === 1, 'the build');
-  co.removeCard(pid, gone);
+  co.board.remove(pid, gone);
   stopEnds = false;
-  co.cards.drop(pid); // the project is deleted: its cards go with it
-  co.endBuildsOf(pid);
+  co.board.cards.drop(pid); // the project is deleted: its cards go with it
+  co.board.endBuild(pid);
   assert.equal(stopped, 1);
   calls[0].reject(new Error('a card failed: killed'));
   await new Promise((r) => setTimeout(r, 100));
@@ -204,18 +204,18 @@ test('a card removed while it waits is passed over; a project taken off the boar
 
 test('Close after a Change made during a build never leaves the card building with no run, and it is built again', async () => {
   const id = newCard('Open bugs');
-  co.queueCard(pid, id);
+  co.board.queue(pid, id);
   await waitFor(() => calls.length === 1, 'the build');
   calls[0].resolve(shown('Open bugs'));
   await waitFor(() => card(id).state === 'ready', 'the first build');
-  co.queueCard(pid, id); // a Refresh
+  co.board.queue(pid, id); // a Refresh
   await waitFor(() => calls.length === 2, 'the refresh');
   assert.equal(card(id).state, 'building');
   questions = { title: 'Bugs', questions: [{ q: 'Which?' }] };
-  co.changeCard(pid, id, 'Open bugs, changed');
+  co.board.change(pid, id, 'Open bugs, changed');
   await waitFor(() => card(id).questions?.length === 1, 'the question');
   assert.equal(card(id).was.state, 'building');
-  const closed = co.closeCard(pid, id);
+  const closed = co.board.close(pid, id);
   assert.equal(closed.state, 'ready', 'as it showed before, not building');
   await waitFor(() => calls.length === 3, 'the card built again');
   assert.equal(calls[2].ask, 'Open bugs');
@@ -225,10 +225,10 @@ test('Close after a Change made during a build never leaves the card building wi
 
 test('a card still building is not queued again by a refresh or the sweep', async () => {
   const id = newCard('Busy');
-  co.queueCard(pid, id);
+  co.board.queue(pid, id);
   await waitFor(() => calls.length === 1, 'the build');
-  co.queueCard(pid, id);
-  co.cardsDue(new Date(Date.now() + 60 * 60 * 1000));
+  co.board.queue(pid, id);
+  co.board.due(new Date(Date.now() + 60 * 60 * 1000));
   calls[0].resolve(shown('Busy'));
   await waitFor(() => card(id).state === 'ready', 'built');
   await new Promise((r) => setTimeout(r, 100));
@@ -237,12 +237,12 @@ test('a card still building is not queued again by a refresh or the sweep', asyn
 
 test('after a restart a card left building, a card answered and a starter card are built; one still asking is not', async () => {
   const building = newCard('Was building');
-  co.cards.building(pid, building);
+  co.board.cards.building(pid, building);
   const answered = newCard('Answered', ['Which?']);
-  co.cards.answer(pid, answered, 'This');
+  co.board.cards.answer(pid, answered, 'This');
   const starter = newCard('Starter card'); // questions [], never queued: botdot ended first
   const open = newCard('Open question', ['Which?']);
-  co.resumeCards();
+  co.board.resume();
   const asks = [];
   for (let i = 1; i <= 3; i++) {
     await waitFor(() => calls.length === i, `build ${i}`);
@@ -258,17 +258,17 @@ test('after a restart a card left building, a card answered and a starter card a
 });
 
 test('the sweep asks again only the cards of projects that run: an archived project\'s card waits for it', async () => {
-  const k = co.cards.add(pid, { ask: 'Never asked' }); // botdot restarted before its questions
+  const k = co.board.cards.add(pid, { ask: 'Never asked' }); // botdot restarted before its questions
   co.store.of(pid).patch({ archived: true });
   let asked = 0;
   const was = dresser.askClaude;
   dresser.askClaude = async (...a) => { asked++; return was(...a); };
   try {
-    co.cardsDue();
+    co.board.due();
     await new Promise((r) => setTimeout(r, 100));
     assert.equal(asked, 0);
     co.store.of(pid).patch({ archived: false });
-    co.cardsDue();
+    co.board.due();
     await waitFor(() => card(k.id).questions, 'its questions');
     assert.equal(asked, 1);
   } finally { dresser.askClaude = was; }
@@ -276,12 +276,12 @@ test('the sweep asks again only the cards of projects that run: an archived proj
 
 test("a card that reads the web is built with no key of the project's folder and logins; one that reads the project, with one (#1874)", async () => {
   const web = newCard('Bitcoin price');
-  co.queueCard(pid, web);
+  co.board.queue(pid, web);
   await waitFor(() => calls.length === 1, 'the web card built');
   assert.equal(calls[0].files, null);
   calls[0].resolve(shown('BTC'));
   questions = { title: 'Drafts', questions: [], reads: 'own' };
-  const own = co.addCard(pid, 'Pages drafted this week', true, { by: 'owner' }).id;
+  const own = co.board.add(pid, 'Pages drafted this week', true, { by: 'owner' }).id;
   await waitFor(() => calls.length === 2, 'the project card built');
   assert.match(calls[1].files, /^[0-9a-f]{48}$/);
   assert.equal(card(own).reads, 'own');

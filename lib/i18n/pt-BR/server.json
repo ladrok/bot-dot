@@ -641,5 +641,9 @@
   "Claude's usage limit was reached": "O limite de uso do Claude foi atingido",
   "Took more steps than allowed": "Precisou de mais etapas do que o permitido",
   "Stopped": "Parado",
-  "The build did not finish": "A criação não terminou"
+  "The build did not finish": "A criação não terminou",
+  "Took too long": "Demorou demais",
+  "Claude gave no answer": "O Claude não respondeu",
+  "Couldn't reach Claude": "Não foi possível acessar o Claude",
+  "Claude was busy": "O Claude estava ocupado"
 }

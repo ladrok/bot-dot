@@ -259,6 +259,8 @@ class BotChatAndroidRulesTest {
         until("its run") { chat.state.value.runs.size == 1 }
         chat.stopRun("r1")
         until("stop is asked") { fake.asked().any { it.path == "/runs/r1/stop" } }
+        // The notice is said once botdot answered, a moment after it was asked.
+        until("its notice") { chat.state.value.notice != null }
         assertNotNull(chat.state.value.notice)
     }
 

@@ -232,6 +232,22 @@ async function failsWith(err, { first = true } = {}) {
 }
 const runError = (what, extra = {}) => Object.assign(new Error(`a card failed: ${what}`), extra);
 
+// The plain line a failure that passes says once its quick retries are spent (the next try is a day away).
+const PLAIN = { timeout: 'Took too long', 'no-answer': 'Claude gave no answer', network: "Couldn't reach Claude", busy: 'Claude was busy', 'signed-out': "Claude isn't signed in" };
+test('a card that failed for a passing reason a fourth time says it with no "soon": its next try is a day away', async () => {
+  for (const [what, line] of [['exit code 143', PLAIN.timeout], ['no answer', PLAIN['no-answer']], ['getaddrinfo ENOTFOUND api.anthropic.com', PLAIN.network], ['API Error: 529 overloaded_error', PLAIN.busy], ['Not logged in · Please run /login', PLAIN['signed-out']]]) {
+    const pid = projectOf();
+    const id = newCard(pid, `Card for ${what}`);
+    for (let i = 0; i < 3; i++) world.cards.built(pid, id, { error: 'x', transient: true }); // three failures that passed
+    world.board.queue(pid, id);
+    await waitFor(() => world.pending().length === 1, 'the retry');
+    world.pending()[0].reject(runError(what));
+    const k = await waitFor(() => { const x = world.cards.get(pid, id); return x.state === 'failed' && x.tries === 4 && x; }, 'the fourth failure');
+    assert.equal(k.error, line);
+    assert.equal(k.transient, true);
+  }
+});
+
 const CLASSES = [
   // [what the run threw, the card's line, whether it is tried again soon]
   ['exit code 143', 'Took too long; trying again soon', true],
@@ -292,7 +308,8 @@ test('a run that Claude being signed out stopped is transient: signed out is not
 });
 
 test('a transient failure is built again by the sweep after 15 minutes, then an hour, then 6 hours, then a day', async () => {
-  const { pid, id } = await failsWith(runError('no answer'));
+  const { pid, id, card } = await failsWith(runError('no answer'));
+  assert.equal(card.error, 'Claude gave no answer; trying again soon', 'the first failures say soon');
   const sweep = async (ms, built) => {
     world.board.due(new Date(world.at.getTime() + ms));
     await new Promise((r) => setTimeout(r, 30));
@@ -316,6 +333,7 @@ test('a transient failure is built again by the sweep after 15 minutes, then an 
   await waitFor(() => world.calls.length === 4, 'the third retry');
   world.calls[3].reject(runError('no answer'));
   await waitFor(() => world.cards.get(pid, id).tries === 4, 'its failure');
+  assert.equal(world.cards.get(pid, id).error, 'Claude gave no answer', 'the three quick retries are spent: no "soon", the next try is a day away');
   await sweep(23 * 3600e3, 4);
   world.at = new Date(world.at.getTime() + cardsLib.EVERY_MS);
   world.board.due(world.at);

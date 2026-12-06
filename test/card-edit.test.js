@@ -236,6 +236,8 @@ test('a message to the busy manager keeps its tile while it waits: in the bot, i
 
 test('a /btw about a tile to the busy manager is never answered aside: it waits its turn with its tile', async (t) => {
   t.after(() => srv.unhold());
+  // The test before ended its runs, but the bot is free a moment after: a run held now must start, not wait behind it.
+  await waitFor(async () => !(await srv.api(`/bots/${lead.id}`)).data.running, { what: 'the manager to be free' });
   const held = await heldRun(srv, lead, 'Hold the manager busy for the btw');
   const w = await srv.api(`/bots/${lead.id}/run`, { method: 'POST', body: { prompt: '/btw sort the replies by bot', card: 'replies' } });
   assert.equal(w.status, 201, JSON.stringify(w.data));

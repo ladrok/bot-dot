@@ -639,5 +639,9 @@
   "Claude's usage limit was reached": "De gebruikslimiet van Claude is bereikt",
   "Took more steps than allowed": "Had meer stappen nodig dan toegestaan",
   "Stopped": "Gestopt",
-  "The build did not finish": "Het bouwen is niet afgerond"
+  "The build did not finish": "Het bouwen is niet afgerond",
+  "Took too long": "Duurde te lang",
+  "Claude gave no answer": "Claude gaf geen antwoord",
+  "Couldn't reach Claude": "Claude was niet bereikbaar",
+  "Claude was busy": "Claude was druk bezig"
 }

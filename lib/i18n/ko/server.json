@@ -637,5 +637,9 @@
   "Claude's usage limit was reached": "Claude 사용 한도에 도달했어요",
   "Took more steps than allowed": "허용된 것보다 많은 단계가 필요했어요",
   "Stopped": "중지됨",
-  "The build did not finish": "만들기를 끝내지 못했어요"
+  "The build did not finish": "만들기를 끝내지 못했어요",
+  "Took too long": "시간이 너무 오래 걸렸어요",
+  "Claude gave no answer": "Claude가 답하지 않았어요",
+  "Couldn't reach Claude": "Claude에 연결하지 못했어요",
+  "Claude was busy": "Claude가 바빴어요"
 }

@@ -637,5 +637,9 @@
   "Claude's usage limit was reached": "已达到 Claude 的使用上限",
   "Took more steps than allowed": "所需步骤超出了允许的数量",
   "Stopped": "已停止",
-  "The build did not finish": "制作未完成"
+  "The build did not finish": "制作未完成",
+  "Took too long": "用时过长",
+  "Claude gave no answer": "Claude 没有回答",
+  "Couldn't reach Claude": "无法连接 Claude",
+  "Claude was busy": "Claude 当时繁忙"
 }

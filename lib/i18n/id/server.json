@@ -637,5 +637,9 @@
   "Claude's usage limit was reached": "Batas penggunaan Claude tercapai",
   "Took more steps than allowed": "Membutuhkan lebih banyak langkah dari yang diizinkan",
   "Stopped": "Dihentikan",
-  "The build did not finish": "Pembuatan tidak selesai"
+  "The build did not finish": "Pembuatan tidak selesai",
+  "Took too long": "Terlalu lama",
+  "Claude gave no answer": "Claude tidak menjawab",
+  "Couldn't reach Claude": "Claude tidak bisa dijangkau",
+  "Claude was busy": "Claude sedang sibuk"
 }

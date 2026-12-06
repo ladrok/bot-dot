@@ -679,5 +679,9 @@
   "Claude's usage limit was reached": "Claude'un kullanım sınırına ulaşıldı",
   "Took more steps than allowed": "İzin verilenden fazla adım gerekti",
   "Stopped": "Durduruldu",
-  "The build did not finish": "Oluşturma tamamlanmadı"
+  "The build did not finish": "Oluşturma tamamlanmadı",
+  "Took too long": "Çok uzun sürdü",
+  "Claude gave no answer": "Claude yanıt vermedi",
+  "Couldn't reach Claude": "Claude'a ulaşılamadı",
+  "Claude was busy": "Claude meşguldü"
 }

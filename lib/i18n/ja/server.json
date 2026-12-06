@@ -637,5 +637,9 @@
   "Claude's usage limit was reached": "Claudeの利用上限に達しました",
   "Took more steps than allowed": "許可された手数を超えました",
   "Stopped": "停止",
-  "The build did not finish": "作成が完了しませんでした"
+  "The build did not finish": "作成が完了しませんでした",
+  "Took too long": "時間がかかりすぎました",
+  "Claude gave no answer": "Claudeから回答がありませんでした",
+  "Couldn't reach Claude": "Claudeに接続できませんでした",
+  "Claude was busy": "Claudeが混み合っていました"
 }

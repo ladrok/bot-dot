@@ -1143,6 +1143,16 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
     suspend fun dismissChiefChoices(chatId: String, index: Int, dismissed: Boolean) {
         send("PUT", "/chief/chats/${enc(chatId)}/messages/$index/choices-dismissed", buildJsonObject { put("dismissed", dismissed) })
     }
+    /**
+     * The owner's tap on the "Remember these" card under the Chief's message at [index] of the whole chat (`facts-card`,
+     * ADR 290): [keep], the places of the lines they kept, which botdot saves as notes with no model; null is Not now,
+     * which puts the card away and saves nothing.
+     */
+    suspend fun answerFacts(chatId: String, index: Int, keep: List<Int>?) {
+        send("POST", "/chief/chats/${enc(chatId)}/messages/$index/facts", buildJsonObject {
+            if (keep == null) put("action", "dismiss") else { put("action", "remember"); putJsonArray("keep") { keep.forEach { add(it) } } }
+        })
+    }
     suspend fun dismissSuggestion(chatId: String) { send("POST", "/chief/chats/${enc(chatId)}/dismiss") }
     /**
      * The tap on the card of the Chief's message at [index] of the whole chat whose action the server keeps (`prepared-actions`,

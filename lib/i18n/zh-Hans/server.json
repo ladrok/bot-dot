@@ -650,5 +650,11 @@
   "Gmail can't be reached right now. Try again later.": "现在无法连接 Gmail，请稍后再试。",
   "Gmail couldn't send it.": "Gmail 没能发出这封邮件。",
   "The file {name} is no longer there, so nothing was sent.": "文件 {name} 已经不在了，所以什么都没有发送。",
-  "botdot stopped while it was sending this, so it is not known whether it went. Look in your Sent mail before you send it again.": "发送过程中 botdot 停止了，所以不确定邮件有没有发出去。请先查看“已发送”邮件，再决定是否重新发送。"
+  "botdot stopped while it was sending this, so it is not known whether it went. Look in your Sent mail before you send it again.": "发送过程中 botdot 停止了，所以不确定邮件有没有发出去。请先查看“已发送”邮件，再决定是否重新发送。",
+  "Your memory is full, so not every fact could be saved. Ask the Chief to remove old notes, then tap Remember these again.": "你的记忆已满，所以没能保存所有内容。请让幕僚长删除旧笔记，然后再点一次“记住这些”。",
+  "That card was put away": "这张卡片已被收起。",
+  "That message has no facts to remember": "这条消息里没有可记住的内容。",
+  "Choose at least one line to keep": "请至少选一行保留。",
+  "That card has no such line": "这张卡片上没有这一行。",
+  "Say whether to remember the facts or put the card away": "请说明是要记住这些内容，还是收起这张卡片。"
 }

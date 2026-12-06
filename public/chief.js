@@ -579,6 +579,59 @@ function wireMail(root) {
   $$('[data-mail-screen]', root).forEach((b) => (b.onclick = () => { setView('bot', b.dataset.mailScreen); openScreen(b.dataset.mailScreen); }));
 }
 
+// The "Remember these" card (docs/api.md, "The Remember these card", ADR 290): the facts the meet look read from the
+// owner's mail, each a line they can strike out, with Remember these and Not now. The tap goes to a route of its own and
+// the server saves the lines kept as notes, with no model; the card then says how many were saved, and Not now takes it
+// away. Under it, the message's own answer buttons stay. The lines struck are kept here, by message, so that a redraw
+// while the owner decides leaves them struck. A server without `facts-card` sends no `facts`.
+const factsStruck = new Map(); // `chief:<chat>:<index>` → the places of the lines struck out
+const factsKey = (chatId, index) => `chief:${chatId}:${index}`;
+function factsCardHTML(f, index) {
+  if (!state.features?.includes('facts-card') || !Array.isArray(f?.lines) || !f.lines.length || !Number.isInteger(index) || f.state === 'dismissed') return '';
+  const label = tr('From your mail');
+  if (f.state === 'saved') {
+    return `<section class="facts-card" aria-label="${label}"><div class="facts-head">${label}</div><div class="facts-state"><i></i>${f.saved > 0 ? trn(f.saved, 'Remembered {n} note', 'Remembered {n} notes') : tr('These were notes already')}</div></section>`;
+  }
+  const struck = factsStruck.get(factsKey(state.chatId, index)) || new Set();
+  const kept = f.lines.filter((_, i) => !struck.has(i)).length;
+  return `
+    <section class="facts-card" aria-label="${label}" data-facts="${index}">
+      <div class="facts-head">${label}</div>
+      <ul class="facts-list">${f.lines.map((l, i) => `<li><label class="facts-line${struck.has(i) ? ' struck' : ''}"><input type="checkbox" data-fact="${i}"${struck.has(i) ? '' : ' checked'}><span>${esc(l)}</span></label></li>`).join('')}</ul>
+      <div class="facts-hint">${tr('Tap a line to strike it out.')}</div>
+      <div class="choices facts-actions"><button type="button" class="btn primary" data-facts-remember${kept ? '' : ' disabled'}>${tr('Remember these')}</button><button type="button" class="btn" data-facts-away>${tr('Not now')}</button></div>
+    </section>`;
+}
+function wireFacts(root) {
+  $$('.facts-card[data-facts]', root).forEach((card) => {
+    if (!/^\d+$/.test(card.dataset?.facts || '')) return;
+    const index = Number(card.dataset.facts);
+    const chatId = state.chatId;
+    const boxes = $$('input[data-fact]', card);
+    const remember = $('[data-facts-remember]', card);
+    boxes.forEach((box) => (box.onchange = () => {
+      factsStruck.set(factsKey(chatId, index), new Set(boxes.filter((b) => !b.checked).map((b) => Number(b.dataset.fact))));
+      box.closest('.facts-line').classList.toggle('struck', !box.checked);
+      remember.disabled = boxes.every((b) => !b.checked);
+    }));
+    const answer = async (body) => {
+      $$('button', card).forEach((b) => (b.disabled = true));
+      try {
+        await api(`/chief/chats/${encodeURIComponent(chatId)}/messages/${index}/facts`, { method: 'POST', body });
+        factsStruck.delete(factsKey(chatId, index));
+        if (state.chatId === chatId) showChat(chatId); // the card as the server has it now: saved, or gone
+      } catch (e) {
+        toast(e.message, true);
+        if (e.status === 409 && state.chatId === chatId) showChat(chatId); // another app put the card away: draw it as the server has it
+        $$('button', card).forEach((b) => (b.disabled = false));
+        remember.disabled = boxes.every((b) => !b.checked);
+      }
+    };
+    remember.onclick = () => answer({ action: 'remember', keep: boxes.filter((b) => b.checked).map((b) => Number(b.dataset.fact)) });
+    $('[data-facts-away]', card).onclick = () => answer({ action: 'dismiss' });
+  });
+}
+
 // What the Chief is doing in a reply it is still writing, in words: its activity as the server says it
 // (`{ tool, text }`, in the chat's pending reply and on its stream), '' when it said none. The words are the
 // server's, the same as a bot's line for the same step (docs/api.md, "The working line"): the page has none of
@@ -618,12 +671,14 @@ function chiefBubble(m, last = false, index = null) {
   // Its plan, folded under the reply (plan.js); a stopped or failed reply's stands above the message box instead.
   const plan = !m.pending && globalThis.Plan && m.plan && !(last && chiefStopped(m)) ? Plan.replyHTML(m.plan) : '';
   const mail = !m.pending && m.draft ? mailCardHTML(m.draft, preparedMail(m, index), index) : '';
+  const facts = !m.pending && m.facts ? factsCardHTML(m.facts, index) : ''; // under the reply, above its answer buttons
   return `
     <div class="bubble-row from-bot"${m.pending ? ' data-pending' : ''}>
       <div class="stack">
         ${m.pending ? '' : globalThis.aboutHTML?.(m) || ''}
         ${body ? `<div class="bubble from-bot ${m.error && !m.text ? 'problem' : ''}${update || version ? ' pu' : ''}">${body}${plan}</div>` : m.pending ? draftHTML(replyDrafts.of(`chief:${state.chatId}`)) : ''}
         ${mail}
+        ${facts}
         ${m.pending || m.error ? '' : globalThis.inlineCardsHTML?.(m) || ''}
         <div class="actions">${(m.actions || []).filter((a) => !mailChip(m, a)).map(actionChip).join('')}</div>
         ${!m.pending && (m.text || m.error) ? `<div class="bubble-meta${Ratings.shows(m, state.features, index) ? '' : ' on-hover'}">${esc(msgTime(m.endedAt || m.at))}${copyBtn(m.text || m.error)}${Ratings.shows(m, state.features, index) ? Ratings.html(m.rating, index, CHIEF_COLOR) : ''}</div>` : ''}
@@ -689,6 +744,7 @@ const userBubble = (m) => `<div class="bubble-row from-me"><div class="stack min
 
 function wireActions(root) {
   wireMail(root);
+  wireFacts(root);
   if (typeof ProjectUpdate === 'object') ProjectUpdate.wire(root);
   if (typeof VersionUpdate === 'object') VersionUpdate.wire(root);
   $$('.action-chip', root).forEach((b) => {

@@ -654,5 +654,11 @@
   "Gmail can't be reached right now. Try again later.": "Gmail сейчас недоступен. Попробуйте позже.",
   "Gmail couldn't send it.": "Gmail не смог отправить письмо.",
   "The file {name} is no longer there, so nothing was sent.": "Файла {name} больше нет, поэтому ничего не отправлено.",
-  "botdot stopped while it was sending this, so it is not known whether it went. Look in your Sent mail before you send it again.": "botdot остановился во время отправки, поэтому неизвестно, ушло ли письмо. Загляните в отправленные, прежде чем отправлять его снова."
+  "botdot stopped while it was sending this, so it is not known whether it went. Look in your Sent mail before you send it again.": "botdot остановился во время отправки, поэтому неизвестно, ушло ли письмо. Загляните в отправленные, прежде чем отправлять его снова.",
+  "Your memory is full, so not every fact could be saved. Ask the Chief to remove old notes, then tap Remember these again.": "Ваша память заполнена, поэтому сохранить удалось не все факты. Попросите Шефа удалить старые заметки и нажмите «Запомнить это» ещё раз.",
+  "That card was put away": "Эта карточка уже убрана.",
+  "That message has no facts to remember": "В этом сообщении нет фактов, которые можно запомнить.",
+  "Choose at least one line to keep": "Выберите хотя бы одну строку, которую нужно оставить.",
+  "That card has no such line": "В этой карточке нет такой строки.",
+  "Say whether to remember the facts or put the card away": "Скажите, запомнить факты или убрать карточку."
 }

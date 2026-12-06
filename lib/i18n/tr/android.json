@@ -651,5 +651,13 @@
   "Updates daily": "Her gün güncellenir",
   "Updates weekly": "Her hafta güncellenir",
   "Updates monthly": "Her ay güncellenir",
-  "Updates only when you refresh it": "Yalnızca sen yenilediğinde güncellenir"
+  "Updates only when you refresh it": "Yalnızca sen yenilediğinde güncellenir",
+  "From your mail": "E-postandan",
+  "Tap a line to strike it out.": "Bir satırı üstünü çizmek için dokun.",
+  "Remember these": "Bunları hatırla",
+  "These were notes already": "Bunlar zaten notlardı",
+  "Remembered {n} notes": {
+    "one": "{n} not hatırlandı",
+    "other": "{n} not hatırlandı"
+  }
 }

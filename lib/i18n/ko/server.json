@@ -650,5 +650,11 @@
   "Gmail can't be reached right now. Try again later.": "지금은 Gmail에 연결할 수 없어요. 나중에 다시 시도하세요.",
   "Gmail couldn't send it.": "Gmail에서 메일을 보내지 못했어요.",
   "The file {name} is no longer there, so nothing was sent.": "{name} 파일이 더는 없어서 아무것도 보내지 않았어요.",
-  "botdot stopped while it was sending this, so it is not known whether it went. Look in your Sent mail before you send it again.": "보내는 중에 botdot이 멈춰서 메일이 갔는지 알 수 없어요. 다시 보내기 전에 보낸 메일함을 확인하세요."
+  "botdot stopped while it was sending this, so it is not known whether it went. Look in your Sent mail before you send it again.": "보내는 중에 botdot이 멈춰서 메일이 갔는지 알 수 없어요. 다시 보내기 전에 보낸 메일함을 확인하세요.",
+  "Your memory is full, so not every fact could be saved. Ask the Chief to remove old notes, then tap Remember these again.": "기억 공간이 가득 차서 모든 내용을 저장하지 못했어요. 비서실장에게 오래된 메모를 지워 달라고 한 뒤 “기억하기”를 다시 눌러 주세요.",
+  "That card was put away": "그 카드는 이미 치워졌어요.",
+  "That message has no facts to remember": "그 메시지에는 기억할 내용이 없어요.",
+  "Choose at least one line to keep": "남길 줄을 하나 이상 골라 주세요.",
+  "That card has no such line": "그 카드에는 그런 줄이 없어요.",
+  "Say whether to remember the facts or put the card away": "내용을 기억할지, 카드를 치울지 알려 주세요."
 }

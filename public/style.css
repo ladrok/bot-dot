@@ -607,6 +607,20 @@ button.chip:hover { color: var(--text); }
 .mail-show { padding-left: var(--sp-16); font-size: var(--fs-12); }
 .mail-old { all: unset; cursor: pointer; align-self: flex-start; display: inline-flex; align-items: center; color: var(--faint); font-size: var(--fs-12); background: var(--raise-2); border-radius: var(--r-pill); padding: 0 var(--sp-16); min-height: 44px; }
 .mail-old:hover { color: var(--text); }
+/* The "Remember these" card (ADR 290): the facts a look read, a line each that can be struck out. */
+.facts-card { width: 100%; max-width: 560px; background: var(--raise-2); box-shadow: var(--lift); border-radius: var(--r-14); overflow: hidden; }
+.facts-head { padding: var(--sp-16) var(--sp-16) var(--sp-8); font-size: var(--fs-12); font-weight: 600; color: var(--faint); }
+.facts-list { list-style: none; margin: 0; padding: 0; }
+.facts-line { display: flex; align-items: flex-start; gap: var(--sp-12); min-height: 44px; padding: var(--sp-8) var(--sp-16); box-sizing: border-box; font-size: var(--fs-14); overflow-wrap: anywhere; cursor: pointer; }
+.facts-line input { flex: none; width: 18px; height: 18px; margin: var(--sp-4) 0 0; accent-color: var(--ink); }
+.facts-line.struck span { text-decoration: line-through; color: var(--faint); }
+.facts-line:has(input:focus-visible) { outline: 2px solid var(--mention); outline-offset: -2px; }
+.facts-hint { padding: var(--sp-4) var(--sp-16) 0; font-size: var(--fs-12); color: var(--faint); }
+.facts-actions { margin: 0; padding: var(--sp-12) var(--sp-16) var(--sp-16); }
+.facts-actions .btn { min-height: 44px; padding: 0 var(--sp-16); }
+.facts-actions .btn:disabled { opacity: .5; cursor: default; }
+.facts-state { display: flex; align-items: center; gap: var(--sp-8); padding: 0 var(--sp-16) var(--sp-16); font-size: var(--fs-14); color: var(--ok-text); }
+.facts-state i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); flex: none; }
 .action-chip { border: 0; background: var(--sunk); border-radius: var(--r-pill); padding: var(--sp-4) var(--sp-12); font-size: var(--fs-12); cursor: pointer; color: var(--muted); }
 .action-chip { text-align: left; }
 .action-chip:hover { color: var(--text); }

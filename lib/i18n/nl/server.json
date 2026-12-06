@@ -652,5 +652,11 @@
   "Gmail can't be reached right now. Try again later.": "Gmail is nu niet bereikbaar. Probeer het later opnieuw.",
   "Gmail couldn't send it.": "Gmail kon de mail niet versturen.",
   "The file {name} is no longer there, so nothing was sent.": "Het bestand {name} is er niet meer, dus er is niets verstuurd.",
-  "botdot stopped while it was sending this, so it is not known whether it went. Look in your Sent mail before you send it again.": "botdot stopte tijdens het versturen, dus het is niet bekend of de mail is verstuurd. Kijk in je verzonden items voordat je hem opnieuw verstuurt."
+  "botdot stopped while it was sending this, so it is not known whether it went. Look in your Sent mail before you send it again.": "botdot stopte tijdens het versturen, dus het is niet bekend of de mail is verstuurd. Kijk in je verzonden items voordat je hem opnieuw verstuurt.",
+  "Your memory is full, so not every fact could be saved. Ask the Chief to remove old notes, then tap Remember these again.": "Je geheugen is vol, dus niet alle feiten konden worden opgeslagen. Vraag de Chef om oude notities te verwijderen en tik daarna opnieuw op “Onthoud dit”.",
+  "That card was put away": "Die kaart is al weggelegd.",
+  "That message has no facts to remember": "Dat bericht heeft geen feiten om te onthouden.",
+  "Choose at least one line to keep": "Kies minstens één regel om te bewaren.",
+  "That card has no such line": "Die kaart heeft zo’n regel niet.",
+  "Say whether to remember the facts or put the card away": "Zeg of de feiten onthouden moeten worden of de kaart weggelegd moet worden."
 }

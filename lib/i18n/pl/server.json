@@ -757,5 +757,11 @@
   "Gmail can't be reached right now. Try again later.": "Nie można teraz połączyć się z Gmailem. Spróbuj później.",
   "Gmail couldn't send it.": "Nie udało się wysłać wiadomości przez Gmaila.",
   "The file {name} is no longer there, so nothing was sent.": "Pliku {name} już nie ma, więc nic nie wysłano.",
-  "botdot stopped while it was sending this, so it is not known whether it went. Look in your Sent mail before you send it again.": "botdot zatrzymał się w trakcie wysyłania, więc nie wiadomo, czy wiadomość poszła. Zajrzyj do wysłanych, zanim wyślesz ją ponownie."
+  "botdot stopped while it was sending this, so it is not known whether it went. Look in your Sent mail before you send it again.": "botdot zatrzymał się w trakcie wysyłania, więc nie wiadomo, czy wiadomość poszła. Zajrzyj do wysłanych, zanim wyślesz ją ponownie.",
+  "Your memory is full, so not every fact could be saved. Ask the Chief to remove old notes, then tap Remember these again.": "Twoja pamięć jest pełna, więc nie wszystkie fakty udało się zapisać. Poproś Szefa o usunięcie starych notatek i stuknij „Zapamiętaj to” jeszcze raz.",
+  "That card was put away": "Ta karta została odłożona.",
+  "That message has no facts to remember": "Ta wiadomość nie ma faktów do zapamiętania.",
+  "Choose at least one line to keep": "Wybierz co najmniej jedną linijkę do zachowania.",
+  "That card has no such line": "Na tej karcie nie ma takiej linijki.",
+  "Say whether to remember the facts or put the card away": "Powiedz, czy zapamiętać fakty, czy odłożyć kartę."
 }

@@ -654,5 +654,11 @@
   "Gmail can't be reached right now. Try again later.": "Al momento Gmail non è raggiungibile. Riprova più tardi.",
   "Gmail couldn't send it.": "Gmail non è riuscito a inviare la mail.",
   "The file {name} is no longer there, so nothing was sent.": "Il file {name} non c'è più, quindi non è stato inviato nulla.",
-  "botdot stopped while it was sending this, so it is not known whether it went. Look in your Sent mail before you send it again.": "botdot si è fermato durante l'invio, quindi non si sa se la mail sia partita. Guarda nella posta inviata prima di inviarla di nuovo."
+  "botdot stopped while it was sending this, so it is not known whether it went. Look in your Sent mail before you send it again.": "botdot si è fermato durante l'invio, quindi non si sa se la mail sia partita. Guarda nella posta inviata prima di inviarla di nuovo.",
+  "Your memory is full, so not every fact could be saved. Ask the Chief to remove old notes, then tap Remember these again.": "La tua memoria è piena, quindi non tutti i fatti sono stati salvati. Chiedi al Capo di rimuovere le note vecchie, poi tocca di nuovo «Ricorda questi».",
+  "That card was put away": "Quella scheda è stata messa da parte.",
+  "That message has no facts to remember": "Quel messaggio non ha fatti da ricordare.",
+  "Choose at least one line to keep": "Scegli almeno una riga da tenere.",
+  "That card has no such line": "Quella scheda non ha una riga così.",
+  "Say whether to remember the facts or put the card away": "Dì se ricordare i fatti o mettere da parte la scheda."
 }

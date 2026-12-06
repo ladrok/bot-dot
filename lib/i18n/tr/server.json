@@ -692,5 +692,11 @@
   "Gmail can't be reached right now. Try again later.": "Gmail'e şu an ulaşılamıyor. Daha sonra tekrar dene.",
   "Gmail couldn't send it.": "Gmail e-postayı gönderemedi.",
   "The file {name} is no longer there, so nothing was sent.": "{name} dosyası artık yok, bu yüzden hiçbir şey gönderilmedi.",
-  "botdot stopped while it was sending this, so it is not known whether it went. Look in your Sent mail before you send it again.": "botdot gönderim sırasında durdu, bu yüzden e-postanın gidip gitmediği bilinmiyor. Tekrar göndermeden önce Gönderilmiş öğeler klasörüne bak."
+  "botdot stopped while it was sending this, so it is not known whether it went. Look in your Sent mail before you send it again.": "botdot gönderim sırasında durdu, bu yüzden e-postanın gidip gitmediği bilinmiyor. Tekrar göndermeden önce Gönderilmiş öğeler klasörüne bak.",
+  "Your memory is full, so not every fact could be saved. Ask the Chief to remove old notes, then tap Remember these again.": "Hafızan dolu, bu yüzden tüm bilgiler kaydedilemedi. Şefe eski notları silmesini söyle, sonra “Bunları hatırla”ya yeniden dokun.",
+  "That card was put away": "O kart kenara bırakıldı.",
+  "That message has no facts to remember": "Bu mesajda hatırlanacak bilgi yok.",
+  "Choose at least one line to keep": "Saklanacak en az bir satır seç.",
+  "That card has no such line": "O kartta böyle bir satır yok.",
+  "Say whether to remember the facts or put the card away": "Bilgilerin hatırlanmasını mı yoksa kartın kenara bırakılmasını mı istediğini söyle."
 }

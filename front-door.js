@@ -1317,13 +1317,14 @@ async function signInRoutes(req, res, p) {
     if (!feedbackReports(account)) return send(res, 404, { error: 'Not found' });
     const reports = doors.listOwnFeedback(account);
     // A fixed report is `fixed: true` once this account runs the fix (#1569): its botdot server ships the What's new note
-    // that names the fix, or a newer one (note ids sort by date), as its /api/version says now, so an account that
+    // that names the fix, or a newer one (note ids sort by date; whatsNew.ships reads ids from before the notes got
+    // their merge dates), as its /api/version says now, so an account that
     // postponed its update gets it only after it switches. A fixed report with no such note, or one the server can't say
     // anything about, is not.
     const named = reports.filter((r) => r.status === 'fixed' && r.fixedIn);
     if (named.length) {
       const newest = (await getFromAccount(account, '/api/version'))?.whatsNew;
-      if (typeof newest === 'string' && newest.length <= 120) for (const r of named) if (r.fixedIn <= newest) r.fixed = true;
+      if (typeof newest === 'string' && newest.length <= 120) for (const r of named) if (whatsNew.ships(newest, r.fixedIn)) r.fixed = true;
     }
     return send(res, 200, { reports });
   }

@@ -143,8 +143,6 @@
       t.setAttribute('role', 'group');
       t.setAttribute('aria-label', tileName(id, els));
       t.append(...els);
-      // The Files and Calendar sections are stops of their own on the page; in a tile the tile is the stop, and Enter on it opens them.
-      for (const section of $$('[data-cf-files], [data-cf-cal]', t)) section.removeAttribute('tabindex');
       t.onkeydown = (e) => key(e, t, c);
       canvas.append(t);
     }
@@ -177,6 +175,8 @@
         // Nothing moves in the column (ADR 273): its tiles are no stops and have no hint of arrow keys.
         t.removeAttribute('tabindex');
         t.removeAttribute('aria-describedby');
+        // With no tile stop, the Files and Calendar sections are the stops again (Enter on a section opens it).
+        for (const section of $$('[data-cf-files], [data-cf-cal]', t)) section.tabIndex = 0;
       }
       if (typeof ProjectOverview === 'object') ProjectOverview.fit(canvas, false);
       window.ProjectCards?.fit(canvas, false); // rows hidden to fit a tile are shown again, and their "more" line goes
@@ -192,7 +192,12 @@
       if (!r) continue;
       Object.assign(t.style, { left: `${r[0]}px`, top: `${r[1]}px`, width: `${r[2]}px`, height: `${r[3]}px` });
     }
-    for (const t of $$('.bc-tile', canvas)) { t.tabIndex = 0; t.setAttribute('aria-describedby', HINT); }
+    for (const t of $$('.bc-tile', canvas)) {
+      t.tabIndex = 0;
+      t.setAttribute('aria-describedby', HINT);
+      // In a tile the tile is the stop, and Enter on it opens the Files and Calendar sections.
+      for (const section of $$('[data-cf-files], [data-cf-cal]', t)) section.removeAttribute('tabindex');
+    }
     window.ProjectCards?.fit(canvas);
     if (typeof ProjectOverview === 'object') ProjectOverview.fit(canvas);
   }

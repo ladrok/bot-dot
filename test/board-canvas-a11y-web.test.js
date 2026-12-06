@@ -161,6 +161,18 @@ test('web: widening a column to the canvas gives the tiles their stops back, and
   assert.ok(p.canvas().children.every((t) => !t.hasAttribute('tabindex') && !t.hasAttribute('aria-describedby')));
 });
 
+test('web: in the column the Files and Calendar sections are the stops (the tiles are none), and on the canvas the tile is', () => {
+  const p = drawn({ width: 600 });
+  const sections = () => [p.root.querySelector('[data-cf-files]'), p.root.querySelector('[data-cf-cal]')];
+  for (const s of sections()) assert.equal(s.getAttribute('tabindex'), '0', 'a keyboard user can reach it in one column');
+  p.env.width = 1200;
+  p.resizes.forEach((f) => f());
+  for (const s of sections()) assert.equal(s.hasAttribute('tabindex'), false, 'on the canvas the tile is the stop');
+  p.env.width = 600;
+  p.resizes.forEach((f) => f());
+  for (const s of sections()) assert.equal(s.getAttribute('tabindex'), '0', 'and back in the column');
+});
+
 test('web: the Files and Calendar sections add no stop of their own inside a tile, and Enter or Space on the tile does what they do', () => {
   const p = drawn();
   // The sections as the page draws them: each with tabindex 0, inside its tile.

@@ -308,7 +308,8 @@ struct BoardCard: View {
                 BuildingCard(card: card, figure: figure, scale: scale)
             } else {
                 if let content = card.body { CardBodyView(content: content, scale: scale, canvas: canvas) }
-                if card.failed { failure }
+                AgeLine(card: card, scale: scale, login: onLogin != nil)
+                if card.failed, card.body == nil || ProjectCards.shared.age(k: card).isEmpty { failure }
                 // In the line of builds, one at a time (#1880): where it stands; its Refresh waits, as while it builds.
                 if let line = ProjectCards.shared.queueLine(k: card) { Text(line).cardFont(.caption, scale: scale).foregroundStyle(.secondary) }
             }
@@ -353,6 +354,33 @@ struct BoardCard: View {
         Text(said).cardFont(.caption, scale: scale).foregroundStyle(card.body != nil ? Color.secondary : .red).lineLimit(2)
         // A button keeps its size: only the card's text grows.
         if let onLogin { Button(tr("Add login"), action: onLogin).buttonStyle(.bordered).controlSize(.small) }
+    }
+}
+
+/// How fresh a card's value is, one muted line under its body (#1881, the words are ProjectCards.age's): "Updated 3h ago",
+/// after a refresh that failed, in orange, "Couldn't refresh · from 2d ago"; a tap says why, and VoiceOver reads it with the line.
+private struct AgeLine: View {
+    let card: ProjectCard
+    let scale: Double
+    let login: Bool
+    @State private var shown = false
+
+    var body: some View {
+        // The age moves on every half minute.
+        TimelineView(.periodic(from: .now, by: 30)) { _ in
+            let age = ProjectCards.shared.age(k: card)
+            let why = ProjectCards.shared.staleWhy(k: card, login: login)
+            if !age.isEmpty {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(age).cardFont(.caption, scale: scale).foregroundStyle(why == nil ? Color.secondary : .orange).lineLimit(1)
+                    if shown, let why { Text(why).cardFont(.caption, scale: scale).foregroundStyle(.secondary).lineLimit(3) }
+                }
+                .contentShape(Rectangle())
+                .onTapGesture { if why != nil { shown.toggle() } }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(why.map { "\(age). \($0)" } ?? age)
+            }
+        }
     }
 }
 

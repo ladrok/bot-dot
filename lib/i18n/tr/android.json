@@ -628,5 +628,6 @@
   "Dark": "Koyu",
   "Starts next": "Sıradaki bu",
   "Waiting its turn · {n} ahead": "Sırasını bekliyor · önünde {n} var",
-  "Thinking of questions…": "Sorular düşünülüyor…"
+  "Thinking of questions…": "Sorular düşünülüyor…",
+  "Couldn't refresh · from {when}": "Güncellenemedi · {when} okundu"
 }

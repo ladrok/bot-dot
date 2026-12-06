@@ -631,5 +631,6 @@
   "The to-do holds 200 open items; tick or delete some.": "В списке дел уже 200 открытых пунктов: отметьте или удалите часть.",
   "The build took too long.": "Создание карточки заняло слишком много времени.",
   "{name} asked for this after reading outside content. Build it?": "Запрос от {name} после чтения внешнего контента. Создать карточку?",
-  "Build it": "Создать"
+  "Build it": "Создать",
+  "Build the card with its one answer, or Close to drop it.": "Создайте карточку её единственным ответом или закройте, чтобы отказаться от неё."
 }

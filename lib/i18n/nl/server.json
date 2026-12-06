@@ -629,5 +629,6 @@
   "The to-do holds 200 open items; tick or delete some.": "De to-do bevat 200 openstaande items; vink er een paar af of verwijder ze.",
   "The build took too long.": "Het bouwen van de kaart duurde te lang.",
   "{name} asked for this after reading outside content. Build it?": "{name} vroeg hierom na het lezen van inhoud van buitenaf. Bouwen?",
-  "Build it": "Bouwen"
+  "Build it": "Bouwen",
+  "Build the card with its one answer, or Close to drop it.": "Bouw de kaart met het ene antwoord, of sluit hem om hem te laten vallen."
 }

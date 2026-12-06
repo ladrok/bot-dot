@@ -40,7 +40,7 @@ async function run(name, viewport, extra, browser) {
     await page.addInitScript(() => localStorage.setItem('botdot.projectChat', 'hidden'));
     const errors = [];
     const sent = [];
-    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('pageerror', (e) => { errors.push(e.message); console.log('PAGEERROR', e.message); });
     page.on('request', (r) => { if (/\/api\/company\/(todos|cards)\//.test(r.url()) && r.method() !== 'GET') sent.push([r.method(), new URL(r.url()).pathname.split('/').slice(3).join('/'), r.postData() ? JSON.parse(r.postData()) : null]); });
     await page.goto(`${srv.base}/#company`);
     const row = (text) => page.locator('.cf-todo, .cf-edit', { hasText: text });
@@ -102,9 +102,43 @@ async function run(name, viewport, extra, browser) {
     assert.equal((await item('e3')).due, day(0), 'the day stays');
     // The date field of the menu: a day of its own.
     await page.locator('[data-cf-chip="e1"]').click();
+    sent.length = 0;
     await page.locator('[data-cf-edit-due]').fill(day(5));
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal(sent.length, 0, `${name}: a day filled in is not sent before Enter`);
+    await page.keyboard.press('Enter');
     await waitFor(async () => (await item('e1')).due === day(5), { what: 'a picked day' });
     assert.deepEqual(sent.at(-1), ['PUT', 'todos/e1', { due: day(5) }]);
+    assert.equal(sent.length, 1);
+
+    // A day typed by keyboard: the field fires `change` on every digit (the year goes 0002, 0020, 0209, 2099), and none of
+    // them may be sent, nor close the menu; Enter sends the whole day, once.
+    // A day whose month and day are the same, so the order of the field's parts (it follows the browser's locale) does not matter.
+    const typedDay = '2027-03-03';
+    sent.length = 0;
+    await page.locator('[data-cf-chip="e1"]').click();
+    await page.locator('[data-cf-edit-due]').click({ position: { x: 6, y: 8 } }); // the first part of the field: the month
+    await page.keyboard.type('03032027', { delay: 60 }); // the month and the day, then the year digit by digit
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal(sent.length, 0, `${name}: nothing is sent while a day is typed`);
+    assert.equal(await page.locator('.cf-when-menu').count(), 1, `${name}: the menu stays open while a day is typed`);
+    assert.equal(await page.locator('[data-cf-edit-due]').inputValue(), typedDay);
+    assert.equal((await item('e1')).due, day(5), 'the item keeps its day until the typed one is sent');
+    await page.keyboard.press('Enter');
+    await waitFor(async () => (await item('e1')).due === typedDay, { what: 'the typed day' });
+    assert.deepEqual(sent, [['PUT', 'todos/e1', { due: typedDay }]], `${name}: one request with the whole day`);
+    // Typed and then left: the focus going elsewhere sends it too (once).
+    sent.length = 0;
+    const leftDay = '2027-04-04';
+    await page.locator('[data-cf-chip="e1"]').click();
+    await page.locator('[data-cf-edit-due]').click({ position: { x: 6, y: 8 } });
+    await page.keyboard.type('04042027', { delay: 60 });
+    assert.equal(sent.length, 0);
+    await page.locator('[data-cf-todo-head] h2').click(); // outside the menu: its blur, then the click that closes it
+    await waitFor(async () => (await item('e1')).due === leftDay, { what: 'the typed day, sent as the menu closed' });
+    assert.deepEqual(sent, [['PUT', 'todos/e1', { due: leftDay }]], `${name}: sent once as the menu closes`);
+    assert.equal(await page.locator('.cf-when-menu').count(), 0);
+    sent.length = 0;
 
     // ---- the head: the Who menu; the start line when a dated item of the owner's goes to a bot ----
     await page.locator('[data-cf-head="e5"]').click();

@@ -571,7 +571,7 @@
     const days = c.day && Company.onBoard(c, 'days');
     const panel = team || Company.onBoard(c, 'todo');
     // What the fields hold, and which has the focus: the floor drawn again keeps them.
-    const kept = ['#cf-add input', '#cf-edit input', '#cf-change input', '#cf-decide input', '#cf-source-app', '#cf-source-what', ...(window.ProjectCards?.FIELDS || [])].map((sel) => { const el = $(sel, root); return el && { sel, value: el.value, focus: document.activeElement === el }; }).filter(Boolean);
+    const kept = ['#cf-add input', '#cf-edit input', '[data-cf-edit-due]', '#cf-change input', '#cf-decide input', '#cf-source-app', '#cf-source-what', ...(window.ProjectCards?.FIELDS || [])].map((sel) => { const el = $(sel, root); return el && { sel, value: el.value, focus: document.activeElement === el }; }).filter(Boolean);
     const focus = kept.some((k) => k.focus) ? null : focusKey(root);
     root.innerHTML = `<div class="cf-home">
       <header class="cf-top"${one ? ' data-cf-ov-feed' : ''}><h1>${Company.pickHTML(c.name || c.start)}</h1>${Company.gearHTML()}${Company.tidyHTML()}${Company.chiefHTML()}${days ? `<span class="cf-day">${tr('Day {n} of 90', { n: c.day })}</span>` : ''}${Company.railOn() ? Company.toolsHTML() : ''}</header>
@@ -815,7 +815,9 @@
     const line = CompanyTodo.startLine(t, patch);
     const was = t.text;
     if ('text' in patch) t.text = patch.text; // drawn at once, not the old words until botdot answers
-    Company.redraw();
+    // A menu left open is not drawn again before the answer: a click on a button of it, that the blur of the date field
+    // came before, would land on a button that is gone.
+    if (!keepOpen || 'text' in patch) Company.redraw();
     if (await send(`/company/todos/${encodeURIComponent(id)}`, 'PUT', patch)) {
       if (line) { const bot = botById(patch.bot ?? t.bot)?.name || ''; toast(line === 'today' ? tr('{bot} starts on it today', { bot }) : tr('{bot} starts on it on that day', { bot })); }
       return;
@@ -841,14 +843,31 @@
     if (!t) return;
     $$('[data-cf-quick]', root).forEach((b) => (b.onclick = () => edit(id, CompanyTodo.quickPicks(t).find((p) => p.key === b.dataset.cfQuick)?.patch || {})));
     $$('[data-cf-edit-pick]', root).forEach((b) => (b.onclick = () => edit(id, { bot: b.dataset.cfEditPick })));
-    $('[data-cf-edit-due]', root)?.addEventListener('change', (e) => edit(id, { due: e.target.value }));
+    // The date field fires `change` on each digit typed (a year typed is 0002, 0020, 0209, 2099), so the value is kept here
+    // and sent once, on Enter, when the field loses the focus or when the menu closes (commitDue); a half-typed one is no value.
+    const due = $('[data-cf-edit-due]', root);
+    if (due) {
+      due.addEventListener('change', (e) => { if (editing?.id === id) editing.due = e.target.validity.badInput ? undefined : e.target.value; });
+      due.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); commitDue(false); } });
+      due.addEventListener('blur', (e) => { if (e.target.isConnected) commitDue(true); }); // not the blur of a field a redraw took away
+    }
     $$('[data-cf-edit-rhythm]', root).forEach((b) => (b.onclick = () => edit(id, { repeat: CompanyTodo.rhythm(b.dataset.cfEditRhythm, t.due) }, { keepOpen: true })));
     $$('[data-cf-edit-day]', root).forEach((b) => (b.onclick = () => edit(id, { repeat: CompanyTodo.flipDay(t.repeat, Number(b.dataset.cfEditDay)) }, { keepOpen: true })));
     $('[data-cf-edit-n]', root)?.addEventListener('change', (e) => edit(id, { repeat: CompanyTodo.everyN(t.repeat, e.target.value) }, { keepOpen: true }));
   }
-  // A click outside the open Who or When menu of an item, or Escape, closes it.
-  document.addEventListener('click', (e) => { if (editing && editing.part !== 'text' && !e.target.closest?.('.cf-menu, [data-cf-chip], [data-cf-head]')) { editing = null; Company.redraw(); } });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && editing && editing.part !== 'text') { editing = null; Company.redraw(); } });
+  // The day typed in the When menu of an item, sent once: false when there is none to send.
+  function commitDue(keepOpen) {
+    const was = editing;
+    if (was?.part !== 'when' || was.due === undefined) return false;
+    const due = was.due;
+    was.due = undefined;
+    edit(was.id, { due }, { keepOpen });
+    return true;
+  }
+  // A click outside the open Who or When menu of an item, or Escape, closes it (a day typed in it is sent first).
+  const closeItemMenu = () => { commitDue(false); editing = null; Company.redraw(); };
+  document.addEventListener('click', (e) => { if (editing && editing.part !== 'text' && !e.target.closest?.('.cf-menu, [data-cf-chip], [data-cf-head]')) closeItemMenu(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && editing && editing.part !== 'text') closeItemMenu(); });
   // The owner's answer at a check-in. Change direction opens a new chat with the Chief, the words started for them;
   // Stop says how many jobs it switched off.
   async function checkin(k, decision, button) {

@@ -54,6 +54,15 @@ test('showing the piece by chat or by hand counts too: a later hide sticks', asy
   assert.equal(r.data.board.includes('todo'), false);
 });
 
+test('a project saved before todoOn, with items and To-do hidden, keeps it hidden when a bot adds one', async () => {
+  const items = [1, 2, 3].map((n) => ({ id: `t${n}`, text: `Old ${n}`, done: n === 1, at: '2026-11-01T00:00:00.000Z', by: 'you' }));
+  writeData(path.join(srv.data, 'company.json'), project('before', { board: ['goals'], todos: items }));
+  const r = await srv.asChief(at('/company/todos', 'before'), { method: 'POST', body: { text: 'Remind me to call Ann' } });
+  assert.equal(r.status, 201, JSON.stringify(r.data));
+  assert.equal(r.data.board.includes('todo'), false, 'the owner hid it before this change');
+  assert.equal('todoOn' in r.data, false);
+});
+
 test('a project from before boards (no board) is untouched: it shows every piece already', async () => {
   writeData(path.join(srv.data, 'company.json'), project('legacy'));
   const r = await srv.asChief(at('/company/todos', 'legacy'), { method: 'POST', body: { text: 'Old project item' } });

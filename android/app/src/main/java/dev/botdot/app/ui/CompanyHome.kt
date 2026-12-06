@@ -201,13 +201,15 @@ private fun CompanyHomeBody(ui: CompanyUi, c: Company, ways: CompanyWays, overvi
         // Needs you: its cards, and the questions bots and the Chief ask in this project's chats, only when something waits,
         // and then always, first, above the arranged tiles (ADR 252).
         val boardNeeds by ui.app.store.needs.value.collectAsState()
+        // A board card's question is answered by its choice through the project's shared desk, which says a refusal and reads the project again.
+        val answerCard: (String, String, (Boolean) -> Unit) -> Unit = { card, text, done -> ui.scope.launch { done(ui.desk?.answer(card, text) ?: false) } }
         val needsYou = if (one) dev.botdot.app.data.Overviews.needsYou(c, here, boardNeeds, feed?.snapshot?.questions().orEmpty()) else null
         val needsTile = needsYou != null
         val needsBox: @Composable (Modifier) -> Unit = { m ->
             Column(m.fillMaxWidth().raised(Radius.card).padding(Space.s16), verticalArrangement = Arrangement.spacedBy(Space.s12)) {
                 Text(tr("Needs you"), color = p.text, fontSize = Type.s16, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
                 needsYou?.let { n ->
-                    if (n.questions.isNotEmpty()) OverviewRows(n.questions, bots, openEntry)
+                    if (n.questions.isNotEmpty()) OverviewRows(n.questions, bots, openEntry, onAnswer = answerCard)
                     n.asks.forEach { ask -> Text(dev.botdot.app.data.Overviews.askText(ask), color = p.text, modifier = Modifier.clickable(onClickLabel = tr("Review"), onClick = ways.onNeeds)) }
                 }
                 rows()
@@ -219,7 +221,7 @@ private fun CompanyHomeBody(ui: CompanyUi, c: Company, ways: CompanyWays, overvi
             FixedProjectOverview(ui, c, ways) { asked, open ->
                 dev.botdot.app.data.Overviews.needsYou(c, here, needs, asked)?.let { n ->
                     Text(tr("Needs you"), fontSize = Type.s16, fontWeight = FontWeight.SemiBold)
-                    if (n.questions.isNotEmpty()) OverviewRows(n.questions, bots, open, sites = sitesShown(features))
+                    if (n.questions.isNotEmpty()) OverviewRows(n.questions, bots, open, sites = sitesShown(features), onAnswer = answerCard)
                     n.asks.forEach { ask -> Text(dev.botdot.app.data.Overviews.askText(ask), color = p.text, modifier = Modifier.clickable(onClickLabel = tr("Review"), onClick = ways.onNeeds)) }
                     rows()
                 }

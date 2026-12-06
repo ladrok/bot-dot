@@ -432,3 +432,15 @@ test('Android\'s Home says the same for a team\'s key, from the shared rule', ()
   assert.match(home, /asks = line\.asks \|\| k\.group\.id in teamKeysWaiting/);
   assert.match(read('android/shared/src/commonMain/kotlin/dev/botdot/app/data/Spaces.kt'), /fun teamKeysWaiting\(/);
 });
+
+test('projectWaits: a board card whose next question waits is one wait of the square, as its row in Needs you (#1885)', () => {
+  const project = { teams: [], bots: [], cards: [
+    { id: 'k1', state: 'asking', questions: [{ q: 'Which?', choices: [] }], answers: [] },
+    { id: 'k2', state: 'asking', questions: [{ q: 'A?', choices: [] }, { q: 'B?', choices: [] }], answers: [{ q: 'A?', a: 'x' }] },
+    { id: 'k3', state: 'asking', questions: [{ q: 'Which?', choices: [] }], answers: [{ q: 'Which?', a: 'x' }] },
+    { id: 'k4', state: 'asking', answers: [] },
+    { id: 'k5', state: 'ready', answers: [] },
+  ] };
+  assert.equal(Keypad.projectWaits(project, [], []), 2, 'one open question each: k1 and k2; answered, not yet asked and built ones are none');
+  assert.equal(Keypad.projectWaits({ teams: [], bots: [] }, [], []), 0, 'a project without cards');
+});

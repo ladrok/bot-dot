@@ -279,6 +279,8 @@ html.kb .composer, html.kb .kp-chief { margin-bottom: var(--sp-12); }
 /* The searched words, in the open chat. */
 mark.hl { background: color-mix(in srgb, #e8b83a 42%, transparent); color: inherit; border-radius: var(--r-8); padding: 0 1px; }
 .found > * { animation: found 2s ease-out; }
+/* The tile of a board card whose question was tapped in Needs you (#1885), ringed the way a search match is. */
+.po-ringed { animation: found 2s ease-out; border-radius: var(--r-14); }
 @keyframes found { 0%, 40% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, var(--dot)) 45%, transparent); border-radius: var(--r-14); } 100% { box-shadow: 0 0 0 3px transparent; } }
 /* The top bar's tools: Search, the admin page (the admin's session only), Feedback and Settings, as icons. */
 .side-tools { flex: none; display: flex; align-items: center; gap: var(--sp-4); margin-left: auto; }
@@ -4019,6 +4021,8 @@ div.po-row { cursor: pointer; }
 .po-who > .po-meta, .po-who > .po-text { grid-column: 2; }
 .po-who > .avatar svg { width: 100%; height: 100%; display: block; }
 button.po-meta { width: 100%; padding: 0; text-align: left; font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+/* A board card's question in Needs you (#1885): its choices stand under its words, in the text's column; the card's tile is ringed when the row is tapped. */
+.po-who > .po-choices { grid-column: 2; margin-top: var(--sp-8); }
 button.po-meta:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 /* A project update: one card of the block kit in a chat (public/project-update.js, #1755). */
 .bubble.from-bot.pu { max-width: min(100%, 680px); width: 100%; padding: 0; background: none; box-shadow: none; border-radius: 0; line-height: 1.5; }

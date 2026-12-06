@@ -25,7 +25,7 @@ const ProjectOverview = (() => {
   // to-do of theirs. A bot this page does not know yet (or a team chat's entry without one) keeps the place empty, so the rows stay aligned.
   const YOU = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>';
   function head(x) {
-    if (x.chatId) return botFigure(CHIEF_COLOR, x.state === 'working' ? 'working' : 'idle', 'sm', Figure.CHIEF);
+    if (x.chatId || x.cardId) return botFigure(CHIEF_COLOR, x.state === 'working' ? 'working' : 'idle', 'sm', Figure.CHIEF); // a card's question is the Chief's
     if (!x.botId && !x.groupId) return `<span class="cf-you sm">${YOU}</span>`;
     const b = x.botId && botById(x.botId);
     return b ? botFigure(b.color, b.state, 'sm', b.outfit, b.id) : '<span class="avatar sm" aria-hidden="true"></span>';
@@ -40,9 +40,13 @@ const ProjectOverview = (() => {
   function ticks() { document.querySelectorAll('[data-po-at]').forEach((el) => { el.textContent = ago(el.dataset.poAt); }); }
   // An error is an alert once, when its text first appears or changes; while it stays, the line is plain.
   const alertOf = (s, key, said) => { const first = !!s[key] && s[said] !== s[key]; s[said] = s[key]; return first ? ' role="alert"' : ''; };
+  // A board card's question (#1885): the Chief's, with the card's likely answers as chips; a tap on a chip answers it (the owner's
+  // alone, ADR 123), a tap on the row goes to the card's tile, where the owner can type their own.
+  const cardRow = (x) => `<div class="po-row po-who po-card" data-po-card="${esc(x.cardId)}">${head(x)}
+      <button type="button" class="po-meta"><b>${esc(x.name)}</b><span>${esc(label(x.state))}${x.at ? ` · ${when(x)}` : ''}</span></button><span class="po-text md">${x.text ? mdPreview(x.text) : esc(label(x.state))}</span>${(x.choices || []).length ? `<div class="pc-choices po-choices">${x.choices.map((k) => `<button type="button" class="co-chip" data-po-pick="${esc(k)}">${esc(k)}</button>`).join('')}</div>` : ''}</div>`;
   function rows(items, empty = '') {
-    return items.length ? items.map((x) => `<div class="po-row po-who" ${x.groupId ? `data-po-group="${esc(x.groupId)}"` : x.chatId ? `data-po-chief="${esc(x.chatId)}"` : x.botId ? `data-po-bot="${esc(x.botId)}"` : 'data-po-chat'}${aim(x)}>${head(x)}
-      <button type="button" class="po-meta"><b>${esc(x.name)}</b><span>${esc(label(x.state))}${x.at ? ` · ${when(x)}` : ''}</span></button><span class="po-text md">${x.text ? mdPreview(x.text) : esc(label(x.state))}${x.note ? `<span class="po-note">${esc(x.note)}</span>` : ''}</span></div>`).join('') : empty ? `<p class="po-empty">${empty}</p>` : '';
+    return items.length ? items.map((x) => (x.cardId ? cardRow(x) : `<div class="po-row po-who" ${x.groupId ? `data-po-group="${esc(x.groupId)}"` : x.chatId ? `data-po-chief="${esc(x.chatId)}"` : x.botId ? `data-po-bot="${esc(x.botId)}"` : 'data-po-chat'}${aim(x)}>${head(x)}
+      <button type="button" class="po-meta"><b>${esc(x.name)}</b><span>${esc(label(x.state))}${x.at ? ` · ${when(x)}` : ''}</span></button><span class="po-text md">${x.text ? mdPreview(x.text) : esc(label(x.state))}${x.note ? `<span class="po-note">${esc(x.note)}</span>` : ''}</span></div>`)).join('') : empty ? `<p class="po-empty">${empty}</p>` : '';
   }
   function html(c) {
     refresh(c);
@@ -88,6 +92,19 @@ const ProjectOverview = (() => {
       }
     }
   }
+  // The owner's answer to a card's question: the project as it is now is drawn again; what the server refuses is said in its words.
+  async function answerCard(cid, text) {
+    try { Company.changed({ company: await api(Company.at(`/company/cards/${encodeURIComponent(cid)}/answer`), { method: 'POST', body: { text } }) }); } catch (e) { toast(e.message, true); Company.redraw(); }
+  }
+  // The card's tile, scrolled to and ringed for a moment (the same ring as a search match).
+  function showCard(cid) {
+    const id = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(cid) : cid;
+    const tile = document.querySelector(`.bc-tile[data-tile="card:${id}"], [data-pc-asking="${id}"], [data-pc-card="${id}"]`);
+    if (!tile) return;
+    tile.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+    tile.classList.add('po-ringed');
+    setTimeout(() => tile.classList.remove('po-ringed'), 2000);
+  }
   function wire(root, c) {
     const folder = () => ({ folder: c.folder.name, name: c.name || c.start, color: c.color });
     root.querySelector('[data-po-refresh]')?.addEventListener('click', () => { refresh(c, true); Company.redraw(); });
@@ -100,6 +117,11 @@ const ProjectOverview = (() => {
     open('[data-po-group]', (b) => { state.jump = b.dataset.poRun ? { runId: b.dataset.poRun, group: { id: b.dataset.poGroup } } : null; setView('group', b.dataset.poGroup); });
     open('[data-po-chief]', (b) => { state.jump = b.dataset.poIndex ? { chatId: b.dataset.poChief, index: Number(b.dataset.poIndex) } : null; Dock.openChief(b.dataset.poChief); });
     open('[data-po-chat]', () => Dock.openDefault());
+    // A card's question (#1885): a chip answers it, the row shows the card's tile (an arranged board's or the row's), ringed.
+    root.querySelectorAll('[data-po-card]').forEach((row) => {
+      row.querySelectorAll('[data-po-pick]').forEach((b) => { b.onclick = (e) => { e.stopPropagation?.(); b.disabled = true; return answerCard(row.dataset.poCard, b.dataset.poPick); }; });
+      row.onclick = (e) => { if (!e.target.closest('[data-po-pick]')) showCard(row.dataset.poCard); };
+    });
     root.querySelectorAll('[data-po-file]').forEach((b) => b.onclick = () => c.folder && Files.openFolderFile(folder(), b.dataset.poFile));
     root.querySelector('[data-po-folder]')?.addEventListener('click', () => Files.openFolder(folder()));
   }
@@ -107,7 +129,16 @@ const ProjectOverview = (() => {
   setInterval(() => { if (!document.hidden && state.company && Company.place() === 'company' && (state.view === 'company' || Dock.docked()) && document.querySelector('[data-po-root], [data-cf-ov], [data-cf-ov-feed]')) { refresh(state.company, true); ticks(); } }, 30_000);
   // The questions waiting for the owner (a bot's, a team chat's, the Chief's): they stand in Needs you, not under Blockers.
   // A question in a chat that already has a card in Needs you (the Chief's) is that card's: shown once, as the card.
-  const questions = (c, cards = []) => (stateOf(c.id).data?.blockers || []).filter((x) => x.state === 'asks' && (!x.chatId || !cards.some((k) => k.a?.chatId === x.chatId)));
+  // A board card's row follows the project's own `cards` (#1885, Android's Overviews.liveCards): the row of a card that is answered,
+  // built or gone is dropped, and one that now asks its next question says that one, so an answer shows at once and a chip never
+  // answers a question that has moved on, while the cached snapshot is up to 30 s old.
+  const live = (c, x) => {
+    if (!x.cardId) return x;
+    const k = (c.cards || []).find((y) => y.id === x.cardId);
+    const q = k?.state === 'asking' && Array.isArray(k.questions) ? k.questions[(k.answers || []).length] : null;
+    return q ? { ...x, text: q.q, choices: q.choices || [] } : null;
+  };
+  const questions = (c, cards = []) => (stateOf(c.id).data?.blockers || []).filter((x) => x.state === 'asks' && (!x.chatId || !cards.some((k) => k.a?.chatId === x.chatId))).map((x) => live(c, x)).filter(Boolean);
   // What the page shows of a project's snapshot, as the page's signature holds it. The time it was taken (`at`) and
   // `busy` change with every fetch and show only in the overview page's "Updated" stamp, so only that page keys on
   // them. A row's own time is part of the key (a bot that did the same again has a new one, and its age is drawn from

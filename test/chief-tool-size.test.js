@@ -41,6 +41,7 @@ test("the Chief's tools are about 25k characters shorter", () => {
   // 117.3k: quote on remember and update_note, the user's words a note rests on (ADR 278).
   // 117.5k: request_login says it replaces the secret of a saved login in place (#1818).
   // 118.7k: list_project_todos and list_project_cards, the to-do and the cards as lines, and the short answers of the write tools (#1883).
-  // 119.9k: doing, note and result on add_project_todo and set_project_todo, where an item stands and what came out of it (ADR 285).
-  assert.ok(size < 119_900, `${size} characters`);
+  // 118.9k: add_project_card and change_project_card wait for the card's questions and return them (#1885).
+  // 120.1k: doing, note and result on add_project_todo and set_project_todo, where an item stands and what came out of it (ADR 285).
+  assert.ok(size < 120_100, `${size} characters`);
 });

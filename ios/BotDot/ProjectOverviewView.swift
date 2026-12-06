@@ -86,21 +86,54 @@ struct OverviewRows: View {
     /// In place of none; nil draws nothing.
     let empty: String?
     let onOpen: (OverviewEntry) -> Void
+    /// A board card's question (card-asks-in-needs): the owner's tap on one of its choices, with the card's id and the choice;
+    /// the answer is the owner's alone (ADR 123). nil draws no choices.
+    var onAnswer: ((String, String) async -> Bool)? = nil
 
     var body: some View {
         if items.isEmpty, let empty { Text(empty).foregroundStyle(.secondary) }
         ForEach(items, id: \.id) { e in
-            Button { onOpen(e) } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(e.name).fontWeight(.semibold)
-                    Text(Overviews.shared.meta(e: e)).font(.caption).foregroundStyle(.secondary)
-                    // The bot's Markdown, as in its chat, in at most four lines (as Android's Overview).
-                    if e.text.isEmpty { Text(Overviews.shared.text(e: e)) } else { Text(MarkdownView.inline(e.text)).lineLimit(4) }
+            VStack(alignment: .leading, spacing: 8) {
+                Button { onOpen(e) } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(e.name).fontWeight(.semibold)
+                        Text(Overviews.shared.meta(e: e)).font(.caption).foregroundStyle(.secondary)
+                        // The bot's Markdown, as in its chat, in at most four lines (as Android's Overview).
+                        if e.text.isEmpty { Text(Overviews.shared.text(e: e)) } else { Text(MarkdownView.inline(e.text)).lineLimit(4) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .buttonStyle(.borderless)
+                .tint(.primary)
+                if let cardId = e.cardId, let onAnswer, !e.choices.isEmpty {
+                    CardChoices(cardId: cardId, choices: e.choices, onAnswer: onAnswer).id(e.text)
+                }
             }
-            .buttonStyle(.borderless)
-            .tint(.primary)
+        }
+    }
+}
+
+/// A board card's likely answers under its question in Needs you, one tap each; locked from the tap until botdot answered,
+/// and a refusal unlocks it (Android's OverviewRow).
+struct CardChoices: View {
+    let cardId: String
+    let choices: [String]
+    let onAnswer: (String, String) async -> Bool
+    @State private var sent = false
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(choices, id: \.self) { choice in
+                    Button(choice) {
+                        sent = true
+                        Task { if !(await onAnswer(cardId, choice)) { sent = false } }
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(sent)
+                }
+            }
         }
     }
 }

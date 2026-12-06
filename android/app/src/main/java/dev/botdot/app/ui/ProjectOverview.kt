@@ -1,6 +1,7 @@
 package dev.botdot.app.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.testTag
@@ -105,15 +107,18 @@ private fun OverviewSection(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-internal fun OverviewRows(items: List<OverviewEntry>, bots: List<Bot>?, open: (OverviewEntry) -> Unit, empty: String? = null, sites: Boolean = false) {
+internal fun OverviewRows(items: List<OverviewEntry>, bots: List<Bot>?, open: (OverviewEntry) -> Unit, empty: String? = null, sites: Boolean = false, onAnswer: ((cardId: String, text: String, done: (Boolean) -> Unit) -> Unit)? = null) {
     val p = LocalPaper.current
     if (items.isEmpty() && empty != null) Text(empty, color = p.muted)
-    items.forEach { x -> OverviewRow(x, bots, open, sites) }
+    items.forEach { x -> OverviewRow(x, bots, open, sites, onAnswer = onAnswer) }
 }
 
 @Composable
-private fun OverviewRow(x: OverviewEntry, bots: List<Bot>?, open: (OverviewEntry) -> Unit, sites: Boolean = false, probe: Boolean = false) {
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+private fun OverviewRow(x: OverviewEntry, bots: List<Bot>?, open: (OverviewEntry) -> Unit, sites: Boolean = false, probe: Boolean = false, onAnswer: ((cardId: String, text: String, done: (Boolean) -> Unit) -> Unit)? = null) {
     val p = LocalPaper.current
+    // Locked from the tap until botdot answered: a refusal unlocks it (as a card's own questions do, #1872).
+    var sent by remember(x.cardId, x.text) { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).then(if (probe) Modifier.clearAndSetSemantics {} else Modifier.clickable { open(x) }).padding(vertical = Space.s8), horizontalArrangement = Arrangement.spacedBy(Space.s12)) {
         // Whose it is (web: head in public/project-overview.js): the bot's head, the Chief's, or the owner's.
         Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
@@ -135,6 +140,14 @@ private fun OverviewRow(x: OverviewEntry, bots: List<Bot>?, open: (OverviewEntry
             }
             // A to-do someone is doing: its note beside it, plain text (ADR 285).
             x.note?.takeIf { it.isNotBlank() }?.let { Text(it, color = p.muted, fontSize = Type.s12, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+            // A board card's question (card-asks-in-needs): its likely answers, one tap each; the owner alone answers (ADR 123). Their own words go on the card's tile.
+            val cardId = x.cardId
+            if (cardId != null && onAnswer != null && !probe && x.choices.isNotEmpty()) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s8), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
+                x.choices.forEach { choice ->
+                    Text(choice, color = p.text, fontSize = Type.s14, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.clip(Radius.pill).background(p.fill).clickable(enabled = !sent) { sent = true; onAnswer(cardId, choice) { ok -> if (!ok) sent = false } }.heightIn(min = 40.dp).padding(horizontal = Space.s16, vertical = Space.s8))
+                }
+            }
         }
     }
 }

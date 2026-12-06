@@ -450,11 +450,13 @@ struct NeedsYou: View {
     var questions: [OverviewEntry] = []
     var asks: [Ask] = []
     var onQuestion: (OverviewEntry) -> Void = { _ in }
+    /// A board card's question answered with one of its choices (card-asks-in-needs): the card's id and the choice.
+    var onCardAnswer: ((String, String) async -> Bool)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(tr("Needs you")).font(.headline)
-            if !questions.isEmpty { OverviewRows(items: questions, empty: nil, onOpen: onQuestion) }
+            if !questions.isEmpty { OverviewRows(items: questions, empty: nil, onOpen: onQuestion, onAnswer: onCardAnswer) }
             ForEach(asks, id: \.id) { a in Text(Overviews.shared.askText(a: a)).font(.subheadline).lineLimit(2) }
             ForEach(Array(waiting.enumerated()), id: \.offset) { _, w in
                 HStack(spacing: 8) {

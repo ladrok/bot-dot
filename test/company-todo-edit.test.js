@@ -89,42 +89,64 @@ test('a done item has no picks', () => {
 });
 
 // ---------- the start line (ADR 190) ----------
+// Worked out from the item as it was and as botdot answered it. `answered` stands for botdot's answer to a PUT of `patch`:
+// the patch applied, an empty bot or day removed, and whatever settle() moved given as `moved`.
+const answered = (t, patch, moved = {}) => {
+  const o = { ...t, ...patch, ...moved };
+  for (const k of ['bot', 'due']) if (o[k] === '') delete o[k];
+  return o;
+};
+const line = (t, patch, moved) => T.startLine(t, answered(t, patch, moved), NOW);
 
 test('the owner moving an item for a bot to today or earlier says the bot starts on it today', () => {
   const t = item({ bot: 'b1', due: '2026-12-20' });
-  assert.equal(T.startLine(t, { due: '2026-12-09' }, NOW), 'today');
-  assert.equal(T.startLine(t, { due: '2026-12-08' }, NOW), 'today', 'yesterday starts too');
+  assert.equal(line(t, { due: '2026-12-09' }), 'today');
+  assert.equal(line(t, { due: '2026-12-08' }), 'today', 'yesterday starts too');
 });
 
 test('a later day says the bot starts on that day', () => {
-  assert.equal(T.startLine(item({ bot: 'b1', due: '2026-12-09' }), { due: '2026-12-11' }, NOW), 'later');
+  assert.equal(line(item({ bot: 'b1', due: '2026-12-09' }), { due: '2026-12-11' }), 'later');
 });
 
 test('a day before yesterday is not started: no line (the sweep leaves an old list)', () => {
-  assert.equal(T.startLine(item({ bot: 'b1', due: '2026-12-20' }), { due: '2026-12-07' }, NOW), null);
+  assert.equal(line(item({ bot: 'b1', due: '2026-12-20' }), { due: '2026-12-07' }), null);
 });
 
 test("an item for the owner, an undated one and one the Chief or a bot added start nothing", () => {
-  assert.equal(T.startLine(item({ due: '2026-12-20' }), { due: '2026-12-09' }, NOW), null, 'for the owner');
-  assert.equal(T.startLine(item({ bot: 'b1', due: '2026-12-09' }), { due: '' }, NOW), null, 'No date');
-  assert.equal(T.startLine(item({ bot: 'b1' }), { text: 'New words' }, NOW), null, 'a text change of an undated item');
-  assert.equal(T.startLine(item({ bot: 'b1', due: '2026-12-20', by: 'chief' }), { due: '2026-12-09' }, NOW), null, "the Chief's item");
-  assert.equal(T.startLine(item({ bot: 'b1', due: '2026-12-20', by: 'bo' }), { due: '2026-12-09' }, NOW), null, "a bot's item");
+  assert.equal(line(item({ due: '2026-12-20' }), { due: '2026-12-09' }), null, 'for the owner');
+  assert.equal(line(item({ bot: 'b1', due: '2026-12-09' }), { due: '' }), null, 'No date');
+  assert.equal(line(item({ bot: 'b1' }), { text: 'New words' }), null, 'a text change of an undated item');
+  assert.equal(line(item({ bot: 'b1', due: '2026-12-20', by: 'chief' }), { due: '2026-12-09' }), null, "the Chief's item");
+  assert.equal(line(item({ bot: 'b1', due: '2026-12-20', by: 'bo' }), { due: '2026-12-09' }), null, "a bot's item");
+  assert.equal(T.startLine(item({ bot: 'b1', due: '2026-12-20' }), null, NOW), null, 'no item in the answer');
 });
 
 test("the owner's own move starts it again, so a reassign of a dated item says so too (#1870: it clears `started`)", () => {
   const t = item({ bot: 'b1', due: '2026-12-09', started: '2026-12-09' });
-  assert.equal(T.startLine(t, { bot: 'b2' }, NOW), 'today');
-  assert.equal(T.startLine(t, { bot: '' }, NOW), null, 'to the owner');
-  assert.equal(T.startLine(item({ due: '2026-12-09' }), { bot: 'b2' }, NOW), 'today', 'from the owner to a bot');
-  assert.equal(T.startLine(item({ bot: 'b1' }), { bot: 'b2' }, NOW), null, 'undated');
+  assert.equal(line(t, { bot: 'b2' }), 'today');
+  assert.equal(line(t, { bot: '' }), null, 'to the owner');
+  assert.equal(line(item({ due: '2026-12-09' }), { bot: 'b2' }), 'today', 'from the owner to a bot');
+  assert.equal(line(item({ bot: 'b1' }), { bot: 'b2' }), null, 'undated');
 });
 
 test('an edit that moves neither the day nor the bot starts nothing', () => {
   const t = item({ bot: 'b1', due: '2026-12-09', started: '2026-12-09' });
-  assert.equal(T.startLine(t, { text: 'Fix the typo' }, NOW), null);
-  assert.equal(T.startLine(t, { repeat: null }, NOW), null);
-  assert.equal(T.startLine(t, { due: '2026-12-09' }, NOW), null, 'the same day');
+  assert.equal(line(t, { text: 'Fix the typo' }), null);
+  assert.equal(line(t, { repeat: null }), null);
+  assert.equal(line(t, { due: '2026-12-09' }), null, 'the same day');
+});
+
+test("a repeat given to an undated item for a bot makes it due today (settle), and the bot starts on it today", () => {
+  const t = item({ bot: 'b1' });
+  assert.equal(line(t, { repeat: { every: 'day' } }, { due: NOW }), 'today');
+  assert.equal(line(item({}), { repeat: { every: 'day' } }, { due: NOW }), null, 'for the owner');
+});
+
+test('a weekly or monthly rhythm that moves a dated item onto its own day says the bot starts on that day', () => {
+  const t = item({ bot: 'b1', due: '2026-12-09' }); // a Wednesday
+  assert.equal(line(t, { repeat: { every: 'week', days: [1] } }, { due: '2026-12-14' }), 'later', 'to the next Monday');
+  assert.equal(line(t, { repeat: { every: 'week', days: [3] } }), null, 'the same weekday: the day stays');
+  assert.equal(line(t, { repeat: { every: 'month', day: 15 } }, { due: '2026-12-15' }), 'later', 'to the 15th');
 });
 
 // ---------- the rhythm the When menu makes ----------

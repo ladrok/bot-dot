@@ -635,19 +635,18 @@ class ProjectDesk(
 
     /**
      * An item edited (#1882): only what differs from the item is sent ([ProjectTodo.changes], never `by`); nothing differs, nothing
-     * is sent. When the owner's move makes a bot start on it, the notice says so ([ProjectTodo.startLine]). Whether it went.
+     * is sent. When the owner's move makes a bot start on it, the notice says so, worked out from the item as botdot answers it
+     * ([ProjectTodo.startLine]). Whether it went.
      */
     @Throws(Exception::class)
     suspend fun editTodo(id: String, e: ProjectTodo.Edit): Boolean {
         val t = company()?.todos?.firstOrNull { it.id == id } ?: return false
         val fields = ProjectTodo.changes(t, e)
         if (fields.isEmpty()) return true
-        val start = ProjectTodo.startLine(t, e)
         if (!call { it.updateTodo(id, fields) }) return false
-        if (start != null) {
-            val who = e.bot ?: t.bot
-            say(ProjectTodo.startWords(start, store.bots.value.value.orEmpty().firstOrNull { it.id == who }?.name.orEmpty()))
-        }
+        val now = company()?.todos?.firstOrNull { it.id == id }
+        val start = ProjectTodo.startLine(t, now)
+        if (start != null) say(ProjectTodo.startWords(start, store.bots.value.value.orEmpty().firstOrNull { it.id == now?.bot }?.name.orEmpty()))
         return true
     }
 

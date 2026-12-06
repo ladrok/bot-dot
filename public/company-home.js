@@ -803,8 +803,9 @@
   }
   addEventListener('pagehide', () => { deleteHolds.flush(); });
   // What an edit sends: only what changed (CompanyTodo.changes), never `by`. The answer is the company as botdot has
-  // it, since settle() may move the day onto a repeat's rhythm. A move of the day or the bot of the owner's item for a
-  // bot says that the bot starts on it (CompanyTodo.startLine, ADR 190).
+  // it, since settle() may move the day (onto a repeat's rhythm, or to today for a repeat given to an undated item). A
+  // move of the day or the bot of the owner's item for a bot says that the bot starts on it, worked out from the item
+  // as botdot answers it (CompanyTodo.startLine, ADR 190).
   async function edit(id, want, { keepOpen = false } = {}) {
     const t = itemOf(id);
     if (!t) { editing = null; return Company.redraw(); }
@@ -812,14 +813,16 @@
     const typed = want.text;
     if (!keepOpen) editing = null;
     if (!Object.keys(patch).length) return Company.redraw();
-    const line = CompanyTodo.startLine(t, patch);
+    const before = { ...t };
     const was = t.text;
     if ('text' in patch) t.text = patch.text; // drawn at once, not the old words until botdot answers
     // A menu left open is not drawn again before the answer: a click on a button of it, that the blur of the date field
     // came before, would land on a button that is gone.
     if (!keepOpen || 'text' in patch) Company.redraw();
     if (await send(`/company/todos/${encodeURIComponent(id)}`, 'PUT', patch)) {
-      if (line) { const bot = botById(patch.bot ?? t.bot)?.name || ''; toast(line === 'today' ? tr('{bot} starts on it today', { bot }) : tr('{bot} starts on it on that day', { bot })); }
+      const now = itemOf(id);
+      const line = CompanyTodo.startLine(before, now);
+      if (line) { const bot = botById(now.bot)?.name || ''; toast(line === 'today' ? tr('{bot} starts on it today', { bot }) : tr('{bot} starts on it on that day', { bot })); }
       return;
     }
     if ('text' in patch) { t.text = was; editing = { id, part: 'text', value: typed }; Company.redraw(); focusEdit(); }

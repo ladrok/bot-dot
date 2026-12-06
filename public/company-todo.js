@@ -73,16 +73,17 @@ function quickPicks(t, now = today()) {
     ...(t.repeat ? [{ key: 'stop', patch: { repeat: null } }] : []),
   ];
 }
-// Whether the owner's change makes a bot start on the item, as the page says it ("{bot} starts on it today", or "on
-// that day"): 'today', 'later' or null. ADR 190 and #1870: the owner's own move of the day or of the bot starts it
-// again on its day (it clears `started`), and botdot looks every 15 minutes; an undated item, one for the owner, one
-// another added, an edit of its words only, and a day before yesterday (an old list is not started) start nothing.
-function startLine(t, patch, now = today()) {
-  if (t.by !== 'you') return null;
-  const bot = 'bot' in patch ? patch.bot : t.bot;
-  const due = 'due' in patch ? patch.due : t.due;
+// Whether the owner's change made a bot start on the item, as the page says it ("{bot} starts on it today", or "on that
+// day"): 'today', 'later' or null. `before` is the item as it was, `after` the item as botdot answered, since settle()
+// may move the day (a repeat given to an undated item makes it due today; a weekly or monthly rhythm moves a day onto
+// its own). ADR 190 and #1870: the owner's own move of the day or of the bot starts it again on its day (it clears
+// `started`), and botdot looks every 15 minutes; an undated item, one for the owner, one another added, an edit that
+// moved neither, and a day before yesterday (an old list is not started) start nothing.
+function startLine(before, after, now = today()) {
+  if (!before || !after || before.by !== 'you') return null;
+  const bot = after.bot, due = after.due;
   if (!bot || !due) return null;
-  const moved = ('bot' in patch && (patch.bot || '') !== (t.bot || '')) || ('due' in patch && (patch.due || '') !== (t.due || ''));
+  const moved = (after.bot || '') !== (before.bot || '') || (after.due || '') !== (before.due || '');
   if (!moved || due < addDays(now, -1)) return null;
   return due <= now ? 'today' : 'later';
 }

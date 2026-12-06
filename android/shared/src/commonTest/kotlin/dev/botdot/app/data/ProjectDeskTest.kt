@@ -461,10 +461,12 @@ class ProjectDeskTest {
     }
 
     @Test fun anEditThatMovesAnOwnersItemForABotToAnEarlyDaySaysTheBotStarts() = runTest {
-        val fake = FakeBotdot { a -> if (a.method == "PUT") 200 to withItems else 200 to "{}" }
+        val today = ProjectTodo.today()
+        // botdot's answer: t2 is due today now.
+        val moved = withItems.replace(""""bot":"b1","due":"2099-01-01"""", """"bot":"b1","due":"$today"""")
+        val fake = FakeBotdot { a -> if (a.method == "PUT") 200 to moved else 200 to "{}" }
         val (_, desk) = desk(fake, all + ProjectTodo.FEATURE, withItems)
         until("the To-do") { desk.state.value.todo != null }
-        val today = ProjectTodo.today()
         backgroundScope.launch { desk.editTodo("t2", ProjectTodo.Edit(due = today)) } // beside the test, so the notice is read before the clock moves on
         untilAnswered("the bot's start is said") { desk.state.value.notice == "Ada starts on it today" }
         assertEquals("""{"due":"$today"}""", fake.asked().last { it.method == "PUT" }.body)
@@ -473,6 +475,19 @@ class ProjectDeskTest {
         untilAnswered("sent") { fake.asked().count { it.method == "PUT" } == 2 }
         runCurrent()
         assertEquals(said, desk.state.value.noticeCount, "a text change says nothing new")
+    }
+
+    @Test fun aRepeatGivenToAnUndatedItemForABotSaysItStartsTodayWhereBotdotSettledItsDay() = runTest {
+        val today = ProjectTodo.today()
+        // t1 is the owner's item with no day; for a bot, with a Daily repeat, botdot makes it due today.
+        val before = withItems.replace(""""text":"Send the nubmers","done":false,"by":"you"""", """"text":"Send the nubmers","done":false,"by":"you","bot":"b1"""")
+        val settled = before.replace(""""text":"Send the nubmers","done":false,"by":"you","bot":"b1"""", """"text":"Send the nubmers","done":false,"by":"you","bot":"b1","due":"$today","repeat":{"every":"day"}""")
+        val fake = FakeBotdot { a -> if (a.method == "PUT") 200 to settled else 200 to "{}" }
+        val (_, desk) = desk(fake, all + ProjectTodo.FEATURE, before)
+        until("the To-do") { desk.state.value.todo != null }
+        backgroundScope.launch { desk.editTodo("t1", ProjectTodo.Edit(repeat = Repeat("day"))) }
+        untilAnswered("the bot's start is said") { desk.state.value.notice == "Ada starts on it today" }
+        assertEquals("""{"repeat":{"every":"day"}}""", fake.asked().last { it.method == "PUT" }.body, "the repeat alone is sent: botdot gives it its day")
     }
 
     @Test fun anEditBotdotRefusesSaysWhyAndIsNotTaken() = runTest {

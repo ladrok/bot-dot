@@ -103,44 +103,67 @@ class ProjectTodoEditTest {
     }
 
     // ---------- the start line (ADR 190) ----------
+    // Worked out from the item as it was and as botdot answered it: [after] stands for the answer to a change.
 
-    private fun start(t: Todo, e: ProjectTodo.Edit) = ProjectTodo.startLine(t, e, now)
+    private fun start(t: Todo, after: Todo?) = ProjectTodo.startLine(t, after, now)
 
     @Test fun theOwnerMovingAnItemForABotToTodayOrEarlierSaysItStartsToday() {
         val t = item(bot = "b1", due = "2026-12-20")
-        assertEquals(ProjectTodo.Start.TODAY, start(t, ProjectTodo.Edit(due = "2026-12-09")))
-        assertEquals(ProjectTodo.Start.TODAY, start(t, ProjectTodo.Edit(due = "2026-12-08")), "yesterday starts too")
+        assertEquals(ProjectTodo.Start.TODAY, start(t, t.copy(due = "2026-12-09")))
+        assertEquals(ProjectTodo.Start.TODAY, start(t, t.copy(due = "2026-12-08")), "yesterday starts too")
     }
 
     @Test fun aLaterDaySaysItStartsOnThatDay() {
-        assertEquals(ProjectTodo.Start.LATER, start(item(bot = "b1", due = "2026-12-09"), ProjectTodo.Edit(due = "2026-12-11")))
+        val t = item(bot = "b1", due = "2026-12-09")
+        assertEquals(ProjectTodo.Start.LATER, start(t, t.copy(due = "2026-12-11")))
     }
 
     @Test fun aDayBeforeYesterdayIsNotStarted() {
-        assertNull(start(item(bot = "b1", due = "2026-12-20"), ProjectTodo.Edit(due = "2026-12-07")))
+        val t = item(bot = "b1", due = "2026-12-20")
+        assertNull(start(t, t.copy(due = "2026-12-07")))
     }
 
     @Test fun anItemForTheOwnerAnUndatedOneAndOneAnotherAddedStartNothing() {
-        assertNull(start(item(due = "2026-12-20"), ProjectTodo.Edit(due = "2026-12-09")), "for the owner")
-        assertNull(start(item(bot = "b1", due = "2026-12-09"), ProjectTodo.Edit(due = "")), "No date")
-        assertNull(start(item(bot = "b1"), ProjectTodo.Edit(text = "New words")), "a text change of an undated item")
-        assertNull(start(item(bot = "b1", due = "2026-12-20", by = "chief"), ProjectTodo.Edit(due = "2026-12-09")), "the Chief's item")
-        assertNull(start(item(bot = "b1", due = "2026-12-20", by = null), ProjectTodo.Edit(due = "2026-12-09")), "an item with no author")
+        val owners = item(due = "2026-12-20")
+        assertNull(start(owners, owners.copy(due = "2026-12-09")), "for the owner")
+        val dated = item(bot = "b1", due = "2026-12-09")
+        assertNull(start(dated, dated.copy(due = null)), "No date")
+        val undated = item(bot = "b1")
+        assertNull(start(undated, undated.copy(text = "New words")), "a text change of an undated item")
+        val chiefs = item(bot = "b1", due = "2026-12-20", by = "chief")
+        assertNull(start(chiefs, chiefs.copy(due = "2026-12-09")), "the Chief's item")
+        val nobodys = item(bot = "b1", due = "2026-12-20", by = null)
+        assertNull(start(nobodys, nobodys.copy(due = "2026-12-09")), "an item with no author")
+        assertNull(start(dated, null), "no item in the answer")
     }
 
     @Test fun theOwnersOwnMoveStartsItAgainSoAReassignOfADatedItemSaysSoToo() {
         val t = item(bot = "b1", due = "2026-12-09")
-        assertEquals(ProjectTodo.Start.TODAY, start(t, ProjectTodo.Edit(bot = "b2")))
-        assertNull(start(t, ProjectTodo.Edit(bot = "")), "to the owner")
-        assertEquals(ProjectTodo.Start.TODAY, start(item(due = "2026-12-09"), ProjectTodo.Edit(bot = "b2")), "from the owner to a bot")
-        assertNull(start(item(bot = "b1"), ProjectTodo.Edit(bot = "b2")), "undated")
+        assertEquals(ProjectTodo.Start.TODAY, start(t, t.copy(bot = "b2")))
+        assertNull(start(t, t.copy(bot = null)), "to the owner")
+        val owners = item(due = "2026-12-09")
+        assertEquals(ProjectTodo.Start.TODAY, start(owners, owners.copy(bot = "b2")), "from the owner to a bot")
+        val undated = item(bot = "b1")
+        assertNull(start(undated, undated.copy(bot = "b2")), "undated")
     }
 
     @Test fun anEditThatMovesNeitherTheDayNorTheBotStartsNothing() {
         val t = item(bot = "b1", due = "2026-12-09")
-        assertNull(start(t, ProjectTodo.Edit(text = "Fix the typo")))
-        assertNull(start(t, ProjectTodo.Edit(stopRepeat = true)))
-        assertNull(start(t, ProjectTodo.Edit(due = "2026-12-09")), "the same day")
+        assertNull(start(t, t.copy(text = "Fix the typo")))
+        assertNull(start(t, t.copy(repeat = null)))
+        assertNull(start(t, t.copy(due = "2026-12-09")), "the same day")
+    }
+
+    @Test fun aRepeatGivenToAnUndatedItemForABotMakesItDueTodayAndTheBotStartsOnItToday() {
+        val t = item(bot = "b1")
+        assertEquals(ProjectTodo.Start.TODAY, start(t, t.copy(repeat = Repeat("day"), due = now)))
+        assertNull(start(item(), item().copy(repeat = Repeat("day"), due = now)), "for the owner")
+    }
+
+    @Test fun aWeeklyRhythmThatMovesADatedItemOntoItsOwnDaySaysItStartsOnThatDay() {
+        val t = item(bot = "b1", due = "2026-12-09") // a Wednesday
+        assertEquals(ProjectTodo.Start.LATER, start(t, t.copy(repeat = Repeat("week", days = listOf(1)), due = "2026-12-14")), "to the next Monday")
+        assertNull(start(t, t.copy(repeat = Repeat("week", days = listOf(3)))), "the same weekday: the day stays")
     }
 
     // ---------- an item ticked stays a moment (Done · Undo) ----------

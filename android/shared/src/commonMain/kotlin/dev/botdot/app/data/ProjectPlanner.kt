@@ -148,17 +148,19 @@ object ProjectTodo {
     enum class Start { TODAY, LATER }
 
     /**
-     * Whether the owner's change [e] makes a bot start on [t], as the phone says it ("{bot} starts on it today", or "on that
-     * day"): ADR 190 and #1870 — the owner's own move of the day or of the bot starts it again on its day (it clears
-     * `started`), and botdot looks every 15 minutes. An undated item, one for the owner, one another added, an edit of its
-     * words only, and a day before yesterday (an old list is not started) start nothing.
+     * Whether the owner's change made a bot start on the item, as the phone says it ("{bot} starts on it today", or "on that
+     * day"). [before] is the item as it was, [after] the item as botdot answered, since settle() may move the day (a repeat
+     * given to an undated item makes it due today; a weekly or monthly rhythm moves a day onto its own). ADR 190 and #1870:
+     * the owner's own move of the day or of the bot starts it again on its day (it clears `started`), and botdot looks every
+     * 15 minutes. An undated item, one for the owner, one another added, an edit that moved neither, and a day before
+     * yesterday (an old list is not started) start nothing.
      */
-    fun startLine(t: Todo, e: Edit, now: String = today()): Start? {
-        if (t.by != "you") return null
-        val bot = (e.bot ?: t.bot).takeUnless { it.isNullOrEmpty() }
-        val due = (e.due ?: t.due).takeUnless { it.isNullOrEmpty() }
+    fun startLine(before: Todo, after: Todo?, now: String = today()): Start? {
+        if (after == null || before.by != "you") return null
+        val bot = after.bot.takeUnless { it.isNullOrEmpty() }
+        val due = after.due.takeUnless { it.isNullOrEmpty() }
         if (bot == null || due == null) return null
-        val moved = (e.bot != null && e.bot != (t.bot ?: "")) || (e.due != null && e.due != (t.due ?: ""))
+        val moved = (after.bot ?: "") != (before.bot ?: "") || (after.due ?: "") != (before.due ?: "")
         if (!moved || due < addDays(now, -1)) return null
         return if (due <= now) Start.TODAY else Start.LATER
     }

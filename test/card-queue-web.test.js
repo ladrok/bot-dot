@@ -15,7 +15,7 @@ function cards(list, { polish = false, menu = null } = {}) {
   // The menu of a card opens as the owner opens it: its button's click, then the row is drawn again.
   const buttons = [];
   const ctx = vm.createContext({
-    state: { features: ['project-cards'] }, esc, CSS: { escape: (x) => x },
+    state: { features: ['project-cards'] }, esc, CSS: { escape: (x) => x }, Undo: require('../public/undo.js'), addEventListener() {},
     tr: (t, v) => String(polish ? PL[t] ?? t : t).replace(/\{(\w+)\}/g, (m, k) => v?.[k] ?? m),
     Company: { redraw() {}, missing: () => [], pieceLabel: (k) => k },
     chiefFigure: () => '', kitSpark: () => '', kitLevel: (l) => l, $: (sel) => (sel.startsWith('.pc-row') ? {} : null), $$: (sel) => (sel === '[data-pc-menu]' ? buttons : []), document: {}, window: {}, api: async () => ({}), toast() {},

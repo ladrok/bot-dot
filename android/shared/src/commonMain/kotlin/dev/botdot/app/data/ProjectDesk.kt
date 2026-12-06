@@ -260,7 +260,11 @@ class ProjectState(
  * what each tap sends. A change botdot answers is taken into the Store ([Store.tookProject]), so the page and the
  * switch follow it at once; a refused one says why ([ProjectState.notice]) and reads the project again.
  */
-class ProjectDesk(private val store: Store, private val api: Api, private val scope: CoroutineScope, private val outlive: CoroutineScope = scope) {
+class ProjectDesk(
+    private val store: Store, private val api: Api, private val scope: CoroutineScope, private val outlive: CoroutineScope = scope,
+    /** How long an Undo line stands: [UNDO_MS] of the clock; a test says when its time is over instead. */
+    private val wait: suspend (Long) -> Unit = { delay(it) },
+) {
     /** What the page holds beside the Store: the card's ask that is open, cards on their way off, the Files tile's files. */
     private data class Local(
         val open: String? = null, val refused: String? = null, val closing: Set<String> = emptySet(), val removing: Set<String> = emptySet(),
@@ -590,12 +594,11 @@ class ProjectDesk(private val store: Store, private val api: Api, private val sc
     @Throws(Exception::class)
     suspend fun tickTodo(id: String, done: Boolean) {
         val keep = done && local.value.todoFilter != "done"
-        if (keep) {
-            local.update { it.copy(held = it.held.copy(done = it.held.done + id, reopening = it.held.reopening - id)) }
-            hold("done:$id") { local.update { it.copy(held = it.held.copy(done = it.held.done - id)) } }
-        }
+        if (keep) local.update { it.copy(held = it.held.copy(done = it.held.done + id, reopening = it.held.reopening - id)) }
         val ok = call { it.tickTodo(id, done) }
-        if (keep && !ok) { release("done:$id"); local.update { it.copy(held = it.held.copy(done = it.held.done - id)) } }
+        // The line stands [UNDO_MS] from botdot's answer: it shows "Done · Undo" only once the item is done there.
+        if (keep && ok) hold("done:$id") { local.update { it.copy(held = it.held.copy(done = it.held.done - id)) } }
+        else if (keep) local.update { it.copy(held = it.held.copy(done = it.held.done - id)) }
     }
 
     /** Undo of a tick: the item is open again (drawn so at once; botdot takes back a repeat's next item). False when the time was over. */
@@ -773,7 +776,7 @@ class ProjectDesk(private val store: Store, private val api: Api, private val sc
     private fun hold(key: String, run: suspend () -> Unit) {
         take(key)?.job?.cancel()
         val job = scope.launch(start = CoroutineStart.LAZY) {
-            delay(UNDO_MS)
+            wait(UNDO_MS)
             if (take(key) != null) run()
         }
         holds.update { it + (key to Pending(job, run)) }

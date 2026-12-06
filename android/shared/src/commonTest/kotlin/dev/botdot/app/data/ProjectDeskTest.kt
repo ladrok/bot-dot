@@ -62,7 +62,7 @@ class ProjectDeskTest {
         "teams":[{"id":"t1","name":"Crew","bots":["b1","b2"],"lead":"b2"}],"bots":["b3"],"cards":[{"id":"k1","ask":"Quotes","state":"ready"}]}"""
 
     /** [reads]: the Store reads from [fake] too, so a project read again reaches it. */
-    private fun TestScope.desk(fake: FakeBotdot, features: List<String> = all, c: String = kitchen, reads: Boolean = false): Pair<Store, ProjectDesk> {
+    private fun TestScope.desk(fake: FakeBotdot, features: List<String> = all, c: String = kitchen, reads: Boolean = false, wait: suspend (Long) -> Unit = { delay(it) }): Pair<Store, ProjectDesk> {
         val store = Store(backgroundScope, MutableStateFlow(if (reads) fake.api else null))
         store.version.set(VersionInfo(features = features))
         store.bots.set(listOf(
@@ -76,7 +76,7 @@ class ProjectDeskTest {
         store.needs.set(Needs())
         store.dashboard.set(Dashboard())
         store.company.set(CompanyHeld(company(c)))
-        return store to ProjectDesk(store, fake.api, backgroundScope)
+        return store to ProjectDesk(store, fake.api, backgroundScope, wait = wait)
     }
 
     private suspend fun TestScope.until(what: String, done: suspend () -> Boolean) {
@@ -422,9 +422,10 @@ class ProjectDeskTest {
     @Test fun aTickedItemStaysDoneUndoAndUndoTicksItOffAgain() = runTest {
         val ticked = withItems.replace("""{"id":"t1","text":"Send the nubmers","done":false,"by":"you"}""", """{"id":"t1","text":"Send the nubmers","done":true,"doneAt":"2026-12-09T09:00:00Z","by":"you"}""")
         val fake = FakeBotdot { a -> if (a.method == "PUT" && a.body.contains("\"done\":true")) 200 to ticked else if (a.method == "PUT") 200 to withItems else 200 to "{}" }
-        val (_, desk) = desk(fake, all + ProjectTodo.FEATURE, withItems)
+        val over = CompletableDeferred<Unit>() // the Undo time, ended by the test: waiting on botdot's answer in real time must not run the virtual clock out
+        val (_, desk) = desk(fake, all + ProjectTodo.FEATURE, withItems) { over.await() }
         until("the To-do") { desk.state.value.todo != null }
-        backgroundScope.launch { desk.tickTodo("t1", true) } // beside the test: waiting on botdot's answer here would let the virtual clock run past the Undo time
+        backgroundScope.launch { desk.tickTodo("t1", true) }
         untilAnswered("drawn as Done · Undo") { desk.state.value.todo!!.rows.any { it.todo.id == "t1" && it.hold == ProjectTodo.Hold.DONE } }
         assertEquals(1, desk.state.value.todo!!.count, "a kept one is not an open item")
         assertTrue(desk.untickTodo("t1"))
@@ -437,12 +438,12 @@ class ProjectDeskTest {
     @Test fun aTickedItemGoesWhenTheTimeIsOver() = runTest {
         val ticked = withItems.replace("""{"id":"t1","text":"Send the nubmers","done":false,"by":"you"}""", """{"id":"t1","text":"Send the nubmers","done":true,"doneAt":"2026-12-09T09:00:00Z","by":"you"}""")
         val fake = FakeBotdot { a -> if (a.method == "PUT") 200 to ticked else 200 to "{}" }
-        val (_, desk) = desk(fake, all + ProjectTodo.FEATURE, withItems)
+        val over = CompletableDeferred<Unit>()
+        val (_, desk) = desk(fake, all + ProjectTodo.FEATURE, withItems) { over.await() }
         until("the To-do") { desk.state.value.todo != null }
-        desk.tickTodo("t1", true)
-        until("kept") { desk.state.value.todo!!.rows.any { it.todo.id == "t1" } }
-        advanceTimeBy(ProjectDesk.UNDO_MS)
-        runCurrent()
+        backgroundScope.launch { desk.tickTodo("t1", true) }
+        untilAnswered("kept as Done · Undo") { desk.state.value.todo!!.rows.any { it.todo.id == "t1" && it.hold == ProjectTodo.Hold.DONE } }
+        over.complete(Unit)
         until("gone") { desk.state.value.todo!!.rows.none { it.todo.id == "t1" } }
         assertFalse(desk.untickTodo("t1"), "too late")
     }

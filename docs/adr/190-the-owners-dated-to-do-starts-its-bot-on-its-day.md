@@ -19,3 +19,5 @@ The owner gave a bot an item due Friday, or every Monday, and the calendar drew 
 
 - "Every Monday: send the numbers" works without a job.
 - An item the owner moves to another day starts the bot again on that day.
+
+_Amended by [#1870](https://github.com/ladrok/bot-dot/issues/1870): an item the Chief or a bot re-dates, reassigns or gives a repeat no longer starts its bot on that day; the owner's own move does. It is marked `started` for the day it now has, so the 15-minute look leaves it. The owner's own move clears that mark, so it starts on that day again; a repeat the Chief or a bot gave is marked `repeatBy`, which each next item keeps, so the repeat makes no chain of runs until the owner moves an item or sets the repeat themselves._

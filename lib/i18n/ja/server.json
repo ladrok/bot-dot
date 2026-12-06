@@ -624,5 +624,6 @@
   "Your account is on the new version of botdot": "アカウントはbotdotの新しいバージョンになりました",
   "Your account is on the new version of botdot.": "アカウントはbotdotの新しいバージョンになりました。",
   "The move is done.": "移行は完了しました。",
+  "The to-do holds 200 open items; tick or delete some.": "やることに未完了の項目が200件あります。いくつかチェックするか削除してください。",
   "The build took too long.": "カードの作成に時間がかかりすぎました。"
 }

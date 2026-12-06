@@ -5,14 +5,16 @@
 #
 #   build-all.sh start <workflow>          starts it on main, prints its run id
 #   build-all.sh find <workflow> <since>   the first run by hand of it on main created at or after <since>, or nothing
+#                                          (nothing is exit 0 and no output; exit 3 is "could not look": try again, and
+#                                          never take it for "there is none", or a second release gets started)
 #   build-all.sh wait <run id> <label>     waits for it to end, adds a line to the job summary; fails when it failed
 #   build-all.sh created <run id>          when that run was created
 #
 # Needs GH_TOKEN (actions: write to start, read to follow) and GITHUB_REPOSITORY.
 #
 # GitHub's API fails now and then (a 502 after 46 minutes of waiting ended a whole Build all while the run it followed
-# was fine). A failed look is not an answer: finding a run counts it as "not there yet", following one tries again,
-# and only BUILD_ALL_API_TRIES looks in a row that all fail end the job.
+# was fine). A failed look is not an answer: finding a run says so (exit 3, apart from finding none), following one
+# tries again, and only BUILD_ALL_API_TRIES looks in a row that all fail end the job.
 set -euo pipefail
 
 POLL="${BUILD_ALL_POLL:-20}"     # seconds between looks at a run
@@ -21,11 +23,11 @@ API_TRIES="${BUILD_ALL_API_TRIES:-15}"   # failed looks in a row, before giving 
 
 now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
-# A failed look finds nothing yet: the callers look again.
+# Finding none is exit 0 and no output; a failed look is exit 3, so a caller never takes it for none.
 find_run() {
   gh run list --repo "$GITHUB_REPOSITORY" --workflow "$1" --event workflow_dispatch --branch main --limit 20 \
     --json databaseId,createdAt --jq "[.[] | select(.createdAt >= \"$2\")] | sort_by(.createdAt) | first | .databaseId // empty" \
-    || { echo "looking for a run of $1 failed, will look again" >&2; true; }
+    || { echo "looking for a run of $1 failed" >&2; return 3; }
 }
 
 # Looks at a run, as often as it takes to get an answer, and prints it.
@@ -45,12 +47,13 @@ view_run() {
 
 # A dispatch answers with no run id, so the run is found by when it was created.
 start_run() {
-  local since id
+  local since id rc
   since="$(now)"
   gh workflow run "$1" --repo "$GITHUB_REPOSITORY" --ref main >&2
   for _ in $(seq "$TRIES"); do
-    id="$(find_run "$1" "$since")"
-    [ -z "$id" ] || { echo "$id"; return 0; }
+    rc=0
+    id="$(find_run "$1" "$since")" || rc=$?
+    [ "$rc" -ne 0 ] || [ -z "$id" ] || { echo "$id"; return 0; }   # a failed look is "not yet", like none
     sleep "$POLL"
   done
   echo "$1 was started but no run of it showed up" >&2

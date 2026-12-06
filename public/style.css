@@ -93,7 +93,7 @@
 }
 /* Dark: today's look. Only the tokens of the soft shell are new here (--canvas, --chip, --sh-*, --dot-text, --text-2, --dim). */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --canvas: #050505;
     --bg: #000000;
     --panel: #0d0d0d;
@@ -132,6 +132,47 @@
     --scrim: rgba(10, 10, 9, .35);
   }
 }
+/* The owner's choice of Dark on a light device (#1867): theme.js sets data-theme on <html>. The same values as the block above (test/theme-tokens.js keeps the two equal), as CSS cannot share a rule between a media query and a selector. */
+:root[data-theme="dark"] {
+  --canvas: #050505;
+  --bg: #000000;
+  --panel: #0d0d0d;
+  --sunk: #1a1a1a;
+  --line: #1f1f1f;
+  --line-2: #2b2b2b;
+  --text: #ffffff;
+  --muted: #a3a3a3;
+  --faint: #838383;
+  --text-2: #d0d0d0;
+  --dim: #5f5f5f;
+  --rail: #000000;
+  --rail-2: #2a2a2c;
+  --ink: #ffffff;
+  --ink-text: #000000;
+  --dot-text: #ec7a52;
+  --mention-text: #7cc0ff;
+  --ok: #45c78e;
+  --ok-text: #45c78e;
+  --ok-soft: #16281f;
+  --err: #ef6a6a;
+  --err-soft: #2d1717;
+  --warn: #e2a846;
+  --warn-text: #e2a846;
+  --warn-soft: #2c2413;
+  --fig-ink: #ffffff;
+  --raise: #0f0f0f;
+  --raise-2: #171717;
+  --fill: #232323;
+  --chip: #29292b;
+  --hi: #ffffff0f;
+  --sink: inset 0 1px 2px rgba(0, 0, 0, .6);
+  --sh-sm: inset 0 1px 0 var(--hi);
+  --sh-md: 0 8px 24px rgba(0, 0, 0, .5), inset 0 1px 0 var(--hi);
+  --sh-lg: 0 30px 80px rgba(0, 0, 0, .7);
+  --scrim: rgba(10, 10, 9, .35);
+}
+:root[data-theme="light"] { color-scheme: light; } /* the browser's own controls and dates follow the choice */
+:root[data-theme="dark"] { color-scheme: dark; }
 /* Chinese, Japanese and Korean (ADR 280): Geist has no CJK letters, so they come from the system's own fonts, named
    here for each language (i18n.js sets the page's lang): its own forms of the shared Han characters, not another
    language's, whatever the browser's or the system's language is. */

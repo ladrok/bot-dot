@@ -1549,5 +1549,8 @@
     "one": "{names} nie ma nic do dodania",
     "few": "{names} nie mają nic do dodania",
     "many": "{names} nie mają nic do dodania"
-  }
+  },
+  "Appearance": "Wygląd",
+  "Light": "Jasny",
+  "Dark": "Ciemny"
 }

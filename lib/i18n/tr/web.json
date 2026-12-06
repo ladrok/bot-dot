@@ -1944,5 +1944,8 @@
     "other": "{names} ekleyecek bir şey bulmadı"
   },
   "Stopped": "Durduruldu",
-  "No runs today yet.": "Bugün henüz çalışma yok"
+  "No runs today yet.": "Bugün henüz çalışma yok",
+  "Appearance": "Görünüm",
+  "Light": "Açık",
+  "Dark": "Koyu"
 }

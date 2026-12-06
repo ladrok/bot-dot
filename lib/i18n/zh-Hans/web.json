@@ -1889,5 +1889,8 @@
     "other": "{names} 没有要补充的"
   },
   "Stopped": "已停止",
-  "No runs today yet.": "今天还没有运行记录"
+  "No runs today yet.": "今天还没有运行记录",
+  "Appearance": "外观",
+  "Light": "浅色",
+  "Dark": "深色"
 }

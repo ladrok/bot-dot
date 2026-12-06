@@ -1,19 +1,19 @@
 // Light or dark follows the system (#1854, replacing the dark-only decision of 2026-10-18): the web page, the front
 // door's sign-in and admin pages, the drop page, the desktop app's own screen and Android each have both themes and
-// choose by the system, with no setting. The colour values are in text-contrast.test.js and tests/theme-parity.test.js.
+// choose by the system, until the owner chooses Light or Dark in Settings (#1867, test/theme-choice.test.js; the web
+// page and Android only). The colour values are in text-contrast.test.js and tests/theme-parity.test.js.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { webSource } = require('./web-source');
-const { block, themes } = require('./theme-tokens');
+const { block, themes, SYSTEM_DARK, CHOSEN_DARK } = require('./theme-tokens');
 
 const ROOT = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const ANDROID = 'android/app/src/main';
 const DARK = '@media (prefers-color-scheme: dark)';
 
-test('the web page has a light and a dark theme, and the system chooses', () => {
+test('the web page has a light and a dark theme, and the system chooses unless the owner chose', () => {
   const css = read('public/style.css');
   assert.match(css, /:root \{[^}]*color-scheme: light dark;/, 'the browser draws its own controls and dates in the shown theme');
   assert.ok(css.includes(DARK), 'a dark block');
@@ -22,15 +22,14 @@ test('the web page has a light and a dark theme, and the system chooses', () => 
   assert.equal(dark.text, '#ffffff');
   assert.equal(light.bg, '#cdcdcf');
   assert.equal(dark.bg, '#000000');
-  assert.doesNotMatch(css, /data-theme|color-scheme: light;/, 'no saved choice, no forced light');
-  assert.ok(!fs.existsSync(path.join(ROOT, 'public/theme.js')), 'no saved look to apply');
-  assert.doesNotMatch(webSource(), /Appearance|applyTheme|data-theme-pick|botdot\.theme|dataset\.theme/, 'no setting');
+  assert.ok(block(css, DARK).includes(SYSTEM_DARK), "the system's dark values stand unless the owner chose Light");
 });
 
 test('dates and times take the shown theme: no input is forced dark', () => {
   const forced = read('public/style.css').split('\n').filter((l) => /(?<![-\w])color-scheme: dark/.test(l));
-  assert.equal(forced.length, 1, 'one rule');
-  assert.match(forced[0], /^\.dv-site /, "only a bot's page, which wears the kit's own dark look");
+  // `color-scheme: dark` is also what a chosen Dark sets on <html> (#1867, test/theme-choice.test.js).
+  assert.deepEqual(forced.map((l) => l.split(' ')[0]), [':root[data-theme="dark"]', '.dv-site'], 'two rules');
+  assert.match(forced[1], /^\.dv-site /, "only a bot's page, which wears the kit's own dark look");
 });
 
 test('every colour outside the token blocks is a constant of its own, not one a theme changes', () => {
@@ -40,7 +39,7 @@ test('every colour outside the token blocks is a constant of its own, not one a 
     '#f00', '#ff0', '#0f0', '#0ff', '#00f', '#f0f', '#e6e6e6', '#f4f4f4', '#a3a3a3', '#0b0b0a', '#9a9994', '#050506']);
   const OVERLAYS = /^rgba\(\s*(0,\s*0,\s*0|255,\s*255,\s*255|10,\s*10,\s*9|58,\s*160,\s*255),/;
   let css = read('public/style.css').replace(/\/\*[\s\S]*?\*\//g, '');
-  for (const head of [':root {', DARK]) css = css.replace(block(css, head), '');
+  for (const head of [':root {', DARK, CHOSEN_DARK]) css = css.replace(block(css, head), '');
   const hex = [...css.matchAll(/#[0-9a-f]{3,8}\b/gi)].map((m) => m[0].toLowerCase()).filter((h) => !/^#\d{3,4}$/.test(h));
   assert.deepEqual([...new Set(hex)].filter((h) => !CONSTANT.has(h)), [], 'hex colours that are not constants');
   const rgba = [...css.matchAll(/rgba?\([^)]*\)/g)].map((m) => m[0]).filter((c) => !OVERLAYS.test(c));
@@ -84,7 +83,7 @@ test("the front door's pages, the admin page and the drop page follow the system
 
 test('Android picks its paper by the system, has a night window theme and bars that follow', () => {
   const theme = read(`${ANDROID}/java/dev/botdot/app/ui/Theme.kt`);
-  assert.match(theme, /val p = if \(isSystemInDarkTheme\(\)\) DarkPaper else LightPaper/);
+  assert.match(theme, /val p = if \(.*isSystemInDarkTheme\(\).*\) DarkPaper else LightPaper/);
   assert.match(theme, /lightColorScheme\(\)/);
   assert.doesNotMatch(theme, /val p = DarkPaper/);
   const day = read(`${ANDROID}/res/values/themes.xml`);
@@ -95,6 +94,6 @@ test('Android picks its paper by the system, has a night window theme and bars t
   assert.match(night, /parent="android:Theme\.Material\.NoActionBar"/);
   assert.match(night, /<color name="paper_bg">#000000<\/color>/);
   assert.match(night, /android:windowLightStatusBar">false</);
-  assert.match(read(`${ANDROID}/java/dev/botdot/app/MainActivity.kt`), /enableEdgeToEdge\(SystemBarStyle\.auto\(Color\.TRANSPARENT, Color\.TRANSPARENT\), SystemBarStyle\.auto\(Color\.TRANSPARENT, Color\.TRANSPARENT\)\)/);
+  assert.match(read(`${ANDROID}/java/dev/botdot/app/MainActivity.kt`), /SystemBarStyle\.auto\(Color\.TRANSPARENT, Color\.TRANSPARENT\)/, 'the bars follow the system until a look is chosen');
   assert.match(read(`${ANDROID}/java/dev/botdot/app/ui/BotFigure.kt`), /LocalPaper\.current\.dark/);
 });

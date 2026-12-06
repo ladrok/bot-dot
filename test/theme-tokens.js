@@ -1,6 +1,10 @@
 // The web page's colour tokens for both themes (#1854), as test/text-contrast.test.js, test/depth-web.test.js and
 // tests/theme-parity.test.js read them. The light values are the first `:root` block of public/style.css, the dark ones
-// the `:root` inside `@media (prefers-color-scheme: dark)`; a token the dark block leaves out keeps its light value.
+// the `:root:not([data-theme="light"])` inside `@media (prefers-color-scheme: dark)`; a token the dark block leaves out
+// keeps its light value. The owner's choice of Dark (#1867) is the same values in `:root[data-theme="dark"]`, which
+// `explicitDark` reads so a test can say the two are equal.
+const SYSTEM_DARK = ':root:not([data-theme="light"]) {';
+const CHOSEN_DARK = ':root[data-theme="dark"] {';
 const fs = require('fs');
 const path = require('path');
 
@@ -23,9 +27,12 @@ const declarations = (text) => Object.fromEntries([...text.replace(/\/\*[\s\S]*?
 
 function themes(css = fs.readFileSync(STYLE, 'utf8')) {
   const light = declarations(block(css, ':root {'));
-  const dark = { ...light, ...declarations(block(block(css, '@media (prefers-color-scheme: dark)'), ':root {')) };
+  const dark = { ...light, ...declarations(block(block(css, '@media (prefers-color-scheme: dark)'), SYSTEM_DARK)) };
   return { light, dark };
 }
+
+// The tokens of the block that an explicit Dark sets (#1867), as themes() gives dark.
+const chosenDark = (css = fs.readFileSync(STYLE, 'utf8')) => declarations(block(css, CHOSEN_DARK));
 
 // 'rrggbb' and 'rgb' as '#rrggbb'; '#rrggbbaa' as it is.
 const long = (hex) => (/^#[0-9a-f]{3}$/.test(hex) ? `#${[...hex.slice(1)].map((c) => c + c).join('')}` : hex);
@@ -50,4 +57,4 @@ function shadowOf(value) {
   return { y: Number(m[1]), blur: Number(m[2]), alpha: Number(m[3]) };
 }
 
-module.exports = { STYLE, block, declarations, themes, hexOf, luminance, ratio, shadowOf };
+module.exports = { STYLE, SYSTEM_DARK, CHOSEN_DARK, chosenDark, block, declarations, themes, hexOf, luminance, ratio, shadowOf };

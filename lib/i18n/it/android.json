@@ -680,5 +680,8 @@
     "one": "Tocca a {names}.",
     "many": "Tocca a {names}.",
     "other": "Tocca a {names}."
-  }
+  },
+  "Appearance": "Aspetto",
+  "Light": "Chiaro",
+  "Dark": "Scuro"
 }

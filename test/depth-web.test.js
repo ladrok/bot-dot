@@ -20,8 +20,8 @@ const ringless = (d, sel) => {
   for (const k of ['border', 'border-top', 'border-bottom', 'border-left', 'border-right']) assert.doesNotMatch(d[k] || '', /1px/, `${sel}: no 1px ${k}`);
 };
 
-test('the surfaces are tokens of :root, and the same as Android\'s (the dark ones: the later :root, in the dark media block, wins here)', () => {
-  const root = rule(':root');
+test('the surfaces are tokens of :root, and the same as Android\'s (the dark ones: the dark media block\'s :root:not([data-theme="light"]) wins here)', () => {
+  const root = { ...rule(':root'), ...rule(':root:not([data-theme="light"])') };
   assert.equal(root['--raise'], '#0f0f0f');
   assert.equal(root['--raise-2'], '#171717');
   assert.equal(root['--fill'], '#232323');

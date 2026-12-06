@@ -186,6 +186,10 @@ _Avoid_: todo list, task list, checklist, progress
 A Chief of Staff turn the botdot server starts by itself, a few times a day outside quiet hours, in which the Chief only reads (what it knows about the user, and the web) and decides whether there is one thing worth telling them. It ends with one unasked message or with nothing, and nothing leaves no trace.
 _Avoid_: heartbeat, check-in, proactive turn
 
+**Appearance**:
+How the web page and the Android app are drawn on one device: System (the default, light on a light device and dark on a dark one), Light or Dark whatever the device says. The owner chooses it in Settings, on the web page and in the Android app, and it is kept on that device only, never in the account, so a phone and a computer may differ. The desktop app shows the web page, so it has the web page's choice. The front door's sign-in and admin pages, the drop page and the offline page follow the device. See `docs/decisions/2026-12-06-the-appearance-is-chosen-in-settings-system-light-or-dark.md`.
+_Avoid_: theme (the stylesheet's and the code's word for the colours themselves), dark mode switch, look (a Chief of Staff's own turn)
+
 **Unasked message**:
 A message the Chief of Staff wrote to the user after a look, without being asked: a follow-up, a tip, a fresh find or a joke tied to what the user asked about, at most three a day. It is a Chief reply like any other, so it counts as a new reply, and it is the only kind of message the user can rate with 👍 or 👎.
 _Avoid_: proactive message, nudge, push, tip of the day

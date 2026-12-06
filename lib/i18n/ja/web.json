@@ -1889,5 +1889,8 @@
     "other": "{names}は特に付け加えることがありませんでした"
   },
   "Stopped": "停止",
-  "No runs today yet.": "今日の実行はまだありません"
+  "No runs today yet.": "今日の実行はまだありません",
+  "Appearance": "外観",
+  "Light": "ライト",
+  "Dark": "ダーク"
 }

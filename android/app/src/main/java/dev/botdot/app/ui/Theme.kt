@@ -48,6 +48,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import dev.botdot.app.BotDotApp
+import dev.botdot.app.data.Appearance
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -55,7 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** botdot's "Mono" look, the same colors as the web page (public/style.css), light or dark as the system says (#1854). */
+/** botdot's "Mono" look, the same colors as the web page (public/style.css), light or dark as the system says (#1854) or as the owner chose (#1867). */
 @Immutable
 data class Paper(
     val bg: Color, val panel: Color, val sunk: Color, val line: Color, val line2: Color,
@@ -116,6 +117,9 @@ val DarkPaper = Paper(
     dark = true,
 )
 
+/** The paper that is shown dark or light: what the window behind the first frame takes too (MainActivity). */
+fun paperOf(dark: Boolean): Paper = if (dark) DarkPaper else LightPaper
+
 val LocalPaper = staticCompositionLocalOf { DarkPaper }
 
 /**
@@ -158,8 +162,10 @@ internal val BotDotType = Typography(
 
 @Composable
 fun BotDotTheme(content: @Composable () -> Unit) {
-    val p = if (isSystemInDarkTheme()) DarkPaper else LightPaper
-    val figure = (LocalContext.current.applicationContext as? BotDotApp)?.figure?.collectAsState()?.value
+    val app = LocalContext.current.applicationContext as? BotDotApp
+    // The appearance chosen in Settings (#1867), or the device's own while it is System.
+    val p = if ((app?.appearance?.current ?: Appearance.System).dark(isSystemInDarkTheme())) DarkPaper else LightPaper
+    val figure = app?.figure?.collectAsState()?.value
     CompositionLocalProvider(LocalPaper provides p, LocalFigure provides figure) {
         val language = dev.botdot.app.data.I18n.language // the words' locale: the language's own CJK forms (ADR 280)
         val type = remember(language) { if (language == "en") BotDotType else BotDotType.inLocale(language) }

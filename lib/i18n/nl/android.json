@@ -661,5 +661,8 @@
   "{names} are next.": {
     "one": "{names} is aan de beurt.",
     "other": "{names} zijn aan de beurt."
-  }
+  },
+  "Appearance": "Weergave",
+  "Light": "Licht",
+  "Dark": "Donker"
 }

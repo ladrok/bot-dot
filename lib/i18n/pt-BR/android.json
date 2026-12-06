@@ -680,5 +680,8 @@
     "one": "Agora é a vez de {names}.",
     "many": "Agora é a vez de {names}.",
     "other": "Agora é a vez de {names}."
-  }
+  },
+  "Appearance": "Aparência",
+  "Light": "Claro",
+  "Dark": "Escuro"
 }

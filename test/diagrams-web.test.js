@@ -79,29 +79,32 @@ function reply(doc, ...sources) {
 }
 // diagrams.js in a page of its own, with its console's errors kept. The frame answers as diagram-frame.js would:
 // ready (or not), then each source drawn as an SVG that holds it, and a source that says "oops" not read.
-function load(mq) {
+function load(mq, extra = {}) {
   const doc = page();
-  const errors = [], listeners = [];
+  const errors = [], listeners = [], looks = [];
   const ctx = vm.createContext({
     ...words, document: doc, ...(mq ? { matchMedia: () => mq } : {}), console: { error: (...a) => errors.push(a.join(' ')) }, location: { origin: ORIGIN },
     setTimeout: (...a) => setTimeout(...a), clearTimeout: (...a) => clearTimeout(...a), // the test's, which a test may mock
-    addEventListener: (type, fn) => { if (type === 'message') listeners.push(fn); },
+    addEventListener: (type, fn) => { if (type === 'message') listeners.push(fn); if (type === 'themechange') looks.push(fn); },
     removeEventListener: (type, fn) => { const i = listeners.indexOf(fn); if (i >= 0) listeners.splice(i, 1); },
+    ...extra,
   });
   vm.runInContext(read('diagrams.js'), ctx);
   const message = (source, data) => { for (const fn of [...listeners]) fn({ source, data }); };
   const frame = () => doc.frames.at(-1);
   const ready = (ok = true) => message(frame().contentWindow, ok ? { ready: true } : { ready: false, error: 'Mermaid did not load: mermaid is not defined' });
   // Every drawing asked of the frame so far, answered.
-  const drawn = [];
+  const drawn = [], asked = [];
   const answer = () => {
     const w = frame().contentWindow;
     for (const { data } of w.sent.splice(0)) {
       drawn.push(data.source);
+      asked.push(data.dark);
       message(w, data.source.includes('oops') ? { id: data.id, error: 'Parse error on line 1' } : { id: data.id, svg: `<svg id="diagram-${data.id}">${data.source}</svg>` });
     }
   };
-  return { doc, errors, Diagrams: ctx.Diagrams, frame, ready, answer, drawn, message };
+  const turned = () => { for (const fn of looks) fn(); }; // the page says its look changed (theme.js)
+  return { doc, errors, Diagrams: ctx.Diagrams, frame, ready, answer, drawn, asked, message, turned };
 }
 const figureOf = (md) => md.children.find((c) => c.className === 'diagram');
 const noteOf = (md) => md.children.find((c) => c.className === 'diagram-note');
@@ -479,4 +482,58 @@ test('a thread drawn again in the same scheme takes the drawing it already has, 
   answer();
   await settle();
   assert.equal(drawn.length, 2, 'the other scheme: drawn again');
+});
+
+test("the page tells the frame which scheme to draw in: the owner's choice (#1867) wins over the device's", async () => {
+  const mq = scheme(false); // a light device
+  let chosen = 'dark';
+  const { doc, Diagrams, ready, answer, drawn, asked, turned } = load(mq, { Theme: { scheme: () => chosen } });
+  const md = reply(doc, 'flowchart LR\n  A --> B');
+  Diagrams.draw(md);
+  ready();
+  await settle();
+  answer();
+  await settle();
+  assert.deepEqual(asked, [true], 'dark, on a light device');
+  chosen = 'light';
+  turned();
+  await settle();
+  answer();
+  await settle();
+  assert.deepEqual(asked, [true, false], 'drawn again, in the scheme now chosen');
+  assert.equal(drawn.length, 2);
+});
+
+test('a device that turns while the owner has chosen draws nothing again, and one that turns under System does', async () => {
+  const mq = scheme(false);
+  let chosen = 'dark';
+  const { doc, Diagrams, ready, answer, drawn } = load(mq, { Theme: { scheme: () => chosen } });
+  Diagrams.draw(reply(doc, 'flowchart LR\n  A --> B'));
+  ready();
+  await settle();
+  answer();
+  await settle();
+  mq.switch(true); // the device goes dark: the page is dark already
+  await settle();
+  answer();
+  assert.equal(drawn.length, 1, 'the choice holds, so the drawing stays');
+  chosen = 'light'; // the choice is System again, on a light device
+  mq.switch(false);
+  await settle();
+  answer();
+  assert.equal(drawn.length, 2, 'now the page turned');
+});
+
+test("the frame draws in the scheme its page says, and in the system's when it says none", async () => {
+  const system = frameWith(true, { dark: true });
+  await system.send({ id: 1, source: 'flowchart LR', dark: false });
+  assert.equal(system.settings.at(-1).theme, 'default', "the owner chose Light on a dark device");
+  await system.send({ id: 2, source: 'flowchart LR', dark: true });
+  assert.equal(system.settings.at(-1).theme, 'dark');
+  await system.send({ id: 3, source: 'flowchart LR' });
+  assert.equal(system.settings.at(-1).theme, 'dark', "no word from the page: the system's");
+  const light = frameWith(true, { dark: false });
+  await light.send({ id: 1, source: 'flowchart LR', dark: true });
+  assert.equal(light.settings.at(-1).theme, 'dark');
+  assert.equal(light.settings.at(-1).themeVariables.background, '#000000');
 });

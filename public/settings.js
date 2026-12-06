@@ -397,6 +397,7 @@ function renderSettings() {
       </details>` : `<div class="bs-row"${tipAttrs(tr('Every bot uses the default. Change a bot in its settings.'))}><b>${tr('Bots with their own model')}</b><span class="bs-val">${tr('None')}</span></div>`}` : ''}
       ${computerRowHTML()}
       ${state.features.includes('token-usage') ? '<details class="bs-row bs-more" id="usage-card"></details>' : ''}
+      <label class="bs-row"><b>${tr('Appearance')}</b><select id="settings-theme" aria-label="${esc(tr('Appearance'))}">${themeChoices().map(([id, name]) => `<option value="${id}"${id === Theme.choice ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select></label>
       <label class="bs-row"><b>${tr('Language')}</b><select id="settings-language" aria-label="${esc(tr('Language'))}">${languageChoices(state.languages).map(([id, name]) => `<option value="${esc(id)}"${id === (s.language || 'en') ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select></label>
       ${pushCardHTML()}
       <div class="bs-group" id="install-card" hidden></div>
@@ -427,6 +428,7 @@ function renderSettings() {
   if (typeof Proxies !== 'undefined') Proxies.wireSettings(root); // public/proxies.js (ADR 171)
   if ($('#usage-card', root) && typeof Usage !== 'undefined') Usage.open($('#usage-card', root)); // public/usage.js (#301)
   wireLanguage(root);
+  wireTheme(root);
   const form = $('#settings-form', root);
   if (!form) return;
   const section = $('#settings-model', root);
@@ -483,6 +485,21 @@ function wireAdvanced(root) {
       flashSaved(root);
       render();
     } catch (err) { toast(err.message, true); sw.checked = advanced(); sw.disabled = false; }
+  };
+}
+
+// The page's look on this device (#1867, theme.js): System, Light or Dark. Kept in this browser alone, so it is no setting
+// of the account and needs no server feature; the page changes at once, with no reload.
+function themeChoices() {
+  return [['system', tr('System')], ['light', tr('Light')], ['dark', tr('Dark')]];
+}
+function wireTheme(root) {
+  const pick = $('#settings-theme', root);
+  if (!pick) return;
+  pick.onchange = () => {
+    Theme.set(pick.value);
+    pick.value = Theme.choice;
+    flashSaved(root);
   };
 }
 

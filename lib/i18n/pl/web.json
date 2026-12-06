@@ -1989,5 +1989,8 @@
     "many": "{names} nie mają nic do dodania"
   },
   "Stopped": "Zatrzymano",
-  "No runs today yet.": "Dziś jeszcze brak przebiegów"
+  "No runs today yet.": "Dziś jeszcze brak przebiegów",
+  "Appearance": "Wygląd",
+  "Light": "Jasny",
+  "Dark": "Ciemny"
 }

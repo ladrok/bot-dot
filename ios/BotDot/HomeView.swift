@@ -363,6 +363,8 @@ struct HomeView: View {
 struct ChiefRoute: Hashable {
     /// A notification's conversation; nil, the latest.
     var chatId: String? = nil
+    /// A new chat that starts with these words in its box (a new bot, Change direction on a check-in); nil: the box as it was.
+    var words: String? = nil
 }
 
 /// A bot's chat, opened from its row.

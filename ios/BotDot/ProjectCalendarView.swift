@@ -18,6 +18,8 @@ struct CalendarTileView: View {
             HStack(spacing: 8) {
                 Circle().fill(Board.tint(ProjectCalendar.shared.PROJECT_COLOR, .purple)).frame(width: 8, height: 8)
                 Text(tr("Calendar")).font(.subheadline.weight(.semibold))
+                Spacer(minLength: 0)
+                CardPencil(id: "calendar", label: tr("Calendar"))
             }
             if let s = state {
                 HStack(spacing: 4) {
@@ -41,6 +43,7 @@ struct CalendarTileView: View {
                 }
             }
         }
+        .cardRing("calendar")
         .contentShape(.rect)
         .onTapGesture { if let s = state { desk?.open(day: s.today) } }
         .sheet(isPresented: Binding(get: { state?.month != nil }, set: { if !$0 { desk?.shut() } })) {

@@ -58,6 +58,8 @@ data class ChiefLine(
      * `botId` [Pages.CHIEF]), then those its bots saved for it, each with its bot's id and name.
      */
     val pages: List<PageRef> = emptyList(),
+    /** The tile of the project's board an owner's message pointed at, named small above it ([CardEdit.about], ADR 276). */
+    val about: String? = null,
 )
 
 /**
@@ -652,5 +654,6 @@ internal fun chiefLine(m: ChiefMessage, index: Int, draft: String, features: Col
         pages = if (m.pending) emptyList() else
             Pages.chips(Pages.CHIEF, m.pages, features).map { it.copy(botId = Pages.CHIEF) } +
                 m.botPages.flatMap { (botId, pages) -> Pages.chips(botId, pages, features) },
+        about = if (m.role == "user") CardEdit.about(m.card) else null,
     )
 }

@@ -16,6 +16,7 @@ struct TodoPanelView: View {
                 Text(panel.title).font(.headline)
                 Spacer()
                 if panel.count > 0 { Count(n: Int(panel.count)) }
+                CardPencil(id: "todo", label: panel.title)
             }
             if panel.full {
                 Picker(tr("Show"), selection: Binding(get: { panel.filter }, set: { model.todoFilter($0) })) {
@@ -29,6 +30,7 @@ struct TodoPanelView: View {
             if let decisions = panel.decisions { DecisionsView(decisions: decisions, ongoing: panel.ongoing, model: model) }
         }
         .buttonStyle(.borderless)
+        .cardRing("todo")
     }
 
     private func row(_ r: ProjectTodo.Row) -> some View {

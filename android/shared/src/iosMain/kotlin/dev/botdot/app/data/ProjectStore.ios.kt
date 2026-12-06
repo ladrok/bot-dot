@@ -40,6 +40,13 @@ class ProjectStore(private val home: HomeStore) {
     @Throws(Exception::class) suspend fun sizeCard(card: String, size: Double): Boolean = desk.sizeCard(card, size)
     /** The arranged board after a tile was moved or resized, saved whole; false when botdot refused it. */
     @Throws(Exception::class) suspend fun arrange(layout: Map<String, BoardCanvas.R>): Boolean = desk.arrange(layout)
+    /** A long press on a board never arranged puts its tiles on the canvas and saves that (ADR 130); false when there is nothing to start or botdot refused. */
+    @Throws(Exception::class) suspend fun arrangeFirst(): Boolean = desk.arrangeFirst()
+    /** Keep going, Change direction or Stop on the check-in that waits: whether it went, and for Change the Chief chat's first words. */
+    @Throws(Exception::class) suspend fun answerCheckin(day: Int, decision: String): ProjectDesk.CheckinResult = desk.answerCheckin(day, decision)
+    /** A goal's Remove (false, said, when refused), and Change: the Chief chat it started ("" when none). */
+    @Throws(Exception::class) suspend fun removeGoal(id: String): Boolean = desk.removeGoal(id)
+    @Throws(Exception::class) suspend fun askGoalChange(id: String, text: String): String = desk.askGoalChange(id, text)
     @Throws(Exception::class) suspend fun removeCard(card: String) = desk.removeCard(card)
     @Throws(Exception::class) suspend fun putPiece(piece: String) = desk.putPiece(piece)
     /** The Chief's suggested bot: Add (true) or dismiss. */

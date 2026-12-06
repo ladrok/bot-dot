@@ -62,6 +62,8 @@ class RunView(
     val pages: List<PageRef> = emptyList(),
     /** What it learned, a chip each under its reply ([LearnedChips]). */
     val learned: List<LearnedChip> = emptyList(),
+    /** The tile of the project's board the owner's message pointed at, named small above it ([CardEdit.about], ADR 276). */
+    val about: String? = null,
 )
 
 /** A run's step line (#625, #636): [label] in words, [count] steps so far, [held] while it waits for an OK, its [timeline]. */
@@ -695,6 +697,7 @@ class BotChat(
             },
             pages = if (r.status == "success") Pages.chips(r.botId, r.pages, features) else emptyList(),
             learned = if (r.isRunning) emptyList() else LearnedChips.of(r, features),
+            about = if (asked == Unread.Asked.MINE) CardEdit.about(r.card) else null,
         )
     }
 

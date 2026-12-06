@@ -148,7 +148,7 @@ final class ProjectTests: XCTestCase {
     }
 
     /// A project loaded as botdot would send it (one team, Crew, and one own bot, Cy), on a botdot with [features].
-    private func loaded(_ features: [String]) async throws -> (ProjectModel, ProjectState) {
+    private func loaded(_ features: [String], company: String = #"{"id":"p1","name":"Kitchen","phase":"running","teams":[{"id":"t1","name":"Crew","bots":["b1"]}],"bots":["b3"]}"#) async throws -> (ProjectModel, ProjectState) {
         let home = HomeStore(api: unreachableApi())
         let store = home.store
         func bot(_ json: String) -> Bot { Api.companion.JSON.decodeFromString(deserializer: Bot.companion.serializer(), string: json) as! Bot }
@@ -159,8 +159,9 @@ final class ProjectTests: XCTestCase {
         store.version.set(v: VersionInfo(app: "", version: "", revision: nil, short: nil, apiVersion: 0, features: features,
                                          frontDoor: false, docker: false, boat: false, android: nil))
         store.bots.set(v: [bot(#"{"id":"b1","name":"Ada"}"#), bot(#"{"id":"b3","name":"Cy"}"#)])
-        store.company.set(v: CompanyHeld(company: CompanySetup.shared.of(answer: #"{"id":"p1","name":"Kitchen","phase":"running","teams":[{"id":"t1","name":"Crew","bots":["b1"]}],"bots":["b3"]}"#)))
-        for _ in 0..<250 where model.state?.teams.isEmpty != false || model.state?.own.isEmpty != false { try await Task.sleep(for: .milliseconds(20)) }
+        store.company.set(v: CompanyHeld(company: CompanySetup.shared.of(answer: company)))
+        for _ in 0..<250 where model.state?.project == nil || model.state?.project?.name != CompanySetup.shared.of(answer: company).name { try await Task.sleep(for: .milliseconds(20)) }
+        try await Task.sleep(for: .milliseconds(100))
         return (model, try XCTUnwrap(model.state))
     }
 
@@ -174,7 +175,7 @@ final class ProjectTests: XCTestCase {
         XCTAssertTrue(s.teamEntry, "Team is beside the gear")
         var unfolded: Set<String> = ["t1"]
         let rows = TeamKeysView(model: model, state: s, figure: nil, unfolded: Binding(get: { unfolded }, set: { unfolded = $0 }),
-                                routes: TeamRoutes.Routes(picking: .constant(nil), panel: .constant(nil), chat: .constant(nil), group: .constant(nil)))
+                                routes: TeamRoutes.Routes(picking: .constant(nil), panel: .constant(nil), chat: .constant(nil), group: .constant(nil), chief: .constant(nil)))
         XCTAssertEqual(rows.state.teams.map { $0.team.name }, ["Crew"], "the Team page's rows are the team")
         XCTAssertEqual(rows.state.own.map { $0.bot.name }, ["Cy"], "and the own bot")
         XCTAssertNotNil(ImageRenderer(content: VStack { rows }.frame(width: 320)).cgImage)
@@ -265,5 +266,148 @@ final class ProjectTests: XCTestCase {
         XCTAssertEqual(ProjectDecisions.shared.textOf(d: d, ongoing: false), "Day 30 check-in: Keep going")
         XCTAssertEqual(ProjectDecisions.shared.textOf(d: d, ongoing: true), "Monthly review: Keep going")
         XCTAssertNotNil(ProjectDecisions.shared.dayOf(d: d))
+    }
+    // ---------- the arranged board (#1877) ----------
+
+    /// A running 90-day project with a goal, three cards (a number, a table, New card's neighbour), a check-in due and a file.
+    private let ninety = #"""
+    {"id":"p1","name":"Kitchen","phase":"running","day":30,"folder":{"name":"kitchen","path":"/home/projects/kitchen"},
+     "checkin":{"day":30,"objectives":[{"id":"o1","name":"Quotes","target":3,"current":1,"color":"#34c759","onTrack":true}]},
+     "objectives":[{"id":"o1","name":"Quotes","target":3,"current":3,"color":"#34c759"}],
+     "cards":[{"id":"k1","ask":"Visits","state":"ready","body":{"show":"number","value":"9"}},
+              {"id":"k2","ask":"Quotes","state":"ready","body":{"show":"table","rows":[{"label":"Oakline","value":"6 Jan"}]}}]}
+    """#
+
+    /// An ongoing project (no days): its monthly review stands in the `days` tile.
+    private let ongoing = #"""
+    {"id":"p1","name":"Home","phase":"running","ongoing":true,"checkin":{"day":0,"objectives":[]},
+     "objectives":[{"id":"o1","name":"Tidy","target":3,"current":1,"color":"#34c759"}],
+     "cards":[{"id":"k1","ask":"Visits","state":"ready","body":{"show":"number","value":"9"}}]}
+    """#
+    private let boardFeatures = ["company", "company-display", "project-cards", "project-files", "project-layout", "overview-board", "project-overview", "objective-change", "objective-remove"]
+
+    /// Every tile BoardCanvas.tiles lists for a board has something to draw: the 90-day one's `days` tile (the line and its
+    /// check-in), an ongoing project's `days` tile (its monthly review, which was blank), each goal, each card and New card.
+    func testEveryTileOfAnArrangedBoardHasSomethingToDraw() async throws {
+        for (json, days) in [(ninety, "the 90 days"), (ongoing, "the monthly review")] {
+            let (model, s) = try await loaded(boardFeatures + ["calendar"], company: json)
+            defer { model.stop() }
+            let c = try XCTUnwrap(s.project)
+            let ids = BoardCanvas.shared.tiles(f: boardFeatures, c: c, needsYou: s.needsYou != nil, overviewBoard: s.board, cards: s.cards, files: s.filesTile)
+            XCTAssertTrue(ids.contains("days"), "\(days): its days tile")
+            XCTAssertTrue(ids.contains("goal:o1") && ids.contains("card:k1") && ids.contains("new-card"), "\(ids)")
+            for id in ids { XCTAssertTrue(BoardTiles.draws(id, s), "\(days): tile \(id) is not blank") }
+            XCTAssertFalse(BoardTiles.draws("goal:gone", s))
+            XCTAssertNotNil(s.checkin, "\(days): the check-in that waits")
+            XCTAssertEqual(s.monthly, json == ongoing)
+        }
+    }
+
+    /// A tile's card or goal fills the width its tile gives it: a card is not a half beside a clear filler (the flow's
+    /// CardsRow), nor a goal the left half of a two-column grid. Read in the pixels, on the right of the drawn view.
+    func testASingleCardAndASingleGoalTakeTheFullWidthOfTheirTile() async throws {
+        let (model, s) = try await loaded(boardFeatures, company: ninety)
+        defer { model.stop() }
+        let slots = try XCTUnwrap(s.cards)
+        let number = try XCTUnwrap(slots.first { ProjectCards.shared.tileOf(s: $0) == "card:k1" })
+        XCTAssertFalse(number.wide, "a number card is not a wide one")
+        let tile = CardTile(model: model, state: s, slot: number, figure: nil)
+        let row = CardsRow(model: model, state: s, slots: [number], figure: nil, pieces: false)
+        XCTAssertGreaterThan(reach(of: tile), 300, "the card fills its tile")
+        XCTAssertLessThan(reach(of: row), 200, "the flow's row leaves the other half of its line clear")
+        let o = try XCTUnwrap(s.goals.first)
+        XCTAssertGreaterThan(reach(of: GoalCard(goal: o), green: true), 290, "the goal's bar runs the tile's width")
+        XCTAssertLessThan(reach(of: Goals(goals: [o]), green: true), 200, "the flow's grid has two columns")
+    }
+
+    /// How far right, in points of the 320 a view is proposed, it draws something [counting] (any visible pixel, or its goal's green).
+    private func reach(of view: some View, green: Bool = false) -> Int {
+        let r = ImageRenderer(content: view.environment(\.colorScheme, .light))
+        r.proposedSize = ProposedViewSize(width: 320, height: nil)
+        r.scale = 1
+        guard let image = r.cgImage else { return 0 }
+        let w = image.width, h = image.height
+        var px = [UInt8](repeating: 0, count: w * h * 4)
+        guard let ctx = CGContext(data: &px, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return 0 }
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        var far = 0
+        for y in 0..<h {
+            for x in stride(from: w - 1, to: far, by: -1) {
+                let i = (y * w + x) * 4
+                let (red, grn, blue, a) = (Int(px[i]), Int(px[i + 1]), Int(px[i + 2]), Int(px[i + 3]))
+                if green ? (a > 200 && grn > red + 40 && grn > blue + 40) : a > 0 { far = x; break }
+            }
+        }
+        return far
+    }
+
+    /// The check-in's card draws for the 90 days and for the monthly review, with its three answers.
+    func testTheCheckinCardDrawsForBothReviews() async throws {
+        for json in [ninety, ongoing] {
+            let (model, s) = try await loaded(boardFeatures, company: json)
+            defer { model.stop() }
+            let k = try XCTUnwrap(s.checkin)
+            let card = CheckinCard(checkin: k, monthly: s.monthly, figure: nil, chiefName: s.chiefName) { _ in }.frame(width: 320)
+            XCTAssertNotNil(ImageRenderer(content: card).cgImage)
+        }
+        XCTAssertEqual(ProjectRules.shared.checkinWords(c: CompanySetup.shared.of(answer: ninety), day: 30, monthly: false), "Day 30 check-in of Kitchen: I want to change direction. ")
+    }
+
+    /// The canvas is drawn by the width the board has, never by the size class: the shared rule, at the widths of an iPad.
+    func testTheCanvasIsDrawnByTheBoardsWidth() {
+        XCTAssertTrue(BoardCanvas.shared.column(width: 834), "an iPad in portrait is under 960")
+        XCTAssertTrue(BoardCanvas.shared.column(width: 507), "a Split View")
+        XCTAssertFalse(BoardCanvas.shared.column(width: 960))
+        XCTAssertFalse(BoardCanvas.shared.column(width: 1194), "an iPad in landscape")
+        XCTAssertFalse(BoardCanvas.shared.column(width: 0), "no width known: the canvas")
+    }
+
+    /// The pencil points at one tile for the chat that tile's project opens, and only there; sending clears it.
+    func testThePencilsTileStandsInTheProjectsChatOnly() {
+        let chief = ProjectChats.Open(kind: ProjectChats.shared.CHIEF, id: "cc1")
+        let bot = ProjectChats.Open(kind: ProjectChats.shared.BOT, id: "b1")
+        let pointer = CardPointer()
+        XCTAssertNil(pointer.pointed(in: chief))
+        let t = CardEdit.Target(project: "p1", id: "replies", label: "Latest replies", chat: chief)
+        pointer.target = t
+        XCTAssertEqual(pointer.pointed(in: chief)?.id, "replies")
+        XCTAssertNil(pointer.pointed(in: bot), "another chat carries nothing")
+        pointer.target = CardEdit.Target(project: "p1", id: "todo", label: "To-do", chat: chief)
+        pointer.sent(t)
+        XCTAssertEqual(pointer.target?.id, "todo", "a send of the tile before does not clear the tile pointed at since")
+        pointer.sent(pointer.target!)
+        XCTAssertNil(pointer.target)
+        XCTAssertEqual(CardEdit.shared.about(ref: TileRef(id: "replies", label: "x")), "Latest replies", "a piece is named in the owner's words")
+    }
+
+    /// A bot's chat and the Chief's show the chip while their own chat is the one pointed at, and a plain message after the chip's ✕.
+    func testTheChatBoxShowsTheChipOfItsOwnChatAndTheCrossTakesItOff() {
+        let model = ChatModel(home: HomeStore(api: unreachableApi()), botId: "b1")
+        CardPointer.shared.target = CardEdit.Target(project: "p1", id: "card:k1", label: "Budget", chat: ProjectChats.Open(kind: ProjectChats.shared.BOT, id: "b1"))
+        defer { CardPointer.shared.target = nil }
+        XCTAssertEqual(model.pointedLabel, "Budget")
+        XCTAssertNil(ChatModel(home: HomeStore(api: unreachableApi()), botId: "b2").pointedLabel)
+        model.unpoint()
+        XCTAssertNil(model.pointedLabel)
+    }
+
+    /// Change and Remove are on a goal's menu only where botdot has them; the team chips draw one per team.
+    func testGoalMenusAndTeamChipsFollowTheirFeatures() async throws {
+        let (model, s) = try await loaded(boardFeatures + ["team-chats"], company: ninety)
+        defer { model.stop() }
+        XCTAssertTrue(s.goalChange && s.goalRemove)
+        let o = try XCTUnwrap(s.goals.first)
+        XCTAssertNotNil(ImageRenderer(content: GoalCard(goal: o, onChange: { _ in }, onRemove: { _ in }).frame(width: 320)).cgImage)
+        XCTAssertNotNil(ImageRenderer(content: GoalAskSheet(goal: o, onSend: { _ in "" }, onOpen: { _ in }).frame(width: 320, height: 300)).cgImage)
+        let (plain, p) = try await loaded(["company", "project-cards"], company: ninety)
+        defer { plain.stop() }
+        XCTAssertFalse(p.goalChange || p.goalRemove)
+        let c = CompanySetup.shared.of(answer: #"{"id":"p1","name":"K","phase":"running","teams":[{"id":"t1","name":"Crew","bots":["b1"]}]}"#)
+        let bot = Api.companion.JSON.decodeFromString(deserializer: Bot.companion.serializer(), string: #"{"id":"b1","name":"Ada"}"#) as! Bot
+        let group = Api.companion.JSON.decodeFromString(deserializer: BotdotShared.Group.companion.serializer(), string: #"{"id":"g1","name":"Crew","team":"t1"}"#) as! BotdotShared.Group
+        let chips = ProjectRules.shared.teamChips(c: c, bots: [bot], features: ["team-chats"], groups: [group], waits: [:])
+        XCTAssertNotNil(ImageRenderer(content: TeamChipsRow(chips: chips, figure: nil, onOpen: { _ in }).frame(width: 320)).cgImage)
+        XCTAssertEqual(chips.map { $0.chat }, ["g1"])
     }
 }

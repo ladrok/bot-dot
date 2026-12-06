@@ -54,10 +54,10 @@ struct ChatView: View {
                                             onQuote: { model.quote($0) })
                                 }
                         }
-                        ForEach(s.started, id: \.id) { q in Mine(text: q.text, files: q.attachments, waiting: true) }
+                        ForEach(s.started, id: \.id) { q in Mine(text: q.text, files: q.attachments, waiting: true, about: CardEdit.shared.about(ref: q.card)) }
                         ForEach(s.queued, id: \.id) { q in
                             VStack(alignment: .trailing, spacing: 4) {
-                                Mine(text: q.text, files: q.attachments, waiting: true)
+                                Mine(text: q.text, files: q.attachments, waiting: true, about: CardEdit.shared.about(ref: q.card))
                                 if q.steering { Text(tr("Steering…")).font(.caption).foregroundStyle(.secondary) }
                                 else { Button(tr("Take back")) { model.takeBack(q) }.font(.caption) }
                             }
@@ -214,7 +214,7 @@ struct RunRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if let asked = view.asked { Mine(text: asked, files: view.askedFiles, waiting: false) }
+            if let asked = view.asked { Mine(text: asked, files: view.askedFiles, waiting: false, about: view.about) }
             if let chip = view.chip { Text(chip).font(.caption).foregroundStyle(.secondary) }
             if let steps = view.steps, !view.working {
                 StepLineView(run: view.run, steps: steps, stops: false, onStop: onStop)
@@ -307,9 +307,12 @@ struct Mine: View {
     let text: String
     let files: [Attachment]
     let waiting: Bool
+    /// The tile of the project's board it was about (ADR 276), small above the words.
+    var about: String? = nil
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 4) {
+            CardAbout(name: about)
             if !text.isEmpty { Text(MarkdownView.inline(text)) }
             ForEach(files, id: \.file) { f in Label(f.name, systemImage: "paperclip").font(.caption) }
         }

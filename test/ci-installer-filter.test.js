@@ -9,7 +9,7 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const { parseYaml } = require('./workflow-runners');
-const { testFiles, skipsInstaller } = require('./run');
+const { testFiles, installerMode } = require('./run');
 
 const ROOT = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -68,9 +68,10 @@ test('the changes job gives the installer output: true on every event but a pull
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test("the server tests leave the installer's out exactly when `changes` says it is not needed", () => {
+test("the server tests include the installer's exactly when `changes` says it is needed", () => {
   const step = tests.jobs['server-tests'].steps.find((st) => /npm test/.test(st.run || ''));
-  assert.equal(step.env.BOT_DOT_SKIP_INSTALLER_TESTS, "${{ needs.changes.outputs.installer != 'true' && '1' || '' }}");
+  assert.equal(step.env.BOT_DOT_INSTALLER_TESTS, "${{ needs.changes.outputs.installer == 'true' && '1' || '' }}");
+  assert.equal(step.env.BOT_DOT_SKIP_INSTALLER_TESTS, undefined, 'the old opt-out is gone');
   assert.match(step.run, /--test-shard=\$\{\{ matrix\.shard \}\}\/6/, 'the shards still split what is left');
 });
 
@@ -139,20 +140,26 @@ test('the filter does not hold what the installer tests never touch (a pull requ
   for (const f of ['server.js', 'lib/jobs.js', 'lib/routes/bots.js', 'public/app.js', 'test/jobs.test.js', 'docs/api.md', 'CONTEXT.md', 'whats-new/x.md']) assert.equal(inFilter(f), false, f);
 });
 
-test('BOT_DOT_SKIP_INSTALLER_TESTS leaves the installer files out of what npm test runs, and nothing else', () => {
-  const all = testFiles({});
-  assert.deepEqual(all, { files: ['test/*.test.js', 'tests/*.test.js'], left: 0 }, 'by default, everything');
-  for (const off of ['', '0']) assert.equal(skipsInstaller({ BOT_DOT_SKIP_INSTALLER_TESTS: off }), false, JSON.stringify(off));
-  assert.equal(skipsInstaller({ BOT_DOT_SKIP_INSTALLER_TESTS: '1' }), true);
+test("npm test leaves the installer's files out unless BOT_DOT_INSTALLER_TESTS asks for them (1: all, only: just them)", () => {
+  assert.equal(installerMode({}), 'left');
+  for (const off of ['', '0']) assert.equal(installerMode({ BOT_DOT_INSTALLER_TESTS: off }), 'left', JSON.stringify(off));
+  assert.equal(installerMode({ BOT_DOT_INSTALLER_TESTS: '1' }), 'all');
+  assert.equal(installerMode({ BOT_DOT_INSTALLER_TESTS: 'only' }), 'only');
+  assert.deepEqual(testFiles({ BOT_DOT_INSTALLER_TESTS: '1' }), { files: ['test/*.test.js', 'tests/*.test.js'], left: 0, only: false }, 'with =1, everything');
 
   const installer = fs.readdirSync(__dirname).filter((n) => /^installer.*\.test\.js$/.test(n));
   assert.ok(installer.length >= 14, installer.join(', '));
-  const some = testFiles({ BOT_DOT_SKIP_INSTALLER_TESTS: '1' });
-  assert.equal(some.left, installer.length);
+  const some = testFiles({});
+  assert.equal(some.left, installer.length, 'by default they are left out');
+  assert.equal(some.only, false);
   assert.equal(some.files.some((f) => /\/installer[^/]*\.test\.js$/.test(f)), false);
   const everyone = [...fs.readdirSync(__dirname).filter((n) => n.endsWith('.test.js')).map((n) => `test/${n}`), ...fs.readdirSync(path.join(ROOT, 'tests')).filter((n) => n.endsWith('.test.js')).map((n) => `tests/${n}`)];
   assert.deepEqual([...some.files].sort(), everyone.filter((f) => !/^test\/installer/.test(f)).sort(), 'every other test file stays, and this one with them');
   assert.ok(some.files.includes('test/ci-installer-filter.test.js'));
+
+  const only = testFiles({ BOT_DOT_INSTALLER_TESTS: 'only' });
+  assert.equal(only.only, true);
+  assert.deepEqual([...only.files].sort(), installer.map((n) => `test/${n}`).sort(), 'only the installer files');
 });
 
 test('npm test says which files it left out, runs the rest, and keeps --test-shard working', () => {
@@ -164,19 +171,33 @@ test('npm test says which files it left out, runs the rest, and keeps --test-sha
     fs.writeFileSync(path.join(dir, 'test', 'a.test.js'), "require('node:test').test('a', () => { console.log('RAN a'); });\n");
     fs.writeFileSync(path.join(dir, 'test', 'b.test.js'), "require('node:test').test('b', () => { console.log('RAN b'); });\n");
     fs.writeFileSync(path.join(dir, 'test', 'installer-x.test.js'), "require('node:test').test('x', () => { console.log('RAN installer-x'); });\n");
-    const run = (env, ...args) => spawnSync(process.execPath, [path.join(dir, 'test', 'run.js'), ...args], { cwd: dir, env: { ...process.env, NODE_TEST_CONTEXT: undefined, ...env }, encoding: 'utf8' });
-    const on = run({ BOT_DOT_SKIP_INSTALLER_TESTS: '1' });
-    assert.equal(on.status, 0, on.stdout + on.stderr);
-    assert.match(on.stdout, /The installer tests \(1 files, test\/installer\*\.test\.js\) are left out/);
-    assert.match(on.stdout, /RAN a/); assert.match(on.stdout, /RAN b/);
-    assert.doesNotMatch(on.stdout, /RAN installer-x/);
-    const off = run({ BOT_DOT_SKIP_INSTALLER_TESTS: '' });
-    assert.equal(off.status, 0, off.stdout + off.stderr);
-    assert.doesNotMatch(off.stdout, /left out/);
-    assert.match(off.stdout, /RAN installer-x/);
-    // A shard of what is left (two files, so two shards here; CI uses six): the shards together run the same files, once each.
-    const ran = [1, 2].map((n) => { const r = run({ BOT_DOT_SKIP_INSTALLER_TESTS: '1' }, `--test-shard=${n}/2`); assert.equal(r.status, 0, r.stdout + r.stderr); return [...r.stdout.matchAll(/RAN (\S+)/g)].map((m) => m[1]); });
+    const run = (env, ...args) => spawnSync(process.execPath, [path.join(dir, 'test', 'run.js'), ...args], { cwd: dir, env: { ...process.env, NODE_TEST_CONTEXT: undefined, BOT_DOT_INSTALLER_TESTS: '', ...env }, encoding: 'utf8' });
+    const left = run({});
+    assert.equal(left.status, 0, left.stdout + left.stderr);
+    assert.match(left.stdout, /The installer tests \(1 files, test\/installer\*\.test\.js\) are left out: run them with `make installer-test`/);
+    assert.match(left.stdout, /RAN a/); assert.match(left.stdout, /RAN b/);
+    assert.doesNotMatch(left.stdout, /RAN installer-x/);
+    const all = run({ BOT_DOT_INSTALLER_TESTS: '1' });
+    assert.equal(all.status, 0, all.stdout + all.stderr);
+    assert.doesNotMatch(all.stdout, /left out/);
+    assert.match(all.stdout, /RAN a/); assert.match(all.stdout, /RAN installer-x/);
+    // `make installer-test`: the installer's alone.
+    const only = run({ BOT_DOT_INSTALLER_TESTS: 'only' });
+    assert.equal(only.status, 0, only.stdout + only.stderr);
+    assert.match(only.stdout, /RAN installer-x/);
+    assert.doesNotMatch(only.stdout, /RAN [ab]\b/);
+    assert.doesNotMatch(only.stdout, /left out/, 'the line says nothing of the others: they are not the installer tests');
+    // A shard of what runs (two files, so two shards here; CI uses six): the shards together run the same files, once each.
+    const ran = [1, 2].map((n) => { const r = run({}, `--test-shard=${n}/2`); assert.equal(r.status, 0, r.stdout + r.stderr); return [...r.stdout.matchAll(/RAN (\S+)/g)].map((m) => m[1]); });
     assert.deepEqual(ran.flat().sort(), ['a', 'b']);
     assert.equal(ran[0].length, 1);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('make installer-test runs only the installer files, and make test and make help say so', () => {
+  const makefile = read('Makefile');
+  assert.match(makefile, /^installer-test: .*\n\tBOT_DOT_INSTALLER_TESTS=only npm test$/m);
+  assert.match(makefile, /^test: [^\n]*installer[^\n]*\n\tnpm test$/m, 'make test is plain npm test, which leaves the installer out');
+  const help = spawnSync('make', ['help'], { cwd: ROOT, encoding: 'utf8' });
+  if (help.status === 0) assert.match(help.stdout, /make installer-test\s+Run only the installer's tests/);
 });

@@ -98,7 +98,7 @@ jobs:
   # The installer's files are cut into parts of about three minutes (docs/decisions/2026-11-25-installer-tests-in-parts.md),
   # so a shard's time is then its share of the CPU work, and the machines it is split over set the time.
   # A pull request that changes nothing the installer reads leaves out the installer tests (the `installer` output of
-  # `changes`, run.js's BOT_DOT_SKIP_INSTALLER_TESTS); the six shards then split the files that remain.
+  # `changes`: run.js leaves them out unless BOT_DOT_INSTALLER_TESTS=1, which this job sets from it); the six shards then split the files that run.
   server-tests:
     needs: changes
     if: needs.changes.outputs.server == 'true'
@@ -114,7 +114,7 @@ jobs:
           node-version: 24
       - run: npm test -- --test-shard=${{ matrix.shard }}/6
         env:
-          BOT_DOT_SKIP_INSTALLER_TESTS: ${{ needs.changes.outputs.installer != 'true' && '1' || '' }}
+          BOT_DOT_INSTALLER_TESTS: ${{ needs.changes.outputs.installer == 'true' && '1' || '' }}
 
   # Every string the phones pass to tr() has its Polish (test/i18n.test.js reads android/ and ios/). The server
   # tests run it too; this job is for a pull request that changes only the phones, where those are skipped.

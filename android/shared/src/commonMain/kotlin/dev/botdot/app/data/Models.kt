@@ -661,6 +661,14 @@ data class MailDraft(
     val attachments: List<Attachment> = emptyList(), // the files the mail carries; a file of the chat has its `file`
 )
 
+/**
+ * What the server keeps to do when the owner taps a card (`prepared-actions`, ADR 291): its [kind] ("mail" is the one
+ * drawn; any other kind is shown as the message's text), its [state] ("ready", "sending", "sent", "failed" with
+ * [error], "declined" or "handed" to the Chief) and the [lines] its card shows. The tap is `POST …/messages/<index>/prepared`.
+ */
+@Serializable
+data class PreparedAction(val id: String = "", val kind: String = "", val state: String = "ready", val lines: List<String> = emptyList(), val error: String? = null)
+
 /** A bot outside its group a turn asked (ADR 219): its question, and its reply once it came. */
 @Serializable
 data class AskedBot(val id: String = "", val name: String = "", val color: String? = null, val text: String = "", val reply: String? = null, val at: String? = null)
@@ -737,6 +745,7 @@ data class ChiefMessage(
     val questionChoices: List<List<String>?>? = null, // each question's choices (null for one without), drawn under its box
     val actions: List<ChiefAction>? = null, // what it did while replying
     val draft: MailDraft? = null, // a mail draft waiting for the owner's word to send it (`mail-draft`, #415)
+    val prepared: PreparedAction? = null, // what the server sends when its card is tapped (`prepared-actions`, ADR 291)
     val unasked: Boolean = false, // the Chief wrote it without being asked: it gets 👍 and 👎 (Ratings)
     val rating: String? = null, // an unasked message: "up" or "down" as the owner rated it, or none
     // A Chief reply: what the owner steered into it and it read (`chief-steer`, ADR 040), kept as it came. Read it through [steered].

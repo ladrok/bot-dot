@@ -648,5 +648,11 @@
   "Claude was busy": "Claude estaba ocupado",
   "a run": "una ejecución",
   "Refreshing a card": "Actualizando una tarjeta",
-  "Refresh a card of your project": "Actualizar una tarjeta de tu proyecto"
+  "Refresh a card of your project": "Actualizar una tarjeta de tu proyecto",
+  "Gmail needs to be connected again: reconnect it on the Apps page, then tap Send now again.": "Hay que volver a conectar Gmail: reconéctalo en la página Apps y luego toca «Enviar ahora» otra vez.",
+  "Gmail is busy. Try again in a minute.": "Gmail está ocupado. Inténtalo de nuevo en un minuto.",
+  "Gmail can't be reached right now. Try again later.": "No se puede acceder a Gmail ahora mismo. Inténtalo más tarde.",
+  "Gmail couldn't send it.": "Gmail no pudo enviar el correo.",
+  "The file {name} is no longer there, so nothing was sent.": "El archivo {name} ya no está, así que no se envió nada.",
+  "botdot stopped while it was sending this, so it is not known whether it went. Look in your Sent mail before you send it again.": "botdot se detuvo mientras lo enviaba, así que no se sabe si salió. Mira en tus enviados antes de volver a enviarlo."
 }

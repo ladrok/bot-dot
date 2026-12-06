@@ -644,5 +644,11 @@
   "Claude was busy": "Claude sedang sibuk",
   "a run": "sebuah proses",
   "Refreshing a card": "Memuat ulang kartu",
-  "Refresh a card of your project": "Muat ulang kartu di proyekmu"
+  "Refresh a card of your project": "Muat ulang kartu di proyekmu",
+  "Gmail needs to be connected again: reconnect it on the Apps page, then tap Send now again.": "Gmail perlu dihubungkan ulang: hubungkan lagi di halaman Aplikasi, lalu ketuk “Kirim sekarang” sekali lagi.",
+  "Gmail is busy. Try again in a minute.": "Gmail sedang sibuk. Coba lagi satu menit lagi.",
+  "Gmail can't be reached right now. Try again later.": "Gmail tidak bisa dijangkau saat ini. Coba lagi nanti.",
+  "Gmail couldn't send it.": "Gmail tidak bisa mengirim email ini.",
+  "The file {name} is no longer there, so nothing was sent.": "File {name} sudah tidak ada, jadi tidak ada yang terkirim.",
+  "botdot stopped while it was sending this, so it is not known whether it went. Look in your Sent mail before you send it again.": "botdot berhenti saat mengirim ini, jadi tidak diketahui apakah emailnya terkirim. Cek email terkirim kamu sebelum mengirimnya lagi."
 }

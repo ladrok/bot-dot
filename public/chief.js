@@ -533,26 +533,48 @@ const mailFileHTML = (f) => {
   if (own) return ownFileHTML(f, own, chat);
   return f.file && !String(f.file).startsWith('uploads/') ? botFileChipHTML(f) : fileChipHTML(f, false);
 };
-function mailCardHTML(d) {
+// The card's tap, where the server keeps the action (`prepared`, ADR 291): the card's own route, no message to the
+// Chief. `p`: the message's prepared action when this server has them and its kind is one the page draws (the mail),
+// and `index` its place in the chat; otherwise the card is as it was, its buttons the Chief's words.
+const preparedMail = (m, index) => (state.features.includes('prepared-actions') && m.prepared?.kind === 'mail' && Number.isInteger(index) ? m.prepared : null);
+function mailCardHTML(d, p = null, index = null) {
   const sent = d.state === 'sent';
+  const away = p?.state === 'declined'; // Not now: put away, folded like a sent one
+  const folded = sent || away;
   const bot = d.botId ? state.bots.find((b) => b.id === d.botId) : null;
   const name = d.bot || bot?.name || '';
-  const actions = sent || d.earlier ? [] : d.state === 'kept' ? ['Send now'] : ['Send now', 'Not now'];
+  const waits = p ? ['ready', 'failed'].includes(p.state) : true; // sending, sent, put away, handed to the Chief: no buttons
+  const actions = !waits || sent || d.earlier ? [] : d.state === 'kept' ? ['Send now'] : ['Send now', 'Not now'];
+  const line = sent ? tr('Sent {time}', { time: esc(msgTime(d.sentAt)) }) : p?.state === 'sending' ? tr('Sending…') : away || d.unsaved ? MAIL_STATE.unsaved : MAIL_STATE[d.state] || MAIL_STATE.draft;
+  const button = (c, i) => (p
+    ? `<button type="button" class="btn${i ? '' : ' primary'}" data-prepared="${c === 'Send now' ? 'yes' : 'no'}" data-index="${index}">${esc(MAIL_ACTIONS[c] || c)}</button>`
+    : `<button type="button" class="btn${i ? '' : ' primary'}" data-choice="${esc(c)}">${esc(MAIL_ACTIONS[c] || c)}</button>`);
   const card = `
     <section class="mail-card" aria-label="${tr('Mail draft')}"${d.earlier ? ' hidden' : ''}>
       <dl class="mail-head"><dt>${tr('To')}</dt><dd>${esc(d.to)}</dd><dt>${tr('Subject')}</dt><dd class="mail-subject">${esc(d.subject)}</dd></dl>
-      <div class="mail-state${sent ? ' sent' : ''}"><i></i>${sent ? tr('Sent {time}', { time: esc(msgTime(d.sentAt)) }) : d.unsaved ? MAIL_STATE.unsaved : MAIL_STATE[d.state] || MAIL_STATE.draft}</div>
-      ${d.text ? `<div class="mail-text"${sent ? ' hidden' : ''}>${esc(d.text)}</div>` : ''}
-      ${d.attachments?.length ? `<div class="bubble-files mail-files"${sent && d.text ? ' hidden' : ''}>${d.attachments.map(mailFileHTML).join('')}</div>` : ''}
-      ${actions.length ? `<div class="choices mail-actions">${actions.map((c, i) => `<button type="button" class="btn${i ? '' : ' primary'}" data-choice="${esc(c)}">${esc(MAIL_ACTIONS[c] || c)}</button>`).join('')}</div>` : ''}
+      <div class="mail-state${sent ? ' sent' : ''}"><i></i>${line}</div>
+      ${p?.state === 'failed' && p.error ? `<div class="mail-error" role="alert">${esc(p.error)}</div>` : ''}
+      ${d.text ? `<div class="mail-text"${folded ? ' hidden' : ''}>${esc(d.text)}</div>` : ''}
+      ${d.attachments?.length ? `<div class="bubble-files mail-files"${folded && d.text ? ' hidden' : ''}>${d.attachments.map(mailFileHTML).join('')}</div>` : ''}
+      ${actions.length ? `<div class="choices mail-actions">${actions.map(button).join('')}</div>` : ''}
       ${name ? `<div class="mail-foot"><button type="button" class="mail-link" data-mail-bot="${esc(d.botId)}">${esc(name)}</button>${bot?.computer === 'linux' ? ` · <button type="button" class="mail-link" data-mail-screen="${esc(d.botId)}">${tr('Screen')}</button>` : ''}</div>` : ''}
     </section>`;
   if (d.earlier) return `<button type="button" class="mail-old" data-mail-open>${tr('Earlier version · show')}</button>${card}`;
-  return sent && d.text ? `${card}<button type="button" class="mail-link mail-show" data-mail-text>${tr('Show the text')}</button>` : card;
+  return folded && d.text ? `${card}<button type="button" class="mail-link mail-show" data-mail-text>${tr('Show the text')}</button>` : card;
 }
 function wireMail(root) {
   $$('[data-mail-open]', root).forEach((b) => (b.onclick = () => { b.nextElementSibling.hidden = false; b.remove(); }));
   $$('[data-mail-text]', root).forEach((b) => (b.onclick = () => { $$('.mail-text, .mail-files', b.previousElementSibling).forEach((t) => (t.hidden = false)); b.remove(); }));
+  // The tap on a card the server keeps the action of: yes sends that mail, no puts the card away. The chat is read
+  // again from what the server answers, which says how it ended (the feed says it to the other apps).
+  $$('[data-prepared]', root).forEach((b) => (b.onclick = async () => {
+    const chat = state.chatId;
+    $$('button', b.closest('.mail-actions')).forEach((x) => { x.disabled = true; });
+    try {
+      await api(`/chief/chats/${encodeURIComponent(chat)}/messages/${b.dataset.index}/prepared`, { method: 'POST', body: { answer: b.dataset.prepared } });
+    } catch (e) { toast(e.message, true); }
+    if (state.chatId === chat) showChat(chat);
+  }));
   $$('[data-mail-bot]', root).forEach((b) => (b.onclick = () => setView('bot', b.dataset.mailBot)));
   $$('[data-mail-screen]', root).forEach((b) => (b.onclick = () => { setView('bot', b.dataset.mailScreen); openScreen(b.dataset.mailScreen); }));
 }
@@ -595,7 +617,7 @@ function chiefBubble(m, last = false, index = null) {
         : files + pages;
   // Its plan, folded under the reply (plan.js); a stopped or failed reply's stands above the message box instead.
   const plan = !m.pending && globalThis.Plan && m.plan && !(last && chiefStopped(m)) ? Plan.replyHTML(m.plan) : '';
-  const mail = !m.pending && m.draft ? mailCardHTML(m.draft) : '';
+  const mail = !m.pending && m.draft ? mailCardHTML(m.draft, preparedMail(m, index), index) : '';
   return `
     <div class="bubble-row from-bot"${m.pending ? ' data-pending' : ''}>
       <div class="stack">

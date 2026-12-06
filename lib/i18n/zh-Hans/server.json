@@ -644,5 +644,11 @@
   "Claude was busy": "Claude 当时繁忙",
   "a run": "一次运行",
   "Refreshing a card": "正在刷新卡片",
-  "Refresh a card of your project": "刷新你项目的一张卡片"
+  "Refresh a card of your project": "刷新你项目的一张卡片",
+  "Gmail needs to be connected again: reconnect it on the Apps page, then tap Send now again.": "需要重新连接 Gmail：请在“应用”页面重新连接，然后再点一次“立即发送”。",
+  "Gmail is busy. Try again in a minute.": "Gmail 正忙，请一分钟后再试。",
+  "Gmail can't be reached right now. Try again later.": "现在无法连接 Gmail，请稍后再试。",
+  "Gmail couldn't send it.": "Gmail 没能发出这封邮件。",
+  "The file {name} is no longer there, so nothing was sent.": "文件 {name} 已经不在了，所以什么都没有发送。",
+  "botdot stopped while it was sending this, so it is not known whether it went. Look in your Sent mail before you send it again.": "发送过程中 botdot 停止了，所以不确定邮件有没有发出去。请先查看“已发送”邮件，再决定是否重新发送。"
 }

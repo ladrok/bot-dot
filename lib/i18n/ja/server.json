@@ -644,5 +644,11 @@
   "Claude was busy": "Claudeが混み合っていました",
   "a run": "実行",
   "Refreshing a card": "カードを更新中",
-  "Refresh a card of your project": "プロジェクトのカードを更新"
+  "Refresh a card of your project": "プロジェクトのカードを更新",
+  "Gmail needs to be connected again: reconnect it on the Apps page, then tap Send now again.": "Gmailを再接続する必要があります。アプリのページで再接続してから、もう一度「今すぐ送信」をタップしてください。",
+  "Gmail is busy. Try again in a minute.": "Gmailが混み合っています。1分ほどしてからもう一度お試しください。",
+  "Gmail can't be reached right now. Try again later.": "今はGmailに接続できません。しばらくしてからもう一度お試しください。",
+  "Gmail couldn't send it.": "Gmailで送信できませんでした。",
+  "The file {name} is no longer there, so nothing was sent.": "ファイル「{name}」が見つからないため、何も送信されませんでした。",
+  "botdot stopped while it was sending this, so it is not known whether it went. Look in your Sent mail before you send it again.": "送信中にbotdotが停止したため、メールが送られたかどうかは分かりません。もう一度送信する前に、送信済みメールを確認してください。"
 }

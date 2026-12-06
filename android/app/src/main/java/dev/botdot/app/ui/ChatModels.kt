@@ -367,6 +367,18 @@ class ChiefChatModel(private val app: BotDotApp, start: String) : ViewModel() {
     }
 
     /**
+     * A tap on a mail card whose action the server keeps (ADR 291): [yes] sends that mail and nothing else, no puts the
+     * card away. Says whether botdot took it; the chat is read again for how it ended, also when it was refused (a
+     * second tap in another app found it done).
+     */
+    suspend fun tapPrepared(index: Int, yes: Boolean): Boolean {
+        val id = chat?.id ?: return false
+        val taken = runCatching { (app.api.value ?: throw ApiException(tr("Not connected to botdot"))).tapPrepared(id, index, yes) }.onError { _notes.tryEmit(it.message ?: tr("Not sent: can't reach botdot.")) }.isSuccess
+        refresh()
+        return taken
+    }
+
+    /**
      * A tap on 👍 or 👎 under the unasked message at [index] of the whole chat: filled at once, then sent. When botdot
      * refuses it or can't be reached, the thumbs go back to what they were (unless a later tap or the feed has changed
      * them since) and the app says so.

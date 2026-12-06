@@ -686,5 +686,11 @@
   "Claude was busy": "Claude meşguldü",
   "a run": "bir çalışma",
   "Refreshing a card": "Bir kart yenileniyor",
-  "Refresh a card of your project": "Projenin bir kartını yenile"
+  "Refresh a card of your project": "Projenin bir kartını yenile",
+  "Gmail needs to be connected again: reconnect it on the Apps page, then tap Send now again.": "Gmail'in yeniden bağlanması gerekiyor: Uygulamalar sayfasında yeniden bağla, sonra bir kez daha “Şimdi gönder”e dokun.",
+  "Gmail is busy. Try again in a minute.": "Gmail şu an meşgul. Bir dakika sonra tekrar dene.",
+  "Gmail can't be reached right now. Try again later.": "Gmail'e şu an ulaşılamıyor. Daha sonra tekrar dene.",
+  "Gmail couldn't send it.": "Gmail e-postayı gönderemedi.",
+  "The file {name} is no longer there, so nothing was sent.": "{name} dosyası artık yok, bu yüzden hiçbir şey gönderilmedi.",
+  "botdot stopped while it was sending this, so it is not known whether it went. Look in your Sent mail before you send it again.": "botdot gönderim sırasında durdu, bu yüzden e-postanın gidip gitmediği bilinmiyor. Tekrar göndermeden önce Gönderilmiş öğeler klasörüne bak."
 }

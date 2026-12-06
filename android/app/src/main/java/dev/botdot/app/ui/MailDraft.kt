@@ -36,25 +36,28 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.botdot.app.data.Attachment
 import dev.botdot.app.data.MailCard
 import dev.botdot.app.data.MailDraft
+import dev.botdot.app.data.PreparedAction
 import dev.botdot.app.data.tr
 import kotlinx.coroutines.launch
 
 /**
  * The card: To and Subject, the state, the text, its buttons and the bot in its footer ([bot], with "Screen" when
- * [screen]). An earlier version folds to one line, a sent mail to its header; a tap opens them. [onPick] sends a
- * button's words as the owner's message, with its key, and says whether it went.
+ * [screen]). An earlier version folds to one line, a sent mail to its header, one put away too; a tap opens them.
+ * [onPick] sends a button's words as the owner's message, with its key, and says whether it went. A card whose
+ * action the server keeps ([prepared], ADR 291) taps its own route instead: [onTap] with yes for Send now, and says
+ * whether botdot took it; the card says how it ended (Sending…, Sent, or why it failed, with its buttons again).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun MailDraftCard(d: MailDraft, bot: String?, screen: Boolean, onBot: () -> Unit, onScreen: () -> Unit, onPick: suspend (String, String) -> Boolean) {
+fun MailDraftCard(d: MailDraft, bot: String?, screen: Boolean, onBot: () -> Unit, onScreen: () -> Unit, prepared: PreparedAction? = null, onTap: suspend (Boolean) -> Boolean = { false }, onPick: suspend (String, String) -> Boolean) {
     val p = LocalPaper.current
     var open by rememberSaveable(d.earlier) { mutableStateOf(!d.earlier) }
-    var textShown by rememberSaveable(d.state) { mutableStateOf(d.state != "sent") }
+    val folded = MailCard.folded(d, prepared)
+    var textShown by rememberSaveable(folded) { mutableStateOf(!folded) }
     if (!open) {
         Text(tr("Earlier version · show"), color = p.faint, fontSize = Type.s12,
             modifier = Modifier.clip(Radius.pill).background(p.raise2)
@@ -62,16 +65,17 @@ fun MailDraftCard(d: MailDraft, bot: String?, screen: Boolean, onBot: () -> Unit
         return
     }
     val scope = rememberCoroutineScope()
-    val actions = MailCard.actions(d)
+    val actions = MailCard.actions(d, prepared)
     val keys = remember(actions) { actions.map { messageKey() } }
     var used by remember(actions) { mutableStateOf(false) }
+    var tapping by remember(prepared?.state) { mutableStateOf(false) } // a tap on the server's route is on its way
     val shape = Radius.card
     Column(Modifier.padding(end = Space.s32)) {
         Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().raised(shape).semantics { paneTitle = tr("Mail draft"); contentDescription = tr("Mail draft") }) {
             Column(Modifier.padding(start = Space.s16, end = Space.s16, top = Space.s16, bottom = Space.s12), verticalArrangement = Arrangement.spacedBy(Space.s4)) {
                 for ((label, value) in listOf(tr("To") to d.to, tr("Subject") to d.subject)) Row {
                     Text(label, color = p.faint, fontSize = Type.s14, modifier = Modifier.widthIn(min = 60.dp))
-                    Text(value, color = p.text, fontSize = Type.s14, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = if (label == tr("Subject")) FontWeight.SemiBold else null)
+                    Text(value, color = p.text, fontSize = Type.s14, modifier = Modifier.weight(1f), fontWeight = if (label == tr("Subject")) FontWeight.SemiBold else null)
                 }
             }
             HorizontalDivider(color = p.line)
@@ -79,13 +83,16 @@ fun MailDraftCard(d: MailDraft, bot: String?, screen: Boolean, onBot: () -> Unit
             Row(Modifier.padding(start = Space.s16, end = Space.s16, top = Space.s12, bottom = if (sent && bot == null) Space.s12 else 0.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(8.dp).clip(CircleShape).background(if (sent) p.ok else p.warn))
                 Spacer(Modifier.size(8.dp))
-                Text(if (sent) tr("Sent {time}", "time" to shortTime(d.sentAt)).trimEnd() else MailCard.state(d), color = if (sent) p.okText else p.muted, fontSize = Type.s12)
+                Text(if (sent) tr("Sent {time}", "time" to shortTime(d.sentAt)).trimEnd() else MailCard.state(d, prepared), color = if (sent) p.okText else p.muted, fontSize = Type.s12)
             }
+            if (prepared?.state == "failed" && !prepared.error.isNullOrBlank()) Text(prepared.error.orEmpty(), color = p.text, fontSize = Type.s14, lineHeight = Type.line20,
+                modifier = Modifier.padding(start = Space.s16, end = Space.s16, top = Space.s8).fillMaxWidth().clip(Radius.card).background(p.errSoft).padding(horizontal = Space.s12, vertical = Space.s8))
             if (textShown && d.text.isNotBlank()) Text(d.text, color = p.text, fontSize = Type.s14, lineHeight = Type.line20, modifier = Modifier.holdToCopy(d.text).padding(start = Space.s16, end = Space.s16, top = Space.s12, bottom = Space.s4))
             if ((textShown || d.text.isBlank()) && d.attachments.isNotEmpty()) MailFiles(d.attachments)
-            if (actions.isNotEmpty() && !used) FlowRow(Modifier.padding(start = Space.s16, end = Space.s16, top = Space.s12, bottom = Space.s16), horizontalArrangement = Arrangement.spacedBy(Space.s8), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
+            if (actions.isNotEmpty() && !used && !tapping) FlowRow(Modifier.padding(start = Space.s16, end = Space.s16, top = Space.s12, bottom = Space.s16), horizontalArrangement = Arrangement.spacedBy(Space.s8), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
                 actions.forEachIndexed { i, c ->
-                    val pick = { scope.launch { if (onPick(c, keys[i])) used = true }; Unit }
+                    val pick = if (prepared != null) ({ scope.launch { tapping = true; onTap(c == MailCard.SEND); tapping = false }; Unit })
+                        else ({ scope.launch { if (onPick(c, keys[i])) used = true }; Unit })
                     if (i == 0) Button(onClick = pick, modifier = Modifier.heightIn(min = 44.dp), colors = ButtonDefaults.buttonColors(containerColor = p.ink, contentColor = p.inkText)) { Text(c) }
                     else SecondaryButton(onClick = pick, modifier = Modifier.heightIn(min = 44.dp)) { Text(c, color = p.text) }
                 }

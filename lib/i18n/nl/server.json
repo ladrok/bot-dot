@@ -646,5 +646,11 @@
   "Claude was busy": "Claude was druk bezig",
   "a run": "een uitvoering",
   "Refreshing a card": "Vernieuwt een kaart",
-  "Refresh a card of your project": "Een kaart van je project vernieuwen"
+  "Refresh a card of your project": "Een kaart van je project vernieuwen",
+  "Gmail needs to be connected again: reconnect it on the Apps page, then tap Send now again.": "Gmail moet opnieuw worden gekoppeld: koppel het opnieuw op de pagina Apps en tik dan nog een keer op ‘Nu versturen’.",
+  "Gmail is busy. Try again in a minute.": "Gmail is bezig. Probeer het over een minuut opnieuw.",
+  "Gmail can't be reached right now. Try again later.": "Gmail is nu niet bereikbaar. Probeer het later opnieuw.",
+  "Gmail couldn't send it.": "Gmail kon de mail niet versturen.",
+  "The file {name} is no longer there, so nothing was sent.": "Het bestand {name} is er niet meer, dus er is niets verstuurd.",
+  "botdot stopped while it was sending this, so it is not known whether it went. Look in your Sent mail before you send it again.": "botdot stopte tijdens het versturen, dus het is niet bekend of de mail is verstuurd. Kijk in je verzonden items voordat je hem opnieuw verstuurt."
 }

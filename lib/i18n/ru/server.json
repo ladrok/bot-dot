@@ -648,5 +648,11 @@
   "Claude was busy": "Claude был занят",
   "a run": "запуск",
   "Refreshing a card": "Обновляет карточку",
-  "Refresh a card of your project": "Обновить карточку вашего проекта"
+  "Refresh a card of your project": "Обновить карточку вашего проекта",
+  "Gmail needs to be connected again: reconnect it on the Apps page, then tap Send now again.": "Gmail нужно подключить заново: переподключите его на странице «Приложения», затем снова нажмите «Отправить сейчас».",
+  "Gmail is busy. Try again in a minute.": "Gmail сейчас занят. Попробуйте ещё раз через минуту.",
+  "Gmail can't be reached right now. Try again later.": "Gmail сейчас недоступен. Попробуйте позже.",
+  "Gmail couldn't send it.": "Gmail не смог отправить письмо.",
+  "The file {name} is no longer there, so nothing was sent.": "Файла {name} больше нет, поэтому ничего не отправлено.",
+  "botdot stopped while it was sending this, so it is not known whether it went. Look in your Sent mail before you send it again.": "botdot остановился во время отправки, поэтому неизвестно, ушло ли письмо. Загляните в отправленные, прежде чем отправлять его снова."
 }

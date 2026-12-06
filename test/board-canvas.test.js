@@ -127,3 +127,13 @@ test('column: a board is read as one column where the canvas would be drawn unde
   assert.equal(B.column(1300), false);
   assert.equal(B.column(0), false, 'an unknown width keeps the canvas');
 });
+
+test('resizesTall: the top and bottom edges resize a tile, but not a button whose height barely changes (Kotlin Kind.resizesTall)', () => {
+  const near = 28;
+  assert.equal(B.resizesTall('new-card', near), false);
+  assert.equal(B.resizesTall('new-team', near), false);
+  assert.equal(B.resizesTall('card:k', near), true);
+  assert.equal(B.resizesTall('goal:o1', near), true);
+  assert.equal(B.resizesTall('days', near), true);
+  assert.equal(B.resizesTall('desk', near), false, 'an id that is no tile');
+});

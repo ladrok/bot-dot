@@ -43,6 +43,13 @@ function kindOf(id) {
   return named === !!m[2] ? m[1] : null;
 }
 
+// Whether a tile's top and bottom edges resize it: not for a button (New card, New team) whose height can change by less
+// than `near`, the width of an edge, or most of it would resize to nothing. Matches Kotlin's `Kind.resizesTall`.
+function resizesTall(id, near) {
+  const k = KINDS[kindOf(id)];
+  return !!k && (!k.max || k.max[1] - k.min[1] >= near);
+}
+
 // A rectangle kept on the canvas, no smaller and no larger than its kind allows: whole units, inside 0..W, at most
 // MAX_H high.
 function fit(id, r) {
@@ -161,7 +168,7 @@ function check(v) {
   return out;
 }
 
-const api = { W, GAP, MIN_SCALE, column, KINDS, kindOf, fit, hits, settle, spot, complete, measured, drag, grown, height, order, check };
+const api = { W, GAP, MIN_SCALE, column, KINDS, kindOf, resizesTall, fit, hits, settle, spot, complete, measured, drag, grown, height, order, check };
 if (typeof module === 'object' && module.exports) module.exports = api;
 else root.BoardCanvas = api;
 

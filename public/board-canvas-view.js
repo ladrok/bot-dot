@@ -176,8 +176,7 @@
     const r = el.getBoundingClientRect();
     let edge = '';
     // A button (New card, New team) keeps its height: no top or bottom edge, or most of it would resize to nothing.
-    const k = B.KINDS[B.kindOf(el.dataset.tile)];
-    if (k && (!k.max || k.max[1] - k.min[1] >= near)) { if (y < r.top + near) edge += 'n'; else if (y > r.bottom - near) edge += 's'; }
+    if (B.resizesTall(el.dataset.tile, near)) { if (y < r.top + near) edge += 'n'; else if (y > r.bottom - near) edge += 's'; }
     if (x < r.left + near) edge += 'w'; else if (x > r.right - near) edge += 'e';
     return edge || null;
   }

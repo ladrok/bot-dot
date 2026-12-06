@@ -46,7 +46,7 @@ const ProjectOverview = (() => {
       <button type="button" class="po-meta"><b>${esc(x.name)}</b><span>${esc(label(x.state))}${x.at ? ` · ${when(x)}` : ''}</span></button><span class="po-text md">${x.text ? mdPreview(x.text) : esc(label(x.state))}</span>${(x.choices || []).length ? `<div class="pc-choices po-choices">${x.choices.map((k) => `<button type="button" class="co-chip" data-po-pick="${esc(k)}">${esc(k)}</button>`).join('')}</div>` : ''}</div>`;
   function rows(items, empty = '') {
     return items.length ? items.map((x) => (x.cardId ? cardRow(x) : `<div class="po-row po-who" ${x.groupId ? `data-po-group="${esc(x.groupId)}"` : x.chatId ? `data-po-chief="${esc(x.chatId)}"` : x.botId ? `data-po-bot="${esc(x.botId)}"` : 'data-po-chat'}${aim(x)}>${head(x)}
-      <button type="button" class="po-meta"><b>${esc(x.name)}</b><span>${esc(label(x.state))}${x.at ? ` · ${when(x)}` : ''}</span></button><span class="po-text md">${x.text ? mdPreview(x.text) : esc(label(x.state))}</span></div>`)).join('') : empty ? `<p class="po-empty">${empty}</p>` : '';
+      <button type="button" class="po-meta"><b>${esc(x.name)}</b><span>${esc(label(x.state))}${x.at ? ` · ${when(x)}` : ''}</span></button><span class="po-text md">${x.text ? mdPreview(x.text) : esc(label(x.state))}${x.note ? `<span class="po-note">${esc(x.note)}</span>` : ''}</span></div>`)).join('') : empty ? `<p class="po-empty">${empty}</p>` : '';
   }
   function html(c) {
     refresh(c);

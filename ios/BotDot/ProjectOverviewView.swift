@@ -100,6 +100,8 @@ struct OverviewRows: View {
                         Text(Overviews.shared.meta(e: e)).font(.caption).foregroundStyle(.secondary)
                         // The bot's Markdown, as in its chat, in at most four lines (as Android's Overview).
                         if e.text.isEmpty { Text(Overviews.shared.text(e: e)) } else { Text(MarkdownView.inline(e.text)).lineLimit(4) }
+                        // A to-do someone is doing: its note, plain text (ADR 286).
+                        if let note = e.note, !note.isEmpty { Text(note).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }

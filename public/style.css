@@ -1605,7 +1605,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--text); }
   .sub-back, .page-back { min-height: 44px; }
   .cf-weekdays button { min-height: 44px; }
   .cf-check { min-width: 44px; min-height: 44px; margin: calc(-1 * var(--sp-8)) 0; }
-  .cf-quick button, .cf-chip.empty { min-height: 44px; }
+  .cf-quick button, .cf-chip.empty, button.cf-result { min-height: 44px; }
   .back-btn { width: 44px; height: 44px; }
   .bubble-meta, .block-foot { gap: var(--sp-12); }
   .send-btn, .attach-btn, .bubble-meta button, .reply-btn, .btn.sm, .tile-edit, .cf-del, .icon-btn.sm { position: relative; }
@@ -3365,6 +3365,12 @@ button.ct-team:hover, button.ct-team.here { background: var(--sunk); color: var(
 .cf-row-body { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
 .cf-row-body .cf-row-text { flex: none; max-width: 100%; }
 .cf-by { font-size: var(--fs-12); color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+/* A bot's note under an item's text (ADR 286): plain text, as long as the row, then cut; and what came out of it, a small tap target. */
+.cf-note { font-size: var(--fs-12); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+button.cf-result { display: inline-flex; align-items: center; gap: var(--sp-4); max-width: 100%; margin-top: var(--sp-4); padding: var(--sp-4) var(--sp-8); border: 0; border-radius: var(--r-pill); background: var(--sunk); color: var(--muted); font: inherit; font-size: var(--fs-12); cursor: pointer; }
+button.cf-result:hover { color: var(--text); }
+button.cf-result svg { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+button.cf-result span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cf-rep { flex: none; display: grid; place-items: center; width: 16px; height: 16px; margin-left: calc(-1 * var(--sp-8)); color: var(--faint); }
 .cf-rep svg { display: block; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .cf-todo { cursor: default; }
@@ -3490,6 +3496,7 @@ button.cf-chip:hover { color: var(--text); }
 .cf-cal-row .avatar, .cf-cal-row .cf-you.sm, .cf-cal-add .cf-you.sm { flex: none; width: 28px; height: 28px; }
 .cf-cal-row.done .cf-row-text { color: var(--faint); text-decoration: line-through; }
 .cf-cal-when { flex: none; width: 72px; font: var(--fs-12) var(--mono); color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cf-cal-row.late .cf-cal-when, .cf-cal-list .cf-cal-row.late .cf-cal-when { width: auto; max-width: 50%; color: var(--warn-text); } /* "Late since 2 Dec" (#1890): in words, as well as the tone */
 .cf-cal-rep { flex: none; width: 15px; height: 15px; fill: none; stroke: var(--faint); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 /* The Files tile (project-files): the folder's newest files; a click opens the folder, a row its file. */
 .cf-files { grid-column: 1 / -1; display: flex; flex-direction: column; gap: var(--sp-8); padding: var(--sp-16); border: 0; border-radius: var(--r-14); background: var(--raise-2); box-shadow: var(--lift); cursor: pointer; min-width: 0; }
@@ -3518,6 +3525,7 @@ dialog.cf-cal-modal { width: min(1080px, calc(100% - 24px)); }
 .cf-month-cell.sel { box-shadow: inset 0 0 0 1px var(--muted); }
 .cf-month-cell > i { display: none; }
 .cf-month-chip { padding: var(--sp-4) var(--sp-8); border-left: 2px solid var(--c); border-radius: var(--r-8); background: color-mix(in srgb, var(--c) 18%, transparent); font-size: var(--fs-12); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cf-month-chip.late { border-left-color: var(--warn-text); background: var(--warn-soft); color: var(--warn-text); }
 .cf-month-more { font-size: var(--fs-12); color: var(--faint); }
 .cf-month-day { display: flex; flex-direction: column; gap: var(--sp-12); padding: var(--sp-16) var(--sp-16) var(--sp-16); min-height: 0; }
 .cf-month-day h3 { margin: 0; font-size: var(--fs-16); }
@@ -4021,6 +4029,7 @@ dialog.co-delete .modal-foot { border-top: 0; }
 .po-meta span, .po-stamp, .po-empty { color: var(--muted); font-size: var(--fs-12); }
 /* A reply's Markdown as in a chat, in at most four lines (mdPreview). */
 .po-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; overflow-wrap: anywhere; }
+.po-note { display: block; margin-top: var(--sp-4); font-size: var(--fs-12); color: var(--muted); } /* a to-do's note on its working row (ADR 286), plain text */
 div.po-row { cursor: pointer; }
 .po-who { display: grid; grid-template-columns: 28px minmax(0, 1fr); column-gap: var(--sp-12); align-items: start; }
 .po-who > .avatar, .po-who > .cf-you { grid-row: span 2; width: 28px; height: 28px; margin: 0; }

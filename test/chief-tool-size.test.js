@@ -43,5 +43,6 @@ test("the Chief's tools are about 25k characters shorter", () => {
   // 118.7k: list_project_todos and list_project_cards, the to-do and the cards as lines, and the short answers of the write tools (#1883).
   // 118.9k: add_project_card and change_project_card wait for the card's questions and return them (#1885).
   // 119.8k: refresh_project_card and change_project_card's every, a card's own rhythm and a refresh after work (#1886).
-  assert.ok(size < 119_800, `${size} characters`);
+  // 121.0k: doing, note and result on add_project_todo and set_project_todo, where an item stands and what came out of it (ADR 286).
+  assert.ok(size < 121_000, `${size} characters`);
 });

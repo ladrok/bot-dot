@@ -6,9 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -30,13 +27,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import dev.botdot.app.data.BoardCanvas
 import dev.botdot.app.data.Company
 import dev.botdot.app.data.FigureDef
 import dev.botdot.app.data.ManyProjects
-import dev.botdot.app.data.ProjectBoard
-import dev.botdot.app.data.ProjectCards
-import dev.botdot.app.data.ProjectFiles
 import dev.botdot.app.data.tr
 
 /**
@@ -64,7 +57,7 @@ internal fun ProjectTitle(ui: CompanyUi, c: Company?, ways: CompanyWays, modifie
             }
         }
         if (c != null && features != null && ManyProjects.SETTINGS in features) RoundButton(Icons.Outlined.Settings, tr("Project settings"), Modifier.padding(start = Space.s4)) { ui.settingsOpen = true }
-        if (boardTools && c != null && c.phase == "running" && features != null && ManyProjects.TIDY in features && ways.onChiefChat != null) TidyButton(ui, c, features, ways, ways.onChiefChat, Modifier.padding(start = Space.s4))
+        if (boardTools && c != null && c.phase == "running" && features != null && ManyProjects.TIDY in features && ways.onChiefChat != null) TidyButton(ui, ways.onChiefChat, Modifier.padding(start = Space.s4))
         if (c != null && features != null && ManyProjects.CHIEF in features && ways.onChiefChat != null) ProjectChiefButton(ui, c, ways.onChiefChat, Modifier.padding(start = Space.s4))
         if (c != null && features != null && ManyProjects.MANAGER_BOT in features) ProjectManagerButton(ui, c, ways.onBot, Modifier.padding(start = Space.s4))
         after()
@@ -80,40 +73,16 @@ private fun ProjectManagerButton(ui: CompanyUi, c: Company, open: (String) -> Un
 }
 
 /**
- * Tidy up (web: Company.tidyHTML): the project's Chief arranges the whole board, asked in its chat, which opens. A board
- * never arranged goes with the tiles as the phone shows them ([BoardCanvas.seen]), as the web page sends what it measured.
+ * Tidy up (web: Company.tidyHTML): the project's Chief arranges the whole board, asked in its chat, which opens. The
+ * shared desk sends a board never arranged with the tiles as the phone shows them ([dev.botdot.app.data.BoardCanvas.seen]),
+ * says a refusal (#1872), and is busy ([dev.botdot.app.data.ProjectState.tidying]) until botdot answers.
  */
 @Composable
-private fun TidyButton(ui: CompanyUi, c: Company, features: Collection<String>, ways: CompanyWays, open: (String) -> Unit, modifier: Modifier = Modifier) {
-    val api by ui.app.api.collectAsState()
-    var busy by remember { mutableStateOf(false) }
+private fun TidyButton(ui: CompanyUi, open: (String) -> Unit, modifier: Modifier = Modifier) {
+    val desk = ui.desk ?: return
     RoundButton(Icons.Outlined.Dashboard, tr("Tidy up the board"), modifier) {
-        val a = api
-        if (a != null && !busy) {
-            busy = true
-            // The tiles CompanyHome draws (its `ids`): the cards in their usual places, the Files tile where it shows.
-            val cards = if (ProjectCards.shows(features, c)) ProjectCards.slots(c.cards, null) else null
-            val files = ways.onFolderAt != null && ProjectFiles.FEATURE in features && ProjectBoard.shows(c, ProjectFiles.PIECE) && c.phase == "running" && c.folder != null
-            val seen = BoardCanvas.seen(features, c, cards, files)
-            ui.scope.launch {
-                try { tidyAsk({ a.tidyBoard(seen) }, ui::tell, { ui.app.store.company.refresh() })?.let(open) } finally { busy = false }
-            }
-        }
+        if (!desk.state.value.tidying) ui.scope.launch { desk.tidy().takeIf { it.isNotEmpty() }?.let(open) }
     }
-}
-
-/**
- * Asks the Chief to tidy the board: the id of its chat to open, or null for none. A refusal or a lost connection is said
- * ([tell]), as every other refusal on the board is, not swallowed (#1872); an answer has the project read again ([refresh]).
- */
-internal suspend fun tidyAsk(send: suspend () -> String, tell: (String?) -> Unit, refresh: suspend () -> Unit): String? {
-    val chat = try { send() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
-        tell(e.message)
-        return null
-    }
-    if (chat.isEmpty()) return null
-    runCatching { refresh() }
-    return chat
 }
 
 /**

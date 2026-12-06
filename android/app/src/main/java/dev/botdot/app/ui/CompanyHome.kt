@@ -259,7 +259,8 @@ private fun CompanyHomeBody(ui: CompanyUi, c: Company, ways: CompanyWays, overvi
                     else -> null
                 }
             }
-            BoardCanvasView(tiles, saved) { l -> ui.call({ it.setLayout(BoardCanvas.raw(l)) }) }
+            // A moved or resized tile saves the whole board through the shared desk, which reads the project again if refused.
+            BoardCanvasView(tiles, saved) { l -> ui.desk?.let { d -> ui.scope.launch { d.arrange(l) } } }
         } else {
         // The flow of a project never arranged; with the canvas, a long press here starts it.
         // On a width the canvas would be drawn too small at (ADR 147, ADR 273) the board is read as a column: the tiles are arranged on a wider screen.

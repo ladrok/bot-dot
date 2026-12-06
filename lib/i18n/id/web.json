@@ -1895,5 +1895,6 @@
   "Dark": "Gelap",
   "Starts next": "Dimulai berikutnya",
   "Waiting its turn · {n} ahead": "Menunggu giliran · {n} di depan",
-  "Thinking of questions…": "Memikirkan pertanyaan…"
+  "Thinking of questions…": "Memikirkan pertanyaan…",
+  "Couldn't refresh · from {when}": "Gagal memperbarui · dibaca {when}"
 }

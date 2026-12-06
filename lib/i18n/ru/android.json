@@ -686,5 +686,6 @@
   "Dark": "Тёмная",
   "Starts next": "Начнётся следующей",
   "Waiting its turn · {n} ahead": "Ждёт своей очереди · впереди: {n}",
-  "Thinking of questions…": "Продумывание вопросов…"
+  "Thinking of questions…": "Продумывание вопросов…",
+  "Couldn't refresh · from {when}": "Не удалось обновить · данные: {when}"
 }

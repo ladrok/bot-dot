@@ -18,7 +18,7 @@ function cards(list, { polish = false, menu = null } = {}) {
     state: { features: ['project-cards'] }, esc, CSS: { escape: (x) => x },
     tr: (t, v) => String(polish ? PL[t] ?? t : t).replace(/\{(\w+)\}/g, (m, k) => v?.[k] ?? m),
     Company: { redraw() {}, missing: () => [], pieceLabel: (k) => k },
-    chiefFigure: () => '', kitSpark: () => '', kitLevel: (l) => l, $: (sel) => (sel.startsWith('.pc-row') ? {} : null), $$: (sel) => (sel === '[data-pc-menu]' ? buttons : []), document: {}, window: {}, api: async () => ({}), toast() {},
+    chiefFigure: () => '', kitSpark: () => '', kitLevel: (l) => l, $: (sel) => (sel.startsWith('.pc-row') ? {} : null), $$: (sel) => (sel === '[data-pc-menu]' ? buttons : []), document: {}, window: {}, api: async () => ({}), toast() {}, setInterval() {},
   });
   vm.runInContext(source('project-cards.js'), ctx);
   const project = { phase: 'running', cards: list };

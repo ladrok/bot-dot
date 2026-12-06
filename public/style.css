@@ -2680,13 +2680,14 @@ button.pg-row { width: 100%; background: none; font: inherit; text-align: left; 
 .pc-failed { color: var(--err); font-size: var(--fs-14); }
 .pc-queued { color: var(--faint); font-size: var(--fs-14); }
 .pc-card .pc-queued { font-size: calc(var(--fs-14) * var(--pc-text)); }
-.pc-failed.quiet { color: var(--faint); font-size: var(--fs-12); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc-age { flex-shrink: 0; color: var(--faint); font-size: var(--fs-12); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc-age.stale { color: var(--warn-text); }
 .pc-big b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* A card's text at the size picked on its menu (card-text-size): each piece's own size times --pc-text. */
 .pc-card { --pc-text: 1; }
 .pc-card .pc-title, .pc-card .pc-list li, .pc-card .pc-list a, .pc-card .pc-table, .pc-card .pc-failed { font-size: calc(var(--fs-14) * var(--pc-text)); }
 .pc-card .pc-big b { font-size: calc(var(--fs-32) * var(--pc-text)); }
-.pc-card .pc-sub, .pc-card .pc-ref, .pc-card .pc-bar small, .pc-card .kit-pill, .pc-card .pc-failed.quiet { font-size: calc(var(--fs-12) * var(--pc-text)); }
+.pc-card .pc-sub, .pc-card .pc-ref, .pc-card .pc-bar small, .pc-card .kit-pill, .pc-card .pc-age { font-size: calc(var(--fs-12) * var(--pc-text)); }
 .pc-size { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-4); margin-bottom: var(--sp-4); }
 .pc-size button { justify-content: center; align-items: center; height: 40px; padding: 0; font-weight: 600; }
 .pc-size button:first-child { font-size: var(--fs-12); }

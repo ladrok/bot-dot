@@ -309,7 +309,7 @@ struct BoardCard: View {
             } else {
                 if let content = card.body { CardBodyView(content: content, scale: scale, canvas: canvas) }
                 AgeLine(card: card, scale: scale, login: onLogin != nil)
-                if card.failed, card.body == nil || ProjectCards.shared.age(k: card).isEmpty { failure }
+                if card.failed { failure(why: card.body == nil || ProjectCards.shared.age(k: card).isEmpty) }
                 // In the line of builds, one at a time (#1880): where it stands; its Refresh waits, as while it builds.
                 if let line = ProjectCards.shared.queueLine(k: card) { Text(line).cardFont(.caption, scale: scale).foregroundStyle(.secondary) }
             }
@@ -349,9 +349,10 @@ struct BoardCard: View {
 
     /// Why a failed card failed, or that it needs a login of the project's (#804) with Add login. Over a body kept from before, quieter.
     @ViewBuilder
-    private var failure: some View {
+    private func failure(why: Bool) -> some View {
         let said = onLogin != nil ? tr("No login for {host}", ["host": card.needsLogin ?? ""]) : card.error ?? tr("Could not build it")
-        Text(said).cardFont(.caption, scale: scale).foregroundStyle(card.body != nil ? Color.secondary : .red).lineLimit(2)
+        // A card with a body says why in its age line (#1881): its text only when there is none; Add login stays either way.
+        if why { Text(said).cardFont(.caption, scale: scale).foregroundStyle(card.body != nil ? Color.secondary : .red).lineLimit(2) }
         // A button keeps its size: only the card's text grows.
         if let onLogin { Button(tr("Add login"), action: onLogin).buttonStyle(.bordered).controlSize(.small) }
     }

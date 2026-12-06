@@ -451,6 +451,7 @@ test('a look is told what is due in the owner\'s projects, and asked to raise it
   for (const apps of [false, true]) {
     assert.match(look.systemPrompt({ apps }), /projects[^(]*\(below: an overdue or today's to-do/);
     assert.match(look.systemPrompt({ apps, kind: 'brief' }), /Needs your decision:[^\n]*in their projects/);
+    assert.match(look.systemPrompt({ apps, kind: 'brief' }), /Needs your decision:[^\n]*a "date in the owner's notes" line[^\n]*something to do/, 'a date the owner has something to do about is named there (ADR 289)');
   }
 });
 

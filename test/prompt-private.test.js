@@ -66,7 +66,7 @@ test('a cap counts a text as it is printed, so a text full of "<" grows no block
   assert.deepEqual([plain.text.split('\n').length, plain.more], [30, 0]);
   const dense = memory.forPrompt('dense');
   const shown = dense.text.split('\n').length;
-  assert.ok(shown < 30 && shown > 5 && dense.text.length <= 5000 + 30 * 115 + 30, `${shown} lines, ${dense.text.length} characters`);
+  assert.ok(shown < 30 && shown > 5 && dense.text.length <= 5000 + 30 * 140 + 30, `${shown} lines, ${dense.text.length} characters`);
   assert.equal(dense.more, 12 + 30 - shown, 'what is left out is counted with the notes found by recall');
   assert.ok(dense.topics.length === 12 && dense.topics.every((x) => x.length <= 40));
   assert.equal(memory.notesOf('dense').filter((n) => n.pinned).length, 30, 'and stays pinned in the store');
@@ -536,14 +536,14 @@ test("a bot's prompt with every cap hit, a tapped answer included, stays under 1
   assert.ok(chat.length > 55_000, `the chat block is at its largest (${chat.length})`);
   assert.ok(plain.length > 80_000, `the caps are really hit (${plain.length})`);
   assert.match(plain, /^You lead team "(&lt;a)+…" in the owner's project/m, 'with the note of a team lead');
-  assert.ok(plain.length < 141_000, `the prompt has ${plain.length} characters`); // 140,500 until the lead's owner_answer rule (ADR 148, 2026-11-25); 139,600 until the sentence on "quote" in what to save (ADR 278) and the line that says a note can name a website (ADR 274)
+  assert.ok(plain.length < 142_000, `the prompt has ${plain.length} characters`); // 141,000 until the sentence on "on", "ahead" and "yearly" in what to save (ADR 289, about 600); 140,500 until the lead's owner_answer rule (ADR 148, 2026-11-25); 139,600 until the sentence on "quote" in what to save (ADR 278) and the line that says a note can name a website (ADR 274)
 
   // Made of tags, every text is printed longer than it is stored, and the prompt is no larger for it.
   const tags = await tappedPrompt(bots.tags, fills.tags);
   assert.ok(count(tags, '&lt;') > 10_000, `the texts are there, inert (${count(tags, '&lt;')})`);
   assert.ok(between(tags, 'conversation').length <= chat.length + 200, `the chat block is no larger (${between(tags, 'conversation').length})`);
-  for (const tag of ['memory', 'shared-memory']) assert.ok(between(tags, tag).length < require('../lib/memory').PIN_LIMITS.chars + 3550, `the ${tag} block is bounded (${between(tags, tag).length})`);
+  for (const tag of ['memory', 'shared-memory']) assert.ok(between(tags, tag).length < require('../lib/memory').PIN_LIMITS.chars + 4300, `the ${tag} block is bounded (${between(tags, tag).length})`);
   assert.ok(between(tags, 'possibly-relevant').length <= 1500 + '<possibly-relevant>\n'.length, `the lookup is bounded (${between(tags, 'possibly-relevant').length})`);
-  assert.ok(tags.length < 147_500, // 147,500 since the lead's owner_answer rule (ADR 148, 2026-11-25); 147,100 since the sentence on "quote" in what to save (ADR 278) and the line that says a note can name a website (ADR 274); 136,000 until the always-on style of the kit (ADR 246), about 7,000; 144,000 until the line of kit:ui (#1625); 144,200 until the job guide's "around" (#1667); 146,200 since every bot has the guidance on helpers (ADR 268)
+  assert.ok(tags.length < 150_500, // 150,500 since a note's line may end with its day, "on 2027-03-14, yearly", which widens a pinned block by 25 characters a note, and the sentence on "on", "ahead" and "yearly" in what to save (ADR 289); 147,500 since the lead's owner_answer rule (ADR 148, 2026-11-25); 147,100 since the sentence on "quote" in what to save (ADR 278) and the line that says a note can name a website (ADR 274); 136,000 until the always-on style of the kit (ADR 246), about 7,000; 144,000 until the line of kit:ui (#1625); 144,200 until the job guide's "around" (#1667); 146,200 since every bot has the guidance on helpers (ADR 268)
     `the prompt has ${tags.length} characters`);
 });

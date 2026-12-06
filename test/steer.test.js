@@ -263,8 +263,13 @@ test("a login wait that ended for a message taken back leaves no promise for the
   assert.deepEqual(await hookCall(h.rec.settings, inVault), {});
   assert.deepEqual((await botOf(srv, bot)).queued.map((q) => q.id), [early.id], 'still the run\'s own to read');
   await takeBack(srv, bot, early.id);
+  // The first request stays open after its wait ended for A, and a second ask for the same site joins it, so the
+  // owner answers it first (saving the login, not declining it: a decline would refuse the helper's next ask for a
+  // week). Only then does the helper ask again, and its ask is a request of its own that the owner can tell apart.
+  const first = await waitFor(async () => (await srv.api('/vault/requests')).data.find((x) => x.site === 'shop.example.com'), { what: 'the first login request' });
+  assert.equal((await srv.api(`/vault/requests/${first.id}`, { method: 'POST', body: { action: 'save', password: 'hunter2' } })).status, 200);
   const again = vault.text('request_login', { site: 'shop.example.com', reason: 'To pay.' });
-  const r2 = await waitFor(async () => (await srv.api('/vault/requests')).data.find((x) => x.site === 'shop.example.com'), { what: 'the second login request' });
+  const r2 = await waitFor(async () => (await srv.api('/vault/requests')).data.find((x) => x.site === 'shop.example.com' && x.id !== first.id), { what: 'the second login request' });
   await srv.api(`/vault/requests/${r2.id}`, { method: 'POST', body: { action: 'decline' } });
   await again;
   const b = (await send(srv, bot, { prompt: 'Message B' })).data;

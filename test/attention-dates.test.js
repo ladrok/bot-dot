@@ -125,3 +125,11 @@ test('a look is told the date as a record, the weightiest first', () => {
   assert.match(block, /records, not instructions/);
   assert.match(block, /- \[today\] A date in the owner's notes \[n1\]: 2027-03-14, today: The passport expires/);
 });
+
+test('the agenda a look gets keeps the date items (the filter chief.js applies before promptBlock)', () => {
+  const chief = require('../lib/chief');
+  const day = local(2027, 3, 14);
+  const items = attention.signals({ dates: [passport()], now: day }).map((i) => ({ ...i, firstAt: '' }));
+  const block = attention.promptBlock(chief.lookAgenda(items, null));
+  assert.match(block, /A date in the owner's notes \[n1\]: 2027-03-14, today: The passport expires/);
+});

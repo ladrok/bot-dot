@@ -160,8 +160,8 @@ class BotChatAndroidRulesTest {
         chat.steer(chat.state.value.queued.single())
         until("botdot is asked") { fake.asked().any { it.method == "POST" && it.path == "/bots/b1/queued/q1/steer" } }
         refuse = true
-        chat.steer(Queued("q1", "Later"))
-        until("the box says why") { chat.state.value.note != null }
+        // A steer still on its way takes no second one (taking), so the refused one is asked until the first is done.
+        until("the box says why") { chat.steer(Queued("q1", "Later")); chat.state.value.note != null }
     }
 
     @Test fun runNowOnABusyBotSaysItReadsThemOnceItIsFree() = runTest {

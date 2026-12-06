@@ -84,7 +84,7 @@ const vaultHttp = require('./lib/vault-http');
 const pageBlocks = require('./lib/page-blocks');
 // The owner's Board. Its tiles read and act through a saved login, a script or their bot (see dashboard.js).
 // A bot's page reads tiles too (#395): their kpis and charts keep the recent values the page shows.
-const dashboard = require('./lib/dashboard').create(B.DATA_DIR, { feed, run: runTileSource, pageKeeps: (id) => B.pages.keepsOf(id), language: () => B.settings.get().language, botName: (id) => B.bots.get(id)?.name });
+const dashboard = require('./lib/dashboard').create(B.DATA_DIR, { feed, run: runTileSource, pageKeeps: (id) => B.pages.keepsOf(id), language: () => B.settings.get().language, botName: (id) => B.bots.get(id)?.name, offers: B.offers });
 B.pages.inspectWith((markdown, botId) => pageBlocks.inspect(markdown, { tile: (ref) => dashboard.forPage(ref, botId) }));
 dashboard.pagesWith((botId, ref) => require('./lib/routes/pages').pageTileInfo(botId, ref)); // a page's tile on the Board (#451)
 B.tilesOf((botId) => dashboard.pushable(botId));
@@ -252,7 +252,7 @@ const changeTrials = require('./lib/change-trials').create({
 // The Chief's memory review of its own and the shared notes (#117): proposals on cards, done on the owner's yes.
 const chiefReview = require('./lib/chief-review').create({
   dataDir: B.DATA_DIR, memory: B.memory, skills: B.skills, bots: B.bots, asks, chiefHas: shared.chiefHas, attachSkill: (name, ids) => shared.attachSkill(name, ids),
-  settings: () => B.settings.get(), removalLimit: B.reviewRemovalLimit, run: (input) => chief.runReview(input), busy: () => chief.lookBusy(), post: (text, chatId) => chief.post(text, chatId), test: tryProposal,
+  settings: () => B.settings.get(), removalLimit: B.reviewRemovalLimit, offers: B.offers, run: (input) => chief.runReview(input), busy: () => chief.lookBusy(), post: (text, chatId) => chief.post(text, chatId), test: tryProposal,
   changes: (since) => B.bots.list().flatMap((b) => B.learn.proposalsSince(b.id, since).map((c) => ({ ...c, name: b.name, effect: chief.changeEffects.effectAt(b.id, c.at) }))),
 });
 B.onChiefReview(() => chiefReview.due());

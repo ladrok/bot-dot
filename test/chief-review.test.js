@@ -522,3 +522,24 @@ test('the nos the review kept before are carried into the record once, and a pro
   reviewWith({ dir });
   assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'offers.json'), 'utf8')).offers.length, 1, 'once');
 });
+
+test('the review is handed no no that is made from a left-out run or Chief message (ADR 016), but is told the others', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chief-review-'));
+  after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const now = () => new Date('2026-12-07T10:00:00Z');
+  const forgotten = new Set(['run-forgotten']);
+  const offers = require('../lib/offers').create(dir, { now, leftOut: (o) => !!o.from?.run && forgotten.has(o.from.run) });
+  const by = { id: 'b1', name: 'Cook' };
+  offers.record({ key: 'a', text: 'Want a reminder at 13:20?', by, source: 'chat', answer: 'no', from: { run: 'run-forgotten' } });
+  offers.record({ key: 'b', text: 'Want me to move the meeting?', by, source: 'chat', answer: 'no', from: { run: 'run-kept' } });
+  let prompt = '';
+  const r = review.create({
+    dataDir: dir, now, offers,
+    memory: { lastReview: () => null, setLastReview: () => {}, notesOf: () => [{ id: 'n1', text: 'A note', at: '2026-12-01T00:00:00Z' }], reviewSettings: () => ({ model: 'opus' }), getNote: () => null },
+    skills: { list: () => [], read: () => null }, bots: { list: () => BOTS, get: (id) => BOTS.find((b) => b.id === id) },
+    asks: { list: () => [], add: () => {} }, attachSkill: () => {}, run: async (x) => { prompt = x.prompt; return 'NOTHING'; }, post: () => 'c1',
+  });
+  await r.review();
+  assert.match(prompt, /Want me to move the meeting\?/);
+  assert.doesNotMatch(prompt, /reminder at 13:20/);
+});

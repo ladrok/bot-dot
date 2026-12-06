@@ -102,7 +102,7 @@ test('words typed after a bot\'s offer are kept as text, from the owner\'s own m
   await runDone(bot, offered.id);
   const before = record().length;
   srv.reply('Alright.');
-  const sent = await srv.api(`/bots/${bot.id}/run`, { method: 'POST', body: { prompt: 'Leave it, I will do it myself', key: '0123456789abcdef0123456789abcdef' } });
+  const sent = await srv.api(`/bots/${bot.id}/run`, { method: 'POST', body: { prompt: 'Leave it, I will do it myself', key: 'typed-after-offer' } });
   assert.equal(sent.status < 300, true, JSON.stringify(sent.data));
   await runDone(bot, sent.data.id || sent.data.run?.id);
   const typed = record().slice(before);

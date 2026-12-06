@@ -38,9 +38,11 @@ const { startServer, makeBot, writeData, waitFor } = require('../helpers');
     await page.locator('.cf-todo', { hasText: 'Added while away' }).waitFor({ timeout: 10000 });
     assert.ok(lists.length > before, 'the projects were read again');
     assert.equal(await page.evaluate(() => window.__same), true, 'the page was not reloaded');
-    // The project stays the one shown, and the mentions read the projects again too.
+    // The project stays the one shown, and the mentions follow the projects the page now holds: no second read (#1876).
     assert.equal(await page.locator('.cf-top h1', { hasText: 'Fernhill' }).count(), 1);
-    await waitFor(async () => lists.length >= before + 2, { what: 'the mentions reading the projects again' });
+    await waitFor(async () => (await page.evaluate(() => mentionables().projects.map((p) => p.name))).includes('Fernhill'), { what: 'the mentions naming the project' });
+    await new Promise((r) => setTimeout(r, 500));
+    assert.equal(lists.length, before + 1, 'one read of the projects, not one more for the mentions');
     assert.deepEqual(errors, []);
     console.log('project-feed-reset: ok');
   } finally {

@@ -1,5 +1,6 @@
 // The Files tile of a project's board (`project-files`): the newest files of the project's folder, from
-// GET /api/company/files, asked again for another project and at most once a minute as the page is drawn. The server
+// GET /api/company/files, asked again for another project and once a minute while the tile is up. It is the only
+// reader of that list on a board (project-overview.js asks for it only on the overview page). The server
 // never starts the account's computer for it: while it is off the tile lists nothing. A click on the tile opens the
 // folder in Files (which starts it); a click on a file opens that file over its folder. company-home.js puts the tile
 // on the floor (Company.files.tile) and adds its sig.
@@ -13,8 +14,12 @@
     api(Company.at('/company/files'))
       .then((r) => { tile.files = r.files || []; })
       .catch((e) => { console.warn(e.message); if (tile.key !== c.id) tile.files = []; })
-      .finally(() => { tile.key = c.id; tile.at = Date.now(); tile.asking = false; Company.redraw(); });
+      .finally(() => { tile.key = c.id; tile.at = Date.now(); tile.asking = false; if (shown()) Company.render(); });
   }
+  // Drawn through the page's signature, whose key is the list: the same list is not drawn again.
+  const shown = () => Company.place() === 'company' && (state.view === 'company' || (typeof Dock !== 'undefined' && Dock.docked()));
+  // The one fetcher of /company/files on a board (the overview does not ask), at the same pace while the tile is up.
+  setInterval(() => { if (!document.hidden && state.company?.folder && document.querySelector('[data-cf-files]')) refresh(state.company); }, AGAIN_MS);
   const project = (c) => ({ folder: c.folder.name, name: c.name || c.start, color: c.color });
 
   function tileHTML(c) {
@@ -38,5 +43,5 @@
     el.onkeydown = (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === el) { e.preventDefault(); Files.openFolder(project(c)); } };
   }
 
-  Company.files = { tile: tileHTML, wire, sig: () => [tile.key, tile.at] };
+  Company.files = { tile: tileHTML, wire, sig: () => [tile.key, tile.files.map((f) => [f.path, f.at])] };
 })();

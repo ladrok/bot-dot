@@ -80,3 +80,23 @@ test('web: a refused answer is said in the server\'s words and the row is drawn 
   assert.equal(JSON.stringify(calls.find((x) => x[0] === 'toast')), '["toast","That card asks nothing now.",true]');
   assert.ok(calls.some((x) => x[0] === 'redraw'));
 });
+
+// The snapshot is up to 30 s old: right after an answer the row follows the project's own cards, so a chip never answers a question that moved on.
+test("web: right after an answer the card's row says the next question, or is gone, though the snapshot is old", async () => {
+  const snapshot = { projectId: 'p1', at: 'x', work: [], replies: [], blockers: [row, { id: 'r1', botId: 'b1', name: 'Coder', state: 'asks', text: 'Go ahead?', at: 'x' }] };
+  const { PO } = load({ api: (p) => Promise.resolve(p.startsWith('/company/overview') ? snapshot : { files: [] }), Company: { at: (p) => p, changed() {}, redraw() {}, place: () => '' } });
+  const asking = (answers) => ({ id: 'c1', state: 'asking', questions: [{ q: 'Which repository?', choices: ['acme/api', 'acme/web'] }, { q: 'Which period?', choices: ['week', 'month'] }], answers });
+  const c = { id: 'p1', goal: '', cards: [asking([])] };
+  PO.html(c);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(JSON.stringify(PO.questions(c).map((x) => [x.id, x.text, x.choices])), '[["card:c1","Which repository?",["acme/api","acme/web"]],["r1","Go ahead?",null]]');
+  // Answered the first: the row is the second question, with its own choices, and a chip's tap would answer that one.
+  const next = PO.questions({ ...c, cards: [asking([{ q: 'Which repository?', a: 'acme/api' }])] });
+  assert.equal(JSON.stringify(next.map((x) => [x.id, x.text, x.choices])), '[["card:c1","Which period?",["week","month"]],["r1","Go ahead?",null]]');
+  assert.match(PO.rows(next), /data-po-pick="week"/);
+  assert.doesNotMatch(PO.rows(next), /data-po-pick="acme\/api"/);
+  // Every question answered (built), no longer asking, or gone: the row is gone; the others stay.
+  for (const cards of [[{ id: 'c1', state: 'building', answers: [] }], [{ ...asking([]), state: 'ready' }], [asking([{ q: 'a', a: 'x' }, { q: 'b', a: 'y' }])], []]) {
+    assert.equal(JSON.stringify(PO.questions({ ...c, cards }).map((x) => x.id)), '["r1"]');
+  }
+});

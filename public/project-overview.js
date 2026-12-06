@@ -129,7 +129,16 @@ const ProjectOverview = (() => {
   setInterval(() => { if (!document.hidden && state.company && Company.place() === 'company' && (state.view === 'company' || Dock.docked()) && document.querySelector('[data-po-root], [data-cf-ov], [data-cf-ov-feed]')) { refresh(state.company, true); ticks(); } }, 30_000);
   // The questions waiting for the owner (a bot's, a team chat's, the Chief's): they stand in Needs you, not under Blockers.
   // A question in a chat that already has a card in Needs you (the Chief's) is that card's: shown once, as the card.
-  const questions = (c, cards = []) => (stateOf(c.id).data?.blockers || []).filter((x) => x.state === 'asks' && (!x.chatId || !cards.some((k) => k.a?.chatId === x.chatId)));
+  // A board card's row follows the project's own `cards` (#1885, Android's Overviews.liveCards): the row of a card that is answered,
+  // built or gone is dropped, and one that now asks its next question says that one, so an answer shows at once and a chip never
+  // answers a question that has moved on, while the cached snapshot is up to 30 s old.
+  const live = (c, x) => {
+    if (!x.cardId) return x;
+    const k = (c.cards || []).find((y) => y.id === x.cardId);
+    const q = k?.state === 'asking' && Array.isArray(k.questions) ? k.questions[(k.answers || []).length] : null;
+    return q ? { ...x, text: q.q, choices: q.choices || [] } : null;
+  };
+  const questions = (c, cards = []) => (stateOf(c.id).data?.blockers || []).filter((x) => x.state === 'asks' && (!x.chatId || !cards.some((k) => k.a?.chatId === x.chatId))).map((x) => live(c, x)).filter(Boolean);
   // What the page shows of a project's snapshot, as the page's signature holds it. The time it was taken (`at`) and
   // `busy` change with every fetch and show only in the overview page's "Updated" stamp, so only that page keys on
   // them. A row's own time is part of the key (a bot that did the same again has a new one, and its age is drawn from

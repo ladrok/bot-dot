@@ -137,3 +137,125 @@ test('bad news and delays: a job that failed or did not run today, and a job\'s 
   assert.match(found[0].text, /^Prices's job "Morning prices" failed: .*bring the fix with the news/);
   assert.match(found[2].text, /^Coder's job "Nightly build" has been running for 45 min; its last run took 10 min\./);
 });
+
+// ---------- without Jev: what plainly cannot wait starts a look (ADR 287, changes ADR 175) ----------
+
+const failed = (n, runId, over = {}) => ({ botId: 'b1', botName: 'Prices', jobId: 'j1', jobName: 'Morning prices', status: 'error', runId, at: new Date(NOW - 600e3).toISOString(), text: 'Last run failed.', failures: n, since: '2026-10-14T06:00:00.000Z', ...over });
+const agenda = (config = () => ({ router: 'haiku' }), extra = {}) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-agenda-'));
+  return { dir, a: attention.create({ dataDir: dir, config, log: () => {}, ...extra }) };
+};
+
+test('signals: a failed job carries how often it failed in a row and since when, one run of failures being one streak', () => {
+  const [one] = attention.signals({ jobs: [failed(2, 'r2')], now: NOW });
+  assert.equal(one.failures, 2);
+  assert.equal(one.streak, 'job:j1:2026-10-14T06:00:00.000Z');
+  const [missed] = attention.signals({ jobs: [{ ...failed(0, 'r3'), status: 'missed', failures: 0, since: null }], now: NOW });
+  assert.equal(missed.failures, 0, 'a job that did not run did not fail');
+});
+
+test('wake without Jev: a job that failed twice in a row starts one look; the third failure of the same run of failures starts none', async () => {
+  const { dir, a } = agenda();
+  a.refresh(attention.signals({ jobs: [failed(1, 'r1')], now: NOW }), NOW);
+  assert.equal(await a.wake({ now: NOW, nextInMin: 90 }), null, 'one failure waits for the next look');
+  a.refresh(attention.signals({ jobs: [failed(2, 'r2')], now: NOW }), NOW);
+  const item = await a.wake({ now: NOW, nextInMin: 90 });
+  assert.equal(item.kind, 'job');
+  assert.equal(item.weight, 2, 'it is not urgent');
+  a.woke(item.key, NOW);
+  assert.equal(await a.wake({ now: NOW, nextInMin: 90 }), null, 'once');
+  a.refresh(attention.signals({ jobs: [failed(3, 'r3')], now: NOW }), NOW);
+  assert.equal(await a.wake({ now: NOW, nextInMin: 90 }), null, 'a third failure of the same run of failures starts none');
+  a.refresh(attention.signals({ jobs: [failed(2, 'r9', { since: '2026-10-14T08:00:00.000Z' })], now: NOW }), NOW);
+  assert.equal((await a.wake({ now: NOW, nextInMin: 90 })).kind, 'job', 'a new run of failures starts one again');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('wake without Jev: the third failure starts none even when the second one woke a look and left the agenda meanwhile', async () => {
+  const { dir, a } = agenda();
+  a.refresh(attention.signals({ jobs: [failed(2, 'r2')], now: NOW }), NOW);
+  a.woke((await a.wake({ now: NOW, nextInMin: 90 })).key, NOW);
+  a.refresh([], NOW); // the item is closed, not forgotten
+  a.refresh(attention.signals({ jobs: [failed(3, 'r3')], now: NOW }), NOW);
+  assert.equal(await a.wake({ now: NOW, nextInMin: 90 }), null);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('wake without Jev: a job that failed twice before botdot noticed the first one still starts one look', async () => {
+  const { dir, a } = agenda();
+  a.refresh(attention.signals({ jobs: [failed(3, 'r3')], now: NOW }), NOW);
+  assert.equal((await a.wake({ now: NOW, nextInMin: 90 })).kind, 'job', 'three in a row, none yet raised: one look');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('wake without Jev: a card that waited 12 hours starts one look', async () => {
+  const { dir, a } = agenda();
+  const asks = [{ id: 'c1', at: new Date(NOW - 13 * 3600e3).toISOString(), text: 'Asks to send mail' }];
+  a.refresh(attention.signals({ asks, now: NOW }), NOW);
+  const item = await a.wake({ now: NOW, nextInMin: 90 });
+  assert.equal(item.key, 'card:c1');
+  assert.equal(item.weight, 2);
+  a.woke(item.key, NOW);
+  assert.equal(await a.wake({ now: NOW, nextInMin: 90 }), null, 'once');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('wake without Jev: nothing starts when the next look by the clock is 45 minutes away or less; more than that starts it; no look today starts it', async () => {
+  const { dir, a } = agenda();
+  const asks = [{ id: 'c1', at: new Date(NOW - 13 * 3600e3).toISOString(), text: 'Asks to send mail' }];
+  a.refresh(attention.signals({ asks, jobs: [failed(2, 'r2')], now: NOW }), NOW);
+  assert.equal(await a.wake({ now: NOW, nextInMin: 45 }), null, '45 minutes: it waits for the look');
+  assert.equal(await a.wake({ now: NOW, nextInMin: 0 }), null);
+  assert.equal((await a.wake({ now: NOW, nextInMin: 46 })).weight, 2, 'tried again later, it starts');
+  assert.equal((await a.wake({ now: NOW, nextInMin: null })) !== null, true, 'no look by the clock ahead');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('wake without Jev: new mail, an overdue to-do, a late run, a job that failed once, and one that did not run all wait for the next look', async () => {
+  const { dir, a } = agenda();
+  const found = [
+    ...attention.signals({ projects: [project()], jobs: [failed(1, 'r1'), { ...failed(0, 'r2'), jobId: 'j2', status: 'missed', failures: 0, since: null }], running: [{ runId: 'r10', botName: 'Coder', jobName: 'Nightly build', startedAt: new Date(NOW - 45 * 60000).toISOString(), usualMs: 10 * 60000 }], now: NOW }),
+    { key: 'mail:m1', kind: 'mail', weight: 2, text: 'New mail' },
+  ].filter((f) => f.kind !== 'event');
+  assert.deepEqual([...new Set(found.map((f) => f.kind))].sort(), ['late', 'mail', 'job', 'todo'].sort());
+  a.refresh(found, NOW);
+  assert.equal(await a.wake({ now: NOW, nextInMin: 90 }), null);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('wake without Jev: a kind the owner leaves unanswered starts none', async () => {
+  const { dir, a } = agenda();
+  a.refresh(attention.signals({ jobs: [failed(2, 'r2')], now: NOW }), NOW);
+  assert.equal(await a.wake({ now: NOW, nextInMin: 90, quiet: ['job'] }), null);
+  assert.equal((await a.wake({ now: NOW, nextInMin: 90 })).kind, 'job');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('wake with Jev chosen: its answer decides and the rule does not; when the call fails the rule decides, as soon as the look may start', async () => {
+  const jev = { router: 'jev', key: 'k-12345678' };
+  const answer = (p) => async () => ({ ok: true, json: async () => ({ answers: { now: { noul: p } } }) });
+  // It answers "can wait": the rule does not override it.
+  let d = agenda(() => jev, { fetch: answer(0.2) });
+  d.a.refresh(attention.signals({ jobs: [failed(2, 'r2')], now: NOW }), NOW);
+  assert.equal(await d.a.wake({ now: NOW, nextInMin: 90 }), null);
+  assert.equal(await d.a.wake({ now: NOW, nextInMin: 90 }), null, 'asked once');
+  fs.rmSync(d.dir, { recursive: true, force: true });
+  // It fails (an error, a late answer, an answer without a number): the rule decides.
+  for (const fetch of [async () => { throw new Error('down'); }, async () => ({ ok: false, status: 500, json: async () => ({}) }), async () => ({ ok: true, json: async () => ({ answers: {} }) })]) {
+    let asked = 0;
+    d = agenda(() => jev, { fetch: async (...x) => { asked++; return fetch(...x); } });
+    d.a.refresh(attention.signals({ jobs: [failed(2, 'r2')], now: NOW }), NOW);
+    assert.equal(await d.a.wake({ now: NOW, nextInMin: 30 }), null, 'the next look is near: it waits');
+    const item = await d.a.wake({ now: NOW, nextInMin: 90 });
+    assert.equal(item?.kind, 'job', 'later the rule starts it');
+    assert.equal(asked, 1, 'Jev is not asked again');
+    d.a.woke(item.key, NOW);
+    assert.equal(await d.a.wake({ now: NOW, nextInMin: 90 }), null, 'once');
+    fs.rmSync(d.dir, { recursive: true, force: true });
+  }
+  // A failed call on something the rule does not start still waits.
+  d = agenda(() => jev, { fetch: async () => { throw new Error('down'); } });
+  d.a.refresh(attention.signals({ projects: [project({ events: [] })], now: NOW }), NOW);
+  assert.equal(await d.a.wake({ now: NOW, nextInMin: 90 }), null, 'an overdue to-do waits for the next look');
+  fs.rmSync(d.dir, { recursive: true, force: true });
+});

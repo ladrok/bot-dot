@@ -410,7 +410,9 @@ class ProjectDesk(private val store: Store, private val api: Api, private val sc
     suspend fun tidy(): String {
         if (!claim({ it.tidying }) { it.copy(tidying = true) }) return ""
         return try {
-            api.tidyBoard().also { if (it.isNotEmpty()) store.company.refresh() }
+            val s = _state.value
+            val seen = s.project?.let { c -> BoardCanvas.seen(store.version.value.value?.features.orEmpty(), c, s.cards, s.filesTile) }
+            api.tidyBoard(seen).also { if (it.isNotEmpty()) store.company.refresh() }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

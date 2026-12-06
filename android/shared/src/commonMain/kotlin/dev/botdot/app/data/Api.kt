@@ -53,6 +53,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
 import kotlinx.serialization.json.add
 
 /**
@@ -992,7 +993,10 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
     /** The project's own Chief chat (`project-chief`), made when there is none: its id. */
     suspend fun projectChiefChat(id: String? = project): String = json.parseToJsonElement(send("POST", ManyProjects.at("/company/chief-chat", id))).jsonObject["chatId"]?.jsonPrimitive?.content.orEmpty()
     /** Tidy up (`board-tidy`): the project's Chief is asked in its chat to arrange the whole board; that chat's id. */
-    suspend fun tidyBoard(): String = json.parseToJsonElement(send("POST", co("/company/layout/tidy"), buildJsonObject { })).jsonObject["chatId"]?.jsonPrimitive?.content.orEmpty()
+    /** Tidy up: the project's Chief arranges the board. [layout]: the board as the phone shows it where it was never arranged ([BoardCanvas.seen]), so the Chief reads every tile. */
+    suspend fun tidyBoard(layout: Map<String, List<Int>>? = null): String = json.parseToJsonElement(send("POST", co("/company/layout/tidy"), buildJsonObject {
+        if (layout != null) putJsonObject("layout") { layout.forEach { (id, r) -> putJsonArray(id) { r.forEach { add(it) } } } }
+    })).jsonObject["chatId"]?.jsonPrimitive?.content.orEmpty()
     /** The account's projects a mention can name (#700): every one from a botdot with `projects-many`, else its one company. */
     suspend fun projectRefs(features: Collection<String>): List<Mentions.ProjectRef> {
         fun ref(o: JsonElement?): Mentions.ProjectRef? = (o as? JsonObject)?.let { c ->

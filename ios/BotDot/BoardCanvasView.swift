@@ -3,7 +3,7 @@ import BotdotShared
 
 /// A project's board as the owner arranged it (#784, ADR 124; Android's BoardCanvasFree), on a wide screen: each tile
 /// where it stands on a canvas BoardCanvas.W wide, drawn at that size and scaled to the screen's width. A long press
-/// on a tile, then a drag, moves it; from near its bottom or a side it resizes it (BoardCanvas.held). A tile in the way
+/// on a tile, then a drag, moves it; from near an edge or corner it resizes it (BoardCanvas.held). A tile in the way
 /// slides down (BoardCanvas.drag), and each drop is saved whole. Two fingers zoom in (1 to 4 times) about where they
 /// pinch, the canvas's edges held inside (BoardCanvas.zoomIn, panIn).
 struct BoardCanvasView<Tile: View>: View {

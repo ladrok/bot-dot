@@ -174,6 +174,21 @@ object BoardCanvas {
         return complete(saved, tiles)
     }
 
+    /**
+     * The board as the phone shows it, for Tidy up (docs/api.md, `layout`: "what the app measured"; the web page sends
+     * `BoardView.seen`): every tile of a board never arranged, each at the first free spot in [tiles]' order, which is the
+     * order the column and a first long press take. Null where botdot needs nothing: an arranged board keeps its own
+     * layout, and there is no canvas, or no tile, to send. The phone does not measure its flow (ADR 130), so botdot keeps
+     * this as `layoutBack` too, and "Put it back" after a phone's Tidy restores it, a canvas the owner never saw on the
+     * web, in place of the flow (docs/decisions/2026-12-06-tidy-from-a-phone-sends-the-board-shown.md).
+     */
+    fun seen(f: Collection<String>, c: Company, cards: List<ProjectCards.Slot>?, files: Boolean): Map<String, List<Int>>? {
+        if (FEATURE !in f) return null
+        val ids = tiles(f, c, false, ProjectOverview.BOARD in f, cards, files)
+        if (ids.isEmpty() || arranged(f, c.layout, ids) != null) return null
+        return raw(complete(null, ids))
+    }
+
     /** A board the owner arranged: its [tiles] in the order a phone's column reads them (ADR 147); null while never arranged. */
     fun readOrder(f: Collection<String>, layout: Map<String, List<Double>>?, tiles: List<String>): List<String>? = arranged(f, layout, tiles)?.let(::order)
 
@@ -195,13 +210,14 @@ object BoardCanvas {
 
     /**
      * The tile a finger held at ([x], [y]) on the canvas takes, and from where: null to move it, else the edges it
-     * resizes from ("s", "e", "w", "se", "sw"). Null for no tile there.
+     * resizes from: n or s, then e or w ("n", "ne", "nw", "s", "se", "sw", "e", "w"), as the web's edgeAt gives them. Null for
+     * no tile there.
      */
     fun held(layout: Map<String, R>, x: Double, y: Double): Pair<String, String?>? {
         val (id, r) = layout.entries.lastOrNull { (_, r) -> x >= r.x && x <= r.right && y >= r.y && y <= r.bottom } ?: return null
         val edge = buildString {
-            if (y > r.bottom - NEAR) append('s')
-            if (x > r.right - NEAR) append('e') else if (x < r.x + NEAR) append('w')
+            if (y < r.y + NEAR) append('n') else if (y > r.bottom - NEAR) append('s')
+            if (x < r.x + NEAR) append('w') else if (x > r.right - NEAR) append('e')
         }.ifEmpty { null }
         return id to edge
     }

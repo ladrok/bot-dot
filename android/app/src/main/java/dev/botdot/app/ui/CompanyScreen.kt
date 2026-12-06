@@ -213,7 +213,11 @@ internal class CompanyUi(val app: BotDotApp, val scope: CoroutineScope, private 
     }
     fun call(block: suspend (Api) -> Company, made: Boolean = false, done: (Boolean) -> Unit = {}) = scope.launch {
         val a = api ?: run { tell(tr("Can't reach botdot.")); done(false); return@launch }
-        runCatching { block(a) }.onSuccess { took(it, made); done(true) }.onError { tell(it.message); done(false) }
+        runCatching { block(a) }.onSuccess { took(it, made); done(true) }.onError {
+            tell(it.message); done(false)
+            // What the server refused may be what it no longer has (a card gone, a project changed): read it again, as `patch` does.
+            scope.launch { runCatching { app.store.company.refresh() } }
+        }
     }
 }
 

@@ -295,7 +295,10 @@ fun SecondaryButton(
     )
 }
 
-/** A text field (#723): a surface of its own with no border at rest; the line shows only while it has the focus. */
+/**
+ * A text field (#723): a surface of its own with no border at rest; the line shows only while it has the focus. On a board
+ * moved by a long press it keeps its own long press (select, paste): the tile is not picked up there ([keepsLongPress]).
+ */
 @Composable
 fun Field(
     value: String,
@@ -320,7 +323,7 @@ fun Field(
 ) {
     val p = LocalPaper.current
     OutlinedTextField(
-        value, onValueChange, modifier, enabled, readOnly, textStyle, label, placeholder, leadingIcon, trailingIcon,
+        value, onValueChange, modifier.keepsLongPress(), enabled, readOnly, textStyle, label, placeholder, leadingIcon, trailingIcon,
         supportingText = supportingText, isError = isError, visualTransformation = visualTransformation,
         keyboardOptions = keyboardOptions, keyboardActions = keyboardActions, singleLine = singleLine,
         maxLines = maxLines, minLines = minLines, shape = shape,

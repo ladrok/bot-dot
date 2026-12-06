@@ -52,6 +52,19 @@ test('web: the poll and the repaints draw through the signature, and an unchange
   assert.notEqual(JSON.stringify(changed.PO.sig('p1')), first);
 });
 
+test('web: a row with the same text and a new time is a new key, except the Chief\'s working row, which the server stamps with now', async () => {
+  let at = '2026-11-13T12:00:00Z', chiefAt = 'a';
+  const b = board(['overview-board'], { '/company/overview': () => snap('x', { work: [{ id: 'w', botId: 'b1', name: 'Writer', state: 'working', text: 'Drafting', at }, { id: 'chief', chatId: 'c1', name: 'Chief', state: 'working', text: 'Planning', at: chiefAt }] }), '/company/files': { files: [] } });
+  await b.PO.refresh(b.c, true);
+  const first = JSON.stringify(b.PO.sig('p1'));
+  chiefAt = 'b';
+  await b.PO.refresh(b.c, true);
+  assert.equal(JSON.stringify(b.PO.sig('p1')), first, 'the Chief\'s busy row is stamped with now on every fetch');
+  at = '2026-11-13T13:00:00Z'; // the bot started the same job again
+  await b.PO.refresh(b.c, true);
+  assert.notEqual(JSON.stringify(b.PO.sig('p1')), first, 'a new time draws the row again');
+});
+
 test('web: the overview page (no board) keeps its "Updated" stamp in the key', async () => {
   let n = 0;
   const b = board(['project-overview'], { '/company/overview': () => snap(`2026-11-13T12:0${n++}:00Z`), '/company/files': { files: [] } });

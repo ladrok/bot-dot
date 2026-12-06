@@ -35,7 +35,8 @@ const ProjectOverview = (() => {
   const aim = (x) => (x.state !== 'asks' ? '' : x.chatId ? (Number.isInteger(x.index) ? ` data-po-index="${x.index}"` : '') : x.id ? ` data-po-run="${esc(x.id)}"` : '');
   // How long ago, in an element ticks() advances in place. The Chief's working row has no time of its own (the server
   // stamps it with now): it says "just now" and is not advanced.
-  const when = (x) => (x.chatId && x.state === 'working' ? esc(ago(x.at)) : `<time data-po-at="${esc(x.at)}">${esc(ago(x.at))}</time>`);
+  const stamped = (x) => x.chatId && x.state === 'working';
+  const when = (x) => (stamped(x) ? esc(ago(x.at)) : `<time data-po-at="${esc(x.at)}">${esc(ago(x.at))}</time>`);
   function ticks() { document.querySelectorAll('[data-po-at]').forEach((el) => { el.textContent = ago(el.dataset.poAt); }); }
   // An error is an alert once, when its text first appears or changes; while it stays, the line is plain.
   const alertOf = (s, key, said) => { const first = !!s[key] && s[said] !== s[key]; s[said] = s[key]; return first ? ' role="alert"' : ''; };
@@ -109,8 +110,9 @@ const ProjectOverview = (() => {
   const questions = (c, cards = []) => (stateOf(c.id).data?.blockers || []).filter((x) => x.state === 'asks' && (!x.chatId || !cards.some((k) => k.a?.chatId === x.chatId)));
   // What the page shows of a project's snapshot, as the page's signature holds it. The time it was taken (`at`) and
   // `busy` change with every fetch and show only in the overview page's "Updated" stamp, so only that page keys on
-  // them; a row's own time is left out too (the Chief's working row is stamped with now) and advances in place.
-  const bare = (rows) => (rows || []).map(({ at, ...x }) => x);
+  // them. A row's own time is part of the key (a bot that did the same again has a new one, and its age is drawn from
+  // it); only the Chief's working row, which the server stamps with now and when() does not advance, leaves it out.
+  const bare = (rows) => (rows || []).map((x) => { if (!stamped(x)) return x; const { at, ...rest } = x; return rest; });
   function sig(id) {
     const s = snapshots.get(id);
     if (!s) return null;

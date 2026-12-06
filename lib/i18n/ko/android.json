@@ -666,5 +666,8 @@
   "For you": "내 담당",
   "Send to {bot}": "{bot}에게 보내기",
   "Add · starts {bot} on {day}": "추가 · {day}에 {bot} 시작",
-  "Repeat": "반복"
+  "Repeat": "반복",
+  "Run": "실행",
+  "Not done": "미완료",
+  "Late since {day}": "{day}부터 지연"
 }

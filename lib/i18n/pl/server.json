@@ -748,5 +748,6 @@
   "Took too long": "Trwało zbyt długo",
   "Claude gave no answer": "Claude nie odpowiedział",
   "Couldn't reach Claude": "Nie udało się połączyć z Claude",
-  "Claude was busy": "Claude był zajęty"
+  "Claude was busy": "Claude był zajęty",
+  "a run": "przebieg"
 }

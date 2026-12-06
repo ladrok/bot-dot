@@ -42,7 +42,7 @@ const ProjectOverview = (() => {
   const alertOf = (s, key, said) => { const first = !!s[key] && s[said] !== s[key]; s[said] = s[key]; return first ? ' role="alert"' : ''; };
   function rows(items, empty = '') {
     return items.length ? items.map((x) => `<div class="po-row po-who" ${x.groupId ? `data-po-group="${esc(x.groupId)}"` : x.chatId ? `data-po-chief="${esc(x.chatId)}"` : x.botId ? `data-po-bot="${esc(x.botId)}"` : 'data-po-chat'}${aim(x)}>${head(x)}
-      <button type="button" class="po-meta"><b>${esc(x.name)}</b><span>${esc(label(x.state))}${x.at ? ` · ${when(x)}` : ''}</span></button><span class="po-text md">${x.text ? mdPreview(x.text) : esc(label(x.state))}</span></div>`).join('') : empty ? `<p class="po-empty">${empty}</p>` : '';
+      <button type="button" class="po-meta"><b>${esc(x.name)}</b><span>${esc(label(x.state))}${x.at ? ` · ${when(x)}` : ''}</span></button><span class="po-text md">${x.text ? mdPreview(x.text) : esc(label(x.state))}${x.note ? `<span class="po-note">${esc(x.note)}</span>` : ''}</span></div>`).join('') : empty ? `<p class="po-empty">${empty}</p>` : '';
   }
   function html(c) {
     refresh(c);

@@ -1910,5 +1910,8 @@
   "For {name}": "Untuk {name}",
   "For you": "Untukmu",
   "Send to {bot}": "Kirim ke {bot}",
-  "Add · starts {bot} on {day}": "Tambah · {bot} mulai pada {day}"
+  "Add · starts {bot} on {day}": "Tambah · {bot} mulai pada {day}",
+  "Late since {day}": "Terlambat sejak {day}",
+  "Run": "Proses",
+  "That card is not on the board.": "Kartu itu tidak ada di papan."
 }

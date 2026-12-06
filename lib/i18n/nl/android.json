@@ -683,5 +683,8 @@
   "For you": "Voor jou",
   "Send to {bot}": "Naar {bot} sturen",
   "Add · starts {bot} on {day}": "Toevoegen · {bot} start op {day}",
-  "Repeat": "Herhalen"
+  "Repeat": "Herhalen",
+  "Run": "Uitvoering",
+  "Not done": "Niet klaar",
+  "Late since {day}": "Te laat sinds {day}"
 }

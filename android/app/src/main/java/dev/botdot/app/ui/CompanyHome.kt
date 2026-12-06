@@ -255,7 +255,7 @@ private fun CompanyHomeBody(ui: CompanyUi, c: Company, ways: CompanyWays, overvi
                     id == "suggest" -> c.suggestion?.let { sg -> Tile(id) { m, _ -> Box(m) { SuggestedCard(ui, c, sg) } } }
                     id == "new-team" -> Tile(id) { m, _ -> Box(m) { NewTeam(ui, c, addOwn.takeIf { ownBots && c.bots.isEmpty() }) } }
                     id == "calendar" -> Tile(id) { m, _ -> Box(m) { CalendarTile(ui, c, bots) } }
-                    id == "todo" -> Tile(id) { m, _ -> Column(m) { TodoPanel(ui, c, bots, features) } }
+                    id == "todo" -> Tile(id) { m, _ -> Column(m) { TodoPanel(ui, c, bots, features, ways, tilesMove = true) } }
                     id == "files" -> filesAt?.let { at -> Tile(id) { m, _ -> Box(m) { ProjectFilesTile(ui, c, at, ways.onFolderFile) } } }
                     else -> null
                 }
@@ -293,7 +293,7 @@ private fun CompanyHomeBody(ui: CompanyUi, c: Company, ways: CompanyWays, overvi
             if (dev.botdot.app.data.ProjectCalendar.FEATURE in features && on("calendar")) CalendarTile(ui, c, bots)
             if (filesAt != null) ProjectFilesTile(ui, c, filesAt, ways.onFolderFile)
         }
-        if (on("todo")) TodoPanel(ui, c, bots, features)
+        if (on("todo")) TodoPanel(ui, c, bots, features, ways)
         if (feed != null && on("replies")) OverviewTile("replies", feed, bots, openEntry)
         }
         }

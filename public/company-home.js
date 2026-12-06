@@ -391,12 +391,25 @@
   const you = `<span class="cf-you sm">${YOU}</span>`;
   // An item's one chip (CompanyTodo.chip, #1887): that its bot works on it now, that it was sent to it today, its due day
   // (late in words, a repeating item's too), or none. A repeat is the small mark beside it, `repeatMark`.
+  // With `todo-progress` "Working" is what a bot or the Chief recorded on the item (ADR 285), and the item's note and result are drawn.
+  const hasProgress = () => !!state.features?.includes(CompanyTodo.PROGRESS);
   function chipParts(t) {
-    const kind = CompanyTodo.chip(t, { running: !!(t.bot && botById(t.bot)?.running) });
+    const kind = CompanyTodo.chip(t, { running: !!(t.bot && botById(t.bot)?.running), progress: hasProgress() });
     if (kind === 'working') return { label: tr('Working'), cls: ' work' };
     if (kind === 'sent') return { label: tr('Sent'), cls: ' sent' };
     if (kind === 'late') return { label: tr('Late · {day}', { day: dueLabel(t.due) }), cls: ' late' };
     return kind ? { label: dueLabel(t.due), cls: '' } : null;
+  }
+  // What came out of an item (ADR 285): a small button under its text, named by the file, the card or "Run". A file opens in Files over
+  // the project's folder, a card is scrolled to on the board, a run opens. The note is plain text: esc() draws it inert.
+  const RESULT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z M14 3v5h5"/></svg>';
+  function progressHTML(t) {
+    if (!hasProgress()) return '';
+    const note = CompanyTodo.note(t);
+    const r = CompanyTodo.result(t, state.company?.cards);
+    const label = r ? r.name || tr('Run') : '';
+    return (note ? `<span class="cf-note">${esc(note)}</span>` : '')
+      + (r ? `<button type="button" class="cf-result" data-cf-result="${esc(t.id)}" aria-label="${esc(tr('Open {name}', { name: label }))}">${RESULT}<span>${esc(label)}</span></button>` : '');
   }
   const REPEAT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>';
   const repeatMark = (t) => (t.repeat ? `<span class="cf-rep" role="img" aria-label="${esc(tr('Repeats {rhythm}', { rhythm: rhythmLabel(t.repeat) }))}" title="${esc(tr('Repeats {rhythm}', { rhythm: rhythmLabel(t.repeat) }))}">${REPEAT}</span>` : '');
@@ -441,7 +454,8 @@
     // The text names its tick: the checkbox is labelled by it, so a list of twenty reads twenty different items.
     const text = open ? `<button type="button" class="cf-row-text cf-edit-text" id="cf-text-${id}" data-cf-edit-text="${id}" title="${esc(tr('Edit'))}">${esc(x.text)}</button>` : `<span class="cf-row-text" id="cf-text-${id}">${esc(x.text)}</span>`;
     const by = attributionLine(x);
-    const body = by ? `<span class="cf-row-body">${text}<span class="cf-by">${esc(by)}</span></span>` : text;
+    const progress = progressHTML(x);
+    const body = by || progress ? `<span class="cf-row-body">${text}${by ? `<span class="cf-by">${esc(by)}</span>` : ''}${progress}</span>` : text;
     // A chip with words is named by them; the empty one, a calendar, is "Due".
     const chip = open ? (c ? `<button type="button" class="cf-chip${c.cls}" data-cf-chip="${id}" aria-expanded="${editing?.id === x.id && editing.part === 'when'}">${esc(c.label)}</button>` : `<button type="button" class="cf-chip empty" data-cf-chip="${id}" aria-label="${esc(tr('Due'))}" aria-expanded="${editing?.id === x.id && editing.part === 'when'}">${CAL}</button>`)
       : c ? `<span class="cf-chip${c.cls}">${esc(c.label)}</span>` : '';
@@ -672,6 +686,7 @@
     $('[data-cf-close]', root)?.addEventListener('click', () => openTeam(null));
     $$('[data-cf-todo]', root).forEach((box) => (box.onchange = () => tick(box.dataset.cfTodo, box.checked)));
     $$('[data-cf-del]', root).forEach((b) => (b.onclick = () => dropTodo(b.dataset.cfDel)));
+    $$('[data-cf-result]', root).forEach((b) => (b.onclick = () => openResult(b.dataset.cfResult)));
     $$('[data-cf-undo-done]', root).forEach((b) => (b.onclick = () => untick(b.dataset.cfUndoDone)));
     $$('[data-cf-undo-del]', root).forEach((b) => (b.onclick = () => undoDelete(b.dataset.cfUndoDel)));
     wireEdit(root, c);
@@ -790,6 +805,18 @@
   // `url` is the whole address, the project already in it: a send held for Undo goes to the project it was made in.
   async function sendTo(url, method, body, more = {}) {
     try { Company.changed({ company: await api(url, { method, body, ...more }) }); return true; } catch (e) { toast(e.message, true); Company.redraw(); return false; }
+  }
+  // A result's tap (ADR 285): a file opens in Files over the project's folder, a card is scrolled to, a run opens.
+  function openResult(id) {
+    const c = state.company;
+    const r = CompanyTodo.result(itemOf(id) || {}, c?.cards);
+    if (!r) return;
+    if (r.kind === 'run') return openRun(r.ref);
+    if (r.kind === 'file') return c?.folder ? Files.openFolderFile({ folder: c.folder.name, name: c.name || c.start, color: c.color }, r.ref) : undefined;
+    const tile = document.querySelector(`[data-pc-card="${CSS.escape(r.ref)}"]`);
+    if (!tile) { toast(tr('That card is not on the board.')); return; }
+    tile.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    tile.focus?.({ preventScroll: true });
   }
   const todoUrl = (id) => Company.at(`/company/todos/${encodeURIComponent(id)}`);
 

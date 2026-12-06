@@ -644,5 +644,8 @@
   "For you": "Senin için",
   "Send to {bot}": "Gönder: {bot}",
   "Add · starts {bot} on {day}": "Ekle · {bot} {day} günü başlar",
-  "Repeat": "Tekrarla"
+  "Repeat": "Tekrarla",
+  "Run": "Çalışma",
+  "Not done": "Yapılmadı",
+  "Late since {day}": "{day} tarihinden beri gecikti"
 }

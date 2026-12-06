@@ -34,8 +34,8 @@ test("the Chief in the project's own chat is told the board's tiles and what eac
   const said = turn.stdin;
   assert.match(said, /The project's board, as the owner sees it now\. Tiles on it: .*Needs you, Current work, Blockers, Latest replies/);
   assert.match(said, /Each tile is on the board once/);
-  // Current work: both open to-dos as two rows of one tile, said to be to-dos.
-  assert.match(said, /Current work tile: [^\n]*\n(?:- [^\n]*\n)*- Planner \(planned[^\n]*\): Talk through the Pro plan\n- Planner \(planned[^\n]*\): Plan the upgrade to Pro\n/);
+  // Current work: both open to-dos as two rows of one tile; the bot was started on each, which records it as doing them (ADR 285).
+  assert.match(said, /Current work tile: [^\n]*\n(?:- [^\n]*\n)*- Planner \(working[^\n]*\): Talk through the Pro plan\n- Planner \(working[^\n]*\): Plan the upgrade to Pro\n/);
   assert.match(said, /Blockers tile: [^\n]*No failed work\./);
   assert.match(said, /Goal tiles: Waitlist \(12 of 100\)/);
   assert.doesNotMatch(said, /Calendar tile|Files tile/, 'the apps draw the calendar and the files only once the project runs');
@@ -62,7 +62,7 @@ test('the bot the owner picked is told the board in its own run', async () => {
   const own = await srv.nextRun((x) => (x.stdin + x.system).includes('Why is Current work twice?') && x.args.includes('🗂️ Planner'), "the Project Manager's run");
   const said = own.stdin + own.system;
   assert.match(said, /The owner picked you as the Project Manager/);
-  assert.match(said, /Current work tile: [^\n]*\n(?:- [^\n]*\n)*- Planner \(planned/);
+  assert.match(said, /Current work tile: [^\n]*\n(?:- [^\n]*\n)*- Planner \((?:planned|working)/);
   assert.match(said, /Goal tiles: Waitlist/);
 });
 

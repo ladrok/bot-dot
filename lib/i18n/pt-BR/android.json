@@ -702,5 +702,8 @@
   "For you": "Para você",
   "Send to {bot}": "Enviar para {bot}",
   "Add · starts {bot} on {day}": "Adicionar · {bot} começa em {day}",
-  "Repeat": "Repetir"
+  "Repeat": "Repetir",
+  "Run": "Execução",
+  "Not done": "Não concluído",
+  "Late since {day}": "Em atraso desde {day}"
 }

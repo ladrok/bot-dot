@@ -2020,5 +2020,8 @@
   "For {name}": "Для: {name}",
   "For you": "Для вас",
   "Send to {bot}": "Отправить: {bot}",
-  "Add · starts {bot} on {day}": "Добавить · {bot} начнёт {day}"
+  "Add · starts {bot} on {day}": "Добавить · {bot} начнёт {day}",
+  "Late since {day}": "Просрочено с {day}",
+  "Run": "Запуск",
+  "That card is not on the board.": "Этой карточки нет на доске."
 }

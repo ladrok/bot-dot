@@ -133,6 +133,8 @@ private fun OverviewRow(x: OverviewEntry, bots: List<Bot>?, open: (OverviewEntry
                 val text = remember(x.text, p, sites) { previewText(x.text, p.text, p, sites) }
                 Text(text, color = p.text, maxLines = 4, overflow = TextOverflow.Ellipsis, inlineContent = remember(text) { siteIconsIn(listOf(text)) })
             }
+            // A to-do someone is doing: its note beside it, plain text (ADR 285).
+            x.note?.takeIf { it.isNotBlank() }?.let { Text(it, color = p.muted, fontSize = Type.s12, maxLines = 2, overflow = TextOverflow.Ellipsis) }
         }
     }
 }

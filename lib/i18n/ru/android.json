@@ -702,5 +702,8 @@
   "For you": "Для вас",
   "Send to {bot}": "Отправить: {bot}",
   "Add · starts {bot} on {day}": "Добавить · {bot} начнёт {day}",
-  "Repeat": "Повторять"
+  "Repeat": "Повторять",
+  "Run": "Запуск",
+  "Not done": "Не выполнено",
+  "Late since {day}": "Просрочено с {day}"
 }

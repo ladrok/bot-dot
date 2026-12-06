@@ -1910,5 +1910,8 @@
   "For {name}": "{name} 담당",
   "For you": "내 담당",
   "Send to {bot}": "{bot}에게 보내기",
-  "Add · starts {bot} on {day}": "추가 · {day}에 {bot} 시작"
+  "Add · starts {bot} on {day}": "추가 · {day}에 {bot} 시작",
+  "Late since {day}": "{day}부터 지연",
+  "Run": "실행",
+  "That card is not on the board.": "그 카드는 보드에 없어요."
 }

@@ -1965,5 +1965,8 @@
   "For {name}": "Für {name}",
   "For you": "Für dich",
   "Send to {bot}": "An {bot} senden",
-  "Add · starts {bot} on {day}": "Hinzufügen · {bot} startet am {day}"
+  "Add · starts {bot} on {day}": "Hinzufügen · {bot} startet am {day}",
+  "Late since {day}": "Überfällig seit {day}",
+  "Run": "Durchlauf",
+  "That card is not on the board.": "Diese Karte ist nicht auf dem Board."
 }

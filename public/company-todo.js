@@ -3,7 +3,8 @@
 //   - Open items by their due day, the earliest first, those without one after them in the order they were added.
 //   - A due day is today, tomorrow, late (before today) or later.
 //   - A row's one chip (#1887): its due day, late in words, repeating items too; "Working" or "Sent" only when its bot was
-//     started from this item today; and who added, edited and ticked it.
+//     started from this item today; and who added, edited and ticked it. With `todo-progress` (#1890, ADR 285) "Working" is
+//     what a bot or the Chief recorded on the item (`doing`), its note is a line under it and its result a tap target.
 //   - An item ticked a moment ago stays in the open filters while its "Done · Undo" line stands (#1882: `keep`).
 // And what editing an item sends (#1882): only the fields that differ, never `by` (the server takes it from who is
 // signed in), the quick picks of its date chip, and when the page says that a bot starts on it (ADR 190).
@@ -46,12 +47,31 @@ const startedToday = (t, now) => !t.done && t.by === 'you' && !!t.bot && t.start
 // anything), 'sent' (started from it today and not running), 'late' (its day has passed), 'due' (its day, a done item's
 // too: it keeps no late state), or null for an item with no day. A repeat is not a chip, it is the mark `repeats` says,
 // so a repeating item shows its day and its lateness like any other. `running`: whether its bot runs.
-function chip(t, { now = today(), running = false } = {}) {
-  if (startedToday(t, now)) return running ? 'working' : 'sent';
+function chip(t, { now = today(), running = false, progress = false } = {}) {
+  // With todo-progress (ADR 285): "Working" is what a bot or the Chief recorded (`doing`), never that the bot runs something;
+  // started from the item today and not said to be on it, it was sent.
+  if (progress) {
+    if (!t.done && t.doing) return 'working';
+    if (startedToday(t, now)) return 'sent';
+  } else if (startedToday(t, now)) return running ? 'working' : 'sent';
   if (!t.due) return null;
   return !t.done && dueKind(t.due, now) === 'late' ? 'late' : 'due';
 }
 const repeats = (t) => !!t.repeat;
+// ---------- progress (#1890, ADR 285): the note and the result a bot or the Chief wrote, drawn inert ----------
+// The server announces it as `todo-progress`; older servers send neither.
+const PROGRESS = 'todo-progress';
+// The item's one line of where it stands: plain text, '' for none. The page escapes it when it draws it.
+const note = (t) => (typeof t.note === 'string' ? t.note.trim() : '');
+// What the item came out with, as a tap target: { kind: 'file' | 'card' | 'run', ref, name } — a file by its name, a card by its
+// title, a run by none (the page says "Run") — or null for none, and for a card that is no longer on the board.
+function result(t, cards = []) {
+  const r = t.result;
+  if (!r || typeof r.ref !== 'string' || !r.ref) return null;
+  if (r.kind === 'file') return { kind: 'file', ref: r.ref, name: r.ref.split('/').pop() };
+  if (r.kind === 'card') { const c = (cards || []).find((x) => x.id === r.ref); return c ? { kind: 'card', ref: r.ref, name: String(c.title || '') } : null; }
+  return r.kind === 'run' ? { kind: 'run', ref: r.ref, name: '' } : null;
+}
 // The first day an item added now gets: the day it has, or its rhythm's first (a weekly one on a day of its weekdays, a monthly
 // one on its day), as botdot makes it whole (settle in lib/company.js); '' for none.
 function firstDay(repeat, due, now = today()) {
@@ -151,7 +171,7 @@ function flipDay(r, d) {
 }
 const everyN = (r, n) => ({ ...r, n: Math.max(2, Math.min(365, Math.round(Number(n)) || 2)) });
 
-const api = { FILTERS, DONE, today, shown, dueKind, open, addDays, nextMonday, editable, changes, quickPicks, startLine, rhythm, flipDay, everyN, chip, repeats, firstDay, startsBot, attribution };
+const api = { FILTERS, DONE, today, shown, dueKind, open, addDays, nextMonday, editable, changes, quickPicks, startLine, rhythm, flipDay, everyN, chip, repeats, firstDay, startsBot, attribution, PROGRESS, note, result };
 if (typeof module === 'object' && module.exports) module.exports = api;
 else root.CompanyTodo = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

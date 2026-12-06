@@ -1554,5 +1554,8 @@
   "For you": "Für dich",
   "Send to {bot}": "An {bot} senden",
   "Add · starts {bot} on {day}": "Hinzufügen · {bot} startet am {day}",
-  "Repeat": "Wiederholen"
+  "Repeat": "Wiederholen",
+  "Run": "Durchlauf",
+  "Not done": "Nicht fertig",
+  "Late since {day}": "Überfällig seit {day}"
 }

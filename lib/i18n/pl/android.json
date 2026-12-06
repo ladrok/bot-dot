@@ -1571,5 +1571,8 @@
   "For you": "Dla ciebie",
   "Send to {bot}": "Wyślij do: {bot}",
   "Add · starts {bot} on {day}": "Dodaj · {bot} zacznie {day}",
-  "Repeat": "Powtarzaj"
+  "Repeat": "Powtarzaj",
+  "Run": "Przebieg",
+  "Not done": "Niegotowe",
+  "Late since {day}": "Spóźnione od {day}"
 }

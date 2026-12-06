@@ -645,5 +645,6 @@
   "Took too long": "Заняло слишком много времени",
   "Claude gave no answer": "Claude не ответил",
   "Couldn't reach Claude": "Не удалось связаться с Claude",
-  "Claude was busy": "Claude был занят"
+  "Claude was busy": "Claude был занят",
+  "a run": "запуск"
 }

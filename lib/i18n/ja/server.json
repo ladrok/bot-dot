@@ -641,5 +641,6 @@
   "Took too long": "時間がかかりすぎました",
   "Claude gave no answer": "Claudeから回答がありませんでした",
   "Couldn't reach Claude": "Claudeに接続できませんでした",
-  "Claude was busy": "Claudeが混み合っていました"
+  "Claude was busy": "Claudeが混み合っていました",
+  "a run": "実行"
 }

@@ -2020,5 +2020,8 @@
   "For {name}": "Para {name}",
   "For you": "Para você",
   "Send to {bot}": "Enviar para {bot}",
-  "Add · starts {bot} on {day}": "Adicionar · {bot} começa em {day}"
+  "Add · starts {bot} on {day}": "Adicionar · {bot} começa em {day}",
+  "Late since {day}": "Em atraso desde {day}",
+  "Run": "Execução",
+  "That card is not on the board.": "Esse cartão não está no quadro."
 }

@@ -1910,5 +1910,8 @@
   "For {name}": "给{name}",
   "For you": "给你",
   "Send to {bot}": "发送给{bot}",
-  "Add · starts {bot} on {day}": "添加 · {bot}将于{day}开始"
+  "Add · starts {bot} on {day}": "添加 · {bot}将于{day}开始",
+  "Late since {day}": "自 {day} 起逾期",
+  "Run": "运行",
+  "That card is not on the board.": "看板上没有这张卡片。"
 }

@@ -643,5 +643,6 @@
   "Took too long": "Duurde te lang",
   "Claude gave no answer": "Claude gaf geen antwoord",
   "Couldn't reach Claude": "Claude was niet bereikbaar",
-  "Claude was busy": "Claude was druk bezig"
+  "Claude was busy": "Claude was druk bezig",
+  "a run": "een uitvoering"
 }

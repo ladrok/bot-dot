@@ -641,5 +641,6 @@
   "Took too long": "시간이 너무 오래 걸렸어요",
   "Claude gave no answer": "Claude가 답하지 않았어요",
   "Couldn't reach Claude": "Claude에 연결하지 못했어요",
-  "Claude was busy": "Claude가 바빴어요"
+  "Claude was busy": "Claude가 바빴어요",
+  "a run": "실행"
 }

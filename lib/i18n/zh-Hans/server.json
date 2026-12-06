@@ -641,5 +641,6 @@
   "Took too long": "用时过长",
   "Claude gave no answer": "Claude 没有回答",
   "Couldn't reach Claude": "无法连接 Claude",
-  "Claude was busy": "Claude 当时繁忙"
+  "Claude was busy": "Claude 当时繁忙",
+  "a run": "一次运行"
 }

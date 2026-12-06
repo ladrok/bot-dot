@@ -177,3 +177,78 @@ test('an ongoing project (#925) has a monthly review every 30 days, past day 90,
   assert.deepEqual(all.map((x) => [x.day, x.n, x.monthly, x.decision]), [['2026-04-30', 120, true, 'keep'], ['2026-05-30', 150, true, undefined], ['2026-06-29', 180, true, undefined]]);
   assert.equal(calendar.itemLine(all[0]), '2026-04-30 Monthly review (day 120) (the owner chose keep)');
 });
+
+// ---------- late to-dos carry over to today (#1890, ADR 116: nothing is stored) ----------
+
+test('an open to-do whose day has passed is also on today, as a late copy that keeps its own day', () => {
+  const now = new Date(2026, 11, 6, 10); // Sunday 6 December
+  const c = { phase: 'running', startedAt: now.toISOString(), checkins: [], teams: [], todos: [
+    { id: 'o', text: 'Call the bank', due: '2026-12-02', done: false, bot: 'b1' },
+    { id: 'n', text: 'Due today', due: '2026-12-06', done: false },
+    { id: 'f', text: 'Due later', due: '2026-12-09', done: false },
+    { id: 'd', text: 'Done and late', due: '2026-12-01', done: true },
+    { id: 'u', text: 'No day', done: false },
+  ] };
+  const all = calendar.items(c, { from: '2026-11-30', to: '2026-12-13', now });
+  const mine = all.filter((x) => x.id === 'o');
+  assert.deepEqual(mine.map((x) => [x.day, x.late || false, x.due]), [['2026-12-02', false, undefined], ['2026-12-06', true, '2026-12-02']], 'on its own day, as it was, and on today as late');
+  assert.deepEqual(mine[1], { kind: 'todo', id: 'o', day: '2026-12-06', due: '2026-12-02', late: true, title: 'Call the bank', bot: 'b1', done: false });
+  assert.equal(mine[0].late, undefined, 'its own day is not marked late: one rule, the copy on today is the late one');
+  for (const id of ['n', 'f', 'd', 'u']) assert.ok(!all.some((x) => x.id === id && x.late), `${id} is not late`);
+  assert.equal(all.filter((x) => x.id === 'd').length, 1, 'a done item is only on its own day');
+  const days = Object.groupBy(all.filter((x) => x.kind === 'todo'), (x) => x.day);
+  for (const [day, on] of Object.entries(days)) assert.equal(new Set(on.map((x) => x.id)).size, on.length, `no id twice on ${day}`);
+});
+
+test('the late copy is at the top of today, before the day\'s other items', () => {
+  const now = new Date(2026, 11, 6, 10);
+  const c = { phase: 'running', startedAt: now.toISOString(), checkins: [], teams: [], events: [{ id: 'e', title: 'Standup', day: '2026-12-06', time: '09:00', by: 'you' }, { id: 'w', title: 'All day', day: '2026-12-06', by: 'you' }],
+    todos: [{ id: 'o', text: 'Late one', due: '2026-12-01', done: false }, { id: 't', text: 'Today one', due: '2026-12-06', done: false }] };
+  const today = calendar.items(c, { from: '2026-12-06', to: '2026-12-06', now });
+  assert.deepEqual(today.map((x) => x.id), ['o', 'w', 't', 'e']);
+});
+
+test('a late repeating item is on today once as late; its coming days stay as they were', () => {
+  const now = new Date(2026, 11, 6, 10);
+  const c = { phase: 'running', startedAt: now.toISOString(), checkins: [], teams: [], todos: [{ id: 'w', text: 'Count users', due: '2026-11-29', repeat: { every: 'week', days: [0] }, done: false }] };
+  const all = calendar.items(c, { from: '2026-11-30', to: '2026-12-20', now });
+  const late = all.filter((x) => x.late);
+  assert.equal(late.length, 1);
+  assert.deepEqual([late[0].day, late[0].due, late[0].repeat.every], ['2026-12-06', '2026-11-29', 'week']);
+  const ahead = all.filter((x) => x.ahead).map((x) => x.day);
+  assert.deepEqual(ahead, ['2026-12-13', '2026-12-20'], 'the returns after today stay as they were');
+  assert.equal(all.filter((x) => x.day === '2026-12-06' && x.id === 'w').length, 1, 'the return that falls on today is the late copy: an id once a day');
+});
+
+test('a range without today carries nothing over', () => {
+  const now = new Date(2026, 11, 6, 10);
+  const c = { phase: 'running', startedAt: now.toISOString(), checkins: [], teams: [], todos: [{ id: 'o', text: 'Late', due: '2026-12-01', done: false }, { id: 'p', text: 'Past', due: '2026-12-02', done: false }] };
+  assert.ok(!calendar.items(c, { from: '2026-12-07', to: '2026-12-20', now }).some((x) => x.late), 'a range after today');
+  assert.ok(!calendar.items(c, { from: '2026-11-01', to: '2026-12-05', now }).some((x) => x.late), 'a range before today');
+  assert.equal(calendar.items(c, { from: '2026-11-01', to: '2026-12-05', now }).length, 2, 'the items stay on their own days');
+  assert.equal(calendar.items(c, { from: '2026-12-06', to: '2026-12-06', now }).filter((x) => x.late).length, 2, 'a range of today alone does');
+});
+
+test("a tool's line says late since the day", () => {
+  const late = { kind: 'todo', id: 'o', day: '2026-12-06', due: '2026-12-02', late: true, title: 'Call the bank', bot: 'b1', done: false };
+  assert.equal(calendar.itemLine(late, () => 'Bob'), '2026-12-06 To-do: Call the bank (for Bob, late since 2026-12-02, id o)');
+  assert.equal(calendar.itemLine({ ...late, bot: undefined }, () => 'Bob'), '2026-12-06 To-do: Call the bank (for the owner, late since 2026-12-02, id o)');
+});
+
+test('the calendar API answers the late copy, and ticking the item takes it away', async () => {
+  const s = await startServer();
+  try {
+    assert.equal((await s.api('/company', { method: 'POST', body: { start: 'A planner for busy parents' } })).status, 201);
+    const c = (await s.api('/company')).data.company;
+    writeData(path.join(s.data, 'company.json'), { ...c, phase: 'running', startedAt: new Date().toISOString() });
+    const yesterday = addDays(today(new Date()), -1);
+    const made = (await s.api('/company/todos', { method: 'POST', body: { text: 'Pay the invoice', due: yesterday } })).data.todos.at(-1);
+    const range = `from=${addDays(today(new Date()), -3)}&to=${addDays(today(new Date()), 3)}`;
+    let got = (await s.api(`/company/calendar?${range}`)).data.items.filter((x) => x.id === made.id);
+    assert.deepEqual(got.map((x) => [x.day, !!x.late]), [[yesterday, false], [today(new Date()), true]]);
+    assert.equal(got[1].due, yesterday);
+    await s.api(`/company/todos/${made.id}`, { method: 'PUT', body: { done: true } });
+    got = (await s.api(`/company/calendar?${range}`)).data.items.filter((x) => x.id === made.id);
+    assert.deepEqual(got.map((x) => [x.day, !!x.late, x.done]), [[yesterday, false, true]], 'ticked: only its own day, done');
+  } finally { await s.stop(); }
+});

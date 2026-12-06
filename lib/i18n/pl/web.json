@@ -2010,5 +2010,8 @@
   "For {name}": "Dla: {name}",
   "For you": "Dla ciebie",
   "Send to {bot}": "Wyślij do: {bot}",
-  "Add · starts {bot} on {day}": "Dodaj · {bot} zacznie {day}"
+  "Add · starts {bot} on {day}": "Dodaj · {bot} zacznie {day}",
+  "Late since {day}": "Spóźnione od {day}",
+  "Run": "Przebieg",
+  "That card is not on the board.": "Tej karty nie ma na tablicy."
 }

@@ -645,5 +645,6 @@
   "Took too long": "Trop long",
   "Claude gave no answer": "Claude n'a pas répondu",
   "Couldn't reach Claude": "Claude est injoignable",
-  "Claude was busy": "Claude était occupé"
+  "Claude was busy": "Claude était occupé",
+  "a run": "une exécution"
 }

@@ -629,5 +629,7 @@
   "Your account is on the new version of botdot.": "Аккаунт теперь на новой версии botdot.",
   "The move is done.": "Переход завершён.",
   "The to-do holds 200 open items; tick or delete some.": "В списке дел уже 200 открытых пунктов: отметьте или удалите часть.",
-  "The build took too long.": "Создание карточки заняло слишком много времени."
+  "The build took too long.": "Создание карточки заняло слишком много времени.",
+  "{name} asked for this after reading outside content. Build it?": "Запрос от {name} после чтения внешнего контента. Создать карточку?",
+  "Build it": "Создать"
 }

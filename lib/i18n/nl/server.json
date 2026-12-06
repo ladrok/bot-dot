@@ -627,5 +627,7 @@
   "Your account is on the new version of botdot.": "Je account staat op de nieuwe versie van botdot.",
   "The move is done.": "De overstap is klaar.",
   "The to-do holds 200 open items; tick or delete some.": "De to-do bevat 200 openstaande items; vink er een paar af of verwijder ze.",
-  "The build took too long.": "Het bouwen van de kaart duurde te lang."
+  "The build took too long.": "Het bouwen van de kaart duurde te lang.",
+  "{name} asked for this after reading outside content. Build it?": "{name} vroeg hierom na het lezen van inhoud van buitenaf. Bouwen?",
+  "Build it": "Bouwen"
 }

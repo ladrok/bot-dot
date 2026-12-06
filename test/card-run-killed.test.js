@@ -66,3 +66,23 @@ test('stopCard ends the run asked, then kills it when it ignores that', async ()
   fs.rmSync(path.join(out, 'hold'), { force: true });
   fs.rmSync(path.join(out, 'ignore-term'), { force: true });
 });
+
+// #1874: a card's run holds the owner's private data (its project's folder, its logins) or reads web pages, never both,
+// for a URL carries that data anywhere (look.js).
+const lastRun = () => { const f = fs.readdirSync(out).filter((x) => /^run-.*\.json$/.test(x)).map((x) => path.join(out, x)).sort((p, q) => fs.statSync(p).mtimeMs - fs.statSync(q).mtimeMs).at(-1); return JSON.parse(fs.readFileSync(f, 'utf8')); };
+const flag = (args, name) => { const i = args.indexOf(name); const rest = args.slice(i + 1); const end = rest.findIndex((x) => x.startsWith('--')); return i < 0 ? [] : rest.slice(0, end < 0 ? undefined : end); };
+test("a card that reads the web gets web pages and neither the folder nor the logins; one that reads the project, the reverse", async () => {
+  fs.writeFileSync(path.join(out, 'result.txt'), 'FAILED: a test');
+  const logins = [{ name: 'Mealie', site: 'https://food.home.ts.net' }];
+  await chief.buildCard({ card: { ask: 'Bitcoin price', answers: [] }, project: 'Fernhill', files: 'key-1', logins });
+  let run = lastRun();
+  assert.deepEqual(flag(run.args, '--tools'), ['WebSearch', 'WebFetch']);
+  assert.deepEqual(flag(run.args, '--allowedTools').filter((t) => t.startsWith('mcp__botdot__')), [], 'no folder, no login');
+  await chief.buildCard({ card: { ask: "This week's Mealie plan", answers: [] }, project: 'Fernhill', files: 'key-2', logins });
+  run = lastRun();
+  assert.deepEqual(flag(run.args, '--tools'), ['WebSearch'], 'no web pages');
+  assert.deepEqual(flag(run.args, '--allowedTools').filter((t) => t.startsWith('mcp__botdot__')), ['mcp__botdot__list_project_files', 'mcp__botdot__read_project_file', 'mcp__botdot__api_request']);
+  await chief.buildCard({ card: { ask: 'Pages drafted', answers: [], reads: 'own' }, project: 'Fernhill', files: 'key-3' });
+  assert.deepEqual(flag(lastRun().args, '--tools'), ['WebSearch'], 'the questions call chose the project');
+  fs.rmSync(path.join(out, 'result.txt'), { force: true });
+});

@@ -625,5 +625,7 @@
   "Your account is on the new version of botdot.": "你的账号已在 botdot 新版本上。",
   "The move is done.": "切换已完成。",
   "The to-do holds 200 open items; tick or delete some.": "待办里已有 200 个未完成的事项，请勾选或删除一些。",
-  "The build took too long.": "制作卡片用时过长。"
+  "The build took too long.": "制作卡片用时过长。",
+  "{name} asked for this after reading outside content. Build it?": "{name} 在读取外部内容后提出了这个请求。要制作吗？",
+  "Build it": "制作"
 }

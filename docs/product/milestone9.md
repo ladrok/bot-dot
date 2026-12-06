@@ -102,7 +102,7 @@ MEM-007, 2026-10-07. The owner looked at the web page on a test botdot server wi
 
 - An extraction model, a summariser or a background consolidation pass. A note exists because a bot, the Chief or the owner saved it.
 - A project scope. The bot is the project; a note names its project in its text and topic.
-- Note types, confidence, importance or a status column. `source` and the end date are the only new facts on a note.
+- Note types, confidence, importance or a status column. `source` and the end date are the only new facts on a note (a day, how far ahead it matters and yearly came later, [ADR 289](../adr/289-a-note-can-carry-a-date-and-reaches-the-owner-ahead-of-it.md)).
 - A vector database, a reranking model, meaning search for past runs in the lookup.
 - An outside note that is never pinned and never in the lookup (OpenClaw's rule). Commands set the outside mark, so most of what a working bot learns would never reach its prompt. The audit's rule stands: marked, pinned while there is room, never displacing the owner's.
 - A state file of a job's own (Cursor, Devin). The block from its last run needs nothing from the bot.

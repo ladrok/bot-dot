@@ -594,6 +594,37 @@ test('ADR 278: a change of a note\'s end or topic alone leaves who said it; a ne
   await turn.end();
 });
 
+test('ADR 289: the Chief files a note with a day, how far ahead and yearly, and changes them; its tools say when to give them', async (t) => {
+  const turn = await ownerTurn(t, 'My passport expires on 14 March 2099.');
+  const listed = (await turn.tools.request('tools/list')).tools;
+  for (const name of ['remember', 'update_note']) {
+    const p = listed.find((x) => x.name === name).inputSchema.properties;
+    assert.equal(p.on.type, 'string', `${name}.on`);
+    assert.match(p.on.description, name === 'remember' ? /happens or ends/i : /""/);
+    assert.equal(p.ahead.type, 'integer', `${name}.ahead`);
+    assert.match(p.ahead.description, /passport.*90.*birthday.*2/);
+    assert.equal(p.yearly.type, 'boolean', `${name}.yearly`);
+  }
+  assert.match(turn.rec.system, /When the user states a thing that happens or ends on a day[^.]*give "on"/);
+  assert.match(turn.rec.system, /renew a passport: 90[^.]*a birthday: 2/);
+  assert.match(turn.rec.system, /"until" stays for a passing state/);
+  const saved = await turn.call('remember', { note: 'The passport expires on 14 March 2099', place: 'everyone', quote: 'My passport expires on 14 March 2099', on: '2099-03-14', ahead: 90 });
+  assert.equal(saved.result, 'saved');
+  assert.match(saved.say, /2099-03-14/, 'the answer names the day');
+  const id = saved.notes[0];
+  const note = async () => (await notesOf('_shared')).find((n) => n.id === id);
+  assert.deepEqual([(await note()).on, (await note()).ahead, (await note()).yearly], ['2099-03-14', 90, undefined]);
+  assert.equal((await note()).source, 'owner');
+  const changed = await turn.call('update_note', { id, ahead: 30, yearly: true });
+  assert.equal(changed.result, 'saved');
+  assert.deepEqual([(await note()).on, (await note()).ahead, (await note()).yearly], ['2099-03-14', 30, true]);
+  assert.equal((await note()).source, 'owner', 'a new day alone leaves who said it');
+  assert.equal((await turn.call('update_note', { id, on: '' })).result, 'saved');
+  assert.equal((await note()).on, undefined);
+  assert.match((await turn.call('remember', { note: 'Bad day', place: 'everyone', on: '2020-01-01' })).error, /past/, 'a day that has gone is refused, and nothing is saved');
+  await turn.end();
+});
+
 test('ADR 278: what the owner steered into the turn is their words too, and a quote of it is found', async (t) => {
   srv.hold();
   const chat = await newChat();

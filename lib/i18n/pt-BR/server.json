@@ -646,5 +646,7 @@
   "Claude gave no answer": "O Claude não respondeu",
   "Couldn't reach Claude": "Não foi possível acessar o Claude",
   "Claude was busy": "O Claude estava ocupado",
-  "a run": "uma execução"
+  "a run": "uma execução",
+  "Refreshing a card": "Atualizando um cartão",
+  "Refresh a card of your project": "Atualizar um cartão do seu projeto"
 }

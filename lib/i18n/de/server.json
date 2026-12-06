@@ -706,5 +706,7 @@
   "Claude gave no answer": "Claude hat nicht geantwortet",
   "Couldn't reach Claude": "Claude war nicht erreichbar",
   "Claude was busy": "Claude war ausgelastet",
-  "a run": "ein Durchlauf"
+  "a run": "ein Durchlauf",
+  "Refreshing a card": "Aktualisiert eine Karte",
+  "Refresh a card of your project": "Eine Karte deines Projekts aktualisieren"
 }

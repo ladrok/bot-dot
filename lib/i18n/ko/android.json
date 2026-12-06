@@ -669,5 +669,9 @@
   "Repeat": "반복",
   "Run": "실행",
   "Not done": "미완료",
-  "Late since {day}": "{day}부터 지연"
+  "Late since {day}": "{day}부터 지연",
+  "Updates daily": "매일 업데이트",
+  "Updates weekly": "매주 업데이트",
+  "Updates monthly": "매월 업데이트",
+  "Updates only when you refresh it": "직접 새로고침할 때만 업데이트"
 }

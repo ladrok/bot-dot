@@ -642,5 +642,7 @@
   "Claude gave no answer": "Claude tidak menjawab",
   "Couldn't reach Claude": "Claude tidak bisa dijangkau",
   "Claude was busy": "Claude sedang sibuk",
-  "a run": "sebuah proses"
+  "a run": "sebuah proses",
+  "Refreshing a card": "Memuat ulang kartu",
+  "Refresh a card of your project": "Muat ulang kartu di proyekmu"
 }

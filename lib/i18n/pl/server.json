@@ -749,5 +749,7 @@
   "Claude gave no answer": "Claude nie odpowiedział",
   "Couldn't reach Claude": "Nie udało się połączyć z Claude",
   "Claude was busy": "Claude był zajęty",
-  "a run": "przebieg"
+  "a run": "przebieg",
+  "Refreshing a card": "Odświeżam kartę",
+  "Refresh a card of your project": "Odśwież kartę twojego projektu"
 }

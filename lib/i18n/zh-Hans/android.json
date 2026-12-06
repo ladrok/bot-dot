@@ -669,5 +669,9 @@
   "Repeat": "重复",
   "Run": "运行",
   "Not done": "未完成",
-  "Late since {day}": "自 {day} 起逾期"
+  "Late since {day}": "自 {day} 起逾期",
+  "Updates daily": "每天更新",
+  "Updates weekly": "每周更新",
+  "Updates monthly": "每月更新",
+  "Updates only when you refresh it": "仅在你刷新时更新"
 }

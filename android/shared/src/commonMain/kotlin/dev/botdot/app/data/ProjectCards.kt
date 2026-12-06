@@ -41,6 +41,8 @@ data class ProjectCard(
     val queued: Int? = null,
     /** Its text drawn this many times its normal size ([ProjectCards.TEXT_SIZES], card-text-size). */
     val textSize: Double = 1.0,
+    /** How often it is read again: day, week, month or manual (`card-cadence`, #1886); null from a botdot that does not send it. */
+    val every: String? = null,
 ) {
     val name: String get() = title.ifBlank { ask }
     val asking: Boolean get() = state == "asking"
@@ -198,6 +200,18 @@ object ProjectCards {
         !k.stale -> null
         login && k.needsLogin != null -> tr("No login for {host}", "host" to k.needsLogin)
         else -> k.error ?: tr("Could not build it")
+    }
+
+    /**
+     * How often a card is read again, as text on its menu (#1886, `every`): "Updates weekly". Never a picker: the owner says
+     * it in their words when they ask for the card or change it. Null from a botdot that sends no `every`.
+     */
+    fun everyLine(k: ProjectCard): String? = when (k.every) {
+        "day" -> tr("Updates daily")
+        "week" -> tr("Updates weekly")
+        "month" -> tr("Updates monthly")
+        "manual" -> tr("Updates only when you refresh it")
+        else -> null
     }
 
     /** The building card's live line. */

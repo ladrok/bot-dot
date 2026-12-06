@@ -1968,5 +1968,9 @@
   "Add · starts {bot} on {day}": "Ekle · {bot} {day} günü başlar",
   "Late since {day}": "{day} tarihinden beri gecikti",
   "Run": "Çalışma",
-  "That card is not on the board.": "Bu kart panoda yok."
+  "That card is not on the board.": "Bu kart panoda yok.",
+  "Updates daily": "Her gün güncellenir",
+  "Updates weekly": "Her hafta güncellenir",
+  "Updates monthly": "Her ay güncellenir",
+  "Updates only when you refresh it": "Yalnızca sen yenilediğinde güncellenir"
 }

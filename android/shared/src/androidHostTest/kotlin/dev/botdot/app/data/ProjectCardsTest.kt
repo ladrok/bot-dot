@@ -211,6 +211,23 @@ class ProjectCardsTest {
         assertTrue(line[0].waiting && line[1].waiting && !line[2].waiting)
     }
 
+    @Test fun aCardCarriesHowOftenItUpdatesAndSaysItAsTextNeverAPicker() {
+        val k = CompanySetup.of("""{"id":"c1","name":"Botdot","phase":"running","cards":[
+            {"id":"a","ask":"A","state":"ready","answers":[],"every":"day"},
+            {"id":"b","ask":"B","state":"ready","answers":[],"every":"week"},
+            {"id":"c","ask":"C","state":"ready","answers":[],"every":"month"},
+            {"id":"d","ask":"D","state":"ready","answers":[],"every":"manual"},
+            {"id":"e","ask":"E","state":"ready","answers":[]},
+            {"id":"f","ask":"F","state":"ready","answers":[],"every":"hour"}]}""").cards
+        assertEquals(listOf("day", "week", "month", "manual", null, "hour"), k.map { it.every })
+        assertEquals(
+            listOf("Updates daily", "Updates weekly", "Updates monthly", "Updates only when you refresh it"),
+            k.take(4).map { ProjectCards.everyLine(it) },
+        )
+        assertNull("a botdot that sends no every: no line", ProjectCards.everyLine(k[4]))
+        assertNull("one it does not know: no line", ProjectCards.everyLine(k[5]))
+    }
+
     private val now = Instant.parse("2026-12-06T12:00:00Z")
     private fun at(hours: Int) = Instant.fromEpochMilliseconds(now.toEpochMilliseconds() - hours * 3_600_000L).toString()
     private val body = CardBody(value = "7")

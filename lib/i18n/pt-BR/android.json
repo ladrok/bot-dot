@@ -705,5 +705,9 @@
   "Repeat": "Repetir",
   "Run": "Execução",
   "Not done": "Não concluído",
-  "Late since {day}": "Em atraso desde {day}"
+  "Late since {day}": "Em atraso desde {day}",
+  "Updates daily": "Atualiza todos os dias",
+  "Updates weekly": "Atualiza toda semana",
+  "Updates monthly": "Atualiza todo mês",
+  "Updates only when you refresh it": "Atualiza só quando você pede"
 }

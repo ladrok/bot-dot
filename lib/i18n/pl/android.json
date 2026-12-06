@@ -1574,5 +1574,9 @@
   "Repeat": "Powtarzaj",
   "Run": "Przebieg",
   "Not done": "Niegotowe",
-  "Late since {day}": "Spóźnione od {day}"
+  "Late since {day}": "Spóźnione od {day}",
+  "Updates daily": "Aktualizuje się codziennie",
+  "Updates weekly": "Aktualizuje się co tydzień",
+  "Updates monthly": "Aktualizuje się co miesiąc",
+  "Updates only when you refresh it": "Aktualizuje się tylko po odświeżeniu"
 }

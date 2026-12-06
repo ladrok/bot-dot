@@ -686,5 +686,9 @@
   "Repeat": "Herhalen",
   "Run": "Uitvoering",
   "Not done": "Niet klaar",
-  "Late since {day}": "Te laat sinds {day}"
+  "Late since {day}": "Te laat sinds {day}",
+  "Updates daily": "Wordt dagelijks bijgewerkt",
+  "Updates weekly": "Wordt wekelijks bijgewerkt",
+  "Updates monthly": "Wordt maandelijks bijgewerkt",
+  "Updates only when you refresh it": "Wordt alleen bijgewerkt als je het vernieuwt"
 }

@@ -684,5 +684,7 @@
   "Claude gave no answer": "Claude yanıt vermedi",
   "Couldn't reach Claude": "Claude'a ulaşılamadı",
   "Claude was busy": "Claude meşguldü",
-  "a run": "bir çalışma"
+  "a run": "bir çalışma",
+  "Refreshing a card": "Bir kart yenileniyor",
+  "Refresh a card of your project": "Projenin bir kartını yenile"
 }

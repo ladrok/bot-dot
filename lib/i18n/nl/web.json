@@ -1968,5 +1968,9 @@
   "Add · starts {bot} on {day}": "Toevoegen · {bot} start op {day}",
   "Late since {day}": "Te laat sinds {day}",
   "Run": "Uitvoering",
-  "That card is not on the board.": "Die kaart staat niet op het bord."
+  "That card is not on the board.": "Die kaart staat niet op het bord.",
+  "Updates daily": "Wordt dagelijks bijgewerkt",
+  "Updates weekly": "Wordt wekelijks bijgewerkt",
+  "Updates monthly": "Wordt maandelijks bijgewerkt",
+  "Updates only when you refresh it": "Wordt alleen bijgewerkt als je het vernieuwt"
 }

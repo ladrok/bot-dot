@@ -2023,5 +2023,9 @@
   "Add · starts {bot} on {day}": "Aggiungi · {bot} parte il {day}",
   "Late since {day}": "In ritardo da {day}",
   "Run": "Esecuzione",
-  "That card is not on the board.": "Quella scheda non è sulla bacheca."
+  "That card is not on the board.": "Quella scheda non è sulla bacheca.",
+  "Updates daily": "Si aggiorna ogni giorno",
+  "Updates weekly": "Si aggiorna ogni settimana",
+  "Updates monthly": "Si aggiorna ogni mese",
+  "Updates only when you refresh it": "Si aggiorna solo quando la aggiorni"
 }

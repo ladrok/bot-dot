@@ -1913,5 +1913,9 @@
   "Add · starts {bot} on {day}": "추가 · {day}에 {bot} 시작",
   "Late since {day}": "{day}부터 지연",
   "Run": "실행",
-  "That card is not on the board.": "그 카드는 보드에 없어요."
+  "That card is not on the board.": "그 카드는 보드에 없어요.",
+  "Updates daily": "매일 업데이트",
+  "Updates weekly": "매주 업데이트",
+  "Updates monthly": "매월 업데이트",
+  "Updates only when you refresh it": "직접 새로고침할 때만 업데이트"
 }

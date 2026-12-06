@@ -642,5 +642,7 @@
   "Claude gave no answer": "Claude가 답하지 않았어요",
   "Couldn't reach Claude": "Claude에 연결하지 못했어요",
   "Claude was busy": "Claude가 바빴어요",
-  "a run": "실행"
+  "a run": "실행",
+  "Refreshing a card": "카드 새로고침 중",
+  "Refresh a card of your project": "프로젝트 카드 새로고침"
 }

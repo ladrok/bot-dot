@@ -345,6 +345,8 @@ private fun BoardCard(modifier: Modifier, k: ProjectCard, fresh: Boolean, size: 
                     MenuRow(Icons.Outlined.Edit, tr("Change"), p.text) { menu = false; onChange() }
                     MenuRow(Icons.Filled.Refresh, tr("Refresh"), p.text) { menu = false; if (!k.building && !k.waiting) onRefresh() }
                     MenuRow(Icons.Outlined.Delete, tr("Remove"), p.err) { menu = false; onRemove() }
+                    // How often it updates (#1886): a line of text, not a control.
+                    ProjectCards.everyLine(k)?.let { Text(it, color = p.faint, fontSize = Type.s12, modifier = Modifier.padding(horizontal = Space.s12, vertical = Space.s8)) }
                 }
             }
         }

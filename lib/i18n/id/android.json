@@ -669,5 +669,9 @@
   "Repeat": "Ulangi",
   "Run": "Proses",
   "Not done": "Belum selesai",
-  "Late since {day}": "Terlambat sejak {day}"
+  "Late since {day}": "Terlambat sejak {day}",
+  "Updates daily": "Diperbarui setiap hari",
+  "Updates weekly": "Diperbarui setiap minggu",
+  "Updates monthly": "Diperbarui setiap bulan",
+  "Updates only when you refresh it": "Hanya diperbarui saat kamu memuat ulang"
 }

@@ -1848,5 +1848,9 @@
   "Repeat": "Repetir",
   "Run": "Ejecución",
   "Not done": "Sin terminar",
-  "Late since {day}": "Atrasada desde {day}"
+  "Late since {day}": "Atrasada desde {day}",
+  "Updates daily": "Se actualiza a diario",
+  "Updates weekly": "Se actualiza cada semana",
+  "Updates monthly": "Se actualiza cada mes",
+  "Updates only when you refresh it": "Solo se actualiza cuando la actualizas"
 }

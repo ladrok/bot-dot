@@ -1557,5 +1557,9 @@
   "Repeat": "Wiederholen",
   "Run": "Durchlauf",
   "Not done": "Nicht fertig",
-  "Late since {day}": "Überfällig seit {day}"
+  "Late since {day}": "Überfällig seit {day}",
+  "Updates daily": "Wird täglich aktualisiert",
+  "Updates weekly": "Wird wöchentlich aktualisiert",
+  "Updates monthly": "Wird monatlich aktualisiert",
+  "Updates only when you refresh it": "Wird nur auf deinen Wunsch aktualisiert"
 }

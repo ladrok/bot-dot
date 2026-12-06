@@ -1913,5 +1913,9 @@
   "Add · starts {bot} on {day}": "Tambah · {bot} mulai pada {day}",
   "Late since {day}": "Terlambat sejak {day}",
   "Run": "Proses",
-  "That card is not on the board.": "Kartu itu tidak ada di papan."
+  "That card is not on the board.": "Kartu itu tidak ada di papan.",
+  "Updates daily": "Diperbarui setiap hari",
+  "Updates weekly": "Diperbarui setiap minggu",
+  "Updates monthly": "Diperbarui setiap bulan",
+  "Updates only when you refresh it": "Hanya diperbarui saat kamu memuat ulang"
 }

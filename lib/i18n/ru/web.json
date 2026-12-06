@@ -2023,5 +2023,9 @@
   "Add · starts {bot} on {day}": "Добавить · {bot} начнёт {day}",
   "Late since {day}": "Просрочено с {day}",
   "Run": "Запуск",
-  "That card is not on the board.": "Этой карточки нет на доске."
+  "That card is not on the board.": "Этой карточки нет на доске.",
+  "Updates daily": "Обновляется каждый день",
+  "Updates weekly": "Обновляется каждую неделю",
+  "Updates monthly": "Обновляется каждый месяц",
+  "Updates only when you refresh it": "Обновляется только по вашему запросу"
 }

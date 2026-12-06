@@ -646,5 +646,7 @@
   "Claude gave no answer": "Claude не ответил",
   "Couldn't reach Claude": "Не удалось связаться с Claude",
   "Claude was busy": "Claude был занят",
-  "a run": "запуск"
+  "a run": "запуск",
+  "Refreshing a card": "Обновляет карточку",
+  "Refresh a card of your project": "Обновить карточку вашего проекта"
 }

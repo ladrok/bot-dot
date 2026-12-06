@@ -188,7 +188,7 @@ function teamWaits(project, items, groups, asking = []) {
 // in one of its teams' chats and those asked in its own Chief chat (`chiefChat`, the card's `a.chatId`); a question of
 // one of those bots in its own chat (`asking`: the ids of the bots with one); and a question a member put in a team
 // chat (`g.asks`), unless a card already waits there. items: the Needs you entries; groups: the account's chats, a
-// team's with its `team`. The same rule is Spaces.projectWaits on Android.
+// team's with its `team`; and each board card of the project (`cards`) whose next question waits (#1885). The same rule is Spaces.projectWaits on Android.
 function projectWaits(project, items, groups, asking = []) {
   const own = new Set([...(project?.teams || []).flatMap((t) => t.bots || []), ...(project?.bots || [])]);
   const teams = new Set((project?.teams || []).map((t) => t.id));
@@ -204,6 +204,8 @@ function projectWaits(project, items, groups, asking = []) {
   }
   for (const id of new Set(asking || [])) if (own.has(id)) n += 1;
   for (const g of groups || []) if (chats.has(g?.id) && g.asks && typeof g.asks === 'object' && !carded.has(g.id)) n += 1;
+  // A board card whose next question waits for the owner is one wait, as its row in the project's Needs you (#1885).
+  for (const k of project?.cards || []) if (k?.state === 'asking' && Array.isArray(k.questions) && (k.answers || []).length < k.questions.length) n += 1;
   return n;
 }
 

@@ -28,11 +28,12 @@ data class ProjectOverview(val projectId: String, val at: String, val work: List
 data class NeedsYou(val questions: List<OverviewEntry>, val asks: List<Ask>, val waiting: List<Waiting>)
 
 @Serializable
-data class OverviewEntry(val id: String, val botId: String? = null, val chatId: String? = null, val groupId: String? = null, val name: String = "", val state: String = "", val text: String = "", val at: String = "", val index: Int? = null) {
+data class OverviewEntry(val id: String, val botId: String? = null, val chatId: String? = null, val groupId: String? = null, val name: String = "", val state: String = "", val text: String = "", val at: String = "", val index: Int? = null, val cardId: String? = null, val choices: List<String> = emptyList()) {
     /**
      * The message a question stands for, for the chat to go to when it opens (the same [ChatHit] a search match is): a bot's
      * question is its run, also in a team chat (with its group), the Chief's its place in the chat (`index`). An older
-     * server sends no `index`, and the chat only opens. Only a question: no other row stands for one message.
+     * server sends no `index`, and the chat only opens. Only a question: no other row stands for one message. A board
+     * card's question ([cardId], card-asks-in-needs) stands for none: the owner answers it on the row, on the card's tile.
      */
     fun jump(): ChatHit? = when {
         state != ProjectOverview.ASKS -> null
@@ -44,6 +45,7 @@ data class OverviewEntry(val id: String, val botId: String? = null, val chatId: 
 
     /** An owner-assigned to-do has no actor: it uses the same primary contact as the project field. */
     fun destination(project: Company, bots: List<Bot>?, features: Collection<String>?): String? = when {
+        cardId != null -> null
         groupId != null -> "group/$groupId"
         chatId != null -> "chief/$chatId"
         botId != null -> "bot/$botId"
@@ -77,7 +79,7 @@ object Overviews {
     }
 
     fun head(e: OverviewEntry, bots: List<Bot>?): Head = when {
-        e.chatId != null -> Head.Chief
+        e.chatId != null || e.cardId != null -> Head.Chief // a card's question is the Chief's
         e.botId == null && e.groupId == null -> Head.You
         else -> bots?.firstOrNull { it.id == e.botId }?.let { Head.Of(it) } ?: Head.Unknown
     }
@@ -119,8 +121,19 @@ object Overviews {
         val asks = needs?.asks.orEmpty()
         val team = Spaces.teamBots(listOf(c))
         val chief = asks.filter { c.chiefChat != null && it.chatId == c.chiefChat && it.bot?.id !in team }
-        val q = ProjectOverview.withoutCarded(questions, asks.mapNotNull { it.chatId }.toSet())
+        val q = ProjectOverview.withoutCarded(liveCards(questions, c.cards), asks.mapNotNull { it.chatId }.toSet())
         return if (ProjectOverview.needsYouShows(here.size + chief.size, q.size)) NeedsYou(q, chief, here) else null
+    }
+
+    /**
+     * The board cards' rows of [questions] as the project's own [cards] say they stand now (web: the card's tile): a row of
+     * a card that is answered, built or gone is dropped, and one that now asks the next question says that one, so an
+     * answer is seen at once and not at the next read of the snapshot. Rows that are no card's are as they were.
+     */
+    fun liveCards(questions: List<OverviewEntry>, cards: List<ProjectCard>): List<OverviewEntry> = questions.mapNotNull { e ->
+        val id = e.cardId ?: return@mapNotNull e
+        val q = cards.firstOrNull { it.id == id }?.takeIf { it.asking }?.next ?: return@mapNotNull null
+        e.copy(text = q.q, choices = q.choices)
     }
 
     /** A card in Needs you in a line: its title, else its line. */

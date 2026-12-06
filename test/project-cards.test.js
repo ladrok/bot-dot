@@ -509,4 +509,12 @@ test("a bot's or the Chief's card equal to one on the board is refused, never on
   const changed = store.reask('p1', first.id, { ask: 'only bugs', by: 'chief' });
   assert.equal(changed.askBy, 'chief');
   assert.equal(changed.hold, undefined);
+  // Close on a bot's held Change puts back who asked and what it read, and no go is left waiting.
+  store.building('p1', first.id);
+  store.built('p1', first.id, cards.cardOf('```card\n{"title":"Bugs","value":"3","how":"Read it."}\n```'));
+  store.reask('p1', first.id, { ask: 'and PRs', by: 'a1b2c3d4', hold: { q: 'Go?', a: 'Build it' } });
+  const back = store.cancel('p1', first.id);
+  assert.deepEqual([back.askBy, back.hold, back.reads, back.state], ['chief', undefined, 'web', 'ready']);
+  // A typed answer to the go is the owner's words, and stays one of the card's answers.
+  assert.match(cards.buildPrompts({ card: { ask: 'x', hold: { q: 'Go?', a: 'Build it' }, answers: [{ q: 'Go?', a: 'Yes, weekly only' }] }, project: 'B' }).prompt, /Go\? Yes, weekly only/);
 });

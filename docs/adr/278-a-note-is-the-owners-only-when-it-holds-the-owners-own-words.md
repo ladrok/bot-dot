@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (spec in [#1711](https://github.com/ladrok/bot-dot/issues/1711))
 - **Owning task:** [#1711](https://github.com/ladrok/bot-dot/issues/1711)
+- **Extended by:** [ADR 284](284-a-cards-build-reads-the-project-or-the-web-never-both.md): a card's build is told its ask is the owner's words only when the owner typed it
 - **Amends:** [ADR 015](015-the-server-records-who-said-a-note.md) (when a note is "the owner said"), [ADR 017](017-the-chief-files-a-note-with-a-bot-in-the-owners-turns.md) ("it is never `bot`") and [ADR 059](059-a-note-is-saved-without-an-ok.md) (what a changed note becomes)
 
 ## Context

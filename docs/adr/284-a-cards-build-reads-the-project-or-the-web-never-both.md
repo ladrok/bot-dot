@@ -31,5 +31,6 @@ A card's build without connected apps had WebSearch and WebFetch, the project's 
 
 - A web card can no longer read the project's folder: a card about the project's own work needs words that say so, or the questions call's `"own"`.
 - A card that once used the folder or a login stays the project's after a Change, through its earlier asks and notes.
+- The rule errs toward the project: a word such as "files" or a login's name in a card about the web ("Google trends" with a login "Google Calendar") makes it the project's, which loses web pages and fails saying it is two cards. Losing a page is the safe mistake; losing a login, or reading pages beside the owner's data, is not.
 - A bot that read a page and adds a card makes the owner tap once on the board; the bot is told so and says it.
 - The Chief's card add and change after the web still wait on a `chief-action` card (ADR 247); in a clean turn they are free, as before.

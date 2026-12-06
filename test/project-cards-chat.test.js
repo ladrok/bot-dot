@@ -141,6 +141,10 @@ test('a bot of the project adds a card, which asks its questions on the board', 
   assert.match(r.text, /^Added card \w+ "Open PRs of kordal\/buildr" \(waits for the owner.s answers[^)]*\) to the board/);
   const added = (await srv.api('/company')).data.company.cards.find((c) => c.ask === 'Open PRs of kordal/buildr');
   assert.equal(added.state, 'asking');
+  assert.match(r.text, /The Chief builds it/, 'a clean run: no wait for the owner (#1874)');
+  // The build slot is held by the Chief's card above: no questions means it waits in line for its build, not for the owner.
+  const asked = await waitFor(async () => { const k = await cardNow(added.id); return k.questions ? k : null; }, { what: 'its questions' });
+  assert.deepEqual(asked.questions, [], 'with no questions it is built at once');
   srv.unhold();
 });
 
@@ -174,6 +178,7 @@ test("a bot's card after its run read outside content waits on the board for the
   // The owner's go starts the build.
   const go = await srv.api(`/company/cards/${cid}/answer`, { method: 'POST', body: { text: 'Build it' } });
   assert.equal(go.status, 200, JSON.stringify(go.data));
-  await waitFor(async () => (await cardNow(cid))?.state !== 'asking', { what: 'its build to start' });
+  const answered = await cardNow(cid);
+  assert.equal(answered.answers.length, answered.questions.length, 'every question answered: it waits for its build alone');
   srv.unhold();
 });

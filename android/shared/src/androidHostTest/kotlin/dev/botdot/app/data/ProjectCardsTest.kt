@@ -106,6 +106,15 @@ class ProjectCardsTest {
         assertEquals("""{"textSize":1.5}""", r.body?.utf8())
     }
 
+    @Test fun aToneIsOneOfTheThreeBotdotSendsAndNoneIsMuted() {
+        // lib/project-cards.js TONES: the run is told "ok when the change is good", so a phone never checks for "good".
+        assertEquals("ok", ProjectCards.tone("ok"))
+        assertEquals("bad", ProjectCards.tone("bad"))
+        assertEquals("muted", ProjectCards.tone("muted"))
+        assertEquals("muted", ProjectCards.tone(null))
+        assertEquals("muted", ProjectCards.tone("good"))
+    }
+
     @Test fun theRowIsTwoToALineAndTheWideOnesTakeALineOfTheirOwn() {
         val c = CompanySetup.of(project)
         val slots = ProjectCards.slots(c.cards, open = null)

@@ -145,11 +145,13 @@ private struct TableCellView: View {
 struct StatusPill: View {
     let text: String
     let level: String?
+    /// A card's text drawn this many times its normal size (card-text-size).
+    var scale: Double = 1
 
     var body: some View {
         HStack(spacing: 6) {
             Circle().fill(Board.level(level)).frame(width: 6, height: 6)
-            Text(text).font(.caption).lineLimit(1)
+            Text(text).cardFont(.caption, scale: scale).lineLimit(1)
         }
         .foregroundStyle(Board.level(level))
         .padding(.horizontal, 12).padding(.vertical, 4)

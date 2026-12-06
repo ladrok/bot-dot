@@ -318,6 +318,27 @@ class ProjectDeskTest {
         assertEquals(2, fake.asked().count { it.path.endsWith("/cards/k1/answer") })
     }
 
+    @Test fun aCardsTextSizeIsSentAloneAndSaysWhetherBotdotTookIt() = runTest {
+        var refuse = false
+        val fake = FakeBotdot { a ->
+            if (a.method == "PUT" && a.path.endsWith("/cards/k1")) { if (refuse) 400 to """{"error":"No such size"}""" else 200 to kitchen } else 200 to "{}"
+        }
+        val (_, desk) = desk(fake, features = all + ProjectCards.TEXT_SIZE)
+        runCurrent()
+        assertTrue(desk.state.value.sizes, "card-text-size: the menu's small and large A")
+        assertTrue(desk.sizeCard("k1", 1.25))
+        assertEquals("""{"textSize":1.25}""", fake.asked().single { it.method == "PUT" }.body)
+        refuse = true
+        assertFalse(desk.sizeCard("k1", 1.5), "refused: the phone draws the card's size as botdot has it")
+        until("the refusal is said") { desk.state.value.notice == "No such size" }
+    }
+
+    @Test fun theMenusTextSizeRowIsOnlyOnABotdotThatHasIt() = runTest {
+        val (_, desk) = desk(FakeBotdot { 200 to "{}" })
+        runCurrent()
+        assertFalse(desk.state.value.sizes)
+    }
+
     @Test fun aBotTheInfoSaysIsWorkingCountsAlsoWhileNotRunning() {
         val idle = bot("""{"id":"a","name":"Ada"}""")
         val running = bot("""{"id":"b","name":"Bo","running":true}""")

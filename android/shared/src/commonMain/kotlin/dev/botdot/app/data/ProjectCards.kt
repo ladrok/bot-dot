@@ -87,6 +87,13 @@ object ProjectCards {
     const val FLOW_LIST = 5
     const val FLOW_ROWS = 6
 
+    /**
+     * The tone a card's change or note is drawn in: "ok" (green), "bad" (red) or "muted" (grey). The server sends only
+     * these three (lib/project-cards.js TONES); anything else, and none, is "muted" as on the web page, so a phone
+     * never checks for a word the server does not send.
+     */
+    fun tone(t: String?): String = if (t == "ok" || t == "bad") t else "muted"
+
     /** How many of a card's [n] lines are measured: all on an arranged board ([fit]), else the first [flow]. */
     fun shownLines(n: Int, flow: Int, fit: Boolean): Int = if (fit) n else minOf(n, flow)
 

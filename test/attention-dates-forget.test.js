@@ -40,3 +40,18 @@ test('a dated note that is removed or reworded leaves the agenda file now, with 
   assert.doesNotMatch(agenda(), /QUOKKAVISA ends tomorrow/, 'a reworded note does not leave its old words behind');
   assert.match(agenda(), /QUOKKAVISA now ends the day after/);
 });
+
+test('a date item whose note is gone while botdot was stopped leaves the agenda file at start, with no look', async () => {
+  // A forget that began before a stop is finished at the next start, and a note can leave in other ways while botdot is down:
+  // nothing tells the agenda then, so the start itself takes stock of the dates.
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'botdot-test-agenda-'));
+  fs.mkdirSync(path.join(dir, 'data'), { recursive: true });
+  const item = (kind, text) => ({ firstAt: '2026-12-05T10:00:00.000Z', kind, weight: 1, text, closedAt: null });
+  fs.writeFileSync(path.join(dir, 'data', 'agenda.json'), JSON.stringify({ items: { 'date:gone:2099-01-01': item('date', 'A date in the owner\'s notes [gone]: NARWHALPASSPORT'), 'card:k': item('card', 'A card waits: KEPTCARD') } }));
+  const s = await startServer({ dir, env: { BOT_DOT_LOOK_ON_DEMAND: '1' } });
+  try {
+    const text = fs.readFileSync(path.join(s.data, 'agenda.json'), 'utf8');
+    assert.doesNotMatch(text, /NARWHALPASSPORT/, 'the words of a note that is no more are not kept');
+    assert.match(text, /KEPTCARD/, 'what is not a date is left alone');
+  } finally { await s.stop(); fs.rmSync(dir, { recursive: true, force: true }); }
+});

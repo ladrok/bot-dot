@@ -50,6 +50,7 @@ test("a bot's remember and update_memory take a day, how far ahead and yearly, a
 
   const changed = await mem(held, { action: 'edit', id: saved.note.id, text: 'The passport expires on 15 March 2099.', on: '2099-03-15', ahead: 60 });
   assert.deepEqual([changed.result, changed.note.on, changed.note.ahead], ['saved', '2099-03-15', 60]);
+  assert.match(changed.say, /2099-03-15.*60 days ahead/, 'a change tells the model the day and how far ahead the owner will be told, as a save does');
   assert.equal((await mem(held, { action: 'edit', id: saved.note.id, text: 'The passport expires on 15 March 2099.', on: '' })).note.on, undefined);
 
   // A note is listed with its day for the owner's chats and the apps.

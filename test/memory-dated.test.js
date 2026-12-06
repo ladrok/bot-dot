@@ -220,3 +220,14 @@ test('a dated note that ends with its passing state tells the agenda once, after
   assert.deepEqual(m.dated().map((n) => n.text), ['Passport G, stays.']);
   assert.deepEqual(seen, [['Passport G, stays.']], 'told once, and what it read was already settled');
 });
+
+test('the same sentence said again with another day never changes a day the note has, nor its ahead and yearly', (t) => {
+  const { memory: m } = scratchMemory(t, at('2026-12-06'));
+  const first = m.addNote('alpha', "Anna's birthday is 12 May.", { on: '2026-05-12', ahead: 2, yearly: true }).note;
+  const again = m.addNote('alpha', "Anna's birthday is 12 May.", { on: '2027-05-12' });
+  assert.equal(again.duplicate, true);
+  assert.deepEqual([again.note.on, again.note.ahead, again.note.yearly], ['2026-05-12', 2, true], 'a yearly birthday stays yearly, with its days ahead');
+  const other = m.addNote('alpha', "Anna's birthday is 12 May.", { on: '2027-06-01', ahead: 30, yearly: false });
+  assert.deepEqual([other.note.on, other.note.ahead, other.note.yearly], ['2026-05-12', 2, true]);
+  assert.equal(m.history(first.id).length, 0, 'nothing was changed, so no version');
+});

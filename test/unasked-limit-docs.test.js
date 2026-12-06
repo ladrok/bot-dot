@@ -25,3 +25,10 @@ for (const [file, re, scoped] of places) {
     if (!scoped) assert.doesNotMatch(l, /at most three (such messages )?a day|at most three times a day/i, 'no old number');
   });
 }
+
+for (const file of ['docs/user-guide.md', 'docs/api.md', 'CONTEXT.md']) {
+  test(`${file} gives no old limit of three a day anywhere`, () => {
+    const stale = read(file).split('\n').filter((l) => /three a day|at most three (such messages )?a day|at most three times a day/i.test(l));
+    assert.deepEqual(stale, [], 'every line names the real limit or none');
+  });
+}

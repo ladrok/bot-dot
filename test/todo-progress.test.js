@@ -303,6 +303,30 @@ test('an open item that is being done is a "working" row with its note, and is n
   assert.ok(snap.work.findIndex((x) => x.id === 'a') < snap.work.findIndex((x) => x.id === 'b'), 'working before planned');
 });
 
+test("an owner's item the Chief or a bot is doing has the doer's name and place, not the owner's", () => {
+  const todo = (id, by) => ({ id, text: `Item ${id}`, done: false, at: '2026-12-05T08:00:00.000Z', doing: { by, since: '2026-12-06T09:00:00.000Z' } });
+  const c = { id: 'p1', teams: [{ id: 't1', bots: ['b1'] }], todos: [todo('c1', 'chief'), todo('b1', 'b1'), { ...todo('b2', 'b1'), bot: 'b2' }, todo('gone', 'zzz')] };
+  const snap = overview(c, { bots: [{ id: 'b1', name: 'Bookkeeper' }, { id: 'b2', name: 'Writer' }], chief: { chatId: 'ch1', name: 'Chief of Staff', messages: [] }, now: '2026-12-06T12:00:00.000Z' });
+  const row = (id) => snap.work.find((x) => x.id === id);
+  assert.equal(row('c1').chatId, 'ch1', "the Chief's chat: the apps draw the Chief's head and open its chat");
+  assert.equal(row('c1').name, 'Chief of Staff');
+  assert.equal(row('c1').botId, undefined);
+  assert.equal(row('c1').state, 'working');
+  assert.equal(row('c1').kind, 'todo');
+  assert.equal(row('b1').botId, 'b1', "a bot's own: its head and its chat");
+  assert.equal(row('b1').name, 'Bookkeeper');
+  assert.equal(row('b2').botId, 'b1', 'the one who is doing it, not the one it is for');
+  assert.equal(row('b2').name, 'Bookkeeper');
+  assert.equal(row('gone').botId, undefined, 'a bot that is gone has no head to draw');
+  assert.equal(row('gone').name, '');
+  const none = overview(c, { bots: [{ id: 'b1', name: 'Bookkeeper' }], now: '2026-12-06T12:00:00.000Z' });
+  assert.equal(none.work.find((x) => x.id === 'c1').chatId, undefined, 'a project with no Chief chat has none to open');
+  const note = require('../lib/project-board-note').boardNote({ phase: 'running', board: ['work'], todos: c.todos }, { snapshot: snap, cards: [] });
+  assert.match(note, /- Chief of Staff \(working[^\n]*\): Item c1/);
+  assert.match(note, /- Bookkeeper \(working[^\n]*\): Item b1/);
+  assert.doesNotMatch(note, /the owner \(working[^\n]*\): Item (c1|b1|b2)/);
+});
+
 test('the board note no longer says one task can show twice', () => {
   const note = require('fs').readFileSync(path.join(__dirname, '..', 'lib', 'project-board-note.js'), 'utf8');
   assert.doesNotMatch(note, /one task can show twice/);

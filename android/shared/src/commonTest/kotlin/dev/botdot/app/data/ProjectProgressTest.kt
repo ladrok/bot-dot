@@ -82,6 +82,20 @@ class ProjectProgressTest {
         assertEquals("Open q3.md", ProjectTodo.resultOpenWords(ProjectTodo.Result("file", "reports/q3.md", "q3.md")))
     }
 
+    // ---------- the overview's working row ----------
+
+    @Test fun aWorkingTodoRowIsDrawnAndOpenedAsWhoIsDoingIt() {
+        val got = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString<List<OverviewEntry>>(
+            """[{"id":"t1","kind":"todo","chatId":"ch1","name":"Chief of Staff","state":"working","text":"Send it","note":"On it","at":"2026-12-09T08:00:00.000Z"},
+                {"id":"t2","kind":"todo","botId":"b1","name":"Demo","state":"working","text":"Call","at":"2026-12-09T08:00:00.000Z"}]""")
+        val bots = listOf(Bot("b1", "Demo"))
+        assertEquals(Overviews.Head.Chief, Overviews.head(got[0], bots), "the Chief's head, not the owner's")
+        assertEquals("chief/ch1", got[0].destination(Company(id = "c"), bots, emptyList()), "a tap opens the Chief's chat")
+        assertEquals("On it", got[0].note)
+        assertEquals(Overviews.Head.Of(bots[0]), Overviews.head(got[1], bots), "a bot's own head")
+        assertEquals("bot/b1", got[1].destination(Company(id = "c"), bots, emptyList()), "and its chat")
+    }
+
     // ---------- the calendar's late copies ----------
 
     private val late = CalendarItem(kind = "todo", id = "o", day = now, due = "2026-12-02", late = true, title = "Call the bank")

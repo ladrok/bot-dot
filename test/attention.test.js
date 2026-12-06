@@ -138,7 +138,7 @@ test('bad news and delays: a job that failed or did not run today, and a job\'s 
   assert.match(found[2].text, /^Coder's job "Nightly build" has been running for 45 min; its last run took 10 min\./);
 });
 
-// ---------- without Jev: what plainly cannot wait starts a look (ADR 285, changes ADR 175) ----------
+// ---------- without Jev: what plainly cannot wait starts a look (ADR 287, changes ADR 175) ----------
 
 const failed = (n, runId, over = {}) => ({ botId: 'b1', botName: 'Prices', jobId: 'j1', jobName: 'Morning prices', status: 'error', runId, at: new Date(NOW - 600e3).toISOString(), text: 'Last run failed.', failures: n, since: '2026-10-14T06:00:00.000Z', ...over });
 const agenda = (config = () => ({ router: 'haiku' }), extra = {}) => {

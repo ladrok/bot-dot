@@ -43,6 +43,11 @@
     ['form.pc-ask', (el) => (el.dataset.pcFor ? `card:${el.dataset.pcFor}` : 'new-card')],
     ['.pc-new, .pc-picks', () => 'new-card'],
   ];
+  // The order tiles are listed in, which is the order a tile with no place yet takes its free spot (BoardCanvas.complete):
+  // that of the phones' BoardCanvas.tiles (android/shared), so a board never arranged fills in the same way on every app,
+  // the web's own team rooms and Chief after the goals. Within a kind, the page's order.
+  const RANK = ['needs', 'work', 'blockers', 'days', 'goal', 'room', 'chief', 'card', 'new-card', 'suggest', 'new-team', 'calendar', 'todo', 'files', 'replies'];
+  const rankOf = (id) => { const i = RANK.indexOf(id === 'new-card' ? id : B.kindOf(id)); return i < 0 ? RANK.length : i; };
   function tiles(home) {
     const out = new Map();
     for (const [sel, idOf] of TILES) {
@@ -53,7 +58,8 @@
         out.get(id).push(el);
       }
     }
-    return out;
+    // Array.prototype.sort is stable: the tiles of one rank stay in the page's order.
+    return new Map([...out].sort((a, b) => rankOf(a[0]) - rankOf(b[0])));
   }
 
   // Where each tile stands in the flow, in pixels from the top left of the first.
@@ -287,11 +293,19 @@
     saving = setTimeout(() => save(c, shown.layout), 400);
   }
 
-  // The layout kept on the project at once (the page draws it as it is), then sent; botdot's answer is drawn.
+  // The layout kept on the project at once (the page draws it as it is), then sent; botdot's answer is drawn. The project is
+  // the one the page holds now: the feed may have changed it since the drag began (#1884). A save botdot refuses puts it back
+  // as it was and reads botdot's board again, so the refused arrangement does not stay on screen.
   async function save(c, layout) {
     clearTimeout(saving);
-    Company.put({ ...c, layout });
-    try { Company.changed({ company: await api(Company.at('/company/layout'), { method: 'PUT', body: { layout } }) }); } catch (e) { toast(e.message, true); Company.redraw(); }
+    const before = state.company?.id === c.id ? state.company : c;
+    Company.put({ ...before, layout });
+    try { Company.changed({ company: await api(Company.at('/company/layout'), { method: 'PUT', body: { layout } }) }); } catch (e) {
+      toast(e.message, true);
+      Company.put(before);
+      await Company.load();
+      Company.redraw();
+    }
   }
 
   // While a tile is dragged the home is not drawn again: that would drop it.
@@ -307,5 +321,5 @@
     return groups.size ? B.complete(B.measured(rects(groups, home), home.clientWidth), [...groups.keys()]) : null;
   }
 
-  window.BoardView = { apply, busy, seen, sig: () => [on()] };
+  window.BoardView = { apply, busy, seen, save, tiles, sig: () => [on()] };
 })();

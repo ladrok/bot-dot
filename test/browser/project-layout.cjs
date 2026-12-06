@@ -101,6 +101,18 @@ const clear = (l) => { for (const a of Object.keys(l)) for (const b of Object.ke
     await waitFor(async () => (await layout())['new-card'][0] > moved, { what: 'moved again' });
     clear(await layout());
 
+    // A save botdot refuses (#1884) goes back to botdot's board: the tile is drawn where botdot has it, not where it was moved.
+    const held = (await layout())['new-card'];
+    await page.route('**/api/company/layout*', (r) => (r.request().method() === 'PUT' ? r.fulfill({ status: 400, json: { error: 'Refused fixture' } }) : r.continue()));
+    await page.locator('.bc-tile[data-tile="new-card"]').focus();
+    await page.keyboard.press('ArrowRight');
+    await page.getByText('Refused fixture').waitFor({ timeout: 10000 });
+    const scale = (await page.locator('.bc-wrap').boundingBox()).width / B.W;
+    const wrapLeft = (await page.locator('.bc-wrap').boundingBox()).x;
+    await waitFor(async () => Math.abs((await box(page, 'new-card')).x - wrapLeft - held[0] * scale) < 2, { what: 'the refused move taken back' });
+    assert.deepEqual((await layout())['new-card'], held, 'botdot kept its own');
+    await page.unroute('**/api/company/layout*');
+
     // A reload: the same places, and a click on a tile still clicks.
     await page.goto('about:blank');
     await page.goto(`${srv.base}/#company`);

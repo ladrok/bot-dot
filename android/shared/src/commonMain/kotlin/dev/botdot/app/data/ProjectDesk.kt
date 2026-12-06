@@ -225,6 +225,12 @@ class ProjectState(
     val notice: String?,
     val noticeCount: Int,
     /**
+     * How many times botdot refused a save of the arranged board ([ProjectDesk.arrange]). The canvas remembers the places of a
+     * dragged tile until the board it was drawn from changes, and a refusal changes nothing it can see: it starts again from
+     * the saved board when this count moves (#1884; web: public/board-canvas-view.js save).
+     */
+    val arrangeRefused: Int = 0,
+    /**
      * The check-in that waits (Android's CheckinCard): the 90-day one under the days line, or, on an ongoing project
      * (days off), its monthly review ([monthly]), which stands alone in the `days` tile and the flow. Null for none.
      */
@@ -266,7 +272,7 @@ class ProjectDesk(private val store: Store, private val api: Api, private val sc
         val fresh: Set<String> = emptySet(), val files: List<RecentFile> = emptyList(), val tidying: Boolean = false, val ownSaving: Boolean = false,
         /** The projects whose Chief chat is being made: a second tap meanwhile asks nothing. */
         val openingChief: Set<String> = emptySet(),
-        val notice: String? = null, val noticeCount: Int = 0,
+        val notice: String? = null, val noticeCount: Int = 0, val arrangeRefused: Int = 0,
         /** Each card's text size on its way to botdot: the last one picked, and which pick it was ([sizePicks]). */
         val sizing: Map<String, Pair<Int, Double>> = emptyMap(), val sizePicks: Int = 0,
         /** The project an ask kept over a new screen was open in ([restoreCard]): another one shown first closes it. */
@@ -430,6 +436,7 @@ class ProjectDesk(private val store: Store, private val api: Api, private val sc
             bots = bots,
             notice = x.notice,
             noticeCount = x.noticeCount,
+            arrangeRefused = x.arrangeRefused,
         )
     }
 
@@ -604,9 +611,16 @@ class ProjectDesk(private val store: Store, private val api: Api, private val sc
             local.update { it.copy(adding = false) }
         }
     }
-    /** The arranged board after a tile was moved or resized ([BoardCanvas.drag]): saved whole, so every app shows the same. */
+    /**
+     * The arranged board after a tile was moved or resized ([BoardCanvas.drag]): sent whole, and botdot merges it with the
+     * tiles this app does not draw (#1884). A refusal is said, the project read again and counted ([ProjectState.arrangeRefused]).
+     */
     @Throws(Exception::class)
-    suspend fun arrange(layout: Map<String, BoardCanvas.R>): Boolean = call { it.setLayout(BoardCanvas.raw(layout)) }
+    suspend fun arrange(layout: Map<String, BoardCanvas.R>): Boolean {
+        val went = call { it.setLayout(BoardCanvas.raw(layout)) }
+        if (!went) local.update { it.copy(arrangeRefused = it.arrangeRefused + 1) }
+        return went
+    }
 
     /**
      * A long press on a board never arranged, where the canvas is drawn (ADR 130, ADR 273): every tile it has is put on

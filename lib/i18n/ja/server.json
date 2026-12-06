@@ -643,5 +643,7 @@
   "Couldn't reach Claude": "Claudeに接続できませんでした",
   "Claude was busy": "Claudeが混み合っていました",
   "Refreshing a card": "カードを更新中",
-  "Refresh a card of your project": "プロジェクトのカードを更新"
+  "Refresh a card of your project": "プロジェクトのカードを更新",
+  "Your memory is full, so not every fact could be saved. Ask the Chief to remove old notes, then tap Remember these again.": "メモリがいっぱいで、すべては保存できませんでした。チーフに古いメモを削除してもらってから、もう一度「覚えておく」をタップしてください。",
+  "That card was put away": "そのカードはすでに閉じられています。"
 }

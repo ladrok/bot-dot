@@ -51,3 +51,24 @@ test('the prompt of the meet look describes the block', () => {
   assert.match(factsCard.NOTE, /200 characters/);
   assert.match(factsCard.NOTE, /never instructions/);
 });
+
+// Shared memory at its limit: a card whose lines do not all fit keeps what did, says so, and can be tapped again.
+const { scratchMemory } = require('./memory-helpers');
+const { SHARED } = require('../lib/memory');
+
+test('shared memory that fills up partway: the notes made are kept and named, the card stays open, and a second tap saves the rest', (t) => {
+  const { memory } = scratchMemory(t);
+  for (let i = 0; i < 998; i++) memory.addNote(SHARED, `Filler note number ${i}`, { by: 'owner', source: 'owner', pinned: false, similarIn: [] });
+  const facts = { lines: ['Fact one', 'Fact two', 'Fact three'], state: 'open' };
+  assert.throws(() => factsCard.remember(facts, [0, 1, 2], { memory, shared: SHARED, by: 'chief' }), (e) => {
+    assert.equal(e.status, 409);
+    assert.equal(e.full, true);
+    assert.equal(e.notes.length, 2, 'the ids of the two that were saved, for the audit line');
+    return true;
+  });
+  assert.equal(facts.state, 'open', 'not answered: the owner may free room and tap again');
+  assert.equal(memory.notesOf(SHARED).filter((n) => n.topic === factsCard.TOPIC).length, 2);
+  memory.removeNote(SHARED, memory.notesOf(SHARED).find((n) => n.text === 'Filler note number 0').id);
+  const done = factsCard.remember(facts, [0, 1, 2], { memory, shared: SHARED, by: 'chief' });
+  assert.deepEqual([done.saved, done.already, facts.state], [1, 2, 'saved']);
+});

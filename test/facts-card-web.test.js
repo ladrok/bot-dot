@@ -109,3 +109,13 @@ test('web: a tap the server refused says why and leaves the card to try again', 
   assert.equal(c.remember.disabled, false);
   assert.deepEqual(seen(calls), [], 'the chat is not drawn again');
 });
+
+test('web: a card another app put away (409) is drawn again as the server has it, so it is gone here too; a refusal of another kind is not', async () => {
+  calls.length = 0; toasts.length = 0;
+  page.api = async () => { throw Object.assign(new Error('That card was put away'), { status: 409 }); };
+  const c = card();
+  wire(c);
+  await c.remember.onclick();
+  assert.deepEqual(seen(toasts), [['That card was put away', true]]);
+  assert.deepEqual(seen(calls), [{ showChat: 'c1' }]);
+});

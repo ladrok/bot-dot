@@ -750,5 +750,7 @@
   "Couldn't reach Claude": "Nie udało się połączyć z Claude",
   "Claude was busy": "Claude był zajęty",
   "Refreshing a card": "Odświeżam kartę",
-  "Refresh a card of your project": "Odśwież kartę twojego projektu"
+  "Refresh a card of your project": "Odśwież kartę twojego projektu",
+  "Your memory is full, so not every fact could be saved. Ask the Chief to remove old notes, then tap Remember these again.": "Twoja pamięć jest pełna, więc nie wszystkie fakty udało się zapisać. Poproś Szefa o usunięcie starych notatek i stuknij „Zapamiętaj to” jeszcze raz.",
+  "That card was put away": "Ta karta została odłożona."
 }

@@ -373,7 +373,12 @@ class ChiefChatModel(private val app: BotDotApp, start: String) : ViewModel() {
      */
     suspend fun answerFacts(index: Int, keep: List<Int>?) {
         val c = chat ?: return
-        (app.api.value ?: throw ApiException(tr("Not connected to botdot"))).answerFacts(c.id, index, keep)
+        try {
+            (app.api.value ?: throw ApiException(tr("Not connected to botdot"))).answerFacts(c.id, index, keep)
+        } catch (e: ApiException) {
+            if (e.status == 409) refresh(whole = true) // another app put the card away: draw it as botdot has it
+            throw e
+        }
         refresh(whole = true)
     }
 

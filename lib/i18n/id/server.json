@@ -643,5 +643,7 @@
   "Couldn't reach Claude": "Claude tidak bisa dijangkau",
   "Claude was busy": "Claude sedang sibuk",
   "Refreshing a card": "Memuat ulang kartu",
-  "Refresh a card of your project": "Muat ulang kartu di proyekmu"
+  "Refresh a card of your project": "Muat ulang kartu di proyekmu",
+  "Your memory is full, so not every fact could be saved. Ask the Chief to remove old notes, then tap Remember these again.": "Ingatanmu penuh, jadi tidak semua fakta bisa disimpan. Minta Kepala Staf menghapus catatan lama, lalu ketuk “Ingat ini” lagi.",
+  "That card was put away": "Kartu itu sudah disingkirkan."
 }

@@ -63,7 +63,7 @@ test('striking two of five lines and tapping Remember these saves three shared n
   const notes = (await fromMail()).filter((n) => FACTS.includes(n.text));
   assert.deepEqual(notes.map((n) => n.text).sort(), [FACTS[0], FACTS[2], FACTS[4]].sort());
   assert.ok(notes.every((n) => n.source === 'outside' && n.topic === 'from your mail'), 'read from the mail, never what the owner said');
-  assert.deepEqual((await messageOf(c)).facts, { lines: FACTS, state: 'saved', kept: [0, 2, 4], saved: 3, already: 0 });
+  assert.deepEqual((await messageOf(c)).facts, { lines: FACTS, state: 'saved', kept: [0, 2, 4], saved: 3, already: 0, told: false });
   assert.deepEqual((await messageOf(c)).choices, ['Do 1', 'Do 2', 'Do 3', 'Not now'], 'the proposals still have their buttons');
 
   // The same tap again, or the same on another app, saves each fact once.

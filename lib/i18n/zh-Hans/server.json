@@ -643,5 +643,7 @@
   "Couldn't reach Claude": "无法连接 Claude",
   "Claude was busy": "Claude 当时繁忙",
   "Refreshing a card": "正在刷新卡片",
-  "Refresh a card of your project": "刷新你项目的一张卡片"
+  "Refresh a card of your project": "刷新你项目的一张卡片",
+  "Your memory is full, so not every fact could be saved. Ask the Chief to remove old notes, then tap Remember these again.": "你的记忆已满，所以没能保存所有内容。请让幕僚长删除旧笔记，然后再点一次“记住这些”。",
+  "That card was put away": "这张卡片已被收起。"
 }

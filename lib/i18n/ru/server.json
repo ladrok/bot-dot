@@ -647,5 +647,7 @@
   "Couldn't reach Claude": "Не удалось связаться с Claude",
   "Claude was busy": "Claude был занят",
   "Refreshing a card": "Обновляет карточку",
-  "Refresh a card of your project": "Обновить карточку вашего проекта"
+  "Refresh a card of your project": "Обновить карточку вашего проекта",
+  "Your memory is full, so not every fact could be saved. Ask the Chief to remove old notes, then tap Remember these again.": "Ваша память заполнена, поэтому сохранить удалось не все факты. Попросите Шефа удалить старые заметки и нажмите «Запомнить это» ещё раз.",
+  "That card was put away": "Эта карточка уже убрана."
 }

@@ -600,6 +600,7 @@ function wireFacts(root) {
         if (state.chatId === chatId) showChat(chatId); // the card as the server has it now: saved, or gone
       } catch (e) {
         toast(e.message, true);
+        if (e.status === 409 && state.chatId === chatId) showChat(chatId); // another app put the card away: draw it as the server has it
         $$('button', card).forEach((b) => (b.disabled = false));
         remember.disabled = boxes.every((b) => !b.checked);
       }

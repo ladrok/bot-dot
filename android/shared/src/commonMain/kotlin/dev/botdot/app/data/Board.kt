@@ -128,6 +128,14 @@ object BoardKit {
     /** How long ago a page tile's page was saved ([Pages.age]), as of now; "" for a tile without that time. */
     fun pageAge(t: Tile): String = t.at?.let { Pages.age(it) }.orEmpty()
 
+    /** What the Board's page must change for tile [id] to be on screen: the heading shown ([filter], "" for all) and the group to open when the tile is inside one; null for a tile there is not. */
+    fun reveal(d: Dashboard?, id: String, filter: String): TileReveal? {
+        val all = d?.tiles.orEmpty()
+        val t = all.firstOrNull { it.id == id } ?: return null
+        val top = if (t.parent != null) all.firstOrNull { it.id == t.parent } ?: t else t
+        return TileReveal(if (filter.isNotEmpty() && top.section != filter) "" else filter, t.parent)
+    }
+
     /** The question before a tap of a tile that asks first ([BoardTap.Ask]), and its yes. */
     fun askTitle(t: Tile, on: Boolean?): String = when (on) { true -> tr("Turn on “{title}”?", "title" to t.title); false -> tr("Turn off “{title}”?", "title" to t.title); null -> "${t.title}?" }
     fun askYes(on: Boolean?): String = when (on) { true -> tr("Turn on"); false -> tr("Turn off"); null -> "OK" }
@@ -258,6 +266,9 @@ fun tileAsksFirst(confirm: String?, tap: String, on: Boolean?): Boolean = when {
     else -> false
 }
 
+/** What [BoardKit.reveal] says: the heading to show ([filter]) and the group to open ([open], null for a loose tile). */
+data class TileReveal(val filter: String, val open: String?)
+
 /**
  * What a tap on a tile does (its `look.tap`, docs/api.md): open the page it is ([Page]), open or close a group
  * ([Group]), Needs you while it waits for the owner's OK ([Needs]), its pop-up ([Panel]), its bot's chat ([Chat]),
@@ -274,6 +285,9 @@ sealed class BoardTap {
     data class Send(val on: Boolean?) : BoardTap()
 
     companion object {
+        /** A switch or a button does its thing where it stands, on Home as on the Board's page (ADR 283); any other tile is opened on the Board's page. */
+        fun actsInPlace(t: Tile): Boolean = t.kind in listOf("switch", "button") && t.look?.tap in listOf("toggle", "act")
+
         /** A tap on [t]; [waiting]: it waits for the owner's OK; [bots]: the ids of the bots there are; [asked]: its question was answered yes. */
         fun of(t: Tile, waiting: Boolean, bots: Collection<String>, asked: Boolean = false): BoardTap {
             if (t.kind == "page") return t.page?.let { Page(it.bot, it.slug) } ?: Quiet
@@ -287,6 +301,32 @@ sealed class BoardTap {
             }
             val on = if (how == "toggle") t.look?.dot?.filled != true else null
             return if (!asked && tileAsksFirst(t.confirm, how, on)) Ask(on) else Send(on)
+        }
+    }
+}
+
+/**
+ * What a tap on a tile of Home does (ADR 283): a tile that waits for the owner's OK opens Needs you ([Needs]); a switch or a
+ * button does its thing where it stands, the Board page's tap ([BoardTap.of]): ask first ([Ask]) or send it ([Send]); any
+ * other tile is opened on the Board's page at that tile ([OnBoard]).
+ */
+sealed class HomeTap {
+    data object Needs : HomeTap()
+    data class OnBoard(val id: String) : HomeTap()
+    data class Ask(val on: Boolean?) : HomeTap()
+    data class Send(val on: Boolean?) : HomeTap()
+    data object Quiet : HomeTap()
+
+    companion object {
+        /** A tap on [t]; [waiting]: it waits for the owner's OK; [bots]: the ids of the bots there are; [asked]: its question was answered yes. */
+        fun of(t: Tile, waiting: Boolean, bots: Collection<String>, asked: Boolean = false): HomeTap {
+            if (waiting) return Needs
+            if (!BoardTap.actsInPlace(t)) return OnBoard(t.id)
+            return when (val a = BoardTap.of(t, false, bots, asked)) {
+                is BoardTap.Ask -> Ask(a.on)
+                is BoardTap.Send -> Send(a.on)
+                else -> Quiet
+            }
         }
     }
 }

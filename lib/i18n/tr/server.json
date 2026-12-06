@@ -666,5 +666,6 @@
   "Your account is on the new version of botdot": "Hesabın botdot'un yeni sürümünde",
   "Your account is on the new version of botdot.": "Hesabın botdot'un yeni sürümünde.",
   "The move is done.": "Geçiş tamam.",
-  "The to-do holds 200 open items; tick or delete some.": "Yapılacaklar listesinde 200 açık madde var; birkaçını işaretle ya da sil."
+  "The to-do holds 200 open items; tick or delete some.": "Yapılacaklar listesinde 200 açık madde var; birkaçını işaretle ya da sil.",
+  "The build took too long.": "Kartın oluşturulması çok uzun sürdü."
 }

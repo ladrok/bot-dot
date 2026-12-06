@@ -94,6 +94,9 @@ class BotDotApp : Application(), SingletonImageLoader.Factory {
     /** Words to start a new Chief chat with, taken once by the chat that opens (the Company's "Change direction"). */
     var chiefWords: String? = null
 
+    /** The tile Home asked the Board's page to show: that page scrolls to it once and clears this (ADR 283). */
+    var boardTile: String? by androidx.compose.runtime.mutableStateOf(null)
+
     /** True while Bitwarden unlocks. It runs here, not in a screen, so you can keep using the app meanwhile. */
     val bwUnlocking = MutableStateFlow(false)
     /** Why the last unlock didn't work, shown on the Bitwarden card until the next try. */

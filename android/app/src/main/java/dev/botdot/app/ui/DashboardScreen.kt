@@ -103,7 +103,6 @@ import dev.botdot.app.data.trn
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -131,10 +130,9 @@ fun DashboardScreen(app: BotDotApp, onBot: (String) -> Unit, onNeeds: () -> Unit
     var asking by remember { mutableStateOf<Tile?>(null) } // the tile whose change is being asked for (#430)
     val server by store.version.value.collectAsState()
     val chiefName by store.chiefName.collectAsState()
-    val flash = remember { mutableStateMapOf<String, String>() } // "Asked Home Keeper" and the like, for a moment after a tap
     val open = remember { mutableStateMapOf<String, Boolean>() } // the groups you opened
-    val popped = remember { mutableStateMapOf<String, Boolean>() } // a tap that just worked: the card pops once, no words
     var panel by remember { mutableStateOf<Pair<String, String?>?>(null) } // a tile's pop-up: its id, and the one block it shows (a colour swatch's wheel) or null for its whole panel
+    val taps = rememberTileTaps(app, ::tell) // what a tap on a switch or a button does, as on Home
     val haptic = LocalHapticFeedback.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(1000); now = System.currentTimeMillis() } }
@@ -150,13 +148,9 @@ fun DashboardScreen(app: BotDotApp, onBot: (String) -> Unit, onNeeds: () -> Unit
     fun refreshAll() { if (!refreshing) scope.launch { refreshing = true; load(all = true); delay(300); refreshing = false } }
     val owner = LocalLifecycleOwner.current
     LaunchedEffect(api) { owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { while (true) { load(); delay(15_000) } } }
-    fun replace(t: Tile) { store.dashboard.update { d -> d.copy(tiles = d.tiles.map { if (it.id == t.id) t else it }) } }
-    fun blink(t: Tile, text: String) = scope.launch { flash[t.id] = text; delay(2500); if (flash[t.id] == text) flash.remove(t.id) } // a later word stays its own time
-    fun pop(t: Tile) = scope.launch { popped[t.id] = true; delay(180); popped.remove(t.id) }
     // What a tap does comes with the tile (look.tap): its pop-up, switch it, run it, read it again, or its bot's chat.
-    var sure by remember { mutableStateOf<Pair<Tile, Boolean?>?>(null) } // a tile that asks first (its confirm), and the state the tap would set
     fun tap(t: Tile, waiting: Boolean, asked: Boolean = false) {
-        val on = when (val a = BoardTap.of(t, waiting, bots.map { it.id }, asked)) {
+        when (val a = BoardTap.of(t, waiting, bots.map { it.id }, asked)) {
             // A page on the Board (#451) opens in the viewer.
             is BoardTap.Page -> { t.page?.let { pg -> DocViewer.open = DocViewer.page(pg.bot, dev.botdot.app.data.PageRef(pg.slug, t.title), if (pg.bot == dev.botdot.app.data.Pages.CHIEF) chiefName else bots.firstOrNull { it.id == pg.bot }?.name.orEmpty()) }; return }
             BoardTap.Group -> { if (open[t.id] == true) open.remove(t.id) else open[t.id] = true; return }
@@ -164,28 +158,11 @@ fun DashboardScreen(app: BotDotApp, onBot: (String) -> Unit, onNeeds: () -> Unit
             BoardTap.Panel -> { panel = t.id to null; return }
             is BoardTap.Chat -> { onBot(a.bot); return }
             BoardTap.Quiet -> return
-            is BoardTap.Ask -> { sure = t to a.on; return }
-            is BoardTap.Send -> a.on
-        }
-        val how = t.look?.tap
-        if (on != null) replace(t.copy(value = JsonPrimitive(on), look = t.look?.let { l -> l.copy(dot = l.dot?.copy(filled = on)) })) // at once; the read after it says whether it took
-        val asked = bots.firstOrNull { it.id == t.bot }?.name
-        if (t.asks) blink(t, tileAsked(asked, queued = false))
-        scope.launch {
-            runCatching { api!!.tapTile(t.id, on) }
-                // Its bot was busy: the tile says so in place of "Asked …".
-                .onSuccess { a -> a.tile?.let { replace(it) }; if (a.queued) blink(t, tileAsked(asked, queued = true)); if (how == "act" && !t.asks) pop(t) }
-                .onError { tell(it.message ?: tr("That didn't work")); load(quiet = true) }
+            is BoardTap.Ask -> taps.sure = t to a.on
+            is BoardTap.Send -> taps.send(t, a.on, bots)
         }
     }
-    sure?.let { (t, on) ->
-        AlertDialog(
-            onDismissRequest = { sure = null },
-            title = { Text(BoardKit.askTitle(t, on)) },
-            confirmButton = { TextButton(onClick = { sure = null; tap(t, waiting = false, asked = true) }) { Text(BoardKit.askYes(on), color = if (on == false) p.err else p.text) } },
-            dismissButton = { TextButton(onClick = { sure = null }) { Text(tr("Cancel"), color = p.text) } },
-        )
-    }
+    taps.Question { t -> tap(t, waiting = false, asked = true) }
     // One of a tile's controls: a switch, button, slider, the colour wheel or a choice. While the wheel is still
     // being dragged (done: false) the page isn't updated, so the mark stays under your finger.
     fun controlsFor(t: Tile): TileControls {
@@ -194,7 +171,7 @@ fun DashboardScreen(app: BotDotApp, onBot: (String) -> Unit, onNeeds: () -> Unit
             act = { key, value, done ->
                 scope.launch {
                     runCatching { api!!.actTile(t.id, key, value) }
-                        .onSuccess { a -> if (done) a.tile?.let { replace(it) }; if (a.queued) blink(t, tileAsked(b?.name, queued = true)) }
+                        .onSuccess { a -> if (done) a.tile?.let { taps.replace(it) }; if (a.queued) taps.blink(t, tileAsked(b?.name, queued = true)) }
                         .onError { tell(it.message ?: tr("That didn't work")); load(quiet = true) }
                 }
             },
@@ -275,7 +252,7 @@ fun DashboardScreen(app: BotDotApp, onBot: (String) -> Unit, onNeeds: () -> Unit
                             sending = true
                             scope.launch {
                                 runCatching { api!!.askTileChange(t.id, text.trim()) }
-                                    .onSuccess { asking = null; blink(t, TileAsk.sent(chiefName)) }
+                                    .onSuccess { asking = null; taps.blink(t, TileAsk.sent(chiefName)) }
                                     .onError { sending = false; tell(it.message ?: tr("Couldn't send")) }
                             }
                         },
@@ -323,6 +300,21 @@ fun DashboardScreen(app: BotDotApp, onBot: (String) -> Unit, onNeeds: () -> Unit
             val fresh = layoutOf()
             if (dragged == null && rows.toList() != fresh) { rows.clear(); rows.addAll(fresh) }
             val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+            // Home asked for a tile (ADR 283): its heading shown and its group opened (each a change the grid is drawn again for),
+            // then it scrolls into view, once.
+            val want = app.boardTile
+            LaunchedEffect(want, d, filter, rows.size) {
+                if (want == null || d == null) return@LaunchedEffect
+                val r = BoardKit.reveal(d, want, filter)
+                if (r == null) { app.boardTile = null; return@LaunchedEffect }
+                if (r.filter != filter) { filter = r.filter; return@LaunchedEffect }
+                val group = r.open
+                if (group != null && open[group] != true) { open[group] = true; return@LaunchedEffect }
+                val at = rows.indexOf(want)
+                if (at < 0) return@LaunchedEffect
+                gridState.scrollToItem((if (d.tiles.isEmpty()) 1 else 0) + (if (BoardKit.headings(d).size > 1) 1 else 0) + at)
+                app.boardTile = null
+            }
             val reorder = sh.calvin.reorderable.rememberReorderableLazyGridState(gridState) { from, to ->
                 // A group stays out of groups (BoardKit.moved).
                 val next = BoardKit.moved(rows.toList(), from.key as? String ?: return@rememberReorderableLazyGridState, to.key as? String ?: return@rememberReorderableLazyGridState, d?.tiles.orEmpty())
@@ -383,14 +375,14 @@ fun DashboardScreen(app: BotDotApp, onBot: (String) -> Unit, onNeeds: () -> Unit
                             k.startsWith("out:") -> Spacer(Modifier.fillMaxWidth().size(1.dp).background(p.line))
                             else -> tilesById[k]?.let { t ->
                                 val inGroup = t.parent != null
-                                val bump by animateFloatAsState(if (popped[t.id] == true) 1.05f else 1f, tween(180), label = "pop")
+                                val bump by animateFloatAsState(if (taps.popped[t.id] == true) 1.05f else 1f, tween(180), label = "pop")
                                 val handle = Modifier.longPressDraggableHandle(
                                     onDragStarted = { dragged = t.id; held = t.id; moved = false; haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
                                     onDragStopped = { dropped(t) },
                                 ).clickable { if (held == t.id) held = null else tap(t, t.id in waiting) }
                                 Box(Modifier.graphicsLayer { val s = if (lifted) 1.04f else bump; scaleX = s; scaleY = s }) {
-                                    if (ctl(k)) ControlRow(t, t.id in waiting, flash[t.id], handle, firstRow, lastRow)
-                                    else TileCard(t, colorOf(t), t.id in waiting, flash[t.id], controlsFor(t), handle, now,
+                                    if (ctl(k)) ControlRow(t, t.id in waiting, taps.flash[t.id], handle, firstRow, lastRow)
+                                    else TileCard(t, colorOf(t), t.id in waiting, taps.flash[t.id], controlsFor(t), handle, now,
                                         inside = d?.tiles.orEmpty().filter { it.parent == t.id }.map { it to colorOf(it) },
                                         open = inGroup || open[t.id] == true,
                                         where = BoardKit.where(t, cols),

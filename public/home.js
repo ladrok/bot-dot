@@ -16,16 +16,33 @@ const HOME_TAB_KEY = 'botdot.home.tab';
 const keptHomeTab = () => { try { const id = localStorage.getItem(HOME_TAB_KEY); return HOME_TABS.some((t) => t.id === id) ? id : null; } catch { return null; } };
 state.homeTab = keptHomeTab() || HOME_TABS[0].id;
 
+// A tile on Home: a switch or a button does its thing where it stands, with the Board page's call, optimistic value and
+// waiting line (board.js, tapTile); any other tile opens the Board's page at that tile (showBoardTile). Every tile is a
+// button for the keyboard, and a switch says whether it is on.
+const homeTileWaits = (t) => (state.dash?.pending || []).some((p) => p.id === t.id);
+function tapHomeTile(id) {
+  const t = (state.dash?.tiles || []).find((x) => x.id === id);
+  if (!t) return;
+  // A tile that waits for the owner's OK is answered among the cards under Today, as the Board's page sends it to Needs you.
+  if (homeTileWaits(t)) { pickHomeTab('needs'); return openHome(true); }
+  if (tapsInPlace(t)) tapTile(t);
+  else showBoardTile(t);
+}
+
 // The bot that keeps a tile: the one it names, or the one whose tiles a group holds; a tile with neither is the Chief's.
 const tileKeeper = (t) => botById(t.bot || groupBot(t)) || null;
 // One tile: its keeper's head and its title over its value, and under it the button that opens the keeper's chat.
 function homeTileHTML(t) {
   const keeper = tileKeeper(t);
   const name = keeper ? keeper.name : chiefTitle();
+  const waiting = homeTileWaits(t);
+  const note = tileNote(t, waiting);
+  const pressed = t.look?.tap === 'toggle' && tapsInPlace(t) ? ` aria-pressed="${t.look.dot?.filled === true}"` : '';
   return `<div class="home-tile">
-      <div class="home-card">
+      <div class="home-card${waiting ? ' waiting' : ''}${popped.has(t.id) ? ' pop' : ''}" role="button" tabindex="0" data-home-tile="${esc(t.id)}"${pressed}>
         <div class="what">${keeper ? botFigure(keeper.color, keeper.state, '', keeper.outfit, keeper.id) : chiefFigure()}<span>${esc(t.title)}</span></div>
         ${stripKpi(t, '')}
+        ${note ? `<div class="tile-sub">${esc(note)}</div>` : ''}
       </div>
       <button type="button" class="open-btn" data-open-keeper="${keeper ? esc(keeper.id) : ''}"><span>${esc(tr('Open {name}', { name }))}</span>${HOME_ARROW}</button>
     </div>`;
@@ -112,9 +129,18 @@ function renderHome() {
       const edit = e.target.closest('[data-home-edit]');
       if (edit) return homePickOpen() ? closeHomePick() : openHomePick(edit.closest('.home-head'));
       const tab = e.target.closest('[data-home-tab]');
-      if (tab) pickHomeTab(tab.dataset.homeTab);
+      if (tab) return pickHomeTab(tab.dataset.homeTab);
+      const tile = e.target.closest('[data-home-tile]');
+      if (tile) tapHomeTile(tile.dataset.homeTile);
     });
     root.addEventListener('keydown', homeTabKey);
+    // A tile is a button: Enter or Space on it taps it.
+    root.addEventListener('keydown', (e) => {
+      const tile = e.target.closest?.('[data-home-tile]');
+      if (!tile || e.target !== tile || (e.key !== 'Enter' && e.key !== ' ')) return;
+      e.preventDefault();
+      tile.click();
+    });
   }
   drawHTML($('#home-board', root), homeBoardHTML());
   fadeNotes($('#home-board', root));

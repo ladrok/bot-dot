@@ -3,7 +3,7 @@
 //   - Open items by their due day, the earliest first, those without one after them in the order they were added.
 //   - A due day is today, tomorrow, late (before today) or later.
 //   - A row's one chip (#1887): its due day, late in words, repeating items too; "Working" or "Sent" only when its bot was
-//     started from this item today; and who added, edited and ticked it. With `todo-progress` (#1890, ADR 285) "Working" is
+//     started from this item today; and who added, edited and ticked it. With `todo-progress` (#1890, ADR 286) "Working" is
 //     what a bot or the Chief recorded on the item (`doing`), its note is a line under it and its result a tap target.
 //   - An item ticked a moment ago stays in the open filters while its "Done · Undo" line stands (#1882: `keep`).
 // And what editing an item sends (#1882): only the fields that differ, never `by` (the server takes it from who is
@@ -48,7 +48,7 @@ const startedToday = (t, now) => !t.done && t.by === 'you' && !!t.bot && t.start
 // too: it keeps no late state), or null for an item with no day. A repeat is not a chip, it is the mark `repeats` says,
 // so a repeating item shows its day and its lateness like any other. `running`: whether its bot runs.
 function chip(t, { now = today(), running = false, progress = false } = {}) {
-  // With todo-progress (ADR 285): "Working" is what a bot or the Chief recorded (`doing`), never that the bot runs something;
+  // With todo-progress (ADR 286): "Working" is what a bot or the Chief recorded (`doing`), never that the bot runs something;
   // started from the item today and not said to be on it, it was sent.
   if (progress) {
     if (!t.done && t.doing) return 'working';
@@ -58,7 +58,7 @@ function chip(t, { now = today(), running = false, progress = false } = {}) {
   return !t.done && dueKind(t.due, now) === 'late' ? 'late' : 'due';
 }
 const repeats = (t) => !!t.repeat;
-// ---------- progress (#1890, ADR 285): the note and the result a bot or the Chief wrote, drawn inert ----------
+// ---------- progress (#1890, ADR 286): the note and the result a bot or the Chief wrote, drawn inert ----------
 // The server announces it as `todo-progress`; older servers send neither.
 const PROGRESS = 'todo-progress';
 // The item's one line of where it stands: plain text, '' for none. The page escapes it when it draws it.

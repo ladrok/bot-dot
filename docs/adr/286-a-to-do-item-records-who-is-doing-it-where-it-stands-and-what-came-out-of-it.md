@@ -1,4 +1,4 @@
-# ADR-285: A to-do item records who is doing it, where it stands and what came out of it
+# ADR-286: A to-do item records who is doing it, where it stands and what came out of it
 
 - **Status:** Accepted (2026-12-06, the owner's "build as the ticket recommends", #1890)
 - **Changes:** ADR 115: an item had no progress, only open or done

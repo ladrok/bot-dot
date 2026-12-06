@@ -3350,7 +3350,7 @@ button.ct-team:hover, button.ct-team.here { background: var(--sunk); color: var(
 .cf-row-body { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
 .cf-row-body .cf-row-text { flex: none; max-width: 100%; }
 .cf-by { font-size: var(--fs-12); color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
-/* A bot's note under an item's text (ADR 285): plain text, as long as the row, then cut; and what came out of it, a small tap target. */
+/* A bot's note under an item's text (ADR 286): plain text, as long as the row, then cut; and what came out of it, a small tap target. */
 .cf-note { font-size: var(--fs-12); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 button.cf-result { display: inline-flex; align-items: center; gap: var(--sp-4); max-width: 100%; margin-top: var(--sp-4); padding: var(--sp-4) var(--sp-8); border: 0; border-radius: var(--r-pill); background: var(--sunk); color: var(--muted); font: inherit; font-size: var(--fs-12); cursor: pointer; }
 button.cf-result:hover { color: var(--text); }
@@ -4014,7 +4014,7 @@ dialog.co-delete .modal-foot { border-top: 0; }
 .po-meta span, .po-stamp, .po-empty { color: var(--muted); font-size: var(--fs-12); }
 /* A reply's Markdown as in a chat, in at most four lines (mdPreview). */
 .po-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; overflow-wrap: anywhere; }
-.po-note { display: block; margin-top: var(--sp-4); font-size: var(--fs-12); color: var(--muted); } /* a to-do's note on its working row (ADR 285), plain text */
+.po-note { display: block; margin-top: var(--sp-4); font-size: var(--fs-12); color: var(--muted); } /* a to-do's note on its working row (ADR 286), plain text */
 div.po-row { cursor: pointer; }
 .po-who { display: grid; grid-template-columns: 28px minmax(0, 1fr); column-gap: var(--sp-12); align-items: start; }
 .po-who > .avatar, .po-who > .cf-you { grid-row: span 2; width: 28px; height: 28px; margin: 0; }

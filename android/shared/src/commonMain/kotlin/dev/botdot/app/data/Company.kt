@@ -185,20 +185,20 @@ data class Todo(
     val textBy: String? = null,
     /** Who ticked it, kept while it is done (#1887): "you", "chief" or a bot's id. */
     val doneBy: String? = null,
-    /** Who works on it and since when (ADR 285; open items only): "Working" on its row is this, never that its bot runs something. */
+    /** Who works on it and since when (ADR 286; open items only): "Working" on its row is this, never that its bot runs something. */
     val doing: TodoDoing? = null,
-    /** Where it stands, one plain line of at most 140 characters, and who wrote it (ADR 285). Drawn as text, never as markup. */
+    /** Where it stands, one plain line of at most 140 characters, and who wrote it (ADR 286). Drawn as text, never as markup. */
     val note: String? = null,
     val noteBy: String? = null,
-    /** What came out of it (ADR 285): a file of the project's folder, a card of its board or a run. */
+    /** What came out of it (ADR 286): a file of the project's folder, a card of its board or a run. */
     val result: TodoResult? = null,
 )
 
-/** Who works on a to-do item ("chief" or a bot's id) and since when (an ISO time), as a bot or the Chief recorded it (ADR 285). */
+/** Who works on a to-do item ("chief" or a bot's id) and since when (an ISO time), as a bot or the Chief recorded it (ADR 286). */
 @Serializable
 data class TodoDoing(val by: String = "", val since: String = "")
 
-/** What came out of a to-do item (ADR 285): [kind] `file` (its [ref] a path from the project's folder), `card` (a card's id) or `run` (a run's id). */
+/** What came out of a to-do item (ADR 286): [kind] `file` (its [ref] a path from the project's folder), `card` (a card's id) or `run` (a run's id). */
 @Serializable
 data class TodoResult(val kind: String = "", val ref: String = "")
 

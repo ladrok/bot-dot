@@ -51,7 +51,7 @@ async function run(name, viewport, extra, browser) {
     assert.match(await mark.getAttribute('aria-label'), /^Repeats /, `${name}: the repeat is named`);
     assert.equal(await row('Order paper').locator('.cf-rep').count(), 0, `${name}: no mark on an item that does not repeat`);
 
-    // ---- Working only for what the bot recorded it is doing (ADR 285), Sent for what was sent ----
+    // ---- Working only for what the bot recorded it is doing (ADR 286), Sent for what was sent ----
     assert.equal(await chipOf('Call Mia'), 'Working', `${name}: the bot said it is doing it`);
     assert.notEqual(await chipOf('Plan the launch'), 'Working', `${name}: the bot runs, but not for this item: its day`);
     assert.equal(await chipOf('Plan the launch'), 'Today');

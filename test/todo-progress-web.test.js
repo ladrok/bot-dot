@@ -1,4 +1,4 @@
-// What the web page draws of a to-do's progress and of a late to-do on the calendar (#1890, ADR 285, ADR 116): the rules of
+// What the web page draws of a to-do's progress and of a late to-do on the calendar (#1890, ADR 286, ADR 116): the rules of
 // public/company-todo.js and public/company-calendar.js. Android's ProjectTodo and ProjectCalendar (android/shared) have the
 // same (ProjectProgressTest, CalendarDeskTest).
 const test = require('node:test');

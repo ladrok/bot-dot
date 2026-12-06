@@ -25,7 +25,7 @@ import kotlinx.datetime.toLocalDateTime
  */
 object ProjectTodo {
     const val FEATURE = "project-todos"
-    /** A server with it records progress on an item (ADR 285): `doing`, a note and a result. */
+    /** A server with it records progress on an item (ADR 286): `doing`, a note and a result. */
     const val PROGRESS = "todo-progress"
     val FILTERS = listOf("all", "you", "bots", "done")
     /** The Done filter shows this many. */
@@ -204,7 +204,7 @@ object ProjectTodo {
         !t.done && t.by == "you" && !t.bot.isNullOrEmpty() && t.started == now && (t.due.isNullOrEmpty() || t.due == now)
 
     /**
-     * With [progress] (a server with `todo-progress`, ADR 285) "Working" is what a bot or the Chief recorded on the item
+     * With [progress] (a server with `todo-progress`, ADR 286) "Working" is what a bot or the Chief recorded on the item
      * (`doing`), never that its bot runs something; started from the item today and not said to be on it, it was sent.
      */
     fun chip(t: Todo, bot: Bot?, now: String = today(), progress: Boolean = false): Chip? = when {
@@ -226,7 +226,7 @@ object ProjectTodo {
 
     fun repeats(t: Todo): Boolean = t.repeat != null
 
-    // ---------- progress (#1890, ADR 285) ----------
+    // ---------- progress (#1890, ADR 286) ----------
 
     /** The item's one line of where it stands: plain text, "" for none. */
     fun note(t: Todo): String = t.note?.trim().orEmpty()
@@ -358,7 +358,7 @@ object ProjectTodo {
     class Row(
         val todo: Todo, val bot: Bot?, val chip: Chip?, val hold: Hold = Hold.NONE,
         val repeats: Boolean = false, val forWords: String = "", val deleteWords: String = "", val by: String? = null,
-        /** The item's note (ADR 285): plain text, "" for none; and its result, a tap target. Both only from a server with [PROGRESS]. */
+        /** The item's note (ADR 286): plain text, "" for none; and its result, a tap target. Both only from a server with [PROGRESS]. */
         val note: String = "", val result: Result? = null,
     )
 

@@ -7,7 +7,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * A to-do's progress (#1890, ADR 285) and a late to-do on the calendar (ADR 116), for both phones: "Working" is what a bot or the
+ * A to-do's progress (#1890, ADR 286) and a late to-do on the calendar (ADR 116), for both phones: "Working" is what a bot or the
  * Chief recorded (`doing`), a note stands under the text, a result is a tap target, a late copy leads the tile's next list, and a
  * swipe on a row is offered by one rule. The web page has the same rules (public/company-todo.js, company-calendar.js,
  * test/todo-progress-web.test.js). A Wednesday is 2026-12-09.

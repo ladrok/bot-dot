@@ -34,7 +34,7 @@ test("the Chief in the project's own chat is told the board's tiles and what eac
   const said = turn.stdin;
   assert.match(said, /The project's board, as the owner sees it now\. Tiles on it: .*Needs you, Current work, Blockers, Latest replies/);
   assert.match(said, /Each tile is on the board once/);
-  // Current work: both open to-dos as two rows of one tile; the bot was started on each, which records it as doing them (ADR 285).
+  // Current work: both open to-dos as two rows of one tile; the bot was started on each, which records it as doing them (ADR 286).
   assert.match(said, /Current work tile: [^\n]*\n(?:- [^\n]*\n)*- Planner \(working[^\n]*\): Talk through the Pro plan\n- Planner \(working[^\n]*\): Plan the upgrade to Pro\n/);
   assert.match(said, /Blockers tile: [^\n]*No failed work\./);
   assert.match(said, /Goal tiles: Waitlist \(12 of 100\)/);

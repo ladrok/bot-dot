@@ -29,7 +29,7 @@ data class NeedsYou(val questions: List<OverviewEntry>, val asks: List<Ask>, val
 
 @Serializable
 data class OverviewEntry(val id: String, val botId: String? = null, val chatId: String? = null, val groupId: String? = null, val name: String = "", val state: String = "", val text: String = "", val at: String = "", val index: Int? = null, val cardId: String? = null, val choices: List<String> = emptyList(),
-    /** A to-do someone is doing (ADR 285): `kind` is "todo" (its [id] is the item's, not a run's) and [note] its one line, plain text. */
+    /** A to-do someone is doing (ADR 286): `kind` is "todo" (its [id] is the item's, not a run's) and [note] its one line, plain text. */
     val kind: String? = null, val note: String? = null) {
     /**
      * The message a question stands for, for the chat to go to when it opens (the same [ChatHit] a search match is): a bot's

@@ -211,7 +211,7 @@ private fun TodoRow(ui: CompanyUi, desk: ProjectDesk, r: ProjectTodo.Row, full: 
                 modifier = Modifier.then(if (canEdit) Modifier.combinedClickable(onLongClickLabel = tr("Edit"), onLongClick = { editing = true }, onClick = {}) else Modifier))
             // Who added, edited or ticked it, when that was not the owner (#1887).
             r.by?.let { Text(it, color = p.faint, fontSize = Type.s12, lineHeight = Type.line16, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            // What the bot or the Chief recorded (ADR 285): its note, plain text, and what came out of it as a tap target.
+            // What the bot or the Chief recorded (ADR 286): its note, plain text, and what came out of it as a tap target.
             if (r.note.isNotEmpty()) Text(r.note, color = p.muted, fontSize = Type.s12, lineHeight = Type.line16, maxLines = 2, overflow = TextOverflow.Ellipsis)
             r.result?.let { res -> TodoResult(ui, c, t, res, ways) }
         }
@@ -267,7 +267,7 @@ private fun SwipeRow(swipes: ProjectTodo.Swipes, done: Boolean, deleteWords: Str
         }) { content() }
 }
 
-/** What came out of an item (ADR 285): a file opens in Files over the project's folder, a run in its bot's chat; a card is named only. */
+/** What came out of an item (ADR 286): a file opens in Files over the project's folder, a run in its bot's chat; a card is named only. */
 @Composable
 private fun TodoResult(ui: CompanyUi, c: Company, t: Todo, res: ProjectTodo.Result, ways: CompanyWays) {
     val p = LocalPaper.current

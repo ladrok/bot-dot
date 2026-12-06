@@ -391,7 +391,7 @@
   const you = `<span class="cf-you sm">${YOU}</span>`;
   // An item's one chip (CompanyTodo.chip, #1887): that its bot works on it now, that it was sent to it today, its due day
   // (late in words, a repeating item's too), or none. A repeat is the small mark beside it, `repeatMark`.
-  // With `todo-progress` "Working" is what a bot or the Chief recorded on the item (ADR 285), and the item's note and result are drawn.
+  // With `todo-progress` "Working" is what a bot or the Chief recorded on the item (ADR 286), and the item's note and result are drawn.
   const hasProgress = () => !!state.features?.includes(CompanyTodo.PROGRESS);
   function chipParts(t) {
     const kind = CompanyTodo.chip(t, { running: !!(t.bot && botById(t.bot)?.running), progress: hasProgress() });
@@ -400,7 +400,7 @@
     if (kind === 'late') return { label: tr('Late · {day}', { day: dueLabel(t.due) }), cls: ' late' };
     return kind ? { label: dueLabel(t.due), cls: '' } : null;
   }
-  // What came out of an item (ADR 285): a small button under its text, named by the file, the card or "Run". A file opens in Files over
+  // What came out of an item (ADR 286): a small button under its text, named by the file, the card or "Run". A file opens in Files over
   // the project's folder, a card is scrolled to on the board, a run opens. The note is plain text: esc() draws it inert.
   const RESULT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z M14 3v5h5"/></svg>';
   function progressHTML(t) {
@@ -806,7 +806,7 @@
   async function sendTo(url, method, body, more = {}) {
     try { Company.changed({ company: await api(url, { method, body, ...more }) }); return true; } catch (e) { toast(e.message, true); Company.redraw(); return false; }
   }
-  // A result's tap (ADR 285): a file opens in Files over the project's folder, a card is scrolled to, a run opens.
+  // A result's tap (ADR 286): a file opens in Files over the project's folder, a card is scrolled to, a run opens.
   function openResult(id) {
     const c = state.company;
     const r = CompanyTodo.result(itemOf(id) || {}, c?.cards);

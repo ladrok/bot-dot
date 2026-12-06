@@ -1,4 +1,4 @@
-// A to-do item can carry its progress (ADR 285, amending ADR 115): `doing` ({ by, since }, open items only), a one-line
+// A to-do item can carry its progress (ADR 286, amending ADR 115): `doing` ({ by, since }, open items only), a one-line
 // `note` (at most 140 characters, `noteBy`) and a `result` ({ kind: 'file' | 'card' | 'run', ref }), written by the project's
 // bots and the Chief, read by the owner. Ticking clears `doing` and records `doneBy`; a change of bot clears `doing`; the
 // result is checked before it is kept; the owner's own calls set none of the three.

@@ -1,4 +1,4 @@
-// Optional browser check of a to-do's progress (#1890, ADR 285) and of a late to-do on the calendar: node test/browser/company-todo-progress.cjs
+// Optional browser check of a to-do's progress (#1890, ADR 286) and of a late to-do on the calendar: node test/browser/company-todo-progress.cjs
 // "Working" on a row is what the bot recorded (`doing`), a note stands under the text as plain text (markup is shown as typed), and a
 // result is a tap target: a file opens in Files, a card is scrolled to on the board, a run opens. The calendar's tile lists a late
 // to-do first, "Late since …", in the late tone; its own day keeps it as it was, and the month marks today's copy. Scratch data only.

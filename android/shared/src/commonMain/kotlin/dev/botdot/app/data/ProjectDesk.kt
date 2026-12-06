@@ -195,6 +195,10 @@ class ProjectState(
     val fresh: Set<String>,
     /** Words a card's ask was refused with: back in its field when it opens again. */
     val refused: String?,
+    /** The card whose ask is open: [ProjectCards.NEW], a card's id (its Change), or null; a phone keeps it over a new screen ([ProjectDesk.restoreCard]). */
+    val asking: String? = null,
+    /** Text sizes picked in a card's menu that botdot hasn't answered yet: drawn at once ([textSize]). */
+    private val sizing: Map<String, Double> = emptyMap(),
     /** The board's pieces not on it yet, offered under a new card's ask. */
     val pieces: List<String>,
     val teams: List<ProjectTeam>,
@@ -242,6 +246,10 @@ class ProjectState(
     val order: List<String>? get() = canvas?.let(BoardCanvas::order)
     /** How tall the arranged board's canvas is, in its units. */
     val canvasHeight: Int get() = canvas?.let(BoardCanvas::height) ?: 0
+    /** The size card [k]'s text is drawn at: the one just picked in its menu, until botdot answers; else botdot's. */
+    fun textSize(k: ProjectCard): Double = sizing[k.id] ?: k.textSize
+    /** A failed card that needs a login to one of the owner's servers the project has none for (#804): it names the server and offers Add login. */
+    fun addsLogin(k: ProjectCard): Boolean = logins && k.failed && k.needsLogin != null
 }
 
 /**
@@ -257,6 +265,10 @@ class ProjectDesk(private val store: Store, private val api: Api, private val sc
         /** The projects whose Chief chat is being made: a second tap meanwhile asks nothing. */
         val openingChief: Set<String> = emptySet(),
         val notice: String? = null, val noticeCount: Int = 0,
+        /** Each card's text size on its way to botdot: the last one picked, and which pick it was ([sizePicks]). */
+        val sizing: Map<String, Pair<Int, Double>> = emptyMap(), val sizePicks: Int = 0,
+        /** The project an ask kept over a new screen was open in ([restoreCard]): another one shown first closes it. */
+        val restoredFor: String? = null,
         /** The To-do's filter (ProjectTodo.FILTERS), and an item on its way in. */
         val todoFilter: String = "all", val adding: Boolean = false,
         /** The board's overview tiles' snapshot (overview-board), read while the page is followed. */
@@ -298,10 +310,13 @@ class ProjectDesk(private val store: Store, private val api: Api, private val sc
     private class Parts(val version: VersionInfo?, val list: List<Company>, val company: CompanyHeld?, val bots: List<Bot>?, val groups: List<Group>?)
     private class Others(val waiting: List<Waiting>, val chief: ChiefOverview?, val needs: Needs?, val lines: Map<String, String>, val name: String)
 
-    /** A card that was building and is ready now is fresh for four seconds. */
+    /** A card that was building and is ready now is fresh for four seconds. Another project closes the ask that was open. */
     private fun fresh(c: Company?) {
         if (c == null) return
-        if (cardsOf != c.id) { cardsOf = c.id; cardsBefore = c.cards; return }
+        if (cardsOf != c.id) {
+            local.update { if (cardsOf != null || (it.restoredFor != null && it.restoredFor != c.id)) it.copy(open = null, refused = null, restoredFor = null) else it.copy(restoredFor = null) }
+            cardsOf = c.id; cardsBefore = c.cards; return
+        }
         val built = ProjectCards.justBuilt(cardsBefore, c.cards)
         cardsBefore = c.cards
         if (built.isEmpty()) return
@@ -394,6 +409,8 @@ class ProjectDesk(private val store: Store, private val api: Api, private val sc
             cards = cards,
             fresh = x.fresh,
             refused = x.refused,
+            asking = x.open?.takeIf { it == ProjectCards.NEW || c?.cards.orEmpty().any { k -> k.id == it } },
+            sizing = x.sizing.mapValues { it.value.second },
             pieces = if (c != null && x.open == ProjectCards.NEW) ProjectBoard.missing(f, c) else emptyList(),
             teams = teams,
             ownBots = ownBots,
@@ -492,6 +509,13 @@ class ProjectDesk(private val store: Store, private val api: Api, private val sc
     /** The ask field's Close: nothing is sent. */
     fun closeCard() = local.update { it.copy(open = null) }
 
+    /**
+     * The ask that was open in [project], and the words refused in it, as a phone kept them over a new screen (Android's
+     * rotation); shown with another project first, it is closed.
+     */
+    fun restoreCard(project: String?, open: String?, refused: String?) =
+        local.update { it.copy(open = open?.takeIf { project != null }, refused = refused, restoredFor = project) }
+
     /** The ask field's Send: a new card, or the card's Change. Refused, the field opens again with the words. */
     @Throws(Exception::class)
     suspend fun ask(text: String) {
@@ -517,9 +541,19 @@ class ProjectDesk(private val store: Store, private val api: Api, private val sc
     @Throws(Exception::class)
     suspend fun refreshCard(card: String) { call { it.refreshCard(card) } }
 
-    /** A card's text drawn [size] times its normal size (its menu's small and large A). Whether botdot took it; refused, it said why. */
+    /**
+     * A card's text drawn [size] times its normal size (its menu's small and large A), at once ([ProjectState.textSize]).
+     * Whether botdot took it; refused, it said why and the card is drawn at botdot's size again, unless a later step is
+     * on its way: an earlier one is overtaken.
+     */
     @Throws(Exception::class)
-    suspend fun sizeCard(card: String, size: Double): Boolean = call { it.sizeCard(card, size) }
+    suspend fun sizeCard(card: String, size: Double): Boolean {
+        var mine = 0
+        local.update { mine = it.sizePicks + 1; it.copy(sizing = it.sizing + (card to (mine to size)), sizePicks = mine) }
+        try { return call { it.sizeCard(card, size) } } finally {
+            local.update { if (it.sizing[card]?.first == mine) it.copy(sizing = it.sizing - card) else it }
+        }
+    }
 
     /** The week's plan: Approve, or a change asked of the Chief in [text]. True once botdot took it. */
     @Throws(Exception::class)

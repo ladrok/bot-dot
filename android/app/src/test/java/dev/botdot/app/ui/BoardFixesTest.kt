@@ -26,10 +26,8 @@ import androidx.compose.ui.unit.dp
 import dev.botdot.app.data.BoardCanvas
 import dev.botdot.app.data.ProjectCard
 import dev.botdot.app.data.Api
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -38,7 +36,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Android's board fixes (#1872): a refused answer unlocks the question card, Tidy up says when it fails, and a long press in
+ * Android's board fixes (#1872): a refused answer unlocks the question card (Tidy up's refusal is ProjectDeskTest's), and a long press in
  * a text field is the field's, not the tile's (ADR 130).
  */
 @RunWith(RobolectricTestRunner::class)
@@ -61,18 +59,6 @@ class BoardFixesTest {
         rule.runOnUiThread { done!!(true) }
         rule.onNodeWithText("Week").performClick()
         assertEquals("an accepted answer stays locked until the card changes", listOf("Week", "Month"), sent)
-    }
-
-    @Test fun tidyUpSaysWhenItFailsAndOpensTheChatWhenItWorks() = runBlocking {
-        val said = mutableListOf<String?>()
-        var read = 0
-        assertNull(tidyAsk({ throw dev.botdot.app.data.ApiException("The Chief is busy.") }, { said += it }, { read++ }))
-        assertEquals(listOf<String?>("The Chief is busy."), said)
-        assertEquals("nothing changed: nothing read", 0, read)
-        assertNull("no chat made: nothing to open", tidyAsk({ "" }, { said += it }, { read++ }))
-        assertEquals("c1", tidyAsk({ "c1" }, { said += it }, { read++ }))
-        assertEquals(1, read)
-        assertEquals(1, said.size)
     }
 
     @Test fun fieldBoundsHoldWhatFieldsPutThere() {

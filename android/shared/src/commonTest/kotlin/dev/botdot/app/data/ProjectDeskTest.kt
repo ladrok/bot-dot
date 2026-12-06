@@ -60,8 +60,9 @@ class ProjectDeskTest {
     private val kitchen = """{"id":"p1","name":"Kitchen","phase":"running","day":12,"color":"#34c759","folder":{"name":"kitchen","path":"/home/projects/kitchen"},
         "teams":[{"id":"t1","name":"Crew","bots":["b1","b2"],"lead":"b2"}],"bots":["b3"],"cards":[{"id":"k1","ask":"Quotes","state":"ready"}]}"""
 
-    private fun TestScope.desk(fake: FakeBotdot, features: List<String> = all, c: String = kitchen): Pair<Store, ProjectDesk> {
-        val store = Store(backgroundScope, MutableStateFlow(null))
+    /** [reads]: the Store reads from [fake] too, so a project read again reaches it. */
+    private fun TestScope.desk(fake: FakeBotdot, features: List<String> = all, c: String = kitchen, reads: Boolean = false): Pair<Store, ProjectDesk> {
+        val store = Store(backgroundScope, MutableStateFlow(if (reads) fake.api else null))
         store.version.set(VersionInfo(features = features))
         store.bots.set(listOf(
             bot("""{"id":"b1","name":"Ada","description":"Plans"}"""),
@@ -503,6 +504,59 @@ class ProjectDeskTest {
         until("the project") { again.state.value.project != null }
         assertEquals("c1", again.tidy())
         assertEquals("{}", arranged.tidied())
+    }
+
+    @Test fun aFailedTidyIsSaidAndAProjectNotReadAgainStillOpensTheChat() = runTest {
+        var answer = 500 to """{"error":"The Chief is busy."}"""
+        var reads = 0
+        val fake = FakeBotdot { a ->
+            when {
+                a.method == "POST" -> answer
+                a.path == "/version" -> 200 to """{"features":[${(all + BoardCanvas.FEATURE).joinToString(",") { "\"$it\"" }}]}"""
+                a.method == "GET" && a.path.startsWith("/company") -> { reads++; 500 to """{"error":"Can't read it."}""" }
+                else -> 200 to "{}"
+            }
+        }
+        val (_, desk) = desk(fake, reads = true)
+        until("the Store's own reads are done") { fake.asked().any { it.path == "/version" } }
+        runCurrent()
+        val before = reads
+        assertEquals("", desk.tidy(), "refused: no chat to open")
+        runCurrent()
+        assertEquals("The Chief is busy.", desk.state.value.notice)
+        assertFalse(desk.state.value.tidying, "the button works again")
+        answer = 200 to """{"chatId":""}"""
+        assertEquals("", desk.tidy(), "no chat made: nothing to open")
+        assertEquals(before, reads, "nothing changed: nothing read")
+        answer = 200 to """{"chatId":"c1"}"""
+        assertEquals("c1", desk.tidy(), "the project read again fails: its chat still opens")
+        assertEquals(before + 1, reads)
+        runCurrent()
+        assertEquals(1, desk.state.value.noticeCount, "only the refusal was said")
+    }
+
+    @Test fun anArrangedBoardIsSavedWholeAndARefusalReadsTheProjectAgain() = runTest {
+        var refuse = false
+        var reads = 0
+        val fake = FakeBotdot { a ->
+            when {
+                a.method == "PUT" && a.path.endsWith("/company/layout") -> if (refuse) 400 to """{"error":"Too big"}""" else 200 to kitchen
+                a.path == "/version" -> 200 to """{"features":[${(all + BoardCanvas.FEATURE).joinToString(",") { "\"$it\"" }}]}"""
+                a.method == "GET" && a.path.startsWith("/company") -> { reads++; 200 to kitchen }
+                else -> 200 to "{}"
+            }
+        }
+        val (_, desk) = desk(fake, all + BoardCanvas.FEATURE, reads = true)
+        runCurrent()
+        val layout = mapOf("card:k1" to BoardCanvas.R(0, 0, 392, 220), "days" to BoardCanvas.R(0, 236, 1200, 140))
+        assertTrue(desk.arrange(layout))
+        assertEquals("""{"layout":{"card:k1":[0,0,392,220],"days":[0,236,1200,140]}}""", fake.asked().single { it.method == "PUT" }.body)
+        refuse = true
+        val before = reads
+        assertFalse(desk.arrange(layout))
+        until("read again after the refusal") { reads == before + 1 }
+        runCurrent()
+        assertEquals("Too big", desk.state.value.notice)
     }
 
     @Test fun twoChiefChatTapsAtOnceMakeOneChat() = twoTapsAtOnce("/company/chief-chat", """{"chatId":"c1"}""") { it.chiefChat().isNotEmpty() }

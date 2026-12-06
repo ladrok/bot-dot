@@ -463,14 +463,17 @@ class ProjectDesk(private val store: Store, private val api: Api, private val sc
 
     // ---------- the head of the page ----------
 
-    /** Tidy up (web: Company.tidyHTML): the project's Chief arranges the board, asked in its chat, whose id comes back ("" for none). */
+    /**
+     * Tidy up (web: Company.tidyHTML): the project's Chief arranges the board, asked in its chat, whose id comes back ("" for
+     * none). A refusal is said; once asked, the project is read again, and its chat opens even when that read fails.
+     */
     @Throws(Exception::class)
     suspend fun tidy(): String {
         if (!claim({ it.tidying }) { it.copy(tidying = true) }) return ""
         return try {
             val s = _state.value
             val seen = s.project?.let { c -> BoardCanvas.seen(store.version.value.value?.features.orEmpty(), c, s.cards, s.filesTile) }
-            api.tidyBoard(seen).also { if (it.isNotEmpty()) store.company.refresh() }
+            api.tidyBoard(seen).also { if (it.isNotEmpty()) runCatching { store.company.refresh() } }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

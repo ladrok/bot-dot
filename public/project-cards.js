@@ -111,7 +111,7 @@
     const now = !q ? `<div class="pc-wait"><i></i><i></i><i></i></div>`
       : `<div class="pc-q">${esc(q.q)}</div>
         <div class="pc-choices">${q.choices.map((x) => `<button type="button" class="co-chip" data-pc-pick="${esc(x)}">${esc(x)}</button>`).join('')}</div>
-        <form class="pc-other" id="pc-other"><input name="other" autocomplete="off" maxlength="120" placeholder="${tr('Other')}" aria-label="${tr('Other')}" /><button type="submit" class="pc-go" aria-label="${tr('Send')}">${ICON.go}</button></form>`;
+        <form class="pc-other" data-pc-other="${esc(c.id)}"><input name="other" autocomplete="off" maxlength="120" placeholder="${tr('Other')}" aria-label="${tr('Other')}" /><button type="submit" class="pc-go" aria-label="${tr('Send')}">${ICON.go}</button></form>`;
     return `<div class="pc-questions wide" data-pc-asking="${esc(c.id)}">
       <div class="pc-qhead">${chiefFigure('sm')}<b>${esc(c.title || c.ask)}</b>${dashes}<button type="button" class="icon-btn" data-pc-cancel="${esc(c.id)}" aria-label="${tr('Close')}">${ICON.x}</button></div>
       <div class="pc-saids">${said}</div>${now}</div>`;
@@ -183,14 +183,14 @@
     }));
     const answer = (cid, text) => send(at(cid, '/answer'), 'POST', { text });
     $$('[data-pc-pick]', root).forEach((b) => (b.onclick = () => { b.disabled = true; answer(b.closest('[data-pc-asking]').dataset.pcAsking, b.dataset.pcPick); }));
-    const other = $('#pc-other', root);
-    if (other) other.onsubmit = (e) => {
+    // Every asking card has its own Other field: each form sends its own card's answer.
+    $$('[data-pc-other]', root).forEach((f) => (f.onsubmit = (e) => {
       e.preventDefault();
-      const text = other.other.value.trim();
+      const text = f.other.value.trim();
       if (!text) return;
-      other.other.value = '';
-      answer(other.closest('[data-pc-asking]').dataset.pcAsking, text);
-    };
+      f.other.value = '';
+      answer(f.dataset.pcOther, text);
+    }));
     $$('[data-pc-cancel]', root).forEach((b) => (b.onclick = () => leave(closing, b.dataset.pcCancel, at(b.dataset.pcCancel, '/cancel'), 'POST')));
     $$('[data-pc-menu]', root).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); menu = menu === b.dataset.pcMenu ? null : b.dataset.pcMenu; Company.redraw(); }));
     $$('[data-pc-refresh]', root).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); menu = null; b.disabled = true; send(at(b.dataset.pcRefresh, '/refresh'), 'POST', {}); }));
@@ -228,7 +228,7 @@
     }
   }
 
-  // The fields the floor keeps when it is drawn again.
-  const FIELDS = ['#pc-ask input', '#pc-other input'];
-  window.ProjectCards = { html, wire, fit, FIELDS, FLOW };
+  // The fields the floor keeps when it is drawn again: the ask, and the Other field of each card that asks, by its id.
+  const fields = () => ['#pc-ask input', ...(shown?.cards || []).filter((k) => k.state === 'asking').map((k) => `[data-pc-other="${CSS.escape(k.id)}"] input`)];
+  window.ProjectCards = { html, wire, fit, get FIELDS() { return fields(); }, FLOW };
 })();

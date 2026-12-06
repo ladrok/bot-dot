@@ -86,6 +86,16 @@ function listenFeed(es) {
     if (Unread.asked(state.bots, d)) renderContacts();
   });
   es.addEventListener('reset', () => { if (openingLines.clear()) { renderContacts(); placeStatusLines(); } }); // the refresh reads them again
+  // Too long away (or botdot restarted): reload everything (docs/api.md, `event: reset`). The refresh does not read the
+  // projects again, so they are read here, and the mentions' list with them. The project shown stays the one shown.
+  es.addEventListener('reset', () => {
+    state.mentionProjectsAt = 0;
+    if (typeof Company === 'undefined') return;
+    Company.load().then(() => {
+      Company.drawSide();
+      if (state.view === 'company' || (typeof Dock !== 'undefined' && Dock.docked())) Company.redraw();
+    });
+  });
   // What waits for the owner, as the feed lists it, at the start and whenever it changes: a waiting job says
   // there what a yes on it starts (needsItems). The refresh that follows draws it.
   const waits = (of) => (e) => { try { state.approvals = of(JSON.parse(e.data)) || null; } catch { /* not ours */ } };

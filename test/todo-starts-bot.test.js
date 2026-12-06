@@ -29,6 +29,7 @@ before(async () => {
       // Due today and not started, for a bot that is gone (so the sweep leaves it): reassigned, it must not start.
       { id: 'away1', text: 'Reassign me', bot: 'gone-bot', due: day, by: 'you', done: false, at: new Date().toISOString() },
       { id: 'toggle1', text: 'Toggle me', bot: mine.id, due: day, started: day, by: 'you', done: false, at: new Date().toISOString() },
+      { id: 'trip1', text: 'Round trip', bot: old.id, due: '2099-01-01', by: 'you', done: false, at: new Date().toISOString() },
       { id: 'undated1', text: 'Repeat me', bot: mine.id, by: 'you', done: false, at: new Date().toISOString() },
     ],
   });
@@ -69,6 +70,18 @@ test("the Chief moves the owner's later item to today: no run, and it counts as 
   assert.equal(t.due, serverDay());
   assert.equal(t.started, t.due);
   assert.equal(t.by, 'you');
+});
+
+test("the Chief moves it to today, the owner moves it away and back: the owner's move starts it", async () => {
+  const r = await srv.asChief('/company/todos/trip1', { method: 'PUT', body: { due: serverDay() } });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal((await item('trip1')).started, serverDay());
+  assert.equal((await srv.api('/company/todos/trip1', { method: 'PUT', body: { due: '2099-02-02' } })).status, 200);
+  assert.equal((await item('trip1')).started, undefined, "the owner's own move clears the Chief's mark");
+  assert.equal((await srv.api('/company/todos/trip1', { method: 'PUT', body: { due: serverDay() } })).status, 200);
+  const runs = await waitFor(async () => { const x = await runsOn(old, 'Round trip'); return x.length ? x : null; }, { what: 'the bot started on the owner\'s move' });
+  assert.equal(runs.length, 1);
+  assert.equal((await item('trip1')).started, serverDay());
 });
 
 test("the Chief reassigns the owner's item that is due today and not yet started: no run", async () => {

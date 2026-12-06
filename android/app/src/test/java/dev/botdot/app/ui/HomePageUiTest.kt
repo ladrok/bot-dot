@@ -9,7 +9,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
@@ -98,5 +106,51 @@ class HomePageUiTest {
         rule.setContent { Column(Modifier.fillMaxSize()) { ActivityLine(run, coder) } }
         rule.onNodeWithTag(ACTIVITY_LINE).assertIsDisplayed()
         rule.onNodeWithText("Coder  Opened a pull request").assertIsDisplayed()
+    }
+
+    // ---------- Tiles that act (#1892) ----------
+
+    private fun switchTile(on: Boolean) = Tile(id = "lamp", kind = "switch", title = "Lamp", bot = "coder", look = TileLook(dot = dev.botdot.app.data.TileDot(filled = on, big = true), tap = "toggle"))
+
+    @Test fun aSwitchOnHomeIsASwitchThatSaysWhetherItIsOnAndTapsWhereItStands() {
+        var taps = 0
+        var opened = 0
+        rule.setContent { var on by remember { mutableStateOf(false) }; HomeTile(switchTile(on), "#378add", coder, onOpen = { opened++ }, onTap = { taps++; on = !on }) }
+        rule.onNodeWithTag(HOME_TILE).assertIsOff().assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
+        rule.onNodeWithTag(HOME_TILE).performClick()
+        assertEquals(1, taps)
+        rule.onNodeWithTag(HOME_TILE).assertIsOn()
+        assertEquals("the button under the tile is the one that opens the bot", 0, opened)
+    }
+
+    @Test fun aButtonTileAndAnyOtherTileAreButtonsForTalkBackAndTheKeyboard() {
+        var taps = 0
+        val button = Tile(id = "bell", kind = "button", title = "Doorbell", look = TileLook(dot = dev.botdot.app.data.TileDot(filled = true, big = true), tap = "act"))
+        rule.setContent { HomeTile(button, "#378add", coder, onOpen = {}, onTap = { taps++ }) }
+        rule.onNodeWithTag(HOME_TILE).assertHasClickAction().assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).performClick()
+        assertEquals(1, taps)
+    }
+
+    @Test fun aTileSaysWhatItWaitsForOrWhatATapJustSaidUnderItsValue() {
+        val tile = Tile(id = "lamp", kind = "switch", title = "Lamp", look = TileLook(dot = dev.botdot.app.data.TileDot(filled = false, big = true), tap = "toggle"))
+        rule.setContent { Column { HomeTile(tile, "#378add", coder, onOpen = {}, waiting = true); HomeTile(tile.copy(id = "tv"), "#378add", coder, onOpen = {}, said = "Asked Coder") } }
+        rule.onNodeWithText("Waiting for your OK").assertIsDisplayed()
+        rule.onNodeWithText("Asked Coder").assertIsDisplayed()
+    }
+
+    @Test fun aTapOnHomeActsOpensTheBoardOrGoesToNeedsYouAsTheTileSays() {
+        val bell = Tile(id = "bell", kind = "button", title = "Doorbell", look = TileLook(tap = "act"))
+        val tv = Tile(id = "tv", kind = "switch", title = "TV", confirm = "off", look = TileLook(dot = dev.botdot.app.data.TileDot(filled = true), tap = "toggle"))
+        val value = Tile(id = "temp", kind = "value", title = "Temperature", look = TileLook(tap = "refresh"))
+        fun tapped(t: Tile, waiting: Boolean = false, asked: Boolean = false): List<String> {
+            val seen = mutableListOf<String>()
+            homeTap(t, waiting, listOf(coder), onNeeds = { seen += "needs" }, onTile = { seen += "board:$it" }, onAsk = { seen += "ask:$it" }, onSend = { seen += "send:$it" }, asked = asked)
+            return seen
+        }
+        assertEquals("a button runs where it is", listOf("send:null"), tapped(bell))
+        assertEquals("a switch that asks first asks", listOf("ask:false"), tapped(tv))
+        assertEquals(listOf("send:false"), tapped(tv, asked = true))
+        assertEquals("any other tile opens the Board at it", listOf("board:temp"), tapped(value))
+        assertEquals("a tile that waits for the OK goes to Needs you", listOf("needs"), tapped(bell, waiting = true))
     }
 }

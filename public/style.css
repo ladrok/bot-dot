@@ -2115,6 +2115,12 @@ a.g-name:hover, a.g-name:focus-visible { text-decoration: underline; text-underl
 .home-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--sp-16); margin-bottom: var(--sp-48); }
 .home-tile { display: flex; flex-direction: column; gap: var(--sp-12); min-width: 0; }
 .home-card { flex: 1; min-width: 0; padding: var(--sp-16) var(--sp-24) var(--sp-24); border-radius: var(--r-14); background: var(--raise-2); box-shadow: var(--sh-md), inset 0 0 0 1px var(--hi); }
+.home-card { cursor: pointer; transition: background var(--t2) var(--out); }
+.home-card:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.home-card.waiting { opacity: .55; outline: 1px dashed var(--line-2); outline-offset: -1px; }
+.home-card.pop { animation: tile-pop var(--t3) var(--out); }
+.home-card .tile-sub { margin-top: var(--sp-8); }
+@media (prefers-reduced-motion: reduce) { .home-card.pop { animation: none; } }
 .home-card .what { display: flex; align-items: center; gap: var(--sp-8); min-width: 0; font-size: var(--fs-16); }
 .home-card .what > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-card .what .avatar { width: 20px; height: 20px; }

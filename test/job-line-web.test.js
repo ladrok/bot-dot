@@ -226,7 +226,9 @@ test('web: a Board tile that asks a busy bot says "<Bot> will do it when it is f
   // The note goes after its moment, as "Asked" does.
   b.timers.forEach((fn) => fn());
   assert.equal(b.ctx.tapped.has('t1'), false);
-  assert.match(cut('function tileHTML(t, waiting, sourced = false) {', 'function renderDashboard() {'), /const note = waiting \? tr\('Waiting for your OK'\) : tapped\.get\(t\.id\)/, 'drawn as the tile\'s line, as text');
+  const web = require('./web-page').read('board.js');
+  assert.match(web, /const tileNote = \(t, waiting\) => \(waiting \? tr\('Waiting for your OK'\) : tapped\.get\(t\.id\)/, 'the tile\'s line, as text');
+  assert.match(cut('function tileHTML(t, waiting, sourced = false) {', 'function renderDashboard() {'), /const note = tileNote\(t, waiting\);/, 'drawn on the Board page');
 });
 
 test('web: a tile whose bot was free says "Asked <Bot>", as before; a bot the page does not know is "Its bot"', async () => {

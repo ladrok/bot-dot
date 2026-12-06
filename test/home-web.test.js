@@ -12,8 +12,12 @@ const BOTS = [{ id: 'mail', name: 'Inbox Triage', color: '#7f77dd', state: 'idle
 // home.js with what it takes from the other scripts: the Board's tiles, the keeper of a tile, the Needs you items.
 // The list's drawHTML (list.js), as the page has it: what is drawn already is left alone.
 const listDraw = (() => { const l = read('list.js'); return l.slice(l.indexOf('const drawnKey'), l.indexOf('// The Chief\'s row (Esc)')); })();
-function page({ tiles = [], items = [], runs = [], kept = null, root = null } = {}) {
-  const state = { dash: { tiles }, bots: BOTS };
+// What board.js gives Home, as the page has it: the line under a tile and which tiles act where they stand.
+const board = read('board.js');
+const boardBits = `${board.slice(board.indexOf('const tileNote ='), board.indexOf('// sourced:'))}\n${board.slice(board.indexOf('const tapsInPlace ='), board.indexOf('// What a tap changed is drawn'))}`;
+function page({ tiles = [], items = [], runs = [], kept = null, root = null, pending = [], tapped = new Map(), popped = new Set() } = {}) {
+  const state = { dash: { tiles, pending }, bots: BOTS, view: 'home' };
+  const calls = [];
   const store = new Map(kept ? [['botdot.home.tab', kept]] : []);
   const els = root ? { '#view-home': root, ...root.parts } : {};
   const ctx = vm.createContext({
@@ -26,17 +30,19 @@ function page({ tiles = [], items = [], runs = [], kept = null, root = null } = 
     activityRuns: () => runs, runFigure: (r) => `<i class="head" data-bot="${r.botId}"></i>`, plain: (t) => String(t || '').replace(/[#*_`]+/g, ' ').replace(/\s+/g, ' ').trim(),
     shortTime: (iso) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
     $: (sel, from) => (from && from !== root ? from.querySelector?.(sel) : els[sel]) || null,
-    fadeNotes() {}, canHome: () => true, setView() {}, openChief() {}, homePickOpen: () => false,
+    fadeNotes() {}, canHome: () => true, setView: (...a) => calls.push(['setView', ...a]), openChief() {}, homePickOpen: () => false,
+    tapped, popped, isWide: () => true, reducedMotion: () => true,
+    tapTile: (t) => calls.push(['tapTile', t.id]), showBoardTile: (t) => calls.push(['showBoardTile', t.id]),
     localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, v) },
   });
-  vm.runInContext(`${listDraw}\n${home}\nObject.assign(this, { HOME_TABS, homeTileHTML, homeBoardHTML, homeTabsHTML, homeToday, homeRunLine, homeActivityHTML, pickHomeTab, homeTabKey, renderHome });`, ctx);
-  return { ctx, state, store };
+  vm.runInContext(`${listDraw}\n${boardBits}\n${home}\nObject.assign(this, { tapHomeTile, HOME_TABS, homeTileHTML, homeBoardHTML, homeTabsHTML, homeToday, homeRunLine, homeActivityHTML, pickHomeTab, homeTabKey, renderHome });`, ctx);
+  return { ctx, state, store, calls };
 }
 
 test('web: a tile on Home is its keeper\'s head and its value, with the button that opens the keeper under it', () => {
   const { ctx } = page();
   const mail = ctx.homeTileHTML({ title: 'Unread mail', bot: 'mail', value: '14' });
-  assert.match(mail, /<div class="home-card">\s*<div class="what"><i class="head" data-c="#7f77dd"><\/i><span>Unread mail<\/span><\/div>\s*<span class="kp-card">\|14<\/span>/, 'the value without a label of its own: the title is above it');
+  assert.match(mail, /<div class="home-card" role="button" tabindex="0" data-home-tile="">\s*<div class="what"><i class="head" data-c="#7f77dd"><\/i><span>Unread mail<\/span><\/div>\s*<span class="kp-card">\|14<\/span>/, 'the value without a label of its own: the title is above it');
   assert.match(mail, /<button type="button" class="open-btn" data-open-keeper="mail"><span>Open Inbox Triage<\/span>/);
   const none = ctx.homeTileHTML({ title: 'Disk', value: '62' });
   assert.match(none, /data-open-keeper=""><span>Open Chief of Staff<\/span>/, 'a tile nobody keeps is the Chief\'s');
@@ -218,4 +224,112 @@ test('web: the arrow keys, Home and End move between the tabs, and the list\'s k
   assert.equal(state.homeTab, 'activity');
   assert.match(read('list.js'), /if \(e\.defaultPrevented \|\| e\.isComposing/, 'a key already taken is not the list\'s');
   assert.match(home, /root\.addEventListener\('keydown', homeTabKey\)/);
+});
+
+
+// ---------- Tiles that act (#1892) ----------
+const SW = { id: 'sw', kind: 'switch', title: 'Lamp', bot: 'house', value: 'Off', look: { tap: 'toggle', dot: { filled: false, big: true } } };
+const BTN = { id: 'go', kind: 'button', title: 'Gate', bot: 'house', value: 'Go', look: { tap: 'act', dot: { filled: true, big: true } } };
+const NUM = { id: 'n', kind: 'value', title: 'Unread', bot: 'mail', value: '14', look: { tap: 'chat', dot: { filled: true } } };
+
+test('web: every tile on Home is a button for the keyboard, and a switch says whether it is on', () => {
+  const { ctx } = page();
+  const off = ctx.homeTileHTML(SW);
+  assert.match(off, /<div class="home-card" role="button" tabindex="0" data-home-tile="sw" aria-pressed="false">/);
+  assert.match(ctx.homeTileHTML({ ...SW, look: { ...SW.look, dot: { filled: true, big: true } } }), /data-home-tile="sw" aria-pressed="true"/);
+  assert.match(ctx.homeTileHTML({ ...SW, look: { ...SW.look, dot: { filled: null, big: true } } }), /aria-pressed="false"/, 'a switch not known is not pressed');
+  for (const t of [BTN, NUM]) assert.match(ctx.homeTileHTML(t), new RegExp(`role="button" tabindex="0" data-home-tile="${t.id}">`), 'no aria-pressed on what is not a switch');
+  assert.match(ctx.homeTileHTML(SW), /<button type="button" class="open-btn" data-open-keeper="house">/, 'the button under it is as it was');
+});
+
+test('web: a tile on Home has the Board page\'s line under it: waiting for the OK, what a tap said, the pop', () => {
+  const tapped = new Map([['sw', 'Asked Home Helper']]);
+  const popped = new Set(['go']);
+  const { ctx } = page({ pending: [{ id: 'n' }], tapped, popped });
+  assert.match(ctx.homeTileHTML(SW), /<div class="tile-sub">Asked Home Helper<\/div>/);
+  assert.match(ctx.homeTileHTML(BTN), /class="home-card pop"/);
+  const waiting = ctx.homeTileHTML(NUM);
+  assert.match(waiting, /class="home-card waiting"/);
+  assert.match(waiting, /<div class="tile-sub">Waiting for your OK<\/div>/, 'the words the Board page has');
+  assert.match(ctx.homeTileHTML({ ...BTN, id: 'x', error: 'boom' }), /<div class="tile-sub">Couldn&#39;t update<\/div>/);
+  assert.ok(!/tile-sub/.test(ctx.homeTileHTML({ ...BTN, id: 'quiet' })), 'no line when there is nothing to say');
+});
+
+test('web: a switch or a button acts in place on Home with the Board page\'s tapTile; any other tile opens the Board at it', () => {
+  const { ctx, calls } = page({ tiles: [SW, BTN, NUM, { id: 'sl', kind: 'slider', title: 'Dim', look: { tap: 'panel' } }, { id: 'sw2', kind: 'switch', title: 'Odd', look: { tap: 'panel' } }] });
+  for (const id of ['sw', 'go', 'n', 'sl', 'sw2']) ctx.tapHomeTile(id);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [['tapTile', 'sw'], ['tapTile', 'go'], ['showBoardTile', 'n'], ['showBoardTile', 'sl'], ['showBoardTile', 'sw2']]);
+  ctx.tapHomeTile('gone');
+  assert.equal(calls.length, 5, 'a tile that is gone does nothing');
+  // One implementation: Home never makes the call itself.
+  assert.ok(!/\/tap`|dashboard\/tiles/.test(home), 'the tap call is board.js\'s');
+  assert.match(board, /waiting \? setView\('needs'\) : tapTile\(t\)/, 'the Board page taps with the same function');
+});
+
+test('web: a tile that waits for the OK takes Home to the cards under Today, as the Board page takes you to Needs you', () => {
+  const { ctx, state, calls } = page({ pending: [{ id: 'sw' }], tiles: [SW], kept: 'activity' });
+  ctx.tapHomeTile('sw');
+  assert.equal(state.homeTab, 'needs');
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [['setView', 'home']], 'and nothing is sent');
+});
+
+test('web: a click or Enter or Space on a tile of Home taps it', () => {
+  const root = homeRoot();
+  root.scrollTop = 0;
+  const { ctx, calls } = page({ root, tiles: [SW, NUM] });
+  ctx.renderHome();
+  const tile = (id) => ({ closest: (sel) => (sel === '[data-home-tile]' ? { dataset: { homeTile: id } } : null) });
+  root.listeners.click.forEach((f) => f({ target: tile('sw') }));
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [['tapTile', 'sw']]);
+  // The keys: on the tile itself only, so a key typed inside it is left alone.
+  const el = { click() { calls.push(['click']); }, dataset: { homeTile: 'sw' } };
+  const key = (k, target = el) => { const e = { key: k, target, prevented: false, preventDefault() { this.prevented = true; } }; target.closest = () => el; root.listeners.keydown.forEach((f) => f(e)); return e; };
+  assert.ok(key('Enter').prevented);
+  assert.ok(key(' ').prevented);
+  assert.ok(!key('a').prevented);
+  assert.ok(!key('Enter', { closest: () => el }).prevented, 'a key from inside is not the tile\'s');
+  assert.equal(calls.filter((c) => c[0] === 'click').length, 2);
+});
+
+test('web: the Board page at a tile: its group open, its heading shown, then in view and focused', () => {
+  const src = board.slice(board.indexOf('function showBoardTile(t) {'), board.indexOf('async function tapTile(t) {'));
+  const seen = [];
+  const el = { scrollIntoView: (o) => seen.push(['scroll', o.block]), focus: (o) => seen.push(['focus', o.preventScroll]) };
+  const make = (filter) => {
+    const tiles = [{ id: 'g', kind: 'group', section: 'Garden' }, { id: 'in', parent: 'g', section: 'Garden' }, { id: 'top', section: '' }];
+    const ctx = vm.createContext({
+      state: { dash: { tiles } }, openGroups: new Set(), saveOpenGroups: () => seen.push(['saved']), boardFilter: filter,
+      setView: (v) => seen.push(['setView', v]), renderDashboard: () => seen.push(['render']), reducedMotion: () => false,
+      CSS: { escape: (x) => x }, $: (sel) => (sel === '#view-dashboard [data-tile="in"]' || sel === '#view-dashboard [data-tile="top"]' ? el : null),
+    });
+    vm.runInContext(`${src}\nthis.showBoardTile = showBoardTile;`, ctx);
+    return ctx;
+  };
+  const a = make('Garden');
+  a.showBoardTile({ id: 'in', parent: 'g', section: 'Garden' });
+  assert.ok(a.openGroups.has('g'), 'a tile inside a group opens the group');
+  assert.equal(a.boardFilter, 'Garden', 'its group is under the heading that is shown: it stays');
+  assert.deepEqual(JSON.parse(JSON.stringify(seen.splice(0))), [['saved'], ['setView', 'dashboard'], ['render'], ['scroll', 'center'], ['focus', true]]);
+  const b = make('Kitchen');
+  b.showBoardTile({ id: 'top', section: '' });
+  assert.equal(b.boardFilter, '', 'another heading is shown: all of them, so the tile is there');
+  seen.length = 0;
+  const g = make('Kitchen');
+  g.showBoardTile({ id: 'in', parent: 'g', section: 'Garden' });
+  assert.equal(g.boardFilter, '', 'the heading of its group, not another one');
+  seen.length = 0;
+  const c = make('');
+  c.showBoardTile({ id: 'gone' });
+  assert.deepEqual(JSON.parse(JSON.stringify(seen.splice(0))).slice(-1), [['render']], 'a tile not drawn is not scrolled to');
+});
+
+test('web: a tap that Home started is drawn on Home too, not only on the Board page', () => {
+  const draws = [];
+  const src = board.slice(board.indexOf('function redrawTiles() {'), board.indexOf('// The Board\'s page at one tile'));
+  const run = (view) => { const ctx = vm.createContext({ state: { view }, renderDashboard: () => draws.push('board'), renderHome: () => draws.push('home') }); vm.runInContext(`${src}\nredrawTiles();`, ctx); };
+  run('dashboard');
+  run('home');
+  assert.deepEqual(draws, ['board', 'board', 'home']);
+  const tap = board.slice(board.indexOf('async function tapTile(t) {'), board.indexOf('\n}\n', board.indexOf('async function tapTile(t) {')));
+  assert.ok(!/renderDashboard\(\)/.test(tap), 'tapTile redraws through redrawTiles only');
 });

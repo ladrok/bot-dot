@@ -186,6 +186,10 @@ const isKpiTile = (t) => t.kind !== 'group' && (t.look?.face || []).length === 1
 const isControlRow = (t) => ['switch', 'button'].includes(t.kind) && !(t.look?.face || []).length && (t.size || (t.wide ? 'wide' : 'small')) === 'small';
 const hasMarkdown = (list) => (list || []).some((b) => (b.type === 'text' && b.markdown) || hasMarkdown(b.blocks));
 
+// The line under a tile, on the Board's page and on Home: that it waits for the owner's OK, what a tap just did, or that it
+// couldn't update.
+const tileNote = (t, waiting) => (waiting ? tr('Waiting for your OK') : tapped.get(t.id) || (t.error ? tr("Couldn't update") : ''));
+
 // sourced: its heading already says where its values come from.
 function tileHTML(t, waiting, sourced = false) {
   const look = t.look || { dot: { filled: true }, face: [], tap: 'none' };
@@ -201,7 +205,7 @@ function tileHTML(t, waiting, sourced = false) {
     }).join('') || '<span class="faint">·</span>'}</div>`;
   }
   if (t.kind === 'page') dot = `<span class="tile-page">${PAGE_ICON}</span>`; // a page on the Board (#451)
-  const note = waiting ? tr('Waiting for your OK') : tapped.get(t.id) || (t.error ? tr("Couldn't update") : '');
+  const note = tileNote(t, waiting);
   const pressed = look.tap === 'toggle' ? ` aria-pressed="${look.dot?.filled === true}"` : '';
   const open = t.kind === 'group' && openGroups.has(t.id);
   const size = t.size || (t.wide ? 'wide' : 'small');
@@ -231,7 +235,7 @@ const PEN_BTN = () => (canAsk() ? `<button type="button" class="tile-edit" data-
 const GO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
 function controlRowHTML(t, waiting) {
   const look = t.look || {};
-  const note = waiting ? tr('Waiting for your OK') : tapped.get(t.id) || (t.error ? tr("Couldn't update") : '');
+  const note = tileNote(t, waiting);
   const on = look.dot?.filled;
   const end = t.kind === 'switch' ? `<span class="sw ${on === true ? 'on' : on === false ? '' : 'unknown'}" aria-hidden="true"></span>` : `<span class="go">${GO}</span>`;
   return `<div role="button" tabindex="0" class="tile ctl-row kind-${t.kind} ${waiting ? 'waiting' : ''} ${popped.has(t.id) ? 'pop' : ''}" data-tile="${esc(t.id)}"${look.tap === 'toggle' ? ` aria-pressed="${on === true}"` : ''} title="${esc(t.error || '')}">
@@ -843,17 +847,37 @@ function tileAsksFirst(t, tap, on) {
   if (tap === 'act' && c === 'always') return { question: `${t.title}?`, yes: tr('OK'), danger: false };
   return null;
 }
+// A switch or a button does its thing where it stands: on the Board's page, and on Home (home.js). Any other tile is
+// opened on the Board.
+const tapsInPlace = (t) => ['switch', 'button'].includes(t.kind) && ['toggle', 'act'].includes(t.look?.tap);
+// What a tap changed is drawn wherever the Board's tiles are on screen: its own page, or Home.
+function redrawTiles() {
+  renderDashboard();
+  if (state.view === 'home') renderHome();
+}
+// The Board's page at one tile: its group opened and its heading shown, the tile in view and in the keyboard's reach.
+function showBoardTile(t) {
+  if (t.parent) { openGroups.add(t.parent); saveOpenGroups(); }
+  const top = t.parent ? state.dash?.tiles.find((x) => x.id === t.parent) : t;
+  if (boardFilter && boardFilter !== (top?.section || '')) boardFilter = '';
+  setView('dashboard');
+  renderDashboard();
+  const el = $(`#view-dashboard [data-tile="${CSS.escape(t.id)}"]`);
+  if (!el) return;
+  el.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' });
+  el.focus({ preventScroll: true });
+}
 async function tapTile(t) {
   if (t.kind === 'page') { if (t.page) Pages.openPage({ botId: t.page.bot, slug: t.page.slug, title: t.title, bot: t.page.bot === Pages.CHIEF ? chiefTitle() : botById(t.page.bot)?.name || '' }); return; }
   const tap = t.look?.tap || 'none';
   if (tap === 'panel') return openTilePanel(t);
   if (tap === 'chat' || tap === 'none') { if (tap === 'chat' && botById(t.bot)) setView('bot', t.bot); return; }
-  const flash = (text) => { tapped.set(t.id, text); renderDashboard(); setTimeout(() => { tapped.delete(t.id); renderDashboard(); }, 2500); };
-  const pop = () => { popped.add(t.id); renderDashboard(); setTimeout(() => { popped.delete(t.id); renderDashboard(); }, 500); };
+  const flash = (text) => { tapped.set(t.id, text); redrawTiles(); setTimeout(() => { tapped.delete(t.id); redrawTiles(); }, 2500); };
+  const pop = () => { popped.add(t.id); redrawTiles(); setTimeout(() => { popped.delete(t.id); redrawTiles(); }, 500); };
   const on = t.look.dot?.filled !== true;
   const sure = tileAsksFirst(t, tap, on);
   if (sure && !(await askFirst(sure.question, sure.yes, { danger: sure.danger }))) return;
-  if (tap === 'toggle') { state.dash.tiles = state.dash.tiles.map((x) => (x.id === t.id ? { ...x, value: on, look: { ...x.look, dot: { ...x.look.dot, filled: on } } } : x)); renderDashboard(); }
+  if (tap === 'toggle') { state.dash.tiles = state.dash.tiles.map((x) => (x.id === t.id ? { ...x, value: on, look: { ...x.look, dot: { ...x.look.dot, filled: on } } } : x)); redrawTiles(); }
   const who = botById(t.bot)?.name;
   if (t.asks) flash(who ? tr('Asked {name}', { name: who }) : tr('Asked its bot'));
   try {
@@ -861,7 +885,7 @@ async function tapTile(t) {
     state.dash.tiles = state.dash.tiles.map((x) => (x.id === t.id ? { ...x, ...r } : x));
     if (t.asks && queued === true) flash(tileWaits(t)); // its bot is working: the request waits its turn
     if (tap === 'act' && !t.asks) pop();
-    else renderDashboard();
+    else redrawTiles();
   } catch (e) {
     toast(e.message, true);
     loadDash(true);

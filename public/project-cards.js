@@ -76,6 +76,17 @@
       <button type="button" role="menuitem" class="danger" data-pc-remove="${esc(c.id)}">${ICON.trash}${tr('Remove')}</button>
     </div>`;
   }
+  // How fresh a card's value is (#1881, docs/api.md): `readAt` is its last try that drew a body, `triedAt` its last try.
+  // Stale: the last refresh failed over the body it keeps. The line is muted, under the body; tick() moves its age on.
+  const stale = (c) => c.state === 'failed' && !!c.body && Date.parse(c.triedAt) > Date.parse(c.readAt);
+  const ageText = (at, isStale) => (isStale ? tr("Couldn't refresh · from {when}", { when: ago(at) }) : tr('Updated {when}', { when: ago(at) }));
+  function ageHTML(c, said) {
+    if (!c.body || c.state === 'asking') return '';
+    if (c.state === 'building') return c.readAt ? `<div class="pc-age">${tr('Updating…')}</div>` : '';
+    if (c.state !== 'failed' && !c.readAt) return '';
+    if (!stale(c)) return c.state === 'failed' ? `<div class="pc-age stale" title="${esc(said)}">${esc(said)}</div>` : `<div class="pc-age" data-pc-at="${esc(c.readAt)}">${esc(ageText(c.readAt, false))}</div>`;
+    return `<div class="pc-age stale" data-pc-at="${esc(c.readAt)}" data-pc-stale title="${esc(said)}">${esc(ageText(c.readAt, true))}</div>`;
+  }
   // A card in the line of builds, one at a time (#1880, `queued`: how many builds are before it, 0 starts next): it says so.
   const waits = (c) => Number.isInteger(c.queued);
   const queuedHTML = (c) => `<div class="pc-queued">${c.queued <= 0 ? tr('Starts next') : tr('Waiting its turn · {n} ahead', { n: c.queued })}</div>`;
@@ -95,9 +106,10 @@
     // A card that needs one of the owner's servers no login of the project reaches (#804): which, and Add login.
     const login = c.state === 'failed' && c.needsLogin && (state.features || []).includes('project-logins');
     const said = login ? tr('No login for {host}', { host: c.needsLogin }) : c.error || tr('Could not build it');
-    const failed = c.state === 'failed' ? `<div class="pc-failed${c.body ? ' quiet' : ''}" title="${esc(said)}">${esc(said)}</div>${login ? `<button type="button" class="btn sm pc-login" data-pc-login>${tr('Add login')}</button>` : ''}` : '';
+    // A failed card with a body says it in its age line, with why in the title; the whole error is for one with none.
+    const failed = c.state === 'failed' ? `${c.body ? '' : `<div class="pc-failed" title="${esc(said)}">${esc(said)}</div>`}${login ? `<button type="button" class="btn sm pc-login" data-pc-login>${tr('Add login')}</button>` : ''}` : '';
     const size = sizeOf(c) !== 1 ? ` style="--pc-text:${sizeOf(c)}"` : '';
-    return `<div class="pc-card${wide(c)}${fresh.has(c.id) ? ' fresh' : ''}${c.state === 'failed' ? ' failed' : ''}" data-pc-card="${esc(c.id)}"${size}>${head}${c.body ? bodyHTML(c.body) : ''}${failed}${waits(c) ? queuedHTML(c) : ''}</div>`;
+    return `<div class="pc-card${wide(c)}${fresh.has(c.id) ? ' fresh' : ''}${c.state === 'failed' ? ' failed' : ''}" data-pc-card="${esc(c.id)}"${size}>${head}${c.body ? bodyHTML(c.body) : ''}${ageHTML(c, said)}${failed}${waits(c) ? queuedHTML(c) : ''}</div>`;
   }
 
   // A removed card's place for a few seconds: "Removed · Undo". It keeps the card's id, so on an arranged board it stands in the card's tile.
@@ -259,7 +271,11 @@
     }
   }
 
+  // The ages move on every half minute, in place: no redraw, so a typed word and the focus stay where they are.
+  function tick() { for (const el of $$('[data-pc-at]')) el.textContent = ageText(el.dataset.pcAt, 'pcStale' in el.dataset); }
+  setInterval(() => { if (!document.hidden) tick(); }, 30_000);
+
   // The fields the floor keeps when it is drawn again: the ask, and the Other field of each card that asks, by its id.
   const fields = () => ['#pc-ask input', ...(shown?.cards || []).filter((k) => k.state === 'asking').map((k) => `[data-pc-other="${CSS.escape(k.id)}"] input`)];
-  window.ProjectCards = { html, wire, fit, get FIELDS() { return fields(); }, FLOW };
+  window.ProjectCards = { html, wire, fit, tick, get FIELDS() { return fields(); }, FLOW };
 })();

@@ -4,12 +4,15 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 /**
  * A card made by Claude on a project's board (#776; docs/api.md "Cards made by Claude", ADR 123; web:
  * public/project-cards.js). [state] is asking (its [questions] wait for [answers]; none yet while the Chief is asked),
  * building ([step] what the run does now, [steps] how many it did), ready or failed ([error] why; a failed refresh keeps
  * [body]). [changing] while a built card waits for the answers of a Change. All of it is plain text, drawn as text.
+ * [readAt] is the last try that drew a body and [triedAt] the last try (docs/api.md): [ProjectCards.age] says how fresh the value is.
  */
 @Serializable
 data class ProjectCard(
@@ -25,6 +28,9 @@ data class ProjectCard(
     val step: CardStep? = null,
     val steps: Int = 0,
     val error: String? = null,
+    /** When the card's body was last read (an ISO time), and when it was last tried: later than [readAt] after a refresh that failed. */
+    val readAt: String? = null,
+    val triedAt: String? = null,
     /** A failed card's host of the owner's own that no login of the project reaches (#804, [ProjectLogins]). */
     val needsLogin: String? = null,
     val changing: Boolean = false,
@@ -40,6 +46,8 @@ data class ProjectCard(
     val asking: Boolean get() = state == "asking"
     val building: Boolean get() = state == "building"
     val failed: Boolean get() = state == "failed"
+    /** Its last refresh failed over the body it keeps: failed, with a body, tried after the body was read. */
+    val stale: Boolean get() = failed && body != null && instant(triedAt)?.let { t -> instant(readAt)?.let { t > it } } == true
     /** In the line of builds: it waits its turn, and cannot be refreshed again meanwhile. */
     val waiting: Boolean get() = queued != null
     /** The question that waits for its answer: null while the Chief is asked or once all are answered. */
@@ -76,6 +84,8 @@ data class CardItem(val text: String = "", val ref: String? = null, val tag: Str
 
 @Serializable
 data class CardRow(val label: String = "", val value: String = "", val change: String? = null, val tone: String? = null)
+
+private fun instant(iso: String?): Instant? = iso?.let { runCatching { Instant.parse(it) }.getOrNull() }
 
 object ProjectCards {
     /** The board's tile of [s] (#784, [BoardCanvas]): its card's, or New card's. */
@@ -159,6 +169,35 @@ object ProjectCards {
         }
         half?.let { out += listOf(it) }
         return out
+    }
+
+    /**
+     * How fresh a card's value is, in the line under its body (#1881, as the web page draws it): "Updated 3h ago"; after a
+     * refresh that failed over the body it keeps, "Couldn't refresh · from 2d ago"; "Updating…" while it is read again.
+     * Empty while the card asks, with nothing to show, or with no time to say.
+     */
+    fun age(k: ProjectCard, now: Instant): String {
+        if (k.asking || k.body == null || instant(k.readAt) == null) return ""
+        if (k.building) return tr("Updating…")
+        val ago = NotesWake.ago(k.readAt, now)
+        return if (k.stale) tr("Couldn't refresh · from {when}", "when" to ago) else tr("Updated {when}", "when" to ago)
+    }
+
+    /** [age] now: for iOS, which has no Instant of its own to pass. */
+    fun age(k: ProjectCard): String = age(k, Clock.System.now())
+
+    /** The one line of [age] an arranged board keeps room for when it counts how many lines of a card fit. */
+    const val AGE_LINES = 1
+    fun ageLines(k: ProjectCard, now: Instant): Int = if (age(k, now).isEmpty()) 0 else AGE_LINES
+
+    /**
+     * Why a stale card could not be refreshed, for its line on demand (a tap) and its accessibility label: its error, or,
+     * where it needs a login the project has none of ([login]), that. Null for a card that is not stale.
+     */
+    fun staleWhy(k: ProjectCard, login: Boolean = false): String? = when {
+        !k.stale -> null
+        login && k.needsLogin != null -> tr("No login for {host}", "host" to k.needsLogin)
+        else -> k.error ?: tr("Could not build it")
     }
 
     /** The building card's live line. */

@@ -691,5 +691,6 @@
   "{bot} starts on it on that day": "{bot} s'y met ce jour-là",
   "Starts next": "Démarre ensuite",
   "Waiting its turn · {n} ahead": "Attend son tour · {n} avant elle",
-  "Thinking of questions…": "Réflexion aux questions…"
+  "Thinking of questions…": "Réflexion aux questions…",
+  "Couldn't refresh · from {when}": "Mise à jour impossible · relevé {when}"
 }

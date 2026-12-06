@@ -1543,5 +1543,6 @@
   "{bot} starts on it on that day": "{bot} fängt an dem Tag damit an",
   "Starts next": "Ist als Nächste dran",
   "Waiting its turn · {n} ahead": "Wartet, bis sie dran ist · {n} davor",
-  "Thinking of questions…": "Überlegt sich Fragen…"
+  "Thinking of questions…": "Überlegt sich Fragen…",
+  "Couldn't refresh · from {when}": "Aktualisierung fehlgeschlagen · Stand {when}"
 }

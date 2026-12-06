@@ -1955,5 +1955,6 @@
   "{bot} starts on it on that day": "{bot} begint er die dag aan",
   "Starts next": "Begint als volgende",
   "Waiting its turn · {n} ahead": "Wacht op de beurt · {n} ervoor",
-  "Thinking of questions…": "Bedenkt vragen…"
+  "Thinking of questions…": "Bedenkt vragen…",
+  "Couldn't refresh · from {when}": "Bijwerken mislukt · van {when}"
 }

@@ -49,6 +49,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -83,7 +84,9 @@ import dev.botdot.app.data.ProjectDesk
 import dev.botdot.app.data.ProjectState
 import dev.botdot.app.data.tr
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.time.Clock
 
 /**
  * The cards made by Claude at the top of a project's floor (#776; web: public/project-cards.js; the rules are
@@ -350,10 +353,15 @@ private fun BoardCard(modifier: Modifier, k: ProjectCard, fresh: Boolean, size: 
                 val body = k.body
                 if (k.building && body == null) Building(k)
                 else {
-                    if (body != null) Body(body, canvas)
+                    // How fresh its value is (#1881): under the body, the age moving on every half minute.
+                    val now by produceState(Clock.System.now()) { while (true) { delay(30_000); value = Clock.System.now() } }
+                    val age = ProjectCards.age(k, now)
+                    if (body != null) Body(body, canvas, ProjectCards.ageLines(k, now))
+                    if (age.isNotEmpty()) AgeLine(age, ProjectCards.staleWhy(k, login = onLogin != null))
                     // A card that needs one of the owner's servers no login of the project reaches (#804): which, and Add login.
                     val said = if (onLogin != null) tr("No login for {host}", "host" to k.needsLogin.orEmpty()) else k.error ?: tr("Could not build it")
-                    if (k.failed) Text(said, color = if (body != null) p.faint else p.err, fontSize = Type.s12, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    // A failed card with a body says it in its age line; one with none, why, in red.
+                    if (k.failed && (body == null || age.isEmpty())) Text(said, color = if (body != null) p.faint else p.err, fontSize = Type.s12, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     // In the line of builds, one at a time (#1880): where it stands; its Refresh waits, as while it builds.
                     ProjectCards.queueLine(k)?.let { QueuedLine(it) }
                     // A button keeps its size: only the card's text grows.
@@ -361,6 +369,21 @@ private fun BoardCard(modifier: Modifier, k: ProjectCard, fresh: Boolean, size: 
                 }
             }
         }
+    }
+}
+
+/**
+ * How fresh a card's value is, one muted line under its body (#1881): "Updated 3h ago", or in the warn tone, after a refresh
+ * that failed, "Couldn't refresh · from 2d ago"; a tap on that one says why ([why]), and the reader says it with the line.
+ */
+@Composable
+private fun AgeLine(age: String, why: String?) {
+    val p = LocalPaper.current
+    var shown by remember(why) { mutableStateOf(false) }
+    Column(Modifier.then(if (why != null) Modifier.clickable { shown = !shown } else Modifier)
+        .semantics { contentDescription = if (why != null) "$age. $why" else age }) {
+        Text(age, color = if (why != null) p.warnText else p.faint, fontSize = Type.s12, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (shown && why != null) Text(why, color = p.faint, fontSize = Type.s12, maxLines = 3, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -408,9 +431,12 @@ private fun toneColor(tone: String?): Color {
     return when (tone) { "ok" -> p.okText; "bad" -> p.err; "muted" -> p.faint; else -> p.okText }
 }
 
-/** What a card shows: the big number and its line, then its spark, bars, list or table ([canvas]: as many lines as fit). */
+/**
+ * What a card shows: the big number and its line, then its spark, bars, list or table ([canvas]: as many lines as fit,
+ * leaving room for the [ageLines] under it).
+ */
 @Composable
-private fun Body(b: CardBody, canvas: Boolean = false) {
+private fun Body(b: CardBody, canvas: Boolean = false, ageLines: Int = 0) {
     val p = LocalPaper.current
     Row(verticalAlignment = Alignment.Bottom) {
         Text(b.value, color = p.text, fontSize = Type.s32, fontWeight = FontWeight.SemiBold, lineHeight = Type.line40, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
@@ -419,8 +445,8 @@ private fun Body(b: CardBody, canvas: Boolean = false) {
     when (b.show) {
         "spark" -> KitSpark(b.points, if (b.tone == "bad") p.err else p.ok, Modifier.fillMaxWidth().height(44.dp))
         "bars" -> Bars(b)
-        "list" -> FitRows(canvas, ProjectCards.FLOW_LIST) { b.list.forEach { Column { Box(Modifier.fillMaxWidth().height(1.dp).background(p.line)); ListLine(it) } } }
-        "table" -> FitRows(canvas, ProjectCards.FLOW_ROWS) { b.rows.forEach { r -> Column {
+        "list" -> FitRows(canvas, ProjectCards.FLOW_LIST, ageLines) { b.list.forEach { Column { Box(Modifier.fillMaxWidth().height(1.dp).background(p.line)); ListLine(it) } } }
+        "table" -> FitRows(canvas, ProjectCards.FLOW_ROWS, ageLines) { b.rows.forEach { r -> Column {
             Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
             Row(Modifier.fillMaxWidth().padding(vertical = Space.s8), verticalAlignment = Alignment.CenterVertically) {
                 Text(r.label, color = p.text, fontSize = Type.s14, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
@@ -433,17 +459,19 @@ private fun Body(b: CardBody, canvas: Boolean = false) {
 
 /**
  * A card's lines one under another: in the row of cards the first [flow]; on an arranged board ([fit]) as many whole
- * lines as the card's height holds, one at least, so a card resized taller shows more of what it read.
+ * lines as the card's height holds, one at least, so a card resized taller shows more of what it read. [ageLines]: the
+ * lines of its age under them, which the height keeps room for ([ProjectCards.AGE_LINES]).
  */
 @Composable
-private fun FitRows(fit: Boolean, flow: Int, content: @Composable () -> Unit) {
+private fun FitRows(fit: Boolean, flow: Int, ageLines: Int = 0, content: @Composable () -> Unit) {
     Layout(content) { ms, c ->
         val free = c.copy(minHeight = 0, maxHeight = Constraints.Infinity)
+        val room = if (c.hasBoundedHeight) c.maxHeight - if (fit && ageLines > 0) ageLines * (Type.line16.roundToPx()) + Space.s8.roundToPx() else 0 else c.maxHeight
         val shown = mutableListOf<Placeable>()
         var h = 0
         for (m in ms.take(ProjectCards.shownLines(ms.size, flow, fit))) {
             val line = m.measure(free)
-            if (fit && c.hasBoundedHeight && shown.isNotEmpty() && h + line.height > c.maxHeight) break
+            if (fit && c.hasBoundedHeight && shown.isNotEmpty() && h + line.height > room) break
             shown += line
             h += line.height
         }

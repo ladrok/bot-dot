@@ -10,6 +10,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import kotlin.time.Instant
 
 /**
  * The cards made by Claude on a project's board on Android (#776), against a stand-in botdot: the routes and bodies of
@@ -208,5 +209,64 @@ class ProjectCardsTest {
         assertNull("an older botdot sends no place: no line", ProjectCards.queueLine(line[2]))
         assertNull("the Chief still thinks of its questions: the dots", ProjectCards.queueLine(line[3]))
         assertTrue(line[0].waiting && line[1].waiting && !line[2].waiting)
+    }
+
+    private val now = Instant.parse("2026-12-06T12:00:00Z")
+    private fun at(hours: Int) = Instant.fromEpochMilliseconds(now.toEpochMilliseconds() - hours * 3_600_000L).toString()
+    private val body = CardBody(value = "7")
+
+    @Test fun aCardCarriesWhenItsValueWasReadAndWhenItWasTried() {
+        val k = CompanySetup.of("""{"id":"c1","name":"Botdot","phase":"running","cards":[
+            {"id":"a","ask":"A","state":"ready","answers":[],"body":{"show":"number","value":"1"},"readAt":"2026-12-06T09:00:00.000Z","triedAt":"2026-12-06T10:00:00.000Z"},
+            {"id":"b","ask":"B","state":"ready","answers":[]}]}""").cards
+        assertEquals("2026-12-06T09:00:00.000Z", k[0].readAt)
+        assertEquals("2026-12-06T10:00:00.000Z", k[0].triedAt)
+        assertNull(k[1].readAt)
+        assertNull(k[1].triedAt)
+    }
+
+    @Test fun aCardIsStaleWhenItsLastRefreshFailedOverABodyItKeeps() {
+        val k = ProjectCard(id = "a", state = "failed", body = body, readAt = at(50), triedAt = at(1))
+        assertTrue(k.stale)
+        assertFalse("no body: a failed card, not a stale one", k.copy(body = null).stale)
+        assertFalse(k.copy(state = "ready").stale)
+        assertFalse("tried when it was read", k.copy(triedAt = k.readAt).stale)
+        assertFalse(k.copy(readAt = null).stale)
+        assertFalse(k.copy(triedAt = null).stale)
+        assertFalse(k.copy(triedAt = "not a time").stale)
+    }
+
+    @Test fun theAgeLineSaysWhenTheValueWasReadOrThatItCouldNotBeRefreshed() {
+        val ready = ProjectCard(id = "a", state = "ready", body = body, readAt = at(3), triedAt = at(3))
+        assertEquals("Updated 3h ago", ProjectCards.age(ready, now))
+        assertEquals("Updated just now", ProjectCards.age(ready.copy(readAt = at(0)), now))
+        assertEquals("Updated 2d ago", ProjectCards.age(ready.copy(readAt = at(50)), now))
+        val stale = ready.copy(state = "failed", error = "Took too long", readAt = at(50), triedAt = at(1))
+        assertEquals("Couldn't refresh \u00b7 from 2d ago", ProjectCards.age(stale, now))
+        assertEquals("Updating\u2026", ProjectCards.age(ready.copy(state = "building", steps = 1), now))
+    }
+
+    @Test fun theAgeLineIsEmptyWhereThereIsNothingToDate() {
+        val ready = ProjectCard(id = "a", state = "ready", body = body, readAt = at(3))
+        assertEquals("while it asks", "", ProjectCards.age(ready.copy(state = "asking"), now))
+        assertEquals("no readAt", "", ProjectCards.age(ready.copy(readAt = null), now))
+        assertEquals("a time that is none", "", ProjectCards.age(ready.copy(readAt = "soon"), now))
+        assertEquals("a card with nothing to show", "", ProjectCards.age(ready.copy(body = null), now))
+        assertEquals("a failed card with no body", "", ProjectCards.age(ready.copy(state = "failed", body = null, error = "Stopped"), now))
+        assertEquals("built the first time: its shimmer, no number to date", "", ProjectCards.age(ProjectCard(id = "b", state = "building"), now))
+    }
+
+    @Test fun theErrorOfAStaleCardIsWhatItsLineSaysOnDemand() {
+        val stale = ProjectCard(id = "a", state = "failed", body = body, readAt = at(50), triedAt = at(1), error = "Took too long")
+        assertEquals("Took too long", ProjectCards.staleWhy(stale))
+        assertEquals("no login for it: its own words", "No login for pve.example.ts.net", ProjectCards.staleWhy(stale.copy(needsLogin = "pve.example.ts.net"), login = true))
+        assertNull("a card that is not stale", ProjectCards.staleWhy(stale.copy(state = "ready")))
+        assertEquals("no error sent", "Could not build it", ProjectCards.staleWhy(stale.copy(error = null)))
+    }
+
+    @Test fun theAgeLineIsOneLineAnArrangedBoardReservesRoomFor() {
+        assertEquals(1, ProjectCards.AGE_LINES)
+        assertEquals("a card with nothing to date reserves none", 0, ProjectCards.ageLines(ProjectCard(id = "a", state = "ready", body = body), now))
+        assertEquals(1, ProjectCards.ageLines(ProjectCard(id = "a", state = "ready", body = body, readAt = at(3)), now))
     }
 }

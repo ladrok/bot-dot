@@ -2010,5 +2010,6 @@
   "{bot} starts on it on that day": "{bot} começa nesse dia",
   "Starts next": "Começa em seguida",
   "Waiting its turn · {n} ahead": "Aguardando a vez · {n} na frente",
-  "Thinking of questions…": "Pensando nas perguntas…"
+  "Thinking of questions…": "Pensando nas perguntas…",
+  "Couldn't refresh · from {when}": "Não foi possível atualizar · lido {when}"
 }

@@ -271,7 +271,7 @@ test('a build that took past its deadline fails its card as too long, tried agai
   assert.equal(world.killed, 1, 'its run is killed');
 });
 
-test('Stop everything is not transient: the card says Stopped and waits for the daily rule, not 15 minutes', async () => {
+test('A run the owner had ended (stopAll) is not transient: the card says Stopped and waits for the daily rule, not 15 minutes', async () => {
   const { pid, id, card } = await failsWith(runError('exit code 143', { stopped: 'owner' }));
   assert.equal(card.error, 'Stopped');
   assert.equal(card.transient, undefined);

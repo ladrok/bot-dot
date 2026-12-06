@@ -59,6 +59,9 @@ beforeEach(async () => {
   await new Promise((r) => setTimeout(r, 30));
   calls = []; stopped = 0; killed = 0; stopEnds = true;
   questions = { title: 'Card', questions: [] };
+  // The board is shared by every test: the project of the test before is put away, or its cards that failed (a first build
+  // that failed is read again, and a failure that passes sooner, #1880) are built by this test's sweep.
+  if (pid) co.store.of(pid).patch({ archived: true });
   pid = co.store.start({ start: `project${++project}.app` }).id;
 });
 const card = (cid) => co.board.cards.get(pid, cid);
@@ -232,8 +235,7 @@ test('a card still building is not queued again by a refresh or the sweep', asyn
   calls[0].resolve(shown('Busy'));
   await waitFor(() => card(id).state === 'ready', 'built');
   await new Promise((r) => setTimeout(r, 100));
-  // Counted by its ask: a card an earlier test left failed for a reason that passes (the deadline's) is tried again by this sweep (#1880).
-  assert.equal(calls.filter((c) => c.ask === 'Busy').length, 1, 'one build');
+  assert.equal(calls.length, 1, 'one build');
 });
 
 test('after a restart a card left building, a card answered and a starter card are built; one still asking is not', async () => {

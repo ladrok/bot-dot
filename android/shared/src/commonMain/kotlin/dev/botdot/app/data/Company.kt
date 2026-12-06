@@ -179,6 +179,12 @@ data class Todo(
     val at: String? = null,
     val by: String? = null,
     val doneAt: String? = null,
+    /** The day botdot started the item's bot on it (ADR 190): the item's day, or the day it was added without one. */
+    val started: String? = null,
+    /** Who wrote its text when that was not the owner (ADR 278): "chief" or a bot's id. */
+    val textBy: String? = null,
+    /** Who ticked it, kept while it is done (#1887): "you", "chief" or a bot's id. */
+    val doneBy: String? = null,
 )
 
 /** How a to-do item repeats (#692): every day, on weekdays ([days], 0 is Sunday), on a day of the month, or every [n] days. */

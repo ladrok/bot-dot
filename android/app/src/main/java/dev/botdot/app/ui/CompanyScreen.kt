@@ -602,13 +602,13 @@ private fun Modifier.semanticsLabel(label: String) = semantics { contentDescript
 
 /** The step's main button: white on black. */
 @Composable
-internal fun GoButton(label: String, enabled: Boolean = true, busy: Boolean = false, arrow: Boolean = false, onClick: () -> Unit) {
+internal fun GoButton(label: String, enabled: Boolean = true, busy: Boolean = false, arrow: Boolean = false, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE, onClick: () -> Unit) {
     val p = LocalPaper.current
-    Row(Modifier.clip(Radius.pill).background(if (enabled) p.ink else p.sunk).clickable(enabled = enabled && !busy, onClick = onClick)
+    Row(modifier.clip(Radius.pill).background(if (enabled) p.ink else p.sunk).clickable(enabled = enabled && !busy, onClick = onClick)
         .heightIn(min = 44.dp).padding(horizontal = Space.s16), verticalAlignment = Alignment.CenterVertically) {
         if (busy) CircularProgressIndicator(color = p.inkText, strokeWidth = 2.dp, modifier = Modifier.size(16.dp).padding(end = 0.dp))
         else {
-            Text(label, color = if (enabled) p.inkText else p.faint, fontSize = Type.s16, fontWeight = FontWeight.Normal)
+            Text(label, color = if (enabled) p.inkText else p.faint, fontSize = Type.s16, fontWeight = FontWeight.Normal, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
             if (arrow) Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = if (enabled) p.inkText else p.faint, modifier = Modifier.padding(start = Space.s8).size(16.dp))
         }
     }

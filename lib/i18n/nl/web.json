@@ -1956,5 +1956,14 @@
   "Starts next": "Begint als volgende",
   "Waiting its turn · {n} ahead": "Wacht op de beurt · {n} ervoor",
   "Thinking of questions…": "Bedenkt vragen…",
-  "Couldn't refresh · from {when}": "Bijwerken mislukt · van {when}"
+  "Couldn't refresh · from {when}": "Bijwerken mislukt · van {when}",
+  "Late · {day}": "Te laat · {day}",
+  "Repeats {rhythm}": "Herhaalt: {rhythm}",
+  "Ticked by {name} · {when}": "Afgevinkt door {name} · {when}",
+  "Edited by {name}": "Bewerkt door {name}",
+  "Added by {name}": "Toegevoegd door {name}",
+  "For {name}": "Voor {name}",
+  "For you": "Voor jou",
+  "Send to {bot}": "Naar {bot} sturen",
+  "Add · starts {bot} on {day}": "Toevoegen · {bot} start op {day}"
 }

@@ -656,5 +656,15 @@
   "Starts next": "Dimulai berikutnya",
   "Waiting its turn · {n} ahead": "Menunggu giliran · {n} di depan",
   "Thinking of questions…": "Memikirkan pertanyaan…",
-  "Couldn't refresh · from {when}": "Gagal memperbarui · dibaca {when}"
+  "Couldn't refresh · from {when}": "Gagal memperbarui · dibaca {when}",
+  "Late · {day}": "Terlambat · {day}",
+  "Repeats {rhythm}": "Berulang: {rhythm}",
+  "Ticked by {name} · {when}": "Dicentang oleh {name} · {when}",
+  "Edited by {name}": "Diedit oleh {name}",
+  "Added by {name}": "Ditambahkan oleh {name}",
+  "For {name}": "Untuk {name}",
+  "For you": "Untukmu",
+  "Send to {bot}": "Kirim ke {bot}",
+  "Add · starts {bot} on {day}": "Tambah · {bot} mulai pada {day}",
+  "Repeat": "Ulangi"
 }

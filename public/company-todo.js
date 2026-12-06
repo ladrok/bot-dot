@@ -2,6 +2,8 @@
 //   - All: every open item, You: the owner's open items, Bots: the bots' open items, Done: the done ones, newest first.
 //   - Open items by their due day, the earliest first, those without one after them in the order they were added.
 //   - A due day is today, tomorrow, late (before today) or later.
+//   - A row's one chip (#1887): its due day, late in words, repeating items too; "Working" or "Sent" only when its bot was
+//     started from this item today; and who added, edited and ticked it.
 //   - An item ticked a moment ago stays in the open filters while its "Done · Undo" line stands (#1882: `keep`).
 // And what editing an item sends (#1882): only the fields that differ, never `by` (the server takes it from who is
 // signed in), the quick picks of its date chip, and when the page says that a bot starts on it (ADR 190).
@@ -34,6 +36,54 @@ function dueKind(due, now = today()) {
   const d = new Date(`${now}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + 1);
   return due === d.toISOString().slice(0, 10) ? 'tomorrow' : 'later';
+}
+
+// ---------- what a row says (#1887) ----------
+// Whether the owner's item for a bot was started on its bot today: the owner's alone (ADR 190, only their item starts a bot),
+// the day it started is today and its day, if it has one, is today. (A day long past says "Late", not "Sent".)
+const startedToday = (t, now) => !t.done && t.by === 'you' && !!t.bot && t.started === now && (!t.due || t.due === now);
+// An open item's one chip: 'working' (its bot runs, and was started from this item today: not whenever the bot runs
+// anything), 'sent' (started from it today and not running), 'late' (its day has passed), 'due' (its day, a done item's
+// too: it keeps no late state), or null for an item with no day. A repeat is not a chip, it is the mark `repeats` says,
+// so a repeating item shows its day and its lateness like any other. `running`: whether its bot runs.
+function chip(t, { now = today(), running = false } = {}) {
+  if (startedToday(t, now)) return running ? 'working' : 'sent';
+  if (!t.due) return null;
+  return !t.done && dueKind(t.due, now) === 'late' ? 'late' : 'due';
+}
+const repeats = (t) => !!t.repeat;
+// The first day an item added now gets: the day it has, or its rhythm's first (a weekly one on a day of its weekdays, a monthly
+// one on its day), as botdot makes it whole (settle in lib/company.js); '' for none.
+function firstDay(repeat, due, now = today()) {
+  const from = due || (repeat ? now : '');
+  if (!from || !repeat) return from;
+  const dow = (d) => new Date(`${d}T12:00:00Z`).getUTCDay();
+  if (repeat.every === 'week' && repeat.days?.length && !repeat.days.includes(dow(from))) {
+    for (let n = 1; n <= 7; n++) if (repeat.days.includes(dow(addDays(from, n)))) return addDays(from, n);
+  }
+  if (repeat.every === 'month') {
+    const day = repeat.day || Number(from.slice(8));
+    const at = (plus) => { const d = new Date(`${from.slice(0, 7)}-01T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() + plus + 1, 0); const last = d.getUTCDate(); d.setUTCDate(Math.min(day, last)); return d.toISOString().slice(0, 10); };
+    const same = at(0);
+    return same >= from ? same : at(1);
+  }
+  return from;
+}
+// Whether adding an item for `bot` starts that bot: 'now' (no day, or one that is today or has passed), 'later' (a later
+// day: botdot starts it then, ADR 190) or null (nobody to start). A repeating item counts from its first day.
+function startsBot(bot, due, now = today(), repeat = null) {
+  if (!bot) return null;
+  const day = firstDay(repeat, due, now);
+  return !day || day <= now ? 'now' : 'later';
+}
+// Who added, edited or ticked an item, when that was not the owner: { kind: 'ticked', who, at } for a done item someone else
+// ticked, else { kind: 'edited', who } for a text someone else wrote (`textBy`, ADR 278), else { kind: 'added', who }
+// (`by`); null for the owner's own. `who` is 'chief' or a bot's id: the page puts a name to it.
+function attribution(t) {
+  if (t.done && t.doneBy && t.doneBy !== 'you') return { kind: 'ticked', who: t.doneBy, at: t.doneAt };
+  if (t.textBy && t.textBy !== 'you') return { kind: 'edited', who: t.textBy };
+  if (t.by && t.by !== 'you') return { kind: 'added', who: t.by };
+  return null;
 }
 
 // How many of the items shown are open: the number by To-do (a ticked item that lingers is not one).
@@ -101,7 +151,7 @@ function flipDay(r, d) {
 }
 const everyN = (r, n) => ({ ...r, n: Math.max(2, Math.min(365, Math.round(Number(n)) || 2)) });
 
-const api = { FILTERS, DONE, today, shown, dueKind, open, addDays, nextMonday, editable, changes, quickPicks, startLine, rhythm, flipDay, everyN };
+const api = { FILTERS, DONE, today, shown, dueKind, open, addDays, nextMonday, editable, changes, quickPicks, startLine, rhythm, flipDay, everyN, chip, repeats, firstDay, startsBot, attribution };
 if (typeof module === 'object' && module.exports) module.exports = api;
 else root.CompanyTodo = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

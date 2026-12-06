@@ -2011,5 +2011,14 @@
   "Starts next": "Parte subito dopo",
   "Waiting its turn · {n} ahead": "In attesa del suo turno · {n} prima",
   "Thinking of questions…": "Pensa alle domande…",
-  "Couldn't refresh · from {when}": "Aggiornamento non riuscito · letto {when}"
+  "Couldn't refresh · from {when}": "Aggiornamento non riuscito · letto {when}",
+  "Late · {day}": "In ritardo · {day}",
+  "Repeats {rhythm}": "Si ripete: {rhythm}",
+  "Ticked by {name} · {when}": "Spuntato da: {name} · {when}",
+  "Edited by {name}": "Modificato da: {name}",
+  "Added by {name}": "Aggiunto da: {name}",
+  "For {name}": "Per {name}",
+  "For you": "Per te",
+  "Send to {bot}": "Invia a {bot}",
+  "Add · starts {bot} on {day}": "Aggiungi · {bot} parte il {day}"
 }

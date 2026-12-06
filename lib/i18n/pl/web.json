@@ -2001,5 +2001,14 @@
   "Starts next": "Rusza jako następna",
   "Waiting its turn · {n} ahead": "Czeka na swoją kolej · przed nią: {n}",
   "Thinking of questions…": "Wymyślanie pytań…",
-  "Couldn't refresh · from {when}": "Nie udało się zaktualizować · odczyt {when}"
+  "Couldn't refresh · from {when}": "Nie udało się zaktualizować · odczyt {when}",
+  "Late · {day}": "Spóźnione · {day}",
+  "Repeats {rhythm}": "Powtarza się: {rhythm}",
+  "Ticked by {name} · {when}": "Odhaczone przez: {name} · {when}",
+  "Edited by {name}": "Zmienione przez: {name}",
+  "Added by {name}": "Dodane przez: {name}",
+  "For {name}": "Dla: {name}",
+  "For you": "Dla ciebie",
+  "Send to {bot}": "Wyślij do: {bot}",
+  "Add · starts {bot} on {day}": "Dodaj · {bot} zacznie {day}"
 }

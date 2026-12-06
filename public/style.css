@@ -3329,6 +3329,9 @@ button.ct-team:hover, button.ct-team.here { background: var(--sunk); color: var(
 .cf-lead-chip .cf-crown { position: static; padding: 0; background: none; }
 .cf-lead-chip svg.team-crown { width: 12px; height: 12px; fill: var(--warn-text); flex: none; }
 .cf-add { position: relative; margin-top: var(--sp-4); }
+/* The Add button may say that it starts a bot ("Add · starts Ada on 10 Dec"): it wraps to two lines before it takes the field's room. */
+.cf-add .co-go[data-cf-add-go] { max-width: 45%; padding-top: var(--sp-4); padding-bottom: var(--sp-4); line-height: 1.2; text-align: center; }
+.cf-add input[name="task"] { min-width: 5em; }
 /* The Who and Due menus open under the row, at its side of each button (#1511). */
 .cf-add-wrap { position: relative; }
 .cf-add-wrap > .cf-menu { top: calc(100% + var(--sp-4)); }
@@ -3341,6 +3344,12 @@ button.ct-team:hover, button.ct-team.here { background: var(--sunk); color: var(
 .cf-chip { flex: none; max-width: 40%; padding: var(--sp-4) var(--sp-12); border-radius: var(--r-pill); background: var(--sunk); color: var(--muted); font-size: var(--fs-12); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cf-chip.work { background: color-mix(in srgb, var(--mention) 16%, transparent); color: var(--mention-text); }
 .cf-chip.late { background: var(--warn-soft); color: var(--warn-text); }
+.cf-chip.sent { color: var(--faint); }
+.cf-row-body { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+.cf-row-body .cf-row-text { flex: none; max-width: 100%; }
+.cf-by { font-size: var(--fs-12); color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.cf-rep { flex: none; display: grid; place-items: center; width: 16px; height: 16px; margin-left: calc(-1 * var(--sp-8)); color: var(--faint); }
+.cf-rep svg { display: block; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .cf-todo { cursor: default; }
 .cf-todo input { cursor: pointer; }
 .cf-del { flex: none; width: 26px; height: 26px; color: var(--faint); visibility: hidden; }

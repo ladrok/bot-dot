@@ -692,5 +692,15 @@
   "Starts next": "Começa em seguida",
   "Waiting its turn · {n} ahead": "Aguardando a vez · {n} na frente",
   "Thinking of questions…": "Pensando nas perguntas…",
-  "Couldn't refresh · from {when}": "Não foi possível atualizar · lido {when}"
+  "Couldn't refresh · from {when}": "Não foi possível atualizar · lido {when}",
+  "Late · {day}": "Em atraso · {day}",
+  "Repeats {rhythm}": "Se repete: {rhythm}",
+  "Ticked by {name} · {when}": "Concluído por: {name} · {when}",
+  "Edited by {name}": "Editado por: {name}",
+  "Added by {name}": "Adicionado por: {name}",
+  "For {name}": "Para {name}",
+  "For you": "Para você",
+  "Send to {bot}": "Enviar para {bot}",
+  "Add · starts {bot} on {day}": "Adicionar · {bot} começa em {day}",
+  "Repeat": "Repetir"
 }

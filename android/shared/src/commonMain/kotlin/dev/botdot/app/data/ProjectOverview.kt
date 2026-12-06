@@ -172,14 +172,9 @@ class OverviewState(val snapshot: ProjectOverview? = null, val files: RecentFile
     val status: String get() = snapshot?.let { tr("Updated {when}", "when" to NotesWake.ago(it.at)) } ?: if (error == null) tr("Loading…") else tr("Information unavailable")
     /** Why it couldn't be read again; null when it was. */
     val problem: String? get() = error?.let { "${tr("Couldn't refresh")}: $it" + if (snapshot != null) " · ${tr("Showing saved information")}" else "" }
-    val filesProblem: String? get() = filesError?.let { "${tr("Couldn't load files")}: $it" + if (files != null) " · ${tr("Showing saved information")}" else "" }
+    val filesProblem: String? get() = ProjectFiles.problem(files, filesError)
     /** In place of the files list: coming, unavailable, the computer off, or none; null when there are files. */
-    val filesLine: String? get() = when {
-        files == null -> if (filesError == null) tr("Loading…") else tr("Information unavailable")
-        files.state == "off" -> tr("Files are unavailable while the computer is off.")
-        files.files.isEmpty() -> tr("No files yet.")
-        else -> null
-    }
+    val filesLine: String? get() = ProjectFiles.line(files, filesError)
 }
 
 /**

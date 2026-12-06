@@ -28,7 +28,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.botdot.app.data.Company
 import dev.botdot.app.data.ProjectFiles
-import dev.botdot.app.data.RecentFile
 import dev.botdot.app.data.tr
 import kotlinx.coroutines.delay
 
@@ -37,17 +36,19 @@ private const val FILES_COLOR = "#e8b44a"
 
 /**
  * The Files tile of a project's board (web: public/company-files-view.js): the newest files of its folder, asked of
- * GET /api/company/files when the project changes and each minute while on screen. A tap on the tile opens the folder
+ * GET /api/company/files when the project changes and each minute while on screen, and in their place the one line
+ * ProjectFiles.line words: loading, unavailable, the computer off or no files (the tile never starts the computer). A tap on the tile opens the folder
  * in Files; a tap on a file opens that file, over its folder in Files.
  */
 @Composable
 internal fun ProjectFilesTile(ui: CompanyUi, c: Company, onFolder: (name: String, path: String) -> Unit, onFile: (name: String, path: String) -> Unit) {
     val folder = c.folder ?: return
     val p = LocalPaper.current
-    var files by remember(c.id) { mutableStateOf<List<RecentFile>>(emptyList()) }
+    // What botdot last said and why the last read failed: a failed read keeps the saved files (ProjectFiles.Read, shared with the iPhone).
+    var read by remember(c.id) { mutableStateOf(ProjectFiles.Read()) }
     LaunchedEffect(c.id) {
         while (true) {
-            runCatching { ui.api?.projectFiles() }.getOrNull()?.let { files = it.files }
+            ui.api?.let { api -> read = read.again { api.projectFiles() } }
             delay(ProjectFiles.AGAIN_MS)
         }
     }
@@ -60,7 +61,10 @@ internal fun ProjectFilesTile(ui: CompanyUi, c: Company, onFolder: (name: String
             Text(tr("Files"), color = p.text, fontSize = Type.s14, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = Space.s8))
             CardPencil("files", tr("Files"))
         }
-        files.forEach { f ->
+        // Not a blank tile: while it loads, when the read failed, the computer is off or the folder is empty, it says so.
+        read.problem?.let { Text(it, color = p.err, fontSize = Type.s12) }
+        read.line?.let { Text(it, color = p.muted, fontSize = Type.s12) }
+        read.files?.takeIf { read.line == null }?.files.orEmpty().forEach { f ->
             Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).clip(Radius.small).clickable(onClickLabel = f.name) { onFile(folder.name, f.path) },
                 verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Description, null, tint = p.muted, modifier = Modifier.size(18.dp))

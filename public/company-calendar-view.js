@@ -13,8 +13,11 @@
   const X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
   // ---------- what the server says ----------
-  // The tile's two weeks from this Monday, asked again when what it is made of changed (`key`).
-  const tile = { key: null, items: [], asking: false };
+  // The tile's two weeks from this Monday, asked again when what it is made of changed (`key`). A read that failed is `error`
+  // ("Couldn't refresh" in the tile, the items read before stay); the same source is not asked again for AGAIN_MS, so a draw
+  // never asks again at once.
+  const AGAIN_MS = 30_000;
+  const tile = { key: null, items: [], asking: false, error: '', said: false, failed: null };
   function sourceKey(c) {
     const jobs = (c.teams || []).flatMap((t) => t.bots).map((id) => [id, (botById(id)?.jobs || []).map((j) => [j.id, j.name, j.cron, j.at, j.enabled, j.approved])]);
     return JSON.stringify([c.id, c.startedAt, c.events, c.todos, c.checkins, c.teams, jobs, CAL.today()]);
@@ -24,12 +27,12 @@
   }
   function refresh(c) {
     const key = sourceKey(c);
-    if (key === tile.key || tile.asking) return;
+    if (key === tile.key || tile.asking || (tile.failed?.key === key && Date.now() - tile.failed.at < AGAIN_MS)) return;
     tile.asking = true;
     const from = CAL.monday(CAL.today());
     ask(from, CAL.addDays(from, 13))
-      .then((items) => { tile.items = items; tile.key = key; Company.redraw(); if (open) month.load(); })
-      .catch((e) => console.warn(e.message))
+      .then((items) => { tile.items = items; tile.key = key; tile.error = ''; tile.failed = null; Company.redraw(); if (open) month.load(); })
+      .catch((e) => { const first = !tile.error; tile.error = e.message || tr("Couldn't refresh"); tile.said = false; tile.failed = { key, at: Date.now() }; if (first) Company.redraw(); })
       .finally(() => { tile.asking = false; });
   }
 
@@ -40,7 +43,7 @@
   const whoOf = (x) => (x.kind === 'event' ? head(x.by) : x.kind === 'job' ? head(x.bot) : x.kind === 'todo' ? head(x.bot || 'you') : `<span class="cf-you sm">${FLAG}</span>`);
   const titleOf = (x) => (x.kind === 'checkin' ? (x.monthly ? tr('Monthly review') : tr('Day {n} check-in', { n: x.n })) : x.title);
   // The colour of its chip in the month: the bot's, else the project's accent.
-  const colorOfItem = (x) => { const id = x.kind === 'event' ? x.by : x.bot; return id && botById(id) ? colorOf(botById(id)) : x.kind === 'checkin' ? '#f5c542' : '#8e7cff'; };
+  const colorOfItem = (x) => { const id = x.kind === 'event' ? x.by : x.bot; return id && botById(id) ? colorOf(botById(id)) : x.kind === 'checkin' ? 'var(--checkin)' : 'var(--cal-dot)'; };
   const short = (day, opts) => new Date(`${day}T12:00:00Z`).toLocaleDateString(I18n.locale, { ...opts, timeZone: 'UTC' });
   // When an item to come is: its time today, "Tomorrow", else its weekday and date.
   function whenOf(x, now) {
@@ -54,10 +57,16 @@
     refresh(c);
     const now = CAL.today();
     const days = CAL.byDay(tile.items);
-    const week = CAL.week(now).map((d) => `<button type="button" class="cf-cal-day${d === now ? ' today' : ''}${d < now ? ' past' : ''}" data-cf-cal-day="${d}"><span>${esc(short(d, { weekday: 'short' }))}</span><b>${esc(String(Number(d.slice(8))))}</b><i${days.get(d)?.length ? ` style="--c:${esc(colorOfItem(days.get(d)[0]))}"` : ' class="none"'}></i></button>`).join('');
+    // A day's name for a screen reader is its whole date and how many items it has (the dot says it only to the eye); today is aria-current.
+    const named = (d) => { const n = days.get(d)?.length || 0; return `${short(d, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${n ? `, ${trn(n, '{n} item', '{n} items')}` : ''}`; };
+    const week = CAL.week(now).map((d) => `<button type="button" class="cf-cal-day${d === now ? ' today' : ''}${d < now ? ' past' : ''}" data-cf-cal-day="${d}"${d === now ? ' aria-current="date"' : ''} aria-label="${esc(named(d))}"><span>${esc(short(d, { weekday: 'short' }))}</span><b>${esc(String(Number(d.slice(8))))}</b><i${days.get(d)?.length ? ` style="--c:${esc(colorOfItem(days.get(d)[0]))}"` : ' class="none"'}></i></button>`).join('');
     const next = CAL.next(tile.items, now);
+    // The failed read, announced once; it stays as a plain line until a read succeeds.
+    const alert = tile.error ? `<p class="cf-cal-error"${tile.said ? '' : ' role="alert"'}>${tr("Couldn't refresh")}</p>` : '';
+    tile.said = !!tile.error;
     return `<section class="cf-cal" data-cf-cal tabindex="0" aria-label="${tr('Calendar')}">
       <div class="cf-room-head"><i class="cf-dot"></i>${tr('Calendar')}</div>
+      ${alert}
       <div class="cf-cal-week">${week}</div>
       ${next.length ? `<div class="cf-cal-next">${next.map((x) => rowHTML(x, whenOf(x, now))).join('')}</div>` : ''}
     </section>`;
@@ -164,5 +173,5 @@
     } catch (e) { toast(e.message, true); return false; }
   }
 
-  Company.calendar = { tile: tileHTML, wire, sig: () => tile.key };
+  Company.calendar = { tile: tileHTML, wire, sig: () => [tile.key, tile.error] };
 })();

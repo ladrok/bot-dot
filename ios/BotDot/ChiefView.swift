@@ -102,7 +102,7 @@ private struct ChiefChat: View {
                         }
                         ForEach(s.queued, id: \.id) { q in
                             VStack(alignment: .trailing, spacing: 4) {
-                                Mine(text: q.text, files: q.attachments, waiting: true)
+                                Mine(text: q.text, files: q.attachments, waiting: true, about: CardEdit.shared.about(ref: q.card))
                                 if q.steering { Text(tr("Steering…")).font(.caption).foregroundStyle(.secondary) }
                                 else {
                                     HStack {
@@ -233,7 +233,7 @@ struct ChiefRow: View {
                     .frame(maxWidth: .infinity, alignment: line.role == "user" ? .trailing : .leading)
             }
             if line.role == "user" {
-                Mine(text: line.text, files: line.files, waiting: false)
+                Mine(text: line.text, files: line.files, waiting: false, about: line.about)
             } else {
                 if let from = line.from { Text(from).font(.footnote).foregroundStyle(.secondary) }
                 if !line.text.isEmpty { MarkdownView(text: line.text) }

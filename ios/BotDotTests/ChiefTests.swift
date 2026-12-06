@@ -11,7 +11,7 @@ final class ChiefTests: XCTestCase {
                       chips: [ChiefChip] = [], mail: MailView? = nil, pages: [PageRef] = []) -> ChiefLine {
         ChiefLine(index: 0, role: role, text: text, error: nil, files: [], from: from, team: team, teamColor: "#1d9e75",
                   project: team == nil ? nil : "Spring beds", rates: rates, rating: rating, pending: false, time: "09:00",
-                  suggests: suggests, declined: declined, questions: questions, choices: choices, chips: chips, mail: mail, pages: pages)
+                  suggests: suggests, declined: declined, questions: questions, choices: choices, chips: chips, mail: mail, pages: pages, about: nil)
     }
 
     func testEveryKindOfMessageDraws() {

@@ -98,3 +98,5 @@ extension PageBlocks: @retroactive @unchecked Sendable {}
 extension TileTicks: @retroactive @unchecked Sendable {}
 extension CalendarDesk: @retroactive @unchecked Sendable {}
 extension CalendarState: @retroactive @unchecked Sendable {}
+extension CardEdit.Target: @retroactive @unchecked Sendable {}
+extension ProjectDesk.CheckinResult: @retroactive @unchecked Sendable {}

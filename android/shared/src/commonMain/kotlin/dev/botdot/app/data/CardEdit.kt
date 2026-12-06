@@ -38,6 +38,9 @@ object CardEdit {
      */
     fun nameOf(ref: TileRef): String = if (ref.id in PIECES) ProjectBoard.label(ref.id) else ref.label
 
+    /** The tile's name small above an owner's message that was about it ([nameOf]); null for a plain message. */
+    fun about(ref: TileRef?): String? = ref?.takeIf { it.label.isNotEmpty() }?.let(::nameOf)
+
     /** The tile's id and project as a message sends them, or null for a plain message. */
     fun ids(t: Target?): Pair<String, String>? = t?.let { it.id to it.project }
 }

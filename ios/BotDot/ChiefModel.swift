@@ -72,8 +72,18 @@ final class ChiefModel: MessageBox {
     func takeUnsent() -> String { desk.takeUnsent() }
     func stopFromBox() { desk.stopReply() }
 
+    /// The board tile pointed at while this is the project's own Chief chat (ADR 276): the message carries it, and sending clears it.
+    private var pointed: CardEdit.Target? {
+        state?.chatId.flatMap { CardPointer.shared.pointed(in: ProjectChats.Open(kind: ProjectChats.shared.CHIEF, id: $0)) }
+    }
+    var pointedLabel: String? { pointed?.label }
+    func unpoint() { CardPointer.shared.target = nil }
+
     func send(_ text: String) async -> Bool {
-        (try? await desk.send(text: text, card: nil))?.boolValue ?? false
+        let tile = pointed
+        let went = (try? await desk.send(text: text, card: tile))?.boolValue ?? false
+        if went, let tile { CardPointer.shared.sent(tile) }
+        return went
     }
 
     func takeFailed(typed: String) -> String? {

@@ -114,7 +114,11 @@ struct OverviewTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(ProjectBoard.shared.label(k: key)).font(.headline)
+            HStack {
+                Text(ProjectBoard.shared.label(k: key)).font(.headline)
+                Spacer(minLength: 0)
+                CardPencil(id: key, label: ProjectBoard.shared.label(k: key))
+            }
             if let problem = state.problem { Text(problem).font(.caption).foregroundStyle(.red) }
             if let d = state.snapshot {
                 switch key {
@@ -129,6 +133,7 @@ struct OverviewTile: View {
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 12))
+        .cardRing(key)
         .accessibilityIdentifier("overview-\(key)")
     }
 }

@@ -80,6 +80,13 @@ object ProjectRules {
     /** A count on a head or a space: "99+" past 99 (Android's ProjectChiefButton). */
     fun countText(n: Int): String = if (n > 99) "99+" else n.toString()
 
+    /** The words "Change direction" on a check-in starts a Chief chat with: the day's, or the ongoing project's monthly review. */
+    fun checkinWords(c: Company, day: Int, monthly: Boolean): String {
+        val project = c.name.ifBlank { c.start }
+        return (if (monthly) tr("Monthly review of {project}: I want to change direction.", "project" to project)
+        else tr("Day {n} check-in of {project}: I want to change direction.", "n" to day, "project" to project)) + " "
+    }
+
     /** How long a card's ask may be (Android's ask field). */
     const val ASK_MAX = 200
 
@@ -211,6 +218,24 @@ class ProjectState(
     /** What a failed tap said, once per [noticeCount]. */
     val notice: String?,
     val noticeCount: Int,
+    /**
+     * The check-in that waits (Android's CheckinCard): the 90-day one under the days line, or, on an ongoing project
+     * (days off), its monthly review ([monthly]), which stands alone in the `days` tile and the flow. Null for none.
+     */
+    val checkin: CheckinDue? = null,
+    val monthly: Boolean = false,
+    /**
+     * The chat the board's pencil opens ([CardEdit.chatOf], ADR 276): the Project Manager's, else the project's own
+     * Chief chat; null where the pencil is not drawn (no `card-edit`, the project is not running, no chat to open).
+     */
+    val editChat: ProjectChats.Open? = null,
+    /** A goal's menu has Change ([GoalAsk.shows], `objective-change`) and Remove ([GoalAsk.removes], `objective-remove`). */
+    val goalChange: Boolean = false,
+    val goalRemove: Boolean = false,
+    /** The team chips under the project's title (#1513): with overview-board only, as Android's. */
+    val chips: List<ProjectRules.TeamChip> = emptyList(),
+    /** A board never arranged on a botdot with `project-layout`: a long press on it may start the canvas ([ProjectDesk.arrangeFirst], ADR 130). */
+    val arrangeable: Boolean = false,
 ) {
     val running: Boolean get() = project?.running == true
     /** On a phone (ADR 147): the arranged board's tiles in the order its column reads them. */
@@ -236,6 +261,8 @@ class ProjectDesk(private val store: Store, private val api: Api, private val sc
         val todoFilter: String = "all", val adding: Boolean = false,
         /** The board's overview tiles' snapshot (overview-board), read while the page is followed. */
         val recorded: OverviewState = OverviewState(),
+        /** Goals on their way off: gone from the board before botdot answers, back when it refuses. */
+        val removingGoals: Set<String> = emptySet(),
     )
     private val local = MutableStateFlow(Local())
 
@@ -344,7 +371,14 @@ class ProjectDesk(private val store: Store, private val api: Api, private val sc
             teamCandidates = if (c != null && on("teams")) ManyProjects.teamCandidates(c, bots) else emptyList(),
             todo = if (c != null && on("todo")) ProjectTodo.panel(c, bots, x.todoFilter, features) else null,
             adding = x.adding,
-            canvas = c?.let { BoardCanvas.arranged(f, it.layout, BoardCanvas.tiles(f, it, false, board, cards, filesTile)) },
+            canvas = c?.let { BoardCanvas.arranged(f, it.layout, tilesOf(f, it, board, cards, filesTile, x.removingGoals)) },
+            arrangeable = c != null && BoardCanvas.FEATURE in f && BoardCanvas.arranged(f, c.layout, tilesOf(f, c, board, cards, filesTile, x.removingGoals)) == null,
+            checkin = c?.takeIf { on("days") || it.ongoing }?.checkin,
+            monthly = c != null && !on("days") && c.ongoing,
+            editChat = if (c != null) CardEdit.chatOf(c, f.toList(), bots) else null,
+            goalChange = GoalAsk.shows(f),
+            goalRemove = GoalAsk.removes(f),
+            chips = if (c != null && board) ProjectRules.teamChips(c, bots, features, groups, waits) else emptyList(),
             logins = c != null && ProjectLogins.FEATURE in f,
             sizes = c != null && ProjectCards.TEXT_SIZE in f,
             tidying = x.tidying,
@@ -355,7 +389,7 @@ class ProjectDesk(private val store: Store, private val api: Api, private val sc
             day = c?.day?.takeIf { on("days") },
             needs = here,
             // With "Show as" (#690) the objectives are the board's "goals" piece; before it, always on the whiteboard.
-            goals = if (c == null) emptyList() else if (CompanyFloor.DISPLAY !in f || on("goals")) c.objectives else emptyList(),
+            goals = if (c == null) emptyList() else if (CompanyFloor.DISPLAY !in f || on("goals")) c.objectives.filter { it.id !in x.removingGoals } else emptyList(),
             goal = c?.goal.orEmpty(),
             cards = cards,
             fresh = x.fresh,
@@ -376,6 +410,10 @@ class ProjectDesk(private val store: Store, private val api: Api, private val sc
             noticeCount = x.noticeCount,
         )
     }
+
+    /** The tiles the board has now, a goal on its way off not among them (the arranged board and the first arrange read the same). */
+    private fun tilesOf(f: List<String>, c: Company, board: Boolean, cards: List<ProjectCards.Slot>?, files: Boolean, removing: Set<String>): List<String> =
+        BoardCanvas.tiles(f, c, false, board, cards, files).filterNot { it.startsWith("goal:") && it.removePrefix("goal:") in removing }
 
     private fun say(text: String?) = local.update { it.copy(notice = text ?: tr("That didn't work"), noticeCount = it.noticeCount + 1) }
 
@@ -527,6 +565,68 @@ class ProjectDesk(private val store: Store, private val api: Api, private val sc
     /** The arranged board after a tile was moved or resized ([BoardCanvas.drag]): saved whole, so every app shows the same. */
     @Throws(Exception::class)
     suspend fun arrange(layout: Map<String, BoardCanvas.R>): Boolean = call { it.setLayout(BoardCanvas.raw(layout)) }
+
+    /**
+     * A long press on a board never arranged, where the canvas is drawn (ADR 130, ADR 273): every tile it has is put on
+     * the canvas, each at the first free spot in the order the column reads them, and that is saved. False where there
+     * is nothing to start (no `project-layout`, already arranged, no tile) or botdot refused (said).
+     */
+    @Throws(Exception::class)
+    suspend fun arrangeFirst(): Boolean {
+        val s = _state.value
+        val c = s.project ?: return false
+        if (!s.arrangeable) return false
+        val ids = tilesOf(store.version.value.value?.features.orEmpty(), c, s.board, s.cards, s.filesTile, local.value.removingGoals)
+        if (ids.isEmpty()) return false
+        return arrange(BoardCanvas.complete(emptyMap(), ids))
+    }
+
+    /** What an answer to a check-in came to: whether botdot took it, and for "change" the words the Chief chat starts with. */
+    class CheckinResult(val went: Boolean, val words: String)
+
+    /**
+     * Keep going, Change direction or Stop on the check-in that waits (Android's CheckinCard): the answer's project is
+     * taken into the page; Stop says how many jobs of the project's bots it switched off; Change direction hands back
+     * the words that start a Chief chat about it ([ProjectRules.checkinWords]). A refusal says why.
+     */
+    @Throws(Exception::class)
+    suspend fun answerCheckin(day: Int, decision: String): CheckinResult {
+        val c = company() ?: return CheckinResult(false, "")
+        val monthly = !ProjectBoard.shows(c, "days") && c.ongoing
+        val d = try {
+            api.answerCheckin(day, decision)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            say(e.message)
+            scope.launch { runCatching { store.company.refresh() } }
+            return CheckinResult(false, "")
+        }
+        store.tookProject(d.company)
+        if (decision == "stop") say(trn(d.paused, "Switched off {n} job of the project's bots.", "Switched off {n} jobs of the project's bots."))
+        return CheckinResult(true, if (decision == "change") ProjectRules.checkinWords(c, day, monthly) else "")
+    }
+
+    /** A goal's Remove: off the board at once; a refusal puts it back (said). */
+    @Throws(Exception::class)
+    suspend fun removeGoal(id: String): Boolean {
+        local.update { it.copy(removingGoals = it.removingGoals + id) }
+        try { return call { it.removeObjective(id) } } finally { local.update { it.copy(removingGoals = it.removingGoals - id) } }
+    }
+
+    /** A goal's Change (#820): [text] sent to the Chief, and the id of the Chief chat it started ("" when refused, said, or nothing typed). */
+    @Throws(Exception::class)
+    suspend fun askGoalChange(id: String, text: String): String {
+        val words = text.trim()
+        if (words.isEmpty()) return ""
+        return try {
+            api.askObjectiveChange(id, words)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            say(e.message); ""
+        }
+    }
 
     /** A card's Remove: off the row at once; a refusal puts it back. */
     @Throws(Exception::class)

@@ -9,6 +9,7 @@ import BotdotShared
 final class ChatModel: MessageBox {
     private(set) var state: BotChatState?
     private let chat: BotChat
+    private let botId: String
     private var watching: Kotlinx_coroutines_coreJob?
     let mentions: MentionBox?
     private let inbox = QuoteInbox()
@@ -22,6 +23,7 @@ final class ChatModel: MessageBox {
 
     init(home: HomeStore, botId: String) {
         chat = home.chat(botId: botId)
+        self.botId = botId
         mentions = home.mentions(chat: botId)
     }
 
@@ -72,8 +74,16 @@ final class ChatModel: MessageBox {
     func dismissPlan() { chat.dismissPlan() }
 
     /// Sends what is typed; false when it didn't go (it comes back to the box with the line saying why).
+    /// The board tile pointed at while this is the project's chat (ADR 276): the message carries it, and sending clears it.
+    private var pointed: CardEdit.Target? { CardPointer.shared.pointed(in: ProjectChats.Open(kind: ProjectChats.shared.BOT, id: botId)) }
+    var pointedLabel: String? { pointed?.label }
+    func unpoint() { CardPointer.shared.target = nil }
+
     func send(_ text: String) async -> Bool {
-        (try? await chat.send(text: text, card: nil))?.boolValue ?? false
+        let tile = pointed
+        let went = (try? await chat.send(text: text, card: tile))?.boolValue ?? false
+        if went, let tile { CardPointer.shared.sent(tile) }
+        return went
     }
 
     /// A failed message the box takes back, in front of what was typed since ([withFailed], as on Android).

@@ -3329,6 +3329,9 @@ button.ct-team:hover, button.ct-team.here { background: var(--sunk); color: var(
 .cf-lead-chip .cf-crown { position: static; padding: 0; background: none; }
 .cf-lead-chip svg.team-crown { width: 12px; height: 12px; fill: var(--warn-text); flex: none; }
 .cf-add { position: relative; margin-top: var(--sp-4); }
+/* The Add button may say that it starts a bot ("Add · starts Ada on 10 Dec"): it wraps to two lines before it takes the field's room. */
+.cf-add .co-go[data-cf-add-go] { max-width: 45%; padding-top: var(--sp-4); padding-bottom: var(--sp-4); line-height: 1.2; text-align: center; }
+.cf-add input[name="task"] { min-width: 5em; }
 /* The Who and Due menus open under the row, at its side of each button (#1511). */
 .cf-add-wrap { position: relative; }
 .cf-add-wrap > .cf-menu { top: calc(100% + var(--sp-4)); }

@@ -30,7 +30,7 @@ botdot is only reached through its front door (ADR 028), so `npm start` runs bot
 
 On GitHub, the **Tests** workflow runs them and builds the Android app, on every pull request and before the **Images** and **Android** workflows publish. When a test fails, nothing is published, and the VM and phones keep the last good version. Every workflow runs on GitHub's own throwaway machines, and `test/workflows.test.js` fails when one names any other runner. It also runs the separate-users test as root (`test/users.test.js`) and scans the history for secrets (gitleaks).
 
-`npm test` runs `test/*.test.js` and `tests/theme-parity.test.js`; `tests/integration/` holds the checks the Makefile and the workflows call by path (the link check and the real installs, see `make help`), and `scripts/check-docs.test.mjs` the link check's own tests.
+`npm test` runs `test/*.test.js` but the installer's files and `tests/theme-parity.test.js`; `tests/integration/` holds the checks the Makefile and the workflows call by path (the link check and the real installs, see `make help`), and `scripts/check-docs.test.mjs` the link check's own tests.
 
 `make lint` checks the documentation's links, that every JavaScript file parses (`scripts/check-code.js`), and the types of the files `tsconfig.json` includes (`scripts/typecheck.sh`). Those are marked `// @ts-check` and typed with JSDoc. botdot has no npm dependencies, so the type check fetches a pinned TypeScript with npm into `~/.cache/botdot-tsc`, never into the checkout. Mark a file and add it to `tsconfig.json` to have it checked.
 

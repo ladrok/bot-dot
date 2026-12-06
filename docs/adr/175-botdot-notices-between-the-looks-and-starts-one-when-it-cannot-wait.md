@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (2026-11-10, the owner asked for a proactivity system that feels like a human assistant)
 - **Changes:** [ADR 006](006-a-look-is-its-own-read-only-chief-session.md) (a look starts at the clock's times and also when botdot noticed something; the first look of the day is the brief and the last closes the day without named times; up to 8 messages a day by default, 10 at most, over 9 looks)
+- **Changed by:** [ADR 287](287-without-jev-a-job-that-failed-twice-and-a-card-that-waited-12-hours-start-a-look.md) (without Jev, a job that failed twice and a card that waited 12 hours start a look; this is no longer "nothing is asked and it waits")
 - **Keeps:** [ADR 006](006-a-look-is-its-own-read-only-chief-session.md) (a look only reads and ends with one message or NOTHING), [ADR 082](082-the-admin-chooses-haiku-or-jev-to-pick-who-answers-in-a-group.md) (Jev is the admin's choice, its key held in memory alone)
 
 ## Context

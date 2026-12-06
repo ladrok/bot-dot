@@ -15,14 +15,14 @@ const at = (iso) => new Date(iso);
 // The looks of a botdot server started at `started`, with a clock the test sets.
 function make({ started = '2026-10-05T06:00:00Z', dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-look-')), answer = 'Your backup check never finished. Want me to run it again?' } = {}) {
   const w = {
-    dir, clock: at(started), busy: false, answer, item: null, woken: [], wrote: 0, reasons: [], posted: [], projects: [{ id: 'p1', name: 'Qwotz', color: '#16a34a' }], ids: [], offered: [], inputs: [], kinds: [], apps: [], runs: 0, log: [],
+    dir, clock: at(started), busy: false, answer, item: null, woken: [], wrote: 0, reasons: [], posted: [], asked: [], projects: [{ id: 'p1', name: 'Qwotz', color: '#16a34a' }], ids: [], offered: [], inputs: [], kinds: [], apps: [], runs: 0, log: [],
     settings: { unaskedPerDay: 3, quietHours: { start: 22, end: 7, timeZone: 'UTC' } },
   };
   w.looks = look.create({
     dataDir: dir, settings: { get: () => w.settings }, busy: () => w.busy, now: () => w.clock, log: (l) => w.log.push(l),
     input: ({ raised, kind, reason }) => { w.inputs.push(raised); w.kinds.push(kind); w.reasons.push(reason?.key || null); return { system: 's', prompt: 'p' }; },
     reads: () => w.apps, projectNamed: (n) => w.projects.find((p) => p.id === n || p.name.toLowerCase() === String(n).toLowerCase()) || null,
-    noticed: async () => (w.item && !w.woken.includes(w.item.key) ? w.item : null), woke: (k) => w.woken.push(k), ownerWroteAt: () => w.wrote,
+    noticed: async (ask) => { w.asked.push(ask); return w.item && !w.woken.includes(w.item.key) ? w.item : null; }, woke: (k) => w.woken.push(k), ownerWroteAt: () => w.wrote,
     run: async () => { w.runs++; if (w.answer instanceof Error) throw w.answer; return typeof w.answer === 'function' ? w.answer() : w.answer; },
     post: (text, id, asked) => { w.posted.push(text); w.ids.push(id); w.offered.push(asked); return 'chat-1'; },
   });
@@ -475,6 +475,20 @@ test('between the looks of the clock, what attention noticed starts a look: once
   assert.deepEqual(await w.tickAt('2026-10-05T10:50:00Z'), { looked: false, reason: 'limit' }, 'not twice a day');
   w.settings.unaskedPerDay = 0;
   assert.deepEqual(await w.tickAt('2026-10-06T10:50:00Z'), { looked: false, reason: 'off' });
+});
+
+test('a look attention starts is told how far the next look by the clock is, and a weight-2 item\'s message is not urgent (ADR 287)', async () => {
+  const w = make();
+  w.item = { key: 'job:j1:r2', kind: 'job', weight: 2, text: 'A job failed twice' };
+  w.settings.lookTimes = ['09:00', '16:00'];
+  assert.equal((await w.tickAt('2026-10-05T11:00:00Z')).noticed, 'job:j1:r2');
+  assert.deepEqual([w.asked[0].nextLook, w.asked[0].nextInMin], ['16:00', 300], 'from 11:00 to 16:00');
+  assert.equal(w.offered.at(-1).urgent, undefined, 'it rings as a reply does');
+  w.item = { key: 'card:c1', kind: 'card', weight: 2, text: 'A card waits' };
+  await w.tickAt('2026-10-05T15:30:00Z');
+  assert.equal(w.asked.at(-1).nextInMin, 30);
+  await w.tickAt('2026-10-05T16:20:00Z'); // past the last time of the day: the first of tomorrow, through the quiet hours
+  assert.equal(w.asked.at(-1).nextInMin, 16 * 60 + 40);
 });
 
 test('without a time named, the first look of the day is the brief and the last closes it (ADR 175)', async () => {

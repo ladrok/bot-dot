@@ -133,3 +133,15 @@ test("a resumed turn after the Chief's card of questions is told the card closed
   const answered = await say(id, 'Which account?\n→ Work\n\nWhich day?\n→ –');
   assert.doesNotMatch(context(answered) || '', /card of questions/, "the card's own answers close nothing");
 });
+
+// #1917: the Chief is told the real limit of its unasked messages, taken from the constants of lib/look.js, so the text
+// cannot drift from what the code does again (ADR 175: 8 a day to start with, 10 at most).
+test('the Chief is told how many unasked messages it may write from the look constants, not from a number of its own', async () => {
+  const { DEFAULT_A_DAY, MAX_A_DAY } = require('../lib/look');
+  const id = (await srv.api('/chief/chats', { method: 'POST' })).data.id;
+  const section = (await say(id, 'Hello')).system.match(/Writing first:\n([^]*?)\n\n/)[1];
+  const first = section.split('\n')[0];
+  assert.ok(first.includes(`at most ${DEFAULT_A_DAY} a day to start with, ${MAX_A_DAY} at most`), `the first bullet names ${DEFAULT_A_DAY} and ${MAX_A_DAY}: ${first}`);
+  assert.doesNotMatch(first, /at most three a day|often none/, 'no old number of its own');
+  assert.ok(section.includes(`perDay: 0 = off, up to ${MAX_A_DAY}`), 'the writing_first line takes the most from the constant too');
+});

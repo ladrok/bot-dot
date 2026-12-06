@@ -12,7 +12,7 @@ botdot gives each person a team of AI bots they run by chat: a Chief of Staff cr
 
 [Milestone 2](docs/product/milestone2.md): a bot with a new reply shows dots in the list and a "New" line in its chat, a working bot says what it is about to do, the Chief writes each new bot as one job with what it never does, and notifications follow unread state, on the web page and in the Android app.
 
-[Milestone 3](docs/product/milestone3.md): the Chief of Staff writes first, at most three times a day and only when it has something tied to the owner (a follow-up, a tip, a fresh find, a joke), as a plain Chief message with 👍 and 👎 under it, on the web page and in the Android app.
+[Milestone 3](docs/product/milestone3.md): the Chief of Staff writes first, at most three times a day as scoped (since [ADR 175](docs/adr/175-botdot-notices-between-the-looks-and-starts-one-when-it-cannot-wait.md) the limit is 8 a day by default and 10 at most) and only when it has something tied to the owner (a follow-up, a tip, a fresh find, a joke), as a plain Chief message with 👍 and 👎 under it, on the web page and in the Android app.
 
 [Milestone 4](docs/product/milestone4.md): the Chief of Staff gets a command-line tool installed on the botdot server for one bot, from a registry or a link, without root and only after the owner's OK on a card in Needs you, on the web page and in the Android app.
 

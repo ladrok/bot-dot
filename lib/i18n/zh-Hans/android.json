@@ -673,5 +673,8 @@
   "Updates daily": "每天更新",
   "Updates weekly": "每周更新",
   "Updates monthly": "每月更新",
-  "Updates only when you refresh it": "仅在你刷新时更新"
+  "Updates only when you refresh it": "仅在你刷新时更新",
+  "Refresh {name}": "刷新 {name}",
+  "From {first} to {last}, low {lo}, high {hi}": "从 {first} 到 {last}，最低 {lo}，最高 {hi}",
+  "{label}: {value}": "{label}：{value}"
 }

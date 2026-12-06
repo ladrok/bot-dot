@@ -2027,5 +2027,12 @@
   "Updates daily": "Обновляется каждый день",
   "Updates weekly": "Обновляется каждую неделю",
   "Updates monthly": "Обновляется каждый месяц",
-  "Updates only when you refresh it": "Обновляется только по вашему запросу"
+  "Updates only when you refresh it": "Обновляется только по вашему запросу",
+  "Arrow keys move it, Shift and arrow keys resize it": "Стрелки перемещают плитку, Shift и стрелки меняют её размер",
+  "Resized {name}": "Размер изменён: {name}",
+  "Moved {name}": "Перемещено: {name}",
+  "{names} moved down": "Сдвинуто вниз: {names}",
+  "{label}: {value}": "{label}: {value}",
+  "From {first} to {last}, low {lo}, high {hi}": "От {first} до {last}, минимум {lo}, максимум {hi}",
+  "Refresh {name}": "Обновить {name}"
 }

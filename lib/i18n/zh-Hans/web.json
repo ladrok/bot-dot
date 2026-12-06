@@ -1917,5 +1917,12 @@
   "Updates daily": "每天更新",
   "Updates weekly": "每周更新",
   "Updates monthly": "每月更新",
-  "Updates only when you refresh it": "仅在你刷新时更新"
+  "Updates only when you refresh it": "仅在你刷新时更新",
+  "Arrow keys move it, Shift and arrow keys resize it": "方向键移动，Shift 加方向键调整大小",
+  "Resized {name}": "已调整 {name} 的大小",
+  "Moved {name}": "已移动 {name}",
+  "{names} moved down": "{names} 已下移",
+  "{label}: {value}": "{label}：{value}",
+  "From {first} to {last}, low {lo}, high {hi}": "从 {first} 到 {last}，最低 {lo}，最高 {hi}",
+  "Refresh {name}": "刷新 {name}"
 }

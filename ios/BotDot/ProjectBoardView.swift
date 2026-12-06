@@ -297,7 +297,8 @@ struct BoardCard: View {
                         .frame(width: 28, height: 28)
                 }
                 .buttonStyle(.borderless)
-                .accessibilityLabel(tr("Refresh"))
+                // Each card's buttons name the card, so a screen of cards is not a list of buttons called Refresh (#1888).
+                .accessibilityLabel(tr("Refresh {name}", ["name": card.name]))
                 .accessibilityIdentifier("card-refresh-\(card.id)")
                 Menu {
                     if onSize != nil { sizeRow }
@@ -307,7 +308,7 @@ struct BoardCard: View {
                     // How often it updates (#1886): a line of text from the shared logic, not a control.
                     if let every = ProjectCards.shared.everyLine(k: card) { Divider(); Text(every) }
                 } label: { Image(systemName: "ellipsis").frame(width: 28, height: 28) }
-                .accessibilityLabel(tr("More"))
+                .accessibilityLabel(tr("More for {name}", ["name": card.name]))
             }
             if card.building, card.body == nil {
                 BuildingCard(card: card, figure: figure, scale: scale)
@@ -502,11 +503,14 @@ struct CardBodyView: View {
             HStack(alignment: .bottom, spacing: 4) {
                 ForEach(Array(body.bars.enumerated()), id: \.offset) { i, b in
                     VStack(spacing: 2) {
-                        // The last bar, the newest, is green.
-                        RoundedRectangle(cornerRadius: 2).fill(i == body.bars.count - 1 ? Color.green : Color.secondary.opacity(0.3)).frame(height: 48 * CGFloat(heights[i].floatValue))
+                        // The last bar, the newest, takes the card's tone (green, red, or grey), as its spark does.
+                        RoundedRectangle(cornerRadius: 2).fill(i == body.bars.count - 1 ? Self.toneColor(ProjectCards.shared.lastBarTone(tone: body.tone)) : Color.secondary.opacity(0.3)).frame(height: 48 * CGFloat(heights[i].floatValue))
                         Text(b.label).cardFont(.caption2, scale: scale).foregroundStyle(.secondary).lineLimit(1)
                     }
                     .frame(maxWidth: .infinity)
+                    // One thing for VoiceOver: its label and value, said by the shared rule (#1888).
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(ProjectCards.shared.barLabel(b: b))
                 }
             }
             .frame(height: 64, alignment: .bottom)
@@ -518,6 +522,9 @@ struct CardBodyView: View {
                 }
                 if body.show == "spark", body.points.count > 1 {
                     Spark(points: body.points.map { $0.doubleValue }).foregroundStyle(body.tone == "bad" ? Color.red : .green).frame(height: 28)
+                        // The line in words, from the shared rule (#1888).
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(ProjectCards.shared.sparkSummary(points: body.points) ?? "")
                 }
             }
         }

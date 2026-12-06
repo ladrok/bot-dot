@@ -673,5 +673,8 @@
   "Updates daily": "매일 업데이트",
   "Updates weekly": "매주 업데이트",
   "Updates monthly": "매월 업데이트",
-  "Updates only when you refresh it": "직접 새로고침할 때만 업데이트"
+  "Updates only when you refresh it": "직접 새로고침할 때만 업데이트",
+  "Refresh {name}": "{name} 새로고침",
+  "From {first} to {last}, low {lo}, high {hi}": "{first}에서 {last}까지, 최저 {lo}, 최고 {hi}",
+  "{label}: {value}": "{label}: {value}"
 }

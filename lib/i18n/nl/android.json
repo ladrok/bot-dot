@@ -690,5 +690,8 @@
   "Updates daily": "Wordt dagelijks bijgewerkt",
   "Updates weekly": "Wordt wekelijks bijgewerkt",
   "Updates monthly": "Wordt maandelijks bijgewerkt",
-  "Updates only when you refresh it": "Wordt alleen bijgewerkt als je het vernieuwt"
+  "Updates only when you refresh it": "Wordt alleen bijgewerkt als je het vernieuwt",
+  "Refresh {name}": "{name} vernieuwen",
+  "From {first} to {last}, low {lo}, high {hi}": "Van {first} naar {last}, laagste {lo}, hoogste {hi}",
+  "{label}: {value}": "{label}: {value}"
 }

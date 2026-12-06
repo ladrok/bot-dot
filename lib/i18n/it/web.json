@@ -2027,5 +2027,12 @@
   "Updates daily": "Si aggiorna ogni giorno",
   "Updates weekly": "Si aggiorna ogni settimana",
   "Updates monthly": "Si aggiorna ogni mese",
-  "Updates only when you refresh it": "Si aggiorna solo quando la aggiorni"
+  "Updates only when you refresh it": "Si aggiorna solo quando la aggiorni",
+  "Arrow keys move it, Shift and arrow keys resize it": "I tasti freccia lo spostano, Maiusc e i tasti freccia lo ridimensionano",
+  "Resized {name}": "{name} ridimensionato",
+  "Moved {name}": "{name} spostato",
+  "{names} moved down": "{names} spostato in basso",
+  "{label}: {value}": "{label}: {value}",
+  "From {first} to {last}, low {lo}, high {hi}": "Da {first} a {last}, minimo {lo}, massimo {hi}",
+  "Refresh {name}": "Aggiorna {name}"
 }

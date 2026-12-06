@@ -673,5 +673,8 @@
   "Updates daily": "毎日更新",
   "Updates weekly": "毎週更新",
   "Updates monthly": "毎月更新",
-  "Updates only when you refresh it": "更新は手動のときだけ"
+  "Updates only when you refresh it": "更新は手動のときだけ",
+  "Refresh {name}": "{name}を更新",
+  "From {first} to {last}, low {lo}, high {hi}": "{first}から{last}、最小{lo}、最大{hi}",
+  "{label}: {value}": "{label}: {value}"
 }

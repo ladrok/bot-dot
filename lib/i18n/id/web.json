@@ -1917,5 +1917,12 @@
   "Updates daily": "Diperbarui setiap hari",
   "Updates weekly": "Diperbarui setiap minggu",
   "Updates monthly": "Diperbarui setiap bulan",
-  "Updates only when you refresh it": "Hanya diperbarui saat kamu memuat ulang"
+  "Updates only when you refresh it": "Hanya diperbarui saat kamu memuat ulang",
+  "Arrow keys move it, Shift and arrow keys resize it": "Tombol panah memindahkannya, Shift dan tombol panah mengubah ukurannya",
+  "Resized {name}": "Ukuran {name} diubah",
+  "Moved {name}": "{name} dipindahkan",
+  "{names} moved down": "{names} dipindahkan ke bawah",
+  "{label}: {value}": "{label}: {value}",
+  "From {first} to {last}, low {lo}, high {hi}": "Dari {first} ke {last}, terendah {lo}, tertinggi {hi}",
+  "Refresh {name}": "Muat ulang {name}"
 }

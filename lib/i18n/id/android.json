@@ -673,5 +673,8 @@
   "Updates daily": "Diperbarui setiap hari",
   "Updates weekly": "Diperbarui setiap minggu",
   "Updates monthly": "Diperbarui setiap bulan",
-  "Updates only when you refresh it": "Hanya diperbarui saat kamu memuat ulang"
+  "Updates only when you refresh it": "Hanya diperbarui saat kamu memuat ulang",
+  "Refresh {name}": "Muat ulang {name}",
+  "From {first} to {last}, low {lo}, high {hi}": "Dari {first} ke {last}, terendah {lo}, tertinggi {hi}",
+  "{label}: {value}": "{label}: {value}"
 }

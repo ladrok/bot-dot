@@ -709,5 +709,8 @@
   "Updates daily": "Обновляется каждый день",
   "Updates weekly": "Обновляется каждую неделю",
   "Updates monthly": "Обновляется каждый месяц",
-  "Updates only when you refresh it": "Обновляется только по вашему запросу"
+  "Updates only when you refresh it": "Обновляется только по вашему запросу",
+  "Refresh {name}": "Обновить {name}",
+  "From {first} to {last}, low {lo}, high {hi}": "От {first} до {last}, минимум {lo}, максимум {hi}",
+  "{label}: {value}": "{label}: {value}"
 }

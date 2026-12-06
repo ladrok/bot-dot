@@ -709,5 +709,8 @@
   "Updates daily": "Atualiza todos os dias",
   "Updates weekly": "Atualiza toda semana",
   "Updates monthly": "Atualiza todo mês",
-  "Updates only when you refresh it": "Atualiza só quando você pede"
+  "Updates only when you refresh it": "Atualiza só quando você pede",
+  "Refresh {name}": "Atualizar {name}",
+  "From {first} to {last}, low {lo}, high {hi}": "De {first} a {last}, mínimo {lo}, máximo {hi}",
+  "{label}: {value}": "{label}: {value}"
 }

@@ -1917,5 +1917,12 @@
   "Updates daily": "매일 업데이트",
   "Updates weekly": "매주 업데이트",
   "Updates monthly": "매월 업데이트",
-  "Updates only when you refresh it": "직접 새로고침할 때만 업데이트"
+  "Updates only when you refresh it": "직접 새로고침할 때만 업데이트",
+  "Arrow keys move it, Shift and arrow keys resize it": "화살표 키로 이동하고, Shift와 화살표 키로 크기를 바꿔요",
+  "Resized {name}": "{name} 크기를 바꿨어요",
+  "Moved {name}": "{name}을(를) 이동했어요",
+  "{names} moved down": "{names}을(를) 아래로 이동했어요",
+  "{label}: {value}": "{label}: {value}",
+  "From {first} to {last}, low {lo}, high {hi}": "{first}에서 {last}까지, 최저 {lo}, 최고 {hi}",
+  "Refresh {name}": "{name} 새로고침"
 }

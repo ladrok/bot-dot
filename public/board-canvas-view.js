@@ -26,6 +26,32 @@
   let swallow = false;
 
   const on = () => (state.features || []).includes('project-layout');
+  const HINT = 'bc-hint';
+
+  // What a screen reader calls a tile: a translated name for every kind, a goal, team or card by its own title. board-edit.js
+  // names the tile its pencil points at with it too.
+  function tileName(id, els = []) {
+    const word = (sel) => els[0]?.querySelector?.(sel)?.textContent?.trim() || '';
+    switch (B.kindOf(id)) {
+      case 'days': return state.company?.day ? tr('Day {n} of 90', { n: state.company.day }) : tr('Days');
+      case 'goal': return word('h2') || tr('Goal');
+      case 'room': return word('.cf-room-head, h2') || tr('Team');
+      case 'chief': return typeof chiefTitle === 'function' ? chiefTitle() : tr('Chief of Staff');
+      case 'bot': return word('b') || tr('Bots');
+      case 'suggest': return word('.cf-suggest-text b') || tr('Team');
+      case 'new-team': return tr('New team');
+      case 'new-card': return tr('New card');
+      case 'calendar': return tr('Calendar');
+      case 'todo': return tr('To-do');
+      case 'files': return tr('Files');
+      case 'needs': return tr('Needs you');
+      case 'work': return tr('Current work');
+      case 'blockers': return tr('Blockers');
+      case 'replies': return tr('Latest replies');
+      case 'card': return word('.pc-title, .pc-qhead b') || tr('Card');
+      default: return '';
+    }
+  }
 
   // Each tile of the drawn home and its elements, by tile id.
   const TILES = [
@@ -102,13 +128,23 @@
     const canvas = document.createElement('div');
     canvas.className = 'bc-canvas';
     canvas.style.width = `${B.W}px`;
-    wrap.append(canvas);
-    for (const [id, els] of groups) {
+    // One hint for every tile, said after its name: what the arrow keys do (ADR 130).
+    const hint = document.createElement('p');
+    hint.className = 'bc-hint sr-only';
+    hint.setAttribute('id', HINT);
+    hint.textContent = tr('Arrow keys move it, Shift and arrow keys resize it');
+    wrap.append(hint, canvas);
+    // In the order the canvas reads them, not the table's: Tab and a screen reader follow what is seen (WCAG 1.3.2, 2.4.3).
+    const at = new Map(B.order(layout).map((id, i) => [id, i]));
+    for (const [id, els] of [...groups].sort((a, b) => (at.get(a[0]) ?? at.size) - (at.get(b[0]) ?? at.size))) {
       const t = document.createElement('div');
       t.className = 'bc-tile';
       t.dataset.tile = id;
-      t.tabIndex = 0;
+      t.setAttribute('role', 'group');
+      t.setAttribute('aria-label', tileName(id, els));
       t.append(...els);
+      // The Files and Calendar sections are stops of their own on the page; in a tile the tile is the stop, and Enter on it opens them.
+      for (const section of $$('[data-cf-files], [data-cf-cal]', t)) section.removeAttribute('tabindex');
       t.onkeydown = (e) => key(e, t, c);
       canvas.append(t);
     }
@@ -132,12 +168,18 @@
     const column = narrow(wrap);
     wrap.classList.toggle('bc-column', column);
     if (column) {
-      const at = new Map(B.order(layout).map((id, i) => [id, i]));
       canvas.style.transform = '';
       canvas.style.width = '';
       wrap.style.height = '';
-      for (const t of $$('.bc-tile', canvas)) Object.assign(t.style, { left: '', top: '', width: '', height: '', order: String(at.get(t.dataset.tile) ?? at.size) });
+      reorder(canvas, layout); // the DOM is the reading order: no CSS `order`
+      for (const t of $$('.bc-tile', canvas)) {
+        Object.assign(t.style, { left: '', top: '', width: '', height: '' });
+        // Nothing moves in the column (ADR 273): its tiles are no stops and have no hint of arrow keys.
+        t.removeAttribute('tabindex');
+        t.removeAttribute('aria-describedby');
+      }
       if (typeof ProjectOverview === 'object') ProjectOverview.fit(canvas, false);
+      window.ProjectCards?.fit(canvas, false); // rows hidden to fit a tile are shown again, and their "more" line goes
       return;
     }
     const s = scaleOf(wrap);
@@ -148,8 +190,9 @@
     for (const t of $$('.bc-tile', canvas)) {
       const r = layout[t.dataset.tile];
       if (!r) continue;
-      Object.assign(t.style, { left: `${r[0]}px`, top: `${r[1]}px`, width: `${r[2]}px`, height: `${r[3]}px`, order: '' });
+      Object.assign(t.style, { left: `${r[0]}px`, top: `${r[1]}px`, width: `${r[2]}px`, height: `${r[3]}px` });
     }
+    for (const t of $$('.bc-tile', canvas)) { t.tabIndex = 0; t.setAttribute('aria-describedby', HINT); }
     window.ProjectCards?.fit(canvas);
     if (typeof ProjectOverview === 'object') ProjectOverview.fit(canvas);
   }
@@ -280,17 +323,72 @@
     document.body.classList.remove('bc-dragging');
     swallow = !d.touch;
     setTimeout(() => { swallow = false; });
+    const wrap = d.el.closest('.bc-wrap');
+    if (wrap) reorder($('.bc-canvas', wrap), shown.layout); // dropped: the DOM follows what is seen
     if (shown.layout !== d.from || !d.c.layout) save(d.c, shown.layout);
   }
 
+  // The tiles of `canvas` put in the order `layout` reads them, from the first that is out of place. Element.moveBefore keeps
+  // a moved tile's focus and scroll; without it a tile is re-appended, which blurs the one that had the focus, so it is given
+  // back. Done once a move settles, never on each arrow press. → whether anything moved.
+  function reorder(canvas, layout) {
+    const at = new Map(B.order(layout).map((id, i) => [id, i]));
+    const have = $$('.bc-tile', canvas);
+    const want = [...have].sort((a, b) => (at.get(a.dataset.tile) ?? at.size) - (at.get(b.dataset.tile) ?? at.size));
+    const from = want.findIndex((t, i) => t !== have[i]);
+    if (from < 0) return false;
+    const was = document.activeElement;
+    for (const t of want.slice(from)) { if (canvas.moveBefore) canvas.moveBefore(t, null); else canvas.append(t); }
+    if (!canvas.moveBefore && was && was !== document.activeElement && canvas.contains(was)) was.focus({ preventScroll: true });
+    return true;
+  }
+  // The tiles a move or a resize pushed down: those whose top grew, in the order the canvas reads them.
+  function pushed(before, after, id) {
+    const down = Object.keys(after).filter((k) => k !== id && before[k] && after[k][1] > before[k][1]);
+    const at = new Map(B.order(after).map((k, i) => [k, i]));
+    return down.sort((a, b) => at.get(a) - at.get(b));
+  }
+
+  // The keys of a focused tile: Enter or Space opens what its section does (Files, Calendar); the arrows move it and Shift and the
+  // arrows resize it. A burst of arrows settles after 400 ms: the tiles are put in reading order in the DOM, the result is said
+  // once through the page's own say() (#say), and the layout is saved.
+  let moving = null; // { id, from, resized, c, wrap }: the burst now, from the layout before its first key
   function key(e, t, c) {
+    if (e.target === t && (e.key === 'Enter' || e.key === ' ')) {
+      const section = $('[data-cf-files], [data-cf-cal]', t);
+      if (section) { e.preventDefault(); section.click(); }
+      return;
+    }
     const d = { ArrowLeft: [-STEP, 0], ArrowRight: [STEP, 0], ArrowUp: [0, -STEP], ArrowDown: [0, STEP] }[e.key];
     if (!d || e.target !== t || t.closest('.bc-column')) return;
     e.preventDefault();
-    shown.layout = B.drag(shown.layout, t.dataset.tile, e.shiftKey ? 'se' : null, d[0], d[1]);
-    place(t.closest('.bc-wrap'));
+    const id = t.dataset.tile;
+    if (moving && moving.id !== id) settle();
+    moving ||= { id, from: shown.layout, resized: false, c, wrap: t.closest('.bc-wrap') };
+    moving.resized ||= e.shiftKey;
+    shown.layout = B.drag(shown.layout, id, e.shiftKey ? 'se' : null, d[0], d[1]);
+    place(moving.wrap);
     clearTimeout(saving);
-    saving = setTimeout(() => save(c, shown.layout), 400);
+    saving = setTimeout(settle, 400);
+  }
+  function settle() {
+    clearTimeout(saving);
+    const m = moving;
+    moving = null;
+    if (!m || !shown) return;
+    const canvas = $('.bc-canvas', m.wrap);
+    if (canvas) { reorder(canvas, shown.layout); announce(m, canvas); }
+    save(m.c, shown.layout);
+  }
+  // "Moved Calendar", or "Resized Calendar", and the tiles it pushed down: nothing when the key moved nothing (an edge).
+  function announce(m, canvas) {
+    const names = new Map($$('.bc-tile', canvas).map((t) => [t.dataset.tile, t.getAttribute('aria-label')]));
+    const down = pushed(m.from, shown.layout, m.id).map((id) => names.get(id)).filter(Boolean);
+    if (String(m.from[m.id]) === String(shown.layout[m.id]) && !down.length) return;
+    const name = names.get(m.id) || '';
+    const said = [m.resized ? tr('Resized {name}', { name }) : tr('Moved {name}', { name })];
+    if (down.length) said.push(tr('{names} moved down', { names: down.join(', ') }));
+    if (typeof say === 'function') say(said.join('. '));
   }
 
   // The layout kept on the project at once (the page draws it as it is), then sent; botdot's answer is drawn. The project is
@@ -321,5 +419,5 @@
     return groups.size ? B.complete(B.measured(rects(groups, home), home.clientWidth), [...groups.keys()]) : null;
   }
 
-  window.BoardView = { apply, busy, seen, save, tiles, sig: () => [on()] };
+  window.BoardView = { apply, busy, seen, save, tiles, tileName, reorder, pushed, sig: () => [on()] };
 })();

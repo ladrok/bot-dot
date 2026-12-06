@@ -2017,5 +2017,12 @@
   "Updates daily": "Aktualizuje się codziennie",
   "Updates weekly": "Aktualizuje się co tydzień",
   "Updates monthly": "Aktualizuje się co miesiąc",
-  "Updates only when you refresh it": "Aktualizuje się tylko po odświeżeniu"
+  "Updates only when you refresh it": "Aktualizuje się tylko po odświeżeniu",
+  "Arrow keys move it, Shift and arrow keys resize it": "Strzałki przesuwają kafelek, Shift i strzałki zmieniają jego rozmiar",
+  "Resized {name}": "Zmieniono rozmiar: {name}",
+  "Moved {name}": "Przeniesiono: {name}",
+  "{names} moved down": "Przesunięto w dół: {names}",
+  "{label}: {value}": "{label}: {value}",
+  "From {first} to {last}, low {lo}, high {hi}": "Od {first} do {last}, najniżej {lo}, najwyżej {hi}",
+  "Refresh {name}": "Odśwież {name}"
 }

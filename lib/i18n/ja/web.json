@@ -1917,5 +1917,12 @@
   "Updates daily": "毎日更新",
   "Updates weekly": "毎週更新",
   "Updates monthly": "毎月更新",
-  "Updates only when you refresh it": "更新は手動のときだけ"
+  "Updates only when you refresh it": "更新は手動のときだけ",
+  "Arrow keys move it, Shift and arrow keys resize it": "矢印キーで移動、Shift と矢印キーでサイズ変更",
+  "Resized {name}": "{name}のサイズを変更しました",
+  "Moved {name}": "{name}を移動しました",
+  "{names} moved down": "{names}を下に移動しました",
+  "{label}: {value}": "{label}: {value}",
+  "From {first} to {last}, low {lo}, high {hi}": "{first}から{last}、最小{lo}、最大{hi}",
+  "Refresh {name}": "{name}を更新"
 }

@@ -1972,5 +1972,12 @@
   "Updates daily": "Her gün güncellenir",
   "Updates weekly": "Her hafta güncellenir",
   "Updates monthly": "Her ay güncellenir",
-  "Updates only when you refresh it": "Yalnızca sen yenilediğinde güncellenir"
+  "Updates only when you refresh it": "Yalnızca sen yenilediğinde güncellenir",
+  "Arrow keys move it, Shift and arrow keys resize it": "Ok tuşları taşır, Shift ve ok tuşları yeniden boyutlandırır",
+  "Resized {name}": "{name} yeniden boyutlandırıldı",
+  "Moved {name}": "{name} taşındı",
+  "{names} moved down": "{names} aşağı taşındı",
+  "{label}: {value}": "{label}: {value}",
+  "From {first} to {last}, low {lo}, high {hi}": "{first} değerinden {last} değerine, en düşük {lo}, en yüksek {hi}",
+  "Refresh {name}": "Yenile: {name}"
 }

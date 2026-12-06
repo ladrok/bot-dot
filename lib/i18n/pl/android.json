@@ -1578,5 +1578,8 @@
   "Updates daily": "Aktualizuje się codziennie",
   "Updates weekly": "Aktualizuje się co tydzień",
   "Updates monthly": "Aktualizuje się co miesiąc",
-  "Updates only when you refresh it": "Aktualizuje się tylko po odświeżeniu"
+  "Updates only when you refresh it": "Aktualizuje się tylko po odświeżeniu",
+  "Refresh {name}": "Odśwież {name}",
+  "From {first} to {last}, low {lo}, high {hi}": "Od {first} do {last}, najniżej {lo}, najwyżej {hi}",
+  "{label}: {value}": "{label}: {value}"
 }

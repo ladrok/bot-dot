@@ -53,7 +53,7 @@ test("a failed refresh over a body says it could not refresh and from when, in t
   assert.match(html, new RegExp(`<div class="pc-age stale" data-pc-at="${stale().readAt}" data-pc-stale title="Took too long; trying again soon">Couldn&#39;t refresh · from 2d ago</div>`));
   assert.doesNotMatch(html, /pc-failed/, 'it replaces the faint error line');
   assert.match(html, /<div class="pc-card[^"]* failed"/);
-  assert.match(html, /<b>7<\/b>/, 'the old value is still drawn');
+  assert.match(html, /<b [^>]*>7<\/b>/, 'the old value is still drawn');
 });
 
 test("the error in the title is drawn as text, and a card that needs a login keeps its Add login button", () => {

@@ -1972,5 +1972,12 @@
   "Updates daily": "Wordt dagelijks bijgewerkt",
   "Updates weekly": "Wordt wekelijks bijgewerkt",
   "Updates monthly": "Wordt maandelijks bijgewerkt",
-  "Updates only when you refresh it": "Wordt alleen bijgewerkt als je het vernieuwt"
+  "Updates only when you refresh it": "Wordt alleen bijgewerkt als je het vernieuwt",
+  "Arrow keys move it, Shift and arrow keys resize it": "Met de pijltjestoetsen verplaats je het, met Shift en de pijltjestoetsen wijzig je het formaat",
+  "Resized {name}": "Formaat van {name} gewijzigd",
+  "Moved {name}": "{name} verplaatst",
+  "{names} moved down": "{names} naar beneden verplaatst",
+  "{label}: {value}": "{label}: {value}",
+  "From {first} to {last}, low {lo}, high {hi}": "Van {first} naar {last}, laagste {lo}, hoogste {hi}",
+  "Refresh {name}": "{name} vernieuwen"
 }

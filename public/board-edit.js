@@ -44,7 +44,8 @@
         const id = t.id(mark);
         const title = t.title(mark);
         if (!tile || !title || $('.be-pencil', tile)) continue;
-        const label = title.textContent.trim();
+        // The tile's name is the canvas's (board-canvas-view.js tileName): one name for a screen reader and for the chip.
+        const label = window.BoardView?.tileName(id, [tile]) || title.textContent.trim();
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = `be-pencil${t.inHead ? '' : ' be-abs'}`;

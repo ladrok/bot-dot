@@ -19,7 +19,10 @@ object BoardCanvas {
     private const val MAX_H = 4000
 
     /** A kind's smallest, its first size and, for a button (New team, New card), its tallest: as tall as a button. */
-    class Kind(val minW: Int, val minH: Int, val w: Int, val h: Int, val maxH: Int = MAX_H)
+    class Kind(val minW: Int, val minH: Int, val w: Int, val h: Int, val maxH: Int = MAX_H) {
+        /** Whether the owner can change its height: not a button, whose height is all but fixed. */
+        val resizesTall get() = maxH - minH >= NEAR
+    }
     val KINDS = mapOf(
         "days" to Kind(480, 96, 1200, 140),
         "goal" to Kind(320, 160, 592, 260),
@@ -210,13 +213,15 @@ object BoardCanvas {
 
     /**
      * The tile a finger held at ([x], [y]) on the canvas takes, and from where: null to move it, else the edges it
-     * resizes from: n or s, then e or w ("n", "ne", "nw", "s", "se", "sw", "e", "w"), as the web's edgeAt gives them. Null for
-     * no tile there.
+     * resizes from: n or s, then e or w ("n", "ne", "nw", "s", "se", "sw", "e", "w"), as the web's edgeAt gives them. A
+     * tile whose height cannot change (a button: New card, New team) has no n or s, or a press near its top or bottom
+     * would start a resize that does nothing and its move band would be a few units wide. Null for no tile there.
      */
     fun held(layout: Map<String, R>, x: Double, y: Double): Pair<String, String?>? {
         val (id, r) = layout.entries.lastOrNull { (_, r) -> x >= r.x && x <= r.right && y >= r.y && y <= r.bottom } ?: return null
+        val tall = KINDS.getValue(kindOf(id)!!).resizesTall
         val edge = buildString {
-            if (y < r.y + NEAR) append('n') else if (y > r.bottom - NEAR) append('s')
+            if (tall) { if (y < r.y + NEAR) append('n') else if (y > r.bottom - NEAR) append('s') }
             if (x < r.x + NEAR) append('w') else if (x > r.right - NEAR) append('e')
         }.ifEmpty { null }
         return id to edge

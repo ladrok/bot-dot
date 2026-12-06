@@ -43,6 +43,19 @@ class BoardCanvasTest {
         assertEquals("all of it: no pan", 0.0 to 0.0, BoardCanvas.panIn(1.0, 800.0, 600.0, -300.0, -100.0))
     }
 
+    @Test fun aButtonOfFixedHeightMovesWhereverItIsPressedAndNeverResizesTallOrShort() {
+        val l = mapOf("new-card" to R(0, 0, 392, 64), "new-team" to R(400, 0, 392, 64), "goal:a" to R(0, 80, 592, 260))
+        for (id in listOf("new-card" to 0, "new-team" to 400)) {
+            val x = id.second.toDouble()
+            assertEquals(id.first to null, BoardCanvas.held(l, x + 200.0, 32.0))
+            assertEquals("its top, in the middle: moves", id.first to null, BoardCanvas.held(l, x + 200.0, 10.0))
+            assertEquals("its bottom: moves", id.first to null, BoardCanvas.held(l, x + 200.0, 60.0))
+            assertEquals("its right side: width only", id.first to "e", BoardCanvas.held(l, x + 385.0, 10.0))
+            assertEquals("its left side: width only", id.first to "w", BoardCanvas.held(l, x + 5.0, 60.0))
+        }
+        assertEquals("a tall tile still resizes from its top edge", "goal:a" to "n", BoardCanvas.held(l, 300.0, 90.0))
+    }
+
     @Test fun aHeldTileMovesFromItsMiddleAndResizesFromNearItsEdges() {
         val l = mapOf("goal:a" to R(0, 0, 592, 260), "files" to R(608, 0, 392, 260))
         assertEquals("goal:a" to null, BoardCanvas.held(l, 300.0, 100.0))

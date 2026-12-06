@@ -173,4 +173,19 @@ class CalendarDeskTest {
         runCurrent()
         assertNull(none.state.value.month, "nothing was open")
     }
+
+    @Test fun aLateTodoLeadsTheTilesNextListAndItsDayCellsListItOnce() = runTest {
+        // #1890: the server puts a late copy of an open to-do on today (`late`, `due`); its own day keeps the item as it was.
+        val late = """{"items":[{"kind":"event","id":"e1","day":"2026-11-18","time":"09:00","title":"Standup"},
+            {"kind":"todo","id":"o","day":"2026-11-18","due":"2026-11-12","late":true,"title":"Call the bank"},
+            {"kind":"todo","id":"o","day":"2026-11-12","title":"Call the bank"}]}"""
+        val fake = FakeBotdot { a -> if (a.path == "/company/calendar") 200 to late else 200 to project }
+        val (_, desk) = desk(fake)
+        until("the tile read") { desk.state.value.next.isNotEmpty() }
+        val s = desk.state.value
+        assertEquals(listOf("Call the bank", "Standup"), s.next.map(ProjectCalendar::titleOf), "the late copy first; its own passed day is not listed")
+        assertTrue(ProjectCalendar.isLate(s.next[0]))
+        assertEquals("2026-11-12", ProjectCalendar.since(s.next[0]))
+        assertEquals(2, s.week[2].dots.size, "today: the standup and the late copy")
+    }
 }

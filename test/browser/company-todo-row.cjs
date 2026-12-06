@@ -1,6 +1,6 @@
 // Optional browser check of what a to-do row says (#1887): node test/browser/company-todo-row.cjs
 // The chip is the due day, late in words, a repeating item's too, with the repeat as a small mark named "Repeats …";
-// "Working" only for an item whose bot was started from it; "Sent" for one it was sent to; who added, edited and ticked
+// "Working" only for an item its bot recorded it is doing (`doing`, #1890); "Sent" for one it was sent to; who added, edited and ticked
 // an item is one muted line; the tick is named by its item's text, Delete by the item, the head says who it is for; the
 // filters are a group of buttons with aria-pressed (no tabs); the rhythm buttons say which is on; and the Add button says
 // that it sends the bot to work, or starts it on a day. Scratch data only.
@@ -25,7 +25,7 @@ async function run(name, viewport, extra, browser) {
       teams: [{ id: 't1', name: 'Sales', color: '#34c759', bots: [lead.id, books.id], lead: lead.id }],
       todos: [
         todo('r1', 'Water the plants', { due: day(-7), repeat: { every: 'week', days: [new Date(Date.now() - 7 * 864e5).getDay()] } }),
-        todo('r2', 'Call Mia', { bot: lead.id, due: day(0), started: day(0) }),
+        todo('r2', 'Call Mia', { bot: lead.id, due: day(0), started: day(0), doing: { by: lead.id, since: at } }),
         todo('r3', 'Plan the launch', { bot: lead.id, due: day(0) }),
         todo('r4', 'Order paper', { due: day(3) }),
         todo('r5', 'Chief wrote this', { by: 'chief', bot: books.id, textBy: 'chief' }),
@@ -51,8 +51,8 @@ async function run(name, viewport, extra, browser) {
     assert.match(await mark.getAttribute('aria-label'), /^Repeats /, `${name}: the repeat is named`);
     assert.equal(await row('Order paper').locator('.cf-rep').count(), 0, `${name}: no mark on an item that does not repeat`);
 
-    // ---- Working only for what was started from the item, Sent for what was sent ----
-    assert.equal(await chipOf('Call Mia'), 'Working', `${name}: started from it and the bot is running`);
+    // ---- Working only for what the bot recorded it is doing (ADR 286), Sent for what was sent ----
+    assert.equal(await chipOf('Call Mia'), 'Working', `${name}: the bot said it is doing it`);
     assert.notEqual(await chipOf('Plan the launch'), 'Working', `${name}: the bot runs, but not for this item: its day`);
     assert.equal(await chipOf('Plan the launch'), 'Today');
     assert.equal(await chipOf('Sent but idle'), 'Sent', `${name}: sent and not running`);

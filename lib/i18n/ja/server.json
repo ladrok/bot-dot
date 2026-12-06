@@ -642,6 +642,7 @@
   "Claude gave no answer": "Claudeから回答がありませんでした",
   "Couldn't reach Claude": "Claudeに接続できませんでした",
   "Claude was busy": "Claudeが混み合っていました",
+  "a run": "実行",
   "Refreshing a card": "カードを更新中",
   "Refresh a card of your project": "プロジェクトのカードを更新"
 }

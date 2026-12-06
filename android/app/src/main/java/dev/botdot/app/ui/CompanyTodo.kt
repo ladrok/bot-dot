@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -28,6 +29,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Person
@@ -40,6 +44,9 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -56,7 +63,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -65,6 +74,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.botdot.app.data.Bot
+import dev.botdot.app.data.BotRef
+import dev.botdot.app.data.ChatHit
 import dev.botdot.app.data.Company
 import dev.botdot.app.data.Decision
 import dev.botdot.app.data.I18n
@@ -110,7 +121,7 @@ internal fun YouHead(size: Int = 24) {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun TodoPanel(ui: CompanyUi, c: Company, bots: List<Bot>, features: Collection<String>) {
+internal fun TodoPanel(ui: CompanyUi, c: Company, bots: List<Bot>, features: Collection<String>, ways: CompanyWays = CompanyWays(), tilesMove: Boolean = false) {
     val p = LocalPaper.current
     // What it holds, its number, its filter and each tap are the shared ProjectDesk's (both phones); CompanyScreen keeps the filter over a rotation.
     val desk = ui.desk ?: return
@@ -127,7 +138,7 @@ internal fun TodoPanel(ui: CompanyUi, c: Company, bots: List<Bot>, features: Col
         }
         if (full) Filters(panel.filter, desk::todoFilter)
         if (panel.plan != null) PlanCard(ui, c)
-        panel.rows.forEach { r -> key(r.todo.id) { TodoRow(ui, desk, r, full, c, bots) } }
+        panel.rows.forEach { r -> key(r.todo.id) { TodoRow(ui, desk, r, full, c, bots, ways, tilesMove) } }
         if (full) AddTodo(ui, desk, s.adding, c, bots) else AddTask(ui, desk, s.adding)
         if (ProjectDecisions.FEATURE in features) Decisions(ui, desk, c)
     }
@@ -167,7 +178,7 @@ internal fun UndoLine(what: String, onUndo: () -> Unit) {
  */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
-private fun TodoRow(ui: CompanyUi, desk: ProjectDesk, r: ProjectTodo.Row, full: Boolean, c: Company, bots: List<Bot>) {
+private fun TodoRow(ui: CompanyUi, desk: ProjectDesk, r: ProjectTodo.Row, full: Boolean, c: Company, bots: List<Bot>, ways: CompanyWays, tilesMove: Boolean) {
     val p = LocalPaper.current
     val t = r.todo
     val bot = r.bot
@@ -180,6 +191,8 @@ private fun TodoRow(ui: CompanyUi, desk: ProjectDesk, r: ProjectTodo.Row, full: 
     var whoOpen by remember(t.id) { mutableStateOf(false) }
     var whenOpen by remember(t.id) { mutableStateOf(false) }
     if (editing && canEdit) { EditText(ui, desk, t, bot) { editing = false }; return }
+    val swipes = ProjectTodo.swipes(full, tilesMove, r.hold)
+    SwipeRow(swipes, t.done, r.deleteWords, ProjectTodo.tickWords(t), onTick = { ui.scope.launch { desk.tickTodo(t.id, !t.done) } }, onDelete = { ui.scope.launch { desk.deleteTodo(t.id) } }) {
     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
         Box {
             Box(Modifier.semantics { contentDescription = r.forWords }.then(if (canEdit) Modifier.clip(CircleShape).clickable(onClickLabel = bot?.name ?: tr("You")) { whoOpen = true } else Modifier)) {
@@ -198,6 +211,9 @@ private fun TodoRow(ui: CompanyUi, desk: ProjectDesk, r: ProjectTodo.Row, full: 
                 modifier = Modifier.then(if (canEdit) Modifier.combinedClickable(onLongClickLabel = tr("Edit"), onLongClick = { editing = true }, onClick = {}) else Modifier))
             // Who added, edited or ticked it, when that was not the owner (#1887).
             r.by?.let { Text(it, color = p.faint, fontSize = Type.s12, lineHeight = Type.line16, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            // What the bot or the Chief recorded (ADR 286): its note, plain text, and what came out of it as a tap target.
+            if (r.note.isNotEmpty()) Text(r.note, color = p.muted, fontSize = Type.s12, lineHeight = Type.line16, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            r.result?.let { res -> TodoResult(ui, c, res, ways) }
         }
         if (r.hold == ProjectTodo.Hold.DONE) {
             UndoLine(tr("Done")) { ui.scope.launch { desk.untickTodo(t.id) } }
@@ -209,11 +225,63 @@ private fun TodoRow(ui: CompanyUi, desk: ProjectDesk, r: ProjectTodo.Row, full: 
             if (full) RoundButton(Icons.Filled.Close, r.deleteWords, size = 48.dp) { ui.scope.launch { desk.deleteTodo(t.id) } }
         }
     }
+    }
     if (whenOpen) ModalBottomSheet(onDismissRequest = { whenOpen = false }) {
         // The picks and the sheet send only what differs (ProjectTodo.changes); the item itself is what the sheet shows.
         WhenSheet(t.due, t.repeat, quick = ProjectTodo.quickPicks(t), onQuick = { q -> whenOpen = false; ui.scope.launch { desk.editTodo(t.id, ProjectTodo.quickEdit(q)) } }) { d, rr ->
             ui.scope.launch { desk.editTodo(t.id, ProjectTodo.Edit(due = d ?: "", repeat = rr, stopRepeat = rr == null)) }
         }
+    }
+}
+
+/**
+ * A swipe on a row (#1890): toward the end ticks (or unticks), toward the start deletes, where [ProjectTodo.swipes] offers it: the
+ * flow, not the canvas where tiles are moved, and not a row held for Undo. The row springs back and the same "Done · Undo" or
+ * "Deleted · Undo" line stands in its place. The tick and Delete buttons stay; TalkBack gets the two as actions of the row.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SwipeRow(swipes: ProjectTodo.Swipes, done: Boolean, deleteWords: String, tickWords: String, onTick: () -> Unit, onDelete: () -> Unit, content: @Composable () -> Unit) {
+    if (!swipes.toEnd && !swipes.toStart) { content(); return }
+    val p = LocalPaper.current
+    val state = rememberSwipeToDismissBoxState(confirmValueChange = { v ->
+        when (v) {
+            SwipeToDismissBoxValue.StartToEnd -> if (swipes.toEnd) onTick()
+            SwipeToDismissBoxValue.EndToStart -> if (swipes.toStart) onDelete()
+            SwipeToDismissBoxValue.Settled -> Unit
+        }
+        false // the row springs back: the hold line (Undo) or the new state is drawn by the desk
+    })
+    SwipeToDismissBox(state, enableDismissFromStartToEnd = swipes.toEnd, enableDismissFromEndToStart = swipes.toStart,
+        modifier = Modifier.semantics { customActions = listOfNotNull(
+            if (swipes.toEnd) CustomAccessibilityAction(tickWords) { onTick(); true } else null,
+            if (swipes.toStart) CustomAccessibilityAction(deleteWords) { onDelete(); true } else null) },
+        backgroundContent = {
+            val toEnd = state.dismissDirection == SwipeToDismissBoxValue.StartToEnd
+            val toStart = state.dismissDirection == SwipeToDismissBoxValue.EndToStart
+            Box(Modifier.fillMaxSize().clip(Radius.small).background(if (toStart) p.errSoft else if (toEnd) p.okSoft else Color.Transparent).padding(horizontal = Space.s16),
+                contentAlignment = if (toStart) Alignment.CenterEnd else Alignment.CenterStart) {
+                if (toEnd) Icon(Icons.Filled.Check, null, tint = p.okText)
+                if (toStart) Icon(Icons.Filled.Delete, null, tint = p.err)
+            }
+        }) { content() }
+}
+
+/** What came out of an item (ADR 286): a file opens in Files over the project's folder, a run in the chat of the bot that made it; a card is named only. */
+@Composable
+private fun TodoResult(ui: CompanyUi, c: Company, res: ProjectTodo.Result, ways: CompanyWays) {
+    val p = LocalPaper.current
+    val open: (() -> Unit)? = when (res.kind) {
+        "file" -> c.folder?.let { f -> { ways.onFolderFile(f.name, res.ref) } }
+        // the chat of the bot that made the run (the item's bot may be another, or none); no bot said, no tap target
+        "run" -> res.bot?.let { b -> { ui.app.jump = ChatHit(runId = res.ref, bot = BotRef(id = b)); ways.onBot(b) } }
+        else -> null
+    }
+    val icon = if (res.kind == "run") Icons.Filled.PlayArrow else Icons.Filled.Description
+    Row(Modifier.heightIn(min = if (open != null) 44.dp else 0.dp).then(if (open != null) Modifier.clickable(onClickLabel = ProjectTodo.resultOpenWords(res), onClick = open) else Modifier),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s4)) {
+        Icon(icon, null, tint = p.muted, modifier = Modifier.size(14.dp))
+        Text(ProjectTodo.resultWords(res), color = p.text, fontSize = Type.s12, maxLines = 1, overflow = TextOverflow.Ellipsis, textDecoration = if (open != null) TextDecoration.Underline else null)
     }
 }
 

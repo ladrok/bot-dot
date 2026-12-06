@@ -25,6 +25,8 @@ import kotlinx.datetime.toLocalDateTime
  */
 object ProjectTodo {
     const val FEATURE = "project-todos"
+    /** A server with it records progress on an item (ADR 286): `doing`, a note and a result. */
+    const val PROGRESS = "todo-progress"
     val FILTERS = listOf("all", "you", "bots", "done")
     /** The Done filter shows this many. */
     const val DONE = 30
@@ -201,8 +203,14 @@ object ProjectTodo {
     private fun startedToday(t: Todo, now: String): Boolean =
         !t.done && t.by == "you" && !t.bot.isNullOrEmpty() && t.started == now && (t.due.isNullOrEmpty() || t.due == now)
 
-    fun chip(t: Todo, bot: Bot?, now: String = today()): Chip? = when {
-        startedToday(t, now) -> if (bot?.running == true) Chip.WORKING else Chip.SENT
+    /**
+     * With [progress] (a server with `todo-progress`, ADR 286) "Working" is what a bot or the Chief recorded on the item
+     * (`doing`), never that its bot runs something; started from the item today and not said to be on it, it was sent.
+     */
+    fun chip(t: Todo, bot: Bot?, now: String = today(), progress: Boolean = false): Chip? = when {
+        progress && !t.done && t.doing != null -> Chip.WORKING
+        progress && startedToday(t, now) -> Chip.SENT
+        !progress && startedToday(t, now) -> if (bot?.running == true) Chip.WORKING else Chip.SENT
         t.due.isNullOrEmpty() -> null
         !t.done && dueKind(t.due, now) == Due.LATE -> Chip.LATE
         else -> Chip.DUE
@@ -217,6 +225,47 @@ object ProjectTodo {
     }
 
     fun repeats(t: Todo): Boolean = t.repeat != null
+
+    // ---------- progress (#1890, ADR 286) ----------
+
+    /** The item's one line of where it stands: plain text, "" for none. */
+    fun note(t: Todo): String = t.note?.trim().orEmpty()
+
+    /** What the item came out with, as a tap target: its [kind], its [ref] and its [name] (a file's, a card's title; none for a run) and for a run [bot], the bot that made it (null: the app cannot say whose chat it is in). */
+    data class Result(val kind: String, val ref: String, val name: String, val bot: String? = null)
+
+    /** The item's result as a tap target: null for none, and for a card that is no longer on the board. */
+    fun result(t: Todo, cards: List<ProjectCard>): Result? {
+        val r = t.result?.takeIf { it.ref.isNotEmpty() } ?: return null
+        return when (r.kind) {
+            "file" -> Result("file", r.ref, r.ref.substringAfterLast('/'))
+            "card" -> cards.firstOrNull { it.id == r.ref }?.let { Result("card", r.ref, it.title) }
+            "run" -> Result("run", r.ref, "", r.bot?.takeIf { it.isNotBlank() })
+            else -> null
+        }
+    }
+
+    /** What a result button says: the file's name, the card's title, or "Run". */
+    fun resultWords(r: Result): String = r.name.ifEmpty { tr("Run") }
+
+    /** What a result button is named for TalkBack: "Open q3.md". */
+    fun resultOpenWords(r: Result): String = tr("Open {name}", "name" to resultWords(r))
+
+    /** What a swipe on a row offers (see [swipes]). */
+    data class Swipes(val toEnd: Boolean, val toStart: Boolean)
+
+    /**
+     * Which way a row may be swiped (#1890). Toward the end toggles done (ticks an open item, unticks a done one); toward the start
+     * deletes, and only on the full To-do ([full], the condition that shows the X). Not where tiles are moved ([tilesMove]: the board
+     * canvas; the flow and the column under [BoardCanvas.column] are not), and not on a row held for Undo ([hold]).
+     */
+    fun swipes(full: Boolean, tilesMove: Boolean, hold: Hold): Swipes {
+        val on = !tilesMove && hold == Hold.NONE
+        return Swipes(toEnd = on, toStart = on && full)
+    }
+
+    /** What ticking the item says: "Done" for an open one, "Not done" for a done one (a swipe's action for TalkBack). */
+    fun tickWords(t: Todo): String = if (t.done) tr("Not done") else tr("Done")
 
     /** The name of the repeat mark: "Repeats Daily". */
     fun repeatWords(r: Repeat, names: (Int) -> String): String = tr("Repeats {rhythm}", "rhythm" to rhythmLabel(r, names))
@@ -309,6 +358,8 @@ object ProjectTodo {
     class Row(
         val todo: Todo, val bot: Bot?, val chip: Chip?, val hold: Hold = Hold.NONE,
         val repeats: Boolean = false, val forWords: String = "", val deleteWords: String = "", val by: String? = null,
+        /** The item's note (ADR 286): plain text, "" for none; and its result, a tap target. Both only from a server with [PROGRESS]. */
+        val note: String = "", val result: Result? = null,
     )
 
     /**
@@ -336,6 +387,7 @@ object ProjectTodo {
     fun panel(c: Company, bots: List<Bot>, filter: String, features: Collection<String>?, held: Held = Held()): Panel {
         val f = features.orEmpty()
         val full = FEATURE in f
+        val progress = full && PROGRESS in f
         val showsPlan = !full || filter == "all" || filter == "you"
         val items = if (full) shown(c.todos, filter, held.done) else CompanyFloor.todos(c.todos)
         val rows = items.filter { it.id !in held.sent }.map { t0 ->
@@ -343,8 +395,9 @@ object ProjectTodo {
             val lingers = full && t0.done && t0.id in held.done && t0.id !in held.reopening && filter != "done"
             val t = if (t0.id in held.reopening) t0.copy(done = false) else t0
             bots.firstOrNull { it.id == t.bot }.let { b ->
-                Row(t, b, if (full) chip(t, b) else null, if (deleted) Hold.DELETED else if (lingers) Hold.DONE else Hold.NONE,
-                    repeats = repeats(t), forWords = forWords(b), deleteWords = deleteWords(t), by = if (full && !lingers) attribution(t)?.let { attributionWords(it, bots) } else null)
+                Row(t, b, if (full) chip(t, b, progress = progress) else null, if (deleted) Hold.DELETED else if (lingers) Hold.DONE else Hold.NONE,
+                    repeats = repeats(t), forWords = forWords(b), deleteWords = deleteWords(t), by = if (full && !lingers) attribution(t)?.let { attributionWords(it, bots) } else null,
+                    note = if (progress) note(t) else "", result = if (progress) result(t, c.cards) else null)
             }
         }
         return Panel(
@@ -383,6 +436,9 @@ data class CalendarItem(
     val repeat: Repeat? = null,
     val ahead: Boolean = false,
     val runs: Int? = null,
+    /** A late to-do carried over to today (#1890): this copy is on today, and [due] is the day it was due. */
+    val late: Boolean = false,
+    val due: String? = null,
 )
 
 @Serializable
@@ -409,8 +465,23 @@ object ProjectCalendar {
 
     fun byDay(items: List<CalendarItem>): Map<String, List<CalendarItem>> = items.groupBy { it.day }
 
-    /** What is still to come from [now]: open items only, today's first, in the server's order. */
-    fun next(items: List<CalendarItem>, now: String, n: Int = NEXT): List<CalendarItem> = items.filter { it.day >= now && !it.done }.take(n)
+    /** A late copy of an open to-do (#1890): on its server's today, with [CalendarItem.due] the day it was due. A day lists an id once: the copy on its own day is as it was. */
+    fun isLate(x: CalendarItem): Boolean = x.late
+
+    /** The day a late item was due, for "Late since {day}"; null for any other item. */
+    fun since(x: CalendarItem): String? = x.due?.takeIf { isLate(x) && it.isNotEmpty() }
+
+    /** "Late since 2 Dec" ([day] writes a day as the phone does) for a late copy; null for any other item. */
+    fun lateWords(x: CalendarItem, day: (String) -> String): String? = since(x)?.let { tr("Late since {day}", "day" to day(it)) }
+
+    /**
+     * What is still to come from [now]: open items only, the late ones at the top (kept whatever day the server counted as today: its
+     * clock may differ from the phone's), then today's first, in the server's order.
+     */
+    fun next(items: List<CalendarItem>, now: String, n: Int = NEXT): List<CalendarItem> {
+        val open = items.filter { !it.done && (isLate(it) || it.day >= now) }
+        return (open.filter { isLate(it) } + open.filter { !isLate(it) }).take(n)
+    }
 
     /** A check-in's dot is gold, the project's own accent otherwise. */
     const val CHECKIN_COLOR = "#f5c542"

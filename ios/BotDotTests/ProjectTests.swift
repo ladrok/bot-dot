@@ -23,7 +23,7 @@ final class ProjectTests: XCTestCase {
 
     func testTheCardsRowIsTwoToALineAWideOneAlone() {
         let c = CompanySetup.shared.of(answer: kitchen)
-        let slots = ProjectCards.shared.slots(cards: c.cards, open: nil, closing: [], removing: [])
+        let slots = ProjectCards.shared.slots(cards: c.cards, open: nil, closing: [], removing: [], held: [])
         // the table alone, the questions alone, then the building card with New card
         XCTAssertEqual(ProjectCards.shared.lines(slots: slots).map { $0.count }, [1, 1, 2])
     }
@@ -204,7 +204,7 @@ final class ProjectTests: XCTestCase {
     func testTheToDosChipsAreTheSharedOnesInThePhonesWords() {
         let c = CompanySetup.shared.of(answer: #"{"id":"c1","phase":"running","todos":[{"id":"r","text":"Report","repeat":{"every":"day"}},{"id":"w","text":"Fix","bot":"a"}]}"#)
         let bots = [Api.companion.JSON.decodeFromString(deserializer: Bot.companion.serializer(), string: #"{"id":"a","name":"Ada","running":true}"#) as! Bot]
-        let panel = ProjectTodo.shared.panel(c: c, bots: bots, filter: "all", features: [ProjectTodo.shared.FEATURE])
+        let panel = ProjectTodo.shared.panel(c: c, bots: bots, filter: "all", features: [ProjectTodo.shared.FEATURE], held: ProjectTodo.Held(done: [], reopening: [], deleted: [], sent: []))
         XCTAssertEqual(panel.rows.map { TodoWords.chip($0) }, ["Daily", "Working"])
         XCTAssertEqual(TodoWords.day(ISODay.string(.now)), "Today")
         XCTAssertEqual(TodoWords.filter("bots"), "Bots")

@@ -388,29 +388,73 @@
   const head = (b) => (b ? botFigure(colorOf(b), 'idle', 'sm', outfitOf(b)) : chiefFigure('sm'));
   const you = `<span class="cf-you sm">${YOU}</span>`;
   // An item's chip: how it repeats, else that its bot works now, else its due day.
-  function chipOf(t) {
-    if (t.repeat) return `<span class="cf-chip">${esc(rhythmLabel(t.repeat))}</span>`;
-    if (!t.done && t.bot && botById(t.bot)?.running) return `<span class="cf-chip work">${tr('Working')}</span>`;
-    if (t.due) return `<span class="cf-chip${!t.done && CompanyTodo.dueKind(t.due, CompanyTodo.today()) === 'late' ? ' late' : ''}">${esc(dueLabel(t.due))}</span>`;
-    return '';
+  function chipParts(t) {
+    if (t.repeat) return { label: rhythmLabel(t.repeat), cls: '' };
+    if (!t.done && t.bot && botById(t.bot)?.running) return { label: tr('Working'), cls: ' work' };
+    if (t.due) return { label: dueLabel(t.due), cls: !t.done && CompanyTodo.dueKind(t.due, CompanyTodo.today()) === 'late' ? ' late' : '' };
+    return null;
   }
-  const todoHTML = (t) => `<div class="cf-row cf-todo${t.done ? ' done' : ''}">${t.bot && botById(t.bot) ? head(botById(t.bot)) : you}<span class="cf-row-text">${esc(t.text)}</span>${chipOf(t)}<input type="checkbox" data-cf-todo="${esc(t.id)}"${t.done ? ' checked' : ''} aria-label="${tr('Done')}"><button type="button" class="icon-btn cf-del" data-cf-del="${esc(t.id)}" aria-label="${tr('Delete')}">${X}</button></div>`;
+  // ---------- editing an item, and Undo (#1882, docs/decisions) ----------
+  // The pieces of an open item are tappable, no new buttons: its text opens a field in the row, its chip (or the empty
+  // spot where it would be) the When menu with quick picks, its head the Who menu. `editing` is { id, part, value? }
+  // with part 'text', 'when' or 'who'. Ticking keeps the item drawn a few seconds as "Done · Undo" (`lingering`), and
+  // Delete takes it off the list at once and sends the DELETE after the same few seconds unless Undo (`deleting`):
+  // nothing is added again, so no new id, no repeat chain lost and no second start of its bot (ADR 190).
+  let editing = null;
+  const lingering = new Map(); // id → { sent: the tick's answer, undone }
+  const tickHolds = Undo.holds();
+  const deleting = new Set(); // ids off the list: waiting for Undo, or sent and not answered
+  const deleteHolds = Undo.holds();
+  const QUICK = { tomorrow: () => tr('Tomorrow'), 'next-week': () => tr('Next week'), none: () => tr('No date'), stop: () => tr('Stop repeating') };
+  const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>';
+  const itemOf = (id) => (state.company?.todos || []).find((x) => x.id === id);
+  function todoHTML(t) {
+    const kept = lingering.get(t.id);
+    const x = kept?.undone ? { ...t, done: false } : t; // Undo of a tick: open again while botdot answers
+    const bot = x.bot && botById(x.bot);
+    const face = bot ? head(bot) : you;
+    const id = esc(x.id);
+    if (kept && !kept.undone) return `<div class="cf-row cf-todo done" data-cf-todo-row="${id}">${face}<span class="cf-row-text">${esc(x.text)}</span><span class="cf-undo">${tr('Done')} · <button type="button" data-cf-undo-done="${id}">${tr('Undo')}</button></span></div>`;
+    if (editing?.id === x.id && editing.part === 'text') {
+      return `<form class="cf-row cf-edit" id="cf-edit" data-cf-edit-for="${id}">${face}<input name="text" autocomplete="off" maxlength="300" value="${esc(editing.value ?? x.text)}" aria-label="${tr('Edit')}"><button type="submit" class="icon-btn" aria-label="${tr('Save')}">${CHECK}</button><button type="button" class="icon-btn" data-cf-edit-cancel aria-label="${tr('Cancel')}">${X}</button></form>`;
+    }
+    const c = chipParts(x);
+    const open = !x.done;
+    const faceHTML = open ? `<button type="button" class="cf-who" data-cf-head="${id}" aria-label="${esc(bot ? bot.name : tr('You'))}" aria-expanded="${editing?.id === x.id && editing.part === 'who'}">${face}</button>` : face;
+    const text = open ? `<button type="button" class="cf-row-text cf-edit-text" data-cf-edit-text="${id}" title="${esc(tr('Edit'))}">${esc(x.text)}</button>` : `<span class="cf-row-text">${esc(x.text)}</span>`;
+    const chip = open ? `<button type="button" class="cf-chip${c ? c.cls : ' empty'}" data-cf-chip="${id}" aria-label="${esc(tr('Due'))}" aria-expanded="${editing?.id === x.id && editing.part === 'when'}">${c ? esc(c.label) : CAL}</button>`
+      : c ? `<span class="cf-chip${c.cls}">${esc(c.label)}</span>` : '';
+    return `<div class="cf-row cf-todo${x.done ? ' done' : ''}">${faceHTML}${text}${chip}<label class="cf-check"><input type="checkbox" data-cf-todo="${id}"${x.done ? ' checked' : ''} aria-label="${tr('Done')}"></label><button type="button" class="icon-btn cf-del" data-cf-del="${id}" aria-label="${tr('Delete')}">${X}</button></div>`;
+  }
+  // What an item shows in the list: the row, "Deleted · Undo" in its place while the DELETE waits, nothing once sent;
+  // under the row the Who or When menu it opened.
+  function todoItemHTML(c, t) {
+    if (deleting.has(t.id)) return deleteHolds.has(t.id) ? `<div class="cf-row cf-undo-row" data-cf-undo-row="${esc(t.id)}"><span class="cf-row-text cf-undo">${tr('Deleted')} · <button type="button" data-cf-undo-del="${esc(t.id)}">${tr('Undo')}</button></span></div>` : '';
+    const menuOf = editing?.id === t.id && !t.done ? (editing.part === 'who' ? whoMenu(c, t) : editing.part === 'when' ? whenMenu(t.due || '', t.repeat || null, t) : '') : '';
+    return todoHTML(t) + (menuOf ? `<div class="cf-menu-anchor${editing.part === 'who' ? ' who' : ''}">${menuOf}</div>` : '');
+  }
+  const whoMenu = (c, t) => `<div class="cf-menu" role="menu"><button type="button" role="menuitem" data-cf-edit-pick="" aria-current="${!t.bot}">${you}<span>${tr('You')}</span></button>${projectBots(c).map((b) => `<button type="button" role="menuitem" data-cf-edit-pick="${esc(b.id)}" aria-current="${t.bot === b.id}">${head(b)}<span>${esc(b.name)}</span></button>`).join('')}</div>`;
+  // The When menu of the Add row (edit: null) and of an item's chip (edit: the item, with its quick picks on top): the
+  // day, how it repeats, and on a weekly one its weekdays.
+  function whenMenu(due, r, edit = null) {
+    const a = (name) => `data-cf-${edit ? 'edit-' : ''}${name}`;
+    const quick = edit ? `<div class="cf-quick">${CompanyTodo.quickPicks(edit).map((p) => `<button type="button" data-cf-quick="${p.key}">${QUICK[p.key]()}</button>`).join('')}</div>` : '';
+    const days = r?.every === 'week' ? `<div class="cf-weekdays">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<button type="button" class="${r.days.includes(d) ? 'on' : ''}" ${a('day')}="${d}" aria-pressed="${r.days.includes(d)}" aria-label="${esc(weekdayIn(d, 'long'))}">${esc(weekday(d))}</button>`).join('')}</div>` : '';
+    const n = r?.every === 'days' ? `<label class="cf-every">${tr('Every {n} days', { n: `<input type="number" min="2" max="365" value="${r.n}" ${a('n')} aria-label="${tr('Days')}">` })}</label>` : '';
+    return `<div class="cf-menu cf-when-menu">${quick}<input type="date" value="${esc(due)}" ${a('due')} aria-label="${tr('Due')}">
+      <div class="kit-seg">${RHYTHMS.map(([k, label]) => `<button type="button" class="${(r?.every || '') === k ? 'on' : ''}" ${a('rhythm')}="${k}">${label()}</button>`).join('')}</div>${days}${n}</div>`;
+  }
   function menuHTML(c) {
     if (menu === 'who') {
       return `<div class="cf-menu" role="menu"><button type="button" role="menuitem" data-cf-pick="">${you}<span>${tr('You')}</span></button>${projectBots(c).map((b) => `<button type="button" role="menuitem" data-cf-pick="${esc(b.id)}">${head(b)}<span>${esc(b.name)}</span></button>`).join('')}</div>`;
     }
-    if (menu !== 'when') return '';
-    const r = pick.repeat;
-    const days = r?.every === 'week' ? `<div class="cf-weekdays">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<button type="button" class="${r.days.includes(d) ? 'on' : ''}" data-cf-day="${d}" aria-pressed="${r.days.includes(d)}" aria-label="${esc(weekdayIn(d, 'long'))}">${esc(weekday(d))}</button>`).join('')}</div>` : '';
-    const n = r?.every === 'days' ? `<label class="cf-every">${tr('Every {n} days', { n: `<input type="number" min="2" max="365" value="${r.n}" data-cf-n aria-label="${tr('Days')}">` })}</label>` : '';
-    return `<div class="cf-menu cf-when-menu"><input type="date" value="${esc(pick.due)}" data-cf-due aria-label="${tr('Due')}">
-      <div class="kit-seg">${RHYTHMS.map(([k, label]) => `<button type="button" class="${(r?.every || '') === k ? 'on' : ''}" data-cf-rhythm="${k}">${label()}</button>`).join('')}</div>${days}${n}</div>`;
+    return menu === 'when' ? whenMenu(pick.due, pick.repeat) : '';
   }
   function todoPanelHTML(c) {
     const asks = filter === 'all' || filter === 'you';
-    const items = CompanyTodo.shown(c.todos, filter);
-    const rows = items.map(todoHTML).join('');
-    const n = filter === 'done' ? 0 : items.length; // the to-do items only: what waits for the owner is in Needs you (ADR 245, 252)
+    const items = CompanyTodo.shown(c.todos, filter, new Set(lingering.keys()));
+    const rows = items.map((t) => todoItemHTML(c, t)).join('');
+    const n = filter === 'done' ? 0 : CompanyTodo.open(items.filter((t) => !deleting.has(t.id))); // the to-do items only: what waits for the owner is in Needs you (ADR 245, 252)
     const who = pick.bot && botById(pick.bot);
     const when = pick.repeat ? rhythmLabel(pick.repeat) : pick.due ? dueLabel(pick.due) : '';
     return `<div class="cf-panel-head" data-cf-todo-head><h2>${tr('To-do')}</h2>${n ? `<span class="cf-count">${n}</span>` : ''}</div>
@@ -527,7 +571,7 @@
     const days = c.day && Company.onBoard(c, 'days');
     const panel = team || Company.onBoard(c, 'todo');
     // What the fields hold, and which has the focus: the floor drawn again keeps them.
-    const kept = ['#cf-add input', '#cf-change input', '#cf-decide input', '#cf-source-app', '#cf-source-what', ...(window.ProjectCards?.FIELDS || [])].map((sel) => { const el = $(sel, root); return el && { sel, value: el.value, focus: document.activeElement === el }; }).filter(Boolean);
+    const kept = ['#cf-add input', '#cf-edit input', '[data-cf-edit-due]', '#cf-change input', '#cf-decide input', '#cf-source-app', '#cf-source-what', ...(window.ProjectCards?.FIELDS || [])].map((sel) => { const el = $(sel, root); return el && { sel, value: el.value, focus: document.activeElement === el }; }).filter(Boolean);
     const focus = kept.some((k) => k.focus) ? null : focusKey(root);
     root.innerHTML = `<div class="cf-home">
       <header class="cf-top"${one ? ' data-cf-ov-feed' : ''}><h1>${Company.pickHTML(c.name || c.start)}</h1>${Company.gearHTML()}${Company.tidyHTML()}${Company.chiefHTML()}${days ? `<span class="cf-day">${tr('Day {n} of 90', { n: c.day })}</span>` : ''}${Company.railOn() ? Company.toolsHTML() : ''}</header>
@@ -596,26 +640,19 @@
     Company.calendar?.wire(root); // the Calendar tile (#695, company-calendar-view.js)
     Company.files?.wire(root); // the Files tile (company-files-view.js)
     $('[data-cf-close]', root)?.addEventListener('click', () => openTeam(null));
-    $$('[data-cf-todo]', root).forEach((box) => (box.onchange = () => send(`/company/todos/${encodeURIComponent(box.dataset.cfTodo)}`, 'PUT', { done: box.checked })));
-    $$('[data-cf-del]', root).forEach((b) => (b.onclick = () => send(`/company/todos/${encodeURIComponent(b.dataset.cfDel)}`, 'DELETE')));
+    $$('[data-cf-todo]', root).forEach((box) => (box.onchange = () => tick(box.dataset.cfTodo, box.checked)));
+    $$('[data-cf-del]', root).forEach((b) => (b.onclick = () => dropTodo(b.dataset.cfDel)));
+    $$('[data-cf-undo-done]', root).forEach((b) => (b.onclick = () => untick(b.dataset.cfUndoDone)));
+    $$('[data-cf-undo-del]', root).forEach((b) => (b.onclick = () => undoDelete(b.dataset.cfUndoDel)));
+    wireEdit(root, c);
     $$('[data-cf-filter]', root).forEach((b) => (b.onclick = () => { filter = b.dataset.cfFilter; Company.redraw(); }));
     $('[data-cf-who]', root)?.addEventListener('click', () => { menu = menu === 'who' ? null : 'who'; Company.redraw(); });
     $('[data-cf-when]', root)?.addEventListener('click', () => { menu = menu === 'when' ? null : 'when'; Company.redraw(); });
     $$('[data-cf-pick]', root).forEach((b) => (b.onclick = () => { pick.bot = b.dataset.cfPick || null; menu = null; Company.redraw(); $('#cf-add input')?.focus(); }));
     $('[data-cf-due]', root)?.addEventListener('change', (e) => { pick.due = e.target.value; Company.redraw(); });
-    $$('[data-cf-rhythm]', root).forEach((b) => (b.onclick = () => {
-      const k = b.dataset.cfRhythm;
-      const on = pick.due ? new Date(`${pick.due}T12:00:00Z`) : new Date();
-      pick.repeat = !k ? null : k === 'week' ? { every: 'week', days: [pick.due ? on.getUTCDay() : on.getDay()] } : k === 'days' ? { every: 'days', n: 2 } : { every: k };
-      Company.redraw();
-    }));
-    $$('[data-cf-day]', root).forEach((b) => (b.onclick = () => {
-      const d = Number(b.dataset.cfDay);
-      const days = pick.repeat.days.includes(d) ? pick.repeat.days.filter((x) => x !== d) : [...pick.repeat.days, d];
-      if (days.length) pick.repeat = { ...pick.repeat, days };
-      Company.redraw();
-    }));
-    $('[data-cf-n]', root)?.addEventListener('change', (e) => { pick.repeat = { ...pick.repeat, n: Math.max(2, Math.min(365, Math.round(Number(e.target.value)) || 2)) }; Company.redraw(); });
+    $$('[data-cf-rhythm]', root).forEach((b) => (b.onclick = () => { pick.repeat = CompanyTodo.rhythm(b.dataset.cfRhythm, pick.due); Company.redraw(); }));
+    $$('[data-cf-day]', root).forEach((b) => (b.onclick = () => { pick.repeat = CompanyTodo.flipDay(pick.repeat, Number(b.dataset.cfDay)); Company.redraw(); }));
+    $('[data-cf-n]', root)?.addEventListener('change', (e) => { pick.repeat = CompanyTodo.everyN(pick.repeat, e.target.value); Company.redraw(); });
     $$('[data-cf-lead]', root).forEach((b) => (b.onclick = () => send(`/company/teams/${encodeURIComponent(teamOpen)}`, 'PUT', { lead: b.dataset.cfLead })));
     $('[data-cf-report]', root)?.addEventListener('change', (e) => send(`/company/teams/${encodeURIComponent(teamOpen)}`, 'PUT', { report: e.target.value || null }));
     $$('[data-cf-checkin]', root).forEach((b) => (b.onclick = () => checkin(c.checkin, b.dataset.cfCheckin, b)));
@@ -714,9 +751,126 @@
     };
   }
   // A change to the company: the answer is the company as it is now. What the server refuses is said in its words.
-  async function send(path, method, body) {
-    try { Company.changed({ company: await api(Company.at(path), { method, body }) }); return true; } catch (e) { toast(e.message, true); Company.redraw(); return false; }
+  const send = (path, method, body) => sendTo(Company.at(path), method, body);
+  // `url` is the whole address, the project already in it: a send held for Undo goes to the project it was made in.
+  async function sendTo(url, method, body, more = {}) {
+    try { Company.changed({ company: await api(url, { method, body, ...more }) }); return true; } catch (e) { toast(e.message, true); Company.redraw(); return false; }
   }
+  const todoUrl = (id) => Company.at(`/company/todos/${encodeURIComponent(id)}`);
+
+  // ---------- ticking, deleting and editing an item (#1882) ----------
+  // A tick still goes out at once. The item stays drawn, struck through, for a few seconds as "Done · Undo" (the open
+  // filters would drop it); Undo ticks it off again, which takes back a repeat's next item.
+  function tick(id, done) {
+    if (!done || filter === 'done') { send(`/company/todos/${encodeURIComponent(id)}`, 'PUT', { done }); return; }
+    const sent = sendTo(todoUrl(id), 'PUT', { done: true });
+    lingering.set(id, { sent, undone: false });
+    tickHolds.start(id, () => { if (!lingering.get(id)?.undone) { lingering.delete(id); Company.redraw(); } });
+    sent.then((ok) => { if (!ok && lingering.get(id)?.sent === sent) { tickHolds.cancel(id); lingering.delete(id); Company.redraw(); } });
+    Company.redraw();
+  }
+  async function untick(id) {
+    const kept = lingering.get(id);
+    if (!kept) return;
+    tickHolds.cancel(id);
+    kept.undone = true;
+    Company.redraw();
+    await kept.sent;
+    await sendTo(todoUrl(id), 'PUT', { done: false });
+    lingering.delete(id);
+    Company.redraw();
+  }
+  // Delete: off the list at once behind "Deleted · Undo", the focus on Undo; the DELETE goes after the hold, or as
+  // the page is left. A refusal brings the item back with the error.
+  function dropTodo(id) {
+    const url = todoUrl(id);
+    if (editing?.id === id) editing = null;
+    deleting.add(id);
+    deleteHolds.start(id, async ({ leaving }) => {
+      Company.redraw(); // its line goes
+      await sendTo(url, 'DELETE', undefined, leaving ? { keepalive: true } : {});
+      deleting.delete(id);
+      Company.redraw();
+    });
+    Company.redraw();
+    document.querySelector(`[data-cf-undo-del="${CSS.escape(id)}"]`)?.focus();
+  }
+  function undoDelete(id) {
+    if (!deleteHolds.cancel(id)) return;
+    deleting.delete(id);
+    Company.redraw();
+    document.querySelector(`[data-cf-todo="${CSS.escape(id)}"]`)?.focus();
+  }
+  addEventListener('pagehide', () => { deleteHolds.flush(); });
+  // What an edit sends: only what changed (CompanyTodo.changes), never `by`. The answer is the company as botdot has
+  // it, since settle() may move the day (onto a repeat's rhythm, or to today for a repeat given to an undated item). A
+  // move of the day or the bot of the owner's item for a bot says that the bot starts on it, worked out from the item
+  // as botdot answers it (CompanyTodo.startLine, ADR 190).
+  async function edit(id, want, { keepOpen = false } = {}) {
+    const t = itemOf(id);
+    if (!t) { editing = null; return Company.redraw(); }
+    const patch = CompanyTodo.changes(t, want);
+    const typed = want.text;
+    if (!keepOpen) editing = null;
+    if (!Object.keys(patch).length) return Company.redraw();
+    const before = { ...t };
+    const was = t.text;
+    if ('text' in patch) t.text = patch.text; // drawn at once, not the old words until botdot answers
+    // A menu left open is not drawn again before the answer: a click on a button of it, that the blur of the date field
+    // came before, would land on a button that is gone.
+    if (!keepOpen || 'text' in patch) Company.redraw();
+    if (await send(`/company/todos/${encodeURIComponent(id)}`, 'PUT', patch)) {
+      const now = itemOf(id);
+      const line = CompanyTodo.startLine(before, now);
+      if (line) { const bot = botById(now.bot)?.name || ''; toast(line === 'today' ? tr('{bot} starts on it today', { bot }) : tr('{bot} starts on it on that day', { bot })); }
+      return;
+    }
+    if ('text' in patch) { t.text = was; editing = { id, part: 'text', value: typed }; Company.redraw(); focusEdit(); }
+  }
+  function focusEdit() { const input = $('#cf-edit input'); if (input) { input.focus(); input.select(); } }
+  function wireEdit(root) {
+    const open = (id, part) => { editing = editing?.id === id && editing.part === part ? null : { id, part }; Company.redraw(); if (part === 'text') focusEdit(); };
+    $$('[data-cf-edit-text]', root).forEach((b) => (b.onclick = () => open(b.dataset.cfEditText, 'text')));
+    $$('[data-cf-chip]', root).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); open(b.dataset.cfChip, 'when'); }));
+    $$('[data-cf-head]', root).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); open(b.dataset.cfHead, 'who'); }));
+    const form = $('#cf-edit', root);
+    if (form) {
+      const id = form.dataset.cfEditFor;
+      const back = () => { editing = null; Company.redraw(); $(`[data-cf-edit-text="${CSS.escape(id)}"]`)?.focus(); };
+      form.onsubmit = (e) => { e.preventDefault(); edit(id, { text: form.text.value }); };
+      form.text.onkeydown = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); back(); } };
+      $('[data-cf-edit-cancel]', form).onclick = back;
+    }
+    const id = editing?.id;
+    const t = id && itemOf(id);
+    if (!t) return;
+    $$('[data-cf-quick]', root).forEach((b) => (b.onclick = () => edit(id, CompanyTodo.quickPicks(t).find((p) => p.key === b.dataset.cfQuick)?.patch || {})));
+    $$('[data-cf-edit-pick]', root).forEach((b) => (b.onclick = () => edit(id, { bot: b.dataset.cfEditPick })));
+    // The date field fires `change` on each digit typed (a year typed is 0002, 0020, 0209, 2099), so the value is kept here
+    // and sent once, on Enter, when the field loses the focus or when the menu closes (commitDue); a half-typed one is no value.
+    const due = $('[data-cf-edit-due]', root);
+    if (due) {
+      due.addEventListener('change', (e) => { if (editing?.id === id) editing.due = e.target.validity.badInput ? undefined : e.target.value; });
+      due.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); commitDue(false); } });
+      due.addEventListener('blur', (e) => { if (e.target.isConnected) commitDue(true); }); // not the blur of a field a redraw took away
+    }
+    $$('[data-cf-edit-rhythm]', root).forEach((b) => (b.onclick = () => edit(id, { repeat: CompanyTodo.rhythm(b.dataset.cfEditRhythm, t.due) }, { keepOpen: true })));
+    $$('[data-cf-edit-day]', root).forEach((b) => (b.onclick = () => edit(id, { repeat: CompanyTodo.flipDay(t.repeat, Number(b.dataset.cfEditDay)) }, { keepOpen: true })));
+    $('[data-cf-edit-n]', root)?.addEventListener('change', (e) => edit(id, { repeat: CompanyTodo.everyN(t.repeat, e.target.value) }, { keepOpen: true }));
+  }
+  // The day typed in the When menu of an item, sent once: false when there is none to send.
+  function commitDue(keepOpen) {
+    const was = editing;
+    if (was?.part !== 'when' || was.due === undefined) return false;
+    const due = was.due;
+    was.due = undefined;
+    edit(was.id, { due }, { keepOpen });
+    return true;
+  }
+  // A click outside the open Who or When menu of an item, or Escape, closes it (a day typed in it is sent first).
+  const closeItemMenu = () => { commitDue(false); editing = null; Company.redraw(); };
+  document.addEventListener('click', (e) => { if (editing && editing.part !== 'text' && !e.target.closest?.('.cf-menu, [data-cf-chip], [data-cf-head]')) closeItemMenu(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && editing && editing.part !== 'text') closeItemMenu(); });
   // The owner's answer at a check-in. Change direction opens a new chat with the Chief, the words started for them;
   // Stop says how many jobs it switched off.
   async function checkin(k, decision, button) {
@@ -843,7 +997,7 @@
   const projectBotIds = (c) => new Set([...(c?.bots || []), ...(c?.lead ? [c.lead] : []), ...(c?.teams || []).flatMap((t) => t.bots || []), ...(c?.todos || []).filter((t) => !t.done && t.bot).map((t) => t.bot), ...(typeof ProjectOverview !== 'undefined' ? ProjectOverview.bots(c?.id) : [])]);
   Company.steps.sig = () => {
     const mine = projectBotIds(state.company);
-    return [unfolded(state.company), state.company?.bots || null, Company.calendar?.sig(), Company.files?.sig(), window.BoardView?.sig(), teamOpen, changing, menuFor, sourceFor, apps, filter, menu, pick,
+    return [unfolded(state.company), state.company?.bots || null, Company.calendar?.sig(), Company.files?.sig(), window.BoardView?.sig(), teamOpen, changing, menuFor, sourceFor, apps, filter, menu, pick, editing, [...lingering].map(([id, k]) => [id, k.undone]), [...deleting], deleteHolds.keys(),
       state.bots.map((b) => [b.id, b.name, b.color, !!question(b)]), // every bot: the pickers and the wait counts
       state.bots.filter((b) => mine.has(b.id)).map((b) => [b.id, b.state, !!b.running, question(b), b.running ? liveLine(b) : keyStatus(b).text]),
       needs().map((x) => x.key), state.view, state.botId, state.groupId, typeof Dock !== 'undefined' && Dock.docked(), (state.groups || []).map((g) => [g.id, g.team || null, !!g.asks]), state.botsKnown, boardFor, teamFor, Company.teamSettings?.sig(), typeof ProjectOverview !== 'undefined' ? ProjectOverview.sig(state.company?.id) : null];

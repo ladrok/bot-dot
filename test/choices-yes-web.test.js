@@ -6,7 +6,7 @@ const vm = require('vm');
 const { cut, esc } = require('./web-page');
 
 function page() {
-  const ctx = vm.createContext({ esc });
+  const ctx = vm.createContext({ esc, Undo: require('../public/undo.js') });
   vm.runInContext(`${cut('// The text colour that reads best on a filled colour', '// Several questions at once ([[ask: …]])')}\nObject.assign(this, { inkOn, choicesHTML });`, ctx);
   return ctx;
 }

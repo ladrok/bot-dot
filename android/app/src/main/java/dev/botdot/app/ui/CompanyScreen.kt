@@ -255,7 +255,7 @@ internal fun CompanyScreen(app: BotDotApp, wide: Boolean, ways: CompanyWays = Co
     var keptFilter by rememberSaveable { mutableStateOf("all") }
     val ownDesk = remember(api) { api?.let { a ->
         val own = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
-        own to ProjectDesk(app.store, a, own).also { d -> d.restoreCard(keptFor, keptAsk, keptRefused); d.todoFilter(keptFilter) }
+        own to ProjectDesk(app.store, a, own, app.scope).also { d -> d.restoreCard(keptFor, keptAsk, keptRefused); d.todoFilter(keptFilter) }
     } }
     DisposableEffect(ownDesk) { onDispose { ownDesk?.second?.close(); ownDesk?.first?.cancel() } }
     val desk = ownDesk?.second

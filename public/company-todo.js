@@ -2,6 +2,10 @@
 //   - All: every open item, You: the owner's open items, Bots: the bots' open items, Done: the done ones, newest first.
 //   - Open items by their due day, the earliest first, those without one after them in the order they were added.
 //   - A due day is today, tomorrow, late (before today) or later.
+//   - An item ticked a moment ago stays in the open filters while its "Done · Undo" line stands (#1882: `keep`).
+// And what editing an item sends (#1882): only the fields that differ, never `by` (the server takes it from who is
+// signed in), the quick picks of its date chip, and when the page says that a bot starts on it (ADR 190).
+// Android's ProjectTodo (android/shared, ProjectPlanner.kt) has the same rules.
 // A plain <script>, as window.CompanyTodo; the tests load it with require.
 
 (function (root) {
@@ -15,10 +19,11 @@ function today(at = new Date()) {
   return `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`;
 }
 
-function shown(todos, filter) {
+// keep: the ids of items ticked a moment ago, which the open filters still show (they are done, and are drawn so).
+function shown(todos, filter, keep = new Set()) {
   const all = Array.isArray(todos) ? todos : [];
   if (filter === 'done') return all.filter((t) => t.done).sort((a, b) => String(b.doneAt || b.at || '').localeCompare(String(a.doneAt || a.at || ''))).slice(0, DONE);
-  const open = all.filter((t) => !t.done && (filter === 'you' ? !t.bot : filter === 'bots' ? !!t.bot : true));
+  const open = all.filter((t) => (!t.done || keep.has(t.id)) && (filter === 'you' ? !t.bot : filter === 'bots' ? !!t.bot : true));
   return open.map((t, i) => [t, i]).sort(([a, i], [b, j]) => (a.due || '9999-99-99').localeCompare(b.due || '9999-99-99') || i - j).map(([t]) => t);
 }
 
@@ -31,7 +36,72 @@ function dueKind(due, now = today()) {
   return due === d.toISOString().slice(0, 10) ? 'tomorrow' : 'later';
 }
 
-const api = { FILTERS, DONE, today, shown, dueKind };
+// How many of the items shown are open: the number by To-do (a ticked item that lingers is not one).
+const open = (items) => items.filter((t) => !t.done).length;
+
+// ---------- editing an item (#1882) ----------
+const addDays = (day, n) => {
+  const d = new Date(`${day}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+// The Monday after `now`: a week on from a Monday.
+const nextMonday = (now) => addDays(now, 8 - (new Date(`${now}T12:00:00Z`).getUTCDay() || 7));
+// Only an open item can be edited.
+const editable = (t) => !t.done;
+// What PUT /api/company/todos/:id gets for `want` ({ text, bot, due, repeat }): the fields that differ from the item.
+// The owner is the bot "", no date is the due "", and no repeat is null. Never `by`: botdot takes it from who is signed
+// in, and an owner's edit takes ADR 278's `textBy` off by itself.
+function changes(t, want = {}) {
+  const out = {};
+  if ('text' in want) { const v = String(want.text ?? '').trim(); if (v && v !== t.text) out.text = v; }
+  if ('bot' in want && (want.bot || '') !== (t.bot || '')) out.bot = want.bot || '';
+  if ('due' in want && (want.due || '') !== (t.due || '')) out.due = want.due || '';
+  if ('repeat' in want && JSON.stringify(want.repeat || null) !== JSON.stringify(t.repeat || null)) out.repeat = want.repeat || null;
+  return out;
+}
+// The quick picks over the When menu of an item's chip: [{ key, patch }]. Next week is the Monday after today; No date
+// only for an item with a day and no repeat (a repeat's day is its rhythm's); Stop repeating only for a repeat.
+function quickPicks(t, now = today()) {
+  if (!editable(t)) return [];
+  const tomorrow = addDays(now, 1);
+  const monday = nextMonday(now);
+  return [
+    ...(t.due !== tomorrow ? [{ key: 'tomorrow', patch: { due: tomorrow } }] : []),
+    ...(t.due !== monday ? [{ key: 'next-week', patch: { due: monday } }] : []),
+    ...(t.due && !t.repeat ? [{ key: 'none', patch: { due: '' } }] : []),
+    ...(t.repeat ? [{ key: 'stop', patch: { repeat: null } }] : []),
+  ];
+}
+// Whether the owner's change made a bot start on the item, as the page says it ("{bot} starts on it today", or "on that
+// day"): 'today', 'later' or null. `before` is the item as it was, `after` the item as botdot answered, since settle()
+// may move the day (a repeat given to an undated item makes it due today; a weekly or monthly rhythm moves a day onto
+// its own). ADR 190 and #1870: the owner's own move of the day or of the bot starts it again on its day (it clears
+// `started`), and botdot looks every 15 minutes; an undated item, one for the owner, one another added, an edit that
+// moved neither, and a day before yesterday (an old list is not started) start nothing.
+function startLine(before, after, now = today()) {
+  if (!before || !after || before.by !== 'you') return null;
+  const bot = after.bot, due = after.due;
+  if (!bot || !due) return null;
+  const moved = (after.bot || '') !== (before.bot || '') || (after.due || '') !== (before.due || '');
+  if (!moved || due < addDays(now, -1)) return null;
+  return due <= now ? 'today' : 'later';
+}
+// The repeat a rhythm picked in When gives: weekly on the weekday of the due day (today's without one), every 2 days to
+// start. k: '', 'day', 'week', 'month' or 'days'.
+function rhythm(k, due, at = new Date()) {
+  if (!k) return null;
+  if (k === 'week') return { every: 'week', days: [due ? new Date(`${due}T12:00:00Z`).getUTCDay() : at.getDay()] };
+  return k === 'days' ? { every: 'days', n: 2 } : { every: k };
+}
+// A weekday flipped in a weekly repeat; the last one stays.
+function flipDay(r, d) {
+  const days = r.days.includes(d) ? r.days.filter((x) => x !== d) : [...r.days, d];
+  return days.length ? { ...r, days } : r;
+}
+const everyN = (r, n) => ({ ...r, n: Math.max(2, Math.min(365, Math.round(Number(n)) || 2)) });
+
+const api = { FILTERS, DONE, today, shown, dueKind, open, addDays, nextMonday, editable, changes, quickPicks, startLine, rhythm, flipDay, everyN };
 if (typeof module === 'object' && module.exports) module.exports = api;
 else root.CompanyTodo = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

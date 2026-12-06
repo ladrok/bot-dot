@@ -63,7 +63,9 @@ final class ProjectModel {
     func askGoalChange(_ id: String, _ text: String) async -> String { (try? await store.askGoalChange(id: id, text: text)) ?? "" }
     /// What a Chief chat about a new bot starts with: the project's, or a team's.
     func newBotWords(_ team: String?) -> String { store.doNewBotWords(team: team) }
+    /// A card's Remove stands as "Removed · Undo" for a few seconds before it is sent; Undo sends nothing (false: too late).
     func removeCard(_ card: String) async { try? await store.removeCard(card: card) }
+    @discardableResult func undoRemoveCard(_ card: String) -> Bool { store.undoRemoveCard(card: card) }
     func putPiece(_ piece: String) async { try? await store.putPiece(piece: piece) }
     @discardableResult func answerSuggested(add: Bool) async -> Bool { (try? await store.answerSuggested(add: add))?.boolValue ?? false }
 
@@ -74,6 +76,13 @@ final class ProjectModel {
     func todoFilter(_ filter: String) { store.todoFilter(filter: filter) }
     func tickTodo(_ id: String, _ done: Bool) async { try? await store.tickTodo(id: id, done: done) }
     func deleteTodo(_ id: String) async { try? await store.deleteTodo(id: id) }
+    @discardableResult func untickTodo(_ id: String) async -> Bool { (try? await store.untickTodo(id: id))?.boolValue ?? false }
+    @discardableResult func undoDeleteTodo(_ id: String) -> Bool { store.undoDeleteTodo(id: id) }
+    /// An item's edit (#1882): only what differs is sent, never `by`; whether botdot took it. `due` "" clears the day.
+    @discardableResult func editTodo(_ id: String, text: String? = nil, bot: String? = nil, due: String? = nil, repeat r: Repeat? = nil, stopRepeat: Bool = false) async -> Bool {
+        (try? await store.editTodo(id: id, text: text, bot: bot, due: due, repeat: r, stopRepeat: stopRepeat))?.boolValue ?? false
+    }
+    @discardableResult func quickEditTodo(_ id: String, _ quick: ProjectTodo.Quick) async -> Bool { (try? await store.quickEditTodo(id: id, quick: quick))?.boolValue ?? false }
     /// True once it went in: the field empties.
     func addTodo(_ typed: String, who: String?, due: String?, repeat r: Repeat?) async -> Bool {
         (try? await store.addTodo(typed: typed, who: who, due: due, repeat: r))?.boolValue ?? false

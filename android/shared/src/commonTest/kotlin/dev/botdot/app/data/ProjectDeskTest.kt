@@ -13,6 +13,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.TestScope
@@ -61,7 +62,7 @@ class ProjectDeskTest {
         "teams":[{"id":"t1","name":"Crew","bots":["b1","b2"],"lead":"b2"}],"bots":["b3"],"cards":[{"id":"k1","ask":"Quotes","state":"ready"}]}"""
 
     /** [reads]: the Store reads from [fake] too, so a project read again reaches it. */
-    private fun TestScope.desk(fake: FakeBotdot, features: List<String> = all, c: String = kitchen, reads: Boolean = false): Pair<Store, ProjectDesk> {
+    private fun TestScope.desk(fake: FakeBotdot, features: List<String> = all, c: String = kitchen, reads: Boolean = false, wait: suspend (Long) -> Unit = { delay(it) }): Pair<Store, ProjectDesk> {
         val store = Store(backgroundScope, MutableStateFlow(if (reads) fake.api else null))
         store.version.set(VersionInfo(features = features))
         store.bots.set(listOf(
@@ -75,7 +76,7 @@ class ProjectDeskTest {
         store.needs.set(Needs())
         store.dashboard.set(Dashboard())
         store.company.set(CompanyHeld(company(c)))
-        return store to ProjectDesk(store, fake.api, backgroundScope)
+        return store to ProjectDesk(store, fake.api, backgroundScope, wait = wait)
     }
 
     private suspend fun TestScope.until(what: String, done: suspend () -> Boolean) {
@@ -83,6 +84,16 @@ class ProjectDeskTest {
             if (done()) return
             advanceTimeBy(50)
             runCurrent()
+            withContext(Dispatchers.Default) { delay(5) }
+        }
+        fail("never: $what")
+    }
+
+    /** Like [until] without moving the virtual clock: for what must be seen while an Undo still stands, waiting on botdot's answer in real time. */
+    private suspend fun TestScope.untilAnswered(what: String, done: suspend () -> Boolean) {
+        repeat(400) {
+            runCurrent()
+            if (done()) return
             withContext(Dispatchers.Default) { delay(5) }
         }
         fail("never: $what")
@@ -292,17 +303,199 @@ class ProjectDeskTest {
         assertEquals(1, s.noticeCount)
     }
 
-    @Test fun aRemovedCardLeavesTheRowBeforeBotdotAnswers() = runTest {
+    @Test fun aRemovedCardStandsAsRemovedUndoThenLeavesTheRowWhenItsDeleteIsSent() = runTest {
         val gate = CompletableDeferred<Unit>()
         val fake = FakeBotdot { a -> if (a.method == "DELETE") { gate.await(); 200 to kitchen.replace(""","cards":[{"id":"k1","ask":"Quotes","state":"ready"}]""", "") } else 200 to "{}" }
         val (_, desk) = desk(fake)
         runCurrent()
         assertEquals(2, desk.state.value.cards!!.size) // the card and New card
-        val removing = async(Dispatchers.Default) { desk.removeCard("k1") }
-        until("off the row") { desk.state.value.cards!!.size == 1 }
+        desk.removeCard("k1")
+        runCurrent()
+        assertTrue(desk.state.value.cards!!.first() is ProjectCards.Slot.Removed, "Removed · Undo where the card was")
+        advanceTimeBy(ProjectDesk.UNDO_MS - 1)
+        runCurrent()
+        assertTrue(fake.asked().none { it.method == "DELETE" }, "nothing is sent while Undo stands")
+        advanceTimeBy(1)
+        runCurrent()
+        until("the DELETE is sent") { fake.asked().any { it.method == "DELETE" && it.path == "/company/cards/k1" } }
+        until("off the row once sent") { desk.state.value.cards!!.size == 1 }
+        assertFalse(desk.undoRemoveCard("k1"), "too late: it was sent")
         gate.complete(Unit)
-        removing.await()
         until("New card alone") { desk.state.value.cards == listOf(ProjectCards.Slot.New) }
+    }
+
+    @Test fun undoOfARemoveBringsTheCardBackAndSendsNothing() = runTest {
+        val fake = FakeBotdot { 200 to "{}" }
+        val (_, desk) = desk(fake)
+        runCurrent()
+        desk.removeCard("k1")
+        runCurrent()
+        assertTrue(desk.undoRemoveCard("k1"))
+        runCurrent()
+        assertTrue(desk.state.value.cards!!.first() is ProjectCards.Slot.Card, "the card as it was")
+        advanceTimeBy(ProjectDesk.UNDO_MS * 3)
+        runCurrent()
+        assertTrue(fake.asked().none { it.method == "DELETE" }, "Undo sent nothing")
+        assertFalse(desk.undoRemoveCard("k1"), "nothing to take back a second time")
+    }
+
+    @Test fun aRemoveBotdotRefusesPutsTheCardBack() = runTest {
+        val fake = FakeBotdot { a -> if (a.method == "DELETE") 400 to """{"error":"Not yours."}""" else 200 to "{}" }
+        val (_, desk) = desk(fake)
+        runCurrent()
+        desk.removeCard("k1")
+        advanceTimeBy(ProjectDesk.UNDO_MS)
+        runCurrent()
+        until("the refusal is said") { desk.state.value.notice == "Not yours." }
+        until("the card is back") { desk.state.value.cards!!.first() is ProjectCards.Slot.Card }
+    }
+
+    @Test fun leavingThePageSendsTheDeleteThatWaitsForUndo() = runTest {
+        val fake = FakeBotdot { 200 to "{}" }
+        val (_, desk) = desk(fake)
+        runCurrent()
+        desk.removeCard("k1")
+        runCurrent()
+        assertTrue(fake.asked().none { it.method == "DELETE" })
+        desk.close()
+        until("the DELETE went at once") { fake.asked().any { it.method == "DELETE" && it.path == "/company/cards/k1" } }
+    }
+
+    private val withItems = kitchen.dropLast(1) + ""","todos":[
+        {"id":"t1","text":"Send the nubmers","done":false,"by":"you"},
+        {"id":"t2","text":"Call Mia","done":false,"by":"you","bot":"b1","due":"2099-01-01"}]}"""
+
+    @Test fun aDeletedItemIsALineWhileUndoStandsAndItsDeleteIsSentAfterTheTime() = runTest {
+        val fake = FakeBotdot { a -> if (a.method == "GET") 200 to "{}" else 200 to withItems.replace("""{"id":"t1","text":"Send the nubmers","done":false,"by":"you"},""", "") }
+        val (_, desk) = desk(fake, all + ProjectTodo.FEATURE, withItems)
+        until("the To-do") { desk.state.value.todo != null }
+        desk.deleteTodo("t1")
+        runCurrent()
+        val rows = desk.state.value.todo!!.rows
+        assertEquals(listOf("t2" to ProjectTodo.Hold.NONE, "t1" to ProjectTodo.Hold.DELETED), rows.map { it.todo.id to it.hold })
+        assertEquals(1, desk.state.value.todo!!.count, "a deleted item is not counted")
+        advanceTimeBy(ProjectDesk.UNDO_MS - 1)
+        runCurrent()
+        assertTrue(fake.asked().none { it.method == "DELETE" }, "nothing is sent while Undo stands")
+        advanceTimeBy(1)
+        runCurrent()
+        until("the DELETE") { fake.asked().any { it.method == "DELETE" && it.path == "/company/todos/t1" } }
+        until("gone") { desk.state.value.todo!!.rows.map { it.todo.id } == listOf("t2") }
+        assertFalse(desk.undoDeleteTodo("t1"), "too late")
+    }
+
+    @Test fun undoOfADeleteSendsNothingAndTheItemKeepsItsId() = runTest {
+        val fake = FakeBotdot { 200 to "{}" }
+        val (_, desk) = desk(fake, all + ProjectTodo.FEATURE, withItems)
+        until("the To-do") { desk.state.value.todo != null }
+        desk.deleteTodo("t2")
+        runCurrent()
+        assertTrue(desk.undoDeleteTodo("t2"))
+        runCurrent()
+        assertEquals(listOf("t2" to ProjectTodo.Hold.NONE, "t1" to ProjectTodo.Hold.NONE), desk.state.value.todo!!.rows.map { it.todo.id to it.hold })
+        advanceTimeBy(ProjectDesk.UNDO_MS * 3)
+        runCurrent()
+        assertTrue(fake.asked().none { it.method == "DELETE" || it.method == "POST" }, "nothing sent, nothing added again: no new id, no second start of its bot")
+    }
+
+    @Test fun aDeleteBotdotRefusesBringsTheItemBack() = runTest {
+        val fake = FakeBotdot { a -> if (a.method == "DELETE") 403 to """{"error":"Only you delete."}""" else 200 to "{}" }
+        val (_, desk) = desk(fake, all + ProjectTodo.FEATURE, withItems)
+        until("the To-do") { desk.state.value.todo != null }
+        desk.deleteTodo("t1")
+        advanceTimeBy(ProjectDesk.UNDO_MS)
+        runCurrent()
+        until("said") { desk.state.value.notice == "Only you delete." }
+        until("back") { desk.state.value.todo!!.rows.map { it.todo.id to it.hold }.contains("t1" to ProjectTodo.Hold.NONE) }
+    }
+
+    @Test fun leavingThePageSendsTheTodoDeleteThatWaits() = runTest {
+        val fake = FakeBotdot { 200 to "{}" }
+        val (_, desk) = desk(fake, all + ProjectTodo.FEATURE, withItems)
+        until("the To-do") { desk.state.value.todo != null }
+        desk.deleteTodo("t1")
+        runCurrent()
+        desk.close()
+        until("the DELETE went at once") { fake.asked().any { it.method == "DELETE" && it.path == "/company/todos/t1" } }
+    }
+
+    @Test fun aTickedItemStaysDoneUndoAndUndoTicksItOffAgain() = runTest {
+        val ticked = withItems.replace("""{"id":"t1","text":"Send the nubmers","done":false,"by":"you"}""", """{"id":"t1","text":"Send the nubmers","done":true,"doneAt":"2026-12-09T09:00:00Z","by":"you"}""")
+        val fake = FakeBotdot { a -> if (a.method == "PUT" && a.body.contains("\"done\":true")) 200 to ticked else if (a.method == "PUT") 200 to withItems else 200 to "{}" }
+        val over = CompletableDeferred<Unit>() // the Undo time, ended by the test: waiting on botdot's answer in real time must not run the virtual clock out
+        val (_, desk) = desk(fake, all + ProjectTodo.FEATURE, withItems) { over.await() }
+        until("the To-do") { desk.state.value.todo != null }
+        backgroundScope.launch { desk.tickTodo("t1", true) }
+        untilAnswered("drawn as Done · Undo") { desk.state.value.todo!!.rows.any { it.todo.id == "t1" && it.hold == ProjectTodo.Hold.DONE } }
+        assertEquals(1, desk.state.value.todo!!.count, "a kept one is not an open item")
+        assertTrue(desk.untickTodo("t1"))
+        until("open again") { desk.state.value.todo!!.rows.any { it.todo.id == "t1" && !it.todo.done && it.hold == ProjectTodo.Hold.NONE } }
+        val puts = fake.asked().filter { it.method == "PUT" && it.path == "/company/todos/t1" }.map { it.body }
+        assertEquals(listOf("""{"done":true}""", """{"done":false}"""), puts)
+        assertFalse(desk.untickTodo("t1"), "nothing to take back a second time")
+    }
+
+    @Test fun aTickedItemGoesWhenTheTimeIsOver() = runTest {
+        val ticked = withItems.replace("""{"id":"t1","text":"Send the nubmers","done":false,"by":"you"}""", """{"id":"t1","text":"Send the nubmers","done":true,"doneAt":"2026-12-09T09:00:00Z","by":"you"}""")
+        val fake = FakeBotdot { a -> if (a.method == "PUT") 200 to ticked else 200 to "{}" }
+        val over = CompletableDeferred<Unit>()
+        val (_, desk) = desk(fake, all + ProjectTodo.FEATURE, withItems) { over.await() }
+        until("the To-do") { desk.state.value.todo != null }
+        backgroundScope.launch { desk.tickTodo("t1", true) }
+        untilAnswered("kept as Done · Undo") { desk.state.value.todo!!.rows.any { it.todo.id == "t1" && it.hold == ProjectTodo.Hold.DONE } }
+        over.complete(Unit)
+        until("gone") { desk.state.value.todo!!.rows.none { it.todo.id == "t1" } }
+        assertFalse(desk.untickTodo("t1"), "too late")
+    }
+
+    @Test fun anEditSendsOnlyWhatChangedAndNeverBy() = runTest {
+        val fake = FakeBotdot { a -> if (a.method == "PUT") 200 to withItems.replace("nubmers", "numbers") else 200 to "{}" }
+        val (_, desk) = desk(fake, all + ProjectTodo.FEATURE, withItems)
+        until("the To-do") { desk.state.value.todo != null }
+        assertTrue(desk.editTodo("t1", ProjectTodo.Edit(text = " Send the numbers ")))
+        val put = fake.asked().last { it.method == "PUT" && it.path == "/company/todos/t1" }
+        assertEquals("""{"text":"Send the numbers"}""", put.body, "the text alone, trimmed, no by")
+        assertTrue(desk.editTodo("t2", ProjectTodo.Edit(text = "Call Mia", bot = "b1", due = "2099-01-01")), "nothing differs")
+        assertEquals(1, fake.asked().count { it.method == "PUT" }, "and nothing is sent for it")
+        assertFalse(desk.editTodo("nope", ProjectTodo.Edit(text = "x")), "an item that is gone")
+    }
+
+    @Test fun anEditThatMovesAnOwnersItemForABotToAnEarlyDaySaysTheBotStarts() = runTest {
+        val today = ProjectTodo.today()
+        // botdot's answer: t2 is due today now.
+        val moved = withItems.replace(""""bot":"b1","due":"2099-01-01"""", """"bot":"b1","due":"$today"""")
+        val fake = FakeBotdot { a -> if (a.method == "PUT") 200 to moved else 200 to "{}" }
+        val (_, desk) = desk(fake, all + ProjectTodo.FEATURE, withItems)
+        until("the To-do") { desk.state.value.todo != null }
+        backgroundScope.launch { desk.editTodo("t2", ProjectTodo.Edit(due = today)) } // beside the test, so the notice is read before the clock moves on
+        untilAnswered("the bot's start is said") { desk.state.value.notice == "Ada starts on it today" }
+        assertEquals("""{"due":"$today"}""", fake.asked().last { it.method == "PUT" }.body)
+        val said = desk.state.value.noticeCount
+        backgroundScope.launch { desk.editTodo("t1", ProjectTodo.Edit(text = "Send the numbers")) }
+        untilAnswered("sent") { fake.asked().count { it.method == "PUT" } == 2 }
+        runCurrent()
+        assertEquals(said, desk.state.value.noticeCount, "a text change says nothing new")
+    }
+
+    @Test fun aRepeatGivenToAnUndatedItemForABotSaysItStartsTodayWhereBotdotSettledItsDay() = runTest {
+        val today = ProjectTodo.today()
+        // t1 is the owner's item with no day; for a bot, with a Daily repeat, botdot makes it due today.
+        val before = withItems.replace(""""text":"Send the nubmers","done":false,"by":"you"""", """"text":"Send the nubmers","done":false,"by":"you","bot":"b1"""")
+        val settled = before.replace(""""text":"Send the nubmers","done":false,"by":"you","bot":"b1"""", """"text":"Send the nubmers","done":false,"by":"you","bot":"b1","due":"$today","repeat":{"every":"day"}""")
+        val fake = FakeBotdot { a -> if (a.method == "PUT") 200 to settled else 200 to "{}" }
+        val (_, desk) = desk(fake, all + ProjectTodo.FEATURE, before)
+        until("the To-do") { desk.state.value.todo != null }
+        backgroundScope.launch { desk.editTodo("t1", ProjectTodo.Edit(repeat = Repeat("day"))) }
+        untilAnswered("the bot's start is said") { desk.state.value.notice == "Ada starts on it today" }
+        assertEquals("""{"repeat":{"every":"day"}}""", fake.asked().last { it.method == "PUT" }.body, "the repeat alone is sent: botdot gives it its day")
+    }
+
+    @Test fun anEditBotdotRefusesSaysWhyAndIsNotTaken() = runTest {
+        val fake = FakeBotdot { a -> if (a.method == "PUT") 400 to """{"error":"That bot is gone."}""" else 200 to "{}" }
+        val (_, desk) = desk(fake, all + ProjectTodo.FEATURE, withItems)
+        until("the To-do") { desk.state.value.todo != null }
+        assertFalse(desk.editTodo("t1", ProjectTodo.Edit(bot = "b9")))
+        until("said") { desk.state.value.notice == "That bot is gone." }
     }
 
     @Test fun aCardsAnswerSaysWhetherBotdotTookItSoTheButtonsWorkAgain() = runTest {

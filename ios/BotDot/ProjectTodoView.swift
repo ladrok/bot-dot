@@ -25,34 +25,12 @@ struct TodoPanelView: View {
                 .pickerStyle(.segmented)
             }
             if let plan = panel.plan { PlanCardView(plan: plan, rows: panel.planRows, model: model) }
-            ForEach(panel.rows, id: \.todo.id) { r in row(r) }
+            ForEach(panel.rows, id: \.todo.id) { r in TodoRowView(row: r, full: panel.full, forBots: panel.forBots, figure: figure, model: model) }
             AddTodoRow(full: panel.full, forBots: panel.forBots, adding: adding, figure: figure, model: model)
             if let decisions = panel.decisions { DecisionsView(decisions: decisions, ongoing: panel.ongoing, model: model) }
         }
         .buttonStyle(.borderless)
         .cardRing("todo")
-    }
-
-    private func row(_ r: ProjectTodo.Row) -> some View {
-        HStack(spacing: 12) {
-            if let b = r.bot { ProjectHead(bot: b, figure: figure, size: 24) } else { YouHead(size: 24) }
-            Text(r.todo.text).font(.subheadline).lineLimit(3).foregroundStyle(r.todo.done ? .tertiary : .primary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if panel.full, let chip = TodoWords.chip(r) {
-                Text(chip).font(.caption).lineLimit(1)
-                    .foregroundStyle(r.chip == .working ? .green : r.late ? .orange : .secondary)
-                    .padding(.horizontal, 8).padding(.vertical, 4)
-                    .background(Color.secondary.opacity(0.12), in: .capsule)
-            }
-            Button { Task { await model.tickTodo(r.todo.id, !r.todo.done) } } label: {
-                Image(systemName: r.todo.done ? "checkmark.circle.fill" : "circle").imageScale(.large)
-            }
-            .accessibilityLabel(tr("Done"))
-            if panel.full {
-                Button { Task { await model.deleteTodo(r.todo.id) } } label: { Image(systemName: "xmark").foregroundStyle(.secondary) }
-                    .accessibilityLabel(tr("Delete"))
-            }
-        }
     }
 }
 
@@ -87,6 +65,151 @@ enum TodoWords {
         case .working: return tr("Working")
         case .due: return r.todo.due.map(day)
         default: return nil
+        }
+    }
+}
+
+/// "Done · Undo", "Deleted · Undo" or "Removed · Undo" (#1882): the line stands a few seconds, and Undo sends nothing the owner would lose.
+struct UndoLine: View {
+    let what: String
+    let undo: () -> Void
+    var body: some View {
+        HStack(spacing: 4) {
+            Text("\(what) ·").font(.subheadline).foregroundStyle(.secondary)
+            Button(tr("Undo"), action: undo).font(.subheadline).underline().frame(minHeight: 44)
+        }
+    }
+}
+
+/// An item: whom it is for, its text, its chip, its tick and Delete. Editing it (#1882) is its own pieces, no new buttons: a
+/// long press on its text opens a field in the row, a tap on its chip (or the empty spot where it would be) the When
+/// sheet with quick picks, a tap on its head the Who menu. Ticked a moment ago it reads "Done · Undo"; deleted, "Deleted · Undo".
+private struct TodoRowView: View {
+    let row: ProjectTodo.Row
+    let full: Bool
+    let forBots: [Bot]
+    let figure: FigureDef?
+    let model: ProjectModel
+    @State private var editing = false
+    @State private var typed = ""
+    @State private var picking = false
+    @State private var busy = false
+
+    private var t: Todo { row.todo }
+    private var canEdit: Bool { full && ProjectTodo.shared.editable(t: t) }
+
+    var body: some View {
+        if row.hold == .deleted {
+            UndoLine(what: tr("Deleted")) { model.undoDeleteTodo(t.id) }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        } else if editing && canEdit {
+            HStack(spacing: 8) {
+                head(size: 24)
+                TextField(tr("Edit"), text: $typed)
+                    .onChange(of: typed) { _, v in if v.count > 300 { typed = String(v.prefix(300)) } }
+                    .onSubmit(save).disabled(busy)
+                Button(tr("Save"), action: save).disabled(busy)
+                Button(tr("Cancel")) { editing = false }
+            }
+        } else {
+            HStack(spacing: 12) {
+                if canEdit {
+                    Menu {
+                        Button(tr("You")) { Task { await model.editTodo(t.id, bot: "") } }
+                        ForEach(forBots, id: \.id) { b in Button(b.name) { Task { await model.editTodo(t.id, bot: b.id) } } }
+                    } label: { head(size: 24) }
+                } else {
+                    head(size: 24)
+                }
+                Text(t.text).font(.subheadline).lineLimit(3).foregroundStyle(t.done ? .tertiary : .primary).strikethrough(t.done)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(.rect)
+                    .onLongPressGesture { if canEdit { typed = t.text; editing = true } }
+                    .accessibilityAction(named: tr("Edit")) { if canEdit { typed = t.text; editing = true } }
+                if row.hold == .done {
+                    UndoLine(what: tr("Done")) { Task { await model.untickTodo(t.id) } }
+                } else {
+                    if full { chip }
+                    Button { Task { await model.tickTodo(t.id, !t.done) } } label: {
+                        Image(systemName: t.done ? "checkmark.circle.fill" : "circle").imageScale(.large).frame(minWidth: 44, minHeight: 44)
+                    }
+                    .accessibilityLabel(tr("Done"))
+                    if full {
+                        Button { Task { await model.deleteTodo(t.id) } } label: { Image(systemName: "xmark").foregroundStyle(.secondary).frame(minWidth: 44, minHeight: 44) }
+                            .accessibilityLabel(tr("Delete"))
+                    }
+                }
+            }
+            .sheet(isPresented: $picking) { ItemWhenSheet(todo: t, model: model).presentationDetents([.medium]) }
+        }
+    }
+
+    @ViewBuilder private var chip: some View {
+        let text = TodoWords.chip(row)
+        if text != nil || canEdit {
+            Button { if canEdit { picking = true } } label: {
+                if let text {
+                    Text(text).font(.caption).lineLimit(1)
+                        .foregroundStyle(row.chip == .working ? .green : row.late ? .orange : .secondary)
+                        .padding(.horizontal, 8).padding(.vertical, 4)
+                        .background(Color.secondary.opacity(0.12), in: .capsule)
+                } else {
+                    Image(systemName: "calendar").foregroundStyle(.secondary)
+                }
+            }
+            .disabled(!canEdit)
+            .accessibilityLabel(tr("Due"))
+        }
+    }
+
+    @ViewBuilder private func head(size: CGFloat) -> some View {
+        if let b = row.bot { ProjectHead(bot: b, figure: figure, size: size) } else { YouHead(size: size) }
+    }
+
+    private func save() {
+        guard !busy else { return }
+        busy = true
+        let words = typed
+        Task { if await model.editTodo(t.id, text: words) { editing = false }; busy = false }
+    }
+}
+
+/// An item's When sheet (#1882): the quick picks (Tomorrow, Next week, No date, Stop repeating), then the day and the rhythm as
+/// when adding. Closing it sends only what changed.
+private struct ItemWhenSheet: View {
+    let todo: Todo
+    let model: ProjectModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var due: String?
+    @State private var repeat_: Repeat?
+
+    init(todo: Todo, model: ProjectModel) {
+        self.todo = todo
+        self.model = model
+        _due = State(initialValue: todo.due)
+        _repeat_ = State(initialValue: todo.`repeat`)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            let picks = ProjectTodo.shared.quickPicks(t: todo, now: ISODay.string(.now))
+            if !picks.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack {
+                        ForEach(picks, id: \.name) { q in
+                            Button(ProjectTodo.shared.quickWords(q: q)) { dismiss(); Task { await model.quickEditTodo(todo.id, q) } }
+                                .buttonStyle(.bordered).clipShape(.capsule).frame(minHeight: 44)
+                        }
+                    }
+                    .padding(.horizontal)
+                }
+                .padding(.top)
+            }
+            WhenSheet(due: $due, repeat_: $repeat_)
+        }
+        .onDisappear {
+            let day = due ?? ""
+            if day == (todo.due ?? "") && repeat_ == todo.`repeat` { return }
+            Task { await model.editTodo(todo.id, due: day, repeat: repeat_, stopRepeat: repeat_ == nil) }
         }
     }
 }

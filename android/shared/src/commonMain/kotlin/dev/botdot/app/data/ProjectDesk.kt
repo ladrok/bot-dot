@@ -2,6 +2,7 @@ package dev.botdot.app.data
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -265,7 +266,11 @@ class ProjectState(
  * what each tap sends. A change botdot answers is taken into the Store ([Store.tookProject]), so the page and the
  * switch follow it at once; a refused one says why ([ProjectState.notice]) and reads the project again.
  */
-class ProjectDesk(private val store: Store, private val api: Api, private val scope: CoroutineScope) {
+class ProjectDesk(
+    private val store: Store, private val api: Api, private val scope: CoroutineScope, private val outlive: CoroutineScope = scope,
+    /** How long an Undo line stands: [UNDO_MS] of the clock; a test says when its time is over instead. */
+    private val wait: suspend (Long) -> Unit = { delay(it) },
+) {
     /** What the page holds beside the Store: the card's ask that is open, cards on their way off, the Files tile's files. */
     private data class Local(
         val open: String? = null, val refused: String? = null, val closing: Set<String> = emptySet(), val removing: Set<String> = emptySet(),
@@ -279,6 +284,8 @@ class ProjectDesk(private val store: Store, private val api: Api, private val sc
         val restoredFor: String? = null,
         /** The To-do's filter (ProjectTodo.FILTERS), and an item on its way in. */
         val todoFilter: String = "all", val adding: Boolean = false,
+        /** What waits for Undo (#1882): to-dos ticked a moment ago and deleted ones, and cards removed (`removing` holds them till their DELETE is answered, `removed` those whose Undo still stands). */
+        val held: ProjectTodo.Held = ProjectTodo.Held(), val removed: Set<String> = emptySet(),
         /** A check-in's answer on its way: a second tap meanwhile sends nothing. */
         val answeringCheckin: Boolean = false,
         /** The board's overview tiles' snapshot (overview-board), read while the page is followed. */
@@ -367,7 +374,7 @@ class ProjectDesk(private val store: Store, private val api: Api, private val sc
         val ownBots = ProjectBots.FEATURE in f
         val board = c != null && ProjectOverview.BOARD in f
         val needsYou = if (board && c != null) Overviews.needsYou(c, here, needs, x.recorded.snapshot?.questions().orEmpty()) else null
-        val cards = if (c != null && ProjectCards.shows(features, c)) ProjectCards.slots(c.cards, x.open?.takeIf { it == ProjectCards.NEW || c.cards.any { k -> k.id == it } }, x.closing, x.removing) else null
+        val cards = if (c != null && ProjectCards.shows(features, c)) ProjectCards.slots(c.cards, x.open?.takeIf { it == ProjectCards.NEW || c.cards.any { k -> k.id == it } }, x.closing, x.removing, x.removed) else null
         val filesTile = c != null && ProjectFiles.FEATURE in f && on(ProjectFiles.PIECE) && c.phase == "running" && c.folder != null
         return ProjectState(
             shows = CompanySetup.shows(features),
@@ -394,7 +401,7 @@ class ProjectDesk(private val store: Store, private val api: Api, private val sc
             suggested = c?.suggestion?.takeIf { on("teams") },
             addsTeam = on("teams"),
             teamCandidates = if (c != null && on("teams")) ManyProjects.teamCandidates(c, bots) else emptyList(),
-            todo = if (c != null && on("todo")) ProjectTodo.panel(c, bots, x.todoFilter, features) else null,
+            todo = if (c != null && on("todo")) ProjectTodo.panel(c, bots, x.todoFilter, features, x.held) else null,
             adding = x.adding,
             answeringCheckin = x.answeringCheckin,
             canvas = c?.let { BoardCanvas.arranged(f, it.layout, tilesOf(f, it, board, cards, filesTile, x.removingGoals)) },
@@ -587,13 +594,68 @@ class ProjectDesk(private val store: Store, private val api: Api, private val sc
     /** The To-do's filter: All, You, Bots or Done. */
     fun todoFilter(filter: String) { if (filter in ProjectTodo.FILTERS) local.update { it.copy(todoFilter = filter) } }
 
-    /** An item ticked done, or back open. */
+    /**
+     * An item ticked done, or back open. A tick still goes out at once; the item stays drawn, struck through, for
+     * [UNDO_MS] as "Done · Undo" ([ProjectTodo.Held.done]) where the open filters would drop it, and [untickTodo] ticks it off again.
+     */
     @Throws(Exception::class)
-    suspend fun tickTodo(id: String, done: Boolean) { call { it.tickTodo(id, done) } }
+    suspend fun tickTodo(id: String, done: Boolean) {
+        val keep = done && local.value.todoFilter != "done"
+        if (keep) local.update { it.copy(held = it.held.copy(done = it.held.done + id, reopening = it.held.reopening - id)) }
+        val ok = call { it.tickTodo(id, done) }
+        // The line stands [UNDO_MS] from botdot's answer: it shows "Done · Undo" only once the item is done there.
+        if (keep && ok) hold("done:$id") { local.update { it.copy(held = it.held.copy(done = it.held.done - id)) } }
+        else if (keep) local.update { it.copy(held = it.held.copy(done = it.held.done - id)) }
+    }
 
-    /** An item's Delete: the owner's alone, on a botdot with the full To-do. */
+    /** Undo of a tick: the item is open again (drawn so at once; botdot takes back a repeat's next item). False when the time was over. */
     @Throws(Exception::class)
-    suspend fun deleteTodo(id: String) { call { it.deleteTodo(id) } }
+    suspend fun untickTodo(id: String): Boolean {
+        if (!release("done:$id")) return false
+        local.update { it.copy(held = it.held.copy(reopening = it.held.reopening + id)) }
+        call { it.tickTodo(id, false) }
+        local.update { it.copy(held = it.held.copy(done = it.held.done - id, reopening = it.held.reopening - id)) }
+        return true
+    }
+
+    /**
+     * An item's Delete: the owner's alone, on a botdot with the full To-do. It leaves the list at once as "Deleted · Undo"
+     * ([ProjectTodo.Held.deleted]); the DELETE is sent after [UNDO_MS], or when the page goes, and [undoDeleteTodo] sends nothing
+     * at all: no new id, no repeat chain lost, no second start of its bot (ADR 190). A refusal brings the item back.
+     */
+    @Throws(Exception::class)
+    suspend fun deleteTodo(id: String) {
+        val project = company()?.id
+        local.update { it.copy(held = it.held.copy(deleted = it.held.deleted + id, sent = it.held.sent - id)) }
+        hold("del:$id") {
+            local.update { it.copy(held = it.held.copy(sent = it.held.sent + id)) }
+            try { call { it.deleteTodo(id, project) } } finally { local.update { it.copy(held = it.held.copy(deleted = it.held.deleted - id, sent = it.held.sent - id)) } }
+        }
+    }
+
+    /** Undo of a Delete: the item is back and nothing was sent. False when its DELETE had gone. */
+    fun undoDeleteTodo(id: String): Boolean {
+        if (!release("del:$id")) return false
+        local.update { it.copy(held = it.held.copy(deleted = it.held.deleted - id)) }
+        return true
+    }
+
+    /**
+     * An item edited (#1882): only what differs from the item is sent ([ProjectTodo.changes], never `by`); nothing differs, nothing
+     * is sent. When the owner's move makes a bot start on it, the notice says so, worked out from the item as botdot answers it
+     * ([ProjectTodo.startLine]). Whether it went.
+     */
+    @Throws(Exception::class)
+    suspend fun editTodo(id: String, e: ProjectTodo.Edit): Boolean {
+        val t = company()?.todos?.firstOrNull { it.id == id } ?: return false
+        val fields = ProjectTodo.changes(t, e)
+        if (fields.isEmpty()) return true
+        if (!call { it.updateTodo(id, fields) }) return false
+        val now = company()?.todos?.firstOrNull { it.id == id }
+        val start = ProjectTodo.startLine(t, now)
+        if (start != null) say(ProjectTodo.startWords(start, store.bots.value.value.orEmpty().firstOrNull { it.id == now?.bot }?.name.orEmpty()))
+        return true
+    }
 
     /**
      * Add a task: [typed] ("@Bot text" gives it to that bot), for [who] (a bot's id; null: the owner), on [due] and
@@ -688,9 +750,60 @@ class ProjectDesk(private val store: Store, private val api: Api, private val sc
         }
     }
 
-    /** A card's Remove: off the row at once; a refusal puts it back. */
+    /**
+     * A card's Remove: it stands as "Removed · Undo" ([ProjectCards.Slot.Removed]) in its place for [UNDO_MS], then the DELETE is
+     * sent (or when the page goes); [undoRemoveCard] sends nothing at all. A refusal puts the card back.
+     */
     @Throws(Exception::class)
-    suspend fun removeCard(card: String) = leave(card, closing = false) { it.removeCard(card) }
+    suspend fun removeCard(card: String) {
+        val project = company()?.id
+        local.update { it.copy(removing = it.removing + card, removed = it.removed + card) }
+        hold("card:$card") {
+            local.update { it.copy(removed = it.removed - card) }
+            try { call { it.removeCard(card, project) } } finally { local.update { it.copy(removing = it.removing - card, removed = it.removed - card) } }
+        }
+    }
+
+    /** Undo of a Remove: the card is back and nothing was sent. False when its DELETE had gone. */
+    fun undoRemoveCard(card: String): Boolean {
+        if (!release("card:$card")) return false
+        local.update { it.copy(removing = it.removing - card, removed = it.removed - card) }
+        return true
+    }
+
+    // ---------- what waits for Undo (#1882) ----------
+
+    private class Pending(val job: Job, val run: suspend () -> Unit)
+    private val holds = MutableStateFlow<Map<String, Pending>>(emptyMap())
+
+    private fun take(key: String): Pending? {
+        var got: Pending? = null
+        holds.update { got = it[key]; it - key }
+        return got
+    }
+
+    /** Takes [key] out of the wait: true when it was still waiting (nothing was sent), false when its time was over. */
+    private fun release(key: String): Boolean = take(key)?.also { it.job.cancel() } != null
+
+    /** [run] after [UNDO_MS], unless [release]d: a key held again waits its time again. */
+    private fun hold(key: String, run: suspend () -> Unit) {
+        take(key)?.job?.cancel()
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            wait(UNDO_MS)
+            if (take(key) != null) run()
+        }
+        holds.update { it + (key to Pending(job, run)) }
+        job.start()
+    }
+
+    /** The page goes: everything waiting is sent now, on [outlive], which ends after the screen does (the DELETE is the owner's own act, only deferred). */
+    private fun flushHolds() {
+        for (key in holds.value.keys.toList()) {
+            val held = take(key) ?: continue
+            held.job.cancel()
+            outlive.launch { held.run() }
+        }
+    }
 
     private suspend fun leave(card: String, closing: Boolean, block: suspend (Api) -> Company) {
         fun change(add: Boolean) = local.update {
@@ -960,11 +1073,13 @@ class ProjectDesk(private val store: Store, private val api: Api, private val sc
         }
     }
 
-    /** The page went: nothing is followed. */
-    fun close() = follow(false)
+    /** The page went: nothing is followed, and what waited for Undo is sent. */
+    fun close() { follow(false); flushHolds() }
 
     companion object {
         const val FRESH_MS = 4_000L
+        /** How long "Done · Undo", "Deleted · Undo" and "Removed · Undo" stand (the web page's Undo.MS). */
+        const val UNDO_MS = 5_000L
     }
 }
 

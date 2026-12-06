@@ -12,7 +12,8 @@ import kotlinx.coroutines.launch
  */
 class ProjectStore(private val home: HomeStore) {
     private val scope = MainScope()
-    private val desk = ProjectDesk(home.store, home.api, scope)
+    // What waits for Undo is sent when the page goes, on a scope that outlives this store (close() ends [scope] at once).
+    private val desk = ProjectDesk(home.store, home.api, scope, Leaving)
 
     /** The project's calendar (#695): its own desk, on the same Store, which the calendar tile [CalendarDesk.close]s. */
     fun calendar(): CalendarDesk = CalendarDesk(home.store, home.api, scope)
@@ -47,7 +48,9 @@ class ProjectStore(private val home: HomeStore) {
     /** A goal's Remove (false, said, when refused), and Change: the Chief chat it started ("" when none). */
     @Throws(Exception::class) suspend fun removeGoal(id: String): Boolean = desk.removeGoal(id)
     @Throws(Exception::class) suspend fun askGoalChange(id: String, text: String): String = desk.askGoalChange(id, text)
+    /** A card's Remove stands as "Removed · Undo" for a few seconds, then it is sent; [undoRemoveCard] sends nothing (false: too late). */
     @Throws(Exception::class) suspend fun removeCard(card: String) = desk.removeCard(card)
+    fun undoRemoveCard(card: String): Boolean = desk.undoRemoveCard(card)
     @Throws(Exception::class) suspend fun putPiece(piece: String) = desk.putPiece(piece)
     /** The Chief's suggested bot: Add (true) or dismiss. */
     @Throws(Exception::class) suspend fun answerSuggested(add: Boolean): Boolean = desk.answerSuggested(add)
@@ -62,6 +65,13 @@ class ProjectStore(private val home: HomeStore) {
     fun todoFilter(filter: String) = desk.todoFilter(filter)
     @Throws(Exception::class) suspend fun tickTodo(id: String, done: Boolean) = desk.tickTodo(id, done)
     @Throws(Exception::class) suspend fun deleteTodo(id: String) = desk.deleteTodo(id)
+    /** Undo of a tick or a Delete (false: too late), and an item's edit (#1882): only what differs is sent. */
+    @Throws(Exception::class) suspend fun untickTodo(id: String): Boolean = desk.untickTodo(id)
+    fun undoDeleteTodo(id: String): Boolean = desk.undoDeleteTodo(id)
+    @Throws(Exception::class) suspend fun editTodo(id: String, text: String?, bot: String?, due: String?, repeat: Repeat?, stopRepeat: Boolean): Boolean =
+        desk.editTodo(id, ProjectTodo.Edit(text, bot, due, repeat, stopRepeat))
+    /** A quick pick over an item's When sheet (Tomorrow, Next week, No date, Stop repeating). */
+    @Throws(Exception::class) suspend fun quickEditTodo(id: String, quick: ProjectTodo.Quick): Boolean = desk.editTodo(id, ProjectTodo.quickEdit(quick))
     @Throws(Exception::class) suspend fun addTodo(typed: String, who: String?, due: String?, repeat: Repeat?): Boolean = desk.addTodo(typed, who, due, repeat)
 
     fun offered(team: String): List<Bot> = desk.offered(team)
@@ -100,3 +110,6 @@ class ProjectStore(private val home: HomeStore) {
         scope.cancel()
     }
 }
+
+/** The scope of what must be sent after a page is gone: the app's own. */
+private val Leaving = MainScope()

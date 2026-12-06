@@ -92,6 +92,7 @@ object ProjectCards {
     fun tileOf(s: Slot): String = when (s) {
         is Slot.Card -> "card:${s.card.id}"
         is Slot.Questions -> "card:${s.card.id}"
+        is Slot.Removed -> "card:${s.card.id}"
         is Slot.Ask -> s.card?.let { "card:${it.id}" } ?: "new-card"
         Slot.New -> "new-card"
     }
@@ -125,16 +126,20 @@ object ProjectCards {
         /** The ask field: [card] null for a new card, else the card being changed. */
         data class Ask(val card: ProjectCard?) : Slot { override val wide get() = true }
         data object New : Slot { override val wide get() = false }
+        /** A card removed a moment ago: "Removed · Undo" stands in its place until its DELETE is sent (#1882). */
+        data class Removed(val card: ProjectCard) : Slot { override val wide get() = false }
     }
 
     /**
      * The row's slots in order: [open] is "new", a card's id (its Change) or null. New card goes once there are 12.
      * Cards the owner closed ([closing], X on the questions) or removed ([removing]) leave the row at once, before the
-     * server answers: a closed Change is the card it was again, a new card that is closed goes.
+     * server answers: a closed Change is the card it was again, a new card that is closed goes. A removed card that is
+     * [held] (its DELETE waits for Undo) is [Slot.Removed] in its place; once sent it leaves the row.
      */
-    fun slots(cards: List<ProjectCard>, open: String?, closing: Set<String> = emptySet(), removing: Set<String> = emptySet()): List<Slot> {
-        val shown = cards.take(MAX).filter { k -> k.id !in removing && !(k.id in closing && k.asking && !k.changing) }.map { k ->
+    fun slots(cards: List<ProjectCard>, open: String?, closing: Set<String> = emptySet(), removing: Set<String> = emptySet(), held: Set<String> = emptySet()): List<Slot> {
+        val shown = cards.take(MAX).filter { k -> (k.id !in removing || k.id in held) && !(k.id in closing && k.asking && !k.changing) }.map { k ->
             when {
+                k.id in removing -> Slot.Removed(k)
                 open == k.id -> Slot.Ask(k)
                 k.asking && k.id in closing -> Slot.Card(k.copy(state = "ready"))
                 k.asking -> Slot.Questions(k)

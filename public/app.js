@@ -409,10 +409,10 @@ const answerKey = (of, c) => {
 };
 // Quick answers put away with the small ×, by reply (`quick.key`): true once dismissed, false once brought back, kept here
 // so that a chat drawn again from lists the server has not changed yet does not bring them back (or take them away).
-// `dismissUndo` holds the timers of the "Answers hidden · Undo" lines that stand for a few seconds in their place.
+// `dismissUndo` holds the "Answers hidden · Undo" lines that stand for a few seconds in their place (public/undo.js,
+// the hold a to-do's and a card's Undo use too).
 const choicesPut = new Map(); // key → boolean
-const dismissUndo = new Map(); // key → timer
-const DISMISS_UNDO_MS = 5000;
+const dismissUndo = Undo.holds();
 const dismissIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 // Quick answers under the newest reply ([[choices: …]], see lib/choices.js): tap one to send it. The one at
 // `yes` is filled with the colour of the bot that asks. of: the reply's id, so that a tap answers it once (answered).
@@ -435,8 +435,7 @@ async function putChoices(root, key, url, dismissed) {
   const rows = () => $$(`.choices[data-quick="${CSS.escape(key)}"]`, root);
   const line = () => $$(`.choices-undo[data-quick="${CSS.escape(key)}"]`, root);
   const show = (away) => {
-    clearTimeout(dismissUndo.get(key));
-    dismissUndo.delete(key);
+    dismissUndo.cancel(key);
     choicesPut.set(key, away);
     if (choicesPut.size > 500) { choicesPut.clear(); choicesPut.set(key, away); }
     line().forEach((l) => l.remove());
@@ -451,7 +450,7 @@ async function putChoices(root, key, url, dismissed) {
       r.after(undo);
       r.hidden = true;
     });
-    dismissUndo.set(key, setTimeout(() => { dismissUndo.delete(key); line().forEach((l) => l.remove()); }, DISMISS_UNDO_MS));
+    dismissUndo.start(key, () => { line().forEach((l) => l.remove()); });
   };
   show(dismissed);
   try {

@@ -18,7 +18,7 @@ const at = (ms) => new Date(NOW - ms).toISOString();
 function page({ polish = false } = {}) {
   const elements = [];
   const ctx = vm.createContext({
-    state: { features: ['project-cards', 'project-logins'] }, esc, CSS: { escape: (x) => x },
+    state: { features: ['project-cards', 'project-logins'] }, esc, CSS: { escape: (x) => x }, Undo: require('../public/undo.js'), addEventListener() {},
     tr: (t, v) => String(polish ? PL[t] ?? t : t).replace(/\{(\w+)\}/g, (m, k) => v?.[k] ?? m),
     // The page's own ago (app.js), on a fixed clock.
     ago: (iso) => { const s = (NOW - Date.parse(iso)) / 1000; return s < 3600 ? `${Math.floor(s / 60)}m ago` : s < 86400 ? `${Math.floor(s / 3600)}h ago` : `${Math.floor(s / 86400)}d ago`; },

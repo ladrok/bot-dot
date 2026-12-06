@@ -373,7 +373,8 @@
   const FILTER = { all: () => tr('All'), you: () => tr('You'), bots: () => tr('Bots'), done: () => tr('Done') };
   const RHYTHMS = [['', () => tr('None')], ['day', () => tr('Daily')], ['week', () => tr('Weekly')], ['month', () => tr('Monthly')], ['days', () => tr('Custom')]];
   // A weekday's short name in the interface's language, Sunday 0 (1 November 2026 was a Sunday).
-  const weekday = (d) => new Date(Date.UTC(2026, 10, 1 + d)).toLocaleDateString(I18n.locale, { weekday: 'short', timeZone: 'UTC' });
+  const weekdayIn = (d, width) => new Date(Date.UTC(2026, 10, 1 + d)).toLocaleDateString(I18n.locale, { weekday: width, timeZone: 'UTC' });
+  const weekday = (d) => weekdayIn(d, 'short');
   const rhythmLabel = (r) => (r.every === 'day' || (r.every === 'week' && r.days?.length === 7) ? tr('Daily')
     : r.every === 'week' ? (r.days || []).map(weekday).join(', ') : r.every === 'month' ? tr('Monthly') : tr('Every {n} days', { n: r.n }));
   function dueLabel(due) {
@@ -400,7 +401,7 @@
     }
     if (menu !== 'when') return '';
     const r = pick.repeat;
-    const days = r?.every === 'week' ? `<div class="cf-days">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<button type="button" class="${r.days.includes(d) ? 'on' : ''}" data-cf-day="${d}">${esc(weekday(d))}</button>`).join('')}</div>` : '';
+    const days = r?.every === 'week' ? `<div class="cf-weekdays">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<button type="button" class="${r.days.includes(d) ? 'on' : ''}" data-cf-day="${d}" aria-pressed="${r.days.includes(d)}" aria-label="${esc(weekdayIn(d, 'long'))}">${esc(weekday(d))}</button>`).join('')}</div>` : '';
     const n = r?.every === 'days' ? `<label class="cf-every">${tr('Every {n} days', { n: `<input type="number" min="2" max="365" value="${r.n}" data-cf-n aria-label="${tr('Days')}">` })}</label>` : '';
     return `<div class="cf-menu cf-when-menu"><input type="date" value="${esc(pick.due)}" data-cf-due aria-label="${tr('Due')}">
       <div class="kit-seg">${RHYTHMS.map(([k, label]) => `<button type="button" class="${(r?.every || '') === k ? 'on' : ''}" data-cf-rhythm="${k}">${label()}</button>`).join('')}</div>${days}${n}</div>`;

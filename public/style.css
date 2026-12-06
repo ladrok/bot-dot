@@ -1587,6 +1587,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--text); }
   .btn.sm { min-height: 36px; padding: var(--sp-8) var(--sp-16); }
   .run-steps > summary, .chat-menu button, .doc-menu button, .pc-menu button, .kp-fold { min-height: 44px; }
   .sub-back, .page-back { min-height: 44px; }
+  .cf-weekdays button { min-height: 44px; }
   .back-btn { width: 44px; height: 44px; }
   .bubble-meta, .block-foot { gap: var(--sp-12); }
   .send-btn, .attach-btn, .bubble-meta button, .reply-btn, .btn.sm, .tile-edit, .cf-del, .icon-btn.sm { position: relative; }
@@ -3300,7 +3301,7 @@ button.ct-team:hover, button.ct-team.here { background: var(--sunk); color: var(
 .cf-new:hover { background: var(--chip); }
 .cf-new svg, .cf-you svg, .cf-panel-head .icon-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 /* The panel: You, or the team that was clicked. */
-.cf-panel { display: flex; flex-direction: column; gap: var(--sp-16); padding: var(--sp-16); border: 0; border-radius: var(--r-14); background: var(--raise-2); box-shadow: var(--lift); }
+.cf-panel { z-index: 1; display: flex; flex-direction: column; gap: var(--sp-16); padding: var(--sp-16); border: 0; border-radius: var(--r-14); background: var(--raise-2); box-shadow: var(--lift); }
 .cf-panel-head { display: flex; align-items: center; gap: var(--sp-12); }
 .cf-panel-head h2 { flex: 1; min-width: 0; margin: 0; font-size: var(--fs-20); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cf-panel-head .cf-dot { width: 10px; height: 10px; }
@@ -3352,9 +3353,9 @@ button.ct-team:hover, button.ct-team.here { background: var(--sunk); color: var(
 .cf-when-menu { gap: var(--sp-12); padding: var(--sp-12); }
 .cf-when-menu .kit-seg button { padding: var(--sp-4) var(--sp-8); }
 .cf-when-menu input[type="date"] { padding: var(--sp-8) var(--sp-12); border: 1px solid var(--line-2); border-radius: var(--r-8); background: var(--sunk); color: var(--text); font: inherit; }
-.cf-days { display: flex; flex-wrap: wrap; gap: var(--sp-4); }
-.cf-days button { min-width: 38px; padding: var(--sp-4) var(--sp-8); border: 1px solid var(--line-2); border-radius: var(--r-pill); background: none; color: var(--muted); font: inherit; font-size: var(--fs-12); cursor: pointer; }
-.cf-days button.on { border-color: var(--ink); background: var(--ink); color: var(--ink-text); }
+.cf-weekdays { display: flex; flex-wrap: wrap; gap: var(--sp-4); }
+.cf-weekdays button { min-width: 38px; padding: var(--sp-4) var(--sp-8); border: 1px solid var(--line-2); border-radius: var(--r-pill); background: none; color: var(--muted); font: inherit; font-size: var(--fs-12); cursor: pointer; }
+.cf-weekdays button.on { border-color: var(--ink); background: var(--ink); color: var(--ink-text); }
 .cf-every { display: flex; align-items: center; gap: var(--sp-8); font-size: var(--fs-14); color: var(--muted); }
 .cf-every input { width: 64px; padding: var(--sp-4) var(--sp-8); border: 1px solid var(--line-2); border-radius: var(--r-8); background: var(--sunk); color: var(--text); font: inherit; }
 /* The owner's decisions (#694): the last few, the reason under each, the day on the right; × shows on hover. */

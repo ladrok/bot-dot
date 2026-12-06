@@ -702,5 +702,9 @@
   "For you": "Para você",
   "Send to {bot}": "Enviar para {bot}",
   "Add · starts {bot} on {day}": "Adicionar · {bot} começa em {day}",
-  "Repeat": "Repetir"
+  "Repeat": "Repetir",
+  "Updates daily": "Atualiza todos os dias",
+  "Updates weekly": "Atualiza toda semana",
+  "Updates monthly": "Atualiza todo mês",
+  "Updates only when you refresh it": "Atualiza só quando você pede"
 }

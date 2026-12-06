@@ -1571,5 +1571,9 @@
   "For you": "Dla ciebie",
   "Send to {bot}": "Wyślij do: {bot}",
   "Add · starts {bot} on {day}": "Dodaj · {bot} zacznie {day}",
-  "Repeat": "Powtarzaj"
+  "Repeat": "Powtarzaj",
+  "Updates daily": "Aktualizuje się codziennie",
+  "Updates weekly": "Aktualizuje się co tydzień",
+  "Updates monthly": "Aktualizuje się co miesiąc",
+  "Updates only when you refresh it": "Aktualizuje się tylko po odświeżeniu"
 }

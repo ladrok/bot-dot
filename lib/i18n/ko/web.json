@@ -1910,5 +1910,9 @@
   "For {name}": "{name} 담당",
   "For you": "내 담당",
   "Send to {bot}": "{bot}에게 보내기",
-  "Add · starts {bot} on {day}": "추가 · {day}에 {bot} 시작"
+  "Add · starts {bot} on {day}": "추가 · {day}에 {bot} 시작",
+  "Updates daily": "매일 업데이트",
+  "Updates weekly": "매주 업데이트",
+  "Updates monthly": "매월 업데이트",
+  "Updates only when you refresh it": "직접 새로고침할 때만 업데이트"
 }

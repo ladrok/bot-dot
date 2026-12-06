@@ -2020,5 +2020,9 @@
   "For {name}": "Для: {name}",
   "For you": "Для вас",
   "Send to {bot}": "Отправить: {bot}",
-  "Add · starts {bot} on {day}": "Добавить · {bot} начнёт {day}"
+  "Add · starts {bot} on {day}": "Добавить · {bot} начнёт {day}",
+  "Updates daily": "Обновляется каждый день",
+  "Updates weekly": "Обновляется каждую неделю",
+  "Updates monthly": "Обновляется каждый месяц",
+  "Updates only when you refresh it": "Обновляется только по вашему запросу"
 }

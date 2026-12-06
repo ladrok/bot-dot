@@ -5,7 +5,7 @@ import BotdotShared
 /// The cards made by Claude on a project's board (#776; Android's ProjectCardsRow, the rules are ProjectCards'): two to
 /// a line, a table or a list on a line of its own; New card turns in place into the ask field, the Chief's questions
 /// follow in the same place; a card building for the first time shows a shimmer, its live line and a bar; one built a
-/// moment ago has a green outline. Each card's menu: its text's small and large A, Change, Refresh, Remove.
+/// moment ago has a green outline. Each card's menu: its text's small and large A, Change, Refresh, Remove, and how often it updates as a line of text.
 struct CardsRow: View {
     let model: ProjectModel
     let state: ProjectState
@@ -304,6 +304,8 @@ struct BoardCard: View {
                     Button(tr("Change"), action: onChange)
                     Button(tr("Refresh"), action: onRefresh).disabled(card.building || card.waiting)
                     Button(tr("Remove"), role: .destructive, action: onRemove)
+                    // How often it updates (#1886): a line of text from the shared logic, not a control.
+                    if let every = ProjectCards.shared.everyLine(k: card) { Divider(); Text(every) }
                 } label: { Image(systemName: "ellipsis").frame(width: 28, height: 28) }
                 .accessibilityLabel(tr("More"))
             }

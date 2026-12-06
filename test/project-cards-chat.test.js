@@ -55,7 +55,7 @@ test("a bot of the project sees the board's cards, and changes the one the owner
   const stored = require('../lib/jsonfile').readJson(path.join(srv.data, 'project-cards.json'), {})[pid].find((x) => x.id === 'c1');
   assert.deepEqual(stored.earlier, [{ ask: 'Open issues of Buildr', answers: [{ q: 'Which repository?', a: 'kordal/buildr' }] }]);
   const tools = rpcClient(t, 'self-mcp.js', rec.self.env);
-  assert.deepEqual((await tools.request('tools/list')).tools.map((x) => x.name).filter((n) => /project_card/.test(n)), ['list_project_cards', 'add_project_card', 'change_project_card', 'remove_project_card']);
+  assert.deepEqual((await tools.request('tools/list')).tools.map((x) => x.name).filter((n) => /project_card/.test(n)), ['list_project_cards', 'add_project_card', 'change_project_card', 'refresh_project_card', 'remove_project_card']);
   assert.ok((await tools.request('tools/list')).tools.some((x) => x.name === 'remove_project_goal'));
   srv.unhold();
 });

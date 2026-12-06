@@ -644,5 +644,9 @@
   "For you": "Senin için",
   "Send to {bot}": "Gönder: {bot}",
   "Add · starts {bot} on {day}": "Ekle · {bot} {day} günü başlar",
-  "Repeat": "Tekrarla"
+  "Repeat": "Tekrarla",
+  "Updates daily": "Her gün güncellenir",
+  "Updates weekly": "Her hafta güncellenir",
+  "Updates monthly": "Her ay güncellenir",
+  "Updates only when you refresh it": "Yalnızca sen yenilediğinde güncellenir"
 }

@@ -1910,5 +1910,9 @@
   "For {name}": "{name}向け",
   "For you": "自分向け",
   "Send to {bot}": "{bot}に送信",
-  "Add · starts {bot} on {day}": "追加 · {bot}が{day}に開始"
+  "Add · starts {bot} on {day}": "追加 · {bot}が{day}に開始",
+  "Updates daily": "毎日更新",
+  "Updates weekly": "毎週更新",
+  "Updates monthly": "毎月更新",
+  "Updates only when you refresh it": "更新は手動のときだけ"
 }

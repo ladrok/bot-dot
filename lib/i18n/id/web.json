@@ -1910,5 +1910,9 @@
   "For {name}": "Untuk {name}",
   "For you": "Untukmu",
   "Send to {bot}": "Kirim ke {bot}",
-  "Add · starts {bot} on {day}": "Tambah · {bot} mulai pada {day}"
+  "Add · starts {bot} on {day}": "Tambah · {bot} mulai pada {day}",
+  "Updates daily": "Diperbarui setiap hari",
+  "Updates weekly": "Diperbarui setiap minggu",
+  "Updates monthly": "Diperbarui setiap bulan",
+  "Updates only when you refresh it": "Hanya diperbarui saat kamu memuat ulang"
 }

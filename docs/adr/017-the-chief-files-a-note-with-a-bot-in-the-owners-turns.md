@@ -3,6 +3,7 @@
 - **Status:** Accepted; its chip decisions superseded by [ADR 024](024-a-done-memory-change-is-no-row-under-a-reply.md) (2026-10-13)
 - **Owning task:** MEM-006
 - **Changed by:** [ADR 288](288-a-typed-answer-to-the-chiefs-own-question-is-the-owners-word.md) (an answer typed to a question marked as the Chief's own is the owner's word; "An answer to a look's message is never the owner's word" holds for every other unasked message)
+- **Changed by:** [ADR 290](290-the-remember-these-card-saves-what-the-meet-look-read-as-notes-from-the-mail.md) (the owner's tap on the get-to-know-me look's "Remember these" card saves what that look read as notes from the mail, with no turn)
 - **Amended by:** [ADR 278](278-a-note-is-the-owners-only-when-it-holds-the-owners-own-words.md) (a note the Chief files is the user's word only with the user's words quoted; otherwise it is `bot`)
 
 ## Context

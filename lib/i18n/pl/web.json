@@ -2017,5 +2017,14 @@
   "Updates daily": "Aktualizuje się codziennie",
   "Updates weekly": "Aktualizuje się co tydzień",
   "Updates monthly": "Aktualizuje się co miesiąc",
-  "Updates only when you refresh it": "Aktualizuje się tylko po odświeżeniu"
+  "Updates only when you refresh it": "Aktualizuje się tylko po odświeżeniu",
+  "From your mail": "Z twojej poczty",
+  "Tap a line to strike it out.": "Dotknij wiersza, aby go skreślić.",
+  "Remember these": "Zapamiętaj to",
+  "These were notes already": "To już były notatki",
+  "Remembered {n} notes": {
+    "one": "Zapamiętano {n} notatkę",
+    "few": "Zapamiętano {n} notatki",
+    "many": "Zapamiętano {n} notatek"
+  }
 }

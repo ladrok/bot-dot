@@ -644,5 +644,11 @@
   "Claude was busy": "Claudeが混み合っていました",
   "a run": "実行",
   "Refreshing a card": "カードを更新中",
-  "Refresh a card of your project": "プロジェクトのカードを更新"
+  "Refresh a card of your project": "プロジェクトのカードを更新",
+  "Your memory is full, so not every fact could be saved. Ask the Chief to remove old notes, then tap Remember these again.": "メモリがいっぱいで、すべては保存できませんでした。チーフに古いメモを削除してもらってから、もう一度「覚えておく」をタップしてください。",
+  "That card was put away": "そのカードはすでに閉じられています。",
+  "That message has no facts to remember": "このメッセージには覚えておく内容がありません。",
+  "Choose at least one line to keep": "残す行を1つ以上選んでください。",
+  "That card has no such line": "そのカードにはそんな行はありません。",
+  "Say whether to remember the facts or put the card away": "内容を覚えておくか、カードを閉じるかを指定してください。"
 }

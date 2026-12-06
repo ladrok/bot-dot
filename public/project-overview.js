@@ -1,19 +1,22 @@
 // The fixed project overview (ADR 236). Each project's snapshot and files keep their own loading/error state.
 const ProjectOverview = (() => {
   const snapshots = new Map();
-  const stateOf = (id) => { if (!snapshots.has(id)) snapshots.set(id, { at: 0, busy: false, data: null, error: '', files: null, filesError: '' }); return snapshots.get(id); };
+  const stateOf = (id) => { if (!snapshots.has(id)) snapshots.set(id, { at: 0, busy: false, data: null, error: '', files: null, filesError: '', said: '', saidFiles: '' }); return snapshots.get(id); };
+  // On a board the Files tile reads /company/files itself (company-files-view.js), so this does not: one fetcher for it.
+  const boardOn = () => !!state.features?.includes('overview-board');
   function refresh(c, force = false) {
     const s = stateOf(c.id);
     if (s.busy || (!force && Date.now() - s.at < 30_000)) return;
     s.busy = true;
     const query = `?project=${encodeURIComponent(c.id)}`;
     const overviewPath = `/company/overview${query}`, filesPath = `/company/files${query}`;
-    const repaint = () => { if (state.company?.id === c.id && Company.place() === 'company' && (state.view === 'company' || Dock.docked())) Company.redraw(); };
+    // Drawn through the page's signature (Company.render): what did not change is not drawn again, and keeps its focus.
+    const repaint = () => { if (state.company?.id === c.id && Company.place() === 'company' && (state.view === 'company' || Dock.docked())) Company.render(); };
     const data = api(overviewPath).then((r) => {
       if (r.projectId !== c.id) throw new Error(tr('Information unavailable'));
-      s.data = r; s.error = '';
+      s.data = r; s.error = ''; s.said = '';
     }).catch((e) => { s.error = e.message || tr("Couldn't refresh"); }).finally(repaint);
-    const files = api(filesPath).then((r) => { s.files = r; s.filesError = ''; })
+    const files = boardOn() ? Promise.resolve() : api(filesPath).then((r) => { s.files = r; s.filesError = ''; s.saidFiles = ''; })
       .catch((e) => { s.filesError = e.message || tr("Couldn't load files"); }).finally(repaint);
     return Promise.all([data, files]).finally(() => { s.at = Date.now(); s.busy = false; repaint(); });
   }
@@ -30,17 +33,24 @@ const ProjectOverview = (() => {
   // A question's row names the message it is: the run of a bot's or a team chat's question, the place in the Chief's
   // chat. A tap goes there (wire), the way a search match does.
   const aim = (x) => (x.state !== 'asks' ? '' : x.chatId ? (Number.isInteger(x.index) ? ` data-po-index="${x.index}"` : '') : x.id ? ` data-po-run="${esc(x.id)}"` : '');
+  // How long ago, in an element ticks() advances in place. The Chief's working row has no time of its own (the server
+  // stamps it with now): it says "just now" and is not advanced.
+  const stamped = (x) => x.chatId && x.state === 'working';
+  const when = (x) => (stamped(x) ? esc(ago(x.at)) : `<time data-po-at="${esc(x.at)}">${esc(ago(x.at))}</time>`);
+  function ticks() { document.querySelectorAll('[data-po-at]').forEach((el) => { el.textContent = ago(el.dataset.poAt); }); }
+  // An error is an alert once, when its text first appears or changes; while it stays, the line is plain.
+  const alertOf = (s, key, said) => { const first = !!s[key] && s[said] !== s[key]; s[said] = s[key]; return first ? ' role="alert"' : ''; };
   function rows(items, empty = '') {
     return items.length ? items.map((x) => `<div class="po-row po-who" ${x.groupId ? `data-po-group="${esc(x.groupId)}"` : x.chatId ? `data-po-chief="${esc(x.chatId)}"` : x.botId ? `data-po-bot="${esc(x.botId)}"` : 'data-po-chat'}${aim(x)}>${head(x)}
-      <button type="button" class="po-meta"><b>${esc(x.name)}</b><span>${esc(label(x.state))}${x.at ? ` · ${esc(ago(x.at))}` : ''}</span></button><span class="po-text md">${x.text ? mdPreview(x.text) : esc(label(x.state))}</span></div>`).join('') : empty ? `<p class="po-empty">${empty}</p>` : '';
+      <button type="button" class="po-meta"><b>${esc(x.name)}</b><span>${esc(label(x.state))}${x.at ? ` · ${when(x)}` : ''}</span></button><span class="po-text md">${x.text ? mdPreview(x.text) : esc(label(x.state))}</span></div>`).join('') : empty ? `<p class="po-empty">${empty}</p>` : '';
   }
   function html(c) {
     refresh(c);
     const s = stateOf(c.id), d = s.data;
-    const notice = s.error ? `<p role="alert" class="po-error">${tr("Couldn't refresh")}: ${esc(s.error)}${d ? ` · ${tr('Showing saved information')}` : ''}</p>` : '';
+    const notice = s.error ? `<p${alertOf(s, 'error', 'said')} class="po-error">${tr("Couldn't refresh")}: ${esc(s.error)}${d ? ` · ${tr('Showing saved information')}` : ''}</p>` : '';
     const updated = d ? `<p class="po-stamp">${tr('Updated {when}', { when: esc(ago(d.at)) })}${s.busy ? ` · ${tr('Updating…')}` : ''}</p>` : `<p role="status">${s.error ? tr('Information unavailable') : tr('Loading…')}</p>`;
     const section = (title, body) => `<section class="po-section"><h2>${title}</h2>${body}</section>`;
-    const fileState = s.filesError ? `<p role="alert">${tr("Couldn't load files")}: ${esc(s.filesError)}${s.files ? ` · ${tr('Showing saved information')}` : ''}</p>` : '';
+    const fileState = s.filesError ? `<p${alertOf(s, 'filesError', 'saidFiles')}>${tr("Couldn't load files")}: ${esc(s.filesError)}${s.files ? ` · ${tr('Showing saved information')}` : ''}</p>` : '';
     const files = !s.files ? `<p>${s.filesError ? tr('Information unavailable') : tr('Loading…')}</p>` : s.files.state === 'off' ? `<p>${tr('Files are unavailable while the computer is off.')}</p>`
       : (s.files.files || []).length ? s.files.files.map((f) => `<button type="button" class="po-row" data-po-file="${esc(f.path)}"><span class="po-text">${esc(f.name)}</span><span class="po-stamp">${esc(Files.whenOf(f.at, true))}</span></button>`).join('') : `<p>${tr('No files yet.')}</p>`;
     return `<div data-po-root class="po-overview">${notice}${updated}<button type="button" class="btn sm" data-po-refresh${s.busy ? ' disabled' : ''}>${tr('Refresh')}</button>
@@ -53,7 +63,7 @@ const ProjectOverview = (() => {
     refresh(c);
     const s = stateOf(c.id), d = s.data;
     const title = { work: tr('Current work'), blockers: tr('Blockers'), replies: tr('Latest replies') }[key];
-    const notice = s.error ? `<p role="alert" class="po-error">${tr("Couldn't refresh")}: ${esc(s.error)}</p>` : '';
+    const notice = s.error ? `<p${alertOf(s, 'error', 'said')} class="po-error">${tr("Couldn't refresh")}: ${esc(s.error)}</p>` : '';
     const body = !d ? `<p class="po-empty">${s.error ? tr('Information unavailable') : tr('Loading…')}</p>`
       : key === 'work' ? rows(d.work, tr('No recorded work.'))
         : key === 'blockers' ? rows(d.blockers.filter((x) => x.state !== 'asks'), tr('No failed work.'))
@@ -93,9 +103,23 @@ const ProjectOverview = (() => {
     root.querySelectorAll('[data-po-file]').forEach((b) => b.onclick = () => c.folder && Files.openFolderFile(folder(), b.dataset.poFile));
     root.querySelector('[data-po-folder]')?.addEventListener('click', () => Files.openFolder(folder()));
   }
-  setInterval(() => { if (!document.hidden && state.company && Company.place() === 'company' && (state.view === 'company' || Dock.docked()) && document.querySelector('[data-po-root], [data-cf-ov], [data-cf-ov-feed]')) { refresh(state.company, true); Company.redraw(); } }, 30_000);
+  // The poll asks again; what it finds draws through the signature, and the times advance where they stand.
+  setInterval(() => { if (!document.hidden && state.company && Company.place() === 'company' && (state.view === 'company' || Dock.docked()) && document.querySelector('[data-po-root], [data-cf-ov], [data-cf-ov-feed]')) { refresh(state.company, true); ticks(); } }, 30_000);
   // The questions waiting for the owner (a bot's, a team chat's, the Chief's): they stand in Needs you, not under Blockers.
   // A question in a chat that already has a card in Needs you (the Chief's) is that card's: shown once, as the card.
   const questions = (c, cards = []) => (stateOf(c.id).data?.blockers || []).filter((x) => x.state === 'asks' && (!x.chatId || !cards.some((k) => k.a?.chatId === x.chatId)));
-  return { html, tile, refresh, wire, fit, rows, head, questions, sig: (id) => snapshots.get(id) || null };
+  // What the page shows of a project's snapshot, as the page's signature holds it. The time it was taken (`at`) and
+  // `busy` change with every fetch and show only in the overview page's "Updated" stamp, so only that page keys on
+  // them. A row's own time is part of the key (a bot that did the same again has a new one, and its age is drawn from
+  // it); only the Chief's working row, which the server stamps with now and when() does not advance, leaves it out.
+  const bare = (rows) => (rows || []).map((x) => { if (!stamped(x)) return x; const { at, ...rest } = x; return rest; });
+  function sig(id) {
+    const s = snapshots.get(id);
+    if (!s) return null;
+    const shown = { data: s.data && { work: bare(s.data.work), blockers: bare(s.data.blockers), replies: bare(s.data.replies) }, error: s.error, files: s.files && { state: s.files.state, files: (s.files.files || []).map((f) => [f.path, f.at]) }, filesError: s.filesError };
+    return boardOn() ? shown : [shown, s.data?.at || '', s.busy];
+  }
+  // The bots the snapshot names, which count as the project's besides its teams'.
+  const bots = (id) => { const d = snapshots.get(id)?.data; return d ? [...d.work, ...d.blockers, ...d.replies].map((x) => x.botId).filter(Boolean) : []; };
+  return { html, tile, refresh, wire, fit, rows, head, questions, ticks, sig, bots };
 })();

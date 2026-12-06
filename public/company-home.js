@@ -493,6 +493,26 @@
   }
 
   // ---------- drawing and wiring ----------
+  // The page is built again whenever something it shows changes, and a rebuilt element is a new one: the focus would fall
+  // to the page. So the focused element is named before the rebuild (focusKey) and found again after it (refocus): by its
+  // first data-* attribute and its place among those, inside its tile; failing that its tile; failing that the title.
+  const focusKey = (root) => {
+    const a = document.activeElement;
+    if (!a || a === root || !root.contains(a)) return null;
+    const tile = a.closest('.bc-tile');
+    const attr = a.classList.contains('bc-tile') ? null : [...a.attributes].find((x) => x.name.startsWith('data-'));
+    return { tile: tile?.dataset.tile ?? null, attr: attr ? [attr.name, attr.value] : null, nth: attr ? [...(tile || root).querySelectorAll(`[${attr.name}="${attr.value.replace(/["\\]/g, '\\$&')}"]`)].indexOf(a) : 0 };
+  };
+  function refocus(root, key) {
+    if (!key) return;
+    const tile = key.tile != null ? [...root.querySelectorAll('.bc-tile')].find((t) => t.dataset.tile === key.tile) : null;
+    const scope = tile || root;
+    const same = key.attr && scope && [...scope.querySelectorAll(`[${key.attr[0]}="${key.attr[1].replace(/["\\]/g, '\\$&')}"]`)];
+    const target = same?.[Math.min(Math.max(key.nth, 0), same.length - 1)] || tile || $('h1', root);
+    if (!target) return;
+    if (target.tabIndex < 0 && !target.hasAttribute('tabindex')) target.tabIndex = -1; // the title takes the focus, not the Tab
+    target.focus({ preventScroll: true });
+  }
   function home(root, c) {
     if (state.features.includes('project-overview') && teamFor === c.id) return teamHome(root, c);
     // With overview-board (ADR 245) the board is the one project page; the overview's sections are its tiles.
@@ -508,6 +528,7 @@
     const panel = team || Company.onBoard(c, 'todo');
     // What the fields hold, and which has the focus: the floor drawn again keeps them.
     const kept = ['#cf-add input', '#cf-change input', '#cf-decide input', '#cf-source-app', '#cf-source-what', ...(window.ProjectCards?.FIELDS || [])].map((sel) => { const el = $(sel, root); return el && { sel, value: el.value, focus: document.activeElement === el }; }).filter(Boolean);
+    const focus = kept.some((k) => k.focus) ? null : focusKey(root);
     root.innerHTML = `<div class="cf-home">
       <header class="cf-top"${one ? ' data-cf-ov-feed' : ''}><h1>${Company.pickHTML(c.name || c.start)}</h1>${Company.gearHTML()}${Company.tidyHTML()}${Company.chiefHTML()}${days ? `<span class="cf-day">${tr('Day {n} of 90', { n: c.day })}</span>` : ''}${Company.railOn() ? Company.toolsHTML() : ''}</header>
       ${one ? teamChipsHTML(c) + needsTileHTML(c) : needsHTML(c, projectNeeds(c))}
@@ -531,6 +552,7 @@
     globalThis.BoardEdit?.apply(root, c); // the pencil on each tile (ADR 276, board-edit.js)
     for (const k of kept) { const el = $(k.sel, root); if (el) { el.value = k.value; if (k.focus) el.focus(); } }
     wire(root, c);
+    refocus(root, focus);
   }
   function openTeam(id) { teamOpen = teamOpen === id ? null : id; Company.redraw(); }
   function wire(root, c) {
@@ -816,5 +838,14 @@
   // The keys of the project on screen, in reading order, while its page is up (#838): 1-9 open them, Esc the Chief.
   Company.spaceKeys = () => (Company.onProjectPage?.() ? keysOf(state.company) : null);
   // The floor also shows the bots' states, what waits for the owner, the Chief's line and the open team.
-  Company.steps.sig = () => [unfolded(state.company), state.company?.bots || null, Company.calendar?.sig(), Company.files?.sig(), window.BoardView?.sig(), teamOpen, changing, menuFor, sourceFor, apps, filter, menu, pick, state.bots.map((b) => [b.id, b.name, b.color, b.state, !!b.running, question(b), b.running ? liveLine(b) : keyStatus(b).text]), needs().map((x) => x.key), state.view, state.botId, state.groupId, typeof Dock !== 'undefined' && Dock.docked(), (state.groups || []).map((g) => [g.id, g.team || null, !!g.asks]), state.botsKnown, boardFor, teamFor, Company.teamSettings?.sig(), typeof ProjectOverview !== 'undefined' ? ProjectOverview.sig(state.company?.id) : null];
+  // Which of the account's bots the project on screen draws live: its teams', its own, those of its open to-dos (the item shows whether the bot works) and those its overview names. Every
+  // other bot's ticking working line draws nothing here.
+  const projectBotIds = (c) => new Set([...(c?.bots || []), ...(c?.lead ? [c.lead] : []), ...(c?.teams || []).flatMap((t) => t.bots || []), ...(c?.todos || []).filter((t) => !t.done && t.bot).map((t) => t.bot), ...(typeof ProjectOverview !== 'undefined' ? ProjectOverview.bots(c?.id) : [])]);
+  Company.steps.sig = () => {
+    const mine = projectBotIds(state.company);
+    return [unfolded(state.company), state.company?.bots || null, Company.calendar?.sig(), Company.files?.sig(), window.BoardView?.sig(), teamOpen, changing, menuFor, sourceFor, apps, filter, menu, pick,
+      state.bots.map((b) => [b.id, b.name, b.color, !!question(b)]), // every bot: the pickers and the wait counts
+      state.bots.filter((b) => mine.has(b.id)).map((b) => [b.id, b.state, !!b.running, question(b), b.running ? liveLine(b) : keyStatus(b).text]),
+      needs().map((x) => x.key), state.view, state.botId, state.groupId, typeof Dock !== 'undefined' && Dock.docked(), (state.groups || []).map((g) => [g.id, g.team || null, !!g.asks]), state.botsKnown, boardFor, teamFor, Company.teamSettings?.sig(), typeof ProjectOverview !== 'undefined' ? ProjectOverview.sig(state.company?.id) : null];
+  };
 })();

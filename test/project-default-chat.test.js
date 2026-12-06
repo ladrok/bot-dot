@@ -160,7 +160,8 @@ test('finishing an empty bot-list load invalidates the project home so its Chief
   const ctx = vm.createContext({ state, Company: { steps: {} }, window: {}, unfolded: () => [], needs: () => [],
     boardFor: null, teamFor: null, teamOpen: null, changing: false, menuFor: null, sourceFor: null, apps: null, filter: 'all', menu: null, pick: null,
   });
-  vm.runInContext(read('company-home.js').split('\n').find((line) => line.includes('Company.steps.sig =')), ctx);
+  const home = read('company-home.js');
+  vm.runInContext(home.slice(home.indexOf('  const projectBotIds ')).replace(/\n\}\)\(\);\s*$/, ''), ctx);
   const before = JSON.stringify(ctx.Company.steps.sig());
   state.botsKnown = true;
   assert.notEqual(JSON.stringify(ctx.Company.steps.sig()), before);

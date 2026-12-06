@@ -235,14 +235,20 @@ const mentionCtx = (chat) => (String(chat).startsWith('group:') ? { chat, bots: 
   : { chat, bots: [CHIEF_BOT, ...state.bots], library: state.skillLib || [], account: state.skillAccount || [], ...mentionables() });
 // The account's projects too, on a botdot that hands them over (feature `project-mentions`, #700).
 function mentionables() {
-  const projects = state.features.includes('project-mentions') ? { projects: state.mentionProjects || [] } : {};
+  const projects = state.features.includes('project-mentions') ? { projects: mentionProjects() } : {};
   if (!state.features.includes('page-mentions')) return projects;
   return { pages: state.mentionPages || [], tiles: (state.dash?.tiles || []).filter((t) => t.approved !== false).map(({ id, title, kind }) => ({ id, title, kind })), ...projects };
 }
-// The account's projects, for mentions (#700): fetched with the page's data, at most once a minute, and again after a
-// project changes (feed.js).
+// Which projects a mention can name (#700): the ones the page holds (company.js reads them and keeps them current
+// as the feed's `project` events come), so a change of a project asks for nothing. Before that has run, the ones
+// loadMentionProjects read.
+// With several projects, only a list Company.load read counts: a `project` event alone builds a part of it.
+const heldProjects = () => (state.features.includes('projects-many') ? (typeof Company !== 'undefined' && Company.listed() ? state.projects : null) : state.company ? [state.company] : null) || null;
+const mentionProjects = () => (heldProjects() || state.mentionProjects || []).map(({ id, name, color }) => ({ id, name, color }));
+// The account's projects, for mentions (#700): read from the botdot for a cold load, before the page holds them, at most once
+// a minute (feed.js `reset` asks for it again).
 function loadMentionProjects() {
-  if (!state.features.includes('project-mentions') || Date.now() - (state.mentionProjectsAt || 0) < 60000) return null;
+  if (!state.features.includes('project-mentions') || heldProjects() || Date.now() - (state.mentionProjectsAt || 0) < 60000) return null;
   state.mentionProjectsAt = Date.now();
   const many = state.features.includes('projects-many');
   return api(many ? '/company/list' : '/company').then((d) => {

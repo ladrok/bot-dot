@@ -54,17 +54,13 @@ function listenFeed(es) {
   es.addEventListener('company', (e) => {
     let d = {};
     try { d = JSON.parse(e.data); } catch { /* not ours */ }
-    if (typeof Company !== 'undefined') Company.changed(d, true);
-    state.mentionProjectsAt = 0; // its name can be mentioned now (#700)
-    loadMentionProjects();
+    if (typeof Company !== 'undefined') Company.changed(d, true); // its name can be mentioned now: the mentions read the projects the page holds (#700)
   });
   // One project changed, or was deleted (#689): from a server with several, the Projects place follows it.
   es.addEventListener('project', (e) => {
     let d = {};
     try { d = JSON.parse(e.data); } catch { /* not ours */ }
     if (typeof Company !== 'undefined') Company.projectChanged(d);
-    state.mentionProjectsAt = 0;
-    loadMentionProjects();
   });
   // The Chief's own jobs changed (#408): their list in its settings follows.
   es.addEventListener('chief_jobs', (e) => {
@@ -87,7 +83,7 @@ function listenFeed(es) {
   });
   es.addEventListener('reset', () => { if (openingLines.clear()) { renderContacts(); placeStatusLines(); } }); // the refresh reads them again
   // Too long away (or botdot restarted): reload everything (docs/api.md, `event: reset`). The refresh does not read the
-  // projects again, so they are read here, and the mentions' list with them. The project shown stays the one shown.
+  // projects again, so they are read here (the mentions follow them). The project shown stays the one shown.
   es.addEventListener('reset', () => {
     state.mentionProjectsAt = 0;
     if (typeof Company === 'undefined') return;

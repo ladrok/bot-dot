@@ -178,6 +178,38 @@ test('the notes merged while that rename was open, dated 12 to 17 December, are 
   assert.equal(whatsNew.ships(N1, LATE), false);
 });
 
+test('closing the pop-up on a kept note among renamed ones keeps every renamed note after it seen too', () => {
+  const dir = tmp();
+  const LATE = '2026-12-06-edit-a-to-do-and-undo-for-tick-delete-and-remove'; // kept, merged after the renamed ones, sorts among them
+  const K = '2026-12-05-the-web-page-has-a-soft-shell', FIRST = '2026-12-05-todo-counts-only-todos';
+  for (const id of [K, FIRST, LATE, ...Object.values(whatsNew.RENAMED).filter((n) => n.startsWith('2026-12-06-'))]) write(dir, id);
+  // Every old id of both renames, then the pop-up closed on the newest note shown (entries[0].id of unseen()).
+  for (const old of Object.keys(whatsNew.RENAMED)) {
+    const dataDir = tmp();
+    fs.writeFileSync(path.join(dataDir, 'whats-new.json'), JSON.stringify({ seen: old }));
+    const w = whatsNew.create({ dir, dataDir });
+    const shown = w.unseen();
+    if (shown.length) w.seen(shown[0].id);
+    assert.deepEqual(w.unseen(), [], `${old}: closed once, nothing comes back`);
+    assert.deepEqual(whatsNew.create({ dir, dataDir }).unseen(), [], `${old}: still none after a restart`);
+  }
+  // The case on main: seen is its newest old id; only LATE shows, and closing it leaves no note to come back.
+  const L5 = '2026-12-17-moving-a-tile-keeps-the-tiles-of-your-other-devices';
+  const dataDir = tmp();
+  fs.writeFileSync(path.join(dataDir, 'whats-new.json'), JSON.stringify({ seen: L5 }));
+  const w = whatsNew.create({ dir, dataDir });
+  assert.deepEqual(w.unseen().map((n) => n.id), [LATE]);
+  w.seen(LATE);
+  assert.deepEqual(w.unseen(), []);
+  // A note after it still shows, and an older id never takes it back.
+  write(dir, '2026-12-07-next');
+  assert.deepEqual(w.unseen().map((n) => n.id), ['2026-12-07-next']);
+  w.seen(K);
+  assert.deepEqual(w.unseen().map((n) => n.id), ['2026-12-07-next'], 'an older id leaves what was seen as it is');
+  w.seen('2026-12-07-next');
+  assert.deepEqual(w.unseen(), []);
+});
+
 test("a note whose name starts another's sorts by its id, so a new account has seen both and the newest is the longer", () => {
   const dir = tmp();
   write(dir, '2026-10-29-todo');

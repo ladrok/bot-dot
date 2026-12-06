@@ -146,3 +146,18 @@ test('what a bot or the Chief is told says built at once, or the questions with 
   assert.match(note, /Ask the owner/);
   assert.match(note, /only the owner answers/i);
 });
+
+// The add/change tools wait for the questions up to SETTLE_MS; their own HTTP call must outlast that, or it is aborted
+// though the card was made (and a retry is refused as a duplicate).
+test('a tool\'s call to botdot outlasts the wait for the card\'s questions: the same constants on both sides', () => {
+  const wait = require('../lib/card-wait');
+  assert.ok(wait.SETTLE_MS > wait.ASK_MS, 'the server waits for the questions call to end');
+  assert.ok(wait.CALL_MS > wait.SETTLE_MS, 'the tool call is not aborted before the wait ends');
+  const board = fs.readFileSync(path.join(__dirname, '..', 'lib', 'project-board.js'), 'utf8');
+  assert.match(board, /settleMs = SETTLE_MS/, 'the board waits by the shared constant');
+  assert.match(board, /ms: ASK_MS/, 'and the questions call is limited by it');
+  const self = fs.readFileSync(path.join(__dirname, '..', 'lib', 'self-mcp.js'), 'utf8');
+  for (const action of ['add', 'change']) assert.match(self, new RegExp(`call\\('/cards', \\{ action: '${action}', \\.\\.\\.body \\}, CARD_CALL_MS\\)`), `a bot's ${action} uses the long timeout`);
+  // The Chief's tools call botdot with no timeout of their own (api() has within(signal) alone).
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'lib', 'mcp-server.js'), 'utf8'), /within\(signal\)/);
+});

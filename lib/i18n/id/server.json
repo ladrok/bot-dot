@@ -641,5 +641,7 @@
   "Took too long": "Terlalu lama",
   "Claude gave no answer": "Claude tidak menjawab",
   "Couldn't reach Claude": "Claude tidak bisa dijangkau",
-  "Claude was busy": "Claude sedang sibuk"
+  "Claude was busy": "Claude sedang sibuk",
+  "Refreshing a card": "Memuat ulang kartu",
+  "Refresh a card of your project": "Muat ulang kartu di proyekmu"
 }

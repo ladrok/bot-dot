@@ -69,11 +69,16 @@
       <button type="button" role="menuitem" data-pc-size="${esc(c.id)}" data-pc-step="1" aria-label="${tr('Larger text')}" title="${tr('Larger text')}"${at >= SIZES.length - 1 ? ' disabled' : ''}>A</button>
     </div>`;
   }
+  // How often a card is read again (#1886, `every`, with card-cadence): said as text on its menu, never a picker. A server
+  // that does not send it says nothing.
+  const everyText = (c) => (c.every === 'day' ? tr('Updates daily') : c.every === 'week' ? tr('Updates weekly') : c.every === 'month' ? tr('Updates monthly') : c.every === 'manual' ? tr('Updates only when you refresh it') : '');
   function menuHTML(c) {
+    const every = everyText(c);
     return `<div class="pc-menu" role="menu">${sizing() ? sizeHTML(c) : ''}
       <button type="button" role="menuitem" data-pc-change="${esc(c.id)}">${ICON.pen}${tr('Change')}</button>
       <button type="button" role="menuitem" data-pc-refresh="${esc(c.id)}"${c.state === 'building' || waits(c) ? ' disabled' : ''}>${ICON.refresh}${tr('Refresh')}</button>
       <button type="button" role="menuitem" class="danger" data-pc-remove="${esc(c.id)}">${ICON.trash}${tr('Remove')}</button>
+      ${every ? `<div class="pc-every">${esc(every)}</div>` : ''}
     </div>`;
   }
   // How fresh a card's value is (#1881, docs/api.md): `readAt` is its last try that drew a body, `triedAt` its last try.

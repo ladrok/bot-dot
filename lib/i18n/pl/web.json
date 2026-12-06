@@ -2010,5 +2010,9 @@
   "For {name}": "Dla: {name}",
   "For you": "Dla ciebie",
   "Send to {bot}": "Wyślij do: {bot}",
-  "Add · starts {bot} on {day}": "Dodaj · {bot} zacznie {day}"
+  "Add · starts {bot} on {day}": "Dodaj · {bot} zacznie {day}",
+  "Updates daily": "Aktualizuje się codziennie",
+  "Updates weekly": "Aktualizuje się co tydzień",
+  "Updates monthly": "Aktualizuje się co miesiąc",
+  "Updates only when you refresh it": "Aktualizuje się tylko po odświeżeniu"
 }

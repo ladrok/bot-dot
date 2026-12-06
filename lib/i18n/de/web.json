@@ -1965,5 +1965,9 @@
   "For {name}": "Für {name}",
   "For you": "Für dich",
   "Send to {bot}": "An {bot} senden",
-  "Add · starts {bot} on {day}": "Hinzufügen · {bot} startet am {day}"
+  "Add · starts {bot} on {day}": "Hinzufügen · {bot} startet am {day}",
+  "Updates daily": "Wird täglich aktualisiert",
+  "Updates weekly": "Wird wöchentlich aktualisiert",
+  "Updates monthly": "Wird monatlich aktualisiert",
+  "Updates only when you refresh it": "Wird nur auf deinen Wunsch aktualisiert"
 }

@@ -683,5 +683,7 @@
   "Took too long": "Çok uzun sürdü",
   "Claude gave no answer": "Claude yanıt vermedi",
   "Couldn't reach Claude": "Claude'a ulaşılamadı",
-  "Claude was busy": "Claude meşguldü"
+  "Claude was busy": "Claude meşguldü",
+  "Refreshing a card": "Bir kart yenileniyor",
+  "Refresh a card of your project": "Projenin bir kartını yenile"
 }

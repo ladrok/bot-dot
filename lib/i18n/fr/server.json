@@ -645,5 +645,7 @@
   "Took too long": "Trop long",
   "Claude gave no answer": "Claude n'a pas répondu",
   "Couldn't reach Claude": "Claude est injoignable",
-  "Claude was busy": "Claude était occupé"
+  "Claude was busy": "Claude était occupé",
+  "Refreshing a card": "Actualisation d'une carte",
+  "Refresh a card of your project": "Actualiser une carte de ton projet"
 }

@@ -2020,5 +2020,9 @@
   "For {name}": "Para {name}",
   "For you": "Para ti",
   "Send to {bot}": "Enviar a {bot}",
-  "Add · starts {bot} on {day}": "Añadir · {bot} empieza el {day}"
+  "Add · starts {bot} on {day}": "Añadir · {bot} empieza el {day}",
+  "Updates daily": "Se actualiza a diario",
+  "Updates weekly": "Se actualiza cada semana",
+  "Updates monthly": "Se actualiza cada mes",
+  "Updates only when you refresh it": "Solo se actualiza cuando la actualizas"
 }

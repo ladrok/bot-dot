@@ -666,5 +666,9 @@
   "For you": "给你",
   "Send to {bot}": "发送给{bot}",
   "Add · starts {bot} on {day}": "添加 · {bot}将于{day}开始",
-  "Repeat": "重复"
+  "Repeat": "重复",
+  "Updates daily": "每天更新",
+  "Updates weekly": "每周更新",
+  "Updates monthly": "每月更新",
+  "Updates only when you refresh it": "仅在你刷新时更新"
 }

@@ -1965,5 +1965,9 @@
   "For {name}": "Voor {name}",
   "For you": "Voor jou",
   "Send to {bot}": "Naar {bot} sturen",
-  "Add · starts {bot} on {day}": "Toevoegen · {bot} start op {day}"
+  "Add · starts {bot} on {day}": "Toevoegen · {bot} start op {day}",
+  "Updates daily": "Wordt dagelijks bijgewerkt",
+  "Updates weekly": "Wordt wekelijks bijgewerkt",
+  "Updates monthly": "Wordt maandelijks bijgewerkt",
+  "Updates only when you refresh it": "Wordt alleen bijgewerkt als je het vernieuwt"
 }

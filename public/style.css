@@ -2656,6 +2656,7 @@ button.pg-row { width: 100%; background: none; font: inherit; text-align: left; 
 .pc-menu button { display: flex; align-items: center; gap: var(--sp-12); padding: var(--sp-8) var(--sp-12); border: 0; border-radius: var(--r-8); background: transparent; color: var(--text); font-size: var(--fs-14); text-align: left; cursor: pointer; }
 .pc-menu button:hover { background: var(--fill); }
 .pc-menu .danger { color: var(--err); }
+.pc-menu .pc-every { margin-top: var(--sp-4); padding: var(--sp-8) var(--sp-12) var(--sp-4); box-shadow: inset 0 1px 0 var(--line-2); color: var(--faint); font-size: var(--fs-12); }
 .pc-big { display: flex; align-items: baseline; gap: var(--sp-8); min-width: 0; }
 .pc-big b { font-size: var(--fs-32); font-weight: 600; letter-spacing: -.02em; line-height: 1.1; white-space: nowrap; }
 .pc-sub { color: var(--faint); font-family: var(--mono); font-size: var(--fs-12); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

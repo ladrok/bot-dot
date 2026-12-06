@@ -46,12 +46,16 @@ jobs:
         run: |
           if [ "$ANDROID" = success ]; then
             # The Android run started this build when it published.
-            SINCE="$(gh run view "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --json createdAt --jq .createdAt)"
+            SINCE="$(deploy/build-all.sh created "$GITHUB_RUN_ID")"
             for _ in $(seq 15); do
-              ID="$(deploy/build-all.sh find images.yml "$SINCE")"
-              [ -z "$ID" ] || break
+              rc=0
+              ID="$(deploy/build-all.sh find images.yml "$SINCE")" || rc=$?
+              [ "$rc" -ne 0 ] || [ -z "$ID" ] || break
               sleep 20
             done
+            # Starting a second build is allowed only after a look that worked and found none: when the last look
+            # failed, the build may be there unseen, so the step fails instead of starting another.
+            [ "$rc" -eq 0 ] || { echo "Could not look for the Images run the Android run started; not starting another" >&2; exit 1; }
           fi
           [ -n "${ID:-}" ] || ID="$(deploy/build-all.sh start images.yml)"
           deploy/build-all.sh wait "$ID" Images

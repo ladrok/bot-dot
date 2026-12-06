@@ -703,6 +703,23 @@ test('ADR 288: a card of questions: the question is the Chief\'s, what the owner
   await turn.end();
 });
 
+test('ADR 288: in a card with a tap and a typed answer, only a note quoted from the tap says "tapping"; the rest says why it is not the owner\'s', async (t) => {
+  const chat = await chatWithQuestion({ questions: ['Who is Anna?', 'Where do you live?'], questionChoices: [['Anna is my co-founder', 'A friend'], null] });
+  const turn = await ownerTurn(t, 'Who is Anna?\n→ Anna is my co-founder\n\nWhere do you live?\n→ In Lodz, near the park', chat);
+  const tap = await turn.call('remember', { note: 'Anna co-founds (tap)', place: 'me', quote: 'Anna is my co-founder' });
+  assert.match(tap.say, /tapping one of your answer buttons/, 'quoted from the tapped choice');
+  const paraphrase = await turn.call('remember', { note: 'The owner lives near a park in Lodz', place: 'me', quote: 'Lodz near the park' });
+  assert.equal(paraphrase.saved[0].saidBy, 'bot');
+  assert.doesNotMatch(paraphrase.say, /tapping/, 'a paraphrase of the typed answer was not a tap');
+  assert.match(paraphrase.say, /not quoted/);
+  const question = await turn.call('remember', { note: 'Anna is asked about (own question)', place: 'me', quote: 'Who is Anna' });
+  assert.doesNotMatch(question.say, /tapping/, 'the Chief\'s own question was not a tap either');
+  const short = await turn.call('remember', { note: 'The owner lives in Lodz (short)', place: 'me', quote: 'Lodz' });
+  assert.doesNotMatch(short.say, /tapping/);
+  assert.match(short.say, /two words or more/, 'the short reason is not hidden by a tap elsewhere in the turn');
+  await turn.end();
+});
+
 test('ADR 288: an answer to an unasked message without the mark is outside, as under ADR 017', async (t) => {
   const chat = await chatWithQuestion({}, { asks: false });
   const turn = await ownerTurn(t, 'Anna is my co-founder, and we started the firm in 2019.', chat);

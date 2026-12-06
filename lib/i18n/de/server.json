@@ -689,5 +689,7 @@
   "Your account is on the new version of botdot.": "Dein Konto ist auf der neuen Version von botdot.",
   "The move is done.": "Der Wechsel ist geschafft.",
   "The to-do holds 200 open items; tick or delete some.": "Das To-do hat 200 offene Einträge; hake ein paar ab oder lösche welche.",
-  "The build took too long.": "Der Aufbau der Karte hat zu lange gedauert."
+  "The build took too long.": "Der Aufbau der Karte hat zu lange gedauert.",
+  "{name} asked for this after reading outside content. Build it?": "{name} hat darum gebeten, nachdem Inhalte von außen gelesen wurden. Karte aufbauen?",
+  "Build it": "Aufbauen"
 }

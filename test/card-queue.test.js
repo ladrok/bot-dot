@@ -29,8 +29,8 @@ let calls = [];
 let stopped = 0;
 let killed = 0;
 let stopEnds = true;
-chief.buildCard = ({ card }) => new Promise((resolve, reject) => {
-  const call = { ask: card.ask, answers: card.answers, how: card.how, resolve, reject, settled: false };
+chief.buildCard = ({ card, files }) => new Promise((resolve, reject) => {
+  const call = { ask: card.ask, answers: card.answers, how: card.how, files, resolve, reject, settled: false };
   calls.push(call);
   for (const k of ['resolve', 'reject']) { const f = call[k]; call[k] = (v) => { call.settled = true; f(v); }; }
 });
@@ -272,4 +272,18 @@ test('the sweep asks again only the cards of projects that run: an archived proj
     await waitFor(() => card(k.id).questions, 'its questions');
     assert.equal(asked, 1);
   } finally { dresser.askClaude = was; }
+});
+
+test("a card that reads the web is built with no key of the project's folder and logins; one that reads the project, with one (#1874)", async () => {
+  const web = newCard('Bitcoin price');
+  co.queueCard(pid, web);
+  await waitFor(() => calls.length === 1, 'the web card built');
+  assert.equal(calls[0].files, null);
+  calls[0].resolve(shown('BTC'));
+  questions = { title: 'Drafts', questions: [], reads: 'own' };
+  const own = co.addCard(pid, 'Pages drafted this week', true, { by: 'owner' }).id;
+  await waitFor(() => calls.length === 2, 'the project card built');
+  assert.match(calls[1].files, /^[0-9a-f]{48}$/);
+  assert.equal(card(own).reads, 'own');
+  calls[1].resolve(shown('Drafts'));
 });

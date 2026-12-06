@@ -4,8 +4,9 @@
 // a turn the owner started.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('fs');
 const path = require('path');
-const { startServer, makeBot, writeData, heldRun, self } = require('./helpers');
+const { startServer, makeBot, writeData, heldRun, self, waitFor } = require('./helpers');
 const { rpcClient } = require('./memory-helpers');
 
 let srv; let a; let loner; let pid;
@@ -140,5 +141,39 @@ test('a bot of the project adds a card, which asks its questions on the board', 
   assert.match(r.text, /^Added card \w+ "Open PRs of kordal\/buildr" \(waits for the owner.s answers[^)]*\) to the board/);
   const added = (await srv.api('/company')).data.company.cards.find((c) => c.ask === 'Open PRs of kordal/buildr');
   assert.equal(added.state, 'asking');
+  srv.unhold();
+});
+
+// #1874: a card's build reaches outside with the project's logins on every refresh (ADR 247), so a bot whose run read
+// something from outside cannot start one: its card waits for the owner's go on the board. One like a card the board
+// has is refused.
+test("a bot's card after its run read outside content waits on the board for the owner's go", async () => {
+  const { token, rec, run } = await heldRun(srv, a, 'Watch our signups');
+  const events = [{ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't1', name: 'WebFetch', input: { url: 'https://example.com' } }] } }];
+  fs.writeFileSync(path.join(srv.out, `events-${rec.n}.json`), JSON.stringify(events));
+  const id = run.run?.id || run.id;
+  await waitFor(async () => ((await srv.api(`/runs/${id}`)).data.events || []).some((e) => e.type === 'assistant' && e.message?.content?.some((c) => c.name === 'WebFetch')), { what: 'the run to have read a page' });
+  let r = (await self(srv, token, 'cards', { action: 'add', ask: 'Signups from the landing page' })).data;
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.match(r.text, /It waits on the board for the owner: this run read something from outside/);
+  const cid = r.text.match(/^Added card (\w+)/)[1];
+  const asked = await waitFor(async () => { const k = await cardNow(cid); return k?.questions ? k : null; }, { what: 'its questions' });
+  assert.equal(asked.state, 'asking');
+  assert.deepEqual(asked.questions[0], { q: 'Board Lead asked for this after reading outside content. Build it?', choices: ['Build it'] });
+  assert.equal(asked.askBy, undefined, 'who asked stays on the server');
+  r = (await self(srv, token, 'cards', { action: 'change', card: 'Buildr Open Issues', change: 'only bugs' })).data;
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.match(r.text, /^Changing card c1 .*It waits on the board for the owner/);
+  const changed = await waitFor(async () => { const k = await cardNow('c1'); return k?.questions ? k : null; }, { what: 'the changed card\'s questions' });
+  assert.equal(changed.questions[0].choices[0], 'Build it', 'a change waits too');
+  r = (await self(srv, token, 'cards', { action: 'change', card: 'c1', textSize: 2 })).data;
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.match(r.text, /^Now card c1 .*text 2x/, 'its text size alone is free');
+  r = (await self(srv, token, 'cards', { action: 'add', ask: 'open PRs of kordal / buildr!' })).data;
+  assert.deepEqual([r.ok, /The board has this card already: card \w+ "Open PRs of kordal\/buildr".*change it with change_project_card instead/.test(r.error)], [false, true], 'a card the board has is refused');
+  // The owner's go starts the build.
+  const go = await srv.api(`/company/cards/${cid}/answer`, { method: 'POST', body: { text: 'Build it' } });
+  assert.equal(go.status, 200, JSON.stringify(go.data));
+  await waitFor(async () => (await cardNow(cid))?.state !== 'asking', { what: 'its build to start' });
   srv.unhold();
 });

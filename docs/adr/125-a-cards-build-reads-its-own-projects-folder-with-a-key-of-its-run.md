@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (2026-10-30)
 - **Builds on:** [ADR 123](123-a-card-on-a-projects-board-is-built-and-kept-fresh-by-a-run-of-the-chiefs.md) (a card is built by a run of the Chief's), [ADR 122](122-a-projects-folder-is-on-the-accounts-computer-and-reached-over-botdot-without-it.md) (each project has its own folder on the account's computer)
+- **Changed by:** [ADR 284](284-a-cards-build-reads-the-project-or-the-web-never-both.md): a build reads the project (folder, logins, apps, web search) or the web (web search and pages), never both
 
 ## Context
 

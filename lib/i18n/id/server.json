@@ -627,5 +627,6 @@
   "The to-do holds 200 open items; tick or delete some.": "To-do berisi 200 item yang masih terbuka; centang atau hapus sebagian.",
   "The build took too long.": "Pembuatan kartu memakan waktu terlalu lama.",
   "{name} asked for this after reading outside content. Build it?": "{name} memintanya setelah membaca konten dari luar. Buat kartunya?",
-  "Build it": "Buat"
+  "Build it": "Buat",
+  "Build the card with its one answer, or Close to drop it.": "Buat kartu dengan satu jawabannya, atau tutup untuk membuangnya."
 }

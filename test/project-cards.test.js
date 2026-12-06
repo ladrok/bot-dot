@@ -443,6 +443,9 @@ test("a card reads the project or the web, never both: a login or the folder nam
   assert.equal(cards.readsOf(k({ how: 'Called api_request with "Mealie" for /api/plan.' })), 'own', 'its last build used a login');
   assert.equal(cards.readsOf(k({ how: 'read_project_file site/plan.md, counted the ticks.' })), 'own', 'its last build read the folder');
   assert.equal(cards.readsOf(k({ state: 'failed', needsLogin: 'food.home.ts.net' })), 'own', 'it ended NEEDS LOGIN');
+  assert.equal(cards.readsOf(k({ reads: 'web', how: 'Read the CHANGELOG file on github.com' })), 'web', "a web build's notes naming a file are no folder");
+  assert.equal(cards.readsOf(k({ ask: 'Open tasks in plan.md', how: 'Read the file site/plan.md, counted unchecked boxes' })), 'own', "a card from before `reads` whose notes name its files stays the project's");
+  assert.match(cards.buildPrompts({ card: { ask: 'x', answers: [] }, project: 'B', web: false, folder: true }).system, /- how: .*name each tool of the project's you called \(list_project_files, read_project_file, api_request\)/);
   assert.equal(cards.readsOf(k({ earlier: [{ ask: 'Mealie plan', answers: [] }], ask: 'add a graph', reads: 'web' }), [MEALIE]), 'own', "a Change keeps a login card the project's");
   assert.equal(cards.readsOf(k({ reads: 'web', ask: 'Profile views on dev.to' }), [MEALIE]), 'web', 'a word that only holds "file" is no folder');
   assert.equal(cards.questionsOf('{"title": "T", "questions": [], "apps": [], "reads": "own"}').reads, 'own');
@@ -461,6 +464,13 @@ test("the questions store what the card reads; a card with no word on it, from b
   assert.equal(c.reads, 'own', 'no answer: the rule alone');
   c = store.add('p1', { ask: 'Weather in Kraków' });
   assert.equal(store.questions('p1', c.id, { title: 'W', questions: [], apps: [] }).reads, 'web');
+  // A web card whose notes name a file stays the web's when it is changed and the questions call gives no choice.
+  c = store.add('p1', { ask: 'Latest release notes' });
+  c = store.questions('p1', c.id, { title: 'Releases', questions: [], apps: [], reads: 'web' });
+  store.building('p1', c.id);
+  store.built('p1', c.id, cards.cardOf('{"value": "v2.1", "how": "Read the CHANGELOG file on github.com"}'));
+  store.reask('p1', c.id, { ask: 'add the last 5 releases' });
+  assert.equal(store.questions('p1', c.id, null).reads, 'web', 'a Change with no answer keeps the web');
   // A build that ended NEEDS LOGIN keeps the project's once the owner added the login and it is built again.
   c = store.add('p1', { ask: 'Proxmox VMs' });
   c = store.questions('p1', c.id, { title: 'VMs', questions: [], apps: [] });
@@ -515,6 +525,10 @@ test("a bot's or the Chief's card equal to one on the board is refused, never on
   store.reask('p1', first.id, { ask: 'and PRs', by: 'a1b2c3d4', hold: { q: 'Go?', a: 'Build it' } });
   const back = store.cancel('p1', first.id);
   assert.deepEqual([back.askBy, back.hold, back.reads, back.state], ['chief', undefined, 'web', 'ready']);
-  // A typed answer to the go is the owner's words, and stays one of the card's answers.
-  assert.match(cards.buildPrompts({ card: { ask: 'x', hold: { q: 'Go?', a: 'Build it' }, answers: [{ q: 'Go?', a: 'Yes, weekly only' }] }, project: 'B' }).prompt, /Go\? Yes, weekly only/);
+  // The go takes its one answer: typed words ("No, don't") are refused, never taken for it; Close drops the card.
+  let go = store.add('p1', { ask: 'Leads', by: 'a1b2c3d4', hold: { q: 'Go?', a: 'Build it' } });
+  go = store.questions('p1', go.id, { title: 'Leads', questions: [{ q: 'Which list?', choices: [] }], apps: [] });
+  assert.throws(() => store.answer('p1', go.id, "No, don't build this"), (e) => e.status === 400 && /one answer, or Close/.test(e.message));
+  go = store.answer('p1', go.id, 'Build it');
+  assert.equal(store.answer('p1', go.id, 'any words, the questions after it are the owner\'s').answers.length, 2);
 });

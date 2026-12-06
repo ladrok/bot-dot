@@ -631,5 +631,6 @@
   "The to-do holds 200 open items; tick or delete some.": "La liste À faire contient 200 éléments ouverts ; coche-en ou supprime-en quelques-uns.",
   "The build took too long.": "La création de la carte a pris trop de temps.",
   "{name} asked for this after reading outside content. Build it?": "{name} l’a demandée après avoir lu du contenu extérieur. La créer ?",
-  "Build it": "Créer"
+  "Build it": "Créer",
+  "Build the card with its one answer, or Close to drop it.": "Créez la carte avec son unique réponse, ou fermez-la pour l’abandonner."
 }

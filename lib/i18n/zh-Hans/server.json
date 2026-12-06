@@ -627,5 +627,6 @@
   "The to-do holds 200 open items; tick or delete some.": "待办里已有 200 个未完成的事项，请勾选或删除一些。",
   "The build took too long.": "制作卡片用时过长。",
   "{name} asked for this after reading outside content. Build it?": "{name} 在读取外部内容后提出了这个请求。要制作吗？",
-  "Build it": "制作"
+  "Build it": "制作",
+  "Build the card with its one answer, or Close to drop it.": "用它唯一的答案制作卡片，或关闭以放弃。"
 }

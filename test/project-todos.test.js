@@ -261,3 +261,81 @@ test('web: the pointer over an item changes nothing on it; Delete keeps its plac
   assert.doesNotMatch(css, /\.cf-del \{[^}]*display: none/, 'Delete is never taken out of the row');
   assert.match(css, /\.cf-todo:hover \.cf-del, \.cf-todo:focus-within \.cf-del \{ visibility: visible; \}/);
 });
+
+// ---------- the cap: only a done item makes way (#1870, ADR 115) ----------
+
+const CAP = 200;
+const stamp = (n) => new Date(Date.UTC(2026, 10, 1, 0, n)).toISOString();
+const openItem = (i, more = {}) => ({ id: `o${i}`, text: `Open ${i}`, done: false, at: stamp(0), by: 'you', ...more });
+const doneItem = (id, n) => ({ id, text: `Done ${id}`, done: true, doneAt: stamp(n), at: stamp(0), by: 'you' });
+// The list as it stands: `n` open items, then the extras; the project's other fields are kept.
+async function seed(list) {
+  const c = (await srv.api('/company')).data.company;
+  writeData(path.join(srv.data, 'company.json'), { ...c, todos: list });
+}
+const open = (n, from = 0) => Array.from({ length: n }, (_, i) => openItem(from + i));
+
+test('at 200 open items an added one is refused and no open item is lost', async () => {
+  await seed(open(CAP));
+  const r = await srv.api('/company/todos', { method: 'POST', body: { text: 'One too many' } });
+  assert.equal(r.status, 409, JSON.stringify(r.data));
+  assert.equal(r.data.state, 'full');
+  assert.match(r.data.error, /200 open items/);
+  const now = await todos();
+  assert.equal(now.length, CAP);
+  assert.deepEqual(now.map((t) => t.id), open(CAP).map((t) => t.id), 'the oldest open item is still there');
+});
+
+test('with one old done item at the cap, an added item makes it go', async () => {
+  await seed([doneItem('d1', 5), ...open(CAP - 1)]);
+  const r = await srv.api('/company/todos', { method: 'POST', body: { text: 'Fits now' } });
+  assert.equal(r.status, 201, JSON.stringify(r.data));
+  const now = await todos();
+  assert.equal(now.length, CAP);
+  assert.equal(now.some((t) => t.id === 'd1'), false, 'the done one made way');
+  assert.equal(now.filter((t) => t.id.startsWith('o')).length, CAP - 1, 'every open item kept');
+  assert.equal(now.at(-1).text, 'Fits now');
+});
+
+test('the done item that goes first is the one done longest ago, not the first in the list', async () => {
+  await seed([doneItem('d-new', 9), doneItem('d-old', 1), ...open(CAP - 2)]);
+  assert.equal((await srv.api('/company/todos', { method: 'POST', body: { text: 'Fits too' } })).status, 201);
+  const ids = (await todos()).map((t) => t.id);
+  assert.deepEqual([ids.includes('d-old'), ids.includes('d-new')], [false, true]);
+});
+
+test('ticking a repeating item at 200 open items is refused whole: nothing changes', async () => {
+  await seed([openItem('r', { id: 'rep', text: 'Water the plants', due: '2026-11-01', repeat: { every: 'day' } }), ...open(CAP - 1, 1)]);
+  const before = await todos();
+  const r = await srv.api('/company/todos/rep', { method: 'PUT', body: { done: true } });
+  assert.equal(r.status, 409, JSON.stringify(r.data));
+  assert.equal(r.data.state, 'full');
+  assert.deepEqual(await todos(), before);
+});
+
+test('ticking a repeating item at the cap keeps it with its next one, and the older done item goes', async () => {
+  await seed([openItem('r', { id: 'rep', text: 'Water the plants', due: '2026-11-01', repeat: { every: 'day' } }), doneItem('d1', 3), ...open(CAP - 2, 1)]);
+  const r = await srv.api('/company/todos/rep', { method: 'PUT', body: { done: true } });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  const now = r.data.todos;
+  const ticked = now.find((t) => t.id === 'rep');
+  assert.equal(ticked.done, true);
+  assert.ok(ticked.next && now.some((t) => t.id === ticked.next && !t.done), 'its next item exists');
+  assert.equal(now.some((t) => t.id === 'd1'), false);
+  assert.equal(now.length, CAP);
+});
+
+test('a bot ticking a repeating item at the cap gets a clear answer, not an error of the code', async () => {
+  await seed([openItem('r', { id: 'rep', text: 'Water the plants', due: '2026-11-01', repeat: { every: 'day' } }), ...open(CAP - 1, 1)]);
+  const { token } = await heldRun(srv, a, 'Tick it.');
+  try {
+    const r = (await self(srv, token, 'todos', { action: 'set', id: 'rep', done: true })).data;
+    assert.equal(r.ok, false);
+    assert.match(r.error, /200 open items/);
+    assert.doesNotMatch(r.error, /TypeError|undefined|Cannot read/);
+    const add = (await self(srv, token, 'todos', { action: 'add', text: 'One more' })).data;
+    assert.equal(add.ok, false);
+    assert.match(add.error, /200 open items/);
+    assert.equal((await todos()).length, CAP);
+  } finally { srv.unhold(); }
+});

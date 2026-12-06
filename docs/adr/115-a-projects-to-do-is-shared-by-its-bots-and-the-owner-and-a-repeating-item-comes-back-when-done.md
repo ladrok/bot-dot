@@ -30,3 +30,5 @@ ADR 110 gave the company (the Projects place, spec #687) a list of the owner's t
 _Amended by [ADR 190](190-the-owners-dated-to-do-starts-its-bot-on-its-day.md): the owner's item for a bot dated for a later day, and each next item of its repeat, starts the bot on its day too._
 
 _Amended by [#1820](https://github.com/ladrok/bot-dot/issues/1820) ([decision](../decisions/2026-12-02-the-project-manager-keeps-the-project-to-do-without-joining-a-team.md)): the project's Project Manager (ADR 230), though in no team, has the bots' to-do tools for every project it runs and counts as a bot of the project for assigning; it deletes none._
+
+_Amended by [#1870](https://github.com/ladrok/bot-dot/issues/1870): over the 200 items only a done one makes way, the one done longest ago and never the item just added or ticked; with every item open, adding one or ticking a repeating one is refused (`409`, nothing written). An open item is never deleted by the cap._

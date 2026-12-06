@@ -627,5 +627,6 @@
   "Moving to the new version.": "Переход на новую версию.",
   "Your account is on the new version of botdot": "Аккаунт теперь на новой версии botdot",
   "Your account is on the new version of botdot.": "Аккаунт теперь на новой версии botdot.",
-  "The move is done.": "Переход завершён."
+  "The move is done.": "Переход завершён.",
+  "The to-do holds 200 open items; tick or delete some.": "В списке дел уже 200 открытых пунктов: отметьте или удалите часть."
 }

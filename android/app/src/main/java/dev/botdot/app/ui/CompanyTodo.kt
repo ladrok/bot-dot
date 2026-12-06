@@ -56,10 +56,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.botdot.app.data.Bot
 import dev.botdot.app.data.Company
-import dev.botdot.app.data.CompanyFloor
 import dev.botdot.app.data.Decision
 import dev.botdot.app.data.I18n
 import dev.botdot.app.data.ProjectDecisions
+import dev.botdot.app.data.ProjectDesk
 import dev.botdot.app.data.ProjectTodo
 import dev.botdot.app.data.Repeat
 import dev.botdot.app.data.Todo
@@ -99,9 +99,10 @@ internal fun YouHead(size: Int = 24) {
 @Composable
 internal fun TodoPanel(ui: CompanyUi, c: Company, bots: List<Bot>, features: Collection<String>) {
     val p = LocalPaper.current
-    var filter by rememberSaveable { mutableStateOf("all") }
-    // What it holds and its number are the shared ProjectTodo.panel (both phones).
-    val panel = ProjectTodo.panel(c, bots, filter, features)
+    // What it holds, its number, its filter and each tap are the shared ProjectDesk's (both phones); CompanyScreen keeps the filter over a rotation.
+    val desk = ui.desk ?: return
+    val s by desk.state.collectAsState()
+    val panel = s.todo ?: return
     val full = panel.full
     val n = panel.count
     Column(Modifier.fillMaxWidth().cardRing("todo").raised(Radius.card).padding(Space.s16),
@@ -111,11 +112,11 @@ internal fun TodoPanel(ui: CompanyUi, c: Company, bots: List<Bot>, features: Col
             CardPencil("todo", panel.title)
             if (n > 0) Text(n.toString(), color = p.inkText, fontSize = Type.s12, fontWeight = FontWeight.SemiBold, modifier = Modifier.clip(CircleShape).background(p.ink).padding(horizontal = Space.s8, vertical = Space.s4))
         }
-        if (full) Filters(filter) { filter = it }
+        if (full) Filters(panel.filter, desk::todoFilter)
         if (panel.plan != null) PlanCard(ui, c)
-        panel.rows.forEach { r -> TodoRow(ui, r, full) }
-        if (full) AddTodo(ui, c, bots) else AddTask(ui, bots)
-        if (ProjectDecisions.FEATURE in features) Decisions(ui, c)
+        panel.rows.forEach { r -> TodoRow(ui, desk, r, full) }
+        if (full) AddTodo(ui, desk, s.adding, c, bots) else AddTask(ui, desk, s.adding)
+        if (ProjectDecisions.FEATURE in features) Decisions(ui, desk, c)
     }
 }
 
@@ -135,7 +136,7 @@ private fun Filters(on: String, onPick: (String) -> Unit) {
 
 /** An item: whom it is for, its text, its chip, its tick, and Delete (the owner's alone) on a server with the full To-do. */
 @Composable
-private fun TodoRow(ui: CompanyUi, r: ProjectTodo.Row, full: Boolean) {
+private fun TodoRow(ui: CompanyUi, desk: ProjectDesk, r: ProjectTodo.Row, full: Boolean) {
     val p = LocalPaper.current
     val t = r.todo
     val bot = r.bot
@@ -143,9 +144,9 @@ private fun TodoRow(ui: CompanyUi, r: ProjectTodo.Row, full: Boolean) {
         if (bot != null) BotFigure(bot.color, "idle", 24, bot.outfit) else YouHead()
         Text(t.text, color = if (t.done) p.faint else p.text, fontSize = Type.s14, lineHeight = Type.line20, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = Space.s12))
         if (full) TodoChip(r)
-        Checkbox(t.done, { ui.call({ a -> a.tickTodo(t.id, it) }) }, colors = CheckboxDefaults.colors(checkedColor = p.ink, checkmarkColor = p.inkText, uncheckedColor = p.line2),
+        Checkbox(t.done, { done -> ui.scope.launch { desk.tickTodo(t.id, done) } }, colors = CheckboxDefaults.colors(checkedColor = p.ink, checkmarkColor = p.inkText, uncheckedColor = p.line2),
             modifier = Modifier.semantics { contentDescription = tr("Done") })
-        if (full) RoundButton(Icons.Filled.Close, tr("Delete"), size = 32.dp) { ui.call({ it.deleteTodo(t.id) }) }
+        if (full) RoundButton(Icons.Filled.Close, tr("Delete"), size = 32.dp) { ui.scope.launch { desk.deleteTodo(t.id) } }
     }
 }
 
@@ -167,7 +168,7 @@ private fun TodoChip(r: ProjectTodo.Row) {
 /** Add a task: whom it is for (a head that opens the project's bots), the text, when (a day and how it repeats), Add. "@Bot text" still gives it to that bot. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AddTodo(ui: CompanyUi, c: Company, bots: List<Bot>) {
+private fun AddTodo(ui: CompanyUi, desk: ProjectDesk, adding: Boolean, c: Company, bots: List<Bot>) {
     val p = LocalPaper.current
     var typed by rememberSaveable { mutableStateOf("") }
     var who by rememberSaveable { mutableStateOf<String?>(null) }
@@ -175,13 +176,11 @@ private fun AddTodo(ui: CompanyUi, c: Company, bots: List<Bot>) {
     var repeat by remember { mutableStateOf<Repeat?>(null) }
     var whoOpen by remember { mutableStateOf(false) }
     var whenOpen by remember { mutableStateOf(false) }
-    var adding by remember { mutableStateOf(false) }
     val bot = who?.let { id -> bots.firstOrNull { it.id == id } }
+    // "@Bot text" gives it to that bot; one at a time, while [adding] Add waits.
     fun go() {
-        val t = CompanyFloor.task(typed, bots)
-        if (t.text.isEmpty() || adding) return
-        adding = true
-        ui.call({ it.addTodo(t.text, t.bot ?: bot?.id, due, repeat) }) { ok -> adding = false; if (ok) { typed = ""; who = null; due = null; repeat = null } }
+        if (adding) return
+        ui.scope.launch { if (desk.addTodo(typed, bot?.id, due, repeat)) { typed = ""; who = null; due = null; repeat = null } }
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
         Box {
@@ -249,39 +248,34 @@ private fun WhenSheet(due: String?, repeat: Repeat?, onChange: (String?, Repeat?
 
 /** Add a task as before #692: "@Bot text" is that bot's, anything else the owner's. */
 @Composable
-private fun AddTask(ui: CompanyUi, bots: List<Bot>) {
+private fun AddTask(ui: CompanyUi, desk: ProjectDesk, adding: Boolean) {
     var typed by rememberSaveable { mutableStateOf("") }
-    var adding by remember { mutableStateOf(false) }
     AskField(typed, { typed = it.take(300) }, label = tr("Add a task"), placeholder = tr("Add a task"), button = tr("Add"), busy = adding) {
-        val t = CompanyFloor.task(typed, bots)
-        if (t.text.isEmpty() || adding) return@AskField
-        adding = true
-        ui.call({ it.addTodo(t.text, t.bot) }) { ok -> adding = false; if (ok) typed = "" }
+        if (!adding) ui.scope.launch { if (desk.addTodo(typed, null, null, null)) typed = "" }
     }
 }
 
 /** The owner's decisions (#694): the last five, newest first, with the reason under each and its day; Add a decision under them. */
 @Composable
-private fun Decisions(ui: CompanyUi, c: Company) {
+private fun Decisions(ui: CompanyUi, desk: ProjectDesk, c: Company) {
     val p = LocalPaper.current
     var typed by rememberSaveable { mutableStateOf("") }
     var adding by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(top = Space.s8), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
         Text(tr("Decisions"), color = p.text, fontSize = Type.s14, fontWeight = FontWeight.SemiBold)
-        ProjectDecisions.shown(c.decisions).forEach { d -> DecisionRow(ui, d) }
+        ProjectDecisions.shown(c.decisions).forEach { d -> DecisionRow(ui, desk, c, d) }
         AskField(typed, { typed = it.take(600) }, label = tr("Add a decision"), placeholder = tr("Add a decision"), button = tr("Add"), busy = adding) {
-            val d = ProjectDecisions.split(typed)
-            if (d.text.isEmpty() || adding) return@AskField
+            if (adding) return@AskField
             adding = true
-            ui.call({ it.addDecision(d) }) { ok -> adding = false; if (ok) typed = "" }
+            ui.scope.launch { try { if (desk.addDecision(typed)) typed = "" } finally { adding = false } }
         }
     }
 }
 
 @Composable
-private fun DecisionRow(ui: CompanyUi, d: Decision) {
+private fun DecisionRow(ui: CompanyUi, desk: ProjectDesk, c: Company, d: Decision) {
     val p = LocalPaper.current
-    val text = ProjectDecisions.textOf(d, ui.company()?.ongoing == true)
+    val text = ProjectDecisions.textOf(d, c.ongoing)
     val day = ProjectDecisions.dayOf(d)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
         Column(Modifier.weight(1f)) {
@@ -289,6 +283,6 @@ private fun DecisionRow(ui: CompanyUi, d: Decision) {
             if (!d.why.isNullOrBlank()) Text(d.why!!, color = p.muted, fontSize = Type.s12, lineHeight = Type.line16)
         }
         if (day != null) Text(dueLabel(day), color = p.faint, fontSize = Type.s12, fontFamily = GeistMono, modifier = Modifier.padding(start = Space.s8, top = Space.s4))
-        RoundButton(Icons.Filled.Close, tr("Remove"), size = 32.dp, modifier = Modifier.padding(start = Space.s8)) { ui.call({ it.deleteDecision(d.id) }) }
+        RoundButton(Icons.Filled.Close, tr("Remove"), size = 32.dp, modifier = Modifier.padding(start = Space.s8)) { ui.scope.launch { desk.deleteDecision(d.id) } }
     }
 }

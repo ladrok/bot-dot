@@ -559,6 +559,8 @@ class ProjectDeskTest {
         assertEquals("Too big", desk.state.value.notice)
     }
 
+    @Test fun twoCheckinTapsAtOnceAnswerOnce() = twoTapsAtOnce("/company/checkins", """{"company":$kitchen,"paused":0}""") { it.answerCheckin(30, "keep").went }
+
     @Test fun twoChiefChatTapsAtOnceMakeOneChat() = twoTapsAtOnce("/company/chief-chat", """{"chatId":"c1"}""") { it.chiefChat().isNotEmpty() }
 
     @Test fun twoOwnBotsChangesAtOnceSendOneList() = twoTapsAtOnce("/company/bots", kitchen) { it.setOwnBots(listOf("b3", "b4")) }

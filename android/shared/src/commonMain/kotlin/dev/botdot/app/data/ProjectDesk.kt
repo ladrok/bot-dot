@@ -173,6 +173,8 @@ class ProjectState(
     val todo: ProjectTodo.Panel? = null,
     /** An item of the To-do on its way in: Add waits. */
     val adding: Boolean = false,
+    /** A check-in's answer on its way ([ProjectDesk.answerCheckin]): its buttons wait. */
+    val answeringCheckin: Boolean = false,
     /** The board as the owner arranged it on the canvas (#784): each tile where it stands; null: the usual flow. */
     val canvas: Map<String, BoardCanvas.R>? = null,
     val tidying: Boolean,
@@ -271,6 +273,8 @@ class ProjectDesk(private val store: Store, private val api: Api, private val sc
         val restoredFor: String? = null,
         /** The To-do's filter (ProjectTodo.FILTERS), and an item on its way in. */
         val todoFilter: String = "all", val adding: Boolean = false,
+        /** A check-in's answer on its way: a second tap meanwhile sends nothing. */
+        val answeringCheckin: Boolean = false,
         /** The board's overview tiles' snapshot (overview-board), read while the page is followed. */
         val recorded: OverviewState = OverviewState(),
         /** Goals on their way off: gone from the board before botdot answers, back when it refuses. */
@@ -386,6 +390,7 @@ class ProjectDesk(private val store: Store, private val api: Api, private val sc
             teamCandidates = if (c != null && on("teams")) ManyProjects.teamCandidates(c, bots) else emptyList(),
             todo = if (c != null && on("todo")) ProjectTodo.panel(c, bots, x.todoFilter, features) else null,
             adding = x.adding,
+            answeringCheckin = x.answeringCheckin,
             canvas = c?.let { BoardCanvas.arranged(f, it.layout, tilesOf(f, it, board, cards, filesTile, x.removingGoals)) },
             arrangeable = c != null && BoardCanvas.FEATURE in f && BoardCanvas.arranged(f, c.layout, tilesOf(f, c, board, cards, filesTile, x.removingGoals)) == null,
             checkin = c?.takeIf { on("days") || it.ongoing }?.checkin,
@@ -624,12 +629,14 @@ class ProjectDesk(private val store: Store, private val api: Api, private val sc
     /**
      * Keep going, Change direction or Stop on the check-in that waits (Android's CheckinCard): the answer's project is
      * taken into the page; Stop says how many jobs of the project's bots it switched off; Change direction hands back
-     * the words that start a Chief chat about it ([ProjectRules.checkinWords]). A refusal says why.
+     * the words that start a Chief chat about it ([ProjectRules.checkinWords]). A refusal says why. One answer at a time
+     * ([ProjectState.answeringCheckin]): a tap while one is on its way sends nothing.
      */
     @Throws(Exception::class)
     suspend fun answerCheckin(day: Int, decision: String): CheckinResult {
         val c = company() ?: return CheckinResult(false, "")
         val monthly = !ProjectBoard.shows(c, "days") && c.ongoing
+        if (!claim({ it.answeringCheckin }) { it.copy(answeringCheckin = true) }) return CheckinResult(false, "")
         val d = try {
             api.answerCheckin(day, decision)
         } catch (e: CancellationException) {
@@ -638,6 +645,8 @@ class ProjectDesk(private val store: Store, private val api: Api, private val sc
             say(e.message)
             scope.launch { runCatching { store.company.refresh() } }
             return CheckinResult(false, "")
+        } finally {
+            local.update { it.copy(answeringCheckin = false) }
         }
         store.tookProject(d.company)
         if (decision == "stop") say(trn(d.paused, "Switched off {n} job of the project's bots.", "Switched off {n} jobs of the project's bots."))

@@ -191,7 +191,7 @@ How the web page and the Android app are drawn on one device: System (the defaul
 _Avoid_: theme (the stylesheet's and the code's word for the colours themselves), dark mode switch, look (a Chief of Staff's own turn)
 
 **Unasked message**:
-A message the Chief of Staff wrote to the user after a look, without being asked: a follow-up, a tip, a fresh find or a joke tied to what the user asked about, at most three a day. It is a Chief reply like any other, so it counts as a new reply, and it is the only kind of message the user can rate with 👍 or 👎.
+A message the Chief of Staff wrote to the user after a look, without being asked: a follow-up, a tip, a fresh find or a joke tied to what the user asked about, at most 8 a day to start with and 10 at most (ADR 175). It is a Chief reply like any other, so it counts as a new reply, and it is the only kind of message the user can rate with 👍 or 👎.
 _Avoid_: proactive message, nudge, push, tip of the day
 
 **Checkup**:

@@ -11,8 +11,12 @@ lint: ## Check the documentation links, that the code parses, that the styles ke
 	@if command -v node >/dev/null 2>&1; then ./tests/integration/check-docs.sh && node scripts/check-code.js && node scripts/check-css-tokens.js && ./scripts/typecheck.sh; else echo "check-docs.sh, check-code.js, check-css-tokens.js and typecheck.sh skipped: they need a local Node.js"; fi
 
 .PHONY: test
-test: ## Run the tests that need nothing running
+test: ## Run the tests that need nothing running, without the installer's (test/installer*.test.js: two thirds of the time; `make installer-test` runs those)
 	npm test
+
+.PHONY: installer-test
+installer-test: ## Run only the installer's tests (test/installer*.test.js: install.sh on a stand-in machine, Linux only): after a change to what an install runs
+	BOT_DOT_INSTALLER_TESTS=only npm test
 
 # The Android checks of .github/workflows/tests.yml, one target per step, with the
 # same commands; android-build is local only (CI's tests and lint compile the app).

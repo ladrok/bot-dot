@@ -223,7 +223,7 @@ class ProjectState(
     val canvasHeight: Int get() = canvas?.let(BoardCanvas::height) ?: 0
     /** The size card [k]'s text is drawn at: the one just picked in its menu, until botdot answers; else botdot's. */
     fun textSize(k: ProjectCard): Double = sizing[k.id] ?: k.textSize
-    /** A card that failed for a server of the owner's no login of the project reaches (#804): it says which and offers Add login. */
+    /** A failed card that needs a login to one of the owner's servers the project has none for (#804): it names the server and offers Add login. */
     fun addsLogin(k: ProjectCard): Boolean = logins && k.failed && k.needsLogin != null
 }
 
@@ -240,8 +240,10 @@ class ProjectDesk(private val store: Store, private val api: Api, private val sc
         /** The projects whose Chief chat is being made: a second tap meanwhile asks nothing. */
         val openingChief: Set<String> = emptySet(),
         val notice: String? = null, val noticeCount: Int = 0,
-        /** Each card's text size on its way to botdot: the last one picked. */
-        val sizing: Map<String, Double> = emptyMap(),
+        /** Each card's text size on its way to botdot: the last one picked, and which pick it was ([sizePicks]). */
+        val sizing: Map<String, Pair<Int, Double>> = emptyMap(), val sizePicks: Int = 0,
+        /** The project an ask kept over a new screen was open in ([restoreCard]): another one shown first closes it. */
+        val restoredFor: String? = null,
         /** The To-do's filter (ProjectTodo.FILTERS), and an item on its way in. */
         val todoFilter: String = "all", val adding: Boolean = false,
         /** The board's overview tiles' snapshot (overview-board), read while the page is followed. */
@@ -285,7 +287,7 @@ class ProjectDesk(private val store: Store, private val api: Api, private val sc
     private fun fresh(c: Company?) {
         if (c == null) return
         if (cardsOf != c.id) {
-            if (cardsOf != null) local.update { it.copy(open = null, refused = null) }
+            local.update { if (cardsOf != null || (it.restoredFor != null && it.restoredFor != c.id)) it.copy(open = null, refused = null, restoredFor = null) else it.copy(restoredFor = null) }
             cardsOf = c.id; cardsBefore = c.cards; return
         }
         val built = ProjectCards.justBuilt(cardsBefore, c.cards)
@@ -374,7 +376,7 @@ class ProjectDesk(private val store: Store, private val api: Api, private val sc
             fresh = x.fresh,
             refused = x.refused,
             asking = x.open?.takeIf { it == ProjectCards.NEW || c?.cards.orEmpty().any { k -> k.id == it } },
-            sizing = x.sizing,
+            sizing = x.sizing.mapValues { it.value.second },
             pieces = if (c != null && x.open == ProjectCards.NEW) ProjectBoard.missing(f, c) else emptyList(),
             teams = teams,
             ownBots = ownBots,
@@ -469,8 +471,12 @@ class ProjectDesk(private val store: Store, private val api: Api, private val sc
     /** The ask field's Close: nothing is sent. */
     fun closeCard() = local.update { it.copy(open = null) }
 
-    /** The ask that was open, and the words refused in it, as a phone kept them over a new screen (Android's rotation). */
-    fun restoreCard(open: String?, refused: String?) = local.update { it.copy(open = open, refused = refused) }
+    /**
+     * The ask that was open in [project], and the words refused in it, as a phone kept them over a new screen (Android's
+     * rotation); shown with another project first, it is closed.
+     */
+    fun restoreCard(project: String?, open: String?, refused: String?) =
+        local.update { it.copy(open = open?.takeIf { project != null }, refused = refused, restoredFor = project) }
 
     /** The ask field's Send: a new card, or the card's Change. Refused, the field opens again with the words. */
     @Throws(Exception::class)
@@ -504,9 +510,10 @@ class ProjectDesk(private val store: Store, private val api: Api, private val sc
      */
     @Throws(Exception::class)
     suspend fun sizeCard(card: String, size: Double): Boolean {
-        local.update { it.copy(sizing = it.sizing + (card to size)) }
+        var mine = 0
+        local.update { mine = it.sizePicks + 1; it.copy(sizing = it.sizing + (card to (mine to size)), sizePicks = mine) }
         try { return call { it.sizeCard(card, size) } } finally {
-            local.update { if (it.sizing[card] == size) it.copy(sizing = it.sizing - card) else it }
+            local.update { if (it.sizing[card]?.first == mine) it.copy(sizing = it.sizing - card) else it }
         }
     }
 

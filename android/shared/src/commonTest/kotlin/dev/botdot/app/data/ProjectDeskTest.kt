@@ -384,7 +384,7 @@ class ProjectDeskTest {
     @Test fun anOpenAskOutlivesTheScreenAndClosesForAnotherProject() = runTest {
         val (store, desk) = desk(FakeBotdot { 200 to "{}" })
         runCurrent()
-        desk.restoreCard("k1", "Open quotes")
+        desk.restoreCard("p1", "k1", "Open quotes")
         runCurrent()
         assertEquals("k1", desk.state.value.asking)
         assertEquals("Open quotes", desk.state.value.refused)
@@ -393,6 +393,59 @@ class ProjectDeskTest {
         runCurrent()
         assertNull(desk.state.value.asking, "another project: its ask is closed")
         assertNull(desk.state.value.refused)
+    }
+
+    @Test fun anAskKeptForAnotherProjectStaysClosed() = runTest {
+        val store = Store(backgroundScope, MutableStateFlow(null))
+        store.version.set(VersionInfo(features = all))
+        store.bots.set(emptyList()); store.groups.set(emptyList()); store.chief.set(ChiefOverview()); store.needs.set(Needs())
+        val desk = ProjectDesk(store, FakeBotdot { 200 to "{}" }.api, backgroundScope)
+        desk.restoreCard("p9", ProjectCards.NEW, "Open quotes")
+        store.company.set(CompanyHeld(company(kitchen)))
+        runCurrent()
+        assertNull(desk.state.value.asking, "kept in another project (or account): not opened in this one")
+        val (_, same) = desk(FakeBotdot { 200 to "{}" })
+        same.restoreCard("p1", ProjectCards.NEW, null)
+        runCurrent()
+        assertEquals(ProjectCards.NEW, same.state.value.asking)
+    }
+
+    @Test fun aSizePickedAgainIsNotTakenForTheFirstPickOfIt() = runTest {
+        val gates = mutableListOf<CompletableDeferred<Unit>>()
+        val lock = Mutex()
+        suspend fun sent() = lock.withLock { gates.toList() }
+        val fake = FakeBotdot { a ->
+            if (a.method == "PUT") { val g = CompletableDeferred<Unit>(); lock.withLock { gates += g }; g.await(); 200 to kitchen } else 200 to "{}"
+        }
+        val (_, desk) = desk(fake, features = all + ProjectCards.TEXT_SIZE)
+        runCurrent()
+        fun size() = desk.state.value.textSize(desk.state.value.project!!.cards.single())
+        val first = async(Dispatchers.Default) { desk.sizeCard("k1", 1.25) }
+        until("first sent") { sent().size == 1 }
+        val second = async(Dispatchers.Default) { desk.sizeCard("k1", 1.5) }
+        until("second sent") { sent().size == 2 }
+        val third = async(Dispatchers.Default) { desk.sizeCard("k1", 1.25) }
+        until("third sent") { sent().size == 3 }
+        sent()[0].complete(Unit)
+        first.await()
+        runCurrent()
+        assertEquals(1.25, size(), "the third pick is still on its way: drawn as picked")
+        sent().forEach { it.complete(Unit) }
+        second.await(); third.await()
+    }
+
+    @Test fun xOnACardsQuestionsTakesItOffTheRowBeforeBotdotAnswers() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val asking = kitchen.replace(""""state":"ready"}""", """"state":"asking","questions":[{"q":"Which period?"}]}""")
+        val fake = FakeBotdot { a -> if (a.method != "GET") { gate.await(); 200 to kitchen.replace(""","cards":[{"id":"k1","ask":"Quotes","state":"ready"}]""", "") } else 200 to "{}" }
+        val (_, desk) = desk(fake, c = asking)
+        runCurrent()
+        assertTrue(desk.state.value.cards!!.first() is ProjectCards.Slot.Questions)
+        val closing = async(Dispatchers.Default) { desk.closeQuestions("k1") }
+        until("off the row") { desk.state.value.cards == listOf(ProjectCards.Slot.New) }
+        gate.complete(Unit)
+        closing.await()
+        assertTrue(fake.asked().any { it.method != "GET" && it.path.contains("/cards/k1") })
     }
 
     @Test fun theMenusTextSizeRowIsOnlyOnABotdotThatHasIt() = runTest {

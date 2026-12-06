@@ -94,14 +94,12 @@ import kotlinx.coroutines.launch
  */
 /**
  * What the cards share while drawn (#776): the project's shared [ProjectDesk] (ADR 242), which holds the open ask, the
- * refused words, the fresh cards and the cards on their way off, and [s], what it says now. Each tap is sent from the
+ * refused words, the fresh cards and the cards on their way off, and [state], what it says now. Each tap is sent from the
  * screen's [scope]; a card's Add login opens the project's settings ([onLogin]).
  */
-internal class CardsState(val desk: ProjectDesk, val s: ProjectState, private val scope: CoroutineScope, val onLogin: () -> Unit) {
-    fun slots(): List<ProjectCards.Slot> = s.cards.orEmpty()
+internal class CardsState(val desk: ProjectDesk, val state: ProjectState, private val scope: CoroutineScope, val onLogin: () -> Unit) {
+    fun slots(): List<ProjectCards.Slot> = state.cards.orEmpty()
     fun send(block: suspend (ProjectDesk) -> Unit) { scope.launch { block(desk) } }
-    /** The board's tile of [slot] (#784): its card's, or New card's ([ProjectCards.tileOf]). */
-    fun tileOf(slot: ProjectCards.Slot): String = ProjectCards.tileOf(slot)
 }
 
 /** The cards as the project's desk has them; null while there is no desk (no botdot to reach). */
@@ -120,23 +118,23 @@ internal fun CardSlot(st: CardsState, s: ProjectCards.Slot, m: Modifier, canvas:
     when (s) {
         is ProjectCards.Slot.New -> NewCardTile(m, fill = canvas) { st.desk.openCard(ProjectCards.NEW) }
         // Refused, the desk opens the field again with the words ([ProjectState.refused]).
-        is ProjectCards.Slot.Ask -> AskCard(m, s.card, st.s.refused ?: s.card?.name.orEmpty(), onClose = { st.desk.closeCard() }) { text -> st.send { it.ask(text) } }
+        is ProjectCards.Slot.Ask -> AskCard(m, s.card, st.state.refused ?: s.card?.name.orEmpty(), onClose = { st.desk.closeCard() }) { text -> st.send { it.ask(text) } }
         is ProjectCards.Slot.Questions -> QuestionsCard(m, s.card,
             onAnswer = { text, done -> st.send { done(it.answer(s.card.id, text)) } },
             onClose = { st.send { it.closeQuestions(s.card.id) } })
-        is ProjectCards.Slot.Card -> BoardCard(m, s.card, fresh = s.card.id in st.s.fresh, size = st.s.textSize(s.card), canvas = canvas,
+        is ProjectCards.Slot.Card -> BoardCard(m, s.card, fresh = s.card.id in st.state.fresh, size = st.state.textSize(s.card), canvas = canvas,
             onRefresh = { st.send { it.refreshCard(s.card.id) } },
             onChange = { st.desk.openCard(s.card.id) },
             onRemove = { st.send { it.removeCard(s.card.id) } },
-            onSize = if (st.s.sizes) ({ to -> st.send { it.sizeCard(s.card.id, to) } }) else null,
-            onLogin = if (st.s.addsLogin(s.card)) st.onLogin else null)
+            onSize = if (st.state.sizes) ({ to -> st.send { it.sizeCard(s.card.id, to) } }) else null,
+            onLogin = if (st.state.addsLogin(s.card)) st.onLogin else null)
     }
 }
 
 /** The board's pieces not on it yet (#780), as picks under the ask of a new card. */
 @Composable
 internal fun CardPicks(st: CardsState) {
-    if (st.s.asking == ProjectCards.NEW && st.s.pieces.isNotEmpty()) PiecePicks(st.s.pieces) { k -> st.send { it.putPiece(k) } }
+    if (st.state.asking == ProjectCards.NEW && st.state.pieces.isNotEmpty()) PiecePicks(st.state.pieces) { k -> st.send { it.putPiece(k) } }
 }
 
 @Composable

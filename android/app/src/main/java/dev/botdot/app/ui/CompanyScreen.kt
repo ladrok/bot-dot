@@ -97,6 +97,9 @@ import dev.botdot.app.data.ProjectDesk
 import dev.botdot.app.data.SourceDraft
 import dev.botdot.app.data.tr
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 
@@ -243,14 +246,20 @@ internal fun CompanyScreen(app: BotDotApp, wide: Boolean, ways: CompanyWays = Co
     LaunchedEffect(ui.sources.toList()) { savedSources = dev.botdot.app.data.Api.JSON.encodeToString(kotlinx.serialization.builtins.ListSerializer(SourceDraft.serializer()), ui.sources.toList()) }
     ui.spaces = spaces
     ui.railed = railed
-    // The shared ProjectDesk (ADR 242), as CalendarDesk is held; a card's open ask and its refused words outlive a rotation.
+    // The shared ProjectDesk (ADR 242), one per botdot reached, on a scope of its own that ends with it; a card's open
+    // ask and its refused words outlive a rotation, in the project they were open in.
     val api by app.api.collectAsState()
+    var keptFor by rememberSaveable { mutableStateOf<String?>(null) }
     var keptAsk by rememberSaveable { mutableStateOf<String?>(null) }
     var keptRefused by rememberSaveable { mutableStateOf<String?>(null) }
-    val desk = remember(api) { api?.let { ProjectDesk(app.store, it, scope).also { d -> d.restoreCard(keptAsk, keptRefused) } } }
-    DisposableEffect(desk) { onDispose { desk?.close() } }
+    val ownDesk = remember(api) { api?.let { a ->
+        val own = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
+        own to ProjectDesk(app.store, a, own).also { d -> d.restoreCard(keptFor, keptAsk, keptRefused) }
+    } }
+    DisposableEffect(ownDesk) { onDispose { ownDesk?.second?.close(); ownDesk?.first?.cancel() } }
+    val desk = ownDesk?.second
     ui.desk = desk
-    if (desk != null) DeskKeeper(ui, desk) { ask, refused -> keptAsk = ask; keptRefused = refused }
+    if (desk != null) DeskKeeper(ui, desk) { project, ask, refused -> keptFor = project; keptAsk = ask; keptRefused = refused }
     if (ui.spaceSheet && spaces?.shown == true) SpaceSheet(spaces) { ui.spaceSheet = false }
     val held by app.store.company.value.collectAsState()
     val error by app.store.company.error.collectAsState()
@@ -329,11 +338,11 @@ internal fun CompanyScreen(app: BotDotApp, wide: Boolean, ways: CompanyWays = Co
 
 /** What the project's desk says once: a refused tap in a Toast; and the ask open on a card, kept for [keep] over a rotation. */
 @Composable
-private fun DeskKeeper(ui: CompanyUi, desk: ProjectDesk, keep: (String?, String?) -> Unit) {
+private fun DeskKeeper(ui: CompanyUi, desk: ProjectDesk, keep: (String?, String?, String?) -> Unit) {
     val s by desk.state.collectAsState()
     LaunchedEffect(s.noticeCount) { if (s.noticeCount > 0) ui.tell(s.notice) }
     // The desk's first state comes before its project is read: what was kept stays until there is one.
-    LaunchedEffect(s.asking, s.refused, s.project != null) { if (s.project != null) keep(s.asking, s.refused) }
+    LaunchedEffect(s.asking, s.refused, s.project?.id) { s.project?.let { keep(it.id, s.asking, s.refused) } }
 }
 
 /** About, Team, Start as a bar of three: what is done, where the setup is; About and Team open their step while setting up. */

@@ -628,5 +628,14 @@
   "The build took too long.": "制作卡片用时过长。",
   "{name} asked for this after reading outside content. Build it?": "{name} 在读取外部内容后提出了这个请求。要制作吗？",
   "Build it": "制作",
-  "Build the card with its one answer, or Close to drop it.": "用它唯一的答案制作卡片，或关闭以放弃。"
+  "Build the card with its one answer, or Close to drop it.": "用它唯一的答案制作卡片，或关闭以放弃。",
+  "Took too long; trying again soon": "用时过长，稍后会再试",
+  "Claude gave no answer; trying again soon": "Claude 没有回答，稍后会再试",
+  "Claude isn't signed in": "Claude 未登录",
+  "Couldn't reach Claude; trying again soon": "无法连接 Claude，稍后会再试",
+  "Claude was busy; trying again soon": "Claude 当时繁忙，稍后会再试",
+  "Claude's usage limit was reached": "已达到 Claude 的使用上限",
+  "Took more steps than allowed": "所需步骤超出了允许的数量",
+  "Stopped": "已停止",
+  "The build did not finish": "制作未完成"
 }

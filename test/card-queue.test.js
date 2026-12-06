@@ -232,7 +232,8 @@ test('a card still building is not queued again by a refresh or the sweep', asyn
   calls[0].resolve(shown('Busy'));
   await waitFor(() => card(id).state === 'ready', 'built');
   await new Promise((r) => setTimeout(r, 100));
-  assert.equal(calls.length, 1, 'one build');
+  // Counted by its ask: a card an earlier test left failed for a reason that passes (the deadline's) is tried again by this sweep (#1880).
+  assert.equal(calls.filter((c) => c.ask === 'Busy').length, 1, 'one build');
 });
 
 test('after a restart a card left building, a card answered and a starter card are built; one still asking is not', async () => {

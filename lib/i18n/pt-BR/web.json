@@ -2002,5 +2002,8 @@
   "No runs today yet.": "Nenhuma execução hoje ainda",
   "Appearance": "Aparência",
   "Light": "Claro",
-  "Dark": "Escuro"
+  "Dark": "Escuro",
+  "Starts next": "Começa em seguida",
+  "Waiting its turn · {n} ahead": "Aguardando a vez · {n} na frente",
+  "Thinking of questions…": "Pensando nas perguntas…"
 }

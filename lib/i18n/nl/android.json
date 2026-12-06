@@ -664,5 +664,8 @@
   },
   "Appearance": "Weergave",
   "Light": "Licht",
-  "Dark": "Donker"
+  "Dark": "Donker",
+  "Starts next": "Begint als volgende",
+  "Waiting its turn · {n} ahead": "Wacht op de beurt · {n} ervoor",
+  "Thinking of questions…": "Bedenkt vragen…"
 }

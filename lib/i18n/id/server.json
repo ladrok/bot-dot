@@ -628,5 +628,14 @@
   "The build took too long.": "Pembuatan kartu memakan waktu terlalu lama.",
   "{name} asked for this after reading outside content. Build it?": "{name} memintanya setelah membaca konten dari luar. Buat kartunya?",
   "Build it": "Buat",
-  "Build the card with its one answer, or Close to drop it.": "Buat kartu dengan satu jawabannya, atau tutup untuk membuangnya."
+  "Build the card with its one answer, or Close to drop it.": "Buat kartu dengan satu jawabannya, atau tutup untuk membuangnya.",
+  "Took too long; trying again soon": "Terlalu lama; akan dicoba lagi sebentar lagi",
+  "Claude gave no answer; trying again soon": "Claude tidak menjawab; akan dicoba lagi sebentar lagi",
+  "Claude isn't signed in": "Claude belum masuk",
+  "Couldn't reach Claude; trying again soon": "Claude tidak bisa dijangkau; akan dicoba lagi sebentar lagi",
+  "Claude was busy; trying again soon": "Claude sedang sibuk; akan dicoba lagi sebentar lagi",
+  "Claude's usage limit was reached": "Batas penggunaan Claude tercapai",
+  "Took more steps than allowed": "Membutuhkan lebih banyak langkah dari yang diizinkan",
+  "Stopped": "Dihentikan",
+  "The build did not finish": "Pembuatan tidak selesai"
 }

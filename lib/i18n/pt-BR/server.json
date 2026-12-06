@@ -632,5 +632,14 @@
   "The build took too long.": "A criação do cartão demorou demais.",
   "{name} asked for this after reading outside content. Build it?": "{name} pediu isto depois de ler conteúdo externo. Criar o cartão?",
   "Build it": "Criar",
-  "Build the card with its one answer, or Close to drop it.": "Crie o cartão com a única resposta dele, ou feche para descartá-lo."
+  "Build the card with its one answer, or Close to drop it.": "Crie o cartão com a única resposta dele, ou feche para descartá-lo.",
+  "Took too long; trying again soon": "Demorou demais; nova tentativa em breve",
+  "Claude gave no answer; trying again soon": "O Claude não respondeu; nova tentativa em breve",
+  "Claude isn't signed in": "O Claude não está conectado",
+  "Couldn't reach Claude; trying again soon": "Não foi possível acessar o Claude; nova tentativa em breve",
+  "Claude was busy; trying again soon": "O Claude estava ocupado; nova tentativa em breve",
+  "Claude's usage limit was reached": "O limite de uso do Claude foi atingido",
+  "Took more steps than allowed": "Precisou de mais etapas do que o permitido",
+  "Stopped": "Parado",
+  "The build did not finish": "A criação não terminou"
 }

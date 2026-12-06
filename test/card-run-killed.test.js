@@ -86,3 +86,21 @@ test("a card that reads the web gets web pages and neither the folder nor the lo
   assert.deepEqual(flag(lastRun().args, '--tools'), ['WebSearch'], 'the questions call chose the project');
   fs.rmSync(path.join(out, 'result.txt'), { force: true });
 });
+
+test('a card run that stopAll ended says who ended it; one that timed out does not (#1880)', async () => {
+  fs.writeFileSync(path.join(out, 'hold'), '');
+  fs.rmSync(path.join(out, 'ignore-term'), { force: true });
+  const owner = build('A card the owner stops');
+  owner.catch(() => {});
+  await sleep(300);
+  chief.stopAll('owner');
+  await assert.rejects(owner, (e) => e.stopped === 'owner' && /a card failed/.test(e.message));
+  const signout = build('A card Claude signing out stops');
+  signout.catch(() => {});
+  await sleep(300);
+  chief.stopAll('signout', 'claude');
+  await assert.rejects(signout, (e) => e.stopped === 'signout');
+  const slow = build('A card that takes too long');
+  await assert.rejects(slow, (e) => e.stopped === undefined && /a card failed/.test(e.message));
+  fs.rmSync(path.join(out, 'hold'), { force: true });
+});

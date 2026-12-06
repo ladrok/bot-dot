@@ -1892,5 +1892,8 @@
   "No runs today yet.": "今天还没有运行记录",
   "Appearance": "外观",
   "Light": "浅色",
-  "Dark": "深色"
+  "Dark": "深色",
+  "Starts next": "下一个开始",
+  "Waiting its turn · {n} ahead": "排队等候 · 前面还有 {n} 个",
+  "Thinking of questions…": "正在想问题…"
 }

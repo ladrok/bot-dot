@@ -670,5 +670,14 @@
   "The build took too long.": "Kartın oluşturulması çok uzun sürdü.",
   "{name} asked for this after reading outside content. Build it?": "{name} bunu dışarıdan içerik okuduktan sonra istedi. Kart oluşturulsun mu?",
   "Build it": "Oluştur",
-  "Build the card with its one answer, or Close to drop it.": "Kartı tek cevabıyla oluştur ya da vazgeçmek için kapat."
+  "Build the card with its one answer, or Close to drop it.": "Kartı tek cevabıyla oluştur ya da vazgeçmek için kapat.",
+  "Took too long; trying again soon": "Çok uzun sürdü; kısa süre sonra yeniden denenecek",
+  "Claude gave no answer; trying again soon": "Claude yanıt vermedi; kısa süre sonra yeniden denenecek",
+  "Claude isn't signed in": "Claude'da oturum açılmamış",
+  "Couldn't reach Claude; trying again soon": "Claude'a ulaşılamadı; kısa süre sonra yeniden denenecek",
+  "Claude was busy; trying again soon": "Claude meşguldü; kısa süre sonra yeniden denenecek",
+  "Claude's usage limit was reached": "Claude'un kullanım sınırına ulaşıldı",
+  "Took more steps than allowed": "İzin verilenden fazla adım gerekti",
+  "Stopped": "Durduruldu",
+  "The build did not finish": "Oluşturma tamamlanmadı"
 }

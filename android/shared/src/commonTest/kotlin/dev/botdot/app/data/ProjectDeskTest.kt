@@ -559,6 +559,32 @@ class ProjectDeskTest {
         assertEquals("Too big", desk.state.value.notice)
     }
 
+    // The screen keeps a dragged tile's places until the board it was drawn from changes; a refused save changes nothing it
+    // can see, so it counts the refusal and the screen starts from the board botdot has (web: public/board-canvas-view.js save).
+    @Test fun aRefusedArrangeIsCountedSoTheScreenGoesBackToBotdotsBoard() = runTest {
+        var refuse = false
+        val fake = FakeBotdot { a ->
+            when {
+                a.method == "PUT" && a.path.endsWith("/company/layout") -> if (refuse) 400 to """{"error":"Too big"}""" else 200 to kitchen
+                a.path == "/version" -> 200 to """{"features":[${(all + BoardCanvas.FEATURE).joinToString(",") { "\"$it\"" }}]}"""
+                else -> 200 to kitchen
+            }
+        }
+        val (_, desk) = desk(fake, all + BoardCanvas.FEATURE, reads = true)
+        runCurrent()
+        val layout = mapOf("card:k1" to BoardCanvas.R(0, 0, 392, 220), "days" to BoardCanvas.R(0, 236, 1200, 140))
+        assertEquals(0, desk.state.value.arrangeRefused)
+        assertTrue(desk.arrange(layout))
+        assertEquals(0, desk.state.value.arrangeRefused, "a saved board is not a refusal")
+        refuse = true
+        assertFalse(desk.arrange(layout))
+        runCurrent()
+        assertEquals(1, desk.state.value.arrangeRefused)
+        assertFalse(desk.arrange(layout))
+        runCurrent()
+        assertEquals(2, desk.state.value.arrangeRefused, "each refusal counts, so the same drag refused twice resets twice")
+    }
+
     @Test fun twoCheckinTapsAtOnceAnswerOnce() = twoTapsAtOnce("/company/checkins", """{"company":$kitchen,"paused":0}""") { it.answerCheckin(30, "keep").went }
 
     @Test fun twoChiefChatTapsAtOnceMakeOneChat() = twoTapsAtOnce("/company/chief-chat", """{"chatId":"c1"}""") { it.chiefChat().isNotEmpty() }

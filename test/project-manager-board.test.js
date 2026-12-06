@@ -7,7 +7,7 @@ const path = require('path');
 const assert = require('node:assert/strict');
 const { startServer, makeBot, waitFor } = require('./helpers');
 const { shortName } = require('../public/mentions.js');
-const { boardNote, tilesOf } = require('../lib/project-board-note');
+const { boardNote, tilesOf, tileOf, POINTABLE } = require('../lib/project-board-note');
 
 let srv, lead, pmChat;
 before(async () => {
@@ -86,6 +86,37 @@ test("only the tiles on the board are told, and a project made before the board'
   assert.match(note, /Needs you tile: [^\n]*No question waits\./, 'never hidden');
   const all = boardNote({ objectives: [], events: [], todos: [] }, { snapshot: { work: [], blockers: [], replies: [] }, cards: [] });
   assert.match(all, /Tiles on it: 90 days, Goals, Teams, To-do, Needs you, Current work, Blockers, Latest replies\./);
+});
+
+// The monthly review of an ongoing project (ADR 143) is the `days` tile on the board the owner sees, as the web (company-home.js)
+// and the phones (BoardCanvas.tiles) draw it; the Project Manager is told it is there (#1884). Not pointable, as for 90 days.
+const ongoingAt = (daysAgo, checkins = [], extra = {}) => ({ phase: 'running', startedAt: new Date(Date.parse('2026-12-06T10:00:00Z') - daysAgo * 86_400_000).toISOString(), setup: { shape: 'ops' }, board: ['work', 'days'], checkins, objectives: [], events: [], todos: [], ...extra });
+const NOW = '2026-12-06T10:00:00.000Z';
+const snap = { work: [], blockers: [], replies: [] };
+
+test('an ongoing project with a monthly review due has a Monthly review tile, and the Project Manager is told what it waits for', () => {
+  const c = ongoingAt(30); // day 31
+  assert.deepEqual(tilesOf(c, NOW), ['work', 'days']);
+  const note = boardNote(c, { snapshot: snap, cards: [], now: NOW });
+  assert.match(note, /Tiles on it: Needs you \(only while something waits\), Current work, Monthly review \(day 30\)\./);
+  assert.match(note, /Monthly review tile: the review for day 30 waits for the owner's Keep going, Change direction or Stop\./);
+  assert.doesNotMatch(note, /90 days/);
+});
+
+test('no Monthly review tile before the first review, once it is answered, or while the project is not running', () => {
+  for (const c of [ongoingAt(10), ongoingAt(30, [{ day: 30, decision: 'keep' }]), ongoingAt(30, [], { phase: 'setup' })]) {
+    assert.deepEqual(tilesOf(c, NOW), ['work']);
+    assert.doesNotMatch(boardNote(c, { snapshot: snap, cards: [], now: NOW }), /Monthly review/);
+  }
+  assert.match(boardNote(ongoingAt(65), { snapshot: snap, cards: [], now: NOW }), /Monthly review \(day 60\)/, 'the latest review that waits');
+});
+
+test('a 90-day project keeps its "90 days" tile, and the review tile is not one to point at', () => {
+  const c = { phase: 'running', board: ['days', 'work'], checkins: [], objectives: [], events: [], todos: [] };
+  assert.deepEqual(tilesOf(c, NOW), ['days', 'work']);
+  assert.match(boardNote(c, { snapshot: snap, cards: [], now: NOW }), /Tiles on it: Needs you \(only while something waits\), 90 days, Current work\./);
+  assert.equal(tileOf(ongoingAt(30), 'days'), null);
+  assert.ok(!POINTABLE.includes('days'));
 });
 
 test('a running project tells its calendar and files; a question waits in Needs you, owner to-dos are the owner\'s, and a goal with a number shows it', () => {

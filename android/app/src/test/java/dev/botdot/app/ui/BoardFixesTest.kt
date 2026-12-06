@@ -72,14 +72,14 @@ class BoardFixesTest {
     }
 
     /** A canvas of one To-do tile, holding a field and a button's worth of plain body; each long press then drag, answered with the layouts saved. */
-    private fun board(): MutableList<Map<String, BoardCanvas.R>> {
+    private fun board(refused: androidx.compose.runtime.MutableState<Int> = mutableStateOf(0)): MutableList<Map<String, BoardCanvas.R>> {
         val saves = mutableListOf<Map<String, BoardCanvas.R>>()
         rule.setContent {
             var text by remember { mutableStateOf("") }
             BoardCanvasView(listOf(Tile("todo") { m, _ -> Column(m) {
                 Field(text, { text = it }, modifier = Modifier.fillMaxWidth().testTag("field"))
                 Box(Modifier.fillMaxWidth().height(80.dp).testTag("body"))
-            } }), mapOf("todo" to BoardCanvas.R(0, 0, 600, 400))) { saves += it }
+            } }), mapOf("todo" to BoardCanvas.R(0, 0, 600, 400)), refused.value) { saves += it }
         }
         return saves
     }
@@ -103,5 +103,21 @@ class BoardFixesTest {
         longPressAndDrag("field")
         rule.waitForIdle()
         assertTrue("nothing moved, nothing saved: " + saves, saves.isEmpty())
+    }
+
+    // The canvas remembers the places of a dragged tile until the board it was drawn from changes, and a refused save changes
+    // nothing it can see: the desk counts the refusal (ProjectState.arrangeRefused) and the tile goes back (#1884).
+    @Test fun aRefusedSaveBringsTheTileBackToTheSavedBoard() {
+        val refused = mutableStateOf(0)
+        val saves = board(refused)
+        val at = { rule.onNodeWithTag("body").fetchSemanticsNode().positionInRoot.y }
+        val before = at()
+        longPressAndDrag("body")
+        rule.waitForIdle()
+        assertEquals(1, saves.size)
+        assertTrue("the tile moved down: $before to ${at()}", at() > before)
+        refused.value = 1
+        rule.waitForIdle()
+        assertEquals("the refused arrangement is not left on screen", before, at(), 0.5f)
     }
 }

@@ -159,6 +159,22 @@ test('a card that is removed leaves its tile out of the layout, and out of the l
   assert.equal(world.cards.get(pid, gone), null);
 });
 
+test('a whole layout keeps the tile of a card another app drew, and takes no tile of a card that is gone (#1884)', async () => {
+  const pid = projectOf();
+  const gone = newCard(pid, 'Gone');
+  const stays = newCard(pid, 'Stays');
+  const other = newCard(pid, 'Other app');
+  const one = world.projects.of(pid);
+  one.setLayout({ tile: `card:${other}`, x: 0, y: 1500, w: 392, h: 220 });
+  world.board.remove(pid, gone);
+  // An app that was drawn before the card went still sends it, and does not send the card the other app has.
+  one.setLayout({ layout: { 'new-card': [0, 0, 392, 64], [`card:${stays}`]: [420, 0, 392, 220], [`card:${gone}`]: [840, 0, 392, 220] } });
+  const l = world.projects.of(pid).read().layout;
+  assert.equal(`card:${gone}` in l, false, 'no rectangle of a removed card, whoever sent it');
+  assert.deepEqual(l[`card:${other}`], [0, 1500, 392, 220], 'the card the sender did not draw keeps its place');
+  assert.deepEqual(l[`card:${stays}`], [420, 0, 392, 220]);
+});
+
 test('a removed card that was being built ends its run, and the next card is built', async () => {
   const pid = projectOf();
   const a = newCard(pid, 'A');

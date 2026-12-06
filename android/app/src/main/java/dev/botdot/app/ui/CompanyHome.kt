@@ -164,6 +164,8 @@ private fun CompanyHomeBody(ui: CompanyUi, c: Company, ways: CompanyWays, overvi
     val filesAt = ways.onFolderAt.takeIf { dev.botdot.app.data.ProjectFiles.FEATURE in features && on(dev.botdot.app.data.ProjectFiles.PIECE) && c.phase == "running" && c.folder != null }
     val canvas = BoardCanvas.FEATURE in features
     val saved = remember(c.layout) { BoardCanvas.of(c.layout) }
+    // A save botdot refused counts here: the canvas then starts again from the saved board, not from the dragged places (#1884).
+    val arrangeRefused = ui.desk?.state?.collectAsState()?.value?.arrangeRefused ?: 0
     // A long press on the flow puts the tiles on the canvas (#821): from then on a long press and a drag moves one.
     var started by rememberSaveable(c.id) { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
@@ -259,7 +261,7 @@ private fun CompanyHomeBody(ui: CompanyUi, c: Company, ways: CompanyWays, overvi
                 }
             }
             // A moved or resized tile saves the whole board through the shared desk, which reads the project again if refused.
-            BoardCanvasView(tiles, saved) { l -> ui.desk?.let { d -> ui.scope.launch { d.arrange(l) } } }
+            BoardCanvasView(tiles, saved, arrangeRefused) { l -> ui.desk?.let { d -> ui.scope.launch { d.arrange(l) } } }
         } else {
         // The flow of a project never arranged; with the canvas, a long press here starts it.
         // On a width the canvas would be drawn too small at (ADR 147, ADR 273) the board is read as a column: the tiles are arranged on a wider screen.

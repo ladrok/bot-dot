@@ -108,6 +108,39 @@ test('the record keeps the 500 newest and survives a missing or broken file', ()
   assert.deepEqual(s.list(), []);
 });
 
+test('the cap drops yeses, typed answers and lapsed nos first: a no inside its 90 days is never pushed out', () => {
+  const { s, t } = store();
+  s.record({ key: 'old-no', text: 'Old no?', by: CHIEF, source: 'look', answer: 'no' }); // the oldest entry of all
+  for (let i = 0; i < 520; i++) s.record({ key: `y${i}`, text: `Q${i}?`, by: CHIEF, source: 'chat', answer: i % 2 ? 'yes' : 'typed', said: 'x' });
+  assert.equal(s.list().length, 500);
+  assert.ok(s.holds('old-no'), 'the no outlives 520 yeses and typed answers');
+  assert.equal(s.list().filter((o) => o.answer === 'no').length, 1);
+  assert.equal(s.list().at(-1).text, 'Q519?', 'the newest of the others stay');
+  // A no that has lapsed is cut like a yes: the next 90 days start with the lapsed one going first.
+  t.v = at(100);
+  s.record({ key: 'new-no', text: 'New no?', by: CHIEF, source: 'look', answer: 'no' });
+  assert.equal(s.list().length, 500);
+  assert.ok(!s.list().some((o) => o.keys.includes('old-no')), 'a lapsed no goes before any yes');
+  assert.ok(s.holds('new-no'));
+});
+
+test('nos alone over the cap lose the oldest no, never the newest', () => {
+  const { s } = store();
+  for (let i = 0; i < 505; i++) s.record({ key: `n${i}`, text: `N${i}?`, by: CHIEF, source: 'tile', answer: 'no' });
+  assert.equal(s.list().length, 500);
+  assert.ok(s.holds('n504') && !s.holds('n0'));
+});
+
+test('a carried entry or an answer with a day in any form is kept as an ISO time, and an entry that is not whole is ignored', () => {
+  const { s, dir } = store();
+  s.carry('board', [{ key: 'k1', text: 'A?', by: COOK, source: 'tile', answer: 'no', at: '2026-12-01' }]);
+  assert.equal(s.list()[0].at, '2026-12-01T00:00:00.000Z');
+  fs.writeFileSync(path.join(dir, 'offers.json'), JSON.stringify({ offers: [null, 5, { answer: 'no' }, { keys: ['x'], answer: 'no', at: T0.toISOString() }, { keys: ['k'], by: { id: 'chief', name: 'C' }, at: T0.toISOString(), answer: 'no', text: 'Whole?' }] }));
+  assert.deepEqual(s.list().map((o) => o.text), ['Whole?']);
+  assert.ok(s.holds('k') && !s.holds('x'));
+  assert.doesNotThrow(() => s.note({ forBot: 'b1' }));
+});
+
 test('what is left out is handed to no prompt, and a deleted bot is forgotten with its offers', () => {
   const dir = scratch();
   const gone = new Set(['run-2']);

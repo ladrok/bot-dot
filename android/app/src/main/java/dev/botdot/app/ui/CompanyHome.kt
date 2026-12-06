@@ -388,18 +388,16 @@ private fun DaysLine(c: Company, day: Int) {
 @Composable
 private fun CheckinCard(ui: CompanyUi, k: CheckinDue, ways: CompanyWays, project: String, ongoing: Boolean = false) {
     val p = LocalPaper.current
-    var busy by remember(k.day) { mutableStateOf(false) }
+    // The answer goes through the shared desk, one at a time ([dev.botdot.app.data.ProjectState.answeringCheckin]); a refusal is said there.
+    val desk = ui.desk ?: return
+    val s by desk.state.collectAsState()
+    val busy = s.answeringCheckin
     fun answer(decision: String) {
         if (busy) return
-        busy = true
         ui.scope.launch {
-            val a = ui.api ?: run { ui.tell(tr("Can't reach botdot.")); busy = false; return@launch }
-            runCatching { a.answerCheckin(k.day, decision) }.onSuccess { d ->
-                ui.took(d.company)
-                if (decision == "stop") ui.tell(trn(d.paused, "Switched off {n} job of the project's bots.", "Switched off {n} jobs of the project's bots."))
-                if (decision == "change") ways.onChiefSay((if (ongoing) tr("Monthly review of {project}: I want to change direction.", "project" to project) else tr("Day {n} check-in of {project}: I want to change direction.", "n" to k.day, "project" to project)) + " ")
-            }.onFailure { ui.tell(it.message) }
-            busy = false
+            val paused = desk.answerCheckin(k.day, decision) ?: return@launch
+            if (decision == "stop") ui.tell(trn(paused, "Switched off {n} job of the project's bots.", "Switched off {n} jobs of the project's bots."))
+            if (decision == "change") ways.onChiefSay((if (ongoing) tr("Monthly review of {project}: I want to change direction.", "project" to project) else tr("Day {n} check-in of {project}: I want to change direction.", "n" to k.day, "project" to project)) + " ")
         }
     }
     Column(Modifier.fillMaxWidth().raised(Radius.card, p.warnSoft).padding(Space.s16),
@@ -462,12 +460,13 @@ internal fun PlanCard(ui: CompanyUi, c: Company) {
             if (changing) AskField(typed, { typed = it.take(1000) }, label = tr("Change"), button = tr("Send"), busy = busy, focus = true) {
                 val text = typed.trim()
                 if (text.isEmpty()) return@AskField
+                val desk = ui.desk ?: return@AskField ui.tell(tr("Can't reach botdot."))
                 busy = true
-                ui.call({ it.changePlan(text) }) { ok -> busy = false; if (ok) { typed = ""; changing = false } }
+                ui.scope.launch { try { if (desk.changePlan(text)) { typed = ""; changing = false } } finally { busy = false } }
             } else Row(verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.weight(1f))
                 WordsButton(tr("Change")) { changing = true }
-                GoButton(tr("Approve"), busy = busy) { busy = true; ui.call({ it.approvePlan() }) { busy = false } }
+                GoButton(tr("Approve"), busy = busy) { val desk = ui.desk ?: return@GoButton ui.tell(tr("Can't reach botdot.")); busy = true; ui.scope.launch { try { desk.approvePlan() } finally { busy = false } } }
             }
         }
     }

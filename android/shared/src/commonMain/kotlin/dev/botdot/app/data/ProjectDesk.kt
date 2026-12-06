@@ -166,6 +166,9 @@ class ProjectState(
     val todo: ProjectTodo.Panel? = null,
     /** An item of the To-do on its way in: Add waits. */
     val adding: Boolean = false,
+    /** The check-in that waits for the owner's answer (a 90-day project's, or an ongoing one's monthly review), and an answer on its way. */
+    val checkin: CheckinDue? = null,
+    val answeringCheckin: Boolean = false,
     /** The board as the owner arranged it on the canvas (#784): each tile where it stands; null: the usual flow. */
     val canvas: Map<String, BoardCanvas.R>? = null,
     val tidying: Boolean,
@@ -246,6 +249,8 @@ class ProjectDesk(private val store: Store, private val api: Api, private val sc
         val restoredFor: String? = null,
         /** The To-do's filter (ProjectTodo.FILTERS), and an item on its way in. */
         val todoFilter: String = "all", val adding: Boolean = false,
+        /** A check-in's answer on its way: a second tap meanwhile sends nothing. */
+        val answeringCheckin: Boolean = false,
         /** The board's overview tiles' snapshot (overview-board), read while the page is followed. */
         val recorded: OverviewState = OverviewState(),
     )
@@ -359,6 +364,8 @@ class ProjectDesk(private val store: Store, private val api: Api, private val sc
             teamCandidates = if (c != null && on("teams")) ManyProjects.teamCandidates(c, bots) else emptyList(),
             todo = if (c != null && on("todo")) ProjectTodo.panel(c, bots, x.todoFilter, features) else null,
             adding = x.adding,
+            checkin = c?.checkin,
+            answeringCheckin = x.answeringCheckin,
             canvas = c?.let { BoardCanvas.arranged(f, it.layout, BoardCanvas.tiles(f, it, false, board, cards, filesTile)) },
             logins = c != null && ProjectLogins.FEATURE in f,
             sizes = c != null && ProjectCards.TEXT_SIZE in f,
@@ -526,6 +533,21 @@ class ProjectDesk(private val store: Store, private val api: Api, private val sc
 
     @Throws(Exception::class)
     suspend fun changePlan(text: String): Boolean = text.trim().takeIf { it.isNotEmpty() }?.let { t -> call { it.changePlan(t) } } ?: false
+
+    /**
+     * The check-in's answer for [day]: [decision] "keep", "change" or "stop". How many of the project's bots' jobs a Stop
+     * switched off (0 for the others), or null when it didn't go: refused (said, and the project read again) or a tap
+     * before it still on its way.
+     */
+    @Throws(Exception::class)
+    suspend fun answerCheckin(day: Int, decision: String): Int? {
+        if (!claim({ it.answeringCheckin }) { it.copy(answeringCheckin = true) }) return null
+        var paused: Int? = null
+        try { call { a -> a.answerCheckin(day, decision).also { paused = it.paused }.company } } finally {
+            local.update { it.copy(answeringCheckin = false) }
+        }
+        return paused
+    }
 
     /** Add a decision: [typed] split into the decision and its reason ([ProjectDecisions.split]); nothing typed, nothing sent. */
     @Throws(Exception::class)

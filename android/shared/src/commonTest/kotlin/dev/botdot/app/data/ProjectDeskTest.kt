@@ -559,6 +559,29 @@ class ProjectDeskTest {
         assertEquals("Too big", desk.state.value.notice)
     }
 
+    @Test fun aCheckinsAnswerTakesTheProjectAndSaysHowManyJobsStopSwitchedOff() = runTest {
+        val due = kitchen.dropLast(1) + ""","checkin":{"day":30,"objectives":[]}}"""
+        var refuse = false
+        val fake = FakeBotdot { a ->
+            if (a.method == "POST" && a.path.endsWith("/company/checkins")) { if (refuse) 400 to """{"error":"Already answered"}""" else 200 to """{"company":$kitchen,"paused":2}""" } else 200 to "{}"
+        }
+        val (store, desk) = desk(fake, c = due)
+        runCurrent()
+        assertEquals(30, desk.state.value.checkin?.day)
+        assertEquals(2, desk.answerCheckin(30, "stop"))
+        assertEquals("""{"day":30,"decision":"stop"}""", fake.asked().single { it.method == "POST" }.body)
+        runCurrent()
+        assertNull(store.company.value.value?.company?.checkin, "answered: the project botdot sent back is taken")
+        assertNull(desk.state.value.checkin)
+        assertFalse(desk.state.value.answeringCheckin)
+        refuse = true
+        assertNull(desk.answerCheckin(30, "keep"), "refused: nothing to carry on with")
+        runCurrent()
+        assertEquals("Already answered", desk.state.value.notice)
+    }
+
+    @Test fun twoCheckinTapsAtOnceAnswerOnce() = twoTapsAtOnce("/company/checkins", """{"company":$kitchen,"paused":0}""") { it.answerCheckin(30, "keep") != null }
+
     @Test fun twoChiefChatTapsAtOnceMakeOneChat() = twoTapsAtOnce("/company/chief-chat", """{"chatId":"c1"}""") { it.chiefChat().isNotEmpty() }
 
     @Test fun twoOwnBotsChangesAtOnceSendOneList() = twoTapsAtOnce("/company/bots", kitchen) { it.setOwnBots(listOf("b3", "b4")) }

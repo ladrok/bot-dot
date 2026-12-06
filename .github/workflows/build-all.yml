@@ -46,7 +46,7 @@ jobs:
         run: |
           if [ "$ANDROID" = success ]; then
             # The Android run started this build when it published.
-            SINCE="$(gh run view "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --json createdAt --jq .createdAt)"
+            SINCE="$(deploy/build-all.sh created "$GITHUB_RUN_ID")"
             for _ in $(seq 15); do
               ID="$(deploy/build-all.sh find images.yml "$SINCE")"
               [ -z "$ID" ] || break

@@ -6,18 +6,41 @@
 #   build-all.sh start <workflow>          starts it on main, prints its run id
 #   build-all.sh find <workflow> <since>   the first run by hand of it on main created at or after <since>, or nothing
 #   build-all.sh wait <run id> <label>     waits for it to end, adds a line to the job summary; fails when it failed
+#   build-all.sh created <run id>          when that run was created
 #
 # Needs GH_TOKEN (actions: write to start, read to follow) and GITHUB_REPOSITORY.
+#
+# GitHub's API fails now and then (a 502 after 46 minutes of waiting ended a whole Build all while the run it followed
+# was fine). A failed look is not an answer: finding a run counts it as "not there yet", following one tries again,
+# and only BUILD_ALL_API_TRIES looks in a row that all fail end the job.
 set -euo pipefail
 
 POLL="${BUILD_ALL_POLL:-20}"     # seconds between looks at a run
 TRIES="${BUILD_ALL_TRIES:-30}"   # looks for a run just started, before giving up
+API_TRIES="${BUILD_ALL_API_TRIES:-15}"   # failed looks in a row, before giving up on the API
 
 now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
+# A failed look finds nothing yet: the callers look again.
 find_run() {
   gh run list --repo "$GITHUB_REPOSITORY" --workflow "$1" --event workflow_dispatch --branch main --limit 20 \
-    --json databaseId,createdAt --jq "[.[] | select(.createdAt >= \"$2\")] | sort_by(.createdAt) | first | .databaseId // empty"
+    --json databaseId,createdAt --jq "[.[] | select(.createdAt >= \"$2\")] | sort_by(.createdAt) | first | .databaseId // empty" \
+    || { echo "looking for a run of $1 failed, will look again" >&2; true; }
+}
+
+# Looks at a run, as often as it takes to get an answer, and prints it.
+view_run() {
+  local out failed=0
+  while ! out="$(gh run view "$1" --repo "$GITHUB_REPOSITORY" --json "$2" --jq "$3")"; do
+    failed=$((failed + 1))
+    if [ "$failed" -ge "$API_TRIES" ]; then
+      echo "looking at run $1 failed $failed times in a row, giving up" >&2
+      return 1
+    fi
+    echo "looking at run $1 failed ($failed of $API_TRIES), trying again" >&2
+    sleep "$POLL"
+  done
+  echo "$out"
 }
 
 # A dispatch answers with no run id, so the run is found by when it was created.
@@ -40,7 +63,7 @@ wait_run() {
   url="https://github.com/$GITHUB_REPOSITORY/actions/runs/$id"
   echo "Following $label: $url" >&2
   while :; do
-    state="$(gh run view "$id" --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '.status + " " + .conclusion')"
+    state="$(view_run "$id" status,conclusion '.status + " " + .conclusion')"
     [ "${state%% *}" = completed ] && break
     sleep "$POLL"
   done
@@ -53,6 +76,7 @@ wait_run() {
 case "${1:-}" in
   start) start_run "$2" ;;
   find) find_run "$2" "$3" ;;
+  created) view_run "$2" createdAt .createdAt ;;
   wait) wait_run "$2" "$3" ;;
-  *) echo "usage: build-all.sh start <workflow> | find <workflow> <since> | wait <run id> <label>" >&2; exit 2 ;;
+  *) echo "usage: build-all.sh start <workflow> | find <workflow> <since> | wait <run id> <label> | created <run id>" >&2; exit 2 ;;
 esac

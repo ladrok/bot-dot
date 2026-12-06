@@ -501,6 +501,62 @@ test('build-all.sh finds the run it started and fails when it failed', () => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+// A 502 from GitHub's API after 46 minutes of waiting once ended a whole Build all, though the run it followed was fine.
+test('build-all.sh looks again when the GitHub API fails, and gives up only after many failures in a row', () => {
+  const { spawnSync } = require('child_process');
+  const os = require('os');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'build-all-api-'));
+  const count = path.join(dir, 'count');
+  // A fake gh whose first FAIL_FIRST calls fail like a 502 (all of them when it is "always"), then answers.
+  fs.writeFileSync(path.join(dir, 'gh'), [
+    '#!/usr/bin/env bash',
+    '[ "$1 $2" = "workflow run" ] && exit 0',
+    `n=$(( $(cat ${JSON.stringify(count)} 2>/dev/null || echo 0) + 1 )); echo "$n" > ${JSON.stringify(count)}`,
+    '{ [ "$FAIL_FIRST" = always ] || [ "$n" -le "${FAIL_FIRST:-0}" ]; } && { echo "failed to get run: HTTP 502: Server Error" >&2; exit 1; }',
+    'case "$1 $2" in',
+    '  "run list") echo 42 ;;',
+    '  "run view") case "$*" in *createdAt*) echo 2026-01-01T00:00:00Z ;; *) echo "completed success" ;; esac ;;',
+    'esac',
+  ].join('\n'), { mode: 0o755 });
+  const script = path.join(__dirname, '..', 'deploy', 'build-all.sh');
+  const base = { ...process.env, PATH: `${dir}:${process.env.PATH}`, GITHUB_REPOSITORY: 'o/r', BUILD_ALL_POLL: '0', BUILD_ALL_API_TRIES: '4', GITHUB_STEP_SUMMARY: path.join(dir, 'summary') };
+  const calls = () => Number(fs.readFileSync(count, 'utf8'));
+  const run = (failFirst, args) => { fs.rmSync(count, { force: true }); return spawnSync(script, args, { env: { ...base, FAIL_FIRST: failFirst }, encoding: 'utf8' }); };
+
+  // Following a run: a few failed looks in a row are told and passed over.
+  let r = run('3', ['wait', '42', 'Images']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(calls(), 4);
+  assert.match(r.stderr, /looking at run 42 failed \(3 of 4\), trying again/);
+  assert.equal(run('4', ['wait', '42', 'Images']).status, 1, 'four failures in a row give up');
+  assert.equal(calls(), 4, 'and it stops looking');
+  r = run('always', ['wait', '42', 'Images']);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /failed 4 times in a row, giving up/);
+  assert.equal(calls(), 4);
+
+  // Finding a run: a failed look is "not there yet", empty, and the step goes on.
+  r = run('2', ['find', 'images.yml', '2026-01-01T00:00:00Z']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout, '');
+  assert.match(r.stderr, /looking for a run of images\.yml failed, will look again/);
+  assert.equal(run('0', ['find', 'images.yml', '2026-01-01T00:00:00Z']).stdout.trim(), '42');
+  // Starting a run: failed looks for it count as not found yet, and the run is found once the API answers.
+  r = run('2', ['start', 'android.yml']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), '42');
+  r = run('always', ['start', 'android.yml']);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /android\.yml was started but no run of it showed up/);
+
+  // The time the Build all run began, for finding the run its Android run started.
+  assert.equal(run('2', ['created', '9']).stdout.trim(), '2026-01-01T00:00:00Z');
+  assert.equal(run('always', ['created', '9']).status, 1);
+  assert.doesNotMatch(runsOf('images'), /gh run view/, 'the workflow asks the script, so a failed look is retried');
+  fs.rmSync(dir, { recursive: true, force: true });
+  function runsOf(job) { return workflow('build-all.yml').jobs[job].steps.map((st) => st.run || '').join('\n'); }
+});
+
 // Claude reviews every pull request from this repository's branches and answers @claude on a pull request.
 test("Claude's review runs only for non-draft pull requests from this repository, with read-only tools", () => {
   const { on, jobs: { review } } = workflow('claude-review.yml');

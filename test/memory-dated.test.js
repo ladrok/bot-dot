@@ -173,3 +173,50 @@ test('the date is three columns of notes, note_versions and pending, added to a 
   assert.equal(m.addNote('alpha', 'After the upgrade.', { on: '2027-01-01', ahead: 3 }).note.on, '2027-01-01');
   m.setSemanticSettings({ enabled: false });
 });
+
+test('a note with a day that leaves or changes tells the agenda at once: removed, ended, forgotten, reworded, its bot deleted', (t) => {
+  const { memory: m } = scratchMemory(t, at('2026-12-06'));
+  let told = 0;
+  m.setOnDated(() => { told++; });
+  const dated = (text, o = {}) => m.addNote('alpha', text, { on: '2027-03-14', ahead: 7, ...o }).note;
+  m.addNote('alpha', 'No day on this one.');
+  assert.equal(told, 0, 'a new note is no change: the next look reads it');
+  const plain = m.addNote('alpha', 'Another note, no day.').note;
+  m.removeNote('alpha', plain.id);
+  m.editNote('alpha', m.addNote('alpha', 'A third note, no day.').note.id, 'A third note, reworded.');
+  assert.equal(told, 0, 'a note without a day tells nobody');
+
+  const a = dated('Passport A.');
+  m.removeNote('alpha', a.id);
+  assert.equal(told, 1, 'removed');
+  const b = dated('Passport B.');
+  m.editNote('alpha', b.id, 'Passport B, reworded.');
+  assert.equal(told, 2, 'reworded');
+  m.editNote('alpha', b.id, 'Passport B, reworded.', { on: '' });
+  assert.equal(told, 3, 'its day taken away');
+  m.editNote('alpha', b.id, 'Passport B, reworded.', { on: '' });
+  assert.equal(told, 3, 'a change that changes nothing tells nobody');
+
+  const c = dated('Passport C.');
+  m.erase({ notes: [c.id] });
+  assert.equal(told, 4, 'forgotten for good');
+  m.erase({ notes: ['nosuch'] });
+  assert.equal(told, 4, 'a forget of nothing tells nobody');
+
+  dated('Passport D.');
+  m.removeOwner('alpha');
+  assert.equal(told, 5, 'its bot deleted');
+});
+
+test('a dated note that ends with its passing state tells the agenda once, after all of them are gone, and the hook may read the notes', (t) => {
+  const clock = { day: '2026-12-06' };
+  const { memory: m } = scratchMemory(t, { clock: () => new Date(`${clock.day}T10:00:00`) });
+  m.addNote('alpha', 'Passport E.', { on: '2027-03-14', ahead: 7, until: '2026-12-07' });
+  m.addNote('alpha', 'Passport F.', { on: '2027-03-15', ahead: 7, until: '2026-12-07' });
+  m.addNote('alpha', 'Passport G, stays.', { on: '2027-03-16', ahead: 7 });
+  const seen = [];
+  m.setOnDated(() => seen.push(m.dated().map((n) => n.text))); // the hook reads the table endPast is clearing
+  clock.day = '2026-12-09';
+  assert.deepEqual(m.dated().map((n) => n.text), ['Passport G, stays.']);
+  assert.deepEqual(seen, [['Passport G, stays.']], 'told once, and what it read was already settled');
+});

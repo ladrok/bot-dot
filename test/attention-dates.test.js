@@ -133,3 +133,30 @@ test('the agenda a look gets keeps the date items (the filter chief.js applies b
   const block = attention.promptBlock(chief.lookAgenda(items, null));
   assert.match(block, /A date in the owner's notes \[n1\]: 2027-03-14, today: The passport expires/);
 });
+
+test('syncDates drops the date items whose note is gone or moved, rewords the rest, and leaves the other kinds and their order', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-agenda-'));
+  const a = attention.create({ dataDir: dir, config: () => ({ router: 'haiku' }) });
+  const day = local(2027, 3, 13);
+  const todo = attention.signals({ projects: [{ id: 'p1', name: 'F', phase: 'running', todos: [{ id: 't1', text: 'Send the deck', due: '2027-03-13' }] }], now: day });
+  const notes = [passport(), passport({ id: 'n2', text: 'Visa ends on 14 March 2027.' })];
+  a.refresh([...todo, ...attention.signals({ dates: notes, now: day })], day);
+  a.woke('date:n2:2027-03-14', day);
+  const file = path.join(dir, 'agenda.json');
+  // n1 is forgotten, n2 is reworded: no look is needed for either.
+  a.syncDates(found([passport({ id: 'n2', text: 'Visa: renew.' })], day));
+  const text = fs.readFileSync(file, 'utf8');
+  assert.doesNotMatch(text, /passport/i, 'the forgotten note is gone from the file');
+  assert.doesNotMatch(text, /Visa ends/, 'the reworded note keeps no old words');
+  assert.match(text, /Visa: renew\./);
+  assert.match(text, /Send the deck/, 'an item of another kind stays');
+  assert.ok(a.open().find((i) => i.key === 'date:n2:2027-03-14').wokeAt, 'and what it knew of an item stays');
+  // A note whose day moved leaves its old item; the item of its new day is the next look's to open (syncDates only takes away).
+  a.syncDates(found([passport({ id: 'n2', on: '2027-03-20', ahead: 30 })], day));
+  assert.deepEqual(a.open().filter((i) => i.kind === 'date'), []);
+  assert.deepEqual(a.refresh(found([passport({ id: 'n2', on: '2027-03-20', ahead: 30 })], day), day).map((i) => i.key), ['date:n2:2027-03-20']);
+  // No date notes at all: every date item goes.
+  a.syncDates([]);
+  assert.deepEqual(a.open().filter((i) => i.kind === 'date'), []);
+  fs.rmSync(dir, { recursive: true, force: true });
+});

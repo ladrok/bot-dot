@@ -631,3 +631,111 @@ test('ADR 278: after the turn read a bot\'s text a quoted note is outside, as be
   assert.doesNotMatch(late.say, /not quoted/);
   await turn.end();
 });
+
+// ADR 288: an unasked message marked `asks` is a question of the Chief's. Only #1939 and #1940 set the mark; a test sets it on the chat's file.
+async function chatWithQuestion(extra = {}, { asks = true } = {}) {
+  const chat = await newChat();
+  const file = path.join(srv.data, 'chief', `${chat.id}.json`);
+  const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+  saved.messages.push({ role: 'chief', text: 'Who is Anna to you?', at: new Date().toISOString(), unasked: true, startedBy: 'botdot', ...(asks ? { asks: true } : {}), ...extra });
+  writeData(file, saved);
+  return chat;
+}
+const lines = (r) => [r.saved[0].saidBy, r.say];
+
+test('ADR 288: a typed answer to a question of the Chief\'s, saved first with its quote, is the owner\'s word, and it reads no look', async (t) => {
+  const chat = await chatWithQuestion({ choices: ['Anna is my co-founder', 'A colleague'] });
+  const turn = await ownerTurn(t, 'Anna is my co-founder, and we started the firm in 2019.', chat);
+  assert.match(turn.rec.stdin, /<your-unasked-message>/, 'the question is quoted into the turn as before');
+  assert.deepEqual((await turn.going()).read ?? [], [], 'an answer to its own marked question starts with nothing read');
+  const r = await turn.call('remember', { note: 'Anna is the owner\'s co-founder', place: 'everyone', quote: 'Anna is my co-founder' });
+  assert.equal(r.saved[0].saidBy, 'owner');
+  assert.doesNotMatch(r.say, /not quoted|tapping/);
+  assert.equal((await notesOf('_shared')).find((n) => n.text === 'Anna is the owner\'s co-founder').source, 'owner');
+  // The owner's word is not the Chief's own: the question's words are not found in what the owner typed.
+  assert.equal((await turn.call('remember', { note: 'Anna matters to the owner', place: 'me', quote: 'Who is Anna to you' })).saved[0].saidBy, 'bot');
+  await turn.end();
+});
+
+test('ADR 288: after the turn read a run, a file or the web, a note saved in the answer is outside, as before', async (t) => {
+  const chat = await chatWithQuestion();
+  const turn = await ownerTurn(t, 'Anna is my co-founder. What did Coder do last?', chat);
+  await turn.uses('mcp__botdot__list_runs', { botId: coder.id });
+  assert.deepEqual((await turn.going()).read, ['bot']);
+  const r = await turn.call('remember', { note: 'Anna is the owner\'s co-founder (later)', place: 'everyone', quote: 'Anna is my co-founder' });
+  assert.equal(r.saved[0].saidBy, 'outside');
+  await turn.end();
+});
+
+test('ADR 288: a tapped answer is the Chief\'s text: its note is kept as the Chief\'s conclusion, and the answer says why', async (t) => {
+  const chat = await chatWithQuestion({ choices: ['Anna is my co-founder', 'A colleague'] });
+  const turn = await ownerTurn(t, 'Anna is my co-founder', chat);
+  assert.deepEqual((await turn.going()).read ?? [], []);
+  const r = await turn.call('remember', { note: 'Anna is the owner\'s co-founder (tapped)', place: 'everyone', quote: 'Anna is my co-founder' });
+  assert.equal(r.saved[0].saidBy, 'bot', 'its quote is found in nothing the owner typed');
+  assert.match(r.say, /tapping one of your answer buttons/);
+  assert.match(r.say, /your own conclusion, not as the user's own word/);
+  assert.match(r.chip, /its own conclusion/);
+  // It does not turn into the owner's word in a later turn of the same chat either.
+  await turn.end();
+  const later = await ownerTurn(t, 'Thanks. Anything else?', chat);
+  assert.equal((await later.call('remember', { note: 'Anna co-founds the firm', place: 'me', quote: 'Anna is my co-founder' })).saved[0].saidBy, 'bot');
+  await later.end();
+});
+
+test('ADR 288: a typed answer of a single meaningful word is kept as the Chief\'s conclusion, and the answer says a quote needs two words', async (t) => {
+  const chat = await chatWithQuestion();
+  const turn = await ownerTurn(t, 'Cofounder', chat);
+  const r = await turn.call('remember', { note: 'Anna is the owner\'s cofounder', place: 'everyone', quote: 'Cofounder' });
+  assert.equal(r.saved[0].saidBy, 'bot');
+  assert.match(r.say, /not quoted/);
+  assert.match(r.say, /two words or more/);
+  await turn.end();
+});
+
+test('ADR 288: a card of questions: the question is the Chief\'s, what the owner typed after "→" is theirs, a choice they tapped is not', async (t) => {
+  const chat = await chatWithQuestion({ questions: ['Who is Anna?', 'Where do you live?'], questionChoices: [['Anna is my co-founder', 'A friend'], null] });
+  const turn = await ownerTurn(t, 'Who is Anna?\n→ Anna is my co-founder\n\nWhere do you live?\n→ In Lodz, near the park', chat);
+  assert.deepEqual((await turn.going()).read ?? [], []);
+  assert.equal((await turn.call('remember', { note: 'The owner lives in Lodz (card)', place: 'me', quote: 'In Lodz, near the park' })).saved[0].saidBy, 'owner');
+  assert.equal((await turn.call('remember', { note: 'Anna co-founds (card)', place: 'me', quote: 'Anna is my co-founder' })).saved[0].saidBy, 'bot', 'the tapped choice');
+  assert.equal((await turn.call('remember', { note: 'Anna is asked about (card)', place: 'me', quote: 'Who is Anna' })).saved[0].saidBy, 'bot', 'the Chief\'s own question');
+  await turn.end();
+});
+
+test('ADR 288: in a card with a tap and a typed answer, only a note quoted from the tap says "tapping"; the rest says why it is not the owner\'s', async (t) => {
+  const chat = await chatWithQuestion({ questions: ['Who is Anna?', 'Where do you live?'], questionChoices: [['Anna is my co-founder', 'A friend'], null] });
+  const turn = await ownerTurn(t, 'Who is Anna?\n→ Anna is my co-founder\n\nWhere do you live?\n→ In Lodz, near the park', chat);
+  const tap = await turn.call('remember', { note: 'Anna co-founds (tap)', place: 'me', quote: 'Anna is my co-founder' });
+  assert.match(tap.say, /tapping one of your answer buttons/, 'quoted from the tapped choice');
+  const paraphrase = await turn.call('remember', { note: 'The owner lives near a park in Lodz', place: 'me', quote: 'Lodz near the park' });
+  assert.equal(paraphrase.saved[0].saidBy, 'bot');
+  assert.doesNotMatch(paraphrase.say, /tapping/, 'a paraphrase of the typed answer was not a tap');
+  assert.match(paraphrase.say, /not quoted/);
+  const question = await turn.call('remember', { note: 'Anna is asked about (own question)', place: 'me', quote: 'Who is Anna' });
+  assert.doesNotMatch(question.say, /tapping/, 'the Chief\'s own question was not a tap either');
+  const short = await turn.call('remember', { note: 'The owner lives in Lodz (short)', place: 'me', quote: 'Lodz' });
+  assert.doesNotMatch(short.say, /tapping/);
+  assert.match(short.say, /two words or more/, 'the short reason is not hidden by a tap elsewhere in the turn');
+  await turn.end();
+});
+
+test('ADR 288: an answer to an unasked message without the mark is outside, as under ADR 017', async (t) => {
+  const chat = await chatWithQuestion({}, { asks: false });
+  const turn = await ownerTurn(t, 'Anna is my co-founder, and we started the firm in 2019.', chat);
+  assert.deepEqual((await turn.going()).read, ['look']);
+  const r = await turn.call('remember', { note: 'Anna is the owner\'s co-founder (unmarked)', place: 'everyone', quote: 'Anna is my co-founder' });
+  assert.equal(r.saved[0].saidBy, 'outside');
+  await turn.end();
+});
+
+test('ADR 288: a marked question sent along with an unmarked unasked message still counts as a look\'s text', async (t) => {
+  const chat = await chatWithQuestion();
+  const file = path.join(srv.data, 'chief', `${chat.id}.json`);
+  const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+  saved.messages.push({ role: 'chief', text: 'An item from your mail.', at: new Date().toISOString(), unasked: true, startedBy: 'botdot' });
+  writeData(file, saved);
+  const turn = await ownerTurn(t, 'Anna is my co-founder, and we started the firm in 2019.', chat);
+  assert.deepEqual((await turn.going()).read, ['look']);
+  await turn.end();
+});

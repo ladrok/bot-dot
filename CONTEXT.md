@@ -192,6 +192,7 @@ _Avoid_: theme (the stylesheet's and the code's word for the colours themselves)
 
 **Unasked message**:
 A message the Chief of Staff wrote to the user after a look, without being asked: a follow-up, a tip, a fresh find or a joke tied to what the user asked about, at most 8 a day to start with and 10 at most (ADR 175). It is a Chief reply like any other, so it counts as a new reply, and it is the only kind of message the user can rate with 👍 or 👎.
+An unasked message can be marked as **a question of the Chief's**: one it asks to learn something about the user. What the user types in answer is their own word (a note saved from it first, with their words quoted, is theirs); a tap on one of its answer buttons is the Chief's text, not theirs (ADR 288).
 _Avoid_: proactive message, nudge, push, tip of the day
 
 **Checkup**:

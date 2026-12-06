@@ -2,26 +2,31 @@
 // the one cache of GET /company/files on every page: the overview page and the board's Files tile (company-files-view.js) read them here.
 const ProjectOverview = (() => {
   const snapshots = new Map();
-  const stateOf = (id) => { if (!snapshots.has(id)) snapshots.set(id, { at: 0, busy: false, data: null, error: '', files: null, filesError: '', said: '', saidFiles: '' }); return snapshots.get(id); };
+  const stateOf = (id) => { if (!snapshots.has(id)) snapshots.set(id, { at: 0, busy: false, filesAt: 0, filesBusy: false, data: null, error: '', files: null, filesError: '', said: '', saidFiles: '' }); return snapshots.get(id); };
   const boardOn = () => !!state.features?.includes('overview-board');
   // The overview page always lists the files; a board only when its Files tile can show them: a project folder, `project-files`
   // and the tile on the board, so a board without it never asks for /company/files.
   const showsFiles = (c) => !boardOn() || (!!c.folder && !!state.features?.includes('project-files') && Company.onBoard?.(c, 'files') !== false);
+  // Drawn through the page's signature (Company.render): what did not change is not drawn again, and keeps its focus.
+  const repaint = (c) => { if (state.company?.id === c.id && Company.place() === 'company' && (state.view === 'company' || Dock.docked())) Company.render(); };
+  // The files alone, with a clock of their own (`filesAt`, `filesBusy`): the Files tile reads them without asking for the overview, and
+  // neither clock is in the page's key, so a board with the tile and no overview tiles draws nothing new at each read.
+  function refreshFiles(c, force = false) {
+    const s = stateOf(c.id);
+    if (!showsFiles(c) || s.filesBusy || (!force && Date.now() - s.filesAt < 30_000)) return Promise.resolve();
+    s.filesBusy = true;
+    return api(`/company/files?project=${encodeURIComponent(c.id)}`).then((r) => { s.files = r; s.filesError = ''; s.saidFiles = ''; })
+      .catch((e) => { s.filesError = e.message || tr("Couldn't load files"); }).finally(() => { s.filesAt = Date.now(); s.filesBusy = false; repaint(c); });
+  }
   function refresh(c, force = false) {
     const s = stateOf(c.id);
     if (s.busy || (!force && Date.now() - s.at < 30_000)) return;
     s.busy = true;
-    const query = `?project=${encodeURIComponent(c.id)}`;
-    const overviewPath = `/company/overview${query}`, filesPath = `/company/files${query}`;
-    // Drawn through the page's signature (Company.render): what did not change is not drawn again, and keeps its focus.
-    const repaint = () => { if (state.company?.id === c.id && Company.place() === 'company' && (state.view === 'company' || Dock.docked())) Company.render(); };
-    const data = api(overviewPath).then((r) => {
+    const data = api(`/company/overview?project=${encodeURIComponent(c.id)}`).then((r) => {
       if (r.projectId !== c.id) throw new Error(tr('Information unavailable'));
       s.data = r; s.error = ''; s.said = '';
-    }).catch((e) => { s.error = e.message || tr("Couldn't refresh"); }).finally(repaint);
-    const files = !showsFiles(c) ? Promise.resolve() : api(filesPath).then((r) => { s.files = r; s.filesError = ''; s.saidFiles = ''; })
-      .catch((e) => { s.filesError = e.message || tr("Couldn't load files"); }).finally(repaint);
-    return Promise.all([data, files]).finally(() => { s.at = Date.now(); s.busy = false; repaint(); });
+    }).catch((e) => { s.error = e.message || tr("Couldn't refresh"); }).finally(() => repaint(c));
+    return Promise.all([data, refreshFiles(c, force)]).finally(() => { s.at = Date.now(); s.busy = false; repaint(c); });
   }
   // What stands in place of the files list, on the overview page and the Files tile alike (Kotlin ProjectFiles.line): coming only before the
   // first answer, unavailable when that failed, the computer off, none yet; '' when there are files to show (the saved ones stay when a
@@ -30,7 +35,7 @@ const ProjectOverview = (() => {
   const filesProblem = (s) => (s.filesError ? `${tr("Couldn't load files")}: ${esc(s.filesError)}${s.files ? ` · ${tr('Showing saved information')}` : ''}` : '');
   // A project's files as the Files tile draws them: the rows, the line in their place, the problem, and whether the problem is new (an alert once).
   function filesOf(c) {
-    refresh(c);
+    refreshFiles(c);
     const s = stateOf(c.id);
     const line = filesLine(s);
     return { rows: line ? [] : s.files.files || [], line, problem: filesProblem(s), alert: s.filesError ? alertOf(s, 'filesError', 'saidFiles') : '' };
@@ -141,7 +146,10 @@ const ProjectOverview = (() => {
     root.querySelector('[data-po-folder]')?.addEventListener('click', () => Files.openFolder(folder()));
   }
   // The poll asks again; what it finds draws through the signature, and the times advance where they stand.
-  setInterval(() => { if (!document.hidden && state.company && Company.place() === 'company' && (state.view === 'company' || Dock.docked()) && document.querySelector('[data-po-root], [data-cf-ov], [data-cf-ov-feed], [data-cf-files]')) { refresh(state.company, true); ticks(); } }, 30_000);
+  setInterval(() => {
+    if (document.hidden || !state.company || Company.place() !== 'company' || !(state.view === 'company' || Dock.docked())) return;
+    if (document.querySelector('[data-po-root], [data-cf-ov], [data-cf-ov-feed]')) { refresh(state.company, true); ticks(); } else if (document.querySelector('[data-cf-files]')) refreshFiles(state.company, true);
+  }, 30_000);
   // The questions waiting for the owner (a bot's, a team chat's, the Chief's): they stand in Needs you, not under Blockers.
   // A question in a chat that already has a card in Needs you (the Chief's) is that card's: shown once, as the card.
   // A board card's row follows the project's own `cards` (#1885, Android's Overviews.liveCards): the row of a card that is answered,
@@ -167,5 +175,5 @@ const ProjectOverview = (() => {
   }
   // The bots the snapshot names, which count as the project's besides its teams'.
   const bots = (id) => { const d = snapshots.get(id)?.data; return d ? [...d.work, ...d.blockers, ...d.replies].map((x) => x.botId).filter(Boolean) : []; };
-  return { html, tile, files: filesOf, refresh, wire, fit, rows, head, questions, ticks, sig, bots };
+  return { html, tile, files: filesOf, refresh, refreshFiles, wire, fit, rows, head, questions, ticks, sig, bots };
 })();

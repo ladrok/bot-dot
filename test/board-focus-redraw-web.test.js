@@ -115,10 +115,11 @@ test('web: one fetcher for /company/files: the overview\'s refresh, on a board a
   await b.settle();
   assert.equal(b.calls.api.filter((p) => p.startsWith('/company/files')).length, 1, 'one request while the board is shown, however many tiles read it');
   assert.equal(b.calls.api.filter((p) => p.startsWith('/company/overview')).length, 1);
+  b.ctx.document.querySelector = (sel) => (sel.includes('data-po-root') ? null : {}); // only the Files tile is on the board
   b.ticks[0]();
-  assert.ok(b.calls.queried.some((q) => q.includes('[data-cf-files]')), 'the poll runs while only the Files tile is on the board');
   await b.settle();
-  assert.equal(b.calls.api.filter((p) => p.startsWith('/company/files')).length, 2, 'the poll asks again');
+  assert.equal(b.calls.api.filter((p) => p.startsWith('/company/files')).length, 2, 'the poll asks again while only the Files tile is on the board');
+  assert.equal(b.calls.api.filter((p) => p.startsWith('/company/overview')).length, 1, 'and it asks for the files alone');
   const page = board(['project-overview'], { '/company/overview': snap('x'), '/company/files': files });
   await page.PO.refresh(page.c, true);
   assert.equal(page.calls.api.filter((p) => p.startsWith('/company/files')).length, 1, 'the overview page asks for its own list');
@@ -139,6 +140,25 @@ test('web: a board asks for /company/files only when it can show them: a folder,
   assert.equal(await reads(['overview-board']), 0, 'no project-files');
   assert.equal(await reads(['overview-board', 'project-files'], (b) => { b.ctx.Company.onBoard = (c, k) => k !== 'files'; }), 0, 'the Files tile taken off the board');
   assert.equal(await reads(['project-overview'], (b) => { b.c.folder = null; }), 2, 'the overview page always shows its files');
+});
+
+test('web: on a botdot with project-files but no overview-board the Files tile has its own files-only read: no overview request, and the page\'s key does not move with the poll', async () => {
+  const files = { state: 'on', files: [{ path: 'a.txt', name: 'a.txt', at: '2026-11-13T12:00:00Z' }] };
+  const b = board(['project-files'], { '/company/overview': snap('x'), '/company/files': files });
+  b.ctx.document.querySelector = (sel) => (sel.includes('data-po-root') ? null : {});
+  b.ctx.Company.files.tile(b.c);
+  await b.settle();
+  assert.match(b.ctx.Company.files.tile(b.c), /data-cf-file="a.txt"/);
+  const key = JSON.stringify(b.PO.sig('p1'));
+  const renders = b.calls.render;
+  b.at(1_040_000);
+  b.ticks[0]();
+  await b.settle();
+  assert.equal(b.calls.api.filter((p) => p.startsWith('/company/files')).length, 2, 'the poll read the files again');
+  assert.equal(b.calls.api.filter((p) => p.startsWith('/company/overview')).length, 0, 'the board asks the overview for nothing');
+  assert.equal(JSON.stringify(b.PO.sig('p1')), key, 'neither the time of the read nor its busy flag is in the key');
+  assert.equal(b.calls.redraw, 0);
+  assert.ok(b.calls.render >= renders, 'drawn through the signature only');
 });
 
 test('web: the Files tile says why it has no list: loading, the computer off, no files, or the read failed (#1889)', async () => {

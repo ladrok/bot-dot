@@ -17,13 +17,19 @@
   // ("Couldn't refresh" in the tile, the items read before stay); the same source is not asked again for AGAIN_MS, so a draw
   // never asks again at once.
   const AGAIN_MS = 30_000;
-  const tile = { key: null, items: [], asking: false, error: '', said: false, failed: null };
+  const tile = { key: null, items: [], asking: false, error: '', said: false, failed: null, retry: null };
   function sourceKey(c) {
     const jobs = (c.teams || []).flatMap((t) => t.bots).map((id) => [id, (botById(id)?.jobs || []).map((j) => [j.id, j.name, j.cron, j.at, j.enabled, j.approved])]);
     return JSON.stringify([c.id, c.startedAt, c.events, c.todos, c.checkins, c.teams, jobs, CAL.today()]);
   }
   async function ask(from, to) {
     return (await api(Company.at(`/company/calendar?from=${from}&to=${to}`))).items || [];
+  }
+  // After a failure the tile asks once more by itself (one retry waiting at a time), so an idle board does not keep saying
+  // "Couldn't refresh" for a read that would now work. It asks for the project as it is then, if the page still shows it.
+  function again(c) {
+    if (tile.retry) return;
+    tile.retry = setTimeout(() => { tile.retry = null; tile.failed = null; if (state.company?.id === c.id) refresh(state.company); }, AGAIN_MS);
   }
   function refresh(c) {
     const key = sourceKey(c);
@@ -32,7 +38,7 @@
     const from = CAL.monday(CAL.today());
     ask(from, CAL.addDays(from, 13))
       .then((items) => { tile.items = items; tile.key = key; tile.error = ''; tile.failed = null; Company.redraw(); if (open) month.load(); })
-      .catch((e) => { const first = !tile.error, msg = e.message || tr("Couldn't refresh"); if (tile.error !== msg) tile.said = false; tile.error = msg; tile.failed = { key, at: Date.now() }; if (first) Company.redraw(); })
+      .catch((e) => { const first = !tile.error, msg = e.message || tr("Couldn't refresh"); if (tile.error !== msg) tile.said = false; tile.error = msg; tile.failed = { key, at: Date.now() }; again(c); if (first) Company.redraw(); })
       .finally(() => { tile.asking = false; });
   }
 

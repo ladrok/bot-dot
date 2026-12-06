@@ -12,9 +12,11 @@ const read = (f) => fs.readFileSync(path.join(__dirname, '..', 'public', f), 'ut
 
 function calendar(answer) {
   const calls = { api: [], redraw: 0, warned: 0, intervals: 0 };
+  const timers = []; // setTimeout is the page's: nothing here waits for real
+  const c = { id: 'p1', startedAt: 'x', events: [], teams: [] };
   let now = 5_000_000;
   const ctx = vm.createContext({
-    state: {}, console: { warn: () => { calls.warned++; } },
+    state: { company: c }, console: { warn: () => { calls.warned++; } },
     Company: { at: (p) => `${p}?project=p1`, redraw: () => { calls.redraw++; }, changed() {} },
     api: (p) => { calls.api.push(p); const a = typeof answer === 'function' ? answer() : answer; return a instanceof Error ? Promise.reject(a) : Promise.resolve(a); },
     tr: (s, v) => String(s).replace(/\{(\w+)\}/g, (_, k) => v?.[k]), trn: (n, one, other) => (n === 1 ? one : other).replace('{n}', n),
@@ -22,11 +24,12 @@ function calendar(answer) {
     I18n: { locale: 'en' }, openModal: () => ({ classList: { add() {}, remove() {} }, addEventListener() {} }), $: () => null, $$: () => [], toast() {},
     Date: class extends Date { constructor(...a) { super(...(a.length ? a : [now])); } static now() { return now; } },
     setInterval: () => { calls.intervals++; },
+    setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
   });
   ctx.window = ctx;
   vm.runInContext(read('company-calendar.js'), ctx);
   vm.runInContext(read('company-calendar-view.js'), ctx);
-  return { ctx, calls, CAL: ctx.CompanyCalendar, settle: () => new Promise((done) => setImmediate(done)), at: (t) => { now = t; }, c: { id: 'p1', startedAt: 'x', events: [], teams: [] } };
+  return { ctx, calls, timers, CAL: ctx.CompanyCalendar, settle: () => new Promise((done) => setImmediate(done)), at: (t) => { now = t; }, c };
 }
 
 test('web: today is marked for a screen reader, and a day with items says how many in its name', async () => {
@@ -86,6 +89,30 @@ test('web: a failed read of the calendar says "Couldn\'t refresh" in the tile in
   assert.equal(b.calls.api.length, retried + 1, 'asked again after a while');
   assert.doesNotMatch(b.ctx.Company.calendar.tile(b.c), /cf-cal-error/, 'read: the line goes');
   assert.notEqual(JSON.stringify(b.ctx.Company.calendar.sig()), sigFailed, 'the page draws it through its signature');
+});
+
+test('web: after a failed read the tile asks again by itself after a while, once, and a read that works ends it', async () => {
+  let answer = new Error('Offline');
+  const b = calendar(() => answer);
+  b.ctx.Company.calendar.tile(b.c);
+  await b.settle();
+  assert.deepEqual(b.timers.map((t) => t.ms), [30_000], 'one retry is waiting');
+  b.ctx.Company.calendar.tile(b.c);
+  b.ctx.Company.calendar.tile(b.c);
+  assert.equal(b.timers.length, 1, 'drawing again does not add another');
+  const asked = b.calls.api.length;
+  b.at(5_000_000 + 31_000);
+  b.timers[0].fn(); // the board is idle: nothing draws it
+  await b.settle();
+  assert.equal(b.calls.api.length, asked + 1, 'asked again without a draw');
+  assert.equal(b.timers.length, 2, 'it failed again: one more retry is waiting');
+  answer = { items: [] };
+  b.at(5_000_000 + 62_000);
+  b.timers[1].fn();
+  await b.settle();
+  assert.equal(b.calls.api.length, asked + 2);
+  assert.doesNotMatch(b.ctx.Company.calendar.tile(b.c), /cf-cal-error/, 'read: the line goes');
+  assert.equal(b.timers.length, 2, 'and nothing more is waiting');
 });
 
 test('web: the dots of the Calendar and Files tiles and the check-in colour are tokens with a dark value, not hex in the code', () => {

@@ -629,5 +629,8 @@
   "Your account is on the new version of botdot.": "Sua conta está na nova versão do botdot.",
   "The move is done.": "A mudança foi concluída.",
   "The to-do holds 200 open items; tick or delete some.": "A lista A fazer tem 200 itens em aberto; marque ou exclua alguns.",
-  "The build took too long.": "A criação do cartão demorou demais."
+  "The build took too long.": "A criação do cartão demorou demais.",
+  "{name} asked for this after reading outside content. Build it?": "{name} pediu isto depois de ler conteúdo externo. Criar o cartão?",
+  "Build it": "Criar",
+  "Build the card with its one answer, or Close to drop it.": "Crie o cartão com a única resposta dele, ou feche para descartá-lo."
 }

@@ -50,6 +50,19 @@ final class ProjectModel {
     /// A card's text drawn `size` times its normal size: whether botdot took it.
     func sizeCard(_ card: String, _ size: Double) async -> Bool { (try? await store.sizeCard(card: card, size: size))?.boolValue ?? false }
     func arrange(_ layout: [String: BoardCanvas.R]) async -> Bool { (try? await store.arrange(layout: layout))?.boolValue ?? false }
+    /// A long press on a board never arranged: its tiles go on the canvas and that is saved (ADR 130). False: nothing started.
+    @discardableResult func arrangeFirst() async -> Bool { (try? await store.arrangeFirst())?.boolValue ?? false }
+    /// Keep going, Change direction or Stop on the check-in that waits: whether it went, and for Change the words a new Chief chat starts with.
+    func answerCheckin(_ day: Int, _ decision: String) async -> (went: Bool, words: String) {
+        guard let r = try? await store.answerCheckin(day: Int32(day), decision: decision) else { return (false, "") }
+        return (r.went, r.words)
+    }
+    /// A goal's Remove: it leaves the board at once, and comes back when botdot refuses.
+    func removeGoal(_ id: String) async { _ = try? await store.removeGoal(id: id) }
+    /// A goal's Change, sent to the Chief: the id of the Chief chat it started, "" for none.
+    func askGoalChange(_ id: String, _ text: String) async -> String { (try? await store.askGoalChange(id: id, text: text)) ?? "" }
+    /// What a Chief chat about a new bot starts with: the project's, or a team's.
+    func newBotWords(_ team: String?) -> String { store.doNewBotWords(team: team) }
     func removeCard(_ card: String) async { try? await store.removeCard(card: card) }
     func putPiece(_ piece: String) async { try? await store.putPiece(piece: piece) }
     @discardableResult func answerSuggested(add: Bool) async -> Bool { (try? await store.answerSuggested(add: add))?.boolValue ?? false }

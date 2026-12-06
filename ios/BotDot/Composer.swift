@@ -36,9 +36,15 @@ protocol MessageBox: AnyObject, Observable {
     var filled: (text: String, count: Int)? { get }
     /// Those words, the first time they are asked for; nil after (they are in the box, maybe changed).
     func takeFilled() -> String?
+    /// The tile of the project's board the next message points at (ADR 276): its name, for the chip above the box; nil for none.
+    var pointedLabel: String? { get }
+    /// The chip's ✕: a plain message.
+    func unpoint()
 }
 
 extension MessageBox {
+    var pointedLabel: String? { nil }
+    func unpoint() {}
     var mentions: MentionBox? { nil }
     var quoted: (text: String, count: Int)? { nil }
     var filled: (text: String, count: Int)? { nil }
@@ -103,6 +109,7 @@ struct Composer<Box: MessageBox>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             if let note = box.note { Text(note).font(.footnote).foregroundStyle(.red) }
+            if let label = box.pointedLabel { CardChip(label: label) { box.unpoint() } }
             suggestions
             if !box.files.isEmpty {
                 ScrollView(.horizontal) {
@@ -153,7 +160,9 @@ struct Composer<Box: MessageBox>: View {
         .fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             if case .success(let urls) = result { for url in urls { Task { await importFile(url) } } }
         }
-        .task { take(); unsent(); fill() }
+        .task { take(); unsent(); fill(); if box.pointedLabel != nil { focused = true } }
+        // The pencil on a board's tile opened this chat: the box takes the focus.
+        .onChange(of: box.pointedLabel) { _, label in if label != nil { focused = true } }
         .onDisappear { box.leave(typed) }
     }
 

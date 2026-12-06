@@ -138,7 +138,6 @@ struct ProjectView: View {
 /// the board (the day, the objectives, the cards, the Files tile); a row per team (the lead first, with the crown),
 /// the project's own bots with Add bot; and its default chat at the bottom.
 struct ProjectPage: View {
-    @Environment(\.horizontalSizeClass) private var size
     let home: HomeStore
     let id: String
     let figure: FigureDef?
@@ -157,9 +156,33 @@ struct ProjectPage: View {
     @State private var unfolded: Set<String> = []
     /// Needs you, from the To-do's Review.
     @State private var needsOpen = false
+    /// How wide the page is: the board is one column where the canvas would be drawn under 0.8 of its size
+    /// (BoardCanvas.column, ADR 273), not by the size class. Nothing is known before the first layout: a column.
+    @State private var width: CGFloat = 0
+    /// The goal whose Change sheet is open.
+    @State private var asking: GoalRoute?
+
+    /// A goal's Change sheet on screen.
+    struct GoalRoute: Identifiable {
+        let goal: Objective
+        var id: String { goal.id }
+    }
 
     /// Where its team rows and keys go: this page's own sheets and chats.
-    private var routes: TeamRoutes.Routes { TeamRoutes.Routes(picking: $picking, panel: $panel, chat: $chat, group: $group) }
+    private var routes: TeamRoutes.Routes { TeamRoutes.Routes(picking: $picking, panel: $panel, chat: $chat, group: $group, chief: $chief) }
+
+    /// Whether the canvas itself is drawn here: where it would be under 0.8 of its size the board reads as one column.
+    private var canvasWidth: Bool { width > 0 && !BoardCanvas.shared.column(width: Double(width)) }
+
+    /// The board's pencil (ADR 276): the project's chat it opens and the tile pointed at now; nil where the board has none.
+    private var edit: CardEditHandle? {
+        guard let s = model.state, let c = s.project, c.id == id, let open = s.editChat else { return nil }
+        let target = CardPointer.shared.pointed(in: open).flatMap { $0.project == c.id ? $0 : nil }
+        return CardEditHandle(target: target) { tile, label in
+            CardPointer.shared.target = CardEdit.Target(project: c.id, id: tile, label: label, chat: open)
+            if open.kind == ProjectChats.shared.BOT { chat = ChatRoute(botId: open.id, name: s.manager?.name ?? "") } else { chief = ChiefRoute(chatId: open.id) }
+        }
+    }
 
     /// A team's panel on screen.
     struct TeamRoute: Identifiable {
@@ -186,21 +209,28 @@ struct ProjectPage: View {
         }
         .listStyle(.plain)
         .refreshable { await model.refresh() }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .environment(\.cardEdit, edit)
+        .modifier(FirstArrange(active: model.state?.arrangeable == true && canvasWidth) { await model.arrangeFirst() })
         .navigationTitle(model.state?.project?.id == id ? model.state?.name ?? "" : "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
         .safeAreaInset(edge: .bottom) { chatField }
         .navigationDestination(isPresented: $settings) { ProjectSettingsView(model: model, figure: figure, onDeleted: { settings = false; dismiss() },
-                                onFolder: model.state?.project?.folder == nil ? nil : { if let c = model.state?.project { settings = false; file(c, nil) } }) }
+                                onFolder: model.state?.project?.folder == nil ? nil : { if let c = model.state?.project { settings = false; file(c, nil) } },
+                                onNewBot: { words in settings = false; chief = ChiefRoute(words: words) }) }
         .navigationDestination(isPresented: $teamPage) { ProjectTeamView(home: home, model: model, figure: figure) }
         .navigationDestination(isPresented: $needsOpen) { NeedsYouView(home: home, figure: figure) }
         .navigationDestination(isPresented: $overview) {
             if let c = model.state?.project { ProjectOverviewView(company: c, api: home.api, onOpen: { open($0, c) }, onFile: { file(c, $0) }) }
         }
-        .navigationDestination(item: $chief) { r in ChiefView(home: home, chatId: r.chatId) }
         .navigationDestination(item: $files) { FilesView(api: home.api, at: $0) }
         .modifier(TeamRoutes(home: home, model: model, figure: figure, routes: routes))
         .modifier(ProjectNotice(model: model))
+        .sheet(item: $asking) { r in
+            GoalAskSheet(goal: r.goal, onSend: { await model.askGoalChange(r.goal.id, $0) }, onOpen: { chief = ChiefRoute(chatId: $0) })
+                .modifier(ProjectNotice(model: model))
+        }
         // Followed while the page is in the stack, also under its settings or a chat it opened: the model closes it when it goes.
         .task { model.start(); model.show(id); model.follow(true) }
     }
@@ -259,18 +289,22 @@ struct ProjectPage: View {
 
     @ViewBuilder
     private func page(_ s: ProjectState, _ c: Company) -> some View {
-        if let canvas = s.canvas, size == .regular {
+        // A chip per team under the title, with overview-board (#1513): its chat opens from it.
+        if !s.chips.isEmpty {
+            TeamChipsRow(chips: s.chips, figure: figure) { group = GroupRoute(groupId: $0.chat, name: $0.team.name) }.listRowSeparator(.hidden)
+        }
+        if let canvas = s.canvas, canvasWidth {
             // Needs you is never an arranged tile: always first, above them (ADR 252).
             tile("needs", s, c)
-            // The board as the owner arranged it (#784), on a wide screen: the canvas itself, its tiles moved and resized there.
+            // The board as the owner arranged it (#784), where it would be drawn at 0.8 of its size or more (ADR 273): the canvas itself, its tiles moved and resized there.
             BoardCanvasView(places: canvas, tile: { id in tile(id, s, c, canvas: true) }, onArrange: { await model.arrange($0) })
                 .listRowSeparator(.hidden)
             if s.teamsOnBoard {
                 TeamKeysView(model: model, state: s, figure: figure, unfolded: $unfolded, routes: routes)
             }
         } else if let order = s.order {
-            // The board as the owner arranged it on the canvas (#784): on a phone, its tiles in the canvas's reading
-            // order (ADR 147); a tile this phone doesn't draw yet is left out. Needs you first, above them (ADR 252).
+            // The board as the owner arranged it on the canvas (#784): where the canvas would be under 0.8 of its size, its
+            // tiles in the canvas's reading order (ADR 147, ADR 273). Needs you first, above them (ADR 252).
             tile("needs", s, c)
             ForEach(order, id: \.self) { id in tile(id, s, c) }
             if s.teamsOnBoard {
@@ -281,38 +315,60 @@ struct ProjectPage: View {
         }
     }
 
-    /// One tile of an arranged board, by its id (BoardCanvas.tiles).
+    /// One tile of an arranged board, by its id (BoardCanvas.tiles); [BoardTiles.draws] says whether it has anything to draw.
     @ViewBuilder
     private func tile(_ id: String, _ s: ProjectState, _ c: Company, canvas: Bool = false) -> some View {
-        switch id {
-        case "needs":
-            if let n = s.needsYou {
-                NavigationLink { NeedsYouView(home: home, figure: figure) } label: {
-                    NeedsYou(waiting: n.waiting, figure: figure, questions: n.questions, asks: n.asks, onQuestion: { open($0, c) })
+        if BoardTiles.draws(id, s) {
+            switch id {
+            case "needs":
+                if let n = s.needsYou {
+                    NavigationLink { NeedsYouView(home: home, figure: figure) } label: {
+                        NeedsYou(waiting: n.waiting, figure: figure, questions: n.questions, asks: n.asks, onQuestion: { open($0, c) })
+                    }
+                    .listRowSeparator(.hidden)
+                }
+            case "work", "blockers", "replies":
+                OverviewTile(key: id, state: s.recorded) { open($0, c) }.listRowSeparator(.hidden)
+            case "days":
+                // The days line with the check-in under it; an ongoing project's monthly review alone (#925).
+                VStack(alignment: .leading, spacing: 12) {
+                    if let day = s.day?.intValue { dayLine(day) }
+                    if let k = s.checkin { checkinCard(k, s) }
                 }
                 .listRowSeparator(.hidden)
-            }
-        case "work", "blockers", "replies":
-            OverviewTile(key: id, state: s.recorded) { open($0, c) }.listRowSeparator(.hidden)
-        case "days":
-            if let day = s.day?.intValue { dayLine(day) }
-        case "files":
-            if s.filesTile { filesTile(s, c) }
-        case "calendar":
-            if s.calendar { CalendarTileView(model: model, bots: s.bots, figure: figure).listRowSeparator(.hidden) }
-        case "suggest":
-            if let sg = s.suggested { SuggestedTeamCard(suggested: sg, project: c, figure: figure, model: model).listRowSeparator(.hidden) }
-        case "new-team":
-            if s.addsTeam { NewTeamTile(bots: s.teamCandidates, model: model).listRowSeparator(.hidden) }
-        case "todo":
-            if let todo = s.todo { todoPanel(todo, s) }
-        default:
-            if id.hasPrefix("goal:"), let o = s.goals.first(where: { "goal:\($0.id)" == id }) {
-                Goals(goals: [o]).listRowSeparator(.hidden)
-            } else if let slots = s.cards, let one = slots.first(where: { ProjectCards.shared.tileOf(s: $0) == id }) {
-                CardsRow(model: model, state: s, slots: [one], figure: figure, pieces: id == "new-card", canvas: canvas, onLogin: { settings = true }).listRowSeparator(.hidden)
+            case "files":
+                filesTile(s, c)
+            case "calendar":
+                CalendarTileView(model: model, bots: s.bots, figure: figure).listRowSeparator(.hidden)
+            case "suggest":
+                if let sg = s.suggested { SuggestedTeamCard(suggested: sg, project: c, figure: figure, model: model).listRowSeparator(.hidden) }
+            case "new-team":
+                NewTeamTile(bots: s.teamCandidates, model: model).listRowSeparator(.hidden)
+            case "todo":
+                if let todo = s.todo { todoPanel(todo, s) }
+            default:
+                if id.hasPrefix("goal:"), let o = s.goals.first(where: { "goal:\($0.id)" == id }) {
+                    // One goal at the full width of its tile, with its menu.
+                    GoalCard(goal: o, onChange: goalChange(s), onRemove: goalRemove(s)).listRowSeparator(.hidden)
+                } else if let slots = s.cards, let one = slots.first(where: { ProjectCards.shared.tileOf(s: $0) == id }) {
+                    // One card, New card, the ask or the questions, filling its tile (not a half of a line of two).
+                    CardTile(model: model, state: s, slot: one, figure: figure, canvas: canvas, pieces: id == "new-card", onLogin: { settings = true }).listRowSeparator(.hidden)
+                }
             }
         }
+    }
+
+    /// A goal's Change and Remove, each only on a botdot that has it.
+    private func goalChange(_ s: ProjectState) -> ((Objective) -> Void)? { s.goalChange ? { asking = GoalRoute(goal: $0) } : nil }
+    private func goalRemove(_ s: ProjectState) -> ((Objective) -> Void)? { s.goalRemove ? { o in Task { await model.removeGoal(o.id) } } : nil }
+
+    private func checkinCard(_ k: CheckinDue, _ s: ProjectState) -> some View {
+        CheckinCard(checkin: k, monthly: s.monthly, figure: figure, chiefName: s.chiefName) { decision in
+            let r = await model.answerCheckin(Int(k.day), decision)
+            // Change direction goes on in a new Chief chat, with the words that name the check-in.
+            if r.went, decision == "change" { chief = ChiefRoute(words: r.words) }
+        }
+        .listRowSeparator(.hidden)
     }
 
     private func dayLine(_ day: Int) -> some View {
@@ -334,6 +390,7 @@ struct ProjectPage: View {
     @ViewBuilder
     private func flow(_ s: ProjectState, _ c: Company) -> some View {
         if let day = s.day?.intValue { dayLine(day) }
+        if let k = s.checkin { checkinCard(k, s) }
         if s.board {
             // The overview is the board (overview-board, ADR 245): Needs you when something waits, then its tiles.
             if let n = s.needsYou {
@@ -350,7 +407,7 @@ struct ProjectPage: View {
                 .listRowSeparator(.hidden)
         }
         if !s.goals.isEmpty {
-            Goals(goals: s.goals).listRowSeparator(.hidden)
+            Goals(goals: s.goals, onChange: goalChange(s), onRemove: goalRemove(s)).listRowSeparator(.hidden)
         } else if !s.goal.isEmpty && s.cards == nil {
             Text(s.goal).foregroundStyle(.secondary).listRowSeparator(.hidden)
         }
@@ -406,6 +463,91 @@ struct ProjectPage: View {
     private func head(_ b: Bot, _ size: CGFloat) -> some View { ProjectHead(bot: b, figure: figure, size: size) }
 }
 
+/// Whether a tile of an arranged board has anything to draw now (the ids are BoardCanvas.tiles'): a tile with nothing is
+/// not made, so a board never shows an empty box. An ongoing project's `days` tile is its monthly review.
+enum BoardTiles {
+    static func draws(_ id: String, _ s: ProjectState) -> Bool {
+        switch id {
+        case "needs": return s.needsYou != nil
+        case "work", "blockers", "replies": return true
+        case "days": return s.day != nil || (s.monthly && s.checkin != nil)
+        case "files": return s.filesTile
+        case "calendar": return s.calendar
+        case "suggest": return s.suggested != nil
+        case "new-team": return s.addsTeam
+        case "todo": return s.todo != nil
+        default:
+            if id.hasPrefix("goal:") { return s.goals.contains { "goal:\($0.id)" == id } }
+            return s.cards?.contains { ProjectCards.shared.tileOf(s: $0) == id } == true
+        }
+    }
+}
+
+/// A long press on a board never arranged puts its tiles on the canvas (ADR 130), where the canvas is drawn: a press in a
+/// text field is the field's, and starts nothing.
+struct FirstArrange: ViewModifier {
+    let active: Bool
+    let start: () async -> Bool
+
+    func body(content: Content) -> some View {
+        if active {
+            content.simultaneousGesture(
+                LongPressGesture(minimumDuration: 0.5).onEnded { _ in
+                    guard !Self.typing else { return }
+                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                    Task { _ = await start() }
+                }
+            )
+        } else {
+            content
+        }
+    }
+
+    /// Whether a text field has the keyboard.
+    private static var typing: Bool {
+        let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+        guard let field = window?.firstResponderView else { return false }
+        return field is UITextField || field is UITextView
+    }
+}
+
+private extension UIView {
+    var firstResponderView: UIView? {
+        if isFirstResponder { return self }
+        for v in subviews { if let f = v.firstResponderView { return f } }
+        return nil
+    }
+}
+
+/// A chip per team under the project's title (#1513): its faces, the lead first, a dot while something waits in it; a tap
+/// opens the team's chat.
+struct TeamChipsRow: View {
+    let chips: [ProjectRules.TeamChip]
+    let figure: FigureDef?
+    let onOpen: (ProjectRules.TeamChip) -> Void
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(chips, id: \.team.id) { chip in
+                    Button { onOpen(chip) } label: {
+                        HStack(spacing: 6) {
+                            HStack(spacing: -8) { ForEach(chip.bots.prefix(3), id: \.id) { b in ProjectHead(bot: b, figure: figure, size: 22) } }
+                            Text(chip.team.name).font(.subheadline).lineLimit(1)
+                            if chip.asks { Circle().fill(.orange).frame(width: 7, height: 7) }
+                        }
+                        .padding(.horizontal, 10).padding(.vertical, 6)
+                        .background(.quaternary.opacity(0.5), in: .capsule)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(chip.asks ? "\(chip.team.name), \(tr("Needs you"))" : chip.team.name)
+                    .accessibilityIdentifier("team-chip-\(chip.team.id)")
+                }
+            }
+        }
+    }
+}
+
 /// A bot's key in a team or among the project's own bots: its head, its name, its line, the crown on the lead.
 struct KeyRow: View {
     let key: ProjectKey
@@ -454,28 +596,6 @@ struct OwnKeys: View {
     }
 }
 
-/// The objectives on the board: each its name, its number and the one aimed at, and a bar in its colour.
-struct Goals: View {
-    let goals: [Objective]
-
-    var body: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), alignment: .topLeading), GridItem(.flexible(), alignment: .topLeading)], alignment: .leading, spacing: 12) {
-            ForEach(goals, id: \.id) { o in
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(alignment: .top, spacing: 4) {
-                        Circle().fill(ContactRow.tint(o.color)).frame(width: 8, height: 8).padding(.top, 4)
-                        Text(o.name).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                    }
-                    (Text(CompanyFloor.shared.num(d: o.current)).font(.headline) + Text(" / " + CompanyFloor.shared.num(d: o.target)).font(.caption).foregroundStyle(.tertiary))
-                    ProgressView(value: Double(CompanyFloor.shared.ratio(o: o))).tint(ContactRow.tint(o.color))
-                }
-            }
-        }
-        .padding(12)
-        .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 12))
-    }
-}
-
 /// The Files tile: the newest files of the project's folder, with when each changed. A tap on its title opens the
 /// folder in Files ([open] with nil), a tap on a file opens it over its folder.
 struct FilesTile: View {
@@ -484,11 +604,14 @@ struct FilesTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Button { open(nil) } label: {
-                Label(tr("Files"), systemImage: "folder").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, alignment: .leading)
+            HStack {
+                Button { open(nil) } label: {
+                    Label(tr("Files"), systemImage: "folder").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("project-files")
+                CardPencil(id: "files", label: tr("Files"))
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("project-files")
             ForEach(files, id: \.path) { f in
                 Button { open(f.path) } label: {
                     HStack {
@@ -505,6 +628,7 @@ struct FilesTile: View {
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 12))
+        .cardRing("files")
         .accessibilityIdentifier("project-files-tile")
     }
 }
@@ -556,13 +680,16 @@ struct BotPickerView: View {
     let title: String
     let bots: [Bot]
     let figure: FigureDef?
+    /// New bot: closes the picker and starts a Chief chat about one (the shared newBotWords); nil: no such row.
+    var onNewBot: (() -> Void)? = nil
     let done: ([String]) -> Void
     @State private var picked: [String] = []
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
-            List(bots, id: \.id) { b in
+            List {
+                ForEach(bots, id: \.id) { b in
                 Button {
                     if let i = picked.firstIndex(of: b.id) { picked.remove(at: i) } else { picked.append(b.id) }
                 } label: {
@@ -577,6 +704,11 @@ struct BotPickerView: View {
                     }
                 }
                 .tint(.primary)
+                }
+                if let onNewBot {
+                    Button { dismiss(); onNewBot() } label: { Label(tr("New bot"), systemImage: "plus") }
+                        .accessibilityIdentifier("new-bot")
+                }
             }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
@@ -633,6 +765,8 @@ struct TeamRoutes: ViewModifier {
         var panel: Binding<ProjectPage.TeamRoute?>
         var chat: Binding<ChatRoute?>
         var group: Binding<GroupRoute?>
+        /// A Chief chat: a new bot's, a check-in's Change direction.
+        var chief: Binding<ChiefRoute?>
     }
 
     let home: HomeStore
@@ -644,8 +778,9 @@ struct TeamRoutes: ViewModifier {
         content
             .navigationDestination(item: routes.chat) { r in ChatView(home: home, botId: r.botId, name: r.name, words: r.words) }
             .navigationDestination(item: routes.group) { r in GroupChatView(home: home, groupId: r.groupId, name: r.name, figure: figure) }
+            .navigationDestination(item: routes.chief) { r in ChiefView(home: home, chatId: r.chatId, words: r.words) }
             .sheet(item: routes.picking) { p in
-                BotPickerView(title: p.title, bots: p.bots, figure: figure) { ids in
+                BotPickerView(title: p.title, bots: p.bots, figure: figure, onNewBot: { routes.chief.wrappedValue = ChiefRoute(words: model.newBotWords(p.team)) }) { ids in
                     Task { if let team = p.team { await model.addToTeam(team, ids) } else { await model.addOwn(ids) } }
                 }
                 .modifier(ProjectNotice(model: model))
@@ -676,7 +811,9 @@ struct TeamKeysView: View {
         }
         if state.ownBots {
             OwnKeys(keys: state.own, figure: figure, busy: state.ownSaving, onBot: { b in routes.chat.wrappedValue = ChatRoute(botId: b.id, name: b.name) }) {
-                routes.picking.wrappedValue = ProjectPage.Picking(team: nil, title: tr("Add bot"), bots: state.addable)
+                // With no bot to add, the Chief is asked for a new one (Android's Add bot).
+                if state.addable.isEmpty { routes.chief.wrappedValue = ChiefRoute(words: model.newBotWords(nil)) }
+                else { routes.picking.wrappedValue = ProjectPage.Picking(team: nil, title: tr("Add bot"), bots: state.addable) }
             }
             .listRowSeparator(.hidden)
         }
@@ -720,7 +857,10 @@ struct TeamKeysView: View {
                     KeyRow(key: k, figure: figure) { routes.chat.wrappedValue = ChatRoute(botId: k.bot.id, name: k.bot.name) }
                 }
                 Button {
-                    routes.picking.wrappedValue = ProjectPage.Picking(team: t.team.id, title: tr("Add bots to {team}", ["team": t.team.name]), bots: model.offered(t.team.id))
+                    // Nothing to offer: straight to the Chief's chat about a new bot for this team.
+                    let offered = model.offered(t.team.id)
+                    if offered.isEmpty { routes.chief.wrappedValue = ChiefRoute(words: model.newBotWords(t.team.id)) }
+                    else { routes.picking.wrappedValue = ProjectPage.Picking(team: t.team.id, title: tr("Add bots to {team}", ["team": t.team.name]), bots: offered) }
                 } label: { Label(tr("Add bots to {team}", ["team": t.team.name]), systemImage: "plus") }
                 .buttonStyle(.borderless).font(.subheadline)
             }

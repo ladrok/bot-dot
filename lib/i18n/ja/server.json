@@ -625,5 +625,8 @@
   "Your account is on the new version of botdot.": "アカウントはbotdotの新しいバージョンになりました。",
   "The move is done.": "移行は完了しました。",
   "The to-do holds 200 open items; tick or delete some.": "やることに未完了の項目が200件あります。いくつかチェックするか削除してください。",
-  "The build took too long.": "カードの作成に時間がかかりすぎました。"
+  "The build took too long.": "カードの作成に時間がかかりすぎました。",
+  "{name} asked for this after reading outside content. Build it?": "{name}が外部の内容を読んだ後に依頼しました。作成しますか？",
+  "Build it": "作成する",
+  "Build the card with its one answer, or Close to drop it.": "用意された回答でカードを作成するか、閉じて取り消してください。"
 }

@@ -559,28 +559,7 @@ class ProjectDeskTest {
         assertEquals("Too big", desk.state.value.notice)
     }
 
-    @Test fun aCheckinsAnswerTakesTheProjectAndSaysHowManyJobsStopSwitchedOff() = runTest {
-        val due = kitchen.dropLast(1) + ""","checkin":{"day":30,"objectives":[]}}"""
-        var refuse = false
-        val fake = FakeBotdot { a ->
-            if (a.method == "POST" && a.path.endsWith("/company/checkins")) { if (refuse) 400 to """{"error":"Already answered"}""" else 200 to """{"company":$kitchen,"paused":2}""" } else 200 to "{}"
-        }
-        val (store, desk) = desk(fake, c = due)
-        runCurrent()
-        assertEquals(30, desk.state.value.checkin?.day)
-        assertEquals(2, desk.answerCheckin(30, "stop"))
-        assertEquals("""{"day":30,"decision":"stop"}""", fake.asked().single { it.method == "POST" }.body)
-        runCurrent()
-        assertNull(store.company.value.value?.company?.checkin, "answered: the project botdot sent back is taken")
-        assertNull(desk.state.value.checkin)
-        assertFalse(desk.state.value.answeringCheckin)
-        refuse = true
-        assertNull(desk.answerCheckin(30, "keep"), "refused: nothing to carry on with")
-        runCurrent()
-        assertEquals("Already answered", desk.state.value.notice)
-    }
-
-    @Test fun twoCheckinTapsAtOnceAnswerOnce() = twoTapsAtOnce("/company/checkins", """{"company":$kitchen,"paused":0}""") { it.answerCheckin(30, "keep") != null }
+    @Test fun twoCheckinTapsAtOnceAnswerOnce() = twoTapsAtOnce("/company/checkins", """{"company":$kitchen,"paused":0}""") { it.answerCheckin(30, "keep").went }
 
     @Test fun twoChiefChatTapsAtOnceMakeOneChat() = twoTapsAtOnce("/company/chief-chat", """{"chatId":"c1"}""") { it.chiefChat().isNotEmpty() }
 
@@ -654,6 +633,128 @@ class ProjectDeskTest {
         until("the files") { desk.state.value.files.map { it.name } == listOf("plan.md") }
         assertEquals("project=p1", fake.asked().first { it.path == "/company/files" }.query)
         desk.follow(false)
+    }
+
+    // ---------- the arranged board, the check-in, the goals' menu, the pencil and the team chips (#1877) ----------
+
+    @Test fun aBoardNeverArrangedStartsTheCanvasWithEveryTileSavedAtOnce() = runTest {
+        val fake = FakeBotdot { a -> if (a.method == "PUT") 200 to kitchen.dropLast(1) + ""","layout":{"card:k1":[0,0,392,220]}}""" else 200 to "{}" }
+        val (_, desk) = desk(fake, all + BoardCanvas.FEATURE + ProjectFiles.FEATURE)
+        until("the project") { desk.state.value.project != null }
+        assertTrue(desk.state.value.arrangeable, "never arranged, with project-layout")
+        assertNull(desk.state.value.canvas)
+        assertTrue(desk.arrangeFirst())
+        val saved = Api.JSON.parseToJsonElement(fake.asked().single { it.method == "PUT" && it.path == "/company/layout" }.body).jsonObject["layout"]!!.jsonObject
+        assertTrue(saved.keys.containsAll(listOf("card:k1", "new-card", "days", "files")), saved.keys.toString())
+        until("the canvas") { desk.state.value.canvas != null && !desk.state.value.arrangeable }
+    }
+
+    @Test fun theCanvasIsNotStartedWithoutProjectLayoutOrOnABoardAlreadyArranged() = runTest {
+        val without = FakeBotdot { 200 to "{}" }
+        val (_, plain) = desk(without)
+        until("the project") { plain.state.value.project != null }
+        assertFalse(plain.state.value.arrangeable)
+        assertFalse(plain.arrangeFirst())
+        val arranged = FakeBotdot { 200 to "{}" }
+        val (_, done) = desk(arranged, all + BoardCanvas.FEATURE, kitchen.dropLast(1) + ""","layout":{"card:k1":[0,0,392,220]}}""")
+        until("the project") { done.state.value.project != null }
+        assertFalse(done.state.value.arrangeable)
+        assertFalse(done.arrangeFirst())
+        assertTrue(without.asked().none { it.method != "GET" } && arranged.asked().none { it.method != "GET" }, "nothing is saved")
+    }
+
+    @Test fun aCheckinThatWaitsIsAnsweredAndChangeDirectionHandsBackTheChiefsWords() = runTest {
+        val due = kitchen.dropLast(1) + ""","checkin":{"day":30,"objectives":[]}}"""
+        val fake = FakeBotdot { a -> if (a.method == "POST") 200 to """{"company":$kitchen,"paused":2}""" else 200 to "{}" }
+        val (_, desk) = desk(fake, c = due)
+        until("the check-in") { desk.state.value.checkin?.day == 30 }
+        assertFalse(desk.state.value.monthly, "the 90 days: under the days line")
+        val kept = desk.answerCheckin(30, "keep")
+        assertTrue(kept.went)
+        assertEquals("", kept.words)
+        val stopped = desk.answerCheckin(30, "stop")
+        assertTrue(stopped.went)
+        until("it says how many jobs it switched off") { desk.state.value.notice == "Switched off 2 jobs of the project's bots." }
+        val changed = desk.answerCheckin(30, "change")
+        assertEquals("Day 30 check-in of Kitchen: I want to change direction. ", changed.words)
+        val bodies = fake.asked().filter { it.path == "/company/checkins" }.map { it.body }
+        assertEquals(3, bodies.size)
+        assertTrue(bodies[0].contains("\"day\":30") && bodies[0].contains("\"decision\":\"keep\""), bodies[0])
+    }
+
+    @Test fun aRefusedCheckinSaysWhyAndHandsBackNothing() = runTest {
+        val due = kitchen.dropLast(1) + ""","checkin":{"day":30,"objectives":[]}}"""
+        val (_, desk) = desk(FakeBotdot { a -> if (a.method == "POST") 409 to """{"error":"Already answered"}""" else 200 to "{}" }, c = due)
+        until("the check-in") { desk.state.value.checkin != null }
+        val r = desk.answerCheckin(30, "change")
+        assertFalse(r.went)
+        assertEquals("", r.words)
+        until("it says why") { desk.state.value.notice == "Already answered" }
+    }
+
+    @Test fun anOngoingProjectsMonthlyReviewIsItsCheckinWithTheDaysLineOff() = runTest {
+        val ongoing = """{"id":"p1","name":"Home","phase":"running","ongoing":true,"checkin":{"day":0,"objectives":[]}}"""
+        val (_, desk) = desk(FakeBotdot { 200 to "{}" }, c = ongoing)
+        until("the review") { desk.state.value.checkin != null }
+        assertTrue(desk.state.value.monthly)
+        assertNull(desk.state.value.day)
+        assertEquals("Monthly review of Home: I want to change direction. ", ProjectRules.checkinWords(desk.state.value.project!!, 0, true))
+    }
+
+    @Test fun aGoalIsRemovedAtOnceAndComesBackWhenBotdotRefuses() = runTest {
+        val goals = kitchen.dropLast(1) + ""","objectives":[{"id":"o1","name":"Quotes","target":3,"current":1}]}"""
+        val gate = CompletableDeferred<Unit>()
+        val fake = FakeBotdot { a -> if (a.method == "DELETE") { gate.await(); 400 to """{"error":"Not now"}""" } else 200 to "{}" }
+        val (_, desk) = desk(fake, all + GoalAsk.FEATURE + GoalAsk.REMOVE, goals)
+        until("the goal") { desk.state.value.goals.size == 1 }
+        assertTrue(desk.state.value.goalChange && desk.state.value.goalRemove)
+        val removed = async { desk.removeGoal("o1") }
+        until("it leaves the board at once") { desk.state.value.goals.isEmpty() }
+        gate.complete(Unit)
+        assertFalse(removed.await())
+        until("it is back") { desk.state.value.goals.size == 1 }
+        assertEquals("Not now", desk.state.value.notice)
+        assertEquals("/company/objectives/o1", fake.asked().single { it.method == "DELETE" }.path)
+    }
+
+    @Test fun aGoalsChangeStartsAChiefChatAndSendsNothingEmpty() = runTest {
+        val fake = FakeBotdot { a -> if (a.method == "POST") 200 to """{"chatId":"c9"}""" else 200 to "{}" }
+        val (_, desk) = desk(fake, all)
+        until("the project") { desk.state.value.project != null }
+        assertFalse(desk.state.value.goalChange || desk.state.value.goalRemove, "the menu's rows follow botdot's features")
+        assertEquals("", desk.askGoalChange("o1", "  "))
+        assertEquals("c9", desk.askGoalChange("o1", " raise it "))
+        val sent = fake.asked().single { it.path == "/company/objectives/o1/change" }
+        assertTrue(sent.body.contains("\"text\":\"raise it\""), sent.body)
+    }
+
+    @Test fun theBoardsPencilOpensTheManagersChatElseTheProjectsChiefChat() = runTest {
+        val running = kitchen.dropLast(1) + ""","chiefChat":"cc1"}"""
+        val (store, desk) = desk(FakeBotdot { 200 to "{}" }, all + ManyProjects.CARD_EDIT, running)
+        until("the project") { desk.state.value.project != null }
+        assertEquals(ProjectChats.Open(ProjectChats.CHIEF, "cc1"), desk.state.value.editChat, "no manager: the project's own Chief chat")
+        store.company.set(CompanyHeld(company(running.dropLast(1) + ""","lead":"b1"}""")))
+        until("the manager") { desk.state.value.editChat?.kind == ProjectChats.BOT }
+        assertEquals(ProjectChats.Open(ProjectChats.BOT, "b1"), desk.state.value.editChat)
+        store.version.set(VersionInfo(features = all))
+        until("without card-edit") { desk.state.value.editChat == null }
+    }
+
+    @Test fun aMessageThatPointedAtATileNamesItSmallAboveIt() {
+        assertEquals("Latest replies", CardEdit.about(TileRef("replies", "Replies")), "a piece is named by its id in the owner's language")
+        assertEquals("Budget", CardEdit.about(TileRef("card:k1", "Budget")))
+        assertNull(CardEdit.about(TileRef("card:k1", "")))
+        assertNull(CardEdit.about(null))
+    }
+
+    @Test fun theTeamChipsAreOnlyOnABoardWithTheOverviewAsItsTiles() = runTest {
+        val (store, desk) = desk(FakeBotdot { 200 to "{}" })
+        until("the project") { desk.state.value.project != null }
+        assertTrue(desk.state.value.chips.isEmpty(), "teams are on the page itself without overview-board")
+        store.version.set(VersionInfo(features = all + ProjectOverview.BOARD))
+        until("the chips") { desk.state.value.chips.isNotEmpty() }
+        assertEquals(listOf("t1"), desk.state.value.chips.map { it.team.id })
+        assertEquals("g1", desk.state.value.chips.single().chat)
     }
 
     @Test fun everyTeamWithAChatHasAChipThatOpensIt() {

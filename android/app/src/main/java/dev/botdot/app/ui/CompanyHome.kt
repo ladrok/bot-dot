@@ -77,7 +77,6 @@ import dev.botdot.app.data.Objective
 import dev.botdot.app.data.OpeningLine
 import dev.botdot.app.data.Suggested
 import dev.botdot.app.data.tr
-import dev.botdot.app.data.trn
 import kotlinx.coroutines.launch
 
 /** Where the Company's home leads: a bot's chat, the Chief's, Needs you, and a new Chief or bot chat with words started. */
@@ -237,9 +236,9 @@ private fun CompanyHomeBody(ui: CompanyUi, c: Company, ways: CompanyWays, overvi
             val tiles = ids.mapNotNull { id ->
                 when {
                     id == "work" || id == "blockers" || id == "replies" -> feed?.let { f -> Tile(id) { m, fixed -> OverviewTile(id, f, bots, openEntry, m, fixed) } }
-                    id == "days" -> if (on("days")) c.day?.let { day -> Tile(id) { m, _ -> Column(m, verticalArrangement = Arrangement.spacedBy(Space.s12)) { DaysLine(c, day); c.checkin?.let { CheckinCard(ui, it, ways, c.name.ifBlank { c.start }) } } } }
+                    id == "days" -> if (on("days")) c.day?.let { day -> Tile(id) { m, _ -> Column(m, verticalArrangement = Arrangement.spacedBy(Space.s12)) { DaysLine(c, day); c.checkin?.let { CheckinCard(ui, it, ways) } } } }
                         // An ongoing project's monthly review (#925) stands where the 90-day line would.
-                        else c.checkin?.let { k -> Tile(id) { m, _ -> Box(m) { CheckinCard(ui, k, ways, c.name.ifBlank { c.start }, ongoing = true) } } }
+                        else c.checkin?.let { k -> Tile(id) { m, _ -> Box(m) { CheckinCard(ui, k, ways, ongoing = true) } } }
                     id.startsWith("goal:") -> c.objectives.firstOrNull { "goal:${it.id}" == id }?.let { o -> Tile(id) { m, _ -> Box(m) { GoalCard(ui, c, o, ways.onGoalChat.takeIf { GoalAsk.shows(features) }, GoalAsk.removes(features)) } } }
                     id == "new-card" || id.startsWith("card:") -> cards?.let { st -> slotOf[id]?.let { s ->
                         // New card opened: its ask and the picks under it get a card's height, not the button's.
@@ -275,8 +274,8 @@ private fun CompanyHomeBody(ui: CompanyUi, c: Company, ways: CompanyWays, overvi
         feed?.let { f -> listOf("work", "blockers").filter { on(it) }.forEach { k -> OverviewTile(k, f, bots, openEntry) } }
         if (on("days")) {
             c.day?.let { DaysLine(c, it) }
-            c.checkin?.let { CheckinCard(ui, it, ways, c.name.ifBlank { c.start }) }
-        } else if (c.ongoing) c.checkin?.let { CheckinCard(ui, it, ways, c.name.ifBlank { c.start }, ongoing = true) }
+            c.checkin?.let { CheckinCard(ui, it, ways) }
+        } else if (c.ongoing) c.checkin?.let { CheckinCard(ui, it, ways, ongoing = true) }
         val goals = CompanyFloor.DISPLAY in features
         if (goals && on("goals")) Goals(ui, c, ways.onGoalChat.takeIf { GoalAsk.shows(features) }, GoalAsk.removes(features))
         // The teams first; then the Chief, a suggested bot and New team (#690's side column, under them on a phone).
@@ -386,7 +385,7 @@ private fun DaysLine(c: Company, day: Int) {
 }
 
 @Composable
-private fun CheckinCard(ui: CompanyUi, k: CheckinDue, ways: CompanyWays, project: String, ongoing: Boolean = false) {
+private fun CheckinCard(ui: CompanyUi, k: CheckinDue, ways: CompanyWays, ongoing: Boolean = false) {
     val p = LocalPaper.current
     // The answer goes through the shared desk, one at a time ([dev.botdot.app.data.ProjectState.answeringCheckin]); a refusal is said there.
     val desk = ui.desk ?: return
@@ -394,11 +393,8 @@ private fun CheckinCard(ui: CompanyUi, k: CheckinDue, ways: CompanyWays, project
     val busy = s.answeringCheckin
     fun answer(decision: String) {
         if (busy) return
-        ui.scope.launch {
-            val paused = desk.answerCheckin(k.day, decision) ?: return@launch
-            if (decision == "stop") ui.tell(trn(paused, "Switched off {n} job of the project's bots.", "Switched off {n} jobs of the project's bots."))
-            if (decision == "change") ways.onChiefSay((if (ongoing) tr("Monthly review of {project}: I want to change direction.", "project" to project) else tr("Day {n} check-in of {project}: I want to change direction.", "n" to k.day, "project" to project)) + " ")
-        }
+        // Stop's count is said by the desk; Change direction starts a Chief chat with the desk's words.
+        ui.scope.launch { desk.answerCheckin(k.day, decision).takeIf { it.went && it.words.isNotEmpty() }?.let { ways.onChiefSay(it.words) } }
     }
     Column(Modifier.fillMaxWidth().raised(Radius.card, p.warnSoft).padding(Space.s16),
         verticalArrangement = Arrangement.spacedBy(Space.s12)) {

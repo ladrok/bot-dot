@@ -667,5 +667,8 @@
   "Your account is on the new version of botdot.": "Hesabın botdot'un yeni sürümünde.",
   "The move is done.": "Geçiş tamam.",
   "The to-do holds 200 open items; tick or delete some.": "Yapılacaklar listesinde 200 açık madde var; birkaçını işaretle ya da sil.",
-  "The build took too long.": "Kartın oluşturulması çok uzun sürdü."
+  "The build took too long.": "Kartın oluşturulması çok uzun sürdü.",
+  "{name} asked for this after reading outside content. Build it?": "{name} bunu dışarıdan içerik okuduktan sonra istedi. Kart oluşturulsun mu?",
+  "Build it": "Oluştur",
+  "Build the card with its one answer, or Close to drop it.": "Kartı tek cevabıyla oluştur ya da vazgeçmek için kapat."
 }

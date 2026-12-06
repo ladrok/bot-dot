@@ -625,5 +625,8 @@
   "Your account is on the new version of botdot.": "계정이 botdot의 새 버전으로 바뀌었어요.",
   "The move is done.": "옮기기가 끝났어요.",
   "The to-do holds 200 open items; tick or delete some.": "할 일에 열린 항목이 200개 있어요. 몇 개를 완료하거나 삭제해 주세요.",
-  "The build took too long.": "카드를 만드는 데 시간이 너무 오래 걸렸어요."
+  "The build took too long.": "카드를 만드는 데 시간이 너무 오래 걸렸어요.",
+  "{name} asked for this after reading outside content. Build it?": "{name}이(가) 외부 내용을 읽은 뒤 요청했어요. 만들까요?",
+  "Build it": "만들기",
+  "Build the card with its one answer, or Close to drop it.": "하나뿐인 답으로 카드를 만들거나, 닫아서 버리세요."
 }

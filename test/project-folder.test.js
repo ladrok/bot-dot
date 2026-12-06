@@ -185,7 +185,7 @@ test("a card's build reads its own project's folder, read-only, and no other pro
   docker.answer('inspect.json', RUNNING);
   const other = (await srv.api('/company', { method: 'POST', body: { start: 'Elm Street' } })).data.id;
   const build = async (project) => {
-    fs.writeFileSync(path.join(srv.out, 'card-questions.txt'), JSON.stringify({ title: 'Site done', questions: [] }));
+    fs.writeFileSync(path.join(srv.out, 'card-questions.txt'), JSON.stringify({ title: 'Site done', questions: [], reads: 'own' }));
     srv.hold();
     const r = await srv.api(`/company/cards?project=${project}`, { method: 'POST', body: { ask: 'How far is the website?' } });
     assert.equal(r.status, 201, JSON.stringify(r.data));

@@ -22,26 +22,69 @@ struct CardsRow: View {
         VStack(alignment: .leading, spacing: 12) {
             ForEach(Array(ProjectCards.shared.lines(slots: slots).enumerated()), id: \.offset) { _, line in
                 HStack(alignment: .top, spacing: 12) {
-                    ForEach(Array(line.enumerated()), id: \.offset) { _, s in slot(s).frame(maxWidth: .infinity, alignment: .topLeading) }
+                    ForEach(Array(line.enumerated()), id: \.offset) { _, s in
+                        CardSlotView(model: model, state: state, slot: s, figure: figure, canvas: canvas, onLogin: onLogin).frame(maxWidth: .infinity, alignment: .topLeading)
+                    }
                     if line.count == 1, !(line[0].wide) { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
                 }
             }
-            if pieces, !state.pieces.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack {
-                        ForEach(state.pieces, id: \.self) { k in
-                            Button { Task { await model.putPiece(k) } } label: { Label(ProjectBoard.shared.label(k: k), systemImage: "plus") }
-                                .buttonStyle(.bordered).font(.subheadline)
-                        }
+            if pieces { PiecePicks(model: model, state: state) }
+        }
+    }
+}
+
+/// One card, New card, the ask field or the Chief's questions at the full width it is given: a tile of an arranged board,
+/// on the canvas and in the phone's reading order. (The flow's CardsRow puts two to a line, and pads a half one alone.)
+struct CardTile: View {
+    let model: ProjectModel
+    let state: ProjectState
+    let slot: ProjectCardsSlot
+    let figure: FigureDef?
+    var canvas = false
+    /// The pieces under New card's own ask only.
+    var pieces = false
+    var onLogin: () -> Void = {}
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            CardSlotView(model: model, state: state, slot: slot, figure: figure, canvas: canvas, onLogin: onLogin)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+            if pieces { PiecePicks(model: model, state: state) }
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+}
+
+/// The board's pieces not on it yet, under New card's ask.
+private struct PiecePicks: View {
+    let model: ProjectModel
+    let state: ProjectState
+
+    var body: some View {
+        if !state.pieces.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack {
+                    ForEach(state.pieces, id: \.self) { k in
+                        Button { Task { await model.putPiece(k) } } label: { Label(ProjectBoard.shared.label(k: k), systemImage: "plus") }
+                            .buttonStyle(.bordered).font(.subheadline)
                     }
                 }
             }
         }
     }
+}
 
-    @ViewBuilder
-    private func slot(_ s: ProjectCardsSlot) -> some View {
-        switch onEnum(of: s) {
+/// A slot of the cards row: New card, the ask field, the Chief's questions or a card.
+struct CardSlotView: View {
+    let model: ProjectModel
+    let state: ProjectState
+    let slot: ProjectCardsSlot
+    let figure: FigureDef?
+    var canvas = false
+    var onLogin: () -> Void = {}
+
+    var body: some View {
+        switch onEnum(of: slot) {
         case .new:
             Button { model.openCard(ProjectCards.shared.NEW) } label: { Label(tr("New card"), systemImage: "plus") }
                 .buttonStyle(.bordered).clipShape(.capsule)
@@ -67,7 +110,7 @@ struct CardsRow: View {
 }
 
 /// The Chief's small head, as the ask field and the questions show it.
-private struct ChiefHead: View {
+struct ChiefHead: View {
     let figure: FigureDef?
     var size: CGFloat = 28
     var body: some View {
@@ -239,6 +282,8 @@ struct BoardCard: View {
             HStack {
                 Text(card.name).cardFont(.subheadline, scale: scale, weight: .semibold).lineLimit(2)
                 Spacer(minLength: 0)
+                // The pencil points the project's chat at this card (ADR 276); a card still being built has no title of its own yet.
+                CardPencil(id: "card:\(card.id)", label: card.name)
                 Button { if !card.building { onRefresh() } } label: {
                     Image(systemName: "arrow.clockwise")
                         .rotationEffect(.degrees(spinning ? 360 : 0))
@@ -264,6 +309,7 @@ struct BoardCard: View {
             }
         }
         .cardBox(outline: fresh ? .green : nil)
+        .cardRing("card:\(card.id)")
         .accessibilityIdentifier("card-\(card.id)")
         .onChange(of: card.building, initial: true) { _, now in spinning = now }
         .onChange(of: card.textSize) { chosen = nil }
@@ -490,6 +536,8 @@ struct ProjectSettingsView: View {
     var onDeleted: () -> Void = {}
     /// Open, beside the project's folder: the folder in Files.
     var onFolder: (() -> Void)? = nil
+    /// New bot in Add bot's picker: a Chief chat starting with these words.
+    var onNewBot: ((String) -> Void)? = nil
     @State private var name = ""
     @State private var start = ""
     @State private var link = ""
@@ -653,7 +701,7 @@ struct ProjectSettingsView: View {
         }
         .modifier(ProjectNotice(model: model))
         .sheet(isPresented: $adding) {
-            BotPickerView(title: tr("Add bot"), bots: model.state?.addable ?? [], figure: figure) { ids in Task { await model.addOwn(ids) } }
+            BotPickerView(title: tr("Add bot"), bots: model.state?.addable ?? [], figure: figure, onNewBot: onNewBot.map { go in { go(model.newBotWords(nil)) } }) { ids in Task { await model.addOwn(ids) } }
                 .modifier(ProjectNotice(model: model))
         }
         .sheet(item: $team) { d in
@@ -805,9 +853,10 @@ struct ProjectTeamView: View {
     @State private var panel: ProjectPage.TeamRoute?
     @State private var chat: ChatRoute?
     @State private var group: GroupRoute?
+    @State private var chief: ChiefRoute?
 
     /// Where its team rows and keys go: this page's own sheets and chats.
-    var routes: TeamRoutes.Routes { TeamRoutes.Routes(picking: $picking, panel: $panel, chat: $chat, group: $group) }
+    var routes: TeamRoutes.Routes { TeamRoutes.Routes(picking: $picking, panel: $panel, chat: $chat, group: $group, chief: $chief) }
 
     var body: some View {
         Form {
@@ -823,7 +872,7 @@ struct ProjectTeamView: View {
         .navigationBarTitleDisplayMode(.inline)
         .modifier(ProjectNotice(model: model))
         .sheet(isPresented: $adding) {
-            BotPickerView(title: tr("Add bot"), bots: model.state?.addable ?? [], figure: figure) { ids in Task { await model.addOwn(ids) } }
+            BotPickerView(title: tr("Add bot"), bots: model.state?.addable ?? [], figure: figure, onNewBot: { chief = ChiefRoute(words: model.newBotWords(nil)) }) { ids in Task { await model.addOwn(ids) } }
                 .modifier(ProjectNotice(model: model))
         }
         .sheet(item: $team) { d in

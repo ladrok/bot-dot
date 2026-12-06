@@ -378,7 +378,7 @@ struct ProjectPage: View {
     }
 
     private func filesTile(_ s: ProjectState, _ c: Company) -> some View {
-        FilesTile(files: s.files) { file in
+        FilesTile(files: s.files?.files ?? [], line: s.filesLine, problem: s.filesProblem) { file in
             if let folder = c.folder?.name {
                 files = FilesPlace(owner: ProjectFiles.shared.owner(folder: folder), name: folder, path: file.map { ProjectFiles.shared.folderOf(path: $0) } ?? "", file: file ?? "")
             }
@@ -597,9 +597,14 @@ struct OwnKeys: View {
 }
 
 /// The Files tile: the newest files of the project's folder, with when each changed. A tap on its title opens the
-/// folder in Files ([open] with nil), a tap on a file opens it over its folder.
+/// folder in Files ([open] with nil), a tap on a file opens it over its folder. Not a blank tile: one secondary line
+/// says when it is loading, the read failed, the computer is off or there are no files.
 struct FilesTile: View {
     let files: [RecentFile]
+    /// In place of the list: loading, unavailable, the computer off or no files (ProjectFiles.line); nil with files.
+    let line: String?
+    /// Why the last read failed (ProjectFiles.problem); nil when it did not.
+    let problem: String?
     let open: (String?) -> Void
 
     var body: some View {
@@ -612,7 +617,9 @@ struct FilesTile: View {
                 .accessibilityIdentifier("project-files")
                 CardPencil(id: "files", label: tr("Files"))
             }
-            ForEach(files, id: \.path) { f in
+            if let problem { Text(problem).font(.caption).foregroundStyle(.red) }
+            if let line { Text(line).font(.caption).foregroundStyle(.secondary) }
+            ForEach(line == nil ? files : [], id: \.path) { f in
                 Button { open(f.path) } label: {
                     HStack {
                         Image(systemName: "doc.text").foregroundStyle(.secondary)

@@ -1059,7 +1059,7 @@
   const projectBotIds = (c) => new Set([...(c?.bots || []), ...(c?.lead ? [c.lead] : []), ...(c?.teams || []).flatMap((t) => t.bots || []), ...(c?.todos || []).filter((t) => !t.done && t.bot).map((t) => t.bot), ...(typeof ProjectOverview !== 'undefined' ? ProjectOverview.bots(c?.id) : [])]);
   Company.steps.sig = () => {
     const mine = projectBotIds(state.company);
-    return [unfolded(state.company), state.company?.bots || null, Company.calendar?.sig(), Company.files?.sig(), window.BoardView?.sig(), teamOpen, changing, menuFor, sourceFor, apps, filter, menu, pick, editing, [...lingering].map(([id, k]) => [id, k.undone]), [...deleting], deleteHolds.keys(),
+    return [unfolded(state.company), state.company?.bots || null, Company.calendar?.sig(), window.BoardView?.sig(), teamOpen, changing, menuFor, sourceFor, apps, filter, menu, pick, editing, [...lingering].map(([id, k]) => [id, k.undone]), [...deleting], deleteHolds.keys(),
       state.bots.map((b) => [b.id, b.name, b.color, !!question(b)]), // every bot: the pickers and the wait counts
       state.bots.filter((b) => mine.has(b.id)).map((b) => [b.id, b.state, !!b.running, question(b), b.running ? liveLine(b) : keyStatus(b).text]),
       needs().map((x) => x.key), state.view, state.botId, state.groupId, typeof Dock !== 'undefined' && Dock.docked(), (state.groups || []).map((g) => [g.id, g.team || null, !!g.asks]), state.botsKnown, boardFor, teamFor, Company.teamSettings?.sig(), typeof ProjectOverview !== 'undefined' ? ProjectOverview.sig(state.company?.id) : null];

@@ -39,6 +39,9 @@ test('after a restart a card that was waiting in line and one caught mid-build a
   const pid = (await srv.api('/company')).data.company.id;
   const before = srv.runs().filter(isBuild).length;
   const at = new Date().toISOString();
+  // The answer is set before the restart: botdot builds the cards that waited as it boots, and the stand-in reads its
+  // answer when a run starts. Set after the restart, a slow runner's first build read the earlier test's "3".
+  srv.reply('```card\n{"show":"number","value":"9","how":"Read it."}\n```');
   const base = { state: 'asking', at, answers: [], apps: [] };
   srv = await restartServer(srv, (data) => {
     const file = path.join(data, 'project-cards.json');
@@ -52,7 +55,6 @@ test('after a restart a card that was waiting in line and one caught mid-build a
     ];
     writeData(file, cards);
   });
-  srv.reply('```card\n{"show":"number","value":"9","how":"Read it."}\n```');
   for (const id of ['aaaaaaa1', 'aaaaaaa2', 'aaaaaaa4']) assert.equal((await ready(id)).body.value, '9');
   await new Promise((r) => setTimeout(r, 300));
   const open = await card('aaaaaaa3');

@@ -188,18 +188,109 @@ object ProjectTodo {
     fun dueToday(due: String?): Due? = dueKind(due)
     fun rhythmToday(every: String, due: String?): Repeat? = rhythm(every, due)
 
-    /** What an item's chip says, first that applies: how it repeats, that its bot works now, its due day. */
-    enum class Chip { REPEAT, WORKING, DUE }
+    // ---------- what a row says (#1887; web: public/company-todo.js, the same rules) ----------
 
-    fun chip(t: Todo, bot: Bot?): Chip? = when {
-        t.repeat != null -> Chip.REPEAT
-        !t.done && bot?.running == true -> Chip.WORKING
-        t.due != null -> Chip.DUE
+    /**
+     * An item's one chip: its bot [WORKING] on it (started from this item today, and running), [SENT] (started from it today, not
+     * running), [LATE] (its day has passed), [DUE] (its day: a done item's too, it keeps no late state), or none for an item with
+     * no day. A repeat is not a chip, it is the mark [repeats] says: a repeating item shows its day and its lateness like any other.
+     */
+    enum class Chip { WORKING, SENT, LATE, DUE }
+
+    /** The owner's item for a bot that was started on its bot today (ADR 190: only their item starts one; a day long past says Late, not Sent). */
+    private fun startedToday(t: Todo, now: String): Boolean =
+        !t.done && t.by == "you" && !t.bot.isNullOrEmpty() && t.started == now && (t.due.isNullOrEmpty() || t.due == now)
+
+    fun chip(t: Todo, bot: Bot?, now: String = today()): Chip? = when {
+        startedToday(t, now) -> if (bot?.running == true) Chip.WORKING else Chip.SENT
+        t.due.isNullOrEmpty() -> null
+        !t.done && dueKind(t.due, now) == Due.LATE -> Chip.LATE
+        else -> Chip.DUE
+    }
+
+    /** What a chip says; [day] says a day as the phone writes it ("3 Dec", Today, Tomorrow). Late is in words, not only the warning colour. */
+    fun chipWords(chip: Chip, t: Todo, day: (String) -> String): String = when (chip) {
+        Chip.WORKING -> tr("Working")
+        Chip.SENT -> tr("Sent")
+        Chip.LATE -> tr("Late · {day}", "day" to day(t.due.orEmpty()))
+        Chip.DUE -> day(t.due.orEmpty())
+    }
+
+    fun repeats(t: Todo): Boolean = t.repeat != null
+
+    /** The name of the repeat mark: "Repeats Daily". */
+    fun repeatWords(r: Repeat, names: (Int) -> String): String = tr("Repeats {rhythm}", "rhythm" to rhythmLabel(r, names))
+
+    /** Whom an item is for, said as well as drawn. */
+    fun forWords(bot: Bot?): String = if (bot != null) tr("For {name}", "name" to bot.name) else tr("For you")
+
+    /** What Delete acts on: its name is the item's. */
+    fun deleteWords(t: Todo): String = tr("Delete {name}", "name" to t.text)
+
+    /** Whether adding an item for a bot starts it: [NOW] (no day, or one that is today or has passed) or [LATER] (that day, ADR 190). */
+    enum class StartsBot { NOW, LATER }
+
+    /** The first day an item added now gets: the day it has, or its rhythm's first (a weekly one on one of its weekdays, a monthly one on its day), as botdot makes it whole; "" for none. */
+    fun firstDay(repeat: Repeat?, due: String?, now: String = today()): String {
+        val from = due?.takeIf { it.isNotEmpty() } ?: if (repeat != null) now else return ""
+        if (repeat == null) return from
+        val date = LocalDate.parse(from)
+        if (repeat.every == "week" && !repeat.days.isNullOrEmpty() && weekday(date) !in repeat.days) {
+            for (n in 1..7) if (weekday(date.plus(n, DateTimeUnit.DAY)) in repeat.days) return date.plus(n, DateTimeUnit.DAY).toString()
+        }
+        if (repeat.every == "month") {
+            val day = repeat.day ?: date.day
+            fun at(first: LocalDate): LocalDate = LocalDate(first.year, first.month, minOf(day, first.plus(1, DateTimeUnit.MONTH).minus(1, DateTimeUnit.DAY).day))
+            val first = LocalDate(date.year, date.month, 1)
+            val same = at(first)
+            return (if (same >= date) same else at(first.plus(1, DateTimeUnit.MONTH))).toString()
+        }
+        return from
+    }
+
+    fun startsBot(bot: String?, due: String?, now: String = today(), repeat: Repeat? = null): StartsBot? {
+        if (bot.isNullOrEmpty()) return null
+        val day = firstDay(repeat, due, now)
+        return if (day.isEmpty() || day <= now) StartsBot.NOW else StartsBot.LATER
+    }
+
+    /**
+     * What the Add button says: "Send to {bot}" when adding sends the bot to work now, "Add · starts {bot} on {day}" when it starts
+     * on a later day, else "Add". The bot is the one a typed "@Bot text" names, or else [who] (the Who pick); [day] writes a day.
+     */
+    fun addWords(typed: String, bots: List<Bot>, who: String?, due: String?, repeat: Repeat?, now: String = today(), day: (String) -> String): String {
+        val bot = (CompanyFloor.task(typed, bots).bot ?: who)?.let { id -> bots.firstOrNull { it.id == id } } ?: return tr("Add")
+        return when (startsBot(bot.id, due, now, repeat)) {
+            StartsBot.NOW -> tr("Send to {bot}", "bot" to bot.name)
+            StartsBot.LATER -> tr("Add · starts {bot} on {day}", "bot" to bot.name, "day" to day(firstDay(repeat, due, now)))
+            null -> tr("Add")
+        }
+    }
+
+    /** Who added, edited or ticked an item. */
+    enum class By { TICKED, EDITED, ADDED }
+    data class Attribution(val kind: By, val who: String, val at: String? = null)
+
+    /**
+     * Who ticked a done item when that was not the owner, else who wrote its text (`textBy`, ADR 278), else who added it (`by`); null
+     * for the owner's own. [Attribution.who] is "chief" or a bot's id.
+     */
+    fun attribution(t: Todo): Attribution? = when {
+        t.done && !t.doneBy.isNullOrEmpty() && t.doneBy != "you" -> Attribution(By.TICKED, t.doneBy, t.doneAt)
+        !t.textBy.isNullOrEmpty() && t.textBy != "you" -> Attribution(By.EDITED, t.textBy)
+        !t.by.isNullOrEmpty() && t.by != "you" -> Attribution(By.ADDED, t.by)
         else -> null
     }
 
-    /** Its due day has passed and it is still open: its chip in the warning colour. */
-    fun late(t: Todo): Boolean = !t.done && dueKind(t.due) == Due.LATE
+    /** "Added by the Chief", "Edited by Bookkeeper", "Ticked by Bookkeeper · 3h ago"; a bot that is gone is "a bot". */
+    fun attributionWords(a: Attribution, bots: List<Bot>, now: kotlin.time.Instant = Clock.System.now()): String {
+        val name = if (a.who == "chief") tr("the Chief") else bots.firstOrNull { it.id == a.who }?.name ?: tr("a bot")
+        return when (a.kind) {
+            By.TICKED -> tr("Ticked by {name} · {when}", "name" to name, "when" to NotesWake.ago(a.at, now))
+            By.EDITED -> tr("Edited by {name}", "name" to name)
+            By.ADDED -> tr("Added by {name}", "name" to name)
+        }
+    }
 
     /** How an item is drawn: as it is, ticked a moment ago ("Done · Undo"), or deleted and waiting for its DELETE ("Deleted · Undo"). */
     enum class Hold { NONE, DONE, DELETED }
@@ -211,8 +302,14 @@ object ProjectTodo {
      */
     data class Held(val done: Set<String> = emptySet(), val reopening: Set<String> = emptySet(), val deleted: Set<String> = emptySet(), val sent: Set<String> = emptySet())
 
-    /** One item as the panel draws it: the item, whom it is for (null: the owner), its chip, whether it is late, and its [hold]. */
-    class Row(val todo: Todo, val bot: Bot?, val chip: Chip?, val late: Boolean, val hold: Hold = Hold.NONE)
+    /**
+     * One item as the panel draws it: the item, whom it is for (null: the owner), its chip, its [hold], whether it [repeats], the words
+     * that name its head, its Delete, and who added, edited or ticked it ([by], null for the owner's own).
+     */
+    class Row(
+        val todo: Todo, val bot: Bot?, val chip: Chip?, val hold: Hold = Hold.NONE,
+        val repeats: Boolean = false, val forWords: String = "", val deleteWords: String = "", val by: String? = null,
+    )
 
     /**
      * The To-do panel (#692; Android's TodoPanel) under [filter]: its title, its items, and the number by its title,
@@ -245,7 +342,10 @@ object ProjectTodo {
             val deleted = t0.id in held.deleted
             val lingers = full && t0.done && t0.id in held.done && t0.id !in held.reopening && filter != "done"
             val t = if (t0.id in held.reopening) t0.copy(done = false) else t0
-            bots.firstOrNull { it.id == t.bot }.let { b -> Row(t, b, if (full) chip(t, b) else null, late(t), if (deleted) Hold.DELETED else if (lingers) Hold.DONE else Hold.NONE) }
+            bots.firstOrNull { it.id == t.bot }.let { b ->
+                Row(t, b, if (full) chip(t, b) else null, if (deleted) Hold.DELETED else if (lingers) Hold.DONE else Hold.NONE,
+                    repeats = repeats(t), forWords = forWords(b), deleteWords = deleteWords(t), by = if (full && !lingers) attribution(t)?.let { attributionWords(it, bots) } else null)
+            }
         }
         return Panel(
             full = full, title = if (full) tr("To-do") else tr("You"), filter = filter, rows = rows,

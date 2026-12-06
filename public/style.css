@@ -3341,6 +3341,12 @@ button.ct-team:hover, button.ct-team.here { background: var(--sunk); color: var(
 .cf-chip { flex: none; max-width: 40%; padding: var(--sp-4) var(--sp-12); border-radius: var(--r-pill); background: var(--sunk); color: var(--muted); font-size: var(--fs-12); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cf-chip.work { background: color-mix(in srgb, var(--mention) 16%, transparent); color: var(--mention-text); }
 .cf-chip.late { background: var(--warn-soft); color: var(--warn-text); }
+.cf-chip.sent { color: var(--faint); }
+.cf-row-body { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+.cf-row-body .cf-row-text { flex: none; max-width: 100%; }
+.cf-by { font-size: var(--fs-12); color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.cf-rep { flex: none; display: grid; place-items: center; width: 16px; height: 16px; margin-left: calc(-1 * var(--sp-8)); color: var(--faint); }
+.cf-rep svg { display: block; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .cf-todo { cursor: default; }
 .cf-todo input { cursor: pointer; }
 .cf-del { flex: none; width: 26px; height: 26px; color: var(--faint); visibility: hidden; }

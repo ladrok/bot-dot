@@ -1901,5 +1901,14 @@
   "Starts next": "下一个开始",
   "Waiting its turn · {n} ahead": "排队等候 · 前面还有 {n} 个",
   "Thinking of questions…": "正在想问题…",
-  "Couldn't refresh · from {when}": "更新失败 · 数据来自{when}"
+  "Couldn't refresh · from {when}": "更新失败 · 数据来自{when}",
+  "Late · {day}": "已逾期 · {day}",
+  "Repeats {rhythm}": "重复：{rhythm}",
+  "Ticked by {name} · {when}": "{name}已完成 · {when}",
+  "Edited by {name}": "{name}已编辑",
+  "Added by {name}": "{name}已添加",
+  "For {name}": "给{name}",
+  "For you": "给你",
+  "Send to {bot}": "发送给{bot}",
+  "Add · starts {bot} on {day}": "添加 · {bot}将于{day}开始"
 }

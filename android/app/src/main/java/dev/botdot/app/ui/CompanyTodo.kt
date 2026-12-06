@@ -20,12 +20,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Checkbox
@@ -52,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -79,11 +83,14 @@ import java.time.format.TextStyle
 /** A weekday's short name in the interface's language, 0 Sunday. */
 internal fun weekdayName(d: Int): String = java.time.DayOfWeek.of(if (d == 0) 7 else d).getDisplayName(TextStyle.SHORT, I18n.locale)
 
+/** A day as a date, "3 Nov". */
+internal fun dateLabel(due: String): String = runCatching { LocalDate.parse(due).format(java.time.format.DateTimeFormatter.ofPattern(I18n.shortDay, I18n.locale)) }.getOrDefault(due)
+
 /** A day as the To-do and the calendar say it: Today, Tomorrow, else "3 Nov". */
 internal fun dueLabel(due: String): String = when (ProjectTodo.dueKind(due)) {
     ProjectTodo.Due.TODAY -> tr("Today")
     ProjectTodo.Due.TOMORROW -> tr("Tomorrow")
-    else -> runCatching { LocalDate.parse(due).format(java.time.format.DateTimeFormatter.ofPattern(I18n.shortDay, I18n.locale)) }.getOrDefault(due)
+    else -> dateLabel(due)
 }
 
 /** The owner's own head: a person on a filled circle. */
@@ -97,8 +104,8 @@ internal fun YouHead(size: Int = 24) {
 
 /**
  * The To-do panel under the floor (#692, #694; web: todoPanelHTML in public/company-home.js): All, You, Bots and
- * Done; in All and You the week's plan; the project's items, each with whom it is for, its chip (how it repeats, that
- * its bot works, its due day), its tick and Delete; Add a task with who and when; then the decisions. What waits for
+ * Done; in All and You the week's plan; the project's items, each with whom it is for, its chip (that its bot works
+ * on it or was sent it, its due day, late in words; a repeat is a small mark beside it), who added, edited or ticked it, its tick and Delete; Add a task with who and when; then the decisions. What waits for
  * the owner is in Needs you, not here (#1833). A server without `project-todos` gets the owner's tasks as before.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -130,10 +137,11 @@ internal fun TodoPanel(ui: CompanyUi, c: Company, bots: List<Bot>, features: Col
 private fun Filters(on: String, onPick: (String) -> Unit) {
     val p = LocalPaper.current
     val words = mapOf("all" to tr("All"), "you" to tr("You"), "bots" to tr("Bots"), "done" to tr("Done"))
-    Row(Modifier.fillMaxWidth().clip(Radius.card).background(p.raise2).padding(Space.s4)) {
+    // A segmented group (selectable, one on): its words name each, and TalkBack says which is selected; not tabs, there is no tab panel.
+    Row(Modifier.fillMaxWidth().clip(Radius.card).background(p.raise2).padding(Space.s4).selectableGroup()) {
         ProjectTodo.FILTERS.forEach { k ->
-            Box(Modifier.weight(1f).clip(Radius.small).background(if (k == on) p.fill else Color.Transparent).clickable(onClickLabel = words[k]) { onPick(k) }
-                .heightIn(min = 36.dp).semantics { contentDescription = words[k].orEmpty() }, contentAlignment = Alignment.Center) {
+            Box(Modifier.weight(1f).clip(Radius.small).background(if (k == on) p.fill else Color.Transparent).selectable(selected = k == on, role = Role.RadioButton) { onPick(k) }
+                .heightIn(min = 36.dp), contentAlignment = Alignment.Center) {
                 Text(words[k].orEmpty(), color = if (k == on) p.text else p.muted, fontSize = Type.s12, fontWeight = if (k == on) FontWeight.SemiBold else FontWeight.Normal)
             }
         }
@@ -174,7 +182,7 @@ private fun TodoRow(ui: CompanyUi, desk: ProjectDesk, r: ProjectTodo.Row, full: 
     if (editing && canEdit) { EditText(ui, desk, t, bot) { editing = false }; return }
     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
         Box {
-            Box(Modifier.then(if (canEdit) Modifier.clip(CircleShape).clickable(onClickLabel = bot?.name ?: tr("You")) { whoOpen = true } else Modifier)) {
+            Box(Modifier.semantics { contentDescription = r.forWords }.then(if (canEdit) Modifier.clip(CircleShape).clickable(onClickLabel = bot?.name ?: tr("You")) { whoOpen = true } else Modifier)) {
                 if (bot != null) BotFigure(bot.color, "idle", 24, bot.outfit) else YouHead()
             }
             DropdownMenu(whoOpen, { whoOpen = false }) {
@@ -184,16 +192,21 @@ private fun TodoRow(ui: CompanyUi, desk: ProjectDesk, r: ProjectTodo.Row, full: 
                 }
             }
         }
-        Text(t.text, color = if (t.done) p.faint else p.text, fontSize = Type.s14, lineHeight = Type.line20, maxLines = 3, overflow = TextOverflow.Ellipsis,
-            textDecoration = if (t.done) TextDecoration.LineThrough else null,
-            modifier = Modifier.weight(1f).padding(horizontal = Space.s12).then(if (canEdit) Modifier.combinedClickable(onLongClickLabel = tr("Edit"), onLongClick = { editing = true }, onClick = {}) else Modifier))
+        Column(Modifier.weight(1f).padding(horizontal = Space.s12)) {
+            Text(t.text, color = if (t.done) p.faint else p.text, fontSize = Type.s14, lineHeight = Type.line20, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                textDecoration = if (t.done) TextDecoration.LineThrough else null,
+                modifier = Modifier.then(if (canEdit) Modifier.combinedClickable(onLongClickLabel = tr("Edit"), onLongClick = { editing = true }, onClick = {}) else Modifier))
+            // Who added, edited or ticked it, when that was not the owner (#1887).
+            r.by?.let { Text(it, color = p.faint, fontSize = Type.s12, lineHeight = Type.line16, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        }
         if (r.hold == ProjectTodo.Hold.DONE) {
             UndoLine(tr("Done")) { ui.scope.launch { desk.untickTodo(t.id) } }
         } else {
             if (full) TodoChip(r, if (canEdit) ({ whenOpen = true }) else null)
+            // The tick and Delete are named by their item: a list of twenty is not twenty "Done" (Material gives the checked state).
             Checkbox(t.done, { done -> ui.scope.launch { desk.tickTodo(t.id, done) } }, colors = CheckboxDefaults.colors(checkedColor = p.ink, checkmarkColor = p.inkText, uncheckedColor = p.line2),
-                modifier = Modifier.semantics { contentDescription = tr("Done") })
-            if (full) RoundButton(Icons.Filled.Close, tr("Delete"), size = 32.dp) { ui.scope.launch { desk.deleteTodo(t.id) } }
+                modifier = Modifier.semantics { contentDescription = t.text })
+            if (full) RoundButton(Icons.Filled.Close, r.deleteWords, size = 48.dp) { ui.scope.launch { desk.deleteTodo(t.id) } }
         }
     }
     if (whenOpen) ModalBottomSheet(onDismissRequest = { whenOpen = false }) {
@@ -224,23 +237,32 @@ private fun EditText(ui: CompanyUi, desk: ProjectDesk, t: Todo, bot: Bot?, onClo
     }
 }
 
-/** How it repeats, else that its bot works now, else its due day (late in the warning colour): ProjectTodo.chip. [onClick] makes it the way to the When sheet (#1882), also where it is empty. */
+/**
+ * Its one chip (ProjectTodo.chip, #1887): that its bot works on it or was sent it today, else its due day, late in words ("Late ·
+ * 3 Dec") as well as the warning colour, a repeating item's too; a repeat is a small mark beside it, named "Repeats Weekly".
+ * [onClick] makes it the way to the When sheet (#1882), also where it is empty.
+ */
 @Composable
 private fun TodoChip(r: ProjectTodo.Row, onClick: (() -> Unit)?) {
     val p = LocalPaper.current
     val t = r.todo
     val tap = if (onClick != null) Modifier.clickable(onClickLabel = tr("Due"), onClick = onClick) else Modifier
-    val (text, color) = when (r.chip) {
-        ProjectTodo.Chip.REPEAT -> ProjectTodo.rhythmLabel(t.repeat!!, ::weekdayName) to p.muted
-        ProjectTodo.Chip.WORKING -> tr("Working") to p.okText
-        ProjectTodo.Chip.DUE -> dueLabel(t.due!!) to if (r.late) p.warnText else p.muted
-        null -> {
-            if (onClick != null) RoundButton(Icons.Outlined.CalendarMonth, tr("Due"), size = 32.dp, onClick = onClick)
-            return
+    val chip = r.chip
+    if (chip == null) {
+        if (onClick != null) RoundButton(Icons.Outlined.CalendarMonth, tr("Due"), size = 32.dp, onClick = onClick)
+    } else {
+        val color = when (chip) {
+            ProjectTodo.Chip.LATE -> p.warnText
+            ProjectTodo.Chip.WORKING -> p.okText
+            ProjectTodo.Chip.SENT -> p.faint
+            ProjectTodo.Chip.DUE -> p.muted
         }
+        Text(ProjectTodo.chipWords(chip, t, ::dueLabel), color = color, fontSize = Type.s12, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = 110.dp).clip(Radius.pill).background(p.sunk).then(tap).padding(horizontal = Space.s8, vertical = Space.s4))
     }
-    Text(text, color = color, fontSize = Type.s12, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.widthIn(max = 110.dp).clip(Radius.pill).background(p.sunk).then(tap).padding(horizontal = Space.s8, vertical = Space.s4))
+    t.repeat?.let { rep ->
+        Icon(Icons.Filled.Repeat, contentDescription = ProjectTodo.repeatWords(rep, ::weekdayName), tint = p.faint, modifier = Modifier.padding(start = Space.s4).size(14.dp))
+    }
 }
 
 /** Add a task: whom it is for (a head that opens the project's bots), the text, when (a day and how it repeats), Add. "@Bot text" still gives it to that bot. */
@@ -280,7 +302,8 @@ private fun AddTodo(ui: CompanyUi, desk: ProjectDesk, adding: Boolean, c: Compan
         if (whenWords != null) Text(whenWords, color = p.text, fontSize = Type.s12, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.widthIn(max = 90.dp).clip(Radius.pill).background(p.sunk).clickable(onClickLabel = tr("Due")) { whenOpen = true }.padding(horizontal = Space.s12, vertical = Space.s8))
         else RoundButton(Icons.Outlined.CalendarMonth, tr("Due"), size = 40.dp) { whenOpen = true }
-        GoButton(tr("Add"), enabled = typed.isNotBlank(), busy = adding) { go() }
+        // Says that adding sends the bot to work, or starts it on a day (ADR 190): "Send to Ada", "Add · starts Ada on Fri".
+        GoButton(ProjectTodo.addWords(typed, bots, who, due, repeat, day = ::dateLabel), enabled = typed.isNotBlank(), busy = adding, modifier = Modifier.widthIn(max = 180.dp), maxLines = 1) { go() }
     }
     if (whenOpen) ModalBottomSheet(onDismissRequest = { whenOpen = false }) {
         WhenSheet(due, repeat) { d, rr -> due = d; repeat = rr }

@@ -377,22 +377,37 @@
   const weekday = (d) => weekdayIn(d, 'short');
   const rhythmLabel = (r) => (r.every === 'day' || (r.every === 'week' && r.days?.length === 7) ? tr('Daily')
     : r.every === 'week' ? (r.days || []).map(weekday).join(', ') : r.every === 'month' ? tr('Monthly') : tr('Every {n} days', { n: r.n }));
+  // A day as a date, "3 Dec"; dueLabel says Today and Tomorrow in words.
+  const dateLabel = (due) => new Date(`${due}T12:00:00Z`).toLocaleDateString(I18n.locale, { day: 'numeric', month: 'short', timeZone: 'UTC' });
   function dueLabel(due) {
     const kind = CompanyTodo.dueKind(due, CompanyTodo.today());
     if (kind === 'today') return tr('Today');
     if (kind === 'tomorrow') return tr('Tomorrow');
-    return new Date(`${due}T12:00:00Z`).toLocaleDateString(I18n.locale, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+    return dateLabel(due);
   }
   // The bots an item may be for: the project's, or every bot while it has no team.
   const projectBots = (c) => { const ids = new Set([...c.teams.flatMap((t) => t.bots), ...(c.bots || [])]); const in_ = state.bots.filter((b) => ids.has(b.id)); return in_.length ? in_ : state.bots; };
   const head = (b) => (b ? botFigure(colorOf(b), 'idle', 'sm', outfitOf(b)) : chiefFigure('sm'));
   const you = `<span class="cf-you sm">${YOU}</span>`;
-  // An item's chip: how it repeats, else that its bot works now, else its due day.
+  // An item's one chip (CompanyTodo.chip, #1887): that its bot works on it now, that it was sent to it today, its due day
+  // (late in words, a repeating item's too), or none. A repeat is the small mark beside it, `repeatMark`.
   function chipParts(t) {
-    if (t.repeat) return { label: rhythmLabel(t.repeat), cls: '' };
-    if (!t.done && t.bot && botById(t.bot)?.running) return { label: tr('Working'), cls: ' work' };
-    if (t.due) return { label: dueLabel(t.due), cls: !t.done && CompanyTodo.dueKind(t.due, CompanyTodo.today()) === 'late' ? ' late' : '' };
-    return null;
+    const kind = CompanyTodo.chip(t, { running: !!(t.bot && botById(t.bot)?.running) });
+    if (kind === 'working') return { label: tr('Working'), cls: ' work' };
+    if (kind === 'sent') return { label: tr('Sent'), cls: ' sent' };
+    if (kind === 'late') return { label: tr('Late · {day}', { day: dueLabel(t.due) }), cls: ' late' };
+    return kind ? { label: dueLabel(t.due), cls: '' } : null;
+  }
+  const REPEAT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>';
+  const repeatMark = (t) => (t.repeat ? `<span class="cf-rep" role="img" aria-label="${esc(tr('Repeats {rhythm}', { rhythm: rhythmLabel(t.repeat) }))}" title="${esc(tr('Repeats {rhythm}', { rhythm: rhythmLabel(t.repeat) }))}">${REPEAT}</span>` : '');
+  // Who added, edited or ticked an item when that was not the owner: one muted line under its text (#1887). A bot that is
+  // gone is "a bot"; the Chief is "the Chief".
+  const actorName = (who) => (who === 'chief' ? tr('the Chief') : botById(who)?.name || tr('a bot'));
+  function attributionLine(t) {
+    const a = CompanyTodo.attribution(t);
+    if (!a) return '';
+    const name = actorName(a.who);
+    return a.kind === 'ticked' ? tr('Ticked by {name} · {when}', { name, when: ago(a.at) }) : a.kind === 'edited' ? tr('Edited by {name}', { name }) : tr('Added by {name}', { name });
   }
   // ---------- editing an item, and Undo (#1882, docs/decisions) ----------
   // The pieces of an open item are tappable, no new buttons: its text opens a field in the row, its chip (or the empty
@@ -420,11 +435,17 @@
     }
     const c = chipParts(x);
     const open = !x.done;
-    const faceHTML = open ? `<button type="button" class="cf-who" data-cf-head="${id}" aria-label="${esc(bot ? bot.name : tr('You'))}" aria-expanded="${editing?.id === x.id && editing.part === 'who'}">${face}</button>` : face;
-    const text = open ? `<button type="button" class="cf-row-text cf-edit-text" data-cf-edit-text="${id}" title="${esc(tr('Edit'))}">${esc(x.text)}</button>` : `<span class="cf-row-text">${esc(x.text)}</span>`;
-    const chip = open ? `<button type="button" class="cf-chip${c ? c.cls : ' empty'}" data-cf-chip="${id}" aria-label="${esc(tr('Due'))}" aria-expanded="${editing?.id === x.id && editing.part === 'when'}">${c ? esc(c.label) : CAL}</button>`
+    // Who it is for is said, not only drawn: "For Bob" or "For you" (a button's name while its head opens the Who menu).
+    const forWho = bot ? tr('For {name}', { name: bot.name }) : tr('For you');
+    const faceHTML = open ? `<button type="button" class="cf-who" data-cf-head="${id}" aria-label="${esc(forWho)}" aria-expanded="${editing?.id === x.id && editing.part === 'who'}">${face}</button>` : `${face}<span class="sr-only">${esc(forWho)}</span>`;
+    // The text names its tick: the checkbox is labelled by it, so a list of twenty reads twenty different items.
+    const text = open ? `<button type="button" class="cf-row-text cf-edit-text" id="cf-text-${id}" data-cf-edit-text="${id}" title="${esc(tr('Edit'))}">${esc(x.text)}</button>` : `<span class="cf-row-text" id="cf-text-${id}">${esc(x.text)}</span>`;
+    const by = attributionLine(x);
+    const body = by ? `<span class="cf-row-body">${text}<span class="cf-by">${esc(by)}</span></span>` : text;
+    // A chip with words is named by them; the empty one, a calendar, is "Due".
+    const chip = open ? (c ? `<button type="button" class="cf-chip${c.cls}" data-cf-chip="${id}" aria-expanded="${editing?.id === x.id && editing.part === 'when'}">${esc(c.label)}</button>` : `<button type="button" class="cf-chip empty" data-cf-chip="${id}" aria-label="${esc(tr('Due'))}" aria-expanded="${editing?.id === x.id && editing.part === 'when'}">${CAL}</button>`)
       : c ? `<span class="cf-chip${c.cls}">${esc(c.label)}</span>` : '';
-    return `<div class="cf-row cf-todo${x.done ? ' done' : ''}">${faceHTML}${text}${chip}<label class="cf-check"><input type="checkbox" data-cf-todo="${id}"${x.done ? ' checked' : ''} aria-label="${tr('Done')}"></label><button type="button" class="icon-btn cf-del" data-cf-del="${id}" aria-label="${tr('Delete')}">${X}</button></div>`;
+    return `<div class="cf-row cf-todo${x.done ? ' done' : ''}">${faceHTML}${body}${chip}${repeatMark(x)}<label class="cf-check"><input type="checkbox" data-cf-todo="${id}"${x.done ? ' checked' : ''} aria-labelledby="cf-text-${id}"></label><button type="button" class="icon-btn cf-del" data-cf-del="${id}" aria-label="${esc(tr('Delete {name}', { name: x.text }))}">${X}</button></div>`;
   }
   // What an item shows in the list: the row, "Deleted · Undo" in its place while the DELETE waits, nothing once sent;
   // under the row the Who or When menu it opened.
@@ -442,7 +463,16 @@
     const days = r?.every === 'week' ? `<div class="cf-weekdays">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<button type="button" class="${r.days.includes(d) ? 'on' : ''}" ${a('day')}="${d}" aria-pressed="${r.days.includes(d)}" aria-label="${esc(weekdayIn(d, 'long'))}">${esc(weekday(d))}</button>`).join('')}</div>` : '';
     const n = r?.every === 'days' ? `<label class="cf-every">${tr('Every {n} days', { n: `<input type="number" min="2" max="365" value="${r.n}" ${a('n')} aria-label="${tr('Days')}">` })}</label>` : '';
     return `<div class="cf-menu cf-when-menu">${quick}<input type="date" value="${esc(due)}" ${a('due')} aria-label="${tr('Due')}">
-      <div class="kit-seg">${RHYTHMS.map(([k, label]) => `<button type="button" class="${(r?.every || '') === k ? 'on' : ''}" ${a('rhythm')}="${k}">${label()}</button>`).join('')}</div>${days}${n}</div>`;
+      <div class="kit-seg">${RHYTHMS.map(([k, label]) => `<button type="button" class="${(r?.every || '') === k ? 'on' : ''}" aria-pressed="${(r?.every || '') === k}" ${a('rhythm')}="${k}">${label()}</button>`).join('')}</div>${days}${n}</div>`;
+  }
+  // What the Add button says: that adding the item sends its bot to work now, or starts it on a later day (ADR 190), else
+  // "Add". The bot is the one "@Bot text" names, or else the Who pick; a day is the Due of When, or its rhythm's first.
+  function addLabel(typed) {
+    const bot = botById(CompanyFloor.task(typed, state.bots).bot || pick.bot);
+    const starts = CompanyTodo.startsBot(bot?.id, pick.due, CompanyTodo.today(), pick.repeat);
+    if (starts === 'now') return esc(tr('Send to {bot}', { bot: bot.name }));
+    if (starts === 'later') return esc(tr('Add · starts {bot} on {day}', { bot: bot.name, day: dateLabel(CompanyTodo.firstDay(pick.repeat, pick.due, CompanyTodo.today())) }));
+    return tr('Add');
   }
   function menuHTML(c) {
     if (menu === 'who') {
@@ -458,10 +488,10 @@
     const who = pick.bot && botById(pick.bot);
     const when = pick.repeat ? rhythmLabel(pick.repeat) : pick.due ? dueLabel(pick.due) : '';
     return `<div class="cf-panel-head" data-cf-todo-head><h2>${tr('To-do')}</h2>${n ? `<span class="cf-count">${n}</span>` : ''}</div>
-      <div class="kit-seg cf-filters" role="tablist">${CompanyTodo.FILTERS.map((k) => `<button type="button" role="tab" class="${filter === k ? 'on' : ''}" aria-selected="${filter === k}" data-cf-filter="${k}">${FILTER[k]()}</button>`).join('')}</div>
+      <div class="kit-seg cf-filters" role="group" aria-label="${tr('Show')}">${CompanyTodo.FILTERS.map((k) => `<button type="button" class="${filter === k ? 'on' : ''}" aria-pressed="${filter === k}" data-cf-filter="${k}">${FILTER[k]()}</button>`).join('')}</div>
       ${asks ? planHTML(c) : ''}
       <div class="cf-rows">${rows}</div>
-      <div class="cf-add-wrap"><form class="co-ask small cf-add" id="cf-add"><button type="button" class="cf-who" data-cf-who aria-label="${esc(who ? who.name : tr('You'))}">${who ? head(who) : you}</button><input name="task" autocomplete="off" maxlength="300" placeholder="${tr('Add a task')}" aria-label="${tr('Add a task')}" /><button type="button" class="cf-when${when ? ' set' : ''}" data-cf-when aria-label="${tr('Due')}">${when ? esc(when) : CAL}</button><button type="submit" class="co-go">${tr('Add')}</button></form>
+      <div class="cf-add-wrap"><form class="co-ask small cf-add" id="cf-add"><button type="button" class="cf-who" data-cf-who aria-label="${esc(who ? who.name : tr('You'))}">${who ? head(who) : you}</button><input name="task" autocomplete="off" maxlength="300" placeholder="${tr('Add a task')}" aria-label="${tr('Add a task')}" /><button type="button" class="cf-when${when ? ' set' : ''}" data-cf-when aria-label="${tr('Due')}">${when ? esc(when) : CAL}</button><button type="submit" class="co-go" data-cf-add-go>${addLabel('')}</button></form>
       ${menuHTML(c)}</div>
       ${decisionsHTML(c)}`;
   }
@@ -732,6 +762,11 @@
       button.disabled = false;
     };
     const add = $('#cf-add', root);
+    if (add) {
+      const label = () => { const go = $('[data-cf-add-go]', add); const text = addLabel(add.task.value); if (go && go.innerHTML !== text) go.innerHTML = text; };
+      add.task.addEventListener('input', label);
+      label();
+    }
     if (add) add.onsubmit = async (e) => {
       e.preventDefault();
       const t = CompanyFloor.task(add.task.value, state.bots);

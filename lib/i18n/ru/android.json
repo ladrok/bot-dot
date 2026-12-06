@@ -692,5 +692,15 @@
   "Starts next": "Начнётся следующей",
   "Waiting its turn · {n} ahead": "Ждёт своей очереди · впереди: {n}",
   "Thinking of questions…": "Продумывание вопросов…",
-  "Couldn't refresh · from {when}": "Не удалось обновить · данные: {when}"
+  "Couldn't refresh · from {when}": "Не удалось обновить · данные: {when}",
+  "Late · {day}": "Просрочено · {day}",
+  "Repeats {rhythm}": "Повтор: {rhythm}",
+  "Ticked by {name} · {when}": "Выполнено: {name} · {when}",
+  "Edited by {name}": "Изменено: {name}",
+  "Added by {name}": "Добавлено: {name}",
+  "For {name}": "Для: {name}",
+  "For you": "Для вас",
+  "Send to {bot}": "Отправить: {bot}",
+  "Add · starts {bot} on {day}": "Добавить · {bot} начнёт {day}",
+  "Repeat": "Повторять"
 }

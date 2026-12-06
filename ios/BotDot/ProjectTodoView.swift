@@ -43,14 +43,18 @@ enum TodoWords {
     /// A weekday's short name, 0 Sunday.
     static func weekday(_ d: Int32) -> String { Calendar.current.shortWeekdaySymbols[Int(d) % 7] }
 
+    /// A day as a date, "3 Nov".
+    static func date(_ due: String) -> String {
+        guard let d = ISODay.date(due) else { return due }
+        return d.formatted(.dateTime.day().month(.abbreviated))
+    }
+
     /// Today, Tomorrow, else "3 Nov".
     static func day(_ due: String) -> String {
         switch ProjectTodo.shared.dueToday(due: due) {
         case .today: return tr("Today")
         case .tomorrow: return tr("Tomorrow")
-        default:
-            guard let d = ISODay.date(due) else { return due }
-            return d.formatted(.dateTime.day().month(.abbreviated))
+        default: return date(due)
         }
     }
 
@@ -59,14 +63,14 @@ enum TodoWords {
         return due.map(day)
     }
 
+    /// The chip's words (ProjectTodo.chip, #1887): Working, Sent, "Late · 3 Dec" or the day; a repeat is its own mark (`repeatWords`).
     static func chip(_ r: ProjectTodo.Row) -> String? {
-        switch r.chip {
-        case .`repeat`: return r.todo.`repeat`.map { ProjectTodo.shared.rhythmLabel(r: $0) { weekday($0.int32Value) } }
-        case .working: return tr("Working")
-        case .due: return r.todo.due.map(day)
-        default: return nil
-        }
+        guard let chip = r.chip else { return nil }
+        return ProjectTodo.shared.chipWords(chip: chip, t: r.todo) { day($0) }
     }
+
+    /// The name of the repeat mark: "Repeats Weekly".
+    static func repeatWords(_ r: Repeat) -> String { ProjectTodo.shared.repeatWords(r: r) { weekday($0.int32Value) } }
 }
 
 /// "Done · Undo", "Deleted · Undo" or "Removed · Undo" (#1882): the line stands a few seconds, and Undo sends nothing the owner would lose.
@@ -117,25 +121,35 @@ private struct TodoRowView: View {
                         Button(tr("You")) { Task { await model.editTodo(t.id, bot: "") } }
                         ForEach(forBots, id: \.id) { b in Button(b.name) { Task { await model.editTodo(t.id, bot: b.id) } } }
                     } label: { head(size: 24) }
+                    .accessibilityLabel(row.forWords)
                 } else {
-                    head(size: 24)
+                    head(size: 24).accessibilityLabel(row.forWords)
                 }
-                Text(t.text).font(.subheadline).lineLimit(3).foregroundStyle(t.done ? .tertiary : .primary).strikethrough(t.done)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(.rect)
-                    .onLongPressGesture { if canEdit { typed = t.text; editing = true } }
-                    .accessibilityAction(named: tr("Edit")) { if canEdit { typed = t.text; editing = true } }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(t.text).font(.subheadline).lineLimit(3).foregroundStyle(t.done ? .tertiary : .primary).strikethrough(t.done)
+                        .contentShape(.rect)
+                        .onLongPressGesture { if canEdit { typed = t.text; editing = true } }
+                        .accessibilityAction(named: tr("Edit")) { if canEdit { typed = t.text; editing = true } }
+                    // Who added, edited or ticked it, when that was not the owner (#1887).
+                    if let by = row.by { Text(by).font(.caption).foregroundStyle(.tertiary).lineLimit(1) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 if row.hold == .done {
                     UndoLine(what: tr("Done")) { Task { await model.untickTodo(t.id) } }
                 } else {
                     if full { chip }
+                    if let r = t.`repeat` {
+                        Image(systemName: "repeat").font(.caption).foregroundStyle(.tertiary).accessibilityLabel(TodoWords.repeatWords(r))
+                    }
+                    // The tick and Delete are named by their item: a list of twenty is not twenty "Done".
                     Button { Task { await model.tickTodo(t.id, !t.done) } } label: {
                         Image(systemName: t.done ? "checkmark.circle.fill" : "circle").imageScale(.large).frame(minWidth: 44, minHeight: 44)
                     }
-                    .accessibilityLabel(tr("Done"))
+                    .accessibilityLabel(t.text)
+                    .accessibilityAddTraits(t.done ? .isSelected : [])
                     if full {
                         Button { Task { await model.deleteTodo(t.id) } } label: { Image(systemName: "xmark").foregroundStyle(.secondary).frame(minWidth: 44, minHeight: 44) }
-                            .accessibilityLabel(tr("Delete"))
+                            .accessibilityLabel(row.deleteWords)
                     }
                 }
             }
@@ -149,7 +163,7 @@ private struct TodoRowView: View {
             Button { if canEdit { picking = true } } label: {
                 if let text {
                     Text(text).font(.caption).lineLimit(1)
-                        .foregroundStyle(row.chip == .working ? .green : row.late ? .orange : .secondary)
+                        .foregroundStyle(row.chip == .working ? .green : row.chip == .late ? .orange : row.chip == .sent ? .gray : .secondary)
                         .padding(.horizontal, 8).padding(.vertical, 4)
                         .background(Color.secondary.opacity(0.12), in: .capsule)
                 } else {
@@ -157,7 +171,7 @@ private struct TodoRowView: View {
                 }
             }
             .disabled(!canEdit)
-            .accessibilityLabel(tr("Due"))
+            .accessibilityLabel(text ?? tr("Due"))
         }
     }
 
@@ -257,9 +271,14 @@ private struct AddTodoRow: View {
                 }
                 .accessibilityLabel(tr("Due"))
             }
-            Button(tr("Add"), action: go).disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty || adding)
+            // Says that adding sends the bot to work, or starts it on a day (ADR 190): "Send to Ada", "Add · starts Ada on Fri".
+            Button(addWords, action: go).lineLimit(1).disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty || adding)
         }
         .sheet(isPresented: $picking) { WhenSheet(due: $due, repeat_: $repeat_).presentationDetents([.medium]) }
+    }
+
+    private var addWords: String {
+        ProjectTodo.shared.addWords(typed: typed, bots: forBots, who: who?.id, due: due, repeat: repeat_, now: ISODay.string(.now)) { TodoWords.date($0) }
     }
 
     private func go() {
@@ -284,7 +303,7 @@ private struct WhenSheet: View {
                 }
             }
             Section {
-                Picker(tr("Due"), selection: Binding(get: { repeat_?.every ?? "" }, set: { repeat_ = ProjectTodo.shared.rhythmToday(every: $0, due: due) })) {
+                Picker(tr("Repeat"), selection: Binding(get: { repeat_?.every ?? "" }, set: { repeat_ = ProjectTodo.shared.rhythmToday(every: $0, due: due) })) {
                     ForEach(ProjectTodo.shared.RHYTHMS, id: \.self) { k in Text(Self.rhythmWord(k)).tag(k) }
                 }
                 .pickerStyle(.segmented)

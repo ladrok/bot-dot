@@ -47,7 +47,7 @@ const clear = (l) => { for (const a of Object.keys(l)) for (const b of Object.ke
     assert.equal(await page.locator('[data-bc-arrange]').count(), 0, 'no Arrange button');
     // A click in the flow still clicks: the To-do's Done tab opens, and nothing is arranged.
     await page.locator('[data-cf-filter="done"]').click();
-    await page.locator('[data-cf-filter="done"][aria-selected="true"]').waitFor({ timeout: 10000 });
+    await page.locator('[data-cf-filter="done"][aria-pressed="true"]').waitFor({ timeout: 10000 });
     await page.locator('[data-cf-filter="all"]').click();
     assert.equal(await layout(), undefined, 'a click arranges nothing');
 
@@ -63,7 +63,7 @@ const clear = (l) => { for (const a of Object.keys(l)) for (const b of Object.ke
     await answered(page);
     await page.mouse.up();
     await waitFor(async () => (await layout())?.['goal:o1']?.[1] > 300, { what: 'the goal moved' });
-    assert.equal(await page.locator('[data-cf-filter="done"][aria-selected="true"]').count(), 0, 'the drop clicked nothing');
+    assert.equal(await page.locator('[data-cf-filter="done"][aria-pressed="true"]').count(), 0, 'the drop clicked nothing');
     await answer(page); // the page drew botdot's answer
     let l = await layout();
     assert.ok(l.todo[1] >= l['goal:o1'][1] + l['goal:o1'][3] || l.todo[0] >= l['goal:o1'][0] + l['goal:o1'][2], 'the To-do clear of the goal');
@@ -122,7 +122,7 @@ const clear = (l) => { for (const a of Object.keys(l)) for (const b of Object.ke
     const kept = await layout();
     assert.ok(Math.abs(after.width - kept['goal:o1'][2] * s) < 2, 'drawn at its size');
     await page.locator('[data-cf-filter="done"]').click();
-    await page.locator('[data-cf-filter="done"][aria-selected="true"]').waitFor({ timeout: 10000 });
+    await page.locator('[data-cf-filter="done"][aria-pressed="true"]').waitFor({ timeout: 10000 });
     if (shots) await page.screenshot({ path: path.join(shots, 'wide-after.png') });
 
     // A phone reads the board as one column: test/browser/project-layout-phone.cjs (ADR 147).

@@ -1544,5 +1544,15 @@
   "Starts next": "Ist als Nächste dran",
   "Waiting its turn · {n} ahead": "Wartet, bis sie dran ist · {n} davor",
   "Thinking of questions…": "Überlegt sich Fragen…",
-  "Couldn't refresh · from {when}": "Aktualisierung fehlgeschlagen · Stand {when}"
+  "Couldn't refresh · from {when}": "Aktualisierung fehlgeschlagen · Stand {when}",
+  "Late · {day}": "Überfällig · {day}",
+  "Repeats {rhythm}": "Wiederholung: {rhythm}",
+  "Ticked by {name} · {when}": "Abgehakt von {name} · {when}",
+  "Edited by {name}": "Bearbeitet von {name}",
+  "Added by {name}": "Hinzugefügt von {name}",
+  "For {name}": "Für {name}",
+  "For you": "Für dich",
+  "Send to {bot}": "An {bot} senden",
+  "Add · starts {bot} on {day}": "Hinzufügen · {bot} startet am {day}",
+  "Repeat": "Wiederholen"
 }

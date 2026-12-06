@@ -200,12 +200,21 @@ final class ProjectTests: XCTestCase {
         XCTAssertNil(BoardCanvas.shared.readOrder(f: [BoardCanvas.shared.FEATURE], layout: nil, tiles: tiles), "never arranged")
     }
 
-    /// The To-do's words on the phone: a repeating item says its rhythm, a working bot's says so, a late one its day.
+    /// The To-do's words on the phone: a repeating item says its late day in words and its repeat is a mark named "Repeats …", a bot
+    /// started from the item says it works, and the controls are named by their item (#1887).
     func testTheToDosChipsAreTheSharedOnesInThePhonesWords() {
-        let c = CompanySetup.shared.of(answer: #"{"id":"c1","phase":"running","todos":[{"id":"r","text":"Report","repeat":{"every":"day"}},{"id":"w","text":"Fix","bot":"a"}]}"#)
+        let today = ISODay.string(.now)
+        let c = CompanySetup.shared.of(answer: #"{"id":"c1","phase":"running","todos":[{"id":"r","text":"Report","due":"2020-01-01","repeat":{"every":"day"},"by":"you"},{"id":"w","text":"Fix","bot":"a","by":"you","started":"\#(today)"},{"id":"n","text":"Plain","by":"chief"}]}"#)
         let bots = [Api.companion.JSON.decodeFromString(deserializer: Bot.companion.serializer(), string: #"{"id":"a","name":"Ada","running":true}"#) as! Bot]
         let panel = ProjectTodo.shared.panel(c: c, bots: bots, filter: "all", features: [ProjectTodo.shared.FEATURE], held: ProjectTodo.Held(done: [], reopening: [], deleted: [], sent: []))
-        XCTAssertEqual(panel.rows.map { TodoWords.chip($0) }, ["Daily", "Working"])
+        let words = panel.rows.map { TodoWords.chip($0) }
+        XCTAssertTrue(words[0]?.hasPrefix("Late · ") == true, "a repeating item that is late says so in words, not its rhythm")
+        XCTAssertEqual(Array(words.dropFirst()), ["Working", nil])
+        XCTAssertEqual(panel.rows.map { $0.repeats }, [true, false, false])
+        XCTAssertEqual(TodoWords.repeatWords(panel.rows[0].todo.`repeat`!), "Repeats Daily")
+        XCTAssertEqual(panel.rows.map { $0.forWords }, ["For you", "For Ada", "For you"])
+        XCTAssertEqual(panel.rows.map { $0.deleteWords }, ["Delete Report", "Delete Fix", "Delete Plain"])
+        XCTAssertEqual(panel.rows.map { $0.by }, [nil, nil, "Added by the Chief"])
         XCTAssertEqual(TodoWords.day(ISODay.string(.now)), "Today")
         XCTAssertEqual(TodoWords.filter("bots"), "Bots")
     }

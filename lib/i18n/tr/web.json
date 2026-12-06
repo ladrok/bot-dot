@@ -1956,5 +1956,14 @@
   "Starts next": "Sıradaki bu",
   "Waiting its turn · {n} ahead": "Sırasını bekliyor · önünde {n} var",
   "Thinking of questions…": "Sorular düşünülüyor…",
-  "Couldn't refresh · from {when}": "Güncellenemedi · {when} okundu"
+  "Couldn't refresh · from {when}": "Güncellenemedi · {when} okundu",
+  "Late · {day}": "Gecikti · {day}",
+  "Repeats {rhythm}": "Tekrar: {rhythm}",
+  "Ticked by {name} · {when}": "{name} işaretledi · {when}",
+  "Edited by {name}": "{name} düzenledi",
+  "Added by {name}": "{name} ekledi",
+  "For {name}": "{name} için",
+  "For you": "Senin için",
+  "Send to {bot}": "Gönder: {bot}",
+  "Add · starts {bot} on {day}": "Ekle · {bot} {day} günü başlar"
 }

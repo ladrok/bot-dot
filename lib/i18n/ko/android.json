@@ -656,5 +656,15 @@
   "Starts next": "다음으로 시작해요",
   "Waiting its turn · {n} ahead": "차례를 기다리는 중 · 앞에 {n}개",
   "Thinking of questions…": "질문을 생각하는 중…",
-  "Couldn't refresh · from {when}": "업데이트하지 못했어요 · {when} 값"
+  "Couldn't refresh · from {when}": "업데이트하지 못했어요 · {when} 값",
+  "Late · {day}": "지연 · {day}",
+  "Repeats {rhythm}": "반복: {rhythm}",
+  "Ticked by {name} · {when}": "완료: {name} · {when}",
+  "Edited by {name}": "수정: {name}",
+  "Added by {name}": "추가: {name}",
+  "For {name}": "{name} 담당",
+  "For you": "내 담당",
+  "Send to {bot}": "{bot}에게 보내기",
+  "Add · starts {bot} on {day}": "추가 · {day}에 {bot} 시작",
+  "Repeat": "반복"
 }

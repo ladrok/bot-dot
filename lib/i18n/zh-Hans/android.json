@@ -686,5 +686,6 @@
   },
   "Refresh {name}": "刷新 {name}",
   "From {first} to {last}, low {lo}, high {hi}": "从 {first} 到 {last}，最低 {lo}，最高 {hi}",
-  "{label}: {value}": "{label}：{value}"
+  "{label}: {value}": "{label}：{value}",
+  "More bots wait for you": "还有机器人在等你"
 }

@@ -665,5 +665,6 @@
   },
   "Refresh {name}": "Yenile: {name}",
   "From {first} to {last}, low {lo}, high {hi}": "{first} değerinden {last} değerine, en düşük {lo}, en yüksek {hi}",
-  "{label}: {value}": "{label}: {value}"
+  "{label}: {value}": "{label}: {value}",
+  "More bots wait for you": "Seni bekleyen başka botlar da var"
 }

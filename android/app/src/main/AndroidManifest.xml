@@ -88,6 +88,18 @@
             </intent-filter>
         </receiver>
 
+        <!-- The home-screen widget: who waits for the owner, and the Chief's latest unasked line (ADR 301). -->
+        <receiver
+            android:name=".widget.BotWidget"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/botdot_widget_info" />
+        </receiver>
+
         <service
             android:name=".feed.FeedService"
             android:exported="false"

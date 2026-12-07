@@ -686,5 +686,6 @@
   },
   "Refresh {name}": "{name}を更新",
   "From {first} to {last}, low {lo}, high {hi}": "{first}から{last}、最小{lo}、最大{hi}",
-  "{label}: {value}": "{label}: {value}"
+  "{label}: {value}": "{label}: {value}",
+  "More bots wait for you": "ほかにも待っているボットがいます"
 }

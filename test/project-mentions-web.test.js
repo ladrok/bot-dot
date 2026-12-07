@@ -23,7 +23,7 @@ function page(features) {
   });
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'mentions.js'), 'utf8'), ctx);
   vm.runInContext(`${cut('const mentionCtx = (chat)', '// The account\'s projects, for mentions')}
-    ${cut('function escMentions(text, chat)', '// The chip at the start')}
+    ${cut('function escMentions(text, chat, pmText = false)', '// The chip at the start')}
     ${cut('const projectChip = ', 'const markHTML = ')}
     this.mentionCtx = mentionCtx; this.escMentions = escMentions;`, ctx);
   return ctx;

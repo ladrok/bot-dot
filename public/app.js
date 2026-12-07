@@ -231,7 +231,7 @@ const botLabel = (b) => (b ? `${botMark(b)}${esc(b.name)}` : '');
 // "@all" is offered first at the start of a message on a botdot that knows it (feature `group-all`, #124).
 // Every page and the Board's tiles can be named too, in the owner's own chats, on a botdot that hands them to the run
 // (feature `page-mentions`, #473); never in a shared room, whose people are of other accounts.
-const mentionCtx = (chat) => (String(chat).startsWith('group:') ? { chat, bots: groupMembers(groupById(String(chat).slice(6))), library: [], all: state.features.includes('group-all'), ...mentionables() }
+const mentionCtx = (chat) => (String(chat).startsWith('group:') ? { chat, bots: groupMembers(groupById(String(chat).slice(6))), library: [], all: state.features.includes('group-all'), allAnywhere: state.features.includes('group-all-anywhere'), ...mentionables() }
   : String(chat).startsWith('room:') ? { chat, bots: roomMentionBots(String(chat).slice(5)), library: [] } // a shared room's bots (rooms.js)
   : { chat, bots: [CHIEF_BOT, ...state.bots], library: state.skillLib || [], account: state.skillAccount || [], ...mentionables() });
 // The account's projects too, on a botdot that hands them over (feature `project-mentions`, #700).
@@ -267,13 +267,16 @@ function loadMentionPages() {
 // The owner's own message with its mentions drawn: a bot as its small head and name, a job or a skill tinted; anything
 // else plain (escaped). Bot and Chief replies stay as they are.
 // A skill it runs or a "/btw" at its start is a chip (markOf); a file mentioned is one too (#604, file-mentions.js).
-function escMentions(text, chat) {
+// "@all" wherever it stands in a group's chat is tinted, as a message for every member at once (#2027); in the Project
+// Manager's message (`pmText`, ADR 217) only at its very start, then a space, a line or its end, as the server reads it.
+function escMentions(text, chat, pmText = false) {
   const s = String(text ?? '');
   const mark = markOf(s, chat);
   if (!mark && (!chat || !s.includes('@'))) return esc(s);
   const ctx = mentionCtx(chat);
   let out = mark ? `${esc(s.slice(0, mark.start))}${markHTML(mark)}` : '', at = mark ? mark.end : 0;
-  for (const m of s.includes('@') ? Mentions.findMentions(s, ctx).filter((x) => x.start >= at) : []) {
+  const found = s.includes('@') ? [...Mentions.findMentions(s, ctx), ...Mentions.findAll(s, ctx).filter((x) => !pmText || (!s.slice(0, x.start).trim() && /^(?:\s|$)/.test(s.slice(x.end))))].filter((x) => x.start >= at).sort((a, b) => a.start - b.start) : [];
+  for (const m of found) {
     out += esc(s.slice(at, m.start)) + (m.kind === 'file' ? FileMentions.chipHTML(m, chat) : m.kind === 'bot'
       ? `<span class="mention" title="${esc(m.text)}">${botLabel(ctx.bots.find((b) => b.id === m.bot))}</span>`
       : m.kind === 'project' ? projectChip(ctx.projects.find((p) => p.id === m.project), m.text)
@@ -288,6 +291,16 @@ function markOf(text, chat) {
   if (!chat || !String(text ?? '').trimStart().startsWith('/')) return null;
   const m = Mentions.commandMark(text, mentionCtx(chat));
   return m && (m.kind !== 'skill' || state.features.includes('skill-commands')) ? m : null;
+}
+// What the message box marks behind its text, in order: the chip at the start (markOf), a file mentioned (#604) and
+// "@all" wherever it stands in a group's chat (#2027): [{ start, end, text }].
+function boxMarks(text, chat) {
+  const s = String(text ?? '');
+  if (!chat) return [];
+  const m = markOf(s, chat);
+  const after = (x) => !m || x.start >= m.end;
+  return [...(m ? [m] : []), ...(s.includes('@[') ? Mentions.findFiles(s).filter(after) : []),
+    ...(s.includes('@') ? Mentions.findAll(s, mentionCtx(chat)).filter(after) : [])].sort((a, b) => a.start - b.start);
 }
 // A project mentioned (#700): its letter in its colour, as in the Projects tree, and its name.
 const projectChip = (p, text) => `<span class="mention project-mention" title="${esc(text)}"><span class="pm-av" style="--c:${esc(p.color || '#8e7cff')}">${esc(I18n.upper(p.name.charAt(0)))}</span>${esc(p.name)}</span>`;

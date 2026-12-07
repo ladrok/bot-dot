@@ -12,6 +12,7 @@
     "renamed: the team with the Chief named by the owner (#41). '@ChiefOfStaff' still means the Chief beside its name, and is not suggested.",
     "pages (#473): a world with pages: [{ bot, slug, title }] (the Chief's with bot 'chief') and tiles: [{ id, title, kind }] of the Board. A page is '@' and its title as a short name, or '@Bot/Title'; a tile is '@' and its title as a short name. For one name a bot wins, then a page (the chat's own bot's first, then the list's order), then a tile, then a skill. A tile of kind 'page' or 'group' is no mention. matches: { kind: page, text, bot, page (its slug) } and { kind: tile, text, tile (its id) }. Suggestions: bots, jobs, pages, tiles, skills; a name an earlier row took is left out, except a page's, offered as '@Bot/Title'. After '@Bot/': its jobs, then its pages.",
     "group: a group's chat with all true (#124): '@all' is offered first while it is typed at the start of the message, and is no member's mention: a member named All is neither matched nor suggested there. Elsewhere '@all' is nothing of its own.",
+    "togethers (#2027): { name, world, chat, text, marks }. marks are the '@all' of text that make it a message for every member at once, in order, as { text, start, end } (a group's chat with all true and allAnywhere true, the botdot's feature group-all-anywhere; with all alone only the one at the very start counts, followed by a space, a line or the end, as before #2027; [] anywhere else, and when none counts). '@all' counts anywhere in the owner's message, in any case, as a mention is written: not as a part of a word or an address ('@allison', 'mail@all.example', '@all-hands', '@all/x', '@all.example'), not inside code (a fenced block or a span between backticks), not in a quoted line ('> …', what the Quote feature puts in) and not inside a file mention. A sentence's own punctuation after it ('@all,', '@all.') is fine. The apps draw each as a mark, in the message box and in the owner's bubble.",
     "Commands (#237): '/' at the very start of the message in a bot's own chat lists that bot's skills (its picked skills, as for mentions; none when useSkills is false), filtered by a case-insensitive 'contains' on the name, at most maxRows. A row's text is '/' and the skill's name; picking it replaces the '/…' word as a mention pick does. Never in the Chief chat or a group. Once a space follows the name, no list.",
     "commands: { name, world, chat, text, command }. command is what sending text runs: { skill, args } (args: the rest of the message after the name, trimmed), or null when it is plain text (no '/' at the very start, a name the bot has no skill of, a name joined to more text, the Chief chat, a group).",
     "marks: { name, world, chat, text, mark }. mark is the chip the apps draw at the start of the owner's message, or null: { kind: 'skill', skill, text, start, end } when sending it runs a skill (as commands), { kind: 'btw', text, start, end } when it starts with '/btw' (any case, after spaces, then a space, a line break or the end) in a bot's own chat or the Chief chat, never in a group. text is the part of the message the chip covers, as typed, from start to end.",
@@ -64,6 +65,7 @@
     },
     "group": {
       "all": true,
+      "allAnywhere": true,
       "bots": [
         { "id": "ana", "name": "Ana", "jobs": [] },
         { "id": "allbot", "name": "All", "jobs": [] },
@@ -71,8 +73,22 @@
       ],
       "library": []
     },
+    "group-start": {
+      "all": true,
+      "bots": [
+        { "id": "ana", "name": "Ana", "jobs": [] }
+      ],
+      "library": []
+    },
+    "group-old": {
+      "bots": [
+        { "id": "ana", "name": "Ana", "jobs": [] }
+      ],
+      "library": []
+    },
     "claude": {
       "all": true,
+      "allAnywhere": true,
       "bots": [
         { "id": "claude", "name": "Claude", "jobs": [] },
         { "id": "coder", "name": "Claude  Coder", "jobs": [] },
@@ -329,6 +345,34 @@
     { "name": "btw joined to more text is plain text", "world": "team", "chat": "fleet", "text": "/btwx now", "mark": null },
     { "name": "only the start is marked", "world": "team", "chat": "fleet", "text": "/weekly-report /btw", "mark": { "kind": "skill", "skill": "weekly-report", "text": "/weekly-report", "start": 0, "end": 14 } },
     { "name": "btw in a group is plain text", "world": "group", "chat": "group:g1", "text": "/btw hi", "mark": null }
+  ],
+  "togethers": [
+    { "name": "at the start", "world": "group", "chat": "group:g1", "text": "@all where does this stand?", "marks": [{ "text": "@all", "start": 0, "end": 4 }] },
+    { "name": "further in, before a comma", "world": "group", "chat": "group:g1", "text": "Hey @all, where does this stand?", "marks": [{ "text": "@all", "start": 4, "end": 8 }] },
+    { "name": "in any case, at the end", "world": "group", "chat": "group:g1", "text": "Thanks @ALL", "marks": [{ "text": "@ALL", "start": 7, "end": 11 }] },
+    { "name": "on a line of its own", "world": "group", "chat": "group:g1", "text": "Status\n@all\nplease", "marks": [{ "text": "@all", "start": 7, "end": 11 }] },
+    { "name": "before a full stop", "world": "group", "chat": "group:g1", "text": "I am asking @all.", "marks": [{ "text": "@all", "start": 12, "end": 16 }] },
+    { "name": "every one of them", "world": "group", "chat": "group:g1", "text": "@all, yes @all", "marks": [{ "text": "@all", "start": 0, "end": 4 }, { "text": "@all", "start": 10, "end": 14 }] },
+    { "name": "beside a member's mention, which stays a mention of its own", "world": "group", "chat": "group:g1", "text": "@Ana and @all: look", "marks": [{ "text": "@all", "start": 9, "end": 13 }] },
+    { "name": "before a member's whole name it is still @all", "world": "claude", "chat": "group:g1", "text": "@all Stars, listen", "marks": [{ "text": "@all", "start": 0, "end": 4 }] },
+    { "name": "after code", "world": "group", "chat": "group:g1", "text": "Run `ls` then tell @all", "marks": [{ "text": "@all", "start": 19, "end": 23 }] },
+    { "name": "a part of a word is text", "world": "group", "chat": "group:g1", "text": "@allison look, and @allies", "marks": [] },
+    { "name": "a part of an address is text", "world": "group", "chat": "group:g1", "text": "Write to mail@all.example", "marks": [] },
+    { "name": "an address of its own is text", "world": "group", "chat": "group:g1", "text": "see @all.example or @all-hands or @all/x", "marks": [] },
+    { "name": "a mention of a word that ends in all is text", "world": "group", "chat": "group:g1", "text": "Hi @Allie and @Ana", "marks": [] },
+    { "name": "inside a span of code is text", "world": "group", "chat": "group:g1", "text": "Type `@all` to ask everyone", "marks": [] },
+    { "name": "inside a fenced block is text", "world": "group", "chat": "group:g1", "text": "Example:\n```\n@all hello\n```", "marks": [] },
+    { "name": "outside code counts when another is inside it", "world": "group", "chat": "group:g1", "text": "`@all` and @all", "marks": [{ "text": "@all", "start": 11, "end": 15 }] },
+    { "name": "inside a file mention is text", "world": "group", "chat": "group:g1", "text": "Read @[project:Site/@all] and tell @all", "marks": [{ "text": "@all", "start": 35, "end": 39 }] },
+    { "name": "inside a quoted line is text", "world": "group", "chat": "group:g1", "text": "> Please ask @all\nAgreed", "marks": [] },
+    { "name": "outside a quoted line counts when another is inside it", "world": "group", "chat": "group:g1", "text": "  > ask @all\nYes, @all please", "marks": [{ "text": "@all", "start": 18, "end": 22 }] },
+    { "name": "no @all at all", "world": "group", "chat": "group:g1", "text": "Hello everyone", "marks": [] },
+    { "name": "a bot's chat is no group", "world": "team", "chat": "fleet", "text": "Hey @all", "marks": [] },
+    { "name": "a group on a botdot that does not know @all", "world": "group-old", "chat": "group:g1", "text": "Hey @all", "marks": [] },
+    { "name": "a botdot that knows @all but not @all anywhere: at the start it counts", "world": "group-start", "chat": "group:g1", "text": "@all where does this stand?", "marks": [{ "text": "@all", "start": 0, "end": 4 }] },
+    { "name": "a botdot that knows @all but not @all anywhere: further in it is text", "world": "group-start", "chat": "group:g1", "text": "Hey @all, where does this stand?", "marks": [] },
+    { "name": "a botdot that knows @all but not @all anywhere: a comma after it is text, as before", "world": "group-start", "chat": "group:g1", "text": "@all, where does this stand?", "marks": [] },
+    { "name": "a botdot that knows @all but not @all anywhere: only the one at the start counts", "world": "group-start", "chat": "group:g1", "text": "@all and @all", "marks": [{ "text": "@all", "start": 0, "end": 4 }] }
   ],
   "files": {
     "found": [

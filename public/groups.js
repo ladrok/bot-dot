@@ -547,7 +547,7 @@ function groupMessageHTML(m, chat, prev = null) {
     ${as ? botFigure(as.color, 'idle', 'g-head', as.outfit, as.id) : botFigure(CHIEF_COLOR, 'idle', 'g-head', Figure.CHIEF)}
     <div class="stack">
       ${as ? groupNameHTML(as.id, as.color, as.name) : `<div class="g-name" style="--c:${Unread.tint(CHIEF_COLOR)}">${esc(chiefTitle())}</div>`}
-      <div class="bubble from-bot" data-expand><div class="clamp">${escMentions(text, chat)}</div></div>
+      <div class="bubble from-bot" data-expand><div class="clamp">${escMentions(text, chat, true)}</div></div>
       <div class="bubble-meta${waits ? '' : ' on-hover'}">${waits ? `<span>${esc(waits)}</span>` : ''}${text ? copyBtn(text) : ''}</div>${noTurnHTML(m)}
     </div></div>`;
   return `<div class="bubble-row from-me" data-gmsg="${esc(m.id)}"><div class="stack mine">

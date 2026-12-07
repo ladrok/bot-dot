@@ -47,5 +47,6 @@ test("the Chief's tools are about 25k characters shorter", () => {
   // 122.1k: on, ahead and yearly on remember and update_note, a note about a day that the Chief brings up ahead of it (ADR 289).
   // 122.4k: from and to on list_runs, the runs between two days, for the long hand-off look (#1927).
   // 122.5k: writing_first's answer names the times in use and where they come from (ADR 297).
-  assert.ok(size < 122_500, `${size} characters`);
+  // 122.8k: writing_first's weekAhead, where the look at the week ahead goes (ADR 298).
+  assert.ok(size < 122_800, `${size} characters`);
 });

@@ -3,6 +3,7 @@
 - **Status:** Accepted (by the owner, 2026-10-22)
 - **Owning task:** [#390](https://github.com/ladrok/bot-dot/issues/390)
 - **Changes:** [ADR 006](006-a-look-is-its-own-read-only-chief-session.md) (a look's tools) and [ADR 047](047-the-chief-uses-connected-apps-in-the-owners-turns-and-every-write-waits-for-an-ok.md) (decision 4: a look got no connected apps)
+- **Also changed by:** [ADR 298](298-a-week-look-on-sunday-evening-reads-the-next-seven-days.md) (the week look reads 7 days of the calendar, not 48 hours, and no mail)
 
 ## Context
 

@@ -358,3 +358,47 @@ test('the server announces tile-alert, the Chief sets and removes an alert in on
   assert.deepEqual(TILE_FIELDS.alert.properties.op.enum, ['above', 'below', 'equal', 'changed']);
   assert.deepEqual(TILE_FIELDS.alert.type, ['object', 'null']);
 });
+
+// ---------- a restart ----------
+
+test('the agenda keeps the open items of tiles for what its source says nothing of yet, and drops them only when the source says they are gone', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-alert-keep-'));
+  const a = attention.create({ dataDir: dir, config: () => null, log: () => {} });
+  const now = new Date('2026-12-07T10:00:00Z');
+  const found = attention.signals({ tiles: [{ id: 't1', title: 'Orders today', op: 'above', value: 100, shown: '104', at: now.toISOString() }], now });
+  a.refresh(found, now);
+  a.woke(found[0].key, now);
+  // botdot starts: the notes and what bots handed are read, but the Board is not wired yet, so its tiles are not asked: the tile item stays as it was
+  a.syncDates([], { keep: ['tile'] });
+  assert.equal(a.open().length, 1);
+  assert.ok(a.open()[0].wokeAt, 'it keeps that it started a look');
+  a.refresh([], new Date(now.getTime() + 60e3), { keep: ['tile'] });
+  assert.equal(a.open().length, 1);
+  // the Board is wired and says the value is back: it goes
+  a.syncDates([]);
+  assert.equal(a.open().length, 0);
+});
+
+test('a restart makes no second item or look for one crossing: the agenda item and what the Board kept both stay', async (t) => {
+  const { startServer, restartServer, makeBot, readData, writeData } = require('./helpers');
+  let srv = await startServer();
+  t.after(() => srv.stop());
+  const bot = await makeBot(srv);
+  const made = await srv.asChief('/dashboard/tiles', { method: 'POST', body: { kind: 'value', title: 'Orders today', bot: bot.id, value: '90', alert: { op: 'above', value: 100 } } });
+  assert.equal(made.status, 201);
+  assert.equal((await srv.asChief(`/dashboard/tiles/${made.data.id}/value`, { method: 'PUT', body: { value: '104' } })).status, 200);
+  const state = readData(srv.data, 'dashboard.json').alerts[made.data.id];
+  assert.equal(state.passed, true, 'the crossing and the baseline are on disk at once');
+  assert.ok(state.itemAt && state.lastItemAt);
+  // The look it started has run: the item is in the agenda with the time it woke.
+  const now = new Date(state.itemAt);
+  const [item] = attention.signals({ tiles: [{ id: made.data.id, title: 'Orders today', op: 'above', value: 100, shown: state.shown, at: state.itemAt }], now });
+  const stamp = '2026-12-07T10:00:00.000Z';
+  writeData(path.join(srv.data, 'agenda.json'), { items: { [item.key]: { firstAt: stamp, kind: 'tile', weight: 2, text: item.text, closedAt: null, wokeAt: stamp } } });
+  srv = await restartServer(srv);
+  t.after(() => srv.stop());
+  const agenda = readData(srv.data, 'agenda.json').items;
+  assert.deepEqual(Object.keys(agenda), [item.key], 'the item is still there');
+  assert.equal(agenda[item.key].wokeAt, stamp, 'and still knows it woke its look');
+  assert.deepEqual(readData(srv.data, 'dashboard.json').alerts[made.data.id], state, 'the Board starts from where it stood, not from a new baseline');
+});

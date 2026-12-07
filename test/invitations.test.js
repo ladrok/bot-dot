@@ -26,7 +26,7 @@ test('a Google event the owner has not answered, from another organiser, that ha
   assert.deepEqual(one, { app: 'googlecalendar', id: 'evt1', title: "Anna's workshop", start: Date.parse(at(30)), end: Date.parse(at(31)), organiser: { name: 'Anna Kowalska', address: 'anna@example.com' } });
 });
 
-test('what is not an unanswered invitation is not handed: answered, own, past, cancelled, not an ordinary event, no organiser', () => {
+test('what is not an unanswered invitation is not handed: answered, own, past, cancelled, not an ordinary event, no organiser, a series' master', () => {
   const me = (responseStatus) => [{ email: 'me@example.com', self: true, responseStatus }];
   for (const [what, e] of Object.entries({
     accepted: google({ attendees: me('accepted') }),
@@ -40,6 +40,7 @@ test('what is not an unanswered invitation is not handed: answered, own, past, c
     'the owner is not among the attendees': google({ attendees: [{ email: 'anna@example.com' }] }),
     'an all-day event': google({ start: { date: '2026-12-09' }, end: { date: '2026-12-10' } }),
     'an id that is no id': google({ id: 'a b/c' }),
+    'the master of a recurring series': google({ recurrence: ['RRULE:FREQ=WEEKLY'] }),
   })) assert.deepEqual(inv.invitationsOf('googlecalendar', { items: [e] }, NOW), [], what);
   for (const [what, e] of Object.entries({
     responded: outlook({ responseStatus: { response: 'accepted' } }),
@@ -48,7 +49,10 @@ test('what is not an unanswered invitation is not handed: answered, own, past, c
     cancelled: outlook({ isCancelled: true }),
     'all day': outlook({ isAllDay: true }),
     'it started': outlook({ start: { dateTime: at(-1).replace('Z', ''), timeZone: 'UTC' } }),
+    'the master of a recurring series': outlook({ type: 'seriesMaster' }),
   })) assert.deepEqual(inv.invitationsOf('outlook', { value: [e] }, NOW), [], what);
+  assert.equal(inv.invitationsOf('googlecalendar', { items: [google({ id: 'evt1_20261209T090000Z', recurringEventId: 'evt1' })] }, NOW).length, 1, 'one occurrence of a series is an invitation');
+  assert.equal(inv.invitationsOf('outlook', { value: [outlook({ type: 'occurrence' })] }, NOW).length, 1, 'so is an Outlook occurrence');
   assert.deepEqual(inv.invitationsOf('gmail', { items: [google()] }, NOW), [], 'only a calendar hands an invitation');
 });
 

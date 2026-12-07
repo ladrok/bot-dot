@@ -368,3 +368,9 @@ test("ClickUp's owner is found in every wrapper Composio answers in", () => {
   for (const c of cases) assert.equal(clickupUserOf(c), '183', JSON.stringify(c));
   assert.equal(clickupUserOf({ data: {} }), '');
 });
+
+test('a Jira issue answered with an OAuth API address (api.atlassian.com) is read with no link, not a wrong one', () => {
+  const [t] = taskReads.jiraOf(jira([{ id: '10001', key: 'OPS-7', self: 'https://api.atlassian.com/ex/jira/4f1c-cloud/rest/api/3/issue/10001', fields: { summary: 'Rotate the keys', duedate: TODAY } }]));
+  assert.equal(t.url, '');
+  assert.equal(taskReads.itemOf(t, NOW).text, `Jira: task due today, ${TODAY}: "OPS-7 Rotate the keys"`);
+});

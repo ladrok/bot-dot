@@ -19,6 +19,7 @@ import dev.botdot.app.data.tr
 import dev.botdot.app.data.PLAN_APPROVAL
 import dev.botdot.app.data.replyFromNotification
 import dev.botdot.app.data.answerFromNotification
+import dev.botdot.app.data.stackAfterAnswer
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -71,14 +72,17 @@ class NotificationActions : BroadcastReceiver() {
         notSent?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
     }
 
-    /** An answer of a Chief message, sent as its chat's own button sends it, with the message's key: once, wherever it is tapped. It goes from the notification, as a card's does once answered. */
+    /** An answer of a Chief message, sent as its chat's own button sends it, with the message's key: once, wherever it is tapped. The notification stays until botdot reads the chat. */
     private suspend fun choice(context: Context, app: BotDotApp, api: Api?, chat: String, text: String, answerKey: String) {
         if (text.isBlank() || answerKey.isBlank()) return
         val notSent = answerFromNotification(chat, text, answerKey, app.store.version.value.value?.features) { k ->
             val a = api ?: throw ApiException(tr("Not connected to botdot"))
             PushNotices.sendAnswer(a, chat, text, k) // the chat's own send, as the iPhone's (shared)
         }
-        if (notSent == null) withContext(app.notifying) { app.notifier.take(chat) } else Toast.makeText(context, notSent, Toast.LENGTH_LONG).show()
+        // Not taken away here: it stays, without its buttons and with the owner's word under it, until botdot says the chat is read (`chat_seen`), which it does not with an older reply still new (ADR 300).
+        // A failed one leaves the notification as it is, buttons and all, to be tapped again.
+        val shown = stackAfterAnswer(text, notSent)
+        if (shown != null) withContext(app.notifying) { app.notifier.replied(chat, shown) } else Toast.makeText(context, notSent, Toast.LENGTH_LONG).show()
     }
 
     private suspend fun answer(context: Context, app: BotDotApp, api: Api?, key: String, yes: Boolean) {

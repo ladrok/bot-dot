@@ -2,6 +2,7 @@ package dev.botdot.app.ui
 
 import dev.botdot.app.data.replyFromNotification
 import dev.botdot.app.data.answerFromNotification
+import dev.botdot.app.data.stackAfterAnswer
 import dev.botdot.app.data.outboxKey
 import dev.botdot.app.data.Outbox
 import dev.botdot.app.data.MESSAGE_KEY
@@ -61,5 +62,12 @@ class NotificationReplyTest {
         assertNull(answerFromNotification("chief:c-away", "No", "ans-fedcba9876543210", keys) { tried += it })
         assertEquals(listOf("ans-fedcba9876543210", "ans-fedcba9876543210"), tried)
         Outbox.of("chief").edited()
+    }
+
+    @Test fun anAnswerThatWentStaysOnTheNotificationAsTheOwnersWordAndBotdotTakesItAwayWhenTheChatIsRead() {
+        // ADR 300: the phone does not close the notification itself; with an older reply still new the server reads nothing
+        // and sends no chat_seen, so the notification stays, without the buttons, and shows what was answered.
+        assertEquals("Yes, run it again", stackAfterAnswer("Yes, run it again", notSent = null))
+        assertNull("it did not go: the stack is left as it was", stackAfterAnswer("Yes, run it again", notSent = "Can't reach botdot"))
     }
 }

@@ -279,6 +279,13 @@ suspend fun answerFromNotification(chat: String, text: String, key: String, feat
 }
 
 /**
+ * What a Chief message's notification shows once an answer was tapped on it (ADR 300): the owner's answer when it went, nothing new
+ * when it did not. The notification itself is not closed here: botdot reads the chat when no older reply is still new and says so
+ * (`chat_seen`), which takes it away on every device; with an older reply new it stays, without its buttons.
+ */
+fun stackAfterAnswer(text: String, notSent: String?): String? = text.takeIf { notSent == null }
+
+/**
  * What Stop says once botdot answered (#1070), as the web page's Stop and a group's "Stop all": that it is stopping, or
  * why it could not, so the owner never believes a run stopped that goes on.
  */

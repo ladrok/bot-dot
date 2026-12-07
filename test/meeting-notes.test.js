@@ -210,6 +210,34 @@ test('the read stops when the item closes, and nothing of the notes is held afte
   assert.equal(found.s.notesBlock([key]), '', '...and its notes are gone with it');
 });
 
+test('notes are read only for an item the agenda holds open and the owner has not silenced: not for a meeting first seen late, not for a quiet kind', async () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-notes-'));
+  try {
+    const agenda = attention.create({ dataDir: d, config: () => ({ router: 'haiku' }) });
+    let quiet = false;
+    const wanted = () => (quiet ? new Set() : new Set(agenda.open().filter((i) => i.kind === 'ended').map((i) => i.key)));
+    // Seen 40 minutes after the end (botdot was off): the agenda takes no item on, so nothing is asked and nothing held.
+    const late = make({ wanted });
+    const t = at(40);
+    await late.s.read(t);
+    agenda.refresh(late.s.signals(t), t);
+    await late.s.read(at(46));
+    assert.deepEqual(late.notesCalls(), []);
+    assert.equal(late.s.notesBlock([ended(late.s, t).key]), '');
+    // Seen in time: the agenda holds it, the notes are read; once the kind is silenced they are dropped and not asked for again.
+    const fresh = make({ wanted });
+    await fresh.s.read(NOW); // first round: no item yet
+    agenda.refresh(fresh.s.signals(NOW), NOW);
+    await fresh.s.read(round(1));
+    assert.equal(ended(fresh.s, round(1)).notes?.from, 'Fireflies');
+    quiet = true;
+    const n = fresh.notesCalls().length;
+    await fresh.s.read(round(2));
+    assert.equal(fresh.notesCalls().length, n);
+    assert.equal(ended(fresh.s, round(2)).notes, undefined, 'the notes of a silenced kind are not held');
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+
 test('without a notes app connected, or without notes, the meeting is as the earlier ticket made it and no notes action is asked', async () => {
   const without = make({ apps: ['googlecalendar'] });
   await without.s.read(NOW);

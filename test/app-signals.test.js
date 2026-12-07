@@ -102,6 +102,7 @@ test('the reads are one list: each entry names its app, its read action and what
     ['outlook', 'mail', 'OUTLOOK_QUERY_EMAILS'],
     ['outlook', 'calendar', 'OUTLOOK_GET_CALENDAR_VIEW'],
     ['todoist', 'task', 'TODOIST_FILTER_TASKS'],
+    ['linear', 'task', 'LINEAR_LIST_LINEAR_ISSUES'],
   ]);
   for (const r of appSignals.READS) assert.equal(typeof r.args, 'function'), assert.equal(typeof r.parse, 'function');
 });

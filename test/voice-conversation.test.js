@@ -102,7 +102,7 @@ test('the voices are listed, one is picked, and the speech is streamed through w
   assert.equal(await first.text(), 'ID3-first-second', 'what ElevenLabs sent, through');
   const spoken = asked.filter((a) => a.url.startsWith('/v1/text-to-speech/')).at(-1);
   assert.equal(spoken.url, '/v1/text-to-speech/v-aria/stream?output_format=mp3_44100_64');
-  assert.deepEqual(JSON.parse(spoken.body), { text: 'Hello there.', model_id: 'eleven_flash_v2_5' });
+  assert.deepEqual(JSON.parse(spoken.body), { text: 'Hello there.', model_id: 'eleven_v4' });
   assert.equal(spoken.key, KEY);
 
   const picked = await srv.api('/voice/voices', { method: 'PUT', body: { voice: 'v-own' } });

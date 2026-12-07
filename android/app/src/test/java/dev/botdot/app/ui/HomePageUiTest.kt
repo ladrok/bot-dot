@@ -39,8 +39,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Home's page (ADR 283), the parts a botdot server is not needed for: the Board's tiles as large values each with the button
- * that opens the bot that keeps it, the Today tabs with their count, and a line of Activity. The page's data is the app's own
+ * Home's page (ADR 283), the parts a botdot server is not needed for: the Board's tiles as large values, the Today tabs with their count, and a line of Activity. The page's data is the app's own
  * store, as for the list.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -50,21 +49,12 @@ class HomePageUiTest {
 
     private val coder = Bot(id = "coder", name = "Coder", color = "#378add")
 
-    @Test fun aTileIsALargeValueWithTheButtonThatOpensTheBotThatKeepsIt() {
-        var opened = 0
-        val tile = Tile(id = "builds", title = "Open builds", bot = "coder", look = TileLook(short = "3"))
-        rule.setContent { HomeTile(tile, "#378add", coder, onOpen = { opened++ }) }
-        rule.onNodeWithText("Open builds").assertIsDisplayed()
+    @Test fun aTileIsALargeValueWithNoButtonUnderIt() {
+        val tile = Tile(id = "builds", title = "Builds", bot = "coder", look = TileLook(short = "3"))
+        rule.setContent { HomeTile(tile, "#378add", coder) }
+        rule.onNodeWithText("Builds").assertIsDisplayed()
         rule.onNodeWithText("3").assertIsDisplayed()
-        rule.onNodeWithText("Open Coder").assertIsDisplayed()
-        rule.onNodeWithTag(HOME_OPEN).performClick()
-        assertEquals(1, opened)
-    }
-
-    @Test fun aTileOfNoBotIsOpenedInTheChiefsChat() {
-        val tile = Tile(id = "weather", title = "Weather", look = TileLook(short = "12°"))
-        rule.setContent { HomeTile(tile, "#888780", keeper = null, onOpen = {}) }
-        rule.onNodeWithText("Open ${"Chief of Staff"}").assertIsDisplayed()
+        rule.onNodeWithText("Open Coder").assertDoesNotExist()
     }
 
     @Test fun theTabsAreNeedsYouWithItsCountAndActivityAndOneIsSelected() {
@@ -114,26 +104,24 @@ class HomePageUiTest {
 
     @Test fun aSwitchOnHomeIsASwitchThatSaysWhetherItIsOnAndTapsWhereItStands() {
         var taps = 0
-        var opened = 0
-        rule.setContent { var on by remember { mutableStateOf(false) }; HomeTile(switchTile(on), "#378add", coder, onOpen = { opened++ }, onTap = { taps++; on = !on }) }
+        rule.setContent { var on by remember { mutableStateOf(false) }; HomeTile(switchTile(on), "#378add", coder, onTap = { taps++; on = !on }) }
         rule.onNodeWithTag(HOME_TILE).assertIsOff().assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
         rule.onNodeWithTag(HOME_TILE).performClick()
         assertEquals(1, taps)
         rule.onNodeWithTag(HOME_TILE).assertIsOn()
-        assertEquals("the button under the tile is the one that opens the bot", 0, opened)
     }
 
     @Test fun aButtonTileAndAnyOtherTileAreButtonsForTalkBackAndTheKeyboard() {
         var taps = 0
         val button = Tile(id = "bell", kind = "button", title = "Doorbell", look = TileLook(dot = dev.botdot.app.data.TileDot(filled = true, big = true), tap = "act"))
-        rule.setContent { HomeTile(button, "#378add", coder, onOpen = {}, onTap = { taps++ }) }
+        rule.setContent { HomeTile(button, "#378add", coder, onTap = { taps++ }) }
         rule.onNodeWithTag(HOME_TILE).assertHasClickAction().assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).performClick()
         assertEquals(1, taps)
     }
 
     @Test fun aTileSaysWhatItWaitsForOrWhatATapJustSaidUnderItsValue() {
         val tile = Tile(id = "lamp", kind = "switch", title = "Lamp", look = TileLook(dot = dev.botdot.app.data.TileDot(filled = false, big = true), tap = "toggle"))
-        rule.setContent { Column { HomeTile(tile, "#378add", coder, onOpen = {}, waiting = true); HomeTile(tile.copy(id = "tv"), "#378add", coder, onOpen = {}, said = "Asked Coder") } }
+        rule.setContent { Column { HomeTile(tile, "#378add", coder, waiting = true); HomeTile(tile.copy(id = "tv"), "#378add", coder, said = "Asked Coder") } }
         rule.onNodeWithText("Waiting for your OK").assertIsDisplayed()
         rule.onNodeWithText("Asked Coder").assertIsDisplayed()
     }

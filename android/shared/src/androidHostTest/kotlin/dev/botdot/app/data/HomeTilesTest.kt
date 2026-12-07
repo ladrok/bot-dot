@@ -37,7 +37,7 @@ class HomeTilesTest {
     }
 }
 
-/** The bot a tile of Home belongs to, whose "Open <bot>" button opens its chat (ADR 283). */
+/** The bot a tile of Home belongs to, whose head the tile shows (ADR 283). */
 class TileKeeperTest {
     private val coder = Bot(id = "coder", name = "Coder", color = "#378add")
     private val cook = Bot(id = "cook", name = "Cook", color = "#e24b4a")

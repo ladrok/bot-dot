@@ -1,12 +1,10 @@
 // ---------- Home, the main panel's first page (ADR 283) ----------
 // From 1001 px the list stands on the left and one main panel on the right: this page, or the chat that is open. Home is
-// the Board's tiles as large values, each with the button that opens the bot that keeps it, then "Today" with a row of
-// tabs. Needs you is the first tab: its cards, answered here with the calls the Needs you page uses (needs.js,
+// the Board's tiles as large values, then "Today" with a row of tabs. Needs you is the first tab: its cards, answered here with the calls the Needs you page uses (needs.js,
 // drawNeedCards). Activity is the second: today's runs, from what Settings > Activity reads (runs.js, activityRuns). The
 // tabs are a list: another tab is one entry more. Narrower than 1001 px there is no Home: the Board's own page is the place
 // the Board row leads to (app.js, setView).
 
-const HOME_ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 const HOME_TABS = [
   { id: 'needs', label: () => tr('Needs you'), count: () => needsCount(), draw: drawHomeNeeds },
   { id: 'activity', label: () => tr('Activity'), count: () => 0, draw: drawHomeActivity },
@@ -39,10 +37,9 @@ function askAboutHomeTile(card) {
 
 // The bot that keeps a tile: the one it names, or the one whose tiles a group holds; a tile with neither is the Chief's.
 const tileKeeper = (t) => botById(t.bot || groupBot(t)) || null;
-// One tile: its keeper's head and its title over its value, and under it the button that opens the keeper's chat.
+// One tile: its keeper's head and its title over its value.
 function homeTileHTML(t) {
   const keeper = tileKeeper(t);
-  const name = keeper ? keeper.name : chiefTitle();
   const waiting = homeTileWaits(t);
   const note = tileNote(t, waiting);
   const pressed = t.look?.tap === 'toggle' && tapsInPlace(t) ? ` aria-pressed="${t.look.dot?.filled === true}"` : '';
@@ -52,7 +49,6 @@ function homeTileHTML(t) {
         ${stripKpi(t, '')}
         ${note ? `<div class="tile-sub">${esc(note)}</div>` : ''}
       </div>
-      <button type="button" class="open-btn" data-open-keeper="${keeper ? esc(keeper.id) : ''}"><span>${esc(tr('Open {name}', { name }))}</span>${HOME_ARROW}</button>
       ${tileHandlesHTML()}
     </div>`;
 }
@@ -137,8 +133,6 @@ function renderHome() {
       if (homeHeld) { homeHeld = false; return; } // the click that ends a long press
       const pen = e.target.closest('[data-tile-edit]');
       if (pen) return askAboutHomeTile(pen.closest('[data-home-tile]'));
-      const keeper = e.target.closest('[data-open-keeper]');
-      if (keeper) return keeper.dataset.openKeeper ? setView('bot', keeper.dataset.openKeeper) : openChief();
       if (e.target.closest('[data-board-all]')) return setView('dashboard');
       const edit = e.target.closest('[data-home-edit]');
       if (edit) return homePickOpen() ? closeHomePick() : openHomePick(edit.closest('.home-head'));

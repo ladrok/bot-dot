@@ -43,15 +43,14 @@ function page({ tiles = [], items = [], asking = [], drawCards = null, runs = []
   return { ctx, state, store, calls };
 }
 
-test('web: a tile on Home is its keeper\'s head and its value, with the button that opens the keeper under it', () => {
+test('web: a tile on Home is its keeper\'s head and its value, with no button under it', () => {
   const { ctx } = page();
   const mail = ctx.homeTileHTML({ title: 'Unread mail', bot: 'mail', value: '14' });
   assert.match(mail, /<div class="home-card" role="button" tabindex="0" data-home-tile="">\s*<div class="what"><i class="head" data-c="#7f77dd"><\/i><span>Unread mail<\/span><\/div>\s*<span class="kp-card">\|14<\/span>/, 'the value without a label of its own: the title is above it');
-  assert.match(mail, /<button type="button" class="open-btn" data-open-keeper="mail"><span>Open Inbox Triage<\/span>/);
+  assert.ok(!/open-btn|data-open-keeper|Open Inbox Triage/.test(mail), 'no "Open <bot>" button under the card: the tile itself is what acts');
   const none = ctx.homeTileHTML({ title: 'Disk', value: '62' });
-  assert.match(none, /data-open-keeper=""><span>Open Chief of Staff<\/span>/, 'a tile nobody keeps is the Chief\'s');
-  assert.match(none, /<i class="chief"><\/i>/);
-  assert.match(ctx.homeTileHTML({ title: 'Team', group: 'house', value: '1' }), /data-open-keeper="house"><span>Open Home Helper/, 'a group of tiles: the bot whose tiles they are');
+  assert.match(none, /<i class="chief"><\/i>/, 'a tile nobody keeps is the Chief\'s');
+  assert.match(ctx.homeTileHTML({ title: 'Team', group: 'house', value: '1' }), /<i class="head" data-c="#1d9e75"><\/i><span>Team/, 'a group of tiles: the head of the bot whose tiles they are');
 });
 
 test('web: Home\'s heading has the tiles chosen for it, a pencil for which, and the Board\'s own page behind All tiles', () => {
@@ -260,7 +259,6 @@ test('web: every tile on Home is a button for the keyboard, and a switch says wh
   assert.match(ctx.homeTileHTML({ ...SW, look: { ...SW.look, dot: { filled: true, big: true } } }), /data-home-tile="sw" aria-pressed="true"/);
   assert.match(ctx.homeTileHTML({ ...SW, look: { ...SW.look, dot: { filled: null, big: true } } }), /aria-pressed="false"/, 'a switch not known is not pressed');
   for (const t of [BTN, NUM]) assert.match(ctx.homeTileHTML(t), new RegExp(`role="button" tabindex="0" data-home-tile="${t.id}">`), 'no aria-pressed on what is not a switch');
-  assert.match(ctx.homeTileHTML(SW), /<button type="button" class="open-btn" data-open-keeper="house">/, 'the button under it is as it was');
 });
 
 test('web: a tile on Home has the Board page\'s line under it: waiting for the OK, what a tap said, the pop', () => {
@@ -367,7 +365,7 @@ test('web: a tile on Home has the size the server holds, the Board page\'s penci
   const full = page({ features: ['tile-change', 'tile-size'] }).ctx.homeTileHTML(t);
   assert.match(full, /<span>Disk<\/span><button type="button" class="tile-edit" data-tile-edit aria-label="Change">/, 'the pencil in the tile\'s heading line, in the card');
   for (const edge of ['e', 's', 'se']) assert.match(full, new RegExp(`<span class="tile-rz ${edge}" data-rz="${edge}" aria-hidden="true"></span>`));
-  assert.ok(full.indexOf('data-rz') > full.indexOf('class="open-btn"'), 'the edges are the tile\'s (card and button), not the card\'s: a press on them taps nothing');
+  assert.match(full, /<\/div>\s*<span class="tile-rz/, 'the edges are the tile\'s, after the card closes, not the card\'s: a press on them taps nothing');
   assert.match(page({ features: ['tile-change'] }).ctx.homeTileHTML(t), /data-tile-edit/);
   assert.ok(!/data-rz/.test(page({ features: ['tile-change'] }).ctx.homeTileHTML(t)));
 });

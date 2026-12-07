@@ -1139,6 +1139,7 @@ function followGroups(es) {
     g.asks = d.asks && typeof d.asks === 'object' ? d.asks : null;
     if (open(d.groupId)) open(d.groupId).asks = g.asks;
     renderContacts();
+    if (typeof drawAskingNeeds === 'function') drawAskingNeeds(); // Needs you lists it (needs.js)
     redrawGroup(d.groupId);
     // A team chat's question is in its project's square (Keypad.projectWaits, #1826): the rail counts it now.
     if (g.team && typeof Company !== 'undefined') Company.drawRail?.();

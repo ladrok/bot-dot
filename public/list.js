@@ -116,7 +116,7 @@ const isWide = () => matchMedia(WIDE).matches;
 const BOARD_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>';
 const BELL_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a6 6 0 0 0-6 6v3l-2 3h16l-2-3v-3a6 6 0 0 0-6-6zM10 19a2 2 0 0 0 4 0"/></svg>';
 // How many cards wait for the owner, as the Needs you row counts them: one per card, a batch as one.
-const needsWaiting = () => (typeof needsItems === 'function' && typeof batched === 'function' ? batched(needsItems()).length : 0);
+const needsWaiting = () => (typeof needsCount === 'function' ? needsCount() : 0);
 let drawnNeeds = 0; // the count the list's Needs you row shows; drawKeypadNeeds draws the list again when it changes
 // A row of the top group (wide): its mark, its name and what stands after it. `on`: its place is on screen.
 const navRowHTML = (attrs, mark, name, after, on, title = name) => `

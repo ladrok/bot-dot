@@ -10,6 +10,7 @@
 - **Also changed by:** [ADR 296](296-a-bot-hands-the-chief-something-to-raise-and-the-chief-decides-whether-to-say-it.md) (P5: a bot may hand the Chief one thing to raise, a new kind, `bot`: it starts no look and rides a plain one)
 - **Also changed by:** [ADR 297](297-the-looks-come-at-the-hours-the-owner-answers-in.md) (without times the owner named, after 14 days of record the looks between the brief and the close are placed in the hours the owner is there, not spread evenly)
 - **Also changed by:** [ADR 298](298-a-week-look-on-sunday-evening-reads-the-next-seven-days.md) (a kind of look by the day of the week: on Sunday the last look of the day is a week look, or Monday's first, by the owner's choice)
+- **Also changed by:** [ADR 309](309-slack-is-read-between-the-looks-a-direct-message-or-a-mention-the-owner-has-not-answered.md) (a new kind, `slack`: a direct message or a mention in Slack that the owner has not answered, read with the reads of P7)
 - **Keeps:** [ADR 006](006-a-look-is-its-own-read-only-chief-session.md) (a look only reads and ends with one message or NOTHING), [ADR 082](082-the-admin-chooses-haiku-or-jev-to-pick-who-answers-in-a-group.md) (Jev is the admin's choice, its key held in memory alone)
 
 ## Context

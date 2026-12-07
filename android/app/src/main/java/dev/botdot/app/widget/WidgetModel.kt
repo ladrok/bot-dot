@@ -1,0 +1,178 @@
+package dev.botdot.app.widget
+
+import dev.botdot.app.data.Bot
+import dev.botdot.app.data.ChiefChat
+import dev.botdot.app.data.ChiefOverview
+import dev.botdot.app.data.Dashboard
+import dev.botdot.app.data.FeedEvent
+import dev.botdot.app.data.Needs
+import dev.botdot.app.data.Waiting
+import dev.botdot.app.data.isTrue
+import dev.botdot.app.data.plainText
+import dev.botdot.app.data.tr
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import java.time.Instant
+
+/** One head in the widget's row: a bot in its colour with its hat (null [bot]: the Chief of Staff, drawn as in a notification). */
+@Serializable
+data class WidgetHead(val bot: String? = null, val color: String? = null, val outfit: JsonElement? = null, val name: String? = null)
+
+/** The first line of the Chief's latest unasked message, the chat it is in ("chief:<chatId>") and when it was written (epoch ms). */
+@Serializable
+data class WidgetLine(val text: String, val chat: String, val at: Long = 0)
+
+/**
+ * All the widget shows (ADR 301), kept on the phone so that it can be drawn without the app running: the [heads] of the
+ * bots that wait in Needs you ([more]: there are more than the row holds), the Chief's latest unasked [line], and the
+ * Chief's name. [server] is the botdot it was made from: what another botdot held is never shown.
+ */
+@Serializable
+data class WidgetState(
+    val server: String,
+    val heads: List<WidgetHead> = emptyList(),
+    val more: Boolean = false,
+    val line: WidgetLine? = null,
+    val chief: String? = null,
+)
+
+/** A place in the widget's row. */
+sealed interface Place {
+    data class Head(val head: WidgetHead) : Place
+    /** The fifth place when more bots wait than the row holds: a mark, never a number. */
+    data object More : Place
+    /** Nothing waits: the Chief's head and its name ([name] null: the role's own). */
+    data class Chief(val name: String?) : Place
+}
+
+/** What the widget keeps and shows, as plain data (the views and the provider only draw it). */
+object WidgetModel {
+    /** The row holds five places: with more bots waiting, the fifth is a mark for "more". */
+    const val PLACES = 5
+    /** The longest line kept; the view shortens it to its own width. */
+    const val LINE_MAX = 300
+    private const val CHIEF_OPENS = "chief:"
+
+    /** What the mark for "more" says aloud. */
+    fun moreSays(): String = tr("More bots wait for you")
+
+    /** The heads of the bots with something in Needs you, one each, in the order of Needs you; the second of the pair: more wait than the row holds. */
+    fun heads(waiting: List<Waiting>, bots: List<Bot> = emptyList()): Pair<List<WidgetHead>, Boolean> {
+        val seen = LinkedHashMap<String?, WidgetHead>()
+        waiting.forEach { w -> seen.getOrPut(w.bot) { WidgetHead(w.bot, w.color.takeIf { w.bot != null }, w.outfit, bots.firstOrNull { it.id == w.bot }?.name) } }
+        val all = seen.values.toList()
+        return if (all.size > PLACES) all.take(PLACES - 1) to true else all to false
+    }
+
+    /** The places of the row. Nothing waiting: the Chief's head and its name, with the line under them if there is one. */
+    fun places(s: WidgetState): List<Place> =
+        if (s.heads.isEmpty()) listOf(Place.Chief(s.chief))
+        else s.heads.map<WidgetHead, Place> { Place.Head(it) } + if (s.more) listOf(Place.More) else emptyList()
+
+    /** What a tap on a place opens (Notifier.EXTRA_OPEN): the bot's chat, or the Chief's latest. The mark for "more" opens Needs you. */
+    fun opens(p: Place): String = when (p) {
+        is Place.Head -> p.head.bot?.let { "bot:$it" } ?: CHIEF_OPENS
+        Place.More -> "needs"
+        is Place.Chief -> CHIEF_OPENS
+    }
+
+    /** The first line of a message in plain words (a heading or a bold word loses its marks); null when it has none. Cut on a character, not in the middle of one. */
+    fun firstLine(markdown: String): String? {
+        val line = plainText(markdown).lineSequence().firstOrNull { it.isNotBlank() }?.trim() ?: return null
+        if (line.length <= LINE_MAX) return line
+        val end = if (line[LINE_MAX - 1].isHighSurrogate()) LINE_MAX - 1 else LINE_MAX
+        return line.substring(0, end)
+    }
+
+    private fun timeOf(iso: String?): Long? = iso?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
+
+    /**
+     * The line a feed event brings: the Chief's own unasked message, announced as `chief_reply` with `unasked: true`.
+     * Not one the owner asked for, a reply that failed or was stopped, a bot's message in the chat, a side answer, or one
+     * the feed replays (what the Chief wrote while the phone was away is read again, [latest]).
+     */
+    fun lineOf(ev: FeedEvent, replay: Boolean, now: Long): WidgetLine? {
+        if (ev.type != "chief_reply" || replay) return null
+        val d = ev.data
+        fun value(key: String) = (d[key] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty()
+        if (!isTrue(d["unasked"]) || value("status") != "success" || d["from"] is JsonObject || isTrue(d["btw"])) return null
+        val chat = value("chatId").ifBlank { return null }
+        val text = firstLine(value("text")) ?: return null
+        return WidgetLine(text, "chief:$chat", timeOf(value("at")) ?: now)
+    }
+
+    /** The Chief's latest unasked message in [chats] (a look's, or a job's report, which the feed announces as one), or null. */
+    fun latest(chats: List<ChiefChat>): WidgetLine? = chats.mapNotNull { chat ->
+        chat.messages.filter { it.role == "chief" && (it.unasked || it.job != null) && it.errorValue.let { e -> e == null || e is kotlinx.serialization.json.JsonNull } }
+            .mapNotNull { m -> firstLine(m.text)?.let { WidgetLine(it, "chief:${chat.id}", timeOf(m.at) ?: 0) } }
+            .maxByOrNull { it.at }
+    }.maxByOrNull { it.at }
+
+    /**
+     * The line to keep after a read: the newer of what is held and what the read found, so a read that began before a
+     * message came never takes it back. A held line whose chat is not among [chats] (deleted) goes; [chats] null: the
+     * chats were not read, and the line stays as it was.
+     */
+    fun settle(held: WidgetLine?, found: WidgetLine?, chats: Collection<String>?): WidgetLine? {
+        val alive = held?.takeIf { chats == null || it.chat.removePrefix("chief:") in chats }
+        return if (alive != null && (found == null || alive.at > found.at)) alive else found
+    }
+
+    /** A line from the feed: it replaces the held one unless it is older. */
+    fun withLine(s: WidgetState, line: WidgetLine): WidgetState = if (s.line != null && line.at < s.line.at) s else s.copy(line = line)
+
+    /**
+     * Everything that waits for the owner, only when it was all read: a list of cards that failed to load is not a list
+     * of nothing waiting, and the widget would say all is quiet.
+     */
+    fun waitingRead(bots: List<Bot>?, chief: ChiefOverview?, needs: Needs?, dashboard: Dashboard?): List<Waiting>? {
+        if (bots == null || chief == null || needs == null || !needs.cardsRead || dashboard == null) return null
+        return dev.botdot.app.data.waitingOf(bots, chief, needs, dashboard)
+    }
+
+    /** What stays kept for the account the app is on: nothing without a botdot, nothing of another's, nothing while its sign-in is needed or it is paused. */
+    fun forAccount(held: WidgetState?, server: String?, blocked: Boolean): WidgetState? = if (server == null || blocked) null else forServer(held, server)
+
+    /** What [held] says of [server]: nothing of another botdot's. */
+    fun forServer(held: WidgetState?, server: String): WidgetState? = held?.takeIf { it.server == server }
+
+    /** The state after [waiting] was read ([waiting] null: it was not, and the heads stay as they were). The line is the caller's to settle. */
+    fun refreshed(held: WidgetState?, server: String, chief: String?, waiting: List<Waiting>?, bots: List<Bot> = emptyList()): WidgetState {
+        val keep = forServer(held, server) ?: WidgetState(server)
+        if (waiting == null) return keep
+        val (heads, more) = heads(waiting, bots)
+        return keep.copy(heads = heads, more = more, chief = chief)
+    }
+
+    private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
+    fun encode(s: WidgetState): String = json.encodeToString(WidgetState.serializer(), s)
+    /** What was kept, or null when there is none or it cannot be read. */
+    fun decode(text: String?): WidgetState? = text?.let { runCatching { json.decodeFromString(WidgetState.serializer(), it) }.getOrNull() }
+}
+
+/** The widget's state on the phone. Every change is one step under one lock, whoever asks (the feed's service, the app, the widget's own schedule). */
+class WidgetKeep(private val disk: Disk) {
+    interface Disk {
+        fun read(): String?
+        fun write(value: String?)
+    }
+
+    private var state: WidgetState? = null
+    private var loaded = false
+
+    @Synchronized fun read(): WidgetState? { load(); return state }
+
+    private fun load() { if (!loaded) { state = WidgetModel.decode(disk.read()); loaded = true } }
+
+    /** Makes the next state from the held one, inside the lock; says whether it changed anything. */
+    @Synchronized fun change(next: (WidgetState?) -> WidgetState?): Boolean {
+        load()
+        val now = next(state)
+        if (now == state) return false
+        state = now
+        disk.write(now?.let(WidgetModel::encode))
+        return true
+    }
+}

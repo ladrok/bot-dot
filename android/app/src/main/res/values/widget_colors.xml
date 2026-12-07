@@ -1,0 +1,5 @@
+<resources>
+    <!-- The home-screen widget's paper and ink (ADR 301): light by day, values-night/ is the dark one. -->
+    <color name="widget_background">#F2F2F4</color>
+    <color name="widget_text">#1C1C1E</color>
+</resources>

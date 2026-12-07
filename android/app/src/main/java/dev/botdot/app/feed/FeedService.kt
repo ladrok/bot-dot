@@ -57,6 +57,8 @@ class FeedService : Service() {
                 runCatching { Api.JSON.decodeFromJsonElement(Run.serializer(), ev.data) }.getOrNull()?.let { r -> lastRuns.value = lastRuns.value + (r.botId to r) }
             }
         }
+        // The home-screen widget (ADR 301) is kept fresh by this service: a card that arrives or is answered, the Chief writing first.
+        scope.launch { app.widget.follow() }
         // The notification says what matters now: a connection problem, what waits for you, a job that failed in the
         // last day, who's working, or that all is quiet. It's made from what the app already keeps (Store), which
         // follows the feed: no questions to botdot for it, except a failed bot's last run once.

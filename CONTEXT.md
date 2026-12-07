@@ -170,6 +170,10 @@ _Avoid_: unread message, notification, badge
 The one line under the Chief's row after the app was away for 4 hours or more: what matters most, naming up to two bots and never counting ("Web Surfer and Coder wait for your OK", "Research's report is ready"). The botdot server writes it by rules, without a model; each app decides when to show it, and it goes once the user opens what it points to or the Chief's chat, or when nothing waited as they came back. It is botdot's state line, not a message: it is in no chat, rings nothing and counts against none of the Chief's limits (ADR 299).
 _Avoid_: summary, digest, notification, banner
 
+**Home-screen widget**:
+Android's own word, used only for this: the small panel the owner puts on the phone's home screen. In one row it shows the head of each bot with something in Needs you, in its colour and hat, never a number (more than five end in a mark for "more"), and under them the first line of the Chief's latest unasked message; a tap opens that bot's chat or the Chief's. With nothing waiting it shows the Chief's head and name. It is a window: nothing can be answered or changed from it (ADR 301).
+_Avoid_: tile (a tile is on the Board), card
+
 **Working line**:
 The one line under a working bot's chat and in its row in the list, with Stop beside it. The botdot server decides its text and changes it as the run goes on ("Reading nytimes.com", "Starting its computer"); it starts with the opening line when the bot wrote one. The server keeps it only while that run is going on, and it is gone when the answer arrives. A member's turn in a group has one too, under its name, and the Chief of Staff's line while it replies reads the same way: its opening line first, then the server's words for what it is doing. A script job has none: it has no run while its script runs. It is never a new reply and never part of the chat.
 _Avoid_: status message, progress message, narration

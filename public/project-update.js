@@ -90,8 +90,15 @@ const ProjectUpdate = (() => {
       if (g) g.hidden = on;
     });
   }
+  // Whether a row's target is the chat on screen (chatOnScreen, replies.js): the card is often drawn in the very chat its row
+  // points to (the Project Manager's update in the Project Manager's chat). Opening it again would show nothing.
+  const here = (b) => {
+    const at = b.dataset.puGroup ? `group:${b.dataset.puGroup}` : b.dataset.puChief ? `chief:${b.dataset.puChief}` : b.dataset.puBot ? `bot:${b.dataset.puBot}` : null;
+    return !!at && typeof chatOnScreen === 'function' && chatOnScreen() === at;
+  };
   // A card holds links, so a row is no <button>: its name is the button, a tap anywhere else in it opens the chat as
-  // well, and a link opens only itself.
+  // well, and a link opens only itself. In the chat it points to, the button says Reply and takes the owner to the
+  // newest message and the message box (replyHere, app.js), and so does the row; it is decided again at the click.
   function wire(root) {
     root.querySelectorAll('[data-pu-project]').forEach((b) => { b.onclick = () => Company.enter(b.dataset.puProject); });
     root.querySelectorAll('[data-pu-toggle]').forEach((b) => {
@@ -106,9 +113,11 @@ const ProjectUpdate = (() => {
     });
     sync(root);
     root.querySelectorAll('[data-pu] [data-pu-card], [data-pu] [data-pu-bot], [data-pu] [data-pu-group], [data-pu] [data-pu-chief]').forEach((b) => {
+      if (b.matches?.('button.btn:not([data-pu-card])') && here(b)) b.textContent = tr('Reply');
       b.onclick = (e) => {
         if (e.target.closest('a')) return;
         if (b.dataset.puCard) return openCard(b.dataset.puCard);
+        if (here(b) && typeof replyHere === 'function') return replyHere();
         if (b.dataset.puGroup) return setView('group', b.dataset.puGroup);
         if (b.dataset.puChief) return Dock.openChief(b.dataset.puChief);
         if (b.dataset.puBot) setView('bot', b.dataset.puBot);

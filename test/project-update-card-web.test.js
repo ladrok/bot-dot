@@ -227,3 +227,82 @@ test('web: the rows follow their cards in the Chief\'s chat, the dock and the Pr
   assert.match(read('chief.js'), /ProjectUpdate\.wire\(root\)/);
   assert.match(read('bot-chat.js'), /ProjectUpdate\.wire\(thread\)/);
 });
+
+// ---- a button that opens the chat already open (the owner: "not working when I click on it and already in this chat") ----
+
+// A button or a row of the card as wire() finds it: its data, and the text it carries.
+const pick = (dataset, isButton = true) => ({ dataset, textContent: 'Open chat', closest: () => null, matches: () => isButton, onclick: null });
+const wired = (inView, buttons) => {
+  const calls = [], views = [], chief = [];
+  const ctx = { chatOnScreen: () => inView, replyHere: () => calls.push('reply'), setView: (...a) => views.push(a), Dock: { openChief: (id) => chief.push(id) }, document: { querySelectorAll: () => [] }, state: {} };
+  page(ctx).wire({ querySelectorAll: (sel) => (/data-pu-bot/.test(sel) && !/data-pu-project|toggle/.test(sel) ? buttons : []) });
+  return { calls, views, chief };
+};
+
+test('web: in the chat it points to, Open chat reads Reply and goes to the newest message and the box', () => {
+  const b = pick({ puBot: 'pm' });
+  const { calls, views } = wired('bot:pm', [b]);
+  assert.equal(b.textContent, 'Reply');
+  b.onclick({ target: b });
+  assert.deepEqual(calls, ['reply'], 'not setView of the chat that is open already');
+  assert.deepEqual(views, []);
+});
+
+test('web: a row of In progress or Latest replies for the open chat does the same and keeps its text', () => {
+  const row = pick({ puBot: 'pm' }, false);
+  const { calls, views } = wired('bot:pm', [row]);
+  assert.equal(row.textContent, 'Open chat', 'a row has no label to change');
+  row.onclick({ target: row });
+  assert.deepEqual(calls, ['reply']);
+  assert.deepEqual(views, []);
+});
+
+test('web: the team\'s chat and a Chief chat count as open the same way, by their own id', () => {
+  const team = pick({ puGroup: 'g1' }), chief = pick({ puChief: 'c1' });
+  const a = wired('group:g1', [team, chief]);
+  assert.equal(team.textContent, 'Reply');
+  assert.equal(chief.textContent, 'Open chat', 'another chat of the Chief is another chat');
+  team.onclick({ target: team });
+  chief.onclick({ target: chief });
+  assert.deepEqual(a.calls, ['reply']);
+  assert.deepEqual(a.chief, ['c1']);
+  const c = pick({ puChief: 'c1' });
+  const b = wired('chief:c1', [c]);
+  assert.equal(c.textContent, 'Reply');
+  c.onclick({ target: c });
+  assert.deepEqual([b.calls, b.chief], [['reply'], []]);
+});
+
+test('web: a row for another chat, or a page with no chat in front, still opens that chat', () => {
+  const other = pick({ puBot: 'infra' });
+  const a = wired('bot:pm', [other]);
+  assert.equal(other.textContent, 'Open chat');
+  other.onclick({ target: other });
+  assert.deepEqual([a.calls, a.views], [[], [['bot', 'infra']]]);
+  const none = pick({ puBot: 'pm' });
+  const b = wired(null, [none]);
+  none.onclick({ target: none });
+  assert.deepEqual([b.calls, b.views], [[], [['bot', 'pm']]], 'covered by a panel, or on the Chief\'s own page: the chat opens');
+});
+
+test('web: the chat that was open when the card was drawn is decided again at the click', () => {
+  const b = pick({ puBot: 'pm' });
+  let at = 'bot:other';
+  const calls = [], views = [];
+  page({ chatOnScreen: () => at, replyHere: () => calls.push('reply'), setView: (...a) => views.push(a), document: { querySelectorAll: () => [] }, state: {} })
+    .wire({ querySelectorAll: (sel) => (/data-pu-bot/.test(sel) && !/data-pu-project|toggle/.test(sel) ? [b] : []) });
+  assert.equal(b.textContent, 'Open chat');
+  at = 'bot:pm';
+  b.onclick({ target: b });
+  assert.deepEqual([calls, views], [['reply'], []]);
+});
+
+test('web: replyHere scrolls the chat on screen to its end and focuses its box', () => {
+  const src = cut('function threadToEnd()', '// The panel\'s head');
+  assert.match(src, /function replyHere\(\) \{[\s\S]*scrollTop = t\.scrollHeight[\s\S]*form\.composer textarea[\s\S]*\.focus\(\)/);
+  const thread = { scrollTop: 0, scrollHeight: 900 }, area = { focused: false, focus() { this.focused = true; } }, view = {};
+  const ctx = vm.createContext({ state: { view: 'bot' }, $: (q, root) => (q === '#bot-thread' ? thread : q === 'form.composer textarea' && root === view ? area : null), chatView: () => view, scrollToNew: () => false });
+  vm.runInContext(`${cut('const viewThread', '// The panel\'s head')}\nthis.replyHere = replyHere;`, ctx);
+  ctx.replyHere();
+  assert.deepEqual([thread.scrollTop, area.focused], [900, true]);
+});

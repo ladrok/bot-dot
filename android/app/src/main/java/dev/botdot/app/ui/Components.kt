@@ -924,6 +924,9 @@ fun Composer(
         runCatching { focus.requestFocus() }
     }
     LaunchedEffect(focusOn) { if (focusOn != null) runCatching { focus.requestFocus() } }
+    // "Reply" on a project update's row that points to this chat (ProjectUpdateCardUi.kt): the box takes the focus.
+    val asked = LocalChatHere.current?.asked ?: 0
+    LaunchedEffect(asked) { if (asked > 0) runCatching { focus.requestFocus() } }
     // It floats over the messages, which fade out behind it.
     Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(p.bg.copy(alpha = 0f), p.bg.copy(alpha = 0.85f), p.bg)))
         .navigationBarsPadding().imePadding().padding(start = Space.s12, end = Space.s12, top = Space.s12, bottom = Space.s8)) {

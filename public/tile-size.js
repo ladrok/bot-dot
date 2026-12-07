@@ -60,7 +60,7 @@ function wireTileResize(root, { sel, idOf, save, redraw }) {
     if (!handle || !el || e.button || resizing) return;
     const grid = el.parentElement;
     const css = getComputedStyle(grid);
-    const tracks = css.gridTemplateColumns.split(' ').filter(Boolean);
+    const tracks = css.gridTemplateColumns.split(' ').filter((x) => parseFloat(x) > 0); // a column with nothing in it has no width
     const cols = tracks.length;
     if (cols < 2) return; // one column: every size is one wide
     const colGap = parseFloat(css.columnGap) || 0, rowGap = parseFloat(css.rowGap) || 0;
@@ -80,10 +80,12 @@ function wireTileResize(root, { sel, idOf, save, redraw }) {
       r.size = size;
       sizeClass(r.el, size);
     };
+    const escape = (ev) => { if (ev.key === 'Escape') { ev.preventDefault(); end({ type: 'cancel' }); } }; // Esc drops it
     const end = (ev) => {
       removeEventListener('pointermove', move);
       removeEventListener('pointerup', end);
       removeEventListener('pointercancel', end);
+      removeEventListener('keydown', escape);
       const r = resizing;
       resizing = null;
       if (!r) return;
@@ -97,5 +99,6 @@ function wireTileResize(root, { sel, idOf, save, redraw }) {
     addEventListener('pointermove', move);
     addEventListener('pointerup', end);
     addEventListener('pointercancel', end);
+    addEventListener('keydown', escape);
   });
 }

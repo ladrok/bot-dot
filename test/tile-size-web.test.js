@@ -142,6 +142,14 @@ test('web: the bottom edge and the corner, and a drag that is cancelled or ends 
   assert.equal(c.size(), 'small', 'cancelled: the tile is as it was');
   assert.deepEqual(c.saves, []);
   assert.equal(c.redraws(), 1, 'and the page is drawn again, as redraws the tile\'s changed classes');
+  const esc2 = drag({ from: 'small' });
+  esc2.press('e', 0, 0);
+  esc2.win.pointermove({ clientX: 216, clientY: 0 });
+  assert.equal(esc2.size(), 'wide');
+  esc2.win.keydown({ key: 'Escape', preventDefault() {} });
+  assert.equal(esc2.size(), 'small', 'Esc drops it: the tile is as it was');
+  assert.deepEqual(esc2.saves, []);
+  assert.ok(!esc2.ctx.tileResizing());
   const z = drag({ from: 'wide' });
   z.press('e', 0, 0);
   z.win.pointermove({ clientX: 300, clientY: 0 });

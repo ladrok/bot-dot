@@ -183,7 +183,7 @@ function wheelSpot(hex) {
 // muted. A small one takes half a phone's width.
 const isKpiTile = (t) => t.kind !== 'group' && (t.look?.face || []).length === 1 && ['value', 'kpi'].includes(t.look.face[0].type);
 // Switches and buttons as they come (no blocks of their own) are rows of one Controls box.
-const isControlRow = (t) => ['switch', 'button'].includes(t.kind) && !(t.look?.face || []).length && (t.size || (t.wide ? 'wide' : 'small')) === 'small';
+const isControlRow = (t) => ['switch', 'button'].includes(t.kind) && !(t.look?.face || []).length && sizeOfTile(t) === 'small';
 const hasMarkdown = (list) => (list || []).some((b) => (b.type === 'text' && b.markdown) || hasMarkdown(b.blocks));
 
 // The line under a tile, on the Board's page and on Home: that it waits for the owner's OK, what a tap just did, or that it
@@ -208,7 +208,7 @@ function tileHTML(t, waiting, sourced = false) {
   const note = tileNote(t, waiting);
   const pressed = look.tap === 'toggle' ? ` aria-pressed="${look.dot?.filled === true}"` : '';
   const open = t.kind === 'group' && openGroups.has(t.id);
-  const size = t.size || (t.wide ? 'wide' : 'small');
+  const size = sizeOfTile(t);
   const kpi = isKpiTile(t);
   // Quietly at the end of its head: that a bot or the Chief wrote it, or how long ago it last read its value
   // ("1 min ago"; where it reads from stays in its title). A note says when it was written.
@@ -639,22 +639,23 @@ const askSheet = () => matchMedia('(max-width: 760px)').matches;
 // drawn back as it was when the save fails.
 async function setTileSize(id, size) {
   const t = (state.dash?.tiles || []).find((x) => x.id === id);
-  if (!t || sizeOfTile(t) === size) return redrawTiles();
+  if (!t || sizeOfTile(t) === size) { redrawTiles(); return !!t; }
   const before = { size: t.size, wide: t.wide };
   Object.assign(t, { size, wide: size !== 'small' });
   redrawTiles();
   try {
     await api(`/dashboard/tiles/${id}/size`, { method: 'PUT', body: { size } });
+    return true;
   } catch (e) {
-    Object.assign(t, before);
+    Object.assign((state.dash?.tiles || []).find((x) => x.id === id) || t, before); // the Board may have been read again meanwhile
     redrawTiles();
     toast(e.message, true);
+    return false;
   }
 }
 // A key on a focused tile: its new size, said, and the focus back on its tile (the page was drawn again).
 async function stepTileSize(id, size) {
-  toast(tr('Size: {size}', { size: tileSizeWords()[size] }));
-  await setTileSize(id, size);
+  if (await setTileSize(id, size)) toast(tr('Size: {size}', { size: tileSizeWords()[size] }));
   const page = $(state.view === 'home' ? '#view-home' : '#view-dashboard');
   $(`[data-tile="${CSS.escape(id)}"], [data-home-tile="${CSS.escape(id)}"]`, page)?.focus();
 }

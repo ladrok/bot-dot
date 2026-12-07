@@ -2152,14 +2152,15 @@ a.g-name:hover, a.g-name:focus-visible { text-decoration: underline; text-underl
 .home-tools { flex: none; display: flex; align-items: center; gap: var(--sp-8); }
 .home-none { margin: 0 0 var(--sp-24); color: var(--muted); }
 /* The tiles' sizes (ADR 323), as the Board's page has them: wide takes two columns, big two columns and two rows, row every
-   column. Where only one column fits, every tile is one column wide. */
-.home-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--sp-16); margin-bottom: var(--sp-48); }
+   column. Where only one column fits (a main panel under 528 px: two of 240 px, a gap and 16 px of padding each side), every tile is
+   one column wide. */
+.home-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--sp-16); margin-bottom: var(--sp-48); }
 .home-tile { position: relative; display: flex; flex-direction: column; gap: var(--sp-12); min-width: 0; }
 .home-tile.size-wide { grid-column: span 2; }
 .home-tile.size-big { grid-column: span 2; grid-row: span 2; }
 .home-tile.size-row { grid-column: 1 / -1; }
 .home-tile.size-big .home-card { min-height: 220px; }
-@container main (max-width: 540px) { .home-tile.size-wide, .home-tile.size-big { grid-column: auto; grid-row: auto; } }
+@container main (max-width: 527px) { .home-tile.size-wide, .home-tile.size-big { grid-column: auto; grid-row: auto; } }
 .home-card { flex: 1; min-width: 0; padding: var(--sp-16) var(--sp-24) var(--sp-24); border-radius: var(--r-14); background: var(--raise-2); box-shadow: var(--sh-md), inset 0 0 0 1px var(--hi); }
 .home-card { cursor: pointer; transition: background var(--t2) var(--out); }
 .home-card:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }

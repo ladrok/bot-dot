@@ -19,7 +19,7 @@ Home draws the Board's tiles as large values (ADR 283), and a tile on Home could
   - a mouse drags the tile's right edge, bottom edge or corner, the cursor says so near them, and the tile takes the nearest of the four sizes as the pointer moves; letting go saves it, and Esc or a cancelled pointer drops it;
   - Shift with the arrows on a focused tile steps through the sizes (right and down larger, left and up smaller);
   - the pencil's pop shows the four sizes as a small choice, so a finger and a screen reader resize too. It is a radio group; choosing one saves it at once.
-- **Android and iOS** already draw `size`, as the server holds it. A control to set it there is a follow-up issue.
+- **Android and iOS** already draw `size`, as the server holds it. A control to set it there is a follow-up issue ([#2053](https://github.com/ladrok/bot-dot/issues/2053)).
 
 ## Why this is an exception to rule 5
 

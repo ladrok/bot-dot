@@ -2181,8 +2181,16 @@ a.g-name:hover, a.g-name:focus-visible { text-decoration: underline; text-underl
 .home-head h1 { flex: 1; min-width: 0; margin: 0; font-size: var(--fs-32); font-weight: 600; letter-spacing: -.02em; line-height: 1.2; }
 .home-tools { flex: none; display: flex; align-items: center; gap: var(--sp-8); }
 .home-none { margin: 0 0 var(--sp-24); color: var(--muted); }
+/* The tiles' sizes (ADR 323), as the Board's page has them: wide takes two columns, big two columns and two rows, row every
+   column. Where only one column fits (a main panel under 528 px: two of 240 px, a gap and 16 px of padding each side), every tile is
+   one column wide. */
 .home-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--sp-16); margin-bottom: var(--sp-48); }
-.home-tile { display: flex; flex-direction: column; gap: var(--sp-12); min-width: 0; }
+.home-tile { position: relative; display: flex; flex-direction: column; gap: var(--sp-12); min-width: 0; }
+.home-tile.size-wide { grid-column: span 2; }
+.home-tile.size-big { grid-column: span 2; grid-row: span 2; }
+.home-tile.size-row { grid-column: 1 / -1; }
+.home-tile.size-big .home-card { min-height: 220px; }
+@container main (max-width: 527px) { .home-tile.size-wide, .home-tile.size-big { grid-column: auto; grid-row: auto; } }
 .home-card { flex: 1; min-width: 0; padding: var(--sp-16) var(--sp-24) var(--sp-24); border-radius: var(--r-14); background: var(--raise-2); box-shadow: var(--sh-md), inset 0 0 0 1px var(--hi); }
 .home-card { cursor: pointer; transition: background var(--t2) var(--out); }
 .home-card:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
@@ -2193,6 +2201,8 @@ a.g-name:hover, a.g-name:focus-visible { text-decoration: underline; text-underl
 .home-card .what { display: flex; align-items: center; gap: var(--sp-8); min-width: 0; font-size: var(--fs-16); }
 .home-card .what > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-card .what .avatar { width: 20px; height: 20px; }
+.home-card .tile-edit { margin-left: auto; }
+.home-tile:hover .tile-edit, .home-card:focus-within .tile-edit, .home-card.asking .tile-edit { opacity: 1; }
 .home-card .kp-card { margin-top: var(--sp-24); }
 .home-card .kp-card .kit-num { font-size: var(--fs-64); font-weight: 400; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
 .home-card .kp-card .kit-num.words { font-size: var(--fs-24); letter-spacing: -.01em; line-height: 1.25; }
@@ -2685,6 +2695,15 @@ button.pg-row { width: 100%; background: none; font: inherit; text-align: left; 
 }
 
 /* ---------- asking the Chief to change a tile (#430) ---------- */
+/* A tile's edges to drag (tile-size.js): the right edge, the bottom edge and the corner. The cursor shows which. A finger
+   resizes in the change pop, so none on a screen without hover. */
+.tile { position: relative; }
+.tile-rz { position: absolute; z-index: 2; touch-action: none; }
+.tile-rz.e { top: var(--sp-12); right: -5px; bottom: var(--sp-12); width: 10px; cursor: ew-resize; }
+.tile-rz.s { left: var(--sp-12); right: var(--sp-12); bottom: -5px; height: 10px; cursor: ns-resize; }
+.tile-rz.se { right: -5px; bottom: -5px; width: 16px; height: 16px; cursor: nwse-resize; }
+.rz-live { outline: 2px solid var(--text); outline-offset: 2px; user-select: none; -webkit-user-select: none; }
+@media (hover: none) { .tile-rz { display: none; } }
 .tile-edit { flex: none; width: 26px; height: 26px; margin: calc(var(--sp-4) * -1) 0 calc(var(--sp-4) * -1) auto; padding: 0; display: grid; place-items: center; border-radius: var(--r-8); border: 0; background: var(--fill); color: var(--muted); cursor: pointer; opacity: 0; }
 .tile-src + .tile-edit, .tile-ai + .tile-edit, .tile-when + .tile-edit { margin-left: var(--sp-8); }
 .ctl-row .tile-edit { margin: 0 var(--sp-12) 0 auto; }
@@ -2699,6 +2718,11 @@ button.pg-row { width: 100%; background: none; font: inherit; text-align: left; 
 .ask-pop .row { display: flex; align-items: center; justify-content: space-between; }
 .ask-pop .row button { width: 32px; height: 32px; padding: 0; display: grid; place-items: center; border: 0; cursor: pointer; }
 .ask-pop .row svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* The sizes in the change pop: four choices, one chosen (board.js, askSizeHTML). */
+.ask-size { display: flex; gap: var(--sp-4); padding: var(--sp-4); background: var(--sunk); border-radius: var(--r-pill); }
+.ask-size button { flex: 1 1 auto; min-width: 0; padding: var(--sp-4) var(--sp-8); border: 0; border-radius: var(--r-pill); background: transparent; color: var(--muted); font: inherit; font-size: var(--fs-12); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.ask-size button[aria-checked="true"] { background: var(--raise-2); color: var(--text); box-shadow: var(--lift); }
+.ask-size button:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
 .ask-pop .rm { border-radius: var(--r-8); background: transparent; color: var(--faint); }
 .ask-pop .rm:hover { color: var(--err); }
 .ask-pop .send { border-radius: 50%; background: var(--ink); color: var(--ink-text); }

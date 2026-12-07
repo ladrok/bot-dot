@@ -183,7 +183,7 @@ function wheelSpot(hex) {
 // muted. A small one takes half a phone's width.
 const isKpiTile = (t) => t.kind !== 'group' && (t.look?.face || []).length === 1 && ['value', 'kpi'].includes(t.look.face[0].type);
 // Switches and buttons as they come (no blocks of their own) are rows of one Controls box.
-const isControlRow = (t) => ['switch', 'button'].includes(t.kind) && !(t.look?.face || []).length && (t.size || (t.wide ? 'wide' : 'small')) === 'small';
+const isControlRow = (t) => ['switch', 'button'].includes(t.kind) && !(t.look?.face || []).length && sizeOfTile(t) === 'small';
 const hasMarkdown = (list) => (list || []).some((b) => (b.type === 'text' && b.markdown) || hasMarkdown(b.blocks));
 
 // The line under a tile, on the Board's page and on Home: that it waits for the owner's OK, what a tap just did, or that it
@@ -208,7 +208,7 @@ function tileHTML(t, waiting, sourced = false) {
   const note = tileNote(t, waiting);
   const pressed = look.tap === 'toggle' ? ` aria-pressed="${look.dot?.filled === true}"` : '';
   const open = t.kind === 'group' && openGroups.has(t.id);
-  const size = t.size || (t.wide ? 'wide' : 'small');
+  const size = sizeOfTile(t);
   const kpi = isKpiTile(t);
   // Quietly at the end of its head: that a bot or the Chief wrote it, or how long ago it last read its value
   // ("1 min ago"; where it reads from stays in its title). A note says when it was written.
@@ -219,6 +219,7 @@ function tileHTML(t, waiting, sourced = false) {
     <div class="tile-head">${dot}<span class="tile-title">${esc(t.title)}</span>${alertMark(t)}${when}${aside}${age}${PEN_BTN()}</div>
     ${body}
     ${note ? `<div class="tile-sub">${esc(note)}</div>` : ''}
+    ${tileHandlesHTML()}
   </div>`;
 }
 
@@ -288,7 +289,7 @@ function renderDashboard() {
   const root = $('#view-dashboard');
   const d = state.dash;
   if (!d) { root.innerHTML = `<div class="empty">${tr('Loading…')}</div>`; return; }
-  if (tileDrag) return; // redrawing would drop the tile you're dragging
+  if (tileDrag || tileResizing()) return; // redrawing would drop the tile you're dragging, or the edge you hold
   if (ctlHeld) { ctlHeld.later = true; return; } // nor while a slider or the colour wheel is in your hand
   renderPanel();
   const waiting = new Set((d.pending || []).map((t) => t.id));
@@ -333,6 +334,7 @@ function renderDashboard() {
     };
   });
   wireTileDrags(root);
+  wireTileResize(root, { sel: '.tile[data-tile]', idOf: (el) => el.dataset.tile, save: setTileSize, redraw: redrawTiles });
   if (asking) placeAsk();
   wireCharts(root);
   wireTables(root);
@@ -368,7 +370,7 @@ function wireTile(el, t, waiting) {
   let timer = null, long = false;
   const cancel = () => clearTimeout(timer);
   const manage = () => (canAsk() ? openAsk(t) : removeTile(t)); // a long press, a right-click: change it or remove it
-  el.onpointerdown = (e) => { long = false; if (e.pointerType === 'touch') timer = setTimeout(() => { long = true; manage(); }, 550); }; // a mouse drags instead
+  el.onpointerdown = (e) => { long = false; if (e.pointerType === 'touch' && !e.target.closest('[data-rz]')) timer = setTimeout(() => { long = true; manage(); }, 550); }; // a mouse drags instead
   el.onpointerup = cancel;
   el.onpointerleave = cancel;
   el.onpointercancel = cancel;
@@ -378,9 +380,13 @@ function wireTile(el, t, waiting) {
     pen.onpointerdown = (e) => e.stopPropagation();
     pen.onclick = (e) => { e.stopPropagation(); openAsk(t); };
   }
-  el.onkeydown = (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === el) { e.preventDefault(); el.click(); } };
+  el.onkeydown = (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target === el) { e.preventDefault(); el.click(); }
+    const size = canSize() && e.target === el && !el.classList.contains('ctl-row') && tileSizeKey(e, sizeOfTile(t));
+    if (size) { e.preventDefault(); stepTileSize(t.id, size); }
+  };
   el.onclick = (e) => {
-    if (e.target.closest('[data-ctl-wrap], [data-ctl], [data-tile-chat]')) return; // a control on the tile does its own thing
+    if (e.target.closest('[data-ctl-wrap], [data-ctl], [data-tile-chat], [data-rz]')) return; // a control on the tile does its own thing
     if (long) { long = false; return; }
     if (t.kind === 'group') { openGroups.has(t.id) ? openGroups.delete(t.id) : openGroups.add(t.id); saveOpenGroups(); return renderDashboard(); }
     waiting ? setView('needs') : tapTile(t);
@@ -627,9 +633,59 @@ function saveOpenGroups() { try { localStorage.setItem('dash-open', JSON.stringi
 // new line, Esc or a tap beside it closes it. The trash removes the tile (asked first, as a long press did).
 const BIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13"/></svg>';
 const UP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
-let asking = null; // { t, pop, dim }
+let asking = null; // { t, pop, dim, home }
 const askSheet = () => matchMedia('(max-width: 760px)').matches;
-function openAsk(t) {
+// The tile's size, now and for good (ADR 323): drawn at once on both pages, saved with PUT /dashboard/tiles/:id/size, and
+// drawn back as it was when the save fails.
+async function setTileSize(id, size) {
+  const t = (state.dash?.tiles || []).find((x) => x.id === id);
+  if (!t || sizeOfTile(t) === size) { redrawTiles(); return !!t; }
+  const before = { size: t.size, wide: t.wide };
+  Object.assign(t, { size, wide: size !== 'small' });
+  redrawTiles();
+  try {
+    await api(`/dashboard/tiles/${id}/size`, { method: 'PUT', body: { size } });
+    return true;
+  } catch (e) {
+    Object.assign((state.dash?.tiles || []).find((x) => x.id === id) || t, before); // the Board may have been read again meanwhile
+    redrawTiles();
+    toast(e.message, true);
+    return false;
+  }
+}
+// A key on a focused tile: its new size, said, and the focus back on its tile (the page was drawn again).
+async function stepTileSize(id, size) {
+  if (await setTileSize(id, size)) toast(tr('Size: {size}', { size: tileSizeWords()[size] }));
+  const page = $(state.view === 'home' ? '#view-home' : '#view-dashboard');
+  $(`[data-tile="${CSS.escape(id)}"], [data-home-tile="${CSS.escape(id)}"]`, page)?.focus();
+}
+// The four sizes as a small choice (a finger and a screen reader resize too): a radio group, the arrows move through it.
+function askSizeHTML(t) {
+  if (!canSize()) return '';
+  const now = sizeOfTile(t);
+  const words = tileSizeWords();
+  return `<div class="ask-size" role="radiogroup" aria-label="${tr('Size')}">${TILE_SIZES.map((s) => `<button type="button" role="radio" aria-checked="${s === now}" tabindex="${s === now ? 0 : -1}" data-ask-size="${s}">${esc(words[s])}</button>`).join('')}</div>`;
+}
+function wireAskSize(pop, t) {
+  const group = $('.ask-size', pop);
+  if (!group) return;
+  const pick = (btn) => {
+    $$('[data-ask-size]', group).forEach((b) => { const on = b === btn; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; });
+    btn.focus();
+    setTileSize(t.id, btn.dataset.askSize);
+  };
+  group.onclick = (e) => { const b = e.target.closest('[data-ask-size]'); if (b) pick(b); };
+  group.onkeydown = (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); return closeAsk(); }
+    const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!by) return;
+    e.preventDefault();
+    const all = $$('[data-ask-size]', group);
+    pick(all[Math.max(0, Math.min(all.length - 1, all.indexOf(e.target.closest('[data-ask-size]')) + by))]);
+  };
+}
+// home: the tile is Home's (home.js), and the pop stands under it there.
+function openAsk(t, home = false) {
   closeAsk();
   const sheet = askSheet();
   const pop = document.createElement('div');
@@ -637,11 +693,12 @@ function openAsk(t) {
   pop.setAttribute('role', 'dialog');
   pop.setAttribute('aria-label', t.title);
   pop.innerHTML = `${sheet ? `<h2>${esc(t.title)}</h2>` : ''}${t.alert?.text ? `<div class="faint ask-alert">${esc(t.alert.text)}</div>` : ''}<textarea rows="3" placeholder="${tr('What should change?')}"></textarea>
+    ${askSizeHTML(t)}
     <div class="row"><button type="button" class="rm" data-ask-rm aria-label="${tr('Remove from Board')}">${BIN}</button><button type="button" class="send off" data-ask-send aria-label="${tr('Send')}">${UP}</button></div>`;
   const dim = sheet ? Object.assign(document.createElement('div'), { className: 'ask-dim' }) : null;
   if (dim) { dim.onclick = closeAsk; document.body.append(dim); }
   document.body.append(pop);
-  asking = { t, pop, dim };
+  asking = { t, pop, dim, home };
   const ta = $('textarea', pop);
   const sendBtn = $('[data-ask-send]', pop);
   ta.oninput = () => sendBtn.classList.toggle('off', !ta.value.trim());
@@ -650,17 +707,22 @@ function openAsk(t) {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendAsk(); }
   };
   sendBtn.onclick = sendAsk;
+  wireAskSize(pop, t);
   $('[data-ask-rm]', pop).onclick = () => { closeAsk(); removeTile(t); };
   placeAsk();
   ta.focus();
 }
+// What the pop stands under: the tile on the Board's page, or Home's card (and under Home's whole tile, its button too).
+const askAnchor = () => (asking.home
+  ? $(`#view-home [data-home-tile="${CSS.escape(asking.t.id)}"]`)
+  : $(`#view-dashboard [data-tile="${CSS.escape(asking.t.id)}"]`));
 function placeAsk() {
   if (!asking) return;
-  const el = $(`#view-dashboard [data-tile="${CSS.escape(asking.t.id)}"]`);
-  if (!el) return closeAsk();
+  const el = askAnchor();
+  if (!el || !el.getClientRects().length) return closeAsk(); // the tile is gone, or its page is not on screen
   el.classList.add('asking');
   if (asking.pop.classList.contains('ask-sheet')) return;
-  const r = el.getBoundingClientRect();
+  const r = (asking.home ? el.closest('.home-tile') || el : el).getBoundingClientRect();
   const w = Math.min(Math.max(300, r.width), innerWidth - 32);
   const h = asking.pop.offsetHeight;
   const below = r.bottom + 8 + h <= innerHeight - 8;
@@ -672,7 +734,7 @@ function closeAsk() {
   if (!asking) return;
   asking.pop.remove();
   asking.dim?.remove();
-  $$('#view-dashboard .tile.asking').forEach((x) => x.classList.remove('asking'));
+  $$('#view-dashboard .tile.asking, #view-home .home-card.asking').forEach((x) => x.classList.remove('asking'));
   asking = null;
 }
 async function sendAsk() {
@@ -689,8 +751,8 @@ async function sendAsk() {
   }
   if (asking?.pop === pop) closeAsk(); // not another tile's ask, opened while this one went
   tapped.set(t.id, tr('Sent to {name}', { name: chiefTitle() }));
-  renderDashboard();
-  setTimeout(() => { tapped.delete(t.id); renderDashboard(); }, 2500);
+  redrawTiles();
+  setTimeout(() => { tapped.delete(t.id); redrawTiles(); }, 2500);
 }
 document.addEventListener('pointerdown', (e) => {
   if (asking && !asking.dim && !asking.pop.contains(e.target) && !e.target.closest('[data-tile-edit]')) closeAsk();

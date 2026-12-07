@@ -6,6 +6,7 @@
 - **Amends:** [ADR 132](132-home-and-projects-are-spaces-of-one-view.md): the rail and the spaces stand, but from 1001 px Home opens on its Home page, not the Chief's chat, and Home's chat fills the main panel rather than a column at a fixed place; a project keeps its chat column
 - **Android:** [#1859](https://github.com/ladrok/bot-dot/issues/1859) does the same on Android from 840 dp, see "Android" below
 - **Amended by:** [#1892](https://github.com/ladrok/bot-dot/issues/1892): Home's tiles react to a tap, see "Home's tiles act" below
+- **Amended by:** [ADR 323](323-the-owner-resizes-a-board-tile-where-it-stands.md): Home's tiles can be changed, removed and resized where they stand
 - **Amends:** [ADR 029](029-a-wide-window-opens-on-the-keypad-with-one-chat-on-the-right.md): on the web page the keypad is gone from 1001 px; the list and the main panel replace it. Its pure rules (`Keypad.pages`, `Keypad.digits`, `Keypad.status`) stand
 
 ## Context

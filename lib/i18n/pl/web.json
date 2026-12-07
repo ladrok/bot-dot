@@ -2051,5 +2051,10 @@
     "one": "{writer} nie jest już w grupie, więc {names} nie miał swojej kolei.",
     "few": "{writer} nie jest już w grupie, więc {names} nie mieli swojej kolei.",
     "many": "{writer} nie jest już w grupie, więc {names} nie mieli swojej kolei."
-  }
+  },
+  "Small": "Mały",
+  "Wide": "Szeroki",
+  "Big": "Duży",
+  "Full width": "Cała szerokość",
+  "Size: {size}": "Rozmiar: {size}"
 }

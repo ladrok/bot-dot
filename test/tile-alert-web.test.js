@@ -31,7 +31,7 @@ test('web: the pop-up and the change menu of a tile say its alert, and the pop-u
   const panel = cut('function renderPanel() {', 'function findBlock(');
   assert.match(panel, /t\.alert\?\.text/);
   assert.match(panel, /JSON\.stringify\(\[list, t\.every, t\.alert\]\)/);
-  const ask = cut('function openAsk(t) {', 'function closeAsk');
+  const ask = cut('function openAsk(t, home = false) {', 'function closeAsk');
   assert.match(ask, /t\.alert\?\.text/);
   assert.match(ask, /class="faint ask-alert"/);
 });

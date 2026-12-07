@@ -1943,5 +1943,10 @@
   },
   "{writer} is no longer in the group, so {names} got no turns.": {
     "other": "{writer}은(는) 더 이상 그룹에 없어서 {names}은(는) 차례를 받지 못했어요."
-  }
+  },
+  "Small": "작게",
+  "Wide": "넓게",
+  "Big": "크게",
+  "Full width": "전체 너비",
+  "Size: {size}": "크기: {size}"
 }

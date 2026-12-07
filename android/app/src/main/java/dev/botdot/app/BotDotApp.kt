@@ -271,8 +271,8 @@ class BotDotApp : Application(), SingletonImageLoader.Factory {
             for (ev in toNotify) {
                 // "hello" brings back what waits for you, each with its bot's head: the bots' hats are wanted for that.
                 if (ev.type == "hello" && store.bots.value.value == null) withTimeoutOrNull(3_000) { store.bots.value.first { it != null } }
-                // A question asked in a group is titled with the group's name: the groups are wanted for that.
-                if (ev.type == "group_run_finished" && isTrue(ev.data["notify"]) && store.groups.value.value == null) withTimeoutOrNull(3_000) { store.groups.value.first { it != null } }
+                // A question asked in a group, and a group that stopped, are titled with the group's name: the groups are wanted for that.
+                if ((ev.type == "group_run_finished" || ev.type == "group_limit") && isTrue(ev.data["notify"]) && store.groups.value.value == null) withTimeoutOrNull(3_000) { store.groups.value.first { it != null } }
                 notifier.handle(ev)
                 if (ev.type == "hello") launch { notifier.catchUp() } // beside the events: they don't wait for botdot's answers
             }

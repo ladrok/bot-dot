@@ -821,5 +821,6 @@
   "botdot did not get a clear answer from {app}, so it may or may not have been added. Look in {app}; if it is not there, ask the Chief for it again.": "botdot kreeg geen duidelijk antwoord van {app}, dus het is misschien wel of misschien niet toegevoegd. Kijk in {app}; staat het er niet, vraag het de Chef dan opnieuw.",
   "{app} couldn't add it.": "{app} kon het niet toevoegen.",
   "It may have been added already: look in {app} first. If it is not there, ask the Chief for it again.": "Het is misschien al toegevoegd: kijk eerst in {app}. Staat het er niet, vraag het de Chef dan opnieuw.",
-  "botdot stopped while it was adding this, so it is not known whether it was added. Look in {app} before you add it again.": "botdot stopte tijdens het toevoegen, dus het is niet bekend of het is toegevoegd. Kijk in {app} voordat je het opnieuw toevoegt."
+  "botdot stopped while it was adding this, so it is not known whether it was added. Look in {app} before you add it again.": "botdot stopte tijdens het toevoegen, dus het is niet bekend of het is toegevoegd. Kijk in {app} voordat je het opnieuw toevoegt.",
+  "The group stopped and waits for you.": "De groep is gestopt en wacht op jou."
 }

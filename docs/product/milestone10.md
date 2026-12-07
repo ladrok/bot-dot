@@ -81,7 +81,7 @@ Taken on 2026-10-08.
 | 5 | Who answers without a mention (on the prototype) | Every member reads; each answers or passes. "Everyone always answers" and "Only a mentioned bot" were not chosen |
 | 6 | The limit (on the prototype) | 12 replies without the owner. 6 and 20 were not chosen |
 | 7 | The words | The folder becomes "category"; the new chat is a "group". "Team" for the new chat, and "group" for both, were not chosen |
-| 8 | Notifications | Only cards and questions. "Once, when it goes quiet" was recommended and not chosen; "Every reply" was not chosen |
+| 8 | Notifications | Only cards and questions. "Once, when it goes quiet" was recommended and not chosen; "Every reply" was not chosen. Since 2026-12-07 a group that stops at the limit rings once too ([ADR 019](../adr/019-the-botdot-server-gives-the-turns-in-a-group.md), [#2026](https://github.com/ladrok/bot-dot/issues/2026)) |
 | 9 | What a bot carries between its own chat and a group | Its notes and its own turns. "Everything" (its private chat too) and "Nothing but notes" were not chosen |
 | 10 | The Chief's part | It makes groups by chat too. "No part" was recommended and not chosen; "Can be a member" was not chosen |
 | 11 | Files | The owner's reach whoever answers. A bot's file reaching another member, and no files at all, were not chosen |

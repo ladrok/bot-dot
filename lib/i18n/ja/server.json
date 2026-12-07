@@ -812,5 +812,6 @@
   "botdot did not get a clear answer from {app}, so it may or may not have been added. Look in {app}; if it is not there, ask the Chief for it again.": "botdotは{app}からはっきりした応答を受け取れなかったため、追加されたかどうかは分かりません。{app}を確認して、なければもう一度チーフに頼んでください。",
   "{app} couldn't add it.": "{app}は追加できませんでした。",
   "It may have been added already: look in {app} first. If it is not there, ask the Chief for it again.": "すでに追加されている可能性があります。まず{app}を確認してください。なければ、もう一度チーフに頼んでください。",
-  "botdot stopped while it was adding this, so it is not known whether it was added. Look in {app} before you add it again.": "追加の途中でbotdotが停止したため、追加されたかどうかは分かりません。もう一度追加する前に、{app}を確認してください。"
+  "botdot stopped while it was adding this, so it is not known whether it was added. Look in {app} before you add it again.": "追加の途中でbotdotが停止したため、追加されたかどうかは分かりません。もう一度追加する前に、{app}を確認してください。",
+  "The group stopped and waits for you.": "グループが停止し、あなたの対応を待っています。"
 }

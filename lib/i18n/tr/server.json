@@ -861,5 +861,6 @@
   "botdot did not get a clear answer from {app}, so it may or may not have been added. Look in {app}; if it is not there, ask the Chief for it again.": "botdot {app} uygulamasından net bir yanıt alamadı, bu yüzden eklenip eklenmediği belli değil. {app} uygulamasına bak; orada yoksa Şef'ten tekrar iste.",
   "{app} couldn't add it.": "{app} bunu ekleyemedi.",
   "It may have been added already: look in {app} first. If it is not there, ask the Chief for it again.": "Zaten eklenmiş olabilir: önce {app} uygulamasına bak. Orada yoksa Şef'ten tekrar iste.",
-  "botdot stopped while it was adding this, so it is not known whether it was added. Look in {app} before you add it again.": "botdot bunu eklerken durdu, bu yüzden eklenip eklenmediği bilinmiyor. Tekrar eklemeden önce {app} uygulamasına bak."
+  "botdot stopped while it was adding this, so it is not known whether it was added. Look in {app} before you add it again.": "botdot bunu eklerken durdu, bu yüzden eklenip eklenmediği bilinmiyor. Tekrar eklemeden önce {app} uygulamasına bak.",
+  "The group stopped and waits for you.": "Grup durdu ve seni bekliyor."
 }

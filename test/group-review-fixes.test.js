@@ -11,7 +11,7 @@ const fs = require('fs');
 const path = require('path');
 const { startServer, makeBot, waitFor, sleep, feed, self } = require('./helpers');
 const { shortName } = require('../public/mentions.js');
-const { turnNote, turnTexts, withoutCode, LIMIT } = require('../lib/group-chat');
+const { turnNote, turnTexts, withoutCode, withoutQuotes, LIMIT } = require('../lib/group-chat');
 const { groupChat } = require('../lib/chat-history');
 const { oneLine } = require('../lib/prompt-text');
 
@@ -115,6 +115,24 @@ test('a reply is read for a hand-on without what the apps draw as code', () => {
   assert.equal(withoutCode('a `wrapped\n@Coder span` b').includes('@Coder'), false, 'a span may wrap in its paragraph');
   assert.equal(withoutCode('```\n@Coder\n'), '```\n@Coder\n', 'a block that never closes is drawn as text');
   assert.equal(withoutCode(null), '');
+});
+
+test('a reply is read for a hand-on without its quoted lines (#2020)', () => {
+  const named = (text) => withoutQuotes(text).includes('@Coder');
+  assert.equal(named('> @Coder fix the test\nI agree with this.'), false);
+  assert.equal(named('> @Coder fix the test\nI agree with this. @Coder, go.'), true, 'a mention outside the quote names');
+  assert.equal(named('> > @Coder fix\nok'), false, 'a nested quote is a quote');
+  assert.equal(named('>> @Coder fix\nok'), false);
+  assert.equal(named('   > @Coder fix\nok'), false, 'a quote after leading spaces is a quote');
+  assert.equal(named('\t> @Coder fix\nok'), false);
+  assert.equal(named('a > @Coder fix\nok'), true, 'a ">" in the middle of a line is no quote');
+  assert.equal(named('> quoted line\n@Coder, your turn.'), true, 'the line after a quote is text');
+  assert.equal(named('> one\n> two @Coder\n\n@Coder, go'), true);
+  assert.equal(named('```\n> @Coder\n```\nok'), false, 'code stays code');
+  assert.equal(named('```\n@Coder\n```\n> @Reviewer\nok'), false);
+  assert.equal(withoutQuotes('> @Reviewer\nthen @Tester').includes('@Tester'), true);
+  assert.equal(named('> a\r\n> @Coder\r\nok'), false, 'a Windows line end is read as a line end');
+  assert.equal(withoutQuotes(null), '');
 });
 
 // ---------- against a server ----------
@@ -250,6 +268,27 @@ test('a member named inside a code span or a code block of a reply gets no turn;
   assert.deepEqual(repliesOf(c2, two.data.id).map((r) => [r.botId, r.handedBy?.id]), [[alfa.id, undefined], [charlie.id, alfa.id]]);
   // The owner's own message is read whole: what they type with "@" gives the turn.
   const three = await send(srv, group, { text: '`@CodeBravo` your turn.' });
+  assert.deepEqual(three.data.to, [bravo.id]);
+  await settled(srv, group, three.data.id);
+});
+
+test('a member named only in a quoted line of a reply gets no turn; named outside the quote, it does; the owner and a post are read whole (#2020)', async () => {
+  const { group, bots: [alfa, bravo, charlie] } = await team(srv, 'Quoted', ['Quote Alfa', 'Quote Bravo', 'Quote Charlie']);
+  reply(srv, alfa, '> @QuoteBravo fix the test\nI agree with this.');
+  reply(srv, bravo, 'I was never asked.');
+  reply(srv, charlie, 'Nor was I.');
+  const one = await send(srv, group, { text: '@QuoteAlfa what did Bravo say?' });
+  const c = await settled(srv, group, one.data.id);
+  assert.deepEqual(repliesOf(c, one.data.id).map((r) => r.botId), [alfa.id], 'a name in a quoted line hands nothing on');
+  assert.deepEqual([ranOf(srv, bravo).length, ranOf(srv, charlie).length], [0, 0]);
+  // A quote that names a member and a name outside it: the one outside gets its turn.
+  reply(srv, alfa, '   > > @QuoteBravo fix the test\n> @QuoteCharlie too\nAgreed. @QuoteCharlie, please review it.');
+  const two = await send(srv, group, { text: '@QuoteAlfa and now?' });
+  const c2 = await settled(srv, group, two.data.id);
+  assert.deepEqual(repliesOf(c2, two.data.id).map((r) => [r.botId, r.handedBy?.id]), [[alfa.id, undefined], [charlie.id, alfa.id]]);
+  assert.equal(ranOf(srv, bravo).length, 0);
+  // The owner's own message is read whole, a quote too.
+  const three = await send(srv, group, { text: '> @QuoteBravo fix the test' });
   assert.deepEqual(three.data.to, [bravo.id]);
   await settled(srv, group, three.data.id);
 });

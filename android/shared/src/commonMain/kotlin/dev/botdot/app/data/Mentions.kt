@@ -5,7 +5,8 @@ package dev.botdot.app.data
  * (CONTEXT.md: Mention). Reference only: nothing is sent, run, loaded or granted.
  *   - bot: its name without spaces, each word capitalised: @FleetDoctor (the Chief is @ChiefOfStaff); also its whole name,
  *     its words apart as in its name and in any case: @Fleet Doctor (not across a line break, and the longest name wins:
- *     "@Claude Coder" is Claude Coder, not Claude)
+ *     "@Claude Coder" is Claude Coder, not Claude). One exception, numbers only (#2019): beside "Coder", the spaced
+ *     "@Coder 2" names Coder and the number is text; Coder 2 is named by "@Coder2"
  *   - job: bot then job: @FleetDoctor/MorningCheck
  *   - skill: its name as is: @weekly-report
  *   - page (#473): a bot's page (or the Chief's), its title squashed as a bot's name: @IssueList, or @FleetDoctor/IssueList
@@ -184,14 +185,26 @@ object Mentions {
      */
     private fun wholeName(text: String, at: Int, w: World): Found? {
         var best: Found? = null
-        for (bot in w.bots) {
-            val words = bot.name.trim().split(SPACES).map(::nameChars).filter { it.isNotEmpty() }
-            if (words.size < 2) continue
+        val names = w.bots.map { it to nameWords(it.name) }
+        for ((bot, words) in names) {
+            if (words.size < 2 || numbered(words, names)) continue
             val m = Regex("@" + words.joinToString("[^\\S\\r\\n]+") + WORD_GO_ON, RegexOption.IGNORE_CASE).find(text, at)?.takeIf { it.range.first == at } ?: continue
             if (best == null || m.value.length > best.text.length) best = Found(Kind.BOT, m.value, at, at + m.value.length, bot = bot.id)
         }
         return best
     }
+
+    /** The words of a name that have letters or digits, as its whole name is written. */
+    private fun nameWords(name: String): List<String> = name.trim().split(SPACES).map(::nameChars).filter { it.isNotEmpty() }
+
+    private val DIGITS = Regex("\\p{Nd}+")
+
+    /**
+     * A name that is another bot's name followed by words that are digits alone ("Coder 2" beside "Coder", #2019): its
+     * spaced form names the shorter bot and the number is text. Only its one word ("@Coder2") names it.
+     */
+    private fun numbered(words: List<String>, names: List<Pair<Bot, List<String>>>): Boolean =
+        names.any { (_, w) -> w.isNotEmpty() && w.size < words.size && w.indices.all { w[it].equals(words[it], ignoreCase = true) } && words.drop(w.size).all { DIGITS.matches(it) } }
 
     /** The mentions in a text, in order; a file's among them, and a name inside a file's mention is none. */
     fun find(text: String, w: World): List<Found> {

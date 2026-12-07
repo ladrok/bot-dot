@@ -3,7 +3,8 @@
 //   - bot: its name without spaces, each word capitalised: @FleetDoctor (the Chief is @ChiefOfStaff); also its whole
 //     name, its words apart as in its name and in any case: @Fleet Doctor (not across a line break, and the longest
 //     name wins: "@Claude Coder" is Claude Coder, not Claude). A model or a person writes it so as often as the
-//     squashed one, and it is what they meant.
+//     squashed one, and it is what they meant. One exception, numbers only (#2019): beside "Coder", the spaced
+//     "@Coder 2" names Coder and the number is text; Coder 2 is named by "@Coder2".
 //   - job: bot then job: @FleetDoctor/MorningCheck
 //   - skill: its name as is: @weekly-report
 //   - page (#473): a bot's page (or the Chief's), its title squashed as a bot's name: @IssueList, or @FleetDoctor/IssueList
@@ -92,15 +93,24 @@ const projectsInScope = ({ projects = [] }) => projects.filter((p) => p && p.id 
 const WORD_GO_ON = '(?![\\p{L}\\p{N}_-]|/[\\p{L}\\p{N}_-])';
 function wholeName(text, at, ctx) {
   let best = null;
-  for (const bot of ctx.bots || []) {
-    const words = String(bot.name || '').trim().split(/\s+/).map((w) => w.replace(/[^\p{L}\p{N}_-]/gu, '')).filter(Boolean);
-    if (words.length < 2) continue;
+  const names = (ctx.bots || []).map((bot) => ({ bot, words: nameWords(bot.name) }));
+  for (const { bot, words } of names) {
+    if (words.length < 2 || numbered(words, names)) continue;
     const re = new RegExp(`@${words.join('[^\\S\\r\\n]+')}${WORD_GO_ON}`, 'iuy');
     re.lastIndex = at;
     const m = re.exec(text);
     if (m && (!best || m[0].length > best.text.length)) best = { bot: bot.id, text: m[0] };
   }
   return best;
+}
+// The words of a name that have letters or digits, as its whole name is written.
+const nameWords = (name) => String(name || '').trim().split(/\s+/).map((w) => w.replace(/[^\p{L}\p{N}_-]/gu, '')).filter(Boolean);
+// A name that is another bot's name followed by words that are digits alone ("Coder 2" beside "Coder", #2019): its
+// spaced form names the shorter bot and the number is text. Only its one word ("@Coder2") names it.
+function numbered(words, names) {
+  const low = words.map((w) => w.toLowerCase());
+  return names.some(({ words: w }) => w.length && w.length < words.length
+    && w.every((x, i) => x.toLowerCase() === low[i]) && words.slice(w.length).every((x) => /^\p{Nd}+$/u.test(x)));
 }
 
 function skillsInScope({ chat, bots = [], library = [] }) {

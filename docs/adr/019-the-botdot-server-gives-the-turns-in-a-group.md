@@ -89,6 +89,12 @@ Amended by [#1830](https://github.com/ladrok/bot-dot/issues/1830) (2026-12-11), 
 - **A member the owner named alone may not pass.** The turn is told, in place of `RULES.answer`, to answer, to say in a line why it is not its own and whose it is, or to hand it on (`RULES.named`), as the team's lead is told (ADR 201). With two or more members named, the pass stays: `RULES.after` and `RULES.end` need it when the first has said it all.
 - **While the router is deciding, nobody is next.** The line of a message is every member until ADR 081's answer arrives, which drew every member's face before it shrank to those picked; `next` is empty meanwhile.
 
+Amended by [#2019](https://github.com/ladrok/bot-dot/issues/2019) (2026-12-07), numbers only:
+
+- **A number never tells two members apart by the spaced form.** The longest whole name wins, so with "Coder" and "Coder 2" in one group "@Coder 2 things to fix" gave the turn to Coder 2, though the owner meant Coder and "2 things". The owner chose, on 7 December 2026, that when one member's name is another's followed by words that are digits alone, the spaced form names the shorter one and the number is text, and only the one-word form (`@Coder2`) names the other. Not chosen: reading the number as part of the name when the shorter name would leave it dangling, which no rule can tell from the owner's meaning.
+- **Every other whole name keeps the rule above:** a pair that differs by a word that is not a number ("Claude" and "Claude Coder", "Coder" and "Coder 2 Pro") names the longer one by its whole name; so does a group that has "Coder 2" and no "Coder". Refusing such a pair when a group is made is out of scope.
+- **One rule in two places:** `wholeName` in `public/mentions.js` (the server and the web page) and in `Mentions.kt` (Android, iOS), checked against one fixture table (`test/fixtures/mentions.json`, the world `numbers`). The turn's prompt still lists each member by its one-word mention, so a member writes "@Coder2" to hand on to Coder 2.
+
 ## Alternatives
 
 - **The bots decide among themselves with `message_bot`.** Nothing to build on the server. Rejected: the limit is twenty hops per chain and not per message of the owner's, the messages are folded into each bot's own chat, and nothing but a model's judgement ends the exchange.

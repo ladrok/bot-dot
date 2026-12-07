@@ -129,6 +129,7 @@ test('three yeses to Add, then one question, a yes, and botdot adds the to-do by
   const s = await mailLook(t, { Text: 'By itself', Day: day, Project: 'Fernhill' });
   const done = await stepDone(s.chatId, s.index);
   assert.match(done.text, /^By myself, as you allowed: "By itself"/, 'the line says it was done once it was');
+  assert.match(done.text, /\n\nSomething to do\.$/, 'and what the look wrote besides its block is kept after it');
   assert.equal(done.prepared.standing, true);
   assert.deepEqual(done.prepared.card.buttons, [{ answer: 'undo', label: 'Undo' }]);
   const list = await todos();

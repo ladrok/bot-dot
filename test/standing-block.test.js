@@ -133,6 +133,7 @@ test('three yeses to Block it, the question, a yes, then botdot blocks the time 
   assert.equal(s.message.prepared.standing, true);
   const done = await stepDone(s.chatId, s.index);
   assert.match(done.text, /^By myself, as you allowed: "By itself"/, 'the line says it was done once it was');
+  assert.match(done.text, /\n\nA quiet hour\.$/, 'and what the look wrote besides its block is kept after it');
   assert.equal(done.prepared.standing, true);
   assert.deepEqual(done.prepared.card.buttons, [{ answer: 'undo', label: 'Undo' }]);
   assert.equal(made().length, before.made + 1);
@@ -243,6 +244,7 @@ test('a step that is done tells the owner once, in the line that says what it di
   const told = f.events.slice(sent).filter((e) => e.type === 'chief_reply' && e.data.chatId === c.chatId);
   assert.equal(told.length, 1);
   assert.match(told[0].data.text, /^By myself, as you allowed: "Told once"/);
+  assert.match(told[0].data.text, /A quiet hour\.$/, 'the notification keeps the look\'s words too');
   assert.equal((await orders()).stepsToday, 1);
   assert.equal((await srv.api('/settings/standing-orders/block', { method: 'DELETE' })).status, 200);
 });

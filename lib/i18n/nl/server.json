@@ -696,5 +696,8 @@
   "Alerts above {value}": "Meldt bij meer dan {value}",
   "Alerts below {value}": "Meldt bij minder dan {value}",
   "Alerts when it is {value}": "Meldt als het {value} is",
-  "Alerts when it changes from {value}": "Meldt als het verandert van {value}"
+  "Alerts when it changes from {value}": "Meldt als het verandert van {value}",
+  "I'm {name}, your Chief of Staff. A few quick questions so I can start in the right place; skip any of them.": "Ik ben {name}, je Stafchef. Een paar korte vragen, zodat ik weet waar ik moet beginnen; sla over wat je wilt.",
+  "What do you do?": "Wat voor werk doe je?",
+  "Skip": "Overslaan"
 }

@@ -758,5 +758,8 @@
   "Alerts above {value}": "Meldet sich über {value}",
   "Alerts below {value}": "Meldet sich unter {value}",
   "Alerts when it is {value}": "Meldet sich bei {value}",
-  "Alerts when it changes from {value}": "Meldet sich, wenn es sich von {value} ändert"
+  "Alerts when it changes from {value}": "Meldet sich, wenn es sich von {value} ändert",
+  "I'm {name}, your Chief of Staff. A few quick questions so I can start in the right place; skip any of them.": "Ich bin {name}, dein Stabschef. Ein paar kurze Fragen, damit ich weiß, wo ich anfangen soll; überspringe, welche du magst.",
+  "What do you do?": "Was machst du beruflich?",
+  "Skip": "Überspringen"
 }

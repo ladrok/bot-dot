@@ -702,5 +702,8 @@
   "Alerts above {value}": "Alerte au-dessus de {value}",
   "Alerts below {value}": "Alerte en dessous de {value}",
   "Alerts when it is {value}": "Alerte quand c'est {value}",
-  "Alerts when it changes from {value}": "Alerte quand ça change de {value}"
+  "Alerts when it changes from {value}": "Alerte quand ça change de {value}",
+  "I'm {name}, your Chief of Staff. A few quick questions so I can start in the right place; skip any of them.": "Je suis {name}, ton Chef de cabinet. Quelques questions rapides pour savoir par où commencer ; passe celles que tu veux.",
+  "What do you do?": "Tu fais quoi dans la vie ?",
+  "Skip": "Passer"
 }

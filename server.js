@@ -184,6 +184,8 @@ chief.attentionWith({
   cardAsks: () => { const company = require('./lib/routes/company'); return company.store.list().filter((c) => !c.archived && c.phase === 'running').flatMap((c) => require('./lib/project-overview').asksOf(company.board.cards.list(c.id)).map((a) => ({ id: a.id, at: a.at, text: `${a.name}: ${a.text}` }))); },
   lastMessageAt: () => activity.lastMessageAt(),
 });
+// The interview of a new account (ADR 304) waits for its first-run setup.
+chief.interviewWith({ setupDone: () => !!setup.get().done });
 B.onRunStarted((meta, carried) => { connectorApprovals.runStarted(meta, carried); irreversibleSteps.runStarted(meta); });
 B.onRunEnded((meta) => { connectorApprovals.runEnded(meta); irreversibleSteps.runEnded(meta); roomRuns.runEnded(meta); });
 // A Chief turn gets connected apps when the owner started it, or when a late yes on its card did (ADR 047): every
@@ -962,6 +964,8 @@ async function api(req, res, url, replay = null) {
   const creation = require('./lib/project-creation');
   const proposalOnly = creation.mayPropose(m, parts, url, creating);
   if (creation.planning(creating) && m !== 'GET' && !proposalOnly) return send(res, 409, { error: 'This project is still being planned. Propose its first step and wait for the owner to review it.' });
+  // The turn of the interview that may propose the first team makes no bot yet: the owner's yes to the proposal comes first (ADR 304).
+  if (by === 'chief' && !replay && m === 'POST' && parts[0] === 'bots' && !parts[1] && standing()?.proposing) return send(res, 409, { error: 'The first team is only proposed in this turn: create no bot yet. Create the bots after the user says yes to your proposal.' });
   if (!proposalOnly && by === 'chief' && !replay && heldAfterWeb(m, parts) && standing()?.web && !ownersJobAfterWeb(m, parts, standing())) return holdAfterWeb(req, res, m, parts, chiefChat, standing());
 
   const r = { parts, m, by, chiefChat, standing, replay };

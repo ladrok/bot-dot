@@ -690,5 +690,8 @@
   "Alerts above {value}": "{value}を超えたら通知",
   "Alerts below {value}": "{value}を下回ったら通知",
   "Alerts when it is {value}": "{value}になったら通知",
-  "Alerts when it changes from {value}": "{value}から変わったら通知"
+  "Alerts when it changes from {value}": "{value}から変わったら通知",
+  "I'm {name}, your Chief of Staff. A few quick questions so I can start in the right place; skip any of them.": "{name}です。あなたのチーフ・オブ・スタッフです。どこから始めるか決めるために、簡単な質問をいくつかします。答えたくないものはスキップしてください。",
+  "What do you do?": "お仕事は何をしていますか？",
+  "Skip": "スキップ"
 }

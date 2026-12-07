@@ -297,6 +297,8 @@ function compareReviews(before, after) {
 
 // ---------- a group's exchanges ----------
 
+const secs = (v) => (v == null ? '–' : `${Math.round(v / 1000)} s`);
+
 // The score of a repeat by today's rules, from what the group did that its file kept: a baseline made before
 // group-scoring.js changed is read by the same rules as the run next to it. (The score it was given then stays in the file.)
 function groupGraded(r) {
@@ -329,7 +331,6 @@ const GROUP_LEGEND = 'Each exchange goes to a fresh group of three bots (Issue W
 
 function groupReport(exchanges, meta) {
   const rows = groupSummary(exchanges);
-  const sec = (v) => (v == null ? '–' : `${Math.round(v / 1000)} s`);
   const lines = [
     `# A group on real Claude — ${meta.date}`, '',
     `Live runs of three real bots in a group on isolated botdot servers. Model: ${(meta.models || []).join(', ') || 'unknown'}. Runs per exchange: ${meta.repeat}. Commit: ${meta.commit}. ${GROUP_LEGEND}`, '',
@@ -339,7 +340,7 @@ function groupReport(exchanges, meta) {
   let wanted = 0; let all = 0;
   for (const [id, s] of rows) {
     wanted += s.wanted; all += s.n;
-    lines.push(`| ${id}: ${s.says} | ${of(s.wanted, s.n)} | ${s.runs ?? '–'} | ${s.replies ?? '–'} | ${s.passes ?? '–'} | ${s.handOns ?? '–'} | ${s.repeats} | ${s.passLike} | ${sec(s.ms)} | ${[...s.failed].map(([k, n]) => `${k} ${n}×`).join(', ') || '–'} |`);
+    lines.push(`| ${id}: ${s.says} | ${of(s.wanted, s.n)} | ${s.runs ?? '–'} | ${s.replies ?? '–'} | ${s.passes ?? '–'} | ${s.handOns ?? '–'} | ${s.repeats} | ${s.passLike} | ${secs(s.ms)} | ${[...s.failed].map(([k, n]) => `${k} ${n}×`).join(', ') || '–'} |`);
   }
   lines.push('', `**As wanted: ${wanted}/${all}.** This counts what happened; nothing here is asserted.`, '');
   const failed = exchanges.filter((r) => r.error);
@@ -358,7 +359,6 @@ function groupReport(exchanges, meta) {
 // A group's exchanges next to an earlier run: per exchange better, the same or worse, by the repeats that ended as wanted.
 function compareGroups(before, after) {
   const [a, b] = [groupSummary(before), groupSummary(after)];
-  const sec = (v) => (v == null ? '–' : `${Math.round(v / 1000)} s`);
   const lines = [
     '## A group on real Claude, compared', '',
     `Each cell: baseline → change, where it moved. Verdict: by the repeats that ended as wanted. ${GROUP_LEGEND}`, '',
@@ -370,7 +370,7 @@ function compareGroups(before, after) {
     const x = a.get(id) || {}; const y = b.get(id) || {};
     const v = verdict({ good: x.wanted, n: x.n }, { good: y.wanted, n: y.n });
     verdicts.push(v);
-    lines.push(`| ${id}: ${y.says || x.says || ''} | ${cell(of(x.wanted, x.n), of(y.wanted, y.n))} | ${cell(x.runs, y.runs)} | ${cell(x.replies, y.replies)} | ${cell(x.passes, y.passes)} | ${cell(x.handOns, y.handOns)} | ${cell(x.repeats, y.repeats)} | ${cell(x.passLike, y.passLike)} | ${cell(x.ms, y.ms, sec)} | ${v} |`);
+    lines.push(`| ${id}: ${y.says || x.says || ''} | ${cell(of(x.wanted, x.n), of(y.wanted, y.n))} | ${cell(x.runs, y.runs)} | ${cell(x.replies, y.replies)} | ${cell(x.passes, y.passes)} | ${cell(x.handOns, y.handOns)} | ${cell(x.repeats, y.repeats)} | ${cell(x.passLike, y.passLike)} | ${cell(x.ms, y.ms, secs)} | ${v} |`);
   }
   lines.push('', `**Exchanges ${tally(verdicts)}.**`, '');
   return lines.join('\n');

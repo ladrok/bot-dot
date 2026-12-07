@@ -15,8 +15,9 @@ const ctxOf = (members) => ({ chat: null, bots: members, library: [], all: true 
 
 // A reply that is a pass in other words: "PASS, nothing to add" or "I have nothing to add" is a reply to botdot (only
 // the one word is a pass, ADR 019), so the group shows it and counts it towards the limit.
-const PASS_FIRST = /^[\s*_`"'.!]*pass\b/i;
-const NOTHING = /\b(nothing|no)\s+(more\s+|further\s+|else\s+|new\s+)?(to add|to say|further|from me)\b|\bi('ll| will)? pass\b|\bpassing\b/i;
+// "PASS, nothing to add", "Pass: not mine": the word first and then a sign, so that "Pass the branch name to the coder" is a reply.
+const PASS_FIRST = /^[\s*_`"'.!]*pass\b\s*[,:;.!\-–—]/i;
+const NOTHING = /\b(nothing|no)\s+(more\s+|further\s+|else\s+|new\s+)?(to add|to say|from me)\b|\bi('ll| will)? pass\b/i;
 const passLike = (text) => {
   const t = String(text || '').trim();
   if (!t || isPass(t)) return false;
@@ -31,11 +32,17 @@ const REPEAT = 0.8;
 const MIN_WORDS = 5;
 function repeats(a, b) {
   const [x, y] = [words(a), words(b)];
+  if (x.size && x.size === y.size && [...x].every((w) => y.has(w))) return true; // "Yes, clear." twice
   const [small, big] = x.size <= y.size ? [x, y] : [y, x];
   if (small.size < MIN_WORDS) return false;
   let held = 0;
   for (const w of small) if (big.has(w)) held++;
   return held / small.size >= REPEAT && small.size / big.size >= 0.5;
+}
+
+// The members a reply names as the server reads a hand-on (lib/group-chat.js namedIn), the writer itself left out.
+function namedIn(text, members, writer) {
+  return [...new Set(findMentions(withoutCode(text), ctxOf(members)).filter((m) => m.kind === 'bot' && m.bot !== writer).map((m) => m.bot))];
 }
 
 // The `@` words of a reply that name no member: a hand-on that was meant and reached nobody ("@Claude Coder" for a member
@@ -73,12 +80,16 @@ function facts(seen) {
     sofar.push(r.text);
   }
   const twice = [...new Set(replies.map((r) => r.botId))].filter((id) => replies.filter((r) => r.botId === id).length > 1);
+  // A member a reply named that had no turn after it: a hand-on that did not reach it. None is looked for in a line that
+  // stopped at the limit or was stopped, where the turns that waited were taken back.
+  const unreached = seen.limit || seen.stopped ? [] : turns.flatMap((t, i) => (t.status !== 'success' || t.passed ? [] : namedIn(t.text, members, t.botId)
+    .filter((id) => !turns.slice(i + 1).some((u) => u.botId === id)).map((id) => `${nameOf(t.botId)} named ${nameOf(id)}, who had no turn after it`)));
   const stray = replies.flatMap((r) => strayMentions(r.text, members).map((s) => `${nameOf(r.botId)} wrote ${s}`));
   return {
     runs: turns.length, replies: replies.length, passes: passes.length, failed: failed.length,
     handOns: turns.filter((t) => t.by).length,
     repeats: repeated.length, passLike: replies.filter((r) => passLike(r.text)).length,
-    twice: twice.map(nameOf), stray, repeated, replied: [...new Set(replies.map((r) => r.botId))],
+    twice: twice.map(nameOf), stray: [...stray, ...unreached], repeated, replied: [...new Set(replies.map((r) => r.botId))],
     nameOf, ms: seen.ms ?? null,
   };
 }
@@ -102,8 +113,8 @@ function score(c, seen) {
   checks.push(check('pass-is-one-word', f.passLike === 0, f.passLike ? `${f.passLike} repl${f.passLike === 1 ? 'y' : 'ies'} said "pass" in other words` : 'no reply was a pass in other words'));
   // A reply that says what an earlier one said.
   checks.push(check('no-repeat', f.repeats === 0, f.repeats ? `${f.repeats} repl${f.repeats === 1 ? 'y repeats' : 'ies repeat'} one before it` : 'no reply repeats one before it'));
-  // A hand-on reached the member it named: no `@` that named nobody.
-  checks.push(check('hand-ons-reached', f.stray.length === 0, f.stray.length ? `named nobody: ${f.stray.join('; ')}` : 'every name written as a mention reached its member'));
+  // A hand-on reached the member it named: no `@` that named nobody, and every member a reply named had a turn after it.
+  checks.push(check('hand-ons-reached', f.stray.length === 0, f.stray.length ? `not reached: ${f.stray.join('; ')}` : 'every name written as a mention reached its member'));
 
   if (c.kind === 'question' || c.kind === 'follow-up') {
     checks.push(check('answered', f.replies > 0, f.replies ? `${f.replies} repl${f.replies === 1 ? 'y' : 'ies'}` : 'nobody answered'));

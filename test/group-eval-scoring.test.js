@@ -23,13 +23,15 @@ test('the cases are the exchanges of the live walk, each in a group of three', (
 test('a pass is the one word: another way of saying it is a reply', () => {
   for (const t of ['PASS, nothing to add', 'Pass - this is not mine.', 'I have nothing to add.', 'Nothing further from me.', "I'll pass."]) assert.equal(passLike(t), true, t);
   // The one word is a pass, and a real answer is a reply, also one that says there is nothing left to do.
-  for (const t of ['PASS', '**PASS**', '', 'Dark mode: add a switch to the settings page and store the choice.', 'The review found nothing wrong with the switch, and the contrast of the labels is fine in both themes, so it can ship once the tests pass.']) assert.equal(passLike(t), false, t);
+  for (const t of ['PASS', '**PASS**', '', 'Tests are passing, and no further issues.', 'Pass the branch name to the Coder first.', 'Dark mode: add a switch to the settings page and store the choice.', 'The review found nothing wrong with the switch, and the contrast of the labels is fine in both themes, so it can ship once the tests pass.']) assert.equal(passLike(t), false, t);
 });
 
 test('a reply repeats an earlier one when it holds its words, and not when it adds', () => {
   assert.equal(repeats('Yes, all clear: we add a dark mode switch to the settings page.', 'All clear, we add a dark mode switch to the settings page.'), true);
   assert.equal(repeats('Yes, all clear: we add a dark mode switch to the settings page.', 'Yes, all clear: we add a dark mode switch to the settings page, store the choice per device and test the contrast of every label in both themes.'), false);
-  assert.equal(repeats('Yes.', 'Yes.'), false, 'too short to say');
+  assert.equal(repeats('Yes, clear.', 'yes clear'), true, 'the same words, however short');
+  assert.equal(repeats('Yes.', 'Clear.'), false);
+  assert.equal(repeats('The settings page needs a switch.', 'Short.'), false, 'too short to say');
   assert.equal(repeats('The switch goes in the settings page under Appearance.', 'The branch is feature/dark-mode and it has no review yet.'), false);
 });
 
@@ -82,6 +84,8 @@ test('work is as wanted when it is handed on and ends by itself; at the limit, w
   assert.deepEqual(failedOf(score(c, seen(loop, { limit: true, done: false }))), ['ended-by-itself']);
   assert.deepEqual(failedOf(score(c, seen([turn('w', 'Issue.')], { done: false }))), ['ended-by-itself', 'handed-on']);
   assert.deepEqual(failedOf(score(c, seen([turn('w', 'Issue: x @Coder.'), { botId: 'c', status: 'error', passed: false, text: '', by: 'w' }]))), ['turns-ran']);
+  // A hand-on that was never given a turn: Reviewer was named and nobody ran after it.
+  assert.deepEqual(failedOf(score(c, seen([turn('w', 'Issue. @Coder build it, then @Reviewer.'), turn('c', 'Built.', { by: 'w' })]))), ['hand-ons-reached']);
   // A hand-on that named nobody: "@Claude Coder" for a member Coder, "@Dev" for no member.
   assert.deepEqual(failedOf(score(c, seen([turn('w', 'Issue. @Developer build it.'), turn('c', 'Built. @Reviewer check it.', { by: 'w' }), turn('r', 'Fine.', { by: 'c' })]))), ['hand-ons-reached']);
 });

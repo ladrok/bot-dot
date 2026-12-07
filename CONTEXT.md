@@ -241,7 +241,7 @@ An unasked message a look may write after a meeting of the user's calendar that 
 _Avoid_: minutes, recap, debrief
 
 **Due task**:
-A task in the user's connected Todoist, Linear or Asana, assigned to them, that is due today or overdue (ADR 314). botdot reads these by itself every 15 minutes and the next look is told of them, as of a project's to-do that is due. It is the app's own word: not a bot's job, its main assignment or a project's to-do.
+A task in the user's connected Todoist, Linear, Asana, Google Tasks, Jira, ClickUp or Trello, assigned to them, that is due today or overdue (ADR 314, ADR 316). botdot reads these by itself every 15 minutes and the next look is told of them, as of a project's to-do that is due. It is the app's own word: not a bot's job, its main assignment or a project's to-do.
 _Avoid_: to-do (a project's), job, reminder
 
 **Money item**:

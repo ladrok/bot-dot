@@ -11,6 +11,7 @@
 // fixture again, and then only a change to what a turn is told belongs in the diff. Its lines are kept once each, as
 // in test/fixtures/group-turn-notes.json, so that a changed word shows once.
 process.env.BOT_DOT_RUNS_MAX = '1';
+process.env.TZ = 'UTC'; // the prompts say what the time is where the server is
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -61,14 +62,21 @@ function plain(text) {
     .replace(/\[botdot [0-9a-f]{16} /g, '[botdot <mark> ')
     .replace(/\b[0-9a-f]{16}\b/g, '<mark>')
     .replace(/\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z\b/g, '<at>')
-    .replace(/\b\d{4}-\d{2}-\d{2}\b/g, '<day>');
+    .replace(/\bNow: \w+ \d{4}-\d{2}-\d{2}T\d{2}:\d{2}/g, 'Now: <now>')
+    .replace(/\b\d{4}-\d{2}-\d{2}\b/g, '<day>')
+    .replace(/<day> \d{2}:\d{2}\b/g, '<day> <time>');
 }
 // What a run was given, as the stand-in kept it: the system prompt and the message.
 const promptOf = (run) => `--- system ---\n${plain(run.system)}\n--- stdin ---\n${plain(run.stdin)}\n`;
 function pin(key, run) {
   const text = promptOf(run).split('\n');
   taken[key] = text;
-  if (!UPDATE) assert.equal(text.join('\n'), wanted.prompts[key].map((i) => wanted.lines[i]).join('\n'), `the prompt of "${key}" is not what it was`);
+  if (UPDATE) return;
+  // The lines that differ, not the two prompts: each is long.
+  const was = wanted.prompts[key].map((i) => wanted.lines[i]);
+  const differ = [];
+  for (let i = 0; i < Math.max(was.length, text.length) && differ.length < 6; i++) if (was[i] !== text[i]) differ.push(`line ${i + 1}\n  was: ${was[i]}\n  now: ${text[i]}`);
+  assert.deepEqual(differ, [], `the prompt of "${key}" is not what it was`);
 }
 
 const nameBots = (names) => names.map((name) => { const bot = B.bots.create({ name, emoji: '🤖', description: `${name} does its part.`, prompt: `Do the work of ${name}.` }); known(bot.id, name); return bot; });

@@ -485,9 +485,9 @@ async function fakeConnectedApp({ connected = [], fails = {}, breaks = {}, accou
         if (slug === 'GMAIL_FETCH_EMAILS') return res.end(JSON.stringify({ slug, toolkit: { slug: 'gmail' }, no_auth: false, tags: ['readOnlyHint'] }));
         // `authed`: more actions that run through a connection, so that the one they went through is recorded.
         // A calendar's actions (GOOGLECALENDAR_…) are the toolkit googlecalendar's: a read and a create, as Gmail's are.
-        const toolkit = slug.startsWith('GOOGLECALENDAR_') ? 'googlecalendar' : slug.startsWith('OUTLOOK_') ? 'outlook' : 'gmail';
+        const toolkit = slug.startsWith('GOOGLECALENDAR_') ? 'googlecalendar' : slug.startsWith('OUTLOOK_') ? 'outlook' : slug.startsWith('TODOIST_') ? 'todoist' : slug.startsWith('GOOGLETASKS_') ? 'googletasks' : 'gmail';
         const reads = slug === 'GMAIL_READ' || slug === 'GOOGLECALENDAR_EVENTS_LIST' || slug === 'OUTLOOK_GET_CALENDAR_VIEW' || slug === 'OUTLOOK_LIST_MESSAGES';
-        return res.end(JSON.stringify({ slug, toolkit: { slug: toolkit }, no_auth: !authed.includes(slug), tags: reads ? ['readOnlyHint'] : slug.startsWith('GMAIL_SEND') || slug.startsWith('GOOGLECALENDAR_CREATE') ? ['createHint'] : [] }));
+        return res.end(JSON.stringify({ slug, toolkit: { slug: toolkit }, no_auth: !authed.includes(slug), tags: reads ? ['readOnlyHint'] : slug.startsWith('GMAIL_SEND') || slug.startsWith('GOOGLECALENDAR_CREATE') || slug === 'TODOIST_CREATE_TASK' || slug === 'GOOGLETASKS_INSERT_TASK' ? ['createHint'] : [] }));
       }
       res.end(JSON.stringify({ items: [] }));
     });

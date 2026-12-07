@@ -876,5 +876,12 @@
   "Taken back": "Zurückgezogen",
   "Undo": "Rückgängig",
   "adding a to-do or a reminder from a mail": "ein To-do oder eine Erinnerung aus einer Mail hinzufügen",
-  "blocking time in your calendar": "Zeit in deinem Kalender blocken"
+  "blocking time in your calendar": "Zeit in deinem Kalender blocken",
+  "To-do in your {app}": "To-do in deinem {app}",
+  "Added to {app}": "Zu {app} hinzugefügt",
+  "{app} is not connected any more, so nothing was added. Connect it again on the Apps page, then tap again.": "{app} ist nicht mehr verbunden, deshalb wurde nichts hinzugefügt. Verbinde es auf der Seite „Apps“ erneut und tippe dann noch einmal.",
+  "botdot did not get a clear answer from {app}, so it may or may not have been added. Look in {app}; if it is not there, ask the Chief for it again.": "botdot hat keine klare Antwort von {app} bekommen, deshalb wurde es vielleicht hinzugefügt, vielleicht auch nicht. Sieh in {app} nach; ist es dort nicht, bitte den Stabschef noch einmal darum.",
+  "{app} couldn't add it.": "{app} konnte es nicht hinzufügen.",
+  "It may have been added already: look in {app} first. If it is not there, ask the Chief for it again.": "Es wurde vielleicht schon hinzugefügt: Sieh zuerst in {app} nach. Ist es dort nicht, bitte den Stabschef noch einmal darum.",
+  "botdot stopped while it was adding this, so it is not known whether it was added. Look in {app} before you add it again.": "botdot wurde angehalten, während das hinzugefügt wurde, deshalb ist nicht bekannt, ob es hinzugefügt wurde. Sieh in {app} nach, bevor du es noch einmal hinzufügst."
 }

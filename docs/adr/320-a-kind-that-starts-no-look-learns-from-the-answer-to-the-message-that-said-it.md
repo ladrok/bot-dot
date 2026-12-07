@@ -1,0 +1,35 @@
+# ADR-320: a kind that starts no look learns from the answer to the message that said it
+
+- **Status:** Proposed (the owner accepts it on merge)
+- **Owning task:** [#2006](https://github.com/ladrok/bot-dot/issues/2006), follow-up to [#1954](https://github.com/ladrok/bot-dot/issues/1954) ([ADR 315](315-money-that-needs-the-owner-in-stripe-quickbooks-and-xero-is-read-between-the-looks.md)), part of [#1916](https://github.com/ladrok/bot-dot/issues/1916)
+- **Changes:** [ADR 175](175-botdot-notices-between-the-looks-and-starts-one-when-it-cannot-wait.md) (learning per kind, P6: a kind is also counted when a look said it, not only when it started the look), [ADR 315](315-money-that-needs-the-owner-in-stripe-quickbooks-and-xero-is-read-between-the-looks.md) ("`money` learns as every kind does" is built here, not left to follow-up work)
+- **Keeps:** [ADR 017](017-the-chief-files-a-note-with-a-bot-in-the-owners-turns.md) as [ADR 288](288-a-typed-answer-to-the-chiefs-own-question-is-the-owners-word.md) changed it (a look's message is never the owner's word, so nothing here saves a note), [ADR 006](006-a-look-is-its-own-read-only-chief-session.md) (a look only says, or answers NOTHING), [ADR 212](212-the-chief-worries-a-little-about-what-it-sees.md) (care has its own silence, the owner's word through `careQuiet`; it is not learned from answers, and this decision does not change it)
+
+## Context
+
+ADR 175 teaches the Chief per kind of noticed item: each message a look posts keeps `noticed`, the kind of the item that started it, and of the last 30 days a kind that started 10 looks or more and was rated up or answered in fewer than 1 in 5 starts no more looks (`quietKinds`, `lib/look.js`). Only a kind that starts a look is ever counted. A `money` item is put to no one (ADR 315: its text holds an amount and a customer's name, so Jev is not asked) and starts none; it waits for the next look. So `money` never learns, and nor would any later kind that only waits (a card, a late job, a date or a task today start no look either). ADR 315 named this as follow-up work: a record of which kinds a look *said*.
+
+## Decision
+
+- **A plain look that says an item of such a kind ends its message with one more last line, `[[raised: money]]`.** It is not shown, as `[[ended]]`, `[[noreply: …]]` and `[[from: …]]` are not (`splitRaised`, `lib/look.js`, which takes it out wherever it stands, in any case, and keeps no other word than a name of `RAISED_KINDS`). The look is the only one who knows what its message said: the server cannot read it out of the words, and the agenda it was told of holds more lines than a message says (a look is told up to 12 and says one or two). Only a plain look has the rule (`MONEY_RULE`: a line that starts "Stripe:", "QuickBooks:" or "Xero:"); a brief, a close of the day, a hand-off, a get-to-know-me, a prep and a week look are not told it and their marks count for nothing.
+- **`RAISED_KINDS` is `['money']`.** A kind joins it with its rule in the look's instructions. The kinds that already start a look keep `noticed` and need no mark.
+- **The record keeps `raises`**, the kinds the message said, next to `noticed`, which stays the kind that started the look (a look the clock started has none). A mark counts only for a kind the look was told of: the server works out from the agenda handed to the look which kinds of `RAISED_KINDS` stood in the lines it read (`kindsTold` in `lib/attention.js`, the first 12 lines, as `promptBlock` prints them, which `lookInput` in `lib/chief.js` passes as `raisable`). A name the model made up, or a kind that was cut from the 12 lines, is dropped, so a look cannot teach the server about money it was never shown.
+- **When it counts: when its message is posted.** The mark is read at the same step that records a message (`save` after `post`), so a look that was silent, failed, refused, over the day's limit or in quiet hours records nothing, as for every kind.
+- **`quietKinds` counts both.** A message counts once for each kind of `{ noticed } ∪ raises`, and for each it is good when it was rated up or answered and not rated down, as today. The 30 days, the 10 messages and the 1 in 5 are unchanged. A record without `raises` (every one written before this) counts as before; a `raises` that is not a list is ignored.
+- **A tap is an answer, as today.** Learning counts an answer however it came (`looks.answered`, which `chief.js` calls for any message the owner sends to an unasked message); that a tap is not the owner's word is about what a note may say (ADR 288) and is not touched: no note is saved from a look's message here.
+- **What a quiet `money` does is what a quiet card or late job does.** `money` is among `UNASKED` and starts no look, so a quiet kind has nothing more to stop; the look is told its open items as before. Whether a kind the owner ignores should also leave the look's agenda is a decision of its own (a dispute that needs an answer is not like a joke) and is not made here.
+- **No API change, no new setting and nothing for the owner to see.** `raises` is in `looks.json`; the chat message is as before, without the mark.
+
+## Alternatives
+
+- **Count every kind the look was told of.** No mark and no prompt line, but a look is told up to 12 lines and says one or two: an answer to a message about a card would teach `money`, which only waited in the agenda, and a `money` item that waited for a week would be "raised" every time. Rejected: it teaches from what was not said.
+- **Find the kind in the message's words (the app's name).** The server would then read a model's sentence for "Stripe", and a message that says "stripe" in another sense, or in another language's wording of a bank, would count. The look's own mark names it.
+- **Make `money` start a look** so that `noticed` applies. Sends the amount and the customer to Jev (ADR 315 rejected this) and would start a look for what can wait for the next.
+- **Record the item's key** (`raised: ['money:stripe:dispute:dp_1']`) to close the item when it was said, as a bot's and a tile's items are. That is its own change (a `money` item's life ends with its status in the app, ADR 315); the kind is all learning needs.
+
+## Consequences
+
+- A look that says a dispute, a payout or a late invoice and is answered teaches `money`; ten such messages with fewer than 1 in 5 answered makes it quiet, until its messages age out after 30 days. As for any kind that starts no look, a quiet `money` changes nothing the owner can see until something reads `quietKinds` for it.
+- A look's instructions are 1 line longer in a plain look. A model that says a money line and forgets the mark teaches nothing for that message (it is not counted for or against `money`); one that adds the mark to a message that does not say money is limited to the kinds it was told of.
+- The mark names a kind, never an amount or a customer, so nothing the look read about money goes into the record beyond the message's own text, kept as for every message.
+- A later kind that only waits joins by adding its name to `RAISED_KINDS` and its line to the rule.

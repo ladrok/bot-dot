@@ -2331,7 +2331,7 @@ a.g-name:hover, a.g-name:focus-visible { text-decoration: underline; text-underl
 .kp-chief span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kp-send { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--ink); color: var(--ink-text); }
 .kp-send svg { width: 20px; height: 20px; }
-/* The catch-up line (catch-up.js, ADR 298): one quiet line under the Chief's row, in the list and above the Chief's field on a phone's home. */
+/* The catch-up line (catch-up.js, ADR 299): one quiet line under the Chief's row, in the list and above the Chief's field on a phone's home. */
 .catch-up { display: block; width: 100%; border: 0; background: transparent; text-align: left; padding: 0 var(--sp-12) var(--sp-8) var(--sp-16); color: var(--muted); font-size: var(--fs-12); cursor: pointer; }
 .catch-up span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .catch-up:hover span { color: var(--text); }

@@ -2,7 +2,7 @@ package dev.botdot.app.data
 
 import kotlinx.serialization.Serializable
 
-/** What the server sends as `catchUp` of `GET /api/chief` (ADR 298): the key of the thing, the line in the account's language, where a tap leads. */
+/** What the server sends as `catchUp` of `GET /api/chief` (ADR 299): the key of the thing, the line in the account's language, where a tap leads. */
 @Serializable
 data class CatchUpLine(val key: String = "", val text: String = "", val target: CatchUpTarget = CatchUpTarget())
 
@@ -11,9 +11,10 @@ data class CatchUpLine(val key: String = "", val text: String = "", val target: 
 data class CatchUpTarget(val kind: String = "", val id: String = "")
 
 /**
- * The catch-up line on the Chief's row (ADR 298, docs/api.md "The catch-up line"; the web page's public/catch-up.js does the same). The server writes
+ * The catch-up line on the Chief's row (ADR 299, docs/api.md "The catch-up line"; the web page's public/catch-up.js does the same). The server writes
  * one line; the app decides when to show it: it remembers when it was last in front, and coming back after [AWAY_MS] or more shows the line, which
- * stays until the owner opens what it points to or the Chief's chat, and does not come back for the same thing (its key). It is botdot's state line,
+ * stays until the owner opens what it points to or the Chief's chat, and does not come back for the same thing (its key). The first read of the Chief
+ * after coming back that has no line turns it off for the visit ([settled]). It is botdot's state line,
  * not a message: in no chat, no dot, no sound.
  */
 object CatchUp {
@@ -39,6 +40,15 @@ object CatchUp {
 
     /** The line to draw: the server's, while it is on and is not what the owner opened already. */
     fun shown(k: Kept, line: CatchUpLine?): CatchUpLine? = line?.takeIf { k.on && it.key.isNotEmpty() && it.text.isNotEmpty() && it.key != k.done }
+
+    /**
+     * The first read of the Chief after coming back had no line ([line] null or without words): nothing waited then, so the line is off for the rest of the visit, and a card that
+     * comes later is no catch-up. Null: nothing changes (a line came, or nothing is on).
+     */
+    fun settled(k: Kept, line: CatchUpLine?): Kept? = if (k.on && (line == null || line.key.isEmpty() || line.text.isEmpty())) k.copy(on = false) else null
+
+    /** Whether coming back turned the line on, in the change from [was] to [now]: the turn that wants the Chief read at once. */
+    fun turnedOn(was: Kept, now: Kept): Boolean = !was.on && now.on
 
     /** The owner opened [what]: the Chief's chat ends any line, Needs you or a bot's chat the line that points to it. Null: nothing changes. */
     fun opened(k: Kept, line: CatchUpLine?, what: Opened): Kept? {

@@ -167,7 +167,7 @@ A reply in a bot's chat or a Chief chat that is meant for the user and that they
 _Avoid_: unread message, notification, badge
 
 **Catch-up line**:
-The one line under the Chief's row after the app was away for 4 hours or more: what matters most, naming up to two bots and never counting ("Web Surfer and Coder wait for your OK", "Research's report is ready"). The botdot server writes it by rules, without a model; each app decides when to show it, and it goes once the user opens what it points to or the Chief's chat. It is botdot's state line, not a message: it is in no chat, rings nothing and counts against none of the Chief's limits (ADR 298).
+The one line under the Chief's row after the app was away for 4 hours or more: what matters most, naming up to two bots and never counting ("Web Surfer and Coder wait for your OK", "Research's report is ready"). The botdot server writes it by rules, without a model; each app decides when to show it, and it goes once the user opens what it points to or the Chief's chat, or when nothing waited as they came back. It is botdot's state line, not a message: it is in no chat, rings nothing and counts against none of the Chief's limits (ADR 299).
 _Avoid_: summary, digest, notification, banner
 
 **Working line**:

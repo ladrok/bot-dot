@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 
-/** The catch-up line (CatchUp, ADR 298): shown after 4 hours away and not after 3, kept until what it points to or the Chief's chat is opened, never back for the same thing. */
+/** The catch-up line (CatchUp, ADR 299): shown after 4 hours away and not after 3, kept until what it points to or the Chief's chat is opened, never back for the same thing. */
 class CatchUpTest {
     private val h = 3_600_000L
     private val line = CatchUpLine("abc123abc123", "Web Surfer and Coder wait for your OK", CatchUpTarget("needs"))
@@ -47,6 +47,27 @@ class CatchUpTest {
         assertNull(CatchUp.opened(k, line, CatchUp.Opened.Bot("research")), "a bot is not what a Needs you line points to")
         val done = assertNotNull(CatchUp.opened(k, line, CatchUp.Opened.Needs))
         assertNull(CatchUp.shown(done, line))
+    }
+
+    @Test fun whenTheFirstReadAfterComingBackHasNoLineTheLineIsOffForTheRestOfTheVisit() {
+        val k = away(5.0)
+        val off = assertNotNull(CatchUp.settled(k, null), "nothing waited when the owner came back")
+        assertFalse(off.on)
+        assertNull(CatchUp.shown(off, line), "a card that arrives twenty minutes later is not a catch-up")
+        assertNull(CatchUp.shown(CatchUp.came(off, k.front!! + h / 3), line))
+        assertFalse(assertNotNull(CatchUp.settled(k, CatchUpLine())).on, "a line with no words is none")
+    }
+
+    @Test fun aLineOnTheFirstReadAfterComingBackStaysAndNothingIsOnToSettle() {
+        val k = away(5.0)
+        assertNull(CatchUp.settled(k, line), "a line: it stays until it is opened")
+        assertNull(CatchUp.settled(CatchUp.Kept(), null), "nothing is on: nothing changes")
+    }
+
+    @Test fun comingBackTurnsTheLineOnOnlyOnTheTurnItHappens() {
+        assertTrue(CatchUp.turnedOn(CatchUp.Kept(0, false), away(5.0)))
+        assertFalse(CatchUp.turnedOn(away(5.0), CatchUp.came(away(5.0), 1_000 * h + 6 * h)), "already on from an earlier visit")
+        assertFalse(CatchUp.turnedOn(CatchUp.Kept(), away(3.0)))
     }
 
     @Test fun aLineThatPointsToABotGoesWhenThatBotIsOpenedAndTheChiefsChatEndsAnyLine() {

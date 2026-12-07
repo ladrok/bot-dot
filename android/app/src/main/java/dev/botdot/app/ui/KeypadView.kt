@@ -386,7 +386,7 @@ internal fun KeypadSections(
     pages: List<Keypad.Page>, look: (Keypad.Key) -> KeyLook, onKey: (Keypad.Key) -> Unit, onChief: () -> Unit,
     modifier: Modifier = Modifier, chiefUnread: Int = 0, chiefBusy: Boolean = false, folded: Set<String> = emptySet(), onFold: ((Keypad.Page) -> Unit)? = null,
     onMove: ((Keypad.Key, ListLayout.Place) -> Unit)? = null,
-    aboveChief: @Composable () -> Unit = {}, // the catch-up line (CatchUp, ADR 298)
+    aboveChief: @Composable () -> Unit = {}, // the catch-up line (CatchUp, ADR 299)
     header: @Composable () -> Unit = {}, // the last parameter: a trailing lambda is the header
 ) {
     val p = LocalPaper.current

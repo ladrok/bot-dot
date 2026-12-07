@@ -140,7 +140,7 @@ function chiefRowHTML(wide) {
         <div class="prev">${esc(plain(chat?.preview))}</div></div>
       </button>${catchUpHTML()}`;
 }
-// The catch-up line under the Chief's row (catch-up.js, ADR 298): the server's words, while this page shows it. A tap opens what it points to.
+// The catch-up line under the Chief's row (catch-up.js, ADR 299): the server's words, while this page shows it. A tap opens what it points to.
 const catchUpHTML = () => CatchUp.html(catchUp.shown(state.catchUpLine), esc);
 function openCatchUp() {
   const line = state.catchUpLine;

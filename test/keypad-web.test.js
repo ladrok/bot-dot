@@ -557,7 +557,7 @@ test('web: the list is drawn again for Needs you only when the count its row sho
 });
 
 
-// ---------- the catch-up line (ADR 298, public/catch-up.js) ----------
+// ---------- the catch-up line (ADR 299, public/catch-up.js) ----------
 
 test('web: a phone\'s home shows the catch-up line above the Chief\'s field while it is on, and the Chief\'s field keeps its dots', () => {
   const line = { key: 'abc123abc123', text: 'Web Surfer and Coder wait for your OK', target: { kind: 'needs' } };

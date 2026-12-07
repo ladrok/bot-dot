@@ -1,4 +1,4 @@
-// What `GET /api/chief` says as `catchUp` (ADR 298, docs/api.md "The catch-up line"): the server's one line for the Chief's row, from the cards
+// What `GET /api/chief` says as `catchUp` (ADR 299, docs/api.md "The catch-up line"): the server's one line for the Chief's row, from the cards
 // that wait, the jobs that failed and the reports not read yet; none when nothing holds, or within the hour after a brief; gone with what it
 // was about (a card answered, the bot's chat read, the bot deleted); in the account's language; and announced in `features`.
 const { test, before, after } = require('node:test');

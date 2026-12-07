@@ -99,7 +99,7 @@ internal fun Pin(color: String?, state: String, name: String, modifier: Modifier
 internal const val CATCH_UP = "catch-up"
 
 /**
- * The catch-up line (CatchUp, ADR 298): one quiet line under the Chief's row, in the server's words; a tap opens what it points to. It is botdot's
+ * The catch-up line (CatchUp, ADR 299): one quiet line under the Chief's row, in the server's words; a tap opens what it points to. It is botdot's
  * state line, not a message: no dot, no sound, in no chat.
  */
 @Composable

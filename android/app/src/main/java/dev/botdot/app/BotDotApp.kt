@@ -282,15 +282,28 @@ class BotDotApp : Application(), SingletonImageLoader.Factory {
 
     private var front: Job? = null
 
-    /** The catch-up line (CatchUp, ADR 298): when the app was last in front is kept, as it comes to the front and every minute while it is, and as it leaves. */
+    /**
+     * The catch-up line (CatchUp, ADR 299): when the app was last in front is kept, as it comes to the front and every minute while it is, and as it leaves.
+     * Coming back that turns the line on has the Chief read at once, and a read with no line turns it off for the visit: a card that comes later is no catch-up.
+     */
     private fun inFront(on: Boolean) {
         front?.cancel()
         front = scope.launch {
-            runCatching { settings.changeCatchUp { if (on) CatchUp.came(it, System.currentTimeMillis()) else CatchUp.seen(it, System.currentTimeMillis()) } }
+            came(on)
             while (on) {
                 delay(CatchUp.TICK_MS)
-                runCatching { settings.changeCatchUp { CatchUp.came(it, System.currentTimeMillis()) } } // a gap far longer than a minute is being away too
+                came(true) // a gap far longer than a minute is being away too
             }
+        }
+    }
+
+    private suspend fun came(inFront: Boolean) {
+        val was = runCatching { settings.catchUp.first() }.getOrNull()
+        runCatching { settings.changeCatchUp { if (inFront) CatchUp.came(it, System.currentTimeMillis()) else CatchUp.seen(it, System.currentTimeMillis()) } }
+        val now = runCatching { settings.catchUp.first() }.getOrNull()
+        if (inFront && was != null && now != null && CatchUp.turnedOn(was, now)) scope.launch {
+            // The read starts after this call: what it says is what botdot holds now. One that fails settles nothing.
+            runCatching { store.chief.refresh(); val c = store.chief.value.value; if (c != null) settings.changeCatchUp { CatchUp.settled(it, c.catchUp) } }
         }
     }
 

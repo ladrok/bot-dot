@@ -1416,12 +1416,14 @@ async function readAll() {
     const groupsRead = loadGroups(); // the groups, beside the bots (groups.js): never rejects
     // The computers' state comes on its own (#1107): a slow docker never holds the list back.
     const computersRead = api('/computers').catch(() => null);
+    const t0 = Date.now(); // when the Chief's read began: the first after coming back settles the catch-up line (catch-up.js)
     const [bots, runs, activity, chief, cfg] = await Promise.all([api('/bots'), api('/runs?limit=200'), api('/runs?groups&limit=200').catch(() => null), api('/chief'), takeBootSettings() || api('/settings').catch(() => null)]);
     // The first time, the chats are drawn without waiting for it (#1103), and again when it comes: a skill named in
     // a message is then drawn as a mention.
     if (!state.skillLib && skillLib) skillLib.then(() => { if (latest() && state.skillLib) render(); });
     if (!latest()) return; // a read that hung, and a newer one began
     Object.assign(state, { bots, botsKnown: true, runs, activity: Array.isArray(activity) ? activity : [], chats: chief.chats, chiefBusy: chief.busy, chiefUnread: Unread.count(chief), catchUpLine: chief.catchUp || null, groups: await groupsRead });
+    if (typeof catchUp !== 'undefined') catchUp.settle(chief.catchUp, t0);
     if (takeChiefName(chief.chief?.name)) drawChiefName();
     if (state.view === 'group' && state.groupId) loadGroupChat(state.groupId);
     // The lines: those of runs and replies that are still going on stay, the rest go. A run's is its working line

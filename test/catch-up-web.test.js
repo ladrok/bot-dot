@@ -1,4 +1,4 @@
-// The web page's catch-up line (ADR 298, public/catch-up.js): shown on the Chief's row after 4 hours away and not after 3, kept until the owner opens
+// The web page's catch-up line (ADR 299, public/catch-up.js): shown on the Chief's row after 4 hours away and not after 3, kept until the owner opens
 // what it points to or the Chief's chat, never back for the same thing; and drawn where the Chief's row is, as the server wrote it, with no number.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -9,7 +9,7 @@ const H = 3600e3;
 const LINE = { key: 'abc123abc123', text: 'Web Surfer and Coder wait for your OK', target: { kind: 'needs' } };
 const memory = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), m }; };
 // A keeper whose clock the test moves.
-const page = (storage = memory()) => { let now = 1_000_000_000_000; const k = CatchUp.keeper(storage, () => now); return { k, storage, later: (h) => { now += h * H; } }; };
+const page = (storage = memory()) => { let now = 1_000_000_000_000; const k = CatchUp.keeper(storage, () => now); return { k, storage, later: (h) => { now += h * H; }, now: () => now }; };
 
 test('after 4 hours away the line shows, after 3 it does not', () => {
   const four = page(); four.k.came(); four.later(4); four.k.came();
@@ -87,4 +87,70 @@ test('the Chief\'s row shows dots, not a number, in every layout', () => {
   assert.equal((list.match(/catchUpHTML\(\)/g) || []).length, 3, 'under the Chief\'s row wide and narrow, and above a phone\'s field');
   assert.match(read('index.html'), /<script src="\/catch-up\.js"><\/script>/);
   assert.match(read('index.html'), /id="kp-catch-up"/);
+});
+
+// ---------- the Needs you row on a wide screen (ADR 299) ----------
+
+test('opening Needs you at Home ends a line that points to it, as the row and a Home tile do on a wide screen', () => {
+  const vm = require('vm');
+  const src = read('home.js');
+  const a = src.indexOf('function openHome(');
+  const code = src.slice(a, src.indexOf('\n}\n', a) + 3);
+  const run = (line, today) => {
+    const p = page(); p.k.came(); p.later(5); p.k.came();
+    const views = [];
+    const ctx = vm.createContext({ catchUp: p.k, renderContacts() {}, state: { catchUpLine: line }, setView: (v) => views.push(v), $: () => null, isWide: () => true, reducedMotion: () => true });
+    vm.runInContext(`${code}; openHome(${today});`, ctx);
+    return { p, views };
+  };
+  const needs = run(LINE, true);
+  assert.deepEqual(needs.views, ['home']);
+  assert.equal(needs.p.k.shown(LINE), null, 'the line that points to Needs you goes');
+  const bot = run({ ...LINE, target: { kind: 'bot', id: 'research' } }, true);
+  assert.ok(bot.p.k.shown({ ...LINE, target: { kind: 'bot', id: 'research' } }), 'a line that points to a bot stays');
+  const board = run(LINE, false);
+  assert.ok(board.p.k.shown(LINE), 'the Board row is not Needs you');
+});
+
+// ---------- the line belongs to the return, not to the rest of the visit ----------
+
+test('when the first read after coming back has no line, the line is off for the rest of the visit', () => {
+  const p = page(); p.k.came(); p.later(5); p.k.came();
+  assert.equal(p.k.settle(null, p.now()), true, 'nothing waited when the owner came back');
+  assert.equal(p.k.state().on, false);
+  assert.equal(p.k.shown(LINE), null, 'a card that arrives twenty minutes later is not a catch-up');
+  p.later(0.3); p.k.came();
+  assert.equal(p.k.shown(LINE), null);
+});
+
+test('a line on the first read after coming back stays until it is opened', () => {
+  const p = page(); p.k.came(); p.later(5); p.k.came();
+  assert.equal(p.k.settle(LINE, p.now()), false);
+  assert.ok(p.k.shown(LINE));
+  p.later(0.5); p.k.came();
+  assert.equal(p.k.settle(null, p.now()), false, 'only the first read after coming back settles it');
+  assert.ok(p.k.shown(LINE), 'it stays through the visit');
+});
+
+test('a read that began before the owner came back does not settle it', () => {
+  const p = page(); p.k.came(); const before = p.now(); p.later(5); p.k.came();
+  assert.equal(p.k.settle(null, before), false);
+  assert.equal(p.k.state().on, true);
+  assert.ok(p.k.shown(LINE), 'the read that begins after it shows what it says');
+  assert.equal(p.k.settle(LINE, p.now()), false);
+});
+
+test('a line that was on at an earlier visit and not opened stays across a reload', () => {
+  const p = page(); p.k.came(); p.later(5); p.k.came(); p.k.settle(LINE, p.now());
+  const again = CatchUp.keeper(p.storage, () => 1_000_000_000_000 + 6 * H);
+  again.came();
+  assert.equal(again.settle(null, 1_000_000_000_000 + 6 * H), false, 'it was settled by the first read, at that visit');
+  assert.ok(again.shown(LINE));
+});
+
+test('the page sends the first read of a return to settle, from the two places the Chief is read', () => {
+  const replies = read('replies.js'), app = require('./web-source').webSource();
+  assert.match(replies, /catchUp\.settle\(c\.catchUp, t0\)/, 'loadChief');
+  assert.match(app, /catchUp\.settle\(chief\.catchUp, t0\)/, 'the first load');
+  assert.match(replies, /function cameBack[\s\S]*?catchUp\.came\(\)[\s\S]*?loadChief\(\)/, 'coming back reads the Chief at once');
 });

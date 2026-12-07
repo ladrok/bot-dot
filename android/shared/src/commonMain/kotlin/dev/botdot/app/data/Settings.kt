@@ -32,7 +32,7 @@ class Settings(private val store: DataStore<Preferences>) {
     @Throws(Exception::class)
     suspend fun setAiNoticeSeen() = store.edit { it[AI_NOTICE] = true }
 
-    // The catch-up line (CatchUp, ADR 298): when the app was last in front, whether the line is on, and the key of the line last opened.
+    // The catch-up line (CatchUp, ADR 299): when the app was last in front, whether the line is on, and the key of the line last opened.
     private val CATCH_FRONT = longPreferencesKey("catch_up_front")
     private val CATCH_ON = booleanPreferencesKey("catch_up_on")
     private val CATCH_DONE = stringPreferencesKey("catch_up_done")

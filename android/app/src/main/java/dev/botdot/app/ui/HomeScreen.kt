@@ -204,7 +204,7 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
     val needs = waitingCount(waiting) // the one count, for the list's row and for Home's tab
     val chief by store.chief.value.collectAsState()
     val chiefBusy = chief?.busy == true // the logo's dot pulses while it works
-    // The catch-up line under the Chief's row (CatchUp, ADR 298): the server's, while this app shows it. A tap opens what it points to, which ends it (MainActivity).
+    // The catch-up line under the Chief's row (CatchUp, ADR 299): the server's, while this app shows it. A tap opens what it points to, which ends it (MainActivity).
     val kept by app.settings.catchUp.collectAsState(initial = dev.botdot.app.data.CatchUp.Kept())
     val catchLine = dev.botdot.app.data.CatchUp.shown(kept, chief?.catchUp)
     val catchUpRow: (@Composable () -> Unit)? = catchLine?.let { line ->

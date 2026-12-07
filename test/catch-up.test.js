@@ -1,4 +1,4 @@
-// The catch-up line (ADR 298, docs/api.md "The catch-up line"): the one line the Chief's row on Home says after hours away, written by
+// The catch-up line (ADR 299, docs/api.md "The catch-up line"): the one line the Chief's row on Home says after hours away, written by
 // the server's rules from what it holds, without a model. In this order, the first that holds: cards a run waits on, other cards in
 // Needs you, a job that failed, a report that is ready and unread, else none. It names up to two bots, never counts, and is gone for an
 // hour after a brief. Its words are in every language.

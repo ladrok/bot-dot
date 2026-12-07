@@ -384,7 +384,7 @@ class MainActivity : ComponentActivity() {
                     if (mainPanel) nav.popBackStack("home", inclusive = false) else if (wide) nav.openBeside("company") else nav.navigate("company") { launchSingleTop = true }
                 }
                 // Beside the list, one chat takes the other's place; the Chief's is the one below them all.
-                // The catch-up line ends when what it points to, or the Chief's chat, is opened (CatchUp, ADR 298).
+                // The catch-up line ends when what it points to, or the Chief's chat, is opened (CatchUp, ADR 299).
                 fun opened(what: dev.botdot.app.data.CatchUp.Opened) { scope.launch { runCatching { app.settings.changeCatchUp { dev.botdot.app.data.CatchUp.opened(it, app.store.chief.value.value?.catchUp, what) } } } }
                 fun open(to: String) { dev.botdot.app.data.CatchUp.opens(to)?.let { opened(it) }; conversationRequest++; panelKept = SettingsPanel.chosen(panelKept, room); if (wide) nav.openBeside(to) else nav.navigate(to) { launchSingleTop = true } }
                 // "+" New bot: Home, and a new chat with the Chief, who makes bots, its box started (#853).

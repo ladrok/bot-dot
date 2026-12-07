@@ -160,6 +160,7 @@ test('a failed read keeps what was read before; one failed check read fails the 
 test('github learns as every kind does: one the owner leaves unanswered starts no more looks', async () => {
   const raised = Array.from({ length: look.LEARN_MIN }, (_, n) => ({ id: `r${n}`, at: new Date(NOW.getTime() - n * 3600e3).toISOString(), noticed: 'github', rating: null, answer: null }));
   assert.deepEqual(look.quietKinds(raised, NOW), ['github']);
+  assert.ok(!look.RAISED_KINDS.includes('github'), 'github starts looks, so it learns from `noticed`; the `[[raised: …]]` mark (ADR 320) is for kinds that start none');
   const w = world();
   const { s } = make(w);
   await s.read(NOW);

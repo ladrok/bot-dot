@@ -666,6 +666,7 @@ function drawReplyChip(botId) {
 // root: the chat it is drawn in (the open view's, or one in the dock); streams: that chat's.
 function followBotRun(run, root = $('#view-bot'), streams = state.botStreams) {
   if (!run) return;
+  if (typeof Voice === 'object') Voice.started(run); // a voice conversation times its turns from it (voice.js)
   const thread = () => $('.chat-thread', root);
   const es = watchRun(run.id, () => { const at = streams.indexOf(es); if (at !== -1) streams.splice(at, 1); replyDrafts.end(run.id); refresh(); if (typeof Voice === 'object') Voice.ended(run); }, (file) => {
     // On the run as the page holds it, so a chat drawn again keeps it; once (the stream replays).

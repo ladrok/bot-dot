@@ -53,7 +53,7 @@ const objectiveOf = (team, objectives) => (objectives || []).find((o) => o.color
 // (lib/i18n/<code>/phrases.json, ADR 280, which the page and the phones get with the dictionary): no Intl, so the phones'
 // CompanyFloor.kt reads the same words the same way (test/fixtures/quick-add-cases.json is both's table).
 const EN = {
-  today: ['today'], tomorrow: ['tomorrow', 'tmrw'], daily: ['daily', 'every day', 'everyday'], monthly: ['monthly', 'every month'],
+  today: ['today'], tomorrow: ['tomorrow', 'tmrw'], notAfter: [], daily: ['daily', 'every day', 'everyday'], monthly: ['monthly', 'every month'],
   every: ['every', 'each'], on: ['on', 'by', 'next', 'this'], of: ['of'], dayWord: ['st', 'nd', 'rd', 'th'],
   sunday: ['sunday'], monday: ['monday', 'mon'], tuesday: ['tuesday', 'tue', 'tues'], wednesday: ['wednesday'], thursday: ['thursday', 'thu', 'thur', 'thurs'],
   friday: ['friday', 'fri'], saturday: ['saturday'],
@@ -90,15 +90,23 @@ function groupsOf(words) {
   }
   return Object.keys(groups).length ? groups : null;
 }
-// The `every` and `on` words that go with the weekday or month `kind` written as f[start, end): English's, and those of each language
-// that writes it so, or all of them when the words are not by language. "Call her Monday": Turkish "her" is not with "Monday".
-function pairedWith(f, start, end, kind, L, groups) {
-  if (!groups) return { every: L.every, on: L.on };
+// The words of the languages that write `kind` as f[start, end): English's own always, and each language's that has it so; null when the
+// words are not by language (an older server: all of them go together).
+function langsOf(f, start, end, kind, groups) {
+  if (!groups) return null;
   const text = norm(f.slice(start, end));
-  const langs = Object.values(groups).filter((g) => (g[kind] || []).includes(text));
+  return Object.values(groups).filter((g) => (g[kind] || []).includes(text));
+}
+// The `every` and `on` words that go with the weekday or month `kind` written as f[start, end), and the `notAfter` words that stop the
+// tomorrow written so: English's, and those of each language that writes it so, or all of them when the words are not by language.
+// "Call her Monday": Turkish "her" is not with "Monday".
+function pairedWith(f, start, end, kind, L, groups) {
+  const langs = langsOf(f, start, end, kind, groups);
+  if (!langs) return { every: L.every, on: L.on, notAfter: L.notAfter };
   return {
     every: folded([...EN.every, ...langs.flatMap((g) => g.every || [])]),
     on: folded([...EN.on, ...langs.flatMap((g) => g.on || [])]),
+    notAfter: folded(langs.flatMap((g) => g.notAfter || [])),
   };
 }
 const skipSpaces = (f, i) => { while (i > 0 && isSpace(f[i - 1])) i--; return i; };
@@ -200,6 +208,8 @@ function phraseAt(body, when) {
   }
   const word = longest(f, end, L, ['today', 'tomorrow', 'daily', 'monthly']);
   if (!word) return null;
+  // Spanish "mañana" and German or Dutch "morgen" are the morning too: not tomorrow after the words that make it one ("por la mañana").
+  if (word.at === 1 && before(f, word.start, pairedWith(f, word.start, end, 'tomorrow', L, groups).notAfter) >= 0) return null;
   return [
     { start: word.start, due: when.today, repeat: null },
     { start: word.start, due: plusDays(when.today, 1), repeat: null },

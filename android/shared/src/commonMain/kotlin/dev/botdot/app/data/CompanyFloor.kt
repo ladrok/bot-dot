@@ -161,7 +161,7 @@ object CompanyFloor {
     private class Phrase(val start: Int, val due: String, val repeat: Repeat?)
 
     private val EN = mapOf(
-        "today" to listOf("today"), "tomorrow" to listOf("tomorrow", "tmrw"), "daily" to listOf("daily", "every day", "everyday"), "monthly" to listOf("monthly", "every month"),
+        "today" to listOf("today"), "tomorrow" to listOf("tomorrow", "tmrw"), "notAfter" to emptyList(), "daily" to listOf("daily", "every day", "everyday"), "monthly" to listOf("monthly", "every month"),
         "every" to listOf("every", "each"), "on" to listOf("on", "by", "next", "this"), "of" to listOf("of"), "dayWord" to listOf("st", "nd", "rd", "th"),
         "sunday" to listOf("sunday"), "monday" to listOf("monday", "mon"), "tuesday" to listOf("tuesday", "tue", "tues"), "wednesday" to listOf("wednesday"),
         "thursday" to listOf("thursday", "thu", "thur", "thurs"), "friday" to listOf("friday", "fri"), "saturday" to listOf("saturday"),
@@ -212,6 +212,16 @@ object CompanyFloor {
         val text = norm(f.substring(start, end))
         val langs = groups.values.filter { text in it[kind].orEmpty() }
         return folded(EN.getValue("every") + langs.flatMap { it["every"].orEmpty() }) to folded(EN.getValue("on") + langs.flatMap { it["on"].orEmpty() })
+    }
+
+    /**
+     * The words after which the tomorrow written as [f] from [start] to [end] means something else (Spanish "por la mañana", German "am Morgen":
+     * the morning): those of each language that writes it so, or all of them when the words are not by language.
+     */
+    private fun notAfterFor(f: String, start: Int, end: Int, l: Map<String, List<String>>, groups: Map<String, Map<String, List<String>>>?): List<String> {
+        if (groups == null) return l.getValue("notAfter")
+        val text = norm(f.substring(start, end))
+        return folded(groups.values.filter { text in it["tomorrow"].orEmpty() }.flatMap { it["notAfter"].orEmpty() })
     }
 
     private fun skipSpaces(f: String, from: Int): Int { var i = from; while (i > 0 && f[i - 1].isWhitespace()) i--; return i }
@@ -318,6 +328,8 @@ object CompanyFloor {
             return if (day.isNotEmpty()) Phrase(ons(date.first, dateOn), day, null) else null
         }
         val word = longest(f, end, l, listOf("today", "tomorrow", "daily", "monthly")) ?: return null
+        // Spanish "mañana" and German or Dutch "morgen" are the morning too: not tomorrow after the words that make it one ("por la mañana").
+        if (word.second == 1 && before(f, word.first, notAfterFor(f, word.first, end, l, groups)) >= 0) return null
         return when (word.second) {
             0 -> Phrase(word.first, w.today, null)
             1 -> Phrase(word.first, plusDays(w.today, 1), null)

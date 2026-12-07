@@ -41,6 +41,7 @@ Everything a language needs is in its own files: no shared code and no shared li
    | `nameEndings` | an ending your grammar puts on a name ("Alfred" → "Alfredowi"), so a bot's declined name is still a link. Not in Chinese, Japanese or Korean letters: a name beside them is a link as it is, and a particle ("Annaは", "Anna의") stays outside it |
    | `password` | a word for "password" |
    | `today`, `tomorrow` | the day, at the end of a task typed in Add a task ("Call the bank tomorrow") |
+   | `notAfter` | only when your word for tomorrow is also a word for the morning (Spanish "mañana", German and Dutch "morgen"): the words after which it is the morning, not tomorrow (Spanish "por la", "de la", "esta"; German "am", "heute"; Dutch "de", "'s"). A word for today or tomorrow that is also a common noun needs this; one that is not (most) does not |
    | `daily`, `monthly` | a rhythm of every day or every month there ("daily", "every day"; "monthly") |
    | `every` | the word before a weekday that makes a weekly rhythm ("every" Monday, Polish "co" and "w każdy"); a plural or case the language needs goes in the weekday's own list |
    | `on` | a word that goes with a weekday or a date and is taken with it ("on", "by", "next" Friday; Polish "w", "do"; German "am") |

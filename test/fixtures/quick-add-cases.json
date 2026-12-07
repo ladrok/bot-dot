@@ -136,6 +136,19 @@
     {"name": "Polish 'do' with a Polish day and month", "input": "Faktury do 12 grudnia", "text": "Faktury", "matched": "do 12 grudnia", "lang": "pl", "due": "2026-12-12", "bot": null, "repeat": null},
     {"name": "Polish 'do' before an English day and month is plain text", "input": "Rapor do 12 December", "text": "Rapor do", "matched": "12 December", "lang": "pl", "due": "2026-12-12", "bot": null, "repeat": null},
     {"name": "German 'am' with a German weekday", "input": "Bericht am Montag", "text": "Bericht", "matched": "am Montag", "lang": "de", "due": "2026-12-07", "bot": null, "repeat": null},
-    {"name": "German 'am' before an English weekday is plain text", "input": "Bericht am Monday", "text": "Bericht am", "matched": "Monday", "lang": "de", "due": "2026-12-07", "bot": null, "repeat": null}
+    {"name": "German 'am' before an English weekday is plain text", "input": "Bericht am Monday", "text": "Bericht am", "matched": "Monday", "lang": "de", "due": "2026-12-07", "bot": null, "repeat": null},
+    {"name": "Spanish tomorrow", "input": "Llamar al banco mañana", "text": "Llamar al banco", "matched": "mañana", "lang": "es", "due": "2026-12-07", "bot": null, "repeat": null},
+    {"name": "Spanish in the morning is not tomorrow", "input": "Llamar al banco por la mañana", "text": "Llamar al banco por la mañana", "matched": null, "lang": "es", "bot": null, "due": "", "repeat": null},
+    {"name": "Spanish this morning is not tomorrow", "input": "Llamar al banco esta mañana", "text": "Llamar al banco esta mañana", "matched": null, "lang": "es", "bot": null, "due": "", "repeat": null},
+    {"name": "Spanish of the morning is not tomorrow", "input": "Llamar al banco de la mañana", "text": "Llamar al banco de la mañana", "matched": null, "lang": "es", "bot": null, "due": "", "repeat": null},
+    {"name": "German tomorrow", "input": "Bericht morgen", "text": "Bericht", "matched": "morgen", "lang": "de", "due": "2026-12-07", "bot": null, "repeat": null},
+    {"name": "German in the morning is not tomorrow", "input": "Joggen am Morgen", "text": "Joggen am Morgen", "matched": null, "lang": "de", "bot": null, "due": "", "repeat": null},
+    {"name": "German this morning is not tomorrow", "input": "Bericht von heute Morgen", "text": "Bericht von heute Morgen", "matched": null, "lang": "de", "bot": null, "due": "", "repeat": null},
+    {"name": "German every morning is not tomorrow", "input": "Joggen jeden Morgen", "text": "Joggen jeden Morgen", "matched": null, "lang": "de", "bot": null, "due": "", "repeat": null},
+    {"name": "Dutch tomorrow", "input": "Rapport morgen", "text": "Rapport", "matched": "morgen", "lang": "nl", "due": "2026-12-07", "bot": null, "repeat": null},
+    {"name": "Dutch in the morning is not tomorrow", "input": "Joggen in de morgen", "text": "Joggen in de morgen", "matched": null, "lang": "nl", "bot": null, "due": "", "repeat": null},
+    {"name": "Dutch 's morgen is not tomorrow", "input": "Joggen 's morgen", "text": "Joggen 's morgen", "matched": null, "lang": "nl", "bot": null, "due": "", "repeat": null},
+    {"name": "another language's morning words do not stop English tomorrow", "input": "Visit la tomorrow", "text": "Visit la", "matched": "tomorrow", "due": "2026-12-07", "bot": null, "repeat": null},
+    {"name": "a Spanish 'la' does not stop a German tomorrow", "input": "Bericht la morgen", "text": "Bericht la", "matched": "morgen", "lang": "de", "due": "2026-12-07", "bot": null, "repeat": null}
   ]
 }

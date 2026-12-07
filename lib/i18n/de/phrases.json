@@ -11,6 +11,7 @@
   "password": ["passwort", "kennwort"],
   "today": ["heute"],
   "tomorrow": ["morgen"],
+  "notAfter": ["am", "heute", "den", "jeden", "gestern", "diesen"],
   "daily": ["täglich", "jeden Tag"],
   "monthly": ["monatlich", "jeden Monat"],
   "every": ["jeden", "jede", "jeder"],

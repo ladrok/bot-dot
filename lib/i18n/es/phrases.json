@@ -11,6 +11,7 @@
   "password": ["contraseña"],
   "today": ["hoy"],
   "tomorrow": ["mañana"],
+  "notAfter": ["la", "por la", "de la", "esta"],
   "daily": ["todos los días", "cada día", "diariamente"],
   "monthly": ["todos los meses", "cada mes", "mensualmente"],
   "every": ["cada", "todos los", "todas las"],

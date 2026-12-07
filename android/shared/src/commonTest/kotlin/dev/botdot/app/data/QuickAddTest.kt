@@ -155,10 +155,10 @@ class QuickAddTest {
     }
 
     private companion object {
-        val WHEN_KINDS = arrayOf("today", "tomorrow", "daily", "monthly", "every", "on", "of", "dayWord",
+        val WHEN_KINDS = arrayOf("today", "tomorrow", "notAfter", "daily", "monthly", "every", "on", "of", "dayWord",
             "sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday",
             "january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december")
         /** The kinds the server also hands out language by language ("every@pl": lib/i18n/phrases.js PAIRED). */
-        val PAIRED = WHEN_KINDS.filter { it != "today" && it != "tomorrow" && it != "daily" && it != "monthly" && it != "of" && it != "dayWord" }
+        val PAIRED = WHEN_KINDS.filter { it != "today" && it != "daily" && it != "monthly" && it != "of" && it != "dayWord" }
     }
 }

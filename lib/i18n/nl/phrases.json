@@ -12,6 +12,7 @@
   "password": ["wachtwoord"],
   "today": ["vandaag"],
   "tomorrow": ["morgen"],
+  "notAfter": ["de", "'s", "deze"],
   "daily": ["dagelijks", "elke dag", "iedere dag"],
   "monthly": ["maandelijks", "elke maand", "iedere maand"],
   "every": ["elke", "iedere", "ieder"],

@@ -1574,5 +1574,6 @@
   },
   "Refresh {name}": "{name} aktualisieren",
   "From {first} to {last}, low {lo}, high {hi}": "Von {first} bis {last}, Tief {lo}, Hoch {hi}",
-  "{label}: {value}": "{label}: {value}"
+  "{label}: {value}": "{label}: {value}",
+  "More bots wait for you": "Weitere Bots warten auf dich"
 }

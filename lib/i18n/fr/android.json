@@ -723,5 +723,6 @@
   },
   "Refresh {name}": "Actualiser {name}",
   "From {first} to {last}, low {lo}, high {hi}": "De {first} à {last}, minimum {lo}, maximum {hi}",
-  "{label}: {value}": "{label} : {value}"
+  "{label}: {value}": "{label} : {value}",
+  "More bots wait for you": "D'autres bots t'attendent"
 }

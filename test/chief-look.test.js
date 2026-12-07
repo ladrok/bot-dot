@@ -52,6 +52,7 @@ test('with no Chief chat, the message of a look starts a new chat, as a new repl
   const ev = await f.wait('chief_reply', (d) => d.chatId === chatId);
   assert.deepEqual([ev.data.unasked, ev.data.new, ev.data.status, ev.data.error], [true, true, 'success', null], 'announced like a reply');
   assert.match(ev.data.text, /duplicate check/);
+  assert.ok(Date.parse(ev.data.at) >= Date.parse(at) && Date.parse(ev.data.at) - Date.parse(at) < 5000, "the event has the server's own time (every event does), a moment after the message's: what the Android widget orders its line by, against the chats' times");
   await f.wait('unread', (d) => d.chat === `chief:${chatId}` && d.unread === 1);
   assert.deepEqual(await writingFirst(), { perDay: 8, sentToday: 1, times: [], care: true, careQuiet: [] });
 });

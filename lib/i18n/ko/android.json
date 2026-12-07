@@ -685,5 +685,6 @@
   },
   "Refresh {name}": "{name} 새로고침",
   "From {first} to {last}, low {lo}, high {hi}": "{first}에서 {last}까지, 최저 {lo}, 최고 {hi}",
-  "{label}: {value}": "{label}: {value}"
+  "{label}: {value}": "{label}: {value}",
+  "More bots wait for you": "기다리는 봇이 더 있어요"
 }

@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -185,6 +186,15 @@ class BotDotApp : Application(), SingletonImageLoader.Factory {
         )
     }
 
+    /** The home-screen widget (ADR 301): kept on the phone, drawn when what it shows changes. */
+    val widget by lazy {
+        val prefs = getSharedPreferences("widget", MODE_PRIVATE)
+        dev.botdot.app.widget.WidgetSync(this, dev.botdot.app.widget.WidgetKeep(object : dev.botdot.app.widget.WidgetKeep.Disk {
+            override fun read() = prefs.getString("state", null)
+            override fun write(value: String?) { prefs.edit { if (value == null) remove("state") else putString("state", value) } }
+        }))
+    }
+
     /** The figure definition bots are drawn from: the copy the app was built with, then the server's when it has one. */
     val figure = MutableStateFlow<FigureDef?>(null)
 
@@ -238,6 +248,10 @@ class BotDotApp : Application(), SingletonImageLoader.Factory {
                 feed.connect(a)
             }
         }
+        // The widget shows nothing of another botdot's account, nor of one that is signed out or paused here.
+        scope.launch { combine(settings.server, session.signInNeeded, session.paused) { server, needed, paused -> server to (needed != null || paused != null) }.collect { (server, blocked) -> widget.account(server, blocked) } }
+        // While the app is in front it follows what it holds and the feed for the widget, and reads the Chief's line once (the feed's service does the same while it runs).
+        scope.launch { resumed.collectLatest { front -> if (front) { launch { widget.refreshLine() }; widget.follow() } } }
         scope.launch { feed.events.collect { store.handle(it) } }
         // The account's language, asked again each time the feed connects and when another app changes it (#645).
         scope.launch {

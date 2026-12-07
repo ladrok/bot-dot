@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A window, not a control (ADR 301): redrawn by the feed's service and when the app opens, and by this schedule: four times a day (6 hours), for an owner who switched that service off. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp"
+    android:minHeight="110dp"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="21600000"
+    android:initialLayout="@layout/widget_botdot"
+    android:widgetCategory="home_screen" />

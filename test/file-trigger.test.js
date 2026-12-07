@@ -196,3 +196,42 @@ test('under the privilege broker a folder is read in one call, however many file
   assert.equal(ft.listFolder(api, path.join(root, 'workspaces', 'nobody'), 'invoices', null), null, 'no workspace: a failed read');
   assert.equal(calls.length, 1);
 });
+
+test('a file whose run failed before the work is open again, three times at most, each after its wait; a file not yet marked starts only when its wait is over', () => {
+  const sig = 'in\u0000';
+  let { kept } = ft.look(null, sig, []);
+  ({ kept } = ft.look(kept, sig, [f('a.pdf')]));
+  let r = ft.look(kept, sig, [f('a.pdf')]);
+  kept = r.kept;
+  assert.deepEqual(r.ready, ['a.pdf']);
+  const waits = [5, 10, 15];
+  const now = Date.UTC(2031, 0, 1);
+  let run = 0;
+  for (const [i, minutes] of waits.entries()) {
+    ft.markDone(kept, 'a.pdf', `run-${++run}`);
+    assert.equal(kept.files['a.pdf'].run, `run-${run}`);
+    assert.equal(ft.reopen(kept, 'run-other', now, waits), null, 'another run is no file of its');
+    assert.equal(ft.reopen(kept, `run-${run}`, now, waits), new Date(now + minutes * 60_000).toISOString());
+    assert.equal(kept.files['a.pdf'].tries, i + 1);
+    r = ft.look(kept, sig, [f('a.pdf')]); // the same size and time: seen again, with its wait and tries kept
+    kept = r.kept;
+    assert.deepEqual(r.ready, ['a.pdf']);
+    assert.deepEqual(ft.due(kept, r.ready, now), [], 'its wait is not over');
+    assert.deepEqual(ft.due(kept, r.ready, now + minutes * 60_000), ['a.pdf']);
+  }
+  ft.markDone(kept, 'a.pdf', 'run-4');
+  assert.equal(ft.reopen(kept, 'run-4', now, waits), null, 'the fourth failure is final');
+  assert.equal(kept.files['a.pdf'].done, true);
+  assert.equal(ft.look(kept, sig, [f('a.pdf')]).ready.length, 0, 'done stays done');
+});
+
+test('a file whose queued run was dropped is open again at once', () => {
+  const sig = 'in\u0000';
+  let { kept } = ft.look(null, sig, []);
+  kept = ft.look(kept, sig, [f('q.pdf')]).kept;
+  ft.markDone(kept, 'q.pdf', 'run-1');
+  assert.equal(ft.reopenByName(kept, 'q.pdf'), true);
+  assert.equal(ft.reopenByName(kept, 'q.pdf'), false, 'not done any more: nothing to open');
+  assert.equal(ft.reopenByName(kept, 'gone.pdf'), false);
+  assert.deepEqual(ft.look(kept, sig, [f('q.pdf')]).ready, ['q.pdf']);
+});

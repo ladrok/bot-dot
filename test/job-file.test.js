@@ -306,4 +306,83 @@ test('a run that saves into its own folder starts itself again, at most twenty t
   B.bots.update(bot.id, { jobs: [{ ...jobOf(bot), enabled: false }] });
 });
 
+// A file is `done` only when its run has started or waits in the bot's queue. While botdot holds the bot's runs, as the
+// scheduler holds a scheduled job's (tick), nothing starts and nothing is marked: the file starts once they are let go.
+const doneOf = (bot) => Object.fromEntries(Object.entries(JSON.parse(fs.readFileSync(path.join(process.env.BOT_DOT_DATA, 'file-triggers.json'), 'utf8')).jobs[`${bot.id}/${jobOf(bot).id}`]?.files || {}).map(([n, f]) => [n, !!f.done]));
+
+test('while Claude is signed out a new file starts nothing and is not marked done: it starts once Claude is signed in', async (t) => {
+  t.after(() => B.claudeIs(true));
+  clock += 61 * MIN; // the starts of the tests before are more than an hour old
+  const bot = makeBot('SignedOut');
+  tick();
+  B.claudeIs(false);
+  drop(bot, 'invoices/lost.pdf');
+  for (let i = 0; i < 4; i++) tick(); // seen, still, and then the minutes of waiting
+  assert.equal(runsOf(bot).length, 0, 'no run that would fail at the sign-in');
+  assert.deepEqual(doneOf(bot), { 'lost.pdf': false }, 'not done: no run started for it');
+  B.claudeIs(true);
+  tick();
+  const [run] = await ended(bot, 1);
+  assert.equal(run.status, 'success');
+  assert.match(run.prompt, /invoices\/lost\.pdf/);
+  assert.deepEqual(doneOf(bot), { 'lost.pdf': true });
+  tick();
+  tick();
+  assert.equal(runsOf(bot).length, 1, 'once for the file');
+  B.bots.update(bot.id, { jobs: [{ ...jobOf(bot), enabled: false }] });
+});
+
+test('while the bot\'s connection is over its usage limit an AI job\'s new file waits, but a script job\'s starts (it uses no AI)', async (t) => {
+  t.after(() => B.clearClaudeLimit());
+  const ai = makeBot('Limited');
+  const script = makeBot('LimitedScript', { kind: 'script', script: 'cat >> "$JOB_STATE_DIR/got"; echo', aiWhen: 'never', names: undefined, prompt: '' });
+  tick();
+  B.limitReached(Date.now() + 3600_000);
+  drop(ai, 'invoices/a.pdf');
+  drop(script, 'invoices/s.pdf');
+  for (let i = 0; i < 3; i++) tick();
+  assert.equal(runsOf(ai).length, 0, 'held for the reset');
+  assert.deepEqual(doneOf(ai), { 'a.pdf': false });
+  await waitFor(() => fs.existsSync(path.join(workspace(script), '.jobs', jobOf(script).id, 'got')) || null, { what: 'the script ran' });
+  assert.deepEqual(doneOf(script), { 's.pdf': true });
+  B.clearClaudeLimit();
+  tick();
+  await ended(ai, 1);
+  assert.deepEqual(doneOf(ai), { 'a.pdf': true });
+  for (const b of [ai, script]) B.bots.update(b.id, { jobs: [{ ...jobOf(b), enabled: false }] });
+});
+
+test('a run that failed because Claude was signed out, or did not start, is the file\'s to run again, at most three times, and its failure is not told', async () => {
+  const bot = makeBot('Retry');
+  tick();
+  drop(bot, 'invoices/r.pdf');
+  fs.writeFileSync(path.join(out, 'fail.txt'), 'Not logged in · Please run /login'); // the stand-in's next run fails with its sign-in
+  tick();
+  tick();
+  const [first] = await ended(bot, 1);
+  assert.equal(first.status, 'error');
+  assert.equal(first.reporting, 'quiet', 'not told: the file runs again');
+  assert.deepEqual(doneOf(bot), { 'r.pdf': false }, 'its run did not do the job: the file is open again');
+  // Its time is five minutes after the failure, by the real clock; the scheduler here runs by the test's own.
+  const file = path.join(process.env.BOT_DOT_DATA, 'file-triggers.json');
+  const kept = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const entry = kept.jobs[`${bot.id}/${jobOf(bot).id}`].files['r.pdf'];
+  assert.equal(entry.tries, 1);
+  assert.ok(Math.abs(Date.parse(entry.retryAt) - Date.now() - 5 * MIN) < MIN, 'in five minutes');
+  entry.retryAt = new Date(clock + 5 * MIN).toISOString();
+  fs.writeFileSync(file, JSON.stringify(kept));
+  tick(); // five minutes have not passed
+  assert.equal(runsOf(bot).length, 1);
+  fs.rmSync(path.join(out, 'fail.txt'));
+  clock += 6 * MIN;
+  tick();
+  const runs = await ended(bot, 2);
+  assert.equal(runs.filter((m) => m.status === 'success').length, 1, 'the second try ran');
+  assert.deepEqual(doneOf(bot), { 'r.pdf': true });
+  tick();
+  tick();
+  assert.equal(runsOf(bot).length, 2, 'a file that was done is not run again');
+  B.bots.update(bot.id, { jobs: [{ ...jobOf(bot), enabled: false }] });
+});
+
 test('fileTrigger.MAX_PER_HOUR is the twenty the scheduler keeps to', () => assert.equal(fileTrigger.MAX_PER_HOUR, 20));

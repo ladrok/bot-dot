@@ -194,6 +194,10 @@ _Avoid_: status message, progress message, narration
 A bot's, the Chief of Staff's or a group member's reply as it is being written, shown in the place of that reply and growing there while the run works, in the chat that is open. Only the reply: never the opening line, text before a tool call, its answer buttons or a pass. The reply takes its place when the run ends. It is never a new reply and is kept nowhere.
 _Avoid_: streaming message, typing indicator, partial reply
 
+**Voice conversation**:
+The owner talking to one bot, hands-free and back and forth, in that bot's chat on the web page: what they say is heard by ElevenLabs' speech to text and sent as their message (marked as spoken), and each finished sentence of the bot's reply draft is read aloud. It needs the owner's own ElevenLabs key, saved in Settings. A spoken message is an ordinary message of the chat and an ordinary run of the bot. ADR 328.
+_Avoid_: call (a call is a job's), voice chat, dictation, voice mode
+
 **Answer view**:
 What a bot or the Chief of Staff draws in its answer when a chart, a table, KPIs or the like are clearer than text: one `ui` fence holding components from the catalog the server hands out, drawn by the apps in their own theme with its numbers' source beside them. Prose stays the default. A view only shows and, with inputs and buttons (wave 2), sends the owner's own plain message; it never approves, runs or changes anything. A number in it can be bound to a tile of the Board and then stays live in the open chat, the tile being its source. A table a bot writes in Markdown is drawn as the view's table, whatever the model wrote. ADR 264, ADR 265.
 _Avoid_: card (a card waits in Needs you), widget, generative UI

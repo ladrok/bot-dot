@@ -813,5 +813,12 @@
   "{app} couldn't add it.": "{app}は追加できませんでした。",
   "It may have been added already: look in {app} first. If it is not there, ask the Chief for it again.": "すでに追加されている可能性があります。まず{app}を確認してください。なければ、もう一度チーフに頼んでください。",
   "botdot stopped while it was adding this, so it is not known whether it was added. Look in {app} before you add it again.": "追加の途中でbotdotが停止したため、追加されたかどうかは分かりません。もう一度追加する前に、{app}を確認してください。",
-  "The group stopped and waits for you.": "グループが停止し、あなたの対応を待っています。"
+  "The group stopped and waits for you.": "グループが停止し、あなたの対応を待っています。",
+  "Add your ElevenLabs key in Settings first.": "先に設定で ElevenLabs のキーを保存してください。",
+  "That doesn't look like an ElevenLabs key. Copy it from elevenlabs.io (Developers → API keys).": "ElevenLabs のキーではないようです。elevenlabs.io（Developers → API keys）からコピーしてください。",
+  "ElevenLabs refused this key. Check that you copied all of it, and that it may use speech and voices.": "ElevenLabs がこのキーを拒否しました。全体をコピーしたか、音声と声の一覧を使える権限があるか確認してください。",
+  "Couldn't reach ElevenLabs. Check the server's connection and try again.": "ElevenLabs に接続できませんでした。サーバーの接続を確認して、もう一度お試しください。",
+  "ElevenLabs couldn't answer just now. Try again in a little while.": "ElevenLabs がいま応答できませんでした。しばらくしてからもう一度お試しください。",
+  "ElevenLabs has no such voice.": "ElevenLabs にその声はありません。",
+  "Give a text of at most 600 characters to speak.": "読み上げるテキストは600文字以内にしてください。"
 }

@@ -1658,10 +1658,10 @@ input[type=checkbox], input[type=radio] { accent-color: var(--text); }
   .cf-quick button, .cf-chip.empty, button.cf-result { min-height: 44px; }
   .back-btn { width: 44px; height: 44px; }
   .bubble-meta, .block-foot { gap: var(--sp-12); }
-  .send-btn, .attach-btn, .bubble-meta button, .reply-btn, .btn.sm, .tile-edit, .cf-del, .icon-btn.sm, .pc-icon, .be-pencil:not(.be-abs) { position: relative; }
+  .send-btn, .attach-btn, .voice-btn, .bubble-meta button, .reply-btn, .btn.sm, .tile-edit, .cf-del, .icon-btn.sm, .pc-icon, .be-pencil:not(.be-abs) { position: relative; }
   /* The board's: a card head's icons and pencil sit 4 px apart, so their hit areas overlap and the later button wins, as .tile-edit and .cf-del accept. */
   button.pc-go { width: 44px; height: 44px; }
-  .send-btn::after, .attach-btn::after, .bubble-meta button::after, .reply-btn::after, .btn.sm::after, .tile-edit::after, .cf-del::after, .icon-btn.sm::after, .pc-icon::after, .be-pencil::after { content: ''; position: absolute; top: 50%; left: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
+  .send-btn::after, .attach-btn::after, .voice-btn::after, .bubble-meta button::after, .reply-btn::after, .btn.sm::after, .tile-edit::after, .cf-del::after, .icon-btn.sm::after, .pc-icon::after, .be-pencil::after { content: ''; position: absolute; top: 50%; left: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
 }
 
 /* scheduled jobs */
@@ -1856,6 +1856,16 @@ div.field .hint { font-weight: 400; color: var(--faint); }
 .attach-btn { width: 38px; height: 38px; flex: none; border-radius: 50%; border: 0; background: transparent; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
 .attach-btn:hover { color: var(--text); background: var(--sunk); }
 .attach-list { display: flex; flex-wrap: wrap; gap: var(--sp-8); padding: 0 0 var(--sp-8) var(--sp-4); }
+/* A voice conversation (voice.js): the button by the message box, and the bar above it with the state, what is heard, mute and hang up. */
+.voice-btn { width: 38px; height: 38px; flex: none; border-radius: 50%; border: 0; background: transparent; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+.voice-btn:hover { color: var(--text); background: var(--sunk); }
+.voice-btn.on { color: var(--ink-text); background: var(--ink); }
+.voice-btn svg, .voice-bar svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.voice-bar { display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-8) var(--sp-12); margin-bottom: var(--sp-8); background: var(--sunk); border-radius: var(--r-14); font-size: var(--fs-14); }
+.voice-mode { flex: none; font-weight: 600; }
+.voice-bar[data-mode="speaking"] .voice-mode, .voice-bar[data-mode="thinking"] .voice-mode { color: var(--text); }
+.voice-bar[data-mode="listening"] .voice-mode { color: var(--muted); }
+.voice-caption { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .file-chip { display: inline-flex; align-items: center; gap: var(--sp-4); max-width: 260px; font-size: var(--fs-12); background: var(--raise-2); border-radius: var(--r-pill); padding: var(--sp-4) var(--sp-8) var(--sp-4) var(--sp-12); }
 .file-chip .fname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .file-chip i { font-style: normal; color: var(--faint); white-space: nowrap; }

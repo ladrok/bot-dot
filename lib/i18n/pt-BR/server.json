@@ -831,5 +831,12 @@
   "{app} couldn't add it.": "O {app} não conseguiu adicionar.",
   "It may have been added already: look in {app} first. If it is not there, ask the Chief for it again.": "Pode já ter sido adicionado: veja primeiro no {app}. Se não estiver lá, peça ao Chefe de novo.",
   "botdot stopped while it was adding this, so it is not known whether it was added. Look in {app} before you add it again.": "O botdot parou enquanto adicionava isto, então não se sabe se foi adicionado. Veja no {app} antes de adicionar de novo.",
-  "The group stopped and waits for you.": "O grupo parou e está aguardando você."
+  "The group stopped and waits for you.": "O grupo parou e está aguardando você.",
+  "Add your ElevenLabs key in Settings first.": "Salve primeiro sua chave da ElevenLabs em Configurações.",
+  "That doesn't look like an ElevenLabs key. Copy it from elevenlabs.io (Developers → API keys).": "Isso não parece uma chave da ElevenLabs. Copie em elevenlabs.io (Developers → API keys).",
+  "ElevenLabs refused this key. Check that you copied all of it, and that it may use speech and voices.": "A ElevenLabs recusou esta chave. Confira se você copiou tudo e se ela pode usar voz e vozes.",
+  "Couldn't reach ElevenLabs. Check the server's connection and try again.": "Não foi possível acessar a ElevenLabs. Confira a conexão do servidor e tente de novo.",
+  "ElevenLabs couldn't answer just now. Try again in a little while.": "A ElevenLabs não conseguiu responder agora. Tente de novo daqui a pouco.",
+  "ElevenLabs has no such voice.": "A ElevenLabs não tem essa voz.",
+  "Give a text of at most 600 characters to speak.": "Envie um texto de no máximo 600 caracteres para ser falado."
 }

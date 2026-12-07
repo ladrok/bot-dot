@@ -471,6 +471,7 @@ function renderBotChat(root = $('#view-bot'), botId = state.botId, docked = null
     wireComposer(form, (text, files, key) => runBotAbout(bot.id, text, files, key, replyingTo.get(bot.id)?.runId, null, globalThis.BoardEdit?.cardFor('bot', bot.id)), () => `bot:${bot.id}`, bot.id);
     $('.attach-list', form).insertAdjacentHTML('beforebegin', '<div class="reply-chip hidden"></div>');
     putCarried(form, `bot:${bot.id}`);
+    if (typeof Voice === 'object') Voice.attach(form, bot); // the voice button, with a key saved (voice.js, ADR 328)
     drawReplyChip(bot.id);
     const settings = docked ? docked.settings : () => setPanel('toggle');
     part('chat-title').onclick = settings;
@@ -586,13 +587,13 @@ function redrawBotChat(botId) {
 // or opened for its id. It is drawn among the bot's `queued`, as every waiting message is.
 async function runBot(botId, text, attachments = [], key = messageKey(), replyTo = null, answers = null) { return runBotAbout(botId, text, attachments, key, replyTo, answers, null); }
 // The message box's send: the same, with the board tile the owner pointed at (board-edit.js), if any.
-async function runBotAbout(botId, text, attachments, key, replyTo, answers, card) {
+async function runBotAbout(botId, text, attachments, key, replyTo, answers, card, voice = false) {
   const at = `bot:${botId}`;
   sentAtOnce(at, { key, text, attachments, card });
   showSent(botThread(botId));
   let took;
   try {
-    took = await api(`/bots/${botId}/run`, { method: 'POST', body: { prompt: text || undefined, attachments, key, ...(replyTo ? { replyTo } : {}), ...(answers ? { answers } : {}), ...(card ? { card: card.card, project: card.project } : {}) } });
+    took = await api(`/bots/${botId}/run`, { method: 'POST', body: { prompt: text || undefined, attachments, key, ...(replyTo ? { replyTo } : {}), ...(answers ? { answers } : {}), ...(card ? { card: card.card, project: card.project } : {}), ...(voice ? { voice: true } : {}) } });
   } catch (e) {
     sentOver(at, key, false); // it did not go: nothing of it stays in the chat
     placeStatusLines();
@@ -609,7 +610,10 @@ async function runBotAbout(botId, text, attachments, key, replyTo, answers, card
     if (thread) thread.scrollTop = thread.scrollHeight;
   } catch (e) { console.error(e); }
   refresh(); // the bots, the list and the rest follow: never rejects, and nothing waits for it
+  return took;
 }
+// What the owner said in a voice conversation (voice.js), sent as their message and marked as spoken (docs/api.md, `voice`).
+globalThis.sendVoiceMessage = (botId, text) => runBotAbout(botId, text, [], messageKey(), null, null, null, true);
 // botdot's answer to a task, into what the page holds: the run it started, on top of the runs, or the message
 // among those that wait for the bot, last. One the page holds already stays as it is: the feed brought it, maybe
 // further on than this answer, or the same task was sent again and botdot took it once.
@@ -663,7 +667,7 @@ function drawReplyChip(botId) {
 function followBotRun(run, root = $('#view-bot'), streams = state.botStreams) {
   if (!run) return;
   const thread = () => $('.chat-thread', root);
-  const es = watchRun(run.id, () => { const at = streams.indexOf(es); if (at !== -1) streams.splice(at, 1); replyDrafts.end(run.id); refresh(); }, (file) => {
+  const es = watchRun(run.id, () => { const at = streams.indexOf(es); if (at !== -1) streams.splice(at, 1); replyDrafts.end(run.id); refresh(); if (typeof Voice === 'object') Voice.ended(run); }, (file) => {
     // On the run as the page holds it, so a chat drawn again keeps it; once (the stream replays).
     const held = state.runs.find((r) => r.id === run.id);
     if (held && !(held.files || []).some((f) => fileHref(f) === fileHref(file))) held.files = [...(held.files || []), file];
@@ -676,7 +680,7 @@ function followBotRun(run, root = $('#view-bot'), streams = state.botStreams) {
     const t = thread();
     if (t && t.scrollHeight - t.scrollTop - t.clientHeight < 200) t.scrollTop = t.scrollHeight;
   }, (line) => { if (openingLines.say(`bot:${run.botId}`, line, run.id)) { renderContacts(); placeStatusLines(); } },
-  (text) => replyDrafts.say(run.id, text, () => [$(`[data-live="${CSS.escape(run.id)}"]`, root), thread()]),
+  (text) => { replyDrafts.say(run.id, text, () => [$(`[data-live="${CSS.escape(run.id)}"]`, root), thread()]); if (typeof Voice === 'object') Voice.draft(run, text); },
   (plan) => {
     const held = state.runs.find((r) => r.id === run.id);
     if (held) { if (plan) held.plan = plan; else delete held.plan; }

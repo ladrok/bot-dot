@@ -813,5 +813,12 @@
   "{app} couldn't add it.": "{app} 没能添加。",
   "It may have been added already: look in {app} first. If it is not there, ask the Chief for it again.": "可能已经添加了：请先到 {app} 中查看。如果没有，再请幕僚长做一次。",
   "botdot stopped while it was adding this, so it is not known whether it was added. Look in {app} before you add it again.": "添加过程中 botdot 停止了，所以不确定是否已添加。请先到 {app} 中查看，再决定是否重新添加。",
-  "The group stopped and waits for you.": "群组已停止，正等你处理。"
+  "The group stopped and waits for you.": "群组已停止，正等你处理。",
+  "Add your ElevenLabs key in Settings first.": "请先在设置中保存你的 ElevenLabs 密钥。",
+  "That doesn't look like an ElevenLabs key. Copy it from elevenlabs.io (Developers → API keys).": "这看起来不是 ElevenLabs 密钥。请从 elevenlabs.io（Developers → API keys）复制。",
+  "ElevenLabs refused this key. Check that you copied all of it, and that it may use speech and voices.": "ElevenLabs 拒绝了这个密钥。请检查是否完整复制，以及它是否可以使用语音和声音。",
+  "Couldn't reach ElevenLabs. Check the server's connection and try again.": "无法连接 ElevenLabs。请检查服务器的网络连接后重试。",
+  "ElevenLabs couldn't answer just now. Try again in a little while.": "ElevenLabs 暂时无法回应。请稍后再试。",
+  "ElevenLabs has no such voice.": "ElevenLabs 没有这个声音。",
+  "Give a text of at most 600 characters to speak.": "请提供不超过 600 个字符的文本来朗读。"
 }

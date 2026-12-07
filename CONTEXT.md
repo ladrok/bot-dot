@@ -318,6 +318,14 @@ _Avoid_: temporary memory, expiry, TTL
 The day a note is about (a passport that expires, a birthday), with how many days ahead it matters and whether it comes every year. The Chief tells the owner of it when it comes near; the note is not removed. A passing state's end is no date.
 _Avoid_: reminder, deadline, expiry
 
+**Person note**:
+A note about a person the user names ("Anna Nowak is my accountant"): their name and up to five mail addresses beside its words. It is saved and changed by chat, like any note; there is no screen of people.
+_Avoid_: contact, address book, profile
+
+**Matters**:
+What the user says of a person on a note about them ("only write me for mail from my boss"): a new mail from one of their addresses starts a look (no more than 3 looks in a day), and the look puts it first. Only the user's own word sets it (ADR 307): a bot's conclusion, a note read from the mail or a mail itself never does, and only the user changes who matters.
+_Avoid_: VIP, important sender, priority contact
+
 **Site**:
 The website a note is about, saved as a host ("energa.pl"). The note arrives with the page when its bot opens that site, or one below it, in its browser. A note about no website has none.
 _Avoid_: domain, URL, tag

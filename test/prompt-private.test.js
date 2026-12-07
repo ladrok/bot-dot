@@ -536,7 +536,7 @@ test("a bot's prompt with every cap hit, a tapped answer included, stays under 1
   assert.ok(chat.length > 55_000, `the chat block is at its largest (${chat.length})`);
   assert.ok(plain.length > 80_000, `the caps are really hit (${plain.length})`);
   assert.match(plain, /^You lead team "(&lt;a)+…" in the owner's project/m, 'with the note of a team lead');
-  assert.ok(plain.length < 143_000, `the prompt has ${plain.length} characters`); // 142,500 until the bullet on a job that starts when a file arrives (ADR 302, about 500); 142,000 until what a bot may hand the Chief to raise (ADR 296, about 500); 141,000 until the sentence on "on", "ahead" and "yearly" in what to save (ADR 289, about 600); 140,500 until the lead's owner_answer rule (ADR 148, 2026-11-25); 139,600 until the sentence on "quote" in what to save (ADR 278) and the line that says a note can name a website (ADR 274)
+  assert.ok(plain.length < 143_800, `the prompt has ${plain.length} characters`); // 143,000 until the sentence on a note about a person (ADR 307, about 600); 142,500 until the bullet on a job that starts when a file arrives (ADR 302, about 500); 142,000 until what a bot may hand the Chief to raise (ADR 296, about 500); 141,000 until the sentence on "on", "ahead" and "yearly" in what to save (ADR 289, about 600); 140,500 until the lead's owner_answer rule (ADR 148, 2026-11-25); 139,600 until the sentence on "quote" in what to save (ADR 278) and the line that says a note can name a website (ADR 274)
 
   // Made of tags, every text is printed longer than it is stored, and the prompt is no larger for it.
   const tags = await tappedPrompt(bots.tags, fills.tags);

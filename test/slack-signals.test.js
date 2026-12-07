@@ -175,6 +175,8 @@ test('on the agenda a slack item is put to the gate as a mail is, is told to a p
     // Slack is not read by the look itself, so the agenda tells it; a prep, a brief's... only a plain look is given it by its kind.
     const told = attention.forLook(a.open(), { kind: 'look' });
     assert.deepEqual(told.map((i) => i.kind), ['slack']);
+    assert.deepEqual(attention.forLook(a.open(), { kind: 'brief', quiet: ['slack'] }), [], 'a kind the owner leaves unanswered is brought up in no look');
+    assert.equal(attention.forLook(a.open(), { kind: 'brief' }).length, 1);
     assert.match(attention.promptBlock(told, item), /\[today\] Slack: a direct message from anna, at \d\d:\d\d and not answered/);
     // Learning: a kind a look started and the owner left unanswered ten times is quiet, as `ended` is.
     const ten = Array.from({ length: 10 }, (_, i) => ({ id: `r${i}`, at: NOW.toISOString(), noticed: 'slack', rating: null, answer: null }));

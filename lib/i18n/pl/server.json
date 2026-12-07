@@ -810,5 +810,6 @@
   "I'm {name}, your Chief of Staff. A few quick questions so I can start in the right place; skip any of them.": "Jestem {name}, twój Szef sztabu. Kilka krótkich pytań, żeby wiedzieć, od czego zacząć; pomiń każde, które chcesz.",
   "What do you do?": "Czym się zajmujesz?",
   "Skip": "Pomiń",
-  "The Chief is still getting to know you, so this waits for your OK. A yes does exactly this.": "Szef wciąż cię poznaje, więc to czeka na twoje OK. Twoje tak robi dokładnie to."
+  "The Chief is still getting to know you, so this waits for your OK. A yes does exactly this.": "Szef wciąż cię poznaje, więc to czeka na twoje OK. Twoje tak robi dokładnie to.",
+  "Answer from {who}": "Odpowiedź od {who}"
 }

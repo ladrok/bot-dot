@@ -867,7 +867,8 @@ const watches = (() => {
       },
       // The owner's Gmail, the bot's own account of it (ADR 174): one read action.
       async mail(w, query) {
-        const account = (w.botId && B.bots.get(w.botId)?.accounts?.gmail) || null;
+        // The Chief's watch that botdot set for a mail's answer reads the account the mail went from (ADR 311).
+        const account = w.account || (w.botId && B.bots.get(w.botId)?.accounts?.gmail) || null;
         const data = await B.connectors.execute('gmail', 'GMAIL_FETCH_EMAILS', { query, max_results: 5, include_payload: false, verbose: false }, null, () => {}, { account });
         return require('./lib/app-signals').mailOf(data);
       },
@@ -878,10 +879,14 @@ const watches = (() => {
       // Its plan first: the look's agenda cuts each item to one line.
       return chief.addReminder({ text: watchesLib.checkText(w, why, read), at: new Date().toISOString(), chatId: w.chatId || null, check: true });
     },
+    // A watch botdot set for the answer to a mail the owner sent (ADR 311): its deadline is an item for the next look; nothing else wakes anyone.
+    auto(w) { if (w.auto?.kind === 'noreply') chief.noReply.add(w.auto); },
     changed: (botId) => feed.emit('watches', { botId: botId || null }),
   });
 })();
 watches.start();
+// A prepared mail that the owner's tap sent is watched for its answer, 3 days (ADR 311).
+chief.mailSentWith({ sent: (sent) => require('./lib/no-reply').watchAnswer(watches, sent) });
 const ctx = { ACCOUNT, audit, watches, storage, secretFiles, callKeys, callRefusals, keys, vault, bitwarden, store, readyForSecrets, setup, updates,
   UPDATES_BY_ADMIN, BY_ADMIN, board: dashboard.valueOf(), asks, connectorApprovals, irreversibleSteps,
   withdrawCards: require('./lib/withdraw-cards').create({ asks, loginRequests, connectorApprovals, irreversibleSteps, roomRuns }), roomRuns, backups, backupAlert, updateOffer, connectedApps, tools, chiefReview, connectAsks, PORT,

@@ -695,5 +695,6 @@
   "I'm {name}, your Chief of Staff. A few quick questions so I can start in the right place; skip any of them.": "저는 {name}, 비서실장이에요. 어디서부터 시작할지 알 수 있게 간단한 질문을 몇 개 드릴게요. 답하기 싫은 건 건너뛰어도 돼요.",
   "What do you do?": "어떤 일을 하세요?",
   "Skip": "건너뛰기",
-  "The Chief is still getting to know you, so this waits for your OK. A yes does exactly this.": "비서실장이 아직 당신을 알아가는 중이라 승인을 기다려요. 승인하면 정확히 이 작업만 해요."
+  "The Chief is still getting to know you, so this waits for your OK. A yes does exactly this.": "비서실장이 아직 당신을 알아가는 중이라 승인을 기다려요. 승인하면 정확히 이 작업만 해요.",
+  "Answer from {who}": "{who}의 답장"
 }

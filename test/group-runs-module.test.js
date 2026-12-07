@@ -100,3 +100,14 @@ test('a member that is outside no group may ask nobody, and a turn is told of th
   assert.deepEqual(asking.g.outsiders(bot, 'g').map((b) => b.id), ['o1']);
   assert.match(asking.g.askNote(bot, 'g'), /^Bots of the owner's team outside this group, which you may ask with ask_bot:\n- 🚪 Outsider \(id o1\): Helps\. Reaches: Gmail\.\n\n/);
 });
+
+test('a turn is told what its group puts together, and nothing when the group is gone', () => {
+  const asked = [];
+  const chat = { turnFacts: (groupId, messageId, facts) => { asked.push([groupId, messageId, facts.runId, facts.carriesOn]); return groupId === 'gone' ? null : { group: { name: 'Dev' }, members: [bot] }; }, asksOf: () => null, newestFirst: () => [] };
+  const { g } = made({ chat: () => chat, notes: () => ({ promptBlock: (groupId) => `notes of ${groupId}` }) });
+  const told = g.told(bot, { groupId: 'g1', groupMessageId: 'm1', runId: 'r1', carriesOn: false });
+  assert.deepEqual([told.turn.group.name, told.notes, told.chat, told.said], ['Dev', 'notes of g1', '', []]);
+  assert.match(told.note, /Dev/);
+  assert.equal(g.told(bot, { groupId: 'gone', groupMessageId: 'm1', runId: 'r2', carriesOn: true }), null, 'a run that carries on in a group that was deleted is told nothing, and goes on');
+  assert.deepEqual(asked, [['g1', 'm1', 'r1', false], ['gone', 'm1', 'r2', true]]);
+});

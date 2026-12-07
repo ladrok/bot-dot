@@ -179,6 +179,8 @@
   "{days} at {time}": "{days} à {time}",
   "When called": "Sur appel",
   "{when}, and when called": "{when}, et sur appel",
+  "When a file arrives in {folder}": "Quand un fichier arrive dans {folder}",
+  "When a file named {names} arrives in {folder}": "Quand un fichier nommé {names} arrive dans {folder}",
   "in a run you did not start": "dans une exécution que tu n'as pas lancée",
   "from its memory review": "après la revue de sa mémoire",
   "Change the shared memory": "Modifier la mémoire partagée",

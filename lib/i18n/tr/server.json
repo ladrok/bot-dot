@@ -179,6 +179,8 @@
   "{days} at {time}": "{days} saat {time}",
   "When called": "Çağrıldığında",
   "{when}, and when called": "{when} ve çağrıldığında",
+  "When a file arrives in {folder}": "{folder} klasörüne bir dosya geldiğinde",
+  "When a file named {names} arrives in {folder}": "{folder} klasörüne {names} adlı bir dosya geldiğinde",
   "in a run you did not start": "senin başlatmadığın bir çalışmada",
   "from its memory review": "hafıza gözden geçirmesinden",
   "Change the shared memory": "Ortak hafızayı değiştir",

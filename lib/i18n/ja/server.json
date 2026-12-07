@@ -179,6 +179,8 @@
   "{days} at {time}": "{days} {time}",
   "When called": "呼び出されたとき",
   "{when}, and when called": "{when}、および呼び出されたとき",
+  "When a file arrives in {folder}": "{folder} にファイルが届いたとき",
+  "When a file named {names} arrives in {folder}": "{folder} に {names} というファイルが届いたとき",
   "in a run you did not start": "あなたが開始していない実行で",
   "from its memory review": "記憶の見直しから",
   "Change the shared memory": "共有の記憶を変更",

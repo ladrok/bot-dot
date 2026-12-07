@@ -179,6 +179,8 @@
   "{days} at {time}": "{days} {time}",
   "When called": "호출될 때",
   "{when}, and when called": "{when}, 호출될 때도",
+  "When a file arrives in {folder}": "{folder}에 파일이 도착할 때",
+  "When a file named {names} arrives in {folder}": "{folder}에 {names} 파일이 도착할 때",
   "in a run you did not start": "내가 시작하지 않은 실행에서",
   "from its memory review": "기억 점검에서",
   "Change the shared memory": "공유 기억 변경",

@@ -421,6 +421,8 @@
   "Turned on": "Włączone",
   "When called": "Gdy zostanie wywołane",
   "{when}, and when called": "{when} oraz gdy zostanie wywołane",
+  "When a file arrives in {folder}": "Gdy w {folder} pojawi się plik",
+  "When a file named {names} arrives in {folder}": "Gdy w {folder} pojawi się plik o nazwie {names}",
   "Opening {host}": "Otwieram {host}",
   "Opening the browser": "Otwieram przeglądarkę",
   "Opening a page": "Otwieram stronę",

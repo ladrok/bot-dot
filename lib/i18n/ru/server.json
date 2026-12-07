@@ -179,6 +179,8 @@
   "{days} at {time}": "{days} в {time}",
   "When called": "По вызову",
   "{when}, and when called": "{when}, а также по вызову",
+  "When a file arrives in {folder}": "Когда в {folder} появляется файл",
+  "When a file named {names} arrives in {folder}": "Когда в {folder} появляется файл с именем {names}",
   "in a run you did not start": "в запуске, который начали не вы",
   "from its memory review": "из обзора его памяти",
   "Change the shared memory": "Изменить общую память",

@@ -267,6 +267,7 @@
   "Sent to {name}": "Wysłano do: {name}",
   "Installing": "Instalowanie",
   "called": "wywołane",
+  "a file arrived": "pojawił się plik",
   "{n} files": {
     "one": "{n} plik",
     "few": "{n} pliki",

@@ -242,6 +242,8 @@
   "{days} at {time}": "{days} um {time}",
   "When called": "Bei Aufruf",
   "{when}, and when called": "{when} und bei Aufruf",
+  "When a file arrives in {folder}": "Wenn eine Datei in {folder} ankommt",
+  "When a file named {names} arrives in {folder}": "Wenn eine Datei namens {names} in {folder} ankommt",
   "in a run you did not start": "in einem Durchlauf, den du nicht gestartet hast",
   "from its memory review": "aus der Durchsicht seines Gedächtnisses",
   "Change the shared memory": "Gemeinsames Gedächtnis ändern",

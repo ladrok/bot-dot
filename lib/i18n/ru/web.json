@@ -237,6 +237,7 @@
   "Read notes from": "Прочитал заметки от",
   "Message from {name}": "Сообщение от {name}",
   ", called": ", по вызову",
+  ", a file arrived": ", появился файл",
   "its script found something": "его скрипт что-то нашёл",
   "Scheduled run · {time}": "Запуск по расписанию · {time}",
   "Ran its main assignment": "Выполнил основную задачу",

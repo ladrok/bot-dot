@@ -179,6 +179,8 @@
   "{days} at {time}": "{days} {time}",
   "When called": "被调用时",
   "{when}, and when called": "{when}，以及被调用时",
+  "When a file arrives in {folder}": "当文件到达 {folder} 时",
+  "When a file named {names} arrives in {folder}": "当名为 {names} 的文件到达 {folder} 时",
   "in a run you did not start": "在一次不是你发起的运行中",
   "from its memory review": "来自它的记忆整理",
   "Change the shared memory": "修改共享记忆",

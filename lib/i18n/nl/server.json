@@ -179,6 +179,8 @@
   "{days} at {time}": "{days} om {time}",
   "When called": "Bij aanroep",
   "{when}, and when called": "{when}, en bij aanroep",
+  "When a file arrives in {folder}": "Wanneer er een bestand in {folder} aankomt",
+  "When a file named {names} arrives in {folder}": "Wanneer er een bestand met de naam {names} in {folder} aankomt",
   "in a run you did not start": "in een uitvoering die jij niet startte",
   "from its memory review": "uit zijn geheugenreview",
   "Change the shared memory": "Het gedeelde geheugen wijzigen",

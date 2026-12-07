@@ -248,6 +248,8 @@ class BotDotApp : Application(), SingletonImageLoader.Factory {
                 feed.connect(a)
             }
         }
+        // Signed out (here or in another app): nothing the chats kept is drawn for whoever signs in next (#2067).
+        scope.launch { session.signInNeeded.collect { if (it != null) store.chatPages.clear() } }
         // The widget shows nothing of another botdot's account, nor of one that is signed out or paused here.
         scope.launch { combine(settings.server, session.signInNeeded, session.paused) { server, needed, paused -> server to (needed != null || paused != null) }.collect { (server, blocked) -> widget.account(server, blocked) } }
         // While the app is in front it follows what it holds and the feed for the widget, and reads the Chief's line once (the feed's service does the same while it runs).

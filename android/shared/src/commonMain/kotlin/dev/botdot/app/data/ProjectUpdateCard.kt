@@ -104,6 +104,22 @@ data class ProjectUpdateCard(
             }
         }
 
+        /**
+         * Whether a Needs you row that is a question of a bot or a group in a run (`runId`, no card, no Chief chat) still waits:
+         * that group, or that bot, still asks it (`asks`, kept by the feed's `asks` and `group_asks`). An answer, a message to
+         * the bot or the group, or its answers put away end it (#2068). True for any other row, and while the app has not read
+         * its bots (or groups): the row stays as recorded. As the web page has it (public/project-update.js).
+         */
+        fun stillAsks(x: Row, bots: List<Bot>?, groups: List<Group>?): Boolean {
+            val run = x.runId ?: return true
+            if (x.cardId != null || x.chatId != null) return true
+            return when {
+                x.groupId != null -> groups?.let { gs -> gs.firstOrNull { it.id == x.groupId }?.asks?.runId == run } ?: true
+                x.botId != null -> bots?.let { bs -> bs.firstOrNull { it.id == x.botId }?.asks?.runs?.contains(run) == true } ?: true
+                else -> true
+            }
+        }
+
         /** The block kit's level, `ok` for what it does not know. */
         fun level(l: String?): String = l?.takeIf { it in LEVELS } ?: "ok"
 

@@ -71,6 +71,7 @@ const initChatGrip = () => { if ($('#proj-chat-grip')) initGrip($('#proj-chat-gr
 
 function renderContacts() {
   tellTab();
+  if (typeof ProjectUpdate === 'object') ProjectUpdate.sync(document); // a project update's question rows follow the bots' and groups' questions
   groupKeysWaiting = teamKeysFrom(typeof needsItems === 'function' ? needsItems() : []);
   drawKeypadSections(keypadPages()); // a phone's home
   if (typeof drawRoomsKeys === 'function') drawRoomsKeys(); // shared rooms, on it (rooms.js)

@@ -191,7 +191,7 @@ test('web: before the page has read its cards the row stays as recorded, and a r
 test('web: sync follows the card as the list changes, in both directions', () => {
   const f = follow([ask('ask9')]);
   const { row, button, line, cls } = rowEl('ask9');
-  const root = { querySelectorAll: (sel) => (sel === '[data-pu] [data-pu-need]' ? [row] : []) };
+  const root = { querySelectorAll: (sel) => (sel.split(', ').includes('[data-pu] [data-pu-need]') ? [row] : []) };
   f.pu.sync(root);
   assert.deepEqual([cls.has('gone'), button.hidden, line.hidden], [false, false, true]);
   f.live.items = [];
@@ -305,4 +305,38 @@ test('web: replyHere scrolls the chat on screen to its end and focuses its box',
   vm.runInContext(`${cut('const viewThread', '// The panel\'s head')}\nthis.replyHere = replyHere;`, ctx);
   ctx.replyHere();
   assert.deepEqual([thread.scrollTop, area.focused], [900, true]);
+});
+
+// A question of a bot or a group in a run (`runId`, no card): the row follows whether that bot or group still asks it.
+const asking = (bots, groups) => page({ state: { bots, groups }, document: { querySelectorAll: () => [] } });
+const questions = { ...busy, needs: [{ botId: 'mk', runId: 'r7', name: 'Launch Marketer', text: 'May I remove this job?' }, { groupId: 'g1', botId: 'infra', runId: 'r8', name: 'Infra Admin', text: 'Update on Tuesday?' }] };
+
+test('web: a question row stays while its bot or group still asks it, and fades once it does not', () => {
+  const still = asking([{ id: 'mk', asks: { text: 'May I', runId: 'r7' } }], [{ id: 'g1', asks: { botId: 'infra', runId: 'r8' } }]).html(questions);
+  assert.match(still, /<div class="kit-callout warn" data-pu-ask="r7" data-pu-ask-bot="mk"><b class="pu-name">Launch Marketer asks<\/b><p class="pu-call">May I remove this job\?<\/p><button type="button" class="btn primary" data-pu-bot="mk">Open chat<\/button><span class="pu-gone" hidden>This no longer waits for you\.<\/span><\/div>/);
+  assert.match(still, /<div class="kit-callout warn" data-pu-ask="r8" data-pu-ask-group="g1">/);
+  const answered = asking([{ id: 'mk' }], [{ id: 'g1', asks: null }]).html(questions);
+  assert.match(answered, /<div class="kit-callout warn gone" data-pu-ask="r7" data-pu-ask-bot="mk">[\s\S]*?data-pu-bot="mk" hidden>Open chat<\/button><span class="pu-gone">This no longer waits for you\.<\/span>/, 'answered: faded, no button, the line says it');
+  assert.match(answered, /<div class="kit-callout warn gone" data-pu-ask="r8" data-pu-ask-group="g1">/);
+  assert.match(answered, /<span class="kit-pill warn">1 needs you<\/span>/, 'the pills stay as recorded');
+  assert.match(asking([{ id: 'mk', asks: { text: 'Other', runId: 'r99' } }], []).html(questions), /warn gone" data-pu-ask="r7"/, 'a newer question of the same bot is not this one');
+  assert.doesNotMatch(asking([{ id: 'mk', asks: { text: 'Two', runId: 'r99', open: [{ runId: 'r99' }, { runId: 'r7' }] } }], []).html(questions), /warn gone" data-pu-ask="r7"/, 'one of its open questions: it still waits');
+  assert.doesNotMatch(asking(undefined, undefined).html(questions), /warn gone/, 'the bots and groups are not read yet: the rows stay as recorded');
+  assert.match(asking([], undefined).html(questions), /warn gone" data-pu-ask="r7"[\s\S]*kit-callout warn" data-pu-ask="r8"/, 'bots read, groups not: only the bot row is known');
+  assert.match(asking([], []).html({ ...busy, needs: [{ chatId: 'c1', name: 'Chief', text: 'Which one?' }] }), /<div class="kit-callout warn"><b class="pu-name">Chief asks/, "a question of the Chief's is drawn as recorded");
+});
+
+test('web: sync follows a question as the bots change, and the list redraws it', () => {
+  const st = { bots: [{ id: 'mk', asks: { runId: 'r7' } }] };
+  const pu = page({ state: st, document: { querySelectorAll: () => [] } });
+  const { row, button, line, cls } = rowEl('x');
+  row.dataset = { puAsk: 'r7', puAskBot: 'mk' };
+  row.querySelector = (q) => (q === 'button' ? button : q === '.pu-gone' ? line : null);
+  const root = { querySelectorAll: (sel) => (sel.split(', ').includes('[data-pu] [data-pu-ask]') ? [row] : []) };
+  pu.sync(root);
+  assert.deepEqual([cls.has('gone'), button.hidden, line.hidden], [false, false, true]);
+  delete st.bots[0].asks;
+  pu.sync(root);
+  assert.deepEqual([cls.has('gone'), button.hidden, line.hidden], [true, true, false], 'answered: faded, no button, the line');
+  assert.match(read('list.js'), /function renderContacts\(\) \{\s*\n\s*tellTab\(\);\s*\n\s*if \(typeof ProjectUpdate === 'object'\) ProjectUpdate\.sync\(document\)/, "the feed's asks and group_asks redraw the list: the rows follow");
 });

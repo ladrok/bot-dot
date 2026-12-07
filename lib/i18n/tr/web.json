@@ -1103,6 +1103,7 @@
   "What the AI does with the output": "Yapay zekânın çıktıyla yapacağı",
   "Decline and remove": "Reddet ve kaldır",
   "This no longer waits for your OK.": "Bu artık onayını beklemiyor.",
+  "This no longer waits for you.": "Bu artık seni beklemiyor.",
   "It changed meanwhile: look at it again.": "Bu arada değişti: bir daha bak.",
   "Declined": "Reddedildi",
   "Approved. {name}: {when}.": "Onaylandı. {name}: {when}.",

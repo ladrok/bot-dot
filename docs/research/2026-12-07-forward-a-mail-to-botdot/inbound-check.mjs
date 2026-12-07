@@ -19,12 +19,18 @@
 //
 // Rules (each is a case of --selftest):
 //  1. Only the FIRST Authentication-Results field counts, and only when its authserv-id is the one named. A receiver
-//     prepends its own field; a sender can add fields of its own below it, which must never be searched (RFC 8601 §5, and
-//     Cloudflare's page on its Authentication-Results says the same). A second field that claims the same authserv-id is
-//     ambiguous and refused. A field that cannot be parsed, or has an unclosed quote or comment, is refused.
+//     prepends its own field and a sender can add fields of its own below it, which must never be searched (RFC 8601 §4.1:
+//     the field is prepended, and a reader uses only the ones whose authserv-id it trusts; §5: a receiver removes a field
+//     that claims its own authserv-id but did not come from it; Cloudflare's page says to read the first field only).
+//     Every LATER field is checked too, and the mail is refused when one of them (a) has a leading token (comments
+//     skipped, quotes removed) equal to the authserv-id, or (b) cannot be parsed at all (an unclosed quote or comment,
+//     a result that is not method=result, ...): a field we cannot read may be a forgery we cannot rule out, whatever it
+//     claims. A later field that parses and names another authserv-id is ignored. A first field that cannot be parsed is
+//     refused too.
 //  2. The field is read the RFC 8601 way, not split on ";": quoted strings (which a sender can fill, for instance a quoted
 //     local part in smtp.mailfrom) and (comments) are skipped first, then it is cut at the top-level ";" into the
-//     authserv-id and the method results, and only the method of each result (dmarc, spf, ...) is looked at.
+//     authserv-id and the method results. Of each result only the method and its result (dmarc, spf, ...) are looked at, and
+//     for the dmarc result its header.from property.
 //  3. Exactly one dmarc result, and it is dmarc=pass with exactly one header.from. spf=pass or dkim=pass alone is not
 //     alignment (RFC 7489 §4.2: a pass on an aligned identifier). A message that failed DMARC under p=none is still
 //     delivered by receivers (RFC 7489 §6.3 "none"), and gmail.com and outlook.com publish p=none, so "the receiver let it
@@ -115,6 +121,24 @@ export function parseAuthResults(value) {
   return { id: head[1], results };
 }
 
+// True when the first token of an Authentication-Results value is the receiver's authserv-id. Leading spaces and (comments,
+// nested, with \x pairs) are skipped; a quoted token is unquoted. It reads only the front of the value, so it answers for a
+// field that does not parse too, for instance one with an unclosed quote further on. An unclosed comment before the token
+// is not a claim (the field is refused anyway, as it cannot be parsed).
+export function claims(value, authserv) {
+  const s = String(value);
+  let i = 0;
+  for (;;) {
+    while (i < s.length && /\s/.test(s[i])) i++;
+    if (s[i] !== '(') break;
+    for (let depth = 0; i < s.length; i++) {
+      if (s[i] === '\\') i++; else if (s[i] === '(') depth++; else if (s[i] === ')' && !--depth) { i++; break; }
+    }
+  }
+  const lead = /^(?:"(?:[^"\\]|\\.)*"|[^\s";(]+)/.exec(s.slice(i));
+  return Boolean(lead) && same(unquote(lead[0]), authserv);
+}
+
 // The one address a From value holds, or '' when it holds none or more than one. Quoted strings and comments are removed
 // first, so "a <x@y>" (display name) and (<x@y>) (comment) are never read as the address. "Name <c@d>" and "c@d" only.
 export function addressOf(value) {
@@ -141,8 +165,8 @@ export function decide(raw, { owners, authserv, perMailboxDomains }) {
   if (!first) return { ok: false, reason: 'first Authentication-Results is not well formed: results unavailable' };
   if (!same(first.id, authserv)) return { ok: false, reason: 'first Authentication-Results is not the receiver\'s: results unavailable' };
   for (const later of results.slice(1)) {
-    const other = parseAuthResults(later.value);
-    if (other && same(other.id, authserv)) return { ok: false, reason: 'a second Authentication-Results claims the receiver\'s authserv-id: ambiguous' };
+    if (claims(later.value, authserv)) return { ok: false, reason: 'a later Authentication-Results claims the receiver\'s authserv-id: ambiguous' };
+    if (!parseAuthResults(later.value)) return { ok: false, reason: 'a later Authentication-Results cannot be parsed: it may be a forgery' };
   }
   const dmarcs = first.results.filter((r) => r.method === 'dmarc');
   if (dmarcs.length !== 1) return { ok: false, reason: dmarcs.length ? 'more than one dmarc result: ambiguous' : 'dmarc is missing' };
@@ -202,6 +226,11 @@ function selftest() {
     ['forged extra field with another authserv-id below the real pass is ignored', mail(pass, 'Me <me@example.com>', `${AR} evil.test; dmarc=fail header.from=example.com\r\n`), true],
     ['forged extra field with another authserv-id ABOVE the real pass', `${AR} evil.test; dmarc=pass header.from=example.com\r\n${mail(pass)}`, false],
     ['forged extra field with the receiver\'s own authserv-id below the real pass', mail(pass, 'Me <me@example.com>', `${AR} mx.example.net; dmarc=pass header.from=example.com\r\n`), false],
+    ['a later field with the receiver\'s authserv-id and an unclosed quote, below the real pass', mail(pass, 'Me <me@example.com>', `${AR} mx.example.net; dmarc=fail header.from="x\r\n`), false],
+    ['a later field of another authserv-id that cannot be parsed (unclosed quote), below the real pass', mail(pass, 'Me <me@example.com>', `${AR} evil.test; dmarc=fail header.from="x\r\n`), false],
+    ['a later field of another authserv-id with a result that is not method=result', mail(pass, 'Me <me@example.com>', `${AR} evil.test; dmarc fail header.from=example.com\r\n`), false],
+    ['a later field whose leading token is the receiver\'s authserv-id after a comment, in upper case', mail(pass, 'Me <me@example.com>', `${AR} (note) MX.EXAMPLE.NET; dmarc=pass header.from=example.com\r\n`), false],
+    ['a later field whose leading token is the receiver\'s authserv-id, quoted', mail(pass, 'Me <me@example.com>', `${AR} "mx.example.net"; dmarc=pass header.from=example.com\r\n`), false],
     ['authserv-id only starts with the receiver\'s', mail(`${AR} mx.example.net.evil.test; dmarc=pass header.from=example.com`), false],
     ['quoted authserv-id', mail(`${AR} "mx.example.net"; dmarc=pass header.from=example.com`), false],
     // Valid forms the RFC allows must still pass.

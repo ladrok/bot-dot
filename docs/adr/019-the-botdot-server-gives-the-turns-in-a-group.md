@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Owning task:** GRP-002
+- **Amended by:** [ADR 324](324-who-is-at-work-on-a-group-message-who-waits-and-who-is-next-is-read-through-one-module.md) ("The count is not kept: it is read" holds for the whole line: who is at work, who waits and who is next is read through `lib/group-line.js`)
 
 ## Context
 

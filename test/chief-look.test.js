@@ -4,7 +4,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { startServer, makeBot, feed, waitFor, sleep, serverDay } = require('./helpers');
+const { plainStatus: plain, startServer, makeBot, feed, waitFor, sleep, serverDay } = require('./helpers');
 const look = require('../lib/look');
 
 const ENV = { BOT_DOT_LOOK_ON_DEMAND: '1' };
@@ -25,7 +25,7 @@ const chatOf = async (id) => (await srv.api(`/chief/chats/${id}`)).data;
 const replyDone = (id) => waitFor(async () => { const c = await chatOf(id); return !c.busy && !c.messages.at(-1).pending ? c : null; }, { what: 'the Chief to reply' });
 const say = async (id, text) => { await srv.api(`/chief/chats/${id}/messages`, { method: 'POST', body: { text } }); return replyDone(id); };
 const chatFiles = () => Object.fromEntries(fs.readdirSync(path.join(srv.data, 'chief')).sort().map((n) => [n, fs.readFileSync(path.join(srv.data, 'chief', n), 'utf8')]));
-const writingFirst = async () => (await srv.api('/settings/writing-first')).data.writingFirst;
+const writingFirst = async () => plain((await srv.api('/settings/writing-first')).data.writingFirst);
 const record = () => JSON.parse(fs.readFileSync(path.join(srv.data, 'looks.json'), 'utf8')).raised;
 const flagged = (args, flag) => { const i = args.indexOf(flag) + 1; let j = i; while (j < args.length && !args[j].startsWith('--')) j++; return args.slice(i, j); };
 
@@ -175,8 +175,8 @@ test('no look while the Chief is answering the owner', async () => {
 
 test('the Chief turns writing first down, off and on again for the owner; the setting and the count survive a restart', async () => {
   const set = (perDay) => srv.asChief('/settings/writing-first', { method: 'PUT', body: { perDay } });
-  assert.deepEqual((await srv.asChief('/settings/writing-first')).data, { writingFirst: { perDay: 8, sentToday: 2, times: [], care: true, careQuiet: [] } });
-  assert.deepEqual((await set(2)).data, { writingFirst: { perDay: 2, sentToday: 2, times: [], care: true, careQuiet: [] } });
+  assert.deepEqual(plain((await srv.asChief('/settings/writing-first')).data.writingFirst), { perDay: 8, sentToday: 2, times: [], care: true, careQuiet: [] });
+  assert.deepEqual(plain((await set(2)).data.writingFirst), { perDay: 2, sentToday: 2, times: [], care: true, careQuiet: [] });
   const looks = lookRuns().length;
   assert.deepEqual(await lookNow(), { looked: false, reason: 'limit' });
   assert.deepEqual((await set(0)).data.writingFirst.perDay, 0);
@@ -190,7 +190,7 @@ test('the Chief turns writing first down, off and on again for the owner; the se
 
   // When (#416): the owner's own times, checked, in the order of their day; only what is passed changes.
   const at = (times) => srv.asChief('/settings/writing-first', { method: 'PUT', body: { times } });
-  assert.deepEqual((await at(['16:00', '09:00'])).data, { writingFirst: { perDay: 0, sentToday: 2, times: ['09:00', '16:00'], care: true, careQuiet: [] } });
+  assert.deepEqual(plain((await at(['16:00', '09:00'])).data.writingFirst), { perDay: 0, sentToday: 2, times: ['09:00', '16:00'], care: true, careQuiet: [] });
   for (const bad of [['9am'], '09:00', ['08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00']]) assert.equal((await at(bad)).status, 400, JSON.stringify(bad));
   await srv.api('/settings/quiet-hours', { method: 'PUT', body: { start: 22, end: 7 } });
   const quiet = await at(['23:00']);

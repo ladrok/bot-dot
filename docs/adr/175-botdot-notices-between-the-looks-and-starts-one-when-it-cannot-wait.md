@@ -7,6 +7,7 @@
 - **Also changed by:** [ADR 293](293-botdots-reads-of-connected-apps-come-from-one-list-and-outlooks-mail-and-calendar-join-it.md) (the reads of P7 are one list, and Outlook's mail and calendar are read too)
 - **Also changed by:** [ADR 294](294-after-a-meeting-ends-a-look-may-offer-what-follows-it.md) (a new kind, `ended`, from a meeting that ended a moment ago: it starts no look, and a plain look may follow it up)
 - **Also changed by:** [ADR 295](295-a-meeting-with-other-people-starts-a-prep-who-the-last-mail-and-what-is-open.md) (the look a meeting within the hour starts is a `prep` when another person is in it)
+- **Also changed by:** [ADR 296](296-the-looks-come-at-the-hours-the-owner-answers-in.md) (without times the owner named, after 14 days of record the looks between the brief and the close are placed in the hours the owner is there, not spread evenly)
 - **Keeps:** [ADR 006](006-a-look-is-its-own-read-only-chief-session.md) (a look only reads and ends with one message or NOTHING), [ADR 082](082-the-admin-chooses-haiku-or-jev-to-pick-who-answers-in-a-group.md) (Jev is the admin's choice, its key held in memory alone)
 
 ## Context

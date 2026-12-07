@@ -732,5 +732,22 @@
   "botdot stopped while it was answering this, so it is not known whether it went through. Look in your calendar before you answer it again.": "botdot stopte terwijl dit antwoord werd verstuurd, dus het is niet bekend of het is aangekomen. Kijk in je agenda voordat je opnieuw antwoordt.",
   "Accept": "Accepteren",
   "Not now": "Niet nu",
-  "Answer from {who}": "Antwoord van {who}"
+  "Answer from {who}": "Antwoord van {who}",
+  "Due {day}": "Voor {day}",
+  "Remind me on {day}": "Herinner me op {day}",
+  "To-do in {project}": "To-do in {project}",
+  "A reminder in this chat": "Een herinnering in deze chat",
+  "From {name}: {subject}": "Van {name}: {subject}",
+  "(no subject)": "(geen onderwerp)",
+  "Reminder set": "Herinnering ingesteld",
+  "Maybe added": "Misschien toegevoegd",
+  "Reminder": "Herinnering",
+  "That project is not running any more, so nothing was added.": "Dat project loopt niet meer, dus er is niets toegevoegd.",
+  "That day has passed, so nothing was added.": "Die dag is al voorbij, dus er is niets toegevoegd.",
+  "botdot couldn't add it.": "botdot kon het niet toevoegen.",
+  "It is being added now.": "Hij wordt nu toegevoegd.",
+  "It may have been added already: look at the project or your reminders first. If it is not there, ask the Chief for it again.": "Hij is misschien al toegevoegd: kijk eerst in het project of bij je herinneringen. Staat hij er niet, vraag het de Chef dan opnieuw.",
+  "It was added already.": "Hij is al toegevoegd.",
+  "Answer \"add\" or \"no\".": "Antwoord met \"add\" of \"no\".",
+  "botdot stopped while it was adding this, so it is not known whether it was added. Look at the project or your reminders before you add it again.": "botdot stopte tijdens het toevoegen, dus het is niet bekend of het is toegevoegd. Kijk in het project of bij je herinneringen voordat je het opnieuw toevoegt."
 }

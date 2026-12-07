@@ -58,4 +58,17 @@ class PreparedCardTest {
         assertNull("a mail has no card data: the draft card draws it", MailCard.dataCard(mail, features))
         assertEquals("p1", MailCard.prepared(mail, features)!!.id)
     }
+
+    /** The to-do or reminder from a mail (ADR 317) is drawn from the same data: a kind the app has no code for, with a field it does not know (`via`). */
+    @Test fun aToDoCardIsDrawnFromTheSameData() {
+        val m = messages("""{"role":"chief","text":"Anna wants the contract.","unasked":true,"prepared":{"id":"p5","kind":"todo","state":"ready","via":"todo",
+            "lines":["Send the signed contract","Due Fri, Dec 11","To-do in Fernhill","From Anna Kowalska: Contract for Friday","https://mail.google.com/mail/u/0/#all/m100"],
+            "card":{"title":"To-do","status":"Not added","buttons":[{"answer":"add","label":"Add","primary":true},{"answer":"no","label":"Not now"}]}}}""").single()
+        val p = MailCard.dataCard(m, features)!!
+        assertEquals("To-do", p.card!!.title)
+        assertEquals(5, p.lines.size)
+        assertEquals(listOf("add", "no"), p.card!!.buttons.map { it.answer })
+        assertEquals(listOf(true, false), p.card!!.buttons.map { it.primary })
+        assertNull("a to-do is not the mail's card", MailCard.prepared(m, features))
+    }
 }

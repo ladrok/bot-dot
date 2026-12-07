@@ -726,5 +726,22 @@
   "botdot stopped while it was answering this, so it is not known whether it went through. Look in your calendar before you answer it again.": "botdot berhenti saat mengirim jawaban ini, jadi tidak diketahui apakah sudah sampai. Cek kalendermu sebelum menjawab lagi.",
   "Accept": "Terima",
   "Not now": "Nanti saja",
-  "Answer from {who}": "Balasan dari {who}"
+  "Answer from {who}": "Balasan dari {who}",
+  "Due {day}": "Tenggat {day}",
+  "Remind me on {day}": "Ingatkan saya pada {day}",
+  "To-do in {project}": "To-do di {project}",
+  "A reminder in this chat": "Sebuah pengingat di chat ini",
+  "From {name}: {subject}": "Dari {name}: {subject}",
+  "(no subject)": "(tanpa subjek)",
+  "Reminder set": "Pengingat dipasang",
+  "Maybe added": "Mungkin sudah ditambahkan",
+  "Reminder": "Pengingat",
+  "That project is not running any more, so nothing was added.": "Proyek itu sudah tidak berjalan, jadi tidak ada yang ditambahkan.",
+  "That day has passed, so nothing was added.": "Hari itu sudah lewat, jadi tidak ada yang ditambahkan.",
+  "botdot couldn't add it.": "botdot tidak bisa menambahkannya.",
+  "It is being added now.": "Sedang ditambahkan.",
+  "It may have been added already: look at the project or your reminders first. If it is not there, ask the Chief for it again.": "Mungkin sudah ditambahkan: cek dulu di proyek atau pengingat kamu. Kalau tidak ada, minta lagi ke Kepala Staf.",
+  "It was added already.": "Sudah ditambahkan.",
+  "Answer \"add\" or \"no\".": "Jawab \"add\" atau \"no\".",
+  "botdot stopped while it was adding this, so it is not known whether it was added. Look at the project or your reminders before you add it again.": "botdot berhenti saat menambahkan ini, jadi tidak diketahui apakah sudah ditambahkan. Cek di proyek atau pengingat kamu sebelum menambahkannya lagi."
 }

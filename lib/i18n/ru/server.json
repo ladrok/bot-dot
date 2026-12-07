@@ -738,5 +738,22 @@
   "botdot stopped while it was answering this, so it is not known whether it went through. Look in your calendar before you answer it again.": "botdot остановился, пока отправлял этот ответ, поэтому неизвестно, дошёл ли он. Загляните в календарь, прежде чем отвечать ещё раз.",
   "Accept": "Принять",
   "Not now": "Не сейчас",
-  "Answer from {who}": "Ответ от {who}"
+  "Answer from {who}": "Ответ от {who}",
+  "Due {day}": "Срок: {day}",
+  "Remind me on {day}": "Напомнить {day}",
+  "To-do in {project}": "Задача в проекте «{project}»",
+  "A reminder in this chat": "Напоминание в этом чате",
+  "From {name}: {subject}": "От {name}: {subject}",
+  "(no subject)": "(без темы)",
+  "Reminder set": "Напоминание создано",
+  "Maybe added": "Возможно, добавлено",
+  "Reminder": "Напоминание",
+  "That project is not running any more, so nothing was added.": "Этот проект больше не идёт, поэтому ничего не добавлено.",
+  "That day has passed, so nothing was added.": "Этот день уже прошёл, поэтому ничего не добавлено.",
+  "botdot couldn't add it.": "botdot не смог это добавить.",
+  "It is being added now.": "Добавляется сейчас.",
+  "It may have been added already: look at the project or your reminders first. If it is not there, ask the Chief for it again.": "Возможно, уже добавлено: сначала загляните в проект или в свои напоминания. Если там нет, попросите Шефа ещё раз.",
+  "It was added already.": "Уже добавлено.",
+  "Answer \"add\" or \"no\".": "Ответьте «add» или «no».",
+  "botdot stopped while it was adding this, so it is not known whether it was added. Look at the project or your reminders before you add it again.": "botdot остановился во время добавления, поэтому неизвестно, добавлено ли это. Загляните в проект или в свои напоминания, прежде чем добавлять снова."
 }

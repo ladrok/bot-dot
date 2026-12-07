@@ -772,5 +772,22 @@
   "botdot stopped while it was answering this, so it is not known whether it went through. Look in your calendar before you answer it again.": "botdot bu yanıtı gönderirken durdu, bu yüzden gidip gitmediği bilinmiyor. Tekrar yanıtlamadan önce takvimine bak.",
   "Accept": "Kabul et",
   "Not now": "Şimdi değil",
-  "Answer from {who}": "{who} kişisinden yanıt"
+  "Answer from {who}": "{who} kişisinden yanıt",
+  "Due {day}": "Son tarih {day}",
+  "Remind me on {day}": "Bana {day} günü hatırlat",
+  "To-do in {project}": "{project} projesinde yapılacak",
+  "A reminder in this chat": "Bu sohbette bir hatırlatıcı",
+  "From {name}: {subject}": "{name}: {subject}",
+  "(no subject)": "(konu yok)",
+  "Reminder set": "Hatırlatıcı kuruldu",
+  "Maybe added": "Belki eklendi",
+  "Reminder": "Hatırlatıcı",
+  "That project is not running any more, so nothing was added.": "Bu proje artık yürümüyor, bu yüzden hiçbir şey eklenmedi.",
+  "That day has passed, so nothing was added.": "O gün geçti, bu yüzden hiçbir şey eklenmedi.",
+  "botdot couldn't add it.": "botdot bunu ekleyemedi.",
+  "It is being added now.": "Şu anda ekleniyor.",
+  "It may have been added already: look at the project or your reminders first. If it is not there, ask the Chief for it again.": "Zaten eklenmiş olabilir: önce projeye ya da hatırlatıcılarına bak. Orada yoksa Şef'ten tekrar iste.",
+  "It was added already.": "Zaten eklendi.",
+  "Answer \"add\" or \"no\".": "“add” ya da “no” ile yanıtla.",
+  "botdot stopped while it was adding this, so it is not known whether it was added. Look at the project or your reminders before you add it again.": "botdot bunu eklerken durdu, bu yüzden eklenip eklenmediği bilinmiyor. Tekrar eklemeden önce projeye ya da hatırlatıcılarına bak."
 }

@@ -726,5 +726,22 @@
   "botdot stopped while it was answering this, so it is not known whether it went through. Look in your calendar before you answer it again.": "この返答の送信中にbotdotが停止したため、届いたかどうかは分かりません。もう一度返答する前にカレンダーを確認してください。",
   "Accept": "承諾",
   "Not now": "今はしない",
-  "Answer from {who}": "{who}からの返信"
+  "Answer from {who}": "{who}からの返信",
+  "Due {day}": "期限 {day}",
+  "Remind me on {day}": "{day}にリマインド",
+  "To-do in {project}": "{project}のやること",
+  "A reminder in this chat": "このチャットのリマインダー",
+  "From {name}: {subject}": "{name}より: {subject}",
+  "(no subject)": "(件名なし)",
+  "Reminder set": "リマインダーを設定しました",
+  "Maybe added": "追加された可能性があります",
+  "Reminder": "リマインダー",
+  "That project is not running any more, so nothing was added.": "そのプロジェクトはもう実行中ではないため、何も追加されませんでした。",
+  "That day has passed, so nothing was added.": "その日はすでに過ぎているため、何も追加されませんでした。",
+  "botdot couldn't add it.": "botdotは追加できませんでした。",
+  "It is being added now.": "いま追加しています。",
+  "It may have been added already: look at the project or your reminders first. If it is not there, ask the Chief for it again.": "すでに追加されている可能性があります。まずプロジェクトかリマインダーを確認してください。なければ、もう一度チーフに頼んでください。",
+  "It was added already.": "すでに追加されています。",
+  "Answer \"add\" or \"no\".": "「add」または「no」で答えてください。",
+  "botdot stopped while it was adding this, so it is not known whether it was added. Look at the project or your reminders before you add it again.": "追加の途中でbotdotが停止したため、追加されたかどうかは分かりません。もう一度追加する前に、プロジェクトかリマインダーを確認してください。"
 }

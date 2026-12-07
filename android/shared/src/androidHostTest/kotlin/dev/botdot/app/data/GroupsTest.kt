@@ -406,12 +406,14 @@ class GroupsTest {
             assertEquals("POST" to "/api/group-chats/g1/go-on", asked().let { it.first to it.second })
             server.enqueue(json("""{"error":"The group is not stopped."}""", 409))
             assertEquals("The group is not stopped.", runCatching { api.goOn("g1") }.exceptionOrNull()?.message)
+            asked()
 
             server.enqueue(json("""{"ok":true,"dropped":1,"messages":[]}""", 200))
             api.stopHere("g1")
             assertEquals("POST" to "/api/group-chats/g1/stop-here", asked().let { it.first to it.second })
             server.enqueue(json("""{"error":"The group is not stopped."}""", 409))
             assertEquals("The group is not stopped.", runCatching { api.stopHere("g1") }.exceptionOrNull()?.message)
+            asked()
         } finally {
             server.close()
         }

@@ -12,6 +12,7 @@ import dev.botdot.app.data.stopNote
 import dev.botdot.app.data.SentMessage
 import dev.botdot.app.data.Outbox
 import dev.botdot.app.data.canSteerGroup
+import dev.botdot.app.data.canStopHere
 import dev.botdot.app.markdown.draftSource
 import dev.botdot.app.data.CHIEF_COLOR
 import androidx.compose.foundation.background
@@ -363,6 +364,14 @@ class GroupChatModel(private val app: BotDotApp, val groupId: String) : ViewMode
         }
     }
 
+    /** "Stop here" (`group-stop-here`, #2022): the stopped line is ended without "Go on"; one no longer stopped says so in the server's words. */
+    fun stopHere() {
+        viewModelScope.launch {
+            runCatching { (app.api.value ?: throw ApiException(NOT_CONNECTED)).stopHere(groupId) }.onSuccess { limit = null; publish() }.onError { _notes.tryEmit(it.message ?: tr("That didn't work")) }
+            load()
+        }
+    }
+
     companion object {
         const val PAGE = 50
         const val REACH = 200 // the most one request reads: for a "New" line further back
@@ -540,7 +549,7 @@ fun GroupChatScreen(app: BotDotApp, groupId: String, onSettings: () -> Unit, onN
                         Column {
                             // The replies being written, under the member's name, each in the bubble its reply will have.
                             vm.drafts.forEach { (w, text) -> androidx.compose.runtime.key(w.runId) { GroupDraft(text, bots.firstOrNull { it.id == w.botId }, memberName(bots, w.botId), memberColor(bots, w.botId)) } }
-                            vm.limit?.let { StoppedLine(it.words(it.names(bots))) { vm.goOn() } }
+                            vm.limit?.let { StoppedLine(it.words(it.names(bots)), onGoOn = { vm.goOn() }, onStopHere = if (canStopHere(features)) ({ vm.stopHere() }) else null) }
                             // The owner's message on its way: above one line "Working…" while no member works, which the
                             // members' own lines replace; under what waits already while some do.
                             val sent = vm.sent
@@ -673,13 +682,17 @@ private fun GroupDraft(text: String, bot: Bot?, name: String, color: String?) {
     }
 }
 
-/** The line that the group stopped at the limit of replies, in the owner's language and saying who is next, with "Go on". */
+/**
+ * The line that the group stopped at the limit of replies, in the owner's language and saying who is next, with "Go on"
+ * and, quieter beside it, "Stop here", which ends the stopped line instead (#2022).
+ */
 @Composable
-private fun StoppedLine(text: String, onGoOn: () -> Unit) {
+private fun StoppedLine(text: String, onGoOn: () -> Unit, onStopHere: (() -> Unit)?) {
     val p = LocalPaper.current
     Row(Modifier.fillMaxWidth().padding(vertical = Space.s8), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s12)) {
         Text(text, color = p.muted, fontSize = Type.s14, lineHeight = Type.line20, modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite })
         SecondaryButton(onClick = onGoOn) { Text(tr("Go on"), color = p.text) }
+        if (onStopHere != null) androidx.compose.material3.TextButton(onClick = onStopHere) { Text(tr("Stop here"), color = p.muted) }
     }
 }
 

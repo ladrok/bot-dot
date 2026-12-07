@@ -1934,5 +1934,6 @@
   "{names} moved down": "{names} 已下移",
   "{label}: {value}": "{label}：{value}",
   "From {first} to {last}, low {lo}, high {hi}": "从 {first} 到 {last}，最低 {lo}，最高 {hi}",
-  "Refresh {name}": "刷新 {name}"
+  "Refresh {name}": "刷新 {name}",
+  "Stop here": "在此停止"
 }

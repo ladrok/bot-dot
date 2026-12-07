@@ -2036,5 +2036,6 @@
   "{names} moved down": "Przesunięto w dół: {names}",
   "{label}: {value}": "{label}: {value}",
   "From {first} to {last}, low {lo}, high {hi}": "Od {first} do {last}, najniżej {lo}, najwyżej {hi}",
-  "Refresh {name}": "Odśwież {name}"
+  "Refresh {name}": "Odśwież {name}",
+  "Stop here": "Zatrzymaj tutaj"
 }

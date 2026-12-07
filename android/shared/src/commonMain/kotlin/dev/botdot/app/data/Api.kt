@@ -512,6 +512,8 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
     suspend fun stopGroup(id: String) { send("POST", "/group-chats/${enc(id)}/stop") }
     /** "Go on": every line of the group that stopped at the limit goes on. 409 when none is stopped. */
     suspend fun goOn(id: String): GroupSent = GroupSent.of(send("POST", "/group-chats/${enc(id)}/go-on"))
+    /** "Stop here" (`group-stop-here`, #2022): every line of the group that stopped at the limit is ended, no run touched. 409 when none is stopped. */
+    suspend fun stopHere(id: String) { send("POST", "/group-chats/${enc(id)}/stop-here") }
 
     // ---------- scheduled jobs ----------
 

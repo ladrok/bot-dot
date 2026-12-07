@@ -1934,5 +1934,6 @@
   "{names} moved down": "{names}을(를) 아래로 이동했어요",
   "{label}: {value}": "{label}: {value}",
   "From {first} to {last}, low {lo}, high {hi}": "{first}에서 {last}까지, 최저 {lo}, 최고 {hi}",
-  "Refresh {name}": "{name} 새로고침"
+  "Refresh {name}": "{name} 새로고침",
+  "Stop here": "여기서 중지"
 }

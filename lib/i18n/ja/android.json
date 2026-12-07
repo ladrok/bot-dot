@@ -688,5 +688,6 @@
   "From {first} to {last}, low {lo}, high {hi}": "{first}から{last}、最小{lo}、最大{hi}",
   "{label}: {value}": "{label}: {value}",
   "More bots wait for you": "ほかにも待っているボットがいます",
-  "The group stopped and waits for you.": "グループが停止し、あなたの対応を待っています。"
+  "The group stopped and waits for you.": "グループが停止し、あなたの対応を待っています。",
+  "Stop here": "ここで停止"
 }

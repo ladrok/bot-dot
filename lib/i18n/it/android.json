@@ -726,5 +726,6 @@
   "From {first} to {last}, low {lo}, high {hi}": "Da {first} a {last}, minimo {lo}, massimo {hi}",
   "{label}: {value}": "{label}: {value}",
   "More bots wait for you": "Altri bot ti aspettano",
-  "The group stopped and waits for you.": "Il gruppo si è fermato e aspetta te."
+  "The group stopped and waits for you.": "Il gruppo si è fermato e aspetta te.",
+  "Stop here": "Ferma qui"
 }

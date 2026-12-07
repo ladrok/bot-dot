@@ -98,6 +98,13 @@ class GroupWordsTest {
         assertFalse(waitsWhole(message(""""waitsFor":[],"next":["coder"],"atLimit":true,"canTakeBack":false"""), bots, signedOut = false))
     }
 
+    @Test fun theStoppedLineHasStopHereOnlyOnABotdotThatAnnouncesIt() {
+        // "Stop here" beside "Go on" (`group-stop-here`, #2022).
+        assertTrue(dev.botdot.app.data.canStopHere(listOf("groups", "group-stop-here")))
+        assertFalse(dev.botdot.app.data.canStopHere(listOf("groups")))
+        assertFalse(dev.botdot.app.data.canStopHere(null))
+    }
+
     @Test fun aMessageSteeredIntoARunStillWaitsAndSaysSteering() {
         // Steered (`group-steer`, ADR 253): no member is waited for, but no run has read it yet: still at the end, "Steering…", with "Take back".
         val steered = message(""""waitsFor":[],"steering":["coder"],"next":["coder"],"canTakeBack":true""")

@@ -1990,5 +1990,6 @@
   "{names} moved down": "{names} naar beneden verplaatst",
   "{label}: {value}": "{label}: {value}",
   "From {first} to {last}, low {lo}, high {hi}": "Van {first} naar {last}, laagste {lo}, hoogste {hi}",
-  "Refresh {name}": "{name} vernieuwen"
+  "Refresh {name}": "{name} vernieuwen",
+  "Stop here": "Hier stoppen"
 }

@@ -653,12 +653,12 @@ function groupThreadHTML(g, chat, newFirst = null) {
   }).join('');
 }
 
-// The end of the chat, under the last reply: the line that the group stopped at the limit and who is next, with "Go on"; one line
+// The end of the chat, under the last reply: the line that the group stopped at the limit and who is next, with "Go on" and "Stop here"; one line
 // per member at work, with its name and what it says it is doing, and one "Stop all"; the heads of who is next; then
 // the messages that wait.
 // The cards stand after it (updateChatNeeds).
 function groupLimitHTML(limit) {
-  return limit ? `<div class="g-limit" role="status"><span>${esc(groupLimitText(limit))}</span><button type="button" class="btn sm" data-go-on>${tr('Go on')}</button></div>` : '';
+  return limit ? `<div class="g-limit" role="status"><span>${esc(groupLimitText(limit))}</span><button type="button" class="btn sm" data-go-on>${tr('Go on')}</button><button type="button" class="btn sm ghost" data-stop-here>${tr('Stop here')}</button></div>` : '';
 }
 // What it says, in the page's language, from the server's `replies` and `waits` (never its English `text`, which is for
 // older apps): "The group stopped after 12 replies without you. Coder and Reviewer are next." No names part when
@@ -941,6 +941,8 @@ function drawGroupTail(g, chat) {
   $$('[data-stop-member]', tail).forEach((b) => (b.onclick = () => stopMember(g.id, b.dataset.stopMember, b)));
   const on = $('[data-go-on]', tail);
   if (on) on.onclick = () => goOnGroup(g.id, on);
+  const here = $('[data-stop-here]', tail);
+  if (here) here.onclick = () => stopHereInGroup(g.id, here);
   $$('[data-steer]', tail).forEach((b) => (b.onclick = () => steerInGroup(g.id, b.dataset.steer, b)));
   $$('[data-take-back]', tail).forEach((b) => (b.onclick = () => takeBackInGroup(g.id, b.dataset.takeBack, b)));
   if (atBottom) thread.scrollTop = thread.scrollHeight;
@@ -1014,6 +1016,16 @@ async function goOnGroup(id, button) {
   try {
     const went = await api(`/group-chats/${encodeURIComponent(id)}/go-on`, { method: 'POST' });
     if (groupChat?.id === id && went?.wentOn) { groupChat.limit = null; redrawGroup(id); }
+  } catch (e) { toast(e.message, true); if (button) button.disabled = false; }
+  loadGroupChat(id);
+}
+// "Stop here" (#2022): the line that stopped at the limit is ended without "Go on"; no run of the group is touched. A group
+// that is not stopped any more says so.
+async function stopHereInGroup(id, button) {
+  if (button) button.disabled = true;
+  try {
+    await api(`/group-chats/${encodeURIComponent(id)}/stop-here`, { method: 'POST' });
+    if (groupChat?.id === id) { groupChat.limit = null; redrawGroup(id); }
   } catch (e) { toast(e.message, true); if (button) button.disabled = false; }
   loadGroupChat(id);
 }

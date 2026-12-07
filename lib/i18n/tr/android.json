@@ -667,5 +667,6 @@
   "From {first} to {last}, low {lo}, high {hi}": "{first} değerinden {last} değerine, en düşük {lo}, en yüksek {hi}",
   "{label}: {value}": "{label}: {value}",
   "More bots wait for you": "Seni bekleyen başka botlar da var",
-  "The group stopped and waits for you.": "Grup durdu ve seni bekliyor."
+  "The group stopped and waits for you.": "Grup durdu ve seni bekliyor.",
+  "Stop here": "Burada durdur"
 }

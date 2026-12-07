@@ -1934,5 +1934,6 @@
   "{names} moved down": "{names}を下に移動しました",
   "{label}: {value}": "{label}: {value}",
   "From {first} to {last}, low {lo}, high {hi}": "{first}から{last}、最小{lo}、最大{hi}",
-  "Refresh {name}": "{name}を更新"
+  "Refresh {name}": "{name}を更新",
+  "Stop here": "ここで停止"
 }

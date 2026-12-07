@@ -726,5 +726,6 @@
   "From {first} to {last}, low {lo}, high {hi}": "От {first} до {last}, минимум {lo}, максимум {hi}",
   "{label}: {value}": "{label}: {value}",
   "More bots wait for you": "Вас ждут и другие боты",
-  "The group stopped and waits for you.": "Группа остановилась и ждёт вас."
+  "The group stopped and waits for you.": "Группа остановилась и ждёт вас.",
+  "Stop here": "Остановить здесь"
 }

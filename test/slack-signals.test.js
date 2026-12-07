@@ -16,6 +16,7 @@ const ME = 'U0OWNER01';
 const ago = (min) => String((NOW.getTime() - min * 60000) / 1000); // a Slack message's time, as Slack writes it
 const dm = (min, over = {}) => ({ type: 'message', user: 'U0ANNA001', username: 'anna', text: 'Can you look at the quote?', ts: ago(min), channel: { id: 'D0ANNA001', name: 'U0ANNA001', is_im: true }, ...over });
 const inChannel = (min, over = {}) => ({ type: 'message', user: 'U0BOB0001', username: 'bob', text: `<@${ME}> are you coming?`, ts: ago(min), channel: { id: 'C0GENERAL', name: 'general', is_im: false }, ...over });
+const hhmm = (min) => new Date(NOW.getTime() - min * 60000).toTimeString().slice(0, 5);
 const found = (...matches) => ({ messages: { matches } });
 
 // What each read action answers; a test changes `says` to change it.
@@ -37,7 +38,7 @@ test('a direct message the owner has not answered for 30 minutes is one item of 
   const items = await slackItems({ direct: [dm(45)] });
   assert.equal(items.length, 1);
   assert.deepEqual([items[0].kind, items[0].weight, items[0].key], ['slack', 2, `slack:D0ANNA001:${ago(45)}`]);
-  assert.equal(items[0].text, 'Slack: a direct message from anna, 45 min ago and not answered: "Can you look at the quote?"');
+  assert.equal(items[0].text, `Slack: a direct message from anna, at ${hhmm(45)} and not answered: "Can you look at the quote?"`);
 });
 
 test('a message waits 30 minutes before it is an item, and is none after 24 hours', async () => {
@@ -72,8 +73,8 @@ test('the item closes when the owner writes in that conversation, not when they 
 test('a mention in a channel does the same, and names the channel; a mention in a direct message is not told twice', async () => {
   const items = await slackItems({ mentions: [inChannel(50), dm(50, { text: `<@${ME}> ping` })], direct: [dm(50, { text: `<@${ME}> ping` })] });
   assert.deepEqual(items.map((i) => i.text).sort(), [
-    `Slack: a direct message from anna, 50 min ago and not answered: "<@${ME}> ping"`,
-    `Slack: bob mentioned the owner in #general, 50 min ago and not answered: "<@${ME}> are you coming?"`,
+    `Slack: a direct message from anna, at ${hhmm(50)} and not answered: "<@${ME}> ping"`,
+    `Slack: bob mentioned the owner in #general, at ${hhmm(50)} and not answered: "<@${ME}> are you coming?"`,
   ]);
   assert.equal(items.length, 2, 'the DM that is also a mention is one item');
 });
@@ -174,7 +175,7 @@ test('on the agenda a slack item is put to the gate as a mail is, is told to a p
     // Slack is not read by the look itself, so the agenda tells it; a prep, a brief's... only a plain look is given it by its kind.
     const told = attention.forLook(a.open(), { kind: 'look' });
     assert.deepEqual(told.map((i) => i.kind), ['slack']);
-    assert.match(attention.promptBlock(told, item), /\[today\] Slack: a direct message from anna/);
+    assert.match(attention.promptBlock(told, item), /\[today\] Slack: a direct message from anna, at \d\d:\d\d and not answered/);
     // Learning: a kind a look started and the owner left unanswered ten times is quiet, as `ended` is.
     const ten = Array.from({ length: 10 }, (_, i) => ({ id: `r${i}`, at: NOW.toISOString(), noticed: 'slack', rating: null, answer: null }));
     assert.deepEqual(look.quietKinds(ten, NOW), ['slack']);
@@ -186,4 +187,18 @@ test('on the agenda a slack item is put to the gate as a mail is, is told to a p
 test('the list of reads has Slack, of the app that signs in as the owner', () => {
   const r = appSignals.READS.find((x) => x.app === 'slack');
   assert.deepEqual([r.name, r.kind, r.tool, typeof r.read, typeof r.check], ['Slack', 'slack', 'SLACK_SEARCH_MESSAGES', 'function', 'function']);
+});
+
+test('a read that keeps failing keeps its items only until the message is 24 hours old', async () => {
+  let fail = false;
+  const s = appSignals.create({ connected: () => ['slack'], log: () => {}, execute: async (app, tool) => { if (fail) throw new Error('token expired'); return tool === 'SLACK_AUTH_TEST' ? { user_id: ME } : found(dm(45)); } });
+  await s.read(NOW);
+  fail = true;
+  const near = new Date(NOW.getTime() + 23 * 3600e3);
+  await s.read(near);
+  assert.equal(s.signals(near).filter((i) => i.kind === 'slack').length, 1, 'kept at 23 hours');
+  const late = new Date(NOW.getTime() + 24 * 3600e3);
+  await s.read(late);
+  assert.deepEqual(s.signals(late), [], 'gone once the message is a day old, though no read succeeded');
+  assert.ok(s.signals(near).every((i) => !('until' in i)), 'the expiry is not part of the item');
 });

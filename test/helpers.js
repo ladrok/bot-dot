@@ -482,7 +482,10 @@ async function fakeConnectedApp({ connected = [], fails = {}, breaks = {}, accou
         // GMAIL_FETCH_EMAILS reads with the owner's connection: it runs only while `connected` has gmail.
         if (slug === 'GMAIL_FETCH_EMAILS') return res.end(JSON.stringify({ slug, toolkit: { slug: 'gmail' }, no_auth: false, tags: ['readOnlyHint'] }));
         // `authed`: more actions that run through a connection, so that the one they went through is recorded.
-        return res.end(JSON.stringify({ slug, toolkit: { slug: 'gmail' }, no_auth: !authed.includes(slug), tags: slug === 'GMAIL_READ' ? ['readOnlyHint'] : slug.startsWith('GMAIL_SEND') ? ['createHint'] : [] }));
+        // A calendar's actions (GOOGLECALENDAR_…) are the toolkit googlecalendar's: a read and a create, as Gmail's are.
+        const toolkit = slug.startsWith('GOOGLECALENDAR_') ? 'googlecalendar' : 'gmail';
+        const reads = slug === 'GMAIL_READ' || slug === 'GOOGLECALENDAR_EVENTS_LIST';
+        return res.end(JSON.stringify({ slug, toolkit: { slug: toolkit }, no_auth: !authed.includes(slug), tags: reads ? ['readOnlyHint'] : slug.startsWith('GMAIL_SEND') || slug.startsWith('GOOGLECALENDAR_CREATE') ? ['createHint'] : [] }));
       }
       res.end(JSON.stringify({ items: [] }));
     });
@@ -554,6 +557,7 @@ async function unfoldTeams(page, until = null) {
 }
 
 const { fakeMcpRemote } = require('./fixtures/fake-mcp-remote');
-// The times in use (timesInUse, timesFrom) are ADR 297's, tested in look-hours.test.js: the rest of the status is what is compared here.
-const plainStatus = (s) => Object.fromEntries(Object.entries(s).filter(([k]) => k !== 'timesInUse' && k !== 'timesFrom'));
+// The times in use (timesInUse, timesFrom) are ADR 297's, tested in look-hours.test.js, and weekAhead is ADR 298's, tested in week-look.test.js:
+// the rest of the status is what is compared here.
+const plainStatus = (s) => Object.fromEntries(Object.entries(s).filter(([k]) => k !== 'timesInUse' && k !== 'timesFrom' && k !== 'weekAhead'));
 module.exports = { plainStatus, fakeMcpRemote, streamOf, followStream, unfoldTeams, withAlways, ALWAYS_TOOLS, boatShown, REAPED, IN_OWN_FOLDER, vaultSecret, hookCall, startServer, freePort, restartServer, readData, writeData, setJobs, setQueue, onceItem, runNowItem, feed, zip, makeBot, seedRuns, QUIET_RUN, BOT_TO_BOT_RUN, heldRun, self, sharedByBot, waitFor, sleep, serverDay, fakeDocker, fakeConnectedApp, connectorEnv, ROOT };

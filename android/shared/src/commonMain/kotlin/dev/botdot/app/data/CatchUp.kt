@@ -62,6 +62,31 @@ object CatchUp {
         return k.copy(on = false, done = shown(k, line)?.key ?: k.done)
     }
 
+    /**
+     * Reads the Chief now and settles the line by what the read says (the first read after coming back). True when the read worked, whatever it said; false
+     * when it failed, and then nothing is settled: [Store.Part.refresh] does not throw on a failed read, it keeps the old value and says why in `error`, so the
+     * value after it is not this read's answer. The line stays on for the next read that works.
+     */
+    suspend fun settleOnRead(chief: Store.Part<ChiefOverview>, settings: Settings): Boolean {
+        chief.refresh()
+        if (chief.error.value != null) return false
+        val read = chief.value.value ?: return false
+        settings.changeCatchUp { settled(it, read.catchUp) }
+        return true
+    }
+
+    /**
+     * What the screen on show opens, by its navigation destination ([route] as declared, "bot/{id}?…", and the argument [id]): whatever way the owner got
+     * there (the list, the line, a notification, a link inside a chat) the screen is what ends the line. Null for any other screen.
+     */
+    fun openedBy(route: String?, id: String?): Opened? = when {
+        route == null -> null
+        route == "needs" -> Opened.Needs
+        route.startsWith("chief/") -> Opened.Chief
+        route.startsWith("bot/") && !id.isNullOrEmpty() -> Opened.Bot(id)
+        else -> null
+    }
+
     /** What a route of the app opens ("chief/…", "needs", "bot/<id>"), or null for any other. */
     fun opens(route: String): Opened? = when {
         route == "chief" || route.startsWith("chief/") -> Opened.Chief

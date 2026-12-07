@@ -1570,12 +1570,19 @@ function leftStep(e) {
   onStep = !!e.state?.over;
   return left;
 }
+// The catch-up line (catch-up.js) ends when the view shown is what it points to, or the Chief's chat. Asked on every show(), not only when the view changes:
+// from one bot's chat to another's the view stays 'bot', and `state.botId` already names the one opened (setView).
+function endCatchUp(v) {
+  if (typeof catchUp !== 'undefined' && catchUp.open(state.catchUpLine, v, state.botId)) renderContacts();
+}
+// The view in front of the owner: none while a phone shows the list (the view that was open stays in `state.view` behind it).
+const inFrontView = () => (matchMedia(PHONE).matches && !$('#app').classList.contains('in-main') ? null : state.view);
 function show({ view: v, panel, via }, fresh = false) {
   if (v !== 'bot') for (const es of state.botStreams.splice(0)) es.close();
   if (v !== 'group') followGroupDrafts(null); // a group that is left follows no turn's draft (groups.js)
   const changed = state.view !== v;
   const from = state.view;
-  if (changed && typeof catchUp !== 'undefined' && catchUp.open(state.catchUpLine, v, state.botId)) renderContacts(); // what the catch-up line pointed to is open (catch-up.js)
+  endCatchUp(v); // what the catch-up line pointed to is open (catch-up.js)
   const phone = matchMedia(PHONE).matches, inMain = $('#app').classList.contains('in-main');
   // Needs you goes back, after its last card, to where it was opened from (needs-return.js).
   if (changed && v === 'needs') state.cameFrom = NeedsReturn.from(state, matchMedia(PHONE).matches && !$('#app').classList.contains('in-main'));

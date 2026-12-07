@@ -46,7 +46,7 @@ function cameBack(drawAlways) {
   const was = catchUp.state().on;
   catchUp.came();
   if (drawAlways || catchUp.state().on !== was) renderContacts();
-  if (!was && catchUp.state().on) loadChief();
+  if (!was && catchUp.state().on) loadChief().then(() => endCatchUp(inFrontView())); // what it points to may be open already
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) catchUp.seen(); else cameBack(true); });
 addEventListener('pagehide', () => catchUp.seen());

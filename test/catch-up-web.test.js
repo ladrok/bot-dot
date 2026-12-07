@@ -154,3 +154,42 @@ test('the page sends the first read of a return to settle, from the two places t
   assert.match(app, /catchUp\.settle\(chief\.catchUp, t0\)/, 'the first load');
   assert.match(replies, /function cameBack[\s\S]*?catchUp\.came\(\)[\s\S]*?loadChief\(\)/, 'coming back reads the Chief at once');
 });
+
+// ---------- every way to open what the line points to ends it, in whatever view the owner stands ----------
+
+// app.js's endCatchUp, run on its own: the keeper, the state and the redraw are the page's.
+function endCatchUpRun(line, { view, botId }, p) {
+  const vm = require('vm');
+  const src = read('app.js');
+  const a = src.indexOf('function endCatchUp(');
+  assert.ok(a > 0, 'app.js has endCatchUp');
+  const code = src.slice(a, src.indexOf('\n}\n', a) + 3);
+  let drawn = 0;
+  const ctx = vm.createContext({ catchUp: p.k, renderContacts() { drawn++; }, state: { catchUpLine: line, botId } });
+  vm.runInContext(`${code}; endCatchUp(${JSON.stringify(view)});`, ctx);
+  return drawn;
+}
+
+test('going from one bot\'s chat to the bot the line points to ends it: the view is "bot" in both', () => {
+  const bot = { ...LINE, target: { kind: 'bot', id: 'research' } };
+  const p = page(); p.k.came(); p.later(5); p.k.came();
+  assert.equal(endCatchUpRun(bot, { view: 'bot', botId: 'mail' }, p), 0, 'another bot is not what it points to');
+  assert.ok(p.k.shown(bot));
+  assert.equal(endCatchUpRun(bot, { view: 'bot', botId: 'research' }, p), 1, 'the bot it points to, with a bot\'s chat open already');
+  assert.equal(p.k.shown(bot), null);
+});
+
+test('show() asks every time a view is shown, not only when the view changes', () => {
+  const src = read('app.js');
+  const show = src.slice(src.indexOf('function show('), src.indexOf('const phone = matchMedia', src.indexOf('function show(')));
+  assert.match(show, /\n\s*endCatchUp\(v\);/, 'show() ends the line on opening the target itself');
+  assert.doesNotMatch(show, /changed && [^\n]*endCatchUp|changed && [^\n]*catchUp\.open/, 'no guard on a change of view');
+});
+
+test('coming back with what the line points to open already ends it, but a cold start does not read the default view as open', () => {
+  const replies = read('replies.js');
+  assert.match(replies, /function cameBack[\s\S]*?loadChief\(\)\.then\(\(\) => endCatchUp\(inFrontView\(\)\)\)/, 'cameBack');
+  const app = read('app.js');
+  assert.match(app, /const inFrontView = \(\) => \(matchMedia\(PHONE\)\.matches && !\$\('#app'\)\.classList\.contains\('in-main'\) \? null : state\.view\);/, 'a phone that shows the list has no view open');
+  assert.doesNotMatch(app.slice(app.indexOf('async function readAll'), app.indexOf('catchUp.settle(chief.catchUp, t0);')), /inFrontView/, 'the first load: the view is still the default');
+});

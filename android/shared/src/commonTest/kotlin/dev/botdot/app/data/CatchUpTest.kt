@@ -101,6 +101,17 @@ class CatchUpTest {
         assertNull(CatchUp.opens("bot/"))
     }
 
+    @Test fun aDestinationOfTheNavigationSaysWhatItOpens() {
+        // Whatever way a chat was opened (list, notification, a link inside a chat), the destination on screen is what ends the line.
+        assertEquals(CatchUp.Opened.Bot("b1"), CatchUp.openedBy("bot/{id}?attach={attach}", "b1"))
+        assertEquals(CatchUp.Opened.Chief, CatchUp.openedBy("chief/{id}?attach={attach}", "latest"))
+        assertEquals(CatchUp.Opened.Needs, CatchUp.openedBy("needs", null))
+        assertNull(CatchUp.openedBy("bot/{id}?attach={attach}", ""), "a bot with no id")
+        assertNull(CatchUp.openedBy("group/{id}", "g1"))
+        assertNull(CatchUp.openedBy("home", null))
+        assertNull(CatchUp.openedBy(null, null))
+    }
+
     @Test fun theServersFieldIsReadAndAnOlderServerHasNone() {
         val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; explicitNulls = false; coerceInputValues = true }
         val with = json.decodeFromString<ChiefOverview>("""{"chief":{},"chats":[],"busy":false,"unread":0,"catchUp":{"key":"k","text":"Coder waits for your OK","target":{"kind":"needs"}}}""")

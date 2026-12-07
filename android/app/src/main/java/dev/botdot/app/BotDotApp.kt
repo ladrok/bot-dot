@@ -281,10 +281,13 @@ class BotDotApp : Application(), SingletonImageLoader.Factory {
     }
 
     private var front: Job? = null
+    private var settling: Job? = null
+    @Volatile private var settlePending = false
 
     /**
      * The catch-up line (CatchUp, ADR 299): when the app was last in front is kept, as it comes to the front and every minute while it is, and as it leaves.
      * Coming back that turns the line on has the Chief read at once, and a read with no line turns it off for the visit: a card that comes later is no catch-up.
+     * A read that fails settles nothing (CatchUp.settleOnRead): it is tried again with the next minute's tick, until one works.
      */
     private fun inFront(on: Boolean) {
         front?.cancel()
@@ -298,12 +301,15 @@ class BotDotApp : Application(), SingletonImageLoader.Factory {
     }
 
     private suspend fun came(inFront: Boolean) {
-        val was = runCatching { settings.catchUp.first() }.getOrNull()
-        runCatching { settings.changeCatchUp { if (inFront) CatchUp.came(it, System.currentTimeMillis()) else CatchUp.seen(it, System.currentTimeMillis()) } }
-        val now = runCatching { settings.catchUp.first() }.getOrNull()
-        if (inFront && was != null && now != null && CatchUp.turnedOn(was, now)) scope.launch {
-            // The read starts after this call: what it says is what botdot holds now. One that fails settles nothing.
-            runCatching { store.chief.refresh(); val c = store.chief.value.value; if (c != null) settings.changeCatchUp { CatchUp.settled(it, c.catchUp) } }
+        val was = try { settings.catchUp.first() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+        try { settings.changeCatchUp { if (inFront) CatchUp.came(it, System.currentTimeMillis()) else CatchUp.seen(it, System.currentTimeMillis()) } } catch (e: CancellationException) { throw e } catch (e: Exception) { /* not kept */ }
+        val now = try { settings.catchUp.first() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+        if (!inFront) return
+        if (was != null && now != null && CatchUp.turnedOn(was, now)) settlePending = true
+        if (now?.on == false) settlePending = false // opened since: nothing is left to settle
+        if (settlePending && settling?.isActive != true) settling = scope.launch {
+            // The read starts after this call: what it says is what botdot holds now. One that fails settles nothing, and is asked again at the next tick.
+            try { if (CatchUp.settleOnRead(store.chief, settings)) settlePending = false } catch (e: CancellationException) { throw e } catch (e: Exception) { /* asked again */ }
         }
     }
 

@@ -537,6 +537,7 @@
   "Login not saved: {why}": "ログインを保存できませんでした：{why}",
   "that didn't work": "うまくいきませんでした",
   "Sending…": "送信中…",
+  "Maybe sent": "送信されたか不明",
   "Oldest {age}": "最も古いもの：{age}",
   "Letting it use the login…": "ログインの使用を許可中…",
   "saved for {site}": "{site}用に保存済み",
@@ -681,5 +682,8 @@
   "These were notes already": "すでにメモにありました",
   "Remembered {n} notes": {
     "other": "{n}件をメモに残しました"
-  }
+  },
+  "Refresh {name}": "{name}を更新",
+  "From {first} to {last}, low {lo}, high {hi}": "{first}から{last}、最小{lo}、最大{hi}",
+  "{label}: {value}": "{label}: {value}"
 }

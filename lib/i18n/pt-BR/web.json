@@ -43,6 +43,7 @@
   "Drawing a view…": "Desenhando a visualização…",
   "Sent: {text}": "Enviado: {text}",
   "Not sent": "Não enviado",
+  "Maybe sent": "Talvez enviado",
   "Couldn't copy": "Não foi possível copiar",
   "Copied": "Copiado",
   "Claude is signed out: bots can't work.": "O Claude está desconectado: os bots não podem trabalhar.",
@@ -2037,5 +2038,12 @@
     "one": "{n} nota lembrada",
     "many": "{n} de notas lembradas",
     "other": "{n} notas lembradas"
-  }
+  },
+  "Arrow keys move it, Shift and arrow keys resize it": "As setas movem, Shift e as setas redimensionam",
+  "Resized {name}": "{name} redimensionado",
+  "Moved {name}": "{name} movido",
+  "{names} moved down": "{names} movido para baixo",
+  "{label}: {value}": "{label}: {value}",
+  "From {first} to {last}, low {lo}, high {hi}": "De {first} a {last}, mínimo {lo}, máximo {hi}",
+  "Refresh {name}": "Atualizar {name}"
 }

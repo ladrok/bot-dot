@@ -537,6 +537,7 @@
   "Login not saved: {why}": "Login tidak tersimpan: {why}",
   "that didn't work": "gagal",
   "Sending…": "Mengirim…",
+  "Maybe sent": "Mungkin terkirim",
   "Oldest {age}": "Terlama {age}",
   "Letting it use the login…": "Mengizinkan login dipakai…",
   "saved for {site}": "tersimpan untuk {site}",
@@ -681,5 +682,8 @@
   "These were notes already": "Semuanya sudah jadi catatan",
   "Remembered {n} notes": {
     "other": "{n} catatan diingat"
-  }
+  },
+  "Refresh {name}": "Muat ulang {name}",
+  "From {first} to {last}, low {lo}, high {hi}": "Dari {first} ke {last}, terendah {lo}, tertinggi {hi}",
+  "{label}: {value}": "{label}: {value}"
 }

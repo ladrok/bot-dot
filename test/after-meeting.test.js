@@ -27,7 +27,7 @@ const endedOf = async (events, now = NOW) => { const s = makeGoogle(events); awa
 
 test('Google Calendar: the other people of an event are kept, not the owner, not a room, and who declined is marked', () => {
   const [e] = appSignals.eventsOf({ items: [google({ attendees: [ME, ANNA, PIOTR, { email: 'room@resource.example.com', resource: true, displayName: 'Room 4' }, { email: 'gone@example.com', displayName: 'Gone Away', responseStatus: 'declined' }] })] });
-  assert.deepEqual(e.attendees, [{ name: 'Anna Kowalska', declined: false }, { name: 'piotr@example.com', declined: false }, { name: 'Gone Away', declined: true }]);
+  assert.deepEqual(e.attendees, [{ name: 'Anna Kowalska', address: 'anna@example.com', declined: false }, { name: 'piotr@example.com', address: 'piotr@example.com', declined: false }, { name: 'Gone Away', address: 'gone@example.com', declined: true }]);
   assert.equal(e.declined, false);
   assert.equal(appSignals.eventsOf({ items: [google({ attendees: [{ ...ME, responseStatus: 'declined' }, ANNA] })] })[0].declined, true, 'the owner declined it');
   assert.deepEqual(appSignals.eventsOf({ items: [google({ attendees: undefined })] })[0].attendees, [], 'an event with nobody invited');
@@ -37,7 +37,7 @@ test('Outlook: the other people of an event are the invitees when the owner orga
   const ev = (over) => ({ id: 'AAMk1=', subject: 'Sync', start: graphTime(at(-33)), end: graphTime(at(-3)), ...over });
   const person = (name, address, response = 'accepted', type = 'required') => ({ type, status: { response }, emailAddress: { name, address } });
   const [mine] = appSignals.outlookEventsOf({ value: [ev({ isOrganizer: true, attendees: [person('Anna Kowalska', 'anna@example.com'), person('Room 4', 'room@example.com', 'accepted', 'resource'), person('Gone Away', 'gone@example.com', 'declined')] })] });
-  assert.deepEqual(mine.attendees, [{ name: 'Anna Kowalska', declined: false }, { name: 'Gone Away', declined: true }]);
+  assert.deepEqual(mine.attendees, [{ name: 'Anna Kowalska', address: 'anna@example.com', declined: false }, { name: 'Gone Away', address: 'gone@example.com', declined: true }]);
   const [theirs] = appSignals.outlookEventsOf({ value: [ev({ isOrganizer: false, organizer: { emailAddress: { name: 'Boss', address: 'boss@example.com' } }, attendees: [person('Owner', 'me@example.com')], responseStatus: { response: 'declined' } })] });
   assert.deepEqual(theirs.attendees.map((a) => a.name), ['Boss', 'Owner']);
   assert.equal(theirs.declined, true);

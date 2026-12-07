@@ -588,13 +588,14 @@ button.chip:hover { color: var(--text); }
 .mail-files a.file-chip.link:hover { filter: brightness(1.3); }
 .mail-head { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-4) var(--sp-12); margin: 0; padding: var(--sp-16) var(--sp-16) var(--sp-12); border-bottom: 1px solid var(--line); font-size: var(--fs-14); }
 .mail-head dt { color: var(--faint); }
-.mail-head dd { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mail-head dd { margin: 0; min-width: 0; overflow-wrap: anywhere; } /* the whole line: the card is the owner's check of what goes */
 .mail-subject { font-weight: 600; }
 .mail-state { display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-12) var(--sp-16) 0; font-size: var(--fs-12); color: var(--muted); }
 .mail-state i { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); flex: none; }
 .mail-state.sent { color: var(--ok-text); }
 .mail-state.sent i { background: var(--ok); }
 .mail-card .mail-state:last-child { padding-bottom: var(--sp-12); }
+.mail-error { margin: var(--sp-8) var(--sp-16) 0; padding: var(--sp-8) var(--sp-12); border-radius: var(--r-14); background: var(--err-soft); font-size: var(--fs-14); }
 .mail-text { padding: var(--sp-12) var(--sp-16) var(--sp-4); white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-14); }
 .mail-actions { margin: 0; padding: var(--sp-12) var(--sp-16) var(--sp-16); }
 .mail-actions .btn { min-height: 44px; padding: 0 var(--sp-16); }
@@ -1617,8 +1618,10 @@ input[type=checkbox], input[type=radio] { accent-color: var(--text); }
   .cf-quick button, .cf-chip.empty, button.cf-result { min-height: 44px; }
   .back-btn { width: 44px; height: 44px; }
   .bubble-meta, .block-foot { gap: var(--sp-12); }
-  .send-btn, .attach-btn, .bubble-meta button, .reply-btn, .btn.sm, .tile-edit, .cf-del, .icon-btn.sm { position: relative; }
-  .send-btn::after, .attach-btn::after, .bubble-meta button::after, .reply-btn::after, .btn.sm::after, .tile-edit::after, .cf-del::after, .icon-btn.sm::after { content: ''; position: absolute; top: 50%; left: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
+  .send-btn, .attach-btn, .bubble-meta button, .reply-btn, .btn.sm, .tile-edit, .cf-del, .icon-btn.sm, .pc-icon, .be-pencil:not(.be-abs) { position: relative; }
+  /* The board's: a card head's icons and pencil sit 4 px apart, so their hit areas overlap and the later button wins, as .tile-edit and .cf-del accept. */
+  button.pc-go { width: 44px; height: 44px; }
+  .send-btn::after, .attach-btn::after, .bubble-meta button::after, .reply-btn::after, .btn.sm::after, .tile-edit::after, .cf-del::after, .icon-btn.sm::after, .pc-icon::after, .be-pencil::after { content: ''; position: absolute; top: 50%; left: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
 }
 
 /* scheduled jobs */
@@ -2666,8 +2669,8 @@ button.pg-row { width: 100%; background: none; font: inherit; text-align: left; 
 .pc-row { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-12); align-items: start; }
 .pc-card, .pc-new, .pc-ask, .pc-questions { position: relative; min-width: 0; border: 0; border-radius: var(--r-14); background: var(--raise-2); box-shadow: var(--lift); padding: var(--sp-16); }
 .pc-row .wide, .pc-row .tall { grid-column: 1 / -1; }
-.pc-card { display: flex; flex-direction: column; gap: var(--sp-8); min-height: 150px; transition: box-shadow var(--t2) var(--out), border-color var(--t2) var(--out); }
-.pc-card.fresh { border-color: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
+.pc-card { display: flex; flex-direction: column; gap: var(--sp-8); min-height: 150px; transition: box-shadow var(--t2) var(--out); }
+.pc-card.fresh { box-shadow: 0 0 0 3px var(--ok-soft); }
 .pc-head { position: relative; display: flex; align-items: center; gap: var(--sp-4); }
 .pc-title { flex: 1; min-width: 0; color: var(--muted); font-size: var(--fs-14); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pc-icon { width: 28px; height: 28px; color: var(--faint); }
@@ -2689,7 +2692,8 @@ button.pg-row { width: 100%; background: none; font: inherit; text-align: left; 
 .pc-bars { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--sp-8); align-items: end; height: 72px; margin-top: auto; }
 .pc-bar { display: grid; grid-template-rows: 1fr auto; gap: var(--sp-4); height: 100%; text-align: center; }
 .pc-bar i { align-self: end; display: block; border-radius: var(--r-8); background: var(--fill); }
-.pc-bar.last i { background: var(--ok); }
+.pc-bar.last.ok i { background: var(--ok); }
+.pc-bar.last.bad i { background: var(--err); }
 .pc-bar small { color: var(--faint); font-family: var(--mono); font-size: var(--fs-12); }
 .pc-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-4); }
 .pc-list li > *, .pc-list li { min-width: 0; }
@@ -2705,6 +2709,8 @@ button.pg-row { width: 100%; background: none; font: inherit; text-align: left; 
 .pc-table .num { text-align: right; padding-left: var(--sp-12); white-space: nowrap; }
 /* The row of cards shows a list's first items; on an arranged board a card shows as many as it holds (ProjectCards.fit). */
 .pc-row .pc-more { display: none; }
+.pc-more-count { margin: 0; color: var(--faint); font-size: calc(var(--fs-12) * var(--pc-text)); }
+.pc-more-count[hidden] { display: none; }
 .pc-failed { color: var(--err); font-size: var(--fs-14); }
 .pc-queued { color: var(--faint); font-size: var(--fs-14); }
 .pc-card .pc-queued { font-size: calc(var(--fs-14) * var(--pc-text)); }
@@ -2723,11 +2729,11 @@ button.pg-row { width: 100%; background: none; font: inherit; text-align: left; 
 .pc-size button:disabled { color: var(--faint); cursor: default; background: transparent; }
 .pc-login { align-self: flex-start; margin-top: var(--sp-12); } /* a card that needs a login of the project (#804) */
 .pc-shimmer { display: grid; gap: var(--sp-8); }
-.pc-shimmer i { display: block; height: 10px; border-radius: var(--r-8); background: linear-gradient(90deg, var(--fill) 0%, var(--chip) 50%, var(--fill) 100%); background-size: 200% 100%; animation: pc-shimmer 1.4s linear infinite; }
+.pc-shimmer i { display: block; height: 10px; border-radius: var(--r-8); background: var(--fill); animation: pc-shimmer 1.6s var(--out) infinite alternate; }
 .pc-shimmer .w1 { width: 40%; height: 28px; }
 .pc-shimmer .w2 { width: 100%; }
 .pc-shimmer .w3 { width: 70%; }
-@keyframes pc-shimmer { to { background-position: -200% 0; } }
+@keyframes pc-shimmer { from { opacity: 1; } to { opacity: .5; } }
 .pc-step { display: flex; align-items: center; gap: var(--sp-8); margin-top: auto; font-size: var(--fs-14); min-width: 0; }
 .pc-step span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pc-progress { height: 3px; border-radius: var(--r-pill); background: var(--fill); overflow: hidden; }
@@ -3713,6 +3719,12 @@ dialog.cf-cal-modal { width: min(1080px, calc(100% - 24px)); }
 .bc-tile:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
 .bc-tile.moving, .bc-held { z-index: 3; outline: 2px solid var(--text); outline-offset: -2px; border-radius: var(--r-14); }
 .bc-held { transform: scale(1.01); transition: transform var(--t1); }
+/* Less motion (#1888): the building card's shimmer and the waiting dots stand still, the held tile does not grow. A spinner stays: it says that something is busy. */
+@media (prefers-reduced-motion: reduce) {
+  .pc-shimmer i { animation: none; }
+  .pc-wait i { animation: none; opacity: .6; }
+  .bc-held { transition: none; transform: none; }
+}
 body.bc-dragging, body.bc-dragging * { user-select: none; cursor: grabbing; }
 /* A phone's width (ADR 147): one column in the canvas's reading order, each tile full width at its own height. */
 .bc-wrap.bc-column { overflow: visible; }
@@ -3720,6 +3732,7 @@ body.bc-dragging, body.bc-dragging * { user-select: none; cursor: grabbing; }
 .bc-column .bc-tile { position: static; overflow: visible; }
 .bc-column .bc-tile > * { flex: none; }
 .bc-column .pc-more { display: none; }
+.bc-column .pc-more-count { display: none; }
 .cf-home img { -webkit-user-drag: none; }
 @media (hover: none) { .cf-home { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; } }
 

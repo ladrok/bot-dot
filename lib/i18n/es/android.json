@@ -116,6 +116,7 @@
   "Send": "Enviar",
   "Sent: {text}": "Enviado: {text}",
   "Not sent": "No enviado",
+  "Maybe sent": "Quizá enviado",
   "Video": "Video",
   "Audio": "Audio",
   "File": "Archivo",
@@ -1862,5 +1863,8 @@
     "one": "{n} nota recordada",
     "many": "{n} de notas recordadas",
     "other": "{n} notas recordadas"
-  }
+  },
+  "Refresh {name}": "Actualizar {name}",
+  "From {first} to {last}, low {lo}, high {hi}": "De {first} a {last}, mínimo {lo}, máximo {hi}",
+  "{label}: {value}": "{label}: {value}"
 }

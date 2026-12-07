@@ -22,6 +22,17 @@
   let changing = false;
   // The objective whose "Show as" menu is open (#690), or null.
   let menuFor = null;
+  // A click outside the open "Show as" menu, or Escape, closes it, and the focus goes back to its button (board-menu.js).
+  const goalMenuOwner = window.BoardMenu?.register({
+    isOpen: () => menuFor !== null,
+    contains: (t) => !!t?.closest?.('[data-cf-goal] .cf-menu, [data-cf-show]'),
+    close: ({ focus }) => {
+      const was = menuFor;
+      menuFor = null;
+      Company.redraw();
+      if (focus) $(`[data-cf-show="${CSS.escape(was)}"]`)?.focus();
+    },
+  });
   // The objective whose "Update from an app" form is open (#699), or null; the connected apps, once asked.
   let sourceFor = null;
   let apps = null;
@@ -88,9 +99,9 @@
     else body = `<div class="cf-goal-info">${numHTML(o)}${paceHTML(p)}</div>${chartHTML(o, c)}`;
     const count = o.steps?.length ? `<span class="cf-n">${CompanyFloor.stepsDone(o)}/${o.steps.length}</span>` : '';
     const fromApp = numeric ? `<hr><button type="button" role="menuitem" data-cf-source="${esc(o.id)}">${tr('Update from an app')}</button>` : '';
-    const menu = menuFor === o.id ? `<div class="cf-menu" role="menu">${DISPLAYS.map(([k, label]) => `<button type="button" role="menuitemradio" aria-checked="${show === k}" data-cf-display="${k}">${label()}</button>`).join('')}${fromApp}${canRemove() ? `<hr><button type="button" role="menuitem" class="danger" data-cf-remove="${esc(o.id)}">${tr('Remove')}</button>` : ''}</div>` : '';
+    const menu = menuFor === o.id ? `<div class="cf-menu" id="cf-menu-${esc(o.id)}" role="menu">${DISPLAYS.map(([k, label]) => `<button type="button" role="menuitemradio" aria-checked="${show === k}" data-cf-display="${k}">${label()}</button>`).join('')}${fromApp}${canRemove() ? `<hr><button type="button" role="menuitem" class="danger" data-cf-remove="${esc(o.id)}">${tr('Remove')}</button>` : ''}</div>` : '';
     return `<section class="cf-goal ${show}" style="--c:${esc(o.color)}" data-cf-goal="${esc(o.id)}">
-      <div class="cf-goal-head"><i class="cf-dot"></i><h2>${esc(o.name)}</h2>${count}${sourceHTML(o)}${canAsk() ? `<button type="button" class="icon-btn cf-goal-edit" data-cf-ask="${esc(o.id)}" aria-label="${tr('Change')}" aria-expanded="${asking?.id === o.id}">${PEN}</button>` : ''}<button type="button" class="icon-btn" data-cf-show="${esc(o.id)}" aria-label="${tr('More')}" aria-expanded="${menuFor === o.id}">${MORE}</button>${menu}</div>
+      <div class="cf-goal-head"><i class="cf-dot"></i><h2>${esc(o.name)}</h2>${count}${sourceHTML(o)}${canAsk() ? `<button type="button" class="icon-btn cf-goal-edit" data-cf-ask="${esc(o.id)}" aria-label="${tr('Change')}" aria-expanded="${asking?.id === o.id}">${PEN}</button>` : ''}<button type="button" class="icon-btn" data-cf-show="${esc(o.id)}" aria-label="${tr('More')}" aria-haspopup="menu" aria-expanded="${menuFor === o.id}"${menuFor === o.id ? ` aria-controls="cf-menu-${esc(o.id)}"` : ''}>${MORE}</button>${menu}</div>
       ${sourceFormHTML(o)}<div class="cf-goal-body">${body}</div>
     </section>`;
   }
@@ -374,7 +385,18 @@
   const adding = (typed) => CompanyFloor.adding(typed, state.bots, pick, { today: CompanyTodo.today(), skip: dropped });
   const typedNow = () => document.querySelector('#cf-add input')?.value || ''; // what the Add field holds while the floor is drawn again
   let menu = null;
-  const CAL = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>';
+  // The Add row's pickers are one owner of board-menu.js's Escape and outside click: both close, and the focus goes back to the button.
+  const pickersOwner = window.BoardMenu?.register({
+    isOpen: () => menu !== null,
+    contains: (t) => !!t?.closest?.('#cf-who-menu, #cf-when-menu, [data-cf-who], [data-cf-when]'),
+    close: ({ focus }) => {
+      const was = menu;
+      menu = null;
+      Company.redraw();
+      if (focus) $(was === 'who' ? '[data-cf-who]' : '[data-cf-when]')?.focus();
+    },
+  });
+  const CAL ='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>';
   const FILTER = { all: () => tr('All'), you: () => tr('You'), bots: () => tr('Bots'), done: () => tr('Done') };
   const RHYTHMS = [['', () => tr('None')], ['day', () => tr('Daily')], ['week', () => tr('Weekly')], ['month', () => tr('Monthly')], ['days', () => tr('Custom')]];
   // A weekday's short name in the interface's language, Sunday 0 (1 November 2026 was a Sunday).
@@ -481,7 +503,7 @@
     const quick = edit ? `<div class="cf-quick">${CompanyTodo.quickPicks(edit).map((p) => `<button type="button" data-cf-quick="${p.key}">${QUICK[p.key]()}</button>`).join('')}</div>` : '';
     const days = r?.every === 'week' ? `<div class="cf-weekdays">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<button type="button" class="${r.days.includes(d) ? 'on' : ''}" ${a('day')}="${d}" aria-pressed="${r.days.includes(d)}" aria-label="${esc(weekdayIn(d, 'long'))}">${esc(weekday(d))}</button>`).join('')}</div>` : '';
     const n = r?.every === 'days' ? `<label class="cf-every">${tr('Every {n} days', { n: `<input type="number" min="2" max="365" value="${r.n}" ${a('n')} aria-label="${tr('Days')}">` })}</label>` : '';
-    return `<div class="cf-menu cf-when-menu">${quick}<input type="date" value="${esc(due)}" ${a('due')} aria-label="${tr('Due')}">
+    return `<div class="cf-menu cf-when-menu"${edit ? '' : ` id="cf-when-menu" role="group" aria-label="${tr('Due')}"`}>${quick}<input type="date" value="${esc(due)}" ${a('due')} aria-label="${tr('Due')}">
       <div class="kit-seg">${RHYTHMS.map(([k, label]) => `<button type="button" class="${(r?.every || '') === k ? 'on' : ''}" aria-pressed="${(r?.every || '') === k}" ${a('rhythm')}="${k}">${label()}</button>`).join('')}</div>${days}${n}</div>`;
   }
   // What the Add button says: that adding the item sends its bot to work now, or starts it on a later day (ADR 190), else
@@ -498,7 +520,7 @@
   const whenLabel = (a) => (a.repeat ? rhythmLabel(a.repeat) : a.due ? dueLabel(a.due) : '');
   function menuHTML(c) {
     if (menu === 'who') {
-      return `<div class="cf-menu" role="menu"><button type="button" role="menuitem" data-cf-pick="">${you}<span>${tr('You')}</span></button>${projectBots(c).map((b) => `<button type="button" role="menuitem" data-cf-pick="${esc(b.id)}">${head(b)}<span>${esc(b.name)}</span></button>`).join('')}</div>`;
+      return `<div class="cf-menu" id="cf-who-menu" role="menu"><button type="button" role="menuitem" data-cf-pick="">${you}<span>${tr('You')}</span></button>${projectBots(c).map((b) => `<button type="button" role="menuitem" data-cf-pick="${esc(b.id)}">${head(b)}<span>${esc(b.name)}</span></button>`).join('')}</div>`;
     }
     if (menu !== 'when') return '';
     return whenMenu(pick.due, pick.repeat); // only what its controls act on: the picks (a control takes the typed words over first, whenChange)
@@ -514,7 +536,7 @@
       <div class="kit-seg cf-filters" role="group" aria-label="${tr('Show')}">${CompanyTodo.FILTERS.map((k) => `<button type="button" class="${filter === k ? 'on' : ''}" aria-pressed="${filter === k}" data-cf-filter="${k}">${FILTER[k]()}</button>`).join('')}</div>
       ${asks ? planHTML(c) : ''}
       <div class="cf-rows">${rows}</div>
-      <div class="cf-add-wrap"><form class="co-ask small cf-add" id="cf-add"><button type="button" class="cf-who" data-cf-who aria-label="${esc(who ? who.name : tr('You'))}">${who ? head(who) : you}</button><input name="task" autocomplete="off" maxlength="300" placeholder="${tr('Add a task')}" aria-label="${tr('Add a task')}" /><button type="button" class="cf-when${when ? ' set' : ''}" data-cf-when aria-label="${tr('Due')}">${when ? esc(when) : CAL}</button><button type="button" class="cf-when-clear" data-cf-when-clear hidden>×</button><button type="submit" class="co-go" data-cf-add-go>${addLabel('')}</button></form>
+      <div class="cf-add-wrap"><form class="co-ask small cf-add" id="cf-add"><button type="button" class="cf-who" data-cf-who aria-haspopup="menu" aria-expanded="${menu === 'who'}"${menu === 'who' ? ' aria-controls="cf-who-menu"' : ''} aria-label="${esc(who ? who.name : tr('You'))}">${who ? head(who) : you}</button><input name="task" autocomplete="off" maxlength="300" placeholder="${tr('Add a task')}" aria-label="${tr('Add a task')}" /><button type="button" class="cf-when${when ? ' set' : ''}" data-cf-when aria-haspopup="dialog" aria-expanded="${menu === 'when'}"${menu === 'when' ? ' aria-controls="cf-when-menu"' : ''} aria-label="${tr('Due')}">${when ? esc(when) : CAL}</button><button type="button" class="cf-when-clear" data-cf-when-clear hidden>×</button><button type="submit" class="co-go" data-cf-add-go>${addLabel('')}</button></form>
       ${menuHTML(c)}</div>
       ${decisionsHTML(c)}`;
   }
@@ -700,21 +722,28 @@
     $$('[data-cf-undo-del]', root).forEach((b) => (b.onclick = () => undoDelete(b.dataset.cfUndoDel)));
     wireEdit(root, c);
     $$('[data-cf-filter]', root).forEach((b) => (b.onclick = () => { filter = b.dataset.cfFilter; Company.redraw(); }));
-    $('[data-cf-who]', root)?.addEventListener('click', () => { menu = menu === 'who' ? null : 'who'; Company.redraw(); });
     // Every When control, opening it too, acts on a pick that took over what the typed words said (CompanyFloor.whenChange): the words that were
     // read leave the text and become the pick, whenever they were typed, so a menu left open while typing never acts on a rhythm it lacks.
-    const whenAct = (change) => {
+    const takeWords = (change) => {
       const field = $('#cf-add input', root);
       const r = CompanyFloor.whenChange(field?.value || '', state.bots, pick, { today: CompanyTodo.today(), skip: dropped }, change);
       if (field) field.value = r.input;
       pick = { ...pick, due: r.due, repeat: r.repeat };
-      Company.redraw();
     };
-    $('[data-cf-when]', root)?.addEventListener('click', () => {
-      if (menu === 'when') { menu = null; Company.redraw(); return; }
-      menu = 'when';
-      whenAct((due, repeat) => ({ due, repeat }));
-    });
+    const whenAct = (change) => { takeWords(change); Company.redraw(); };
+    // Who opens on its first item, When on its date field; pressed again, or on Escape, each gives the focus back to its button.
+    const toggle = (which) => {
+      menu = menu === which ? null : which;
+      if (menu === 'when') takeWords((due, repeat) => ({ due, repeat }));
+      Company.redraw();
+      if (menu === 'who') window.BoardMenu?.focusFirst($('#cf-who-menu'));
+      else if (menu === 'when') $('#cf-when-menu [data-cf-due]')?.focus();
+      else $(which === 'who' ? '[data-cf-who]' : '[data-cf-when]')?.focus();
+    };
+    $('[data-cf-who]', root)?.addEventListener('click', () => toggle('who'));
+    $('[data-cf-when]', root)?.addEventListener('click', () => toggle('when'));
+    const whoEl = $('#cf-who-menu', root);
+    if (whoEl && pickersOwner) whoEl.onkeydown = (e) => window.BoardMenu.keys(e, whoEl, pickersOwner);
     $$('[data-cf-pick]', root).forEach((b) => (b.onclick = () => { pick.bot = b.dataset.cfPick || null; menu = null; Company.redraw(); $('#cf-add input')?.focus(); }));
     $('[data-cf-due]', root)?.addEventListener('change', (e) => { const day = e.target.value; whenAct((_due, repeat) => ({ due: day, repeat })); });
     $$('[data-cf-rhythm]', root).forEach((b) => (b.onclick = () => whenAct((due, repeat) => ({ due, repeat: CompanyTodo.pickRhythm(b.dataset.cfRhythm, repeat, due) }))));
@@ -743,7 +772,15 @@
       const o = c.objectives.find((x) => x.id === b.dataset.cfAsk);
       if (o) { openAsk(o); b.setAttribute('aria-expanded', 'true'); }
     }));
-    $$('[data-cf-show]', root).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); menuFor = menuFor === b.dataset.cfShow ? null : b.dataset.cfShow; Company.redraw(); }));
+    $$('[data-cf-show]', root).forEach((b) => (b.onclick = (e) => {
+      e.stopPropagation();
+      const id = b.dataset.cfShow;
+      menuFor = menuFor === id ? null : id;
+      Company.redraw();
+      if (menuFor) window.BoardMenu?.focusFirst($(`[data-cf-goal="${CSS.escape(id)}"] .cf-menu`));
+      else $(`[data-cf-show="${CSS.escape(id)}"]`)?.focus();
+    }));
+    if (goalMenuOwner) $$('[data-cf-goal] .cf-menu', root).forEach((m) => (m.onkeydown = (e) => window.BoardMenu.keys(e, m, goalMenuOwner)));
     $$('[data-cf-display]', root).forEach((b) => (b.onclick = (e) => {
       e.stopPropagation();
       const id = b.closest('[data-cf-goal]').dataset.cfGoal;
@@ -1052,10 +1089,7 @@
     });
   }
 
-  // A click outside the open "Show as" menu, or Escape, closes it.
-  const closeMenu = () => { if (menuFor) { menuFor = null; Company.redraw(); } };
-  document.addEventListener('click', (e) => { if (menuFor && !e.target.closest?.('.cf-menu')) closeMenu(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
+  // The "Show as" menu closes on Escape and an outside click through goalMenuOwner (board-menu.js, above).
 
   Company.steps.home = home;
   // What waits for the owner of one bot, as its desk counts it: the tree of projects shows it too (#689).

@@ -896,6 +896,7 @@
   "Updating…": "Aktualizowanie…",
   "Send now": "Wyślij teraz",
   "Not sent": "Nie wysłano",
+  "Maybe sent": "Możliwe, że wysłano",
   "Kept in Drafts · not sent": "Zostawiono w Wersjach roboczych · nie wysłano",
   "In Drafts · not sent": "W Wersjach roboczych · nie wysłano",
   "Earlier version · show": "Wcześniejsza wersja · pokaż",
@@ -1588,5 +1589,8 @@
     "one": "Zapamiętano {n} notatkę",
     "few": "Zapamiętano {n} notatki",
     "many": "Zapamiętano {n} notatek"
-  }
+  },
+  "Refresh {name}": "Odśwież {name}",
+  "From {first} to {last}, low {lo}, high {hi}": "Od {first} do {last}, najniżej {lo}, najwyżej {hi}",
+  "{label}: {value}": "{label}: {value}"
 }

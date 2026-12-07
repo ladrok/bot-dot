@@ -43,6 +43,7 @@
   "Drawing a view…": "Ansicht wird gezeichnet …",
   "Sent: {text}": "Gesendet: {text}",
   "Not sent": "Nicht gesendet",
+  "Maybe sent": "Vielleicht gesendet",
   "Couldn't copy": "Kopieren fehlgeschlagen",
   "Copied": "Kopiert",
   "Claude is signed out: bots can't work.": "Claude ist abgemeldet: Bots können nicht arbeiten.",
@@ -1981,5 +1982,12 @@
   "Remembered {n} notes": {
     "one": "{n} Notiz gemerkt",
     "other": "{n} Notizen gemerkt"
-  }
+  },
+  "Arrow keys move it, Shift and arrow keys resize it": "Pfeiltasten verschieben, Umschalt und Pfeiltasten ändern die Größe",
+  "Resized {name}": "{name} in der Größe geändert",
+  "Moved {name}": "{name} verschoben",
+  "{names} moved down": "{names} nach unten verschoben",
+  "{label}: {value}": "{label}: {value}",
+  "From {first} to {last}, low {lo}, high {hi}": "Von {first} bis {last}, Tief {lo}, Hoch {hi}",
+  "Refresh {name}": "{name} aktualisieren"
 }

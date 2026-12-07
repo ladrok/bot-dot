@@ -43,6 +43,7 @@
   "Drawing a view…": "Création de la vue…",
   "Sent: {text}": "Envoyé : {text}",
   "Not sent": "Non envoyé",
+  "Maybe sent": "Peut-être envoyé",
   "Couldn't copy": "Copie impossible",
   "Copied": "Copié",
   "Claude is signed out: bots can't work.": "Claude est déconnecté : les bots ne peuvent pas travailler.",
@@ -2037,5 +2038,12 @@
     "one": "{n} note retenue",
     "many": "{n} de notes retenues",
     "other": "{n} notes retenues"
-  }
+  },
+  "Arrow keys move it, Shift and arrow keys resize it": "Les flèches le déplacent, Maj et les flèches le redimensionnent",
+  "Resized {name}": "{name} redimensionné",
+  "Moved {name}": "{name} déplacé",
+  "{names} moved down": "{names} déplacé vers le bas",
+  "{label}: {value}": "{label} : {value}",
+  "From {first} to {last}, low {lo}, high {hi}": "De {first} à {last}, minimum {lo}, maximum {hi}",
+  "Refresh {name}": "Actualiser {name}"
 }

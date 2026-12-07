@@ -728,8 +728,11 @@ class ProjectDeskTest {
                 else -> 200 to "{}"
             }
         }
-        val (_, desk) = desk(fake, reads = true)
-        until("the Store's own reads are done") { fake.asked().any { it.path == "/version" } }
+        val (store, desk) = desk(fake, reads = true)
+        // The Store reads the project on its own as the desk starts looking (it asks /version, then the project, which fails here and says
+        // so). Counting from the /version ask left that read to land after `before` was taken, so it was counted as tidy's own: wait for
+        // the project's read to be over, as it is once its failure is said.
+        until("the Store's own read of the project is over") { store.company.error.value != null }
         runCurrent()
         val before = reads
         assertEquals("", desk.tidy(), "refused: no chat to open")

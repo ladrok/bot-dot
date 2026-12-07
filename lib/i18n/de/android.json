@@ -525,6 +525,7 @@
   "Updating…": "Wird aktualisiert …",
   "Send now": "Jetzt senden",
   "Not sent": "Nicht gesendet",
+  "Maybe sent": "Vielleicht gesendet",
   "Kept in Drafts · not sent": "In Entwürfen behalten · nicht gesendet",
   "In Drafts · not sent": "In Entwürfen · nicht gesendet",
   "Earlier version · show": "Frühere Version · anzeigen",
@@ -1570,5 +1571,8 @@
   "Remembered {n} notes": {
     "one": "{n} Notiz gemerkt",
     "other": "{n} Notizen gemerkt"
-  }
+  },
+  "Refresh {name}": "{name} aktualisieren",
+  "From {first} to {last}, low {lo}, high {hi}": "Von {first} bis {last}, Tief {lo}, Hoch {hi}",
+  "{label}: {value}": "{label}: {value}"
 }

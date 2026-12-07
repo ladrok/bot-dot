@@ -548,6 +548,7 @@
   "Login not saved: {why}": "Login niet opgeslagen: {why}",
   "that didn't work": "dat lukte niet",
   "Sending…": "Versturen…",
+  "Maybe sent": "Misschien verstuurd",
   "Oldest {age}": "Oudste {age}",
   "Letting it use the login…": "Login wordt gedeeld…",
   "saved for {site}": "opgeslagen voor {site}",
@@ -699,5 +700,8 @@
   "Remembered {n} notes": {
     "one": "{n} notitie onthouden",
     "other": "{n} notities onthouden"
-  }
+  },
+  "Refresh {name}": "{name} vernieuwen",
+  "From {first} to {last}, low {lo}, high {hi}": "Van {first} naar {last}, laagste {lo}, hoogste {hi}",
+  "{label}: {value}": "{label}: {value}"
 }

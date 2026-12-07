@@ -187,6 +187,20 @@ class ProjectCardsTest {
         assertEquals(listOf(0.04f), ProjectCards.barHeights(listOf(CardBar("M", 0.0))))
     }
 
+    // The words a screen reader gets for a card's chart (#1888): the same as the web page's, which test/card-charts-readable-web.test.js asserts.
+    @Test fun aSparkIsReadInWordsFromItsPointsAndNeedsTwo() {
+        assertEquals("From 3 to 5, low 1, high 9", ProjectCards.sparkSummary(listOf(3.0, 1.0, 9.0, 5.0)))
+        assertEquals("a point that is no number is left out", "From 2.46 to 0.5, low 0.5, high 10", ProjectCards.sparkSummary(listOf(2.456, Double.NaN, 10.0, 0.5)))
+        assertNull("one point draws no line", ProjectCards.sparkSummary(listOf(1.0)))
+        assertNull(ProjectCards.sparkSummary(emptyList()))
+    }
+
+    @Test fun aBarSaysItsLabelAndValueAndTheLastOneTakesTheCardsTone() {
+        assertEquals("Mon: 3", ProjectCards.barLabel(CardBar("Mon", 3.0)))
+        assertEquals("Tue: 2.5", ProjectCards.barLabel(CardBar("Tue", 2.5)))
+        assertEquals(listOf("ok", "bad", "muted", "muted", "muted"), listOf("ok", "bad", "muted", null, "weird").map { ProjectCards.lastBarTone(it) })
+    }
+
     @Test fun aCardBuiltAMomentAgoIsTheOneThatWasBuilding() {
         val building = ProjectCard(id = "a", state = "building")
         val ready = building.copy(state = "ready", body = CardBody(value = "3"))

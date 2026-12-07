@@ -43,6 +43,7 @@
   "Drawing a view…": "Рисую вид…",
   "Sent: {text}": "Отправлено: {text}",
   "Not sent": "Не отправлено",
+  "Maybe sent": "Возможно, отправлено",
   "Couldn't copy": "Не удалось скопировать",
   "Copied": "Скопировано",
   "Claude is signed out: bots can't work.": "Вход в Claude не выполнен: боты не могут работать.",
@@ -2037,5 +2038,12 @@
     "one": "Запомнена {n} заметка",
     "few": "Запомнены {n} заметки",
     "many": "Запомнено {n} заметок"
-  }
+  },
+  "Arrow keys move it, Shift and arrow keys resize it": "Стрелки перемещают плитку, Shift и стрелки меняют её размер",
+  "Resized {name}": "Размер изменён: {name}",
+  "Moved {name}": "Перемещено: {name}",
+  "{names} moved down": "Сдвинуто вниз: {names}",
+  "{label}: {value}": "{label}: {value}",
+  "From {first} to {last}, low {lo}, high {hi}": "От {first} до {last}, минимум {lo}, максимум {hi}",
+  "Refresh {name}": "Обновить {name}"
 }

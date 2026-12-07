@@ -1154,6 +1154,14 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
         })
     }
     suspend fun dismissSuggestion(chatId: String) { send("POST", "/chief/chats/${enc(chatId)}/dismiss") }
+    /**
+     * The tap on the card of the Chief's message at [index] of the whole chat whose action the server keeps (`prepared-actions`,
+     * ADR 291): [yes] sends it, no puts the card away. The chat is read again for how it ended; a refusal (a second tap, an
+     * older version) throws with its reason.
+     */
+    suspend fun tapPrepared(chatId: String, index: Int, yes: Boolean) {
+        send("POST", "/chief/chats/${enc(chatId)}/messages/$index/prepared", buildJsonObject { put("answer", if (yes) "yes" else "no") })
+    }
     /** Rate the unasked message at [index] of the whole chat: "up", "down", or null to clear it (Ratings). */
     suspend fun rate(chatId: String, index: Int, rating: String?) {
         send("PUT", "/chief/chats/${enc(chatId)}/messages/$index/rating", buildJsonObject { put("rating", rating) })

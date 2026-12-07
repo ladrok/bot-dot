@@ -509,6 +509,7 @@
   "Login not saved: {why}": "Giriş kaydedilmedi: {why}",
   "that didn't work": "olmadı",
   "Sending…": "Gönderiliyor…",
+  "Maybe sent": "Gönderilmiş olabilir",
   "Oldest {age}": "En eskisi {age}",
   "Letting it use the login…": "Girişi kullanmasına izin veriliyor…",
   "saved for {site}": "{site} için kayıtlı",
@@ -660,5 +661,8 @@
   "Remembered {n} notes": {
     "one": "{n} not hatırlandı",
     "other": "{n} not hatırlandı"
-  }
+  },
+  "Refresh {name}": "Yenile: {name}",
+  "From {first} to {last}, low {lo}, high {hi}": "{first} değerinden {last} değerine, en düşük {lo}, en yüksek {hi}",
+  "{label}: {value}": "{label}: {value}"
 }

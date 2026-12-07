@@ -47,7 +47,7 @@ One member's chance to answer in a group: a run of that bot which belongs to the
 _Avoid_: reply (a turn can end without one), round, step
 
 **Pass**:
-A turn that ends with nothing to say. It shows nothing and is no new reply. When every turn of a message passed, the message says who had nothing to add (one faint line under it); a member the owner named alone may not pass.
+A turn that ends with nothing to say. It shows nothing and is no new reply. When every turn of a message passed, the message says who had nothing to add (one faint line under it); a member the owner named alone may not pass. A paused member is no pass, since it read nothing: when the owner names one, or a bot that is no member, one faint line under the message says so.
 _Avoid_: skip (a paused or deleted member is skipped: it gets no turn), silent reply
 
 **Hand on**:

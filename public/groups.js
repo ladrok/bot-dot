@@ -502,9 +502,10 @@ function silentLine(m) {
   const names = (Array.isArray(m.silent) ? m.silent : []).map((id) => memberName(id));
   return names.length ? trn(names.length, '{names} had nothing to add', '{names} had nothing to add', { names: namesList(names) }) : '';
 }
-// A hand-on that gave no turn (`noTurn`, ADR 019, #2017): under a reply that named a paused member, a bot that is
-// no member of the group, or members after its writer had left the group. One faint line each, in the words of the
-// case, by the names as they were when it was read. It is no reply and notifies nobody. [] for none. The shape is
+// What gave no turn (`noTurn`, ADR 019, #2017): under a reply whose hand-on named a paused member, a bot that is no
+// member of the group, or members after its writer had left the group; and under the owner's own message that named a
+// paused member or a bot that is no member (#2018, `paused` and `outside` only). One faint line each, in the words of
+// the case, by the names as they were when it was read. It is no reply and notifies nobody. [] for none. The shape is
 // { paused?: [{ id, name }], outside?: [{ id, name }], left?: { writer: { id, name }, named: [{ id, name }] } }.
 function noTurnLines(noTurn) {
   const names = (list) => (Array.isArray(list) ? list : []).map((x) => (typeof x?.name === 'string' ? x.name : '')).filter(Boolean);
@@ -547,14 +548,16 @@ function groupMessageHTML(m, chat, prev = null) {
     <div class="stack">
       ${as ? groupNameHTML(as.id, as.color, as.name) : `<div class="g-name" style="--c:${Unread.tint(CHIEF_COLOR)}">${esc(chiefTitle())}</div>`}
       <div class="bubble from-bot" data-expand><div class="clamp">${escMentions(text, chat, true)}</div></div>
-      <div class="bubble-meta${waits ? '' : ' on-hover'}">${waits ? `<span>${esc(waits)}</span>` : ''}${text ? copyBtn(text) : ''}</div>
+      <div class="bubble-meta${waits ? '' : ' on-hover'}">${waits ? `<span>${esc(waits)}</span>` : ''}${text ? copyBtn(text) : ''}</div>${noTurnHTML(m)}
     </div></div>`;
   return `<div class="bubble-row from-me" data-gmsg="${esc(m.id)}"><div class="stack mine">
     ${groupQuestionHTML(m.question, prev)}
     <div class="bubble from-me" data-expand data-text="${esc(text)}"><div class="clamp">${escMentions(text, chat)}</div>${filesHTML(Array.isArray(m.attachments) ? m.attachments : [], chat)}</div>
-    <div class="bubble-meta${waits ? '' : ' on-hover'}">${waits ? `<span>${esc(waits)}</span>` : ''}${text ? copyBtn(text) : ''}</div>
+    <div class="bubble-meta${waits ? '' : ' on-hover'}">${waits ? `<span>${esc(waits)}</span>` : ''}${text ? copyBtn(text) : ''}</div>${noTurnHTML(m)}
   </div></div>`;
 }
+// Under the owner's message: what it named that got no turn, one faint line each (#2018), also when others replied.
+const noTurnHTML = (m) => noTurnLines(m.noTurn).map((line) => `<div class="bubble-meta"><span>${esc(line)}</span></div>`).join('');
 function groupQuestionHTML(q, prev) {
   if (!q || typeof q !== 'object' || typeof q.runId !== 'string' || typeof q.text !== 'string' || !q.text.trim()) return '';
   if (prev?.type === 'reply' && prev.run?.id === q.runId) return '';
@@ -570,7 +573,7 @@ function groupWaitingHTML(m, chat) {
   const steer = waits && canSteerGroup() ? `<button type="button" data-steer="${esc(m.id)}">${tr('Steer')}</button>` : '';
   return `<div class="bubble-row from-me"><div class="stack mine">
     <div class="bubble from-me waits" data-text="${esc(text)}">${escMentions(text, chat)}${filesHTML(Array.isArray(m.attachments) ? m.attachments : [], chat)}</div>
-    <div class="bubble-meta"><span>${esc(line)}</span>${steer}<button type="button" data-take-back="${esc(m.id)}">${tr('Take back')}</button></div>
+    <div class="bubble-meta"><span>${esc(line)}</span>${steer}<button type="button" data-take-back="${esc(m.id)}">${tr('Take back')}</button></div>${noTurnHTML(m)}
   </div></div>`;
 }
 // One reply: its bot's head beside it and its bot's name above it, in the bot's colour. A reply that failed, was
@@ -816,7 +819,7 @@ function renderGroupChat() {
   const items = $('.g-items', thread);
   // A search match among folded replies opens them (ADR 201).
   if (state.jump?.runId && state.jump.group?.id === g.id) { const f = groupFolded(chatItems(chat)).get(state.jump.runId); if (f) openFolds.add(f); }
-  const sig = JSON.stringify([chatItems(chat).map((x) => (x.type === 'message' ? [x.id, x.text, x.waitsFor, x.canTakeBack, x.attachments, x.answer, x.silent] : [x.id, x.run.status, x.run.endedAt, x.noTurn])),
+  const sig = JSON.stringify([chatItems(chat).map((x) => (x.type === 'message' ? [x.id, x.text, x.waitsFor, x.canTakeBack, x.attachments, x.answer, x.silent, x.noTurn] : [x.id, x.run.status, x.run.endedAt, x.noTurn])),
     chat.more, chat.asks?.runId || null, newFirst, signedOut.on, mentionSig(), g.name, look, [...openFolds]]);
   if (root.dataset.sig !== sig) {
     const atBottom = !root.dataset.sig || thread.scrollHeight - thread.scrollTop - thread.clientHeight < 120;

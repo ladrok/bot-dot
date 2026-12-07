@@ -63,7 +63,7 @@ test('a message with one reply, or with a failed turn, says nothing of who passe
   fs.rmSync(path.join(srv.out, `fail-${shortName(b.name)}.txt`), { force: true });
 });
 
-test('a member that was paused is named among those that had nothing to add', async () => {
+test('a paused member is never among those that had nothing to add: it read nothing (#2018)', async () => {
   const { group, bots: [a, b, c] } = await team(['Gus', 'Hal', 'Ivy']);
   const job = (await srv.api(`/bots/${c.id}/jobs`, { method: 'POST', body: { name: 'Nightly', kind: 'ai', cron: '0 3 * * *', prompt: 'Do it.' } })).data;
   await srv.api(`/bots/${c.id}/jobs/${job.id}`, { method: 'PUT', body: { enabled: false } });
@@ -71,11 +71,12 @@ test('a member that was paused is named among those that had nothing to add', as
   reply(a, PASS);
   reply(b, PASS);
   const m = await settled(group, (await send(group, 'Anything to add?')).data.id);
-  assert.deepEqual(m.silent, [a.id, b.id, c.id], 'the paused member is in it, in the group\'s order');
+  assert.deepEqual(m.silent, [a.id, b.id], 'only those that read it and passed');
+  assert.equal(m.noTurn, undefined, 'a message that named nobody has no line for it');
   assert.equal(ranOf(c).length, 0);
 });
 
-test('who had nothing to add is kept when the line ends: resuming a paused member later changes nothing under it', async () => {
+test('who had nothing to add is kept when the line ends: pausing or resuming a member later changes nothing under it', async () => {
   const { group, bots: [a, b, c] } = await team(['Max', 'Nell', 'Ola']);
   const job = (await srv.api(`/bots/${c.id}/jobs`, { method: 'POST', body: { name: 'Nightly', kind: 'ai', cron: '0 3 * * *', prompt: 'Do it.' } })).data;
   const setPaused = (paused) => srv.api(`/bots/${c.id}/jobs/${job.id}`, { method: 'PUT', body: { enabled: !paused } });
@@ -83,12 +84,12 @@ test('who had nothing to add is kept when the line ends: resuming a paused membe
   reply(a, PASS);
   reply(b, PASS);
   const m = await settled(group, (await send(group, 'Anything to add?')).data.id);
-  assert.deepEqual(m.silent, [a.id, b.id, c.id]);
+  assert.deepEqual(m.silent, [a.id, b.id]);
   const silentNow = async () => (await chatOf(group)).items.find((x) => x.id === m.id).silent;
   await setPaused(false);
-  assert.deepEqual(await silentNow(), [a.id, b.id, c.id], 'resumed later: it was paused when the line ended');
+  assert.deepEqual(await silentNow(), [a.id, b.id], 'resumed later: it was paused when the line ended');
   await setPaused(true);
-  assert.deepEqual(await silentNow(), [a.id, b.id, c.id], 'paused again: the same');
+  assert.deepEqual(await silentNow(), [a.id, b.id], 'paused again: the same');
   await setPaused(false);
 });
 

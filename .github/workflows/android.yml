@@ -12,6 +12,10 @@
 # hand (Actions → Android → Run workflow, on main). A merge to main releases nothing. The nightly image build
 # (images.yml, two hours later) sees the new release and carries it; a run by hand starts the image build itself.
 #
+# One approval: the owner approves a release once, in the approve job (environment release-approval, the only one with
+# a required reviewer, main only). Everything else waits for nothing: build, publish and play use the release
+# environment for its secrets only, and the image build a run by hand starts (images.yml) asks for nothing again.
+#
 # Where it runs: on GitHub's own machines (#528), whose ubuntu-latest has the Android SDK.
 name: Android
 
@@ -56,17 +60,28 @@ jobs:
           [ -z "$CHANGED" ] || release "Changed since $TAG: $(printf '%s ' $CHANGED)" true
           release "Nothing in android/ changed since $TAG: no release tonight." false
 
+  # The one approval of a release (environment release-approval: the owner is its required reviewer, main only, no
+  # secrets). It starts beside the tests, so the owner is asked at the start and nothing else waits for them.
+  approve:
+    environment: release-approval
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Releasing botdot for Android 0.1.${{ github.run_number }} from ${GITHUB_SHA::7}, approved."
+
   test:
     needs: plan
     if: needs.plan.outputs.release == 'true'
     uses: ./.github/workflows/tests.yml
     with: { server: false }
 
-  # Builds and signs beside the tests; the publish job releases it only once they pass. The signed app goes to the
-  # publish job as an artifact of this run, kept one day.
+  # Builds and signs beside the tests, once the release is approved; the publish job releases it only once they pass.
+  # The signed app goes to the publish job as an artifact of this run, kept one day. The release environment is here
+  # for its signing secrets; it has no reviewer, the approve job is the approval.
   build:
     environment: release
-    needs: plan
+    needs: [plan, approve]
     if: needs.plan.outputs.release == 'true'
     runs-on: ubuntu-latest
     defaults:
@@ -142,7 +157,7 @@ jobs:
         run: rm -f "$RUNNER_TEMP/release.jks"
 
   publish:
-    environment: release
+    environment: release # for BOTDOT_RELEASE_PRIVATE_KEY; no approval of its own
     needs: [test, build] # nothing is published when a test fails
     runs-on: ubuntu-latest
     steps:
@@ -187,7 +202,7 @@ jobs:
   # Google Play's internal testing track, when the release environment has PLAY_SERVICE_ACCOUNT_JSON (docs/google-play.md).
   # After the tests, like the GitHub release; promoting to closed testing or production stays a step in Play Console.
   play:
-    environment: release
+    environment: release # for PLAY_SERVICE_ACCOUNT_JSON; no approval of its own
     needs: [test, build]
     runs-on: ubuntu-latest
     steps:

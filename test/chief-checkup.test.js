@@ -122,7 +122,7 @@ test('it is told what botdot recorded: the owner\'s chats, a failed scheduled ru
   assert.match(stdin, /Jobs:\n- "Menu check" \(AI, [^)]*\): 4 runs in the window, 3 found nothing, 0 failed\./);
   assert.match(stdin, /## Cook: Plans the meals\n[\s\S]*?Messages from other bots it has not read:\n- since \S+ \S+, from Web Surfer: Please plan around the rail strike\./);
   assert.match(stdin, /## The Board's tiles\n- Disk space \(under "Homelab"\): value/);
-  assert.match(stdin, /Proposed before \(the last 60 days, newest first\):\n\(nothing yet\)/);
+  assert.match(stdin, /Proposed before \(the last 90 days, newest first\):\n\(nothing yet\)/);
   assert.doesNotMatch(stdin, /bank card|4111|secret card/, 'a run the owner left out is read by no checkup');
 });
 

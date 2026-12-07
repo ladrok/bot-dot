@@ -247,8 +247,9 @@ const flush = async () => { for (let i = 0; i < 8; i++) await new Promise((r) =>
 // The page's timers and clock move by `ms`, in steps (the page's own interval ticks every 300 ms), with its promises settled in between.
 const advance = async (ms, step = 100) => { for (let t = 0; t < ms; t += step) { mock.timers.tick(Math.min(step, ms - t)); await flush(); } };
 const fake = (t) => { mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'] }); t.after(() => mock.timers.reset()); };
-const openFake = async (p) => { p.Voice.attach(p.form, bot); await flush(); p.form.parts['.voice-btn'].onclick(); await flush(); p.ctx.state.runs = [run]; };
-const commit = async (p, text) => { p.say({ message_type: 'committed_transcript', text }); await flush(); };
+const openFake = async (p) => { p.Voice.attach(p.form, bot); await flush(); p.form.parts['.voice-btn'].onclick(); await flush(); };
+// The bot's run appears after the owner's words (unless the test already has runs on the page: ones that were going before them).
+const commit = async (p, text) => { p.say({ message_type: 'committed_transcript', text }); await flush(); if (!p.ctx.state.runs.length) p.ctx.state.runs = [run]; };
 const fillerPlays = (p) => p.log.plays.filter((src) => src.startsWith('blob:filler:')).map((src) => src.slice('blob:filler:'.length));
 
 test('web: the fillers are made once for the conversation (and again for another voice), not for each turn', async (t) => {
@@ -466,4 +467,72 @@ test('web: each turn logs where its time went, from the committed transcript', a
   await p.Voice.ended({ id: 'r2', botId: 'b1', trigger: 'manual' });
   assert.equal(p.log.console.at(-1), '[voice] turn: sent +0ms, run +0ms, first text none, first sentence none, audio fetched none, playing none');
   p.Voice.hangUp();
+});
+
+// The owner speaks while the bot is still on run A: A's planner is dropped, their message waits its turn and runs as B.
+const runA = run;
+const runB = { id: 'B', botId: 'b1', status: 'running', trigger: 'manual' };
+
+test("web: a run that was going when the owner spoke is not the turn's run: the line is B's, and logged when B's audio plays", async (t) => {
+  fake(t);
+  const p = page();
+  await openFake(p);
+  await commit(p, 'first question'); // at 0; A starts after it, so it is that turn's
+  await advance(700);
+  p.log.audio.onended(); // its filler is said
+  await flush();
+  await advance(300);
+  p.Voice.started(runA);
+  p.Voice.draft(runA, 'The first answer begins here. It goes on and on. And more');
+  await flush();
+  const first = '[voice] turn: sent +0ms, run +1000ms, first text +1000ms, first sentence +1000ms, audio fetched +1000ms, playing +1000ms';
+  assert.deepEqual(p.log.console, [first]);
+  // They talk over A: its planner is dropped, and the message waits its turn.
+  await commit(p, 'wait, something else'); // the turn: A was going when it came
+  assert.equal(p.log.sent.length, 2);
+  const fillers = fillerPlays(p).length;
+  p.Voice.draft(runA, 'The first answer begins here. It goes on and on. And more. Still more of A. And yet more');
+  await advance(100);
+  p.Voice.started(runA);
+  await flush();
+  await advance(700);
+  assert.equal(fillerPlays(p).length, fillers + 1, "A's words do not count as the reply being ready: the filler is said");
+  await p.Voice.ended(runA);
+  assert.deepEqual(p.log.console, [first], 'A ending logs no line: this turn has no run yet');
+  // B starts, and its first sentence is the turn's.
+  await advance(500); // 1300 after the words
+  p.ctx.state.runs = [runA, runB];
+  p.Voice.started(runB);
+  await advance(200);
+  p.Voice.draft(runB, 'Second answer is here, for you. It is short');
+  await flush();
+  assert.deepEqual(p.log.console, [first], 'the filler is still playing: the line waits for the audio of B');
+  p.log.audio.onended(); // the filler ends
+  await flush();
+  assert.equal(p.log.console.length, 2);
+  assert.equal(p.log.console[1], '[voice] turn: sent +0ms, run +1300ms, first text +1500ms, first sentence +1500ms, audio fetched +1500ms, playing +1500ms');
+  p.Voice.hangUp();
+  assert.equal(p.log.console.length, 2, 'once');
+});
+
+test('web: a redraw that follows the old run again does not claim the turn', async (t) => {
+  fake(t);
+  const p = page();
+  await openFake(p);
+  p.ctx.state.runs = [runA]; // going before the words
+  await commit(p, 'something');
+  await advance(100);
+  p.Voice.started(runA); // the chat was drawn again: the bot's older run is followed once more
+  p.Voice.draft(runA, 'Old news for you. And more');
+  await flush();
+  p.log.audio.onended(); // A's sentence is said
+  await flush();
+  p.ctx.state.runs = [runA, runB];
+  await advance(100);
+  p.Voice.started(runB);
+  await advance(100);
+  p.Voice.draft(runB, 'New news for you. And more');
+  await flush();
+  p.Voice.hangUp();
+  assert.deepEqual(p.log.console, ['[voice] turn: sent +0ms, run +200ms, first text +300ms, first sentence +300ms, audio fetched +300ms, playing +300ms']);
 });

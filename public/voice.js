@@ -178,10 +178,12 @@ const Voice = (() => {
     turn.reported = true;
     console.log(`[voice] turn: ${LABELS.map(([k, label]) => (turn.marks[k] == null ? `${label} none` : `${label} +${turn.marks[k]}ms`)).join(', ')}`);
   }
-  // The turn a run's news belongs to: the owner's latest, whose run is the first one that starts after it.
+  // The turn a run's news belongs to: the owner's latest, whose run is the first one that starts after their words. A run
+  // the bot already had then (it was still writing when they spoke over it, or the chat was drawn again and follows it
+  // once more) is not it: that run's words are the old reply's, and the owner's message runs as a new one.
   function turnOf(c, run) {
     const t = c.turn;
-    if (!t || (t.runId && t.runId !== run.id)) return null;
+    if (!t || t.before.has(run.id) || (t.runId && t.runId !== run.id)) return null;
     if (!t.runId) { t.runId = run.id; mark(t, 'run'); }
     return t;
   }
@@ -257,7 +259,7 @@ const Voice = (() => {
   async function sendHeard(c, text) {
     report(c.turn);
     clearTimeout(c.turn?.timer);
-    const turn = (c.turn = { at: Date.now(), marks: {}, runId: null });
+    const turn = (c.turn = { at: Date.now(), marks: {}, runId: null, before: new Set(state.runs.filter((r) => r.botId === c.botId).map((r) => r.id)) });
     ensureFillers(c); // a no-op unless the voice changed
     turn.timer = setTimeout(() => acknowledge(c, turn), FILLER_AFTER_MS);
     try { await globalThis.sendVoiceMessage(c.botId, text); mark(turn, 'sent'); } catch (e) { clearTimeout(turn.timer); if (c.turn === turn) c.turn = null; toast(e.message, true); }

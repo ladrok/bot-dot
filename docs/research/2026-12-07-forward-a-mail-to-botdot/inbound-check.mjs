@@ -1,12 +1,21 @@
 // The decision a botdot machine would make about one inbound mail before any of its text reaches a prompt:
-// did a receiver we trust say the sender's domain authenticated (DMARC pass, aligned), and is the sender one of the
-// owner's own addresses? Written for the findings in ../2026-12-07-forward-a-mail-to-botdot.md (point 5).
+// did a receiver we trust say the sender's DOMAIN authenticated (DMARC pass, aligned), is the sender one of the owner's
+// own addresses, and is that address on a domain whose provider is DECLARED to enforce send-as per mailbox?
+// Written for the findings in ../2026-12-07-forward-a-mail-to-botdot.md ("Proving it is the owner's").
+//
+// DMARC authenticates the domain, not the mailbox. An aligned dmarc=pass says "this domain sent it"; it says nothing of
+// the local part. On a work or shared domain a colleague, or any service the domain lets send for it, can send
+// From: owner@work.example with an aligned pass, and no header can tell. So the owner check holds ONLY where the provider
+// itself refuses a From that the authenticated mailbox may not use. That is a fact about the provider, which this script
+// cannot see: the operator declares it per domain (--per-mailbox-domain), and with none declared every mail is refused.
+// Which providers do so is not verified (the findings say what was and was not found).
 //
 // It reads ONE local file, makes NO network call, holds NO secret, and prints a verdict and a reason, never the mail.
 // It proves our rule against crafted samples; it proves nothing about what any provider actually writes (not verified).
 //
 //   node inbound-check.mjs --selftest
-//   node inbound-check.mjs <file.eml> --authserv mx.example.net --owner me@example.com [--owner other@example.com]
+//   node inbound-check.mjs <file.eml> --authserv mx.example.net --owner me@example.com [--owner other@example.com] \
+//        --per-mailbox-domain example.com [--per-mailbox-domain other.example]
 //
 // Rules (each is a case of --selftest):
 //  1. Only the FIRST Authentication-Results field counts, and only when its authserv-id is the one named. A receiver
@@ -22,6 +31,9 @@
 //     in" proves nothing. A pass that names no header.from cannot be tied to the From address and is refused.
 //  4. Exactly one From address, one of the owner's. A display name, a quoted string and a comment are not an address.
 //  5. header.from is the From address's domain.
+//  6. The From domain is one the operator declared as enforcing send-as per mailbox (exact match, not a parent domain).
+//     Not declared, or nothing declared: refused, however good the DMARC pass, because a pass cannot show the mailbox.
+//     A declared domain is the operator's assertion, not something this script or the header proves.
 import { closeSync, constants, fstatSync, openSync, readSync, realpathSync } from 'node:fs';
 import { timingSafeEqual } from 'node:crypto';
 import { argv, exit } from 'node:process';
@@ -115,11 +127,13 @@ export function addressOf(value) {
   return angle[0][1].trim();
 }
 
-// { ok, reason }. owners: the owner's own addresses. authserv: the receiver's authserv-id (host name).
-export function decide(raw, { owners, authserv }) {
+// { ok, reason }. owners: the owner's own addresses. authserv: the receiver's authserv-id (host name). perMailboxDomains:
+// the domains declared to enforce send-as per mailbox (default none: every mail is refused).
+export function decide(raw, { owners, authserv, perMailboxDomains }) {
   if (!authserv || !HOST.test(authserv)) return { ok: false, reason: 'bad authserv-id' };
   const mine = (owners || []).filter((o) => ADDRESS.test(o));
   if (!mine.length) return { ok: false, reason: 'no valid owner address' };
+  const perMailbox = (perMailboxDomains || []).filter((d) => HOST.test(d) && d.includes('.') && !d.startsWith('.'));
   const fields = headersOf(raw);
   const results = fields.filter((f) => f.name === 'authentication-results');
   if (!results.length) return { ok: false, reason: 'no Authentication-Results: results unavailable' };
@@ -140,12 +154,16 @@ export function decide(raw, { owners, authserv }) {
   if (!ADDRESS.test(from)) return { ok: false, reason: 'not exactly one From address' };
   if (!same(named[0].value, from.split('@')[1])) return { ok: false, reason: 'header.from is not the From domain' };
   if (!mine.some((o) => same(o, from))) return { ok: false, reason: 'From is not one of the owner\'s addresses' };
-  return { ok: true, reason: 'dmarc pass and the sender is the owner' };
+  if (!perMailbox.some((d) => same(d, from.split('@')[1]))) {
+    return { ok: false, reason: 'the From domain is not declared to enforce send-as per mailbox: dmarc pass proves the domain only, not the mailbox' };
+  }
+  return { ok: true, reason: 'dmarc pass for the owner\'s domain, From is an owner address' };
 }
 
 function selftest() {
   const owners = ['me@example.com'];
   const authserv = 'mx.example.net';
+  const perMailboxDomains = ['example.com']; // declared for the crafted samples only: no real provider was observed
   const AR = 'Authentication-Results:';
   const mail = (ar, from = 'Me <me@example.com>', extra = '') => `${ar}\r\nFrom: ${from}\r\nTo: chief@in.example.org\r\n${extra}Subject: x\r\n\r\nbody`;
   const pass = `${AR} mx.example.net; spf=pass; dkim=pass; dmarc=pass header.from=example.com`;
@@ -191,9 +209,19 @@ function selftest() {
     ['method version and a reason', mail(`${AR} mx.example.net; dkim/1=pass reason="good signature" header.d=example.com; dmarc/1=pass header.from=example.com`), true],
     ['a comment after the address is not part of it', mail(pass, 'me@example.com (<x@evil.test>)'), true],
   ];
+  // The sixth rule (domain declared per mailbox). A 4th element overrides the options of a case.
+  cases.push(
+    ['owner on a work domain that is NOT declared: refused although dmarc passes', mail(pass.replace('example.com', 'work.example'), 'Me <me@work.example>'), false, { owners: ['me@work.example'] }],
+    ['no domain declared at all: refused although everything else holds', mail(pass), false, { perMailboxDomains: [] }],
+    ['a declared parent domain does not cover a subdomain', mail(pass.replace('example.com', 'mail.example.com'), 'me@mail.example.com'), false, { owners: ['me@mail.example.com'] }],
+    ['a wildcard or bare label is not a declared domain', mail(pass), false, { perMailboxDomains: ['*', '.example.com', 'com'] }],
+    ['declared domain in upper case still matches', mail(pass), true, { perMailboxDomains: ['EXAMPLE.COM'] }],
+    // The limit of the whole rule, kept visible: on a declared domain the check is only as good as the provider's own.
+    ['KNOWN LIMIT: a colleague of the declared domain, aligned pass, From set to the owner, is accepted', mail(`${AR} mx.example.net; spf=pass smtp.mailfrom=colleague@example.com; dkim=pass header.d=example.com; dmarc=pass header.from=example.com`), true],
+  );
   let ran = 0; let bad = 0;
-  for (const [name, raw, want] of cases) {
-    const got = decide(raw, { owners, authserv });
+  for (const [name, raw, want, opts] of cases) {
+    const got = decide(raw, { owners, authserv, perMailboxDomains, ...opts });
     ran++;
     const ok = got.ok === want;
     if (!ok) bad++;
@@ -221,19 +249,20 @@ function readRegular(file) {
 function main() {
   const args = argv.slice(2);
   if (args.includes('--selftest')) exit(selftest() ? 0 : 1);
-  const owners = []; let authserv = ''; let file = '';
+  const owners = []; const perMailboxDomains = []; let authserv = ''; let file = '';
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--owner') owners.push(args[++i] || '');
     else if (args[i] === '--authserv') authserv = args[++i] || '';
+    else if (args[i] === '--per-mailbox-domain') perMailboxDomains.push(args[++i] || '');
     else if (args[i].startsWith('--')) { console.error(`unknown option: ${args[i].slice(0, 40)}`); exit(2); }
     else if (!file) file = args[i];
     else { console.error(`unexpected argument: ${args[i].slice(0, 40)}`); exit(2); }
   }
-  if (!file) { console.error('usage: node inbound-check.mjs <file.eml> --authserv <host> --owner <address> [--owner ...] | --selftest'); exit(2); }
+  if (!file) { console.error('usage: node inbound-check.mjs <file.eml> --authserv <host> --owner <address> [--owner ...] --per-mailbox-domain <domain> [...] | --selftest'); exit(2); }
   let text = null;
   try { text = readRegular(file); } catch { /* a missing file, a symbolic link or no permission: refused the same way */ }
   if (text === null) { console.error('refused: not a readable regular file (no symbolic link) of at most 1 MiB'); exit(2); }
-  const got = decide(text, { owners, authserv });
+  const got = decide(text, { owners, authserv, perMailboxDomains });
   console.log(`${got.ok ? 'accept' : 'reject'}: ${got.reason}`);
   exit(got.ok ? 0 : 1);
 }

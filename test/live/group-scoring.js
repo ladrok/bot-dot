@@ -5,7 +5,7 @@
 // repeats one before it, whether a hand-on reached the member it named, whether the line ended by itself below the
 // limit, and that a member the owner named alone did not pass. The numbers that go with it (the runs of the message
 // and the time from the owner's message to the end of its line) are there to compare two runs, not to pass or fail.
-const { isPass, withoutCode, LIMIT } = require('../../lib/group-chat');
+const { isPass, withoutQuotes, LIMIT } = require('../../lib/group-chat');
 const { findMentions, shortName } = require('../../public/mentions');
 
 // What a member of the group is called in a mention, as the server reads one (lib/group-chat.js namedIn).
@@ -42,13 +42,13 @@ function repeats(a, b) {
 
 // The members a reply names as the server reads a hand-on (lib/group-chat.js namedIn), the writer itself left out.
 function namedIn(text, members, writer) {
-  return [...new Set(findMentions(withoutCode(text), ctxOf(members)).filter((m) => m.kind === 'bot' && m.bot !== writer).map((m) => m.bot))];
+  return [...new Set(findMentions(withoutQuotes(text), ctxOf(members)).filter((m) => m.kind === 'bot' && m.bot !== writer).map((m) => m.bot))];
 }
 
 // The `@` words of a reply that name no member: a hand-on that was meant and reached nobody ("@Claude Coder" for a member
 // "Claude Coder" names Claude, not the member). "@all" and what stands in code are read as the server reads them.
 function strayMentions(text, members) {
-  const plain = withoutCode(text);
+  const plain = withoutQuotes(text);
   const spans = findMentions(plain, ctxOf(members)).map((m) => [m.start, m.end]);
   const stray = [];
   for (const m of plain.matchAll(/(?<![\p{L}\p{N}_])@([\p{L}\p{N}_-]+)/gu)) {
@@ -62,7 +62,8 @@ function strayMentions(text, members) {
 
 // seen: { members: [{ id, name }], named: [ids] (the members the owner named, none when nobody), turns: [{ botId, status,
 //   passed, text, by: the member that handed it on or null, startedAt, endedAt }] in the order they were given, before:
-//   [text] (the replies of the messages before it), done, limit, stopped, ms (the time from the owner's message to the end
+//   [text] (the replies of the messages before it), lastSpeaker: the member whose reply ended the messages before it (a
+//   follow-up is meant for it; the case's `last` stands in where none is known), done, limit, stopped, ms (the time from the owner's message to the end
 //   of its line) }.
 // The turns a member of it handed on are `by`; the others are the owner's message's own.
 function facts(seen) {
@@ -139,8 +140,8 @@ function score(c, seen) {
     checks.push(check('handed-on', f.handOns > 0, f.handOns ? `${f.handOns} hand-on${f.handOns === 1 ? '' : 's'}` : 'no member handed the work on'));
   }
   if (c.kind === 'follow-up') {
-    const last = byName(c.last);
-    checks.push(check('last-speaker-answered', !!last && f.replied.includes(last.id), !last ? `no member ${c.last}` : f.replied.includes(last.id) ? `${c.last} answered` : `${c.last} did not answer${f.replied.length ? `; ${f.replied.map(f.nameOf).join(', ')} did` : ''}`));
+    const last = members.find((m) => m.id === seen.lastSpeaker) || byName(c.last);
+    checks.push(check('last-speaker-answered', !!last && f.replied.includes(last.id), !last ? `no member ${c.last}` : f.replied.includes(last.id) ? `${last.name} answered` : `${last.name} did not answer${f.replied.length ? `; ${f.replied.map(f.nameOf).join(', ')} did` : ''}`));
   }
   return { pass: checks.every((x) => x.ok), checks, numbers: { runs: f.runs, replies: f.replies, passes: f.passes, handOns: f.handOns, repeats: f.repeats, passLike: f.passLike, ms: f.ms } };
 }

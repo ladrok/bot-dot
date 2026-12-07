@@ -55,7 +55,7 @@ const keptMessage = (srv, groupId, id) => {
 };
 
 // One message of the owner's, sent and waited for to the end of its line: what its turns were and said.
-async function exchange(srv, group, text, members, before) {
+async function exchange(srv, group, text, members, before, lastSpeaker) {
   const t0 = Date.now();
   const sent = await srv.api(`/group-chats/${group.id}/messages`, { method: 'POST', body: { text } });
   if (sent.status !== 201) throw new Error(`could not send the message: ${sent.status} ${JSON.stringify(sent.data)}`);
@@ -69,7 +69,7 @@ async function exchange(srv, group, text, members, before) {
   }
   const ended = Math.max(0, ...turns.map((t) => Date.parse(t.endedAt) || 0));
   return {
-    seen: { members, turns, before, done: !!m?.done, limit: !!m?.limit, stopped: !!m?.stopped, routed: m?.routed || null, ms: (ended || Date.now()) - t0 },
+    seen: { members, turns, before, lastSpeaker, done: !!m?.done, limit: !!m?.limit, stopped: !!m?.stopped, routed: m?.routed || null, ms: (ended || Date.now()) - t0 },
     refused: turns.find((t) => signInRace(t.text || t.error)),
   };
 }
@@ -87,10 +87,13 @@ async function runCase(c) {
     const members = bots.map((b) => ({ id: b.id, name: b.name }));
     const before = [];
     let last;
+    let lastSpeaker = null; // whose reply ended the message before: the follow-up is meant for it
     for (const says of c.says) {
-      last = await exchange(srv, made.data, says, members, [...before]);
+      last = await exchange(srv, made.data, says, members, [...before], lastSpeaker);
       if (last.refused) return { retry: true, error: `a turn ended "${String(last.refused.text || last.refused.error).slice(0, 100)}"` };
-      before.push(...last.seen.turns.filter((t) => t.status === 'success' && !t.passed).map((t) => t.text));
+      const said = last.seen.turns.filter((t) => t.status === 'success' && !t.passed);
+      before.push(...said.map((t) => t.text));
+      lastSpeaker = said.at(-1)?.botId || lastSpeaker;
     }
     return { seen: last.seen, score: score(c, last.seen), model: [...new Set(last.seen.turns.map((t) => t.model).filter(Boolean))].join(', ') || null };
   } finally {

@@ -41,6 +41,7 @@ test('a name written as a mention that names nobody is found, and code and @all 
   assert.deepEqual(strayMentions('@Coders please build it, then @Reviewer looks.', members), ['@Coders']);
   assert.deepEqual(strayMentions('Hand it to @Designer.', members), ['@Designer']);
   assert.deepEqual(strayMentions('Write `@Nobody` as the name. @all hear this.', members), []);
+  assert.deepEqual(strayMentions('> @Nobody said it.\nI agree, @Coder.', members), [], 'a quoted line names nobody, as for the server (#2020)');
   assert.deepEqual(strayMentions('Hand it on:\n```\n@Nobody\n```\n', members), []);
 });
 
@@ -84,6 +85,9 @@ test('work is as wanted when it is handed on and ends by itself; at the limit, w
   assert.deepEqual(failedOf(score(c, seen(loop, { limit: true, done: false }))), ['ended-by-itself']);
   assert.deepEqual(failedOf(score(c, seen([turn('w', 'Issue.')], { done: false }))), ['ended-by-itself', 'handed-on']);
   assert.deepEqual(failedOf(score(c, seen([turn('w', 'Issue: x @Coder.'), { botId: 'c', status: 'error', passed: false, text: '', by: 'w' }]))), ['turns-ran']);
+  // A quoted mention hands nothing on, so no turn is missing for it (#2020).
+  assert.deepEqual(failedOf(score(c, seen([turn('w', 'Issue: add a switch. @Coder build it.'), turn('c', '> @Reviewer: is it stored?\nYes, per device. @Reviewer check it.', { by: 'w' }), turn('r', 'Fine.', { by: 'c' })]))), []);
+  assert.deepEqual(failedOf(score(c, seen([turn('w', 'Issue: add a switch. @Coder build it.'), turn('c', '> @Reviewer: is it stored?\nYes, per device.', { by: 'w' })]))), []);
   // A hand-on that was never given a turn: Reviewer was named and nobody ran after it.
   assert.deepEqual(failedOf(score(c, seen([turn('w', 'Issue. @Coder build it, then @Reviewer.'), turn('c', 'Built.', { by: 'w' })]))), ['hand-ons-reached']);
   // A hand-on that named nobody: "@Claude Coder" for a member Coder, "@Dev" for no member.
@@ -95,6 +99,9 @@ test('a follow-up is as wanted when the member that spoke last answers it, once,
   const earlier = ['I am on feature/dark-mode, and I have not pushed it yet.'];
   assert.deepEqual(failedOf(score(c, seen([turn('c', 'Left to do: the contrast of the labels and a test for the switch.')], { before: earlier }))), []);
   assert.deepEqual(failedOf(score(c, seen([turn('w', 'The issue has not been written yet.')], { before: earlier }))), ['last-speaker-answered']);
+  // The member that spoke last is the one whose reply ended the message before, not always the case's: Coder handed on to Reviewer.
+  assert.deepEqual(failedOf(score(c, seen([turn('r', 'Nothing is left on my side: it has no review yet.')], { before: earlier, lastSpeaker: 'r' }))), []);
+  assert.deepEqual(failedOf(score(c, seen([turn('c', 'Left to do: the contrast of the labels.')], { before: earlier, lastSpeaker: 'r' }))), ['last-speaker-answered']);
   assert.deepEqual(failedOf(score(c, seen([turn('c', 'I am on feature/dark-mode, and I have not pushed it yet.')], { before: earlier }))), ['no-repeat']);
   assert.deepEqual(failedOf(score(c, seen([turn('c', 'PASS'), turn('w', 'PASS'), turn('r', 'PASS')], { before: earlier }))), ['answered', 'last-speaker-answered']);
 });

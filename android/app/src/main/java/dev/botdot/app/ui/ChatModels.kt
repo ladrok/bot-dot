@@ -188,11 +188,17 @@ class ChiefChatModel(private val app: BotDotApp, start: String) : ViewModel() {
     private var sharedTaken = false
     fun addShared(uris: List<Uri>) { if (!sharedTaken && uris.isNotEmpty()) { sharedTaken = true; files.add(uris) } }
 
-    var chatId by mutableStateOf(start.takeIf { it != "latest" && it != "new" })
+    // The messages it last had of this conversation, if this botdot has them (#2067): drawn at once, until botdot's own
+    // page comes. For the latest conversation, the one the list names first, when the list is held.
+    private val kept = (start.takeIf { it != "latest" && it != "new" } ?: app.store.chief.value.value?.chats?.firstOrNull()?.id?.takeIf { start == "latest" })
+        ?.let { id -> app.api.value?.let { app.store.chatPages.chief(it.baseUrl, id) } }
+    // Botdot's last page of it is in: what the chat holds is no longer the kept page.
+    private var confirmed = false
+    var chatId by mutableStateOf(start.takeIf { it != "latest" && it != "new" } ?: kept?.id)
         private set
-    private var pickLatest = start == "latest" // only on first open, not after ＋
+    private var pickLatest = start == "latest" && kept == null // only on first open, not after ＋
     /** The part of the chat that's loaded: its messages from [ChiefChat.offset] to the end. */
-    var chat by mutableStateOf<ChiefChat?>(null)
+    var chat by mutableStateOf<ChiefChat?>(kept)
         private set
     /** What the Chief is doing while it replies, in the server's words ("Reading nytimes.com", [OpeningLine.chiefActivity]). */
     val activity = mutableStateListOf<String>()
@@ -250,12 +256,21 @@ class ChiefChatModel(private val app: BotDotApp, start: String) : ViewModel() {
         viewModelScope.launch { kicks.debounce(250).collect { val whole = wholeDue; wholeDue = false; refresh(whole) } }
     }
 
+    override fun onCleared() { keep() }
+
+    /** What the chat holds of its last messages, for the next time it opens (#2067): only what botdot has said. */
+    private fun keep() {
+        val a = app.api.value ?: return
+        if (confirmed) chat?.let { app.store.chatPages.keepChief(a.baseUrl, it) }
+    }
+
     /** Open another chat (null: a new one, made when you send). */
     fun open(id: String?) {
         pickLatest = false
         if (id == chatId && chat != null) return
         chatId = id
-        chat = null
+        chat = id?.let { app.api.value?.let { a -> app.store.chatPages.chief(a.baseUrl, id) } } // what it last had, until botdot's page comes
+        confirmed = false
         newFirst = null // another chat: the line was the one before's
         follow()
         viewModelScope.launch { load() }
@@ -270,7 +285,7 @@ class ChiefChatModel(private val app: BotDotApp, start: String) : ViewModel() {
             pickLatest = false
         }
         val id = chatId ?: run { chat = null; return }
-        runCatching { a.chiefChat(id, limit = PAGE) }.onSuccess { if (id == chatId) { chat = it; follow() } }
+        runCatching { a.chiefChat(id, limit = PAGE) }.onSuccess { if (id == chatId) { chat = it; confirmed = true; keep(); follow() } }
             .onError { _notes.tryEmit(it.message ?: tr("Couldn't load")) }
     }
 
@@ -278,7 +293,7 @@ class ChiefChatModel(private val app: BotDotApp, start: String) : ViewModel() {
     suspend fun refresh(whole: Boolean = false) {
         val a = app.api.value ?: return
         val had = chat ?: return load()
-        if (had.total < 0) return load() // an older botdot: it sends all of it anyway
+        if (!confirmed || had.total < 0) return load() // the kept page, or an older botdot: it sends all of it anyway
         val id = had.id
         val from = if (whole) had.offset else maxOf(had.offset, had.offset + had.messages.size - TAIL)
         runCatching { a.chiefChat(id, offset = from) }.onSuccess { part ->

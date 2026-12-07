@@ -125,6 +125,8 @@ class Store(
     }
 
     val bots = Part { it.bots() }
+    /** The newest page of the chats opened lately, for chats that open at once (#2067); gone with the account. */
+    val chatPages = ChatPages()
     /** What each working bot's line reads, and what the Chief said it is about to do: the server's words, per chat (OpeningLine). */
     val lines = OpeningLines()
     /** Who carries on after the yes on a waiting job: the feed's words, per job (JobThens). */
@@ -273,7 +275,7 @@ class Store(
         // The botdot is known (right after the app starts) or another one was chosen: what's looked at loads (again).
         scope.launch {
             var had: String? = null
-            api.collect { a -> if (a?.baseUrl != had) { lines.serverHas(null); lines.clear(); jobThens.clear(); claude.clear(); _chiefName.value = ChiefName.role; turnLines.clear(); cardGroups.clear(); answeredAway.clear(); pageSaves.clear(); parts.forEach { it.clear(a?.baseUrl) }; _projectList.value = emptyList(); _addingProject.value = false; had = a?.baseUrl }
+            api.collect { a -> if (a?.baseUrl != had) { lines.serverHas(null); lines.clear(); jobThens.clear(); claude.clear(); _chiefName.value = ChiefName.role; turnLines.clear(); cardGroups.clear(); answeredAway.clear(); pageSaves.clear(); chatPages.clear(); parts.forEach { it.clear(a?.baseUrl) }; _projectList.value = emptyList(); _addingProject.value = false; had = a?.baseUrl }
                 // A new Api for the same botdot (signed in again) acts on the project shown, as the one before it.
                 else if (a != null && many) a.project = company.value.value?.company?.id
             }
@@ -288,6 +290,7 @@ class Store(
         turnLines.handle(ev) // what a member at work in a group said it is doing
         cardGroups.handle(ev) // the group a waiting job or tile was asked in
         pageSaves.handle(ev) // a bot saved a page (#346)
+        chatPages.handle(ev) // a chat that is not on screen has a kept page that is no longer the newest (#2067)
         if (ev.type == "page") pages.changed() // its title can be mentioned (#473)
         if (ev.type == "company" || ev.type == "project") projects.changed() // its name can be mentioned (#700)
         // What happens in a group: who works in it, its newest reply, its question, its stopped line, its new replies.

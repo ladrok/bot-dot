@@ -74,6 +74,7 @@ import dev.botdot.app.data.DocumentView
 import dev.botdot.app.data.FigureDef
 import dev.botdot.app.data.GroupAsks
 import dev.botdot.app.data.GroupChatItems
+import dev.botdot.app.data.GroupChatPage
 import dev.botdot.app.data.GroupItem
 import dev.botdot.app.data.GroupLimit
 import dev.botdot.app.data.GroupMessage
@@ -130,9 +131,14 @@ class GroupChatModel(private val app: BotDotApp, val groupId: String) : ViewMode
     /** A file is uploaded to the group, where no bot reads it: each member with a turn on the message is handed a copy. */
     val files = PendingFiles(viewModelScope, app, { app.api.value }, { groupKey(groupId) }) { _notes.tryEmit(it) }
 
-    private val held = GroupChatItems()
+    // The newest items it had when it was left, if this botdot has them (#2067): drawn at once, until botdot's own page
+    // comes. Not who was at work, nor the question and the limit: those are said by botdot's page.
+    private val kept = app.api.value?.let { app.store.chatPages.group(it.baseUrl, groupId) }
+    private val held = GroupChatItems().also { h -> kept?.let { h.take(GroupChatPage(it.items, it.more)) } }
+    // Botdot's newest page is in: what the chat holds is no longer the kept page.
+    private var confirmed = false
     /** The chat's rows, oldest first. */
-    var rows by mutableStateOf<List<GroupItem>>(emptyList())
+    var rows by mutableStateOf<List<GroupItem>>(held.rows())
         private set
     /** The members at work in the group, in the order they started. */
     var working by mutableStateOf<List<GroupWorking>>(emptyList())
@@ -143,7 +149,7 @@ class GroupChatModel(private val app: BotDotApp, val groupId: String) : ViewMode
     /** The line that stopped at the limit of replies, or null. */
     var limit by mutableStateOf<GroupLimit?>(null)
         private set
-    var loaded by mutableStateOf(false)
+    var loaded by mutableStateOf(kept != null)
         private set
     private var want = PAGE
     private var asked = 0
@@ -265,7 +271,17 @@ class GroupChatModel(private val app: BotDotApp, val groupId: String) : ViewMode
         limit = page.limit
         app.store.turnLines.read(groupId, page.working) // each member's line, as the chat has it now
         loaded = true
+        confirmed = true
+        keep()
         publish()
+    }
+
+    override fun onCleared() { keep() }
+
+    /** What the chat holds of its newest items, for the next time it opens (#2067): only what botdot has said. */
+    private fun keep() {
+        val a = app.api.value ?: return
+        if (confirmed) app.store.chatPages.keepGroup(a.baseUrl, groupId, held.rows(), held.more)
     }
 
     /** The page before the oldest item held (the chat was scrolled up). */

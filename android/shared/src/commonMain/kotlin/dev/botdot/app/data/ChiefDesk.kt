@@ -142,13 +142,18 @@ class ChiefDesk(
     /** Each chat's plan fold and the stopped plans dismissed, on this phone. */
     private val plans: PlanMemory = PlanMemory(),
 ) {
-    private var chatId: String? = startChat
+    // The messages it last had of this conversation, if this botdot has them (#2067): drawn at once, until botdot's own
+    // page comes. For the latest conversation, the one the list of conversations names first, when that is held.
+    private val kept = (startChat ?: store.chief.value.value?.chats?.firstOrNull()?.id)?.let { store.chatPages.chief(api.baseUrl, it) }
+    private var chatId: String? = kept?.id ?: startChat
     // Opening on the latest conversation, until one is picked or a new one asked for ([open]).
-    private var pickLatest = startChat == null
+    private var pickLatest = startChat == null && kept == null
     // One key per card while it is shown: a second tap on the same answer is taken once.
     private val cardKeys = HashMap<String, Pair<String, String>>()
-    private var chat: ChiefChat? = null
-    private var loaded = false
+    private var chat: ChiefChat? = kept
+    private var loaded = kept != null
+    // Botdot's last page of it is in: what the chat holds is no longer the kept page.
+    private var confirmed = false
     private var failed: String? = null
     private var loadingOlder = false
     private var activity: String? = null
@@ -212,6 +217,12 @@ class ChiefDesk(
         stream?.cancel()
         stream = null
         following = null
+        keep()
+    }
+
+    /** What the chat holds of its last messages, for the next time it opens (#2067): only what botdot has said. */
+    private fun keep() {
+        if (confirmed) chat?.let { store.chatPages.keepChief(api.baseUrl, it) }
     }
 
     private fun kick(whole: Boolean) { if (whole) wholeDue = true; kicks.tryEmit(Unit) }
@@ -230,7 +241,7 @@ class ChiefDesk(
         val id = chatId ?: run { loaded = true; failed = null; publish(); return }
         val r = runCatching { api.chiefChat(id, limit = PAGE) }
         r.exceptionOrNull()?.let { if (it is CancellationException) throw it }
-        r.onSuccess { if (id == chatId) { chat = it; loaded = true; failed = null; follow() } }.onFailure { if (!loaded) failed = it.message ?: tr("Couldn't load") else say(it.message ?: tr("Couldn't load")) }
+        r.onSuccess { if (id == chatId) { chat = it; loaded = true; confirmed = true; failed = null; keep(); follow() } }.onFailure { if (!loaded) failed = it.message ?: tr("Couldn't load") else say(it.message ?: tr("Couldn't load")) }
         publish()
     }
 
@@ -242,8 +253,9 @@ class ChiefDesk(
         pickLatest = false
         if (id == chatId && chat != null) return
         chatId = id
-        chat = null
-        loaded = id == null
+        chat = id?.let { store.chatPages.chief(api.baseUrl, it) } // what it last had, until botdot's page comes (#2067)
+        confirmed = false
+        loaded = id == null || chat != null
         failed = null
         cardKeys.clear()
         follow()
@@ -364,7 +376,7 @@ class ChiefDesk(
     @Throws(Exception::class)
     suspend fun refresh(whole: Boolean = false) {
         val had = chat ?: return load()
-        if (had.total < 0) return load() // an older botdot: it sends all of it anyway
+        if (!confirmed || had.total < 0) return load() // the kept page, or an older botdot: it sends all of it anyway
         val id = had.id
         val from = if (whole) had.offset else maxOf(had.offset, had.offset + had.messages.size - TAIL)
         val r = runCatching { api.chiefChat(id, offset = from) }

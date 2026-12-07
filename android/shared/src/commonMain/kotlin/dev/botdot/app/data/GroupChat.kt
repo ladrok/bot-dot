@@ -173,11 +173,16 @@ class GroupChat(
     private val events: Flow<FeedEvent>,
     val groupId: String,
 ) {
-    private val held = GroupChatItems()
+    // The newest items it had when it was left, if this botdot has them (#2067): drawn at once, until botdot's own page
+    // comes. Not who was at work, nor the question and the limit: those are said by botdot's page.
+    private val kept = store.chatPages.group(api.baseUrl, groupId)
+    private val held = GroupChatItems().also { h -> kept?.let { h.take(GroupChatPage(it.items, it.more)) } }
     private var working: List<GroupWorking> = emptyList()
     private var asks: GroupAsks? = null
     private var limit: GroupLimit? = null
-    private var loaded = false
+    private var loaded = kept != null
+    // Botdot's newest page is in: what the chat holds is no longer the kept page.
+    private var confirmed = false
     private var loadingOlder = false
     private var asked = 0
     private var taken = 0
@@ -231,6 +236,12 @@ class GroupChat(
         streams.clear()
         heldDrafts.clear()
         notesAsked = false
+        keep()
+    }
+
+    /** What the chat holds of its newest items, for the next time it opens (#2067): only what botdot has said. */
+    private fun keep() {
+        if (confirmed) store.chatPages.keepGroup(api.baseUrl, groupId, held.rows(), held.more)
     }
 
     private fun on(ev: FeedEvent) {
@@ -279,6 +290,8 @@ class GroupChat(
         limit = page.limit
         store.turnLines.read(groupId, page.working) // each member's line, as the chat has it now
         loaded = true
+        confirmed = true
+        keep()
         follow()
         publish()
     }

@@ -148,7 +148,9 @@ class BotChat(
 
     private val api: Api get() = apiOf() ?: throw ApiException(NOT_CONNECTED)
     private val planChat = "bot:$botId"
-    private var all: List<Run> = emptyList() // newest first, quiet ones too (they anchor the pages)
+    // The newest page it had when it was left, if this botdot has it (#2067): drawn at once, until botdot's own page comes.
+    private val kept = apiOf()?.let { store.chatPages.bot(it.baseUrl, botId) }
+    private var all: List<Run> = kept?.runs.orEmpty() // newest first, quiet ones too (they anchor the pages)
     private var queued: List<Queued> = emptyList()
     private var waiting: List<InboxNote> = emptyList()
     private var watches: List<Watch> = emptyList()
@@ -156,8 +158,10 @@ class BotChat(
     private var starting: List<Queued> = emptyList()
     private val takenBack = HashSet<String>()
     private val taking = HashSet<String>()
-    private var loaded = false
-    private var noOlder = false
+    private var loaded = kept != null
+    // Botdot's newest page is in: what the chat holds is no longer the kept page.
+    private var confirmed = false
+    private var noOlder = kept?.noOlder ?: false
     private var loadingOlder = false
     private var drafts: Map<String, String> = emptyMap()
     private var files: List<Attachment> = emptyList()
@@ -239,6 +243,12 @@ class BotChat(
         jobs.clear()
         streams.values.forEach { it.cancel() }
         streams.clear()
+        keep()
+    }
+
+    /** What the chat holds of its newest runs, for the next time it opens (#2067): only what botdot has said. */
+    private fun keep() {
+        if (confirmed) apiOf()?.let { store.chatPages.keepBot(it.baseUrl, botId, all) }
     }
 
     /** The newest page, from scratch, and the notes and watches beside it. */
@@ -248,7 +258,7 @@ class BotChat(
         val (r, w) = coroutineScope { async { runCatching { a.runs(botId, PAGE) } } to async { runCatching { a.inbox(botId) } } }
         val runs = r.await()
         runs.exceptionOrNull()?.let { if (it is CancellationException) throw it }
-        runs.onSuccess { all = it; noOlder = it.size < PAGE; loaded = true; follow() }.onFailure { say(it.message ?: tr("Couldn't load")) }
+        runs.onSuccess { all = it; noOlder = it.size < PAGE; loaded = true; confirmed = true; keep(); follow() }.onFailure { say(it.message ?: tr("Couldn't load")) }
         w.await().onSuccess { waiting = it } // an older botdot has no inbox to show
         readWatches()
         publish()
@@ -274,7 +284,7 @@ class BotChat(
     @Throws(Exception::class)
     suspend fun refresh() {
         val a = apiOf() ?: return
-        if (!loaded) return load()
+        if (!confirmed) return load()
         val (r, w) = coroutineScope { async { runCatching { a.runs(botId, NEWEST) } } to async { runCatching { a.inbox(botId) } } }
         w.await().onSuccess { waiting = it }
         readWatches()

@@ -186,7 +186,6 @@
   "the computer is off": "komputer mati",
   "the folder is not on the computer": "folder tidak ada di komputer",
   "the folder could not be read on the computer": "folder tidak bisa dibaca di komputer",
-  "the bot has no computer": "bot tidak punya komputer",
   "{when} ({why})": "{when} ({why})",
   "A script job cannot start when a file arrives on the computer: a script runs here, on botdot, and cannot open a file there.": "Tugas skrip tidak bisa mulai saat ada file masuk di komputer: skrip berjalan di sini, di botdot, dan tidak bisa membuka file di sana.",
   "A job that starts when a file arrives has no time of its own: give no at, or take the folder away with folder: \"\" to run it at that time.": "Tugas yang mulai saat ada file masuk tidak punya waktu sendiri: jangan beri at, atau hapus folder dengan folder: \"\" agar tugas berjalan pada waktu itu.",

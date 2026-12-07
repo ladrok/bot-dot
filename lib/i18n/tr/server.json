@@ -186,7 +186,6 @@
   "the computer is off": "bilgisayar kapalı",
   "the folder is not on the computer": "klasör bilgisayarda yok",
   "the folder could not be read on the computer": "klasör bilgisayarda okunamadı",
-  "the bot has no computer": "botun bilgisayarı yok",
   "{when} ({why})": "{when} ({why})",
   "A script job cannot start when a file arrives on the computer: a script runs here, on botdot, and cannot open a file there.": "Komut dosyalı bir iş, bilgisayara bir dosya geldiğinde başlayamaz: komut dosyası burada, botdot'ta çalışır ve oradaki bir dosyayı açamaz.",
   "A job that starts when a file arrives has no time of its own: give no at, or take the folder away with folder: \"\" to run it at that time.": "Bir dosya geldiğinde başlayan işin kendi saati yoktur: at vermeyin ya da işi o saatte çalıştırmak için klasörü folder: \"\" ile kaldırın.",

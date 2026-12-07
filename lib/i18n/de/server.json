@@ -249,7 +249,6 @@
   "the computer is off": "der Computer ist aus",
   "the folder is not on the computer": "der Ordner ist nicht auf dem Computer",
   "the folder could not be read on the computer": "der Ordner konnte auf dem Computer nicht gelesen werden",
-  "the bot has no computer": "der Bot hat keinen Computer",
   "{when} ({why})": "{when} ({why})",
   "A script job cannot start when a file arrives on the computer: a script runs here, on botdot, and cannot open a file there.": "Ein Skript-Job kann nicht starten, wenn eine Datei auf dem Computer ankommt: ein Skript läuft hier, auf botdot, und kann dort keine Datei öffnen.",
   "A job that starts when a file arrives has no time of its own: give no at, or take the folder away with folder: \"\" to run it at that time.": "Ein Job, der startet, wenn eine Datei ankommt, hat keine eigene Uhrzeit: gib kein at an oder entferne den Ordner mit folder: \"\", damit er zu dieser Zeit läuft.",

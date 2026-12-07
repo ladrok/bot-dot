@@ -234,6 +234,33 @@ test('a slow read delays no other job: the other bot, the scheduler\'s minute an
   for (const b of [slow, quick, here]) B.bots.update(b.id, { jobs: [{ ...jobOf(b), enabled: false }] });
 });
 
+test('a computer is reached as it is: a boat.dev machine only while it is up and by a look that counts as no use, this machine\'s by its own check', async () => {
+  const calls = [];
+  const boat = { isUp: (id) => { calls.push(['isUp', id]); return boat.up; }, lookShell: async (id, o) => { calls.push(['lookShell', id, o.timeoutSeconds]); return { code: 0, stdout: 'ok\n' }; }, up: true };
+  const computers = { inspect: async () => ({ state: computers.state }), runShell: async (id) => { calls.push(['runShell', id]); return { code: 0, stdout: 'ok\n' }; }, state: 'running' };
+  const deps = { computers, boat, computerRoot: (id) => `/workspace/${id}` };
+  const onBoat = fc.reach({ id: 'b1', computer: 'boat' }, deps);
+  assert.equal(onBoat.root, '.', 'a command there starts in the bot\'s folder');
+  assert.equal(await onBoat.on(), true);
+  boat.up = false;
+  assert.equal(await onBoat.on(), false, 'a machine that is not up is off: it is never started for the read');
+  boat.up = true;
+  assert.deepEqual(await fc.readFolder(onBoat.shell, { id: 'b1' }, { folder: 'D' }, onBoat.root), { files: [] });
+  assert.deepEqual(calls.filter(([k]) => k !== 'isUp'), [['lookShell', 'b1', fc.READ_SECONDS]], 'by lookShell, never runShell, which would keep the machine from resting');
+  const here = fc.reach({ id: 'b2', computer: 'linux' }, deps);
+  assert.equal(here.root, '/workspace/b2');
+  assert.equal(await here.on(), true);
+  computers.state = 'stopped';
+  assert.equal(await here.on(), false);
+  computers.inspect = async () => { throw new Error('docker is down'); };
+  assert.equal(await here.on(), false, 'a computer that cannot be asked is not on');
+  await fc.readFolder(here.shell, { id: 'b2' }, { folder: 'D' }, here.root);
+  assert.deepEqual(calls.at(-1), ['runShell', 'b2']);
+  assert.equal(await fc.reach({ id: 'b3', computer: 'none' }, deps).on(), false);
+  // The machine rested between the check and the read: the line says the computer is off.
+  assert.deepEqual(await fc.readFolder(async () => ({ off: true }), { id: 'b1' }, { folder: 'D' }, '.'), { why: 'off' });
+});
+
 test('a read that never answers is let go of after its limit', async () => {
   let called = 0;
   const hang = () => { called++; return new Promise(() => {}); };

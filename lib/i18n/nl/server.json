@@ -186,7 +186,6 @@
   "the computer is off": "de computer staat uit",
   "the folder is not on the computer": "de map staat niet op de computer",
   "the folder could not be read on the computer": "de map kon niet op de computer worden gelezen",
-  "the bot has no computer": "de bot heeft geen computer",
   "{when} ({why})": "{when} ({why})",
   "A script job cannot start when a file arrives on the computer: a script runs here, on botdot, and cannot open a file there.": "Een scripttaak kan niet starten wanneer er een bestand op de computer aankomt: een script draait hier, op botdot, en kan daar geen bestand openen.",
   "A job that starts when a file arrives has no time of its own: give no at, or take the folder away with folder: \"\" to run it at that time.": "Een taak die start wanneer er een bestand aankomt, heeft geen eigen tijdstip: geef geen at, of haal de map weg met folder: \"\" om de taak op dat tijdstip te laten lopen.",

@@ -186,7 +186,6 @@
   "the computer is off": "电脑已关机",
   "the folder is not on the computer": "电脑上没有这个文件夹",
   "the folder could not be read on the computer": "无法读取电脑上的文件夹",
-  "the bot has no computer": "这个机器人没有电脑",
   "{when} ({why})": "{when}（{why}）",
   "A script job cannot start when a file arrives on the computer: a script runs here, on botdot, and cannot open a file there.": "脚本任务不能在文件到达电脑时启动：脚本在这里（botdot 上）运行，打不开那边的文件。",
   "A job that starts when a file arrives has no time of its own: give no at, or take the folder away with folder: \"\" to run it at that time.": "文件到达时启动的任务没有自己的时间：不要给出 at，或用 folder: \"\" 去掉文件夹，让它在那个时间运行。",

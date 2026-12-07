@@ -244,6 +244,10 @@ _Avoid_: minutes, recap, debrief
 A task in the user's connected Todoist, Linear or Asana, assigned to them, that is due today or overdue (ADR 314). botdot reads these by itself every 15 minutes and the next look is told of them, as of a project's to-do that is due. It is the app's own word: not a bot's job, its main assignment or a project's to-do.
 _Avoid_: to-do (a project's), job, reminder
 
+**Money item**:
+Something in the user's connected Stripe, QuickBooks or Xero that needs them, which botdot reads by itself once an hour (ADR 315): a Stripe dispute that needs an answer, a Stripe payout that failed in the last 7 days, or an invoice the user sent that is past its due day and not paid (at most the 5 oldest per app). The next look is told of it; the amounts and the customers' names are put to no outside service. botdot only reads: it answers no dispute, refunds nothing and sends no reminder to a customer.
+_Avoid_: bill (what the user owes is not read), alert (a tile's alert is another thing), payment reminder
+
 **Week look**:
 The unasked message a look writes at the week ahead (ADR 298), on Sunday evening in place of the close of the day (the last look of the user's waking day), or, when the user moved it, in Monday's first look in place of the brief: at most about 120 words in up to three parts, what is **fixed**, the **tight spots** (two things at once, a day with no gap, a deadline on a travel day) and what to **prepare**, ending at most with one offer as answer buttons. It reads the next 7 days of the user's calendar (no mail), their running projects' to-dos and events and the notes whose day falls in them. A week with nothing in it leaves no message. The user turns it off or moves it by telling the Chief (`weekAhead`).
 _Avoid_: weekly plan (a project's plan for its work is another thing), weekly review, week summary

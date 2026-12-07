@@ -8,7 +8,7 @@
 
 const HOME_ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 const HOME_TABS = [
-  { id: 'needs', label: () => tr('Needs you'), count: () => batched(needsItems()).length, draw: drawHomeNeeds },
+  { id: 'needs', label: () => tr('Needs you'), count: () => needsCount(), draw: drawHomeNeeds },
   { id: 'activity', label: () => tr('Activity'), count: () => 0, draw: drawHomeActivity },
 ];
 // The tab last open is kept on this device, as the Board's filter is.
@@ -70,9 +70,10 @@ const homeTabsHTML = () => HOME_TABS.map((t) => {
   return `<button type="button" class="tab" role="tab" id="home-tab-${t.id}" aria-controls="home-panel" aria-selected="${on}" tabindex="${on ? 0 : -1}" data-home-tab="${t.id}">${esc(t.label())}${n ? `<span class="count${t.id === 'needs' ? ' hot' : ''}">${n}</span>` : ''}</button>`;
 }).join('');
 
-// The Needs you tab: the cards that wait, or "All done."
+// The Needs you tab: the cards that wait and the bots that ask a question, or "All done."
 function drawHomeNeeds(panel) {
-  drawNeedCards(panel, needsItems(), (open) => (open.length ? '' : `<p class="home-none">${tr('All done.')}</p>`));
+  const asking = askingItems();
+  drawNeedCards(panel, needsItems(), (open) => (open.length || asking.length ? '' : `<p class="home-none">${tr('All done.')}</p>`), asking);
 }
 
 // The Activity tab: today's runs, newest first, one line each: the bot's head and name, what it did, and when. The runs

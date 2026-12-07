@@ -57,6 +57,10 @@ Resolved by GRP-010 (2026-10-08), after the review of the milestone:
 - **A waiting turn has the clock of its run.** Whether the owner wrote after a card was asked is read, for a turn that waits for its member, from when the owner wrote its message, which is what its run keeps as `sentAt`. Before, it was read from when the turn came to wait, so a message written before the card stopped the carry-on while its turn waited and not once it had started.
 - **Not chosen.** A longer list of spellings, or folding look-alike letters and unseen signs before the match: the next spelling passes it, and the bare line has no spelling to match. Each entry in a tag of its own with an id (`<entry id="…">`): a tag reads as markup, which a block of quoted text is told it never holds, and its end is as open to a spelling as the block's was. An allowed set of signs for a name: a letter of another alphabet that looks like "<" is a letter. A session per member, so that the model holds the chat itself: rejected above. Signing each line: a model does not check a signature, and the mark is what a signature would come to.
 
+Amended by #2021 (2026-12-07):
+
+- **A turn a member handed on has the reply that handed it the work marked in the chat:** `handOn` keeps the handing reply's run (`handed[botId].run`, never sent to an app), and `groupChat` prints that one entry's first line as `a teammate's reply that handed the work on to you`, on botdot's own marked line, whatever the 30 lines, the seven days and the 40,000 characters cut (it is cut as a reply to the message the turn answers is). A turn that carries on after the owner's OK keeps it; a member's post has none; the turn is still asked with the owner's message.
+
 ## Alternatives
 
 - **A Claude session per member and group, resumed each turn** (as the Chief's chats are). The model would hold the chat itself. Rejected: a bot's runs are fresh by design ([ADR 014](014-botdots-memory-is-the-only-memory-a-bot-keeps.md)), a session cannot leave out a forgotten run, and it would not see what the other members said between its turns without the same block.

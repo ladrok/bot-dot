@@ -161,13 +161,15 @@ data class GroupLimit(val replies: Int = 0, val messages: List<String> = emptyLi
  * [asBot]: it wrote as the project's lead, that bot's id (ADR 227): drawn with its head and name.
  * [steering]: the members whose run that is going will read it at its next tool call, after the owner's "Steer" (`group-steer`, ADR 253).
  * [silent]: the members that had nothing to add, when its line ended with no reply at all (docs/api.md, "silent"); empty otherwise.
+ * [noTurn]: what it named that got no turn, as it was sent (docs/api.md, "noTurn" of a message; #2018): a paused member, a bot
+ * that is no member. Drawn whether or not others replied; null when it named nothing of the kind.
  */
 data class GroupMessage(
     val id: String, val text: String, val at: String, val attachments: List<Attachment> = emptyList(),
     val to: List<String> = emptyList(), val waitsFor: List<String> = emptyList(), val next: List<String> = emptyList(),
     val canTakeBack: Boolean = false, val atLimit: Boolean = false, val stopped: Boolean = false, val answer: String? = null,
     val question: GroupQuestion? = null, val byChief: Boolean = false, val asBot: String? = null, val steering: List<String> = emptyList(),
-    val silent: List<String> = emptyList(),
+    val silent: List<String> = emptyList(), val noTurn: GroupNoTurn? = null,
 ) {
     companion object {
         /** A message as the server sent it; null without an id: it cannot be taken back, or told from the next. */
@@ -178,7 +180,7 @@ data class GroupMessage(
                 texts(o["to"]), texts(o["waitsFor"]), texts(o["next"]), isTrue(o["canTakeBack"]), isTrue(o["atLimit"]), isTrue(o["stopped"]),
                 o["answer"].textOrNull(), GroupQuestion.of(o["question"]), o["by"].textOrNull() == "chief",
                 o["as"].textOrNull()?.takeIf { o["by"].textOrNull() == "chief" },
-                texts(o["steering"]), texts(o["silent"]),
+                texts(o["steering"]), texts(o["silent"]), GroupNoTurn.of(o["noTurn"]),
             )
         }
     }
@@ -200,7 +202,7 @@ data class GroupQuestion(val runId: String, val botId: String, val botName: Stri
  * What a reply's hand-on gave no turn (`noTurn` of a reply in a group's chat, docs/api.md; ADR 019, #2017), by the names
  * as they were when the reply was read. [paused]: members it named that are paused. [outside]: bots of the account it
  * named that are no member. [writer] and [named]: the writer had left the group while it worked, and the members it
- * named. The same shape can stand under the owner's own message (#2018): [lines] is what the apps draw under it.
+ * named. The owner's own message has the shape too (#2018, [paused] and [outside] only): [lines] is what the apps draw under either.
  */
 data class GroupNoTurn(val paused: List<String> = emptyList(), val outside: List<String> = emptyList(), val writer: String? = null, val named: List<String> = emptyList()) {
     /** One faint line per case, in the owner's language; empty when there is nothing to say. */

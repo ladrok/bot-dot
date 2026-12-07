@@ -1193,6 +1193,12 @@ input[type=checkbox], input[type=radio] { accent-color: var(--text); }
 .inline-needs:empty { display: none; }
 .need-in { color: var(--faint); } /* a card asked in a group: "in Dev", after its bot's name */
 .need-who { font-size: var(--fs-12); color: var(--muted); }
+/* A bot's or a group's question in its chat, listed beside the cards (needs.js, askingItems): one line, and Reply. */
+.need-asking { cursor: default; }
+.need-card.need-asking .need-title.need-question { font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.need-group { display: inline-flex; align-items: center; gap: var(--sp-8); }
+.need-group .group-pic { width: 28px; height: 28px; }
+.need-group .group-pic > i { width: 18px; height: 18px; }
 .need-title { font-weight: 600; font-size: var(--fs-16); }
 .need-meta { font-size: var(--fs-12); color: var(--muted); }
 /* Who carries on after your OK: one line under the body, in the text's colour, whole also on a closed card. */

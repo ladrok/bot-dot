@@ -207,6 +207,17 @@ class GroupsTest {
         assertNull("a writer without the members it named says nothing", reply(""","noTurn":{"left":{"writer":{"id":"writer","name":"Issue Writer"},"named":[]}}""").noTurn)
     }
 
+    @Test fun theOwnersMessageThatNamedAPausedMemberOrABotOutsideKeepsWhoAndSaysSoInOneLineEach() {
+        fun message(extra: String) = GroupMessage.of(Json.parseToJsonElement("""{"id":"m1","text":"@Reviewer look","at":"2026-12-07T09:00:00Z","to":["reviewer"],"waitsFor":[],"next":[],"canTakeBack":false$extra}"""))!!
+        assertNull("nothing to say", message("").noTurn)
+        assertNull("an empty one is none", message(""","noTurn":{}""").noTurn)
+        assertEquals(listOf("Reviewer is paused and got no turn."), message(""","noTurn":{"paused":[{"id":"reviewer","name":"Reviewer"}]}""").noTurn?.lines())
+        assertEquals(listOf("Cook is not in this group."), message(""","noTurn":{"outside":[{"id":"x","name":"Cook"}]}""").noTurn?.lines())
+        assertEquals("a line each, with the one the members passed on kept apart", listOf("Reviewer is paused and got no turn.", "Cook is not in this group."),
+            message(""","noTurn":{"paused":[{"id":"reviewer","name":"Reviewer"}],"outside":[{"id":"x","name":"Cook"}]},"silent":["coder"]""").noTurn?.lines())
+        assertEquals(listOf("coder"), message(""","noTurn":{"paused":[{"id":"reviewer","name":"Reviewer"}]},"silent":["coder"]""").silent)
+    }
+
     @Test fun aGroupsChatIsItsMessagesAndItsRepliesEachWithItsBot() {
         val page = GroupChatPage.of("""{"items":[
             {"type":"message","id":"m1","text":"The settings page needs a dark mode switch.","at":"2026-10-08T09:00:00Z","to":["writer","coder"],"waitsFor":[],"next":[],"canTakeBack":false},

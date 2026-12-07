@@ -78,6 +78,7 @@ test('the look is told it may prepare a block of time, with its four lines and w
   assert.match(rec.system, /at most 4 hours; not in the past/);
   assert.match(rec.system, /Both ends of the window are times with an offset or Z/);
   assert.match(rec.system, /a block that names a person is thrown away/);
+  assert.match(rec.system, /no draft, \[\[invite\]\] or \[\[todo\]\] in the same message/);
   srv.reply('NOTHING');
   srv.unhold();
   srv.release(rec);

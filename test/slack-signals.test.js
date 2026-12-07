@@ -202,3 +202,12 @@ test('a read that keeps failing keeps its items only until the message is 24 hou
   assert.deepEqual(s.signals(late), [], 'gone once the message is a day old, though no read succeeded');
   assert.ok(s.signals(near).every((i) => !('until' in i)), 'the expiry is not part of the item');
 });
+
+test("when the owner's own newest messages fill the search, a message older than the oldest of them is left out: it cannot be told answered", async () => {
+  // The owner wrote 100 messages in the last 100 minutes, elsewhere: the search stopped there, and further back they may have answered.
+  const own = (n) => Array.from({ length: n }, (_, i) => ({ type: 'message', user: ME, text: 'x', ts: ago(1 + i), channel: { id: 'C0GENERAL' } }));
+  const items = await slackItems({ direct: [dm(180), dm(60, { channel: { id: 'D0BOB00001', name: 'U0BOB0001', is_im: true }, username: 'bob' })], own: own(slack.OWN_MAX) });
+  assert.deepEqual(items.map((i) => i.key.split(':')[1]), ['D0BOB00001'], 'the one of 3 hours ago is unknown; the one inside what was read counts');
+  // A search that was not full read everything there is: the old one counts.
+  assert.equal((await slackItems({ direct: [dm(180)], own: own(slack.OWN_MAX - 1) })).length, 1);
+});

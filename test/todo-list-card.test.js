@@ -343,6 +343,16 @@ test('an account connected again (another id, the same address) is the one the t
   assert.equal(connectors.calls[0][5].account, 'c9');
 });
 
+test('an account with no label, connected again under another id, is still the one the task goes through; two of them are not guessed between', async () => {
+  const connectors = stand({ connections: async () => [{ id: 'new', toolkit: 'todoist', status: 'ACTIVE' }] });
+  await perform(contents(), connectors, { account: { id: 'old', label: null } });
+  assert.equal(connectors.calls[0][5].account, 'new');
+  const two = stand({ connections: async () => [{ id: 'a', toolkit: 'todoist', status: 'ACTIVE' }, { id: 'b', toolkit: 'todoist', status: 'ACTIVE' }] });
+  await assert.rejects(() => perform(contents(), two, { account: { id: 'old', label: null } }), (e) => /not connected any more/.test(e.words));
+  const named = stand({ connections: async () => [{ id: 'new', toolkit: 'todoist', status: 'ACTIVE', label: 'someone-else@example.com' }] });
+  await assert.rejects(() => perform(contents(), named, { account: { id: 'old', label: 'me@example.com' } }), (e) => /not connected any more/.test(e.words), 'an account named is never swapped for another');
+});
+
 test('the failures are told in words: signed out, busy, down, and an answer that did not come', async () => {
   const words = async (error) => perform(contents(), stand({ execute: async () => { throw error; } })).catch((e) => e);
   assert.equal((await words(Object.assign(new Error('x'), { code: 'app-signed-out' }))).words, 'Todoist needs to be connected again: reconnect it on the Apps page, then tap again.');

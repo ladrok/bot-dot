@@ -75,6 +75,50 @@ class ProjectUpdateCardUiTest {
         assertEquals(listOf("p1"), projects)
     }
 
+    // A row that points to the chat the card is drawn in has no chat to open: its button reads Reply and asks the chat for its
+    // newest message and its message box (ChatHere); a row for another chat opens it as before.
+    private fun showIn(route: String, c: ProjectUpdateCard = card(busy.replace("\"cardId\":\"ask9\",", ""))): ChatHere {
+        val here = ChatHere(route)
+        rule.setContent {
+            CompositionLocalProvider(LocalChatHere provides here, LocalProjectUpdateWays provides ProjectUpdateWays(null, { opened += it }, { projects += it })) { Column { ProjectUpdateCardUi(c, "k1") } }
+        }
+        rule.onNodeWithText("Qwotz Development").performClick() // unfolds
+        return here
+    }
+
+    @Test fun inTheChatItPointsToOpenChatReadsReplyAndGoesToTheNewestMessage() {
+        opened.clear()
+        val here = showIn("bot/qa")
+        rule.onAllNodesWithText("Open chat").assertCountEquals(1) // Infra Admin's blocker is another chat
+        rule.onNodeWithText("Reply").performClick()
+        assertEquals(1, here.asked)
+        assertEquals("not the chat that is open already", emptyList<String>(), opened)
+        rule.onNodeWithText("Open chat").performClick()
+        assertEquals(listOf("bot/infra"), opened)
+        assertEquals(1, here.asked)
+    }
+
+    @Test fun aRowOfTheChatItIsDrawnInTakesTheOwnerToItsEndToo() {
+        opened.clear()
+        val rows = card("""{"project":{"id":"p1","name":"Qwotz Development"},"since":"","summary":"2 in progress","pills":[],"needs":[],"blockers":[],"goals":[],"done":[],"decisions":[],
+            "work":[{"botId":"infra","name":"Infra Admin","text":"Plan the copy","state":"working"}],"replies":[{"botId":"qa","runId":"r9","name":"QA Tester","text":"Three new issues"}]}""")
+        val here = showIn("bot/infra", rows)
+        rule.onNodeWithText("Plan the copy").performClick() // the In progress row of Infra Admin: the chat it is drawn in
+        assertEquals(1, here.asked)
+        assertEquals(emptyList<String>(), opened)
+        rule.onNodeWithText("Three new issues").performClick() // the Latest replies row of QA Tester: another chat
+        assertEquals(listOf("bot/qa"), opened)
+        assertEquals(1, here.asked)
+    }
+
+    @Test fun anUpdateDrawnOutsideAChatKeepsItsOpenChatButtons() {
+        opened.clear()
+        show(card(busy.replace("\"cardId\":\"ask9\",", "")))
+        rule.onNodeWithText("Qwotz Development").performClick()
+        rule.onAllNodesWithText("Reply").assertCountEquals(0)
+        rule.onAllNodesWithText("Open chat").assertCountEquals(2)
+    }
+
     @Test fun anUpdateWithNothingInItsSectionsIsOneLineUnderItsPills() {
         show(card(quiet))
         rule.onNodeWithText("Nothing needs you").assertExists()

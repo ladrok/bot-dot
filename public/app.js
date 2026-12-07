@@ -1647,9 +1647,17 @@ function show({ view: v, panel, via }, fresh = false) {
 // or closes beside the chat leaves it where it is, and so does the chat that is open already, opened again from its
 // key or a notification: its line, kept while it stays open, is often far up by then.
 const placesThread = ({ panelOnly, again, hid, covered }) => (!panelOnly && !again) || (hid && !covered);
+const viewThread = () => (state.view === 'chief' ? $('#chat-thread') : state.view === 'bot' ? $('#bot-thread') : state.view === 'group' ? $('#group-thread') : state.view === 'rooms' ? $('#room-thread') : null);
 function threadToEnd() {
-  const t = state.view === 'chief' ? $('#chat-thread') : state.view === 'bot' ? $('#bot-thread') : state.view === 'group' ? $('#group-thread') : state.view === 'rooms' ? $('#room-thread') : null;
+  const t = viewThread();
   if (t && !scrollToNew(t, true)) t.scrollTop = t.scrollHeight;
+}
+// A button that would open the chat already open takes the owner to its newest message and its box (a project update's
+// "Reply", project-update.js): setView would draw the same chat again, and nothing would seem to happen.
+function replyHere() {
+  const t = viewThread();
+  if (t) t.scrollTop = t.scrollHeight;
+  $('form.composer textarea', chatView())?.focus();
 }
 
 // The panel's head: back where the panel covers the chat or shows the jobs, close where it is beside the chat.

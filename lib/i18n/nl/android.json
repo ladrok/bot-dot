@@ -719,6 +719,5 @@
   "{writer} is no longer in the group, so {names} got no turns.": {
     "one": "{writer} zit niet meer in de groep, dus {names} kwam niet aan de beurt.",
     "other": "{writer} zit niet meer in de groep, dus {names} kwamen niet aan de beurt."
-  },
-  "The group stopped and waits for you.": "De groep is gestopt en wacht op jou."
+  }
 }

@@ -698,6 +698,5 @@
   },
   "{writer} is no longer in the group, so {names} got no turns.": {
     "other": "{writer}はすでにグループにいないため、{names}の番は回ってきませんでした。"
-  },
-  "The group stopped and waits for you.": "グループが停止し、あなたの対応を待っています。"
+  }
 }

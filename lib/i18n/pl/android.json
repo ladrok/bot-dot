@@ -1611,6 +1611,5 @@
     "one": "{writer} nie jest już w grupie, więc {names} nie miał swojej kolei.",
     "few": "{writer} nie jest już w grupie, więc {names} nie mieli swojej kolei.",
     "many": "{writer} nie jest już w grupie, więc {names} nie mieli swojej kolei."
-  },
-  "The group stopped and waits for you.": "Grupa zatrzymała się i czeka na ciebie."
+  }
 }

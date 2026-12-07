@@ -1885,6 +1885,5 @@
     "one": "{writer} ya no está en el grupo, así que {names} no tuvo turno.",
     "many": "{writer} ya no está en el grupo, así que {names} no tuvieron turno.",
     "other": "{writer} ya no está en el grupo, así que {names} no tuvieron turno."
-  },
-  "The group stopped and waits for you.": "El grupo se detuvo y espera por ti."
+  }
 }

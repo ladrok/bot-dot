@@ -73,10 +73,33 @@ const isDigit = (c) => c >= '0' && c <= '9';
 // Chinese and Japanese letters: written without spaces, so a word there may stand against its neighbour.
 const isCjk = (c) => { const n = (c || '\0').charCodeAt(0); return (n >= 0x3040 && n <= 0x30ff) || (n >= 0x3400 && n <= 0x4dbf) || (n >= 0x4e00 && n <= 0x9fff) || (n >= 0xf900 && n <= 0xfaff); };
 // One kind's phrases, English's and the other languages', folded, the longest first.
+const folded = (list) => [...new Set(list.map(norm).filter(Boolean))].sort((a, b) => b.length - a.length);
+const wordsOfKind = (words, k) => (Array.isArray(words?.[k]) ? words[k].filter((p) => typeof p === 'string') : []);
 function listsOf(words) {
   const out = {};
-  for (const k of Object.keys(EN)) out[k] = [...new Set([...EN[k], ...(Array.isArray(words?.[k]) ? words[k].filter((p) => typeof p === 'string') : [])].map(norm).filter(Boolean))].sort((a, b) => b.length - a.length);
+  for (const k of Object.keys(EN)) out[k] = folded([...EN[k], ...wordsOfKind(words, k)]);
   return out;
+}
+// The words of each language but English, by language: { pl: { every: [...], monday: [...] } } (the "every@pl" kinds of the words
+// the server hands out); null when it hands out none (an older server: every language's words then go with any).
+function groupsOf(words) {
+  const groups = {};
+  for (const key of Object.keys(words || {})) {
+    const at = key.indexOf('@');
+    if (at > 0) (groups[key.slice(at + 1)] ||= {})[key.slice(0, at)] = folded(wordsOfKind(words, key));
+  }
+  return Object.keys(groups).length ? groups : null;
+}
+// The `every` and `on` words that go with the weekday or month `kind` written as f[start, end): English's, and those of each language
+// that writes it so, or all of them when the words are not by language. "Call her Monday": Turkish "her" is not with "Monday".
+function pairedWith(f, start, end, kind, L, groups) {
+  if (!groups) return { every: L.every, on: L.on };
+  const text = norm(f.slice(start, end));
+  const langs = Object.values(groups).filter((g) => (g[kind] || []).includes(text));
+  return {
+    every: folded([...EN.every, ...langs.flatMap((g) => g.every || [])]),
+    on: folded([...EN.on, ...langs.flatMap((g) => g.on || [])]),
+  };
 }
 const skipSpaces = (f, i) => { while (i > 0 && isSpace(f[i - 1])) i--; return i; };
 // Where `p` starts when `f` ends with it at `end` (a space in `p` is any run of spaces), or -1.
@@ -135,14 +158,16 @@ const plusDays = (day, n) => { const d = new Date(`${day}T12:00:00Z`); d.setUTCD
 function phraseAt(body, when) {
   const f = fold(body);
   const L = listsOf(when.words);
+  const groups = groupsOf(when.words);
   const end = f.length;
   const dow = new Date(`${when.today}T12:00:00Z`).getUTCDay();
-  const ons = (s) => { for (let n = 0; n < 2; n++) { const b = before(f, s, L.on); if (b < 0) break; s = b; } return s; };
+  const ons = (s, on) => { for (let n = 0; n < 2; n++) { const b = before(f, s, on); if (b < 0) break; s = b; } return s; };
   // A weekday, with "every" before it: a weekly rhythm, else its next day.
   const wd = longest(f, end, L, WEEKDAYS);
   if (wd) {
-    const s = ons(wd.start);
-    const every = before(f, s, L.every);
+    const w = pairedWith(f, wd.start, end, WEEKDAYS[wd.at], L, groups);
+    const s = ons(wd.start, w.on);
+    const every = before(f, s, w.every);
     if (every >= 0) return { start: every, due: '', repeat: { every: 'week', days: [wd.at] } };
     return { start: s, due: plusDays(when.today, ((wd.at - dow + 6) % 7) + 1), repeat: null };
   }
@@ -154,23 +179,24 @@ function phraseAt(body, when) {
     const p = first.start;
     const e = skipSpaces(f, p);
     const m = longest(f, e, L, MONTHS);
-    if (m && (e < p || isCjk(f[e - 1]) || isCjk(f[p]))) date = { start: m.start, month: m.at + 1, day: first.n };
+    if (m && (e < p || isCjk(f[e - 1]) || isCjk(f[p]))) date = { start: m.start, month: m.at + 1, day: first.n, on: pairedWith(f, m.start, e, MONTHS[m.at], L, groups).on };
   }
   if (!date) {
     const m = longest(f, end, L, MONTHS);
     if (m) {
+      const on = pairedWith(f, m.start, end, MONTHS[m.at], L, groups).on;
       let e = skipSpaces(f, m.start);
       const of = find(f, e, L.of);
       if (of >= 0 && e > of) e = skipSpaces(f, of);
       if (e > 0 && f[e - 1] === '.') e--;
       const dw = find(f, e, L.dayWord, true);
       const d = digitsAt(f, dw >= 0 ? dw : e);
-      if (d) date = { start: d.start, month: m.at + 1, day: d.n };
+      if (d) date = { start: d.start, month: m.at + 1, day: d.n, on };
     }
   }
   if (date) {
     const day = nextDate(when.today, date.month, date.day);
-    return day ? { start: ons(date.start), due: day, repeat: null } : null;
+    return day ? { start: ons(date.start, date.on), due: day, repeat: null } : null;
   }
   const word = longest(f, end, L, ['today', 'tomorrow', 'daily', 'monthly']);
   if (!word) return null;

@@ -181,10 +181,37 @@ object CompanyFloor {
     // Chinese and Japanese letters: written without spaces, so a word there may stand against its neighbour.
     private fun isCjk(c: Char?): Boolean { val n = c?.code ?: return false; return n in 0x3040..0x30ff || n in 0x3400..0x4dbf || n in 0x4e00..0x9fff || n in 0xf900..0xfaff }
 
+    private fun folded(list: List<String>): List<String> = list.map { norm(it) }.filter { it.isNotEmpty() }.distinct().sortedByDescending { it.length }
+
     /** One kind's phrases, English's and the other languages', folded, the longest first. */
     private fun listsOf(w: When): Map<String, List<String>> = EN.mapValues { (k, en) ->
-        val own = if (w.words == null) I18n.phrases(k) else w.words[k].orEmpty()
-        (en + own).map { norm(it) }.filter { it.isNotEmpty() }.distinct().sortedByDescending { it.length }
+        folded(en + (if (w.words == null) I18n.phrases(k) else w.words[k].orEmpty()))
+    }
+
+    /**
+     * The words of each language but English, by language ("every@pl" of the words the server hands out): pl to every to its words. Null
+     * when the server hands out none (an older server: every language's words then go with any).
+     */
+    private fun groupsOf(w: When): Map<String, Map<String, List<String>>>? {
+        val keys = if (w.words == null) I18n.phraseKinds() else w.words.keys
+        val groups = HashMap<String, HashMap<String, List<String>>>()
+        for (key in keys) {
+            val at = key.indexOf('@')
+            if (at <= 0) continue
+            groups.getOrPut(key.substring(at + 1)) { HashMap() }[key.substring(0, at)] = folded(if (w.words == null) I18n.phrases(key) else w.words[key].orEmpty())
+        }
+        return groups.ifEmpty { null }
+    }
+
+    /**
+     * The `every` and `on` words that go with the weekday or month [kind] written as [f] from [start] to [end]: English's, and those of each
+     * language that writes it so, or all of them when the words are not by language. "Call her Monday": Turkish "her" is not with "Monday".
+     */
+    private fun pairedWith(f: String, start: Int, end: Int, kind: String, l: Map<String, List<String>>, groups: Map<String, Map<String, List<String>>>?): Pair<List<String>, List<String>> {
+        if (groups == null) return l.getValue("every") to l.getValue("on")
+        val text = norm(f.substring(start, end))
+        val langs = groups.values.filter { text in it[kind].orEmpty() }
+        return folded(EN.getValue("every") + langs.flatMap { it["every"].orEmpty() }) to folded(EN.getValue("on") + langs.flatMap { it["on"].orEmpty() })
     }
 
     private fun skipSpaces(f: String, from: Int): Int { var i = from; while (i > 0 && f[i - 1].isWhitespace()) i--; return i }
@@ -251,25 +278,28 @@ object CompanyFloor {
     private fun phraseAt(body: String, w: When): Phrase? {
         val f = fold(body)
         val l = listsOf(w)
+        val groups = groupsOf(w)
         val end = f.length
         val dow = LocalDate.parse(w.today).dayOfWeek.isoDayNumber % 7
-        fun ons(from: Int): Int { var s = from; repeat(2) { val b = before(f, s, l.getValue("on")); if (b < 0) return s; s = b }; return s }
+        fun ons(from: Int, on: List<String>): Int { var s = from; repeat(2) { val b = before(f, s, on); if (b < 0) return s; s = b }; return s }
         // A weekday, with "every" before it: a weekly rhythm, else its next day.
         longest(f, end, l, WEEKDAYS)?.let { (start, d) ->
-            val s = ons(start)
-            val every = before(f, s, l.getValue("every"))
+            val (everyWords, onWords) = pairedWith(f, start, end, WEEKDAYS[d], l, groups)
+            val s = ons(start, onWords)
+            val every = before(f, s, everyWords)
             if (every >= 0) return Phrase(every, "", Repeat(every = "week", days = listOf(d)))
             return Phrase(s, plusDays(w.today, ((d - dow + 6) % 7) + 1), null)
         }
         // A day and its month: "Dec 12", "3rd of January", "12. Dezember", "12月5日".
         var date: Triple<Int, Int, Int>? = null // start, month, day
+        var dateOn = l.getValue("on")
         val suffix = find(f, end, l.getValue("dayWord"), true)
         val first = digitsAt(f, if (suffix >= 0) suffix else end) ?: if (suffix >= 0) digitsAt(f, end) else null
         if (first != null) {
             val p = first.first
             val e = skipSpaces(f, p)
             val m = longest(f, e, l, MONTHS)
-            if (m != null && (e < p || isCjk(f[e - 1]) || isCjk(f[p]))) date = Triple(m.first, m.second + 1, first.second)
+            if (m != null && (e < p || isCjk(f[e - 1]) || isCjk(f[p]))) { date = Triple(m.first, m.second + 1, first.second); dateOn = pairedWith(f, m.first, e, MONTHS[m.second], l, groups).second }
         }
         if (date == null) {
             val m = longest(f, end, l, MONTHS)
@@ -280,12 +310,12 @@ object CompanyFloor {
                 if (e > 0 && f[e - 1] == '.') e--
                 val dw = find(f, e, l.getValue("dayWord"), true)
                 val d = digitsAt(f, if (dw >= 0) dw else e)
-                if (d != null) date = Triple(d.first, m.second + 1, d.second)
+                if (d != null) { date = Triple(d.first, m.second + 1, d.second); dateOn = pairedWith(f, m.first, end, MONTHS[m.second], l, groups).second }
             }
         }
         if (date != null) {
             val day = nextDate(w.today, date.second, date.third)
-            return if (day.isNotEmpty()) Phrase(ons(date.first), day, null) else null
+            return if (day.isNotEmpty()) Phrase(ons(date.first, dateOn), day, null) else null
         }
         val word = longest(f, end, l, listOf("today", "tomorrow", "daily", "monthly")) ?: return null
         return when (word.second) {

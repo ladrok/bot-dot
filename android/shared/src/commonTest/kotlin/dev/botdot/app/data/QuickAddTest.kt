@@ -21,7 +21,7 @@ import kotlin.test.assertTrue
 class QuickAddTest {
     private val table = Json.parseToJsonElement(fixture("quickAddCases")).jsonObject
     private val bots = table.getValue("bots").jsonArray.map { it.jsonObject }.map { Bot(id = it.getValue("id").jsonPrimitive.content, name = it.getValue("name").jsonPrimitive.content) }
-    private val words = allPhrases(*WHEN_KINDS)
+    private val words = allPhrases(*WHEN_KINDS, byLanguage = PAIRED)
 
     private fun repeatOf(e: kotlinx.serialization.json.JsonElement?): Repeat? =
         (e as? JsonObject)?.let { r -> Repeat(every = r.getValue("every").jsonPrimitive.content, days = (r["days"] as? JsonArray)?.map { it.jsonPrimitive.int }) }
@@ -131,5 +131,7 @@ class QuickAddTest {
         val WHEN_KINDS = arrayOf("today", "tomorrow", "daily", "monthly", "every", "on", "of", "dayWord",
             "sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday",
             "january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december")
+        /** The kinds the server also hands out language by language ("every@pl": lib/i18n/phrases.js PAIRED). */
+        val PAIRED = WHEN_KINDS.filter { it != "today" && it != "tomorrow" && it != "daily" && it != "monthly" && it != "of" && it != "dayWord" }
     }
 }

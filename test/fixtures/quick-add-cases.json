@@ -123,6 +123,19 @@
     {"name": "words the owner dropped stay plain text", "input": "Call the bank tomorrow", "text": "Call the bank tomorrow", "matched": null, "skip": "tomorrow", "bot": null, "due": "", "repeat": null},
     {"name": "dropped words in another case or spacing still stay", "input": "Send invoices every  Monday", "text": "Send invoices every  Monday", "matched": null, "skip": "Every monday", "bot": null, "due": "", "repeat": null},
     {"name": "another phrase after a dropped one is read", "input": "Call the bank Friday", "text": "Call the bank", "matched": "Friday", "skip": "tomorrow", "due": "2026-12-11", "bot": null, "repeat": null},
-    {"name": "no date and no phrase", "input": "Review notes for v2.3", "text": "Review notes for v2.3", "matched": null, "bot": null, "due": "", "repeat": null}
+    {"name": "no date and no phrase", "input": "Review notes for v2.3", "text": "Review notes for v2.3", "matched": null, "bot": null, "due": "", "repeat": null},
+    {"name": "Turkish 'her' (every) is not English 'her'", "input": "Call her Monday", "text": "Call her", "matched": "Monday", "due": "2026-12-07", "bot": null, "repeat": null},
+    {"name": "Turkish 'her' before an English weekday is no rhythm either", "input": "Email her on Friday", "text": "Email her", "matched": "on Friday", "due": "2026-12-11", "bot": null, "repeat": null},
+    {"name": "Polish 'do' is not English 'do'", "input": "Things to do Friday", "text": "Things to do", "matched": "Friday", "due": "2026-12-11", "bot": null, "repeat": null},
+    {"name": "Portuguese 'no' is not English 'no'", "input": "Say no Friday", "text": "Say no", "matched": "Friday", "due": "2026-12-11", "bot": null, "repeat": null},
+    {"name": "Italian 'per' and Spanish 'el' do not go with an English weekday", "input": "Ask for it per el Friday", "text": "Ask for it per el", "matched": "Friday", "due": "2026-12-11", "bot": null, "repeat": null},
+    {"name": "Turkish every with a Turkish weekday", "input": "Rapor her pazartesi", "text": "Rapor", "matched": "her pazartesi", "lang": "tr", "repeat": {"every": "week", "days": [1]}, "bot": null, "due": ""},
+    {"name": "Turkish every with an English weekday is no rhythm", "input": "Rapor her Monday", "text": "Rapor her", "matched": "Monday", "lang": "tr", "due": "2026-12-07", "bot": null, "repeat": null},
+    {"name": "Polish every with a German weekday is no rhythm", "input": "Faktury co Montag", "text": "Faktury co", "matched": "Montag", "lang": "pl", "due": "2026-12-07", "bot": null, "repeat": null},
+    {"name": "English every goes with a Polish weekday", "input": "Faktury every poniedziałek", "text": "Faktury", "matched": "every poniedziałek", "lang": "pl", "repeat": {"every": "week", "days": [1]}, "bot": null, "due": ""},
+    {"name": "Polish 'do' with a Polish day and month", "input": "Faktury do 12 grudnia", "text": "Faktury", "matched": "do 12 grudnia", "lang": "pl", "due": "2026-12-12", "bot": null, "repeat": null},
+    {"name": "Polish 'do' before an English day and month is plain text", "input": "Rapor do 12 December", "text": "Rapor do", "matched": "12 December", "lang": "pl", "due": "2026-12-12", "bot": null, "repeat": null},
+    {"name": "German 'am' with a German weekday", "input": "Bericht am Montag", "text": "Bericht", "matched": "am Montag", "lang": "de", "due": "2026-12-07", "bot": null, "repeat": null},
+    {"name": "German 'am' before an English weekday is plain text", "input": "Bericht am Monday", "text": "Bericht am", "matched": "Monday", "lang": "de", "due": "2026-12-07", "bot": null, "repeat": null}
   ]
 }

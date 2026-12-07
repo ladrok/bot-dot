@@ -19,6 +19,27 @@ object PushNotices {
     const val NO = "no"
     const val YES = "yes"
 
+    /** The ids of an answer's button on the iOS notification: `answer:0`, `answer:1`, … (ADR 300); the texts are in the notification's userInfo. */
+    const val ANSWER = "answer:"
+
+    /**
+     * The answers on the notification of a Chief message (ADR 300), beside Reply: what each sends, and the message key every send of
+     * them has (`answerKey`), the one the chat's own buttons send with. The same at most 3 and 40 characters each as the server's.
+     */
+    data class Answers(val texts: List<String>, val key: String)
+
+    private val ANSWER_KEY = Regex("[A-Za-z0-9_-]{8,64}")
+
+    /** The answers of [chat]'s notification from what the server sent ([texts] and [key]); null unless it is a Chief chat's, with 2 or more and a valid key: that notification is today's, Reply alone. */
+    fun answers(chat: String, texts: List<String>?, key: String?): Answers? {
+        if (replyTo(chat) !is ReplyTo.Chief || key == null || !ANSWER_KEY.matches(key)) return null
+        val kept = texts.orEmpty().map { it.trim() }.filter { it.isNotEmpty() }.take(3).map { it.take(40) }
+        return if (kept.size >= 2) Answers(kept, key) else null
+    }
+
+    /** Which answer an iOS button id names (`answer:1` is 1), or null for any other id. */
+    fun answerIndex(action: String): Int? = if (action.startsWith(ANSWER)) action.removePrefix(ANSWER).toIntOrNull()?.takeIf { it in 0..2 } else null
+
     /** Whether this botdot sends to iPhones, so the app asks for the permission and registers. [features]: null while unknown. */
     fun sendsToPhones(features: Collection<String>?): Boolean = features?.contains(FEATURE) == true
 
@@ -119,6 +140,10 @@ object PushNotices {
             null -> Unit
         }
     }
+
+    /** Sends the answer [text] tapped in the notification of the Chief chat [chat], with its message's [key]: the chat's own send (ADR 300). */
+    @Throws(Exception::class)
+    suspend fun sendAnswer(api: Api, chat: String, text: String, key: String) = reply(api, chat, text, key)
 
     /** Sends Decline or Approve from the notification of [tag] ([answer]). */
     @Throws(Exception::class)

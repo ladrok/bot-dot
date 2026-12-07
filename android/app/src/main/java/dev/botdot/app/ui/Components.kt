@@ -1068,14 +1068,15 @@ class Putaway(val key: String, val dismissed: Boolean, val save: suspend (Boolea
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun Choices(choices: List<String>?, yes: Int? = null, color: String? = null, putaway: Putaway? = null, onPick: suspend (String, String) -> Boolean) {
+fun Choices(choices: List<String>?, yes: Int? = null, color: String? = null, putaway: Putaway? = null, sendKey: String? = null, onPick: suspend (String, String) -> Boolean) {
     if (choices.isNullOrEmpty()) return
     val p = LocalPaper.current
     val scope = rememberCoroutineScope()
     var used by remember(choices) { mutableStateOf(false) }
     // Gone at the tap, as the owner's message shows; back only when the send did not go (#495).
     var sending by remember(choices) { mutableStateOf(false) }
-    val keys = remember(choices) { choices.map { messageKey() } } // before the return: they outlast a send that failed
+    // before the return: they outlast a send that failed. [sendKey]: a Chief message's own key (`answerKey`, ADR 300), the one its notification sends its answers with.
+    val keys = remember(choices, sendKey) { choices.map { sendKey?.takeIf { k -> k.isNotBlank() } ?: messageKey() } }
     var undoing by remember(putaway?.key) { mutableStateOf(false) } // "Answers hidden · Undo" stands where the row was
     LaunchedEffect(undoing) { if (undoing) { kotlinx.coroutines.delay(dev.botdot.app.data.QuickAnswers.UNDO_MS); undoing = false } }
     if (used || sending) return

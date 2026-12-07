@@ -419,15 +419,16 @@ const dismissIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l1
 // `yes` is filled with the colour of the bot that asks. of: the reply's id, so that a tap answers it once (answered).
 // quick: { url, dismissed, key? } for the reply's own record on the server (`choicesDismissed`; key: `of` unless given):
 // the small × after the last answer puts them all away without answering, and the row comes back only by Undo. A
-// botdot without `choices-dismiss` in its features gets no ×.
-const choicesHTML = (choices, yes = -1, color = '', of = '', place = null) => {
+// botdot without `choices-dismiss` in its features gets no ×. sendKey: the key a Chief message's answers are sent with
+// (`answerKey`, ADR 300), the one its notification sends them with: a tap in both places sends once.
+const choicesHTML = (choices, yes = -1, color = '', of = '', place = null, sendKey = '') => {
   if (!choices?.length || (of && answered.get(of) === 'sent')) return '';
   const quick = place && state.features?.includes('choices-dismiss') ? { ...place, key: place.key || of, dismissed: !!place.dismissed } : null;
   const away = quick && (choicesPut.has(quick.key) ? choicesPut.get(quick.key) : quick.dismissed);
   if (away && !dismissUndo.has(quick.key)) return '';
   const x = quick ? `<button type="button" class="choices-x" data-dismiss title="${esc(tr('Dismiss suggested answers'))}" aria-label="${esc(tr('Dismiss suggested answers'))}">${dismissIcon}</button>` : '';
   // While "Answers hidden · Undo" stands, the row is drawn too, hidden: a chat drawn again keeps what Undo brings back.
-  const row = `<div class="choices"${of ? ` data-of="${esc(of)}"` : ''}${quick ? ` data-quick="${esc(quick.key)}" data-url="${esc(quick.url)}"` : ''}${away || (of && answered.get(of) === 'sending') ? ' hidden' : ''}>${choices.map((c, i) => `<button class="btn${i === yes && color ? ' yes' : ''}" data-choice="${esc(c)}"${i === yes && color ? ` style="--yes:${esc(color)};--yes-ink:${inkOn(color)}"` : ''}>${esc(c)}</button>`).join('')}${x}</div>`;
+  const row = `<div class="choices"${of ? ` data-of="${esc(of)}"` : ''}${/^[\w-]{8,64}$/.test(sendKey) ? ` data-key="${esc(sendKey)}"` : ''}${quick ? ` data-quick="${esc(quick.key)}" data-url="${esc(quick.url)}"` : ''}${away || (of && answered.get(of) === 'sending') ? ' hidden' : ''}>${choices.map((c, i) => `<button class="btn${i === yes && color ? ' yes' : ''}" data-choice="${esc(c)}"${i === yes && color ? ` style="--yes:${esc(color)};--yes-ink:${inkOn(color)}"` : ''}>${esc(c)}</button>`).join('')}${x}</div>`;
   return away ? row + `<div class="choices-undo" data-quick="${esc(quick.key)}" data-url="${esc(quick.url)}">${tr('Answers hidden')} · <button type="button" data-putback>${tr('Undo')}</button></div>` : row;
 };
 // Put the answers under a reply away, or bring them back: the page at once, the server after it. A save that fails
@@ -525,7 +526,7 @@ function wireChoices(root, send) {
   });
   $$('[data-choice]', root).forEach((b) => {
     const of = b.closest('.choices')?.dataset.of || '';
-    const key = of ? answerKey(of, b.dataset.choice) : messageKey();
+    const key = b.closest('.choices')?.dataset.key || (of ? answerKey(of, b.dataset.choice) : messageKey());
     b.onclick = async () => {
       const row = b.closest('.choices');
       // The rows of this reply as drawn now: the chat may have been drawn again while the send was under way.

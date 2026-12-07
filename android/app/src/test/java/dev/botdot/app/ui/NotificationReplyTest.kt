@@ -1,6 +1,8 @@
 package dev.botdot.app.ui
 
 import dev.botdot.app.data.replyFromNotification
+import dev.botdot.app.data.answerFromNotification
+import dev.botdot.app.data.stackAfterAnswer
 import dev.botdot.app.data.outboxKey
 import dev.botdot.app.data.Outbox
 import dev.botdot.app.data.MESSAGE_KEY
@@ -43,5 +45,29 @@ class NotificationReplyTest {
         assertEquals("Ship it", Outbox.of("group:g-shade").take()?.text)
         assertEquals("chief", outboxKey("chief:c7"))
         Outbox.of("chief").edited()
+    }
+
+    @Test fun anAnswerTappedInANotificationGoesWithTheMessagesKeyAndLeavesNothingInTheBox() = runBlocking {
+        var key: String? = null
+        assertNull(answerFromNotification("chief:c-answer", "Yes, run it again", "answer-key-one", keys) { key = it })
+        assertEquals("answer-key-one", key)
+        assertNull(Outbox.of("chief").take())
+    }
+
+    @Test fun anAnswerThatDidNotGoSaysWhyAndKeepsTheKeyForTheNextTap() = runBlocking {
+        val tried = mutableListOf<String>()
+        val note = answerFromNotification("chief:c-away", "No", "ans-fedcba9876543210", keys) { tried += it; throw ApiException("Can't reach botdot. Is Tailscale on? (timeout)") }
+        assertNotNull(note)
+        assertNull("an answer is no typed message: nothing waits in the box", Outbox.of("chief").take())
+        assertNull(answerFromNotification("chief:c-away", "No", "ans-fedcba9876543210", keys) { tried += it })
+        assertEquals(listOf("ans-fedcba9876543210", "ans-fedcba9876543210"), tried)
+        Outbox.of("chief").edited()
+    }
+
+    @Test fun anAnswerThatWentStaysOnTheNotificationAsTheOwnersWordAndBotdotTakesItAwayWhenTheChatIsRead() {
+        // ADR 300: the phone does not close the notification itself; with an older reply still new the server reads nothing
+        // and sends no chat_seen, so the notification stays, without the buttons, and shows what was answered.
+        assertEquals("Yes, run it again", stackAfterAnswer("Yes, run it again", notSent = null))
+        assertNull("it did not go: the stack is left as it was", stackAfterAnswer("Yes, run it again", notSent = "Can't reach botdot"))
     }
 }

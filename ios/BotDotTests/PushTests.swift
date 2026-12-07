@@ -63,6 +63,8 @@ final class PushTests: XCTestCase {
             XCTAssertEqual(shown.userInfo["target"] as? String, c.payload.target, c.what)
             XCTAssertEqual(shown.userInfo["tag"] as? String, c.payload.tag, c.what)
             XCTAssertNil(shown.userInfo["sealed"], c.what)
+            XCTAssertEqual(shown.userInfo["answers"] as? [String], c.payload.buttons?.answers, c.what)
+            XCTAssertEqual(shown.userInfo["answerKey"] as? String, c.payload.buttons?.key, c.what)
             XCTAssertEqual(payload, c.payload, c.what)
         }
         let push = UNMutableNotificationContent()
@@ -83,13 +85,18 @@ final class PushTests: XCTestCase {
         XCTAssertEqual(actions(1), ["reply=Odpowiedz"], f.cases[1].what)
         XCTAssertEqual(actions(3), ["no=Decline and remove", "yes=Approve"], f.cases[3].what)
         XCTAssertEqual(actions(4), ["no=Decline"], f.cases[4].what)
+        // An unasked Chief message: Reply and its answers, in a category of their own (ADR 300).
+        let withAnswers = try XCTUnwrap(f.cases.firstIndex { $0.what.hasPrefix("an unasked Chief message with answers") })
+        XCTAssertEqual(actions(withAnswers), ["reply=Reply", "answer:0=Yes, run it again", "answer:1=No"], f.cases[withAnswers].what)
+        XCTAssertNotEqual(f.cases[withAnswers].payload.category?.identifier, f.cases[0].payload.category?.identifier)
+        XCTAssertNil(try PushPayload.of(Data(#"{"title":"a","body":"b","buttons":{"reply":"Reply","answers":["Yes","No"]}}"#.utf8)).category?.actions.first { $0.identifier.hasPrefix("answer:") }, "without its key no answer is offered")
         XCTAssertNil(f.cases[5].payload.category, f.cases[5].what)
         XCTAssertNil(f.cases[7].payload.category, f.cases[7].what)
         XCTAssertEqual(f.cases[0].payload.category?.identifier, f.cases[2].payload.category?.identifier, "Reply in English, twice")
         XCTAssertNotEqual(f.cases[0].payload.category?.identifier, f.cases[1].payload.category?.identifier)
         for a in f.cases.flatMap({ $0.payload.category?.actions ?? [] }) {
             XCTAssertTrue(a.options.contains(.authenticationRequired), "an answer waits for the unlock: \(a.identifier)")
-            XCTAssertTrue([PushNotices.shared.REPLY, PushNotices.shared.NO, PushNotices.shared.YES].contains(a.identifier), "the ids the shared layer reads")
+            XCTAssertTrue([PushNotices.shared.REPLY, PushNotices.shared.NO, PushNotices.shared.YES].contains(a.identifier) || PushNotices.shared.answerIndex(action: a.identifier) != nil, "the ids the shared layer reads")
         }
     }
 

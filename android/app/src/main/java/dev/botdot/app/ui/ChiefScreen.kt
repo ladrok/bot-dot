@@ -315,7 +315,7 @@ fun ChiefScreen(app: BotDotApp, startChatId: String, shared: List<Uri>, sharedTe
                             // What the owner steered into this reply while the Chief worked (ADR 040), before it, in the order read.
                             if (m.role == "chief") m.steered.forEach { SteeredMessage(it) }
                             if (!m.pending) m.about?.let { AboutLine(it, mine = m.role != "chief", onTeam = openTeam, onProject = onProject) }
-                            val cardOpen = i == cardAt
+                            val cardOpen = i == cardAt && m.answered == null // an answered message's buttons are gone (ADR 300)
                             ViewReplyScope(chiefViewId(chatId, index)) {
                                 Message(shownNewestFirst[i], if (i == 0 && busy) activity else emptyList(), chips, waitingCards, lineSaysIt = stays, draft = if (i == 0) vm.draft else "",
                                     plan = m.plan?.takeIf { chat?.let { c -> PlanView.chiefId(c.id, m) } != planView?.id },
@@ -339,7 +339,7 @@ fun ChiefScreen(app: BotDotApp, startChatId: String, shared: List<Uri>, sharedTe
                             val facts = FactsCard.card(m, features)
                             if (facts != null) FactsCardView(facts, onAnswer = { keep -> vm.answerFacts(index, keep) }, onError = { e -> scope.launch { snack.showError(e.message ?: tr("Couldn't save")) } })
                             if (cardOpen && !busy && mail == null) {
-                                Choices(m.choices, m.yes, CHIEF_COLOR, putaway = if (hasChoicesDismiss(features) && chatId != null) Putaway(QuickAnswers.chiefKey(chatId.orEmpty(), index), m.choicesDismissed) { app.api.value?.dismissChiefChoices(chatId.orEmpty(), index, it) ?: throw ApiException(NOT_CONNECTED) } else null) { text, key -> sendFrom(text, key) }
+                                Choices(m.choices, m.yes, CHIEF_COLOR, putaway = if (hasChoicesDismiss(features) && chatId != null) Putaway(QuickAnswers.chiefKey(chatId.orEmpty(), index), m.choicesDismissed) { app.api.value?.dismissChiefChoices(chatId.orEmpty(), index, it) ?: throw ApiException(NOT_CONNECTED) } else null, sendKey = m.answerKey) { text, key -> sendFrom(text, key) }
                                 Questions(m.questions, m.questionChoices, of = "chief:${chatId.orEmpty()}:${m.at.orEmpty()}") { text, key -> sendFrom(text, key) }
                             }
                         }

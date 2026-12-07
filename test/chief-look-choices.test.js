@@ -23,7 +23,8 @@ test('an unasked message that offers something carries answer buttons, and a tap
   const r = (await srv.api('/chief/look', { method: 'POST' })).data;
   assert.deepEqual([r.looked, r.posted], [true, true]);
   const chat = await chatOf(r.chatId);
-  const { at, lookId, ...m } = chat.messages[0];
+  const { at, lookId, answerKey, ...m } = chat.messages[0];
+  assert.match(answerKey, /^ans-[0-9a-f]{24}$/, 'the key its notification answers with (ADR 300)');
   assert.deepEqual(m, { role: 'chief', text: OFFER, unasked: true, startedBy: 'botdot', choices: ['Yes', 'Not now'], yes: 0 });
   const ev = await f.wait('chief_reply', (d) => d.chatId === r.chatId);
   assert.doesNotMatch(ev.data.text, /choices/, 'announced without the line');

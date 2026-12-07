@@ -668,5 +668,6 @@
   "It was put away already.": "已经收起了。",
   "The Chief is doing this one.": "这一项由幕僚长处理。",
   "A newer version of this mail has replaced it.": "这封邮件已被更新的版本替换。",
-  "botdot no longer has this action. Ask the Chief for it again.": "botdot 已不再保留这个操作。请让幕僚长再来一次。"
+  "botdot no longer has this action. Ask the Chief for it again.": "botdot 已不再保留这个操作。请让幕僚长再来一次。",
+  "Give from and to as days like 2026-10-01, with from no later than to.": "请把 `from` 和 `to` 写成 2026-10-01 这样的日期，且 `from` 不能晚于 `to`。"
 }

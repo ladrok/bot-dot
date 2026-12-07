@@ -710,5 +710,6 @@
   "It was put away already.": "Zaten kaldırıldı.",
   "The Chief is doing this one.": "Bunu Şef yapıyor.",
   "A newer version of this mail has replaced it.": "Bu e-postanın daha yeni bir sürümü onun yerini aldı.",
-  "botdot no longer has this action. Ask the Chief for it again.": "botdot'ta artık bu işlem yok. Şef'ten tekrar iste."
+  "botdot no longer has this action. Ask the Chief for it again.": "botdot'ta artık bu işlem yok. Şef'ten tekrar iste.",
+  "Give from and to as days like 2026-10-01, with from no later than to.": "`from` ve `to` değerlerini 2026-10-01 gibi gün olarak verin; `from`, `to`'dan sonra olamaz."
 }

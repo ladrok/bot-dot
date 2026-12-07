@@ -90,7 +90,8 @@ fun rememberProjectMentions(app: BotDotApp): List<Mentions.ProjectRef> {
  */
 fun withMentions(text: String, w: Mentions.World?, tint: Color): AnnotatedString {
     val mark = w?.let { Mentions.mark(text, it) }
-    val found = w?.let { Mentions.find(text, it) }.orEmpty().filter { it.start >= (mark?.end ?: 0) }
+    // "@all" wherever it stands in a group's chat is tinted too: a message for every member at once (#2027).
+    val found = w?.let { Mentions.find(text, it) + Mentions.findAll(text, it) }.orEmpty().filter { it.start >= (mark?.end ?: 0) }.sortedBy { it.start }
     if (found.isEmpty() && mark == null) return AnnotatedString(text)
     return buildAnnotatedString {
         var at = 0
@@ -121,11 +122,13 @@ class CommandChips(private val w: Mentions.World?, private val tint: Color) : Vi
     override fun filter(text: AnnotatedString): TransformedText {
         val m = w?.let { Mentions.mark(text.text, it) }
         val files = Mentions.findFiles(text.text).filter { m == null || it.start >= m.end } // a file mentioned (#604) too
-        if (m == null && files.isEmpty()) return TransformedText(text, OffsetMapping.Identity)
+        val alls = w?.let { Mentions.findAll(text.text, it) }.orEmpty().filter { m == null || it.start >= m.end } // "@all" (#2027) too
+        if (m == null && files.isEmpty() && alls.isEmpty()) return TransformedText(text, OffsetMapping.Identity)
         val shown = buildAnnotatedString {
             append(text)
             m?.let { addStyle(SpanStyle(background = tint.copy(alpha = 0.26f)), it.start, it.end) }
             files.forEach { addStyle(SpanStyle(background = tint.copy(alpha = 0.26f)), it.start, it.end) }
+            alls.forEach { addStyle(SpanStyle(background = tint.copy(alpha = 0.26f)), it.start, it.end) }
         }
         return TransformedText(shown, OffsetMapping.Identity)
     }

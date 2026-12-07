@@ -3,7 +3,7 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { startServer, makeBot, waitFor } = require('./helpers');
-const { shortName, findMentions, findFiles, fileText, fileTyping, suggest, pick, command, commandMark, mentionsNote, MAX_ROWS } = require('../lib/mentions');
+const { shortName, findMentions, findFiles, fileText, fileTyping, suggest, pick, command, commandMark, findAll, mentionsNote, MAX_ROWS } = require('../lib/mentions');
 const table = require('./fixtures/mentions.json');
 
 test('the table and the module agree on the row limit', () => {
@@ -73,6 +73,14 @@ for (const c of table.commands) {
 for (const c of table.marks) {
   test(`table mark: ${c.name}`, () => {
     assert.deepEqual(commandMark(c.text, { chat: c.chat, ...table.worlds[c.world] }), c.mark);
+  });
+}
+
+// "@all" anywhere in the owner's message (#2027).
+for (const c of table.togethers) {
+  test(`table together: ${c.name}`, () => {
+    const got = findAll(c.text, { chat: c.chat, ...table.worlds[c.world] }).map(({ kind, start, end, text }) => { assert.equal(kind, 'all'); assert.equal(c.text.slice(start, end), text); return { text, start, end }; });
+    assert.deepEqual(got, c.marks);
   });
 }
 

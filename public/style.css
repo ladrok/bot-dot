@@ -197,9 +197,9 @@
    Chip rows (the board filter, the settings tabs, recent chats) scroll sideways without one. */
 html, body, * { scrollbar-width: none; }
 html::-webkit-scrollbar, body::-webkit-scrollbar, *::-webkit-scrollbar { display: none; width: 0; height: 0; }
-.md-table, .md .diagram-svg, .dv-table, .script-out, .tool pre, .skill-preview, .pick-instructions { scrollbar-width: thin; }
-.md-table::-webkit-scrollbar, .md .diagram-svg::-webkit-scrollbar, .dv-table::-webkit-scrollbar, .script-out::-webkit-scrollbar, .tool pre::-webkit-scrollbar, .skill-preview::-webkit-scrollbar, .pick-instructions::-webkit-scrollbar { display: block; height: 6px; width: 6px; }
-.md-table::-webkit-scrollbar-thumb, .md .diagram-svg::-webkit-scrollbar-thumb, .dv-table::-webkit-scrollbar-thumb, .script-out::-webkit-scrollbar-thumb, .tool pre::-webkit-scrollbar-thumb, .skill-preview::-webkit-scrollbar-thumb, .pick-instructions::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: var(--r-pill); }
+.md-table, .md .diagram-svg, .dv-table, .script-out, .tool pre, .skill-preview, .pick-instructions, .cf-todo-list { scrollbar-width: thin; }
+.md-table::-webkit-scrollbar, .md .diagram-svg::-webkit-scrollbar, .dv-table::-webkit-scrollbar, .script-out::-webkit-scrollbar, .tool pre::-webkit-scrollbar, .skill-preview::-webkit-scrollbar, .pick-instructions::-webkit-scrollbar, .cf-todo-list::-webkit-scrollbar { display: block; height: 6px; width: 6px; }
+.md-table::-webkit-scrollbar-thumb, .md .diagram-svg::-webkit-scrollbar-thumb, .dv-table::-webkit-scrollbar-thumb, .script-out::-webkit-scrollbar-thumb, .tool pre::-webkit-scrollbar-thumb, .skill-preview::-webkit-scrollbar-thumb, .pick-instructions::-webkit-scrollbar-thumb, .cf-todo-list::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: var(--r-pill); }
 html, body { margin: 0; height: 100%; }
 body { background: var(--bg); color: var(--text); font: var(--fs-14)/1.5 var(--font); -webkit-font-smoothing: antialiased; overflow: hidden; }
 /* Korean breaks a line between words, not inside one (keep-all); a token longer than its line still breaks (break-word, not anywhere: anywhere would make the narrowest width of Korean text one
@@ -3368,6 +3368,13 @@ button.ct-team:hover, button.ct-team.here { background: var(--sunk); color: var(
 .cf-team-kpi { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-12); font-size: var(--fs-14); color: var(--muted); }
 .cf-team-kpi b { font-size: var(--fs-24); color: var(--text); }
 .cf-rows { display: flex; flex-direction: column; }
+/* The To-do's list (#2044): in the flow and in a phone's column it adds no box. On the canvas the card is as tall as its tile
+   and the list, under the heading and the filters, scrolls in it: the plan's head stays at the top while its items pass. */
+.cf-todo-list { display: contents; }
+.bc-wrap:not(.bc-column) .bc-tile > .cf-todo-card { overflow: hidden; }
+.bc-wrap:not(.bc-column) .cf-todo-list { display: flex; flex: 1 1 0; flex-direction: column; gap: var(--sp-16); min-height: 0; overflow-y: auto; }
+.bc-wrap:not(.bc-column) .cf-todo-list > * { flex: none; }
+.bc-wrap:not(.bc-column) .cf-todo-list .cf-plan > .cf-card-head { position: sticky; top: 0; z-index: 1; background: var(--raise-2); }
 .cf-row { display: flex; align-items: center; gap: var(--sp-12); min-height: 48px; padding: var(--sp-8) 0; border-top: 1px solid var(--line); }
 .cf-row:first-child { border-top: 0; }
 .cf-row-text { flex: 1; min-width: 0; font-size: var(--fs-14); overflow-wrap: anywhere; }

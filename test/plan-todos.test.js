@@ -161,3 +161,11 @@ test("the Chief's prompt says whether the plan is on the to-do", () => {
   assert.match(s.promptNote(), /This week's plan \(approved: its items are on the to-do, for each team's lead\): y/);
   done();
 });
+
+test('a bot that leads two teams is started once for each, on that team\'s items only', () => {
+  const { s, done } = storeAt({ teams: [{ id: 't1', name: 'iOS', bots: ['a'], lead: 'a' }, { id: 't2', name: 'Web', bots: ['a', 'c'], lead: 'a' }] });
+  s.setPlan({ items: [{ text: 'TestFlight', team: 't1' }, { text: 'Landing page', team: 't2' }] });
+  const { teams } = s.planByTeam(s.approvePlan());
+  assert.deepEqual(teams.map((x) => [x.team.id, x.items.map((i) => i.text)]), [['t1', ['TestFlight']], ['t2', ['Landing page']]]);
+  done();
+});

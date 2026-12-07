@@ -681,5 +681,8 @@
   "These were notes already": "这些已经是笔记了",
   "Remembered {n} notes": {
     "other": "已记住 {n} 条笔记"
-  }
+  },
+  "Refresh {name}": "刷新 {name}",
+  "From {first} to {last}, low {lo}, high {hi}": "从 {first} 到 {last}，最低 {lo}，最高 {hi}",
+  "{label}: {value}": "{label}：{value}"
 }

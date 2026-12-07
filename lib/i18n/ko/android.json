@@ -681,5 +681,8 @@
   "These were notes already": "이미 메모에 있었어요",
   "Remembered {n} notes": {
     "other": "메모 {n}개를 기억했어요"
-  }
+  },
+  "Refresh {name}": "{name} 새로고침",
+  "From {first} to {last}, low {lo}, high {hi}": "{first}에서 {last}까지, 최저 {lo}, 최고 {hi}",
+  "{label}: {value}": "{label}: {value}"
 }

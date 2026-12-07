@@ -719,5 +719,8 @@
     "one": "{n} note retenue",
     "many": "{n} de notes retenues",
     "other": "{n} notes retenues"
-  }
+  },
+  "Refresh {name}": "Actualiser {name}",
+  "From {first} to {last}, low {lo}, high {hi}": "De {first} à {last}, minimum {lo}, maximum {hi}",
+  "{label}: {value}": "{label} : {value}"
 }

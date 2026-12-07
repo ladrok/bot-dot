@@ -660,5 +660,8 @@
   "Remembered {n} notes": {
     "one": "{n} not hatırlandı",
     "other": "{n} not hatırlandı"
-  }
+  },
+  "Refresh {name}": "Yenile: {name}",
+  "From {first} to {last}, low {lo}, high {hi}": "{first} değerinden {last} değerine, en düşük {lo}, en yüksek {hi}",
+  "{label}: {value}": "{label}: {value}"
 }

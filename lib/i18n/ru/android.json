@@ -719,5 +719,8 @@
     "one": "Запомнена {n} заметка",
     "few": "Запомнены {n} заметки",
     "many": "Запомнено {n} заметок"
-  }
+  },
+  "Refresh {name}": "Обновить {name}",
+  "From {first} to {last}, low {lo}, high {hi}": "От {first} до {last}, минимум {lo}, максимум {hi}",
+  "{label}: {value}": "{label}: {value}"
 }

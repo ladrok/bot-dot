@@ -111,6 +111,7 @@ test('the reads are one list: each entry names its app, its read action and what
     ['slack', 'slack', 'SLACK_SEARCH_MESSAGES'],
     ['github', 'github', 'GITHUB_SEARCH_ISSUES_AND_PULL_REQUESTS'],
     ['github', 'github', 'GITHUB_LIST_CHECK_RUNS_FOR_A_REF'],
+    ['gitlab', 'gitlab', 'GITLAB_LIST_TODOS'],
   ]);
   for (const r of appSignals.READS) assert.ok(typeof r.read === 'function' || (typeof r.args === 'function' && typeof r.parse === 'function'), r.name);
 });

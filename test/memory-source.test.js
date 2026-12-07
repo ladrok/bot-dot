@@ -1,5 +1,7 @@
 // Who said a note (ADR 015), against the store and the functions around it: the source and its backfill, eviction
 // by source, the duplicate key and the hint, the printed line, and the words of chips, cards and answers.
+// The server under test runs in UTC and these tests read its times, so the tests' own zone is pinned to UTC: they pass in every zone.
+process.env.TZ = 'UTC';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');

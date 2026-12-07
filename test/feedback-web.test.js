@@ -2,6 +2,8 @@
 // an admin page, which opens a form (Bug or Feature request, and text). Send posts it to the front door; a send that
 // fails keeps the form and its text, and says why. The page's own code, cut out of public/app.js and run against
 // stand-ins.
+// The page writes a day in the zone it runs in, and these notes' times sit near midnight: the day is read in UTC, whatever zone the tests run in.
+process.env.TZ = 'UTC';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('vm');

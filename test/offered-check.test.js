@@ -1,5 +1,7 @@
 // A check a bot offers (#342, ADR 064): a one-time AI job, due within a week, that a bot sets up in a run the owner
 // started with their own message is approved at once; anything else a bot sets up still waits for the owner.
+// The server under test runs in UTC and these tests read its times, so the tests' own zone is pinned to UTC: they pass in every zone.
+process.env.TZ = 'UTC';
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { normalizeJob, ONCE_DAYS } = require('../lib/jobs');

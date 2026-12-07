@@ -4,7 +4,7 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');
-const { startServer, makeBot, writeData, heldRun, self, feed } = require('./helpers');
+const { startServer, makeBot, writeData, heldRun, self, feed, serverDay } = require('./helpers');
 const { rpcClient } = require('./memory-helpers');
 const calendar = require('../lib/project-calendar');
 const { today, addDays } = require('../lib/company');
@@ -90,7 +90,7 @@ test('the owner adds, moves and deletes an event; the calendar has it beside the
   assert.ok((await srv.api('/version')).data.features.includes('project-calendar'));
   const f = await feed(srv);
   t.after(() => f.close());
-  const day = addDays(today(new Date()), 1);
+  const day = addDays(serverDay(), 1);
   let r = await srv.api('/company/events', { method: 'POST', body: { title: 'Launch posts go out', day, time: '18:00' } });
   assert.equal(r.status, 201, JSON.stringify(r.data));
   const e = r.data.events.at(-1);
@@ -100,7 +100,7 @@ test('the owner adds, moves and deletes an event; the calendar has it beside the
   r = await srv.api('/company/calendar');
   assert.equal(r.status, 200);
   assert.ok(r.data.items.some((x) => x.kind === 'event' && x.id === e.id && x.day === day && x.time === '18:00'));
-  assert.deepEqual(r.data.items.filter((x) => x.kind === 'checkin').map((x) => x.n), [30].filter((n) => addDays(today(new Date()), n - 1) <= r.data.to));
+  assert.deepEqual(r.data.items.filter((x) => x.kind === 'checkin').map((x) => x.n), [30].filter((n) => addDays(serverDay(), n - 1) <= r.data.to));
 
   r = await srv.api(`/company/events/${e.id}`, { method: 'PUT', body: { day: addDays(day, 2), time: '' } });
   assert.equal(r.status, 200, JSON.stringify(r.data));
@@ -241,11 +241,12 @@ test('the calendar API answers the late copy, and ticking the item takes it away
     assert.equal((await s.api('/company', { method: 'POST', body: { start: 'A planner for busy parents' } })).status, 201);
     const c = (await s.api('/company')).data.company;
     writeData(path.join(s.data, 'company.json'), { ...c, phase: 'running', startedAt: new Date().toISOString() });
-    const yesterday = addDays(today(new Date()), -1);
+    const now = serverDay(); // the day the server's calendar is on, whatever zone the tests run in
+    const yesterday = addDays(now, -1);
     const made = (await s.api('/company/todos', { method: 'POST', body: { text: 'Pay the invoice', due: yesterday } })).data.todos.at(-1);
-    const range = `from=${addDays(today(new Date()), -3)}&to=${addDays(today(new Date()), 3)}`;
+    const range = `from=${addDays(now, -3)}&to=${addDays(now, 3)}`;
     let got = (await s.api(`/company/calendar?${range}`)).data.items.filter((x) => x.id === made.id);
-    assert.deepEqual(got.map((x) => [x.day, !!x.late]), [[yesterday, false], [today(new Date()), true]]);
+    assert.deepEqual(got.map((x) => [x.day, !!x.late]), [[yesterday, false], [now, true]]);
     assert.equal(got[1].due, yesterday);
     await s.api(`/company/todos/${made.id}`, { method: 'PUT', body: { done: true } });
     got = (await s.api(`/company/calendar?${range}`)).data.items.filter((x) => x.id === made.id);

@@ -5,7 +5,8 @@
 #
 # When: only by hand (Actions → iOS release → Run workflow, on main), with the version testers and the App Store see.
 # The build number is this workflow's run number, which only grows. A merge to main releases nothing, and no tag starts
-# it: the release environment, which holds the App Store Connect key, runs only for main.
+# it: the release environment, which holds the App Store Connect key, runs only for main. The one approval is the
+# approve job (environment release-approval, whose required reviewer is the owner); the release environment has none.
 #
 # Secrets of the release environment (docs/release-signing.md): APPLE_TEAM_ID, APP_STORE_CONNECT_KEY_ID,
 # APP_STORE_CONNECT_ISSUER_ID and APP_STORE_CONNECT_KEY (the .p8 file's text). Without the key the run builds the
@@ -42,6 +43,15 @@ jobs:
           echo "Releasing botdot for iOS $VERSION ($GITHUB_RUN_NUMBER)."
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
+  # The one approval of this release (environment release-approval: the owner is its required reviewer, main only, no
+  # secrets). It starts beside the tests, so the owner is asked at the start and nothing else waits for them.
+  approve:
+    environment: release-approval
+    needs: plan
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Releasing botdot for iOS ${{ needs.plan.outputs.version }} (${GITHUB_RUN_NUMBER}), approved."
+
   # The shared data layer in the simulator and the app's tests (make ios), on this commit; a failure uploads nothing.
   test:
     needs: plan
@@ -50,8 +60,8 @@ jobs:
       archive: 'no'
 
   release:
-    needs: [plan, test]
-    environment: release
+    needs: [plan, approve, test]
+    environment: release # for the App Store Connect key; no approval of its own
     runs-on: macos-latest
     timeout-minutes: 60
     permissions:

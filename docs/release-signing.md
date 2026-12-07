@@ -37,7 +37,10 @@ fingerprint, over the SPKI DER bytes, is:
 cf737963a033e0626c69309360fc77a7c9715da1c0b1c5638192ff4b136e4b2d
 ```
 
-The GitHub `release` environment permits deployments from the `main` branch only.
+The GitHub `release` environment permits deployments from the `main` branch only. It
+holds the secrets and has no required reviewer: a release is approved once, in the
+`release-approval` environment (required reviewer: the owner, `main` only, no secrets), by
+the `approve` job of `android.yml` and of `ios-release.yml`.
 The key pair was made fresh for the public repository. The signing secret was
 uploaded directly from a temporary mode-0600 file, which was then securely deleted.
 No private-key backup is kept in this repository or on the workstation.

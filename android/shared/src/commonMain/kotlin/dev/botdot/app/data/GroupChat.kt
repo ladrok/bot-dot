@@ -286,6 +286,8 @@ class GroupChat(
         }
         if (mine < taken) return // a later answer is drawn already
         taken = mine
+        // The first page from botdot replaces the kept one: items between them were never read, and a kept one may be gone.
+        if (!confirmed) held.reset()
         held.take(page)
         working = page.working
         asks = page.asks

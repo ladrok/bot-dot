@@ -224,7 +224,7 @@ class ChatOpensAtOnceTest {
 
     private fun message(id: String, text: String, at: String) = """{"type":"message","id":"$id","text":"$text","at":"$at"}"""
 
-    private fun groupPage(vararg items: String) = """{"items":[${items.joinToString(",")}],"more":false,"working":[],"asks":null,"limit":null}"""
+    private fun groupPage(vararg items: String, more: Boolean = false) = """{"items":[${items.joinToString(",")}],"more":$more,"working":[],"asks":null,"limit":null}"""
 
     private class GroupBotdot(base: String, private val page: () -> String) {
         var hold: CompletableDeferred<Unit>? = null
@@ -257,6 +257,28 @@ class ChatOpensAtOnceTest {
         assertEquals(listOf("m1"), second.state.value.rows.map { it.id })
         botdot.hold?.complete(Unit)
         until("botdot's page is in place") { second.state.value.rows.map { it.id } == listOf("m1", "m2") }
+    }
+
+    @Test fun aGroupChatOpenedAfterMoreThanAPageArrivedHoldsBotdotsPageAloneNotWhatItKept() = runTest {
+        var page = groupPage(message("m1", "Kept, then taken back", "2026-11-14T09:00:00Z"), message("m2", "Kept", "2026-11-14T09:01:00Z"))
+        val botdot = GroupBotdot("https://a.test") { page }
+        val api = botdot.server.api
+        val (_, store) = store(api)
+        val first = GroupChat(backgroundScope, api, store, emptyFlow(), "g1")
+        first.start()
+        until("loaded") { first.state.value.loaded }
+        first.stop()
+
+        // A page of new items arrived while it was away, with more before them: m1 was taken back, m2 is out of reach.
+        page = groupPage(message("m10", "New", "2026-11-15T09:00:00Z"), message("m11", "Newer", "2026-11-15T09:01:00Z"), more = true)
+        botdot.hold = CompletableDeferred()
+        val second = GroupChat(backgroundScope, api, store, emptyFlow(), "g1")
+        assertEquals(listOf("m1", "m2"), second.state.value.rows.map { it.id }, "before botdot has answered")
+        second.start()
+        botdot.hold?.complete(Unit)
+        until("botdot's page is in place") { second.state.value.rows.map { it.id } == listOf("m10", "m11") }
+        second.stop()
+        assertEquals(true, store.chatPages.group(api.baseUrl, "g1")?.more, "older items are left on botdot, whatever the kept page said")
     }
 
     @Test fun aGroupChatOfAnotherAccountDoesNotSeeTheItemsOfThisOne() = runTest {

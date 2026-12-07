@@ -53,5 +53,6 @@ test("the Chief's tools are about 25k characters shorter", () => {
   // 124.3k: questions on writing_first, whether the Chief may ask the owner what it does not know (ADR 305).
   // 125.4k: person, addresses and matters on remember and update_note, a note about a person whose mail may start a look (ADR 307).
   // 125.6k: root on add_job, update_job, add_my_job and update_my_job, a file job's folder on the account's computer (ADR 310).
-  assert.ok(size < 125_700, `${size} characters`);
+  // 126.4k: standing_orders, what botdot does by itself for the owner, listed and ended by chat (ADR 322).
+  assert.ok(size < 126_500, `${size} characters`);
 });

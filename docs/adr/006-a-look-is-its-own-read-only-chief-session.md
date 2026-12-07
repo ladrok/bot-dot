@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Owning task:** CHF-001
-- **Changed by:** CHF-006 (no `WebFetch`; the record of unasked messages; what counts as "nothing"); [ADR 070](070-a-look-reads-the-owners-mail-and-calendar-read-only.md) (a look reads the owner's mail and calendar, read-only)
+- **Changed by:** CHF-006 (no `WebFetch`; the record of unasked messages; what counts as "nothing"); [ADR 070](070-a-look-reads-the-owners-mail-and-calendar-read-only.md) (a look reads the owner's mail and calendar, read-only); [ADR 322](322-after-three-yeses-to-the-same-kind-of-step-the-chief-asks-to-do-it-by-itself-from-then-on.md) (for a kind of step the owner has allowed by a standing order, botdot takes the step the look prepared, by itself)
 
 ## Context
 

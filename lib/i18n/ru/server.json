@@ -811,5 +811,17 @@
   "botdot was off.": "botdot был выключен.",
   "its last run was still going.": "предыдущий запуск ещё шёл.",
   "Claude was signed out.": "произошёл выход из Claude.",
-  "This reply was cut off because botdot was restarted.": "Ответ прервался, потому что botdot перезапустился."
+  "This reply was cut off because botdot was restarted.": "Ответ прервался, потому что botdot перезапустился.",
+  "You keep saying yes to this kind of step: {what}. Shall I do this by myself from now on? I will tell you each time in one line, with an Undo button.": "Вы раз за разом отвечаете «да» на такой шаг: {what}. Делать это самому с этого момента? Каждый раз я буду сообщать об этом одной строкой, с кнопкой «Отменить».",
+  "Yes": "Да",
+  "There is no standing order for this.": "На это нет постоянного разрешения.",
+  "There is nothing to take back on that message.": "В этом сообщении нечего отменять.",
+  "botdot couldn't take it back.": "botdot не смог это отменить.",
+  "It was taken back already.": "Это уже отменено.",
+  "By myself, as you allowed: {what}": "Сделано самостоятельно, как вы разрешили: {what}",
+  "Let the Chief do a kind of step by itself": "Позволить Шефу самому выполнять один вид шагов",
+  "Taken back": "Отозвано",
+  "Undo": "Отменить",
+  "adding a to-do or a reminder from a mail": "добавление дела или напоминания из письма",
+  "blocking time in your calendar": "резервирование времени в вашем календаре"
 }

@@ -669,7 +669,7 @@ const CHIEF_ROUTES = [
   ['GET', /^proxies$/],
   ['POST', /^proxies\/[a-f0-9]{8}\/test$/],
   ['PUT', /^proxies\/default$/],
-  ['GET', /^(connectors\/catalog|memory\/search|memory\/semantic|vault\/requests\/[^/]+\/wait|settings\/quiet-hours|settings\/writing-first|settings\/checkup|settings\/models-in-use|chief\/checkup)$/],
+  ['GET', /^(connectors\/catalog|memory\/search|memory\/semantic|vault\/requests\/[^/]+\/wait|settings\/quiet-hours|settings\/writing-first|settings\/standing-orders|settings\/checkup|settings\/models-in-use|chief\/checkup)$/],
   ['POST', /^(bots|skills|asks|chief\/pages|chief\/memory|chief\/steer(-stop)?|memory\/semantic\/pull|chief\/reminders|chief\/jobs|chief\/jobs\/[^/]+\/run|vault\/requests|vault\/ssh-keys|vault\/remove|dashboard\/tiles|dashboard\/test|group-chats|computer\/(reset|restart)|storage\/check|connectors\/session\/(actions|run|wait|custom-tools|custom-run))$/],
   ['POST', /^(bots\/[^/]+\/(run|jobs|duplicate|computer\/restart)|bots\/[^/]+\/jobs\/[^/]+\/(run|run-again|call\/setup|notify\/setup|shadow|back-to-ai)|memory\/review\/[^/]+|runs\/[^/]+\/stop|chief\/checkup\/(proposals|outcome))$/],
   ['POST', /^company\/(teams|todos|decisions|events|cards|card-request)$/],
@@ -677,8 +677,8 @@ const CHIEF_ROUTES = [
   // The Project Manager (ADR 217): it writes in a team's chat and reads it.
   ['POST', /^company\/teams\/[^/]+\/message$/],
   ['GET', /^company\/teams\/[^/]+\/chat$/],
-  ['PUT', /^(company\/(plan|suggestion|standup|updates|layout|dates|goal|bots)|company\/(teams|objectives|todos|events|cards)\/[^/]+|chief\/files\/[^/]+|chief\/jobs\/[^/]+|bots\/[^/]+|skills\/[^/]+|group-chats\/[^/]+|vault\/[^/]+|bots\/[^/]+\/jobs\/[^/]+|memory\/settings|memory\/semantic|settings\/quiet-hours|settings\/writing-first|settings\/checkup|settings\/chief-name|dashboard\/layout|dashboard\/tiles\/[^/]+|dashboard\/tiles\/[^/]+\/value)$/],
-  ['DELETE', /^(company\/(events|cards|objectives)\/[^/]+|chief\/jobs\/[^/]+|chief\/connector-actions|chief\/after-web|bots\/[^/]+|bots\/[^/]+\/files\/[^/]+|bots\/[^/]+\/jobs\/[^/]+|bots\/[^/]+\/jobs\/[^/]+\/((call|notify)\/setup|shadow)|chief\/reminders\/[^/]+|dashboard\/tiles\/[^/]+|tools\/[^/]+\/[^/]+)$/],
+  ['PUT', /^(company\/(plan|suggestion|standup|updates|layout|dates|goal|bots)|company\/(teams|objectives|todos|events|cards)\/[^/]+|chief\/files\/[^/]+|chief\/jobs\/[^/]+|bots\/[^/]+|skills\/[^/]+|group-chats\/[^/]+|vault\/[^/]+|bots\/[^/]+\/jobs\/[^/]+|memory\/settings|memory\/semantic|settings\/quiet-hours|settings\/writing-first|settings\/standing-orders|settings\/checkup|settings\/chief-name|dashboard\/layout|dashboard\/tiles\/[^/]+|dashboard\/tiles\/[^/]+\/value)$/],
+  ['DELETE', /^(company\/(events|cards|objectives)\/[^/]+|chief\/jobs\/[^/]+|chief\/connector-actions|chief\/after-web|bots\/[^/]+|bots\/[^/]+\/files\/[^/]+|bots\/[^/]+\/jobs\/[^/]+|bots\/[^/]+\/jobs\/[^/]+\/((call|notify)\/setup|shadow)|chief\/reminders\/[^/]+|dashboard\/tiles\/[^/]+|tools\/[^/]+\/[^/]+|settings\/standing-orders\/[^/]+)$/],
 ];
 require('./lib/project-manager').install(); // a team's answer to the Project Manager reaches its chat (ADR 217)
 const chiefMay = (method, parts) => CHIEF_ROUTES.some(([m, re]) => m === method && re.test(parts.join('/')));
@@ -699,7 +699,7 @@ const chiefMay = (method, parts) => CHIEF_ROUTES.some(([m, re]) => m === method 
 // lets it through also after the web. Removing a lasting grant of the Chief's only takes trust away. A card's GET
 // with its project's logins (company/card-request, #804) only reads, by the key of that card's run alone.
 // The Chief's reminders, setting and cancelling one (ADR 249): a ⏰ message in the owner's own chat, seen where it is.
-const FREE_AFTER_WEB = /^(chief\/reminders(\/[^/]+)?|company\/card-request|asks|chief\/pages|bots\/[^/]+\/run|computer\/reset|vault\/[^/]+|chief\/memory|chief\/steer(-stop)?|chief\/connector-actions|chief\/after-web|connectors\/session\/(actions|run|wait|custom-tools|custom-run)|runs\/[^/]+\/stop|chief\/checkup\/(proposals|outcome))$/;
+const FREE_AFTER_WEB = /^(chief\/reminders(\/[^/]+)?|company\/card-request|asks|chief\/pages|bots\/[^/]+\/run|computer\/reset|vault\/[^/]+|chief\/memory|chief\/steer(-stop)?|chief\/connector-actions|chief\/after-web|connectors\/session\/(actions|run|wait|custom-tools|custom-run)|runs\/[^/]+\/stop|chief\/checkup\/(proposals|outcome)|settings\/standing-orders\/[^/]+)$/;
 // A project's own changes and a group's (ADR 247): its teams, their bots and lead, its own bots, a message to a team,
 // its to-dos, plan, goal, dates and calendar, and making or changing a group, are done at once after the web too.
 // They stay in the account, change no bot's own powers and are seen and undone where they are; a team's turns from
@@ -758,6 +758,7 @@ function heldTitle(method, parts, body) {
     [/^memory/, null, () => tr(lang, 'Change how memory works')],
     [/^settings\/quiet-hours$/, null, () => tr(lang, 'Change your quiet hours')],
     [/^settings\/writing-first$/, null, () => tr(lang, 'Change when the Chief writes first')],
+    [/^settings\/standing-orders$/, null, () => tr(lang, 'Let the Chief do a kind of step by itself')],
     [/^settings\/checkup$/, null, () => tr(lang, 'Change the checkup')],
     [/^settings\/chief-name$/, null, () => tr(lang, 'Rename the Chief to {name}', { name: name() })],
     [/^tools\/[^/]+\/[^/]+$/, 'DELETE', () => tr(lang, 'Remove {tool} from {bot}', { tool: quoted(decoded(parts[2])), bot: B.bots.get(parts[1])?.name || tr(lang, 'a bot') })],

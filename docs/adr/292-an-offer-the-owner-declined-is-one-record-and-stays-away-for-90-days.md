@@ -3,6 +3,7 @@
 - **Status:** Accepted (plan [#1916](https://github.com/ladrok/bot-dot/issues/1916); the owner's decision of 2026-12-06: 90 days for every kind of offer, then only with new evidence)
 - **Owning task:** [#1923](https://github.com/ladrok/bot-dot/issues/1923)
 - **Changes:** the Chief's memory review's 180 days ([#117](https://github.com/ladrok/bot-dot/issues/117)) and a declined Board tile's "for ever" (`lib/dashboard.js`, the ✕ on a bot's suggestion): both are 90 days.
+- **Also changed by:** [ADR 322](322-after-three-yeses-to-the-same-kind-of-step-the-chief-asks-to-do-it-by-itself-from-then-on.md) (the owner's tap on a prepared action's card is kept as a yes with the card's `kind`, and the question of a standing order is one more offer, key `standing:<kind>`)
 - **Holds:** [ADR 023](023-a-checkup-reads-the-bots-and-asks-none.md) (a declined proposal returns only with evidence of a later day: it still does, after the 90 days), [ADR 212](212-the-chief-worries-a-little-about-what-it-sees.md) (`careQuiet` stays a switch), [ADR 016](016-a-forgotten-note-is-erased-and-a-removed-one-ends.md) (what is left out is handed to no model, and a deleted bot is forgotten).
 
 ## Context

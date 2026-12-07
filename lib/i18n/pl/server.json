@@ -914,5 +914,17 @@
   "botdot was off.": "botdot był wyłączony.",
   "its last run was still going.": "jego ostatni przebieg jeszcze trwał.",
   "Claude was signed out.": "Claude był wylogowany.",
-  "This reply was cut off because botdot was restarted.": "Tę odpowiedź przerwano, bo botdot uruchomił się ponownie."
+  "This reply was cut off because botdot was restarted.": "Tę odpowiedź przerwano, bo botdot uruchomił się ponownie.",
+  "You keep saying yes to this kind of step: {what}. Shall I do this by myself from now on? I will tell you each time in one line, with an Undo button.": "Co chwila mówisz „tak” na ten rodzaj kroku: {what}. Czy mam to od teraz robić sam? Za każdym razem powiem ci o tym w jednej linii, z przyciskiem Cofnij.",
+  "Yes": "Tak",
+  "There is no standing order for this.": "Nie ma na to stałej zgody.",
+  "There is nothing to take back on that message.": "W tej wiadomości nie ma nic do cofnięcia.",
+  "botdot couldn't take it back.": "botdot nie mógł tego cofnąć.",
+  "It was taken back already.": "To już zostało cofnięte.",
+  "By myself, as you allowed: {what}": "Zrobione samodzielnie, na podstawie stałej zgody: {what}",
+  "Let the Chief do a kind of step by itself": "Pozwól Szefowi robić jeden rodzaj kroku samodzielnie",
+  "Taken back": "Cofnięto",
+  "Undo": "Cofnij",
+  "adding a to-do or a reminder from a mail": "dodawanie zadania lub przypomnienia z maila",
+  "blocking time in your calendar": "blokowanie czasu w twoim kalendarzu"
 }

@@ -811,5 +811,17 @@
   "botdot was off.": "o botdot estava desligado.",
   "its last run was still going.": "a última execução ainda estava em andamento.",
   "Claude was signed out.": "o Claude estava desconectado.",
-  "This reply was cut off because botdot was restarted.": "Esta resposta foi interrompida porque o botdot foi reiniciado."
+  "This reply was cut off because botdot was restarted.": "Esta resposta foi interrompida porque o botdot foi reiniciado.",
+  "You keep saying yes to this kind of step: {what}. Shall I do this by myself from now on? I will tell you each time in one line, with an Undo button.": "Você costuma dizer sim a este tipo de passo: {what}. Posso fazer isso sozinho a partir de agora? Aviso você toda vez em uma linha, com um botão Desfazer.",
+  "Yes": "Sim",
+  "There is no standing order for this.": "Não há uma ordem permanente para isso.",
+  "There is nothing to take back on that message.": "Não há nada para desfazer nessa mensagem.",
+  "botdot couldn't take it back.": "O botdot não conseguiu desfazer.",
+  "It was taken back already.": "Isso já foi desfeito.",
+  "By myself, as you allowed: {what}": "Feito por mim mesmo, como você permitiu: {what}",
+  "Let the Chief do a kind of step by itself": "Deixar o Chefe fazer um tipo de passo sozinho",
+  "Taken back": "Retirado",
+  "Undo": "Desfazer",
+  "adding a to-do or a reminder from a mail": "adicionar uma tarefa ou um lembrete a partir de um e-mail",
+  "blocking time in your calendar": "bloquear tempo na sua agenda"
 }

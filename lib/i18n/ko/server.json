@@ -793,5 +793,17 @@
   "botdot was off.": "botdot이 꺼져 있었어요.",
   "its last run was still going.": "직전 실행이 아직 진행 중이었어요.",
   "Claude was signed out.": "Claude가 로그아웃된 상태였어요.",
-  "This reply was cut off because botdot was restarted.": "botdot이 다시 시작되어 이 답변이 끊겼어요."
+  "This reply was cut off because botdot was restarted.": "botdot이 다시 시작되어 이 답변이 끊겼어요.",
+  "You keep saying yes to this kind of step: {what}. Shall I do this by myself from now on? I will tell you each time in one line, with an Undo button.": "이런 종류의 단계에 계속 ‘네’라고 하셨어요: {what}. 앞으로는 제가 직접 할까요? 할 때마다 한 줄로 알려 드리고 ‘실행 취소’ 버튼을 달게요.",
+  "Yes": "네",
+  "There is no standing order for this.": "이 일에 대한 상시 허용이 없어요.",
+  "There is nothing to take back on that message.": "이 메시지에는 되돌릴 것이 없어요.",
+  "botdot couldn't take it back.": "botdot이 되돌리지 못했어요.",
+  "It was taken back already.": "이미 되돌렸어요.",
+  "By myself, as you allowed: {what}": "허락하신 대로 제가 직접 했어요: {what}",
+  "Let the Chief do a kind of step by itself": "비서실장이 어떤 단계를 직접 하게 하기",
+  "Taken back": "되돌림",
+  "Undo": "실행 취소",
+  "adding a to-do or a reminder from a mail": "메일에서 할 일이나 리마인더를 추가하는 것",
+  "blocking time in your calendar": "캘린더에 시간을 확보하는 것"
 }

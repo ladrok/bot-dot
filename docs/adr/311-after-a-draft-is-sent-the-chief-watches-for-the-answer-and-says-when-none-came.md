@@ -32,4 +32,4 @@ The owner taps Send now on a reply the Chief drafted (ADR 291), and that is the 
 - An answer costs nothing: no model, no look, no message. Only a silence is told, once, in the look's own words and within the day's limit.
 - Ten watches read the owner's Gmail every 15 minutes at most: 40 reads an hour, through Composio, with no model.
 - The watch needs a working Gmail connection. When the mail went through an account that is gone, the watch cannot be read and ends quietly.
-- No app drew the Chief's watches before; only the web page draws them now. The Android app draws none yet, so there the owner stops one by asking the Chief (`stop_watch`); a follow-up issue draws them there.
+- No app drew the Chief's watches before; only the web page draws them now. The Android app draws none yet, so there the owner stops one by asking the Chief (`stop_watch`); the follow-up [#2001](https://github.com/ladrok/bot-dot/issues/2001) draws them there (the ticket, #1945, is a server one, and the Android app cannot be built or checked in the environment that made this change); the screen is noted on #1375.

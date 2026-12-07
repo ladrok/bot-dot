@@ -14,7 +14,7 @@ Written 2026-12-07 for [the findings](../2026-12-07-events-from-connected-apps.m
 2. `export COMPOSIO_API_KEY=<the test project's key>`.
 3. Point a public address at this machine for the run: `cloudflared tunnel --url http://localhost:8787` (Composio's own page suggests it), then
    `node trial.mjs subscribe https://<the printed trycloudflare address>/webhooks/composio`. Read the subscription's secret from the dashboard or `GET /webhook_subscriptions/<id>`.
-4. `COMPOSIO_WEBHOOK_SECRET=<secret> node receiver.mjs` in a second terminal.
+4. `COMPOSIO_WEBHOOK_SECRET=<secret> node receiver.mjs` in a second terminal. `node receiver.mjs --selftest` first checks its verifier offline. The receiver refuses (401) a delivery with a missing header, a `webhook-timestamp` that is not a whole number of seconds or is more than 300 s from the clock, or a signature that does not match (HMAC-SHA256 over the raw body bytes, compared in constant time; only `v1,` signatures count; an empty secret is never accepted). It *flags* a repeated `webhook-id` and still answers 200, so that a retry can be observed. It refuses a body over 1 MB and any method but POST, and prints no body.
 5. Run the measurements below. Each answers a point of the ticket; write the result under the point in the findings file, with the date.
 
 | Measure | Command | Answers |

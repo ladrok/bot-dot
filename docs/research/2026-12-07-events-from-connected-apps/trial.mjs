@@ -12,10 +12,12 @@
 // printed without any field that could hold the test account's mail or calendar text: only ids, types and times.
 const BASE = process.env.COMPOSIO_API_URL || 'https://backend.composio.dev/api/v3.1';
 const KEY = process.env.COMPOSIO_API_KEY;
+// The key travels in a header: only to https (or a local http test server), and a redirect is never followed (fetch would resend `x-api-key` to the new host).
+{ const u = new URL(BASE); if (u.protocol !== 'https:' && !(u.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname))) { console.error('COMPOSIO_API_URL must be https (or http://127.0.0.1).'); process.exit(2); } }
 if (!KEY) { console.error('Set COMPOSIO_API_KEY to the key of a throwaway TEST project, never a real account\'s.'); process.exit(2); }
 
 async function api(method, path, body) {
-  const res = await fetch(BASE + path, { method, headers: { 'x-api-key': KEY, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(30_000) });
+  const res = await fetch(BASE + path, { method, headers: { 'x-api-key': KEY, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined, redirect: 'error', signal: AbortSignal.timeout(30_000) });
   const text = await res.text(); let data; try { data = JSON.parse(text); } catch { data = { raw: text.slice(0, 200) }; }
   console.error(`${method} ${path} -> ${res.status}  (rate limit left: ${res.headers.get('x-ratelimit-remaining') ?? '?'})`);
   if (!res.ok) { console.error(JSON.stringify(data).slice(0, 400)); process.exit(1); }
@@ -29,6 +31,7 @@ if (cmd === 'type') {
   const t = await api('GET', `/triggers_types/${encodeURIComponent(a)}`);
   show({ ...pick(t, ['slug', 'type', 'toolkit', 'version']), config: Object.keys(t.config?.properties || {}), payload: Object.keys(t.payload?.properties || {}) });
 } else if (cmd === 'create') {
+  if (!a || !b || (c && !['webhook', 'poll'].includes(c)) || (d && !(Number(d) > 0))) { console.error('create <TRIGGER_SLUG> <user_id> [webhook|poll] [minutes>0]'); process.exit(2); }
   const r = await api('POST', `/trigger_instances/${encodeURIComponent(a)}/upsert`, { user_id: b, ...(c ? { type: c } : {}), ...(d ? { polling_interval: Number(d) } : {}) });
   show(pick(r, ['trigger_id', 'type', 'fallback_reason', 'polling_interval']));
 } else if (cmd === 'list') {
@@ -36,6 +39,7 @@ if (cmd === 'type') {
   const r = await api('GET', `/trigger_instances/active?${q}`);
   show((r.items || []).map((t) => pick(t, ['id', 'trigger_name', 'type', 'connected_account_id', 'polling_interval', 'fallback_reason', 'disabled_at'])));
 } else if (cmd === 'subscribe') {
+  if (!/^https:\/\//.test(a || '')) { console.error('subscribe <https url>: deliveries carry the test account\'s events, so the address must be https.'); process.exit(2); }
   const body = { webhook_url: a, enabled_events: ['composio.trigger.message', 'composio.trigger.disabled', 'composio.connected_account.expired'], version: 'V3' };
   const r = await api('POST', '/webhook_subscriptions', body); // 409 if the project has one: use enabled-events or the dashboard
   show(pick(r, ['id', 'webhook_url', 'version', 'enabled_events'])); console.error('The signing secret is in the response\'s `secret`: read it from the dashboard or GET /webhook_subscriptions/<id>, and keep it out of logs.');

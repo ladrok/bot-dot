@@ -557,7 +557,7 @@ fun GroupChatScreen(app: BotDotApp, groupId: String, onSettings: () -> Unit, onN
                             // Who is next: the members whose turn has not come, also between two turns, when no line stands.
                             NextHeads(Groups.heads(next, bots))
                             if (waiting.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(top = Space.s8), verticalArrangement = Arrangement.spacedBy(Space.s4)) {
-                                waiting.forEach { m -> androidx.compose.runtime.key(m.id) { WaitingMessage(m.text, m.attachments, waitsWords(m, bots), onSteer = if (canSteerGroup(features) && waitsLine(m, bots).isNotEmpty()) ({ vm.steer(m) }) else null) { vm.takeBack(m) } } }
+                                waiting.forEach { m -> androidx.compose.runtime.key(m.id) { WaitingMessage(m.text, m.attachments, waitsWords(m, bots), onSteer = if (canSteerGroup(features) && waitsLine(m, bots).isNotEmpty()) ({ vm.steer(m) }) else null) { vm.takeBack(m) }; m.noTurn?.lines().orEmpty().forEach { Text(it, color = p.faint, fontSize = Type.s12, modifier = Modifier.align(Alignment.End).padding(end = Space.s8)) } } }
                             }
                             if (sent != null && vm.working.isNotEmpty()) SentBubble(sent, above = false, sentArrives)
                             ChatNeeds(app, chatKey, except = namedHere.values.flatten().toSet()) // what stands under a reply, not again here
@@ -588,6 +588,8 @@ fun GroupChatScreen(app: BotDotApp, groupId: String, onSettings: () -> Unit, onN
                                 // Its first turns went, and it still waits for a busy member: for whom.
                                 // Or it ended with no reply at all: who had nothing to add. It notifies nobody and is no reply.
                                 waitsLine(x.message, bots).ifEmpty { silentLine(x.message, bots) }.let { if (it.isNotEmpty()) Text(it, color = p.faint, fontSize = Type.s12, modifier = Modifier.padding(top = Space.s4, end = Space.s8)) }
+                                // And what it named that got no turn (a paused member, a bot outside the group): one faint line each, also when others replied (#2018).
+                                x.message.noTurn?.lines().orEmpty().forEach { Text(it, color = p.faint, fontSize = Type.s12, modifier = Modifier.padding(top = Space.s4, end = Space.s8)) }
                             }
                             is GroupItem.Reply -> Column(Modifier.arrives(arrivals, x.id).background(markedFill(marked == x.id), Radius.small), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
                                 val bot = bots.firstOrNull { it.id == x.run.botId }

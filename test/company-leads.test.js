@@ -172,3 +172,13 @@ test('approving the plan starts each lead on its team\'s items', async () => {
   assert.match(run.stdin, /1\. Ask 10 parents to pre-order 2\. Write the FAQ/);
   assert.deepEqual((await srv.api('/company')).data.company.plan.started, [team.id], 'the start is kept, so it is not tried again (#1082)');
 });
+
+test('a plan the Chief redrafts after Approve starts no lead for what it already has', async () => {
+  const team = (await srv.api('/company')).data.company.teams[0];
+  const count = async () => (await srv.api('/runs')).data.length;
+  await srv.asChief('/company/plan', { method: 'PUT', body: { items: [{ text: 'Write the FAQ', team: team.id }] } });
+  const before = await count();
+  assert.equal((await srv.api('/company/plan/approve', { method: 'POST', body: {} })).status, 200);
+  assert.equal(await count(), before, 'the lead was started on the FAQ already: dropping an item starts nobody');
+  assert.deepEqual((await srv.api('/company')).data.company.todos.filter((t) => t.plan).map((t) => t.text), ['Write the FAQ']);
+});

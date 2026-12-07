@@ -53,7 +53,7 @@ function drawAskingNeeds() {
 // An asking entry's row: who asks (its head and name), the question in one line, and "Reply".
 function askingHTML(x) {
   const who = x.bot ? botLabel(x.bot) : `<span class="need-group">${groupPicture(x.group)}${esc(x.group.name)}</span>`;
-  return `<div class="card need-card need-asking" data-asking="${esc(x.key)}">
+  return `<div class="card need-card need-asking" data-need="${esc(x.key)}" data-asking="${esc(x.key)}">
       <div class="need-who">${who}</div>
       <div class="need-title need-question">${esc(x.text)}</div>
       <div class="need-actions"><button class="btn sm primary" data-asking-open>${tr('Reply')}</button></div>

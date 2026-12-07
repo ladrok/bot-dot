@@ -39,8 +39,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Home's page (ADR 283), the parts a botdot server is not needed for: the Board's tiles as large values each with the button
- * that opens the bot that keeps it, the Today tabs with their count, and a line of Activity. The page's data is the app's own
+ * Home's page (ADR 283), the parts a botdot server is not needed for: the Board's tiles as large values, the Today tabs with their count, and a line of Activity. The page's data is the app's own
  * store, as for the list.
  */
 @RunWith(RobolectricTestRunner::class)

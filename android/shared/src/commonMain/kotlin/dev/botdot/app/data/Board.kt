@@ -261,7 +261,7 @@ private fun tileOwner(t: Tile, tiles: List<Tile>): String? = t.bot ?: tiles.filt
 /** A tile's dot colour: its own, else its bot's. A group has no bot: it takes the one whose tiles are in it (the Chief's when they're mixed). */
 fun tileColor(t: Tile, tiles: List<Tile>, bots: List<Bot>): String = t.color ?: bots.firstOrNull { it.id == tileOwner(t, tiles) }?.color ?: CHIEF_COLOR
 
-/** The bot that keeps a tile, whose chat Home's "Open <bot>" button opens ([tileOwner]); null: the Chief keeps it. */
+/** The bot that keeps a tile, whose head Home's tile shows ([tileOwner]); null: the Chief keeps it. */
 fun tileKeeper(t: Tile, tiles: List<Tile>, bots: List<Bot>): Bot? = bots.firstOrNull { it.id == tileOwner(t, tiles) }
 
 /** Whether a tap on a tile asks "are you sure" first (its confirm, docs/api.md "A tile that asks first"). */

@@ -67,9 +67,8 @@ import dev.botdot.app.data.tileKeeper
 import dev.botdot.app.data.tr
 import kotlinx.coroutines.launch
 
-// Home, the main panel's first page (ADR 283): the Board's tiles as large values, each with the button that opens the bot
-// that keeps it, then "Today" with its tabs: Needs you (its cards, answered here as on the Needs you screen) and
-// Activity (today's runs). From 840 dp the list stands on the left and this page, or the chat that is open, on the right.
+// Home, the main panel's first page (ADR 283): the Board's tiles as large values, then "Today" with its tabs: Needs you
+// (its cards, answered here as on the Needs you screen) and Activity (today's runs). From 840 dp the list stands on the left and this page, or the chat that is open, on the right.
 
 /**
  * What Home puts above the cards of its Today tab, in one list with them: [top] (the Board, the tabs) and the list's
@@ -152,7 +151,7 @@ internal fun HomeTabs(selected: HomeTab, needs: Int, onPick: (HomeTab) -> Unit) 
     }
 }
 
-/** The Board's heading with its two tools, then its tiles as large values, each with the button that opens the bot that keeps it. */
+/** The Board's heading with its two tools, then its tiles as large values. */
 @Composable
 private fun BoardSection(app: BotDotApp, bots: List<Bot>, taps: TileTaps, onAllTiles: () -> Unit, onTile: (String) -> Unit, onNeeds: () -> Unit) {
     val p = LocalPaper.current

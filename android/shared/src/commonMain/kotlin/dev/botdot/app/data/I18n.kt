@@ -61,6 +61,9 @@ object I18n {
     /** The words of [kind] of every offered language but English (lib/i18n/phrases.js): "because", "noSource", "nameEndings". */
     fun phrases(kind: String): List<String> = phraseLists[kind].orEmpty()
 
+    /** Every kind there are words of, with the language's own kinds ("every@pl", the words of one language: see lib/i18n/phrases.js). */
+    fun phraseKinds(): Set<String> = phraseLists.keys
+
     /** The language and dictionary kept on the phone, at the app's start. */
     fun start(k: Keep) {
         keep = k

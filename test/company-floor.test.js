@@ -67,12 +67,12 @@ test("objectiveOf: the team's objective is the one of its colour, in any case", 
 
 test('task: "@Bot text" gives the bot the task, the longest name that fits; anything else is the owner\'s', () => {
   const bots = [{ id: 'lf', name: 'Lead Finder' }, { id: 'l', name: 'Lead' }, { id: 'qa', name: 'QA' }];
-  assert.deepEqual(Floor.task('@Lead Finder find 20 leads', bots), { text: 'find 20 leads', bot: 'lf' });
-  assert.deepEqual(Floor.task('@lead check the list', bots), { text: 'check the list', bot: 'l' });
-  assert.deepEqual(Floor.task('  @qa  test v2.3 ', bots), { text: 'test v2.3', bot: 'qa' });
-  assert.deepEqual(Floor.task('@QAx test', bots), { text: '@QAx test', bot: null });
-  assert.deepEqual(Floor.task('@QA', bots), { text: '@QA', bot: null });
-  assert.deepEqual(Floor.task('Review notes for v2.3', bots), { text: 'Review notes for v2.3', bot: null });
+  assert.deepEqual(Floor.task('@Lead Finder find 20 leads', bots), { text: 'find 20 leads', bot: 'lf', due: '', repeat: null, match: null });
+  assert.deepEqual(Floor.task('@lead check the list', bots), { text: 'check the list', bot: 'l', due: '', repeat: null, match: null });
+  assert.deepEqual(Floor.task('  @qa  test v2.3 ', bots), { text: 'test v2.3', bot: 'qa', due: '', repeat: null, match: null });
+  assert.deepEqual(Floor.task('@QAx test', bots), { text: '@QAx test', bot: null, due: '', repeat: null, match: null });
+  assert.deepEqual(Floor.task('@QA', bots), { text: '@QA', bot: null, due: '', repeat: null, match: null });
+  assert.deepEqual(Floor.task('Review notes for v2.3', bots), { text: 'Review notes for v2.3', bot: null, due: '', repeat: null, match: null });
 });
 
 test('displayOf: the pick, else a pace chart with a target and the status without one', () => {

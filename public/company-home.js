@@ -379,6 +379,11 @@
   let filter = 'all';
   const fresh = () => ({ bot: null, due: '', repeat: null });
   let pick = fresh();
+  // A day or a rhythm at the end of what is typed ("Call the bank tomorrow", "invoices every Monday", #1890) is read as it is
+  // typed and shown in When; `dropped` is what the owner kept as plain text with its ×. What was picked by hand wins.
+  let dropped = '';
+  const adding = (typed) => CompanyFloor.adding(typed, state.bots, pick, { today: CompanyTodo.today(), skip: dropped });
+  const typedNow = () => document.querySelector('#cf-add input')?.value || ''; // what the Add field holds while the floor is drawn again
   let menu = null;
   // The Add row's pickers are one owner of board-menu.js's Escape and outside click: both close, and the focus goes back to the button.
   const pickersOwner = window.BoardMenu?.register({
@@ -504,17 +509,21 @@
   // What the Add button says: that adding the item sends its bot to work now, or starts it on a later day (ADR 190), else
   // "Add". The bot is the one "@Bot text" names, or else the Who pick; a day is the Due of When, or its rhythm's first.
   function addLabel(typed) {
-    const bot = botById(CompanyFloor.task(typed, state.bots).bot || pick.bot);
-    const starts = CompanyTodo.startsBot(bot?.id, pick.due, CompanyTodo.today(), pick.repeat);
+    const a = adding(typed);
+    const bot = botById(a.bot || pick.bot);
+    const starts = CompanyTodo.startsBot(bot?.id, a.due, CompanyTodo.today(), a.repeat);
     if (starts === 'now') return esc(tr('Send to {bot}', { bot: bot.name }));
-    if (starts === 'later') return esc(tr('Add · starts {bot} on {day}', { bot: bot.name, day: dateLabel(CompanyTodo.firstDay(pick.repeat, pick.due, CompanyTodo.today())) }));
+    if (starts === 'later') return esc(tr('Add · starts {bot} on {day}', { bot: bot.name, day: dateLabel(CompanyTodo.firstDay(a.repeat, a.due, CompanyTodo.today())) }));
     return tr('Add');
   }
+  // What the When button says: the rhythm or the day, those picked by hand or else those read out of the typed words.
+  const whenLabel = (a) => (a.repeat ? rhythmLabel(a.repeat) : a.due ? dueLabel(a.due) : '');
   function menuHTML(c) {
     if (menu === 'who') {
       return `<div class="cf-menu" id="cf-who-menu" role="menu"><button type="button" role="menuitem" data-cf-pick="">${you}<span>${tr('You')}</span></button>${projectBots(c).map((b) => `<button type="button" role="menuitem" data-cf-pick="${esc(b.id)}">${head(b)}<span>${esc(b.name)}</span></button>`).join('')}</div>`;
     }
-    return menu === 'when' ? whenMenu(pick.due, pick.repeat) : '';
+    if (menu !== 'when') return '';
+    return whenMenu(pick.due, pick.repeat); // only what its controls act on: the picks (a control takes the typed words over first, whenChange)
   }
   function todoPanelHTML(c) {
     const asks = filter === 'all' || filter === 'you';
@@ -522,12 +531,12 @@
     const rows = items.map((t) => todoItemHTML(c, t)).join('');
     const n = filter === 'done' ? 0 : CompanyTodo.open(items.filter((t) => !deleting.has(t.id))); // the to-do items only: what waits for the owner is in Needs you (ADR 245, 252)
     const who = pick.bot && botById(pick.bot);
-    const when = pick.repeat ? rhythmLabel(pick.repeat) : pick.due ? dueLabel(pick.due) : '';
+    const when = whenLabel(adding(typedNow()));
     return `<div class="cf-panel-head" data-cf-todo-head><h2>${tr('To-do')}</h2>${n ? `<span class="cf-count">${n}</span>` : ''}</div>
       <div class="kit-seg cf-filters" role="group" aria-label="${tr('Show')}">${CompanyTodo.FILTERS.map((k) => `<button type="button" class="${filter === k ? 'on' : ''}" aria-pressed="${filter === k}" data-cf-filter="${k}">${FILTER[k]()}</button>`).join('')}</div>
       ${asks ? planHTML(c) : ''}
       <div class="cf-rows">${rows}</div>
-      <div class="cf-add-wrap"><form class="co-ask small cf-add" id="cf-add"><button type="button" class="cf-who" data-cf-who aria-haspopup="menu" aria-expanded="${menu === 'who'}"${menu === 'who' ? ' aria-controls="cf-who-menu"' : ''} aria-label="${esc(who ? who.name : tr('You'))}">${who ? head(who) : you}</button><input name="task" autocomplete="off" maxlength="300" placeholder="${tr('Add a task')}" aria-label="${tr('Add a task')}" /><button type="button" class="cf-when${when ? ' set' : ''}" data-cf-when aria-haspopup="dialog" aria-expanded="${menu === 'when'}"${menu === 'when' ? ' aria-controls="cf-when-menu"' : ''} aria-label="${tr('Due')}">${when ? esc(when) : CAL}</button><button type="submit" class="co-go" data-cf-add-go>${addLabel('')}</button></form>
+      <div class="cf-add-wrap"><form class="co-ask small cf-add" id="cf-add"><button type="button" class="cf-who" data-cf-who aria-haspopup="menu" aria-expanded="${menu === 'who'}"${menu === 'who' ? ' aria-controls="cf-who-menu"' : ''} aria-label="${esc(who ? who.name : tr('You'))}">${who ? head(who) : you}</button><input name="task" autocomplete="off" maxlength="300" placeholder="${tr('Add a task')}" aria-label="${tr('Add a task')}" /><button type="button" class="cf-when${when ? ' set' : ''}" data-cf-when aria-haspopup="dialog" aria-expanded="${menu === 'when'}"${menu === 'when' ? ' aria-controls="cf-when-menu"' : ''} aria-label="${tr('Due')}">${when ? esc(when) : CAL}</button><button type="button" class="cf-when-clear" data-cf-when-clear hidden>×</button><button type="submit" class="co-go" data-cf-add-go>${addLabel('')}</button></form>
       ${menuHTML(c)}</div>
       ${decisionsHTML(c)}`;
   }
@@ -713,9 +722,19 @@
     $$('[data-cf-undo-del]', root).forEach((b) => (b.onclick = () => undoDelete(b.dataset.cfUndoDel)));
     wireEdit(root, c);
     $$('[data-cf-filter]', root).forEach((b) => (b.onclick = () => { filter = b.dataset.cfFilter; Company.redraw(); }));
+    // Every When control, opening it too, acts on a pick that took over what the typed words said (CompanyFloor.whenChange): the words that were
+    // read leave the text and become the pick, whenever they were typed, so a menu left open while typing never acts on a rhythm it lacks.
+    const takeWords = (change) => {
+      const field = $('#cf-add input', root);
+      const r = CompanyFloor.whenChange(field?.value || '', state.bots, pick, { today: CompanyTodo.today(), skip: dropped }, change);
+      if (field) field.value = r.input;
+      pick = { ...pick, due: r.due, repeat: r.repeat };
+    };
+    const whenAct = (change) => { takeWords(change); Company.redraw(); };
     // Who opens on its first item, When on its date field; pressed again, or on Escape, each gives the focus back to its button.
     const toggle = (which) => {
       menu = menu === which ? null : which;
+      if (menu === 'when') takeWords((due, repeat) => ({ due, repeat }));
       Company.redraw();
       if (menu === 'who') window.BoardMenu?.focusFirst($('#cf-who-menu'));
       else if (menu === 'when') $('#cf-when-menu [data-cf-due]')?.focus();
@@ -726,10 +745,10 @@
     const whoEl = $('#cf-who-menu', root);
     if (whoEl && pickersOwner) whoEl.onkeydown = (e) => window.BoardMenu.keys(e, whoEl, pickersOwner);
     $$('[data-cf-pick]', root).forEach((b) => (b.onclick = () => { pick.bot = b.dataset.cfPick || null; menu = null; Company.redraw(); $('#cf-add input')?.focus(); }));
-    $('[data-cf-due]', root)?.addEventListener('change', (e) => { pick.due = e.target.value; Company.redraw(); });
-    $$('[data-cf-rhythm]', root).forEach((b) => (b.onclick = () => { pick.repeat = CompanyTodo.rhythm(b.dataset.cfRhythm, pick.due); Company.redraw(); }));
-    $$('[data-cf-day]', root).forEach((b) => (b.onclick = () => { pick.repeat = CompanyTodo.flipDay(pick.repeat, Number(b.dataset.cfDay)); Company.redraw(); }));
-    $('[data-cf-n]', root)?.addEventListener('change', (e) => { pick.repeat = CompanyTodo.everyN(pick.repeat, e.target.value); Company.redraw(); });
+    $('[data-cf-due]', root)?.addEventListener('change', (e) => { const day = e.target.value; whenAct((_due, repeat) => ({ due: day, repeat })); });
+    $$('[data-cf-rhythm]', root).forEach((b) => (b.onclick = () => whenAct((due, repeat) => ({ due, repeat: CompanyTodo.pickRhythm(b.dataset.cfRhythm, repeat, due) }))));
+    $$('[data-cf-day]', root).forEach((b) => (b.onclick = () => whenAct((due, repeat) => ({ due, repeat: CompanyTodo.flipDay(repeat, Number(b.dataset.cfDay)) }))));
+    $('[data-cf-n]', root)?.addEventListener('change', (e) => { const n = e.target.value; whenAct((due, repeat) => ({ due, repeat: CompanyTodo.everyN(repeat, n) })); });
     $$('[data-cf-lead]', root).forEach((b) => (b.onclick = () => send(`/company/teams/${encodeURIComponent(teamOpen)}`, 'PUT', { lead: b.dataset.cfLead })));
     $('[data-cf-report]', root)?.addEventListener('change', (e) => send(`/company/teams/${encodeURIComponent(teamOpen)}`, 'PUT', { report: e.target.value || null }));
     $$('[data-cf-checkin]', root).forEach((b) => (b.onclick = () => checkin(c.checkin, b.dataset.cfCheckin, b)));
@@ -818,25 +837,39 @@
     };
     const add = $('#cf-add', root);
     if (add) {
-      const label = () => { const go = $('[data-cf-add-go]', add); const text = addLabel(add.task.value); if (go && go.innerHTML !== text) go.innerHTML = text; };
+      // On every keystroke: the Add button's words, and what When shows (read from the typed words, with × to keep them as text).
+      const label = () => {
+        const go = $('[data-cf-add-go]', add);
+        const text = addLabel(add.task.value);
+        if (go && go.innerHTML !== text) go.innerHTML = text;
+        const a = adding(add.task.value);
+        const words = whenLabel(a);
+        const when = $('[data-cf-when]', add);
+        if (when) { const html = words ? esc(words) : CAL; if (when.innerHTML !== html) when.innerHTML = html; when.classList.toggle('set', !!words); when.classList.toggle('read', !!a.read); }
+        const clear = $('[data-cf-when-clear]', add);
+        if (clear) { clear.hidden = !a.read; if (a.read) clear.setAttribute('aria-label', tr('Keep “{words}” as text', { words: a.read })); }
+      };
       add.task.addEventListener('input', label);
+      $('[data-cf-when-clear]', add)?.addEventListener('click', () => { dropped = adding(add.task.value).read; label(); add.task.focus(); });
       label();
     }
     if (add) add.onsubmit = async (e) => {
       e.preventDefault();
-      const t = CompanyFloor.task(add.task.value, state.bots);
+      const t = adding(add.task.value);
       if (!t.text) return;
       const button = add.querySelector('.co-go');
       if (button.disabled) return;
       button.disabled = true;
       const typed = add.task.value;
       const was = pick;
+      const kept = dropped;
       const bot = t.bot || pick.bot;
       add.task.value = ''; // before the answer: the floor drawn again keeps what the field holds
       pick = fresh();
+      dropped = '';
       menu = null;
-      const body = { text: t.text, ...(bot ? { bot } : {}), ...(was.due ? { due: was.due } : {}), ...(was.repeat ? { repeat: was.repeat } : {}) };
-      if (!(await send('/company/todos', 'POST', body))) { pick = was; Company.redraw(); const now = $('#cf-add input'); if (now) now.value = typed; }
+      const body = { text: t.text, ...(bot ? { bot } : {}), ...(t.due ? { due: t.due } : {}), ...(t.repeat ? { repeat: t.repeat } : {}) };
+      if (!(await send('/company/todos', 'POST', body))) { pick = was; dropped = kept; Company.redraw(); const now = $('#cf-add input'); if (now) now.value = typed; }
       button.disabled = false;
     };
   }

@@ -27,3 +27,17 @@ fun assertArrayEquals(expected: FloatArray, actual: FloatArray, delta: Float, me
     assertEquals(expected.size, actual.size, message)
     for (i in expected.indices) assertEquals(expected[i], actual[i], delta, (message?.let { "$it: " } ?: "") + "[$i]")
 }
+
+/**
+ * The words of [kinds] of every offered language but English (lib/i18n/<code>/phrases.json), as the server hands them to the apps with
+ * the dictionary and [I18n.phrases] gives them: what the quick-add cases read with. With [byLanguage] also each language's own of those
+ * kinds, as "every@pl" (lib/i18n/phrases.js forApps).
+ */
+fun allPhrases(vararg kinds: String, byLanguage: List<String> = emptyList()): Map<String, List<String>> {
+    val files = FIXTURES.keys.filter { it.startsWith("phrases-") }
+    fun wordsOf(key: String, kind: String) = (kotlinx.serialization.json.Json.parseToJsonElement(fixture(key)) as kotlinx.serialization.json.JsonObject)[kind]
+        .let { it as? kotlinx.serialization.json.JsonArray }?.map { (it as kotlinx.serialization.json.JsonPrimitive).content }.orEmpty()
+    val all = kinds.associateWith { kind -> files.flatMap { wordsOf(it, kind) }.distinct() }
+    val own = files.flatMap { key -> byLanguage.mapNotNull { kind -> wordsOf(key, kind).takeIf { it.isNotEmpty() }?.let { "$kind@${key.removePrefix("phrases-")}" to it } } }
+    return all + own
+}

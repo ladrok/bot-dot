@@ -670,8 +670,22 @@ class ProjectDesk(
      * empties); one at a time.
      */
     @Throws(Exception::class)
-    suspend fun addTodo(typed: String, who: String?, due: String?, repeat: Repeat?): Boolean {
-        val t = CompanyFloor.task(typed, store.bots.value.value.orEmpty())
+    suspend fun addTodo(typed: String, who: String?, due: String?, repeat: Repeat?): Boolean = add(CompanyFloor.task(typed, store.bots.value.value.orEmpty()), who, due, repeat)
+
+    /**
+     * [addTodo] that also reads a day or a rhythm at the end of [typed] ("Call the bank tomorrow", "@Bookkeeper invoices every Monday", #1890):
+     * the day and rhythm the owner picked win, and the words they [dropped] in the Add row stay in the text. The row shows what it understood
+     * with [ProjectTodo.preview]; a server without the full To-do takes the text and bot only, so its words are read by nobody.
+     */
+    @Throws(Exception::class)
+    suspend fun addTyped(typed: String, who: String?, due: String?, repeat: Repeat?, dropped: String = ""): Boolean {
+        val bots = store.bots.value.value.orEmpty()
+        if (ProjectTodo.FEATURE !in store.version.value.value?.features.orEmpty()) return add(CompanyFloor.task(typed, bots), who, due, repeat)
+        val a = CompanyFloor.adding(typed, bots, due, repeat, CompanyFloor.When(today = ProjectTodo.today(), skip = dropped))
+        return add(a.task, who, a.due, a.repeat)
+    }
+
+    private suspend fun add(t: CompanyFloor.Task, who: String?, due: String?, repeat: Repeat?): Boolean {
         if (t.text.isEmpty() || !claim({ it.adding }, { it.copy(adding = true) })) return false
         return try {
             if (ProjectTodo.FEATURE in store.version.value.value?.features.orEmpty()) call { it.addTodo(t.text, t.bot ?: who, due, repeat) }

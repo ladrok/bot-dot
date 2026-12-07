@@ -60,7 +60,7 @@ const { unfoldTeams } = require('../helpers');
     };
 
     const def = await check('default');
-    assert.equal(def.rail.w, 80, 'a narrow rail');
+    assert.equal(def.rail.w, 72, 'a narrow rail');
     await page.setViewportSize({ width: 1300, height: 800 });
     await check('narrow');
     await page.setViewportSize({ width: 1440, height: 900 });

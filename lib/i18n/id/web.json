@@ -1943,5 +1943,10 @@
   },
   "{writer} is no longer in the group, so {names} got no turns.": {
     "other": "{writer} tidak lagi ada di grup, jadi {names} tidak mendapat giliran."
-  }
+  },
+  "Small": "Kecil",
+  "Wide": "Lebar",
+  "Big": "Besar",
+  "Full width": "Selebar penuh",
+  "Size: {size}": "Ukuran: {size}"
 }

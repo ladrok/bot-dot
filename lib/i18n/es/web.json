@@ -2061,5 +2061,10 @@
     "one": "{writer} ya no está en el grupo, así que {names} no tuvo turno.",
     "many": "{writer} ya no está en el grupo, así que {names} no tuvieron turno.",
     "other": "{writer} ya no está en el grupo, así que {names} no tuvieron turno."
-  }
+  },
+  "Small": "Pequeño",
+  "Wide": "Ancho",
+  "Big": "Grande",
+  "Full width": "Ancho completo",
+  "Size: {size}": "Tamaño: {size}"
 }

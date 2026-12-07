@@ -19,7 +19,7 @@ node trial.js --plan                              # the cases and what they woul
 node trial.js                                     # the ticket's matrix, about 115 model turns, about an hour
 node trial.js --only warm:default:small,fresh:default:small
 node trial.js --matrix full                       # every case for both models and both kinds
-node checks.js                                    # results, hooks, interrupt, midturn
+node checks.js                                    # results, hooks, interrupt, midturn, queued, cancel
 node checks.js --only idle --idle-minutes 30      # memory and life while idle (not in the default run)
 ```
 
@@ -61,4 +61,4 @@ The median of a case is the middle value (the mean of the two middle ones for an
 
 ## Spend
 
-`--plan` prints the model turns first. The ticket's matrix is 115 turns, `checks.js` about 25 more, with Haiku. The scripts stop at once when a turn is refused for the sign-in or a limit (`not logged in`, `rate limit`, `usage limit`, `credit balance`…), keep what was measured, write it, exit with 3, and try no other credential.
+`--plan` prints the model turns first. The ticket's matrix is 115 turns, `checks.js` about 25 more, with Haiku. `trial.js` stops at once when a turn is refused for the sign-in or a limit (`not logged in`, `rate limit`, `usage limit`, `credit balance`…), keeps what was measured, writes it, exits with 3, and tries no other credential. `checks.js` does not look for a refusal: it records the turn as it came and goes on to its next check, so stop it by hand when a turn is refused.

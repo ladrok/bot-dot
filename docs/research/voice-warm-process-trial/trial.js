@@ -5,7 +5,7 @@
 // open with a message per turn on its stdin (--input-format stream-json), right after each other and after a pause.
 //
 //   node trial.js --plan                      what would run, and how many model turns it would spend
-//   node trial.js                             the ticket's matrix (about 125 model turns)
+//   node trial.js                             the ticket's matrix (about 115 model turns)
 //   node trial.js --only warm:default:small   one case; several: --only a,b
 //
 // Every option is also an environment variable TRIAL_<NAME>; see README.md. Results are printed as a table and written

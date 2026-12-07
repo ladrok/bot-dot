@@ -48,6 +48,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.Delete
@@ -112,10 +113,11 @@ import kotlinx.serialization.json.jsonPrimitive
  * The Board (like the web page's): tiles the Chief put together, under their headings. A tap does the
  * tile's thing (switch, button, refresh), a list or note opens its bot's chat. Press, hold and drag to move a
  * tile (among others, under another heading, into or out of an open group); hold and let go to ask the Chief for a change or remove it (#430; remove only, from a botdot before it). While it's on screen, the stale tiles are read again every little while.
+ * [onAdd]: "+" in the head, or Add a tile on the empty page: a new chat with the Chief, its box started ([BoardWords.START]).
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun DashboardScreen(app: BotDotApp, onBot: (String) -> Unit, onNeeds: () -> Unit, onBack: () -> Unit) {
+fun DashboardScreen(app: BotDotApp, onBot: (String) -> Unit, onNeeds: () -> Unit, onAdd: () -> Unit, onBack: () -> Unit) {
     val p = LocalPaper.current
     val api by app.api.collectAsState()
     val scope = rememberCoroutineScope()
@@ -286,7 +288,7 @@ fun DashboardScreen(app: BotDotApp, onBot: (String) -> Unit, onNeeds: () -> Unit
                         }
                     }
                 }
-            })
+            }, actions = { if (dash?.tiles.orEmpty().isNotEmpty()) RoundButton(Icons.Filled.Add, BoardWords.ADD, onClick = onAdd) })
         },
     ) { pad ->
         PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refreshAll() }, modifier = Modifier.padding(pad).fillMaxSize()) {
@@ -348,7 +350,7 @@ fun DashboardScreen(app: BotDotApp, onBot: (String) -> Unit, onNeeds: () -> Unit
             val cols = BoardKit.columns(maxWidth.value)
             val gap = 10.dp
             LazyVerticalGrid(GridCells.Fixed(cols), Modifier.fillMaxSize(), state = gridState, contentPadding = PaddingValues(Space.s16), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                if (d != null && d.tiles.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Empty() }
+                if (d != null && d.tiles.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Empty(onAdd) }
                 // One heading at a time, or all of them.
                 if (named.size > 1) item(key = "f:filter", span = { GridItemSpan(maxLineSpan) }) {
                     androidx.compose.foundation.layout.FlowRow(Modifier.padding(bottom = Space.s4), horizontalArrangement = Arrangement.spacedBy(Space.s8), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
@@ -413,16 +415,13 @@ fun DashboardScreen(app: BotDotApp, onBot: (String) -> Unit, onNeeds: () -> Unit
     }
 }
 
-/** What the Board is for and how to get something onto it, while nothing is on it. */
+/** What the Board is for, and Add a tile, while nothing is on it. */
 @Composable
-private fun Empty() {
+private fun Empty(onAdd: () -> Unit) {
     val p = LocalPaper.current
-    Column(Modifier.padding(horizontal = Space.s4, vertical = Space.s8), verticalArrangement = Arrangement.spacedBy(Space.s12)) {
+    Column(Modifier.padding(horizontal = Space.s4, vertical = Space.s8), verticalArrangement = Arrangement.spacedBy(Space.s16)) {
         Text(BoardWords.WHAT_FOR, color = p.muted, style = MaterialTheme.typography.bodyLarge)
-        Text(buildAnnotatedString {
-            append(BoardWords.TELL)
-            withStyle(SpanStyle(color = p.text)) { append(BoardWords.EXAMPLE) }
-        }, color = p.muted, style = MaterialTheme.typography.bodyLarge)
+        GoButton(BoardWords.ADD_TILE, onClick = onAdd)
     }
 }
 

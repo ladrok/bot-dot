@@ -697,5 +697,8 @@
   "{writer} is no longer in the group, so {names} got no turns.": {
     "other": "{writer} 已不在群组中，所以没有轮到 {names} 发言。"
   },
-  "The group stopped and waits for you.": "群组已停止，正等你处理。"
+  "The group stopped and waits for you.": "群组已停止，正等你处理。",
+  "Add a tile": "添加磁贴",
+  "Put on my Board: ": "在我的看板上放：",
+  "“Put a shopping list on my board.”": "“在我的看板上放一个购物清单。”"
 }

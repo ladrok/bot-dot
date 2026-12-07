@@ -106,8 +106,6 @@
   "Controls": "Sterowanie",
   "Refresh": "Odśwież",
   "Tiles for the things you use most: a light switch, the temperature, a shopping list, a morning summary.": "Kafelki do rzeczy, których używasz najczęściej: włącznik światła, temperatura, lista zakupów, poranne podsumowanie.",
-  "Nothing is on it yet. Tell the Chief or any bot, for example: {example}": "Na razie nic tu nie ma. Powiedz Szefowi albo dowolnemu botowi, na przykład: {example}",
-  "“Put a shopping list on my board.”": "„Dodaj listę zakupów do mojej tablicy.”",
   "Suggested": "Proponowane",
   "Its script": "Jego skrypt",
   "Not this one": "Nie ten",
@@ -2056,5 +2054,7 @@
   "Wide": "Szeroki",
   "Big": "Duży",
   "Full width": "Cała szerokość",
-  "Size: {size}": "Rozmiar: {size}"
+  "Size: {size}": "Rozmiar: {size}",
+  "Add a tile": "Dodaj kafelek",
+  "Put on my Board: ": "Dodaj do mojej Tablicy: "
 }

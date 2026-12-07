@@ -2062,5 +2062,10 @@
     "one": "{writer} n'est plus dans le groupe, donc {names} n'a pas eu son tour.",
     "many": "{writer} n'est plus dans le groupe, donc {names} n'ont pas eu leur tour.",
     "other": "{writer} n'est plus dans le groupe, donc {names} n'ont pas eu leur tour."
-  }
+  },
+  "Small": "Petite",
+  "Wide": "Large",
+  "Big": "Grande",
+  "Full width": "Pleine largeur",
+  "Size: {size}": "Taille : {size}"
 }

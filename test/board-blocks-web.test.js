@@ -76,7 +76,7 @@ test('web: one chart code: lines with gridlines, axes and a legend, bars, stacke
 
 const boardKit = () => {
   const ctx = vm.createContext({ ...words, botById: (id) => ({ b1: { name: 'Home Helper' }, b2: { name: 'Server Watch' } }[id]), setInterval() {}, state: {}, localStorage: { getItem: () => null } });
-  vm.runInContext(`${cut('// A tile whose face is one number', 'function tileHTML(')}\n${cut('// The tiles under one heading as they are drawn', 'function renderDashboard() {')}\nthis.out = { isKpiTile, isControlRow, boardRuns, sectionBots, sectionSource, ageWords, newestAt };`, ctx);
+  vm.runInContext(`const sizeOfTile = (t) => t.size || (t.wide ? 'wide' : 'small');\n${cut('// A tile whose face is one number', 'function tileHTML(')}\n${cut('// The tiles under one heading as they are drawn', 'function renderDashboard() {')}\nthis.out = { isKpiTile, isControlRow, boardRuns, sectionBots, sectionSource, ageWords, newestAt };`, ctx);
   return ctx.out;
 };
 

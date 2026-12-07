@@ -1944,5 +1944,10 @@
   },
   "{writer} is no longer in the group, so {names} got no turns.": {
     "other": "{writer} 已不在群组中，所以没有轮到 {names} 发言。"
-  }
+  },
+  "Small": "小",
+  "Wide": "宽",
+  "Big": "大",
+  "Full width": "整行",
+  "Size: {size}": "大小：{size}"
 }

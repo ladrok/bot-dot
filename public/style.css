@@ -22,9 +22,19 @@
   --faint: #4a4a4e;
   --text-2: #2a2a2d;       /* a step under --text: a to-do's words, a pick's why */
   --dim: #6e6e72;          /* marks that are no words: a struck line, an open ring, a dot between facts */
-  --rail: #262628;         /* the rail's dark blocks: dark in both themes, the one dark thing on a light page */
+  --rail: #262628;         /* the rail's dark blocks on Android and in the web page's dark theme: dark in both papers */
   --rail-2: #454548;       /* what is on in the rail: the open space, a hovered tool; also its rules */
   --rail-text: #ececee;    /* the rail's icons and letters */
+  /* The web page's rail (the soft shell, #1855), which is the window's first column. In the light theme it has no surface of
+     its own: its icons and letters are the window's quiet text, the space on screen is a raised key like the open row of
+     the list, and a hovered tool is sunk. In the dark theme it keeps its two black blocks (the dark blocks below). */
+  --rail-block: transparent; /* the surface of the rail's two blocks */
+  --rail-lift: none;       /* and their shadow */
+  --rail-hover: var(--sunk); /* a hovered tool */
+  --rail-on: var(--raise-2); /* the space on screen: the key */
+  --rail-on-lift: var(--sh-md); /* and its shadow */
+  --rail-line: var(--line-2); /* the separator, and the dashed edge of "+" */
+  --rail-ring: var(--panel); /* the ring round a count: the colour of what the rail stands on */
   --ink: #1c1c1e;          /* your bubbles, primary buttons */
   --ink-text: #f4f4f5;
   --dot: #d85a30;          /* the logo's dot */
@@ -110,6 +120,13 @@
     --dim: #5f5f5f;
     --rail: #000000;
     --rail-2: #2a2a2c;
+    --rail-block: var(--rail);
+    --rail-lift: 0 6px 16px rgba(0, 0, 0, .25), inset 0 1px 0 rgba(255, 255, 255, .08);
+    --rail-hover: var(--rail-2);
+    --rail-on: var(--rail-2);
+    --rail-on-lift: inset 0 1px 0 rgba(255, 255, 255, .08);
+    --rail-line: var(--rail-2);
+    --rail-ring: var(--rail);
     --ink: #ffffff;
     --ink-text: #000000;
     --dot-text: #ec7a52;
@@ -153,6 +170,13 @@
   --dim: #5f5f5f;
   --rail: #000000;
   --rail-2: #2a2a2c;
+  --rail-block: var(--rail);
+  --rail-lift: 0 6px 16px rgba(0, 0, 0, .25), inset 0 1px 0 rgba(255, 255, 255, .08);
+  --rail-hover: var(--rail-2);
+  --rail-on: var(--rail-2);
+  --rail-on-lift: inset 0 1px 0 rgba(255, 255, 255, .08);
+  --rail-line: var(--rail-2);
+  --rail-ring: var(--rail);
   --ink: #ffffff;
   --ink-text: #000000;
   --dot-text: #ec7a52;
@@ -2107,7 +2131,7 @@ a.g-name:hover, a.g-name:focus-visible { text-decoration: underline; text-underl
 #bot-picker .send-note { padding: 0; }
 
 /* ---------- the wide layout: a list and one main panel (list.js, home.js; ADR 283) ----------
-   From 1001 px a floating rail (below) and one rounded window (the soft shell, #1855): the list on the window's own surface
+   From 1001 px one rounded window (the soft shell, #1855) with the rail (below) as its first column: the list on the window's own surface
    and, right of it, the main panel, a lighter lined pane that takes the rest: Home, or the chat that is open with its
    settings panel. The list is the owner's width (--side-w, set by the handle between them), 320 until then. Narrower
    windows keep their structure: no canvas, no frame, the same surfaces. */
@@ -2157,8 +2181,16 @@ a.g-name:hover, a.g-name:focus-visible { text-decoration: underline; text-underl
 .home-head h1 { flex: 1; min-width: 0; margin: 0; font-size: var(--fs-32); font-weight: 600; letter-spacing: -.02em; line-height: 1.2; }
 .home-tools { flex: none; display: flex; align-items: center; gap: var(--sp-8); }
 .home-none { margin: 0 0 var(--sp-24); color: var(--muted); }
+/* The tiles' sizes (ADR 323), as the Board's page has them: wide takes two columns, big two columns and two rows, row every
+   column. Where only one column fits (a main panel under 528 px: two of 240 px, a gap and 16 px of padding each side), every tile is
+   one column wide. */
 .home-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--sp-16); margin-bottom: var(--sp-48); }
-.home-tile { display: flex; flex-direction: column; gap: var(--sp-12); min-width: 0; }
+.home-tile { position: relative; display: flex; flex-direction: column; gap: var(--sp-12); min-width: 0; }
+.home-tile.size-wide { grid-column: span 2; }
+.home-tile.size-big { grid-column: span 2; grid-row: span 2; }
+.home-tile.size-row { grid-column: 1 / -1; }
+.home-tile.size-big .home-card { min-height: 220px; }
+@container main (max-width: 527px) { .home-tile.size-wide, .home-tile.size-big { grid-column: auto; grid-row: auto; } }
 .home-card { flex: 1; min-width: 0; padding: var(--sp-16) var(--sp-24) var(--sp-24); border-radius: var(--r-14); background: var(--raise-2); box-shadow: var(--sh-md), inset 0 0 0 1px var(--hi); }
 .home-card { cursor: pointer; transition: background var(--t2) var(--out); }
 .home-card:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
@@ -2169,6 +2201,8 @@ a.g-name:hover, a.g-name:focus-visible { text-decoration: underline; text-underl
 .home-card .what { display: flex; align-items: center; gap: var(--sp-8); min-width: 0; font-size: var(--fs-16); }
 .home-card .what > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-card .what .avatar { width: 20px; height: 20px; }
+.home-card .tile-edit { margin-left: auto; }
+.home-tile:hover .tile-edit, .home-card:focus-within .tile-edit, .home-card.asking .tile-edit { opacity: 1; }
 .home-card .kp-card { margin-top: var(--sp-24); }
 .home-card .kp-card .kit-num { font-size: var(--fs-64); font-weight: 400; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
 .home-card .kp-card .kit-num.words { font-size: var(--fs-24); letter-spacing: -.01em; line-height: 1.25; }
@@ -2661,6 +2695,15 @@ button.pg-row { width: 100%; background: none; font: inherit; text-align: left; 
 }
 
 /* ---------- asking the Chief to change a tile (#430) ---------- */
+/* A tile's edges to drag (tile-size.js): the right edge, the bottom edge and the corner. The cursor shows which. A finger
+   resizes in the change pop, so none on a screen without hover. */
+.tile { position: relative; }
+.tile-rz { position: absolute; z-index: 2; touch-action: none; }
+.tile-rz.e { top: var(--sp-12); right: -5px; bottom: var(--sp-12); width: 10px; cursor: ew-resize; }
+.tile-rz.s { left: var(--sp-12); right: var(--sp-12); bottom: -5px; height: 10px; cursor: ns-resize; }
+.tile-rz.se { right: -5px; bottom: -5px; width: 16px; height: 16px; cursor: nwse-resize; }
+.rz-live { outline: 2px solid var(--text); outline-offset: 2px; user-select: none; -webkit-user-select: none; }
+@media (hover: none) { .tile-rz { display: none; } }
 .tile-edit { flex: none; width: 26px; height: 26px; margin: calc(var(--sp-4) * -1) 0 calc(var(--sp-4) * -1) auto; padding: 0; display: grid; place-items: center; border-radius: var(--r-8); border: 0; background: var(--fill); color: var(--muted); cursor: pointer; opacity: 0; }
 .tile-src + .tile-edit, .tile-ai + .tile-edit, .tile-when + .tile-edit { margin-left: var(--sp-8); }
 .ctl-row .tile-edit { margin: 0 var(--sp-12) 0 auto; }
@@ -2675,6 +2718,11 @@ button.pg-row { width: 100%; background: none; font: inherit; text-align: left; 
 .ask-pop .row { display: flex; align-items: center; justify-content: space-between; }
 .ask-pop .row button { width: 32px; height: 32px; padding: 0; display: grid; place-items: center; border: 0; cursor: pointer; }
 .ask-pop .row svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* The sizes in the change pop: four choices, one chosen (board.js, askSizeHTML). */
+.ask-size { display: flex; gap: var(--sp-4); padding: var(--sp-4); background: var(--sunk); border-radius: var(--r-pill); }
+.ask-size button { flex: 1 1 auto; min-width: 0; padding: var(--sp-4) var(--sp-8); border: 0; border-radius: var(--r-pill); background: transparent; color: var(--muted); font: inherit; font-size: var(--fs-12); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.ask-size button[aria-checked="true"] { background: var(--raise-2); color: var(--text); box-shadow: var(--lift); }
+.ask-size button:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
 .ask-pop .rm { border-radius: var(--r-8); background: transparent; color: var(--faint); }
 .ask-pop .rm:hover { color: var(--err); }
 .ask-pop .send { border-radius: 50%; background: var(--ink); color: var(--ink-text); }
@@ -3815,13 +3863,15 @@ dialog.co-delete .modal-foot { border-top: 0; }
 }
 
 /* ---------- the rail of spaces (#837, company.js drawRail; ADR 132) ----------
-   A wide window with projects: a floating rail on the left in place of the "Bots | Projects" switch. It is a frame in the
-   window's colour with two dark blocks in it (the soft shell, #1855): the spaces, and Settings in a block of its own at
-   the foot. In the first, Home is the logo, each project a square in its colour with its asks, "+" a new one; the search,
-   admin and feedback buttons stand under them. The space on screen is the lit button. Narrower windows keep the switch. */
+   A wide window with projects: a rail in place of the "Bots | Projects" switch. It is the first column of the one window
+   (the soft shell, #1855), on the window's own surface, with no card, frame or shadow of its own: the spaces, and Settings
+   in a block of its own at the foot. In the first, Home is the logo, each project a square in its colour with its asks, "+"
+   a new one; the search, admin and feedback buttons stand under them. The space on screen is the lit button: a raised key,
+   like the open row of the list. The light theme draws the blocks on the window's own grey; the dark one keeps them black
+   (--rail-block and its siblings, above). Narrower windows keep the switch. */
 .rail { display: none; }
 @media (min-width: 1001px) {
-  .app.has-rail .rail { position: relative; z-index: 2; flex: none; width: 80px; display: flex; flex-direction: column; gap: var(--sp-12); padding: var(--sp-8); border-radius: var(--window-r); background: var(--panel); box-shadow: var(--sh-lg); }
+  .app.has-rail .rail { position: relative; z-index: 2; flex: none; width: 72px; display: flex; flex-direction: column; gap: var(--sp-12); margin-right: var(--sp-8); }
   .app.has-rail:not(.place-company) .side-head { width: auto; }
   /* The top bar keeps only what stands in it for a while: a notice, or the open search field. */
   .app.has-rail .sidebar:not(.search-open):not(.searching) .side-head:not(.noted) { display: none; }
@@ -3831,28 +3881,31 @@ dialog.co-delete .modal-foot { border-top: 0; }
   .app.has-rail.place-company .main { --proj-chat-w: max(400px, min(var(--chat-w, clamp(400px, 38vw, 560px)), 100vw - 560px)); }
 }
 .rail > * { position: relative; }
-.rail-main, .rail-foot { display: flex; flex-direction: column; align-items: center; gap: var(--sp-8); border-radius: var(--r-14); background: var(--rail); color: var(--rail-text); box-shadow: 0 6px 16px rgba(0, 0, 0, .25), inset 0 1px 0 rgba(255, 255, 255, .08); }
+.rail-main, .rail-foot { display: flex; flex-direction: column; align-items: center; gap: var(--sp-8); border-radius: var(--r-14); background: var(--rail-block); color: var(--muted); box-shadow: var(--rail-lift); }
 .rail-main { flex: 1; min-height: 0; padding: var(--sp-12) 0; overflow-y: auto; }
 .rail-main > * { position: relative; flex: none; }
 .rail-foot { flex: none; padding: var(--sp-8) 0; }
-.rail-home, .rail-sq, .rail-add { width: 44px; height: 44px; border-radius: var(--r-8); display: grid; place-items: center; }
-.rail-home .brand { font-size: var(--fs-16); cursor: pointer; border-radius: var(--r-8); width: 44px; height: 44px; justify-content: center; color: var(--rail-text); }
-.rail-home .brand:focus-visible { outline: 2px solid var(--rail-text); outline-offset: -2px; }
-.rail-sep { width: 24px; height: 1px; margin: var(--sp-4) 0; background: var(--rail-2); }
-.rail-sq { padding: 0; border: 0; background: transparent; color: #fff; cursor: pointer; opacity: .78; }
-.rail-sq .sq { display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--r-8); background: var(--c); font-size: var(--fs-12); font-weight: 600; }
+.rail-home, .rail-sq { width: 48px; height: 48px; border-radius: var(--r-14); display: grid; place-items: center; }
+.rail-add { width: 40px; height: 40px; border-radius: var(--r-8); display: grid; place-items: center; }
+.rail-home .brand { font-size: var(--fs-16); cursor: pointer; border-radius: var(--r-14); width: 48px; height: 48px; justify-content: center; color: var(--text); }
+.rail-home .brand:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+.rail-sep { width: 24px; height: 1px; margin: var(--sp-4) 0; background: var(--rail-line); }
+.rail-sq { padding: 0; border: 0; background: transparent; color: #fff; cursor: pointer; }
+.rail-sq .sq { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--r-8); background: var(--c); font-size: var(--fs-14); font-weight: 600; }
 .rail-sq.old { opacity: .45; }
-.rail-sq:hover, .rail-add:hover, .rail .more-btn:hover { opacity: 1; background: var(--rail-2); }
-.rail-n { position: absolute; top: 4px; right: 4px; min-width: 18px; height: 18px; padding: 0 var(--sp-4); border-radius: var(--r-pill); background: var(--dot-text); color: var(--ink-text); font-size: var(--fs-12); font-weight: 600; line-height: 18px; text-align: center; box-shadow: 0 0 0 2px var(--rail); }
-.rail-add { padding: 0; border: 1px solid var(--rail-2); background: transparent; color: var(--rail-text); cursor: pointer; opacity: .78; }
+.rail-sq:hover, .rail-add:hover, .rail .more-btn:hover, .rail-home:hover { background: var(--rail-hover); }
+.rail-sq.old:hover { opacity: 1; }
+.rail-add:hover, .rail .more-btn:hover { color: var(--text); }
+.rail-n { position: absolute; top: 2px; right: 2px; min-width: 18px; height: 18px; padding: 0 var(--sp-4); border-radius: var(--r-pill); background: var(--dot-text); color: var(--ink-text); font-size: var(--fs-12); font-weight: 600; line-height: 18px; text-align: center; box-shadow: 0 0 0 2px var(--rail-ring); }
+.rail-add { padding: 0; border: 1px dashed var(--rail-line); background: transparent; color: var(--muted); cursor: pointer; }
 .rail-add svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
-.rail :is(.rail-sq, .rail-add):focus-visible, .rail .more-btn:focus-visible { outline: 2px solid var(--rail-text); outline-offset: -2px; }
+.rail :is(.rail-sq, .rail-add):focus-visible, .rail .more-btn:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
 /* The space on screen: the lit button. */
-:is(.rail-home, .rail-sq, .rail-add).here { opacity: 1; background: var(--rail-2); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); }
+:is(.rail-home, .rail-sq, .rail-add).here { opacity: 1; background: var(--rail-on); box-shadow: var(--rail-on-lift); color: var(--text); }
 .rail-tools { margin-top: auto; }
 .rail .side-tools { display: flex; flex-direction: column; align-items: center; gap: var(--sp-8); margin: 0; }
-.rail .more-btn { width: 44px; height: 44px; border-radius: var(--r-8); color: var(--rail-text); opacity: .78; }
-.rail .more-btn.open, .rail .more-btn.here { opacity: 1; color: var(--rail-text); background: var(--rail-2); }
+.rail .more-btn { width: 48px; height: 48px; border-radius: var(--r-14); color: var(--muted); }
+.rail .more-btn.open, .rail .more-btn.here { color: var(--text); background: var(--rail-on); box-shadow: var(--rail-on-lift); }
 /* A project has no top bar: "Can't reach botdot" and "Claude is signed out" stand above the chat's message box, as
    on a phone. */
 @media (min-width: 1001px) {

@@ -53,6 +53,18 @@ class PreparedCardTest {
         assertTrue(MailCard.dataCard(away, features)!!.card!!.folded)
     }
 
+    @Test fun aTimeBlocksCardIsDrawnFromItsDataWithoutKnowingTheKind() {
+        val m = messages("""{"role":"chief","text":"Tomorrow is full.","unasked":true,"prepared":{"id":"p1","kind":"block","state":"ready",
+            "lines":["Write the report","Wed, Dec 9 · 14:00–16:00","Nobody is invited.","Already in your calendar then: Standup (14:30–15:00)"],
+            "card":{"title":"Time block","status":"Not blocked","buttons":[{"answer":"block","label":"Block it","primary":true},{"answer":"no","label":"Not now"}]}}}""").single()
+        val p = MailCard.dataCard(m, features)!!
+        assertEquals("Time block", p.card!!.title)
+        assertEquals(4, p.lines.size)
+        assertEquals(listOf("block", "no"), p.card!!.buttons.map { it.answer })
+        assertEquals(listOf("Block it", "Not now"), p.card!!.buttons.map { it.label })
+        assertEquals(listOf(true, false), p.card!!.buttons.map { it.primary })
+    }
+
     @Test fun aMailsCardIsStillTheMails() {
         val mail = messages("""{"role":"chief","text":"","draft":{"to":"a@b.example","subject":"Hi","text":"x","state":"draft"},"prepared":{"id":"p1","kind":"mail","state":"ready","lines":["To: a@b.example"]}}""").single()
         assertNull("a mail has no card data: the draft card draws it", MailCard.dataCard(mail, features))

@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (asked for by the owner, 2026-10-23)
 - **Owning task:** [#509](https://github.com/ladrok/bot-dot/issues/509)
+- **Amended by:** [ADR 324](324-who-is-at-work-on-a-group-message-who-waits-and-who-is-next-is-read-through-one-module.md) (a member's one turn at work is read through `lib/group-line.js` as the reason `ownTurn`; `held` asks it)
 - **Changes:** [ADR 019](019-the-botdot-server-gives-the-turns-in-a-group.md) ("One turn of a message is at work at a time"), [ADR 079](079-a-later-message-in-a-group-waits-for-the-line-before-it.md) (a later message waits for the line before it)
 
 ## Context

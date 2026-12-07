@@ -267,14 +267,15 @@ function loadMentionPages() {
 // The owner's own message with its mentions drawn: a bot as its small head and name, a job or a skill tinted; anything
 // else plain (escaped). Bot and Chief replies stay as they are.
 // A skill it runs or a "/btw" at its start is a chip (markOf); a file mentioned is one too (#604, file-mentions.js).
-// "@all" wherever it stands in a group's chat is tinted, as a message for every member at once (#2027).
-function escMentions(text, chat) {
+// "@all" wherever it stands in a group's chat is tinted, as a message for every member at once (#2027); in the Project
+// Manager's message (`pmText`, ADR 217) only at its very start, then a space, a line or its end, as the server reads it.
+function escMentions(text, chat, pmText = false) {
   const s = String(text ?? '');
   const mark = markOf(s, chat);
   if (!mark && (!chat || !s.includes('@'))) return esc(s);
   const ctx = mentionCtx(chat);
   let out = mark ? `${esc(s.slice(0, mark.start))}${markHTML(mark)}` : '', at = mark ? mark.end : 0;
-  const found = s.includes('@') ? [...Mentions.findMentions(s, ctx), ...Mentions.findAll(s, ctx)].filter((x) => x.start >= at).sort((a, b) => a.start - b.start) : [];
+  const found = s.includes('@') ? [...Mentions.findMentions(s, ctx), ...Mentions.findAll(s, ctx).filter((x) => !pmText || (!s.slice(0, x.start).trim() && /^(?:\s|$)/.test(s.slice(x.end))))].filter((x) => x.start >= at).sort((a, b) => a.start - b.start) : [];
   for (const m of found) {
     out += esc(s.slice(at, m.start)) + (m.kind === 'file' ? FileMentions.chipHTML(m, chat) : m.kind === 'bot'
       ? `<span class="mention" title="${esc(m.text)}">${botLabel(ctx.bots.find((b) => b.id === m.bot))}</span>`

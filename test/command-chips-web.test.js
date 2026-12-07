@@ -17,7 +17,7 @@ function page(features = ['skill-commands']) {
   });
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'mentions.js'), 'utf8'), ctx);
   vm.runInContext(`const mentionCtx = (chat) => (String(chat).startsWith('group:') ? { chat, ...${JSON.stringify(table.worlds.group)} } : { chat, ...${JSON.stringify(table.worlds.team)} });
-    ${cut('function escMentions(text, chat)', '// What mentions match against')}
+    ${cut('function escMentions(text, chat, pmText = false)', '// What mentions match against')}
     this.escMentions = escMentions; this.boxMarks = boxMarks;`, ctx);
   return ctx;
 }
@@ -48,6 +48,10 @@ test('web: "@all" is tinted in your bubble wherever it stands in a group, and no
   assert.equal(draw('@Ana and @all', 'group:g1'), '<span class="mention" title="@Ana">[Ana]</span> and <span class="mention tint">@all</span>');
   assert.equal(draw('Type `@all` or mail@all.example', 'group:g1'), 'Type `@all` or mail@all.example', 'code and an address are text');
   assert.equal(draw('Hey @all', 'fleet'), 'Hey @all', 'a bot\'s own chat');
+  // The Project Manager's message (ADR 217): "@all" is marked only at its very start, then a space, a line or its end, as the server reads it.
+  assert.equal(draw('@all report where you stand.', 'group:g1', true), '<span class="mention tint">@all</span> report where you stand.');
+  assert.equal(draw('Please check @all of the open items', 'group:g1', true), 'Please check @all of the open items');
+  assert.equal(draw('@all, report', 'group:g1', true), '@all, report');
 });
 
 test('web: the message box marks "@all" behind its text, wherever it stands in a group', () => {

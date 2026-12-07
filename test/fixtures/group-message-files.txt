@@ -1,0 +1,3486 @@
+=== everyone / sent: the first turn started ===
+[
+  {
+    "id": "M1",
+    "text": "The settings page needs a dark mode switch.",
+    "at": "2026-12-07T09:00:01.000Z",
+    "key": "dark-1",
+    "to": [
+      "a",
+      "b",
+      "c"
+    ],
+    "line": [
+      "b",
+      "c"
+    ],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1"
+      }
+    ]
+  }
+]
+=== everyone / Ann replied ===
+[
+  {
+    "id": "M1",
+    "text": "The settings page needs a dark mode switch.",
+    "at": "2026-12-07T09:00:01.000Z",
+    "key": "dark-1",
+    "to": [
+      "a",
+      "b",
+      "c"
+    ],
+    "line": [
+      "c"
+    ],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r2"
+      }
+    ]
+  }
+]
+=== everyone / Bob passed ===
+[
+  {
+    "id": "M1",
+    "text": "The settings page needs a dark mode switch.",
+    "at": "2026-12-07T09:00:01.000Z",
+    "key": "dark-1",
+    "to": [
+      "a",
+      "b",
+      "c"
+    ],
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r2",
+        "read": true
+      },
+      {
+        "botId": "c",
+        "runId": "r3"
+      }
+    ]
+  }
+]
+=== everyone / every turn ended ===
+[
+  {
+    "id": "M1",
+    "text": "The settings page needs a dark mode switch.",
+    "at": "2026-12-07T09:00:01.000Z",
+    "key": "dark-1",
+    "to": [
+      "a",
+      "b",
+      "c"
+    ],
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r2",
+        "read": true
+      },
+      {
+        "botId": "c",
+        "runId": "r3",
+        "read": true
+      }
+    ],
+    "done": true
+  }
+]
+=== all-pass / the line ended with no reply ===
+[
+  {
+    "id": "M1",
+    "text": "Any news?",
+    "at": "2026-12-07T09:00:05.000Z",
+    "to": [
+      "a",
+      "b",
+      "c"
+    ],
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r2",
+        "read": true
+      },
+      {
+        "botId": "c",
+        "runId": "r3",
+        "read": true
+      }
+    ],
+    "done": true,
+    "silent": [
+      "a",
+      "b",
+      "c"
+    ]
+  }
+]
+=== mention / sent ===
+[
+  {
+    "id": "M1",
+    "text": "@Bob please take a look.",
+    "at": "2026-12-07T09:00:09.000Z",
+    "to": [
+      "b"
+    ],
+    "mentioned": true,
+    "line": [],
+    "turns": [
+      {
+        "botId": "b",
+        "runId": "r1"
+      }
+    ]
+  }
+]
+=== mention / ended ===
+[
+  {
+    "id": "M1",
+    "text": "@Bob please take a look.",
+    "at": "2026-12-07T09:00:09.000Z",
+    "to": [
+      "b"
+    ],
+    "mentioned": true,
+    "line": [],
+    "turns": [
+      {
+        "botId": "b",
+        "runId": "r1",
+        "read": true
+      }
+    ],
+    "done": true
+  }
+]
+=== paused-mention / sent: Cy paused, Dee no member ===
+[
+  {
+    "id": "M1",
+    "text": "@Cy and @Dee, please look.",
+    "at": "2026-12-07T09:00:11.000Z",
+    "to": [
+      "c"
+    ],
+    "mentioned": true,
+    "ownNoTurn": {
+      "paused": [
+        {
+          "id": "c",
+          "name": "Cy"
+        }
+      ],
+      "outside": [
+        {
+          "id": "d",
+          "name": "Dee"
+        }
+      ]
+    },
+    "line": [],
+    "turns": [],
+    "done": true
+  }
+]
+=== paused-mention / sent: Bob named beside the paused Cy ===
+[
+  {
+    "id": "M1",
+    "text": "@Cy and @Dee, please look.",
+    "at": "2026-12-07T09:00:11.000Z",
+    "to": [
+      "c"
+    ],
+    "mentioned": true,
+    "ownNoTurn": {
+      "paused": [
+        {
+          "id": "c",
+          "name": "Cy"
+        }
+      ],
+      "outside": [
+        {
+          "id": "d",
+          "name": "Dee"
+        }
+      ]
+    },
+    "line": [],
+    "turns": [],
+    "done": true
+  },
+  {
+    "id": "M2",
+    "text": "@Bob @Cy please both.",
+    "at": "2026-12-07T09:00:12.000Z",
+    "to": [
+      "b",
+      "c"
+    ],
+    "mentioned": true,
+    "ownNoTurn": {
+      "paused": [
+        {
+          "id": "c",
+          "name": "Cy"
+        }
+      ]
+    },
+    "line": [],
+    "turns": [
+      {
+        "botId": "b",
+        "runId": "r1"
+      }
+    ]
+  }
+]
+=== at-all / sent: all at once ===
+[
+  {
+    "id": "M1",
+    "text": "@all what do you think?",
+    "at": "2026-12-07T09:00:13.000Z",
+    "to": [
+      "a",
+      "b",
+      "c"
+    ],
+    "together": true,
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1"
+      },
+      {
+        "botId": "b",
+        "runId": "r2"
+      },
+      {
+        "botId": "c",
+        "runId": "r3"
+      }
+    ]
+  }
+]
+=== at-all / Bob replied naming Cy ===
+[
+  {
+    "id": "M1",
+    "text": "@all what do you think?",
+    "at": "2026-12-07T09:00:13.000Z",
+    "to": [
+      "a",
+      "b",
+      "c"
+    ],
+    "together": true,
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1"
+      },
+      {
+        "botId": "b",
+        "runId": "r2",
+        "read": true
+      },
+      {
+        "botId": "c",
+        "runId": "r3"
+      }
+    ]
+  }
+]
+=== at-all / every turn ended ===
+[
+  {
+    "id": "M1",
+    "text": "@all what do you think?",
+    "at": "2026-12-07T09:00:13.000Z",
+    "to": [
+      "a",
+      "b",
+      "c"
+    ],
+    "together": true,
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r2",
+        "read": true
+      },
+      {
+        "botId": "c",
+        "runId": "r3",
+        "read": true
+      }
+    ],
+    "done": true
+  }
+]
+=== at-all-anywhere / sent ===
+[
+  {
+    "id": "M1",
+    "text": "Hello team, @all please say hi",
+    "at": "2026-12-07T09:00:17.000Z",
+    "to": [
+      "a",
+      "b",
+      "c"
+    ],
+    "together": true,
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1"
+      },
+      {
+        "botId": "b",
+        "runId": "r2"
+      },
+      {
+        "botId": "c",
+        "runId": "r3"
+      }
+    ]
+  }
+]
+=== at-all-anywhere / ended ===
+[
+  {
+    "id": "M1",
+    "text": "Hello team, @all please say hi",
+    "at": "2026-12-07T09:00:17.000Z",
+    "to": [
+      "a",
+      "b",
+      "c"
+    ],
+    "together": true,
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r2",
+        "read": true
+      },
+      {
+        "botId": "c",
+        "runId": "r3",
+        "read": true
+      }
+    ],
+    "done": true
+  }
+]
+=== router-picked / sent: being sorted (the router has not answered) ===
+[
+  {
+    "id": "M1",
+    "text": "Please review the diff.",
+    "at": "2026-12-07T09:00:20.000Z",
+    "to": [
+      "b",
+      "c"
+    ],
+    "line": [
+      "b"
+    ],
+    "turns": [
+      {
+        "botId": "c",
+        "runId": "r1"
+      }
+    ],
+    "routed": {
+      "picked": [
+        "c",
+        "b"
+      ],
+      "ms": 12,
+      "by": "haiku"
+    }
+  }
+]
+=== router-picked / the router answered ===
+[
+  {
+    "id": "M1",
+    "text": "Please review the diff.",
+    "at": "2026-12-07T09:00:20.000Z",
+    "to": [
+      "b",
+      "c"
+    ],
+    "line": [
+      "b"
+    ],
+    "turns": [
+      {
+        "botId": "c",
+        "runId": "r1"
+      }
+    ],
+    "routed": {
+      "picked": [
+        "c",
+        "b"
+      ],
+      "ms": 12,
+      "by": "haiku"
+    }
+  }
+]
+=== router-picked / ended ===
+[
+  {
+    "id": "M1",
+    "text": "Please review the diff.",
+    "at": "2026-12-07T09:00:20.000Z",
+    "to": [
+      "b",
+      "c"
+    ],
+    "line": [],
+    "turns": [
+      {
+        "botId": "c",
+        "runId": "r1",
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r2",
+        "read": true
+      }
+    ],
+    "routed": {
+      "picked": [
+        "c",
+        "b"
+      ],
+      "ms": 12,
+      "by": "haiku"
+    },
+    "done": true
+  }
+]
+=== router-fell / everyone: every member has the turn ===
+[
+  {
+    "id": "M1",
+    "text": "Thoughts, everyone?",
+    "at": "2026-12-07T09:00:23.000Z",
+    "to": [
+      "a",
+      "b",
+      "c"
+    ],
+    "line": [
+      "b",
+      "c"
+    ],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1"
+      }
+    ],
+    "routed": {
+      "fell": "everyone",
+      "ms": 3,
+      "by": "jev"
+    }
+  }
+]
+=== router-fell / unsure: the member that spoke last has the turn alone ===
+[
+  {
+    "id": "M1",
+    "text": "Thoughts, everyone?",
+    "at": "2026-12-07T09:00:23.000Z",
+    "to": [
+      "a",
+      "b",
+      "c"
+    ],
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r2",
+        "read": true
+      },
+      {
+        "botId": "c",
+        "runId": "r3",
+        "read": true
+      }
+    ],
+    "routed": {
+      "fell": "everyone",
+      "ms": 3,
+      "by": "jev"
+    },
+    "done": true
+  },
+  {
+    "id": "M2",
+    "text": "And what next?",
+    "at": "2026-12-07T09:00:27.000Z",
+    "to": [
+      "b"
+    ],
+    "line": [],
+    "turns": [
+      {
+        "botId": "b",
+        "runId": "r4"
+      }
+    ],
+    "routed": {
+      "fell": "unsure",
+      "ms": 8,
+      "by": "haiku",
+      "last": "b"
+    }
+  }
+]
+=== router-fell / late: the member that spoke last again ===
+[
+  {
+    "id": "M1",
+    "text": "Thoughts, everyone?",
+    "at": "2026-12-07T09:00:23.000Z",
+    "to": [
+      "a",
+      "b",
+      "c"
+    ],
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r2",
+        "read": true
+      },
+      {
+        "botId": "c",
+        "runId": "r3",
+        "read": true
+      }
+    ],
+    "routed": {
+      "fell": "everyone",
+      "ms": 3,
+      "by": "jev"
+    },
+    "done": true
+  },
+  {
+    "id": "M2",
+    "text": "And what next?",
+    "at": "2026-12-07T09:00:27.000Z",
+    "to": [
+      "b"
+    ],
+    "line": [],
+    "turns": [
+      {
+        "botId": "b",
+        "runId": "r4",
+        "read": true
+      }
+    ],
+    "routed": {
+      "fell": "unsure",
+      "ms": 8,
+      "by": "haiku",
+      "last": "b"
+    },
+    "done": true
+  },
+  {
+    "id": "M3",
+    "text": "Why that?",
+    "at": "2026-12-07T09:00:29.000Z",
+    "to": [
+      "b"
+    ],
+    "line": [],
+    "turns": [
+      {
+        "botId": "b",
+        "runId": "r5"
+      }
+    ],
+    "routed": {
+      "fell": "late",
+      "ms": 5000,
+      "last": "b"
+    }
+  }
+]
+=== router-fell / failed with the member that spoke last paused: every member ===
+[
+  {
+    "id": "M1",
+    "text": "Thoughts, everyone?",
+    "at": "2026-12-07T09:00:23.000Z",
+    "to": [
+      "a",
+      "b",
+      "c"
+    ],
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r2",
+        "read": true
+      },
+      {
+        "botId": "c",
+        "runId": "r3",
+        "read": true
+      }
+    ],
+    "routed": {
+      "fell": "everyone",
+      "ms": 3,
+      "by": "jev"
+    },
+    "done": true
+  },
+  {
+    "id": "M2",
+    "text": "And what next?",
+    "at": "2026-12-07T09:00:27.000Z",
+    "to": [
+      "b"
+    ],
+    "line": [],
+    "turns": [
+      {
+        "botId": "b",
+        "runId": "r4",
+        "read": true
+      }
+    ],
+    "routed": {
+      "fell": "unsure",
+      "ms": 8,
+      "by": "haiku",
+      "last": "b"
+    },
+    "done": true
+  },
+  {
+    "id": "M3",
+    "text": "Why that?",
+    "at": "2026-12-07T09:00:29.000Z",
+    "to": [
+      "b"
+    ],
+    "line": [],
+    "turns": [
+      {
+        "botId": "b",
+        "runId": "r5",
+        "read": true
+      }
+    ],
+    "routed": {
+      "fell": "late",
+      "ms": 5000,
+      "last": "b"
+    },
+    "done": true
+  },
+  {
+    "id": "M4",
+    "text": "And now?",
+    "at": "2026-12-07T09:00:31.000Z",
+    "to": [
+      "a",
+      "b",
+      "c"
+    ],
+    "line": [
+      "b",
+      "c"
+    ],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r6"
+      }
+    ],
+    "routed": {
+      "fell": "failed",
+      "ms": null
+    }
+  }
+]
+=== router-failed / failed: every member ===
+[
+  {
+    "id": "M1",
+    "text": "First of all?",
+    "at": "2026-12-07T09:00:32.000Z",
+    "to": [
+      "a",
+      "b",
+      "c"
+    ],
+    "line": [
+      "b",
+      "c"
+    ],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1"
+      }
+    ],
+    "routed": {
+      "fell": "failed",
+      "ms": null
+    }
+  }
+]
+=== router-restart / sent: being sorted ===
+[
+  {
+    "id": "M1",
+    "text": "Anyone there?",
+    "at": "2026-12-07T09:00:33.000Z",
+    "to": [
+      "a",
+      "b",
+      "c"
+    ],
+    "routing": true,
+    "line": [
+      "a",
+      "b",
+      "c"
+    ],
+    "turns": []
+  }
+]
+=== router-restart / a restart read it as one the router could not place ===
+[
+  {
+    "id": "M1",
+    "text": "Anyone there?",
+    "at": "2026-12-07T09:00:33.000Z",
+    "to": [
+      "a",
+      "b",
+      "c"
+    ],
+    "line": [
+      "b",
+      "c"
+    ],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1"
+      }
+    ],
+    "routed": {
+      "fell": "restart",
+      "ms": null
+    }
+  }
+]
+=== team-lead / sent: to the lead ===
+[
+  {
+    "id": "M1",
+    "text": "Plan the release.",
+    "at": "2026-12-07T09:00:34.000Z",
+    "to": [
+      "a"
+    ],
+    "lead": "a",
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1"
+      }
+    ]
+  }
+]
+=== team-lead / the lead handed on ===
+[
+  {
+    "id": "M1",
+    "text": "Plan the release.",
+    "at": "2026-12-07T09:00:34.000Z",
+    "to": [
+      "a"
+    ],
+    "lead": "a",
+    "line": [
+      "c"
+    ],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r2",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r1"
+        }
+      }
+    ],
+    "handed": {
+      "c": {
+        "id": "a",
+        "name": "Ann",
+        "emoji": "🙂",
+        "color": "#111111",
+        "run": "r1"
+      }
+    }
+  }
+]
+=== team-lead / Bob replied ===
+[
+  {
+    "id": "M1",
+    "text": "Plan the release.",
+    "at": "2026-12-07T09:00:34.000Z",
+    "to": [
+      "a"
+    ],
+    "lead": "a",
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r2",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r1"
+        },
+        "read": true
+      },
+      {
+        "botId": "c",
+        "runId": "r3",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r1"
+        }
+      }
+    ]
+  }
+]
+=== team-lead / Cy replied: the lead has the last word ===
+[
+  {
+    "id": "M1",
+    "text": "Plan the release.",
+    "at": "2026-12-07T09:00:34.000Z",
+    "to": [
+      "a"
+    ],
+    "lead": "a",
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r2",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r1"
+        },
+        "read": true
+      },
+      {
+        "botId": "c",
+        "runId": "r3",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r1"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r4",
+        "closing": true
+      }
+    ]
+  }
+]
+=== team-lead / the lead's last word ended the line: the team's answer ===
+[
+  {
+    "id": "M1",
+    "text": "Plan the release.",
+    "at": "2026-12-07T09:00:34.000Z",
+    "to": [
+      "a"
+    ],
+    "lead": "a",
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r2",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r1"
+        },
+        "read": true
+      },
+      {
+        "botId": "c",
+        "runId": "r3",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r1"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r4",
+        "closing": true,
+        "read": true
+      }
+    ],
+    "answer": "r4",
+    "done": true
+  }
+]
+=== team-closing-held / the lead is to have the last word, and Claude is signed out ===
+[
+  {
+    "id": "M1",
+    "text": "Plan the release.",
+    "at": "2026-12-07T09:00:39.000Z",
+    "to": [
+      "a"
+    ],
+    "lead": "a",
+    "line": [
+      "a"
+    ],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r2",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r1"
+        },
+        "read": true
+      },
+      {
+        "botId": "c",
+        "runId": "r3",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r1"
+        },
+        "read": true
+      }
+    ],
+    "closeBy": "a"
+  }
+]
+=== team-closing-held / signed in again: the lead's last word started ===
+[
+  {
+    "id": "M1",
+    "text": "Plan the release.",
+    "at": "2026-12-07T09:00:39.000Z",
+    "to": [
+      "a"
+    ],
+    "lead": "a",
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r2",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r1"
+        },
+        "read": true
+      },
+      {
+        "botId": "c",
+        "runId": "r3",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r1"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r4",
+        "closing": true
+      }
+    ]
+  }
+]
+=== team-closing-held / ended ===
+[
+  {
+    "id": "M1",
+    "text": "Plan the release.",
+    "at": "2026-12-07T09:00:39.000Z",
+    "to": [
+      "a"
+    ],
+    "lead": "a",
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r2",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r1"
+        },
+        "read": true
+      },
+      {
+        "botId": "c",
+        "runId": "r3",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r1"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r4",
+        "closing": true,
+        "read": true
+      }
+    ],
+    "answer": "r4",
+    "done": true
+  }
+]
+=== team-router / the router could not place it: the lead ===
+[
+  {
+    "id": "M1",
+    "text": "What is the plan?",
+    "at": "2026-12-07T09:00:44.000Z",
+    "to": [
+      "a"
+    ],
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1"
+      }
+    ],
+    "routed": {
+      "fell": "unsure",
+      "ms": 4
+    },
+    "lead": "a"
+  }
+]
+=== team-router / ended ===
+[
+  {
+    "id": "M1",
+    "text": "What is the plan?",
+    "at": "2026-12-07T09:00:44.000Z",
+    "to": [
+      "a"
+    ],
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      }
+    ],
+    "routed": {
+      "fell": "unsure",
+      "ms": 4
+    },
+    "lead": "a",
+    "done": true
+  }
+]
+=== post / a post that names Cy ===
+[
+  {
+    "id": "M1",
+    "text": "@Cy the build is green, please look. `@Ann` is code.",
+    "at": "2026-12-07T09:00:45.000Z",
+    "from": "b",
+    "to": [],
+    "line": [],
+    "turns": [
+      {
+        "botId": "c",
+        "runId": "r2",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222"
+        }
+      }
+    ]
+  }
+]
+=== post / Cy replied ===
+[
+  {
+    "id": "M1",
+    "text": "@Cy the build is green, please look. `@Ann` is code.",
+    "at": "2026-12-07T09:00:45.000Z",
+    "from": "b",
+    "to": [],
+    "line": [],
+    "turns": [
+      {
+        "botId": "c",
+        "runId": "r2",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222"
+        },
+        "read": true
+      }
+    ],
+    "done": true
+  }
+]
+=== post / a post that names nobody: done at once ===
+[
+  {
+    "id": "M1",
+    "text": "@Cy the build is green, please look. `@Ann` is code.",
+    "at": "2026-12-07T09:00:45.000Z",
+    "from": "b",
+    "to": [],
+    "line": [],
+    "turns": [
+      {
+        "botId": "c",
+        "runId": "r2",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222"
+        },
+        "read": true
+      }
+    ],
+    "done": true
+  },
+  {
+    "id": "M2",
+    "text": "Nothing to name here.",
+    "at": "2026-12-07T09:00:47.000Z",
+    "from": "a",
+    "to": [],
+    "line": [],
+    "done": true,
+    "turns": []
+  }
+]
+=== pm / sent ===
+[
+  {
+    "id": "M1",
+    "text": "Ship the fix today.",
+    "at": "2026-12-07T09:00:48.000Z",
+    "to": [
+      "a",
+      "b",
+      "c"
+    ],
+    "pm": "chief:one",
+    "as": "a",
+    "web": true,
+    "line": [
+      "b",
+      "c"
+    ],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1"
+      }
+    ]
+  }
+]
+=== pm / ended: its answer goes back to the Chief chat ===
+[
+  {
+    "id": "M1",
+    "text": "Ship the fix today.",
+    "at": "2026-12-07T09:00:48.000Z",
+    "to": [
+      "a",
+      "b",
+      "c"
+    ],
+    "pm": "chief:one",
+    "as": "a",
+    "web": true,
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r2",
+        "read": true
+      },
+      {
+        "botId": "c",
+        "runId": "r3",
+        "read": true
+      }
+    ],
+    "done": true,
+    "pmTold": "2026-12-07T09:00:51.000Z"
+  }
+]
+=== pm / "@all" at its start: every member at once ===
+[
+  {
+    "id": "M1",
+    "text": "Ship the fix today.",
+    "at": "2026-12-07T09:00:48.000Z",
+    "to": [
+      "a",
+      "b",
+      "c"
+    ],
+    "pm": "chief:one",
+    "as": "a",
+    "web": true,
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r2",
+        "read": true
+      },
+      {
+        "botId": "c",
+        "runId": "r3",
+        "read": true
+      }
+    ],
+    "done": true,
+    "pmTold": "2026-12-07T09:00:51.000Z"
+  },
+  {
+    "id": "M2",
+    "text": "@all status?",
+    "at": "2026-12-07T09:00:52.000Z",
+    "to": [
+      "a",
+      "b",
+      "c"
+    ],
+    "together": true,
+    "pm": "chief:one",
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r4"
+      },
+      {
+        "botId": "b",
+        "runId": "r5"
+      },
+      {
+        "botId": "c",
+        "runId": "r6"
+      }
+    ]
+  }
+]
+=== pm / "@all" further in its text is no mention of everyone ===
+[
+  {
+    "id": "M1",
+    "text": "Ship the fix today.",
+    "at": "2026-12-07T09:00:48.000Z",
+    "to": [
+      "a",
+      "b",
+      "c"
+    ],
+    "pm": "chief:one",
+    "as": "a",
+    "web": true,
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r2",
+        "read": true
+      },
+      {
+        "botId": "c",
+        "runId": "r3",
+        "read": true
+      }
+    ],
+    "done": true,
+    "pmTold": "2026-12-07T09:00:51.000Z"
+  },
+  {
+    "id": "M2",
+    "text": "@all status?",
+    "at": "2026-12-07T09:00:52.000Z",
+    "to": [
+      "a",
+      "b",
+      "c"
+    ],
+    "together": true,
+    "pm": "chief:one",
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r4"
+      },
+      {
+        "botId": "b",
+        "runId": "r5"
+      },
+      {
+        "botId": "c",
+        "runId": "r6"
+      }
+    ]
+  },
+  {
+    "id": "M3",
+    "text": "Everyone @all: status?",
+    "at": "2026-12-07T09:00:53.000Z",
+    "to": [
+      "a",
+      "b",
+      "c"
+    ],
+    "pm": "chief:two",
+    "line": [
+      "a",
+      "b",
+      "c"
+    ],
+    "turns": []
+  }
+]
+=== hand-on / Ann handed on to Bob ===
+[
+  {
+    "id": "M1",
+    "text": "@Ann write it up.",
+    "at": "2026-12-07T09:00:54.000Z",
+    "to": [
+      "a"
+    ],
+    "mentioned": true,
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r2",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r1"
+        }
+      }
+    ]
+  }
+]
+=== hand-on / Bob named Cy and Ann ===
+[
+  {
+    "id": "M1",
+    "text": "@Ann write it up.",
+    "at": "2026-12-07T09:00:54.000Z",
+    "to": [
+      "a"
+    ],
+    "mentioned": true,
+    "line": [
+      "c"
+    ],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r2",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r1"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r3",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r2"
+        }
+      }
+    ],
+    "handed": {
+      "c": {
+        "id": "b",
+        "name": "Bob",
+        "emoji": "🧑‍💻",
+        "color": "#222222",
+        "run": "r2"
+      }
+    }
+  }
+]
+=== hand-on / ended ===
+[
+  {
+    "id": "M1",
+    "text": "@Ann write it up.",
+    "at": "2026-12-07T09:00:54.000Z",
+    "to": [
+      "a"
+    ],
+    "mentioned": true,
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r2",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r1"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r3",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r2"
+        },
+        "read": true
+      },
+      {
+        "botId": "c",
+        "runId": "r4",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r2"
+        },
+        "read": true
+      }
+    ],
+    "done": true
+  }
+]
+=== hand-on-again / ended with nobody having anything to add ===
+[
+  {
+    "id": "M1",
+    "text": "Anything?",
+    "at": "2026-12-07T09:00:59.000Z",
+    "to": [
+      "a",
+      "b",
+      "c"
+    ],
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r2",
+        "read": true
+      },
+      {
+        "botId": "c",
+        "runId": "r3",
+        "read": true
+      }
+    ],
+    "done": true,
+    "silent": [
+      "a",
+      "b",
+      "c"
+    ]
+  }
+]
+=== hand-on-again / a run that carried on handed on: the line is open ===
+[
+  {
+    "id": "M1",
+    "text": "Anything?",
+    "at": "2026-12-07T09:00:59.000Z",
+    "to": [
+      "a",
+      "b",
+      "c"
+    ],
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r2",
+        "read": true
+      },
+      {
+        "botId": "c",
+        "runId": "r3",
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r5",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r4"
+        }
+      }
+    ]
+  }
+]
+=== hand-on-again / ended again ===
+[
+  {
+    "id": "M1",
+    "text": "Anything?",
+    "at": "2026-12-07T09:00:59.000Z",
+    "to": [
+      "a",
+      "b",
+      "c"
+    ],
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r2",
+        "read": true
+      },
+      {
+        "botId": "c",
+        "runId": "r3",
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r5",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r4"
+        },
+        "read": true
+      }
+    ],
+    "done": true
+  }
+]
+=== no-turn / a hand-on that gave no turn ===
+[
+  {
+    "id": "M1",
+    "text": "@Ann go.",
+    "at": "2026-12-07T09:01:05.000Z",
+    "to": [
+      "a"
+    ],
+    "mentioned": true,
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      }
+    ],
+    "noTurn": {
+      "r1": {
+        "paused": [
+          {
+            "id": "c",
+            "name": "Cy"
+          }
+        ],
+        "outside": [
+          {
+            "id": "d",
+            "name": "Dee"
+          }
+        ]
+      }
+    },
+    "done": true
+  }
+]
+=== no-turn / the writer had left the group ===
+[
+  {
+    "id": "M1",
+    "text": "@Ann go.",
+    "at": "2026-12-07T09:01:05.000Z",
+    "to": [
+      "a"
+    ],
+    "mentioned": true,
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      }
+    ],
+    "noTurn": {
+      "r1": {
+        "paused": [
+          {
+            "id": "c",
+            "name": "Cy"
+          }
+        ],
+        "outside": [
+          {
+            "id": "d",
+            "name": "Dee"
+          }
+        ]
+      },
+      "r2": {
+        "left": {
+          "writer": {
+            "id": "a",
+            "name": "Ann"
+          },
+          "named": [
+            {
+              "id": "b",
+              "name": "Bob"
+            }
+          ]
+        }
+      }
+    },
+    "done": true
+  }
+]
+=== limit / twelve replies: the line stopped ===
+[
+  {
+    "id": "M1",
+    "text": "@Ann start the ping-pong.",
+    "at": "2026-12-07T09:01:09.000Z",
+    "to": [
+      "a"
+    ],
+    "mentioned": true,
+    "line": [
+      "a"
+    ],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r2",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r1"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r3",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r2"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r4",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r3"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r5",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r4"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r6",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r5"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r7",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r6"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r8",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r7"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r9",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r8"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r10",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r9"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r11",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r10"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r12",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r11"
+        },
+        "read": true
+      }
+    ],
+    "handed": {
+      "a": {
+        "id": "b",
+        "name": "Bob",
+        "emoji": "🧑‍💻",
+        "color": "#222222",
+        "run": "r12"
+      }
+    },
+    "limit": "2026-12-07T09:01:21.000Z"
+  }
+]
+=== limit / "Go on" typed ===
+[
+  {
+    "id": "M1",
+    "text": "@Ann start the ping-pong.",
+    "at": "2026-12-07T09:01:09.000Z",
+    "to": [
+      "a"
+    ],
+    "mentioned": true,
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r2",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r1"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r3",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r2"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r4",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r3"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r5",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r4"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r6",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r5"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r7",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r6"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r8",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r7"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r9",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r8"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r10",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r9"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r11",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r10"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r12",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r11"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r13",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r12"
+        }
+      }
+    ],
+    "wentOn": {
+      "at": "2026-12-07T09:01:23.000Z",
+      "replies": 12
+    }
+  }
+]
+=== limit / ended after it went on ===
+[
+  {
+    "id": "M1",
+    "text": "@Ann start the ping-pong.",
+    "at": "2026-12-07T09:01:09.000Z",
+    "to": [
+      "a"
+    ],
+    "mentioned": true,
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r2",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r1"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r3",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r2"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r4",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r3"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r5",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r4"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r6",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r5"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r7",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r6"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r8",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r7"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r9",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r8"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r10",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r9"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r11",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r10"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r12",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r11"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r13",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r12"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r14",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r13"
+        },
+        "read": true
+      }
+    ],
+    "wentOn": {
+      "at": "2026-12-07T09:01:23.000Z",
+      "replies": 12
+    },
+    "done": true
+  }
+]
+=== go-on-one / went on ===
+[
+  {
+    "id": "M1",
+    "text": "@Ann start.",
+    "at": "2026-12-07T09:01:26.000Z",
+    "to": [
+      "a"
+    ],
+    "mentioned": true,
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r2",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r1"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r3",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r2"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r4",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r3"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r5",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r4"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r6",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r5"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r7",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r6"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r8",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r7"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r9",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r8"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r10",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r9"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r11",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r10"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r12",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r11"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r13",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r12"
+        }
+      }
+    ],
+    "wentOn": {
+      "at": "2026-12-07T09:01:39.000Z",
+      "replies": 12
+    }
+  }
+]
+=== limit-stop-all / stopped at the limit ===
+[
+  {
+    "id": "M1",
+    "text": "@Ann start.",
+    "at": "2026-12-07T09:01:40.000Z",
+    "to": [
+      "a"
+    ],
+    "mentioned": true,
+    "line": [
+      "a"
+    ],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r2",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r1"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r3",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r2"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r4",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r3"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r5",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r4"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r6",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r5"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r7",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r6"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r8",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r7"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r9",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r8"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r10",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r9"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r11",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r10"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r12",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r11"
+        },
+        "read": true
+      }
+    ],
+    "handed": {
+      "a": {
+        "id": "b",
+        "name": "Bob",
+        "emoji": "🧑‍💻",
+        "color": "#222222",
+        "run": "r12"
+      }
+    },
+    "limit": "2026-12-07T09:01:52.000Z"
+  }
+]
+=== limit-stop-all / Stop all ===
+[
+  {
+    "id": "M1",
+    "text": "@Ann start.",
+    "at": "2026-12-07T09:01:40.000Z",
+    "to": [
+      "a"
+    ],
+    "mentioned": true,
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r2",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r1"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r3",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r2"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r4",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r3"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r5",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r4"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r6",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r5"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r7",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r6"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r8",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r7"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r9",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r8"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r10",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r9"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r11",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r10"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r12",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r11"
+        },
+        "read": true
+      }
+    ],
+    "stopped": "2026-12-07T09:01:53.000Z",
+    "done": true
+  }
+]
+=== stop-all / Stop all with Bob at work and Cy in the line ===
+[
+  {
+    "id": "M1",
+    "text": "Everyone, go.",
+    "at": "2026-12-07T09:01:54.000Z",
+    "to": [
+      "a",
+      "b",
+      "c"
+    ],
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r2",
+        "read": true
+      }
+    ],
+    "stopped": "2026-12-07T09:01:56.000Z",
+    "done": true
+  }
+]
+=== stop-all / the run it stopped ended ===
+[
+  {
+    "id": "M1",
+    "text": "Everyone, go.",
+    "at": "2026-12-07T09:01:54.000Z",
+    "to": [
+      "a",
+      "b",
+      "c"
+    ],
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r2",
+        "read": true
+      }
+    ],
+    "stopped": "2026-12-07T09:01:56.000Z",
+    "done": true
+  }
+]
+=== stop-all-waiting / a second message waits behind the first ===
+[
+  {
+    "id": "M1",
+    "text": "@Ann first.",
+    "at": "2026-12-07T09:01:57.000Z",
+    "to": [
+      "a"
+    ],
+    "mentioned": true,
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1"
+      }
+    ]
+  },
+  {
+    "id": "M2",
+    "text": "@Ann second.",
+    "at": "2026-12-07T09:01:58.000Z",
+    "to": [
+      "a"
+    ],
+    "mentioned": true,
+    "line": [
+      "a"
+    ],
+    "turns": []
+  }
+]
+=== stop-all-waiting / Stop all: the first is stopped, the second untouched ===
+[
+  {
+    "id": "M1",
+    "text": "@Ann first.",
+    "at": "2026-12-07T09:01:57.000Z",
+    "to": [
+      "a"
+    ],
+    "mentioned": true,
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      }
+    ],
+    "stopped": "2026-12-07T09:01:59.000Z",
+    "done": true
+  },
+  {
+    "id": "M2",
+    "text": "@Ann second.",
+    "at": "2026-12-07T09:01:58.000Z",
+    "to": [
+      "a"
+    ],
+    "mentioned": true,
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r2"
+      }
+    ]
+  }
+]
+=== stop-all-waiting / the stopped run ended: the second goes on ===
+[
+  {
+    "id": "M1",
+    "text": "@Ann first.",
+    "at": "2026-12-07T09:01:57.000Z",
+    "to": [
+      "a"
+    ],
+    "mentioned": true,
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      }
+    ],
+    "stopped": "2026-12-07T09:01:59.000Z",
+    "done": true
+  },
+  {
+    "id": "M2",
+    "text": "@Ann second.",
+    "at": "2026-12-07T09:01:58.000Z",
+    "to": [
+      "a"
+    ],
+    "mentioned": true,
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r2"
+      }
+    ]
+  }
+]
+=== question / the owner answered with a button's word ===
+[
+  {
+    "id": "M1",
+    "text": "@Ann should I send it?",
+    "at": "2026-12-07T09:02:00.000Z",
+    "to": [
+      "a"
+    ],
+    "mentioned": true,
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      }
+    ],
+    "done": true
+  },
+  {
+    "id": "M2",
+    "text": "Yes",
+    "at": "2026-12-07T09:02:02.000Z",
+    "to": [
+      "a",
+      "b",
+      "c"
+    ],
+    "question": {
+      "runId": "r1",
+      "botId": "a",
+      "botName": "Ann",
+      "text": "A question?"
+    },
+    "line": [
+      "b",
+      "c"
+    ],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r2"
+      }
+    ]
+  }
+]
+=== members-changed / stopped at the limit with Ann in the line ===
+[
+  {
+    "id": "M1",
+    "text": "@Ann start.",
+    "at": "2026-12-07T09:02:03.000Z",
+    "to": [
+      "a"
+    ],
+    "mentioned": true,
+    "line": [
+      "a"
+    ],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r2",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r1"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r3",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r2"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r4",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r3"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r5",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r4"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r6",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r5"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r7",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r6"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r8",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r7"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r9",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r8"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r10",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r9"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r11",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r10"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r12",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r11"
+        },
+        "read": true
+      }
+    ],
+    "handed": {
+      "a": {
+        "id": "b",
+        "name": "Bob",
+        "emoji": "🧑‍💻",
+        "color": "#222222",
+        "run": "r12"
+      }
+    },
+    "limit": "2026-12-07T09:02:15.000Z"
+  }
+]
+=== members-changed / its members left the group ===
+[
+  {
+    "id": "M1",
+    "text": "@Ann start.",
+    "at": "2026-12-07T09:02:03.000Z",
+    "to": [
+      "a"
+    ],
+    "mentioned": true,
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1",
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r2",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r1"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r3",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r2"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r4",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r3"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r5",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r4"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r6",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r5"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r7",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r6"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r8",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r7"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r9",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r8"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r10",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r9"
+        },
+        "read": true
+      },
+      {
+        "botId": "a",
+        "runId": "r11",
+        "by": {
+          "id": "b",
+          "name": "Bob",
+          "emoji": "🧑‍💻",
+          "color": "#222222",
+          "run": "r10"
+        },
+        "read": true
+      },
+      {
+        "botId": "b",
+        "runId": "r12",
+        "by": {
+          "id": "a",
+          "name": "Ann",
+          "emoji": "🙂",
+          "color": "#111111",
+          "run": "r11"
+        },
+        "read": true
+      }
+    ],
+    "done": true
+  }
+]
+=== take-back / a second message waits ===
+[
+  {
+    "id": "M1",
+    "text": "@Ann first.",
+    "at": "2026-12-07T09:02:17.000Z",
+    "to": [
+      "a"
+    ],
+    "mentioned": true,
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1"
+      }
+    ]
+  },
+  {
+    "id": "M2",
+    "text": "@Ann second.",
+    "at": "2026-12-07T09:02:18.000Z",
+    "to": [
+      "a"
+    ],
+    "mentioned": true,
+    "line": [
+      "a"
+    ],
+    "turns": []
+  }
+]
+=== take-back / taken back ===
+[
+  {
+    "id": "M1",
+    "text": "@Ann first.",
+    "at": "2026-12-07T09:02:17.000Z",
+    "to": [
+      "a"
+    ],
+    "mentioned": true,
+    "line": [],
+    "turns": [
+      {
+        "botId": "a",
+        "runId": "r1"
+      }
+    ]
+  }
+]

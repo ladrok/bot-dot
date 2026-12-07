@@ -51,5 +51,6 @@ test("the Chief's tools are about 25k characters shorter", () => {
   // 123.4k: folder and names on add_job, update_job, add_my_job and update_my_job, a job that starts when a file arrives (ADR 302).
   // 124.0k: alert on add_tile and update_tile, a value tile that tells the owner when its value passes a mark (ADR 303).
   // 124.3k: questions on writing_first, whether the Chief may ask the owner what it does not know (ADR 305).
-  assert.ok(size < 124_500, `${size} characters`);
+  // 125.4k: person, addresses and matters on remember and update_note, a note about a person whose mail may start a look (ADR 307).
+  assert.ok(size < 125_300, `${size} characters`);
 });

@@ -1326,6 +1326,9 @@ input[type=checkbox], input[type=radio] { accent-color: var(--text); }
 .b-dot { display: inline-flex; align-items: center; gap: var(--sp-8); font-size: var(--fs-14); }
 .b-row { display: flex; gap: var(--sp-12); align-items: flex-start; min-width: 0; }
 .b-row > * { flex: 1 1 0; min-width: 0; }
+/* A kpi in a row or column starts at its top, as on Android: its margin-top: auto (which sets a lone kpi at a tile's
+   foot) would push each kpi of a row down by its own height, so their labels and numbers wouldn't line up. */
+.b-row > .kit-kpi, .b-col > .kit-kpi { margin-top: 0; }
 .b-col { display: flex; flex-direction: column; gap: var(--sp-8); min-width: 0; }
 .b-progress { display: flex; flex-direction: column; gap: var(--sp-4); font-size: var(--fs-12); color: var(--muted); }
 .b-progress .bar { height: 6px; border-radius: var(--r-pill); background: var(--sunk); overflow: hidden; }

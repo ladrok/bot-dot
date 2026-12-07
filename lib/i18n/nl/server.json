@@ -767,5 +767,40 @@
   "The time may be blocked already: look in your calendar first. If it is not there, ask the Chief for it again.": "De tijd is misschien al geblokkeerd: kijk eerst in je agenda. Staat het er niet, vraag het de Chef dan opnieuw.",
   "You blocked it already.": "Je hebt het al geblokkeerd.",
   "Answer \"block\" or \"no\".": "Antwoord met „block” of „no”.",
-  "botdot stopped while it was blocking this time, so it is not known whether it was done. Look in your calendar before you block it again.": "botdot stopte tijdens het blokkeren van deze tijd, dus het is niet bekend of het gelukt is. Kijk in je agenda voordat je opnieuw blokkeert."
+  "botdot stopped while it was blocking this time, so it is not known whether it was done. Look in your calendar before you block it again.": "botdot stopte tijdens het blokkeren van deze tijd, dus het is niet bekend of het gelukt is. Kijk in je agenda voordat je opnieuw blokkeert.",
+  "Your job \"{job}\" could not run: {problem}": "Je taak “{job}” kon niet worden uitgevoerd: {problem}",
+  "{name}'s run was stopped too.": "De uitvoering van {name} is ook gestopt.",
+  "The runs of {names} were stopped too.": "De uitvoeringen van {names} zijn ook gestopt.",
+  "{date} at {time}": "{date} om {time}",
+  "{bot} had {max} things waiting.": "Bij {bot} stonden {max} dingen te wachten.",
+  "{name}'s usage limit was reached.": "De gebruikslimiet van {name} was bereikt.",
+  "Did not run at {time}: {why}": "Niet uitgevoerd om {time}: {why}",
+  "Did not run on {time}: {why}": "Niet uitgevoerd op {time}: {why}",
+  "Last run at {time}: {what}, {n} times in a row since {since}.": {
+    "one": "Laatst uitgevoerd om {time}: {what}, {n} keer op rij sinds {since}.",
+    "other": "Laatst uitgevoerd om {time}: {what}, {n} keer op rij sinds {since}."
+  },
+  "Last run on {time}: {what}, {n} times in a row since {since}.": {
+    "one": "Laatst uitgevoerd op {time}: {what}, {n} keer op rij sinds {since}.",
+    "other": "Laatst uitgevoerd op {time}: {what}, {n} keer op rij sinds {since}."
+  },
+  "Last run at {time}: {what}.": "Laatst uitgevoerd om {time}: {what}.",
+  "Last run on {time}: {what}.": "Laatst uitgevoerd op {time}: {what}.",
+  "Claude Code on this machine is too old for botdot ({number}): it cannot read a bot's instructions from a private file, and botdot never puts them on the command line. Update Claude Code and restart botdot; until then no bot can run and the Chief cannot reply.": "Claude Code op deze computer is te oud voor botdot ({number}): het kan de instructies van een bot niet uit een privébestand lezen, en botdot zet ze nooit op de opdrachtregel. Werk Claude Code bij en start botdot opnieuw; tot die tijd kan geen enkele bot draaien en kan de Chef niet antwoorden.",
+  "Claude Code on this machine is too old for botdot: it cannot read a bot's instructions from a private file, and botdot never puts them on the command line. Update Claude Code and restart botdot; until then no bot can run and the Chief cannot reply.": "Claude Code op deze computer is te oud voor botdot: het kan de instructies van een bot niet uit een privébestand lezen, en botdot zet ze nooit op de opdrachtregel. Werk Claude Code bij en start botdot opnieuw; tot die tijd kan geen enkele bot draaien en kan de Chef niet antwoorden.",
+  "Claude Code ({version}) finished without a reply botdot could read. A Claude Code update may have changed how it answers; botdot needs an update to match.": "Claude Code ({version}) eindigde zonder antwoord dat botdot kon lezen. Een update van Claude Code kan veranderd hebben hoe het antwoordt; botdot heeft een update nodig om erbij te passen.",
+  "unknown version": "onbekende versie",
+  "My message didn't reach Claude in time, so I couldn't answer. Send it again.": "Mijn bericht kwam niet op tijd bij Claude aan, dus ik kon niet antwoorden. Stuur het opnieuw.",
+  "Something went wrong and I couldn't finish. It said: “{why}”.": "Er ging iets mis en ik kon het niet afmaken. De melding was: “{why}”.",
+  "Something went wrong and I couldn't finish.": "Er ging iets mis en ik kon het niet afmaken.",
+  "Failed {n} times since {time}.": {
+    "one": "{n} keer mislukt sinds {time}.",
+    "other": "{n} keer mislukt sinds {time}."
+  },
+  "You stopped this reply.": "Je hebt dit antwoord gestopt.",
+  "This reply was stopped because Claude was signed out.": "Dit antwoord is gestopt omdat Claude was uitgelogd.",
+  "botdot was off.": "botdot stond uit.",
+  "its last run was still going.": "de laatste uitvoering liep nog.",
+  "Claude was signed out.": "Claude was uitgelogd.",
+  "This reply was cut off because botdot was restarted.": "Dit antwoord is afgebroken omdat botdot opnieuw is gestart."
 }

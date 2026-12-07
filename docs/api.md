@@ -302,6 +302,8 @@ Every event's data also has `at`, when it happened.
 
 **Who ended it**, when `features` has `ended-by` ([ADR 012](adr/012-a-run-keeps-who-ended-it-and-a-stop-ends-what-its-turn-started.md)). A run that was ended has `endedBy`, in `GET /api/runs`, `GET /api/runs/:id` and the feed's `run_finished`. A run that ended by itself has none, and neither has one a restart cut off (`interrupted`). The caller of a stop route says nothing of who it is: the server knows.
 
+The `problem` of a run, a Chief reply's `error` for a failed or ended turn, and the line under a job (`last.text`) are said in the account's language (`language` in settings, ADR 108): the text of the table below is the English one, and each other offered language has its own in its `server.json`. What Claude Code or a provider said, which a `problem` quotes (“It said: …”), stays as it came. An app draws the `problem` as it is and keeps its own sentence only for a run the server sent none for.
+
 | `endedBy` | Who | `status` | `problem` |
 | --- | --- | --- | --- |
 | `"owner"` | the owner's Stop, on the run or on the Chief's reply that started it | `stopped` | `You stopped this run before it finished.` |

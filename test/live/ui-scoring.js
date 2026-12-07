@@ -68,9 +68,10 @@ function fencesOf(reply) {
     // The parts hold the tree; what the validator named (a dropped prop, an unknown component) comes from reading the text again.
     const r = view.validate(sources[i]);
     const types = new Set();
+    const counts = {};
     let noSource = false;
-    walk(p.view.root, (n) => { types.add(n.type); if (n.noSource) noSource = true; });
-    return { drawn: true, alt: p.view.alt, problems: r.problems || [], types: [...types], noSource };
+    walk(p.view.root, (n) => { types.add(n.type); counts[n.type] = (counts[n.type] || 0) + 1; if (n.noSource) noSource = true; });
+    return { drawn: true, alt: p.view.alt, problems: r.problems || [], types: [...types], counts, noSource };
   });
   return { fences, text };
 }
@@ -85,7 +86,7 @@ function hasMarkdownTable(text) {
 
 // ---------- a case ----------
 
-// c: { id, view: true | false | 'either', fits?: [component names a view that answers it uses one of], noMarkdownTable?: true }
+// c: { id, view: true | false | 'either', fits?: [component names a view that answers it uses one of], several?: n (a form: n of them in all), noMarkdownTable?: true }
 // seen: { picked, reply } → { pass, checks: [{ id, ok: true | false | null (not asked), detail }] }
 function score(c, seen) {
   const { fences, text } = fencesOf(seen.reply);
@@ -117,6 +118,12 @@ function score(c, seen) {
     add('fit', used.some((t) => c.fits.includes(t)), used.length ? `drew ${used.join(', ')}; wanted one of ${c.fits.join(', ')}` : `drew nothing; wanted one of ${c.fits.join(', ')}`);
   } else add('fit', null, 'not asked');
 
+  // A form for several answers: the views drawn hold at least that many of the components that fit, not one question or a list.
+  if (c.view === true && c.several) {
+    const n = drawn.reduce((sum, f) => sum + (c.fits || []).reduce((m, t) => m + (f.counts?.[t] || 0), 0), 0);
+    add('several', n >= c.several, `${n} of ${(c.fits || []).join('/')} drawn; a form of at least ${c.several} wanted`);
+  } else add('several', null, 'not asked');
+
   if (fences.length && c.view !== false) add('prose', text.length > 0, text.length ? 'the answer is in words too' : 'a fence with no answer in words beside it');
   else add('prose', null, 'not asked');
 
@@ -128,7 +135,7 @@ function score(c, seen) {
 
 // ---------- the report ----------
 
-const COLUMNS = [['picked', 'Picked kit:ui'], ['drew', 'Drew as it should'], ['valid', 'Valid'], ['source', 'Source'], ['fit', 'Fits'], ['prose', 'Words too'], ['noTable', 'No Markdown table']];
+const COLUMNS = [['picked', 'Picked kit:ui'], ['drew', 'Drew as it should'], ['valid', 'Valid'], ['source', 'Source'], ['fit', 'Fits'], ['several', 'A form of several'], ['prose', 'Words too'], ['noTable', 'No Markdown table']];
 const mark = (ok) => (ok === null || ok === undefined ? '–' : ok ? '✓' : '✗');
 const label = (r) => `${r.id}${r.wave ? ` (wave ${r.wave})` : ''}`;
 

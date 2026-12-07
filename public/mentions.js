@@ -170,12 +170,13 @@ function findFiles(text) {
 // "@all" in the owner's message (#124, #2027): the places that make it a message for every member at once, [{ kind: 'all',
 // text, start, end }] in order, in a group's chat on a botdot that knows it (ctx.all), else []. It counts anywhere, in
 // any case, written as a mention is: not as a part of a word or an address ("@allison", "mail@all.example",
-// "@all-hands", "@all/x", "@all.example") and not inside code (a fenced block, or a span between backticks) or a file mention. The
+// "@all-hands", "@all/x", "@all.example") not inside code (a fenced block, or a span between backticks), not in a quoted line ("> …") and not inside a file mention. The
 // sentence's own punctuation after it ("@all,") is fine. The apps draw each as a mark; the server reads the first.
 const ALL_TOKEN = /(?<![\p{L}\p{N}_])@all(?![\p{L}\p{N}_-]|\/[\p{L}\p{N}_-]|\.[\p{L}\p{N}_])/giu;
 // The text with each piece of code made spaces of the same length, so that places in it stay the text's own.
 const blank = (code) => code.replace(/[^\n]/g, ' ');
-const withoutCodeKept = (text) => text.replace(/```\w*\r?\n[\s\S]*?```/g, blank).replace(/`(?:[^`\n]|\n(?!\s*\n))+`/g, blank);
+// A quoted line ("> …", what the Quote feature puts in) is somebody else's words, as code is, and is read after code.
+const withoutCodeKept = (text) => text.replace(/```\w*\r?\n[\s\S]*?```/g, blank).replace(/`(?:[^`\n]|\n(?!\s*\n))+`/g, blank).replace(/^[ \t]*>.*$/gm, blank);
 function findAll(text, ctx) {
   if (!ctx || !ctx.all) return [];
   const s = String(text || '');

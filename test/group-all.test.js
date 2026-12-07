@@ -57,7 +57,7 @@ test('"@all" is a mention anywhere in the message, in any case; at the start it 
   assert.equal(togetherText('Thanks @ALL'), 'Thanks @ALL');
   assert.equal(togetherText('Look at `@all`, then @all'), 'Look at `@all`, then @all');
   // A part of a word or an address, and code, are text.
-  for (const t of ['@allison look', 'mail @all.example', 'write to mail@all.example', 'Hi @allies', 'Type `@all` to ask', '```\n@all\n```', 'Hello', '', null]) assert.equal(togetherText(t), null, String(t));
+  for (const t of ['@allison look', 'mail @all.example', 'write to mail@all.example', 'Hi @allies', 'Type `@all` to ask', '```\n@all\n```', '> Please ask @all\nAgreed', 'Hello', '', null]) assert.equal(togetherText(t), null, String(t));
 });
 
 test('a turn of an all-at-once message is told the others answer at the same time, to answer once and hand nothing on', () => {

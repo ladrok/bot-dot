@@ -52,6 +52,7 @@ object Mentions {
     private val ALL_TOKEN = Regex("(?<![\\p{L}\\p{N}_])@all(?![\\p{L}\\p{N}_-]|/[\\p{L}\\p{N}_-]|\\.[\\p{L}\\p{N}_])", RegexOption.IGNORE_CASE)
     private val CODE_FENCE = Regex("```\\w*\\r?\\n[\\s\\S]*?```")
     private val CODE_SPAN = Regex("`(?:[^`\\n]|\\n(?!\\s*\\n))+`")
+    private val QUOTE_LINE = Regex("^[ \\t]*>.*$", RegexOption.MULTILINE) // a quoted line is somebody else's words, as code is
     /** The feature of a botdot that runs a skill sent as "/" and its name (#237). */
     const val SKILL_COMMANDS = "skill-commands"
     /** The text before the cursor while a command's name is typed, and a message that may run a skill (#237). */
@@ -237,14 +238,14 @@ object Mentions {
      * (on a botdot that knows [World.allAnywhere]; on one that only knows "@all", only the one at the very start of the
      * message counts, followed by a space, a line or its end, as before):
      * not as a part of a word or an address ("@allison", "mail@all.example", "@all-hands", "@all/x", "@all.example"),
-     * not inside code (a fenced block, or a span between backticks) and not inside a file mention. The sentence's own
+     * not inside code (a fenced block, or a span between backticks), not in a quoted line ("> …") and not inside a file mention. The sentence's own
      * punctuation after it ("@all,") is fine. The apps draw each as a mark; the server reads the first.
      */
     fun findAll(text: String, w: World): List<Found> {
         if (!w.all || '@' !in text) return emptyList()
         val files = findFiles(text)
         fun blank(m: MatchResult): CharSequence = m.value.map { if (it == '\n') '\n' else ' ' }.joinToString("") // places stay the text's own
-        val plain = text.replace(CODE_FENCE, ::blank).replace(CODE_SPAN, ::blank)
+        val plain = text.replace(CODE_FENCE, ::blank).replace(CODE_SPAN, ::blank).replace(QUOTE_LINE, ::blank)
         return ALL_TOKEN.findAll(plain).filter { m -> files.none { m.range.first >= it.start && m.range.first < it.end } }
             .filter { m -> w.allAnywhere || (text.substring(0, m.range.first).isBlank() && text.getOrNull(m.range.last + 1)?.isWhitespace() != false) }
             .map { Found(Kind.ALL, it.value, it.range.first, it.range.last + 1) }.toList()

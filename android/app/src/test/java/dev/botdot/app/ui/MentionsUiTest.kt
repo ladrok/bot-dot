@@ -32,7 +32,7 @@ class MentionsUiTest {
     }
 
     // "@all" wherever it stands in a group's chat is marked: a message for every member at once (#2027).
-    private val group = Mentions.World("group:g1", emptyList(), emptyList(), all = true)
+    private val group = Mentions.World("group:g1", emptyList(), emptyList(), all = true, allAnywhere = true)
 
     @Test fun allIsTintedInTheBubbleWhereverItStands() {
         val shown = withMentions("Hey @all, where does this stand?", group, Color.Blue)

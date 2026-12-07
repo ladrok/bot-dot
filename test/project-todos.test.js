@@ -339,3 +339,37 @@ test('a bot ticking a repeating item at the cap gets a clear answer, not an erro
     assert.equal((await todos()).length, CAP);
   } finally { srv.unhold(); }
 });
+
+// ---------- the Chief's plan beside the list (ADR 326) ----------
+
+test('a plan that waits for the owner is told to the team bots and listed by list_project_todos; Approve makes it to-dos', async (t) => {
+  await seed([]);
+  const r0 = await srv.asChief('/company/plan', { method: 'PUT', body: { items: [{ text: 'iOS: TestFlight as soon as Apple activates the account', team: 't1' }, { text: 'Pick a name' }] } });
+  assert.equal(r0.status, 200, JSON.stringify(r0.data));
+  const { rec, token } = await heldRun(srv, b, 'Remove ios todos');
+  assert.match(rec.system, /plan for this week waits for the owner's OK/);
+  assert.match(rec.system, /Plan item 1: iOS: TestFlight as soon as Apple activates the account \(team Growth\)/);
+  assert.match(rec.system, /never say it does not exist/);
+  for (const filter of ['open', 'all']) {
+    const text = (await self(srv, token, 'todos', { action: 'list', filter })).data.text;
+    assert.match(text, /plan items, not to-dos yet/, filter);
+    assert.match(text, /Plan item 1: iOS: TestFlight/, filter);
+    assert.match(text, /Plan item 2: Pick a name \(no team\)/, filter);
+  }
+  assert.doesNotMatch((await self(srv, token, 'todos', { action: 'list', filter: 'done' })).data.text, /Plan item/);
+  assert.doesNotMatch((await self(srv, token, 'todos', { action: 'list', filter: 'mine' })).data.text, /Plan item/);
+  const tools = rpcClient(t, 'self-mcp.js', rec.self.env);
+  assert.match(await tools.text('list_project_todos', {}), /Plan item 1: iOS: TestFlight/);
+  srv.unhold();
+
+  const ok = await srv.api('/company/plan/approve', { method: 'POST', body: {} });
+  assert.equal(ok.status, 200, JSON.stringify(ok.data));
+  const items = (await todos()).filter((x) => x.plan);
+  assert.deepEqual(items.map((x) => [x.text, x.bot, x.by]), [['iOS: TestFlight as soon as Apple activates the account', a.id, 'chief'], ['Pick a name', undefined, 'chief']]);
+  const second = await heldRun(srv, b, 'Remove ios todos');
+  assert.doesNotMatch(second.rec.system, /Plan item/);
+  const listed = (await self(srv, second.token, 'todos', { action: 'list', filter: 'open' })).data.text;
+  assert.match(listed, /\] iOS: TestFlight as soon as Apple activates the account \(for Todo Lead, due \d{4}-\d{2}-\d{2}\)/);
+  assert.doesNotMatch(listed, /Plan item/);
+  srv.unhold();
+});

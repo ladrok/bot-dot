@@ -68,7 +68,8 @@ test('a team whose lead was not started on the approved plan is still to start, 
   assert.deepEqual(s.planToStart(), [], "not last week's plan");
   clock.at = new Date(2026, 9, 27, 9);
   s.setPlan({ items: [{ text: 'New', team: 't1' }] });
-  assert.equal(s.read().plan.started, undefined, 'a new plan starts again');
+  s.approvePlan();
+  assert.equal(s.read().plan.started, undefined, 'a new plan with a new item for the team starts its lead again (ADR 326)');
 });
 
 test('only the lead keeps its rhythm and its report; the report comes due at the rhythm', () => {
@@ -170,4 +171,14 @@ test('approving the plan starts each lead on its team\'s items', async () => {
   const run = await runOf(a, "The owner approved this week's plan");
   assert.match(run.stdin, /1\. Ask 10 parents to pre-order 2\. Write the FAQ/);
   assert.deepEqual((await srv.api('/company')).data.company.plan.started, [team.id], 'the start is kept, so it is not tried again (#1082)');
+});
+
+test('a plan the Chief redrafts after Approve starts no lead for what it already has', async () => {
+  const team = (await srv.api('/company')).data.company.teams[0];
+  const count = async () => (await srv.api('/runs')).data.length;
+  await srv.asChief('/company/plan', { method: 'PUT', body: { items: [{ text: 'Write the FAQ', team: team.id }] } });
+  const before = await count();
+  assert.equal((await srv.api('/company/plan/approve', { method: 'POST', body: {} })).status, 200);
+  assert.equal(await count(), before, 'the lead was started on the FAQ already: dropping an item starts nobody');
+  assert.deepEqual((await srv.api('/company')).data.company.todos.filter((t) => t.plan).map((t) => t.text), ['Write the FAQ']);
 });

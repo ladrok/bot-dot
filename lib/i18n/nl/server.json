@@ -822,5 +822,12 @@
   "{app} couldn't add it.": "{app} kon het niet toevoegen.",
   "It may have been added already: look in {app} first. If it is not there, ask the Chief for it again.": "Het is misschien al toegevoegd: kijk eerst in {app}. Staat het er niet, vraag het de Chef dan opnieuw.",
   "botdot stopped while it was adding this, so it is not known whether it was added. Look in {app} before you add it again.": "botdot stopte tijdens het toevoegen, dus het is niet bekend of het is toegevoegd. Kijk in {app} voordat je het opnieuw toevoegt.",
-  "The group stopped and waits for you.": "De groep is gestopt en wacht op jou."
+  "The group stopped and waits for you.": "De groep is gestopt en wacht op jou.",
+  "Add your ElevenLabs key in Settings first.": "Sla eerst je ElevenLabs-sleutel op in de instellingen.",
+  "That doesn't look like an ElevenLabs key. Copy it from elevenlabs.io (Developers → API keys).": "Dat lijkt geen ElevenLabs-sleutel. Kopieer hem van elevenlabs.io (Developers → API keys).",
+  "ElevenLabs refused this key. Check that you copied all of it, and that it may use speech and voices.": "ElevenLabs heeft deze sleutel geweigerd. Controleer of je hem helemaal hebt gekopieerd en of hij spraak en stemmen mag gebruiken.",
+  "Couldn't reach ElevenLabs. Check the server's connection and try again.": "ElevenLabs is niet bereikbaar. Controleer de verbinding van de server en probeer het opnieuw.",
+  "ElevenLabs couldn't answer just now. Try again in a little while.": "ElevenLabs kon nu niet antwoorden. Probeer het over een poosje opnieuw.",
+  "ElevenLabs has no such voice.": "ElevenLabs heeft die stem niet.",
+  "Give a text of at most 600 characters to speak.": "Geef een tekst van hooguit 600 tekens om uit te spreken."
 }

@@ -862,5 +862,12 @@
   "{app} couldn't add it.": "{app} bunu ekleyemedi.",
   "It may have been added already: look in {app} first. If it is not there, ask the Chief for it again.": "Zaten eklenmiş olabilir: önce {app} uygulamasına bak. Orada yoksa Şef'ten tekrar iste.",
   "botdot stopped while it was adding this, so it is not known whether it was added. Look in {app} before you add it again.": "botdot bunu eklerken durdu, bu yüzden eklenip eklenmediği bilinmiyor. Tekrar eklemeden önce {app} uygulamasına bak.",
-  "The group stopped and waits for you.": "Grup durdu ve seni bekliyor."
+  "The group stopped and waits for you.": "Grup durdu ve seni bekliyor.",
+  "Add your ElevenLabs key in Settings first.": "Önce ElevenLabs anahtarını Ayarlar'da kaydet.",
+  "That doesn't look like an ElevenLabs key. Copy it from elevenlabs.io (Developers → API keys).": "Bu bir ElevenLabs anahtarına benzemiyor. elevenlabs.io'dan (Developers → API keys) kopyala.",
+  "ElevenLabs refused this key. Check that you copied all of it, and that it may use speech and voices.": "ElevenLabs bu anahtarı reddetti. Tamamını kopyaladığını ve konuşma ile sesleri kullanabildiğini kontrol et.",
+  "Couldn't reach ElevenLabs. Check the server's connection and try again.": "ElevenLabs'e ulaşılamadı. Sunucunun bağlantısını kontrol et ve tekrar dene.",
+  "ElevenLabs couldn't answer just now. Try again in a little while.": "ElevenLabs şu anda yanıt veremedi. Biraz sonra tekrar dene.",
+  "ElevenLabs has no such voice.": "ElevenLabs'te böyle bir ses yok.",
+  "Give a text of at most 600 characters to speak.": "Okunacak en fazla 600 karakterlik bir metin ver."
 }

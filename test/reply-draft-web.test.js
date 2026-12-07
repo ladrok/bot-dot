@@ -234,8 +234,8 @@ test('web: the bot chat draws the draft in the running run\'s row and nowhere el
   assert.equal(drafts().ctx.draftHTML('Text\nmore', true), '<div class="stack draft-stack"><div class="bubble from-bot draft"><div class="md"><p>Text<br>more</p></div></div></div>');
   assert.doesNotMatch(ended, /replyDrafts|draft/i, 'an ended run is drawn as it always was: the same HTML, footer, choices, files and chips');
   const follow = cut('function followBotRun(run', '// Follow a running run');
-  assert.match(follow, /watchRun\(run\.id, \(\) => \{ const at = streams\.indexOf\(es\); if \(at !== -1\) streams\.splice\(at, 1\); replyDrafts\.end\(run\.id\); refresh\(\); \}/, 'the end takes the draft away before the reply is drawn: a Stop leaves none');
-  assert.match(follow, /\(text\) => replyDrafts\.say\(run\.id, text, \(\) => \[\$\(`\[data-live="\$\{CSS\.escape\(run\.id\)\}"\]`, root\), thread\(\)\]\)/);
+  assert.match(follow, /watchRun\(run\.id, \(\) => \{ const at = streams\.indexOf\(es\); if \(at !== -1\) streams\.splice\(at, 1\); replyDrafts\.end\(run\.id\); refresh\(\); if \(typeof Voice === 'object'\) Voice\.ended\(run\); \}/, 'the end takes the draft away before the reply is drawn: a Stop leaves none; a voice conversation is told it ended');
+  assert.match(follow, /\(text\) => \{ replyDrafts\.say\(run\.id, text, \(\) => \[\$\(`\[data-live="\$\{CSS\.escape\(run\.id\)\}"\]`, root\), thread\(\)\]\); if \(typeof Voice === 'object'\) Voice\.draft\(run, text\); \}/); // and a voice conversation is given it to speak
 });
 
 // ---------- the Chief chat ----------

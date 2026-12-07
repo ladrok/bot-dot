@@ -831,5 +831,12 @@
   "{app} couldn't add it.": "{app} не смог это добавить.",
   "It may have been added already: look in {app} first. If it is not there, ask the Chief for it again.": "Возможно, уже добавлено: сначала загляните в {app}. Если там нет, попросите Шефа ещё раз.",
   "botdot stopped while it was adding this, so it is not known whether it was added. Look in {app} before you add it again.": "botdot остановился во время добавления, поэтому неизвестно, добавлено ли это. Загляните в {app}, прежде чем добавлять снова.",
-  "The group stopped and waits for you.": "Группа остановилась и ждёт вас."
+  "The group stopped and waits for you.": "Группа остановилась и ждёт вас.",
+  "Add your ElevenLabs key in Settings first.": "Сначала сохраните ключ ElevenLabs в настройках.",
+  "That doesn't look like an ElevenLabs key. Copy it from elevenlabs.io (Developers → API keys).": "Это не похоже на ключ ElevenLabs. Скопируйте его на elevenlabs.io (Developers → API keys).",
+  "ElevenLabs refused this key. Check that you copied all of it, and that it may use speech and voices.": "ElevenLabs отклонил этот ключ. Проверьте, что вы скопировали его целиком и что он позволяет использовать речь и голоса.",
+  "Couldn't reach ElevenLabs. Check the server's connection and try again.": "Не удалось связаться с ElevenLabs. Проверьте подключение сервера и попробуйте ещё раз.",
+  "ElevenLabs couldn't answer just now. Try again in a little while.": "ElevenLabs сейчас не смог ответить. Попробуйте ещё раз чуть позже.",
+  "ElevenLabs has no such voice.": "У ElevenLabs нет такого голоса.",
+  "Give a text of at most 600 characters to speak.": "Укажите текст для озвучивания не длиннее 600 символов."
 }

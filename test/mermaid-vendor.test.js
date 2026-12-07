@@ -54,7 +54,7 @@ test('the page gets Mermaid from its own address, with gzip or brotli, checked b
 test("the page still runs only its own scripts: no CDN, the same policy", async () => {
   const page = await raw('/');
   assert.match(page.headers['content-security-policy'], /(^|; )script-src 'self'(;|$)/);
-  assert.match(page.headers['content-security-policy'], /(^|; )connect-src 'self'(;|$)/);
+  assert.match(page.headers['content-security-policy'], /(^|; )connect-src 'self' wss:\/\/api\.elevenlabs\.io(;|$)/); // the one address a voice conversation needs (ADR 328)
 });
 
 test('the frame Mermaid draws in has a policy of its own: its own scripts and nothing from anywhere else', async () => {

@@ -813,5 +813,12 @@
   "{app} couldn't add it.": "{app} tidak bisa menambahkannya.",
   "It may have been added already: look in {app} first. If it is not there, ask the Chief for it again.": "Mungkin sudah ditambahkan: cek dulu di {app}. Kalau tidak ada, minta lagi ke Kepala Staf.",
   "botdot stopped while it was adding this, so it is not known whether it was added. Look in {app} before you add it again.": "botdot berhenti saat menambahkan ini, jadi tidak diketahui apakah sudah ditambahkan. Cek di {app} sebelum menambahkannya lagi.",
-  "The group stopped and waits for you.": "Grup berhenti dan menunggumu."
+  "The group stopped and waits for you.": "Grup berhenti dan menunggumu.",
+  "Add your ElevenLabs key in Settings first.": "Simpan dulu kunci ElevenLabs kamu di Pengaturan.",
+  "That doesn't look like an ElevenLabs key. Copy it from elevenlabs.io (Developers → API keys).": "Itu tidak terlihat seperti kunci ElevenLabs. Salin dari elevenlabs.io (Developers → API keys).",
+  "ElevenLabs refused this key. Check that you copied all of it, and that it may use speech and voices.": "ElevenLabs menolak kunci ini. Pastikan kamu menyalinnya utuh dan kunci itu boleh memakai suara dan daftar suara.",
+  "Couldn't reach ElevenLabs. Check the server's connection and try again.": "ElevenLabs tidak terjangkau. Periksa koneksi server dan coba lagi.",
+  "ElevenLabs couldn't answer just now. Try again in a little while.": "ElevenLabs tidak bisa menjawab saat ini. Coba lagi sebentar lagi.",
+  "ElevenLabs has no such voice.": "ElevenLabs tidak punya suara itu.",
+  "Give a text of at most 600 characters to speak.": "Beri teks maksimal 600 karakter untuk diucapkan."
 }

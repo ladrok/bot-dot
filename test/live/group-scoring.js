@@ -17,7 +17,7 @@ const ctxOf = (members) => ({ chat: null, bots: members, library: [], all: true 
 // the one word is a pass, ADR 019), so the group shows it and counts it towards the limit.
 // "PASS, nothing to add", "Pass: not mine": the word first and then a sign, so that "Pass the branch name to the coder" is a reply.
 const PASS_FIRST = /^[\s*_`"'.!]*pass\b\s*[,:;.!\-–—]/i;
-const NOTHING = /\b(nothing|no)\s+(more\s+|further\s+|else\s+|new\s+)?(to add|to say|from me)\b|\bi('ll| will)? pass\b/i;
+const NOTHING = /\b(nothing|no)\s+(more\s+|further\s+|else\s+|new\s+)?(to add|to say|from me)\b|\bi('ll| will)? pass\s*(?:[.!,;:]|$)/i; // "I'll pass.", not "I'll pass it to @Reviewer"
 const passLike = (text) => {
   const t = String(text || '').trim();
   if (!t || isPass(t)) return false;

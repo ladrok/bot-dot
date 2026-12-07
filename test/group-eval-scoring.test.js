@@ -23,7 +23,7 @@ test('the cases are the exchanges of the live walk, each in a group of three', (
 test('a pass is the one word: another way of saying it is a reply', () => {
   for (const t of ['PASS, nothing to add', 'Pass - this is not mine.', 'I have nothing to add.', 'Nothing further from me.', "I'll pass."]) assert.equal(passLike(t), true, t);
   // The one word is a pass, and a real answer is a reply, also one that says there is nothing left to do.
-  for (const t of ['PASS', '**PASS**', '', 'Tests are passing, and no further issues.', 'Pass the branch name to the Coder first.', 'Dark mode: add a switch to the settings page and store the choice.', 'The review found nothing wrong with the switch, and the contrast of the labels is fine in both themes, so it can ship once the tests pass.']) assert.equal(passLike(t), false, t);
+  for (const t of ['PASS', '**PASS**', '', 'Tests are passing, and no further issues.', 'Pass the branch name to the Coder first.', "I'll pass it to @Reviewer once the switch is built.", 'I will pass this on to Reviewer.', 'Dark mode: add a switch to the settings page and store the choice.', 'The review found nothing wrong with the switch, and the contrast of the labels is fine in both themes, so it can ship once the tests pass.']) assert.equal(passLike(t), false, t);
 });
 
 test('a reply repeats an earlier one when it holds its words, and not when it adds', () => {

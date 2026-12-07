@@ -227,7 +227,7 @@ data class StandupLead(val team: String = "", val bot: String = "", val done: St
 
 /** The week's plan the Chief drafts (#673): each item with the objective it moves, approved or waiting for the owner. */
 @Serializable
-data class WeekPlan(val items: List<PlanItem> = emptyList(), val approved: Boolean = false, val week: String? = null)
+data class WeekPlan(val items: List<PlanItem> = emptyList(), val approved: Boolean = false, val week: String? = null, val converted: Boolean = false)
 
 /** An item of the week's plan: the objective it moves, and the team that does it (#696). */
 @Serializable

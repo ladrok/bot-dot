@@ -613,8 +613,8 @@ object ProjectStandup {
 object ProjectPlan {
     class Row(val text: String, val team: CompanyTeam?, val color: String?)
 
-    /** The plan to show: one with items that waits for the owner's Approve; null for none. An approved plan's items are to-dos in the list (ADR 326). */
-    fun of(c: Company): WeekPlan? = c.plan?.takeIf { it.items.isNotEmpty() && !it.approved }
+    /** The plan to show: one with items that waits for the owner's Approve; null for none. An approved plan the server made to-dos of (`converted`) is gone: its items are in the list (ADR 326); an older server makes none, so its approved plan still shows. */
+    fun of(c: Company): WeekPlan? = c.plan?.takeIf { it.items.isNotEmpty() && !(it.approved && it.converted) }
 
     fun rows(c: Company): List<Row> = of(c)?.items.orEmpty().map { x ->
         Row(x.text, c.teams.firstOrNull { it.id == x.team }, c.objectives.firstOrNull { it.id == x.objective }?.color)

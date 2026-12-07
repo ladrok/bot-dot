@@ -17,7 +17,7 @@ The project's To-do panel shows the Chief's weekly plan ("This week": up to ten 
 - **A plan that waits is told to the bots.** A team bot's turn names the plan's items, numbered, as the Chief's proposal for the week that waits for the owner's OK, and says that only the Chief or the owner (Change on the card) changes it, so a bot asked to remove or change one says that and never claims it does not exist. `list_project_todos` (`open` and `all`) lists the same items after the to-dos, marked as plan items. Their text and the teams' names go through the same quote as every other line (AGENTS.md rule 6).
 - **A plan approved before this is converted once, when it is of this week.** At botdot's next look and at the owner's next read of the project, an approved plan of this week that has no `converted` is made to-dos by the same step as Approve; an older week's is left as it was. The step writes nothing when there is nothing to make, and a full list never fails a read.
 - **The cap holds.** The list keeps 200 items (ADR 115). Approve makes way by the oldest done items, as an added item does, and never by an open one; when that is not enough Approve is refused whole (`409`, `full`), the plan still waits and nothing changes.
-- **The apps draw the card only while the plan waits.** The web page and the Android app (`ProjectPlan.of`, shared with iOS) show "This week" only for an unapproved plan.
+- **The apps draw the card only while the plan waits.** The web page and the Android app (`ProjectPlan.of`, shared with iOS) show "This week" for a plan that waits, and for an approved one the server has not made to-dos of (`converted` absent: an older server, or a plan of an earlier week), so a plan never shows nowhere.
 
 ## Alternatives
 

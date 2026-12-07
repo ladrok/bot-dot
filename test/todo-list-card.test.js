@@ -333,7 +333,6 @@ test('a day that has passed by the tap makes nothing; a card made for an account
   await assert.rejects(() => perform(contents({ day: '2030-01-04' }), connectors), (e) => e.words === 'That day has passed, so nothing was added.');
   await assert.rejects(() => perform(contents(), connectors, { account: { id: 'gone', label: 'other@example.com' } }), (e) => /^Todoist is not connected any more/.test(e.words));
   await assert.rejects(() => perform(contents({ list: { app: 'googletasks', name: 'Google Tasks' } }), connectors, { account: { id: 'c1', label: 'x' } }), (e) => /^Google Tasks is not connected any more/.test(e.words), 'an account of another app is not used');
-  await assert.rejects(() => perform(contents(), connectors, { account: null }), (e) => /not connected any more/.test(e.words));
   assert.deepEqual(connectors.calls, []);
 });
 

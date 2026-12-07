@@ -707,5 +707,6 @@
   "I'm {name}, your Chief of Staff. A few quick questions so I can start in the right place; skip any of them.": "Я {name}, ваш Начальник штаба. Несколько коротких вопросов, чтобы понять, с чего начать; любой можно пропустить.",
   "What do you do?": "Чем вы занимаетесь?",
   "Skip": "Пропустить",
-  "The Chief is still getting to know you, so this waits for your OK. A yes does exactly this.": "Шеф ещё знакомится с вами, поэтому это ждёт вашего согласия. «Да» сделает ровно это."
+  "The Chief is still getting to know you, so this waits for your OK. A yes does exactly this.": "Шеф ещё знакомится с вами, поэтому это ждёт вашего согласия. «Да» сделает ровно это.",
+  "Answer from {who}": "Ответ от {who}"
 }

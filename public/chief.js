@@ -440,6 +440,7 @@ function renderChief() {
       </div>
       <nav class="chief-recent" id="chief-recent" aria-label="${tr('Previous chats')}" hidden></nav>
       <div class="chat-thread" id="chat-thread"></div>
+      <div class="chief-watches" id="chief-watch-chips"></div>
       ${composerHTML(messageChief())}
       <div class="job-chips" id="chief-job-chips"></div>`;
     wireComposer($('form.composer', root), (text, attachments, key) => sendToChiefAbout(text, attachments, key, globalThis.BoardEdit?.cardFor('chief', state.chatId)), () => 'chief', CHIEF_BOT.id);
@@ -451,6 +452,7 @@ function renderChief() {
     // Messenger feel: open the latest conversation unless a new one was asked for.
     if (!state.chatId && !state.chatNew && state.chats.length) state.chatId = state.chats[0].id;
     showChat(state.chatId);
+    drawChiefWatches();
   }
   if (state.chatId) updateChatNeeds($('#chat-thread'), 'chief');
   // Mentions in your messages follow renamed bots, jobs and skills (the bot thread does the same).
@@ -458,6 +460,25 @@ function renderChief() {
   if (state.chatId && drawn && drawn !== mentionSig()) showChat(state.chatId);
   renderChatList();
   renderRecentChats();
+}
+
+// What the Chief waits for (ADR 248), and the answer botdot watches for to a mail the owner sent with a tap (ADR 311): one chip each at the end of its chat, with what, until when,
+// and a button that stops it. From the feed's watches (the Chief's have no bot), or read from the server.
+async function drawChiefWatches() {
+  const box = $('#chief-watch-chips');
+  if (!box || !state.features.includes('watches')) return;
+  let list;
+  try { list = await api('/chief/watches'); } catch { return; } // no chips is all a failed read costs
+  list = Array.isArray(list) ? list : [];
+  const drawn = JSON.stringify(list.map((w) => [w.id, w.name, w.until, w.state, w.error || '']));
+  if (box.dataset.drawn === drawn) return;
+  box.dataset.drawn = drawn;
+  box.innerHTML = list.map((w) => `<div class="watch-row">${watchChipHTML(w, 'chief')}</div>`).join('');
+  $$('[data-stop-watch]', box).forEach((el) => (el.onclick = async () => {
+    el.disabled = true;
+    try { await api(`/chief/watches/${encodeURIComponent(el.dataset.stopWatch)}`, { method: 'DELETE' }); } catch (e) { toast(e.message, true); el.disabled = false; return; }
+    drawChiefWatches();
+  }));
 }
 
 // A new chat (#727): the Chief's own jobs (#408) under its message box, each a chip; a tap runs one now. From the feed's

@@ -303,8 +303,12 @@ function loadWatches(botId) {
     if (before !== JSON.stringify(state.watches[botId])) redrawBotChat(botId);
   }).catch(() => {});
 }
+// One watch as a chip: its name, until when, and a button that stops it. owner: a bot's id, or 'chief' (the chips under the Chief's chat, chief.js).
+function watchChipHTML(w, owner) {
+  return `<span class="chip watch-chip" title="${esc(w.error || w.state || '')}">${ICON.watch}<span class="watch-name">${esc(w.name)}</span><span class="watch-until">${esc(tr('until {time}', { time: shortTime(w.until) }))}</span><button type="button" class="watch-stop" data-stop-watch="${esc(w.id)}" data-bot="${esc(owner)}" aria-label="${esc(tr('Stop watching {name}', { name: w.name }))}">${ICON.x}</button></span>`;
+}
 function watchesHTML(botId, list) {
-  return (list || []).map((w) => `<div class="bubble-row from-bot watch-row"><span class="chip watch-chip" title="${esc(w.error || w.state || '')}">${ICON.watch}<span class="watch-name">${esc(w.name)}</span><span class="watch-until">${esc(tr('until {time}', { time: shortTime(w.until) }))}</span><button type="button" class="watch-stop" data-stop-watch="${esc(w.id)}" data-bot="${esc(botId)}" aria-label="${esc(tr('Stop watching {name}', { name: w.name }))}">${ICON.x}</button></span></div>`).join('');
+  return (list || []).map((w) => `<div class="bubble-row from-bot watch-row">${watchChipHTML(w, botId)}</div>`).join('');
 }
 async function stopWatch(botId, id, btn) {
   btn.disabled = true;

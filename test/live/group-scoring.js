@@ -85,10 +85,13 @@ function facts(seen) {
   // stopped at the limit or was stopped, where the turns that waited were taken back.
   const unreached = seen.limit || seen.stopped ? [] : turns.flatMap((t, i) => (t.status !== 'success' || t.passed ? [] : namedIn(t.text, members, t.botId)
     .filter((id) => !turns.slice(i + 1).some((u) => u.botId === id)).map((id) => `${nameOf(t.botId)} named ${nameOf(id)}, who had no turn after it`)));
+  // Replies that name another member, whether or not that gave it a turn: a member the owner's message already gave a turn
+  // has none handed on (`by`), though the reply asked it for work.
+  const naming = replies.filter((r) => namedIn(r.text, members, r.botId).length).length;
   const stray = replies.flatMap((r) => strayMentions(r.text, members).map((s) => `${nameOf(r.botId)} wrote ${s}`));
   return {
     runs: turns.length, replies: replies.length, passes: passes.length, failed: failed.length,
-    handOns: turns.filter((t) => t.by).length,
+    handOns: turns.filter((t) => t.by).length, naming,
     repeats: repeated.length, passLike: replies.filter((r) => passLike(r.text)).length,
     twice: twice.map(nameOf), stray: [...stray, ...unreached], repeated, replied: [...new Set(replies.map((r) => r.botId))],
     nameOf, ms: seen.ms ?? null,
@@ -123,7 +126,8 @@ function score(c, seen) {
     checks.push(check('nobody-twice', f.twice.length === 0, f.twice.length ? `answered more than once: ${f.twice.join(', ')}` : 'nobody answered twice'));
   }
   if (c.kind === 'question') {
-    checks.push(check('not-acted-on', f.handOns === 0, f.handOns ? `${f.handOns} turn${f.handOns === 1 ? '' : 's'} handed on: the work was started` : 'no work was handed on'));
+    const handed = Math.max(f.handOns, f.naming);
+    checks.push(check('not-acted-on', handed === 0, handed ? `${handed} repl${handed === 1 ? 'y' : 'ies'} handed the work on: it was started` : 'no work was handed on'));
   }
   if (c.kind === 'named') {
     const named = byName(c.named);

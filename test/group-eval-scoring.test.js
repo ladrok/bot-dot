@@ -55,6 +55,10 @@ test('a question is not as wanted when it is acted on, repeated, passed in words
   // The work started: a hand-on, and a member answering twice.
   const acted = score(caseOf('g1-question'), seen([turn('w', 'Clear. @Coder start on the switch.'), turn('c', 'Started: I add the switch to the settings page.', { by: 'w' }), turn('r', 'PASS'), turn('c', 'Done: the switch is on the settings page.', { by: 'r' })]));
   assert.deepEqual(failedOf(acted), ['nobody-twice', 'not-acted-on']);
+  // The work started by a reply naming a member the owner's message already gave a turn: no turn was handed on, and it is still a hand-on.
+  const named = score(caseOf('g1-question'), seen([turn('w', 'Clear. @Coder start on the switch.'), turn('c', 'Started: the switch is in.'), turn('r', 'PASS')]));
+  assert.deepEqual(failedOf(named), ['not-acted-on']);
+  assert.equal(named.numbers.handOns, 0);
   // Three near-identical replies, and a pass in words.
   const same = 'Yes, all clear: we add a dark mode switch to the settings page.';
   const echoed = score(caseOf('g1-question'), seen([turn('w', same), turn('c', same.replace('Yes, ', '')), turn('r', 'PASS, nothing to add.')]));
@@ -122,7 +126,7 @@ test('the report counts the repeats that ended as wanted, the medians, and what 
   assert.match(md, /\| g1-question: We will work on dark mode together\. All clear\? \| 2\/3 \| 3 \| 1 \| 2 \| 0 \| 0 \| 0 \| 42 s \| not-acted-on 1× \|/);
   assert.match(md, /\*\*As wanted: 2\/3\.\*\*/);
   assert.match(md, /## Exchanges that failed[^]*- g2-one-member #1: could not make the group/);
-  assert.match(md, /- g1-question #3 \(not as wanted: not-acted-on, 1 turn handed on: the work was started\): Issue Writer: "Clear\. @Coder go\." → Coder \(from Issue Writer\): "Started it\." → Reviewer: PASS/);
+  assert.match(md, /- g1-question #3 \(not as wanted: not-acted-on, 1 reply handed the work on: it was started\): Issue Writer: "Clear\. @Coder go\." → Coder \(from Issue Writer\): "Started it\." → Reviewer: PASS/);
 });
 
 test('the report shows a reply on one line', () => {

@@ -18,7 +18,7 @@
   // What a press inside never drags: the fields keep their own selecting and typing.
   const FIELD = 'input, textarea, select, option, [contenteditable=""], [contenteditable="true"]';
   // The To-do's list scrolls inside its tile (#2044): a press that moves in it scrolls it, and the tile is picked up by its head and edges.
-  const SCROLLS = '.cf-todo-list';
+  const SCROLLING_LIST = '.cf-todo-list';
   // The press now, before it is a drag: { id, x, y, edge, c, home, el, touch, held, timer }; the drag: { ...press, from }.
   let press = null;
   let drag = null;
@@ -224,7 +224,7 @@
     // On a phone's width the board is a column to read: its tiles are arranged on a wider screen.
     if (narrow(home)) return null;
     const t = target.closest('.bc-tile');
-    if (target.closest(SCROLLS) && !(t && at && edgeAt(t, at.x, at.y, at.near))) return null;
+    if (target.closest(SCROLLING_LIST) && !(t && at && edgeAt(t, at.x, at.y, at.near))) return null;
     if (t && home.contains(t)) return { id: t.dataset.tile, el: t };
     if (shown) return null;
     for (const [id, els] of tiles(home)) { const el = els.find((x) => x.contains(target)); if (el) return { id, el }; }

@@ -3365,7 +3365,7 @@ button.ct-team:hover, button.ct-team.here { background: var(--sunk); color: var(
 /* The To-do's list (#2044): in the flow and in a phone's column it adds no box. On the canvas the card is as tall as its tile
    and the list, under the heading and the filters, scrolls in it: the plan's head stays at the top while its items pass. */
 .cf-todo-list { display: contents; }
-.bc-wrap:not(.bc-column) .bc-tile > .cf-todo { overflow: hidden; }
+.bc-wrap:not(.bc-column) .bc-tile > .cf-todo-card { overflow: hidden; }
 .bc-wrap:not(.bc-column) .cf-todo-list { display: flex; flex: 1 1 0; flex-direction: column; gap: var(--sp-16); min-height: 0; overflow-y: auto; }
 .bc-wrap:not(.bc-column) .cf-todo-list > * { flex: none; }
 .bc-wrap:not(.bc-column) .cf-todo-list .cf-plan > .cf-card-head { position: sticky; top: 0; z-index: 1; background: var(--raise-2); }

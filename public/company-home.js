@@ -650,7 +650,7 @@
     // What the fields hold, and which has the focus: the floor drawn again keeps them.
     const kept = ['#cf-add input', '#cf-edit input', '[data-cf-edit-due]', '#cf-change input', '#cf-decide input', '#cf-source-app', '#cf-source-what', ...(window.ProjectCards?.FIELDS || [])].map((sel) => { const el = $(sel, root); return el && { sel, value: el.value, focus: document.activeElement === el }; }).filter(Boolean);
     const focus = kept.some((k) => k.focus) ? null : focusKey(root);
-    const listAt = $('[data-cf-todo-list]', root)?.scrollTop || 0; // the To-do list scrolls in its card on the canvas (#2044): drawn again, it stays where it was
+    const listTop = $('[data-cf-todo-list]', root)?.scrollTop || 0; // the To-do list scrolls in its card on the canvas (#2044): drawn again, it stays where it was
     root.innerHTML = `<div class="cf-home">
       <header class="cf-top"${one ? ' data-cf-ov-feed' : ''}><h1>${Company.pickHTML(c.name || c.start)}</h1>${Company.gearHTML()}${Company.tidyHTML()}${Company.chiefHTML()}${days ? `<span class="cf-day">${tr('Day {n} of 90', { n: c.day })}</span>` : ''}${Company.railOn() ? Company.toolsHTML() : ''}</header>
       ${one ? teamChipsHTML(c) + needsTileHTML(c) : needsHTML(c, projectNeeds(c))}
@@ -659,7 +659,7 @@
       ${(days || c.ongoing) && c.checkin ? checkinHTML(c.checkin) : ''}
       ${one ? '' : teamsHTML(c)}
       ${Company.onBoard(c, 'goals') ? goalsHTML(c) : ''}
-      <div class="cf-main${panel ? '' : ' solo'}">${floorHTML(c, f)}${panel ? `<aside class="cf-panel${team ? '' : ' cf-todo'}">${team ? teamHTML(c, team) : todoPanelHTML(c)}</aside>` : ''}</div>
+      <div class="cf-main${panel ? '' : ' solo'}">${floorHTML(c, f)}${panel ? `<aside class="cf-panel${team ? '' : ' cf-todo-card'}">${team ? teamHTML(c, team) : todoPanelHTML(c)}</aside>` : ''}</div>
       ${one && Company.onBoard(c, 'replies') ? ProjectOverview.tile(c, 'replies') : ''}
     </div>${Company.railOn() ? fieldHTML(c) : ''}`;
     if (one) {
@@ -672,8 +672,8 @@
     }
     window.BoardView?.apply(root, c); // the tiles where the owner put them (#783, board-canvas-view.js)
     globalThis.BoardEdit?.apply(root, c); // the pencil on each tile (ADR 276, board-edit.js)
-    const list = listAt && $('[data-cf-todo-list]', root);
-    if (list) list.scrollTop = listAt;
+    const list = listTop && $('[data-cf-todo-list]', root);
+    if (list) list.scrollTop = listTop;
     for (const k of kept) { const el = $(k.sel, root); if (el) { el.value = k.value; if (k.focus) el.focus(); } }
     wire(root, c);
     refocus(root, focus);
@@ -726,7 +726,7 @@
     $$('[data-cf-undo-done]', root).forEach((b) => (b.onclick = () => untick(b.dataset.cfUndoDone)));
     $$('[data-cf-undo-del]', root).forEach((b) => (b.onclick = () => undoDelete(b.dataset.cfUndoDel)));
     wireEdit(root, c);
-    $$('[data-cf-filter]', root).forEach((b) => (b.onclick = () => { filter = b.dataset.cfFilter; Company.redraw(); }));
+    $$('[data-cf-filter]', root).forEach((b) => (b.onclick = () => { filter = b.dataset.cfFilter; const list = $('[data-cf-todo-list]', root); if (list) list.scrollTop = 0; Company.redraw(); }) /* another list: from its top */);
     // Every When control, opening it too, acts on a pick that took over what the typed words said (CompanyFloor.whenChange): the words that were
     // read leave the text and become the pick, whenever they were typed, so a menu left open while typing never acts on a rhythm it lacks.
     const takeWords = (change) => {

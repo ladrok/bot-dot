@@ -21,11 +21,12 @@ test('web: the To-do panel keeps its heading and filters above one list that hol
   assert.ok(at('data-cf-todo-list') > at('class="kit-seg cf-filters"'), 'the filters come before the list, so they stay put');
   assert.ok(at('data-cf-todo-head') < at('data-cf-todo-list'), 'and so does the heading');
   for (const inside of ['planHTML(c)', 'class="cf-rows"', 'class="cf-add-wrap"', 'decisionsHTML(c)']) assert.ok(at(inside) > at('data-cf-todo-list'), `${inside} is in the list`);
-  assert.match(home, /<aside class="cf-panel\$\{team \? '' : ' cf-todo'\}">/, 'only the To-do panel is the scrolling card, not a team\'s panel');
+  assert.match(home, /<aside class="cf-panel\$\{team \? '' : ' cf-todo-card'\}">/, 'only the To-do panel is the scrolling card, not a team\'s panel');
 });
 
 test('web: on the canvas the To-do card is as tall as its tile and only the list scrolls', () => {
-  const card = rule('.bc-wrap:not(.bc-column) .bc-tile > .cf-todo');
+  assert.equal(css.match(/\.cf-todo-card\b/g).length, 1, 'a class of its own: .cf-todo is the rows\' and sets a pointer and the size of an input');
+  const card = rule('.bc-wrap:not(.bc-column) .bc-tile > .cf-todo-card');
   assert.match(card, /overflow: hidden/, 'the card holds its rows: they do not run out over the tile');
   const list = rule('.bc-wrap:not(.bc-column) .cf-todo-list');
   assert.match(list, /flex: 1 1 0/, 'the list takes what the head and the filters leave');
@@ -93,7 +94,7 @@ function board() {
   });
   vm.runInContext(view, ctx);
   const homeEl = new El('div', 'cf-home');
-  const aside = new El('aside', 'cf-panel cf-todo');
+  const aside = new El('aside', 'cf-panel cf-todo-card');
   const head = new El('div', 'cf-panel-head', { cfTodoHead: '' });
   const filters = new El('div', 'kit-seg cf-filters');
   const list = new El('div', 'cf-todo-list', { cfTodoList: '' });

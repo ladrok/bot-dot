@@ -154,11 +154,12 @@ object Mentions {
      * [account]: the names of the Claude account's skills, for "/" only. [labels]: a bot's words in the suggestions by its
      * id, in place of its name (a shared room's "name · account", ADR 060). [pages] and [tiles]: every page of the account
      * and the Board's tiles (#473), on a botdot with [PAGE_MENTIONS]. [projects]: the account's projects (#700), on a
-     * botdot with [PROJECT_MENTIONS].
+     * botdot with [PROJECT_MENTIONS]. [allAnywhere]: the server also reads "@all" further in the message (#2027, feature
+     * `group-all-anywhere`); without it only the "@all" at the very start counts.
      */
     class World(val chat: String, val bots: List<Bot>, val library: List<String>, val all: Boolean = false, val about: Map<String, String> = emptyMap(),
                 val runsSkills: Boolean = true, val account: List<String> = emptyList(), val labels: Map<String, String> = emptyMap(),
-                val pages: List<PageRef> = emptyList(), tiles: List<TileRef> = emptyList(), projects: List<ProjectRef> = emptyList()) {
+                val pages: List<PageRef> = emptyList(), tiles: List<TileRef> = emptyList(), projects: List<ProjectRef> = emptyList(), val allAnywhere: Boolean = false) {
         /** The pages by their flat name, the chat's own bot's first. */
         val pagesInScope: List<PageRef> = pages.filter { it.title.isNotBlank() && shortName(it.title).isNotEmpty() }.let { ok -> ok.filter { it.bot == chat } + ok.filter { it.bot != chat } }
         val tiles: List<TileRef> = tiles.filter { shortName(it.title).isNotEmpty() && it.kind != "page" && it.kind != "group" }
@@ -232,7 +233,9 @@ object Mentions {
 
     /**
      * The "@all" of [text] that make it a message for every member at once (#124, #2027), in order, when [World.all]
-     * (a group's chat on a botdot that knows it), else none. It counts anywhere, in any case, written as a mention is:
+     * (a group's chat on a botdot that knows it), else none. It counts anywhere, in any case, written as a mention is
+     * (on a botdot that knows [World.allAnywhere]; on one that only knows "@all", only the one at the very start of the
+     * message counts, followed by a space, a line or its end, as before):
      * not as a part of a word or an address ("@allison", "mail@all.example", "@all-hands", "@all/x", "@all.example"),
      * not inside code (a fenced block, or a span between backticks) and not inside a file mention. The sentence's own
      * punctuation after it ("@all,") is fine. The apps draw each as a mark; the server reads the first.
@@ -243,6 +246,7 @@ object Mentions {
         fun blank(m: MatchResult): CharSequence = m.value.map { if (it == '\n') '\n' else ' ' }.joinToString("") // places stay the text's own
         val plain = text.replace(CODE_FENCE, ::blank).replace(CODE_SPAN, ::blank)
         return ALL_TOKEN.findAll(plain).filter { m -> files.none { m.range.first >= it.start && m.range.first < it.end } }
+            .filter { m -> w.allAnywhere || (text.substring(0, m.range.first).isBlank() && text.getOrNull(m.range.last + 1)?.isWhitespace() != false) }
             .map { Found(Kind.ALL, it.value, it.range.first, it.range.last + 1) }.toList()
     }
 

@@ -93,6 +93,7 @@ import dev.botdot.app.data.AskedBot
 import dev.botdot.app.data.announces
 import dev.botdot.app.data.groupKey
 import dev.botdot.app.data.hasGroupAll
+import dev.botdot.app.data.hasGroupAllAnywhere
 import dev.botdot.app.data.isTrue
 import dev.botdot.app.data.str
 import dev.botdot.app.data.tr
@@ -481,9 +482,10 @@ fun GroupChatScreen(app: BotDotApp, groupId: String, onSettings: () -> Unit, onN
     // Typing "@" in a group suggests its members, and "@all" first at the start of a message (#124); a member named in
     // the owner's message is drawn as a mention.
     val all = hasGroupAll(features)
+    val allAnywhere = hasGroupAllAnywhere(features)
     val (mentionPages, mentionTiles) = rememberMentionables(app) // a page or a tile, named for every turn (#473)
     val mentionProjects = rememberProjectMentions(app) // a project, named for every turn (#700)
-    val mentions = remember(members, chatKey, all, mentionPages, mentionTiles, mentionProjects) { Mentions.World(chatKey, members, emptyList(), all, pages = mentionPages, tiles = mentionTiles, projects = mentionProjects) }
+    val mentions = remember(members, chatKey, all, allAnywhere, mentionPages, mentionTiles, mentionProjects) { Mentions.World(chatKey, members, emptyList(), all, pages = mentionPages, tiles = mentionTiles, projects = mentionProjects, allAnywhere = allAnywhere) }
     // Text selected in a message is quoted into this chat's message box (QuoteUi.kt).
     // Where this chat opens on the web page, for the link under a diagram (Markdown.kt).
     val api by app.api.collectAsState()

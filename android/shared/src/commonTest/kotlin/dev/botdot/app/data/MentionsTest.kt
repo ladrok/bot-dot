@@ -21,7 +21,7 @@ class MentionsTest {
     data class Tile(val id: String, val title: String, val kind: String = "")
 
     @Serializable
-    data class World(val bots: List<Bot>, val library: List<Library>, val all: Boolean = false, val account: List<Library> = emptyList(),
+    data class World(val bots: List<Bot>, val library: List<Library>, val all: Boolean = false, val allAnywhere: Boolean = false, val account: List<Library> = emptyList(),
                      val pages: List<Page> = emptyList(), val tiles: List<Tile> = emptyList(), val projects: List<ProjectRef> = emptyList())
 
     @Serializable
@@ -101,7 +101,7 @@ class MentionsTest {
 
     private fun world(name: String, chat: String) = worldOf(table.worlds.getValue(name), chat)
     private fun worldOf(w: World, chat: String) = w.let {
-        Mentions.World(chat, it.bots, it.library.map { k -> k.name }, all = it.all,
+        Mentions.World(chat, it.bots, it.library.map { k -> k.name }, all = it.all, allAnywhere = it.allAnywhere,
             about = it.account.associate { k -> k.name to k.description } + it.library.associate { k -> k.name to k.description }, account = it.account.map { k -> k.name },
             pages = it.pages.map { p -> Mentions.PageRef(p.bot, p.slug, p.title) }, tiles = it.tiles.map { t -> Mentions.TileRef(t.id, t.title, t.kind) },
             projects = it.projects.map { p -> Mentions.ProjectRef(p.id, p.name) })

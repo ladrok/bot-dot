@@ -28,6 +28,11 @@ fun hasGroups(features: Collection<String>?): Boolean = features != null && GROU
 const val GROUP_ALL = "group-all"
 fun hasGroupAll(features: Collection<String>?): Boolean = features != null && GROUP_ALL in features
 
+/** "@all" anywhere in the owner's message, not only at its start (#2027): the server announces it, and an app marks
+ *  one further in only on a server that does. */
+const val GROUP_ALL_ANYWHERE = "group-all-anywhere"
+fun hasGroupAllAnywhere(features: Collection<String>?): Boolean = features != null && GROUP_ALL_ANYWHERE in features
+
 /** The pinned bots and groups share one order (#276, ADR 058): a server that announces it counts a bot's `pinned` and
  *  a group's in one sequence, so a group can stand before a bot. Without it, the pinned groups after the pinned bots. */
 const val PINS_SHARED = "pins-shared"

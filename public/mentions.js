@@ -182,6 +182,8 @@ function findAll(text, ctx) {
   if (!s.includes('@')) return [];
   const files = findFiles(s); // a file's path is no message to anyone
   return [...withoutCodeKept(s).matchAll(ALL_TOKEN)].filter((m) => !files.some((f) => m.index >= f.start && m.index < f.end))
+    // On a botdot that only knows "@all" (no `group-all-anywhere`, ctx.allAnywhere) only the one at the very start counts, then a space, a line or the end.
+    .filter((m) => ctx.allAnywhere || (!s.slice(0, m.index).trim() && /^(?:\s|$)/.test(s.slice(m.index + m[0].length))))
     .map((m) => ({ kind: 'all', text: m[0], start: m.index, end: m.index + m[0].length }));
 }
 

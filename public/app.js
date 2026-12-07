@@ -231,7 +231,7 @@ const botLabel = (b) => (b ? `${botMark(b)}${esc(b.name)}` : '');
 // "@all" is offered first at the start of a message on a botdot that knows it (feature `group-all`, #124).
 // Every page and the Board's tiles can be named too, in the owner's own chats, on a botdot that hands them to the run
 // (feature `page-mentions`, #473); never in a shared room, whose people are of other accounts.
-const mentionCtx = (chat) => (String(chat).startsWith('group:') ? { chat, bots: groupMembers(groupById(String(chat).slice(6))), library: [], all: state.features.includes('group-all'), ...mentionables() }
+const mentionCtx = (chat) => (String(chat).startsWith('group:') ? { chat, bots: groupMembers(groupById(String(chat).slice(6))), library: [], all: state.features.includes('group-all'), allAnywhere: state.features.includes('group-all-anywhere'), ...mentionables() }
   : String(chat).startsWith('room:') ? { chat, bots: roomMentionBots(String(chat).slice(5)), library: [] } // a shared room's bots (rooms.js)
   : { chat, bots: [CHIEF_BOT, ...state.bots], library: state.skillLib || [], account: state.skillAccount || [], ...mentionables() });
 // The account's projects too, on a botdot that hands them over (feature `project-mentions`, #700).

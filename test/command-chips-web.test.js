@@ -16,7 +16,7 @@ function page(features = ['skill-commands']) {
     botLabel: (b) => `[${b.name}]`,
   });
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'mentions.js'), 'utf8'), ctx);
-  vm.runInContext(`const mentionCtx = (chat) => (String(chat).startsWith('group:') ? { chat, ...${JSON.stringify(table.worlds.group)} } : { chat, ...${JSON.stringify(table.worlds.team)} });
+  vm.runInContext(`const mentionCtx = (chat) => (String(chat).startsWith('group:') ? { chat, ...${JSON.stringify(table.worlds.group)}, allAnywhere: state.features.includes('group-all-anywhere') } : { chat, ...${JSON.stringify(table.worlds.team)} });
     ${cut('function escMentions(text, chat, pmText = false)', '// What mentions match against')}
     this.escMentions = escMentions; this.boxMarks = boxMarks;`, ctx);
   return ctx;
@@ -42,7 +42,7 @@ test('web: anything else stays plain text', () => {
 // "@all" wherever it stands in a group's chat is a message for every member at once (#2027): marked in the message
 // box and tinted in your bubble; the rule itself is the table's (togethers).
 test('web: "@all" is tinted in your bubble wherever it stands in a group, and nowhere else', () => {
-  const draw = page(['group-all']).escMentions;
+  const draw = page(['group-all', 'group-all-anywhere']).escMentions;
   assert.equal(draw('Hey @all, where does this stand?', 'group:g1'), 'Hey <span class="mention tint">@all</span>, where does this stand?');
   assert.equal(draw('@all hi', 'group:g1'), '<span class="mention tint">@all</span> hi');
   assert.equal(draw('@Ana and @all', 'group:g1'), '<span class="mention" title="@Ana">[Ana]</span> and <span class="mention tint">@all</span>');
@@ -54,8 +54,18 @@ test('web: "@all" is tinted in your bubble wherever it stands in a group, and no
   assert.equal(draw('@all, report', 'group:g1', true), '@all, report');
 });
 
+test('web: on a botdot with group-all but not group-all-anywhere only the "@all" at the very start is marked, in the bubble and in the box', () => {
+  const p = page(['group-all']);
+  assert.equal(p.escMentions('@all hi', 'group:g1'), '<span class="mention tint">@all</span> hi');
+  assert.equal(p.escMentions('Hey @all, where does this stand?', 'group:g1'), 'Hey @all, where does this stand?');
+  assert.equal(p.escMentions('@all, hi', 'group:g1'), '@all, hi');
+  const marks = (text) => JSON.parse(JSON.stringify(p.boxMarks(text, 'group:g1'))).map(({ text: t, start, end }) => [t, start, end]);
+  assert.deepEqual(marks('@all and @all'), [['@all', 0, 4]]);
+  assert.deepEqual(marks('Hey @all'), []);
+});
+
 test('web: the message box marks "@all" behind its text, wherever it stands in a group', () => {
-  const { boxMarks } = page(['group-all']);
+  const { boxMarks } = page(['group-all', 'group-all-anywhere']);
   const marks = (text, chat = 'group:g1') => JSON.parse(JSON.stringify(boxMarks(text, chat))).map(({ text: t, start, end }) => [t, start, end]);
   assert.deepEqual(marks('Hey @all, and @ALL'), [['@all', 4, 8], ['@ALL', 14, 18]]);
   assert.deepEqual(marks('@all, now'), [['@all', 0, 4]]);

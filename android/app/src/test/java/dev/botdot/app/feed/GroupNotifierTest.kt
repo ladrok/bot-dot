@@ -63,10 +63,27 @@ class GroupNotifierTest {
         assertEquals("Asks to run commands" to "Allow", askWords(ask).let { it.text to it.yes })
     }
 
+    @Test fun aGroupThatStoppedAtTheLimitRingsOnceUnlessItIsOnScreen() {
+        val limit = """"limit":{"at":"2026-12-07T10:00:00Z","replies":12,"waits":["reviewer"],"messages":["m1"]}"""
+        fun stop(more: String) = event("group_limit", """{"chat":"group:g1","groupId":"g1","groupName":"Dev",$limit$more}""")
+        assertTrue(groupStops(stop(""","notify":true"""), "group:g1", null))
+        assertTrue("another chat is on screen", groupStops(stop(""","notify":true"""), "group:g1", "bot:coder"))
+        assertFalse("the owner is looking at the group", groupStops(stop(""","notify":true"""), "group:g1", "group:g1"))
+        assertFalse("an app showed the group as it stopped, or who waits changed", groupStops(stop(""","notify":false"""), "group:g1", null))
+        assertFalse("a server that says nothing of it", groupStops(stop(""), "group:g1", null))
+        assertFalse("notify must be true", groupStops(stop(""","notify":"true""""), "group:g1", null))
+        assertFalse("no other event", groupStops(ended(""","notify":true"""), "group:g1", null))
+        // "Go on" ends it, and its notification goes; a stop does not take its own away.
+        assertEquals("group:g1", groupSettled(event("group_limit", """{"chat":"group:g1","groupId":"g1","limit":null,"notify":false}""")))
+        assertNull(groupSettled(stop(""","notify":true""")))
+        assertNull("an event without the field says nothing", groupSettled(event("group_limit", """{"groupId":"g1"}""")))
+    }
+
     @Test fun theNotifierFollowsTheGroupsEventsAndAReplyFromItIsAMessageToTheGroup() {
         val src = generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, "src/main/java/dev/botdot/app") }.first { it.exists() }
         val notifier = File(src, "feed/Notifier.kt").readText()
         assertTrue(notifier.contains("\"group_run_finished\" -> {") && notifier.contains("if (!groupNotifies(ev, chat, standing().watching)) return"))
+        assertTrue("a stop rings through the same rule", notifier.contains("\"group_limit\" -> {") && notifier.contains("if (!groupStops(ev, chat, standing().watching)) return"))
         assertTrue(notifier.contains("\"group_unread\", \"group_asks\" -> groupSettled(ev)?.let { c -> cancelWhere { it == c } }"))
         for (need in listOf("login:", "job:", "tile:", "memory:", "ask:")) assertTrue(need, Regex("Need\\(\"$need[^\\n]*open = place\\.open\\)").containsMatchIn(notifier))
         // Reply goes through the shared layer (PushNotices, the iPhone's too): a group's chat is a message to the group.

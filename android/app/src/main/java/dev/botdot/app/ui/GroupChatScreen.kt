@@ -56,6 +56,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.Role
+import dev.botdot.app.data.RunSteps
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -591,7 +593,10 @@ fun GroupChatScreen(app: BotDotApp, groupId: String, onSettings: () -> Unit, onN
                                 // The answer buttons of the group's open question stand under the reply that asked: an
                                 // answer is a message to the group, and the member that asked has the first turn.
                                 ViewReplyScope(x.id) {
-                                    GroupReply(x.run, bot, features, asks = vm.asks?.runId == x.run.id, putaway = if (hasChoicesDismiss(features)) Putaway(x.run.id, x.run.choicesDismissed) { app.api.value?.dismissChoices(x.run.id, it) ?: throw ApiException(NOT_CONNECTED) } else null) { text, key -> sendFrom(text, key) }
+                                    // Its name opens its bot's chat while the bot is there (#2024), where the app can open one.
+                                    val openChat = LocalOpenChat.current
+                                    val onBot = replyNameOpens(bots, x.run.botId)?.let { id -> openChat?.let { open -> { open(id) } } }
+                                    GroupReply(x.run, bot, features, onBot, asks = vm.asks?.runId == x.run.id, putaway = if (hasChoicesDismiss(features)) Putaway(x.run.id, x.run.choicesDismissed) { app.api.value?.dismissChoices(x.run.id, it) ?: throw ApiException(NOT_CONNECTED) } else null) { text, key -> sendFrom(text, key) }
                                 }
                                 if (x.run.status == "success") NamedCards(app, chatKey, namedHere[x.run.id])
                             }
@@ -699,10 +704,13 @@ private fun NextHeads(heads: List<Bot>) {
  * the name and the colour are then the run's. [asks]: it is the group's open question, and has its answer buttons.
  */
 @Composable
-private fun GroupReply(r: Run, bot: Bot?, features: Collection<String>?, asks: Boolean, putaway: Putaway?, onAnswer: suspend (String, String) -> Boolean) {
+private fun GroupReply(r: Run, bot: Bot?, features: Collection<String>?, onBot: (() -> Unit)?, asks: Boolean, putaway: Putaway?, onAnswer: suspend (String, String) -> Boolean) {
     val p = LocalPaper.current
     val color = bot?.color ?: r.botColor ?: GONE_COLOR
-    val footer = shortTime(r.endedAt ?: r.startedAt)
+    // Its turn's steps, as a run in a bot's own chat has them (StepLine): a failed and a stopped turn too. Folded, it says how long the turn took.
+    val steps = RunSteps.shows(r)
+    var stepsOpen by remember(r.id) { mutableStateOf(false) }
+    val footer = groupReplyFooter(r, steps)
     val whole = announces(features, MEMORY_CHIPS)
     val text = replyText(r, asks) // a closed card's questions stand at the end of the reply
     val learned: List<Pair<CharSequence, (() -> Unit)?>> = r.learned.orEmpty().map { it.line(features) to null }
@@ -710,7 +718,9 @@ private fun GroupReply(r: Run, bot: Bot?, features: Collection<String>?, asks: B
         Box(Modifier.padding(top = Space.s16)) { BotFigure(color, if (r.status == "error") "failed" else "idle", 28, bot?.outfit) }
         Spacer(Modifier.size(6.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.s4)) {
-            Text(bot?.name ?: r.botName.ifBlank { tr("A bot") }, color = parseColor(color, p.muted), fontSize = Type.s12, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = Space.s8))
+            val nameAt = if (onBot == null) Modifier else Modifier.clip(Radius.small).clickable(role = Role.Button, onClick = onBot)
+            Text(bot?.name ?: r.botName.ifBlank { tr("A bot") }, color = parseColor(color, p.muted), fontSize = Type.s12, fontWeight = FontWeight.SemiBold, modifier = nameAt.padding(horizontal = Space.s8, vertical = Space.s4))
+            if (steps) StepLine(r, null, r.steps?.count ?: 0, held = false, color = color, open = stepsOpen, onOpen = { stepsOpen = it })
             r.asked.orEmpty().filter { it.text.isNotBlank() }.forEach { AskedFold(it) }
             when (r.status) {
                 "success" -> TheirBubble(footer, copyText = text, chips = learned, wholeChips = whole) {

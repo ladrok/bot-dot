@@ -21,9 +21,13 @@ import java.time.Instant
 @Serializable
 data class WidgetHead(val bot: String? = null, val color: String? = null, val outfit: JsonElement? = null, val name: String? = null)
 
-/** The first line of the Chief's latest unasked message, the chat it is in ("chief:<chatId>") and when it was written (epoch ms). */
+/**
+ * The first line of the Chief's latest unasked message, the chat it is in ("chief:<chatId>") and when it was written
+ * (epoch ms, the server's time: [at], 0 when it is not known). [heard] is the phone's own time when the feed brought it
+ * (0 for a line read from the chats): the two clocks are never compared with each other.
+ */
 @Serializable
-data class WidgetLine(val text: String, val chat: String, val at: Long = 0)
+data class WidgetLine(val text: String, val chat: String, val at: Long = 0, val heard: Long = 0)
 
 /**
  * All the widget shows (ADR 301), kept on the phone so that it can be drawn without the app running: the [heads] of the
@@ -91,6 +95,9 @@ object WidgetModel {
 
     /**
      * The line a feed event brings: the Chief's own unasked message, announced as `chief_reply` with `unasked: true`.
+     * Its server time is the event's `at`, which every event has: when the server announced it, on the same clock as a
+     * message's `at` in the chats. If an event has none, the time is 0 (unknown), never the phone's clock; [now] is the
+     * phone's time, kept only as when the line was heard.
      * Not one the owner asked for, a reply that failed or was stopped, a bot's message in the chat, a side answer, or one
      * the feed replays (what the Chief wrote while the phone was away is read again, [latest]).
      */
@@ -101,7 +108,7 @@ object WidgetModel {
         if (!isTrue(d["unasked"]) || value("status") != "success" || d["from"] is JsonObject || isTrue(d["btw"])) return null
         val chat = value("chatId").ifBlank { return null }
         val text = firstLine(value("text")) ?: return null
-        return WidgetLine(text, "chief:$chat", timeOf(value("at")) ?: now)
+        return WidgetLine(text, "chief:$chat", timeOf(value("at")) ?: 0, heard = now)
     }
 
     /**
@@ -122,17 +129,22 @@ object WidgetModel {
     }.maxByOrNull { it.at }
 
     /**
-     * The line to keep after a read: the newer of what is held and what the read found, so a read that began before a
-     * message came never takes it back. A held line whose chat is not among [chats] (deleted) goes; [chats] null: the
-     * chats were not read, and the line stays as it was.
+     * The line to keep after a read that began at [readBegan] (the phone's time): so a read that began before a message
+     * came never takes it back. Both lines with the server's time: the newer. A held line without it (from a server that
+     * sends none with the feed's event) is kept only if the feed brought it after the read began; one heard earlier may
+     * have been in what the read found, so what was found stands. The phone's clock is never set against the server's.
+     * A held line whose chat is not among [chats] (deleted) goes; [chats] null: the chats were not read, and the line
+     * stays as it was.
      */
-    fun settle(held: WidgetLine?, found: WidgetLine?, chats: Collection<String>?): WidgetLine? {
-        val alive = held?.takeIf { chats == null || it.chat.removePrefix("chief:") in chats }
-        return if (alive != null && (found == null || alive.at > found.at)) alive else found
+    fun settle(held: WidgetLine?, found: WidgetLine?, chats: Collection<String>?, readBegan: Long): WidgetLine? {
+        val alive = held?.takeIf { chats == null || it.chat.removePrefix("chief:") in chats } ?: return found
+        if (found == null) return alive
+        val keep = if (alive.at > 0 && found.at > 0) alive.at > found.at else alive.heard > readBegan
+        return if (keep) alive else found
     }
 
-    /** A line from the feed: it replaces the held one unless it is older. */
-    fun withLine(s: WidgetState, line: WidgetLine): WidgetState = if (s.line != null && line.at < s.line.at) s else s.copy(line = line)
+    /** A line from the feed: it replaces the held one unless the server's time says it is older (without it, it is the newest the feed brought). */
+    fun withLine(s: WidgetState, line: WidgetLine): WidgetState = if (s.line != null && line.at > 0 && s.line.at > 0 && line.at < s.line.at) s else s.copy(line = line)
 
     /**
      * Everything that waits for the owner, only when it was all read: a list of cards that failed to load is not a list

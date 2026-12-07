@@ -79,13 +79,14 @@ class WidgetSync(private val app: BotDotApp, private val keep: WidgetKeep) {
     suspend fun refreshLine() {
         if (!placed()) return
         val api = app.api.value ?: return
+        val began = System.currentTimeMillis() // the phone's time: only set against when the feed's lines were heard
         val chats = try { api.chief().chats } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
         val found = chats?.let { all ->
             WidgetModel.latest(all.sortedByDescending { it.updatedAt }.take(3).mapNotNull { c ->
                 try { api.chiefChat(c.id, limit = 30) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
             })
         }
-        commit(api.baseUrl) { it.copy(line = WidgetModel.settle(it.line, found, chats?.map { c -> c.id })) }
+        commit(api.baseUrl) { it.copy(line = WidgetModel.settle(it.line, found, chats?.map { c -> c.id }, began)) }
     }
 
     /** From the widget's own schedule, with nobody looking: reads what waits and the line again. */

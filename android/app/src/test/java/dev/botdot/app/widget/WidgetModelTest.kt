@@ -107,8 +107,13 @@ class WidgetModelTest {
     private fun event(json: String, id: String? = "boot.9") = FeedEvent(id, "chief_reply", Json.parseToJsonElement(json).jsonObject)
 
     @Test fun anUnaskedChiefReplyIsTheNewLine() {
-        val line = WidgetModel.lineOf(event("""{"chatId":"c1","status":"success","text":"Your brief\nmore","unasked":true,"at":"2026-12-07T08:00:00Z"}"""), replay = false, now = 1L)
-        assertEquals(WidgetLine("Your brief", "chief:c1", java.time.Instant.parse("2026-12-07T08:00:00Z").toEpochMilli()), line)
+        val line = WidgetModel.lineOf(event("""{"chatId":"c1","status":"success","text":"Your brief\nmore","unasked":true,"at":"2026-12-07T08:00:00Z"}"""), replay = false, now = 5L)
+        assertEquals(WidgetLine("Your brief", "chief:c1", java.time.Instant.parse("2026-12-07T08:00:00Z").toEpochMilli(), heard = 5L), line)
+    }
+
+    @Test fun aReplyFromAServerThatSendsNoTimeHasNoServerTimeAndNoGuessOfOne() {
+        val line = WidgetModel.lineOf(event("""{"chatId":"c1","status":"success","text":"Your brief","unasked":true}"""), replay = false, now = 5L)
+        assertEquals(WidgetLine("Your brief", "chief:c1", at = 0L, heard = 5L), line)
     }
 
     @Test fun nothingElseIsTheLine() {
@@ -178,21 +183,46 @@ class WidgetModelTest {
     private val old = WidgetLine("Old", "chief:c1", 100)
     private val fresh = WidgetLine("Fresh", "chief:c1", 200)
 
-    @Test fun aLineThatArrivedNewerIsNotReplacedByAReadThatStartedBeforeIt() {
-        assertEquals(fresh, WidgetModel.settle(held = fresh, found = old, chats = setOf("c1")))
-        assertEquals(fresh, WidgetModel.settle(held = old, found = fresh, chats = setOf("c1")))
+    @Test fun aLineWithTheServersTimeIsOrderedByItAgainstWhatAReadFound() {
+        assertEquals(fresh, WidgetModel.settle(held = fresh, found = old, chats = setOf("c1"), readBegan = 0))
+        assertEquals(fresh, WidgetModel.settle(held = old, found = fresh, chats = setOf("c1"), readBegan = 0))
+    }
+
+    @Test fun aPhoneThatRunsAheadDoesNotMakeAnOlderLineWin() {
+        // The held line came live and carries the server's time: what the read found is newer, whatever the phone's clock says.
+        val held = WidgetLine("Old", "chief:c1", at = 100, heard = 9_000_000)
+        assertEquals(fresh, WidgetModel.settle(held = held, found = fresh, chats = setOf("c1"), readBegan = 1_000))
+    }
+
+    @Test fun aLineWithoutTheServersTimeThatArrivedAfterTheReadBeganIsKept() {
+        val held = WidgetLine("Live", "chief:c1", at = 0, heard = 2_000)
+        assertEquals(held, WidgetModel.settle(held = held, found = fresh, chats = setOf("c1"), readBegan = 1_000))
+    }
+
+    @Test fun aLineWithoutTheServersTimeThatArrivedBeforeTheReadBeganIsTakenBackByWhatItFound() {
+        val held = WidgetLine("Live", "chief:c1", at = 0, heard = 500)
+        assertEquals(fresh, WidgetModel.settle(held = held, found = fresh, chats = setOf("c1"), readBegan = 1_000))
+    }
+
+    @Test fun aLineFromTheFeedReplacesOneWithoutTheServersTimeAndNotANewerOne() {
+        val s = WidgetState("https://bot.example", line = fresh)
+        val live = WidgetLine("Live", "chief:c1", at = 0, heard = 2_000)
+        assertEquals(live, WidgetModel.withLine(s, live).line)
+        assertEquals(fresh, WidgetModel.withLine(s, old).line)
+        assertEquals(old.copy(at = 300), WidgetModel.withLine(s, old.copy(at = 300)).line)
+        assertEquals(live, WidgetModel.withLine(s.copy(line = old.copy(at = 0, heard = 1_000)), live).line)
     }
 
     @Test fun aLineWhoseChatIsGoneGoes() {
-        assertNull(WidgetModel.settle(held = fresh, found = null, chats = setOf("c2")))
+        assertNull(WidgetModel.settle(held = fresh, found = null, chats = setOf("c2"), readBegan = 0))
     }
 
     @Test fun aReadThatFailedKeepsTheLineAsItWas() {
-        assertEquals(fresh, WidgetModel.settle(held = fresh, found = null, chats = null))
+        assertEquals(fresh, WidgetModel.settle(held = fresh, found = null, chats = null, readBegan = 0))
     }
 
     @Test fun aChatThatIsStillThereKeepsItsLine() {
-        assertEquals(fresh, WidgetModel.settle(held = fresh, found = null, chats = setOf("c1")))
+        assertEquals(fresh, WidgetModel.settle(held = fresh, found = null, chats = setOf("c1"), readBegan = 0))
     }
 
     @Test fun whatWaitsIsKnownOnlyOnceEverythingWasRead() {

@@ -693,5 +693,6 @@
   "Alerts when it changes from {value}": "{value}から変わったら通知",
   "I'm {name}, your Chief of Staff. A few quick questions so I can start in the right place; skip any of them.": "{name}です。あなたのチーフ・オブ・スタッフです。どこから始めるか決めるために、簡単な質問をいくつかします。答えたくないものはスキップしてください。",
   "What do you do?": "お仕事は何をしていますか？",
-  "Skip": "スキップ"
+  "Skip": "スキップ",
+  "The Chief is still getting to know you, so this waits for your OK. A yes does exactly this.": "チーフはまだあなたのことを知っている途中なので、これはあなたの承認を待っています。許可すると、まさにこの操作だけを行います。"
 }

@@ -739,5 +739,6 @@
   "Alerts when it changes from {value}": "{value} değerinden değiştiğinde bildirir",
   "I'm {name}, your Chief of Staff. A few quick questions so I can start in the right place; skip any of them.": "Ben {name}, senin Kurmay Başkanın. Nereden başlayacağımı bilmem için birkaç kısa soru; istediğini atla.",
   "What do you do?": "Ne iş yapıyorsun?",
-  "Skip": "Atla"
+  "Skip": "Atla",
+  "The Chief is still getting to know you, so this waits for your OK. A yes does exactly this.": "Şef seni hâlâ tanıyor, bu yüzden bu iş senin onayını bekliyor. Evet dersen tam olarak bu yapılır."
 }

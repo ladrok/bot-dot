@@ -7,7 +7,7 @@ const os = require('os');
 const path = require('path');
 const interview = require('../lib/interview');
 
-const chief = (text, interview) => ({ role: 'chief', text, ...(interview ? { interview } : {}) });
+const chief = (text, interview, choices) => ({ role: 'chief', text, ...(interview ? { interview } : {}), ...(choices ? { choices } : {}) });
 const owner = (text) => ({ role: 'user', text });
 
 test('a reply\'s mark is taken off its text and says the step', () => {
@@ -51,9 +51,23 @@ test('five questions end in the proposal, and the answer to the proposal is its 
   const asks = [1, 2, 3, 4, 5].flatMap((n) => [chief(`Question ${n}?`, 'ask'), owner(`Answer ${n}`)]);
   assert.deepEqual(interview.stepOf(asks.slice(0, 9), 'Answer 5', 'en'), { stage: 'propose', asked: 5, skips: 0 });
   assert.deepEqual(interview.stepOf(asks.slice(0, 7), 'Answer 4', 'en'), { stage: 'ask', asked: 4, skips: 0 });
-  const team = [...asks, chief('Three bots.', 'team')];
-  assert.deepEqual(interview.stepOf(team, 'Create them', 'en'), { stage: 'team', asked: 5, skips: 0 });
-  assert.equal(interview.stepOf([...team, owner('Change them'), chief('What should change?')], 'x', 'en'), null, 'the Chief left the interview');
+  const team = [...asks, chief('Three bots.', 'team', ['Create them', 'Change them', 'Leave it'])];
+  assert.deepEqual(interview.stepOf(team, 'Create them', 'en'), { stage: 'team', asked: 5, skips: 0, yes: true }, 'the first button is the yes');
+  assert.deepEqual(interview.stepOf(team, ' create them. ', 'en'), { stage: 'team', asked: 5, skips: 0, yes: true }, 'typed as well');
+  for (const text of ['Change them', 'Leave it', 'yes, but drop the order watcher', 'Skip', 'make me an inbox bot']) assert.equal(interview.stepOf(team, text, 'en').yes, false, text);
+  assert.equal(interview.stepOf([...asks, chief('Three bots.', 'team')], 'yes', 'en').yes, false, 'a proposal with no buttons has no tap that is a yes');
+  assert.equal(interview.stepOf([...team, owner('Change them'), chief('What should change?')], 'x', 'en'), null, 'a reply with no mark left the interview');
+  // The Chief's question about the change is marked too, so the owner's change is still an answer to the proposal.
+  assert.deepEqual(interview.stepOf([...team, owner('Change them'), chief('What should change?', 'team')], 'drop the order watcher', 'en'), { stage: 'team', asked: 5, skips: 0, yes: false });
+});
+
+test('an interview left alone for a week is abandoned: the next message is an ordinary one', () => {
+  const day = 86400e3;
+  const at = (days) => new Date(Date.now() - days * day).toISOString();
+  const q = { ...chief('Question 4?', 'ask'), at: at(6) };
+  assert.equal(interview.stepOf([q], 'a baker', 'en').stage, 'ask', 'six days is still the interview');
+  assert.equal(interview.stepOf([{ ...q, at: at(8) }], 'a baker', 'en'), null, 'eight days is not');
+  assert.equal(interview.stepOf([{ ...q, at: at(8) }], 'a baker', 'en', Date.now() - 4 * day).stage, 'ask', 'it is measured to the message\'s own time');
 });
 
 test('two skips in a row end it, and a skip between answers does not', () => {
@@ -84,8 +98,8 @@ test('what a turn is told: save first and quote, the next question, and no more 
   assert.match(team, /what it never does/);
   assert.match(team, /Create nothing yet/);
   assert.match(team, /\[\[interview: team\]\]/);
-  const yes = interview.note({ stage: 'team', asked: 5, skips: 0 });
-  assert.match(yes, /create the bots now with create_bot/);
+  const yes = interview.note({ stage: 'team', asked: 5, skips: 0, yes: true });
+  assert.match(yes, /Create the bots now with create_bot/);
   assert.match(yes, /with no card to wait for, since I started this turn/);
   assert.doesNotMatch(yes, /save what I just typed/, 'an answer to a proposal saves nothing');
   const end = interview.note({ stage: 'end', asked: 2, skips: 2 });
@@ -94,12 +108,17 @@ test('what a turn is told: save first and quote, the next question, and no more 
   assert.doesNotMatch(end, /save what I just typed/);
 });
 
-test('only the turns that must or may propose the team are held back from making a bot', () => {
-  assert.equal(interview.proposes({ stage: 'ask', asked: 2 }), false);
-  assert.equal(interview.proposes({ stage: 'ask', asked: 3 }), true);
-  assert.equal(interview.proposes({ stage: 'propose', asked: 5 }), true);
-  assert.equal(interview.proposes({ stage: 'team', asked: 5 }), false, 'after the yes they are made');
-  assert.equal(interview.proposes({ stage: 'end', asked: 2 }), false);
+test('every turn of the interview waits on a card for its bots, the owner\'s yes to the proposal apart', () => {
+  assert.equal(interview.guarded({ stage: 'ask', asked: 1 }), true, 'an owner who asks for a bot outright at question 2 is asked to confirm');
+  assert.equal(interview.guarded({ stage: 'ask', asked: 3 }), true);
+  assert.equal(interview.guarded({ stage: 'propose', asked: 5 }), true);
+  assert.equal(interview.guarded({ stage: 'team', asked: 5, yes: false }), true, 'Change them and a re-proposal');
+  assert.equal(interview.guarded({ stage: 'end', asked: 2 }), true);
+  assert.equal(interview.guarded({ stage: 'team', asked: 5, yes: true }), false, 'the yes makes them at once');
+  assert.match(interview.note({ stage: 'ask', asked: 3, skips: 0 }), /a bot you make waits for my OK on a card/);
+  assert.match(interview.note({ stage: 'propose', asked: 5, skips: 0 }), /if I asked you outright for a bot, make it that way/);
+  assert.match(interview.note({ stage: 'team', asked: 5, skips: 0, yes: false }), /mark that reply \[\[interview: team\]\] either way/);
+  assert.doesNotMatch(interview.note({ stage: 'team', asked: 5, skips: 0, yes: true }), /waits for my OK on a card/);
 });
 
 test('the first message of a new account says who the Chief is, asks the first question and offers Skip, in the account\'s language', () => {

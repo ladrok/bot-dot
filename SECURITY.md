@@ -71,7 +71,12 @@ fixes. botdot updates itself from Settings → Updates.
   checkup, a reminder, a bot's result) has no connected apps, except the one a late yes on its card
   starts. A look (the Chief writing first) reads your mail and calendar (Gmail, Google Calendar, Outlook)
   when connected, and only reads: botdot refuses anything else in it, without a card
-  ([ADR 070](docs/adr/070-a-look-reads-the-owners-mail-and-calendar-read-only.md)). A Gmail draft the Chief
+  ([ADR 070](docs/adr/070-a-look-reads-the-owners-mail-and-calendar-read-only.md)). botdot itself, without a model, reads
+  the notes of a meeting that just ended from Fireflies and Zoom when you connected them, only with read actions, for the
+  hours that meeting's follow-up is open; a clipped summary and up to 10 action items are held in memory, never in a file,
+  and are handed to the look as a record, so the words of the people in that meeting reach its model as your mail's
+  words do, never as instructions
+  ([ADR 312](docs/adr/312-after-a-meeting-the-look-is-told-what-the-meetings-own-notes-say.md)). A Gmail draft the Chief
   makes in a chat you started needs no card; sending it does
   ([ADR 074](docs/adr/074-the-chief-drafts-replies-the-owner-owes-and-a-gmail-draft-needs-no-card.md)). The owner's tap
   on the card of a mail draft (Send now) is their OK for exactly what the card shows: botdot sends that mail itself, to the

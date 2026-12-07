@@ -32,5 +32,5 @@ A new account opens on an empty Chief chat: a figure and a title. The owner has 
 
 - A new account's first chat is not empty. The owner who would rather not answers Skip twice, or writes something else, which ends it.
 - **Not checked here:** how the message looks on the web page and Android on a real new account (they draw it as any unasked message with one answer button), and what a real Claude does with the instructions: the steps are told to it and the server keeps the rules it can (Skip, the count of skips, the refusal before the yes, whose word a note is), but the quality of the questions is the model's.
-- The first message's text is kept in `looks.json`'s record of unasked messages with the owner's answer, as every unasked message's is (ADR 175); forgetting leaves it out as it does for any other.
+- The interview's first message and the owner's answer to it are kept out of `looks.json`'s record of unasked messages (ADR 175): the message has no look, and `adoptUnasked` leaves interview messages out, so no answer about the owner lives outside the chat, where forgetting the chat takes it away.
 - An account restored from a backup of a version before this one is `met`.

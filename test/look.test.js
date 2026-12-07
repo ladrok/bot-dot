@@ -15,12 +15,12 @@ const at = (iso) => new Date(iso);
 // The looks of a botdot server started at `started`, with a clock the test sets.
 function make({ started = '2026-10-05T06:00:00Z', dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-look-')), answer = 'Your backup check never finished. Want me to run it again?' } = {}) {
   const w = {
-    dir, clock: at(started), busy: false, answer, item: null, woken: [], wrote: 0, reasons: [], posted: [], asked: [], projects: [{ id: 'p1', name: 'Qwotz', color: '#16a34a' }], ids: [], offered: [], inputs: [], kinds: [], apps: [], runs: 0, log: [],
+    dir, clock: at(started), busy: false, answer, item: null, woken: [], wrote: 0, reasons: [], posted: [], asked: [], projects: [{ id: 'p1', name: 'Qwotz', color: '#16a34a' }], ids: [], offered: [], inputs: [], kinds: [], longs: [], apps: [], runs: 0, log: [],
     settings: { unaskedPerDay: 3, quietHours: { start: 22, end: 7, timeZone: 'UTC' } },
   };
   w.looks = look.create({
     dataDir: dir, settings: { get: () => w.settings }, busy: () => w.busy, now: () => w.clock, log: (l) => w.log.push(l),
-    input: ({ raised, kind, reason }) => { w.inputs.push(raised); w.kinds.push(kind); w.reasons.push(reason?.key || null); return { system: 's', prompt: 'p' }; },
+    input: ({ raised, kind, reason, long = false }) => { w.inputs.push(raised); w.kinds.push(kind); w.reasons.push(reason?.key || null); w.longs.push(long); return { system: 's', prompt: 'p' }; },
     reads: () => w.apps, projectNamed: (n) => w.projects.find((p) => p.id === n || p.name.toLowerCase() === String(n).toLowerCase()) || null,
     noticed: async (ask) => { w.asked.push(ask); return w.item && !w.woken.includes(w.item.key) ? w.item : null; }, woke: (k) => w.woken.push(k), ownerWroteAt: () => w.wrote,
     run: async () => { w.runs++; if (w.answer instanceof Error) throw w.answer; return typeof w.answer === 'function' ? w.answer() : w.answer; },
@@ -583,4 +583,62 @@ test('every kind of look is told to start a line about one project with its name
   const now = at('2026-10-22T08:00:00Z');
   assert.match(look.prompt({ now, timeZone: 'UTC', projectNames: ['Qwotz', 'Fernhill'] }), /The owner's projects \(names, for the \[\[project: …\]\] line\):\n- Qwotz\n- Fernhill/);
   assert.doesNotMatch(look.prompt({ now, timeZone: 'UTC' }), /for the \[\[project/);
+});
+
+// ---------- the long hand-off look (#1927, docs/decisions/2026-12-07-the-long-hand-off-look-reads-90-days.md) ----------
+
+test('the fourth hand-off look after the last long one is long, and its record says so; the weekly ones are as they were', async () => {
+  const w = make();
+  w.settings.lookTimes = ['09:00', '16:00'];
+  w.answer = 'You send the invoice on the 1st of every month. A job for it? \n[[choices: Yes | No]]';
+  await w.tickAt('2026-10-05T16:00:00Z'); // the first look of its kind starts the weeks
+  const handoffs = [];
+  for (let week = 1; week <= 9; week++) {
+    const day = new Date(Date.UTC(2026, 9, 5 + 7 * week, 16)).toISOString();
+    const r = await w.tickAt(day);
+    assert.equal(r.kind, 'handoff', day);
+    handoffs.push(r.long === true);
+    if (r.long) assert.equal(w.looks.raised().at(-1).long, true, 'the record says so');
+    else assert.equal('long' in w.looks.raised().at(-1), false, 'a weekly one says nothing');
+    assert.equal(w.longs.at(-1), r.long === true, 'the input is told');
+  }
+  assert.deepEqual(handoffs, [false, false, false, true, false, false, false, true, false], 'every fourth, counting from the last long one');
+  assert.equal(w.looks.raised().filter((r) => r.long).length, 2);
+  // Kept across a restart: a new server of the same folder goes on counting.
+  const again = make({ dir: w.dir, started: '2026-12-08T06:00:00Z' });
+  again.settings.lookTimes = ['09:00', '16:00'];
+  again.answer = 'NOTHING';
+  assert.equal((await again.tickAt('2026-12-14T16:00:00Z')).long, undefined, 'the second of the next four, as before the restart');
+});
+
+test('a hand-off look that failed is the same look again, long when it was long; one that answered nothing still counts', async () => {
+  const w = make();
+  w.settings.lookTimes = ['09:00', '16:00'];
+  w.answer = 'NOTHING';
+  await w.tickAt('2026-10-05T16:00:00Z');
+  for (const day of ['2026-10-12', '2026-10-19', '2026-10-26']) assert.equal((await w.tickAt(`${day}T16:00:00Z`)).long, undefined, `${day}: nothing to say, and counted`);
+  w.answer = new Error('no sign-in');
+  assert.deepEqual(await w.tickAt('2026-11-02T16:00:00Z'), { looked: true, posted: false, failed: true, kind: 'handoff', long: true });
+  assert.equal(w.longs.at(-1), true, 'the long one failed');
+  w.answer = 'NOTHING';
+  const retried = await w.tickAt('2026-11-03T16:00:00Z');
+  assert.deepEqual([retried.kind, retried.long], ['handoff', true], 'tried again at the next look, and still the long one');
+  assert.equal((await w.tickAt('2026-11-10T16:00:00Z')).long, undefined, 'then the weekly count starts again');
+});
+
+test('the long look reads 90 days at a monthly or quarterly rhythm with recall and the list of runs by month; the weekly one is unchanged', () => {
+  const weekly = look.systemPrompt({ kind: 'handoff' });
+  const long = look.systemPrompt({ kind: 'handoff', long: true });
+  assert.match(weekly, /read the last 7 days of the owner's chats with you[^]*3 or more times/);
+  assert.doesNotMatch(weekly, /90 days|monthly|quarterly/);
+  assert.equal(look.systemPrompt({ kind: 'handoff', long: false }), weekly);
+  assert.match(long, /the last 90 days/);
+  assert.match(long, /3 or more times at a monthly or quarterly rhythm/);
+  assert.match(long, /recall for the words that come back/);
+  assert.match(long, /list_runs with from and to, month by month/);
+  assert.match(long, /the rhythm and the days that show it \("on the 1st of October, November and December"\)/);
+  assert.doesNotMatch(long, /the last 7 days/);
+  assert.match(long, /ends with a \[\[choices: …\]\] line whose first answer is the yes/, 'still an offer, with its yes first');
+  assert.match(long, /Never make an offer listed under "Offers the owner said no to"/, 'a no holds');
+  for (const kind of look.KINDS.filter((k) => k !== 'handoff')) assert.equal(look.systemPrompt({ kind, long: true }), look.systemPrompt({ kind }), `${kind} has no long look`);
 });

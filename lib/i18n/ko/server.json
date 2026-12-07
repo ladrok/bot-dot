@@ -668,5 +668,6 @@
   "It was put away already.": "이미 치워 두었어요.",
   "The Chief is doing this one.": "이 건은 비서실장이 처리하고 있어요.",
   "A newer version of this mail has replaced it.": "이 메일의 새 버전으로 바뀌었어요.",
-  "botdot no longer has this action. Ask the Chief for it again.": "botdot에 이 작업이 더 이상 남아 있지 않아요. 비서실장에게 다시 요청하세요."
+  "botdot no longer has this action. Ask the Chief for it again.": "botdot에 이 작업이 더 이상 남아 있지 않아요. 비서실장에게 다시 요청하세요.",
+  "Give from and to as days like 2026-10-01, with from no later than to.": "`from`과 `to`는 2026-10-01 같은 날짜로 적어 주세요. `from`은 `to`보다 늦을 수 없어요."
 }

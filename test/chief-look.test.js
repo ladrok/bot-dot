@@ -294,3 +294,27 @@ test('a look is told of a bot\'s job that did not run, to bring with it the fix 
   const run = own.runs().filter((x) => x.args.includes('🧭 Chief of Staff · look')).at(-1);
   assert.match(run.stdin, /- \[today\] Prices's job "Morning prices" did not run: Did not run at \d\d:\d\d: botdot was off\. Find out why/);
 });
+
+test('the fourth hand-off look is told to read 90 days; the three before it read 7 (#1927)', async (t) => {
+  const own = await startServer({ env: ENV });
+  t.after(() => own.stop());
+  await own.api('/settings/quiet-hours', { method: 'PUT', body: { start: 0, end: 0 } });
+  const handoff = async (reply) => {
+    own.reply(reply);
+    const r = (await own.api('/chief/look', { method: 'POST', body: { kind: 'handoff' } })).data;
+    assert.equal(r.looked, true, JSON.stringify(r));
+    return { r, run: own.runs().filter((x) => x.args.includes('🧭 Chief of Staff · look')).at(-1) };
+  };
+  for (let n = 1; n <= 3; n++) {
+    const { r, run } = await handoff('NOTHING');
+    assert.equal(r.long, undefined, `hand-off ${n} is weekly`);
+    assert.match(run.system, /read the last 7 days/);
+    assert.doesNotMatch(run.system, /90 days/);
+  }
+  const { r, run } = await handoff('You send the invoice on the 1st of every month. A job for it?\n[[choices: Yes | No]]');
+  assert.equal(r.long, true);
+  assert.match(run.system, /read the last 90 days[^]*recall[^]*list_runs with from and to, month by month/);
+  assert.doesNotMatch(run.system, /read the last 7 days/);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(own.data, 'looks.json'), 'utf8')).raised.map((x) => [x.kind, x.long]), [['handoff', true]], 'its record says so');
+  assert.equal((await handoff('NOTHING')).r.long, undefined, 'then weekly again');
+});

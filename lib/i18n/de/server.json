@@ -732,5 +732,6 @@
   "It was put away already.": "Die Karte wurde schon weggelegt.",
   "The Chief is doing this one.": "Darum kümmert sich der Stabschef.",
   "A newer version of this mail has replaced it.": "Eine neuere Version dieser Mail hat sie ersetzt.",
-  "botdot no longer has this action. Ask the Chief for it again.": "botdot hat diese Aktion nicht mehr. Bitte den Stabschef noch einmal darum."
+  "botdot no longer has this action. Ask the Chief for it again.": "botdot hat diese Aktion nicht mehr. Bitte den Stabschef noch einmal darum.",
+  "Give from and to as days like 2026-10-01, with from no later than to.": "Gib `from` und `to` als Tage wie 2026-10-01 an, wobei `from` nicht nach `to` liegen darf."
 }

@@ -57,6 +57,20 @@ test('a hand-on to a member whose turn works in the background waits for that tu
   assert.deepEqual(messageIn(c3, one.id).next, []);
 });
 
+test('a later message of the owner does not wait for the turn that waits for the member in the background', async () => {
+  const { bots: [slow, quick], group } = await group2(srv, ['Long Builder', 'Quick Asker'], 'Later');
+  reply(srv, slow, 'Built.');
+  reply(srv, quick, `@${shortName(slow.name)} once more.`);
+  hold(srv, slow);
+  const one = (await send(srv, group, { text: 'Build it.' })).data;
+  await waitFor(async () => { const c = await chatOf(srv, group); return messageIn(c, one.id)?.next.includes(slow.id) ? c : null; }, { timeout: 20_000, what: 'the turn to wait' });
+  const two = (await send(srv, group, { text: 'Status?' })).data;
+  assert.deepEqual(two.waitsFor, [], 'the member in the background holds up no later message (ADR 080)');
+  await waitFor(async () => { const c = await chatOf(srv, group); return repliesOf(c, two.id).some((r) => r.botName === 'Quick Asker') ? true : null; }, { timeout: 20_000, what: 'a turn of the later message' });
+  letGo(srv, slow);
+  await waitFor(async () => { const c = await chatOf(srv, group); return [one, two].every((m) => !messageIn(c, m.id).next.length && !messageIn(c, m.id).waitsFor.length) && !c.working.length ? true : null; }, { timeout: 30_000, what: 'every line to end' });
+});
+
 test('"Stop all" drops the turn that waits for the member in the background', async () => {
   const { bots: [slow, quick], group } = await group2(srv, ['Held Builder', 'Quick Namer'], 'Stopped');
   reply(srv, slow, 'Built.');

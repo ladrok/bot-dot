@@ -205,5 +205,7 @@ test('a backlog is a few items, the most overdue first, and still counts toward 
   const items = tasksOf(s);
   assert.equal(items.length, taskReads.ITEMS_MAX, 'a look is not told of all 31');
   assert.match(items[0].text, /overdue since 2026-11-01/, 'the most overdue first');
+  assert.match(items.at(-1).text, /due today/, 'a task due today is not hidden by the backlog');
+  assert.equal(items.filter((i) => i.weight === 2).length, taskReads.ITEMS_MAX - 1);
   assert.equal(s.tasks().length, 31, 'care still counts every one');
 });

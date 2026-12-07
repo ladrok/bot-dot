@@ -670,5 +670,6 @@
   "It was put away already.": "Hij is al opzijgelegd.",
   "The Chief is doing this one.": "De Chef is hiermee bezig.",
   "A newer version of this mail has replaced it.": "Een nieuwere versie van deze mail heeft hem vervangen.",
-  "botdot no longer has this action. Ask the Chief for it again.": "botdot heeft deze actie niet meer. Vraag het de Chef opnieuw."
+  "botdot no longer has this action. Ask the Chief for it again.": "botdot heeft deze actie niet meer. Vraag het de Chef opnieuw.",
+  "Give from and to as days like 2026-10-01, with from no later than to.": "Geef `from` en `to` op als dagen zoals 2026-10-01, waarbij `from` niet later mag zijn dan `to`."
 }

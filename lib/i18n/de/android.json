@@ -1570,5 +1570,8 @@
   "Remembered {n} notes": {
     "one": "{n} Notiz gemerkt",
     "other": "{n} Notizen gemerkt"
-  }
+  },
+  "Refresh {name}": "{name} aktualisieren",
+  "From {first} to {last}, low {lo}, high {hi}": "Von {first} bis {last}, Tief {lo}, Hoch {hi}",
+  "{label}: {value}": "{label}: {value}"
 }

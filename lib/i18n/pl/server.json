@@ -775,5 +775,6 @@
   "It was put away already.": "Została już odłożona.",
   "The Chief is doing this one.": "Tym zajmuje się Szef.",
   "A newer version of this mail has replaced it.": "Jej miejsce zajęła nowsza wersja tej wiadomości.",
-  "botdot no longer has this action. Ask the Chief for it again.": "botdot nie ma już tego do wysłania. Poproś Szefa o to jeszcze raz."
+  "botdot no longer has this action. Ask the Chief for it again.": "botdot nie ma już tego do wysłania. Poproś Szefa o to jeszcze raz.",
+  "Give from and to as days like 2026-10-01, with from no later than to.": "Podaj `from` i `to` jako dni w postaci 2026-10-01, przy czym `from` nie może być późniejszy niż `to`."
 }

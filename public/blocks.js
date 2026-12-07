@@ -26,14 +26,16 @@ function kitDelta(b) {
   return `<span class="kit-delta ${tone}">${arrow} ${b.since ? tr('{change} since {time}', { change: esc(d.text), time: kitClock(Date.parse(b.since)) }) : esc(d.text)}</span>`;
 }
 
-// A sparkline: the line, and the area under it fading out.
-function kitSpark(points, c) {
+// A sparkline: the line, and the area under it fading out. With a `label` it is a picture a screen reader names; without
+// one it is hidden from it, as in the kpi, where the number beside it says what it shows.
+function kitSpark(points, c, label = '') {
   const pts = (points || []).filter(Number.isFinite);
   if (pts.length < 2) return '';
   const lo = Math.min(...pts), hi = Math.max(...pts), span = hi - lo || 1;
   const xy = pts.map((v, i) => [(i / (pts.length - 1)) * 100, 28 - ((v - lo) / span) * 26]);
   const line = xy.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' ');
-  return `<svg class="kit-spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true" style="--c:${c}">
+  const name = label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"';
+  return `<svg class="kit-spark" viewBox="0 0 100 30" preserveAspectRatio="none" ${name} style="--c:${c}">
     <polygon points="0,30 ${line} 100,30"/><polyline points="${line}" vector-effect="non-scaling-stroke"/></svg>`;
 }
 

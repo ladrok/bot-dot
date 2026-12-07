@@ -1588,5 +1588,8 @@
     "one": "Zapamiętano {n} notatkę",
     "few": "Zapamiętano {n} notatki",
     "many": "Zapamiętano {n} notatek"
-  }
+  },
+  "Refresh {name}": "Odśwież {name}",
+  "From {first} to {last}, low {lo}, high {hi}": "Od {first} do {last}, najniżej {lo}, najwyżej {hi}",
+  "{label}: {value}": "{label}: {value}"
 }

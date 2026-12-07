@@ -34,9 +34,20 @@
   const wide = (c) => (c.state === 'asking' || c.body?.show === 'table' || c.textSize > 1 ? ' wide' : c.body?.show === 'list' ? ' tall' : '');
 
   // ---------- a card ----------
-  function bars(list) {
+  // Each bar says its label and value, for a screen reader and as a tooltip; the last one takes the card's tone (ok, bad), as the spark does.
+  function bars(list, tone) {
     const hi = Math.max(...list.map((b) => b.value), 1);
-    return `<div class="pc-bars">${list.map((b, i) => `<span class="pc-bar${i === list.length - 1 ? ' last' : ''}"><i style="height:${Math.max(4, Math.round((b.value / hi) * 100))}%"></i><small>${esc(b.label)}</small></span>`).join('')}</div>`;
+    const last = tone === 'ok' || tone === 'bad' ? ` ${tone}` : '';
+    return `<div class="pc-bars">${list.map((b, i) => {
+      const said = esc(tr('{label}: {value}', { label: b.label, value: kitNum(b.value) }));
+      return `<span class="pc-bar${i === list.length - 1 ? ` last${last}` : ''}" role="img" aria-label="${said}" title="${said}"><i style="height:${Math.max(4, Math.round((b.value / hi) * 100))}%"></i><small>${esc(b.label)}</small></span>`;
+    }).join('')}</div>`;
+  }
+  // A spark's line in words, for a screen reader: where it starts and ends, and its lowest and highest point.
+  function sparkLabel(points) {
+    const pts = (points || []).filter(Number.isFinite);
+    if (pts.length < 2) return '';
+    return tr('From {first} to {last}, low {lo}, high {hi}', { first: kitNum(pts[0]), last: kitNum(pts[pts.length - 1]), lo: kitNum(Math.min(...pts)), hi: kitNum(Math.max(...pts)) });
   }
   // The row of cards shows the first FLOW items or rows; a card on an arranged board as many as its height holds (fit).
   const FLOW = { list: 5, rows: 6 };
@@ -47,13 +58,14 @@
       return `<li${more(i, FLOW.list)}>${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${inner}</a>` : inner}</li>`;
     }).join('')}</ul>`;
   }
-  function table(rows) {
-    return `<table class="pc-table"><tbody class="pc-fit">${rows.map((r, i) => `<tr${more(i, FLOW.rows)}><td>${esc(r.label)}</td><td class="num">${esc(r.value)}</td><td class="num pc-sub${tone(r.tone)}">${r.change ? esc(r.change) : ''}</td></tr>`).join('')}</tbody></table>`;
+  function table(rows, name) {
+    return `<table class="pc-table" aria-label="${esc(name)}"><tbody class="pc-fit">${rows.map((r, i) => `<tr${more(i, FLOW.rows)}><td>${esc(r.label)}</td><td class="num">${esc(r.value)}</td><td class="num pc-sub${tone(r.tone)}">${r.change ? esc(r.change) : ''}</td></tr>`).join('')}</tbody></table>`;
   }
-  function bodyHTML(b) {
-    const big = `<div class="pc-big"><b>${esc(b.value)}</b>${b.sub ? `<span class="pc-sub${tone(b.tone)}">${esc(b.sub)}</span>` : ''}</div>`;
-    const more = b.show === 'spark' ? kitSpark(b.points, b.tone === 'bad' ? 'var(--err)' : 'var(--ok)')
-      : b.show === 'bars' ? bars(b.bars) : b.show === 'list' ? list(b.list) : b.show === 'table' ? table(b.rows) : '';
+  function bodyHTML(b, name) {
+    // The whole value is the tooltip and the name, where a narrow tile or a larger text size cuts the number short.
+    const big = `<div class="pc-big"><b title="${esc(b.value)}" aria-label="${esc(b.value)}">${esc(b.value)}</b>${b.sub ? `<span class="pc-sub${tone(b.tone)}">${esc(b.sub)}</span>` : ''}</div>`;
+    const more = b.show === 'spark' ? kitSpark(b.points, b.tone === 'bad' ? 'var(--err)' : 'var(--ok)', sparkLabel(b.points))
+      : b.show === 'bars' ? bars(b.bars, b.tone) : b.show === 'list' ? list(b.list) : b.show === 'table' ? table(b.rows, name) : '';
     return big + more;
   }
   const stepText = (s) => (!s ? tr('Starting') : s.kind === 'search' ? (s.what ? tr('Searching {what}', { what: s.what }) : tr('Searching the web')) : s.what ? tr('Reading {what}', { what: s.what }) : tr('Reading'));
@@ -74,7 +86,7 @@
   const everyText = (c) => (c.every === 'day' ? tr('Updates daily') : c.every === 'week' ? tr('Updates weekly') : c.every === 'month' ? tr('Updates monthly') : c.every === 'manual' ? tr('Updates only when you refresh it') : '');
   function menuHTML(c) {
     const every = everyText(c);
-    return `<div class="pc-menu" role="menu">${sizing() ? sizeHTML(c) : ''}
+    return `<div class="pc-menu" id="pc-menu-${esc(c.id)}" role="menu">${sizing() ? sizeHTML(c) : ''}
       <button type="button" role="menuitem" data-pc-change="${esc(c.id)}">${ICON.pen}${tr('Change')}</button>
       <button type="button" role="menuitem" data-pc-refresh="${esc(c.id)}"${c.state === 'building' || waits(c) ? ' disabled' : ''}>${ICON.refresh}${tr('Refresh')}</button>
       <button type="button" role="menuitem" class="danger" data-pc-remove="${esc(c.id)}">${ICON.trash}${tr('Remove')}</button>
@@ -97,9 +109,11 @@
   const queuedHTML = (c) => `<div class="pc-queued">${c.queued <= 0 ? tr('Starts next') : tr('Waiting its turn · {n} ahead', { n: c.queued })}</div>`;
   function cardHTML(c) {
     const busy = c.state === 'building';
-    const head = `<div class="pc-head"><span class="pc-title">${esc(c.title || c.ask)}</span>
-      <button type="button" class="icon-btn pc-icon${busy ? ' spin' : ''}" data-pc-refresh="${esc(c.id)}" aria-label="${tr('Refresh')}" title="${tr('Refresh')}"${busy || waits(c) ? ' disabled' : ''}>${ICON.refresh}</button>
-      <button type="button" class="icon-btn pc-icon" data-pc-menu="${esc(c.id)}" aria-label="${tr('More')}" aria-expanded="${menu === c.id}">${ICON.more}</button>
+    // Each card's buttons name the card, so a row of twelve is not twenty-four buttons called Refresh and More.
+    const name = c.title || c.ask;
+    const head = `<div class="pc-head"><span class="pc-title">${esc(name)}</span>
+      <button type="button" class="icon-btn pc-icon${busy ? ' spin' : ''}" data-pc-refresh="${esc(c.id)}" aria-label="${esc(tr('Refresh {name}', { name }))}" title="${tr('Refresh')}"${busy || waits(c) ? ' disabled' : ''}>${ICON.refresh}</button>
+      <button type="button" class="icon-btn pc-icon" data-pc-menu="${esc(c.id)}" aria-label="${esc(tr('More for {name}', { name }))}" aria-haspopup="menu" aria-expanded="${menu === c.id}"${menu === c.id ? ` aria-controls="pc-menu-${esc(c.id)}"` : ''}>${ICON.more}</button>
       ${menu === c.id ? menuHTML(c) : ''}</div>`;
     if (busy && !c.body) {
       const width = Math.min(92, 12 + (c.steps || 0) * 14);
@@ -114,7 +128,7 @@
     // A failed card with a body says it in its age line, with why in the title; the whole error is for one with none.
     const failed = c.state === 'failed' ? `${c.body ? '' : `<div class="pc-failed" title="${esc(said)}">${esc(said)}</div>`}${login ? `<button type="button" class="btn sm pc-login" data-pc-login>${tr('Add login')}</button>` : ''}` : '';
     const size = sizeOf(c) !== 1 ? ` style="--pc-text:${sizeOf(c)}"` : '';
-    return `<div class="pc-card${wide(c)}${fresh.has(c.id) ? ' fresh' : ''}${c.state === 'failed' ? ' failed' : ''}" data-pc-card="${esc(c.id)}"${size}>${head}${c.body ? bodyHTML(c.body) : ''}${ageHTML(c, said)}${failed}${waits(c) ? queuedHTML(c) : ''}</div>`;
+    return `<div class="pc-card${wide(c)}${fresh.has(c.id) ? ' fresh' : ''}${c.state === 'failed' ? ' failed' : ''}" data-pc-card="${esc(c.id)}"${size}>${head}${c.body ? bodyHTML(c.body, c.title || c.ask) : ''}${ageHTML(c, said)}${failed}${waits(c) ? queuedHTML(c) : ''}</div>`;
   }
 
   // A removed card's place for a few seconds: "Removed · Undo". It keeps the card's id, so on an arranged board it stands in the card's tile.
@@ -174,7 +188,24 @@
     try { Company.changed({ company: await api(Company.at(path), { method, body }) }); return true; } catch (e) { toast(e.message, true); Company.redraw(); return false; }
   }
   const at = (cid, tail = '') => `/company/cards/${encodeURIComponent(cid)}${tail}`;
-  function close() { open = null; Company.redraw(); }
+  // The ask closed (Close, Escape): the focus goes to the card's More button, or to New card for a new ask.
+  function close() {
+    const was = open;
+    open = null;
+    Company.redraw();
+    (was && was !== 'new' ? $(`[data-pc-menu="${CSS.escape(was)}"]`) : $('[data-pc-new]'))?.focus();
+  }
+  // The card's menu, one of the board's (board-menu.js): Escape and an outside click close it for every card at once.
+  const menuOwner = window.BoardMenu?.register({
+    isOpen: () => menu !== null,
+    contains: (t) => !!t?.closest?.('.pc-menu, [data-pc-menu]'),
+    close: ({ focus }) => {
+      const was = menu;
+      menu = null;
+      Company.redraw();
+      if (focus) $(`[data-pc-menu="${CSS.escape(was)}"]`)?.focus();
+    },
+  });
   // Off the row now, sent after: the server's answer, or its refusal, draws the row again.
   function leave(set, cid, path, method) {
     set.add(cid);
@@ -185,9 +216,14 @@
   // page is left; Undo sends nothing, so the card comes back as it was. The address is made now, for this project.
   function removeCard(cid) {
     const url = Company.at(at(cid));
+    // Where the focus goes when its line goes: the next card's More button, or New card when none is left.
+    const ids = (shown?.cards || []).map((k) => k.id).filter((id) => id === cid || !removing.has(id));
+    const next = ids[ids.indexOf(cid) + 1];
     removing.add(cid);
     removeHolds.start(cid, async ({ leaving }) => {
+      const onUndo = !!document.activeElement && document.activeElement === document.querySelector(`[data-pc-undo="${CSS.escape(cid)}"]`);
       Company.redraw(); // its line goes
+      if (onUndo && !leaving) ((next && $(`[data-pc-menu="${CSS.escape(next)}"]`)) || $('[data-pc-new]'))?.focus();
       try { Company.changed({ company: await api(url, { method: 'DELETE', body: {}, ...(leaving ? { keepalive: true } : {}) }) }); } catch (e) { toast(e.message, true); }
       removing.delete(cid);
       Company.redraw();
@@ -233,8 +269,29 @@
       answer(f.dataset.pcOther, text);
     }));
     $$('[data-pc-cancel]', root).forEach((b) => (b.onclick = () => leave(closing, b.dataset.pcCancel, at(b.dataset.pcCancel, '/cancel'), 'POST')));
-    $$('[data-pc-menu]', root).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); menu = menu === b.dataset.pcMenu ? null : b.dataset.pcMenu; Company.redraw(); }));
-    $$('[data-pc-refresh]', root).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); menu = null; b.disabled = true; send(at(b.dataset.pcRefresh, '/refresh'), 'POST', {}); }));
+    // More opens the menu on its first item and closes it back on More; the menu's keys are board-menu.js's.
+    $$('[data-pc-menu]', root).forEach((b) => (b.onclick = (e) => {
+      e.stopPropagation();
+      const cid = b.dataset.pcMenu;
+      menu = menu === cid ? null : cid;
+      Company.redraw();
+      if (menu) window.BoardMenu?.focusFirst($(`[data-pc-card="${CSS.escape(cid)}"] .pc-menu`));
+      else $(`[data-pc-menu="${CSS.escape(cid)}"]`)?.focus();
+    }));
+    const menuEl = $('.pc-menu', root);
+    if (menuEl && menuOwner) menuEl.onkeydown = (e) => window.BoardMenu.keys(e, menuEl, menuOwner);
+    // Refresh: the menu goes at once (drawing the card again would enable the button while the answer is awaited) and the
+    // focus is on More, the button that stays: the refresh icon is disabled meanwhile.
+    $$('[data-pc-refresh]', root).forEach((b) => (b.onclick = (e) => {
+      e.stopPropagation();
+      menu = null;
+      b.disabled = true;
+      b.closest('.pc-menu')?.remove();
+      const more = $(`[data-pc-menu="${CSS.escape(b.dataset.pcRefresh)}"]`);
+      more?.setAttribute?.('aria-expanded', 'false');
+      more?.focus();
+      send(at(b.dataset.pcRefresh, '/refresh'), 'POST', {});
+    }));
     $$('[data-pc-change]', root).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); menu = null; open = b.dataset.pcChange; Company.redraw(); const input = $('#pc-ask input'); if (input) { input.focus(); input.select(); } }));
     $$('[data-pc-login]', root).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); Company.openSettings('logins'); }));
     // Text size: drawn at once, the menu stays open for the next step; botdot's answer draws it again.
@@ -262,17 +319,31 @@
       Company.redraw();
       document.querySelector(`[data-pc-menu="${CSS.escape(cid)}"]`)?.focus();
     }));
-    if (menu) document.addEventListener('click', () => { if (menu) { menu = null; Company.redraw(); } }, { once: true });
   }
 
   // A card on an arranged board (board-canvas-view.js) shows as many whole items or rows as its height holds, one at
-  // least: resized taller, it shows more of what it read.
-  function fit(root) {
+  // least, and says how many more there are ("+3 more", counted inside the loop so the line fits too): resized taller,
+  // it shows more of what it read. `on` false (the one-column flow) shows all of them again and hides the line.
+  function fit(root, on = true) {
     for (const card of $$('.pc-card', root)) {
       const rows = $$('.pc-fit > *', card);
       if (!rows.length) continue;
+      let more = $('.pc-more-count', card);
       for (const r of rows) r.style.display = '';
-      for (let n = rows.length - 1; n > 0 && card.scrollHeight > card.clientHeight; n--) rows[n].style.display = 'none';
+      if (more) more.hidden = true;
+      if (!on || rows.length < 2 || card.scrollHeight <= card.clientHeight) continue;
+      if (!more) {
+        more = document.createElement('p');
+        more.className = 'pc-more-count';
+        const box = rows[0].parentElement;
+        (box.closest('table') || box).after(more);
+      }
+      more.hidden = false;
+      for (let n = rows.length - 1; n > 0; n--) {
+        rows[n].style.display = 'none';
+        more.textContent = tr('+{n} more', { n: rows.length - n });
+        if (card.scrollHeight <= card.clientHeight) break;
+      }
     }
   }
 

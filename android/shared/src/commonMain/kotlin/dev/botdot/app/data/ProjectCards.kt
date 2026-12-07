@@ -240,6 +240,22 @@ object ProjectCards {
         return bars.map { maxOf(0.04f, (it.value / hi).toFloat().coerceIn(0f, 1f)) }
     }
 
+    /**
+     * A spark's line in words, for a screen reader (#1888, web: `sparkLabel` in public/project-cards.js): where it starts and
+     * ends, its lowest and highest point, built from the numbers. Null under two points, as the line is then not drawn.
+     */
+    fun sparkSummary(points: List<Double>): String? {
+        val pts = points.filter { it.isFinite() }
+        if (pts.size < 2) return null
+        return tr("From {first} to {last}, low {lo}, high {hi}", "first" to BoardKit.num(pts.first()), "last" to BoardKit.num(pts.last()), "lo" to BoardKit.num(pts.min()), "hi" to BoardKit.num(pts.max()))
+    }
+
+    /** A bar in words: its label and value ("Mon: 3"), for a screen reader (#1888, web: each bar's aria-label). */
+    fun barLabel(b: CardBar): String = tr("{label}: {value}", "label" to b.label, "value" to BoardKit.num(b.value))
+
+    /** The tone the last bar is drawn in: the card's ("ok", "bad"), else "muted", so a falling series does not end on good news (#1888). */
+    fun lastBarTone(tone: String?): String = tone(tone)
+
     /** A card built a moment ago: it was building and is ready now (a green outline for a few seconds). */
     fun justBuilt(before: List<ProjectCard>, now: List<ProjectCard>): Set<String> {
         val was = before.filter { it.building }.map { it.id }.toSet()

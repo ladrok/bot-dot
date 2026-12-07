@@ -719,5 +719,8 @@
     "one": "{n} nota ricordata",
     "many": "{n} di note ricordate",
     "other": "{n} note ricordate"
-  }
+  },
+  "Refresh {name}": "Aggiorna {name}",
+  "From {first} to {last}, low {lo}, high {hi}": "Da {first} a {last}, minimo {lo}, massimo {hi}",
+  "{label}: {value}": "{label}: {value}"
 }

@@ -34,7 +34,7 @@ const look = () => B.computerFileTick(advance()); // the computer's own timer
 
 // The account's computer, stood in for: on or off, and for each folder the files it holds. `calls` are the commands
 // botdot ran on it, `started` how often it was asked to start; `hold`: a bot id whose read never answers until released.
-const computer = { on: true, folders: {}, calls: [], started: 0, hold: new Map(), code: 0 };
+const computer = { on: true, folders: {}, calls: [], started: 0, hold: new Map(), code: 0, unfinished: false };
 const record = (name, size, mtimeMs = 1_000_000, ino = 1) => ({ name, size, mtimeMs, ino });
 const put = (folder, file) => { computer.folders[folder] = [...(computer.folders[folder] || []).filter((f) => f.name !== file.name), file]; };
 B.computers.inspect = async () => ({ state: computer.on ? 'running' : 'stopped' });
@@ -47,7 +47,8 @@ B.computers.runShell = async (botId, { command }) => {
   const folder = /q='([^']*)'/.exec(command)[1];
   const files = computer.folders[folder];
   if (!files) return { code: 0, stdout: 'gone\n', stderr: '' };
-  return { code: 0, stdout: `ok\n${files.map((f) => `${f.size}/${f.mtimeMs / 1000}/${f.ino}/${f.name}\0`).join('')}`, stderr: '' };
+  if (computer.unfinished) return { code: 0, stdout: 'ok\n', stderr: '' }; // a find that failed prints no end
+  return { code: 0, stdout: `ok\n${files.map((f) => `${f.size}/${f.mtimeMs / 1000}/${f.ino}/${f.name}\0`).join('')}end\0`, stderr: '' };
 };
 
 const runsOf = (bot) => B.listRuns({ botId: bot.id }).filter((m) => m.trigger === 'file');
@@ -55,7 +56,7 @@ const ended = (bot, n) => waitFor(() => { const all = runsOf(bot); return all.le
 const makeBot = (name, job = {}, extra = {}) => B.bots.create({ name, emoji: '🧪', prompt: 'Do the task.', jobs: [{ name: 'Downloads', folder: 'Downloads', root: 'computer', names: '*.pdf', prompt: 'File the invoice.', ...job }], ...extra });
 const jobOf = (bot) => B.bots.get(bot.id).jobs[0];
 const line = (bot) => B.fileJobLine(jobOf(bot), jobsLib.whenWords(jobOf(bot)));
-const reset = () => { Object.assign(computer, { on: true, folders: {}, calls: [], started: 0, code: 0 }); computer.hold.clear(); };
+const reset = () => { Object.assign(computer, { on: true, folders: {}, calls: [], started: 0, code: 0, unfinished: false }); computer.hold.clear(); };
 
 test('a job names a folder of the computer: no schedule, the place in words, approved as any job is', () => {
   reset();
@@ -198,6 +199,23 @@ test('a read that fails says so, keeps the list, and the files that came start o
   B.bots.update(bot.id, { jobs: [{ ...jobOf(bot), enabled: false }] });
 });
 
+test('a listing that did not finish is a read that failed: the list is kept, and nothing already there starts when it can be read', async () => {
+  reset();
+  const bot = makeBot('Unfinished');
+  put('Downloads', record('a.pdf', 10));
+  put('Downloads', record('b.pdf', 10, 2_000_000, 2));
+  await look(); // the list begins with both
+  computer.unfinished = true; // find failed: nothing but "ok"
+  await look();
+  await look();
+  assert.equal(line(bot), 'When a file named *.pdf arrives in Downloads/ on the computer (the folder could not be read on the computer)');
+  computer.unfinished = false;
+  await look();
+  await look();
+  assert.equal(runsOf(bot).length, 0, 'what was there started nothing');
+  B.bots.update(bot.id, { jobs: [{ ...jobOf(bot), enabled: false }] });
+});
+
 test('a slow read delays no other job: the other bot, the scheduler\'s minute and a second look go on', async () => {
   reset();
   const slow = makeBot('Slow', { folder: 'Slow' });
@@ -236,8 +254,8 @@ test('a slow read delays no other job: the other bot, the scheduler\'s minute an
 
 test('a computer is reached as it is: a boat.dev machine only while it is up and by a look that counts as no use, this machine\'s by its own check', async () => {
   const calls = [];
-  const boat = { isUp: (id) => { calls.push(['isUp', id]); return boat.up; }, lookShell: async (id, o) => { calls.push(['lookShell', id, o.timeoutSeconds]); return { code: 0, stdout: 'ok\n' }; }, up: true };
-  const computers = { inspect: async () => ({ state: computers.state }), runShell: async (id) => { calls.push(['runShell', id]); return { code: 0, stdout: 'ok\n' }; }, state: 'running' };
+  const boat = { isUp: (id) => { calls.push(['isUp', id]); return boat.up; }, lookShell: async (id, o) => { calls.push(['lookShell', id, o.timeoutSeconds]); return { code: 0, stdout: 'ok\nend\0' }; }, up: true };
+  const computers = { inspect: async () => ({ state: computers.state }), runShell: async (id) => { calls.push(['runShell', id]); return { code: 0, stdout: 'ok\nend\0' }; }, state: 'running' };
   const deps = { computers, boat, computerRoot: (id) => `/workspace/${id}` };
   const onBoat = fc.reach({ id: 'b1', computer: 'boat' }, deps);
   assert.equal(onBoat.root, '.', 'a command there starts in the bot\'s folder');
@@ -298,7 +316,7 @@ test('a list is kept apart for each place: a job whose place changes begins a ne
 });
 
 test('the script\'s answer is read as the computer lists it: plain files by name, the job\'s names, no hidden or odd name', () => {
-  const stdout = ['ok\n10/1700000000.5/11/a.pdf', '20/1/1/x', '300/1700000001.25/12/B.PDF', '5/1/13/notes.txt', '7/1/14/bad\u0001.pdf', 'not a record', ''].join('\0');
+  const stdout = ['ok\nend', '10/1700000000.5/11/a.pdf', '20/1/1/x', '300/1700000001.25/12/B.PDF', '5/1/13/notes.txt', '7/1/14/bad\u0001.pdf', 'not a record', ''].join('\0');
   const got = fc.parseScan(stdout, '*.pdf');
   assert.deepEqual(got.files.map((f) => f.name), ['a.pdf', 'B.PDF']);
   assert.deepEqual(got.files[0], { name: 'a.pdf', size: 10, mtimeMs: 1700000000500, ino: 11 });
@@ -306,7 +324,9 @@ test('the script\'s answer is read as the computer lists it: plain files by name
   assert.deepEqual(fc.parseScan('not-folder\n'), { why: 'missing' });
   assert.deepEqual(fc.parseScan('link\n'), { why: 'failed' });
   assert.deepEqual(fc.parseScan(''), { why: 'failed' });
-  assert.deepEqual(fc.parseScan('ok\n', null), { files: [] });
+  assert.deepEqual(fc.parseScan('ok\nend\0', null), { files: [] });
+  assert.deepEqual(fc.parseScan('ok\n', null), { why: 'failed' }, 'a find that did not finish is no empty folder');
+  assert.deepEqual(fc.parseScan('ok\n10/1/1/a.pdf\0', null), { why: 'failed' }, 'nor a part of one');
   assert.match(fc.scanScript('/workspace/b', "My Folder's/x"), /q='My Folder'\\''s\/x'/, 'a name is quoted for the shell');
 });
 

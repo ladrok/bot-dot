@@ -92,6 +92,12 @@ Amended by [#2020](https://github.com/ladrok/bot-dot/issues/2020) (2026-12-07), 
 
 - **A quoted line of a reply is no mention, as code is none.** A member that quotes another's line ("> @Coder fix the test", then "I agree with this") quotes; it does not hand the work on, and the owner would see a turn that nothing they read asked for. `handOn` reads a reply without its code and then without its quoted lines (`withoutQuotes` in `lib/group-chat.js`); a name outside the quote, in the same reply, still gives its member the turn. The web page draws no mention inside a block quote of a reply (`drawReplyMentions`). The Android app draws no `@` mention in a reply at all, only a bot's name as a link to its chat, so it already agrees. Not changed: the owner's message and a member's post (the owner's read whole, a post read without its code but with its quotes).
 
+Amended by [#2019](https://github.com/ladrok/bot-dot/issues/2019) (2026-12-07), numbers only:
+
+- **A number never tells two members apart by the spaced form.** The longest whole name wins, so with "Coder" and "Coder 2" in one group "@Coder 2 things to fix" gave the turn to Coder 2, though the owner meant Coder and "2 things". The owner chose, on 7 December 2026, that when one member's name is another's followed by words that are digits alone, the spaced form names the shorter one and the number is text, and only the one-word form (`@Coder2`) names the other. Not chosen: reading the number as part of the name when the shorter name would leave it dangling, which no rule can tell from the owner's meaning.
+- **Every other whole name keeps the rule above:** a pair that differs by a word that is not a number ("Claude" and "Claude Coder", "Coder" and "Coder 2 Pro") names the longer one by its whole name; so does a group that has "Coder 2" and no "Coder". Refusing such a pair when a group is made is out of scope.
+- **One rule in two places:** `wholeName` in `public/mentions.js` (the server and the web page) and in `Mentions.kt` (Android, iOS), checked against one fixture table (`test/fixtures/mentions.json`, the world `numbers`). The turn's prompt still lists each member by its one-word mention, so a member writes "@Coder2" to hand on to Coder 2.
+
 ## Alternatives
 
 - **The bots decide among themselves with `message_bot`.** Nothing to build on the server. Rejected: the limit is twenty hops per chain and not per message of the owner's, the messages are folded into each bot's own chat, and nothing but a model's judgement ends the exchange.

@@ -281,6 +281,28 @@ test('a reply that names a member by its whole name, "@Claude Coder", gives it t
   assert.deepEqual(repliesOf(c4, four.data.id).map((r) => r.botId), [alfa.id]);
 });
 
+test('"@Numbered 2 things" names Numbered, the number is text, in the owner\'s message and in a reply; "@Numbered2" names Numbered 2 (#2019)', async () => {
+  const { group, bots: [alfa, one, two] } = await team(srv, 'Numbers', ['Number Alfa', 'Numbered', 'Numbered 2']);
+  // The owner's message: the spaced form names the shorter bot only.
+  reply(srv, one, 'Done.');
+  reply(srv, two, 'Done too.');
+  const a = await send(srv, group, { text: '@Numbered 2 things to fix.' });
+  assert.deepEqual([a.status, a.data.to], [201, [one.id]]);
+  await settled(srv, group, a.data.id);
+  assert.equal(ranOf(srv, two).length, 0, 'Numbered 2 has no turn');
+  // The one-word form names the second.
+  const b = await send(srv, group, { text: '@Numbered2 look.' });
+  assert.deepEqual(b.data.to, [two.id]);
+  await settled(srv, group, b.data.id);
+  assert.equal(ranOf(srv, two).length, 1);
+  // A member's reply hands on to Numbered only, with the same rule.
+  reply(srv, alfa, '@Numbered 2 things are left, please go through them.');
+  const c = await send(srv, group, { text: '@NumberAlfa start the work.' });
+  const done = await settled(srv, group, c.data.id);
+  assert.deepEqual(repliesOf(done, c.data.id).map((r) => [r.botId, r.handedBy?.id]), [[alfa.id, undefined], [one.id, alfa.id]]);
+  assert.equal(ranOf(srv, two).length, 1, 'still the one turn of before');
+});
+
 test('the hand-on rule says to write the mention exactly as in the brackets, in one word', () => {
   const members = [{ id: 'a', name: 'Issue Writer', emoji: '📝' }, { id: 'b', name: 'Claude Coder', emoji: '🧑‍💻', description: '' }];
   const note = turnNote(members[0], { group: { name: 'Dev' }, members, mentioned: false });

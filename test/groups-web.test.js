@@ -883,6 +883,34 @@ test('web: under a reply whose hand-on gave no turn stands one faint line in the
   assert.deepEqual([...p.ctx.noTurnLines({ paused: [{ id: 'a' }], outside: 'nope', left: { writer: { id: 'w' }, named: [{ id: 'a', name: 'Anna' }] } })], [], 'ill-formed: nothing is drawn');
 });
 
+test('web: under the owner\'s message that named a paused member or a bot outside the group stands one faint line each, whether or not it was answered', () => {
+  const p = page();
+  const paused = { paused: [{ id: 'reviewer', name: 'Reviewer' }] };
+  const both = { paused: [{ id: 'reviewer', name: 'Reviewer' }], outside: [{ id: 'x', name: 'Cook' }] };
+  const c = p.chat([
+    message('m1', '@Reviewer look.', { to: ['reviewer'], noTurn: paused }),
+    message('m2', '@Reviewer and @Coder look.', { to: ['reviewer', 'coder'], noTurn: paused }),
+    reply('r2', CODER, 'Done.'),
+    message('m3', '@Cook what is on?', { noTurn: { outside: [{ id: 'x', name: 'Cook' }] }, silent: ['coder'] }),
+    message('m4', '@Reviewer and @Cook.', { noTurn: both }),
+    message('m5', 'Thanks.'),
+  ]);
+  const rows = p.ctx.groupThreadHTML(p.group(), c);
+  const under = (id) => rows.match(new RegExp(`data-gmsg="${id}"[\\s\\S]*?(?=data-gmsg=|data-reply=|$)`))[0];
+  assert.match(under('m1'), /<div class="bubble-meta"><span>Reviewer is paused and got no turn\.<\/span><\/div>/);
+  assert.doesNotMatch(under('m1'), /had nothing to add/);
+  assert.match(under('m2'), /<span>Reviewer is paused and got no turn\.<\/span>/, 'also when another member replied');
+  assert.match(under('m3'), /<span>Coder had nothing to add<\/span>[\s\S]*<span>Cook is not in this group\.<\/span>/, 'both lines, the one the members passed on and the one the owner named');
+  assert.match(under('m4'), /is paused and got no turn\.<\/span><\/div>\s*<div class="bubble-meta"><span>Cook is not in this group\.<\/span>/);
+  assert.doesNotMatch(under('m5'), /no turn|not in this group/, 'a message that named nobody says nothing of it');
+  assert.doesNotMatch(rows, /data-reply="m/, 'no reply');
+  // The Project Manager\'s message says it too, and a message that waits (it cannot be taken back otherwise).
+  assert.match(p.ctx.groupThreadHTML(p.group(), p.chat([message('m6', 'Plan it.', { by: 'chief', noTurn: paused })])), /<span>Reviewer is paused and got no turn\.<\/span>/);
+  const waits = message('m7', '@Cook and @Coder go.', { to: ['coder'], waitsFor: ['coder'], next: ['coder'], canTakeBack: true, noTurn: { outside: [{ id: 'x', name: 'Cook' }] } });
+  const tail = p.ctx.groupTailHTML(p.group(), p.chat([waits], { working: [{ botId: 'coder', runId: 'r5', startedAt: at(2) }] }));
+  assert.match(tail, /Waits until Coder is free[\s\S]*<span>Cook is not in this group\.<\/span>/);
+});
+
 test('web: a message that waits for a busy member is drawn as waiting and says for whom, with "Take back"', async () => {
   const p = page({ reply: async (path, opts) => (opts.method === 'DELETE' ? { text: '@Coder also bump the version.', attachments: [{ name: 'notes.txt', file: 'uploads/notes.txt', size: 12 }] } : { items: [] }) });
   const waits = message('m2', '@Coder also bump the version.', { at: at(5), to: ['coder'], waitsFor: ['coder'], next: ['coder'], canTakeBack: true, attachments: [{ name: 'notes.txt', file: 'uploads/notes.txt', size: 12 }] });

@@ -76,7 +76,7 @@ test('with Jev chosen, Jev decides; when it fails Haiku does, and with no key Ha
   assert.deepEqual([late.by, haiku], ['haiku', 2]);
   const sure = async () => ({ ok: true, json: async () => ({ answers: { everyone: { noul: 0.9 }, m1: { noul: 0.9 }, m2: { noul: 0.9 }, m3: { noul: 0.9 } } }) });
   const all = await router.create({ ask, config: () => jev, fetch: sure }).route({ text: 'Morning all', members: MEMBERS });
-  assert.deepEqual([all.fell, all.by, haiku], ['unsure', 'jev', 2], 'Jev saying everyone is an answer: Haiku is not asked');
+  assert.deepEqual([all.fell, all.by, haiku], ['everyone', 'jev', 2], 'Jev saying everyone is an answer: Haiku is not asked');
   const none = await router.create({ ask, config: () => ({ router: 'haiku', key: null }), fetch: fetchOk }).route({ text: 'x', members: MEMBERS });
   assert.deepEqual([none.by, fetched.length], ['haiku', 1]);
   assert.throws(() => router.setConfig({ router: 'jev' }), /key/);

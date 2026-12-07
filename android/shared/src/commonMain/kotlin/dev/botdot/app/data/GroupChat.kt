@@ -57,7 +57,8 @@ class GroupReplyView(
  * it unless the reply that asked stands right before it. [byName], [byColor], [byBot]: the Project Manager wrote it
  * (ADR 217), as the Chief or as the project's lead; null for the owner's own. [waits]: under it, the members whose
  * turn waits because they are busy ("" for none). [silent]: under it, the members that had nothing to add when nobody
- * answered it ("" when it was answered).
+ * answered it ("" when it was answered). [noTurn]: under it, one line each for what it named that got no turn
+ * ([GroupNoTurn.lines], #2018); empty for none.
  */
 class GroupMessageView(
     val message: GroupMessage,
@@ -71,6 +72,7 @@ class GroupMessageView(
     val byOutfit: JsonElement?,
     val waits: String,
     val silent: String = "",
+    val noTurn: List<String> = emptyList(),
 )
 
 /** One row of a group's chat: the owner's message or a member's reply. */
@@ -683,6 +685,7 @@ class GroupChat(
             byOutfit = if (m.byChief) lead?.outfit ?: FigureDef.CHIEF else null,
             waits = waitsLine(m, bots),
             silent = silentLine(m, bots),
+            noTurn = m.noTurn?.lines().orEmpty(),
         )
     }
 

@@ -117,6 +117,16 @@ test('a turn is told once when to answer, pass, hand on and end; a handed-on tur
   assert.deepEqual([count(resumed, handedRule), count(resumed, afterClosing)], [1, 0], 'a handed-on turn that carries on keeps the rule');
   assert.equal(count(turnNote(members[1], { ...facts, posted: true, handedBy: { id: 'a', name: 'Issue Writer', emoji: '📝' } }), handedRule), 0, 'a member\'s post is no hand-on of work');
 
+  // The reply that handed the work on is marked in the chat below, and the turn says so (#2021): only when the chat has it.
+  const marked = turnNote(members[1], { ...facts, handedBy: { id: 'a', name: 'Issue Writer', emoji: '📝' }, handing: true });
+  assert.match(marked, /handed the work on to you by naming you in its reply, which is in the group's chat below, the entry whose first line says "a teammate's reply that handed the work on to you"/);
+  assert.equal(count(handed, 'whose first line says'), 0, 'without the entry in the chat, nothing points at one');
+  for (const rule of Object.values(rules)) assert.equal(count(marked, rule), 1, rule);
+  const markedAgain = turnNote(members[1], { ...facts, handedBy: { id: 'a', name: 'Issue Writer', emoji: '📝' }, handing: true, carriesOn: true });
+  assert.equal(count(markedAgain, 'a teammate\'s reply that handed the work on to you'), 1, 'a turn that carries on after the OK keeps the mark and says so');
+  assert.equal(count(turnNote(members[1], { ...facts, handedBy: { id: 'a', name: 'Issue Writer', emoji: '📝' }, carriesOn: true }), 'whose first line says'), 0);
+  assert.equal(count(turnNote(members[1], { ...facts, posted: true, handedBy: { id: 'a', name: 'Issue Writer', emoji: '📝' }, handing: true }), 'a teammate\'s reply that handed the work on'), 0, 'a post is the message itself');
+
   // A later turn of the owner's message is told who answered it before, and to repeat none of them (#489): once,
   // the pass word still once. A handed-on turn is not: it has work from the member that named it.
   const later = turnNote(members[1], { ...facts, before: ['a', 'b'], mark: '0f1e2d3c4b5a6978' });
@@ -220,10 +230,15 @@ test('a reply that names a member gives it the next turn and no other; nobody, a
   assert.match(rec.system, /\n\[botdot [0-9a-f]{16} · the member that handed the work on to you\] 🤖 Hand Alfa\nThe member named on the line above handed the work on to you by naming you in its reply/);
   assert.doesNotMatch(rec.system, /The owner wrote the message below to the group/);
   assert.ok(rec.system.includes('The issue is written. @HandBravo the switch goes in the settings page'), "with the reply that named it, in the group's chat");
+  // That reply is the one entry marked as what handed the work on, on botdot's line, and the turn says where to look (#2021).
+  assert.equal(rec.system.split("a teammate's reply that handed the work on to you ·").length - 1, 1);
+  assert.match(rec.system, /\n\n\[botdot ([0-9a-f]{16}) · a teammate's reply that handed the work on to you · [^\]]+\] 🤖 Hand Alfa, a teammate \(a bot, not the owner\), replied to the message you are answering now:\nThe issue is written\./);
+  assert.match(rec.system, /by naming you in its reply, which is in the group's chat below, the entry whose first line says "a teammate's reply that handed the work on to you"/);
   assert.match(ranOf(srv, alfa).at(-1).system, /The owner wrote the message below to the group, and named you in it/);
   // What is kept: the turn with who handed it on, and each reply read once.
   const [m] = kept(srv, group);
   assert.deepEqual(m.turns.map((x) => [x.botId, x.by?.id, x.read]), [[alfa.id, undefined, true], [bravo.id, alfa.id, true]]);
+  assert.equal(m.turns[1].by.run, first.id, 'kept with the run whose reply handed it on');
   assert.deepEqual([m.line, m.handed, m.done, m.limit], [[], undefined, true, undefined]);
   // Its reply is a new reply of the group, and rings for nothing.
   const ended = f.events.filter((e) => e.type === 'group_run_finished' && e.data.groupMessageId === one.data.id).map((e) => e.data);
@@ -397,7 +412,8 @@ test('after 12 replies since the owner wrote the line stops and says so, passes 
   assert.equal(f.events.filter((e) => e.type === 'group_limit').length, 1, 'said once');
   assert.ok(f.events.filter((e) => e.type === 'group_run_finished').every((e) => e.data.notify === false), 'and nothing rings');
   const onDisk = kept(srv, group)[0];
-  assert.deepEqual([onDisk.line, onDisk.handed, typeof onDisk.limit, onDisk.done], [[ping.id], { [ping.id]: who(pong) }, 'string', undefined]);
+  assert.deepEqual([onDisk.line, onDisk.handed, typeof onDisk.limit, onDisk.done], [[ping.id], { [ping.id]: { ...who(pong), run: onDisk.handed[ping.id].run } }, 'string', undefined]);
+  assert.match(onDisk.handed[ping.id].run, /^\d{14}-/, 'and the run whose reply handed it on');
   await sleep(300); // past the moment a turn would have started
   assert.equal(srv.runs().filter((x) => x.stdin === text).length, 13);
 
@@ -613,4 +629,30 @@ test("the reply of a run that carried on after the owner's OK hands on, though i
   const counted = repliesOf(stoppedAt, again.data.id);
   assert.deepEqual([counted.length, counted.filter((r) => r.botId === coder.id).length, counted[1].continues], [12, 7, counted[0].id], 'the reply that stopped and the one that carried on are two of the twelve');
   await srv.api(`/group-chats/${group.id}/stop`, { method: 'POST' });
+});
+
+test("a handed-on turn that carries on after the owner's OK still has the reply that handed it the work marked in the chat (#2021)", async () => {
+  const { refuse, asksOf, answer } = kit(srv);
+  const { group, bots: [coder, reviewer] } = await team(srv, 'Marked', ['Marked Coder', 'Marked Reviewer']);
+  reply(srv, coder, 'The patch is ready. @MarkedReviewer please review it.');
+  hold(srv, coder);
+  const sent = await send(srv, group, { text: '@MarkedCoder write the patch' });
+  await waitFor(() => ranOf(srv, coder).length === 1, { what: 'the coder at work' });
+  refuse([LIST]); // the reviewer's turn, which starts when the coder's reply is read, is stopped for the owner's OK
+  letGo(srv, coder);
+  const [ask] = await waitFor(async () => { const a = await asksOf(reviewer); return a.length ? a : null; }, { what: "the reviewer's card" });
+  const first = ranOf(srv, reviewer).at(-1).system;
+  refuse([]);
+  reply(srv, reviewer, 'Reviewed: nothing to add.');
+  await answer(ask, true);
+  const done = await settled(srv, group, sent.data.id);
+  const [handing, stopped, carried] = repliesOf(done, sent.data.id);
+  assert.deepEqual([handing.botId, stopped.botId, carried.botId, carried.continues], [coder.id, reviewer.id, reviewer.id, stopped.id]);
+  const marks = (system) => system.match(/\n\n\[botdot [0-9a-f]{16} · a teammate's reply that handed the work on to you · [^\]]+\] .*Marked Coder, a teammate \(a bot, not the owner\), replied to the message you are answering now:\nThe patch is ready\./g) || [];
+  assert.equal(marks(first).length, 1);
+  const again = ranOf(srv, reviewer).at(-1).system;
+  assert.notEqual(again, first);
+  assert.equal(marks(again).length, 1, 'the turn that carries on has the same mark');
+  assert.match(again, /botdot has started you again on your turn/);
+  assert.match(again, /the entry whose first line says "a teammate's reply that handed the work on to you"/);
 });

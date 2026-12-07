@@ -686,5 +686,9 @@
     "other": "{who}의 보고서가 준비됐어요"
   },
   "{a} and {b}": "{a}, {b}",
-  "{a}, {b} and others": "{a}, {b} 외"
+  "{a}, {b} and others": "{a}, {b} 외",
+  "Alerts above {value}": "{value} 초과 시 알림",
+  "Alerts below {value}": "{value} 미만 시 알림",
+  "Alerts when it is {value}": "{value}일 때 알림",
+  "Alerts when it changes from {value}": "{value}에서 바뀌면 알림"
 }

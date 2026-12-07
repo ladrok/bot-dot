@@ -52,6 +52,7 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.ui.graphics.SolidColor
@@ -196,7 +197,8 @@ fun DashboardScreen(app: BotDotApp, onBot: (String) -> Unit, onNeeds: () -> Unit
                     Blocks(list, parseColor(tileColor(t, dash?.tiles.orEmpty(), bots), p.faint), "panel", controlsFor(t),
                         Modifier.heightIn(max = 520.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()))
                     // How often it refreshes, and who changes it (#42); not under one block's own pop-up.
-                    refreshLine(t)?.takeIf { only == null }?.let { Text(it, color = p.faint, fontSize = Type.s12, modifier = Modifier.padding(top = Space.s16)) }
+                    t.alert?.takeIf { only == null && it.text.isNotEmpty() }?.let { Text(it.text, color = p.faint, fontSize = Type.s12, modifier = Modifier.padding(top = Space.s16)) }
+                    refreshLine(t)?.takeIf { only == null }?.let { Text(it, color = p.faint, fontSize = Type.s12, modifier = Modifier.padding(top = Space.s8)) }
                 }
             },
             confirmButton = {},
@@ -236,6 +238,7 @@ fun DashboardScreen(app: BotDotApp, onBot: (String) -> Unit, onNeeds: () -> Unit
         ModalBottomSheet(onDismissRequest = { asking = null }) {
             Column(Modifier.fillMaxWidth().padding(start = Space.s16, end = Space.s16, bottom = Space.s24).imePadding()) {
                 Text(t.title, color = p.text, fontSize = Type.s16, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                t.alert?.takeIf { it.text.isNotEmpty() }?.let { Text(it.text, color = p.faint, fontSize = Type.s12, modifier = Modifier.padding(top = Space.s4)) }
                 BasicTextField(
                     text, { text = it },
                     textStyle = TextStyle(color = p.text, fontSize = Type.s16, lineHeight = Type.line24),
@@ -470,6 +473,8 @@ private fun TileCard(t: Tile, color: String, waiting: Boolean, flash: String?, c
                 Box(Modifier.weight(1f, fill = false)) {
                     if (kpi) Text(t.title, color = p.muted, fontSize = Type.s14, maxLines = 1, overflow = TextOverflow.Ellipsis) else Title(t.title)
                 }
+                // An alert (ADR 303): a small bell after the title, in a warning's colour while the value is past the mark; its words are the server's.
+                t.alert?.takeIf { it.text.isNotEmpty() }?.let { a -> Icon(Icons.Outlined.Notifications, contentDescription = a.text, tint = if (a.passed) p.warnText else p.faint, modifier = Modifier.padding(start = Space.s8).size(14.dp)) }
                 if (t.kind == "note" && t.at != null) Text("  " + shortTime(t.at), color = p.faint, fontSize = Type.s12, maxLines = 1)
                 Spacer(Modifier.weight(1f).size(1.dp))
                 if (t.kind == "page" && t.at != null) Text(dev.botdot.app.data.Pages.age(t.at, kotlin.time.Instant.fromEpochMilliseconds(now)), color = p.faint, fontSize = Type.s12, fontFamily = GeistMono, maxLines = 1, modifier = Modifier.padding(start = Space.s8))

@@ -801,5 +801,9 @@
     "many": "Raporty botów {who} są gotowe"
   },
   "{a} and {b}": "{a} i {b}",
-  "{a}, {b} and others": "{a}, {b} i inne"
+  "{a}, {b} and others": "{a}, {b} i inne",
+  "Alerts above {value}": "Alert powyżej {value}",
+  "Alerts below {value}": "Alert poniżej {value}",
+  "Alerts when it is {value}": "Alert, gdy jest {value}",
+  "Alerts when it changes from {value}": "Alert, gdy zmieni się z {value}"
 }

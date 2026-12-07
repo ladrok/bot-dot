@@ -692,5 +692,9 @@
     "other": "Rapporten van {who} zijn klaar"
   },
   "{a} and {b}": "{a} en {b}",
-  "{a}, {b} and others": "{a}, {b} en anderen"
+  "{a}, {b} and others": "{a}, {b} en anderen",
+  "Alerts above {value}": "Meldt bij meer dan {value}",
+  "Alerts below {value}": "Meldt bij minder dan {value}",
+  "Alerts when it is {value}": "Meldt als het {value} is",
+  "Alerts when it changes from {value}": "Meldt als het verandert van {value}"
 }

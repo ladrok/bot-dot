@@ -94,6 +94,10 @@ _Avoid_: dashboard, home, panel
 One thing on the Board: a switch, a button, a value, a list, a note, a group of tiles, a bot's page, or one built from blocks. A tile with a source belongs to a bot, whose saved logins and workspace it uses.
 _Avoid_: card (a card waits in Needs you), widget
 
+**Alert**:
+The mark a value tile carries when the owner asked to be told about it ("tell me when it passes 100"): above, below, equal to, or changed from a value, set by chat. The tile keeps reading while the Board is closed, and the value passing the mark is one item for a look ([ADR 303](docs/adr/303-a-board-tile-can-alert-its-value-passing-a-mark-reaches-the-owner-in-a-look.md)): said once, not while the value stays past it. A tile with one shows a small bell. Not a watch (a watch is the Chief's one-time wait for a change, [ADR 248](docs/adr/248-a-bot-that-waits-watches-and-botdot-wakes-it.md)), and not the project board's cards or a handed item.
+_Avoid_: notification (that is the phone's), warning
+
 **Keypad**:
 The team as pages of keys, with the Board's values and Needs you above them ([ADR 029](docs/adr/029-a-wide-window-opens-on-the-keypad-with-one-chat-on-the-right.md)): a phone's home. On the web page from 1001 px and on Android from 840 dp the list and the main panel replace it ([ADR 283](docs/adr/283-a-wide-window-is-a-list-and-one-main-panel.md)).
 _Avoid_: grid, dashboard, launcher, home screen
@@ -218,7 +222,7 @@ _Avoid_: proactive message, nudge, push, tip of the day
 
 **Handed item**:
 One thing a bot noticed in its work that the user did not ask about, which it hands the Chief of Staff to raise (ADR 296): up to 200 characters, and how many days it matters (2 by default, 7 at most). It is not a message and not a card: the Chief is told it, with the bot's name and whether the bot had read outside content, in a plain look, and decides whether to say it. When it does, the message names the bot and counts as one unasked message of the day. It starts no look, a bot hands over 3 a day and has 10 waiting, and it is gone when it was said, when its days are over or when the bot takes it back. Facts about the work only: how the user's days go is the Chief's alone to notice (ADR 212).
-_Avoid_: alert, notification, report (a scheduled job's), suggestion (a card that waits for Approve)
+_Avoid_: alert (a tile's alert is another thing), notification, report (a scheduled job's), suggestion (a card that waits for Approve)
 
 **Meeting follow-up**:
 An unasked message a look may write after a meeting of the user's calendar that had another person in it, lasted 15 minutes or more and ended in the last 3 hours (ADR 294): it names the meeting and who was there and offers one step (add the to-dos, draft the follow-up) as answer buttons, the last one a no. It is an offer: the user's tap starts the work, and a no is remembered as every no is. It starts no look of its own, and an owner who never answers these stops getting them.

@@ -698,5 +698,9 @@
     "many": "Отчёты готовы: {who}"
   },
   "{a} and {b}": "{a} и {b}",
-  "{a}, {b} and others": "{a}, {b} и другие"
+  "{a}, {b} and others": "{a}, {b} и другие",
+  "Alerts above {value}": "Уведомит, если больше {value}",
+  "Alerts below {value}": "Уведомит, если меньше {value}",
+  "Alerts when it is {value}": "Уведомит, если станет {value}",
+  "Alerts when it changes from {value}": "Уведомит, если изменится с {value}"
 }

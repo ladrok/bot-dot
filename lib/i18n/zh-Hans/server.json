@@ -686,5 +686,9 @@
     "other": "{who} 的汇报已就绪"
   },
   "{a} and {b}": "{a}和{b}",
-  "{a}, {b} and others": "{a}、{b}等"
+  "{a}, {b} and others": "{a}、{b}等",
+  "Alerts above {value}": "高于{value}时提醒",
+  "Alerts below {value}": "低于{value}时提醒",
+  "Alerts when it is {value}": "为{value}时提醒",
+  "Alerts when it changes from {value}": "从{value}变化时提醒"
 }

@@ -686,5 +686,9 @@
     "other": "Laporan {who} sudah siap"
   },
   "{a} and {b}": "{a} dan {b}",
-  "{a}, {b} and others": "{a}, {b}, dan lainnya"
+  "{a}, {b} and others": "{a}, {b}, dan lainnya",
+  "Alerts above {value}": "Peringatan di atas {value}",
+  "Alerts below {value}": "Peringatan di bawah {value}",
+  "Alerts when it is {value}": "Peringatan saat nilainya {value}",
+  "Alerts when it changes from {value}": "Peringatan saat nilainya berubah dari {value}"
 }

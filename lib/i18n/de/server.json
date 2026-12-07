@@ -754,5 +754,9 @@
     "other": "Berichte von {who} sind fertig"
   },
   "{a} and {b}": "{a} und {b}",
-  "{a}, {b} and others": "{a}, {b} und andere"
+  "{a}, {b} and others": "{a}, {b} und andere",
+  "Alerts above {value}": "Meldet sich über {value}",
+  "Alerts below {value}": "Meldet sich unter {value}",
+  "Alerts when it is {value}": "Meldet sich bei {value}",
+  "Alerts when it changes from {value}": "Meldet sich, wenn es sich von {value} ändert"
 }

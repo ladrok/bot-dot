@@ -173,8 +173,6 @@
   "Controls": "Управление",
   "Refresh": "Обновить",
   "Tiles for the things you use most: a light switch, the temperature, a shopping list, a morning summary.": "Плитки для того, чем вы пользуетесь чаще всего: выключатель света, температура, список покупок, утренняя сводка.",
-  "Nothing is on it yet. Tell the Chief or any bot, for example: {example}": "Здесь пока пусто. Скажите Шефу или любому боту, например: {example}",
-  "“Put a shopping list on my board.”": "«Добавь список покупок на мою доску».",
   "Suggested": "Предложенные",
   "Its script": "Скрипт",
   "Not this one": "Не надо",
@@ -2066,5 +2064,7 @@
   "Wide": "Широкая",
   "Big": "Большая",
   "Full width": "На всю ширину",
-  "Size: {size}": "Размер: {size}"
+  "Size: {size}": "Размер: {size}",
+  "Add a tile": "Добавить плитку",
+  "Put on my Board: ": "Добавь на мою Доску: "
 }

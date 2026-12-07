@@ -718,5 +718,8 @@
     "one": "{writer} zit niet meer in de groep, dus {names} kwam niet aan de beurt.",
     "other": "{writer} zit niet meer in de groep, dus {names} kwamen niet aan de beurt."
   },
-  "The group stopped and waits for you.": "De groep is gestopt en wacht op jou."
+  "The group stopped and waits for you.": "De groep is gestopt en wacht op jou.",
+  "Add a tile": "Tegel toevoegen",
+  "Put on my Board: ": "Zet op mijn Bord: ",
+  "“Put a shopping list on my board.”": "“Zet een boodschappenlijst op mijn bord.”"
 }

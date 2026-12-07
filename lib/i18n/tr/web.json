@@ -170,8 +170,6 @@
   "Controls": "Denetimler",
   "Refresh": "Yenile",
   "Tiles for the things you use most: a light switch, the temperature, a shopping list, a morning summary.": "En çok kullandığın şeyler için kutucuklar: bir ışık anahtarı, sıcaklık, alışveriş listesi, sabah özeti.",
-  "Nothing is on it yet. Tell the Chief or any bot, for example: {example}": "Henüz boş. Şefe ya da herhangi bir bota söyle, örneğin: {example}",
-  "“Put a shopping list on my board.”": "“Panoma bir alışveriş listesi koy.”",
   "Suggested": "Önerilenler",
   "Its script": "Betiği",
   "Not this one": "Bu olmasın",
@@ -2007,5 +2005,7 @@
   "Wide": "Geniş",
   "Big": "Büyük",
   "Full width": "Tam genişlik",
-  "Size: {size}": "Boyut: {size}"
+  "Size: {size}": "Boyut: {size}",
+  "Add a tile": "Kutucuk ekle",
+  "Put on my Board: ": "Panoma ekle: "
 }

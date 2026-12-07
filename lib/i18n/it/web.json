@@ -173,8 +173,6 @@
   "Controls": "Comandi",
   "Refresh": "Aggiorna",
   "Tiles for the things you use most: a light switch, the temperature, a shopping list, a morning summary.": "Riquadri per ciò che usi di più: un interruttore della luce, la temperatura, la lista della spesa, un riepilogo mattutino.",
-  "Nothing is on it yet. Tell the Chief or any bot, for example: {example}": "Per ora è vuota. Dillo al Capo o a qualsiasi bot, per esempio: {example}",
-  "“Put a shopping list on my board.”": "«Metti una lista della spesa sulla mia bacheca.»",
   "Suggested": "Suggeriti",
   "Its script": "Il suo script",
   "Not this one": "Non questo",
@@ -2066,5 +2064,7 @@
   "Wide": "Largo",
   "Big": "Grande",
   "Full width": "Tutta la larghezza",
-  "Size: {size}": "Dimensione: {size}"
+  "Size: {size}": "Dimensione: {size}",
+  "Add a tile": "Aggiungi un riquadro",
+  "Put on my Board: ": "Metti sulla mia Bacheca: "
 }

@@ -1,9 +1,10 @@
 // Optional browser check of the Board in the web list (BOARD-001): NODE_PATH=<directory containing playwright> node test/browser/board.cjs
 // On a fresh botdot server the list shows the strip "Board · Nothing on it yet ›" above the Chief of Staff,
 // whole on one line at 1440px, at the list's narrowest width (200px, in a 600px window) and on a phone (390px).
-// A tap opens the page headed "Board" with its two lines. A tile added through the API takes the text's place,
-// and removing it brings the text back; a tile whose script waits for the OK leaves the text; a bot's
-// suggestion shows under the two lines; typing in Search hides the strip; the strip is no contact row.
+// A tap opens the page headed "Board" with its line and Add a tile. A tile added through the API takes their place,
+// with Add in the head, and removing it brings them back; a tile whose script waits for the OK leaves them; a bot's
+// suggestion shows under them; typing in Search hides the strip; the strip is no contact row. Add a tile opens a new
+// chat with the Chief, its box started "Put on my Board: " and nothing sent.
 // SHOTS=<folder> keeps a picture of each. Scratch data and the stand-in Claude only.
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -13,7 +14,6 @@ const { startServer, makeBot, heldRun, self, waitFor } = require('../helpers');
 const EMPTY = 'Board · Nothing on it yet';
 const LINES = [
   'Tiles for the things you use most: a light switch, the temperature, a shopping list, a morning summary.',
-  'Nothing is on it yet. Tell the Chief or any bot, for example: “Put a shopping list on my board.”',
 ];
 
 (async () => {
@@ -112,11 +112,11 @@ const LINES = [
     const colours = await page.evaluate(() => {
       const colour = (name) => { const el = document.createElement('i'); el.style.color = `var(${name})`; document.body.append(el); const c = getComputedStyle(el).color; el.remove(); return c; };
       const empty = document.querySelector('#view-dashboard .dash-empty');
-      return { example: getComputedStyle(empty.querySelector('i')).color, exampleText: empty.querySelector('i').innerText, line: getComputedStyle(empty.querySelector('p')).color, text: colour('--text'), muted: colour('--muted') };
+      return { line: getComputedStyle(empty.querySelector('p')).color, muted: colour('--muted') };
     });
-    assert.equal(colours.exampleText, '“Put a shopping list on my board.”');
-    assert.equal(colours.example, colours.text, 'the example in the text colour');
     assert.equal(colours.line, colours.muted);
+    assert.equal(await page.locator('#view-dashboard .dash-empty .btn.primary[data-board-add]').innerText(), 'Add a tile');
+    assert.equal(await count('#view-dashboard [data-board-add]'), 1, 'no Add in the head of an empty Board');
     assert.ok((await strip.getAttribute('class')).split(' ').includes('active'), 'the strip is marked while the Board is open');
     await shot('1440-empty-board');
 
@@ -130,6 +130,8 @@ const LINES = [
     await page.locator(`#view-dashboard [data-tile="${tile.data.id}"]`).waitFor();
     assert.equal(await count('#view-dashboard .dash-empty'), 0);
     assert.equal(await page.locator('#view-dashboard h1').innerText(), 'Board');
+    assert.equal(await page.locator('#view-dashboard .board-tools [data-board-add]').innerText(), 'Add', 'Add in the head');
+    assert.equal(await count('#view-dashboard .btn.primary[data-board-add]'), 0);
     await shot('1440-one-tile');
     assert.equal((await srv.api(`/dashboard/tiles/${tile.data.id}`, { method: 'DELETE' })).data.ok, true);
     await page.locator('#contacts .dash-strip .none').waitFor();
@@ -165,8 +167,19 @@ const LINES = [
     srv.unhold();
     srv.release(rec);
 
+    // ---- Add a tile: a new chat with the Chief, its box started, nothing sent ----
+    const chats = async () => (await srv.api('/chief')).data.chats;
+    const asked = await chats();
+    await page.locator('#view-dashboard [data-board-add]').click();
+    await page.locator('#view-chief:not(.hidden) form.composer textarea').waitFor();
+    const typed = await page.evaluate(() => { const ta = document.querySelector('#view-chief form.composer textarea'); return { value: ta.value, focused: document.activeElement === ta, at: ta.selectionStart }; });
+    assert.deepEqual(typed, { value: 'Put on my Board: ', focused: true, at: 'Put on my Board: '.length });
+    assert.equal(await page.evaluate(() => state.chatId), null, 'a new chat');
+    assert.deepEqual(await chats(), asked, 'nothing sent');
+    await shot('1440-add-opens-the-chief');
+
     assert.deepEqual(errors, []);
-    console.log(`PASS: the Board's strip at zero tiles reads "${EMPTY} ›", whole on one line (the text takes ${Object.entries(measured).map(([at, px]) => `${px} at ${at}`).join(', ')}), above the Chief of Staff and no contact row; Search hides it; a tap opens the page headed "Board" with its two lines; a tile takes the text's place and its removal brings the text back; a tile waiting for the OK and a bot's suggestion leave the text; no browser errors.`);
+    console.log(`PASS: the Board's strip at zero tiles reads "${EMPTY} ›", whole on one line (the text takes ${Object.entries(measured).map(([at, px]) => `${px} at ${at}`).join(', ')}), above the Chief of Staff and no contact row; Search hides it; a tap opens the page headed "Board" with its line and Add a tile; a tile takes their place with Add in the head, and its removal brings them back; a tile waiting for the OK and a bot's suggestion leave them; Add a tile opens a new chat with the Chief, its box started and nothing sent; no browser errors.`);
   } finally {
     srv.unhold();
     await browser?.close();

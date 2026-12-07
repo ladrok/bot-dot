@@ -15,7 +15,7 @@ const listDraw = (() => { const l = read('list.js'); return l.slice(l.indexOf('c
 // What board.js gives Home, as the page has it: the line under a tile and which tiles act where they stand.
 const board = read('board.js');
 const boardBits = `${board.slice(board.indexOf('const tileNote ='), board.indexOf('// sourced:'))}\n${board.slice(board.indexOf('const tapsInPlace ='), board.indexOf('// What a tap changed is drawn'))}`;
-function page({ tiles = [], items = [], runs = [], kept = null, root = null, pending = [], tapped = new Map(), popped = new Set() } = {}) {
+function page({ tiles = [], items = [], asking = [], drawCards = null, runs = [], kept = null, root = null, pending = [], tapped = new Map(), popped = new Set() } = {}) {
   const state = { dash: { tiles, pending }, bots: BOTS, view: 'home' };
   const calls = [];
   const store = new Map(kept ? [['botdot.home.tab', kept]] : []);
@@ -25,8 +25,8 @@ function page({ tiles = [], items = [], runs = [], kept = null, root = null, pen
     boardTiles: () => tiles, canHome: () => true, chiefTitle: () => 'Chief of Staff', chiefFigure: () => '<i class="chief"></i>',
     botById: (id) => BOTS.find((b) => b.id === id) || null, groupBot: (t) => t.group || null,
     botFigure: (color) => `<i class="head" data-c="${color}"></i>`, stripKpi: (t, label = t.title) => `<span class="kp-card">${esc(label)}|${esc(t.value)}</span>`,
-    needsItems: () => items, batched: (list) => list,
-    drawNeedCards: (panel) => { panel.innerHTML = '<div class="need-grid"></div>'; panel.dataset.sig = 'cards'; },
+    needsItems: () => items, batched: (list) => list, askingItems: () => asking, needsCount: () => items.length + asking.length,
+    drawNeedCards: drawCards || ((panel) => { panel.innerHTML = '<div class="need-grid"></div>'; panel.dataset.sig = 'cards'; }),
     activityRuns: () => runs, runFigure: (r) => `<i class="head" data-bot="${r.botId}"></i>`, plain: (t) => String(t || '').replace(/[#*_`]+/g, ' ').replace(/\s+/g, ' ').trim(),
     shortTime: (iso) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
     $: (sel, from) => (from && from !== root ? from.querySelector?.(sel) : els[sel]) || null,
@@ -35,7 +35,7 @@ function page({ tiles = [], items = [], runs = [], kept = null, root = null, pen
     tapTile: (t) => calls.push(['tapTile', t.id]), showBoardTile: (t) => calls.push(['showBoardTile', t.id]),
     localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, v) },
   });
-  vm.runInContext(`${listDraw}\n${boardBits}\n${home}\nObject.assign(this, { tapHomeTile, HOME_TABS, homeTileHTML, homeBoardHTML, homeTabsHTML, homeToday, homeRunLine, homeActivityHTML, pickHomeTab, homeTabKey, renderHome });`, ctx);
+  vm.runInContext(`${listDraw}\n${boardBits}\n${home}\nObject.assign(this, { tapHomeTile, drawHomeNeeds, HOME_TABS, homeTileHTML, homeBoardHTML, homeTabsHTML, homeToday, homeRunLine, homeActivityHTML, pickHomeTab, homeTabKey, renderHome });`, ctx);
   return { ctx, state, store, calls };
 }
 
@@ -73,6 +73,23 @@ test('web: Today\'s tabs are a list: Needs you first, with how many wait, select
   // Another tab is one entry more.
   ctx.HOME_TABS.push({ id: 'third', label: () => 'Third', count: () => 0, draw() {} });
   assert.equal((ctx.homeTabsHTML().match(/role="tab"/g) || []).length, 3);
+});
+
+test('web: a bot that asks counts on the Needs you tab, and the tab says "All done." only with no cards and no question', () => {
+  const asking = [{ key: 'asks:bot:mail', bot: BOTS[0], text: 'Which invoice?' }];
+  assert.match(page({ asking }).ctx.homeTabsHTML(), /data-home-tab="needs">Needs you<span class="count hot">1<\/span>/, 'a question and no card: one');
+  assert.match(page({ items: [{ key: 'a' }], asking }).ctx.homeTabsHTML(), /<span class="count hot">2<\/span>/, 'a card and a question: two');
+  const drawn = (asked) => {
+    let heading = null;
+    const { ctx } = page({ asking: asked, drawCards: (panel, items, head, list) => { heading = head([], {}); panel.passed = list; } });
+    const panel = element();
+    ctx.drawHomeNeeds(panel);
+    return { heading, passed: panel.passed };
+  };
+  const asked = drawn(asking);
+  assert.equal(asked.heading, '', 'no "All done." while a bot asks');
+  assert.deepEqual([...asked.passed].map((x) => x.key), ['asks:bot:mail'], 'the entry is handed to the cards');
+  assert.match(drawn([]).heading, /<p class="home-none">All done\.<\/p>/, 'nothing waits: All done.');
 });
 
 test('web: Home\'s cards are the Needs you page\'s: both draw them with drawNeedCards', () => {

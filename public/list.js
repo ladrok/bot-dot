@@ -191,7 +191,7 @@ function drawContacts(before = () => {}) {
   const pages = shownPages(allPages, q);
   const filtering = pages !== allPages;
   const pinned = (pages.find((p) => p.kind === 'pinned')?.keys || []).map(row);
-  if (!q && allPages.length) lead.push(waitingSwitchHTML(allPages, !pages.length));
+  if (!q && allPages.length) lead.push(waitingSwitchHTML(allPages, pages.every((p) => p.kind === 'pinned')));
   lead.push(...pinned);
   const rooms = !q && typeof roomsRowHTML === 'function' ? roomsRowHTML() : ''; // shared rooms, when they are on (rooms.js)
   if (rooms) lead.push(rooms);
@@ -311,14 +311,15 @@ function keyWaits(x) {
 const keyOpen = (x) => (x.members ? state.view === 'group' && state.groupId === x.id : state.view === 'bot' && state.botId === x.id);
 // The pages as the list shows them: all, or while "Waiting on me" is on (and nothing is searched) the waiting ones.
 const shownPages = (pages, q = '') => (!q && listWaiting() ? Keypad.only(pages, (x) => keyWaits(x) || keyOpen(x)) : pages);
-// The switch over the bots: All, or Waiting on me with how many wait. `none`: nothing shows under it.
+// The switch over the bots: All, or Waiting on me with how many wait. `none`: nothing but Pinned shows under it, and
+// with none that waits the list says so.
 function waitingSwitchHTML(pages, none) {
   const on = listWaiting();
   const n = pages.flatMap((p) => p.keys).filter(keyWaits).length;
   return `<div class="list-filter" role="group" aria-label="${esc(tr('Show'))}">`
     + `<button type="button" data-list-waiting="0" aria-pressed="${!on}"${on ? '' : ' class="on"'}>${tr('All')}</button>`
     + `<button type="button" data-list-waiting="1" aria-pressed="${on}"${on ? ' class="on"' : ''}>${tr('Waiting on me')}${n ? `<span class="n">${n}</span>` : ''}</button></div>`
-    + (on && none ? `<div class="list-empty">${tr('No bot waits on you.')} <button type="button" data-list-waiting="0">${tr('Show all')}</button></div>` : '');
+    + (on && none && !n ? `<div class="list-empty">${tr('No bot waits on you.')} <button type="button" data-list-waiting="0">${tr('Show all')}</button></div>` : '');
 }
 const wireWaitingSwitch = (el) => $$('[data-list-waiting]', el).forEach((b) => (b.onclick = () => setListWaiting(b.dataset.listWaiting === '1')));
 // A key's state as one line under its name (#664): a coloured dot and the status's words: green while it works, where
@@ -412,7 +413,7 @@ function drawKeypadSections(pages) {
   const section = (p, n) => `<section class="kp-section${p.kind === 'pinned' ? ' kp-sec-pinned' : ''}${pageFolded(p) ? ' folded' : ''}" data-section="${n}">${p.kind === 'pinned' ? '' : `<h3 class="kp-sec-head">${pageHead(p, `data-section-fold="${n}"`)}</h3>`}<div class="kp-sec-keys">${pageFolded(p) ? '' : p.keys.map((x, i) => keyHTML(x, i, n)).join('')}</div></section>`;
   const pinned = pages[0]?.kind === 'pinned' ? 1 : 0;
   const cats = pages.slice(pinned).map((p, n) => section(p, n + pinned)).join('');
-  drawHTML(sections, `${all.length ? waitingSwitchHTML(all, !pages.length) : ''}${pinned ? section(pages[0], 0) : ''}${cats ? `<div class="kp-cats">${cats}</div>` : ''}`);
+  drawHTML(sections, `${all.length ? waitingSwitchHTML(all, pages.every((p) => p.kind === 'pinned')) : ''}${pinned ? section(pages[0], 0) : ''}${cats ? `<div class="kp-cats">${cats}</div>` : ''}`);
   wireWaitingSwitch(sections);
   $$('[data-section-fold]', sections).forEach((el) => (el.onclick = () => foldPage(pages[Number(el.dataset.sectionFold)])));
   $$('[data-section-key]', sections).forEach((el) => (el.onclick = () => { const [n, i] = el.dataset.sectionKey.split('.').map(Number); openKey(pages[n].keys[i]); }));

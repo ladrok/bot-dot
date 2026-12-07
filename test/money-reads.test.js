@@ -19,7 +19,7 @@ const HOUR = 60 * 60e3;
 // Stripe's list objects, under Composio's `data`.
 const stripeList = (rows) => ({ data: { object: 'list', data: rows, has_more: false } });
 const dispute = (over = {}) => ({ id: 'dp_1', object: 'dispute', amount: 12000, currency: 'usd', reason: 'product_not_received', status: 'needs_response', livemode: true, created: unix(NOW) - 86400, evidence_details: { due_by: unix(DUE), has_evidence: false, past_due: false, submission_count: 0 }, ...over });
-const payout = (over = {}) => ({ id: 'po_1', object: 'payout', amount: 120000, currency: 'eur', status: 'failed', failure_code: 'account_closed', failure_message: 'The bank account has been closed.', livemode: true, created: unix(NOW) - 2 * 86400, ...over });
+const payout = (over = {}) => ({ id: 'po_1', object: 'payout', amount: 120000, currency: 'eur', status: 'failed', failure_code: 'account_closed', failure_message: 'The bank account has been closed.', livemode: true, created: unix(NOW) - 4 * 86400, arrival_date: unix(NOW) - 2 * 86400, ...over });
 // QuickBooks' query answer: { QueryResponse: { Invoice: [...] } }, under Composio's `data`.
 const qb = (rows) => ({ data: { QueryResponse: { Invoice: rows, startPosition: 1, maxResults: rows.length } } });
 const invoice = (over = {}) => ({ Id: '145', DocNumber: '1042', TxnDate: '2026-10-25', DueDate: '2026-11-25', TotalAmt: 1250, Balance: 1250, CurrencyRef: { value: 'USD', name: 'United States Dollar' }, CustomerRef: { value: '58', name: 'Acme Ltd' }, ...over });
@@ -30,7 +30,7 @@ const answersOf = (over = {}) => ({
   XERO_LIST_INVOICES: xero([xinv(), xinv({ InvoiceID: 'bill-1', Type: 'ACCPAY' }), xinv({ InvoiceID: 'paid-1', Status: 'PAID', AmountDue: 0 }), xinv({ InvoiceID: 'void-1', Status: 'VOIDED' }), xinv({ InvoiceID: 'soon-1', DueDateString: '2026-12-08T00:00:00' }), xinv({ InvoiceID: 'old-date', DueDateString: undefined, DueDate: '/Date(1764028800000+0000)/', InvoiceNumber: 'INV-0043' })]),
   QUICKBOOKS_QUERY_INVOICES: qb([invoice(), invoice({ Id: '146', DocNumber: '1043', DueDate: '2026-12-06', Balance: 80, CustomerRef: { name: 'Beta' } }), invoice({ Id: '147', DueDate: '2026-12-07' }), invoice({ Id: '148', Balance: 0 }), invoice({ Id: '149', DueDate: '2026-12-30' })]),
   STRIPE_LIST_DISPUTES: stripeList([dispute(), dispute({ id: 'dp_2', status: 'won' }), dispute({ id: 'dp_3', status: 'warning_needs_response' }), dispute({ id: 'dp_4', livemode: false })]),
-  STRIPE_LIST_PAYOUTS: stripeList([payout(), payout({ id: 'po_old', created: unix(NOW) - 8 * 86400 }), payout({ id: 'po_paid', status: 'paid' })]),
+  STRIPE_LIST_PAYOUTS: stripeList([payout(), payout({ id: 'po_old', created: unix(NOW) - 12 * 86400, arrival_date: unix(NOW) - 8 * 86400 }), payout({ id: 'po_slow', created: unix(NOW) - 12 * 86400, arrival_date: unix(NOW) - 1 * 86400 }), payout({ id: 'po_paid', status: 'paid' })]),
   ...over,
 });
 const make = ({ apps = ['stripe'], answers = answersOf(), quiet = () => false, check = null } = {}) => {
@@ -72,11 +72,11 @@ test('a Stripe payout that failed in the last 7 days is a weight-2 item, gone wh
   const { s, calls } = make();
   await s.read(NOW);
   assert.deepEqual(calls[1].args.status, 'failed', 'only failed payouts are asked for');
-  assert.equal(calls[1].args.created.gte, unix(NOW) - 7 * 86400);
+  assert.equal(calls[1].args.arrival_date.gte, unix(NOW) - 7 * 86400, 'by the day it was due: it fails after that, not after it was created');
   const p = moneyOf(s).filter((f) => f.key.includes(':payout:'));
-  assert.deepEqual(p.map((f) => [f.key, f.weight]), [['money:stripe:payout:po_1', 2]], 'a payout older than 7 days, or one that was paid, is none');
-  assert.equal(p[0].text, `Stripe: payout failed on 2026-12-05: 1200.00 EUR, reason "account closed" (https://dashboard.stripe.com/payouts/po_1)`);
-  assert.deepEqual(moneyOf(s, new Date(2026, 11, 12, 9, 0)).filter((f) => f.key.includes(':payout:')).length, 1, 'still there on the 7th day');
+  assert.deepEqual(p.map((f) => [f.key, f.weight]), [['money:stripe:payout:po_slow', 2], ['money:stripe:payout:po_1', 2]], 'a payout due more than 7 days ago, or one that was paid, is none; one created long ago but due lately is one');
+  assert.equal(p.find((f) => f.key.endsWith('po_1')).text, `Stripe: payout failed (it was due on 2026-12-05): 1200.00 EUR, reason "account closed" (https://dashboard.stripe.com/payouts/po_1)`);
+  assert.deepEqual(moneyOf(s, new Date(2026, 11, 12, 9, 0)).filter((f) => f.key.includes(':payout:')).length, 2, 'still there on the 7th day');
   assert.deepEqual(moneyOf(s, new Date(2026, 11, 13, 11, 0)).filter((f) => f.key.includes(':payout:')), [], 'gone after 7 days');
 });
 
@@ -97,7 +97,7 @@ test('a dispute closes when its status changes, a payout when it is gone from th
     const a = attention.create({ dataDir: dir, config: () => ({ router: 'haiku' }) });
     await s.read(NOW);
     a.refresh(s.signals(NOW), NOW);
-    assert.equal(a.open().filter((i) => i.kind === 'money').length, 2);
+    assert.equal(a.open().filter((i) => i.kind === 'money').length, 3);
     answers.STRIPE_LIST_DISPUTES = stripeList([dispute({ status: 'under_review' })]);
     answers.STRIPE_LIST_PAYOUTS = stripeList([]);
     const later = new Date(NOW.getTime() + HOUR);
@@ -143,7 +143,7 @@ test('only plain reads are run, and nothing that writes: every action asked is a
   }
   answers.STRIPE_LIST_PAYOUTS = new Error('signed out');
   await s.read(new Date(NOW.getTime() + HOUR));
-  assert.equal(moneyOf(s).length, 2, 'the last answer is kept');
+  assert.equal(moneyOf(s).length, 3, 'the last answer is kept');
   assert.match(logs.join('\n'), /Stripe wasn't read \(signed out\)/);
 });
 
@@ -240,7 +240,7 @@ test("a money item is put to no one: Jev is never asked about an amount or a cus
     const { s } = make({ apps: ['stripe'] });
     await s.read(NOW);
     a.refresh(s.signals(NOW), NOW);
-    assert.equal(a.open().filter((i) => i.kind === 'money' && i.weight === 2).length, 2);
+    assert.equal(a.open().filter((i) => i.kind === 'money' && i.weight === 2).length, 3);
     assert.equal(await a.wake({ now: NOW, nextLook: '12:00', nextInMin: 120 }), null, 'no look starts for it');
     assert.deepEqual(asked, [], 'nothing was sent to Jev');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }

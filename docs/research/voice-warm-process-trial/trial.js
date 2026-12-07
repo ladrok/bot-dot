@@ -138,7 +138,11 @@ async function runCase(spec, ctx) {
 async function runPrestarted(spec, ctx) {
   const turns = [];
   for (let i = 0; i < spec.turns; i++) {
-    const one = await runCase({ ...spec, turns: 1, mode: 'prestarted' }, ctx).catch((e) => { if (e.partial) turns.push(...e.partial.turns); throw e; });
+    const one = await runCase({ ...spec, turns: 1, mode: 'prestarted' }, ctx).catch((e) => {
+      // A refusal keeps the whole case: the turns measured before it and the refused one, under the case's own spec.
+      if (e.partial) { e.partial.turns.forEach((t) => { t.n = i; turns.push(t); }); e.partial = { spec, turns }; }
+      throw e;
+    });
     one.turns.forEach((t) => { t.n = i; turns.push(t); });
     if (one.turns.some((t) => t.error)) break;
     await L.sleep(ctx.opt.gap * 1000);

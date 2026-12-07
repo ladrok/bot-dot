@@ -13,8 +13,8 @@
 
 - **A group keeps one thing of a line: the message's file.** `to`, `line`, `turns`, `limit`, `done` and the other fields of [`lib/group-message.js`](../../lib/group-message.js), written by `lib/group-chat.js` as before. Everything else about a line (who is at work on it, who waits, who is next, whether anything of it starts now, how many replies it has) is **read**, never kept, from the run index, the runs at work and the queues.
 - **It is read through `lib/group-line.js` and nowhere else.** The module is a function of two things: the message record and a **world**, the read half of the `runs` dependency of `create` in `lib/group-chat.js` (`record`, `turns`, `atWork`, `waits`, `steering`, `steered`), with the members (`members.bot`, `members.paused`, `members.claudeOut`) and the group's messages. It writes nothing and keeps nothing, and answers fresh at every call. Nothing else derives who is at work or next.
-- **The world is the seam, and it has two adapters:** `lib/bots.js` in production (its run index, its `active` runs and its queues), and the hand-made worlds of the tests (`test/group-line.test.js` at the module's interface, `test/group-line-reasons.test.js` and `test/group-hands-on.test.js` through the group's chat). #2058 moves the production adapter out of `lib/bots.js`.
-- **Every change of state stays in `lib/group-chat.js`:** `advance`, the background timer, the limit, "Go on", "Stop all", hand-ons. They read the module and write the message as before. `lib/bots.js` asks the module (`groupChat.lines`) whether a waiting turn is held (`held`) and whether its member is skipped (`skips`); `together`, `holds` and `inBackground` are no exports of the group's chat any more, and `held` no longer restates what is at work.
+- **The world is the seam, and it has two adapters:** [`lib/group-runs.js`](../../lib/group-runs.js) in production, handed the run index, the `active` runs and the queues of `lib/bots.js` as arguments, and the hand-made worlds of the tests (`test/group-line.test.js` at the module's interface, `test/group-line-reasons.test.js` and `test/group-hands-on.test.js` through the group's chat, `test/group-runs-module.test.js` for the production adapter on stand-ins). #2058 moved it out of `lib/bots.js`; `lib/group-runs.js` requires none of it.
+- **Every change of state stays in `lib/group-chat.js`:** `advance`, the background timer, the limit, "Go on", "Stop all", hand-ons. They read the module and write the message as before. `lib/bots.js` asks the module (`groupChat.lines`), through `lib/group-runs.js`, whether a waiting turn is held (`held`) and whether its member is skipped (`skips`); `together`, `holds` and `inBackground` are no exports of the group's chat any more, and `held` no longer restates what is at work.
 - **The reasons a member's turn does not start are one fixed list** (`WHY` in `lib/group-line.js`), asked of a line as `why()`: `[{ botId, why }]`, a member that starts having none. They are checked in the order the line moves on in, and a reason a line has holds up everything behind it.
   - `busy`: its bot is at other work, and the turn waits in the bot's queue.
   - `earlier`: a message before it has a line that goes on with a member this one is for.
@@ -27,7 +27,7 @@
 
 ### Where each reason was decided before
 
-Lines of `lib/group-chat.js` and `lib/bots.js` on main at 5cf5d7afe.
+Lines of `lib/group-chat.js` and `lib/bots.js` on main at 5cf5d7afe (`held`, `skips` and the world have since moved to `lib/group-runs.js`, #2058).
 
 | Reason | Decided in | Now |
 | --- | --- | --- |
@@ -52,7 +52,7 @@ The list has one reason more than the plan of #2057 named: `inOrder`. The turns 
 
 - **Keep the line in the message's file** (a `stage` or a list of reasons), so that nothing is read from the stores. Rejected: it needs a migration of every group's file, and it makes a second copy of what the run index and the queues already say, which is how #2015 and #2016 went wrong. The file stays the only thing a group keeps.
 - **One call that decides everything `advance` does.** Rejected: `advance` writes between its reads (it reads the replies of the turns that ended, stops at the limit, drains a queue, gives a lost turn again), and each of those changes the answer. The module is read-only and `advance` asks it again after each write.
-- **A module that takes the stores as three arguments** (the run index, the runs at work, the queues). Rejected for the one `runs` dependency that `lib/group-chat.js` already has: it is what both adapters implement, and what #2058 moves.
+- **A module that takes the stores as three arguments** (the run index, the runs at work, the queues). Rejected for the one `runs` dependency that `lib/group-chat.js` already has: it is what both adapters implement, and what #2058 moved into `lib/group-runs.js`.
 - **Leave `held` in `lib/bots.js` and make it call `together`, `holds` and `inBackground`.** Rejected: that is the restatement this ADR removes.
 
 ## Consequences

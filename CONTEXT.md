@@ -195,6 +195,10 @@ A message the Chief of Staff wrote to the user after a look, without being asked
 An unasked message can be marked as **a question of the Chief's**: one it asks to learn something about the user. What the user types in answer is their own word (a note saved from it first, with their words quoted, is theirs); a tap on one of its answer buttons is the Chief's text, not theirs (ADR 288).
 _Avoid_: proactive message, nudge, push, tip of the day
 
+**Meeting follow-up**:
+An unasked message a look may write after a meeting of the user's calendar that had another person in it, lasted 15 minutes or more and ended in the last 3 hours (ADR 294): it names the meeting and who was there and offers one step (add the to-dos, draft the follow-up) as answer buttons, the last one a no. It is an offer: the user's tap starts the work, and a no is remembered as every no is. It starts no look of its own, and an owner who never answers these stops getting them.
+_Avoid_: meeting notes, minutes, recap, debrief
+
 **Facts card**:
 The card under the message of the one look that gets to know the user from 30 days of their mail and calendar (ADR 290): up to 8 facts it read, each a line the user can strike out, with Remember these and Not now. The user's tap saves the lines kept as shared notes, with no model, marked as read from their mail (not as something the user said) with the topic "from your mail"; a fact that is a note already is not saved twice. The message keeps its own answer buttons under the card.
 _Avoid_: profile card, onboarding card, memory screen

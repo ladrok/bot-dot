@@ -830,5 +830,6 @@
   "botdot did not get a clear answer from {app}, so it may or may not have been added. Look in {app}; if it is not there, ask the Chief for it again.": "O botdot não recebeu uma resposta clara do {app}, então pode ter sido adicionado ou não. Confira no {app}; se não estiver lá, peça de novo ao Chefe.",
   "{app} couldn't add it.": "O {app} não conseguiu adicionar.",
   "It may have been added already: look in {app} first. If it is not there, ask the Chief for it again.": "Pode já ter sido adicionado: veja primeiro no {app}. Se não estiver lá, peça ao Chefe de novo.",
-  "botdot stopped while it was adding this, so it is not known whether it was added. Look in {app} before you add it again.": "O botdot parou enquanto adicionava isto, então não se sabe se foi adicionado. Veja no {app} antes de adicionar de novo."
+  "botdot stopped while it was adding this, so it is not known whether it was added. Look in {app} before you add it again.": "O botdot parou enquanto adicionava isto, então não se sabe se foi adicionado. Veja no {app} antes de adicionar de novo.",
+  "The group stopped and waits for you.": "O grupo parou e está aguardando você."
 }

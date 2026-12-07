@@ -687,5 +687,6 @@
   "Refresh {name}": "Muat ulang {name}",
   "From {first} to {last}, low {lo}, high {hi}": "Dari {first} ke {last}, terendah {lo}, tertinggi {hi}",
   "{label}: {value}": "{label}: {value}",
-  "More bots wait for you": "Bot lain menunggumu"
+  "More bots wait for you": "Bot lain menunggumu",
+  "The group stopped and waits for you.": "Grup berhenti dan menunggumu."
 }

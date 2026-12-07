@@ -812,5 +812,6 @@
   "botdot did not get a clear answer from {app}, so it may or may not have been added. Look in {app}; if it is not there, ask the Chief for it again.": "botdot 没有从 {app} 得到明确的回应，所以不确定是否已添加。请到 {app} 中查看；如果没有，请让幕僚长再来一次。",
   "{app} couldn't add it.": "{app} 没能添加。",
   "It may have been added already: look in {app} first. If it is not there, ask the Chief for it again.": "可能已经添加了：请先到 {app} 中查看。如果没有，再请幕僚长做一次。",
-  "botdot stopped while it was adding this, so it is not known whether it was added. Look in {app} before you add it again.": "添加过程中 botdot 停止了，所以不确定是否已添加。请先到 {app} 中查看，再决定是否重新添加。"
+  "botdot stopped while it was adding this, so it is not known whether it was added. Look in {app} before you add it again.": "添加过程中 botdot 停止了，所以不确定是否已添加。请先到 {app} 中查看，再决定是否重新添加。",
+  "The group stopped and waits for you.": "群组已停止，正等你处理。"
 }

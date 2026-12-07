@@ -255,8 +255,19 @@ class Notifier(
                 message(chat, Sender(d.str("botId"), asks?.title ?: tr("{name} asks", "name" to name), d.str("botColor")), asks?.body ?: runText(d.str("status"), d.str("result"), d.str("problem"), d.str("error"), ""), at,
                     title = groupNameOf(group) ?: tr("A group"), open = GroupJump.target(group, d.str("id"))) // a tap opens the group at the turn that asks
             }
-            // The group was read, in any app, or its question ended: its notification goes.
+            // The group was read, in any app, or its question ended, or "Go on" ended its stop: its notification goes.
             "group_unread", "group_asks" -> groupSettled(ev)?.let { c -> cancelWhere { it == c } }
+            // A line of the group stopped at the limit and waits for the owner (#2026): once, under the group's name, as a
+            // question rings (`notify: true`, unless an app showed the group as it stopped); a tap opens the group, where
+            // "Go on" is. "Go on" (a `limit` that is none) takes it away.
+            "group_limit" -> {
+                val group = d.str("groupId").ifEmpty { return }
+                val chat = groupKey(group)
+                groupSettled(ev)?.let { c -> cancelWhere { it == c } }
+                if (!groupStops(ev, chat, standing().watching)) return
+                val name = groupNameOf(group) ?: d.str("groupName").ifBlank { null } ?: tr("A group")
+                message(chat, Sender(group, name, null), tr("The group stopped and waits for you."), at, title = name, open = chat)
+            }
             "chief_reply" -> {
                 val chat = "chief:${d.str("chatId")}"
                 touched += chat
@@ -933,14 +944,24 @@ internal fun groupNotifies(ev: FeedEvent, chat: String, watching: String?): Bool
     ev.type == "group_run_finished" && isTrue(ev.data["notify"]) && chat != watching
 
 /**
- * The group whose notification goes, as "group:<id>": it was read, in any app (`group_unread` with a count of 0), or
- * its open question ended (`group_asks` without one). null for any other event.
+ * Whether a line of a group that stopped at the limit (`group_limit`) makes a notification (#2026): when the server
+ * says it rang (`notify: true`: a line just stopped, no app showed the group), and not while the group is on screen
+ * with the app in front ([watching]), as for a question.
+ */
+internal fun groupStops(ev: FeedEvent, chat: String, watching: String?): Boolean =
+    ev.type == "group_limit" && isTrue(ev.data["notify"]) && chat != watching
+
+/**
+ * The group whose notification goes, as "group:<id>": it was read, in any app (`group_unread` with a count of 0), its
+ * open question ended (`group_asks` without one), or "Go on" ended its stop (`group_limit` without one). null for any
+ * other event.
  */
 internal fun groupSettled(ev: FeedEvent): String? {
     val group = ev.data.str("groupId").ifEmpty { return null }
     return when (ev.type) {
         "group_unread" -> groupKey(group).takeIf { (ev.data["unread"] as? JsonPrimitive)?.takeIf { n -> !n.isString }?.intOrNull == 0 }
         "group_asks" -> groupKey(group).takeIf { "asks" in ev.data && ev.data["asks"] !is JsonObject }
+        "group_limit" -> groupKey(group).takeIf { "limit" in ev.data && ev.data["limit"] !is JsonObject }
         else -> null
     }
 }

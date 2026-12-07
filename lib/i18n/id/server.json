@@ -812,5 +812,6 @@
   "botdot did not get a clear answer from {app}, so it may or may not have been added. Look in {app}; if it is not there, ask the Chief for it again.": "botdot tidak mendapat jawaban yang jelas dari {app}, jadi mungkin sudah ditambahkan, mungkin juga belum. Cek di {app}; kalau tidak ada, minta lagi ke Kepala Staf.",
   "{app} couldn't add it.": "{app} tidak bisa menambahkannya.",
   "It may have been added already: look in {app} first. If it is not there, ask the Chief for it again.": "Mungkin sudah ditambahkan: cek dulu di {app}. Kalau tidak ada, minta lagi ke Kepala Staf.",
-  "botdot stopped while it was adding this, so it is not known whether it was added. Look in {app} before you add it again.": "botdot berhenti saat menambahkan ini, jadi tidak diketahui apakah sudah ditambahkan. Cek di {app} sebelum menambahkannya lagi."
+  "botdot stopped while it was adding this, so it is not known whether it was added. Look in {app} before you add it again.": "botdot berhenti saat menambahkan ini, jadi tidak diketahui apakah sudah ditambahkan. Cek di {app} sebelum menambahkannya lagi.",
+  "The group stopped and waits for you.": "Grup berhenti dan menunggumu."
 }

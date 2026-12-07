@@ -705,5 +705,6 @@
   "Refresh {name}": "{name} vernieuwen",
   "From {first} to {last}, low {lo}, high {hi}": "Van {first} naar {last}, laagste {lo}, hoogste {hi}",
   "{label}: {value}": "{label}: {value}",
-  "More bots wait for you": "Meer bots wachten op je"
+  "More bots wait for you": "Meer bots wachten op je",
+  "The group stopped and waits for you.": "De groep is gestopt en wacht op jou."
 }

@@ -830,5 +830,6 @@
   "botdot did not get a clear answer from {app}, so it may or may not have been added. Look in {app}; if it is not there, ask the Chief for it again.": "botdot не получил внятного ответа от {app}, поэтому это могло быть добавлено, а могло и нет. Загляните в {app}, а если там нет, попросите Шефа ещё раз.",
   "{app} couldn't add it.": "{app} не смог это добавить.",
   "It may have been added already: look in {app} first. If it is not there, ask the Chief for it again.": "Возможно, уже добавлено: сначала загляните в {app}. Если там нет, попросите Шефа ещё раз.",
-  "botdot stopped while it was adding this, so it is not known whether it was added. Look in {app} before you add it again.": "botdot остановился во время добавления, поэтому неизвестно, добавлено ли это. Загляните в {app}, прежде чем добавлять снова."
+  "botdot stopped while it was adding this, so it is not known whether it was added. Look in {app} before you add it again.": "botdot остановился во время добавления, поэтому неизвестно, добавлено ли это. Загляните в {app}, прежде чем добавлять снова.",
+  "The group stopped and waits for you.": "Группа остановилась и ждёт вас."
 }

@@ -150,8 +150,8 @@ const Company = (() => {
     const inProject = (p) => !home && !adding && p.id === state.company?.id;
     const old = archivedOnes();
     // Drawn again only when it changed: a click on a square drawn again under the pointer is lost.
-    // Two dark blocks on the rail's frame (the soft shell, #1855): the spaces with the search, admin and feedback tools
-    // under them, and Settings in a block of its own at the foot.
+    // Two blocks in the window's first column (the soft shell, #1855; black in the dark theme only): the spaces with the
+    // search, admin and feedback tools under them, and Settings in a block of its own at the foot.
     const html = `<div class="rail-main">
       <div class="rail-home${home ? ' here' : ''}" data-space="home"></div>
       <div class="rail-sep"></div>

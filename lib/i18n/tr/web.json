@@ -2002,5 +2002,10 @@
   "{writer} is no longer in the group, so {names} got no turns.": {
     "one": "{writer} artık grupta değil, bu yüzden {names} için sıra gelmedi.",
     "other": "{writer} artık grupta değil, bu yüzden {names} için sıra gelmedi."
-  }
+  },
+  "Small": "Küçük",
+  "Wide": "Geniş",
+  "Big": "Büyük",
+  "Full width": "Tam genişlik",
+  "Size: {size}": "Boyut: {size}"
 }

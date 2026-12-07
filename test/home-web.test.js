@@ -15,8 +15,11 @@ const listDraw = (() => { const l = read('list.js'); return l.slice(l.indexOf('c
 // What board.js gives Home, as the page has it: the line under a tile and which tiles act where they stand.
 const board = read('board.js');
 const boardBits = `${board.slice(board.indexOf('const tileNote ='), board.indexOf('// sourced:'))}\n${board.slice(board.indexOf('const tapsInPlace ='), board.indexOf('// What a tap changed is drawn'))}`;
-function page({ tiles = [], items = [], runs = [], kept = null, root = null, pending = [], tapped = new Map(), popped = new Set() } = {}) {
-  const state = { dash: { tiles, pending }, bots: BOTS, view: 'home' };
+// The pencil of a tile and the sizes (tile-size.js), as the page has them.
+const penBits = board.slice(board.indexOf('const canAsk ='), board.indexOf('// A switch or a button as a row of the Controls box'));
+const sizes = read('tile-size.js');
+function page({ tiles = [], items = [], runs = [], kept = null, root = null, pending = [], tapped = new Map(), popped = new Set(), features = [] } = {}) {
+  const state = { dash: { tiles, pending }, bots: BOTS, view: 'home', features };
   const calls = [];
   const store = new Map(kept ? [['botdot.home.tab', kept]] : []);
   const els = root ? { '#view-home': root, ...root.parts } : {};
@@ -31,11 +34,12 @@ function page({ tiles = [], items = [], runs = [], kept = null, root = null, pen
     shortTime: (iso) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
     $: (sel, from) => (from && from !== root ? from.querySelector?.(sel) : els[sel]) || null,
     fadeNotes() {}, canHome: () => true, setView: (...a) => calls.push(['setView', ...a]), openChief() {}, homePickOpen: () => false,
-    tapped, popped, isWide: () => true, reducedMotion: () => true,
+    tapped, popped, isWide: () => true, reducedMotion: () => true, placeAsk() {}, openAsk: (...a) => calls.push(['openAsk', ...a]),
+    setTileSize() {}, stepTileSize: (...a) => calls.push(['stepTileSize', ...a]), redrawTiles() {}, getComputedStyle: () => ({}),
     tapTile: (t) => calls.push(['tapTile', t.id]), showBoardTile: (t) => calls.push(['showBoardTile', t.id]),
     localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, v) },
   });
-  vm.runInContext(`${listDraw}\n${boardBits}\n${home}\nObject.assign(this, { tapHomeTile, HOME_TABS, homeTileHTML, homeBoardHTML, homeTabsHTML, homeToday, homeRunLine, homeActivityHTML, pickHomeTab, homeTabKey, renderHome });`, ctx);
+  vm.runInContext(`${listDraw}\n${boardBits}\n${penBits}\n${sizes}\n${home}\nObject.assign(this, { tapHomeTile, HOME_TABS, homeTileHTML, homeBoardHTML, homeTabsHTML, homeToday, homeRunLine, homeActivityHTML, pickHomeTab, homeTabKey, renderHome });`, ctx);
   return { ctx, state, store, calls };
 }
 
@@ -56,7 +60,7 @@ test('web: Home\'s heading has the tiles chosen for it, a pencil for which, and 
   assert.match(h, /<h1>Board<\/h1>/);
   assert.match(h, /data-home-edit/);
   assert.match(h, /<button type="button" class="btn sm" data-board-all>All tiles<\/button>/);
-  assert.equal((h.match(/class="home-tile"/g) || []).length, 1);
+  assert.equal((h.match(/class="home-tile size-small"/g) || []).length, 1);
   assert.match(page().ctx.homeBoardHTML(), /<p class="home-none">Nothing on it yet<\/p>/);
   state.dash = null;
   assert.equal(ctx.homeBoardHTML(), '', 'nothing until the Board is read');
@@ -332,4 +336,99 @@ test('web: a tap that Home started is drawn on Home too, not only on the Board p
   assert.deepEqual(draws, ['board', 'board', 'home']);
   const tap = board.slice(board.indexOf('async function tapTile(t) {'), board.indexOf('\n}\n', board.indexOf('async function tapTile(t) {')));
   assert.ok(!/renderDashboard\(\)/.test(tap), 'tapTile redraws through redrawTiles only');
+});
+
+// ---------- changing, removing and resizing a tile where it stands on Home (ADR 323, #2042) ----------
+
+test('web: a tile on Home has the size the server holds, the Board page\'s pencil and its three edges, only where the server offers them', () => {
+  const t = { id: 'a', title: 'Disk', value: '62', size: 'big' };
+  const plain = page().ctx.homeTileHTML(t);
+  assert.match(plain, /<div class="home-tile size-big">/, 'the size is a class, as on the Board page');
+  assert.ok(!/data-tile-edit|data-rz/.test(plain), 'no pencil without tile-change, no edges without tile-size');
+  assert.match(page().ctx.homeTileHTML({ ...t, size: undefined, wide: true }), /class="home-tile size-wide"/, 'a server of before sends wide only');
+  assert.match(page().ctx.homeTileHTML({ id: 'b', title: 'x', value: '1' }), /class="home-tile size-small"/);
+  const full = page({ features: ['tile-change', 'tile-size'] }).ctx.homeTileHTML(t);
+  assert.match(full, /<span>Disk<\/span><button type="button" class="tile-edit" data-tile-edit aria-label="Change">/, 'the pencil in the tile\'s heading line, in the card');
+  for (const edge of ['e', 's', 'se']) assert.match(full, new RegExp(`<span class="tile-rz ${edge}" data-rz="${edge}" aria-hidden="true"></span>`));
+  assert.ok(full.indexOf('data-rz') > full.indexOf('class="open-btn"'), 'the edges are the tile\'s (card and button), not the card\'s: a press on them taps nothing');
+  assert.match(page({ features: ['tile-change'] }).ctx.homeTileHTML(t), /data-tile-edit/);
+  assert.ok(!/data-rz/.test(page({ features: ['tile-change'] }).ctx.homeTileHTML(t)));
+});
+
+test('web: on Home the pencil, a right-click and a long press with a finger open the ask for that tile, and a click that ends a press taps nothing', () => {
+  const root = homeRoot();
+  const { ctx, calls } = page({ root, tiles: [SW, NUM], features: ['tile-change'] });
+  const timers = [];
+  Object.assign(ctx, { setTimeout: (fn) => timers.push(fn), clearTimeout: (n) => { timers[n - 1] = null; } });
+  ctx.renderHome();
+  const card = (id) => ({ dataset: { homeTile: id }, closest: (sel) => (sel === '[data-home-tile]' ? card(id) : null) });
+  const fire = (type, e) => root.listeners[type].forEach((f) => f(e));
+  // The pencil: inside a card. It asks, it does not tap.
+  fire('click', { target: { closest: (sel) => (sel === '[data-tile-edit]' ? { closest: () => card('n') } : null) } });
+  assert.deepEqual(JSON.parse(JSON.stringify(calls.splice(0))), [['openAsk', NUM, true]], 'the ask of the tile, drawn under Home\'s card');
+  // A right-click.
+  let prevented = false;
+  fire('contextmenu', { target: card('sw'), preventDefault() { prevented = true; } });
+  assert.ok(prevented);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls.splice(0))), [['openAsk', SW, true]]);
+  // The click after it taps nothing, once; the next does.
+  fire('pointerdown', { pointerType: 'mouse', target: card('sw') });
+  fire('click', { target: card('sw') });
+  assert.deepEqual(JSON.parse(JSON.stringify(calls.splice(0))), [['tapTile', 'sw']], 'a new press ends it');
+  // A finger held: the ask opens after the wait, and the click that follows taps nothing.
+  const finger = { pointerType: 'touch', target: card('n') };
+  fire('pointerdown', finger);
+  assert.equal(timers.length, 1);
+  timers[0]();
+  assert.deepEqual(JSON.parse(JSON.stringify(calls.splice(0))), [['openAsk', NUM, true]]);
+  fire('click', { target: card('n') });
+  assert.deepEqual(calls, [], 'the click that lets go of a long press is not a tap');
+  // A finger lifted early is a tap, not a long press.
+  fire('pointerdown', finger);
+  fire('pointerup', {});
+  assert.equal(timers[1], null, 'the wait is cancelled');
+  // A mouse's press waits for nothing.
+  const before = timers.length;
+  fire('pointerdown', { pointerType: 'mouse', target: card('n') });
+  assert.equal(timers.length, before);
+});
+
+test('web: without tile-change a right-click on Home\'s tile is the browser\'s own, and nothing is held', () => {
+  const root = homeRoot();
+  const { ctx, calls } = page({ root, tiles: [SW], features: [] });
+  ctx.renderHome();
+  let prevented = false;
+  root.listeners.contextmenu.forEach((f) => f({ target: { closest: () => ({ dataset: { homeTile: 'sw' } }) }, preventDefault() { prevented = true; } }));
+  assert.ok(!prevented);
+  assert.deepEqual(calls, []);
+});
+
+test('web: Shift and an arrow on a focused tile of Home step its size, on the tile itself only', () => {
+  const root = homeRoot();
+  const wide = { ...NUM, size: 'wide' };
+  const { ctx, calls } = page({ root, tiles: [wide], features: ['tile-size'] });
+  ctx.renderHome();
+  const el = { dataset: { homeTile: 'n' } };
+  el.closest = (sel) => (sel === '[data-home-tile]' ? el : null);
+  const key = (k, extra = {}, target = el) => { const e = { key: k, target, shiftKey: true, prevented: false, preventDefault() { this.prevented = true; }, ...extra }; root.listeners.keydown.forEach((f) => f(e)); return e; };
+  assert.ok(key('ArrowRight').prevented);
+  assert.ok(key('ArrowUp').prevented);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls.splice(0))), [['stepTileSize', 'n', 'big'], ['stepTileSize', 'n', 'small']], 'right: the next size, up: the one before');
+  assert.ok(!key('ArrowRight', { shiftKey: false }).prevented, 'an arrow alone is not a step');
+  assert.ok(!key('ArrowRight', {}, { closest: (sel) => (sel === '[data-home-tile]' ? el : null) }).prevented, 'a key from inside the tile is its own');
+  assert.deepEqual(calls, []);
+  // Without tile-size the keys are not taken.
+  const offRoot = homeRoot();
+  const off = page({ root: offRoot, tiles: [wide], features: [] });
+  off.ctx.renderHome();
+  const e = { key: 'ArrowRight', shiftKey: true, target: el, prevented: false, preventDefault() { this.prevented = true; } };
+  offRoot.listeners.keydown.forEach((f) => f(e));
+  assert.ok(!e.prevented);
+  assert.deepEqual(off.calls, []);
+});
+
+test('web: Home is not drawn again while a tile\'s edge is held, and the pop of a tile stands under it again after a draw', () => {
+  assert.match(home, /if \(!root \|\| tileResizing\(\)\) return;/);
+  assert.match(home, /fadeNotes\(\$\('#home-board', root\)\);\n {2}placeAsk\(\);/);
+  assert.match(home, /wireTileResize\(root, \{ sel: '\.home-tile', idOf: [^}]*save: setTileSize, redraw: redrawTiles \}\);/, 'the same drag as the Board page\'s, saving with the same call');
 });

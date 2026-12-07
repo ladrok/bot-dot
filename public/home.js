@@ -29,6 +29,14 @@ function tapHomeTile(id) {
   else showBoardTile(t);
 }
 
+// A tile's pencil, a right-click or a long press: the Board page's ask for a change (board.js, openAsk), under the tile.
+let homePress = null, homeHeld = false;
+const homeTileOf = (id) => (state.dash?.tiles || []).find((x) => x.id === id) || null;
+function askAboutHomeTile(card) {
+  const t = card && homeTileOf(card.dataset.homeTile);
+  if (t) openAsk(t, true);
+}
+
 // The bot that keeps a tile: the one it names, or the one whose tiles a group holds; a tile with neither is the Chief's.
 const tileKeeper = (t) => botById(t.bot || groupBot(t)) || null;
 // One tile: its keeper's head and its title over its value, and under it the button that opens the keeper's chat.
@@ -38,13 +46,14 @@ function homeTileHTML(t) {
   const waiting = homeTileWaits(t);
   const note = tileNote(t, waiting);
   const pressed = t.look?.tap === 'toggle' && tapsInPlace(t) ? ` aria-pressed="${t.look.dot?.filled === true}"` : '';
-  return `<div class="home-tile">
+  return `<div class="home-tile size-${sizeOfTile(t)}">
       <div class="home-card${waiting ? ' waiting' : ''}${popped.has(t.id) ? ' pop' : ''}" role="button" tabindex="0" data-home-tile="${esc(t.id)}"${pressed}>
-        <div class="what">${keeper ? botFigure(keeper.color, keeper.state, '', keeper.outfit, keeper.id) : chiefFigure()}<span>${esc(t.title)}</span></div>
+        <div class="what">${keeper ? botFigure(keeper.color, keeper.state, '', keeper.outfit, keeper.id) : chiefFigure()}<span>${esc(t.title)}</span>${PEN_BTN()}</div>
         ${stripKpi(t, '')}
         ${note ? `<div class="tile-sub">${esc(note)}</div>` : ''}
       </div>
       <button type="button" class="open-btn" data-open-keeper="${keeper ? esc(keeper.id) : ''}"><span>${esc(tr('Open {name}', { name }))}</span>${HOME_ARROW}</button>
+      ${tileHandlesHTML()}
     </div>`;
 }
 // The Board's heading with its two tools: which tiles are on Home (#447), and the Board's own page with all of them.
@@ -115,7 +124,7 @@ function homeTabKey(e) {
 
 function renderHome() {
   const root = $('#view-home');
-  if (!root) return;
+  if (!root || tileResizing()) return; // an edge in hand: the page is drawn again when it is let go
   if (!root.dataset.ready) {
     root.dataset.ready = '1';
     root.innerHTML = `<div id="home-board"></div>
@@ -123,6 +132,10 @@ function renderHome() {
       <div class="tabs" id="home-tabs" role="tablist" aria-label="${tr('Today')}"></div>
       <div id="home-panel" role="tabpanel" aria-labelledby="home-tab-needs"></div>`;
     root.addEventListener('click', (e) => {
+      if (e.target.closest('[data-rz]')) return;
+      if (homeHeld) { homeHeld = false; return; } // the click that ends a long press
+      const pen = e.target.closest('[data-tile-edit]');
+      if (pen) return askAboutHomeTile(pen.closest('[data-home-tile]'));
       const keeper = e.target.closest('[data-open-keeper]');
       if (keeper) return keeper.dataset.openKeeper ? setView('bot', keeper.dataset.openKeeper) : openChief();
       if (e.target.closest('[data-board-all]')) return setView('dashboard');
@@ -134,16 +147,36 @@ function renderHome() {
       if (tile) tapHomeTile(tile.dataset.homeTile);
     });
     root.addEventListener('keydown', homeTabKey);
-    // A tile is a button: Enter or Space on it taps it.
+    // A tile is a button: Enter or Space on it taps it. Shift and an arrow step its size.
     root.addEventListener('keydown', (e) => {
       const tile = e.target.closest?.('[data-home-tile]');
-      if (!tile || e.target !== tile || (e.key !== 'Enter' && e.key !== ' ')) return;
+      if (!tile || e.target !== tile) return;
+      const size = canSize() && tileSizeKey(e, sizeOfTile(homeTileOf(tile.dataset.homeTile) || {}));
+      if (size) { e.preventDefault(); return stepTileSize(tile.dataset.homeTile, size); }
+      if (e.key !== 'Enter' && e.key !== ' ') return;
       e.preventDefault();
       tile.click();
     });
+    // The Board's page's way to change a tile (board.js, wireTile): a right-click, or a long press with a finger.
+    root.addEventListener('contextmenu', (e) => {
+      const tile = e.target.closest('[data-home-tile]');
+      if (!tile || !canAsk()) return;
+      e.preventDefault();
+      clearTimeout(homePress);
+      homeHeld = true;
+      askAboutHomeTile(tile);
+    });
+    root.addEventListener('pointerdown', (e) => {
+      homeHeld = false;
+      const tile = e.pointerType === 'touch' && canAsk() && e.target.closest('[data-home-tile]');
+      if (tile && !e.target.closest('[data-tile-edit]')) homePress = setTimeout(() => { homeHeld = true; askAboutHomeTile(tile); }, 550);
+    });
+    for (const type of ['pointerup', 'pointercancel']) root.addEventListener(type, () => clearTimeout(homePress));
+    wireTileResize(root, { sel: '.home-tile', idOf: (el) => $('[data-home-tile]', el)?.dataset.homeTile, save: setTileSize, redraw: redrawTiles });
   }
   drawHTML($('#home-board', root), homeBoardHTML());
   fadeNotes($('#home-board', root));
+  placeAsk(); // the pop of a tile that changed size or place stands under it again
   const tab = HOME_TABS.find((t) => t.id === state.homeTab) || HOME_TABS[0];
   state.homeTab = tab.id;
   drawHTML($('#home-tabs', root), homeTabsHTML());

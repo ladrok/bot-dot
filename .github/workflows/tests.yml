@@ -73,7 +73,7 @@ jobs:
           ^lib/front-door/
           ^lib/(docker-helper|updates|signed-image|registry|release-manifest|release-trust|image-cleanup|image-layers|update-install)\.js$
           ^lib/(audit|helper-client|helper-model|tools-link|tools-worker|browser-locale|group-router|prompt-text)\.js$
-          ^lib/(boat|jsonfile|vault-files|computer-move|connectors|principal-fs|principal-fs-worker|workspace-git)\.js$
+          ^lib/(boat|jsonfile|vault-files|computer-move|connectors|principal-fs|principal-fs-worker|file-names|workspace-git)\.js$
           ^lib/(vault|vault-item-types|login-match|network-address|github-app|app-errors|connected-apps)\.js$
           ^lib/i18n/(index\.js|languages\.json|elision\.js)$
           ^test/installer.*\.js$

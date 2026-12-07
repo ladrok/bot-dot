@@ -28,6 +28,47 @@ function needsList(bw) {
   ];
 }
 
+// A bot, or a group whose member, asks the owner a question in its chat (docs/api.md, "A bot that asks"): the ones whose
+// row says "Asks" in the list (keyAsks, list.js), one entry each: `{ key, bot | group, text }`. It is no card (nothing
+// to approve, only a reply to give), so it stands beside the cards in Needs you, with a "Reply" that opens that chat, and
+// counts as one wait. A group a card already waits in is left out: the card says that wait (as the project's count does,
+// Keypad.projectWaits).
+function askingItems() {
+  if (typeof keyAsks !== 'function') return [];
+  const carded = new Set(needsItems().flatMap((x) => (x.kind === 'batch' ? x.items || [] : [x])).map((x) => x.group?.id).filter(Boolean));
+  const bots = (state.bots || []).filter((b) => keyAsks(b)).map((bot) => ({ key: `asks:bot:${bot.id}`, bot, text: Unread.asks(bot) }));
+  const groups = (state.groups || []).filter((g) => keyAsks(g) && !carded.has(g.id)).map((group) => ({ key: `asks:group:${group.id}`, group, text: groupLine(group).prev }));
+  return [...bots, ...groups];
+}
+// How many waits Needs you lists: one per card (a batch as one), and one per asking bot or group.
+const needsCount = () => batched(needsItems()).length + askingItems().length;
+
+// A member's question in a group began or ended (a bot's own comes with the refresh its `asks` event asks for): Needs you,
+// or Home's tab of it, whichever is open, lists it now.
+function drawAskingNeeds() {
+  if (state.view === 'needs') renderNeeds();
+  else if (state.view === 'home') renderHome();
+}
+
+// An asking entry's row: who asks (its head and name), the question in one line, and "Reply".
+function askingHTML(x) {
+  const who = x.bot ? botLabel(x.bot) : `<span class="need-group">${groupPicture(x.group)}${esc(x.group.name)}</span>`;
+  return `<div class="card need-card need-asking" data-need="${esc(x.key)}" data-asking="${esc(x.key)}">
+      <div class="need-who">${who}</div>
+      <div class="need-title need-question">${esc(x.text)}</div>
+      <div class="need-actions"><button class="btn sm primary" data-asking-open>${tr('Reply')}</button></div>
+    </div>`;
+}
+// "Reply" opens that bot's, or that group's, chat.
+function wireAsking(root, asking) {
+  const byKey = new Map(asking.map((x) => [x.key, x]));
+  $$('.need-asking[data-asking]', root).forEach((el) => {
+    const x = byKey.get(el.dataset.asking);
+    const open = $('[data-asking-open]', el);
+    if (x && open) open.onclick = () => (x.bot ? setView('bot', x.bot.id) : setView('group', x.group.id));
+  });
+}
+
 // The group a card was asked in, `{ id, name }`, or null for a card of a bot's own chat (docs/api.md, "A card and
 // a question in a group"). An ask, a login request and a memory change carry it; for a waiting job and a tile the
 // feed's list of what waits does (`approvals`).
@@ -579,15 +620,16 @@ function stayOnNeeds() { clearTimeout(needsLeaving); needsLeaving = null; needsS
 function renderNeeds() {
   const root = $('#view-needs');
   const items = needsItems();
+  const asking = askingItems();
   const open = items.filter((x) => !needsDone.has(x.key));
   // The last open card answered on the page: back where it was opened from, after a moment to read the answer.
-  const now = NeedsReturn.step(needsSeen, open.length, needsDone.size > 0);
-  if (open.length) { clearTimeout(needsLeaving); needsLeaving = null; }
+  const now = NeedsReturn.step(needsSeen, open.length + asking.length, needsDone.size > 0);
+  if (open.length + asking.length) { clearTimeout(needsLeaving); needsLeaving = null; }
   needsSeen = now.seen;
   if (now.leave && state.cameFrom) needsLeaving = setTimeout(() => { needsLeaving = null; if (state.view === 'needs') leaveNeeds(); }, NeedsReturn.DELAY);
   const drawn = drawNeedCards(root, items, (open, all) => `
-    <div class="section-head"><div class="title-back">${needsBack()}<h1>${tr('Needs you')}</h1>${open.length ? '' : `<p>${tr('All done.')}</p>`}${all.line ? `<p class="needs-left">${esc(all.line)}</p>` : ''}</div>
-      ${all.label ? `<button class="btn primary" id="needs-all">${esc(all.label)}</button>` : ''}</div>`);
+    <div class="section-head"><div class="title-back">${needsBack()}<h1>${tr('Needs you')}</h1>${open.length || asking.length ? '' : `<p>${tr('All done.')}</p>`}${all.line ? `<p class="needs-left">${esc(all.line)}</p>` : ''}</div>
+      ${all.label ? `<button class="btn primary" id="needs-all">${esc(all.label)}</button>` : ''}</div>`, asking);
   if (!drawn) return;
   const all = drawn.all;
   const back = $('[data-needs-back]', root);
@@ -599,16 +641,17 @@ function renderNeeds() {
 // The cards of what waits, drawn into `root`: the Needs you page's and Home's tab (home.js). head(open, all): what stands
 // above the grid. Drawn again only when the cards change: the regular refresh would otherwise swallow clicks. → { all }
 // (approveAll), or null when nothing was drawn.
-function drawNeedCards(root, items, head = () => '') {
+function drawNeedCards(root, items, head = () => '', asking = []) {
   const open = items.filter((x) => !needsDone.has(x.key));
   const all = approveAll(open);
-  const sig = JSON.stringify([open.map((x) => [x.key, x.job?.cron, x.job?.prompt, x.job?.script, x.chat?.waiting?.text, needLive(x)]), [...needsDone.keys()], all.label, all.line]);
+  const sig = JSON.stringify([open.map((x) => [x.key, x.job?.cron, x.job?.prompt, x.job?.script, x.chat?.waiting?.text, needLive(x)]), [...needsDone.keys()], all.label, all.line, asking.map((x) => [x.key, x.text, x.bot?.name || x.group.name])]);
   if (root.dataset.sig === sig || filling(root, open)) return null;
   root.dataset.sig = sig;
   const drawn = batched(open);
   // An answered card moves to its place among the answered ones and the rest close up; a new one arrives (motion.js).
   Motion.flip(root, '.need-grid > .need-card', 'data-need', () => (root.innerHTML = `${head(open, all)}
-    <div class="need-grid">${drawn.map((x) => needCardHTML(x)).join('')}${[...needsDone.values()].join('')}</div>`));
+    <div class="need-grid">${asking.map(askingHTML).join('')}${drawn.map((x) => needCardHTML(x)).join('')}${[...needsDone.values()].join('')}</div>`));
+  wireAsking(root, asking);
   wireNeedCards(root, items);
   wireBatchCards(root, drawn);
   return { all };

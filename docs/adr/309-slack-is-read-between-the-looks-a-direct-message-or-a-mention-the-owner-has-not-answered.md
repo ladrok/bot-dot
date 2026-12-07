@@ -2,7 +2,7 @@
 
 - **Status:** Proposed (the owner accepts it on merge)
 - **Owning task:** [#1947](https://github.com/ladrok/bot-dot/issues/1947), part of [#1916](https://github.com/ladrok/bot-dot/issues/1916)
-- **Changes:** [ADR 175](175-botdot-notices-between-the-looks-and-starts-one-when-it-cannot-wait.md) (a new kind, `slack`, read with the reads of P7), [ADR 293](293-botdots-reads-of-connected-apps-come-from-one-list-and-outlooks-mail-and-calendar-join-it.md) (Slack joins the list as an entry with a read of several actions, `fetch`, that gives finished items of its own kind, `slack`)
+- **Changes:** [ADR 175](175-botdot-notices-between-the-looks-and-starts-one-when-it-cannot-wait.md) (a new kind, `slack`, read with the reads of P7), [ADR 293](293-botdots-reads-of-connected-apps-come-from-one-list-and-outlooks-mail-and-calendar-join-it.md) (Slack joins the list as an entry with a `read` of several actions that gives finished items of its own kind, `slack`, as Teams' does (ADR 313))
 - **Keeps:** [ADR 070](070-a-look-reads-the-owners-mail-and-calendar-read-only.md) (no model reads Slack in a look: a look is given the record only), [ADR 212](212-the-chief-worries-a-little-about-what-it-sees.md) (one voice, the day's limit), [ADR 006](006-a-look-is-its-own-read-only-chief-session.md) (only reads)
 
 ## Context
@@ -32,6 +32,6 @@ For many owners what waits for them is in Slack, not in their mail. botdot read 
 
 - With Slack connected, 4 more Composio read actions every 5 minutes outside quiet hours (about 1,150 a day).
 - The answers' shapes (`messages.matches` with `channel.id`, `channel.is_im`, `channel.name`, `username`, `user`, `text`, `ts`, `bot_id`; `user_id` of the authentication test) are Slack's, written from its documentation; Composio's pages say only `data`. Which query words find a direct message to the owner (`to:me`) and a mention of them (`<@id>`), and that `SLACK_AUTH_TEST` is offered by Composio, are not verified: the owner checks them on a real workspace before this merges (the pull request says so). A search that is refused is logged by name and makes no item, and changes nothing else.
-- A message the owner answered in a thread, not in the channel, still counts as unanswered; one answered anywhere in the channel after it counts as answered.
+- A reply of the owner's in a thread of a channel counts as an answer in that channel (the read keys by conversation, not by thread), as does any message of theirs there after the message; so a mention they answered only by a reaction stays unanswered.
 - A group conversation's message that does not mention the owner is not read: only a direct message to them and a mention.
 - A message the owner answered before this read ever saw it makes no item at all; one the owner answers after it was an item closes it on the next read.

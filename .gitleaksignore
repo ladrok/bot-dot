@@ -1,0 +1,2 @@
+# Gitleaks reads this fingerprint of an earlier commit of #1975: a made-up message key of a test (since changed to a plain word), no secret.
+46c8e45b0d3ca7703496366d750e2ca8ea4ffa27:test/offers-wiring.test.js:generic-api-key:105

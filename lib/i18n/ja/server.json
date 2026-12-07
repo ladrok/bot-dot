@@ -652,6 +652,8 @@
   "The file {name} is no longer there, so nothing was sent.": "ファイル「{name}」が見つからないため、何も送信されませんでした。",
   "botdot stopped while it was sending this, so it is not known whether it went. Look in your Sent mail before you send it again.": "送信中にbotdotが停止したため、メールが送られたかどうかは分かりません。もう一度送信する前に、送信済みメールを確認してください。",
   "botdot did not get a clear answer from Gmail, so the mail may or may not have been sent. Look in your Sent mail; if it is not there, ask the Chief for it again.": "botdotはGmailからはっきりした応答を受け取れなかったため、メールが送られたかどうかは分かりません。送信済みメールを確認して、なければチーフにもう一度頼んでください。",
+  "The Gmail account {account} that this mail comes from is not connected any more, so nothing was sent. Connect it again on the Apps page, then tap Send now again.": "このメールの元になったGmailアカウント{account}は接続が切れているため、何も送信されませんでした。アプリのページで再接続してから、もう一度「今すぐ送信」をタップしてください。",
+  "botdot can't tell which of your Gmail accounts this mail comes from, so nothing was sent. Ask the Chief for it again.": "このメールがどのGmailアカウントのものか分からないため、何も送信されませんでした。チーフにもう一度頼んでください。",
   "Your memory is full, so not every fact could be saved. Ask the Chief to remove old notes, then tap Remember these again.": "メモリがいっぱいで、すべては保存できませんでした。チーフに古いメモを削除してもらってから、もう一度「覚えておく」をタップしてください。",
   "That card was put away": "そのカードはすでに閉じられています。",
   "That message has no facts to remember": "このメッセージには覚えておく内容がありません。",

@@ -545,13 +545,14 @@ function mailCardHTML(d, p = null, index = null) {
   const name = d.bot || bot?.name || '';
   const waits = p ? ['ready', 'failed'].includes(p.state) : true; // sending, sent, put away, handed to the Chief: no buttons
   const actions = !waits || sent || d.earlier ? [] : d.state === 'kept' ? ['Send now'] : ['Send now', 'Not now'];
+  const from = typeof p?.from === 'string' ? p.from.trim() : ''; // the Gmail account that sends it, said by the server while the owner has two or more
   const line = sent ? tr('Sent {time}', { time: esc(msgTime(d.sentAt)) }) : p?.state === 'sending' ? tr('Sending…') : p?.state === 'unknown' ? MAIL_STATE.unknown : away || d.unsaved ? MAIL_STATE.unsaved : MAIL_STATE[d.state] || MAIL_STATE.draft;
   const button = (c, i) => (p
     ? `<button type="button" class="btn${i ? '' : ' primary'}" data-prepared="${c === 'Send now' ? 'yes' : 'no'}" data-index="${index}">${esc(MAIL_ACTIONS[c] || c)}</button>`
     : `<button type="button" class="btn${i ? '' : ' primary'}" data-choice="${esc(c)}">${esc(MAIL_ACTIONS[c] || c)}</button>`);
   const card = `
     <section class="mail-card" aria-label="${tr('Mail draft')}"${d.earlier ? ' hidden' : ''}>
-      <dl class="mail-head"><dt>${tr('To')}</dt><dd>${esc(d.to)}</dd><dt>${tr('Subject')}</dt><dd class="mail-subject">${esc(d.subject)}</dd></dl>
+      <dl class="mail-head">${from ? `<dt>${tr('From')}</dt><dd class="mail-from">${esc(from)}</dd>` : ''}<dt>${tr('To')}</dt><dd>${esc(d.to)}</dd><dt>${tr('Subject')}</dt><dd class="mail-subject">${esc(d.subject)}</dd></dl>
       <div class="mail-state${sent ? ' sent' : ''}"><i></i>${line}</div>
       ${['failed', 'unknown'].includes(p?.state) && p.error ? `<div class="mail-error" role="alert">${esc(p.error)}</div>` : ''}
       ${d.text ? `<div class="mail-text"${folded ? ' hidden' : ''}>${esc(d.text)}</div>` : ''}

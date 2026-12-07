@@ -123,4 +123,16 @@ class MailDraftTest {
         assertNull(MailCard.error(PreparedAction(kind = "mail", state = "ready", error = "old")))
         assertNull(MailCard.error(PreparedAction(kind = "mail", state = "unknown", error = " ")))
     }
+    /** With two or more Gmail accounts the server says which one sends the mail (`from`): the card shows it above To; with one, nothing. */
+    @Test fun aCardNamesTheGmailAccountThatSendsItWhenTheServerSaysSo() {
+        val features = listOf("chief", MailCard.PREPARED)
+        val (named, plain, blank) = messages("""
+            {"role":"chief","text":"","draft":{"to":"a@b.example","subject":"Hi","text":"x","state":"draft"},"prepared":{"id":"p1","kind":"mail","state":"ready","from":"home@example.com"}},
+            {"role":"chief","text":"","draft":{"to":"a@b.example","subject":"Hi","text":"x","state":"draft"},"prepared":{"id":"p1","kind":"mail","state":"ready"}},
+            {"role":"chief","text":"","draft":{"to":"a@b.example","subject":"Hi","text":"x","state":"draft"},"prepared":{"id":"p1","kind":"mail","state":"ready","from":"  "}}""")
+        assertEquals("home@example.com", MailCard.from(MailCard.prepared(named, features)))
+        assertNull(MailCard.from(MailCard.prepared(plain, features)))
+        assertNull(MailCard.from(MailCard.prepared(blank, features)))
+        assertNull(MailCard.from(null))
+    }
 }

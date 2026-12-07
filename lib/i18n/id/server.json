@@ -652,6 +652,8 @@
   "The file {name} is no longer there, so nothing was sent.": "File {name} sudah tidak ada, jadi tidak ada yang terkirim.",
   "botdot stopped while it was sending this, so it is not known whether it went. Look in your Sent mail before you send it again.": "botdot berhenti saat mengirim ini, jadi tidak diketahui apakah emailnya terkirim. Cek email terkirim kamu sebelum mengirimnya lagi.",
   "botdot did not get a clear answer from Gmail, so the mail may or may not have been sent. Look in your Sent mail; if it is not there, ask the Chief for it again.": "botdot tidak mendapat jawaban yang jelas dari Gmail, jadi emailnya mungkin sudah terkirim, mungkin juga belum. Cek email terkirim kamu; kalau tidak ada di sana, minta Kepala Staf membuatnya lagi.",
+  "The Gmail account {account} that this mail comes from is not connected any more, so nothing was sent. Connect it again on the Apps page, then tap Send now again.": "Akun Gmail {account} asal email ini sudah tidak terhubung, jadi tidak ada yang terkirim. Hubungkan lagi di halaman Aplikasi, lalu ketuk “Kirim sekarang” sekali lagi.",
+  "botdot can't tell which of your Gmail accounts this mail comes from, so nothing was sent. Ask the Chief for it again.": "botdot tidak tahu email ini berasal dari akun Gmail yang mana, jadi tidak ada yang terkirim. Minta Kepala Staf membuatnya lagi.",
   "Your memory is full, so not every fact could be saved. Ask the Chief to remove old notes, then tap Remember these again.": "Ingatanmu penuh, jadi tidak semua fakta bisa disimpan. Minta Kepala Staf menghapus catatan lama, lalu ketuk “Ingat ini” lagi.",
   "That card was put away": "Kartu itu sudah disingkirkan.",
   "That message has no facts to remember": "Pesan itu tidak punya fakta untuk diingat.",

@@ -694,6 +694,8 @@
   "The file {name} is no longer there, so nothing was sent.": "{name} dosyası artık yok, bu yüzden hiçbir şey gönderilmedi.",
   "botdot stopped while it was sending this, so it is not known whether it went. Look in your Sent mail before you send it again.": "botdot gönderim sırasında durdu, bu yüzden e-postanın gidip gitmediği bilinmiyor. Tekrar göndermeden önce Gönderilmiş öğeler klasörüne bak.",
   "botdot did not get a clear answer from Gmail, so the mail may or may not have been sent. Look in your Sent mail; if it is not there, ask the Chief for it again.": "botdot Gmail'den net bir yanıt alamadı, bu yüzden e-postanın gidip gitmediği belli değil. Gönderilmiş öğeler klasörüne bak; orada yoksa Şef'ten tekrar iste.",
+  "The Gmail account {account} that this mail comes from is not connected any more, so nothing was sent. Connect it again on the Apps page, then tap Send now again.": "Bu e-postanın geldiği Gmail hesabı {account} artık bağlı değil, bu yüzden hiçbir şey gönderilmedi. Uygulamalar sayfasında yeniden bağla, sonra bir kez daha “Şimdi gönder”e dokun.",
+  "botdot can't tell which of your Gmail accounts this mail comes from, so nothing was sent. Ask the Chief for it again.": "botdot bu e-postanın Gmail hesaplarından hangisine ait olduğunu bilmiyor, bu yüzden hiçbir şey gönderilmedi. Şef'ten tekrar iste.",
   "Your memory is full, so not every fact could be saved. Ask the Chief to remove old notes, then tap Remember these again.": "Hafızan dolu, bu yüzden tüm bilgiler kaydedilemedi. Şefe eski notları silmesini söyle, sonra “Bunları hatırla”ya yeniden dokun.",
   "That card was put away": "O kart kenara bırakıldı.",
   "That message has no facts to remember": "Bu mesajda hatırlanacak bilgi yok.",

@@ -759,6 +759,8 @@
   "The file {name} is no longer there, so nothing was sent.": "Pliku {name} już nie ma, więc nic nie wysłano.",
   "botdot stopped while it was sending this, so it is not known whether it went. Look in your Sent mail before you send it again.": "botdot zatrzymał się w trakcie wysyłania, więc nie wiadomo, czy wiadomość poszła. Zajrzyj do wysłanych, zanim wyślesz ją ponownie.",
   "botdot did not get a clear answer from Gmail, so the mail may or may not have been sent. Look in your Sent mail; if it is not there, ask the Chief for it again.": "botdot nie dostał jasnej odpowiedzi od Gmaila, więc wiadomość mogła pójść albo nie. Zajrzyj do wysłanych, a jeśli jej tam nie ma, poproś Szefa o nią jeszcze raz.",
+  "The Gmail account {account} that this mail comes from is not connected any more, so nothing was sent. Connect it again on the Apps page, then tap Send now again.": "Konto Gmail {account}, z którego pochodzi ta wiadomość, nie jest już połączone, więc nic nie wysłano. Połącz je jeszcze raz na stronie Aplikacje, a potem dotknij „Wyślij teraz”.",
+  "botdot can't tell which of your Gmail accounts this mail comes from, so nothing was sent. Ask the Chief for it again.": "botdot nie wie, z którego konta Gmail pochodzi ta wiadomość, więc nic nie wysłano. Poproś Szefa o nią jeszcze raz.",
   "Your memory is full, so not every fact could be saved. Ask the Chief to remove old notes, then tap Remember these again.": "Twoja pamięć jest pełna, więc nie wszystkie fakty udało się zapisać. Poproś Szefa o usunięcie starych notatek i stuknij „Zapamiętaj to” jeszcze raz.",
   "That card was put away": "Ta karta została odłożona.",
   "That message has no facts to remember": "Ta wiadomość nie ma faktów do zapamiętania.",

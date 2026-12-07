@@ -204,6 +204,8 @@ chief.connectorsWith({
   },
   connected: () => B.connectors.knownApps() || [],
   close: (session, ended) => connectorApprovals.closeChief(session.turnId, ended),
+  // The Gmail connections the turn used (ids), while its session is open: the account its draft came from (ADR 291).
+  through: (session) => [...(connectorApprovals.chiefSession(session.token)?.gmailThrough || [])],
   chatGone: (chatId) => connectorApprovals.chatGone(chatId),
 });
 // The apps that are connected, known as a Chief turn starts: asked of Composio now, and from then on as it is read.

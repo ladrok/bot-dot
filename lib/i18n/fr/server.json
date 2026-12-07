@@ -656,6 +656,8 @@
   "The file {name} is no longer there, so nothing was sent.": "Le fichier {name} n'est plus là, donc rien n'a été envoyé.",
   "botdot stopped while it was sending this, so it is not known whether it went. Look in your Sent mail before you send it again.": "botdot s'est arrêté pendant l'envoi : on ne sait pas si le mail est parti. Regarde dans tes messages envoyés avant de le renvoyer.",
   "botdot did not get a clear answer from Gmail, so the mail may or may not have been sent. Look in your Sent mail; if it is not there, ask the Chief for it again.": "botdot n'a pas reçu de réponse claire de Gmail : le mail est peut-être parti, peut-être pas. Regarde dans tes messages envoyés ; s'il n'y est pas, redemande-le au Chef.",
+  "The Gmail account {account} that this mail comes from is not connected any more, so nothing was sent. Connect it again on the Apps page, then tap Send now again.": "Le compte Gmail {account}, dont vient ce mail, n'est plus connecté, donc rien n'a été envoyé. Reconnecte-le dans la page Applis, puis touche « Envoyer » à nouveau.",
+  "botdot can't tell which of your Gmail accounts this mail comes from, so nothing was sent. Ask the Chief for it again.": "botdot ne sait pas de quel compte Gmail vient ce mail, donc rien n'a été envoyé. Redemande-le au Chef.",
   "Your memory is full, so not every fact could be saved. Ask the Chief to remove old notes, then tap Remember these again.": "Ta mémoire est pleine, donc tous les faits n’ont pas pu être enregistrés. Demande au Chef de supprimer d’anciennes notes, puis touche à nouveau « Retenir ça ».",
   "That card was put away": "Cette carte a été mise de côté.",
   "That message has no facts to remember": "Ce message ne contient aucun fait à retenir.",

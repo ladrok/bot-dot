@@ -73,7 +73,7 @@ fun MailDraftCard(d: MailDraft, bot: String?, screen: Boolean, onBot: () -> Unit
     Column(Modifier.padding(end = Space.s32)) {
         Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().raised(shape).semantics { paneTitle = tr("Mail draft"); contentDescription = tr("Mail draft") }) {
             Column(Modifier.padding(start = Space.s16, end = Space.s16, top = Space.s16, bottom = Space.s12), verticalArrangement = Arrangement.spacedBy(Space.s4)) {
-                for ((label, value) in listOf(tr("To") to d.to, tr("Subject") to d.subject)) Row {
+                for ((label, value) in listOfNotNull(MailCard.from(prepared)?.let { tr("From") to it }, tr("To") to d.to, tr("Subject") to d.subject)) Row {
                     Text(label, color = p.faint, fontSize = Type.s14, modifier = Modifier.widthIn(min = 60.dp))
                     Text(value, color = p.text, fontSize = Type.s14, modifier = Modifier.weight(1f), fontWeight = if (label == tr("Subject")) FontWeight.SemiBold else null)
                 }

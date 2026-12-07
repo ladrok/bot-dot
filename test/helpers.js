@@ -458,7 +458,7 @@ async function sharedByBot(srv, bot, text) {
 // it runs it } (a status number it answers with, 'drop' for a connection lost without an answer, 'garbage' for a 200
 // that is not JSON), after the action was counted in executed, as when the request got there; accounts: the connections
 // as Composio lists them, in place of one per connected app.
-async function fakeConnectedApp({ connected = [], fails = {}, breaks = {}, accounts = null } = {}) {
+async function fakeConnectedApp({ connected = [], fails = {}, breaks = {}, accounts = null, authed = [] } = {}) {
   const executed = [];
   const server = http.createServer((req, res) => {
     let body = '';
@@ -481,7 +481,8 @@ async function fakeConnectedApp({ connected = [], fails = {}, breaks = {}, accou
         const slug = req.url.split('/').at(-1);
         // GMAIL_FETCH_EMAILS reads with the owner's connection: it runs only while `connected` has gmail.
         if (slug === 'GMAIL_FETCH_EMAILS') return res.end(JSON.stringify({ slug, toolkit: { slug: 'gmail' }, no_auth: false, tags: ['readOnlyHint'] }));
-        return res.end(JSON.stringify({ slug, toolkit: { slug: 'gmail' }, no_auth: true, tags: slug === 'GMAIL_READ' ? ['readOnlyHint'] : slug.startsWith('GMAIL_SEND') ? ['createHint'] : [] }));
+        // `authed`: more actions that run through a connection, so that the one they went through is recorded.
+        return res.end(JSON.stringify({ slug, toolkit: { slug: 'gmail' }, no_auth: !authed.includes(slug), tags: slug === 'GMAIL_READ' ? ['readOnlyHint'] : slug.startsWith('GMAIL_SEND') ? ['createHint'] : [] }));
       }
       res.end(JSON.stringify({ items: [] }));
     });

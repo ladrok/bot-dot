@@ -136,3 +136,10 @@ test('web: without the feature, or without the message\'s place, or for a kind i
     assert.deepEqual(buttons(chiefBubble(reply(draft), true, 4)), ['Send now', 'Not now'], 'a draft the server cannot send as shown');
   });
 });
+
+test('web: a card the server sends names the Gmail account it goes from, above To, when the server says it', () => withFeature(() => {
+  const named = chiefBubble(reply(draft, { prepared: prep({ from: 'home@example.com' }) }), true, 3);
+  assert.match(named, /<dl class="mail-head"><dt>From<\/dt><dd class="mail-from">home@example\.com<\/dd><dt>To<\/dt>/);
+  assert.doesNotMatch(chiefBubble(reply(draft, { prepared: prep({}) }), true, 3), /mail-from/, 'one account: nothing to say');
+  assert.match(chiefBubble(reply(draft, { prepared: prep({ from: '<b>x</b>@example.com' }) }), true, 3), /<dd class="mail-from">&lt;b&gt;x&lt;\/b&gt;@example\.com<\/dd>/, 'the account is the page\'s text, escaped');
+}));

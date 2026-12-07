@@ -652,6 +652,8 @@
   "The file {name} is no longer there, so nothing was sent.": "文件 {name} 已经不在了，所以什么都没有发送。",
   "botdot stopped while it was sending this, so it is not known whether it went. Look in your Sent mail before you send it again.": "发送过程中 botdot 停止了，所以不确定邮件有没有发出去。请先查看“已发送”邮件，再决定是否重新发送。",
   "botdot did not get a clear answer from Gmail, so the mail may or may not have been sent. Look in your Sent mail; if it is not there, ask the Chief for it again.": "botdot 没有从 Gmail 得到明确的回应，所以邮件可能已发出，也可能没有。请查看“已发送”邮件；如果没有，请让幕僚长再来一次。",
+  "The Gmail account {account} that this mail comes from is not connected any more, so nothing was sent. Connect it again on the Apps page, then tap Send now again.": "这封邮件所属的 Gmail 账号 {account} 已不再连接，所以什么都没有发送。请在“应用”页面重新连接，然后再点一次“立即发送”。",
+  "botdot can't tell which of your Gmail accounts this mail comes from, so nothing was sent. Ask the Chief for it again.": "botdot 无法确定这封邮件属于你的哪个 Gmail 账号，所以什么都没有发送。请让幕僚长再来一次。",
   "Your memory is full, so not every fact could be saved. Ask the Chief to remove old notes, then tap Remember these again.": "你的记忆已满，所以没能保存所有内容。请让幕僚长删除旧笔记，然后再点一次“记住这些”。",
   "That card was put away": "这张卡片已被收起。",
   "That message has no facts to remember": "这条消息里没有可记住的内容。",

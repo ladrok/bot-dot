@@ -667,7 +667,7 @@ data class MailDraft(
  * [error], "declined" or "handed" to the Chief) and the [lines] its card shows. The tap is `POST …/messages/<index>/prepared`.
  */
 @Serializable
-data class PreparedAction(val id: String = "", val kind: String = "", val state: String = "ready", val lines: List<String> = emptyList(), val error: String? = null)
+data class PreparedAction(val id: String = "", val kind: String = "", val state: String = "ready", val lines: List<String> = emptyList(), val error: String? = null, val from: String? = null)
 
 /** A bot outside its group a turn asked (ADR 219): its question, and its reply once it came. */
 @Serializable

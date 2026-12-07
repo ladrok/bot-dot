@@ -150,3 +150,33 @@ test('a bot asked from another group, or in its own chat, is left alone', async 
   assert.equal(await statusOf(first.data.runId), 'running', 'what the other group asked goes on');
   assert.deepEqual(waitingFor(shared), [], 'only the second group\'s ask left the queue');
 });
+
+test('a note an asked bot left for a busy teammate is gone with the stop: it wakes nobody for a stopped turn', async (t) => {
+  t.after(letAllGo);
+  const h = await bot('Stopnote H');
+  const i = await bot('Stopnote I');
+  const asked = await bot('Stopnote Asked');
+  const busy = await bot('Stopnote Busy');
+  const g = await group('Stopnote', [h, i]);
+  for (const m of [h, i, asked, busy]) hold(m);
+  const own = await srv.api(`/bots/${busy.id}/run`, { method: 'POST', body: { prompt: 'Something else for the owner' } });
+  assert.ok([200, 201, 202].includes(own.status), JSON.stringify(own.data));
+  await srv.nextRun((r) => r.who === shortName(busy.name), 'the busy bot\'s own run');
+  await srv.api(`/group-chats/${g.id}/messages`, { method: 'POST', body: { text: '@Stopnote H hello' } });
+  const th = await turnOf(g, h);
+  const ask = await self(th.rec, '/ask-bot', { to: asked.id, question: 'Look into it' });
+  assert.equal(ask.data.status, 'started');
+  const rec = await srv.nextRun((r) => r.who === shortName(asked.name), 'the asked bot\'s run');
+  const note = await self(rec, '/message', { to: busy.id, message: 'FYI for later' });
+  assert.equal(note.data.ok, true, JSON.stringify(note.data));
+  const inbox = () => { try { return readData(srv.data, path.join('inbox', `${busy.id}.json`)); } catch { return []; } };
+  assert.equal(inbox().length, 1, 'the note waits for the busy bot');
+
+  await srv.api(`/group-chats/${g.id}/stop`, { method: 'POST' });
+  assert.deepEqual(inbox(), [], 'the stop took it out of the inbox');
+  assert.deepEqual(waitingFor(busy), [], 'and no wake waits in the queue');
+  fs.rmSync(fileOf('hold', busy), { force: true });
+  await waitFor(async () => (await srv.api(`/runs?botId=${busy.id}`)).data.every((r) => r.status !== 'running'), { what: 'the busy bot to finish its own run' });
+  await sleep(500);
+  assert.equal((await srv.api(`/runs?botId=${busy.id}`)).data.length, 1, 'the busy bot started nothing for it');
+});

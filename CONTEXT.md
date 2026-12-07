@@ -202,6 +202,10 @@ _Avoid_: todo list, task list, checklist, progress
 A Chief of Staff turn the botdot server starts by itself, a few times a day outside quiet hours, in which the Chief only reads (what it knows about the user, and the web) and decides whether there is one thing worth telling them. It ends with one unasked message or with nothing, and nothing leaves no trace.
 _Avoid_: heartbeat, check-in, proactive turn
 
+**Question of the Chief's own**:
+The one question a plain look may ask the owner to learn something the Chief does not know: about a person, a project or a habit that keeps coming up in their chats or mail and that no note explains ("You mention Anna often: co-founder or client?"). At most 25 words, with answer buttons whose last is "Don't ask me these", at most one a day and three in 7 days, and the same topic not again for 60 days. What the owner types in answer is their own word; a tapped button is not (ADR 288, ADR 305). "Don't ask me these" switches it off until the owner says otherwise. Not a card of questions, a bot's question (that is "Asks") or an offer.
+_Avoid_: survey, onboarding question (a new owner's first questions are another thing), poll
+
 **Owner's hours**:
 For each hour of the user's own day (the time zone of their quiet hours), how many messages they sent and how many unasked messages of the Chief of Staff they answered or rated (each once), over the 28 days before today, older days dropped. Counts only, never what they wrote, in a file of its own that the front door is not sent (ADR 297). With 14 days or more of it in that window and no times the user named, the looks between the brief and the close are placed in the hours they are there, instead of spread evenly over the day.
 _Avoid_: activity (that is the front door's count per day), usage pattern, schedule

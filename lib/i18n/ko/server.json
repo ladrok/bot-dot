@@ -691,6 +691,7 @@
   "Alerts below {value}": "{value} 미만 시 알림",
   "Alerts when it is {value}": "{value}일 때 알림",
   "Alerts when it changes from {value}": "{value}에서 바뀌면 알림",
+  "Don't ask me these": "이런 질문 그만 받기",
   "I'm {name}, your Chief of Staff. A few quick questions so I can start in the right place; skip any of them.": "저는 {name}, 비서실장이에요. 어디서부터 시작할지 알 수 있게 간단한 질문을 몇 개 드릴게요. 답하기 싫은 건 건너뛰어도 돼요.",
   "What do you do?": "어떤 일을 하세요?",
   "Skip": "건너뛰기",

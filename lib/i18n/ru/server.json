@@ -703,6 +703,7 @@
   "Alerts below {value}": "Уведомит, если меньше {value}",
   "Alerts when it is {value}": "Уведомит, если станет {value}",
   "Alerts when it changes from {value}": "Уведомит, если изменится с {value}",
+  "Don't ask me these": "Больше не спрашивать",
   "I'm {name}, your Chief of Staff. A few quick questions so I can start in the right place; skip any of them.": "Я {name}, ваш Начальник штаба. Несколько коротких вопросов, чтобы понять, с чего начать; любой можно пропустить.",
   "What do you do?": "Чем вы занимаетесь?",
   "Skip": "Пропустить",

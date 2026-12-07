@@ -770,3 +770,23 @@ test('ADR 288: a marked question sent along with an unmarked unasked message sti
   assert.deepEqual((await turn.going()).read, ['look']);
   await turn.end();
 });
+
+// ADR 305: the question a look really asked is marked, so what the owner types in answer is theirs and a tap is not.
+test('ADR 305: the question of a look is a question of the Chief\'s: a tapped answer is its conclusion, the same words typed later are the owner\'s', async (t) => {
+  srv.unhold(); // an earlier test's hold would keep the look's run waiting
+  srv.reply('You mention Lena often: is she your sister or a colleague?\n[[choices: Lena is my sister | A colleague]]\n[[asks: Lena]]');
+  const r = (await srv.api('/chief/look', { method: 'POST' })).data;
+  assert.deepEqual([r.looked, r.posted], [true, true]);
+  const chat = { id: r.chatId };
+  assert.equal((await chatNow(chat)).messages[0].asks, true, 'the look marked it');
+  const tap = await ownerTurn(t, 'Lena is my sister', chat);
+  assert.deepEqual((await tap.going()).read ?? [], [], 'answering it reads no look');
+  const tapped = await tap.call('remember', { note: 'Lena is the owner\'s sister (tapped)', place: 'everyone', quote: 'Lena is my sister' });
+  assert.equal(tapped.saved[0].saidBy, 'bot');
+  assert.match(tapped.say, /tapping one of your answer buttons/);
+  await tap.end();
+  const typed = await ownerTurn(t, 'Lena is my sister, she lives in Gdansk with her family.', chat);
+  const said = await typed.call('remember', { note: 'Lena is the owner\'s sister, in Gdansk', place: 'everyone', quote: 'she lives in Gdansk with her family' });
+  assert.equal(said.saved[0].saidBy, 'owner');
+  await typed.end();
+});

@@ -3,7 +3,11 @@
 // Or a later run next to a baseline (test/live/baseline.json), question by question and, for what the bots
 // saved and what the weekly review did, scenario by scenario, each with its verdict: better, the same or worse.
 //   node test/live/report.js --compare test/live/baseline.json results.json
+// The live group exchanges (group-eval.test.js, #2014) are in the same file format and compared the same way: their results
+// hold `exchanges`, and the report and the comparison have a section of their own.
 const { WRITE_SCENARIOS, REVIEW_SCENARIOS, grade, gradeReview } = require('./grading');
+const { CASES: GROUP_CASES } = require('./group-eval-cases');
+const { score: groupScore } = require('./group-scoring');
 
 const median = (xs) => { const v = xs.filter((x) => Number.isFinite(x)).sort((a, b) => a - b); return v.length ? v[Math.floor((v.length - 1) / 2)] : null; };
 
@@ -291,29 +295,114 @@ function compareReviews(before, after) {
   return lines.join('\n');
 }
 
+// ---------- a group's exchanges ----------
+
+// The score of a repeat by today's rules, from what the group did that its file kept: a baseline made before
+// group-scoring.js changed is read by the same rules as the run next to it. (The score it was given then stays in the file.)
+function groupGraded(r) {
+  const c = GROUP_CASES.find((x) => x.id === r.id);
+  return c && r.seen ? groupScore(c, r.seen) : r.score;
+}
+
+// Per exchange, over the repeats that completed: how many ended as wanted (every check held), which checks failed and how
+// often, and the medians of what it took.
+function groupSummary(exchanges) {
+  const out = new Map();
+  for (const r of exchanges) {
+    const g = groupGraded(r);
+    if (!g) continue;
+    if (!out.has(r.id)) out.set(r.id, { says: (r.says || []).join(' → '), n: 0, wanted: 0, failed: new Map(), nums: [] });
+    const s = out.get(r.id);
+    s.n++;
+    if (g.pass) s.wanted++;
+    for (const x of g.checks.filter((c) => !c.ok)) s.failed.set(x.id, (s.failed.get(x.id) || 0) + 1);
+    s.nums.push(g.numbers);
+  }
+  for (const s of out.values()) {
+    const m = (k) => median(s.nums.map((x) => x[k]));
+    Object.assign(s, { runs: m('runs'), replies: m('replies'), passes: m('passes'), handOns: m('handOns'), repeats: s.nums.reduce((a, x) => a + x.repeats, 0), passLike: s.nums.reduce((a, x) => a + x.passLike, 0), ms: m('ms') });
+  }
+  return new Map([...out].sort(([x], [y]) => x.localeCompare(y)));
+}
+
+const GROUP_LEGEND = 'Each exchange goes to a fresh group of three bots (Issue Writer, Coder, Reviewer) on its own scratch server, with the router on. As wanted: repeats in which every check held (group-scoring.js): the work ended by itself below the limit of 12, a pass was the one word, no reply repeats one before it, a name written as a mention reached its member, and by kind: a question was answered once by each and no work was handed on; a member named alone did not pass and nobody else had a turn the owner did not give; work was handed on; a follow-up was answered by the member that spoke last. Runs, Replies, Passes, Hand-ons: medians per repeat (a run is a turn, a pass included). Repeats, Pass in words: replies (totals) that repeat an earlier one, or say "pass" in other words and so count as replies. Time: the median from the owner\'s message to the end of its line.';
+
+function groupReport(exchanges, meta) {
+  const rows = groupSummary(exchanges);
+  const sec = (v) => (v == null ? '–' : `${Math.round(v / 1000)} s`);
+  const lines = [
+    `# A group on real Claude — ${meta.date}`, '',
+    `Live runs of three real bots in a group on isolated botdot servers. Model: ${(meta.models || []).join(', ') || 'unknown'}. Runs per exchange: ${meta.repeat}. Commit: ${meta.commit}. ${GROUP_LEGEND}`, '',
+    '| Exchange | As wanted | Runs | Replies | Passes | Hand-ons | Repeats | Pass in words | Time | What failed |',
+    '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |',
+  ];
+  let wanted = 0; let all = 0;
+  for (const [id, s] of rows) {
+    wanted += s.wanted; all += s.n;
+    lines.push(`| ${id}: ${s.says} | ${of(s.wanted, s.n)} | ${s.runs ?? '–'} | ${s.replies ?? '–'} | ${s.passes ?? '–'} | ${s.handOns ?? '–'} | ${s.repeats} | ${s.passLike} | ${sec(s.ms)} | ${[...s.failed].map(([k, n]) => `${k} ${n}×`).join(', ') || '–'} |`);
+  }
+  lines.push('', `**As wanted: ${wanted}/${all}.** This counts what happened; nothing here is asserted.`, '');
+  const failed = exchanges.filter((r) => r.error);
+  if (failed.length) lines.push('## Exchanges that failed', '', 'Not counted above: they could not be run.', '', ...failed.map((r) => `- ${r.id} #${r.rep}: ${r.error}`), '');
+  lines.push('## What each repeat did', '');
+  for (const r of exchanges.filter((x) => x.seen).sort((x, y) => x.id.localeCompare(y.id) || x.rep - y.rep)) {
+    const g = groupGraded(r);
+    const name = (id) => (r.seen.members.find((m) => m.id === id) || { name: id }).name;
+    const said = r.seen.turns.map((t) => `${name(t.botId)}${t.by ? ` (from ${name(t.by)})` : ''}: ${t.passed ? 'PASS' : t.status !== 'success' ? `(${t.status})` : `"${String(t.text).replace(/\s+/g, ' ').slice(0, 140)}"`}`);
+    lines.push(`- ${r.id} #${r.rep}${g.pass ? '' : ` (not as wanted: ${g.checks.filter((x) => !x.ok).map((x) => `${x.id}, ${x.detail}`).join('; ')})`}: ${said.join(' → ') || 'no turn'}`);
+  }
+  lines.push('');
+  return lines.join('\n');
+}
+
+// A group's exchanges next to an earlier run: per exchange better, the same or worse, by the repeats that ended as wanted.
+function compareGroups(before, after) {
+  const [a, b] = [groupSummary(before), groupSummary(after)];
+  const sec = (v) => (v == null ? '–' : `${Math.round(v / 1000)} s`);
+  const lines = [
+    '## A group on real Claude, compared', '',
+    `Each cell: baseline → change, where it moved. Verdict: by the repeats that ended as wanted. ${GROUP_LEGEND}`, '',
+    '| Exchange | As wanted | Runs | Replies | Passes | Hand-ons | Repeats | Pass in words | Time | Verdict |',
+    '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |',
+  ];
+  const verdicts = [];
+  for (const id of new Set([...a.keys(), ...b.keys()])) {
+    const x = a.get(id) || {}; const y = b.get(id) || {};
+    const v = verdict({ good: x.wanted, n: x.n }, { good: y.wanted, n: y.n });
+    verdicts.push(v);
+    lines.push(`| ${id}: ${y.says || x.says || ''} | ${cell(of(x.wanted, x.n), of(y.wanted, y.n))} | ${cell(x.runs, y.runs)} | ${cell(x.replies, y.replies)} | ${cell(x.passes, y.passes)} | ${cell(x.handOns, y.handOns)} | ${cell(x.repeats, y.repeats)} | ${cell(x.passLike, y.passLike)} | ${cell(x.ms, y.ms, sec)} | ${v} |`);
+  }
+  lines.push('', `**Exchanges ${tally(verdicts)}.**`, '');
+  return lines.join('\n');
+}
+
 // Two result files side by side: x the baseline, y the later run. Both sides of memory, where both files have them.
 function comparison(x, y) {
   const models = (r) => (r.models || []).join(', ') || 'unknown';
-  const out = [compare(x.results || [], y.results || [], { date: y.date, before: `${x.date}, ${x.commit}, ${models(x)}`, after: `${y.date}, ${y.commit}, ${models(y)}` })];
+  const groups = (x.exchanges || []).length || (y.exchanges || []).length;
+  // A file of a group's exchanges has no questions: its comparison has no memory table.
+  const out = groups && !(x.results || []).length && !(y.results || []).length ? [`# Compared with the baseline — ${y.date}\n\nBaseline: ${x.date}, ${x.commit}, ${models(x)}. Change: ${y.date}, ${y.commit}, ${models(y)}.\n`]
+    : [compare(x.results || [], y.results || [], { date: y.date, before: `${x.date}, ${x.commit}, ${models(x)}`, after: `${y.date}, ${y.commit}, ${models(y)}` })];
   // A baseline holds for one Claude model: on another one, the difference is the model's as much as the change's.
   if (models(x) !== models(y)) out.push(`**The baseline was made with ${models(x)} and this run with ${models(y)}.** A baseline holds for one Claude model: record a new one for the new model before reading these verdicts as the effect of a change.\n`);
   if ((x.writes || []).length || (y.writes || []).length) out.push(compareWrites(x.writes || [], y.writes || []));
   // The review section is there once either file has one: a baseline without it reads "–" for each scenario until it is recorded.
   if ((x.reviews || []).length || (y.reviews || []).length) out.push(compareReviews(x.reviews || [], y.reviews || []));
+  if (groups) out.push(compareGroups(x.exchanges || [], y.exchanges || []));
   // A scenario that failed is in no count above: 3/3 next to 2/2 reads "the same" on fewer repeats.
-  const failed = (r) => [...(r.results || []), ...(r.writes || []), ...(r.reviews || [])].filter((e) => e.error).map((e) => `${e.scenario} #${e.rep}`).join(', ') || 'none';
+  const failed = (r) => [...(r.results || []), ...(r.writes || []), ...(r.reviews || []), ...(r.exchanges || [])].filter((e) => e.error).map((e) => `${e.scenario || e.id} #${e.rep}`).join(', ') || 'none';
   if (failed(x) !== 'none' || failed(y) !== 'none') out.push(`**Failed, and so in no count above.** Baseline: ${failed(x)}. This run: ${failed(y)}. A verdict over fewer repeats says less than it reads.\n`);
   return out.join('\n');
 }
 
-module.exports = { report, compare, compareWrites, compareReviews, comparison, writeSummary, reviewSummary, verdict };
+module.exports = { report, compare, compareWrites, compareReviews, comparison, writeSummary, reviewSummary, verdict, groupReport, compareGroups, groupSummary };
 
 if (require.main === module) {
   const read = (f) => JSON.parse(require('fs').readFileSync(f, 'utf8'));
   if (process.argv[2] === '--compare') {
     process.stdout.write(comparison(read(process.argv[3]), read(process.argv[4])));
   } else {
-    const { results, writes, reviews, ...meta } = read(process.argv[2]);
-    process.stdout.write(report(results, meta, writes, reviews));
+    const { results, writes, reviews, exchanges, ...meta } = read(process.argv[2]);
+    process.stdout.write(exchanges ? groupReport(exchanges, meta) : report(results, meta, writes, reviews));
   }
 }

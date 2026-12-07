@@ -84,6 +84,45 @@ test('a restart keeps what was asked, and a file that cannot be read means silen
   assert.equal(s.questions, true);
 });
 
+test('a damaged file offers no question until a fresh record is 60 days old; a missing file (first use) allows one', () => {
+  const quiet = console.error;
+  console.error = () => {};
+  try {
+    const first = store();
+    assert.equal(first.q.offered({ kind: 'look', t: at('2026-12-07T10:00:00Z') }), true, 'no file yet: the first use');
+    for (const text of ['{"asked": [{"at": "2026-12-07T09:00:00Z", "to', '', 'null', '[]', '"x"']) {
+      const { d, again } = store();
+      const file = path.join(d, 'questions.json');
+      fs.writeFileSync(file, text);
+      const q = again();
+      const t = at('2026-12-07T10:00:00Z');
+      assert.equal(q.offered({ kind: 'look', t }), false, `damaged (${JSON.stringify(text)}): no question is offered`);
+      assert.equal(q.allows('Anna', t), false);
+      assert.equal(again().allows('Anna', t), false, 'and a restart does not forget it');
+      assert.equal(fs.readdirSync(d).some((f) => f.startsWith('questions.json.broken-')), true, 'what was in it is kept');
+      assert.equal(q.allows('Anna', at('2027-02-04T09:00:00Z')), false, 'just under 60 days after the damage');
+      assert.equal(q.allows('Anna', at('2027-02-06T10:01:00Z')), true, 'over 60 days after: a fresh record');
+      q.record('Anna', at('2027-02-06T10:02:00Z'));
+      assert.equal(q.allows('Piotr', at('2027-02-06T11:00:00Z')), false, 'and its limits hold again');
+      assert.equal(q.allows('Piotr', at('2027-02-07T11:00:00Z')), true);
+    }
+    // A question that was recorded in the quiet and then taken back does not lift the silence.
+    const { d, q } = store();
+    fs.writeFileSync(path.join(d, 'questions.json'), '{ nope');
+    assert.equal(q.allows('Anna'), false);
+    q.forget('Anna');
+    assert.equal(q.allows('Anna'), false, 'forget() keeps the damage mark');
+    // When the damage cannot be marked, the damaged file stays and so does the silence.
+    if (process.getuid?.() === 0) return; // root can write anywhere
+    const stuck = store();
+    const file = path.join(stuck.d, 'questions.json');
+    fs.writeFileSync(file, '{ nope');
+    fs.chmodSync(stuck.d, 0o500);
+    try { assert.equal(stuck.q.allows('Anna'), false); } finally { fs.chmodSync(stuck.d, 0o700); }
+    assert.equal(fs.readFileSync(file, 'utf8'), '{ nope');
+  } finally { console.error = quiet; }
+});
+
 test('a question that was counted and not posted is taken back, and only it', () => {
   const { q } = store();
   q.record('Anna', at('2026-12-06T10:00:00Z'));

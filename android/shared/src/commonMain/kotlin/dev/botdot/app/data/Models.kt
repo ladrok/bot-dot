@@ -1893,7 +1893,7 @@ data class TileSource(val type: String = "", val script: String = "")
 
 /** How a tile is drawn. tap: toggle, act, refresh, panel, chat, group or none. short: a few words for one line. */
 @Serializable
-data class TileLook(val dot: TileDot? = null, val face: List<Block> = emptyList(), val panel: List<Block>? = null, val tap: String = "none", val short: String = "")
+data class TileLook(val dot: TileDot? = null, val face: List<Block> = emptyList(), val panel: List<Block>? = null, val tap: String = "none", val short: String = "", val home: List<Block>? = null /* what Home shows instead (home-view) */)
 
 /** filled: null while it isn't known. color: "#rrggbb", a theme name (ok, warn, bad, faint, muted, text), or null for the tile's own. */
 @Serializable

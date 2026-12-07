@@ -244,7 +244,7 @@ test('web: on Home the pop opens under the tile, sends to the Chief, and its tra
   // It sends: one POST to the Chief's route, and Home says so under the tile.
   textarea.value = '  Show the date too ';
   await send.onclick();
-  assert.deepEqual(plain(calls.filter((c) => c[0] === 'api')), [['api', '/dashboard/tiles/n/change', 'POST', { text: 'Show the date too' }]]);
+  assert.deepEqual(plain(calls.filter((c) => c[0] === 'api')), [['api', '/dashboard/tiles/n/change', 'POST', { text: 'Show the date too', where: 'home' }]]);
   assert.ok(pop.removed, 'closed after it is sent');
   assert.equal(ctx.tapped.get('n'), 'Sent to Chief of Staff');
   assert.ok(calls.some((c) => c[0] === 'renderHome'), 'Home draws what was said');

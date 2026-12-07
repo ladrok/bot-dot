@@ -317,6 +317,12 @@ test('the tap writes through the account the card was made for, and its one-use 
   assert.throws(() => connectors.calls[0][4]({ ...tool, slug: 'TODOIST_DELETE_TASK' }), /one use|another action/);
 });
 
+test('a mail with no sender is named by its app as the card names it: "From Gmail", never the slug', async () => {
+  const connectors = stand();
+  await perform(contents({ mail: { app: 'gmail', id: 'm1', from: '', subject: 'Hi', url: null } }), connectors);
+  assert.equal(connectors.calls[0][2].description, 'From Gmail: Hi');
+});
+
 test('a field the app\'s action does not have is refused, not dropped: nothing is made', async () => {
   const connectors = stand({ execute: async (app, action, args, f, permit) => { permit({ slug: action, toolkit: { slug: app }, input_parameters: { properties: { content: {} } } }); } });
   await assert.rejects(() => perform(contents({ day: '2030-01-09' }), connectors), (e) => e.words === "Todoist couldn't add it." && /has no field "description"|has changed/.test(e.detail));

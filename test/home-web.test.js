@@ -36,6 +36,8 @@ function page({ tiles = [], items = [], asking = [], drawCards = null, runs = []
     fadeNotes() {}, canHome: () => true, setView: (...a) => calls.push(['setView', ...a]), openChief() {}, homePickOpen: () => false,
     tapped, popped, isWide: () => true, reducedMotion: () => true, placeAsk() {}, openAsk: (...a) => calls.push(['openAsk', ...a]),
     setTileSize() {}, stepTileSize: (...a) => calls.push(['stepTileSize', ...a]), redrawTiles() {}, getComputedStyle: () => ({}),
+    blocksHTML: (list) => list.map((b) => `<b data-block="${b.type}">${esc(b.text || '')}</b>`).join(''),
+    isKpiTile: (t) => t.kind !== 'group' && (t.look?.face || []).length === 1 && ['value', 'kpi'].includes(t.look.face[0].type),
     tapTile: (t) => calls.push(['tapTile', t.id]), showBoardTile: (t) => calls.push(['showBoardTile', t.id]),
     localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, v) },
   });
@@ -446,4 +448,25 @@ test('web: Home is not drawn again while a tile\'s edge is held, and the pop of 
   assert.match(home, /if \(!root \|\| tileResizing\(\)\) return;/);
   assert.match(home, /fadeNotes\(\$\('#home-board', root\)\);\n {2}placeAsk\(\);/);
   assert.match(home, /wireTileResize\(root, \{ sel: '\.home-tile', idOf: [^}]*save: setTileSize, redraw: redrawTiles \}\);/, 'the same drag as the Board page\'s, saving with the same call');
+});
+
+test('web: Home shows a tile\'s own view there; else a bigger tile\'s whole face, and a small one\'s first number (home-view)', () => {
+  const { ctx } = page();
+  const face = [{ type: 'kpi', text: '35' }, { type: 'kpi', text: '1185' }, { type: 'text', text: 'Traffic fell' }];
+  const blocksOf = (h) => [...h.matchAll(/data-block="(\w+)">([^<]*)/g)].map((m) => `${m[1]}:${m[2]}`);
+  const small = ctx.homeTileHTML({ id: 'p', title: 'PostHog', size: 'small', value: '35', look: { face } });
+  assert.match(small, /class="kp-card">\|35/, 'small: the first number, large');
+  assert.deepEqual(blocksOf(small), []);
+  const wide = ctx.homeTileHTML({ id: 'p', title: 'PostHog', size: 'wide', value: '35', look: { face } });
+  assert.deepEqual(blocksOf(wide), ['kpi:35', 'kpi:1185', 'text:Traffic fell'], 'wide: the whole face, as the Board draws it');
+  const own = ctx.homeTileHTML({ id: 'p', title: 'PostHog', size: 'small', value: '35', look: { face, home: [{ type: 'kpi', text: '3' }] } });
+  assert.deepEqual(blocksOf(own), ['kpi:3'], 'its own view wins, whatever its size');
+  const one = ctx.homeTileHTML({ id: 'd', title: 'Disk', size: 'wide', value: '62', look: { face: [{ type: 'kpi', text: '62' }] } });
+  assert.deepEqual(blocksOf(one), [], 'a face of one number stays the large number');
+  const ctl = ctx.homeTileHTML({ id: 'l', title: 'Lamp', size: 'wide', value: 'on', look: { face: [{ type: 'row', blocks: [{ type: 'slider' }] }] } });
+  assert.deepEqual(blocksOf(ctl), [], 'a control has no place on Home\'s card');
+});
+
+test('web: the pencil\'s ask from Home tells the server where it came from', () => {
+  assert.match(board, /body: \{ text, \.\.\.\(asking\.home \? \{ where: 'home' \} : \{\}\) \}/);
 });

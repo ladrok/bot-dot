@@ -40,6 +40,7 @@ Any tile (usually `kind: "custom"`) can have:
 - `actions`: what its controls run, by name: `{ "power": {…}, "brightness": {…}, "colour": {…} }`. Any source type.
 - `face`: the blocks shown on the tile (it replaces the kind's own look; the title always shows above them).
 - `panel`: the blocks of the pop-up a tap opens. A tile inside a group opens its own pop-up too.
+- `home`: what the tile shows on Home (the main panel's first page), when that should differ from the Board's page. Without it, Home shows a `small` tile's first number and a bigger tile's whole `face`. Only blocks that show: `text`, `value`, `kpi`, `dot`, `list`, `progress`, `gauge`, `chart`, `status`, `callout`, `row`, `column` (no controls, tables, pictures or chat links: a tap on Home opens the Board at the tile).
 - `dot`: its dot: `{ "on": "value.state", "color": "{{value.attributes.rgb_color}}", "big": true }`, or `false`. Its group shows this dot too.
 - `tap`: `panel` (the default when it has a panel), `refresh`, `chat` (its bot's chat), `none`, or the name of an action.
 
@@ -152,6 +153,7 @@ You need a saved login holding a long-lived access token (list_vault; if there i
 - Bigger or smaller: `update_tile` with `size` (small, wide, big, row).
 - How often it refreshes: `update_tile` with `every`.
 - Change what it shows or what its pop-up holds: `update_tile` with `face`, `panel` or `dot` (the whole list; `null` goes back to its kind's own look).
+- Change only what it shows on Home: `update_tile` with `home` (the whole list, e.g. two of the face's numbers; `null` goes back to Home's default). The owner's ask about a tile says `on Home` when they asked from Home: then "more here", "only the errors" or "less" is about `home`, and the tile's `face` on the Board's page stays as it is unless they say the Board. When they ask for more on Home, also say they can make the tile bigger there by dragging its edge.
 - Into or out of a group: `update_tile` with `parent` (a group's id, or "").
 - A page on the Board: `add_tile` with `kind: "page"`, a `title` and `page: { "bot": "<bot id, or chief>", "slug": "<its slug or title>" }`. It shows the page's title, its age and its first kpis, chart or lines, and opens the page. No sources, no blocks. The user switches pages on and off themselves too ("On Board" on the page, the switch in Settings > Pages); `remove_tile` takes one off and the page stays.
 - Remove: `remove_tile`. Only remove what the user asked to remove. They can also long-press a tile to remove it.

@@ -2199,6 +2199,7 @@ a.g-name:hover, a.g-name:focus-visible { text-decoration: underline; text-underl
 .home-card.waiting { opacity: .55; outline: 1px dashed var(--line-2); outline-offset: -1px; }
 .home-card.pop { animation: tile-pop var(--t3) var(--out); }
 .home-card .tile-sub { margin-top: var(--sp-8); }
+.home-blocks { display: flex; flex-direction: column; gap: var(--sp-8); min-width: 0; margin-top: var(--sp-12); }
 @media (prefers-reduced-motion: reduce) { .home-card.pop { animation: none; } }
 .home-card .what { display: flex; align-items: center; gap: var(--sp-8); min-width: 0; font-size: var(--fs-16); }
 .home-card .what > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

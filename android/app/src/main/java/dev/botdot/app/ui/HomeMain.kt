@@ -236,7 +236,9 @@ internal fun HomeTile(t: Tile, color: String, keeper: Bot?, waiting: Boolean = f
         Spacer(Modifier.height(Space.s16))
         val kpi = dev.botdot.app.data.stripKpi(t)
         val note = dev.botdot.app.data.stripNote(t)
-        if (kpi != null) KitKpi(kpi.copy(label = null), tint(kpi.color, c), compact = true)
+        val blocks = dev.botdot.app.data.homeBlocks(t)
+        if (blocks != null) Blocks(blocks, c, "face", HOME_SHOWS_ONLY)
+        else if (kpi != null) KitKpi(kpi.copy(label = null), tint(kpi.color, c), compact = true)
         else if (note != null) NoteText(note)
         else {
             val look = t.look?.dot
@@ -249,6 +251,9 @@ internal fun HomeTile(t: Tile, color: String, keeper: Bot?, waiting: Boolean = f
         BoardKit.note(t, waiting, said)?.let { Text(it, color = p.muted, fontSize = Type.s12, modifier = Modifier.padding(top = Space.s8)) }
     }
 }
+
+/** The controls of a tile's blocks on Home: none, as its view there only shows (home-view); a tap is the card's. */
+private val HOME_SHOWS_ONLY = TileControls(act = { _, _, _ -> }, openColor = {}, openChat = null, chatName = null, chatColor = null, chatOutfit = null, imageUrl = { null })
 
 /** Today's runs, newest first: the bot's head, what it did and the time. With none, one plain line. */
 @Composable

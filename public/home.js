@@ -37,6 +37,18 @@ function askAboutHomeTile(card) {
 
 // The bot that keeps a tile: the one it names, or the one whose tiles a group holds; a tile with neither is the Chief's.
 const tileKeeper = (t) => botById(t.bot || groupBot(t)) || null;
+// What a tile shows on Home (home-view): its own view there (`look.home`, set by chat), else a bigger tile's whole face,
+// as the Board's page draws it, and a small one's first number, large. A face with a control, a table, a picture or a
+// chat link stays the number: Home's card is one button, which opens the Board at the tile.
+const HOME_SHOWS = ['text', 'value', 'kpi', 'dot', 'list', 'progress', 'gauge', 'chart', 'status', 'callout', 'row', 'column'];
+const onlyShows = (list) => (list || []).every((b) => HOME_SHOWS.includes(b.type) && onlyShows(b.blocks));
+function homeBodyHTML(t) {
+  const own = t.look?.home;
+  if (own?.length) return `<div class="home-blocks">${blocksHTML(own, t, 'face')}</div>`;
+  const face = t.look?.face || [];
+  const whole = sizeOfTile(t) !== 'small' && !['group', 'page'].includes(t.kind) && face.length && !isKpiTile(t) && onlyShows(face);
+  return whole ? `<div class="home-blocks">${blocksHTML(face, t, 'face')}</div>` : stripKpi(t, '');
+}
 // One tile: its keeper's head and its title over its value.
 function homeTileHTML(t) {
   const keeper = tileKeeper(t);
@@ -46,7 +58,7 @@ function homeTileHTML(t) {
   return `<div class="home-tile size-${sizeOfTile(t)}">
       <div class="home-card${waiting ? ' waiting' : ''}${popped.has(t.id) ? ' pop' : ''}" role="button" tabindex="0" data-home-tile="${esc(t.id)}"${pressed}>
         <div class="what">${keeper ? botFigure(keeper.color, keeper.state, '', keeper.outfit, keeper.id) : chiefFigure()}<span>${esc(t.title)}</span>${PEN_BTN()}</div>
-        ${stripKpi(t, '')}
+        ${homeBodyHTML(t)}
         ${note ? `<div class="tile-sub">${esc(note)}</div>` : ''}
       </div>
       ${tileHandlesHTML()}

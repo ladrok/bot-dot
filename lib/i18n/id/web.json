@@ -167,8 +167,6 @@
   "Controls": "Kontrol",
   "Refresh": "Muat ulang",
   "Tiles for the things you use most: a light switch, the temperature, a shopping list, a morning summary.": "Ubin untuk hal yang paling sering kamu pakai: sakelar lampu, suhu, daftar belanja, ringkasan pagi.",
-  "Nothing is on it yet. Tell the Chief or any bot, for example: {example}": "Masih kosong. Bilang ke Kepala Staf atau bot mana pun, misalnya: {example}",
-  "“Put a shopping list on my board.”": "“Taruh daftar belanja di papanku.”",
   "Suggested": "Disarankan",
   "Its script": "Skripnya",
   "Not this one": "Bukan yang ini",
@@ -1948,5 +1946,7 @@
   "Wide": "Lebar",
   "Big": "Besar",
   "Full width": "Selebar penuh",
-  "Size: {size}": "Ukuran: {size}"
+  "Size: {size}": "Ukuran: {size}",
+  "Add a tile": "Tambah ubin",
+  "Put on my Board: ": "Taruh di Papanku: "
 }

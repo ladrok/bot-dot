@@ -626,7 +626,8 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
-                    composable("dashboard") { DashboardScreen(app, onBot = { nav.navigate("bot/$it") }, onNeeds = { nav.navigate("needs") }) { nav.popBackStack() } }
+                    // Add: a new chat with the Chief, who builds the Board, its box started for the owner to finish.
+                    composable("dashboard") { DashboardScreen(app, onBot = { nav.navigate("bot/$it") }, onNeeds = { nav.navigate("needs") }, onAdd = { app.chiefWords = dev.botdot.app.data.BoardWords.START; open("chief/new") }) { nav.popBackStack() } }
                     composable("needs") { e -> NeedsYouScreen(app, onChat = { nav.navigate("chief/$it") }, onDone = { if (nav.currentBackStackEntry == e) nav.popBackStack() }) { nav.popBackStack() } }
                     // A bot's files, or the Chief's (#603), full screen.
                     // Storage opens one at a folder: ?root=…&path=…; the board's Files tile also opens a file over it: &file=….

@@ -697,5 +697,8 @@
   "{writer} is no longer in the group, so {names} got no turns.": {
     "other": "{writer}はすでにグループにいないため、{names}の番は回ってきませんでした。"
   },
-  "The group stopped and waits for you.": "グループが停止し、あなたの対応を待っています。"
+  "The group stopped and waits for you.": "グループが停止し、あなたの対応を待っています。",
+  "Add a tile": "タイルを追加",
+  "Put on my Board: ": "ボードに置いて：",
+  "“Put a shopping list on my board.”": "「ボードに買い物リストを置いて」"
 }

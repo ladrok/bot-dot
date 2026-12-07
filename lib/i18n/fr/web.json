@@ -173,8 +173,6 @@
   "Controls": "Commandes",
   "Refresh": "Actualiser",
   "Tiles for the things you use most: a light switch, the temperature, a shopping list, a morning summary.": "Des tuiles pour ce que tu utilises le plus : un interrupteur, la température, une liste de courses, un résumé du matin.",
-  "Nothing is on it yet. Tell the Chief or any bot, for example: {example}": "Il est encore vide. Dis-le au Chef ou à n'importe quel bot, par exemple : {example}",
-  "“Put a shopping list on my board.”": "« Mets une liste de courses sur mon Tableau. »",
   "Suggested": "Suggestions",
   "Its script": "Son script",
   "Not this one": "Pas celle-ci",
@@ -2066,5 +2064,7 @@
   "Wide": "Large",
   "Big": "Grande",
   "Full width": "Pleine largeur",
-  "Size: {size}": "Taille : {size}"
+  "Size: {size}": "Taille : {size}",
+  "Add a tile": "Ajouter une tuile",
+  "Put on my Board: ": "Mets sur mon Tableau : "
 }

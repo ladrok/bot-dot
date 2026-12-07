@@ -40,6 +40,13 @@ class BoardWordsTest {
         assertEquals("Nothing is on it yet. Tell the Chief or any bot, for example: “Put a shopping list on my board.”", BoardWords.TELL + BoardWords.EXAMPLE)
     }
 
+    /** Add opens the Chief with the words the web page starts its box with (public/board.js, addToBoard). */
+    @Test fun addStartsTheChiefsBox() {
+        assertEquals("Add", BoardWords.ADD)
+        assertEquals("Add a tile", BoardWords.ADD_TILE)
+        assertEquals("Put on my Board: ", BoardWords.START)
+    }
+
     /** A tile's pop-up says how often it refreshes, as the web page says it (#42); nothing when it reads nothing. */
     @Test fun howOftenATileRefreshes() {
         val change = " Ask the Chief of Staff to change it."

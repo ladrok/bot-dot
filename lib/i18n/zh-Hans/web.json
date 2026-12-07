@@ -167,8 +167,6 @@
   "Controls": "控制",
   "Refresh": "刷新",
   "Tiles for the things you use most: a light switch, the temperature, a shopping list, a morning summary.": "放你最常用的东西的磁贴：电灯开关、温度、购物清单、早间摘要。",
-  "Nothing is on it yet. Tell the Chief or any bot, for example: {example}": "这里还没有内容。告诉幕僚长或任意一个机器人，比如：{example}",
-  "“Put a shopping list on my board.”": "“在我的看板上放一个购物清单。”",
   "Suggested": "推荐",
   "Its script": "它的脚本",
   "Not this one": "不要这个",
@@ -1948,5 +1946,7 @@
   "Wide": "宽",
   "Big": "大",
   "Full width": "整行",
-  "Size: {size}": "大小：{size}"
+  "Size: {size}": "大小：{size}",
+  "Add a tile": "添加磁贴",
+  "Put on my Board: ": "在我的看板上放："
 }

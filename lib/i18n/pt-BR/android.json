@@ -741,5 +741,8 @@
     "many": "{writer} não está mais no grupo, então {names} não tiveram a vez.",
     "other": "{writer} não está mais no grupo, então {names} não tiveram a vez."
   },
-  "The group stopped and waits for you.": "O grupo parou e está aguardando você."
+  "The group stopped and waits for you.": "O grupo parou e está aguardando você.",
+  "Add a tile": "Adicionar bloco",
+  "Put on my Board: ": "Coloque no meu Quadro: ",
+  "“Put a shopping list on my board.”": "“Coloque uma lista de compras no meu quadro.”"
 }

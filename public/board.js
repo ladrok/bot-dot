@@ -272,6 +272,18 @@ function ageWords(secs, short = false) {
   return short ? age : tr('{age} ago', { age });
 }
 const REFRESH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4.5h-4.5"/></svg>';
+// "Add" (the Board's head, or alone on its empty page): a new chat with the Chief, who builds the Board, its message box
+// started for the owner to finish. Nothing is sent until they do. The same way in as "+" New bot (company.js).
+const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+function addToBoard() {
+  openChiefChat(null);
+  const box = $('#view-chief form.composer')?.text;
+  if (!box) return;
+  box.value = tr('Put on my Board: ');
+  box.dispatchEvent(new Event('input', { bubbles: true }));
+  box.focus();
+  box.setSelectionRange(box.value.length, box.value.length);
+}
 const newestAt = (tiles) => Math.max(0, ...(tiles || []).map((t) => Date.parse(t.at || '') || 0));
 // The age of a value that was read at `at` (ms), counting every second; its source ("http · 1 min") on hover.
 const ageHTML = (at, source) => (at ? `<span class="tile-src" data-age="${at}" title="${esc(source)}">${esc(ageWords((Date.now() - at) / 1000))}</span>` : '');
@@ -308,10 +320,10 @@ function renderDashboard() {
   const newest = newestAt(d.tiles);
   root.innerHTML = `
     <div class="section-head board-head"><div class="title-back">${BACK_BTN}<h1>${tr('Board')}</h1></div>
-      <div class="board-tools">${d.tiles.some((t) => t.source) ? `<button type="button" class="board-live ${boardRefreshing ? 'spin' : ''}" data-board-refresh aria-label="${tr('Refresh')}" title="${tr('Refresh')}">${REFRESH}${newest ? `<span data-live>${esc(ageWords((Date.now() - newest) / 1000))}</span>` : ''}</button>` : ''}${named.length > 1 ? `<div class="seg board-filter">${['', ...named].map((n) => `<button class="${n === boardFilter ? 'on' : ''}" data-filter="${esc(n)}">${esc(n || tr('All'))}</button>`).join('')}</div>` : ''}</div></div>
+      <div class="board-tools">${d.tiles.some((t) => t.source) ? `<button type="button" class="board-live ${boardRefreshing ? 'spin' : ''}" data-board-refresh aria-label="${tr('Refresh')}" title="${tr('Refresh')}">${REFRESH}${newest ? `<span data-live>${esc(ageWords((Date.now() - newest) / 1000))}</span>` : ''}</button>` : ''}${named.length > 1 ? `<div class="seg board-filter">${['', ...named].map((n) => `<button class="${n === boardFilter ? 'on' : ''}" data-filter="${esc(n)}">${esc(n || tr('All'))}</button>`).join('')}</div>` : ''}${d.tiles.length ? `<button type="button" class="btn board-add" data-board-add>${PLUS}${tr('Add')}</button>` : ''}</div></div>
     ${d.tiles.length ? '' : `<div class="dash-empty">
       <p>${tr('Tiles for the things you use most: a light switch, the temperature, a shopping list, a morning summary.')}</p>
-      <p>${tr('Nothing is on it yet. Tell the Chief or any bot, for example: {example}', { example: `<i>${tr('“Put a shopping list on my board.”')}</i>` })}</p>
+      <button type="button" class="btn primary board-add" data-board-add>${PLUS}${tr('Add a tile')}</button>
     </div>`}
     ${shown.map(([name, ts]) => {
     const by = sectionBots(ts);
@@ -326,6 +338,7 @@ function renderDashboard() {
   });
   const refreshBtn = $('[data-board-refresh]', root);
   if (refreshBtn) refreshBtn.onclick = refreshBoard;
+  $$('[data-board-add]', root).forEach((el) => { el.onclick = addToBoard; });
   $$('[data-filter]', root).forEach((el) => {
     el.onclick = () => {
       boardFilter = el.dataset.filter;

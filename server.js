@@ -135,7 +135,7 @@ async function runTileSource(tile, source, where, extra = {}) {
   return extra.image ? { type: r.type, data: r.image } : r.body;
 }
 // askBrief is lib/routes/shared.js's, made below once asks and connectorApprovals are.
-const activity = require('./lib/activity').create(B.DATA_DIR, { onMessage: () => chief.looks.ownerSent() }); // the owner's activity per day, as counts (ADR 105); each message of theirs also counts in the hour it is sent in (ADR 296)
+const activity = require('./lib/activity').create(B.DATA_DIR, { onMessage: () => chief.looks.ownerSent() }); // the owner's activity per day, as counts (ADR 105); each message of theirs also counts in the hour it is sent in (ADR 297)
 // Whether the account is idle, for the front door's switch to a new version (#1688), and what a restart would cut off.
 const updateIdle = require('./lib/update-idle').create({ bots: B, chief, roomTurns: require('./lib/room-turn'), activity });
 const asks = asksLib.create(B.DATA_DIR, { describe: (a, list) => askBrief(a, list), shown: () => activity.cardShown(), answered: (at) => activity.cardAnswered(at) }); // permissions and skills bots ask the owner for

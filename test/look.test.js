@@ -285,7 +285,7 @@ test('every message a look posted is kept in its record with its rating and answ
 
   const again = make({ dir: w.dir, started: '2026-10-05T10:00:00Z' }); // botdot restarted
   assert.deepEqual(again.looks.raised(), [
-    { ...first, rating: 'down', answer: 'yes please' },
+    { ...first, rating: 'down', answer: 'yes please', counted: true }, // counted once in the owner's hours (ADR 297)
     { id: ids[0], chatId: 'old', at: '2026-09-30T09:00:00Z', text: 'An older tip.', rating: 'up', answer: null },
   ]);
   again.answer = 'A second tip.';

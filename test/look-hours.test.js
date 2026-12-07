@@ -1,4 +1,4 @@
-// Looks come at the hours the owner answers in (ADR 296, #1929): a record of counts per hour, the looks placed from it
+// Looks come at the hours the owner answers in (ADR 297, #1929): a record of counts per hour, the looks placed from it
 // after 14 days, and the times in use shown by writing_first. Nothing runs here but the code: the clock is a stand-in.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -33,7 +33,7 @@ function make({ started = '2026-10-05T06:00:00Z', quiet = { start: 22, end: 7, t
 const SPREAD = ['07:50', '09:30', '11:10', '12:50', '14:30', '16:10', '17:50', '19:30', '21:10'];
 const minutesOf = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
 
-test('after 14 days in which the owner wrote at 9 and at 18, the looks between the brief and the close are in those hours (ADR 296)', () => {
+test('after 14 days in which the owner wrote at 9 and at 18, the looks between the brief and the close are in those hours (ADR 297)', () => {
   const w = make();
   w.history('2026-10-05', 14); // 5 to 18 October: the 14 days before the 19th
   w.writes('2026-10-07', '14:30'); // one stray message in an hour they are rarely there in places no look
@@ -43,7 +43,7 @@ test('after 14 days in which the owner wrote at 9 and at 18, the looks between t
   for (const t of times.slice(1, -1)) assert.ok([540, 1080].some((h) => Math.abs(minutesOf(t) - h) <= 60), `${t} is within an hour of 09:00 or 18:00`);
 });
 
-test('no two looks are closer than 45 minutes and none is in quiet hours, whatever the hours say (ADR 296)', () => {
+test('no two looks are closer than 45 minutes and none is in quiet hours, whatever the hours say (ADR 297)', () => {
   const w = make();
   // An owner who is there all day, and at 08:00 and 21:00, right beside the brief and the close.
   w.history('2026-10-05', 14, ['08:05', '08:30', '09:15', '09:40', '10:05', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00', '21:05', '21:30', '23:10', '03:00']);
@@ -58,13 +58,13 @@ test('no two looks are closer than 45 minutes and none is in quiet hours, whatev
   assert.ok(!times.includes('08:00'), '08:00 is 10 minutes from the brief');
 });
 
-test('an hour less than 45 minutes from the brief or the close gets no look, in a short day too (ADR 296)', () => {
+test('an hour less than 45 minutes from the brief or the close gets no look, in a short day too (ADR 297)', () => {
   const w = make({ quiet: { start: 20, end: 8, timeZone: 'UTC' } }); // a day of 12 hours: its edges are 08:40 and 19:20
   w.history('2026-10-05', 14, ['09:10', '13:10', '19:10']);
   assert.deepEqual(w.timesOn('2026-10-19T00:05:00Z'), ['08:40', '13:00', '19:20'], '09:00 is 20 minutes from the brief, 19:00 from the close');
 });
 
-test('the hours are the owner\'s own, in the time zone of their quiet hours, and a day can end after midnight (ADR 296)', () => {
+test('the hours are the owner\'s own, in the time zone of their quiet hours, and a day can end after midnight (ADR 297)', () => {
   const w = make({ quiet: { start: 2, end: 10, timeZone: 'Europe/Warsaw' } });
   // 07:10 and 16:20 UTC are 09:10 and 18:20 in Warsaw in October (UTC+2).
   w.history('2026-10-05', 14, ['07:10', '16:20']);
@@ -76,7 +76,7 @@ test('the hours are the owner\'s own, in the time zone of their quiet hours, and
   assert.ok(!times.includes('09:00'), '09:10 in Warsaw is before the day starts at 10:00, so no look is there');
 });
 
-test('with 13 days of record, or with named times, the times are those of today (ADR 296)', () => {
+test('with 13 days of record, or with named times, the times are those of today (ADR 297)', () => {
   const w = make();
   w.history('2026-10-05', 13);
   assert.deepEqual(w.timesOn('2026-10-18T00:05:00Z'), SPREAD, '13 days: nothing changes');
@@ -91,14 +91,14 @@ test('with 13 days of record, or with named times, the times are those of today 
   assert.equal(w.looks.status().timesFrom, 'learned', 'times [] gives them back');
 });
 
-test('a record of a few messages places nothing (ADR 296)', () => {
+test('a record of a few messages places nothing (ADR 297)', () => {
   const w = make();
   w.writes('2026-10-05', '09:10');
   w.writes('2026-10-18', '15:00');
   assert.deepEqual(w.timesOn('2026-10-19T00:05:00Z'), SPREAD, '14 days old but two messages are no pattern');
 });
 
-test('the times are worked out from the days before today, so a day\'s looks do not move while it runs (ADR 296)', async () => {
+test('the times are worked out from the days before today, so a day\'s looks do not move while it runs (ADR 297)', async () => {
   const w = make();
   w.history('2026-10-05', 14);
   const morning = w.timesOn('2026-10-19T00:05:00Z');
@@ -114,7 +114,7 @@ test('the times are worked out from the days before today, so a day\'s looks do 
   assert.ok(w.timesOn('2026-10-20T00:05:00Z').includes('13:00'));
 });
 
-test('the brief is the first look of the learned day and the close is the last (ADR 175, 296)', async () => {
+test('the brief is the first look of the learned day and the close is the last (ADR 175, 297)', async () => {
   const w = make({ started: '2026-10-05T06:00:00Z' });
   w.history('2026-10-05', 14);
   assert.deepEqual(await w.tickAt('2026-10-19T07:50:00Z'), { looked: true, posted: true, chatId: 'chat-1', kind: 'brief' });
@@ -124,16 +124,16 @@ test('the brief is the first look of the learned day and the close is the last (
   assert.deepEqual(w.kinds, ['brief', 'look', 'wrap']);
 });
 
-test('the record holds counts per hour and no text: an unasked message answered or rated counts in its hour (ADR 296)', () => {
+test('the record holds counts per hour and no text: an unasked message answered or rated counts in its hour (ADR 297)', () => {
   const w = make();
-  w.looks.adopt([{ chatId: 'c', at: '2026-10-05T08:00:00Z', text: 'A tip about the bank', rating: null, answer: null }]);
-  const [id] = w.looks.raised().map((r) => r.id);
+  w.looks.adopt([{ chatId: 'c', at: '2026-10-05T08:00:00Z', text: 'A tip about the bank', rating: null, answer: null }, { chatId: 'c', at: '2026-10-05T08:30:00Z', text: 'A joke', rating: null, answer: null }]);
+  const [id, other] = w.looks.raised().map((r) => r.id);
   w.at('2026-10-05T10:15:00Z');
   w.looks.answered(id, 'Thanks, I will pay the invoice from Acme tomorrow');
   w.at('2026-10-05T11:15:00Z');
-  w.looks.rated(id, 'up');
+  w.looks.rated(other, 'up');
   w.at('2026-10-05T12:15:00Z');
-  w.looks.rated(id, null); // taking a rating back is no one there
+  w.looks.rated(other, null); // taking a rating back is no one there
   w.looks.answered('no-such-look', 'x'); // an answer to nothing in the record is nothing
   w.at('2026-10-05T13:15:00Z');
   w.looks.ownerSent();
@@ -149,6 +149,41 @@ test('the record holds counts per hour and no text: an unasked message answered 
   assert.ok(!/Acme|invoice|tip|bank/i.test(raw), 'nothing of what was written');
 });
 
+test('an unasked message counts once, however often it is rated or answered after (ADR 297)', () => {
+  const w = make();
+  const answeredIn = () => {
+    const day = JSON.parse(fs.readFileSync(path.join(w.dir, 'hours.json'), 'utf8')).days['2026-10-05'];
+    return day.answered.map((n, h) => (n ? [h, n] : null)).filter(Boolean);
+  };
+  w.looks.adopt([{ chatId: 'c', at: '2026-10-05T08:00:00Z', text: 'A tip', rating: null, answer: null }]);
+  const [id] = w.looks.raised().map((r) => r.id);
+  w.at('2026-10-05T10:15:00Z');
+  w.looks.rated(id, 'up');
+  w.at('2026-10-05T11:15:00Z');
+  w.looks.rated(id, 'down'); // a changed mind
+  w.at('2026-10-05T12:15:00Z');
+  w.looks.rated(id, 'down'); // the same rating again
+  w.looks.rated(id, null);
+  w.looks.rated(id, 'up');
+  w.at('2026-10-05T13:15:00Z');
+  w.looks.answered(id, 'Thanks'); // and an answer after a rating
+  assert.deepEqual(answeredIn(), [[10, 1]], 'counted at its first rating, not at the others');
+  // An answer first, then ratings.
+  w.looks.adopt([{ chatId: 'c', at: '2026-10-05T14:00:00Z', text: 'Another', rating: null, answer: null }]);
+  const second = w.looks.raised().map((r) => r.id)[1];
+  w.at('2026-10-05T15:15:00Z');
+  w.looks.answered(second, '');
+  w.looks.answered(second, 'a second message of theirs');
+  w.looks.rated(second, 'up');
+  assert.deepEqual(answeredIn(), [[10, 1], [15, 1]]);
+  // What was rated or answered before the record counted hours is not counted by a later rating.
+  w.looks.adopt([{ chatId: 'c', at: '2026-10-04T14:00:00Z', text: 'Older', rating: 'up', answer: null }]);
+  const older = w.looks.raised().map((r) => r.id)[2];
+  w.at('2026-10-05T16:15:00Z');
+  w.looks.rated(older, 'down');
+  assert.deepEqual(answeredIn(), [[10, 1], [15, 1]]);
+});
+
 test('only 28 days are kept', () => {
   const w = make();
   w.history('2026-10-01', 40, ['09:10']);
@@ -159,7 +194,7 @@ test('only 28 days are kept', () => {
   assert.deepEqual(w.timesOn('2026-11-11T00:05:00Z'), ['07:50', '09:00', '21:10'], 'an owner who is there in one hour gets a look in it, and the brief and the close');
 });
 
-test('writing_first without arguments shows the times in use: the owner\'s, the learned ones, or the spread (ADR 296)', () => {
+test('writing_first without arguments shows the times in use: the owner\'s, the learned ones, or the spread (ADR 297)', () => {
   const w = make();
   assert.deepEqual(w.looks.status(), { perDay: 8, sentToday: 0, times: [], timesInUse: SPREAD, timesFrom: 'spread', care: true, careQuiet: [] });
   w.settings.lookTimes = ['16:00', '09:00'];
@@ -167,7 +202,7 @@ test('writing_first without arguments shows the times in use: the owner\'s, the 
   assert.equal(w.looks.status().timesFrom, 'named');
 });
 
-test('the owner\'s messages reach the record from the front door\'s request, and activity.json, which the front door is sent, holds no hour (ADR 105, 296)', () => {
+test('the owner\'s messages reach the record from the front door\'s request, and activity.json, which the front door is sent, holds no hour (ADR 105, 297)', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-activity-'));
   const heard = [];
   const activity = activityLib.create(dir, { now: () => Date.parse('2026-10-05T09:10:00Z'), onMessage: () => heard.push('message') });
@@ -184,7 +219,7 @@ test('the owner\'s messages reach the record from the front door\'s request, and
   assert.deepEqual(Object.keys(saved.days['2026-10-05']).sort(), ['android', 'answered', 'ios', 'messages', 'shown', 'waits', 'web'], 'counts per day, as before');
 });
 
-test('server.js hands the front door\'s messages to the looks\' record (ADR 296)', () => {
+test('server.js hands the front door\'s messages to the looks\' record (ADR 297)', () => {
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   assert.match(server, /require\('\.\/lib\/activity'\)\.create\(B\.DATA_DIR, \{ onMessage: \(\) => chief\.looks\.ownerSent\(\) \}\)/);
 });

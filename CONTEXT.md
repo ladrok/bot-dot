@@ -191,7 +191,7 @@ A Chief of Staff turn the botdot server starts by itself, a few times a day outs
 _Avoid_: heartbeat, check-in, proactive turn
 
 **Owner's hours**:
-For each hour of the user's own day (the time zone of their quiet hours), how many messages they sent and how many unasked messages of the Chief of Staff they answered or rated, over the last 28 days. Counts only, never what they wrote, in a file of its own that the front door is not sent (ADR 296). With 14 days or more of it and no times the user named, the looks between the brief and the close are placed in the hours they are there, instead of spread evenly over the day.
+For each hour of the user's own day (the time zone of their quiet hours), how many messages they sent and how many unasked messages of the Chief of Staff they answered or rated (each once), over the last 28 days. Counts only, never what they wrote, in a file of its own that the front door is not sent (ADR 297). With 14 days or more of it and no times the user named, the looks between the brief and the close are placed in the hours they are there, instead of spread evenly over the day.
 _Avoid_: activity (that is the front door's count per day), usage pattern, schedule
 
 **Long hand-off look**:

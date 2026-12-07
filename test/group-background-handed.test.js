@@ -103,3 +103,31 @@ test('a restart while the turn waits keeps it, and gives it once', async () => {
   const c = await waitFor(async () => { const x = await chatOf(srv, group); return !x.working.length && !messageIn(x, one.id).next.length && messageIn(x, one.id).done !== false ? x : null; }, { timeout: 30_000, what: 'the line to end after the restart' });
   assert.equal(repliesOf(c, one.id).filter((r) => r.botName === 'Cut Builder' && r.handedBy).length, 1);
 });
+
+test('the waiting turn does not start beside a foreground turn of the same member in a later message, and starts when that one goes on in the background', async () => {
+  const slowTurn = 5000;
+  const on = await startServer({ env: { BOT_DOT_GROUP_TURN_MS: String(slowTurn) } });
+  try {
+    const { bots: [slow, quick], group } = await group2(on, ['Twice Builder', 'Quick Pointer'], 'Overlap');
+    reply(on, slow, 'Built.');
+    reply(on, quick, `@${shortName(slow.name)} once more.`);
+    hold(on, slow);
+    const one = (await send(on, group, { text: 'Build it.' })).data;
+    await waitFor(async () => { const c = await chatOf(on, group); return messageIn(c, one.id)?.next.includes(slow.id) ? c : null; }, { timeout: 30_000, what: 'the turn to wait' });
+    const two = (await send(on, group, { text: `@${shortName(slow.name)} status?` })).data;
+    assert.deepEqual(two.waitsFor, [], 'the member in the background holds up no later message');
+    await waitFor(() => (ranOf(on, slow).length >= 2 ? true : null), { timeout: 20_000, what: "the member's turn of the later message" });
+    // The first turn ends while the later one is at work in the foreground: the waiting turn must not start beside it.
+    const [first] = ranOf(on, slow);
+    fs.writeFileSync(path.join(on.out, `done-${first.n}`), '');
+    await sleep(1500);
+    assert.equal(ranOf(on, slow).length, 2, "no turn of the first message starts beside the later message's turn at work");
+    assert.ok(messageIn(await chatOf(on, group), one.id).next.includes(slow.id));
+    await waitFor(() => (ranOf(on, slow).length >= 3 ? true : null), { timeout: 20_000, what: 'the waiting turn, once the later one went on in the background' });
+    letGo(on, slow);
+    await waitFor(async () => { const c = await chatOf(on, group); return !c.working.length && [one, two].every((m) => !messageIn(c, m.id).next.length) ? true : null; }, { timeout: 30_000, what: 'every line to end' });
+  } finally {
+    for (const f of fs.readdirSync(on.out)) if (f.startsWith('hold')) fs.rmSync(path.join(on.out, f), { force: true });
+    await on.stop();
+  }
+});

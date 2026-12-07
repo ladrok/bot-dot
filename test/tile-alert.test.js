@@ -315,7 +315,8 @@ test('an item of kind tile: weight 2, closed when the value is back, starts a lo
   assert.equal(await b.wake({ now, nextInMin: 120, quiet: ['tile'] }), null);
   assert.equal(attention.forLook(b.open(), { kind: 'look', quiet: ['tile'] }).length, 0);
   assert.equal(attention.forLook(b.open(), { kind: 'look' }).length, 1);
-  assert.equal(attention.forLook(b.open(), { kind: 'brief' }).length, 1);
+  // only the plain look carries the rule that says a tile line, so only it is told of one (ADR 303): not the brief, the close, the hand-off, the get-to-know-me look, the prep or the week
+  for (const kind of ['brief', 'wrap', 'handoff', 'meet', 'prep', 'week']) assert.equal(attention.forLook(b.open(), { kind }).length, 0, kind);
 });
 
 test('the item text holds no word of what the tile read unless it is a number the tile read', () => {
@@ -416,6 +417,7 @@ test('a tile item a look said is marked said: left out of the later looks and st
   a.said([found[0].key], now);
   assert.ok(a.open()[0].saidAt, 'the mark is on the item');
   for (const kind of ['look', 'brief', 'wrap', 'handoff', 'meet']) assert.equal(attention.forLook(a.open(), { kind }).length, 0, kind);
+  assert.equal(attention.forLook(a.open(), { kind: 'brief', reason: a.open()[0] }).length, 0, 'a look without the rule is told no tile, not even as its reason');
   assert.equal(await a.wake({ now, nextInMin: 120 }), null, 'a said item starts no look, though none woke for it');
   // the value stays past the mark: the scan finds the same item, which is still said
   a.refresh(attention.signals({ tiles: [tile(now)], now }), new Date(now.getTime() + 60e3));
@@ -451,6 +453,9 @@ test('what a look told of tiles is named by the agenda lines it holds, the one t
   assert.equal(told.length, attention.AGENDA_LINES);
   assert.deepEqual(attention.tilesTold(items, items[14]).includes(items[14].key), true, 'the reason is told in its own line');
   assert.deepEqual(attention.tilesTold([{ key: 'card:1', kind: 'card', weight: 2, text: 'x' }], null), []);
+  // a look that has no rule for a tile line says none, so it has told of none: it marks nothing
+  assert.deepEqual(attention.tilesTold(items, items[14], 'brief'), []);
+  assert.equal(attention.tilesTold(items, items[14], 'look').length, attention.AGENDA_LINES + 1);
 });
 
 test('the look rule says each Board tile line is a new crossing, said even if an earlier one was raised, and the reason line holds it back by nothing', () => {
@@ -511,4 +516,50 @@ test('a look said the crossing once: two looks while the value stays past the ma
   assert.match(runs().at(-1).stdin, /Board tile "Orders today" is 120/);
   assert.equal(agenda().length, 1);
   assert.ok(agenda()[0][1].saidAt, 'the new crossing is its own item, said by its own look');
+});
+
+test('a brief, a close or a hand-off that posts leaves an unsaid crossing unsaid, and the next plain look still says it', async (t) => {
+  const { startServer, makeBot, readData } = require('./helpers');
+  const srv = await startServer({ env: { BOT_DOT_LOOK_ON_DEMAND: '1' } });
+  t.after(() => srv.stop());
+  await srv.api('/settings/quiet-hours', { method: 'PUT', body: { start: 0, end: 0 } });
+  const bot = await makeBot(srv);
+  const made = await srv.asChief('/dashboard/tiles', { method: 'POST', body: { kind: 'value', title: 'Orders today', bot: bot.id, value: '90', alert: { op: 'above', value: 100 } } });
+  assert.equal(made.status, 201);
+  assert.equal((await srv.asChief(`/dashboard/tiles/${made.data.id}/value`, { method: 'PUT', body: { value: '104' } })).status, 200);
+  const runs = () => srv.runs().filter((x) => x.args.includes('🧭 Chief of Staff · look'));
+  const item = () => { try { return Object.values(readData(srv.data, 'agenda.json').items || {}).find((v) => v.kind === 'tile'); } catch { return undefined; } }; // the file is made by the first look
+  for (const kind of ['brief', 'wrap', 'handoff']) {
+    srv.reply(`A ${kind} that posts.`);
+    const r = (await srv.api('/chief/look', { method: 'POST', body: { kind } })).data;
+    assert.deepEqual([r.looked, r.posted], [true, true], kind);
+    assert.doesNotMatch(runs().at(-1).stdin, /Board tile/, kind);
+    assert.ok(item(), `the crossing is still in the agenda after a ${kind}`);
+    assert.equal(item().saidAt, undefined, `a ${kind} did not tell it, so it did not say it`);
+  }
+  srv.reply('Orders today passed 100: it is 104.');
+  const plain = (await srv.api('/chief/look', { method: 'POST' })).data;
+  assert.deepEqual([plain.looked, plain.posted], [true, true]);
+  assert.match(runs().at(-1).stdin, /Board tile "Orders today" is 104 \(above 100\)/);
+  assert.ok(item().saidAt, 'the plain look told it and said it');
+});
+
+test('a look marks said only the tiles it was told of, and only when its message has words: a draft card alone says none', async () => {
+  const look = require('../lib/look');
+  const make = (answer) => {
+    const w = { said: [], posted: [] };
+    w.looks = look.create({
+      dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-alert-look-')), settings: { get: () => ({ unaskedPerDay: 5, quietHours: { start: 22, end: 7, timeZone: 'UTC' } }) }, busy: () => false,
+      now: () => new Date('2026-10-05T12:00:00Z'), log: () => {}, input: () => ({ system: 's', prompt: 'p', tiles: ['tile:t1:1'] }), reads: () => [], noticed: async () => null, ownerWroteAt: () => 0,
+      run: async () => answer, tilesSaid: (keys) => w.said.push(keys), post: (text) => { w.posted.push(text); return 'chat-1'; },
+    });
+    return w;
+  };
+  const draft = '[[draft]]\nTo: Anna <anna@example.com>\nSubject: Re: Plans\n\nHi Anna.\n[[/draft]]';
+  const only = make(draft);
+  assert.equal((await only.looks.onDemand({})).posted, true);
+  assert.deepEqual(only.said, [], 'a draft card with no words said no tile line');
+  const both = make(`Orders today passed 100.\n\n${draft}`);
+  assert.equal((await both.looks.onDemand({})).posted, true);
+  assert.deepEqual(both.said, [['tile:t1:1']]);
 });

@@ -101,9 +101,12 @@ test('the reads are one list: each entry names its app, its read action and what
     ['googlecalendar', 'calendar', 'GOOGLECALENDAR_EVENTS_LIST'],
     ['outlook', 'mail', 'OUTLOOK_QUERY_EMAILS'],
     ['outlook', 'calendar', 'OUTLOOK_GET_CALENDAR_VIEW'],
+    ['todoist', 'task', 'TODOIST_FILTER_TASKS'],
+    ['linear', 'task', 'LINEAR_LIST_LINEAR_ISSUES'],
+    ['asana', 'task', 'ASANA_GET_MULTIPLE_TASKS'],
     ['slack', 'slack', 'SLACK_SEARCH_MESSAGES'],
   ]);
-  for (const r of appSignals.READS) assert.ok(typeof r.read === 'function' || (typeof r.args === 'function' && typeof r.parse === 'function'), r.name);
+  for (const r of appSignals.READS) assert.ok(typeof r.fetch === 'function' || typeof r.args === 'function', r.name), assert.equal(typeof r.parse, 'function');
 });
 
 test('with Outlook connected, its unread inbox mail is mail and its meetings are calendar items with the weights Google has', async () => {

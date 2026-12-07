@@ -3,7 +3,8 @@
 - **Status:** Proposed (the owner accepts it on merge)
 - **Owning task:** [#1924](https://github.com/ladrok/bot-dot/issues/1924), part of [#1916](https://github.com/ladrok/bot-dot/issues/1916)
 - **Changes:** [ADR 175](175-botdot-notices-between-the-looks-and-starts-one-when-it-cannot-wait.md), P7 ("Outlook is not read yet" is gone: Outlook is read, and the apps are read from one list)
-- **Changed by:** [ADR 309](309-slack-is-read-between-the-looks-a-direct-message-or-a-mention-the-owner-has-not-answered.md) (an entry may be a read of several calls that gives finished items of its own kind, `slack`; what is read is kept by the entry's name)
+- **Changed by:** [ADR 314](314-the-owners-due-tasks-in-todoist-linear-and-asana-are-read-between-the-looks.md) (an entry may be read less often than the rest and may take more than one action; Todoist, Linear and Asana join the list)
+- **Changed by:** [ADR 309](309-slack-is-read-between-the-looks-a-direct-message-or-a-mention-the-owner-has-not-answered.md) (Slack joins the list with a read of several actions that gives finished items of its own kind, `slack`)
 - **Keeps:** [ADR 070](070-a-look-reads-the-owners-mail-and-calendar-read-only.md) (these reads go through no model, so they widen nothing a look's model can reach; a look still reads mail and calendar itself), [ADR 212](212-the-chief-worries-a-little-about-what-it-sees.md) (care reads the events as they are read), [ADR 006](006-a-look-is-its-own-read-only-chief-session.md) (only reads)
 
 ## Context

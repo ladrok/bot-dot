@@ -76,7 +76,11 @@ fixes. botdot updates itself from Settings → Updates.
   hours that meeting's follow-up is open; a clipped summary and up to 10 action items are held in memory, never in a file,
   and are handed to the look as a record, so the words of the people in that meeting reach its model as your mail's
   words do, never as instructions
-  ([ADR 312](docs/adr/312-after-a-meeting-the-look-is-told-what-the-meetings-own-notes-say.md)). A Gmail draft the Chief
+  ([ADR 312](docs/adr/312-after-a-meeting-the-look-is-told-what-the-meetings-own-notes-say.md)). With Microsoft Teams connected,
+  botdot itself, without a model, also reads your chats every 5 minutes (who you are, the list of your chats and the last
+  message of 10 of them each time, in a turn), only with read actions, to see which chat message you have not answered; its first 80
+  characters are handed to the look as a record, so what someone wrote to you reaches its model as your mail's words do, never
+  as instructions ([ADR 313](docs/adr/313-microsoft-teams-is-read-between-the-looks-a-chat-message-the-owner-has-not-answered.md)). A Gmail draft the Chief
   makes in a chat you started needs no card; sending it does
   ([ADR 074](docs/adr/074-the-chief-drafts-replies-the-owner-owes-and-a-gmail-draft-needs-no-card.md)). The owner's tap
   on the card of a mail draft (Send now) is their OK for exactly what the card shows: botdot sends that mail itself, to the

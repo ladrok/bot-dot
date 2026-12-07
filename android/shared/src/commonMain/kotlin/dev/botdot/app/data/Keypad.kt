@@ -98,8 +98,15 @@ object Keypad {
      */
     fun waits(needs: Boolean = false, unread: Int = 0): Boolean = needs || unread > 0
 
-    /** The pages with only the keys [keep] holds, in their order; a page left with none goes, as [pages] leaves an empty one out. */
-    fun only(pages: List<Page>, keep: (Key) -> Boolean): List<Page> = pages.map { it.copy(keys = it.keys.filter(keep)) }.filter { it.keys.isNotEmpty() }
+    /**
+     * The pages with only the keys [keep] holds, in their order; a page left with none goes, as [pages] leaves an empty one out.
+     * Pinned stays whole: what the owner pinned is always shown, as the web page's.
+     */
+    fun only(pages: List<Page>, keep: (Key) -> Boolean): List<Page> =
+        pages.map { if (it.kind == Kind.PINNED) it else it.copy(keys = it.keys.filter(keep)) }.filter { it.keys.isNotEmpty() }
+
+    /** Waiting on me says nothing waits ([waiting] keys wait) when the [shown] pages hold no more than Pinned. */
+    fun nothingWaits(shown: List<Page>, waiting: Int): Boolean = waiting == 0 && shown.all { it.kind == Kind.PINNED }
 
     /** The keys shown, in reading order across the pages: a folded page's are not, so the digits do not count them. */
     fun shownKeys(pages: List<Page>, folded: Set<String>): List<Key> = pages.filterNot { isFolded(it, folded) }.flatMap { it.keys }

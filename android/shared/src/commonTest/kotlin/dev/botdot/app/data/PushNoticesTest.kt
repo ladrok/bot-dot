@@ -146,4 +146,10 @@ class PushNoticesTest {
         assertEquals("answer-key-one", m.answerKey)
         assertNull(Api.JSON.decodeFromString(ChiefMessage.serializer(), """{"role":"chief","text":"Hi","choices":["Yes","No"]}""").answerKey, "a server before it sends none: the chat keeps its own keys")
     }
+
+    @Test fun `a Chief message that was answered says which answer went`() {
+        val m = Api.JSON.decodeFromString(ChiefMessage.serializer(), """{"role":"chief","text":"Run it again?","unasked":true,"choices":["Yes","No"],"answerKey":"answer-key-one","answered":{"text":"Yes","at":"2026-01-02T03:04:05.000Z"}}""")
+        assertEquals("Yes", m.answered?.text)
+        assertNull(Api.JSON.decodeFromString(ChiefMessage.serializer(), """{"role":"chief","text":"Hi","choices":["Yes","No"],"answerKey":"answer-key-one"}""").answered, "not answered yet: its buttons are drawn")
+    }
 }

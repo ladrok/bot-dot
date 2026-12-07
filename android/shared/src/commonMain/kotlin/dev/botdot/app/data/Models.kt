@@ -720,6 +720,10 @@ data class AboutTeam(val id: String = "", val name: String = "", val color: Stri
 @Serializable
 data class AboutProject(val id: String = "", val name: String = "", val color: String? = null)
 
+/** The answer an unasked message was given, kept on it (`notification-answers`, ADR 300): its buttons are gone, and a tap on its old notification sends nothing. */
+@Serializable
+data class AnswerGiven(val text: String = "", val at: String = "")
+
 @Serializable
 data class ChiefMessage(
     val role: String,
@@ -747,6 +751,7 @@ data class ChiefMessage(
     val draft: MailDraft? = null, // a mail draft waiting for the owner's word to send it (`mail-draft`, #415)
     val prepared: PreparedAction? = null, // what the server sends when its card is tapped (`prepared-actions`, ADR 291)
     val facts: Facts? = null, // the facts a get-to-know-me look read, as the "Remember these" card (`facts-card`, ADR 290); its answer buttons stay under it
+    val answered: AnswerGiven? = null, // an unasked message that was answered, with the answer that went: its buttons are not drawn (`notification-answers`, ADR 300)
     val answerKey: String? = null, // an unasked message with answer buttons: the key a tap sends them with, here and in its notification, so it is sent once (`notification-answers`, ADR 300)
     val unasked: Boolean = false, // the Chief wrote it without being asked: it gets 👍 and 👎 (Ratings)
     val rating: String? = null, // an unasked message: "up" or "down" as the owner rated it, or none

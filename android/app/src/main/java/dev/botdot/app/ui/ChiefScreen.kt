@@ -315,7 +315,7 @@ fun ChiefScreen(app: BotDotApp, startChatId: String, shared: List<Uri>, sharedTe
                             // What the owner steered into this reply while the Chief worked (ADR 040), before it, in the order read.
                             if (m.role == "chief") m.steered.forEach { SteeredMessage(it) }
                             if (!m.pending) m.about?.let { AboutLine(it, mine = m.role != "chief", onTeam = openTeam, onProject = onProject) }
-                            val cardOpen = i == cardAt
+                            val cardOpen = i == cardAt && m.answered == null // an answered message's buttons are gone (ADR 300)
                             ViewReplyScope(chiefViewId(chatId, index)) {
                                 Message(shownNewestFirst[i], if (i == 0 && busy) activity else emptyList(), chips, waitingCards, lineSaysIt = stays, draft = if (i == 0) vm.draft else "",
                                     plan = m.plan?.takeIf { chat?.let { c -> PlanView.chiefId(c.id, m) } != planView?.id },

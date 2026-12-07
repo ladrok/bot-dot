@@ -1990,6 +1990,7 @@
   "{label}: {value}": "{label}: {value}",
   "From {first} to {last}, low {lo}, high {hi}": "{first} değerinden {last} değerine, en düşük {lo}, en yüksek {hi}",
   "Refresh {name}": "Yenile: {name}",
+  "Stop here": "Burada durdur",
   "{names} are paused and got no turns.": {
     "one": "{names} duraklatıldı ve sırası gelmedi.",
     "other": "{names} duraklatıldı ve sırası gelmedi."

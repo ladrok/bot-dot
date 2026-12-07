@@ -196,7 +196,7 @@ test('what the routes refuse, the Chief is told as the sentence to pass on, and 
   assert.match(placed.data.id, /^[0-9a-f]{8}$/);
 
   // Deleting a group, and everything of its chat, is the owner's: the Chief's tools have no such route.
-  for (const [method, p] of [['DELETE', ''], ['GET', '/chat'], ['POST', '/messages'], ['POST', '/stop'], ['POST', '/go-on'], ['DELETE', '/messages/x']]) {
+  for (const [method, p] of [['DELETE', ''], ['GET', '/chat'], ['POST', '/messages'], ['POST', '/stop'], ['POST', '/go-on'], ['POST', '/stop-here'], ['DELETE', '/messages/x']]) {
     const r = await srv.asChief(`/group-chats/${pair.id}${p}`, { method, ...(method === 'POST' ? { body: { text: 'Hello' } } : {}), headers });
     assert.deepEqual([r.status, r.data.error], [403, "The Chief's tools can't do that; only the owner can."], `${method} ${p}`);
   }

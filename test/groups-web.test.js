@@ -1052,10 +1052,10 @@ test('web: when the group stopped at the limit the chat says so, with who is nex
   const c = p.chat([message('m1', 'Keep correcting.', { atLimit: true, next: ['coder'] }), reply('r1', CODER, 'Corrected.')], { limit });
   const tail = p.ctx.groupTailHTML(p.group(), c);
   // Under it stands the head of the member whose turn waits (who is next, below).
-  assert.equal(tail.replace(/<div class="g-next".*$/, ''), '<div class="g-limit" role="status"><span>The group stopped after 12 replies without you. Coder is next.</span><button type="button" class="btn sm" data-go-on>Go on</button></div>');
+  assert.equal(tail.replace(/<div class="g-next".*$/, ''), '<div class="g-limit" role="status"><span>The group stopped after 12 replies without you. Coder is next.</span><button type="button" class="btn sm" data-go-on>Go on</button><button type="button" class="btn sm ghost" data-stop-here>Stop here</button></div>');
   assert.equal(p.ctx.groupLimitHTML(null), '');
   // The sentence is the page's own, in its language, from `replies` and `waits`: the server's English `text` is for older apps.
-  const words = (l) => texts(p.ctx.groupLimitHTML(l)).replace(/ Go on$/, '');
+  const words = (l) => texts(p.ctx.groupLimitHTML(l)).replace(/ Go on Stop here$/, '');
   assert.equal(words({ replies: 12, waits: ['coder', 'reviewer'], text: 'The group stopped after 12 replies without you.' }), 'The group stopped after 12 replies without you. Coder and Reviewer are next.');
   assert.equal(words({ replies: 12, waits: ['coder', 'reviewer', 'writer'] }), 'The group stopped after 12 replies without you. Coder, Reviewer and Issue Writer are next.');
   assert.equal(words({ replies: 12, waits: [] }), 'The group stopped after 12 replies without you.', 'nobody waits: no names part');
@@ -1082,6 +1082,23 @@ test('web: when the group stopped at the limit the chat says so, with who is nex
   assert.deepEqual(late.said.toasts, [['The group is not stopped.', true]]);
   assert.equal(late.chat === undefined, false);
   assert.deepEqual(late.said.calls.map((x) => x[1]), ['/group-chats/g1/go-on', '/group-chats/g1/chat?limit=50']);
+});
+
+test('web: "Stop here" under the stopped line ends it without "Go on", at once, and says so when the group is not stopped any more (#2022)', async () => {
+  const limit = { at: at(9), replies: 12, waits: ['coder'], messages: ['m1'], text: 'The group stopped after 12 replies without you.' };
+  const ended = { ok: true, dropped: 1, messages: [message('m1', 'Keep correcting.', { stopped: true })] };
+  const p = page({ reply: async (path, opts) => (opts.method === 'POST' ? ended : { items: [] }) });
+  const c = p.chat([message('m1', 'Keep correcting.', { atLimit: true, next: ['coder'] })], { limit });
+  assert.match(p.ctx.groupTailHTML(p.group(), c), /data-go-on[^>]*>Go on<\/button><button type="button" class="btn sm ghost" data-stop-here>Stop here<\/button>/);
+  await p.ctx.stopHereInGroup('g1', { disabled: false });
+  assert.deepEqual(p.said.calls[0], ['POST', '/group-chats/g1/stop-here']);
+  assert.equal(c.limit, null);
+  const late = page({ reply: async (path, opts) => (opts.method === 'POST' ? refused('The group is not stopped.', 409) : { items: [] }) });
+  late.chat([], { limit });
+  const button = { disabled: false };
+  await late.ctx.stopHereInGroup('g1', button);
+  assert.deepEqual(late.said.toasts, [['The group is not stopped.', true]]);
+  assert.deepEqual(late.said.calls.map((x) => x[1]), ['/group-chats/g1/stop-here', '/group-chats/g1/chat?limit=50']);
 });
 
 test('web: the owner writes once: the message is sent to the group with its files and its key, and drawn from the server\'s answer', async () => {

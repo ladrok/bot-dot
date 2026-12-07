@@ -689,6 +689,8 @@
   "From {first} to {last}, low {lo}, high {hi}": "Dari {first} ke {last}, terendah {lo}, tertinggi {hi}",
   "{label}: {value}": "{label}: {value}",
   "More bots wait for you": "Bot lain menunggumu",
+  "The group stopped and waits for you.": "Grup berhenti dan menunggumu.",
+  "Stop here": "Hentikan di sini",
   "{names} are paused and got no turns.": {
     "other": "{names} sedang dijeda dan tidak mendapat giliran."
   },
@@ -698,7 +700,6 @@
   "{writer} is no longer in the group, so {names} got no turns.": {
     "other": "{writer} tidak lagi ada di grup, jadi {names} tidak mendapat giliran."
   },
-  "The group stopped and waits for you.": "Grup berhenti dan menunggumu.",
   "Add a tile": "Tambah ubin",
   "Put on my Board: ": "Taruh di Papanku: ",
   "“Put a shopping list on my board.”": "“Taruh daftar belanja di papanku.”"

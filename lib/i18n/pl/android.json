@@ -1596,6 +1596,8 @@
   "From {first} to {last}, low {lo}, high {hi}": "Od {first} do {last}, najniżej {lo}, najwyżej {hi}",
   "{label}: {value}": "{label}: {value}",
   "More bots wait for you": "Więcej botów czeka na ciebie",
+  "The group stopped and waits for you.": "Grupa zatrzymała się i czeka na ciebie.",
+  "Stop here": "Zatrzymaj tutaj",
   "{names} are paused and got no turns.": {
     "one": "{names} jest wstrzymany i nie miał swojej kolei.",
     "few": "{names} są wstrzymani i nie mieli swojej kolei.",
@@ -1611,7 +1613,6 @@
     "few": "{writer} nie jest już w grupie, więc {names} nie mieli swojej kolei.",
     "many": "{writer} nie jest już w grupie, więc {names} nie mieli swojej kolei."
   },
-  "The group stopped and waits for you.": "Grupa zatrzymała się i czeka na ciebie.",
   "Add a tile": "Dodaj kafelek",
   "Put on my Board: ": "Dodaj do mojej Tablicy: "
 }

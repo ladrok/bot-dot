@@ -2046,6 +2046,7 @@
   "{label}: {value}": "{label}: {value}",
   "From {first} to {last}, low {lo}, high {hi}": "De {first} a {last}, mínimo {lo}, máximo {hi}",
   "Refresh {name}": "Atualizar {name}",
+  "Stop here": "Parar aqui",
   "{names} are paused and got no turns.": {
     "one": "{names} está pausado e não teve a vez.",
     "many": "{names} estão pausados e não tiveram a vez.",

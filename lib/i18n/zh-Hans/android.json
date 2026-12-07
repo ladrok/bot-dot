@@ -689,6 +689,8 @@
   "From {first} to {last}, low {lo}, high {hi}": "从 {first} 到 {last}，最低 {lo}，最高 {hi}",
   "{label}: {value}": "{label}：{value}",
   "More bots wait for you": "还有机器人在等你",
+  "The group stopped and waits for you.": "群组已停止，正等你处理。",
+  "Stop here": "在此停止",
   "{names} are paused and got no turns.": {
     "other": "{names} 已暂停，没有轮到发言。"
   },
@@ -698,7 +700,6 @@
   "{writer} is no longer in the group, so {names} got no turns.": {
     "other": "{writer} 已不在群组中，所以没有轮到 {names} 发言。"
   },
-  "The group stopped and waits for you.": "群组已停止，正等你处理。",
   "Add a tile": "添加磁贴",
   "Put on my Board: ": "在我的看板上放：",
   "“Put a shopping list on my board.”": "“在我的看板上放一个购物清单。”"

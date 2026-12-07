@@ -374,3 +374,15 @@ test('a Jira issue answered with an OAuth API address (api.atlassian.com) is rea
   assert.equal(t.url, '');
   assert.equal(taskReads.itemOf(t, NOW).text, `Jira: task due today, ${TODAY}: "OPS-7 Rotate the keys"`);
 });
+
+test("ClickUp's owner and workspaces are asked again at the next round when no workspace was found, not kept empty for hours", async () => {
+  const answers = moreOf({ CLICKUP_GET_AUTHORIZED_TEAMS_WORKSPACES: { data: { teams: [] } } });
+  const { s, calls } = make({ apps: ['clickup'], answers });
+  await s.read(NOW);
+  assert.equal(calls.filter((c) => c.tool === 'CLICKUP_GET_FILTERED_TEAM_TASKS').length, 0, 'no workspace, no tasks asked');
+  answers.CLICKUP_GET_AUTHORIZED_TEAMS_WORKSPACES = { data: { teams: [{ id: '9001' }] } };
+  await s.read(new Date(NOW_MS + 15 * 60e3));
+  assert.equal(calls.filter((c) => c.tool === 'CLICKUP_GET_AUTHORIZED_TEAMS_WORKSPACES').length, 2, 'asked again 15 minutes later');
+  assert.equal(tasksOf(s, new Date(NOW_MS + 15 * 60e3)).length, 1);
+});
+

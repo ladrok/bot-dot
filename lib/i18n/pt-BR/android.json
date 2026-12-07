@@ -740,5 +740,6 @@
     "one": "{writer} não está mais no grupo, então {names} não teve a vez.",
     "many": "{writer} não está mais no grupo, então {names} não tiveram a vez.",
     "other": "{writer} não está mais no grupo, então {names} não tiveram a vez."
-  }
+  },
+  "The group stopped and waits for you.": "O grupo parou e está aguardando você."
 }

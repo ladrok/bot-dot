@@ -1588,5 +1588,6 @@
   "{writer} is no longer in the group, so {names} got no turns.": {
     "one": "{writer} ist nicht mehr in der Gruppe, daher kam {names} nicht an die Reihe.",
     "other": "{writer} ist nicht mehr in der Gruppe, daher kamen {names} nicht an die Reihe."
-  }
+  },
+  "The group stopped and waits for you.": "Die Gruppe hat angehalten und wartet auf dich."
 }

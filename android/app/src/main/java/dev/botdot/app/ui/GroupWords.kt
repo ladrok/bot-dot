@@ -5,6 +5,8 @@ import dev.botdot.app.data.Group
 import dev.botdot.app.data.GroupMessage
 import dev.botdot.app.data.Groups
 import dev.botdot.app.data.OpeningLine
+import dev.botdot.app.data.Run
+import dev.botdot.app.data.RunSteps
 import dev.botdot.app.data.TurnLine
 import dev.botdot.app.data.TurnLines
 import dev.botdot.app.data.tr
@@ -31,6 +33,19 @@ internal fun memberName(bots: List<Bot>, botId: String?, said: String? = null): 
 /** A member's colour now, or as the server [said] it for a bot that is gone. */
 internal fun memberColor(bots: List<Bot>, botId: String?, said: String? = null): String =
     bots.firstOrNull { it.id == botId }?.color ?: said?.trim()?.ifEmpty { null } ?: GONE_COLOR
+
+/**
+ * The bot the name above a member's reply opens the chat of (`groupNameHTML` in public/groups.js): its id while the
+ * bot is still there, null for a bot that is gone, whose name is plain text (#2024).
+ */
+internal fun replyNameOpens(bots: List<Bot>, botId: String?): String? = botId?.takeIf { id -> id.isNotEmpty() && bots.any { it.id == id } }
+
+/** How long a member's turn took, for its reply's footer: "" when its step line says it ([stepLine]), or the times are not known. */
+internal fun groupReplyTook(r: Run, stepLine: Boolean): String = if (stepLine) "" else RunSteps.took(r.startedAt, r.endedAt)
+
+/** Under a member's reply: when it ended, and how long the turn took (the web page's reply meta), the duration being in the step line when there is one. */
+internal fun groupReplyFooter(r: Run, stepLine: Boolean): String =
+    listOf(shortTime(r.endedAt ?: r.startedAt), groupReplyTook(r, stepLine)).filter { it.isNotEmpty() }.joinToString(" · ")
 
 /**
  * The line under a group's name in the list. [who]: the bot named before it ("Coder: …"), or "". [working]: a member

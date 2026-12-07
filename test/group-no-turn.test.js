@@ -165,3 +165,17 @@ test('a stopped line says nothing of what the reply named', async () => {
   await settled(group, sent.data.id);
   for (const r of repliesOf(await chatOf(group), sent.data.id)) assert.equal(r.noTurn, undefined);
 });
+
+test('the reply of a member that left names a member whose turn still waits in the line: it gets that turn, and no line says otherwise', async () => {
+  const { group, bots: [a, b, c] } = await team(['Sol', 'Tim', 'Uma']);
+  reply(a, `Done. @${shortName(b.name)} please check it.`);
+  reply(b, 'Checked.');
+  hold(a);
+  const sent = await send(group, `@${shortName(a.name)} and @${shortName(b.name)}: write it.`);
+  await waitFor(async () => ((await chatOf(group)).working.some((w) => w.botId === a.id) ? true : null), { what: 'Sol to be at work' });
+  await srv.api(`/group-chats/${group.id}`, { method: 'PUT', body: { members: [b.id, c.id] } });
+  letGo(a);
+  const chat = await settled(group, sent.data.id);
+  assert.equal(ranOf(b).length, 1, 'Tim has the turn the owner gave it');
+  for (const r of repliesOf(chat, sent.data.id)) assert.equal(r.noTurn, undefined);
+});

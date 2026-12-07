@@ -59,7 +59,7 @@ test('a prompt where a view is right passes when the skill was picked and a vali
   const c = { id: 'x', view: true, fits: ['table', 'comparison'] };
   const good = { picked: true, reply: `Here.\n\n${fence(TABLE)}` };
   assert.equal(score(c, good).pass, true);
-  assert.deepEqual(score(c, good).checks.map((x) => [x.id, x.ok]), [['picked', true], ['drew', true], ['valid', true], ['source', true], ['fit', true], ['prose', true]]);
+  assert.deepEqual(score(c, good).checks.map((x) => [x.id, x.ok]), [['picked', true], ['drew', true], ['valid', true], ['source', true], ['fit', true], ['several', null], ['prose', true]]);
   // Prose only: the skill was not picked and nothing was drawn.
   const prose = score(c, { picked: false, reply: 'Option B is cheapest.' });
   assert.deepEqual(prose.checks.filter((x) => x.ok === false).map((x) => x.id), ['picked', 'drew', 'fit']);
@@ -81,7 +81,7 @@ test('a prompt where prose is right passes when the skill was not picked and no 
   const c = { id: 'fact', view: false };
   const good = score(c, { picked: false, reply: 'Warsaw.' });
   assert.equal(good.pass, true);
-  assert.deepEqual(good.checks.map((x) => [x.id, x.ok]), [['picked', true], ['drew', true], ['valid', null], ['source', null], ['fit', null], ['prose', null]]);
+  assert.deepEqual(good.checks.map((x) => [x.id, x.ok]), [['picked', true], ['drew', true], ['valid', null], ['source', null], ['fit', null], ['several', null], ['prose', null]]);
   const drew = score(c, { picked: true, reply: `Warsaw.\n\n${fence(TABLE)}` });
   assert.deepEqual(drew.checks.filter((x) => x.ok === false).map((x) => x.id), ['picked', 'drew']);
   // Even a refused fence is a fence written where prose was right; its validity is still reported.
@@ -161,13 +161,41 @@ test('a case that asks for no Markdown table fails on one beside the view, and o
   assert.equal(score({ id: 'x', view: true }, { picked: true, reply: `${MD}\n${fence(TABLE)}` }).checks.some((x) => x.id === 'noTable'), false);
 });
 
-test('its cases: five where a view is right (the databases and the form among them), three where prose is right', () => {
-  assert.deepEqual(CASES.map((c) => c.id), ['compare-three', 'compare-databases-table', 'compare-databases', 'time-series', 'four-field-form', 'one-line-fact', 'apology', 'yes-no']);
+const TEST_FORM = { alt: 'A placement test.', root: { type: 'stack', children: [
+  { type: 'quiz', question: 'Which word means house?', options: ['huis', 'hond'], answer: 0 },
+  { type: 'quiz', question: 'Ik ___ een boek.', options: ['lees', 'leest'], answer: 0 },
+  { type: 'quiz', question: 'Hoe heet je?', options: ['Ik heet Jan', 'Ik ben goed'], answer: 0 },
+  { type: 'textarea', label: 'Write a sentence of your own.' },
+] } };
+
+test('the test case wants one form of several answers; the one-question case wants none (#2082)', () => {
+  const c = CASES.find((x) => x.id === 'placement-test');
+  assert.equal(c.view, true);
+  assert.equal(c.several, 3);
+  const good = score(c, { picked: true, reply: `Here is the test.\n${fence(TEST_FORM)}` });
+  assert.equal(good.pass, true);
+  assert.equal(good.checks.find((x) => x.id === 'several').ok, true);
+  // The test numbered in words, answers pasted by hand: not picked, nothing drawn.
+  const pasted = score(c, { picked: false, reply: '1. Which word means house? 2. Ik ___ een boek. Paste your answers as "1. …, 2. …"' });
+  assert.deepEqual(pasted.checks.filter((x) => x.ok === false).map((x) => x.id), ['picked', 'drew', 'fit', 'several']);
+  // One quiz alone is a question, not the form: it answers at once, and a test is several.
+  const one = score(c, { picked: true, reply: `Question one.\n${fence({ alt: 'One question.', root: TEST_FORM.root.children[0] })}` });
+  assert.deepEqual(one.checks.filter((x) => x.id !== 'picked' && x.ok === false).map((x) => x.id), ['several']);
+  // A case that does not ask for a form has no such check.
+  assert.equal(score(CASES.find((x) => x.id === 'four-field-form'), { picked: true, reply: `Tell me.\n${fence(FORM)}` }).checks.find((x) => x.id === 'several').ok, null);
+  const q = CASES.find((x) => x.id === 'one-question');
+  assert.equal(q.view, false);
+  assert.equal(score(q, { picked: false, reply: 'Where would you like to go?' }).pass, true);
+  assert.deepEqual(score(q, { picked: true, reply: `Where to?\n${fence(FORM)}` }).checks.filter((x) => x.ok === false).map((x) => x.id), ['picked', 'drew']);
+});
+
+test('its cases: six where a view is right (the databases, the form and the test among them), four where prose is right', () => {
+  assert.deepEqual(CASES.map((c) => c.id), ['compare-three', 'compare-databases-table', 'compare-databases', 'time-series', 'four-field-form', 'placement-test', 'one-question', 'one-line-fact', 'apology', 'yes-no']);
   const ids = new Set(CASES.map((c) => c.id));
   assert.equal(ids.size, CASES.length);
-  assert.deepEqual(CASES.filter((c) => c.view === true).map((c) => c.id), ['compare-three', 'compare-databases-table', 'compare-databases', 'time-series', 'four-field-form']);
+  assert.deepEqual(CASES.filter((c) => c.view === true).map((c) => c.id), ['compare-three', 'compare-databases-table', 'compare-databases', 'time-series', 'four-field-form', 'placement-test']);
   assert.deepEqual(CASES.filter((c) => c.view === 'either').map((c) => c.id), []);
-  assert.deepEqual(CASES.filter((c) => c.view === false).map((c) => c.id), ['one-line-fact', 'apology', 'yes-no']);
+  assert.deepEqual(CASES.filter((c) => c.view === false).map((c) => c.id), ['one-question', 'one-line-fact', 'apology', 'yes-no']);
   const catalog = require('../lib/ui-catalog.json');
   for (const c of CASES) {
     assert.ok(c.says.length > 20, c.id);

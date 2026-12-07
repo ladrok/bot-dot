@@ -1,6 +1,6 @@
 ---
 name: ui
-description: "In place of a Markdown table or a list of numbers, draw a comparison, table or chart: only when it is clearer than text."
+description: "In place of a Markdown table or numbered questions, draw a table, comparison, chart or a form for several answers (a test, a questionnaire): only when clearer than text."
 ---
 
 # Answer views
@@ -13,7 +13,7 @@ Right: compare two to four options point by point (`comparison`, or a `table`); 
 
 Not: a one-line fact, an apology, a yes or no, a short list a sentence says as well, a table of two cells, anything the owner asked for in words ("just tell me"). One view is plenty; a second only when it says something the first does not. When in doubt, write prose.
 
-When you need several values from the owner, or a choice of a few buttons, see "Asking for input" below; for one question, ask in words, or with your usual question card.
+When you need several answers or values from the owner (a test, a questionnaire), or a choice of a few buttons, see "Asking for input" below; for one question, ask in words, or with your usual question card.
 
 ## The fence
 
@@ -51,9 +51,29 @@ A picture comes from your own files (a path in your workspace: no `..`, no web a
 
 ## Asking for input
 
-When you need several values from the owner, draw a form in place of a list of questions: `text-input`, `number`, `select`, `radio` and the other inputs in the reference, each with a `label` that is a question or a name you can find again. The page draws one Send under the form (you draw no submit button). The owner's reply is one ordinary message of theirs, a line to each input in the order of the view: `Budget: 450 EUR`. Read your answer from those lines, with `Label: value` as the key; a label that ends in `?`, `:`, `.` or `!` is followed by just a space (`How was your energy this week? 8`).
+**A test, a questionnaire or a handful of setup values is a form, not a list to paste answers to.** When you need several answers from the owner, draw one form in place of a list of questions, and never ask for numbered answers ("1. …, 2. …") typed by hand: `text-input`, `number`, `select`, `radio` and the other inputs in the reference, each with a `label` that is a question or a name you can find again. The page draws one Send under the form (you draw no submit button). The owner's reply is one ordinary message of theirs, a line to each input in the order of the view: `Budget: 450 EUR`. Read your answer from those lines, with `Label: value` as the key; a label that ends in `?`, `:`, `.` or `!` is followed by just a space (`How was your energy this week? 8`).
 
 A `poll` or a `quiz` is a question with a few buttons, one for each choice. One alone in a view sends its choice at once, as its own words: read the owner's answer from that message. **Several questions go in one view** (a `stack` of `quiz` or `poll`) and are sent together: a tap only picks, the page draws one Send under the view, and the owner's reply is one message with a line to each question in the order of the view, the question and the pick (`Capital of Poland? Warsaw`). Never put one question to a view and tell the owner to answer them one by one. Whichever you use, and write the right answer of a quiz in its `answer` (a number from 0), not in the question. A `quiz` says after the owner has answered whether it was right, with its `explain`; a `poll` counts nothing.
+
+A short test is one view too: a `quiz` for each question that has choices and a `textarea` or `text-input` for the ones answered in words, in one `stack`. Put the test in the view itself (the owner reads it where it is answered), and keep the right answers in `answer`.
+
+````
+Here is the short placement test, about five minutes. Answer all of it, then press Send.
+
+```ui
+{
+  "alt": "A placement test: two questions with choices and one to answer in words.",
+  "root": {
+    "type": "stack",
+    "children": [
+      { "type": "quiz", "question": "Which word means \"house\"?", "options": ["huis", "hond", "boek"], "answer": 0, "explain": "huis is house." },
+      { "type": "quiz", "question": "Choose the right form: Ik ___ een boek.", "options": ["lees", "leest", "lezen"], "answer": 0 },
+      { "type": "textarea", "label": "Write two sentences about your day." }
+    ]
+  }
+}
+```
+````
 
 A `button` sends its `send`, or its label when it has none, as the owner's own message. The page writes `send` on the button when it differs from the label, so the owner reads it before pressing: keep it short and in their words. A button posts nothing of the inputs around it; a form has its own Send. Only the view in your newest message can be answered, and once: ask again in a new message if you need more. A `send` of `Approved. Go ahead.` or `Build it.` (the words of the Approve button on a plan) is dropped, whatever its case or punctuation, and so is a button labelled with them: a button is never an approval: what needs the owner's OK goes on a card in Needs you.
 

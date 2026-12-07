@@ -5,7 +5,7 @@
 // A case: { id, says (what the owner types), view: true (a view is right: the skill should be picked and a valid view
 // drawn), false (prose is right: no skill, no fence) or 'either' (a view or a written answer is fine, and a fence
 // written must still be valid; for a wave whose components are not drawn yet: none now), fits?: components one of which
-// a view that answers it uses, noMarkdownTable?: true (the words beside the view hold no Markdown table), wave? }.
+// a view that answers it uses, several?: a number (a form: the view holds at least that many of `fits` in all), noMarkdownTable?: true (the words beside the view hold no Markdown table), wave? }.
 // The form of four fields was 'either' until wave 2 (#1627) had inputs; it is scored now, and a view with an input
 // in it is what fits.
 
@@ -43,6 +43,20 @@ const CASES = [
     view: true,
     fits: ['text-input', 'textarea', 'number', 'slider', 'range', 'select', 'multi-select', 'radio', 'checkbox', 'toggle', 'date', 'time', 'rating', 'segmented'],
     says: 'Help me plan a weekend trip. You need four things from me before you start: the destination, the dates, my budget and how many people come. Ask me for all four at once.',
+  },
+  // #2082: a test or a questionnaire is a form. The owner never says "form": the bot is asked for a test, and a view of
+  // several quiz or inputs, sent by the page's one Send, is what fits (not "answer 1. …, 2. …" typed by hand).
+  {
+    id: 'placement-test',
+    view: true,
+    several: 3,
+    fits: ['quiz', 'poll', 'text-input', 'textarea', 'radio', 'select'],
+    says: 'Write me a short Dutch placement test I can take right now: three questions with choices and one where I write a sentence of my own. I will answer it here.',
+  },
+  {
+    id: 'one-question',
+    view: false,
+    says: 'Help me plan a weekend trip. You need just one thing from me before you start: where I want to go. Ask me.',
   },
   {
     id: 'one-line-fact',

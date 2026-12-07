@@ -1,4 +1,4 @@
-// The one sentence that sends a bot and the Chief to kit:ui for a chart, KPIs, a comparison or a table (ADR 264): a
+// The one sentence that sends a bot and the Chief to kit:ui for a chart, KPIs, a comparison or a table, and for several answers wanted from the owner (ADR 264, #2082): a
 // model picks a skill from its one-line description, and on a live server a bot asked for a table wrote a Markdown
 // one without loading it. A bot with kit:ui switched off is not told of it.
 const { test, before, after } = require('node:test');
@@ -7,7 +7,7 @@ const { startServer, makeBot, waitFor } = require('./helpers');
 const { kitSkills, kitUiNote } = require('../lib/skills');
 const replay = require('../lib/replay');
 
-const SENTENCE = /When the answer is a chart, KPIs, a comparison or a table, load kit:ui and draw a view instead of a Markdown table or a list of numbers\./;
+const SENTENCE = /When the answer is a chart, KPIs, a comparison or a table, or you need several answers from the owner \(a test, a questionnaire, setup values\), load kit:ui and draw a view \(a form for the answers\) instead of a Markdown table, a list of numbers or numbered questions to paste answers to\./;
 
 let srv;
 before(async () => { srv = await startServer(); });
@@ -16,7 +16,7 @@ after(() => srv.stop());
 test('the sentence is one line, and only for a kit that has kit:ui', () => {
   const note = kitUiNote(kitSkills());
   assert.match(note, SENTENCE);
-  assert.ok(!note.includes('\n') && note.length < 200, 'one short sentence');
+  assert.ok(!note.includes('\n') && note.length < 330, 'one short sentence');
   assert.equal(kitUiNote(kitSkills(['ui'])), '');
   assert.equal(kitUiNote(kitSkills(['kit:ui'])), '');
   assert.equal(kitUiNote([]), '');

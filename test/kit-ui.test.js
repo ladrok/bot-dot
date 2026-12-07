@@ -134,11 +134,16 @@ test('its section on inputs and send-back says what a form posts, that a button\
   const at = prose.indexOf('## Asking for input');
   assert.ok(at > 0, 'a section of its own');
   const section = prose.slice(at, prose.indexOf('\n## ', at + 4) > 0 ? prose.indexOf('\n## ', at + 4) : undefined);
-  assert.ok(section.length < 2600, 'short');
+  assert.ok(section.length < 3700, 'short'); // 2,600 until the example of a test as a form (#2082)
   // the input components and the actions are named, and they are in the catalog
   for (const name of ['text-input', 'select', 'number', 'button']) assert.ok(section.includes(`\`${name}\``) && catalog.components[name], name);
   // One Send under a form, drawn by the page; the owner's message is "Label: value" lines, so labels are questions a bot can find again.
   assert.match(section, /one Send/i);
+  // A test or a questionnaire is a form, not numbered answers pasted by hand, and there is a short test to copy (#2082).
+  assert.match(section, /A test, a questionnaire or a handful of setup values is a form/);
+  assert.match(section, /never ask for numbered answers/);
+  assert.match(section, /placement test/);
+  assert.ok(section.includes('"type": "quiz"') && section.includes('"type": "textarea"'), 'the example is several quiz and a textarea in one view');
   assert.match(section, /Label: value|Budget: 500/);
   assert.match(section, /`label`/);
   // A button's `send` is shown to the owner under the button, and what it sends is the owner's message in their name.

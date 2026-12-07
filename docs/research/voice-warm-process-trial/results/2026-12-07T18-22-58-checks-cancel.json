@@ -1,0 +1,50 @@
+{
+  "meta": {
+    "startedAt": "2026-12-07T18:22:58.590Z",
+    "claude": "2.1.337 (Claude Code)",
+    "node": "v26.13.1",
+    "platform": "darwin",
+    "model": "claude-haiku-5-5",
+    "options": {
+      "claude": "claude",
+      "model": "claude-haiku-5-5",
+      "only": "cancel",
+      "out": "<repo>/docs/research/voice-warm-process-trial/results",
+      "label": "cancel",
+      "work": "<scratch>/work",
+      "system-prompt-file": "<repo>/docs/research/voice-warm-process-trial/fixtures/bot-system-prompt.txt",
+      "permission-mode": "acceptEdits",
+      "user-settings": false,
+      "idle-minutes": 30,
+      "tool-delay": 12
+    }
+  },
+  "checks": {
+    "cancel": {
+      "evidence": {
+        "lines": [
+          "1 ms  stream_event ×1 (content_block_delta/text_delta)",
+          "8 ms  command_lifecycle",
+          "24 ms  stream_event ×9 (content_block_delta/text_delta)",
+          "210 ms  command_lifecycle",
+          "210 ms  control_response {\"subtype\":\"success\",\"request_id\":\"cancel-1\",\"response\":{\"cancelled\":true,\"message_uuid\":\"22222222-2222-4222-8222-222222222222\"}}",
+          "217 ms  stream_event ×172 (content_block_delta/text_delta)",
+          "3947 ms  assistant text:\"# The Last Light at Harrow Point\\n\\nEvery evening for thirty-o\"",
+          "3947 ms  stream_event ×3 (content_block_stop, message_delta/undefined, message_stop)",
+          "3955 ms  rate_limit_event",
+          "3971 ms  result subtype=success is_error=false stop_reason=end_turn num_turns=1 duration_ms=6010 session=53c9bcb4 result=\"# The Last Light at Harrow Point\\n\\nEvery evening for thirty-one years, \""
+        ]
+      },
+      "verdict": {
+        "controlResponse": "{\"type\":\"control_response\",\"response\":{\"subtype\":\"success\",\"request_id\":\"cancel-1\",\"response\":{\"cancelled\":true,\"message_uuid\":\"22222222-2222-4222-8222-222222222222\"}}}",
+        "results": [
+          {
+            "subtype": "success",
+            "result": "# The Last Light at Harrow Point\n\nEvery evening for thirty-o"
+          }
+        ],
+        "queuedMessageAnsweredAnyway": false
+      }
+    }
+  }
+}

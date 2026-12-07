@@ -312,9 +312,9 @@ jobs:
             --notes "Four exact pushed-digest SBOMs, critical scans and layer secret scans for $GITHUB_SHA. Manifest SHA-256: ${{ steps.stage.outputs.sha256 }}. Scan evidence only; confirm signed image publication in the workflow run."
 
   publish:
-    # The release environment is here for BOTDOT_RELEASE_PRIVATE_KEY. It has no required reviewer, so this job waits
-    # for no approval (a release by hand is approved once, in android.yml's approve job); its main-only branch policy
-    # keeps the key from any other branch.
+    # The release environment is here for BOTDOT_RELEASE_PRIVATE_KEY. It has no required reviewer, and this workflow
+    # has no approve job: image publishes are unattended by the owner's choice, whether nightly, run by hand or
+    # started by android.yml. Only the release environment's main-only branch policy protects the key.
     environment: release
     needs: evidence
     runs-on: ubuntu-latest

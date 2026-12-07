@@ -220,6 +220,15 @@ test('a release is approved once, in an approve job on release-approval, and no 
   }
 });
 
+// Image publishes are unattended by the owner's choice (nightly, by hand, or started by android.yml): the release
+// environment has no reviewer and images.yml has no approve job, so only its main-only branch policy guards the key.
+test('an image publish asks for no approval: it uses release and images.yml has no release-approval job', () => {
+  const images = workflow('images.yml');
+  assert.equal(images.jobs.publish.environment, 'release');
+  assert.equal(JSON.stringify(images).includes('release-approval'), false);
+  assert.equal(images.jobs.approve, undefined);
+});
+
 // Google Play (ADR 173): the same run builds the Play bundle and checks it; it goes to Play only after the tests.
 test('the Android release builds the Play bundle and sends it to Play only after the tests', () => {
   const jobs = workflow('android.yml').jobs;

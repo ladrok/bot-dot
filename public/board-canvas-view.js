@@ -107,8 +107,10 @@
   function apply(root, c) {
     const home = $('.cf-home', root);
     if (!on() || !home) return;
+    // A burst of arrow keys is in flight (not saved until it settles): the canvas drawn anew keeps what it did so far.
+    const kept = moving && shown && moving.c.id === c.id ? shown.layout : null;
     shown = null;
-    if (c.layout) build(home, c, B.complete(c.layout, [...tiles(home).keys()]));
+    if (c.layout || kept) build(home, c, B.complete(kept || c.layout, [...tiles(home).keys()]));
     home.onpointerdown = (e) => down(e, home, c);
     home.onpointermove = (e) => hover(e, home);
     home.addEventListener('touchstart', (e) => touchDown(e, home, c), { passive: true });
@@ -368,11 +370,13 @@
     if (!d || e.target !== t || t.closest('.bc-column')) return;
     e.preventDefault();
     const id = t.dataset.tile;
-    if (moving && moving.id !== id) settle();
-    moving ||= { id, from: shown.layout, resized: false, c, wrap: t.closest('.bc-wrap') };
+    // The canvas this key is on, which a redraw may have built anew since the burst began: a burst does not go on across two.
+    const wrap = t.closest('.bc-wrap');
+    if (moving && (moving.id !== id || moving.wrap !== wrap)) settle();
+    moving ||= { id, from: shown.layout, resized: false, c, wrap };
     moving.resized ||= e.shiftKey;
     shown.layout = B.drag(shown.layout, id, e.shiftKey ? 'se' : null, d[0], d[1]);
-    place(moving.wrap);
+    place(wrap);
     clearTimeout(saving);
     saving = setTimeout(settle, 400);
   }
@@ -380,8 +384,10 @@
     clearTimeout(saving);
     const m = moving;
     moving = null;
-    if (!m || !shown) return;
-    const canvas = $('.bc-canvas', m.wrap);
+    // Another project is drawn now (the owner left this one): its layout is not this burst's to save.
+    if (!m || !shown || shown.id !== m.c.id) return;
+    // Never the canvas a redraw replaced: the one on screen, the same project's.
+    const canvas = $('.bc-canvas', m.wrap.isConnected ? m.wrap : $('.bc-wrap'));
     if (canvas) { reorder(canvas, shown.layout); announce(m, canvas); }
     save(m.c, shown.layout);
   }

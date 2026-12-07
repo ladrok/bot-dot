@@ -41,6 +41,7 @@ function dom() {
     moveBefore(node, ref) { node.detach(); node.parent = this; const i = ref ? this.children.indexOf(ref) : -1; this.children.splice(i < 0 ? this.children.length : i, 0, node); env.moved++; }
     remove() { this.detach(); }
     contains(n) { for (let x = n; x; x = x.parent) if (x === this) return true; return false; }
+    get isConnected() { let x = this; while (x.parent) x = x.parent; return x === doc.root; }
     closest(sel) { for (let x = this; x; x = x.parent) if (x.matches(sel)) return x; return null; }
     matches(sel) {
       return sel.split(',').some((part) => {
@@ -210,6 +211,43 @@ test('web: an arrow key does not reorder the DOM or save at once; when the move 
   assert.equal(p.saved.length, 1);
   assert.deepEqual(p.order(), Canvas.order(p.saved[0]), 'in the order of the layout it saved');
   assert.equal(p.doc.activeElement, t, 'the tile that had the focus has it still');
+});
+
+// What Company.redraw does to the board: the home is drawn again from the stored layout (the burst's is not saved yet) and
+// the canvas is built anew.
+const redraw = (p) => {
+  const home = new p.El('div', 'cf-home');
+  home.append(new p.El('header', 'cf-top'));
+  for (const t of tilesOf(p.El)) home.append(t);
+  for (const gone of [...p.root.children]) gone.detach();
+  p.root.append(home);
+  p.B.apply(p.root, { id: 'p1', layout: LAYOUT });
+};
+
+test('web: a redraw in the middle of a burst of arrow keys does not leave the burst on the old canvas', async () => {
+  const p = drawn();
+  const old = p.root.querySelector('.bc-wrap');
+  p.press('replies', 'ArrowDown');
+  const first = p.tile('replies').style.top;
+  redraw(p);
+  assert.equal(old.isConnected, false, 'the canvas it began on is gone');
+  assert.equal(p.tile('replies').style.top, first, 'the new canvas keeps what the first key did');
+  p.press('replies', 'ArrowDown');
+  assert.ok(parseFloat(p.tile('replies').style.top) > parseFloat(first), 'the second key moves the tile that is on screen');
+  assert.equal(p.saved.length, 1, 'the burst on the old canvas settled when the canvas changed');
+  await p.run();
+  assert.equal(p.saved.length, 2, 'and the one on the new canvas settles after it');
+  assert.deepEqual(p.order(), Canvas.order(p.saved[1]), 'the DOM that settled is the one on screen');
+  assert.equal(p.said.length, 2, 'each burst said once, from the canvas on screen');
+  assert.ok(p.said.every((x) => x.startsWith('Moved Latest replies')));
+});
+
+test('web: a burst of arrow keys that a redraw to another project ends does not save its layout onto that project', async () => {
+  const p = drawn();
+  p.press('replies', 'ArrowDown');
+  p.B.apply(p.root, { id: 'p2', layout: LAYOUT });
+  await p.run();
+  assert.equal(p.saved.length, 0, 'the layout of the first project is not written to the second');
 });
 
 test('web: the tiles are put in order with moveBefore when the browser has it (focus and scroll stay), else re-appended and refocused', async () => {

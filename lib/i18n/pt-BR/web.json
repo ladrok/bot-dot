@@ -2037,5 +2037,12 @@
     "one": "{n} nota lembrada",
     "many": "{n} de notas lembradas",
     "other": "{n} notas lembradas"
-  }
+  },
+  "Arrow keys move it, Shift and arrow keys resize it": "As setas movem, Shift e as setas redimensionam",
+  "Resized {name}": "{name} redimensionado",
+  "Moved {name}": "{name} movido",
+  "{names} moved down": "{names} movido para baixo",
+  "{label}: {value}": "{label}: {value}",
+  "From {first} to {last}, low {lo}, high {hi}": "De {first} a {last}, mínimo {lo}, máximo {hi}",
+  "Refresh {name}": "Atualizar {name}"
 }

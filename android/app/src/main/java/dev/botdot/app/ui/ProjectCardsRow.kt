@@ -64,19 +64,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import dev.botdot.app.data.CardBody
 import dev.botdot.app.data.CardItem
+import dev.botdot.app.data.Overviews
 import dev.botdot.app.data.ProjectCard
 import dev.botdot.app.data.ProjectBoard
 import dev.botdot.app.data.ProjectCards
@@ -326,7 +327,7 @@ private fun CardIcon(icon: ImageVector, label: String, onClick: () -> Unit) {
  * and bar. [size]: its text size (card-text-size) as the desk draws it, the one picked at once ([ProjectState.textSize]).
  */
 @Composable
-private fun BoardCard(modifier: Modifier, k: ProjectCard, fresh: Boolean, size: Double, canvas: Boolean = false, onRefresh: () -> Unit, onChange: () -> Unit, onRemove: () -> Unit, onLogin: (() -> Unit)? = null, onSize: ((Double) -> Unit)? = null) {
+internal fun BoardCard(modifier: Modifier, k: ProjectCard, fresh: Boolean, size: Double, canvas: Boolean = false, onRefresh: () -> Unit, onChange: () -> Unit, onRemove: () -> Unit, onLogin: (() -> Unit)? = null, onSize: ((Double) -> Unit)? = null) {
     val p = LocalPaper.current
     var menu by remember(k.id) { mutableStateOf(false) }
     val d = LocalDensity.current
@@ -336,10 +337,12 @@ private fun BoardCard(modifier: Modifier, k: ProjectCard, fresh: Boolean, size: 
         Row(verticalAlignment = Alignment.CenterVertically) {
             CompositionLocalProvider(LocalDensity provides scaled) { Text(k.name, color = p.muted, fontSize = Type.s14, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)) }
             CardPencil("card:${k.id}", k.name)
-            val spin by rememberInfiniteTransition(label = "refresh").animateFloat(0f, 360f, infiniteRepeatable(tween(1000, easing = LinearEasing)), label = "r")
-            Box(Modifier.rotate(if (k.building) spin else 0f)) { CardIcon(Icons.Filled.Refresh, tr("Refresh")) { if (!k.building && !k.waiting) onRefresh() } }
+            // The spin runs only while the card is built: an idle card does not animate, or recompose every frame (#1888).
+            val spin = if (k.building) rememberInfiniteTransition(label = "refresh").animateFloat(0f, 360f, infiniteRepeatable(tween(1000, easing = LinearEasing)), label = "r").value else 0f
+            // Each card's buttons name the card, so a screen of cards is not a list of buttons called Refresh and More.
+            Box(Modifier.rotate(spin)) { CardIcon(Icons.Filled.Refresh, tr("Refresh {name}", "name" to k.name)) { if (!k.building && !k.waiting) onRefresh() } }
             Box {
-                CardIcon(Icons.Filled.MoreHoriz, tr("More")) { menu = true }
+                CardIcon(Icons.Filled.MoreHoriz, tr("More for {name}", "name" to k.name)) { menu = true }
                 DropdownMenu(menu, { menu = false }) {
                     if (onSize != null) TextSizeRow(size, onSize)
                     MenuRow(Icons.Outlined.Edit, tr("Change"), p.text) { menu = false; onChange() }
@@ -441,46 +444,55 @@ private fun toneColor(tone: String?): Color {
 private fun Body(b: CardBody, canvas: Boolean = false, ageLines: Int = 0) {
     val p = LocalPaper.current
     Row(verticalAlignment = Alignment.Bottom) {
-        Text(b.value, color = p.text, fontSize = Type.s32, fontWeight = FontWeight.SemiBold, lineHeight = Type.line40, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        // The whole value is its description, where a narrow tile or a larger text size cuts the number short (#1888).
+        Text(b.value, color = p.text, fontSize = Type.s32, fontWeight = FontWeight.SemiBold, lineHeight = Type.line40, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).semantics { contentDescription = b.value })
         b.sub?.let { Text(it, color = toneColor(b.tone ?: "muted"), fontSize = Type.s12, fontFamily = GeistMono, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = Space.s8, bottom = 6.dp)) }
     }
     when (b.show) {
-        "spark" -> KitSpark(b.points, if (b.tone == "bad") p.err else p.ok, Modifier.fillMaxWidth().height(44.dp))
+        // KitSpark has no semantics of its own (the kpi shows its number): the card gives it the line in words, from the shared rule.
+        "spark" -> KitSpark(b.points, if (b.tone == "bad") p.err else p.ok, Modifier.fillMaxWidth().height(44.dp).then(ProjectCards.sparkSummary(b.points)?.let { s -> Modifier.semantics { contentDescription = s } } ?: Modifier))
         "bars" -> Bars(b)
-        "list" -> FitRows(canvas, ProjectCards.FLOW_LIST, ageLines) { b.list.forEach { Column { Box(Modifier.fillMaxWidth().height(1.dp).background(p.line)); ListLine(it) } } }
-        "table" -> FitRows(canvas, ProjectCards.FLOW_ROWS, ageLines) { b.rows.forEach { r -> Column {
+        "list" -> FitRows(canvas, ProjectCards.FLOW_LIST, ageLines, b.list.map { { Column { Box(Modifier.fillMaxWidth().height(1.dp).background(p.line)); ListLine(it) } } })
+        "table" -> FitRows(canvas, ProjectCards.FLOW_ROWS, ageLines, b.rows.map { r -> { Column {
             Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
             Row(Modifier.fillMaxWidth().padding(vertical = Space.s8), verticalAlignment = Alignment.CenterVertically) {
                 Text(r.label, color = p.text, fontSize = Type.s14, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Text(r.value, color = p.text, fontSize = Type.s14, fontWeight = FontWeight.Normal, fontFamily = GeistMono, modifier = Modifier.padding(start = Space.s12))
                 Text(r.change.orEmpty(), color = toneColor(r.tone ?: "muted"), fontSize = Type.s12, fontFamily = GeistMono, textAlign = TextAlign.End, modifier = Modifier.width(56.dp))
             }
-        } } }
+        } } })
     }
 }
 
 /**
  * A card's lines one under another: in the row of cards the first [flow]; on an arranged board ([fit]) as many whole
- * lines as the card's height holds, one at least, so a card resized taller shows more of what it read. [ageLines]: the
- * lines of its age under them, which the height keeps room for ([ProjectCards.AGE_LINES]).
+ * lines as the card's height holds, one at least, so a card resized taller shows more of what it read, and a muted "N more"
+ * for the rest (web: `fit` in public/project-cards.js; [Overviews.fit] counts, as for the overview tiles) rather than
+ * cutting them off silently (#1888). [ageLines]: the lines of its age under them, which the height keeps room for
+ * ([ProjectCards.AGE_LINES]). Every line is measured as a probe, which is no node for a screen reader; only the lines that
+ * fit are composed again as themselves.
  */
 @Composable
-private fun FitRows(fit: Boolean, flow: Int, ageLines: Int = 0, content: @Composable () -> Unit) {
-    Layout(content) { ms, c ->
+internal fun FitRows(fit: Boolean, flow: Int, ageLines: Int = 0, rows: List<@Composable () -> Unit>) {
+    val p = LocalPaper.current
+    SubcomposeLayout { c ->
         val free = c.copy(minHeight = 0, maxHeight = Constraints.Infinity)
         val room = if (c.hasBoundedHeight) c.maxHeight - if (fit && ageLines > 0) ageLines * (Type.line16.roundToPx()) + Space.s8.roundToPx() else 0 else c.maxHeight
-        val shown = mutableListOf<Placeable>()
-        var h = 0
-        for (m in ms.take(ProjectCards.shownLines(ms.size, flow, fit))) {
-            val line = m.measure(free)
-            if (fit && c.hasBoundedHeight && shown.isNotEmpty() && h + line.height > room) break
-            shown += line
-            h += line.height
-        }
-        val w = if (c.hasBoundedWidth) c.maxWidth else shown.maxOfOrNull { it.width } ?: 0
+        val limit = ProjectCards.shownLines(rows.size, flow, fit)
+        val measured = rows.take(limit)
+        val moreOf = { slot: String, k: Int, probe: Boolean -> subcompose(slot) { Text(tr("{n} more", "n" to k), color = p.faint, fontSize = Type.s12, modifier = Modifier.padding(top = Space.s4).then(if (probe) Modifier.clearAndSetSemantics {} else Modifier)) }.first().measure(free) }
+        val n = if (fit && c.hasBoundedHeight) {
+            val heights = measured.mapIndexed { i, r -> subcompose("probe-$i") { Box(Modifier.clearAndSetSemantics {}) { r() } }.first().measure(free).height }
+            Overviews.fit(heights, if (measured.size > 1) moreOf("more-room", measured.size - 1, true).height else 0, room)
+        } else measured.size
+        val lines = measured.take(n).mapIndexed { i, r -> subcompose("row-$i") { r() }.first().measure(free) }
+        val more = if (fit && c.hasBoundedHeight && n < rows.size) moreOf("more", rows.size - n, false) else null
+        val h = lines.sumOf { it.height } + (more?.height ?: 0)
+        val w = if (c.hasBoundedWidth) c.maxWidth else (lines + listOfNotNull(more)).maxOfOrNull { it.width } ?: 0
         layout(w, h.coerceIn(c.minHeight, c.maxHeight)) {
             var y = 0
-            shown.forEach { it.placeRelative(0, y); y += it.height }
+            for (l in lines) { l.placeRelative(0, y); y += l.height }
+            more?.placeRelative(0, y)
         }
     }
 }
@@ -489,11 +501,15 @@ private fun FitRows(fit: Boolean, flow: Int, ageLines: Int = 0, content: @Compos
 private fun Bars(b: CardBody) {
     val p = LocalPaper.current
     val heights = ProjectCards.barHeights(b.bars)
+    // The last bar takes the card's tone, as its spark does: a falling series does not end on the colour of good news.
+    val last = when (ProjectCards.lastBarTone(b.tone)) { "ok" -> p.ok; "bad" -> p.err; else -> p.fill }
     Row(Modifier.fillMaxWidth().height(64.dp), horizontalArrangement = Arrangement.spacedBy(Space.s4), verticalAlignment = Alignment.Bottom) {
         b.bars.forEachIndexed { i, bar ->
-            Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
+            // Each bar is one thing for a screen reader: its label and value, said by the shared rule.
+            val said = ProjectCards.barLabel(bar)
+            Column(Modifier.weight(1f).fillMaxHeight().clearAndSetSemantics { contentDescription = said }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
-                    Box(Modifier.fillMaxWidth().fillMaxHeight(heights[i]).clip(RoundedCornerShape(3.dp)).background(if (i == b.bars.lastIndex) p.ok else p.fill))
+                    Box(Modifier.fillMaxWidth().fillMaxHeight(heights[i]).clip(RoundedCornerShape(3.dp)).background(if (i == b.bars.lastIndex) last else p.fill))
                 }
                 Text(bar.label, color = p.faint, fontSize = Type.s12, maxLines = 1, fontFamily = GeistMono, modifier = Modifier.padding(top = Space.s4))
             }

@@ -1925,5 +1925,12 @@
   "These were notes already": "Semuanya sudah jadi catatan",
   "Remembered {n} notes": {
     "other": "{n} catatan diingat"
-  }
+  },
+  "Arrow keys move it, Shift and arrow keys resize it": "Tombol panah memindahkannya, Shift dan tombol panah mengubah ukurannya",
+  "Resized {name}": "Ukuran {name} diubah",
+  "Moved {name}": "{name} dipindahkan",
+  "{names} moved down": "{names} dipindahkan ke bawah",
+  "{label}: {value}": "{label}: {value}",
+  "From {first} to {last}, low {lo}, high {hi}": "Dari {first} ke {last}, terendah {lo}, tertinggi {hi}",
+  "Refresh {name}": "Muat ulang {name}"
 }

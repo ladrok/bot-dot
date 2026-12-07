@@ -124,7 +124,24 @@ test('web: pulling a tile\'s right edge takes the nearest size as it goes, and l
   assert.ok(!d.ctx.tileResizing());
   assert.ok(!d.classes.has('rz-live'));
   assert.equal(d.tile.draggable, true, 'its own drag is back');
-  assert.deepEqual(Object.keys(d.win), [], 'the window\'s listeners are gone');
+  assert.deepEqual(Object.keys(d.win), ['click', 'pointerdown'], 'what is left is the one that drops the click of the release, and the press that ends its wait');
+  const click = { stopped: false, prevented: false, stopPropagation() { this.stopped = true; }, preventDefault() { this.prevented = true; } };
+  d.win.click(click);
+  assert.ok(click.stopped && click.prevented, 'the click that follows the release is not the tile\'s tap');
+  assert.deepEqual(Object.keys(d.win), [], 'and then the window\'s listeners are gone');
+});
+
+test('web: a drag that is let go and a touch taken over by a scroll: only the first is followed by a click to drop', () => {
+  const up = drag();
+  up.press('e', 100, 50);
+  up.win.keydown({ key: 'Escape', preventDefault() {} });
+  assert.deepEqual(Object.keys(up.win), ['click', 'pointerdown'], 'Esc, then the release: the click is dropped too');
+  up.win.pointerdown({});
+  assert.deepEqual(Object.keys(up.win), [], 'a press before any click ends the wait');
+  const cancelled = drag();
+  cancelled.press('e', 100, 50);
+  cancelled.win.pointercancel({ type: 'pointercancel' });
+  assert.deepEqual(Object.keys(cancelled.win), [], 'a cancelled touch is followed by no click: nothing waits for one');
 });
 
 test('web: the bottom edge and the corner, and a drag that is cancelled or ends where it began saves nothing', () => {

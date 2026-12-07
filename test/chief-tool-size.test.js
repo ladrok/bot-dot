@@ -48,6 +48,7 @@ test("the Chief's tools are about 25k characters shorter", () => {
   // 122.4k: from and to on list_runs, the runs between two days, for the long hand-off look (#1927).
   // 122.5k: writing_first's answer names the times in use and where they come from (ADR 297).
   // 122.8k: writing_first's weekAhead, where the look at the week ahead goes (ADR 298).
-  // 123.5k: alert on add_tile and update_tile, a value tile that tells the owner when its value passes a mark (ADR 303).
-  assert.ok(size < 123_500, `${size} characters`);
+  // 123.4k: folder and names on add_job, update_job, add_my_job and update_my_job, a job that starts when a file arrives (ADR 302).
+  // 124.0k: alert on add_tile and update_tile, a value tile that tells the owner when its value passes a mark (ADR 303).
+  assert.ok(size < 124_000, `${size} characters`);
 });

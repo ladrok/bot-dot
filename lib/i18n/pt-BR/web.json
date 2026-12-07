@@ -383,6 +383,7 @@
   "Read notes from": "Leu notas de",
   "Message from {name}": "Mensagem de {name}",
   ", called": ", por chamada",
+  ", a file arrived": ", chegou um arquivo",
   "its script found something": "o script dele encontrou algo",
   "Scheduled run · {time}": "Execução agendada · {time}",
   "Ran its main assignment": "Executou a atribuição principal",

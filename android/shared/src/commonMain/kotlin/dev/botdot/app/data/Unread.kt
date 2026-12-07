@@ -56,8 +56,8 @@ object Unread {
         else -> Asked.MINE
     }
 
-    /** A job's run above its reply: "⏰ Motion", and "⏰ Motion, called" when a device on the tailnet called it. */
-    fun jobChip(r: Run): String = "⏰ ${r.jobName}" + if (r.trigger == "call") ", " + tr("called") else ""
+    /** A job's run above its reply: "⏰ Motion", "⏰ Motion, called" when a device on the tailnet called it, and "⏰ Invoices, a file arrived" when a new file started it (ADR 302). */
+    fun jobChip(r: Run): String = "⏰ ${r.jobName}" + when (r.trigger) { "call" -> ", " + tr("called"); "file" -> ", " + tr("a file arrived"); else -> "" }
 
     /**
      * True when the owner's own message started this run: that message isn't new, so the line goes below it.

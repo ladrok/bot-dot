@@ -219,6 +219,7 @@
   "Read notes from": "读了留言：",
   "Message from {name}": "来自 {name} 的消息",
   ", called": "，被调用",
+  ", a file arrived": "，有文件到达",
   "its script found something": "它的脚本有发现",
   "Scheduled run · {time}": "定时运行 · {time}",
   "Ran its main assignment": "执行了主要职责",

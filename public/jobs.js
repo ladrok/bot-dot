@@ -78,7 +78,9 @@ const jobPromptEmpty = (script) => (script ? tr('When it is asked') : tr("Empty:
 function jobCardHTML(j, open = false) {
   const script = j.kind === 'script';
   // A job that runs around its time is no preset: its row says so in its words ("Daily around 08:00"), and picking a preset makes it exact.
-  const preset = !j.around && CRON_PRESETS.some((p) => p.cron === j.cron);
+  const preset = !j.around && !j.folder && CRON_PRESETS.some((p) => p.cron === j.cron);
+  // A job that starts when a file arrives (ADR 302) has no schedule to type: its row says it in words ("When a file arrives in invoices/"), and picking a time makes it a scheduled job.
+  const filed = !!j.folder;
   // Without Advanced (ADR 205): a schedule of its own is one more choice, in its words, and no cron; a script sits
   // behind "Show code"; what kind of job it is stays as it is.
   const adv = advanced();
@@ -88,7 +90,7 @@ function jobCardHTML(j, open = false) {
           <label class="field">${tr('Then ask the AI')}<select name="jobAiWhen">${Object.entries(AI_WHEN_TEXT).map(([k, v]) => `<option value="${k}" ${(j.aiWhen || 'output') === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
         </div>`;
   return `
-    <details class="job-card" data-job="${esc(j.id)}" ${j.around ? 'data-around="1"' : ''} data-line="${esc(jobLineSig(j))}" ${open || jobWaits(j) ? 'open' : ''}>
+    <details class="job-card" data-job="${esc(j.id)}" ${j.around ? 'data-around="1"' : ''} ${filed ? 'data-folder="1"' : ''} data-line="${esc(jobLineSig(j))}" ${open || jobWaits(j) ? 'open' : ''}>
       <summary>
         <span class="job-icon">${script ? '⚙️' : '🧠'}</span>
         <span class="grow"><b class="job-title">${esc(j.name || tr('New job'))}</b> <span class="faint job-when">${esc(j.when)}</span></span>
@@ -103,11 +105,11 @@ function jobCardHTML(j, open = false) {
           <label class="field">${tr('Name')}<input type="text" name="jobName" value="${esc(j.name)}" placeholder="${tr('e.g. Morning news')}" maxlength="60"></label>
           <label class="field">${tr('When')}<select name="jobWhen">
             ${CRON_PRESETS.map((p) => `<option value="${p.cron}" ${preset && p.cron === j.cron ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}
-            ${!adv && !preset && j.cron ? `<option value="${esc(j.cron)}" selected>${esc(j.when || j.cron)}</option>` : ''}
-            ${adv || (!preset && !j.cron) ? `<option value="" ${preset ? '' : 'selected'}>${tr('Another time…')}</option>` : ''}
+            ${(!adv || filed) && !preset && j.cron ? `<option value="${esc(j.cron)}" selected>${esc(j.when || j.cron)}</option>` : ''}
+            ${(adv && !filed) || (!preset && !j.cron) ? `<option value="" ${preset ? '' : 'selected'}>${tr('Another time…')}</option>` : ''}
           </select></label>
         </div>
-        <div class="job-cron ${preset || (!adv && j.cron) ? 'hidden' : ''}">
+        <div class="job-cron ${preset || ((!adv || filed) && j.cron) ? 'hidden' : ''}">
           <label class="field" title="${tr('cron: min hour day month weekday')}">${tr('Schedule')}<input type="text" class="mono" name="jobCron" value="${esc(j.cron)}" placeholder="30 7 * * 1-5"></label>
           <div class="cron-preview"></div>
         </div>
@@ -163,16 +165,16 @@ function wireJobCard(card, bot) {
     const mine = ++asked;
     const r = await api('/cron/preview', { method: 'POST', body: { expr: $in('jobCron').value } }).catch((e) => ({ error: e.message }));
     if (mine !== asked) return;
-    if (r.when && card.dataset.around !== '1') $('.job-when', card).textContent = r.when; // the preview ignores "around": a job still around keeps its own words
+    if (r.when && card.dataset.around !== '1' && card.dataset.folder !== '1') $('.job-when', card).textContent = r.when; // the preview ignores "around": a job still around keeps its own words
     const el = $('.cron-preview', card);
     el.classList.toggle('err', !!r.error);
     el.textContent = r.error ? r.error : r.next.length ? tr('{when}. Next: {times}', { when: r.when, times: r.next.map(fmtTime).join(' · ') }) : r.when;
   };
-  $in('jobCron').oninput = () => { delete card.dataset.around; preview(); }; // a time typed is a time that was named
+  $in('jobCron').oninput = () => { delete card.dataset.around; delete card.dataset.folder; preview(); }; // a time typed is a time that was named
   $in('jobWhen').onchange = () => {
     const cron = $in('jobWhen').value;
     $('.job-cron', card).classList.toggle('hidden', !!cron);
-    if (cron) { $in('jobCron').value = cron; delete card.dataset.around; } // a listed time is a time that was named: exact, even the one it already had
+    if (cron) { $in('jobCron').value = cron; delete card.dataset.around; delete card.dataset.folder; } // a listed time is a time that was named: exact, even the one it already had
     else $in('jobCron').focus();
     preview();
   };

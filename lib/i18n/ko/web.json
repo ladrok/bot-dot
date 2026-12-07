@@ -219,6 +219,7 @@
   "Read notes from": "메모를 읽음:",
   "Message from {name}": "{name}의 메시지",
   ", called": ", 호출됨",
+  ", a file arrived": ", 파일 도착",
   "its script found something": "스크립트가 무언가를 찾음",
   "Scheduled run · {time}": "예약 실행 · {time}",
   "Ran its main assignment": "주 업무를 실행함",

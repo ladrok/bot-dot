@@ -343,6 +343,7 @@
   "Read notes from": "Przeczytał notatki od",
   "Message from {name}": "Wiadomość od: {name}",
   ", called": ", wywołane",
+  ", a file arrived": ", pojawił się plik",
   "its script found something": "jego skrypt coś znalazł",
   "Scheduled run · {time}": "Zaplanowany przebieg · {time}",
   "Ran its main assignment": "Wykonał swoje główne zadanie",

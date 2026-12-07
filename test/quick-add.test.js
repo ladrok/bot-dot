@@ -107,3 +107,38 @@ test('takeOver: a day read is the due, what was picked stays, and nothing read c
   const hand = Floor.takeOver('Call the bank tomorrow', table.bots, { due: '2026-12-20' }, ctx);
   assert.deepEqual([hand.input, hand.due], ['Call the bank tomorrow', '2026-12-20'], 'a day picked by hand: the words were never read, they stay');
 });
+
+// Typing while When is open (the review of #1972): the menu was drawn from the words but its picks were not set, so the first control
+// tapped after typing acted on nothing (a weekday threw on a null rhythm, None did nothing). A When control now acts on a pick that took
+// the words over first (CompanyFloor.whenChange), whenever they were typed.
+test('When is open with an empty field, "Send invoices every Monday" is typed, then the date, a weekday and None are changed', () => {
+  const ctx = { today: table.today, words };
+  let field = '';
+  let pick = { due: '', repeat: null };
+  const act = (change) => { const r = Floor.whenChange(field, table.bots, pick, ctx, change); field = r.input; pick = { due: r.due, repeat: r.repeat }; };
+  field = 'Send invoices every Monday'; // typed with the menu open: nothing took it over
+  assert.equal(pick.repeat, null, 'nothing is picked yet');
+  act((d, r) => ({ due: '2026-12-20', repeat: r })); // the date
+  assert.equal(field, 'Send invoices', 'the words that were read left the text');
+  assert.deepEqual(pick, { due: '2026-12-20', repeat: { every: 'week', days: [1] } }, 'the date is changed and the rhythm the words gave is kept');
+  act((d, r) => ({ due: d, repeat: Todo.flipDay(r, 2) })); // a weekday
+  assert.deepEqual(pick.repeat, { every: 'week', days: [1, 2] });
+  act((d, r) => ({ due: d, repeat: Todo.pickRhythm('', r, d) })); // None
+  assert.deepEqual(pick, { due: '2026-12-20', repeat: null }, 'None is no rhythm');
+  assert.equal(Floor.adding(field, table.bots, pick, ctx).repeat, null);
+});
+
+test('every control of When acts on the taken-over pick, whichever it is: Weekly, a weekday, Every N days', () => {
+  const ctx = { today: table.today, words };
+  const act = (field, pick, change) => Floor.whenChange(field, table.bots, pick, ctx, change);
+  const weekly = act('Send invoices every Monday', { due: '', repeat: null }, (d, r) => ({ due: d, repeat: Todo.pickRhythm('week', r, d) }));
+  assert.deepEqual(weekly.repeat, { every: 'week', days: [1] }, 'Weekly keeps the day the words gave');
+  const daily = act('Water the plants every day', { due: '', repeat: null }, (d, r) => ({ due: d, repeat: Todo.pickRhythm('day', r, d) }));
+  assert.deepEqual([daily.input, daily.repeat], ['Water the plants', { every: 'day' }]);
+  const none = act('Send invoices', { due: '', repeat: null }, (d, r) => ({ due: d, repeat: Todo.pickRhythm('', r, d) }));
+  assert.deepEqual([none.input, none.repeat], ['Send invoices', null], 'nothing read, nothing picked: None stays none');
+  assert.deepEqual(act('Call the bank tomorrow', { due: '', repeat: null }, (d, r) => ({ due: d, repeat: r })).due, '2026-12-07', 'a day read is the due');
+  assert.equal(Todo.flipDay(null, 2), null, 'a weekday flipped on no rhythm is no rhythm, not a crash');
+  assert.equal(Todo.flipDay({ every: 'day' }, 2).every, 'day', 'and on a rhythm with no weekdays changes nothing');
+  assert.equal(Todo.everyN(null, 3), null);
+});

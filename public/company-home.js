@@ -501,8 +501,7 @@
       return `<div class="cf-menu" role="menu"><button type="button" role="menuitem" data-cf-pick="">${you}<span>${tr('You')}</span></button>${projectBots(c).map((b) => `<button type="button" role="menuitem" data-cf-pick="${esc(b.id)}">${head(b)}<span>${esc(b.name)}</span></button>`).join('')}</div>`;
     }
     if (menu !== 'when') return '';
-    const a = adding(typedNow()); // the day and rhythm the words gave are shown, and a pick made here wins over them
-    return whenMenu(a.due, a.repeat);
+    return whenMenu(pick.due, pick.repeat); // only what its controls act on: the picks (a control takes the typed words over first, whenChange)
   }
   function todoPanelHTML(c) {
     const asks = filter === 'all' || filter === 'you';
@@ -702,17 +701,25 @@
     wireEdit(root, c);
     $$('[data-cf-filter]', root).forEach((b) => (b.onclick = () => { filter = b.dataset.cfFilter; Company.redraw(); }));
     $('[data-cf-who]', root)?.addEventListener('click', () => { menu = menu === 'who' ? null : 'who'; Company.redraw(); });
-    $('[data-cf-when]', root)?.addEventListener('click', () => {
-      // Opening When over typed words takes them over: what was read becomes the pick and leaves the text (CompanyFloor.takeOver).
-      if (menu !== 'when') { const field = $('#cf-add input', root); const t = CompanyFloor.takeOver(field?.value || '', state.bots, pick, { today: CompanyTodo.today(), skip: dropped }); if (field) field.value = t.input; pick = { ...pick, due: t.due, repeat: t.repeat }; }
-      menu = menu === 'when' ? null : 'when';
+    // Every When control, opening it too, acts on a pick that took over what the typed words said (CompanyFloor.whenChange): the words that were
+    // read leave the text and become the pick, whenever they were typed, so a menu left open while typing never acts on a rhythm it lacks.
+    const whenAct = (change) => {
+      const field = $('#cf-add input', root);
+      const r = CompanyFloor.whenChange(field?.value || '', state.bots, pick, { today: CompanyTodo.today(), skip: dropped }, change);
+      if (field) field.value = r.input;
+      pick = { ...pick, due: r.due, repeat: r.repeat };
       Company.redraw();
+    };
+    $('[data-cf-when]', root)?.addEventListener('click', () => {
+      if (menu === 'when') { menu = null; Company.redraw(); return; }
+      menu = 'when';
+      whenAct((due, repeat) => ({ due, repeat }));
     });
     $$('[data-cf-pick]', root).forEach((b) => (b.onclick = () => { pick.bot = b.dataset.cfPick || null; menu = null; Company.redraw(); $('#cf-add input')?.focus(); }));
-    $('[data-cf-due]', root)?.addEventListener('change', (e) => { pick.due = e.target.value; Company.redraw(); });
-    $$('[data-cf-rhythm]', root).forEach((b) => (b.onclick = () => { pick.repeat = CompanyTodo.pickRhythm(b.dataset.cfRhythm, pick.repeat, pick.due); Company.redraw(); }));
-    $$('[data-cf-day]', root).forEach((b) => (b.onclick = () => { pick.repeat = CompanyTodo.flipDay(pick.repeat, Number(b.dataset.cfDay)); Company.redraw(); }));
-    $('[data-cf-n]', root)?.addEventListener('change', (e) => { pick.repeat = CompanyTodo.everyN(pick.repeat, e.target.value); Company.redraw(); });
+    $('[data-cf-due]', root)?.addEventListener('change', (e) => { const day = e.target.value; whenAct((_due, repeat) => ({ due: day, repeat })); });
+    $$('[data-cf-rhythm]', root).forEach((b) => (b.onclick = () => whenAct((due, repeat) => ({ due, repeat: CompanyTodo.pickRhythm(b.dataset.cfRhythm, repeat, due) }))));
+    $$('[data-cf-day]', root).forEach((b) => (b.onclick = () => whenAct((due, repeat) => ({ due, repeat: CompanyTodo.flipDay(repeat, Number(b.dataset.cfDay)) }))));
+    $('[data-cf-n]', root)?.addEventListener('change', (e) => { const n = e.target.value; whenAct((due, repeat) => ({ due, repeat: CompanyTodo.everyN(repeat, n) })); });
     $$('[data-cf-lead]', root).forEach((b) => (b.onclick = () => send(`/company/teams/${encodeURIComponent(teamOpen)}`, 'PUT', { lead: b.dataset.cfLead })));
     $('[data-cf-report]', root)?.addEventListener('change', (e) => send(`/company/teams/${encodeURIComponent(teamOpen)}`, 'PUT', { report: e.target.value || null }));
     $$('[data-cf-checkin]', root).forEach((b) => (b.onclick = () => checkin(c.checkin, b.dataset.cfCheckin, b)));

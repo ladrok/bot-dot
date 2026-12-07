@@ -15,7 +15,6 @@ test('web: one reading serves the preview, the Add button, the When menu and the
   const label = home.slice(home.indexOf('function addLabel'), home.indexOf('function menuHTML'));
   assert.match(label, /const a = adding\(typed\);/);
   assert.match(label, /CompanyTodo\.startsBot\(bot\?\.id, a\.due, CompanyTodo\.today\(\), a\.repeat\)/, 'a bot starts on the day the words gave (ADR 190): the button says so');
-  assert.match(home, /const a = adding\(typedNow\(\)\);[^\n]*\n\s*return whenMenu\(a\.due, a\.repeat\);/, 'the When menu shows the day the words gave');
   assert.match(form, /const t = adding\(add\.task\.value\);/);
   assert.match(form, /\.\.\.\(t\.due \? \{ due: t\.due \} : \{\}\), \.\.\.\(t\.repeat \? \{ repeat: t\.repeat \} : \{\}\)/, 'it sends the day and the rhythm that adding gives, the picks winning');
 });
@@ -36,7 +35,12 @@ test('web: dropped words are forgotten once the task is added, and come back if 
   assert.match(form, /pick = was; dropped = kept;/);
 });
 
-test('web: opening When over typed words takes them over, and its Weekly keeps the days it has', () => {
-  assert.match(home, /if \(menu !== 'when'\) \{ const field = \$\('#cf-add input', root\); const t = CompanyFloor\.takeOver\(field\?\.value \|\| '', state\.bots, pick, \{ today: CompanyTodo\.today\(\), skip: dropped \}\); if \(field\) field\.value = t\.input; pick = \{ \.\.\.pick, due: t\.due, repeat: t\.repeat \}; \}/);
-  assert.match(home, /pick\.repeat = CompanyTodo\.pickRhythm\(b\.dataset\.cfRhythm, pick\.repeat, pick\.due\);/);
+test('web: every When control, opening it too, takes the typed words over first (CompanyFloor.whenChange), and the menu draws only the picks', () => {
+  assert.match(home, /return whenMenu\(pick\.due, pick\.repeat\);/, 'the When menu draws only what its controls act on');
+  assert.match(home, /const r = CompanyFloor\.whenChange\(field\?\.value \|\| '', state\.bots, pick, \{ today: CompanyTodo\.today\(\), skip: dropped \}, change\);/);
+  assert.match(home, /whenAct\(\(due, repeat\) => \(\{ due, repeat: CompanyTodo\.pickRhythm\(b\.dataset\.cfRhythm, repeat, due\) \}\)\)/, 'Weekly keeps the days it has');
+  assert.match(home, /whenAct\(\(due, repeat\) => \(\{ due, repeat: CompanyTodo\.flipDay\(repeat, Number\(b\.dataset\.cfDay\)\) \}\)\)/);
+  assert.match(home, /whenAct\(\(_due, repeat\) => \(\{ due: day, repeat \}\)\)/);
+  assert.match(home, /whenAct\(\(due, repeat\) => \(\{ due, repeat: CompanyTodo\.everyN\(repeat, n\) \}\)\)/);
+  assert.doesNotMatch(home, /pick\.repeat = CompanyTodo\.(pickRhythm|flipDay|everyN)\(/, 'no control hands the pick a rhythm that the words were not taken over into');
 });

@@ -169,10 +169,11 @@ function rhythm(k, due, at = new Date()) {
 const pickRhythm = (k, repeat, due, at = new Date()) => (k && repeat?.every === k ? repeat : rhythm(k, due, at));
 // A weekday flipped in a weekly repeat; the last one stays.
 function flipDay(r, d) {
+  if (r?.every !== 'week') return r || null; // no weekdays to flip on no rhythm or another one
   const days = r.days.includes(d) ? r.days.filter((x) => x !== d) : [...r.days, d];
   return days.length ? { ...r, days } : r;
 }
-const everyN = (r, n) => ({ ...r, n: Math.max(2, Math.min(365, Math.round(Number(n)) || 2)) });
+const everyN = (r, n) => (!r ? null : { ...r, n: Math.max(2, Math.min(365, Math.round(Number(n)) || 2)) });
 
 const api = { FILTERS, DONE, today, shown, dueKind, open, addDays, nextMonday, editable, changes, quickPicks, startLine, rhythm, pickRhythm, flipDay, everyN, chip, repeats, firstDay, startsBot, attribution, PROGRESS, note, result };
 if (typeof module === 'object' && module.exports) module.exports = api;

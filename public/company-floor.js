@@ -255,6 +255,14 @@ function takeOver(input, bots, picked = {}, when = {}) {
   if (!a.read) return { input: String(input || ''), due: picked?.due || '', repeat: picked?.repeat || null };
   return { input: String(input).slice(0, a.match[0]).replace(/[\s,;:]+$/, ''), due: a.due, repeat: a.repeat };
 }
+// A When control acts on the pick the typed words were taken over into, whenever they were typed (a menu left open while the owner types
+// must not act on a rhythm it never took over): the words are taken over first, then `change(due, repeat)` gives the new { due, repeat }.
+// { input, due, repeat }: the text left, and the pick.
+function whenChange(input, bots, picked = {}, when = {}, change = (due, repeat) => ({ due, repeat })) {
+  const t = takeOver(input, bots, picked, when);
+  const next = change(t.due, t.repeat);
+  return { input: t.input, due: next.due, repeat: next.repeat };
+}
 const pageWords = () => { try { return typeof I18n !== 'undefined' && I18n.phrases && typeof I18n.phrases === 'object' ? I18n.phrases : {}; } catch (e) { return {}; } };
 
 // ---------- how an objective is shown (#690) ----------
@@ -308,7 +316,7 @@ function decision(input, because = pageBecause()) {
   return m ? { text: m[1].replace(/[,;:]$/, '').trim(), why: m[2] } : { text: typed, why: '' };
 }
 
-const api = { WIDE, room, floor, objectiveOf, task, adding, takeOver, seatOf, decision, displayOf, pace, chart, firstDay, checkinDate, stepsDone };
+const api = { WIDE, room, floor, objectiveOf, task, adding, takeOver, whenChange, seatOf, decision, displayOf, pace, chart, firstDay, checkinDate, stepsDone };
 if (typeof module === 'object' && module.exports) module.exports = api;
 else root.CompanyFloor = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -388,8 +388,12 @@ private fun AddTodo(ui: CompanyUi, desk: ProjectDesk, adding: Boolean, c: Compan
         // Says that adding sends the bot to work, or starts it on a day (ADR 190): "Send to Ada", "Add · starts Ada on Fri".
         GoButton(pv.addWords, enabled = typed.isNotBlank(), busy = adding, modifier = Modifier.widthIn(max = 180.dp), maxLines = 1) { go() }
     }
-    if (whenOpen) ModalBottomSheet(onDismissRequest = { whenOpen = false }) {
-        WhenSheet(due, repeat) { d, rr -> due = d; repeat = rr }
+    if (whenOpen) {
+        // The sheet shows, and acts on, what the typed words say taken over (also words typed while it is open): a change takes them over with it.
+        val t = ProjectTodo.takeOver(typed, bots, due, repeat, dropped)
+        ModalBottomSheet(onDismissRequest = { whenOpen = false }) {
+            WhenSheet(t.due, t.repeat) { d, rr -> typed = t.typed; due = d; repeat = rr }
+        }
     }
 }
 

@@ -127,6 +127,33 @@ class QuickAddTest {
         assertEquals(listOf("Call the bank tomorrow", "2026-12-20"), listOf(hand.typed, hand.due), "a day picked by hand: the words stay")
     }
 
+    // Typing while the When sheet is open (the review of #1972): the sheet shows, and acts on, what the typed words say taken over, so the date,
+    // a weekday and None act on the rhythm the words gave. Android's AddTodo draws WhenSheet(takeOver(typed...)) and a change takes the words over with it.
+    @Test fun typingWhileWhenIsOpenThenChangingTheDateAWeekdayAndNone() {
+        var typed = ""
+        var due: String? = null
+        var repeat: Repeat? = null
+        fun change(f: (String?, Repeat?) -> Pair<String?, Repeat?>) {
+            val t = ProjectTodo.takeOver(typed, bots, due, repeat, "", "2026-12-06") // what the sheet shows
+            val (d, r) = f(t.due, t.repeat)
+            typed = t.typed; due = d; repeat = r
+        }
+        typed = "Send invoices every Monday" // typed with the sheet open: nothing took it over
+        assertNull(repeat)
+        change { _, r -> "2026-12-20" to r } // the date
+        assertEquals("Send invoices", typed, "the words that were read left the text")
+        assertEquals(listOf("2026-12-20", Repeat("week", days = listOf(1))), listOf(due, repeat), "the date changed, the rhythm the words gave is kept")
+        change { d, r -> d to ProjectTodo.flipDay(r!!, 2) } // a weekday
+        assertEquals(Repeat("week", days = listOf(1, 2)), repeat)
+        change { d, r -> d to ProjectTodo.rhythmPick("", r, d) } // None
+        assertNull(repeat, "None is no rhythm")
+        assertNull(ProjectTodo.preview(typed, bots, null, due, repeat, "", "2026-12-06") { it }.repeat)
+        // Weekly typed after the sheet opened keeps the day the words gave.
+        typed = "Send invoices every Friday"; due = null; repeat = null
+        change { d, r -> d to ProjectTodo.rhythmPick("week", r, d) }
+        assertEquals(Repeat("week", days = listOf(5)), repeat)
+    }
+
     private companion object {
         val WHEN_KINDS = arrayOf("today", "tomorrow", "daily", "monthly", "every", "on", "of", "dayWord",
             "sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday",

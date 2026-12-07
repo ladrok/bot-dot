@@ -2080,5 +2080,11 @@
   "Mute": "Wycisz",
   "Hang up": "Rozłącz",
   "Can't use the microphone. Allow it for this page in the browser.": "Nie można użyć mikrofonu. Zezwól na niego tej stronie w przeglądarce.",
-  "Couldn't start the voice conversation.": "Nie udało się rozpocząć rozmowy głosowej."
+  "Couldn't start the voice conversation.": "Nie udało się rozpocząć rozmowy głosowej.",
+  "Mhm.": "Mhm.",
+  "Okay, let me see.": "Dobra, zobaczę.",
+  "One moment.": "Chwileczkę.",
+  "Let me check.": "Sprawdzę to.",
+  "Still on it.": "Nadal się tym zajmuję.",
+  "Still working on it.": "Nadal nad tym pracuję."
 }

@@ -1972,5 +1972,11 @@
   "Mute": "ミュート",
   "Hang up": "通話を終了",
   "Can't use the microphone. Allow it for this page in the browser.": "マイクを使えません。ブラウザでこのページに許可してください。",
-  "Couldn't start the voice conversation.": "音声会話を開始できませんでした。"
+  "Couldn't start the voice conversation.": "音声会話を開始できませんでした。",
+  "Mhm.": "はい。",
+  "Okay, let me see.": "そうですね、見てみます。",
+  "One moment.": "少々お待ちください。",
+  "Let me check.": "確認しますね。",
+  "Still on it.": "まだ作業中です。",
+  "Still working on it.": "まだ取り組んでいます。"
 }

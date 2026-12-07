@@ -43,6 +43,6 @@ async function loadVoiceCard(info = null) {
     const { voices, voice } = await api('/voice/voices');
     pick.innerHTML = `<option value="">${tr('Default voice')}</option>${voices.map((v) => `<option value="${esc(v.id)}"${voice?.id === v.id ? ' selected' : ''}>${esc(v.name)}</option>`).join('')}`;
     pick.disabled = false;
-    pick.onchange = async () => { try { await api('/voice/voices', { method: 'PUT', body: { voice: pick.value } }); } catch (err) { toast(err.message, true); } };
+    pick.onchange = async () => { try { await api('/voice/voices', { method: 'PUT', body: { voice: pick.value } }); await Voice.load(); } catch (err) { toast(err.message, true); } };
   } catch (err) { pick.innerHTML = `<option>${esc(err.message)}</option>`; }
 }

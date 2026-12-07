@@ -2090,5 +2090,11 @@
   "Mute": "Silenciar",
   "Hang up": "Colgar",
   "Can't use the microphone. Allow it for this page in the browser.": "No se puede usar el micrófono. Permítelo para esta página en el navegador.",
-  "Couldn't start the voice conversation.": "No se pudo iniciar la conversación por voz."
+  "Couldn't start the voice conversation.": "No se pudo iniciar la conversación por voz.",
+  "Mhm.": "Mhm.",
+  "Okay, let me see.": "Vale, déjame ver.",
+  "One moment.": "Un momento.",
+  "Let me check.": "Déjame comprobarlo.",
+  "Still on it.": "Sigo con ello.",
+  "Still working on it.": "Sigo trabajando en ello."
 }

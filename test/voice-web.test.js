@@ -3,8 +3,10 @@
 // opens with the options the docs name, a committed transcript is sent as a spoken message, the reply draft is spoken a
 // sentence at a time (the first short), the voice heard again is no interruption, speaking over it is, and hanging up
 // lets everything go. What the owner talks over is not paid for: a piece is fetched (and played) one ahead of the one playing,
-// and an interruption or a hang-up aborts every fetch that is going.
-const { test } = require('node:test');
+// and an interruption or a hang-up aborts every fetch that is going. The fillers (#2095, ADR 328) are made once for the
+// conversation and kept: one plays at 600 ms when no sentence of the reply is ready, "still on it" at 8 s and not again
+// before 15 s, and the turn's timings go to the console; those tests run on fake timers.
+const { test, mock } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
@@ -17,31 +19,37 @@ const tick = () => new Promise((r) => setTimeout(r, 5));
 const el = (parts = {}) => ({ parts, dataset: {}, classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, getAttribute: () => '', set innerHTML(_) {}, textContent: '', isConnected: true, offsetParent: {}, remove() { this.isConnected = false; } });
 
 // slow: what is asked of /api/voice/speak waits (log.fetches, each with its signal and a resolve()) until it is aborted or resolved.
-function page({ features = ['voice-conversation'], key = '…wxyz', language = 'pl', slow = false } = {}) {
-  const log = { sockets: [], sent: [], spoken: [], fetches: [], toasts: [], stopped: 0, plays: [], paused: 0 };
+// The fillers are asked of the same route but never counted as the reply's pieces: log.fillerFetches has them, answered at once,
+// and their audio is 'blob:filler:<text>'.
+function page({ features = ['voice-conversation'], key = '…wxyz', language = 'pl', slow = false, voice = null } = {}) {
+  const log = { sockets: [], sent: [], spoken: [], fetches: [], fillerFetches: [], toasts: [], stopped: 0, plays: [], playAt: [], paused: 0, revoked: [], console: [] };
+  const own = { voice };
+  const FILLERS = new Set();
   class WebSocket {
     static OPEN = 1;
     constructor(url) { this.url = url; this.readyState = 1; this.frames = []; log.sockets.push(this); }
     send(f) { this.frames.push(JSON.parse(f)); }
     close() { this.closed = true; }
   }
-  class Audio { constructor() { this.paused = true; log.audio = this; } play() { log.plays.push(this.src); return Promise.resolve(); } pause() { log.paused++; } }
+  class Audio { constructor() { this.paused = true; log.audio = this; } play() { log.plays.push(this.src); log.playAt.push(Date.now()); return Promise.resolve(); } pause() { log.paused++; } }
   const form = el({ '.send-btn': null, '.composer-box': null, '.voice-btn': null });
   form.parts['.send-btn'] = { insertAdjacentHTML() { form.parts['.voice-btn'] = el(); } };
   form.parts['.composer-box'] = { before() {} };
   const stream = { getAudioTracks: () => [{ enabled: true }], getTracks: () => [{ stop() { log.stopped++; } }] };
   const ctx = vm.createContext({
     state: { features, runs: [] }, tr: (s) => s, toast: (m) => log.toasts.push(m), I18n: { language }, refresh: async () => {}, queuedIn: () => [],
-    api: async (p) => (p === '/voice' ? { key, voice: null } : p === '/voice/token' ? { token: 'sutkn_x' } : {}),
+    api: async (p) => (p === '/voice' ? { key, voice: own.voice } : p === '/voice/token' ? { token: 'sutkn_x' } : {}),
     $: (sel, root) => root?.parts?.[sel] ?? null,
     document: { createElement: () => el({ '.voice-mode': el(), '.voice-caption': el(), '.voice-mute': el(), '.voice-end': el() }) },
     navigator: { mediaDevices: { getUserMedia: async (c) => { log.constraints = c; return stream; } } },
     AudioContext: class { constructor() { this.audioWorklet = { addModule: async (u) => { log.module = u; } }; } createMediaStreamSource() { return { connect() {} }; } async resume() {} async close() {} },
     AudioWorkletNode: class { constructor() { this.port = {}; log.node = this; } },
-    WebSocket, Audio, AbortController, URLSearchParams, btoa, console, setTimeout, setInterval, clearInterval, Uint8Array, String,
-    URL: { createObjectURL: () => 'blob:x', revokeObjectURL() {} },
+    WebSocket, Audio, AbortController, URLSearchParams, btoa, setTimeout, clearTimeout, setInterval, clearInterval, Uint8Array, String, Date,
+    console: { log: (...a) => log.console.push(a.join(' ')), error: console.error },
+    URL: { createObjectURL: (b) => (b?.filler ? `blob:filler:${b.filler}` : 'blob:x'), revokeObjectURL: (u) => log.revoked.push(u) },
     fetch: (url, opts) => {
       const text = JSON.parse(opts.body).text;
+      if (FILLERS.has(text)) { log.fillerFetches.push({ text, signal: opts.signal }); return Promise.resolve({ ok: true, blob: async () => ({ filler: text }) }); }
       log.spoken.push(text);
       const answer = { ok: true, blob: async () => ({}) };
       const entry = { text, signal: opts.signal };
@@ -55,7 +63,9 @@ function page({ features = ['voice-conversation'], key = '…wxyz', language = '
     sendVoiceMessage: async (botId, text) => { log.sent.push([botId, text]); return { id: 'r1' }; },
   });
   vm.runInContext(`${read('speech-text.js')}\n${read('voice.js')}\nthis.Voice = Voice;`, ctx);
-  return { ctx, log, form, Voice: ctx.Voice, ws: () => log.sockets.at(-1), say: (o) => log.sockets.at(-1).onmessage({ data: JSON.stringify(o) }) };
+  const texts = ctx.Voice.fillerTexts();
+  [...texts.ack, ...texts.still].forEach((t) => FILLERS.add(t));
+  return { ctx, log, form, own, texts, Voice: ctx.Voice, ws: () => log.sockets.at(-1), say: (o) => log.sockets.at(-1).onmessage({ data: JSON.stringify(o) }) };
 }
 const bot = { id: 'b1' };
 // The piece playing ends, as the audio element says, for as long as there is one: a few turns of the page's promises each.
@@ -86,7 +96,7 @@ test('web: starting opens the microphone with echo cancelling and the socket wit
   assert.equal(p.log.module, '/voice-worklet.js');
   const url = new URL(p.ws().url);
   assert.equal(`${url.origin}${url.pathname}`, 'wss://api.elevenlabs.io/v1/speech-to-text/realtime');
-  assert.deepEqual(Object.fromEntries(url.searchParams), { model_id: 'scribe_v3_live', audio_format: 'pcm_16000', commit_strategy: 'turn_prediction', vad_silence_threshold_secs: '1.2', language_code: 'pl', secondary_languages: 'en', token: 'sutkn_x' });
+  assert.deepEqual(Object.fromEntries(url.searchParams), { model_id: 'scribe_v3_live', audio_format: 'pcm_16000', commit_strategy: 'turn_prediction', vad_silence_threshold_secs: '0.8', language_code: 'pl', secondary_languages: 'en', token: 'sutkn_x' });
   // The microphone's pieces go to the socket as audio chunks.
   p.log.node.port.onmessage({ data: new Int16Array(1600).buffer });
   assert.deepEqual(p.ws().frames.map((f) => [f.message_type, f.commit, f.sample_rate, typeof f.audio_base_64]), [['input_audio_chunk', false, 16000, 'string']]);
@@ -228,4 +238,301 @@ test('web: no run of a job, or one that was going before, is spoken; a refusal f
   p.say({ message_type: 'auth_error', error: 'invalid' });
   assert.equal(p.ws().closed, true);
   assert.equal(p.log.toasts.length, 1);
+});
+
+// ---------- fillers and the turn's timings (#2095, ADR 328): on fake timers, the page's clock moves only when advanced ----------
+
+const run = { id: 'r1', botId: 'b1', status: 'running', trigger: 'manual' };
+const flush = async () => { for (let i = 0; i < 8; i++) await new Promise((r) => setImmediate(r)); };
+// The page's timers and clock move by `ms`, in steps (the page's own interval ticks every 300 ms), with its promises settled in between.
+const advance = async (ms, step = 100) => { for (let t = 0; t < ms; t += step) { mock.timers.tick(Math.min(step, ms - t)); await flush(); } };
+const fake = (t) => { mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'] }); t.after(() => mock.timers.reset()); };
+const openFake = async (p) => { p.Voice.attach(p.form, bot); await flush(); p.form.parts['.voice-btn'].onclick(); await flush(); };
+// The bot's run appears after the owner's words (unless the test already has runs on the page: ones that were going before them).
+const commit = async (p, text) => { p.say({ message_type: 'committed_transcript', text }); await flush(); if (!p.ctx.state.runs.length) p.ctx.state.runs = [run]; };
+const fillerPlays = (p) => p.log.plays.filter((src) => src.startsWith('blob:filler:')).map((src) => src.slice('blob:filler:'.length));
+
+test('web: the fillers are made once for the conversation (and again for another voice), not for each turn', async (t) => {
+  fake(t);
+  const p = page();
+  await openFake(p);
+  const made = p.log.fillerFetches.map((f) => f.text);
+  assert.deepEqual([...made].sort(), [...p.texts.ack, ...p.texts.still].sort(), 'a handful: four acknowledgements and two "still on it"');
+  assert.equal(p.texts.ack.length, 4);
+  assert.equal(p.texts.still.length, 2);
+  for (let i = 0; i < 3; i++) { await commit(p, `turn ${i}`); await advance(700); p.log.audio.onended(); await flush(); await advance(100); }
+  assert.equal(p.log.fillerFetches.length, 6, 'three turns, nothing more is made');
+  assert.equal(fillerPlays(p).length, 3, 'and each turn had one');
+  const first = p.log.fillerFetches.slice();
+  p.own.voice = { id: 'v2', name: 'Other' };
+  await p.Voice.load();
+  await flush();
+  assert.equal(p.log.fillerFetches.length, 12, 'another voice: made again');
+  assert.ok(first.every((f) => f.signal.aborted), 'what was still being made in the old voice is let go');
+  assert.equal(p.log.revoked.filter((u) => u.startsWith('blob:filler:')).length, 6, 'and its audio is let go');
+  await commit(p, 'one more');
+  await advance(700);
+  assert.equal(p.log.fillerFetches.length, 12);
+  p.Voice.hangUp();
+  assert.equal(p.log.revoked.filter((u) => u.startsWith('blob:filler:')).length, 12, 'hanging up lets the audio go');
+});
+
+test('web: a filler plays at 600 ms when no sentence of the reply is ready, and is not a message', async (t) => {
+  fake(t);
+  const p = page();
+  await openFake(p);
+  await commit(p, 'what is on today');
+  await advance(500);
+  assert.deepEqual(fillerPlays(p), [], 'not yet');
+  await advance(100);
+  const [said, ...more] = fillerPlays(p);
+  assert.ok(p.texts.ack.includes(said), `an acknowledgement: ${said}`);
+  assert.deepEqual(more, []);
+  assert.deepEqual(p.log.sent, [['b1', 'what is on today']], 'it is not sent to the bot');
+  assert.deepEqual(p.log.spoken, [], 'and it asked ElevenLabs for nothing: it was made before');
+  await advance(3000);
+  assert.equal(fillerPlays(p).length, 1, 'one filler, not a run of them');
+});
+
+test('web: no filler when the first sentence of the reply is ready sooner, and the reply plays on after one that is playing', async (t) => {
+  fake(t);
+  // Ready and playing at 300 ms.
+  let p = page();
+  await openFake(p);
+  await commit(p, 'what is on today');
+  await advance(300);
+  p.Voice.draft(run, 'Your next meeting is at nine with Anna. Then lunch. And more');
+  await flush();
+  assert.equal(p.log.plays.filter((src) => src === 'blob:x').length, 1, 'the sentence plays');
+  await advance(1000);
+  assert.deepEqual(fillerPlays(p), [], 'no filler once there is a sentence');
+  p.Voice.hangUp();
+  // Ready at 300 ms but its audio still being made: the filler would only delay it.
+  p = page({ slow: true });
+  await openFake(p);
+  await commit(p, 'what is on today');
+  await advance(300);
+  p.Voice.draft(run, 'Your next meeting is at nine with Anna. Then lunch. And more');
+  await flush();
+  assert.equal(p.log.fetches.length, 2, 'being fetched');
+  await advance(1000);
+  assert.deepEqual(fillerPlays(p), []);
+  p.Voice.hangUp();
+  // A filler that is playing when the sentence comes finishes, and the reply follows it straight after.
+  p = page();
+  await openFake(p);
+  await commit(p, 'what is on today');
+  await advance(600);
+  assert.equal(fillerPlays(p).length, 1);
+  p.Voice.draft(run, 'Your next meeting is at nine with Anna. Then lunch. And more');
+  await flush();
+  assert.equal(p.log.plays.filter((src) => src === 'blob:x').length, 0, 'the filler is not cut off');
+  assert.equal(p.log.fetches.length, 1, 'while it plays, the first sentence is being fetched already: the reply follows without a wait');
+  p.log.audio.onended();
+  await flush();
+  assert.equal(p.log.plays.filter((src) => src === 'blob:x').length, 1, 'and the reply follows');
+  p.Voice.hangUp();
+});
+
+test('web: the filler is never the same twice in a row', async (t) => {
+  fake(t);
+  const p = page();
+  await openFake(p);
+  for (let i = 0; i < 12; i++) { await commit(p, `turn ${i}`); await advance(600); p.log.audio.onended(); await flush(); await advance(100); }
+  const said = fillerPlays(p);
+  assert.equal(said.length, 12);
+  said.forEach((text, i) => { if (i) assert.notEqual(text, said[i - 1], `turn ${i}`); });
+  assert.ok(new Set(said).size > 1, 'and it is picked from several');
+});
+
+test('web: "still on it" after 8 s of silence while the run goes on, and not again before 15 s', async (t) => {
+  fake(t);
+  const p = page();
+  await openFake(p);
+  await commit(p, 'check my mail');
+  await advance(600);
+  p.log.audio.onended(); // the acknowledgement ends at 600 ms
+  await flush();
+  const stills = () => fillerPlays(p).filter((x) => p.texts.still.includes(x));
+  await advance(7800); // 8.4 s since the words went, 7.8 s of silence
+  assert.deepEqual(stills(), []);
+  await advance(900);
+  assert.equal(stills().length, 1);
+  const first = p.log.playAt.at(-1);
+  assert.ok(first >= 8600 && first <= 9000, `at about 8 s of silence: ${first}`);
+  p.log.audio.onended();
+  await flush();
+  await advance(first + 14900 - Date.now());
+  assert.equal(stills().length, 1, 'not before 15 s');
+  await advance(700);
+  assert.equal(stills().length, 2);
+  const second = p.log.playAt.at(-1);
+  assert.ok(second - first >= 15000 && second - first <= 15600, `every 15 s at most: ${second - first}`);
+  assert.notEqual(stills()[0], stills()[1], 'not the same line twice in a row');
+});
+
+test('web: no "still on it" when the run is over, while the owner is speaking, or while the voice speaks', async (t) => {
+  fake(t);
+  const p = page();
+  await openFake(p);
+  await commit(p, 'check my mail');
+  await advance(600);
+  p.log.audio.onended();
+  await flush();
+  const stills = () => fillerPlays(p).filter((x) => p.texts.still.includes(x));
+  await advance(7000);
+  p.say({ message_type: 'partial_transcript', text: 'and also' }); // the owner goes on speaking
+  await advance(5000);
+  assert.deepEqual(stills(), [], 'a partial transcript is coming in');
+  p.say({ message_type: 'partial_transcript', text: '' });
+  p.ctx.state.runs = [{ ...run, status: 'success' }]; // the run is over
+  await advance(2000);
+  assert.deepEqual(stills(), [], 'nothing is going on');
+  p.ctx.state.runs = [run];
+  await advance(300);
+  assert.equal(stills().length, 1, 'the run goes on and the owner is quiet');
+  // The voice speaking is not silence.
+  p.log.audio.onended();
+  await flush();
+  p.Voice.draft(run, 'Slow reply here. More coming. And');
+  await flush();
+  await advance(20000);
+  assert.equal(stills().length, 1, 'while the voice is speaking (its audio has not ended), nothing is said over it');
+});
+
+test('web: speaking over a filler stops it, and its audio is kept for the next turn', async (t) => {
+  fake(t);
+  const p = page();
+  await openFake(p);
+  await commit(p, 'what is on today');
+  await advance(600);
+  assert.equal(fillerPlays(p).length, 1);
+  p.say({ message_type: 'partial_transcript', text: 'wait stop' });
+  assert.equal(p.log.paused, 1, 'the filler stops as the reply would');
+  assert.deepEqual(p.log.revoked.filter((u) => u.startsWith('blob:filler:')), [], 'its audio is not let go: it is made once');
+  p.log.audio.onended?.();
+  await commit(p, 'wait stop');
+  await advance(600);
+  assert.equal(fillerPlays(p).length, 2, 'the next turn plays one too');
+  assert.equal(p.log.fillerFetches.length, 6);
+});
+
+test("web: a filler's words are the voice's own: they are not taken as the owner speaking, nor sent as a message", async (t) => {
+  fake(t);
+  const p = page();
+  await openFake(p);
+  await commit(p, 'what is on today');
+  await advance(600);
+  const [said] = fillerPlays(p);
+  p.say({ message_type: 'partial_transcript', text: said });
+  assert.equal(p.log.paused, 0, 'no interruption');
+  p.say({ message_type: 'committed_transcript', text: said });
+  await flush();
+  assert.equal(p.log.sent.length, 1, 'and no message: only the first words were sent');
+  // Just after it ended the microphone may still hear it.
+  p.log.audio.onended();
+  await flush();
+  p.say({ message_type: 'committed_transcript', text: said });
+  await flush();
+  assert.equal(p.log.sent.length, 1);
+  // The owner's own words are still theirs.
+  p.say({ message_type: 'committed_transcript', text: 'something else entirely' });
+  await flush();
+  assert.equal(p.log.sent.length, 2);
+});
+
+test('web: each turn logs where its time went, from the committed transcript', async (t) => {
+  fake(t);
+  const p = page();
+  await openFake(p);
+  await commit(p, 'what is on today'); // at 0
+  await advance(100);
+  p.Voice.started(run);
+  await advance(100);
+  p.Voice.draft(run, 'Your next');
+  await advance(200);
+  p.Voice.draft(run, 'Your next meeting is at nine with Anna. Then lunch');
+  await flush();
+  assert.deepEqual(p.log.console, ['[voice] turn: sent +0ms, run +100ms, first text +200ms, first sentence +400ms, audio fetched +400ms, playing +400ms']);
+  p.Voice.draft(run, 'Your next meeting is at nine with Anna. Then lunch. And more');
+  await flush();
+  assert.equal(p.log.console.length, 1, 'once a turn');
+  // A turn whose run ends with nothing to say logs what it had.
+  await advance(10000);
+  p.log.audio.onended();
+  await commit(p, 'and now');
+  p.ctx.state.runs = [{ id: 'r2', botId: 'b1', status: 'success', trigger: 'manual', result: '[[choices: Yes | No]]' }];
+  p.Voice.started({ id: 'r2', botId: 'b1', trigger: 'manual' });
+  await advance(250);
+  await p.Voice.ended({ id: 'r2', botId: 'b1', trigger: 'manual' });
+  assert.equal(p.log.console.at(-1), '[voice] turn: sent +0ms, run +0ms, first text none, first sentence none, audio fetched none, playing none');
+  p.Voice.hangUp();
+});
+
+// The owner speaks while the bot is still on run A: A's planner is dropped, their message waits its turn and runs as B.
+const runA = run;
+const runB = { id: 'B', botId: 'b1', status: 'running', trigger: 'manual' };
+
+test("web: a run that was going when the owner spoke is not the turn's run: the line is B's, and logged when B's audio plays", async (t) => {
+  fake(t);
+  const p = page();
+  await openFake(p);
+  await commit(p, 'first question'); // at 0; A starts after it, so it is that turn's
+  await advance(700);
+  p.log.audio.onended(); // its filler is said
+  await flush();
+  await advance(300);
+  p.Voice.started(runA);
+  p.Voice.draft(runA, 'The first answer begins here. It goes on and on. And more');
+  await flush();
+  const first = '[voice] turn: sent +0ms, run +1000ms, first text +1000ms, first sentence +1000ms, audio fetched +1000ms, playing +1000ms';
+  assert.deepEqual(p.log.console, [first]);
+  // They talk over A: its planner is dropped, and the message waits its turn.
+  await commit(p, 'wait, something else'); // the turn: A was going when it came
+  assert.equal(p.log.sent.length, 2);
+  const fillers = fillerPlays(p).length;
+  p.Voice.draft(runA, 'The first answer begins here. It goes on and on. And more. Still more of A. And yet more');
+  await advance(100);
+  p.Voice.started(runA);
+  await flush();
+  await advance(700);
+  assert.equal(fillerPlays(p).length, fillers + 1, "A's words do not count as the reply being ready: the filler is said");
+  await p.Voice.ended(runA);
+  assert.deepEqual(p.log.console, [first], 'A ending logs no line: this turn has no run yet');
+  // B starts, and its first sentence is the turn's.
+  await advance(500); // 1300 after the words
+  p.ctx.state.runs = [runA, runB];
+  p.Voice.started(runB);
+  await advance(200);
+  p.Voice.draft(runB, 'Second answer is here, for you. It is short');
+  await flush();
+  assert.deepEqual(p.log.console, [first], 'the filler is still playing: the line waits for the audio of B');
+  p.log.audio.onended(); // the filler ends
+  await flush();
+  assert.equal(p.log.console.length, 2);
+  assert.equal(p.log.console[1], '[voice] turn: sent +0ms, run +1300ms, first text +1500ms, first sentence +1500ms, audio fetched +1500ms, playing +1500ms');
+  p.Voice.hangUp();
+  assert.equal(p.log.console.length, 2, 'once');
+});
+
+test('web: a redraw that follows the old run again does not claim the turn', async (t) => {
+  fake(t);
+  const p = page();
+  await openFake(p);
+  p.ctx.state.runs = [runA]; // going before the words
+  await commit(p, 'something');
+  await advance(100);
+  p.Voice.started(runA); // the chat was drawn again: the bot's older run is followed once more
+  p.Voice.draft(runA, 'Old news for you. And more');
+  await flush();
+  p.log.audio.onended(); // A's sentence is said
+  await flush();
+  p.ctx.state.runs = [runA, runB];
+  await advance(100);
+  p.Voice.started(runB);
+  await advance(100);
+  p.Voice.draft(runB, 'New news for you. And more');
+  await flush();
+  p.Voice.hangUp();
+  assert.deepEqual(p.log.console, ['[voice] turn: sent +0ms, run +200ms, first text +300ms, first sentence +300ms, audio fetched +300ms, playing +300ms']);
 });

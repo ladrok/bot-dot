@@ -2031,5 +2031,11 @@
   "Mute": "Stummschalten",
   "Hang up": "Auflegen",
   "Can't use the microphone. Allow it for this page in the browser.": "Das Mikrofon lässt sich nicht verwenden. Erlaube es für diese Seite im Browser.",
-  "Couldn't start the voice conversation.": "Das Sprachgespräch konnte nicht gestartet werden."
+  "Couldn't start the voice conversation.": "Das Sprachgespräch konnte nicht gestartet werden.",
+  "Mhm.": "Mhm.",
+  "Okay, let me see.": "Okay, ich schaue mal.",
+  "One moment.": "Einen Moment.",
+  "Let me check.": "Ich sehe nach.",
+  "Still on it.": "Ich bin noch dran.",
+  "Still working on it.": "Ich arbeite noch daran."
 }

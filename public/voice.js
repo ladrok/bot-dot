@@ -2,11 +2,22 @@
 // a single-use token botdot mints (the key never reaches this page); what ElevenLabs hears as a finished turn is sent as
 // the owner's message, marked `voice: true`; the bot's reply is spoken a sentence at a time as its draft grows (ADR 042),
 // through botdot's /api/voice/speak. Speaking over the voice stops it; the bot's run goes on. Loaded after bot-chat.js,
-// which calls Voice.attach (the button), Voice.draft and Voice.ended (a followed run). Uses speech-text.js.
+// which calls Voice.attach (the button), Voice.started, Voice.draft and Voice.ended (a followed run). Uses speech-text.js.
+// While the bot gets going the voice says a short filler, made once for the conversation and kept as audio in the page
+// (ADR 328, "Fillers"); each turn logs where its time went.
 const Voice = (() => {
   const STT = 'wss://api.elevenlabs.io/v1/speech-to-text/realtime';
   const SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='; // plays nothing: lets the page speak later
   const ECHO_MS = 1500; // a transcript this soon after the voice stopped may be the voice, heard through the microphone
+  const FILLER_AFTER_MS = 600; // the owner's words are sent and no sentence of the reply is ready by now: an acknowledgement
+  const STILL_AFTER_MS = 8000; // nothing said for this long while the bot's run goes on: "still on it"
+  const STILL_EVERY_MS = 15000; // and not more often than this
+  // The silence that ends the owner's turn when the turn model has not (ADR 328, "Turn end"). ElevenLabs' docs: with
+  // commit_strategy=turn_prediction the server commits when the model's turn_probability reaches 0.9 or when this silence
+  // is reached, so it is only the fallback for a speaker the model is unsure of; it accepts 0.192 to 3.0 seconds (the
+  // JavaScript SDK 0.3 to 3.0), and "a short one can cut speakers off when they pause". 0.8 s is a pause a person makes
+  // between two clauses less often than the 0.3 to 0.5 s of a breath, and 0.4 s sooner than the 1.2 s it was.
+  const TURN_SILENCE_SECS = '0.8';
   let info = null; // { key, voice } of GET /api/voice, once read
   let call = null; // the conversation that is open: { botId, bar, ... }
 
@@ -14,6 +25,7 @@ const Voice = (() => {
   async function load() {
     if (!state.features.includes('voice-conversation')) { info = null; return null; }
     try { info = await api('/voice'); } catch { info = null; }
+    if (call && info?.key) ensureFillers(call); // another voice: the fillers are made again in it
     return info;
   }
 
@@ -34,6 +46,10 @@ const Voice = (() => {
 
   // ---------- speaking ----------
 
+  // The audio of a text, through botdot (the key stays there); a failed request rejects.
+  const speech = (text, signal) => fetch('/api/voice/speak', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Bot-Dot': '1' }, body: JSON.stringify({ text }), signal })
+    .then((res) => { if (!res.ok) throw new Error(String(res.status)); return res.blob(); });
+
   const player = (() => {
     const audio = new Audio();
     let queue = []; // { text, controller, url: Promise<blob url | null> | null (not fetched yet) }
@@ -42,12 +58,12 @@ const Voice = (() => {
     let said = []; // the last pieces, for telling the voice from the owner: { text, at }
     const listeners = new Set();
     const changed = () => listeners.forEach((fn) => fn());
-    const forget = (item) => item.url?.then((u) => u && URL.revokeObjectURL(u));
+    let lastEnd = Date.now(); // when the voice last stopped
+    const forget = (item) => { if (!item.keep) item.url?.then((u) => u && URL.revokeObjectURL(u)); }; // a filler's audio is kept for the next time
     // What is fetched is billed by ElevenLabs, so what the owner talks over is aborted (the server ends its request too).
     const abort = (item) => { try { item.controller.abort(); } catch { /* done */ } };
-    const fetchAudio = (item, g) => fetch('/api/voice/speak', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Bot-Dot': '1' }, body: JSON.stringify({ text: item.text }), signal: item.controller.signal })
-      .then((res) => { if (!res.ok) throw new Error(String(res.status)); return res.blob(); })
-      .then((blob) => (g === generation ? URL.createObjectURL(blob) : null))
+    const fetchAudio = (item, g) => speech(item.text, item.controller.signal)
+      .then((blob) => { if (g !== generation) return null; item.marks?.fetched?.(); return URL.createObjectURL(blob); })
       .catch(() => { if (g === generation && !item.controller.signal.aborted && call && !call.spokeFailed) { call.spokeFailed = true; toast(tr("Couldn't speak the reply. Check the ElevenLabs key in Settings."), true); } return null; });
     // The piece playing and the one after it are fetched, no more: the rest waits, so speech talked over is not paid for.
     function fetchAhead() {
@@ -63,24 +79,30 @@ const Voice = (() => {
       if (g !== generation) return;
       if (!url) { playing = null; next(); return; }
       audio.src = url;
-      const done = () => { audio.onended = audio.onerror = null; URL.revokeObjectURL(url); if (g !== generation) return; said.push({ text: item.text, at: Date.now() }); said = said.slice(-2); playing = null; next(); };
+      const done = () => { audio.onended = audio.onerror = null; if (!item.keep) URL.revokeObjectURL(url); if (g !== generation) return; lastEnd = Date.now(); said.push({ text: item.text, at: lastEnd }); said = said.slice(-2); playing = null; next(); };
       audio.onended = audio.onerror = done;
-      audio.play().catch(done);
+      audio.play().then(() => item.marks?.playing?.(), done);
     }
     return {
       // Played in order; the next piece is fetched while one plays (and no further ahead).
-      say(text) { queue.push({ text, controller: new AbortController(), url: null }); next(); },
+      say(text, marks) { queue.push({ text, controller: new AbortController(), url: null, marks }); next(); },
+      // A filler: its audio was made before and is kept, so it plays at once. It goes through the same queue, so stop()
+      // and saying() cover it as they cover the reply, and what the reply says next follows it straight after.
+      filler(text, url) { queue.push({ text, controller: new AbortController(), url: Promise.resolve(url), keep: true }); next(); },
       // The owner spoke over it (or hung up): what is playing stops, what waits is dropped, and what is being fetched is aborted.
       stop() {
         generation++;
         audio.onended = audio.onerror = null;
         audio.pause();
+        lastEnd = Date.now();
         for (const item of [playing, ...queue]) if (item) { abort(item); forget(item); }
         queue = [];
         playing = null;
         changed();
       },
       busy: () => !!playing || queue.length > 0,
+      // How long the voice has been silent (0 while it speaks).
+      silentFor: () => (playing || queue.length ? 0 : Date.now() - lastEnd),
       // What is being said, with the piece before it and (for a moment after it ended) the last: the words the microphone may hear again.
       saying: () => [...said.filter((s) => Date.now() - s.at < ECHO_MS).map((s) => s.text), playing?.text || ''].join(' '),
       unlock() { audio.src = SILENCE; audio.play().catch(() => {}); },
@@ -88,6 +110,91 @@ const Voice = (() => {
       unlisten: (fn) => listeners.delete(fn),
     };
   })();
+
+  // ---------- fillers and the turn's timings ----------
+
+  // The few lines the voice says while the bot gets going, in the interface's language (made once for the conversation).
+  const fillerTexts = () => ({
+    ack: [tr('Mhm.'), tr('Okay, let me see.'), tr('One moment.'), tr('Let me check.')],
+    still: [tr('Still on it.'), tr('Still working on it.')],
+  });
+  const fillerKey = () => `${info?.voice?.id || ''}|${I18n.language || 'en'}`;
+
+  // Made through the same /api/voice/speak as the reply, once for the conversation and again only when the voice (or the
+  // language) is not the one they were made in. A filler that could not be made is left out: it is never an error.
+  function ensureFillers(c) {
+    const key = fillerKey();
+    if (c.fillersKey === key) return;
+    c.fillersKey = key;
+    c.fillerAbort?.abort();
+    for (const f of [...(c.fillers?.ack || []), ...(c.fillers?.still || [])]) URL.revokeObjectURL(f.url);
+    const made = (c.fillers = { ack: [], still: [] });
+    const abort = (c.fillerAbort = new AbortController());
+    for (const [kind, texts] of Object.entries(fillerTexts())) {
+      for (const text of texts) {
+        speech(text, abort.signal).then((blob) => { if (call === c && c.fillers === made) made[kind].push({ text, url: URL.createObjectURL(blob) }); }).catch(() => {});
+      }
+    }
+  }
+  // One of the kind, at random and never the one before it; null when none is made yet.
+  function pickFiller(c, kind) {
+    const all = c.fillers?.[kind] || [];
+    const others = all.filter((f) => f.text !== c.lastFiller?.[kind]);
+    const list = others.length ? others : all;
+    if (!list.length) return null;
+    const f = list[Math.floor(Math.random() * list.length)];
+    (c.lastFiller ||= {})[kind] = f.text;
+    return f;
+  }
+  // The owner's words went, and by now no sentence of the reply is ready or on its way: say "Mhm." The reply wins: a
+  // sentence that is ready first means no filler; the owner starting to speak again means none either.
+  function acknowledge(c, turn) {
+    if (call !== c || c.turn !== turn || turn.marks.sentence != null || player.busy() || c.caption) return;
+    const f = pickFiller(c, 'ack');
+    if (f) player.filler(f.text, f.url);
+  }
+  // Called often: while the bot's run goes on and nothing was said for a while, "still on it", not more often than
+  // every STILL_EVERY_MS and never while the owner is speaking (a partial transcript is coming in).
+  function stillOnIt(c) {
+    const turn = c.turn;
+    if (!turn || c.caption || player.busy() || !working(c)) return;
+    const now = Date.now();
+    if (Math.min(now - turn.at, player.silentFor()) < STILL_AFTER_MS || now - (c.lastStill ?? -Infinity) < STILL_EVERY_MS) return;
+    const f = pickFiller(c, 'still');
+    if (!f) return;
+    c.lastStill = now;
+    player.filler(f.text, f.url);
+  }
+
+  // Where a turn's time goes, from the committed transcript (turn.at): one console line a turn.
+  const LABELS = [['sent', 'sent'], ['run', 'run'], ['text', 'first text'], ['sentence', 'first sentence'], ['fetched', 'audio fetched'], ['playing', 'playing']];
+  function mark(turn, name) {
+    if (!turn || turn.marks[name] != null) return;
+    turn.marks[name] = Date.now() - turn.at;
+    if (name === 'playing') report(turn);
+  }
+  function report(turn) {
+    if (!turn || turn.reported) return;
+    turn.reported = true;
+    console.log(`[voice] turn: ${LABELS.map(([k, label]) => (turn.marks[k] == null ? `${label} none` : `${label} +${turn.marks[k]}ms`)).join(', ')}`);
+  }
+  // The turn a run's news belongs to: the owner's latest, whose run is the first one that starts after their words. A run
+  // the bot already had then (it was still writing when they spoke over it, or the chat was drawn again and follows it
+  // once more) is not it: that run's words are the old reply's, and the owner's message runs as a new one.
+  function turnOf(c, run) {
+    const t = c.turn;
+    if (!t || t.before.has(run.id) || (t.runId && t.runId !== run.id)) return null;
+    if (!t.runId) { t.runId = run.id; mark(t, 'run'); }
+    return t;
+  }
+  // A piece of the reply to say. The first of a turn's reply is timed.
+  function speak(c, run, piece) {
+    const turn = turnOf(c, run);
+    if (turn && turn.marks.sentence == null) {
+      mark(turn, 'sentence');
+      player.say(piece, { fetched: () => mark(turn, 'fetched'), playing: () => mark(turn, 'playing') });
+    } else player.say(piece);
+  }
 
   // ---------- what is heard ----------
 
@@ -106,7 +213,7 @@ const Voice = (() => {
   async function openSocket(c) {
     const { token } = await api('/voice/token', { method: 'POST' });
     if (call !== c) return;
-    const q = new URLSearchParams({ model_id: 'scribe_v3_live', audio_format: 'pcm_16000', commit_strategy: 'turn_prediction', vad_silence_threshold_secs: '1.2', ...languageQuery(), token });
+    const q = new URLSearchParams({ model_id: 'scribe_v3_live', audio_format: 'pcm_16000', commit_strategy: 'turn_prediction', vad_silence_threshold_secs: TURN_SILENCE_SECS, ...languageQuery(), token });
     const ws = new WebSocket(`${STT}?${q}`);
     c.ws = ws;
     ws.onopen = () => { c.failures = 0; };
@@ -150,7 +257,12 @@ const Voice = (() => {
   }
 
   async function sendHeard(c, text) {
-    try { await globalThis.sendVoiceMessage(c.botId, text); } catch (e) { toast(e.message, true); }
+    report(c.turn);
+    clearTimeout(c.turn?.timer);
+    const turn = (c.turn = { at: Date.now(), marks: {}, runId: null, before: new Set(state.runs.filter((r) => r.botId === c.botId).map((r) => r.id)) });
+    ensureFillers(c); // a no-op unless the voice changed
+    turn.timer = setTimeout(() => acknowledge(c, turn), FILLER_AFTER_MS);
+    try { await globalThis.sendVoiceMessage(c.botId, text); mark(turn, 'sent'); } catch (e) { clearTimeout(turn.timer); if (c.turn === turn) c.turn = null; toast(e.message, true); }
     draw(c);
   }
 
@@ -160,9 +272,14 @@ const Voice = (() => {
   const eligible = (c, run) => run && run.botId === c.botId && !c.before.has(run.id) && !run.jobId && (run.trigger || 'manual') === 'manual';
   const plannerOf = (c, id) => { if (!c.planners.has(id)) c.planners.set(id, SpeechText.planner()); return c.planners.get(id); };
 
+  // A followed run of the bot has started (bot-chat.js): the turn's run, when it is the first since the owner's words.
+  function startedOf(run) {
+    if (call && eligible(call, run)) turnOf(call, run);
+  }
   function draftOf(run, text) {
     if (!call || !eligible(call, run)) return;
-    for (const piece of plannerOf(call, run.id).draft(text)) player.say(piece);
+    if (text) mark(turnOf(call, run), 'text');
+    for (const piece of plannerOf(call, run.id).draft(text)) speak(call, run, piece);
   }
   async function endedOf(run) {
     const c = call;
@@ -170,8 +287,9 @@ const Voice = (() => {
     try { await refresh(); } catch { /* the run as the page has it */ }
     const done = state.runs.find((r) => r.id === run.id);
     const p = plannerOf(c, run.id);
-    if (call === c && done?.status === 'success' && done.result) for (const piece of p.end(done.result)) player.say(piece);
+    if (call === c && done?.status === 'success' && done.result) for (const piece of p.end(done.result)) speak(c, run, piece);
     c.planners.delete(run.id);
+    if (c.turn?.runId === run.id && c.turn.marks.sentence == null) report(c.turn); // the run ended without a word to say
   }
 
   // ---------- the bar ----------
@@ -210,6 +328,7 @@ const Voice = (() => {
     try {
       c.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
       if (call !== c) { c.stream.getTracks().forEach((t) => t.stop()); return; }
+      ensureFillers(c); // the owner's first turn is seconds away: the fillers are ready by then
       c.ctx = new AudioContext();
       await c.ctx.audioWorklet.addModule('/voice-worklet.js');
       if (call !== c) return;
@@ -230,6 +349,7 @@ const Voice = (() => {
     c.tick = setInterval(() => {
       // Gone from the screen (another view, another chat): the microphone is not kept open.
       if (!c.form.isConnected || !c.bar.isConnected || c.bar.offsetParent === null) { hangUp(); return; }
+      stillOnIt(c);
       draw(c);
     }, 300);
     player.listen(c.redraw = () => draw(c));
@@ -240,6 +360,10 @@ const Voice = (() => {
     if (!c) return;
     call = null;
     clearInterval(c.tick);
+    clearTimeout(c.turn?.timer);
+    report(c.turn);
+    c.fillerAbort?.abort();
+    for (const f of [...(c.fillers?.ack || []), ...(c.fillers?.still || [])]) URL.revokeObjectURL(f.url);
     if (c.redraw) player.unlisten(c.redraw);
     player.stop();
     try { c.ws?.close(); } catch { /* closed */ }
@@ -250,5 +374,5 @@ const Voice = (() => {
     $('.voice-btn', c.form)?.classList.remove('on');
   }
 
-  return { available, load, attach, draft: draftOf, ended: endedOf, hangUp };
+  return { available, load, attach, started: startedOf, draft: draftOf, ended: endedOf, hangUp, fillerTexts };
 })();

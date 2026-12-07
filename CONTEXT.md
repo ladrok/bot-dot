@@ -195,7 +195,7 @@ A bot's, the Chief of Staff's or a group member's reply as it is being written, 
 _Avoid_: streaming message, typing indicator, partial reply
 
 **Voice conversation**:
-The owner talking to one bot, hands-free and back and forth, in that bot's chat on the web page: what they say is heard by ElevenLabs' speech to text and sent as their message (marked as spoken), and each finished sentence of the bot's reply draft is read aloud. It needs the owner's own ElevenLabs key, saved in Settings. A spoken message is an ordinary message of the chat and an ordinary run of the bot. ADR 328.
+The owner talking to one bot, hands-free and back and forth, in that bot's chat on the web page: what they say is heard by ElevenLabs' speech to text and sent as their message (marked as spoken), and each finished sentence of the bot's reply draft is read aloud. It needs the owner's own ElevenLabs key, saved in Settings. A spoken message is an ordinary message of the chat and an ordinary run of the bot. While the bot gets going the voice says a short **filler** ("Mhm.", "One moment.", later "Still on it."): not a message, never in the chat and never sent to the bot. ADR 328.
 _Avoid_: call (a call is a job's), voice chat, dictation, voice mode
 
 **Answer view**:

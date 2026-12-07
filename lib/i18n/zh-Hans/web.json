@@ -1972,5 +1972,11 @@
   "Mute": "静音",
   "Hang up": "挂断",
   "Can't use the microphone. Allow it for this page in the browser.": "无法使用麦克风。请在浏览器中允许此页面使用。",
-  "Couldn't start the voice conversation.": "无法开始语音对话。"
+  "Couldn't start the voice conversation.": "无法开始语音对话。",
+  "Mhm.": "嗯。",
+  "Okay, let me see.": "好的，我看看。",
+  "One moment.": "稍等一下。",
+  "Let me check.": "我查一下。",
+  "Still on it.": "还在处理中。",
+  "Still working on it.": "还在处理，请稍等。"
 }

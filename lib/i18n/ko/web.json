@@ -1972,5 +1972,11 @@
   "Mute": "음소거",
   "Hang up": "끊기",
   "Can't use the microphone. Allow it for this page in the browser.": "마이크를 쓸 수 없어요. 브라우저에서 이 페이지에 허용해 주세요.",
-  "Couldn't start the voice conversation.": "음성 대화를 시작하지 못했어요."
+  "Couldn't start the voice conversation.": "음성 대화를 시작하지 못했어요.",
+  "Mhm.": "음.",
+  "Okay, let me see.": "네, 한번 볼게요.",
+  "One moment.": "잠시만요.",
+  "Let me check.": "확인해 볼게요.",
+  "Still on it.": "아직 작업 중이에요.",
+  "Still working on it.": "아직 처리하고 있어요."
 }

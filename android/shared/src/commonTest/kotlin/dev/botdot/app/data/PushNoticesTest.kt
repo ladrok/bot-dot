@@ -141,7 +141,7 @@ class PushNoticesTest {
         assertNull(PushNotices.answerIndex("reply"))
     }
 
-    @Test fun `a Chief message carries the key its answers are sent with, here and in its notification`() {
+    @Test fun `a Chief message carries the key its answers are sent with here and in its notification`() {
         val m = Api.JSON.decodeFromString(ChiefMessage.serializer(), """{"role":"chief","text":"Run it again?","unasked":true,"choices":["Yes","No"],"answerKey":"answer-key-one"}""")
         assertEquals("answer-key-one", m.answerKey)
         assertNull(Api.JSON.decodeFromString(ChiefMessage.serializer(), """{"role":"chief","text":"Hi","choices":["Yes","No"]}""").answerKey, "a server before it sends none: the chat keeps its own keys")

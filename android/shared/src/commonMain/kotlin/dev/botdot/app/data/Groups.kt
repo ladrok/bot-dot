@@ -610,6 +610,9 @@ class GroupChatItems {
     fun has(id: String): Boolean = id in byId
     val oldest: GroupItem? get() = rows().firstOrNull()
 
+    /** Nothing held: botdot's first page replaces a kept one, as in a bot's chat and the Chief's. */
+    fun reset() { byId.clear(); more = false }
+
     /**
      * A page of the chat into what the app holds. The newest page says what is there now: an item it no longer has,
      * from where it begins, is gone (a message taken back in another app). An [older] page only adds.

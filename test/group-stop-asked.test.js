@@ -122,7 +122,7 @@ test('Stop on one member\'s turn ends what that turn asked; the other members\' 
   assert.deepEqual([stop.status, stop.data.ok], [200, true]);
   await waitFor(async () => (await statusOf(askC.data.runId)) === 'stopped', { what: 'what C asked to be stopped' });
   assert.equal((await runOf(askC.data.runId)).endedBy, 'owner');
-  assert.equal(await statusOf(tc.run.id), 'stopped');
+  await waitFor(async () => (await statusOf(tc.run.id)) === 'stopped', { what: 'the turn of C to be stopped' });
   assert.equal(await statusOf(td.run.id), 'running', 'the other member goes on');
   assert.equal(await statusOf(askD.data.runId), 'running', 'and so does what it asked');
 });
@@ -179,4 +179,26 @@ test('a note an asked bot left for a busy teammate is gone with the stop: it wak
   await waitFor(async () => (await srv.api(`/runs?botId=${busy.id}`)).data.every((r) => r.status !== 'running'), { what: 'the busy bot to finish its own run' });
   await sleep(500);
   assert.equal((await srv.api(`/runs?botId=${busy.id}`)).data.length, 1, 'the busy bot started nothing for it');
+});
+
+test('the turn\'s asked entries say how each ask ended: an answer that came before the stop stays its answer', async (t) => {
+  t.after(letAllGo);
+  const j = await bot('Stopmark J');
+  const k = await bot('Stopmark K');
+  const quick = await bot('Stopmark Quick');
+  const slow = await bot('Stopmark Slow');
+  const g = await group('Stopmark', [j, k]);
+  for (const m of [j, k, slow]) hold(m);
+  fs.writeFileSync(fileOf('result', quick, '.txt'), 'Quick answer.');
+  await srv.api(`/group-chats/${g.id}/messages`, { method: 'POST', body: { text: '@Stopmark J hello' } });
+  const tj = await turnOf(g, j);
+  const first = await self(tj.rec, '/ask-bot', { to: quick.id, question: 'A quick one' });
+  const second = await self(tj.rec, '/ask-bot', { to: slow.id, question: 'A slow one' });
+  await waitFor(async () => (await statusOf(first.data.runId)) === 'success', { what: 'the quick answer' }); // never collected by the turn
+  await srv.api(`/group-chats/${g.id}/stop`, { method: 'POST' });
+  const turn = await waitFor(async () => { const r = await runOf(tj.run.id); return r.status === 'stopped' ? r : null; }, { what: 'the turn to be stopped' });
+  const byRun = Object.fromEntries(turn.asked.map((x) => [x.runId, x]));
+  assert.deepEqual([byRun[first.data.runId].status, byRun[first.data.runId].reply], ['success', 'Quick answer.']);
+  assert.equal(byRun[second.data.runId].status, 'stopped');
+  assert.ok(byRun[second.data.runId].endedAt);
 });

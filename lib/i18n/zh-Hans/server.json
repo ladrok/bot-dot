@@ -691,5 +691,9 @@
   "Alerts below {value}": "低于{value}时提醒",
   "Alerts when it is {value}": "为{value}时提醒",
   "Alerts when it changes from {value}": "从{value}变化时提醒",
-  "Don't ask me these": "别再问这类问题"
+  "Don't ask me these": "别再问这类问题",
+  "I'm {name}, your Chief of Staff. A few quick questions so I can start in the right place; skip any of them.": "我是{name}，你的幕僚长。先问你几个简短的问题，好知道从哪里入手；不想回答的可以跳过。",
+  "What do you do?": "你是做什么工作的？",
+  "Skip": "跳过",
+  "The Chief is still getting to know you, so this waits for your OK. A yes does exactly this.": "幕僚长还在了解你，所以这件事要等你确认。同意后只做这件事。"
 }

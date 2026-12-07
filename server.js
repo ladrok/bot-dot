@@ -184,6 +184,8 @@ chief.attentionWith({
   cardAsks: () => { const company = require('./lib/routes/company'); return company.store.list().filter((c) => !c.archived && c.phase === 'running').flatMap((c) => require('./lib/project-overview').asksOf(company.board.cards.list(c.id)).map((a) => ({ id: a.id, at: a.at, text: `${a.name}: ${a.text}` }))); },
   lastMessageAt: () => activity.lastMessageAt(),
 });
+// The interview of a new account (ADR 304) waits for its first-run setup.
+chief.interviewWith({ setupDone: () => !!setup.get().done });
 B.onRunStarted((meta, carried) => { connectorApprovals.runStarted(meta, carried); irreversibleSteps.runStarted(meta); });
 B.onRunEnded((meta) => { connectorApprovals.runEnded(meta); irreversibleSteps.runEnded(meta); roomRuns.runEnded(meta); });
 // A Chief turn gets connected apps when the owner started it, or when a late yes on its card did (ADR 047): every
@@ -767,16 +769,21 @@ function heldTitle(method, parts, body) {
 // done. Its answer has `held: true`, which the Chief's tools pass on as it is (mcp-server.js).
 // read: the body, when the route has read it already.
 // The query (`?project=`, #689) is kept with it: the change is done to the project it was asked of.
-async function holdAfterWeb(req, res, method, parts, chatId, turn, read = null) {
+// interview: the card is for a bot made in a turn that answers the interview (ADR 304), not for the web: no type is always allowed there.
+async function holdAfterWeb(req, res, method, parts, chatId, turn, read = null, { interview = false } = {}) {
   const query = new URL(req.url || '/', 'http://botdot').search;
   const body = read || (method === 'DELETE' ? {} : await readBody(req));
   // A type the owner always allowed on such a card (#280) is done now, as a yes on its card would do it.
   const type = asksLib.afterWebType(method, parts.join('/'), body);
-  if (type && B.settings.afterWeb().includes(type)) {
+  if (!interview && type && B.settings.afterWeb().includes(type)) {
     const out = await replayAsChief({ method, path: parts.join('/'), query, body, chatId, startedBy: turn.startedBy });
     return send(res, out.status, out.body);
   }
-  const a = asks.add({ kind: 'chief-action', botId: null, chatId, method, path: parts.join('/'), ...(query ? { query } : {}), body, title: heldTitle(method, parts, body), startedBy: turn.startedBy });
+  const title = heldTitle(method, parts, body);
+  // The card's own words, not "after reading the web": why it waits, and its line in the feed.
+  const why = interview ? { meta: tr(B.settings.get().language, 'The Chief is still getting to know you, so this waits for your OK. A yes does exactly this.'), text: title } : {};
+  const a = asks.add({ kind: 'chief-action', botId: null, chatId, method, path: parts.join('/'), ...(query ? { query } : {}), body, title, ...why, startedBy: turn.startedBy });
+  if (interview) return send(res, 202, { held: true, id: a.id, say: "Not made yet: the interview is still open, so this waits for the user's OK on a card in Needs you. When they approve, botdot makes it exactly as you sent it and tells you in this chat. Tell the user in one line that it waits for them; don't send it again, and don't make the other bots of your proposal before they say yes to it." });
   return send(res, 202, { held: true, id: a.id, say: "Not done yet: you read the web in this chat, so this waits for the user's OK on a card in Needs you. When they approve, botdot does it exactly as you sent it and tells you in this chat. Tell the user in one line that it waits for them; don't send it again." });
 }
 // The owner's yes on such a card: the request is done now, as it was sent, with the Chief's rights and nothing
@@ -962,6 +969,9 @@ async function api(req, res, url, replay = null) {
   const creation = require('./lib/project-creation');
   const proposalOnly = creation.mayPropose(m, parts, url, creating);
   if (creation.planning(creating) && m !== 'GET' && !proposalOnly) return send(res, 409, { error: 'This project is still being planned. Propose its first step and wait for the owner to review it.' });
+  // A bot made in a turn that answers the interview, the owner's yes to the proposal apart, waits on a card for the owner's OK (ADR 304): the turn may be the
+  // one that proposes the team or changes the proposal, or the owner asking for something else, and botdot cannot tell them apart. The OK is the yes, or the owner's own request.
+  if (by === 'chief' && !replay && standing()?.interviewing && m === 'POST' && parts[0] === 'bots' && (!parts[1] || (parts[2] === 'duplicate' && !parts[3]))) return holdAfterWeb(req, res, m, parts, chiefChat, standing(), null, { interview: true });
   if (!proposalOnly && by === 'chief' && !replay && heldAfterWeb(m, parts) && standing()?.web && !ownersJobAfterWeb(m, parts, standing())) return holdAfterWeb(req, res, m, parts, chiefChat, standing());
 
   const r = { parts, m, by, chiefChat, standing, replay };

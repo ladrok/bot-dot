@@ -224,6 +224,10 @@ An unasked message can be marked as **a question of the Chief's**: one it asks t
 An unasked message that ends with answer buttons and has no card (no mail draft, prepared action, "Remember these" card or card of questions) has them on its notification too, beside Reply: at most 3, each the text a tap sends, which Android draws two of and a browser as many as it allows. A tap there and one in the chat send the message's own text once, with one key per message, and the answer is the first one given (ADR 300).
 _Avoid_: proactive message, nudge, push, tip of the day
 
+**Interview**:
+How the Chief of Staff gets to know the user: 3 to 5 questions, one at a time, each with a **Skip** button, then a proposal of a first team (2 to 4 bots, each with one job and what it never does) the user can create, change or leave (ADR 304). A new account's first Chief chat opens with the first question; the user of any account starts it by asking the Chief to "get to know me". Two skips in a row end it. What the user types in answer is saved as notes with their own words quoted. It is not the get-to-know-me look, which reads the user's mail and calendar once and makes three proposals (ADR 290).
+_Avoid_: onboarding, wizard, questionnaire, survey
+
 **Handed item**:
 One thing a bot noticed in its work that the user did not ask about, which it hands the Chief of Staff to raise (ADR 296): up to 200 characters, and how many days it matters (2 by default, 7 at most). It is not a message and not a card: the Chief is told it, with the bot's name and whether the bot had read outside content, in a plain look, and decides whether to say it. When it does, the message names the bot and counts as one unasked message of the day. It starts no look, a bot hands over 3 a day and has 10 waiting, and it is gone when it was said, when its days are over or when the bot takes it back. Facts about the work only: how the user's days go is the Chief's alone to notice (ADR 212).
 _Avoid_: alert (a tile's alert is another thing), notification, report (a scheduled job's), suggestion (a card that waits for Approve)

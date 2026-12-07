@@ -28,7 +28,7 @@ A job started by the clock, at a moment, or when something outside called its ad
 - **Start for the files that are there at the OK.** The owner approved a job for what comes next; a folder with two years of invoices would start two years of runs.
 - **A limit per job.** A loop is bounded either way; one limit for the account also bounds many jobs on a folder that fills at once.
 - **Skip the files that appear while the job's own run is going.** It would also drop the files the owner puts there meanwhile, silently.
-- **The account's computer, now.** Slower, may fail, and runs only while a bot has one: #1949.
+- **The account's computer, now.** Slower, may fail, and runs only while a bot has one: #1949, [ADR 310](310-a-job-starts-when-a-new-file-arrives-in-a-folder-of-the-accounts-computer.md).
 
 ## Consequences
 

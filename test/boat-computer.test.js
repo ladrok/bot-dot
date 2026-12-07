@@ -107,6 +107,28 @@ test('a file is written through boat.dev\'s file API and moved where the bot sai
   assert.ok(mv.includes(`mv -f -- ${put.body.path} 'notes/it'\\''s.md'`), 'the path is quoted for the shell');
 });
 
+test('a look at the machine (ADR 310) runs only while it is up and counts as no use: it still rests after 30 minutes unused', async (t) => {
+  boatLib.setKey(KEY);
+  t.after(() => boatLib.setKey(null));
+  const b = fakeBoat();
+  let now = 1_000_000;
+  const boat = boatLib.create(dir(), { kitOnStart: false, fetch: b.fetch, sleep: async () => {}, now: () => now, restAfterMs: 30 * 60_000 });
+  assert.deepEqual(await boat.lookShell('coder', { command: 'ls' }), { off: true }, 'a machine that is not up is not started for it');
+  assert.deepEqual(b.calls.filter((c) => c.path === '/sandboxes' && c.method === 'POST'), [], 'nothing was made');
+  await boat.runShell('coder', { command: 'ls' });
+  const before = b.calls.length;
+  for (let i = 0; i < 31; i++) {
+    now += 59_000; // a look every minute
+    const r = await boat.lookShell('coder', { command: 'echo looked' });
+    assert.equal(r.code, 0);
+  }
+  assert.match(boatShown(b.calls.filter((c) => c.path.endsWith('/commands')).at(-1).body.command), /looked/);
+  assert.equal(b.calls.slice(before).filter((c) => c.method === 'PATCH').length, 0, 'the machine\'s time is not extended');
+  assert.deepEqual(await boat.restIdle(), ['coder'], 'the looks were no use: it rests');
+  assert.equal(boat.isUp('coder'), false);
+  assert.deepEqual(await boat.lookShell('coder', { command: 'ls' }), { off: true });
+});
+
 test('a machine unused for 30 minutes stops, and the next command starts it again', async (t) => {
   boatLib.setKey(KEY);
   t.after(() => boatLib.setKey(null));

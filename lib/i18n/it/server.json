@@ -695,5 +695,9 @@
     "other": "I report di {who} sono pronti"
   },
   "{a} and {b}": "{a} e {b}",
-  "{a}, {b} and others": "{a}, {b} e altri"
+  "{a}, {b} and others": "{a}, {b} e altri",
+  "Alerts above {value}": "Avvisa sopra {value}",
+  "Alerts below {value}": "Avvisa sotto {value}",
+  "Alerts when it is {value}": "Avvisa quando è {value}",
+  "Alerts when it changes from {value}": "Avvisa quando cambia da {value}"
 }

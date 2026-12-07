@@ -216,11 +216,16 @@ function tileHTML(t, waiting, sourced = false) {
   const age = t.kind === 'page' && t.at ? `<span class="tile-src" data-age="${Date.parse(t.at)}" data-short>${esc(pageAge(t.at))}</span>` : '';
   const when = t.kind === 'note' && t.at ? `<span class="tile-when">${esc(kitClock(Date.parse(t.at)))}</span>` : '';
   return `<div role="button" tabindex="0" class="tile kind-${t.kind} size-${size} ${kpi ? 'kpi-tile' : ''} ${kpi && size === 'small' ? 'compact' : ''} ${look.dot?.big ? 'big-dot' : ''} ${waiting ? 'waiting' : ''} ${open ? 'open' : ''} ${popped.has(t.id) ? 'pop' : ''}" data-tile="${esc(t.id)}"${pressed}${t.kind === 'group' ? ` aria-expanded="${open}"` : ''} title="${esc(t.error || '')}">
-    <div class="tile-head">${dot}<span class="tile-title">${esc(t.title)}</span>${when}${aside}${age}${PEN_BTN()}</div>
+    <div class="tile-head">${dot}<span class="tile-title">${esc(t.title)}</span>${alertMark(t)}${when}${aside}${age}${PEN_BTN()}</div>
     ${body}
     ${note ? `<div class="tile-sub">${esc(note)}</div>` : ''}
   </div>`;
 }
+
+// A tile with an alert (ADR 303) shows a small bell after its title, in the colour of a warning while its value is past the mark. The server says
+// the alert in the owner's words (`alert.text`: "Alerts above 100"), which is the mark's label. A server without alerts sends none, and nothing is drawn.
+const BELL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15z M10 21h4"/></svg>';
+const alertMark = (t) => (t.alert?.text ? `<span class="tile-alert${t.alert.passed ? ' passed' : ''}" role="img" aria-label="${esc(t.alert.text)}" title="${esc(t.alert.text)}">${BELL}</span>` : '');
 
 // A page's tile (#451): a page mark before its title, and the page's age ("2 h") at its end. A tap opens the page.
 const PAGE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z M14 3v5h5 M10 13h6 M10 17h6"/></svg>';
@@ -499,12 +504,13 @@ function renderPanel() {
   const t = state.dash?.tiles.find((x) => x.id === panelOpen.id);
   if (!t) { panelOpen.m.close(); return; }
   const list = panelOpen.only ? [findBlock(t.look?.face, panelOpen.only)].filter(Boolean) : t.look?.panel;
-  const sig = JSON.stringify([list, t.every]);
+  const sig = JSON.stringify([list, t.every, t.alert]);
   if (sig === panelOpen.sig) return;
   panelOpen.sig = sig;
   const body = $('.tile-panel', panelOpen.m);
   const every = panelOpen.only ? '' : refreshLine(t);
-  body.innerHTML = (blocksHTML(list, t, 'panel') || '<div class="faint">·</div>') + (every ? `<div class="faint tile-every">${esc(every)}</div>` : '');
+  const alertLine = !panelOpen.only && t.alert?.text ? `<div class="faint tile-every tile-alert-line">${esc(t.alert.text)}</div>` : '';
+  body.innerHTML = (blocksHTML(list, t, 'panel') || '<div class="faint">·</div>') + alertLine + (every ? `<div class="faint tile-every">${esc(every)}</div>` : '');
   wireControls(body, t);
   wireCharts(body);
   wireTables(body);
@@ -630,7 +636,7 @@ function openAsk(t) {
   pop.className = `ask-pop${sheet ? ' ask-sheet' : ''}`;
   pop.setAttribute('role', 'dialog');
   pop.setAttribute('aria-label', t.title);
-  pop.innerHTML = `${sheet ? `<h2>${esc(t.title)}</h2>` : ''}<textarea rows="3" placeholder="${tr('What should change?')}"></textarea>
+  pop.innerHTML = `${sheet ? `<h2>${esc(t.title)}</h2>` : ''}${t.alert?.text ? `<div class="faint ask-alert">${esc(t.alert.text)}</div>` : ''}<textarea rows="3" placeholder="${tr('What should change?')}"></textarea>
     <div class="row"><button type="button" class="rm" data-ask-rm aria-label="${tr('Remove from Board')}">${BIN}</button><button type="button" class="send off" data-ask-send aria-label="${tr('Send')}">${UP}</button></div>`;
   const dim = sheet ? Object.assign(document.createElement('div'), { className: 'ask-dim' }) : null;
   if (dim) { dim.onclick = closeAsk; document.body.append(dim); }

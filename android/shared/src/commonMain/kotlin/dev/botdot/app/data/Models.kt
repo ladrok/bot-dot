@@ -1797,6 +1797,13 @@ data class SuggestedTile(val kind: String = "value", val title: String = "", val
 @Serializable
 data class TilePage(val bot: String = "", val slug: String = "", val updatedAt: String? = null, val kind: String = "")
 
+/**
+ * A value tile's alert (ADR 303, `alert` of a tile, with `tile-alert` in `features`): [text] is the alert in the server's words for the owner's
+ * language ("Alerts above 100"), drawn as it comes, and [passed] whether the tile's value is past the mark now. The mark itself (`op`, `value`) is the server's.
+ */
+@Serializable
+data class TileAlert(val text: String = "", val passed: Boolean = false)
+
 @Serializable
 data class Tile(
     val id: String,
@@ -1809,6 +1816,7 @@ data class Tile(
     val color: String? = null,
     val bot: String? = null,
     val unit: String = "",
+    val alert: TileAlert? = null, // it tells the owner when its value passes a mark they asked for; null: it has none, or the server does not say
     val every: Int? = null, // how often it reads again while the Board is open, in seconds; 0: only when tapped; null: it reads nothing
     val look: TileLook? = null,
     val approved: Boolean = true,

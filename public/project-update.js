@@ -41,6 +41,21 @@ const ProjectUpdate = (() => {
     const id = str(x.cardId), on = waits(id);
     return `<div class="kit-callout warn${on ? '' : ' gone'}" data-pu-need="${esc(id)}"><b class="pu-name">${tr('{name} asks', { name: esc(str(x.name)) })}</b><p class="pu-call">${text(x.text)}</p><button type="button" class="btn primary" data-pu-card="${esc(id)}"${target(x)}${on ? '' : ' hidden'}>${tr('Open card')}</button><span class="pu-gone"${on ? ' hidden' : ''}>${tr('This no longer waits for your OK.')}</span></div>`;
   };
+  // A question row (a bot's or a group's question in a run, `runId`, no card) follows it the same way: it waits while that bot, or
+  // that group, still asks it (`asks` on the bot or the group, which the feed's `asks` and `group_asks` keep). An answer, a
+  // message to the bot or the group, or answers put away end it. Until the page has read its bots (or groups) it is not known (#2068):
+  // the row stays as recorded. A question of the Chief's (`chatId`) is drawn as recorded.
+  const question = (x) => !x.cardId && !x.chatId && !!str(x.runId) && !!(x.groupId || x.botId);
+  const stillAsks = (x) => {
+    const list = typeof state === 'object' ? (x.groupId ? state?.groups : state?.bots) : null;
+    if (!Array.isArray(list)) return true;
+    const a = list.find((w) => w?.id === str(x.groupId || x.botId))?.asks;
+    return !!a && typeof a === 'object' && (a.runId === str(x.runId) || (Array.isArray(a.open) && a.open.some((o) => o?.runId === str(x.runId))));
+  };
+  const questionRow = (x) => {
+    const on = stillAsks(x), who = x.groupId ? ` data-pu-ask-group="${esc(str(x.groupId))}"` : ` data-pu-ask-bot="${esc(str(x.botId))}"`;
+    return `<div class="kit-callout warn${on ? '' : ' gone'}" data-pu-ask="${esc(str(x.runId))}"${who}><b class="pu-name">${tr('{name} asks', { name: esc(str(x.name)) })}</b><p class="pu-call">${text(x.text)}</p><button type="button" class="btn primary"${target(x)}${on ? '' : ' hidden'}>${tr('Open chat')}</button><span class="pu-gone"${on ? ' hidden' : ''}>${tr('This no longer waits for you.')}</span></div>`;
+  };
   const head = (x) => (x.chatId || x.botId || x.groupId ? ProjectOverview.head(x) : '<span class="pu-none" aria-hidden="true"></span>');
   const who = (x, when = '') => `<span class="pu-who-line"><button type="button" class="pu-who">${esc(str(x.name))}</button>${when ? `<span class="pu-when">${esc(when)}</span>` : ''}</span>`;
   const rowPill = { working: ['info', tr('Working')], planned: ['plan', tr('To-do')], asks: ['warn', tr('Asks')] };
@@ -49,7 +64,7 @@ const ProjectUpdate = (() => {
     const pills = list(u.pills).map((x) => `<span class="kit-pill ${level(x.level)}">${esc(str(x.text))}</span>`).join('');
     const needs = list(u.needs), blockers = list(u.blockers), goals = list(u.goals), done = list(u.done), work = list(u.work), decisions = list(u.decisions), replies = list(u.replies);
     const sec = [];
-    if (needs.length) sec.push(section(tr('Needs you'), needs.map((x) => (x.cardId ? cardRow(x) : callout(x, 'warn', tr('{name} asks', { name: esc(str(x.name)) }), tr('Open chat')))).join('')));
+    if (needs.length) sec.push(section(tr('Needs you'), needs.map((x) => (x.cardId ? cardRow(x) : question(x) ? questionRow(x) : callout(x, 'warn', tr('{name} asks', { name: esc(str(x.name)) }), tr('Open chat')))).join('')));
     if (blockers.length) sec.push(section(tr('Blockers'), blockers.map((x) => callout(x, 'err', tr('{name} failed', { name: esc(str(x.name)) }), tr('Open chat'))).join('')));
     if (goals.length) sec.push(section(tr('Goals'), `<div class="pu-goals">${goals.map((g) => {
       const pct = typeof g.ratio === 'number' && Number.isFinite(g.ratio) ? Math.round(Math.min(1, Math.max(0, g.ratio)) * 100) : null;
@@ -79,13 +94,15 @@ const ProjectUpdate = (() => {
     if (!known()) return setView('needs'); // the page has not read its cards yet: the general page is all there is
     sync(document);
   }
-  // The Needs you rows follow their cards as the list of cards changes (needs.js drawChatCards): in the Chief's chat, in the dock
-  // and in the Project Manager's chat alike. The pills stay as recorded.
+  // The Needs you rows follow their cards as the list of cards changes (needs.js drawChatCards), and their questions as the bots'
+  // and the groups' questions change (list.js renderContacts): in the Chief's chat, in the dock and in the Project Manager's chat
+  // alike. The pills stay as recorded.
   function sync(root) {
-    root?.querySelectorAll?.('[data-pu] [data-pu-need]').forEach((row) => {
-      const on = waits(row.dataset.puNeed);
+    root?.querySelectorAll?.('[data-pu] [data-pu-need], [data-pu] [data-pu-ask]').forEach((row) => {
+      const d = row.dataset, need = d.puNeed != null;
+      const on = need ? waits(d.puNeed) : stillAsks({ runId: d.puAsk, groupId: d.puAskGroup, botId: d.puAskBot });
       row.classList.toggle('gone', !on);
-      const b = row.querySelector('[data-pu-card]'), g = row.querySelector('.pu-gone');
+      const b = row.querySelector(need ? '[data-pu-card]' : 'button'), g = row.querySelector('.pu-gone');
       if (b) b.hidden = !on;
       if (g) g.hidden = on;
     });

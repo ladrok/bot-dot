@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import dev.botdot.app.data.Bot
 import dev.botdot.app.data.CHIEF_COLOR
 import dev.botdot.app.data.FigureDef
+import dev.botdot.app.data.Group
 import dev.botdot.app.data.OverviewEntry
 import dev.botdot.app.data.Overviews
 import dev.botdot.app.data.ProjectUpdateCard
@@ -54,9 +55,10 @@ import dev.botdot.app.data.tr
  * Where a project update's rows open: [open] takes a route of the screens ("bot/<id>", "group/<id>", "chief/<id>",
  * "needs"), [project] a project's id (its Board); [bots] are the heads of its rows. [cards]: the cards that wait in Needs you now, each
  * with where it opens ([ProjectUpdateCard.waiting]), null until the app has read them: a Needs you row follows its card (#1810).
+ * [groups]: the groups as the app holds them; with [bots], a row that is a question follows whether it is still asked (#2068).
  * Given once, where the screens are (MainActivity).
  */
-class ProjectUpdateWays(val bots: List<Bot>?, val open: (String) -> Unit, val project: (String) -> Unit, val cards: Map<String, String>? = null)
+class ProjectUpdateWays(val bots: List<Bot>?, val open: (String) -> Unit, val project: (String) -> Unit, val cards: Map<String, String>? = null, val groups: List<Group>? = null)
 
 val LocalProjectUpdateWays = compositionLocalOf<ProjectUpdateWays?> { null }
 
@@ -123,9 +125,11 @@ fun ProjectUpdateCardUi(u: ProjectUpdateCard, key: String) {
                 u.needs.forEach { x ->
                     // A row with a card follows it: Open card (that card's chat) while it waits, a faded line once it does not.
                     val card = x.cardId?.let { id -> ways?.cards.let { held -> if (held == null) "needs" else held[id] } }
+                    // A question of a bot or a group follows it the same way: faded, with no button, once it is no longer asked.
+                    val asked = ProjectUpdateCard.stillAsks(x, ways?.bots, ways?.groups)
                     UpdateCallout("warn", tr("{name} asks", "name" to x.name), x.text, if (x.cardId != null) tr("Open card") else if (x.destination != null && x.destination == here?.route) tr("Reply") else tr("Open chat"), primary = true,
-                        gone = if (x.cardId != null && card == null) tr("This no longer waits for your OK.") else null,
-                        onClick = if (x.cardId != null) card?.let { to -> { ways?.open(to) } } else x.destination?.let { d -> { go(d) } })
+                        gone = if (x.cardId != null && card == null) tr("This no longer waits for your OK.") else if (!asked) tr("This no longer waits for you.") else null,
+                        onClick = if (x.cardId != null) card?.let { to -> { ways?.open(to) } } else if (!asked) null else x.destination?.let { d -> { go(d) } })
                 }
             }
             if (u.blockers.isNotEmpty()) UpdateSection(tr("Blockers")) {

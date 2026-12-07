@@ -1071,6 +1071,7 @@
   "What the AI does with the output": "AIによる出力の処理",
   "Decline and remove": "拒否して削除",
   "This no longer waits for your OK.": "これはもう承認を待っていません。",
+  "This no longer waits for you.": "これはもうあなたを待っていません。",
   "It changed meanwhile: look at it again.": "その間に変更されました。もう一度確認してください。",
   "Declined": "拒否しました",
   "Approved. {name}: {when}.": "承認しました。{name}：{when}。",

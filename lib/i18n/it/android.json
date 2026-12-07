@@ -667,6 +667,7 @@
   "Only what is in this file loads": "Si carica solo il contenuto del file",
   "The files beside it load, nothing from the internet": "Si caricano i file accanto, niente da internet",
   "This no longer waits for your OK.": "Non attende più il tuo OK.",
+  "This no longer waits for you.": "Non ti aspetta più.",
   "Saving replaces the secret of {name}, which {bot} already uses. Its bots and its name stay.": "Salvando si sostituisce il valore salvato di {name}, che {bot} usa già. I suoi bot e il suo nome restano invariati.",
   "{names} had nothing to add": {
     "one": "{names} non aveva nulla da aggiungere",

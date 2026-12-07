@@ -207,6 +207,10 @@ A message the Chief of Staff wrote to the user after a look, without being asked
 An unasked message can be marked as **a question of the Chief's**: one it asks to learn something about the user. What the user types in answer is their own word (a note saved from it first, with their words quoted, is theirs); a tap on one of its answer buttons is the Chief's text, not theirs (ADR 288).
 _Avoid_: proactive message, nudge, push, tip of the day
 
+**Handed item**:
+One thing a bot noticed in its work that the user did not ask about, which it hands the Chief of Staff to raise (ADR 296): up to 200 characters, and how many days it matters (2 by default, 7 at most). It is not a message and not a card: the Chief is told it, with the bot's name and whether the bot had read outside content, in a plain look, and decides whether to say it. When it does, the message names the bot and counts as one unasked message of the day. It starts no look, a bot hands over 3 a day and has 10 waiting, and it is gone when it was said, when its days are over or when the bot takes it back. Facts about the work only: how the user's days go is the Chief's alone to notice (ADR 212).
+_Avoid_: alert, notification, report (a scheduled job's), suggestion (a card that waits for Approve)
+
 **Meeting follow-up**:
 An unasked message a look may write after a meeting of the user's calendar that had another person in it, lasted 15 minutes or more and ended in the last 3 hours (ADR 294): it names the meeting and who was there and offers one step (add the to-dos, draft the follow-up) as answer buttons, the last one a no. It is an offer: the user's tap starts the work, and a no is remembered as every no is. It starts no look of its own, and an owner who never answers these stops getting them.
 _Avoid_: meeting notes, minutes, recap, debrief

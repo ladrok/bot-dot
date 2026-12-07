@@ -121,5 +121,30 @@
   "password": [
     "kata sandi",
     "sandi"
-  ]
+  ],
+  "today": ["hari ini"],
+  "tomorrow": ["besok"],
+  "daily": ["setiap hari", "tiap hari", "harian"],
+  "monthly": ["setiap bulan", "tiap bulan", "bulanan"],
+  "every": ["setiap", "tiap"],
+  "on": ["pada", "hari", "sebelum", "sampai", "hingga"],
+  "sunday": ["hari minggu", "ahad"],
+  "monday": ["senin"],
+  "tuesday": ["selasa"],
+  "wednesday": ["rabu"],
+  "thursday": ["kamis"],
+  "friday": ["jumat", "jum'at"],
+  "saturday": ["sabtu"],
+  "january": ["januari"],
+  "february": ["februari"],
+  "march": ["maret"],
+  "april": ["april"],
+  "may": ["mei"],
+  "june": ["juni"],
+  "july": ["juli"],
+  "august": ["agustus"],
+  "september": ["september"],
+  "october": ["oktober"],
+  "november": ["november"],
+  "december": ["desember"]
 }

@@ -761,5 +761,36 @@
   "The time may be blocked already: look in your calendar first. If it is not there, ask the Chief for it again.": "時間はすでに確保されているかもしれません。まずカレンダーを確認して、なければチーフにもう一度頼んでください。",
   "You blocked it already.": "すでに確保しています。",
   "Answer \"block\" or \"no\".": "「block」か「no」のどちらかで答えてください。",
-  "botdot stopped while it was blocking this time, so it is not known whether it was done. Look in your calendar before you block it again.": "botdotはこの時間を確保している途中で停止したため、できたかどうかは分かりません。もう一度確保する前に、カレンダーを確認してください。"
+  "botdot stopped while it was blocking this time, so it is not known whether it was done. Look in your calendar before you block it again.": "botdotはこの時間を確保している途中で停止したため、できたかどうかは分かりません。もう一度確保する前に、カレンダーを確認してください。",
+  "Your job \"{job}\" could not run: {problem}": "ジョブ「{job}」を実行できませんでした：{problem}",
+  "{name}'s run was stopped too.": "{name}の実行も停止しました。",
+  "The runs of {names} were stopped too.": "{names}の実行も停止しました。",
+  "{date} at {time}": "{date} {time}",
+  "{bot} had {max} things waiting.": "{bot}には{max}件の処理待ちがありました。",
+  "{name}'s usage limit was reached.": "{name}の利用上限に達しました。",
+  "Did not run at {time}: {why}": "{time}に実行されませんでした：{why}",
+  "Did not run on {time}: {why}": "{time}に実行されませんでした：{why}",
+  "Last run at {time}: {what}, {n} times in a row since {since}.": {
+    "other": "前回の実行（{time}）：{what}。{since}から{n}回連続です。"
+  },
+  "Last run on {time}: {what}, {n} times in a row since {since}.": {
+    "other": "前回の実行（{time}）：{what}。{since}から{n}回連続です。"
+  },
+  "Last run at {time}: {what}.": "前回の実行（{time}）：{what}。",
+  "Last run on {time}: {what}.": "前回の実行（{time}）：{what}。",
+  "Claude Code on this machine is too old for botdot ({number}): it cannot read a bot's instructions from a private file, and botdot never puts them on the command line. Update Claude Code and restart botdot; until then no bot can run and the Chief cannot reply.": "このコンピューターのClaude Codeはbotdotには古すぎます（{number}）。ボットの指示を非公開ファイルから読み込めず、botdotは指示をコマンドラインに置くことはありません。Claude Codeを更新してbotdotを再起動してください。それまではどのボットも実行できず、チーフも返信できません。",
+  "Claude Code on this machine is too old for botdot: it cannot read a bot's instructions from a private file, and botdot never puts them on the command line. Update Claude Code and restart botdot; until then no bot can run and the Chief cannot reply.": "このコンピューターのClaude Codeはbotdotには古すぎます。ボットの指示を非公開ファイルから読み込めず、botdotは指示をコマンドラインに置くことはありません。Claude Codeを更新してbotdotを再起動してください。それまではどのボットも実行できず、チーフも返信できません。",
+  "Claude Code ({version}) finished without a reply botdot could read. A Claude Code update may have changed how it answers; botdot needs an update to match.": "Claude Code（{version}）は、botdotが読み取れる返信がないまま終了しました。Claude Codeの更新で返信の形式が変わった可能性があります。botdotも合わせて更新が必要です。",
+  "unknown version": "不明なバージョン",
+  "My message didn't reach Claude in time, so I couldn't answer. Send it again.": "メッセージが間に合ってClaudeに届かなかったため、答えられませんでした。もう一度送ってください。",
+  "Something went wrong and I couldn't finish. It said: “{why}”.": "問題が発生し、完了できませんでした。エラー内容：「{why}」。",
+  "Something went wrong and I couldn't finish.": "問題が発生し、完了できませんでした。",
+  "Failed {n} times since {time}.": {
+    "other": "{time}から{n}回失敗しました。"
+  },
+  "You stopped this reply.": "この返信はあなたが停止しました。",
+  "This reply was stopped because Claude was signed out.": "Claudeからサインアウトしたため、この返信は停止しました。",
+  "botdot was off.": "botdotがオフでした。",
+  "its last run was still going.": "前回の実行がまだ続いていました。",
+  "Claude was signed out.": "Claudeがサインアウトしていました。"
 }

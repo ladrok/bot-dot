@@ -773,5 +773,42 @@
   "The time may be blocked already: look in your calendar first. If it is not there, ask the Chief for it again.": "O horário pode já estar bloqueado: confira primeiro sua agenda. Se não estiver lá, peça de novo ao Chefe.",
   "You blocked it already.": "Você já bloqueou.",
   "Answer \"block\" or \"no\".": "Responda \"block\" ou \"no\".",
-  "botdot stopped while it was blocking this time, so it is not known whether it was done. Look in your calendar before you block it again.": "O botdot parou enquanto bloqueava este horário, então não se sabe se deu certo. Confira sua agenda antes de bloquear de novo."
+  "botdot stopped while it was blocking this time, so it is not known whether it was done. Look in your calendar before you block it again.": "O botdot parou enquanto bloqueava este horário, então não se sabe se deu certo. Confira sua agenda antes de bloquear de novo.",
+  "Your job \"{job}\" could not run: {problem}": "Sua tarefa “{job}” não pôde ser executada: {problem}",
+  "{name}'s run was stopped too.": "A execução de {name} também foi parada.",
+  "The runs of {names} were stopped too.": "As execuções de {names} também foram paradas.",
+  "{date} at {time}": "{date} às {time}",
+  "{bot} had {max} things waiting.": "{bot} tinha {max} coisas na fila.",
+  "{name}'s usage limit was reached.": "O limite de uso de {name} foi atingido.",
+  "Did not run at {time}: {why}": "Não foi executada às {time}: {why}",
+  "Did not run on {time}: {why}": "Não foi executada em {time}: {why}",
+  "Last run at {time}: {what}, {n} times in a row since {since}.": {
+    "one": "Última execução às {time}: {what}, {n} vez seguida desde {since}.",
+    "many": "Última execução às {time}: {what}, {n} vezes seguidas desde {since}.",
+    "other": "Última execução às {time}: {what}, {n} vezes seguidas desde {since}."
+  },
+  "Last run on {time}: {what}, {n} times in a row since {since}.": {
+    "one": "Última execução em {time}: {what}, {n} vez seguida desde {since}.",
+    "many": "Última execução em {time}: {what}, {n} vezes seguidas desde {since}.",
+    "other": "Última execução em {time}: {what}, {n} vezes seguidas desde {since}."
+  },
+  "Last run at {time}: {what}.": "Última execução às {time}: {what}.",
+  "Last run on {time}: {what}.": "Última execução em {time}: {what}.",
+  "Claude Code on this machine is too old for botdot ({number}): it cannot read a bot's instructions from a private file, and botdot never puts them on the command line. Update Claude Code and restart botdot; until then no bot can run and the Chief cannot reply.": "O Claude Code neste computador é antigo demais para o botdot ({number}): ele não consegue ler as instruções de um bot de um arquivo privado, e o botdot nunca as coloca na linha de comando. Atualize o Claude Code e reinicie o botdot; até lá nenhum bot pode ser executado e o Chefe não pode responder.",
+  "Claude Code on this machine is too old for botdot: it cannot read a bot's instructions from a private file, and botdot never puts them on the command line. Update Claude Code and restart botdot; until then no bot can run and the Chief cannot reply.": "O Claude Code neste computador é antigo demais para o botdot: ele não consegue ler as instruções de um bot de um arquivo privado, e o botdot nunca as coloca na linha de comando. Atualize o Claude Code e reinicie o botdot; até lá nenhum bot pode ser executado e o Chefe não pode responder.",
+  "Claude Code ({version}) finished without a reply botdot could read. A Claude Code update may have changed how it answers; botdot needs an update to match.": "O Claude Code ({version}) terminou sem uma resposta que o botdot pudesse ler. Uma atualização do Claude Code pode ter mudado como ele responde; o botdot precisa de uma atualização para acompanhar.",
+  "unknown version": "versão desconhecida",
+  "My message didn't reach Claude in time, so I couldn't answer. Send it again.": "Minha mensagem não chegou ao Claude a tempo, então não consegui responder. Envie de novo.",
+  "Something went wrong and I couldn't finish. It said: “{why}”.": "Algo deu errado e não consegui terminar. A mensagem foi: “{why}”.",
+  "Something went wrong and I couldn't finish.": "Algo deu errado e não consegui terminar.",
+  "Failed {n} times since {time}.": {
+    "one": "Falhou {n} vez desde {time}.",
+    "many": "Falhou {n} vezes desde {time}.",
+    "other": "Falhou {n} vezes desde {time}."
+  },
+  "You stopped this reply.": "Você parou esta resposta.",
+  "This reply was stopped because Claude was signed out.": "Esta resposta foi parada porque o Claude foi desconectado.",
+  "botdot was off.": "o botdot estava desligado.",
+  "its last run was still going.": "a última execução ainda estava em andamento.",
+  "Claude was signed out.": "o Claude estava desconectado."
 }

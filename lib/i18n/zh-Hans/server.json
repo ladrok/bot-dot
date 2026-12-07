@@ -761,5 +761,36 @@
   "The time may be blocked already: look in your calendar first. If it is not there, ask the Chief for it again.": "这段时间可能已经占用：请先查看日历。如果没有，请让幕僚长再来一次。",
   "You blocked it already.": "你已经占用过了。",
   "Answer \"block\" or \"no\".": "请回答“block”或“no”。",
-  "botdot stopped while it was blocking this time, so it is not known whether it was done. Look in your calendar before you block it again.": "botdot 在占用这段时间时停止了，所以不知道是否完成。再次占用之前，请先查看日历。"
+  "botdot stopped while it was blocking this time, so it is not known whether it was done. Look in your calendar before you block it again.": "botdot 在占用这段时间时停止了，所以不知道是否完成。再次占用之前，请先查看日历。",
+  "Your job \"{job}\" could not run: {problem}": "你的任务“{job}”无法运行：{problem}",
+  "{name}'s run was stopped too.": "{name} 的运行也已停止。",
+  "The runs of {names} were stopped too.": "{names} 的运行也已停止。",
+  "{date} at {time}": "{date} {time}",
+  "{bot} had {max} things waiting.": "{bot} 有 {max} 件事在排队。",
+  "{name}'s usage limit was reached.": "{name} 已达用量上限。",
+  "Did not run at {time}: {why}": "{time} 没有运行：{why}",
+  "Did not run on {time}: {why}": "{time} 没有运行：{why}",
+  "Last run at {time}: {what}, {n} times in a row since {since}.": {
+    "other": "上次运行 {time}：{what}，自 {since} 起已连续 {n} 次。"
+  },
+  "Last run on {time}: {what}, {n} times in a row since {since}.": {
+    "other": "上次运行 {time}：{what}，自 {since} 起已连续 {n} 次。"
+  },
+  "Last run at {time}: {what}.": "上次运行 {time}：{what}。",
+  "Last run on {time}: {what}.": "上次运行 {time}：{what}。",
+  "Claude Code on this machine is too old for botdot ({number}): it cannot read a bot's instructions from a private file, and botdot never puts them on the command line. Update Claude Code and restart botdot; until then no bot can run and the Chief cannot reply.": "这台电脑上的 Claude Code 对 botdot 来说太旧了（{number}）：它无法从私有文件读取机器人的指令，而 botdot 绝不会把指令放在命令行里。请更新 Claude Code 并重启 botdot；在此之前，任何机器人都无法运行，幕僚长也无法回复。",
+  "Claude Code on this machine is too old for botdot: it cannot read a bot's instructions from a private file, and botdot never puts them on the command line. Update Claude Code and restart botdot; until then no bot can run and the Chief cannot reply.": "这台电脑上的 Claude Code 对 botdot 来说太旧了：它无法从私有文件读取机器人的指令，而 botdot 绝不会把指令放在命令行里。请更新 Claude Code 并重启 botdot；在此之前，任何机器人都无法运行，幕僚长也无法回复。",
+  "Claude Code ({version}) finished without a reply botdot could read. A Claude Code update may have changed how it answers; botdot needs an update to match.": "Claude Code（{version}）结束时没有给出 botdot 能读取的回复。Claude Code 的更新可能改变了它的回复方式；botdot 需要更新才能匹配。",
+  "unknown version": "未知版本",
+  "My message didn't reach Claude in time, so I couldn't answer. Send it again.": "我的消息没能及时送到 Claude，所以我没法回答。请再发一次。",
+  "Something went wrong and I couldn't finish. It said: “{why}”.": "出了点问题，我没能完成。错误信息：“{why}”。",
+  "Something went wrong and I couldn't finish.": "出了点问题，我没能完成。",
+  "Failed {n} times since {time}.": {
+    "other": "自 {time} 起已失败 {n} 次。"
+  },
+  "You stopped this reply.": "你停止了这次回复。",
+  "This reply was stopped because Claude was signed out.": "Claude 已退出登录，这次回复因此停止。",
+  "botdot was off.": "botdot 当时是关闭的。",
+  "its last run was still going.": "上次运行仍在进行。",
+  "Claude was signed out.": "Claude 已退出登录。"
 }

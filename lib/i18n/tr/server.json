@@ -807,5 +807,39 @@
   "The time may be blocked already: look in your calendar first. If it is not there, ask the Chief for it again.": "Zaman zaten ayrılmış olabilir: önce takvimine bak. Orada yoksa Şef'ten tekrar iste.",
   "You blocked it already.": "Zaten ayırdın.",
   "Answer \"block\" or \"no\".": "“block” ya da “no” diye yanıtla.",
-  "botdot stopped while it was blocking this time, so it is not known whether it was done. Look in your calendar before you block it again.": "botdot bu zamanı ayırırken durdu, bu yüzden yapılıp yapılmadığı belli değil. Yeniden ayırmadan önce takvimine bak."
+  "botdot stopped while it was blocking this time, so it is not known whether it was done. Look in your calendar before you block it again.": "botdot bu zamanı ayırırken durdu, bu yüzden yapılıp yapılmadığı belli değil. Yeniden ayırmadan önce takvimine bak.",
+  "Your job \"{job}\" could not run: {problem}": "“{job}” işin çalıştırılamadı: {problem}",
+  "{name}'s run was stopped too.": "{name} çalışması da durduruldu.",
+  "The runs of {names} were stopped too.": "{names} çalışmaları da durduruldu.",
+  "{date} at {time}": "{date} saat {time}",
+  "{bot} had {max} things waiting.": "{bot} için {max} şey sırada bekliyordu.",
+  "{name}'s usage limit was reached.": "{name} kullanım sınırı doldu.",
+  "Did not run at {time}: {why}": "Saat {time} çalışmadı: {why}",
+  "Did not run on {time}: {why}": "{time} çalışmadı: {why}",
+  "Last run at {time}: {what}, {n} times in a row since {since}.": {
+    "one": "Son çalışma saat {time}: {what}, {since} beri üst üste {n} kez.",
+    "other": "Son çalışma saat {time}: {what}, {since} beri üst üste {n} kez."
+  },
+  "Last run on {time}: {what}, {n} times in a row since {since}.": {
+    "one": "Son çalışma {time}: {what}, {since} beri üst üste {n} kez.",
+    "other": "Son çalışma {time}: {what}, {since} beri üst üste {n} kez."
+  },
+  "Last run at {time}: {what}.": "Son çalışma saat {time}: {what}.",
+  "Last run on {time}: {what}.": "Son çalışma {time}: {what}.",
+  "Claude Code on this machine is too old for botdot ({number}): it cannot read a bot's instructions from a private file, and botdot never puts them on the command line. Update Claude Code and restart botdot; until then no bot can run and the Chief cannot reply.": "Bu bilgisayardaki Claude Code botdot için çok eski ({number}): bir botun talimatlarını özel bir dosyadan okuyamıyor ve botdot talimatları asla komut satırına koymaz. Claude Code’u güncelle ve botdot’u yeniden başlat; o zamana kadar hiçbir bot çalışamaz ve Şef yanıt veremez.",
+  "Claude Code on this machine is too old for botdot: it cannot read a bot's instructions from a private file, and botdot never puts them on the command line. Update Claude Code and restart botdot; until then no bot can run and the Chief cannot reply.": "Bu bilgisayardaki Claude Code botdot için çok eski: bir botun talimatlarını özel bir dosyadan okuyamıyor ve botdot talimatları asla komut satırına koymaz. Claude Code’u güncelle ve botdot’u yeniden başlat; o zamana kadar hiçbir bot çalışamaz ve Şef yanıt veremez.",
+  "Claude Code ({version}) finished without a reply botdot could read. A Claude Code update may have changed how it answers; botdot needs an update to match.": "Claude Code ({version}), botdot’un okuyabileceği bir yanıt vermeden bitti. Bir Claude Code güncellemesi yanıt verme biçimini değiştirmiş olabilir; botdot’un uyum için güncellenmesi gerekiyor.",
+  "unknown version": "bilinmeyen sürüm",
+  "My message didn't reach Claude in time, so I couldn't answer. Send it again.": "Mesajım Claude’a zamanında ulaşmadı, o yüzden yanıtlayamadım. Yeniden gönder.",
+  "Something went wrong and I couldn't finish. It said: “{why}”.": "Bir şeyler ters gitti ve bitiremedim. Hata: “{why}”.",
+  "Something went wrong and I couldn't finish.": "Bir şeyler ters gitti ve bitiremedim.",
+  "Failed {n} times since {time}.": {
+    "one": "{time} beri {n} kez başarısız oldu.",
+    "other": "{time} beri {n} kez başarısız oldu."
+  },
+  "You stopped this reply.": "Bu yanıtı sen durdurdun.",
+  "This reply was stopped because Claude was signed out.": "Claude oturumu kapandığı için bu yanıt durduruldu.",
+  "botdot was off.": "botdot kapalıydı.",
+  "its last run was still going.": "son çalışma hâlâ sürüyordu.",
+  "Claude was signed out.": "Claude oturumu kapalıydı."
 }

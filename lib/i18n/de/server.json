@@ -829,5 +829,39 @@
   "The time may be blocked already: look in your calendar first. If it is not there, ask the Chief for it again.": "Die Zeit ist vielleicht schon geblockt: Sieh zuerst in deinem Kalender nach. Steht sie dort nicht, bitte den Stabschef noch einmal darum.",
   "You blocked it already.": "Du hast die Zeit schon geblockt.",
   "Answer \"block\" or \"no\".": "Antworte mit „block“ oder „no“.",
-  "botdot stopped while it was blocking this time, so it is not known whether it was done. Look in your calendar before you block it again.": "botdot wurde beendet, während diese Zeit geblockt wurde, deshalb ist nicht bekannt, ob es geklappt hat. Sieh in deinem Kalender nach, bevor du sie noch einmal blockst."
+  "botdot stopped while it was blocking this time, so it is not known whether it was done. Look in your calendar before you block it again.": "botdot wurde beendet, während diese Zeit geblockt wurde, deshalb ist nicht bekannt, ob es geklappt hat. Sieh in deinem Kalender nach, bevor du sie noch einmal blockst.",
+  "Your job \"{job}\" could not run: {problem}": "Dein Job „{job}“ konnte nicht laufen: {problem}",
+  "{name}'s run was stopped too.": "Der Durchlauf von {name} wurde ebenfalls gestoppt.",
+  "The runs of {names} were stopped too.": "Die Durchläufe von {names} wurden ebenfalls gestoppt.",
+  "{date} at {time}": "{date} um {time}",
+  "{bot} had {max} things waiting.": "Bei {bot} warteten {max} Dinge.",
+  "{name}'s usage limit was reached.": "Das Nutzungslimit von {name} war erreicht.",
+  "Did not run at {time}: {why}": "Nicht gelaufen um {time}: {why}",
+  "Did not run on {time}: {why}": "Nicht gelaufen am {time}: {why}",
+  "Last run at {time}: {what}, {n} times in a row since {since}.": {
+    "one": "Letzter Durchlauf um {time}: {what}, {n}-mal in Folge seit {since}.",
+    "other": "Letzter Durchlauf um {time}: {what}, {n}-mal in Folge seit {since}."
+  },
+  "Last run on {time}: {what}, {n} times in a row since {since}.": {
+    "one": "Letzter Durchlauf am {time}: {what}, {n}-mal in Folge seit {since}.",
+    "other": "Letzter Durchlauf am {time}: {what}, {n}-mal in Folge seit {since}."
+  },
+  "Last run at {time}: {what}.": "Letzter Durchlauf um {time}: {what}.",
+  "Last run on {time}: {what}.": "Letzter Durchlauf am {time}: {what}.",
+  "Claude Code on this machine is too old for botdot ({number}): it cannot read a bot's instructions from a private file, and botdot never puts them on the command line. Update Claude Code and restart botdot; until then no bot can run and the Chief cannot reply.": "Claude Code auf diesem Computer ist zu alt für botdot ({number}): Es kann die Anweisungen eines Bots nicht aus einer privaten Datei lesen, und botdot legt sie nie in die Befehlszeile. Aktualisiere Claude Code und starte botdot neu; bis dahin kann kein Bot laufen und der Stabschef nicht antworten.",
+  "Claude Code on this machine is too old for botdot: it cannot read a bot's instructions from a private file, and botdot never puts them on the command line. Update Claude Code and restart botdot; until then no bot can run and the Chief cannot reply.": "Claude Code auf diesem Computer ist zu alt für botdot: Es kann die Anweisungen eines Bots nicht aus einer privaten Datei lesen, und botdot legt sie nie in die Befehlszeile. Aktualisiere Claude Code und starte botdot neu; bis dahin kann kein Bot laufen und der Stabschef nicht antworten.",
+  "Claude Code ({version}) finished without a reply botdot could read. A Claude Code update may have changed how it answers; botdot needs an update to match.": "Claude Code ({version}) wurde ohne eine Antwort beendet, die botdot lesen konnte. Ein Update von Claude Code hat möglicherweise geändert, wie es antwortet; botdot braucht ein passendes Update.",
+  "unknown version": "unbekannte Version",
+  "My message didn't reach Claude in time, so I couldn't answer. Send it again.": "Meine Nachricht ist nicht rechtzeitig bei Claude angekommen, deshalb konnte ich nicht antworten. Sende sie noch einmal.",
+  "Something went wrong and I couldn't finish. It said: “{why}”.": "Etwas ist schiefgelaufen und ich konnte nicht fertig werden. Die Meldung war: „{why}“.",
+  "Something went wrong and I couldn't finish.": "Etwas ist schiefgelaufen und ich konnte nicht fertig werden.",
+  "Failed {n} times since {time}.": {
+    "one": "Seit {time} {n}-mal fehlgeschlagen.",
+    "other": "Seit {time} {n}-mal fehlgeschlagen."
+  },
+  "You stopped this reply.": "Du hast diese Antwort gestoppt.",
+  "This reply was stopped because Claude was signed out.": "Diese Antwort wurde gestoppt, weil Claude abgemeldet wurde.",
+  "botdot was off.": "botdot war ausgeschaltet.",
+  "its last run was still going.": "der letzte Durchlauf lief noch.",
+  "Claude was signed out.": "Claude war abgemeldet."
 }

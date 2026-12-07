@@ -773,5 +773,42 @@
   "The time may be blocked already: look in your calendar first. If it is not there, ask the Chief for it again.": "Возможно, время уже заблокировано: сначала загляните в календарь. Если его там нет, попросите Шефа ещё раз.",
   "You blocked it already.": "Вы уже заблокировали.",
   "Answer \"block\" or \"no\".": "Ответьте «block» или «no».",
-  "botdot stopped while it was blocking this time, so it is not known whether it was done. Look in your calendar before you block it again.": "botdot остановился в момент блокировки этого времени, поэтому неизвестно, получилось ли. Загляните в календарь, прежде чем блокировать снова."
+  "botdot stopped while it was blocking this time, so it is not known whether it was done. Look in your calendar before you block it again.": "botdot остановился в момент блокировки этого времени, поэтому неизвестно, получилось ли. Загляните в календарь, прежде чем блокировать снова.",
+  "Your job \"{job}\" could not run: {problem}": "Ваше задание «{job}» не удалось запустить: {problem}",
+  "{name}'s run was stopped too.": "Запуск {name} тоже остановлен.",
+  "The runs of {names} were stopped too.": "Запуски {names} тоже остановлены.",
+  "{date} at {time}": "{date} в {time}",
+  "{bot} had {max} things waiting.": "У {bot} в очереди уже было {max} дел.",
+  "{name}'s usage limit was reached.": "Лимит {name} исчерпан.",
+  "Did not run at {time}: {why}": "Не запускалось в {time}: {why}",
+  "Did not run on {time}: {why}": "Не запускалось {time}: {why}",
+  "Last run at {time}: {what}, {n} times in a row since {since}.": {
+    "one": "Последний запуск в {time}: {what}, {n} раз подряд с {since}.",
+    "few": "Последний запуск в {time}: {what}, {n} раза подряд с {since}.",
+    "many": "Последний запуск в {time}: {what}, {n} раз подряд с {since}."
+  },
+  "Last run on {time}: {what}, {n} times in a row since {since}.": {
+    "one": "Последний запуск {time}: {what}, {n} раз подряд с {since}.",
+    "few": "Последний запуск {time}: {what}, {n} раза подряд с {since}.",
+    "many": "Последний запуск {time}: {what}, {n} раз подряд с {since}."
+  },
+  "Last run at {time}: {what}.": "Последний запуск в {time}: {what}.",
+  "Last run on {time}: {what}.": "Последний запуск {time}: {what}.",
+  "Claude Code on this machine is too old for botdot ({number}): it cannot read a bot's instructions from a private file, and botdot never puts them on the command line. Update Claude Code and restart botdot; until then no bot can run and the Chief cannot reply.": "Claude Code на этом компьютере слишком старый для botdot ({number}): он не умеет читать инструкции бота из закрытого файла, а botdot никогда не передаёт их в командной строке. Обновите Claude Code и перезапустите botdot; до тех пор ни один бот не сможет работать, а Шеф не сможет отвечать.",
+  "Claude Code on this machine is too old for botdot: it cannot read a bot's instructions from a private file, and botdot never puts them on the command line. Update Claude Code and restart botdot; until then no bot can run and the Chief cannot reply.": "Claude Code на этом компьютере слишком старый для botdot: он не умеет читать инструкции бота из закрытого файла, а botdot никогда не передаёт их в командной строке. Обновите Claude Code и перезапустите botdot; до тех пор ни один бот не сможет работать, а Шеф не сможет отвечать.",
+  "Claude Code ({version}) finished without a reply botdot could read. A Claude Code update may have changed how it answers; botdot needs an update to match.": "Claude Code ({version}) завершился без ответа, который botdot смог бы прочитать. Обновление Claude Code могло изменить формат ответа; botdot нужно обновить, чтобы он с ним совпадал.",
+  "unknown version": "неизвестная версия",
+  "My message didn't reach Claude in time, so I couldn't answer. Send it again.": "Моё сообщение не дошло до Claude вовремя, поэтому я не смог ответить. Отправьте его ещё раз.",
+  "Something went wrong and I couldn't finish. It said: “{why}”.": "Что-то пошло не так, и я не смог закончить. Сообщение: «{why}».",
+  "Something went wrong and I couldn't finish.": "Что-то пошло не так, и я не смог закончить.",
+  "Failed {n} times since {time}.": {
+    "one": "Сбоев с {time}: {n}.",
+    "few": "Сбоев с {time}: {n}.",
+    "many": "Сбоев с {time}: {n}."
+  },
+  "You stopped this reply.": "Вы остановили этот ответ.",
+  "This reply was stopped because Claude was signed out.": "Ответ остановлен, потому что произошёл выход из Claude.",
+  "botdot was off.": "botdot был выключен.",
+  "its last run was still going.": "предыдущий запуск ещё шёл.",
+  "Claude was signed out.": "произошёл выход из Claude."
 }

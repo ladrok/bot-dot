@@ -231,3 +231,17 @@ test('a look is told the open money items', () => {
   assert.deepEqual(attention.forLook(items, { kind: 'look' }).map((i) => i.key), ['money:stripe:dispute:dp_1']);
   assert.deepEqual(attention.forLook(items, { kind: 'brief' }).map((i) => i.key), ['money:stripe:dispute:dp_1']);
 });
+
+test("a money item is put to no one: Jev is never asked about an amount or a customer, and a weight-2 one waits for the next look", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-agenda-'));
+  try {
+    const asked = [];
+    const a = attention.create({ dataDir: dir, config: () => ({ router: 'jev', key: 'k' }), fetch: async (...args) => { asked.push(args); throw new Error('Jev must not be asked'); } });
+    const { s } = make({ apps: ['stripe'] });
+    await s.read(NOW);
+    a.refresh(s.signals(NOW), NOW);
+    assert.equal(a.open().filter((i) => i.kind === 'money' && i.weight === 2).length, 2);
+    assert.equal(await a.wake({ now: NOW, nextLook: '12:00', nextInMin: 120 }), null, 'no look starts for it');
+    assert.deepEqual(asked, [], 'nothing was sent to Jev');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

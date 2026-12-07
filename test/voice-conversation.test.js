@@ -2,13 +2,13 @@
 // botdot checks it with ElevenLabs (here a stand-in), keeps it encrypted with the Vault's key and answers only its last
 // four; it mints a single-use token for speech to text, lists the voices and streams the speech of a sentence through;
 // a spoken message (`voice: true`) is the owner's own words in the chat and a run with one more instruction; and the page's
-// policy allows one more address.
+// policy allows one more address. A speech the page stops asking for (it was spoken over) ends botdot's request to ElevenLabs.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
-const { startServer, makeBot } = require('./helpers');
+const { startServer, makeBot, heldRun, readData, waitFor } = require('./helpers');
 
 const KEY = 'stand-in-voice-key-own-wxyz';
 const OTHER = 'stand-in-voice-key-other-ffff';
@@ -16,6 +16,9 @@ const REFUSED = 'stand-in-voice-key-refused';
 
 // A stand-in for ElevenLabs: the list of voices (one page of one is the key check), the single-use token and the speech.
 const asked = [];
+// The speeches that never end: "Long one." streams until its connection is closed, "Slow one." never answers; each is
+// told when ElevenLabs sees the connection of botdot closed.
+const endless = [];
 const eleven = http.createServer((req, res) => {
   let body = '';
   req.on('data', (c) => (body += c));
@@ -28,6 +31,14 @@ const eleven = http.createServer((req, res) => {
     if (u.pathname === '/v2/voices') return json({ voices: [{ voice_id: 'v-own', name: 'Mine', category: 'cloned' }, { voice_id: 'v-aria', name: 'Aria', category: 'premade' }], has_more: false });
     if (u.pathname === '/v1/single-use-token/realtime_scribe' && req.method === 'POST') return json({ token: 'sutkn_stand_in' });
     if (u.pathname.startsWith('/v1/text-to-speech/') && u.pathname.endsWith('/stream') && req.method === 'POST') {
+      const said = JSON.parse(body).text;
+      if (said === 'Long one.' || said === 'Slow one.') {
+        const it = { said, closed: false };
+        endless.push(it);
+        const timer = said === 'Long one.' ? (res.writeHead(200, { 'Content-Type': 'audio/mpeg' }), setInterval(() => res.write('ID3-more-'), 10)) : null;
+        res.on('close', () => { it.closed = true; clearInterval(timer); });
+        return;
+      }
       res.writeHead(200, { 'Content-Type': 'audio/mpeg' });
       res.write('ID3-first-');
       return setTimeout(() => res.end('second'), 20);
@@ -120,6 +131,28 @@ test('a text to speak is limited: none, or more than 600 characters, is refused'
   assert.equal((await srv.api('/voice/speak', { method: 'POST', body: { text: 'a'.repeat(600) } })).status, 200);
 });
 
+test('a speech the page stops asking for ends the request to ElevenLabs, whether its audio had begun or not', async () => {
+  const stops = async (said) => {
+    const gone = new AbortController();
+    const asking = fetch(`${srv.base}/api/voice/speak`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Bot-Dot': '1' }, body: JSON.stringify({ text: said }), signal: gone.signal });
+    const it = await waitFor(() => endless.find((e) => e.said === said && !e.closed && !e.seen), { what: `ElevenLabs to be asked for "${said}"` });
+    it.seen = true;
+    assert.equal(it.closed, false, 'its request is open');
+    if (said === 'Long one.') {
+      const reader = (await asking).body.getReader();
+      assert.ok((await reader.read()).value.length > 0, 'audio is coming through');
+    }
+    gone.abort(); // the page's fetch aborted: the owner spoke over it
+    await asking.catch(() => {});
+    await waitFor(() => it.closed, { what: `ElevenLabs to see the connection of "${said}" closed` });
+  };
+  await stops('Long one.');
+  await stops('Slow one.');
+  assert.equal(endless.length, 2);
+  // Nothing is left half done: botdot speaks again as before.
+  assert.equal(await fetch(`${srv.base}/api/voice/speak`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Bot-Dot': '1' }, body: JSON.stringify({ text: 'Fine.' }) }).then((r) => r.text()), 'ID3-first-second');
+});
+
 test("the Chief's tools have no voice: the owner's alone", async () => {
   for (const [p, method] of [['/voice', 'GET'], ['/voice/token', 'POST'], ['/voice/key', 'DELETE']]) assert.equal((await srv.asChief(p, { method })).status, 403, p);
   assert.equal((await srv.api('/voice')).data.key, '…wxyz', 'nothing was removed');
@@ -146,6 +179,32 @@ test('a spoken message is the owner\'s own words in the chat, and its run alone 
     const r = await run(body, call);
     assert.doesNotMatch(r.text, /talking to you by voice/, what);
   }
+});
+
+test('a spoken message that waits for a free place is still a spoken message when its run starts, and its text is still the owner\'s words', async () => {
+  const bot = await makeBot(srv, { name: 'Busy Talker', emoji: '🗣️' });
+  const isRunOf = (x) => x.args.includes(`${bot.emoji} ${bot.name}`);
+  const send = (body) => srv.api(`/bots/${bot.id}/run`, { method: 'POST', body });
+  srv.reply('Done.');
+  const first = await heldRun(srv, bot, 'Task one');
+  const two = await send({ prompt: 'Task two' });
+  const rec2 = await srv.nextRun(isRunOf, 'the second run');
+  const three = await send({ prompt: 'Task three' });
+  const rec3 = await srv.nextRun(isRunOf, 'the third run');
+  const queued = await send({ prompt: 'what is on today', voice: true });
+  assert.deepEqual([queued.status, queued.data.status], [201, 'queued'], 'the bot has three runs going: it waits');
+  assert.equal(readData(srv.data, 'queue.json').queues[bot.id].find((x) => x.runId === queued.data.id).voice, true, 'and keeps that it was spoken');
+
+  srv.unhold();
+  for (const r of [first.rec, rec2, rec3]) srv.release(r);
+  const rec = await srv.nextRun((x) => isRunOf(x) && x.stdin.includes('what is on today'), 'the queued run');
+  const done = await srv.finished(queued.data.id);
+  assert.match(`${rec.system}\n${rec.stdin}`, /talking to you by voice/, 'its run is told to answer to be heard');
+  assert.match(rec.system, /a few short spoken sentences/);
+  assert.equal(rec.stdin.trim(), 'what is on today');
+  assert.equal(done.prompt, 'what is on today', 'the stored message has no instruction in it');
+  assert.doesNotMatch(done.prompt, /voice|spoken/i);
+  for (const id of [first.run.id, two.data.id, three.data.id]) await srv.finished(id);
 });
 
 test('a key removed is gone: the file, the answers, and the speech', async () => {

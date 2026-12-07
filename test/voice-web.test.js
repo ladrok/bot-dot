@@ -2,7 +2,8 @@
 // the browser (a microphone, an audio element, a WebSocket) and botdot: the button appears only with a key, the socket
 // opens with the options the docs name, a committed transcript is sent as a spoken message, the reply draft is spoken a
 // sentence at a time (the first short), the voice heard again is no interruption, speaking over it is, and hanging up
-// lets everything go.
+// lets everything go. What the owner talks over is not paid for: a piece is fetched (and played) one ahead of the one playing,
+// and an interruption or a hang-up aborts every fetch that is going.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -15,15 +16,16 @@ const tick = () => new Promise((r) => setTimeout(r, 5));
 // One element of the stand-in page: its parts are looked up by selector.
 const el = (parts = {}) => ({ parts, dataset: {}, classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, getAttribute: () => '', set innerHTML(_) {}, textContent: '', isConnected: true, offsetParent: {}, remove() { this.isConnected = false; } });
 
-function page({ features = ['voice-conversation'], key = '…wxyz', language = 'pl' } = {}) {
-  const log = { sockets: [], sent: [], spoken: [], toasts: [], stopped: 0, plays: [], paused: 0 };
+// slow: what is asked of /api/voice/speak waits (log.fetches, each with its signal and a resolve()) until it is aborted or resolved.
+function page({ features = ['voice-conversation'], key = '…wxyz', language = 'pl', slow = false } = {}) {
+  const log = { sockets: [], sent: [], spoken: [], fetches: [], toasts: [], stopped: 0, plays: [], paused: 0 };
   class WebSocket {
     static OPEN = 1;
     constructor(url) { this.url = url; this.readyState = 1; this.frames = []; log.sockets.push(this); }
     send(f) { this.frames.push(JSON.parse(f)); }
     close() { this.closed = true; }
   }
-  class Audio { constructor() { this.paused = true; } play() { log.plays.push(this.src); return Promise.resolve(); } pause() { log.paused++; } }
+  class Audio { constructor() { this.paused = true; log.audio = this; } play() { log.plays.push(this.src); return Promise.resolve(); } pause() { log.paused++; } }
   const form = el({ '.send-btn': null, '.composer-box': null, '.voice-btn': null });
   form.parts['.send-btn'] = { insertAdjacentHTML() { form.parts['.voice-btn'] = el(); } };
   form.parts['.composer-box'] = { before() {} };
@@ -36,15 +38,30 @@ function page({ features = ['voice-conversation'], key = '…wxyz', language = '
     navigator: { mediaDevices: { getUserMedia: async (c) => { log.constraints = c; return stream; } } },
     AudioContext: class { constructor() { this.audioWorklet = { addModule: async (u) => { log.module = u; } }; } createMediaStreamSource() { return { connect() {} }; } async resume() {} async close() {} },
     AudioWorkletNode: class { constructor() { this.port = {}; log.node = this; } },
-    WebSocket, Audio, URLSearchParams, btoa, console, setTimeout, setInterval, clearInterval, Uint8Array, String,
+    WebSocket, Audio, AbortController, URLSearchParams, btoa, console, setTimeout, setInterval, clearInterval, Uint8Array, String,
     URL: { createObjectURL: () => 'blob:x', revokeObjectURL() {} },
-    fetch: async (url, opts) => { log.spoken.push(JSON.parse(opts.body).text); return { ok: true, blob: async () => ({}) }; },
+    fetch: (url, opts) => {
+      const text = JSON.parse(opts.body).text;
+      log.spoken.push(text);
+      const answer = { ok: true, blob: async () => ({}) };
+      const entry = { text, signal: opts.signal };
+      log.fetches.push(entry);
+      if (!slow) return Promise.resolve(answer);
+      return new Promise((resolve, reject) => {
+        entry.resolve = () => resolve(answer);
+        opts.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
+      });
+    },
     sendVoiceMessage: async (botId, text) => { log.sent.push([botId, text]); return { id: 'r1' }; },
   });
   vm.runInContext(`${read('speech-text.js')}\n${read('voice.js')}\nthis.Voice = Voice;`, ctx);
   return { ctx, log, form, Voice: ctx.Voice, ws: () => log.sockets.at(-1), say: (o) => log.sockets.at(-1).onmessage({ data: JSON.stringify(o) }) };
 }
 const bot = { id: 'b1' };
+// The piece playing ends, as the audio element says, for as long as there is one: a few turns of the page's promises each.
+const playOut = async (p) => { for (let i = 0; i < 10; i++) { await tick(); p.log.audio.onended?.(); } };
+const LONG = 'Well, here is a long first sentence that goes on and on, with clauses, and more words until it finally ends. Second one! Third. Fo';
+const open = async (p) => { p.Voice.attach(p.form, bot); await tick(); p.form.parts['.voice-btn'].onclick(); await tick(); };
 
 test('web: the voice button is there only with the feature and a saved key', async () => {
   for (const o of [{ features: [] }, { key: null }]) {
@@ -99,9 +116,11 @@ test('web: the reply draft is spoken a sentence at a time, the first short, each
   await tick();
   assert.equal(p.log.spoken[0], 'Well, here is a long first sentence that goes on and on, with clauses,', 'cut at the last clause that fits');
   assert.ok(p.log.spoken[0].length <= 90);
+  await playOut(p);
   assert.deepEqual(p.log.spoken.slice(1), ['and more words until it finally ends.', 'Second one!', 'Third.']);
   p.ctx.state.runs = [{ ...run, status: 'success', result: 'Well, here is a long first sentence that goes on and on, with clauses, and more words until it finally ends. Second one! Third. Fourth.\n[[choices: Yes | No]]' }];
   await p.Voice.ended(run);
+  await playOut(p);
   assert.equal(p.log.spoken.at(-1), 'Fourth.');
   assert.equal(p.log.spoken.length, 5, 'nothing twice');
   p.Voice.hangUp();
@@ -133,6 +152,65 @@ test('web: the voice heard again is no interruption; speaking over it stops it a
   await p.Voice.ended(run);
   assert.equal(p.log.spoken.length, before, 'the rest of that reply is not said');
   p.Voice.hangUp();
+});
+
+test('web: a piece is fetched one ahead of the one playing, no more, and the next once that one ends', async () => {
+  const p = page({ slow: true });
+  await open(p);
+  const run = { id: 'r1', botId: 'b1', status: 'running', trigger: 'manual' };
+  p.ctx.state.runs = [run];
+  p.Voice.draft(run, LONG);
+  await tick();
+  assert.deepEqual(p.log.fetches.map((f) => f.text), ['Well, here is a long first sentence that goes on and on, with clauses,', 'and more words until it finally ends.'], 'the first, and the one after it: Second one! and Third. wait');
+  p.Voice.draft(run, `${LONG}rth. Fifth sentence here. Si`);
+  await tick();
+  assert.equal(p.log.fetches.length, 2, 'more sentences fetch nothing more');
+  p.log.fetches[0].resolve();
+  await tick();
+  assert.equal(p.log.plays.filter((src) => src === 'blob:x').length, 1, 'the first plays');
+  assert.equal(p.log.fetches.length, 2, 'and still no third');
+  p.log.fetches[1].resolve();
+  p.log.audio.onended();
+  await tick();
+  assert.equal(p.log.fetches.length, 3, 'the second is playing now, and the third is the one ahead');
+  assert.equal(p.log.fetches[2].text, 'Second one!');
+  assert.ok(p.log.fetches.every((f) => !f.signal.aborted), 'nothing is aborted by playing on');
+  p.Voice.hangUp();
+});
+
+test('web: speaking over the voice aborts what is being fetched, and what waits is never fetched', async () => {
+  const p = page({ slow: true });
+  await open(p);
+  const run = { id: 'r1', botId: 'b1', status: 'running', trigger: 'manual' };
+  p.ctx.state.runs = [run];
+  p.Voice.draft(run, LONG);
+  await tick();
+  assert.equal(p.log.fetches.length, 2);
+  assert.deepEqual(p.log.fetches.map((f) => f.signal.aborted), [false, false]);
+  p.say({ message_type: 'partial_transcript', text: 'stop talking' });
+  assert.deepEqual(p.log.fetches.map((f) => f.signal.aborted), [true, true], 'both requests are cancelled, not read to their end');
+  await tick();
+  assert.equal(p.log.fetches.length, 2, 'and the rest of the reply is not fetched');
+  assert.equal(p.log.plays.filter((src) => src === 'blob:x').length, 0, 'nothing plays');
+  assert.deepEqual(p.log.toasts, [], 'a request that was aborted is no failure to tell');
+  p.Voice.draft(run, `${LONG}rth. Fifth sentence here. Si`);
+  await tick();
+  assert.equal(p.log.fetches.length, 2, 'what the runs go on writing of it is not said');
+  p.Voice.hangUp();
+});
+
+test('web: hanging up aborts what is being fetched', async () => {
+  const p = page({ slow: true });
+  await open(p);
+  const run = { id: 'r1', botId: 'b1', status: 'running', trigger: 'manual' };
+  p.ctx.state.runs = [run];
+  p.Voice.draft(run, LONG);
+  await tick();
+  assert.equal(p.log.fetches.length, 2);
+  p.Voice.hangUp();
+  assert.deepEqual(p.log.fetches.map((f) => f.signal.aborted), [true, true]);
+  await tick();
+  assert.deepEqual(p.log.toasts, []);
 });
 
 test('web: no run of a job, or one that was going before, is spoken; a refusal from ElevenLabs ends the conversation', async () => {

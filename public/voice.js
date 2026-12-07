@@ -36,21 +36,28 @@ const Voice = (() => {
 
   const player = (() => {
     const audio = new Audio();
-    let queue = []; // { text, url: Promise<blob url | null> }
-    let playing = null;
+    let queue = []; // { text, controller, url: Promise<blob url | null> | null (not fetched yet) }
+    let playing = null; // the piece being fetched for playing, or playing
     let generation = 0;
     let said = []; // the last pieces, for telling the voice from the owner: { text, at }
     const listeners = new Set();
     const changed = () => listeners.forEach((fn) => fn());
-    const forget = (item) => item.url.then((u) => u && URL.revokeObjectURL(u));
-    const fetchAudio = (text, g) => fetch('/api/voice/speak', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Bot-Dot': '1' }, body: JSON.stringify({ text }) })
+    const forget = (item) => item.url?.then((u) => u && URL.revokeObjectURL(u));
+    // What is fetched is billed by ElevenLabs, so what the owner talks over is aborted (the server ends its request too).
+    const abort = (item) => { try { item.controller.abort(); } catch { /* done */ } };
+    const fetchAudio = (item, g) => fetch('/api/voice/speak', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Bot-Dot': '1' }, body: JSON.stringify({ text: item.text }), signal: item.controller.signal })
       .then((res) => { if (!res.ok) throw new Error(String(res.status)); return res.blob(); })
       .then((blob) => (g === generation ? URL.createObjectURL(blob) : null))
-      .catch(() => { if (g === generation && call && !call.spokeFailed) { call.spokeFailed = true; toast(tr("Couldn't speak the reply. Check the ElevenLabs key in Settings."), true); } return null; });
+      .catch(() => { if (g === generation && !item.controller.signal.aborted && call && !call.spokeFailed) { call.spokeFailed = true; toast(tr("Couldn't speak the reply. Check the ElevenLabs key in Settings."), true); } return null; });
+    // The piece playing and the one after it are fetched, no more: the rest waits, so speech talked over is not paid for.
+    function fetchAhead() {
+      for (const item of [playing, queue[0]]) if (item && !item.url) item.url = fetchAudio(item, generation);
+    }
     async function next() {
-      if (playing || !queue.length) { changed(); return; }
+      if (playing || !queue.length) { fetchAhead(); changed(); return; }
       const item = (playing = queue.shift());
       const g = generation;
+      fetchAhead();
       changed();
       const url = await item.url;
       if (g !== generation) return;
@@ -61,14 +68,14 @@ const Voice = (() => {
       audio.play().catch(done);
     }
     return {
-      // Fetched at once (the next piece is ready when the one before ends), played in order.
-      say(text) { queue.push({ text, url: fetchAudio(text, generation) }); next(); },
-      // The owner spoke over it: what is playing stops, what waits is dropped.
+      // Played in order; the next piece is fetched while one plays (and no further ahead).
+      say(text) { queue.push({ text, controller: new AbortController(), url: null }); next(); },
+      // The owner spoke over it (or hung up): what is playing stops, what waits is dropped, and what is being fetched is aborted.
       stop() {
         generation++;
         audio.onended = audio.onerror = null;
         audio.pause();
-        queue.forEach(forget);
+        for (const item of [playing, ...queue]) if (item) { abort(item); forget(item); }
         queue = [];
         playing = null;
         changed();

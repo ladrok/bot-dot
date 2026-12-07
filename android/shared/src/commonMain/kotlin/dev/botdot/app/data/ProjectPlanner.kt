@@ -613,7 +613,7 @@ object ProjectStandup {
 object ProjectPlan {
     class Row(val text: String, val team: CompanyTeam?, val color: String?)
 
-    /** The plan to show: one with items that waits for the owner's Approve; null for none. An approved plan's items are to-dos in the list (ADR 325). */
+    /** The plan to show: one with items that waits for the owner's Approve; null for none. An approved plan's items are to-dos in the list (ADR 326). */
     fun of(c: Company): WeekPlan? = c.plan?.takeIf { it.items.isNotEmpty() && !it.approved }
 
     fun rows(c: Company): List<Row> = of(c)?.items.orEmpty().map { x ->

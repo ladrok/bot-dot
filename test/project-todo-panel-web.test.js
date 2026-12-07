@@ -14,7 +14,7 @@ test('web: the To-do panel draws the items, the week plan and the decisions, and
   assert.ok(panel.length > 200, 'found the panel');
   assert.match(panel, /const items = CompanyTodo\.shown\(c\.todos, filter, new Set\(lingering\.keys\(\)\)\);/);
   assert.match(panel, /\$\{asks \? planHTML\(c\) : ''\}/, 'the plan keeps its Approve here for now');
-  assert.match(home, /if \(!p\?\.items\.length \|\| p\.approved\) return '';/, 'an approved plan is no card: its items are to-dos (ADR 325)');
+  assert.match(home, /if \(!p\?\.items\.length \|\| p\.approved\) return '';/, 'an approved plan is no card: its items are to-dos (ADR 326)');
   assert.match(panel, /decisionsHTML\(c\)/);
   for (const gone of ['projectNeeds', 'projectAsking', 'standup', 'data-cf-need', 'data-cf-reply', 'needLine', 'actLabel', 'answersInline']) {
     assert.ok(!panel.includes(gone), `the panel does not draw ${gone}`);

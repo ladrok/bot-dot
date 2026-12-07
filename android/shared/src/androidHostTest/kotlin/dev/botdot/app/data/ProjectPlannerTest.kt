@@ -97,7 +97,7 @@ class ProjectPlannerTest {
         assertEquals("Polish first", ProjectDecisions.textOf(p.decisions!![1], ongoing = false))
         assertTrue(ProjectDecisions.dayOf(p.decisions!![1])!!.startsWith("2026-11-1"))
         val approved = CompanySetup.of("""{"id":"c1","phase":"running","plan":{"items":[{"text":"Ship sign-up"}],"approved":true}}""")
-        assertNull("an approved plan is no card: its items are to-dos (ADR 325)", ProjectTodo.panel(approved, bots, "all", f).plan)
+        assertNull("an approved plan is no card: its items are to-dos (ADR 326)", ProjectTodo.panel(approved, bots, "all", f).plan)
         assertTrue(ProjectTodo.panel(approved, bots, "all", f).planRows.isEmpty())
         val bots2 = ProjectTodo.panel(c, bots, "bots", f)
         assertNull("Bots: no plan", bots2.plan); assertEquals(2, bots2.decisions?.size)

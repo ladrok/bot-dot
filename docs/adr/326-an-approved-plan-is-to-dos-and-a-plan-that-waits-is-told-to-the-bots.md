@@ -1,4 +1,4 @@
-# ADR-325: An approved plan is to-dos, and a plan that waits is told to the bots
+# ADR-326: An approved plan is to-dos, and a plan that waits is told to the bots
 
 - **Status:** Accepted (2026-12-07, the owner's decision)
 - **Owning task:** the owner's report of 7 December 2026: asked to "remove ios todos", the project's manager bot answered there was none, while the plan card in the same panel held "iOS: TestFlight as soon as Apple activates the account"

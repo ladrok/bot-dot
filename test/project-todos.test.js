@@ -340,7 +340,7 @@ test('a bot ticking a repeating item at the cap gets a clear answer, not an erro
   } finally { srv.unhold(); }
 });
 
-// ---------- the Chief's plan beside the list (ADR 325) ----------
+// ---------- the Chief's plan beside the list (ADR 326) ----------
 
 test('a plan that waits for the owner is told to the team bots and listed by list_project_todos; Approve makes it to-dos', async (t) => {
   await seed([]);

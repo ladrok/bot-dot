@@ -230,7 +230,7 @@
   }
   function planHTML(c) {
     const p = c.plan;
-    if (!p?.items.length || p.approved) return ''; // approved, its items are to-dos in the list below (ADR 325)
+    if (!p?.items.length || p.approved) return ''; // approved, its items are to-dos in the list below (ADR 326)
     const colorOfItem = (x) => c.objectives.find((o) => o.id === x.objective)?.color;
     // The team that does it (#696): its name in its colour.
     const teamOfItem = (x) => c.teams.find((t) => t.id === x.team);

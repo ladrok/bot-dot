@@ -1,4 +1,4 @@
-// The Chief's weekly plan and the to-do are one list to the owner (ADR 325): the plan is a proposal until the owner
+// The Chief's weekly plan and the to-do are one list to the owner (ADR 326): the plan is a proposal until the owner
 // approves it; then each item is a to-do (for its team's lead, due the Sunday of the week, by the Chief), once. While it
 // waits, the project's bots are told of it, so none says an item the owner sees does not exist.
 const { test } = require('node:test');

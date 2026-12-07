@@ -3,7 +3,7 @@
 - **Status:** Accepted (2026-10-29)
 - **Owning task:** [#696](https://github.com/ladrok/bot-dot/issues/696), spec [#687](https://github.com/ladrok/bot-dot/issues/687)
 
-**What the lead is started on is amended by [ADR 325](325-an-approved-plan-is-to-dos-and-a-plan-that-waits-is-told-to-the-bots.md):** after Approve the plan's items are to-dos, and the lead is started on the open ones that are for it.
+**What the lead is started on is amended by [ADR 326](326-an-approved-plan-is-to-dos-and-a-plan-that-waits-is-told-to-the-bots.md):** after Approve the plan's items are to-dos, and the lead is started on the open ones that are for it.
 
 **Automatic reporting is superseded by [ADR 240](240-project-updates-use-recorded-work-in-the-primary-conversation.md).** Legacy settings and history remain; approved plan execution remains unchanged.
 

@@ -711,5 +711,23 @@
   "The Chief is doing this one.": "Bunu Şef yapıyor.",
   "A newer version of this mail has replaced it.": "Bu e-postanın daha yeni bir sürümü onun yerini aldı.",
   "botdot no longer has this action. Ask the Chief for it again.": "botdot'ta artık bu işlem yok. Şef'ten tekrar iste.",
-  "Give from and to as days like 2026-10-01, with from no later than to.": "`from` ve `to` değerlerini 2026-10-01 gibi gün olarak verin; `from`, `to`'dan sonra olamaz."
+  "Give from and to as days like 2026-10-01, with from no later than to.": "`from` ve `to` değerlerini 2026-10-01 gibi gün olarak verin; `from`, `to`'dan sonra olamaz.",
+  "{who} wait for your OK": {
+    "one": "{who} onayını bekliyor",
+    "other": "{who} onayını bekliyor"
+  },
+  "{who} have cards in Needs you": {
+    "one": "«Seni bekliyor» bölümünde {who} için kart var",
+    "other": "«Seni bekliyor» bölümünde {who} için kartlar var"
+  },
+  "Jobs of {who} failed": {
+    "one": "{who} adlı botun işi başarısız oldu",
+    "other": "{who} adlı botların işleri başarısız oldu"
+  },
+  "Reports from {who} are ready": {
+    "one": "{who} adlı botun raporu hazır",
+    "other": "{who} adlı botların raporları hazır"
+  },
+  "{a} and {b}": "{a} ve {b}",
+  "{a}, {b} and others": "{a}, {b} ve diğerleri"
 }

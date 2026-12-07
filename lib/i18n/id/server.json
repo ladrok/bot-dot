@@ -669,5 +669,19 @@
   "The Chief is doing this one.": "Yang ini sedang ditangani Kepala Staf.",
   "A newer version of this mail has replaced it.": "Versi email yang lebih baru sudah menggantikannya.",
   "botdot no longer has this action. Ask the Chief for it again.": "botdot sudah tidak menyimpan tindakan ini. Minta Kepala Staf membuatnya lagi.",
-  "Give from and to as days like 2026-10-01, with from no later than to.": "Isi `from` dan `to` sebagai hari seperti 2026-10-01, dengan `from` tidak lebih lambat dari `to`."
+  "Give from and to as days like 2026-10-01, with from no later than to.": "Isi `from` dan `to` sebagai hari seperti 2026-10-01, dengan `from` tidak lebih lambat dari `to`.",
+  "{who} wait for your OK": {
+    "other": "{who} menunggu persetujuanmu"
+  },
+  "{who} have cards in Needs you": {
+    "other": "{who} punya kartu di «Menunggumu»"
+  },
+  "Jobs of {who} failed": {
+    "other": "Tugas {who} gagal"
+  },
+  "Reports from {who} are ready": {
+    "other": "Laporan {who} sudah siap"
+  },
+  "{a} and {b}": "{a} dan {b}",
+  "{a}, {b} and others": "{a}, {b}, dan lainnya"
 }

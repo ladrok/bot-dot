@@ -669,5 +669,19 @@
   "The Chief is doing this one.": "这一项由幕僚长处理。",
   "A newer version of this mail has replaced it.": "这封邮件已被更新的版本替换。",
   "botdot no longer has this action. Ask the Chief for it again.": "botdot 已不再保留这个操作。请让幕僚长再来一次。",
-  "Give from and to as days like 2026-10-01, with from no later than to.": "请把 `from` 和 `to` 写成 2026-10-01 这样的日期，且 `from` 不能晚于 `to`。"
+  "Give from and to as days like 2026-10-01, with from no later than to.": "请把 `from` 和 `to` 写成 2026-10-01 这样的日期，且 `from` 不能晚于 `to`。",
+  "{who} wait for your OK": {
+    "other": "{who} 等你确认"
+  },
+  "{who} have cards in Needs you": {
+    "other": "{who} 在「待你处理」里有卡片"
+  },
+  "Jobs of {who} failed": {
+    "other": "{who} 的任务失败了"
+  },
+  "Reports from {who} are ready": {
+    "other": "{who} 的汇报已就绪"
+  },
+  "{a} and {b}": "{a}和{b}",
+  "{a}, {b} and others": "{a}、{b}等"
 }

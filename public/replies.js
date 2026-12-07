@@ -37,6 +37,24 @@ addEventListener('blur', () => setTimeout(sayAway, 0));
 document.addEventListener('visibilitychange', () => { sayPresent(); sayAway(); });
 setInterval(sayPresent, 30_000);
 
+// ---------- the catch-up line (catch-up.js, ADR 299) ----------
+// When this page was last in front is kept; coming back after 4 hours or more shows the server's line on the Chief's row, until what it points to or the Chief's chat is opened.
+const catchUp = CatchUp.keeper({ getItem: (k) => localStorage.getItem(k), setItem: (k, v) => localStorage.setItem(k, v) });
+if (!document.hidden) catchUp.came();
+// Back in front with the line turned on, the Chief is read at once: the first read after the return says whether anything waits (catchUp.settle).
+function cameBack(drawAlways) {
+  const was = catchUp.state().on;
+  catchUp.came();
+  if (drawAlways || catchUp.state().on !== was) renderContacts();
+  if (!was && catchUp.state().on) loadChief().then(() => endCatchUp(inFrontView())); // what it points to may be open already
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) catchUp.seen(); else cameBack(true); });
+addEventListener('pagehide', () => catchUp.seen());
+// Another tab turned the line on or off, or opened what it points to: this one draws what is kept now.
+addEventListener('storage', (e) => { if (e.key === null || e.key === CatchUp.KEY) renderContacts(); });
+// While in front it is kept every minute; a gap far longer than that (the computer slept with the page open) is being away too.
+setInterval(() => { if (!document.hidden) cameBack(false); }, CatchUp.TICK_MS);
+
 // ---------- new replies ----------
 
 // The botdot server keeps what you have read and says what is new (unread.js, ADR 005). This page tells it
@@ -81,7 +99,7 @@ const fresh = Fresh.keeper(window, () => api('/version'));
 // The front door's own answer (the request went before the session did, or the account's server wasn't reached) names
 // none of the account's features: they stay unknown, and the next refresh asks again.
 const loadFeatures = () => api('/version').then((v) => { if (v.frontDoor) return; state.features = v.features || []; state.version = { version: v.version, short: v.short }; fresh.seen(v); return typeof AnswerViews === 'object' ? AnswerViews.load(api, state.features) : undefined; }).catch(() => {});
-const loadChief = () => api('/chief').then((c) => { Object.assign(state, { chats: c.chats, chiefBusy: c.busy, chiefUnread: Unread.count(c) }); if (takeChiefName(c.chief?.name)) drawChiefName(); renderContacts(); }).catch(() => {});
+const loadChief = () => { const t0 = Date.now(); return api('/chief').then((c) => { Object.assign(state, { chats: c.chats, chiefBusy: c.busy, chiefUnread: Unread.count(c), catchUpLine: c.catchUp || null }); catchUp.settle(c.catchUp, t0); if (takeChiefName(c.chief?.name)) drawChiefName(); renderContacts(); }).catch(() => {}); };
 
 let readChat = null; // the chat last seen on screen and in front
 let shownChat = null; // the chat last seen on screen, in front or not

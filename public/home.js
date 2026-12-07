@@ -156,6 +156,8 @@ function renderHome() {
 
 // The list's Board and Needs you rows (list.js): Home at its top, or at Today where the cards wait.
 function openHome(today = false) {
+  // Needs you is where this goes: a catch-up line that pointed to it ends (setView sees 'home', not 'needs'; and Home may be open already).
+  if (today && typeof catchUp !== 'undefined' && catchUp.open(state.catchUpLine, 'needs')) renderContacts();
   setView('home');
   const root = $('#view-home');
   if (!root || !isWide()) return;

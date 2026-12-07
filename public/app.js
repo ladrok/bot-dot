@@ -22,6 +22,7 @@ const state = {
   chatId: null,
   chatStream: null,
   chiefUnread: 0, // new replies in all the Chief's chats, for its one row (unread.js)
+  catchUpLine: null, // the server's line for the Chief's row after hours away, { key, text, target } (catch-up.js)
   features: [], // what this botdot server can do (GET /api/version)
   version: null, // its version and short revision, from the same answer (Settings → Version, #1610)
   approvals: null, // what waits for the owner, as the live feed lists it (hello, approvals): a waiting job's `then` is there
@@ -1415,12 +1416,14 @@ async function readAll() {
     const groupsRead = loadGroups(); // the groups, beside the bots (groups.js): never rejects
     // The computers' state comes on its own (#1107): a slow docker never holds the list back.
     const computersRead = api('/computers').catch(() => null);
+    const t0 = Date.now(); // when the Chief's read began: the first after coming back settles the catch-up line (catch-up.js)
     const [bots, runs, activity, chief, cfg] = await Promise.all([api('/bots'), api('/runs?limit=200'), api('/runs?groups&limit=200').catch(() => null), api('/chief'), takeBootSettings() || api('/settings').catch(() => null)]);
     // The first time, the chats are drawn without waiting for it (#1103), and again when it comes: a skill named in
     // a message is then drawn as a mention.
     if (!state.skillLib && skillLib) skillLib.then(() => { if (latest() && state.skillLib) render(); });
     if (!latest()) return; // a read that hung, and a newer one began
-    Object.assign(state, { bots, botsKnown: true, runs, activity: Array.isArray(activity) ? activity : [], chats: chief.chats, chiefBusy: chief.busy, chiefUnread: Unread.count(chief), groups: await groupsRead });
+    Object.assign(state, { bots, botsKnown: true, runs, activity: Array.isArray(activity) ? activity : [], chats: chief.chats, chiefBusy: chief.busy, chiefUnread: Unread.count(chief), catchUpLine: chief.catchUp || null, groups: await groupsRead });
+    if (typeof catchUp !== 'undefined') catchUp.settle(chief.catchUp, t0);
     if (takeChiefName(chief.chief?.name)) drawChiefName();
     if (state.view === 'group' && state.groupId) loadGroupChat(state.groupId);
     // The lines: those of runs and replies that are still going on stay, the rest go. A run's is its working line
@@ -1567,6 +1570,15 @@ function leftStep(e) {
   onStep = !!e.state?.over;
   return left;
 }
+// The catch-up line (catch-up.js) ends when the view IN FRONT of the owner is what it points to, or the Chief's chat. Asked after every show(), not only when
+// the view changes: from one bot's chat to another's the view stays 'bot', and `state.botId` already names the one opened (setView). Asked of what is in
+// front (inFrontView), once the caller is done: a phone's cold start shows the Chief's chat and, the same turn, the list over it (boot.js), and the
+// owner has seen only the list.
+function endCatchUp(v) {
+  if (typeof catchUp !== 'undefined' && catchUp.open(state.catchUpLine, v, state.botId)) renderContacts();
+}
+// The view in front of the owner: none while a phone shows the list (the view that was open stays in `state.view` behind it).
+const inFrontView = () => (matchMedia(PHONE).matches && !$('#app').classList.contains('in-main') ? null : state.view);
 function show({ view: v, panel, via }, fresh = false) {
   if (v !== 'bot') for (const es of state.botStreams.splice(0)) es.close();
   if (v !== 'group') followGroupDrafts(null); // a group that is left follows no turn's draft (groups.js)
@@ -1626,6 +1638,8 @@ function show({ view: v, panel, via }, fresh = false) {
   sayPresent();
   syncRead();
   if (placesThread({ panelOnly: !changed && was !== now, again, hid, covered })) requestAnimationFrame(threadToEnd);
+  // What the catch-up line pointed to is open and in front: asked once what follows this show() has run (catch-up.js).
+  queueMicrotask(() => endCatchUp(inFrontView()));
 }
 // Whether show() takes the chat to its "New" line, or to its latest message. A chat that comes on screen does; a
 // thread drawn while hidden (phones, or under the panel) has no height yet, and does once visible. A panel that opens

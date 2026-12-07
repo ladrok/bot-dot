@@ -669,5 +669,19 @@
   "The Chief is doing this one.": "이 건은 비서실장이 처리하고 있어요.",
   "A newer version of this mail has replaced it.": "이 메일의 새 버전으로 바뀌었어요.",
   "botdot no longer has this action. Ask the Chief for it again.": "botdot에 이 작업이 더 이상 남아 있지 않아요. 비서실장에게 다시 요청하세요.",
-  "Give from and to as days like 2026-10-01, with from no later than to.": "`from`과 `to`는 2026-10-01 같은 날짜로 적어 주세요. `from`은 `to`보다 늦을 수 없어요."
+  "Give from and to as days like 2026-10-01, with from no later than to.": "`from`과 `to`는 2026-10-01 같은 날짜로 적어 주세요. `from`은 `to`보다 늦을 수 없어요.",
+  "{who} wait for your OK": {
+    "other": "{who}의 요청이 확인을 기다리고 있어요"
+  },
+  "{who} have cards in Needs you": {
+    "other": "「확인 필요」에 {who}의 카드가 있어요"
+  },
+  "Jobs of {who} failed": {
+    "other": "{who}의 작업이 실패했어요"
+  },
+  "Reports from {who} are ready": {
+    "other": "{who}의 보고서가 준비됐어요"
+  },
+  "{a} and {b}": "{a}, {b}",
+  "{a}, {b} and others": "{a}, {b} 외"
 }

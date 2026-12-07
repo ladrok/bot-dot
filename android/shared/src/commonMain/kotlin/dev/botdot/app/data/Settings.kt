@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import kotlinx.coroutines.flow.Flow
@@ -30,6 +31,20 @@ class Settings(private val store: DataStore<Preferences>) {
     suspend fun aiNoticeSeenNow(): Boolean = aiNoticeSeen.first()
     @Throws(Exception::class)
     suspend fun setAiNoticeSeen() = store.edit { it[AI_NOTICE] = true }
+
+    // The catch-up line (CatchUp, ADR 299): when the app was last in front, whether the line is on, and the key of the line last opened.
+    private val CATCH_FRONT = longPreferencesKey("catch_up_front")
+    private val CATCH_ON = booleanPreferencesKey("catch_up_on")
+    private val CATCH_DONE = stringPreferencesKey("catch_up_done")
+    val catchUp: Flow<CatchUp.Kept> = store.data.map { CatchUp.Kept(it[CATCH_FRONT], it[CATCH_ON] == true, it[CATCH_DONE].orEmpty()) }.distinctUntilChanged()
+    /** Changes what is kept with [change]; it keeps what it returns. */
+    @Throws(Exception::class)
+    suspend fun changeCatchUp(change: (CatchUp.Kept) -> CatchUp.Kept?) = store.edit {
+        val k = change(CatchUp.Kept(it[CATCH_FRONT], it[CATCH_ON] == true, it[CATCH_DONE].orEmpty())) ?: return@edit
+        if (k.front != null) it[CATCH_FRONT] = k.front
+        it[CATCH_ON] = k.on
+        it[CATCH_DONE] = k.done
+    }
 
     private val FOLDED = stringSetPreferencesKey("folded_groups") // "" is Other
     val foldedGroups: Flow<Set<String>> = store.data.map { it[FOLDED].orEmpty() }.distinctUntilChanged()

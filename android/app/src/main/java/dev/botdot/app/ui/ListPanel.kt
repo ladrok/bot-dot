@@ -305,9 +305,10 @@ internal fun landing(order: List<String>, id: String, pages: List<Keypad.Page>, 
  * The top group of the list (ADR 283): the Board, which opens Home, the Chief of Staff and Needs you with how many wait
  * ([needs]); under it a line. [active]: [BOARD], the Chief ([CHIEF_ROW]), or none of them.
  */
-internal fun LazyListScope.topGroup(active: String?, chiefName: String, chiefBusy: Boolean, chiefUnread: Int, needs: Int, onBoard: () -> Unit, onChief: () -> Unit, onNeeds: () -> Unit) {
+internal fun LazyListScope.topGroup(active: String?, chiefName: String, chiefBusy: Boolean, chiefUnread: Int, needs: Int, onBoard: () -> Unit, onChief: () -> Unit, onNeeds: () -> Unit, catchUp: (@Composable () -> Unit)? = null) {
     item(key = "nav-board") { NavRow(BOARD_MARK, dev.botdot.app.data.BoardWords.NAME, active == BOARD, NAV_BOARD, onClick = onBoard) }
     item(key = "nav-chief") { NavRow(NavMark.ChiefHead, chiefName, active == CHIEF_ROW, NAV_CHIEF, busy = chiefBusy, after = { UnreadDots(chiefUnread, CHIEF_COLOR) }, onClick = onChief) }
+    if (catchUp != null) item(key = "catch-up") { catchUp() }
     item(key = "nav-needs") { NavRow(NEEDS_MARK, tr("Needs you"), false, NAV_NEEDS, after = { CountChip(needs, hot = true) }, onClick = onNeeds) }
     item(key = "nav-sep") { ListSeparator() }
 }

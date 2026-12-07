@@ -671,5 +671,23 @@
   "The Chief is doing this one.": "De Chef is hiermee bezig.",
   "A newer version of this mail has replaced it.": "Een nieuwere versie van deze mail heeft hem vervangen.",
   "botdot no longer has this action. Ask the Chief for it again.": "botdot heeft deze actie niet meer. Vraag het de Chef opnieuw.",
-  "Give from and to as days like 2026-10-01, with from no later than to.": "Geef `from` en `to` op als dagen zoals 2026-10-01, waarbij `from` niet later mag zijn dan `to`."
+  "Give from and to as days like 2026-10-01, with from no later than to.": "Geef `from` en `to` op als dagen zoals 2026-10-01, waarbij `from` niet later mag zijn dan `to`.",
+  "{who} wait for your OK": {
+    "one": "{who} wacht op je akkoord",
+    "other": "{who} wachten op je akkoord"
+  },
+  "{who} have cards in Needs you": {
+    "one": "{who} heeft een kaart bij «Wacht op jou»",
+    "other": "{who} hebben kaarten bij «Wacht op jou»"
+  },
+  "Jobs of {who} failed": {
+    "one": "De taak van {who} is mislukt",
+    "other": "Taken van {who} zijn mislukt"
+  },
+  "Reports from {who} are ready": {
+    "one": "Het rapport van {who} is klaar",
+    "other": "Rapporten van {who} zijn klaar"
+  },
+  "{a} and {b}": "{a} en {b}",
+  "{a}, {b} and others": "{a}, {b} en anderen"
 }

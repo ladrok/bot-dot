@@ -44,22 +44,22 @@ function holder() {
 
 // The page: its state, a phone's home and what it asked for. shown: whether the window is wide (from 1001 px), where the digits work.
 // folded: the list's folded categories, as localStorage holds them ('\u0000' is Other).
-function page({ bots = BOTS, groups = [EVENING], runs = [], dash = null, view = 'chief', botId = null, shown = true, features = ['groups'], folded = [] } = {}) {
-  const state = { features, bots: JSON.parse(JSON.stringify(bots)), groups: JSON.parse(JSON.stringify(groups)), runs, dash, view, botId, groupId: null, chats: [{ id: 'c1' }] };
+function page({ bots = BOTS, groups = [EVENING], runs = [], dash = null, view = 'chief', botId = null, shown = true, features = ['groups'], folded = [], catchUp: away = null } = {}) {
+  const state = { features, bots: JSON.parse(JSON.stringify(bots)), groups: JSON.parse(JSON.stringify(groups)), runs, dash, view, botId, groupId: null, chats: [{ id: 'c1' }], catchUpLine: away };
   const said = { views: [], chief: [], focused: 0, puts: [], toasts: [], answers: [], opened: [] };
   const lib = vm.createContext({ ...words });
-  for (const f of ['unread.js', 'opening-line.js', 'keypad.js']) vm.runInContext(read(f), lib);
+  for (const f of ['unread.js', 'opening-line.js', 'keypad.js', 'catch-up.js']) vm.runInContext(read(f), lib);
   const doc = { '#modal': { open: false },
-    '#kp-phone-board': holder(), '#kp-sections': holder(), '#kp-chief': holder(), '#kp-needs': holder(), '#kp-phone-needs': holder(),
+    '#kp-phone-board': holder(), '#kp-sections': holder(), '#kp-catch-up': holder(), '#kp-chief': holder(), '#kp-needs': holder(), '#kp-phone-needs': holder(),
     '#contact-search': element({}, { focus: () => said.focused++, select() {} }) };
   const ctx = vm.createContext({
-    Motion, state, esc, ...words, JSON, Unread: lib.Unread, OpeningLine: lib.OpeningLine, Keypad: lib.Keypad, openingLines: lib.OpeningLine.keeper(),
+    Motion, state, esc, ...words, JSON, CatchUp: lib.CatchUp, catchUp: lib.CatchUp.keeper({ getItem: () => (away ? JSON.stringify({ front: 1, on: true, done: '' }) : null), setItem() {} }), Unread: lib.Unread, OpeningLine: lib.OpeningLine, Keypad: lib.Keypad, openingLines: lib.OpeningLine.keeper(),
     Figure: { svg: (st, color) => `<svg class="fig" data-st="${st}" data-c="${color}"></svg>` },
     botFigure: (color, st = 'idle') => `<div class="avatar head" data-st="${st}" data-c="${color}"></div>`,
     md: (t) => `<p>${esc(t)}</p>`,
     tintOf: (c) => c || '#888', CHIEF_COLOR: '#d85a30', chiefFigure: () => '<div class="avatar head chief"></div>', outfitOf: () => null,
     answerNeed: (x, yes) => said.answers.push([x.key, yes]),
-    setView: (v, sub) => said.views.push([v, sub]), openChiefChat: (id) => said.chief.push(id),
+    setView: (v, sub) => said.views.push([v, sub]), openHome: (today) => said.views.push(['home', today]), openChiefChat: (id) => said.chief.push(id),
     api: async (path, { method, body }) => { said.puts.push([method, path, JSON.parse(JSON.stringify(body))]); return {}; }, toast: (t) => said.toasts.push(t), refresh: () => {},
     localStorage: (() => { const m = new Map([['botdot.groups.folded', JSON.stringify(folded)]]); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; })(),
     getComputedStyle: (el) => ({ display: el.display }), matchMedia: () => ({ matches: shown }), requestAnimationFrame: (f) => f(), setTimeout: (f) => f(),
@@ -87,7 +87,7 @@ function page({ bots = BOTS, groups = [EVENING], runs = [], dash = null, view = 
     ${cutGroups('// A group\'s place in a category is counted', '// What the search box finds a group by')}
     ${cutGroups('// A group dragged in the list', '// ---------- making and changing a group')}
     function drawKeypad() { drawKeypadSections(keypadPages()); }
-    Object.assign(this, { drawKeypad, drawKeypadNeeds, onKeypadKey: onListKey, sayTurnLine, shortTime });`, ctx);
+    Object.assign(this, { drawKeypad, drawKeypadNeeds, onKeypadKey: onListKey, sayTurnLine, shortTime, openChief });`, ctx);
   ctx.drawKeypad();
   // A key pressed with the page's focus on `target` (the page itself unless said).
   const key = (k, more = {}) => {
@@ -96,7 +96,7 @@ function page({ bots = BOTS, groups = [EVENING], runs = [], dash = null, view = 
     return e.prevented;
   };
   return { ctx, state, said, doc, key,
-    sections: () => doc['#kp-sections'].innerHTML, phoneBoard: () => doc['#kp-phone-board'].innerHTML, chief: () => doc['#kp-chief'].innerHTML };
+    sections: () => doc['#kp-sections'].innerHTML, catchUpSlot: () => doc['#kp-catch-up'], phoneBoard: () => doc['#kp-phone-board'].innerHTML, chief: () => doc['#kp-chief'].innerHTML };
 }
 // A key's status line (#664): [kind, the status's words (its title), what it shows], or null for none.
 const dotOf = (key) => { const m = key.match(/<span class="key-st (\w+)" title="([^"]*)"><span>([^<]*)<\/span><\/span>/); return m && [m[1], m[2], m[3]]; };
@@ -556,3 +556,35 @@ test('web: the list is drawn again for Needs you only when the count its row sho
   assert.match(list, /drawnNeeds = needsWaiting\(\);/, 'the row\'s count is the same function');
 });
 
+
+// ---------- the catch-up line (ADR 299, public/catch-up.js) ----------
+
+test('web: a phone\'s home shows the catch-up line above the Chief\'s field while it is on, and the Chief\'s field keeps its dots', () => {
+  const line = { key: 'abc123abc123', text: 'Web Surfer and Coder wait for your OK', target: { kind: 'needs' } };
+  const on = page({ catchUp: line });
+  assert.match(on.catchUpSlot().innerHTML, /data-catch-up[^>]*>\s*<span>Web Surfer and Coder wait for your OK<\/span>/);
+  assert.equal(on.catchUpSlot().classList.contains('hidden'), false);
+  assert.doesNotMatch(on.chief(), /catch-up|\d unread/, 'the Chief\'s field is not changed by it');
+  const off = page();
+  assert.equal(off.catchUpSlot().innerHTML, '');
+  assert.equal(off.catchUpSlot().classList.contains('hidden'), true);
+});
+
+test('web: a tap on the catch-up line opens Needs you, or the bot it points to, and the Chief\'s message box opens its chat', () => {
+  const needs = page({ shown: false, catchUp: { key: 'k1', text: 'Coder waits for your OK', target: { kind: 'needs' } } });
+  needs.catchUpSlot().click('catch-up');
+  assert.deepEqual(needs.said.views.at(-1), ['needs', undefined], 'on a phone: the Needs you page');
+  const wide = page({ catchUp: { key: 'k1', text: 'Coder waits for your OK', target: { kind: 'needs' } } });
+  wide.catchUpSlot().click('catch-up');
+  assert.deepEqual(wide.said.views.at(-1), ['home', true], 'in a wide window: Home at Needs you');
+  const bot = page({ catchUp: { key: 'k2', text: "News Watcher's report is ready", target: { kind: 'bot', id: 'news' } } });
+  bot.catchUpSlot().click('catch-up');
+  assert.deepEqual(bot.said.views.at(-1), ['bot', 'news']);
+  const gone = page({ catchUp: { key: 'k4', text: 'A bot that is gone has news', target: { kind: 'bot', id: 'nobody' } } });
+  gone.catchUpSlot().click('catch-up');
+  assert.equal(gone.said.chief.length, 1, 'a bot that is gone: the Chief\'s chat opens, so the line does not end with nothing shown');
+  assert.equal(gone.said.views.length, 0);
+  const chief = page({ catchUp: { key: 'k3', text: 'Coder waits for your OK', target: { kind: 'needs' } } });
+  chief.ctx.openChief();
+  assert.equal(chief.said.chief.length, 1, 'the Chief\'s chat is asked for; it ends the line when it is in front (show(), test/catch-up-web.test.js)');
+});

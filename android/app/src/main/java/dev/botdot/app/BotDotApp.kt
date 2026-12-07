@@ -16,6 +16,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import dev.botdot.app.data.Api
+import dev.botdot.app.data.CatchUp
 import dev.botdot.app.data.BrowserSignIn
 import dev.botdot.app.data.FigureDef
 import dev.botdot.app.data.isTrue
@@ -30,6 +31,7 @@ import dev.botdot.app.feed.Notifier
 import dev.botdot.app.feed.newChats
 import dev.botdot.app.data.queued
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -262,8 +264,8 @@ class BotDotApp : Application(), SingletonImageLoader.Factory {
             }
         }
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onStart(owner: LifecycleOwner) { notifier.appInForeground = true; feed.retryNow() }
-            override fun onStop(owner: LifecycleOwner) { notifier.appInForeground = false }
+            override fun onStart(owner: LifecycleOwner) { notifier.appInForeground = true; feed.retryNow(); inFront(true) }
+            override fun onStop(owner: LifecycleOwner) { notifier.appInForeground = false; inFront(false) }
         })
         scope.launch(Dispatchers.IO) { trimCache() }
         // Back online (Wi-Fi, mobile, Tailscale reconnecting): reconnect right away. On another network than before, the
@@ -276,6 +278,39 @@ class BotDotApp : Application(), SingletonImageLoader.Factory {
                 if (other) feed.reconnect() else feed.retryNow()
             }
         })
+    }
+
+    private var front: Job? = null
+    private var settling: Job? = null
+    @Volatile private var settlePending = false
+
+    /**
+     * The catch-up line (CatchUp, ADR 299): when the app was last in front is kept, as it comes to the front and every minute while it is, and as it leaves.
+     * Coming back that turns the line on has the Chief read at once, and a read with no line turns it off for the visit: a card that comes later is no catch-up.
+     * A read that fails settles nothing (CatchUp.settleOnRead): it is tried again with the next minute's tick, until one works.
+     */
+    private fun inFront(on: Boolean) {
+        front?.cancel()
+        front = scope.launch {
+            came(on)
+            while (on) {
+                delay(CatchUp.TICK_MS)
+                came(true) // a gap far longer than a minute is being away too
+            }
+        }
+    }
+
+    private suspend fun came(inFront: Boolean) {
+        val was = try { settings.catchUp.first() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+        try { settings.changeCatchUp { if (inFront) CatchUp.came(it, System.currentTimeMillis()) else CatchUp.seen(it, System.currentTimeMillis()) } } catch (e: CancellationException) { throw e } catch (e: Exception) { /* not kept */ }
+        val now = try { settings.catchUp.first() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+        if (!inFront) return
+        if (was != null && now != null && CatchUp.turnedOn(was, now)) settlePending = true
+        if (now?.on == false) settlePending = false // opened since: nothing is left to settle
+        if (settlePending && settling?.isActive != true) settling = scope.launch {
+            // The read starts after this call: what it says is what botdot holds now. One that fails settles nothing, and is asked again at the next tick.
+            try { if (CatchUp.settleOnRead(store.chief, settings)) settlePending = false } catch (e: CancellationException) { throw e } catch (e: Exception) { /* asked again */ }
+        }
     }
 
     /** Files a bot sent, opened here, are kept a while (to open again at once), then go. Pictures have their own

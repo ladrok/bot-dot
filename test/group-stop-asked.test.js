@@ -202,3 +202,27 @@ test('the turn\'s asked entries say how each ask ended: an answer that came befo
   assert.equal(byRun[second.data.runId].status, 'stopped');
   assert.ok(byRun[second.data.runId].endedAt);
 });
+
+test('a run that was stopped and has not exited yet sends nothing more: no wait, no run for the stopped chain', async (t) => {
+  const flag = path.join(srv.out, 'ignore-term');
+  t.after(() => { fs.rmSync(flag, { force: true }); letAllGo(); });
+  const m = await bot('Stoplate M');
+  const n = await bot('Stoplate N');
+  const asked = await bot('Stoplate Asked');
+  const other = await bot('Stoplate Other');
+  const g = await group('Stoplate', [m, n]);
+  for (const b of [m, n, asked, other]) hold(b);
+  await srv.api(`/group-chats/${g.id}/messages`, { method: 'POST', body: { text: '@Stoplate M hello' } });
+  const tm = await turnOf(g, m);
+  await self(tm.rec, '/ask-bot', { to: asked.id, question: 'Look into it' });
+  const rec = await srv.nextRun((r) => r.who === shortName(asked.name), 'the asked bot\'s run');
+  fs.writeFileSync(flag, ''); // its process keeps going when asked to stop
+  await srv.api(`/group-chats/${g.id}/stop`, { method: 'POST' });
+  for (const priority of [true, false]) {
+    const late = await self(rec, '/message', { to: other.id, message: 'One more thing', priority });
+    assert.equal(late.data.ok, false, JSON.stringify(late.data));
+    assert.match(late.data.error, /was stopped/);
+  }
+  assert.deepEqual(waitingFor(other), []);
+  assert.equal((await srv.api(`/runs?botId=${other.id}`)).data.length, 0, 'nothing started for the stopped chain');
+});

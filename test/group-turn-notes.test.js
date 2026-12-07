@@ -139,3 +139,73 @@ test('the texts a note prints on its marked lines are the names, descriptions an
   assert.deepEqual(turnTexts({ group: OWNERS, members: MEMBERS, handedBy }), ['Dev', '📝', 'Issue Writer', 'IssueWriter', 'Writes the issue.', '🧑‍💻', 'Coder', 'Coder', 'Writes the code.', '🔎', 'Reviewer', 'Reviewer', 'Issue Writer', '📝']);
   assert.deepEqual(turnTexts({ group: null, members: undefined }), []);
 });
+
+// The other adapter of the seam: the facts of a real turn, from a message as the group keeps it (turnFacts), and what the
+// run that starts adds to them (carriesOn, handedBy and the chat it reads, whose mark and handing reply are in the note).
+test('turnFacts puts a turn\'s facts together in one place, and what the run adds with them', (t) => {
+  const os = require('os');
+  const { create } = require('../lib/group-chat');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-turn-facts-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const bots = MEMBERS.map((b) => ({ ...b }));
+  const group = { id: 'g1', name: 'Dev', members: ['a', 'b', 'c'] };
+  const file = path.join(dir, 'messages.json');
+  const message = (m) => ({ text: 'Do it.', at: new Date().toISOString(), to: [], line: [], turns: [], ...m });
+  fs.writeFileSync(file, JSON.stringify([
+    message({ id: 'plain', to: ['a', 'b', 'c'] }),
+    message({ id: 'alone', to: ['b'], mentioned: true }),
+    message({ id: 'two', to: ['a', 'b'], mentioned: true }),
+    message({ id: 'routed', to: ['b'], routed: { picked: ['b'] } }),
+    message({ id: 'last', to: ['b'], routed: { fell: 'unsure', last: 'b' } }),
+    message({ id: 'all', to: ['a', 'b', 'c'], together: true }),
+    message({ id: 'pm', to: ['a', 'b', 'c'], pm: true, as: 'c' }),
+    message({ id: 'asked', to: ['b'], question: { runId: 'r9', botId: 'c', extra: 'left out' } }),
+    message({ id: 'post', from: 'a', to: [], turns: [{ botId: 'b', runId: 'r5', by: { id: 'a', name: 'Issue Writer', emoji: '📝' } }] }),
+    message({ id: 'handed', to: ['a'], turns: [{ botId: 'a', runId: 'r1' }, { botId: 'b', runId: 'r2', by: { id: 'a', name: 'Issue Writer', emoji: '📝', run: 'r1' } }] }),
+    message({ id: 'closed', to: ['b'], turns: [{ botId: 'b', runId: 'r1' }, { botId: 'a', runId: 'r2', closing: true }, { botId: 'c', runId: 'r3', by: { id: 'a', name: 'Issue Writer', emoji: '📝', run: 'r2' } }] }),
+  ]));
+  const records = new Map([
+    ['r1', { id: 'r1', botId: 'a', groupId: 'g1', groupMessageId: 'handed', status: 'success', startedAt: '2026-12-07T10:00:00Z' }],
+    ['r4', { id: 'r4', botId: 'c', groupId: 'g1', groupMessageId: 'plain', status: 'success', startedAt: '2026-12-07T10:00:00Z' }],
+    ['r6', { id: 'r6', botId: 'a', groupId: 'g1', groupMessageId: 'plain', status: 'success', startedAt: '2026-12-07T10:01:00Z' }],
+    ['r7', { id: 'r7', botId: 'b', groupId: 'g1', groupMessageId: 'plain', status: 'error', startedAt: '2026-12-07T10:02:00Z' }],
+    ['r8', { id: 'r8', botId: 'c', groupId: 'g1', groupMessageId: 'plain', status: 'success', startedAt: '2026-12-07T10:03:00Z' }],
+    ['r2c', { id: 'r2c', botId: 'b', continues: 'r2' }],
+  ]);
+  const chat = create({
+    groups: { get: (id) => (id === group.id ? group : null), messagesFile: () => file },
+    bot: (id) => bots.find((b) => b.id === id) || null, paused: () => false, claudeOut: () => false, readAt: () => null, emit: () => {},
+    runs: {
+      newId: () => 'rX', record: (id) => records.get(id) || null, waits: () => false, drain: () => {}, openingLine: () => null,
+      atWork: () => [], turns: () => [...records.values()], steering: () => null, steered: () => null, ask: () => 'started',
+    },
+  });
+  const pick = (facts, keys) => Object.fromEntries(keys.map((k) => [k, facts[k]]));
+  assert.equal(chat.turnFacts('gone', 'plain'), null, 'a group that is gone has none');
+  const plain = chat.turnFacts('g1', 'plain');
+  assert.deepEqual(pick(plain, ['mentioned', 'mentionedAlone', 'routed', 'lastSpoke', 'toLead', 'together', 'posted', 'before', 'working', 'closing', 'afterClosing', 'leadLast', 'question', 'pm', 'pmAs', 'carriesOn', 'handedBy']),
+    { mentioned: false, mentionedAlone: false, routed: false, lastSpoke: null, toLead: false, together: false, posted: false, before: ['c', 'a'], working: [], closing: false, afterClosing: false, leadLast: false, question: null, pm: false, pmAs: null, carriesOn: false, handedBy: null }, 'the members that replied before it, each once, in the order they started, and no failed run');
+  assert.deepEqual([plain.group, plain.members.map((b) => b.id), plain.mark, plain.handing], [group, ['a', 'b', 'c'], undefined, undefined], 'no chat asked for, no mark');
+  assert.deepEqual(['alone', 'two'].map((id) => pick(chat.turnFacts('g1', id), ['mentioned', 'mentionedAlone'])), [{ mentioned: true, mentionedAlone: true }, { mentioned: true, mentionedAlone: false }]);
+  assert.deepEqual(pick(chat.turnFacts('g1', 'routed'), ['routed', 'lastSpoke']), { routed: true, lastSpoke: null });
+  assert.deepEqual(pick(chat.turnFacts('g1', 'last'), ['routed', 'lastSpoke']), { routed: true, lastSpoke: 'b' });
+  assert.equal(chat.turnFacts('g1', 'all').together, true);
+  assert.deepEqual(pick(chat.turnFacts('g1', 'pm'), ['pm', 'pmAs']), { pm: true, pmAs: bots[2] });
+  assert.deepEqual(chat.turnFacts('g1', 'asked').question, { runId: 'r9', botId: 'c' }, 'only which run and whose');
+  assert.equal(chat.turnFacts('g1', 'post').posted, true);
+  assert.deepEqual(pick(chat.turnFacts('g1', 'closed', { runId: 'r2' }), ['closing', 'afterClosing']), { closing: true, afterClosing: false });
+  assert.deepEqual(pick(chat.turnFacts('g1', 'closed', { runId: 'r3' }), ['closing', 'afterClosing']), { closing: false, afterClosing: true });
+  // What the run adds is part of the facts, and the chat is made from the texts of the others, after them.
+  const given = [];
+  const handedBy = { id: 'a', name: 'Issue Writer', emoji: '📝' };
+  const handed = chat.turnFacts('g1', 'handed', { runId: 'r2', handedBy, conversation: (texts, handingRun) => { given.push([texts, handingRun]); return { mark: MARK, handing: true }; } });
+  assert.deepEqual(given, [[turnTexts({ group, members: bots, handedBy }), 'r1']], 'the chat is told the texts and the reply that handed the work on');
+  assert.deepEqual(pick(handed, ['handedBy', 'carriesOn', 'mark', 'handing']), { handedBy, carriesOn: false, mark: MARK, handing: true });
+  assert.match(turnNote(bots[1], handed), new RegExp(`\\[botdot ${MARK} · the member that handed the work on to you\\] 📝 Issue Writer\\n.*, the entry whose first line says`));
+  const carried = chat.turnFacts('g1', 'handed', { carried: 'r2c', carriesOn: true, handedBy, conversation: (texts, handingRun) => { given.push(handingRun); return { mark: MARK, handing: false }; } });
+  assert.deepEqual([given[1], carried.carriesOn, carried.handing], ['r1', true, false], 'a run that carries on is the turn it carries on');
+  chat.turnFacts('g1', 'plain', { conversation: (texts, handingRun) => { given.push(handingRun); return { mark: MARK, handing: false }; } });
+  assert.equal(given[2], null, 'no reply handed it on');
+  chat.turnFacts('g1', 'handed', { runId: 'r2', conversation: (texts, handingRun) => { given.push(handingRun); return { mark: MARK }; } });
+  assert.equal(given[3], null, 'a turn given by the owner has none to mark, though its line says which');
+});

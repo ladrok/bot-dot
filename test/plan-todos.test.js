@@ -202,7 +202,7 @@ test('a reworded item replaces its old wording, and its team\'s lead is started 
   done();
 });
 
-test('what the owner removed or ticked stays so after a redraft, and a second redraft takes back the first one\'s items', () => {
+test('what the owner removed or ticked stays so after a redraft, and a later redraft takes back what it drops and makes what it newly names', () => {
   const { s, done } = storeAt();
   s.setPlan({ items: [{ text: 'A', team: 't1' }, { text: 'B', team: 't1' }, { text: 'C', team: 't1' }] });
   const first = s.approvePlan();
@@ -210,8 +210,8 @@ test('what the owner removed or ticked stays so after a redraft, and a second re
   s.setTodo(first.todos.find((t) => t.text === 'B').id, { done: true });
   s.setPlan({ items: [{ text: 'A', team: 't1' }, { text: 'B', team: 't1' }, { text: 'E', team: 't1' }] });
   const second = s.approvePlan();
-  assert.deepEqual(second.todos.map((t) => [t.text, t.done]), [['B', true], ['A', false], ['E', false]], 'C goes; A comes back as the plan names it; B is not made twice');
-  s.setPlan({ items: [{ text: 'E', team: 't1' }] });
-  assert.deepEqual(s.approvePlan().todos.map((t) => t.text), ['B', 'E'], 'A, untouched, goes; the ticked B stays');
+  assert.deepEqual(second.todos.map((t) => [t.text, t.done]), [['B', true], ['E', false]], 'C goes; A, which the owner removed, is not made again; B is not made twice');
+  s.setPlan({ items: [{ text: 'E', team: 't1' }, { text: 'C', team: 't1' }] });
+  assert.deepEqual(s.approvePlan().todos.map((t) => t.text), ['B', 'E', 'C'], 'C, dropped before, is made when the plan names it again');
   done();
 });

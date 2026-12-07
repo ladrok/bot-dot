@@ -26,9 +26,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.animation.core.animateFloatAsState
@@ -89,15 +87,14 @@ internal enum class HomeTab(val id: String) {
 internal const val HOME_PAGE = "home-page"
 internal const val HOME_TAB = "home-tab"
 internal const val ACTIVITY_LINE = "activity-line"
-internal const val HOME_OPEN = "home-open"
 internal const val HOME_TILE = "home-tile"
 
 /** How many cards wait for the owner: what the list's Needs you row and Home's Needs you tab both count. */
 internal fun waitingCount(waiting: List<dev.botdot.app.data.Waiting>): Int = waiting.size
 
-/** The page: [onOpenBot] opens a bot's chat in the main panel, [onChief] the Chief's; [onAllTiles] the Board's own page, [onTile] that page at one tile (a tile that is not a switch or a button). [scrollToToday]: the list's Needs you row was pressed, so Today comes into view ([onScrolled] says it did). */
+/** The page: [onAllTiles] the Board's own page, [onTile] that page at one tile (a tile that is not a switch or a button). [scrollToToday]: the list's Needs you row was pressed, so Today comes into view ([onScrolled] says it did). */
 @Composable
-internal fun HomePage(app: BotDotApp, onOpenBot: (String) -> Unit, onChief: () -> Unit, onAllTiles: () -> Unit, onTile: (String) -> Unit, onChat: (String) -> Unit, scrollToToday: Boolean, onScrolled: () -> Unit, modifier: Modifier = Modifier) {
+internal fun HomePage(app: BotDotApp, onAllTiles: () -> Unit, onTile: (String) -> Unit, onChat: (String) -> Unit, scrollToToday: Boolean, onScrolled: () -> Unit, modifier: Modifier = Modifier) {
     val p = LocalPaper.current
     val scope = rememberCoroutineScope()
     val store = app.store
@@ -114,7 +111,7 @@ internal fun HomePage(app: BotDotApp, onOpenBot: (String) -> Unit, onChief: () -
     LaunchedEffect(scrollToToday) { if (scrollToToday) { state.animateScrollToItem(TODAY_ITEM); onScrolled() } }
     val top: LazyListScope.() -> Unit = {
         // A tile that waits for the owner's OK is answered among the cards under Today, as the Board's page sends it to Needs you.
-        item(key = "board") { BoardSection(app, bots, taps, onOpenBot, onChief, onAllTiles, onTile, onNeeds = { scope.launch { app.settings.setHomeTab(HomeTab.NEEDS.id); state.animateScrollToItem(TODAY_ITEM) } }) }
+        item(key = "board") { BoardSection(app, bots, taps, onAllTiles, onTile, onNeeds = { scope.launch { app.settings.setHomeTab(HomeTab.NEEDS.id); state.animateScrollToItem(TODAY_ITEM) } }) }
         item(key = "today") {
             Column {
                 Text(tr("Today"), color = p.text, fontSize = Type.s24, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = Space.s24))
@@ -157,7 +154,7 @@ internal fun HomeTabs(selected: HomeTab, needs: Int, onPick: (HomeTab) -> Unit) 
 
 /** The Board's heading with its two tools, then its tiles as large values, each with the button that opens the bot that keeps it. */
 @Composable
-private fun BoardSection(app: BotDotApp, bots: List<Bot>, taps: TileTaps, onOpenBot: (String) -> Unit, onChief: () -> Unit, onAllTiles: () -> Unit, onTile: (String) -> Unit, onNeeds: () -> Unit) {
+private fun BoardSection(app: BotDotApp, bots: List<Bot>, taps: TileTaps, onAllTiles: () -> Unit, onTile: (String) -> Unit, onNeeds: () -> Unit) {
     val p = LocalPaper.current
     val store = app.store
     val api by app.api.collectAsState()
@@ -192,7 +189,7 @@ private fun BoardSection(app: BotDotApp, bots: List<Bot>, taps: TileTaps, onOpen
                 for (row in tiles.chunked(columns)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s16)) {
                     for (t in row) Box(Modifier.weight(1f)) {
                         val keeper = tileKeeper(t, dash?.tiles.orEmpty(), bots)
-                        HomeTile(t, tileColor(t, dash?.tiles.orEmpty(), bots), keeper, onOpen = { keeper?.let { onOpenBot(it.id) } ?: onChief() },
+                        HomeTile(t, tileColor(t, dash?.tiles.orEmpty(), bots), keeper,
                             waiting = t.id in waiting, said = taps.flash[t.id], popped = taps.popped[t.id] == true, onTap = { tap(t) })
                     }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
@@ -220,12 +217,11 @@ internal fun homeTap(t: Tile, waiting: Boolean, bots: List<Bot>, onNeeds: () -> 
 }
 
 /**
- * One tile: its keeper's head and its title over its value, large, and under it the button that opens the keeper's chat (the
- * Chief's where it has none). The card is a button: [onTap] (a switch says whether it is on); [waiting]: it waits for the
+ * One tile: its keeper's head and its title over its value, large. The card is a button: [onTap] (a switch says whether it is on); [waiting]: it waits for the
  * owner's OK; [said]: what a tap just said, under the value; [popped]: a tap that just worked, the card pops once.
  */
 @Composable
-internal fun HomeTile(t: Tile, color: String, keeper: Bot?, onOpen: () -> Unit, waiting: Boolean = false, said: String? = null, popped: Boolean = false, onTap: () -> Unit = {}) {
+internal fun HomeTile(t: Tile, color: String, keeper: Bot?, waiting: Boolean = false, said: String? = null, popped: Boolean = false, onTap: () -> Unit = {}) {
     val p = LocalPaper.current
     val bump by animateFloatAsState(if (popped) 1.05f else 1f, tween(180), label = "pop")
     val toggles = BoardTap.actsInPlace(t) && t.look?.tap == "toggle"
@@ -233,35 +229,25 @@ internal fun HomeTile(t: Tile, color: String, keeper: Bot?, onOpen: () -> Unit, 
         .let { if (toggles) it.toggleable(t.look?.dot?.filled == true, role = Role.Switch, onValueChange = { onTap() }) else it.clickable(role = Role.Button, onClick = onTap) }
         .padding(start = Space.s24, end = Space.s24, top = Space.s16, bottom = Space.s24)
     val c = parseColor(color, p.faint)
-    val name = keeper?.name ?: chiefNamed().name
-    Column(verticalArrangement = Arrangement.spacedBy(Space.s12)) {
-        Column(card) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
-                if (keeper != null) BotFigure(keeper.color, keeper.state, 20, keeper.outfit) else BotFigure(dev.botdot.app.data.CHIEF_COLOR, "idle", 20, dev.botdot.app.data.FigureDef.CHIEF)
-                Text(t.title, color = p.text, fontSize = Type.s16, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Spacer(Modifier.height(Space.s16))
-            val kpi = dev.botdot.app.data.stripKpi(t)
-            val note = dev.botdot.app.data.stripNote(t)
-            if (kpi != null) KitKpi(kpi.copy(label = null), tint(kpi.color, c), compact = true)
-            else if (note != null) NoteText(note)
-            else {
-                val look = t.look?.dot
-                val dot = tint(look?.color, c)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(16.dp).clip(CircleShape).then(if (look != null && look.filled != true) Modifier.border(2.dp, dot, CircleShape) else Modifier.background(dot)))
-                    if (look?.big == true) Text(if (look.filled == true) tr("On") else if (look.filled == false) tr("Off") else "·", color = p.text, fontSize = Type.s32, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = Space.s12))
-                }
-            }
-            BoardKit.note(t, waiting, said)?.let { Text(it, color = p.muted, fontSize = Type.s12, modifier = Modifier.padding(top = Space.s8)) }
+    Column(card) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
+            if (keeper != null) BotFigure(keeper.color, keeper.state, 20, keeper.outfit) else BotFigure(dev.botdot.app.data.CHIEF_COLOR, "idle", 20, dev.botdot.app.data.FigureDef.CHIEF)
+            Text(t.title, color = p.text, fontSize = Type.s16, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Row(
-            Modifier.fillMaxWidth().height(44.dp).clip(Radius.card).dashedBox(p.line2).testTag(HOME_OPEN).clickable(onClickLabel = tr("Open {name}", "name" to name), onClick = onOpen).padding(horizontal = Space.s16),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(tr("Open {name}", "name" to name), color = p.text, fontSize = Type.s16, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = p.muted, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.height(Space.s16))
+        val kpi = dev.botdot.app.data.stripKpi(t)
+        val note = dev.botdot.app.data.stripNote(t)
+        if (kpi != null) KitKpi(kpi.copy(label = null), tint(kpi.color, c), compact = true)
+        else if (note != null) NoteText(note)
+        else {
+            val look = t.look?.dot
+            val dot = tint(look?.color, c)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(16.dp).clip(CircleShape).then(if (look != null && look.filled != true) Modifier.border(2.dp, dot, CircleShape) else Modifier.background(dot)))
+                if (look?.big == true) Text(if (look.filled == true) tr("On") else if (look.filled == false) tr("Off") else "·", color = p.text, fontSize = Type.s32, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = Space.s12))
+            }
         }
+        BoardKit.note(t, waiting, said)?.let { Text(it, color = p.muted, fontSize = Type.s12, modifier = Modifier.padding(top = Space.s8)) }
     }
 }
 

@@ -793,5 +793,17 @@
   "botdot was off.": "botdot sedang mati.",
   "its last run was still going.": "proses terakhirnya masih berjalan.",
   "Claude was signed out.": "Claude keluar dari akunnya.",
-  "This reply was cut off because botdot was restarted.": "Balasan ini terputus karena botdot dimulai ulang."
+  "This reply was cut off because botdot was restarted.": "Balasan ini terputus karena botdot dimulai ulang.",
+  "You keep saying yes to this kind of step: {what}. Shall I do this by myself from now on? I will tell you each time in one line, with an Undo button.": "Kamu sering bilang ya untuk jenis langkah ini: {what}. Mau aku kerjakan sendiri mulai sekarang? Aku akan memberitahumu setiap kali dalam satu baris, dengan tombol Urungkan.",
+  "Yes": "Ya",
+  "There is no standing order for this.": "Tidak ada perintah tetap untuk ini.",
+  "There is nothing to take back on that message.": "Tidak ada yang bisa diurungkan di pesan itu.",
+  "botdot couldn't take it back.": "botdot tidak bisa mengurungkannya.",
+  "It was taken back already.": "Sudah diurungkan.",
+  "By myself, as you allowed: {what}": "Kukerjakan sendiri, seperti yang kamu izinkan: {what}",
+  "Let the Chief do a kind of step by itself": "Biarkan Kepala Staf mengerjakan satu jenis langkah sendiri",
+  "Taken back": "Ditarik",
+  "Undo": "Urungkan",
+  "adding a to-do or a reminder from a mail": "menambahkan to-do atau pengingat dari sebuah email",
+  "blocking time in your calendar": "memblokir waktu di kalendermu"
 }

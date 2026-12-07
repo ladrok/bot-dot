@@ -793,5 +793,17 @@
   "botdot was off.": "botdotがオフでした。",
   "its last run was still going.": "前回の実行がまだ続いていました。",
   "Claude was signed out.": "Claudeがサインアウトしていました。",
-  "This reply was cut off because botdot was restarted.": "botdotが再起動したため、この返信は中断されました。"
+  "This reply was cut off because botdot was restarted.": "botdotが再起動したため、この返信は中断されました。",
+  "You keep saying yes to this kind of step: {what}. Shall I do this by myself from now on? I will tell you each time in one line, with an Undo button.": "この種類の操作に何度も「はい」と答えていますね：{what}。今後は私が自分で行いましょうか？そのたびに1行でお知らせし、「元に戻す」ボタンを付けます。",
+  "Yes": "はい",
+  "There is no standing order for this.": "これを自分で行う許可は出ていません。",
+  "There is nothing to take back on that message.": "このメッセージには取り消せるものがありません。",
+  "botdot couldn't take it back.": "botdotは元に戻せませんでした。",
+  "It was taken back already.": "すでに元に戻されています。",
+  "By myself, as you allowed: {what}": "許可いただいたとおり、自分で行いました：{what}",
+  "Let the Chief do a kind of step by itself": "チーフにある種の操作を自分で行わせる",
+  "Taken back": "取り下げました",
+  "Undo": "元に戻す",
+  "adding a to-do or a reminder from a mail": "メールからやることやリマインダーを追加すること",
+  "blocking time in your calendar": "カレンダーに時間を確保すること"
 }

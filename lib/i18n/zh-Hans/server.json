@@ -793,5 +793,17 @@
   "botdot was off.": "botdot 当时是关闭的。",
   "its last run was still going.": "上次运行仍在进行。",
   "Claude was signed out.": "Claude 已退出登录。",
-  "This reply was cut off because botdot was restarted.": "botdot 重启了，这次回复被中断。"
+  "This reply was cut off because botdot was restarted.": "botdot 重启了，这次回复被中断。",
+  "You keep saying yes to this kind of step: {what}. Shall I do this by myself from now on? I will tell you each time in one line, with an Undo button.": "你总是对这类步骤回答“是的”：{what}。以后我自己来做好吗？每次我都会用一行告诉你，并附一个“撤销”按钮。",
+  "Yes": "是的",
+  "There is no standing order for this.": "这一项没有长期授权。",
+  "There is nothing to take back on that message.": "这条消息上没有可撤销的内容。",
+  "botdot couldn't take it back.": "botdot 无法撤销。",
+  "It was taken back already.": "已经撤销过了。",
+  "By myself, as you allowed: {what}": "按你的允许，我自己做了：{what}",
+  "Let the Chief do a kind of step by itself": "让幕僚长自己执行一类步骤",
+  "Taken back": "已撤回",
+  "Undo": "撤销",
+  "adding a to-do or a reminder from a mail": "根据邮件添加待办或提醒",
+  "blocking time in your calendar": "在你的日历里预留时间"
 }

@@ -82,6 +82,10 @@ _Avoid_: request, prompt, approval
 Something finished that waits for the owner's tap on a card in the chat (the first kind is a mail draft with Send now and Not now; the second is the answer to an invitation in their calendar, with Accept, Decline and Not now, which tells the organiser, ADR 308; the third is a to-do or a reminder from a mail, with Add and Not now, which botdot adds itself and writes to no app, ADR 317; the fourth is a block of time in their calendar with nobody invited, with Block it and Not now, ADR 318). The server keeps it with its exact contents: the tap is the owner's OK for exactly what the card shows, the server does it and nothing else, and the card says how it ended (ADR 291).
 _Avoid_: pending action, queued send
 
+**Standing order**:
+The owner's yes to "Shall I do this by myself from now on?", asked once after their third yes within 60 days to the same kind of prepared action (ADR 322): from then on botdot makes that card's tap itself, says so in one line and leaves one button, Undo. Only a kind of step that reaches no one can have one, never a mail, the answer to an invitation, sending, paying or deleting; at most 5 steps a day, and a no to the question holds it back for 90 days. The owner ends one by telling the Chief.
+_Avoid_: automation, rule, autopilot, auto-approve
+
 **Carry on**:
 What follows the user's OK on a card: the bot or the Chief of Staff goes on with the work that waited for it, without a new message from the user.
 _Avoid_: resume (a Claude session is resumed), retry, rerun

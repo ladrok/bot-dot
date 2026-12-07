@@ -842,5 +842,17 @@
   "botdot was off.": "botdot kapalıydı.",
   "its last run was still going.": "son çalışma hâlâ sürüyordu.",
   "Claude was signed out.": "Claude oturumu kapalıydı.",
-  "This reply was cut off because botdot was restarted.": "botdot yeniden başlatıldığı için bu yanıt yarıda kesildi."
+  "This reply was cut off because botdot was restarted.": "botdot yeniden başlatıldığı için bu yanıt yarıda kesildi.",
+  "You keep saying yes to this kind of step: {what}. Shall I do this by myself from now on? I will tell you each time in one line, with an Undo button.": "Bu tür adıma sürekli evet diyorsun: {what}. Bundan sonra bunu kendim yapayım mı? Her seferinde tek satırda haber veririm, bir Geri al düğmesiyle.",
+  "Yes": "Evet",
+  "There is no standing order for this.": "Bunun için kalıcı bir izin yok.",
+  "There is nothing to take back on that message.": "Bu mesajda geri alınacak bir şey yok.",
+  "botdot couldn't take it back.": "botdot bunu geri alamadı.",
+  "It was taken back already.": "Bu zaten geri alındı.",
+  "By myself, as you allowed: {what}": "İzin verdiğin gibi kendim yaptım: {what}",
+  "Let the Chief do a kind of step by itself": "Şefin bir tür adımı kendi başına yapmasına izin ver",
+  "Taken back": "Geri alındı",
+  "Undo": "Geri al",
+  "adding a to-do or a reminder from a mail": "bir e-postadan yapılacak ya da hatırlatıcı ekleme",
+  "blocking time in your calendar": "takviminde zaman ayırma"
 }

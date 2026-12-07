@@ -4,6 +4,7 @@
 - **Owning task:** [#1922](https://github.com/ladrok/bot-dot/issues/1922), part of [#1916](https://github.com/ladrok/bot-dot/issues/1916)
 - **Changes:** [ADR 074](074-the-chief-drafts-replies-the-owner-owes-and-a-gmail-draft-needs-no-card.md) ("Send without a card after the owner tapped Send" was rejected; the owner chose it on 2026-12-06), [ADR 047](047-the-chief-uses-connected-apps-in-the-owners-turns-and-every-write-waits-for-an-ok.md) (every write of the Chief's waits for an OK: here the tap on the card is that OK)
 - **Keeps:** [ADR 070](070-a-look-reads-the-owners-mail-and-calendar-read-only.md) and [ADR 006](006-a-look-is-its-own-read-only-chief-session.md) (a look writes nothing: the owner's tap does), [ADR 004](004-pieces-as-restricted-shape-lists.md) (nothing a bot or the Chief writes is trusted as markup: a card's lines are drawn as text)
+- **Also changed by:** [ADR 322](322-after-three-yeses-to-the-same-kind-of-step-the-chief-asks-to-do-it-by-itself-from-then-on.md) (for a kind the owner has allowed by a standing order, botdot makes the tap itself, and the card's Undo is a second answer)
 
 ## Context
 

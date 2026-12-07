@@ -207,6 +207,22 @@ test('[[from: …]] is taken out of the text wherever it stands; its refs are th
   assert.deepEqual(look.splitFrom('[[from: ]]x').from, []);
 });
 
+test('splitFrom touches only the [[from: …]] marks: nested lists, indented code, hard breaks and spacing stay as written', () => {
+  const body = 'Mail Steward says the VAT number is old.\n\n- one\n  - nested  two\n    - deeper\n\n    indented  code   here\nhard break  \nnext   line\n\n\n\nfar below  ';
+  // No mark: the answer comes back byte for byte.
+  assert.deepEqual(look.splitFrom(body), { text: body, from: [] });
+  // A mark on a line of its own at the end, or at the start, or between: only that line goes.
+  assert.deepEqual(look.splitFrom(`${body}\n[[from: ab12cd]]`), { text: `${body}`, from: ['ab12cd'] });
+  assert.deepEqual(look.splitFrom(`[[from: ab12cd]]\n${body}`), { text: body, from: ['ab12cd'] });
+  assert.deepEqual(look.splitFrom('a  b\n  [[from: x1]]  \n  c  d'), { text: 'a  b\n  c  d', from: ['x1'] });
+  assert.deepEqual(look.splitFrom('A\n\n[[from: x1]]\n\nB'), { text: 'A\n\nB', from: ['x1'] });
+  // A mark inside a line takes only the spaces around it; the rest of that line and every other line are as they were.
+  assert.deepEqual(look.splitFrom('  indented  Before [[from: x1]] after  \nhard  \nbreak'), { text: '  indented  Before after  \nhard  \nbreak', from: ['x1'] });
+  // An empty mark is still taken out; CRLF text is not turned into anything else.
+  assert.deepEqual(look.splitFrom('[[from: ]]x'), { text: 'x', from: [] });
+  assert.deepEqual(look.splitFrom('Says it. [[from: x1]]\r\nMore  \r\n'), { text: 'Says it.\r\nMore  \r\n', from: ['x1'] });
+});
+
 function lookWith(answer, over = {}) {
   const w = { clock: new Date('2026-10-05T12:00:00Z'), answer, said: [], posted: [], settings: { unaskedPerDay: 5, quietHours: { start: 22, end: 7, timeZone: 'UTC' } }, ...over };
   w.looks = look.create({
@@ -226,6 +242,18 @@ test('a look that says it closes it, shows no mark, counts as one unasked messag
   assert.equal(w.posted[0], 'Mail Steward says the VAT number on the invoice it filed is last year\'s.');
   assert.equal(w.looks.status().sentToday, 1, 'one message within the day\'s limit');
   assert.equal(w.looks.raised()[0].noticed, 'bot');
+});
+
+test('a look posts its message as written, with or without a [[from: …]] line: nested lists, indented code and hard breaks stay', async () => {
+  const msg = 'Mail Steward says the VAT number is old.\n\n- one\n  - nested  two\n\n    indented  code\nhard break  \nnext line';
+  const withMark = lookWith(`${msg}\n[[from: ab12cd]]`);
+  assert.equal((await withMark.looks.onDemand({})).posted, true);
+  assert.equal(withMark.posted[0], msg);
+  assert.deepEqual(withMark.said, [['ab12cd']]);
+  const plain = lookWith(msg);
+  await plain.looks.onDemand({});
+  assert.equal(plain.posted[0], msg);
+  assert.deepEqual(plain.said, []);
 });
 
 test('a look that says nothing, or that may not post, closes nothing', async () => {

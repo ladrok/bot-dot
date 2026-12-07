@@ -3,6 +3,7 @@
 - **Status:** Accepted (2026-10-23)
 - **Owning task:** [#417](https://github.com/ladrok/bot-dot/issues/417)
 - **Changes:** [ADR 047](047-the-chief-uses-connected-apps-in-the-owners-turns-and-every-write-waits-for-an-ok.md) (every write of the Chief waits for an OK)
+- **Changed by:** [ADR 291](291-the-tap-on-a-prepared-action-card-is-the-ok-for-exactly-what-the-card-shows.md): the owner's tap on Send now is the OK, and the server sends the mail itself, with no second card, in an app that has `prepared-actions`; "Send without a card after the owner tapped Send" is no longer rejected. The way written below stays for an app without it.
 
 ## Context
 

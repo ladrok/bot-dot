@@ -43,6 +43,7 @@
   "Drawing a view…": "화면을 그리는 중…",
   "Sent: {text}": "보냄: {text}",
   "Not sent": "보내지 않음",
+  "Maybe sent": "보냈는지 알 수 없음",
   "Couldn't copy": "복사하지 못했어요",
   "Copied": "복사됨",
   "Claude is signed out: bots can't work.": "Claude에서 로그아웃되어 봇이 작업할 수 없어요.",

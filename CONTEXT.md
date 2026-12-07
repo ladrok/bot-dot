@@ -78,6 +78,10 @@ _Avoid_: inbox, approvals, pending
 One thing waiting in Needs you, with its buttons: drawn in Needs you and at the end of the chat it was asked in, or under the message of a bot or the Chief that names it (ADR 252). The server's own word for most of them is an ask.
 _Avoid_: request, prompt, approval
 
+**Prepared action**:
+Something finished that waits for the owner's tap on a card in the chat (the first kind is a mail draft with Send now and Not now). The server keeps it with its exact contents: the tap is the owner's OK for exactly what the card shows, the server does it and nothing else, and the card says how it ended (ADR 291).
+_Avoid_: pending action, queued send
+
 **Carry on**:
 What follows the user's OK on a card: the bot or the Chief of Staff goes on with the work that waited for it, without a new message from the user.
 _Avoid_: resume (a Claude session is resumed), retry, rerun

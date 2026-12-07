@@ -329,8 +329,11 @@ fun ChiefScreen(app: BotDotApp, startChatId: String, shared: List<Uri>, sharedTe
                             val mail = MailCard.card(m)
                             if (mail != null) {
                                 val bot = mail.botId?.let { botById[it] }
+                                // A card whose action the server keeps taps its own route, never a message to the Chief (ADR 291).
+                                val kept = MailCard.prepared(m, features)
                                 MailDraftCard(mail, mail.bot ?: bot?.name, screen = bot?.computer == "linux",
-                                    onBot = { bot?.let { onBot(it.id) } }, onScreen = { bot?.let { onScreen(it.id) } }) { text, key -> sendFrom(text, key) }
+                                    onBot = { bot?.let { onBot(it.id) } }, onScreen = { bot?.let { onScreen(it.id) } },
+                                    prepared = kept, onTap = { yes -> vm.tapPrepared(index, yes) }) { text, key -> sendFrom(text, key) }
                             }
                             // The "Remember these" card of a get-to-know-me look (ADR 290): under the message, above its answer buttons, which stay.
                             val facts = FactsCard.card(m, features)

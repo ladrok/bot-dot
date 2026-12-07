@@ -108,4 +108,42 @@ class PushNoticesTest {
         assertEquals(PushNotices.Opening.Unasked, PushNotices.opening(null, null, null))
         assertEquals(PushNotices.Opening.LetGo, PushNotices.opening("room:r1", emptyList(), emptyList()))
     }
+
+    @Test fun `a Chief message's answers are on its notification beside Reply when there are two or more and a key`() {
+        val key = "ans-0123456789abcdef"
+        assertEquals(PushNotices.Answers(listOf("Yes", "No"), key), PushNotices.answers("chief:c1", listOf("Yes", "No"), key))
+        assertEquals(listOf("A", "B", "C"), PushNotices.answers("chief:c1", listOf("A", "B", "C", "D"), key)?.texts, "at most 3")
+        assertEquals(40, PushNotices.answers("chief:c1", listOf("y".repeat(90), "No"), key)?.texts?.first()?.length)
+        assertEquals(listOf("Yes", "No"), PushNotices.answers("chief:c1", listOf(" Yes ", "", "No"), key)?.texts)
+        assertNull(PushNotices.answers("chief:c1", listOf("Yes"), key), "one is no choice of answers")
+        assertNull(PushNotices.answers("chief:c1", listOf("Yes", "No"), null), "without the key a tap could send twice")
+        assertNull(PushNotices.answers("chief:c1", listOf("Yes", "No"), "../x"))
+        assertNull(PushNotices.answers("chief:c1", null, key))
+        assertNull(PushNotices.answers("bot:b1", listOf("Yes", "No"), key), "only a Chief chat's")
+        assertNull(PushNotices.answers("needs", listOf("Yes", "No"), key))
+    }
+
+    @Test fun `the notification the server sealed with answers has them readable and a chat they go to`() {
+        val c = cases.single { it.s("what")!!.startsWith("an unasked Chief message with answers") }
+        val p = c["payload"]!!.jsonObject
+        val b = p["buttons"]!!.jsonObject
+        val answers = PushNotices.answers(p.s("tag")!!, b["answers"]!!.jsonArray.map { it.jsonPrimitive.content }, b.s("key"))
+        assertEquals(listOf("Yes, run it again", "No"), answers?.texts)
+        assertTrue(PushNotices.REPLY in b, "Reply stays")
+    }
+
+    @Test fun `an iOS answer button's id names the answer it sends`() {
+        assertEquals(0, PushNotices.answerIndex("answer:0"))
+        assertEquals(2, PushNotices.answerIndex("answer:2"))
+        assertNull(PushNotices.answerIndex("answer:3"))
+        assertNull(PushNotices.answerIndex("answer:x"))
+        assertNull(PushNotices.answerIndex(PushNotices.YES))
+        assertNull(PushNotices.answerIndex("reply"))
+    }
+
+    @Test fun `a Chief message carries the key its answers are sent with, here and in its notification`() {
+        val m = Api.JSON.decodeFromString(ChiefMessage.serializer(), """{"role":"chief","text":"Run it again?","unasked":true,"choices":["Yes","No"],"answerKey":"ans-0123456789abcdef"}""")
+        assertEquals("ans-0123456789abcdef", m.answerKey)
+        assertNull(Api.JSON.decodeFromString(ChiefMessage.serializer(), """{"role":"chief","text":"Hi","choices":["Yes","No"]}""").answerKey, "a server before it sends none: the chat keeps its own keys")
+    }
 }

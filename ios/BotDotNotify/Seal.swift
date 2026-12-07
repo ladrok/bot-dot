@@ -41,12 +41,15 @@ enum Seal {
 }
 
 /// What a seal holds: `{ title, body, target, tag, buttons }`. `buttons` is what the server says this notification
-/// offers, each a label in the account's language: `reply` on a chat's, `no` and `yes` on a card's.
+/// offers, each a label in the account's language: `reply` on a chat's, `no` and `yes` on a card's, and on an unasked Chief
+/// message `answers` (2 or 3, each the text a tap sends) with the `key` every send of them has (ADR 300).
 struct PushPayload: Decodable, Equatable {
     struct Buttons: Decodable, Equatable {
         var reply: String?
         var no: String?
         var yes: String?
+        var answers: [String]?
+        var key: String?
     }
 
     var title: String
@@ -60,7 +63,7 @@ struct PushPayload: Decodable, Equatable {
     }
 
     /// The category its buttons make, named by them (so the same buttons are one category); nil without buttons.
-    /// The ids are the server's: `reply`, `no`, `yes` (PushNotices in the shared layer reads them back).
+    /// The ids are the server's: `reply`, `no`, `yes`, and `answer:0` … `answer:2` for an answer (PushNotices in the shared layer reads them back).
     var category: UNNotificationCategory? {
         guard let b = buttons else { return nil }
         var actions: [UNNotificationAction] = []
@@ -70,6 +73,12 @@ struct PushPayload: Decodable, Equatable {
         } else {
             if let no = b.no, !no.isEmpty { actions.append(UNNotificationAction(identifier: "no", title: no, options: [.authenticationRequired, .destructive])) }
             if let yes = b.yes, !yes.isEmpty { actions.append(UNNotificationAction(identifier: "yes", title: yes, options: [.authenticationRequired])) }
+        }
+        // An unasked Chief message's answers, beside Reply (ADR 300): only with their key, since a tap that could not be told from a second one is not offered. Their words are in the category's id.
+        if let answers = b.answers, answers.count >= 2, let key = b.key, !key.isEmpty {
+            for (i, answer) in answers.prefix(3).enumerated() where !answer.isEmpty {
+                actions.append(UNNotificationAction(identifier: "answer:\(i)", title: answer, options: [.authenticationRequired]))
+            }
         }
         guard !actions.isEmpty else { return nil }
         let id = "botdot." + actions.map { "\($0.identifier)=\($0.title)" }.joined(separator: "|")
@@ -91,6 +100,11 @@ extension PushPayload {
         info.removeValue(forKey: "sealed")
         info["target"] = payload.target
         info["tag"] = payload.tag
+        // What a tap on an answer sends, and the key it is sent with: the app reads them back with the tap.
+        if let b = payload.buttons, let answers = b.answers, let key = b.key, answers.count >= 2, !key.isEmpty {
+            info["answers"] = Array(answers.prefix(3))
+            info["answerKey"] = key
+        }
         out.userInfo = info
         return (out, payload)
     }

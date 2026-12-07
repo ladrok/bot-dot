@@ -4,7 +4,7 @@
 // else is cached: not the app, not the API.
 // The page registers it on every load (install.js), and again when "Notifications on this device" is turned on (push.js).
 //
-// A push is { title, body, target, tag }: `target` is "bot:<id>", "chief:<chatId>", "group:<id>", "room:<id>" (a
+// A push is { title, body, target, tag } and, for a Chief message that ends with answers, `answers` and `answerKey` (ADR 300): `target` is "bot:<id>", "chief:<chatId>", "group:<id>", "room:<id>" (a
 // shared room), "needs" (Needs you) or "app"; `tag` names the notification, so a newer one of the same chat or card
 // takes its place.
 
@@ -59,26 +59,56 @@ self.addEventListener('fetch', (e) => {
   }, async () => (await caches.match(words ? WORDS : OFFLINE, { cacheName: KEPT })) || Response.error()));
 });
 
+// The answers of a Chief message's push (ADR 300): [] unless it has 2 or more and the key that sends them once, and its target is
+// a Chief chat. { chat, answers, key }.
+const ANSWER_KEY = /^[A-Za-z0-9_-]{8,64}$/;
+function answersOf(d) {
+  const t = typeof d.target === 'string' ? d.target : '';
+  const chat = t.startsWith('chief:') && ID.test(t.slice(6)) ? t.slice(6) : null;
+  const answers = Array.isArray(d.answers) ? d.answers.filter((a) => typeof a === 'string' && a.trim()).slice(0, 3) : [];
+  return chat && answers.length >= 2 && typeof d.answerKey === 'string' && ANSWER_KEY.test(d.answerKey) ? { chat, answers, key: d.answerKey } : null;
+}
+
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { /* not botdot's: a plain notification */ }
   const title = typeof d.title === 'string' && d.title ? d.title : 'botdot';
   const tag = typeof d.tag === 'string' && d.tag ? d.tag : typeof d.target === 'string' ? d.target : undefined;
+  // As many answers as the browser allows (often 2), first answers first; all of them are kept for the tap.
+  const given = answersOf(d);
+  const room = typeof Notification !== 'undefined' && Number.isInteger(Notification.maxActions) ? Notification.maxActions : 0;
+  const actions = given ? given.answers.slice(0, room).map((title, i) => ({ action: `answer:${i}`, title })) : [];
   // Every push shows a notification: a browser takes the subscription away from a page whose pushes show none.
   e.waitUntil(self.registration.showNotification(title, {
     body: typeof d.body === 'string' ? d.body : '',
     tag,
     renotify: !!tag,
     icon: '/icon-512.png',
-    data: { target: typeof d.target === 'string' ? d.target : 'app' },
+    ...(actions.length ? { actions } : {}),
+    data: { target: typeof d.target === 'string' ? d.target : 'app', ...(given ? { answers: given.answers, answerKey: given.key } : {}) },
   }));
 });
+
+// An answer tapped in the notification: sent through the route the chat's own buttons use, with the key they use, and the page
+// is not opened. false when it did not go (offline, refused): the tap then opens the chat, where the buttons are. A 200 is
+// the same key taken before, the answer is in the chat already.
+async function sendAnswer(data, action) {
+  const m = /^answer:(\d)$/.exec(String(action || ''));
+  const given = answersOf({ target: data?.target, answers: data?.answers, answerKey: data?.answerKey });
+  const text = m && given ? given.answers[Number(m[1])] : undefined;
+  if (typeof text !== 'string') return false;
+  try {
+    const res = await fetch(`/api/chief/chats/${encodeURIComponent(given.chat)}/messages`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Bot-Dot': '1' }, body: JSON.stringify({ text, key: given.key }) });
+    return !!res.ok;
+  } catch { return false; }
+}
 
 // A tap: the page that is open is brought to the front and opens the target; without one, a new page opens on it.
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const target = e.notification.data?.target || 'app';
   e.waitUntil((async () => {
+    if (e.action && await sendAnswer(e.notification.data, e.action)) return;
     const pages = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const page = pages.find((c) => new URL(c.url).origin === self.location.origin);
     if (page) {

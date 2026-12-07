@@ -1,6 +1,7 @@
 package dev.botdot.app.ui
 
 import dev.botdot.app.data.replyFromNotification
+import dev.botdot.app.data.answerFromNotification
 import dev.botdot.app.data.outboxKey
 import dev.botdot.app.data.Outbox
 import dev.botdot.app.data.MESSAGE_KEY
@@ -42,6 +43,23 @@ class NotificationReplyTest {
         replyFromNotification("group:g-shade", "Ship it", keys) { throw ApiException("botdot answered 502", 502) }
         assertEquals("Ship it", Outbox.of("group:g-shade").take()?.text)
         assertEquals("chief", outboxKey("chief:c7"))
+        Outbox.of("chief").edited()
+    }
+
+    @Test fun anAnswerTappedInANotificationGoesWithTheMessagesKeyAndLeavesNothingInTheBox() = runBlocking {
+        var key: String? = null
+        assertNull(answerFromNotification("chief:c-answer", "Yes, run it again", "ans-0123456789abcdef", keys) { key = it })
+        assertEquals("ans-0123456789abcdef", key)
+        assertNull(Outbox.of("chief").take())
+    }
+
+    @Test fun anAnswerThatDidNotGoSaysWhyAndKeepsTheKeyForTheNextTap() = runBlocking {
+        val tried = mutableListOf<String>()
+        val note = answerFromNotification("chief:c-away", "No", "ans-fedcba9876543210", keys) { tried += it; throw ApiException("Can't reach botdot. Is Tailscale on? (timeout)") }
+        assertNotNull(note)
+        assertNull("an answer is no typed message: nothing waits in the box", Outbox.of("chief").take())
+        assertNull(answerFromNotification("chief:c-away", "No", "ans-fedcba9876543210", keys) { tried += it })
+        assertEquals(listOf("ans-fedcba9876543210", "ans-fedcba9876543210"), tried)
         Outbox.of("chief").edited()
     }
 }

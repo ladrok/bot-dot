@@ -125,6 +125,27 @@
         "tag": "claude"
       },
       "opens": "app"
+    },
+    {
+      "what": "an unasked Chief message with answers: Reply and the answers, with the key they are sent with (ADR 300)",
+      "sealed": "ARfvXF3WJ20hlrR59uDyX7Xbxul7HHeC2W1Ov_bQjjH6v_mF_n_rgXtl-JuOWFbbmsrvZYPn0K7-pnKsFUepEgeu1GpWxo64AQHY4UkYC2DWv98h97Jn4Z0jORMDYNDsjgJanaBHT_MCRdgmZFS5Ali59aUMBUQDxuecQ-b4_cgh6DMrVJcjqtn6nwW_BO04DCMV5osiwTAx2G2PHwnFow0tfBjkRFoWSYn18GFhyOyKBRQJORdbZ15_S3jpgxOQMGnVi3Wipnq3hXz_hEtLUd9_egUksIC-C4BRP14gS59Wkt4uXSdJ",
+      "collapseId": "chief:c1",
+      "threadId": "chief:c1",
+      "payload": {
+        "title": "Ada",
+        "body": "Shall I run the report again tomorrow?",
+        "target": "chief:c1",
+        "tag": "chief:c1",
+        "buttons": {
+          "reply": "Reply",
+          "answers": [
+            "Yes, run it again",
+            "No"
+          ],
+          "key": "ans-0123456789abcdef01234567"
+        }
+      },
+      "opens": "chat"
     }
   ],
   "refused": [

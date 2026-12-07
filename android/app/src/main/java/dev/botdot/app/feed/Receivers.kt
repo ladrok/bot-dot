@@ -18,17 +18,22 @@ import dev.botdot.app.data.PushNotices
 import dev.botdot.app.data.tr
 import dev.botdot.app.data.PLAN_APPROVAL
 import dev.botdot.app.data.replyFromNotification
+import dev.botdot.app.data.answerFromNotification
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** A notification's buttons: Reply in a chat, and Decline / Approve on what waits for your OK (see [Notifier]). */
+/** A notification's buttons: Reply in a chat, the answers of a Chief message, and Decline / Approve on what waits for your OK (see [Notifier]). */
 class NotificationActions : BroadcastReceiver() {
     companion object {
         const val REPLY = "dev.botdot.app.REPLY"
         const val ANSWER = "dev.botdot.app.ANSWER"
+        const val CHOICE = "dev.botdot.app.CHOICE" // an answer of a Chief message (ADR 300): its text and the key the chat's buttons send it with
+        const val EXTRA_ANSWER = "answer"
+        const val EXTRA_ANSWER_KEY = "answerKey"
+        const val EXTRA_THEN = "then" // what [UnlockToAnswer] sends once the phone is unlocked: ANSWER when it is left out
         const val EXTRA_KEY = "key" // the notification's tag: "chief:<chatId>", "job:<botId>/<jobId>", …
         const val EXTRA_YES = "yes"
         const val KEY_TEXT = "text"
@@ -45,6 +50,7 @@ class NotificationActions : BroadcastReceiver() {
                 when (intent.action) {
                     REPLY -> reply(context, app, api, key, RemoteInput.getResultsFromIntent(intent)?.getCharSequence(KEY_TEXT)?.toString()?.trim().orEmpty())
                     ANSWER -> answer(context, app, api, key, intent.getBooleanExtra(EXTRA_YES, false))
+                    CHOICE -> choice(context, app, api, key, intent.getStringExtra(EXTRA_ANSWER).orEmpty(), intent.getStringExtra(EXTRA_ANSWER_KEY).orEmpty())
                 }
             } finally {
                 done.finish()
@@ -63,6 +69,16 @@ class NotificationActions : BroadcastReceiver() {
         }
         withContext(app.notifying) { app.notifier.replied(chat, text.takeIf { notSent == null }) }
         notSent?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+    }
+
+    /** An answer of a Chief message, sent as its chat's own button sends it, with the message's key: once, wherever it is tapped. It goes from the notification, as a card's does once answered. */
+    private suspend fun choice(context: Context, app: BotDotApp, api: Api?, chat: String, text: String, answerKey: String) {
+        if (text.isBlank() || answerKey.isBlank()) return
+        val notSent = answerFromNotification(chat, text, answerKey, app.store.version.value.value?.features) { k ->
+            val a = api ?: throw ApiException(tr("Not connected to botdot"))
+            PushNotices.sendAnswer(a, chat, text, k) // the chat's own send, as the iPhone's (shared)
+        }
+        if (notSent == null) withContext(app.notifying) { app.notifier.take(chat) } else Toast.makeText(context, notSent, Toast.LENGTH_LONG).show()
     }
 
     private suspend fun answer(context: Context, app: BotDotApp, api: Api?, key: String, yes: Boolean) {
@@ -92,9 +108,11 @@ class UnlockToAnswer : Activity() {
     }
 
     private fun answer() {
-        sendBroadcast(Intent(this, NotificationActions::class.java).setAction(NotificationActions.ANSWER)
+        sendBroadcast(Intent(this, NotificationActions::class.java).setAction(intent.getStringExtra(NotificationActions.EXTRA_THEN) ?: NotificationActions.ANSWER)
             .putExtra(NotificationActions.EXTRA_KEY, intent.getStringExtra(NotificationActions.EXTRA_KEY))
-            .putExtra(NotificationActions.EXTRA_YES, intent.getBooleanExtra(NotificationActions.EXTRA_YES, false)))
+            .putExtra(NotificationActions.EXTRA_YES, intent.getBooleanExtra(NotificationActions.EXTRA_YES, false))
+            .putExtra(NotificationActions.EXTRA_ANSWER, intent.getStringExtra(NotificationActions.EXTRA_ANSWER))
+            .putExtra(NotificationActions.EXTRA_ANSWER_KEY, intent.getStringExtra(NotificationActions.EXTRA_ANSWER_KEY)))
         finish()
     }
 }

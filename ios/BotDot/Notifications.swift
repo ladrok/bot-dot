@@ -96,7 +96,9 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
             tag: content.userInfo["tag"] as? String,
             thread: content.threadIdentifier,
             title: content.title,
-            text: (response as? UNTextInputNotificationResponse)?.userText
+            text: (response as? UNTextInputNotificationResponse)?.userText,
+            answers: content.userInfo["answers"] as? [String] ?? [],
+            answerKey: content.userInfo["answerKey"] as? String
         )
         await handle(tapped)
     }
@@ -109,6 +111,9 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
         let thread: String
         let title: String
         let text: String?
+        /// An unasked Chief message's answers and the key they are sent with (ADR 300), kept from its seal.
+        var answers: [String] = []
+        var answerKey: String?
     }
 
     func handle(_ t: Tapped) async {
@@ -118,7 +123,9 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
         case PushNotices.shared.REPLY, PushNotices.shared.YES, PushNotices.shared.NO:
             await answer(t)
         default:
-            break // dismissed
+            // An answer of an unasked Chief message: the chat's own send, with the message's key (ADR 300).
+            if let i = PushNotices.shared.answerIndex(action: t.action)?.intValue { await answer(t, at: i) }
+            // otherwise dismissed
         }
     }
 
@@ -131,6 +138,16 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
             } else {
                 try await PushNotices.shared.answer(api: api, tag: tag, yes: t.action == PushNotices.shared.YES)
             }
+        } catch {
+            say(tr("That didn't work: {why}", ["why": error.localizedDescription]), t)
+        }
+    }
+
+    /// An answer tapped in the notification of a Chief message: sent as its chat's own button sends it, with the message's key, so a tap here and one there send once.
+    private func answer(_ t: Tapped, at i: Int) async {
+        guard let chat = t.tag, t.answers.indices.contains(i), let key = t.answerKey, let api = await model?.apiNow() else { return say(tr("Not connected to botdot"), t) }
+        do {
+            try await PushNotices.shared.sendAnswer(api: api, chat: chat, text: t.answers[i], key: key)
         } catch {
             say(tr("That didn't work: {why}", ["why": error.localizedDescription]), t)
         }

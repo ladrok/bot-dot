@@ -28,6 +28,7 @@ import androidx.core.graphics.drawable.IconCompat
 import dev.botdot.app.MainActivity
 import dev.botdot.app.R
 import dev.botdot.app.data.Api
+import dev.botdot.app.data.PushNotices
 import dev.botdot.app.data.AskBatch
 import dev.botdot.app.data.BotFiles
 import dev.botdot.app.data.FeedEvent
@@ -97,6 +98,7 @@ class Notifier(
         const val CH_CONNECTION = "connection"
         const val EXTRA_OPEN = "open" // "bot:<id>" | "chief:<chatId>" | "group:<id>" | "needs"
         private const val KEEP_MESSAGES = 8 // per chat notification
+        private const val ANSWER_ACTIONS = 2 // Android shows 3 actions on a notification: Reply and the first two of a Chief message's answers (ADR 300)
         private const val YOU_COLOR = "#9a9a9a"
         private const val HEAD_PX = 144
         private const val SHORTCUT_CONVERSATION = "android.shortcut.conversation" // ShortcutInfo.SHORTCUT_CATEGORY_CONVERSATION
@@ -262,7 +264,9 @@ class Notifier(
                 val body = chiefReplyText(d.str("status"), d.str("text"), d.str("error"))
                 val from = d["from"] as? JsonObject // a bot's reply posted in the chat
                 val sender = from?.let { Sender(it.str("id"), it.str("name").ifBlank { tr("A bot") }, it.str("color")) } ?: Sender(CHIEF_ID, chiefName(), CHIEF_COLOR)
-                message(chat, sender, body, at, d.str("title"), open = oneFile(d) ?: chat)
+                // An unasked message's answers are on its notification beside Reply (ADR 300); a bot's reply posted here has none.
+                val answers = if (from == null) PushNotices.answers(chat, d.arr("answers")?.mapNotNull { it.textOrNull() }, d.str("answerKey")) else null
+                message(chat, sender, body, at, d.str("title"), open = oneFile(d) ?: chat, answers = answers)
             }
             "chief_suggestion" -> {
                 val chatId = d.str("chatId")
@@ -462,7 +466,7 @@ class Notifier(
     private fun oneFile(d: JsonObject): String? = d.arr("files")?.singleOrNull()?.jsonObject?.str("file")?.ifBlank { null }?.let { BotFiles.PREFIX + it }
 
     /** Adds a message to its chat's notification (the last few stay, in order). [open]: what a tap opens. [quiet]: it doesn't ring. */
-    private fun message(chat: String, from: Sender, markdown: String, at: Long, title: String? = null, open: String = chat, quiet: Boolean = false) {
+    private fun message(chat: String, from: Sender, markdown: String, at: Long, title: String? = null, open: String = chat, quiet: Boolean = false, answers: PushNotices.Answers? = null) {
         val old = stackOf(chat)
         val style = NotificationCompat.MessagingStyle(me)
         old?.messages?.takeLast(KEEP_MESSAGES - 1)?.forEach { style.addMessage(it) }
@@ -471,7 +475,7 @@ class Notifier(
         // A Chief chat is named by its title, and a group by its name: who said it stands under that.
         if (chief || groupOfChat(chat) != null) style.setConversationTitle(title?.ifBlank { null } ?: old?.conversationTitle ?: if (chief) chiefName() else tr("A group")).setGroupConversation(true)
         conversation(chat, from, title ?: old?.conversationTitle?.toString())
-        notify(chat, chatBuilder(chat, style, at, quiet).setContentIntent(openApp(open)).setLargeIcon(if (chief) head(CHIEF_ID, CHIEF_COLOR) else head(from.id, from.color, from.outfit)))
+        notify(chat, chatBuilder(chat, style, at, quiet, answers).setContentIntent(openApp(open)).setLargeIcon(if (chief) head(CHIEF_ID, CHIEF_COLOR) else head(from.id, from.color, from.outfit)))
     }
 
     // ---------- chats as Android conversations (#1116) ----------
@@ -556,7 +560,7 @@ class Notifier(
 
     private fun stackOf(chat: String) = active(chat)?.let { NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(it.notification) }
 
-    private fun chatBuilder(chat: String, style: NotificationCompat.MessagingStyle, at: Long, quiet: Boolean): NotificationCompat.Builder {
+    private fun chatBuilder(chat: String, style: NotificationCompat.MessagingStyle, at: Long, quiet: Boolean, answers: PushNotices.Answers? = null): NotificationCompat.Builder {
         val last = style.messages.lastOrNull()
         return builder(CH_UPDATES, at, quiet)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
@@ -566,7 +570,26 @@ class Notifier(
             .setContentIntent(openApp(chat))
             .setPublicVersion(hidden(CH_UPDATES, tr("New message")))
             .addAction(replyAction(chat))
+            // Android shows 3 actions: Reply and the first two answers (ADR 300). The message that follows, with none, takes them away.
+            .apply { answers?.texts?.take(ANSWER_ACTIONS)?.forEach { addAction(answerAction(chat, it, answers.key)) } }
             .apply { Conversations.of(chat)?.let { setShortcutId(it); setLocusId(LocusIdCompat(it)) } } // an Android conversation (#1116)
+    }
+
+    /**
+     * An answer of a Chief message, as a button: sent through the chat's own route with the message's key, once the phone is unlocked
+     * (it is the owner's word, as Reply is). Android 12 and later ask for that themselves; before, [UnlockToAnswer] asks first.
+     */
+    private fun answerAction(chat: String, text: String, key: String): NotificationCompat.Action {
+        val i = Intent().putExtra(NotificationActions.EXTRA_KEY, chat).putExtra(NotificationActions.EXTRA_ANSWER, text).putExtra(NotificationActions.EXTRA_ANSWER_KEY, key)
+        val code = "answer:$chat:$key:$text".hashCode()
+        val pi = if (Build.VERSION.SDK_INT >= 31) {
+            PendingIntent.getBroadcast(context, code, i.setClass(context, NotificationActions::class.java).setAction(NotificationActions.CHOICE),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        } else {
+            PendingIntent.getActivity(context, code, i.setClass(context, UnlockToAnswer::class.java).putExtra(NotificationActions.EXTRA_THEN, NotificationActions.CHOICE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        }
+        return NotificationCompat.Action.Builder(0, text, pi).setAuthenticationRequired(true).build()
     }
 
     private fun replyAction(chat: String): NotificationCompat.Action {

@@ -267,6 +267,18 @@ suspend fun replyFromNotification(chat: String, text: String, features: Collecti
 }
 
 /**
+ * An answer tapped in the notification of a Chief message (ADR 300), as the chat's own answer button sends it: through the chat's
+ * [Outbox], with the message's `answerKey` ([key]), the key its chat's buttons send with, so that a tap here and one there send once
+ * (a key botdot took before answers `200`, which counts as sent). Like a tapped quick answer it keeps nothing in the message box when
+ * it fails: the notification stays, and the line says why ([sendNote]). Null once it went.
+ */
+suspend fun answerFromNotification(chat: String, text: String, key: String, features: Collection<String>?, request: suspend (key: String) -> Unit): String? {
+    val outbox = Outbox.of(outboxKey(chat))
+    val went = outbox.send(text, emptyList(), box = false, key = key, once = takesOnce(features), chat = chat.takeIf { it.startsWith("chief:") }?.removePrefix("chief:"), draw = false, request = request)
+    return if (went) null else outbox.note ?: sendNote(ApiException(NOT_CONNECTED), takesOnce(features))
+}
+
+/**
  * What Stop says once botdot answered (#1070), as the web page's Stop and a group's "Stop all": that it is stopping, or
  * why it could not, so the owner never believes a run stopped that goes on.
  */

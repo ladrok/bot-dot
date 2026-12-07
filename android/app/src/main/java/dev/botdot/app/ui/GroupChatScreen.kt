@@ -728,7 +728,7 @@ private fun GroupReply(r: Run, bot: Bot?, features: Collection<String>?, asks: B
             }
             RunScreenshots(r)
             if (asks && r.status == "success") {
-                Choices(r.choices, r.yes, color, putaway, onAnswer)
+                Choices(r.choices, r.yes, color, putaway, onPick = onAnswer)
                 Questions(r.questions, r.questionChoices, of = r.id, onSend = onAnswer)
             }
         }

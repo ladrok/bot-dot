@@ -339,7 +339,7 @@ fun ChiefScreen(app: BotDotApp, startChatId: String, shared: List<Uri>, sharedTe
                             val facts = FactsCard.card(m, features)
                             if (facts != null) FactsCardView(facts, onAnswer = { keep -> vm.answerFacts(index, keep) }, onError = { e -> scope.launch { snack.showError(e.message ?: tr("Couldn't save")) } })
                             if (cardOpen && !busy && mail == null) {
-                                Choices(m.choices, m.yes, CHIEF_COLOR, putaway = if (hasChoicesDismiss(features) && chatId != null) Putaway(QuickAnswers.chiefKey(chatId.orEmpty(), index), m.choicesDismissed) { app.api.value?.dismissChiefChoices(chatId.orEmpty(), index, it) ?: throw ApiException(NOT_CONNECTED) } else null) { text, key -> sendFrom(text, key) }
+                                Choices(m.choices, m.yes, CHIEF_COLOR, putaway = if (hasChoicesDismiss(features) && chatId != null) Putaway(QuickAnswers.chiefKey(chatId.orEmpty(), index), m.choicesDismissed) { app.api.value?.dismissChiefChoices(chatId.orEmpty(), index, it) ?: throw ApiException(NOT_CONNECTED) } else null, sendKey = m.answerKey) { text, key -> sendFrom(text, key) }
                                 Questions(m.questions, m.questionChoices, of = "chief:${chatId.orEmpty()}:${m.at.orEmpty()}") { text, key -> sendFrom(text, key) }
                             }
                         }

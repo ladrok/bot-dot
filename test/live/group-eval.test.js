@@ -1,7 +1,7 @@
 // An eval of a group on real Claude (#2014, ADR 019, ADR 020, ADR 081): the exchanges of ADR 019's live walk
 // (test/live/group-eval-cases.js) go to a group of three real bots (the Claude CLI, signed in as you) on a scratch botdot
 // server each, a fresh group for every exchange and every repeat: a question to the group, work for one member, work
-// handed on between members until it ends, and a follow-up that names nobody. Whether a member passes when a message is
+// handed on between members until it ends, a follow-up that names nobody, and a member that reviews a teammate's long reply. Whether a member passes when a message is
 // not its own, repeats another, hands the work on to the member it names and ends the work by itself rests on the wording
 // of a turn's prompt alone (lib/group-chat.js RULES) and, for a message that names nobody, on the router (lib/group-router.js,
 // on here as it is in use): this measures what comes out of it. Each exchange is scored from the group's chat and its runs
@@ -19,7 +19,7 @@
 // CLAUDE_CODE_OAUTH_TOKEN, no ANTHROPIC_API_KEY). The servers' data is in the system's temporary folder (TMPDIR), which
 // must lie outside any checkout, because Claude Code loads a CLAUDE.md that stands above a bot's folder.
 //
-// BOT_DOT_TEST_LIVE_ONLY: exchange ids, comma separated (g1-question, g2-one-member, g3-work-handed-on, g4-follow-up).
+// BOT_DOT_TEST_LIVE_ONLY: exchange ids, comma separated (g1-question, g2-one-member, g3-work-handed-on, g4-follow-up, g5-review-long-reply).
 // BOT_DOT_TEST_LIVE_REPEAT (default 3): runs of each exchange; what a model does varies, so one run says little.
 // BOT_DOT_TEST_LIVE_PARALLEL (default 3): exchanges at once.
 // BOT_DOT_TEST_LIVE_OUT: folder for results.json and report.md (default: a temp folder).
@@ -64,8 +64,10 @@ async function exchange(srv, group, text, members, before, lastSpeaker) {
   const turns = [];
   for (const t of m?.turns || []) {
     if (t.dropped) continue;
-    const run = (await srv.api(`/runs/${t.runId}?events=0`)).data;
-    turns.push({ botId: t.botId, status: run.status, passed: !!run.passed, text: run.result || '', error: run.error || null, by: t.by?.id || run.handedBy?.id || null, startedAt: run.startedAt, endedAt: run.endedAt, model: run.modelUsed || null });
+    const run = (await srv.api(`/runs/${t.runId}`)).data;
+    // How many times it read a teammate's reply whole (#2025): the tool calls in its log.
+    const reads = (run.events || []).filter((e) => e.type === 'assistant').flatMap((e) => e.message?.content || []).filter((c) => c.type === 'tool_use' && String(c.name).endsWith('read_teammate_reply')).length;
+    turns.push({ botId: t.botId, status: run.status, passed: !!run.passed, text: run.result || '', error: run.error || null, by: t.by?.id || run.handedBy?.id || null, startedAt: run.startedAt, endedAt: run.endedAt, model: run.modelUsed || null, reads });
   }
   const ended = Math.max(0, ...turns.map((t) => Date.parse(t.endedAt) || 0));
   return {

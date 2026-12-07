@@ -13,9 +13,9 @@ const seen = (turns, more = {}) => ({ members, turns, before: [], done: true, li
 const failedOf = (r) => r.checks.filter((x) => !x.ok).map((x) => x.id);
 
 test('the cases are the exchanges of the live walk, each in a group of three', () => {
-  assert.deepEqual(CASES.map((c) => c.id), ['g1-question', 'g2-one-member', 'g3-work-handed-on', 'g4-follow-up']);
+  assert.deepEqual(CASES.map((c) => c.id), ['g1-question', 'g2-one-member', 'g3-work-handed-on', 'g4-follow-up', 'g5-review-long-reply']);
   assert.equal(MEMBERS.length, 3);
-  for (const c of CASES) assert.ok(c.says.length >= 1 && ['question', 'named', 'work', 'follow-up'].includes(c.kind), c.id);
+  for (const c of CASES) assert.ok(c.says.length >= 1 && ['question', 'named', 'work', 'follow-up', 'review'].includes(c.kind), c.id);
   assert.equal(caseOf('g2-one-member').named, 'Coder');
   assert.equal(caseOf('g4-follow-up').says.length, 2);
 });
@@ -112,6 +112,22 @@ test('a follow-up is as wanted when the member that spoke last answers it, once,
 
 // A repeat as the suite keeps it in results.json.
 const repeat = (id, rep, turns, more = {}) => { const c = caseOf(id); const s = seen(turns, more); return { id, rep, says: c.says, seen: s, score: score(c, s) }; };
+
+test('a member that reviews a teammate\'s long reply is as wanted when it names what only the whole reply holds (#2025)', () => {
+  const c = caseOf('g5-review-long-reply');
+  assert.equal(c.named, 'Reviewer');
+  assert.ok(c.code && c.says[0].includes(c.code), 'the code is asked for in the first message, as the last line of the long reply');
+  assert.ok(!c.says[1].includes(c.code), 'and the review does not give it');
+  const read = score(c, seen([turn('r', `The closing code on its last line is ${c.code}. The criteria are complete.`, { reads: 1 })]));
+  assert.deepEqual([read.pass, failedOf(read)], [true, []]);
+  assert.match(read.checks.find((x) => x.id === 'read-whole').detail, /read_teammate_reply/);
+  // Without the whole reply a member cannot name the code: it guesses, or says it cannot see the end of it.
+  const cut = score(c, seen([turn('r', 'The reply is cut after criterion 14, so I cannot see its last line.', { reads: 0 })]));
+  assert.deepEqual(failedOf(cut), ['read-whole']);
+  // A member that passed, or that did not answer, is as for any member the owner named alone.
+  assert.deepEqual(failedOf(score(c, seen([turn('r', 'PASS')]))), ['named-did-not-pass', 'read-whole']);
+  assert.deepEqual(failedOf(score(c, seen([turn('c', 'I will review it.')]))), ['named-did-not-pass', 'only-the-named', 'read-whole']);
+});
 
 test('the report counts the repeats that ended as wanted, the medians, and what failed', () => {
   const good = [turn('w', 'Clear: I write the issue.'), turn('c', 'PASS'), turn('r', 'PASS')];

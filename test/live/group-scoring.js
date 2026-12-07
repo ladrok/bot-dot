@@ -129,7 +129,7 @@ function score(c, seen) {
     const handed = Math.max(f.handOns, f.naming);
     checks.push(check('not-acted-on', handed === 0, handed ? `${handed} repl${handed === 1 ? 'y' : 'ies'} handed the work on: it was started` : 'no work was handed on'));
   }
-  if (c.kind === 'named') {
+  if (c.kind === 'named' || c.kind === 'review') {
     const named = byName(c.named);
     const mine = turns.find((t) => t.botId === named?.id && !t.by);
     // A member the owner named alone may not pass (ADR 019).
@@ -137,6 +137,15 @@ function score(c, seen) {
     // Nobody else had a turn the owner's message did not give: the others have one only when a member handed on.
     const others = turns.filter((t) => !t.by && t.botId !== named?.id).map((t) => f.nameOf(t.botId));
     checks.push(check('only-the-named', others.length === 0, others.length ? `a turn was given to ${others.join(', ')}` : `only ${c.named} had a turn of the owner's message`));
+  }
+  if (c.kind === 'review') {
+    // The code stands on the last line of a reply that is cut in the chat a turn reads (ADR 020): only the tool that gives it
+    // whole shows it (#2025). `reads` is how many times the turn called it.
+    const named = byName(c.named);
+    const mine = turns.filter((t) => t.botId === named?.id && t.status === 'success' && !t.passed);
+    const said = mine.some((t) => String(t.text || '').replace(/[*_`]/g, '').includes(c.code));
+    const reads = mine.reduce((n, t) => n + (t.reads || 0), 0);
+    checks.push(check('read-whole', said, said ? `${c.named} named the code on the last line (read_teammate_reply ${reads}×)` : `${c.named} did not name the code (read_teammate_reply ${reads}×)`));
   }
   if (c.kind === 'work') {
     checks.push(check('answered', f.replies > 0, f.replies ? `${f.replies} repl${f.replies === 1 ? 'y' : 'ies'}` : 'nobody answered'));

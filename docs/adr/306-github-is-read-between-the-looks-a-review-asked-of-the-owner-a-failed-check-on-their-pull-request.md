@@ -3,6 +3,7 @@
 - **Status:** Proposed (the owner accepts it on merge)
 - **Owning task:** [#1946](https://github.com/ladrok/bot-dot/issues/1946), part of [#1916](https://github.com/ladrok/bot-dot/issues/1916)
 - **Changes:** [ADR 175](175-botdot-notices-between-the-looks-and-starts-one-when-it-cannot-wait.md) (a new kind, `github`, read with the reads of P7), [ADR 293](293-botdots-reads-of-connected-apps-come-from-one-list-and-outlooks-mail-and-calendar-join-it.md) (an entry of the list may be a read of several calls that gives finished items of its own kind, and what is read is kept by the entry's name)
+- **Followed by:** [ADR 319](319-gitlab-is-read-between-the-looks-a-review-asked-of-the-owner-a-failed-pipeline-on-their-merge-request.md) (the same for GitLab: a review asked of the owner, a failed pipeline on their merge request)
 - **Keeps:** [ADR 320](320-a-kind-that-starts-no-look-learns-from-the-answer-to-the-message-that-said-it.md) (a kind that starts a look learns from `noticed`; `github` is not in `RAISED_KINDS`), [ADR 070](070-a-look-reads-the-owners-mail-and-calendar-read-only.md) (no model reads GitHub in a look: a look is given the record only), [ADR 248](248-a-bot-that-waits-watches-and-botdot-wakes-it.md) (a bot's `pr` watch stays as it is: one pull request, once)
 
 ## Context

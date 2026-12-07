@@ -140,3 +140,36 @@ test('the helpers: the address in a sender as a mail app answers it', () => {
   assert.equal(person.normalize('  A@B.co '), 'a@b.co');
   assert.equal(person.normalize('a@b'), '');
 });
+
+test('someone who matters has an address: `matters` without one is refused, and so is taking the last one away', (t) => {
+  const { memory: m } = scratchMemory(t);
+  assert.throws(() => m.addNote('_shared', 'Anna matters.', { source: 'owner', person: 'Anna Nowak', matters: true }), /needs a mail address/);
+  assert.equal(m.notesOf('_shared').length, 0, 'nothing is saved');
+  const plain = m.addNote('_shared', 'Anna is my accountant.', { source: 'owner', person: 'Anna Nowak' }).note;
+  assert.throws(() => m.changeNote('_shared', plain.id, undefined, { source: 'owner', matters: true }), /needs a mail address/);
+  const n = m.changeNote('_shared', plain.id, undefined, { source: 'owner', addresses: ['anna@example.com'], matters: true }).note;
+  assert.equal(n.matters, true, 'with an address in the same call it holds');
+  assert.throws(() => m.changeNote('_shared', n.id, undefined, { source: 'owner', addresses: [] }), /needs a mail address/);
+  const off = m.changeNote('_shared', n.id, undefined, { source: 'owner', addresses: [], matters: false }).note;
+  assert.deepEqual([off.addresses, off.matters], [[], false]);
+});
+
+test('the owner restoring an earlier version of a note about someone who matters is not refused; matters stays only where that version was theirs', (t) => {
+  const { memory: m } = scratchMemory(t);
+  // A card's note (outside) the owner then said matters about: the earlier version is not the owner's.
+  const n = m.addNote('_shared', 'Anna Nowak: sends the invoices.', { source: 'outside', person: 'Anna Nowak', addresses: ['anna@example.com'] }).note;
+  const said = m.changeNote('_shared', n.id, undefined, { source: 'owner', matters: true }).note;
+  assert.deepEqual([said.matters, said.source], [true, 'owner']);
+  const old = m.history(n.id).at(-1);
+  assert.equal(old.source, 'outside');
+  const back = m.restore(old.vid, { by: 'you' });
+  assert.deepEqual([back.source, back.matters, back.person, back.addresses], ['outside', false, 'Anna Nowak', ['anna@example.com']], 'restored as it was, and no longer says anyone matters');
+  assert.deepEqual(m.mattering(), []);
+  // An earlier version with no person at all, brought back onto a note that matters.
+  const plain = m.addNote('_shared', 'Marta writes sometimes.', { source: 'bot' }).note;
+  m.changeNote('_shared', plain.id, 'Marta Kos writes sometimes.', { source: 'owner', person: 'Marta Kos', addresses: ['marta@example.com'], matters: true });
+  const before = m.history(plain.id).at(-1);
+  const undone = m.restore(before.vid, { by: 'you' });
+  assert.deepEqual([undone.person, undone.matters], [undefined, undefined]);
+  assert.deepEqual(m.mattering(), []);
+});

@@ -33,9 +33,13 @@ const answered = () => app.executed.filter((e) => /^(GOOGLECALENDAR_PATCH_EVENT|
 const freshDay = () => { const f = path.join(srv.data, 'looks.json'); const s = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {}; fs.writeFileSync(f, JSON.stringify({ ...s, posted: 0, bots: 0, overDay: undefined })); };
 
 const hours = (h) => new Date(Date.now() + h * 3600e3).toISOString();
+// Tomorrow at 10:00 UTC and 11:00: a future event that never crosses midnight, whatever the hour the tests run at (the
+// card reads the day and time in the server's zone, UTC, and an event across midnight shows both days).
+const DAY = 24 * 3600e3;
+const tomorrowAt = (h) => new Date(Math.floor(Date.now() / DAY) * DAY + DAY + h * 3600e3).toISOString();
 const google = (over = {}) => ({
   id: 'evt1', summary: "Anna's workshop", status: 'confirmed', eventType: 'default',
-  start: { dateTime: hours(30) }, end: { dateTime: hours(31) },
+  start: { dateTime: tomorrowAt(10) }, end: { dateTime: tomorrowAt(11) },
   organizer: { email: 'anna@example.com', displayName: 'Anna Kowalska' },
   attendees: [{ email: 'anna@example.com', organizer: true, responseStatus: 'accepted' }, { email: 'me@example.com', self: true, responseStatus: 'needsAction' }],
   ...over,
@@ -43,7 +47,7 @@ const google = (over = {}) => ({
 const outlook = (over = {}) => ({
   id: 'AAMkAGI2', subject: 'Budget review', isOrganizer: false, isCancelled: false, isAllDay: false,
   responseStatus: { response: 'notResponded' }, organizer: { emailAddress: { name: 'Bea Nowak', address: 'bea@example.com' } },
-  start: { dateTime: hours(30).replace('Z', ''), timeZone: 'UTC' }, end: { dateTime: hours(31).replace('Z', ''), timeZone: 'UTC' },
+  start: { dateTime: tomorrowAt(10).replace('Z', ''), timeZone: 'UTC' }, end: { dateTime: tomorrowAt(11).replace('Z', ''), timeZone: 'UTC' },
   ...over,
 });
 const BLOCK = (event, answer = 'accept') => `[[invite]]\nEvent: ${event}\nAnswer: ${answer}\n[[/invite]]`;

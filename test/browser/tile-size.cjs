@@ -4,7 +4,7 @@
 // and opens the ask under the tile, Enter sends it to the Chief, a right-click opens it too, and the trash removes the
 // tile; dragging a tile's right edge, bottom edge or corner takes the nearest size and saves it (it is kept after a
 // reload and the Board's page draws it too), Shift and the arrows step it, and so does the choice in the ask.
-// SHOTS=<folder> keeps a picture of each. Scratch data and the stand-in Claude only.
+// A drag let go over its tile taps nothing, and its Esc opens nothing else. // SHOTS=<folder> keeps a picture of each. Scratch data and the stand-in Claude only.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { chromium } = require('playwright');
@@ -148,6 +148,26 @@ const { startServer, makeBot, waitFor } = require('../helpers');
     await waitFor(async () => (await srv.api('/dashboard')).data.tiles.find((t) => t.id === b.id).size === 'small', { what: 'the Board page\'s drag saved' });
     await page.waitForTimeout(600);
     await shot('board');
+
+    // Letting go of a drag over the tile is not a tap on it: not at the size it began with, and not after Esc.
+    await page.evaluate(() => { window.__taps = 0; const tap = window.tapTile; window.tapTile = (t) => { window.__taps++; return tap(t); }; });
+    const et = page.locator(`#view-dashboard [data-tile="${e.id}"]`);
+    await et.scrollIntoViewIfNeeded();
+    for (const esc of [false, true]) {
+      const eh = await et.locator('[data-rz="e"]').boundingBox();
+      await page.mouse.move(eh.x + eh.width / 2, eh.y + eh.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(eh.x + eh.width / 2 - 40, eh.y + eh.height / 2, { steps: 4 });
+      if (esc) await page.keyboard.press('Escape');
+      await page.mouse.up();
+      await page.waitForTimeout(150);
+      assert.equal(await page.evaluate(() => window.__taps), 0, `the release of a drag${esc ? ' after Esc' : ''} taps nothing`);
+    }
+    assert.equal(await page.evaluate(() => state.view), 'dashboard', 'Esc dropped the drag and opened nothing');
+    await et.click({ position: { x: 20, y: 20 } });
+    assert.equal(await page.evaluate(() => window.__taps), 1, 'a click on the tile afterwards still taps it');
+    await page.keyboard.press('Escape'); // the panel the tap opened
+    await page.locator('#modal[open]').waitFor({ state: 'detached' });
 
     // The trash on Home removes the tile (after the question).
     await page.locator('#contacts [data-nav="home"]').click();

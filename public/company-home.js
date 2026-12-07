@@ -534,11 +534,13 @@
     const when = whenLabel(adding(typedNow()));
     return `<div class="cf-panel-head" data-cf-todo-head><h2>${tr('To-do')}</h2>${n ? `<span class="cf-count">${n}</span>` : ''}</div>
       <div class="kit-seg cf-filters" role="group" aria-label="${tr('Show')}">${CompanyTodo.FILTERS.map((k) => `<button type="button" class="${filter === k ? 'on' : ''}" aria-pressed="${filter === k}" data-cf-filter="${k}">${FILTER[k]()}</button>`).join('')}</div>
+      <div class="cf-todo-list" data-cf-todo-list="${esc(c.id)}">
       ${asks ? planHTML(c) : ''}
       <div class="cf-rows">${rows}</div>
       <div class="cf-add-wrap"><form class="co-ask small cf-add" id="cf-add"><button type="button" class="cf-who" data-cf-who aria-haspopup="menu" aria-expanded="${menu === 'who'}"${menu === 'who' ? ' aria-controls="cf-who-menu"' : ''} aria-label="${esc(who ? who.name : tr('You'))}">${who ? head(who) : you}</button><input name="task" autocomplete="off" maxlength="300" placeholder="${tr('Add a task')}" aria-label="${tr('Add a task')}" /><button type="button" class="cf-when${when ? ' set' : ''}" data-cf-when aria-haspopup="dialog" aria-expanded="${menu === 'when'}"${menu === 'when' ? ' aria-controls="cf-when-menu"' : ''} aria-label="${tr('Due')}">${when ? esc(when) : CAL}</button><button type="button" class="cf-when-clear" data-cf-when-clear hidden>×</button><button type="submit" class="co-go" data-cf-add-go>${addLabel('')}</button></form>
       ${menuHTML(c)}</div>
-      ${decisionsHTML(c)}`;
+      ${decisionsHTML(c)}
+      </div>`;
   }
   // The owner's decisions (#694): the last few, newest first, with their reason and day; Add a decision under them.
   const DECISIONS_SHOWN = 5;
@@ -648,6 +650,7 @@
     // What the fields hold, and which has the focus: the floor drawn again keeps them.
     const kept = ['#cf-add input', '#cf-edit input', '[data-cf-edit-due]', '#cf-change input', '#cf-decide input', '#cf-source-app', '#cf-source-what', ...(window.ProjectCards?.FIELDS || [])].map((sel) => { const el = $(sel, root); return el && { sel, value: el.value, focus: document.activeElement === el }; }).filter(Boolean);
     const focus = kept.some((k) => k.focus) ? null : focusKey(root);
+    const listTop = $(`[data-cf-todo-list="${CSS.escape(c.id)}"]`, root)?.scrollTop || 0; // the To-do list scrolls in its card on the canvas (#2044): drawn again, it stays where it was (of the same project)
     root.innerHTML = `<div class="cf-home">
       <header class="cf-top"${one ? ' data-cf-ov-feed' : ''}><h1>${Company.pickHTML(c.name || c.start)}</h1>${Company.gearHTML()}${Company.tidyHTML()}${Company.chiefHTML()}${days ? `<span class="cf-day">${tr('Day {n} of 90', { n: c.day })}</span>` : ''}${Company.railOn() ? Company.toolsHTML() : ''}</header>
       ${one ? teamChipsHTML(c) + needsTileHTML(c) : needsHTML(c, projectNeeds(c))}
@@ -656,7 +659,7 @@
       ${(days || c.ongoing) && c.checkin ? checkinHTML(c.checkin) : ''}
       ${one ? '' : teamsHTML(c)}
       ${Company.onBoard(c, 'goals') ? goalsHTML(c) : ''}
-      <div class="cf-main${panel ? '' : ' solo'}">${floorHTML(c, f)}${panel ? `<aside class="cf-panel">${team ? teamHTML(c, team) : todoPanelHTML(c)}</aside>` : ''}</div>
+      <div class="cf-main${panel ? '' : ' solo'}">${floorHTML(c, f)}${panel ? `<aside class="cf-panel${team ? '' : ' cf-todo-card'}">${team ? teamHTML(c, team) : todoPanelHTML(c)}</aside>` : ''}</div>
       ${one && Company.onBoard(c, 'replies') ? ProjectOverview.tile(c, 'replies') : ''}
     </div>${Company.railOn() ? fieldHTML(c) : ''}`;
     if (one) {
@@ -669,6 +672,8 @@
     }
     window.BoardView?.apply(root, c); // the tiles where the owner put them (#783, board-canvas-view.js)
     globalThis.BoardEdit?.apply(root, c); // the pencil on each tile (ADR 276, board-edit.js)
+    const list = listTop && $('[data-cf-todo-list]', root);
+    if (list) list.scrollTop = listTop;
     for (const k of kept) { const el = $(k.sel, root); if (el) { el.value = k.value; if (k.focus) el.focus(); } }
     wire(root, c);
     refocus(root, focus);
@@ -721,7 +726,7 @@
     $$('[data-cf-undo-done]', root).forEach((b) => (b.onclick = () => untick(b.dataset.cfUndoDone)));
     $$('[data-cf-undo-del]', root).forEach((b) => (b.onclick = () => undoDelete(b.dataset.cfUndoDel)));
     wireEdit(root, c);
-    $$('[data-cf-filter]', root).forEach((b) => (b.onclick = () => { filter = b.dataset.cfFilter; Company.redraw(); }));
+    $$('[data-cf-filter]', root).forEach((b) => (b.onclick = () => { filter = b.dataset.cfFilter; const list = $('[data-cf-todo-list]', root); if (list) list.scrollTop = 0; Company.redraw(); }) /* another list: from its top */);
     // Every When control, opening it too, acts on a pick that took over what the typed words said (CompanyFloor.whenChange): the words that were
     // read leave the text and become the pick, whenever they were typed, so a menu left open while typing never acts on a rhythm it lacks.
     const takeWords = (change) => {

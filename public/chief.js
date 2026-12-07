@@ -267,9 +267,8 @@ function wireComposer(form, onSend, uploadTo, chat) {
   // The chip of what the message invokes (markOf) is drawn behind its text, in a copy of the box's first characters.
   const under = $('.ta-mark', form);
   const paint = () => {
-    const m = chat ? markOf(ta.value, chat) : null;
-    // A file mention (#604) is tinted behind its text the same way.
-    const marks = [...(m ? [m] : []), ...(chat && ta.value.includes('@[') ? Mentions.findFiles(ta.value).filter((f) => !m || f.start >= m.end) : [])];
+    // A file mention (#604) and "@all" (#2027) are tinted behind their text the same way.
+    const marks = chat ? boxMarks(ta.value, chat) : [];
     let at = 0, html = '';
     for (const x of marks) { html += `${esc(ta.value.slice(at, x.start))}${markHTML(x)}`; at = x.end; }
     if (under) under.innerHTML = html;

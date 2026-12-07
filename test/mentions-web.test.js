@@ -9,7 +9,7 @@ const table = require('./fixtures/mentions.json');
 
 const page = vm.createContext({});
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'mentions.js'), 'utf8'), page);
-const { shortName, findMentions, suggest, pick, command, MAX_ROWS } = page.Mentions;
+const { shortName, findMentions, findAll, suggest, pick, command, MAX_ROWS } = page.Mentions;
 const plain = (x) => JSON.parse(JSON.stringify(x)); // out of the page's realm, for deepEqual
 
 test('web: the page gets the matcher as window.Mentions', () => {
@@ -65,3 +65,11 @@ test('web: the page loads the matcher before app.js', () => {
   const at = (src) => html.indexOf(`<script src="${src}">`);
   assert.ok(at('/mentions.js') > 0 && at('/mentions.js') < at('/app.js'));
 });
+
+// "@all" anywhere in the owner's message (#2027).
+for (const c of table.togethers) {
+  test(`web table together: ${c.name}`, () => {
+    const ctx = { chat: c.chat, ...table.worlds[c.world] };
+    assert.deepEqual(plain(findAll(c.text, ctx)).map(({ kind, start, end, text }) => { assert.equal(kind, 'all'); assert.equal(c.text.slice(start, end), text); return { text, start, end }; }), c.marks);
+  });
+}

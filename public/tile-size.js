@@ -85,7 +85,7 @@ function wireTileResize(root, { sel, idOf, save, redraw }) {
       removeEventListener('pointermove', move);
       removeEventListener('pointerup', end);
       removeEventListener('pointercancel', end);
-      removeEventListener('keydown', escape);
+      removeEventListener('keydown', escape, true);
       const r = resizing;
       resizing = null;
       if (!r) return;
@@ -95,10 +95,17 @@ function wireTileResize(root, { sel, idOf, save, redraw }) {
       if (!keep) sizeClass(r.el, r.from); // cancelled, or let go where it began
       if (keep) save(r.id, r.size);
       else redraw();
+      // The release of a drag is not a tap: the click that follows it, on the tile or on what it was let go over, is dropped
+      // (a pointercancel, a touch taken over by a scroll, is followed by no click; the next press drops this too).
+      if (ev.type === 'pointercancel') return;
+      const drop = () => { removeEventListener('click', swallow, true); removeEventListener('pointerdown', drop, true); };
+      const swallow = (c) => { c.stopPropagation(); c.preventDefault(); drop(); };
+      addEventListener('click', swallow, true);
+      addEventListener('pointerdown', drop, true);
     };
     addEventListener('pointermove', move);
     addEventListener('pointerup', end);
     addEventListener('pointercancel', end);
-    addEventListener('keydown', escape);
+    addEventListener('keydown', escape, true); // first: the list's Esc (the Chief) sees it handled
   });
 }

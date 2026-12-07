@@ -23,7 +23,11 @@ const payout = (over = {}) => ({ id: 'po_1', object: 'payout', amount: 120000, c
 // QuickBooks' query answer: { QueryResponse: { Invoice: [...] } }, under Composio's `data`.
 const qb = (rows) => ({ data: { QueryResponse: { Invoice: rows, startPosition: 1, maxResults: rows.length } } });
 const invoice = (over = {}) => ({ Id: '145', DocNumber: '1042', TxnDate: '2026-10-25', DueDate: '2026-11-25', TotalAmt: 1250, Balance: 1250, CurrencyRef: { value: 'USD', name: 'United States Dollar' }, CustomerRef: { value: '58', name: 'Acme Ltd' }, ...over });
+// Xero's answer: { Invoices: [...] }, under Composio's `data`; a sales invoice is ACCREC, a bill the owner owes ACCPAY.
+const xero = (rows) => ({ data: { Invoices: rows } });
+const xinv = (over = {}) => ({ InvoiceID: 'a1b2c3d4-0000-4000-8000-000000000001', InvoiceNumber: 'INV-0042', Type: 'ACCREC', Status: 'AUTHORISED', Contact: { Name: 'Acme Ltd' }, AmountDue: 1250.5, Total: 1250.5, CurrencyCode: 'GBP', DueDateString: '2026-11-25T00:00:00', DueDate: '/Date(1764028800000+0000)/', ...over });
 const answersOf = (over = {}) => ({
+  XERO_LIST_INVOICES: xero([xinv(), xinv({ InvoiceID: 'bill-1', Type: 'ACCPAY' }), xinv({ InvoiceID: 'paid-1', Status: 'PAID', AmountDue: 0 }), xinv({ InvoiceID: 'void-1', Status: 'VOIDED' }), xinv({ InvoiceID: 'soon-1', DueDateString: '2026-12-08T00:00:00' }), xinv({ InvoiceID: 'old-date', DueDateString: undefined, DueDate: '/Date(1764028800000+0000)/', InvoiceNumber: 'INV-0043' })]),
   QUICKBOOKS_QUERY_INVOICES: qb([invoice(), invoice({ Id: '146', DocNumber: '1043', DueDate: '2026-12-06', Balance: 80, CustomerRef: { name: 'Beta' } }), invoice({ Id: '147', DueDate: '2026-12-07' }), invoice({ Id: '148', Balance: 0 }), invoice({ Id: '149', DueDate: '2026-12-30' })]),
   STRIPE_LIST_DISPUTES: stripeList([dispute(), dispute({ id: 'dp_2', status: 'won' }), dispute({ id: 'dp_3', status: 'warning_needs_response' }), dispute({ id: 'dp_4', livemode: false })]),
   STRIPE_LIST_PAYOUTS: stripeList([payout(), payout({ id: 'po_old', created: unix(NOW) - 8 * 86400 }), payout({ id: 'po_paid', status: 'paid' })]),
@@ -187,6 +191,39 @@ test('QuickBooks may answer in the wrappers Composio uses, and a customer\'s nam
   assert.doesNotMatch(text, /\n/);
   assert.deepEqual(moneyReads.quickbooksOf({ data: { QueryResponse: {} } }), [], 'no invoices, none');
   assert.deepEqual(moneyReads.quickbooksOf(invoice({ Id: 'x y' })), [], 'nothing it cannot read');
+});
+
+test('a Xero invoice the owner sent, authorised and past its due day, is a weight-1 item; a bill the owner owes is none', async () => {
+  const { s, calls } = make({ apps: ['xero'] });
+  await s.read(NOW);
+  assert.deepEqual(calls.map((c) => c.tool), ['XERO_LIST_INVOICES']);
+  assert.deepEqual([calls[0].args.Statuses, calls[0].args.where, calls[0].args.order], ['AUTHORISED', 'Type=="ACCREC"', 'DueDate ASC']);
+  assert.deepEqual(moneyOf(s).map((f) => [f.key, f.weight]), [['money:xero:invoice:old-date', 1], ['money:xero:invoice:a1b2c3d4-0000-4000-8000-000000000001', 1]], 'the oldest first; a bill, a paid, a voided and a not yet due invoice are none');
+  assert.equal(moneyOf(s)[1].text, 'Xero: invoice INV-0042 to "Acme Ltd" is 12 days late (due 2026-11-25), 1250.50 GBP unpaid (https://go.xero.com/AccountsReceivable/View.aspx?InvoiceID=a1b2c3d4-0000-4000-8000-000000000001)');
+  assert.match(moneyOf(s)[0].text, /due 2025-11-25/, 'the older date form is read');
+});
+
+test('a Xero invoice closes when it is paid or voided', async () => {
+  const { s, answers } = make({ apps: ['xero'] });
+  await s.read(NOW);
+  assert.equal(moneyOf(s).length, 2);
+  answers.XERO_LIST_INVOICES = xero([xinv({ Status: 'PAID', AmountDue: 0 }), xinv({ InvoiceID: 'old-date', Status: 'VOIDED' })]);
+  const later = new Date(NOW.getTime() + HOUR);
+  await s.read(later);
+  assert.deepEqual(moneyOf(s, later), []);
+});
+
+test('with all three connected: every read is a plain read, each app is its own entry and a failing one leaves the others', async () => {
+  const answers = answersOf({ QUICKBOOKS_QUERY_INVOICES: new Error('expired') });
+  const { s, calls, logs } = make({ apps: ['stripe', 'quickbooks', 'xero'], answers, check: (tool) => ({ slug: tool, tags: ['readOnlyHint'] }) });
+  await s.read(NOW);
+  assert.deepEqual(calls.map((c) => c.tool), ['STRIPE_LIST_DISPUTES', 'STRIPE_LIST_PAYOUTS', 'QUICKBOOKS_QUERY_INVOICES', 'XERO_LIST_INVOICES']);
+  assert.match(logs.join('\n'), /QuickBooks wasn't read \(expired\)/);
+  assert.deepEqual([...new Set(moneyOf(s).map((f) => f.key.split(':')[1]))].sort(), ['stripe', 'xero']);
+  const { s: s2, logs: logs2 } = make({ apps: ['xero'], check: (tool) => ({ slug: tool, tags: ['readOnlyHint', 'updateHint'] }) });
+  await s2.read(NOW);
+  assert.deepEqual(moneyOf(s2), [], 'an action that is not a plain read is not run');
+  assert.match(logs2.join('\n'), /isn't described as a plain read/);
 });
 
 test('a look is told the open money items', () => {

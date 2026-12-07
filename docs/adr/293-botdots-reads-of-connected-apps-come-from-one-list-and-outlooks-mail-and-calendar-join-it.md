@@ -7,6 +7,7 @@
 - **Changed by:** [ADR 313](313-microsoft-teams-is-read-between-the-looks-a-chat-message-the-owner-has-not-answered.md) (an entry may be a read of several calls that gives finished items of its own kind, `teams`, and keeps a memory between rounds; what is read is kept by the entry's name)
 - **Changed by:** [ADR 315](315-money-that-needs-the-owner-in-stripe-quickbooks-and-xero-is-read-between-the-looks.md) (Stripe, QuickBooks and Xero join the list, read once an hour)
 - **Changed by:** [ADR 309](309-slack-is-read-between-the-looks-a-direct-message-or-a-mention-the-owner-has-not-answered.md) (Slack joins the list with a read of several calls that gives finished items of its own kind, `slack`, as Teams does)
+- **Changed by:** [ADR 306](306-github-is-read-between-the-looks-a-review-asked-of-the-owner-a-failed-check-on-their-pull-request.md) (an entry may be a read of several calls that gives finished items of its own kind, `github`; what is read is kept by the entry's name)
 - **Keeps:** [ADR 070](070-a-look-reads-the-owners-mail-and-calendar-read-only.md) (these reads go through no model, so they widen nothing a look's model can reach; a look still reads mail and calendar itself), [ADR 212](212-the-chief-worries-a-little-about-what-it-sees.md) (care reads the events as they are read), [ADR 006](006-a-look-is-its-own-read-only-chief-session.md) (only reads)
 
 ## Context

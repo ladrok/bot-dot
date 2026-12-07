@@ -30,6 +30,78 @@ test('a number is read from text only when it is plainly one: decimal commas, un
   for (const v of ['', null, undefined, 'unavailable', 'abc', '5 of 10', '12 34', '1,2,3x4', NaN, Infinity, {}, [], true]) assert.equal(n(v), null, String(v));
 });
 
+test('a magnitude suffix, a unit nobody knows and anything that only looks like a number is no number', () => {
+  const n = alert.numberOf;
+  // "1.2k" is 1200 and "3M" is three million, and dropping the letter reads them as 1.2 and 3: a false crossing. No number is better than a wrong one.
+  for (const v of ['1.2k', '1.2K', '3M', '3 M', '2B', '2bn', '1T', '5 G', '4 mln', '2 tys.', '1,2 mld', '3 million', '2 thousand']) assert.equal(n(v), null, v);
+  // a unit that is known is kept off the number but stays the reading's unit (unitOf)
+  assert.equal(n('12%'), 12);
+  assert.equal(n('€40'), 40);
+  assert.equal(n('$ 1,234.50'), 1234.5);
+  assert.equal(n('40 EUR'), 40);
+  assert.equal(n('40 zł'), 40);
+  assert.equal(n('-€40'), -40);
+  assert.equal(n('250 ms'), 250);
+  assert.equal(n('5 GB'), 5);
+  assert.equal(n('5000 MB'), 5000);
+  assert.equal(n('88 km/h'), 88);
+  assert.equal(n('0,25 €/kWh'), 0.25);
+  for (const v of ['5 apples', '5 widgets', '40 EURO', '€40 EUR', '40 €/', '12 %%', '12 / 3']) assert.equal(n(v), null, v);
+  assert.equal(alert.unitOf('5 GB'), 'GB');
+  assert.equal(alert.unitOf('5000 MB'), 'MB');
+  assert.equal(alert.unitOf('€40'), '€');
+  assert.equal(alert.unitOf('40 EUR'), 'EUR');
+  assert.equal(alert.unitOf('12 %'), '%');
+  assert.equal(alert.unitOf('21,5 ° C'), '°C');
+  assert.equal(alert.unitOf('104'), '');
+  assert.equal(alert.unitOf(104), '');
+  assert.equal(alert.unitOf('locked'), null); // words have no unit to keep
+  assert.equal(alert.unitOf('1.2k'), null);
+});
+
+test('a number that is a range, a guess, a time, a date, a code or a signed word is no number; a real minus is one', () => {
+  const n = alert.numberOf;
+  assert.equal(n('−3.2'), -3.2); // U+2212, the minus sign
+  assert.equal(n('+5'), 5);
+  assert.equal(n('-0,5'), -0.5);
+  for (const v of ['3-5', '3 - 5', '3–5', '3 to 5', '5-6 GB', 'about 40', 'approx. 40', '~40', '≈40', '<40', '>40', '≥ 40', '40+', '40 or more', 'over 40',
+    '10:30', '10:30:15', '2026-12-07', '12.12.2026', '7.12.2026', '2026/12/07', '1 h 30 min', '5h30', '007', '012 345', '--5', '+-5', '(5)', '1e3', '0x10', '4 0', '1 2 3', '12 345 6']) assert.equal(n(v), null, v);
+});
+
+test('past: a magnitude suffix, a range or a guess is never a crossing, and a mark with a unit is met only in that unit', () => {
+  const below = { op: 'below', value: 5 };
+  assert.equal(alert.past(below, '950'), false);
+  assert.equal(alert.past(below, '1.2k'), null); // read as 1.2 it would be under 5
+  assert.equal(alert.past({ op: 'above', value: 1000 }, '1.1k'), null);
+  assert.equal(alert.past({ op: 'above', value: 1000 }, '3M'), null);
+  assert.equal(alert.past({ op: 'above', value: 100 }, '90-110'), null);
+  assert.equal(alert.past({ op: 'above', value: 100 }, 'about 104'), null);
+  assert.equal(alert.past({ op: 'above', value: 100 }, '12%'), false);
+  assert.equal(alert.past({ op: 'below', value: -5 }, '−6'), true);
+  // a mark in a unit is met only by that unit: "above 10 GB" is not 5000 MB
+  const gb = alert.clean({ op: 'above', value: '10 GB' });
+  assert.deepEqual(gb, { op: 'above', value: 10, unit: 'GB' });
+  assert.equal(alert.past(gb, '12 GB'), true);
+  assert.equal(alert.past(gb, '5 GB'), false);
+  assert.equal(alert.past(gb, '5000 MB'), null);
+  assert.equal(alert.past(gb, '12'), null);
+  assert.equal(alert.words(gb), 'Alerts above 10 GB');
+  assert.deepEqual(alert.clean({ op: 'above', value: '45 %' }), { op: 'above', value: 45, unit: '%' });
+  assert.deepEqual(alert.clean({ op: 'above', value: '€40' }), { op: 'above', value: 40, unit: '€' });
+  assert.deepEqual(alert.clean({ op: 'above', value: 100 }), { op: 'above', value: 100 });
+  assert.throws(() => alert.clean({ op: 'above', value: '1.2k' }), /number/);
+  assert.throws(() => alert.clean({ op: 'below', value: '3M' }), /number/);
+  assert.deepEqual(alert.clean(gb), gb); // a kept alert is cleaned again whole, its unit with it
+  const same = alert.clean({ op: 'changed', value: '10 GB' });
+  assert.deepEqual(same, { op: 'changed', value: '10 GB', unit: 'GB' });
+  assert.equal(alert.past(same, '10 GB'), false);
+  assert.equal(alert.past(same, '10240 MB'), null); // not a change of value, another unit
+  assert.equal(alert.past(same, '12 GB'), true);
+  assert.equal(alert.words(same), 'Alerts when it changes from 10 GB');
+  // a text that says there is no value is no value, for words too
+  for (const v of ['n/a', 'N/A', '#N/A', '-', '--', '—', '?', '…', 'no data']) assert.equal(alert.past({ op: 'changed', value: 'locked' }, v), null, v);
+});
+
 test('past: above and below need a number, equal and changed compare numbers as numbers and words without case', () => {
   const above = { op: 'above', value: 100 };
   assert.equal(alert.past(above, 104), true);
@@ -157,6 +229,41 @@ test('the first reading is a baseline: a tile that is past its mark when first r
   x.tick(61e3); await x.read('80');
   x.tick(61e3); await x.read('120');
   assert.equal(items(x).length, 1);
+});
+
+test('a reading whose unit changed is a new baseline, not a crossing: 5 GB is not 5000 MB', async () => {
+  const x = board();
+  x.add({ alert: { op: 'above', value: 1000 } });
+  await x.read('5 GB');
+  x.tick(61e3); await x.read('5000 MB'); // the same size in another unit: past 1000 only if the unit is dropped
+  assert.equal(items(x).length, 0);
+  x.tick(61e3); await x.read('5 GB'); // and back
+  assert.equal(items(x).length, 0);
+  x.tick(61e3); await x.read('1200 GB'); // a real crossing in the same unit says it
+  assert.equal(items(x).length, 1);
+  x.tick(61e3); await x.read('1.2k'); // no number: nothing changes
+  assert.equal(items(x).length, 1);
+});
+
+test('a magnitude suffix reads as no value: "1.2k" under a mark of 5 makes no item', async () => {
+  const x = board();
+  x.add({ alert: { op: 'below', value: 5 } });
+  await x.read('950');
+  x.tick(61e3); await x.read('1.2k');
+  assert.equal(items(x).length, 0);
+  x.tick(61e3); await x.read('3');
+  assert.equal(items(x).length, 1);
+});
+
+test('a plain number, a percent and a currency are the same reading only in the same unit', async () => {
+  for (const [first, second] of [['12%', '12 EUR'], ['€40', '40 EUR'], ['40', '40 %']]) {
+    const x = board();
+    x.add({ alert: { op: 'changed', value: 41 } });
+    await x.read(first);
+    x.tick(61e3); await x.read(second);
+    // the first value of each unit is a baseline: neither makes the item the other one's would
+    assert.equal(items(x).length, 0, `${first} → ${second}`);
+  }
 });
 
 test('a value flapping around the mark makes at most one item an hour for a tile', async () => {

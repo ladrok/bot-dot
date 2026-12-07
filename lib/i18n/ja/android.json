@@ -537,6 +537,7 @@
   "Login not saved: {why}": "ログインを保存できませんでした：{why}",
   "that didn't work": "うまくいきませんでした",
   "Sending…": "送信中…",
+  "Maybe sent": "送信されたか不明",
   "Oldest {age}": "最も古いもの：{age}",
   "Letting it use the login…": "ログインの使用を許可中…",
   "saved for {site}": "{site}用に保存済み",

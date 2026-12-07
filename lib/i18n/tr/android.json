@@ -509,6 +509,7 @@
   "Login not saved: {why}": "Giriş kaydedilmedi: {why}",
   "that didn't work": "olmadı",
   "Sending…": "Gönderiliyor…",
+  "Maybe sent": "Gönderilmiş olabilir",
   "Oldest {age}": "En eskisi {age}",
   "Letting it use the login…": "Girişi kullanmasına izin veriliyor…",
   "saved for {site}": "{site} için kayıtlı",

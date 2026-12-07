@@ -22,10 +22,14 @@ object MailCard {
     fun state(d: MailDraft, p: PreparedAction? = null) = when {
         d.state == "sent" -> tr("Sent")
         p?.state == "sending" -> tr("Sending…")
+        p?.state == "unknown" -> tr("Maybe sent") // it may have gone: never "Not sent", in a look's draft too
         p?.state == "declined" || d.unsaved -> tr("Not sent")
         d.state == "kept" -> tr("Kept in Drafts · not sent")
         else -> tr("In Drafts · not sent")
     }
+
+    /** The words under the state line: why a send failed, or that it may have gone and to look in Sent mail ([p] "unknown"); null otherwise. */
+    fun error(p: PreparedAction?): String? = p?.takeIf { it.state == "failed" || it.state == "unknown" }?.error?.takeIf { it.isNotBlank() }
 
     /**
      * The buttons on the card: Send now and Not now while it waits, Send now alone once kept, none when sent or folded.

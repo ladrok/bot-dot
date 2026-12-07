@@ -85,8 +85,8 @@ fun MailDraftCard(d: MailDraft, bot: String?, screen: Boolean, onBot: () -> Unit
                 Spacer(Modifier.size(8.dp))
                 Text(if (sent) tr("Sent {time}", "time" to shortTime(d.sentAt)).trimEnd() else MailCard.state(d, prepared), color = if (sent) p.okText else p.muted, fontSize = Type.s12)
             }
-            if (prepared?.state == "failed" && !prepared.error.isNullOrBlank()) Text(prepared.error.orEmpty(), color = p.text, fontSize = Type.s14, lineHeight = Type.line20,
-                modifier = Modifier.padding(start = Space.s16, end = Space.s16, top = Space.s8).fillMaxWidth().clip(Radius.card).background(p.errSoft).padding(horizontal = Space.s12, vertical = Space.s8))
+            MailCard.error(prepared)?.let { words -> Text(words, color = p.text, fontSize = Type.s14, lineHeight = Type.line20,
+                modifier = Modifier.padding(start = Space.s16, end = Space.s16, top = Space.s8).fillMaxWidth().clip(Radius.card).background(p.errSoft).padding(horizontal = Space.s12, vertical = Space.s8)) }
             if (textShown && d.text.isNotBlank()) Text(d.text, color = p.text, fontSize = Type.s14, lineHeight = Type.line20, modifier = Modifier.holdToCopy(d.text).padding(start = Space.s16, end = Space.s16, top = Space.s12, bottom = Space.s4))
             if ((textShown || d.text.isBlank()) && d.attachments.isNotEmpty()) MailFiles(d.attachments)
             if (actions.isNotEmpty() && !used && !tapping) FlowRow(Modifier.padding(start = Space.s16, end = Space.s16, top = Space.s12, bottom = Space.s16), horizontalArrangement = Arrangement.spacedBy(Space.s8), verticalArrangement = Arrangement.spacedBy(Space.s8)) {

@@ -663,7 +663,7 @@ data class MailDraft(
 
 /**
  * What the server keeps to do when the owner taps a card (`prepared-actions`, ADR 291): its [kind] ("mail" is the one
- * drawn; any other kind is shown as the message's text), its [state] ("ready", "sending", "sent", "failed" with
+ * drawn; any other kind is shown as the message's text), its [state] ("ready", "sending", "sent", "failed" or "unknown", the send may have gone, with
  * [error], "declined" or "handed" to the Chief) and the [lines] its card shows. The tap is `POST …/messages/<index>/prepared`.
  */
 @Serializable

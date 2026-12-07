@@ -4,6 +4,7 @@ import dev.botdot.app.data.MailCard
 import dev.botdot.app.data.Api
 import dev.botdot.app.data.ChiefChat
 import dev.botdot.app.data.ChiefMessage
+import dev.botdot.app.data.PreparedAction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -101,5 +102,25 @@ class MailDraftTest {
         // Without the server's route the card is as it was: its buttons are the Chief's words, whatever the message holds.
         assertEquals(listOf("Send now", "Not now"), MailCard.actions(d(handed)))
         assertEquals("In Drafts · not sent", MailCard.state(d(sending)))
+    }
+    /** A send whose result is not known (`unknown`): the mail may have gone, so no tap sends it again and the card does not say it was not sent. */
+    @Test fun aSendThatMayHaveGoneSaysMaybeSentWithItsWordsAndHasNoButtons() {
+        val features = listOf("chief", MailCard.PREPARED)
+        val words = "botdot did not get a clear answer from Gmail, so the mail may or may not have been sent. Look in your Sent mail."
+        val (look, chief, failed) = messages("""
+            {"role":"chief","text":"","unasked":true,"draft":{"to":"a@b.example","subject":"Hi","text":"x","state":"draft","unsaved":true},"prepared":{"id":"p1","kind":"mail","state":"unknown","error":"$words"}},
+            {"role":"chief","text":"","draft":{"to":"a@b.example","subject":"Hi","text":"x","state":"draft"},"prepared":{"id":"p1","kind":"mail","state":"unknown","error":"$words"}},
+            {"role":"chief","text":"","draft":{"to":"a@b.example","subject":"Hi","text":"x","state":"draft"},"prepared":{"id":"p1","kind":"mail","state":"failed","error":"Gmail is busy."}}""")
+        for (m in listOf(look, chief)) {
+            val p = MailCard.prepared(m, features)
+            assertEquals("Maybe sent", MailCard.state(m.draft!!, p))
+            assertEquals("no tap that could send it twice", emptyList<String>(), MailCard.actions(m.draft!!, p))
+            assertEquals(words, MailCard.error(p))
+            assertFalse("it stays open: the owner checks Sent mail", MailCard.folded(m.draft!!, p))
+        }
+        assertEquals("Gmail is busy.", MailCard.error(MailCard.prepared(failed, features)))
+        assertNull(MailCard.error(null))
+        assertNull(MailCard.error(PreparedAction(kind = "mail", state = "ready", error = "old")))
+        assertNull(MailCard.error(PreparedAction(kind = "mail", state = "unknown", error = " ")))
     }
 }

@@ -805,5 +805,12 @@
   "Taken back": "取り下げました",
   "Undo": "元に戻す",
   "adding a to-do or a reminder from a mail": "メールからやることやリマインダーを追加すること",
-  "blocking time in your calendar": "カレンダーに時間を確保すること"
+  "blocking time in your calendar": "カレンダーに時間を確保すること",
+  "To-do in your {app}": "あなたの{app}のやること",
+  "Added to {app}": "{app}に追加しました",
+  "{app} is not connected any more, so nothing was added. Connect it again on the Apps page, then tap again.": "{app}の接続が切れているため、何も追加されませんでした。アプリのページで再接続してから、もう一度タップしてください。",
+  "botdot did not get a clear answer from {app}, so it may or may not have been added. Look in {app}; if it is not there, ask the Chief for it again.": "botdotは{app}からはっきりした応答を受け取れなかったため、追加されたかどうかは分かりません。{app}を確認して、なければもう一度チーフに頼んでください。",
+  "{app} couldn't add it.": "{app}は追加できませんでした。",
+  "It may have been added already: look in {app} first. If it is not there, ask the Chief for it again.": "すでに追加されている可能性があります。まず{app}を確認してください。なければ、もう一度チーフに頼んでください。",
+  "botdot stopped while it was adding this, so it is not known whether it was added. Look in {app} before you add it again.": "追加の途中でbotdotが停止したため、追加されたかどうかは分かりません。もう一度追加する前に、{app}を確認してください。"
 }

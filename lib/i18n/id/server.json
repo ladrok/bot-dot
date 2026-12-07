@@ -805,5 +805,12 @@
   "Taken back": "Ditarik",
   "Undo": "Urungkan",
   "adding a to-do or a reminder from a mail": "menambahkan to-do atau pengingat dari sebuah email",
-  "blocking time in your calendar": "memblokir waktu di kalendermu"
+  "blocking time in your calendar": "memblokir waktu di kalendermu",
+  "To-do in your {app}": "To-do di {app} kamu",
+  "Added to {app}": "Ditambahkan ke {app}",
+  "{app} is not connected any more, so nothing was added. Connect it again on the Apps page, then tap again.": "{app} sudah tidak terhubung, jadi tidak ada yang ditambahkan. Hubungkan lagi di halaman Aplikasi, lalu ketuk sekali lagi.",
+  "botdot did not get a clear answer from {app}, so it may or may not have been added. Look in {app}; if it is not there, ask the Chief for it again.": "botdot tidak mendapat jawaban yang jelas dari {app}, jadi mungkin sudah ditambahkan, mungkin juga belum. Cek di {app}; kalau tidak ada, minta lagi ke Kepala Staf.",
+  "{app} couldn't add it.": "{app} tidak bisa menambahkannya.",
+  "It may have been added already: look in {app} first. If it is not there, ask the Chief for it again.": "Mungkin sudah ditambahkan: cek dulu di {app}. Kalau tidak ada, minta lagi ke Kepala Staf.",
+  "botdot stopped while it was adding this, so it is not known whether it was added. Look in {app} before you add it again.": "botdot berhenti saat menambahkan ini, jadi tidak diketahui apakah sudah ditambahkan. Cek di {app} sebelum menambahkannya lagi."
 }

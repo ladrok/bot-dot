@@ -69,7 +69,7 @@ test('the look is told it may prepare a to-do or a reminder from a mail it read'
   const looking = srv.api('/chief/look', { method: 'POST', body: { kind: 'look' } });
   const rec = await srv.nextRun(isLook, 'the look');
   assert.match(rec.system, /A thing a mail you read in this look asks of the owner/);
-  assert.match(rec.system, /\[\[todo\]\]\nText: the thing to do, in a few words, in that language\nDay: 2026-12-11\nProject: a name from "The owner's projects"\nMail: the email's id, exactly as the app returned it\n\[\[\/todo\]\]/);
+  assert.match(rec.system, /\[\[todo\]\]\nText: the thing to do, in a few words, in that language\nDay: 2026-12-11\nProject: a name from "The owner's projects"\nApp: Todoist\nMail: the email's id, exactly as the app returned it\n\[\[\/todo\]\]/);
   srv.reply('NOTHING');
   srv.unhold();
   srv.release(rec);

@@ -814,5 +814,12 @@
   "Taken back": "Ingetrokken",
   "Undo": "Ongedaan maken",
   "adding a to-do or a reminder from a mail": "een to-do of herinnering toevoegen vanuit een mail",
-  "blocking time in your calendar": "tijd blokkeren in je agenda"
+  "blocking time in your calendar": "tijd blokkeren in je agenda",
+  "To-do in your {app}": "To-do in je {app}",
+  "Added to {app}": "Toegevoegd aan {app}",
+  "{app} is not connected any more, so nothing was added. Connect it again on the Apps page, then tap again.": "{app} is niet meer gekoppeld, dus er is niets toegevoegd. Koppel het opnieuw op de pagina Apps en tik dan nog een keer.",
+  "botdot did not get a clear answer from {app}, so it may or may not have been added. Look in {app}; if it is not there, ask the Chief for it again.": "botdot kreeg geen duidelijk antwoord van {app}, dus het is misschien wel of misschien niet toegevoegd. Kijk in {app}; staat het er niet, vraag het de Chef dan opnieuw.",
+  "{app} couldn't add it.": "{app} kon het niet toevoegen.",
+  "It may have been added already: look in {app} first. If it is not there, ask the Chief for it again.": "Het is misschien al toegevoegd: kijk eerst in {app}. Staat het er niet, vraag het de Chef dan opnieuw.",
+  "botdot stopped while it was adding this, so it is not known whether it was added. Look in {app} before you add it again.": "botdot stopte tijdens het toevoegen, dus het is niet bekend of het is toegevoegd. Kijk in {app} voordat je het opnieuw toevoegt."
 }

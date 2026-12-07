@@ -854,5 +854,12 @@
   "Taken back": "Geri alındı",
   "Undo": "Geri al",
   "adding a to-do or a reminder from a mail": "bir e-postadan yapılacak ya da hatırlatıcı ekleme",
-  "blocking time in your calendar": "takviminde zaman ayırma"
+  "blocking time in your calendar": "takviminde zaman ayırma",
+  "To-do in your {app}": "Senin {app} listende yapılacak",
+  "Added to {app}": "{app} uygulamasına eklendi",
+  "{app} is not connected any more, so nothing was added. Connect it again on the Apps page, then tap again.": "{app} artık bağlı değil, bu yüzden hiçbir şey eklenmedi. Uygulamalar sayfasında yeniden bağla, sonra bir kez daha dokun.",
+  "botdot did not get a clear answer from {app}, so it may or may not have been added. Look in {app}; if it is not there, ask the Chief for it again.": "botdot {app} uygulamasından net bir yanıt alamadı, bu yüzden eklenip eklenmediği belli değil. {app} uygulamasına bak; orada yoksa Şef'ten tekrar iste.",
+  "{app} couldn't add it.": "{app} bunu ekleyemedi.",
+  "It may have been added already: look in {app} first. If it is not there, ask the Chief for it again.": "Zaten eklenmiş olabilir: önce {app} uygulamasına bak. Orada yoksa Şef'ten tekrar iste.",
+  "botdot stopped while it was adding this, so it is not known whether it was added. Look in {app} before you add it again.": "botdot bunu eklerken durdu, bu yüzden eklenip eklenmediği bilinmiyor. Tekrar eklemeden önce {app} uygulamasına bak."
 }

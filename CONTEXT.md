@@ -79,7 +79,7 @@ One thing waiting in Needs you, with its buttons: drawn in Needs you and at the 
 _Avoid_: request, prompt, approval
 
 **Prepared action**:
-Something finished that waits for the owner's tap on a card in the chat (the first kind is a mail draft with Send now and Not now; the second is the answer to an invitation in their calendar, with Accept, Decline and Not now, which tells the organiser, ADR 308; the third is a to-do or a reminder from a mail, with Add and Not now, which botdot adds itself and writes to no app, ADR 317; the fourth is a block of time in their calendar with nobody invited, with Block it and Not now, ADR 318). The server keeps it with its exact contents: the tap is the owner's OK for exactly what the card shows, the server does it and nothing else, and the card says how it ended (ADR 291).
+Something finished that waits for the owner's tap on a card in the chat (the first kind is a mail draft with Send now and Not now; the second is the answer to an invitation in their calendar, with Accept, Decline and Not now, which tells the organiser, ADR 308; the third is a to-do or a reminder from a mail, with Add and Not now, which botdot adds itself: to a project, as a reminder, or, the one write of this kind to an app, as a task in the owner's own Todoist or Google Tasks, ADR 317, ADR 321; the fourth is a block of time in their calendar with nobody invited, with Block it and Not now, ADR 318). The server keeps it with its exact contents: the tap is the owner's OK for exactly what the card shows, the server does it and nothing else, and the card says how it ended (ADR 291).
 _Avoid_: pending action, queued send
 
 **Standing order**:

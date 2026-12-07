@@ -175,6 +175,8 @@ class GroupChat(
 ) {
     // The newest items it had when it was left, if this botdot has them (#2067): drawn at once, until botdot's own page
     // comes. Not who was at work, nor the question and the limit: those are said by botdot's page.
+    // The generation of the pages it keeps its own with: a sign-out in between drops them (ADR 028).
+    private val pagesGeneration = store.chatPages.generation
     private val kept = store.chatPages.group(api.baseUrl, groupId)
     private val held = GroupChatItems().also { h -> kept?.let { h.take(GroupChatPage(it.items, it.more)) } }
     private var working: List<GroupWorking> = emptyList()
@@ -241,7 +243,7 @@ class GroupChat(
 
     /** What the chat holds of its newest items, for the next time it opens (#2067): only what botdot has said. */
     private fun keep() {
-        if (confirmed) store.chatPages.keepGroup(api.baseUrl, groupId, held.rows(), held.more)
+        if (confirmed) store.chatPages.keepGroup(api.baseUrl, groupId, held.rows(), held.more, pagesGeneration)
     }
 
     private fun on(ev: FeedEvent) {

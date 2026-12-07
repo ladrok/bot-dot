@@ -274,4 +274,62 @@ class ChatOpensAtOnceTest {
         assertFalse(other.state.value.loaded)
         assertEquals(emptyList(), other.state.value.rows.map { it.id })
     }
+
+    // Signing out while a chat is open (#2067): the chat is closed after the pages were cleared, and its page is the old
+    // account's. Botdot's address is the same for whoever signs in next, so the page must not be kept.
+
+    @Test fun aBotsChatClosedAfterSigningOutKeepsNothingForTheNextAccount() = runTest {
+        val botdot = Botdot("https://a.test") { "[${run("r1", "The first person's answer")}]" }
+        val api = botdot.server.api
+        val (_, store) = store(api)
+        val first = BotChat(backgroundScope, api, store, emptyFlow(), "b1")
+        first.start()
+        until("loaded") { first.state.value.loaded }
+        store.chatPages.clear() // signing out
+        first.stop() // the screen is gone, and the chat with it
+        assertEquals(0, store.chatPages.size)
+        assertFalse(BotChat(backgroundScope, api, store, emptyFlow(), "b1").state.value.loaded, "the next account is shown nothing")
+    }
+
+    @Test fun theChiefsChatClosedAfterSigningOutKeepsNothingForTheNextAccount() = runTest {
+        val botdot = ChiefBotdot("https://a.test") { chiefChat("The first person's plan") }
+        val api = botdot.server.api
+        val (_, store) = store(api)
+        val first = ChiefDesk(backgroundScope, api, store, emptyFlow(), startChat = "c1")
+        first.start()
+        until("loaded") { first.state.value.loaded }
+        store.chatPages.clear()
+        first.stop()
+        assertEquals(0, store.chatPages.size)
+        val next = ChiefDesk(backgroundScope, api, store, emptyFlow(), startChat = "c1")
+        assertFalse(next.state.value.loaded)
+        assertEquals(emptyList(), next.state.value.messages)
+    }
+
+    @Test fun aGroupsChatClosedAfterSigningOutKeepsNothingForTheNextAccount() = runTest {
+        val botdot = GroupBotdot("https://a.test") { groupPage(message("m1", "The first person's message", "2026-11-14T09:00:00Z")) }
+        val api = botdot.server.api
+        val (_, store) = store(api)
+        val first = GroupChat(backgroundScope, api, store, emptyFlow(), "g1")
+        first.start()
+        until("loaded") { first.state.value.loaded }
+        store.chatPages.clear()
+        first.stop()
+        assertEquals(0, store.chatPages.size)
+        val next = GroupChat(backgroundScope, api, store, emptyFlow(), "g1")
+        assertFalse(next.state.value.loaded)
+        assertEquals(emptyList(), next.state.value.rows.map { it.id })
+    }
+
+    @Test fun aChatOpenedAfterSigningInAgainKeepsItsPage() = runTest {
+        val botdot = Botdot("https://a.test") { "[${run("r1", "The second person's answer")}]" }
+        val api = botdot.server.api
+        val (_, store) = store(api)
+        store.chatPages.clear()
+        val chat = BotChat(backgroundScope, api, store, emptyFlow(), "b1")
+        chat.start()
+        until("loaded") { chat.state.value.loaded }
+        chat.stop()
+        assertTrue(BotChat(backgroundScope, api, store, emptyFlow(), "b1").state.value.loaded)
+    }
 }

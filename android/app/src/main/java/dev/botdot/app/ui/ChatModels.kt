@@ -190,6 +190,8 @@ class ChiefChatModel(private val app: BotDotApp, start: String) : ViewModel() {
 
     // The messages it last had of this conversation, if this botdot has them (#2067): drawn at once, until botdot's own
     // page comes. For the latest conversation, the one the list names first, when the list is held.
+    // The generation of the pages it keeps its own with: a sign-out in between drops them (ADR 028).
+    private val pagesGeneration = app.store.chatPages.generation
     private val kept = (start.takeIf { it != "latest" && it != "new" } ?: app.store.chief.value.value?.chats?.firstOrNull()?.id?.takeIf { start == "latest" })
         ?.let { id -> app.api.value?.let { app.store.chatPages.chief(it.baseUrl, id) } }
     // Botdot's last page of it is in: what the chat holds is no longer the kept page.
@@ -261,7 +263,7 @@ class ChiefChatModel(private val app: BotDotApp, start: String) : ViewModel() {
     /** What the chat holds of its last messages, for the next time it opens (#2067): only what botdot has said. */
     private fun keep() {
         val a = app.api.value ?: return
-        if (confirmed) chat?.let { app.store.chatPages.keepChief(a.baseUrl, it) }
+        if (confirmed) chat?.let { app.store.chatPages.keepChief(a.baseUrl, it, pagesGeneration) }
     }
 
     /** Open another chat (null: a new one, made when you send). */

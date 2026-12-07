@@ -149,6 +149,8 @@ class BotChat(
     private val api: Api get() = apiOf() ?: throw ApiException(NOT_CONNECTED)
     private val planChat = "bot:$botId"
     // The newest page it had when it was left, if this botdot has it (#2067): drawn at once, until botdot's own page comes.
+    // And the generation of the pages it keeps its own with: a sign-out in between drops them (ADR 028).
+    private val pagesGeneration = store.chatPages.generation
     private val kept = apiOf()?.let { store.chatPages.bot(it.baseUrl, botId) }
     private var all: List<Run> = kept?.runs.orEmpty() // newest first, quiet ones too (they anchor the pages)
     private var queued: List<Queued> = emptyList()
@@ -248,7 +250,7 @@ class BotChat(
 
     /** What the chat holds of its newest runs, for the next time it opens (#2067): only what botdot has said. */
     private fun keep() {
-        if (confirmed) apiOf()?.let { store.chatPages.keepBot(it.baseUrl, botId, all) }
+        if (confirmed) apiOf()?.let { store.chatPages.keepBot(it.baseUrl, botId, all, pagesGeneration) }
     }
 
     /** The newest page, from scratch, and the notes and watches beside it. */

@@ -144,6 +144,8 @@ class ChiefDesk(
 ) {
     // The messages it last had of this conversation, if this botdot has them (#2067): drawn at once, until botdot's own
     // page comes. For the latest conversation, the one the list of conversations names first, when that is held.
+    // The generation of the pages it keeps its own with: a sign-out in between drops them (ADR 028).
+    private val pagesGeneration = store.chatPages.generation
     private val kept = (startChat ?: store.chief.value.value?.chats?.firstOrNull()?.id)?.let { store.chatPages.chief(api.baseUrl, it) }
     private var chatId: String? = kept?.id ?: startChat
     // Opening on the latest conversation, until one is picked or a new one asked for ([open]).
@@ -222,7 +224,7 @@ class ChiefDesk(
 
     /** What the chat holds of its last messages, for the next time it opens (#2067): only what botdot has said. */
     private fun keep() {
-        if (confirmed) chat?.let { store.chatPages.keepChief(api.baseUrl, it) }
+        if (confirmed) chat?.let { store.chatPages.keepChief(api.baseUrl, it, pagesGeneration) }
     }
 
     private fun kick(whole: Boolean) { if (whole) wholeDue = true; kicks.tryEmit(Unit) }

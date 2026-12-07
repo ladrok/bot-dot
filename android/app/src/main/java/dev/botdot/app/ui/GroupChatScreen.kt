@@ -133,6 +133,8 @@ class GroupChatModel(private val app: BotDotApp, val groupId: String) : ViewMode
 
     // The newest items it had when it was left, if this botdot has them (#2067): drawn at once, until botdot's own page
     // comes. Not who was at work, nor the question and the limit: those are said by botdot's page.
+    // The generation of the pages it keeps its own with: a sign-out in between drops them (ADR 028).
+    private val pagesGeneration = app.store.chatPages.generation
     private val kept = app.api.value?.let { app.store.chatPages.group(it.baseUrl, groupId) }
     private val held = GroupChatItems().also { h -> kept?.let { h.take(GroupChatPage(it.items, it.more)) } }
     // Botdot's newest page is in: what the chat holds is no longer the kept page.
@@ -281,7 +283,7 @@ class GroupChatModel(private val app: BotDotApp, val groupId: String) : ViewMode
     /** What the chat holds of its newest items, for the next time it opens (#2067): only what botdot has said. */
     private fun keep() {
         val a = app.api.value ?: return
-        if (confirmed) app.store.chatPages.keepGroup(a.baseUrl, groupId, held.rows(), held.more)
+        if (confirmed) app.store.chatPages.keepGroup(a.baseUrl, groupId, held.rows(), held.more, pagesGeneration)
     }
 
     /** The page before the oldest item held (the chat was scrolled up). */

@@ -17,6 +17,8 @@
   const CURSOR = { n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize', ne: 'nesw-resize', sw: 'nesw-resize', nw: 'nwse-resize', se: 'nwse-resize' };
   // What a press inside never drags: the fields keep their own selecting and typing.
   const FIELD = 'input, textarea, select, option, [contenteditable=""], [contenteditable="true"]';
+  // The To-do's list scrolls inside its tile (#2044): a press that moves in it scrolls it, and the tile is picked up by its head and edges.
+  const SCROLLS = '.cf-todo-list';
   // The press now, before it is a drag: { id, x, y, edge, c, home, el, touch, held, timer }; the drag: { ...press, from }.
   let press = null;
   let drag = null;
@@ -216,11 +218,13 @@
   }
 
   // The tile a press at `target` picks up, and its element on the canvas or in the flow; none in a field or the title.
-  function tileAt(target, home) {
+  // `at` is where the press is ({ x, y, near }): in a scrolling list it picks the tile up only at its edge, to resize it.
+  function tileAt(target, home, at) {
     if (!(target instanceof Element) || target.closest(FIELD) || target.closest('.cf-top, .cf-teamchips, .sp-needs, .cf-needs, .sp-teams')) return null;
     // On a phone's width the board is a column to read: its tiles are arranged on a wider screen.
     if (narrow(home)) return null;
     const t = target.closest('.bc-tile');
+    if (target.closest(SCROLLS) && !(t && at && edgeAt(t, at.x, at.y, at.near))) return null;
     if (t && home.contains(t)) return { id: t.dataset.tile, el: t };
     if (shown) return null;
     for (const [id, els] of tiles(home)) { const el = els.find((x) => x.contains(target)); if (el) return { id, el }; }
@@ -240,7 +244,7 @@
   // ---------- a mouse or a pen ----------
   function down(e, home, c) {
     if (e.pointerType === 'touch' || e.button !== 0 || drag) return;
-    const hit = tileAt(e.target, home);
+    const hit = tileAt(e.target, home, { x: e.clientX, y: e.clientY, near: EDGE.mouse });
     if (!hit) return;
     // A press on a tile's own scrollbar scrolls it.
     if (e.target === hit.el && (e.offsetX > hit.el.clientWidth || e.offsetY > hit.el.clientHeight)) return;
@@ -266,7 +270,7 @@
   function touchDown(e, home, c) {
     if (e.touches.length !== 1 || drag) { cancelPress(); return; }
     const p = e.touches[0];
-    const hit = tileAt(e.target, home);
+    const hit = tileAt(e.target, home, { x: p.clientX, y: p.clientY, near: EDGE.touch });
     if (!hit) return;
     press = { ...hit, x: p.clientX, y: p.clientY, edge: edgeAt(hit.el, p.clientX, p.clientY, EDGE.touch), c, home, touch: true };
     press.timer = setTimeout(() => {

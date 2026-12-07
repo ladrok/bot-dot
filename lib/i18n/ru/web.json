@@ -2046,6 +2046,7 @@
   "{label}: {value}": "{label}: {value}",
   "From {first} to {last}, low {lo}, high {hi}": "От {first} до {last}, минимум {lo}, максимум {hi}",
   "Refresh {name}": "Обновить {name}",
+  "Stop here": "Остановить здесь",
   "{names} are paused and got no turns.": {
     "one": "{names} на паузе: ход не выдан.",
     "few": "{names} на паузе: ход не выдан.",

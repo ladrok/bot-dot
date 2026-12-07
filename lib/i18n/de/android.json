@@ -1578,6 +1578,8 @@
   "From {first} to {last}, low {lo}, high {hi}": "Von {first} bis {last}, Tief {lo}, Hoch {hi}",
   "{label}: {value}": "{label}: {value}",
   "More bots wait for you": "Weitere Bots warten auf dich",
+  "The group stopped and waits for you.": "Die Gruppe hat angehalten und wartet auf dich.",
+  "Stop here": "Hier stoppen",
   "{names} are paused and got no turns.": {
     "one": "{names} ist pausiert und kam nicht an die Reihe.",
     "other": "{names} sind pausiert und kamen nicht an die Reihe."
@@ -1590,7 +1592,6 @@
     "one": "{writer} ist nicht mehr in der Gruppe, daher kam {names} nicht an die Reihe.",
     "other": "{writer} ist nicht mehr in der Gruppe, daher kamen {names} nicht an die Reihe."
   },
-  "The group stopped and waits for you.": "Die Gruppe hat angehalten und wartet auf dich.",
   "Add a tile": "Kachel hinzufügen",
   "Put on my Board: ": "Setz auf mein Board: "
 }

@@ -668,6 +668,8 @@
   "From {first} to {last}, low {lo}, high {hi}": "{first} değerinden {last} değerine, en düşük {lo}, en yüksek {hi}",
   "{label}: {value}": "{label}: {value}",
   "More bots wait for you": "Seni bekleyen başka botlar da var",
+  "The group stopped and waits for you.": "Grup durdu ve seni bekliyor.",
+  "Stop here": "Burada durdur",
   "{names} are paused and got no turns.": {
     "one": "{names} duraklatıldı ve sırası gelmedi.",
     "other": "{names} duraklatıldı ve sırası gelmedi."
@@ -680,7 +682,6 @@
     "one": "{writer} artık grupta değil, bu yüzden {names} için sıra gelmedi.",
     "other": "{writer} artık grupta değil, bu yüzden {names} için sıra gelmedi."
   },
-  "The group stopped and waits for you.": "Grup durdu ve seni bekliyor.",
   "Add a tile": "Kutucuk ekle",
   "Put on my Board: ": "Panoma ekle: ",
   "“Put a shopping list on my board.”": "“Panoma bir alışveriş listesi koy.”"

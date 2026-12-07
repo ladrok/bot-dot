@@ -727,6 +727,8 @@
   "From {first} to {last}, low {lo}, high {hi}": "Da {first} a {last}, minimo {lo}, massimo {hi}",
   "{label}: {value}": "{label}: {value}",
   "More bots wait for you": "Altri bot ti aspettano",
+  "The group stopped and waits for you.": "Il gruppo si è fermato e aspetta te.",
+  "Stop here": "Ferma qui",
   "{names} are paused and got no turns.": {
     "one": "{names} è in pausa e non ha avuto il turno.",
     "many": "{names} sono in pausa e non hanno avuto il turno.",
@@ -742,7 +744,6 @@
     "many": "{writer} non è più nel gruppo, quindi {names} non hanno avuto il turno.",
     "other": "{writer} non è più nel gruppo, quindi {names} non hanno avuto il turno."
   },
-  "The group stopped and waits for you.": "Il gruppo si è fermato e aspetta te.",
   "Add a tile": "Aggiungi un riquadro",
   "Put on my Board: ": "Metti sulla mia Bacheca: ",
   "“Put a shopping list on my board.”": "«Metti una lista della spesa sulla mia bacheca.»"

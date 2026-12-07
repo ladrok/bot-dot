@@ -472,6 +472,52 @@ test('after 12 replies since the owner wrote the line stops and says so, passes 
   assert.equal(repliesOf(await chatOf(srv, group), old.data.id).length, 12);
 });
 
+const stopHere = (on, group) => on.api(`/group-chats/${group.id}/stop-here`, { method: 'POST' });
+
+test('"Stop here" ends every stopped line of the group, as "Stop all" does, and touches nothing that is at work (#2022)', async (t) => {
+  const { group, bots: [ping, pong, third] } = await team(srv, 'Stop here', ['Here Ping', 'Here Pong', 'Here Third']);
+  const f = await feed(srv);
+  t.after(() => f.close());
+  await f.wait('hello');
+  reply(srv, ping, 'Corrected. @HerePong check it again.');
+  reply(srv, pong, 'Still wrong. @HerePing fix it.');
+  reply(srv, third, 'The page is up.');
+  // With no line stopped there is nothing to end, and the route is the owner's alone.
+  assert.deepEqual([(await stopHere(srv, group)).status, (await stopHere(srv, group)).data], [409, { error: 'The group is not stopped.' }]);
+  assert.equal((await srv.asChief(`/group-chats/${group.id}/stop-here`, { method: 'POST', body: {} })).status, 403);
+  assert.equal((await stopHere(srv, { id: 'nosuchgroup' })).status, 404);
+  // Two lines stopped at the limit, and a member at work on a third message.
+  const a = await send(srv, group, { text: '@HerePing keep correcting.' });
+  await stoppedAtLimit(srv, group, a.data.id);
+  const b = await send(srv, group, { text: '@HerePing and once more.' });
+  const c = await stoppedAtLimit(srv, group, b.data.id);
+  assert.deepEqual([c.limit.messages, c.limit.waits], [[a.data.id, b.data.id], [ping.id]]);
+  hold(srv, third);
+  const busy = await send(srv, group, { text: '@HereThird is the page up?' });
+  await waitFor(async () => (await chatOf(srv, group)).working.some((w) => w.botId === third.id), { what: 'the third member to be at work' });
+  const ran = srv.runs().length;
+
+  const ended = await stopHere(srv, group);
+  assert.deepEqual([ended.status, ended.data.ok, ended.data.dropped, ended.data.messages.map((x) => x.id)], [200, true, 2, [a.data.id, b.data.id]]);
+  assert.equal((await f.wait('group_limit', (d) => d.groupId === group.id && !d.limit)).data.limit, null);
+  const after = await chatOf(srv, group);
+  for (const id of [a.data.id, b.data.id]) {
+    const m = messageIn(after, id);
+    assert.deepEqual([m.stopped, m.atLimit, m.next, m.waitsFor, repliesOf(after, id).length], [true, undefined, [], [], 12], 'the message reads as one the owner stopped');
+    assert.deepEqual([kept(srv, group).find((x) => x.id === id).line, kept(srv, group).find((x) => x.id === id).done], [[], true]);
+  }
+  assert.equal(after.limit, null);
+  // The member at work goes on, and the stopped lines start nothing later.
+  assert.deepEqual(after.working.map((w) => w.botId), [third.id]);
+  letGo(srv, third);
+  const done = await settled(srv, group, busy.data.id);
+  assert.deepEqual([repliesOf(done, busy.data.id).map((r) => r.result), messageIn(done, busy.data.id).stopped], [['The page is up.'], undefined]);
+  await sleep(300);
+  assert.equal(srv.runs().length, ran + 1, 'only the member at work ran');
+  assert.deepEqual([repliesOf(await chatOf(srv, group), a.data.id).length, repliesOf(await chatOf(srv, group), b.data.id).length], [12, 12]);
+  assert.deepEqual([(await goOn(srv, group)).status, (await stopHere(srv, group)).status], [409, 409]);
+});
+
 test('at the limit a turn that waited for a busy member leaves its queue and waits in the line, first', async () => {
   const { group, bots: [ping, pong, busy] } = await team(srv, 'Limit busy', ['Busy Ping', 'Busy Pong', 'Busy Third']);
   reply(srv, ping, 'Corrected. @BusyPong check it again.');

@@ -108,6 +108,11 @@ test('web: a card the server keeps the action of taps its own route, and says ho
   assert.deepEqual(taps(failed), ['yes@4', 'no@4'], 'a failed one can be tapped again');
   assert.match(failed, /<i><\/i>In Drafts · not sent<\/div>/, 'it is not sent');
 
+  const unknown = chiefBubble(reply(draft, { prepared: prep({ state: 'unknown', error: 'botdot did not get a clear answer from Gmail, so the mail may or may not have been sent.' }) }), true, 4);
+  assert.match(unknown, /<div class="mail-error" role="alert">botdot did not get a clear answer from Gmail, so the mail may or may not have been sent\.<\/div>/);
+  assert.match(unknown, /<i><\/i>Maybe sent<\/div>/, 'the card does not say Not sent');
+  assert.deepEqual([taps(unknown), buttons(unknown)], [[], []], 'no tap that could send it twice');
+
   const sent = chiefBubble(reply({ ...draft, state: 'sent', sentAt: '2026-10-23T07:31:00Z' }, { choices: undefined, prepared: prep({ state: 'sent' }) }), true, 4);
   assert.match(sent, /Sent 07:31/);
   assert.deepEqual(taps(sent), []);

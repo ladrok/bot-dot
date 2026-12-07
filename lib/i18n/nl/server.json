@@ -653,6 +653,7 @@
   "Gmail couldn't send it.": "Gmail kon de mail niet versturen.",
   "The file {name} is no longer there, so nothing was sent.": "Het bestand {name} is er niet meer, dus er is niets verstuurd.",
   "botdot stopped while it was sending this, so it is not known whether it went. Look in your Sent mail before you send it again.": "botdot stopte tijdens het versturen, dus het is niet bekend of de mail is verstuurd. Kijk in je verzonden items voordat je hem opnieuw verstuurt.",
+  "botdot did not get a clear answer from Gmail, so the mail may or may not have been sent. Look in your Sent mail; if it is not there, ask the Chief for it again.": "botdot kreeg geen duidelijk antwoord van Gmail, dus de mail is misschien wel of misschien niet verstuurd. Kijk in je verzonden items; staat hij daar niet, vraag het de Chef dan opnieuw.",
   "Your memory is full, so not every fact could be saved. Ask the Chief to remove old notes, then tap Remember these again.": "Je geheugen is vol, dus niet alle feiten konden worden opgeslagen. Vraag de Chef om oude notities te verwijderen en tik daarna opnieuw op “Onthoud dit”.",
   "That card was put away": "Die kaart is al weggelegd.",
   "That message has no facts to remember": "Dat bericht heeft geen feiten om te onthouden.",

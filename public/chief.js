@@ -520,7 +520,7 @@ function actionChip(a) {
 // Not now, and the bot whose run wrote it in its footer. A version the Chief wrote again later folds to one line, a
 // sent one to its header; a tap opens them.
 // A look's draft (#422, `unsaved`) is in no mailbox yet: "Not sent" alone.
-const MAIL_STATE = { draft: tr('In Drafts · not sent'), kept: tr('Kept in Drafts · not sent'), unsaved: tr('Not sent') };
+const MAIL_STATE = { draft: tr('In Drafts · not sent'), kept: tr('Kept in Drafts · not sent'), unsaved: tr('Not sent'), unknown: tr('Maybe sent') };
 // The card's buttons: what each sends (the Chief knows these words), and its label.
 const MAIL_ACTIONS = { 'Send now': tr('Send now'), 'Not now': tr('Not now') };
 // The run chips the card's footer takes the place of.
@@ -545,7 +545,7 @@ function mailCardHTML(d, p = null, index = null) {
   const name = d.bot || bot?.name || '';
   const waits = p ? ['ready', 'failed'].includes(p.state) : true; // sending, sent, put away, handed to the Chief: no buttons
   const actions = !waits || sent || d.earlier ? [] : d.state === 'kept' ? ['Send now'] : ['Send now', 'Not now'];
-  const line = sent ? tr('Sent {time}', { time: esc(msgTime(d.sentAt)) }) : p?.state === 'sending' ? tr('Sending…') : away || d.unsaved ? MAIL_STATE.unsaved : MAIL_STATE[d.state] || MAIL_STATE.draft;
+  const line = sent ? tr('Sent {time}', { time: esc(msgTime(d.sentAt)) }) : p?.state === 'sending' ? tr('Sending…') : p?.state === 'unknown' ? MAIL_STATE.unknown : away || d.unsaved ? MAIL_STATE.unsaved : MAIL_STATE[d.state] || MAIL_STATE.draft;
   const button = (c, i) => (p
     ? `<button type="button" class="btn${i ? '' : ' primary'}" data-prepared="${c === 'Send now' ? 'yes' : 'no'}" data-index="${index}">${esc(MAIL_ACTIONS[c] || c)}</button>`
     : `<button type="button" class="btn${i ? '' : ' primary'}" data-choice="${esc(c)}">${esc(MAIL_ACTIONS[c] || c)}</button>`);
@@ -553,7 +553,7 @@ function mailCardHTML(d, p = null, index = null) {
     <section class="mail-card" aria-label="${tr('Mail draft')}"${d.earlier ? ' hidden' : ''}>
       <dl class="mail-head"><dt>${tr('To')}</dt><dd>${esc(d.to)}</dd><dt>${tr('Subject')}</dt><dd class="mail-subject">${esc(d.subject)}</dd></dl>
       <div class="mail-state${sent ? ' sent' : ''}"><i></i>${line}</div>
-      ${p?.state === 'failed' && p.error ? `<div class="mail-error" role="alert">${esc(p.error)}</div>` : ''}
+      ${['failed', 'unknown'].includes(p?.state) && p.error ? `<div class="mail-error" role="alert">${esc(p.error)}</div>` : ''}
       ${d.text ? `<div class="mail-text"${folded ? ' hidden' : ''}>${esc(d.text)}</div>` : ''}
       ${d.attachments?.length ? `<div class="bubble-files mail-files"${folded && d.text ? ' hidden' : ''}>${d.attachments.map(mailFileHTML).join('')}</div>` : ''}
       ${actions.length ? `<div class="choices mail-actions">${actions.map(button).join('')}</div>` : ''}

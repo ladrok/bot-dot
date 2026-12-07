@@ -454,9 +454,11 @@ async function sharedByBot(srv, bot, text) {
 // `await app.connect(srv)` gives the server its key. executed: what was run through it, oldest first, each
 // { action, args }. Every action answers { done: true }. connected: the apps Composio lists as connected, by slug
 // (none unless given; change the list to connect or disconnect one): what the Chief is given (ADR 047).
-// fails: { ACTION: the app's own error } for an action that fails; accounts: the connections as Composio lists them,
-// in place of one per connected app.
-async function fakeConnectedApp({ connected = [], fails = {}, accounts = null } = {}) {
+// fails: { ACTION: the app's own error } for an action that fails; breaks: { ACTION: how Composio itself breaks while
+// it runs it } (a status number it answers with, 'drop' for a connection lost without an answer, 'garbage' for a 200
+// that is not JSON), after the action was counted in executed, as when the request got there; accounts: the connections
+// as Composio lists them, in place of one per connected app.
+async function fakeConnectedApp({ connected = [], fails = {}, breaks = {}, accounts = null } = {}) {
   const executed = [];
   const server = http.createServer((req, res) => {
     let body = '';
@@ -467,6 +469,10 @@ async function fakeConnectedApp({ connected = [], fails = {}, accounts = null } 
         const action = req.url.split('/').at(-1);
         const { arguments: args, connected_account_id: account } = JSON.parse(body);
         executed.push({ action, args, ...(account ? { account } : {}) });
+        const broken = breaks[action];
+        if (broken === 'drop') return req.socket.destroy();
+        if (broken === 'garbage') return res.end('<html>ok</html>');
+        if (broken) { res.statusCode = broken; return res.end(JSON.stringify({ error: { message: `Composio answered ${broken}` } })); }
         if (fails[action]) return res.end(JSON.stringify({ successful: false, error: fails[action], data: {} }));
         return res.end(JSON.stringify({ successful: true, data: { done: true } }));
       }

@@ -43,6 +43,7 @@
   "Drawing a view…": "Görünüm çiziliyor…",
   "Sent: {text}": "Gönderildi: {text}",
   "Not sent": "Gönderilmedi",
+  "Maybe sent": "Gönderilmiş olabilir",
   "Couldn't copy": "Kopyalanamadı",
   "Copied": "Kopyalandı",
   "Claude is signed out: bots can't work.": "Claude oturumu kapalı: botlar çalışamıyor.",

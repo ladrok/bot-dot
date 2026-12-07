@@ -43,6 +43,7 @@
   "Drawing a view…": "Création de la vue…",
   "Sent: {text}": "Envoyé : {text}",
   "Not sent": "Non envoyé",
+  "Maybe sent": "Peut-être envoyé",
   "Couldn't copy": "Copie impossible",
   "Copied": "Copié",
   "Claude is signed out: bots can't work.": "Claude est déconnecté : les bots ne peuvent pas travailler.",

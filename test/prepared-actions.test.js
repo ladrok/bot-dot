@@ -11,9 +11,10 @@ const { startServer, fakeConnectedApp, waitFor, makeBot, writeData } = require('
 const prepared = require('../lib/prepared-actions');
 
 const fails = {};
+const breaks = {};
 let app, srv;
 before(async () => {
-  app = await fakeConnectedApp({ connected: ['gmail'], fails });
+  app = await fakeConnectedApp({ connected: ['gmail'], fails, breaks });
   srv = await startServer({ env: { ...app.env, BOT_DOT_LOOK_ON_DEMAND: '1' } });
   await app.connect(srv);
   await srv.api('/settings/quiet-hours', { method: 'PUT', body: { start: 0, end: 0 } }); // the tests run at any hour
@@ -114,11 +115,11 @@ test('Not now sends nothing, puts the card away, and the Chief is told with its 
 
 test('a failed send says why on the card, can be tapped again, and the Chief is told once', async () => {
   const { chatId, index } = await lookWith(DRAFT('Eli <eli@example.com>', 'Invoice', 'Attached soon.'));
-  fails.GMAIL_SEND_EMAIL = 'HTTP 500 backend error';
+  fails.GMAIL_SEND_EMAIL = 'HTTP 429 too many requests';
   const r = await tap(chatId, index, 'yes');
   assert.equal(r.status, 200, JSON.stringify(r.data));
   assert.equal(r.data.state, 'failed');
-  assert.equal(r.data.message.prepared.error, "Gmail can't be reached right now. Try again later.");
+  assert.equal(r.data.message.prepared.error, 'Gmail is busy. Try again in a minute.');
   let m = (await chatOf(chatId)).messages[index];
   assert.deepEqual([m.prepared.state, m.draft.state], ['failed', 'draft'], 'it is not sent');
 
@@ -192,6 +193,95 @@ test('Send now typed on a look\'s draft the Chief was told of before has read ou
   await quiet(chatId);
   assert.match(srv.runs().filter(isChief).at(-1).stdin, /send it now/);
   assert.ok((await lastReply(chatId)).read?.includes('look'));
+});
+
+// A send whose result is not known (a timeout, a lost connection, an error on Composio's or Gmail's side) may have gone:
+// its own state, which says so and offers no plain Send now (a second tap could send the mail twice); the Chief is told
+// the same (the review of #1973).
+const UNKNOWN = /botdot did not get a clear answer from Gmail, so the mail may or may not have been sent\. Look in your Sent mail; if it is not there, ask the Chief for it again\./;
+for (const [name, how] of [
+  ['Gmail failing on its side', { fails: 'HTTP 503 backend error' }],
+  ['Gmail timing out', { fails: 'ETIMEDOUT' }],
+  ['Composio failing with a 502', { breaks: 502 }],
+  ['Composio failing with a 500', { breaks: 500 }],
+  ['a request timed out (408)', { breaks: 408 }],
+  ['a connection lost without an answer', { breaks: 'drop' }],
+  ['an answer that is not Composio\'s JSON', { breaks: 'garbage' }],
+]) {
+  test(`${name}: the result is not known, the card says so and cannot be sent again by a tap, and the Chief is told`, async () => {
+    const { chatId, index } = await turnWith(DRAFT('Una <una@example.com>', `Re: ${name}`, 'Please confirm.'));
+    if (how.fails) fails.GMAIL_SEND_EMAIL = how.fails; else breaks.GMAIL_SEND_EMAIL = how.breaks;
+    const n = sends().length;
+    let r;
+    try { r = await tap(chatId, index, 'yes'); } finally { delete fails.GMAIL_SEND_EMAIL; delete breaks.GMAIL_SEND_EMAIL; }
+    assert.equal(r.status, 200, JSON.stringify(r.data));
+    assert.equal(r.data.state, 'unknown');
+    assert.match(r.data.message.prepared.error, UNKNOWN);
+    assert.equal(sends().length, n + 1, 'it did reach the app once');
+    let m = (await chatOf(chatId)).messages[index];
+    assert.deepEqual([m.prepared.state, m.draft.state], ['unknown', 'draft'], 'it is not marked as sent, and not as failed');
+
+    const again = await tap(chatId, index, 'yes');
+    assert.equal(again.status, 409, 'no plain re-send');
+    assert.equal(again.data.state, 'unknown');
+    assert.match(again.data.error, /may have been sent/);
+    assert.equal((await tap(chatId, index, 'no')).status, 409, 'and it is not put away as if nothing happened');
+    assert.equal(sends().length, n + 1, 'nothing more was sent');
+    m = (await chatOf(chatId)).messages[index];
+    assert.equal(m.prepared.state, 'unknown');
+
+    srv.reply('I will wait.');
+    await srv.api(`/chief/chats/${chatId}/messages`, { method: 'POST', body: { text: 'send now' } }); // only words now
+    await quiet(chatId);
+    assert.equal(sends().length, n + 1, 'typed words do not send it either');
+    const told = srv.runs().filter(isChief).at(-1).stdin;
+    assert.match(told, /I tapped Send now on the card of your mail draft to Una <una@example\.com>, "Re: [^"]+": botdot tried to send it, but it is not known whether it went: it may have been sent\./);
+    assert.match(told, /Don't send it again and don't make a new one unless I tell you it did not arrive; I will look in Sent mail\./);
+    assert.doesNotMatch(told, /It is not sent; the card lets me tap again/);
+    await srv.api(`/chief/chats/${chatId}/messages`, { method: 'POST', body: { text: 'and again' } });
+    await quiet(chatId);
+    assert.doesNotMatch(srv.runs().filter(isChief).at(-1).stdin, /I tapped Send now/, 'told once');
+  });
+}
+
+test('what Composio or Gmail refuses before it runs the action is a plain failure: nothing went, and the card can be tapped again', async () => {
+  for (const how of [{ breaks: 400 }, { breaks: 403 }, { breaks: 429 }, { fails: 'Invalid To header' }]) {
+    const { chatId, index } = await turnWith(DRAFT('Vic <vic@example.com>', 'Re: Refused', 'Hello.'));
+    if (how.fails) fails.GMAIL_SEND_EMAIL = how.fails; else breaks.GMAIL_SEND_EMAIL = how.breaks;
+    let r;
+    try { r = await tap(chatId, index, 'yes'); } finally { delete fails.GMAIL_SEND_EMAIL; delete breaks.GMAIL_SEND_EMAIL; }
+    assert.equal(r.data.state, 'failed', JSON.stringify(how));
+    assert.equal((await chatOf(chatId)).messages[index].prepared.state, 'failed');
+    const n = sends().length;
+    assert.equal((await tap(chatId, index, 'yes')).data.state, 'sent', 'a plain failure can be tapped again');
+    assert.equal(sends().length, n + 1);
+  }
+});
+
+test('a failure before the action ran (a file that is gone) is a plain failure, never an unknown one', async () => {
+  const { chatId, index } = await turnWith(DRAFT('Wes <wes@example.com>', 'Re: Plain', 'Hello.'));
+  const n = sends().length;
+  breaks.GMAIL_SEND_EMAIL = 500; // would be unknown if it were reached
+  try {
+    // the stored contents ask for a file the chat does not have
+    const stored = path.join(srv.data, 'prepared-actions.json');
+    const all = JSON.parse(fs.readFileSync(stored, 'utf8'));
+    const id = (await chatOf(chatId)).messages[index].prepared.id;
+    all[id].contents.files = [{ name: 'gone.pdf', file: 'uploads/gone.pdf' }];
+    writeData(stored, all);
+    const r = await tap(chatId, index, 'yes');
+    assert.equal(r.data.state, 'failed');
+    assert.equal(r.data.message.prepared.error, 'The file gone.pdf is no longer there, so nothing was sent.');
+    assert.equal(sends().length, n, 'nothing reached the app');
+  } finally { delete breaks.GMAIL_SEND_EMAIL; }
+});
+
+test('an unknown result is told to the owner and the Chief in words that never offer a plain re-send', () => {
+  const m = { role: 'chief', draft: { to: 'Una <una@example.com>', subject: 'Hi', text: 'x', state: 'draft', unsaved: true }, prepared: { id: 'p1', kind: 'mail', state: 'unknown', error: 'words', lines: [] } };
+  const note = prepared.told(m, { going: new Set(), language: 'en' });
+  assert.match(note, /it is not known whether it went: it may have been sent\./);
+  assert.doesNotMatch(note, /the card lets me tap again/);
+  assert.equal(prepared.told({ ...m, prepared: { ...m.prepared, told: true } }, {}), null, 'told once');
 });
 
 test('a failure the owner can fix has words for it, and a failed send is told to the Chief as failed', async () => {
@@ -416,7 +506,7 @@ test('a kind is on the list the server holds', () => {
 test('a send that was going when botdot stopped is not known to have gone', () => {
   const m = { role: 'chief', prepared: { id: 'p1', kind: 'mail', state: 'sending', at: '2026-12-06T10:00:00Z' } };
   const now = prepared.shown(m, { going: new Set(), language: 'en' });
-  assert.equal(now.state, 'failed');
+  assert.equal(now.state, 'unknown');
   assert.match(now.error, /botdot stopped while it was sending this, so it is not known whether it went\. Look in your Sent mail before you send it again\./);
   assert.equal(prepared.shown(m, { going: new Set(['p1']), language: 'en' }).state, 'sending');
   assert.equal(prepared.shown({ role: 'chief' }, { going: new Set(), language: 'en' }), undefined);

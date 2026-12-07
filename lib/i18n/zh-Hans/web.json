@@ -43,6 +43,7 @@
   "Drawing a view…": "正在绘制视图…",
   "Sent: {text}": "已发送：{text}",
   "Not sent": "未发送",
+  "Maybe sent": "可能已发送",
   "Couldn't copy": "复制失败",
   "Copied": "已复制",
   "Claude is signed out: bots can't work.": "Claude 已退出登录，机器人无法工作。",

@@ -557,7 +557,7 @@ async function unfoldTeams(page, until = null) {
 }
 
 const { fakeMcpRemote } = require('./fixtures/fake-mcp-remote');
-// The times in use (timesInUse, timesFrom) are ADR 297's, tested in look-hours.test.js, and weekAhead is ADR 298's, tested in week-look.test.js:
+// The times in use (timesInUse, timesFrom) are ADR 297's, tested in look-hours.test.js, weekAhead is ADR 298's, tested in week-look.test.js, and questions is ADR 304's, tested in chief-look-question.test.js:
 // the rest of the status is what is compared here.
-const plainStatus = (s) => Object.fromEntries(Object.entries(s).filter(([k]) => k !== 'timesInUse' && k !== 'timesFrom' && k !== 'weekAhead'));
+const plainStatus = (s) => Object.fromEntries(Object.entries(s).filter(([k]) => k !== 'timesInUse' && k !== 'timesFrom' && k !== 'weekAhead' && k !== 'questions'));
 module.exports = { plainStatus, fakeMcpRemote, streamOf, followStream, unfoldTeams, withAlways, ALWAYS_TOOLS, boatShown, REAPED, IN_OWN_FOLDER, vaultSecret, hookCall, startServer, freePort, restartServer, readData, writeData, setJobs, setQueue, onceItem, runNowItem, feed, zip, makeBot, seedRuns, QUIET_RUN, BOT_TO_BOT_RUN, heldRun, self, sharedByBot, waitFor, sleep, serverDay, fakeDocker, fakeConnectedApp, connectorEnv, ROOT };

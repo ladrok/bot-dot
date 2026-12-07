@@ -758,5 +758,6 @@
   "Alerts above {value}": "Meldet sich über {value}",
   "Alerts below {value}": "Meldet sich unter {value}",
   "Alerts when it is {value}": "Meldet sich bei {value}",
-  "Alerts when it changes from {value}": "Meldet sich, wenn es sich von {value} ändert"
+  "Alerts when it changes from {value}": "Meldet sich, wenn es sich von {value} ändert",
+  "Don't ask me these": "Solche Fragen nicht mehr"
 }

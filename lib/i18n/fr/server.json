@@ -702,5 +702,6 @@
   "Alerts above {value}": "Alerte au-dessus de {value}",
   "Alerts below {value}": "Alerte en dessous de {value}",
   "Alerts when it is {value}": "Alerte quand c'est {value}",
-  "Alerts when it changes from {value}": "Alerte quand ça change de {value}"
+  "Alerts when it changes from {value}": "Alerte quand ça change de {value}",
+  "Don't ask me these": "Ne plus poser ces questions"
 }

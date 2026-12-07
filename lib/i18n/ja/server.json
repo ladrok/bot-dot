@@ -690,5 +690,6 @@
   "Alerts above {value}": "{value}を超えたら通知",
   "Alerts below {value}": "{value}を下回ったら通知",
   "Alerts when it is {value}": "{value}になったら通知",
-  "Alerts when it changes from {value}": "{value}から変わったら通知"
+  "Alerts when it changes from {value}": "{value}から変わったら通知",
+  "Don't ask me these": "こうした質問はしないで"
 }

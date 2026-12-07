@@ -702,5 +702,6 @@
   "Alerts above {value}": "Уведомит, если больше {value}",
   "Alerts below {value}": "Уведомит, если меньше {value}",
   "Alerts when it is {value}": "Уведомит, если станет {value}",
-  "Alerts when it changes from {value}": "Уведомит, если изменится с {value}"
+  "Alerts when it changes from {value}": "Уведомит, если изменится с {value}",
+  "Don't ask me these": "Больше не спрашивать"
 }

@@ -209,7 +209,7 @@ test('after a long gap with no counts, the looks are placed by nothing: the old 
 
 test('writing_first without arguments shows the times in use: the owner\'s, the learned ones, or the spread (ADR 297)', () => {
   const w = make();
-  assert.deepEqual(w.looks.status(), { perDay: 8, sentToday: 0, times: [], timesInUse: SPREAD, timesFrom: 'spread', weekAhead: 'sunday', care: true, careQuiet: [] });
+  assert.deepEqual(w.looks.status(), { perDay: 8, sentToday: 0, times: [], timesInUse: SPREAD, timesFrom: 'spread', weekAhead: 'sunday', care: true, careQuiet: [], questions: true });
   w.settings.lookTimes = ['16:00', '09:00'];
   assert.deepEqual(w.looks.status().timesInUse, ['09:00', '16:00']);
   assert.equal(w.looks.status().timesFrom, 'named');

@@ -169,3 +169,49 @@ test('a bot that leads two teams is started once for each, on that team\'s items
   assert.deepEqual(teams.map((x) => [x.team.id, x.items.map((i) => i.text)]), [['t1', ['TestFlight']], ['t2', ['Landing page']]]);
   done();
 });
+
+test('a plan the Chief redrafts after Approve takes back the to-dos it dropped, and only those nobody touched', () => {
+  const { s, done } = storeAt();
+  s.setPlan({ items: [{ text: 'A', team: 't1' }, { text: 'B', team: 't1' }, { text: 'C', team: 't2' }, { text: 'D' }] });
+  const first = s.approvePlan();
+  s.planStarted('t1');
+  s.planStarted('t2');
+  // The owner works on C (a note) and D (reassigned); B is as it was made.
+  s.setTodo(first.todos.find((t) => t.text === 'C').id, { note: 'half done' });
+  s.setTodo(first.todos.find((t) => t.text === 'D').id, { bot: 'b' }, () => true);
+  s.setPlan({ items: [{ text: 'A', team: 't1' }] });
+  assert.deepEqual(s.read().todos.map((t) => t.text), ['A', 'B', 'C', 'D'], 'until the owner approves nothing is taken back');
+  assert.match(s.todoNote('a', (b) => b), /still holds the to-dos of the earlier approved version/);
+  const c = s.approvePlan();
+  assert.deepEqual(c.todos.map((t) => t.text), ['A', 'C', 'D'], 'B, untouched and dropped, is gone; the touched ones stay');
+  assert.deepEqual(s.planByTeam(c).teams.map((x) => [x.team.id, x.items.map((i) => i.text)]), [['t1', ['A']], ['t2', ['C']]]);
+  assert.deepEqual(s.planToStart(undefined, MONDAY), [], 'a lead already started on A is not started again for nothing new');
+  done();
+});
+
+test('a reworded item replaces its old wording, and its team\'s lead is started on it again', () => {
+  const { s, done } = storeAt();
+  s.setPlan({ items: [{ text: 'Ship the beta', team: 't1' }, { text: 'Answer tickets', team: 't2' }] });
+  s.approvePlan();
+  s.planStarted('t1');
+  s.planStarted('t2');
+  s.setPlan({ items: [{ text: 'Ship the beta on Friday', team: 't1' }, { text: 'Answer tickets', team: 't2' }] });
+  const c = s.approvePlan();
+  assert.deepEqual(c.todos.map((t) => t.text), ['Answer tickets', 'Ship the beta on Friday'], 'the old wording is not left beside the new');
+  assert.deepEqual(s.planToStart(undefined, MONDAY).map((x) => [x.team.id, x.items.map((i) => i.text)]), [['t1', ['Ship the beta on Friday']]], 'only the team with a new item is started');
+  done();
+});
+
+test('what the owner removed or ticked stays so after a redraft, and a second redraft takes back the first one\'s items', () => {
+  const { s, done } = storeAt();
+  s.setPlan({ items: [{ text: 'A', team: 't1' }, { text: 'B', team: 't1' }, { text: 'C', team: 't1' }] });
+  const first = s.approvePlan();
+  s.removeTodo(first.todos.find((t) => t.text === 'A').id);
+  s.setTodo(first.todos.find((t) => t.text === 'B').id, { done: true });
+  s.setPlan({ items: [{ text: 'A', team: 't1' }, { text: 'B', team: 't1' }, { text: 'E', team: 't1' }] });
+  const second = s.approvePlan();
+  assert.deepEqual(second.todos.map((t) => [t.text, t.done]), [['B', true], ['A', false], ['E', false]], 'C goes; A comes back as the plan names it; B is not made twice');
+  s.setPlan({ items: [{ text: 'E', team: 't1' }] });
+  assert.deepEqual(s.approvePlan().todos.map((t) => t.text), ['B', 'E'], 'A, untouched, goes; the ticked B stays');
+  done();
+});

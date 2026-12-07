@@ -68,7 +68,8 @@ test('a team whose lead was not started on the approved plan is still to start, 
   assert.deepEqual(s.planToStart(), [], "not last week's plan");
   clock.at = new Date(2026, 9, 27, 9);
   s.setPlan({ items: [{ text: 'New', team: 't1' }] });
-  assert.equal(s.read().plan.started, undefined, 'a new plan starts again');
+  s.approvePlan();
+  assert.equal(s.read().plan.started, undefined, 'a new plan with a new item for the team starts its lead again (ADR 326)');
 });
 
 test('only the lead keeps its rhythm and its report; the report comes due at the rhythm', () => {

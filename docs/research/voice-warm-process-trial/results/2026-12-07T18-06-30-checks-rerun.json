@@ -1,0 +1,229 @@
+{
+  "meta": {
+    "startedAt": "2026-12-07T18:06:30.455Z",
+    "claude": "2.1.337 (Claude Code)",
+    "node": "v26.13.1",
+    "platform": "darwin",
+    "model": "claude-haiku-5-5",
+    "options": {
+      "claude": "claude",
+      "model": "claude-haiku-5-5",
+      "only": "midturn,interrupt",
+      "out": "<repo>/docs/research/voice-warm-process-trial/results",
+      "label": "rerun",
+      "work": "<scratch>/work",
+      "system-prompt-file": "<repo>/docs/research/voice-warm-process-trial/fixtures/bot-system-prompt.txt",
+      "permission-mode": "acceptEdits",
+      "user-settings": false,
+      "idle-minutes": 30,
+      "tool-delay": 12
+    }
+  },
+  "checks": {
+    "midturn": {
+      "evidence": {
+        "duringToolCall": {
+          "reached": true,
+          "sentAfterMs": 2581,
+          "firstResultAfterSendMs": 12598,
+          "resultLines": 1,
+          "firstReply": "The access code for the mill is 4711, according to the lookup tool. MANGO",
+          "allText": [
+            "The access code for the mill is 4711, according to the lookup tool. MANGO"
+          ],
+          "markerInFirstTurn": true,
+          "markerInSecondTurn": null,
+          "processStillAlive": true,
+          "lines": [
+            "102 ms  system/session_title_changed",
+            "252 ms  system/init model=claude-haiku-5-5",
+            "255 ms  system/status requesting",
+            "1000 ms  user (replayed) \"What is the access code of the mill? Look it up with the lookup tool, \"",
+            "1001 ms  stream_event ×2 (message_start, content_block_start/thinking)",
+            "1183 ms  system/thinking_tokens",
+            "1183 ms  stream_event ×2 (content_block_delta/thinking_delta)",
+            "1363 ms  system/thinking_tokens",
+            "1363 ms  stream_event ×1 (content_block_delta/signature_delta)",
+            "1366 ms  assistant thinking",
+            "1366 ms  stream_event ×9 (content_block_stop, content_block_start/tool_use, content_block_delta/input_json_delta)",
+            "1385 ms  assistant tool_use:ToolSearch",
+            "1393 ms  stream_event ×3 (content_block_stop, message_delta/undefined, message_stop)",
+            "1402 ms  rate_limit_event",
+            "1410 ms  user tool_result",
+            "1413 ms  system/status requesting",
+            "2104 ms  stream_event ×6 (message_start, content_block_start/tool_use, content_block_delta/input_json_delta)",
+            "2208 ms  assistant tool_use:mcp__trial__lookup_code",
+            "2213 ms  stream_event ×3 (content_block_stop, message_delta/undefined, message_stop)",
+            "14232 ms  user tool_result",
+            "14238 ms  user (replayed) \"Also end your answer with the word MANGO.\"",
+            "14239 ms  system/status requesting",
+            "14857 ms  stream_event ×4 (message_start, content_block_start/thinking, content_block_delta/thinking_delta, content_block_delta/signature_delta)",
+            "15101 ms  assistant thinking",
+            "15101 ms  stream_event ×6 (content_block_stop, content_block_start/text, content_block_delta/text_delta)",
+            "15167 ms  assistant text:\"The access code for the mill is 4711, according to the looku\"",
+            "15167 ms  stream_event ×3 (content_block_stop, message_delta/undefined, message_stop)",
+            "15179 ms  result subtype=success is_error=false stop_reason=end_turn num_turns=3 duration_ms=14940 session=b4b4cb5b result=\"The access code for the mill is 4711, according to the lookup tool. MA\""
+          ]
+        },
+        "whileFinalAnswerIsWritten": {
+          "reached": true,
+          "sentAfterMs": 2657,
+          "firstResultAfterSendMs": 3915,
+          "resultLines": 2,
+          "firstReply": "**The Last Watch of Harrow Point**\n\nFor forty-one years, Edith Marl climbed the 112 iron steps of Harrow Point every evening at dusk. She wound the clockwork that turned the great lens, trimmed the wick, and polished the brass until it caught the last of the sun.\n\nThe island was small, the storms we",
+          "allText": [
+            "**The Last Watch of Harrow Point** For forty-one years, Edith Marl cl … lit by hand. One boat brought home.* They did not move her after all.",
+            "The Last Watch of Harrow Point, with PAPAYA at the very end: **The La … and. One boat brought home.* They did not move her after all. PAPAYA"
+          ],
+          "markerInFirstTurn": false,
+          "markerInSecondTurn": true,
+          "processStillAlive": true,
+          "lines": [
+            "117 ms  system/session_title_changed",
+            "264 ms  system/init model=claude-haiku-5-5",
+            "266 ms  system/status requesting",
+            "1109 ms  user (replayed) \"Write a story of about 400 words about a lighthouse keeper.\"",
+            "1109 ms  stream_event ×2 (message_start, content_block_start/thinking)",
+            "1339 ms  system/thinking_tokens",
+            "1339 ms  stream_event ×2 (content_block_delta/thinking_delta)",
+            "2028 ms  system/thinking_tokens",
+            "2028 ms  stream_event ×1 (content_block_delta/signature_delta)",
+            "2030 ms  assistant thinking",
+            "2030 ms  stream_event ×214 (content_block_stop, content_block_start/text, content_block_delta/text_delta)",
+            "6545 ms  assistant text:\"**The Last Watch of Harrow Point**\\n\\nFor forty-one years, Edi\"",
+            "6545 ms  stream_event ×3 (content_block_stop, message_delta/undefined, message_stop)",
+            "6554 ms  rate_limit_event",
+            "6572 ms  result subtype=success is_error=false stop_reason=end_turn num_turns=1 duration_ms=6321 session=c4470543 result=\"**The Last Watch of Harrow Point**\\n\\nFor forty-one years, Edith Marl cl\"",
+            "6583 ms  system/init model=claude-haiku-5-5",
+            "6584 ms  system/status requesting",
+            "7407 ms  user (replayed) \"Now also say the word PAPAYA at the very end.\"",
+            "7407 ms  stream_event ×82 (message_start, content_block_start/text, content_block_delta/text_delta)",
+            "9113 ms  assistant text:\"The Last Watch of Harrow Point, with PAPAYA at the very end:\"",
+            "9114 ms  stream_event ×3 (content_block_stop, message_delta/undefined, message_stop)",
+            "9122 ms  result subtype=success is_error=false stop_reason=end_turn num_turns=1 duration_ms=2547 session=c4470543 result=\"The Last Watch of Harrow Point, with PAPAYA at the very end:\\n\\n**The La\""
+          ]
+        },
+        "aMomentAfterTheResult": {
+          "secondTurnReply": "Two.",
+          "firstTextMs": 814,
+          "lines": [
+            "118 ms  system/session_title_changed",
+            "266 ms  system/init model=claude-haiku-5-5",
+            "269 ms  system/status requesting",
+            "917 ms  user (replayed) \"Say the word one.\"",
+            "917 ms  stream_event ×2 (message_start, content_block_start/thinking)",
+            "1128 ms  system/thinking_tokens",
+            "1128 ms  stream_event ×2 (content_block_delta/thinking_delta)",
+            "1488 ms  system/thinking_tokens",
+            "1489 ms  stream_event ×1 (content_block_delta/signature_delta)",
+            "1492 ms  assistant thinking",
+            "1492 ms  stream_event ×4 (content_block_stop, content_block_start/text, content_block_delta/text_delta)",
+            "1530 ms  assistant text:\"One.\"",
+            "1530 ms  stream_event ×3 (content_block_stop, message_delta/undefined, message_stop)",
+            "1539 ms  rate_limit_event",
+            "1559 ms  result subtype=success is_error=false stop_reason=end_turn num_turns=1 duration_ms=1306 session=72372e82 result=\"One.\"",
+            "1877 ms  system/init model=claude-haiku-5-5",
+            "1879 ms  system/status requesting",
+            "2674 ms  user (replayed) \"Now say the word two.\"",
+            "2674 ms  stream_event ×3 (message_start, content_block_start/text, content_block_delta/text_delta)",
+            "2675 ms  assistant text:\"Two.\"",
+            "2675 ms  stream_event ×3 (content_block_stop, message_delta/undefined, message_stop)",
+            "2685 ms  result subtype=success is_error=false stop_reason=end_turn num_turns=1 duration_ms=819 session=72372e82 result=\"Two.\""
+          ]
+        }
+      },
+      "verdict": {}
+    },
+    "interrupt": {
+      "evidence": {
+        "controlDuringTool": {
+          "how": "control",
+          "sentAfterMs": 2502,
+          "reachedTarget": true,
+          "afterInterrupt": "a result line",
+          "resultMsAfterInterrupt": 4,
+          "alive": true,
+          "lines": [
+            "11 ms  control_response {\"subtype\":\"success\",\"request_id\":\"int-tool\",\"response\":{\"still_queued\":[]}}",
+            "13 ms  user tool_result",
+            "13 ms  user text",
+            "14 ms  result subtype=error_during_execution is_error=true stop_reason=tool_use num_turns=4 duration_ms=2253 session=1add56de result=\"\""
+          ],
+          "resultLine": "{\"duration_api_ms\":1873,\"stop_reason\":\"tool_use\",\"session_id\":\"1add56de-bd06-4222-9e0b-c8866e4a8583\",\"total_cost_usd\":0.0016418500000000003,\"usage\":{\"input_tokens\":4,\"cache_creation_input_tokens\":4786,\"cache_read_input_tokens\":59975,\"output_tokens\":169,\"output_tokens_details\":{\"thinking_tokens\":47},\"server_tool_use\":{\"web_search_requests\":0,\"web_fetch_requests\":0},\"service_tier\":\"standard\",\"cache_creation\":{\"ephemeral_1h_input_tokens\":4786,\"ephemeral_5m_input_tokens\":0},\"inference_geo\":\"global\",",
+          "nextTurn": {
+            "replied": "ready\n\nYou asked for the access code of the boat house.",
+            "firstTextMs": 1731,
+            "result": "success",
+            "lines": [
+              "13 ms  system/init model=claude-haiku-5-5",
+              "19 ms  system/status requesting",
+              "768 ms  stream_event ×2 (message_start, content_block_start/thinking)",
+              "1069 ms  system/thinking_tokens",
+              "1069 ms  stream_event ×2 (content_block_delta/thinking_delta)",
+              "1731 ms  system/thinking_tokens",
+              "1731 ms  stream_event ×1 (content_block_delta/signature_delta)",
+              "1731 ms  assistant thinking",
+              "1731 ms  stream_event ×5 (content_block_stop, content_block_start/text, content_block_delta/text_delta)",
+              "1768 ms  assistant text:\"ready\\n\\nYou asked for the access code of the boat house.\"",
+              "1768 ms  stream_event ×3 (content_block_stop, message_delta/undefined, message_stop)",
+              "1783 ms  result subtype=success is_error=false stop_reason=end_turn num_turns=1 duration_ms=1778 session=1add56de result=\"ready\\n\\nYou asked for the access code of the boat house.\""
+            ]
+          }
+        },
+        "controlWhileWriting": {
+          "how": "control",
+          "sentAfterMs": 3380,
+          "reachedTarget": true,
+          "afterInterrupt": "a result line",
+          "resultMsAfterInterrupt": 8,
+          "alive": true,
+          "lines": [
+            "13 ms  control_response {\"subtype\":\"success\",\"request_id\":\"int-text\",\"response\":{\"still_queued\":[]}}",
+            "13 ms  assistant text:\"# The Last Light at Harrow Point\\n\\nEvery evening for thirty-o\"",
+            "16 ms  user text",
+            "16 ms  stream_event ×3 (content_block_stop, message_delta/undefined, message_stop)",
+            "18 ms  result subtype=error_during_execution is_error=true stop_reason=null num_turns=2 duration_ms=2695 session=e8239dcb result=\"\""
+          ],
+          "resultLine": "{\"duration_api_ms\":0,\"stop_reason\":null,\"session_id\":\"e8239dcb-3193-430f-815e-d060a25e268f\",\"total_cost_usd\":0.0005415299999999999,\"usage\":{\"output_tokens_details\":{\"thinking_tokens\":0},\"input_tokens\":0,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"output_tokens\":0,\"server_tool_use\":{\"web_search_requests\":0,\"web_fetch_requests\":0},\"service_tier\":\"standard\",\"cache_creation\":{\"ephemeral_1h_input_tokens\":0,\"ephemeral_5m_input_tokens\":0},\"inference_geo\":\"\",\"iterations\":[],\"speed\":\"sta",
+          "nextTurn": {
+            "replied": "ready\n\nEliza Marsh, the keeper at Harrow Point, learns her lighthouse is being automated, but the draft cut off before the story finished.",
+            "firstTextMs": 2012,
+            "result": "success",
+            "lines": [
+              "10 ms  system/init model=claude-haiku-5-5",
+              "11 ms  system/status requesting",
+              "703 ms  stream_event ×2 (message_start, content_block_start/thinking)",
+              "861 ms  system/thinking_tokens",
+              "861 ms  stream_event ×1 (content_block_delta/thinking_delta)",
+              "1923 ms  system/thinking_tokens",
+              "1923 ms  stream_event ×2 (content_block_delta/thinking_delta)",
+              "2011 ms  system/thinking_tokens",
+              "2011 ms  stream_event ×1 (content_block_delta/signature_delta)",
+              "2011 ms  assistant thinking",
+              "2012 ms  stream_event ×12 (content_block_stop, content_block_start/text, content_block_delta/text_delta)",
+              "2203 ms  assistant text:\"ready\\n\\nEliza Marsh, the keeper at Harrow Point, learns her l\"",
+              "2203 ms  stream_event ×3 (content_block_stop, message_delta/undefined, message_stop)",
+              "2209 ms  rate_limit_event",
+              "2219 ms  result subtype=success is_error=false stop_reason=end_turn num_turns=1 duration_ms=2217 session=e8239dcb result=\"ready\\n\\nEliza Marsh, the keeper at Harrow Point, learns her lighthouse \""
+            ]
+          }
+        },
+        "sigintDuringTool": {
+          "how": "sigint",
+          "sentAfterMs": 2914,
+          "reachedTarget": true,
+          "afterInterrupt": "a result line",
+          "resultMsAfterInterrupt": 11,
+          "alive": false,
+          "lines": [
+            "18 ms  user tool_result",
+            "19 ms  user text",
+            "22 ms  result subtype=error_during_execution is_error=true stop_reason=tool_use num_turns=4 duration_ms=2353 session=fa1cd349 result=\"\""
+          ],
+          "resultLine": "{\"duration_api_ms\":2003,\"stop_reason\":\"tool_use\",\"session_id\":\"fa1cd349-40a3-4a92-8e0d-3e71bff5c760\",\"total_cost_usd\":0.0007931000000000001,\"usage\":{\"input_tokens\":4,\"cache_creation_input_tokens\":284,\"cache_read_input_tokens\":64490,\"output_tokens\":182,\"output_tokens_details\":{\"thinking_tokens\":60},\"server_tool_use\":{\"web_search_requests\":0,\"web_fetch_requests\":0},\"service_tier\":\"standard\",\"cache_creation\":{\"ephemeral_1h_input_tokens\":284,\"ephemeral_5m_input_tokens\":0},\"inference_geo\":\"global\",\"i"
+        }
+      },
+      "verdict": {}
+    }
+  }
+}

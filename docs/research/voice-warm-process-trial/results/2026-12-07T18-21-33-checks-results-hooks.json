@@ -1,0 +1,231 @@
+{
+  "meta": {
+    "startedAt": "2026-12-07T18:21:33.407Z",
+    "claude": "2.1.337 (Claude Code)",
+    "node": "v26.13.1",
+    "platform": "darwin",
+    "model": "claude-haiku-5-5",
+    "options": {
+      "claude": "claude",
+      "model": "claude-haiku-5-5",
+      "only": "results,hooks",
+      "out": "<repo>/docs/research/voice-warm-process-trial/results",
+      "label": "results-hooks",
+      "work": "<scratch>/work",
+      "system-prompt-file": "<repo>/docs/research/voice-warm-process-trial/fixtures/bot-system-prompt.txt",
+      "permission-mode": "acceptEdits",
+      "user-settings": false,
+      "idle-minutes": 30,
+      "tool-delay": 12
+    }
+  },
+  "checks": {
+    "results": {
+      "evidence": {
+        "perTurn": [
+          {
+            "turn": 1,
+            "lines": [
+              "100 ms  system/session_title_changed",
+              "246 ms  system/init model=claude-haiku-5-5",
+              "249 ms  system/status requesting",
+              "1120 ms  stream_event ×48 (message_start, content_block_start/text, content_block_delta/text_delta)",
+              "1968 ms  assistant text:\"A lighthouse is a tall tower with a powerful light at the to\"",
+              "1968 ms  stream_event ×3 (content_block_stop, message_delta/undefined, message_stop)",
+              "1975 ms  rate_limit_event",
+              "1995 ms  result subtype=success is_error=false stop_reason=end_turn num_turns=1 duration_ms=1761 session=b0c65ff5 result=\"A lighthouse is a tall tower with a powerful light at the top, built t\""
+            ]
+          },
+          {
+            "turn": 2,
+            "lines": [
+              "11 ms  system/init model=claude-haiku-5-5",
+              "12 ms  system/status requesting",
+              "711 ms  stream_event ×5 (message_start, content_block_start/text, content_block_delta/text_delta)",
+              "851 ms  assistant text:\"Goodbye, and safe sailing!\"",
+              "852 ms  stream_event ×3 (content_block_stop, message_delta/undefined, message_stop)",
+              "864 ms  result subtype=success is_error=false stop_reason=end_turn num_turns=1 duration_ms=859 session=b0c65ff5 result=\"Goodbye, and safe sailing!\""
+            ]
+          },
+          {
+            "turn": 3,
+            "lines": [
+              "10 ms  system/init model=claude-haiku-5-5",
+              "11 ms  system/status requesting",
+              "600 ms  stream_event ×13 (message_start, content_block_start/text, content_block_delta/text_delta)",
+              "867 ms  assistant text:\"\\\"Goodbye\\\" and \\\"sailing.\\\" Strictly, \\\"safe\\\" was also in there,\"",
+              "867 ms  stream_event ×3 (content_block_stop, message_delta/undefined, message_stop)",
+              "890 ms  result subtype=success is_error=false stop_reason=end_turn num_turns=1 duration_ms=885 session=b0c65ff5 result=\"\\\"Goodbye\\\" and \\\"sailing.\\\" Strictly, \\\"safe\\\" was also in there, so that's\""
+            ]
+          }
+        ],
+        "resultLines": [
+          {
+            "at": 1996,
+            "raw": "{\"duration_api_ms\":1719,\"stop_reason\":\"end_turn\",\"session_id\":\"b0c65ff5-a70f-4afa-8df0-aabbcf46c4cf\",\"total_cost_usd\":0.0013511600000000001,\"usage\":{\"input_tokens\":2,\"cache_creation_input_tokens\":4998,\"cache_read_input_tokens\":27236,\"output_tokens\":158,\"output_tokens_details\":{\"thinking_tokens\":0},\"server_tool_use\":{\"web_search_requests\":0,\"web_fetch_requests\":0},\"service_tier\":\"standard\",\"cache_c"
+          },
+          {
+            "at": 2860,
+            "raw": "{\"duration_api_ms\":2559,\"stop_reason\":\"end_turn\",\"session_id\":\"b0c65ff5-a70f-4afa-8df0-aabbcf46c4cf\",\"total_cost_usd\":0.00257884,\"usage\":{\"input_tokens\":2,\"cache_creation_input_tokens\":4714,\"cache_read_input_tokens\":27718,\"output_tokens\":15,\"output_tokens_details\":{\"thinking_tokens\":0},\"server_tool_use\":{\"web_search_requests\":0,\"web_fetch_requests\":0},\"service_tier\":\"standard\",\"cache_creation\":{\"e"
+          },
+          {
+            "at": 3750,
+            "raw": "{\"duration_api_ms\":3425,\"stop_reason\":\"end_turn\",\"session_id\":\"b0c65ff5-a70f-4afa-8df0-aabbcf46c4cf\",\"total_cost_usd\":0.0029376100000000002,\"usage\":{\"input_tokens\":2,\"cache_creation_input_tokens\":75,\"cache_read_input_tokens\":32407,\"output_tokens\":39,\"output_tokens_details\":{\"thinking_tokens\":0},\"server_tool_use\":{\"web_search_requests\":0,\"web_fetch_requests\":0},\"service_tier\":\"standard\",\"cache_crea"
+          }
+        ]
+      },
+      "verdict": {
+        "resultsSeen": 3,
+        "eachTurnOneResult": true,
+        "sameSession": true,
+        "resultIsTheReply": true,
+        "remembersEarlierTurns": "\"Goodbye\" and \"sailing.\" Strictly, \"safe\" was also in there, so that's three words if you count it.",
+        "replyDraft": {
+          "textDeltasPerTurn": [
+            46,
+            3,
+            11
+          ],
+          "msFirstToLastTextDelta": [
+            2605,
+            1018,
+            265
+          ],
+          "libReplyDraft": {
+            "draftsSent": 33,
+            "sample": [
+              "A lighthouse is a tall tower with a powerful light at the top, built to guide ships safely past dangerous coastlines, rocks and harbour entrances. Its beam is often rotated or flashed in a distinct pattern, so sailors can tell which lighthouse they are seeing. Many lighthouses also sound foghorns when visibility is poor. Historically they were vital for navigation, and though GPS has reduced their role, many still operate as aids to shipping and as land",
+              "A lighthouse is a tall tower with a powerful light at the top, built to guide ships safely past dangerous coastlines, rocks and harbour entrances. Its beam is often rotated or flashed in a distinct pattern, so sailors can tell which lighthouse they are seeing. Many lighthouses also sound foghorns when visibility is poor. Historically they were vital for navigation, and though GPS has reduced their role, many still operate as aids to shipping and as landmarks."
+            ],
+            "note": "lib/reply-draft.js drafter, fed the first turn's lines; it holds back a one-line reply (opening-line.js MAX), so a short reply sends nothing until its message ends"
+          }
+        }
+      }
+    },
+    "hooks": {
+      "evidence": {
+        "turn1": [
+          "111 ms  system/session_title_changed",
+          "256 ms  system/init model=claude-haiku-5-5",
+          "258 ms  system/status requesting",
+          "998 ms  stream_event ×9 (message_start, content_block_start/tool_use, content_block_delta/input_json_delta)",
+          "1169 ms  assistant tool_use:ToolSearch",
+          "1178 ms  stream_event ×3 (content_block_stop, message_delta/undefined, message_stop)",
+          "1188 ms  rate_limit_event",
+          "1200 ms  user tool_result",
+          "1203 ms  system/status requesting",
+          "1895 ms  stream_event ×2 (message_start, content_block_start/thinking)",
+          "2069 ms  system/thinking_tokens",
+          "2069 ms  stream_event ×2 (content_block_delta/thinking_delta)",
+          "2477 ms  system/thinking_tokens",
+          "2477 ms  stream_event ×1 (content_block_delta/signature_delta)",
+          "2479 ms  assistant thinking",
+          "2480 ms  stream_event ×7 (content_block_stop, content_block_start/tool_use, content_block_delta/input_json_delta)",
+          "2587 ms  assistant tool_use:mcp__trial__lookup_code",
+          "2591 ms  stream_event ×3 (content_block_stop, message_delta/undefined, message_stop)",
+          "2606 ms  user tool_result",
+          "2608 ms  system/status requesting",
+          "3337 ms  stream_event ×5 (message_start, content_block_start/text, content_block_delta/text_delta)",
+          "3419 ms  assistant text:\"The access code for the north gate is 4711. PINEAPPLE\"",
+          "3419 ms  stream_event ×3 (content_block_stop, message_delta/undefined, message_stop)",
+          "3432 ms  result subtype=success is_error=false stop_reason=end_turn num_turns=3 duration_ms=3188 session=2da78481 result=\"The access code for the north gate is 4711. PINEAPPLE\""
+        ],
+        "turn2": [
+          "13 ms  system/init model=claude-haiku-5-5",
+          "14 ms  system/status requesting",
+          "835 ms  stream_event ×7 (message_start, content_block_start/tool_use, content_block_delta/input_json_delta)",
+          "1066 ms  assistant tool_use:mcp__trial__lookup_code",
+          "1069 ms  stream_event ×3 (content_block_stop, message_delta/undefined, message_stop)",
+          "1081 ms  user tool_result",
+          "1084 ms  system/status requesting",
+          "1720 ms  stream_event ×6 (message_start, content_block_start/text, content_block_delta/text_delta)",
+          "1812 ms  assistant text:\"The access code for the lighthouse is 4711, the same as the \"",
+          "1812 ms  stream_event ×3 (content_block_stop, message_delta/undefined, message_stop)",
+          "1826 ms  result subtype=success is_error=false stop_reason=end_turn num_turns=2 duration_ms=1820 session=2da78481 result=\"The access code for the lighthouse is 4711, the same as the north gate\""
+        ],
+        "turn3": [
+          "8 ms  system/init model=claude-haiku-5-5",
+          "8 ms  system/status requesting",
+          "700 ms  stream_event ×2 (message_start, content_block_start/thinking)",
+          "975 ms  system/thinking_tokens",
+          "975 ms  stream_event ×2 (content_block_delta/thinking_delta)",
+          "1806 ms  system/thinking_tokens",
+          "1806 ms  stream_event ×1 (content_block_delta/signature_delta)",
+          "1808 ms  assistant thinking",
+          "1808 ms  stream_event ×4 (content_block_stop, content_block_start/text, content_block_delta/text_delta)",
+          "1809 ms  assistant text:\"Good morning! PINEAPPLE\"",
+          "1809 ms  stream_event ×3 (content_block_stop, message_delta/undefined, message_stop)",
+          "1818 ms  user text",
+          "1820 ms  system/notification",
+          "1820 ms  system/status requesting",
+          "2521 ms  stream_event ×2 (message_start, content_block_start/thinking)",
+          "2781 ms  system/thinking_tokens",
+          "2781 ms  stream_event ×2 (content_block_delta/thinking_delta)",
+          "3243 ms  system/thinking_tokens",
+          "3243 ms  stream_event ×1 (content_block_delta/signature_delta)",
+          "3244 ms  assistant thinking",
+          "3245 ms  stream_event ×5 (content_block_stop, content_block_start/text, content_block_delta/text_delta)",
+          "3286 ms  assistant text:\"Good morning! PINEAPPLE KIWI\"",
+          "3287 ms  stream_event ×3 (content_block_stop, message_delta/undefined, message_stop)",
+          "3301 ms  result subtype=success is_error=false stop_reason=end_turn num_turns=2 duration_ms=3298 session=2da78481 result=\"Good morning! PINEAPPLE KIWI\""
+        ],
+        "hookPosts": [
+          "1196 ms  POST /steer  hook_event_name=PostToolUse  tool_name=ToolSearch",
+          "2604 ms  POST /steer  hook_event_name=PostToolUse  tool_name=mcp__trial__lookup_code",
+          "3428 ms  POST /steer-stop  hook_event_name=Stop",
+          "4512 ms  POST /steer  hook_event_name=PostToolUse  tool_name=mcp__trial__lookup_code",
+          "5257 ms  POST /steer-stop  hook_event_name=Stop",
+          "7075 ms  POST /steer-stop  hook_event_name=Stop",
+          "8556 ms  POST /steer-stop  hook_event_name=Stop"
+        ]
+      },
+      "verdict": {
+        "postToolUseFiredInTurn1": 2,
+        "steeredMessageActedOn": true,
+        "turn1Reply": "The access code for the north gate is 4711. PINEAPPLE",
+        "postToolUseFiredInTurn2": 1,
+        "stopHookFired": 4,
+        "stopHookBlockedThenModelContinued": {
+          "assistantTexts": 2,
+          "results": 1,
+          "replyHasKiwi": true,
+          "resultHasKiwi": true,
+          "reply": "Good morning! PINEAPPLE KIWI"
+        },
+        "hookBodyKeys": {
+          "postToolUse": [
+            "session_id",
+            "transcript_path",
+            "cwd",
+            "prompt_id",
+            "permission_mode",
+            "effort",
+            "hook_event_name",
+            "tool_name",
+            "tool_input",
+            "tool_response",
+            "tool_use_id",
+            "duration_ms"
+          ],
+          "stop": [
+            "session_id",
+            "transcript_path",
+            "cwd",
+            "prompt_id",
+            "permission_mode",
+            "effort",
+            "hook_event_name",
+            "stop_hook_active",
+            "last_assistant_message",
+            "background_tasks",
+            "session_crons"
+          ]
+        },
+        "hookEventNames": [
+          "PostToolUse",
+          "Stop"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "meta": {
+    "startedAt": "2026-12-07T18:22:28.880Z",
+    "claude": "2.1.337 (Claude Code)",
+    "node": "v26.13.1",
+    "platform": "darwin",
+    "model": "claude-haiku-5-5",
+    "options": {
+      "claude": "claude",
+      "model": "claude-haiku-5-5",
+      "only": "queued",
+      "out": "<repo>/docs/research/voice-warm-process-trial/results",
+      "label": "queued",
+      "work": "<scratch>/work",
+      "system-prompt-file": "<repo>/docs/research/voice-warm-process-trial/fixtures/bot-system-prompt.txt",
+      "permission-mode": "acceptEdits",
+      "user-settings": false,
+      "idle-minutes": 30,
+      "tool-delay": 12
+    }
+  },
+  "checks": {
+    "queued": {
+      "evidence": {
+        "lines": [
+          "3 ms  stream_event ×1 (content_block_delta/text_delta)",
+          "8 ms  command_lifecycle",
+          "24 ms  stream_event ×9 (content_block_delta/text_delta)",
+          "207 ms  control_response {\"subtype\":\"success\",\"request_id\":\"int-queued\",\"response\":{\"still_queued\":[\"11111111-1111-4111-8111-111111111111\"]}}",
+          "208 ms  assistant text:\"**The Last Watch at Gannet Rock**\\n\\nFor thirty-one years, Eli\"",
+          "209 ms  user text",
+          "209 ms  stream_event ×3 (content_block_stop, message_delta/undefined, message_stop)",
+          "211 ms  result subtype=error_during_execution is_error=true stop_reason=null num_turns=2 duration_ms=2621 session=c37186e4 result=\"\"",
+          "212 ms  command_lifecycle",
+          "216 ms  system/init model=claude-haiku-5-5",
+          "217 ms  system/status requesting",
+          "1012 ms  user (replayed) \"Now say only the word PAPAYA.\"",
+          "1013 ms  stream_event ×3 (message_start, content_block_start/text, content_block_delta/text_delta)",
+          "1014 ms  assistant text:\"PAPAYA\"",
+          "1014 ms  stream_event ×3 (content_block_stop, message_delta/undefined, message_stop)",
+          "1017 ms  rate_limit_event",
+          "1035 ms  result subtype=success is_error=false stop_reason=end_turn num_turns=1 duration_ms=822 session=c37186e4 result=\"PAPAYA\"",
+          "1037 ms  command_lifecycle"
+        ]
+      },
+      "verdict": {
+        "results": [
+          {
+            "subtype": "error_during_execution",
+            "is_error": true,
+            "result": "undefined"
+          },
+          {
+            "subtype": "success",
+            "is_error": false,
+            "result": "PAPAYA"
+          }
+        ],
+        "controlResponse": "{\"type\":\"control_response\",\"response\":{\"subtype\":\"success\",\"request_id\":\"int-queued\",\"response\":{\"still_queued\":[\"11111111-1111-4111-8111-111111111111\"]}}}",
+        "secondTurnStartedByItself": true,
+        "processAlive": true
+      }
+    }
+  }
+}

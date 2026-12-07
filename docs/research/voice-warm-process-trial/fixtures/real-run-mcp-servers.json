@@ -1,0 +1,51 @@
+{
+  "vault": {
+    "command": "node",
+    "script": "lib/vault-mcp.js",
+    "envNames": [
+      "VAULT_URL",
+      "VAULT_TOKEN"
+    ]
+  },
+  "self": {
+    "command": "node",
+    "script": "lib/self-mcp.js",
+    "envNames": [
+      "SELF_URL",
+      "RUN_TOKEN",
+      "SELF_MEMORY",
+      "SELF_CAN_EDIT",
+      "SELF_SKILLS",
+      "SELF_CHIEF",
+      "SELF_TEAM",
+      "SELF_ASK",
+      "SELF_TILES",
+      "SELF_SUGGEST",
+      "SELF_BESIDE",
+      "SELF_HANDS",
+      "SELF_NOTIFY",
+      "SELF_FILES",
+      "SELF_TOOLS",
+      "SELF_APPS",
+      "SELF_ROOMS",
+      "SELF_GROUPS",
+      "SELF_GROUP_NOTE",
+      "SELF_GROUP_REPLY",
+      "SELF_PROJECT",
+      "SELF_TODOS",
+      "SELF_FOLDER",
+      "SELF_DECISIONS",
+      "SELF_PM",
+      "SELF_LEAD"
+    ]
+  },
+  "computer": {
+    "command": "node",
+    "script": "lib/computer-mcp.js",
+    "envNames": [
+      "COMPUTER_CONTAINER",
+      "VAULT_URL",
+      "VAULT_TOKEN"
+    ]
+  }
+}

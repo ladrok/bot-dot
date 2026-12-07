@@ -1,0 +1,131 @@
+{
+  "meta": {
+    "startedAt": "2026-12-07T18:04:35.145Z",
+    "claude": "2.1.337 (Claude Code)",
+    "node": "v26.13.1",
+    "platform": "darwin",
+    "model": "claude-haiku-5-5",
+    "options": {
+      "claude": "claude",
+      "model": "claude-haiku-5-5",
+      "only": "idle",
+      "out": "<repo>/docs/research/voice-warm-process-trial/results",
+      "label": "idle",
+      "work": "<scratch>/work",
+      "system-prompt-file": "<repo>/docs/research/voice-warm-process-trial/fixtures/bot-system-prompt.txt",
+      "permission-mode": "acceptEdits",
+      "user-settings": false,
+      "idle-minutes": 30,
+      "tool-delay": 12
+    }
+  },
+  "checks": {
+    "idle": {
+      "evidence": {
+        "samples": [
+          {
+            "label": "after its first turn",
+            "atMin": 0,
+            "alive": true,
+            "rssKb": 253152,
+            "treeKb": 401584,
+            "processes": 4
+          },
+          {
+            "label": "idle 1 min",
+            "atMin": 1,
+            "alive": true,
+            "rssKb": 255344,
+            "treeKb": 403776,
+            "processes": 4
+          },
+          {
+            "label": "idle 2 min",
+            "atMin": 2,
+            "alive": true,
+            "rssKb": 255376,
+            "treeKb": 403808,
+            "processes": 4
+          },
+          {
+            "label": "idle 3 min",
+            "atMin": 3,
+            "alive": true,
+            "rssKb": 256400,
+            "treeKb": 404832,
+            "processes": 4
+          },
+          {
+            "label": "idle 4 min",
+            "atMin": 4,
+            "alive": true,
+            "rssKb": 256848,
+            "treeKb": 405296,
+            "processes": 4
+          },
+          {
+            "label": "idle 5 min",
+            "atMin": 5,
+            "alive": true,
+            "rssKb": 235808,
+            "treeKb": 357056,
+            "processes": 4
+          },
+          {
+            "label": "idle 10 min",
+            "atMin": 10,
+            "alive": true,
+            "rssKb": 217120,
+            "treeKb": 321584,
+            "processes": 4
+          },
+          {
+            "label": "idle 15 min",
+            "atMin": 15,
+            "alive": true,
+            "rssKb": 222400,
+            "treeKb": 326864,
+            "processes": 4
+          },
+          {
+            "label": "idle 20 min",
+            "atMin": 20,
+            "alive": true,
+            "rssKb": 224688,
+            "treeKb": 329152,
+            "processes": 4
+          },
+          {
+            "label": "idle 25 min",
+            "atMin": 25,
+            "alive": true,
+            "rssKb": 225600,
+            "treeKb": 330064,
+            "processes": 4
+          },
+          {
+            "label": "idle 30 min",
+            "atMin": 30,
+            "alive": true,
+            "rssKb": 226272,
+            "treeKb": 330736,
+            "processes": 4
+          }
+        ],
+        "processes": [
+          "61788 61781 236256 claude -p --input-format stream-json --output-format stream-json --verbose --include-partial-messages --name 🧪 Trial Bot --permission-mode a",
+          "61793 61788  33168 /opt/homebrew/Cellar/node/26.13.1/bin/node <repo>/docs/research/voice-warm-process-tr",
+          "61794 61788  32784 /opt/homebrew/Cellar/node/26.13.1/bin/node <repo>/lib/vault-mcp.js",
+          "61795 61788  38512 /opt/homebrew/Cellar/node/26.13.1/bin/node <repo>/lib/self-mcp.js"
+        ]
+      },
+      "verdict": {
+        "aliveAfterIdle": true,
+        "firstTextAfterIdleMs": 786,
+        "replyAfterIdle": "Hello again, good to see you!",
+        "idleMinutes": 30,
+        "firstTurnFirstTextMs": 982
+      }
+    }
+  }
+}

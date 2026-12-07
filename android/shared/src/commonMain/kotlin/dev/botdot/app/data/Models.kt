@@ -750,6 +750,7 @@ data class ChiefMessage(
     val facts: Facts? = null, // the facts a get-to-know-me look read, as the "Remember these" card (`facts-card`, ADR 290); its answer buttons stay under it
     val unasked: Boolean = false, // the Chief wrote it without being asked: it gets 👍 and 👎 (Ratings)
     val job: JsonElement? = null, // the Chief's own job wrote it ({ id, name }): the feed announces it as unasked, though the chat has no `unasked` on it (the widget's line, ADR 301)
+    val kept: JsonElement? = null, // a page's keeping run wrote it ({ slug, title }): the feed announces it as unasked too, though the chat has no `unasked` on it (the widget's line, ADR 301)
     val rating: String? = null, // an unasked message: "up" or "down" as the owner rated it, or none
     // A Chief reply: what the owner steered into it and it read (`chief-steer`, ADR 040), kept as it came. Read it through [steered].
     @SerialName("steered") val steeredValue: JsonElement? = null,

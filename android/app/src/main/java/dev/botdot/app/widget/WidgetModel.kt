@@ -2,6 +2,7 @@ package dev.botdot.app.widget
 
 import dev.botdot.app.data.Bot
 import dev.botdot.app.data.ChiefChat
+import dev.botdot.app.data.ChiefMessage
 import dev.botdot.app.data.ChiefOverview
 import dev.botdot.app.data.Dashboard
 import dev.botdot.app.data.FeedEvent
@@ -103,10 +104,20 @@ object WidgetModel {
         return WidgetLine(text, "chief:$chat", timeOf(value("at")) ?: now)
     }
 
-    /** The Chief's latest unasked message in [chats] (a look's, or a job's report, which the feed announces as one), or null. */
+    /**
+     * What the server counts as the Chief's own unasked message (lib/chief.js: `m.unasked || m.kept || m.job`): a look's,
+     * a page's keeping run's and a job's report. The feed announces all three with `unasked: true`, so the line read from
+     * the stored chats ([latest]) and the line the feed brings ([lineOf]) are the same messages only while this is the one rule.
+     */
+    fun isUnasked(m: ChiefMessage): Boolean = m.unasked || m.kept != null || m.job != null
+
+    /** The words the feed announces for [m]: its text, or the subject of the mail draft that is all a look wrote (lib/chief.js `postUnasked`). */
+    private fun wordsOf(m: ChiefMessage): String = m.text.ifBlank { m.draft?.subject.orEmpty() }
+
+    /** The Chief's latest unasked message in [chats] (a look's, a page's keeping run's or a job's report: [isUnasked]), or null. */
     fun latest(chats: List<ChiefChat>): WidgetLine? = chats.mapNotNull { chat ->
-        chat.messages.filter { it.role == "chief" && (it.unasked || it.job != null) && it.errorValue.let { e -> e == null || e is kotlinx.serialization.json.JsonNull } }
-            .mapNotNull { m -> firstLine(m.text)?.let { WidgetLine(it, "chief:${chat.id}", timeOf(m.at) ?: 0) } }
+        chat.messages.filter { it.role == "chief" && isUnasked(it) && it.errorValue.let { e -> e == null || e is kotlinx.serialization.json.JsonNull } }
+            .mapNotNull { m -> firstLine(wordsOf(m))?.let { WidgetLine(it, "chief:${chat.id}", timeOf(m.at) ?: 0) } }
             .maxByOrNull { it.at }
     }.maxByOrNull { it.at }
 

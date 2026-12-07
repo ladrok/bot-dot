@@ -6,6 +6,7 @@ import dev.botdot.app.data.ChiefMessage
 import dev.botdot.app.data.ChiefOverview
 import dev.botdot.app.data.Dashboard
 import dev.botdot.app.data.FeedEvent
+import dev.botdot.app.data.MailDraft
 import dev.botdot.app.data.Needs
 import dev.botdot.app.data.Waiting
 import kotlinx.serialization.json.Json
@@ -134,6 +135,35 @@ class WidgetModelTest {
         assertEquals(WidgetLine("Newest look", "chief:c1", java.time.Instant.parse("2026-12-07T07:00:00Z").toEpochMilli()), WidgetModel.latest(listOf(chat)))
         assertNull(WidgetModel.latest(emptyList()))
         assertNull(WidgetModel.latest(listOf(ChiefChat(id = "c2", messages = listOf(m("Failed", "2026-12-07T07:00:00Z").copy(errorValue = JsonPrimitive("no")))))))
+    }
+
+    @Test fun aKeepingRunsMessageIsAnUnaskedLineToo() {
+        val kept = ChiefMessage(role = "chief", text = "Your page is fresh", at = "2026-12-07T09:00:00Z", kept = Json.parseToJsonElement("""{"slug":"news","title":"News"}"""))
+        val look = ChiefMessage(role = "chief", text = "Older look", at = "2026-12-07T07:00:00Z", unasked = true)
+        assertEquals(WidgetLine("Your page is fresh", "chief:c1", java.time.Instant.parse("2026-12-07T09:00:00Z").toEpochMilli()), WidgetModel.latest(listOf(ChiefChat(id = "c1", messages = listOf(look, kept)))))
+    }
+
+    @Test fun aJobsMessageIsAnUnaskedLineToo() {
+        val job = ChiefMessage(role = "chief", text = "Your job found two things", at = "2026-12-07T09:00:00Z", job = Json.parseToJsonElement("""{"id":"j1","name":"Morning news"}"""))
+        val look = ChiefMessage(role = "chief", text = "Older look", at = "2026-12-07T07:00:00Z", unasked = true)
+        assertEquals(WidgetLine("Your job found two things", "chief:c1", java.time.Instant.parse("2026-12-07T09:00:00Z").toEpochMilli()), WidgetModel.latest(listOf(ChiefChat(id = "c1", messages = listOf(look, job)))))
+    }
+
+    @Test fun aKeptOrJobMessageThatFailedOrIsNotTheChiefsIsNotTheLine() {
+        val kept = Json.parseToJsonElement("""{"slug":"news","title":"News"}""")
+        val failed = ChiefMessage(role = "chief", text = "x", at = "2026-12-07T09:00:00Z", kept = kept, errorValue = JsonPrimitive("no"))
+        val bots = ChiefMessage(role = "report", text = "x", at = "2026-12-07T09:00:00Z", kept = kept)
+        assertNull(WidgetModel.latest(listOf(ChiefChat(id = "c1", messages = listOf(failed, bots)))))
+    }
+
+    @Test fun anUnaskedMessageWithOnlyAMailDraftIsTheLineByTheDraftsSubject() {
+        val draft = ChiefMessage(role = "chief", text = "", at = "2026-12-07T09:00:00Z", unasked = true, draft = MailDraft(to = "a@b.c", subject = "Re: the offer"))
+        assertEquals("Re: the offer", WidgetModel.latest(listOf(ChiefChat(id = "c1", messages = listOf(draft))))!!.text)
+    }
+
+    @Test fun aCheckupIsNotUnasked() {
+        val checkup = ChiefMessage(role = "chief", text = "Your checkup", at = "2026-12-07T09:00:00Z")
+        assertNull(WidgetModel.latest(listOf(ChiefChat(id = "c1", messages = listOf(checkup)))))
     }
 
     @Test fun theLatestOfSeveralChatsWinsWhateverTheirOrder() {

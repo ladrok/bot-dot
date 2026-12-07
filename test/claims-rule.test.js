@@ -2,6 +2,8 @@
 // note, a past run or a file is a report: checked first, or passed on with who said it and when; a test mode's data is
 // never given as live; an owner's "you are wrong" is checked again, not defended. A test shows what they are told;
 // that a model follows it is seen in use.
+// The server under test runs in UTC and these tests read its times, so the tests' own zone is pinned to UTC: they pass in every zone.
+process.env.TZ = 'UTC';
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { CLAIMS_RULE, localMinute } = require('../lib/prompt-text');

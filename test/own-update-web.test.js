@@ -1,6 +1,8 @@
 // Settings → "Updates" on the web page (#259, ADR 053): where the front door says this account's owner chooses (its
 // session's `updates`), the switch "Update automatically" and, for a version the admin installed, "Update now", both on
 // the front door's own routes. The page's own code, cut out of public/app.js and run against stand-ins.
+// The page writes a day in the zone it runs in, and these notes' times sit near midnight: the day is read in UTC, whatever zone the tests run in.
+process.env.TZ = 'UTC';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('vm');

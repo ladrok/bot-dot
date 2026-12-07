@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { startServer, makeBot, writeData, waitFor } = require('./helpers');
+const { startServer, makeBot, writeData, waitFor, serverDay } = require('./helpers');
 const companyLib = require('../lib/company');
 
 let srv; let a; let b; let c;
@@ -216,7 +216,7 @@ test('the Chief drafts the week\'s plan; the owner approves it or asks for a cha
   assert.equal(r.status, 200, JSON.stringify(r.data));
   assert.deepEqual(r.data.plan.items, [{ text: 'Ask 10 parents to pre-order', objective: 'o2' }, { text: 'Get the page to 25 sign-ups', objective: 'o1' }, { text: 'Book 5 interviews' }]);
   assert.equal(r.data.plan.approved, false);
-  assert.equal(r.data.plan.week, companyLib.weekOf(new Date()));
+  assert.equal(r.data.plan.week, companyLib.weekOf(new Date(`${serverDay()}T12:00:00`)), "the Monday of the server's week, whatever zone the tests run in");
   assert.equal((await srv.asChief('/company/plan/approve', { method: 'POST', body: {} })).status, 403);
   assert.equal((await srv.api('/company/plan/change', { method: 'POST', body: { text: ' ' } })).status, 400);
   // The owner last wrote to the Chief about something else: the project's turns never go there.

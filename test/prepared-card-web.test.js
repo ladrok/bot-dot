@@ -54,3 +54,16 @@ test('web: a server without the feature, a card with no data and a message with 
   assert.doesNotMatch(chiefBubble(reply({ card: undefined }), true, 1), /mail-card/);
   assert.doesNotMatch(chiefBubble(reply(), true, null), /mail-card/);
 });
+
+test('web: a to-do card (ADR 317) is drawn from the same data, with Add and Not now tapping the prepared route', () => {
+  const lines = ['Send the <signed> contract', 'Due Fri, Dec 11', 'To-do in Fernhill', 'From Anna Kowalska: Contract for Friday', 'https://mail.google.com/mail/u/0/#all/m100'];
+  const todo = (over = {}) => ({ role: 'chief', text: 'Anna wants the contract.', at: '2026-12-07T07:00:00Z', unasked: true, prepared: { id: 'p2', kind: 'todo', state: 'ready', via: 'todo', lines, card: { title: 'To-do', status: 'Not added', buttons: [{ answer: 'add', label: 'Add', primary: true }, { answer: 'no', label: 'Not now' }] }, ...over } });
+  const html = chiefBubble(todo(), true, 2);
+  assert.match(html, /<section class="mail-card" aria-label="To-do">/);
+  assert.match(html, /<div class="mail-subject">Send the &lt;signed&gt; contract<\/div><div>Due Fri, Dec 11<\/div><div>To-do in Fernhill<\/div><div>From Anna Kowalska: Contract for Friday<\/div><div>https:\/\/mail\.google\.com\/mail\/u\/0\/#all\/m100<\/div>/, 'every line, as text');
+  assert.deepEqual(taps(html), [['add', '2'], ['no', '2']]);
+  assert.match(html, /class="btn primary" data-prepared="add"[^>]*>Add<\/button>/);
+  const done = chiefBubble(todo({ state: 'sent', card: { title: 'To-do', status: 'Added', buttons: [] } }), true, 2);
+  assert.match(done, /<div class="mail-state sent"><i><\/i>Added<\/div>/);
+  assert.deepEqual(taps(done), []);
+});

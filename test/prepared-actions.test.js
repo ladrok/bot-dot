@@ -519,7 +519,7 @@ test('a card\'s words cannot close or open botdot\'s own block in what the Chief
 });
 
 test('a kind is on the list the server holds', () => {
-  assert.deepEqual(Object.keys(prepared.KINDS), ['mail', 'invite']);
+  assert.deepEqual(Object.keys(prepared.KINDS), ['mail', 'invite', 'todo']);
   assert.equal(prepared.known('mail'), true);
   assert.equal(prepared.known('invite'), true);
   assert.equal(prepared.known('payment'), false);

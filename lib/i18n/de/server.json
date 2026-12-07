@@ -794,5 +794,22 @@
   "botdot stopped while it was answering this, so it is not known whether it went through. Look in your calendar before you answer it again.": "botdot wurde beendet, während diese Antwort gesendet wurde, deshalb ist nicht bekannt, ob sie angekommen ist. Sieh in deinem Kalender nach, bevor du noch einmal antwortest.",
   "Accept": "Annehmen",
   "Not now": "Nicht jetzt",
-  "Answer from {who}": "Antwort von {who}"
+  "Answer from {who}": "Antwort von {who}",
+  "Due {day}": "Fällig {day}",
+  "Remind me on {day}": "Erinnere mich am {day}",
+  "To-do in {project}": "To-do in {project}",
+  "A reminder in this chat": "Eine Erinnerung in diesem Chat",
+  "From {name}: {subject}": "Von {name}: {subject}",
+  "(no subject)": "(ohne Betreff)",
+  "Reminder set": "Erinnerung eingestellt",
+  "Maybe added": "Vielleicht hinzugefügt",
+  "Reminder": "Erinnerung",
+  "That project is not running any more, so nothing was added.": "Dieses Projekt läuft nicht mehr, deshalb wurde nichts hinzugefügt.",
+  "That day has passed, so nothing was added.": "Dieser Tag ist schon vorbei, deshalb wurde nichts hinzugefügt.",
+  "botdot couldn't add it.": "botdot konnte es nicht hinzufügen.",
+  "It is being added now.": "Es wird gerade hinzugefügt.",
+  "It may have been added already: look at the project or your reminders first. If it is not there, ask the Chief for it again.": "Es wurde vielleicht schon hinzugefügt: Sieh zuerst im Projekt oder bei deinen Erinnerungen nach. Ist es dort nicht, bitte den Stabschef noch einmal darum.",
+  "It was added already.": "Es wurde schon hinzugefügt.",
+  "Answer \"add\" or \"no\".": "Antworte mit „add“ oder „no“.",
+  "botdot stopped while it was adding this, so it is not known whether it was added. Look at the project or your reminders before you add it again.": "botdot wurde angehalten, während das hinzugefügt wurde, deshalb ist nicht bekannt, ob es hinzugefügt wurde. Sieh im Projekt oder bei deinen Erinnerungen nach, bevor du es noch einmal hinzufügst."
 }

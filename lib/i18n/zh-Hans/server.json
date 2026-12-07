@@ -726,5 +726,22 @@
   "botdot stopped while it was answering this, so it is not known whether it went through. Look in your calendar before you answer it again.": "botdot 在发送这条回复时停止了，所以不知道它是否已送达。再次回复之前请先查看日历。",
   "Accept": "接受",
   "Not now": "暂不",
-  "Answer from {who}": "{who}的回复"
+  "Answer from {who}": "{who}的回复",
+  "Due {day}": "截止 {day}",
+  "Remind me on {day}": "{day}提醒我",
+  "To-do in {project}": "{project}中的待办",
+  "A reminder in this chat": "此聊天中的一条提醒",
+  "From {name}: {subject}": "来自 {name}：{subject}",
+  "(no subject)": "(无主题)",
+  "Reminder set": "已设置提醒",
+  "Maybe added": "可能已添加",
+  "Reminder": "提醒",
+  "That project is not running any more, so nothing was added.": "该项目已不在进行中，所以什么也没有添加。",
+  "That day has passed, so nothing was added.": "那一天已经过去，所以什么也没有添加。",
+  "botdot couldn't add it.": "botdot 没能添加。",
+  "It is being added now.": "正在添加。",
+  "It may have been added already: look at the project or your reminders first. If it is not there, ask the Chief for it again.": "可能已经添加了：请先看看项目或你的提醒。如果没有，再请幕僚长做一次。",
+  "It was added already.": "已经添加过了。",
+  "Answer \"add\" or \"no\".": "请回复“add”或“no”。",
+  "botdot stopped while it was adding this, so it is not known whether it was added. Look at the project or your reminders before you add it again.": "添加过程中 botdot 停止了，所以不确定是否已添加。请先查看项目或你的提醒，再决定是否重新添加。"
 }

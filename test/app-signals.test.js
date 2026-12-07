@@ -106,6 +106,7 @@ test('the reads are one list: each entry names its app, its read action and what
     ['asana', 'task', 'ASANA_GET_MULTIPLE_TASKS'],
     ['microsoft_teams', 'teams', 'MICROSOFT_TEAMS_CHATS_GET_ALL_CHATS'],
     ['stripe', 'money', 'STRIPE_LIST_DISPUTES'],
+    ['quickbooks', 'money', 'QUICKBOOKS_QUERY_INVOICES'],
   ]);
   for (const r of appSignals.READS) assert.ok(typeof r.read === 'function' || (typeof r.args === 'function' && typeof r.parse === 'function'), r.name);
 });

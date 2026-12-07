@@ -913,5 +913,6 @@
   "This reply was stopped because Claude was signed out.": "Tę odpowiedź zatrzymano, bo Claude został wylogowany.",
   "botdot was off.": "botdot był wyłączony.",
   "its last run was still going.": "jego ostatni przebieg jeszcze trwał.",
-  "Claude was signed out.": "Claude był wylogowany."
+  "Claude was signed out.": "Claude był wylogowany.",
+  "This reply was cut off because botdot was restarted.": "Tę odpowiedź przerwano, bo botdot uruchomił się ponownie."
 }

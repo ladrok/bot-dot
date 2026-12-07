@@ -810,5 +810,6 @@
   "This reply was stopped because Claude was signed out.": "Ответ остановлен, потому что произошёл выход из Claude.",
   "botdot was off.": "botdot был выключен.",
   "its last run was still going.": "предыдущий запуск ещё шёл.",
-  "Claude was signed out.": "произошёл выход из Claude."
+  "Claude was signed out.": "произошёл выход из Claude.",
+  "This reply was cut off because botdot was restarted.": "Ответ прервался, потому что botdot перезапустился."
 }

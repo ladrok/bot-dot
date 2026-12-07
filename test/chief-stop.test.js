@@ -126,6 +126,32 @@ test("one run: the reply names its bot; none: the sentence stands alone, with no
   srv.unhold();
 });
 
+// What a stopped reply says, and which runs went with it, is said in the account's language (ADR 108), also for
+// those: the server writes this sentence, so an app shows it as it is.
+test('a Polish account is told in Polish that its reply and the runs it started were stopped', async () => {
+  const [one, two] = await Promise.all([makeBot(srv, { name: 'Polish Solo', emoji: '🥇' }), makeBot(srv, { name: 'Polish Duo', emoji: '🥈' })]);
+  assert.equal((await srv.api('/settings', { method: 'PUT', body: { language: 'pl' } })).status, 200);
+  try {
+    const solo = await turn('Have Polish Solo go');
+    await solo.run(one, 'Go');
+    await solo.chips(1);
+    await stop(solo.chat);
+    assert.equal((await settled(solo.chat.id)).messages.at(-1).error, 'Zatrzymałeś tę odpowiedź. Przebieg bota Polish Solo też zatrzymano.');
+    const both = await turn('Have both go');
+    await both.run(one, 'Go again');
+    await both.run(two, 'Go too');
+    await both.chips(2);
+    await stop(both.chat);
+    assert.equal((await settled(both.chat.id)).messages.at(-1).error, 'Zatrzymałeś tę odpowiedź. Przebiegi botów Polish Solo i Polish Duo też zatrzymano.');
+    const alone = await turn('Just think');
+    await stop(alone.chat);
+    assert.equal((await settled(alone.chat.id)).messages.at(-1).error, 'Zatrzymałeś tę odpowiedź.');
+  } finally {
+    await srv.api('/settings', { method: 'PUT', body: { language: 'en' } });
+    srv.unhold();
+  }
+});
+
 test("a job's run the reply started with run_job is ended too", async () => {
   const bot = await makeBot(srv, { name: 'Job Runner', emoji: '⏰' });
   const job = (await srv.asChief(`/bots/${bot.id}/jobs`, { method: 'POST', body: { kind: 'ai', name: 'Morning check', cron: '0 3 * * *', prompt: 'Check the mail.', assessment: 'Needs AI' } })).data;

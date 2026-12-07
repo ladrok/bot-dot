@@ -128,3 +128,53 @@ test('a Polish account is shown a failed run in Polish, by the run and the run l
     await srv.stop();
   }
 });
+
+const { restartServer, waitFor } = require('./helpers');
+
+test('a Polish account is told in Polish that a job of the Chief could not run', async () => {
+  const srv = await startServer();
+  try {
+    assert.equal((await srv.api('/settings', { method: 'PUT', body: { language: 'pl' } })).status, 200);
+    const job = (await srv.api('/chief/jobs', { method: 'POST', body: { name: 'HN watch', task: 'Look on Hacker News', cron: '0 9 * * 1' } })).data;
+    fs.writeFileSync(path.join(srv.out, 'error-result.txt'), PAYMENT);
+    assert.equal((await srv.api(`/chief/jobs/${job.id}/run`, { method: 'POST' })).status, 202);
+    const said = await waitFor(async () => {
+      const chat = (await srv.api('/chief')).data.chats.find((c) => c.title === 'HN watch');
+      return chat ? chat.preview : null;
+    }, { what: 'the job to say it could not run' });
+    assert.match(said, /^Twoje zadanie „HN watch” nie mogło się uruchomić: /);
+    assert.doesNotMatch(said, /could not run/);
+  } finally {
+    fs.rmSync(path.join(srv.out, 'error-result.txt'), { force: true });
+    await srv.stop();
+  }
+});
+
+test('a Polish account reads the line under a failed job of a bot in Polish', async () => {
+  const srv = await startServer();
+  try {
+    assert.equal((await srv.api('/settings', { method: 'PUT', body: { language: 'pl' } })).status, 200);
+    const bot = await makeBot(srv, { name: 'Scripter', emoji: '📜' });
+    const job = (await srv.api(`/bots/${bot.id}/jobs`, { method: 'POST', body: { kind: 'script', name: 'Fails', cron: '0 3 * * *', script: 'exit 3', aiWhen: 'never', assessment: 'No AI' } })).data;
+    if (!job.approved) await srv.api(`/bots/${bot.id}/jobs/${job.id}/approve`, { method: 'POST', body: { approve: true } });
+    assert.deepEqual((await srv.api(`/bots/${bot.id}/jobs/${job.id}/run`, { method: 'POST' })).data, { started: 'script' });
+    const last = await waitFor(async () => { const l = (await srv.api(`/bots/${bot.id}`)).data.jobs[0].last; return l?.status === 'error' ? l : null; }, { what: 'the job to fail' });
+    assert.match(last.text, /^Ostatni przebieg o \d\d:\d\d: nie udało się/);
+    assert.doesNotMatch(last.text, /Last run/);
+  } finally {
+    await srv.stop();
+  }
+});
+
+test('a reply that a restart cut off says so in the account\'s language', async (t) => {
+  let own = await startServer();
+  t.after(async () => { own.unhold(); await own.stop(); });
+  assert.equal((await own.api('/settings', { method: 'PUT', body: { language: 'pl' } })).status, 200);
+  const chat = (await own.api('/chief/chats', { method: 'POST' })).data;
+  own.hold();
+  await own.api(`/chief/chats/${chat.id}/messages`, { method: 'POST', body: { text: 'Count the stars' } });
+  await own.nextRun((x) => !!x.botdot && x.stdin.includes('Count the stars'), 'the Chief turn');
+  own = await restartServer(own, (data) => fs.rmSync(path.join(data, '..', 'fake', 'hold'), { force: true }));
+  const done = (await own.api(`/chief/chats/${chat.id}`)).data;
+  assert.equal(done.messages.at(-1).error, 'Tę odpowiedź przerwano, bo botdot uruchomił się ponownie.');
+});

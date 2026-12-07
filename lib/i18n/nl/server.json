@@ -801,5 +801,6 @@
   "This reply was stopped because Claude was signed out.": "Dit antwoord is gestopt omdat Claude was uitgelogd.",
   "botdot was off.": "botdot stond uit.",
   "its last run was still going.": "de laatste uitvoering liep nog.",
-  "Claude was signed out.": "Claude was uitgelogd."
+  "Claude was signed out.": "Claude was uitgelogd.",
+  "This reply was cut off because botdot was restarted.": "Dit antwoord is afgebroken omdat botdot opnieuw is gestart."
 }

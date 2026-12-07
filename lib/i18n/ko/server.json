@@ -792,5 +792,6 @@
   "This reply was stopped because Claude was signed out.": "Claude에서 로그아웃되어 이 답변이 중지됐어요.",
   "botdot was off.": "botdot이 꺼져 있었어요.",
   "its last run was still going.": "직전 실행이 아직 진행 중이었어요.",
-  "Claude was signed out.": "Claude가 로그아웃된 상태였어요."
+  "Claude was signed out.": "Claude가 로그아웃된 상태였어요.",
+  "This reply was cut off because botdot was restarted.": "botdot이 다시 시작되어 이 답변이 끊겼어요."
 }

@@ -215,3 +215,12 @@ test('what the owner removed or ticked stays so after a redraft, and a later red
   assert.deepEqual(s.approvePlan().todos.map((t) => t.text), ['B', 'E', 'C'], 'C, dropped before, is made when the plan names it again');
   done();
 });
+
+test('a plan approved and started before it became to-dos keeps who it started when it is made to-dos', () => {
+  const { s, done } = storeAt({ plan: { items: [{ text: 'Old way', team: 't1' }], approved: true, week: '2026-12-07', started: ['t1'] } });
+  s.planTodos();
+  assert.equal(s.read().todos.length, 1);
+  assert.deepEqual(s.read().plan.started, ['t1'], 'its lead is not started again on what it already ran');
+  assert.deepEqual(s.planToStart(undefined, MONDAY), []);
+  done();
+});

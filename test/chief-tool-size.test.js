@@ -46,5 +46,6 @@ test("the Chief's tools are about 25k characters shorter", () => {
   // 121.0k: doing, note and result on add_project_todo and set_project_todo, where an item stands and what came out of it (ADR 286).
   // 122.1k: on, ahead and yearly on remember and update_note, a note about a day that the Chief brings up ahead of it (ADR 289).
   // 122.4k: from and to on list_runs, the runs between two days, for the long hand-off look (#1927).
-  assert.ok(size < 122_400, `${size} characters`);
+  // 122.5k: writing_first's answer names the times in use and where they come from (ADR 297).
+  assert.ok(size < 122_500, `${size} characters`);
 });

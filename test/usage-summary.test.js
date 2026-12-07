@@ -29,6 +29,7 @@ test('the front door gets a finished day as counts, with no name in it', async (
   for (const k of ['counted', 'reasked', 'corrected', 'messages', 'web', 'android']) assert.ok(Number.isInteger(r.data[k]), k);
   assert.equal(typeof r.data.active, 'boolean');
   assert.ok(!JSON.stringify(r.data).includes('Secretname'), 'no name of a bot');
+  assert.ok(!Object.keys(r.data).some((k) => /hour/i.test(k)), 'the owner\'s hours (hours.json, ADR 297) are not sent to the front door');
   await srv.api(`/bots/${bot.id}`, { method: 'DELETE' });
 });
 

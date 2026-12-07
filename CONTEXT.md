@@ -190,6 +190,10 @@ _Avoid_: todo list, task list, checklist, progress
 A Chief of Staff turn the botdot server starts by itself, a few times a day outside quiet hours, in which the Chief only reads (what it knows about the user, and the web) and decides whether there is one thing worth telling them. It ends with one unasked message or with nothing, and nothing leaves no trace.
 _Avoid_: heartbeat, check-in, proactive turn
 
+**Owner's hours**:
+For each hour of the user's own day (the time zone of their quiet hours), how many messages they sent and how many unasked messages of the Chief of Staff they answered or rated (each once), over the 28 days before today, older days dropped. Counts only, never what they wrote, in a file of its own that the front door is not sent (ADR 297). With 14 days or more of it in that window and no times the user named, the looks between the brief and the close are placed in the hours they are there, instead of spread evenly over the day.
+_Avoid_: activity (that is the front door's count per day), usage pattern, schedule
+
 **Long hand-off look**:
 Every fourth look of the kind that offers one bot or scheduled job for what the user keeps doing, which reads the last 90 days instead of 7, for what comes back every month or every quarter (an invoice, a report, a tax form, a renewal), and says the rhythm and the days that show it. The three before it read the last 7 days. It only reads, like every look. See `docs/decisions/2026-12-07-the-long-hand-off-look-reads-90-days.md`.
 _Avoid_: monthly look, quarterly review (a project's review is another thing)

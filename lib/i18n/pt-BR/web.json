@@ -2028,5 +2028,14 @@
   "Updates weekly": "Atualiza toda semana",
   "Updates monthly": "Atualiza todo mês",
   "Updates only when you refresh it": "Atualiza só quando você pede",
-  "Keep “{words}” as text": "Manter “{words}” como texto"
+  "Keep “{words}” as text": "Manter “{words}” como texto",
+  "From your mail": "Do seu e-mail",
+  "Tap a line to strike it out.": "Toque em uma linha para riscá-la.",
+  "Remember these": "Lembrar disso",
+  "These were notes already": "Já eram notas",
+  "Remembered {n} notes": {
+    "one": "{n} nota lembrada",
+    "many": "{n} de notas lembradas",
+    "other": "{n} notas lembradas"
+  }
 }

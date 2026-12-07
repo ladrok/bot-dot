@@ -867,8 +867,50 @@ class ProjectDeskTest {
         runCurrent()
         assertTrue(desk.state.value.filesTile)
         desk.follow(true)
-        until("the files") { desk.state.value.files.map { it.name } == listOf("plan.md") }
+        until("the files") { desk.state.value.files?.files?.map { it.name } == listOf("plan.md") }
         assertEquals("project=p1", fake.asked().first { it.path == "/company/files" }.query)
+        assertNull(desk.state.value.filesLine, "files to show: no line in their place")
+        desk.follow(false)
+    }
+
+    @Test fun theFilesTileKeepsWhatBotdotSaidOfTheFilesAndWhyItCouldNotBeRead() = runTest {
+        var answer: Pair<Int, String> = 200 to """{"state":"off","files":[]}"""
+        val fake = FakeBotdot { a -> if (a.path == "/company/files") answer else 200 to "{}" }
+        val (_, desk) = desk(fake)
+        runCurrent()
+        assertEquals("Loading…", desk.state.value.filesLine, "before the first answer")
+        desk.follow(true)
+        until("the off answer") { desk.state.value.files?.state == "off" }
+        assertEquals("Files are unavailable while the computer is off.", desk.state.value.filesLine)
+        assertNull(desk.state.value.filesProblem)
+        answer = 200 to """{"state":"on","files":[]}"""
+        advanceTimeBy(ProjectFiles.AGAIN_MS); runCurrent()
+        until("the empty answer") { desk.state.value.files?.state == "on" }
+        assertEquals("No files yet.", desk.state.value.filesLine)
+        answer = 200 to """{"state":"on","files":[{"name":"plan.md","path":"plan.md","at":1}]}"""
+        advanceTimeBy(ProjectFiles.AGAIN_MS); runCurrent()
+        until("the file") { desk.state.value.files?.files?.size == 1 }
+        answer = 503 to """{"error":"botdot is restarting"}"""
+        advanceTimeBy(ProjectFiles.AGAIN_MS); runCurrent()
+        until("the failed read") { desk.state.value.filesError != null }
+        assertEquals(listOf("plan.md"), desk.state.value.files?.files?.map { it.name }, "the saved files stay")
+        assertNull(desk.state.value.filesLine, "saved files are shown")
+        assertEquals("Couldn't load files: botdot is restarting · Showing saved information", desk.state.value.filesProblem)
+        answer = 200 to """{"state":"on","files":[{"name":"plan.md","path":"plan.md","at":1}]}"""
+        advanceTimeBy(ProjectFiles.AGAIN_MS); runCurrent()
+        until("the error gone") { desk.state.value.filesError == null }
+        desk.follow(false)
+    }
+
+    @Test fun aFailedFirstReadOfTheFilesSaysSoInsteadOfShowingABlankTile() = runTest {
+        val fake = FakeBotdot { a -> if (a.path == "/company/files") 503 to """{"error":"no answer"}""" else 200 to "{}" }
+        val (_, desk) = desk(fake)
+        runCurrent()
+        desk.follow(true)
+        until("the error") { desk.state.value.filesError != null }
+        assertNull(desk.state.value.files)
+        assertEquals("Information unavailable", desk.state.value.filesLine)
+        assertEquals("Couldn't load files: no answer", desk.state.value.filesProblem)
         desk.follow(false)
     }
 

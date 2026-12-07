@@ -1918,5 +1918,12 @@
   "Updates weekly": "매주 업데이트",
   "Updates monthly": "매월 업데이트",
   "Updates only when you refresh it": "직접 새로고침할 때만 업데이트",
-  "Keep “{words}” as text": "텍스트로 유지: “{words}”"
+  "Keep “{words}” as text": "텍스트로 유지: “{words}”",
+  "From your mail": "메일에서",
+  "Tap a line to strike it out.": "줄을 누르면 취소선이 그어져요.",
+  "Remember these": "기억하기",
+  "These were notes already": "이미 메모에 있었어요",
+  "Remembered {n} notes": {
+    "other": "메모 {n}개를 기억했어요"
+  }
 }

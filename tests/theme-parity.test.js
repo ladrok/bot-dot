@@ -17,7 +17,8 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
 // Tokens only some apps have. fig-ink: the web page's figures mix their deep shade towards it; the apps compute
 // that shade in their figure code (FigureDef.deep).
-const ONLY = { web: ['figInk'], android: [] };
+// calDot, filesDot, checkin: the Calendar and Files tiles' accents on the web page (#1889); Android draws them from the project's colours.
+const ONLY = { web: ['figInk', 'calDot', 'filesDot', 'checkin'], android: [] };
 
 // `line-2` → `line2`, `warn-line` → `warnLine`: the apps' names for the web page's.
 const camel = (name) => name.replace(/-([a-z0-9])/g, (_, c) => c.toUpperCase());

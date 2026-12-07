@@ -1973,5 +1973,13 @@
   "Updates weekly": "Wird wöchentlich aktualisiert",
   "Updates monthly": "Wird monatlich aktualisiert",
   "Updates only when you refresh it": "Wird nur auf deinen Wunsch aktualisiert",
-  "Keep “{words}” as text": "„{words}“ als Text beibehalten"
+  "Keep “{words}” as text": "„{words}“ als Text beibehalten",
+  "From your mail": "Aus deiner Mail",
+  "Tap a line to strike it out.": "Tippe auf eine Zeile, um sie zu streichen.",
+  "Remember these": "Merken",
+  "These were notes already": "Das waren schon Notizen",
+  "Remembered {n} notes": {
+    "one": "{n} Notiz gemerkt",
+    "other": "{n} Notizen gemerkt"
+  }
 }

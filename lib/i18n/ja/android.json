@@ -674,5 +674,12 @@
   "Updates weekly": "毎週更新",
   "Updates monthly": "毎月更新",
   "Updates only when you refresh it": "更新は手動のときだけ",
-  "Keep “{words}” as text": "「{words}」を文字のままにする"
+  "Keep “{words}” as text": "「{words}」を文字のままにする",
+  "From your mail": "メールから",
+  "Tap a line to strike it out.": "行をタップすると取り消し線が付きます。",
+  "Remember these": "覚えておく",
+  "These were notes already": "すでにメモにありました",
+  "Remembered {n} notes": {
+    "other": "{n}件をメモに残しました"
+  }
 }

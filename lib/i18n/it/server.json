@@ -648,5 +648,11 @@
   "Claude was busy": "Claude era occupato",
   "a run": "un'esecuzione",
   "Refreshing a card": "Aggiorno una scheda",
-  "Refresh a card of your project": "Aggiorna una scheda del tuo progetto"
+  "Refresh a card of your project": "Aggiorna una scheda del tuo progetto",
+  "Your memory is full, so not every fact could be saved. Ask the Chief to remove old notes, then tap Remember these again.": "La tua memoria è piena, quindi non tutti i fatti sono stati salvati. Chiedi al Capo di rimuovere le note vecchie, poi tocca di nuovo «Ricorda questi».",
+  "That card was put away": "Quella scheda è stata messa da parte.",
+  "That message has no facts to remember": "Quel messaggio non ha fatti da ricordare.",
+  "Choose at least one line to keep": "Scegli almeno una riga da tenere.",
+  "That card has no such line": "Quella scheda non ha una riga così.",
+  "Say whether to remember the facts or put the card away": "Dì se ricordare i fatti o mettere da parte la scheda."
 }

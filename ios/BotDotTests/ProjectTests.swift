@@ -199,6 +199,24 @@ final class ProjectTests: XCTestCase {
         XCTAssertFalse(s.teamEntry)
     }
 
+    /// The Files tile is no blank tile (#1889): before botdot answers it has the shared "Loading…" line, and the tile draws a line,
+    /// a failed read's problem with the saved files, or the files.
+    func testTheFilesTileSaysWhyItHasNoList() async throws {
+        let (model, s) = try await loaded(["company", "project-files"], company: #"{"id":"p1","name":"Kitchen","phase":"running","folder":{"name":"kitchen","path":"/h/kitchen"}}"#)
+        defer { model.stop() }
+        XCTAssertTrue(s.filesTile)
+        XCTAssertNil(s.files, "no answer yet")
+        XCTAssertEqual(s.filesLine, "Loading…")
+        XCTAssertNil(s.filesProblem)
+        let off = RecentFiles(state: "off", files: [])
+        XCTAssertEqual(ProjectFiles.shared.line(files: off, error: nil), "Files are unavailable while the computer is off.")
+        XCTAssertEqual(ProjectFiles.shared.problem(files: off, error: "no answer"), "Couldn't load files: no answer · Showing saved information")
+        let file = RecentFile(name: "plan.md", path: "plan.md", size: 1, at: 1)
+        let tile = FilesTile(files: [file], line: nil, problem: "Couldn't load files: no answer · Showing saved information") { _ in }
+        XCTAssertNotNil(ImageRenderer(content: tile.frame(width: 320)).cgImage)
+        XCTAssertNotNil(ImageRenderer(content: FilesTile(files: [], line: "Loading…", problem: nil) { _ in }.frame(width: 320)).cgImage)
+    }
+
     /// An arranged board (#784): the shared canvas reads its tiles from the top, left to right where two start level.
     func testAnArrangedBoardReadsInItsCanvasOrder() {
         let tiles = ["days", "card:k1", "files"]

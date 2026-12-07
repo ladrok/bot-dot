@@ -215,7 +215,9 @@ class ProjectState(
     /** The Files tile: a running project's folder, on a botdot with `project-files`, and its newest files. */
     val filesTile: Boolean,
     val folder: ProjectFolder?,
-    val files: List<RecentFile>,
+    /** What botdot last said of the files (null before its first answer, `off` while the computer is), and why the last read failed. */
+    val files: RecentFiles?,
+    val filesError: String?,
     /** The default chat's field at the bottom; null while it isn't known. */
     val chat: ProjectChat?,
     /** Project Manager choices in the settings: the Chief (null) or one of the project's bots. */
@@ -251,6 +253,10 @@ class ProjectState(
     val arrangeable: Boolean = false,
 ) {
     val running: Boolean get() = project?.running == true
+    /** The Files tile's one line under its title in place of a list: coming, unavailable, the computer off, none; null with files ([ProjectFiles.line]). */
+    val filesLine: String? get() = ProjectFiles.line(files, filesError)
+    /** Why the Files tile's last read failed ([ProjectFiles.problem]); null when it did not. */
+    val filesProblem: String? get() = ProjectFiles.problem(files, filesError)
     /** On a phone (ADR 147): the arranged board's tiles in the order its column reads them. */
     val order: List<String>? get() = canvas?.let(BoardCanvas::order)
     /** How tall the arranged board's canvas is, in its units. */
@@ -274,7 +280,7 @@ class ProjectDesk(
     /** What the page holds beside the Store: the card's ask that is open, cards on their way off, the Files tile's files. */
     private data class Local(
         val open: String? = null, val refused: String? = null, val closing: Set<String> = emptySet(), val removing: Set<String> = emptySet(),
-        val fresh: Set<String> = emptySet(), val files: List<RecentFile> = emptyList(), val tidying: Boolean = false, val ownSaving: Boolean = false,
+        val fresh: Set<String> = emptySet(), val files: ProjectFiles.Read = ProjectFiles.Read(), val tidying: Boolean = false, val ownSaving: Boolean = false,
         /** The projects whose Chief chat is being made: a second tap meanwhile asks nothing. */
         val openingChief: Set<String> = emptySet(),
         val notice: String? = null, val noticeCount: Int = 0, val arrangeRefused: Int = 0,
@@ -437,7 +443,8 @@ class ProjectDesk(
             ownSaving = x.ownSaving,
             filesTile = filesTile,
             folder = c?.folder,
-            files = x.files,
+            files = x.files.files,
+            filesError = x.files.error,
             chat = chat,
             leadChoices = if (c == null) emptyList() else ManyProjects.leadChoices(c, bots),
             bots = bots,
@@ -1072,15 +1079,11 @@ class ProjectDesk(
         }
         filesJob = scope.launch {
             state.map { s -> s.project?.id?.takeIf { s.filesTile } }.distinctUntilChanged().collectLatest { id ->
-                local.update { it.copy(files = emptyList()) }
+                local.update { it.copy(files = ProjectFiles.Read()) }
                 while (id != null) {
-                    try {
-                        val r = api.projectFiles(id)
-                        if (company()?.id == id) local.update { it.copy(files = r.files) }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                    }
+                    // A failed read keeps the files read before and says why ([ProjectState.filesProblem]).
+                    val r = local.value.files.again { api.projectFiles(id) }
+                    if (company()?.id == id) local.update { it.copy(files = r) }
                     delay(ProjectFiles.AGAIN_MS)
                 }
             }

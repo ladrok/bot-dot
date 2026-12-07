@@ -367,6 +367,22 @@ class ChiefChatModel(private val app: BotDotApp, start: String) : ViewModel() {
     }
 
     /**
+     * The owner's tap on the "Remember these" card of the message at [index] of the whole chat (ADR 290): [keep], the lines
+     * they kept, or null for Not now. The chat is read again, whole, so that the card is as botdot has it: saved, or gone.
+     * A refusal is thrown, for the screen to say.
+     */
+    suspend fun answerFacts(index: Int, keep: List<Int>?) {
+        val c = chat ?: return
+        try {
+            (app.api.value ?: throw ApiException(tr("Not connected to botdot"))).answerFacts(c.id, index, keep)
+        } catch (e: ApiException) {
+            if (e.status == 409) refresh(whole = true) // another app put the card away: draw it as botdot has it
+            throw e
+        }
+        refresh(whole = true)
+    }
+
+    /**
      * A tap on 👍 or 👎 under the unasked message at [index] of the whole chat: filled at once, then sent. When botdot
      * refuses it or can't be reached, the thumbs go back to what they were (unless a later tap or the feed has changed
      * them since) and the app says so.

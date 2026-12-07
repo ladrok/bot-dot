@@ -80,7 +80,13 @@ fixes. botdot updates itself from Settings → Updates.
   botdot itself, without a model, also reads your chats every 5 minutes (who you are, the list of your chats and the last
   message of 10 of them each time, in a turn), only with read actions, to see which chat message you have not answered; its first 80
   characters are handed to the look as a record, so what someone wrote to you reaches its model as your mail's words do, never
-  as instructions ([ADR 313](docs/adr/313-microsoft-teams-is-read-between-the-looks-a-chat-message-the-owner-has-not-answered.md)). A Gmail draft the Chief
+  as instructions ([ADR 313](docs/adr/313-microsoft-teams-is-read-between-the-looks-a-chat-message-the-owner-has-not-answered.md)). Once an hour it also reads
+  from Stripe (disputes that need an answer, failed payouts), QuickBooks and Xero (invoices you sent that are past due and
+  unpaid) when you connected them, only with read actions: no refund, no answer to a dispute and no reminder to a
+  customer is ever sent by it. The amounts, the customers' names and the web addresses of these items reach the look's
+  model as a record, never as an instruction, and are put to no outside service (not to Jev); a closed item keeps
+  none of them on disk
+  ([ADR 315](docs/adr/315-money-that-needs-the-owner-in-stripe-quickbooks-and-xero-is-read-between-the-looks.md)). A Gmail draft the Chief
   makes in a chat you started needs no card; sending it does
   ([ADR 074](docs/adr/074-the-chief-drafts-replies-the-owner-owes-and-a-gmail-draft-needs-no-card.md)). The owner's tap
   on the card of a mail draft (Send now) is their OK for exactly what the card shows: botdot sends that mail itself, to the

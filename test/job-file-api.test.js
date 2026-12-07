@@ -15,6 +15,27 @@ test('the server announces file jobs in features', async () => {
   assert.ok((await srv.api('/version')).data.features.includes('file-jobs'));
 });
 
+test('a job on a folder of the account\'s computer: announced, handed out with its place and its words, a script and a wrong place refused (ADR 310)', async () => {
+  assert.ok((await srv.api('/version')).data.features.includes('file-jobs-computer'));
+  const r = await srv.api(`/bots/${bot.id}/jobs`, { method: 'POST', body: { name: 'Downloads', folder: 'Downloads', root: 'computer', names: '*.pdf', prompt: 'File it.' } });
+  assert.equal(r.status, 201, JSON.stringify(r.data));
+  assert.equal(r.data.root, 'computer');
+  assert.equal(r.data.when, 'When a file named *.pdf arrives in Downloads/ on the computer');
+  assert.equal(r.data.cron, '0 0 31 2 *');
+  const listed = (await srv.api(`/bots/${bot.id}/jobs`)).data.find((j) => j.id === r.data.id);
+  assert.equal(listed.root, 'computer');
+  const script = await srv.api(`/bots/${bot.id}/jobs`, { method: 'POST', body: { name: 'S', kind: 'script', script: 'echo hi', folder: 'Downloads', root: 'computer' } });
+  assert.equal(script.status, 400);
+  assert.match(script.data.error, /script job cannot start when a file arrives on the computer/);
+  const wrong = await srv.api(`/bots/${bot.id}/jobs`, { method: 'POST', body: { name: 'W', folder: 'Downloads', root: 'moon', prompt: 'x' } });
+  assert.equal(wrong.status, 400);
+  // The owner's own edit is made at once (a bot's or the Chief's waits beside the job: test/job-file-computer.test.js).
+  const moved = await srv.api(`/bots/${bot.id}/jobs/${r.data.id}`, { method: 'PUT', body: { root: 'server', summary: 'Look at the bot\'s files here' } });
+  assert.equal(moved.status, 200, JSON.stringify(moved.data));
+  assert.equal(moved.data.root, undefined);
+  assert.equal(moved.data.when, 'When a file named *.pdf arrives in Downloads/');
+});
+
 test('the owner adds a job on a folder: no schedule, the folder in words, no next run', async () => {
   const r = await srv.api(`/bots/${bot.id}/jobs`, { method: 'POST', body: { name: 'Invoices', folder: 'invoices/', names: '*.pdf', prompt: 'File it.' } });
   assert.equal(r.status, 201, JSON.stringify(r.data));

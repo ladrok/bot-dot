@@ -139,7 +139,7 @@ test('the record holds counts per hour and no text: an unasked message answered 
   w.looks.ownerSent();
   const raw = fs.readFileSync(path.join(w.dir, 'hours.json'), 'utf8');
   const kept = JSON.parse(raw);
-  assert.equal(kept.since, '2026-10-05');
+  assert.deepEqual(Object.keys(kept), ['days'], 'the days and nothing else');
   assert.deepEqual(Object.keys(kept.days), ['2026-10-05']);
   const day = kept.days['2026-10-05'];
   assert.deepEqual(Object.keys(day).sort(), ['answered', 'sent']);
@@ -189,9 +189,22 @@ test('only 28 days are kept', () => {
   w.history('2026-10-01', 40, ['09:10']);
   const kept = JSON.parse(fs.readFileSync(path.join(w.dir, 'hours.json'), 'utf8'));
   assert.equal(Object.keys(kept.days).length, 29, 'the last 28 days and the one that holds the first of them');
-  assert.equal(kept.since, '2026-10-01', 'the record\'s age is kept');
   assert.ok(Object.keys(kept.days).every((d) => d >= '2026-10-12'));
   assert.deepEqual(w.timesOn('2026-11-11T00:05:00Z'), ['07:50', '09:00', '21:10'], 'an owner who is there in one hour gets a look in it, and the brief and the close');
+});
+
+test('after a long gap with no counts, the looks are placed by nothing: the old hours are not used or kept (ADR 297)', () => {
+  const w = make();
+  w.history('2026-10-05', 14);
+  assert.equal(w.timesOn('2026-10-19T00:05:00Z').length, 4);
+  assert.equal(w.looks.status().timesFrom, 'learned');
+  assert.deepEqual(w.timesOn('2026-11-28T00:05:00Z'), SPREAD, '40 days after the last count of 18 October');
+  assert.equal(w.looks.status().timesFrom, 'spread');
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(w.dir, 'hours.json'), 'utf8')).days, {}, 'and what was older than 28 days is gone from the file');
+  // Three days of counts after the gap are not a record of 14 days.
+  w.writes('2026-11-28', '09:10');
+  w.history('2026-11-29', 3, ['09:10', '18:20', '18:30', '18:40', '18:50', '19:00', '09:20', '09:30']);
+  assert.deepEqual(w.timesOn('2026-12-02T00:05:00Z'), SPREAD, 'the record has run for 4 days');
 });
 
 test('writing_first without arguments shows the times in use: the owner\'s, the learned ones, or the spread (ADR 297)', () => {

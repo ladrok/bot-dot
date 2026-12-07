@@ -39,17 +39,26 @@ test('web: off, the list shows every bot and group; the switch says All and coun
 
 test('web: on, only what asks, has a card waiting or unread replies, and the open chat, under their categories', () => {
   const { ctx } = page({ asks: ['asking'], waiting: ['carded'], teams: ['team'], unread: { unread: 2 }, view: 'bot', botId: 'open', kept: '1' });
-  assert.deepEqual(ids(ctx.shownPages(pagesOf())), ['Infra: asking, carded, open, unread, team']);
+  assert.deepEqual(ids(ctx.shownPages(pagesOf())), ['Pinned: pin', 'Infra: asking, carded, open, unread, team'], 'the pinned ones always show');
   assert.deepEqual(ids(ctx.shownPages(pagesOf(), 'idl')).length, 2, 'a search looks through every bot');
 });
 
 test('web: on with nothing waiting, the list says so and offers all of them', () => {
   const { ctx } = page({ kept: '1' });
   const shown = ctx.shownPages(pagesOf());
-  assert.deepEqual(shown, []);
-  const html = ctx.waitingSwitchHTML(pagesOf(), !shown.length);
+  assert.deepEqual(ids(shown), ['Pinned: pin'], 'only the pinned one, which always shows');
+  const html = ctx.waitingSwitchHTML(pagesOf(), shown.every((p) => p.kind === 'pinned'));
   assert.match(html, /aria-pressed="true" class="on">Waiting on me<\/button>/, 'no count when none waits');
   assert.match(html, /No bot waits on you\. <button type="button" data-list-waiting="0">Show all<\/button>/);
+});
+
+test('web: on, a pinned bot that waits is counted and the list does not say nothing waits', () => {
+  const { ctx } = page({ asks: ['pin'], kept: '1' });
+  const shown = ctx.shownPages(pagesOf());
+  assert.deepEqual(ids(shown), ['Pinned: pin']);
+  const html = ctx.waitingSwitchHTML(pagesOf(), shown.every((p) => p.kind === 'pinned'));
+  assert.match(html, /Waiting on me<span class="n">1<\/span>/);
+  assert.doesNotMatch(html, /list-empty/);
 });
 
 test('web: the switch is kept in this browser and draws the list again', () => {
@@ -66,5 +75,5 @@ test('web: a filtered list has no drag, and a phone\'s home filters its sections
   const src = read('list.js');
   assert.match(src, /if \(filtering\) \$\$\('#contacts \[draggable="true"\]'\)\.forEach\(\(el\) => \(el\.draggable = false\)\);[^\n]*\n  else wireDrags\(\);/);
   assert.match(src, /pages = shownPages\(all\);/);
-  assert.match(src, /waitingSwitchHTML\(all, !pages\.length\)/);
+  assert.match(src, /waitingSwitchHTML\(all, pages\.every\(\(p\) => p\.kind === 'pinned'\)\)/);
 });

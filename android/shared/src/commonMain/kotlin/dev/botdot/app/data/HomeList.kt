@@ -186,6 +186,23 @@ fun stripKpi(t: Tile): Block? {
 fun stripNote(t: Tile): Block? =
     if (stripKpi(t) != null) null else t.look?.face.orEmpty().firstOrNull { it.type == "text" && it.markdown && !it.text.isNullOrEmpty() }
 
+/** The blocks that only show, which a tile's view on Home may hold (lib/tile-blocks.js, HOME_TYPES). */
+private val HOME_SHOWS = setOf("text", "value", "kpi", "dot", "list", "progress", "gauge", "chart", "status", "callout", "row", "column")
+private fun onlyShows(list: List<Block>): Boolean = list.all { it.type in HOME_SHOWS && onlyShows(it.blocks) }
+
+/**
+ * The blocks a tile shows on Home (home-view), the web page's rule (home.js, homeBodyHTML): its own view there (`look.home`,
+ * set by chat), else a bigger tile's whole face as the Board's page draws it. Null for a small tile, a group, a page, a
+ * face of one number and a face with a control, a table, a picture or a chat link: Home then shows its first number
+ * ([stripKpi]), as before.
+ */
+fun homeBlocks(t: Tile): List<Block>? {
+    t.look?.home?.takeIf { it.isNotEmpty() }?.let { return it }
+    val face = t.look?.face.orEmpty()
+    val whole = t.size != "small" && t.kind != "group" && t.kind != "page" && face.isNotEmpty() && !BoardKit.isKpiTile(t) && onlyShows(face)
+    return if (whole) face else null
+}
+
 /** How many lines a note's text is folded to on the strip when its block says none: the Board's fold. */
 const val NOTE_LINES = 3
 

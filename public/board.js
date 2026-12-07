@@ -757,7 +757,7 @@ async function sendAsk() {
   if (!text) return;
   asking.sending = true;
   try {
-    await api(`/dashboard/tiles/${t.id}/change`, { method: 'POST', body: { text } });
+    await api(`/dashboard/tiles/${t.id}/change`, { method: 'POST', body: { text, ...(asking.home ? { where: 'home' } : {}) } });
   } catch (e) {
     if (asking?.pop === pop) asking.sending = false;
     return toast(e.message, true);

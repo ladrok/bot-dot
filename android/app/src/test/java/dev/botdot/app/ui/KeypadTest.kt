@@ -338,11 +338,21 @@ class KeypadTest {
         assertFalse(Keypad.waits())
     }
 
-    @Test fun onlyKeepsTheKeysAskedForInTheirOrderAndDropsAPageLeftEmpty() {
-        val pages = Keypad.pages(listOf(bot("a", "Work"), bot("b", "Work"), bot("c", "Home"), bot("d", pinned = 1)), listOf(group("ops", "Work")))
-        val kept = setOf("b", "d", "group:ops")
-        assertEquals(listOf("Pinned: d", "Work: b group:ops"), read(Keypad.only(pages) { it.id in kept }))
-        assertEquals(listOf("Pinned: d", "Home: c", "Work: a b group:ops"), read(pages))
-        assertEquals(emptyList<Keypad.Page>(), Keypad.only(pages) { false })
+    @Test fun onlyKeepsTheKeysAskedForInTheirOrderAndDropsAPageLeftEmptyButPinnedStaysWhole() {
+        val pages = Keypad.pages(listOf(bot("a", "Work"), bot("b", "Work"), bot("c", "Home"), bot("d", pinned = 1), bot("e", pinned = 2)), listOf(group("ops", "Work")))
+        val kept = setOf("b", "group:ops")
+        assertEquals(listOf("Pinned: d e", "Work: b group:ops"), read(Keypad.only(pages) { it.id in kept }))
+        assertEquals(listOf("Pinned: d e", "Home: c", "Work: a b group:ops"), read(pages))
+        assertEquals(listOf("Pinned: d e"), read(Keypad.only(pages) { false }))
+        assertEquals(emptyList<Keypad.Page>(), Keypad.only(Keypad.pages(listOf(bot("a", "Work")), emptyList())) { false })
+    }
+
+    @Test fun nothingWaitsWhenNoneWaitsAndOnlyPinnedIsShown() {
+        val pages = Keypad.pages(listOf(bot("a", "Work"), bot("d", pinned = 1)), emptyList())
+        val pinnedOnly = Keypad.only(pages) { false }
+        assertTrue(Keypad.nothingWaits(pinnedOnly, waiting = 0))
+        assertTrue(Keypad.nothingWaits(emptyList(), waiting = 0))
+        assertFalse("a pinned bot that waits", Keypad.nothingWaits(pinnedOnly, waiting = 1))
+        assertFalse("the open chat shown in its category", Keypad.nothingWaits(pages, waiting = 0))
     }
 }

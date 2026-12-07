@@ -3,6 +3,7 @@
 - **Status:** Proposed (the owner accepts it on merge)
 - **Owning task:** [#2042](https://github.com/ladrok/bot-dot/issues/2042)
 - **Builds on:** [ADR 283](283-a-wide-window-is-a-list-and-one-main-panel.md) (Home's tiles), [ADR 124](124-a-projects-board-is-a-free-canvas-the-owner-arranges.md) and [ADR 130](130-a-projects-tiles-move-without-an-arrange-mode.md) (the owner arranges and resizes a project's board by hand)
+- **Amended by:** [ADR 325](325-a-tile-shows-on-home-what-the-owner-chose-there.md): what a tile shows may differ on Home (its `home` view), its size may not
 - **Excepts:** rule 5 of AGENTS.md (no control for what the Chief of Staff can do by chat), for a tile's size only
 
 ## Context

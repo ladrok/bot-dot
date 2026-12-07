@@ -33,9 +33,12 @@ const answered = () => app.executed.filter((e) => /^(GOOGLECALENDAR_PATCH_EVENT|
 const freshDay = () => { const f = path.join(srv.data, 'looks.json'); const s = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {}; fs.writeFileSync(f, JSON.stringify({ ...s, posted: 0, bots: 0, overDay: undefined })); };
 
 const hours = (h) => new Date(Date.now() + h * 3600e3).toISOString();
+// The invitation's hour: about a day ahead, at 10:00 UTC, so it starts and ends on one day in any time zone the tests
+// run in. Now plus 30 hours crossed midnight when the tests ran between 17:00 and 18:00 UTC.
+const ahead = (h) => { const d = new Date(Date.now() + 30 * 3600e3); d.setUTCHours(10 + h, 0, 0, 0); return d.toISOString(); };
 const google = (over = {}) => ({
   id: 'evt1', summary: "Anna's workshop", status: 'confirmed', eventType: 'default',
-  start: { dateTime: hours(30) }, end: { dateTime: hours(31) },
+  start: { dateTime: ahead(0) }, end: { dateTime: ahead(1) },
   organizer: { email: 'anna@example.com', displayName: 'Anna Kowalska' },
   attendees: [{ email: 'anna@example.com', organizer: true, responseStatus: 'accepted' }, { email: 'me@example.com', self: true, responseStatus: 'needsAction' }],
   ...over,
@@ -43,7 +46,7 @@ const google = (over = {}) => ({
 const outlook = (over = {}) => ({
   id: 'AAMkAGI2', subject: 'Budget review', isOrganizer: false, isCancelled: false, isAllDay: false,
   responseStatus: { response: 'notResponded' }, organizer: { emailAddress: { name: 'Bea Nowak', address: 'bea@example.com' } },
-  start: { dateTime: hours(30).replace('Z', ''), timeZone: 'UTC' }, end: { dateTime: hours(31).replace('Z', ''), timeZone: 'UTC' },
+  start: { dateTime: ahead(0).replace('Z', ''), timeZone: 'UTC' }, end: { dateTime: ahead(1).replace('Z', ''), timeZone: 'UTC' },
   ...over,
 });
 const BLOCK = (event, answer = 'accept') => `[[invite]]\nEvent: ${event}\nAnswer: ${answer}\n[[/invite]]`;

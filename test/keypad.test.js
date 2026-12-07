@@ -454,10 +454,11 @@ test('waits: a key waits on the owner while it asks or a card waits for it, or i
   assert.equal(Keypad.waits(), false);
 });
 
-test('only: the pages keep the keys asked for, in their order, and a page left empty goes', () => {
-  const pages = Keypad.pages([bot('A', { group: 'Work' }), bot('B', { group: 'Work' }), bot('C', { group: 'Home' }), bot('D', { pinned: 1 })], [grp('Ops', { category: 'Work' })]);
-  const kept = new Set(['b', 'd', 'g-ops']);
-  assert.deepEqual(shape(Keypad.only(pages, (x) => kept.has(x.id))), ['pinned:Pinned: D', 'category:Work: B, #Ops']);
-  assert.deepEqual(shape(pages), ['pinned:Pinned: D', 'category:Home: C', 'category:Work: A, B, #Ops'], 'the pages themselves stay whole');
-  assert.deepEqual(Keypad.only(pages, () => false), []);
+test('only: the pages keep the keys asked for, in their order, and a page left empty goes; Pinned stays whole', () => {
+  const pages = Keypad.pages([bot('A', { group: 'Work' }), bot('B', { group: 'Work' }), bot('C', { group: 'Home' }), bot('D', { pinned: 1 }), bot('E', { pinned: 2 })], [grp('Ops', { category: 'Work' })]);
+  const kept = new Set(['b', 'g-ops']);
+  assert.deepEqual(shape(Keypad.only(pages, (x) => kept.has(x.id))), ['pinned:Pinned: D, E', 'category:Work: B, #Ops']);
+  assert.deepEqual(shape(pages), ['pinned:Pinned: D, E', 'category:Home: C', 'category:Work: A, B, #Ops'], 'the pages themselves stay whole');
+  assert.deepEqual(shape(Keypad.only(pages, () => false)), ['pinned:Pinned: D, E'], 'what is pinned is always shown');
+  assert.deepEqual(Keypad.only(Keypad.pages([bot('A', { group: 'Work' })], []), () => false), []);
 });

@@ -505,7 +505,7 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
                 topGroup(active, chiefName, chiefBusy, chief?.unread ?: 0, needs, onBoard = onHome, onChief = onChief, onNeeds = onNeedsYou, catchUp = catchUpRow)
                 item(key = "rooms") { RoomsRow(app) { onOpen("rooms") } }
                 if (pages.isNotEmpty()) item(key = "waiting") { WaitingSwitch(waitingOnly, waitingCount, Modifier.padding(horizontal = Space.s8, vertical = Space.s4), onChange = setWaiting) }
-                if (waitingOnly && pages.isNotEmpty() && shownPages.isEmpty()) item(key = "nothing-waits") { NothingWaits { setWaiting(false) } }
+                if (waitingOnly && pages.isNotEmpty() && Keypad.nothingWaits(shownPages, waitingCount)) item(key = "nothing-waits") { NothingWaits { setWaiting(false) } }
                 if (bots?.isEmpty() == true && groups.isEmpty()) item(key = "empty") {
                     Text(tr("No bots yet. Ask the Chief of Staff to make one."), color = p.muted, modifier = Modifier.padding(Space.s16))
                 }
@@ -521,7 +521,7 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
                 onMove = if (waitingOnly) null else ({ k, place -> save(k.id, ListLayout.change(place, group = k is Keypad.Key.OfGroup, pinned = k.pinned)) })) {
                 AboveKeys()
                 if (pages.isNotEmpty()) WaitingSwitch(waitingOnly, waitingCount, Modifier.padding(horizontal = Space.s12).padding(top = Space.s8), onChange = setWaiting)
-                if (waitingOnly && pages.isNotEmpty() && shownPages.isEmpty()) NothingWaits { setWaiting(false) }
+                if (waitingOnly && pages.isNotEmpty() && Keypad.nothingWaits(shownPages, waitingCount)) NothingWaits { setWaiting(false) }
                 if (bots != null && pages.isEmpty()) Text(tr("No bots yet. Ask the Chief of Staff to make one."), color = p.muted, modifier = Modifier.padding(Space.s16))
             }
         }

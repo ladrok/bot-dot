@@ -1,4 +1,4 @@
-# ADR-325: A form in the reply of a run the Chief started is for the owner
+# ADR-327: A form in the reply of a run the Chief started is for the owner
 
 - **Status:** Proposed (2026-12-07, #2082)
 - **Amends:** [ADR 218](218-in-a-chat-the-owner-reads-a-bot-asks-the-owner-itself.md) (outside the chat nothing changes: the Chief puts a Chief-started bot's question to the owner), for a form only; [ADR 265](265-an-answer-view-sends-the-owners-input-back-as-one-plain-message.md) (a view between bots cannot be sent) by making this reply not one between bots

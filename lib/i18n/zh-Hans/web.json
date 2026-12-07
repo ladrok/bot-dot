@@ -1069,6 +1069,7 @@
   "What the AI does with the output": "AI 如何处理输出",
   "Decline and remove": "拒绝并移除",
   "This no longer waits for your OK.": "这项已不再等你确认。",
+  "This no longer waits for you.": "这项已不再等你。",
   "It changed meanwhile: look at it again.": "期间有了变动，请再看一遍。",
   "Declined": "已拒绝",
   "Approved. {name}: {when}.": "已批准。{name}：{when}。",

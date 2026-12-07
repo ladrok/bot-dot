@@ -1137,6 +1137,7 @@
   "What the AI does with the output": "Что ИИ делает с выводом",
   "Decline and remove": "Отклонить и удалить",
   "This no longer waits for your OK.": "Это больше не ждёт вашего согласия.",
+  "This no longer waits for you.": "Это больше не ждёт вас.",
   "It changed meanwhile: look at it again.": "Пока вы смотрели, это изменилось: взгляните ещё раз.",
   "Declined": "Отклонено",
   "Approved. {name}: {when}.": "Одобрено. {name}: {when}.",

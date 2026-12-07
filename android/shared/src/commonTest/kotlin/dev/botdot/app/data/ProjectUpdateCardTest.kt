@@ -99,4 +99,28 @@ class ProjectUpdateCardTest {
         assertNull(ProjectUpdateCard.waiting(null), "not read yet: the rows stay as recorded")
         assertNull(ProjectUpdateCard.waiting(Needs(cardsRead = false)), "a list that failed to load is empty, not a list of nothing waiting: the rows stay as recorded")
     }
+
+    // A question row follows whether its bot or group still asks it (#2068;  web: test/project-update-card-web.test.js).
+    @Test fun aQuestionRowWaitsWhileItsBotOrGroupStillAsksIt() {
+        fun row(bot: String? = null, group: String? = null, run: String? = null, card: String? = null, chat: String? = null) =
+            ProjectUpdateCard.Row(bot, group, chat, run, card, "X", "Q?", "working", null)
+        fun asks(run: String, vararg open: String) = Json.parseToJsonElement("""{"text":"Q?","runId":"$run","open":[${open.joinToString(",") { "{\"runId\":\"$it\"}" }}]}""")
+        val asking = Bot(id = "mk", name = "Launch Marketer", description = "", asksValue = asks("r7"))
+        val quiet = Bot(id = "mk", name = "Launch Marketer", description = "")
+        val q = row(bot = "mk", run = "r7")
+        assertEquals(true, ProjectUpdateCard.stillAsks(q, listOf(asking), emptyList()))
+        assertEquals(false, ProjectUpdateCard.stillAsks(q, listOf(quiet), emptyList()), "answered: no longer asked")
+        assertEquals(false, ProjectUpdateCard.stillAsks(q, listOf(asking.copy(asksValue = asks("r9"))), emptyList()), "a newer question is not this one")
+        assertEquals(true, ProjectUpdateCard.stillAsks(q, listOf(asking.copy(asksValue = asks("r9", "r9", "r7"))), emptyList()), "one of its open questions")
+        assertEquals(false, ProjectUpdateCard.stillAsks(q, emptyList(), emptyList()), "a bot that is gone asks nothing")
+        assertEquals(true, ProjectUpdateCard.stillAsks(q, null, null), "bots not read yet: as recorded")
+        val g = row(bot = "infra", group = "g1", run = "r8")
+        val group = Group(id = "g1", name = "Team", asksValue = Json.parseToJsonElement("""{"botId":"infra","runId":"r8"}"""))
+        assertEquals(true, ProjectUpdateCard.stillAsks(g, emptyList(), listOf(group)))
+        assertEquals(false, ProjectUpdateCard.stillAsks(g, listOf(asking), listOf(group.copy(asksValue = null))), "the group's question ended")
+        assertEquals(true, ProjectUpdateCard.stillAsks(g, emptyList(), null), "groups not read yet: as recorded")
+        assertEquals(true, ProjectUpdateCard.stillAsks(row(bot = "mk", run = "r7", card = "c1"), emptyList(), emptyList()), "a row with a card follows its card")
+        assertEquals(true, ProjectUpdateCard.stillAsks(row(chat = "c1", run = "r7"), emptyList(), emptyList()), "a question of the Chief's is drawn as recorded")
+        assertEquals(true, ProjectUpdateCard.stillAsks(row(bot = "mk"), emptyList(), emptyList()), "no run: as recorded")
+    }
 }

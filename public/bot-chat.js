@@ -216,7 +216,7 @@ function runParts(bot, r, last, newest, canReply = false, quote = '') {
     : sender(r) // a message from another bot or the Chief: one folded line that opens to what it said
     ? `<div class="bubble-row from-me"><details class="notes-fold" ${state.keepOpen === r.id ? 'open' : ''}>${foldSummary(tr('Message from {name}', { name: botLabel(sender(r)) }), r.prompt)}<div class="note"><div class="bubble from-other-bot">${esc(r.prompt)}${filesHTML(r.attachments)}</div><div class="bubble-meta">${copyBtn(r.prompt)}</div></div></details></div>`
     : r.jobName
-    ? `<div class="bubble-row from-me"><span class="chip">${r.jobId === 'memory-review' ? '🧹' : '⏰'} ${esc(r.jobName)}${r.trigger === 'call' ? tr(', called') : ''}${r.parentRunId ? ` · ${tr('its script found something')}` : ''} · ${esc(msgTime(r.startedAt))}</span></div>`
+    ? `<div class="bubble-row from-me"><span class="chip">${r.jobId === 'memory-review' ? '🧹' : '⏰'} ${esc(r.jobName)}${r.trigger === 'call' ? tr(', called') : r.trigger === 'file' ? tr(', a file arrived') : ''}${r.parentRunId ? ` · ${tr('its script found something')}` : ''} · ${esc(msgTime(r.startedAt))}</span></div>`
     : r.trigger === 'schedule'
     ? `<div class="bubble-row from-me"><span class="chip">⏰ ${tr('Scheduled run · {time}', { time: esc(msgTime(r.startedAt)) })}</span></div>`
     : r.trigger === 'hello' ? '' // a new bot's first message (#511): you asked nothing

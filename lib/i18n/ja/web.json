@@ -219,6 +219,7 @@
   "Read notes from": "伝言を読みました：",
   "Message from {name}": "{name}からのメッセージ",
   ", called": "（呼び出し）",
+  ", a file arrived": "（ファイル到着）",
   "its script found something": "スクリプトが何かを検出",
   "Scheduled run · {time}": "スケジュール実行 · {time}",
   "Ran its main assignment": "メインの仕事を実行しました",

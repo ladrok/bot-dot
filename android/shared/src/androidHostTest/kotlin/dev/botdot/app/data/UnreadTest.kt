@@ -197,6 +197,9 @@ class UnreadTest {
         val called = Run(id = "r", trigger = "call", jobName = "Motion")
         assertEquals(Unread.Asked.JOB, Unread.asked(called))
         assertEquals("⏰ Motion, called", Unread.jobChip(called))
+        val arrived = Run(id = "r", trigger = "file", jobName = "Invoices")
+        assertEquals(Unread.Asked.JOB, Unread.asked(arrived))
+        assertEquals("⏰ Invoices, a file arrived", Unread.jobChip(arrived))
         assertEquals("⏰ Motion", Unread.jobChip(Run(id = "r", trigger = "schedule", jobName = "Motion")))
         // From the feed, as the server sends it.
         val fed = Api.JSON.decodeFromString(Run.serializer(), """{"id":"r","trigger":"call","jobId":"j1","jobName":"Motion","status":"success"}""")

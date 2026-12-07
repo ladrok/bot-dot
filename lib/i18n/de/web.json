@@ -228,6 +228,7 @@
   "Read notes from": "Hat Notizen gelesen von",
   "Message from {name}": "Nachricht von {name}",
   ", called": ", aufgerufen",
+  ", a file arrived": ", Datei eingetroffen",
   "its script found something": "sein Skript hat etwas gefunden",
   "Scheduled run · {time}": "Geplanter Durchlauf · {time}",
   "Ran its main assignment": "Hat seine Hauptaufgabe ausgeführt",

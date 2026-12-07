@@ -228,6 +228,7 @@
   "Read notes from": "Notlarını okudu:",
   "Message from {name}": "{name} yazdı",
   ", called": ", çağrıyla",
+  ", a file arrived": ", dosya geldi",
   "its script found something": "betiği bir şey buldu",
   "Scheduled run · {time}": "Zamanlanmış çalışma · {time}",
   "Ran its main assignment": "Ana görevini çalıştırdı",

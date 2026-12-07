@@ -236,6 +236,10 @@ _Avoid_: alert (a tile's alert is another thing), notification, report (a schedu
 An unasked message a look may write after a meeting of the user's calendar that had another person in it, lasted 15 minutes or more and ended in the last 3 hours (ADR 294): it names the meeting and who was there and offers one step (add the to-dos, draft the follow-up) as answer buttons, the last one a no. It is an offer: the user's tap starts the work, and a no is remembered as every no is. It starts no look of its own, and an owner who never answers these stops getting them. With Fireflies or Zoom connected, botdot reads the meeting's own notes (a summary and action items, kept in memory until the follow-up closes) and the offer says what they say (ADR 312).
 _Avoid_: minutes, recap, debrief
 
+**Due task**:
+A task in the user's connected Todoist, Linear or Asana, assigned to them, that is due today or overdue (ADR 314). botdot reads these by itself every 15 minutes and the next look is told of them, as of a project's to-do that is due. It is the app's own word: not a bot's job, its main assignment or a project's to-do.
+_Avoid_: to-do (a project's), job, reminder
+
 **Week look**:
 The unasked message a look writes at the week ahead (ADR 298), on Sunday evening in place of the close of the day (the last look of the user's waking day), or, when the user moved it, in Monday's first look in place of the brief: at most about 120 words in up to three parts, what is **fixed**, the **tight spots** (two things at once, a day with no gap, a deadline on a travel day) and what to **prepare**, ending at most with one offer as answer buttons. It reads the next 7 days of the user's calendar (no mail), their running projects' to-dos and events and the notes whose day falls in them. A week with nothing in it leaves no message. The user turns it off or moves it by telling the Chief (`weekAhead`).
 _Avoid_: weekly plan (a project's plan for its work is another thing), weekly review, week summary

@@ -737,5 +737,5 @@
   "Alerts below {value}": "{value} altında bildirir",
   "Alerts when it is {value}": "{value} olduğunda bildirir",
   "Alerts when it changes from {value}": "{value} değerinden değiştiğinde bildirir",
-  "Don't ask me these": "Bunları sorma"
+  "Don't ask me these": "Bu tür soruları sorma"
 }

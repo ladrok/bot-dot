@@ -157,6 +157,64 @@ test('llama-server\'s arguments: one slot as an account\'s own, and several slot
   assert.ok(shared.includes('--embedding') && shared.includes('127.0.0.1'), 'embeddings only, on the loopback');
 });
 
+test("llama-server sleeps after ten minutes idle, and one that is told 0 never does", () => {
+  const args = embed.llamaArgs({ model: '/m.gguf', port: 8089, threads: 2 });
+  assert.deepEqual(args.slice(args.indexOf('--sleep-idle-seconds'), args.indexOf('--sleep-idle-seconds') + 2), ['--sleep-idle-seconds', '600']);
+  assert.ok(!embed.llamaArgs({ model: '/m.gguf', port: 8089, threads: 2, sleepSeconds: 0 }).includes('--sleep-idle-seconds'));
+});
+
+// A stand-in llama-server: `--help` prints `help`, and started for real it writes its arguments to a file beside it
+// and answers on its port. Returns { bin, args() }.
+function fakeLlama(t, help) {
+  const dir = folder(t);
+  const bin = path.join(dir, 'llama-server');
+  const seen = path.join(dir, 'args.json');
+  fs.writeFileSync(bin, `#!/usr/bin/env node
+const fs = require('fs'), http = require('http');
+const args = process.argv.slice(2);
+if (args.includes('--help')) { process.stdout.write(${JSON.stringify(help)}); process.exit(0); }
+fs.writeFileSync(${JSON.stringify(seen)}, JSON.stringify(args));
+http.createServer((req, res) => res.end('{}')).listen(Number(args[args.indexOf('--port') + 1]), '127.0.0.1');
+`, { mode: 0o755 });
+  return { bin, dir, args: () => JSON.parse(fs.readFileSync(seen, 'utf8')) };
+}
+// lib/embed.js on a port of its own (it reads EMBED_PORT once), with `bin` as its llama-server and a model file.
+async function ownEmbedder(t, fake) {
+  const free = http.createServer().listen(0, '127.0.0.1');
+  await once(free, 'listening');
+  const { port } = free.address();
+  await new Promise((r) => free.close(r));
+  const model = path.join(fake.dir, 'model.gguf');
+  fs.writeFileSync(model, 'x');
+  withEnv(t, { EMBED_SERVER_BIN: fake.bin, EMBED_MODEL_FILE: model });
+  const before = process.env.EMBED_PORT;
+  process.env.EMBED_PORT = String(port);
+  const file = require.resolve('../lib/embed');
+  const kept = require.cache[file];
+  delete require.cache[file];
+  const e = require('../lib/embed').create(folder(t));
+  require.cache[file] = kept;
+  if (before === undefined) delete process.env.EMBED_PORT; else process.env.EMBED_PORT = before;
+  t.after(() => e.stop());
+  return e;
+}
+
+test('an account\'s own llama-server is started so that it sleeps when idle', async (t) => {
+  const fake = fakeLlama(t, '--parallel N\n--sleep-idle-seconds SECONDS   number of seconds of idleness after which the server will sleep\n');
+  const e = await ownEmbedder(t, fake);
+  await e.want(true);
+  const args = fake.args();
+  assert.deepEqual(args.slice(args.indexOf('--sleep-idle-seconds'), args.indexOf('--sleep-idle-seconds') + 2), ['--sleep-idle-seconds', '600']);
+});
+
+test('a llama-server too old to sleep is started without the option, so it still starts', async (t) => {
+  const fake = fakeLlama(t, '--parallel N\n--threads N\n');
+  const e = await ownEmbedder(t, fake);
+  await e.want(true);
+  assert.ok(!fake.args().includes('--sleep-idle-seconds'));
+  assert.ok(fake.args().includes('--embedding'));
+});
+
 // --- In memory search ---------------------------------------------------------------------------------------
 
 test('memory search by meaning goes through the shared socket, is on by default there, and falls back to words when it is gone', async (t) => {

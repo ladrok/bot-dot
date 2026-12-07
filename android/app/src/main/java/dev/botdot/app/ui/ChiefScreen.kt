@@ -335,6 +335,9 @@ fun ChiefScreen(app: BotDotApp, startChatId: String, shared: List<Uri>, sharedTe
                                     onBot = { bot?.let { onBot(it.id) } }, onScreen = { bot?.let { onScreen(it.id) } },
                                     prepared = kept, onTap = { yes -> vm.tapPrepared(index, yes) }) { text, key -> sendFrom(text, key) }
                             }
+                            // A prepared action's card the server hands out as data (ADR 308): the answer to an invitation, with its own buttons.
+                            val dataCard = MailCard.dataCard(m, features)
+                            if (dataCard != null) PreparedDataCard(dataCard, onTap = { answer -> vm.tapPrepared(index, answer) })
                             // The "Remember these" card of a get-to-know-me look (ADR 290): under the message, above its answer buttons, which stay.
                             val facts = FactsCard.card(m, features)
                             if (facts != null) FactsCardView(facts, onAnswer = { keep -> vm.answerFacts(index, keep) }, onError = { e -> scope.launch { snack.showError(e.message ?: tr("Couldn't save")) } })

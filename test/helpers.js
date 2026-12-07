@@ -460,7 +460,7 @@ async function sharedByBot(srv, bot, text) {
 // it runs it } (a status number it answers with, 'drop' for a connection lost without an answer, 'garbage' for a 200
 // that is not JSON), after the action was counted in executed, as when the request got there; accounts: the connections
 // as Composio lists them, in place of one per connected app.
-async function fakeConnectedApp({ connected = [], fails = {}, breaks = {}, accounts = null, authed = [] } = {}) {
+async function fakeConnectedApp({ connected = [], fails = {}, breaks = {}, accounts = null, authed = [], answers = {} } = {}) {
   const executed = [];
   const server = http.createServer((req, res) => {
     let body = '';
@@ -476,7 +476,7 @@ async function fakeConnectedApp({ connected = [], fails = {}, breaks = {}, accou
         if (broken === 'garbage') return res.end('<html>ok</html>');
         if (broken) { res.statusCode = broken; return res.end(JSON.stringify({ error: { message: `Composio answered ${broken}` } })); }
         if (fails[action]) return res.end(JSON.stringify({ successful: false, error: fails[action], data: {} }));
-        return res.end(JSON.stringify({ successful: true, data: { done: true } }));
+        return res.end(JSON.stringify({ successful: true, data: action in answers ? answers[action] : { done: true } })); // `answers`: what an action answers with, by its name
       }
       if (req.url.startsWith('/connected_accounts')) return res.end(JSON.stringify({ items: accounts || connected.map((slug) => ({ id: `ca_${slug}`, toolkit: { slug }, status: 'ACTIVE' })) }));
       if (req.url.startsWith('/tools/')) {
@@ -485,8 +485,8 @@ async function fakeConnectedApp({ connected = [], fails = {}, breaks = {}, accou
         if (slug === 'GMAIL_FETCH_EMAILS') return res.end(JSON.stringify({ slug, toolkit: { slug: 'gmail' }, no_auth: false, tags: ['readOnlyHint'] }));
         // `authed`: more actions that run through a connection, so that the one they went through is recorded.
         // A calendar's actions (GOOGLECALENDAR_…) are the toolkit googlecalendar's: a read and a create, as Gmail's are.
-        const toolkit = slug.startsWith('GOOGLECALENDAR_') ? 'googlecalendar' : 'gmail';
-        const reads = slug === 'GMAIL_READ' || slug === 'GOOGLECALENDAR_EVENTS_LIST';
+        const toolkit = slug.startsWith('GOOGLECALENDAR_') ? 'googlecalendar' : slug.startsWith('OUTLOOK_') ? 'outlook' : 'gmail';
+        const reads = slug === 'GMAIL_READ' || slug === 'GOOGLECALENDAR_EVENTS_LIST' || slug === 'OUTLOOK_GET_CALENDAR_VIEW';
         return res.end(JSON.stringify({ slug, toolkit: { slug: toolkit }, no_auth: !authed.includes(slug), tags: reads ? ['readOnlyHint'] : slug.startsWith('GMAIL_SEND') || slug.startsWith('GOOGLECALENDAR_CREATE') ? ['createHint'] : [] }));
       }
       res.end(JSON.stringify({ items: [] }));

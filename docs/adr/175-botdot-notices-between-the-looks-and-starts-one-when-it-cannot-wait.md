@@ -15,6 +15,8 @@
 - **Also changed by:** [ADR 307](307-a-note-can-be-about-a-person-and-a-mail-from-someone-who-matters-starts-a-look.md) (a new mail from an address on a note about a person who matters is a new kind, `person`: it starts a look by rule, with or without Jev, up to 3 a day)
 - **Also changed by:** [ADR 313](313-microsoft-teams-is-read-between-the-looks-a-chat-message-the-owner-has-not-answered.md) (a new kind, `teams`: a chat message in Microsoft Teams that the owner has not answered, read with the reads of P7)
 - **Also changed by:** [ADR 315](315-money-that-needs-the-owner-in-stripe-quickbooks-and-xero-is-read-between-the-looks.md) (a new kind, `money`, from a Stripe dispute that needs an answer, a failed payout and an unpaid invoice in QuickBooks or Xero: weight 2 and 1, put to no one)
+- **Also changed by:** [ADR 309](309-slack-is-read-between-the-looks-a-direct-message-or-a-mention-the-owner-has-not-answered.md) (a new kind, `slack`: a direct message or a mention in Slack that the owner has not answered, read with the reads of P7)
+- **Also changed by:** [ADR 320](320-a-kind-that-starts-no-look-learns-from-the-answer-to-the-message-that-said-it.md) (learning per kind also counts a kind a look said, marked `[[raised: money]]`, for a kind that starts no look)
 - **Keeps:** [ADR 006](006-a-look-is-its-own-read-only-chief-session.md) (a look only reads and ends with one message or NOTHING), [ADR 082](082-the-admin-chooses-haiku-or-jev-to-pick-who-answers-in-a-group.md) (Jev is the admin's choice, its key held in memory alone)
 
 ## Context

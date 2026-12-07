@@ -108,6 +108,7 @@ test('the reads are one list: each entry names its app, its read action and what
     ['stripe', 'money', 'STRIPE_LIST_DISPUTES'],
     ['quickbooks', 'money', 'QUICKBOOKS_QUERY_INVOICES'],
     ['xero', 'money', 'XERO_LIST_INVOICES'],
+    ['slack', 'slack', 'SLACK_SEARCH_MESSAGES'],
   ]);
   for (const r of appSignals.READS) assert.ok(typeof r.read === 'function' || (typeof r.args === 'function' && typeof r.parse === 'function'), r.name);
 });

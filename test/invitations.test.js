@@ -26,7 +26,7 @@ test('a Google event the owner has not answered, from another organiser, that ha
   assert.deepEqual(one, { app: 'googlecalendar', id: 'evt1', title: "Anna's workshop", start: Date.parse(at(30)), end: Date.parse(at(31)), organiser: { name: 'Anna Kowalska', address: 'anna@example.com' } });
 });
 
-test('what is not an unanswered invitation is not handed: answered, own, past, cancelled, not an ordinary event, no organiser, a series' master', () => {
+test('what is not an unanswered invitation is not handed: answered, own, past, cancelled, not an ordinary event, no organiser, the master of a series', () => {
   const me = (responseStatus) => [{ email: 'me@example.com', self: true, responseStatus }];
   for (const [what, e] of Object.entries({
     accepted: google({ attendees: me('accepted') }),

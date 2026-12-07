@@ -188,7 +188,7 @@ test('on the agenda a slack item is put to the gate as a mail is, is told to a p
 
 test('the list of reads has Slack, of the app that signs in as the owner', () => {
   const r = appSignals.READS.find((x) => x.app === 'slack');
-  assert.deepEqual([r.name, r.kind, r.tool, typeof r.fetch, typeof r.check], ['Slack', 'slack', 'SLACK_SEARCH_MESSAGES', 'function', 'function']);
+  assert.deepEqual([r.name, r.kind, r.tool, typeof r.read, typeof r.check], ['Slack', 'slack', 'SLACK_SEARCH_MESSAGES', 'function', 'function']);
 });
 
 test('a read that keeps failing keeps its items only until the message is 24 hours old', async () => {

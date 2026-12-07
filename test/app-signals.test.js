@@ -104,9 +104,13 @@ test('the reads are one list: each entry names its app, its read action and what
     ['todoist', 'task', 'TODOIST_FILTER_TASKS'],
     ['linear', 'task', 'LINEAR_LIST_LINEAR_ISSUES'],
     ['asana', 'task', 'ASANA_GET_MULTIPLE_TASKS'],
+    ['microsoft_teams', 'teams', 'MICROSOFT_TEAMS_CHATS_GET_ALL_CHATS'],
+    ['stripe', 'money', 'STRIPE_LIST_DISPUTES'],
+    ['quickbooks', 'money', 'QUICKBOOKS_QUERY_INVOICES'],
+    ['xero', 'money', 'XERO_LIST_INVOICES'],
     ['slack', 'slack', 'SLACK_SEARCH_MESSAGES'],
   ]);
-  for (const r of appSignals.READS) assert.ok(typeof r.fetch === 'function' || typeof r.args === 'function', r.name), assert.equal(typeof r.parse, 'function');
+  for (const r of appSignals.READS) assert.ok(typeof r.read === 'function' || (typeof r.args === 'function' && typeof r.parse === 'function'), r.name);
 });
 
 test('with Outlook connected, its unread inbox mail is mail and its meetings are calendar items with the weights Google has', async () => {

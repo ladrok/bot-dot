@@ -1,4 +1,4 @@
-// Todoist, Linear and Asana between the looks (#1948, ADR 305): a task assigned to the owner that is due today is an item of
+// Todoist, Linear and Asana between the looks (#1948, ADR 314): a task assigned to the owner that is due today is an item of
 // kind `task`, weight 1; overdue, weight 2, as a project's to-do. Read every 15 minutes, never in quiet hours.
 // The answers below are written from each app's documented API shapes (Composio's pages say only `data`): the owner checks
 // them against real accounts before this merges.

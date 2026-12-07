@@ -1,4 +1,4 @@
-# ADR-305: the owner's due tasks in Todoist, Linear and Asana are read between the looks
+# ADR-314: the owner's due tasks in Todoist, Linear and Asana are read between the looks
 
 - **Status:** Proposed (the owner accepts it on merge)
 - **Owning task:** [#1948](https://github.com/ladrok/bot-dot/issues/1948), part of [#1916](https://github.com/ladrok/bot-dot/issues/1916)

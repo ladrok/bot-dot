@@ -1590,5 +1590,7 @@
   "{writer} is no longer in the group, so {names} got no turns.": {
     "one": "{writer} ist nicht mehr in der Gruppe, daher kam {names} nicht an die Reihe.",
     "other": "{writer} ist nicht mehr in der Gruppe, daher kamen {names} nicht an die Reihe."
-  }
+  },
+  "Add a tile": "Kachel hinzufügen",
+  "Put on my Board: ": "Setz auf mein Board: "
 }

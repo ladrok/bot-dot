@@ -988,8 +988,6 @@
   "Controls": "Bediening",
   "Refresh": "Vernieuwen",
   "Tiles for the things you use most: a light switch, the temperature, a shopping list, a morning summary.": "Tegels voor wat je het meest gebruikt: een lichtschakelaar, de temperatuur, een boodschappenlijst, een ochtendoverzicht.",
-  "Nothing is on it yet. Tell the Chief or any bot, for example: {example}": "Er staat nog niets op. Zeg het tegen de Chef of een andere bot, bijvoorbeeld: {example}",
-  "“Put a shopping list on my board.”": "“Zet een boodschappenlijst op mijn bord.”",
   "Suggested": "Voorgesteld",
   "Its script": "Het script",
   "Not this one": "Deze niet",
@@ -2008,5 +2006,7 @@
   "Wide": "Breed",
   "Big": "Groot",
   "Full width": "Volle breedte",
-  "Size: {size}": "Grootte: {size}"
+  "Size: {size}": "Grootte: {size}",
+  "Add a tile": "Tegel toevoegen",
+  "Put on my Board: ": "Zet op mijn Bord: "
 }

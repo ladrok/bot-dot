@@ -167,8 +167,6 @@
   "Controls": "コントロール",
   "Refresh": "更新",
   "Tiles for the things you use most: a light switch, the temperature, a shopping list, a morning summary.": "よく使うものをタイルに：照明のスイッチ、室温、買い物リスト、朝のまとめなど。",
-  "Nothing is on it yet. Tell the Chief or any bot, for example: {example}": "まだ何もありません。チーフかボットに頼んでみましょう。例：{example}",
-  "“Put a shopping list on my board.”": "「ボードに買い物リストを置いて」",
   "Suggested": "おすすめ",
   "Its script": "スクリプト",
   "Not this one": "これは不要",
@@ -1949,5 +1947,7 @@
   "Wide": "横長",
   "Big": "大",
   "Full width": "全幅",
-  "Size: {size}": "サイズ：{size}"
+  "Size: {size}": "サイズ：{size}",
+  "Add a tile": "タイルを追加",
+  "Put on my Board: ": "ボードに置いて："
 }

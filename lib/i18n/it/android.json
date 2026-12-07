@@ -742,5 +742,8 @@
     "one": "{writer} non è più nel gruppo, quindi {names} non ha avuto il turno.",
     "many": "{writer} non è più nel gruppo, quindi {names} non hanno avuto il turno.",
     "other": "{writer} non è più nel gruppo, quindi {names} non hanno avuto il turno."
-  }
+  },
+  "Add a tile": "Aggiungi un riquadro",
+  "Put on my Board: ": "Metti sulla mia Bacheca: ",
+  "“Put a shopping list on my board.”": "«Metti una lista della spesa sulla mia bacheca.»"
 }

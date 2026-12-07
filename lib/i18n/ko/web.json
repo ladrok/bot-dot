@@ -167,8 +167,6 @@
   "Controls": "컨트롤",
   "Refresh": "새로고침",
   "Tiles for the things you use most: a light switch, the temperature, a shopping list, a morning summary.": "자주 쓰는 것을 타일로 두세요. 조명 스위치, 온도, 장보기 목록, 아침 요약 같은 것들이요.",
-  "Nothing is on it yet. Tell the Chief or any bot, for example: {example}": "아직 아무것도 없어요. 비서실장이나 아무 봇에게 말해 보세요. 예: {example}",
-  "“Put a shopping list on my board.”": "“내 보드에 장보기 목록을 올려 줘.”",
   "Suggested": "추천",
   "Its script": "스크립트",
   "Not this one": "이건 아니에요",
@@ -1949,5 +1947,7 @@
   "Wide": "넓게",
   "Big": "크게",
   "Full width": "전체 너비",
-  "Size: {size}": "크기: {size}"
+  "Size: {size}": "크기: {size}",
+  "Add a tile": "타일 추가",
+  "Put on my Board: ": "내 보드에 올려 줘: "
 }

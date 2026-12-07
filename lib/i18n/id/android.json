@@ -698,5 +698,8 @@
   },
   "{writer} is no longer in the group, so {names} got no turns.": {
     "other": "{writer} tidak lagi ada di grup, jadi {names} tidak mendapat giliran."
-  }
+  },
+  "Add a tile": "Tambah ubin",
+  "Put on my Board: ": "Taruh di Papanku: ",
+  "“Put a shopping list on my board.”": "“Taruh daftar belanja di papanku.”"
 }

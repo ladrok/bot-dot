@@ -742,5 +742,8 @@
     "one": "{writer} n'est plus dans le groupe, donc {names} n'a pas eu son tour.",
     "many": "{writer} n'est plus dans le groupe, donc {names} n'ont pas eu leur tour.",
     "other": "{writer} n'est plus dans le groupe, donc {names} n'ont pas eu leur tour."
-  }
+  },
+  "Add a tile": "Ajouter une tuile",
+  "Put on my Board: ": "Mets sur mon Tableau : ",
+  "“Put a shopping list on my board.”": "« Mets une liste de courses sur mon Tableau. »"
 }

@@ -232,17 +232,16 @@ test('web: with tiles the strip is as before, and its hover title reads "Board"'
   assert.doesNotMatch(html, /Nothing on it yet|class="none"|Hidden|Waiting/);
 });
 
-test('web: the empty page is headed "Board" and teaches in two lines, with suggestions under them', () => {
+test('web: the empty page is headed "Board", says what it is for in one line and has Add a tile, with suggestions under them', () => {
   const page = cut('function renderDashboard() {', '// A tile a bot suggested');
   assert.ok(page.includes("<h1>${tr('Board')}</h1>"));
   const empty = page.slice(page.indexOf('<div class="dash-empty">'), page.indexOf('</div>`}', page.indexOf('<div class="dash-empty">')));
   assert.deepEqual(empty.match(/<p>.*<\/p>/g), [
     "<p>${tr('Tiles for the things you use most: a light switch, the temperature, a shopping list, a morning summary.')}</p>",
-    "<p>${tr('Nothing is on it yet. Tell the Chief or any bot, for example: {example}', { example: `<i>${tr('“Put a shopping list on my board.”')}</i>` })}</p>",
   ]);
+  assert.match(empty, /data-board-add>\$\{PLUS\}\$\{tr\('Add a tile'\)\}<\/button>/, 'its one button (board-add-web.test.js)');
   assert.match(page, /\$\{d\.tiles\.length \? '' : `<div class="dash-empty">/, 'only with zero tiles');
-  assert.ok(page.indexOf(`<h3 class="dash-sec">${'$'}{tr('Suggested')}</h3>`) > page.indexOf('<div class="dash-empty">'), 'what bots suggested comes after the two lines');
-  assert.match(css, /\.dash-empty i \{ color: var\(--text\); font-style: normal; \}/, 'the example in the text colour');
+  assert.ok(page.indexOf(`<h3 class="dash-sec">${'$'}{tr('Suggested')}</h3>`) > page.indexOf('<div class="dash-empty">'), 'what bots suggested comes after it');
 });
 
 test("web: the cards, the answered label and the confirmation say \"your Board\"", () => {

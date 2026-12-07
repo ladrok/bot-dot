@@ -698,5 +698,8 @@
   },
   "{writer} is no longer in the group, so {names} got no turns.": {
     "other": "{writer}은(는) 더 이상 그룹에 없어서 {names}은(는) 차례를 받지 못했어요."
-  }
+  },
+  "Add a tile": "타일 추가",
+  "Put on my Board: ": "내 보드에 올려 줘: ",
+  "“Put a shopping list on my board.”": "“내 보드에 장보기 목록을 올려 줘.”"
 }

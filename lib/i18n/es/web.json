@@ -173,8 +173,6 @@
   "Controls": "Controles",
   "Refresh": "Actualizar",
   "Tiles for the things you use most: a light switch, the temperature, a shopping list, a morning summary.": "Mosaicos para lo que más usas: un interruptor de luz, la temperatura, una lista de compras, un resumen matutino.",
-  "Nothing is on it yet. Tell the Chief or any bot, for example: {example}": "Aún no hay nada. Díselo al Jefe o a cualquier bot, por ejemplo: {example}",
-  "“Put a shopping list on my board.”": "«Pon una lista de compras en mi Tablero.»",
   "Suggested": "Sugeridos",
   "Its script": "Su script",
   "Not this one": "Este no",
@@ -2067,5 +2065,7 @@
   "Wide": "Ancho",
   "Big": "Grande",
   "Full width": "Ancho completo",
-  "Size: {size}": "Tamaño: {size}"
+  "Size: {size}": "Tamaño: {size}",
+  "Add a tile": "Añadir mosaico",
+  "Put on my Board: ": "Pon en mi Tablero: "
 }

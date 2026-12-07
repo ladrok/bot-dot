@@ -1611,5 +1611,7 @@
     "one": "{writer} nie jest już w grupie, więc {names} nie miał swojej kolei.",
     "few": "{writer} nie jest już w grupie, więc {names} nie mieli swojej kolei.",
     "many": "{writer} nie jest już w grupie, więc {names} nie mieli swojej kolei."
-  }
+  },
+  "Add a tile": "Dodaj kafelek",
+  "Put on my Board: ": "Dodaj do mojej Tablicy: "
 }

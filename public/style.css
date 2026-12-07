@@ -1278,8 +1278,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--text); }
 /* ---------- the Board ---------- */
 /* The sidebar's avatar: four small dots, the tiles' colours (faint rings while it's empty). */
 .dash-empty { max-width: 560px; margin: 0; color: var(--muted); font-size: var(--fs-14); line-height: 1.6; }
-.dash-empty p { margin: 0 0 var(--sp-12); }
-.dash-empty i { color: var(--text); font-style: normal; }
+.dash-empty p { margin: 0 0 var(--sp-16); }
 .dash-sec { font-size: var(--fs-12); font-weight: 600; color: var(--muted); letter-spacing: -.01em; margin: var(--sp-24) 0 var(--sp-12); }
 .section-head + .dash-sec { margin-top: 0; }
 .dash-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: var(--sp-12); align-items: start; } /* each tile keeps its own height */
@@ -1398,6 +1397,8 @@ input[type=checkbox], input[type=radio] { accent-color: var(--text); }
 .board-live:hover, .board-live:focus-visible { background: var(--fill); }
 .board-live svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .board-live.spin svg, .st-check.spin svg { animation: btn-spin .8s linear infinite; }
+/* Add (the Board's head, or the empty page's one button): the Chief's chat, its box started. */
+.board-add svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .board-filter { display: inline-flex; gap: var(--sp-4); padding: var(--sp-4); background: var(--raise-2); border-radius: var(--r-pill); overflow-x: auto; max-width: 100%; }
 .board-filter button { border: 0; background: transparent; color: var(--muted); font-size: var(--fs-12); padding: var(--sp-4) var(--sp-12); border-radius: var(--r-pill); cursor: pointer; white-space: nowrap; }
 .board-filter button.on { background: var(--sunk); color: var(--text); }

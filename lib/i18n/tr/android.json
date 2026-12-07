@@ -680,5 +680,8 @@
   "{writer} is no longer in the group, so {names} got no turns.": {
     "one": "{writer} artık grupta değil, bu yüzden {names} için sıra gelmedi.",
     "other": "{writer} artık grupta değil, bu yüzden {names} için sıra gelmedi."
-  }
+  },
+  "Add a tile": "Kutucuk ekle",
+  "Put on my Board: ": "Panoma ekle: ",
+  "“Put a shopping list on my board.”": "“Panoma bir alışveriş listesi koy.”"
 }

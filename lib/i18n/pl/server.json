@@ -776,5 +776,27 @@
   "The Chief is doing this one.": "Tym zajmuje się Szef.",
   "A newer version of this mail has replaced it.": "Jej miejsce zajęła nowsza wersja tej wiadomości.",
   "botdot no longer has this action. Ask the Chief for it again.": "botdot nie ma już tego do wysłania. Poproś Szefa o to jeszcze raz.",
-  "Give from and to as days like 2026-10-01, with from no later than to.": "Podaj `from` i `to` jako dni w postaci 2026-10-01, przy czym `from` nie może być późniejszy niż `to`."
+  "Give from and to as days like 2026-10-01, with from no later than to.": "Podaj `from` i `to` jako dni w postaci 2026-10-01, przy czym `from` nie może być późniejszy niż `to`.",
+  "{who} wait for your OK": {
+    "one": "{who} czeka na twoją zgodę",
+    "few": "{who} czekają na twoją zgodę",
+    "many": "{who} czekają na twoją zgodę"
+  },
+  "{who} have cards in Needs you": {
+    "one": "{who} ma kartę w „Czeka na ciebie”",
+    "few": "{who} mają karty w „Czeka na ciebie”",
+    "many": "{who} mają karty w „Czeka na ciebie”"
+  },
+  "Jobs of {who} failed": {
+    "one": "Zadanie bota {who} nie powiodło się",
+    "few": "Zadania botów {who} nie powiodły się",
+    "many": "Zadania botów {who} nie powiodły się"
+  },
+  "Reports from {who} are ready": {
+    "one": "Raport bota {who} jest gotowy",
+    "few": "Raporty botów {who} są gotowe",
+    "many": "Raporty botów {who} są gotowe"
+  },
+  "{a} and {b}": "{a} i {b}",
+  "{a}, {b} and others": "{a}, {b} i inne"
 }

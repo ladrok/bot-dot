@@ -1,0 +1,62 @@
+package dev.botdot.app.data
+
+import kotlinx.serialization.Serializable
+
+/** What the server sends as `catchUp` of `GET /api/chief` (ADR 298): the key of the thing, the line in the account's language, where a tap leads. */
+@Serializable
+data class CatchUpLine(val key: String = "", val text: String = "", val target: CatchUpTarget = CatchUpTarget())
+
+/** [kind] "needs" (Needs you) or "bot" (that bot's chat, [id]). */
+@Serializable
+data class CatchUpTarget(val kind: String = "", val id: String = "")
+
+/**
+ * The catch-up line on the Chief's row (ADR 298, docs/api.md "The catch-up line"; the web page's public/catch-up.js does the same). The server writes
+ * one line; the app decides when to show it: it remembers when it was last in front, and coming back after [AWAY_MS] or more shows the line, which
+ * stays until the owner opens what it points to or the Chief's chat, and does not come back for the same thing (its key). It is botdot's state line,
+ * not a message: in no chat, no dot, no sound.
+ */
+object CatchUp {
+    const val AWAY_MS = 4 * 60 * 60 * 1000L
+    /** While in front, the time it was last there is kept this often. */
+    const val TICK_MS = 60_000L
+
+    /** What is kept on the device: when the app was last in front (null: never), whether the line is to be shown, and the key of the line last opened. */
+    data class Kept(val front: Long? = null, val on: Boolean = false, val done: String = "")
+
+    /** What the owner opened. */
+    sealed class Opened {
+        object Chief : Opened()
+        object Needs : Opened()
+        data class Bot(val id: String) : Opened()
+    }
+
+    /** The app comes to the front: away for [AWAY_MS] or more turns the line on. Never in front before: not away. */
+    fun came(k: Kept, now: Long): Kept = k.copy(front = now, on = k.on || (k.front != null && now - k.front >= AWAY_MS))
+
+    /** The app is in front, or leaves it: when it was last there. */
+    fun seen(k: Kept, now: Long): Kept = k.copy(front = now)
+
+    /** The line to draw: the server's, while it is on and is not what the owner opened already. */
+    fun shown(k: Kept, line: CatchUpLine?): CatchUpLine? = line?.takeIf { k.on && it.key.isNotEmpty() && it.text.isNotEmpty() && it.key != k.done }
+
+    /** The owner opened [what]: the Chief's chat ends any line, Needs you or a bot's chat the line that points to it. Null: nothing changes. */
+    fun opened(k: Kept, line: CatchUpLine?, what: Opened): Kept? {
+        if (!k.on) return null
+        val ends = when (what) {
+            Opened.Chief -> true
+            Opened.Needs -> line?.target?.kind == "needs"
+            is Opened.Bot -> line?.target?.kind == "bot" && line.target.id == what.id
+        }
+        if (!ends) return null
+        return k.copy(on = false, done = shown(k, line)?.key ?: k.done)
+    }
+
+    /** What a route of the app opens ("chief/…", "needs", "bot/<id>"), or null for any other. */
+    fun opens(route: String): Opened? = when {
+        route == "chief" || route.startsWith("chief/") -> Opened.Chief
+        route == "needs" -> Opened.Needs
+        route.startsWith("bot/") && route.length > 4 -> Opened.Bot(route.removePrefix("bot/"))
+        else -> null
+    }
+}

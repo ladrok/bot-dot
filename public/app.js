@@ -22,6 +22,7 @@ const state = {
   chatId: null,
   chatStream: null,
   chiefUnread: 0, // new replies in all the Chief's chats, for its one row (unread.js)
+  catchUpLine: null, // the server's line for the Chief's row after hours away, { key, text, target } (catch-up.js)
   features: [], // what this botdot server can do (GET /api/version)
   version: null, // its version and short revision, from the same answer (Settings → Version, #1610)
   approvals: null, // what waits for the owner, as the live feed lists it (hello, approvals): a waiting job's `then` is there
@@ -1420,7 +1421,7 @@ async function readAll() {
     // a message is then drawn as a mention.
     if (!state.skillLib && skillLib) skillLib.then(() => { if (latest() && state.skillLib) render(); });
     if (!latest()) return; // a read that hung, and a newer one began
-    Object.assign(state, { bots, botsKnown: true, runs, activity: Array.isArray(activity) ? activity : [], chats: chief.chats, chiefBusy: chief.busy, chiefUnread: Unread.count(chief), groups: await groupsRead });
+    Object.assign(state, { bots, botsKnown: true, runs, activity: Array.isArray(activity) ? activity : [], chats: chief.chats, chiefBusy: chief.busy, chiefUnread: Unread.count(chief), catchUpLine: chief.catchUp || null, groups: await groupsRead });
     if (takeChiefName(chief.chief?.name)) drawChiefName();
     if (state.view === 'group' && state.groupId) loadGroupChat(state.groupId);
     // The lines: those of runs and replies that are still going on stay, the rest go. A run's is its working line
@@ -1572,6 +1573,7 @@ function show({ view: v, panel, via }, fresh = false) {
   if (v !== 'group') followGroupDrafts(null); // a group that is left follows no turn's draft (groups.js)
   const changed = state.view !== v;
   const from = state.view;
+  if (changed && typeof catchUp !== 'undefined' && catchUp.open(state.catchUpLine, v, state.botId)) renderContacts(); // what the catch-up line pointed to is open (catch-up.js)
   const phone = matchMedia(PHONE).matches, inMain = $('#app').classList.contains('in-main');
   // Needs you goes back, after its last card, to where it was opened from (needs-return.js).
   if (changed && v === 'needs') state.cameFrom = NeedsReturn.from(state, matchMedia(PHONE).matches && !$('#app').classList.contains('in-main'));

@@ -1,0 +1,107 @@
+package dev.botdot.app.data
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+
+/** The catch-up line (CatchUp, ADR 298): shown after 4 hours away and not after 3, kept until what it points to or the Chief's chat is opened, never back for the same thing. */
+class CatchUpTest {
+    private val h = 3_600_000L
+    private val line = CatchUpLine("abc123abc123", "Web Surfer and Coder wait for your OK", CatchUpTarget("needs"))
+    private val bot = CatchUpLine("k2", "Research's report is ready", CatchUpTarget("bot", "research"))
+
+    private fun away(hours: Double): CatchUp.Kept {
+        val first = CatchUp.came(CatchUp.Kept(), 1_000 * h)
+        return CatchUp.came(first, 1_000 * h + (hours * h).toLong())
+    }
+
+    @Test fun afterFourHoursAwayTheLineShowsAfterThreeItDoesNot() {
+        assertEquals(line, CatchUp.shown(away(4.0), line))
+        assertNull(CatchUp.shown(away(3.99), line))
+    }
+
+    @Test fun theFirstTimeInFrontIsNotBeingAway() {
+        assertNull(CatchUp.shown(CatchUp.came(CatchUp.Kept(), 1_000 * h), line))
+    }
+
+    @Test fun timeInFrontCountsAsBeingThere() {
+        var k = CatchUp.came(CatchUp.Kept(), 0)
+        for (i in 1..5) k = CatchUp.seen(k, i * h)
+        k = CatchUp.came(k, 5 * h + h / 2)
+        assertNull(CatchUp.shown(k, line))
+    }
+
+    @Test fun theLineStaysUntilWhatItPointsToIsOpened() {
+        var k = away(5.0)
+        k = CatchUp.came(k, k.front!! + h / 10)
+        assertEquals(line, CatchUp.shown(k, line), "back a little later: still there")
+        assertNull(CatchUp.opened(k, line, CatchUp.Opened.Bot("research")), "a bot is not what a Needs you line points to")
+        val done = assertNotNull(CatchUp.opened(k, line, CatchUp.Opened.Needs))
+        assertNull(CatchUp.shown(done, line))
+    }
+
+    @Test fun aLineThatPointsToABotGoesWhenThatBotIsOpenedAndTheChiefsChatEndsAnyLine() {
+        val k = away(5.0)
+        assertNull(CatchUp.opened(k, bot, CatchUp.Opened.Bot("mail")))
+        assertNull(CatchUp.opened(k, bot, CatchUp.Opened.Needs))
+        assertFalse(CatchUp.opened(k, bot, CatchUp.Opened.Bot("research"))!!.on)
+        assertFalse(CatchUp.opened(k, bot, CatchUp.Opened.Chief)!!.on)
+        assertFalse(CatchUp.opened(k, null, CatchUp.Opened.Chief)!!.on, "the Chief's chat ends it also when none was drawn")
+        assertNull(CatchUp.opened(CatchUp.Kept(), line, CatchUp.Opened.Chief), "nothing is on: nothing changes")
+    }
+
+    @Test fun itDoesNotComeBackForTheSameThingButDoesForAnother() {
+        val closed = CatchUp.opened(away(5.0), line, CatchUp.Opened.Chief)!!
+        val again = CatchUp.came(CatchUp.came(closed, closed.front!! + 1), closed.front!! + 7 * h)
+        assertTrue(again.on)
+        assertNull(CatchUp.shown(again, line), "the same thing")
+        assertEquals(line.text, CatchUp.shown(again, line.copy(key = "other0other0"))?.text, "another thing")
+    }
+
+    @Test fun noLineOrOneWithoutWordsShowsNothing() {
+        assertNull(CatchUp.shown(away(5.0), null))
+        assertNull(CatchUp.shown(away(5.0), CatchUpLine("k", "")))
+    }
+
+    @Test fun aRouteOfTheAppSaysWhatItOpens() {
+        assertEquals(CatchUp.Opened.Chief, CatchUp.opens("chief/latest"))
+        assertEquals(CatchUp.Opened.Needs, CatchUp.opens("needs"))
+        assertEquals(CatchUp.Opened.Bot("b1"), CatchUp.opens("bot/b1"))
+        assertNull(CatchUp.opens("group/g1"))
+        assertNull(CatchUp.opens("bot/"))
+    }
+
+    @Test fun theServersFieldIsReadAndAnOlderServerHasNone() {
+        val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; explicitNulls = false; coerceInputValues = true }
+        val with = json.decodeFromString<ChiefOverview>("""{"chief":{},"chats":[],"busy":false,"unread":0,"catchUp":{"key":"k","text":"Coder waits for your OK","target":{"kind":"needs"}}}""")
+        assertEquals(CatchUpLine("k", "Coder waits for your OK", CatchUpTarget("needs")), with.catchUp)
+        assertNull(json.decodeFromString<ChiefOverview>("""{"chief":{},"chats":[],"busy":false,"unread":1}""").catchUp)
+    }
+
+    private class Memory : DataStore<Preferences> {
+        private val now = MutableStateFlow(emptyPreferences())
+        override val data = now
+        override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences = transform(now.value).also { now.value = it }
+    }
+
+    @Test fun whatIsKeptOnTheDeviceSurvivesAndNothingKeptIsNotAway() = runTest {
+        val settings = Settings(Memory())
+        assertEquals(CatchUp.Kept(), settings.catchUp.first())
+        settings.changeCatchUp { CatchUp.came(it, 0) }
+        settings.changeCatchUp { CatchUp.came(it, 5 * h) }
+        assertEquals(CatchUp.Kept(5 * h, true, ""), settings.catchUp.first())
+        settings.changeCatchUp { CatchUp.opened(it, line, CatchUp.Opened.Chief) }
+        assertEquals(CatchUp.Kept(5 * h, false, line.key), settings.catchUp.first())
+        settings.changeCatchUp { CatchUp.opened(it, line, CatchUp.Opened.Chief) } // nothing is on: nothing changes
+        assertEquals(CatchUp.Kept(5 * h, false, line.key), settings.catchUp.first())
+    }
+}

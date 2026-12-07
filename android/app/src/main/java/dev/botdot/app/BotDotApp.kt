@@ -16,6 +16,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import dev.botdot.app.data.Api
+import dev.botdot.app.data.CatchUp
 import dev.botdot.app.data.BrowserSignIn
 import dev.botdot.app.data.FigureDef
 import dev.botdot.app.data.isTrue
@@ -30,6 +31,7 @@ import dev.botdot.app.feed.Notifier
 import dev.botdot.app.feed.newChats
 import dev.botdot.app.data.queued
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -262,8 +264,8 @@ class BotDotApp : Application(), SingletonImageLoader.Factory {
             }
         }
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onStart(owner: LifecycleOwner) { notifier.appInForeground = true; feed.retryNow() }
-            override fun onStop(owner: LifecycleOwner) { notifier.appInForeground = false }
+            override fun onStart(owner: LifecycleOwner) { notifier.appInForeground = true; feed.retryNow(); inFront(true) }
+            override fun onStop(owner: LifecycleOwner) { notifier.appInForeground = false; inFront(false) }
         })
         scope.launch(Dispatchers.IO) { trimCache() }
         // Back online (Wi-Fi, mobile, Tailscale reconnecting): reconnect right away. On another network than before, the
@@ -276,6 +278,20 @@ class BotDotApp : Application(), SingletonImageLoader.Factory {
                 if (other) feed.reconnect() else feed.retryNow()
             }
         })
+    }
+
+    private var front: Job? = null
+
+    /** The catch-up line (CatchUp, ADR 298): when the app was last in front is kept, as it comes to the front and every minute while it is, and as it leaves. */
+    private fun inFront(on: Boolean) {
+        front?.cancel()
+        front = scope.launch {
+            runCatching { settings.changeCatchUp { if (on) CatchUp.came(it, System.currentTimeMillis()) else CatchUp.seen(it, System.currentTimeMillis()) } }
+            while (on) {
+                delay(CatchUp.TICK_MS)
+                runCatching { settings.changeCatchUp { CatchUp.came(it, System.currentTimeMillis()) } } // a gap far longer than a minute is being away too
+            }
+        }
     }
 
     /** Files a bot sent, opened here, are kept a while (to open again at once), then go. Pictures have their own

@@ -1,0 +1,46 @@
+// The catch-up line on the web page (ADR 298, docs/api.md "The catch-up line"). The server writes one line for the Chief's row (`catchUp` of
+// GET /api/chief: { key, text, target }); this page decides when to show it. It remembers when it was last in front, and when it comes back after
+// 4 hours or more it shows the line on the Chief's row. The line stays until the owner opens what it points to or the Chief's chat, and does not
+// come back for the same thing (its `key`). It is botdot's state line, not a message: in no chat, no dot, no sound.
+// What is kept is { front: when the page was last in front (ms), on: the line is to be shown, done: the key of the line last opened }.
+// A plain <script>, as window.CatchUp; the tests load it the same way.
+
+(function (root) {
+
+const AWAY_MS = 4 * 60 * 60 * 1000;
+const TICK_MS = 60 * 1000; // while in front, the time it was last there is kept this often
+const KEY = 'botdot.catchUp';
+
+// The page comes to the front (it starts, or is shown again): away for AWAY_MS or more turns the line on. Never been in front before: not away.
+const came = (s, now) => ({ ...s, front: now, ...(Number.isFinite(s.front) && now - s.front >= AWAY_MS ? { on: true } : {}) });
+// The page is in front, or leaves it: when it was last there.
+const seen = (s, now) => ({ ...s, front: now });
+// The line to draw: the server's, while it is on and is not what the owner opened already. null for none.
+const shown = (s, line) => (s.on && line?.key && line.text && line.key !== s.done ? line : null);
+// The owner opened what the line points to, or the Chief's chat: it goes, and does not come back for that. `line`: what was drawn.
+const opened = (s, line) => ({ ...s, on: false, ...(shown(s, line) ? { done: line.key } : {}) });
+// Whether opening `view` is opening what the line points to: Needs you or a bot's chat. (The Chief's chat ends any line: keeper.open.)
+const opens = (line, view, id) => !!line && ((line.target?.kind === 'needs' && view === 'needs') || (line.target?.kind === 'bot' && view === 'bot' && line.target.id === id));
+
+// The state kept in `storage` (localStorage): a store whose reads and writes never throw, and that is only as good as the browser lets it be.
+function keeper(storage, clock = Date.now) {
+  let s = {};
+  try { const v = JSON.parse(storage.getItem(KEY)); if (v && typeof v === 'object') s = { front: Number(v.front), on: v.on === true, done: typeof v.done === 'string' ? v.done : '' }; } catch { /* none kept */ }
+  const set = (next) => { s = next; try { storage.setItem(KEY, JSON.stringify(s)); } catch { /* not kept */ } return s; };
+  return {
+    came: () => set(came(s, clock())),
+    seen: () => set(seen(s, clock())),
+    shown: (line) => shown(s, line),
+    // The owner opened `view` (and `id`, a bot's): true when that ended the line, so the page draws again.
+    open(line, view, id) { if (!s.on || !(view === 'chief' || opens(line, view, id))) return false; set(opened(s, line)); return true; },
+    state: () => s,
+  };
+}
+
+// The line as the list draws it: a button under the Chief's row, its words as the server wrote them (text, never markup).
+const html = (line, esc) => (line ? `<button type="button" class="catch-up" data-catch-up title="${esc(line.text)}"><span>${esc(line.text)}</span></button>` : '');
+
+const api = { AWAY_MS, TICK_MS, KEY, came, seen, shown, opened, opens, keeper, html };
+if (typeof module === 'object' && module.exports) module.exports = api;
+else root.CatchUp = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -204,6 +204,21 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
     val needs = waitingCount(waiting) // the one count, for the list's row and for Home's tab
     val chief by store.chief.value.collectAsState()
     val chiefBusy = chief?.busy == true // the logo's dot pulses while it works
+    // The catch-up line under the Chief's row (CatchUp, ADR 298): the server's, while this app shows it. A tap opens what it points to, which ends it (MainActivity).
+    val kept by app.settings.catchUp.collectAsState(initial = dev.botdot.app.data.CatchUp.Kept())
+    val catchLine = dev.botdot.app.data.CatchUp.shown(kept, chief?.catchUp)
+    val catchUpRow: (@Composable () -> Unit)? = catchLine?.let { line ->
+        {
+            CatchUpRow(line) {
+                val t = line.target
+                when {
+                    t.kind == "bot" && bots.orEmpty().any { it.id == t.id } -> onBot(t.id)
+                    t.kind == "needs" -> onNeedsYou()
+                    else -> onChief() // what it pointed to is gone
+                }
+            }
+        }
+    }
     val dash by store.dashboard.value.collectAsState()
     // The tiles on home, chosen in a sheet (#447): a long press on the Board's strip.
     var choosingHome by remember { mutableStateOf(false) }
@@ -479,7 +494,7 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
                     }
                 }
                 // The top group, as the web page's: Home (the Board), the Chief and Needs you, the one thing that waits for the owner.
-                topGroup(active, chiefName, chiefBusy, chief?.unread ?: 0, needs, onBoard = onHome, onChief = onChief, onNeeds = onNeedsYou)
+                topGroup(active, chiefName, chiefBusy, chief?.unread ?: 0, needs, onBoard = onHome, onChief = onChief, onNeeds = onNeedsYou, catchUp = catchUpRow)
                 item(key = "rooms") { RoomsRow(app) { onOpen("rooms") } }
                 if (bots?.isEmpty() == true && groups.isEmpty()) item(key = "empty") {
                     Text(tr("No bots yet. Ask the Chief of Staff to make one."), color = p.muted, modifier = Modifier.padding(Space.s16))
@@ -492,7 +507,7 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
             onRefresh = { scope.launch { refreshing = true; load(); refreshing = false } },
             modifier = Modifier.fillMaxSize(),
         ) {
-            KeypadSections(pages, ::look, onKey = openKey, onChief = onChief, modifier = Modifier.fillMaxSize().navigationBarsPadding(), chiefUnread = chief?.unread ?: 0, chiefBusy = chiefBusy, folded = folded, onFold = foldPage,
+            KeypadSections(pages, ::look, onKey = openKey, onChief = onChief, aboveChief = { catchUpRow?.invoke() }, modifier = Modifier.fillMaxSize().navigationBarsPadding(), chiefUnread = chief?.unread ?: 0, chiefBusy = chiefBusy, folded = folded, onFold = foldPage,
                 onMove = { k, place -> save(k.id, ListLayout.change(place, group = k is Keypad.Key.OfGroup, pinned = k.pinned)) }) {
                 AboveKeys()
                 if (bots != null && pages.isEmpty()) Text(tr("No bots yet. Ask the Chief of Staff to make one."), color = p.muted, modifier = Modifier.padding(Space.s16))
@@ -536,6 +551,7 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
                 }
                 item(key = "dashboard") { DashboardStrip(dash, list, onClick = onDashboard) }
                 if (!figures) item(key = "rooms") { RoomsRow(app) { onOpen("rooms") } }
+                catchUpRow?.let { row -> item(key = "catch-up") { row() } }
                 // One block for all of them, so a row you drag above the big figures or across a heading keeps being dragged.
                 items(layout, key = { it }) { row ->
                     val bot = byId[row]

@@ -132,13 +132,22 @@ const needsRowHTML = (n) => navRowHTML('data-nav="needs"', `<i class="nav-ico">$
 function chiefRowHTML(wide) {
   const chat = state.chats[0];
   const on = state.view === 'chief';
-  if (wide) return navRowHTML('data-contact="chief"', chiefFigure(), chiefTitle(), Unread.dots(state.chiefUnread, CHIEF_COLOR), on, `${chiefTitle()} · Esc`);
+  if (wide) return navRowHTML('data-contact="chief"', chiefFigure(), chiefTitle(), Unread.dots(state.chiefUnread, CHIEF_COLOR), on, `${chiefTitle()} · Esc`) + catchUpHTML();
   return `
       <button class="contact ${on ? 'active' : ''}" data-contact="chief" title="${esc(chiefTitle())}">
         ${chiefFigure()}
         <div class="grow"><div class="top"><span class="name">${esc(chiefTitle())}</span><span class="time">${esc(shortTime(chat?.updatedAt))}</span>${Unread.dots(state.chiefUnread, CHIEF_COLOR)}</div>
         <div class="prev">${esc(plain(chat?.preview))}</div></div>
-      </button>`;
+      </button>${catchUpHTML()}`;
+}
+// The catch-up line under the Chief's row (catch-up.js, ADR 298): the server's words, while this page shows it. A tap opens what it points to.
+const catchUpHTML = () => CatchUp.html(catchUp.shown(state.catchUpLine), esc);
+function openCatchUp() {
+  const line = state.catchUpLine;
+  const t = line?.target || {};
+  if (t.kind === 'bot' && botById(t.id)) return setView('bot', t.id); // show() ends the line
+  catchUp.open(line, 'chief'); // it pointed to Needs you, or to a bot that is gone
+  if (t.kind === 'needs') { if (isWide()) openHome(true); else setView('needs'); } else renderContacts();
 }
 // A row's status line (wide): Keypad.status's words with its dot, and while it works what it does now.
 const statusLine = (x) => { const s = keyStatus(x); return `<div class="st">${keyState(s, s.kind === 'working' ? liveLine(x) : '')}</div>`; };
@@ -217,6 +226,7 @@ function drawContacts(before = () => {}) {
   $$('[data-group-menu]').forEach((el) => (el.onclick = () => openGroupMenu(el.dataset.groupMenu)));
   wireDrags();
   $$('[data-nav]').forEach((el) => (el.onclick = () => openHome(el.dataset.nav === 'needs')));
+  $$('[data-catch-up]').forEach((el) => (el.onclick = openCatchUp));
   $$('[data-contact]').forEach((el) => (el.onclick = () => {
     if (el.dataset.contact === 'chief') openChief();
     else if (el.dataset.contact === 'dashboard') setView('dashboard');
@@ -242,7 +252,7 @@ function drawHTML(el, html) {
   return true;
 }
 // The Chief's row (Esc): the chat with new replies, else the one its preview shows.
-const openChief = () => openChiefChat((state.chats.find((c) => Unread.count(c)) || state.chats[0])?.id || null);
+const openChief = () => { catchUp.open(state.catchUpLine, 'chief'); openChiefChat((state.chats.find((c) => Unread.count(c)) || state.chats[0])?.id || null); };
 
 // The projects, from a server with `company` (company.js loads them). Home shows every bot and chat, team ones too.
 const spaceProjects = () => ((state.features || []).includes('company') ? state.projects || (state.company ? [state.company] : []) : []);
@@ -376,6 +386,8 @@ function drawKeypadSections(pages) {
   $$('[data-section-fold]', sections).forEach((el) => (el.onclick = () => foldPage(pages[Number(el.dataset.sectionFold)])));
   $$('[data-section-key]', sections).forEach((el) => (el.onclick = () => { const [n, i] = el.dataset.sectionKey.split('.').map(Number); openKey(pages[n].keys[i]); }));
   // The Chief's field: its head, its name where the message goes, and the send arrow. A tap opens its chat, ready to write in.
+  const line = $('#kp-catch-up');
+  if (line) { const h = catchUpHTML(); line.classList.toggle('hidden', !h); drawHTML(line, h); $$('[data-catch-up]', line).forEach((el) => (el.onclick = openCatchUp)); }
   drawHTML(chief, `${chiefFigure()}<span>${esc(chiefTitle())}</span>${Unread.dots(state.chiefUnread, CHIEF_COLOR)}<i class="kp-send">${SEND_ARROW}</i>`);
   chief.title = messageChief();
   chief.onclick = askChief;

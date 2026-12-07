@@ -673,5 +673,27 @@
   "The Chief is doing this one.": "Esta está com o Chefe.",
   "A newer version of this mail has replaced it.": "Uma versão mais nova deste e-mail o substituiu.",
   "botdot no longer has this action. Ask the Chief for it again.": "O botdot não tem mais esta ação. Peça de novo ao Chefe.",
-  "Give from and to as days like 2026-10-01, with from no later than to.": "Informe `from` e `to` como dias, como 2026-10-01, com `from` não posterior a `to`."
+  "Give from and to as days like 2026-10-01, with from no later than to.": "Informe `from` e `to` como dias, como 2026-10-01, com `from` não posterior a `to`.",
+  "{who} wait for your OK": {
+    "one": "{who} aguarda sua aprovação",
+    "many": "{who} aguardam sua aprovação",
+    "other": "{who} aguardam sua aprovação"
+  },
+  "{who} have cards in Needs you": {
+    "one": "{who} tem um cartão em «Aguardando você»",
+    "many": "{who} têm cartões em «Aguardando você»",
+    "other": "{who} têm cartões em «Aguardando você»"
+  },
+  "Jobs of {who} failed": {
+    "one": "A tarefa de {who} falhou",
+    "many": "As tarefas de {who} falharam",
+    "other": "As tarefas de {who} falharam"
+  },
+  "Reports from {who} are ready": {
+    "one": "O relatório de {who} está pronto",
+    "many": "Os relatórios de {who} estão prontos",
+    "other": "Os relatórios de {who} estão prontos"
+  },
+  "{a} and {b}": "{a} e {b}",
+  "{a}, {b} and others": "{a}, {b} e outros"
 }

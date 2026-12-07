@@ -95,6 +95,20 @@ internal fun Pin(color: String?, state: String, name: String, modifier: Modifier
     }
 }
 
+/** The test tag of the catch-up line. */
+internal const val CATCH_UP = "catch-up"
+
+/**
+ * The catch-up line (CatchUp, ADR 298): one quiet line under the Chief's row, in the server's words; a tap opens what it points to. It is botdot's
+ * state line, not a message: no dot, no sound, in no chat.
+ */
+@Composable
+internal fun CatchUpRow(line: dev.botdot.app.data.CatchUpLine, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val p = LocalPaper.current
+    Text(line.text, color = p.muted, fontSize = Type.s12, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        modifier = modifier.fillMaxWidth().clickable(onClickLabel = line.text, onClick = onClick).padding(horizontal = Space.s16, vertical = Space.s4).testTag(CATCH_UP))
+}
+
 /**
  * A row of the list: a bot, or a group. [picture]: what stands in the head's place (a group's members). [who]: the
  * bot named before the line under the name ("Coder: …"), in a group's row.

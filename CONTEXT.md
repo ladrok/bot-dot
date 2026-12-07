@@ -166,6 +166,10 @@ _Avoid_: tag, ping
 A reply in a bot's chat or a Chief chat that is meant for the user and that they have not read: a bot's answer to them, a scheduled report that reached them, a run that couldn't finish, or a Chief reply. A run another bot or the Chief started, and a quiet run, are never one. The botdot server decides it, the same for every app.
 _Avoid_: unread message, notification, badge
 
+**Catch-up line**:
+The one line under the Chief's row after the app was away for 4 hours or more: what matters most, naming up to two bots and never counting ("Web Surfer and Coder wait for your OK", "Research's report is ready"). The botdot server writes it by rules, without a model; each app decides when to show it, and it goes once the user opens what it points to or the Chief's chat. It is botdot's state line, not a message: it is in no chat, rings nothing and counts against none of the Chief's limits (ADR 298).
+_Avoid_: summary, digest, notification, banner
+
 **Working line**:
 The one line under a working bot's chat and in its row in the list, with Stop beside it. The botdot server decides its text and changes it as the run goes on ("Reading nytimes.com", "Starting its computer"); it starts with the opening line when the bot wrote one. The server keeps it only while that run is going on, and it is gone when the answer arrives. A member's turn in a group has one too, under its name, and the Chief of Staff's line while it replies reads the same way: its opening line first, then the server's words for what it is doing. A script job has none: it has no run while its script runs. It is never a new reply and never part of the chat.
 _Avoid_: status message, progress message, narration

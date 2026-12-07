@@ -161,4 +161,26 @@ class PhoneKeysUiTest {
         val chief = rule.onNodeWithTag(CHIEF_FIELD).getUnclippedBoundsInRoot()
         assertTrue("the fade sits right over the Chief's field", fade.bottom <= chief.top)
     }
+
+    @Test @Config(qualifiers = "w390dp-h800dp")
+    fun theCatchUpLineStandsOverTheChiefsFieldAndATapOpensWhatItPointsTo() {
+        var opened = 0
+        rule.setContent {
+            val line = dev.botdot.app.data.CatchUpLine("k1", "Coder waits for your OK", dev.botdot.app.data.CatchUpTarget("needs"))
+            KeypadSections(pages, ::look, onKey = {}, onChief = {}, modifier = Modifier.fillMaxSize(), aboveChief = { CatchUpRow(line) { opened++ } })
+        }
+        rule.onNodeWithTag(CATCH_UP).assertIsDisplayed()
+        rule.onNodeWithText("Coder waits for your OK").assertIsDisplayed()
+        val line = rule.onNodeWithTag(CATCH_UP).getUnclippedBoundsInRoot()
+        val chief = rule.onNodeWithTag(CHIEF_FIELD).getUnclippedBoundsInRoot()
+        assertTrue("the line is over the Chief's field", line.bottom <= chief.top)
+        rule.onNodeWithTag(CATCH_UP).performClick()
+        assertEquals(1, opened)
+    }
+
+    @Test @Config(qualifiers = "w390dp-h800dp")
+    fun withNoCatchUpLineThereIsNone() {
+        rule.setContent { KeypadSections(pages, ::look, onKey = {}, onChief = {}, modifier = Modifier.fillMaxSize()) }
+        rule.onAllNodesWithTag(CATCH_UP).assertCountEquals(0)
+    }
 }

@@ -2331,6 +2331,12 @@ a.g-name:hover, a.g-name:focus-visible { text-decoration: underline; text-underl
 .kp-chief span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kp-send { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--ink); color: var(--ink-text); }
 .kp-send svg { width: 20px; height: 20px; }
+/* The catch-up line (catch-up.js, ADR 298): one quiet line under the Chief's row, in the list and above the Chief's field on a phone's home. */
+.catch-up { display: block; width: 100%; border: 0; background: transparent; text-align: left; padding: 0 var(--sp-12) var(--sp-8) var(--sp-16); color: var(--muted); font-size: var(--fs-12); cursor: pointer; }
+.catch-up span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.catch-up:hover span { color: var(--text); }
+.kp-catch-up { flex: none; margin: var(--sp-8) var(--sp-16) 0; }
+.kp-catch-up .catch-up { padding: 0 var(--sp-12); }
 /* Quote (#97, chief.js initQuote): by text selected in a chat message, above it (below on a touch screen). */
 .quote-btn { position: fixed; z-index: 40; border: 0; background: var(--fill); color: var(--text); padding: var(--sp-8) var(--sp-16); border-radius: var(--r-pill); font: inherit; font-size: var(--fs-14); font-weight: 400; cursor: pointer; box-shadow: var(--lift), var(--sh-lg); }
 .quote-btn:hover { background: var(--line-2); }

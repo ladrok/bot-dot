@@ -705,6 +705,7 @@ data class WaitingPlan(val from: BotRef = BotRef(), val text: String = "")
 data class ChiefOverview(
     val chief: ChiefInfo = ChiefInfo(), val chats: List<ChiefChatSummary> = emptyList(), val busy: Boolean = false,
     val unread: Int = 0, // the new replies of all its chats, for the Chief's one place in the list
+    val catchUp: CatchUpLine? = null, // the line for its row after hours away (CatchUp, ADR 298)
 )
 
 @Serializable

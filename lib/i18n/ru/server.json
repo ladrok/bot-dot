@@ -673,5 +673,27 @@
   "The Chief is doing this one.": "Этим занимается Шеф.",
   "A newer version of this mail has replaced it.": "Его заменила более новая версия этого письма.",
   "botdot no longer has this action. Ask the Chief for it again.": "У botdot больше нет этого действия. Попросите Шефа ещё раз.",
-  "Give from and to as days like 2026-10-01, with from no later than to.": "Укажите `from` и `to` как дни вида 2026-10-01, причём `from` не должен быть позже `to`."
+  "Give from and to as days like 2026-10-01, with from no later than to.": "Укажите `from` и `to` как дни вида 2026-10-01, причём `from` не должен быть позже `to`.",
+  "{who} wait for your OK": {
+    "one": "{who} ждёт вашего согласия",
+    "few": "{who} ждут вашего согласия",
+    "many": "{who} ждут вашего согласия"
+  },
+  "{who} have cards in Needs you": {
+    "one": "{who}: карточка в «Ждёт вас»",
+    "few": "{who}: карточки в «Ждёт вас»",
+    "many": "{who}: карточки в «Ждёт вас»"
+  },
+  "Jobs of {who} failed": {
+    "one": "Не удалось завершить задание: {who}",
+    "few": "Не удалось завершить задания: {who}",
+    "many": "Не удалось завершить задания: {who}"
+  },
+  "Reports from {who} are ready": {
+    "one": "Отчёт готов: {who}",
+    "few": "Отчёты готовы: {who}",
+    "many": "Отчёты готовы: {who}"
+  },
+  "{a} and {b}": "{a} и {b}",
+  "{a}, {b} and others": "{a}, {b} и другие"
 }

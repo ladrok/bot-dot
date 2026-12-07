@@ -181,6 +181,13 @@
   "{when}, and when called": "{when}, en bij aanroep",
   "When a file arrives in {folder}": "Wanneer er een bestand in {folder} aankomt",
   "When a file named {names} arrives in {folder}": "Wanneer er een bestand met de naam {names} in {folder} aankomt",
+  "When a file arrives in {folder} on the computer": "Wanneer er een bestand in {folder} op de computer aankomt",
+  "When a file named {names} arrives in {folder} on the computer": "Wanneer er een bestand met de naam {names} in {folder} op de computer aankomt",
+  "the computer is off": "de computer staat uit",
+  "the folder is not on the computer": "de map staat niet op de computer",
+  "the folder could not be read on the computer": "de map kon niet op de computer worden gelezen",
+  "{when} ({why})": "{when} ({why})",
+  "A script job cannot start when a file arrives on the computer: a script runs here, on botdot, and cannot open a file there.": "Een scripttaak kan niet starten wanneer er een bestand op de computer aankomt: een script draait hier, op botdot, en kan daar geen bestand openen.",
   "A job that starts when a file arrives has no time of its own: give no at, or take the folder away with folder: \"\" to run it at that time.": "Een taak die start wanneer er een bestand aankomt, heeft geen eigen tijdstip: geef geen at, of haal de map weg met folder: \"\" om de taak op dat tijdstip te laten lopen.",
   "in a run you did not start": "in een uitvoering die jij niet startte",
   "from its memory review": "uit zijn geheugenreview",
@@ -696,5 +703,11 @@
   "Alerts above {value}": "Meldt bij meer dan {value}",
   "Alerts below {value}": "Meldt bij minder dan {value}",
   "Alerts when it is {value}": "Meldt als het {value} is",
-  "Alerts when it changes from {value}": "Meldt als het verandert van {value}"
+  "Alerts when it changes from {value}": "Meldt als het verandert van {value}",
+  "Don't ask me these": "Dit soort vragen niet meer stellen",
+  "I'm {name}, your Chief of Staff. A few quick questions so I can start in the right place; skip any of them.": "Ik ben {name}, je Stafchef. Een paar korte vragen, zodat ik weet waar ik moet beginnen; sla over wat je wilt.",
+  "What do you do?": "Wat voor werk doe je?",
+  "Skip": "Overslaan",
+  "The Chief is still getting to know you, so this waits for your OK. A yes does exactly this.": "De Chef is je nog aan het leren kennen, dus dit wacht op je akkoord. Een ja doet precies dit.",
+  "Answer from {who}": "Antwoord van {who}"
 }

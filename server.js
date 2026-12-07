@@ -184,6 +184,8 @@ chief.attentionWith({
   cardAsks: () => { const company = require('./lib/routes/company'); return company.store.list().filter((c) => !c.archived && c.phase === 'running').flatMap((c) => require('./lib/project-overview').asksOf(company.board.cards.list(c.id)).map((a) => ({ id: a.id, at: a.at, text: `${a.name}: ${a.text}` }))); },
   lastMessageAt: () => activity.lastMessageAt(),
 });
+// The interview of a new account (ADR 304) waits for its first-run setup.
+chief.interviewWith({ setupDone: () => !!setup.get().done });
 B.onRunStarted((meta, carried) => { connectorApprovals.runStarted(meta, carried); irreversibleSteps.runStarted(meta); });
 B.onRunEnded((meta) => { connectorApprovals.runEnded(meta); irreversibleSteps.runEnded(meta); roomRuns.runEnded(meta); });
 // A Chief turn gets connected apps when the owner started it, or when a late yes on its card did (ADR 047): every
@@ -388,7 +390,7 @@ const callAddresses = calls.addresses(B.DATA_DIR, ACCOUNT);
 // ---------- the live feed ----------
 
 const API_VERSION = 1;
-const FEATURES = ['events', 'uploads', 'setup', 'updates', 'jobs-pause', 'chief', 'vault-requests', 'bitwarden', 'memory', 'bot-messages', 'chief-suggestions', 'backups', 'android-app', 'inbox', 'figure', 'outfits', 'unread', 'opening-line', 'working-line', 'ratings', 'tools', 'vault-types', 'needs-text', 'message-key', 'ask-continues', 'connector-waits', 'custom-mcp-servers', 'message-waits', 'ended-by', 'job-line', 'asks-you', 'decline-words', 'staged-changes', 'proposal-carries-on', 'memory-chips', 'memory-cards', 'memory-forget', 'change-summary', 'groups', 'job-calls', 'self-built', 'accounts', 'passkeys', 'vault-in-computer', 'chief-skills', 'vault-ssh-keys', 'chief-name', 'claude-api-key', 'llm-provider', 'provider-model-catalog', 'provider-model-settings', 'provider-mix', 'connection-limits', 'vault-switch', 'chief-action', 'web-push', 'notification-events', 'job-notify', 'job-call-signed', 'computer-reset', 'old-computer-copy', 'computer-usage', 'group-all', 'vault-remove', 'vault-ssh-key-add', 'vault-github-app', 'vault-files', 'steer', 'chief-steer', 'reply-draft', 'chief-ssh-key-add', 'chief-ssh-key-change', 'chief-vault-remove', 'chief-connectors', 'whats-new', 'duplicate-bot', 'skill-commands', 'notes-wake', 'bot-files', 'vault-file', 'override', 'document-viewer', 'chat-attachments', 'more-always', 'ask-batches', 'plan', 'pins-shared', 'workspace-files', 'token-usage', 'bot-reminders', 'document-export', 'document-google-docs', 'bot-hotkeys', 'pages', 'pages-all', 'chief-pages', 'room-settings', 'room-runs', 'board-blocks', 'page-blocks', 'interactive-pages', 'chief-files', 'chief-jobs', 'mail-draft', 'tile-change', 'home-tiles', 'board-refresh', 'pages-board', 'page-mentions', 'bot-always-allowed', 'job-logins', 'site-icons', 'boat-computer', 'boat-size', 'computer-move', 'boat-desktop', 'boat-desktop-vnc', 'workspace-folders', 'projects', 'account-computer', 'computer-place-admin', 'bot-computer-place', 'boat-own-key', 'bot-own-machine', 'boat-size-admin', 'workspace-search', 'file-mentions', 'files-explorer', 'reply-to', 'language', 'languages', 'company', 'company-team', 'company-about', 'about-project', 'company-checkins', 'company-leads', 'product-cards', 'project-todos', 'company-decisions', 'company-standup', 'project-calendar', 'team-chats', 'projects-many', 'company-display', 'objective-sources', 'project-settings', 'project-mentions', 'project-folder', 'project-cards', 'project-board', 'project-layout', 'project-empty', 'project-delivery', 'project-logins', 'project-screens', 'team-reaches', 'project-starter', 'objective-change', 'group-notes', 'project-ongoing', 'objective-remove', 'vault-save', 'team-chat-rename', 'team-chat-members', 'team-chat-lead', 'team-chat-delete', 'project-lead', 'storage', 'backup-alerts', 'backup-download', 'project-files', 'phone-upload', 'tile-confirm', 'connect-cards', 'proxies', 'connector-accounts', 'every-bot-always', 'advanced', 'everything-allowed', 'project-chief', 'vault-categories', 'board-tidy', 'project-manager', 'project-manager-bot', 'teammate-steer', 'screen-done', 'project-bots', 'project-overview', 'overview-board', 'project-conversation', 'project-updates', 'project-update-card', 'asks-several', 'setup-existing-bots', 'watches', 'card-text-size', 'group-steer', 'computer-card', 'choices-dismiss', 'ui-catalog', 'ui-live', 'rooms-every-bot', 'update-offer', 'version-update-card', 'card-edit', 'card-queue', 'html-preview', 'html-preview-bundle', 'card-asks-in-needs', 'card-cadence', 'todo-progress', 'facts-card', 'prepared-actions', 'notification-answers', 'catch-up-line', 'file-jobs', 'tile-alert'];
+const FEATURES = ['events', 'uploads', 'setup', 'updates', 'jobs-pause', 'chief', 'vault-requests', 'bitwarden', 'memory', 'bot-messages', 'chief-suggestions', 'backups', 'android-app', 'inbox', 'figure', 'outfits', 'unread', 'opening-line', 'working-line', 'ratings', 'tools', 'vault-types', 'needs-text', 'message-key', 'ask-continues', 'connector-waits', 'custom-mcp-servers', 'message-waits', 'ended-by', 'job-line', 'asks-you', 'decline-words', 'staged-changes', 'proposal-carries-on', 'memory-chips', 'memory-cards', 'memory-forget', 'change-summary', 'groups', 'job-calls', 'self-built', 'accounts', 'passkeys', 'vault-in-computer', 'chief-skills', 'vault-ssh-keys', 'chief-name', 'claude-api-key', 'llm-provider', 'provider-model-catalog', 'provider-model-settings', 'provider-mix', 'connection-limits', 'vault-switch', 'chief-action', 'web-push', 'notification-events', 'job-notify', 'job-call-signed', 'computer-reset', 'old-computer-copy', 'computer-usage', 'group-all', 'vault-remove', 'vault-ssh-key-add', 'vault-github-app', 'vault-files', 'steer', 'chief-steer', 'reply-draft', 'chief-ssh-key-add', 'chief-ssh-key-change', 'chief-vault-remove', 'chief-connectors', 'whats-new', 'duplicate-bot', 'skill-commands', 'notes-wake', 'bot-files', 'vault-file', 'override', 'document-viewer', 'chat-attachments', 'more-always', 'ask-batches', 'plan', 'pins-shared', 'workspace-files', 'token-usage', 'bot-reminders', 'document-export', 'document-google-docs', 'bot-hotkeys', 'pages', 'pages-all', 'chief-pages', 'room-settings', 'room-runs', 'board-blocks', 'page-blocks', 'interactive-pages', 'chief-files', 'chief-jobs', 'mail-draft', 'tile-change', 'home-tiles', 'board-refresh', 'pages-board', 'page-mentions', 'bot-always-allowed', 'job-logins', 'site-icons', 'boat-computer', 'boat-size', 'computer-move', 'boat-desktop', 'boat-desktop-vnc', 'workspace-folders', 'projects', 'account-computer', 'computer-place-admin', 'bot-computer-place', 'boat-own-key', 'bot-own-machine', 'boat-size-admin', 'workspace-search', 'file-mentions', 'files-explorer', 'reply-to', 'language', 'languages', 'company', 'company-team', 'company-about', 'about-project', 'company-checkins', 'company-leads', 'product-cards', 'project-todos', 'company-decisions', 'company-standup', 'project-calendar', 'team-chats', 'projects-many', 'company-display', 'objective-sources', 'project-settings', 'project-mentions', 'project-folder', 'project-cards', 'project-board', 'project-layout', 'project-empty', 'project-delivery', 'project-logins', 'project-screens', 'team-reaches', 'project-starter', 'objective-change', 'group-notes', 'project-ongoing', 'objective-remove', 'vault-save', 'team-chat-rename', 'team-chat-members', 'team-chat-lead', 'team-chat-delete', 'project-lead', 'storage', 'backup-alerts', 'backup-download', 'project-files', 'phone-upload', 'tile-confirm', 'connect-cards', 'proxies', 'connector-accounts', 'every-bot-always', 'advanced', 'everything-allowed', 'project-chief', 'vault-categories', 'board-tidy', 'project-manager', 'project-manager-bot', 'teammate-steer', 'screen-done', 'project-bots', 'project-overview', 'overview-board', 'project-conversation', 'project-updates', 'project-update-card', 'asks-several', 'setup-existing-bots', 'watches', 'card-text-size', 'group-steer', 'computer-card', 'choices-dismiss', 'ui-catalog', 'ui-live', 'rooms-every-bot', 'update-offer', 'version-update-card', 'card-edit', 'card-queue', 'html-preview', 'html-preview-bundle', 'card-asks-in-needs', 'card-cadence', 'todo-progress', 'facts-card', 'prepared-actions', 'notification-answers', 'catch-up-line', 'file-jobs', 'file-jobs-computer', 'tile-alert'];
 const PKG_VERSION = (() => { try { return require('./package.json').version; } catch { return '0'; } })();
 const GIT_REV = (() => { try { return require('child_process').execFileSync('git', ['rev-parse', 'HEAD'], { cwd: __dirname, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { return null; } })();
 
@@ -767,16 +769,21 @@ function heldTitle(method, parts, body) {
 // done. Its answer has `held: true`, which the Chief's tools pass on as it is (mcp-server.js).
 // read: the body, when the route has read it already.
 // The query (`?project=`, #689) is kept with it: the change is done to the project it was asked of.
-async function holdAfterWeb(req, res, method, parts, chatId, turn, read = null) {
+// interview: the card is for a bot made in a turn that answers the interview (ADR 304), not for the web: no type is always allowed there.
+async function holdAfterWeb(req, res, method, parts, chatId, turn, read = null, { interview = false } = {}) {
   const query = new URL(req.url || '/', 'http://botdot').search;
   const body = read || (method === 'DELETE' ? {} : await readBody(req));
   // A type the owner always allowed on such a card (#280) is done now, as a yes on its card would do it.
   const type = asksLib.afterWebType(method, parts.join('/'), body);
-  if (type && B.settings.afterWeb().includes(type)) {
+  if (!interview && type && B.settings.afterWeb().includes(type)) {
     const out = await replayAsChief({ method, path: parts.join('/'), query, body, chatId, startedBy: turn.startedBy });
     return send(res, out.status, out.body);
   }
-  const a = asks.add({ kind: 'chief-action', botId: null, chatId, method, path: parts.join('/'), ...(query ? { query } : {}), body, title: heldTitle(method, parts, body), startedBy: turn.startedBy });
+  const title = heldTitle(method, parts, body);
+  // The card's own words, not "after reading the web": why it waits, and its line in the feed.
+  const why = interview ? { meta: tr(B.settings.get().language, 'The Chief is still getting to know you, so this waits for your OK. A yes does exactly this.'), text: title } : {};
+  const a = asks.add({ kind: 'chief-action', botId: null, chatId, method, path: parts.join('/'), ...(query ? { query } : {}), body, title, ...why, startedBy: turn.startedBy });
+  if (interview) return send(res, 202, { held: true, id: a.id, say: "Not made yet: the interview is still open, so this waits for the user's OK on a card in Needs you. When they approve, botdot makes it exactly as you sent it and tells you in this chat. Tell the user in one line that it waits for them; don't send it again, and don't make the other bots of your proposal before they say yes to it." });
   return send(res, 202, { held: true, id: a.id, say: "Not done yet: you read the web in this chat, so this waits for the user's OK on a card in Needs you. When they approve, botdot does it exactly as you sent it and tells you in this chat. Tell the user in one line that it waits for them; don't send it again." });
 }
 // The owner's yes on such a card: the request is done now, as it was sent, with the Chief's rights and nothing
@@ -860,7 +867,8 @@ const watches = (() => {
       },
       // The owner's Gmail, the bot's own account of it (ADR 174): one read action.
       async mail(w, query) {
-        const account = (w.botId && B.bots.get(w.botId)?.accounts?.gmail) || null;
+        // The Chief's watch that botdot set for a mail's answer reads the account the mail went from (ADR 311).
+        const account = w.account || (w.botId && B.bots.get(w.botId)?.accounts?.gmail) || null;
         const data = await B.connectors.execute('gmail', 'GMAIL_FETCH_EMAILS', { query, max_results: 5, include_payload: false, verbose: false }, null, () => {}, { account });
         return require('./lib/app-signals').mailOf(data);
       },
@@ -871,10 +879,14 @@ const watches = (() => {
       // Its plan first: the look's agenda cuts each item to one line.
       return chief.addReminder({ text: watchesLib.checkText(w, why, read), at: new Date().toISOString(), chatId: w.chatId || null, check: true });
     },
+    // A watch botdot set for the answer to a mail the owner sent (ADR 311): its deadline is an item for the next look; nothing else wakes anyone.
+    auto(w) { if (w.auto?.kind === 'noreply') chief.noReply.add(w.auto); },
     changed: (botId) => feed.emit('watches', { botId: botId || null }),
   });
 })();
 watches.start();
+// A prepared mail that the owner's tap sent is watched for its answer, 3 days (ADR 311).
+chief.mailSentWith({ sent: (sent) => require('./lib/no-reply').watchAnswer(watches, sent) });
 const ctx = { ACCOUNT, audit, watches, storage, secretFiles, callKeys, callRefusals, keys, vault, bitwarden, store, readyForSecrets, setup, updates,
   UPDATES_BY_ADMIN, BY_ADMIN, board: dashboard.valueOf(), asks, connectorApprovals, irreversibleSteps,
   withdrawCards: require('./lib/withdraw-cards').create({ asks, loginRequests, connectorApprovals, irreversibleSteps, roomRuns }), roomRuns, backups, backupAlert, updateOffer, connectedApps, tools, chiefReview, connectAsks, PORT,
@@ -962,6 +974,9 @@ async function api(req, res, url, replay = null) {
   const creation = require('./lib/project-creation');
   const proposalOnly = creation.mayPropose(m, parts, url, creating);
   if (creation.planning(creating) && m !== 'GET' && !proposalOnly) return send(res, 409, { error: 'This project is still being planned. Propose its first step and wait for the owner to review it.' });
+  // A bot made in a turn that answers the interview, the owner's yes to the proposal apart, waits on a card for the owner's OK (ADR 304): the turn may be the
+  // one that proposes the team or changes the proposal, or the owner asking for something else, and botdot cannot tell them apart. The OK is the yes, or the owner's own request.
+  if (by === 'chief' && !replay && standing()?.interviewing && m === 'POST' && parts[0] === 'bots' && (!parts[1] || (parts[2] === 'duplicate' && !parts[3]))) return holdAfterWeb(req, res, m, parts, chiefChat, standing(), null, { interview: true });
   if (!proposalOnly && by === 'chief' && !replay && heldAfterWeb(m, parts) && standing()?.web && !ownersJobAfterWeb(m, parts, standing())) return holdAfterWeb(req, res, m, parts, chiefChat, standing());
 
   const r = { parts, m, by, chiefChat, standing, replay };

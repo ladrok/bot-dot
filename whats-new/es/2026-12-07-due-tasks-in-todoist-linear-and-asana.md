@@ -1,0 +1,4 @@
+Los pendientes con fecha de Todoist, Linear y Asana llegan al Jefe
+- Con Todoist, Linear o Asana conectado, el Jefe nota por sí mismo un pendiente asignado a ti que vence hoy o ya está vencido.
+- El Jefe puede contártelo, con su nombre, su día y un enlace. Un pendiente que terminas o pasas a otro día desaparece.
+- botdot solo los lee, cada 15 minutos y nunca en tus horas de silencio. Los vencidos cuentan junto con los pendientes vencidos de tus proyectos.

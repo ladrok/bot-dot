@@ -112,3 +112,12 @@ test('settings: care starts on; care and careQuiet are checked', () => {
   assert.throws(() => settings.update({ careQuiet: ['mood'] }), /careQuiet must be a list of/);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('settings: a damaged settings.json turns the Chief\'s questions off, a missing one leaves them on (ADR 305)', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-set-'));
+  const settings = require('../lib/settings').create(dir);
+  assert.equal(settings.get().questions, true, 'no file yet');
+  fs.writeFileSync(path.join(dir, 'settings.json'), '{ "questions": fal');
+  assert.equal(settings.get().questions, false, 'a file that cannot be read may have held the owner\'s "Don\'t ask me these"');
+  fs.rmSync(dir, { recursive: true, force: true });
+});

@@ -110,6 +110,8 @@ async function startServer({ dir, env = {}, broker = false, wait = true, account
       BOT_DOT_GROUP_NOTES: 'off',
       // A new bot's first message (lib/hello.js) would be a run in every test that makes a bot; its own tests switch it on.
       BOT_DOT_HELLO_DELAY_MS: 'off',
+      // A new account's first message (lib/interview.js) would be a chat in every test that finishes the setup; its own tests switch it on.
+      BOT_DOT_INTERVIEW: 'off',
       // A project's new lead asking how often to report (lib/routes/company.js) would be a run after every team made; its own tests switch it on.
       BOT_DOT_LEAD_DELAY_MS: 'off',
       // The tests don't wait for the clock: srv.tick() runs the scheduler's next minute now (server.js test-tick),
@@ -557,7 +559,7 @@ async function unfoldTeams(page, until = null) {
 }
 
 const { fakeMcpRemote } = require('./fixtures/fake-mcp-remote');
-// The times in use (timesInUse, timesFrom) are ADR 297's, tested in look-hours.test.js, and weekAhead is ADR 298's, tested in week-look.test.js:
+// The times in use (timesInUse, timesFrom) are ADR 297's, tested in look-hours.test.js, weekAhead is ADR 298's, tested in week-look.test.js, and questions is ADR 305's, tested in chief-look-question.test.js:
 // the rest of the status is what is compared here.
-const plainStatus = (s) => Object.fromEntries(Object.entries(s).filter(([k]) => k !== 'timesInUse' && k !== 'timesFrom' && k !== 'weekAhead'));
+const plainStatus = (s) => Object.fromEntries(Object.entries(s).filter(([k]) => k !== 'timesInUse' && k !== 'timesFrom' && k !== 'weekAhead' && k !== 'questions'));
 module.exports = { plainStatus, fakeMcpRemote, streamOf, followStream, unfoldTeams, withAlways, ALWAYS_TOOLS, boatShown, REAPED, IN_OWN_FOLDER, vaultSecret, hookCall, startServer, freePort, restartServer, readData, writeData, setJobs, setQueue, onceItem, runNowItem, feed, zip, makeBot, seedRuns, QUIET_RUN, BOT_TO_BOT_RUN, heldRun, self, sharedByBot, waitFor, sleep, serverDay, fakeDocker, fakeConnectedApp, connectorEnv, ROOT };

@@ -181,6 +181,13 @@
   "{when}, and when called": "{when}, dan saat dipanggil",
   "When a file arrives in {folder}": "Saat ada file masuk ke {folder}",
   "When a file named {names} arrives in {folder}": "Saat ada file bernama {names} masuk ke {folder}",
+  "When a file arrives in {folder} on the computer": "Saat ada file masuk ke {folder} di komputer",
+  "When a file named {names} arrives in {folder} on the computer": "Saat ada file bernama {names} masuk ke {folder} di komputer",
+  "the computer is off": "komputer mati",
+  "the folder is not on the computer": "folder tidak ada di komputer",
+  "the folder could not be read on the computer": "folder tidak bisa dibaca di komputer",
+  "{when} ({why})": "{when} ({why})",
+  "A script job cannot start when a file arrives on the computer: a script runs here, on botdot, and cannot open a file there.": "Tugas skrip tidak bisa mulai saat ada file masuk di komputer: skrip berjalan di sini, di botdot, dan tidak bisa membuka file di sana.",
   "A job that starts when a file arrives has no time of its own: give no at, or take the folder away with folder: \"\" to run it at that time.": "Tugas yang mulai saat ada file masuk tidak punya waktu sendiri: jangan beri at, atau hapus folder dengan folder: \"\" agar tugas berjalan pada waktu itu.",
   "in a run you did not start": "di proses yang tidak kamu mulai",
   "from its memory review": "dari tinjauan ingatannya",
@@ -690,5 +697,11 @@
   "Alerts above {value}": "Peringatan di atas {value}",
   "Alerts below {value}": "Peringatan di bawah {value}",
   "Alerts when it is {value}": "Peringatan saat nilainya {value}",
-  "Alerts when it changes from {value}": "Peringatan saat nilainya berubah dari {value}"
+  "Alerts when it changes from {value}": "Peringatan saat nilainya berubah dari {value}",
+  "Don't ask me these": "Jangan tanya hal seperti ini lagi",
+  "I'm {name}, your Chief of Staff. A few quick questions so I can start in the right place; skip any of them.": "Aku {name}, Kepala Staf-mu. Beberapa pertanyaan singkat supaya aku tahu harus mulai dari mana; lewati saja yang kamu mau.",
+  "What do you do?": "Apa pekerjaanmu?",
+  "Skip": "Lewati",
+  "The Chief is still getting to know you, so this waits for your OK. A yes does exactly this.": "Kepala Staf masih berkenalan denganmu, jadi ini menunggu persetujuanmu. Jawaban ya melakukan persis ini.",
+  "Answer from {who}": "Balasan dari {who}"
 }

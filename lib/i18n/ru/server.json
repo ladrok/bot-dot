@@ -181,6 +181,13 @@
   "{when}, and when called": "{when}, а также по вызову",
   "When a file arrives in {folder}": "Когда в {folder} появляется файл",
   "When a file named {names} arrives in {folder}": "Когда в {folder} появляется файл с именем {names}",
+  "When a file arrives in {folder} on the computer": "Когда на компьютере в {folder} появляется файл",
+  "When a file named {names} arrives in {folder} on the computer": "Когда на компьютере в {folder} появляется файл с именем {names}",
+  "the computer is off": "компьютер выключен",
+  "the folder is not on the computer": "папки нет на компьютере",
+  "the folder could not be read on the computer": "не удалось прочитать папку на компьютере",
+  "{when} ({why})": "{when} ({why})",
+  "A script job cannot start when a file arrives on the computer: a script runs here, on botdot, and cannot open a file there.": "Задание со скриптом не может запускаться появлением файла на компьютере: скрипт выполняется здесь, в botdot, и не может открыть файл там.",
   "A job that starts when a file arrives has no time of its own: give no at, or take the folder away with folder: \"\" to run it at that time.": "У задания, которое запускается появлением файла, нет своего времени: не указывай at или убери папку через folder: \"\", чтобы оно запускалось в это время.",
   "in a run you did not start": "в запуске, который начали не вы",
   "from its memory review": "из обзора его памяти",
@@ -702,5 +709,11 @@
   "Alerts above {value}": "Уведомит, если больше {value}",
   "Alerts below {value}": "Уведомит, если меньше {value}",
   "Alerts when it is {value}": "Уведомит, если станет {value}",
-  "Alerts when it changes from {value}": "Уведомит, если изменится с {value}"
+  "Alerts when it changes from {value}": "Уведомит, если изменится с {value}",
+  "Don't ask me these": "Больше не спрашивать",
+  "I'm {name}, your Chief of Staff. A few quick questions so I can start in the right place; skip any of them.": "Я {name}, ваш Начальник штаба. Несколько коротких вопросов, чтобы понять, с чего начать; любой можно пропустить.",
+  "What do you do?": "Чем вы занимаетесь?",
+  "Skip": "Пропустить",
+  "The Chief is still getting to know you, so this waits for your OK. A yes does exactly this.": "Шеф ещё знакомится с вами, поэтому это ждёт вашего согласия. «Да» сделает ровно это.",
+  "Answer from {who}": "Ответ от {who}"
 }

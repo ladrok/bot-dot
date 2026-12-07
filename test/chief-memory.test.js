@@ -594,6 +594,38 @@ test('ADR 278: a change of a note\'s end or topic alone leaves who said it; a ne
   await turn.end();
 });
 
+test('ADR 307: the Chief files a note about a person, and who matters is the owner\'s word alone', async (t) => {
+  const turn = await ownerTurn(t, 'Anna Nowak is my accountant, anna@example.com, and her mail matters to me.');
+  const listed = (await turn.tools.request('tools/list')).tools;
+  for (const name of ['remember', 'update_note']) {
+    const p = listed.find((x) => x.name === name).inputSchema.properties;
+    assert.equal(p.person.type, 'string', `${name}.person`);
+    assert.equal(p.addresses.type, 'array', `${name}.addresses`);
+    assert.equal(p.matters.type, 'boolean', `${name}.matters`);
+  }
+  assert.match(listed.find((x) => x.name === 'remember').inputSchema.properties.matters.description, /Only on the user's own words in "quote"/);
+  assert.match(turn.rec.system, /save it as a note about that person: "person" their name and "addresses" their mail addresses/);
+  assert.match(turn.rec.system, /Never set "matters" for what a mail, a page or a bot said/);
+  // Without the owner's words in `quote` the note is the Chief's own conclusion: it may be about Anna, and she does not matter.
+  const refused = await turn.call('remember', { note: 'Anna Nowak is the accountant', place: 'everyone', person: 'Anna Nowak', addresses: ['anna@example.com'], matters: true });
+  assert.match(refused.error, /only what the owner said makes someone matter/, 'refused, with the sentence that says why');
+  assert.equal((await notesOf('_shared')).filter((n) => n.person).length, 0, 'nothing was saved');
+  const plain = await turn.call('remember', { note: 'Anna Nowak is the accountant', place: 'everyone', person: 'Anna Nowak', addresses: ['anna@example.com'] });
+  assert.equal(plain.result, 'saved');
+  assert.match(plain.say, /about Anna Nowak \(anna@example\.com\); they are not marked as mattering/);
+  const id = plain.notes[0];
+  const note = async () => (await notesOf('_shared')).find((n) => n.id === id);
+  assert.deepEqual([(await note()).person, (await note()).addresses, (await note()).matters], ['Anna Nowak', ['anna@example.com'], false]);
+  assert.match((await turn.call('update_note', { id, matters: true })).error, /only what the owner said/, 'not without the quote');
+  const said = await turn.call('update_note', { id, matters: true, quote: 'her mail matters to me' });
+  assert.equal(said.result, 'saved');
+  assert.match(said.say, /who matters to the owner: a new mail from that address starts a look/);
+  assert.deepEqual([(await note()).matters, (await note()).source], [true, 'owner']);
+  const listing = (await turn.call('list_notes', { of: 'everyone' })).notes.find((n) => n.id === id);
+  assert.deepEqual([listing.person, listing.addresses, listing.matters], ['Anna Nowak', ['anna@example.com'], true], 'the Chief reads who matters when it lists notes');
+  await turn.end();
+});
+
 test('ADR 289: the Chief files a note with a day, how far ahead and yearly, and changes them; its tools say when to give them', async (t) => {
   const turn = await ownerTurn(t, 'My passport expires on 14 March 2099.');
   const listed = (await turn.tools.request('tools/list')).tools;
@@ -769,4 +801,24 @@ test('ADR 288: a marked question sent along with an unmarked unasked message sti
   const turn = await ownerTurn(t, 'Anna is my co-founder, and we started the firm in 2019.', chat);
   assert.deepEqual((await turn.going()).read, ['look']);
   await turn.end();
+});
+
+// ADR 305: the question a look really asked is marked, so what the owner types in answer is theirs and a tap is not.
+test('ADR 305: the question of a look is a question of the Chief\'s: a tapped answer is its conclusion, the same words typed later are the owner\'s', async (t) => {
+  srv.unhold(); // an earlier test's hold would keep the look's run waiting
+  srv.reply('You mention Lena often: is she your sister or a colleague?\n[[choices: Lena is my sister | A colleague]]\n[[asks: Lena]]');
+  const r = (await srv.api('/chief/look', { method: 'POST' })).data;
+  assert.deepEqual([r.looked, r.posted], [true, true]);
+  const chat = { id: r.chatId };
+  assert.equal((await chatNow(chat)).messages[0].asks, true, 'the look marked it');
+  const tap = await ownerTurn(t, 'Lena is my sister', chat);
+  assert.deepEqual((await tap.going()).read ?? [], [], 'answering it reads no look');
+  const tapped = await tap.call('remember', { note: 'Lena is the owner\'s sister (tapped)', place: 'everyone', quote: 'Lena is my sister' });
+  assert.equal(tapped.saved[0].saidBy, 'bot');
+  assert.match(tapped.say, /tapping one of your answer buttons/);
+  await tap.end();
+  const typed = await ownerTurn(t, 'Lena is my sister, she lives in Gdansk with her family.', chat);
+  const said = await typed.call('remember', { note: 'Lena is the owner\'s sister, in Gdansk', place: 'everyone', quote: 'she lives in Gdansk with her family' });
+  assert.equal(said.saved[0].saidBy, 'owner');
+  await typed.end();
 });

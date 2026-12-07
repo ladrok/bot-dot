@@ -38,6 +38,7 @@ function make(w, over = {}) {
     }
     if (tool === 'GITHUB_LIST_CHECK_RUNS_FOR_A_REF') {
       if (w.failChecks) throw new Error('rate limited');
+      if (w.refused?.includes(`${args.owner}/${args.repo}`)) throw new Error('Resource not accessible by integration'); // an organisation that limits the app
       const m = /^refs\/pull\/(\d+)\/head$/.exec(args.ref);
       const c = m && w.checks[`${args.owner}/${args.repo}#${m[1]}`];
       return { data: { total_count: c ? c.runs.length : 0, check_runs: c ? c.runs.map((r) => ({ ...r, status: 'completed', head_sha: c.head_sha })) : [] } };
@@ -45,7 +46,7 @@ function make(w, over = {}) {
     throw new Error(`unexpected ${tool}`);
   };
   const s = appSignals.create({ connected: () => ['github'], execute, log: () => {}, ...over });
-  return { s, calls };
+  return { s, calls, execute };
 }
 const githubItems = (s, now = NOW) => s.signals(now).filter((i) => i.kind === 'github');
 const later = (n) => new Date(NOW.getTime() + n * appSignals.EVERY_MS);
@@ -169,4 +170,55 @@ test('github learns as every kind does: one the owner leaves unanswered starts n
   const woke = await a.wake({ now: NOW });
   assert.equal(woke?.kind, 'github', 'otherwise Jev may say it cannot wait');
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('a check read GitHub refuses for one pull request makes no item for it, and the others are read all the same', async () => {
+  const w = world();
+  w.mine = [pr('locked/org', 5, 'Restricted'), pr('acme/shop', 12, 'Faster search'), pr('ann/notes', 3, 'Docs')];
+  w.checks['locked/org#5'] = { head_sha: SHA1, runs: [{ name: 'test', conclusion: 'failure' }] };
+  w.checks['ann/notes#3'] = { head_sha: SHA2, runs: [{ name: 'build', conclusion: 'failure' }] };
+  w.refused = ['locked/org'];
+  const { s, calls } = make(w);
+  await s.read(NOW);
+  assert.equal(calls.filter((c) => c.tool === 'GITHUB_LIST_CHECK_RUNS_FOR_A_REF').length, 3, 'the refused one is first, and the others are asked after it');
+  const keys = githubItems(s).filter((i) => i.key.startsWith('github:check:')).map((i) => i.key).sort();
+  assert.deepEqual(keys, [`github:check:acme/shop#12:${SHA1}`, `github:check:ann/notes#3:${SHA2}`], 'no item for the refused one; the failed checks of the others');
+  // The items still close and open as the checks change.
+  w.checks['ann/notes#3'] = { head_sha: SHA2, runs: [{ name: 'build', conclusion: 'success' }] };
+  await s.read(later(1));
+  assert.deepEqual(githubItems(s).filter((i) => i.key.startsWith('github:check:')).map((i) => i.key), [`github:check:acme/shop#12:${SHA1}`]);
+});
+
+test('an item expires on its own: a read that keeps failing keeps its items for a day and no longer', async () => {
+  const w = world();
+  let down = false;
+  const inner = make(w);
+  const flaky = appSignals.create({ connected: () => ['github'], log: () => {}, execute: async (...args) => { if (down) throw new Error('token expired'); return inner.execute(...args); } });
+  await flaky.read(NOW);
+  const had = githubItems(flaky).length;
+  assert.equal(had, 2, 'a review and a failed check');
+  down = true;
+  await flaky.read(later(1)); // fails: keeps what it had
+  assert.equal(githubItems(flaky, new Date(NOW.getTime() + 23 * 3600e3)).length, had, 'kept within the day');
+  assert.deepEqual(githubItems(flaky, new Date(NOW.getTime() + 25 * 3600e3)), [], 'gone after it, whatever the last read says');
+});
+
+test('at most 5 items of each kind are made, so a pile of pull requests does not crowd a look\'s agenda', async () => {
+  const w = world();
+  w.reviews = Array.from({ length: 8 }, (_, n) => pr('acme/shop', 200 + n, `Review ${n}`));
+  w.mine = Array.from({ length: 8 }, (_, n) => pr('acme/shop', 300 + n, `Mine ${n}`));
+  for (let n = 0; n < 8; n++) w.checks[`acme/shop#${300 + n}`] = { head_sha: SHA1, runs: [{ name: 'test', conclusion: 'failure' }] };
+  const { s } = make(w);
+  await s.read(NOW);
+  const items = githubItems(s);
+  assert.equal(items.filter((i) => i.key.startsWith('github:review:')).length, github.ITEMS_MAX);
+  assert.equal(items.filter((i) => i.key.startsWith('github:check:')).length, github.ITEMS_MAX);
+  assert.equal(github.ITEMS_MAX, 5);
+});
+
+test('a github item of a kind the owner leaves unanswered is told to no look, but the one that started a look still is', () => {
+  const items = [{ key: 'github:review:acme/shop#1', kind: 'github', weight: 2, text: 'GitHub: x', firstAt: NOW.toISOString() }, { key: 'x', kind: 'card', text: 'c', firstAt: NOW.toISOString() }];
+  assert.equal(attention.forLook(items, { kind: 'brief' }).length, 2);
+  assert.deepEqual(attention.forLook(items, { kind: 'brief', quiet: ['github'] }).map((i) => i.kind), ['card'], 'quiet: not brought up');
+  assert.deepEqual(attention.forLook(items, { kind: 'look', quiet: ['github'], reason: items[0] }).map((i) => i.kind), ['github', 'card'], 'the item that started the look is told');
 });

@@ -23,6 +23,41 @@ test('names count by their pattern: any letters, one letter, several patterns, a
   assert.equal(ft.matches('anything', null), true);
 });
 
+test('a pattern is matched by plain walking, never a regular expression: stars, question marks and edges', () => {
+  assert.equal(ft.matches('report-2026.pdf', 'report-*-*.pdf'), false);
+  assert.equal(ft.matches('report-a-b.pdf', 'report-*-*.pdf'), true);
+  assert.equal(ft.matches('abc', '*'), true);
+  assert.equal(ft.matches('', '*'), true);
+  assert.equal(ft.matches('abc', 'a**c'), true, 'a run of stars is one star');
+  assert.equal(ft.matches('ac', 'a*c'), true, 'a star may be nothing');
+  assert.equal(ft.matches('abcabc', '*abc'), true);
+  assert.equal(ft.matches('abcabd', '*abc'), false);
+  assert.equal(ft.matches('abc', '???'), true);
+  assert.equal(ft.matches('ab', '???'), false);
+  assert.equal(ft.matches('abc', '?*?'), true);
+  assert.equal(ft.matches('a', '?*?'), false);
+  assert.equal(ft.matches('a.b', 'a.b'), true);
+  assert.equal(ft.matches('axb', 'a.b'), false, 'a dot is a dot');
+  assert.equal(ft.matches('a+b', 'a+b'), true);
+  assert.equal(ft.matches('É.PDF', 'é.pdf'), true);
+  assert.equal(ft.matches('a.txt', ' , *.pdf , *.txt,'), true, 'empty patterns between commas are skipped');
+  assert.equal(ft.matches('a.txt', ' , '), true, 'only blanks: every name');
+});
+
+test('a pattern with many stars against a long name returns at once (no backtracking blow-up)', () => {
+  const pattern = '*a*a*a*a*a*a*a*a*a*a*a*a*b';
+  const name = `${'a'.repeat(250)}.txt`;
+  assert.equal(name.length, 254);
+  const t0 = process.hrtime.bigint();
+  assert.equal(ft.matches(name, pattern), false);
+  const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+  assert.ok(ms < 50, `took ${ms} ms`);
+  assert.equal(ft.matches(`${'a'.repeat(250)}b`, pattern), true, 'and it still matches what it should');
+  const t1 = process.hrtime.bigint();
+  assert.equal(ft.matches(`${'ab'.repeat(120)}c`, '*a*b'.repeat(25) + '*d'), false);
+  assert.ok(Number(process.hrtime.bigint() - t1) / 1e6 < 50);
+});
+
 test('the files there when the list begins start nothing, now or later', () => {
   const first = ft.look(null, 'invoices', [f('old.pdf')]);
   assert.deepEqual(first.ready, []);

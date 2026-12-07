@@ -65,5 +65,18 @@ test('web: a to-do card (ADR 317) is drawn from the same data, with Add and Not 
   assert.match(html, /class="btn primary" data-prepared="add"[^>]*>Add<\/button>/);
   const done = chiefBubble(todo({ state: 'sent', card: { title: 'To-do', status: 'Added', buttons: [] } }), true, 2);
   assert.match(done, /<div class="mail-state sent"><i><\/i>Added<\/div>/);
+});
+
+test('web: a time block\'s card is drawn the same way: its lines, its state and Block it and Not now, tapping the prepared route', () => {
+  const lines = ['Write the report', 'Wed, Dec 9 · 14:00–16:00', 'Nobody is invited.', 'Already in your calendar then: Standup (14:30–15:00)'];
+  const card = (status, buttons) => ({ title: 'Time block', status, buttons });
+  const block = (prepared) => ({ role: 'chief', text: 'Tomorrow is full.', at: '2026-12-07T07:00:00Z', unasked: true, prepared: { id: 'p2', kind: 'block', state: 'ready', lines, card: card('Not blocked', [{ answer: 'block', label: 'Block it', primary: true }, { answer: 'no', label: 'Not now' }]), ...prepared } });
+  const html = chiefBubble(block(), true, 2);
+  assert.match(html, /<section class="mail-card" aria-label="Time block">/);
+  assert.match(html, /<div class="mail-subject">Write the report<\/div><div>Wed, Dec 9 · 14:00–16:00<\/div><div>Nobody is invited\.<\/div><div>Already in your calendar then: Standup \(14:30–15:00\)<\/div>/);
+  assert.deepEqual(taps(html), [['block', '2'], ['no', '2']]);
+  assert.match(html, /class="btn primary" data-prepared="block"[^>]*>Block it<\/button>/);
+  const done = chiefBubble(block({ state: 'sent', card: card('Blocked', []) }), true, 2);
+  assert.match(done, /<div class="mail-state sent"><i><\/i>Blocked<\/div>/);
   assert.deepEqual(taps(done), []);
 });

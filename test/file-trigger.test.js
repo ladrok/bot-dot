@@ -5,6 +5,8 @@ const path = require('node:path');
 const { test, after } = require('node:test');
 const assert = require('node:assert/strict');
 const ft = require('../lib/file-trigger');
+const { createPrincipalFs } = require('../lib/principal-fs');
+const { executeFs, encode, decode } = require('../lib/principal-fs-worker');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-file-trigger-'));
 after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -123,4 +125,39 @@ test('what is kept is written when it changed, and read back', () => {
   all.jobs['b/j'] = { sig: 'x', files: {} };
   s.write(all, before);
   assert.deepEqual(s.read(), all);
+});
+
+// ADR 302, the privilege broker: a stand-in for the broker that runs each request in this process and counts them. Each
+// call of the real one is a blocking round trip (callSync), so the scan of a folder must be one, not one per file.
+test('under the privilege broker a folder is read in one call, however many files it holds', () => {
+  const root = fs.mkdtempSync(path.join(dir, 'broker-'));
+  const calls = [];
+  const client = {
+    callSync(op, { principal, request }) {
+      calls.push(request.op);
+      try { return { value: encode(executeFs(root, principal, request.op, decode(request.args))) }; } catch (e) { return { error: { code: e.code || 'EIO', message: 'Principal filesystem operation failed' } }; }
+    },
+  };
+  const api = createPrincipalFs({ dataDir: root, client, enabled: true });
+  const ws = path.join(root, 'workspaces', 'alice');
+  fs.mkdirSync(path.join(ws, 'invoices', 'sub'), { recursive: true });
+  for (let i = 0; i < 60; i++) fs.writeFileSync(path.join(ws, 'invoices', `n${String(i).padStart(2, '0')}.pdf`), 'x'.repeat(i + 1));
+  fs.writeFileSync(path.join(ws, 'invoices', 'b.txt'), 'b');
+  fs.writeFileSync(path.join(ws, 'invoices', '.hidden.pdf'), 'h');
+  fs.writeFileSync(path.join(ws, 'invoices', 'sub', 'd.pdf'), 'd');
+  fs.symlinkSync(path.join(ws, 'invoices', 'b.txt'), path.join(ws, 'invoices', 'link.pdf'));
+  fs.mkdirSync(path.join(root, 'secret'));
+  fs.symlinkSync(path.join(root, 'secret'), path.join(ws, 'out'));
+  const listed = ft.listFolder(api, ws, 'invoices', '*.pdf');
+  assert.equal(listed.length, 60, 'plain files that count, no link, no hidden file, no folder');
+  assert.deepEqual(listed[3], { name: 'n03.pdf', size: 4, mtimeMs: fs.lstatSync(path.join(ws, 'invoices', 'n03.pdf')).mtimeMs, ino: fs.lstatSync(path.join(ws, 'invoices', 'n03.pdf')).ino });
+  assert.equal(calls.length, 1, `one broker call for the folder, not one per file: ${calls.join(', ')}`);
+  for (const [folder, want] of [['out', null], ['nothing-yet', []]]) {
+    calls.length = 0;
+    assert.deepEqual(ft.listFolder(api, ws, folder, null), want, folder);
+    assert.equal(calls.length, 1, `${folder}: ${calls.join(', ')}`);
+  }
+  calls.length = 0;
+  assert.equal(ft.listFolder(api, path.join(root, 'workspaces', 'nobody'), 'invoices', null), null, 'no workspace: a failed read');
+  assert.equal(calls.length, 1);
 });

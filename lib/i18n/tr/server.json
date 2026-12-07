@@ -181,6 +181,7 @@
   "{when}, and when called": "{when} ve çağrıldığında",
   "When a file arrives in {folder}": "{folder} klasörüne bir dosya geldiğinde",
   "When a file named {names} arrives in {folder}": "{folder} klasörüne {names} adlı bir dosya geldiğinde",
+  "A job that starts when a file arrives has no time of its own: give no at, or take the folder away with folder: \"\" to run it at that time.": "Bir dosya geldiğinde başlayan işin kendi saati yoktur: at vermeyin ya da işi o saatte çalıştırmak için klasörü folder: \"\" ile kaldırın.",
   "in a run you did not start": "senin başlatmadığın bir çalışmada",
   "from its memory review": "hafıza gözden geçirmesinden",
   "Change the shared memory": "Ortak hafızayı değiştir",

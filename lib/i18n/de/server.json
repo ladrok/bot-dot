@@ -244,6 +244,7 @@
   "{when}, and when called": "{when} und bei Aufruf",
   "When a file arrives in {folder}": "Wenn eine Datei in {folder} ankommt",
   "When a file named {names} arrives in {folder}": "Wenn eine Datei namens {names} in {folder} ankommt",
+  "A job that starts when a file arrives has no time of its own: give no at, or take the folder away with folder: \"\" to run it at that time.": "Ein Job, der startet, wenn eine Datei ankommt, hat keine eigene Uhrzeit: gib kein at an oder entferne den Ordner mit folder: \"\", damit er zu dieser Zeit läuft.",
   "in a run you did not start": "in einem Durchlauf, den du nicht gestartet hast",
   "from its memory review": "aus der Durchsicht seines Gedächtnisses",
   "Change the shared memory": "Gemeinsames Gedächtnis ändern",

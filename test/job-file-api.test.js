@@ -86,3 +86,26 @@ test('the card the owner reads says the folder and the names in the words of the
   const away = { ...ask, path: 'bots/b1/jobs/j1', method: 'PUT', body: { folder: null, cron: '0 9 * * *' } };
   assert.deepEqual(asksLib.proposalView(away, 'Finance').rows.map((r) => [r.label, r.value]), [['When', 'Daily at 09:00']]);
 });
+
+test('an at on a job that starts on a file is refused, by the owner and the Chief, on create and on update (ADR 302)', async () => {
+  const body = { name: 'Timed', folder: 'timed', prompt: 'x', assessment: 'Needs AI.' };
+  const noTime = /has no time of its own/;
+  const made = await srv.api(`/bots/${bot.id}/jobs`, { method: 'POST', body: { ...body, at: '2031-06-04T07:00' } });
+  assert.equal(made.status, 400, JSON.stringify(made.data));
+  assert.match(made.data.error, noTime);
+  assert.equal((await srv.asChief(`/bots/${bot.id}/jobs`, { method: 'POST', body: { ...body, at: '2031-06-04T07:00' } })).status, 400);
+  const job = (await srv.api(`/bots/${bot.id}/jobs`, { method: 'POST', body })).data;
+  for (const ask of [srv.api, srv.asChief]) {
+    const r = await ask(`/bots/${bot.id}/jobs/${job.id}`, { method: 'PUT', body: { at: '2031-06-04T07:00', summary: 'Runs once.' } });
+    assert.equal(r.status, 400, 'an at without a folder falls back to the job\'s own folder');
+    assert.match(r.data.error, noTime);
+  }
+  const after = (await srv.api(`/bots/${bot.id}/jobs`)).data.find((j) => j.id === job.id);
+  assert.equal(after.folder, 'timed');
+  assert.equal(after.change, undefined);
+  assert.equal(after.nextRunAt, null);
+  const once = await srv.api(`/bots/${bot.id}/jobs/${job.id}`, { method: 'PUT', body: { folder: '', at: '2031-06-04T07:00' } });
+  assert.equal(once.status, 200, JSON.stringify(once.data));
+  assert.equal(once.data.folder, undefined);
+  assert.ok(once.data.nextRunAt);
+});

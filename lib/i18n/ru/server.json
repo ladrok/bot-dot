@@ -181,6 +181,7 @@
   "{when}, and when called": "{when}, а также по вызову",
   "When a file arrives in {folder}": "Когда в {folder} появляется файл",
   "When a file named {names} arrives in {folder}": "Когда в {folder} появляется файл с именем {names}",
+  "A job that starts when a file arrives has no time of its own: give no at, or take the folder away with folder: \"\" to run it at that time.": "У задания, которое запускается появлением файла, нет своего времени: не указывай at или убери папку через folder: \"\", чтобы оно запускалось в это время.",
   "in a run you did not start": "в запуске, который начали не вы",
   "from its memory review": "из обзора его памяти",
   "Change the shared memory": "Изменить общую память",

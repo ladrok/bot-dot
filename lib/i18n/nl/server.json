@@ -181,6 +181,7 @@
   "{when}, and when called": "{when}, en bij aanroep",
   "When a file arrives in {folder}": "Wanneer er een bestand in {folder} aankomt",
   "When a file named {names} arrives in {folder}": "Wanneer er een bestand met de naam {names} in {folder} aankomt",
+  "A job that starts when a file arrives has no time of its own: give no at, or take the folder away with folder: \"\" to run it at that time.": "Een taak die start wanneer er een bestand aankomt, heeft geen eigen tijdstip: geef geen at, of haal de map weg met folder: \"\" om de taak op dat tijdstip te laten lopen.",
   "in a run you did not start": "in een uitvoering die jij niet startte",
   "from its memory review": "uit zijn geheugenreview",
   "Change the shared memory": "Het gedeelde geheugen wijzigen",

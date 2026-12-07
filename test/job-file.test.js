@@ -156,6 +156,50 @@ test('changing the folder of an approved job waits beside it: the approved one k
   assert.equal(back.cron, '0 9 * * *');
 });
 
+test('the owner\'s yes to a change replaces the definition: what the change leaves out is gone from the job', () => {
+  const bot = makeBot('Replace', { names: '*.pdf' });
+  B.bots.update(bot.id, { jobs: [{ ...jobOf(bot), names: '' }] }, { by: 'bot', runId: 'r1' });
+  assert.equal(jobOf(bot).names, '*.pdf', 'as approved until the yes');
+  assert.equal(jobOf(bot).change.job.names, undefined);
+  const proposed = jobOf(bot).change.job;
+  const yes = B.bots.approveJob(bot.id, jobOf(bot).id);
+  assert.equal(yes.names, undefined, 'every name counts now');
+  assert.equal(yes.folder, 'invoices');
+  assert.equal(jobsLib.whenWords(yes), 'When a file arrives in invoices/');
+  assert.deepEqual(jobsLib.definitionOf(yes), proposed, 'what runs is what was approved');
+  // The same for each field a change can take away.
+  const own = B.bots.create({ name: 'Replace more', emoji: '🧪', prompt: 'Do the task.', jobs: [{ name: 'Daily', kind: 'script', script: 'echo hi', aiWhen: 'never', cron: '0 9 * * *', logins: ['x'], around: true, prompt: '' }] });
+  const before = jobOf(own);
+  B.bots.update(own.id, { jobs: [{ ...before, around: false, logins: [], folder: 'drop', names: '*.csv' }] }, { by: 'bot', runId: 'r2' });
+  const got = B.bots.approveJob(own.id, jobOf(own).id);
+  assert.deepEqual(jobsLib.definitionOf(got), jobOf(own).change?.job ?? jobsLib.definitionOf(got));
+  assert.equal(got.folder, 'drop');
+  assert.equal(got.around, undefined);
+  assert.equal(got.logins, undefined);
+  B.bots.update(own.id, { jobs: [{ ...jobOf(own), names: '' }] }, { by: 'bot', runId: 'r3' });
+  assert.equal(B.bots.approveJob(own.id, jobOf(own).id).names, undefined);
+});
+
+test('a job that starts on a file has no time: an at is refused, on create and on update, and nothing changes', () => {
+  assert.throws(() => makeBot('Timed', { at: '2031-06-04T07:00' }), /has no time of its own/);
+  const bot = makeBot('Untimed');
+  assert.throws(() => B.bots.update(bot.id, { jobs: [{ ...jobOf(bot), at: '2031-06-04T07:00' }] }), /has no time of its own/, 'no folder given: the job\'s own');
+  assert.throws(() => B.bots.update(bot.id, { jobs: [{ ...jobOf(bot), folder: 'receipts', at: '2031-06-04T07:00' }] }, { by: 'bot', runId: 'r1' }), /has no time of its own/);
+  assert.equal(jobOf(bot).folder, 'invoices');
+  assert.equal(jobOf(bot).at, null);
+  assert.equal(jobOf(bot).change, undefined, 'no change waits');
+  // Sent back as it is (at: null), it is no at; and taking the folder away makes the time possible.
+  assert.doesNotThrow(() => B.bots.update(bot.id, { jobs: [{ ...jobOf(bot), at: null }] }));
+  B.bots.update(bot.id, { jobs: [{ ...jobOf(bot), folder: '', at: '2031-06-04T07:00' }] });
+  assert.equal(jobOf(bot).folder, undefined);
+  assert.equal(jobOf(bot).at, '2031-06-04T07:00:00.000Z');
+  // The refusal is in every language the interface offers.
+  const { said, offered } = require('../lib/i18n');
+  let message;
+  try { makeBot('Timed again', { at: '2031-06-04T07:00' }); } catch (e) { message = e.message; }
+  for (const lang of offered().filter((l) => l !== 'en')) assert.notEqual(said(lang, message), message, `${lang} has the refusal`);
+});
+
 test('a job a bot sets up for itself waits for the OK before it reads anything; the files there at the OK start nothing', async () => {
   const bot = B.bots.create({ name: 'Own', emoji: '🧪', prompt: 'Do the task.' });
   B.bots.update(bot.id, { jobs: [{ name: 'Mine', folder: 'in', prompt: 'Go.' }] }, { by: 'bot', runId: 'r1' });
@@ -242,6 +286,24 @@ test('a script job is told the path on its input, once for the file', async () =
 test('a bot that skips every check takes no new job that starts on a file', () => {
   const bot = B.bots.create({ name: 'Unchecked', emoji: '🧪', prompt: 'Do the task.', permissionMode: 'bypassPermissions' });
   assert.throws(() => B.bots.update(bot.id, { jobs: [{ name: 'F', folder: 'in', prompt: 'Go.' }] }), /none of its jobs can start when a file arrives/);
+});
+
+test('a run that saves into its own folder starts itself again, at most twenty times an hour, and is told not to', async () => {
+  clock += 61 * MIN; // the starts of the tests before are more than an hour old
+  const bot = makeBot('Loop', { names: undefined });
+  tick();
+  drop(bot, 'invoices/seed.txt');
+  // Every minute the runs so far have left one more file in the folder, as a job that saves its output there would.
+  for (let i = 0; i < 40; i++) {
+    drop(bot, `invoices/out-${i}.txt`, `output ${i}`);
+    tick();
+    await waitFor(() => runsOf(bot).every((m) => m.status !== 'running') || null, { what: 'the run of this minute ended' }); // its output is in the folder before the next look
+  }
+  const runs = runsOf(bot);
+  assert.equal(runs.length, 20, 'the hour\'s limit stops it');
+  assert.match(runs[0].prompt, /Never save what you make into invoices\/: a new file there starts this job again/);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(process.env.BOT_DOT_DATA, 'file-triggers.json'), 'utf8')).starts.length, 20);
+  B.bots.update(bot.id, { jobs: [{ ...jobOf(bot), enabled: false }] });
 });
 
 test('fileTrigger.MAX_PER_HOUR is the twenty the scheduler keeps to', () => assert.equal(fileTrigger.MAX_PER_HOUR, 20));

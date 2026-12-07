@@ -181,6 +181,7 @@
   "{when}, and when called": "{when}, e quando chamada",
   "When a file arrives in {folder}": "Quando um arquivo chega em {folder}",
   "When a file named {names} arrives in {folder}": "Quando um arquivo chamado {names} chega em {folder}",
+  "A job that starts when a file arrives has no time of its own: give no at, or take the folder away with folder: \"\" to run it at that time.": "Uma tarefa que começa quando chega um arquivo não tem horário próprio: não informe at, ou tire a pasta com folder: \"\" para executá-la nesse horário.",
   "in a run you did not start": "numa execução que você não iniciou",
   "from its memory review": "da revisão de memória dele",
   "Change the shared memory": "Mudar a memória compartilhada",

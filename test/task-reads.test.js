@@ -72,13 +72,13 @@ test("a task of the owner's due today is a weight-1 item, overdue a weight-2 ite
   assert.equal(calls[1].args.assignee_id, 'me');
   assert.deepEqual([calls[3].args.assignee, calls[3].args.workspace, calls[3].args.completed_since], ['me', '9001', 'now'], 'open tasks of the owner, in their workspace');
   assert.deepEqual(tasksOf(s).map((f) => [f.key, f.weight]), [
-    [`task:todoist:7001:${TODAY}`, 1],
+    [`task:asana:1205:${YESTERDAY}`, 2], // the overdue first, then today's
     [`task:todoist:7002:${YESTERDAY}`, 2],
     [`task:linear:a1b2c3d4-0000-4000-8000-000000000001:${TODAY}`, 1],
-    [`task:asana:1205:${YESTERDAY}`, 2],
+    [`task:todoist:7001:${TODAY}`, 1],
   ]);
   // The item says the app, the title, the due day and the web address.
-  const [t1, t2, l1, a1] = tasksOf(s);
+  const [a1, t2, l1, t1] = tasksOf(s);
   assert.equal(t1.text, `Todoist: task due today, ${TODAY}: "Send the quote" (https://app.todoist.com/app/task/7001)`);
   assert.equal(t2.text, `Todoist: task overdue since ${YESTERDAY}: "Renew the domain" (https://app.todoist.com/app/task/7002)`, 'a task without its address gets Todoist\'s own');
   assert.equal(l1.text, `Linear: task due today, ${TODAY}: "ENG-12 Fix the login" (https://linear.app/acme/issue/ENG-12/fix-the-login)`);
@@ -196,4 +196,14 @@ test('a look is told the open task items', () => {
   const items = [{ key: 'task:todoist:1:x', kind: 'task', weight: 2, text: 'Todoist: …' }];
   assert.deepEqual(attention.forLook(items, { kind: 'look' }).map((i) => i.key), ['task:todoist:1:x']);
   assert.deepEqual(attention.forLook(items, { kind: 'brief' }).map((i) => i.key), ['task:todoist:1:x']);
+});
+
+test('a backlog is a few items, the most overdue first, and still counts toward "too much at once"', async () => {
+  const many = Array.from({ length: 30 }, (_, n) => ({ id: String(8000 + n), content: `Old ${n}`, due: { date: `2026-11-${String(n + 1).padStart(2, '0')}` } }));
+  const { s } = make({ apps: ['todoist'], answers: answersOf({ TODOIST_FILTER_TASKS: todoist([...many, { id: '9999', content: 'Today', due: { date: TODAY } }]) }) });
+  await s.read(NOW);
+  const items = tasksOf(s);
+  assert.equal(items.length, taskReads.ITEMS_MAX, 'a look is not told of all 31');
+  assert.match(items[0].text, /overdue since 2026-11-01/, 'the most overdue first');
+  assert.equal(s.tasks().length, 31, 'care still counts every one');
 });

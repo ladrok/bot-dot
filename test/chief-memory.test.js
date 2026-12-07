@@ -771,8 +771,8 @@ test('ADR 288: a marked question sent along with an unmarked unasked message sti
   await turn.end();
 });
 
-// ADR 304: the question a look really asked is marked, so what the owner types in answer is theirs and a tap is not.
-test('ADR 304: the question of a look is a question of the Chief\'s: a tapped answer is its conclusion, the same words typed later are the owner\'s', async (t) => {
+// ADR 305: the question a look really asked is marked, so what the owner types in answer is theirs and a tap is not.
+test('ADR 305: the question of a look is a question of the Chief\'s: a tapped answer is its conclusion, the same words typed later are the owner\'s', async (t) => {
   srv.unhold(); // an earlier test's hold would keep the look's run waiting
   srv.reply('You mention Lena often: is she your sister or a colleague?\n[[choices: Lena is my sister | A colleague]]\n[[asks: Lena]]');
   const r = (await srv.api('/chief/look', { method: 'POST' })).data;

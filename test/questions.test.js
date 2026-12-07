@@ -1,4 +1,4 @@
-// The Chief's own questions (ADR 304, lib/questions.js and lib/look.js): when a look may be offered one, what a question
+// The Chief's own questions (ADR 305, lib/questions.js and lib/look.js): when a look may be offered one, what a question
 // may be, and the limits the server keeps: one a day, three in 7 days, the same topic not again for 60 days, each counted once
 // and only for a question the look actually posted.
 const { test } = require('node:test');

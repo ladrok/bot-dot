@@ -1,6 +1,6 @@
-# ADR-304: The Chief asks the owner what it does not know, at most three times a week
+# ADR-305: The Chief asks the owner what it does not know, at most three times a week
 
-- **Status:** Proposed (the owner accepts it on merge). The number is the next free one after 303 on `main` and in the open pull requests when this was written; if another pull request took 304 first, this one is renumbered.
+- **Status:** Proposed (the owner accepts it on merge). The number is the next free one after 304 (the first-chat interview, #1939, which goes first) on `main` and in the open pull requests when this was written; if another pull request took 305 first, this one is renumbered.
 - **Owning task:** [#1940](https://github.com/ladrok/bot-dot/issues/1940), part of [#1916](https://github.com/ladrok/bot-dot/issues/1916)
 - **Changes:** [ADR 175](175-botdot-notices-between-the-looks-and-starts-one-when-it-cannot-wait.md) (what a look may be offered: besides a care item, one question) and [ADR 006](006-a-look-is-its-own-read-only-chief-session.md) only in what a look may say, not in what it may do (it still only reads and says)
 - **Keeps:** [ADR 212](212-the-chief-worries-a-little-about-what-it-sees.md) (the shape: rides on a look, never a look or a notification of its own, the switch is the Chief's tool, `perDay: 0` silences it with the rest), [ADR 288](288-a-typed-answer-to-the-chiefs-own-question-is-the-owners-word.md) (the mark `asks` and whose word an answer is), [ADR 292](292-an-offer-the-owner-declined-is-one-record-and-stays-away-for-90-days.md) ("Don't ask me these" is a switch, not an offer)

@@ -1,4 +1,4 @@
-// The Chief asks the owner what it does not know (ADR 304): a look on a real botdot server with the stand-in Claude. A plain look
+// The Chief asks the owner what it does not know (ADR 305): a look on a real botdot server with the stand-in Claude. A plain look
 // is told it may ask one question; the one it asks is marked as the Chief's own, ends with "Don't ask me these", and counts once.
 // The limits and the shapes are in questions.test.js; this is the wiring: what the look is told, the chat, the file and the switch.
 const { test, before, after } = require('node:test');

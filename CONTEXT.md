@@ -203,7 +203,7 @@ A Chief of Staff turn the botdot server starts by itself, a few times a day outs
 _Avoid_: heartbeat, check-in, proactive turn
 
 **Question of the Chief's own**:
-The one question a plain look may ask the owner to learn something the Chief does not know: about a person, a project or a habit that keeps coming up in their chats or mail and that no note explains ("You mention Anna often: co-founder or client?"). At most 25 words, with answer buttons whose last is "Don't ask me these", at most one a day and three in 7 days, and the same topic not again for 60 days. What the owner types in answer is their own word; a tapped button is not (ADR 288, ADR 304). "Don't ask me these" switches it off until the owner says otherwise. Not a card of questions, a bot's question (that is "Asks") or an offer.
+The one question a plain look may ask the owner to learn something the Chief does not know: about a person, a project or a habit that keeps coming up in their chats or mail and that no note explains ("You mention Anna often: co-founder or client?"). At most 25 words, with answer buttons whose last is "Don't ask me these", at most one a day and three in 7 days, and the same topic not again for 60 days. What the owner types in answer is their own word; a tapped button is not (ADR 288, ADR 305). "Don't ask me these" switches it off until the owner says otherwise. Not a card of questions, a bot's question (that is "Asks") or an offer.
 _Avoid_: survey, onboarding question (a new owner's first questions are another thing), poll
 
 **Owner's hours**:

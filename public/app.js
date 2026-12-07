@@ -148,11 +148,29 @@ async function api(path, opts = {}) {
 // A message box grows with its text up to `cap` px. scrollHeight is a whole number but the text's height is not
 // (14px at 1.45 is 20.3px a line), so a box fitted to it alone comes out a fraction short and shows a scrollbar:
 // round up, add a pixel, and scroll only past the cap.
+// The text is measured on a copy of the box that is out of the page's layout, never on the box itself: a box
+// set to `height: auto` to be measured is one row high for a moment, the chat above it grows into the room, and
+// Safari and Firefox pull its scroll position back to the new end, so the chat ended up as far from its end as the
+// box was tall (up to 200px) at the first key typed. The box is set once, to its height.
+// Returns what was measured: the text's height, the box's border, and the height of its one row.
 function fitHeight(ta, cap = 200) {
-  ta.style.height = 'auto';
-  const h = Math.ceil(ta.scrollHeight + ta.offsetHeight - ta.clientHeight) + 1;
+  const copy = ta.cloneNode(false);
+  copy.removeAttribute('id');
+  copy.removeAttribute('name');
+  copy.setAttribute('aria-hidden', 'true');
+  copy.tabIndex = -1;
+  copy.value = ta.value;
+  // fixed: in no scroll box's overflow, and at the width the box has (a scrollbar beside its text is part of it).
+  Object.assign(copy.style, { position: 'fixed', top: '0', left: '0', visibility: 'hidden', pointerEvents: 'none', boxSizing: 'border-box', height: 'auto', overflowY: ta.style.overflowY });
+  const width = ta.getBoundingClientRect().width;
+  if (width) copy.style.width = `${width}px`;
+  ta.after(copy);
+  const m = { text: copy.scrollHeight, border: copy.offsetHeight - copy.clientHeight, row: copy.clientHeight };
+  copy.remove();
+  const h = Math.ceil(m.text + m.border) + 1;
   ta.style.height = `${Math.min(h, cap)}px`;
   ta.style.overflowY = h > cap ? 'auto' : 'hidden';
+  return m;
 }
 
 function esc(s) {

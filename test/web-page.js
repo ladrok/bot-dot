@@ -38,6 +38,16 @@ function element(parts = {}, props = {}) {
     closest: () => null,
     remove() { el.removed = true; },
     focus() {},
+    // A message box measured on a copy of itself (app.js fitHeight): the copy is as high as the box's own text is,
+    // and it is put beside the box and taken away again, which the box does not see.
+    cloneNode() {
+      const copy = element();
+      for (const k of ['scrollHeight', 'clientHeight', 'offsetHeight']) Object.defineProperty(copy, k, { get: () => el[k] });
+      copy.removeAttribute = () => {}; copy.setAttribute = () => {};
+      return copy;
+    },
+    after() {},
+    getBoundingClientRect: () => ({ width: 300 }),
     ...props,
   };
   delete el.classes;

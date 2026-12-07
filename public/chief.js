@@ -282,10 +282,8 @@ function wireComposer(form, onSend, uploadTo, chat) {
   // through here: typing, a send, a failed send's text coming back, a quote, a suggestion.
   const box = $('.composer-box', form);
   const grow = () => {
-    ta.style.height = 'auto';
-    const one = ta.clientHeight; // rows="1" with no height of its own: one line and its padding
-    box?.classList.toggle('tall', ta.scrollHeight > one + 1);
-    fitHeight(ta, MAX_BOX_TEXT);
+    const m = fitHeight(ta, MAX_BOX_TEXT);
+    box?.classList.toggle('tall', m.text > m.row + 1); // row: rows="1" with no height of its own, one line and its padding
     paint();
   };
   const mentions = chat ? wireMentions(form, chat, grow) : null;

@@ -371,9 +371,11 @@ class ChiefChatModel(private val app: BotDotApp, start: String) : ViewModel() {
      * card away. Says whether botdot took it; the chat is read again for how it ended, also when it was refused (a
      * second tap in another app found it done).
      */
-    suspend fun tapPrepared(index: Int, yes: Boolean): Boolean {
+    suspend fun tapPrepared(index: Int, yes: Boolean): Boolean = tapPrepared(index, if (yes) "yes" else "no")
+    /** The same with the answer a card's button names (an invitation's "accept", "decline" or "no", ADR 308). */
+    suspend fun tapPrepared(index: Int, answer: String): Boolean {
         val id = chat?.id ?: return false
-        val taken = runCatching { (app.api.value ?: throw ApiException(tr("Not connected to botdot"))).tapPrepared(id, index, yes) }.onError { _notes.tryEmit(it.message ?: tr("Not sent: can't reach botdot.")) }.isSuccess
+        val taken = runCatching { (app.api.value ?: throw ApiException(tr("Not connected to botdot"))).tapPrepared(id, index, answer) }.onError { _notes.tryEmit(it.message ?: tr("Not sent: can't reach botdot.")) }.isSuccess
         refresh()
         return taken
     }

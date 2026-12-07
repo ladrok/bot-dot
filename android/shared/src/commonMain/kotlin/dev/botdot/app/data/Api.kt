@@ -1159,8 +1159,10 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
      * ADR 291): [yes] sends it, no puts the card away. The chat is read again for how it ended; a refusal (a second tap, an
      * older version) throws with its reason.
      */
-    suspend fun tapPrepared(chatId: String, index: Int, yes: Boolean) {
-        send("POST", "/chief/chats/${enc(chatId)}/messages/$index/prepared", buildJsonObject { put("answer", if (yes) "yes" else "no") })
+    suspend fun tapPrepared(chatId: String, index: Int, yes: Boolean) = tapPrepared(chatId, index, if (yes) "yes" else "no")
+    /** The same with the answer a card's button names: an invitation's "accept", "decline" or "no" (`prepared-cards`, ADR 308). */
+    suspend fun tapPrepared(chatId: String, index: Int, answer: String) {
+        send("POST", "/chief/chats/${enc(chatId)}/messages/$index/prepared", buildJsonObject { put("answer", answer) })
     }
     /** Rate the unasked message at [index] of the whole chat: "up", "down", or null to clear it (Ratings). */
     suspend fun rate(chatId: String, index: Int, rating: String?) {

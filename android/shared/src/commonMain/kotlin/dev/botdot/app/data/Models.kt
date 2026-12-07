@@ -667,7 +667,21 @@ data class MailDraft(
  * [error], "declined" or "handed" to the Chief) and the [lines] its card shows. The tap is `POST …/messages/<index>/prepared`.
  */
 @Serializable
-data class PreparedAction(val id: String = "", val kind: String = "", val state: String = "ready", val lines: List<String> = emptyList(), val error: String? = null, val from: String? = null)
+data class PreparedAction(
+    val id: String = "", val kind: String = "", val state: String = "ready", val lines: List<String> = emptyList(), val error: String? = null, val from: String? = null,
+    val card: PreparedCardData? = null, // a kind with no draft beside it comes with its whole card as data (`prepared-cards`, ADR 308)
+)
+
+/**
+ * A prepared action's card as the server hands it out (`prepared-cards`, ADR 308): the [title] it is announced by, its [status] line
+ * in the account's language, whether it is [folded] to its first line (put away), and its [buttons]. The lines are the action's own.
+ */
+@Serializable
+data class PreparedCardData(val title: String = "", val status: String = "", val folded: Boolean = false, val buttons: List<PreparedButton> = emptyList())
+
+/** One button of a prepared card: the [answer] the route takes ("accept", "decline" or "no"), its [label] and whether it is the proposed one. */
+@Serializable
+data class PreparedButton(val answer: String = "", val label: String = "", val primary: Boolean = false)
 
 /** A bot outside its group a turn asked (ADR 219): its question, and its reply once it came. */
 @Serializable

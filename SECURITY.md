@@ -94,7 +94,9 @@ fixes. botdot updates itself from Settings → Updates.
   ([ADR 074](docs/adr/074-the-chief-drafts-replies-the-owner-owes-and-a-gmail-draft-needs-no-card.md)). The owner's tap
   on the card of a mail draft (Send now) is their OK for exactly what the card shows: botdot sends that mail itself, to the
   addresses of the card's To line only, with no model in between and no second card
-  ([ADR 291](docs/adr/291-the-tap-on-a-prepared-action-card-is-the-ok-for-exactly-what-the-card-shows.md)). Composio's key and the
+  ([ADR 291](docs/adr/291-the-tap-on-a-prepared-action-card-is-the-ok-for-exactly-what-the-card-shows.md)). The same holds for the
+  card of an answer to an invitation: the tap sets the owner's own answer on an event the look's own calendar read returned, and nothing
+  else of it ([ADR 308](docs/adr/308-a-look-can-prepare-the-answer-to-an-invitation-as-a-card.md)). Composio's key and the
   apps' tokens never reach the Chief.
 - Script jobs, and jobs the Chief or a bot set up, wait for your approval before they run, except a one-time check a bot offered and you said yes to ([ADR 064](docs/adr/064-a-check-a-bot-offers-runs-on-the-owners-yes.md)),
   an AI job the Chief sets up for a bot (after it read the web in that chat, only one you asked for, [ADR 075](docs/adr/075-a-job-the-owner-asks-the-chief-for-after-the-web-needs-no-card.md)),

@@ -584,6 +584,24 @@ function mailCardHTML(d, p = null, index = null) {
   if (d.earlier) return `<button type="button" class="mail-old" data-mail-open>${tr('Earlier version · show')}</button>${card}`;
   return folded && d.text ? `${card}<button type="button" class="mail-link mail-show" data-mail-text>${tr('Show the text')}</button>` : card;
 }
+// A prepared action's card the server hands out as data (`prepared.card`, ADR 308, docs/api.md "A prepared action's card"): the
+// answer to an invitation. The server says everything the card shows, in the account's language: its lines (the first is
+// its title), its state line and its buttons, so this draws a kind it has never seen. Its buttons tap the same route as a mail's.
+function preparedCardHTML(m, index) {
+  const p = m.prepared;
+  const c = p?.card;
+  if (!state.features.includes('prepared-cards') || !c || !Array.isArray(p.lines) || !Number.isInteger(index)) return '';
+  const lines = c.folded ? p.lines.slice(0, 1) : p.lines; // put away: folded to its header, as a mail is
+  const buttons = Array.isArray(c.buttons) ? c.buttons : [];
+  const error = ['failed', 'unknown'].includes(p.state) && p.error ? `<div class="mail-error" role="alert">${esc(p.error)}</div>` : '';
+  return `
+    <section class="mail-card" aria-label="${esc(c.title)}">
+      <div class="mail-lines">${lines.map((l, i) => `<div${i ? '' : ' class="mail-subject"'}>${esc(l)}</div>`).join('')}</div>
+      <div class="mail-state${p.state === 'sent' ? ' sent' : ''}"><i></i>${esc(c.status)}</div>
+      ${error}
+      ${buttons.length ? `<div class="choices mail-actions">${buttons.map((b) => `<button type="button" class="btn${b.primary ? ' primary' : ''}" data-prepared="${esc(b.answer)}" data-index="${index}">${esc(b.label)}</button>`).join('')}</div>` : ''}
+    </section>`;
+}
 function wireMail(root) {
   $$('[data-mail-open]', root).forEach((b) => (b.onclick = () => { b.nextElementSibling.hidden = false; b.remove(); }));
   $$('[data-mail-text]', root).forEach((b) => (b.onclick = () => { $$('.mail-text, .mail-files', b.previousElementSibling).forEach((t) => (t.hidden = false)); b.remove(); }));
@@ -692,7 +710,7 @@ function chiefBubble(m, last = false, index = null) {
         : files + pages;
   // Its plan, folded under the reply (plan.js); a stopped or failed reply's stands above the message box instead.
   const plan = !m.pending && globalThis.Plan && m.plan && !(last && chiefStopped(m)) ? Plan.replyHTML(m.plan) : '';
-  const mail = !m.pending && m.draft ? mailCardHTML(m.draft, preparedMail(m, index), index) : '';
+  const mail = !m.pending && m.draft ? mailCardHTML(m.draft, preparedMail(m, index), index) : !m.pending && m.prepared?.card ? preparedCardHTML(m, index) : '';
   const facts = !m.pending && m.facts ? factsCardHTML(m.facts, index) : ''; // under the reply, above its answer buttons
   return `
     <div class="bubble-row from-bot"${m.pending ? ' data-pending' : ''}>

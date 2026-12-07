@@ -12,6 +12,13 @@ object MailCard {
     fun prepared(m: ChiefMessage, features: Collection<String>?): PreparedAction? =
         m.prepared?.takeIf { features != null && PREPARED in features && it.kind == "mail" }
 
+    /** The feature of a botdot that hands out a prepared action's whole card as data (`prepared.card`, ADR 308): the answer to an invitation. */
+    const val PREPARED_CARDS = "prepared-cards"
+
+    /** The card [m] shows as data from the server, or null: this botdot says it hands them out and the message has one with a title. */
+    fun dataCard(m: ChiefMessage, features: Collection<String>?): PreparedAction? =
+        m.prepared?.takeIf { m.role == "chief" && !m.pending && features != null && PREPARED_CARDS in features && it.card != null && it.card.title.isNotBlank() }
+
     /** Whether the card is folded to its header: sent, or put away with Not now ([prepared] "declined"). */
     fun folded(d: MailDraft, p: PreparedAction? = null) = d.state == "sent" || p?.state == "declined"
 
@@ -58,4 +65,10 @@ object MailCard {
 
     /** A chip of the run that wrote the draft: the card's footer takes its place. */
     fun takesChip(d: MailDraft?, a: ChiefAction) = d?.botId != null && (a.kind == "run" || a.kind == "from") && a.botId == d.botId
+}
+
+/** A prepared action's card handed out as data (ADR 308): what the app decides about it. */
+object PreparedCards {
+    /** The words under the state line: why an answer failed, or that it may have gone through ([p] "failed" or "unknown"); null otherwise. */
+    fun error(p: PreparedAction?): String? = p?.takeIf { it.state == "failed" || it.state == "unknown" }?.error?.takeIf { it.isNotBlank() }
 }

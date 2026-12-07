@@ -1,10 +1,10 @@
 # Trial kit for #1937 (not run)
 
-Written 2026-12-07 for [the findings](../2026-12-07-forward-a-mail-to-botdot.md). **Nothing here was run against a mail provider, Composio or any account**: the research had no test account, and the ticket forbids using a real one. Only `node inbound-check.mjs --selftest` ran, offline: it checks our own decision rule against twelve crafted messages. It says nothing about what Gmail, Outlook, Cloudflare or any other receiver really writes.
+Written 2026-12-07 for [the findings](../2026-12-07-forward-a-mail-to-botdot.md). **Nothing here was run against a mail provider, Composio or any account**: the research had no test account, and the ticket forbids using a real one. Only `node inbound-check.mjs --selftest` ran, offline: it checks our own decision rule against 37 crafted messages (and exits non-zero if it ran none). It says nothing about what Gmail, Outlook, Cloudflare or any other receiver really writes.
 
 ## What is here
 
-`inbound-check.mjs`: the rule a machine would apply to one inbound mail before any of its text reaches a prompt (findings, point 5): the first `Authentication-Results` field only, from the receiver we named; `dmarc=pass`; exactly one `From` address; that address is one of the owner's. It reads one local file (at most 1 MiB, a symbolic link is refused), makes no network call, holds no secret and prints a verdict and a reason, never the mail.
+`inbound-check.mjs`: the rule a machine would apply to one inbound mail before any of its text reaches a prompt (findings, point 5): the first `Authentication-Results` field only, from the receiver we named (parsed the RFC 8601 way: quoted strings and comments never become a result; a second field with the same `authserv-id`, or one that cannot be parsed, is refused); exactly one `dmarc=pass` that names exactly one `header.from`, the `From` domain; exactly one `From` address; that address is one of the owner's. It reads one local file (at most 1 MiB, a symbolic link is refused), makes no network call, holds no secret and prints a verdict and a reason, never the mail.
 
 ```
 node inbound-check.mjs --selftest

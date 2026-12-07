@@ -187,8 +187,11 @@ function drawContacts(before = () => {}) {
   // The rows are the pages of keypad.js: the pinned bots and groups right below the Chief, in the order you gave
   // them; the rest by category. The digits count them in this order (keypadKeys).
   const row = (x) => (x.members ? groupContactHTML(x, wide) : contact(x));
-  const pages = Keypad.pages(matching, chats);
+  const allPages = Keypad.pages(matching, chats);
+  const pages = shownPages(allPages, q);
+  const filtering = pages !== allPages;
   const pinned = (pages.find((p) => p.kind === 'pinned')?.keys || []).map(row);
+  if (!q && allPages.length) lead.push(waitingSwitchHTML(allPages, !pages.length));
   lead.push(...pinned);
   const rooms = !q && typeof roomsRowHTML === 'function' ? roomsRowHTML() : ''; // shared rooms, when they are on (rooms.js)
   if (rooms) lead.push(rooms);
@@ -225,7 +228,9 @@ function drawContacts(before = () => {}) {
   $$('[data-hit]').forEach((el) => (el.onclick = () => openHit(hits[Number(el.dataset.hit)])));
   $$('[data-fold]').forEach((el) => (el.onclick = () => { toggleGroupFold(el.dataset.fold || '\u0000'); renderContacts(); }));
   $$('[data-group-menu]').forEach((el) => (el.onclick = () => openGroupMenu(el.dataset.groupMenu)));
-  wireDrags();
+  wireWaitingSwitch($('#contacts'));
+  if (filtering) $$('#contacts [draggable="true"]').forEach((el) => (el.draggable = false)); // a filtered list has no places to drop on
+  else wireDrags();
   $$('[data-nav]').forEach((el) => (el.onclick = () => openHome(el.dataset.nav === 'needs')));
   $$('[data-catch-up]').forEach((el) => (el.onclick = openCatchUp));
   $$('[data-contact]').forEach((el) => (el.onclick = () => {
@@ -294,6 +299,28 @@ function keyStatus(x) {
   const runs = x.runningCount ?? state.runs.filter((y) => y.botId === x.id && y.status === 'running').length; // a server without it: the list's
   return Keypad.status({ running, runs, needs: keyAsks(x) || keysWaiting.has(x.id), unread: Unread.count(x), last: r?.status ?? null, seen: Keypad.seen(x.readAt, r?.endedAt), watching: !!x.nextRunAt, lastTime: shortTime(r?.endedAt || r?.startedAt) });
 }
+// "Waiting on me" (#2074): the list shows only the bots and groups that wait on the owner (Keypad.waits), and the
+// chat that is open, so opening one (which reads its replies) does not take it away. Kept in this browser.
+const WAITING_ON = 'botdot.list.waiting';
+const listWaiting = () => { try { return localStorage.getItem(WAITING_ON) === '1'; } catch { return false; } };
+const setListWaiting = (on) => { try { localStorage.setItem(WAITING_ON, on ? '1' : '0'); } catch { /* private mode */ } renderContacts(); };
+function keyWaits(x) {
+  if (x.members) return Keypad.waits({ needs: groupLine(x).cls === 'asks' || groupKeysWaiting.has(x.id), unread: Unread.count(x) });
+  return Keypad.waits({ needs: keyAsks(x) || keysWaiting.has(x.id), unread: Unread.count(x) });
+}
+const keyOpen = (x) => (x.members ? state.view === 'group' && state.groupId === x.id : state.view === 'bot' && state.botId === x.id);
+// The pages as the list shows them: all, or while "Waiting on me" is on (and nothing is searched) the waiting ones.
+const shownPages = (pages, q = '') => (!q && listWaiting() ? Keypad.only(pages, (x) => keyWaits(x) || keyOpen(x)) : pages);
+// The switch over the bots: All, or Waiting on me with how many wait. `none`: nothing shows under it.
+function waitingSwitchHTML(pages, none) {
+  const on = listWaiting();
+  const n = pages.flatMap((p) => p.keys).filter(keyWaits).length;
+  return `<div class="list-filter" role="group" aria-label="${esc(tr('Show'))}">`
+    + `<button type="button" data-list-waiting="0" aria-pressed="${!on}"${on ? '' : ' class="on"'}>${tr('All')}</button>`
+    + `<button type="button" data-list-waiting="1" aria-pressed="${on}"${on ? ' class="on"' : ''}>${tr('Waiting on me')}${n ? `<span class="n">${n}</span>` : ''}</button></div>`
+    + (on && none ? `<div class="list-empty">${tr('No bot waits on you.')} <button type="button" data-list-waiting="0">${tr('Show all')}</button></div>` : '');
+}
+const wireWaitingSwitch = (el) => $$('[data-list-waiting]', el).forEach((b) => (b.onclick = () => setListWaiting(b.dataset.listWaiting === '1')));
 // A key's state as one line under its name (#664): a coloured dot and the status's words: green while it works, where
 // the words are what it does now (its opening line, or which member of a group works and on what), amber while it needs
 // the owner, blue with its new replies, red when its last run did not finish, muted when done or idle.
@@ -380,10 +407,13 @@ function drawKeypadSections(pages) {
   const sections = $('#kp-sections'), chief = $('#kp-chief');
   if (!sections) return;
   drawBoardLine($('#kp-phone-board'));
+  const all = pages;
+  pages = shownPages(all);
   const section = (p, n) => `<section class="kp-section${p.kind === 'pinned' ? ' kp-sec-pinned' : ''}${pageFolded(p) ? ' folded' : ''}" data-section="${n}">${p.kind === 'pinned' ? '' : `<h3 class="kp-sec-head">${pageHead(p, `data-section-fold="${n}"`)}</h3>`}<div class="kp-sec-keys">${pageFolded(p) ? '' : p.keys.map((x, i) => keyHTML(x, i, n)).join('')}</div></section>`;
   const pinned = pages[0]?.kind === 'pinned' ? 1 : 0;
   const cats = pages.slice(pinned).map((p, n) => section(p, n + pinned)).join('');
-  drawHTML(sections, `${pinned ? section(pages[0], 0) : ''}${cats ? `<div class="kp-cats">${cats}</div>` : ''}`);
+  drawHTML(sections, `${all.length ? waitingSwitchHTML(all, !pages.length) : ''}${pinned ? section(pages[0], 0) : ''}${cats ? `<div class="kp-cats">${cats}</div>` : ''}`);
+  wireWaitingSwitch(sections);
   $$('[data-section-fold]', sections).forEach((el) => (el.onclick = () => foldPage(pages[Number(el.dataset.sectionFold)])));
   $$('[data-section-key]', sections).forEach((el) => (el.onclick = () => { const [n, i] = el.dataset.sectionKey.split('.').map(Number); openKey(pages[n].keys[i]); }));
   // The Chief's field: its head, its name where the message goes, and the send arrow. A tap opens its chat, ready to write in.

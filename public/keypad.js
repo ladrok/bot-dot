@@ -37,6 +37,12 @@ function pages(bots, groups) {
   return all.filter((p) => p.keys.length);
 }
 
+// The list's "Waiting on me" (#2074): a key waits on the owner while it asks something, a card in Needs you waits for it
+// (`needs`), or it has replies the owner has not read (`unread`); working or not.
+const waits = ({ needs = false, unread = 0 } = {}) => !!needs || unread > 0;
+// The pages with only the keys `keep` holds, in their order; a page left with none goes, as pages() leaves an empty one out.
+const only = (pages, keep) => pages.map((p) => ({ ...p, keys: p.keys.filter(keep) })).filter((p) => p.keys.length);
+
 // Which key each digit opens (#366): Map(digit → bot or group). A bot with its own `hotkey` (1–9) has it wherever it
 // stands on `pages`, also on a folded page; the digits no bot holds go, in reading order, to the `shown` keys that
 // have none (bots without one, and groups), until they run out. A server without hotkeys: the first nine shown keys.
@@ -225,7 +231,7 @@ function teamKeysWaiting(projects, items, groups, asking = []) {
   return out;
 }
 
-const api = { byPlace, byPin, categoryNames, pages, digits, digitOf, press, move, pin, status, seen, projectOf, asksOf, blockersFirst, leadOf, homeTeam, teamWaits, projectWaits, teamKeysWaiting };
+const api = { byPlace, byPin, categoryNames, pages, waits, only, digits, digitOf, press, move, pin, status, seen, projectOf, asksOf, blockersFirst, leadOf, homeTeam, teamWaits, projectWaits, teamKeysWaiting };
 if (typeof module === 'object' && module.exports) module.exports = api;
 else root.Keypad = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

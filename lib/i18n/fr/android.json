@@ -746,5 +746,7 @@
   },
   "Add a tile": "Ajouter une tuile",
   "Put on my Board: ": "Mets sur mon Tableau : ",
-  "“Put a shopping list on my board.”": "« Mets une liste de courses sur mon Tableau. »"
+  "“Put a shopping list on my board.”": "« Mets une liste de courses sur mon Tableau. »",
+  "Waiting on me": "Pour moi",
+  "No bot waits on you.": "Aucun bot ne t'attend."
 }

@@ -444,3 +444,20 @@ test('projectWaits: a board card whose next question waits is one wait of the sq
   assert.equal(Keypad.projectWaits(project, [], []), 2, 'one open question each: k1 and k2; answered, not yet asked and built ones are none');
   assert.equal(Keypad.projectWaits({ teams: [], bots: [] }, [], []), 0, 'a project without cards');
 });
+
+// ---------- Waiting on me (#2074) ----------
+
+test('waits: a key waits on the owner while it asks or a card waits for it, or it has unread replies; nothing else', () => {
+  assert.equal(Keypad.waits({ needs: true }), true);
+  assert.equal(Keypad.waits({ unread: 2 }), true);
+  assert.equal(Keypad.waits({ needs: false, unread: 0 }), false);
+  assert.equal(Keypad.waits(), false);
+});
+
+test('only: the pages keep the keys asked for, in their order, and a page left empty goes', () => {
+  const pages = Keypad.pages([bot('A', { group: 'Work' }), bot('B', { group: 'Work' }), bot('C', { group: 'Home' }), bot('D', { pinned: 1 })], [grp('Ops', { category: 'Work' })]);
+  const kept = new Set(['b', 'd', 'g-ops']);
+  assert.deepEqual(shape(Keypad.only(pages, (x) => kept.has(x.id))), ['pinned:Pinned: D', 'category:Work: B, #Ops']);
+  assert.deepEqual(shape(pages), ['pinned:Pinned: D', 'category:Home: C', 'category:Work: A, B, #Ops'], 'the pages themselves stay whole');
+  assert.deepEqual(Keypad.only(pages, () => false), []);
+});

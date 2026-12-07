@@ -723,5 +723,7 @@
   },
   "Add a tile": "Tegel toevoegen",
   "Put on my Board: ": "Zet op mijn Bord: ",
-  "“Put a shopping list on my board.”": "“Zet een boodschappenlijst op mijn bord.”"
+  "“Put a shopping list on my board.”": "“Zet een boodschappenlijst op mijn bord.”",
+  "Waiting on me": "Wacht op mij",
+  "No bot waits on you.": "Geen bot wacht op jou."
 }

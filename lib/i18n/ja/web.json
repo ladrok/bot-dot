@@ -1950,5 +1950,8 @@
   "Full width": "全幅",
   "Size: {size}": "サイズ：{size}",
   "Add a tile": "タイルを追加",
-  "Put on my Board: ": "ボードに置いて："
+  "Put on my Board: ": "ボードに置いて：",
+  "Waiting on me": "自分の対応待ち",
+  "No bot waits on you.": "対応待ちのボットはありません。",
+  "Show all": "すべて表示"
 }

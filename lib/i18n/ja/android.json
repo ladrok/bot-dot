@@ -702,5 +702,7 @@
   },
   "Add a tile": "タイルを追加",
   "Put on my Board: ": "ボードに置いて：",
-  "“Put a shopping list on my board.”": "「ボードに買い物リストを置いて」"
+  "“Put a shopping list on my board.”": "「ボードに買い物リストを置いて」",
+  "Waiting on me": "自分の対応待ち",
+  "No bot waits on you.": "対応待ちのボットはありません。"
 }

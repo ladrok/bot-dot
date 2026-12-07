@@ -298,7 +298,7 @@ test('web: on a phone the home draws the pinned keys, then every category with i
   p.ctx.openingLines.sync([{ chat: 'bot:news', runId: 'r9', text: 'Reading 14 feeds' }]);
   p.ctx.drawKeypad();
   assert.deepEqual(sectionsOf(p.sections()), [['Home', ''], ['Money', '']], 'the pinned keys have no heading');
-  assert.match(p.sections(), /^<section class="kp-section kp-sec-pinned" data-section="0"><div class="kp-sec-keys">/);
+  assert.match(p.sections(), /^<div class="list-filter" role="group"[^>]*>[\s\S]*?<\/div><section class="kp-section kp-sec-pinned" data-section="0"><div class="kp-sec-keys">/, 'All or Waiting on me (#2074), then the pinned keys');
   assert.match(p.sections(), /<\/section><div class="kp-cats"><section class="kp-section" data-section="1">/, 'the categories side by side where they fit');
   assert.deepEqual(phoneKeysOf(p.sections(), 0), ['Garden Log']);
   assert.deepEqual(phoneKeysOf(p.sections(), 1), ['News Watcher', 'Home Lights', 'Evening']);

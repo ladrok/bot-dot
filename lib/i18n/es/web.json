@@ -2068,5 +2068,8 @@
   "Full width": "Ancho completo",
   "Size: {size}": "Tamaño: {size}",
   "Add a tile": "Añadir mosaico",
-  "Put on my Board: ": "Pon en mi Tablero: "
+  "Put on my Board: ": "Pon en mi Tablero: ",
+  "Waiting on me": "Pendientes de mí",
+  "No bot waits on you.": "Ningún bot está pendiente de ti.",
+  "Show all": "Ver todo"
 }

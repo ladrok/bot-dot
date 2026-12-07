@@ -2068,5 +2068,8 @@
   "Full width": "На всю ширину",
   "Size: {size}": "Размер: {size}",
   "Add a tile": "Добавить плитку",
-  "Put on my Board: ": "Добавь на мою Доску: "
+  "Put on my Board: ": "Добавь на мою Доску: ",
+  "Waiting on me": "Ждут меня",
+  "No bot waits on you.": "Никто из ботов вас не ждёт.",
+  "Show all": "Показать всё"
 }

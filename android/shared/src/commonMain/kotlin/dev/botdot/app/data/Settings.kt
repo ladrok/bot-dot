@@ -51,6 +51,12 @@ class Settings(private val store: DataStore<Preferences>) {
     @Throws(Exception::class)
     suspend fun toggleFolded(group: String) = store.edit { val now = it[FOLDED].orEmpty(); it[FOLDED] = if (group in now) now - group else now + group }
 
+    // The list shows only the bots and groups that wait on the owner ("Waiting on me", #2074), on this phone.
+    private val LIST_WAITING = booleanPreferencesKey("list_waiting")
+    val listWaiting: Flow<Boolean> = store.data.map { it[LIST_WAITING] == true }.distinctUntilChanged()
+    @Throws(Exception::class)
+    suspend fun setListWaiting(on: Boolean) = store.edit { it[LIST_WAITING] = on }
+
     // The Vault's categories folded (ADR 213), on the iPhone; Android keeps its own in its preferences "vault-folded".
     private val VAULT_FOLDED = stringSetPreferencesKey("vault_folded")
     val foldedVault: Flow<Set<String>> = store.data.map { it[VAULT_FOLDED].orEmpty() }.distinctUntilChanged()

@@ -2009,5 +2009,8 @@
   "Full width": "Volle breedte",
   "Size: {size}": "Grootte: {size}",
   "Add a tile": "Tegel toevoegen",
-  "Put on my Board: ": "Zet op mijn Bord: "
+  "Put on my Board: ": "Zet op mijn Bord: ",
+  "Waiting on me": "Wacht op mij",
+  "No bot waits on you.": "Geen bot wacht op jou.",
+  "Show all": "Alles tonen"
 }

@@ -1950,5 +1950,8 @@
   "Full width": "整行",
   "Size: {size}": "大小：{size}",
   "Add a tile": "添加磁贴",
-  "Put on my Board: ": "在我的看板上放："
+  "Put on my Board: ": "在我的看板上放：",
+  "Waiting on me": "待我处理",
+  "No bot waits on you.": "没有待你处理的机器人。",
+  "Show all": "显示全部"
 }

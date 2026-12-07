@@ -2068,5 +2068,8 @@
   "Full width": "Tutta la larghezza",
   "Size: {size}": "Dimensione: {size}",
   "Add a tile": "Aggiungi un riquadro",
-  "Put on my Board: ": "Metti sulla mia Bacheca: "
+  "Put on my Board: ": "Metti sulla mia Bacheca: ",
+  "Waiting on me": "Tocca a me",
+  "No bot waits on you.": "Nessun bot ti aspetta.",
+  "Show all": "Mostra tutto"
 }

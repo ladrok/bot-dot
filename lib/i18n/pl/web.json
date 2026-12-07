@@ -2058,5 +2058,8 @@
   "Full width": "Cała szerokość",
   "Size: {size}": "Rozmiar: {size}",
   "Add a tile": "Dodaj kafelek",
-  "Put on my Board: ": "Dodaj do mojej Tablicy: "
+  "Put on my Board: ": "Dodaj do mojej Tablicy: ",
+  "Waiting on me": "Czeka na mnie",
+  "No bot waits on you.": "Żaden bot na ciebie nie czeka.",
+  "Show all": "Pokaż wszystko"
 }

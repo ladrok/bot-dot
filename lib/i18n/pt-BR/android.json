@@ -746,5 +746,7 @@
   },
   "Add a tile": "Adicionar bloco",
   "Put on my Board: ": "Coloque no meu Quadro: ",
-  "“Put a shopping list on my board.”": "“Coloque uma lista de compras no meu quadro.”"
+  "“Put a shopping list on my board.”": "“Coloque uma lista de compras no meu quadro.”",
+  "Waiting on me": "Esperando por mim",
+  "No bot waits on you.": "Nenhum bot está esperando você."
 }

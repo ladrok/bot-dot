@@ -2068,5 +2068,8 @@
   "Full width": "Largura total",
   "Size: {size}": "Tamanho: {size}",
   "Add a tile": "Adicionar bloco",
-  "Put on my Board: ": "Coloque no meu Quadro: "
+  "Put on my Board: ": "Coloque no meu Quadro: ",
+  "Waiting on me": "Esperando por mim",
+  "No bot waits on you.": "Nenhum bot está esperando você.",
+  "Show all": "Mostrar tudo"
 }

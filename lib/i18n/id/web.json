@@ -1950,5 +1950,8 @@
   "Full width": "Selebar penuh",
   "Size: {size}": "Ukuran: {size}",
   "Add a tile": "Tambah ubin",
-  "Put on my Board: ": "Taruh di Papanku: "
+  "Put on my Board: ": "Taruh di Papanku: ",
+  "Waiting on me": "Menungguku",
+  "No bot waits on you.": "Tidak ada bot yang menunggumu.",
+  "Show all": "Tampilkan semua"
 }

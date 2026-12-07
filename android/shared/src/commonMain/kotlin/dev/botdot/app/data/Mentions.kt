@@ -28,6 +28,9 @@ package dev.botdot.app.data
  * path has no "]" and no line break. While "@" and a word without spaces is typed ([fileTyping]) the app looks for files
  * and folders of that name (FileMentions); a "/" after a folder's name goes into it ("@reports/").
  *
+ * "@all" (#2027): wherever it stands in the owner's message in a group's chat, it is drawn as a mark, in the message box and in
+ * the owner's bubble ([findAll]).
+ *
  * Chips: a message that runs a skill, or a "/btw" in a bot's own chat or the Chief chat, is drawn with that start as a
  * chip, in the message box and in the owner's bubble ([mark]). The text sent stays as typed.
  *
@@ -45,6 +48,10 @@ object Mentions {
     private val SPACES = Regex("\\s+") // no (?U): Android's ICU regex rejects it, and its \s is Unicode already
     /** "@all" in a group ([World.all], #124): every member at once, and no member's mention. */
     private const val ALL = "all"
+    /** "@all" in the owner's message (#2027): not as a part of a word or an address, and (see [findAll]) not in code. */
+    private val ALL_TOKEN = Regex("(?<![\\p{L}\\p{N}_])@all(?![\\p{L}\\p{N}_-]|/[\\p{L}\\p{N}_-]|\\.[\\p{L}\\p{N}_])", RegexOption.IGNORE_CASE)
+    private val CODE_FENCE = Regex("```\\w*\\r?\\n[\\s\\S]*?```")
+    private val CODE_SPAN = Regex("`(?:[^`\\n]|\\n(?!\\s*\\n))+`")
     /** The feature of a botdot that runs a skill sent as "/" and its name (#237). */
     const val SKILL_COMMANDS = "skill-commands"
     /** The text before the cursor while a command's name is typed, and a message that may run a skill (#237). */
@@ -221,6 +228,22 @@ object Mentions {
             upto = found.end
         }
         return (out + files).sortedBy { it.start }
+    }
+
+    /**
+     * The "@all" of [text] that make it a message for every member at once (#124, #2027), in order, when [World.all]
+     * (a group's chat on a botdot that knows it), else none. It counts anywhere, in any case, written as a mention is:
+     * not as a part of a word or an address ("@allison", "mail@all.example", "@all-hands", "@all/x", "@all.example"),
+     * not inside code (a fenced block, or a span between backticks) and not inside a file mention. The sentence's own
+     * punctuation after it ("@all,") is fine. The apps draw each as a mark; the server reads the first.
+     */
+    fun findAll(text: String, w: World): List<Found> {
+        if (!w.all || '@' !in text) return emptyList()
+        val files = findFiles(text)
+        fun blank(m: MatchResult): CharSequence = m.value.map { if (it == '\n') '\n' else ' ' }.joinToString("") // places stay the text's own
+        val plain = text.replace(CODE_FENCE, ::blank).replace(CODE_SPAN, ::blank)
+        return ALL_TOKEN.findAll(plain).filter { m -> files.none { m.range.first >= it.start && m.range.first < it.end } }
+            .map { Found(Kind.ALL, it.value, it.range.first, it.range.last + 1) }.toList()
     }
 
     /** What the "@a" or "@a/b" token [m] stands for, or null. */

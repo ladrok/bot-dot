@@ -1,5 +1,5 @@
-// "@all" in a group (#124, ADR 019 "Amended by #124"; docs/api.md, Groups): an owner's message that starts with
-// "@all" goes to every member at once. Each member answers once and on its own, a busy member's turn waits in its
+// "@all" in a group (#124, #2027, ADR 019 "Amended by #124"; docs/api.md, Groups): an owner's message with "@all"
+// anywhere in it, written as a mention is, goes to every member at once. Each member answers once and on its own, a busy member's turn waits in its
 // own queue without holding up the others, mentions in the replies give nobody a turn, and "Stop all" ends them
 // all. A message without it still goes one member after another. Against a real botdot server and the stand-in for
 // Claude (test/fixtures/fake-claude.js), which answers and is held for one bot by its name.
@@ -48,11 +48,16 @@ const atWork = (on, group, bots) => waitFor(async () => {
 const kept = (on, group) => readData(on.data, path.join('group-messages', `${group.id}.json`));
 const waitingIn = (on, bot) => (readData(on.data, 'queue.json').queues[bot.id] || []);
 
-test('"@all" is the start of a message, in any case, followed by a space or a line', () => {
+test('"@all" is a mention anywhere in the message, in any case; at the start it is left out of what is asked, further in the text stays as written', () => {
   assert.equal(togetherText('@all what is the status?'), 'what is the status?');
   assert.equal(togetherText('@ALL\nreport, please'), 'report, please');
   assert.equal(togetherText('@All'), '');
-  for (const t of ['@allison look', 'Hi @all', '@all, look', '', null]) assert.equal(togetherText(t), null, String(t));
+  assert.equal(togetherText('@all, look'), 'look');
+  assert.equal(togetherText('Hey @all, where does this stand?'), 'Hey @all, where does this stand?');
+  assert.equal(togetherText('Thanks @ALL'), 'Thanks @ALL');
+  assert.equal(togetherText('Look at `@all`, then @all'), 'Look at `@all`, then @all');
+  // A part of a word or an address, and code, are text.
+  for (const t of ['@allison look', 'mail @all.example', 'write to mail@all.example', 'Hi @allies', 'Type `@all` to ask', '```\n@all\n```', 'Hello', '', null]) assert.equal(togetherText(t), null, String(t));
 });
 
 test('a turn of an all-at-once message is told the others answer at the same time, to answer once and hand nothing on', () => {
@@ -137,11 +142,11 @@ test('"Stop all" ends every turn of an "@all" message', async (t) => {
   assert.equal(messageIn(c, sent.data.id).stopped, true);
 });
 
-test('a message without "@all" still goes one member after another; a member named All gets no mention', async (t) => {
+test('a message without "@all" still goes one member after another', async (t) => {
   const { group, bots: [first, all, last] } = await team(srv, 'One by one', ['First One', 'All', 'Last One']);
   t.after(() => letAllGo(srv));
   hold(srv, first);
-  const sent = await send(srv, group, { text: 'Hi @All, what is new?' });
+  const sent = await send(srv, group, { text: 'Hi all, what is new?' });
   assert.deepEqual([sent.data.together, sent.data.to], [undefined, [first.id, all.id, last.id]]);
   const c = await atWork(srv, group, [first]);
   assert.deepEqual(messageIn(c, sent.data.id).next, [all.id, last.id]);
@@ -150,4 +155,37 @@ test('a message without "@all" still goes one member after another; a member nam
   // "@all" alone, with nothing after it, is an empty message.
   const empty = await send(srv, group, { text: '@all' });
   assert.deepEqual([empty.status, empty.data.error], [400, 'Write a message first.']);
+});
+
+test('"@all" further in the message gives every member a turn at once, asked with the text as written', async (t) => {
+  const { group, bots: [ops, coder] } = await team(srv, 'All anywhere', ['Anywhere Ops', 'Anywhere Coder']);
+  t.after(() => letAllGo(srv));
+  for (const b of [ops, coder]) hold(srv, b);
+  const sent = await send(srv, group, { text: 'Hey @all, where does this stand?' });
+  assert.equal(sent.status, 201, JSON.stringify(sent.data));
+  assert.deepEqual([sent.data.together, sent.data.to], [true, [ops.id, coder.id]]);
+  await atWork(srv, group, [ops, coder]);
+  for (const b of [ops, coder]) letGo(srv, b);
+  await settled(srv, group, sent.data.id);
+  for (const b of [ops, coder]) {
+    const ran = ranOf(srv, b);
+    assert.equal(ran.length, 1, `${b.name} had one turn`);
+    assert.equal(ran[0].stdin, 'Hey @all, where does this stand?');
+    assert.match(ran[0].system, /to every member at once/);
+  }
+});
+
+test('"@all" with a member\'s mention is for every member at once; "@all" in code or an address is text, and the message goes as it did', async (t) => {
+  const { group, bots: [ops, coder, writer] } = await team(srv, 'All and a name', ['Named Ops', 'Named Coder', 'Named Writer']);
+  t.after(() => letAllGo(srv));
+  for (const b of [ops, coder, writer]) hold(srv, b);
+  const both = await send(srv, group, { text: '@NamedCoder and @all, report' });
+  assert.deepEqual([both.data.together, both.data.to], [true, [ops.id, coder.id, writer.id]]);
+  await atWork(srv, group, [ops, coder, writer]);
+  for (const b of [ops, coder, writer]) letGo(srv, b);
+  await settled(srv, group, both.data.id);
+  // In code or in an address it is text: only Coder, the member named, has a turn.
+  const code = await send(srv, group, { text: '@NamedCoder run `@all` in the shell, mail@all.example' });
+  assert.deepEqual([code.data.together, code.data.to], [undefined, [coder.id]]);
+  await settled(srv, group, code.data.id);
 });

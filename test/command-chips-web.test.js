@@ -18,12 +18,12 @@ function page(features = ['skill-commands']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'mentions.js'), 'utf8'), ctx);
   vm.runInContext(`const mentionCtx = (chat) => (String(chat).startsWith('group:') ? { chat, ...${JSON.stringify(table.worlds.group)} } : { chat, ...${JSON.stringify(table.worlds.team)} });
     ${cut('function escMentions(text, chat)', '// What mentions match against')}
-    this.escMentions = escMentions;`, ctx);
-  return ctx.escMentions;
+    this.escMentions = escMentions; this.boxMarks = boxMarks;`, ctx);
+  return ctx;
 }
 
 test('web: a skill and "/btw" at the start of your bubble are chips, the rest as typed', () => {
-  const draw = page();
+  const draw = page().escMentions;
   assert.equal(draw('/weekly-report for May', 'fleet'), '<span class="cmd">/weekly-report</span> for May');
   assert.equal(draw('/btw check also the backups', 'fleet'), '<span class="cmd">/btw</span> check also the backups');
   assert.equal(draw('  /BTW <b>', 'chief'), '  <span class="cmd">/BTW</span> &lt;b>');
@@ -31,10 +31,32 @@ test('web: a skill and "/btw" at the start of your bubble are chips, the rest as
 });
 
 test('web: anything else stays plain text', () => {
-  const draw = page();
+  const draw = page().escMentions;
   assert.equal(draw('/tone please', 'fleet'), '/tone please', 'a skill the bot has not');
   assert.equal(draw('/digest', 'chief'), '/digest', 'the Chief chat runs no skill');
   assert.equal(draw('/btw hi', 'group:g1'), '/btw hi', 'a group');
   assert.equal(draw('hello /btw', 'fleet'), 'hello /btw');
-  assert.equal(page([])('/digest now', 'fleet'), '/digest now', 'a botdot that runs no "/"');
+  assert.equal(page([]).escMentions('/digest now', 'fleet'), '/digest now', 'a botdot that runs no "/"');
+});
+
+// "@all" wherever it stands in a group's chat is a message for every member at once (#2027): marked in the message
+// box and tinted in your bubble; the rule itself is the table's (togethers).
+test('web: "@all" is tinted in your bubble wherever it stands in a group, and nowhere else', () => {
+  const draw = page(['group-all']).escMentions;
+  assert.equal(draw('Hey @all, where does this stand?', 'group:g1'), 'Hey <span class="mention tint">@all</span>, where does this stand?');
+  assert.equal(draw('@all hi', 'group:g1'), '<span class="mention tint">@all</span> hi');
+  assert.equal(draw('@Ana and @all', 'group:g1'), '<span class="mention" title="@Ana">[Ana]</span> and <span class="mention tint">@all</span>');
+  assert.equal(draw('Type `@all` or mail@all.example', 'group:g1'), 'Type `@all` or mail@all.example', 'code and an address are text');
+  assert.equal(draw('Hey @all', 'fleet'), 'Hey @all', 'a bot\'s own chat');
+});
+
+test('web: the message box marks "@all" behind its text, wherever it stands in a group', () => {
+  const { boxMarks } = page(['group-all']);
+  const marks = (text, chat = 'group:g1') => JSON.parse(JSON.stringify(boxMarks(text, chat))).map(({ text: t, start, end }) => [t, start, end]);
+  assert.deepEqual(marks('Hey @all, and @ALL'), [['@all', 4, 8], ['@ALL', 14, 18]]);
+  assert.deepEqual(marks('@all, now'), [['@all', 0, 4]]);
+  assert.deepEqual(marks('plain words'), []);
+  assert.deepEqual(marks('Read @[project:Site/a.md] and tell @all'), [['@[project:Site/a.md]', 5, 25], ['@all', 35, 39]], 'a file mentioned stays marked too');
+  assert.deepEqual(marks('Hey @all', null), [], 'no chat, no mark');
+  assert.deepEqual(marks('Hey @all', 'fleet'), [], 'a bot\'s own chat');
 });

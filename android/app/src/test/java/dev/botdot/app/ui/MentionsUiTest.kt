@@ -1,5 +1,6 @@
 package dev.botdot.app.ui
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import dev.botdot.app.data.Mentions
@@ -28,5 +29,21 @@ class MentionsUiTest {
     @Test fun noNewSpaceNoSlashSwap() {
         val (_, end) = pickMention(TextFieldValue("Ask @fle now", TextRange(8)), bot)
         assertEquals(-1, end)
+    }
+
+    // "@all" wherever it stands in a group's chat is marked: a message for every member at once (#2027).
+    private val group = Mentions.World("group:g1", emptyList(), emptyList(), all = true)
+
+    @Test fun allIsTintedInTheBubbleWhereverItStands() {
+        val shown = withMentions("Hey @all, where does this stand?", group, Color.Blue)
+        assertEquals(listOf(4 to 8), shown.spanStyles.map { it.start to it.end })
+        assertEquals(emptyList<Pair<Int, Int>>(), withMentions("Type `@all` or mail@all.example", group, Color.Blue).spanStyles.map { it.start to it.end })
+        assertEquals(emptyList<Pair<Int, Int>>(), withMentions("Hey @all", Mentions.World("group:g1", emptyList(), emptyList()), Color.Blue).spanStyles.map { it.start to it.end })
+    }
+
+    @Test fun allIsMarkedInTheMessageBoxWhereverItStands() {
+        val shown = CommandChips(group, Color.Blue).filter(androidx.compose.ui.text.AnnotatedString("Hey @all, and @ALL")).text
+        assertEquals(listOf(4 to 8, 14 to 18), shown.spanStyles.map { it.start to it.end })
+        assertEquals(emptyList<Pair<Int, Int>>(), CommandChips(group, Color.Blue).filter(androidx.compose.ui.text.AnnotatedString("plain words")).text.spanStyles.map { it.start to it.end })
     }
 }

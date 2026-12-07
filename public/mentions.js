@@ -38,9 +38,9 @@
 //   tiles: [{ id, title, kind }], the Board's tiles; a page's tile and a group of tiles are no tile mention (#473)
 //   projects: [{ id, name, color? }], the account's projects (#700, feature `project-mentions`); one without a name is none
 //   account: [{ name, description }], the Claude account's skills (for "/" only); bots[].disabledSkills switches them off
-//   all: a group's chat, on a botdot that knows "@all" (#124, feature `group-all`): "@all" at the start of a message
-//     sends it to every member at once. It is offered first while it is typed there, and it is no member's mention:
-//     a member named All is neither matched nor suggested.
+//   all: a group's chat, on a botdot that knows "@all" (#124, feature `group-all`): "@all" anywhere in the owner's
+//     message sends it to every member at once (#2027, findAll). It is offered first while it is typed at the start,
+//     and it is no member's mention: a member named All is neither matched nor suggested.
 //   files: the chat is a bot's own and its botdot hands files over (#604): "@" also looks for files (the apps do)
 // Skills in scope: the whole library in the Chief chat; the bot's picked skills in its own chat.
 // The apps follow the same rules, all checked against test/fixtures/mentions.json. The botdot server
@@ -165,6 +165,24 @@ function findFiles(text) {
     if (ref) out.push({ kind: 'file', text: m[0], start: m.index, end: m.index + m[0].length, ...ref, name: (ref.path || ref.project).split('/').pop() });
   }
   return out;
+}
+
+// "@all" in the owner's message (#124, #2027): the places that make it a message for every member at once, [{ kind: 'all',
+// text, start, end }] in order, in a group's chat on a botdot that knows it (ctx.all), else []. It counts anywhere, in
+// any case, written as a mention is: not as a part of a word or an address ("@allison", "mail@all.example",
+// "@all-hands", "@all/x", "@all.example") and not inside code (a fenced block, or a span between backticks) or a file mention. The
+// sentence's own punctuation after it ("@all,") is fine. The apps draw each as a mark; the server reads the first.
+const ALL_TOKEN = /(?<![\p{L}\p{N}_])@all(?![\p{L}\p{N}_-]|\/[\p{L}\p{N}_-]|\.[\p{L}\p{N}_])/giu;
+// The text with each piece of code made spaces of the same length, so that places in it stay the text's own.
+const blank = (code) => code.replace(/[^\n]/g, ' ');
+const withoutCodeKept = (text) => text.replace(/```\w*\r?\n[\s\S]*?```/g, blank).replace(/`(?:[^`\n]|\n(?!\s*\n))+`/g, blank);
+function findAll(text, ctx) {
+  if (!ctx || !ctx.all) return [];
+  const s = String(text || '');
+  if (!s.includes('@')) return [];
+  const files = findFiles(s); // a file's path is no message to anyone
+  return [...withoutCodeKept(s).matchAll(ALL_TOKEN)].filter((m) => !files.some((f) => m.index >= f.start && m.index < f.end))
+    .map((m) => ({ kind: 'all', text: m[0], start: m.index, end: m.index + m[0].length }));
 }
 
 // The mentions in a text, in order: [{ kind: 'bot'|'job'|'page'|'tile'|'project'|'skill'|'file', text, start, end, bot?, job?, page?, tile?, project?, skill? }].
@@ -317,7 +335,7 @@ function commandMark(text, ctx) {
   return { kind: 'btw', text: b[1], start, end: start + b[1].length };
 }
 
-const api = { shortName, findMentions, findFiles, fileRef, fileText, fileTyping, suggest, pick, command, commandMark, skillsInScope, pagesInScope, tilesInScope, projectsInScope, MAX_ROWS, CHIEF, CHIEF_ALIAS };
+const api = { shortName, findMentions, findAll, findFiles, fileRef, fileText, fileTyping, suggest, pick, command, commandMark, skillsInScope, pagesInScope, tilesInScope, projectsInScope, MAX_ROWS, CHIEF, CHIEF_ALIAS };
 if (typeof module === 'object' && module.exports) module.exports = api;
 else root.Mentions = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

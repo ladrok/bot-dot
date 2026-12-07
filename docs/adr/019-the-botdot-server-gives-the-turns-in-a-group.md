@@ -98,6 +98,13 @@ Amended by [#2019](https://github.com/ladrok/bot-dot/issues/2019) (2026-12-07), 
 - **Every other whole name keeps the rule above:** a pair that differs by a word that is not a number ("Claude" and "Claude Coder", "Coder" and "Coder 2 Pro") names the longer one by its whole name; so does a group that has "Coder 2" and no "Coder". Refusing such a pair when a group is made is out of scope.
 - **One rule in two places:** `wholeName` in `public/mentions.js` (the server and the web page) and in `Mentions.kt` (Android, iOS), checked against one fixture table (`test/fixtures/mentions.json`, the world `numbers`). The turn's prompt still lists each member by its one-word mention, so a member writes "@Coder2" to hand on to Coder 2.
 
+Amended by [#2027](https://github.com/ladrok/bot-dot/issues/2027) (2026-12-07), "@all" anywhere in the message:
+
+- **"@all" counts wherever it stands in the owner's message,** not only at its very start. "Hey @all, where does this stand?" was a message without a mention: it went to the router, and the members answered one after another or not at all, as a probe showed on 7 December 2026. It is written as a mention is: not as a part of a word or an address ("@allison", "mail@all.example", "@all-hands", "@all/x", "@all.example") and not inside code, a fenced block or a span between backticks (a file mention's path is none either). A sentence's punctuation after it ("@all,", "@all.") is fine, which the first rule, "then a space, a line or its end", did not allow.
+- **What the members are asked with:** at the start, the text without "@all" and without a comma or colon right after it, as before; further in, the text as written, since the mention is part of the sentence. A message that has "@all" and a member's mention is for every member at once, as it was when "@all" stood first: mentions beside it pick nobody.
+- **One rule in two places:** `findAll` in `public/mentions.js` (the server reads its first, `togetherText` in `lib/group-chat.js`, and the web page marks every one) and in `Mentions.kt` (Android, iOS), checked against one fixture table (`test/fixtures/mentions.json`, `togethers`). The message box and the owner's bubble mark each "@all" that counts; a drawn reply of a member marks none, because "@all" in a reply still gives no turn (out of scope).
+- **Not changed:** `@all` is still offered only at the start of a message, and is still no member's mention, so a member named "All" cannot be mentioned in a group.
+
 ## Alternatives
 
 - **The bots decide among themselves with `message_bot`.** Nothing to build on the server. Rejected: the limit is twenty hops per chain and not per message of the owner's, the messages are folded into each bot's own chat, and nothing but a model's judgement ends the exchange.

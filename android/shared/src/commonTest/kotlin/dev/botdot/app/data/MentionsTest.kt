@@ -51,6 +51,12 @@ class MentionsTest {
     data class MarkCase(val name: String, val world: String, val chat: String, val text: String, val mark: MarkWant? = null)
 
     @Serializable
+    data class TogetherMark(val text: String, val start: Int, val end: Int)
+
+    @Serializable
+    data class TogetherCase(val name: String, val world: String, val chat: String, val text: String, val marks: List<TogetherMark>)
+
+    @Serializable
     data class Ref(val root: String, val path: String, val project: String? = null)
 
     @Serializable
@@ -86,7 +92,7 @@ class MentionsTest {
 
     @Serializable
     data class Table(val maxRows: Int, val shortNames: List<List<String>>, val worlds: Map<String, World>, val cases: List<Case>,
-                     val picks: List<Pick>, val commands: List<CommandCase> = emptyList(), val marks: List<MarkCase> = emptyList(), val files: Files, val projects: Projects, val about: JsonElement? = null)
+                     val picks: List<Pick>, val commands: List<CommandCase> = emptyList(), val marks: List<MarkCase> = emptyList(), val togethers: List<TogetherCase> = emptyList(), val files: Files, val projects: Projects, val about: JsonElement? = null)
 
     private val table: Table = Json { ignoreUnknownKeys = true }.decodeFromString(
         Table.serializer(),
@@ -148,6 +154,19 @@ class MentionsTest {
         table.marks.forEach { c ->
             val got = Mentions.mark(c.text, world(c.world, c.chat))?.let { MarkWant(if (it.skill != null) "skill" else "btw", it.skill, it.text, it.start, it.end) }
             assertEquals(c.mark, got, c.name)
+        }
+    }
+
+    // "@all" anywhere in the owner's message (#2027).
+    @Test fun togethers() {
+        assertTrue(table.togethers.isNotEmpty())
+        table.togethers.forEach { c ->
+            val found = Mentions.findAll(c.text, world(c.world, c.chat)).map {
+                assertEquals(Mentions.Kind.ALL, it.kind, c.name)
+                assertEquals(it.text, c.text.substring(it.start, it.end), c.name)
+                TogetherMark(it.text, it.start, it.end)
+            }
+            assertEquals(c.marks, found, c.name)
         }
     }
 

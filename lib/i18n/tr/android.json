@@ -684,5 +684,7 @@
   },
   "Add a tile": "Kutucuk ekle",
   "Put on my Board: ": "Panoma ekle: ",
-  "“Put a shopping list on my board.”": "“Panoma bir alışveriş listesi koy.”"
+  "“Put a shopping list on my board.”": "“Panoma bir alışveriş listesi koy.”",
+  "Waiting on me": "Beni bekleyenler",
+  "No bot waits on you.": "Seni bekleyen bot yok."
 }

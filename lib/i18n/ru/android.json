@@ -746,5 +746,7 @@
   },
   "Add a tile": "Добавить плитку",
   "Put on my Board: ": "Добавь на мою Доску: ",
-  "“Put a shopping list on my board.”": "«Добавь список покупок на мою доску»."
+  "“Put a shopping list on my board.”": "«Добавь список покупок на мою доску».",
+  "Waiting on me": "Ждут меня",
+  "No bot waits on you.": "Никто из ботов вас не ждёт."
 }

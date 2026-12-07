@@ -15,6 +15,10 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -42,6 +46,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -227,11 +233,12 @@ internal const val CHIEF_ROW = "chief"
 internal fun PanelList(
     pages: List<Keypad.Page>, active: String?, look: (Keypad.Key) -> KeyLook, folded: Set<String>, onFold: (Keypad.Page) -> Unit,
     onKey: (Keypad.Key) -> Unit, onMove: suspend (Keypad.Key, ListLayout.Place) -> Unit, modifier: Modifier = Modifier, digitsShown: Boolean = false,
+    all: List<Keypad.Page> = pages, movable: Boolean = true,
     lead: LazyListScope.() -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
     val keyById = remember(pages) { pages.flatMap { it.keys }.associateBy { it.id } }
-    val digits = remember(pages, folded) { Keypad.digits(pages, Keypad.shownKeys(pages, folded)) }
+    val digits = remember(all, folded) { Keypad.digits(all, Keypad.shownKeys(all, folded)) } // as the keyboard opens them: by every page, filtered or not
     // The rows as they stand: each page's marker, then its keys (none while it is folded). While a row is dragged, this is the order you see.
     val flat = remember(pages, folded) { pages.flatMapIndexed { i, page -> listOf("$PAGE$i") + (if (Keypad.isFolded(page, folded)) emptyList() else page.keys.map { it.id }) } }
     val order = remember(flat) { mutableStateListOf<String>().apply { addAll(flat) } }
@@ -271,6 +278,7 @@ internal fun PanelList(
                 ReorderableItem(reorder, key = e) { lifted ->
                     PanelRow(look(k), active = k.id == active, number = if (digitsShown) Keypad.digitOf(digits, k) else 0, lifted = lifted,
                         modifier = Modifier.longPressDraggableHandle(
+                            enabled = movable,
                             onDragStarted = { dragging = k.id; haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate) },
                             onDragStopped = { dropped() },
                         )) { onKey(k) }
@@ -312,3 +320,36 @@ internal fun LazyListScope.topGroup(active: String?, chiefName: String, chiefBus
     item(key = "nav-needs") { NavRow(NEEDS_MARK, tr("Needs you"), false, NAV_NEEDS, after = { CountChip(needs, hot = true) }, onClick = onNeeds) }
     item(key = "nav-sep") { ListSeparator() }
 }
+
+/**
+ * The list's switch over its bots (#2074): All, or Waiting on me with how many wait ([count], none: no number), as the
+ * web page's. A segmented group: TalkBack says which is on. [on]: only those that wait are shown.
+ */
+@Composable
+internal fun WaitingSwitch(on: Boolean, count: Int, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) {
+    val p = LocalPaper.current
+    Row(modifier.fillMaxWidth().clip(Radius.card).background(p.sunk).padding(Space.s4).selectableGroup().testTag(WAITING_SWITCH)) {
+        listOf(false, true).forEach { waiting ->
+            val picked = waiting == on
+            Row(Modifier.weight(1f).clip(Radius.small).background(if (picked) p.raise2 else Color.Transparent).selectable(selected = picked, role = Role.RadioButton) { onChange(waiting) }
+                .heightIn(min = 36.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                Text(if (waiting) tr("Waiting on me") else tr("All"), color = if (picked) p.text else p.muted, fontSize = Type.s12, fontWeight = if (picked) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+                if (waiting && count > 0) Text("$count", color = p.dotText, fontSize = Type.s12, modifier = Modifier.padding(start = Space.s4))
+            }
+        }
+    }
+}
+
+/** Waiting on me, with nothing that waits: it says so, and Show all turns the switch off. */
+@Composable
+internal fun NothingWaits(modifier: Modifier = Modifier, onShowAll: () -> Unit) {
+    val p = LocalPaper.current
+    Row(modifier.fillMaxWidth().padding(horizontal = Space.s16, vertical = Space.s12), verticalAlignment = Alignment.CenterVertically) {
+        Text(tr("No bot waits on you."), color = p.muted, fontSize = Type.s14, modifier = Modifier.weight(1f, fill = false))
+        Text(tr("Show all"), color = p.text, fontSize = Type.s14, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.clickable(onClickLabel = tr("Show all"), onClick = onShowAll).heightIn(min = 44.dp).padding(horizontal = Space.s8).wrapContentHeight(Alignment.CenterVertically))
+    }
+}
+
+/** The tag of the list's switch (the tests of the list). */
+internal const val WAITING_SWITCH = "waiting-switch"

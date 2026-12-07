@@ -2068,5 +2068,8 @@
   "Full width": "Pleine largeur",
   "Size: {size}": "Taille : {size}",
   "Add a tile": "Ajouter une tuile",
-  "Put on my Board: ": "Mets sur mon Tableau : "
+  "Put on my Board: ": "Mets sur mon Tableau : ",
+  "Waiting on me": "Pour moi",
+  "No bot waits on you.": "Aucun bot ne t'attend.",
+  "Show all": "Tout afficher"
 }

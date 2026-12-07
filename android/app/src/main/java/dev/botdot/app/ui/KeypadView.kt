@@ -99,6 +99,7 @@ internal data class KeyLook(
     val name: String, val line: String, val color: String?, val state: String = "idle", val who: String = "",
     val outfit: JsonElement? = null, val unread: Int = 0, val asks: Boolean = false, val members: List<Bot>? = null,
     val status: Keypad.Status = Keypad.status(), val time: String = "",
+    val waits: Boolean = false, // it waits on the owner ([Keypad.waits]): "Waiting on me" shows it
 )
 
 /**

@@ -92,6 +92,15 @@ object Keypad {
     /** [page] is folded: only its heading shows, as the list's category with the same name in [folded]. */
     fun isFolded(page: Page, folded: Set<String>): Boolean = foldName(page)?.let { it in folded } == true
 
+    /**
+     * The list's "Waiting on me" (#2074), the web page's rule (keypad.js, waits): a key waits on the owner while it asks
+     * something or a card in Needs you waits for it ([needs]), or it has replies the owner has not read ([unread]); working or not.
+     */
+    fun waits(needs: Boolean = false, unread: Int = 0): Boolean = needs || unread > 0
+
+    /** The pages with only the keys [keep] holds, in their order; a page left with none goes, as [pages] leaves an empty one out. */
+    fun only(pages: List<Page>, keep: (Key) -> Boolean): List<Page> = pages.map { it.copy(keys = it.keys.filter(keep)) }.filter { it.keys.isNotEmpty() }
+
     /** The keys shown, in reading order across the pages: a folded page's are not, so the digits do not count them. */
     fun shownKeys(pages: List<Page>, folded: Set<String>): List<Key> = pages.filterNot { isFolded(it, folded) }.flatMap { it.keys }
 

@@ -2009,5 +2009,8 @@
   "Full width": "Tam genişlik",
   "Size: {size}": "Boyut: {size}",
   "Add a tile": "Kutucuk ekle",
-  "Put on my Board: ": "Panoma ekle: "
+  "Put on my Board: ": "Panoma ekle: ",
+  "Waiting on me": "Beni bekleyenler",
+  "No bot waits on you.": "Seni bekleyen bot yok.",
+  "Show all": "Tümünü göster"
 }

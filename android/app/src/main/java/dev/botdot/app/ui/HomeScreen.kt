@@ -406,14 +406,22 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
                 else -> ""
             }
             // A bot that asks shows its question alone: its pill says Needs you.
-            KeyLook(b.name, sub(b).removePrefix(tr("Asks:") + " "), b.color, b.state, outfit = b.outfit, unread = b.unread, asks = asks(b), status = status, time = time)
+            KeyLook(b.name, sub(b).removePrefix(tr("Asks:") + " "), b.color, b.state, outfit = b.outfit, unread = b.unread, asks = asks(b), status = status, time = time,
+                waits = Keypad.waits(needs = asks(b) || b.id in waitingBots, unread = b.unread))
         }
         is Keypad.Key.OfGroup -> {
             val line = groupLine(k.group, bots.orEmpty(), turnLines)
             KeyLook(k.group.name, line.text, line.color, if (line.working) "working" else "idle", who = line.who, unread = k.group.unread, asks = line.asks, members = Groups.members(k.group, bots.orEmpty()),
-                status = Keypad.groupStatus(k.group, working = line.working, asks = line.asks || k.group.id in teamKeysWaiting), time = listTime(k.group.last?.at))
+                status = Keypad.groupStatus(k.group, working = line.working, asks = line.asks || k.group.id in teamKeysWaiting), time = listTime(k.group.last?.at),
+                waits = Keypad.waits(needs = line.asks || k.group.id in teamKeysWaiting, unread = k.group.unread))
         }
     }
+    // "Waiting on me" (#2074): the rows and keys of what waits on the owner, and the open chat, so opening one (which
+    // reads its replies) does not take it away. A search looks through every bot. Kept on this phone.
+    val waitingOnly by app.settings.listWaiting.collectAsState(initial = false)
+    val waitingCount = pages.sumOf { page -> page.keys.count { look(it).waits } }
+    val shownPages = if (waitingOnly) Keypad.only(pages) { look(it).waits || it.id == active } else pages
+    val setWaiting = { on: Boolean -> scope.launch { app.settings.setListWaiting(on) }; Unit }
     val openKey = { k: Keypad.Key -> when (k) { is Keypad.Key.OfBot -> onBot(k.bot.id); is Keypad.Key.OfGroup -> onGroup(k.group.id) } }
     var askSearch by remember { mutableIntStateOf(0) } // Ctrl+K: into the search box, shown or not
     // The rail's search (#840): into the search box, as Ctrl+K.
@@ -483,7 +491,7 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
             onRefresh = { scope.launch { refreshing = true; load(); refreshing = false } },
             modifier = Modifier.fillMaxSize(),
         ) {
-            PanelList(pages, active, ::look, folded, onFold = foldPage, onKey = openKey, digitsShown = keyboard,
+            PanelList(shownPages, active, ::look, folded, onFold = foldPage, onKey = openKey, digitsShown = keyboard, all = pages, movable = !waitingOnly,
                 // A row dragged to another place or page: saved as the list's drag saves a row.
                 onMove = { k, place -> saved(k.id, ListLayout.change(place, group = k is Keypad.Key.OfGroup, pinned = k.pinned)) },
             ) {
@@ -496,6 +504,8 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
                 // The top group, as the web page's: Home (the Board), the Chief and Needs you, the one thing that waits for the owner.
                 topGroup(active, chiefName, chiefBusy, chief?.unread ?: 0, needs, onBoard = onHome, onChief = onChief, onNeeds = onNeedsYou, catchUp = catchUpRow)
                 item(key = "rooms") { RoomsRow(app) { onOpen("rooms") } }
+                if (pages.isNotEmpty()) item(key = "waiting") { WaitingSwitch(waitingOnly, waitingCount, Modifier.padding(horizontal = Space.s8, vertical = Space.s4), onChange = setWaiting) }
+                if (waitingOnly && pages.isNotEmpty() && shownPages.isEmpty()) item(key = "nothing-waits") { NothingWaits { setWaiting(false) } }
                 if (bots?.isEmpty() == true && groups.isEmpty()) item(key = "empty") {
                     Text(tr("No bots yet. Ask the Chief of Staff to make one."), color = p.muted, modifier = Modifier.padding(Space.s16))
                 }
@@ -507,9 +517,11 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
             onRefresh = { scope.launch { refreshing = true; load(); refreshing = false } },
             modifier = Modifier.fillMaxSize(),
         ) {
-            KeypadSections(pages, ::look, onKey = openKey, onChief = onChief, aboveChief = { catchUpRow?.invoke() }, modifier = Modifier.fillMaxSize().navigationBarsPadding(), chiefUnread = chief?.unread ?: 0, chiefBusy = chiefBusy, folded = folded, onFold = foldPage,
-                onMove = { k, place -> save(k.id, ListLayout.change(place, group = k is Keypad.Key.OfGroup, pinned = k.pinned)) }) {
+            KeypadSections(shownPages, ::look, onKey = openKey, onChief = onChief, aboveChief = { catchUpRow?.invoke() }, modifier = Modifier.fillMaxSize().navigationBarsPadding(), chiefUnread = chief?.unread ?: 0, chiefBusy = chiefBusy, folded = folded, onFold = foldPage,
+                onMove = if (waitingOnly) null else ({ k, place -> save(k.id, ListLayout.change(place, group = k is Keypad.Key.OfGroup, pinned = k.pinned)) })) {
                 AboveKeys()
+                if (pages.isNotEmpty()) WaitingSwitch(waitingOnly, waitingCount, Modifier.padding(horizontal = Space.s12).padding(top = Space.s8), onChange = setWaiting)
+                if (waitingOnly && pages.isNotEmpty() && shownPages.isEmpty()) NothingWaits { setWaiting(false) }
                 if (bots != null && pages.isEmpty()) Text(tr("No bots yet. Ask the Chief of Staff to make one."), color = p.muted, modifier = Modifier.padding(Space.s16))
             }
         }

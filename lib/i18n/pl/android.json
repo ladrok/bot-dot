@@ -1614,5 +1614,7 @@
     "many": "{writer} nie jest już w grupie, więc {names} nie mieli swojej kolei."
   },
   "Add a tile": "Dodaj kafelek",
-  "Put on my Board: ": "Dodaj do mojej Tablicy: "
+  "Put on my Board: ": "Dodaj do mojej Tablicy: ",
+  "Waiting on me": "Czeka na mnie",
+  "No bot waits on you.": "Żaden bot na ciebie nie czeka."
 }

@@ -1888,5 +1888,7 @@
     "other": "{writer} ya no está en el grupo, así que {names} no tuvieron turno."
   },
   "Add a tile": "Añadir mosaico",
-  "Put on my Board: ": "Pon en mi Tablero: "
+  "Put on my Board: ": "Pon en mi Tablero: ",
+  "Waiting on me": "Pendientes de mí",
+  "No bot waits on you.": "Ningún bot está pendiente de ti."
 }

@@ -702,5 +702,7 @@
   },
   "Add a tile": "添加磁贴",
   "Put on my Board: ": "在我的看板上放：",
-  "“Put a shopping list on my board.”": "“在我的看板上放一个购物清单。”"
+  "“Put a shopping list on my board.”": "“在我的看板上放一个购物清单。”",
+  "Waiting on me": "待我处理",
+  "No bot waits on you.": "没有待你处理的机器人。"
 }

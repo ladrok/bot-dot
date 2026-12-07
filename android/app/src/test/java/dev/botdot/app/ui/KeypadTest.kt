@@ -329,4 +329,20 @@ class KeypadTest {
         assertEquals("1 h", Keypad.since(3_600_000))
         assertEquals("1 h 5 min", Keypad.since(3_900_000))
     }
+
+    // Waiting on me (#2074), as the web page's
+
+    @Test fun aKeyWaitsOnTheOwnerWhileItAsksOrHasACardOrUnreadReplies() {
+        assertTrue(Keypad.waits(needs = true))
+        assertTrue(Keypad.waits(unread = 2))
+        assertFalse(Keypad.waits())
+    }
+
+    @Test fun onlyKeepsTheKeysAskedForInTheirOrderAndDropsAPageLeftEmpty() {
+        val pages = Keypad.pages(listOf(bot("a", "Work"), bot("b", "Work"), bot("c", "Home"), bot("d", pinned = 1)), listOf(group("ops", "Work")))
+        val kept = setOf("b", "d", "group:ops")
+        assertEquals(listOf("Pinned: d", "Work: b group:ops"), read(Keypad.only(pages) { it.id in kept }))
+        assertEquals(listOf("Pinned: d", "Home: c", "Work: a b group:ops"), read(pages))
+        assertEquals(emptyList<Keypad.Page>(), Keypad.only(pages) { false })
+    }
 }

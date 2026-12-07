@@ -214,3 +214,13 @@ test('the mark `[[noreply: ref]]` is taken out of the message wherever it stands
   assert.deepEqual(look.splitNoreply('A [[noreply: a1, b2]] mid-line.'), { text: 'A mid-line.', noreply: ['a1', 'b2'] });
   assert.deepEqual(look.splitNoreply('No mark here.'), { text: 'No mark here.', noreply: [] });
 });
+
+test('two different mails to one person whose subjects Gmail would read as search are two watches; the same one sent again is one', async () => {
+  const { w, sent } = setup();
+  const mail = (subject, now) => sent({ contents: { to: ['anna@example.com'], subject, text: 'Hi', files: [] }, now });
+  await mail('Offer: yes', T0);
+  await mail('Plans (draft)', new Date(T0.getTime() + 60e3));
+  assert.equal(w.list(null).length, 2, 'each is watched by the sender alone, and neither replaces the other');
+  await mail('Re: Offer: yes', new Date(T0.getTime() + 120e3));
+  assert.equal(w.list(null).length, 2, 'the same mail again, with its "Re:", replaces its own');
+});

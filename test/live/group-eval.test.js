@@ -3,7 +3,7 @@
 // server each, a fresh group for every exchange and every repeat: a question to the group, work for one member, work
 // handed on between members until it ends, a follow-up that names nobody, and a member that reviews a teammate's long reply. Whether a member passes when a message is
 // not its own, repeats another, hands the work on to the member it names and ends the work by itself rests on the wording
-// of a turn's prompt alone (lib/group-chat.js RULES) and, for a message that names nobody, on the router (lib/group-router.js,
+// of a turn's prompt alone (lib/group-turn.js RULES) and, for a message that names nobody, on the router (lib/group-router.js,
 // on here as it is in use): this measures what comes out of it. Each exchange is scored from the group's chat and its runs
 // (test/live/group-scoring.js), no model judging: who replied and who passed, whether a reply repeats one before it,
 // whether a hand-on reached the member it named, whether the work ended by itself below the limit of 12, and that a member

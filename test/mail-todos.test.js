@@ -52,7 +52,7 @@ test('the block is taken out of the text, every one of them, and the last one th
   const block = (t) => `[[todo]]\n${t}\n[[/todo]]`;
   const r = mt.split(`Anna wants it.\n\n${block('Text: First\nMail: m1')}\n\n${block('Text: Send the contract\nDay: 2026-12-11\nProject: Fernhill\nMail: m100')}`);
   assert.equal(r.text, 'Anna wants it.');
-  assert.deepEqual(r.todo, { text: 'Send the contract', day: '2026-12-11', project: 'Fernhill', mail: 'm100' });
+  assert.deepEqual(r.todo, { text: 'Send the contract', day: '2026-12-11', project: 'Fernhill', app: null, mail: 'm100' });
   assert.deepEqual(mt.split(`Hi.\n${block('Text: Only words')}`), { text: 'Hi.', todo: null }, 'no mail: no offer, and the block is gone');
   assert.equal(mt.split(`Hi.\n${block('Text: x\nMail: m1\nDay: Friday')}`).todo, null, 'a day in words is not a day');
   assert.deepEqual(mt.split('Nothing here.'), { text: 'Nothing here.', todo: null });

@@ -270,4 +270,38 @@ class GroupWordsTest {
         assertEquals("Next: Coder, Reviewer and Issue Writer", nextWords(listOf("Coder", "Reviewer", "Issue Writer")))
         assertEquals("", nextWords(emptyList()))
     }
+
+    // #2024: the name above a reply opens that bot's chat on the web page (groupNameHTML); a bot that is gone is plain text.
+    @Test fun theNameAboveAReplyOpensItsBotsChatUnlessTheBotIsGone() {
+        assertEquals("coder", replyNameOpens(bots, "coder"))
+        assertNull("a bot that is gone is plain text", replyNameOpens(bots, "deleted"))
+        assertNull(replyNameOpens(bots, null))
+        assertNull(replyNameOpens(bots, ""))
+    }
+
+    private fun turn(json: String) = Api.JSON.decodeFromString(dev.botdot.app.data.Run.serializer(), """{"id":"r1","botId":"coder","prompt":"Fix it","startedAt":"2026-10-08T09:00:00Z","endedAt":"2026-10-08T09:07:37Z",$json}""")
+
+    // The reply's footer has its time; how long the turn took is there too, unless its step line says it.
+    @Test fun aReplyWithNoStepLineSaysHowLongItsTurnTookAndOneWithAStepLineLeavesItToThatLine() {
+        val plain = turn(""""status":"success","result":"Done"""")
+        assertFalse(dev.botdot.app.data.RunSteps.shows(plain))
+        assertTrue("7m 37s" in groupReplyFooter(plain, stepLine = false))
+        val withSteps = turn(""""status":"success","result":"Done","steps":{"count":4,"rows":[]}""")
+        assertTrue(dev.botdot.app.data.RunSteps.shows(withSteps))
+        assertFalse("7m 37s" in groupReplyFooter(withSteps, stepLine = true))
+        assertTrue("the time of the reply stays", groupReplyFooter(withSteps, stepLine = true).isNotEmpty())
+    }
+
+    @Test fun aFailedAndAStoppedTurnOpenTheirStepsToo() {
+        for (status in listOf("error", "stopped", "interrupted")) {
+            val r = turn(""""status":"$status","error":"It stopped","steps":{"count":2,"rows":[{"at":"2026-10-08T09:00:01Z","text":"Reading a.js"}]}""")
+            assertTrue(status, dev.botdot.app.data.RunSteps.shows(r))
+            assertEquals(status, listOf("Reading a.js"), dev.botdot.app.data.RunSteps.timeline(r).map { it.text })
+        }
+    }
+
+    @Test fun aTurnThatEndedWithNoTimesHasNoDuration() {
+        val r = Api.JSON.decodeFromString(dev.botdot.app.data.Run.serializer(), """{"id":"r1","botId":"coder","status":"success","result":"Done"}""")
+        assertEquals("", groupReplyTook(r, stepLine = false))
+    }
 }

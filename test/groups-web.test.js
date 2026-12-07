@@ -769,8 +769,8 @@ test('web: a mention is drawn as today, and typing "@" in a group suggests its m
 test("web: a member named in a reply is drawn as a mention, from the reply's text alone", () => {
   const p = page();
   // A reply's box with its text nodes, as the browser hands them to a walker.
-  const text = (data, inside = null) => { const n = { data, parentElement: { closest: (sel) => (sel === 'a, code, pre, button, .mention' ? inside : null) }, replaced: null, replaceWith(parts) { n.replaced = parts.parts; } }; return n; };
-  const nodes = [text('Done. @Coder, it is yours; @Weather and @nobody are not here. <b>'), text('run @Reviewer', 'code'), text('No name here'), text('@Coder/NightlyBuild failed')];
+  const text = (data, inside = null) => { const n = { data, parentElement: { closest: (sel) => (sel === 'a, code, pre, blockquote, button, .mention' ? inside : null) }, replaced: null, replaceWith(parts) { n.replaced = parts.parts; } }; return n; };
+  const nodes = [text('Done. @Coder, it is yours; @Weather and @nobody are not here. <b>'), text('run @Reviewer', 'code'), text('No name here'), text('@Coder/NightlyBuild failed'), text('@Coder fix the test', 'blockquote')];
   const box = { nodes };
   Object.assign(p.ctx.document, {
     createTreeWalker: (root, what, filter) => { const taken = root.nodes.filter((n) => filter.acceptNode(n) === 1); let i = -1; const w = { currentNode: null, nextNode: () => { i++; w.currentNode = taken[i] || null; return !!w.currentNode; } }; return w; },
@@ -782,6 +782,7 @@ test("web: a member named in a reply is drawn as a mention, from the reply's tex
   assert.deepEqual(plain(nodes[0].replaced), ['Done. ', { tag: 'span', title: '@Coder', className: 'mention', innerHTML: '<svg class="fig fig-small"></svg>Coder' }, ', it is yours; @Weather and @nobody are not here. <b>'],
     'a member is its small head and its name; a bot outside the group and a name nobody has stay the text they were, and so does what looks like markup');
   assert.equal(nodes[1].replaced, null, 'not inside code or a link');
+  assert.equal(nodes[4].replaced, null, 'not inside a quote (#2020): the server reads no hand-on there');
   assert.equal(nodes[2].replaced, null);
   assert.deepEqual(plain(nodes[3].replaced), ['', { tag: 'span', title: '@Coder/NightlyBuild', className: 'mention tint', textContent: '@Coder/NightlyBuild' }, ' failed'], "a member's job is tinted, as in the owner's message");
   // A page without a walker draws the reply as it is.

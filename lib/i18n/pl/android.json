@@ -1594,5 +1594,6 @@
   "Refresh {name}": "Odśwież {name}",
   "From {first} to {last}, low {lo}, high {hi}": "Od {first} do {last}, najniżej {lo}, najwyżej {hi}",
   "{label}: {value}": "{label}: {value}",
-  "More bots wait for you": "Więcej botów czeka na ciebie"
+  "More bots wait for you": "Więcej botów czeka na ciebie",
+  "The group stopped and waits for you.": "Grupa zatrzymała się i czeka na ciebie."
 }

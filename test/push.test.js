@@ -61,6 +61,21 @@ test('in a group only a question rings, and it opens the group', () => {
     [['Coder asks', 'Ship it?', 'group:g1']]);
 });
 
+test('a group that stopped at the limit rings once with its name, and opens the group; go on takes it away (#2026)', () => {
+  const f = push.follower({ rung: new Set() });
+  const limit = { at: '2026-12-07T10:00:00Z', replies: 12, waits: ['b1'], messages: ['m1'], text: 'The group stopped after 12 replies without you.' };
+  const stop = (extra) => ev('group_limit', { chat: 'group:g1', groupId: 'g1', groupName: 'Dev', limit, notify: true, ...extra });
+  const rung = f.take(stop());
+  assert.deepEqual(rung.notices.map((n) => [n.title, n.body, n.target, n.tag]), [['Dev', 'The group stopped and waits for you.', 'group:g1', 'group:g1']]);
+  assert.deepEqual(rung.closed, []);
+  assert.deepEqual(take(f, stop({ notify: false })), [], 'an app shows the group, or it is a change of who waits');
+  assert.deepEqual(take(f, ev('group_limit', { chat: 'group:g1', groupId: 'g1', groupName: 'Dev', limit, notify: 'true' })), [], 'notify must be true');
+  assert.deepEqual(take(f, stop({ groupId: '../x' })), [], 'a target is only what the page opens');
+  const on = f.take(ev('group_limit', { chat: 'group:g1', groupId: 'g1', groupName: 'Dev', limit: null, notify: false }));
+  assert.deepEqual([on.notices, on.closed], [[], ['group:g1']], 'go on: its notification goes');
+  assert.deepEqual(take(push.follower({ rung: new Set(), language: () => 'pl' }), stop()).map((n) => n.body), ['Grupa zatrzymała się i czeka na ciebie.']);
+});
+
 test('what needs the owner rings once, not while the web page is in use, and again only after it was answered and came back', () => {
   const rung = new Set();
   const f = push.follower({ rung, chiefName: () => 'Ada' });

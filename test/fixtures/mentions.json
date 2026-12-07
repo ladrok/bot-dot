@@ -81,6 +81,26 @@
       ],
       "library": []
     },
+    "numbers": {
+      "all": true,
+      "bots": [
+        { "id": "coder", "name": "Coder", "jobs": [] },
+        { "id": "coder2", "name": "Coder 2", "jobs": [] },
+        { "id": "pro", "name": "Coder 2 Pro", "jobs": [] },
+        { "id": "claude", "name": "Claude", "jobs": [] },
+        { "id": "cc", "name": "Claude Coder", "jobs": [] },
+        { "id": "cc3", "name": "Claude Coder 3", "jobs": [] }
+      ],
+      "library": []
+    },
+    "number-only": {
+      "all": true,
+      "bots": [
+        { "id": "coder2", "name": "Coder 2", "jobs": [] },
+        { "id": "pro", "name": "Coder 2 Pro", "jobs": [] }
+      ],
+      "library": []
+    },
     "pages": {
       "bots": [
         { "id": "chief", "name": "Chief of Staff", "jobs": [] },
@@ -137,6 +157,15 @@
       "matches": [{ "kind": "bot", "text": "@Claude Coder", "bot": "coder" }] },
     { "name": "a shorter bot's name followed by other words is that bot", "world": "claude", "chat": "chief", "text": "@Claude Code is great, and @Claude, you too",
       "matches": [{ "kind": "bot", "text": "@Claude", "bot": "claude" }, { "kind": "bot", "text": "@Claude", "bot": "claude" }] },
+    { "name": "Coder and Coder 2: the spaced \"@Coder 2\" names Coder, the number is text", "world": "numbers", "chat": "group:g1", "text": "@Coder 2 things to fix", "matches": [{"kind": "bot", "text": "@Coder", "bot": "coder"}] },
+    { "name": "Coder and Coder 2: the spaced form names Coder in any case, and with a number at the end", "world": "numbers", "chat": "group:g1", "text": "ask @coder   2", "matches": [{"kind": "bot", "text": "@coder", "bot": "coder"}] },
+    { "name": "Coder and Coder 2: the one-word \"@Coder2\" names Coder 2", "world": "numbers", "chat": "group:g1", "text": "@Coder2 look", "matches": [{"kind": "bot", "text": "@Coder2", "bot": "coder2"}] },
+    { "name": "Coder and Coder 2: \"@Coder\" alone names Coder", "world": "numbers", "chat": "group:g1", "text": "@Coder look", "matches": [{"kind": "bot", "text": "@Coder", "bot": "coder"}] },
+    { "name": "a name of a word that is not a number is still the whole name, even with Coder in the group", "world": "numbers", "chat": "group:g1", "text": "@Coder 2 Pro, review this", "matches": [{"kind": "bot", "text": "@Coder 2 Pro", "bot": "pro"}] },
+    { "name": "Claude and Claude Coder: the longest name still wins", "world": "numbers", "chat": "group:g1", "text": "@Claude Coder, how far are you", "matches": [{"kind": "bot", "text": "@Claude Coder", "bot": "cc"}] },
+    { "name": "Claude Coder and Claude Coder 3: the spaced number is text there too", "world": "numbers", "chat": "group:g1", "text": "@Claude Coder 3 times", "matches": [{"kind": "bot", "text": "@Claude Coder", "bot": "cc"}] },
+    { "name": "only Coder 2 and Coder 2 Pro in the group: \"@Coder 2\" is Coder 2, as before", "world": "number-only", "chat": "group:g1", "text": "@Coder 2 things to fix", "matches": [{"kind": "bot", "text": "@Coder 2", "bot": "coder2"}] },
+    { "name": "only Coder 2 and Coder 2 Pro in the group: \"@Coder 2 Pro\" is Coder 2 Pro", "world": "number-only", "chat": "group:g1", "text": "@Coder 2 Pro, look", "matches": [{"kind": "bot", "text": "@Coder 2 Pro", "bot": "pro"}] },
     { "name": "in a group @all stays no member's mention, even before a member's whole name", "world": "claude", "chat": "group:g1", "text": "@all Stars, listen",
       "matches": [] },
     { "name": "a skill, its name as is", "world": "team", "chat": "chief", "text": "Use @weekly-report for it",

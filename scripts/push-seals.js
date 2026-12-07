@@ -17,7 +17,7 @@ const cases = [
   ['a card of several: no buttons, a long tag', ev('asks', { waiting: 2, list: [{ id: 'a2', kind: 'permission', botName: 'Scout', text: 'Asks to browse the web', batch: { id: `run-${'x'.repeat(70)}`, title: 'Scout wants 2 things' } }] }), 'needs'],
   ['a bot\'s plan for the Chief', ev('chief_suggestion', { chatId: 'c2', title: 'A digest', from: { id: 'b1', name: 'News' } }), 'chat'],
   ['Claude signed out: no buttons, a tap opens the app', ev('claude', { loggedIn: false }), 'app'],
-  ['an unasked Chief message with answers: Reply and the answers, with the key they are sent with (ADR 300)', ev('chief_reply', { chatId: 'c1', status: 'success', text: 'Shall I run the report again tomorrow?', unasked: true, new: true, answers: ['Yes, run it again', 'No'], answerKey: 'ans-0123456789abcdef01234567' }), 'chat'],
+  ['an unasked Chief message with answers: Reply and the answers, with the key they are sent with (ADR 300)', ev('chief_reply', { chatId: 'c1', status: 'success', text: 'Shall I run the report again tomorrow?', unasked: true, new: true, answers: ['Yes, run it again', 'No'], answerKey: 'key-for-yes-no' }), 'chat'],
 ].map(([what, n, opens]) => {
   const req = apns.relayRequest({ token, environment: 'development', key }, n);
   const payload = apns.open(req.sealed, key);

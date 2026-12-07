@@ -1,10 +1,10 @@
 {
   "about": "Seals made by the server (lib/apns.js relayRequest of what lib/push.js makes of feed events), for the iOS app to open: base64url of version 1 | 12-byte nonce | AES-256-GCM ciphertext | 16-byte tag, the version byte as additional data. `opens`: what a tap opens (chat, needs or app). Made by scripts/push-seals.js; test/push-apns.test.js checks every seal opens to its payload.",
-  "seed": "VHvdgLPG_cGk6hSmQ209X-Vlr0wQEBrL0B5f6rSl0NA",
+  "seed": "Ltx9xri4MgPLq-kQh8H-mjA232WoskuXN_VDIzFco0Q",
   "cases": [
     {
       "what": "a bot's reply: Reply, a tap opens its chat",
-      "sealed": "AevgAiGt0EyftlMa3GkVjunLWITTJP84tjXlbSd7SNt4cYdka6pkX6ONEtsK6rP6U0ODf6yaM-R-oAqJcp9KPl8947qga9aab-96P1nZnyonr3xMBvR9b7NmfitLb6MlQ2_bKZWu0Nm_dtYcsTEpTAg68lsT1agJnzGxre90kYoMikWDmpO1f9Akt_A",
+      "sealed": "AQv5WYt-r3B_QZdMBngjjiyCrO8JB8w71KaxHhBc86-KupQdUwD7e0RJuRnjnXIx3GQ0ydSzqxYqifJxhjOAm_As9lpQoYdtICyHKFofCvUn7KhJkbPAMnocJRg0-T0wnOSPIWiawzNZAeaENKHF3vPiLZYae95oGujKzc8AU3Y0lENYIJvKlczTNFs",
       "collapseId": "bot:b1",
       "threadId": "bot:b1",
       "payload": {
@@ -20,7 +20,7 @@
     },
     {
       "what": "a Chief reply in Polish",
-      "sealed": "ARS7dJC21KhacX6X2GJE4ixHO5NSSQZSm1DMR6wvh7dpb-6_AfTAwzwnUGUc7Yc03LqBilsrzVDUodQzVZvMFw5I9mcR0_9IS-a-htEvoz7PBJEvd50iXVjt3SUkWnZ378_RpEHjDoQyJ392nJoEaI1qc5Y21qfr0gmuz4zNZQr9I2rQlflfepIszqJ5rQSymx-CdoNM6FNVANg",
+      "sealed": "AUK1b_lAHlRfOkyeu-jXdeuO2Z8oN3hmQQln_C3Hr9zoE-6DJ6WxysiOCnzBFBS7Pa_WDI6PsYuKvfHNrjuGnDBUjx7mHri_8y6xHfubQTUuNzzufYKwJV5wfVubL8iFPEN26Gl9AorA2pBf06X4nSnjSVRUyvUNOnmlbvWCGYdZV5ltKQ97Qhsxj-L6Q14wIEA2Oj0741Q8EuY",
       "collapseId": "chief:c1",
       "threadId": "chief:c1",
       "payload": {
@@ -36,7 +36,7 @@
     },
     {
       "what": "a question in a group",
-      "sealed": "AbW8aKaEDFryaITYYqjFlVlYdVSSJnO2X_V3NKIJXRiSRbyV7AuLy_cc1E1iriTSzvNU_82OoVwQM5yqYyM6za9ZQVuMY-mdtuR_iUXMlH91-r5o6wv4AHVcig0lKLxU_nnOCx8OFabXyQcOVnzOJlghCgFpQsMbMeSGaDnB9cIQ-zXAAxc",
+      "sealed": "Aeg6snipWUi-0dtAKE8u4S-8jL_vDbIpdcQN-gmdOPGVbw3ppWaHxJTuxBw8A2nwuK7hvw6Ro8MssZpKJ9UpcMPWh_dLZrtN4BZ1e9GLORN0-wBCVHACCRbuWRZW8lI9Fop93pEor0Fzzq4GUZPYubyZaW55bf2umo9zBY7RtdttpaIY8Dk",
       "collapseId": "group:g1",
       "threadId": "group:g1",
       "payload": {
@@ -52,7 +52,7 @@
     },
     {
       "what": "a job that waits: Decline and Approve, a tap opens Needs you",
-      "sealed": "AWkNzf99--1F5JIujKx6TRDCk7FisaWDH-i87IVFd_YOgJU5jg2Q0tLHfY5AKvTRhvFqXC79qY7_0S14RAUWL7vnhezCYuNPh1alKIzn-s8P5dxL-uH8IISqNmr7As5U0leW3ZYs0AYwpJPg_hzoAtGYjgLNdPIPrs4eB3frXs8zIpiqpQlckBoezfhjpKIDuaX7ZZid7XwbY3stsaxqj7xtDJtZrUjJzMlRLDRJzH1FHOoMVyZp",
+      "sealed": "AXIIbr5U6IAVxMhvSCfQDADOyjJqbp5gVF2lzLLP016VlyTWBTxqgQ_t9014lDTs09w9_ciFPu7seuC_loEo7--Z0JrLikeg46bz3ZCJoDTy5D6UwUc1Y4RftHhK7g-JWXM_UYQmDPIwqHYBsu-i-dUW25ZAGiLsSYLrackUzlgk3_yo_HMh-bZqP64wojzfxQkH_0vbDNvVouzcvfxWqV5nTjzwvKQ4q4PS4J5VXzAsSAEayiKd",
       "collapseId": "job:b1/j1",
       "threadId": "needs",
       "payload": {
@@ -69,7 +69,7 @@
     },
     {
       "what": "an ask whose yes is on its card, asked in a group: Decline alone, a tap opens the group",
-      "sealed": "ASWhmQyFZn9mZ8nFKhPIjOzU7oVr3SP-3AtkTa5aRzB6Ne0nVN-Oc5VqwAG9AcrCugmUHpNBAdJo_0S6DP-gLe2C9B4mKJJeq3CrPFA97dFnLiitXJBuj4RE-s5NW4RlXF_GNZIO8qVXKCBenQVdXpMnXCak8yFSrP7DxMxuCHQjz06bpaHhx0SJXEOCIvqcmgSJi8Dd15lbidA",
+      "sealed": "AQbx_4Qd2Z-QNVpmRFGukXHadH50mvukiEzn8oLETuQ_T6qbbT01bCqpef1_gfhWhhUVGuPc_8MfOiHNImlcstO_p3OJOahq-umMPreqeTMTYrhdwoNmd08rmheZzgdOkwtPBP4XuNBKj8ptuRB2ZY5x4VJkaNfo95DfSOb5sKmwk-KISjunWmJAXOcO6m0J8nLMHEmt_J8o3GE",
       "collapseId": "ask:a1",
       "threadId": "group:g2",
       "payload": {
@@ -85,7 +85,7 @@
     },
     {
       "what": "a card of several: no buttons, a long tag",
-      "sealed": "AQ1NRhFSOQBNrSGtdcIkuc_rKZxnYbv_SUzaRjsiHTYZpx_I2FR73x9bhcFnj9fCZ0lcZ5AVGGsq04HRQWzHHbguBGPF25v7WeK0DqnU_q84iQ_6gQ3T2XVmqzbiuQ1ggp0TXJtY-6eR71ZscpbeftVuSaon5Z1PSvV73J3dVbh5N0AYH1-rjYjDnIDdQNzGoH5ROyhcuzjXf_9Rq9KASsxINgm1sM20KPYgTnKxQ9fy4R7sAgtQ_kYQ",
+      "sealed": "AYwtUeWDTPr02LMoa-YyAgdYt-kVAYT7VmaKBosfKJ5MVMFJBrSwbOGLogNnb8TVf-5zvXHHmfL_zX5HMVMXXFsbJk_CDqoPRrxByg8cqqY_xMBtPgnEz8aM2CiYM89nWC2yQ5TIuuv8RtCzXXbGG4o2YKxY1Ma6N_xCJ1sWDxUyubLtOcG4sXrcG7zuf9qaI6KrrRhVqIA114elKCfBYPjsamC61dZ8qB1wRg3PBcfa8GTMBhFKr783",
       "collapseId": "h:lypohw7MRScpRQyVy-u6skGt_jWCql2hab-8LeOxaVk",
       "threadId": "needs",
       "payload": {
@@ -98,7 +98,7 @@
     },
     {
       "what": "a bot's plan for the Chief",
-      "sealed": "Af7JLdmhRItfSrckS14sEEndD5LL2qy5BKPLrY0BIBQQ8Ug9Tm0AqyyzH1ad-4s3_ITex9vfNE06JbN6mOtSwjakV-UHOUEi319jP-YKawCKBxvXzwc_C-fKVNb3GZTOHnITQkYQBoRXl6rhufjD1PB9Ipo5e8dOql3lCaTvWTPVTUQGbkG7v2BQ-TCSa_pDuUBiTB2yYtinL_C9Ac_rYhYGtMI",
+      "sealed": "AUITJ8nH9Y9kwne0hlSoGYpdRZbP7Rbg1WUgRX9V5eo1CXKfKuKmgODlsibXceA6IFQ9NGlhY65i7J4yUoaX4NoYmPr_Fk1M-L8BomgvE7Y5hPs_CFdsAU41dLApGndCZ7AEP_payHQaTteq6sDkey9-eYxP40UFhS9eU03HuU6egiDXJWx_sbt-TPJVTc0bT8_t_huuqIGDL7RImv4lFquPQ3o",
       "collapseId": "plan:c2",
       "threadId": "chief:c2",
       "payload": {
@@ -115,7 +115,7 @@
     },
     {
       "what": "Claude signed out: no buttons, a tap opens the app",
-      "sealed": "AXFqGYVXqfSi9AGD2YNf7YGxuVq_LHknJtxFVyVS57XoP83ATMKwWJRZEb8atoMZTyKwNj7VQrz6iwa3YZw9RzvAMC1XkH3KUtzcaBVvchUfDQfd-Psn-Oq7-r_WVuOp03NdvDH6UVoKmUxOanV9BParwh3UQYMNIOEQn1E",
+      "sealed": "Ab3L54hQ209zNDTdF5T3qdrXbHCD7Hwc8OJWGEPfuGIj0f5a4JZAMiMlSRAFJeW4gJ97cPcKWksCzzfOHmwkd1OQM-IiWZypaB9tGV7RsKChA-OaHM3vwOvw6OXNnkFJxhSkg67UxZQQouFiO-pL5IfsM2h-YIRvCdApbHY",
       "collapseId": "claude",
       "threadId": "app",
       "payload": {
@@ -128,7 +128,7 @@
     },
     {
       "what": "an unasked Chief message with answers: Reply and the answers, with the key they are sent with (ADR 300)",
-      "sealed": "ARfvXF3WJ20hlrR59uDyX7Xbxul7HHeC2W1Ov_bQjjH6v_mF_n_rgXtl-JuOWFbbmsrvZYPn0K7-pnKsFUepEgeu1GpWxo64AQHY4UkYC2DWv98h97Jn4Z0jORMDYNDsjgJanaBHT_MCRdgmZFS5Ali59aUMBUQDxuecQ-b4_cgh6DMrVJcjqtn6nwW_BO04DCMV5osiwTAx2G2PHwnFow0tfBjkRFoWSYn18GFhyOyKBRQJORdbZ15_S3jpgxOQMGnVi3Wipnq3hXz_hEtLUd9_egUksIC-C4BRP14gS59Wkt4uXSdJ",
+      "sealed": "AcTFRjc3srZ0yPJwnvKcoCQqHsgoF7T5T2kpokwYQGGqspghgAPq0wURGBIFlZ9NTHNsN_0Z0tzbnL4cJNrMLAHg8TwZwWr3bZgAMBapE_dnLoY5ZTNOP-If7zpuUuiR-x0CaSRpFjlYlADDalTi_YIN1SDGdKbD_Nvgc9ZvzlAUBbd5Xe2sxxMOkjpvJKSpHHNHSONoKHLxhExzc3r-OZXXCrvNSkjdBhVbMJIVw2pOULSREKBSEQI8tjwk9q75N3pCW_mA5TiO1b1yI2XmBCr9mtoMfn8kfA",
       "collapseId": "chief:c1",
       "threadId": "chief:c1",
       "payload": {
@@ -142,7 +142,7 @@
             "Yes, run it again",
             "No"
           ],
-          "key": "ans-0123456789abcdef01234567"
+          "key": "key-for-yes-no"
         }
       },
       "opens": "chat"
@@ -151,11 +151,11 @@
   "refused": [
     {
       "what": "one byte changed",
-      "sealed": "AevgAiGt0EyftlMa3GkVjunLWITSJP84tjXlbSd7SNt4cYdka6pkX6ONEtsK6rP6U0ODf6yaM-R-oAqJcp9KPl8947qga9aab-96P1nZnyonr3xMBvR9b7NmfitLb6MlQ2_bKZWu0Nm_dtYcsTEpTAg68lsT1agJnzGxre90kYoMikWDmpO1f9Akt_A"
+      "sealed": "AQv5WYt-r3B_QZdMBngjjiyCrO8IB8w71KaxHhBc86-KupQdUwD7e0RJuRnjnXIx3GQ0ydSzqxYqifJxhjOAm_As9lpQoYdtICyHKFofCvUn7KhJkbPAMnocJRg0-T0wnOSPIWiawzNZAeaENKHF3vPiLZYae95oGujKzc8AU3Y0lENYIJvKlczTNFs"
     },
     {
       "what": "another version",
-      "sealed": "AuvgAiGt0EyftlMa3GkVjunLWITTJP84tjXlbSd7SNt4cYdka6pkX6ONEtsK6rP6U0ODf6yaM-R-oAqJcp9KPl8947qga9aab-96P1nZnyonr3xMBvR9b7NmfitLb6MlQ2_bKZWu0Nm_dtYcsTEpTAg68lsT1agJnzGxre90kYoMikWDmpO1f9Akt_A"
+      "sealed": "Agv5WYt-r3B_QZdMBngjjiyCrO8JB8w71KaxHhBc86-KupQdUwD7e0RJuRnjnXIx3GQ0ydSzqxYqifJxhjOAm_As9lpQoYdtICyHKFofCvUn7KhJkbPAMnocJRg0-T0wnOSPIWiawzNZAeaENKHF3vPiLZYae95oGujKzc8AU3Y0lENYIJvKlczTNFs"
     },
     {
       "what": "too short",

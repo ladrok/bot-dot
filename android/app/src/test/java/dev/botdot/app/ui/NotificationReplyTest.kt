@@ -48,8 +48,8 @@ class NotificationReplyTest {
 
     @Test fun anAnswerTappedInANotificationGoesWithTheMessagesKeyAndLeavesNothingInTheBox() = runBlocking {
         var key: String? = null
-        assertNull(answerFromNotification("chief:c-answer", "Yes, run it again", "ans-0123456789abcdef", keys) { key = it })
-        assertEquals("ans-0123456789abcdef", key)
+        assertNull(answerFromNotification("chief:c-answer", "Yes, run it again", "answer-key-one", keys) { key = it })
+        assertEquals("answer-key-one", key)
         assertNull(Outbox.of("chief").take())
     }
 

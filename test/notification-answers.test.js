@@ -13,7 +13,7 @@ const push = require('../lib/push');
 const apns = require('../lib/apns');
 const { startServer, feed, waitFor } = require('./helpers');
 const { read, cut, esc } = require('./web-page');
-const KEYED = 'ans-0123456789abcdef';
+const KEYED = 'answer-key-one';
 
 const SW = fs.readFileSync(path.join(__dirname, '..', 'public', 'sw.js'), 'utf8');
 const KEY = /^[A-Za-z0-9_-]{8,64}$/;
@@ -22,6 +22,7 @@ let srv, f;
 before(async () => {
   srv = await startServer({ env: { BOT_DOT_LOOK_ON_DEMAND: '1' } });
   await srv.api('/settings/quiet-hours', { method: 'PUT', body: { start: 0, end: 0 } }); // the tests run at any hour
+  await srv.api('/settings/writing-first', { method: 'PUT', body: { perDay: 10 } }); // and look more often than a day allows by default
   f = await feed(srv);
   await f.wait('hello');
 });
@@ -38,7 +39,7 @@ const settled = (id) => waitFor(async () => { const c = await chatOf(id); return
 test('web: the buttons under a Chief message send with the key its notification sends with', () => {
   const ctx = vm.createContext({ esc, state: { features: [] }, tr: (t) => t, Undo: require('../public/undo.js') });
   vm.runInContext(`${cut('// The text colour that reads best on a filled colour', '// Several questions at once')}\nObject.assign(this, { choicesHTML });`, ctx);
-  assert.match(ctx.choicesHTML(['Yes', 'No'], 0, '#7f77dd', '', null, KEYED), /<div class="choices" data-key="ans-0123456789abcdef">/);
+  assert.match(ctx.choicesHTML(['Yes', 'No'], 0, '#7f77dd', '', null, KEYED), /<div class="choices" data-key="answer-key-one">/);
   assert.doesNotMatch(ctx.choicesHTML(['Yes', 'No'], 0, '#7f77dd', '', null, undefined), /data-key/, 'a message without one is drawn as before');
   assert.doesNotMatch(ctx.choicesHTML(['Yes', 'No'], 0, '#7f77dd', '', null, '"><x'), /data-key/);
   assert.match(cut('function wireChoices', "$$('.ask-card'"), /b\.closest\('\.choices'\)\?\.dataset\.key \|\|/, 'a tap sends with that key before any of its own');
@@ -92,13 +93,45 @@ test('a tap in the notification and one in the chat send the answer once', async
   assert.deepEqual(chat.messages.filter((m) => m.role === 'user').map((m) => m.text), ['Yes']);
 });
 
+// The owner has read a chat up to now, in an app that then shows nothing (POST /api/read).
+const readAll = async (chatId) => {
+  await srv.api('/read', { method: 'POST', body: { chat: `chief:${chatId}`, app: 'answers-test' } });
+  await srv.api('/read', { method: 'POST', body: { app: 'answers-test' } });
+};
+const lastChat = async () => (await srv.api('/chief')).data.chats[0].id;
+const unreadOf = async (chatId) => (await srv.api('/chief')).data.chats.find((c) => c.id === chatId).unread;
+const eventsAfter = (n, type, chatId) => f.events.slice(n).filter((e) => e.type === type && e.data.chat === `chief:${chatId}`);
+
 test('answering from the notification reads the chat, so the notification goes on the other devices', async () => {
+  await readAll(await lastChat()); // what the looks before said was read
   const r = await look('Shall I archive the old reports?\n[[choices: Yes | No]]');
   const { answerKey } = await sent(r, 'Shall I archive');
+  assert.equal(await unreadOf(r.chatId), 1);
+  const n = f.events.length;
   srv.reply('Archived.');
   await srv.api(`/chief/chats/${r.chatId}/messages`, { method: 'POST', body: { text: 'Yes', key: answerKey } });
-  const seen = await f.wait('unread', (d) => d.chat === `chief:${r.chatId}` && d.unread === 0);
-  assert.equal(seen.data.unread, 0);
+  await f.wait('chat_seen', (d) => d.chat === `chief:${r.chatId}`);
+  assert.equal(eventsAfter(n, 'unread', r.chatId).some((e) => e.data.unread === 0), true);
+  assert.equal(eventsAfter(n, 'chat_seen', r.chatId).length, 1);
+  await settled(r.chatId);
+});
+
+test('answering from the notification does not read an earlier reply the owner has not seen', async () => {
+  await readAll(await lastChat());
+  const earlier = await look('The costs report is ready.');
+  await sent(earlier, 'The costs report');
+  const r = await look('Shall I send the sales report to Anna?\n[[choices: Yes | No]]');
+  const { answerKey } = await sent(r, 'Shall I send');
+  assert.equal(r.chatId, earlier.chatId);
+  assert.equal(await unreadOf(r.chatId), 2, 'the costs report and the question');
+  const n = f.events.length;
+  srv.reply('Sent.');
+  const answered = await srv.api(`/chief/chats/${r.chatId}/messages`, { method: 'POST', body: { text: 'Yes', key: answerKey } });
+  assert.equal(answered.status, 201);
+  await settled(r.chatId);
+  assert.equal(await unreadOf(r.chatId) >= 2, true, 'the earlier reply, and the question, stay new');
+  assert.deepEqual(eventsAfter(n, 'chat_seen', r.chatId), [], 'the chat is not seen, so no app takes its notification away');
+  assert.deepEqual(eventsAfter(n, 'unread', r.chatId).filter((e) => e.data.unread === 0), []);
 });
 
 // ---------- what a push says ----------

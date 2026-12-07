@@ -110,7 +110,7 @@ class PushNoticesTest {
     }
 
     @Test fun `a Chief message's answers are on its notification beside Reply when there are two or more and a key`() {
-        val key = "ans-0123456789abcdef"
+        val key = "answer-key-one"
         assertEquals(PushNotices.Answers(listOf("Yes", "No"), key), PushNotices.answers("chief:c1", listOf("Yes", "No"), key))
         assertEquals(listOf("A", "B", "C"), PushNotices.answers("chief:c1", listOf("A", "B", "C", "D"), key)?.texts, "at most 3")
         assertEquals(40, PushNotices.answers("chief:c1", listOf("y".repeat(90), "No"), key)?.texts?.first()?.length)
@@ -142,8 +142,8 @@ class PushNoticesTest {
     }
 
     @Test fun `a Chief message carries the key its answers are sent with, here and in its notification`() {
-        val m = Api.JSON.decodeFromString(ChiefMessage.serializer(), """{"role":"chief","text":"Run it again?","unasked":true,"choices":["Yes","No"],"answerKey":"ans-0123456789abcdef"}""")
-        assertEquals("ans-0123456789abcdef", m.answerKey)
+        val m = Api.JSON.decodeFromString(ChiefMessage.serializer(), """{"role":"chief","text":"Run it again?","unasked":true,"choices":["Yes","No"],"answerKey":"answer-key-one"}""")
+        assertEquals("answer-key-one", m.answerKey)
         assertNull(Api.JSON.decodeFromString(ChiefMessage.serializer(), """{"role":"chief","text":"Hi","choices":["Yes","No"]}""").answerKey, "a server before it sends none: the chat keeps its own keys")
     }
 }

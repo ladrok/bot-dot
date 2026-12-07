@@ -718,5 +718,6 @@
   "Answer \"accept\", \"decline\" or \"no\".": "请回答“accept”“decline”或“no”。",
   "botdot stopped while it was answering this, so it is not known whether it went through. Look in your calendar before you answer it again.": "botdot 在发送这条回复时停止了，所以不知道它是否已送达。再次回复之前请先查看日历。",
   "Accept": "接受",
-  "Not now": "暂不"
+  "Not now": "暂不",
+  "Answer from {who}": "{who}的回复"
 }

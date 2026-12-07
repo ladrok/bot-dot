@@ -764,5 +764,6 @@
   "Answer \"accept\", \"decline\" or \"no\".": "“accept”, “decline” ya da “no” diye yanıtla.",
   "botdot stopped while it was answering this, so it is not known whether it went through. Look in your calendar before you answer it again.": "botdot bu yanıtı gönderirken durdu, bu yüzden gidip gitmediği bilinmiyor. Tekrar yanıtlamadan önce takvimine bak.",
   "Accept": "Kabul et",
-  "Not now": "Şimdi değil"
+  "Not now": "Şimdi değil",
+  "Answer from {who}": "{who} kişisinden yanıt"
 }

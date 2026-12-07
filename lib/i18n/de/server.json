@@ -786,5 +786,6 @@
   "Answer \"accept\", \"decline\" or \"no\".": "Antworte mit „accept“, „decline“ oder „no“.",
   "botdot stopped while it was answering this, so it is not known whether it went through. Look in your calendar before you answer it again.": "botdot wurde beendet, während diese Antwort gesendet wurde, deshalb ist nicht bekannt, ob sie angekommen ist. Sieh in deinem Kalender nach, bevor du noch einmal antwortest.",
   "Accept": "Annehmen",
-  "Not now": "Nicht jetzt"
+  "Not now": "Nicht jetzt",
+  "Answer from {who}": "Antwort von {who}"
 }

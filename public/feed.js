@@ -41,6 +41,7 @@ function listenFeed(es) {
     let d = {};
     try { d = JSON.parse(e.data); } catch { /* not ours */ }
     if (d.botId && state.view === 'bot' && state.botId === d.botId) loadWatches(d.botId);
+    if (!d.botId) drawChiefWatches(); // the Chief's, which have no bot (chief.js)
   });
   // A bot saved a page (#346): an open page and the bot's list of pages follow (public/pages.js).
   es.addEventListener('page', (e) => {

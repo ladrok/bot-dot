@@ -724,5 +724,6 @@
   "Answer \"accept\", \"decline\" or \"no\".": "Antwoord met „accept”, „decline” of „no”.",
   "botdot stopped while it was answering this, so it is not known whether it went through. Look in your calendar before you answer it again.": "botdot stopte terwijl dit antwoord werd verstuurd, dus het is niet bekend of het is aangekomen. Kijk in je agenda voordat je opnieuw antwoordt.",
   "Accept": "Accepteren",
-  "Not now": "Niet nu"
+  "Not now": "Niet nu",
+  "Answer from {who}": "Antwoord van {who}"
 }

@@ -718,5 +718,6 @@
   "Answer \"accept\", \"decline\" or \"no\".": "「accept」「decline」「no」のいずれかで答えてください。",
   "botdot stopped while it was answering this, so it is not known whether it went through. Look in your calendar before you answer it again.": "この返答の送信中にbotdotが停止したため、届いたかどうかは分かりません。もう一度返答する前にカレンダーを確認してください。",
   "Accept": "承諾",
-  "Not now": "今はしない"
+  "Not now": "今はしない",
+  "Answer from {who}": "{who}からの返信"
 }

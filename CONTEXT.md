@@ -206,6 +206,10 @@ _Avoid_: heartbeat, check-in, proactive turn
 The one question a plain look may ask the owner to learn something the Chief does not know: about a person, a project or a habit that keeps coming up in their chats or mail and that no note explains ("You mention Anna often: co-founder or client?"). At most 25 words, with answer buttons whose last is "Don't ask me these", at most one a day and three in 7 days, and the same topic not again for 60 days. What the owner types in answer is their own word; a tapped button is not (ADR 288, ADR 305). "Don't ask me these" switches it off until the owner says otherwise. Not a card of questions, a bot's question (that is "Asks") or an offer.
 _Avoid_: survey, onboarding question (a new owner's first questions are another thing), poll
 
+**Answer watch**:
+A watch botdot sets by itself, with no model, when the owner's tap sends a prepared mail: a mail from the first recipient with that subject, for 3 days, a chip at the end of the Chief's chat. An answer ends it quietly. No answer is an item of kind `noreply` for the next plain look, which may offer one step, a nudge, with a no last (ADR 311). It has a limit of its own, 10, beside the 10 the Chief may set.
+_Avoid_: follow-up reminder, read receipt, tracking
+
 **Owner's hours**:
 For each hour of the user's own day (the time zone of their quiet hours), how many messages they sent and how many unasked messages of the Chief of Staff they answered or rated (each once), over the 28 days before today, older days dropped. Counts only, never what they wrote, in a file of its own that the front door is not sent (ADR 297). With 14 days or more of it in that window and no times the user named, the looks between the brief and the close are placed in the hours they are there, instead of spread evenly over the day.
 _Avoid_: activity (that is the front door's count per day), usage pattern, schedule
@@ -233,8 +237,12 @@ One thing a bot noticed in its work that the user did not ask about, which it ha
 _Avoid_: alert (a tile's alert is another thing), notification, report (a scheduled job's), suggestion (a card that waits for Approve)
 
 **Meeting follow-up**:
-An unasked message a look may write after a meeting of the user's calendar that had another person in it, lasted 15 minutes or more and ended in the last 3 hours (ADR 294): it names the meeting and who was there and offers one step (add the to-dos, draft the follow-up) as answer buttons, the last one a no. It is an offer: the user's tap starts the work, and a no is remembered as every no is. It starts no look of its own, and an owner who never answers these stops getting them.
-_Avoid_: meeting notes, minutes, recap, debrief
+An unasked message a look may write after a meeting of the user's calendar that had another person in it, lasted 15 minutes or more and ended in the last 3 hours (ADR 294): it names the meeting and who was there and offers one step (add the to-dos, draft the follow-up) as answer buttons, the last one a no. It is an offer: the user's tap starts the work, and a no is remembered as every no is. It starts no look of its own, and an owner who never answers these stops getting them. With Fireflies or Zoom connected, botdot reads the meeting's own notes (a summary and action items, kept in memory until the follow-up closes) and the offer says what they say (ADR 312).
+_Avoid_: minutes, recap, debrief
+
+**Due task**:
+A task in the user's connected Todoist, Linear or Asana, assigned to them, that is due today or overdue (ADR 314). botdot reads these by itself every 15 minutes and the next look is told of them, as of a project's to-do that is due. It is the app's own word: not a bot's job, its main assignment or a project's to-do.
+_Avoid_: to-do (a project's), job, reminder
 
 **Week look**:
 The unasked message a look writes at the week ahead (ADR 298), on Sunday evening in place of the close of the day (the last look of the user's waking day), or, when the user moved it, in Monday's first look in place of the brief: at most about 120 words in up to three parts, what is **fixed**, the **tight spots** (two things at once, a day with no gap, a deadline on a travel day) and what to **prepare**, ending at most with one offer as answer buttons. It reads the next 7 days of the user's calendar (no mail), their running projects' to-dos and events and the notes whose day falls in them. A week with nothing in it leaves no message. The user turns it off or moves it by telling the Chief (`weekAhead`).
@@ -313,6 +321,14 @@ _Avoid_: temporary memory, expiry, TTL
 **Date**:
 The day a note is about (a passport that expires, a birthday), with how many days ahead it matters and whether it comes every year. The Chief tells the owner of it when it comes near; the note is not removed. A passing state's end is no date.
 _Avoid_: reminder, deadline, expiry
+
+**Person note**:
+A note about a person the user names ("Anna Nowak is my accountant"): their name and up to five mail addresses beside its words. It is saved and changed by chat, like any note; there is no screen of people.
+_Avoid_: contact, address book, profile
+
+**Matters**:
+What the user says of a person on a note about them ("only write me for mail from my boss"): a new mail from one of their addresses starts a look (no more than 3 looks in a day), and the look puts it first. Only the user's own word sets it (ADR 307): a bot's conclusion, a note read from the mail or a mail itself never does, and only the user changes who matters.
+_Avoid_: VIP, important sender, priority contact
 
 **Site**:
 The website a note is about, saved as a host ("energa.pl"). The note arrives with the page when its bot opens that site, or one below it, in its browser. A note about no website has none.

@@ -718,5 +718,6 @@
   "Answer \"accept\", \"decline\" or \"no\".": "Jawab \"accept\", \"decline\" atau \"no\".",
   "botdot stopped while it was answering this, so it is not known whether it went through. Look in your calendar before you answer it again.": "botdot berhenti saat mengirim jawaban ini, jadi tidak diketahui apakah sudah sampai. Cek kalendermu sebelum menjawab lagi.",
   "Accept": "Terima",
-  "Not now": "Nanti saja"
+  "Not now": "Nanti saja",
+  "Answer from {who}": "Balasan dari {who}"
 }

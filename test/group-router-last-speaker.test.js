@@ -229,6 +229,29 @@ test('a member\'s post counts as a reply: its member spoke last', async () => {
   setRoute({});
 });
 
+test('the last to speak is the last in the chat: a reply that ended last, though it started first', async () => {
+  const { bots, group } = await team();
+  const [infra, tester] = bots;
+  const hold = path.join(srv.out, `hold-${shortName(infra.name)}`);
+  fs.writeFileSync(hold, '');
+  says(infra, 'Infra says: the migration is done.');
+  says(tester, 'Tester says: the build is green.');
+  const one = (await send(group, { text: `@${shortName(infra.name)} run the migration` })).data; // started first, held
+  await waitFor(async () => ((await chatOf(group)).working.some((w) => w.botId === infra.id) ? true : null), { what: 'the first turn to be at work' });
+  const two = (await send(group, { text: `@${shortName(tester.name)} is the build green?` })).data; // starts after it, ends first
+  await waitFor(async () => ((await chatOf(group)).items.some((x) => x.type === 'reply' && x.run?.botId === tester.id) ? true : null), { what: 'the second reply' });
+  fs.rmSync(hold, { force: true }); // the first ends last
+  await settled(group, one.id);
+  await settled(group, two.id);
+  const before = counts(bots);
+  setRoute({ 'route.txt': '{"members":[]}' });
+  const three = (await send(group, { text: 'Make it shorter.' })).data;
+  await settled(group, three.id);
+  assert.deepEqual(counts(bots).map((c, i) => c - before[i]), [1, 0, 0], 'Infra\'s reply is the last line of the chat');
+  assert.equal(kept(group).find((x) => x.id === three.id).routed.last, infra.id);
+  setRoute({});
+});
+
 // Last: it restarts the server, which then runs without this file's environment.
 test('a restart while the router is asked falls to the member that spoke last', async () => {
   const { bots, group } = await team();

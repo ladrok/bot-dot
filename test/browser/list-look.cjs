@@ -60,7 +60,7 @@ const { startServer, makeBot } = require('../helpers');
     assert.deepEqual((await page.locator('#view-home .home-card .what > span').allInnerTexts()), ['Living room', 'Heating', 'Disk', 'Unread mail']);
     assert.equal(await page.locator('#view-home .home-card .kit-spark').count(), 2, 'the values with their recent values have a sparkline');
     assert.equal(await page.locator('#view-home .home-card .kit-bar').count(), 1, 'the disk its bar');
-    assert.equal(await page.locator('#view-home .home-tile [data-open-keeper]').count(), 4, 'each with the button that opens its bot');
+    assert.equal(await page.locator('#view-home .home-tile [data-open-keeper]').count(), 0, 'no button under a tile: the tile itself acts');
     assert.equal(await page.locator('#home-tab-needs .count').innerText(), '1', 'Needs you, with how many wait');
     assert.match(await page.locator('#home-panel .need-card').innerText().then((t) => t.replace(/\s+/g, ' ')), /Home Helper.*reboot the router.*Decline.*Allow/, 'its card: who asks, what for, Decline and Allow');
     assert.equal(await page.locator('#contacts [data-nav="needs"] .count').innerText(), '1', 'the list\'s Needs you row counts it too');

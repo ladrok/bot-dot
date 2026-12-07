@@ -543,7 +543,7 @@ class MainActivity : ComponentActivity() {
                         PausedScreen(app)
                     }
                     composable("home") {
-                        if (homePage) HomePage(app, onOpenBot = { open("bot/$it") }, onChief = { open("chief/latest") }, onAllTiles = { open("dashboard") }, onTile = { app.boardTile = it; open("dashboard") }, onChat = { open("chief/$it") },
+                        if (homePage) HomePage(app, onAllTiles = { open("dashboard") }, onTile = { app.boardTile = it; open("dashboard") }, onChat = { open("chief/$it") },
                             scrollToToday = scrollToToday, onScrolled = { scrollToToday = false })
                         else if (wide) ChiefScreen(app, "latest", emptyList(), "", onSettings = { panelKept = SettingsPanel.toggle(panelKept, SettingsPanel.CHIEF) }, onNeeds = { nav.navigate("needs") },
                             onBot = { open("bot/$it") }, onScreen = { nav.navigate("screen/$it") }, onSkills = { nav.navigate("skills") }, onSignIn = { nav.navigate("settings") { launchSingleTop = true } }, onFiles = { nav.navigate("files/${UploadedFiles.CHIEF}") }, onGroup = { openGroup(it) }, onProject = { goSpace(it) }) {}

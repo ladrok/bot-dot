@@ -109,3 +109,91 @@ test('a chat that is deleted tells the apps, so its notification goes', async ()
   const key = 'a-key-of-a-gone-chat';
   assert.equal((await say(r.chatId, { text: 'Yes', key })).status, 404, 'and an answer to it is refused');
 });
+
+// An app from before `notification-answers` never sends the message's `answerKey`: it sends a key it made itself (or none), so the
+// key does not find the message. Its second tap is found by its words instead: a word of the answered message's own choices, while
+// that message is still the one being answered, that is, while no other message of the owner has come after its answer.
+// Each of these has a server of its own: the Chief writes first a few times a day only.
+async function withServer(body) {
+  const on = await startServer({ env: { BOT_DOT_LOOK_ON_DEMAND: '1' } });
+  try {
+    await on.api('/settings/quiet-hours', { method: 'PUT', body: { start: 0, end: 0 } });
+    await on.api('/settings/writing-first', { method: 'PUT', body: { perDay: 10 } });
+    await body(on);
+  } finally { await on.stop(); }
+}
+const asked = async (on, text) => {
+  const r = await look(`${text}\n[[choices: Yes | No]]`, on);
+  return { r, answerKey: (await chatOf(r.chatId, on)).messages.find((m) => m.answerKey).answerKey };
+};
+const OLD = (n = 1) => `a-key-of-the-old-app-${n}`;
+const refused = (res) => { assert.equal(res.status, 200); assert.equal(res.data.again, true); };
+
+test('a second tap of an app from before, with a key of its own, sends nothing while the first answer is being handled', () => withServer(async (on) => {
+  const { r, answerKey } = await asked(on, 'Shall I pay the invoice?');
+  on.hold();
+  try {
+    assert.equal((await say(r.chatId, { text: 'Yes', key: answerKey }, on)).status, 201);
+    await waitFor(async () => (await chatOf(r.chatId, on)).busy, { what: 'the Chief to be busy with the answer' });
+    refused(await say(r.chatId, { text: 'No', key: OLD() }, on));
+    assert.deepEqual((await chatOf(r.chatId, on)).queued, [], 'nothing waits');
+  } finally { on.unhold(); }
+  on.reply('Paid.');
+  assert.deepEqual(owners(await settled(r.chatId, on)), ['Yes']);
+}));
+
+test('a second tap of an app from before is refused after the Chief replied, and so is one with no key', () => withServer(async (on) => {
+  const { r, answerKey } = await asked(on, 'Shall I renew the plan?');
+  on.reply('Renewed.');
+  assert.equal((await say(r.chatId, { text: 'Yes', key: answerKey }, on)).status, 201);
+  await settled(r.chatId, on);
+  refused(await say(r.chatId, { text: 'No', key: OLD() }, on));
+  refused(await say(r.chatId, { text: 'No' }, on));
+  assert.deepEqual(owners(await chatOf(r.chatId, on)), ['Yes']);
+  assert.equal((await chatOf(r.chatId, on)).busy, false, 'and no turn started');
+}));
+
+test('a word of the choices typed after another message of the owner is a message like any other', () => withServer(async (on) => {
+  const { r, answerKey } = await asked(on, 'Shall I cancel the trip?');
+  on.reply('Cancelled.');
+  assert.equal((await say(r.chatId, { text: 'Yes', key: answerKey }, on)).status, 201);
+  await settled(r.chatId, on);
+  on.reply('You are welcome.');
+  assert.equal((await say(r.chatId, { text: 'Thanks', key: OLD(1) }, on)).status, 201); // another message: the window of the answer is over
+  await settled(r.chatId, on);
+  on.reply('Noted.');
+  const later = await say(r.chatId, { text: 'Yes', key: OLD(2) }, on);
+  assert.equal(later.status, 201, 'a later Yes goes through');
+  assert.ok(!later.data.again);
+  await settled(r.chatId, on);
+  assert.deepEqual(owners(await chatOf(r.chatId, on)), ['Yes', 'Thanks', 'Yes']);
+}));
+
+test('a word that is not one of the answered message\'s choices goes through in its window', () => withServer(async (on) => {
+  const { r, answerKey } = await asked(on, 'Shall I archive the old mail?');
+  on.reply('Archived.');
+  assert.equal((await say(r.chatId, { text: 'Yes', key: answerKey }, on)).status, 201);
+  await settled(r.chatId, on);
+  on.reply('Noted.');
+  assert.equal((await say(r.chatId, { text: 'Not the mail from Anna', key: OLD() }, on)).status, 201);
+  await settled(r.chatId, on);
+}));
+
+test('a word of the choices of a message that was not answered goes through', () => withServer(async (on) => {
+  const { r } = await asked(on, 'Shall I file the receipts?');
+  on.reply('Filed.');
+  assert.equal((await say(r.chatId, { text: 'Yes', key: OLD() }, on)).status, 201);
+  await settled(r.chatId, on);
+}));
+
+test('a newer question of the Chief with the same choices is its own: its words are not refused for the answered one before', () => withServer(async (on) => {
+  const first = await asked(on, 'Shall I sort the photos?');
+  on.reply('Sorted.');
+  assert.equal((await say(first.r.chatId, { text: 'Yes', key: first.answerKey }, on)).status, 201);
+  await settled(first.r.chatId, on);
+  const second = await asked(on, 'Shall I delete the copies?');
+  assert.equal(second.r.chatId, first.r.chatId, 'in the same chat');
+  on.reply('Deleted.');
+  assert.equal((await say(second.r.chatId, { text: 'Yes', key: OLD() }, on)).status, 201, 'its answer goes');
+  await settled(second.r.chatId, on);
+}));

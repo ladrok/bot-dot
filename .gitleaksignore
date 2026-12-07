@@ -1,2 +1,10 @@
 # Gitleaks reads this fingerprint of an earlier commit of #1975: a made-up message key of a test (since changed to a plain word), no secret.
 46c8e45b0d3ca7703496366d750e2ca8ea4ffa27:test/offers-wiring.test.js:generic-api-key:105
+
+# And these of the first commit of #1985: made-up answer keys of tests and a fixture (since changed to plain words), no secret.
+93e6db9f4a5fe95dcbf697f7e825c023443b76c5:android/shared/src/commonTest/kotlin/dev/botdot/app/data/PushNoticesTest.kt:generic-api-key:113
+93e6db9f4a5fe95dcbf697f7e825c023443b76c5:android/shared/src/commonTest/kotlin/dev/botdot/app/data/PushNoticesTest.kt:generic-api-key:145
+93e6db9f4a5fe95dcbf697f7e825c023443b76c5:scripts/push-seals.js:generic-api-key:20
+93e6db9f4a5fe95dcbf697f7e825c023443b76c5:test/fixtures/push-seals.json:generic-api-key:145
+93e6db9f4a5fe95dcbf697f7e825c023443b76c5:test/notification-answers.test.js:generic-api-key:16
+93e6db9f4a5fe95dcbf697f7e825c023443b76c5:test/notification-answers.test.js:generic-api-key:41

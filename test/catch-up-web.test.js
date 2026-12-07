@@ -256,3 +256,54 @@ test('the Chief\'s row opens the chat through setView, so show() is what ends th
   assert.match(chief.slice(chief.indexOf('function openChiefChat('), chief.indexOf('\n}\n', chief.indexOf('function openChiefChat('))), /setView\('chief'\)/);
   assert.doesNotMatch(list.slice(list.indexOf('const openChief ='), list.indexOf('\n', list.indexOf('const openChief ='))), /catchUp\.open/, 'nothing ends it before the chat is in front');
 });
+
+// ---------- two tabs share one storage: each decision reads what is kept now, each write changes only its own part ----------
+
+// Two keepers (two tabs) on one storage, one clock the test moves.
+function tabs() {
+  const storage = memory(); let t = 1_000_000_000_000;
+  const mk = () => CatchUp.keeper(storage, () => t);
+  return { a: mk(), b: mk(), storage, later: (h) => { t += h * H; }, now: () => t };
+}
+
+test('a tab that hid long ago is not "away" when the owner used another tab meanwhile', () => {
+  const t = tabs(); t.a.came(); t.b.came();
+  t.b.seen(); // B goes hidden, with its time of then
+  for (let i = 0; i < 5; i++) { t.later(1); t.a.seen(); } // 5 hours in A: its minute tick keeps writing
+  t.b.came(); // the owner switches to B
+  assert.equal(t.b.shown(LINE), null, 'was never away');
+  assert.equal(t.a.shown(LINE), null);
+});
+
+test('a tab that hides does not write its old state over what another tab opened', () => {
+  const t = tabs(); t.a.came(); t.b.came(); t.later(5); t.a.came();
+  assert.ok(t.b.shown(LINE), 'B sees what A turned on');
+  assert.equal(t.a.open(LINE, 'needs'), true, 'the owner opened its target in A');
+  t.b.seen(); // B leaves the front with a copy from before
+  t.later(6); t.a.came(); t.b.came();
+  assert.equal(t.a.shown(LINE), null, 'the same key does not come back');
+  assert.equal(t.b.shown(LINE), null);
+  assert.equal(t.b.state().done, LINE.key);
+});
+
+test('a line one tab settled or opened is gone in the other at once, with no write of its own', () => {
+  const t = tabs(); t.a.came(); t.b.came(); t.later(5); t.a.came();
+  assert.ok(t.b.shown(LINE));
+  assert.equal(t.a.settle(null, t.now()), true);
+  assert.equal(t.b.shown(LINE), null);
+  assert.equal(t.b.state().on, false);
+  assert.equal(t.b.open(LINE, 'chief'), false, 'nothing is on any more: nothing to open');
+});
+
+test('both tabs come back after the same absence: one turns the line on, the other keeps it on', () => {
+  const t = tabs(); t.a.came(); t.later(5); t.a.came(); t.b.came();
+  assert.ok(t.a.shown(LINE)); assert.ok(t.b.shown(LINE));
+  assert.equal(t.a.settle(LINE, t.now()), false);
+  assert.equal(t.b.settle(null, t.now()), false, 'B did not turn it on, so its read settles nothing');
+  assert.ok(t.b.shown(LINE));
+});
+
+test('the page redraws the Chief\'s row when another tab changes what is kept', () => {
+  const replies = read('replies.js');
+  assert.match(replies, /addEventListener\('storage',[\s\S]*?CatchUp\.KEY[\s\S]*?renderContacts\(\)/);
+});

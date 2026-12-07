@@ -27,28 +27,36 @@ const opened = (s, line) => ({ ...s, on: false, ...(shown(s, line) ? { done: lin
 const opens = (line, view, id) => !!line && ((line.target?.kind === 'needs' && view === 'needs') || (line.target?.kind === 'bot' && view === 'bot' && line.target.id === id));
 
 // The state kept in `storage` (localStorage): a store whose reads and writes never throw, and that is only as good as the browser lets it be.
+// Other tabs of the page share it, so this one never works from a copy it read earlier: every decision reads what is kept now (`load`), changes only
+// its own part of that and writes it (`change`), so a tab that was hidden for hours writes nothing old over what another tab did since (the time it was
+// last in front, the key of the line opened). When nothing can be read, what this tab last knew is what it goes on with.
 function keeper(storage, clock = Date.now) {
   let s = {};
-  try { const v = JSON.parse(storage.getItem(KEY)); if (v && typeof v === 'object') s = { front: Number(v.front), on: v.on === true, done: typeof v.done === 'string' ? v.done : '' }; } catch { /* none kept */ }
-  let since = null; // when the page came back and turned the line on, until the first read after that has been looked at (not kept: a reload reads again)
+  const load = () => {
+    try { const v = JSON.parse(storage.getItem(KEY)); if (v && typeof v === 'object') s = { front: Number(v.front), on: v.on === true, done: typeof v.done === 'string' ? v.done : '' }; } catch { /* the last known */ }
+    return s;
+  };
+  load();
   const set = (next) => { s = next; try { storage.setItem(KEY, JSON.stringify(s)); } catch { /* not kept */ } return s; };
+  const change = (fn) => set(fn(load()));
+  let since = null; // when the page came back and turned the line on, until the first read after that has been looked at (this tab's own, not kept: a reload reads again)
   return {
-    came() { const was = s.on; const now = clock(); set(came(s, now)); if (!was && s.on) since = now; return s; },
+    came() { const now = clock(); const was = load().on; change((k) => came(k, now)); if (!was && s.on) since = now; return s; },
     // A read of the Chief that began at `startedAt` came back with `line` (or none). The first that began after the return settles the line: true when
     // that turned it off. An earlier read (in flight when the owner came back) says nothing about now.
     settle(line, startedAt) {
-      if (!s.on || since === null || !(startedAt >= since)) return false;
+      if (since === null || !(startedAt >= since) || !load().on) return false;
       since = null;
       const next = settled(s, line);
       if (next === s) return false;
       set(next);
       return true;
     },
-    seen: () => set(seen(s, clock())),
-    shown: (line) => shown(s, line),
+    seen: () => change((k) => seen(k, clock())),
+    shown: (line) => shown(load(), line),
     // The owner opened `view` (and `id`, a bot's): true when that ended the line, so the page draws again.
-    open(line, view, id) { if (!s.on || !(view === 'chief' || opens(line, view, id))) return false; set(opened(s, line)); return true; },
-    state: () => s,
+    open(line, view, id) { if (!load().on || !(view === 'chief' || opens(line, view, id))) return false; change((k) => opened(k, line)); return true; },
+    state: () => load(),
   };
 }
 

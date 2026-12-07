@@ -136,4 +136,19 @@ class CatchUpTest {
         settings.changeCatchUp { CatchUp.opened(it, line, CatchUp.Opened.Chief) } // nothing is on: nothing changes
         assertEquals(CatchUp.Kept(5 * h, false, line.key), settings.catchUp.first())
     }
+
+    @Test fun twoHoldersOfOneStoreNeverWriteOldStateOverNewer() = runTest {
+        // The app's screens and its connection service each hold Settings over the one store: a change reads what is kept when it runs, so none writes a stale copy.
+        val store = Memory()
+        val screen = Settings(store)
+        val service = Settings(store)
+        screen.changeCatchUp { CatchUp.came(it, 0) }
+        service.changeCatchUp { CatchUp.came(it, 5 * h) }
+        screen.changeCatchUp { CatchUp.opened(it, line, CatchUp.Opened.Needs) }
+        service.changeCatchUp { CatchUp.seen(it, 6 * h) } // it saw the line on before the screen opened it
+        assertEquals(CatchUp.Kept(6 * h, false, line.key), service.catchUp.first())
+        service.changeCatchUp { CatchUp.came(it, 20 * h) }
+        assertEquals(CatchUp.Kept(20 * h, true, line.key), screen.catchUp.first(), "the key opened is not forgotten")
+        assertNull(CatchUp.shown(screen.catchUp.first(), line), "and the same line does not come back")
+    }
 }

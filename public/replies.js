@@ -50,6 +50,8 @@ function cameBack(drawAlways) {
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) catchUp.seen(); else cameBack(true); });
 addEventListener('pagehide', () => catchUp.seen());
+// Another tab turned the line on or off, or opened what it points to: this one draws what is kept now.
+addEventListener('storage', (e) => { if (e.key === null || e.key === CatchUp.KEY) renderContacts(); });
 // While in front it is kept every minute; a gap far longer than that (the computer slept with the page open) is being away too.
 setInterval(() => { if (!document.hidden) cameBack(false); }, CatchUp.TICK_MS);
 

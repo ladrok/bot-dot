@@ -20,7 +20,7 @@ A value tile on the Board shows a number the owner cares about: orders today, di
   - any unit that is not in a short list of known ones (percent, degrees, currency symbols and codes, time, bytes and rates, power, length and mass: lone letters that are also magnitudes are not in it) and a word beside the number ("5 apples");
   - a range ("3-5", "3 to 5"), a guess ("about 40", "~40", "<40", "40+"), a time or a date ("10:30", "2026-12-07", "12.12.2026") and a code with leading zeros ("007"). A plain decimal such as "12.30" is a number: it cannot be told from a time.
 - **A unit stays the same, or the reading starts again.** A reading's unit ("GB", "%", "€", or none) is kept with the tile's standing. A reading in another unit than the last one is a new baseline, not a crossing: "5 GB" and then "5000 MB" never cross "above 1000", because the number alone is never compared across units. A mark given with a unit ("above 10 GB", `unit` on the alert) is met only by readings in that unit, and a reading in another is no value (nothing changes). A change of unit keeps the hour's limit, so it cannot be used to flap past it.
-- **The first value is a baseline.** A tile first read past its mark, or one whose mark or read just changed, has not passed it: it is read again from there. Passing is the move from not past to past.
+- **The first value is a baseline, and a baseline past the mark is held.** A tile first read past its mark, or one whose mark or read just changed, or whose unit just changed, has not passed it: it is read again from there. Passing is the move from not past to past. A baseline that is past the mark is kept as `held`: no later reading still past it makes an item, however many there are, until the value has been back (not past) and passed again (150, 150, 150 says nothing; 150, 80, 120 says it once). The same holds after a restart, since `held` is on disk with the rest, and for `equal` and `changed` as for `above` and `below`.
 - **One item per crossing** (`attention.js`, kind `tile`, weight 2, key `tile:<id>:<when it passed>`): "Board tile "Orders today" is 104 (above 100)". It is made when the value passes the mark, not while it stays past it, and is open until the value is back or a day after (a day on, with the value still past, there is no second). A value flapping around the mark makes at most one item an hour for a tile: a crossing inside that hour waits out the hour and makes its item then, only if the value is still past the mark. The item is written to disk before anything else, so a restart does not make it twice: what the Board kept (the baseline of a first reading, the crossing, the way back, the hour's limit) is written as it changes, and the agenda's sync as botdot starts leaves the `tile` items alone until the Board is wired in, then syncs once, so the item and when it woke its look are still there.
 - **It starts a look by the rule of a card or a failed job, and Jev is not asked.** The rule (ADR 287: when the next look by the clock is more than 45 minutes away) starts it; it respects everything a look respects: quiet hours, the owner writing, the day's limit of unasked messages and the owner's hours. Its words are what a tile reads, which anyone may have written, so no word of them reaches an outside service, and only a number of what the tile read is quoted in the item, as the number it was read as. The tile's title is one line, printed inert like every item.
 - **Only a plain look is told of a crossing, and it alone says it.** A `tile` item goes to a plain look (`forLook`, `kind === 'look'`) and to no other kind: not the brief, the close of the day, the hand-off, the get-to-know-me look, the prep or the week look, which have a job each and do not carry the look's rule for a "Board tile" line (as with an `ended` and a `bot` item). The item that started a look is told to it, and a tile always starts a plain look. A look marks said exactly what it was both told of and carries the rule for, so a crossing is never marked said by a look that could not say it: a brief that posts leaves it unsaid, and the next plain look says it. The cost: a crossing is not said in a brief or a close, but waits for the plain look that the rule starts, or the next plain look by the clock.
@@ -30,6 +30,32 @@ A value tile on the Board shows a number the owner cares about: orders today, di
 - **A tile with an alert keeps reading with the Board closed**, at its own `every` but at least a minute apart, as a tile with a chart does. A tile without a read that its bot fills (`set_tile`) is judged on each value it is given. A tile whose script waits for the owner's OK is not read, so it does not alert.
 - **The Board says it.** A tile with an alert has `alert: { op, value, text, passed }`: `text` is the alert in the owner's words ("Alerts above 100", `tr()` on the server in every language), `passed` whether the value is past the mark. The web page and Android draw a small bell after the title, in a warning colour while `passed`, and say `text` in the tile's pop-up and in the menu of a long press. `features` has `tile-alert`; an app without it draws nothing and loses nothing.
 - **The look's instructions** (a plain look's only) gain one rule: a line that starts "Board tile" is a record of a value past the mark the owner asked about; say it in one line, add nothing not in the line, no buttons.
+
+## The state machine
+
+What the Board keeps for one tile with an alert (`alerts[tile id]` in `dashboard.json`, `watch()` in `lib/dashboard.js`), and what each reading does. A reading is judged by `past()` in `lib/tile-alert.js`: past the mark (true), not past (false) or no value (null: nothing, "unavailable", text for a number's mark, a unit the mark does not name). The unit is that of the reading ("GB", "%", none), or null for words.
+
+| State | Kept as | Reading | Becomes | Item |
+| --- | --- | --- | --- | --- |
+| None (a new tile, a changed alert or read, a restart that found nothing) | no record | no value | None | none |
+| None | no record | not past | **Below** | none |
+| None | no record | past | **Held** (baseline past the mark) | none |
+| Below | `passed: false` | not past | Below | none |
+| Below | `passed: false` | past | **Past** | one, now, if the tile's last item is over an hour old; else it waits (see Waiting) |
+| Held | `passed: true, held: true` | past | Held | none, however many readings |
+| Held | `passed: true, held: true` | not past | Below (`held` cleared) | none |
+| Past, item open | `passed: true, itemAt` | past | Past | none: the same item stays open for a day, then closes and no second is made |
+| Past, item open | `passed: true, itemAt` | not past | Below | the item is gone from the agenda |
+| Past, waiting | `passed: true`, no `itemAt`, no `held` | past | Past, and Past with an item once an hour has passed since `lastItemAt` | one then |
+| Past, waiting | `passed: true`, no `itemAt` | not past | Below | none: a crossing that went back inside the hour is never said |
+| Any state | | no value | the same state | none: a gap is neither a crossing nor the way back |
+| Any state | | a reading in another unit than the kept one | **Below** or **Held** by that reading, as from None, `lastItemAt` kept | none; an open item is taken away at once |
+| Any state | | the alert or the read changed (the signature differs) | None (the record is deleted, the hour's limit with it) | none; the next reading is a baseline |
+| Any state | | the alert removed, the tile removed or declined, its bot deleted | no record | the item is gone |
+
+Waiting: `lastItemAt` is when the tile's last item was made. A crossing less than an hour after it makes no item yet; each later reading still past the mark makes it once the hour is over. A baseline (None to Held, or a unit change) never waits to be made: it is held until the value has been back.
+
+Words, not numbers: `equal` and `changed` use the same table with "past" meaning "is equal to the mark" and "differs from it".
 
 ## Alternatives
 

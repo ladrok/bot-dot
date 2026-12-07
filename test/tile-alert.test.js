@@ -245,6 +245,135 @@ test('a reading whose unit changed is a new baseline, not a crossing: 5 GB is no
   assert.equal(items(x).length, 1);
 });
 
+test('a baseline past the mark holds for every later reading still past it: only the way back and a new crossing make an item', async () => {
+  const x = board();
+  x.add();
+  await x.read('150');
+  for (const v of ['150', '160', '150', '151']) { x.tick(61e3); await x.read(v); }
+  assert.equal(items(x).length, 0); // still the baseline, however many readings past the mark
+  x.tick(61e3); await x.read('80');
+  assert.equal(items(x).length, 0);
+  x.tick(61e3); await x.read('120');
+  assert.equal(items(x).length, 1);
+  assert.equal(items(x)[0].shown, '120');
+});
+
+test('after a unit change the new baseline holds too: 5 GB, 5000 MB, 5000 MB makes no item against above 1000', async () => {
+  const x = board();
+  x.add({ alert: { op: 'above', value: 1000 } });
+  await x.read('5 GB');
+  for (const v of ['5000 MB', '5000 MB', '5100 MB']) { x.tick(61e3); await x.read(v); }
+  assert.equal(items(x).length, 0);
+  x.tick(61e3); await x.read('900 MB');
+  x.tick(61e3); await x.read('1200 MB');
+  assert.equal(items(x).length, 1);
+});
+
+test('a unit change takes an open item away at once, and tells the agenda and the apps', async () => {
+  let moved = 0;
+  const x = board({ onAlerts: () => { moved++; } });
+  x.add({ alert: { op: 'above', value: 1000 } });
+  await x.read('900 GB');
+  x.tick(61e3); await x.read('1200 GB');
+  assert.equal(items(x).length, 1);
+  const before = moved;
+  x.events.length = 0;
+  x.tick(61e3); await x.read('5000 MB'); // another unit: the item that was open is not this reading's
+  assert.equal(items(x).length, 0);
+  assert.ok(moved > before, 'the agenda was told');
+  assert.ok(x.events.some(([n, d]) => n === 'dashboard' && d.tile), 'the apps were told');
+});
+
+test('a baseline past the mark holds across a restart', async () => {
+  const x = board();
+  x.add();
+  await x.read('150');
+  x.tick(61e3);
+  const again = dashboard.create(x.dir, { run: async () => '150', now: x.now });
+  for (const v of ['150', '155']) { x.tick(61e3); await again.refresh(null, { all: true }); }
+  assert.equal(again.alerts(x.now()).length, 0);
+});
+
+test('equal and changed alerts have the same baseline: first read past the mark is held until it has been back', async () => {
+  for (const [alert, first, back, crossing] of [
+    [{ op: 'changed', value: 'locked' }, 'open', 'locked', 'open'],
+    [{ op: 'equal', value: 'locked' }, 'locked', 'open', 'locked'],
+    [{ op: 'equal', value: 5 }, '5', '6', '5'],
+    [{ op: 'changed', value: 5 }, '7', '5', '7'],
+  ]) {
+    const x = board();
+    x.add({ alert });
+    await x.read(first);
+    for (let i = 0; i < 3; i++) { x.tick(61e3); await x.read(first); }
+    assert.equal(items(x).length, 0, `${alert.op} ${alert.value}: baseline`);
+    x.tick(61e3); await x.read(back);
+    x.tick(61e3); await x.read(crossing);
+    assert.equal(items(x).length, 1, `${alert.op} ${alert.value}: crossing`);
+  }
+});
+
+test('a value that has no number for a while and then is the same number again is no crossing, past or not', async () => {
+  const x = board();
+  x.add();
+  await x.read('90');
+  x.tick(61e3); await x.read('unavailable');
+  x.tick(61e3); await x.read('90');
+  assert.equal(items(x).length, 0);
+  x.tick(61e3); await x.read('104');
+  x.tick(61e3); await x.read('n/a');
+  x.tick(61e3); await x.read('104');
+  assert.equal(items(x).length, 1);
+  assert.equal(items(x)[0].shown, '104'); // the one crossing, not made again by the gap
+  // a baseline past the mark is not armed by a gap either
+  const y = board();
+  y.add();
+  await y.read('150');
+  y.tick(61e3); await y.read('unknown');
+  y.tick(61e3); await y.read('150');
+  assert.equal(items(y).length, 0);
+});
+
+test('an alert edited while the value is past its new mark is a baseline: no item until it has been back', async () => {
+  const x = board();
+  const t = x.add();
+  await x.read('90');
+  x.tick(61e3); await x.read('104');
+  assert.equal(items(x).length, 1);
+  x.b.update(t.id, { alert: { op: 'above', value: 95 } }, { by: 'you' });
+  assert.equal(items(x).length, 0);
+  for (const v of ['104', '104', '104']) { x.tick(61e3); await x.read(v); }
+  assert.equal(items(x).length, 0);
+  x.tick(61e3); await x.read('90');
+  x.tick(61e3); await x.read('100');
+  assert.equal(items(x).length, 1);
+});
+
+test('the hour\'s wait: a crossing inside the hour is made when the hour is over if still past, and a baseline never is', async () => {
+  const x = board();
+  x.add();
+  await x.read('90');
+  x.tick(61e3); await x.read('104');
+  const first = items(x)[0].at;
+  x.tick(61e3); await x.read('90');
+  x.tick(61e3); await x.read('104'); // crossed again inside the hour
+  assert.equal(items(x).length, 0);
+  x.tick(30 * 60e3); await x.read('104');
+  assert.equal(items(x).length, 0);
+  x.tick(30 * 60e3); await x.read('104'); // the hour since the first item is over
+  assert.equal(items(x).length, 1);
+  assert.notEqual(items(x)[0].at, first);
+  // the baseline taken in another unit inside the hour does not count as the waiting crossing
+  const y = board();
+  y.add({ alert: { op: 'above', value: 1000 } });
+  await y.read('900 GB');
+  y.tick(61e3); await y.read('1200 GB');
+  y.tick(61e3); await y.read('900 GB');
+  y.tick(61e3); await y.read('1200 GB'); // waits out the hour
+  y.tick(61e3); await y.read('5000 MB'); // a new unit: baseline, held
+  y.tick(3600e3); await y.read('5000 MB');
+  assert.equal(items(y).length, 0);
+});
+
 test('a magnitude suffix reads as no value: "1.2k" under a mark of 5 makes no item', async () => {
   const x = board();
   x.add({ alert: { op: 'below', value: 5 } });

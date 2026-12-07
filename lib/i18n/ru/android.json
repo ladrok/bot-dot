@@ -726,5 +726,20 @@
   "From {first} to {last}, low {lo}, high {hi}": "От {first} до {last}, минимум {lo}, максимум {hi}",
   "{label}: {value}": "{label}: {value}",
   "More bots wait for you": "Вас ждут и другие боты",
+  "{names} are paused and got no turns.": {
+    "one": "{names} на паузе: ход не выдан.",
+    "few": "{names} на паузе: ход не выдан.",
+    "many": "{names} на паузе: ход не выдан."
+  },
+  "{names} are not in this group.": {
+    "one": "{names} нет в этой группе.",
+    "few": "{names} нет в этой группе.",
+    "many": "{names} нет в этой группе."
+  },
+  "{writer} is no longer in the group, so {names} got no turns.": {
+    "one": "{writer} больше не в группе, поэтому для {names} ход не выдан.",
+    "few": "{writer} больше не в группе, поэтому для {names} ход не выдан.",
+    "many": "{writer} больше не в группе, поэтому для {names} ход не выдан."
+  },
   "The group stopped and waits for you.": "Группа остановилась и ждёт вас."
 }

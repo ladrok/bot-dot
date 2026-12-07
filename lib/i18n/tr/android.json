@@ -667,5 +667,17 @@
   "From {first} to {last}, low {lo}, high {hi}": "{first} değerinden {last} değerine, en düşük {lo}, en yüksek {hi}",
   "{label}: {value}": "{label}: {value}",
   "More bots wait for you": "Seni bekleyen başka botlar da var",
+  "{names} are paused and got no turns.": {
+    "one": "{names} duraklatıldı ve sırası gelmedi.",
+    "other": "{names} duraklatıldı ve sırası gelmedi."
+  },
+  "{names} are not in this group.": {
+    "one": "{names} bu grupta değil.",
+    "other": "{names} bu grupta değil."
+  },
+  "{writer} is no longer in the group, so {names} got no turns.": {
+    "one": "{writer} artık grupta değil, bu yüzden {names} için sıra gelmedi.",
+    "other": "{writer} artık grupta değil, bu yüzden {names} için sıra gelmedi."
+  },
   "The group stopped and waits for you.": "Grup durdu ve seni bekliyor."
 }

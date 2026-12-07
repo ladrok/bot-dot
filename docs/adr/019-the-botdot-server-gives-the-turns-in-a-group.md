@@ -105,6 +105,13 @@ Amended by [#2026](https://github.com/ladrok/bot-dot/issues/2026) (2026-12-07), 
 - **"Go on" and a later stop are a new stop.** `limit` goes to `null` at "Go on", so the line's next stop rings again. A line that ends at the twelfth reply with no turn left did not stop (`stopAtLimit` is false) and says nothing, as before.
 - **"Go on" and the group being read take the notification away.** The notification shares the group's tag with a question's, so a `group_limit` with `limit: null` takes that tag away too.
 
+Amended by [#2017](https://github.com/ladrok/bot-dot/issues/2017) (2026-12-07), a hand-on that gave no turn says so:
+
+- **A reply that names somebody and starts nothing was silent.** Three cases: the member named is paused (a line skips it), the bot named is no member of the group (a hand-on reads only the group's members) and the writer left the group while it worked (the reply of a bot that left hands nothing on). The owner read "@Reviewer, please check this" and waited for a reply that never came.
+- **The reply keeps what gave no turn** (`noTurn` on the group's message, by the reply's run, `lib/group-chat.js` `handOn`), as it was read, once: `paused` and `outside` (the bots of the account that are no member), each `{ id, name }`, and `left`, `{ writer, named }`. The chat hands it out on the reply (`noTurn` of the item, `docs/api.md`) and the apps draw one faint line under the reply for each part, "{names} is paused and got no turn.", "{names} is not in this group.", "{writer} is no longer in the group, so {names} got no turn.". It is no reply, counts towards no limit and notifies nobody; a name in code, a pass, a failed or a stopped run, a stopped line and an `@all` message give none. A name that is no bot's shows nothing.
+- **A paused member named is no longer put in the line.** It was added and skipped as its turn came, which a resume in between could undo; now it gets no turn, also when it is resumed later. A member paused, resumed or added later changes nothing under a reply that was read.
+- **Not done here:** giving the turn later when a paused member is resumed; telling the writer that its hand-on went nowhere. The owner's own message that names a paused member or a bot outside the group ([#2018](https://github.com/ladrok/bot-dot/issues/2018)) can keep the same shape and draw the same lines.
+
 ## Alternatives
 
 - **The bots decide among themselves with `message_bot`.** Nothing to build on the server. Rejected: the limit is twenty hops per chain and not per message of the owner's, the messages are folded into each bot's own chat, and nothing but a model's judgement ends the exchange.

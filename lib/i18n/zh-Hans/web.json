@@ -1934,5 +1934,14 @@
   "{names} moved down": "{names} 已下移",
   "{label}: {value}": "{label}：{value}",
   "From {first} to {last}, low {lo}, high {hi}": "从 {first} 到 {last}，最低 {lo}，最高 {hi}",
-  "Refresh {name}": "刷新 {name}"
+  "Refresh {name}": "刷新 {name}",
+  "{names} are paused and got no turns.": {
+    "other": "{names} 已暂停，没有轮到发言。"
+  },
+  "{names} are not in this group.": {
+    "other": "{names} 不在这个群组里。"
+  },
+  "{writer} is no longer in the group, so {names} got no turns.": {
+    "other": "{writer} 已不在群组中，所以没有轮到 {names} 发言。"
+  }
 }

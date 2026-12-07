@@ -726,5 +726,20 @@
   "From {first} to {last}, low {lo}, high {hi}": "De {first} a {last}, mínimo {lo}, máximo {hi}",
   "{label}: {value}": "{label}: {value}",
   "More bots wait for you": "Mais bots esperam por você",
+  "{names} are paused and got no turns.": {
+    "one": "{names} está pausado e não teve a vez.",
+    "many": "{names} estão pausados e não tiveram a vez.",
+    "other": "{names} estão pausados e não tiveram a vez."
+  },
+  "{names} are not in this group.": {
+    "one": "{names} não está neste grupo.",
+    "many": "{names} não estão neste grupo.",
+    "other": "{names} não estão neste grupo."
+  },
+  "{writer} is no longer in the group, so {names} got no turns.": {
+    "one": "{writer} não está mais no grupo, então {names} não teve a vez.",
+    "many": "{writer} não está mais no grupo, então {names} não tiveram a vez.",
+    "other": "{writer} não está mais no grupo, então {names} não tiveram a vez."
+  },
   "The group stopped and waits for you.": "O grupo parou e está aguardando você."
 }

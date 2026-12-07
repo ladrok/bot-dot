@@ -668,5 +668,18 @@
   "{label}: {value}": "{label}: {value}",
   "More bots wait for you": "Seni bekleyen başka botlar da var",
   "The group stopped and waits for you.": "Grup durdu ve seni bekliyor.",
-  "Stop here": "Burada durdur"
+  "Stop here": "Burada durdur",
+  "{names} are paused and got no turns.": {
+    "one": "{names} duraklatıldı ve sırası gelmedi.",
+    "other": "{names} duraklatıldı ve sırası gelmedi."
+  },
+  "{names} are not in this group.": {
+    "one": "{names} bu grupta değil.",
+    "other": "{names} bu grupta değil."
+  },
+  "{writer} is no longer in the group, so {names} got no turns.": {
+    "one": "{writer} artık grupta değil, bu yüzden {names} için sıra gelmedi.",
+    "other": "{writer} artık grupta değil, bu yüzden {names} için sıra gelmedi."
+  },
+  "The group stopped and waits for you.": "Grup durdu ve seni bekliyor."
 }

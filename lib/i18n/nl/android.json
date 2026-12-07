@@ -707,5 +707,18 @@
   "{label}: {value}": "{label}: {value}",
   "More bots wait for you": "Meer bots wachten op je",
   "The group stopped and waits for you.": "De groep is gestopt en wacht op jou.",
-  "Stop here": "Hier stoppen"
+  "Stop here": "Hier stoppen",
+  "{names} are paused and got no turns.": {
+    "one": "{names} is gepauzeerd en kwam niet aan de beurt.",
+    "other": "{names} zijn gepauzeerd en kwamen niet aan de beurt."
+  },
+  "{names} are not in this group.": {
+    "one": "{names} zit niet in deze groep.",
+    "other": "{names} zitten niet in deze groep."
+  },
+  "{writer} is no longer in the group, so {names} got no turns.": {
+    "one": "{writer} zit niet meer in de groep, dus {names} kwam niet aan de beurt.",
+    "other": "{writer} zit niet meer in de groep, dus {names} kwamen niet aan de beurt."
+  },
+  "The group stopped and waits for you.": "De groep is gestopt en wacht op jou."
 }

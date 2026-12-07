@@ -608,6 +608,8 @@ fun GroupChatScreen(app: BotDotApp, groupId: String, onSettings: () -> Unit, onN
                                     GroupReply(x.run, bot, features, onBot, asks = vm.asks?.runId == x.run.id, putaway = if (hasChoicesDismiss(features)) Putaway(x.run.id, x.run.choicesDismissed) { app.api.value?.dismissChoices(x.run.id, it) ?: throw ApiException(NOT_CONNECTED) } else null) { text, key -> sendFrom(text, key) }
                                 }
                                 if (x.run.status == "success") NamedCards(app, chatKey, namedHere[x.run.id])
+                                // Its hand-on gave no turn (a paused member, a bot outside the group, a writer that left): one faint line each.
+                                x.noTurn?.lines().orEmpty().forEach { Text(it, color = p.faint, fontSize = Type.s12, modifier = Modifier.padding(start = Space.s8)) }
                             }
                         }
                     }

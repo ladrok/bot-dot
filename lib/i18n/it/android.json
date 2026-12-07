@@ -727,5 +727,21 @@
   "{label}: {value}": "{label}: {value}",
   "More bots wait for you": "Altri bot ti aspettano",
   "The group stopped and waits for you.": "Il gruppo si è fermato e aspetta te.",
-  "Stop here": "Ferma qui"
+  "Stop here": "Ferma qui",
+  "{names} are paused and got no turns.": {
+    "one": "{names} è in pausa e non ha avuto il turno.",
+    "many": "{names} sono in pausa e non hanno avuto il turno.",
+    "other": "{names} sono in pausa e non hanno avuto il turno."
+  },
+  "{names} are not in this group.": {
+    "one": "{names} non è in questo gruppo.",
+    "many": "{names} non sono in questo gruppo.",
+    "other": "{names} non sono in questo gruppo."
+  },
+  "{writer} is no longer in the group, so {names} got no turns.": {
+    "one": "{writer} non è più nel gruppo, quindi {names} non ha avuto il turno.",
+    "many": "{writer} non è più nel gruppo, quindi {names} non hanno avuto il turno.",
+    "other": "{writer} non è più nel gruppo, quindi {names} non hanno avuto il turno."
+  },
+  "The group stopped and waits for you.": "Il gruppo si è fermato e aspetta te."
 }

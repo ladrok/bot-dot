@@ -502,6 +502,20 @@ function silentLine(m) {
   const names = (Array.isArray(m.silent) ? m.silent : []).map((id) => memberName(id));
   return names.length ? trn(names.length, '{names} had nothing to add', '{names} had nothing to add', { names: namesList(names) }) : '';
 }
+// A hand-on that gave no turn (`noTurn`, ADR 019, #2017): under a reply that named a paused member, a bot that is
+// no member of the group, or members after its writer had left the group. One faint line each, in the words of the
+// case, by the names as they were when it was read. It is no reply and notifies nobody. [] for none. The shape is
+// { paused?: [{ id, name }], outside?: [{ id, name }], left?: { writer: { id, name }, named: [{ id, name }] } }.
+function noTurnLines(noTurn) {
+  const names = (list) => (Array.isArray(list) ? list : []).map((x) => (typeof x?.name === 'string' ? x.name : '')).filter(Boolean);
+  const paused = names(noTurn?.paused), outside = names(noTurn?.outside), named = names(noTurn?.left?.named);
+  const writer = typeof noTurn?.left?.writer?.name === 'string' ? noTurn.left.writer.name : '';
+  return [
+    paused.length ? trn(paused.length, '{names} is paused and got no turn.', '{names} are paused and got no turns.', { names: namesList(paused) }) : '',
+    outside.length ? trn(outside.length, '{names} is not in this group.', '{names} are not in this group.', { names: namesList(outside) }) : '',
+    writer && named.length ? trn(named.length, '{writer} is no longer in the group, so {names} got no turn.', '{writer} is no longer in the group, so {names} got no turns.', { writer, names: namesList(named) }) : '',
+  ].filter(Boolean);
+}
 // A message none of whose turns has started, and that waits: for a busy member, or for Claude to be signed in.
 // It is drawn at the end of the chat, faded, with "Take back", as a waiting message in a bot's chat is.
 // A message whose busy members were all steered (ADR 253) still waits, until a run of theirs reads it.
@@ -562,7 +576,7 @@ function groupWaitingHTML(m, chat) {
 // One reply: its bot's head beside it and its bot's name above it, in the bot's colour. A reply that failed, was
 // stopped or was cut says so under the same name. The answer buttons of the group's open question stand under
 // the reply that asked (asks: that run's id).
-function groupReplyHTML(r, asks = null) {
+function groupReplyHTML(r, asks = null, noTurn = null) {
   const failed = ['error', 'stopped', 'interrupted'].includes(r.status);
   const open = asks === r.id && !failed; // the group's one open question: its card stands under it
   const body = failed ? r.problem || friendlyProblem(r, r.result) : !open && r.questions?.length ? replyText(r, false) : r.result || tr('Done. (No written reply.)'); // a closed card's questions stand at its end
@@ -578,6 +592,7 @@ function groupReplyHTML(r, asks = null) {
       ${failed ? '' : globalThis.inlineCardsHTML?.(r) || ''}
       ${learnedChips(r)}
       <div class="bubble-meta on-hover">${meta.map(esc).join(' · ')} · <button data-details="${esc(r.id)}">${tr('Details')}</button>${copyBtn(body)}</div>
+      ${noTurnLines(noTurn).map((line) => `<div class="bubble-meta"><span>${esc(line)}</span></div>`).join('')}
       ${open || r.choicesDismissed ? choicesHTML(r.choices, r.yes, color, r.id, { url: `/runs/${encodeURIComponent(r.id)}/choices-dismissed`, dismissed: r.choicesDismissed }) : ''}${open ? questionsHTML(r.questions, r.questionChoices, r.id) : ''}
     </div></div>`;
 }
@@ -646,10 +661,10 @@ function groupThreadHTML(g, chat, newFirst = null) {
       const open = openFolds.has(fold);
       const head = groupFoldHTML(fold, rows.filter((y) => folded.get(y.id) === fold), open);
       if (!open) return sep + newLine(rows.some((y) => folded.get(y.id) === fold && y.id === newFirst)) + head;
-      return sep + head + newLine(isNew) + groupReplyHTML(x.run, chat.asks?.runId || null);
+      return sep + head + newLine(isNew) + groupReplyHTML(x.run, chat.asks?.runId || null, x.noTurn);
     }
     if (fold && !openFolds.has(fold)) return sep;
-    return sep + newLine(isNew) + groupReplyHTML(x.run, chat.asks?.runId || null);
+    return sep + newLine(isNew) + groupReplyHTML(x.run, chat.asks?.runId || null, x.noTurn);
   }).join('');
 }
 
@@ -801,7 +816,7 @@ function renderGroupChat() {
   const items = $('.g-items', thread);
   // A search match among folded replies opens them (ADR 201).
   if (state.jump?.runId && state.jump.group?.id === g.id) { const f = groupFolded(chatItems(chat)).get(state.jump.runId); if (f) openFolds.add(f); }
-  const sig = JSON.stringify([chatItems(chat).map((x) => (x.type === 'message' ? [x.id, x.text, x.waitsFor, x.canTakeBack, x.attachments, x.answer, x.silent] : [x.id, x.run.status, x.run.endedAt])),
+  const sig = JSON.stringify([chatItems(chat).map((x) => (x.type === 'message' ? [x.id, x.text, x.waitsFor, x.canTakeBack, x.attachments, x.answer, x.silent] : [x.id, x.run.status, x.run.endedAt, x.noTurn])),
     chat.more, chat.asks?.runId || null, newFirst, signedOut.on, mentionSig(), g.name, look, [...openFolds]]);
   if (root.dataset.sig !== sig) {
     const atBottom = !root.dataset.sig || thread.scrollHeight - thread.scrollTop - thread.clientHeight < 120;

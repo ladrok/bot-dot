@@ -689,5 +689,15 @@
   "{label}: {value}": "{label}: {value}",
   "More bots wait for you": "ほかにも待っているボットがいます",
   "The group stopped and waits for you.": "グループが停止し、あなたの対応を待っています。",
-  "Stop here": "ここで停止"
+  "Stop here": "ここで停止",
+  "{names} are paused and got no turns.": {
+    "other": "{names}は一時停止中のため、番が回ってきませんでした。"
+  },
+  "{names} are not in this group.": {
+    "other": "{names}はこのグループにいません。"
+  },
+  "{writer} is no longer in the group, so {names} got no turns.": {
+    "other": "{writer}はすでにグループにいないため、{names}の番は回ってきませんでした。"
+  },
+  "The group stopped and waits for you.": "グループが停止し、あなたの対応を待っています。"
 }

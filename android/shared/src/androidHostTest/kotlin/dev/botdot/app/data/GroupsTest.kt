@@ -194,6 +194,19 @@ class GroupsTest {
         assertEquals("an answered message has none", emptyList<String>(), answered?.silent)
     }
 
+    @Test fun aReplyWhoseHandOnGaveNoTurnKeepsWhoAndSaysSoInOneLineEach() {
+        fun reply(extra: String) = GroupItem.of(Json.parseToJsonElement("""{"type":"reply","id":"r1","at":"2026-10-08T09:00:01Z","run":{"id":"r1","botId":"writer","botName":"Issue Writer","status":"success","result":"x"}$extra}""")) as GroupItem.Reply
+        assertNull("nothing to say", reply("").noTurn)
+        assertNull("an empty one is none", reply(""","noTurn":{}""").noTurn)
+        assertEquals(listOf("Reviewer is paused and got no turn."), reply(""","noTurn":{"paused":[{"id":"reviewer","name":"Reviewer"}]}""").noTurn?.lines())
+        assertEquals(listOf("Cook and Tutor are not in this group."), reply(""","noTurn":{"outside":[{"id":"x","name":"Cook"},{"id":"y","name":"Tutor"}]}""").noTurn?.lines())
+        assertEquals(listOf("Issue Writer is no longer in the group, so Coder and Reviewer got no turns."),
+            reply(""","noTurn":{"left":{"writer":{"id":"writer","name":"Issue Writer"},"named":[{"id":"coder","name":"Coder"},{"id":"reviewer","name":"Reviewer"}]}}""").noTurn?.lines())
+        assertEquals("paused and outside, a line each", listOf("Reviewer is paused and got no turn.", "Cook is not in this group."),
+            reply(""","noTurn":{"paused":[{"id":"reviewer","name":"Reviewer"}],"outside":[{"id":"x","name":"Cook"}]}""").noTurn?.lines())
+        assertNull("a writer without the members it named says nothing", reply(""","noTurn":{"left":{"writer":{"id":"writer","name":"Issue Writer"},"named":[]}}""").noTurn)
+    }
+
     @Test fun aGroupsChatIsItsMessagesAndItsRepliesEachWithItsBot() {
         val page = GroupChatPage.of("""{"items":[
             {"type":"message","id":"m1","text":"The settings page needs a dark mode switch.","at":"2026-10-08T09:00:00Z","to":["writer","coder"],"waitsFor":[],"next":[],"canTakeBack":false},

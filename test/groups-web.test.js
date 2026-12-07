@@ -858,6 +858,31 @@ test('web: an owner\'s message nobody answered says who had nothing to add, in o
   assert.match(p.ctx.groupThreadHTML(p.group(), p.chat([message('m4', 'Plan it.', { by: 'chief', silent: ['coder'] })])), /<span>Coder had nothing to add<\/span>/);
 });
 
+test('web: under a reply whose hand-on gave no turn stands one faint line in the words of the case, and it is no reply', () => {
+  const p = page();
+  const withLine = (id, noTurn) => ({ ...reply(id, WRITER, 'Done. @Reviewer, please check it.'), noTurn });
+  const c = p.chat([
+    message('m1', 'Write it.'),
+    withLine('r1', { paused: [{ id: 'reviewer', name: 'Reviewer' }] }),
+    withLine('r2', { outside: [{ id: 'x', name: 'Cook' }, { id: 'y', name: 'Tutor' }] }),
+    withLine('r3', { left: { writer: { id: 'writer', name: 'Issue Writer' }, named: [{ id: 'coder', name: 'Coder' }] } }),
+    withLine('r4', { paused: [{ id: 'reviewer', name: 'Reviewer' }], outside: [{ id: 'x', name: 'Cook' }] }),
+    reply('r5', CODER, 'Done.'),
+  ]);
+  const rows = p.ctx.groupThreadHTML(p.group(), c);
+  const under = (id) => rows.match(new RegExp(`data-reply="${id}"[\\s\\S]*?(?=data-reply=|$)`))[0];
+  assert.match(under('r1'), /<div class="bubble-meta"><span>Reviewer is paused and got no turn\.<\/span><\/div>/);
+  assert.match(under('r2'), /<span>Cook and Tutor are not in this group\.<\/span>/);
+  assert.match(under('r3'), /<span>Issue Writer is no longer in the group, so Coder got no turn\.<\/span>/);
+  assert.match(under('r4'), /is paused and got no turn\.<\/span><\/div>\s*<div class="bubble-meta"><span>Cook is not in this group\.<\/span>/);
+  assert.doesNotMatch(under('r5'), /no turn|not in this group/, 'a reply with nothing to say says nothing');
+  assert.equal(p.ctx.noTurnLines(undefined).length, 0);
+  assert.equal(p.ctx.noTurnLines({}).length, 0);
+  assert.deepEqual([...p.ctx.noTurnLines({ paused: [{ id: 'a', name: 'Anna' }, { id: 'b', name: 'Ben' }] })], ['Anna and Ben are paused and got no turns.']);
+  assert.deepEqual([...p.ctx.noTurnLines({ left: { writer: { id: 'w', name: 'Wes' }, named: [{ id: 'a', name: 'Anna' }, { id: 'b', name: 'Ben' }] } })], ['Wes is no longer in the group, so Anna and Ben got no turns.']);
+  assert.deepEqual([...p.ctx.noTurnLines({ paused: [{ id: 'a' }], outside: 'nope', left: { writer: { id: 'w' }, named: [{ id: 'a', name: 'Anna' }] } })], [], 'ill-formed: nothing is drawn');
+});
+
 test('web: a message that waits for a busy member is drawn as waiting and says for whom, with "Take back"', async () => {
   const p = page({ reply: async (path, opts) => (opts.method === 'DELETE' ? { text: '@Coder also bump the version.', attachments: [{ name: 'notes.txt', file: 'uploads/notes.txt', size: 12 }] } : { items: [] }) });
   const waits = message('m2', '@Coder also bump the version.', { at: at(5), to: ['coder'], waitsFor: ['coder'], next: ['coder'], canTakeBack: true, attachments: [{ name: 'notes.txt', file: 'uploads/notes.txt', size: 12 }] });

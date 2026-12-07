@@ -1935,5 +1935,14 @@
   "{label}: {value}": "{label}: {value}",
   "From {first} to {last}, low {lo}, high {hi}": "{first}から{last}、最小{lo}、最大{hi}",
   "Refresh {name}": "{name}を更新",
-  "Stop here": "ここで停止"
+  "Stop here": "ここで停止",
+  "{names} are paused and got no turns.": {
+    "other": "{names}は一時停止中のため、番が回ってきませんでした。"
+  },
+  "{names} are not in this group.": {
+    "other": "{names}はこのグループにいません。"
+  },
+  "{writer} is no longer in the group, so {names} got no turns.": {
+    "other": "{writer}はすでにグループにいないため、{names}の番は回ってきませんでした。"
+  }
 }

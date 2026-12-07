@@ -179,11 +179,68 @@ test('going from one bot\'s chat to the bot the line points to ends it: the view
   assert.equal(p.k.shown(bot), null);
 });
 
-test('show() asks every time a view is shown, not only when the view changes', () => {
+test('show() asks about what is in front once it is done, every time, not only when the view changes', () => {
   const src = read('app.js');
-  const show = src.slice(src.indexOf('function show('), src.indexOf('const phone = matchMedia', src.indexOf('function show(')));
-  assert.match(show, /\n\s*endCatchUp\(v\);/, 'show() ends the line on opening the target itself');
+  const show = src.slice(src.indexOf('function show('), src.indexOf('\n}\n', src.indexOf('function show(')) + 3);
+  assert.doesNotMatch(show.slice(0, show.indexOf('render();')), /endCatchUp/, 'not at the top, on the view it was asked for: the owner may not see it');
+  assert.match(show, /\n\s*queueMicrotask\(\(\) => endCatchUp\(inFrontView\(\)\)\);\n\}\n?$/, 'after the show and what the caller does next, on the view in front');
   assert.doesNotMatch(show, /changed && [^\n]*endCatchUp|changed && [^\n]*catchUp\.open/, 'no guard on a change of view');
+});
+
+// show()'s own tail, with app.js's endCatchUp and inFrontView: a stand-in for the rest of show() brings the view up (a phone: in front of the list) the way show() does.
+function frontPage({ phone }) {
+  const vm = require('vm');
+  const src = read('app.js');
+  const cut = (from) => { const a = src.indexOf(from); assert.ok(a > 0, from); return src.slice(a, src.indexOf('\n}\n', a) + 3); };
+  const tail = src.match(/\n\s*(queueMicrotask\(\(\) => endCatchUp\(inFrontView\(\)\)\);)\n\}\n/);
+  assert.ok(tail, 'show() ends with the question');
+  const p = page(); p.k.came(); p.later(5); p.k.came();
+  const classes = new Set();
+  const app = { classList: { contains: (c) => classes.has(c), add: (c) => classes.add(c), remove: (c) => classes.delete(c) } };
+  const state = { view: 'chief', botId: null, catchUpLine: null };
+  const ctx = vm.createContext({ catchUp: p.k, renderContacts() {}, state, matchMedia: () => ({ matches: phone }), PHONE: '(max-width: 479px)', $: () => app, queueMicrotask });
+  vm.runInContext(`${cut('function endCatchUp(')}\n${src.match(/const inFrontView = [^\n]*\n/)[0]}
+    function show(v, id) { state.view = v; state.botId = id || null; $('#app').classList.add('in-main'); ${tail[1]} }
+    function showList() { $('#app').classList.remove('in-main'); }`, ctx);
+  return { p, state, ctx, show: (v, id) => ctx.show(v, id), showList: () => ctx.showList(), flush: () => new Promise((r) => queueMicrotask(r)) };
+}
+
+test('a phone\'s cold start shows the Chief\'s chat and, in the same turn, the list: the line stays, as the owner has seen only the list', async () => {
+  const f = frontPage({ phone: true });
+  f.state.catchUpLine = LINE;
+  f.show('chief'); f.showList(); // boot.js: setView(space), then showList() while no address
+  await f.flush();
+  assert.ok(f.p.k.shown(LINE), 'the line is still to be shown');
+  assert.ok(!f.p.k.state().done, 'and its key is not kept as opened');
+  f.show('chief'); // the owner opens the Chief from the list
+  await f.flush();
+  assert.equal(f.p.k.shown(LINE), null, 'in front now: it ends');
+  assert.equal(f.p.k.state().done, LINE.key);
+});
+
+test('a phone started on an address of a chat shows that chat, and ends the line that points to it; the list over it does not', async () => {
+  const bot = { ...LINE, target: { kind: 'bot', id: 'research' } };
+  const f = frontPage({ phone: true });
+  f.state.catchUpLine = bot;
+  f.show('bot', 'mail'); await f.flush();
+  assert.ok(f.p.k.shown(bot), 'another bot is in front');
+  f.showList(); f.show('bot', 'research'); f.showList(); await f.flush();
+  assert.ok(f.p.k.shown(bot), 'the bot it points to was opened and covered by the list in the same turn');
+  f.show('bot', 'research'); await f.flush();
+  assert.equal(f.p.k.shown(bot), null);
+});
+
+test('on a wide screen the view shown is in front at once, and the Chief\'s chat or the target ends the line', async () => {
+  const f = frontPage({ phone: false });
+  f.state.catchUpLine = LINE;
+  f.show('home'); await f.flush();
+  assert.ok(f.p.k.shown(LINE), 'Home is not Needs you');
+  f.show('needs'); await f.flush();
+  assert.equal(f.p.k.shown(LINE), null);
+  const g = frontPage({ phone: false });
+  g.state.catchUpLine = LINE;
+  g.show('chief'); await g.flush();
+  assert.equal(g.p.k.shown(LINE), null, 'the Chief\'s chat');
 });
 
 test('coming back with what the line points to open already ends it, but a cold start does not read the default view as open', () => {
@@ -192,4 +249,10 @@ test('coming back with what the line points to open already ends it, but a cold 
   const app = read('app.js');
   assert.match(app, /const inFrontView = \(\) => \(matchMedia\(PHONE\)\.matches && !\$\('#app'\)\.classList\.contains\('in-main'\) \? null : state\.view\);/, 'a phone that shows the list has no view open');
   assert.doesNotMatch(app.slice(app.indexOf('async function readAll'), app.indexOf('catchUp.settle(chief.catchUp, t0);')), /inFrontView/, 'the first load: the view is still the default');
+});
+
+test('the Chief\'s row opens the chat through setView, so show() is what ends the line for it', () => {
+  const chief = read('chief.js'), list = read('list.js');
+  assert.match(chief.slice(chief.indexOf('function openChiefChat('), chief.indexOf('\n}\n', chief.indexOf('function openChiefChat('))), /setView\('chief'\)/);
+  assert.doesNotMatch(list.slice(list.indexOf('const openChief ='), list.indexOf('\n', list.indexOf('const openChief ='))), /catchUp\.open/, 'nothing ends it before the chat is in front');
 });

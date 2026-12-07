@@ -143,11 +143,11 @@ function chiefRowHTML(wide) {
 // The catch-up line under the Chief's row (catch-up.js, ADR 299): the server's words, while this page shows it. A tap opens what it points to.
 const catchUpHTML = () => CatchUp.html(catchUp.shown(state.catchUpLine), esc);
 function openCatchUp() {
-  const line = state.catchUpLine;
-  const t = line?.target || {};
-  if (t.kind === 'bot' && botById(t.id)) return setView('bot', t.id); // show() ends the line
-  catchUp.open(line, 'chief'); // it pointed to Needs you, or to a bot that is gone
-  if (t.kind === 'needs') { if (isWide()) openHome(true); else setView('needs'); } else renderContacts();
+  const t = state.catchUpLine?.target || {};
+  // What it opens ends it once that is in front (show(), openHome): the line is never ended on a screen the owner does not get to.
+  if (t.kind === 'bot' && botById(t.id)) return setView('bot', t.id);
+  if (t.kind === 'needs') return isWide() ? openHome(true) : setView('needs');
+  openChief(); // what it pointed to is gone: the Chief's chat, as the app's
 }
 // A row's status line (wide): Keypad.status's words with its dot, and while it works what it does now.
 const statusLine = (x) => { const s = keyStatus(x); return `<div class="st">${keyState(s, s.kind === 'working' ? liveLine(x) : '')}</div>`; };
@@ -252,7 +252,7 @@ function drawHTML(el, html) {
   return true;
 }
 // The Chief's row (Esc): the chat with new replies, else the one its preview shows.
-const openChief = () => { catchUp.open(state.catchUpLine, 'chief'); openChiefChat((state.chats.find((c) => Unread.count(c)) || state.chats[0])?.id || null); };
+const openChief = () => openChiefChat((state.chats.find((c) => Unread.count(c)) || state.chats[0])?.id || null); // setView('chief') ends the catch-up line once the chat is in front (show)
 
 // The projects, from a server with `company` (company.js loads them). Home shows every bot and chat, team ones too.
 const spaceProjects = () => ((state.features || []).includes('company') ? state.projects || (state.company ? [state.company] : []) : []);

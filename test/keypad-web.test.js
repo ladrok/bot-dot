@@ -570,7 +570,7 @@ test('web: a phone\'s home shows the catch-up line above the Chief\'s field whil
   assert.equal(off.catchUpSlot().classList.contains('hidden'), true);
 });
 
-test('web: a tap on the catch-up line opens Needs you, or the bot it points to, and the Chief\'s message box ends it', () => {
+test('web: a tap on the catch-up line opens Needs you, or the bot it points to, and the Chief\'s message box opens its chat', () => {
   const needs = page({ shown: false, catchUp: { key: 'k1', text: 'Coder waits for your OK', target: { kind: 'needs' } } });
   needs.catchUpSlot().click('catch-up');
   assert.deepEqual(needs.said.views.at(-1), ['needs', undefined], 'on a phone: the Needs you page');
@@ -580,7 +580,11 @@ test('web: a tap on the catch-up line opens Needs you, or the bot it points to, 
   const bot = page({ catchUp: { key: 'k2', text: "News Watcher's report is ready", target: { kind: 'bot', id: 'news' } } });
   bot.catchUpSlot().click('catch-up');
   assert.deepEqual(bot.said.views.at(-1), ['bot', 'news']);
+  const gone = page({ catchUp: { key: 'k4', text: 'A bot that is gone has news', target: { kind: 'bot', id: 'nobody' } } });
+  gone.catchUpSlot().click('catch-up');
+  assert.equal(gone.said.chief.length, 1, 'a bot that is gone: the Chief\'s chat opens, so the line does not end with nothing shown');
+  assert.equal(gone.said.views.length, 0);
   const chief = page({ catchUp: { key: 'k3', text: 'Coder waits for your OK', target: { kind: 'needs' } } });
   chief.ctx.openChief();
-  assert.equal(chief.ctx.catchUp.state().on, false, 'the Chief\'s chat opened');
+  assert.equal(chief.said.chief.length, 1, 'the Chief\'s chat is asked for; it ends the line when it is in front (show(), test/catch-up-web.test.js)');
 });

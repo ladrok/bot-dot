@@ -1570,8 +1570,10 @@ function leftStep(e) {
   onStep = !!e.state?.over;
   return left;
 }
-// The catch-up line (catch-up.js) ends when the view shown is what it points to, or the Chief's chat. Asked on every show(), not only when the view changes:
-// from one bot's chat to another's the view stays 'bot', and `state.botId` already names the one opened (setView).
+// The catch-up line (catch-up.js) ends when the view IN FRONT of the owner is what it points to, or the Chief's chat. Asked after every show(), not only when
+// the view changes: from one bot's chat to another's the view stays 'bot', and `state.botId` already names the one opened (setView). Asked of what is in
+// front (inFrontView), once the caller is done: a phone's cold start shows the Chief's chat and, the same turn, the list over it (boot.js), and the
+// owner has seen only the list.
 function endCatchUp(v) {
   if (typeof catchUp !== 'undefined' && catchUp.open(state.catchUpLine, v, state.botId)) renderContacts();
 }
@@ -1582,7 +1584,6 @@ function show({ view: v, panel, via }, fresh = false) {
   if (v !== 'group') followGroupDrafts(null); // a group that is left follows no turn's draft (groups.js)
   const changed = state.view !== v;
   const from = state.view;
-  endCatchUp(v); // what the catch-up line pointed to is open (catch-up.js)
   const phone = matchMedia(PHONE).matches, inMain = $('#app').classList.contains('in-main');
   // Needs you goes back, after its last card, to where it was opened from (needs-return.js).
   if (changed && v === 'needs') state.cameFrom = NeedsReturn.from(state, matchMedia(PHONE).matches && !$('#app').classList.contains('in-main'));
@@ -1637,6 +1638,8 @@ function show({ view: v, panel, via }, fresh = false) {
   sayPresent();
   syncRead();
   if (placesThread({ panelOnly: !changed && was !== now, again, hid, covered })) requestAnimationFrame(threadToEnd);
+  // What the catch-up line pointed to is open and in front: asked once what follows this show() has run (catch-up.js).
+  queueMicrotask(() => endCatchUp(inFrontView()));
 }
 // Whether show() takes the chat to its "New" line, or to its latest message. A chat that comes on screen does; a
 // thread drawn while hidden (phones, or under the panel) has no height yet, and does once visible. A panel that opens

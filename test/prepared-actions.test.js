@@ -312,8 +312,31 @@ test('the route refuses a message with no prepared action, a wrong answer, a mis
   assert.equal(c.messages[plain].prepared, undefined);
   const r = await tap(chatId, plain, 'yes');
   assert.equal(r.status, 409);
-  assert.match(r.data.error, /no prepared action/);
+  assert.match(r.data.error, /nothing to send/);
   assert.equal(sends().length, n);
+});
+
+test('every refusal of the tap is said in the owner\'s language, which is what the web page and the app show', async () => {
+  assert.equal((await srv.api('/settings', { method: 'PUT', body: { language: 'pl' } })).status, 200);
+  try {
+    const sent = await lookWith(DRAFT('Hal <hal@example.com>', 'Re: Plans', 'Hi.'));
+    assert.equal((await tap(sent.chatId, sent.index, 'yes')).status, 200);
+    const again = await tap(sent.chatId, sent.index, 'yes');
+    assert.deepEqual([again.status, again.data.error], [409, 'Została już wysłana.']);
+    const away = await lookWith(DRAFT('Ida <ida@example.com>', 'Re: Keys', 'Hi.'));
+    assert.equal((await tap(away.chatId, away.index, 'no')).status, 200);
+    assert.equal((await tap(away.chatId, away.index, 'yes')).data.error, 'Została już odłożona.');
+    srv.reply('Just a reply.');
+    await srv.api(`/chief/chats/${sent.chatId}/messages`, { method: 'POST', body: { text: 'hello' } });
+    const plain = (await quiet(sent.chatId)).messages.length - 1;
+    const none = await tap(sent.chatId, plain, 'yes');
+    assert.deepEqual([none.status, none.data.error], [409, 'Przy tej wiadomości nie ma nic do wysłania.']);
+    assert.equal((await tap(sent.chatId, sent.index, 'maybe')).data.error, 'Odpowiedz „tak” lub „nie”.');
+    assert.equal((await tap(sent.chatId, 99, 'yes')).data.error, 'Nie ma takiej wiadomości');
+    assert.equal((await tap('no-such-chat', 0, 'yes')).data.error, 'Nie znaleziono czatu');
+  } finally {
+    await srv.api('/settings', { method: 'PUT', body: { language: 'en' } });
+  }
 });
 
 test('a draft the Chief wrote in the owner\'s turn has one too', async () => {

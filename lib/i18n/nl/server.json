@@ -659,5 +659,14 @@
   "That message has no facts to remember": "Dat bericht heeft geen feiten om te onthouden.",
   "Choose at least one line to keep": "Kies minstens één regel om te bewaren.",
   "That card has no such line": "Die kaart heeft zo’n regel niet.",
-  "Say whether to remember the facts or put the card away": "Zeg of de feiten onthouden moeten worden of de kaart weggelegd moet worden."
+  "Say whether to remember the facts or put the card away": "Zeg of de feiten onthouden moeten worden of de kaart weggelegd moet worden.",
+  "Answer \"yes\" or \"no\".": "Antwoord met „ja” of „nee”.",
+  "There is nothing to send on that message.": "Er valt bij dit bericht niets te versturen.",
+  "It is being sent now.": "Hij wordt nu verstuurd.",
+  "It may have been sent already: look in your Sent mail first. If it is not there, ask the Chief for it again.": "Hij is misschien al verstuurd: kijk eerst in je verzonden items. Staat hij daar niet, vraag het de Chef dan opnieuw.",
+  "It was sent already.": "Hij is al verstuurd.",
+  "It was put away already.": "Hij is al opzijgelegd.",
+  "The Chief is doing this one.": "De Chef is hiermee bezig.",
+  "A newer version of this mail has replaced it.": "Een nieuwere versie van deze mail heeft hem vervangen.",
+  "botdot no longer has this action. Ask the Chief for it again.": "botdot heeft deze actie niet meer. Vraag het de Chef opnieuw."
 }

@@ -537,6 +537,7 @@
   "Login not saved: {why}": "登录信息未保存：{why}",
   "that didn't work": "操作失败",
   "Sending…": "正在发送…",
+  "Maybe sent": "可能已发送",
   "Oldest {age}": "最早的：{age}",
   "Letting it use the login…": "正在允许它使用登录信息…",
   "saved for {site}": "已为 {site} 保存",

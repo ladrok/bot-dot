@@ -43,6 +43,7 @@
   "Drawing a view…": "Menggambar tampilan…",
   "Sent: {text}": "Terkirim: {text}",
   "Not sent": "Tidak terkirim",
+  "Maybe sent": "Mungkin terkirim",
   "Couldn't copy": "Gagal menyalin",
   "Copied": "Tersalin",
   "Claude is signed out: bots can't work.": "Claude belum login: bot tidak bisa bekerja.",

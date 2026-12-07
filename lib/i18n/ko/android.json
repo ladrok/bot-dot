@@ -537,6 +537,7 @@
   "Login not saved: {why}": "로그인을 저장하지 못했어요: {why}",
   "that didn't work": "실패했어요",
   "Sending…": "보내는 중…",
+  "Maybe sent": "보냈는지 알 수 없음",
   "Oldest {age}": "가장 오래된 것 {age}",
   "Letting it use the login…": "로그인 사용을 허용하는 중…",
   "saved for {site}": "{site}용으로 저장됨",

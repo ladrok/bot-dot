@@ -78,6 +78,10 @@ _Avoid_: inbox, approvals, pending
 One thing waiting in Needs you, with its buttons: drawn in Needs you and at the end of the chat it was asked in, or under the message of a bot or the Chief that names it (ADR 252). The server's own word for most of them is an ask.
 _Avoid_: request, prompt, approval
 
+**Prepared action**:
+Something finished that waits for the owner's tap on a card in the chat (the first kind is a mail draft with Send now and Not now). The server keeps it with its exact contents: the tap is the owner's OK for exactly what the card shows, the server does it and nothing else, and the card says how it ended (ADR 291).
+_Avoid_: pending action, queued send
+
 **Carry on**:
 What follows the user's OK on a card: the bot or the Chief of Staff goes on with the work that waited for it, without a new message from the user.
 _Avoid_: resume (a Claude session is resumed), retry, rerun
@@ -194,6 +198,10 @@ _Avoid_: theme (the stylesheet's and the code's word for the colours themselves)
 A message the Chief of Staff wrote to the user after a look, without being asked: a follow-up, a tip, a fresh find or a joke tied to what the user asked about, at most 8 a day to start with and 10 at most (ADR 175). It is a Chief reply like any other, so it counts as a new reply, and it is the only kind of message the user can rate with 👍 or 👎.
 An unasked message can be marked as **a question of the Chief's**: one it asks to learn something about the user. What the user types in answer is their own word (a note saved from it first, with their words quoted, is theirs); a tap on one of its answer buttons is the Chief's text, not theirs (ADR 288).
 _Avoid_: proactive message, nudge, push, tip of the day
+
+**Meeting follow-up**:
+An unasked message a look may write after a meeting of the user's calendar that had another person in it, lasted 15 minutes or more and ended in the last 3 hours (ADR 294): it names the meeting and who was there and offers one step (add the to-dos, draft the follow-up) as answer buttons, the last one a no. It is an offer: the user's tap starts the work, and a no is remembered as every no is. It starts no look of its own, and an owner who never answers these stops getting them.
+_Avoid_: meeting notes, minutes, recap, debrief
 
 **Facts card**:
 The card under the message of the one look that gets to know the user from 30 days of their mail and calendar (ADR 290): up to 8 facts it read, each a line the user can strike out, with Remember these and Not now. The user's tap saves the lines kept as shared notes, with no model, marked as read from their mail (not as something the user said) with the topic "from your mail"; a fact that is a note already is not saved twice. The message keeps its own answer buttons under the card.

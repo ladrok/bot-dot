@@ -43,6 +43,7 @@
   "Drawing a view…": "ビューを作成中…",
   "Sent: {text}": "送信済み：{text}",
   "Not sent": "未送信",
+  "Maybe sent": "送信されたか不明",
   "Couldn't copy": "コピーできませんでした",
   "Copied": "コピーしました",
   "Claude is signed out: bots can't work.": "Claudeからサインアウトしているため、ボットは作業できません。",

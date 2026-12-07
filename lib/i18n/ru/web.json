@@ -43,6 +43,7 @@
   "Drawing a view…": "Рисую вид…",
   "Sent: {text}": "Отправлено: {text}",
   "Not sent": "Не отправлено",
+  "Maybe sent": "Возможно, отправлено",
   "Couldn't copy": "Не удалось скопировать",
   "Copied": "Скопировано",
   "Claude is signed out: bots can't work.": "Вход в Claude не выполнен: боты не могут работать.",

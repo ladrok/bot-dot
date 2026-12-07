@@ -83,3 +83,63 @@ test('web: the files the mail carries are chips on the card, opened as the chat 
     page.state.features = [];
   }
 });
+
+// The tap on a card whose action the server keeps (ADR 291, #1922): the card's own route, never a message to the Chief.
+const prep = (p) => ({ id: 'p1', kind: 'mail', state: 'ready', lines: [], ...p });
+const taps = (html) => [...html.matchAll(/data-prepared="(yes|no)" data-index="(\d+)"/g)].map((m) => `${m[1]}@${m[2]}`);
+function withFeature(fn) {
+  page.state.features = ['prepared-actions'];
+  page.state.chatId = 'c1';
+  try { fn(); } finally { page.state.features = []; }
+}
+
+test('web: a card the server keeps the action of taps its own route, and says how it ended', () => withFeature(() => {
+  const ready = chiefBubble(reply({ ...draft, unsaved: true }, { prepared: prep({}) }), true, 4);
+  assert.deepEqual(taps(ready), ['yes@4', 'no@4']);
+  assert.deepEqual(buttons(ready), [], 'no words sent to the Chief');
+  assert.match(ready, /class="btn primary" data-prepared="yes"[^>]*>Send now<\/button><button type="button" class="btn" data-prepared="no"[^>]*>Not now<\/button>/);
+
+  const sending = chiefBubble(reply(draft, { prepared: prep({ state: 'sending' }) }), true, 4);
+  assert.match(sending, /<i><\/i>Sending…<\/div>/);
+  assert.deepEqual(taps(sending), []);
+
+  const failed = chiefBubble(reply(draft, { prepared: prep({ state: 'failed', error: 'Gmail is busy. Try again in a minute.' }) }), true, 4);
+  assert.match(failed, /<div class="mail-error" role="alert">Gmail is busy\. Try again in a minute\.<\/div>/);
+  assert.deepEqual(taps(failed), ['yes@4', 'no@4'], 'a failed one can be tapped again');
+  assert.match(failed, /<i><\/i>In Drafts · not sent<\/div>/, 'it is not sent');
+
+  const unknown = chiefBubble(reply(draft, { prepared: prep({ state: 'unknown', error: 'botdot did not get a clear answer from Gmail, so the mail may or may not have been sent.' }) }), true, 4);
+  assert.match(unknown, /<div class="mail-error" role="alert">botdot did not get a clear answer from Gmail, so the mail may or may not have been sent\.<\/div>/);
+  assert.match(unknown, /<i><\/i>Maybe sent<\/div>/, 'the card does not say Not sent');
+  assert.deepEqual([taps(unknown), buttons(unknown)], [[], []], 'no tap that could send it twice');
+
+  const sent = chiefBubble(reply({ ...draft, state: 'sent', sentAt: '2026-10-23T07:31:00Z' }, { choices: undefined, prepared: prep({ state: 'sent' }) }), true, 4);
+  assert.match(sent, /Sent 07:31/);
+  assert.deepEqual(taps(sent), []);
+
+  const away = chiefBubble(reply({ ...draft, state: 'kept' }, { choices: undefined, prepared: prep({ state: 'declined' }) }), true, 4);
+  assert.match(away, /<i><\/i>Not sent<\/div>/);
+  assert.match(away, /<div class="mail-text" hidden>/, 'put away: folded like a sent one');
+  assert.match(away, /data-mail-text>Show the text<\/button>/);
+  assert.deepEqual([taps(away), buttons(away)], [[], []]);
+
+  const handed = chiefBubble(reply(draft, { prepared: prep({ state: 'handed' }) }), true, 4);
+  assert.deepEqual([taps(handed), buttons(handed)], [[], []], 'the Chief does it: no second tap');
+}));
+
+test('web: without the feature, or without the message\'s place, or for a kind it does not draw, the card is as it was', () => {
+  const p = prep({});
+  assert.deepEqual(buttons(chiefBubble(reply(draft, { prepared: p }), true, 4)), ['Send now', 'Not now'], 'a server without prepared-actions');
+  withFeature(() => {
+    assert.deepEqual(buttons(chiefBubble(reply(draft, { prepared: p }), true)), ['Send now', 'Not now'], 'no index to tap');
+    assert.deepEqual(buttons(chiefBubble(reply(draft, { prepared: prep({ kind: 'payment' }) }), true, 4)), ['Send now', 'Not now'], 'a kind the page does not draw is the card as it was, with its text');
+    assert.deepEqual(buttons(chiefBubble(reply(draft), true, 4)), ['Send now', 'Not now'], 'a draft the server cannot send as shown');
+  });
+});
+
+test('web: a card the server sends names the Gmail account it goes from, above To, when the server says it', () => withFeature(() => {
+  const named = chiefBubble(reply(draft, { prepared: prep({ from: 'home@example.com' }) }), true, 3);
+  assert.match(named, /<dl class="mail-head"><dt>From<\/dt><dd class="mail-from">home@example\.com<\/dd><dt>To<\/dt>/);
+  assert.doesNotMatch(chiefBubble(reply(draft, { prepared: prep({}) }), true, 3), /mail-from/, 'one account: nothing to say');
+  assert.match(chiefBubble(reply(draft, { prepared: prep({ from: '<b>x</b>@example.com' }) }), true, 3), /<dd class="mail-from">&lt;b&gt;x&lt;\/b&gt;@example\.com<\/dd>/, 'the account is the page\'s text, escaped');
+}));

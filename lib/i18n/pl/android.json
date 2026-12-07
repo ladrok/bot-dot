@@ -1594,5 +1594,20 @@
   "Refresh {name}": "Odśwież {name}",
   "From {first} to {last}, low {lo}, high {hi}": "Od {first} do {last}, najniżej {lo}, najwyżej {hi}",
   "{label}: {value}": "{label}: {value}",
-  "More bots wait for you": "Więcej botów czeka na ciebie"
+  "More bots wait for you": "Więcej botów czeka na ciebie",
+  "{names} are paused and got no turns.": {
+    "one": "{names} jest wstrzymany i nie miał swojej kolei.",
+    "few": "{names} są wstrzymani i nie mieli swojej kolei.",
+    "many": "{names} są wstrzymani i nie mieli swojej kolei."
+  },
+  "{names} are not in this group.": {
+    "one": "{names} nie jest w tej grupie.",
+    "few": "{names} nie są w tej grupie.",
+    "many": "{names} nie są w tej grupie."
+  },
+  "{writer} is no longer in the group, so {names} got no turns.": {
+    "one": "{writer} nie jest już w grupie, więc {names} nie miał swojej kolei.",
+    "few": "{writer} nie jest już w grupie, więc {names} nie mieli swojej kolei.",
+    "many": "{writer} nie jest już w grupie, więc {names} nie mieli swojej kolei."
+  }
 }

@@ -1990,5 +1990,17 @@
   "{names} moved down": "{names} nach unten verschoben",
   "{label}: {value}": "{label}: {value}",
   "From {first} to {last}, low {lo}, high {hi}": "Von {first} bis {last}, Tief {lo}, Hoch {hi}",
-  "Refresh {name}": "{name} aktualisieren"
+  "Refresh {name}": "{name} aktualisieren",
+  "{names} are paused and got no turns.": {
+    "one": "{names} ist pausiert und kam nicht an die Reihe.",
+    "other": "{names} sind pausiert und kamen nicht an die Reihe."
+  },
+  "{names} are not in this group.": {
+    "one": "{names} ist nicht in dieser Gruppe.",
+    "other": "{names} sind nicht in dieser Gruppe."
+  },
+  "{writer} is no longer in the group, so {names} got no turns.": {
+    "one": "{writer} ist nicht mehr in der Gruppe, daher kam {names} nicht an die Reihe.",
+    "other": "{writer} ist nicht mehr in der Gruppe, daher kamen {names} nicht an die Reihe."
+  }
 }

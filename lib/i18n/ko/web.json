@@ -1934,5 +1934,14 @@
   "{names} moved down": "{names}을(를) 아래로 이동했어요",
   "{label}: {value}": "{label}: {value}",
   "From {first} to {last}, low {lo}, high {hi}": "{first}에서 {last}까지, 최저 {lo}, 최고 {hi}",
-  "Refresh {name}": "{name} 새로고침"
+  "Refresh {name}": "{name} 새로고침",
+  "{names} are paused and got no turns.": {
+    "other": "{names}은(는) 일시 중지되어 차례를 받지 못했어요."
+  },
+  "{names} are not in this group.": {
+    "other": "{names}은(는) 이 그룹에 없어요."
+  },
+  "{writer} is no longer in the group, so {names} got no turns.": {
+    "other": "{writer}은(는) 더 이상 그룹에 없어서 {names}은(는) 차례를 받지 못했어요."
+  }
 }

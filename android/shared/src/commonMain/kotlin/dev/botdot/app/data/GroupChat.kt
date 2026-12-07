@@ -48,6 +48,8 @@ class GroupReplyView(
     val questions: List<String> = emptyList(),
     /** Each question's choices, drawn under its box (empty for one without). */
     val questionChoices: List<List<String>> = emptyList(),
+    /** Under it, one faint line each: what its hand-on gave no turn ([GroupNoTurn.lines]); empty for none. */
+    val noTurn: List<String> = emptyList(),
 )
 
 /**
@@ -708,6 +710,7 @@ class GroupChat(
             dismissed = away,
             questions = if (asking) r.questions.orEmpty() else emptyList(),
             questionChoices = if (asking) r.questions.orEmpty().indices.map { r.questionChoices?.getOrNull(it).orEmpty() } else emptyList(),
+            noTurn = x.noTurn?.lines().orEmpty(),
         )
     }
 

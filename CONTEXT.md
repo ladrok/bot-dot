@@ -51,7 +51,7 @@ A turn that ends with nothing to say. It shows nothing and is no new reply. When
 _Avoid_: skip (a paused or deleted member is skipped: it gets no turn), silent reply
 
 **Hand on**:
-What a member does when it names another member in its reply: that member gets the next turn.
+What a member does when it names another member in its reply: that member gets the next turn. A name that gives no turn (a paused member, a bot that is no member, a writer that left the group) is said in one faint line under the reply.
 _Avoid_: hand off (a bot hands off work with `message_bot`, outside a group), delegate, forward
 
 **Job**:

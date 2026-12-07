@@ -1576,5 +1576,17 @@
   "Refresh {name}": "{name} aktualisieren",
   "From {first} to {last}, low {lo}, high {hi}": "Von {first} bis {last}, Tief {lo}, Hoch {hi}",
   "{label}: {value}": "{label}: {value}",
-  "More bots wait for you": "Weitere Bots warten auf dich"
+  "More bots wait for you": "Weitere Bots warten auf dich",
+  "{names} are paused and got no turns.": {
+    "one": "{names} ist pausiert und kam nicht an die Reihe.",
+    "other": "{names} sind pausiert und kamen nicht an die Reihe."
+  },
+  "{names} are not in this group.": {
+    "one": "{names} ist nicht in dieser Gruppe.",
+    "other": "{names} sind nicht in dieser Gruppe."
+  },
+  "{writer} is no longer in the group, so {names} got no turns.": {
+    "one": "{writer} ist nicht mehr in der Gruppe, daher kam {names} nicht an die Reihe.",
+    "other": "{writer} ist nicht mehr in der Gruppe, daher kamen {names} nicht an die Reihe."
+  }
 }

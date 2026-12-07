@@ -687,5 +687,14 @@
   "Refresh {name}": "Muat ulang {name}",
   "From {first} to {last}, low {lo}, high {hi}": "Dari {first} ke {last}, terendah {lo}, tertinggi {hi}",
   "{label}: {value}": "{label}: {value}",
-  "More bots wait for you": "Bot lain menunggumu"
+  "More bots wait for you": "Bot lain menunggumu",
+  "{names} are paused and got no turns.": {
+    "other": "{names} sedang dijeda dan tidak mendapat giliran."
+  },
+  "{names} are not in this group.": {
+    "other": "{names} tidak ada di grup ini."
+  },
+  "{writer} is no longer in the group, so {names} got no turns.": {
+    "other": "{writer} tidak lagi ada di grup, jadi {names} tidak mendapat giliran."
+  }
 }

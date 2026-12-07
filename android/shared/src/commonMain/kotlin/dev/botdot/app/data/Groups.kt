@@ -196,6 +196,32 @@ data class GroupQuestion(val runId: String, val botId: String, val botName: Stri
     }
 }
 
+/**
+ * What a reply's hand-on gave no turn (`noTurn` of a reply in a group's chat, docs/api.md; ADR 019, #2017), by the names
+ * as they were when the reply was read. [paused]: members it named that are paused. [outside]: bots of the account it
+ * named that are no member. [writer] and [named]: the writer had left the group while it worked, and the members it
+ * named. The same shape can stand under the owner's own message (#2018): [lines] is what the apps draw under it.
+ */
+data class GroupNoTurn(val paused: List<String> = emptyList(), val outside: List<String> = emptyList(), val writer: String? = null, val named: List<String> = emptyList()) {
+    /** One faint line per case, in the owner's language; empty when there is nothing to say. */
+    fun lines(): List<String> = listOfNotNull(
+        paused.takeIf { it.isNotEmpty() }?.let { trn(it.size, "{names} is paused and got no turn.", "{names} are paused and got no turns.", "names" to GroupChat.namesList(it)) },
+        outside.takeIf { it.isNotEmpty() }?.let { trn(it.size, "{names} is not in this group.", "{names} are not in this group.", "names" to GroupChat.namesList(it)) },
+        if (writer != null && named.isNotEmpty()) trn(named.size, "{writer} is no longer in the group, so {names} got no turn.", "{writer} is no longer in the group, so {names} got no turns.", "writer" to writer, "names" to GroupChat.namesList(named)) else null,
+    )
+
+    companion object {
+        /** As the server sent it; null when it names nobody. */
+        fun of(v: JsonElement?): GroupNoTurn? {
+            val o = v as? JsonObject ?: return null
+            fun names(e: JsonElement?): List<String> = (e as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.get("name").textOrNull()?.takeIf { n -> n.isNotBlank() } }
+            val left = o["left"] as? JsonObject
+            val made = GroupNoTurn(names(o["paused"]), names(o["outside"]), (left?.get("writer") as? JsonObject)?.get("name").textOrNull()?.takeIf { it.isNotBlank() }, names(left?.get("named")))
+            return made.takeIf { it.lines().isNotEmpty() }
+        }
+    }
+}
+
 /** One row of a group's chat: the owner's message, or a member's reply with its run. [at]: where it stands. */
 sealed interface GroupItem {
     val id: String
@@ -206,7 +232,8 @@ sealed interface GroupItem {
         override val at get() = message.at
     }
 
-    data class Reply(override val id: String, override val at: String, val run: Run) : GroupItem
+    /** [noTurn]: what its hand-on gave no turn, as it was read (`noTurn`, docs/api.md); null when nothing. */
+    data class Reply(override val id: String, override val at: String, val run: Run, val noTurn: GroupNoTurn? = null) : GroupItem
 
     companion object {
         /** An item of the chat as the server sent it; null for one of a kind this app does not know. */
@@ -216,7 +243,7 @@ sealed interface GroupItem {
                 "message" -> GroupMessage.of(o)?.let(::Message)
                 "reply" -> {
                     val run = (o["run"] as? JsonObject)?.let { runCatching { Api.JSON.decodeFromJsonElement(Run.serializer(), it) }.getOrNull() } ?: return null
-                    Reply(o["id"].textOrNull() ?: return null, o["at"].textOrNull() ?: run.startedAt, run)
+                    Reply(o["id"].textOrNull() ?: return null, o["at"].textOrNull() ?: run.startedAt, run, GroupNoTurn.of(o["noTurn"]))
                 }
                 else -> null
             }

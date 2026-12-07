@@ -402,3 +402,113 @@ test('a restart makes no second item or look for one crossing: the agenda item a
   assert.equal(agenda[item.key].wokeAt, stamp, 'and still knows it woke its look');
   assert.deepEqual(readData(srv.data, 'dashboard.json').alerts[made.data.id], state, 'the Board starts from where it stood, not from a new baseline');
 });
+
+// ---------- said once ----------
+
+test('a tile item a look said is marked said: left out of the later looks and starting none, kept across a restart, and gone with its source', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-alert-said-'));
+  const a = attention.create({ dataDir: dir, config: () => null, log: () => {} });
+  const now = new Date('2026-12-07T10:00:00Z');
+  const tile = (at) => ({ id: 't1', title: 'Orders today', op: 'above', value: 100, shown: '104', at: at.toISOString() });
+  const found = attention.signals({ tiles: [tile(now)], now });
+  a.refresh(found, now);
+  assert.equal(attention.forLook(a.open(), { kind: 'look' }).length, 1);
+  a.said([found[0].key], now);
+  assert.ok(a.open()[0].saidAt, 'the mark is on the item');
+  for (const kind of ['look', 'brief', 'wrap', 'handoff', 'meet']) assert.equal(attention.forLook(a.open(), { kind }).length, 0, kind);
+  assert.equal(await a.wake({ now, nextInMin: 120 }), null, 'a said item starts no look, though none woke for it');
+  // the value stays past the mark: the scan finds the same item, which is still said
+  a.refresh(attention.signals({ tiles: [tile(now)], now }), new Date(now.getTime() + 60e3));
+  assert.equal(attention.forLook(a.open(), { kind: 'look' }).length, 0);
+  // a restart: the mark is on disk, and the sync before the Board is wired changes nothing
+  const b = attention.create({ dataDir: dir, config: () => null, log: () => {} });
+  b.syncDates([], { keep: ['tile'] });
+  assert.ok(b.open()[0].saidAt);
+  assert.equal(attention.forLook(b.open(), { kind: 'look' }).length, 0);
+  // the look that the item started is told of it whatever it is marked
+  assert.equal(attention.forLook(b.open(), { kind: 'look', reason: b.open()[0] }).length, 1);
+  // the value came back, and crosses again later: a new crossing is an item of its own, not said
+  b.refresh([], new Date(now.getTime() + 120e3));
+  assert.equal(b.open().length, 0);
+  const later = new Date(now.getTime() + 3 * 3600e3);
+  b.refresh(attention.signals({ tiles: [tile(later)], now: later }), later);
+  assert.equal(b.open().length, 1);
+  assert.equal(b.open()[0].saidAt, undefined);
+  assert.equal(attention.forLook(b.open(), { kind: 'look' }).length, 1);
+  // the tile or its alert is gone: the item and its mark leave the file
+  b.said([b.open()[0].key]);
+  b.syncDates([]);
+  assert.doesNotMatch(fs.readFileSync(path.join(dir, 'agenda.json'), 'utf8'), /saidAt|Orders today/);
+  // a ref that is no item is nothing
+  assert.doesNotThrow(() => b.said(['tile:nope:1', undefined]));
+});
+
+test('what a look told of tiles is named by the agenda lines it holds, the one that started it too', () => {
+  const now = new Date('2026-12-07T10:00:00Z');
+  const found = attention.signals({ tiles: Array.from({ length: 15 }, (_, n) => ({ id: `t${n}`, title: `Tile ${n}`, op: 'above', value: 1, shown: '2', at: new Date(now.getTime() + n * 1000).toISOString() })), now });
+  const items = found.map((f) => ({ ...f, firstAt: now.toISOString() }));
+  const told = attention.tilesTold(items.slice(0, attention.AGENDA_LINES), null);
+  assert.equal(told.length, attention.AGENDA_LINES);
+  assert.deepEqual(attention.tilesTold(items, items[14]).includes(items[14].key), true, 'the reason is told in its own line');
+  assert.deepEqual(attention.tilesTold([{ key: 'card:1', kind: 'card', weight: 2, text: 'x' }], null), []);
+});
+
+test('the look rule says each Board tile line is a new crossing, said even if an earlier one was raised, and the reason line holds it back by nothing', () => {
+  const look = require('../lib/look');
+  assert.match(look.systemPrompt({ kind: 'look', apps: false }), /new crossing[^\n]*even if an earlier one about the same tile is under "Already raised"/);
+  const block = attention.promptBlock([{ key: 'tile:t1:1', kind: 'tile', weight: 2, text: 'Board tile "A" is 104 (above 100)' }], { key: 'tile:t1:1', kind: 'tile', text: 'Board tile "A" is 104 (above 100)' });
+  assert.doesNotMatch(block, /unless "Already raised" holds it/);
+  const other = attention.promptBlock([], { key: 'card:1', kind: 'card', text: 'a card waits' });
+  assert.match(other, /unless "Already raised" holds it/);
+});
+
+test('a look said the crossing once: two looks while the value stays past the mark give one message; a look that posts nothing leaves it; a new crossing is said again', async (t) => {
+  const { startServer, makeBot, readData, writeData } = require('./helpers');
+  const env = { BOT_DOT_LOOK_ON_DEMAND: '1' };
+  let srv = await startServer({ env });
+  t.after(() => srv.stop());
+  await srv.api('/settings/quiet-hours', { method: 'PUT', body: { start: 0, end: 0 } });
+  const bot = await makeBot(srv);
+  const made = await srv.asChief('/dashboard/tiles', { method: 'POST', body: { kind: 'value', title: 'Orders today', bot: bot.id, value: '90', alert: { op: 'above', value: 100 } } });
+  assert.equal(made.status, 201);
+  const put = (value) => srv.asChief(`/dashboard/tiles/${made.data.id}/value`, { method: 'PUT', body: { value } });
+  const runs = () => srv.runs().filter((x) => x.args.includes('🧭 Chief of Staff · look'));
+  const agenda = () => { try { return Object.entries(readData(srv.data, 'agenda.json').items || {}).filter(([, v]) => v.kind === 'tile'); } catch { return []; } }; // the file is made by the first look
+  assert.equal((await put('104')).status, 200);
+  // a look that says NOTHING leaves it for the next
+  srv.reply('NOTHING');
+  const silent = (await srv.api('/chief/look', { method: 'POST' })).data;
+  assert.deepEqual([silent.looked, silent.posted], [true, false]);
+  assert.match(runs().at(-1).stdin, /Board tile "Orders today" is 104 \(above 100\)/);
+  assert.equal(agenda()[0][1].saidAt, undefined, 'nothing was posted, so nothing was said');
+  // the next look says it, and it is marked said
+  srv.reply('Orders today passed 100: it is 104.');
+  const first = (await srv.api('/chief/look', { method: 'POST' })).data;
+  assert.deepEqual([first.looked, first.posted], [true, true]);
+  assert.match(runs().at(-1).stdin, /Board tile "Orders today" is 104/);
+  assert.ok(agenda()[0][1].saidAt, 'said, and on disk');
+  // the value stays past the mark: the next look is not told of it, and the brief and the close of the day neither
+  assert.equal((await put('107')).status, 200);
+  for (const kind of ['look', 'brief', 'wrap']) {
+    srv.reply('NOTHING');
+    await srv.api('/chief/look', { method: 'POST', body: { kind } });
+    assert.doesNotMatch(runs().at(-1).stdin, /Board tile/, kind);
+  }
+  // the value comes back, and passes again after the hour the Board waits between two items: another crossing, said again
+  assert.equal((await put('80')).status, 200);
+  assert.equal(agenda().length, 0, 'the way back takes the item');
+  // (the hour is waited out by a restart over a Board file whose last item is two hours old)
+  await srv.stop();
+  const board = readData(srv.data, 'dashboard.json');
+  board.alerts[made.data.id].lastItemAt = new Date(Date.now() - 2 * 3600e3).toISOString();
+  writeData(path.join(srv.data, 'dashboard.json'), board);
+  srv = await startServer({ dir: srv.dir, env });
+  t.after(() => srv.stop());
+  assert.equal((await put('120')).status, 200);
+  srv.reply('Orders today passed 100 again: it is 120.');
+  const again = (await srv.api('/chief/look', { method: 'POST' })).data;
+  assert.deepEqual([again.looked, again.posted], [true, true]);
+  assert.match(runs().at(-1).stdin, /Board tile "Orders today" is 120/);
+  assert.equal(agenda().length, 1);
+  assert.ok(agenda()[0][1].saidAt, 'the new crossing is its own item, said by its own look');
+});

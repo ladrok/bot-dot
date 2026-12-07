@@ -23,6 +23,13 @@ test('home holds blocks that only show, filled in from the same data as the face
   assert.equal(look.home[0].blocks[0].label, 'Errors');
 });
 
+test('a chart or kpi only Home shows keeps its recent values, as one on the face does', () => {
+  const t = tile();
+  Object.assign(t, blocks.check({ face: [{ type: 'text', text: 'x' }], home: [{ type: 'chart', bind: 'value.users' }, { type: 'row', blocks: [{ type: 'kpi', bind: 'value.errors' }] }] }, t));
+  assert.deepEqual(blocks.chartPaths(t), ['value.users']);
+  assert.deepEqual(blocks.historyPaths(t).sort(), ['value.errors', 'value.users']);
+});
+
 test('a tile without home has no home in its look; an empty list is none', () => {
   const t = tile();
   Object.assign(t, blocks.check({ face: [{ type: 'text', text: 'x' }], home: [] }, t));

@@ -250,7 +250,7 @@ test('a new week is due once a plan of it was neither drafted nor asked for', ()
   assert.equal(s.planDue(undefined, new Date(2026, 10, 9, 0, 30)), '2026-11-09');
   s.setPlan({ items: [{ text: 'y' }] });
   assert.equal(s.read().plan.week, '2026-11-02');
-  assert.match(s.promptNote(), /This week's plan \(waits for the owner\): y/);
+  assert.match(s.promptNote(), /This week's plan \(waits for the owner; it is no to-do until they approve\): y/);
   assert.match(s.promptNote(), /The day 30 check-in waits for the owner\./);
   assert.match(s.promptNote(), /suggest_company_bot/);
   // One item per thing: ten are kept, eleven are refused, not cut, so the Chief knows.

@@ -80,12 +80,12 @@ function dom() {
   return El;
 }
 
-function board() {
+function board({ arranged = true } = {}) {
   const El = dom();
   const listeners = {};
   const body = new El('body');
   const doc = { activeElement: null, body, root: null, createElement: (t) => new El(t) };
-  const state = { features: ['project-layout'], company: { id: 'p1', layout: { todo: [0, 0, 392, 280] }, day: 1 } };
+  const state = { features: ['project-layout'], company: { id: 'p1', layout: arranged ? { todo: [0, 0, 392, 280] } : undefined, day: 1 } };
   const ctx = vm.createContext({
     window: { BoardCanvas: Canvas, addEventListener: (t, fn) => (listeners[t] ||= []).push(fn) }, state, document: doc,
     $: (sel, root = doc.root) => root.querySelector(sel), $$: (sel, root = doc.root) => root.querySelectorAll(sel), CSS: { escape: (s) => s }, Element: El,
@@ -109,7 +109,7 @@ function board() {
   doc.root = root;
   ctx.window.BoardView.apply(root, state.company);
   const tile = root.querySelector('.bc-tile');
-  tile.getBoundingClientRect = () => ({ left: 0, top: 0, right: 392, bottom: 280, width: 392, height: 280 });
+  if (tile) tile.getBoundingClientRect = () => ({ left: 0, top: 0, right: 392, bottom: 280, width: 392, height: 280 });
   // A mouse press at (x, y) on `target`, then a move 20px to the right.
   const drag = (target, x, y) => {
     homeEl.onpointerdown({ pointerType: 'mouse', button: 0, buttons: 1, target, clientX: x, clientY: y, offsetX: 5, offsetY: 5 });
@@ -138,4 +138,10 @@ test('web: the tile still resizes by its edges, over the list too', () => {
   // The list stands inside the card's padding, so the card's side is part of the tile; a press in its outer 10px is an edge.
   assert.equal(b.drag(b.row, 388, 150), true, 'the right edge over the list');
   assert.equal(b.drag(b.row, 200, 276), true, 'the bottom edge over the list');
+});
+
+test('web: on a board never arranged (the flow, no tile yet) a press in the list picks the panel up as before', () => {
+  const b = board({ arranged: false });
+  assert.equal(b.tile, null, 'the flow has no canvas');
+  assert.equal(b.drag(b.row, 200, 150), true);
 });

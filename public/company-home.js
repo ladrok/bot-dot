@@ -534,7 +534,7 @@
     const when = whenLabel(adding(typedNow()));
     return `<div class="cf-panel-head" data-cf-todo-head><h2>${tr('To-do')}</h2>${n ? `<span class="cf-count">${n}</span>` : ''}</div>
       <div class="kit-seg cf-filters" role="group" aria-label="${tr('Show')}">${CompanyTodo.FILTERS.map((k) => `<button type="button" class="${filter === k ? 'on' : ''}" aria-pressed="${filter === k}" data-cf-filter="${k}">${FILTER[k]()}</button>`).join('')}</div>
-      <div class="cf-todo-list" data-cf-todo-list>
+      <div class="cf-todo-list" data-cf-todo-list="${esc(c.id)}">
       ${asks ? planHTML(c) : ''}
       <div class="cf-rows">${rows}</div>
       <div class="cf-add-wrap"><form class="co-ask small cf-add" id="cf-add"><button type="button" class="cf-who" data-cf-who aria-haspopup="menu" aria-expanded="${menu === 'who'}"${menu === 'who' ? ' aria-controls="cf-who-menu"' : ''} aria-label="${esc(who ? who.name : tr('You'))}">${who ? head(who) : you}</button><input name="task" autocomplete="off" maxlength="300" placeholder="${tr('Add a task')}" aria-label="${tr('Add a task')}" /><button type="button" class="cf-when${when ? ' set' : ''}" data-cf-when aria-haspopup="dialog" aria-expanded="${menu === 'when'}"${menu === 'when' ? ' aria-controls="cf-when-menu"' : ''} aria-label="${tr('Due')}">${when ? esc(when) : CAL}</button><button type="button" class="cf-when-clear" data-cf-when-clear hidden>×</button><button type="submit" class="co-go" data-cf-add-go>${addLabel('')}</button></form>
@@ -650,7 +650,7 @@
     // What the fields hold, and which has the focus: the floor drawn again keeps them.
     const kept = ['#cf-add input', '#cf-edit input', '[data-cf-edit-due]', '#cf-change input', '#cf-decide input', '#cf-source-app', '#cf-source-what', ...(window.ProjectCards?.FIELDS || [])].map((sel) => { const el = $(sel, root); return el && { sel, value: el.value, focus: document.activeElement === el }; }).filter(Boolean);
     const focus = kept.some((k) => k.focus) ? null : focusKey(root);
-    const listTop = $('[data-cf-todo-list]', root)?.scrollTop || 0; // the To-do list scrolls in its card on the canvas (#2044): drawn again, it stays where it was
+    const listTop = $(`[data-cf-todo-list="${CSS.escape(c.id)}"]`, root)?.scrollTop || 0; // the To-do list scrolls in its card on the canvas (#2044): drawn again, it stays where it was (of the same project)
     root.innerHTML = `<div class="cf-home">
       <header class="cf-top"${one ? ' data-cf-ov-feed' : ''}><h1>${Company.pickHTML(c.name || c.start)}</h1>${Company.gearHTML()}${Company.tidyHTML()}${Company.chiefHTML()}${days ? `<span class="cf-day">${tr('Day {n} of 90', { n: c.day })}</span>` : ''}${Company.railOn() ? Company.toolsHTML() : ''}</header>
       ${one ? teamChipsHTML(c) + needsTileHTML(c) : needsHTML(c, projectNeeds(c))}

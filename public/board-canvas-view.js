@@ -224,7 +224,7 @@
     // On a phone's width the board is a column to read: its tiles are arranged on a wider screen.
     if (narrow(home)) return null;
     const t = target.closest('.bc-tile');
-    if (target.closest(SCROLLING_LIST) && !(t && at && edgeAt(t, at.x, at.y, at.near))) return null;
+    if (t && target.closest(SCROLLING_LIST) && !(at && edgeAt(t, at.x, at.y, at.near))) return null; // in the flow (no tile yet) a press in the list picks the panel up as before
     if (t && home.contains(t)) return { id: t.dataset.tile, el: t };
     if (shown) return null;
     for (const [id, els] of tiles(home)) { const el = els.find((x) => x.contains(target)); if (el) return { id, el }; }

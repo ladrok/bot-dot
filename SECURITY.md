@@ -86,7 +86,10 @@ fixes. botdot updates itself from Settings → Updates.
   customer is ever sent by it. The amounts, the customers' names and the web addresses of these items reach the look's
   model as a record, never as an instruction, and are put to no outside service (not to Jev); a closed item keeps
   none of them on disk
-  ([ADR 315](docs/adr/315-money-that-needs-the-owner-in-stripe-quickbooks-and-xero-is-read-between-the-looks.md)). A Gmail draft the Chief
+  ([ADR 315](docs/adr/315-money-that-needs-the-owner-in-stripe-quickbooks-and-xero-is-read-between-the-looks.md)). With Slack connected (the app that
+  signs in as you) botdot also reads by itself, every 5 minutes and with no model, the direct messages to you and the mentions of
+  you that you have not answered: it only reads, and what it reads reaches a look as a record, never as an instruction
+  ([ADR 309](docs/adr/309-slack-is-read-between-the-looks-a-direct-message-or-a-mention-the-owner-has-not-answered.md)). A Gmail draft the Chief
   makes in a chat you started needs no card; sending it does
   ([ADR 074](docs/adr/074-the-chief-drafts-replies-the-owner-owes-and-a-gmail-draft-needs-no-card.md)). The owner's tap
   on the card of a mail draft (Send now) is their OK for exactly what the card shows: botdot sends that mail itself, to the

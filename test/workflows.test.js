@@ -204,6 +204,31 @@ test('the Android release tests the commit it builds; a failure publishes nothin
   assert.ok(!jobs.build.steps.some((st) => /gh release/.test(st.run || '')), 'only the publish job releases');
 });
 
+// A release is approved once: the approve job, on the release-approval environment, is the only gate; the release
+// environment holds the secrets and has no reviewer, so no job that uses it waits again.
+test('a release is approved once, in an approve job on release-approval, and no other job asks', () => {
+  const jobs = workflow('android.yml').jobs;
+  assert.equal(jobs.approve.environment, 'release-approval');
+  assert.equal(jobs.approve.needs, 'plan');
+  assert.equal(jobs.approve.if, jobs.test.if, 'approved only when the run releases');
+  assert.deepEqual(JSON.stringify(jobs.approve).match(/secrets\./g), null, 'the approval holds no secret');
+  assert.deepEqual([].concat(jobs.build.needs).sort(), ['approve', 'plan']);
+  assert.ok(![].concat(jobs.test.needs).includes('approve'), 'the tests start at once, beside the approval');
+  for (const [name, wf] of [['android.yml', workflow('android.yml')], ['ios-release.yml', workflow('ios-release.yml')], ['images.yml', workflow('images.yml')]]) {
+    const gated = Object.entries(wf.jobs).filter(([, job]) => job.environment === 'release-approval').map(([id]) => id);
+    assert.deepEqual(gated, name === 'images.yml' ? [] : ['approve'], name);
+  }
+});
+
+// Image publishes are unattended by the owner's choice (nightly, by hand, or started by android.yml): the release
+// environment has no reviewer and images.yml has no approve job, so only its main-only branch policy guards the key.
+test('an image publish asks for no approval: it uses release and images.yml has no release-approval job', () => {
+  const images = workflow('images.yml');
+  assert.equal(images.jobs.publish.environment, 'release');
+  assert.equal(JSON.stringify(images).includes('release-approval'), false);
+  assert.equal(images.jobs.approve, undefined);
+});
+
 // Google Play (ADR 173): the same run builds the Play bundle and checks it; it goes to Play only after the tests.
 test('the Android release builds the Play bundle and sends it to Play only after the tests', () => {
   const jobs = workflow('android.yml').jobs;
@@ -361,7 +386,8 @@ test('the iOS app is released to TestFlight only by hand, after its tests, with 
   assert.match(plan.steps.map((st) => st.run || '').join('\n'), /\[ "\$GITHUB_REF" = refs\/heads\/main \]/);
   assert.equal(tests.uses, './.github/workflows/ios.yml');
   assert.deepEqual(tests.with, { archive: 'no' });
-  assert.deepEqual([].concat(release.needs).sort(), ['plan', 'test']);
+  assert.deepEqual([].concat(release.needs).sort(), ['approve', 'plan', 'test']);
+  assert.equal(wf.jobs.approve.environment, 'release-approval', 'the one approval of the release');
   assert.equal(release.if, undefined, 'a failed test uploads nothing');
   assert.equal(release.environment, 'release');
   assert.equal(release['runs-on'], 'macos-latest');

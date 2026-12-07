@@ -94,8 +94,12 @@ test('a restart while the turn waits keeps it, and gives it once', async () => {
   hold(srv, slow);
   const one = (await send(srv, group, { text: 'Build it.' })).data;
   await waitFor(async () => { const c = await chatOf(srv, group); return messageIn(c, one.id)?.next.includes(slow.id) ? c : null; }, { timeout: 20_000, what: 'the turn to wait' });
+  assert.equal(ranOf(srv, slow).length, 1, 'the turn waits, its member still working');
+  srv = await restartServer(srv); // the run that was at work is cut off; the waiting turn stays in the line
+  await waitFor(() => (ranOf(srv, slow).length >= 2 ? true : null), { timeout: 30_000, what: 'the waiting turn to start after the restart' });
+  await sleep(1500);
+  assert.equal(ranOf(srv, slow).length, 2, 'the waiting turn was given once');
   letGo(srv, slow);
-  srv = await restartServer(srv);
-  const c = await waitFor(async () => { const x = await chatOf(srv, group); return messageIn(x, one.id)?.done !== false && !x.working.length && !messageIn(x, one.id).next.length ? x : null; }, { timeout: 30_000, what: 'the line to end after the restart' });
-  assert.equal(repliesOf(c, one.id).filter((r) => r.botName === 'Cut Builder' && r.handedBy).length, 1, 'the waiting turn was given once');
+  const c = await waitFor(async () => { const x = await chatOf(srv, group); return !x.working.length && !messageIn(x, one.id).next.length && messageIn(x, one.id).done !== false ? x : null; }, { timeout: 30_000, what: 'the line to end after the restart' });
+  assert.equal(repliesOf(c, one.id).filter((r) => r.botName === 'Cut Builder' && r.handedBy).length, 1);
 });

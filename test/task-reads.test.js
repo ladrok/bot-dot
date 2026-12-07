@@ -213,6 +213,7 @@ test('a backlog is a few items, the most overdue first, and still counts toward 
 
 // Google Tasks, Jira, ClickUp and Trello (#1956, ADR 316): the same items, from four more apps.
 const NOW_MS = NOW.getTime();
+const clickupUserOf = taskReads.clickupUser;
 const gtasks = (tasks) => ({ data: JSON.stringify({ tasks }) });
 const jira = (issues) => ({ data: { issues } });
 const clickup = (tasks) => ({ data: JSON.stringify({ tasks }) });
@@ -359,4 +360,11 @@ test('the new apps share the cap of five task items, with two places kept for ta
   const items = tasksOf(s);
   assert.equal(items.length, taskReads.ITEMS_MAX);
   assert.equal(items.filter((i) => i.weight === 1).length, 2, 'two places for tasks due today, from Jira and Trello');
+});
+
+test("ClickUp's owner is found in every wrapper Composio answers in", () => {
+  const user = { id: 183, username: 'owner' };
+  const cases = [{ data: { user } }, { response_data: { user } }, { data: { response_data: { user } } }, { data: JSON.stringify({ user }) }, { data: { data: { user } } }, { user }];
+  for (const c of cases) assert.equal(clickupUserOf(c), '183', JSON.stringify(c));
+  assert.equal(clickupUserOf({ data: {} }), '');
 });

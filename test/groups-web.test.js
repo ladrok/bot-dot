@@ -38,10 +38,10 @@ function page({ features = ['groups', 'unread'], bots = BOTS, groups = [DEV], re
   const stores = {};
   let wideOn = false; // a window from 1001 px: the list draws the Board, the Chief and Needs you as rows (ADR 283)
   const lib = vm.createContext({ ...words });
-  for (const f of ['mentions.js', 'unread.js', 'opening-line.js', 'panel.js', 'keypad.js']) vm.runInContext(read(f), lib);
+  for (const f of ['mentions.js', 'unread.js', 'opening-line.js', 'panel.js', 'keypad.js', 'catch-up.js']) vm.runInContext(read(f), lib);
   const ctx = vm.createContext({
     state, esc, ...words, console, JSON, encodeURIComponent, setTimeout, clearTimeout, crypto: globalThis.crypto,
-    Mentions: lib.Mentions, Unread: lib.Unread, OpeningLine: lib.OpeningLine, Panel: lib.Panel, Keypad: lib.Keypad,
+    Mentions: lib.Mentions, CatchUp: lib.CatchUp, catchUp: lib.CatchUp.keeper({ getItem: () => null, setItem() {} }), Unread: lib.Unread, OpeningLine: lib.OpeningLine, Panel: lib.Panel, Keypad: lib.Keypad,
     Figure: { svg: (st, color) => `<svg class="fig" data-st="${st}" data-c="${color}"></svg>`, small: (color) => `<svg class="fig fig-small" data-c="${color}"></svg>`, CHIEF: null },
     CHIEF_BOT: { id: 'chief', name: 'Chief of Staff', color: '#d85a30', jobs: [] }, CHIEF_COLOR: '#d85a30', BACK_BTN: '<back>', ICON: {},
     CSS: { escape: (s) => s }, localStorage: { getItem: (k) => stores[k] ?? null, setItem: (k, v) => { stores[k] = v; } },

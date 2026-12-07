@@ -384,7 +384,15 @@ class MainActivity : ComponentActivity() {
                     if (mainPanel) nav.popBackStack("home", inclusive = false) else if (wide) nav.openBeside("company") else nav.navigate("company") { launchSingleTop = true }
                 }
                 // Beside the list, one chat takes the other's place; the Chief's is the one below them all.
-                fun open(to: String) { conversationRequest++; panelKept = SettingsPanel.chosen(panelKept, room); if (wide) nav.openBeside(to) else nav.navigate(to) { launchSingleTop = true } }
+                // The catch-up line ends when what it points to, or the Chief's chat, is opened (CatchUp, ADR 299).
+                fun opened(what: dev.botdot.app.data.CatchUp.Opened) { scope.launch { runCatching { app.settings.changeCatchUp { dev.botdot.app.data.CatchUp.opened(it, app.store.chief.value.value?.catchUp, what) } } } }
+                // Whatever way a chat is opened (the list, the line, a notification, a link inside a chat) the screen on show is what ends it: not only the list's taps.
+                // Asked again when the line turns on or its key comes, so a screen that is open already when the owner comes back ends it too.
+                val catchOn by app.settings.catchUp.collectAsState(initial = dev.botdot.app.data.CatchUp.Kept())
+                val catchKey = app.store.chief.value.collectAsState().value?.catchUp?.key
+                val screenOpens = dev.botdot.app.data.CatchUp.openedBy(route, entry?.arguments?.getString("id"))
+                LaunchedEffect(screenOpens, catchOn.on, catchKey) { screenOpens?.let { opened(it) } }
+                fun open(to: String) { dev.botdot.app.data.CatchUp.opens(to)?.let { opened(it) }; conversationRequest++; panelKept = SettingsPanel.chosen(panelKept, room); if (wide) nav.openBeside(to) else nav.navigate(to) { launchSingleTop = true } }
                 // "+" New bot: Home, and a new chat with the Chief, who makes bots, its box started (#853).
                 fun startBot() { goSpace(Spaces.HOME); app.chiefWords = tr("A new bot that "); open("chief/new") }
                 // From a botdot with projects the spaces are there before the first one: it starts from them (#853).
@@ -440,6 +448,7 @@ class MainActivity : ComponentActivity() {
                         onBot = { open("bot/$it") },
                         onGroup = { open("group/$it") },
                         onChief = {
+                            opened(dev.botdot.app.data.CatchUp.Opened.Chief)
                             // The Chief chat that has new replies; with none, the latest.
                             val fresh = app.store.chief.value.value?.chats?.firstOrNull { it.unread > 0 }?.id
                             if (fresh != null) open("chief/$fresh") else if (mainPanel) open("chief/latest") else { panelKept = SettingsPanel.chosen(panelKept, room); if (wide) nav.popBackStack("home", inclusive = false) else nav.navigate("chief/latest") }
@@ -448,7 +457,7 @@ class MainActivity : ComponentActivity() {
                         onDashboard = { open("dashboard") },
                         onHit = { h -> app.jump = h; if (h.chatId != null) open("chief/${h.chatId}") else if (h.group != null) open("group/${h.group?.id}") else h.bot?.let { open("bot/${it.id}") } },
                         // Beside Home's page: its Today, at the tab of what waits.
-                        onNeedsYou = if (mainPanel) ({ scope.launch { app.settings.setHomeTab(HomeTab.NEEDS.id) }; scrollToToday = true; panelKept = SettingsPanel.chosen(panelKept, room); nav.popBackStack("home", inclusive = false) }) else ({ open("needs") }),
+                        onNeedsYou = if (mainPanel) ({ opened(dev.botdot.app.data.CatchUp.Opened.Needs); scope.launch { app.settings.setHomeTab(HomeTab.NEEDS.id) }; scrollToToday = true; panelKept = SettingsPanel.chosen(panelKept, room); nav.popBackStack("home", inclusive = false) }) else ({ open("needs") }),
                         onHome = { panelKept = SettingsPanel.chosen(panelKept, room); nav.popBackStack("home", inclusive = false) },
                         onOpen = { open(it) },
                         // Beside the chat the list's width says what a row shows.

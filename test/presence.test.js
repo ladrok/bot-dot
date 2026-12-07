@@ -51,7 +51,7 @@ test('web: the page says it was left when it is hidden or loses the focus, not f
   const path = require('path');
   const vm = require('vm');
   const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'replies.js'), 'utf8');
-  const part = src.slice(0, src.indexOf('// ---------- new replies ----------'));
+  const part = src.slice(0, src.indexOf('// ---------- the catch-up line'));
   const sent = [];
   const on = {};
   const doc = { visibilityState: 'visible', focused: true, hasFocus() { return this.focused; }, addEventListener: (t, fn) => { on[`doc:${t}`] = fn; } };

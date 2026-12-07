@@ -75,7 +75,7 @@ class ListPanelUiTest {
      * what a dragged row sends, [needs] how many cards wait, [asked] counts a press of the Needs you row.
      */
     @Composable
-    private fun Wide(relay: KeyRelay = KeyRelay(), width: Int = 1280, list: List<Keypad.Page> = pages, onMove: suspend (Keypad.Key, ListLayout.Place) -> Unit = { _, _ -> }, needs: Int = 2, asked: () -> Unit = {}, lookOf: (Keypad.Key) -> KeyLook = ::look) {
+    private fun Wide(relay: KeyRelay = KeyRelay(), width: Int = 1280, list: List<Keypad.Page> = pages, onMove: suspend (Keypad.Key, ListLayout.Place) -> Unit = { _, _ -> }, needs: Int = 2, asked: () -> Unit = {}, lookOf: (Keypad.Key) -> KeyLook = ::look, catchUp: (@Composable () -> Unit)? = null) {
         val nav = rememberNavController()
         val entry by nav.currentBackStackEntryAsState()
         val route = entry?.destination?.route
@@ -95,7 +95,7 @@ class ListPanelUiTest {
                         PanelList(list, active, lookOf, folded, onFold = { page -> Keypad.foldName(page)?.let { folded = if (it in folded) folded - it else folded + it } },
                             onKey = open, onMove = onMove, digitsShown = true) {
                             topGroup(active, "Chief of Staff", chiefBusy = false, chiefUnread = 0, needs = needs,
-                                onBoard = { nav.popBackStack("home", inclusive = false) }, onChief = chief, onNeeds = asked)
+                                onBoard = { nav.popBackStack("home", inclusive = false) }, onChief = chief, onNeeds = asked, catchUp = catchUp)
                         }
                     }
                 },
@@ -191,6 +191,23 @@ class ListPanelUiTest {
         rule.waitForIdle()
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         rule.onNodeWithText("The Home page").assertIsDisplayed()
+    }
+
+    @Test fun theCatchUpLineStandsUnderTheChiefRowAndAboveNeedsYouAndNothingIsThereWithoutOne() {
+        var opened = 0
+        rule.setContent { Wide(catchUp = { CatchUpRow(dev.botdot.app.data.CatchUpLine("k1", "Research's report is ready", dev.botdot.app.data.CatchUpTarget("bot", "research"))) { opened++ } }) }
+        val chief = rule.onNodeWithTag(NAV_CHIEF).getUnclippedBoundsInRoot()
+        val line = rule.onNodeWithTag(CATCH_UP).getUnclippedBoundsInRoot()
+        val needs = rule.onNodeWithTag(NAV_NEEDS).getUnclippedBoundsInRoot()
+        assertTrue("under the Chief's row", chief.bottom <= line.top)
+        assertTrue("above Needs you", line.bottom <= needs.top)
+        rule.onNodeWithTag(CATCH_UP).performClick()
+        assertEquals(1, opened)
+    }
+
+    @Test fun withNoCatchUpLineTheListHasNone() {
+        rule.setContent { Wide() }
+        rule.onAllNodesWithTag(CATCH_UP).assertCountEquals(0)
     }
 
     @Test fun theChiefRowOpensTheChiefInThePanelAndNeedsYouAsksForItsPlaceOnHome() {

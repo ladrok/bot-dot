@@ -729,12 +729,13 @@ function groupTailHTML(g, chat) {
 
 // A member named in a reply (a hand-on, "@Coder") is drawn as a mention is in the owner's message: its small head
 // and its name. Only the text of the reply is read, and only a member's name makes one: the reply's own markup
-// stays as the page drew it.
+// stays as the page drew it. Not inside code or a quote (a line that begins with ">", drawn as a blockquote): the
+// server reads no hand-on there either (lib/group-chat.js withoutCode, withoutQuotes; ADR 019).
 function drawReplyMentions(thread, chat) {
   if (typeof document.createTreeWalker !== 'function') return;
   const ctx = mentionCtx(chat);
   for (const box of $$('.g-row .md', thread)) {
-    const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.data.includes('@') && !n.parentElement.closest('a, code, pre, button, .mention') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT) });
+    const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.data.includes('@') && !n.parentElement.closest('a, code, pre, blockquote, button, .mention') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT) });
     const nodes = [];
     while (walk.nextNode()) nodes.push(walk.currentNode);
     for (const n of nodes) {

@@ -67,6 +67,21 @@ test('web: nothing a bot wrote is markup', () => {
   assert.match(html, /&lt;img/);
 });
 
+test('web: a card stored with "[object Object]" steps shows what is left, or its title, and still answers', () => {
+  const { ctx } = page();
+  const some = ctx.goToCardHTML(run({ steps: ['[object Object]', 'Log in to Claude', '[object Object]'], current: 2 }));
+  assert.doesNotMatch(some, /object Object/);
+  assert.match(some, /<li class="on" aria-current="step"><span class="go-n">1<\/span><span>Log in to Claude/);
+  const titled = ctx.goToCardHTML(run({ steps: ['[object Object]', '[object Object]'], current: 2, title: 'Log in to Claude' }));
+  assert.doesNotMatch(titled, /object Object/);
+  assert.match(titled, /<span>Log in to Claude<\/span>/);
+  const bare = ctx.goToCardHTML(run({ steps: ['[object Object]'], current: 1 }));
+  assert.doesNotMatch(bare, /object Object/);
+  assert.match(bare, /<span>Go to QA Tester&#39;s computer<\/span>/);
+  for (const html of [some, titled, bare]) for (const what of ['done', 'later']) assert.match(html, new RegExp(`data-go-card="${what}"`));
+  assert.doesNotMatch(ctx.goToCardHTML(run({ steps: ['[object Object]'], compact: true })), /object Object/);
+});
+
 test('web: answered, the card is one line that stays in history', () => {
   const { ctx } = page();
   const done = ctx.goToCardHTML(run({ state: 'done', answeredAt: '2026-11-20T14:32:00Z' }));

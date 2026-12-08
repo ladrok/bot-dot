@@ -24,9 +24,11 @@ const VERSION = ownPcKit.versionOf();
 const SECRET = 'hunter2-a-very-secret-value-0451';
 
 // The PC: what the kit made of it, which screens and bridges run, and every call it got, in order.
-async function setup({ kit = 'ready', kitAfter = 'ready', looks = 0, calls = ['run', 'start', 'end', 'put', 'get', 'request'] } = {}) {
+// `early`: as botdot's own wiring has it (lib/bots.js): the PC's connection starts the setup, with no tool asking.
+async function setup({ kit = 'ready', kitAfter = 'ready', looks = 0, early = false, calls = ['run', 'start', 'end', 'put', 'get', 'request'] } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-test-ownpc-screens-'));
-  const pc = ownPc.create(dir);
+  let computer = null;
+  const pc = ownPc.create(dir, early ? { onChange: () => computer?.changed() } : {});
   const server = http.createServer();
   server.on('upgrade', (req, socket, head) => pc.accept(req, socket, head));
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -69,14 +71,15 @@ async function setup({ kit = 'ready', kitAfter = 'ready', looks = 0, calls = ['r
     return { error: 'unknown' };
   };
   const dial = (extra = {}) => connector({ port: server.address().port, key, answer, hello: { calls, ...extra } });
-  let link = await dial();
+  let link = null;
   let t = 1_000_000;
   const clock = { now: () => t, tick: (ms) => { t += ms; } };
   const numbers = screensLib.create(dir);
-  const computer = ownPcComputer.create({ pc, nameOf: (id) => id, screens: numbers, sleep: async () => {}, now: clock.now });
+  computer = ownPcComputer.create({ pc, nameOf: (id) => id, screens: numbers, sleep: async () => {}, now: clock.now, kitEarly: early });
   const stand = new Proxy({}, { get: (_o, name) => (...args) => { throw new Error(`the account's computer was asked: ${String(name)}`); } });
   const facade = screensLib.facade(stand, numbers, { own: computer, kindOf: () => 'own', now: clock.now, nameOf: (id) => id });
   const screenCalls = (op) => sim.calls.filter((c) => c.op === op);
+  link = await dial();
   return {
     pc, computer, facade, sim, clock, dial, screenCalls, numbers,
     get ws() { return link.ws; },
@@ -254,6 +257,34 @@ test("a newer kit is put on the PC once, with the repo's files, started detached
     await s.facade.request('ann', '/cmd', { command: 'x' });
     assert.equal(s.sim.kitStarts, 1);
     assert.equal(s.screenCalls('put').filter((c) => c.path.startsWith('/opt/botdot/kit-src/')).length, puts.length);
+  } finally { await s.done(); }
+});
+
+test("the PC's connection alone puts the kit there and starts it, so Settings says it is on its way and the first screen tool does not wait for it; a reconnection looks again and puts nothing", async () => {
+  const s = await setup({ kit: 'old', early: true });
+  try {
+    await waitFor(() => s.sim.kitStarts === 1, 'the kit to be started by the connection alone');
+    assert.deepEqual(s.screenCalls('put').map((c) => path.basename(c.path)).sort(), [...ownPcKit.FILES].sort());
+    assert.equal(supervisorStarts(s).length, 0, 'no screen was started: only its kit');
+    assert.equal(s.computer.kit.status().state, 'ready', 'it is there, with no bot having asked for a tool');
+    // The PC goes and dials again: its kit is looked at once more (it may have been changed while away), and is there.
+    const looks = () => s.sim.calls.filter((c) => c.op === 'run' && c.argv[0] === 'sh' && String(c.argv[2]).includes('kit-failed')).length;
+    const before = looks();
+    s.ws.close();
+    await waitFor(() => !s.pc.connected(), 'the PC to go');
+    s.link = await s.dial();
+    await waitFor(() => looks() > before, 'the kit to be looked at again after the reconnection');
+    assert.equal(s.sim.kitStarts, 1, 'found there: not started again');
+    assert.equal(s.computer.kit.status().state, 'ready');
+  } finally { await s.done(); }
+});
+
+test('a connection that has no early kit starts nothing until a tool asks', async () => {
+  const s = await setup({ kit: 'old' });
+  try {
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal(s.sim.kitStarts, 0);
+    assert.deepEqual(s.sim.calls.filter((c) => c.op === 'run'), []);
   } finally { await s.done(); }
 });
 

@@ -135,7 +135,7 @@ object BotSettings {
     fun draft(b: Bot, others: List<Bot>) = BotDraft(
         color = b.color.orEmpty(), icon = iconOf(b.outfit), name = b.name, description = b.description, group = b.group,
         pinned = b.pinned > 0, task = b.prompt, model = b.model.orEmpty(), effort = b.effort.orEmpty(),
-        computer = b.computer == "linux" || b.computer == "boat", computerOn = if (b.computer == "boat") "boat" else "linux",
+        computer = b.computer == "linux" || b.computer == "boat" || b.computer == "own", computerOn = if (b.computer == "boat" || b.computer == "own") b.computer else "linux", // "own": the owner's own PC (ADR 330), kept as it is
         computerPlace = b.computerPlace, boatOwnMachine = b.boatOwnMachine, proxy = b.proxy, useSkills = b.useSkills, skills = b.skills.toSet(), disabled = b.disabledSkills.toSet(),
         connectors = b.connectors.toSet(), accounts = b.accounts,
         mayMessage = if (b.mayMessageAll) others.map { it.id }.toSet() else b.mayMessage.toSet(),

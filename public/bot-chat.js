@@ -587,13 +587,13 @@ function redrawBotChat(botId) {
 // or opened for its id. It is drawn among the bot's `queued`, as every waiting message is.
 async function runBot(botId, text, attachments = [], key = messageKey(), replyTo = null, answers = null) { return runBotAbout(botId, text, attachments, key, replyTo, answers, null); }
 // The message box's send: the same, with the board tile the owner pointed at (board-edit.js), if any.
-async function runBotAbout(botId, text, attachments, key, replyTo, answers, card, voice = false) {
+async function runBotAbout(botId, text, attachments, key, replyTo, answers, card, voice = false, unsaid = '') {
   const at = `bot:${botId}`;
   sentAtOnce(at, { key, text, attachments, card });
   showSent(botThread(botId));
   let took;
   try {
-    took = await api(`/bots/${botId}/run`, { method: 'POST', body: { prompt: text || undefined, attachments, key, ...(replyTo ? { replyTo } : {}), ...(answers ? { answers } : {}), ...(card ? { card: card.card, project: card.project } : {}), ...(voice ? { voice: true } : {}) } });
+    took = await api(`/bots/${botId}/run`, { method: 'POST', body: { prompt: text || undefined, attachments, key, ...(replyTo ? { replyTo } : {}), ...(answers ? { answers } : {}), ...(card ? { card: card.card, project: card.project } : {}), ...(voice ? { voice: true, ...(unsaid ? { unsaid } : {}) } : {}) } });
   } catch (e) {
     sentOver(at, key, false); // it did not go: nothing of it stays in the chat
     placeStatusLines();
@@ -612,8 +612,9 @@ async function runBotAbout(botId, text, attachments, key, replyTo, answers, card
   refresh(); // the bots, the list and the rest follow: never rejects, and nothing waits for it
   return took;
 }
-// What the owner said in a voice conversation (voice.js), sent as their message and marked as spoken (docs/api.md, `voice`).
-globalThis.sendVoiceMessage = (botId, text) => runBotAbout(botId, text, [], messageKey(), null, null, null, true);
+// What the owner said in a voice conversation (voice.js), sent as their message and marked as spoken (docs/api.md, `voice`);
+// `unsaid`: what the voice had not said when their words cut it off, which botdot tells the bot (docs/api.md, `unsaid`).
+globalThis.sendVoiceMessage = (botId, text, unsaid = '') => runBotAbout(botId, text, [], messageKey(), null, null, null, true, unsaid);
 // botdot's answer to a task, into what the page holds: the run it started, on top of the runs, or the message
 // among those that wait for the bot, last. One the page holds already stays as it is: the feed brought it, maybe
 // further on than this answer, or the same task was sent again and botdot took it once.

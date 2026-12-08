@@ -59,6 +59,7 @@ class SpeechTextTest {
                     st["draft"] != null -> assertEquals(st.strings("say"), p.draft(st.text("draft").orEmpty()), at)
                     else -> assertEquals(st.strings("say"), p.end(st.text("end").orEmpty()), at)
                 }
+                st["held"]?.let { assertEquals(it.jsonPrimitive.content, p.held(), "$at: held") }
             }
         }
     }

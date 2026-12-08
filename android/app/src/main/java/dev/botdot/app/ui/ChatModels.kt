@@ -114,7 +114,7 @@ class BotChatModel(private val app: BotDotApp, val botId: String) : ViewModel() 
     }
 
     /** The voice conversation in this chat (ADR 328), kept here so that turning the phone does not end it. */
-    val voice = VoiceCall(app, viewModelScope, chat.state.map { it.voiceChat() }, chat.drafted, chat.lined, { chat.sendSpoken(it) }) { own.tryEmit(it) }
+    val voice = VoiceCall(app, viewModelScope, chat.state.map { it.voiceChat() }, chat.drafted, chat.lined, { text, unsaid -> chat.sendSpoken(text, unsaid) }) { own.tryEmit(it) }
 
     override fun onCleared() { voice.hangUp(); chat.stop() }
 
@@ -255,7 +255,7 @@ class ChiefChatModel(private val app: BotDotApp, start: String) : ViewModel() {
     private val lined = MutableSharedFlow<VoiceLine>(extraBufferCapacity = 64)
 
     /** The voice conversation in this chat (ADR 328), kept here so that turning the phone does not end it. */
-    val voice = VoiceCall(app, viewModelScope, voiceChat, drafted, lined, { sendSpoken(it) }) { _notes.tryEmit(it) }
+    val voice = VoiceCall(app, viewModelScope, voiceChat, drafted, lined, { text, unsaid -> sendSpoken(text, unsaid) }) { _notes.tryEmit(it) }
 
     private val kicks = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private var wholeDue = false
@@ -369,16 +369,17 @@ class ChiefChatModel(private val app: BotDotApp, start: String) : ViewModel() {
 
     /**
      * What the owner said in a voice conversation (ADR 328), sent as their message and marked as spoken, like [send] without
-     * a box, attachments or card: null once it went, else the line that says why it did not.
+     * a box, attachments or card: null once it went, else the line that says why it did not. [unsaid]: what the voice had not
+     * said when the owner's words cut it off, which botdot tells the Chief.
      */
-    suspend fun sendSpoken(text: String): String? {
+    suspend fun sendSpoken(text: String, unsaid: String = ""): String? {
         outbox.untilFree() // a message still on its way (typed or spoken) is not refused for this one
         val known = ownWords(chat).mapTo(HashSet()) { it.id }
         val went = app.scope.async {
             outbox.send(text, emptyList(), box = false, key = messageKey(), once = takesOnceIn(app), chat = chatId, known = known) { k ->
                 val a = app.api.value ?: throw ApiException(NOT_CONNECTED)
                 val id = chatId ?: try { a.newChiefChat().id.also { chatId = it; outbox.sentIn(it) } } catch (e: CancellationException) { throw e } catch (e: Exception) { throw notSent(e) }
-                a.sendToChief(id, text, emptyList(), k, voice = true)?.takeIf { it.id == chatId }?.let { now ->
+                a.sendToChief(id, text, emptyList(), k, voice = true, unsaid = unsaid)?.takeIf { it.id == chatId }?.let { now ->
                     withAnswer(chat?.takeIf { it.id == now.id }, now)?.let { chat = it; follow() }
                 }
             }

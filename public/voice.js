@@ -1,8 +1,8 @@
 // A voice conversation with a bot, in its chat, or with the Chief of Staff, in a Chief chat (ADR 328). The microphone goes
 // to ElevenLabs' realtime speech to text with a single-use token botdot mints (the key never reaches this page); what
 // ElevenLabs hears as a finished turn is sent as the owner's message, marked `voice: true`; the reply is spoken a sentence
-// at a time as its draft grows (ADR 042), through botdot's /api/voice/speak. Speaking over the voice stops it; the reply
-// goes on. A conversation has a target, the chat it is in: { kind: 'bot', id } or { kind: 'chief' } (a Chief chat: its
+// at a time as its draft grows (ADR 042), through botdot's /api/voice/speak. Words that look like the owner's over the voice
+// pause it; their committed words stop it for good and tell the bot what was left unsaid (#2116); the reply goes on. A conversation has a target, the chat it is in: { kind: 'bot', id } or { kind: 'chief' } (a Chief chat: its
 // id is read from state.chatId, and the conversation ends when another chat is shown). Loaded after bot-chat.js and
 // chief.js: bot-chat.js calls Voice.attach (the button), Voice.started, Voice.line, Voice.draft and Voice.ended (a followed run);
 // chief.js calls Voice.attachChief (the button), Voice.chiefStarted, Voice.chiefLine, Voice.chiefDraft and Voice.chiefEnded (the Chief's
@@ -15,6 +15,8 @@ const Voice = (() => {
   const STT = 'wss://api.elevenlabs.io/v1/speech-to-text/realtime';
   const SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='; // plays nothing: lets the page speak later
   const ECHO_MS = 1500; // a transcript this soon after the voice stopped may be the voice, heard through the microphone
+  const PAUSE_MS = 2000; // the voice paused for a partial transcript carries on when no more words (nor a committed transcript) come in this long
+  const UNSAID_MAX = 3000; // the words of the reply not said, as many as botdot is sent (it keeps fewer)
   const FILLER_AFTER_MS = 600; // the owner's words are sent and no sentence of the reply is ready by now: an acknowledgement
   const STILL_AFTER_MS = 8000; // nothing said for this long while the bot's run goes on: "still on it"
   const STILL_EVERY_MS = 15000; // and not more often than this
@@ -64,6 +66,9 @@ const Voice = (() => {
     const audio = new Audio();
     let queue = []; // { text, controller, url: Promise<blob url | null> | null (not fetched yet) }
     let playing = null; // the piece being fetched for playing, or playing
+    let paused = false; // a partial transcript looks like the owner: what plays is paused, the rest is kept and fetched
+    let held = null; // the piece that was ready to start while paused
+    let live = false; // the audio element has the piece that is playing (it can be paused and carried on)
     let generation = 0;
     let said = []; // the last pieces, for telling the voice from the owner: { text, at }
     const listeners = new Set();
@@ -79,6 +84,15 @@ const Voice = (() => {
     function fetchAhead() {
       for (const item of [playing, queue[0]]) if (item && !item.url) item.url = fetchAudio(item, generation);
     }
+    // Starts a piece whose audio is ready: not while paused (it starts when the voice carries on).
+    function start(item, url, g) {
+      if (paused) { held = () => start(item, url, g); changed(); return; }
+      audio.src = url;
+      live = true;
+      const done = () => { live = false; audio.onended = audio.onerror = null; if (!item.keep) URL.revokeObjectURL(url); if (g !== generation) return; lastEnd = Date.now(); said.push({ text: item.text, at: lastEnd }); said = said.slice(-2); playing = null; next(); };
+      audio.onended = audio.onerror = done;
+      audio.play().then(() => item.marks?.playing?.(), done);
+    }
     async function next() {
       if (playing || !queue.length) { fetchAhead(); changed(); return; }
       const item = (playing = queue.shift());
@@ -88,20 +102,39 @@ const Voice = (() => {
       const url = await item.url;
       if (g !== generation) return;
       if (!url) { playing = null; next(); return; }
-      audio.src = url;
-      const done = () => { audio.onended = audio.onerror = null; if (!item.keep) URL.revokeObjectURL(url); if (g !== generation) return; lastEnd = Date.now(); said.push({ text: item.text, at: lastEnd }); said = said.slice(-2); playing = null; next(); };
-      audio.onended = audio.onerror = done;
-      audio.play().then(() => item.marks?.playing?.(), done);
+      start(item, url, g);
     }
     return {
       // Played in order; the next piece is fetched while one plays (and no further ahead).
       say(text, marks) { queue.push({ text, controller: new AbortController(), url: null, marks }); next(); },
       // A filler: its audio was made before and is kept, so it plays at once. It goes through the same queue, so stop()
       // and saying() cover it as they cover the reply, and what the reply says next follows it straight after.
-      filler(text, url) { queue.push({ text, controller: new AbortController(), url: Promise.resolve(url), keep: true }); next(); },
+      filler(text, url) { queue.push({ text, controller: new AbortController(), url: Promise.resolve(url), keep: true, filler: true }); next(); },
       // The owner spoke over it (or hung up): what is playing stops, what waits is dropped, and what is being fetched is aborted.
+      // A partial transcript that looks like the owner: the audio is paused, and the queue, what is being fetched and what the
+      // reply still writes are kept. resume() carries on from where it paused; stop() is the end of what waited.
+      pause() {
+        if (paused) return;
+        paused = true;
+        if (live) audio.pause();
+        changed();
+      },
+      resume() {
+        if (!paused) return;
+        paused = false;
+        const go = held;
+        held = null;
+        if (go) go();
+        else if (live) audio.play().catch(() => audio.onerror?.());
+        else next();
+        changed();
+      },
+      paused: () => paused,
       stop() {
         generation++;
+        paused = false;
+        held = null;
+        live = false;
         audio.onended = audio.onerror = null;
         audio.pause();
         lastEnd = Date.now();
@@ -111,6 +144,8 @@ const Voice = (() => {
         changed();
       },
       busy: () => !!playing || queue.length > 0,
+      // The words of the reply the voice has not said (what plays, what waits); a filler is no part of it.
+      unsaid: () => [playing, ...queue].filter((item) => item && !item.filler).map((item) => item.text),
       // How long the voice has been silent (0 while it speaks).
       silentFor: () => (playing || queue.length ? 0 : Date.now() - lastEnd),
       // What is being said, with the piece before it and (for a moment after it ended) the last: the words the microphone may hear again.
@@ -265,32 +300,58 @@ const Voice = (() => {
     const type = ev.message_type;
     if (type === 'partial_transcript') {
       const text = String(ev.text || '').trim();
-      // Over the voice: the owner's words are at least 3 letters that the voice is not saying.
-      if (text && player.busy() && SpeechText.isInterruption(text, player.saying())) interrupt();
+      // Over the voice: the owner's words are at least 3 letters that the voice is not saying. That only pauses it: a cough,
+      // a "mhm" or a voice in the room is no reason to lose the rest of the reply. It is stopped when the committed words are
+      // the owner's, and carries on when they are not or none come (pausedFor).
+      if (text && player.busy() && SpeechText.isInterruption(text, player.saying())) pauseFor(c);
       c.caption = text;
       draw(c);
     } else if (type === 'committed_transcript') {
       const text = String(ev.text || '').trim();
       c.caption = '';
       draw(c);
-      if (!text || c.muted) return;
+      if (!text || c.muted) { carryOn(c); return; }
       // The voice heard again, not the owner (and nothing the voice is saying is theirs to answer).
-      if (SpeechText.isInterruption(text, player.saying()) === false && (player.busy() || player.saying())) return;
-      if (player.busy()) interrupt();
-      sendHeard(c, text);
+      if (SpeechText.isInterruption(text, player.saying()) === false && (player.busy() || player.saying())) { carryOn(c); return; }
+      if (!player.busy()) carryOn(c); // nothing is left to say (a pause is over with it)
+      sendHeard(c, text, player.busy() ? interrupt() : '');
     } else if (['auth_error', 'quota_exceeded', 'invalid_request', 'transcriber_error', 'input_error', 'error'].includes(type)) {
       console.error(`[voice] ${type}: ${ev.error || ev.message || ''}`);
       if (type === 'auth_error' || type === 'quota_exceeded') { toast(tr('ElevenLabs refused the voice conversation. Check the key and the plan in ElevenLabs.'), true); hangUp(); }
     }
   }
 
-  // The reply being said is dropped: what waits stops, and what the runs still write of it is not said (the runs go on).
-  function interrupt() {
-    player.stop();
-    for (const p of call?.planners.values() || []) p.drop();
+  // The voice pauses for words that look like the owner's, and carries on where it paused when no more come for PAUSE_MS
+  // (each partial transcript that still looks like them starts the wait again: someone speaking a while is not talked over).
+  function pauseFor(c) {
+    player.pause();
+    clearTimeout(c.pauseTimer);
+    c.pauseTimer = setTimeout(() => carryOn(c), PAUSE_MS);
+  }
+  // What was heard was not the owner's words (nothing, the voice heard again, or the microphone is muted), or none came: the voice carries on.
+  function carryOn(c) {
+    clearTimeout(c.pauseTimer);
+    c.pauseTimer = null;
+    if (call === c) player.resume();
   }
 
-  async function sendHeard(c, text) {
+  // The owner's words cut the voice off: what waits stops, and what the runs still write of the reply is not said (the runs go
+  // on). Returns the words of the reply that were not said, for the bot: what was playing (the owner heard part of it) and what
+  // waited, and what the planners held back; the words the runs write after it are not known yet.
+  function interrupt() {
+    const c = call;
+    if (!c) return '';
+    clearTimeout(c.pauseTimer);
+    c.pauseTimer = null;
+    const planners = [...c.planners.values()];
+    const unsaid = [...player.unsaid(), ...planners.map((p) => p.held())].filter(Boolean).join(' ').slice(0, UNSAID_MAX);
+    player.stop();
+    for (const p of planners) p.drop();
+    return unsaid;
+  }
+
+  // `unsaid`: the words of the reply the owner's words cut off, which botdot tells the bot (docs/api.md, `unsaid`).
+  async function sendHeard(c, text, unsaid = '') {
     report(c.turn);
     clearTimeout(c.turn?.timer);
     const turn = (c.turn = { at: Date.now(), marks: {}, runId: null, before: new Set(replyIds(c)) });
@@ -298,7 +359,7 @@ const Voice = (() => {
     turn.timer = setTimeout(() => acknowledge(c, turn), FILLER_AFTER_MS);
     c.sending = true; // a Chief chat that is new has no id until the message is sent
     try {
-      await (isChief(c) ? globalThis.sendVoiceMessageToChief(text) : globalThis.sendVoiceMessage(c.target.id, text));
+      await (isChief(c) ? globalThis.sendVoiceMessageToChief(text, unsaid) : globalThis.sendVoiceMessage(c.target.id, text, unsaid));
       mark(turn, 'sent');
     } catch (e) { clearTimeout(turn.timer); if (c.turn === turn) c.turn = null; toast(e.message, true); }
     c.sending = false;
@@ -469,6 +530,7 @@ const Voice = (() => {
     if (!c) return;
     call = null;
     clearInterval(c.tick);
+    clearTimeout(c.pauseTimer);
     clearTimeout(c.turn?.timer);
     report(c.turn);
     c.fillerAbort?.abort();

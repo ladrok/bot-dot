@@ -7,7 +7,8 @@
 //   SpeechText.pieces(text, opts)        the pieces of a speakable text that are complete: { pieces, rest } (below)
 //   SpeechText.planner()                 what to say as a reply's draft grows (draft(text)) and ends (end(reply)): the pieces
 //                                        that are new, each once, in order, never again when the draft shrinks or is cleared;
-//                                        drop() leaves out the rest of the message being written (it was spoken over)
+//                                        drop() leaves out the rest of the message being written (it was spoken over);
+//                                        held() is what of it was not given as a piece yet (a sentence still growing)
 //   SpeechText.isInterruption(heard, saying)  whether a partial transcript is the owner speaking over the voice: at least
 //                                        3 letters of words that are not words of what is being said
 //
@@ -144,15 +145,19 @@ function planner() {
   let said = 0; // pieces of the text being written that were given
   let lead = true; // the next first piece is the reply's first
   let dropping = false; // the owner spoke over it: the rest of the message being written is not said
+  let last = null; // the text taken last, to say what of it has not been given
   const take = (text, final) => {
     const clean = speakable(text);
+    last = clean ? { clean, lead, final } : null;
     if (!clean) { if (!final && (said || dropping)) { lead = false; said = 0; dropping = false; } return []; } // cleared: what follows is a new message
     const all = pieces(clean, { lead, final }).pieces;
     const fresh = all.slice(said);
     said = Math.max(said, all.length);
     return dropping ? [] : fresh;
   };
-  return { draft: (text) => take(text, false), end: (reply) => take(reply, true), drop() { dropping = true; } };
+  // The words of the message being written that were not given as pieces yet (a sentence that may still grow, held back).
+  const held = () => { if (!last) return ''; const got = pieces(last.clean, last); return [...got.pieces.slice(said), got.rest].filter(Boolean).join(' '); };
+  return { draft: (text) => take(text, false), end: (reply) => take(reply, true), drop() { dropping = true; }, held };
 }
 
 // ---------- speaking over the voice ----------

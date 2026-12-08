@@ -947,9 +947,9 @@ async function stopChief(id = state.chatId) {
 async function sendToChief(text, attachments = [], key = messageKey()) { return sendToChiefAbout(text, attachments, key, null); }
 // What the owner said in a voice conversation with the Chief (voice.js), sent as their message and marked as spoken
 // (docs/api.md, `voice`): to the chat that is open, a new one when none is.
-globalThis.sendVoiceMessageToChief = (text) => sendToChiefAbout(text, [], messageKey(), null, true);
+globalThis.sendVoiceMessageToChief = (text, unsaid = '') => sendToChiefAbout(text, [], messageKey(), null, true, unsaid);
 // The message box's send: the same, with the board tile the owner pointed at (board-edit.js), if any.
-async function sendToChiefAbout(text, attachments, key, card, voice = false) {
+async function sendToChiefAbout(text, attachments, key, card, voice = false, unsaid = '') {
   let id = state.chatId;
   const fresh = !id;
   let at = `chief:${id || ''}`; // the chat the bubble stands in: the new one has no id until it is made
@@ -965,7 +965,7 @@ async function sendToChiefAbout(text, attachments, key, card, voice = false) {
       state.chatNew = false;
       sentMoved(at, at = `chief:${id}`);
     }
-    took = await api(`/chief/chats/${id}/messages`, { method: 'POST', body: { text, attachments, key, ...(card ? { card: card.card, project: card.project } : {}), ...(voice ? { voice: true } : {}) } });
+    took = await api(`/chief/chats/${id}/messages`, { method: 'POST', body: { text, attachments, key, ...(card ? { card: card.card, project: card.project } : {}), ...(voice ? { voice: true, ...(unsaid ? { unsaid } : {}) } : {}) } });
   } catch (e) {
     sentOver(at, key, false); // it did not go: nothing of it stays in the chat
     placeStatusLines();

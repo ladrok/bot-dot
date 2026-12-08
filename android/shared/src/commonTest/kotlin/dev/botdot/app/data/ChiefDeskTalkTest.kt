@@ -381,6 +381,26 @@ class ChiefDeskTalkTest {
         assertNull(desk.state.value.sent, "nothing is left on its way")
     }
 
+    @Test fun aSpokenTurnThatCutTheVoiceOffSendsWhatWasLeftUnsaid() = runTest {
+        val fake = FakeBotdot { method, path ->
+            when {
+                path == "/chief" -> 200 to """{"chats":[]}"""
+                method == "POST" && path == "/chief/chats" -> 200 to """{"id":"c9","messages":[],"total":0}"""
+                method == "POST" && path == "/chief/chats/c9/messages" -> 200 to """{"id":"c9","messages":[],"total":0}"""
+                path == "/chief/chats/c9" -> 200 to """{"id":"c9","messages":[],"total":0}"""
+                else -> 404 to "{}"
+            }
+        }
+        val desk = desk(fake)
+        desk.start()
+        until("the empty list is read") { desk.state.value.loaded }
+        assertNull(desk.sendSpoken("go on", unsaid = "Your meeting with Anna is at three."))
+        assertNull(desk.sendSpoken("and then"))
+        val bodies = fake.bodiesOf("/chief/chats/c9/messages").map { Api.JSON.parseToJsonElement(it).jsonObject }
+        assertEquals("Your meeting with Anna is at three.", bodies[0]["unsaid"]?.jsonPrimitive?.content)
+        assertNull(bodies[1]["unsaid"], "nothing was cut off: nothing is sent")
+    }
+
     @Test fun aSpokenTurnWithNoChatOpenMakesOneAndIsSentToIt() = runTest {
         val fake = FakeBotdot { method, path ->
             when {

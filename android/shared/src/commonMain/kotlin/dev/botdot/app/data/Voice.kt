@@ -144,6 +144,9 @@ interface VoiceSockets {
 interface VoiceOut {
     /** Plays [audio]; [started] once it plays, [done] once when it has ended or failed. After [stop] neither is called. */
     fun play(audio: ByteArray, started: () -> Unit, done: () -> Unit)
+    /** Pauses what plays, to carry on from where it paused with [resume] (a partial transcript that looks like the owner, #2116). */
+    fun pause()
+    fun resume()
     fun stop()
 }
 

@@ -24,7 +24,7 @@ const el = (parts = {}) => ({ parts, dataset: {}, classList: { add() {}, remove(
 // The fillers are asked of the same route but never counted as the reply's pieces: log.fillerFetches has them, answered at once,
 // and their audio is 'blob:filler:<text>'.
 function page({ features = ['voice-conversation'], key = '…wxyz', language = 'pl', slow = false, voice = null, microphone = true } = {}) {
-  const log = { sockets: [], sent: [], spoken: [], fetches: [], fillerFetches: [], toasts: [], stopped: 0, plays: [], playAt: [], paused: 0, revoked: [], console: [] };
+  const log = { sockets: [], sent: [], unsaid: [], spoken: [], fetches: [], fillerFetches: [], toasts: [], stopped: 0, plays: [], playAt: [], paused: 0, revoked: [], console: [] };
   const own = { voice };
   const FILLERS = new Set();
   class WebSocket {
@@ -62,9 +62,9 @@ function page({ features = ['voice-conversation'], key = '…wxyz', language = '
         opts.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
       });
     },
-    sendVoiceMessage: async (botId, text) => { log.sent.push([botId, text]); return { id: 'r1' }; },
+    sendVoiceMessage: async (botId, text, unsaid) => { log.sent.push([botId, text]); log.unsaid.push(unsaid); return { id: 'r1' }; },
     // The Chief's: to the chat that is open; a new chat is made first when none is (chief.js sendToChiefAbout).
-    sendVoiceMessageToChief: async (text) => { if (!ctx.state.chatId) ctx.state.chatId = 'c9'; log.sent.push(['chief', text]); return {}; },
+    sendVoiceMessageToChief: async (text, unsaid) => { if (!ctx.state.chatId) ctx.state.chatId = 'c9'; log.sent.push(['chief', text]); log.unsaid.push(unsaid); return {}; },
   });
   vm.runInContext(`${read('speech-text.js')}\n${read('voice.js')}\nthis.Voice = Voice;`, ctx);
   const texts = ctx.Voice.fillerTexts();
@@ -216,6 +216,8 @@ test('web: speaking over the voice aborts what is being fetched, and what waits 
   assert.equal(p.log.fetches.length, 2);
   assert.deepEqual(p.log.fetches.map((f) => f.signal.aborted), [false, false]);
   p.say({ message_type: 'partial_transcript', text: 'stop talking' });
+  assert.deepEqual(p.log.fetches.map((f) => f.signal.aborted), [false, false], 'a partial transcript only pauses: nothing is cancelled yet');
+  p.say({ message_type: 'committed_transcript', text: 'stop talking' });
   assert.deepEqual(p.log.fetches.map((f) => f.signal.aborted), [true, true], 'both requests are cancelled, not read to their end');
   await tick();
   assert.equal(p.log.fetches.length, 2, 'and the rest of the reply is not fetched');
@@ -908,4 +910,180 @@ test('web: a voice conversation with a bot and one with the Chief are never both
   p.Voice.attachChief(p.form); // the Chief's chat is shown now
   assert.equal(p.ws().closed, true, 'the bot\'s is hung up');
   p.Voice.hangUp();
+});
+
+// ---------- a partial transcript pauses; the committed words stop (#2116) ----------
+
+// A reply of three sentences, the first playing, the second fetched ahead, and a fourth that is still growing (held back).
+const REPLY = 'Your next meeting is at nine with Anna. Then lunch with Bob at noon. After that you are free until four. And the last thing';
+const speakingReply = async (p, text = REPLY) => {
+  await openFake(p);
+  p.ctx.state.runs = [run];
+  p.Voice.draft(run, text);
+  await flush();
+};
+const blobPlays = (p) => p.log.plays.filter((src) => src === 'blob:x').length;
+
+test('web: a partial transcript that looks like the owner only pauses the voice: nothing is aborted, dropped or lost, and what the reply goes on writing is kept', async (t) => {
+  fake(t);
+  const p = page({ slow: true });
+  await speakingReply(p);
+  p.log.fetches[0].resolve();
+  await flush();
+  assert.equal(blobPlays(p), 1, 'the first sentence plays');
+  assert.deepEqual(p.log.fetches.map((f) => f.text), ['Your next meeting is at nine with Anna.', 'Then lunch with Bob at noon.'], 'and the one after it is fetched');
+  p.say({ message_type: 'partial_transcript', text: 'hang on a second' });
+  assert.equal(p.log.paused, 1, 'the audio is paused');
+  assert.deepEqual(p.log.fetches.map((f) => f.signal.aborted), [false, false], 'nothing is cancelled');
+  p.log.fetches[1].resolve();
+  p.Voice.draft(run, `${REPLY}, is at five. Then we are done`);
+  await flush();
+  assert.equal(blobPlays(p), 1, 'what is ready does not start while the voice is paused');
+  assert.equal(p.log.sent.length, 0, 'and a partial is no message');
+  p.Voice.hangUp();
+});
+
+test('web: the voice carries on from where it paused when the committed transcript is empty, and what was written meanwhile follows', async (t) => {
+  fake(t);
+  const p = page();
+  await speakingReply(p);
+  assert.equal(blobPlays(p), 1);
+  p.say({ message_type: 'partial_transcript', text: 'mhm okay' });
+  assert.equal(p.log.paused, 1);
+  p.Voice.draft(run, `${REPLY}, is at five. Then we are done.`);
+  await flush();
+  p.say({ message_type: 'committed_transcript', text: '' });
+  await flush();
+  assert.equal(p.log.plays.at(-1), 'blob:x');
+  assert.equal(blobPlays(p), 2, 'the audio plays on (resumed, not started again from nothing: the same piece)');
+  assert.equal(p.log.sent.length, 0, 'and nothing was sent');
+  p.log.audio.onended();
+  await flush();
+  assert.equal(blobPlays(p), 3, 'the next sentence follows');
+  p.Voice.hangUp();
+});
+
+test('web: the voice heard again is no interruption, and a pause it caused ends with it: the voice carries on', async (t) => {
+  fake(t);
+  const p = page();
+  await speakingReply(p);
+  p.say({ message_type: 'partial_transcript', text: 'Anna lunch noon' }); // not quite its words: a pause
+  p.say({ message_type: 'partial_transcript', text: 'Anna' });
+  assert.equal(p.log.paused, 1);
+  p.say({ message_type: 'committed_transcript', text: 'your next meeting is at nine with Anna' }); // what it said
+  await flush();
+  assert.equal(p.log.sent.length, 0, 'the voice heard again is no message');
+  assert.equal(blobPlays(p), 2, 'it carries on');
+  p.Voice.hangUp();
+});
+
+test('web: when no committed transcript comes within 2 s of the last partial one, the voice carries on; more words start the wait again', async (t) => {
+  fake(t);
+  const p = page();
+  await speakingReply(p);
+  p.say({ message_type: 'partial_transcript', text: 'ahem' });
+  assert.equal(p.log.paused, 1);
+  await advance(1500);
+  assert.equal(blobPlays(p), 1, 'still paused');
+  p.say({ message_type: 'partial_transcript', text: 'ahem what about' }); // the owner goes on speaking
+  await advance(1500);
+  assert.equal(blobPlays(p), 1, 'the wait began again: still paused 3 s after the first partial');
+  await advance(600);
+  assert.equal(blobPlays(p), 2, '2 s after the last words it carries on');
+  assert.equal(p.log.sent.length, 0);
+  p.Voice.hangUp();
+});
+
+test('web: a committed transcript of the owner stops the voice for good, drops the rest, and sends what was left unsaid', async (t) => {
+  fake(t);
+  const p = page({ slow: true });
+  await speakingReply(p);
+  p.log.fetches[0].resolve();
+  await flush();
+  p.say({ message_type: 'partial_transcript', text: 'wait wait' });
+  assert.equal(p.log.paused, 1);
+  p.say({ message_type: 'committed_transcript', text: 'wait, repeat that' });
+  await flush();
+  assert.deepEqual(p.log.fetches.map((f) => f.signal.aborted), [true, true], 'what was being fetched is cancelled');
+  assert.deepEqual(p.log.sent, [['b1', 'wait, repeat that']]);
+  // What was playing (heard in part), what waited, and the sentence still growing; not what was said already.
+  assert.equal(p.log.unsaid[0], 'Your next meeting is at nine with Anna. Then lunch with Bob at noon. After that you are free until four. And the last thing');
+  const before = p.log.spoken.length;
+  p.Voice.draft(run, `${REPLY} goes on. And on`);
+  await flush();
+  assert.equal(p.log.spoken.length, before, 'the rest of the reply is not said');
+  await advance(2500);
+  assert.equal(blobPlays(p), 1, 'and the voice does not carry on later');
+  p.Voice.hangUp();
+});
+
+test('web: a sentence already said is not in what was left unsaid', async (t) => {
+  fake(t);
+  const p = page();
+  await speakingReply(p);
+  p.log.audio.onended(); // the first sentence is said
+  await flush();
+  p.say({ message_type: 'partial_transcript', text: 'wait wait' });
+  p.say({ message_type: 'committed_transcript', text: 'no, stop' });
+  await flush();
+  assert.equal(p.log.unsaid[0], 'Then lunch with Bob at noon. After that you are free until four. And the last thing');
+  p.Voice.hangUp();
+});
+
+test('web: the owner speaking with no partial before it still cuts the voice off and says what was left; with nothing said, nothing is sent', async (t) => {
+  fake(t);
+  const p = page();
+  await speakingReply(p);
+  p.say({ message_type: 'committed_transcript', text: 'go ahead and stop please' });
+  await flush();
+  assert.match(p.log.unsaid[0], /^Your next meeting is at nine with Anna\./);
+  p.Voice.hangUp();
+  const q = page();
+  await openFake(q);
+  await commit(q, 'what is on today');
+  assert.equal(q.log.unsaid[0], '', 'nothing was being said: nothing was cut off');
+  q.Voice.hangUp();
+});
+
+test("web: a filler is no part of what was left unsaid", async (t) => {
+  fake(t);
+  const p = page();
+  await openFake(p);
+  await commit(p, 'what is on today');
+  await advance(600);
+  assert.equal(fillerPlays(p).length, 1);
+  p.say({ message_type: 'committed_transcript', text: 'never mind that please' });
+  await flush();
+  assert.equal(p.log.unsaid[1], '');
+  p.Voice.hangUp();
+});
+
+test("web: hanging up while paused stops everything, and the pause's timer does not outlive the conversation", async (t) => {
+  fake(t);
+  const p = page();
+  await speakingReply(p);
+  p.say({ message_type: 'partial_transcript', text: 'wait wait' });
+  p.Voice.hangUp();
+  await advance(3000);
+  assert.equal(blobPlays(p), 1, 'nothing carried on');
+});
+
+test("web: speaking to the Chief over its voice sends what was left unsaid with the words", async (t) => {
+  fake(t);
+  const c = page();
+  c.Voice.attachChief(c.form);
+  await flush();
+  c.form.parts['.voice-btn'].onclick();
+  await flush();
+  c.say({ message_type: 'committed_transcript', text: 'tell me about my week' });
+  await flush();
+  c.ctx.chiefTurns.set('c1', '');
+  c.Voice.chiefDraft('c1', 'Your next meeting is at nine with Anna. Then lunch. And more');
+  await flush();
+  c.say({ message_type: 'partial_transcript', text: 'stop talking' });
+  c.say({ message_type: 'committed_transcript', text: 'stop talking' });
+  await flush();
+  assert.deepEqual(c.log.sent.map((x) => x[1]), ['tell me about my week', 'stop talking']);
+  assert.equal(c.log.unsaid[1], 'Your next meeting is at nine with Anna. Then lunch. And more');
+  c.Voice.hangUp();
 });

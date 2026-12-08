@@ -444,9 +444,10 @@ class ChiefDesk(
 
     /**
      * What the owner said in a voice conversation (ADR 328), sent as their message and marked as spoken (`voice: true`) to
-     * the chat that is open, a new one when none is: null once it went, else the line that says why it did not.
+     * the chat that is open, a new one when none is: null once it went, else the line that says why it did not. [unsaid]: what the
+     * voice had not said when the owner's words cut it off, which botdot tells the Chief (docs/api.md, `unsaid`).
      */
-    suspend fun sendSpoken(text: String): String? {
+    suspend fun sendSpoken(text: String, unsaid: String = ""): String? {
         outbox.untilFree() // a message still on its way (typed or spoken) is not refused for this one
         val known = ownWords(chat).mapTo(HashSet()) { it.id }
         val went = outbox.send(text, emptyList(), box = false, key = newMessageKey(), once = takesOnce(store.version.value.value?.features), chat = chatId, known = known) { k ->
@@ -454,7 +455,7 @@ class ChiefDesk(
             val id = chatId ?: try {
                 api.newChiefChat().id.also { chatId = it; outbox.sentIn(it) }
             } catch (e: CancellationException) { throw e } catch (e: Exception) { throw notSent(e) }
-            api.sendToChief(id, text, emptyList(), k, voice = true)?.takeIf { it.id == chatId }?.let { now ->
+            api.sendToChief(id, text, emptyList(), k, voice = true, unsaid = unsaid)?.takeIf { it.id == chatId }?.let { now ->
                 withAnswer(chat?.takeIf { it.id == now.id }, now)?.let { chat = it; follow() }
             }
         }

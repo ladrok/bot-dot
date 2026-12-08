@@ -60,7 +60,7 @@ class VoiceHost(private val app: BotDotApp) {
     fun changed(now: VoiceInfo) { info = now }
 
     /** What the owner's conversation is made of on this phone. */
-    fun ports(send: suspend (String) -> String?): VoiceConversation.Ports {
+    fun ports(send: suspend (String, String) -> String?): VoiceConversation.Ports {
         val api = app.api.value ?: error("not connected")
         return VoiceConversation.Ports(
             speech = { text -> api.speak(text) },
@@ -86,7 +86,7 @@ class VoiceCall(
     private val chat: Flow<VoiceChat>,
     private val drafts: Flow<VoiceDraft>,
     private val lines: Flow<VoiceLine>,
-    private val send: suspend (String) -> String?,
+    private val send: suspend (String, String) -> String?,
     private val say: (String) -> Unit,
 ) {
     /** The bar of the conversation that is going; null when there is none. */

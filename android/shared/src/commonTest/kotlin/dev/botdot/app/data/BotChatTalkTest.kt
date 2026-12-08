@@ -508,6 +508,18 @@ class BotChatTalkTest {
         assertTrue(keys[0].isNotEmpty() && keys[1].isNotEmpty() && keys[0] != keys[1], "the spoken turn has a key of its own: $keys")
     }
 
+    @Test fun aSpokenTurnThatCutTheVoiceOffSendsWhatWasLeftUnsaidAndOneThatDidNotSendsNothingOfIt() = runTest {
+        var posts = 0
+        val fake = FakeBotdot { a -> if (a.method == "POST" && a.path == "/bots/b1/run") 200 to run("r${++posts}") else 200 to "[]" }
+        val (_, chat) = chat(fake)
+        assertNull(chat.sendSpoken("no, go on", unsaid = "The second step is to open the settings."))
+        assertNull(chat.sendSpoken("and then"))
+        val bodies = fake.asked().filter { it.path == "/bots/b1/run" }.map { Api.JSON.parseToJsonElement(it.body).jsonObject }
+        assertEquals("The second step is to open the settings.", bodies[0]["unsaid"]?.jsonPrimitive?.content)
+        assertEquals(true, bodies[0]["voice"]?.jsonPrimitive?.boolean)
+        assertNull(bodies[1]["unsaid"], "nothing was cut off: nothing is sent")
+    }
+
     @Test fun aSpokenTurnThatFailedSaysWhyAndLeavesTheMessageBoxAlone() = runTest {
         val fake = FakeBotdot { a ->
             if (a.method == "POST" && a.path == "/bots/b1/run") 422 to """{"error":"That is too long"}""" else 200 to "[]"

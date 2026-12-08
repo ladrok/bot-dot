@@ -232,7 +232,48 @@ function teamKeysWaiting(projects, items, groups, asking = []) {
   return out;
 }
 
-const api = { byPlace, byPin, categoryNames, pages, waits, only, digits, digitOf, press, move, pin, status, seen, projectOf, asksOf, blockersFirst, leadOf, homeTeam, teamWaits, projectWaits, teamKeysWaiting };
+// Where a key that says "Needs you" leads: the thing that waits, not only the chat the key stands for. One of
+//   { view: 'bot', id, runId }    a bot's own question: its chat, at the reply that asks (state.jump)
+//   { view: 'group', id, runId }  a member's question put in a group: the group's chat, at its reply
+//   { view: 'bot' | 'group' | 'chief' | 'needs', id?, need }  a card of Needs you (`need`, one of `items`): the chat it stands
+//                                 at the end of (`scope`, c.scopeOf), else the Needs you page, at the card
+// null: nothing is found that waits (the key then opens its own chat). `key`: a bot or a group of the list. c:
+//   items    the Needs you entries (a batch counts each of its asks), in the order the page lists them
+//   asking   Map(bot id → the run whose reply asks) of the bots with a question in their own chat
+//   groups, projects   the account's, as teamWaits and teamKeysWaiting take them
+//   scopeOf  (card) → the chat the card stands in: "group:<id>", a bot's id, "chief", or null for none
+// A bot: its own question first, then a card that waits for it. A group: a question a member put in it, then a card asked in
+// it, and for a team's chat what its team waits on (the same rule as teamKeysWaiting, so the key and where it leads never
+// differ): the first of its members that waits, led to as a bot is. Several waiting: the first one.
+function waitTarget(key, c = {}) {
+  const cards = (c.items || []).flatMap((y) => (y?.kind === 'batch' ? y.items || [] : [y])).filter(Boolean);
+  const asking = c.asking instanceof Map ? c.asking : new Map();
+  const scoped = (x) => {
+    const scope = c.scopeOf ? c.scopeOf(x) : null;
+    if (typeof scope === 'string' && scope.startsWith('group:')) return { view: 'group', id: scope.slice(6), need: x };
+    if (scope === 'chief') return { view: 'chief', need: x };
+    if (scope) return { view: 'bot', id: scope, need: x };
+    return { view: 'needs', need: x };
+  };
+  const ofBot = (id) => {
+    if (asking.has(id)) return { view: 'bot', id, runId: asking.get(id) || null };
+    const x = cards.find((y) => y.bot?.id === id);
+    return x ? scoped(x) : null;
+  };
+  if (!key) return null;
+  if (!key.members) return ofBot(key.id);
+  if (key.asks && typeof key.asks === 'object') return { view: 'group', id: key.id, runId: key.asks.runId || null };
+  const here = cards.find((y) => y.group?.id === key.id);
+  if (here) return scoped(here);
+  if (!key.team) return null;
+  for (const p of c.projects || []) {
+    const w = teamWaits(p, c.items, c.groups, [...asking.keys()])[key.team];
+    for (const id of w?.bots || []) { const t = ofBot(id); if (t) return t; }
+  }
+  return null;
+}
+
+const api = { byPlace, byPin, categoryNames, pages, waits, only, digits, digitOf, press, move, pin, status, seen, projectOf, asksOf, blockersFirst, leadOf, homeTeam, teamWaits, projectWaits, teamKeysWaiting, waitTarget };
 if (typeof module === 'object' && module.exports) module.exports = api;
 else root.Keypad = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

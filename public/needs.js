@@ -65,7 +65,7 @@ function wireAsking(root, asking) {
   $$('.need-asking[data-asking]', root).forEach((el) => {
     const x = byKey.get(el.dataset.asking);
     const open = $('[data-asking-open]', el);
-    if (x && open) open.onclick = () => (x.bot ? setView('bot', x.bot.id) : setView('group', x.group.id));
+    if (x && open) open.onclick = () => showWait(x.bot ? { view: 'bot', id: x.bot.id, runId: x.bot.asks?.runId || null } : { view: 'group', id: x.group.id, runId: x.group.asks?.runId || null }); // at the message that asks
   });
 }
 
@@ -186,10 +186,37 @@ function toSeenNeed(thread) {
   if (!card) return;
   seenNeed = null;
   card.classList.add('open');
+  card.classList.add('found'); // marked for a moment, as a search match is
+  setTimeout(() => card.classList.remove('found'), 2000);
   const form = formNeed === card.dataset.need && needsItems().find((x) => x.key === formNeed);
   formNeed = null;
   if (form) openNeed(form, card);
   card.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+
+// The chat a card of Needs you stands at the end of (chatNeeds): the group it was asked in, its bot's, or the Chief's, as
+// "group:<id>", a bot's id or 'chief'. null: in none, so it is on the Needs you page only.
+const needScope = (x) => [x.group && `group:${x.group.id}`, x.bot?.id, 'chief'].find((s) => s && chatNeeds(s).some((c) => c.key === x.key)) || null;
+// Goes to what waits (Keypad.waitTarget, list.js): a question's reply in its chat, marked for a moment (state.jump, as a
+// search match is), or a card where it stands.
+function showWait(t) {
+  if (t.need) return showNeed(t);
+  state.jump = t.runId ? { runId: t.runId, [t.view]: { id: t.id } } : null;
+  setView(t.view, t.id);
+}
+// A key that says "Needs you" leads to its card (Keypad.waitTarget, list.js): the chat it stands in, or the Needs you page,
+// scrolled to it, unfolded and marked for a moment. A plan has its buttons in its chat, which that opens.
+function showNeed({ view, id, need: x }) {
+  if (x.kind === 'suggestion') return openNeed(x);
+  seenNeed = x.key;
+  formNeed = null;
+  needsOpen.add(x.key);
+  setTimeout(() => { if (seenNeed === x.key) seenNeed = null; }, 4000); // a card that never comes does not pull a later page to it
+  if (view === 'chief') openChief();
+  else if (view === 'needs') { if (isWide()) { state.homeTab = 'needs'; openHome(true); } else setView('needs'); } // on Home it is the tab of Needs you
+  else setView(view, id);
+  // A chat or page that was open already is not drawn again: its cards are.
+  requestAnimationFrame(() => (state.view === 'needs' ? renderNeeds() : state.view === 'home' ? renderHome() : state.view === 'group' ? drawGroupCards() : drawChatCards()));
 }
 
 // card: the card it was opened from, where a login's, a payment's and Bitwarden's form opens in place of a dialog.
@@ -645,7 +672,7 @@ function drawNeedCards(root, items, head = () => '', asking = []) {
   const open = items.filter((x) => !needsDone.has(x.key));
   const all = approveAll(open);
   const sig = JSON.stringify([open.map((x) => [x.key, x.job?.cron, x.job?.prompt, x.job?.script, x.chat?.waiting?.text, needLive(x)]), [...needsDone.keys()], all.label, all.line, asking.map((x) => [x.key, x.text, x.bot?.name || x.group.name])]);
-  if (root.dataset.sig === sig || filling(root, open)) return null;
+  if (root.dataset.sig === sig || filling(root, open)) { toSeenNeed(root); return null; }
   root.dataset.sig = sig;
   const drawn = batched(open);
   // An answered card moves to its place among the answered ones and the rest close up; a new one arrives (motion.js).
@@ -654,6 +681,7 @@ function drawNeedCards(root, items, head = () => '', asking = []) {
   wireAsking(root, asking);
   wireNeedCards(root, items);
   wireBatchCards(root, drawn);
+  toSeenNeed(root); // a key that says "Needs you" led here to a card
   return { all };
 }
 

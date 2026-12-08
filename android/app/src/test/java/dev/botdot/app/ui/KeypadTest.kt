@@ -4,7 +4,10 @@ import dev.botdot.app.data.Keypad
 import dev.botdot.app.data.without
 import dev.botdot.app.data.ListLayout
 import dev.botdot.app.data.Bot
+import dev.botdot.app.data.Company
+import dev.botdot.app.data.CompanyTeam
 import dev.botdot.app.data.Group
+import dev.botdot.app.data.Waiting
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -354,5 +357,65 @@ class KeypadTest {
         assertTrue(Keypad.nothingWaits(emptyList(), waiting = 0))
         assertFalse("a pinned bot that waits", Keypad.nothingWaits(pinnedOnly, waiting = 1))
         assertFalse("the open chat shown in its category", Keypad.nothingWaits(pages, waiting = 0))
+    }
+
+    // Where a key that says Needs you leads, as the web page's keypad.js, waitTarget
+
+    private val project = Company(id = "p1", teams = listOf(CompanyTeam(id = "t1", bots = listOf("infra", "reviewer", "coder"), lead = "infra")))
+    private fun team(asks: String? = null) = Group.list("""[{"id":"g-dev","name":"Qwotz Dev","members":["infra","reviewer","coder"],"team":"t1"${asks?.let { ""","asks":$it""" } ?: ""}}]""").single()
+    private fun lead(k: Keypad.Key, waiting: List<Waiting> = emptyList(), asking: Map<String, String?> = emptyMap(), groups: List<Group> = listOf(team())) =
+        Keypad.waitTarget(k, waiting, asking, groups, listOf(project))
+    private val reviewer = Keypad.Key.OfBot(bot("reviewer"))
+
+    @Test fun aBotThatAsksLeadsToItsQuestionInItsChat() {
+        assertEquals(Keypad.Wait.Question(false, "reviewer", "run-7"), lead(reviewer, asking = mapOf("reviewer" to "run-7")))
+        // A server that sends no run: its chat only.
+        assertEquals(Keypad.Wait.Question(false, "reviewer", null), lead(reviewer, asking = mapOf("reviewer" to null)))
+    }
+
+    @Test fun aBotWithACardLeadsToTheChatTheCardStandsIn() {
+        assertEquals(Keypad.Wait.Card(Keypad.Place.BOT, "reviewer"), lead(reviewer, waiting = listOf(Waiting(null, "", bot = "reviewer"))))
+        assertEquals("a card asked in a group stands in that group only", Keypad.Wait.Card(Keypad.Place.GROUP, "g-dev"), lead(reviewer, waiting = listOf(Waiting(null, "", bot = "reviewer", group = "g-dev"))))
+        assertEquals("one the Chief asked, in the Chief's chat", Keypad.Wait.Card(Keypad.Place.CHIEF), lead(reviewer, waiting = listOf(Waiting(null, "", bot = "reviewer", chief = true))))
+    }
+
+    @Test fun theQuestionComesBeforeACardAndTheFirstCardBeforeTheOthers() {
+        val cards = listOf(Waiting(null, "", bot = "reviewer", group = "g-dev"), Waiting(null, "", bot = "reviewer"))
+        assertEquals(Keypad.Wait.Question(false, "reviewer", "r1"), lead(reviewer, cards, mapOf("reviewer" to "r1")))
+        assertEquals(Keypad.Wait.Card(Keypad.Place.GROUP, "g-dev"), lead(reviewer, cards))
+    }
+
+    @Test fun aBotThatWaitsForNothingLeadsNowhere() {
+        assertNull(lead(Keypad.Key.OfBot(bot("infra")), listOf(Waiting(null, "", bot = "coder")), mapOf("reviewer" to "r1")))
+    }
+
+    @Test fun aGroupLeadsToTheQuestionAMemberPutInItOrACardAskedInIt() {
+        val asked = team("""{"botId":"infra","botName":"Infra Admin","text":"Ship it?","runId":"run-9"}""")
+        assertEquals(Keypad.Wait.Question(true, "g-dev", "run-9"), lead(Keypad.Key.OfGroup(asked), groups = listOf(asked)))
+        assertEquals(Keypad.Wait.Card(Keypad.Place.GROUP, "g-dev"), lead(Keypad.Key.OfGroup(team()), listOf(Waiting(null, "", bot = "coder", group = "g-dev"))))
+    }
+
+    @Test fun aTeamChatThatSaysNeedsYouForAMembersOwnQuestionLeadsToThatQuestionInItsChat() {
+        // The report: Issue Reviewer asks in its own chat; its team's chat says Needs you, and nothing in the chat says why.
+        val asking = mapOf("reviewer" to "run-3")
+        assertEquals(Keypad.Wait.Question(false, "reviewer", "run-3"), lead(Keypad.Key.OfGroup(team()), asking = asking))
+        assertEquals("the same rule says the group waits", setOf("g-dev"), dev.botdot.app.data.Spaces.teamKeysWaiting(listOf(project), emptyList(), listOf(team()), asking.keys.toList()))
+    }
+
+    @Test fun aTeamChatThatSaysNeedsYouForAMembersCardLeadsToTheCardWhereItStands() {
+        assertEquals(Keypad.Wait.Card(Keypad.Place.BOT, "infra"), lead(Keypad.Key.OfGroup(team()), listOf(Waiting(null, "", bot = "infra"))))
+    }
+
+    @Test fun severalMembersWaitingLeadsToTheFirstAsTheTeamCountsThem() {
+        val asking = mapOf("coder" to "r-c", "reviewer" to "r-r")
+        assertEquals(Keypad.Wait.Question(false, "reviewer", "r-r"), lead(Keypad.Key.OfGroup(team()), listOf(Waiting(null, "", bot = "reviewer")), asking))
+        assertEquals(Keypad.Wait.Question(false, "coder", "r-c"), lead(Keypad.Key.OfGroup(team()), asking = asking))
+    }
+
+    @Test fun aGroupThatIsNoTeamsChatOrWhoseTeamWaitsForNothingLeadsNowhere() {
+        val plain = Group.list("""[{"id":"g-x","name":"X","members":["a","b"]}]""").single()
+        assertNull(lead(Keypad.Key.OfGroup(plain), asking = mapOf("a" to "r"), groups = listOf(plain)))
+        assertNull(lead(Keypad.Key.OfGroup(team())))
+        assertNull(lead(Keypad.Key.OfGroup(team()), asking = mapOf("stranger" to "r")))
     }
 }

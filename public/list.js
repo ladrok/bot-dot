@@ -237,8 +237,8 @@ function drawContacts(before = () => {}) {
     if (el.dataset.contact === 'chief') openChief();
     else if (el.dataset.contact === 'dashboard') setView('dashboard');
     else if (el.dataset.contact === 'rooms') setView('rooms');
-    else if (el.dataset.kind === 'group') setView('group', el.dataset.contact.slice(6));
-    else setView('bot', el.dataset.contact);
+    else if (el.dataset.kind === 'group') { const g = (state.groups || []).find((y) => y.id === el.dataset.contact.slice(6)); g ? openKey(g) : setView('group', el.dataset.contact.slice(6)); }
+    else { const b = botById(el.dataset.contact); b ? openKey(b) : setView('bot', el.dataset.contact); }
   }));
   return true;
 }
@@ -278,7 +278,19 @@ const keypadDigits = (pages, all) => Keypad.digits(pages, all.map((k) => k.x));
 const keyAsks = (x) => (x.members ? groupLine(x) : botLine(x)).cls === 'asks';
 // The colour of the dot on a folded page's heading: the first bot on it that asks, or the member that asks in a group.
 const askColor = (x) => (!keyAsks(x) ? '' : x.members ? memberColor(x.asks.botId) : x.color);
-const openKey = (x) => (x.members ? setView('group', x.id) : setView('bot', x.id));
+// Where a key that says "Needs you" leads (Keypad.waitTarget): what waits, not only the chat the key stands for. The question
+// a bot asks in its own chat; the question a member put in a group; a card at the end of the chat it stands in, or on
+// the Needs you page. A member's ask or card that is not the group's own is gone to, as the group's key says it waits.
+function waitOf(x) {
+  const asking = new Map((state.bots || []).filter((b) => Unread.asks(b, !!b.running)).map((b) => [b.id, b.asks.runId || null]));
+  return Keypad.waitTarget(x, { items: needsItems(), asking, groups: state.groups, projects: spaceProjects(), scopeOf: needScope });
+}
+// A key opens its chat; one whose status says "Needs you" opens what waits: never a chat where nothing visible waits.
+function openKey(x) {
+  const t = keyStatus(x).kind === 'needs' ? waitOf(x) : null;
+  if (t) return showWait(t);
+  return x.members ? setView('group', x.id) : setView('bot', x.id);
+}
 // The bots a card in Needs you waits for (needs.js): their rows say Needs you. Kept as drawKeypadNeeds last saw them.
 let keysWaiting = new Set();
 // The team chats whose key says "Needs you" on Home (Keypad.teamKeysWaiting): what its team's chip says in the project,

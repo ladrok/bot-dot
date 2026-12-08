@@ -517,5 +517,6 @@ class BotChatTalkTest {
         assertEquals(true, said?.startsWith("Not sent: That is too long."), "the line that says why: $said")
         assertNull(chat.takeFailed(), "its words are not put back in the message box")
         assertNull(chat.state.value.sent, "nothing is left on its way")
+        chat.outbox.edited() // the outbox of a chat is kept by the app, so by every test: its note must not outlive this one (BotChatTest reads a fresh chat's)
     }
 }

@@ -79,7 +79,9 @@ const FileComments = (() => {
     if (!(state.features || []).includes('file-comments')) return null;
     const m = BOT_PATH.exec(c.src || '');
     if (!m) return null;
-    try { return { botId: decodeURIComponent(m[1]), path: decodeURIComponent(m[2]) }; } catch { return null; }
+    let t;
+    try { t = { botId: decodeURIComponent(m[1]), path: decodeURIComponent(m[2]) }; } catch { return null; }
+    return /^(\/|~\/)/.test(t.path) ? null : t; // a file on the account's computer takes none, only one of the bot's folder
   }
   const apiPath = (t, tail = '') => `/bots/${encodeURIComponent(t.botId)}/file-comments${tail}`;
   const botOf = (t) => (state.bots || []).find((b) => b.id === t.botId) || { name: '', color: '' };

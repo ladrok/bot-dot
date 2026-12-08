@@ -61,6 +61,10 @@ test('a comment is cut and cleaned: a long passage and a long comment are cut, c
   await srv.api(url(bot, `/${r.data.id}`), { method: 'DELETE' });
 });
 
+test("a file on the account's computer takes no comment, only one of the bot's folder", async () => {
+  for (const p of ['/home/box/report.md', '~/report.md', '/workspace/report.md']) assert.equal((await add({ path: p })).status, 400, p);
+});
+
 test('discard deletes the drafts of one file and no others', async () => {
   const a = (await add()).data; await add({ text: 'Second' }); const o = (await add({ path: 'reports/other.md' })).data;
   assert.equal((await srv.api(url(bot, '/discard'), { method: 'POST', body: { path: FILE } })).data.discarded, 2);

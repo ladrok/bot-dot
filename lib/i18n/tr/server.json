@@ -897,6 +897,7 @@
   "There are no comments to send.": "Gönderilecek yorum yok.",
   "Say which file the comment is on.": "Yorumun hangi dosyada olduğunu söyle.",
   "Comments are for a Markdown file (.md).": "Yorumlar Markdown dosyaları (.md) içindir.",
+  "Comments are for a file in the bot's folder, not on the computer.": "Yorumlar bilgisayardaki değil, botun klasöründeki bir dosya içindir.",
   "Select a passage of the file to comment on.": "Yorum yapmak istediğin dosya bölümünü seç.",
   "Write the comment.": "Yorumu yaz.",
   "There are too many comments on this file. Delete some first.": "Bu dosyada çok fazla yorum var. Önce birkaçını sil.",

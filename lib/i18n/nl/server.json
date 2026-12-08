@@ -857,6 +857,7 @@
   "There are no comments to send.": "Er zijn geen reacties om te versturen.",
   "Say which file the comment is on.": "Zeg bij welk bestand de reactie hoort.",
   "Comments are for a Markdown file (.md).": "Reacties zijn voor een Markdown-bestand (.md).",
+  "Comments are for a file in the bot's folder, not on the computer.": "Opmerkingen zijn voor een bestand in de map van de bot, niet op de computer.",
   "Select a passage of the file to comment on.": "Selecteer een passage van het bestand om op te reageren.",
   "Write the comment.": "Schrijf de reactie.",
   "There are too many comments on this file. Delete some first.": "Er zijn te veel reacties op dit bestand. Verwijder er eerst een paar.",

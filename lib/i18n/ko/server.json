@@ -848,6 +848,7 @@
   "There are no comments to send.": "보낼 댓글이 없어요.",
   "Say which file the comment is on.": "댓글을 달 파일을 알려 주세요.",
   "Comments are for a Markdown file (.md).": "댓글은 Markdown 파일(.md)에만 달 수 있어요.",
+  "Comments are for a file in the bot's folder, not on the computer.": "댓글은 컴퓨터가 아닌 봇 폴더에 있는 파일에만 달 수 있습니다.",
   "Select a passage of the file to comment on.": "댓글을 달 파일의 부분을 선택하세요.",
   "Write the comment.": "댓글을 쓰세요.",
   "There are too many comments on this file. Delete some first.": "이 파일에 댓글이 너무 많아요. 먼저 몇 개를 삭제하세요.",

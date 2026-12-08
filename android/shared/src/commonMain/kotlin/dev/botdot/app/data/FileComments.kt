@@ -28,7 +28,10 @@ object FileComments {
 
     fun target(src: String): Target? {
         val m = BOT_PATH.find(src) ?: return null
-        return Target(Api.dec(m.groupValues[1]), Api.dec(m.groupValues[2]))
+        val path = Api.dec(m.groupValues[2])
+        // A file on the account's computer (/home/box/…, ~/…) takes none, only one of the bot's folder.
+        if (path.startsWith("/") || path.startsWith("~/")) return null
+        return Target(Api.dec(m.groupValues[1]), path)
     }
 
     /** A comment may be made on this file: a Markdown file of a bot's folder, shown rendered, from a server that has comments. */

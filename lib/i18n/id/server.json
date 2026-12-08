@@ -848,6 +848,7 @@
   "There are no comments to send.": "Tidak ada komentar untuk dikirim.",
   "Say which file the comment is on.": "Sebutkan file yang dikomentari.",
   "Comments are for a Markdown file (.md).": "Komentar hanya untuk file Markdown (.md).",
+  "Comments are for a file in the bot's folder, not on the computer.": "Komentar untuk file di folder bot, bukan di komputer.",
   "Select a passage of the file to comment on.": "Pilih bagian file yang mau dikomentari.",
   "Write the comment.": "Tulis komentarnya.",
   "There are too many comments on this file. Delete some first.": "Komentar di file ini terlalu banyak. Hapus beberapa dulu.",

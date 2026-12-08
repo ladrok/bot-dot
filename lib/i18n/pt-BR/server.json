@@ -866,6 +866,7 @@
   "There are no comments to send.": "Não há comentários para enviar.",
   "Say which file the comment is on.": "Diga em qual arquivo está o comentário.",
   "Comments are for a Markdown file (.md).": "Os comentários são para um arquivo Markdown (.md).",
+  "Comments are for a file in the bot's folder, not on the computer.": "Os comentários são para um arquivo da pasta do bot, não do computador.",
   "Select a passage of the file to comment on.": "Selecione um trecho do arquivo para comentar.",
   "Write the comment.": "Escreva o comentário.",
   "There are too many comments on this file. Delete some first.": "Há comentários demais neste arquivo. Exclua alguns primeiro.",

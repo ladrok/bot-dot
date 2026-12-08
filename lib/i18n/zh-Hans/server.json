@@ -848,6 +848,7 @@
   "There are no comments to send.": "没有可发送的评论。",
   "Say which file the comment is on.": "请说明评论属于哪个文件。",
   "Comments are for a Markdown file (.md).": "评论只适用于 Markdown 文件（.md）。",
+  "Comments are for a file in the bot's folder, not on the computer.": "评论只能针对机器人文件夹中的文件，不能针对电脑上的文件。",
   "Select a passage of the file to comment on.": "请选择文件中要评论的一段。",
   "Write the comment.": "请写下评论。",
   "There are too many comments on this file. Delete some first.": "这个文件的评论太多了。请先删除一些。",

@@ -42,6 +42,8 @@ class FileCommentsTest {
         assertNull(FileComments.takes(null, src, "markdown", rendered = true, page = false))
         assertNull(FileComments.takes(has, "/bots/ops/pages/hq", "markdown", rendered = true, page = false))
         assertEquals(FileComments.Target("ops", "a.md"), FileComments.target("/bots/ops/path?path=a.md&view=1"))
+        assertNull("a file on the computer takes none", FileComments.target("/bots/ops/path?path=%2Fhome%2Fbox%2Freport.md"))
+        assertNull(FileComments.target("/bots/ops/path?path=~%2Freport.md"))
     }
 
     @Test fun theFileIsCutIntoItsParagraphsAndAPassageIsFoundInTheOneThatShowsIt() {

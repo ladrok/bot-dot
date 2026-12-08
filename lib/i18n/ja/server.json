@@ -848,6 +848,7 @@
   "There are no comments to send.": "送信するコメントがありません。",
   "Say which file the comment is on.": "コメントするファイルを指定してください。",
   "Comments are for a Markdown file (.md).": "コメントできるのはMarkdownファイル（.md）です。",
+  "Comments are for a file in the bot's folder, not on the computer.": "コメントできるのはボットのフォルダーにあるファイルだけで、コンピューター上のファイルにはできません。",
   "Select a passage of the file to comment on.": "コメントするファイルの箇所を選んでください。",
   "Write the comment.": "コメントを書いてください。",
   "There are too many comments on this file. Delete some first.": "このファイルのコメントが多すぎます。先にいくつか削除してください。",

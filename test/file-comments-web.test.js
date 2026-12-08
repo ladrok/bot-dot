@@ -102,6 +102,8 @@ test('web: only a Markdown file of a bot\'s folder, shown rendered, from a serve
   assert.equal(FC.target(file({ view: { kind: 'markdown', parts: [] } })), null, 'not a bot\'s page');
   assert.equal(FC.target(file({ page: { botId: 'qa', slug: 'x' } })), null);
   assert.equal(FC.target(file({ src: '/files/run1/report.md' })), null, 'a copy attached to a reply is not the bot\'s file to edit');
+  assert.equal(FC.target(file({ src: '/bots/qa/path?path=%2Fhome%2Fbox%2Freport.md' })), null, 'a file on the computer takes none');
+  assert.equal(FC.target(file({ src: '/bots/qa/path?path=~%2Freport.md' })), null);
   assert.equal(FC.target(file({ src: '/chief/chats/c/uploads/a.md' })), null);
   assert.equal(page(['document-viewer']).FC.target(file()), null, 'an older server');
   assert.equal(FC.body(file({ mode: 'source' }), '<article></article>'), null);

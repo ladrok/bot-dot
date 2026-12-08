@@ -866,6 +866,7 @@
   "There are no comments to send.": "Нет комментариев для отправки.",
   "Say which file the comment is on.": "Укажите, к какому файлу относится комментарий.",
   "Comments are for a Markdown file (.md).": "Комментарии есть только для файла Markdown (.md).",
+  "Comments are for a file in the bot's folder, not on the computer.": "Комментировать можно файл из папки бота, а не с компьютера.",
   "Select a passage of the file to comment on.": "Выделите фрагмент файла, который хотите прокомментировать.",
   "Write the comment.": "Напишите комментарий.",
   "There are too many comments on this file. Delete some first.": "У этого файла слишком много комментариев. Сначала удалите несколько.",

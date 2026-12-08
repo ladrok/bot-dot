@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""botdot's connector for an own PC (ADR 331).
+"""botdot's connector for an own PC (ADR 330).
 
 One file, Python 3.9 or newer, the standard library only. It runs as root under systemd on the owner's PC and keeps one
 WebSocket open to the owner's botdot (the front door's /link/<account>), dialled from here: no port is opened on this PC.

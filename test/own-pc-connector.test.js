@@ -1,4 +1,4 @@
-// The own PC's connector (deploy/own-pc/connector.py, ADR 331) against the account's server side (lib/own-pc.js) and a
+// The own PC's connector (deploy/own-pc/connector.py, ADR 330) against the account's server side (lib/own-pc.js) and a
 // scripted fake server: it dials with the key, says what the PC is, reconnects with a growing backoff, runs call 1
 // (stdin, environment, user, folder, a time limit that ends the whole tree, output cut at 2 MB), runs two calls at once,
 // and stops and disables itself when told it was removed. It is Python: the tests run the file with the python3 of

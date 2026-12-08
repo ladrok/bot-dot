@@ -1,4 +1,4 @@
-// The own PC's core (lib/own-pc.js, ADR 331): a link code made once and good for ten minutes and one trade, the key
+// The own PC's core (lib/own-pc.js, ADR 330): a link code made once and good for ten minutes and one trade, the key
 // kept as a hash, the connector's WebSocket with that key, what the PC said of itself, away since a time, a removed PC
 // refused and told to stop, and call 1 (run a command) sent and answered. A fake connector over a real WebSocket.
 const test = require('node:test');

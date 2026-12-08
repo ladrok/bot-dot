@@ -1,4 +1,4 @@
-// The script of the line (deploy/own-pc/connect.sh, ADR 331), run by sh with stand-ins for the commands it asks of the
+// The script of the line (deploy/own-pc/connect.sh, ADR 330), run by sh with stand-ins for the commands it asks of the
 // system (uname, id, df, curl, systemctl) and a folder of its own for /etc and /opt: it refuses a system that isn't
 // Ubuntu 24.04 on x86_64 or arm64 with systemd, root, 4 GB and 20 GB free, before it changes anything; installs the
 // connector and its unit; trades the code once for the key and keeps it readable by root alone; starts the connector and

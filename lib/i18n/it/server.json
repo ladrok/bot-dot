@@ -871,5 +871,8 @@
   "Write the comment.": "Scrivi il commento.",
   "There are too many comments on this file. Delete some first.": "Ci sono troppi commenti su questo file. Eliminane qualcuno prima.",
   "No such comment.": "Questo commento non esiste.",
-  "A comment that was sent can no longer be changed.": "Un commento inviato non si può più modificare."
+  "A comment that was sent can no longer be changed.": "Un commento inviato non si può più modificare.",
+  "Checking your own PC": "Controlla il tuo PC personale",
+  "Not done: the owner links or removes their own PC, in Settings → Computer. Nothing was changed.": "Non fatto: è il proprietario a collegare o rimuovere il proprio PC personale, in Impostazioni → Computer. Non è stato modificato niente.",
+  "A PC can't reach your botdot yet.": "Nessun PC riesce ancora a raggiungere il tuo botdot."
 }

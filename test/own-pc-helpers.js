@@ -1,4 +1,4 @@
-// A fake connector (ADR 331): what the PC's connector does over the wire, scripted from a test. It dials a WebSocket with
+// A fake connector (ADR 330): what the PC's connector does over the wire, scripted from a test. It dials a WebSocket with
 // the key in a header, as deploy/own-pc/connector.py does, says hello, and answers the calls it is sent. The seam of the
 // own PC's tests: everything above it (the front door, the routes, lib/own-pc.js) runs as it does in the product.
 const net = require('node:net');

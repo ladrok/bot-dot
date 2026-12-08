@@ -388,7 +388,7 @@ test("a phone's upload reaches its account's botdot server without a session, ma
   } finally { stand.close(); }
 });
 
-// An own PC (ADR 331): its line and its connector have no session, only a code or a key.
+// An own PC (ADR 330): its line and its connector have no session, only a code or a key.
 const connect = (p, { d = door, method = 'GET', headers = {} } = {}) => new Promise((resolve, reject) => {
   const req = http.request({ host: '127.0.0.1', port: d.port, method, path: p, headers: { Host: `localhost:${d.port}`, ...headers } }, (res) => {
     let text = '';

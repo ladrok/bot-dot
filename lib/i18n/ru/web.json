@@ -2112,5 +2112,18 @@
   "Comment for {name}": "Комментарий для: {name}",
   "Writing": "Пишет",
   "These passages aren't in this version of the file": "Этих фрагментов нет в этой версии файла",
-  "Edited after your comments": "Изменено после ваших комментариев"
+  "Edited after your comments": "Изменено после ваших комментариев",
+  "Expires in {time}": "Истечёт через {time}",
+  "This line has expired.": "Срок этой команды истёк.",
+  "Own PC": "Свой ПК",
+  "Away since {when}": "Нет связи с {when}",
+  "Waiting for your PC…": "Ждём ваш ПК…",
+  "A PC can't reach your botdot yet.": "ПК пока не может подключиться к вашему botdot.",
+  "Add your own PC": "Добавить свой ПК",
+  "The bots will be root on this PC. Use a machine for the bots alone, one you would reinstall: Ubuntu 24.04 Server with 4 GB of memory and 20 GB of disk or more.": "Боты получат на этом ПК права root. Используйте компьютер только для ботов, который не жалко переустановить: Ubuntu 24.04 Server, 4 ГБ памяти и 20 ГБ диска или больше.",
+  "Show the line": "Показать команду",
+  "Paste this line in a terminal on that PC:": "Вставьте эту команду в терминал на этом ПК:",
+  "Download the script": "Скачать скрипт",
+  "New line": "Новая команда",
+  "Remove this PC? Its connector stops and disables itself, and your bots can no longer reach it. Nothing else is deleted from it.": "Удалить этот ПК? Его коннектор остановится и отключится сам, а ваши боты больше не смогут до него дотянуться. Больше ничего на нём не удаляется."
 }

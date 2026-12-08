@@ -900,7 +900,7 @@ ctx.jobRoutes = require('./lib/routes/jobs').create(ctx);
 // Upload from phone (ADR 165): its phone's requests reach phoneDrop alone, its file through api below.
 ctx.api = (req, res, url) => api(req, res, url);
 const drops = require('./lib/routes/drops').create(ctx);
-const ownPcRoutes = require('./lib/routes/own-pc').create(ctx); // an own PC's line and connector reach marked requests only (ADR 331)
+const ownPcRoutes = require('./lib/routes/own-pc').create(ctx); // an own PC's line and connector reach marked requests only (ADR 330)
 const mcpRoute = require('./lib/routes/mcp').create(ctx); // the run's tool servers, over MCP's Streamable HTTP (ADR 270)
 const ROUTES = [
   drops.routes,
@@ -911,7 +911,7 @@ const ROUTES = [
   require('./lib/routes/update-offer').create(ctx), // the update the front door tells it of, for the front door only (#1690)
   require('./lib/routes/group-router').create(ctx), // the admin's choice of the group router, from the front door only (#513)
   require('./lib/routes/boat').create(ctx), // the admin's boat.dev key, from the front door only (#529)
-  ownPcRoutes.routes, // the account's own PC: its state, its line, Remove (ADR 331)
+  ownPcRoutes.routes, // the account's own PC: its state, its line, Remove (ADR 330)
   require('./lib/routes/usage-summary').create(ctx), // a day's usage as counts, for the front door only (ADR 105)
   ctx.computerRoutes.ofAccount, // the account's computer for every bot: its reset and update (#107)
   require('./lib/routes/backups').create(ctx),
@@ -1161,7 +1161,7 @@ async function handle(req, res) {
   // A phone's request of Upload from phone (ADR 165), marked by the front door, which strips the mark from any other
   // request: the page and the files of a code, and nothing else of botdot, whatever the address asks for.
   if (req.headers['x-botdot-drop'] === '1') { req.lang = readerLanguage(req); return drops.phone(req, res, url); }
-  // An own PC's line (ADR 331), marked by the front door, which strips the mark from any other request: the script, the
+  // An own PC's line (ADR 330), marked by the front door, which strips the mark from any other request: the script, the
   // connector and the trade of a code, and nothing else of botdot, whatever the address asks for.
   if (req.headers['x-botdot-link'] === '1' && req.socket[FROM_FRONT_DOOR]) return ownPcRoutes.marked(req, res, url);
   if (!url.pathname.startsWith('/api/')) return serveStatic(req, res);
@@ -1249,7 +1249,7 @@ const upgrade = (req, socket, head) => { screenSocket(req, socket, head).catch((
 server.on('upgrade', upgrade);
 async function screenSocket(req, socket, head) {
   socket.on('error', () => socket.destroy());
-  // An own PC's connector (ADR 331): the front door marks its upgrade and has no session for it; its key is what lets it in.
+  // An own PC's connector (ADR 330): the front door marks its upgrade and has no session for it; its key is what lets it in.
   if (req.headers['x-botdot-link'] === '1' && req.socket[FROM_FRONT_DOOR]) {
     if (gate(req) || pathOf(req) !== '/api/link') return socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
     return void B.ownPc.accept(req, socket, head);

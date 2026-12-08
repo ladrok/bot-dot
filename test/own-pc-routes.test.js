@@ -1,4 +1,4 @@
-// The own PC through the account's server and a stand-in front door (ADR 331): the owner asks for a line, the PC fetches the
+// The own PC through the account's server and a stand-in front door (ADR 330): the owner asks for a line, the PC fetches the
 // script and the connector and trades the code once for its key, a fake connector dials /link with it and shows as
 // connected with what it said of itself, then away with a time; Remove tells it to stop; only the owner makes a line or
 // removes the PC; a bot's computer is not the PC yet. The marked requests reach nothing else of botdot.

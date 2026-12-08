@@ -427,3 +427,7 @@ _Avoid_: disabled, frozen, locked, banned
 **Self-built botdot server**:
 A botdot server whose images were built from the source on its own machine instead of downloaded as botdot's signed images. It is updated by pulling the source and building again; on a machine of several accounts the admin page's Update then moves every account to what was built.
 _Avoid_: local build, dev build, unofficial build
+
+**Own PC**:
+A PC of the owner's own (a spare machine running Ubuntu 24.04 Server, one they would reinstall) that the owner links to the account in Settings → Computer with Advanced on, as a third place for the account's computer beside This machine and the External Virtual PC ([ADR 330](docs/adr/330-an-own-pc-is-linked-by-a-one-time-code-and-a-connector-that-dials-out.md)). The owner pastes one line in a terminal on it; a one-time code (ten minutes, one use) is traded for its key, and a **connector** (one Python file under systemd, as root) dials out to botdot and stays connected, so nothing on the PC listens and no port is opened. Settings shows it Connected with its name, CPUs and memory, or Away since a time; Remove tells the connector to stop. One own PC per account. Only the owner links or removes it: the Chief may read its state, never change it.
+_Avoid_: VM, server, own machine, remote machine, agent (the connector is not a bot)

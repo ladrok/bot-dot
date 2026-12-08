@@ -2522,7 +2522,7 @@ function takeDrop(req, res, drop) {
   pass(req, res, drop.account, { path: drop.path, headers: drops.dropHeaders(req, drop.account, client, ORIGIN.protocol.slice(0, -1)), answered, notRunning: DROP_NOT_RUNNING });
 }
 
-// An own PC's line (ADR 331): the script, the connector and the trade of a code, passed on to the account's botdot server
+// An own PC's line (ADR 330): the script, the connector and the trade of a code, passed on to the account's botdot server
 // without a session, marked, which lets them reach that code's parts alone. A code that was never made, or an account
 // that doesn't exist (answered the same), counts against the client, which is slowed down as sign-ins are.
 function takeConnect(req, res, link) {
@@ -2537,7 +2537,7 @@ function takeConnect(req, res, link) {
   pass(req, res, link.account, { path: link.path, headers: ownPcLink.linkHeaders(req, link.account, client, ORIGIN.protocol.slice(0, -1)), answered, notRunning: DROP_NOT_RUNNING });
 }
 
-// The connector's WebSocket (ADR 331): passed on to its account's botdot server without a session, which lets it in on the
+// The connector's WebSocket (ADR 330): passed on to its account's botdot server without a session, which lets it in on the
 // PC's key alone. A wrong key, or an account that doesn't exist (answered as a wrong key), counts against the client.
 function takeLinkSocket(req, socket, link) {
   const refuse = (line) => socket.end(`HTTP/1.1 ${line}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);

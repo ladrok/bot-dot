@@ -1,5 +1,5 @@
 #!/bin/sh
-# Links this PC to your botdot, as an own PC (botdot ADR 331). Read it before you run it: it runs as root.
+# Links this PC to your botdot, as an own PC (botdot ADR 330). Read it before you run it: it runs as root.
 #
 #   1. checks this PC (Ubuntu 24.04, x86_64 or arm64, systemd, root, 4 GB of memory, 20 GB free) and stops
 #      before it changes anything if one check fails

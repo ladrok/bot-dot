@@ -874,5 +874,6 @@
   "A comment that was sent can no longer be changed.": "Отправленный комментарий больше нельзя изменить.",
   "Checking your own PC": "Проверяет свой ПК",
   "Not done: the owner links or removes their own PC, in Settings → Computer. Nothing was changed.": "Не выполнено: свой ПК подключает и удаляет владелец, в «Настройки → Компьютер». Ничего не изменено.",
-  "A PC can't reach your botdot yet.": "ПК пока не может подключиться к вашему botdot."
+  "A PC can't reach your botdot yet.": "ПК пока не может подключиться к вашему botdot.",
+  "A bot's files are still being copied to or from your own PC: remove it once that is done.": "Файлы бота ещё копируются на ваш ПК или с него: удалите ПК, когда это закончится."
 }

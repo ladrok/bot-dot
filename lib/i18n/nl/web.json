@@ -2066,7 +2066,10 @@
   "Download the script": "Script downloaden",
   "New line": "Nieuwe regel",
   "Remove this PC? Its connector stops and disables itself, and your bots can no longer reach it. Nothing else is deleted from it.": "Deze pc verwijderen? De koppeling stopt en schakelt zichzelf uit, en je bots kunnen er niet meer bij. Er wordt verder niets van verwijderd.",
-  "Your bots will work on your own PC, with empty folders. Their files stay where they are.": "Je bots werken op je eigen pc, met lege mappen. Hun bestanden blijven waar ze zijn.",
-  "Your bots will work here, with empty folders. Their files stay on your own PC.": "Je bots werken hier, met lege mappen. Hun bestanden blijven op je eigen pc.",
-  "Your bots will work on the External Virtual PC, with empty folders. Their files stay on your own PC.": "Je bots werken op de externe virtuele pc, met lege mappen. Hun bestanden blijven op je eigen pc."
+  "Copy its files to your own PC?": "De bestanden naar je eigen pc kopiëren?",
+  "Copy the bots' files to your own PC?": "De bestanden van de bots naar je eigen pc kopiëren?",
+  "Remove this PC? {n} bots will move to the account's computer ({place}), starting with empty folders; their files stay on your PC. The connector stops and disables itself, and nothing else is deleted from the PC.": {
+    "one": "Deze pc verwijderen? {n} bot gaat naar de computer van je account ({place}) en begint met lege mappen; de bestanden blijven op je pc. De koppeling stopt en schakelt zichzelf uit, en er wordt verder niets van de pc verwijderd.",
+    "other": "Deze pc verwijderen? {n} bots gaan naar de computer van je account ({place}) en beginnen met lege mappen; hun bestanden blijven op je pc. De koppeling stopt en schakelt zichzelf uit, en er wordt verder niets van de pc verwijderd."
+  }
 }

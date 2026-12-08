@@ -2006,7 +2006,9 @@
   "Download the script": "스크립트 다운로드",
   "New line": "새 명령",
   "Remove this PC? Its connector stops and disables itself, and your bots can no longer reach it. Nothing else is deleted from it.": "이 PC를 제거할까요? 커넥터가 멈추고 스스로 비활성화되며, 봇이 더는 이 PC에 접근할 수 없어요. PC에서 다른 것은 삭제되지 않아요.",
-  "Your bots will work on your own PC, with empty folders. Their files stay where they are.": "봇이 내 PC에서 빈 폴더로 작업합니다. 파일은 지금 있는 곳에 그대로 남습니다.",
-  "Your bots will work here, with empty folders. Their files stay on your own PC.": "봇이 여기서 빈 폴더로 작업합니다. 파일은 내 PC에 그대로 남습니다.",
-  "Your bots will work on the External Virtual PC, with empty folders. Their files stay on your own PC.": "봇이 외부 가상 PC에서 빈 폴더로 작업합니다. 파일은 내 PC에 그대로 남습니다."
+  "Copy its files to your own PC?": "파일을 내 PC로 복사할까요?",
+  "Copy the bots' files to your own PC?": "봇 파일을 내 PC로 복사할까요?",
+  "Remove this PC? {n} bots will move to the account's computer ({place}), starting with empty folders; their files stay on your PC. The connector stops and disables itself, and nothing else is deleted from the PC.": {
+    "other": "이 PC를 제거할까요? 봇 {n}개가 계정 컴퓨터({place})로 옮겨 가 빈 폴더로 시작해요. 파일은 PC에 남아요. 커넥터가 멈추고 스스로 비활성화되며, PC에서 다른 것은 삭제되지 않아요."
+  }
 }

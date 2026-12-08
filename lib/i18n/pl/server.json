@@ -977,5 +977,6 @@
   "A comment that was sent can no longer be changed.": "Wysłanego komentarza nie można już zmienić.",
   "Checking your own PC": "Sprawdza własny komputer",
   "Not done: the owner links or removes their own PC, in Settings → Computer. Nothing was changed.": "Nie zrobiono: własny komputer łączy lub usuwa właściciel, w Ustawieniach → Komputer. Nic nie zostało zmienione.",
-  "A PC can't reach your botdot yet.": "Żaden komputer nie może jeszcze połączyć się z twoim botdotem."
+  "A PC can't reach your botdot yet.": "Żaden komputer nie może jeszcze połączyć się z twoim botdotem.",
+  "A bot's files are still being copied to or from your own PC: remove it once that is done.": "Pliki bota są jeszcze kopiowane na twój własny komputer lub z niego: usuń go, gdy to się skończy."
 }

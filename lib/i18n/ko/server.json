@@ -856,5 +856,6 @@
   "A comment that was sent can no longer be changed.": "보낸 댓글은 더 이상 바꿀 수 없어요.",
   "Checking your own PC": "내 PC 확인 중",
   "Not done: the owner links or removes their own PC, in Settings → Computer. Nothing was changed.": "하지 않았어요: 내 PC 연결과 제거는 소유자가 설정 → 컴퓨터에서 해요. 바뀐 것은 없어요.",
-  "A PC can't reach your botdot yet.": "PC가 아직 botdot에 연결할 수 없어요."
+  "A PC can't reach your botdot yet.": "PC가 아직 botdot에 연결할 수 없어요.",
+  "A bot's files are still being copied to or from your own PC: remove it once that is done.": "봇 파일을 내 PC로 또는 내 PC에서 아직 복사하는 중이에요. 끝난 뒤에 제거해 주세요."
 }

@@ -2126,7 +2126,11 @@
   "Download the script": "Скачать скрипт",
   "New line": "Новая команда",
   "Remove this PC? Its connector stops and disables itself, and your bots can no longer reach it. Nothing else is deleted from it.": "Удалить этот ПК? Его коннектор остановится и отключится сам, а ваши боты больше не смогут до него дотянуться. Больше ничего на нём не удаляется.",
-  "Your bots will work on your own PC, with empty folders. Their files stay where they are.": "Твои боты будут работать на твоём ПК с пустыми папками. Их файлы останутся там, где лежат.",
-  "Your bots will work here, with empty folders. Their files stay on your own PC.": "Твои боты будут работать здесь с пустыми папками. Их файлы останутся на твоём ПК.",
-  "Your bots will work on the External Virtual PC, with empty folders. Their files stay on your own PC.": "Твои боты будут работать на внешнем виртуальном ПК с пустыми папками. Их файлы останутся на твоём ПК."
+  "Copy its files to your own PC?": "Скопировать его файлы на ваш ПК?",
+  "Copy the bots' files to your own PC?": "Скопировать файлы ботов на ваш ПК?",
+  "Remove this PC? {n} bots will move to the account's computer ({place}), starting with empty folders; their files stay on your PC. The connector stops and disables itself, and nothing else is deleted from the PC.": {
+    "one": "Удалить этот ПК? {n} бот перейдёт на компьютер аккаунта ({place}) с пустыми папками; его файлы останутся на вашем ПК. Коннектор остановится и отключится сам, больше ничего на ПК не удаляется.",
+    "few": "Удалить этот ПК? {n} бота перейдут на компьютер аккаунта ({place}) с пустыми папками; их файлы останутся на вашем ПК. Коннектор остановится и отключится сам, больше ничего на ПК не удаляется.",
+    "many": "Удалить этот ПК? {n} ботов перейдут на компьютер аккаунта ({place}) с пустыми папками; их файлы останутся на вашем ПК. Коннектор остановится и отключится сам, больше ничего на ПК не удаляется."
+  }
 }

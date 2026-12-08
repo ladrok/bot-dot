@@ -1,6 +1,7 @@
 // The account's computer in a third place, the owner's own PC (#2123, ADR 331): the place `own` is accepted once a PC is
 // linked and only the owner chooses it (403 for the admin's page, the Chief and a bot), moving there starts empty, a bot's
-// computer is `own` there, and Remove puts the bots back on this machine.
+// computer is `own` there, and Remove puts the bots back on this machine. Moving to or from it may copy the bots' files
+// (#2126, ADR 332): the copy's bytes are test/own-pc-copy.test.js's; here the switch starts it and a failed copy waits.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -62,27 +63,49 @@ test('linked, the place own is chosen by the owner alone: the admin page, the Ch
   assert.equal(await computerOf('coder'), 'linux');
 });
 
-test('moving there offers start empty only: copying files is refused, and the owner moves every bot with a computer', async () => {
+async function until(check) {
+  for (let i = 0; i < 100; i++) { const v = await check(); if (v) return v; await new Promise((r) => setTimeout(r, 50)); }
+  throw new Error('it never happened');
+}
+const moveOf = async (id) => (await api(`/bots/${id}`)).data.computerMove;
+
+test('moving there with "Copy files" starts each bot\'s copy, and one that failed waits with its reason for "Try again"', async () => {
   const copy = await place({ place: 'own', moveFiles: true });
-  assert.equal(copy.status, 400);
-  assert.match(copy.data.error, /Copying the bots' files to or from your own PC is not there yet/);
-  assert.equal((await api('/settings/computer')).data.place, 'linux', 'nothing changed');
+  assert.equal(copy.status, 200, JSON.stringify(copy.data));
+  assert.equal(copy.data.place, 'own');
+  assert.equal(await computerOf('coder'), 'own');
+  // Docker is not here, so this machine can't hand its folder out: the copy fails and says so, the bot stays where it moved to.
+  const failed = await until(async () => { const m = await moveOf('coder'); return m?.state === 'failed' && m; });
+  assert.deepEqual([failed.from, failed.to], ['linux', 'own']);
+  assert.match(failed.error, /Docker is not installed/);
+  assert.equal((await api('/bots/coder/computer/move', { method: 'POST', headers: { 'X-Chief-Key': srv.chiefKey } })).status, 403, 'only the owner tries again');
+  assert.equal((await api('/bots/coder/computer/move', { method: 'POST' })).status, 200, 'Try again');
+  await until(async () => (await moveOf('coder'))?.state === 'failed');
+  await until(async () => (await moveOf('writer'))?.state === 'failed');
+});
+
+test('moving there with "Start empty" copies nothing, and the owner moves every bot with a computer', async () => {
+  assert.equal((await place({ place: 'linux' })).status, 200);
+  assert.equal(await moveOf('coder'), undefined, 'a copy that failed no longer counts once the computer moved again');
   const r = await place({ place: 'own' });
   assert.equal(r.status, 200, JSON.stringify(r.data));
   assert.equal(r.data.place, 'own');
   assert.equal(await computerOf('coder'), 'own');
   assert.equal(await computerOf('writer'), 'own');
+  assert.equal(await moveOf('coder'), undefined);
   // The bots' own settings cannot move it: a bot that asks for linux gets the account's place.
   const text = (await asChief('/computer/own-pc')).data.text;
   assert.match(text, /Bots working on it: Coder, Writer\./);
 });
 
-test('from the own PC only the owner moves the account away, and moving off it starts empty on this machine', async () => {
+test('from the own PC only the owner moves the account away, with its files or empty', async () => {
   assert.equal((await place({ place: 'linux' }, ADMIN)).status, 403, "the admin's page may not take the account off the owner's PC");
   assert.equal((await asChief('/settings/computer', { method: 'PUT', body: { place: 'linux' } })).status, 403);
   assert.equal((await place({ place: 'boat' })).status, 403, 'to boat.dev needs the account\'s own key');
-  assert.equal((await place({ place: 'linux', moveFiles: true })).status, 400);
-  assert.equal((await place({ place: 'linux' })).status, 200);
+  assert.equal((await place({ place: 'linux', moveFiles: true })).status, 200);
+  assert.deepEqual([(await moveOf('coder')).from, (await moveOf('coder')).to], ['own', 'linux']);
+  // A switch waits while a copy runs, and goes on once it ended (it fails here: the fake PC packs nothing).
+  await until(async () => (await moveOf('coder'))?.state === 'failed' && (await moveOf('writer'))?.state === 'failed');
   assert.equal(await computerOf('coder'), 'linux');
   assert.equal((await place({ place: 'own' })).status, 200);
 });

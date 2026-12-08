@@ -90,7 +90,7 @@ test('a line is the front door\'s address with the account and the code; its scr
   assert.equal((await call(`/connect/tester/${code}/connector.py`)).status, 404);
   assert.equal((await call(`/connect/tester/${'A'.repeat(32)}`)).status, 404, 'a code never made');
   assert.equal((await call(`/connect/other/${code}`)).status, 404, "another account's address");
-  assert.deepEqual({ ...(await state()), linkedAt: undefined }, { linked: true, connected: false, reachable: true, linkedAt: undefined });
+  assert.deepEqual({ ...(await state()), linkedAt: undefined }, { linked: true, connected: false, reachable: true, bots: 0, linkedAt: undefined });
 });
 
 test('the marked routes reach nothing else of botdot, and an unmarked request to them is no line', async () => {

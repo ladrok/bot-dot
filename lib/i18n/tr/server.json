@@ -905,5 +905,6 @@
   "A comment that was sent can no longer be changed.": "Gönderilmiş bir yorum artık değiştirilemez.",
   "Checking your own PC": "Kendi PC'sine bakıyor",
   "Not done: the owner links or removes their own PC, in Settings → Computer. Nothing was changed.": "Yapılmadı: kendi PC'sini sahibi Ayarlar → Bilgisayar'dan bağlar veya kaldırır. Hiçbir şey değiştirilmedi.",
-  "A PC can't reach your botdot yet.": "Hiçbir PC henüz botdot'una ulaşamıyor."
+  "A PC can't reach your botdot yet.": "Hiçbir PC henüz botdot'una ulaşamıyor.",
+  "A bot's files are still being copied to or from your own PC: remove it once that is done.": "Bir botun dosyaları hâlâ kendi PC'ne ya da PC'nden kopyalanıyor: bu bittikten sonra kaldır."
 }

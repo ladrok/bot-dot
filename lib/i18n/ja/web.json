@@ -2006,7 +2006,9 @@
   "Download the script": "スクリプトをダウンロード",
   "New line": "新しいコマンド",
   "Remove this PC? Its connector stops and disables itself, and your bots can no longer reach it. Nothing else is deleted from it.": "このPCを削除しますか？コネクタは停止して自分で無効になり、ボットはこのPCに接続できなくなります。PC上のほかのものは削除されません。",
-  "Your bots will work on your own PC, with empty folders. Their files stay where they are.": "ボットは自分のPCで、空のフォルダーで作業します。ファイルは今の場所に残ります。",
-  "Your bots will work here, with empty folders. Their files stay on your own PC.": "ボットはここで、空のフォルダーで作業します。ファイルは自分のPCに残ります。",
-  "Your bots will work on the External Virtual PC, with empty folders. Their files stay on your own PC.": "ボットは外部仮想PCで、空のフォルダーで作業します。ファイルは自分のPCに残ります。"
+  "Copy its files to your own PC?": "ファイルを自分のPCにコピーしますか？",
+  "Copy the bots' files to your own PC?": "ボットのファイルを自分のPCにコピーしますか？",
+  "Remove this PC? {n} bots will move to the account's computer ({place}), starting with empty folders; their files stay on your PC. The connector stops and disables itself, and nothing else is deleted from the PC.": {
+    "other": "このPCを削除しますか？ボット{n}体がアカウントのコンピューター（{place}）に移り、空のフォルダーで始めます。ファイルはPCに残ります。コネクタは停止して自分で無効になり、PC上のほかのものは削除されません。"
+  }
 }

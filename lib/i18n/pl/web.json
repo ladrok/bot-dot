@@ -2116,7 +2116,11 @@
   "Download the script": "Pobierz skrypt",
   "New line": "Nowa linia",
   "Remove this PC? Its connector stops and disables itself, and your bots can no longer reach it. Nothing else is deleted from it.": "Usunąć ten komputer? Jego łącznik zatrzyma się i sam się wyłączy, a twoje boty nie będą już mogły się z nim łączyć. Nic więcej na nim nie zostanie usunięte.",
-  "Your bots will work on your own PC, with empty folders. Their files stay where they are.": "Twoje boty będą pracować na twoim własnym komputerze, z pustymi folderami. Ich pliki zostają tam, gdzie są.",
-  "Your bots will work here, with empty folders. Their files stay on your own PC.": "Twoje boty będą pracować tutaj, z pustymi folderami. Ich pliki zostają na twoim własnym komputerze.",
-  "Your bots will work on the External Virtual PC, with empty folders. Their files stay on your own PC.": "Twoje boty będą pracować na zewnętrznym wirtualnym PC, z pustymi folderami. Ich pliki zostają na twoim własnym komputerze."
+  "Copy its files to your own PC?": "Skopiować jego pliki na twój własny komputer?",
+  "Copy the bots' files to your own PC?": "Skopiować pliki botów na twój własny komputer?",
+  "Remove this PC? {n} bots will move to the account's computer ({place}), starting with empty folders; their files stay on your PC. The connector stops and disables itself, and nothing else is deleted from the PC.": {
+    "one": "Usunąć ten komputer? {n} bot przejdzie na komputer konta ({place}) i zacznie z pustymi folderami; jego pliki zostają na twoim komputerze. Łącznik zatrzyma się i sam się wyłączy, a nic więcej na komputerze nie zostanie usunięte.",
+    "few": "Usunąć ten komputer? {n} boty przejdą na komputer konta ({place}) i zaczną z pustymi folderami; ich pliki zostają na twoim komputerze. Łącznik zatrzyma się i sam się wyłączy, a nic więcej na komputerze nie zostanie usunięte.",
+    "many": "Usunąć ten komputer? {n} botów przejdzie na komputer konta ({place}) i zacznie z pustymi folderami; ich pliki zostają na twoim komputerze. Łącznik zatrzyma się i sam się wyłączy, a nic więcej na komputerze nie zostanie usunięte."
+  }
 }

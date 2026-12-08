@@ -56,7 +56,7 @@ function section(answers, { bots = [], answer = true, copyAnswer = false } = {})
     return JSON.parse(JSON.stringify(next));
   };
   const ctx = vm.createContext({
-    $, api, esc, tr, Date, Math, JSON, String,
+    $, api, esc, tr, trn: (n, one, many, vars = {}) => Object.entries({ n, ...vars }).reduce((t, [k, v]) => t.replaceAll(`{${k}}`, v), n === 1 ? one : many), Date, Math, JSON, String,
     toast() {}, askFirst: async (text, yes) => { asked.push({ text, yes }); return answer; }, fmtTime: (t) => `at ${t}`,
     state: { features: ['own-pc', 'account-computer'], bots }, COMPUTER_PLACES: { linux: 'This machine', boat: 'External Virtual PC', own: 'Own PC' }, askMovePlace: async (to) => { copies.push(to); return copyAnswer; }, window: { refresh() {} },
     setInterval: (fn) => { tick = fn; return 1; }, clearInterval() {},
@@ -138,22 +138,22 @@ test('web: an expired line says so instead of a time', async () => {
   assert.equal(s.els['#opc-left'].textContent, 'This line has expired.');
 });
 
-test('web: with a PC linked the owner chooses where the account\'s computer is: it starts empty, and says so first', async () => {
+test('web: with a PC linked the owner chooses where the account\'s computer is, and is asked whether the files go along', async () => {
   const linked = { linked: true, connected: true, name: 'spare-pc', cpus: 4, memory: 8 * 1024 ** 3, reachable: true };
   const s = section({
     'GET /settings/own-pc': linked,
     'GET /settings/computer': [{ place: 'linux', ownKey: false, ownPc: true }, { place: 'own', ownKey: false, ownPc: true }],
     'PUT /settings/computer': { place: 'own' },
-  }, { bots: [{ id: 'a', computer: 'linux' }] });
+  }, { bots: [{ id: 'a', computer: 'linux' }], copyAnswer: true });
   await s.settle();
   assert.match(s.box.innerHTML, /<select id="opc-place" aria-label="Where"><option value="linux" selected>This machine<\/option><option value="own">Own PC<\/option><\/select>/, 'this machine and the PC; boat.dev needs the own key');
   const pick = s.els['#opc-place'];
   pick.value = 'own';
   await pick.onchange();
   await s.settle();
-  assert.equal(s.asked[0].yes, 'Start empty', 'there is no copy of the files to offer');
-  assert.match(s.asked[0].text, /Your bots will work on your own PC, with empty folders\. Their files stay where they are\./);
-  assert.ok(s.calls.includes('PUT /settings/computer'));
+  assert.deepEqual(s.copies, ['own'], 'Copy files or Start empty, as for the other places');
+  assert.equal(s.asked.length, 0);
+  assert.deepEqual(s.puts, [{ place: 'own', moveFiles: true }]);
   assert.match(s.box.innerHTML, /<option value="own" selected>Own PC<\/option>/);
 });
 
@@ -161,20 +161,19 @@ test('web: declining the move changes nothing, and a PC not linked has no place 
   const s = section({
     'GET /settings/own-pc': { linked: true, connected: true, reachable: true },
     'GET /settings/computer': { place: 'own', ownKey: false, ownPc: true },
-  }, { bots: [{ id: 'a', computer: 'own' }], answer: false });
+  }, { bots: [{ id: 'a', computer: 'own' }], copyAnswer: null });
   await s.settle();
   const pick = s.els['#opc-place'];
   pick.value = 'linux';
   await pick.onchange();
-  assert.match(s.asked[0].text, /Your bots will work here, with empty folders\. Their files stay on your own PC\./);
+  assert.deepEqual(s.copies, ['linux']);
   assert.ok(!s.calls.includes('PUT /settings/computer'));
   const none = section({ 'GET /settings/own-pc': { linked: false, connected: false, reachable: true } });
   await none.settle();
   assert.doesNotMatch(none.box.innerHTML, /opc-place/);
 });
 
-// A move that does not involve the PC is the move of ADR 091 as before: between this machine and boat.dev the owner is asked
-// to copy the files or start empty. A move to or from the PC always starts empty (the server rejects a copy there), and says so.
+// A move between two places asks to copy the files or start empty (ADR 091), the own PC one of three (ADR 332).
 async function moveBetween(from, to, bots, extra = {}) {
   const linked = { linked: true, connected: true, reachable: true };
   const s = section({
@@ -204,20 +203,51 @@ test('web: a move between this machine and boat.dev asks to copy the files, with
   assert.deepEqual(none.puts, [{ place: 'boat', moveFiles: false }]);
 });
 
-test('web: a move to or from the PC never offers Copy files, and says where the files stay', async () => {
-  const to = await moveBetween('boat', 'own', [{ id: 'a', computer: 'boat' }]);
-  assert.deepEqual(to.copies, []);
-  assert.match(to.asked[0].text, /Your bots will work on your own PC, with empty folders\. Their files stay where they are\./);
-  assert.equal(to.asked[0].yes, 'Start empty');
-  assert.deepEqual(to.puts, [{ place: 'own', moveFiles: false }]);
+test('web: a move to or from the PC asks to copy the files like any other, and sends the answer', async () => {
+  for (const [from, to] of [['linux', 'own'], ['own', 'linux'], ['boat', 'own'], ['own', 'boat']]) {
+    const yes = await moveBetween(from, to, [{ id: 'a', computer: from }], { copyAnswer: true });
+    assert.deepEqual(yes.copies, [to], `${from} to ${to}`);
+    assert.equal(yes.asked.length, 0);
+    assert.deepEqual(yes.puts, [{ place: to, moveFiles: true }]);
+    const empty = await moveBetween(from, to, [{ id: 'a', computer: from }], { copyAnswer: false });
+    assert.deepEqual(empty.puts, [{ place: to, moveFiles: false }]);
+  }
+  const none = await moveBetween('linux', 'own', []);
+  assert.deepEqual(none.copies, [], 'no bot with a computer: nothing to copy');
+  assert.deepEqual(none.puts, [{ place: 'own', moveFiles: false }]);
+});
 
-  const fromBoat = await moveBetween('own', 'boat', [{ id: 'a', computer: 'own' }]);
-  assert.deepEqual(fromBoat.copies, [], 'the server rejects a copy from the PC to boat.dev');
-  assert.match(fromBoat.asked[0].text, /Your bots will work on the External Virtual PC, with empty folders\. Their files stay on your own PC\./);
-  assert.deepEqual(fromBoat.puts, [{ place: 'boat', moveFiles: false }]);
+test('web: the heading of the question names where the files go, the own PC among them', () => {
+  const m = /function askMovePlace\(to\) \{[\s\S]*?\n\}/.exec(settings)[0];
+  assert.match(m, /own: tr\("Copy the bots' files to your own PC\?"\)/);
+  assert.match(m, /boat: tr\("Copy the bots' files to the External Virtual PC\?"\)/);
+});
 
-  const here = await moveBetween('own', 'linux', [{ id: 'a', computer: 'own' }]);
-  assert.deepEqual(here.copies, []);
-  assert.match(here.asked[0].text, /Your bots will work here, with empty folders\. Their files stay on your own PC\./);
-  assert.deepEqual(here.puts, [{ place: 'linux', moveFiles: false }]);
+test('web: Remove says how many bots move to the account\'s place first, and asks nothing extra when none work there', async () => {
+  const linked = (bots) => ({ linked: true, connected: true, name: 'spare-pc', reachable: true, bots });
+  const some = section({
+    'GET /settings/own-pc': linked(2),
+    'GET /settings/computer': { place: 'own', ownKey: false, ownPc: true },
+    'DELETE /settings/own-pc': { removed: true, moved: 2 },
+  });
+  await some.settle();
+  await some.els['#opc-remove'].onclick();
+  assert.match(some.asked[0].text, /Remove this PC\? 2 bots will move to the account's computer \(This machine\), starting with empty folders; their files stay on your PC\./);
+  assert.ok(some.calls.includes('DELETE /settings/own-pc'));
+  const one = section({
+    'GET /settings/own-pc': linked(1),
+    'GET /settings/computer': { place: 'boat', ownKey: true, ownPc: true },
+    'DELETE /settings/own-pc': { removed: true, moved: 1 },
+  });
+  await one.settle();
+  await one.els['#opc-remove'].onclick();
+  assert.match(one.asked[0].text, /1 bot will move to the account's computer \(External Virtual PC\), starting with empty folders; its files stay/);
+  const none = section({
+    'GET /settings/own-pc': linked(0),
+    'GET /settings/computer': { place: 'linux', ownKey: false, ownPc: true },
+    'DELETE /settings/own-pc': { removed: true, moved: 0 },
+  });
+  await none.settle();
+  await none.els['#opc-remove'].onclick();
+  assert.doesNotMatch(none.asked[0].text, /will move/);
 });

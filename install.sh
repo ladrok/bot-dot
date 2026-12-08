@@ -1459,19 +1459,22 @@ OWN="front-door accounts sockets embed disks bin backup offsite update.log insta
 PACKAGES="runsc docker-ce-rootless-extras"
 
 # botdot_images: the images in the machine's Docker that botdot downloaded (#2106), one a line: its size in bytes (layers
-# it shares with another image included) when all of it goes (0 when it also has a name botdot didn't give it, which stays with the image), then what to remove,
-# tags before digests (removing a repository's last tag takes its digests with it). botdot's are the images of its
+# it shares with another image included) when all of it goes, else 0; its id; 1 when all of it goes, 0 when it also has
+# a name botdot didn't give it (that name stays, and the image with it); then the names to remove, tags before digests
+# (removing a repository's last tag takes its digests with it). botdot's are the images of its
 # repositories ($IMAGES, $MOVED_FROM and a registry's image the front door's .env names), the helpers it pins by digest
 # (the front door's Caddy, the node of the signature check), and a nameless image that carries botdot's release label
 # (what a pull leaves when it moves a tag). A self-built image, named without a registry, is the admin's and stays.
 botdot_images() {
   [ -n "$D" ] || return 0
-  bi_ids="$($D image ls -a -q --no-trunc </dev/null 2>/dev/null | sort -u || true)"
+  # --digests: an image pulled by digest has no tag, and Docker's containerd image store lists it only with it (as
+  # lib/image-cleanup.js lists them).
+  bi_ids="$($D image ls -a -q --no-trunc --digests </dev/null 2>/dev/null | sort -u || true)"
   [ -n "$bi_ids" ] || return 0
   bi_named="$(get_env "$ENV" BOT_DOT_IMAGE) $(get_env "$ENV" BOT_DOT_COMPUTER_IMAGE)"
   bi_pinned="$CHECK_NODE $(sed -n 's/^ *image: *\(caddy[^ ]*@sha256:[0-9a-f]*\) *$/\1/p' "$DOOR/compose.yaml" 2>/dev/null || true)"
   # shellcheck disable=SC2086 # one id per word
-  $D image inspect --format '{{.Id}} {{.Size}} [{{index .Config.Labels "dev.botdot.release.version"}}]{{range .RepoTags}} {{.}}{{end}}{{range .RepoDigests}} {{.}}{{end}}' $bi_ids </dev/null 2>/dev/null \
+  $D image inspect --format '{{.Id}} {{.Size}} [{{with .Config}}{{index .Labels "dev.botdot.release.version"}}{{end}}]{{range .RepoTags}} {{.}}{{end}}{{range .RepoDigests}} {{.}}{{end}}' $bi_ids </dev/null 2>/dev/null \
     | awk -v repos="$IMAGES/ $MOVED_FROM/" -v named="$bi_named" -v pinned="$bi_pinned" '
       # "ghcr.io/ladrok/bot-dot:latest", "caddy:2.11.9@sha256:…" -> "ghcr.io/ladrok/bot-dot", "caddy": a colon before the last slash is a port.
       function repo(r,  n, c, s) { n = r; sub(/@.*/, "", n); c = 0; for (s = 1; s <= length(n); s++) if (substr(n, s, 1) == ":") c = s; return (c > 0 && c > last_slash(n)) ? substr(n, 1, c - 1) : n }
@@ -1489,8 +1492,8 @@ botdot_images() {
       {
         tags = ""; digests = ""; mine = 0; all = 0
         for (k = 4; k <= NF; k++) { all++; if (!ours($k)) continue; mine++; if (index($k, "@")) digests = digests " " $k; else tags = tags " " $k }
-        if (all == 0 && $3 != "[]") print $2, $1
-        else if (mine > 0) print (mine == all ? $2 : 0) tags digests
+        if (all == 0 && $3 != "[]") print $2, $1, 1
+        else if (mine > 0) print (mine == all ? $2 : 0), $1, (mine == all ? 1 : 0) tags digests
       }'
 }
 
@@ -1613,14 +1616,19 @@ if [ "$MODE" = uninstall ]; then
       if $D compose --project-directory "$DOOR" down -v --remove-orphans </dev/null >/dev/null 2>&1; then ok "The front door is removed"
       else left "the front door's containers (see: cd $DOOR && sudo docker compose ps -a)"; fi
     fi
-    # botdot's images, once the front door's containers that used them are gone. Nothing is forced: one a container of
-    # someone else's still uses stays, and is said.
+    # botdot's images, once the front door's containers that used them are gone: by name, then an image that is all
+    # botdot's and still there by its id. Nothing is forced: one a container of someone else's still uses stays, and is
+    # said.
     if [ -n "$images" ]; then
       images_left=''
-      images_refs="$(printf '%s\n' "$images" | cut -s -d' ' -f2-)"
-      for ref in $images_refs; do
-        out="$($D image rm "$ref" </dev/null 2>&1)" || case "$out" in *'No such image'* | *'no such image'*) ;; *) images_left="$images_left $ref" ;; esac
-      done
+      while read -r i_size i_id i_whole i_refs; do
+        for ref in $i_refs; do $D image rm "$ref" </dev/null >/dev/null 2>&1 || true; done
+        [ "$i_whole" = 1 ] || continue
+        $D image inspect "$i_id" </dev/null >/dev/null 2>&1 || continue
+        $D image rm "$i_id" </dev/null >/dev/null 2>&1 || images_left="$images_left $i_id"
+      done <<IMAGES
+$images
+IMAGES
       if [ -z "$images_left" ]; then ok "botdot's images are removed from this machine's Docker"
       else left "botdot's images:$images_left (see: sudo docker image rm$images_left)"; fi
     fi

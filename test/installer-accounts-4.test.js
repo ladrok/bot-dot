@@ -174,9 +174,8 @@ test("the sandbox's address for interactive pages (#399): an update adds it and 
 const sha = (c) => `sha256:${c.repeat(64)}`;
 const NODE_PIN = 'node@sha256:01d566e8d94d8c619591d78652babfccd3c6992a3dffa9ed5ab39e11cf6c70e9';
 const RELEASE = { 'dev.botdot.release.version': '312' };
-const machineImages = (refuse = {}) => JSON.stringify({
-  containers: [{ Id: 'c'.repeat(64), Image: sha('9') }],
-  refuse,
+const machineImages = (more = []) => JSON.stringify({
+  containers: [{ Id: 'c'.repeat(64), Image: sha('9') }, ...more],
   images: [
     { Id: sha('1'), Size: 7e9, Labels: RELEASE, RepoTags: ['ghcr.io/ladrok/bot-dot:latest'], RepoDigests: [`ghcr.io/ladrok/bot-dot@${sha('a')}`] },
     { Id: sha('2'), Size: 7e9, Labels: RELEASE, RepoTags: [], RepoDigests: [`ghcr.io/ladrok/bot-dot-desktop@${sha('b')}`] },
@@ -203,12 +202,12 @@ test("botdot's images in the machine's Docker go with it (#2106), said with thei
   assert.match(done.said, /botdot's images are removed from this machine's Docker/);
   assert.match(done.said, /botdot is removed from this machine\./);
 
-  // One that something still uses stays, and is said, also when BOT_DOT_YES=1 answers.
+  // One a container of someone else's still uses stays, and is said, also when BOT_DOT_YES=1 answers.
   const other = rerun(t);
-  const ref = `ghcr.io/ladrok/bot-dot-desktop@${sha('b')}`;
-  const refused = uninstall(t, other, { given: { BOT_DOT_YES: '1' }, answers: { 'host.json': machineImages({ [ref]: 'Error response from daemon: conflict: unable to remove repository reference (must force) - container 0123 is using its referenced image' }) } });
+  const refused = uninstall(t, other, { given: { BOT_DOT_YES: '1' }, answers: { 'host.json': machineImages([{ Id: 'd'.repeat(64), Image: sha('2') }]) } });
   assert.equal(refused.status, 1, `${refused.said}\n${refused.stderr}`);
-  assert.ok(refused.said.includes(`  - botdot's images: ${ref} (see: sudo docker image rm ${ref})`), refused.said);
+  assert.ok(refused.calls.includes(`image rm ghcr.io/ladrok/bot-dot-desktop@${sha('b')}`) && refused.calls.includes(`image rm ${sha('2')}`), 'by name, then by its id; never forced');
+  assert.ok(refused.said.includes(`  - botdot's images: ${sha('2')} (see: sudo docker image rm ${sha('2')})`), refused.said);
   assert.ok(refused.calls.includes(`image rm ${sha('3')}`), 'the others go on');
 });
 

@@ -177,7 +177,8 @@ test('the installer removes no image of botdot by name: botdot decides which old
   // botdot's images in the machine's Docker (#2106), never forced, and the command it says for one that stayed.
   const removals = code.split('\n').filter((l) => /\bimage\s+(rm|prune)\b|\brmi\b|\b(system|container|volume|builder|buildx)\s+prune\b/.test(l)).map((l) => l.trim());
   assert.deepEqual(removals, [
-    `out="$($D image rm "$ref" </dev/null 2>&1)" || case "$out" in *'No such image'* | *'no such image'*) ;; *) images_left="$images_left $ref" ;; esac`,
+    'for ref in $i_refs; do $D image rm "$ref" </dev/null >/dev/null 2>&1 || true; done',
+    '$D image rm "$i_id" </dev/null >/dev/null 2>&1 || images_left="$images_left $i_id"',
     `else left "botdot's images:$images_left (see: sudo docker image rm$images_left)"; fi`,
     'case "$was" in sha256:*) $A image rm "$was" </dev/null >/dev/null 2>&1 || true ;; esac',
   ]);

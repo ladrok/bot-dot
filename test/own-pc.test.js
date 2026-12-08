@@ -245,3 +245,23 @@ test('a PC that dials again while its old connection is still open: the calls in
     assert.equal((await s.pc.run({ argv: ['true'] })).exit, 0, 'and it takes calls');
   } finally { await s.done(); }
 });
+
+test('a connection let in on a key that is gone before its hello (a new code traded, or Remove) is closed, never the PC in use', async () => {
+  // #2128 review: the key was checked at the upgrade only, so a PC whose key was replaced or removed between its
+  // upgrade and its hello became the current PC, took the calls, and wrote its state back over a removed one.
+  const { HELLO } = require('./own-pc-helpers');
+  for (const change of ['trade', 'remove']) {
+    const s = await setup();
+    try {
+      const key = await linked(s);
+      const { ws } = await dial({ port: s.port, headers: { 'X-Botdot-Key': key } }); // let in, has not said hello yet
+      assert.ok(ws, 'the old key is let in at the upgrade');
+      if (change === 'trade') await s.pc.trade(s.pc.makeLine().code, null); else await s.pc.remove();
+      ws.send(HELLO);
+      await waitFor(() => ws.closed, `${change}: the connection is closed`);
+      assert.equal(s.pc.connected(), false, `${change}: it is not the PC in use`);
+      assert.equal(ws.messages.some((o) => o.type === 'hello-ok'), false, `${change}: it was never told hello-ok`);
+      if (change === 'remove') assert.equal(s.pc.status().linked, false, 'remove: nothing was written back');
+    } finally { await s.done(); }
+  }
+});

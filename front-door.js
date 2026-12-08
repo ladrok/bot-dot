@@ -81,6 +81,7 @@ const limits = require('./lib/front-door/limits');
 const pages = require('./lib/front-door/pages');
 const calls = require('./lib/front-door/calls');
 const drops = require('./lib/front-door/drops');
+const ownPcLink = require('./lib/front-door/link');
 const loadFiles = require('./lib/front-door/load');
 const capacity = require('./lib/front-door/capacity');
 const blockRules = require('./lib/front-door/blocks');
@@ -411,6 +412,7 @@ const PAUSED = 'Your account is paused by the admin.';
 const tries = limits.create(); // failed sign-ins and sign-up links
 const callTries = limits.create(); // calls with a wrong key, or none, or to an account that doesn't exist
 const dropTries = limits.create(); // phones' requests with a code that was never made, or to an account that doesn't exist
+const linkTries = limits.create(); // an own PC's requests with a line's code that was never made or a key that is none, or to an account that doesn't exist
 
 // The challenges given out and not yet answered: challenge → { kind: 'create' | 'get', client, until, token?, name?,
 // userId? }. Asking for one needs no sign-in, so each client holds at most CHALLENGES_PER_CLIENT and all of them at
@@ -2446,7 +2448,7 @@ async function accountAction(req, res, name, action) {
 // and the Chief's key belongs to the Chief's tools inside the account, which never come through here. A phone's upload
 // (ADR 165) is the front door's alone to mark.
 // The sandbox's request for a file (#399) and its address are the front door's alone to say, too.
-const PASSED_OFF = new Set(['x-botdot-account', 'x-botdot-drop', 'x-botdot-room', 'x-chief-key', 'x-botdot-sandbox', 'x-botdot-sites', 'connection', 'keep-alive', 'proxy-connection', 'upgrade']);
+const PASSED_OFF = new Set(['x-botdot-account', 'x-botdot-drop', 'x-botdot-link', 'x-botdot-room', 'x-chief-key', 'x-botdot-sandbox', 'x-botdot-sites', 'connection', 'keep-alive', 'proxy-connection', 'upgrade']);
 function headersFor(req, account) {
   const out = {};
   for (const [k, v] of Object.entries(req.headers)) if (!PASSED_OFF.has(k)) out[k] = v;
@@ -2520,6 +2522,46 @@ function takeDrop(req, res, drop) {
   pass(req, res, drop.account, { path: drop.path, headers: drops.dropHeaders(req, drop.account, client, ORIGIN.protocol.slice(0, -1)), answered, notRunning: DROP_NOT_RUNNING });
 }
 
+// An own PC's line (ADR 330): the script, the connector and the trade of a code, passed on to the account's botdot server
+// without a session, marked, which lets them reach that code's parts alone. A code that was never made, or an account
+// that doesn't exist (answered the same), counts against the client, which is slowed down as sign-ins are.
+function takeConnect(req, res, link) {
+  if (slowedDown(req, res, linkTries, 'wrong lines')) return;
+  const client = clientOf(req);
+  if (!doors.accountExists(link.account) || doors.isSuspended(link.account)) {
+    failedTry(linkTries, client, 'lines');
+    req.resume();
+    return send(res, 404, { error: 'This line has expired. Make a new one in botdot\'s Settings.' });
+  }
+  const answered = (status) => { if (status === 404) failedTry(linkTries, client, 'lines'); };
+  pass(req, res, link.account, { path: link.path, headers: ownPcLink.linkHeaders(req, link.account, client, ORIGIN.protocol.slice(0, -1)), answered, notRunning: DROP_NOT_RUNNING });
+}
+
+// The connector's WebSocket (ADR 330): passed on to its account's botdot server without a session, which lets it in on the
+// PC's key alone. A wrong key, or an account that doesn't exist (answered as a wrong key), counts against the client.
+function takeLinkSocket(req, socket, link) {
+  const refuse = (line) => socket.end(`HTTP/1.1 ${line}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+  const client = clientOf(req);
+  if (linkTries.wait(client)) return refuse('429 Too Many Requests');
+  if (!doors.accountExists(link.account)) { failedTry(linkTries, client, 'keys'); return refuse('401 Unauthorized'); }
+  if (doors.isSuspended(link.account)) return refuse('503 Service Unavailable');
+  const up = net.connect(socketOf(link.account));
+  up.on('error', () => { refuse('502 Bad Gateway'); up.destroy(); });
+  up.on('connect', () => {
+    const headers = ownPcLink.linkHeaders(req, link.account, client, ORIGIN.protocol.slice(0, -1), true);
+    const lines = Object.entries(headers).flatMap(([k, v]) => [].concat(v).map((x) => `${k}: ${String(x).replace(/[\r\n]/g, '')}`));
+    up.write(`GET ${link.path} HTTP/1.1\r\n${lines.join('\r\n')}\r\n\r\n`);
+    up.once('data', (first) => {
+      if (/^HTTP\/1\.1 401/.test(first.toString('latin1', 0, 16))) failedTry(linkTries, client, 'keys');
+      socket.write(first);
+      socket.pipe(up);
+      up.pipe(socket);
+    });
+    up.on('close', () => socket.destroy());
+    socket.on('close', () => up.destroy());
+  });
+}
+
 // ---------- the server ----------
 
 const server = http.createServer({ requestTimeout: 0, headersTimeout: 60_000 }, async (req, res) => {
@@ -2575,6 +2617,9 @@ const server = http.createServer({ requestTimeout: 0, headersTimeout: 60_000 }, 
     if (p.startsWith('/call/')) return send(res, 404, { error: 'This is no call address.' });
     const drop = drops.dropOf(p);
     if (drop) return takeDrop(req, res, drop);
+    const connect = ownPcLink.connectOf(p);
+    if (connect) return takeConnect(req, res, connect);
+    if (ownPcLink.linkOf(p)) { req.resume(); return send(res, 426, { error: "This is the address of an own PC's connector, which dials it as a WebSocket." }, { Upgrade: 'websocket' }); }
     const account = doors.sessionAccount(sessionOf(req));
     if (account) doors.seen(account);
     if (account && isAdmin) return await adminRoutes(req, res, p, account);
@@ -2600,6 +2645,13 @@ const server = http.createServer({ requestTimeout: 0, headersTimeout: 60_000 }, 
 // A WebSocket (a bot's live screen): passed on as it is, with the account named, once its session is known.
 server.on('upgrade', (req, socket, head) => {
   socket.on('error', () => socket.destroy());
+  // An own PC's connector has no session: its key is what lets it in (takeLinkSocket).
+  let link = null;
+  try { if (String(req.headers.host || '').toLowerCase() === ORIGIN.host) link = ownPcLink.linkOf(new URL(req.url, ORIGIN.origin).pathname); } catch { /* a bad address is no connector's */ }
+  if (link) {
+    if (shutOut(clientOf(req))) return void socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+    return takeLinkSocket(req, socket, link);
+  }
   const account = String(req.headers.host || '').toLowerCase() === ORIGIN.host ? doors.sessionAccount(sessionOf(req)) : null;
   if (!account) { socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\nContent-Length: 0\r\n\r\n'); return; }
   if (account !== ADMIN && shutOut(clientOf(req))) { socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n'); return; }

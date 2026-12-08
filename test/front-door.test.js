@@ -388,6 +388,89 @@ test("a phone's upload reaches its account's botdot server without a session, ma
   } finally { stand.close(); }
 });
 
+// An own PC (ADR 330): its line and its connector have no session, only a code or a key.
+const connect = (p, { d = door, method = 'GET', headers = {} } = {}) => new Promise((resolve, reject) => {
+  const req = http.request({ host: '127.0.0.1', port: d.port, method, path: p, headers: { Host: `localhost:${d.port}`, ...headers } }, (res) => {
+    let text = '';
+    res.on('data', (c) => (text += c));
+    res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, text }));
+  });
+  req.on('error', reject);
+  req.end();
+});
+
+test("an own PC's line reaches its account's botdot server without a session, marked, with only what a PC sends", async () => {
+  await signUp('lou');
+  const code = 'L'.repeat(32);
+  const stand = await standIn(door, 'lou', { answer: (req) => (req.url.startsWith(`/api/connect/${code}`) ? [200, { ok: true }] : [404, { error: 'This line has expired.' }]) });
+  try {
+    const others = seenOf(stands);
+    for (const [from, to, method] of [[`/connect/lou/${code}`, `/api/connect/${code}`, 'GET'], [`/connect/lou/${code}/connector.py`, `/api/connect/${code}/connector.py`, 'GET'], [`/connect/lou/${code}/trade`, `/api/connect/${code}/trade`, 'POST']]) {
+      const r = await connect(from, { method, headers: { Cookie: 'theme=dark', 'X-Chief-Key': 'k', 'X-Botdot-Link': '0', 'X-Botdot-Account': 'bob', 'X-Botdot-Key': 'pc-key', 'X-Forwarded-For': '203.0.113.9' } });
+      assert.equal(r.status, 200, `${from}: ${r.text}`);
+      const got = stand.seen.at(-1);
+      assert.equal(got.url, to);
+      assert.deepEqual([got.headers['x-botdot-link'], got.headers['x-botdot-account'], got.headers['x-botdot-key']], ['1', 'lou', 'pc-key']);
+      for (const h of ['cookie', 'x-chief-key']) assert.equal(got.headers[h], undefined, h);
+    }
+    assert.equal(seenOf(stands), others, "no other account's botdot server saw it");
+    // A session's own request never carries the mark.
+    const { b } = await signUp('lou2');
+    await b.get('/api/bots', { 'X-Botdot-Link': '1' });
+    const mine = await standIn(door, 'lou2');
+    try {
+      await b.get('/api/bots', { 'X-Botdot-Link': '1' });
+      assert.equal(mine.seen.at(-1).headers['x-botdot-link'], undefined);
+    } finally { mine.close(); }
+    // An account that doesn't exist answers as a code that was never made; so does an address that is no line's.
+    const was = seenOf(stands);
+    assert.equal((await connect(`/connect/nobody-here/${code}`)).status, 404);
+    assert.equal((await connect('/connect/lou/short')).status, 302, 'not a line: the sign-in page');
+    assert.equal(seenOf(stands), was);
+    assert.equal((await connect('/link/lou')).status, 426, 'the connector\'s address is a WebSocket\'s');
+  } finally { stand.close(); }
+});
+
+test("an own PC's connector is passed on as a WebSocket, marked, with its key and nothing else of the PC's request, and a wrong key is counted", async () => {
+  const slow = await startFrontDoor();
+  try {
+    await signUp('moe', null, 'ES256', slow);
+    const stand = await standIn(slow, 'moe', { upgradeAs: (req) => (req.headers['x-botdot-key'] === 'right' ? null : 'HTTP/1.1 401 Unauthorized') });
+    try {
+      const ok = await slow.upgrade('/link/moe', { 'X-Botdot-Key': 'right', Cookie: 'theme=dark', 'X-Chief-Key': 'k', 'X-Botdot-Link': '0' });
+      assert.match(ok, /^HTTP\/1\.1 101/);
+      const got = stand.seen.at(-1);
+      assert.equal(got.url, '/api/link');
+      assert.deepEqual([got.headers['x-botdot-link'], got.headers['x-botdot-account'], got.headers['x-botdot-key'], got.headers.upgrade], ['1', 'moe', 'right', 'websocket']);
+      for (const h of ['cookie', 'x-chief-key']) assert.equal(got.headers[h], undefined, h);
+      // Wrong keys, and an account that doesn't exist, count against the client; then even the right key waits.
+      const answers = [];
+      for (let i = 0; i < 5; i++) answers.push((await slow.upgrade('/link/moe', { 'X-Botdot-Key': 'wrong' })).split('\r\n')[0]);
+      assert.deepEqual(answers, Array(5).fill('HTTP/1.1 401 Unauthorized'));
+      const seen = stand.seen.length;
+      assert.match(await slow.upgrade('/link/moe', { 'X-Botdot-Key': 'right' }), /^HTTP\/1\.1 429/);
+      assert.equal(stand.seen.length, seen, 'a slowed-down connector reaches no botdot server');
+      assert.equal((await slow.browser().post('/sign-in/options', {})).status, 200, 'a sign-in is not slowed down');
+    } finally { stand.close(); }
+    assert.match(await slow.upgrade('/link/nobody-here', { 'X-Botdot-Key': 'x', 'X-Forwarded-For': '198.51.100.9' }), /^HTTP\/1\.1 401/);
+  } finally { await slow.stop(); }
+});
+
+test("wrong lines are counted against the client as wrong drop codes are, and slow it down", async () => {
+  const slow = await startFrontDoor();
+  try {
+    await signUp('ned', null, 'ES256', slow);
+    const stand = await standIn(slow, 'ned', { answer: () => [404, { error: 'This line has expired.' }] });
+    try {
+      const statuses = [];
+      for (let i = 0; i < 7; i++) statuses.push((await connect(`/connect/ned/${String(i).repeat(32)}`, { d: slow })).status);
+      assert.deepEqual(statuses.slice(0, 5), [404, 404, 404, 404, 404]);
+      assert.ok(statuses.slice(5).every((s) => s === 429), `then slowed down: ${statuses}`);
+      assert.equal((await connect(`/connect/ned/${'z'.repeat(32)}`, { d: slow, headers: { 'X-Forwarded-For': '198.51.100.20' } })).status, 404, 'each client on its own');
+    } finally { stand.close(); }
+  } finally { await slow.stop(); }
+});
+
 test("a session's own request to a job's call is refused: a call goes to its call address, where it is counted", async () => {
   const { b } = await signUp('sam');
   const stand = await standIn(door, 'sam', KEYED);

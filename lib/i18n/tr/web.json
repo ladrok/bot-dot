@@ -2052,5 +2052,18 @@
   "Comment for {name}": "{name} için yorum",
   "Writing": "Yazıyor",
   "These passages aren't in this version of the file": "Bu bölümler dosyanın bu sürümünde yok",
-  "Edited after your comments": "Yorumlarından sonra düzenlendi"
+  "Edited after your comments": "Yorumlarından sonra düzenlendi",
+  "Expires in {time}": "{time} içinde süresi dolar",
+  "This line has expired.": "Bu komutun süresi doldu.",
+  "Own PC": "Kendi PC'n",
+  "Away since {when}": "{when} saatinden beri çevrimdışı",
+  "Waiting for your PC…": "PC'n bekleniyor…",
+  "A PC can't reach your botdot yet.": "Hiçbir PC henüz botdot'una ulaşamıyor.",
+  "Add your own PC": "Kendi PC'ni ekle",
+  "The bots will be root on this PC. Use a machine for the bots alone, one you would reinstall: Ubuntu 24.04 Server with 4 GB of memory and 20 GB of disk or more.": "Botlar bu PC'de root olacak. Yalnızca botlara ayırdığın, gerekirse yeniden kuracağın bir makine kullan: 4 GB bellekli ve 20 GB veya daha fazla diskli Ubuntu 24.04 Server.",
+  "Show the line": "Komutu göster",
+  "Paste this line in a terminal on that PC:": "Bu komutu o PC'deki bir terminale yapıştır:",
+  "Download the script": "Betiği indir",
+  "New line": "Yeni komut",
+  "Remove this PC? Its connector stops and disables itself, and your bots can no longer reach it. Nothing else is deleted from it.": "Bu PC kaldırılsın mı? Bağlayıcısı durur ve kendini devre dışı bırakır, botların ona bir daha ulaşamaz. Üzerinden başka hiçbir şey silinmez."
 }

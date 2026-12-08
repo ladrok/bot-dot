@@ -2112,5 +2112,18 @@
   "Comment for {name}": "Comentario para {name}",
   "Writing": "Escribiendo",
   "These passages aren't in this version of the file": "Estos pasajes no están en esta versión del archivo",
-  "Edited after your comments": "Editado tras tus comentarios"
+  "Edited after your comments": "Editado tras tus comentarios",
+  "Expires in {time}": "Caduca en {time}",
+  "This line has expired.": "Esta línea ha caducado.",
+  "Own PC": "PC propio",
+  "Away since {when}": "Sin conexión desde {when}",
+  "Waiting for your PC…": "Esperando tu PC…",
+  "A PC can't reach your botdot yet.": "Ningún PC puede llegar todavía a tu botdot.",
+  "Add your own PC": "Añadir tu PC propio",
+  "The bots will be root on this PC. Use a machine for the bots alone, one you would reinstall: Ubuntu 24.04 Server with 4 GB of memory and 20 GB of disk or more.": "Los bots serán root en este PC. Usa una máquina solo para los bots, una que no te importaría reinstalar: Ubuntu 24.04 Server con 4 GB de memoria y 20 GB de disco o más.",
+  "Show the line": "Ver la línea",
+  "Paste this line in a terminal on that PC:": "Pega esta línea en una terminal de ese PC:",
+  "Download the script": "Descargar el script",
+  "New line": "Línea nueva",
+  "Remove this PC? Its connector stops and disables itself, and your bots can no longer reach it. Nothing else is deleted from it.": "¿Quitar este PC? Su conector se detiene y se desactiva, y tus bots ya no podrán llegar a él. No se elimina nada más de él."
 }

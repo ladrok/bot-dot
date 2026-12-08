@@ -120,7 +120,7 @@ async function startFrontDoor({ env = {}, sockets: socketsDir, tries = 3 } = {})
 
 // A stand-in botdot server on `account`'s socket: answers every request with what it was sent, and keeps it, with
 // its body. answer(req): [status, body] to answer instead, as a botdot server checking a call's key does.
-function standIn(door, account, { answer = null } = {}) {
+function standIn(door, account, { answer = null, upgradeAs = null } = {}) {
   const seen = [];
   const file = path.join(door.sockets, account, 'botdot.sock');
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
@@ -137,6 +137,8 @@ function standIn(door, account, { answer = null } = {}) {
   });
   server.on('upgrade', (req, socket) => {
     seen.push({ method: req.method, url: req.url, headers: req.headers, upgrade: true });
+    const refused = upgradeAs?.(req); // 'HTTP/1.1 401 Unauthorized' and the like, as botdot refuses a key
+    if (refused) return socket.end(`${refused}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
     socket.end(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nAccount: ${req.headers['x-botdot-account']}\r\n\r\n`);
   });
   return new Promise((resolve) => server.listen(file, () => resolve({ seen, file, close: () => server.close() })));

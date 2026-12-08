@@ -1992,5 +1992,18 @@
   "Comment for {name}": "{name}へのコメント",
   "Writing": "書き込み中",
   "These passages aren't in this version of the file": "これらの箇所は、このバージョンのファイルにはありません",
-  "Edited after your comments": "コメント後に編集済み"
+  "Edited after your comments": "コメント後に編集済み",
+  "Expires in {time}": "あと{time}で期限切れ",
+  "This line has expired.": "このコマンドは期限切れです。",
+  "Own PC": "自分のPC",
+  "Away since {when}": "{when}から離脱中",
+  "Waiting for your PC…": "PCを待っています…",
+  "A PC can't reach your botdot yet.": "PCはまだbotdotに接続できません。",
+  "Add your own PC": "自分のPCを追加",
+  "The bots will be root on this PC. Use a machine for the bots alone, one you would reinstall: Ubuntu 24.04 Server with 4 GB of memory and 20 GB of disk or more.": "このPCではボットがrootになります。ボット専用で、いつでも再インストールできるマシンを使ってください：メモリ4GB以上、ディスク20GB以上のUbuntu 24.04 Server。",
+  "Show the line": "コマンドを表示",
+  "Paste this line in a terminal on that PC:": "そのPCのターミナルにこのコマンドを貼り付けてください：",
+  "Download the script": "スクリプトをダウンロード",
+  "New line": "新しいコマンド",
+  "Remove this PC? Its connector stops and disables itself, and your bots can no longer reach it. Nothing else is deleted from it.": "このPCを削除しますか？コネクタは停止して自分で無効になり、ボットはこのPCに接続できなくなります。PC上のほかのものは削除されません。"
 }

@@ -2052,5 +2052,18 @@
   "Comment for {name}": "Reactie voor {name}",
   "Writing": "Schrijft",
   "These passages aren't in this version of the file": "Deze passages staan niet in deze versie van het bestand",
-  "Edited after your comments": "Bewerkt na je reacties"
+  "Edited after your comments": "Bewerkt na je reacties",
+  "Expires in {time}": "Verloopt over {time}",
+  "This line has expired.": "Deze regel is verlopen.",
+  "Own PC": "Eigen pc",
+  "Away since {when}": "Offline sinds {when}",
+  "Waiting for your PC…": "Wachten op je pc…",
+  "A PC can't reach your botdot yet.": "Een pc kan je botdot nog niet bereiken.",
+  "Add your own PC": "Je eigen pc toevoegen",
+  "The bots will be root on this PC. Use a machine for the bots alone, one you would reinstall: Ubuntu 24.04 Server with 4 GB of memory and 20 GB of disk or more.": "De bots worden root op deze pc. Gebruik een machine alleen voor de bots, een die je zou herinstalleren: Ubuntu 24.04 Server met 4 GB geheugen en 20 GB schijfruimte of meer.",
+  "Show the line": "Regel tonen",
+  "Paste this line in a terminal on that PC:": "Plak deze regel in een terminal op die pc:",
+  "Download the script": "Script downloaden",
+  "New line": "Nieuwe regel",
+  "Remove this PC? Its connector stops and disables itself, and your bots can no longer reach it. Nothing else is deleted from it.": "Deze pc verwijderen? De koppeling stopt en schakelt zichzelf uit, en je bots kunnen er niet meer bij. Er wordt verder niets van verwijderd."
 }

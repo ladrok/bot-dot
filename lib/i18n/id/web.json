@@ -1992,5 +1992,18 @@
   "Comment for {name}": "Komentar untuk {name}",
   "Writing": "Menulis",
   "These passages aren't in this version of the file": "Bagian ini tidak ada di versi file ini",
-  "Edited after your comments": "Diedit setelah komentarmu"
+  "Edited after your comments": "Diedit setelah komentarmu",
+  "Expires in {time}": "Berakhir dalam {time}",
+  "This line has expired.": "Baris perintah ini sudah kedaluwarsa.",
+  "Own PC": "PC sendiri",
+  "Away since {when}": "Terputus sejak {when}",
+  "Waiting for your PC…": "Menunggu PC-mu…",
+  "A PC can't reach your botdot yet.": "Belum ada PC yang bisa menjangkau botdot-mu.",
+  "Add your own PC": "Tambah PC sendiri",
+  "The bots will be root on this PC. Use a machine for the bots alone, one you would reinstall: Ubuntu 24.04 Server with 4 GB of memory and 20 GB of disk or more.": "Bot akan menjadi root di PC ini. Pakai mesin khusus untuk bot, yang siap kamu instal ulang: Ubuntu 24.04 Server dengan memori 4 GB dan disk 20 GB atau lebih.",
+  "Show the line": "Tampilkan baris perintah",
+  "Paste this line in a terminal on that PC:": "Tempel baris perintah ini di terminal PC itu:",
+  "Download the script": "Unduh skrip",
+  "New line": "Baris perintah baru",
+  "Remove this PC? Its connector stops and disables itself, and your bots can no longer reach it. Nothing else is deleted from it.": "Hapus PC ini? Konektornya berhenti dan menonaktifkan dirinya sendiri, dan bot-botmu tidak bisa lagi menjangkaunya. Tidak ada hal lain yang dihapus darinya."
 }

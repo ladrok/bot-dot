@@ -853,5 +853,8 @@
   "Write the comment.": "请写下评论。",
   "There are too many comments on this file. Delete some first.": "这个文件的评论太多了。请先删除一些。",
   "No such comment.": "没有这条评论。",
-  "A comment that was sent can no longer be changed.": "已发送的评论不能再修改。"
+  "A comment that was sent can no longer be changed.": "已发送的评论不能再修改。",
+  "Checking your own PC": "正在查看自己的电脑",
+  "Not done: the owner links or removes their own PC, in Settings → Computer. Nothing was changed.": "未执行：自己的电脑由所有者在设置 → 电脑 中连接或移除。没有做任何修改。",
+  "A PC can't reach your botdot yet.": "还没有电脑能连到你的 botdot。"
 }

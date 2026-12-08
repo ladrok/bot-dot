@@ -55,5 +55,6 @@ test("the Chief's tools are about 25k characters shorter", () => {
   // 125.6k: root on add_job, update_job, add_my_job and update_my_job, a file job's folder on the account's computer (ADR 310).
   // 126.4k: standing_orders, what botdot does by itself for the owner, listed and ended by chat (ADR 322).
   // 126.6k: home on add_tile and update_tile, what a tile shows on Home (ADR 325).
-  assert.ok(size < 126_700, `${size} characters`);
+  // 127.0k: own_pc_status, whether the owner's own PC is connected (ADR 330).
+  assert.ok(size < 127_000, `${size} characters`);
 });

@@ -871,5 +871,8 @@
   "Write the comment.": "Напишите комментарий.",
   "There are too many comments on this file. Delete some first.": "У этого файла слишком много комментариев. Сначала удалите несколько.",
   "No such comment.": "Такого комментария нет.",
-  "A comment that was sent can no longer be changed.": "Отправленный комментарий больше нельзя изменить."
+  "A comment that was sent can no longer be changed.": "Отправленный комментарий больше нельзя изменить.",
+  "Checking your own PC": "Проверяет свой ПК",
+  "Not done: the owner links or removes their own PC, in Settings → Computer. Nothing was changed.": "Не выполнено: свой ПК подключает и удаляет владелец, в «Настройки → Компьютер». Ничего не изменено.",
+  "A PC can't reach your botdot yet.": "ПК пока не может подключиться к вашему botdot."
 }

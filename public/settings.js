@@ -532,8 +532,9 @@ function wireLanguage(root) {
 // Advanced on, a server that knows the account's own boat.dev key (`boat-own-key`, ADR 263) draws a Computer section
 // instead, where the key is added, replaced or removed and, while the account pays with it, the owner chooses both.
 const ownKeyShown = () => state.features.includes('boat-own-key') && advanced();
-const computerRowHTML = () => (ownKeyShown()
-  ? `<details class="bs-row bs-more" id="computer-card"><summary><b>${tr('Computer')}</b><span class="bs-val" id="computer-place-val"></span>${CHEV}</summary><div class="bs-body" id="computer-body"><span class="faint">${tr('Loading…')}</span></div></details>`
+const ownPcShown = () => state.features.includes('own-pc') && advanced();
+const computerRowHTML = () => (ownKeyShown() || ownPcShown()
+  ? `<details class="bs-row bs-more" id="computer-card"><summary><b>${tr('Computer')}</b><span class="bs-val" id="computer-place-val"></span>${CHEV}</summary><div class="bs-body" id="computer-body"><div id="computer-keys">${ownKeyShown() ? `<span class="faint">${tr('Loading…')}</span>` : ''}</div><div id="own-pc"></div></div></details>`
   : state.features.includes('boat-size') && state.status?.boat ? `<div class="bs-row" id="boat-size-card" hidden><b>${tr('Computer')}</b><span class="bs-val" id="computer-place-val"></span></div>` : '');
 const boatSizeLabel = (id) => id.charAt(0).toUpperCase() + id.slice(1);
 const COMPUTER_PLACES = { linux: tr('This machine'), boat: tr('External Virtual PC') };
@@ -549,8 +550,10 @@ const sizeName = (z) => `${boatSizeLabel(z.id)} · ${tr('{cpus} CPUs · {memory}
 async function loadComputerCard(root) {
   const card = $('#computer-card', root);
   if (!card) return;
-  const body = $('#computer-body', root);
+  const body = $('#computer-keys', root);
   const val = $('#computer-place-val', root);
+  if (ownPcShown()) ownPcSection(root);
+  if (!ownKeyShown()) return;
   const paint = async () => {
     let key;
     try { key = await api('/settings/boat-key'); } catch (e) { body.textContent = e.message; return; }
@@ -613,6 +616,90 @@ async function loadComputerCard(root) {
   card.addEventListener('toggle', () => { if (card.open && !card.dataset.drawn) { card.dataset.drawn = '1'; paint(); } });
   // The row's value is known without opening it.
   api('/settings/computer').then((w) => { if (w?.place && state.status?.boat) val.textContent = COMPUTER_PLACES[w.place] || ''; }, () => {});
+}
+// ---------- the account's own PC (#2122, ADR 330) ----------
+
+// Under Computer with Advanced on: a PC of the owner's, linked with one pasted line. "Add your own PC" first says what it
+// means (the bots will be root there), then shows the line with its copy button, the script to read and its ten minutes,
+// and waits: the section turns to Connected with the PC's name, CPUs and memory by itself, and stays as Connected, or Away
+// since a time, with Remove. A botdot that only this computer reaches shows no line, as the phone's upload has none (ADR 165).
+const OWN_PC_POLL_MS = 3000;
+function ownPcSection(root) {
+  const box = $('#own-pc', root);
+  if (!box) return;
+  let step = 'idle'; // idle, explain (what it means), line (the line, waiting for the PC)
+  let line = null; // { line, scriptUrl, expires }
+  let drawn = '';
+  let pc = null;
+  const left = () => (line ? Math.max(0, Date.parse(line.expires) - Date.now()) : 0);
+  const clock = () => {
+    const el = $('#opc-left', box);
+    if (!el) return;
+    const s = Math.ceil(left() / 1000);
+    el.textContent = s > 0 ? tr('Expires in {time}', { time: `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }) : tr('This line has expired.');
+  };
+  const facts = (p) => [p.name, p.cpus && p.memory ? tr('{cpus} CPUs · {memory} GB', { cpus: p.cpus, memory: Math.max(1, Math.round(p.memory / 1024 ** 3)) }) : ''].filter(Boolean).join(' · ');
+  const note = (text, bad = false) => { const n = $('#opc-note', box); if (n) { n.textContent = text; n.classList.toggle('danger-text', bad); } };
+  const row = (label, value, extra = '') => `<div class="bs-row"><b>${label}</b><span class="bs-val${extra}">${value}</span></div>`;
+
+  function html() {
+    const word = tr('Own PC');
+    if (pc.linked && pc.connected) return `${row(word, esc(tr('Connected')))}${pc.name ? `<div class="bs-row"><span class="faint">${esc(facts(pc))}</span></div>` : ''}${removeHTML()}`;
+    if (pc.linked) {
+      const where = pc.awaySince ? esc(tr('Away since {when}', { when: fmtTime(pc.awaySince) })) : esc(tr('Waiting for your PC…'));
+      return `${row(word, where, pc.awaySince ? ' bs-warn' : '')}${pc.name ? `<div class="bs-row"><span class="faint">${esc(facts(pc))}</span></div>` : ''}${removeHTML()}`;
+    }
+    if (!pc.reachable) return row(word, esc(tr("A PC can't reach your botdot yet.")));
+    if (step === 'idle') return `<div class="bs-row"><b>${word}</b><button type="button" class="btn sm" id="opc-add">${esc(tr('Add your own PC'))}</button></div>`;
+    if (step === 'explain') {
+      return `<div class="bs-row"><b>${word}</b></div><p>${esc(tr('The bots will be root on this PC. Use a machine for the bots alone, one you would reinstall: Ubuntu 24.04 Server with 4 GB of memory and 20 GB of disk or more.'))}</p>
+        <div class="bs-row"><button type="button" class="btn primary sm" id="opc-show">${esc(tr('Show the line'))}</button><button type="button" class="btn sm" id="opc-cancel">${esc(tr('Cancel'))}</button></div>`;
+    }
+    return `<div class="bs-row"><b>${word}</b><span class="bs-val">${esc(tr('Waiting for your PC…'))}</span></div>
+      <p>${esc(tr('Paste this line in a terminal on that PC:'))}</p>
+      <div class="bs-row key-row"><code class="own-pc-line" id="opc-line">${esc(line?.line || '')}</code><button type="button" class="btn sm" data-copy="${esc(line?.line || '')}">${esc(tr('Copy'))}</button></div>
+      <div class="bs-row"><a href="${esc(line?.scriptUrl || '#')}" download="botdot-connect.sh" target="_blank" rel="noopener">${esc(tr('Download the script'))}</a><span class="faint" id="opc-left"></span><button type="button" class="btn sm" id="opc-new">${esc(tr('New line'))}</button></div>`;
+  }
+  const removeHTML = () => `<div class="bs-row"><button type="button" class="btn sm danger" id="opc-remove">${esc(tr('Remove'))}</button></div>`;
+
+  function wire() {
+    const on = (id, fn) => { const b = $(id, box); if (b) b.onclick = fn; };
+    on('#opc-add', () => { step = 'explain'; draw(true); });
+    on('#opc-cancel', () => { step = 'idle'; draw(true); });
+    on('#opc-show', makeLine);
+    on('#opc-new', makeLine);
+    on('#opc-remove', async () => {
+      if (!(await askFirst(tr('Remove this PC? Its connector stops and disables itself, and your bots can no longer reach it. Nothing else is deleted from it.'), tr('Remove')))) return;
+      try { await api('/settings/own-pc', { method: 'DELETE' }); toast(tr('Removed')); step = 'idle'; line = null; await refresh(true); note(''); } catch (err) { toast(err.message, true); }
+    });
+  }
+  async function makeLine() {
+    try { line = await api('/settings/own-pc/line', { method: 'POST' }); step = 'line'; draw(true); } catch (err) { toast(err.message, true); }
+  }
+  function draw(force = false) {
+    if (!pc) return;
+    const sig = JSON.stringify([pc, step, line?.line]);
+    if (!force && sig === drawn) return;
+    drawn = sig;
+    box.innerHTML = `${html()}<p class="faint" id="opc-note" role="status"></p>`;
+    wire();
+    clock();
+  }
+  async function refresh(force = false) {
+    try { pc = await api('/settings/own-pc'); } catch (err) { if (!pc) box.textContent = err.message; return; }
+    if (pc.linked && step !== 'idle') { step = 'idle'; line = null; } // it linked: the line is done with
+    draw(force);
+  }
+  // While this section is on the page: the countdown every second, the state every few seconds, only while the card is open.
+  const card = $('#computer-card', root);
+  let last = 0;
+  const timer = setInterval(() => {
+    if (!box.isConnected) return clearInterval(timer);
+    if (card && !card.open) return;
+    clock();
+    if (Date.now() - last >= OWN_PC_POLL_MS) { last = Date.now(); refresh(); }
+  }, 1000);
+  refresh(true);
 }
 // The account's bots with a computer move along with its place: their files copied or not (#556, ADR 091).
 function askMovePlace(to) {

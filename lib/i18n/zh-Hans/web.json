@@ -1992,5 +1992,18 @@
   "Comment for {name}": "给 {name} 的评论",
   "Writing": "正在写",
   "These passages aren't in this version of the file": "这个版本的文件中没有这些段落",
-  "Edited after your comments": "已根据你的评论修改"
+  "Edited after your comments": "已根据你的评论修改",
+  "Expires in {time}": "{time} 后过期",
+  "This line has expired.": "这条命令已过期。",
+  "Own PC": "自己的电脑",
+  "Away since {when}": "自 {when} 起离线",
+  "Waiting for your PC…": "正在等你的电脑……",
+  "A PC can't reach your botdot yet.": "还没有电脑能连到你的 botdot。",
+  "Add your own PC": "添加自己的电脑",
+  "The bots will be root on this PC. Use a machine for the bots alone, one you would reinstall: Ubuntu 24.04 Server with 4 GB of memory and 20 GB of disk or more.": "机器人在这台电脑上将拥有 root 权限。请用专供机器人使用、随时可以重装的机器：Ubuntu 24.04 Server，内存 4 GB、磁盘 20 GB 或更多。",
+  "Show the line": "显示命令",
+  "Paste this line in a terminal on that PC:": "把这条命令粘贴到那台电脑的终端里：",
+  "Download the script": "下载脚本",
+  "New line": "新命令",
+  "Remove this PC? Its connector stops and disables itself, and your bots can no longer reach it. Nothing else is deleted from it.": "移除这台电脑？它的连接器会停止并自行停用，你的机器人也无法再连到它。电脑上的其他内容都不会被删除。"
 }

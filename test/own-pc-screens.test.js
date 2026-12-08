@@ -38,7 +38,7 @@ async function setup({ kit = 'ready', kitAfter = 'ready', looks = 0, early = fal
   const key = (await pc.trade(pc.makeLine().code, null)).key;
   const sim = {
     calls: [], kit, kitAfter, installing: looks, files: new Map(), screens: new Set(), bridges: new Set(), bridgeDown: false,
-    secrets: [], proxyFails: false, kitStarts: 0, endFails: false, failedStep: 'Camoufox (exit 1)', requests: [],
+    secrets: [], proxyFails: false, kitStarts: 0, endFails: false, restFails: false, failedStep: 'Camoufox (exit 1)', requests: [],
   };
   const answer = (c) => {
     sim.calls.push(c);
@@ -50,7 +50,10 @@ async function setup({ kit = 'ready', kitAfter = 'ready', looks = 0, early = fal
         if (sim.kit === 'failed') return out(`failed\n${sim.failedStep}\nthe log's last line\n`);
         return out('version old\n');
       }
-      if (c.argv[2] === S.REST_SCREEN) sim.screens.delete(8100 + Number(c.argv[4])); // a rested screen is down
+      if (c.argv[2] === S.REST_SCREEN) {
+        if (sim.restFails) return out('', 1);
+        sim.screens.delete(8100 + Number(c.argv[4])); // a rested screen is down
+      }
       if (c.argv[2] === S.END_SCREEN) {
         if (sim.endFails) return out('', 1);
         sim.screens.delete(8100 + Number(c.argv[4])); // the desktop and the bridge of that number are gone
@@ -562,6 +565,86 @@ test("a bridge that is rested and its screen started again gets the proxy again,
   } finally { await s.done(); }
 });
 
+// A proxied command is handed the proxy first, on the connection it runs on (review of #2135): the run's proxy was handed to the
+// bridge once, as the run started, and a PC that reconnects or a bridge that rests mid-run leaves the forwarder of its commands gone.
+const commandRuns = (s, text) => s.sim.calls.filter((c) => c.op === 'run' && c.user === 'box' && c.argv.at(-1) === text);
+
+test("a proxied command after the PC reconnects hands the proxy to the new bridge first, then runs through the forwarder", async () => {
+  const s = await setup();
+  try {
+    assert.deepEqual(await s.facade.setProxy('ann', PROXY), { ok: true });
+    assert.equal((await s.facade.runShell('ann', { command: 'curl x', proxied: true })).code, 0);
+    assert.equal(proxyHands(s).length, 1, 'handed once on this connection, not again for a command');
+    await pcReboots(s);
+    const r = await s.facade.runShell('ann', { command: 'curl y', proxied: true });
+    assert.equal(r.code, 0);
+    const hands = proxyHands(s);
+    assert.equal(hands.length, 2, 'handed again, with applyProxy not run');
+    assert.equal(hands[1].payload.proxy.pass, 'p4ss');
+    const [ran] = commandRuns(s, 'curl y');
+    assert.equal(ran.env.HTTPS_PROXY, 'http://127.0.0.1:47311');
+    const bridgeStart = s.screenCalls('start').filter((c) => c.argv.includes('/usr/local/bin/camoufox-browser')).at(-1);
+    assert.ok(s.sim.calls.indexOf(bridgeStart) < s.sim.calls.indexOf(ran) && s.sim.calls.indexOf(s.sim.calls.findLast((c) => c.op === 'run' && c.argv[3] === S.TYPE_SECRET)) < s.sim.calls.indexOf(ran), 'the bridge was started and given the proxy before the command ran');
+    assert.equal(supervisorStarts(s).length, 0, 'no screen was started for it');
+    await s.facade.runShell('ann', { command: 'curl z', proxied: true });
+    assert.equal(proxyHands(s).length, 2, 'a second command on the same connection hands nothing more');
+    // A command with no proxy hands nothing and needs no bridge.
+    await s.facade.runShell('ann', { command: 'echo plain' });
+    assert.equal(proxyHands(s).length, 2);
+  } finally { await s.done(); }
+});
+
+test("a proxied command after its bridge rested hands the proxy again, and runs", async () => {
+  const s = await setup();
+  try {
+    assert.deepEqual(await s.facade.setProxy('ann', PROXY), { ok: true });
+    await s.facade.runShell('ann', { command: 'curl x', proxied: true });
+    s.clock.tick(31 * 60_000);
+    assert.deepEqual(await s.facade.restIdle(), ['ann']);
+    assert.equal(droppedFiles(s).length, 1);
+    const r = await s.facade.runShell('ann', { command: 'curl y', proxied: true });
+    assert.equal(r.code, 0);
+    assert.equal(proxyHands(s).length, 2, 'handed to the bridge that starts again');
+    assert.equal(commandRuns(s, 'curl y').length, 1);
+    s.clock.tick(31 * 60_000);
+    assert.deepEqual(await s.facade.restIdle(), ['ann'], 'and it is tracked again, so it rests again');
+  } finally { await s.done(); }
+});
+
+test("a proxied command whose proxy can't be handed again fails with the reason, runs nothing, and the next one tries again", async () => {
+  const s = await setup();
+  try {
+    assert.deepEqual(await s.facade.setProxy('ann', PROXY), { ok: true });
+    await s.facade.runShell('ann', { command: 'curl x', proxied: true });
+    await pcReboots(s);
+    s.sim.proxyFails = true;
+    const r = await s.facade.runShell('ann', { command: 'curl y', proxied: true });
+    assert.equal(r.code, null);
+    assert.match(r.error, /proxy was refused/);
+    assert.equal(commandRuns(s, 'curl y').length, 0, 'the command did not run, not even without the proxy');
+    s.sim.proxyFails = false;
+    assert.equal((await s.facade.runShell('ann', { command: 'curl y', proxied: true })).code, 0);
+    assert.equal(commandRuns(s, 'curl y').length, 1);
+    // The PC away: said, and nothing sent.
+    s.ws.close();
+    await waitFor(() => !s.pc.connected(), 'the PC to go');
+    const before = s.sim.calls.length;
+    const away = await s.facade.runShell('ann', { command: 'curl w', proxied: true });
+    assert.match(away.error, /Your own PC is away/);
+    assert.equal(s.sim.calls.length, before);
+  } finally { await s.done(); }
+});
+
+test("a proxied command of a bot whose proxy was never handed to the PC in this process does not run: botdot does not know what to sign into", async () => {
+  const s = await setup();
+  try {
+    const r = await s.facade.runShell('ann', { command: 'curl x', proxied: true });
+    assert.equal(r.code, null);
+    assert.match(r.error, /proxy/i);
+    assert.equal(commandRuns(s, 'curl x').length, 0);
+  } finally { await s.done(); }
+});
+
 test("a bot that clears its proxy has nothing to track, and a proxy that can't be had still leaves its bridge to end", async () => {
   const s = await setup();
   try {
@@ -653,6 +736,124 @@ test("a bot deleted while the PC is there but its end fails is held too, and the
     await waitFor(() => s.numbers.held().length === 0, 'the owed end to run');
     assert.equal(ends().length, 2);
     assert.equal(s.numbers.of('carol'), 1);
+  } finally { await s.done(); }
+});
+
+// A rest or a move while the PC is away leaves the screen there: botdot keeps the rest it owes (computer-screens-owed.json), and
+// runs it on the PC's next connection, or before a screen starts, so nothing stays signed into the bot's proxy (review of #2135).
+// The rests that ran since `s.mark` (a screen that starts runs a rest first, to end what an earlier start left).
+const rests = (s) => s.sim.calls.slice(s.mark || 0).filter((c) => c.op === 'run' && c.argv[2] === S.REST_SCREEN && c.argv[4] === '11');
+async function awayWithScreen(s) {
+  await s.facade.request('ann', '/status'); // ann has seat 1, display :11
+  s.mark = s.sim.calls.length;
+  s.ws.close();
+  await waitFor(() => !s.pc.connected(), 'the PC to go');
+}
+
+test("a screen rested after 30 minutes while the PC is away is owed its rest, which runs on the PC's next connection", async () => {
+  const s = await setup({ early: true });
+  try {
+    await awayWithScreen(s);
+    s.clock.tick(31 * 60_000);
+    await s.facade.restIdle();
+    assert.equal(rests(s).length, 0, 'the PC was away: nothing could be rested');
+    assert.deepEqual(s.numbers.owed(), [{ bot: 'ann', screen: 1 }], 'the rest is owed');
+    assert.deepEqual(screensLib.create(s.dir).owed(), [{ bot: 'ann', screen: 1 }], "and a restart of botdot keeps it");
+    s.link = await s.dial();
+    await waitFor(() => rests(s).length === 1, 'REST_SCREEN to run on the reconnected PC');
+    assert.equal(rests(s)[0].user, undefined, 'as root, as every end of a screen');
+    await waitFor(() => s.numbers.owed().length === 0, 'the rest to be paid');
+    await waitFor(() => droppedFiles(s).length === 1, "the proxy file to be taken away");
+    await s.facade.restIdle();
+    assert.equal(rests(s).length, 1, 'rested once');
+  } finally { await s.done(); }
+});
+
+test("a bot moved off the PC while it is away: its screen there is owed its rest and not forgotten, and the next connection rests it", async () => {
+  const s = await setup({ early: true });
+  try {
+    await awayWithScreen(s);
+    s.kinds.ann = 'linux';
+    assert.equal(await s.facade.leave('ann'), true);
+    assert.equal(rests(s).length, 0);
+    assert.deepEqual(s.numbers.owed(), [{ bot: 'ann', screen: 1 }]);
+    s.link = await s.dial();
+    await waitFor(() => rests(s).length === 1, 'REST_SCREEN to run on the reconnected PC');
+    await waitFor(() => s.numbers.owed().length === 0, 'the rest to be paid');
+    assert.equal(droppedFiles(s).length, 1);
+  } finally { await s.done(); }
+});
+
+test("a bridge of a bot that only runs commands, rested or moved while the PC is away, is rested on the next connection too", async () => {
+  const s = await setup({ early: true });
+  try {
+    await proxiedCommandsOnly(s);
+    s.ws.close();
+    await waitFor(() => !s.pc.connected(), 'the PC to go');
+    s.clock.tick(31 * 60_000);
+    await s.facade.restIdle();
+    assert.equal(rests(s).length, 0, 'the PC was away');
+    assert.deepEqual(s.numbers.owed(), [{ bot: 'ann', screen: 1 }]);
+    s.link = await s.dial();
+    await waitFor(() => rests(s).length === 1 && droppedFiles(s).length === 1, 'its bridge to be rested and its proxy file taken away');
+  } finally { await s.done(); }
+});
+
+test("a rest that is owed does not end a screen that its bot starts on the new connection: it runs before the screen starts, never after", async () => {
+  const s = await setup(); // no early start: the bot's own tool is the first thing on the new connection
+  try {
+    await awayWithScreen(s);
+    s.clock.tick(31 * 60_000);
+    await s.facade.restIdle();
+    assert.deepEqual(s.numbers.owed(), [{ bot: 'ann', screen: 1 }]);
+    s.link = await s.dial();
+    await s.facade.request('ann', '/status');
+    const lastStart = s.sim.calls.findLastIndex((c) => c.op === 'start' && c.env?.SCREEN === '11');
+    assert.ok(lastStart >= s.mark, 'the screen started again');
+    assert.ok(s.sim.calls.indexOf(rests(s)[0]) < lastStart, 'the rest ran before the new screen started');
+    assert.equal(s.sim.calls.slice(lastStart).filter((c) => c.argv?.[2] === S.REST_SCREEN).length, 0, 'and none after it');
+    assert.deepEqual(s.numbers.owed(), []);
+    // Later calls do not run it again over the live screen.
+    const ran = rests(s).length;
+    await s.facade.request('ann', '/status');
+    assert.equal(rests(s).length, ran);
+    assert.deepEqual(await s.facade.screenState('ann'), { state: 'running' });
+  } finally { await s.done(); }
+});
+
+test("a bot deleted while its rest is owed: the end (END_SCREEN) holds its number, and the rest is no longer owed", async () => {
+  const s = await setup({ early: true });
+  try {
+    await awayWithScreen(s);
+    s.clock.tick(31 * 60_000);
+    await s.facade.restIdle();
+    assert.equal(s.numbers.owed().length, 1);
+    await s.facade.free('ann');
+    assert.deepEqual(s.numbers.owed(), []);
+    assert.deepEqual(s.numbers.held(), [{ bot: 'ann', screen: 1 }]);
+    s.link = await s.dial();
+    await waitFor(() => s.numbers.held().length === 0, 'the held end to run');
+    assert.equal(s.sim.calls.filter((c) => c.op === 'run' && c.argv[2] === S.END_SCREEN).length, 1);
+    assert.equal(rests(s).length, 0, 'no rest in its place');
+  } finally { await s.done(); }
+});
+
+test("a rest that fails with the PC there is owed too, and the next connection runs it", async () => {
+  const s = await setup({ early: true });
+  try {
+    await s.facade.request('ann', '/status');
+    s.clock.tick(31 * 60_000);
+    s.mark = s.sim.calls.length;
+    s.sim.restFails = true;
+    await s.facade.restIdle();
+    assert.equal(rests(s).length, 1, 'it was tried');
+    s.sim.restFails = false;
+    assert.deepEqual(s.numbers.owed(), [{ bot: 'ann', screen: 1 }]);
+    s.ws.close();
+    await waitFor(() => !s.pc.connected(), 'the PC to go');
+    s.link = await s.dial();
+    await waitFor(() => s.numbers.owed().length === 0, 'the rest to run');
+    assert.equal(rests(s).length, 2, 'tried again on the new connection');
   } finally { await s.done(); }
 });
 

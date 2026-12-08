@@ -146,8 +146,16 @@ test('what a command answers: its exit code, a time limit that ran out (124, as 
 });
 
 test("a command through a proxy goes through its bridge's forwarder on the PC's loopback, with the usual variables and no login", async () => {
-  const s = await setup();
+  // The kit is there, and the bridge takes the proxy it is handed: what a proxied command asks of the PC first (lib/own-pc-screens.js ensureProxy).
+  const out = (stdout) => ({ exit: 0, stdout: b64(stdout), stderr: '', timedOut: false, truncated: false });
+  const s = await setup({ on: (c) => {
+    if (c.op !== 'run') return undefined;
+    if (c.argv[0] === 'sh' && String(c.argv[2]).includes('kit-failed')) return out(`version ${require('../lib/own-pc-kit').versionOf()}\n`);
+    if (c.argv[3] === S.TYPE_SECRET) return out('{"ok":true,"proxyTaken":true}\n');
+    return undefined;
+  } });
   try {
+    assert.deepEqual(await s.computer.setProxy('ann', { name: 'p', server: 'x', user: 'u', pass: 'p4ss' }), { ok: true });
     await s.computer.runShell('ann', { command: 'curl x', proxied: true });
     const c = s.after('run').at(-1);
     // ann's screen is number 1 here (display :11): its forwarder listens on 47300 + 11.

@@ -227,3 +227,21 @@ test('a call that is never answered ends after its time limit and a grace, as aw
     await assert.rejects(s.pc.run({ argv: ['sleep', '9'], timeoutMs: 100 }), (e) => e.code === 'no-answer');
   } finally { await s.done(); }
 });
+
+test('a PC that dials again while its old connection is still open: the calls in flight on the old one are answered as away at once', async () => {
+  // #2128 review: the new hello made the new connection current before the old one's close came, so the old one's
+  // close found it was no longer current and failed nothing: its calls hung until their time ran out (an hour by default).
+  const s = await setup();
+  try {
+    const key = await linked(s);
+    const a = await connector({ port: s.port, key, answer: () => undefined }); // takes the call and never answers
+    const call = s.pc.run({ argv: ['sleep', '5'] }).then(() => null, (e) => e);
+    await a.ws.next((o) => o.type === 'call');
+    await connector({ port: s.port, key }); // the PC's network blipped: it dials again and says hello
+    const err = await Promise.race([call, new Promise((r) => setTimeout(() => r('still waiting'), 2000))]);
+    assert.notEqual(err, 'still waiting', 'the call on the old connection was not left waiting');
+    assert.equal(err && err.code, 'away');
+    assert.ok(s.pc.connected(), 'the new connection is the one in use');
+    assert.equal((await s.pc.run({ argv: ['true'] })).exit, 0, 'and it takes calls');
+  } finally { await s.done(); }
+});

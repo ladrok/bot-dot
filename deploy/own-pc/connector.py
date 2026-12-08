@@ -389,7 +389,9 @@ class Connector:
             self.calls.release()
 
     def session(self):
-        """One connection, from the dial to its end. Returns 'removed', or 'closed' and whether it got to say hello."""
+        """One connection, from the dial to its end. Returns 'removed', or 'closed' and whether it got to say hello.
+        self.greeted says the same when it ends by an exception instead: a dropped connection that botdot took counts."""
+        self.greeted = False
         link = Link(self.url, self.key, self.idle)
         connected = False
         try:
@@ -401,7 +403,7 @@ class Connector:
                     continue
                 kind = msg.get("type") if isinstance(msg, dict) else None
                 if kind == "hello-ok":
-                    connected = True
+                    connected = self.greeted = True
                     self.say_state("connected")
                     log("connected")
                 elif kind == "removed":
@@ -443,6 +445,10 @@ class Connector:
                         self.stop_for_good("botdot no longer knows this PC's key: stopping and disabling")
             except (OSError, ConnectionError, ssl.SSLError, ValueError) as e:
                 log("the link ended:", e)
+            # botdot took the key on this connection, however it ended: the refusals before it were not "in a row".
+            if getattr(self, "greeted", False):
+                connected = True
+                refused = 0
             self.say_state("away")
             # A connection that said hello starts the backoff again; one that never did makes the wait longer.
             delay = self.min if (connected or time.time() - began > 30) else min(delay * 2, self.max)

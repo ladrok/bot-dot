@@ -6,7 +6,8 @@
 // id is read from state.chatId, and the conversation ends when another chat is shown). Loaded after bot-chat.js and
 // chief.js: bot-chat.js calls Voice.attach (the button), Voice.started, Voice.draft and Voice.ended (a followed run);
 // chief.js calls Voice.attachChief (the button), Voice.chiefStarted, Voice.chiefDraft and Voice.chiefEnded (the Chief's
-// reply on its chat's stream, which has no run: its replies are numbered here, in the order they end). Uses speech-text.js.
+// reply on its chat's stream, which has no run: a reply is known by the `at` of its message, which botdot gives, not by
+// a count of the ends this page saw). Uses speech-text.js.
 // While the reply is awaited the voice says a short filler, made once for the conversation and kept as audio in the page
 // (ADR 328, "Fillers"); each turn logs where its time went.
 const Voice = (() => {
@@ -23,7 +24,7 @@ const Voice = (() => {
   // between two clauses less often than the 0.3 to 0.5 s of a breath, and 0.4 s sooner than the 1.2 s it was.
   const TURN_SILENCE_SECS = '0.8';
   let info = null; // { key, voice } of GET /api/voice, once read
-  let call = null; // the conversation that is open: { target, chatId (a Chief chat's), replies, bar, ... }
+  let call = null; // the conversation that is open: { target, chatId (a Chief chat's), bar, ... }
 
   const available = () => !!(state.features.includes('voice-conversation') && info?.key);
   async function load() {
@@ -283,8 +284,11 @@ const Voice = (() => {
   // ---------- the replies ----------
 
   // The replies the chat has now, to be left out of a turn: a bot's runs; the Chief's reply that is going on, if one is.
-  // (The Chief has no run: its replies are numbered by the page, and the one that is going is the number of those ended.)
-  const chiefReply = (c) => ({ id: `chief:${c.replies}`, chief: true });
+  // (The Chief has no run: a reply is known by its message's `at`, which the page gets from botdot with the stream it
+  // follows. A count of the ends this page saw would not do: a stream closed or reconnected misses its `done`, and the
+  // next reply would take the old one's number.)
+  const replyAt = new Map(); // chat id -> the `at` of the reply the page follows there, as chiefStarted last gave it
+  const chiefReply = (c, at) => ({ id: `chief:${at ?? replyAt.get(c.chatId) ?? ''}`, chief: true });
   const chiefReplying = (c) => c.chatId != null && typeof chiefTurns === 'object' && chiefTurns.has(c.chatId);
   const replyIds = (c, running = false) => (isChief(c)
     ? (chiefReplying(c) ? [chiefReply(c).id] : [])
@@ -327,21 +331,26 @@ const Voice = (() => {
     if (c.chatId == null && chatId === state.chatId) c.chatId = chatId;
     return c.chatId === chatId ? c : null;
   }
-  function chiefStarted(chatId) {
-    const c = inChief(chatId);
-    if (c && eligible(c, chiefReply(c))) turnOf(c, chiefReply(c));
-  }
-  function chiefDraft(chatId, text) {
-    const c = inChief(chatId);
-    if (c) draftOf(chiefReply(c), text);
-  }
-  // `message` is the reply as the chat has it (the stream's `done`): null or with an error, when none came.
-  function chiefEnded(chatId, message) {
+  // `at`: the reply's message's, from botdot. A reply that follows one whose end this page did not see is another one:
+  // the old one's planner goes, and the new one's words are not mixed into it.
+  function chiefStarted(chatId, at) {
+    const before = replyAt.get(chatId);
+    if (at != null) replyAt.set(chatId, at);
     const c = inChief(chatId);
     if (!c) return;
-    const run = chiefReply(c);
-    if (eligible(c, run)) finish(c, run, message && !message.error ? String(message.text || '') : '');
-    c.replies++; // the next reply is another one
+    if (at != null && before != null && before !== at) c.planners.delete(chiefReply(c, before).id);
+    if (eligible(c, chiefReply(c, at))) turnOf(c, chiefReply(c, at));
+  }
+  function chiefDraft(chatId, text, at) {
+    const c = inChief(chatId);
+    if (c) draftOf(chiefReply(c, at), text);
+  }
+  // `message` is the reply as the chat has it (the stream's `done`): null or with an error, when none came.
+  function chiefEnded(chatId, message, at) {
+    const c = inChief(chatId);
+    const run = c && chiefReply(c, at);
+    if (replyAt.get(chatId) === (at ?? replyAt.get(chatId))) replyAt.delete(chatId); // none goes on now
+    if (run && eligible(c, run)) finish(c, run, message && !message.error ? String(message.text || '') : '');
   }
 
   // ---------- the bar ----------
@@ -368,7 +377,7 @@ const Voice = (() => {
   async function start(form, target) {
     if (call) return;
     player.unlock(); // inside the tap: the page may speak later
-    const c = (call = { target, chatId: target.kind === 'chief' ? state.chatId || null : null, replies: 0, form, muted: false, caption: '', planners: new Map(), failures: 0, before: new Set() });
+    const c = (call = { target, chatId: target.kind === 'chief' ? state.chatId || null : null, form, muted: false, caption: '', planners: new Map(), failures: 0, before: new Set() });
     c.before = new Set(replyIds(c, true));
     c.bar = document.createElement('div');
     c.bar.className = 'voice-bar';

@@ -597,19 +597,21 @@ test("web: a reply without a draft is spoken whole from the stream's end; one th
 test('web: the reply that was going when the conversation opened is not spoken; the one after it is; and what goes to another Chief chat is no one\'s', async () => {
   const p = page();
   p.ctx.chiefTurns.set('c1', ''); // the Chief is replying in this chat
+  p.Voice.chiefStarted('c1', 'T1'); // its reply, as botdot dates it
   await openChief(p);
-  p.Voice.chiefDraft('c1', 'An old reply that was already going. More words here');
+  p.Voice.chiefDraft('c1', 'An old reply that was already going. More words here', 'T1');
   p.Voice.chiefDraft('c2', 'Another chat is not this one. Its words are not said');
   await tick();
   assert.equal(p.log.spoken.length, 0);
-  p.Voice.chiefEnded('c1', { role: 'chief', text: 'An old reply that was already going. More words here.' });
+  p.Voice.chiefEnded('c1', { role: 'chief', text: 'An old reply that was already going. More words here.' }, 'T1');
   p.ctx.chiefTurns.delete('c1');
   await tick();
   assert.equal(p.log.spoken.length, 0, 'its end says nothing either');
   p.say({ message_type: 'committed_transcript', text: 'and now' });
   await tick();
   p.ctx.chiefTurns.set('c1', '');
-  p.Voice.chiefDraft('c1', 'A new reply. And more');
+  p.Voice.chiefStarted('c1', 'T2');
+  p.Voice.chiefDraft('c1', 'A new reply. And more', 'T2');
   await tick();
   assert.deepEqual(p.log.spoken, ['A new reply.']);
   p.Voice.hangUp();
@@ -638,6 +640,46 @@ test("web: speaking over the Chief's reply stops it and leaves out the rest of i
   await tick();
   assert.equal(p.log.spoken.at(-1), 'Sure, stopping now.', 'the Chief\'s answer to the interruption is said');
   p.Voice.hangUp();
+});
+
+test("web: a Chief reply is told from the one before by its message's time, not by the ends the page saw: a stream reopened with no `done`, after the owner spoke over the old reply, speaks the new one", async () => {
+  const p = page();
+  await openChief(p);
+  p.say({ message_type: 'committed_transcript', text: 'tell me about my week' });
+  await tick();
+  p.ctx.chiefTurns.set('c1', '');
+  p.Voice.chiefStarted('c1', 'T1');
+  p.Voice.chiefDraft('c1', 'Your next meeting is at nine with Anna. Then lunch. And more', 'T1');
+  await tick();
+  p.say({ message_type: 'partial_transcript', text: 'stop talking' });
+  p.say({ message_type: 'committed_transcript', text: 'stop talking' });
+  await tick();
+  // The reply ended at botdot before the message reached it: the page follows the new reply, and the old stream
+  // is closed with no `done` (followChief, chief.js).
+  p.Voice.chiefStarted('c1', 'T2');
+  p.Voice.chiefDraft('c1', 'Sure, stopping now. Anything else', 'T2');
+  await tick();
+  assert.equal(p.log.spoken.at(-1), 'Sure, stopping now.', 'the answer to the owner\'s words is said');
+  p.Voice.chiefEnded('c1', { role: 'chief', text: 'Sure, stopping now. Anything else?' }, 'T2');
+  await tick();
+  assert.equal(p.log.spoken.at(-1), 'Anything else?');
+  p.Voice.hangUp();
+});
+
+test("web: a new Chief reply that follows one whose `done` was missed has a planner of its own, with no interruption either", async () => {
+  const q = page();
+  await openChief(q);
+  q.say({ message_type: 'committed_transcript', text: 'hello' });
+  await tick();
+  q.ctx.chiefTurns.set('c1', '');
+  q.Voice.chiefStarted('c1', 'T1');
+  q.Voice.chiefDraft('c1', 'The first reply. Said in part', 'T1');
+  await tick();
+  q.Voice.chiefStarted('c1', 'T2'); // no `done` of T1 reached the page
+  q.Voice.chiefDraft('c1', 'A second reply. And more', 'T2');
+  await tick();
+  assert.deepEqual(q.log.spoken, ['The first reply.', 'A second reply.']);
+  q.Voice.hangUp();
 });
 
 test('web: showing another Chief chat, or a new one, hangs up', async () => {

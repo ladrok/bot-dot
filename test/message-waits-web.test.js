@@ -67,7 +67,7 @@ function page({ features = ['message-waits'], reply = async () => ({}) } = {}) {
     ${cut('const fmtSize = ', '// Files a bot attached to its reply')}
     ${cut('const readyFiles = ', '// "@" suggestions above the message box')}
     ${cut('function sendNoteText(err)', 'function renderChief() {')}
-    ${cut('async function sendToChief(text, attachments = [], key = messageKey())', 'function followChief(id)')}
+    ${cut('async function sendToChief(text, attachments = [], key = messageKey())', 'function followChief(id, at)')}
     ${cut('async function runBot(botId, text, attachments = [], key = messageKey(), replyTo = null, answers = null)', '// A bot\'s running run as it happens')}
     ${cut('const chatParts = ', '// What the page knows about')}
     ${cut('// ---------- a message that waits ----------', '// ---------- a working bot\'s opening line ----------')}

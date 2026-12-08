@@ -867,7 +867,7 @@ async function showChat(id) {
   markSearch(); // what you searched for, marked in the chat
   if (state.jump?.chatId === id) jumpTo($(`[data-msg="${state.jump.index}"]`, thread)); // from a search match
   setSendBusy(form, chat.busy, stopChief);
-  if (chat.busy) followChief(id);
+  if (chat.busy) followChief(id, chat.messages.filter((m) => m.pending).pop()?.at);
 }
 
 // A long Chief chat is read in parts (#1104): its last CHAT_PAGE messages when it opens, older ones as the owner
@@ -1016,7 +1016,7 @@ async function sendToChiefAbout(text, attachments, key, card, voice = false) {
     thread.scrollTop = thread.scrollHeight;
     setSendBusy($('#view-chief form.composer'), true, stopChief);
     writeHash(); // state.chatId is this chat
-    followChief(id);
+    followChief(id, (took?.messages || []).filter((m) => m.pending).pop()?.at); // the reply as botdot began it
     loadChief().then(markMore);
   } catch (e) { console.error(e); } finally {
     // Whichever way the chat was drawn from the answer: the page's own bubble is over.
@@ -1027,14 +1027,15 @@ async function sendToChiefAbout(text, attachments, key, card, voice = false) {
 
 // The Chief's reply in a chat as it happens: what it is doing goes to the working line, a chip under the reply's
 // row, and the reply in that row's place when it is done. One stream at a time: the one before is closed.
-function followChief(id) {
+// at: its message's, from botdot: how a voice conversation knows this reply from the one before it (voice.js).
+function followChief(id, at) {
   const thread = $('#chat-thread');
   const rows = $$('[data-pending]', thread);
   const row = rows[rows.length - 1]; // the reply being written; none when this page did not draw it
   if (state.chatStream) state.chatStream.close();
   const es = new EventSource(`/api/chief/chats/${id}/stream`);
   state.chatStream = es;
-  if (typeof Voice === 'object') Voice.chiefStarted(id); // a voice conversation times its turns from it (voice.js)
+  if (typeof Voice === 'object') Voice.chiefStarted(id, at); // a voice conversation times its turns from it (voice.js)
   es.onmessage = (msg) => {
     if (state.chatId !== id) return es.close();
     const ev = JSON.parse(msg.data);
@@ -1049,7 +1050,7 @@ function followChief(id) {
     } else if (ev.type === 'reply_draft') {
       // The reply as it is written, in the row of the reply (the last one: the chat may have been drawn again).
       if (showsDrafts()) replyDrafts.say(`chief:${id}`, String(ev.text ?? ''), () => [$$('[data-pending]', thread).pop(), thread]);
-      if (typeof Voice === 'object') Voice.chiefDraft(id, String(ev.text ?? '')); // spoken a sentence at a time, in a voice conversation (voice.js)
+      if (typeof Voice === 'object') Voice.chiefDraft(id, String(ev.text ?? ''), at); // spoken a sentence at a time, in a voice conversation (voice.js)
     } else if (ev.type === 'action') {
       row?.querySelector('.actions')?.insertAdjacentHTML('beforeend', actionChip(ev.action));
       wireActions(row);
@@ -1064,7 +1065,7 @@ function followChief(id) {
       row?.insertAdjacentHTML('beforebegin', reportBubble(ev.message)); // a bot's file, while the Chief still waits for it
       placeStatusLines(); // it arrives (chiefArrives)
     } else if (ev.type === 'done') {
-      if (typeof Voice === 'object') Voice.chiefEnded(id, ev.message); // what remains of the reply is said, in a voice conversation (voice.js)
+      if (typeof Voice === 'object') Voice.chiefEnded(id, ev.message, at); // what remains of the reply is said, in a voice conversation (voice.js)
       const near = nearEnd(thread); // read before the reply takes its place: it moves only an owner at the end (#1073)
       es.close();
       if (state.chatStream === es) state.chatStream = null;

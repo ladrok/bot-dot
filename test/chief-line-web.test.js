@@ -140,7 +140,7 @@ test('web: the "Thinking" bubble is gone: a reply being written is a row without
   const bubble = cut('function chiefBubble(m', '// What Approve sends to answer');
   assert.doesNotMatch(bubble, /typing|live-line|'Thinking'|class="activity/);
   assert.match(bubble, /<div class="bubble-row from-bot"\$\{m\.pending \? ' data-pending' : ''\}>/);
-  assert.doesNotMatch(cut('function followChief(id) {', '// ---------- a bot\'s conversation ----------'), /\.activity/);
+  assert.doesNotMatch(cut('function followChief(id, at) {', '// ---------- a bot\'s conversation ----------'), /\.activity/);
   assert.equal((app.match(/'Thinking'/g) || []).length, 0, 'the word is the status line\'s own (opening-line.js) or the server\'s');
 });
 
@@ -159,7 +159,7 @@ function following({ row = true } = {}) {
     actionChip: (a) => `<chip:${a.text}>`, wireActions() {}, wireChoices() {}, refresh() {}, reportBubble: () => '<file>', chiefBubble: (m) => `<reply:${m.text || m.error}>`,
     sendFrom() {}, sendToChief() {},
   });
-  vm.runInContext(`${cut('// The owner reads at the end of the Chief\'s chat', 'async function showChat(id) {')}\n${cut('const chiefActivity = ', '// The Chief\'s replies that are going on')}\n${cut('function followChief(id) {', '// ---------- a bot\'s conversation ----------')}\nthis.followChief = followChief;`, ctx);
+  vm.runInContext(`${cut('// The owner reads at the end of the Chief\'s chat', 'async function showChat(id) {')}\n${cut('const chiefActivity = ', '// The Chief\'s replies that are going on')}\n${cut('function followChief(id, at) {', '// ---------- a bot\'s conversation ----------')}\nthis.followChief = followChief;`, ctx);
   ctx.followChief('c1');
   const emit = (ev) => streams[streams.length - 1].onmessage({ data: JSON.stringify(ev) });
   return { ctx, state, did, streams, pending, t, emit };
@@ -257,7 +257,7 @@ test('web: the page listens to `chief_started`: a turn it did not start shows th
   f.emit('chief_started', 'not json');
   f.emit('chief_started', { title: 'no chat' });
   assert.deepEqual(f.did.shown, ['c1']);
-  assert.match(cut('async function showChat(id) {', '// Stop the Chief\'s reply in a chat'), /if \(chat\.busy\) followChief\(id\);/, 'the chat read again follows the reply');
+  assert.match(cut('async function showChat(id) {', '// Stop the Chief\'s reply in a chat'), /if \(chat\.busy\) followChief\(id, /, 'the chat read again follows the reply');
 });
 
 test('web: a turn in a chat that is not on screen only marks its line', () => {

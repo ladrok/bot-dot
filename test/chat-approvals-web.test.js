@@ -2,8 +2,9 @@
 // an action in a connected app stands at the end of that bot's chat too, with the same words, rows and buttons,
 // and is answered there through the same POST /api/asks/:id. The page's own code (test/need-cards.js) against asks
 // as GET /api/asks hands them out. The list of what waits is read after the chat is drawn (refresh), so when it
-// arrives the open chat's cards follow at once, as the banner and a group's cards do. A card answered on the
-// Needs you page leaves its answer in the chat it stood in, and "Waiting for your OK" takes the owner to the card.
+// arrives the open chat's cards follow at once, as the banner and a group's cards do. A card answered, in the chat
+// or on the Needs you page, just leaves the chat and leaves no line behind (#2099), and "Waiting for your OK" takes
+// the owner to the card.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { cut, element } = require('./web-page');
@@ -63,58 +64,61 @@ test('web: the open Chief chat follows the same way; another view, another bot\'
   assert.equal(inGroup.chat.box.innerHTML, '');
 });
 
-test('web: a yes in the chat is the same POST /api/asks/:id as on Needs you, and the chat says what was answered', async () => {
+test('web: a yes in the chat is the same POST /api/asks/:id as on Needs you, and the card leaves the chat with no line', async () => {
   for (const [yes, always, word] of [[true, false, 'Allowed'], [false, false, 'Declined'], [true, true, 'Always approved']]) {
     const p = page({ state: { bots: [MAIL], asks: [ISSUE] }, answer: () => ({ ok: true }) });
     const card = p.show('ask:k1', 'mail', 'Create issue with GitHub?');
     await p.decide(p.item('ask:k1'), yes, true, always);
     assert.deepEqual(plain(p.calls), [['/asks/k1', 'POST', { yes, always }]]);
     assert.equal(card.actions.innerHTML, `<span class="muted">${word}</span>`);
-    // Once the ask is gone from the list, the chat keeps one line with the answer.
+    // The card leaves the chat at once, and once the ask is gone from the list the chat keeps no line of the answer.
+    assert.equal(card.removed, true);
     const chat = p.thread();
     p.state.asks = [];
     p.updateChatNeeds(chat.thread, 'mail');
-    assert.equal(chat.box.innerHTML, `<div class="chat-decided">Create issue with GitHub? · ${word}</div>`);
+    assert.equal(chat.box.innerHTML, '');
     assert.equal(p.refreshed(), 1, 'the list is read again: Needs you and the banner follow');
   }
 });
 
-test('web: a card answered on the Needs you page leaves its answer in the chat it stood in, until that chat is left', async () => {
+test('web: a card answered on the Needs you page leaves no line in the chat it stood in', async () => {
   const p = page({ state: { bots: [MAIL, CODER], asks: [ISSUE, PERMISSION] }, answer: () => ({ ok: true, carriesOn: { who: 'bot', text: 'it carries on' } }) });
   const onPage = p.show('ask:k1', null, 'Create issue with GitHub?');
   await p.decide(p.item('ask:k1'), true);
   assert.equal(p.needsDone.get('ask:k1'), onPage.outerHTML, 'faded on the page, as before');
-  assert.deepEqual(plain([...p.answeredAway.values()]), [{ scope: 'mail', title: 'Create issue with GitHub?', label: 'Allowed · it carries on' }]);
+  assert.equal(onPage.removed, false);
   p.state.asks = [PERMISSION];
-  // Another chat does not show it, and keeps it for Mail Writer's.
-  const coder = p.thread();
-  p.updateChatNeeds(coder.thread, 'coder');
-  assert.doesNotMatch(coder.box.innerHTML, /chat-decided/);
-  // Mail Writer's chat, opened: the line, under what was answered there.
+  // Neither chat draws a line for it, however it is opened: Mail Writer's has nothing left, Coder's keeps its own card.
   const mail = p.thread();
   p.updateChatNeeds(mail.thread, 'mail');
-  assert.equal(mail.box.innerHTML, '<div class="chat-decided">Create issue with GitHub? · Allowed · it carries on</div>');
-  assert.equal(p.answeredAway.size, 0);
-  // Drawn again while it is open: it stays. Left for another chat: it goes, as a line answered in the chat does.
-  p.updateChatNeeds(mail.thread, 'mail');
-  assert.match(mail.box.innerHTML, /chat-decided/);
+  assert.equal(mail.box.innerHTML, '');
+  const coder = p.thread();
   p.updateChatNeeds(coder.thread, 'coder');
-  p.updateChatNeeds(mail.thread, 'mail');
-  assert.doesNotMatch(mail.box.innerHTML, /chat-decided/);
+  assert.doesNotMatch(coder.box.innerHTML, /chat-decided|Allowed/);
+  assert.match(coder.box.innerHTML, /data-need="ask:p1"/);
 });
 
-test('web: answered in the chat and on the page at once, the chat says it once', async () => {
+test('web: answered in the chat and on the page at once, the chat card leaves and the page card fades', async () => {
   const p = page({ state: { bots: [MAIL], asks: [ISSUE] } });
-  p.show('ask:k1', 'mail', 'Create issue with GitHub?');
-  p.show('ask:k1', null, 'Create issue with GitHub?');
+  const inChat = p.show('ask:k1', 'mail', 'Create issue with GitHub?');
+  const onPage = p.show('ask:k1', null, 'Create issue with GitHub?');
   await p.decide(p.item('ask:k1'), false);
-  assert.equal(p.answeredAway.size, 0);
-  assert.deepEqual(plain([...p.chatDecided.values()]), [{ scope: 'mail', title: 'Create issue with GitHub?', label: 'Declined' }]);
+  assert.equal(inChat.removed, true);
+  assert.equal(onPage.removed, false);
+  assert.equal(p.needsDone.size, 1);
   // A request that fails leaves nothing behind.
   const bad = page({ state: { bots: [MAIL], asks: [ISSUE] }, answer: () => new Error('No.') });
+  const card = bad.show('ask:k1', 'mail', 'Create issue with GitHub?');
   bad.show('ask:k1', null, 'Create issue with GitHub?');
   await bad.decide(bad.item('ask:k1'), true);
-  assert.equal(bad.answeredAway.size + bad.chatDecided.size, 0);
+  assert.equal(bad.needsDone.size, 0);
+  assert.equal(card.removed, false);
+});
+
+test('web: the page has no decided line at the end of a chat, and no style for one', () => {
+  const needs = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'public', 'needs.js'), 'utf8');
+  const style = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'public', 'style.css'), 'utf8');
+  for (const gone of [/chat-decided/, /chatDecided/, /answeredAway/]) { assert.doesNotMatch(needs, gone); assert.doesNotMatch(style, gone); }
 });
 
 test('web: the words of a No and Allow row in Needs you open its card in the chat it stands in, unfolded and scrolled to', () => {

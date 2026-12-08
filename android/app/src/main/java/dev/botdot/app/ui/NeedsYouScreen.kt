@@ -238,21 +238,20 @@ fun NeedsYouScreen(app: BotDotApp, onChat: (String) -> Unit = {}, onDone: (() ->
         if (now.leave) { delay(NeedsLeave.DELAY_MS); leave() }
     }
     // [block] sends the answer and returns what the server says of it, if anything: its words for the answered card,
-    // and what the yes started. The label says both. [ask]: the ask answered, whose chat then says so too.
+    // and what the yes started. The label says both.
     // Why a card's answer did not go (#1071), by its key: in the card itself, until the next Approve or Decline on it.
     var failures by remember { mutableStateOf(mapOf<String, String>()) }
-    suspend fun answer(key: String, who: Named?, title: String, yes: Boolean, label: String? = null, ask: Ask? = null, block: suspend () -> Answered?) {
+    suspend fun answer(key: String, who: Named?, title: String, yes: Boolean, label: String? = null, block: suspend () -> Answered?) {
         failures = failures - key
         runCatching { block() }
             .onSuccess { said ->
                 val d = Decided(key, who, title, answeredLabel(answeredWord(label, said, yes), said?.carriesOn.takeIf { yes }))
                 decided = decided + d
-                ask?.let { store.answeredAway.add(it, d.title, d.label) } // the chat the card stood in says what you answered
             }
             .onError { failures = failures + (key to (it.message ?: tr("That didn't work"))) }
     }
-    fun decide(key: String, who: Named?, title: String, yes: Boolean, label: String? = null, ask: Ask? = null, block: suspend () -> Answered?) = scope.launch {
-        answer(key, who, title, yes, label, ask, block)
+    fun decide(key: String, who: Named?, title: String, yes: Boolean, label: String? = null, block: suspend () -> Answered?) = scope.launch {
+        answer(key, who, title, yes, label, block)
         load()
         answered()
     }
@@ -367,7 +366,7 @@ fun NeedsYouScreen(app: BotDotApp, onChat: (String) -> Unit = {}, onDone: (() ->
                         is AskCard.One -> {
                             val a = card.ask
                             val who = askWho(a)
-                            Failing(failures["a:${a.id}"]) { AskApproval(a, who, reveal = { api!!.askSecret(a.id) }) { title, yes, label, always, all -> decide("a:${a.id}", who, title, yes, label, ask = a) { api!!.answerAsk(a.id, yes, always, all) } } }
+                            Failing(failures["a:${a.id}"]) { AskApproval(a, who, reveal = { api!!.askSecret(a.id) }) { title, yes, label, always, all -> decide("a:${a.id}", who, title, yes, label) { api!!.answerAsk(a.id, yes, always, all) } } }
                         }
                         is AskCard.Several -> AskBatchCard(card, askWho(card.asks.first()), failures[card.key],
                             onAll = { yes ->
@@ -375,11 +374,10 @@ fun NeedsYouScreen(app: BotDotApp, onChat: (String) -> Unit = {}, onDone: (() ->
                                 answerAll(scope, api!!, card, yes, { failures = failures + (card.key to it) }, after = { load(); answered() }) { a, label ->
                                     val done = Decided("a:${a.id}", askWho(a), askTitle(a), label)
                                     decided = decided + done
-                                    store.answeredAway.add(a, done.title, done.label)
                                 }
                             }) { a ->
                             val who = askWho(a)
-                            Failing(failures["a:${a.id}"]) { AskApproval(a, who, reveal = { api!!.askSecret(a.id) }) { title, yes, label, always, all -> decide("a:${a.id}", who, title, yes, label, ask = a) { api!!.answerAsk(a.id, yes, always, all) } } }
+                            Failing(failures["a:${a.id}"]) { AskApproval(a, who, reveal = { api!!.askSecret(a.id) }) { title, yes, label, always, all -> decide("a:${a.id}", who, title, yes, label) { api!!.answerAsk(a.id, yes, always, all) } } }
                         }
                     }
                 } }
@@ -463,15 +461,9 @@ fun ChatNeeds(app: BotDotApp, scope: String, only: Set<String>? = null, except: 
     val chosenType = remember { mutableStateMapOf<String, String>() }
     val typedUser = remember { mutableStateMapOf<String, String>() }
     var error by remember { mutableStateOf<String?>(null) }
-    // Decided here: a faded line each, until you leave the chat.
+    // Decided here. At the end of a chat the card just leaves, with no line of the answer (#2099). Under the message
+    // that names it (`only`, ADR 252) the answer stays as a faded line, as the web page keeps the faded card.
     var decided by remember(scope) { mutableStateOf(listOf<Decided>()) }
-    // And what was answered on the Needs you screen for this chat: the same line, taken once (AnsweredAway).
-    val answeredAway by store.answeredAway.value.collectAsState()
-    LaunchedEffect(scope, answeredAway) {
-        if (only != null) return@LaunchedEffect // what was answered on Needs you is said at the end of the chat
-        val mine = store.answeredAway.take(scope).filter { a -> decided.none { it.key == a.key } }
-        if (mine.isNotEmpty()) decided = decided + mine.map { Decided(it.key, null, it.title, it.label) }
-    }
 
     suspend fun load() = coroutineScope { listOf(store.needs, store.bots, store.dashboard).forEach { launch { it.refresh() } } }
     // [block] sends the answer and returns what the server says of it, if anything: the label says it too.
@@ -500,7 +492,7 @@ fun ChatNeeds(app: BotDotApp, scope: String, only: Set<String>? = null, except: 
     // A locked Bitwarden stands in the chat of the bot that waits for it, where it is unlocked.
     val locked = bw?.configured == true && bw.unlocked == false
     val bwHere = locked && only == null && !chief && group == null && bw?.wantedBy?.id == scope
-    // A login's or a payment's answer, said in a faded line as the other cards' are.
+    // A login's or a payment's answer: its card leaves at once, as the other cards' do.
     fun answerRequest(r: LoginRequest, done: String, block: suspend () -> Unit) = cs.launch {
         runCatching { block() }
             .onSuccess { decided = decided + Decided("r:${r.id}", null, if (r.kind == "card") tr("Pay on {site}", "site" to r.site) else tr("A login for {site}", "site" to r.site), done); error = null }
@@ -521,9 +513,9 @@ fun ChatNeeds(app: BotDotApp, scope: String, only: Set<String>? = null, except: 
             dismissButton = { TextButton(onClick = { scriptWarning = null }) { Text(tr("Cancel"), color = p.text) } },
         )
     }
-    if (decided.isEmpty() && jobs.isEmpty() && mems.isEmpty() && myAsks.isEmpty() && reqs.isEmpty() && !bwHere && myTiles.isEmpty() && mySuggestions.isEmpty()) return
+    if ((only == null || decided.isEmpty()) && jobs.isEmpty() && mems.isEmpty() && myAsks.isEmpty() && reqs.isEmpty() && !bwHere && myTiles.isEmpty() && mySuggestions.isEmpty()) return
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s12)) {
-        decided.forEach { Text("${it.title} · ${it.label}", color = p.muted, fontSize = Type.s12) }
+        if (only != null) decided.forEach { Text("${it.title} · ${it.label}", color = p.muted, fontSize = Type.s12) }
         if (error != null) Text(error!!, color = p.err, fontSize = Type.s12)
         // A login, a payment and a locked Bitwarden are answered in their card here, as on Needs you: the password
         // is typed in the chat, which is kept out of screenshots while one of them stands in it.

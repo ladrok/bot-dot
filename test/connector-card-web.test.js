@@ -315,7 +315,7 @@ test('web: a yes on it is sent whether its run still waits or not, and the card 
       assert.ok(card.classList.contains('done'));
       assert.equal(card.actions.innerHTML, `<span class="muted">${label}</span>`);
     }
-    assert.deepEqual(plain([...p.chatDecided.values()]), [{ scope: 'mail', title: 'Send email with Gmail?', label }]);
+    assert.deepEqual(cards.map((c) => c.removed), [true, false], 'in the chat the card just leaves, with no line; on the page it fades and stays');
   }
   // A decline tells the waiting run; the card fades with the page's word.
   const no = page({ state: { asks: [HELD] }, answer: () => ({ ok: true, declined: true }) });

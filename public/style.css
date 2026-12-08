@@ -1209,7 +1209,6 @@ input[type=checkbox], input[type=radio] { accent-color: var(--text); }
 /* The same cards at the end of a chat: what that bot (or the Chief) waits for. */
 .chat-needs { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-12); max-width: 560px; }
 .chat-needs:empty { display: none; }
-.chat-decided { font-size: var(--fs-12); color: var(--muted); }
 .chat-needs:not([data-scope="chief"]) .need-who { display: none; } /* it's this chat's bot */
 .chat-needs[data-scope^="group:"] .need-who { display: block; } /* in a group the card says which member's it is */
 /* A card under the message that names it (ADR 252): the same card, full width under the bubble. */

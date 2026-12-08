@@ -158,8 +158,6 @@ class Store(
     val turnLines = TurnLines { lines.features }
     /** The groups that waiting jobs and tiles were asked in: the feed's words, per card (CardGroups). */
     val cardGroups = CardGroups()
-    /** Asks answered on the Needs you screen, for the chats their cards stood in to say so (AnsweredAway). */
-    val answeredAway = AnsweredAway()
     /** Pages bots saved (#346), from the feed's `page`: an open page and a bot's list of pages follow. */
     val pageSaves = PageSaves()
     val tileTicks = TileTicks() // a page's blocks read tiles (#395)
@@ -275,7 +273,7 @@ class Store(
         // The botdot is known (right after the app starts) or another one was chosen: what's looked at loads (again).
         scope.launch {
             var had: String? = null
-            api.collect { a -> if (a?.baseUrl != had) { lines.serverHas(null); lines.clear(); jobThens.clear(); claude.clear(); _chiefName.value = ChiefName.role; turnLines.clear(); cardGroups.clear(); answeredAway.clear(); pageSaves.clear(); chatPages.clear(); parts.forEach { it.clear(a?.baseUrl) }; _projectList.value = emptyList(); _addingProject.value = false; had = a?.baseUrl }
+            api.collect { a -> if (a?.baseUrl != had) { lines.serverHas(null); lines.clear(); jobThens.clear(); claude.clear(); _chiefName.value = ChiefName.role; turnLines.clear(); cardGroups.clear(); pageSaves.clear(); chatPages.clear(); parts.forEach { it.clear(a?.baseUrl) }; _projectList.value = emptyList(); _addingProject.value = false; had = a?.baseUrl }
                 // A new Api for the same botdot (signed in again) acts on the project shown, as the one before it.
                 else if (a != null && many) a.project = company.value.value?.company?.id
             }

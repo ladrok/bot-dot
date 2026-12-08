@@ -209,7 +209,7 @@ test('web: the banner has a head for a tool ask, in its bot\'s colour and hat', 
 function decider({ fail = null, where = [null] } = {}) {
   const calls = [], toasts = [];
   const els = where.map((scope) => {
-    const el = { classes: ['card', 'need-card', 'need-tool'], outerHTML: '<div class="card need-card need-tool done"></div>', closest: (sel) => (sel === '.chat-needs' && scope ? { dataset: { scope } } : null),
+    const el = { classes: ['card', 'need-card', 'need-tool'], removed: false, remove() { el.removed = true; }, outerHTML: '<div class="card need-card need-tool done"></div>', closest: (sel) => (sel === '.chat-needs' && scope ? { dataset: { scope } } : null),
       actions: { innerHTML: '<button data-need-no>Decline</button><button data-need-yes>Install</button>' } };
     el.classList = { add: (c) => el.classes.push(c) };
     return el;
@@ -217,8 +217,7 @@ function decider({ fail = null, where = [null] } = {}) {
   const [el] = els, { actions } = el;
   let refreshed = 0;
   const box = vm.createContext({ ...words,
-    ToolCard, esc, CSS: { escape: (s) => s }, needsDone: new Map(), chatDecided: new Map(), PLAN_APPROVAL: '', loadDash() {},
-    answeredAway: new Map(), chatsOfAsk: () => [], // the chats a card answered on the page says so in: test/chat-approvals-web.test.js
+    ToolCard, esc, CSS: { escape: (s) => s }, needsDone: new Map(), PLAN_APPROVAL: '', loadDash() {},
     api: async (url, opts) => { calls.push([url, opts.method, opts.body]); if (fail) throw new Error(fail); return { ok: true, installing: true }; },
     toast: (text, bad) => toasts.push([text, !!bad]),
     $$: (sel) => (sel === '.need-card[data-need="ask:a1"]' ? els : []),
@@ -245,16 +244,13 @@ test('web: Install and Decline send the ask\'s answer, and the card shows as don
   assert.equal(no.actions.innerHTML, '<span class="muted">Declined</span>');
   assert.ok(no.el.classes.includes('done'));
 
-  // In a chat: a faded line with the card's title, as for a skill. The card may stand in the Chief's chat and in
-  // its bot's at once (one of them out of sight): each chat keeps its own line.
+  // In a chat the card just leaves, with no line of its answer behind (#2099). It may stand in the Chief's chat and
+  // in its bot's at once (one of them out of sight): it leaves both.
   const chat = decider({ where: ['chief', 'coder'] });
   await chat.box.decide(item(GH), true);
-  const line = (scope) => ({ scope, title: 'Install gh for Coder?', label: 'Installing' });
-  assert.deepEqual(plain([...chat.box.chatDecided.values()]), [line('chief'), line('coder')]);
   assert.equal(chat.box.needsDone.size, 0);
-  assert.ok(chat.els.every((c) => c.classes.includes('done') && c.actions.innerHTML === '<span class="muted">Installing</span>'), 'both cards fade');
-  // Leaving for the bot's chat drops the Chief chat's line and keeps the bot's (the page's own rule in updateChatNeeds).
-  assert.match(cut('function updateChatNeeds(thread, scope) {', '// "Always approve" a script job'), /for \(const \[k, d\] of chatDecided\) if \(d\.scope !== scope\) chatDecided\.delete\(k\);/);
+  assert.ok(chat.els.every((c) => c.removed), 'both cards leave');
+  assert.doesNotMatch(cut('function updateChatNeeds(thread, scope) {', '// "Always approve" a script job'), /chat-decided|chatDecided/);
 });
 
 test('web: an answer the server refuses, or that does not reach it, leaves the card and says why', async () => {
@@ -266,7 +262,8 @@ test('web: an answer the server refuses, or that does not reach it, leaves the c
       assert.deepEqual(d.toasts, [[fail, true]], 'the problem, as a toast, as for other asks');
       assert.ok(!d.el.classes.includes('done'), 'the card is not faded');
       assert.match(d.actions.innerHTML, /data-need-no.*data-need-yes/, 'its buttons stay');
-      assert.equal(d.box.needsDone.size + d.box.chatDecided.size, 0);
+      assert.equal(d.box.needsDone.size, 0);
+      assert.ok(!d.el.removed, 'the card stays');
       assert.equal(d.refreshed(), 0);
     }
   }

@@ -20,9 +20,9 @@ const CODE = [
   cut('function needsItems() {', '// The banner:'),
   cut('let seenNeed = null;', '// card: the card it was opened from'),
   cut('const needsDone = new Map();', '// The buttons on need cards'),
-  cut('const chatDecided = new Map();', '// "Always approve" a script job'),
+  cut('const fromChief = ', '// "Always approve" a script job'),
   cut('async function decide(x, yes', 'async function refreshNeeds() {'),
-  'this.page = { askingItems, needsCount, askingHTML, wireAsking, drawNeedCards, inlineCardsHTML, drawInlineCards, pressConnect, pressUpdate, updating, actNeed, actLabel, connecting, batched, decideBatch, needsItems, needCardHTML, renderNeeds, leaveNeeds, stayOnNeeds, chatNeeds, updateChatNeeds, decide, partsHTML, heldLine, msgTime, needsDone, needsOpen, chatDecided, answeredAway, drawChatCards, toHeldCard, openNeedInChat, jobCard, tileCard, approveAll, asksBeforeNo, answeredWord, changeOf, jobWaits, touchesScript };',
+  'this.page = { askingItems, needsCount, askingHTML, wireAsking, drawNeedCards, inlineCardsHTML, drawInlineCards, pressConnect, pressUpdate, updating, actNeed, actLabel, connecting, batched, decideBatch, needsItems, needCardHTML, renderNeeds, leaveNeeds, stayOnNeeds, chatNeeds, updateChatNeeds, decide, partsHTML, heldLine, msgTime, needsDone, needsOpen, drawChatCards, toHeldCard, openNeedInChat, jobCard, tileCard, approveAll, asksBeforeNo, answeredWord, changeOf, jobWaits, touchesScript };',
 ].join('\n');
 
 // The page with what the server sent. state: asks, bots (with their jobs), dash, approvals.
@@ -61,7 +61,7 @@ function page({ state = {}, answer = () => ({ ok: true }), screen = {}, extra = 
   const show = (key, scope = null, title = 'A title') => {
     const actions = { innerHTML: '<button data-need-no>Decline</button><button data-need-yes>Allow</button>' };
     const then = element(); // the line that says who carries on, when the card has one
-    const card = element({ '.need-actions': actions, '.need-title': { textContent: title }, '.need-then': then }, { key, actions, then, outerHTML: `<card ${key}>`, closest: (sel) => (sel === '.chat-needs' && scope ? { dataset: { scope } } : null) });
+    const card = element({ '.need-actions': actions, '.need-title': { textContent: title }, '.need-then': then }, { key, actions, then, outerHTML: `<card ${key}>`, removed: false, remove() { this.removed = true; }, closest: (sel) => (sel === '.chat-needs' && scope ? { dataset: { scope } } : null) });
     onScreen.push(card);
     return card;
   };

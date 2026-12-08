@@ -327,10 +327,9 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
         for (id in ids) runCatching { api.run(id) }.onSuccess { r -> local.update { it.copy(runs = it.runs + (id to r)) } }
     }
 
-    /** An answer recorded on its card: faded, with what the owner said. [ask]: its chat says so too (AnsweredAway). */
-    private fun record(key: String, who: NeedsWho?, title: String, label: String, ask: Ask? = null) {
+    /** An answer recorded on its card: faded, with what the owner said. A chat keeps no line of it (#2099). */
+    private fun record(key: String, who: NeedsWho?, title: String, label: String) {
         local.update { it.copy(done = it.done + Done(key, who, title, label), failures = it.failures - key) }
-        ask?.let { store.answeredAway.add(it, title, label) }
     }
 
     private suspend fun after() { runCatching { load() } }
@@ -357,9 +356,9 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
         }
         fun card(c: NeedsCard, connects: Boolean = false) { cards += c.copy(buttons = buttons(c.key, c.buttons, connects), failed = c.failed ?: l.failures[c.key]) }
         // A yes or a no that the server answers with its words: recorded with them, then the lists again.
-        fun decide(key: String, who: NeedsWho?, title: String, yes: Boolean, label: String? = null, ask: Ask? = null, send: suspend () -> Answered?): suspend () -> String? = {
+        fun decide(key: String, who: NeedsWho?, title: String, yes: Boolean, label: String? = null, send: suspend () -> Answered?): suspend () -> String? = {
             val said = send()
-            record(key, who, title, answeredLabel(answeredWord(label, said, yes), said?.carriesOn.takeIf { yes }), ask)
+            record(key, who, title, answeredLabel(answeredWord(label, said, yes), said?.carriesOn.takeIf { yes }))
             after()
             null
         }
@@ -492,7 +491,7 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
                         val r = api.answerAskBatch(ac.id, yes, ac.asks.map { it.id })
                         for (d in r.done) {
                             val a = ac.asks.firstOrNull { it.id == d.id } ?: continue
-                            if (d.error != null) tell(d.error) else record("a:${a.id}", askWho(a), askTitle(a), answeredLabel(answeredWord(null, d.answered, yes), d.answered?.carriesOn.takeIf { yes }), a)
+                            if (d.error != null) tell(d.error) else record("a:${a.id}", askWho(a), askTitle(a), answeredLabel(answeredWord(null, d.answered, yes), d.answered?.carriesOn.takeIf { yes }))
                         }
                         after()
                         null
@@ -593,11 +592,11 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
         a: Ask, who: NeedsWho, inner: Boolean, l: Local, features: Collection<String>?,
         on: (String, String, suspend () -> String?) -> Unit,
         card: (NeedsCard, Boolean) -> Unit,
-        decide: (String, NeedsWho?, String, Boolean, String?, Ask?, suspend () -> Answered?) -> (suspend () -> String?),
+        decide: (String, NeedsWho?, String, Boolean, String?, suspend () -> Answered?) -> (suspend () -> String?),
     ) {
         val key = "a:${a.id}"
         fun one(title: String, yes: Boolean, label: String?, always: Boolean = false, everyBot: Boolean = false) =
-            decide(key, who, title, yes, label, a) { api.answerAsk(a.id, yes, always, everyBot) }
+            decide(key, who, title, yes, label) { api.answerAsk(a.id, yes, always, everyBot) }
         fun add(title: String, meta: String?, blocks: List<NeedsBlock>, buttons: List<NeedsButton>, failed: String? = null) =
             card(NeedsCard(key, who, title, meta?.ifBlank { null }, blocks, buttons, failed = failed, inner = inner), false)
         val decline = NeedsButton(NO, tr("Decline"), NeedsButtonLook.SECONDARY)

@@ -25,7 +25,9 @@ const SECRET = 'hunter2-a-very-secret-value-0451';
 
 // The PC: what the kit made of it, which screens and bridges run, and every call it got, in order.
 // `early`: as botdot's own wiring has it (lib/bots.js): the PC's connection starts the setup, with no tool asking.
-async function setup({ kit = 'ready', kitAfter = 'ready', looks = 0, early = false, calls = ['run', 'start', 'end', 'put', 'get', 'request'] } = {}) {
+// `inUse`: whether the account's place is the own PC or a bot works there (lib/bots.js ownInUse): a PC linked and unused is
+// given nothing. A test sets `s.use.on` to switch the place.
+async function setup({ kit = 'ready', kitAfter = 'ready', looks = 0, early = false, inUse = true, calls = ['run', 'start', 'end', 'put', 'get', 'request'] } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-test-ownpc-screens-'));
   let computer = null;
   const pc = ownPc.create(dir, early ? { onChange: () => computer?.changed() } : {});
@@ -75,13 +77,14 @@ async function setup({ kit = 'ready', kitAfter = 'ready', looks = 0, early = fal
   let t = 1_000_000;
   const clock = { now: () => t, tick: (ms) => { t += ms; } };
   const numbers = screensLib.create(dir);
-  computer = ownPcComputer.create({ pc, nameOf: (id) => id, screens: numbers, sleep: async () => {}, now: clock.now, kitEarly: early });
+  const use = { on: inUse };
+  computer = ownPcComputer.create({ pc, nameOf: (id) => id, screens: numbers, sleep: async () => {}, now: clock.now, kitEarly: early, inUse: () => use.on });
   const stand = new Proxy({}, { get: (_o, name) => (...args) => { throw new Error(`the account's computer was asked: ${String(name)}`); } });
   const facade = screensLib.facade(stand, numbers, { own: computer, kindOf: () => 'own', now: clock.now, nameOf: (id) => id });
   const screenCalls = (op) => sim.calls.filter((c) => c.op === op);
   link = await dial();
   return {
-    pc, computer, facade, sim, clock, dial, screenCalls, numbers,
+    pc, computer, facade, sim, clock, dial, screenCalls, numbers, use,
     get ws() { return link.ws; },
     set link(l) { link = l; },
     async done() { pc.close(); await new Promise((r) => server.close(r)); fs.rmSync(dir, { recursive: true, force: true }); },
@@ -276,6 +279,50 @@ test("the PC's connection alone puts the kit there and starts it, so Settings sa
     await waitFor(() => looks() > before, 'the kit to be looked at again after the reconnection');
     assert.equal(s.sim.kitStarts, 1, 'found there: not started again');
     assert.equal(s.computer.kit.status().state, 'ready');
+  } finally { await s.done(); }
+});
+
+test('a PC that is linked but not in use gets nothing: no setup as root, no kit, however often it connects', async () => {
+  const s = await setup({ kit: 'old', early: true, inUse: false });
+  try {
+    await new Promise((r) => setTimeout(r, 100));
+    assert.deepEqual(s.sim.calls.filter((c) => c.op === 'run'), [], 'no user box, no sudo line, no look at the kit');
+    assert.equal(s.sim.kitStarts, 0);
+    assert.deepEqual(s.screenCalls('put'), [], 'no file of the kit was sent');
+    // It dials again: still nothing.
+    s.ws.close();
+    await waitFor(() => !s.pc.connected(), 'the PC to go');
+    s.link = await s.dial();
+    await new Promise((r) => setTimeout(r, 100));
+    assert.deepEqual(s.sim.calls.filter((c) => c.op === 'run'), []);
+    assert.equal(s.sim.kitStarts, 0);
+  } finally { await s.done(); }
+});
+
+test("the place switched to the own PC while it is connected starts its setup and kit at once, once", async () => {
+  const s = await setup({ kit: 'old', early: true, inUse: false });
+  try {
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal(s.sim.kitStarts, 0);
+    s.use.on = true; // the owner chose the own PC as the account's place, or a bot's place is it
+    s.computer.changed(); // what lib/bots.js does at the switch
+    await waitFor(() => s.sim.kitStarts === 1, 'the kit to be started by the switch');
+    assert.equal(s.sim.calls.filter((c) => c.op === 'run' && !c.user && c.argv[2] === ownPcComputer.PREPARE).length, 1, 'the PC was prepared');
+    assert.equal(s.computer.kit.status().state, 'ready');
+    // Said again, it starts nothing more: this connection is set up.
+    s.computer.changed();
+    s.computer.changed();
+    await new Promise((r) => setTimeout(r, 50));
+    assert.equal(s.sim.kitStarts, 1);
+    assert.equal(s.sim.calls.filter((c) => c.op === 'run' && !c.user && c.argv[2] === ownPcComputer.PREPARE).length, 1);
+  } finally { await s.done(); }
+});
+
+test('a connection while the PC is in use looks at the kit as before', async () => {
+  const s = await setup({ kit: 'old', early: true, inUse: true });
+  try {
+    await waitFor(() => s.sim.kitStarts === 1, 'the kit to be started by the connection');
+    assert.equal(s.sim.calls.filter((c) => c.op === 'run' && !c.user && c.argv[2] === ownPcComputer.PREPARE).length, 1);
   } finally { await s.done(); }
 });
 

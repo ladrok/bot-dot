@@ -55,6 +55,11 @@ test('linked, the place own is chosen by the owner alone: the admin page, the Ch
   await waitFor(async () => (await api('/settings/own-pc')).data.connected);
   assert.equal((await api('/settings/computer')).data.ownPc, true);
 
+  // Linked and connected, but the account's place is this machine and no bot works there: the PC gets nothing, no setup as
+  // root (the user box with sudo) and no kit (#2124 review).
+  await new Promise((r) => setTimeout(r, 300));
+  assert.deepEqual(seen.filter((c) => c.op === 'run' || c.op === 'put' || c.op === 'start'), [], 'a PC that is linked and unused is sent nothing');
+
   assert.equal((await place({ place: 'own' }, ADMIN)).status, 403, "the admin's page");
   const chief = await asChief('/settings/computer', { method: 'PUT', body: { place: 'own' } });
   assert.equal(chief.status, 403);
@@ -72,6 +77,9 @@ test('moving there offers start empty only: copying files is refused, and the ow
   assert.equal(r.data.place, 'own');
   assert.equal(await computerOf('coder'), 'own');
   assert.equal(await computerOf('writer'), 'own');
+  // The switch alone prepares the connected PC and puts its kit there, with no bot's tool asking.
+  await waitFor(() => seen.some((c) => c.op === 'run' && !c.user && /useradd/.test(String(c.argv?.[2]))), 'the PC to be prepared by the switch');
+  await waitFor(() => seen.some((c) => c.op === 'put'), 'the kit to be sent by the switch');
   // The bots' own settings cannot move it: a bot that asks for linux gets the account's place.
   const text = (await asChief('/computer/own-pc')).data.text;
   assert.match(text, /Bots working on it: Coder, Writer\./);

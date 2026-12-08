@@ -461,7 +461,8 @@ fun ChatNeeds(app: BotDotApp, scope: String, only: Set<String>? = null, except: 
     val chosenType = remember { mutableStateMapOf<String, String>() }
     val typedUser = remember { mutableStateMapOf<String, String>() }
     var error by remember { mutableStateOf<String?>(null) }
-    // Decided here: its card leaves at once, until the lists are read again. No line of the answer stays (#2099).
+    // Decided here. At the end of a chat the card just leaves, with no line of the answer (#2099). Under the message
+    // that names it (`only`, ADR 252) the answer stays as a faded line, as the web page keeps the faded card.
     var decided by remember(scope) { mutableStateOf(listOf<Decided>()) }
 
     suspend fun load() = coroutineScope { listOf(store.needs, store.bots, store.dashboard).forEach { launch { it.refresh() } } }
@@ -512,8 +513,9 @@ fun ChatNeeds(app: BotDotApp, scope: String, only: Set<String>? = null, except: 
             dismissButton = { TextButton(onClick = { scriptWarning = null }) { Text(tr("Cancel"), color = p.text) } },
         )
     }
-    if (jobs.isEmpty() && mems.isEmpty() && myAsks.isEmpty() && reqs.isEmpty() && !bwHere && myTiles.isEmpty() && mySuggestions.isEmpty()) return
+    if ((only == null || decided.isEmpty()) && jobs.isEmpty() && mems.isEmpty() && myAsks.isEmpty() && reqs.isEmpty() && !bwHere && myTiles.isEmpty() && mySuggestions.isEmpty()) return
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s12)) {
+        if (only != null) decided.forEach { Text("${it.title} · ${it.label}", color = p.muted, fontSize = Type.s12) }
         if (error != null) Text(error!!, color = p.err, fontSize = Type.s12)
         // A login, a payment and a locked Bitwarden are answered in their card here, as on Needs you: the password
         // is typed in the chat, which is kept out of screenshots while one of them stands in it.

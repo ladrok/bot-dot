@@ -682,7 +682,7 @@ test('a failed job cancels the rest of its run, from a workflow that only that r
   // The workflows it watches grant no write access themselves, so a workflow that calls them is never asked for more.
   for (const name of ['tests.yml', 'ios.yml']) assert.deepEqual(workflows[name].permissions, { contents: 'read' }, name);
   for (const name of ['tests.yml', 'ios.yml']) for (const [id, job] of Object.entries(workflows[name].jobs)) assert.equal(job.permissions, undefined, `${name} ${id}`);
-  assert.equal(workflows['tests.yml'].jobs['server-tests'].strategy['fail-fast'], true);
+  assert.equal(workflows['tests.yml'].jobs['server-tests'].strategy['fail-fast'], "${{ github.event_name == 'pull_request' }}", 'fail-fast only on a pull request: main and release runs keep all six shards');
   // The one check `server` passes only when every job it needs succeeded: a cancelled one is not a pass.
   const aggregate = workflows['tests.yml'].jobs.server;
   assert.match(aggregate.steps[0].run, /\[ "\$TESTS" = success \] && \[ "\$LINT" = success \]/);

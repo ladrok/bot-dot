@@ -407,6 +407,7 @@
   "Checking…": "Memeriksa…",
   "Claude Code isn't installed on this machine, so bots can't run.": "Claude Code belum terpasang di mesin ini, jadi bot tidak bisa berjalan.",
   "Not signed in, so Claude's models can't run.": "Belum login, jadi model Claude tidak bisa berjalan.",
+  "Claude isn't signed in; sign in to use its models too.": "Claude belum login; login untuk memakai modelnya juga.",
   "Not signed in, so bots can't run.": "Belum login, jadi bot tidak bisa berjalan.",
   "Signed in with a token from the server's settings.": "Masuk dengan token dari pengaturan server.",
   "Signed in with {email}.": "Masuk sebagai {email}.",

@@ -420,6 +420,7 @@
   "Checking…": "Wird geprüft …",
   "Claude Code isn't installed on this machine, so bots can't run.": "Claude Code ist auf diesem Rechner nicht installiert, daher können Bots nicht laufen.",
   "Not signed in, so Claude's models can't run.": "Nicht angemeldet, daher können die Modelle von Claude nicht laufen.",
+  "Claude isn't signed in; sign in to use its models too.": "Claude ist nicht angemeldet; melde dich an, um auch seine Modelle zu nutzen.",
   "Not signed in, so bots can't run.": "Nicht angemeldet, daher können Bots nicht laufen.",
   "Signed in with a token from the server's settings.": "Angemeldet mit einem Token aus den Einstellungen des Servers.",
   "Signed in with {email}.": "Angemeldet als {email}.",

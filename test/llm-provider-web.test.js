@@ -52,7 +52,8 @@ test('web: Claude on an API key and a provider are both named, and a signed-out 
   assert.match(key, /Claude runs on your Anthropic API key <b>…ghij<\/b>\. Your Claude subscription \(<b>me@example\.com<\/b>\) is signed in too; bots don't use it\. Connected: <b>DeepSeek<\/b>\./);
   assert.match(key, /id="claude-use-sub">Use the subscription instead<\/button>[\s\S]*id="claude-key-remove">Remove the key<\/button>[\s\S]*Remove DeepSeek/);
   const only = ctx.claudeSetupItem(PROVIDER_ONLY, false);
-  assert.match(only, /setup-item ok[\s\S]*Not signed in, so Claude's models can't run\. Connected: <b>DeepSeek<\/b>\./, 'the default is a provider\'s model: bots run, Claude\'s do not');
+  assert.match(only, /setup-item ok[\s\S]*Connected: <b>DeepSeek<\/b>\. Claude isn't signed in; sign in to use its models too\./, 'the default is a provider\'s model: bots run, so the provider leads (#2107)');
+  assert.doesNotMatch(only, /Not signed in/, 'no bare "Not signed in" while bots run (#2107)');
   assert.match(only, /id="claude-switch"|id="claude-login"/);
 });
 
@@ -205,6 +206,11 @@ test('web: Settings → Providers names the connections, and the provider box op
   await ctx.loadClaudeCard();
   assert.match(card.innerHTML, /<span data-provider-label>Providers<\/span><span class="muted">Claude subscription, DeepSeek, Z\.ai GLM<\/span>/);
   assert.match(card.innerHTML, /Connected: <b>DeepSeek<\/b>, <b>Z\.ai GLM<\/b>[\s\S]*data-remove-provider="deepseek"[\s\S]*id="claude-provider-new">Connect another provider/);
+  // Claude signed out while bots run on a provider: the provider leads, as on Setup (#2107).
+  ctx.claude = PROVIDER_ONLY;
+  await ctx.loadClaudeCard();
+  assert.match(card.innerHTML, /Connected: <b>DeepSeek<\/b>\. Claude isn't signed in; sign in to use its models too\.[\s\S]*id="claude-login">Sign in to Claude/);
+  assert.doesNotMatch(card.innerHTML, /Not signed in/);
   ctx.claude = SUB;
   state.setupProvider = true;
   await ctx.loadClaudeCard(false);

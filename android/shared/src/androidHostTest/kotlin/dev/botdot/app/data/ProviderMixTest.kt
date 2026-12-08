@@ -123,6 +123,14 @@ class ProviderMixTest {
         val out = status("""{"installed":true,"loggedIn":false,"using":"provider","connection":"subscription","subscription":false,"providers":[{"preset":"glm","name":"GLM"}]}""")
         assertTrue(out.claudeOut)
         assertEquals("Not signed in, so Claude's models can't run. Connected: GLM.", claudeSays(out))
+        assertEquals("Not signed in, GLM", claudeValue(out))
+
+        // Signed out while bots run on a provider's model (loggedIn follows the account default): the provider leads (#2107).
+        val onProvider = status("""{"installed":true,"loggedIn":true,"using":"provider","connection":"subscription","subscription":false,"providers":[{"preset":"opencode-go","name":"OpenCode Go"}]}""")
+        assertTrue(onProvider.claudeOutOnProvider)
+        assertEquals("Connected: OpenCode Go. Claude isn't signed in; sign in to use its models too.", claudeSays(onProvider))
+        assertEquals("OpenCode Go", claudeValue(onProvider))
+        assertFalse(both.claudeOutOnProvider)
     }
 
     @Test fun anOlderServersSingleProviderIsStillSaid() {

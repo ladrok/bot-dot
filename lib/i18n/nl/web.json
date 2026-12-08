@@ -246,6 +246,7 @@
   "Checking…": "Controleren…",
   "Claude Code isn't installed on this machine, so bots can't run.": "Claude Code is niet geïnstalleerd op deze machine, dus bots kunnen niet werken.",
   "Not signed in, so Claude's models can't run.": "Niet ingelogd, dus de modellen van Claude kunnen niet werken.",
+  "Claude isn't signed in; sign in to use its models too.": "Claude is niet ingelogd; log in om ook de modellen van Claude te gebruiken.",
   "Not signed in, so bots can't run.": "Niet ingelogd, dus bots kunnen niet werken.",
   "Signed in with a token from the server's settings.": "Ingelogd met een token uit de instellingen van de server.",
   "Signed in with {email}.": "Ingelogd met {email}.",

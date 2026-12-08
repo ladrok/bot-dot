@@ -1650,6 +1650,8 @@ data class ClaudeStatus(
     val claudeOnKey get() = if (mixed) connection == "api-key" else onApiKey
     /** The Claude connection is the subscription and it is not signed in: Claude's own models can't run. */
     val claudeOut get() = mixed && connection != "api-key" && subscription == false
+    /** Claude is signed out while bots run on a provider's model (`loggedIn` follows the account default): the providers lead, never a bare "Not signed in" (#2107). */
+    val claudeOutOnProvider get() = claudeOut && loggedIn && !providers.isNullOrEmpty()
     /** The saved providers, from either shape of the server's answer. */
     val savedProviders: List<ClaudeProvider> get() = providers ?: listOfNotNull(provider)
     /** Bots run on the owner's Anthropic API key. */
@@ -1685,6 +1687,7 @@ private fun claudeSaysMixed(c: ClaudeStatus): String {
     val connected = c.providers.orEmpty().map { it.name }.takeIf { it.isNotEmpty() }?.let { " " + tr("Connected: {names}.", "names" to it.joinToString(", ")) }.orEmpty()
     if (c.claudeOnKey) return tr("Claude runs on your Anthropic API key {key}.", "key" to c.apiKey.orEmpty()) + subscriptionToo + connected
     val key = if (c.apiKey != null) " " + tr("An Anthropic API key ({key}) is saved too; bots don't use it.", "key" to c.apiKey) else ""
+    if (c.claudeOutOnProvider) return connected.trim() + " " + tr("Claude isn't signed in; sign in to use its models too.") + key
     val base = when {
         c.claudeOut -> tr("Not signed in, so Claude's models can't run.")
         c.fromEnv -> tr("Signed in with a token from the server's settings.")

@@ -420,6 +420,7 @@
   "Checking…": "Kontrol ediliyor…",
   "Claude Code isn't installed on this machine, so bots can't run.": "Claude Code bu makinede kurulu değil, bu yüzden botlar çalışamaz.",
   "Not signed in, so Claude's models can't run.": "Giriş yapılmadı, bu yüzden Claude modelleri çalışamaz.",
+  "Claude isn't signed in; sign in to use its models too.": "Claude'da oturum açık değil; modellerini de kullanmak için giriş yap.",
   "Not signed in, so bots can't run.": "Giriş yapılmadı, bu yüzden botlar çalışamaz.",
   "Signed in with a token from the server's settings.": "Sunucu ayarlarındaki bir tokenla giriş yapıldı.",
   "Signed in with {email}.": "Giriş yapan hesap: {email}.",

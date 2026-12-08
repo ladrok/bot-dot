@@ -433,6 +433,7 @@
   "Checking…": "Vérification…",
   "Claude Code isn't installed on this machine, so bots can't run.": "Claude Code n'est pas installé sur cette machine, les bots ne peuvent donc pas fonctionner.",
   "Not signed in, so Claude's models can't run.": "Pas connecté : les modèles de Claude ne peuvent pas fonctionner.",
+  "Claude isn't signed in; sign in to use its models too.": "Claude n'est pas connecté ; connecte-toi pour utiliser aussi ses modèles.",
   "Not signed in, so bots can't run.": "Pas connecté : les bots ne peuvent pas fonctionner.",
   "Signed in with a token from the server's settings.": "Connecté avec un jeton des paramètres du serveur.",
   "Signed in with {email}.": "Connecté avec {email}.",

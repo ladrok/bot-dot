@@ -433,6 +433,7 @@
   "Checking…": "Comprobando…",
   "Claude Code isn't installed on this machine, so bots can't run.": "Claude Code no está instalado en esta máquina, así que los bots no pueden funcionar.",
   "Not signed in, so Claude's models can't run.": "No has iniciado sesión, así que los modelos de Claude no pueden funcionar.",
+  "Claude isn't signed in; sign in to use its models too.": "Claude no tiene la sesión iniciada; inicia sesión para usar también sus modelos.",
   "Not signed in, so bots can't run.": "No has iniciado sesión, así que los bots no pueden funcionar.",
   "Signed in with a token from the server's settings.": "Sesión iniciada con un token de los ajustes del servidor.",
   "Signed in with {email}.": "Sesión iniciada con {email}.",

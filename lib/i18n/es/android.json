@@ -1504,6 +1504,7 @@
   "Connected: {names}.": "Conectados: {names}.",
   "Claude runs on your Anthropic API key {key}.": "Claude funciona con tu clave de API de Anthropic {key}.",
   "Not signed in, so Claude's models can't run.": "No has iniciado sesión, así que los modelos de Claude no pueden funcionar.",
+  "Claude isn't signed in; sign in to use its models too.": "Claude no tiene la sesión iniciada; inicia sesión para usar también sus modelos.",
   "Reset its computer?": "¿Restablecer su computadora?",
   "Reset {name}'s computer?": "¿Restablecer la computadora de {name}?",
   "Everything installed on it, its files and its browser logins are erased. The next run starts from a fresh desktop.": "Se borra todo lo instalado, sus archivos y las sesiones de su navegador. La próxima ejecución empieza con un escritorio limpio.",

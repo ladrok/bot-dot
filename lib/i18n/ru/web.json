@@ -433,6 +433,7 @@
   "Checking…": "Проверяю…",
   "Claude Code isn't installed on this machine, so bots can't run.": "Claude Code не установлен на этом сервере, поэтому боты не могут работать.",
   "Not signed in, so Claude's models can't run.": "Вход не выполнен, поэтому модели Claude не работают.",
+  "Claude isn't signed in; sign in to use its models too.": "Вход в Claude не выполнен; войдите, чтобы пользоваться и его моделями.",
   "Not signed in, so bots can't run.": "Вход не выполнен, поэтому боты не могут работать.",
   "Signed in with a token from the server's settings.": "Вход выполнен с токеном из настроек сервера.",
   "Signed in with {email}.": "Вход выполнен: {email}.",

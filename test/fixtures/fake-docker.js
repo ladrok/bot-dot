@@ -79,14 +79,23 @@ if (fs.existsSync(hostFile) && (['ps'].includes(args[0]) || args[0] === 'image' 
     // One row per tag. An image with a digest and no tag, which is what a pull by digest and a moved tag
     // leave, has a row only with --digests or -a: Docker hides it otherwise.
     const all = args.includes('--digests') || args.includes('-a');
-    for (const i of host.images) for (let n = all ? Math.max(1, i.RepoTags.length) : i.RepoTags.length; n > 0; n--) say(i.Id);
+    const format = args.includes('--format') ? args[args.indexOf('--format') + 1] : '';
+    // install.sh's botdot_images (#2106): a row per name, as Docker's `--format '{{.ID}} {{.Repository}} {{.Tag}} {{.Digest}}'`.
+    if (format.includes('.Repository')) {
+      for (const i of host.images) {
+        const digestOf = (r) => (i.RepoDigests.find((d) => repo(d) === r) || '@<none>').split('@')[1];
+        if (i.RepoTags.length) for (const t of i.RepoTags) say(`${i.Id} ${repo(t)} ${t.slice(repo(t).length + 1)} ${digestOf(repo(t))}`);
+        else if (i.RepoDigests.length) for (const d of i.RepoDigests) say(`${i.Id} ${repo(d)} <none> ${d.split('@')[1]}`);
+        else say(`${i.Id} <none> <none> <none>`);
+      }
+    } else for (const i of host.images) for (let n = all ? Math.max(1, i.RepoTags.length) : i.RepoTags.length; n > 0; n--) say(i.Id);
   } else if (args[1] === 'inspect') {
     const found = [];
     for (const ref of things) { const i = find(ref); if (i) found.push(i); else missing = `No such image: ${ref}`; }
     const format = args[args.indexOf('--format') + 1] || '';
     if (format.includes('len .RepoTags')) for (const i of found) say(`${i.RepoTags.length} ${i.RepoDigests.length}`);
-    // install.sh's botdot_images (#2106): id, size, botdot's release label in brackets, then every name.
-    else if (format.includes('range .RepoTags')) for (const i of found) say([i.Id, i.Size || 0, `[${(i.Labels || {})['dev.botdot.release.version'] || ''}]`, ...i.RepoTags, ...i.RepoDigests].join(' '));
+    // install.sh's botdot_images (#2106): its size, and botdot's release label in brackets.
+    else if (format.includes('.Size')) for (const i of found) say(`${i.Size || 0} [${(i.Labels || {})['dev.botdot.release.version'] || ''}]`);
     else if (args.includes('--format')) for (const i of found) say(i.Id);
     else say(JSON.stringify(found.map((i) => ({ Id: i.Id, RepoTags: i.RepoTags, RepoDigests: i.RepoDigests, Config: { Labels: i.Labels || null } }))));
   } else {

@@ -1461,40 +1461,57 @@ PACKAGES="runsc docker-ce-rootless-extras"
 # botdot_images: the images in the machine's Docker that botdot downloaded (#2106), one a line: its size in bytes (layers
 # it shares with another image included) when all of it goes, else 0; its id; 1 when all of it goes, 0 when it also has
 # a name botdot didn't give it (that name stays, and the image with it); then the names to remove, tags before digests
-# (removing a repository's last tag takes its digests with it). botdot's are the images of its
-# repositories ($IMAGES, $MOVED_FROM and a registry's image the front door's .env names), the helpers it pins by digest
-# (the front door's Caddy, the node of the signature check), and a nameless image that carries botdot's release label
-# (what a pull leaves when it moves a tag). A self-built image, named without a registry, is the admin's and stays.
+# (removing a repository's last tag takes its digests with it). botdot's are the images of its repositories ($IMAGES,
+# $MOVED_FROM and a registry's image the front door's .env names), the helpers it pins by digest (the front door's Caddy,
+# the node of the signature check), and a nameless image that carries botdot's release label (what a pull leaves when it
+# moves a tag). A self-built image, named without a registry, is the admin's and stays.
+# The names come from `image ls -a --digests`, one row per name: an image pulled by digest has no tag, and Docker's
+# containerd image store shows its name only there.
 botdot_images() {
   [ -n "$D" ] || return 0
-  # --digests: an image pulled by digest has no tag, and Docker's containerd image store lists it only with it (as
-  # lib/image-cleanup.js lists them).
-  bi_ids="$($D image ls -a -q --no-trunc --digests </dev/null 2>/dev/null | sort -u || true)"
-  [ -n "$bi_ids" ] || return 0
+  bi_rows="$($D image ls -a --digests --no-trunc --format '{{.ID}} {{.Repository}} {{.Tag}} {{.Digest}}' </dev/null 2>/dev/null || true)"
+  [ -n "$bi_rows" ] || return 0
   bi_named="$(get_env "$ENV" BOT_DOT_IMAGE) $(get_env "$ENV" BOT_DOT_COMPUTER_IMAGE)"
   bi_pinned="$CHECK_NODE $(sed -n 's/^ *image: *\(caddy[^ ]*@sha256:[0-9a-f]*\) *$/\1/p' "$DOOR/compose.yaml" 2>/dev/null || true)"
-  # shellcheck disable=SC2086 # one id per word
-  $D image inspect --format '{{.Id}} {{.Size}} [{{with .Config}}{{index .Labels "dev.botdot.release.version"}}{{end}}]{{range .RepoTags}} {{.}}{{end}}{{range .RepoDigests}} {{.}}{{end}}' $bi_ids </dev/null 2>/dev/null \
-    | awk -v repos="$IMAGES/ $MOVED_FROM/" -v named="$bi_named" -v pinned="$bi_pinned" '
-      # "ghcr.io/ladrok/bot-dot:latest", "caddy:2.11.9@sha256:…" -> "ghcr.io/ladrok/bot-dot", "caddy": a colon before the last slash is a port.
-      function repo(r,  n, c, s) { n = r; sub(/@.*/, "", n); c = 0; for (s = 1; s <= length(n); s++) if (substr(n, s, 1) == ":") c = s; return (c > 0 && c > last_slash(n)) ? substr(n, 1, c - 1) : n }
-      function last_slash(n,  s, l) { l = 0; for (s = 1; s <= length(n); s++) if (substr(n, s, 1) == "/") l = s; return l }
-      function ours(r,  k, p) {
-        if (index(r, "@") && (repo(r) "@" substr(r, index(r, "@") + 1)) in pin) return 1
-        for (k in pre) if (index(repo(r), pre[k]) == 1) return 1
-        return (repo(r) in own)
+  printf '%s\n' "$bi_rows" | awk -v repos="$IMAGES/ $MOVED_FROM/" -v named="$bi_named" -v pinned="$bi_pinned" '
+    # "ghcr.io/ladrok/bot-dot:latest", "caddy:2.11.9@sha256:…" -> "ghcr.io/ladrok/bot-dot", "caddy": a colon before the last slash is a port.
+    function repo(r,  n, c, s) { n = r; sub(/@.*/, "", n); c = 0; for (s = 1; s <= length(n); s++) if (substr(n, s, 1) == ":") c = s; return (c > 0 && c > last_slash(n)) ? substr(n, 1, c - 1) : n }
+    function last_slash(n,  s, l) { l = 0; for (s = 1; s <= length(n); s++) if (substr(n, s, 1) == "/") l = s; return l }
+    function ours(r,  k) {
+      if (index(r, "@") && (repo(r) "@" substr(r, index(r, "@") + 1)) in pin) return 1
+      for (k in pre) if (index(repo(r), pre[k]) == 1) return 1
+      return (repo(r) in own)
+    }
+    function add(id, r) { if ((id SUBSEP r) in seen) return; seen[id, r] = 1; all[id]++; if (!ours(r)) return; mine[id]++; if (index(r, "@")) digests[id] = digests[id] " " r; else tags[id] = tags[id] " " r }
+    BEGIN {
+      split(repos, pre, " ")
+      n = split(named, a, " "); for (k = 1; k <= n; k++) { f = a[k]; sub(/\/.*/, "", f); if (index(a[k], "/") && f ~ /[.:]/) own[repo(a[k])] = 1 }
+      n = split(pinned, a, " "); for (k = 1; k <= n; k++) if (index(a[k], "@")) pin[repo(a[k]) "@" substr(a[k], index(a[k], "@") + 1)] = 1
+    }
+    NF >= 4 {
+      if (!($1 in order)) { order[$1] = ++ids; byorder[ids] = $1 }
+      if ($2 == "<none>") next
+      if ($3 != "<none>") add($1, $2 ":" $3)
+      if ($4 != "<none>") add($1, $2 "@" $4)
+    }
+    END {
+      for (k = 1; k <= ids; k++) {
+        id = byorder[k]
+        if (!all[id]) print id, "nameless"
+        else if (mine[id]) print id, (mine[id] == all[id] ? 1 : 0) tags[id] digests[id]
       }
-      BEGIN {
-        split(repos, pre, " ")
-        n = split(named, a, " "); for (k = 1; k <= n; k++) { f = a[k]; sub(/\/.*/, "", f); if (index(a[k], "/") && f ~ /[.:]/) own[repo(a[k])] = 1 }
-        n = split(pinned, a, " "); for (k = 1; k <= n; k++) if (index(a[k], "@")) pin[repo(a[k]) "@" substr(a[k], index(a[k], "@") + 1)] = 1
-      }
-      {
-        tags = ""; digests = ""; mine = 0; all = 0
-        for (k = 4; k <= NF; k++) { all++; if (!ours($k)) continue; mine++; if (index($k, "@")) digests = digests " " $k; else tags = tags " " $k }
-        if (all == 0 && $3 != "[]") print $2, $1, 1
-        else if (mine > 0) print (mine == all ? $2 : 0), $1, (mine == all ? 1 : 0) tags digests
-      }'
+    }' | while read -r bi_id bi_whole bi_refs; do
+      # Its size and botdot's release label; a nameless image without the label is nobody's to judge here.
+      bi_seen="$($D image inspect --format '{{.Size}} [{{with .Config}}{{index .Labels "dev.botdot.release.version"}}{{end}}]' "$bi_id" </dev/null 2>/dev/null || true)"
+      bi_size="${bi_seen%% *}"
+      case "$bi_size" in '' | *[!0-9]*) bi_size=0 ;; esac
+      if [ "$bi_whole" = nameless ]; then
+        case "$bi_seen" in *' []' | '') continue ;; esac
+        printf '%s %s 1\n' "$bi_size" "$bi_id"
+      elif [ "$bi_whole" = 1 ]; then printf '%s %s 1%s\n' "$bi_size" "$bi_id" "${bi_refs:+ $bi_refs}"
+      else printf '0 %s 0%s\n' "$bi_id" "${bi_refs:+ $bi_refs}"
+      fi
+    done
 }
 
 # installed_accounts: each account this machine has: its folder, its socket folder, its disk or its Linux user.
@@ -1624,7 +1641,7 @@ if [ "$MODE" = uninstall ]; then
       while read -r i_size i_id i_whole i_refs; do
         for ref in $i_refs; do $D image rm "$ref" </dev/null >/dev/null 2>&1 || true; done
         [ "$i_whole" = 1 ] || continue
-        $D image inspect "$i_id" </dev/null >/dev/null 2>&1 || continue
+        $D image ls -a --digests --no-trunc --format '{{.ID}}' </dev/null 2>/dev/null | grep -qxF "$i_id" || continue
         $D image rm "$i_id" </dev/null >/dev/null 2>&1 || images_left="$images_left $i_id"
       done <<IMAGES
 $images

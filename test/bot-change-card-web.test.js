@@ -71,18 +71,16 @@ test('web: answered in one place, it fades in the others at once, and is gone fr
       assert.ok(card.classList.contains('done'), 'every card of it fades');
       assert.equal(card.actions.innerHTML, `<span class="muted">${label}</span>`);
     }
-    const line = (scope) => ({ scope, title: 'Let News Watcher browse the web?', label });
-    assert.deepEqual(plain([...p.chatDecided.values()]), [line('chief'), line('news')]);
+    // In a chat the card just leaves, in each chat it stood in; on the Needs you page it fades and stays.
+    assert.deepEqual(cards.map((c) => c.removed), [true, true, false]);
     assert.equal(p.needsDone.get('ask:b1'), cards[2].outerHTML, 'on the Needs you page it stays, faded, until the owner leaves it');
     assert.equal(p.refreshed(), 1);
-    // The ask is gone from the server's list: the chat on screen, the Chief's, shows the line in place of the card.
+    // The ask is gone from the server's list: the chat on screen, the Chief's, has no card and no line in its place.
     p.state.asks = [];
     const chief = p.thread('c1');
     p.updateChatNeeds(chief.thread, 'chief');
-    assert.equal(chief.box.innerHTML, `<div class="chat-decided">Let News Watcher browse the web? · ${label}</div>`);
-    // The page keeps the faded lines of the chat on screen only (the rule a tool's card has): in the bot's chat,
-    // opened afterwards, the card is gone and nothing is left of it.
-    assert.deepEqual(plain([...p.chatDecided.values()]), [line('chief')]);
+    assert.equal(chief.box.innerHTML, '');
+    // In the bot's chat, opened afterwards, the card is gone and nothing is left of it.
     const bots = p.thread();
     p.updateChatNeeds(bots.thread, 'news');
     assert.equal(bots.box.innerHTML, '');

@@ -224,16 +224,16 @@ const WARNING = 'Not from the approved list. Make sure you trust the source.';
     // … not in another bot's …
     cards = await inChat(`bot/${reader.id}`, '#bot-thread');
     assert.equal(await cards.count(), 0, "not in another bot's chat");
-    // … and in the Chief's, under the head of the bot it is for. Answered there, it leaves a faded line.
+    // … and in the Chief's, under the head of the bot it is for. Answered there, it leaves the chat and no line stays.
     cards = await inChat(`chief/${chat.id}`, '#chat-thread');
     await cards.first().waitFor();
     assert.equal(await cards.count(), 1, "in the Chief's chat");
     assert.match(await cards.first().locator('.need-who').innerText(), /Coder/);
     await cards.first().getByRole('button', { name: 'Install' }).click();
-    await page.locator('#chat-thread .chat-needs .chat-decided').waitFor();
-    assert.deepEqual(answers.pop(), { id: 'gh1', body: { yes: true, always: false } });
-    assert.equal(await page.locator('#chat-thread .chat-needs .chat-decided').innerText(), 'Install gh for Coder? · Installing');
     await waitFor(async () => (await page.locator('#chat-thread .chat-needs .need-card').count()) === 0, { what: 'the answered card to leave the chat' });
+    assert.deepEqual(answers.pop(), { id: 'gh1', body: { yes: true, always: false } });
+    assert.equal(await page.locator('#chat-thread .chat-decided').count(), 0, 'no line of the answer stays in the chat');
+    assert.equal((await page.locator('#chat-thread .chat-needs').innerText()).trim(), '', 'the card box is empty');
 
     // The card of a tool from a link as the botdot server writes it, at the narrowest phone width: all of its
     // warning shows, closed and open, on two lines at most (the owner's wording, TOOL-010), and the body still

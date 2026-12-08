@@ -709,10 +709,6 @@ function wireBatchCards(root, drawn) {
 // skills, memory changes and logins in its chat; what the Chief set up or asked for in the Chief's.
 // A tool is in both: the Chief asked for it, and it is installed for that bot. So is a change to a bot that the
 // Chief asked for (`by: "chief"`): the card stands where the owner asked, and in the chat of the bot it changes.
-const chatDecided = new Map(); // chat and key -> { scope, title, label }: decided here, shown as a faded line until you leave the chat
-// Answered on the Needs you page: the same line, for each chat the card stood in. It moves into chatDecided when
-// that chat is drawn, and goes with it when the chat is left.
-const answeredAway = new Map(); // chat and key -> { scope, title, label }
 const fromChief = (x) => (x.kind === 'job' ? (changeOf(x.job) ? changeOf(x.job).by : x.job.changedBy) === 'chief'
   : x.kind === 'tile' ? (changeOf(x.t) ? changeOf(x.t).by : x.t.changedBy) !== 'bot'
   : x.kind === 'ask' ? (['skill', 'vault-remove'].includes(x.a.kind) && !x.a.botId) || (x.a.kind === 'connect-app' && !x.a.botId) || x.a.kind === 'update' || x.a.kind === 'chief-action' || x.a.chief === true
@@ -734,12 +730,6 @@ function chatNeeds(scope) {
 }
 // Tiles bots suggested for the Board, as cards (in the bot's chat; on the Board they're faded tiles).
 const tileSuggestions = () => (state.dash?.suggestions || []).map((s) => ({ key: `tsug:${s.id}`, kind: 'tilesug', s, bot: botById(s.bot) || null, color: botById(s.bot)?.color || CHIEF_COLOR }));
-
-// The chats an ask's card stands in, besides the Needs you page: its bot's, the Chief's, a group's (chatNeeds).
-function chatsOfAsk(x) {
-  if (x.kind !== 'ask') return [];
-  return [...new Set([x.a.botId, 'chief', x.group && `group:${x.group.id}`])].filter((scope) => scope && chatNeeds(scope).some((c) => c.key === x.key));
-}
 
 // What waits for the owner is read after the chat was drawn (refresh): when it arrives, the cards at the end of
 // the open bot's chat and the open Chief chat follow at once, as the banner does (showNeeds). Without this a card
@@ -798,28 +788,25 @@ function drawInlineCards(thread, here) {
   return shown;
 }
 
-// Put the cards (and what you decided here) at the end of a chat thread; scope: a bot's id, 'chief' or "group:<id>".
+// Put the cards at the end of a chat thread (an answered card leaves it: no line stays, #2099); scope: a bot's id, 'chief' or "group:<id>".
 function updateChatNeeds(thread, scope) {
   if (!thread) return;
-  for (const [k, d] of chatDecided) if (d.scope !== scope) chatDecided.delete(k); // you left that chat
-  for (const [k, d] of answeredAway) if (d.scope === scope) { chatDecided.set(k, d); answeredAway.delete(k); } // answered on the Needs you page
   // Whose messages these are: the Chief's chats share their cards, and one says "in this chat" only in its own;
   // a group's cards do not repeat the group's name.
   const here = scope === 'chief' ? thread.dataset.chat || null : String(scope).startsWith('group:') ? scope : null;
   const inline = drawInlineCards(thread, here); // a card a message names stands under it, not again at the end
   const items = chatNeeds(scope).filter((x) => !inline.has(x.key));
-  const done = [...chatDecided.values()];
   let box = $('.chat-needs', thread);
   if (!box) { box = document.createElement('div'); box.className = 'chat-needs'; }
   if (box !== thread.lastElementChild) thread.append(box); // new messages go above it
   if (filling(box, items)) return;
-  const sig = JSON.stringify([scope, items.map((x) => [x.key, x.job?.cron, x.job?.script, x.job?.prompt, needLive(x, here)]), done]);
+  const sig = JSON.stringify([scope, items.map((x) => [x.key, x.job?.cron, x.job?.script, x.job?.prompt, needLive(x, here)])]);
   if (box.dataset.sig === sig) return toSeenNeed(thread);
   const atBottom = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 160;
   box.dataset.sig = sig;
   box.dataset.scope = scope;
   const drawn = batched(items);
-  box.innerHTML = done.map((d) => `<div class="chat-decided">${esc(d.title)} · ${esc(d.label)}</div>`).join('') + drawn.map((x) => needCardHTML(x, here)).join('');
+  box.innerHTML = drawn.map((x) => needCardHTML(x, here)).join('');
   wireNeedCards(box, items);
   wireBatchCards(box, drawn);
   if (atBottom) thread.scrollTop = thread.scrollHeight;
@@ -836,7 +823,6 @@ const jobLine = (j) => `${j.when} · ${j.kind === 'script' ? tr('a script, no AI
 // After a yes the server may say who carries on (`carriesOn` in its answer, docs/api.md "What follows a yes"):
 // its words follow the page's own, "Allowed · it carries on".
 async function decide(x, yes, redraw = true, always = false) {
-  const chats = chatsOfAsk(x); // where its card stands, read while it still waits
   sayOnCard(`.need-card[data-need="${CSS.escape(x.key)}"]`, '');
   let answer = null; // the server's: what a yes starts (a job, an ask, a tile, a suggested tile), and the words a card then reads
   try {
@@ -848,7 +834,7 @@ async function decide(x, yes, redraw = true, always = false) {
     else if (x.kind === 'suggestion') await (yes ? api(`/chief/chats/${x.chat.id}/messages`, { method: 'POST', body: { text: PLAN_APPROVAL } }) : api(`/chief/chats/${x.chat.id}/dismiss`, { method: 'POST' }));
     else answer = await api(`/memory/pending/${x.p.id}`, { method: 'POST', body: { approve: yes } });
   } catch (e) { sayOnCard(`.need-card[data-need="${CSS.escape(x.key)}"]`, e.message); return; }
-  markAnswered(x, yes, always, answer, chats);
+  markAnswered(x, yes, always, answer);
   if (redraw) refreshNeeds();
 }
 
@@ -856,7 +842,6 @@ async function decide(x, yes, redraw = true, always = false) {
 // card would (`POST /api/asks/batch/:id`, with the asks this card shows), and each card reads its answer. An ask that could not be answered keeps
 // its card and says why; one whose yes is its own (`left`) waits for it.
 async function decideBatch(b, yes) {
-  const chats = new Map(b.items.map((x) => [x.a.id, chatsOfAsk(x)]));
   const card = `.need-batch[data-batch="${CSS.escape(b.key)}"]`;
   sayOnCard(card, '');
   let answer;
@@ -866,7 +851,7 @@ async function decideBatch(b, yes) {
     const x = b.items.find((s) => s.a.id === one?.id);
     if (!x) continue;
     if (one.ok === false) { failed.push(said(one.error) || tr('It could not be answered.')); continue; }
-    markAnswered(x, yes, false, one, chats.get(x.a.id) || []);
+    markAnswered(x, yes, false, one);
   }
   if (failed.length) sayOnCard(card, failed.join(' '));
   refreshNeeds();
@@ -881,25 +866,22 @@ function sayOnCard(sel, message) {
   for (const el of lines) { el.textContent = message; el.hidden = !message; }
 }
 
-// A card answered: it fades and says so, here and in every chat it stood in. After a yes the server may say who
+// A card answered: on the Needs you page and under its message it fades and says so; at the end of a chat it
+// just leaves, with no line behind it. After a yes the server may say who
 // carries on (`carriesOn`): its words follow the page's own, "Allowed · it carries on".
-function markAnswered(x, yes, always, answer, chats) {
+function markAnswered(x, yes, always, answer) {
   const word = answeredWord(x, yes, always, answer);
   const carries = yes && typeof answer?.carriesOn?.text === 'string' ? answer.carriesOn.text.trim() : '';
   const label = carries ? `${word} · ${carries}` : word;
   // The same card can be on the Needs you page and in a chat.
-  let away = null; // the title of its card on the Needs you page, when it was answered there
   $$(`.need-card[data-need="${CSS.escape(x.key)}"]`).forEach((el) => {
     el.classList.add('done');
     $('.need-actions', el).innerHTML = `<span class="muted">${esc(label)}</span>`; // the server's words are text
     $('.need-until', el)?.remove(); // and so is "until you answer"
     if (el.closest('.inline-needs')) { inlineDone.set(x.key, el.outerHTML); return; } // under its message, faded
-    const chat = el.closest('.chat-needs');
-    if (chat) chatDecided.set(`${chat.dataset.scope} ${x.key}`, { scope: chat.dataset.scope, title: $('.need-title', el).textContent, label }); // a tool's card is in two chats
-    else { needsDone.set(x.key, el.outerHTML); away = $('.need-title', el).textContent; }
+    if (el.closest('.chat-needs')) el.remove(); // at the end of a chat: gone, a tool's card in both of its chats
+    else needsDone.set(x.key, el.outerHTML);
   });
-  // Answered on the Needs you page: the chats the card stood in say so too, unless it was answered there.
-  if (away !== null) for (const scope of chats) if (!chatDecided.has(`${scope} ${x.key}`)) answeredAway.set(`${scope} ${x.key}`, { scope, title: away, label });
 }
 
 // The word a card reads after its answer, before who carries on. The page's own where it has one; for a job and a

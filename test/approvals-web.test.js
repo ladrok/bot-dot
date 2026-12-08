@@ -267,7 +267,7 @@ test('web: a change\'s buttons read the server\'s `no` and `yes`, and after an a
     assert.deepEqual(plain(p.calls), [['/bots/coder/jobs/j1/approve', 'POST', { approve: yes, always: false }]]);
     assert.equal(card.actions.innerHTML, `<span class="muted">${label}</span>`);
     assert.equal(p.asksBeforeNo(p.item(CHANGED_KEY)), false, 'the no keeps the job: nothing to ask');
-    assert.deepEqual(plain([...p.chatDecided.values()]), [{ scope: 'coder', title: 'Morning news: a change', label }]);
+    assert.equal(card.removed, true, 'in the chat the card just leaves: no line of the answer stays (#2099)');
   }
   assert.match(cut('async function decide(x, yes', 'async function refreshNeeds() {'), /\$\('\.need-until', el\)\?\.remove\(\);/, 'the line that it runs as approved goes with the answer');
 });

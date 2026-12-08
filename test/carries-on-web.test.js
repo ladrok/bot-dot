@@ -105,19 +105,20 @@ test('web: after a yes whose answer has `carriesOn`, the faded card says the lab
   assert.deepEqual(plain(always.calls), [['/bots/coder/jobs/j1/approve', 'POST', { approve: true, always: true }]]);
 });
 
-test('web: the line left in a chat says it too, in every place the card stood', async () => {
+test('web: in a chat the card leaves with no line, and the page keeps its card and its words', async () => {
   const p = page({ state: { asks: [{ ...PERMISSION, then: REQUEST }] }, answer: () => ({ ok: true, carriesOn: { who: 'bot', text: 'it carries on' } }) });
   const inChat = p.show('ask:p1', 'coder', 'Let it run commands?');
   const onPage = p.show('ask:p1', null, 'Let it run commands?');
   await p.decide(p.item('ask:p1'), true);
-  assert.deepEqual(plain([...p.chatDecided.values()]), [{ scope: 'coder', title: 'Let it run commands?', label: 'Allowed · it carries on' }]);
   assert.equal(p.needsDone.get('ask:p1'), onPage.outerHTML);
   for (const card of [inChat, onPage]) assert.equal(card.actions.innerHTML, '<span class="muted">Allowed · it carries on</span>');
-  // The chat draws that line: "Let it run commands? · Allowed · it carries on".
+  // "it carries on" stays on the page's card; the chat's card is gone and draws no line for it.
+  assert.equal(inChat.removed, true);
+  assert.equal(onPage.removed, false);
   const chat = p.thread();
   p.state.asks = [];
   p.updateChatNeeds(chat.thread, 'coder');
-  assert.equal(chat.box.innerHTML, '<div class="chat-decided">Let it run commands? · Allowed · it carries on</div>');
+  assert.equal(chat.box.innerHTML, '');
 });
 
 test('web: without `carriesOn` the label stands alone, as it did', async () => {
@@ -134,7 +135,7 @@ test('web: without `carriesOn` the label stands alone, as it did', async () => {
       const card = p.show(key, 'coder', 'T');
       await p.decide(p.item(key), yes);
       assert.equal(card.actions.innerHTML, `<span class="muted">${label}</span>`, `${key} ${JSON.stringify(answer)}`);
-      assert.equal([...p.chatDecided.values()][0].label, label);
+      assert.equal(card.removed, true, `${key}: leaves the chat`);
     }
   }
   // A no starts nothing, whatever the answer holds.
@@ -153,7 +154,8 @@ test('web: a request that fails leaves the card with its buttons and one line th
     assert.deepEqual(p.toasts, [[said, true]]);
     assert.ok(!card.classList.contains('done'), 'not faded');
     assert.equal(card.actions.innerHTML, buttons, 'its buttons stay');
-    assert.equal(p.needsDone.size + p.chatDecided.size, 0);
+    assert.equal(p.needsDone.size, 0);
+    assert.equal(card.removed, false, 'the card stays');
     assert.equal(p.refreshed(), 0);
   }
 });
@@ -170,12 +172,12 @@ test('web: what the server says is text on the card and in the chat, never marku
   await p.decide(p.item('ask:p1'), true);
   assert.equal(card.actions.innerHTML, `<span class="muted">${esc(`Allowed · ${BAD}`)}</span>`);
   assert.doesNotMatch(card.actions.innerHTML, /<img|<script|onerror="/);
-  // The chat keeps the words as they are and escapes them where it draws them.
-  assert.equal([...p.chatDecided.values()][0].label, `Allowed · ${BAD}`);
+  // The chat's card is gone, and the words are drawn nowhere else in it.
+  assert.equal(card.removed, true);
   const chat = p.thread();
   p.state.asks = [];
   p.updateChatNeeds(chat.thread, 'coder');
-  assert.equal(chat.box.innerHTML, `<div class="chat-decided">Let it run commands? · ${esc(`Allowed · ${BAD}`)}</div>`);
+  assert.equal(chat.box.innerHTML, '');
   assert.match(cut('async function decide(x, yes', 'async function refreshNeeds() {'), /innerHTML = `<span class="muted">\$\{esc\(label\)\}<\/span>`;/);
 });
 
@@ -187,7 +189,7 @@ test('web: against a botdot server without `ask-continues` every card and label 
   const card = p.show('ask:p1', 'coder', 'Let it run commands?');
   await p.decide(p.item('ask:p1'), true);
   assert.equal(card.actions.innerHTML, '<span class="muted">Allowed</span>');
-  assert.deepEqual(plain([...p.chatDecided.values()]), [{ scope: 'coder', title: 'Let it run commands?', label: 'Allowed' }]);
+  assert.equal(card.removed, true, 'in the chat it just leaves');
 });
 
 test('web: a closed card cuts the lines under its title to one, and keeps its width', () => {

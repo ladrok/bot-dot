@@ -245,20 +245,19 @@ const DESKTOP = { width: 1280, height: 800 };
     await shot('carries-on-continues-phone');
     runs = [];
 
-    // Approve in the Chief's chat: one answer, a faded line that says who carries on, and the card is gone elsewhere.
+    // Approve in the Chief's chat: one answer, the card leaves with no line behind it, and it is gone elsewhere.
     await open(`chief/${chat.id}`, '#chat-thread');
     await inChief.waitFor();
     await inChief.getByRole('button', { name: 'Approve' }).click();
-    await page.locator('#chat-thread .chat-needs .chat-decided').waitFor();
-    assert.deepEqual(answers, [{ id: 'change1', body: { yes: true, always: false } }]);
-    assert.equal(await page.locator('#chat-thread .chat-needs .chat-decided').innerText(), 'Change News Watcher: web access, new main assignment? · Allowed · the Chief carries on');
     await waitFor(async () => (await page.locator('#chat-thread .chat-needs .need-card').count()) === 0, { what: 'the answered card to leave the chat' });
+    assert.deepEqual(answers, [{ id: 'change1', body: { yes: true, always: false } }]);
+    assert.equal(await page.locator('#chat-thread .chat-decided').count(), 0, 'no line of the answer stays in the chat');
     await shot('carries-on-answered-phone');
     await open(`bot/${news.id}`, '#bot-thread');
     assert.equal(await page.locator('#bot-thread .need-card[data-need="ask:change1"]').count(), 0, 'answered in one place, gone from the other');
 
     assert.deepEqual(errors, []);
-    console.log('PASS: who carries on, at phone and desktop width: the Chief\'s bot change at the end of its chat with its title, what changes and "in this chat", the chat\'s name elsewhere, the rows of a connected-app action and that its bot waits, a closed card of five rows that hides the last two whole, an action too long to show in full without "Allow once", nothing sideways, "Waiting for your OK" with a still dot and Stop and the run\'s own line after it, a run that carries on without a second message of the owner, and Approve with who carries on.');
+    console.log('PASS: who carries on, at phone and desktop width: the Chief\'s bot change at the end of its chat with its title, what changes and "in this chat", the chat\'s name elsewhere, the rows of a connected-app action and that its bot waits, a closed card of five rows that hides the last two whole, an action too long to show in full without "Allow once", nothing sideways, "Waiting for your OK" with a still dot and Stop and the run\'s own line after it, a run that carries on without a second message of the owner, and Approve, after which the card leaves the chat with no line behind it.');
   } finally {
     await browser?.close();
     await srv.stop();

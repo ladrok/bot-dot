@@ -69,6 +69,8 @@ const Voice = (() => {
     let paused = false; // a partial transcript looks like the owner: what plays is paused, the rest is kept and fetched
     let held = null; // the piece that was ready to start while paused
     let live = false; // the audio element has the piece that is playing (it can be paused and carried on)
+    let pauses = 0; // how many times the voice was paused: a play() the browser aborted for one of them is not the end of its piece
+    let replay = null; // plays the piece that is live again (the pause cut off its start, or it was paused)
     let generation = 0;
     let said = []; // the last pieces, for telling the voice from the owner: { text, at }
     const listeners = new Set();
@@ -91,7 +93,13 @@ const Voice = (() => {
       live = true;
       const done = () => { live = false; audio.onended = audio.onerror = null; if (!item.keep) URL.revokeObjectURL(url); if (g !== generation) return; lastEnd = Date.now(); said.push({ text: item.text, at: lastEnd }); said = said.slice(-2); playing = null; next(); };
       audio.onended = audio.onerror = done;
-      audio.play().then(() => item.marks?.playing?.(), done);
+      // A pause that lands before play() settles makes the browser reject it with an AbortError: the piece has not been
+      // heard, so it is not over; resume() plays it again.
+      replay = () => {
+        const at = pauses;
+        audio.play().then(() => item.marks?.playing?.(), (e) => { if (e?.name === 'AbortError' && pauses !== at && g === generation) return; done(); });
+      };
+      replay();
     }
     async function next() {
       if (playing || !queue.length) { fetchAhead(); changed(); return; }
@@ -116,6 +124,7 @@ const Voice = (() => {
       pause() {
         if (paused) return;
         paused = true;
+        pauses++;
         if (live) audio.pause();
         changed();
       },
@@ -125,7 +134,7 @@ const Voice = (() => {
         const go = held;
         held = null;
         if (go) go();
-        else if (live) audio.play().catch(() => audio.onerror?.());
+        else if (live) replay();
         else next();
         changed();
       },

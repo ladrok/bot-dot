@@ -33,7 +33,16 @@ function page({ features = ['voice-conversation'], key = '…wxyz', language = '
     send(f) { this.frames.push(JSON.parse(f)); }
     close() { this.closed = true; }
   }
-  class Audio { constructor() { this.paused = true; log.audio = this; } play() { log.plays.push(this.src); log.playAt.push(Date.now()); return Promise.resolve(); } pause() { log.paused++; } }
+  // log.slowPlay: a play() stays pending until pause() lands, which rejects it as a browser does (an AbortError), or until log.settlePlay().
+  class Audio {
+    constructor() { this.paused = true; log.audio = this; }
+    play() {
+      log.plays.push(this.src); log.playAt.push(Date.now());
+      if (!log.slowPlay) return Promise.resolve();
+      return new Promise((resolve, reject) => { log.pendingPlay = { resolve, reject }; });
+    }
+    pause() { log.paused++; if (log.pendingPlay) { const { reject } = log.pendingPlay; log.pendingPlay = null; reject(Object.assign(new Error('The play() request was interrupted by a call to pause().'), { name: 'AbortError' })); } }
+  }
   const form = el({ '.send-btn': null, '.composer-box': null, '.voice-btn': null });
   form.parts['.send-btn'] = { insertAdjacentHTML() { form.parts['.voice-btn'] = el(); } };
   form.parts['.composer-box'] = { before() {} };
@@ -943,6 +952,27 @@ test('web: a partial transcript that looks like the owner only pauses the voice:
   p.Voice.hangUp();
 });
 
+test('web: a pause that lands while play() is still pending does not count the sentence as said: it plays again when the voice carries on', async (t) => {
+  fake(t);
+  const p = page();
+  p.log.slowPlay = true;
+  await speakingReply(p);
+  assert.equal(blobPlays(p), 1, 'the first sentence is starting: its play() has not settled');
+  p.say({ message_type: 'partial_transcript', text: 'hang on a second' }); // the browser rejects the pending play() with an AbortError
+  await flush();
+  assert.equal(p.log.paused, 1);
+  assert.equal(blobPlays(p), 1, 'the next sentence does not start while paused');
+  assert.deepEqual(p.log.spoken, ['Your next meeting is at nine with Anna.', 'Then lunch with Bob at noon.'], 'the voice has not moved on to the third sentence');
+  p.log.slowPlay = false;
+  p.say({ message_type: 'committed_transcript', text: '' });
+  await flush();
+  assert.equal(blobPlays(p), 2, 'the same sentence plays again (it was never heard)');
+  p.log.audio.onended();
+  await flush();
+  assert.equal(blobPlays(p), 3, 'and the one after it follows');
+  p.Voice.hangUp();
+});
+
 test('web: the voice carries on from where it paused when the committed transcript is empty, and what was written meanwhile follows', async (t) => {
   fake(t);
   const p = page();
@@ -1014,6 +1044,19 @@ test('web: a committed transcript of the owner stops the voice for good, drops t
   assert.equal(p.log.spoken.length, before, 'the rest of the reply is not said');
   await advance(2500);
   assert.equal(blobPlays(p), 1, 'and the voice does not carry on later');
+  p.Voice.hangUp();
+});
+
+test('web: a sentence whose start a pause cut off is still in what was left unsaid when the owner goes on', async (t) => {
+  fake(t);
+  const p = page();
+  p.log.slowPlay = true;
+  await speakingReply(p);
+  p.say({ message_type: 'partial_transcript', text: 'wait wait' }); // aborts the pending play()
+  await flush();
+  p.say({ message_type: 'committed_transcript', text: 'no, stop' });
+  await flush();
+  assert.match(p.log.unsaid[0], /^Your next meeting is at nine with Anna\. Then lunch/);
   p.Voice.hangUp();
 });
 

@@ -764,5 +764,6 @@
   "Edited after your comments": "Modifié après tes commentaires",
   "Not sent.": "Non envoyé.",
   "Allow the microphone to talk to botdot.": "Autorise botdot à utiliser le micro pour parler.",
-  "Can't use the microphone. Allow it for botdot in Android's settings.": "Impossible d'utiliser le micro. Autorise-le pour botdot dans les paramètres d'Android."
+  "Can't use the microphone. Allow it for botdot in Android's settings.": "Impossible d'utiliser le micro. Autorise-le pour botdot dans les paramètres d'Android.",
+  "Bot": "Bot"
 }

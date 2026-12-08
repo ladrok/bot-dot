@@ -336,6 +336,7 @@ const FileComments = (() => {
   }
   // The review bar and the cards again (the count changed).
   function redrawAll(c, el) {
+    if (!target(c)) return; // Source view, or a file that takes no comments: no bar and no cards
     const old = el.querySelector('.dv-review');
     const fresh = document.createElement('div');
     fresh.innerHTML = bar(c);

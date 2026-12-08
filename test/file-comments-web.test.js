@@ -152,3 +152,12 @@ test('web: Cmd or Ctrl and Enter saves a comment, Esc cancels it', () => {
   assert.deepEqual(clicked, ['.dv-thread [data-fc="save"]', '.dv-thread [data-fc="save"]', '.dv-thread [data-fc="cancel"]']);
   assert.equal(FC.key({ key: 'Escape', target: { matches: () => false } }, el), false, 'elsewhere it closes the viewer');
 });
+
+test('web: in Source code a change of the comments draws no bar and no cards', () => {
+  const { FC } = page();
+  const prepended = [];
+  const el = { querySelector: (s) => (s === '.dv-body' ? { prepend: (...n) => prepended.push(...n) } : null), querySelectorAll: () => [] };
+  const c = { src: '/bots/qa/path?path=reports%2Fqa.md', mode: 'source', page: null, view: { kind: 'markdown', text: '# x' }, fc: { botId: 'qa', path: 'reports/qa.md', comments: [{ id: 'c1', state: 'draft', quote: 'x', text: 'y' }], sending: false } };
+  FC.redraw(c, el);
+  assert.equal(prepended.length, 0, 'the drafts bar stays out of the source');
+});

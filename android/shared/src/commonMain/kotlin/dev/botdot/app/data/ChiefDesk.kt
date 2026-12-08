@@ -7,6 +7,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -123,6 +124,8 @@ data class ChiefState(
     val chats: List<ChiefChatSummary> = emptyList(),
     /** The dock above the message box: the reply being written's plan, or the last reply's that failed before its plan was done. */
     val plan: DockPlan? = null,
+    /** Its replies as a voice conversation sees them (ADR 328). */
+    val voice: VoiceChat = VoiceChat.EMPTY,
 )
 
 /**
@@ -173,6 +176,9 @@ class ChiefDesk(
     private var stopped = false
     private var following: String? = null
     private var stream: Job? = null
+    private val _drafted = MutableSharedFlow<VoiceDraft>(extraBufferCapacity = 64)
+    /** Every draft of the reply being written as its stream sends it, none missed or merged (a voice conversation speaks them, ADR 328). */
+    val drafted: SharedFlow<VoiceDraft> = _drafted
 
     // After every field it reads: Kotlin sets a class's properties in order.
     private val _state = MutableStateFlow(snapshot())
@@ -433,6 +439,26 @@ class ChiefDesk(
         return went
     }
 
+    /**
+     * What the owner said in a voice conversation (ADR 328), sent as their message and marked as spoken (`voice: true`) to
+     * the chat that is open, a new one when none is: null once it went, else the line that says why it did not.
+     */
+    suspend fun sendSpoken(text: String): String? {
+        val known = ownWords(chat).mapTo(HashSet()) { it.id }
+        val went = outbox.send(text, emptyList(), box = false, key = newMessageKey(), once = takesOnce(store.version.value.value?.features), chat = chatId, known = known) { k ->
+            publish()
+            val id = chatId ?: try {
+                api.newChiefChat().id.also { chatId = it; outbox.sentIn(it) }
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { throw notSent(e) }
+            api.sendToChief(id, text, emptyList(), k, voice = true)?.takeIf { it.id == chatId }?.let { now ->
+                withAnswer(chat?.takeIf { it.id == now.id }, now)?.let { chat = it; follow() }
+            }
+        }
+        publish()
+        if (chat == null) load() else refresh()
+        return if (went) null else outbox.note ?: tr("Not sent.")
+    }
+
     /** The box took the failed message back: its text is returned, its files are picked again. */
     fun takeFailed(): String? {
         val back = outbox.take() ?: return null
@@ -562,7 +588,11 @@ class ChiefDesk(
                     when (type) {
                         "activity" -> { activity = OpeningLine.chiefActivity(o); publish() }
                         "opening_line" -> store.lines.say("chief:$id", o.str("text"))
-                        "reply_draft" -> if (ReplyDraft.shows(store.version.value.value?.features)) { draft = o.str("text"); publish() }
+                        "reply_draft" -> if (ReplyDraft.shows(store.version.value.value?.features)) {
+                            draft = o.str("text")
+                            chat?.messages?.lastOrNull { it.pending && it.role == "chief" }?.at?.let { _drafted.tryEmit(VoiceDraft(chiefReplyId(it), draft)) }
+                            publish()
+                        }
                         "plan" -> { chat = chat?.let { c -> c.copy(messages = c.messages.map { m -> if (m.pending && m.role == "chief") m.copy(planValue = o["plan"]?.takeIf { it !is JsonNull }) else m }) }; publish() }
                         "done" -> { activity = null; store.lines.end("chief:$id"); publish() } // its draft stands until the reply is read
                         "action", "steered", "btw" -> kick(false)
@@ -616,6 +646,7 @@ class ChiefDesk(
             name = store.chiefName.value,
             chats = store.chief.value.value?.chats.orEmpty(),
             plan = c?.let { PlanView.ofChief(it.id, messages, plans::dismissed) }?.let { DockPlan(it, plans.folded(planChat)) },
+            voice = c.voiceChat(),
         )
     }
 

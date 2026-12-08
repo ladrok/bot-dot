@@ -50,6 +50,7 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -871,6 +872,7 @@ fun Composer(
     held: List<ClaudeHeld> = emptyList(), // the other connections botdot holds (#1668): a line each
     onSignInHeld: (() -> Unit)? = null, // the way to sign in to Claude, for a held line that says it is signed out
     focusOn: Any? = null, // a board tile's pencil was pressed (ADR 276): the box takes the focus when this changes to something
+    voice: dev.botdot.app.voice.VoiceControl? = null, // the voice conversation (ADR 328): null while botdot offers none or no key is saved
 ) {
     val p = LocalPaper.current
     // Kept when the phone turns. With the cursor: a mention is what's typed before it.
@@ -982,6 +984,7 @@ fun Composer(
         // A box of one line is a pill; of more, a rounded rectangle, as on the web (`.composer-box.tall`): the ends of a
         // pill as tall as several lines cut into the text and into Send (#1800).
         var tall by remember { mutableStateOf(false) }
+        voice?.bar?.let { VoiceBarRow(it, voice.onMute, voice.onHangUp, Modifier.padding(bottom = Space.s8)) }
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
             if (files != null) RoundButton(Icons.Filled.Add, tr("Attach files"), size = 48.dp) { pick.launch("*/*") }
             Row(
@@ -1008,6 +1011,11 @@ fun Composer(
                         Box { if (text.text.isEmpty()) Text(placeholder, color = p.faint, fontSize = Type.s16); inner() }
                     },
                 )
+                // Talk instead of typing (ADR 328): while a conversation goes, its bar above has the way to end it.
+                if (voice != null && voice.bar == null) Box(
+                    Modifier.size(48.dp).clip(CircleShape).clickable(onClickLabel = tr("Voice conversation"), role = Role.Button, onClick = voice.onStart),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Filled.Mic, contentDescription = tr("Voice conversation"), tint = p.muted, modifier = Modifier.size(22.dp)) }
                 // One message at a time: while one is on its way, Send waits for it.
                 val canSend = !outbox.sending && (text.text.isNotBlank() || files?.items?.any { it.status == "ready" } == true)
                 // Send (or Stop) is tapped over 48 dp, Android's least, and drawn as the 36 dp circle inside it (#1113).

@@ -1616,5 +1616,8 @@
   "Add a tile": "Dodaj kafelek",
   "Put on my Board: ": "Dodaj do mojej Tablicy: ",
   "Waiting on me": "Czeka na mnie",
-  "No bot waits on you.": "Żaden bot na ciebie nie czeka."
+  "No bot waits on you.": "Żaden bot na ciebie nie czeka.",
+  "Not sent.": "Nie wysłano.",
+  "Allow the microphone to talk to botdot.": "Zezwól botdot na użycie mikrofonu, żeby rozmawiać.",
+  "Can't use the microphone. Allow it for botdot in Android's settings.": "Nie można użyć mikrofonu. Zezwól na niego aplikacji botdot w ustawieniach Androida."
 }

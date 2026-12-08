@@ -104,7 +104,7 @@ test('the privacy policy names every permission the Play build asks for', () => 
   const gone = [...removed.matchAll(/android:name="android\.permission\.(\w+)" tools:node="remove"/g)].map((m) => m[1]);
   assert.deepEqual(gone.sort(), ['REQUEST_IGNORE_BATTERY_OPTIMIZATIONS', 'REQUEST_INSTALL_PACKAGES']);
   const asked = [...manifest.matchAll(/<uses-permission android:name="android\.permission\.(\w+)"/g)].map((m) => m[1]).filter((p) => !gone.includes(p));
-  const words = { INTERNET: /Internet/, ACCESS_NETWORK_STATE: /network state/, POST_NOTIFICATIONS: /Notifications/, FOREGROUND_SERVICE: /Foreground service/, FOREGROUND_SERVICE_SPECIAL_USE: /Foreground service/, RECEIVE_BOOT_COMPLETED: /start at boot/ };
+  const words = { INTERNET: /Internet/, ACCESS_NETWORK_STATE: /network state/, POST_NOTIFICATIONS: /Notifications/, FOREGROUND_SERVICE: /Foreground service/, FOREGROUND_SERVICE_SPECIAL_USE: /Foreground service/, RECEIVE_BOOT_COMPLETED: /start at boot/, RECORD_AUDIO: /Microphone/ };
   const policy = read('privacy.md');
   for (const p of asked) {
     assert.ok(words[p], `${p} is new: say why in privacy.md and console-answers.md, then add it here`);

@@ -1,0 +1,365 @@
+package dev.botdot.app.data
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * A voice conversation (ADR 328, #2092) on a virtual clock, with a microphone, a socket and a speaker that do nothing
+ * but remember: what is said and in which pieces, what is not made when the owner speaks over it, the fillers, "still on
+ * it", and what ends the conversation.
+ */
+class VoiceConversationTest {
+    private class Out : VoiceOut {
+        val played = mutableListOf<String>()
+        var stops = 0
+        private var done: (() -> Unit)? = null
+        override fun play(audio: ByteArray, started: () -> Unit, done: () -> Unit) { played += audio.decodeToString(); this.done = done; started() }
+        override fun stop() { stops++; done = null }
+        /** The piece playing ends. */
+        fun finish() { val d = done; done = null; d?.invoke() }
+    }
+
+    private class Mic(var fails: Throwable? = null) : VoiceMic {
+        var onPcm: ((ByteArray) -> Unit)? = null
+        var stopped = false
+        override fun start(onPcm: (ByteArray) -> Unit) { fails?.let { throw it }; this.onPcm = onPcm }
+        override fun stop() { stopped = true }
+    }
+
+    private class Sockets : VoiceSockets {
+        class Sock(val url: String, val listener: VoiceSockets.Listener) : VoiceSocket {
+            val sent = mutableListOf<String>()
+            var closed = false
+            override fun send(text: String) { sent += text }
+            override fun close() { closed = true }
+        }
+        val opened = mutableListOf<Sock>()
+        override fun open(url: String, listener: VoiceSockets.Listener): VoiceSocket = Sock(url, listener).also { opened += it }
+    }
+
+    private val fillers = Voice.fillerTexts().let { it.ack + it.still }
+
+    private inner class Rig(val test: TestScope, val replyChat: VoiceChat = VoiceChat(loaded = true)) {
+        val out = Out()
+        val mic = Mic()
+        val sockets = Sockets()
+        val asked = mutableListOf<String>() // every text botdot was asked to speak, fillers too
+        val cancelled = mutableListOf<String>()
+        val gates = HashMap<String, CompletableDeferred<Unit>>() // a text's speech waits for its gate
+        val sent = mutableListOf<String>()
+        var refuse: String? = null
+        var tokens = 0
+        val logs = mutableListOf<String>()
+        val chat = MutableStateFlow(replyChat)
+        val drafts = MutableSharedFlow<VoiceDraft>(extraBufferCapacity = 64)
+        val notices = mutableListOf<String>()
+        val conversation = VoiceConversation(
+            test.backgroundScope,
+            VoiceConversation.Ports(
+                speech = { text ->
+                    asked += text
+                    try { gates[text]?.await(); text.encodeToByteArray() } catch (e: CancellationException) { cancelled += text; throw e }
+                },
+                token = { "tok${++tokens}" }, mic = mic, sockets = sockets, out = out,
+                send = { text -> sent += text; refuse }, voice = { "v1" }, language = { "en" }, log = { logs += it },
+            ),
+            chat, drafts, { test.testScheduler.currentTime },
+        )
+        init { test.backgroundScope.launch { conversation.notices.collect { notices += it } } }
+
+        /** The replies, not the fillers. */
+        val spoken get() = asked.filterNot { it in fillers }
+        fun go() { test.runCurrent() }
+        fun time(ms: Long) { test.advanceTimeBy(ms); test.runCurrent() }
+        suspend fun start() { conversation.start(); go(); sockets.opened.single().listener.onOpen(); go() }
+        fun said(text: String) { sockets.opened.last().listener.onMessage("""{"message_type":"committed_transcript","text":"$text"}"""); go() }
+        fun hear(text: String) { sockets.opened.last().listener.onMessage("""{"message_type":"partial_transcript","text":"$text"}"""); go() }
+        fun draft(id: String, text: String) { drafts.tryEmit(VoiceDraft(id, text)); go() }
+        fun reply(vararg r: VoiceReply, waiting: Boolean = false) { chat.value = VoiceChat(loaded = true, replies = r.toList(), waiting = waiting); go() }
+    }
+
+    private fun working(id: String, at: Long = 2_000) = VoiceReply(id, at, working = true)
+    private fun done(id: String, text: String, at: Long = 2_000) = VoiceReply(id, at, working = false, text = text)
+
+    @Test fun theReplyIsSpokenASentenceAtATimeAsItsDraftGrows() = runTest {
+        val r = Rig(this).also { it.start() }
+        r.said("what's the news"); r.time(10) // the owner's words: a turn begins
+        assertEquals(listOf("what's the news"), r.sent)
+        r.reply(working("run1"))
+        r.draft("run1", "First thing here. Second thing")
+        assertEquals(listOf("First thing here."), r.spoken, "a sentence is spoken once more text follows it")
+        assertEquals(listOf("First thing here."), r.out.played)
+        r.draft("run1", "First thing here. Second thing here! Third")
+        assertEquals(listOf("First thing here.", "Second thing here!"), r.spoken.take(2), "the next is fetched while one plays")
+        r.out.finish(); r.go()
+        assertEquals(listOf("First thing here.", "Second thing here!"), r.out.played)
+        r.out.finish(); r.go()
+        r.reply(done("run1", "First thing here. Second thing here! Third part ends."))
+        assertEquals(listOf("First thing here.", "Second thing here!", "Third part ends."), r.out.played.let { r.out.finish(); r.go(); r.out.played }, "what remains is said at the end")
+    }
+
+    @Test fun onlyThePieceThatPlaysAndTheNextAreFetched() = runTest {
+        val r = Rig(this).also { it.start() }
+        r.said("go"); r.time(10)
+        r.reply(working("run1"))
+        r.gates["One."] = CompletableDeferred()
+        r.draft("run1", "One. Two. Three. Four. Five")
+        assertEquals(listOf("One.", "Two."), r.spoken, "the third waits: speech talked over is not paid for")
+        r.gates.getValue("One.").complete(Unit); r.go()
+        r.out.finish(); r.go()
+        assertEquals(listOf("One.", "Two.", "Three."), r.spoken)
+    }
+
+    @Test fun theOwnerSpeakingOverTheVoiceStopsItAbortsWhatIsFetchedAndDropsTheRestOfThatMessage() = runTest {
+        val r = Rig(this).also { it.start() }
+        r.said("tell me"); r.time(10)
+        r.reply(working("run1"))
+        r.gates["Two."] = CompletableDeferred()
+        r.draft("run1", "One. Two. Three. Four")
+        assertEquals(listOf("One."), r.out.played)
+        r.hear("one"); assertEquals(0, r.out.stops, "the voice heard again is no interruption")
+        r.hear("wait a moment")
+        assertEquals(1, r.out.stops, "stopped")
+        assertTrue("Two." in r.cancelled, "the request for the next piece is aborted: ${r.cancelled}")
+        r.draft("run1", "One. Two. Three. Four. Five. Si")
+        r.reply(done("run1", "One. Two. Three. Four. Five. Six."))
+        assertEquals(listOf("One."), r.out.played, "the rest of that message is not said")
+    }
+
+    @Test fun whatTheMicrophoneHearsOfTheVoiceItselfIsNotTheOwnersMessage() = runTest {
+        val r = Rig(this).also { it.start() }
+        r.said("go"); r.time(10)
+        r.reply(working("run1"))
+        r.draft("run1", "Your next meeting is at nine. Then")
+        r.said("meeting is at nine")
+        assertEquals(listOf("go"), r.sent, "not sent: the voice heard again")
+        r.said("no thanks stop")
+        assertEquals(listOf("go", "no thanks stop"), r.sent, "the owner's words are sent, speaking over it")
+        assertEquals(1, r.out.stops)
+    }
+
+    @Test fun aReplyThatWasGoingWhenTheConversationBeganIsNotSaid() = runTest {
+        val r = Rig(this, VoiceChat(loaded = true, replies = listOf(working("old", 1_000)))).also { it.start() }
+        r.draft("old", "Old text. More old text")
+        r.reply(done("old", "Old text. More old text."))
+        assertTrue(r.out.played.isEmpty(), "nobody asked for it in this conversation")
+        r.said("hello"); r.time(10)
+        r.reply(done("old", "Old text. More old text."), working("run2", 5_000))
+        r.draft("run2", "New answer. Yes")
+        assertEquals(listOf("New answer."), r.out.played)
+    }
+
+    @Test fun olderRepliesBroughtInByAChatReadAgainAreNeverSaid() = runTest {
+        val r = Rig(this, VoiceChat(loaded = true, replies = listOf(done("r5", "Five.", 5_000)))).also { it.start() }
+        r.reply(done("r5", "Five.", 5_000), done("r3", "Three.", 3_000))
+        r.said("hello"); r.time(10)
+        r.reply(done("r5", "Five.", 5_000), done("r3", "Three.", 3_000), done("r6", "Six answers.", 6_000))
+        assertEquals(listOf("Six answers."), r.out.played, "only what came after")
+    }
+
+    @Test fun aReplyThatCameWholeAfterTheOwnersWordsIsSaid() = runTest {
+        val r = Rig(this).also { it.start() }
+        r.said("quick one"); r.time(10)
+        r.reply(done("run1", "Short answer. Two parts."))
+        assertEquals(listOf("Short answer."), r.out.played)
+        r.out.finish(); r.go()
+        assertEquals(listOf("Short answer.", "Two parts."), r.out.played)
+    }
+
+    @Test fun aReplyThatFailedSaysNothing() = runTest {
+        val r = Rig(this).also { it.start() }
+        r.said("go"); r.time(10)
+        r.reply(working("run1"))
+        r.reply(VoiceReply("run1", 2_000, working = false, text = "", failed = true))
+        assertTrue(r.out.played.none { it !in fillers })
+    }
+
+    @Test fun theChiefsReplyNobodySawBeingWrittenIsANoticeAndIsNotSaid() = runTest {
+        val r = Rig(this).also { it.start() }
+        r.said("hello"); r.time(10)
+        r.chat.value = VoiceChat(loaded = true, replies = listOf(done("chief:2026-12-08T10:00:00Z", "A notice. Of something.")), unseen = false); r.go()
+        assertTrue(r.out.played.none { it !in fillers })
+    }
+
+    @Test fun aShortFillerIsSaidWhenNoSentenceIsReadyAndNeverTwiceInARow() = runTest {
+        val r = Rig(this).also { it.start() }
+        assertEquals(6, r.asked.size, "the six lines are made when the conversation starts: ${r.asked}")
+        r.said("one"); r.time(599)
+        assertTrue(r.out.played.isEmpty(), "not yet")
+        r.time(2)
+        assertEquals(1, r.out.played.size)
+        val first = r.out.played.single()
+        assertTrue(first in Voice.fillerTexts().ack, first)
+        r.out.finish(); r.go()
+        r.said("two"); r.time(700)
+        assertEquals(2, r.out.played.size)
+        assertTrue(r.out.played[1] != first, "never the same twice in a row")
+        assertEquals(6, r.asked.size, "a filler costs nothing per turn")
+    }
+
+    @Test fun noFillerWhenTheReplysFirstSentenceIsReadyFirst() = runTest {
+        val r = Rig(this).also { it.start() }
+        r.said("one"); r.time(100)
+        r.reply(working("run1"))
+        r.draft("run1", "Right away. And")
+        r.out.finish(); r.go()
+        r.time(2_000)
+        assertEquals(listOf("Right away."), r.out.played, "the reply wins")
+    }
+
+    @Test fun noFillerWhileTheOwnerIsStillSpeaking() = runTest {
+        val r = Rig(this).also { it.start() }
+        r.said("one"); r.time(100)
+        r.hear("and another thing")
+        r.time(1_000)
+        assertTrue(r.out.played.isEmpty())
+    }
+
+    @Test fun stillOnItIsSaidAfterEightSecondsOfSilenceWhileTheRunGoesOnAndNotMoreOftenThanEveryFifteen() = runTest {
+        val r = Rig(this).also { it.start() }
+        r.said("slow one"); r.time(10)
+        r.reply(working("run1"))
+        r.time(700)
+        r.out.finish(); r.go() // the acknowledgement ended
+        r.time(7_000)
+        assertEquals(1, r.out.played.size, "not yet: eight seconds from the last word")
+        r.time(2_000)
+        assertEquals(2, r.out.played.size)
+        assertTrue(r.out.played[1] in Voice.fillerTexts().still, r.out.played[1])
+        r.out.finish(); r.go()
+        r.time(9_000)
+        assertEquals(2, r.out.played.size, "not more often than every 15 seconds")
+        r.time(7_000)
+        assertEquals(3, r.out.played.size)
+    }
+
+    @Test fun theBarSaysListeningThenWorkingThenSpeaking() = runTest {
+        val r = Rig(this).also { it.start() }
+        assertEquals(VoiceMode.LISTENING, r.conversation.bar.value.mode)
+        r.said("go"); r.time(10)
+        r.reply(working("run1"))
+        assertEquals(VoiceMode.THINKING, r.conversation.bar.value.mode)
+        r.hear("and so on")
+        assertEquals("and so on", r.conversation.bar.value.caption)
+        r.draft("run1", "Here. Next")
+        assertEquals(VoiceMode.SPEAKING, r.conversation.bar.value.mode)
+        r.out.finish(); r.go()
+        r.reply(done("run1", "Here. Next."))
+        r.out.finish(); r.go()
+        assertEquals(VoiceMode.LISTENING, r.conversation.bar.value.mode)
+    }
+
+    @Test fun aMessageThatWaitsMakesTheBarWorking() = runTest {
+        val r = Rig(this).also { it.start() }
+        r.reply(waiting = true)
+        assertEquals(VoiceMode.THINKING, r.conversation.bar.value.mode)
+    }
+
+    @Test fun mutedTheMicrophoneSendsSilenceAndWhatIsHeardIsNobodysMessage() = runTest {
+        val r = Rig(this).also { it.start() }
+        r.mic.onPcm!!(byteArrayOf(5, 6, 7, 8))
+        assertTrue("AQID" !in r.sockets.opened.single().sent.single() && "BQYHCA==" in r.sockets.opened.single().sent.single(), "the audio goes as it is")
+        r.conversation.mute()
+        assertTrue(r.conversation.bar.value.muted)
+        assertEquals("Muted", r.conversation.bar.value.label)
+        r.mic.onPcm!!(byteArrayOf(5, 6, 7, 8))
+        assertTrue("AAAAAA==" in r.sockets.opened.single().sent.last(), "silence of the same length")
+        r.said("while muted")
+        assertTrue(r.sent.isEmpty())
+        r.conversation.mute()
+        r.said("unmuted")
+        assertEquals(listOf("unmuted"), r.sent)
+    }
+
+    @Test fun aMessageThatDidNotGoIsToldAndTheTurnIsDropped() = runTest {
+        val r = Rig(this).also { it.start() }
+        r.refuse = "Not sent: can't reach botdot."
+        r.said("hello"); r.time(2_000)
+        assertEquals(listOf("Not sent: can't reach botdot."), r.notices)
+        assertTrue(r.out.played.isEmpty(), "no filler for a message that did not go")
+    }
+
+    @Test fun theTurnLogsWhereItsTimeWent() = runTest {
+        val r = Rig(this).also { it.start() }
+        r.said("go"); r.time(50)
+        r.reply(working("run1"))
+        r.draft("run1", "Hello there. More")
+        r.time(5)
+        r.out.finish(); r.go()
+        r.reply(done("run1", "Hello there. More."))
+        r.conversation.hangUp()
+        val line = r.logs.single()
+        assertTrue(line.startsWith("[voice] turn: sent +"), line)
+        assertTrue("first sentence +" in line && "playing +" in line && "first text +" in line, line)
+    }
+
+    @Test fun aConnectionThatEndedIsOpenedAgainWithANewTokenAFewTimesThenTheConversationEnds() = runTest {
+        val r = Rig(this).also { it.start() }
+        assertTrue(r.sockets.opened.single().url.endsWith("token=tok1"))
+        r.sockets.opened.last().listener.onClosed(); r.go(); r.time(1_000)
+        assertEquals(2, r.sockets.opened.size)
+        assertTrue(r.sockets.opened.last().url.endsWith("token=tok2"), "one token is used up by one connection")
+        r.sockets.opened.last().listener.onClosed(); r.go(); r.time(2_000)
+        r.sockets.opened.last().listener.onClosed(); r.go(); r.time(3_000)
+        assertEquals(4, r.sockets.opened.size)
+        assertTrue(r.conversation.bar.value.open)
+        r.sockets.opened.last().listener.onClosed(); r.go()
+        assertFalse(r.conversation.bar.value.open, "ended")
+        assertEquals(listOf("The voice conversation ended: botdot lost the connection to ElevenLabs."), r.notices)
+    }
+
+    @Test fun aConnectionThatOpenedGivesBackItsFailures() = runTest {
+        val r = Rig(this).also { it.start() }
+        repeat(3) { r.sockets.opened.last().listener.onClosed(); r.go(); r.time(4_000); r.sockets.opened.last().listener.onOpen(); r.go() }
+        r.sockets.opened.last().listener.onClosed(); r.go(); r.time(2_000)
+        assertTrue(r.conversation.bar.value.open)
+    }
+
+    @Test fun aKeyElevenLabsRefusesEndsTheConversation() = runTest {
+        val r = Rig(this).also { it.start() }
+        r.sockets.opened.last().listener.onMessage("""{"message_type":"auth_error","error":"bad"}""")
+        r.go()
+        assertFalse(r.conversation.bar.value.open)
+        assertEquals(listOf("ElevenLabs refused the voice conversation. Check the key and the plan in ElevenLabs."), r.notices)
+        assertTrue(r.mic.stopped)
+    }
+
+    @Test fun aMicrophoneThatCantBeUsedIsToldAndEndsTheConversation() = runTest {
+        val r = Rig(this)
+        r.mic.fails = VoiceMic.Unavailable()
+        r.conversation.start(); r.go()
+        assertFalse(r.conversation.bar.value.open)
+        assertEquals(listOf("Can't use the microphone. Allow it for botdot in Android's settings."), r.notices)
+        assertTrue(r.sockets.opened.isEmpty())
+    }
+
+    @Test fun hangingUpStopsTheVoiceAndClosesTheMicrophoneAndTheConnection() = runTest {
+        val r = Rig(this).also { it.start() }
+        r.said("go"); r.time(10)
+        r.reply(working("run1"))
+        r.draft("run1", "One. Two. Three")
+        r.conversation.hangUp()
+        assertTrue(r.sockets.opened.single().closed)
+        assertTrue(r.mic.stopped)
+        assertFalse(r.conversation.bar.value.open)
+        val stops = r.out.stops
+        r.conversation.hangUp()
+        assertEquals(stops, r.out.stops, "once")
+        r.draft("run1", "One. Two. Three. Four. Five")
+        r.reply(done("run1", "One. Two. Three. Four. Five."))
+        assertEquals(listOf("One."), r.out.played, "nothing more is said")
+        assertNull(r.sockets.opened.single().sent.singleOrNull { it.contains("committed") })
+    }
+}

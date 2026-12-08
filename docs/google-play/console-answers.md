@@ -45,13 +45,13 @@ Data that leaves the phone goes only to the server the user signs in to, which t
 | Messages → Other in-app messages | Yes | No | No | App functionality |
 | Photos and videos → Photos | Yes | No | Yes | App functionality |
 | Photos and videos → Videos | Yes | No | Yes | App functionality |
-| Audio files → Voice or sound recordings, Other audio files | Yes | No | Yes | App functionality |
+| Audio files → Voice or sound recordings (what the owner says in a voice conversation), Other audio files | Yes | Yes (ElevenLabs, with the owner's own key) | Yes | App functionality |
 | Files and docs | Yes | No | Yes | App functionality |
 | App activity → Other user-generated content (answers on cards, Board, settings) | Yes | No | No | App functionality |
 
-Videos and audio files are collected only as files the owner attaches to a chat or shares into botdot from another app, through Android's own file picker and share sheet, which take a file of any type; they go to the user's own server like any other file. Attaching is optional, so both are **Optional: Yes**. The app has no camera or microphone code and asks for neither permission (see the manifest), so it records no video and no audio itself: it can only send a recording that already exists on the phone.
+Videos and audio files are collected only as files the owner attaches to a chat or shares into botdot from another app, through Android's own file picker and share sheet, which take a file of any type; they go to the user's own server like any other file. Attaching is optional, so both are **Optional: Yes**. The app has no camera code and does not ask for the camera. It has microphone code for one thing, the voice conversation (ADR 328, `RECORD_AUDIO`, asked for at the first tap on the microphone button and not at install): while the owner has a conversation going, the app streams what they say to ElevenLabs' speech to text with a single-use token the owner's server minted from the owner's own ElevenLabs key; that is why voice recordings are **Shared: Yes** (to ElevenLabs, the owner's own service and account), still **Optional: Yes** (the owner turns it on by saving a key and tapping the button) and processed **ephemerally** (the app keeps no audio, and the server keeps none). The manifest says the microphone is not required (`uses-feature required="false"`), so the app installs on a device without one. Review these answers in Play Console before the release that brings the voice button.
 
-Not collected: location, contacts, calendar, health, financial info, web history, device IDs, crash logs, diagnostics, and audio the app records (it records none). Processed ephemerally: No, for every type above, videos and audio files included: the user's server stores what is attached. Data is processed by the user's own server, not by the developer.
+Not collected: location, contacts, calendar, health, financial info, web history, device IDs, crash logs, diagnostics, and audio the app keeps (it records only for a voice conversation, and keeps none). Processed ephemerally: No, for every type above, videos and audio files included: the user's server stores what is attached; the one exception is what the owner says in a voice conversation, which is processed ephemerally. Data is processed by the user's own server, not by the developer.
 
 ## Foreground service (Android 14+)
 

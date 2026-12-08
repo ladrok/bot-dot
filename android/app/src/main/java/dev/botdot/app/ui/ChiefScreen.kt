@@ -188,6 +188,7 @@ fun ChiefScreen(app: BotDotApp, startChatId: String, shared: List<Uri>, sharedTe
     val viewChat = remember(chatId, chat?.messages, chat?.offset, viewLater) { ViewChat(chiefBubbles(chatId, chat?.messages.orEmpty(), chat?.offset ?: 0, viewLater)) { t, k -> sendView(t, k) } }
     // A new chat (#727): the box in the middle, under its head and name, and its own jobs (#408) under it. Gone with the first message.
     val empty = chat?.messages.isNullOrEmpty() && vm.sent == null && vm.queued.isEmpty() && (chatId == null || chat != null)
+    val voice = dev.botdot.app.voice.rememberVoiceControl(vm.voice, features, snack)
     @Composable fun box() {
         pointed?.let { CardChip(it.label) { app.cardTarget = null } }
         Composer(
@@ -205,6 +206,7 @@ fun ChiefScreen(app: BotDotApp, startChatId: String, shared: List<Uri>, sharedTe
             backAtName = backAtName,
             held = heldLines,
             onSignInHeld = onSignIn,
+            voice = voice,
         )
     }
     var ownJobs by remember { mutableStateOf(emptyList<Pair<String, String>>()) }

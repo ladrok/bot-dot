@@ -195,6 +195,9 @@ class BotDotApp : Application(), SingletonImageLoader.Factory {
         }))
     }
 
+    /** The owner's voice setup (ADR 328): whether the voice button is drawn, and the voice a conversation speaks in. */
+    val voice by lazy { dev.botdot.app.voice.VoiceHost(this) }
+
     /** The figure definition bots are drawn from: the copy the app was built with, then the server's when it has one. */
     val figure = MutableStateFlow<FigureDef?>(null)
 
@@ -248,6 +251,8 @@ class BotDotApp : Application(), SingletonImageLoader.Factory {
                 feed.connect(a)
             }
         }
+        // The voice setup is read when botdot's features are known, and again each time the app comes to the front (the key may have been saved on the web page).
+        scope.launch { combine(api, store.version.value, resumed) { _, _, front -> front }.collectLatest { front -> if (front) voice.refresh() } }
         // Signed out (here or in another app): nothing the chats kept is drawn for whoever signs in next (#2067).
         scope.launch { session.signInNeeded.collect { if (it != null) store.chatPages.clear() } }
         // The widget shows nothing of another botdot's account, nor of one that is signed out or paused here.

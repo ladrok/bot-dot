@@ -686,5 +686,8 @@
   "Put on my Board: ": "Panoma ekle: ",
   "“Put a shopping list on my board.”": "“Panoma bir alışveriş listesi koy.”",
   "Waiting on me": "Beni bekleyenler",
-  "No bot waits on you.": "Seni bekleyen bot yok."
+  "No bot waits on you.": "Seni bekleyen bot yok.",
+  "Not sent.": "Gönderilmedi.",
+  "Allow the microphone to talk to botdot.": "Konuşmak için botdot'un mikrofonu kullanmasına izin ver.",
+  "Can't use the microphone. Allow it for botdot in Android's settings.": "Mikrofon kullanılamıyor. Android ayarlarında botdot için izin ver."
 }

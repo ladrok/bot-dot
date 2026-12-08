@@ -704,5 +704,8 @@
   "Put on my Board: ": "在我的看板上放：",
   "“Put a shopping list on my board.”": "“在我的看板上放一个购物清单。”",
   "Waiting on me": "待我处理",
-  "No bot waits on you.": "没有待你处理的机器人。"
+  "No bot waits on you.": "没有待你处理的机器人。",
+  "Not sent.": "未发送。",
+  "Allow the microphone to talk to botdot.": "请允许 botdot 使用麦克风以便对话。",
+  "Can't use the microphone. Allow it for botdot in Android's settings.": "无法使用麦克风。请在 Android 设置中允许 botdot 使用。"
 }

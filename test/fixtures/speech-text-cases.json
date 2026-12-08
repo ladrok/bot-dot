@@ -1,0 +1,728 @@
+{
+ "about": "A reply as speech (ADR 328): what a voice conversation reads aloud of a bot's reply, and in which pieces. The web page (public/speech-text.js, test/speech-text.test.js) and the Android app (android/shared SpeechText, SpeechTextTest) are checked against this one file, and iOS reuses the Kotlin. speakable: text -> said (the words that are said). pieces: text and options (lead: the first piece of a reply; final: the text is whole) -> the complete pieces and the rest that may still grow. planner: steps in order, each a draft(text) or an end(reply) with the pieces it gives (say), or a drop (the owner spoke over it). interruption: whether a partial transcript (heard) is the owner speaking over the voice that is saying a text. limits: the longest first piece and later piece, in characters.",
+ "limits": {
+  "first": 90,
+  "later": 220
+ },
+ "speakable": [
+  {
+   "name": "code, Markdown marks, addresses, tables, ui fences and markers are left out; links keep their words",
+   "text": "# Today\n\nYou have **two** meetings, see [the calendar](https://cal.example/x) or https://cal.example/y now.\n\n- Standup at 9\n- Review at 14.\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```js\nconst x = 1;\n```\n```ui\n{\"type\":\"chart\"}\n```\nRun `npm test` after _that_ 😀\n[[choices: Yes | No]]",
+   "said": "Today.\nYou have two meetings, see the calendar or now.\nStandup at 9.\nReview at 14.\nRun npm test after that"
+  },
+  {
+   "name": "a code fence still being written says nothing of itself",
+   "text": "Here it is.\n```py\nprint(1)\nprint(",
+   "said": "Here it is."
+  },
+  {
+   "name": "a marker still being written",
+   "text": "Shall I go?\n[[ask: Which acc",
+   "said": "Shall I go?"
+  },
+  {
+   "name": "a link still being written",
+   "text": "Read [the guide](https://exa",
+   "said": "Read the guide"
+  },
+  {
+   "name": "an image keeps its words, and snake_case stays",
+   "text": "![chart](a.png) and snake_case stays",
+   "said": "chart and snake_case stays"
+  },
+  {
+   "name": "nothing",
+   "text": null,
+   "said": ""
+  },
+  {
+   "name": "an empty reply",
+   "text": "",
+   "said": ""
+  },
+  {
+   "name": "a tilde fence and a longer closing fence",
+   "text": "Before.\n~~~\nhidden\n~~~\nAfter.\n````\nhidden too\n```\nstill hidden\n````\nEnd.",
+   "said": "Before.\nAfter.\nEnd."
+  },
+  {
+   "name": "numbered and checkbox items, a quote and a rule",
+   "text": "1. First thing\n2) Second thing.\n- [x] Done thing\n- [ ] Open thing\n> Quoted words\n---\n***\nThe end",
+   "said": "First thing.\nSecond thing.\nDone thing.\nOpen thing.\nQuoted words\nThe end"
+  },
+  {
+   "name": "headings of every level end as sentences",
+   "text": "## Plan\n### Next steps:\nDo it.",
+   "said": "Plan.\nNext steps:\nDo it."
+  },
+  {
+   "name": "a table row alone and a rule of dashes",
+   "text": "Intro line.\n| a | b |\n:---: | ---\nOutro.",
+   "said": "Intro line.\nOutro."
+  },
+  {
+   "name": "inline markers, tags and a reference link",
+   "text": "Pick [[choices: A | B]] now <b>bold</b> and [see this][1] with <br/> a break.",
+   "said": "Pick now bold and see this with a break."
+  },
+  {
+   "name": "bold and italic marks with stars and underscores, strike-through",
+   "text": "This is **bold**, *italic*, __strong__, _em_ and ~~gone~~ text, a * b, and file_name.js.",
+   "said": "This is bold, italic, strong, em and gone text, a * b, and file_name.js."
+  },
+  {
+   "name": "web addresses and www, with a trailing stop",
+   "text": "Open www.example.com/a?b=1 or http://x.org now. Thanks.",
+   "said": "Open or now. Thanks."
+  },
+  {
+   "name": "emoji and the characters that join them are dropped; a line of only symbols is skipped",
+   "text": "Great job 👍🏽 team 👨‍👩‍👧 ✅\n🎉🎉\n— — —",
+   "said": "Great job 🏽 team"
+  },
+  {
+   "name": "Polish text keeps its letters",
+   "text": "Spotkanie jest o godz. 10:30, np. w **piątek**. Żółć i źdźbło.",
+   "said": "Spotkanie jest o godz. 10:30, np. w piątek. Żółć i źdźbło."
+  },
+  {
+   "name": "lines are joined by newlines, one per paragraph",
+   "text": "First paragraph here\n\nSecond paragraph here\r\nThird one",
+   "said": "First paragraph here\nSecond paragraph here\nThird one"
+  },
+  {
+   "name": "inline code with several backticks",
+   "text": "Use ``code here`` or `x` and a lone ` tick",
+   "said": "Use code here or x and a lone tick"
+  },
+  {
+   "name": "a line that is only a marker begun, and a marker line",
+   "text": "[[\nText after.\n  [[draft: hold]]\nLast.",
+   "said": "Text after.\nLast."
+  },
+  {
+   "name": "a lone bracket and a link without a closing bracket",
+   "text": "Value [1 and [link](x) and [text",
+   "said": "Value 1 and link and [text"
+  }
+ ],
+ "pieces": [
+  {
+   "name": "abbreviations, initials, decimals and Polish ones do not end a sentence",
+   "text": "Dr. Kowalski paid 3.5 zł, np. za bilet. J. Smith came at godz. 10 rano. Is it done? Yes! The last",
+   "options": {},
+   "pieces": [
+    "Dr. Kowalski paid 3.5 zł, np. za bilet.",
+    "J. Smith came at godz. 10 rano.",
+    "Is it done?",
+    "Yes!"
+   ],
+   "rest": "The last"
+  },
+  {
+   "name": "a lower case word after a stop goes on",
+   "text": "Etc. and so on. Next",
+   "options": {},
+   "pieces": [
+    "Etc. and so on."
+   ],
+   "rest": "Next"
+  },
+  {
+   "name": "the last stop waits: more may follow",
+   "text": "Hello.",
+   "options": {},
+   "pieces": [],
+   "rest": "Hello."
+  },
+  {
+   "name": "the end of the text completes the last piece",
+   "text": "Hello.",
+   "options": {
+    "final": true
+   },
+   "pieces": [
+    "Hello."
+   ],
+   "rest": ""
+  },
+  {
+   "name": "a line that ended is complete",
+   "text": "Line one\nLine two",
+   "options": {},
+   "pieces": [
+    "Line one"
+   ],
+   "rest": "Line two"
+  },
+  {
+   "name": "a draft with no stop yet",
+   "text": "Still writing this",
+   "options": {},
+   "pieces": [],
+   "rest": "Still writing this"
+  },
+  {
+   "name": "the end completes text with no stop",
+   "text": "Still writing this",
+   "options": {
+    "final": true
+   },
+   "pieces": [
+    "Still writing this"
+   ],
+   "rest": ""
+  },
+  {
+   "name": "question and exclamation marks end a sentence, runs of them too",
+   "text": "Really?! Yes!!! Wow... Done",
+   "options": {},
+   "pieces": [
+    "Really?!",
+    "Yes!!!",
+    "Wow..."
+   ],
+   "rest": "Done"
+  },
+  {
+   "name": "an ellipsis ends a sentence",
+   "text": "Hmm… let me think. Okay",
+   "options": {},
+   "pieces": [
+    "Hmm…",
+    "let me think."
+   ],
+   "rest": "Okay"
+  },
+  {
+   "name": "a closing quote or bracket stays with its sentence",
+   "text": "He said \"go now.\" Then left (quickly.) Next",
+   "options": {},
+   "pieces": [
+    "He said \"go now.\"",
+    "Then left (quickly.)"
+   ],
+   "rest": "Next"
+  },
+  {
+   "name": "initials and dotted abbreviations",
+   "text": "The U.S.A. is big. Mr. Smith agrees. So do I",
+   "options": {},
+   "pieces": [
+    "The U.S.A. is big.",
+    "Mr. Smith agrees."
+   ],
+   "rest": "So do I"
+  },
+  {
+   "name": "months and weekdays in Polish and English are abbreviations",
+   "text": "Przyjdź w śr. rano. Wyjazd 5 sty. nie ma. Tue. is fine. Next",
+   "options": {},
+   "pieces": [
+    "Przyjdź w śr. rano.",
+    "Wyjazd 5 sty. nie ma.",
+    "Tue. is fine."
+   ],
+   "rest": "Next"
+  },
+  {
+   "name": "a number then a stop then a capital ends the sentence",
+   "text": "We got 42. Then more came. Last",
+   "options": {},
+   "pieces": [
+    "We got 42.",
+    "Then more came."
+   ],
+   "rest": "Last"
+  },
+  {
+   "name": "the first piece of a reply is short, cut at a clause; the rest is joined",
+   "text": "Well, this is a rather long opening sentence that keeps on going, with a clause here, and another clause there, until it finally stops. After",
+   "options": {
+    "lead": true
+   },
+   "pieces": [
+    "Well, this is a rather long opening sentence that keeps on going, with a clause here,",
+    "and another clause there, until it finally stops."
+   ],
+   "rest": "After"
+  },
+  {
+   "name": "later pieces are whole sentences up to the longer limit",
+   "text": "Well, this is a rather long opening sentence that keeps on going, with a clause here, and another clause there, until it finally stops. After",
+   "options": {},
+   "pieces": [
+    "Well, this is a rather long opening sentence that keeps on going, with a clause here, and another clause there, until it finally stops."
+   ],
+   "rest": "After"
+  },
+  {
+   "name": "a long run of words with no stop is cut at a space",
+   "text": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word end. Next",
+   "options": {},
+   "pieces": [
+    "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word",
+    "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word end."
+   ],
+   "rest": "Next"
+  },
+  {
+   "name": "a long first sentence with no clause is cut at a space",
+   "text": "abcdefghij abcdefghij abcdefghij abcdefghij abcdefghij abcdefghij abcdefghij abcdefghij abcdefghij abcdefghij abcdefghij abcdefghij done. Next",
+   "options": {
+    "lead": true
+   },
+   "pieces": [
+    "abcdefghij abcdefghij abcdefghij abcdefghij abcdefghij abcdefghij abcdefghij abcdefghij",
+    "abcdefghij abcdefghij abcdefghij abcdefghij done."
+   ],
+   "rest": "Next"
+  },
+  {
+   "name": "a Polish sentence with clauses",
+   "text": "Dzisiaj mamy bardzo długi dzień, pełen spotkań, telefonów, wiadomości od klientów i pilnych próśb, więc będzie ciężko. Potem",
+   "options": {
+    "lead": true
+   },
+   "pieces": [
+    "Dzisiaj mamy bardzo długi dzień, pełen spotkań, telefonów,",
+    "wiadomości od klientów i pilnych próśb, więc będzie ciężko."
+   ],
+   "rest": "Potem"
+  },
+  {
+   "name": "a dash is a clause too",
+   "text": "This is a long opening sentence that goes on and on – and then a dash comes, and then it goes on a bit more still. Next",
+   "options": {
+    "lead": true
+   },
+   "pieces": [
+    "This is a long opening sentence that goes on and on – and then a dash comes,",
+    "and then it goes on a bit more still."
+   ],
+   "rest": "Next"
+  },
+  {
+   "name": "empty text",
+   "text": "",
+   "options": {
+    "final": true
+   },
+   "pieces": [],
+   "rest": ""
+  },
+  {
+   "name": "white space only",
+   "text": "  \n  ",
+   "options": {
+    "final": true
+   },
+   "pieces": [],
+   "rest": ""
+  },
+  {
+   "name": "no stop but long enough to be said",
+   "text": "longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer and more",
+   "options": {},
+   "pieces": [
+    "longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer longer"
+   ],
+   "rest": "longer longer longer longer longer longer longer longer longer and more"
+  },
+  {
+   "name": "Japanese stops are not sentence ends here",
+   "text": "これはテスト。次の文です。",
+   "options": {
+    "final": true
+   },
+   "pieces": [
+    "これはテスト。次の文です。"
+   ],
+   "rest": ""
+  }
+ ],
+ "planner": [
+  {
+   "name": "a growing draft gives each piece once, in order, one character at a time",
+   "steps": [
+    {
+     "draft": "F",
+     "say": []
+    },
+    {
+     "draft": "First thing here. S",
+     "say": [
+      "First thing here."
+     ]
+    },
+    {
+     "draft": "First thing here. Second t",
+     "say": []
+    },
+    {
+     "draft": "First thing here. Second thing here! T",
+     "say": [
+      "Second thing here!"
+     ]
+    },
+    {
+     "draft": "First thing here. Second thing here! Third thing, w",
+     "say": []
+    },
+    {
+     "draft": "First thing here. Second thing here! Third thing, which is longer? A",
+     "say": [
+      "Third thing, which is longer?"
+     ]
+    },
+    {
+     "draft": "First thing here. Second thing here! Third thing, which is longer? And the e",
+     "say": []
+    },
+    {
+     "draft": "First thing here. Second thing here! Third thing, which is longer? And the end",
+     "say": []
+    },
+    {
+     "end": "First thing here. Second thing here! Third thing, which is longer? And the end.",
+     "say": [
+      "And the end."
+     ]
+    }
+   ]
+  },
+  {
+   "name": "a draft that shrinks says nothing twice, and a cleared one starts the next message again",
+   "steps": [
+    {
+     "draft": "One. Two. Three",
+     "say": [
+      "One.",
+      "Two."
+     ]
+    },
+    {
+     "draft": "One. Two",
+     "say": []
+    },
+    {
+     "draft": "One. Two. Three. Four",
+     "say": [
+      "Three."
+     ]
+    },
+    {
+     "draft": "",
+     "say": []
+    },
+    {
+     "draft": "Back with news. More",
+     "say": [
+      "Back with news."
+     ]
+    },
+    {
+     "draft": "Back with news. More",
+     "say": []
+    },
+    {
+     "end": "Back with news. More follows.",
+     "say": [
+      "More follows."
+     ]
+    }
+   ]
+  },
+  {
+   "name": "a reply that came whole, at the end of the run",
+   "steps": [
+    {
+     "end": "Short answer. Two parts.",
+     "say": [
+      "Short answer.",
+      "Two parts."
+     ]
+    }
+   ]
+  },
+  {
+   "name": "a reply with nothing to say",
+   "steps": [
+    {
+     "end": "```js\ncode\n```\n[[choices: Yes | No]]",
+     "say": []
+    }
+   ]
+  },
+  {
+   "name": "an empty end",
+   "steps": [
+    {
+     "end": "",
+     "say": []
+    }
+   ]
+  },
+  {
+   "name": "the first piece is short only for the reply's first message",
+   "steps": [
+    {
+     "draft": "Well, this is a rather long opening sentence that keeps on going, with a clause here, and another clause there, until it finally stops. After",
+     "say": [
+      "Well, this is a rather long opening sentence that keeps on going, with a clause here,",
+      "and another clause there, until it finally stops."
+     ]
+    },
+    {
+     "draft": "",
+     "say": []
+    },
+    {
+     "draft": "Well, this is a rather long opening sentence that keeps on going, with a clause here, and another clause there, until it finally stops. After",
+     "say": [
+      "Well, this is a rather long opening sentence that keeps on going, with a clause here, and another clause there, until it finally stops."
+     ]
+    }
+   ]
+  },
+  {
+   "name": "what was spoken over is not said, from the draft or the end",
+   "steps": [
+    {
+     "draft": "One. Two. Th",
+     "say": [
+      "One.",
+      "Two."
+     ]
+    },
+    {
+     "drop": true
+    },
+    {
+     "draft": "One. Two. Three. Four. Fi",
+     "say": []
+    },
+    {
+     "end": "One. Two. Three. Four. Five.",
+     "say": []
+    }
+   ]
+  },
+  {
+   "name": "after being spoken over, the next message is said",
+   "steps": [
+    {
+     "draft": "One. Two. Th",
+     "say": [
+      "One.",
+      "Two."
+     ]
+    },
+    {
+     "drop": true
+    },
+    {
+     "draft": "",
+     "say": []
+    },
+    {
+     "draft": "A new answer. More",
+     "say": [
+      "A new answer."
+     ]
+    },
+    {
+     "end": "A new answer. More here.",
+     "say": [
+      "More here."
+     ]
+    }
+   ]
+  },
+  {
+   "name": "markup in a draft that is not a sentence yet says nothing",
+   "steps": [
+    {
+     "draft": "```js\nlet a;",
+     "say": []
+    },
+    {
+     "draft": "```js\nlet a;\n```\nDone it. Next",
+     "say": [
+      "Done it."
+     ]
+    },
+    {
+     "end": "```js\nlet a;\n```\nDone it. Next one.",
+     "say": [
+      "Next one."
+     ]
+    }
+   ]
+  },
+  {
+   "name": "a draft of one sentence at a time, then a tool call and a second message",
+   "steps": [
+    {
+     "draft": "Looking now. ",
+     "say": []
+    },
+    {
+     "draft": "Looking now. Found it",
+     "say": [
+      "Looking now."
+     ]
+    },
+    {
+     "draft": "",
+     "say": []
+    },
+    {
+     "draft": "It is ready. Anything else",
+     "say": [
+      "It is ready."
+     ]
+    },
+    {
+     "end": "It is ready. Anything else?",
+     "say": [
+      "Anything else?"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "a held line comes back",
+   "steps": [
+    {
+     "draft": "Alpha one. Beta two. Gamma three. G",
+     "say": [
+      "Alpha one.",
+      "Beta two.",
+      "Gamma three."
+     ]
+    },
+    {
+     "draft": "Alpha one. Beta two. G",
+     "say": []
+    },
+    {
+     "draft": "Alpha one. Beta two. Gamma three. Delta four. D",
+     "say": [
+      "Delta four."
+     ]
+    },
+    {
+     "end": "Alpha one. Beta two. Gamma three. Delta four. Done.",
+     "say": [
+      "Done."
+     ]
+    }
+   ]
+  }
+ ],
+ "interruption": [
+  {
+   "name": "the voice heard again",
+   "heard": "meeting is at nine",
+   "saying": "Your next meeting is at nine with Anna",
+   "owner": false
+  },
+  {
+   "name": "your next",
+   "heard": "your next",
+   "saying": "Your next meeting is at nine with Anna",
+   "owner": false
+  },
+  {
+   "name": "stop",
+   "heard": "stop",
+   "saying": "Your next meeting is at nine with Anna",
+   "owner": true
+  },
+  {
+   "name": "two letters are not enough",
+   "heard": "no",
+   "saying": "Your next meeting is at nine with Anna",
+   "owner": false
+  },
+  {
+   "name": "two one-letter words",
+   "heard": "meeting is a b",
+   "saying": "Your next meeting is at nine with Anna",
+   "owner": false
+  },
+  {
+   "name": "meeting is at ok",
+   "heard": "meeting is at ok",
+   "saying": "Your next meeting is at nine with Anna",
+   "owner": false
+  },
+  {
+   "name": "wait a moment",
+   "heard": "wait a moment",
+   "saying": "Your next meeting is at nine with Anna",
+   "owner": true
+  },
+  {
+   "name": "zaczekaj",
+   "heard": "zaczekaj",
+   "saying": "Twoje następne spotkanie",
+   "owner": true
+  },
+  {
+   "name": "następne spotkanie",
+   "heard": "następne spotkanie",
+   "saying": "Twoje następne spotkanie jest o dziewiątej",
+   "owner": false
+  },
+  {
+   "name": "",
+   "heard": "",
+   "saying": "Your next meeting is at nine with Anna",
+   "owner": false
+  },
+  {
+   "name": "letter case does not matter",
+   "heard": "MEETING IS AT NINE",
+   "saying": "Your next meeting is at nine with Anna",
+   "owner": false
+  },
+  {
+   "name": "punctuation does not matter",
+   "heard": "Meeting, is: at nine!",
+   "saying": "Your next meeting is at nine with Anna",
+   "owner": false
+  },
+  {
+   "name": "nothing is being said",
+   "heard": "stop talking",
+   "saying": "",
+   "owner": true
+  },
+  {
+   "name": "two letters of a quiet room",
+   "heard": "ok",
+   "saying": "",
+   "owner": false
+  },
+  {
+   "name": "three letters that are not the voice's",
+   "heard": "tak",
+   "saying": "Twoje następne spotkanie",
+   "owner": true
+  },
+  {
+   "name": "two letters of Japanese",
+   "heard": "はい",
+   "saying": "お元気ですか",
+   "owner": false
+  },
+  {
+   "name": "more than three letters of Japanese",
+   "heard": "やめて ください",
+   "saying": "お元気ですか",
+   "owner": true
+  }
+ ]
+}

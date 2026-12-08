@@ -177,6 +177,9 @@ class BotChat(
     private val _notices = MutableSharedFlow<String>(extraBufferCapacity = 8)
     /** Every [BotChatState.notice] as it is said, none missed when two come at once. */
     val notices: SharedFlow<String> = _notices
+    private val _drafted = MutableSharedFlow<VoiceDraft>(extraBufferCapacity = 64)
+    /** Every draft of a run's reply as its stream sends it, none missed or merged (a voice conversation speaks them, ADR 328). */
+    val drafted: SharedFlow<VoiceDraft> = _drafted
     /** What its message box is told about a send: under way, failed and why, the message to take back. */
     val outbox = Outbox.of("bot:$botId")
     private val kicks = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -375,12 +378,12 @@ class BotChat(
      * answers, so that with two questions open it ends that one alone (#1380).
      */
     @Throws(Exception::class)
-    suspend fun submit(text: String, attachments: List<Attachment>, box: Boolean = true, key: String? = null, replyTo: String? = null, answers: String? = null, card: CardEdit.Target? = null): Boolean {
+    suspend fun submit(text: String, attachments: List<Attachment>, box: Boolean = true, key: String? = null, replyTo: String? = null, answers: String? = null, card: CardEdit.Target? = null, voice: Boolean = false): Boolean {
         var waits = false // the answer was a message that waits its turn: it is in the bot's list, not among its runs
         val known = ownWords(all, queued).mapTo(HashSet()) { it.id }
         val went = outbox.send(text, attachments, box, key, once = takesOnce(store.version.value.value?.features), known = known) { k ->
             publish() // the message on its way is drawn at once
-            val run = api.runBot(botId, text, attachments, k, replyTo, answers, card)
+            val run = api.runBot(botId, text, attachments, k, replyTo, answers, card, voice)
             if (replyTo != null && replying?.runId == replyTo) replying = null
             waits = run.isQueued
             took(run, text, attachments)
@@ -390,6 +393,13 @@ class BotChat(
         if (waits) store.bots.refresh()
         return went
     }
+
+    /**
+     * What the owner said in a voice conversation (ADR 328), sent as their message and marked as spoken (`voice: true`):
+     * null once it went, else the line that says why it did not. It has no message box to go back to.
+     */
+    suspend fun sendSpoken(text: String): String? =
+        if (submit(text, emptyList(), box = false, key = messageKey(), voice = true)) null else outbox.note ?: tr("Not sent.")
 
     /**
      * The small × under [runId]'s quick answers ([dismissed] true), or Undo (false): the row goes or comes back at once,
@@ -599,7 +609,7 @@ class BotChat(
                 runCatching {
                     apiOf()?.runStream(id)?.collect { ev ->
                         when (ev) {
-                            is RunEvent.Draft -> if (ReplyDraft.shows(store.version.value.value?.features)) { drafts = if (ev.text.isEmpty()) drafts - id else drafts + (id to ev.text); publish() }
+                            is RunEvent.Draft -> if (ReplyDraft.shows(store.version.value.value?.features)) { drafts = if (ev.text.isEmpty()) drafts - id else drafts + (id to ev.text); _drafted.tryEmit(VoiceDraft(id, ev.text)); publish() }
                             is RunEvent.End, is RunEvent.File -> kicks.tryEmit(Unit)
                             is RunEvent.Line -> { store.lines.streamed("bot:$botId", ev, id); publish() }
                             // Its plan as it changes: on the run as this chat holds it, until the run is read again.

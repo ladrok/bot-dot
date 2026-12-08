@@ -1,6 +1,6 @@
 # botdot for Android: privacy policy
 
-Last updated: 9 November 2026. This is the privacy policy of the botdot app for Android (`dev.botdot.app`) as published on Google Play and on GitHub.
+Last updated: 8 December 2026. This is the privacy policy of the botdot app for Android (`dev.botdot.app`) as published on Google Play and on GitHub.
 
 ## What the app is
 
@@ -10,6 +10,7 @@ botdot is a window onto a botdot server: software you, or someone you trust, run
 
 - **Only to the botdot server you sign in to.** Your messages to bots and the Chief of Staff, the files, photos and text you share or attach, your answers on cards, and your settings go to that server, and its replies, files and notifications come back from it. The address is the one you type or scan when you connect.
 - **Sign-in** happens on the server's own page in your browser with a passkey. The app keeps the session it gets back on the phone. It never sees the passkey.
+- **Voice conversation, only if you turn it on.** If you save your own ElevenLabs key in Settings and tap the microphone button in a chat, the app records what you say, while the conversation is going and nothing else, and streams it from the phone to ElevenLabs ([elevenlabs.io](https://elevenlabs.io)) to be turned into text, with a single-use token your server hands out; your key never reaches the phone. Your server sends each sentence of the reply to ElevenLabs to be read aloud. The app keeps no recording, and your server keeps no audio. ElevenLabs handles it under your own account and its own terms.
 - **Nothing goes to the developer.** The app has no analytics, advertising, crash reporting or tracking of any kind, and no third-party software that sends data anywhere.
 - **The server's admin** (you, on your own server, or the person who runs a machine of several accounts) can technically reach everything in the accounts on that machine, as its sign-up page says. What the server then does with your data, including what your bots send to Claude (Anthropic) and to the services you connect, is set by that server and the bots you make there, not by this app.
 
@@ -21,6 +22,7 @@ The session, the server's address, your choice of light or dark and similar sett
 
 - **Internet and network state**: to reach your server and to reconnect when the network changes.
 - **Notifications**: to show your bots' new replies and what needs you.
+- **Microphone**: only for a voice conversation you start with the microphone button, asked for the first time you tap it. It records only while the conversation goes on, and the conversation ends when you leave the chat or the app.
 - **Foreground service and start at boot**: to keep the connection to your server open, so notifications arrive without a push service of Google or the developer. It shows as an ongoing notification.
 
 ## Deleting your data

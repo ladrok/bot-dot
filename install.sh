@@ -1447,7 +1447,7 @@ erase_account() {
 # Uninstall (#76)
 #
 # Everything the installer made goes from the machine, and nothing else: the front door (its containers and volumes in
-# the machine's Docker, and its user; its images stay, as the installer removes none by name), every account (remove_account), root's step and the
+# the machine's Docker, and its user), botdot's images in the machine's Docker (botdot_images, #2106), every account (remove_account), root's step and the
 # accounts' units, the AppArmor profile, Tailscale Serve's setting that passes to the front door, and botdot's own
 # files in BOT_DOT_DIR. A Linux user is an account's only when it is botdot-<account> with the account's folder as its
 # home. Docker and Tailscale stay; the packages the installer may have installed go only when asked once more.
@@ -1457,6 +1457,62 @@ erase_account() {
 UNITS="botdot-computers.service botdot-computers.timer botdot-account@.service botdot-accounts.path botdot-accounts.service botdot-load.timer botdot-load.service botdot-local-firewall.service botdot-egress.service botdot-offsite.timer botdot-offsite.service"
 OWN="front-door accounts sockets embed disks bin backup offsite update.log install.log requests.log computer-preparation computer-preparation.log demo-seeded"
 PACKAGES="runsc docker-ce-rootless-extras"
+
+# botdot_images: the images in the machine's Docker that botdot downloaded (#2106), one a line: its size in bytes (layers
+# it shares with another image included) when all of it goes, else 0; its id; 1 when all of it goes, 0 when it also has
+# a name botdot didn't give it (that name stays, and the image with it); then the names to remove, tags before digests
+# (removing a repository's last tag takes its digests with it). botdot's are the images of its repositories ($IMAGES,
+# $MOVED_FROM and a registry's image the front door's .env names), the helpers it pins by digest (the front door's Caddy,
+# the node of the signature check), and a nameless image that carries botdot's release label (what a pull leaves when it
+# moves a tag). A self-built image, named without a registry, is the admin's and stays.
+# The names come from `image ls -a --digests`, one row per name: an image pulled by digest has no tag, and Docker's
+# containerd image store shows its name only there.
+botdot_images() {
+  [ -n "$D" ] || return 0
+  bi_rows="$($D image ls -a --digests --no-trunc --format '{{.ID}} {{.Repository}} {{.Tag}} {{.Digest}}' </dev/null 2>/dev/null || true)"
+  [ -n "$bi_rows" ] || return 0
+  bi_named="$(get_env "$ENV" BOT_DOT_IMAGE) $(get_env "$ENV" BOT_DOT_COMPUTER_IMAGE)"
+  bi_pinned="$CHECK_NODE $(sed -n 's/^ *image: *\(caddy[^ ]*@sha256:[0-9a-f]*\) *$/\1/p' "$DOOR/compose.yaml" 2>/dev/null || true)"
+  printf '%s\n' "$bi_rows" | awk -v repos="$IMAGES/ $MOVED_FROM/" -v named="$bi_named" -v pinned="$bi_pinned" '
+    # "ghcr.io/ladrok/bot-dot:latest", "caddy:2.11.9@sha256:…" -> "ghcr.io/ladrok/bot-dot", "caddy": a colon before the last slash is a port.
+    function repo(r,  n, c, s) { n = r; sub(/@.*/, "", n); c = 0; for (s = 1; s <= length(n); s++) if (substr(n, s, 1) == ":") c = s; return (c > 0 && c > last_slash(n)) ? substr(n, 1, c - 1) : n }
+    function last_slash(n,  s, l) { l = 0; for (s = 1; s <= length(n); s++) if (substr(n, s, 1) == "/") l = s; return l }
+    function ours(r,  k) {
+      if (index(r, "@") && (repo(r) "@" substr(r, index(r, "@") + 1)) in pin) return 1
+      for (k in pre) if (index(repo(r), pre[k]) == 1) return 1
+      return (repo(r) in own)
+    }
+    function add(id, r) { if ((id SUBSEP r) in seen) return; seen[id, r] = 1; all[id]++; if (!ours(r)) return; mine[id]++; if (index(r, "@")) digests[id] = digests[id] " " r; else tags[id] = tags[id] " " r }
+    BEGIN {
+      split(repos, pre, " ")
+      n = split(named, a, " "); for (k = 1; k <= n; k++) { f = a[k]; sub(/\/.*/, "", f); if (index(a[k], "/") && f ~ /[.:]/) own[repo(a[k])] = 1 }
+      n = split(pinned, a, " "); for (k = 1; k <= n; k++) if (index(a[k], "@")) pin[repo(a[k]) "@" substr(a[k], index(a[k], "@") + 1)] = 1
+    }
+    NF >= 4 {
+      if (!($1 in order)) { order[$1] = ++ids; byorder[ids] = $1 }
+      if ($2 == "<none>") next
+      if ($3 != "<none>") add($1, $2 ":" $3)
+      if ($4 != "<none>") add($1, $2 "@" $4)
+    }
+    END {
+      for (k = 1; k <= ids; k++) {
+        id = byorder[k]
+        if (!all[id]) print id, "nameless"
+        else if (mine[id]) print id, (mine[id] == all[id] ? 1 : 0) tags[id] digests[id]
+      }
+    }' | while read -r bi_id bi_whole bi_refs; do
+      # Its size and botdot's release label; a nameless image without the label is nobody's to judge here.
+      bi_seen="$($D image inspect --format '{{.Size}} [{{with .Config}}{{index .Labels "dev.botdot.release.version"}}{{end}}]' "$bi_id" </dev/null 2>/dev/null || true)"
+      bi_size="${bi_seen%% *}"
+      case "$bi_size" in '' | *[!0-9]*) bi_size=0 ;; esac
+      if [ "$bi_whole" = nameless ]; then
+        case "$bi_seen" in *' []' | '') continue ;; esac
+        printf '%s %s 1\n' "$bi_size" "$bi_id"
+      elif [ "$bi_whole" = 1 ]; then printf '%s %s 1%s\n' "$bi_size" "$bi_id" "${bi_refs:+ $bi_refs}"
+      else printf '0 %s 0%s\n' "$bi_id" "${bi_refs:+ $bi_refs}"
+      fi
+    done
+}
 
 # installed_accounts: each account this machine has: its folder, its socket folder, its disk or its Linux user.
 installed_accounts() {
@@ -1507,7 +1563,8 @@ if [ "$MODE" = uninstall ]; then
   # gVisor's files, when install_runsc put them there.
   gvisor_files=''
   [ ! -f "$GVISOR_MARK" ] || gvisor_files="$(grep -E '^/.*/(runsc|gvisor-bin)$' "$GVISOR_MARK" | tr '\n' ' ' | sed 's/ *$//')"
-  found="$NAMES$door$embed_user$units$profile$serve$here"
+  images="$(botdot_images)"
+  found="$NAMES$door$embed_user$units$profile$serve$here$images"
 
   # What goes, and a typed yes.
   if [ -z "$found" ]; then ok "Nothing of botdot is on this machine."
@@ -1516,6 +1573,12 @@ if [ "$MODE" = uninstall ]; then
     [ -z "$door" ] || say "  - the front door: its containers and volumes in this machine's Docker, and its Linux user $DOOR_USER"
     [ -z "$embed_user" ] || say "  - the shared embedding server's Linux user $EMBED_USER"
     for n in $NAMES; do say "  - the account $n: its botdot server, its bots' computers, its rootless Docker, its Linux user botdot-$n, its disk and its data"; done
+    # Their sizes added up count a layer two images share twice: what removing them frees is at most that.
+    if [ -n "$images" ]; then
+      images_n="$(printf '%s\n' "$images" | wc -l | tr -d ' ')"
+      images_bytes="$(printf '%s\n' "$images" | awk '{ t += $1 } END { printf "%.0f", t }')"
+      say "  - botdot's images in this machine's Docker: $images_n, up to $(awk -v b="$images_bytes" 'BEGIN { printf "%.1f", b / 1e9 }') GB"
+    fi
     [ -z "$units" ] || say "  - botdot's systemd units: $units$shares"
     [ -z "$profile" ] || say "  - the AppArmor profile botdot-rootlesskit"
     [ -z "$serve$sites_serve" ] || say "  - Tailscale Serve's setting for botdot"
@@ -1569,6 +1632,22 @@ if [ "$MODE" = uninstall ]; then
     elif [ -f "$DOOR/compose.yaml" ]; then
       if $D compose --project-directory "$DOOR" down -v --remove-orphans </dev/null >/dev/null 2>&1; then ok "The front door is removed"
       else left "the front door's containers (see: cd $DOOR && sudo docker compose ps -a)"; fi
+    fi
+    # botdot's images, once the front door's containers that used them are gone: by name, then an image that is all
+    # botdot's and still there by its id. Nothing is forced: one a container of someone else's still uses stays, and is
+    # said.
+    if [ -n "$images" ]; then
+      images_left=''
+      while read -r i_size i_id i_whole i_refs; do
+        for ref in $i_refs; do $D image rm "$ref" </dev/null >/dev/null 2>&1 || true; done
+        [ "$i_whole" = 1 ] || continue
+        $D image ls -a --digests --no-trunc --format '{{.ID}}' </dev/null 2>/dev/null | grep -qxF "$i_id" || continue
+        $D image rm "$i_id" </dev/null >/dev/null 2>&1 || images_left="$images_left $i_id"
+      done <<IMAGES
+$images
+IMAGES
+      if [ -z "$images_left" ]; then ok "botdot's images are removed from this machine's Docker"
+      else left "botdot's images:$images_left (see: sudo docker image rm$images_left)"; fi
     fi
     for n in $NAMES; do
       set +e

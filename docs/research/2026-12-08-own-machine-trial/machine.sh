@@ -159,7 +159,7 @@ EOF
 t_docker() {
   sudo -n apt-get -o DPkg::Lock::Timeout=300 install -y -q --no-install-recommends docker.io || return 1
   sudo -n systemctl enable --now docker >/dev/null 2>&1 || true
-  out="$(sudo -n docker run --rm hello-world 2>&1)" || { echo "$out"; return 1; }
+  out="$(sudo -n docker run --rm hello-world 2>&1)" || { echo "$out"; systemctl status docker docker.socket --no-pager 2>&1 | head -n 12; return 1; }
   echo "$out"
   case "$out" in *"Hello from Docker"*) ;; *) return 1 ;; esac
 }

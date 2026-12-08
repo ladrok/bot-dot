@@ -248,12 +248,12 @@ fi
 dir 700 browser browser /opt/camoufox-cache/camoufox/fontconfig
 # Fail here, not at the first launch, when the browser needs a library the machine lacks (ldd sees what it links to,
 # not what it loads later: libgl and the like are in the list above for that).
-bin="$(find /opt/camoufox-cache/camoufox -maxdepth 3 -name camoufox-bin -type f 2>/dev/null | head -n 1)"
+bin="$(find /opt/camoufox-cache/camoufox -maxdepth 5 -name camoufox-bin -type f 2>/dev/null | head -n 1)"
 if [ -n "$bin" ]; then
   lacking="$(ldd "$bin" 2>/dev/null | awk '/not found/ {print $1}' | tr '\n' ' ')"
   [ -z "$lacking" ] || { echo "Camoufox links libraries this machine lacks: $lacking" >&2; exit 1; }
 else
-  say "  (camoufox-bin not found under /opt/camoufox-cache: its libraries were not checked)"
+  echo "camoufox-bin is not under /opt/camoufox-cache after the fetch: where is the browser?" >&2; exit 1
 fi
 
 # ---- 5. botdot's own files: the bridge, the screen's desktop and services, Camoufox as the default browser --------

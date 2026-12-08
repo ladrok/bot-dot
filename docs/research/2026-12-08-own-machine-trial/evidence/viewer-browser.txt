@@ -1,0 +1,14 @@
+== trial-a
+PASS  the page says Viewing and draws the screen: 1280x800
+PASS  a click while only viewing does not reach the screen: pointer x:321 y:234
+PASS  with control, a click lands on the screen where it was aimed (640,400): the machine says x:640 y:400
+PASS  before the keys, Camoufox shows the second page
+PASS  keys typed in the page reach the screen: Camoufox followed the address typed: browser_snapshot reads the first page
+PASS  the page raised no error
+== trial-b
+PASS  the page says Viewing and draws the screen: 1280x800
+PASS  a click while only viewing does not reach the screen: pointer x:321 y:234
+PASS  with control, a click lands on the screen where it was aimed (640,400): the machine says x:640 y:400
+PASS  before the keys, Camoufox shows the second page
+PASS  keys typed in the page reach the screen: Camoufox followed the address typed: browser_snapshot reads the first page
+PASS  the page raised no error

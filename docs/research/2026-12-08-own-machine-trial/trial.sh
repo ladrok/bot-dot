@@ -141,7 +141,7 @@ if [ -n "$RDIR" ]; then
   if [ "$KIT_OK" = 1 ]; then
     num "kit: minutes, first run" "$(awk -v s=$((T1 - T0)) 'BEGIN { printf "%.1f", s / 60 }')"
     num "kit: disk used by the whole kit, MB (df / before and after)" "$(awk -v a="${DISK0:-0}" -v b="${DISK1:-0}" 'BEGIN { printf "%d", (b - a) / 1048576 }')"
-    t_kitdisk() { rssh 'du -sm /opt/computer-server /opt/camoufox /opt/camoufox-cache; df -h /'; }
+    t_kitdisk() { rssh 'sudo -n du -sm /opt/computer-server /opt/camoufox /opt/camoufox-cache; df -h /'; }
     t_kitdisk >"$EVID/kit-disk.txt" 2>&1
     t_kit2() { # every step walked again (BOTDOT_KIT_FORCE=1): nothing changes
       rssh "sudo -n env BOTDOT_KIT_FORCE=1 sh $RDIR/kit.sh $RDIR" 2>&1 | tee "$EVID/kit-run-2.log" | tail -n 4
@@ -169,6 +169,9 @@ BOTS="trial-a:1 trial-b:2"
 PORT_OF() { echo $((18000 + $1)); }  # a small page of the bot's own, on the loopback, for its browser
 if [ "$KIT_OK" = 1 ]; then
   section "baseline, before any screen"
+  # a run again finds the screens of the last one on: the baseline is the machine without them
+  for pair in trial-a:1 trial-b:2; do rroot stop_screen "$((10 + ${pair#*:}))" "${pair%:*}"; done
+  sleep 5
   BASE_USED="$(probe meminfo | json_get used_mb)"
   TOTAL_MB="$(probe meminfo | json_get total_mb)"
   num "memory used by the machine before any screen, MB (of $TOTAL_MB)" "$BASE_USED"
@@ -200,7 +203,7 @@ if [ "$KIT_OK" = 1 ]; then
   sleep 20 # a desktop is busy while it starts
   idle_numbers "both screens idle"
 
-  png_size() { od -An -tu1 -j16 -N8 "$1" | awk '{ print $1 * 16777216 + $2 * 65536 + $3 * 256 + $4, $5 * 16777216 + $6 * 65536 + $7 * 256 + $8 }'; }
+  png_size() { od -An -tu1 -j16 -N8 "$1" | awk 'NR == 1 { print $1 * 16777216 + $2 * 65536 + $3 * 256 + $4, $5 * 16777216 + $6 * 65536 + $7 * 256 + $8 }'; }
   t_shot() { # bot n label: a screenshot through computer-server, a PNG of the screen's size
     f="$EVID/screenshot-$1-$3.png"
     probe shot "$2" >"$f" || return 1

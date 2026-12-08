@@ -1,2 +1,6 @@
-# What trial.sh brings back from the owner's machine: screenshots and outputs. Never committed.
-/evidence/
+# What trial.sh brings back from the owner's machine: a folder a run (outputs, screenshots, logs). Never committed.
+# The pieces the findings cite are copied by hand into evidence/ itself, after looking at them for anything of the owner's.
+/evidence/*
+!/evidence/*.png
+!/evidence/*.txt
+!/evidence/*.tsv

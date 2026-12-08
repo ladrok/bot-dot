@@ -658,3 +658,23 @@ test("Claude's review runs only for non-draft pull requests from this repository
   assert.match(lookup.run, /isCrossRepository/);
   for (const st of rest) assert.equal(st.if, "steps.pr.outputs.fork == 'false'", st.uses);
 });
+
+// A failed job stops the rest of its run (docs/decisions/2026-12-08-a-failed-job-stops-its-run.md). The watcher is a
+// workflow of its own because tests.yml and ios.yml are called by workflows whose token has less than `actions: write`.
+test('a failed job cancels the rest of its run, from a workflow that only that run starts', () => {
+  const workflows = readWorkflows(WORKFLOWS);
+  const stop = workflows['stop-failed-run.yml'];
+  assert.deepEqual(Object.keys(stop.on), ['workflow_run']);
+  assert.deepEqual(stop.on.workflow_run.types, ['in_progress']);
+  assert.deepEqual(stop.on.workflow_run.workflows, [workflows['tests.yml'].name, workflows['ios.yml'].name]);
+  assert.deepEqual(stop.permissions, { actions: 'write' });
+  // It runs with a write token for a fork's pull request too: it never checks out or runs the pull request's code.
+  assert.doesNotMatch(JSON.stringify(stop), /actions\/checkout|github\.event\.workflow_run\.(head|pull)/);
+  // The workflows it watches grant no write access themselves, so a workflow that calls them is never asked for more.
+  for (const name of ['tests.yml', 'ios.yml']) assert.deepEqual(workflows[name].permissions, { contents: 'read' }, name);
+  for (const name of ['tests.yml', 'ios.yml']) for (const [id, job] of Object.entries(workflows[name].jobs)) assert.equal(job.permissions, undefined, `${name} ${id}`);
+  assert.equal(workflows['tests.yml'].jobs['server-tests'].strategy['fail-fast'], true);
+  // The one check `server` passes only when every job it needs succeeded: a cancelled one is not a pass.
+  const aggregate = workflows['tests.yml'].jobs.server;
+  assert.match(aggregate.steps[0].run, /\[ "\$TESTS" = success \] && \[ "\$LINT" = success \]/);
+});

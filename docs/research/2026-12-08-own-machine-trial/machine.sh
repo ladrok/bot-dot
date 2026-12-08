@@ -4,7 +4,8 @@
 # /opt/botdot/machine.sh, and trial.sh sources it in each call: sh -c '. /opt/botdot/machine.sh; <function> <args>'.
 # Each is what botdot's server does for a computer today, with `docker exec` replaced by sudo -u and `docker exec -d`
 # by setsid -f: the copy is marked where it is one, with the place it is copied from, as they stood on 2026-12-08.
-# These are the calls a connector on the machine would make for botdot (connector-notes.md lists them).
+# These are the calls a connector on the machine would make for botdot (the findings' "What a connector would
+# have to carry" lists them).
 
 BOTDOT=/opt/botdot
 

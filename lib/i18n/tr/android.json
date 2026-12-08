@@ -702,5 +702,7 @@
   "Not sent.": "Gönderilmedi.",
   "Allow the microphone to talk to botdot.": "Konuşmak için botdot'un mikrofonu kullanmasına izin ver.",
   "Can't use the microphone. Allow it for botdot in Android's settings.": "Mikrofon kullanılamıyor. Android ayarlarında botdot için izin ver.",
-  "Bot": "Bot"
+  "Bot": "Bot",
+  "Your own PC is away.": "Kendi PC'n çevrimdışı.",
+  "Your own PC is away": "Kendi PC'n çevrimdışı"
 }

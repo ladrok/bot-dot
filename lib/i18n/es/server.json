@@ -875,5 +875,9 @@
   "Checking your own PC": "Comprobando tu PC propio",
   "Not done: the owner links or removes their own PC, in Settings → Computer. Nothing was changed.": "No se hizo: el propietario vincula o quita su PC propio en Ajustes → Computadora. No se cambió nada.",
   "A PC can't reach your botdot yet.": "Ningún PC puede llegar todavía a tu botdot.",
-  "your own PC is away": "tu PC propio está sin conexión"
+  "your own PC is away": "tu PC propio está sin conexión",
+  "Your own PC is away since {since}. Its files can't be shown now, and nothing is shown from this machine instead.": "Tu PC propio está sin conexión desde {since}. Sus archivos no se pueden mostrar ahora, y en su lugar no se muestra nada de esta computadora.",
+  "Your own PC is away. Its files can't be shown now, and nothing is shown from this machine instead.": "Tu PC propio está sin conexión. Sus archivos no se pueden mostrar ahora, y en su lugar no se muestra nada de esta computadora.",
+  "A project's folder is on the account's computer and this bot's files are on your own PC: copy through On botdot.": "La carpeta de un proyecto está en la computadora de la cuenta y los archivos de este bot están en tu PC propio: copia a través de «En botdot».",
+  "{name} works on your own PC, and a shared project's folder is on the account's computer.": "{name} trabaja en tu PC propio, y la carpeta de un proyecto compartido está en la computadora de la cuenta."
 }

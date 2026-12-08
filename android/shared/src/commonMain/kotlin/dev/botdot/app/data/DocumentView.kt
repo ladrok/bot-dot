@@ -44,11 +44,11 @@ object DocumentView {
         Opening(Pages.src(botId, slug), title, from, botId, null, slug)
 
     /** What the viewer's body shows, in the order it is decided: what went wrong, the file still coming, then its kind. */
-    enum class Pane { NOT_FOUND, COMPUTER_OFF, FAILED, LOADING, TOO_LARGE, INTERACTIVE, PDF, NO_PREVIEW, IMAGE, TEXT }
+    enum class Pane { NOT_FOUND, COMPUTER_OFF, PC_AWAY, FAILED, LOADING, TOO_LARGE, INTERACTIVE, PDF, NO_PREVIEW, IMAGE, TEXT }
 
-    /** [failed]: why the file couldn't be read (404: nothing there, 409: its computer is off). [page]: a bot's page. */
+    /** [failed]: why the file couldn't be read (404: nothing there, 409: its computer is off, or the own PC is away). [page]: a bot's page. */
     fun pane(view: FileView?, failed: Throwable?, page: Boolean): Pane = when {
-        failed != null -> when ((failed as? ApiException)?.status) { 404 -> Pane.NOT_FOUND; 409 -> Pane.COMPUTER_OFF; else -> Pane.FAILED }
+        failed != null -> when ((failed as? ApiException)?.status) { 404 -> Pane.NOT_FOUND; 409 -> if (ApiException.pcAway(failed)) Pane.PC_AWAY else Pane.COMPUTER_OFF; else -> Pane.FAILED }
         view == null -> Pane.LOADING
         !view.downloadable && view.kind == "none" -> Pane.TOO_LARGE
         view.interactive != null && page -> Pane.INTERACTIVE

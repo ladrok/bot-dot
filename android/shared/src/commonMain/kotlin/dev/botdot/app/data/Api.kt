@@ -61,9 +61,18 @@ import kotlinx.serialization.json.add
 /**
  * An error botdot explained in words ({ "error": "…" }), or a connection problem. [status]: the answer's, 0 without
  * one. [said]: the message is botdot's own sentence. [sent]: without an answer, whether the request had gone out
- * when the connection failed, so botdot may have taken it.
+ * when the connection failed, so botdot may have taken it. [state]: the word botdot gave the error beside its words
+ * ({ "state": "pc-away" }), or null.
  */
-class ApiException(message: String, val status: Int = 0, val said: Boolean = false, val sent: Boolean = false) : IOException(message)
+class ApiException(message: String, val status: Int = 0, val said: Boolean = false, val sent: Boolean = false, val state: String? = null) : IOException(message) {
+    companion object {
+        /** The `state` of a 409 while the owner's own PC is away (ADR 334): there is nothing to start from here. */
+        const val PC_AWAY = "pc-away"
+
+        /** Whether [e] is the answer of a bot's own PC that is away: a 409 with that state. */
+        fun pcAway(e: Throwable?): Boolean = (e as? ApiException)?.let { it.status == 409 && it.state == PC_AWAY } == true
+    }
+}
 
 /** Set once a request is written to a connection: before that, botdot never saw it. */
 internal class Went { @kotlin.concurrent.Volatile var out = false }
@@ -196,7 +205,8 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
         if (!res.status.isSuccess()) {
             val code = res.status.value
             val msg = runCatching { json.parseToJsonElement(body).jsonObject["error"]?.jsonPrimitive?.takeIf { it.isString }?.content }.getOrNull()?.trim()?.ifEmpty { null }
-            throw ApiException(msg ?: statusWords(code), code, said = msg != null)
+            val state = runCatching { json.parseToJsonElement(body).jsonObject["state"]?.jsonPrimitive?.takeIf { it.isString }?.content }.getOrNull()?.ifEmpty { null }
+            throw ApiException(msg ?: statusWords(code), code, said = msg != null, state = state)
         }
         return body
     }

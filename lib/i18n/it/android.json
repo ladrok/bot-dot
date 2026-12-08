@@ -765,5 +765,7 @@
   "Not sent.": "Non inviato.",
   "Allow the microphone to talk to botdot.": "Consenti a botdot di usare il microfono per parlare.",
   "Can't use the microphone. Allow it for botdot in Android's settings.": "Impossibile usare il microfono. Consentilo per botdot nelle impostazioni di Android.",
-  "Bot": "Bot"
+  "Bot": "Bot",
+  "Your own PC is away.": "Il tuo PC è offline.",
+  "Your own PC is away": "Il tuo PC è offline"
 }

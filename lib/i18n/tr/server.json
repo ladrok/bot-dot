@@ -906,5 +906,9 @@
   "Checking your own PC": "Kendi PC'sine bakıyor",
   "Not done: the owner links or removes their own PC, in Settings → Computer. Nothing was changed.": "Yapılmadı: kendi PC'sini sahibi Ayarlar → Bilgisayar'dan bağlar veya kaldırır. Hiçbir şey değiştirilmedi.",
   "A PC can't reach your botdot yet.": "Hiçbir PC henüz botdot'una ulaşamıyor.",
-  "your own PC is away": "kendi PC'n çevrimdışı"
+  "your own PC is away": "kendi PC'n çevrimdışı",
+  "Your own PC is away since {since}. Its files can't be shown now, and nothing is shown from this machine instead.": "Kendi PC'n {since} tarihinden beri çevrimdışı. Dosyaları şu an gösterilemiyor, onların yerine bu bilgisayardan da hiçbir şey gösterilmiyor.",
+  "Your own PC is away. Its files can't be shown now, and nothing is shown from this machine instead.": "Kendi PC'n çevrimdışı. Dosyaları şu an gösterilemiyor, onların yerine bu bilgisayardan da hiçbir şey gösterilmiyor.",
+  "A project's folder is on the account's computer and this bot's files are on your own PC: copy through On botdot.": "Bir projenin klasörü hesabın bilgisayarında, bu botun dosyaları ise kendi PC'nde: “botdot'ta” üzerinden kopyala.",
+  "{name} works on your own PC, and a shared project's folder is on the account's computer.": "{name} kendi PC'nde çalışıyor, ortak bir projenin klasörü ise hesabın bilgisayarında."
 }

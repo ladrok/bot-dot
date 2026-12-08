@@ -212,3 +212,32 @@ test('while the PC is away every answer says so, and nothing is read from this m
   docker.answer('exec.txt', 'ok 0\n');
   assert.equal((await srv.api(ws(`?root=project&project=${PROJECT}&path=`))).status, 200, "the project's folder is not the PC's");
 });
+
+test("what the owner reads here is said in the account's language: the PC being away, the copy refused, a project refused", async () => {
+  assert.equal((await srv.api('/settings', { method: 'PUT', body: { language: 'de' } })).status, 200);
+  try {
+    // The PC is still away: the time is built into the sentence, so its text is the dictionary's, filled in.
+    let r = await srv.api(ws('?root=computer&path='));
+    assert.deepEqual([r.status, r.data.state], [409, 'pc-away'], JSON.stringify(r.data));
+    assert.match(r.data.error, /^Dein eigener PC ist seit \d{4}-\d\d-\d\d \d\d:\d\d UTC nicht erreichbar\. Seine Dateien können jetzt nicht angezeigt werden, und von diesem Computer wird stattdessen nichts gezeigt\.$/);
+    r = await srv.api(`/bots/${bot.id}/path?path=draft.md&view=1`);
+    assert.match(r.data.error, /^Dein eigener PC ist seit /, 'a bare name found nowhere else says it too');
+    r = await srv.api(ws('/copy?root=computer'), { method: 'POST', body: { from: 'notes.txt', into: '', place: { root: 'project', project: 'Fernhill Shop' } } });
+    assert.deepEqual([r.status, r.data.state], [400, 'refused'], JSON.stringify(r.data));
+    assert.equal(r.data.error, 'Der Ordner eines Projekts liegt auf dem Computer des Kontos, die Dateien dieses Bots auf deinem eigenen PC: Kopiere über „Auf botdot“.');
+    r = await srv.api('/projects', { method: 'POST', body: { name: 'Website', bots: [bot.id] } });
+    assert.equal(r.status, 400, JSON.stringify(r.data));
+    assert.equal(r.data.error, 'Pc Folder Coder arbeitet auf deinem eigenen PC, und der Ordner eines gemeinsamen Projekts liegt auf dem Computer des Kontos.');
+  } finally { await srv.api('/settings', { method: 'PUT', body: { language: 'en' } }); }
+});
+
+test("the away sentence, with and without its time, is in every language", () => {
+  const { tr } = require('../lib/i18n');
+  const dict = require('../lib/i18n');
+  for (const lang of dict.offered().filter((l) => l !== 'en')) {
+    for (const text of ["Your own PC is away since {since}. Its files can't be shown now, and nothing is shown from this machine instead.", "Your own PC is away. Its files can't be shown now, and nothing is shown from this machine instead."]) {
+      assert.notEqual(dict.strings(lang)[text], undefined, `${lang}: ${text}`);
+    }
+    assert.match(tr(lang, "Your own PC is away since {since}. Its files can't be shown now, and nothing is shown from this machine instead.", { since: '2026-01-01 10:00 UTC' }), /2026-01-01 10:00 UTC/, lang);
+  }
+});

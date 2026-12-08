@@ -96,7 +96,7 @@ test('web: the bar says how many comments are not sent, and for whom; none, no b
 test('web: only a Markdown file of a bot\'s folder, shown rendered, from a server with comments, takes them', () => {
   const file = (over = {}) => ({ src: '/bots/qa/path?path=reports%2Fqa.md', mode: 'rendered', page: null, view: { kind: 'markdown', text: '# x' }, ...over });
   const { FC } = page();
-  assert.deepEqual(JSON.parse(JSON.stringify(FC.target(file()))), { botId: 'qa', path: 'reports/qa.md' });
+  assert.deepEqual(JSON.parse(JSON.stringify(FC.target(file()))), { botId: 'qa', root: 'server', project: '', path: 'reports/qa.md' });
   assert.equal(FC.target(file({ mode: 'source' })), null, 'not in Source code');
   assert.equal(FC.target(file({ view: { kind: 'text' } })), null);
   assert.equal(FC.target(file({ view: { kind: 'markdown', parts: [] } })), null, 'not a bot\'s page');

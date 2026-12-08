@@ -55,11 +55,11 @@ final class FilesTests: XCTestCase {
     }
 
     func testACsvSwitchesBetweenItsTableAndItsTextAndMarkdownIsRenderedOrItsSource() {
-        let csv = Viewed(view: FileView(name: "a.csv", size: 1, at: nil, kind: "csv", type: "", text: "a", truncated: false, downloadable: true, page: nil, parts: nil, tiles: [], plain: nil, interactive: nil, preview: nil), pane: .text, failed: nil)
+        let csv = Viewed(view: FileView(name: "a.csv", size: 1, at: nil, kind: "csv", type: "", text: "a", truncated: false, downloadable: true, page: nil, parts: nil, tiles: [], plain: nil, interactive: nil, preview: nil, place: nil), pane: .text, failed: nil)
         XCTAssertEqual(csv.mode, "table")
         XCTAssertEqual(csv.switches, ["table", "source"])
         XCTAssertTrue(csv.table(mode: "table"))
-        let md = Viewed(view: FileView(name: "a.md", size: 1, at: nil, kind: "markdown", type: "", text: "# a", truncated: false, downloadable: true, page: nil, parts: nil, tiles: [], plain: nil, interactive: nil, preview: nil), pane: .text, failed: nil)
+        let md = Viewed(view: FileView(name: "a.md", size: 1, at: nil, kind: "markdown", type: "", text: "# a", truncated: false, downloadable: true, page: nil, parts: nil, tiles: [], plain: nil, interactive: nil, preview: nil, place: nil), pane: .text, failed: nil)
         XCTAssertEqual(md.switches, ["rendered", "source"], "Markdown is drawn, or its source")
         XCTAssertEqual(md.mode, "rendered")
         XCTAssertTrue(md.rendered(mode: md.mode))

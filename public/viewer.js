@@ -314,7 +314,7 @@ const DocViewer = (() => {
   async function commentsChanged(d) {
     const c = cur;
     const fc = c?.fc;
-    if (!fc || !d || d.botId !== fc.botId || (d.file && d.file !== fc.path) || typeof FileComments === 'undefined') return;
+    if (!fc || typeof FileComments === 'undefined' || !FileComments.isFile(fc, d)) return;
     const was = new Map(fc.comments.map((x) => [x.id, x.state]));
     await FileComments.read(c);
     if (cur !== c) return;

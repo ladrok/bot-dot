@@ -211,7 +211,7 @@ private fun ViewerScreen(req: DocViewer.Request, onBack: () -> Unit) {
     // once the file is known to be Markdown, and stays while the viewer flips to Source and back.
     var markdown by remember(req) { mutableStateOf(false) }
     LaunchedEffect(view) { view?.let { markdown = it.kind == "markdown" } }
-    val commentsOn = FileComments.takes(server?.features, req.src, if (markdown) "markdown" else null, rendered = true, page = req.page != null)
+    val commentsOn = FileComments.takes(server?.features, req.src, if (markdown) "markdown" else null, rendered = true, page = req.page != null, place = view?.place)
     val commentDesk = remember(req, api, commentsOn) { val a = api; if (a != null && commentsOn != null) FileCommentsDesk(scope, a, commentsOn) else null }
     LaunchedEffect(commentDesk) { commentDesk?.read() }
     // A comment changed (the feed's `file_comments`): read again; when the bot answered one it edited the file, so the file too.
@@ -220,7 +220,7 @@ private fun ViewerScreen(req: DocViewer.Request, onBack: () -> Unit) {
     LaunchedEffect(commentSaved) {
         val d = commentDesk ?: return@LaunchedEffect
         val saved = commentSaved ?: return@LaunchedEffect
-        if (d.changed(saved.second)) api?.let { a -> runCatching { a.viewFile(src) }.onSuccess { view = it } }
+        if (d.changed(saved.file, saved.root, saved.project)) api?.let { a -> runCatching { a.viewFile(src) }.onSuccess { view = it } }
     }
     val commentsEdited = commentDesk?.state?.collectAsState()?.value?.comments?.let { FileComments.edited(it) } == true
     // Its download is a zip of the version shown, named as the server names it.

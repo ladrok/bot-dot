@@ -44,6 +44,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
@@ -842,17 +843,21 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
 
     private fun comments(botId: String, tail: String = "") = "/bots/${enc(botId)}/file-comments$tail"
     /** A file's comments, oldest first; [path] as the viewer's address has it. */
-    suspend fun fileComments(botId: String, path: String): List<FileComment> = json.decodeFromString<FileCommentList>(get(comments(botId, "?path=${enc(path)}"))).comments
+    suspend fun fileComments(botId: String, path: String, root: String = "server", project: String = ""): List<FileComment> =
+        json.decodeFromString<FileCommentList>(get(comments(botId, "?path=${enc(path)}" + if (root == "project") "&root=project&project=${enc(project)}" else ""))).comments
+    /** The place of a file in a request's body: its [path], and for a project's file its root and name (#2117). */
+    private fun JsonObjectBuilder.place(path: String, root: String, project: String) { put("path", path); if (root == "project") { put("root", "project"); put("project", project) } }
     /** A new draft: the passage ([quote], the words [before] and [after] it) and the comment. */
-    suspend fun addFileComment(botId: String, path: String, quote: String, before: String, after: String, text: String): FileComment =
-        json.decodeFromString(send("POST", comments(botId), buildJsonObject { put("path", path); put("quote", quote); put("before", before); put("after", after); put("text", text) }))
+    suspend fun addFileComment(botId: String, path: String, quote: String, before: String, after: String, text: String, root: String = "server", project: String = ""): FileComment =
+        json.decodeFromString(send("POST", comments(botId), buildJsonObject { place(path, root, project); put("quote", quote); put("before", before); put("after", after); put("text", text) }))
     /** A draft's new words. */
     suspend fun editFileComment(botId: String, id: String, text: String): FileComment = json.decodeFromString(send("PATCH", comments(botId, "/${enc(id)}"), buildJsonObject { put("text", text) }))
     suspend fun deleteFileComment(botId: String, id: String) { send("DELETE", comments(botId, "/${enc(id)}")) }
     /** Deletes every draft of a file. */
-    suspend fun discardFileComments(botId: String, path: String) { send("POST", comments(botId, "/discard"), buildJsonObject { put("path", path) }) }
+    suspend fun discardFileComments(botId: String, path: String, root: String = "server", project: String = "") { send("POST", comments(botId, "/discard"), buildJsonObject { place(path, root, project) }) }
     /** Sends every draft of a file to the bot as one message in its chat; the file's comments as they are then. */
-    suspend fun sendFileComments(botId: String, path: String): List<FileComment> = json.decodeFromString<FileCommentSent>(send("POST", comments(botId, "/send"), buildJsonObject { put("path", path) })).comments
+    suspend fun sendFileComments(botId: String, path: String, root: String = "server", project: String = ""): List<FileComment> =
+        json.decodeFromString<FileCommentSent>(send("POST", comments(botId, "/send"), buildJsonObject { place(path, root, project) })).comments
 
     /** A page's blocks filled in anew (#395). */
     suspend fun pageBlocks(src: String): PageBlocks = json.decodeFromString(get(Pages.blocksSrc(src)))

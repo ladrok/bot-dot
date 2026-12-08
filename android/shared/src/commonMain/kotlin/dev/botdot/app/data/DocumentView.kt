@@ -187,7 +187,13 @@ data class FileView(
     val interactive: InteractiveView? = null,
     /** An HTML file read whole (ADR 281): the address of its frame on the sandbox's own address; null when the machine has none. */
     val preview: HtmlPreview? = null,
+    /** Where a path in a reply really is (#2117): the bot's folder, a project's folder, or the computer; null from an older server. */
+    val place: FilePlace? = null,
 )
+
+/** The place of a file: [root] "server" (the bot's folder on botdot), "project" (a project's folder, its [project] name) or "computer"; [path] in that folder. */
+@Serializable
+data class FilePlace(val root: String = "", val project: String = "", val path: String = "")
 
 /** The frame an HTML file is shown in (ADR 281), and when its address runs out. */
 @Serializable

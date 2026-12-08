@@ -2442,10 +2442,8 @@ a.g-name:hover, a.g-name:focus-visible { text-decoration: underline; text-underl
 .dv-sk:first-child { height: 18px; }
 /* Comments on a bot's file (viewer.js, ADR 329): a passage selected in the rendered Markdown gets a Comment button;
    each comment is a card beside its highlight (the rail, in a wide viewer) or under its paragraph (in a narrow one). */
-/* The highlights of a commented passage are the web page's alone (Android draws no highlight), so they are not on :root. */
-.dv-cbody { --mark: #f1dfaa; --mark-on: #e8c963; --mark-done: #bcd9c8; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .dv-cbody { --mark: #3a2f14; --mark-on: #6a5216; --mark-done: #1d3a2b; } }
-:root[data-theme="dark"] .dv-cbody { --mark: #3a2f14; --mark-on: #6a5216; --mark-done: #1d3a2b; }
+/* A commented passage is marked with the warm and green soft fills of the theme: no colours of their own. */
+.dv-cbody { --mark: var(--warn-soft); --mark-on: color-mix(in srgb, var(--warn) 45%, var(--warn-soft)); --mark-done: var(--ok-soft); }
 .dv-cbody { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-24); align-items: start; }
 .dv-cbody.rail-on { grid-template-columns: minmax(0, 760px) minmax(240px, 300px); }
 .dv-body:has(.dv-cbody) { position: relative; }

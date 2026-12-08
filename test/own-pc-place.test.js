@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const http = require('node:http');
-const { startServer, waitFor } = require('./helpers');
+const { startServer, waitFor, fakeDocker } = require('./helpers');
 const { connector } = require('./own-pc-helpers');
 
 const ADMIN = { 'X-Botdot-Room': '1' };
@@ -16,15 +16,18 @@ const HOST = 'hq.example';
 let srv;
 let link;
 const seen = [];
+// This machine's computer is a stand-in Docker that is down, so a copy from it fails at once, wherever the tests run.
+const docker = fakeDocker();
+docker.answer('down', '');
 before(async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-own-place-'));
   const data = path.join(dir, 'data');
   fs.mkdirSync(data, { recursive: true });
   const bot = (id, name) => ({ id, name, prompt: 'Build things.', allowedTools: ['Read'], computer: 'linux', jobs: [] });
   fs.writeFileSync(path.join(data, 'bots.json'), JSON.stringify([bot('coder', 'Coder'), bot('writer', 'Writer')]));
-  srv = await startServer({ dir });
+  srv = await startServer({ dir, env: { PATH: `${docker.bin}${path.delimiter}${process.env.PATH}` } });
 });
-after(async () => { link?.ws?.close(); await srv.stop(); });
+after(async () => { link?.ws?.close(); await srv.stop(); docker.remove(); });
 
 const call = (p, { method = 'GET', headers = {}, body } = {}) => new Promise((resolve, reject) => {
   const req = http.request({ host: '127.0.0.1', port: srv.port, path: p, method, agent: false, headers: { Host: HOST, 'X-Bot-Dot': '1', ...(body ? { 'Content-Type': 'application/json' } : {}), ...headers } }, (res) => {
@@ -74,10 +77,10 @@ test('moving there with "Copy files" starts each bot\'s copy, and one that faile
   assert.equal(copy.status, 200, JSON.stringify(copy.data));
   assert.equal(copy.data.place, 'own');
   assert.equal(await computerOf('coder'), 'own');
-  // Docker is not here, so this machine can't hand its folder out: the copy fails and says so, the bot stays where it moved to.
+  // This machine's stand-in Docker is down, so it can't hand its folder out: the copy fails and says so, the bot stays where it moved to.
   const failed = await until(async () => { const m = await moveOf('coder'); return m?.state === 'failed' && m; });
   assert.deepEqual([failed.from, failed.to], ['linux', 'own']);
-  assert.match(failed.error, /Docker is not installed/);
+  assert.match(failed.error, /Docker is not running/);
   assert.equal((await api('/bots/coder/computer/move', { method: 'POST', headers: { 'X-Chief-Key': srv.chiefKey } })).status, 403, 'only the owner tries again');
   assert.equal((await api('/bots/coder/computer/move', { method: 'POST' })).status, 200, 'Try again');
   await until(async () => (await moveOf('coder'))?.state === 'failed');

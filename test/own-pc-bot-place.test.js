@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const http = require('node:http');
-const { startServer, waitFor } = require('./helpers');
+const { startServer, waitFor, fakeDocker } = require('./helpers');
 const { connector } = require('./own-pc-helpers');
 
 const HOST = 'hq.example';
@@ -16,15 +16,18 @@ let srv;
 let link;
 const hung = []; // the calls the PC does not answer while `hang` is on
 let hang = false;
+// This machine's computer is a stand-in Docker that is down, so a copy from it fails at once, wherever the tests run.
+const docker = fakeDocker();
+docker.answer('down', '');
 before(async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-own-bot-place-'));
   const data = path.join(dir, 'data');
   fs.mkdirSync(data, { recursive: true });
   const bot = (id, name) => ({ id, name, prompt: 'Build things.', allowedTools: ['Read'], computer: 'linux', jobs: [] });
   fs.writeFileSync(path.join(data, 'bots.json'), JSON.stringify([bot('coder', 'Coder'), bot('writer', 'Writer'), bot('third', 'Third')]));
-  srv = await startServer({ dir });
+  srv = await startServer({ dir, env: { PATH: `${docker.bin}${path.delimiter}${process.env.PATH}` } });
 });
-after(async () => { link?.ws?.close(); await srv.stop(); });
+after(async () => { link?.ws?.close(); await srv.stop(); docker.remove(); });
 
 const call = (p, { method = 'GET', headers = {}, body } = {}) => new Promise((resolve, reject) => {
   const req = http.request({ host: '127.0.0.1', port: srv.port, path: p, method, agent: false, headers: { Host: HOST, 'X-Bot-Dot': '1', ...(body ? { 'Content-Type': 'application/json' } : {}), ...headers } }, (res) => {
@@ -96,7 +99,7 @@ test('one bot put on the PC with "Copy files" starts its copy; one that fails wa
 
 test('Remove waits while a copy to or from the PC runs, then puts its bots back on the account and says how many', async () => {
   assert.equal((await put('writer', { computerPlace: 'own', moveFiles: true })).status, 200);
-  // Its source is this machine, which has no Docker: that copy fails at once. The one from the PC is the one that hangs.
+  // Its source is this machine, whose stand-in Docker is down: that copy fails at once. The one from the PC is the one that hangs.
   await until(async () => (await botOf('writer')).computerMove?.state === 'failed');
   hang = true;
   assert.equal((await put('writer', { computerPlace: '', moveFiles: true })).status, 200);

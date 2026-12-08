@@ -11,6 +11,18 @@ once, each by its id:
   -> {"type": "result", "id": "7", "exit": 0, "stdout": "<base64>", "stderr": "<base64>", "timedOut": false,
       "truncated": false}      (or {"type": "result", "id": "7", "error": "..."} when the command could not be started)
 
+  {"type": "call", "id": "8", "op": "start", "argv": [...], "user": "box", "cwd": "/workspace/ann", "env": {...}}
+  -> {"type": "result", "id": "8", "started": true}  a program that goes on after the call, in a unit of systemd's of its
+     own, so that a restart of this connector's unit does not end it (without systemd, in a session of its own)
+  {"type": "call", "id": "9", "op": "end", "run": "run-id"}
+  -> {"type": "result", "id": "9", "ended": 2}      every command of that run ends, with all it started
+  {"type": "call", "id": "10", "op": "put", "path": "/workspace/ann/uploads/a.txt", "mode": "644", "user": "box",
+   "upload": "x1", "size": 12, "offset": 0, "data": "<base64>"}
+  -> {"type": "result", "id": "10", "ok": true, "done": true}   a file in pieces, whole or not at all
+  {"type": "call", "id": "11", "op": "get", "path": "/workspace/ann/a.txt", "user": "box", "offset": 0, "length": 1048576}
+  -> {"type": "result", "id": "11", "ok": true, "size": 12, "data": "<base64>"}
+  (a file call that could not be done answers {"ok": false, "why": "..."}: the file is not there, it is a folder...)
+
   {"type": "removed"}   botdot says this PC was removed: the connector disables itself and stops.
 
 Its settings come from the environment (systemd reads /etc/botdot/connector.env):
@@ -28,6 +40,9 @@ import os
 import platform
 import pwd
 import random
+import re
+import shutil
+import tempfile
 import shlex
 import signal
 import socket
@@ -39,11 +54,17 @@ import threading
 import time
 from urllib.parse import urlsplit
 
-VERSION = "1"
+VERSION = "2"
+CALLS = ["run", "start", "end", "put", "get"]
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 MAX_MESSAGE = 16 * 1024 * 1024
 MAX_CALLS = 64
 REFUSALS_BEFORE_STOP = 3
+# The most one call may give back or take in one piece: base64 of it must stay well under MAX_MESSAGE.
+MAX_PIECE = 8 * 1024 * 1024
+RUN_ID = re.compile(r"^[A-Za-z0-9._:-]{1,120}$")
+UPLOAD_ID = re.compile(r"^[A-Za-z0-9]{8,64}$")
+MODE = re.compile(r"^[0-7]{3,4}$")
 
 LOG = sys.stderr
 
@@ -232,11 +253,43 @@ def describe():
     return {
         "type": "hello",
         "version": VERSION,
+        "calls": CALLS,
         "host": socket.gethostname(),
         "system": "%s, %s %s" % (system, platform.system(), platform.machine()),
         "cpus": os.cpu_count() or 1,
         "memory": memory,
     }
+
+
+# ---------- who a call runs as ----------
+
+
+def as_user_of(msg):
+    """(env, popen's user arguments) for the call's user, or (error, None). Without a user: root's, as the connector is."""
+    env = {"PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"}
+    user = msg.get("user")
+    as_user = {}
+    if user:
+        try:
+            pw = pwd.getpwnam(str(user))
+        except KeyError:
+            return "there is no user %s here" % user, None
+        env.update({"HOME": pw.pw_dir, "USER": pw.pw_name, "LOGNAME": pw.pw_name})
+        if os.geteuid() == 0:
+            as_user = {"user": pw.pw_uid, "group": pw.pw_gid, "extra_groups": os.getgrouplist(pw.pw_name, pw.pw_gid)}
+        elif pw.pw_uid != os.geteuid():
+            return "only root can run as another user", None
+    for k, v in (msg.get("env") or {}).items():
+        if isinstance(k, str) and isinstance(v, str) and k and "=" not in k and "\0" not in k + v:
+            env[k] = v
+    return env, as_user
+
+
+def words(msg):
+    argv = msg.get("argv")
+    if not isinstance(argv, list) or not argv or not all(isinstance(a, str) for a in argv):
+        return None
+    return argv
 
 
 # ---------- call 1: run a command ----------
@@ -279,26 +332,18 @@ def kill_tree(proc, sig):
         pass
 
 
+# The commands of call 1 that run now, by the run they belong to: call 3 ends them.
+RUNS = {}
+RUNS_LOCK = threading.Lock()
+
+
 def run_call(msg, limit):
-    argv = msg.get("argv")
-    if not isinstance(argv, list) or not argv or not all(isinstance(a, str) for a in argv):
+    argv = words(msg)
+    if argv is None:
         return {"error": "argv is a list of words"}
-    env = {"PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"}
-    user = msg.get("user")
-    as_user = {}
-    if user:
-        try:
-            pw = pwd.getpwnam(str(user))
-        except KeyError:
-            return {"error": "there is no user %s here" % user}
-        env.update({"HOME": pw.pw_dir, "USER": pw.pw_name, "LOGNAME": pw.pw_name})
-        if os.geteuid() == 0:
-            as_user = {"user": pw.pw_uid, "group": pw.pw_gid, "extra_groups": os.getgrouplist(pw.pw_name, pw.pw_gid)}
-        elif pw.pw_uid != os.geteuid():
-            return {"error": "only root can run as another user"}
-    for k, v in (msg.get("env") or {}).items():
-        if isinstance(k, str) and isinstance(v, str) and "=" not in k and "\0" not in k + v:
-            env[k] = v
+    env, as_user = as_user_of(msg)
+    if as_user is None:
+        return {"error": env}
     cwd = msg.get("cwd") or None
     try:
         stdin = base64.b64decode(msg.get("stdin") or "")
@@ -306,6 +351,11 @@ def run_call(msg, limit):
         return {"error": "stdin is not base64"}
     timeout = msg.get("timeout")
     timeout = float(timeout) if isinstance(timeout, (int, float)) and timeout > 0 else None
+    # A call may ask for more output than the usual limit (a folder packed to be read), never past what one message holds.
+    want = msg.get("maxOutput")
+    if isinstance(want, int) and want > 0:
+        limit = min(want, MAX_PIECE)
+    run = msg.get("run") if isinstance(msg.get("run"), str) and RUN_ID.match(msg.get("run")) else None
 
     try:
         proc = subprocess.Popen(
@@ -314,6 +364,9 @@ def run_call(msg, limit):
         )
     except (OSError, subprocess.SubprocessError, ValueError) as e:
         return {"error": "could not start %s: %s" % (shlex.quote(argv[0]), e)}
+    if run:
+        with RUNS_LOCK:
+            RUNS.setdefault(run, set()).add(proc)
     out, err = Capped(proc.stdout, limit), Capped(proc.stderr, limit)
 
     def feed():
@@ -327,16 +380,23 @@ def run_call(msg, limit):
     threading.Thread(target=feed, daemon=True).start()
     timed_out = False
     try:
-        proc.wait(timeout=timeout)
-    except subprocess.TimeoutExpired:
-        timed_out = True
-        kill_tree(proc, signal.SIGTERM)
         try:
-            proc.wait(timeout=2)
+            proc.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
-            pass
-        kill_tree(proc, signal.SIGKILL)  # what is left of the tree, the leader too
-        proc.wait()
+            timed_out = True
+            kill_tree(proc, signal.SIGTERM)
+            try:
+                proc.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                pass
+            kill_tree(proc, signal.SIGKILL)  # what is left of the tree, the leader too
+            proc.wait()
+    finally:
+        if run:
+            with RUNS_LOCK:
+                RUNS.get(run, set()).discard(proc)
+                if not RUNS.get(run):
+                    RUNS.pop(run, None)
     # A program the command left running that holds a pipe open must not hold the answer: after the leader is gone the
     # output is waited for a moment, and then taken as it is.
     out.thread.join(timeout=1.0 if not timed_out else 0.2)
@@ -349,6 +409,246 @@ def run_call(msg, limit):
         "timedOut": timed_out,
         "truncated": out.cut or err.cut,
     }
+
+
+# ---------- call 2: start a program that goes on ----------
+
+
+def detach_mode():
+    """'systemd': a transient unit of its own, outside this connector's control group, so a restart of the connector's
+    unit does not end it. 'process': a session of its own, for a machine without systemd (a test) or a connector not root."""
+    forced = os.environ.get("BOTDOT_DETACH")
+    if forced in ("systemd", "process"):
+        return forced
+    if os.geteuid() == 0 and os.path.isdir("/run/systemd/system") and shutil.which("systemd-run"):
+        return "systemd"
+    return "process"
+
+
+def env_file_text(env):
+    # systemd's EnvironmentFile: NAME="value", with \\ and \" and a line's end written out.
+    lines = []
+    for k, v in env.items():
+        v = v.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+        lines.append('%s="%s"' % (k, v))
+    return "\n".join(lines) + "\n"
+
+
+def start_call(msg):
+    argv = words(msg)
+    if argv is None:
+        return {"error": "argv is a list of words"}
+    env, as_user = as_user_of(msg)
+    if as_user is None:
+        return {"error": env}
+    cwd = msg.get("cwd") or None
+    if detach_mode() == "systemd":
+        unit = "botdot-start-%s" % base64.b32encode(os.urandom(6)).decode().lower().rstrip("=")
+        # The environment goes in a file of root's for the moment systemd reads it, never on the command line.
+        fd, path = tempfile.mkstemp(prefix="botdot-env-")
+        try:
+            with os.fdopen(fd, "w") as f:
+                f.write(env_file_text({k: v for k, v in env.items() if k not in ("HOME", "USER", "LOGNAME")}))
+            cmd = ["systemd-run", "--quiet", "--collect", "--unit=" + unit, "--description=botdot: a program a bot started",
+                   "-p", "EnvironmentFile=" + path]
+            if msg.get("user"):
+                cmd += ["--uid=" + str(msg["user"])]
+            if cwd:
+                cmd += ["--working-directory=" + cwd]
+            r = subprocess.run(cmd + ["--"] + argv, stdin=subprocess.DEVNULL, capture_output=True, timeout=30)
+        except (OSError, subprocess.SubprocessError) as e:
+            return {"error": "could not start %s: %s" % (shlex.quote(argv[0]), e)}
+        finally:
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+        if r.returncode != 0:
+            return {"error": "could not start %s: %s" % (shlex.quote(argv[0]), r.stderr.decode("utf-8", "replace").strip()[:300])}
+        return {"started": True, "unit": unit}
+    try:
+        proc = subprocess.Popen(
+            argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            cwd=cwd, env=env, start_new_session=True, **as_user,
+        )
+    except (OSError, subprocess.SubprocessError, ValueError) as e:
+        return {"error": "could not start %s: %s" % (shlex.quote(argv[0]), e)}
+    threading.Thread(target=proc.wait, daemon=True).start()  # reaped when it ends
+    return {"started": True, "pid": proc.pid}
+
+
+# ---------- call 3: end a run ----------
+
+
+def run_of(cmdline):
+    """The run a botdot-run command line names (--run <id>), or None."""
+    if "botdot-run" not in cmdline:
+        return None
+    try:
+        i = len(cmdline) - 1 - cmdline[::-1].index("--run")
+    except ValueError:
+        return None
+    return cmdline[i + 1] if i + 1 < len(cmdline) else None
+
+
+def command_lines():
+    """(pid, argv) of every process: /proc's own, which keeps the words apart. Without /proc (a test on a Mac, never a PC)
+    ps's, which does not, so a word with a space in it falls apart."""
+    if os.path.isdir("/proc/self"):
+        for pid in os.listdir("/proc"):
+            if not pid.isdigit() or int(pid) == os.getpid():
+                continue
+            try:
+                with open("/proc/%s/cmdline" % pid, "rb") as f:
+                    yield int(pid), f.read().decode("utf-8", "replace").split("\0")
+            except OSError:
+                continue
+        return
+    try:
+        listing = subprocess.run(["ps", "-axww", "-o", "pid=,command="], capture_output=True, timeout=10).stdout.decode("utf-8", "replace")
+    except (OSError, subprocess.SubprocessError):
+        return
+    for line in listing.splitlines():
+        head, _, rest = line.strip().partition(" ")
+        if head.isdigit() and int(head) != os.getpid():
+            yield int(head), rest.split(" ")
+
+
+def processes_of(run):
+    """The pids of the botdot-run commands that carry this run's id: a command of call 1, or one call 2 started."""
+    return [pid for pid, cmdline in command_lines() if run_of(cmdline) == run]
+
+
+def end_call(msg):
+    run = msg.get("run")
+    if not isinstance(run, str) or not RUN_ID.match(run):
+        return {"error": "say which run"}
+    with RUNS_LOCK:
+        running = list(RUNS.get(run, ()))
+    pids = set(processes_of(run))
+    for proc in running:
+        kill_tree(proc, signal.SIGTERM)
+    for pid in pids:
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except OSError:
+            pass
+
+    def finish():
+        # What did not end on its own within a moment is killed, its whole tree.
+        time.sleep(3)
+        for proc in running:
+            if proc.poll() is None:
+                kill_tree(proc, signal.SIGKILL)
+        for pid in processes_of(run):
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except OSError:
+                pass
+
+    if running or pids:
+        threading.Thread(target=finish, daemon=True).start()
+    return {"ended": len(running) + len(pids - {p.pid for p in running})}
+
+
+# ---------- calls 4 and 5: a file, as the user it belongs to ----------
+
+# Run as that user, with the request on stdin and its answer on stdout: a file is written and read with that user's own
+# rights, and a program that is not the connector holds the bytes.
+FILE_HELPER = r'''
+import base64, json, os, stat, sys, time
+req = json.loads(sys.stdin.read())
+def done(**kw):
+    print(json.dumps(kw))
+    sys.exit(0)
+def why(e):
+    if isinstance(e, FileNotFoundError): return "No such file or folder"
+    if isinstance(e, PermissionError): return "Permission denied"
+    if isinstance(e, IsADirectoryError): return "It is a folder"
+    if isinstance(e, NotADirectoryError): return "Not a folder"
+    return "%s" % (e.strerror or e)
+path = req["path"]
+try:
+    if req["op"] == "get":
+        with open(path, "rb") as f:
+            st = os.fstat(f.fileno())
+            if not stat.S_ISREG(st.st_mode):
+                done(ok=False, why="It is not a file")
+            f.seek(req["offset"])
+            data = f.read(req["length"])
+        done(ok=True, size=st.st_size, data=base64.b64encode(data).decode())
+    os.umask(0o022)
+    folder, name = os.path.split(path)
+    os.makedirs(folder, exist_ok=True)
+    part = os.path.join(folder, ".botdot-%s.part" % req["upload"])
+    if req["offset"] == 0:
+        for old in os.listdir(folder):
+            if old.startswith(".botdot-") and old.endswith(".part"):
+                try:
+                    if time.time() - os.stat(os.path.join(folder, old)).st_mtime > 3600:
+                        os.unlink(os.path.join(folder, old))
+                except OSError:
+                    pass
+        fd = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+    else:
+        if not os.path.exists(part) or os.path.getsize(part) != req["offset"]:
+            try: os.unlink(part)
+            except OSError: pass
+            done(ok=False, why="A piece came out of order")
+        fd = os.open(part, os.O_WRONLY | os.O_APPEND | os.O_NOFOLLOW)
+    with os.fdopen(fd, "ab") as f:
+        f.write(base64.b64decode(req["data"]))
+    if req["offset"] + len(base64.b64decode(req["data"])) < req["size"]:
+        done(ok=True, done=False)
+    if os.path.getsize(part) != req["size"]:
+        os.unlink(part)
+        done(ok=False, why="The file came out of a different size")
+    os.chmod(part, int(req["mode"], 8))
+    if os.path.isdir(path):
+        os.unlink(part)
+        done(ok=False, why="It is a folder")
+    os.replace(part, path)
+    done(ok=True, done=True)
+except SystemExit:
+    raise
+except Exception as e:
+    done(ok=False, why=why(e))
+'''
+
+
+def file_call(msg):
+    op = msg.get("op")
+    path = msg.get("path")
+    if not isinstance(path, str) or not path.startswith("/") or "\0" in path:
+        return {"error": "a file is named by its whole path"}
+    env, as_user = as_user_of(msg)
+    if as_user is None:
+        return {"error": env}
+    req = {"op": op, "path": path}
+    if op == "get":
+        offset, length = msg.get("offset", 0), msg.get("length", MAX_PIECE)
+        if not (isinstance(offset, int) and offset >= 0 and isinstance(length, int) and length >= 0):
+            return {"error": "offset and length are whole numbers"}
+        req.update(offset=offset, length=min(length, MAX_PIECE))
+    else:
+        size, offset, data, upload = msg.get("size"), msg.get("offset", 0), msg.get("data", ""), msg.get("upload")
+        mode = msg.get("mode") or "644"
+        if not (isinstance(size, int) and size >= 0 and isinstance(offset, int) and offset >= 0 and isinstance(data, str)):
+            return {"error": "size and offset are whole numbers, data is base64"}
+        if not isinstance(upload, str) or not UPLOAD_ID.match(upload) or not isinstance(mode, str) or not MODE.match(mode):
+            return {"error": "an upload has an id and a mode"}
+        if len(data) > MAX_PIECE * 4 // 3 + 8:
+            return {"error": "a piece is too large"}
+        req.update(size=size, offset=offset, data=data, upload=upload, mode=mode)
+    try:
+        r = subprocess.run([sys.executable, "-I", "-c", FILE_HELPER], input=json.dumps(req).encode(), capture_output=True,
+                           timeout=120, env=env, cwd="/", **as_user)
+    except (OSError, subprocess.SubprocessError, ValueError) as e:
+        return {"error": "could not reach the file: %s" % e}
+    try:
+        return json.loads(r.stdout.decode().strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        return {"error": "the file helper said nothing: %s" % r.stderr.decode("utf-8", "replace").strip()[-200:]}
 
 
 # ---------- the connector ----------
@@ -379,7 +679,17 @@ class Connector:
 
     def answer(self, link, msg):
         try:
-            result = run_call(msg, self.limit) if msg.get("op") == "run" else {"error": "this connector does not know %r" % msg.get("op")}
+            op = msg.get("op")
+            if op == "run":
+                result = run_call(msg, self.limit)
+            elif op == "start":
+                result = start_call(msg)
+            elif op == "end":
+                result = end_call(msg)
+            elif op in ("put", "get"):
+                result = file_call(msg)
+            else:
+                result = {"error": "this connector does not know %r" % op}
         except Exception as e:  # a bug here must answer, not hang the call
             result = {"error": "the connector failed: %s" % e}
         try:

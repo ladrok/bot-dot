@@ -21,6 +21,7 @@ import io.ktor.http.content.OutgoingContent
 import io.ktor.http.content.TextContent
 import io.ktor.http.contentLength
 import io.ktor.http.contentType
+import io.ktor.http.decodeURLPart
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.ByteWriteChannel
@@ -835,6 +836,22 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
      * throws with status 404, a file on the account's computer while it is off with 409. Only with `document-viewer`.
      */
     suspend fun viewFile(src: String): FileView = json.decodeFromString(get(DocumentView.withQuery(src, "view=1")))
+    // ---------- comments on a bot's file (ADR 329, #2109), only with `file-comments` ----------
+
+    private fun comments(botId: String, tail: String = "") = "/bots/${enc(botId)}/file-comments$tail"
+    /** A file's comments, oldest first; [path] as the viewer's address has it. */
+    suspend fun fileComments(botId: String, path: String): List<FileComment> = json.decodeFromString<FileCommentList>(get(comments(botId, "?path=${enc(path)}"))).comments
+    /** A new draft: the passage ([quote], the words [before] and [after] it) and the comment. */
+    suspend fun addFileComment(botId: String, path: String, quote: String, before: String, after: String, text: String): FileComment =
+        json.decodeFromString(send("POST", comments(botId), buildJsonObject { put("path", path); put("quote", quote); put("before", before); put("after", after); put("text", text) }))
+    /** A draft's new words. */
+    suspend fun editFileComment(botId: String, id: String, text: String): FileComment = json.decodeFromString(send("PATCH", comments(botId, "/${enc(id)}"), buildJsonObject { put("text", text) }))
+    suspend fun deleteFileComment(botId: String, id: String) { send("DELETE", comments(botId, "/${enc(id)}")) }
+    /** Deletes every draft of a file. */
+    suspend fun discardFileComments(botId: String, path: String) { send("POST", comments(botId, "/discard"), buildJsonObject { put("path", path) }) }
+    /** Sends every draft of a file to the bot as one message in its chat; the file's comments as they are then. */
+    suspend fun sendFileComments(botId: String, path: String): List<FileComment> = json.decodeFromString<FileCommentSent>(send("POST", comments(botId, "/send"), buildJsonObject { put("path", path) })).comments
+
     /** A page's blocks filled in anew (#395). */
     suspend fun pageBlocks(src: String): PageBlocks = json.decodeFromString(get(Pages.blocksSrc(src)))
 
@@ -1258,6 +1275,9 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
         }
 
         fun enc(s: String): String = formEncode(s).replace("+", "%20")
+
+        /** [enc]'s inverse: a path of an address as it was written. */
+        fun dec(s: String): String = s.decodeURLPart()
 
         /** The search of the messages in every chat; [groups] asks for the members' turns in the groups too (docs/api.md, `GET /api/search`). */
         fun searchPath(q: String, groups: Boolean): String = "/search?q=${enc(q)}${if (groups) "&groups=1" else ""}"

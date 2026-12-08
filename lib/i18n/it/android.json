@@ -748,5 +748,18 @@
   "Put on my Board: ": "Metti sulla mia Bacheca: ",
   "“Put a shopping list on my board.”": "«Metti una lista della spesa sulla mia bacheca.»",
   "Waiting on me": "Tocca a me",
-  "No bot waits on you.": "Nessun bot ti aspetta."
+  "No bot waits on you.": "Nessun bot ti aspetta.",
+  "{n} comments not sent yet": {
+    "one": "{n} commento non inviato",
+    "many": "{n} commenti non inviati",
+    "other": "{n} commenti non inviati"
+  },
+  "Discard": "Scarta",
+  "Send to {name}": "Invia a {name}",
+  "Send {n} to {name}": "Invia {n} a {name}",
+  "Comment": "Commenta",
+  "Comment for {name}": "Commento per {name}",
+  "Writing": "Sta scrivendo",
+  "These passages aren't in this version of the file": "Questi passaggi non ci sono in questa versione del file",
+  "Edited after your comments": "Modificato dopo i tuoi commenti"
 }

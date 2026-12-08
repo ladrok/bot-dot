@@ -748,5 +748,18 @@
   "Put on my Board: ": "Добавь на мою Доску: ",
   "“Put a shopping list on my board.”": "«Добавь список покупок на мою доску».",
   "Waiting on me": "Ждут меня",
-  "No bot waits on you.": "Никто из ботов вас не ждёт."
+  "No bot waits on you.": "Никто из ботов вас не ждёт.",
+  "{n} comments not sent yet": {
+    "one": "{n} комментарий не отправлен",
+    "few": "{n} комментария не отправлено",
+    "many": "{n} комментариев не отправлено"
+  },
+  "Discard": "Сбросить",
+  "Send to {name}": "Отправить: {name}",
+  "Send {n} to {name}": "Отправить ({n}): {name}",
+  "Comment": "Комментировать",
+  "Comment for {name}": "Комментарий для: {name}",
+  "Writing": "Пишет",
+  "These passages aren't in this version of the file": "Этих фрагментов нет в этой версии файла",
+  "Edited after your comments": "Изменено после ваших комментариев"
 }

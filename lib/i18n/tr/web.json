@@ -2038,5 +2038,18 @@
   "One moment.": "Bir saniye.",
   "Let me check.": "Hemen kontrol edeyim.",
   "Still on it.": "Hâlâ bakıyorum.",
-  "Still working on it.": "Hâlâ üzerinde çalışıyorum."
+  "Still working on it.": "Hâlâ üzerinde çalışıyorum.",
+  "{n} comments not sent yet": {
+    "one": "{n} yorum gönderilmedi",
+    "other": "{n} yorum gönderilmedi"
+  },
+  "Discard": "Vazgeç",
+  "Send to {name}": "Gönder: {name}",
+  "Send {n} to {name}": "{n} yorumu gönder: {name}",
+  "Comments": "Yorumlar",
+  "Comment": "Yorum yap",
+  "Comment for {name}": "{name} için yorum",
+  "Writing": "Yazıyor",
+  "These passages aren't in this version of the file": "Bu bölümler dosyanın bu sürümünde yok",
+  "Edited after your comments": "Yorumlarından sonra düzenlendi"
 }

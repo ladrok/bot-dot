@@ -51,6 +51,12 @@ function listenFeed(es) {
     state.mentionPagesAt = 0; // its title can be mentioned now (#473)
     loadMentionPages();
   });
+  // A comment on a bot's file changed (ADR 329): an open file of that bot reads its comments again (public/viewer.js).
+  es.addEventListener('file_comments', (e) => {
+    let d = {};
+    try { d = JSON.parse(e.data); } catch { /* not ours */ }
+    if (typeof DocViewer !== 'undefined') DocViewer.commentsChanged(d);
+  });
   // The company changed (#669): its place follows, from any app or the Chief's tools (company.js).
   es.addEventListener('company', (e) => {
     let d = {};

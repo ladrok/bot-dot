@@ -748,5 +748,18 @@
   "Put on my Board: ": "Mets sur mon Tableau : ",
   "“Put a shopping list on my board.”": "« Mets une liste de courses sur mon Tableau. »",
   "Waiting on me": "Pour moi",
-  "No bot waits on you.": "Aucun bot ne t'attend."
+  "No bot waits on you.": "Aucun bot ne t'attend.",
+  "{n} comments not sent yet": {
+    "one": "{n} commentaire non envoyé",
+    "many": "{n} commentaires non envoyés",
+    "other": "{n} commentaires non envoyés"
+  },
+  "Discard": "Abandonner",
+  "Send to {name}": "Envoyer à {name}",
+  "Send {n} to {name}": "Envoyer {n} à {name}",
+  "Comment": "Commenter",
+  "Comment for {name}": "Commentaire pour {name}",
+  "Writing": "Écriture en cours",
+  "These passages aren't in this version of the file": "Ces passages ne sont pas dans cette version du fichier",
+  "Edited after your comments": "Modifié après tes commentaires"
 }

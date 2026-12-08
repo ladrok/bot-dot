@@ -1979,5 +1979,17 @@
   "One moment.": "稍等一下。",
   "Let me check.": "我查一下。",
   "Still on it.": "还在处理中。",
-  "Still working on it.": "还在处理，请稍等。"
+  "Still working on it.": "还在处理，请稍等。",
+  "{n} comments not sent yet": {
+    "other": "{n} 条评论尚未发送"
+  },
+  "Discard": "放弃",
+  "Send to {name}": "发送给 {name}",
+  "Send {n} to {name}": "发送 {n} 条给 {name}",
+  "Comments": "评论",
+  "Comment": "评论",
+  "Comment for {name}": "给 {name} 的评论",
+  "Writing": "正在写",
+  "These passages aren't in this version of the file": "这个版本的文件中没有这些段落",
+  "Edited after your comments": "已根据你的评论修改"
 }

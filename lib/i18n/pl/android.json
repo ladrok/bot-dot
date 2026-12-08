@@ -1616,5 +1616,18 @@
   "Add a tile": "Dodaj kafelek",
   "Put on my Board: ": "Dodaj do mojej Tablicy: ",
   "Waiting on me": "Czeka na mnie",
-  "No bot waits on you.": "Żaden bot na ciebie nie czeka."
+  "No bot waits on you.": "Żaden bot na ciebie nie czeka.",
+  "{n} comments not sent yet": {
+    "one": "{n} komentarz niewysłany",
+    "few": "{n} komentarze niewysłane",
+    "many": "{n} komentarzy niewysłanych"
+  },
+  "Discard": "Odrzuć",
+  "Send to {name}": "Wyślij do: {name}",
+  "Send {n} to {name}": "Wyślij {n} do: {name}",
+  "Comment": "Skomentuj",
+  "Comment for {name}": "Komentarz dla: {name}",
+  "Writing": "Pisze",
+  "These passages aren't in this version of the file": "Tych fragmentów nie ma w tej wersji pliku",
+  "Edited after your comments": "Zmieniono po twoich komentarzach"
 }

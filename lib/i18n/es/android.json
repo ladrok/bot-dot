@@ -1890,5 +1890,18 @@
   "Add a tile": "Añadir mosaico",
   "Put on my Board: ": "Pon en mi Tablero: ",
   "Waiting on me": "Pendientes de mí",
-  "No bot waits on you.": "Ningún bot está pendiente de ti."
+  "No bot waits on you.": "Ningún bot está pendiente de ti.",
+  "{n} comments not sent yet": {
+    "one": "{n} comentario sin enviar",
+    "many": "{n} comentarios sin enviar",
+    "other": "{n} comentarios sin enviar"
+  },
+  "Discard": "Descartar",
+  "Send to {name}": "Enviar a {name}",
+  "Send {n} to {name}": "Enviar {n} a {name}",
+  "Comment": "Comentar",
+  "Comment for {name}": "Comentario para {name}",
+  "Writing": "Escribiendo",
+  "These passages aren't in this version of the file": "Estos pasajes no están en esta versión del archivo",
+  "Edited after your comments": "Editado tras tus comentarios"
 }

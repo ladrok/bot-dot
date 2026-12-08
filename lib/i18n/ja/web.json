@@ -1979,5 +1979,17 @@
   "One moment.": "少々お待ちください。",
   "Let me check.": "確認しますね。",
   "Still on it.": "まだ作業中です。",
-  "Still working on it.": "まだ取り組んでいます。"
+  "Still working on it.": "まだ取り組んでいます。",
+  "{n} comments not sent yet": {
+    "other": "未送信のコメント{n}件"
+  },
+  "Discard": "破棄",
+  "Send to {name}": "{name}に送信",
+  "Send {n} to {name}": "{n}件を{name}に送信",
+  "Comments": "コメント",
+  "Comment": "コメント",
+  "Comment for {name}": "{name}へのコメント",
+  "Writing": "書き込み中",
+  "These passages aren't in this version of the file": "これらの箇所は、このバージョンのファイルにはありません",
+  "Edited after your comments": "コメント後に編集済み"
 }

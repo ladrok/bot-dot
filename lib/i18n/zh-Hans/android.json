@@ -704,5 +704,16 @@
   "Put on my Board: ": "在我的看板上放：",
   "“Put a shopping list on my board.”": "“在我的看板上放一个购物清单。”",
   "Waiting on me": "待我处理",
-  "No bot waits on you.": "没有待你处理的机器人。"
+  "No bot waits on you.": "没有待你处理的机器人。",
+  "{n} comments not sent yet": {
+    "other": "{n} 条评论尚未发送"
+  },
+  "Discard": "放弃",
+  "Send to {name}": "发送给 {name}",
+  "Send {n} to {name}": "发送 {n} 条给 {name}",
+  "Comment": "评论",
+  "Comment for {name}": "给 {name} 的评论",
+  "Writing": "正在写",
+  "These passages aren't in this version of the file": "这个版本的文件中没有这些段落",
+  "Edited after your comments": "已根据你的评论修改"
 }

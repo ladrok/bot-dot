@@ -686,5 +686,17 @@
   "Put on my Board: ": "Panoma ekle: ",
   "“Put a shopping list on my board.”": "“Panoma bir alışveriş listesi koy.”",
   "Waiting on me": "Beni bekleyenler",
-  "No bot waits on you.": "Seni bekleyen bot yok."
+  "No bot waits on you.": "Seni bekleyen bot yok.",
+  "{n} comments not sent yet": {
+    "one": "{n} yorum gönderilmedi",
+    "other": "{n} yorum gönderilmedi"
+  },
+  "Discard": "Vazgeç",
+  "Send to {name}": "Gönder: {name}",
+  "Send {n} to {name}": "{n} yorumu gönder: {name}",
+  "Comment": "Yorum yap",
+  "Comment for {name}": "{name} için yorum",
+  "Writing": "Yazıyor",
+  "These passages aren't in this version of the file": "Bu bölümler dosyanın bu sürümünde yok",
+  "Edited after your comments": "Yorumlarından sonra düzenlendi"
 }

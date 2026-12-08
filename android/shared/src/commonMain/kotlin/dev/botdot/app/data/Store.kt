@@ -160,6 +160,7 @@ class Store(
     val cardGroups = CardGroups()
     /** Pages bots saved (#346), from the feed's `page`: an open page and a bot's list of pages follow. */
     val pageSaves = PageSaves()
+    val fileCommentSaves = FileCommentSaves() // a comment on a bot's file changed (ADR 329)
     val tileTicks = TileTicks() // a page's blocks read tiles (#395)
     /** The skill library and the Claude account's skills (for mentions and the skills "/" runs: see Mentions). */
     val skills = Part { a -> a.skills() }
@@ -273,7 +274,7 @@ class Store(
         // The botdot is known (right after the app starts) or another one was chosen: what's looked at loads (again).
         scope.launch {
             var had: String? = null
-            api.collect { a -> if (a?.baseUrl != had) { lines.serverHas(null); lines.clear(); jobThens.clear(); claude.clear(); _chiefName.value = ChiefName.role; turnLines.clear(); cardGroups.clear(); pageSaves.clear(); chatPages.clear(); parts.forEach { it.clear(a?.baseUrl) }; _projectList.value = emptyList(); _addingProject.value = false; had = a?.baseUrl }
+            api.collect { a -> if (a?.baseUrl != had) { lines.serverHas(null); lines.clear(); jobThens.clear(); claude.clear(); _chiefName.value = ChiefName.role; turnLines.clear(); cardGroups.clear(); pageSaves.clear(); fileCommentSaves.clear(); chatPages.clear(); parts.forEach { it.clear(a?.baseUrl) }; _projectList.value = emptyList(); _addingProject.value = false; had = a?.baseUrl }
                 // A new Api for the same botdot (signed in again) acts on the project shown, as the one before it.
                 else if (a != null && many) a.project = company.value.value?.company?.id
             }
@@ -288,6 +289,7 @@ class Store(
         turnLines.handle(ev) // what a member at work in a group said it is doing
         cardGroups.handle(ev) // the group a waiting job or tile was asked in
         pageSaves.handle(ev) // a bot saved a page (#346)
+        fileCommentSaves.handle(ev) // a comment on a bot's file changed (ADR 329)
         chatPages.handle(ev) // a chat that is not on screen has a kept page that is no longer the newest (#2067)
         if (ev.type == "page") pages.changed() // its title can be mentioned (#473)
         if (ev.type == "company" || ev.type == "project") projects.changed() // its name can be mentioned (#700)

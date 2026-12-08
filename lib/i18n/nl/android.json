@@ -725,5 +725,17 @@
   "Put on my Board: ": "Zet op mijn Bord: ",
   "“Put a shopping list on my board.”": "“Zet een boodschappenlijst op mijn bord.”",
   "Waiting on me": "Wacht op mij",
-  "No bot waits on you.": "Geen bot wacht op jou."
+  "No bot waits on you.": "Geen bot wacht op jou.",
+  "{n} comments not sent yet": {
+    "one": "{n} reactie nog niet verstuurd",
+    "other": "{n} reacties nog niet verstuurd"
+  },
+  "Discard": "Weggooien",
+  "Send to {name}": "Versturen naar {name}",
+  "Send {n} to {name}": "{n} versturen naar {name}",
+  "Comment": "Reageren",
+  "Comment for {name}": "Reactie voor {name}",
+  "Writing": "Schrijft",
+  "These passages aren't in this version of the file": "Deze passages staan niet in deze versie van het bestand",
+  "Edited after your comments": "Bewerkt na je reacties"
 }

@@ -32,6 +32,7 @@ import dev.botdot.app.data.VoiceChat
 import dev.botdot.app.data.VoiceConversation
 import dev.botdot.app.data.VoiceDraft
 import dev.botdot.app.data.VoiceInfo
+import dev.botdot.app.data.VoiceLine
 import dev.botdot.app.data.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -82,6 +83,7 @@ class VoiceCall(
     private val scope: CoroutineScope,
     private val chat: Flow<VoiceChat>,
     private val drafts: Flow<VoiceDraft>,
+    private val lines: Flow<VoiceLine>,
     private val send: suspend (String) -> String?,
     private val say: (String) -> Unit,
 ) {
@@ -95,7 +97,7 @@ class VoiceCall(
 
     fun start() {
         if (conversation != null) return
-        val c = VoiceConversation(scope, app.voice.ports(send), chat, drafts, now = { System.currentTimeMillis() })
+        val c = VoiceConversation(scope, app.voice.ports(send), chat, drafts, lines, now = { System.currentTimeMillis() })
         conversation = c
         bar = c.bar.value
         takeFocus()

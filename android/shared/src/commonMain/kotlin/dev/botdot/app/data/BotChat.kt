@@ -180,6 +180,9 @@ class BotChat(
     private val _drafted = MutableSharedFlow<VoiceDraft>(extraBufferCapacity = 64)
     /** Every draft of a run's reply as its stream sends it, none missed or merged (a voice conversation speaks them, ADR 328). */
     val drafted: SharedFlow<VoiceDraft> = _drafted
+    private val _lined = MutableSharedFlow<VoiceLine>(extraBufferCapacity = 64)
+    /** Every working line of a run as its stream sends it, with its spoken form (a voice conversation says what the bot is doing, ADR 328). */
+    val lined: SharedFlow<VoiceLine> = _lined
     /** What its message box is told about a send: under way, failed and why, the message to take back. */
     val outbox = Outbox.of("bot:$botId")
     private val kicks = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -611,7 +614,7 @@ class BotChat(
                         when (ev) {
                             is RunEvent.Draft -> if (ReplyDraft.shows(store.version.value.value?.features)) { drafts = if (ev.text.isEmpty()) drafts - id else drafts + (id to ev.text); _drafted.tryEmit(VoiceDraft(id, ev.text)); publish() }
                             is RunEvent.End, is RunEvent.File -> kicks.tryEmit(Unit)
-                            is RunEvent.Line -> { store.lines.streamed("bot:$botId", ev, id); publish() }
+                            is RunEvent.Line -> { store.lines.streamed("bot:$botId", ev, id); if (ev.working == OpeningLine.follows(store.version.value.value?.features)) _lined.tryEmit(VoiceLine(id, ev.text, ev.spoken)); publish() }
                             // Its plan as it changes: on the run as this chat holds it, until the run is read again.
                             is RunEvent.Planned -> { all = all.map { if (it.id == id) it.copy(planValue = ev.value?.takeIf { v -> v !is JsonNull }) else it }; publish() }
                             else -> Unit

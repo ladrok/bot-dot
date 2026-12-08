@@ -2,6 +2,8 @@ package dev.botdot.app.data
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -32,6 +34,7 @@ class VoiceConversation(
     private val ports: Ports,
     chat: Flow<VoiceChat>,
     drafts: Flow<VoiceDraft>,
+    lines: Flow<VoiceLine>,
     private val now: () -> Long,
 ) {
     /** What the platform and botdot give a conversation. */
@@ -57,6 +60,9 @@ class VoiceConversation(
         val marks = HashMap<String, Long>()
         var runId: String? = null
         var timer: Job? = null
+        /** The latest working line of the turn's run, and what has been said of it already. */
+        var line: VoiceLine? = null
+        val said = HashSet<String>()
         var reported = false
     }
 
@@ -91,11 +97,14 @@ class VoiceConversation(
     private var fillerJob: Job? = null
     private val lastFiller = HashMap<String, String>()
     private val jobs = ArrayList<Job>()
+    // The spoken form of working lines, made the first time one is needed and kept for the conversation, as the fillers are.
+    private val spoken = HashMap<String, Deferred<ByteArray?>>()
 
     init {
         player.listen { draw() }
         jobs += scope.launch { chat.collect { observe(it) } }
         jobs += scope.launch { drafts.collect { draft(it.replyId, it.text) } }
+        jobs += scope.launch { lines.collect { line(it) } }
     }
 
     /**
@@ -247,6 +256,13 @@ class VoiceConversation(
         for (piece in planner(id).draft(text)) speak(id, piece)
     }
 
+    // The latest working line of the turn's run, with how a voice says it (null: not one of the server's fixed phrases).
+    private fun line(l: VoiceLine) {
+        val known = before ?: return
+        if (closed || l.replyId in known || l.replyId in finished) return
+        turnOf(l.replyId)?.line = if (l.text.isEmpty()) null else l
+    }
+
     // The reply is over: what remains of it is said ([VoiceReply.text] is '' when it failed or said nothing).
     private fun finish(r: VoiceReply) {
         finished += r.id
@@ -286,6 +302,7 @@ class VoiceConversation(
         if (fillersKey == key) return
         fillersKey = key
         fillerJob?.cancel()
+        releaseLines()
         val ack = ArrayList<Filler>().also { ackFillers = it }
         val still = ArrayList<Filler>().also { stillFillers = it }
         val texts = Voice.fillerTexts()
@@ -315,16 +332,44 @@ class VoiceConversation(
 
     private fun working(): Boolean = view.waiting || view.replies.any { it.working && isNew(it) }
 
-    // Called often: while the bot's run goes on and nothing was said for a while, "still on it", not more often than
-    // every STILL_EVERY_MS and never while the owner is speaking (a partial transcript is coming in).
+    // Called often: while the bot's run goes on and nothing was said for a while, what it is doing now if that was not said
+    // yet (its working line, in its spoken form), else "still on it"; not more often than every STILL_EVERY_MS and never
+    // while the owner is speaking (a partial transcript is coming in). The line is the latest of the turn's run; one with a
+    // name in it has no spoken form (the server leaves it out) and is "still on it"; once the reply's first sentence is
+    // ready no line is said.
     private fun stillOnIt() {
         val t = turn ?: return
         if (caption.isNotEmpty() || player.busy() || !working()) return
         val at = now()
         if (minOf(at - t.at, player.silentFor()) < STILL_AFTER_MS || at - lastStill < STILL_EVERY_MS) return
+        val line = t.line?.spoken
+        if (line != null && t.marks["sentence"] == null && line !in t.said) { sayLine(t, line, at); return }
         val f = pick(stillFillers, "still") ?: return
         lastStill = at
         player.filler(f.text, f.audio)
+    }
+
+    // Is it still the moment to say something of the bot's work (the reply, the owner or the end of the run may have come)?
+    private fun stillWorking(t: Turn): Boolean = !closed && turn === t && t.marks["sentence"] == null && !player.busy() && caption.isEmpty() && working()
+
+    // The line's audio is made the first time it is needed and kept for the conversation (a repeated phrase is free). It is
+    // said once a turn; when it can't be made, "still on it" is.
+    private fun sayLine(t: Turn, text: String, at: Long) {
+        t.said += text
+        lastStill = at
+        val made = spoken.getOrPut(text) { scope.async { try { ports.speech(text) } catch (e: CancellationException) { throw e } catch (e: Exception) { null } } }
+        scope.launch {
+            val audio = made.await()
+            if (audio == null && spoken[text] === made) spoken.remove(text) // made again next time
+            if (!stillWorking(t)) return@launch
+            if (audio != null) player.filler(text, audio)
+            else pick(stillFillers, "still")?.let { player.filler(it.text, it.audio) }
+        }
+    }
+
+    private fun releaseLines() {
+        spoken.values.forEach { it.cancel() }
+        spoken.clear()
     }
 
     // Where a turn's time goes, from the committed transcript (turn.at): one log line a turn.
@@ -363,6 +408,7 @@ class VoiceConversation(
         report(turn)
         turn?.timer?.cancel()
         fillerJob?.cancel()
+        releaseLines()
         jobs.forEach { it.cancel() }
         player.stop()
         connection = null

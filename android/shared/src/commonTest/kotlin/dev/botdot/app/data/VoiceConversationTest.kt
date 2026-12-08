@@ -58,24 +58,26 @@ class VoiceConversationTest {
         val asked = mutableListOf<String>() // every text botdot was asked to speak, fillers too
         val cancelled = mutableListOf<String>()
         val gates = HashMap<String, CompletableDeferred<Unit>>() // a text's speech waits for its gate
+        val cannotSpeak = mutableSetOf<String>() // texts botdot can't make
         val sent = mutableListOf<String>()
         var refuse: String? = null
         var tokens = 0
         val logs = mutableListOf<String>()
         val chat = MutableStateFlow(replyChat)
         val drafts = MutableSharedFlow<VoiceDraft>(extraBufferCapacity = 64)
+        val lines = MutableSharedFlow<VoiceLine>(extraBufferCapacity = 64)
         val notices = mutableListOf<String>()
         val conversation = VoiceConversation(
             test.backgroundScope,
             VoiceConversation.Ports(
                 speech = { text ->
                     asked += text
-                    try { gates[text]?.await(); text.encodeToByteArray() } catch (e: CancellationException) { cancelled += text; throw e }
+                    try { gates[text]?.await(); if (text in cannotSpeak) error("no speech"); text.encodeToByteArray() } catch (e: CancellationException) { cancelled += text; throw e }
                 },
                 token = { "tok${++tokens}" }, mic = mic, sockets = sockets, out = out,
                 send = { text -> sent += text; refuse }, voice = { "v1" }, language = { "en" }, log = { logs += it },
             ),
-            chat, drafts, { test.testScheduler.currentTime },
+            chat, drafts, lines, { test.testScheduler.currentTime },
         )
         init { test.backgroundScope.launch { conversation.notices.collect { notices += it } } }
 
@@ -87,6 +89,7 @@ class VoiceConversationTest {
         fun said(text: String) { sockets.opened.last().listener.onMessage("""{"message_type":"committed_transcript","text":"$text"}"""); go() }
         fun hear(text: String) { sockets.opened.last().listener.onMessage("""{"message_type":"partial_transcript","text":"$text"}"""); go() }
         fun draft(id: String, text: String) { drafts.tryEmit(VoiceDraft(id, text)); go() }
+        fun line(id: String, text: String, spoken: String?) { lines.tryEmit(VoiceLine(id, text, spoken)); go() }
         fun reply(vararg r: VoiceReply, waiting: Boolean = false) { chat.value = VoiceChat(loaded = true, replies = r.toList(), waiting = waiting); go() }
     }
 
@@ -243,6 +246,54 @@ class VoiceConversationTest {
         assertEquals(2, r.out.played.size, "not more often than every 15 seconds")
         r.time(7_000)
         assertEquals(3, r.out.played.size)
+    }
+
+    private fun silentTurn(r: Rig) { r.said("slow one"); r.time(10); r.reply(working("run1")); r.time(700); r.out.finish(); r.go() }
+
+    @Test fun whatTheBotIsDoingIsSaidInPlaceOfStillOnItOnceAndTheNextAfterThat() = runTest {
+        val r = Rig(this).also { it.start() }
+        silentTurn(r)
+        r.line("run1", "Saving a file on its computer", "Saving a file on my computer.")
+        r.time(9_000)
+        assertEquals(listOf("Saving a file on my computer."), r.out.played.drop(1), "its working line, in its spoken form")
+        assertEquals(1, r.asked.count { it == "Saving a file on my computer." })
+        r.out.finish(); r.go()
+        r.time(15_000)
+        assertTrue(r.out.played[2] in Voice.fillerTexts().still, "the same line is not said twice in a turn: ${r.out.played}")
+        r.line("run1", "Searching the web", "Searching the web.")
+        r.out.finish(); r.go()
+        r.time(15_000)
+        assertEquals("Searching the web.", r.out.played[3], "a new line is said at the next time")
+    }
+
+    @Test fun aLineWithNoSpokenFormIsStillOnItAndNoNameIsAskedOfTheVoice() = runTest {
+        val r = Rig(this).also { it.start() }
+        silentTurn(r)
+        r.line("run1", "Reading nytimes.com", null)
+        r.time(9_000)
+        assertTrue(r.out.played[1] in Voice.fillerTexts().still, r.out.played[1])
+        assertTrue(r.asked.none { "nytimes" in it })
+    }
+
+    @Test fun aLineIsNotSaidOnceTheRepliesFirstSentenceIsReady() = runTest {
+        val r = Rig(this).also { it.start() }
+        silentTurn(r)
+        r.line("run1", "Searching the web", "Searching the web.")
+        r.draft("run1", "Here it is. And")
+        r.out.finish(); r.go()
+        r.out.finish(); r.go()
+        r.time(9_000)
+        assertTrue("Searching the web." !in r.out.played, r.out.played.toString())
+    }
+
+    @Test fun aLineWhoseAudioCannotBeMadeIsStillOnItWithoutAnError() = runTest {
+        val r = Rig(this).also { it.start() }
+        silentTurn(r)
+        r.line("run1", "Searching the web", "Searching the web.")
+        r.cannotSpeak += "Searching the web."
+        r.time(9_000)
+        assertTrue(r.out.played[1] in Voice.fillerTexts().still, r.out.played.toString())
+        assertTrue(r.notices.isEmpty())
     }
 
     @Test fun theBarSaysListeningThenWorkingThenSpeaking() = runTest {

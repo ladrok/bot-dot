@@ -177,6 +177,12 @@ data class VoiceChat(
     companion object { val EMPTY = VoiceChat() }
 }
 
+/**
+ * What the bot is doing as its line reads now, and how a voice says it ([spoken]: only for one of the server's fixed phrases,
+ * never one with a name in it; null for none): a voice conversation says it after a long silence in place of "Still on it."
+ */
+data class VoiceLine(val replyId: String, val text: String, val spoken: String?)
+
 /** The reply being written, as it stands (a bot run's or the Chief's draft; "" when a tool call cleared it). */
 data class VoiceDraft(val replyId: String, val text: String)
 

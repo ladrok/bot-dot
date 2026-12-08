@@ -179,6 +179,9 @@ class ChiefDesk(
     private val _drafted = MutableSharedFlow<VoiceDraft>(extraBufferCapacity = 64)
     /** Every draft of the reply being written as its stream sends it, none missed or merged (a voice conversation speaks them, ADR 328). */
     val drafted: SharedFlow<VoiceDraft> = _drafted
+    private val _lined = MutableSharedFlow<VoiceLine>(extraBufferCapacity = 64)
+    /** Every step the Chief says it is at, with its spoken form (a voice conversation says what it is doing, ADR 328). */
+    val lined: SharedFlow<VoiceLine> = _lined
 
     // After every field it reads: Kotlin sets a class's properties in order.
     private val _state = MutableStateFlow(snapshot())
@@ -586,7 +589,11 @@ class ChiefDesk(
             runCatching {
                 api.chiefStream(id).collect { (type, o) ->
                     when (type) {
-                        "activity" -> { activity = OpeningLine.chiefActivity(o); publish() }
+                        "activity" -> {
+                            activity = OpeningLine.chiefActivity(o)
+                            chat?.messages?.lastOrNull { it.pending && it.role == "chief" }?.at?.let { _lined.tryEmit(VoiceLine(chiefReplyId(it), o.str("text"), o.str("spoken").trim().ifEmpty { null })) }
+                            publish()
+                        }
                         "opening_line" -> store.lines.say("chief:$id", o.str("text"))
                         "reply_draft" -> if (ReplyDraft.shows(store.version.value.value?.features)) {
                             draft = o.str("text")

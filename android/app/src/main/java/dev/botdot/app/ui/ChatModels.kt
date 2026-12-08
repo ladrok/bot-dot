@@ -35,6 +35,7 @@ import dev.botdot.app.data.Run
 import dev.botdot.app.data.ReplyDraft
 import dev.botdot.app.data.str
 import dev.botdot.app.data.VoiceDraft
+import dev.botdot.app.data.VoiceLine
 import dev.botdot.app.data.chiefReplyId
 import dev.botdot.app.data.messageKey
 import dev.botdot.app.data.voiceChat
@@ -113,7 +114,7 @@ class BotChatModel(private val app: BotDotApp, val botId: String) : ViewModel() 
     }
 
     /** The voice conversation in this chat (ADR 328), kept here so that turning the phone does not end it. */
-    val voice = VoiceCall(app, viewModelScope, chat.state.map { it.voiceChat() }, chat.drafted, { chat.sendSpoken(it) }) { own.tryEmit(it) }
+    val voice = VoiceCall(app, viewModelScope, chat.state.map { it.voiceChat() }, chat.drafted, chat.lined, { chat.sendSpoken(it) }) { own.tryEmit(it) }
 
     override fun onCleared() { voice.hangUp(); chat.stop() }
 
@@ -250,8 +251,11 @@ class ChiefChatModel(private val app: BotDotApp, start: String) : ViewModel() {
     /** Each draft of the Chief's reply as its stream sends it, none merged (a voice conversation speaks them as sentences). */
     private val drafted = MutableSharedFlow<VoiceDraft>(extraBufferCapacity = 64)
 
+    /** What the Chief says it is doing, with its spoken form: a voice conversation says it after a long silence. */
+    private val lined = MutableSharedFlow<VoiceLine>(extraBufferCapacity = 64)
+
     /** The voice conversation in this chat (ADR 328), kept here so that turning the phone does not end it. */
-    val voice = VoiceCall(app, viewModelScope, voiceChat, drafted, { sendSpoken(it) }) { _notes.tryEmit(it) }
+    val voice = VoiceCall(app, viewModelScope, voiceChat, drafted, lined, { sendSpoken(it) }) { _notes.tryEmit(it) }
 
     private val kicks = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private var wholeDue = false
@@ -510,7 +514,10 @@ class ChiefChatModel(private val app: BotDotApp, start: String) : ViewModel() {
             runCatching {
                 app.api.value?.chiefStream(id)?.collect { (type, o) ->
                     when (type) {
-                        "activity" -> activity += OpeningLine.chiefActivity(o)
+                        "activity" -> {
+                            activity += OpeningLine.chiefActivity(o)
+                            chat?.messages?.lastOrNull { it.pending && it.role == "chief" }?.at?.let { lined.tryEmit(VoiceLine(chiefReplyId(it), o.str("text"), o.str("spoken").trim().ifEmpty { null })) }
+                        }
                         "opening_line" -> app.store.lines.say("chief:$id", o.str("text"))
                         "reply_draft" -> if (ReplyDraft.shows(app.store.version.value.value?.features)) {
                             draft = o.str("text")

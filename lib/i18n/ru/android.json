@@ -765,5 +765,7 @@
   "Not sent.": "Не отправлено.",
   "Allow the microphone to talk to botdot.": "Разрешите botdot использовать микрофон, чтобы говорить.",
   "Can't use the microphone. Allow it for botdot in Android's settings.": "Не удаётся использовать микрофон. Разрешите его для botdot в настройках Android.",
-  "Bot": "Бот"
+  "Bot": "Бот",
+  "Your own PC is away.": "Нет связи с твоим ПК.",
+  "Your own PC is away": "Нет связи с твоим ПК"
 }

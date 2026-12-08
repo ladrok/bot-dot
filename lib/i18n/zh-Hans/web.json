@@ -2008,5 +2008,7 @@
   "Remove this PC? Its connector stops and disables itself, and your bots can no longer reach it. Nothing else is deleted from it.": "移除这台电脑？它的连接器会停止并自行停用，你的机器人也无法再连到它。电脑上的其他内容都不会被删除。",
   "Your bots will work on your own PC, with empty folders. Their files stay where they are.": "你的机器人将在你自己的电脑上工作，使用空文件夹。它们的文件留在原处。",
   "Your bots will work here, with empty folders. Their files stay on your own PC.": "你的机器人将在这里工作，使用空文件夹。它们的文件留在你自己的电脑上。",
-  "Your bots will work on the Boat PC, with empty folders. Their files stay on your own PC.": "你的机器人将在 Boat PC 上工作，使用空文件夹。它们的文件留在你自己的电脑上。"
+  "Your bots will work on the Boat PC, with empty folders. Their files stay on your own PC.": "你的机器人将在 Boat PC 上工作，使用空文件夹。它们的文件留在你自己的电脑上。",
+  "Your own PC is away.": "自己的电脑已离线。",
+  "Your own PC is away": "自己的电脑已离线"
 }

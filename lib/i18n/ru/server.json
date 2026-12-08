@@ -874,5 +874,10 @@
   "A comment that was sent can no longer be changed.": "Отправленный комментарий больше нельзя изменить.",
   "Checking your own PC": "Проверяет свой ПК",
   "Not done: the owner links or removes their own PC, in Settings → Computer. Nothing was changed.": "Не выполнено: свой ПК подключает и удаляет владелец, в «Настройки → Компьютер». Ничего не изменено.",
-  "A PC can't reach your botdot yet.": "ПК пока не может подключиться к вашему botdot."
+  "A PC can't reach your botdot yet.": "ПК пока не может подключиться к вашему botdot.",
+  "your own PC is away": "нет связи с твоим ПК",
+  "Your own PC is away since {since}. Its files can't be shown now, and nothing is shown from this machine instead.": "Нет связи с твоим ПК с {since}. Его файлы сейчас показать нельзя, и вместо них ничего не показывается с этого компьютера.",
+  "Your own PC is away. Its files can't be shown now, and nothing is shown from this machine instead.": "Нет связи с твоим ПК. Его файлы сейчас показать нельзя, и вместо них ничего не показывается с этого компьютера.",
+  "A project's folder is on the account's computer and this bot's files are on your own PC: copy through On botdot.": "Папка проекта находится на компьютере аккаунта, а файлы этого бота — на твоём ПК: копируй через «На botdot».",
+  "{name} works on your own PC, and a shared project's folder is on the account's computer.": "{name} работает на твоём ПК, а папка общего проекта находится на компьютере аккаунта."
 }

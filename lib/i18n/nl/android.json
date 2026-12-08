@@ -741,5 +741,7 @@
   "Not sent.": "Niet verstuurd.",
   "Allow the microphone to talk to botdot.": "Sta botdot toe de microfoon te gebruiken om te praten.",
   "Can't use the microphone. Allow it for botdot in Android's settings.": "De microfoon is niet te gebruiken. Sta hem toe voor botdot in de Android-instellingen.",
-  "Bot": "Bot"
+  "Bot": "Bot",
+  "Your own PC is away.": "Je eigen pc is offline.",
+  "Your own PC is away": "Je eigen pc is offline"
 }

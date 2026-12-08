@@ -856,5 +856,10 @@
   "A comment that was sent can no longer be changed.": "Komentar yang sudah terkirim tidak bisa diubah lagi.",
   "Checking your own PC": "Memeriksa PC sendiri",
   "Not done: the owner links or removes their own PC, in Settings → Computer. Nothing was changed.": "Tidak dilakukan: pemilik yang menghubungkan atau menghapus PC sendirinya, di Pengaturan → Komputer. Tidak ada yang diubah.",
-  "A PC can't reach your botdot yet.": "Belum ada PC yang bisa menjangkau botdot-mu."
+  "A PC can't reach your botdot yet.": "Belum ada PC yang bisa menjangkau botdot-mu.",
+  "your own PC is away": "PC sendiri terputus",
+  "Your own PC is away since {since}. Its files can't be shown now, and nothing is shown from this machine instead.": "PC sendiri terputus sejak {since}. File-nya tidak bisa ditampilkan sekarang, dan tidak ada yang ditampilkan dari komputer ini sebagai gantinya.",
+  "Your own PC is away. Its files can't be shown now, and nothing is shown from this machine instead.": "PC sendiri terputus. File-nya tidak bisa ditampilkan sekarang, dan tidak ada yang ditampilkan dari komputer ini sebagai gantinya.",
+  "A project's folder is on the account's computer and this bot's files are on your own PC: copy through On botdot.": "Folder proyek ada di komputer akun, sedangkan file bot ini ada di PC sendiri: salin lewat “Di botdot”.",
+  "{name} works on your own PC, and a shared project's folder is on the account's computer.": "{name} bekerja di PC sendiri, dan folder proyek bersama ada di komputer akun."
 }

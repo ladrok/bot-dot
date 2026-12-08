@@ -59,6 +59,8 @@ class FilesExplorerTest {
         val projects = listOf(Project("Website", listOf("b1")), Project("Other", listOf("b2")))
         assertEquals(listOf("server", "computer", "project/Website"), FilesExplorer.places("b1", "linux", projects))
         assertEquals(listOf("server"), FilesExplorer.places("b1", "none", projects))
+        // A bot on the owner's own PC has its folder there (ADR 334): the same places, its projects' folders being the account's computer's.
+        assertEquals(listOf("server", "computer", "project/Website"), FilesExplorer.places("b1", "own", projects))
         assertEquals(listOf("On botdot", "Computer", "Website", "Kept in mind"), listOf("server", "computer", "project/Website", "kept").map { FilesExplorer.placeName(it) })
         assertEquals("server", FilesExplorer.rootOf(FilesExplorer.KEPT))
         assertEquals("project/Website", FilesExplorer.placeOf(FoundFile("a", "a", root = "project", project = "Website")))

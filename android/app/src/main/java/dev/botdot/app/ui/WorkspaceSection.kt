@@ -172,6 +172,8 @@ fun WorkspaceSection(api: Api?, botId: String, botName: String, usesComputer: Bo
         val e = failed
         val l = listing
         when {
+            // The own PC is away (ADR 334): said, and nothing to start from here.
+            e != null && ApiException.pcAway(e) -> Hint(tr("Your own PC is away."))
             e != null && (e as? ApiException)?.status == 409 -> {
                 Hint(tr("The computer is off. botdot doesn't start it just to show its files."))
                 SecondaryButton(onClick = { act(tr("start it")) { it.startComputer(botId) } }) { Text(tr("Start the computer"), color = p.text) }

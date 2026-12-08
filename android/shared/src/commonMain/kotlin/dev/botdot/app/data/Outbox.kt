@@ -3,6 +3,7 @@ package dev.botdot.app.data
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonObject
 
@@ -384,6 +385,12 @@ class Outbox {
         }
     }
 
+    /**
+     * Waits until no message is on its way. What was said in a voice conversation has no box to go back to: it waits for
+     * the message before it (typed, or spoken) instead of being refused by [send] and lost.
+     */
+    suspend fun untilFree() { while (sending) delay(FREE_POLL_MS) }
+
     private fun giveBack(text: String, attachments: List<Attachment>) {
         back = FailedSend(withFailed(text, back?.text.orEmpty()), attachments + back?.attachments.orEmpty())
     }
@@ -426,6 +433,7 @@ class Outbox {
     fun takeUnsent(): String = unsent.also { unsent = "" }
 
     companion object {
+        private const val FREE_POLL_MS = 50L
         private val byChat = mutableMapOf<String, Outbox>()
         fun of(chat: String): Outbox = synchronized(lock) { byChat.getOrPut(chat) { Outbox() } }
         private val lock = SynchronizedObject()

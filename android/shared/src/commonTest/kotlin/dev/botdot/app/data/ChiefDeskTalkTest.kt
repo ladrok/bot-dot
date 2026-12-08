@@ -26,6 +26,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -325,5 +326,80 @@ class ChiefDeskTalkTest {
         until("the same chat by its id") { again.state.value.plan != null }
         assertFalse(again.state.value.plan!!.folded, "open, as it was left")
         again.stop()
+    }
+
+    // What was said in a voice conversation (ADR 328): sent as a message marked `voice`, with no message box to go back to.
+
+    @Test fun aSpokenTurnMadeWhileATypedMessageIsOnItsWayWaitsForItAndIsThenSent() = runTest {
+        val release = CompletableDeferred<Unit>()
+        var posts = 0
+        val fake = FakeBotdot { method, path ->
+            when {
+                path == "/chief" -> 200 to """{"chats":[{"id":"c1","title":"Week"}]}"""
+                method == "POST" && path == "/chief/chats/c1/messages" -> { if (++posts == 1) release.await(); 200 to """{"id":"c1","messages":[],"total":0}""" }
+                path == "/chief/chats/c1" -> 200 to """{"id":"c1","messages":[],"total":0}"""
+                else -> 404 to "{}"
+            }
+        }
+        val desk = desk(fake)
+        desk.start()
+        until("the chat is read") { desk.state.value.chatId == "c1" && desk.state.value.loaded }
+        val typed = backgroundScope.async { desk.send("typed") }
+        until("the typed message is on its way") { fake.bodiesOf("/chief/chats/c1/messages").size == 1 }
+        val spoken = backgroundScope.async { desk.sendSpoken("spoken") }
+        advanceTimeBy(500); runCurrent()
+        withContext(Dispatchers.Default) { delay(50) }
+        assertEquals(1, fake.bodiesOf("/chief/chats/c1/messages").size, "the spoken turn waits: it is not sent beside the typed one")
+        assertFalse(spoken.isCompleted, "and is not refused either")
+        release.complete(Unit)
+        until("the spoken turn is sent") { fake.bodiesOf("/chief/chats/c1/messages").size == 2 }
+        assertTrue(typed.await(), "the typed message went")
+        assertNull(spoken.await(), "the spoken one went")
+        val bodies = fake.bodiesOf("/chief/chats/c1/messages").map { Api.JSON.parseToJsonElement(it).jsonObject }
+        assertEquals(listOf("typed", "spoken"), bodies.map { it["text"]!!.jsonPrimitive.content }, "in the order they were made")
+        assertNull(bodies[0]["voice"], "typed: not marked")
+        assertEquals(true, bodies[1]["voice"]?.jsonPrimitive?.boolean, "spoken: marked as spoken")
+        val keys = bodies.map { it["key"]!!.jsonPrimitive.content }
+        assertTrue(keys[0].isNotEmpty() && keys[1].isNotEmpty() && keys[0] != keys[1], "the spoken turn has a key of its own: $keys")
+    }
+
+    @Test fun aSpokenTurnThatFailedSaysWhyAndLeavesTheMessageBoxAlone() = runTest {
+        val fake = FakeBotdot { method, path ->
+            when {
+                path == "/chief" -> 200 to """{"chats":[{"id":"c1","title":"Week"}]}"""
+                method == "POST" && path == "/chief/chats/c1/messages" -> 422 to """{"error":"That is too long"}"""
+                path == "/chief/chats/c1" -> 200 to """{"id":"c1","messages":[],"total":0}"""
+                else -> 404 to "{}"
+            }
+        }
+        val desk = desk(fake)
+        desk.start()
+        until("the chat is read") { desk.state.value.chatId == "c1" && desk.state.value.loaded }
+        val said = desk.sendSpoken("spoken")
+        assertEquals(true, said?.startsWith("Not sent: That is too long."), "the line that says why: $said")
+        assertNull(desk.takeFailed(), "its words are not put back in the message box")
+        assertNull(desk.state.value.sent, "nothing is left on its way")
+    }
+
+    @Test fun aSpokenTurnWithNoChatOpenMakesOneAndIsSentToIt() = runTest {
+        val fake = FakeBotdot { method, path ->
+            when {
+                path == "/chief" -> 200 to """{"chats":[]}"""
+                method == "POST" && path == "/chief/chats" -> 200 to """{"id":"c9","messages":[],"total":0}"""
+                method == "POST" && path == "/chief/chats/c9/messages" -> 200 to """{"id":"c9","messages":[{"role":"user","text":"spoken"}],"total":1}"""
+                path == "/chief/chats/c9" -> 200 to """{"id":"c9","messages":[{"role":"user","text":"spoken"}],"total":1}"""
+                else -> 404 to "{}"
+            }
+        }
+        val desk = desk(fake)
+        desk.start()
+        until("the empty list is read") { desk.state.value.loaded }
+        assertNull(desk.state.value.chatId, "no chat is open")
+        assertNull(desk.sendSpoken("spoken"), "it went")
+        assertEquals("c9", desk.state.value.chatId, "the new chat is the open one")
+        assertEquals(1, fake.asked().count { it == "POST /chief/chats" }, "one chat was made")
+        val body = Api.JSON.parseToJsonElement(fake.bodiesOf("/chief/chats/c9/messages").single()).jsonObject
+        assertEquals("spoken", body["text"]!!.jsonPrimitive.content)
+        assertEquals(true, body["voice"]?.jsonPrimitive?.boolean, "marked as spoken")
     }
 }

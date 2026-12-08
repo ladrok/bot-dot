@@ -115,12 +115,13 @@ jobs:
   # so a shard's time is then its share of the CPU work, and the machines it is split over set the time.
   # A pull request that changes nothing the installer reads leaves out the installer tests (the `installer` output of
   # `changes`: run.js leaves them out unless BOT_DOT_INSTALLER_TESTS=1, which this job sets from it); the six shards then split the files that run.
+  # A failed shard ends the others at once on a pull request (fail-fast; a push to main and a release run, where github.event_name is the caller's, keep all six), and stop-failed-run.yml ends the rest of the run (the Android jobs).
   server-tests:
     needs: changes
     if: needs.changes.outputs.server == 'true'
     runs-on: ubuntu-latest
     strategy:
-      fail-fast: false
+      fail-fast: ${{ github.event_name == 'pull_request' }}
       matrix:
         shard: [1, 2, 3, 4, 5, 6]
     steps:

@@ -153,6 +153,50 @@ object Keypad {
         }
     }
 
+    /** Where a key that says "Needs you" leads: a question's reply in a chat, or where a card stands. */
+    sealed interface Wait {
+        /** A question: the chat of the bot, or of the group when [group], at the reply of [runId] (null: the chat only). */
+        data class Question(val group: Boolean, val id: String, val runId: String?) : Wait
+        /** A card: it stands at the end of the chat [at] ([id]: the bot's or the group's), or on the Needs you page. */
+        data class Card(val at: Place, val id: String = "") : Wait
+    }
+
+    enum class Place { BOT, GROUP, CHIEF, NEEDS }
+
+    /**
+     * Where [key], which says "Needs you", leads: the thing that waits, never a chat where nothing visible waits. The web
+     * page's keypad.js, waitTarget. A bot: the question it asks in its own chat ([asking]: bot id to the run whose reply asks),
+     * else a card that [waiting] for it, at the end of the chat it stands in. A group: the question a member put in it, a card
+     * asked in it, and for a team's chat what its team waits on (the same rule as [Spaces.teamKeysWaiting]): the first of its
+     * members that waits, led to as a bot is. Several waiting: the first one. null: nothing is found (the key opens its own chat).
+     */
+    fun waitTarget(key: Key, waiting: List<Waiting>, asking: Map<String, String?>, groups: List<Group>, projects: List<Company>): Wait? {
+        fun card(w: Waiting): Wait = when {
+            w.group != null -> Wait.Card(Place.GROUP, w.group)
+            w.chief -> Wait.Card(Place.CHIEF)
+            w.bot != null -> Wait.Card(Place.BOT, w.bot)
+            else -> Wait.Card(Place.NEEDS)
+        }
+        fun ofBot(id: String): Wait? {
+            if (id in asking) return Wait.Question(false, id, asking[id])
+            return waiting.firstOrNull { it.bot == id }?.let(::card)
+        }
+        return when (key) {
+            is Key.OfBot -> ofBot(key.bot.id)
+            is Key.OfGroup -> {
+                val g = key.group
+                g.asks?.let { return Wait.Question(true, g.id, it.runId) }
+                waiting.firstOrNull { it.group == g.id }?.let { return card(it) }
+                val team = g.team ?: return null
+                for (p in projects) {
+                    val bots = Spaces.teamWaits(p, waiting, groups, asking.keys.toList())[team]?.bots.orEmpty()
+                    for (id in bots) ofBot(id)?.let { return it }
+                }
+                null
+            }
+        }
+    }
+
     /** A press of a key of a hardware keyboard: its name ("1" to "9", "Tab", "Escape", "K") and what was held with it. */
     data class Press(val key: String, val ctrl: Boolean = false, val shift: Boolean = false, val alt: Boolean = false, val meta: Boolean = false)
 

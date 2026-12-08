@@ -79,6 +79,7 @@ val fixtures = (mapOf(
     "vaultSearch" to "test/fixtures/vault-search.json",
     "chatOrder" to "test/fixtures/chat-order.json",
     "answerQuestions" to "test/fixtures/answer-question-cases.json",
+    "speechTextCases" to "test/fixtures/speech-text-cases.json",
     "markdownCases" to "test/fixtures/markdown-cases.json",
     "chatLinks" to "test/fixtures/chat-links.json",
     "botNames" to "test/fixtures/bot-names.json",

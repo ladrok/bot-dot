@@ -130,7 +130,7 @@ fun BotChatScreen(app: BotDotApp, botId: String, shared: List<Uri>, sharedText: 
         app.jump = null
         val runId = j.runId ?: return@LaunchedEffect
         if (!vm.reach(runId)) return@LaunchedEffect
-        showReply(runId)
+        if (showReply(runId)) { marked = runId; delay(1400); marked = null } // marked for a moment, as the group's chat marks it
     }
     // The runs its open questions are from (docs/api.md, "A bot that asks"), however far back: older pages until the
     // oldest is in the chat, so "Needs you" on its key points at something to answer. Two runs that went at once and
@@ -193,6 +193,7 @@ fun BotChatScreen(app: BotDotApp, botId: String, shared: List<Uri>, sharedText: 
     }
     // An empty chat (#727): the box in the middle, under its head and name, and its jobs under it. Gone with the first message.
     val empty = loaded && runs.isEmpty() && waiting.isEmpty() && vm.sent == null && vm.queued.isEmpty() && vm.started.isEmpty()
+    val voice = dev.botdot.app.voice.rememberVoiceControl(vm.voice, features, snack)
     @Composable fun box() {
         pointed?.let { CardChip(it.label) { app.cardTarget = null } }
         Composer(
@@ -210,6 +211,7 @@ fun BotChatScreen(app: BotDotApp, botId: String, shared: List<Uri>, sharedText: 
             backAtName = backAtName,
             held = heldLines,
             onSignInHeld = onSignIn,
+            voice = voice,
         )
     }
     // A job's chip: "Run now", the jobs screen's own.

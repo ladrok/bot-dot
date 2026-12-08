@@ -840,8 +840,11 @@ sealed interface RunEvent {
     data class End(val status: String) : RunEvent
     /** It attached a file while it keeps working. */
     data object File : RunEvent
-    /** Its line: its opening line, what it said it is about to do; or ([working]) its working line, what the line reads now. */
-    data class Line(val text: String, val working: Boolean = false) : RunEvent
+    /**
+     * Its line: its opening line, what it said it is about to do; or ([working]) its working line, what the line reads now.
+     * [spoken]: how a voice says a working line, when it is one of the server's fixed phrases (ADR 328, "What is said while it works").
+     */
+    data class Line(val text: String, val working: Boolean = false, val spoken: String? = null) : RunEvent
     /** Its reply as it is written so far, the whole draft ("" when a tool call took it away): see [ReplyDraft]. */
     data class Draft(val text: String) : RunEvent
     /** Its plan, each time it changes, kept as it came: the whole plan, or none when it was cleared (docs/api.md, "The plan"). */
@@ -857,7 +860,7 @@ sealed interface RunEvent {
             "end" -> End((o["run"] as? JsonObject)?.str("status").orEmpty())
             "file" -> File
             "opening_line" -> Line(o.str("text"))
-            "working_line" -> Line(o.str("text"), working = true)
+            "working_line" -> Line(o.str("text"), working = true, spoken = o.str("spoken").trim().ifEmpty { null })
             "reply_draft" -> Draft(o.str("text"))
             "plan" -> Planned(o["plan"])
             else -> null

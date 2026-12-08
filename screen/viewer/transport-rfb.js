@@ -20,6 +20,8 @@
 //   transport.pasteText(text, holding)   puts the text in the computer's clipboard, then presses Ctrl+V there;
 //             holding() says which of Ctrl and ⌘ the owner holds (DOM codes), and the paste leaves them held
 //   transport.pasteKeys(holding)   presses only that Ctrl+V (the owner's clipboard has no text to send)
+//   transport.pasteArm(holding)    the owner's paste keys went down and are held back: puts Ctrl down on the computer at
+//             once, so the ⌘ the owner lets go of next is no lone key there (paste-keys.js)
 //   transport.isPasteChord(event)  the owner's own paste keys, ⌘+V on a Mac and Ctrl+V elsewhere (a keydown event)
 //   transport.typeText(text)    types the text key by key (any letters), resolves when the last key is sent
 //
@@ -28,6 +30,7 @@ import RFB from '../core/rfb.js';
 import KeyTable from '../core/input/keysym.js';
 import { isMac, isIOS } from '../core/util/browser.js';
 import { keysymFromCodePoint } from './typing.js';
+import { armSteps, pasteSteps } from './paste-keys.js';
 
 // The computer takes the text from the clipboard message and a key a moment later: the clipboard is offered, asked
 // for and handed over before the Ctrl+V reaches it (extended clipboard is a round trip).
@@ -68,20 +71,10 @@ export function createTransport({ target, url, viewOnly }) {
     rfb.focusOnClick = false;
     try { at.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: y, button, bubbles: true, cancelable: true })); } finally { rfb.focusOnClick = focusOnClick; }
   };
-  // Ctrl+V on the computer, whatever the owner holds. What the owner holds is read when the V goes, not when the keys
-  // were pressed: noVNC lets go of what they let go of.
-  const pressPaste = (holding) => {
-    const keys = holding();
-    // A ⌘ the owner holds is released first: the computer is to see Ctrl+V, with nothing else held.
-    for (const [keysym, code] of heldCommand()) rfb.sendKey(keysym, code, false);
-    rfb.sendKey(KeyTable.XK_Control_L, 'ControlLeft', true);
-    rfb.sendKey(KeyTable.XK_v, 'KeyV');
-    // Then back what the owner still holds, because noVNC's keyboard has it down and sends no second down: the next key
-    // (S, A, Z) must still reach the computer with Ctrl or ⌘ held. The computer's own Ctrl stays down when the owner
-    // holds it, and the owner's letting go reaches it through noVNC.
-    if (!keys.some((code) => code.startsWith('Control'))) rfb.sendKey(KeyTable.XK_Control_L, 'ControlLeft', false);
-    for (const [keysym, code] of heldCommand()) if (keys.includes(code)) rfb.sendKey(keysym, code, true);
-  };
+  // Ctrl+V on the computer, whatever the owner holds: the keys are paste-keys.js's. What the owner holds is read when the
+  // V goes, not when the keys were pressed: noVNC lets go of what they let go of.
+  const send = (steps) => { for (const [keysym, code, down] of steps) rfb.sendKey(keysym, code, down); };
+  const pressPaste = (holding) => send(pasteSteps({ keys: holding(), command: heldCommand(), control: KeyTable.XK_Control_L, v: KeyTable.XK_v }));
   return {
     // The RFB client watches its element's size, but a change made and undone within a frame can slip past it.
     refit: () => { rfb.scaleViewport = true; },
@@ -101,6 +94,7 @@ export function createTransport({ target, url, viewOnly }) {
       setTimeout(() => pressPaste(holding), PASTE_DELAY_MS);
     },
     pasteKeys: (holding = () => []) => { if (!rfb.viewOnly) pressPaste(holding); },
+    pasteArm: (holding = () => []) => { if (!rfb.viewOnly) send(armSteps({ keys: holding(), control: KeyTable.XK_Control_L })); },
     typeText: async (text) => {
       let n = 0;
       for (const ch of text.replace(/\r\n?/g, '\n')) {

@@ -715,5 +715,8 @@
   "Comment for {name}": "给 {name} 的评论",
   "Writing": "正在写",
   "These passages aren't in this version of the file": "这个版本的文件中没有这些段落",
-  "Edited after your comments": "已根据你的评论修改"
+  "Edited after your comments": "已根据你的评论修改",
+  "Not sent.": "未发送。",
+  "Allow the microphone to talk to botdot.": "请允许 botdot 使用麦克风以便对话。",
+  "Can't use the microphone. Allow it for botdot in Android's settings.": "无法使用麦克风。请在 Android 设置中允许 botdot 使用。"
 }

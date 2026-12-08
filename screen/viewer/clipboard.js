@@ -67,6 +67,8 @@ export function initClipboard({ words, viewOnly, transport: current }) {
   // The owner's paste keys: they are not sent as they are (the bot's screen would paste what it had); the owner's text
   // is, and then the paste. The browser's own paste event carries the text without asking for permission. Only that one
   // chord is held back: Ctrl+V on a Mac and Super+V elsewhere are ordinary keys for the computer, and noVNC sends them.
+  // The computer gets Ctrl the moment the chord goes down (`pasteArm`), so a ⌘ (Alt there, on a Mac) the owner then lets
+  // go of is not a lone Alt, which a Firefox takes for "show the menu bar" (paste-keys.js).
   const inField = (e) => e.target instanceof Element && e.target.closest('input, textarea');
   // What the owner holds right now (the DOM codes of Ctrl and ⌘): noVNC has these down on the computer, and the paste,
   // which lets go of them for a moment, puts them back.
@@ -90,6 +92,7 @@ export function initClipboard({ words, viewOnly, transport: current }) {
     if (HOLDABLE.has(e.code)) held.add(e.code);
     if (transport().isPasteChord(e)) {
       e.stopPropagation();
+      transport().pasteArm(holding);
       clearTimeout(waiting);
       waiting = setTimeout(plainPaste, PASTE_WAIT_MS);
     }

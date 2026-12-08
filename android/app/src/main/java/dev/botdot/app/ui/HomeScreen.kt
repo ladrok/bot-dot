@@ -74,11 +74,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.botdot.app.BotDotApp
 import dev.botdot.app.data.Bot
+import dev.botdot.app.data.BotRef
 import dev.botdot.app.data.ApiException
 import dev.botdot.app.data.ChatHit
 import dev.botdot.app.data.Feedback
 import dev.botdot.app.data.FigureDef
 import dev.botdot.app.data.Group
+import dev.botdot.app.data.GroupRef
 import dev.botdot.app.data.Groups
 import dev.botdot.app.data.OpeningLine
 import dev.botdot.app.data.Run
@@ -329,13 +331,45 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
     val lines by store.lines.lines.collectAsState() // what each working bot's line reads
     fun sub(b: Bot): String = botSub(b, lastRun[b.id], lines["bot:${b.id}"])
     fun asks(b: Bot): Boolean = botAsks(b, lastRun[b.id]) != null // its row reads "Asks: …", with the mark
+    // The bots a card in Needs you waits for: their keys say Needs you (#397).
+    val waitingBots = remember(waiting) { waiting.mapNotNull { it.bot?.takeIf(String::isNotEmpty) }.toSet() }
+    // The bots that ask in their own chat, and the run whose reply asks (docs/api.md, "A bot that asks").
+    val askingRuns = remember(bots) { bots.orEmpty().filter { dev.botdot.app.data.ProjectRules.question(it) != null }.associate { it.id to it.asks?.runId } }
+    // The team chats whose team waits on its project's page (a member's own ask too): their keys say Needs you as the chip does.
+    val teamKeysWaiting = remember(projects, waiting, groupsNow, bots) {
+        dev.botdot.app.data.Spaces.teamKeysWaiting(projects, waiting, groups, askingRuns.keys.toList())
+    }
+    // A key that says Needs you opens what waits (Keypad.waitTarget), not only the chat the key stands for: the question
+    // a bot asks, or a member put in a group, at its reply, marked for a moment; a card at the end of the chat it stands in. A
+    // key that waits for nothing found, or says anything else, opens its own chat.
+    val openKey = { k: Keypad.Key ->
+        val needs = when (k) {
+            is Keypad.Key.OfBot -> Keypad.botStatus(k.bot, lastRun[k.bot.id], waiting = k.bot.id in waitingBots).kind == Keypad.StatusKind.NEEDS
+            is Keypad.Key.OfGroup -> groupLine(k.group, bots.orEmpty(), turnLines).let { !it.working && (it.asks || k.group.id in teamKeysWaiting) }
+        }
+        val to = if (needs) Keypad.waitTarget(k, waiting, askingRuns, groups, projects) else null
+        app.jump = null
+        when (to) {
+            is Keypad.Wait.Question -> {
+                if (to.runId != null) app.jump = if (to.group) ChatHit(runId = to.runId, group = GroupRef(to.id, "")) else ChatHit(runId = to.runId, bot = BotRef(id = to.id))
+                if (to.group) onGroup(to.id) else onBot(to.id)
+            }
+            is Keypad.Wait.Card -> when (to.at) {
+                Keypad.Place.BOT -> onBot(to.id)
+                Keypad.Place.GROUP -> onGroup(to.id)
+                Keypad.Place.CHIEF -> onChief()
+                Keypad.Place.NEEDS -> onNeedsYou()
+            }
+            null -> when (k) { is Keypad.Key.OfBot -> onBot(k.bot.id); is Keypad.Key.OfGroup -> onGroup(k.group.id) }
+        }
+    }
     // A bot row you can press and hold, then drag.
     @Composable
     fun ReorderableCollectionItemScope.BotRow(b: Bot, lifted: Boolean) {
         Contact(b.color, b.state, b.name, sub(b), listTime(lastRun[b.id]?.startedAt), active = b.id == active, lifted = lifted, outfit = b.outfit, unread = b.unread, asks = asks(b), modifier = Modifier.longPressDraggableHandle(
             onDragStarted = { dragging = b.id; haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate) },
             onDragStopped = { dropped() },
-        )) { onBot(b.id) }
+        )) { openKey(Keypad.Key.OfBot(b)) }
     }
     // A group's row: its members' heads with the faces of their states, its name, and its newest reply with the
     // bot's name before it; while a member works, who it is and its opening line; "… asks" with the mark when one asks.
@@ -344,7 +378,7 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
         val line = groupLine(g, bots.orEmpty(), turnLines)
         val members = Groups.members(g, bots.orEmpty())
         Contact(line.color, if (line.working) "working" else "idle", g.name, line.text, listTime(g.last?.at), active = ListLayout.groupRow(g.id) == active, lifted = lifted,
-            unread = g.unread, asks = line.asks, who = line.who, picture = { GroupPicture(members, 40) }, modifier = modifier) { onGroup(g.id) }
+            unread = g.unread, asks = line.asks, who = line.who, picture = { GroupPicture(members, 40) }, modifier = modifier) { openKey(Keypad.Key.OfGroup(g)) }
     }
     // Press and hold a group's row or its big figure, then drag it, as a bot's.
     fun ReorderableCollectionItemScope.dragHandle(key: String): Modifier = Modifier.longPressDraggableHandle(
@@ -387,12 +421,6 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
     val pages = remember(bots, groupsNow, panel, sections, shared) { if (panel || sections) Keypad.pages(bots.orEmpty(), groups, shared) else emptyList() }
     // A working key's time moves on once a minute.
     val now by produceState(System.currentTimeMillis()) { while (true) { delay(60_000); value = System.currentTimeMillis() } }
-    // The bots a card in Needs you waits for: their keys say Needs you (#397).
-    val waitingBots = remember(waiting) { waiting.mapNotNull { it.bot?.takeIf(String::isNotEmpty) }.toSet() }
-    // The team chats whose team waits on its project's page (a member's own ask too): their keys say Needs you as the chip does.
-    val teamKeysWaiting = remember(projects, waiting, groupsNow, bots) {
-        dev.botdot.app.data.Spaces.teamKeysWaiting(projects, waiting, groups, bots.orEmpty().filter { dev.botdot.app.data.ProjectRules.question(it) != null }.map { it.id })
-    }
     fun look(k: Keypad.Key): KeyLook = when (k) {
         is Keypad.Key.OfBot -> k.bot.let { b ->
             val r = lastRun[b.id]
@@ -422,7 +450,6 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
     val waitingCount = pages.sumOf { page -> page.keys.count { look(it).waits } }
     val shownPages = if (waitingOnly) Keypad.only(pages) { look(it).waits || it.id == active } else pages
     val setWaiting = { on: Boolean -> scope.launch { app.settings.setListWaiting(on) }; Unit }
-    val openKey = { k: Keypad.Key -> when (k) { is Keypad.Key.OfBot -> onBot(k.bot.id); is Keypad.Key.OfGroup -> onGroup(k.group.id) } }
     var askSearch by remember { mutableIntStateOf(0) } // Ctrl+K: into the search box, shown or not
     // The rail's search (#840): into the search box, as Ctrl+K.
     LaunchedEffect(searchAsk) { if (searchAsk > 0) { searching = true; askSearch++ } }
@@ -552,7 +579,7 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
                     // Searching: the bots that match, then the messages, instead of the usual list.
                     if (dev.botdot.app.data.HomeSearch.chief(q, chiefName)) item(key = "chief") { Contact(CHIEF_COLOR, if (chiefBusy) "working" else "idle", chiefName, "", outfit = FigureDef.CHIEF, unread = chief?.unread ?: 0, onClick = onChief) }
                     items(dev.botdot.app.data.HomeSearch.bots(q, list), key = { it.id }) { b ->
-                        Contact(b.color, b.state, b.name, sub(b), listTime(lastRun[b.id]?.startedAt), outfit = b.outfit, unread = b.unread, asks = asks(b)) { onBot(b.id) }
+                        Contact(b.color, b.state, b.name, sub(b), listTime(lastRun[b.id]?.startedAt), outfit = b.outfit, unread = b.unread, asks = asks(b)) { openKey(Keypad.Key.OfBot(b)) }
                     }
                     items(dev.botdot.app.data.HomeSearch.groups(q, groups, list), key = { ListLayout.groupRow(it.id) }) { g -> GroupContact(g) }
                     if (hits.isNotEmpty()) item(key = "hits") {
@@ -581,8 +608,8 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
                                     val b = byId[id]
                                     if (g != null) {
                                         val line = groupLine(g, list, turnLines)
-                                        Pin(line.color, "idle", g.name, active = id == active, unread = g.unread, asks = line.asks, picture = { GroupPicture(Groups.members(g, list), 52) }) { onGroup(g.id) }
-                                    } else if (b != null) Pin(b.color, b.state, b.name, active = id == active, outfit = b.outfit, unread = b.unread, asks = asks(b)) { onBot(id) }
+                                        Pin(line.color, "idle", g.name, active = id == active, unread = g.unread, asks = line.asks, picture = { GroupPicture(Groups.members(g, list), 52) }) { openKey(Keypad.Key.OfGroup(g)) }
+                                    } else if (b != null) Pin(b.color, b.state, b.name, active = id == active, outfit = b.outfit, unread = b.unread, asks = asks(b)) { openKey(Keypad.Key.OfBot(b)) }
                                 }
                             }
                             else LazyRow(Modifier.fillMaxWidth().padding(horizontal = Space.s8, vertical = Space.s4).clip(Radius.card).background(ground), state = pinState) {
@@ -593,7 +620,7 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
                                         ReorderableItem(pinReorder, key = id) { lifted ->
                                             val line = groupLine(g, list, turnLines)
                                             val members = Groups.members(g, list)
-                                            Pin(line.color, "idle", g.name, active = id == active, lifted = lifted, unread = g.unread, asks = line.asks, picture = { GroupPicture(members, 52) }, modifier = dragHandle(id)) { onGroup(g.id) }
+                                            Pin(line.color, "idle", g.name, active = id == active, lifted = lifted, unread = g.unread, asks = line.asks, picture = { GroupPicture(members, 52) }, modifier = dragHandle(id)) { openKey(Keypad.Key.OfGroup(g)) }
                                         }
                                         return@items
                                     }
@@ -602,7 +629,7 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
                                         Pin(b.color, b.state, b.name, active = id == active, lifted = lifted, outfit = b.outfit, unread = b.unread, asks = asks(b), modifier = Modifier.longPressDraggableHandle(
                                             onDragStarted = { dragging = id; haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate) },
                                             onDragStopped = { dropped() },
-                                        )) { onBot(id) }
+                                        )) { openKey(Keypad.Key.OfBot(b)) }
                                     }
                                 }
                             }

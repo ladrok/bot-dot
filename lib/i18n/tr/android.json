@@ -698,5 +698,8 @@
   "Comment for {name}": "{name} için yorum",
   "Writing": "Yazıyor",
   "These passages aren't in this version of the file": "Bu bölümler dosyanın bu sürümünde yok",
-  "Edited after your comments": "Yorumlarından sonra düzenlendi"
+  "Edited after your comments": "Yorumlarından sonra düzenlendi",
+  "Not sent.": "Gönderilmedi.",
+  "Allow the microphone to talk to botdot.": "Konuşmak için botdot'un mikrofonu kullanmasına izin ver.",
+  "Can't use the microphone. Allow it for botdot in Android's settings.": "Mikrofon kullanılamıyor. Android ayarlarında botdot için izin ver."
 }

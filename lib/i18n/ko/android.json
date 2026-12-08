@@ -715,5 +715,8 @@
   "Comment for {name}": "{name}에 남길 댓글",
   "Writing": "작성 중",
   "These passages aren't in this version of the file": "이 버전의 파일에 없는 부분",
-  "Edited after your comments": "댓글 이후 수정됨"
+  "Edited after your comments": "댓글 이후 수정됨",
+  "Not sent.": "보내지 못했어요.",
+  "Allow the microphone to talk to botdot.": "말로 대화하려면 botdot에 마이크를 허용해 주세요.",
+  "Can't use the microphone. Allow it for botdot in Android's settings.": "마이크를 쓸 수 없어요. Android 설정에서 botdot에 허용해 주세요."
 }

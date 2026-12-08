@@ -429,7 +429,7 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
      * The answer is a run, or, from a busy bot with `message-waits`, the message that waits its turn: the same
      * fields with `status: "queued"` ([Run.isQueued]). Both are a message that went.
      */
-    suspend fun runBot(botId: String, prompt: String, attachments: List<Attachment>, key: String? = null, replyTo: String? = null, answers: String? = null, card: CardEdit.Target? = null): Run = json.decodeFromString(
+    suspend fun runBot(botId: String, prompt: String, attachments: List<Attachment>, key: String? = null, replyTo: String? = null, answers: String? = null, card: CardEdit.Target? = null, voice: Boolean = false): Run = json.decodeFromString(
         send("POST", "/bots/${enc(botId)}/run", buildJsonObject {
             if (prompt.isNotBlank()) put("prompt", prompt)
             put("attachments", json.encodeToJsonElement(attachments))
@@ -437,6 +437,7 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
             if (replyTo != null) put("replyTo", replyTo) // a run the owner picked Reply on (#627)
             if (answers != null) put("answers", answers) // the run whose question a tapped answer or a sent card answers (#1380)
             card?.let { put("card", it.id); put("project", it.project) } // the tile of the project's board it points at (ADR 276)
+            if (voice) put("voice", true) // the owner spoke it (ADR 328): the run is asked to answer in a few short spoken sentences
         }),
     )
 
@@ -1136,12 +1137,13 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
      * chat: with `message-waits` and a reply going on, the message is in its `queued` and not yet in its messages.
      * null when the answer is not a chat this app can read: the message went all the same.
      */
-    suspend fun sendToChief(chatId: String, text: String, attachments: List<Attachment>, key: String? = null, card: CardEdit.Target? = null): ChiefChat? {
+    suspend fun sendToChief(chatId: String, text: String, attachments: List<Attachment>, key: String? = null, card: CardEdit.Target? = null, voice: Boolean = false): ChiefChat? {
         val answer = send("POST", "/chief/chats/${enc(chatId)}/messages", buildJsonObject {
             put("text", text)
             put("attachments", json.encodeToJsonElement(attachments))
             if (key != null) put("key", key)
             card?.let { put("card", it.id); put("project", it.project) } // the tile of the project's board it points at (ADR 276)
+            if (voice) put("voice", true) // the owner spoke it (ADR 328)
         })
         return runCatching { json.decodeFromString<ChiefChat>(answer) }.getOrNull()
     }
@@ -1192,6 +1194,41 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
     fun chiefStream(chatId: String): Flow<Pair<String, JsonObject>> = sse("/chief/chats/${enc(chatId)}/stream") { _, data ->
         val o = runCatching { json.parseToJsonElement(data).jsonObject }.getOrNull() ?: return@sse null
         (o["type"]?.jsonPrimitive?.contentOrNull ?: return@sse null) to o
+    }
+
+    // ---------- voice conversation (ADR 328, docs/api.md "Voice conversation") ----------
+
+    /** The owner's ElevenLabs key by its last four (never the key) and the voice they chose. */
+    suspend fun voice(): VoiceInfo = json.decodeFromString(get("/voice"))
+    /** Saves the key, once ElevenLabs accepted it; a new key forgets the chosen voice. */
+    suspend fun saveVoiceKey(key: String): VoiceInfo = json.decodeFromString(send("PUT", "/voice/key", buildJsonObject { put("key", key) }))
+    suspend fun removeVoiceKey(): VoiceInfo = json.decodeFromString(send("DELETE", "/voice/key"))
+    /** The account's voices and the one chosen. */
+    suspend fun voices(): VoiceList = json.decodeFromString(get("/voice/voices"))
+    /** Chooses a voice by its id ("": the default, the first premade voice of the list). */
+    suspend fun chooseVoice(id: String): VoiceInfo = json.decodeFromString(send("PUT", "/voice/voices", buildJsonObject { put("voice", id) }))
+    /** A single-use token for ElevenLabs' realtime speech to text, valid for 15 minutes and used up by one connection. */
+    suspend fun voiceToken(): String = json.parseToJsonElement(send("POST", "/voice/token")).jsonObject["token"]?.jsonPrimitive?.contentOrNull
+        ?: throw ApiException(tr("Couldn't start the voice conversation."))
+    /**
+     * The speech of [text] (at most 600 characters), mp3, as ElevenLabs makes it. A request that is cancelled (the owner
+     * spoke over it) ends botdot's request to ElevenLabs too, so what is talked over is not made or paid for.
+     */
+    suspend fun speak(text: String): ByteArray = withContext(Dispatchers.IO) {
+        val req = request("/voice/speak").header("X-Bot-Dot", "1").header("Accept", "audio/mpeg").post(jsonBody(buildJsonObject { put("text", text) }.toString())).build()
+        val went = Went()
+        try {
+            exchange(req, null, went) { res, cached ->
+                if (!res.status.isSuccess()) readOrThrow(res, cached)
+                res.bodyAsBytes()
+            }
+        } catch (e: ApiException) {
+            throw e
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IOException) {
+            throw ApiException(tr("Can't reach botdot. Check the connection, or Tailscale if you use it. ({why})", "why" to why(e)), sent = sentOf(e, went))
+        }
     }
 
     // ---------- files ----------

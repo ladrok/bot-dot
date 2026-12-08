@@ -761,5 +761,8 @@
   "Comment for {name}": "Commento per {name}",
   "Writing": "Sta scrivendo",
   "These passages aren't in this version of the file": "Questi passaggi non ci sono in questa versione del file",
-  "Edited after your comments": "Modificato dopo i tuoi commenti"
+  "Edited after your comments": "Modificato dopo i tuoi commenti",
+  "Not sent.": "Non inviato.",
+  "Allow the microphone to talk to botdot.": "Consenti a botdot di usare il microfono per parlare.",
+  "Can't use the microphone. Allow it for botdot in Android's settings.": "Impossibile usare il microfono. Consentilo per botdot nelle impostazioni di Android."
 }

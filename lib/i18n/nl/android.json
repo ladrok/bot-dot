@@ -737,5 +737,8 @@
   "Comment for {name}": "Reactie voor {name}",
   "Writing": "Schrijft",
   "These passages aren't in this version of the file": "Deze passages staan niet in deze versie van het bestand",
-  "Edited after your comments": "Bewerkt na je reacties"
+  "Edited after your comments": "Bewerkt na je reacties",
+  "Not sent.": "Niet verstuurd.",
+  "Allow the microphone to talk to botdot.": "Sta botdot toe de microfoon te gebruiken om te praten.",
+  "Can't use the microphone. Allow it for botdot in Android's settings.": "De microfoon is niet te gebruiken. Sta hem toe voor botdot in de Android-instellingen."
 }

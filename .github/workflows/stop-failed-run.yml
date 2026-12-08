@@ -1,0 +1,68 @@
+# A failed job stops the rest of its run: Tests and iOS check pull requests, and a failing server shard used to leave
+# the Android jobs (minutes each) running to their end while nobody could re-run the failed job, because GitHub
+# offers "Re-run failed jobs" only once the whole run has finished (docs/decisions/2026-12-08-a-failed-job-stops-its-run.md).
+#
+# Why a workflow of its own and not a last step in each job: tests.yml and ios.yml are also called by the release
+# workflows (images.yml, android.yml, ios-release.yml), and a called workflow can't ask for more of the token than its
+# caller gave it, so a job there with `actions: write` stops images.yml and ios-release.yml at startup. This one is
+# started by the run itself (workflow_run), holds `actions: write` alone, and checks out nothing: it reads job
+# results through the API and cancels the run. It runs from main, so a change to it takes effect after the merge.
+# GitHub runs a workflow_run workflow with a write token also for a fork's pull request, which a step in the pull
+# request's own jobs could not do.
+#
+# A cancelled run can be re-run: "Re-run failed jobs" runs again the failed jobs and the ones cancelled with them.
+# The aggregate check `server` still fails, not passes, for a cancelled needs (tests.yml: it passes only on `success`).
+name: Stop failed run
+
+on:
+  workflow_run:
+    # The names (`name:`) of the workflows whose own runs it watches: not the runs the release workflows call them in.
+    workflows: [Tests, iOS]
+    types: [in_progress]
+
+permissions:
+  actions: write # cancel the run
+
+jobs:
+  watch:
+    # Pull requests only: a push to main shows its own full result, and `app` in ios.yml saves the caches every pull
+    # request reads late in its run, which a cancel would skip (docs/decisions/2026-12-08-a-failed-job-stops-its-run.md).
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    # Longer than the longest job (the iOS jobs: 60 minutes) and the wait for a machine; it ends when the run does.
+    timeout-minutes: 90
+    steps:
+      - name: Cancel the run when a job in it fails
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          # One API call a minute: GITHUB_TOKEN has 1,000 calls an hour for the repository, shared by every workflow, and
+          # two calls every 15 seconds in each of the two watchers would use it up and starve claude-review and the rest.
+          errors=0
+          while :; do
+            if jobs="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" \
+              --jq '.jobs[] | [.status, (.conclusion // ""), .name] | @tsv')"; then
+              errors=0
+              failed="$(printf '%s\n' "$jobs" | awk -F '\t' '$2 == "failure" || $2 == "timed_out" { print $3 }')"
+              if [ -n "$failed" ]; then
+                printf 'Failed: %s\nCancelling run %s.\n' "$failed" "$RUN_ID"
+                # The run may have ended by itself in the meantime: nothing left to cancel then.
+                gh run cancel "$RUN_ID" || true
+                exit 0
+              fi
+              # No job queued, waiting or running: the attempt is over and nothing failed.
+              if [ -n "$jobs" ] && ! printf '%s\n' "$jobs" | awk -F '\t' '$1 != "completed" { found = 1 } END { exit !found }'; then
+                echo "The run is over."
+                exit 0
+              fi
+            else
+              errors=$((errors + 1))
+              echo "The jobs of run $RUN_ID could not be read ($errors in a row)."
+              # An error never hides: after a few in a row (the rate limit, GitHub down) it stops instead of spinning.
+              [ "$errors" -ge 3 ] && { echo "Giving up: this run is not watched."; exit 1; }
+            fi
+            sleep 60
+          done

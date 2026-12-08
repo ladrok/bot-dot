@@ -172,10 +172,16 @@ test('a missing docker compose names the package for each Docker', (t) => {
 });
 
 test('the installer removes no image of botdot by name: botdot decides which old ones go', () => {
-  // The one removal: in an account's Docker of a self-built install, the images a newer build left without a name,
-  // each by its id and never forced (lib/image-cleanup.js knows only the signed images).
+  // The removals: in an account's Docker of a self-built install, the images a newer build left without a name,
+  // each by its id and never forced (lib/image-cleanup.js knows only the signed images); and the uninstaller's of
+  // botdot's images in the machine's Docker (#2106), never forced, and the command it says for one that stayed.
   const removals = code.split('\n').filter((l) => /\bimage\s+(rm|prune)\b|\brmi\b|\b(system|container|volume|builder|buildx)\s+prune\b/.test(l)).map((l) => l.trim());
-  assert.deepEqual(removals, ['case "$was" in sha256:*) $A image rm "$was" </dev/null >/dev/null 2>&1 || true ;; esac']);
+  assert.deepEqual(removals, [
+    'for ref in $i_refs; do $D image rm "$ref" </dev/null >/dev/null 2>&1 || true; done',
+    '$D image rm "$i_id" </dev/null >/dev/null 2>&1 || images_left="$images_left $i_id"',
+    `else left "botdot's images:$images_left (see: sudo docker image rm$images_left)"; fi`,
+    'case "$was" in sha256:*) $A image rm "$was" </dev/null >/dev/null 2>&1 || true ;; esac',
+  ]);
   assert.match(code, /for was in \$\(\$A image ls -q --no-trunc --filter dangling=true/);
 });
 

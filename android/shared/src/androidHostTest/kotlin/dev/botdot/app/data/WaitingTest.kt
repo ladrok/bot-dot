@@ -60,6 +60,17 @@ class WaitingTest {
         assertEquals(listOf("a1", "a2"), rows.map { it.permission })
     }
 
+    @Test fun aCardKnowsTheGroupItWasAskedInAndWhetherItStandsInTheChiefsChatAlone() {
+        val job = Job(id = "j1", name = "Nightly", approved = false, changedBy = "chief")
+        val bot = coder.copy(jobs = listOf(job))
+        val asked = mapOf(CardGroups.jobKey("b1", "j1") to GroupRef("g1", "Dev"), CardGroups.tileKey("t1") to GroupRef("g2", "Ops"))
+        val dash = Dashboard(pending = listOf(Tile(id = "t1", title = "Lights", bot = "b1", changedBy = "bot")))
+        val rows = waitingOf(listOf(bot), ChiefOverview(chats = listOf(ChiefChatSummary(id = "c1", title = "Mail", waiting = WaitingPlan(from = BotRef(id = "b1", name = "Coder"))))), null, dash, asked)
+        // The Chief's job asked in a group, the Chief's plan, and a bot's own tile asked in another group.
+        assertEquals(listOf(Triple("b1", "g1", true), Triple("b1", null, true), Triple("b1", "g2", false)), rows.map { Triple(it.bot, it.group, it.chief) })
+        assertEquals("without the feed's groups: none", listOf<String?>(null, null), waitingOf(listOf(bot), null, null, dash).map { it.group })
+    }
+
     @Test fun nothingLoadedYetIsNothingWaiting() {
         assertEquals(emptyList<Waiting>(), waitingOf(emptyList(), null, null, null))
     }

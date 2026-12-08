@@ -715,5 +715,8 @@
   "Comment for {name}": "{name}へのコメント",
   "Writing": "書き込み中",
   "These passages aren't in this version of the file": "これらの箇所は、このバージョンのファイルにはありません",
-  "Edited after your comments": "コメント後に編集済み"
+  "Edited after your comments": "コメント後に編集済み",
+  "Not sent.": "送信されませんでした。",
+  "Allow the microphone to talk to botdot.": "話しかけるには、botdotにマイクの使用を許可してください。",
+  "Can't use the microphone. Allow it for botdot in Android's settings.": "マイクを使えません。Androidの設定でbotdotに許可してください。"
 }

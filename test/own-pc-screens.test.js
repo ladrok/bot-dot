@@ -37,7 +37,7 @@ async function setup({ kit = 'ready', kitAfter = 'ready', looks = 0, early = fal
   const key = (await pc.trade(pc.makeLine().code, null)).key;
   const sim = {
     calls: [], kit, kitAfter, installing: looks, files: new Map(), screens: new Set(), bridges: new Set(), bridgeDown: false,
-    secrets: [], kitStarts: 0, failedStep: 'Camoufox (exit 1)', requests: [],
+    secrets: [], kitStarts: 0, endFails: false, failedStep: 'Camoufox (exit 1)', requests: [],
   };
   const answer = (c) => {
     sim.calls.push(c);
@@ -48,6 +48,12 @@ async function setup({ kit = 'ready', kitAfter = 'ready', looks = 0, early = fal
         if (sim.kit === 'ready') return out(`version ${VERSION}\n`);
         if (sim.kit === 'failed') return out(`failed\n${sim.failedStep}\nthe log's last line\n`);
         return out('version old\n');
+      }
+      if (c.argv[2] === S.REST_SCREEN) sim.screens.delete(8100 + Number(c.argv[4])); // a rested screen is down
+      if (c.argv[2] === S.END_SCREEN) {
+        if (sim.endFails) return out('', 1);
+        sim.screens.delete(8100 + Number(c.argv[4])); // the desktop and the bridge of that number are gone
+        sim.bridges.delete(`:${c.argv[4]}`);
       }
       if (c.argv[0] === '/usr/bin/python3' && c.argv[3] === S.TYPE_SECRET) {
         const payload = JSON.parse(un(c.stdin).toString());
@@ -84,7 +90,7 @@ async function setup({ kit = 'ready', kitAfter = 'ready', looks = 0, early = fal
   const screenCalls = (op) => sim.calls.filter((c) => c.op === op);
   link = await dial();
   return {
-    pc, computer, facade, sim, clock, dial, screenCalls, numbers, use,
+    pc, computer, facade, sim, clock, dial, screenCalls, numbers, use, dir,
     get ws() { return link.ws; },
     set link(l) { link = l; },
     async done() { pc.close(); await new Promise((r) => server.close(r)); fs.rmSync(dir, { recursive: true, force: true }); },
@@ -397,6 +403,24 @@ test("a proxy that can't be had because the screen setup failed stops the bot's 
   } finally { await s.done(); }
 });
 
+test("a screen that starts for a bot with no proxy handed to it takes a proxy file left on its number away first; its own proxy stays", async () => {
+  const s = await setup();
+  try {
+    const rms = () => s.sim.calls.filter((c) => c.op === 'run' && c.argv[0] === 'rm' && c.argv[3] === '/home/browser/proxy-11.json');
+    const bridgeStarts = () => s.sim.calls.filter((c) => c.op === 'start' && c.argv.includes('/usr/local/bin/camoufox-browser'));
+    await s.facade.request('ann', '/status');
+    assert.equal(rms().length, 1, "ann's screen started with the file taken away");
+    assert.equal(rms()[0].user, 'browser');
+    assert.ok(s.sim.calls.indexOf(rms()[0]) < s.sim.calls.indexOf(bridgeStarts()[0]), 'before the bridge reads it');
+    // A bot whose proxy was handed to its bridge before its screen starts keeps it.
+    s.clock.tick(31 * 60_000);
+    await s.facade.restIdle();
+    assert.deepEqual(await s.facade.setProxy('ann', { name: 'p', server: 'x', user: 'u', pass: 'p4ss' }), { ok: true });
+    await s.facade.request('ann', '/status');
+    assert.equal(rms().length, 1, 'its own proxy file is left alone');
+  } finally { await s.done(); }
+});
+
 test('a bridge that is down is started again, once, and the tool says so', async () => {
   const s = await setup();
   try {
@@ -419,6 +443,72 @@ test("a deleted bot's screen ends on the PC and its number is free", async () =>
     const end = s.sim.calls.filter((c) => c.op === 'run' && c.argv[2] === S.END_SCREEN).at(-1);
     assert.deepEqual(end.argv.slice(3), ['sh', '11', 'ann']);
     assert.equal(s.numbers.has('ann'), false);
+  } finally { await s.done(); }
+});
+
+// A bot deleted while the PC is away leaves its screen there: the number is not given out again before END_SCREEN has run
+// on the PC (a bridge of the old bot may still run, and its proxy file and profile are there).
+test("a bot deleted while the PC is away: its number is held, END_SCREEN runs on the PC's next connection, and the next bot with that number starts clean", async () => {
+  const s = await setup({ early: true });
+  try {
+    await s.facade.request('ann', '/status'); // ann has seat 1, display :11
+    s.ws.close();
+    await waitFor(() => !s.pc.connected(), 'the PC to go');
+    const ends = () => s.sim.calls.filter((c) => c.op === 'run' && c.argv[2] === S.END_SCREEN);
+    await s.facade.free('ann');
+    assert.equal(ends().length, 0, 'the PC was away: nothing could be ended');
+    assert.equal(s.numbers.has('ann'), false);
+    assert.deepEqual(s.numbers.held(), [{ bot: 'ann', screen: 1 }]);
+    // A bot that needs a screen meanwhile gets another number, not the one the old screen is still on.
+    assert.equal(s.numbers.of('bob'), 2);
+    // botdot starts again meanwhile: the end is still owed.
+    assert.deepEqual(screensLib.create(s.dir).held(), [{ bot: 'ann', screen: 1 }]);
+
+    // The PC is back: its old bot's screen ends there first, then the number is free.
+    s.link = await s.dial();
+    await waitFor(() => ends().length === 1, 'END_SCREEN to run on the reconnected PC');
+    assert.deepEqual(ends()[0].argv.slice(3), ['sh', '11', 'ann']);
+    assert.equal(ends()[0].user, undefined, 'as root, as every end of a screen');
+    await waitFor(() => s.numbers.held().length === 0, 'the number to be released');
+    // The next bot given number 1 starts a clean screen: the old one was ended before it was started.
+    assert.equal(s.numbers.of('carol'), 1);
+    await s.facade.request('carol', '/status');
+    const calls = s.sim.calls;
+    const endAt = calls.indexOf(ends()[0]);
+    const startAt = calls.findIndex((c) => c.op === 'start' && c.env?.SCREEN === '11' && c.env?.WORKDIR === '/workspace/carol');
+    assert.ok(endAt >= 0 && startAt > endAt, 'END_SCREEN of the old bot came before the new screen started');
+    assert.equal(ends().length, 1, 'ended once');
+    assert.deepEqual([...s.sim.bridges], [':11'], "carol's bridge is the only one on that display");
+  } finally { await s.done(); }
+});
+
+test("a bot deleted while the PC is there but its end fails is held too, and the next connection ends it", async () => {
+  const s = await setup({ early: true });
+  try {
+    await s.facade.request('ann', '/status');
+    const ends = () => s.sim.calls.filter((c) => c.op === 'run' && c.argv[2] === S.END_SCREEN);
+    s.sim.endFails = true;
+    await s.facade.free('ann');
+    assert.equal(ends().length, 1);
+    assert.deepEqual(s.numbers.held(), [{ bot: 'ann', screen: 1 }]);
+    assert.equal(s.numbers.of('bob'), 2, 'not the number whose end failed');
+    s.sim.endFails = false;
+    s.ws.close();
+    await waitFor(() => !s.pc.connected(), 'the PC to go');
+    s.link = await s.dial();
+    await waitFor(() => s.numbers.held().length === 0, 'the owed end to run');
+    assert.equal(ends().length, 2);
+    assert.equal(s.numbers.of('carol'), 1);
+  } finally { await s.done(); }
+});
+
+test('a bot deleted while the PC is there ends at once and its number is free', async () => {
+  const s = await setup({ early: true });
+  try {
+    await s.facade.request('ann', '/status');
+    await s.facade.free('ann');
+    assert.deepEqual(s.numbers.held(), []);
+    assert.equal(s.numbers.of('bob'), 1);
   } finally { await s.done(); }
 });
 

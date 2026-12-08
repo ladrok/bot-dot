@@ -192,3 +192,27 @@ test('a screen idle for longer than the rest time ends; one in use, or watched, 
   clock = 7500;
   assert.deepEqual(await computers.restIdle(), ['alice'], 'started again by its next tool, and ends again');
 });
+
+test("a screen held until its end has run is not given out again, and stays held across a restart", () => {
+  const data = dir();
+  const screens = screensLib.create(data);
+  screens.of('alice'); screens.of('bob');
+  assert.equal(screens.hold('alice'), 1);
+  assert.equal(screens.has('alice'), false, 'the deleted bot has no screen now');
+  assert.deepEqual(screens.held(), [{ bot: 'alice', screen: 1 }]);
+  assert.equal(screens.of('carol'), 3, 'its number is not the lowest free one while it is held');
+  const again = screensLib.create(data);
+  assert.deepEqual(again.held(), [{ bot: 'alice', screen: 1 }], 'botdot started again: still held');
+  assert.equal(again.of('dave'), 4);
+  again.release(1);
+  assert.deepEqual(again.held(), []);
+  assert.equal(screensLib.create(data).of('erin'), 1, 'its end has run: the number is free again');
+  assert.equal(screens.hold('nobody'), null);
+});
+
+test("with all screens held or taken there is none to give", () => {
+  const screens = screensLib.create(dir());
+  for (let i = 0; i < screensLib.MAX; i++) screens.of(`bot-${i}`);
+  screens.hold('bot-0');
+  assert.throws(() => screens.of('one-more'), /screens of the account's computer are taken/);
+});

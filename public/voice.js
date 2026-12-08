@@ -390,6 +390,13 @@ const Voice = (() => {
     $('.voice-mute', c.bar).onclick = () => { c.muted = !c.muted; c.stream?.getAudioTracks().forEach((t) => { t.enabled = !c.muted; }); if (c.muted) c.caption = ''; draw(c); };
     $('.voice-end', c.bar).onclick = hangUp;
     draw(c);
+    // A window whose browser engine grants the page no microphone (the desktop app's before it was allowed one) has no
+    // `navigator.mediaDevices`: say so, not the TypeError.
+    if (!navigator.mediaDevices?.getUserMedia) {
+      toast(tr("This window can't use the microphone."), true);
+      hangUp();
+      return;
+    }
     try {
       c.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
       if (call !== c) { c.stream.getTracks().forEach((t) => t.stop()); return; }

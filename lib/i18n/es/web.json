@@ -2090,6 +2090,7 @@
   "Mute": "Silenciar",
   "Hang up": "Colgar",
   "Can't use the microphone. Allow it for this page in the browser.": "No se puede usar el micrófono. Permítelo para esta página en el navegador.",
+  "This window can't use the microphone.": "Esta ventana no puede usar el micrófono.",
   "Couldn't start the voice conversation.": "No se pudo iniciar la conversación por voz.",
   "Mhm.": "Mhm.",
   "Okay, let me see.": "Vale, déjame ver.",

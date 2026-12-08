@@ -166,7 +166,7 @@ test('the chats send the tile, keep it on the waiting and the sent bubble, and c
   assert.match(bot, /globalThis\.BoardEdit\?\.aboutHTML\(r\.card\)/);
   const chief = source('public/chief.js');
   assert.match(chief, /sendToChiefAbout\(text, attachments, key, globalThis\.BoardEdit\?\.cardFor\('chief', state\.chatId\)\)/);
-  assert.match(chief, /body: \{ text, attachments, key, \.\.\.\(card \? \{ card: card\.card, project: card\.project \} : \{\}\), \.\.\.\(voice \? \{ voice: true \} : \{\}\) \}/);
+  assert.match(chief, /body: \{ text, attachments, key, \.\.\.\(card \? \{ card: card\.card, project: card\.project \} : \{\}\), \.\.\.\(voice \? \{ voice: true, \.\.\.\(unsaid \? \{ unsaid \} : \{\}\) \} : \{\}\) \}/);
   assert.match(chief, /globalThis\.BoardEdit\?\.aboutHTML\(m\.card\)/);
   const replies = source('public/replies.js');
   assert.match(replies, /aboutHTML\(sent\.card\)/);

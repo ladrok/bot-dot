@@ -24,7 +24,7 @@ import kotlin.random.Random
  * `public/voice.js`, and the same rules): the microphone goes to ElevenLabs' realtime speech to text with a token botdot
  * mints, what it hears as a finished turn is sent as the owner's message ([Ports.send], marked `voice: true`), and the
  * reply is spoken a sentence at a time as its draft grows (ADR 042), through botdot's `/api/voice/speak`. Speaking over the
- * voice stops it; the reply goes on. While the reply is awaited the voice says a short filler, made once for the
+ * voice pauses it, and the owner's committed words stop it for good and tell the bot what was left unsaid (#2116); the reply goes on. While the reply is awaited the voice says a short filler, made once for the
  * conversation, and each turn logs where its time went.
  *
  * It follows its chat by [chat] (the replies the chat has, whose end brings what remains of each reply) and [drafts] (the
@@ -48,8 +48,11 @@ class VoiceConversation(
         val mic: VoiceMic,
         val sockets: VoiceSockets,
         val out: VoiceOut,
-        /** Sends what the owner said as their message with `voice: true`: null once it went, else the line that says why. */
-        val send: suspend (String) -> String?,
+        /**
+         * Sends what the owner said as their message with `voice: true`: null once it went, else the line that says why. The second
+         * is what the voice had not said when their words cut it off ("" when they did not), which botdot tells the bot (`unsaid`).
+         */
+        val send: suspend (String, String) -> String?,
         /** The voice the owner chose (its id, "" for the default) and the interface's language: the fillers are made in them. */
         val voice: () -> String,
         val language: () -> String,
@@ -97,6 +100,7 @@ class VoiceConversation(
     private val finished = HashSet<String>()
     private val planners = HashMap<String, SpeechText.Planner>()
     private var turn: Turn? = null
+    private var pauseTimer: Job? = null
     private var sending = false
     // What the owner said goes one turn after another: a second turn spoken while the first is still on its way waits for it.
     private val sends = Mutex()
@@ -182,19 +186,21 @@ class VoiceConversation(
     internal fun heard(message: String) {
         when (val h = Voice.heard(message) ?: return) {
             is Voice.Heard.Partial -> {
-                // Over the voice: the owner's words are at least 3 letters that the voice is not saying.
-                if (h.text.isNotEmpty() && player.busy() && SpeechText.isInterruption(h.text, player.saying())) interrupt()
+                // Over the voice: the owner's words are at least 3 letters that the voice is not saying. That only pauses it: a cough,
+                // a "mhm" or a voice in the room is no reason to lose the rest of the reply. It is stopped when the committed words
+                // are the owner's, and carries on when they are not or none come ([pauseFor]).
+                if (h.text.isNotEmpty() && player.busy() && SpeechText.isInterruption(h.text, player.saying())) pauseFor()
                 caption = h.text
                 draw()
             }
             is Voice.Heard.Committed -> {
                 caption = ""
                 draw()
-                if (h.text.isEmpty() || muted) return
+                if (h.text.isEmpty() || muted) { carryOn(); return }
                 // The voice heard again, not the owner (and nothing the voice is saying is theirs to answer).
-                if (!SpeechText.isInterruption(h.text, player.saying()) && (player.busy() || player.saying().isNotEmpty())) return
-                if (player.busy()) interrupt()
-                sendHeard(h.text)
+                if (!SpeechText.isInterruption(h.text, player.saying()) && (player.busy() || player.saying().isNotEmpty())) { carryOn(); return }
+                if (!player.busy()) carryOn() // nothing is left to say (a pause is over with it)
+                sendHeard(h.text, if (player.busy()) interrupt() else "")
             }
             is Voice.Heard.Failed -> {
                 ports.log("[voice] ${h.type}: ${h.message}")
@@ -203,13 +209,36 @@ class VoiceConversation(
         }
     }
 
-    // The reply being said is dropped: what waits stops, and what the runs still write of it is not said (the runs go on).
-    private fun interrupt() {
-        player.stop()
-        planners.values.forEach { it.drop() }
+    // The voice pauses for words that look like the owner's, and carries on where it paused when no more come for PAUSE_MS (each
+    // partial transcript that still looks like them starts the wait again: someone speaking a while is not talked over).
+    private fun pauseFor() {
+        player.pause()
+        pauseTimer?.cancel()
+        pauseTimer = scope.launch { delay(PAUSE_MS); carryOn() }
     }
 
-    private fun sendHeard(text: String) {
+    // What was heard was not the owner's words (nothing, the voice heard again, or the microphone is muted), or none came: the
+    // voice carries on.
+    private fun carryOn() {
+        pauseTimer?.cancel()
+        pauseTimer = null
+        if (!closed) player.resume()
+    }
+
+    // The owner's words cut the voice off: what waits stops, and what the runs still write of the reply is not said (the runs go
+    // on). Returns the words of the reply that were not said, for the bot: what was playing (the owner heard part of it) and
+    // what waited, and what the planners held back; the words the runs write after it are not known yet.
+    private fun interrupt(): String {
+        pauseTimer?.cancel()
+        pauseTimer = null
+        val unsaid = (player.unsaid() + planners.values.map { it.held() }).filter { it.isNotEmpty() }.joinToString(" ").take(UNSAID_MAX)
+        player.stop()
+        planners.values.forEach { it.drop() }
+        return unsaid
+    }
+
+    // [unsaid]: the words of the reply the owner's words cut off, which botdot tells the bot.
+    private fun sendHeard(text: String, unsaid: String = "") {
         report(turn)
         turn?.timer?.cancel()
         val t = Turn(now(), view.replies.mapTo(HashSet()) { it.id })
@@ -220,7 +249,7 @@ class VoiceConversation(
         sendsInFlight++
         scope.launch {
             try {
-                val why = sends.withLock { ports.send(text) }
+                val why = sends.withLock { ports.send(text, unsaid) }
                 if (why == null) mark(t, "sent") else { t.timer?.cancel(); if (turn === t) turn = null; _notices.trySend(why) }
             } catch (e: CancellationException) {
                 throw e
@@ -428,6 +457,7 @@ class VoiceConversation(
         closed = true
         report(turn)
         turn?.timer?.cancel()
+        pauseTimer?.cancel()
         fillerJob?.cancel()
         releaseLines()
         // The fillers and the planners are of this conversation: let go of them, the chat's model may keep it a long while.
@@ -451,6 +481,8 @@ class VoiceConversation(
         const val STILL_AFTER_MS = 8000L // nothing said for this long while the bot's run goes on: "still on it"
         const val STILL_EVERY_MS = 15000L // and not more often than this
         const val TICK_MS = 300L
+        const val PAUSE_MS = 2000L // the voice paused for a partial transcript carries on when no more words (nor a committed transcript) come in this long
+        const val UNSAID_MAX = 3000 // the words of the reply not said, as many as botdot is sent (it keeps fewer)
         private val LABELS = listOf("sent" to "sent", "run" to "run", "text" to "first text", "sentence" to "first sentence", "fetched" to "audio fetched", "playing" to "playing")
     }
 }

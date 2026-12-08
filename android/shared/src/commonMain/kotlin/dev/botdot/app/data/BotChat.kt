@@ -381,12 +381,12 @@ class BotChat(
      * answers, so that with two questions open it ends that one alone (#1380).
      */
     @Throws(Exception::class)
-    suspend fun submit(text: String, attachments: List<Attachment>, box: Boolean = true, key: String? = null, replyTo: String? = null, answers: String? = null, card: CardEdit.Target? = null, voice: Boolean = false): Boolean {
+    suspend fun submit(text: String, attachments: List<Attachment>, box: Boolean = true, key: String? = null, replyTo: String? = null, answers: String? = null, card: CardEdit.Target? = null, voice: Boolean = false, unsaid: String = ""): Boolean {
         var waits = false // the answer was a message that waits its turn: it is in the bot's list, not among its runs
         val known = ownWords(all, queued).mapTo(HashSet()) { it.id }
         val went = outbox.send(text, attachments, box, key, once = takesOnce(store.version.value.value?.features), known = known) { k ->
             publish() // the message on its way is drawn at once
-            val run = api.runBot(botId, text, attachments, k, replyTo, answers, card, voice)
+            val run = api.runBot(botId, text, attachments, k, replyTo, answers, card, voice, unsaid)
             if (replyTo != null && replying?.runId == replyTo) replying = null
             waits = run.isQueued
             took(run, text, attachments)
@@ -399,11 +399,12 @@ class BotChat(
 
     /**
      * What the owner said in a voice conversation (ADR 328), sent as their message and marked as spoken (`voice: true`):
-     * null once it went, else the line that says why it did not. It has no message box to go back to.
+     * null once it went, else the line that says why it did not. It has no message box to go back to. [unsaid]: what the voice
+     * had not said when the owner's words cut it off, which botdot tells the bot (docs/api.md, `unsaid`).
      */
-    suspend fun sendSpoken(text: String): String? {
+    suspend fun sendSpoken(text: String, unsaid: String = ""): String? {
         outbox.untilFree() // a message still on its way (typed or spoken) is not refused for this one
-        return if (submit(text, emptyList(), box = false, key = messageKey(), voice = true)) null else outbox.note ?: tr("Not sent.")
+        return if (submit(text, emptyList(), box = false, key = messageKey(), voice = true, unsaid = unsaid)) null else outbox.note ?: tr("Not sent.")
     }
 
     /**

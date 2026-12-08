@@ -116,6 +116,9 @@ class OkHttpVoiceSockets(private val client: OkHttpClient = Api.CLIENT) : VoiceS
 /** Plays the speech botdot makes (mp3), a piece at a time, as media: through the speaker at the media volume. Used on the main thread. */
 class MediaVoiceOut : VoiceOut {
     private var player: MediaPlayer? = null
+    private var paused = false
+    private var ready: (() -> Unit)? = null // the piece is prepared and waits to start (it was paused before it could)
+    private var playingNow = false
 
     override fun play(audio: ByteArray, started: () -> Unit, done: () -> Unit) {
         release()
@@ -135,7 +138,8 @@ class MediaVoiceOut : VoiceOut {
                 override fun getSize(): Long = audio.size.toLong()
                 override fun close() {}
             })
-            mp.setOnPreparedListener { if (player === mp) { it.start(); started() } }
+            val begin = { if (player === mp) { playingNow = true; mp.start(); started() } }
+            mp.setOnPreparedListener { if (player === mp) { if (paused) ready = begin else begin() } }
             mp.setOnCompletionListener { finish() }
             mp.setOnErrorListener { _, _, _ -> finish(); true }
             mp.prepareAsync()
@@ -144,9 +148,24 @@ class MediaVoiceOut : VoiceOut {
         }
     }
 
+    override fun pause() {
+        paused = true
+        if (playingNow) runCatching { player?.pause() }
+    }
+
+    override fun resume() {
+        paused = false
+        val go = ready
+        ready = null
+        if (go != null) go() else if (playingNow) runCatching { player?.start() }
+    }
+
     override fun stop() = release()
 
     private fun release() {
+        paused = false
+        ready = null
+        playingNow = false
         val mp = player ?: return
         player = null
         mp.setOnPreparedListener(null)

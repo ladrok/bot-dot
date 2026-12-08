@@ -24,8 +24,12 @@ class VoiceConversationTest {
     private class Out : VoiceOut {
         val played = mutableListOf<String>()
         var stops = 0
+        var pauses = 0
+        var resumes = 0
         private var done: (() -> Unit)? = null
         override fun play(audio: ByteArray, started: () -> Unit, done: () -> Unit) { played += audio.decodeToString(); this.done = done; started() }
+        override fun pause() { pauses++ }
+        override fun resume() { resumes++ }
         override fun stop() { stops++; done = null }
         /** The piece playing ends. */
         fun finish() { val d = done; done = null; d?.invoke() }
@@ -60,6 +64,7 @@ class VoiceConversationTest {
         val gates = HashMap<String, CompletableDeferred<Unit>>() // a text's speech waits for its gate
         val cannotSpeak = mutableSetOf<String>() // texts botdot can't make
         val sent = mutableListOf<String>()
+        val unsaid = mutableListOf<String>() // what the voice had not said when the owner's words cut it off, one per message sent
         var refuse: String? = null
         var holdSend: CompletableDeferred<Unit>? = null // a send waits for it, as one on its way to botdot does
         var tokens = 0
@@ -76,7 +81,7 @@ class VoiceConversationTest {
                     try { gates[text]?.await(); if (text in cannotSpeak) error("no speech"); text.encodeToByteArray() } catch (e: CancellationException) { cancelled += text; throw e }
                 },
                 token = { "tok${++tokens}" }, mic = mic, sockets = sockets, out = out,
-                send = { text -> sent += text; holdSend?.await(); refuse }, voice = { "v1" }, language = { "en" }, log = { logs += it },
+                send = { text, left -> sent += text; unsaid += left; holdSend?.await(); refuse }, voice = { "v1" }, language = { "en" }, log = { logs += it },
             ),
             chat, drafts, lines, { test.testScheduler.currentTime },
         )
@@ -133,9 +138,13 @@ class VoiceConversationTest {
         r.gates["Two."] = CompletableDeferred()
         r.draft("run1", "One. Two. Three. Four")
         assertEquals(listOf("One."), r.out.played)
-        r.hear("one"); assertEquals(0, r.out.stops, "the voice heard again is no interruption")
+        r.hear("one"); assertEquals(0, r.out.pauses, "the voice heard again is no interruption")
         r.hear("wait a moment")
-        assertEquals(1, r.out.stops, "stopped")
+        assertEquals(1, r.out.pauses, "paused")
+        assertEquals(0, r.out.stops, "a partial transcript only pauses")
+        assertTrue("Two." !in r.cancelled, "and nothing is aborted yet")
+        r.said("wait a moment please")
+        assertEquals(1, r.out.stops, "stopped: the committed words are the owner's")
         assertTrue("Two." in r.cancelled, "the request for the next piece is aborted: ${r.cancelled}")
         r.draft("run1", "One. Two. Three. Four. Five. Si")
         r.reply(done("run1", "One. Two. Three. Four. Five. Six."))
@@ -504,5 +513,121 @@ class VoiceConversationTest {
         assertFalse(ended, "the conversation goes on")
         r.conversation.hangUp(); r.go()
         assertTrue(ended)
+    }
+
+    // ---------- a partial transcript pauses; the committed words stop (#2116) ----------
+
+    private val reply = "Your next meeting is at nine with Anna. Then lunch with Bob at noon. After that you are free until four. And the last thing"
+
+    private suspend fun speakingReply(test: TestScope, text: String = reply): Rig {
+        val r = Rig(test).also { it.start() }
+        r.said("what is on today"); r.time(10)
+        r.reply(working("run1"))
+        r.draft("run1", text)
+        return r
+    }
+
+    @Test fun aPartialTranscriptThatLooksLikeTheOwnerOnlyPausesTheVoiceAndNothingIsAbortedOrLost() = runTest {
+        val r = speakingReply(this)
+        assertEquals(listOf("Your next meeting is at nine with Anna."), r.out.played)
+        r.hear("hang on a second")
+        assertEquals(1, r.out.pauses)
+        assertEquals(0, r.out.stops)
+        assertEquals(emptyList(), r.cancelled)
+        r.draft("run1", "$reply, is at five. Then we are done")
+        assertEquals(1, r.out.played.size, "nothing new starts while paused")
+        assertEquals(listOf("what is on today"), r.sent, "a partial is no message")
+    }
+
+    @Test fun aPieceThatIsReadyWhilePausedStartsOnlyWhenTheVoiceCarriesOn() = runTest {
+        val r = Rig(this).also { it.start() }
+        r.said("go"); r.time(10)
+        r.reply(working("run1"))
+        r.gates["One."] = CompletableDeferred()
+        r.draft("run1", "One. Two. Three")
+        r.hear("hang on a second")
+        r.gates.getValue("One.").complete(Unit); r.go()
+        assertEquals(emptyList(), r.out.played, "ready, but the voice is paused")
+        r.said("")
+        assertEquals(listOf("One."), r.out.played, "it starts when the voice carries on")
+        assertEquals(0, r.out.resumes, "nothing was playing to resume: the piece starts")
+    }
+
+    @Test fun anEmptyCommittedTranscriptLetsTheVoiceCarryOnFromWhereItPaused() = runTest {
+        val r = speakingReply(this)
+        r.hear("mhm okay")
+        r.draft("run1", "$reply, is at five. Then we are done.")
+        r.said("")
+        assertEquals(1, r.out.resumes)
+        assertEquals(1, r.out.played.size, "the same piece plays on: it was not started again")
+        assertEquals(listOf("what is on today"), r.sent)
+        r.out.finish(); r.go()
+        assertEquals(2, r.out.played.size, "and the next sentence follows")
+    }
+
+    @Test fun theVoiceHeardAgainIsNoInterruptionAndAPauseItCausedEndsWithIt() = runTest {
+        val r = speakingReply(this)
+        r.hear("Anna lunch noon")
+        assertEquals(1, r.out.pauses)
+        r.said("your next meeting is at nine with Anna")
+        assertEquals(listOf("what is on today"), r.sent, "the voice heard again is no message")
+        assertEquals(1, r.out.resumes)
+        assertEquals(0, r.out.stops)
+    }
+
+    @Test fun withNoCommittedTranscriptWithinTwoSecondsOfTheLastPartialOneTheVoiceCarriesOnAndMoreWordsStartTheWaitAgain() = runTest {
+        val r = speakingReply(this)
+        r.hear("ahem")
+        r.time(1500)
+        assertEquals(0, r.out.resumes, "still paused")
+        r.hear("ahem what about")
+        r.time(1500)
+        assertEquals(0, r.out.resumes, "the wait began again: 3 s after the first partial")
+        r.time(600)
+        assertEquals(1, r.out.resumes, "2 s after the last words it carries on")
+        assertEquals(0, r.out.stops)
+        assertEquals(listOf("what is on today"), r.sent)
+    }
+
+    @Test fun aCommittedTranscriptOfTheOwnerStopsTheVoiceForGoodAndSendsWhatWasLeftUnsaid() = runTest {
+        val r = speakingReply(this)
+        r.hear("wait wait")
+        r.said("wait, repeat that"); r.time(10)
+        assertEquals(1, r.out.stops)
+        assertEquals(listOf("what is on today", "wait, repeat that"), r.sent)
+        // What was playing (heard in part), what waited, and the sentence still growing.
+        assertEquals("", r.unsaid[0])
+        assertEquals(reply, r.unsaid[1])
+        val before = r.spoken.size
+        r.draft("run1", "$reply goes on. And on")
+        assertEquals(before, r.spoken.size, "the rest of the reply is not said")
+        r.time(3000)
+        assertEquals(0, r.out.resumes, "and the voice does not carry on later")
+    }
+
+    @Test fun aSentenceAlreadySaidIsNotInWhatWasLeftUnsaid() = runTest {
+        val r = speakingReply(this)
+        r.out.finish(); r.go() // the first sentence is said
+        r.hear("wait wait")
+        r.said("no, stop")
+        assertEquals("Then lunch with Bob at noon. After that you are free until four. And the last thing", r.unsaid.last())
+    }
+
+    @Test fun aFillerIsNoPartOfWhatWasLeftUnsaidAndNothingSaidMeansNothingCutOff() = runTest {
+        val r = Rig(this).also { it.start() }
+        r.said("what is on today"); r.time(10)
+        r.time(600) // the filler plays
+        assertTrue(r.out.played.isNotEmpty())
+        r.said("never mind that please")
+        assertEquals(listOf("", ""), r.unsaid)
+    }
+
+    @Test fun hangingUpWhilePausedStopsEverythingAndThePausesTimerDoesNotOutliveTheConversation() = runTest {
+        val r = speakingReply(this)
+        r.hear("wait wait")
+        r.conversation.hangUp()
+        r.time(3000)
+        assertEquals(0, r.out.resumes)
+        assertTrue(r.out.stops >= 1)
     }
 }

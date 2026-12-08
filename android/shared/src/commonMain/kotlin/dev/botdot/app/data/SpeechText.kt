@@ -9,7 +9,7 @@ package dev.botdot.app.data
  *   `[[choices: …]]` / `[[ask: …]]` markers; links keep their words; one line per paragraph, heading or list item, each
  *   ending as a sentence.
  * - [pieces]: the pieces of a speakable text that are complete, and the rest that may still grow.
- * - [Planner]: what to say as a reply's draft grows ([Planner.draft]) and ends ([Planner.end]).
+ * - [Planner]: what to say as a reply's draft grows ([Planner.draft]) and ends ([Planner.end]); [Planner.held] is what of it was not given as a piece yet.
  * - [isInterruption]: whether a partial transcript is the owner speaking over the voice.
  *
  * A piece is a sentence, or a clause of one that is longer than the piece may be: the first piece of a reply at most
@@ -206,9 +206,11 @@ object SpeechText {
         private var said = 0 // pieces of the text being written that were given
         private var lead = true // the next first piece is the reply's first
         private var dropping = false // the owner spoke over it: the rest of the message being written is not said
+        private var last: Triple<String, Boolean, Boolean>? = null // the text taken last (clean, lead, final), to say what of it has not been given
 
         private fun take(text: String, final: Boolean): List<String> {
             val clean = speakable(text)
+            last = if (clean.isEmpty()) null else Triple(clean, lead, final)
             if (clean.isEmpty()) {
                 if (!final && (said > 0 || dropping)) { lead = false; said = 0; dropping = false } // cleared: what follows is a new message
                 return emptyList()
@@ -227,6 +229,14 @@ object SpeechText {
 
         /** The owner spoke over it: the rest of the message being written is not said. */
         fun drop() { dropping = true }
+
+        /** The words of the message being written that were not given as pieces yet (a sentence that may still grow, held back); none once the owner spoke over it. */
+        fun held(): String {
+            if (dropping) return ""
+            val (clean, lead, final) = last ?: return ""
+            val got = pieces(clean, lead = lead, final = final)
+            return (got.pieces.drop(said) + got.rest).filter { it.isNotEmpty() }.joinToString(" ")
+        }
     }
 
     // ---------- speaking over the voice ----------

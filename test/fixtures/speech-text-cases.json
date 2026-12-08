@@ -619,6 +619,94 @@
      ]
     }
    ]
+  },
+  {
+   "name": "what the planner holds back, and has not given as pieces, can be asked for (what was left unsaid when the owner cut the voice off)",
+   "steps": [
+    {
+     "draft": "",
+     "say": [],
+     "held": ""
+    },
+    {
+     "draft": "First thing here. Seco",
+     "say": [
+      "First thing here."
+     ],
+     "held": "Seco"
+    },
+    {
+     "draft": "First thing here. Second thing here! Thi",
+     "say": [
+      "Second thing here!"
+     ],
+     "held": "Thi"
+    },
+    {
+     "drop": true,
+     "held": ""
+    },
+    {
+     "draft": "First thing here. Second thing here! Third thing. Fou",
+     "say": [],
+     "held": ""
+    },
+    {
+     "end": "First thing here. Second thing here! Third thing. Fourth thing.",
+     "say": [],
+     "held": ""
+    }
+   ]
+  },
+  {
+   "name": "what was spoken over holds nothing while its text keeps growing, so a second cut-off does not repeat it, and the next message holds again once the draft is cleared",
+   "steps": [
+    {
+     "draft": "First thing here. Seco",
+     "say": [
+      "First thing here."
+     ],
+     "held": "Seco"
+    },
+    {
+     "drop": true,
+     "held": ""
+    },
+    {
+     "draft": "First thing here. Second thing here! Thi",
+     "say": [],
+     "held": ""
+    },
+    {
+     "draft": "",
+     "say": [],
+     "held": ""
+    },
+    {
+     "draft": "Next thing. Ano",
+     "say": [
+      "Next thing."
+     ],
+     "held": "Ano"
+    }
+   ]
+  },
+  {
+   "name": "a cleared draft holds nothing",
+   "steps": [
+    {
+     "draft": "First thing here. Seco",
+     "say": [
+      "First thing here."
+     ],
+     "held": "Seco"
+    },
+    {
+     "draft": "",
+     "say": [],
+     "held": ""
+    }
+   ]
   }
  ],
  "interruption": [

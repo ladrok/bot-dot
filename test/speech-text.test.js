@@ -44,6 +44,7 @@ test('the planner: drafts and ends in order, each piece once, what was spoken ov
       if (st.drop) p.drop();
       else if ('draft' in st) assert.deepEqual(p.draft(st.draft), st.say, at);
       else assert.deepEqual(p.end(st.end), st.say, at);
+      if ('held' in st) assert.equal(p.held(), st.held, `${at}: held`);
     });
   }
 });

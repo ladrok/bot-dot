@@ -18,10 +18,11 @@ const tick = () => new Promise((r) => setTimeout(r, 5));
 // One element of the stand-in page: its parts are looked up by selector.
 const el = (parts = {}) => ({ parts, dataset: {}, classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, getAttribute: () => '', set innerHTML(_) {}, textContent: '', isConnected: true, offsetParent: {}, remove() { this.isConnected = false; } });
 
+// microphone: false is a window whose browser engine grants the page none (no `navigator.mediaDevices`).
 // slow: what is asked of /api/voice/speak waits (log.fetches, each with its signal and a resolve()) until it is aborted or resolved.
 // The fillers are asked of the same route but never counted as the reply's pieces: log.fillerFetches has them, answered at once,
 // and their audio is 'blob:filler:<text>'.
-function page({ features = ['voice-conversation'], key = '…wxyz', language = 'pl', slow = false, voice = null } = {}) {
+function page({ features = ['voice-conversation'], key = '…wxyz', language = 'pl', slow = false, voice = null, microphone = true } = {}) {
   const log = { sockets: [], sent: [], spoken: [], fetches: [], fillerFetches: [], toasts: [], stopped: 0, plays: [], playAt: [], paused: 0, revoked: [], console: [] };
   const own = { voice };
   const FILLERS = new Set();
@@ -41,7 +42,7 @@ function page({ features = ['voice-conversation'], key = '…wxyz', language = '
     api: async (p) => (p === '/voice' ? { key, voice: own.voice } : p === '/voice/token' ? { token: 'sutkn_x' } : {}),
     $: (sel, root) => root?.parts?.[sel] ?? null,
     document: { createElement: () => el({ '.voice-mode': el(), '.voice-caption': el(), '.voice-mute': el(), '.voice-end': el() }) },
-    navigator: { mediaDevices: { getUserMedia: async (c) => { log.constraints = c; return stream; } } },
+    navigator: microphone ? { mediaDevices: { getUserMedia: async (c) => { log.constraints = c; return stream; } } } : {},
     AudioContext: class { constructor() { this.audioWorklet = { addModule: async (u) => { log.module = u; } }; } createMediaStreamSource() { return { connect() {} }; } async resume() {} async close() {} },
     AudioWorkletNode: class { constructor() { this.port = {}; log.node = this; } },
     WebSocket, Audio, AbortController, URLSearchParams, btoa, setTimeout, clearTimeout, setInterval, clearInterval, Uint8Array, String, Date,
@@ -110,6 +111,20 @@ test('web: starting opens the microphone with echo cancelling and the socket wit
   p.Voice.hangUp();
   assert.equal(p.ws().closed, true);
   assert.equal(p.log.stopped, 1, 'the microphone is released');
+});
+
+test("web: a window with no navigator.mediaDevices says it can't use the microphone, and hangs up, not a TypeError", async () => {
+  const p = page({ microphone: false });
+  p.Voice.attach(p.form, bot);
+  await tick();
+  p.form.parts['.voice-btn'].onclick();
+  await tick();
+  assert.deepEqual(p.log.toasts, ["This window can't use the microphone."]);
+  assert.equal(p.log.sockets.length, 0, 'no conversation was opened');
+  // Hung up: the call is over, so the button starts a new one.
+  p.form.parts['.voice-btn'].onclick();
+  await tick();
+  assert.equal(p.log.toasts.length, 2);
 });
 
 test('web: the reply draft is spoken a sentence at a time, the first short, each once, and the run\'s end says what is left', async () => {

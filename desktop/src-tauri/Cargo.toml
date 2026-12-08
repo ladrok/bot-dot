@@ -38,6 +38,8 @@ objc2-user-notifications = { version = "0.3", features = ["block2"] }
 # The desktop's notification server, over the session bus (already in the app through the single instance plugin).
 [target.'cfg(target_os = "linux")'.dependencies]
 zbus = "5"
+# The WebKitGTK window's settings (the microphone, `microphone.rs`): the crate Tauri's own window is made with.
+webkit2gtk = "2"
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = ["Data_Xml_Dom", "Foundation", "UI_Notifications", "Win32_UI_Shell"] }

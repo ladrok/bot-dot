@@ -12,6 +12,7 @@ mod keep;
 #[cfg(local)]
 mod local;
 mod menu;
+mod microphone;
 mod notify;
 mod route;
 mod update;
@@ -278,6 +279,7 @@ fn guarded<'a>(app: &AppHandle, builder: WebviewWindowBuilder<'a, Wry, AppHandle
     // default, takes every drag for itself on macOS and Windows, and the page never sees it.
     let builder = builder.disable_drag_drop_handler();
     builder
+        .on_permission_request(microphone::request)
         .on_page_load(move |window, load| {
             let Some(door) = on_load.state::<App>().door() else { return };
             if load.event() != PageLoadEvent::Started {
@@ -309,6 +311,8 @@ fn guarded<'a>(app: &AppHandle, builder: WebviewWindowBuilder<'a, Wry, AppHandle
                     let builder = builder.visible(!blank);
                     match guarded(&on_new_window, builder).build() {
                         Ok(window) => {
+                            #[cfg(target_os = "linux")]
+                            microphone::enable(&window);
                             #[cfg(target_os = "macos")]
                             dialogs::add(&window);
                             NewWindowResponse::Create { window }
@@ -684,6 +688,8 @@ pub fn run() {
             }
             let builder = WebviewWindowBuilder::new(&handle, "main", WebviewUrl::App("index.html".into())).title("botdot").inner_size(1200.0, 800.0).min_inner_size(420.0, 500.0).visible(!hidden);
             let window = guarded(&handle, builder).build()?;
+            #[cfg(target_os = "linux")]
+            microphone::enable(&window);
             // Closing the window keeps the app in the tray: Quit ends it.
             let hide = window.clone();
             #[cfg(target_os = "macos")]

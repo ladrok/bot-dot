@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Merged into the bundle's Info.plist by Tauri. Without this key WebKit gives a page no navigator.mediaDevices, and macOS would refuse the microphone anyway. -->
+	<key>NSMicrophoneUsageDescription</key>
+	<string>botdot uses the microphone when you talk to a bot.</string>
+</dict>
+</plist>

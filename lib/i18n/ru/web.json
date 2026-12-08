@@ -2090,6 +2090,7 @@
   "Mute": "Выключить микрофон",
   "Hang up": "Завершить",
   "Can't use the microphone. Allow it for this page in the browser.": "Не удаётся использовать микрофон. Разрешите его для этой страницы в браузере.",
+  "This window can't use the microphone.": "В этом окне нельзя использовать микрофон.",
   "Couldn't start the voice conversation.": "Не удалось начать голосовой разговор.",
   "Mhm.": "Угу.",
   "Okay, let me see.": "Хорошо, сейчас посмотрю.",

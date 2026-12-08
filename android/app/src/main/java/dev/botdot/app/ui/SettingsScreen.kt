@@ -91,6 +91,7 @@ fun SettingsScreen(
     var boatSizes by remember { mutableStateOf<dev.botdot.app.data.BoatSizes?>(null) } // only while boat.dev is set up (#539)
     var computerPlace by remember { mutableStateOf<dev.botdot.app.data.ComputerPlace?>(null) } // where the account's computer is (#579)
     var askPlace by remember { mutableStateOf<String?>(null) } // the place a switch asks about first
+    var ownPc by remember { mutableStateOf<dev.botdot.app.data.OwnPc?>(null) } // the account's own PC, never its key (ADR 330, #2127)
     var boatKey by remember { mutableStateOf<dev.botdot.app.data.BoatKey?>(null) } // the account's own boat.dev key, never the key (ADR 263)
     var boatKeyText by remember { mutableStateOf("") }
     var boatKeyBusy by remember { mutableStateOf(false) }
@@ -127,6 +128,16 @@ fun SettingsScreen(
     // The provider to take away, asked first: its preset (ADR 267), "" for the one the account default runs on (an older server), null for none.
     var confirmRemoveProvider by remember { mutableStateOf<String?>(null) }
 
+    // The account's own PC (ADR 330) and, while one is linked, where the account's computer is: asked again while its section is open.
+    suspend fun reloadOwnPc() {
+        val a = api ?: return
+        val features = server?.features.orEmpty()
+        if (dev.botdot.app.data.OwnPcRules.FEATURE !in features) return
+        val pc = runCatching { a.ownPc() }.getOrNull() ?: return
+        ownPc = pc
+        if ((pc.linked || computerPlace?.ownPc == true) && "account-computer" in features) runCatching { a.computerPlace() }.getOrNull()?.let { computerPlace = it }
+    }
+
     // All at once: over Tailscale, one after another would take a round trip each.
     suspend fun load() {
         val a = api ?: return
@@ -137,6 +148,7 @@ fun SettingsScreen(
                 runCatching { a.version() }.onSuccess { server = it; app.store.version.set(it) }
                 if (server?.boat == true && server?.features?.contains("boat-size") == true) boatSizes = runCatching { a.boatSizes() }.getOrNull()
                 if (dev.botdot.app.data.ComputerPlace.shows(server?.features, server?.boat)) computerPlace = runCatching { a.computerPlace() }.getOrNull()
+                reloadOwnPc()
                 // The account's own boat.dev key and what boat.dev says of it (ADR 263); shown with Advanced on.
                 boatKey = if (dev.botdot.app.data.BoatKey.FEATURE in server?.features.orEmpty()) runCatching { a.boatKey() }.getOrNull() else null
                 // Updates: only where the front door says this account chooses when it switches (ADR 053).
@@ -415,21 +427,32 @@ fun SettingsScreen(
             val voiceApi = api
             if (voiceApi != null && dev.botdot.app.data.Voice.offered(server?.features)) { VoiceSection(voiceApi, app.voice, ::tell, ::saved); Rule() }
 
+            // The account's own PC (ADR 330, #2127) is drawn with Advanced on, as the account's own boat.dev key is; "own" is a place
+            // only where it is shown.
+            val pcShown = dev.botdot.app.data.OwnPcRules.shows(server?.features, adv) && ownPc != null
+            val shownPlace = if (pcShown) computerPlace else computerPlace?.takeUnless { it.place == "own" }
+            // From the real place, not the one shown: with Advanced off an account on the own PC shows no boat.dev size.
             val sizeShown = boatSizes != null && (computerPlace == null || computerPlace?.place == "boat")
             // The account's own boat.dev key (ADR 263), with Advanced on: added, replaced or removed here, and while the account
             // pays with it the owner moves the account's computer and chooses its size, not the admin.
-            if (dev.botdot.app.data.BoatKey.shows(server?.features, adv) && boatKey != null) {
-                val chooses = dev.botdot.app.data.ComputerPlace.byOwner(server?.features, computerPlace)
-                FoldSection(tr("Computer"), computerPlace?.let { c -> dev.botdot.app.data.ComputerPlace.options.firstOrNull { it.first == c.place }?.second }) {
-                    BoatKeyControls()
-                    computerPlace?.takeIf { chooses }?.let { c ->
+            if ((dev.botdot.app.data.BoatKey.shows(server?.features, adv) && boatKey != null) || pcShown) {
+                val chooses = dev.botdot.app.data.ComputerPlace.byOwner(server?.features, shownPlace)
+                FoldSection(tr("Computer"), shownPlace?.let { dev.botdot.app.data.ComputerPlace.name(it.place) }) {
+                    if (dev.botdot.app.data.BoatKey.shows(server?.features, adv) && boatKey != null) BoatKeyControls()
+                    val pcApi = api
+                    if (pcShown && pcApi != null) ownPc?.let { pc ->
+                        OwnPcControls(pcApi, pc, shownPlace, botsNow, reload = { reloadOwnPc() }, tell = ::tell, saved = ::saved,
+                            botsChanged = { scope.launch { app.store.bots.refresh() } }, askCopy = { to -> askPlace = to })
+                    }
+                    // Linked, the own PC's section has its own Where, with the PC among its choices.
+                    shownPlace?.takeIf { chooses && !it.ownPc }?.let { c ->
                         Choice(tr("Where"), c.place, dev.botdot.app.data.ComputerPlace.options) { to ->
                             if (to == c.place) return@Choice
                             if (botsNow.orEmpty().any { it.computer == "linux" || it.computer == "boat" }) askPlace = to
                             else scope.launch { runCatching { api!!.setComputerPlace(to, false) }.onSuccess { computerPlace = it; saved() }.onError { tell(it.message ?: tr("Couldn't save")) } }
                         }
                     }
-                    boatSizes?.takeIf { chooses && computerPlace?.place == "boat" }?.let { b ->
+                    boatSizes?.takeIf { chooses && shownPlace?.place == "boat" }?.let { b ->
                         Choice(tr("Size"), b.size, b.offered) { size ->
                             scope.launch { runCatching { api!!.setBoatSize(size) }.onSuccess { boatSizes = it; saved() }.onError { tell(it.message ?: tr("Couldn't save")) } }
                         }
@@ -437,9 +460,9 @@ fun SettingsScreen(
                 }
             } else if (dev.botdot.app.data.BoatSizes.byAdmin(server?.features)) {
                 if (sizeShown) Fact(tr("Computer"), listOfNotNull(tr("Boat PC"), boatSizes?.sizeName).joinToString(" · "))
-            } else if (sizeShown || (computerPlace != null && !dev.botdot.app.data.ComputerPlace.byAdmin(server?.features))) FoldSection(tr("Computer"), computerPlace?.let { c -> dev.botdot.app.data.ComputerPlace.options.firstOrNull { it.first == c.place }?.second }) {
+            } else if (sizeShown || (shownPlace != null && !dev.botdot.app.data.ComputerPlace.byAdmin(server?.features))) FoldSection(tr("Computer"), shownPlace?.let { c -> dev.botdot.app.data.ComputerPlace.options.firstOrNull { it.first == c.place }?.second }) {
                 // Only the admin moves it, on the admin page, on a server that says so (ADR 146): then it is the section's value alone.
-                computerPlace?.takeUnless { dev.botdot.app.data.ComputerPlace.byAdmin(server?.features) }?.let { c ->
+                shownPlace?.takeUnless { dev.botdot.app.data.ComputerPlace.byAdmin(server?.features) }?.let { c ->
                     Choice(tr("Where"), c.place, dev.botdot.app.data.ComputerPlace.options) { to ->
                         if (to == c.place) return@Choice
                         // Every bot with a computer moves along: whether their files go too is asked first (#556).
@@ -653,7 +676,7 @@ fun SettingsScreen(
     askPlace?.let { to ->
         val move = { copy: Boolean ->
             askPlace = null
-            scope.launch { runCatching { api!!.setComputerPlace(to, copy) }.onSuccess { computerPlace = it; app.store.bots.refresh() }.onError { tell(it.message ?: tr("Couldn't save")) } }
+            scope.launch { runCatching { api!!.setComputerPlace(to, copy) }.onSuccess { computerPlace = it; app.store.bots.refresh(); reloadOwnPc() }.onError { tell(it.message ?: tr("Couldn't save")) } }
         }
         AlertDialog(
             onDismissRequest = { askPlace = null },
@@ -782,14 +805,14 @@ private fun VersionRow(line: String) {
     }
 }
 
-/** A row that only says something: its name and its [value], and a thin line under it. */
+/** A row that only says something: its name and its [value] (in the warning's colour when [warn]), and a thin line under it. */
 @Composable
-private fun Fact(text: String, value: String) {
+internal fun Fact(text: String, value: String, warn: Boolean = false) {
     val p = LocalPaper.current
     Column {
         Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(vertical = Space.s12), verticalAlignment = Alignment.CenterVertically) {
             Text(text, color = p.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            Text(value, color = p.muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = Space.s12).widthIn(max = 220.dp))
+            Text(value, color = if (warn) p.warnText else p.muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = Space.s12).widthIn(max = 220.dp))
         }
         Rule()
     }

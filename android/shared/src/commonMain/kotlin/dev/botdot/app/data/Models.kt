@@ -1436,11 +1436,16 @@ data class BoatSize(val id: String, val cpus: Int = 0, val memoryGB: Int = 0, va
     val label get() = "${id.replaceFirstChar { it.uppercase() }} · $cpus CPU · $memoryGB GB"
 }
 
-/** Where the account's computer is (#579, `account-computer`): "linux" (this machine) or "boat" (its Boat PC). */
+/**
+ * Where the account's computer is (#579, `account-computer`): "linux" (this machine), "boat" (its Boat PC) or,
+ * with `own-pc` (ADR 330, #2127), "own" (the owner's own PC, while [ownPc] says one is linked).
+ */
 @Serializable
-data class ComputerPlace(val place: String = "linux", val boat: Boolean = false, val ownKey: Boolean = false) {
+data class ComputerPlace(val place: String = "linux", val boat: Boolean = false, val ownKey: Boolean = false, val ownPc: Boolean = false) {
     companion object {
         val options get() = listOf("linux" to tr("This machine"), "boat" to tr("Boat PC"))
+        /** The place's name as the apps say it: "This machine", "Boat PC", "Own PC" (ADR 330); null for one this app doesn't know. */
+        fun name(place: String): String? = (options + ("own" to tr("Own PC"))).firstOrNull { it.first == place }?.second
         fun shows(features: List<String>?, boat: Boolean?) = boat == true && "account-computer" in features.orEmpty()
         /** Only the admin moves it, on the admin page (ADR 146): the owner sees where it is, no switch. */
         fun byAdmin(features: List<String>?) = "computer-place-admin" in features.orEmpty()

@@ -447,6 +447,7 @@ class ChiefDesk(
      * the chat that is open, a new one when none is: null once it went, else the line that says why it did not.
      */
     suspend fun sendSpoken(text: String): String? {
+        outbox.untilFree() // a message still on its way (typed or spoken) is not refused for this one
         val known = ownWords(chat).mapTo(HashSet()) { it.id }
         val went = outbox.send(text, emptyList(), box = false, key = newMessageKey(), once = takesOnce(store.version.value.value?.features), chat = chatId, known = known) { k ->
             publish()

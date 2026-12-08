@@ -61,6 +61,7 @@ class VoiceConversationTest {
         val cannotSpeak = mutableSetOf<String>() // texts botdot can't make
         val sent = mutableListOf<String>()
         var refuse: String? = null
+        var holdSend: CompletableDeferred<Unit>? = null // a send waits for it, as one on its way to botdot does
         var tokens = 0
         val logs = mutableListOf<String>()
         val chat = MutableStateFlow(replyChat)
@@ -75,7 +76,7 @@ class VoiceConversationTest {
                     try { gates[text]?.await(); if (text in cannotSpeak) error("no speech"); text.encodeToByteArray() } catch (e: CancellationException) { cancelled += text; throw e }
                 },
                 token = { "tok${++tokens}" }, mic = mic, sockets = sockets, out = out,
-                send = { text -> sent += text; refuse }, voice = { "v1" }, language = { "en" }, log = { logs += it },
+                send = { text -> sent += text; holdSend?.await(); refuse }, voice = { "v1" }, language = { "en" }, log = { logs += it },
             ),
             chat, drafts, lines, { test.testScheduler.currentTime },
         )
@@ -389,6 +390,28 @@ class VoiceConversationTest {
         r.sockets.opened.last().listener.onClosed(); r.go()
         assertFalse(r.conversation.bar.value.open, "ended")
         assertEquals(listOf("The voice conversation ended: botdot lost the connection to ElevenLabs."), r.notices)
+    }
+
+    @Test fun aConnectionClosedTwiceByTheSocketIsOpenedAgainOnce() = runTest {
+        val r = Rig(this).also { it.start() }
+        val old = r.sockets.opened.single().listener
+        old.onClosed(); old.onClosed(); r.go() // onClosing and then onClosed of the same connection (OkHttp)
+        r.time(1_000)
+        assertEquals(2, r.sockets.opened.size, "one reconnect, not two")
+        old.onClosed(); r.go(); r.time(5_000) // late, from the connection that was left
+        assertEquals(2, r.sockets.opened.size)
+        assertTrue(r.conversation.bar.value.open)
+    }
+
+    @Test fun aSecondTurnSpokenWhileTheFirstIsSendingWaitsForItAndIsSentAfterIt() = runTest {
+        val r = Rig(this).also { it.start() }
+        r.holdSend = CompletableDeferred()
+        r.said("first thing"); r.time(10)
+        r.said("second thing"); r.time(10)
+        assertEquals(listOf("first thing"), r.sent, "the second waits: it is not sent beside the first")
+        r.holdSend!!.complete(Unit); r.go()
+        assertEquals(listOf("first thing", "second thing"), r.sent, "both went, in the order they were said")
+        assertTrue(r.notices.isEmpty(), "no line says one was not sent: ${r.notices}")
     }
 
     @Test fun aConnectionThatOpenedGivesBackItsFailures() = runTest {

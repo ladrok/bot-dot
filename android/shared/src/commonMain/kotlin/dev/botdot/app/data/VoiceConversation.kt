@@ -14,6 +14,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.concurrent.Volatile
 import kotlin.random.Random
 
@@ -90,6 +92,8 @@ class VoiceConversation(
     private val planners = HashMap<String, SpeechText.Planner>()
     private var turn: Turn? = null
     private var sending = false
+    // What the owner said goes one turn after another: a second turn spoken while the first is still on its way waits for it.
+    private val sends = Mutex()
     private var lastStill = Long.MIN_VALUE / 2
     private var ackFillers = ArrayList<Filler>()
     private var stillFillers = ArrayList<Filler>()
@@ -209,7 +213,7 @@ class VoiceConversation(
         sending = true
         scope.launch {
             try {
-                val why = ports.send(text)
+                val why = sends.withLock { ports.send(text) }
                 if (why == null) mark(t, "sent") else { t.timer?.cancel(); if (turn === t) turn = null; _notices.tryEmit(why) }
             } catch (e: CancellationException) {
                 throw e

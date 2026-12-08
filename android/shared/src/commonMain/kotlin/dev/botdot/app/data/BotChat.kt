@@ -401,8 +401,10 @@ class BotChat(
      * What the owner said in a voice conversation (ADR 328), sent as their message and marked as spoken (`voice: true`):
      * null once it went, else the line that says why it did not. It has no message box to go back to.
      */
-    suspend fun sendSpoken(text: String): String? =
-        if (submit(text, emptyList(), box = false, key = messageKey(), voice = true)) null else outbox.note ?: tr("Not sent.")
+    suspend fun sendSpoken(text: String): String? {
+        outbox.untilFree() // a message still on its way (typed or spoken) is not refused for this one
+        return if (submit(text, emptyList(), box = false, key = messageKey(), voice = true)) null else outbox.note ?: tr("Not sent.")
+    }
 
     /**
      * The small × under [runId]'s quick answers ([dismissed] true), or Undo (false): the row goes or comes back at once,

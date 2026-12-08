@@ -15,7 +15,7 @@ import org.robolectric.annotation.Config
 
 /** A voice conversation ends when its chat leaves the screen, not only when the app goes to the background (ADR 328). */
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class)
+@Config(sdk = [35], application = Application::class)
 class HangUpWhenLeftTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 

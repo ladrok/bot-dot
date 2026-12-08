@@ -372,6 +372,7 @@ class ChiefChatModel(private val app: BotDotApp, start: String) : ViewModel() {
      * a box, attachments or card: null once it went, else the line that says why it did not.
      */
     suspend fun sendSpoken(text: String): String? {
+        outbox.untilFree() // a message still on its way (typed or spoken) is not refused for this one
         val known = ownWords(chat).mapTo(HashSet()) { it.id }
         val went = app.scope.async {
             outbox.send(text, emptyList(), box = false, key = messageKey(), once = takesOnceIn(app), chat = chatId, known = known) { k ->

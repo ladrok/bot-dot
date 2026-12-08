@@ -101,6 +101,8 @@ class OkHttpVoiceSockets(private val client: OkHttpClient = Api.CLIENT) : VoiceS
         val ws = sockets.newWebSocket(Request.Builder().url(url).build(), object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) = listener.onOpen()
             override fun onMessage(webSocket: WebSocket, text: String) = listener.onMessage(text)
+            // ElevenLabs closes the socket: OkHttp calls onClosed only once we answer the close, which nothing else does.
+            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) { webSocket.close(1000, null); listener.onClosed() }
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = listener.onClosed()
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = listener.onClosed()
         })

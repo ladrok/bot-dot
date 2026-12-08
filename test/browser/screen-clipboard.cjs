@@ -220,6 +220,18 @@ function vncServer(sock, got, ext) {
         document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
       }, owner);
     };
+    // The Alt and Super keys the computer was sent and let go of with no other key pressed between: a GTK Firefox (Camoufox)
+    // takes a lone Alt as "show the menu bar" and the Ctrl+V after it goes to the menu bar (screen/viewer/paste-keys.js).
+    const lonePresses = (log) => {
+      const down = new Map();
+      const lone = [];
+      for (const e of log) {
+        const m = /^key (down|up) ([0-9a-f]+)$/.exec(e);
+        if (!m) continue;
+        if (m[1] === 'down') { if (down.has(m[2])) continue; for (const k of down.keys()) down.set(k, true); down.set(m[2], false); } else { if (down.get(m[2]) === false && /^ff(e9|eb|ec)$/.test(m[2])) lone.push(m[2]); down.delete(m[2]); }
+      }
+      return lone;
+    };
     // The keys the computer has down after the log so far (what was pressed and not let go of).
     const downAfter = (log, until = log.length) => {
       const down = new Set();
@@ -340,7 +352,8 @@ function vncServer(sock, got, ext) {
         if (e === 'key down 76') atV = [...down].sort();
       }
       assert.deepEqual(atV, ['76', 'ffe3'], `[${cmd}] only Ctrl is held for the V, no Alt and no Super: ${got.log.join(', ')}`);
-      assert.deepEqual(got.log.filter((e) => e.startsWith('key')).slice(-5), ['key down ffe3', 'key down 76', 'key up 76', 'key up ffe3', `key down ${held}`], `[${cmd}] the paste is Ctrl down, V, V up, Ctrl up, and the ⌘ the owner holds is pressed again`);
+      assert.deepEqual(got.log.filter((e) => e.startsWith('key')).slice(-6), ['key down 76', 'key up 76', 'key up ffe3', `key down ${held}`, 'key down ffe3', 'key up ffe3'], `[${cmd}] the paste is V with Ctrl, Ctrl up, the ⌘ the owner holds pressed again, and a key after it`);
+      assert.deepEqual(lonePresses(got.log), [], `[${cmd}] no ⌘ (Alt, Super) is let go of alone, the way a Firefox shows its menu bar and takes the Ctrl+V: ${got.log.join(', ')}`);
       // The owner still holds ⌘ and presses S: the computer has the ⌘ keys down when S arrives, with no Ctrl.
       await page.keyboard.press('KeyS');
       await waitFor(() => got.log.includes('key down 73'), { what: `[${cmd}] the S after the paste` });
@@ -350,6 +363,26 @@ function vncServer(sock, got, ext) {
       await page.waitForTimeout(100);
       assert.deepEqual(downAfter(got.log), [], `[${cmd}] nothing is left held: ${got.log.join(', ')}`);
       assert.equal(got.log.filter((e) => e === 'key down 76').length, 1, `[${cmd}] one V press`);
+    }
+
+    // The owner's own ⌘+V is a tap: ⌘ down, V down and up, ⌘ up, all within a moment, before the paste has gone. The computer
+    // is sent the Alt of ⌘ and its release around the owner's V: with Ctrl pressed between them it is no lone Alt.
+    for (const cmd of ['MetaLeft', 'MetaRight']) {
+      const owner = `Tapped on a Mac, ${cmd}`;
+      await setClip(owner);
+      await page.locator('#screen canvas').click({ position: { x: 100, y: 100 } });
+      reset();
+      await page.evaluate(() => { window.pastes = 0; });
+      await page.keyboard.down(cmd);
+      await page.keyboard.press('KeyV');
+      await page.keyboard.up(cmd);
+      await pasteEventIfNone(owner);
+      await waitFor(() => got.log.includes('key up 76'), { what: `[${cmd}] the tapped paste to reach the computer` });
+      await page.waitForTimeout(400);
+      assert.equal(got.clipboard, owner, `[${cmd}] the owner's text arrived`);
+      assert.deepEqual(lonePresses(got.log), [], `[${cmd}] no ⌘ (Alt, Super) is let go of alone: ${got.log.join(', ')}`);
+      assert.equal(got.log.filter((e) => e === 'key down 76').length, 1, `[${cmd}] one V press: ${got.log.join(', ')}`);
+      assert.deepEqual(downAfter(got.log), [], `[${cmd}] nothing is left held: ${got.log.join(', ')}`);
     }
 
     // Ctrl+V on a Mac is no paste: the browser makes no paste event, and the page lets the key through, so the computer

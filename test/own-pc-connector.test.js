@@ -1,0 +1,213 @@
+// The own PC's connector (deploy/own-pc/connector.py, ADR 331) against the account's server side (lib/own-pc.js) and a
+// scripted fake server: it dials with the key, says what the PC is, reconnects with a growing backoff, runs call 1
+// (stdin, environment, user, folder, a time limit that ends the whole tree, output cut at 2 MB), runs two calls at once,
+// and stops and disables itself when told it was removed. It is Python: the tests run the file with the python3 of
+// this machine (3.9 or newer), as test/bridge-log.test.js does.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const net = require('node:net');
+const http = require('node:http');
+const { spawn, execFileSync } = require('node:child_process');
+const ownPc = require('../lib/own-pc');
+
+const CONNECTOR = path.join(__dirname, '..', 'deploy', 'own-pc', 'connector.py');
+const python = (() => {
+  for (const bin of ['python3.12', 'python3.11', 'python3.10', 'python3']) {
+    try { if (execFileSync(bin, ['-c', 'import sys; print(sys.version_info >= (3, 9))'], { encoding: 'utf8' }).trim() === 'True') return bin; } catch { /* not here */ }
+  }
+  return null;
+})();
+const skip = python ? false : 'no python3 of 3.9 or newer here';
+const waitFor = async (fn, what, ms = 8000) => { const end = Date.now() + ms; for (;;) { const v = await fn(); if (v) return v; if (Date.now() > end) throw new Error(`Timed out: ${what}`); await new Promise((r) => setTimeout(r, 25)); } };
+
+// An account's server side on a port, and a connector process dialling it.
+async function setup({ env = {}, link = true } = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-test-connector-'));
+  const pc = ownPc.create(dir);
+  const server = http.createServer();
+  server.on('upgrade', (req, socket, head) => pc.accept(req, socket, head));
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const port = server.address().port;
+  const key = (await pc.trade(pc.makeLine().code, null)).key;
+  const state = path.join(dir, 'state');
+  const disabled = path.join(dir, 'disabled');
+  const log = [];
+  let child = null;
+  const start = (extra = {}) => {
+    child = spawn(python, [CONNECTOR], {
+      env: {
+        PATH: process.env.PATH, BOTDOT_LINK: `ws://127.0.0.1:${port}/link/tester`, BOTDOT_KEY: key, BOTDOT_STATE: state,
+        BOTDOT_BACKOFF_MIN: '0.05', BOTDOT_BACKOFF_MAX: '0.3', BOTDOT_DISABLE: `touch ${disabled}`, ...env, ...extra,
+      },
+      stdio: ['ignore', 'ignore', 'pipe'],
+    });
+    child.stderr.on('data', (c) => log.push(String(c)));
+    child.exited = new Promise((r) => child.on('exit', (code, signal) => r({ code, signal })));
+    return child;
+  };
+  if (link) { start(); await waitFor(() => pc.connected(), `the connector to say hello (${log.join('')})`); }
+  return {
+    dir, pc, port, key, state, disabled, log, start, server, get child() { return child; },
+    async done() {
+      if (child && child.exitCode === null && child.signalCode === null) { child.kill('SIGKILL'); await child.exited; }
+      pc.close();
+      await new Promise((r) => server.close(r));
+      fs.rmSync(dir, { recursive: true, force: true });
+    },
+  };
+}
+
+test('the connector dials with the key, says what this PC is, and writes that it is connected', { skip }, async () => {
+  const s = await setup();
+  try {
+    const st = s.pc.status();
+    assert.equal(st.connected, true);
+    assert.equal(st.name, os.hostname());
+    assert.equal(st.cpus, os.cpus().length);
+    assert.ok(st.memory > 1e8 && st.memory <= os.totalmem() * 1.01, `memory ${st.memory}`);
+    assert.match(st.system, new RegExp(os.type() === 'Darwin' ? 'Darwin' : 'Linux'));
+    assert.ok(st.version);
+    assert.match(fs.readFileSync(s.state, 'utf8'), /^connected \d+\n$/);
+    assert.equal(execFileSync(python, [CONNECTOR, '--version'], { encoding: 'utf8' }).trim(), st.version);
+  } finally { await s.done(); }
+});
+
+test('call 1 runs a command with stdin, its environment and folder, and answers its exit code, stdout and stderr', { skip }, async () => {
+  const s = await setup();
+  try {
+    const r = await s.pc.run({ argv: ['sh', '-c', 'cat; echo "$GREETING $PWD" >&2; exit 3'], stdin: 'from stdin', env: { GREETING: 'hi' }, cwd: os.tmpdir() });
+    assert.equal(r.exit, 3);
+    assert.equal(r.stdout, 'from stdin');
+    assert.equal(r.stderr.trim(), `hi ${fs.realpathSync(os.tmpdir())}`);
+    assert.equal(r.timedOut, false);
+    assert.equal(r.truncated, false);
+    // Bytes that are not text come back whole.
+    const bytes = Buffer.from([0, 255, 13, 10, 200]);
+    assert.deepEqual((await s.pc.run({ argv: ['cat'], stdin: bytes })).bytes.stdout, bytes);
+    // A secret in the environment is the command's, and is on no command line.
+    const secret = 'sekrit-value-1234';
+    const env = await s.pc.run({ argv: ['sh', '-c', 'echo "$S"; ps -o args= -p $$'], env: { S: secret } });
+    assert.ok(env.stdout.startsWith(`${secret}\n`));
+    assert.ok(!env.stdout.split('\n').slice(1).join('\n').includes(secret), 'not on its command line');
+  } finally { await s.done(); }
+});
+
+test('call 1 runs as the user it is asked, and says when there is no such user or the command is not there', { skip }, async () => {
+  const s = await setup();
+  try {
+    const me = os.userInfo().username;
+    const r = await s.pc.run({ argv: ['sh', '-c', 'echo "$USER $HOME"'], user: me });
+    assert.equal(r.stdout.trim(), `${me} ${os.userInfo().homedir}`);
+    await assert.rejects(s.pc.run({ argv: ['true'], user: 'no-such-user-here' }), /no user no-such-user-here/);
+    await assert.rejects(s.pc.run({ argv: ['/no/such/command'] }), (e) => e.code === 'failed' && /could not start/.test(e.message));
+  } finally { await s.done(); }
+});
+
+test('a time limit ends the command and everything it started, and says it ran out of time', { skip }, async () => {
+  const s = await setup();
+  try {
+    const t = Date.now();
+    const r = await s.pc.run({ argv: ['sh', '-c', 'sleep 300 & sleep 300 & echo $!; wait'], timeoutMs: 700 });
+    assert.equal(r.timedOut, true);
+    assert.ok(Date.now() - t < 6000, 'it did not wait for the sleeps');
+    const pid = Number(r.stdout.trim());
+    assert.ok(pid > 1);
+    await waitFor(() => { try { process.kill(pid, 0); return false; } catch (e) { return e.code === 'ESRCH'; } }, 'the command\'s own background program to be gone');
+    // One that ignores the first signal is ended too.
+    const stubborn = await s.pc.run({ argv: ['sh', '-c', "trap '' TERM; echo $$; while true; do sleep 1; done"], timeoutMs: 500 });
+    assert.equal(stubborn.timedOut, true);
+    const stubbornPid = Number(stubborn.stdout.trim());
+    await waitFor(() => { try { process.kill(stubbornPid, 0); return false; } catch (e) { return e.code === 'ESRCH'; } }, 'the stubborn one to be gone');
+  } finally { await s.done(); }
+});
+
+test('output is cut at 2 MB for each of stdout and stderr, and the answer says so', { skip }, async () => {
+  const s = await setup();
+  try {
+    const r = await s.pc.run({ argv: ['sh', '-c', 'head -c 3000000 /dev/zero | tr "\\0" a; head -c 100 /dev/zero | tr "\\0" b >&2'] });
+    assert.equal(r.bytes.stdout.length, 2 * 1024 * 1024);
+    assert.equal(r.stderr.length, 100);
+    assert.equal(r.truncated, true);
+    assert.equal(r.exit, 0);
+  } finally { await s.done(); }
+});
+
+test('two calls run at once, each answered by its own id', { skip }, async () => {
+  const s = await setup();
+  try {
+    const slow = s.pc.run({ argv: ['sh', '-c', 'sleep 1; echo slow'] });
+    const t = Date.now();
+    const fast = await s.pc.run({ argv: ['echo', 'fast'] });
+    assert.equal(fast.stdout.trim(), 'fast');
+    assert.ok(Date.now() - t < 900, 'the fast one did not wait for the slow one');
+    assert.equal((await slow).stdout.trim(), 'slow');
+    const many = await Promise.all(Array.from({ length: 20 }, (_, i) => s.pc.run({ argv: ['sh', '-c', `echo ${i}`] })));
+    assert.deepEqual(many.map((r) => r.stdout.trim()), Array.from({ length: 20 }, (_, i) => String(i)));
+  } finally { await s.done(); }
+});
+
+test('it reconnects by itself, after the server drops it, and says away meanwhile', { skip }, async () => {
+  const s = await setup();
+  try {
+    s.pc.close(); // the account's server lets every connection go
+    await waitFor(() => !s.pc.connected(), 'away');
+    await waitFor(() => s.pc.connected(), 'connected again', 8000);
+    assert.equal((await s.pc.run({ argv: ['echo', 'back'] })).stdout.trim(), 'back');
+  } finally { await s.done(); }
+});
+
+test('with nobody answering it tries again with a growing wait that stops growing', { skip }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-test-connector-'));
+  const times = [];
+  const server = net.createServer((sock) => { times.push(Date.now()); sock.destroy(); });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const child = spawn(python, [CONNECTOR], {
+    env: { PATH: process.env.PATH, BOTDOT_LINK: `ws://127.0.0.1:${server.address().port}/link/x`, BOTDOT_KEY: 'k', BOTDOT_STATE: path.join(dir, 's'), BOTDOT_BACKOFF_MIN: '0.1', BOTDOT_BACKOFF_MAX: '0.8' },
+    stdio: 'ignore',
+  });
+  try {
+    await waitFor(() => times.length >= 7, 'seven attempts', 15000);
+    const gaps = times.slice(1).map((t, i) => t - times[i]);
+    // 0.2, 0.4, then 0.8 and no more (each ±20%): the first gaps grow, and none is above the cap.
+    assert.ok(gaps[0] < gaps[1] && gaps[1] < gaps[2] + 200, `growing: ${gaps}`);
+    assert.ok(gaps[0] < gaps[3] - 200, `longer later: ${gaps}`);
+    assert.ok(gaps.every((g) => g < 1100), `capped: ${gaps}`);
+    assert.ok(gaps.slice(3).every((g) => g > 500), `stays long: ${gaps}`);
+  } finally { child.kill('SIGKILL'); server.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('told that the PC was removed, it disables its unit and stops', { skip }, async () => {
+  const s = await setup();
+  try {
+    await s.pc.remove();
+    const { code } = await Promise.race([s.child.exited, new Promise((_, rej) => setTimeout(() => rej(new Error('it kept running')), 8000))]);
+    assert.equal(code, 0);
+    assert.ok(fs.existsSync(s.disabled), 'its unit was disabled');
+    assert.match(fs.readFileSync(s.state, 'utf8'), /^removed /);
+  } finally { await s.done(); }
+});
+
+test('a server that no longer knows its key three times in a row stops it too', { skip }, async () => {
+  const s = await setup({ link: false });
+  try {
+    await s.pc.remove(); // the key is forgotten while the PC was away
+    s.start();
+    const { code } = await Promise.race([s.child.exited, new Promise((_, rej) => setTimeout(() => rej(new Error('it kept running')), 8000))]);
+    assert.equal(code, 0);
+    assert.ok(fs.existsSync(s.disabled));
+  } finally { await s.done(); }
+});
+
+test('without its address or key it says so and stops', { skip }, async () => {
+  const r = await new Promise((resolve) => {
+    const c = spawn(python, [CONNECTOR], { env: { PATH: process.env.PATH }, stdio: ['ignore', 'ignore', 'pipe'] });
+    let err = '';
+    c.stderr.on('data', (d) => { err += d; });
+    c.on('exit', (code) => resolve({ code, err }));
+  });
+  assert.notEqual(r.code, 0);
+  assert.match(r.err, /BOTDOT_LINK and BOTDOT_KEY/);
+});

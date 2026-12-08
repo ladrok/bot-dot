@@ -2006,6 +2006,11 @@
   "Download the script": "Unduh skrip",
   "New line": "Baris perintah baru",
   "Remove this PC? Its connector stops and disables itself, and your bots can no longer reach it. Nothing else is deleted from it.": "Hapus PC ini? Konektornya berhenti dan menonaktifkan dirinya sendiri, dan bot-botmu tidak bisa lagi menjangkaunya. Tidak ada hal lain yang dihapus darinya.",
+  "Copy its files to your own PC?": "Salin file-nya ke PC-mu sendiri?",
+  "Copy the bots' files to your own PC?": "Salin file bot ke PC-mu sendiri?",
+  "Remove this PC? {n} bots will move to the account's computer ({place}), starting with empty folders; their files stay on your PC. The connector stops and disables itself, and nothing else is deleted from the PC.": {
+    "other": "Hapus PC ini? {n} bot akan pindah ke komputer akun ({place}) dengan folder kosong; file mereka tetap ada di PC-mu. Konektor berhenti dan menonaktifkan dirinya sendiri, dan tidak ada hal lain yang dihapus dari PC."
+  },
   "Your bots will work on your own PC, with empty folders. Their files stay where they are.": "Bot-mu akan bekerja di PC sendiri, dengan folder kosong. File mereka tetap di tempatnya.",
   "Your bots will work here, with empty folders. Their files stay on your own PC.": "Bot-mu akan bekerja di sini, dengan folder kosong. File mereka tetap di PC sendiri.",
   "Your bots will work on the Boat PC, with empty folders. Their files stay on your own PC.": "Bot-mu akan bekerja di Boat PC, dengan folder kosong. File mereka tetap di PC sendiri.",

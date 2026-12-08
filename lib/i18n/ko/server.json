@@ -857,6 +857,7 @@
   "Checking your own PC": "내 PC 확인 중",
   "Not done: the owner links or removes their own PC, in Settings → Computer. Nothing was changed.": "하지 않았어요: 내 PC 연결과 제거는 소유자가 설정 → 컴퓨터에서 해요. 바뀐 것은 없어요.",
   "A PC can't reach your botdot yet.": "PC가 아직 botdot에 연결할 수 없어요.",
+  "A bot's files are still being copied to or from your own PC: remove it once that is done.": "봇 파일을 내 PC로 또는 내 PC에서 아직 복사하는 중이에요. 끝난 뒤에 제거해 주세요.",
   "your own PC is away": "내 PC 연결이 끊겨 있음",
   "Your own PC is away since {since}. Its files can't be shown now, and nothing is shown from this machine instead.": "내 PC가 {since}부터 연결이 끊겨 있어요. 지금은 PC의 파일을 보여 줄 수 없고, 대신 이 컴퓨터의 파일을 보여 주지도 않아요.",
   "Your own PC is away. Its files can't be shown now, and nothing is shown from this machine instead.": "내 PC 연결이 끊겨 있어요. 지금은 PC의 파일을 보여 줄 수 없고, 대신 이 컴퓨터의 파일을 보여 주지도 않아요.",

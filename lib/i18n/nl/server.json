@@ -866,6 +866,7 @@
   "Checking your own PC": "Je eigen pc controleren",
   "Not done: the owner links or removes their own PC, in Settings → Computer. Nothing was changed.": "Niet gedaan: de eigenaar koppelt of verwijdert de eigen pc in Instellingen → Computer. Er is niets gewijzigd.",
   "A PC can't reach your botdot yet.": "Een pc kan je botdot nog niet bereiken.",
+  "A bot's files are still being copied to or from your own PC: remove it once that is done.": "De bestanden van een bot worden nog naar of van je eigen pc gekopieerd: verwijder hem als het klaar is.",
   "your own PC is away": "je eigen pc is offline",
   "Your own PC is away since {since}. Its files can't be shown now, and nothing is shown from this machine instead.": "Je eigen pc is offline sinds {since}. De bestanden ervan kunnen nu niet worden getoond, en er wordt ook niets van deze computer getoond in plaats daarvan.",
   "Your own PC is away. Its files can't be shown now, and nothing is shown from this machine instead.": "Je eigen pc is offline. De bestanden ervan kunnen nu niet worden getoond, en er wordt ook niets van deze computer getoond in plaats daarvan.",

@@ -431,7 +431,8 @@ fun SettingsScreen(
             // only where it is shown.
             val pcShown = dev.botdot.app.data.OwnPcRules.shows(server?.features, adv) && ownPc != null
             val shownPlace = if (pcShown) computerPlace else computerPlace?.takeUnless { it.place == "own" }
-            val sizeShown = boatSizes != null && (shownPlace == null || shownPlace.place == "boat")
+            // From the real place, not the one shown: with Advanced off an account on the own PC shows no boat.dev size.
+            val sizeShown = boatSizes != null && (computerPlace == null || computerPlace?.place == "boat")
             // The account's own boat.dev key (ADR 263), with Advanced on: added, replaced or removed here, and while the account
             // pays with it the owner moves the account's computer and chooses its size, not the admin.
             if ((dev.botdot.app.data.BoatKey.shows(server?.features, adv) && boatKey != null) || pcShown) {
@@ -469,7 +470,7 @@ fun SettingsScreen(
                         else scope.launch { runCatching { api!!.setComputerPlace(to, false) }.onSuccess { computerPlace = it; saved() }.onError { tell(it.message ?: tr("Couldn't save")) } }
                     }
                 }
-                boatSizes?.takeIf { shownPlace == null || shownPlace.place == "boat" }?.let { b ->
+                boatSizes?.takeIf { computerPlace == null || computerPlace?.place == "boat" }?.let { b ->
                     // A new size reaches each machine when it starts next.
                     Choice(tr("Size"), b.size, b.offered) { size ->
                         scope.launch { runCatching { api!!.setBoatSize(size) }.onSuccess { boatSizes = it; saved() }.onError { tell(it.message ?: tr("Couldn't save")) } }

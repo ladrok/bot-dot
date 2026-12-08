@@ -758,6 +758,7 @@ class Stream:
         self.credit = window  # bytes this side may still send to botdot
         self.queue = []  # pieces from botdot for the port; None is "botdot sends no more"
         self.unacked = 0  # bytes botdot sent that are not written to the port yet
+        self.peer_half = False  # botdot said it sends no more
         self.closed = False
         self.sock = None
         self.read_eof = False
@@ -805,14 +806,21 @@ class Stream:
                     data = base64.b64decode(msg.get("data") or "", validate=True)
                 except (ValueError, TypeError):
                     data = None
-                if not data or len(data) > STREAM_PIECE or self.unacked + len(data) > STREAM_WINDOW:
-                    data = False
+                if not data or len(data) > STREAM_PIECE:
+                    data = "botdot sent a piece of the stream that is empty or too big"
+                elif self.peer_half:
+                    data = "botdot sent more after it said it sends no more"
+                elif self.unacked + len(data) > STREAM_WINDOW:
+                    data = "botdot sent more than the stream's window"
                 else:
                     self.unacked += len(data)
                     self.queue.append(data)
                     self.cond.notify_all()
                     return
             elif kind == "half":
+                if self.peer_half:
+                    return
+                self.peer_half = True
                 self.queue.append(None)
                 self.cond.notify_all()
                 return
@@ -826,8 +834,8 @@ class Stream:
                 data = None
             else:
                 return
-        if data is False:
-            self.fail("botdot sent more than the stream's window")
+        if isinstance(data, str):
+            self.fail(data)
         else:
             self.close()
 

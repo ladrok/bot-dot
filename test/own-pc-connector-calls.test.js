@@ -490,3 +490,27 @@ test('call 7 ends its streams when the connection to botdot drops, so none is le
     await waitFor(() => web.sockets.size === 0, 'the port to see the connection close');
   } finally { await web.close(); await s.done(); }
 });
+
+test("call 7: bytes from botdot after its half, or a bad piece, end the stream with the connector's reason, not held without a word", { skip }, async () => {
+  const s = await setup();
+  const ownPcStream = require('../lib/own-pc-stream');
+  // A port that keeps its own side open after the connector's half-close, so the stream is still there for what follows.
+  const held = new Set();
+  const server = net.createServer({ allowHalfOpen: true }, (c) => { held.add(c); c.on('close', () => held.delete(c)); c.on('error', () => {}); });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const web = { port: server.address().port, sockets: held, close: () => new Promise((r) => { for (const c of held) c.destroy(); server.close(r); }) };
+  const real = ownPcStream.create;
+  try {
+    for (const [after, re] of [[true, /no more/], [false, /empty|too big/]]) {
+      let raw;
+      ownPcStream.create = (o) => { raw = o.send; return real(o); };
+      const pipe = s.pc.stream({ port: web.port, graceMs: 60_000 });
+      ownPcStream.create = real;
+      await waitFor(() => web.sockets.size > 0, 'the stream to open');
+      if (after) { pipe.stdin.end(); await new Promise((r) => setTimeout(r, 200)); raw({ type: 'data', data: Buffer.from('more').toString('base64') }); } else raw({ type: 'data', data: '' });
+      await Promise.race([done(pipe), new Promise((r, j) => setTimeout(() => j(new Error(`the stream did not end (${after ? 'after half' : 'bad piece'})`)), 5000).unref())]);
+      assert.match(String(pipe.why), re, `${after ? 'after half' : 'bad piece'}: ${pipe.why}`);
+      for (const c of held) c.destroy();
+    }
+  } finally { ownPcStream.create = real; await web.close(); await s.done(); }
+});

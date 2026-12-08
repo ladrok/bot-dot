@@ -37,7 +37,7 @@ async function setup({ kit = 'ready', kitAfter = 'ready', looks = 0, early = fal
   const key = (await pc.trade(pc.makeLine().code, null)).key;
   const sim = {
     calls: [], kit, kitAfter, installing: looks, files: new Map(), screens: new Set(), bridges: new Set(), bridgeDown: false,
-    secrets: [], kitStarts: 0, endFails: false, failedStep: 'Camoufox (exit 1)', requests: [],
+    secrets: [], proxyFails: false, kitStarts: 0, endFails: false, failedStep: 'Camoufox (exit 1)', requests: [],
   };
   const answer = (c) => {
     sim.calls.push(c);
@@ -58,6 +58,7 @@ async function setup({ kit = 'ready', kitAfter = 'ready', looks = 0, early = fal
       if (c.argv[0] === '/usr/bin/python3' && c.argv[3] === S.TYPE_SECRET) {
         const payload = JSON.parse(un(c.stdin).toString());
         sim.secrets.push({ payload, user: c.user, socket: c.argv[4] });
+        if (sim.proxyFails && payload.op === 'proxy') return out('{"ok":false,"error":"the proxy was refused"}\n');
         if (sim.bridgeDown) return out('{"ok":false,"down":true,"error":"Camoufox isn\'t open."}\n');
         return out(`${JSON.stringify(payload.op === 'proxy' ? { ok: true, proxyTaken: true } : { ok: true, op: payload.op })}\n`);
       }
@@ -419,6 +420,73 @@ test("a screen that starts for a bot with no proxy handed to it takes a proxy fi
     assert.deepEqual(await s.facade.setProxy('ann', { name: 'p', server: 'x', user: 'u', pass: 'p4ss' }), { ok: true });
     await s.facade.request('ann', '/status');
     assert.equal(rms().length, 1, 'its own proxy file is left alone');
+  } finally { await s.done(); }
+});
+
+// The PC reconnects in the middle of a run (it rebooted): the run's proxy was handed to the bridge once, as the run started, and the
+// new connection's bridge knows nothing of it. A bot with a proxy never goes out without it (ADR 171, review of #2135).
+const proxyHands = (s) => s.sim.secrets.filter((x) => x.payload.op === 'proxy');
+const proxyFileRms = (s) => s.sim.calls.filter((c) => c.op === 'run' && c.argv[0] === 'rm' && c.argv[3] === '/home/browser/proxy-11.json');
+async function pcReboots(s) {
+  s.ws.close();
+  await waitFor(() => !s.pc.connected(), 'the PC to go');
+  s.sim.screens.clear();
+  s.sim.bridges.clear();
+  s.link = await s.dial();
+}
+const PROXY = { name: 'p', server: 'x', user: 'u', pass: 'p4ss' };
+
+test("a bot with a proxy whose PC reconnects: its next screen tool hands the proxy to the new bridge, and its proxy file is not taken away", async () => {
+  const s = await setup();
+  try {
+    assert.deepEqual(await s.facade.setProxy('ann', PROXY), { ok: true });
+    await s.facade.request('ann', '/status');
+    assert.equal(proxyHands(s).length, 1);
+    assert.equal(proxyFileRms(s).length, 0);
+    await pcReboots(s);
+    await s.facade.request('ann', '/status');
+    assert.equal(supervisorStarts(s).length, 2, 'the screen started again');
+    assert.equal(proxyFileRms(s).length, 0, "the bot's own proxy file stays");
+    const hands = proxyHands(s);
+    assert.equal(hands.length, 2, 'handed again, without applyProxy running');
+    assert.equal(hands[1].payload.proxy.pass, 'p4ss');
+    assert.equal(hands[1].user, 'browser');
+    const bridgeStart = s.screenCalls('start').filter((c) => c.argv.includes('/usr/local/bin/camoufox-browser')).at(-1);
+    assert.ok(s.sim.calls.indexOf(bridgeStart) < s.sim.calls.findLastIndex((c) => c.op === 'run' && c.argv[3] === S.TYPE_SECRET), 'handed after the bridge started');
+    // Handed on this connection: a second tool hands nothing more.
+    await s.facade.request('ann', '/status');
+    assert.equal(proxyHands(s).length, 2);
+  } finally { await s.done(); }
+});
+
+test('a bot without a proxy, or whose proxy was taken away, still gets a clean proxy file when its screen starts on a new connection', async () => {
+  const s = await setup();
+  try {
+    await s.facade.request('ann', '/status'); // never given one
+    assert.equal(proxyFileRms(s).length, 1);
+    assert.deepEqual(await s.facade.setProxy('ann', PROXY), { ok: true });
+    assert.deepEqual(await s.facade.setProxy('ann', null), { ok: true });
+    await pcReboots(s);
+    await s.facade.request('ann', '/status');
+    assert.equal(proxyFileRms(s).length, 2, 'taken away again');
+    assert.equal(proxyHands(s).filter((x) => x.payload.proxy).length, 1, 'no proxy handed again');
+  } finally { await s.done(); }
+});
+
+test("a proxy that can't be handed to the new bridge fails the screen tool with its reason, and the next tool tries again", async () => {
+  const s = await setup();
+  try {
+    assert.deepEqual(await s.facade.setProxy('ann', PROXY), { ok: true });
+    await s.facade.request('ann', '/status');
+    await pcReboots(s);
+    s.sim.proxyFails = true;
+    await assert.rejects(s.facade.request('ann', '/status'), /proxy was refused/);
+    await assert.rejects(s.facade.browserTool('ann', { op: 'snapshot' }), /proxy was refused/);
+    assert.equal(s.sim.secrets.filter((x) => x.payload.op === 'snapshot').length, 0, 'no browser call went out without its proxy');
+    s.sim.proxyFails = false;
+    const r = await s.facade.request('ann', '/status');
+    assert.equal(r.ok, true);
+    assert.equal(proxyFileRms(s).length, 0);
   } finally { await s.done(); }
 });
 

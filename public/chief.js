@@ -455,6 +455,7 @@ function renderChief() {
   // Mentions in your messages follow renamed bots, jobs and skills (the bot thread does the same).
   const drawn = $('#chat-thread').dataset.mentions;
   if (state.chatId && drawn && drawn !== mentionSig()) showChat(state.chatId);
+  if (typeof Voice === 'object') Voice.attachChief($('form.composer', root)); // the voice button, with a key saved (voice.js, ADR 328)
   renderChatList();
   renderRecentChats();
 }
@@ -944,8 +945,11 @@ async function stopChief(id = state.chatId) {
 // From Send until botdot answers the message stands in the chat as the page's own bubble (sentAtOnce), with
 // "Working" under it; the answer puts botdot's version in its place, and a send that failed takes it away.
 async function sendToChief(text, attachments = [], key = messageKey()) { return sendToChiefAbout(text, attachments, key, null); }
+// What the owner said in a voice conversation with the Chief (voice.js), sent as their message and marked as spoken
+// (docs/api.md, `voice`): to the chat that is open, a new one when none is.
+globalThis.sendVoiceMessageToChief = (text) => sendToChiefAbout(text, [], messageKey(), null, true);
 // The message box's send: the same, with the board tile the owner pointed at (board-edit.js), if any.
-async function sendToChiefAbout(text, attachments, key, card) {
+async function sendToChiefAbout(text, attachments, key, card, voice = false) {
   let id = state.chatId;
   const fresh = !id;
   let at = `chief:${id || ''}`; // the chat the bubble stands in: the new one has no id until it is made
@@ -961,7 +965,7 @@ async function sendToChiefAbout(text, attachments, key, card) {
       state.chatNew = false;
       sentMoved(at, at = `chief:${id}`);
     }
-    took = await api(`/chief/chats/${id}/messages`, { method: 'POST', body: { text, attachments, key, ...(card ? { card: card.card, project: card.project } : {}) } });
+    took = await api(`/chief/chats/${id}/messages`, { method: 'POST', body: { text, attachments, key, ...(card ? { card: card.card, project: card.project } : {}), ...(voice ? { voice: true } : {}) } });
   } catch (e) {
     sentOver(at, key, false); // it did not go: nothing of it stays in the chat
     placeStatusLines();
@@ -1030,6 +1034,7 @@ function followChief(id) {
   if (state.chatStream) state.chatStream.close();
   const es = new EventSource(`/api/chief/chats/${id}/stream`);
   state.chatStream = es;
+  if (typeof Voice === 'object') Voice.chiefStarted(id); // a voice conversation times its turns from it (voice.js)
   es.onmessage = (msg) => {
     if (state.chatId !== id) return es.close();
     const ev = JSON.parse(msg.data);
@@ -1044,6 +1049,7 @@ function followChief(id) {
     } else if (ev.type === 'reply_draft') {
       // The reply as it is written, in the row of the reply (the last one: the chat may have been drawn again).
       if (showsDrafts()) replyDrafts.say(`chief:${id}`, String(ev.text ?? ''), () => [$$('[data-pending]', thread).pop(), thread]);
+      if (typeof Voice === 'object') Voice.chiefDraft(id, String(ev.text ?? '')); // spoken a sentence at a time, in a voice conversation (voice.js)
     } else if (ev.type === 'action') {
       row?.querySelector('.actions')?.insertAdjacentHTML('beforeend', actionChip(ev.action));
       wireActions(row);
@@ -1058,6 +1064,7 @@ function followChief(id) {
       row?.insertAdjacentHTML('beforebegin', reportBubble(ev.message)); // a bot's file, while the Chief still waits for it
       placeStatusLines(); // it arrives (chiefArrives)
     } else if (ev.type === 'done') {
+      if (typeof Voice === 'object') Voice.chiefEnded(id, ev.message); // what remains of the reply is said, in a voice conversation (voice.js)
       const near = nearEnd(thread); // read before the reply takes its place: it moves only an owner at the end (#1073)
       es.close();
       if (state.chatStream === es) state.chatStream = null;

@@ -1,9 +1,13 @@
-// A voice conversation with a bot, in its chat (ADR 328). The microphone goes to ElevenLabs' realtime speech to text with
-// a single-use token botdot mints (the key never reaches this page); what ElevenLabs hears as a finished turn is sent as
-// the owner's message, marked `voice: true`; the bot's reply is spoken a sentence at a time as its draft grows (ADR 042),
-// through botdot's /api/voice/speak. Speaking over the voice stops it; the bot's run goes on. Loaded after bot-chat.js,
-// which calls Voice.attach (the button), Voice.started, Voice.draft and Voice.ended (a followed run). Uses speech-text.js.
-// While the bot gets going the voice says a short filler, made once for the conversation and kept as audio in the page
+// A voice conversation with a bot, in its chat, or with the Chief of Staff, in a Chief chat (ADR 328). The microphone goes
+// to ElevenLabs' realtime speech to text with a single-use token botdot mints (the key never reaches this page); what
+// ElevenLabs hears as a finished turn is sent as the owner's message, marked `voice: true`; the reply is spoken a sentence
+// at a time as its draft grows (ADR 042), through botdot's /api/voice/speak. Speaking over the voice stops it; the reply
+// goes on. A conversation has a target, the chat it is in: { kind: 'bot', id } or { kind: 'chief' } (a Chief chat: its
+// id is read from state.chatId, and the conversation ends when another chat is shown). Loaded after bot-chat.js and
+// chief.js: bot-chat.js calls Voice.attach (the button), Voice.started, Voice.draft and Voice.ended (a followed run);
+// chief.js calls Voice.attachChief (the button), Voice.chiefStarted, Voice.chiefDraft and Voice.chiefEnded (the Chief's
+// reply on its chat's stream, which has no run: its replies are numbered here, in the order they end). Uses speech-text.js.
+// While the reply is awaited the voice says a short filler, made once for the conversation and kept as audio in the page
 // (ADR 328, "Fillers"); each turn logs where its time went.
 const Voice = (() => {
   const STT = 'wss://api.elevenlabs.io/v1/speech-to-text/realtime';
@@ -19,7 +23,7 @@ const Voice = (() => {
   // between two clauses less often than the 0.3 to 0.5 s of a breath, and 0.4 s sooner than the 1.2 s it was.
   const TURN_SILENCE_SECS = '0.8';
   let info = null; // { key, voice } of GET /api/voice, once read
-  let call = null; // the conversation that is open: { botId, bar, ... }
+  let call = null; // the conversation that is open: { target, chatId (a Chief chat's), replies, bar, ... }
 
   const available = () => !!(state.features.includes('voice-conversation') && info?.key);
   async function load() {
@@ -33,16 +37,20 @@ const Voice = (() => {
   const MIC_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M4 4l16 16"/></svg>';
   const HANG_UP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
-  // The button of a bot's chat, by its message box; the bar opens above the box.
-  function attach(form, bot) {
-    if (call && call.botId !== bot.id) hangUp();
-    if (!info) { load().then(() => { if (info && form.isConnected) attach(form, bot); }); return; }
+  const isChief = (c) => c.target.kind === 'chief';
+  const sameTarget = (c, target) => c.target.kind === target.kind && (target.kind === 'chief' || c.target.id === target.id);
+  // The button of a chat's message box (a bot's or a Chief chat's); the bar opens above the box.
+  function attachTo(form, target) {
+    if (call && !sameTarget(call, target)) hangUp();
+    if (!info) { load().then(() => { if (info && form.isConnected) attachTo(form, target); }); return; }
     if (!available() || $('.voice-btn', form)) return;
     const send = $('.send-btn', form);
     send.insertAdjacentHTML('beforebegin', `<button class="voice-btn" type="button" aria-label="${tr('Voice conversation')}" title="${tr('Voice conversation')}">${MIC}</button>`);
-    $('.voice-btn', form).onclick = () => (call ? hangUp() : start(form, bot));
-    if (call?.botId === bot.id) { call.form = form; $('.voice-btn', form).classList.add('on'); }
+    $('.voice-btn', form).onclick = () => (call ? hangUp() : start(form, target));
+    if (call && sameTarget(call, target)) { call.form = form; $('.voice-btn', form).classList.add('on'); }
   }
+  const attach = (form, bot) => attachTo(form, { kind: 'bot', id: bot.id });
+  const attachChief = (form) => attachTo(form, { kind: 'chief' });
 
   // ---------- speaking ----------
 
@@ -259,17 +267,32 @@ const Voice = (() => {
   async function sendHeard(c, text) {
     report(c.turn);
     clearTimeout(c.turn?.timer);
-    const turn = (c.turn = { at: Date.now(), marks: {}, runId: null, before: new Set(state.runs.filter((r) => r.botId === c.botId).map((r) => r.id)) });
+    const turn = (c.turn = { at: Date.now(), marks: {}, runId: null, before: new Set(replyIds(c)) });
     ensureFillers(c); // a no-op unless the voice changed
     turn.timer = setTimeout(() => acknowledge(c, turn), FILLER_AFTER_MS);
-    try { await globalThis.sendVoiceMessage(c.botId, text); mark(turn, 'sent'); } catch (e) { clearTimeout(turn.timer); if (c.turn === turn) c.turn = null; toast(e.message, true); }
+    c.sending = true; // a Chief chat that is new has no id until the message is sent
+    try {
+      await (isChief(c) ? globalThis.sendVoiceMessageToChief(text) : globalThis.sendVoiceMessage(c.target.id, text));
+      mark(turn, 'sent');
+    } catch (e) { clearTimeout(turn.timer); if (c.turn === turn) c.turn = null; toast(e.message, true); }
+    c.sending = false;
+    if (call === c && isChief(c) && c.chatId == null) c.chatId = state.chatId || null;
     draw(c);
   }
 
-  // ---------- the bot's runs ----------
+  // ---------- the replies ----------
 
-  // A run of this bot that is said: not one that was going when the conversation opened, and no job's or watch's.
-  const eligible = (c, run) => run && run.botId === c.botId && !c.before.has(run.id) && !run.jobId && (run.trigger || 'manual') === 'manual';
+  // The replies the chat has now, to be left out of a turn: a bot's runs; the Chief's reply that is going on, if one is.
+  // (The Chief has no run: its replies are numbered by the page, and the one that is going is the number of those ended.)
+  const chiefReply = (c) => ({ id: `chief:${c.replies}`, chief: true });
+  const chiefReplying = (c) => c.chatId != null && typeof chiefTurns === 'object' && chiefTurns.has(c.chatId);
+  const replyIds = (c, running = false) => (isChief(c)
+    ? (chiefReplying(c) ? [chiefReply(c).id] : [])
+    : state.runs.filter((r) => r.botId === c.target.id && (!running || r.status === 'running')).map((r) => r.id));
+
+  // A reply that is said: not one that was going when the conversation opened. A bot's: no job's or watch's run.
+  const eligible = (c, run) => !!run && !c.before.has(run.id)
+    && (isChief(c) ? run.chief === true : run.botId === c.target.id && !run.jobId && (run.trigger || 'manual') === 'manual');
   const plannerOf = (c, id) => { if (!c.planners.has(id)) c.planners.set(id, SpeechText.planner()); return c.planners.get(id); };
 
   // A followed run of the bot has started (bot-chat.js): the turn's run, when it is the first since the owner's words.
@@ -286,15 +309,47 @@ const Voice = (() => {
     if (!c || !eligible(c, run)) return;
     try { await refresh(); } catch { /* the run as the page has it */ }
     const done = state.runs.find((r) => r.id === run.id);
+    finish(c, run, done?.status === 'success' ? done.result : '');
+  }
+  // The reply is over: what remains of it is said (`reply` is its whole text, '' when it failed or said nothing).
+  function finish(c, run, reply) {
     const p = plannerOf(c, run.id);
-    if (call === c && done?.status === 'success' && done.result) for (const piece of p.end(done.result)) speak(c, run, piece);
+    if (call === c && reply) for (const piece of p.end(reply)) speak(c, run, piece);
     c.planners.delete(run.id);
-    if (c.turn?.runId === run.id && c.turn.marks.sentence == null) report(c.turn); // the run ended without a word to say
+    if (c.turn?.runId === run.id && c.turn.marks.sentence == null) report(c.turn); // the reply ended without a word to say
+  }
+
+  // The Chief's reply, from its chat's stream (chief.js followChief). It is the reply of the chat the conversation is in:
+  // a new chat has no id until the owner's first words are sent, and takes the one the page shows then.
+  function inChief(chatId) {
+    const c = call;
+    if (!c || !isChief(c)) return null;
+    if (c.chatId == null && chatId === state.chatId) c.chatId = chatId;
+    return c.chatId === chatId ? c : null;
+  }
+  function chiefStarted(chatId) {
+    const c = inChief(chatId);
+    if (c && eligible(c, chiefReply(c))) turnOf(c, chiefReply(c));
+  }
+  function chiefDraft(chatId, text) {
+    const c = inChief(chatId);
+    if (c) draftOf(chiefReply(c), text);
+  }
+  // `message` is the reply as the chat has it (the stream's `done`): null or with an error, when none came.
+  function chiefEnded(chatId, message) {
+    const c = inChief(chatId);
+    if (!c) return;
+    const run = chiefReply(c);
+    if (eligible(c, run)) finish(c, run, message && !message.error ? String(message.text || '') : '');
+    c.replies++; // the next reply is another one
   }
 
   // ---------- the bar ----------
 
-  const working = (c) => state.runs.some((r) => r.botId === c.botId && ['running', 'queued'].includes(r.status) && eligible(c, r)) || (typeof queuedIn === 'function' && queuedIn(`bot:${c.botId}`).length > 0);
+  const working = (c) => (isChief(c)
+    ? chiefReplying(c) && eligible(c, chiefReply(c))
+    : state.runs.some((r) => r.botId === c.target.id && ['running', 'queued'].includes(r.status) && eligible(c, r)))
+    || (typeof queuedIn === 'function' && queuedIn(isChief(c) ? `chief:${c.chatId}` : `bot:${c.target.id}`).length > 0);
   function draw(c) {
     if (!c.bar?.isConnected) return;
     const mode = player.busy() ? 'speaking' : working(c) ? 'thinking' : 'listening';
@@ -310,10 +365,11 @@ const Voice = (() => {
 
   // ---------- start and hang up ----------
 
-  async function start(form, bot) {
+  async function start(form, target) {
     if (call) return;
     player.unlock(); // inside the tap: the page may speak later
-    const c = (call = { botId: bot.id, form, muted: false, caption: '', planners: new Map(), failures: 0, before: new Set(state.runs.filter((r) => r.botId === bot.id && r.status === 'running').map((r) => r.id)) });
+    const c = (call = { target, chatId: target.kind === 'chief' ? state.chatId || null : null, replies: 0, form, muted: false, caption: '', planners: new Map(), failures: 0, before: new Set() });
+    c.before = new Set(replyIds(c, true));
     c.bar = document.createElement('div');
     c.bar.className = 'voice-bar';
     c.bar.setAttribute('role', 'status');
@@ -349,6 +405,8 @@ const Voice = (() => {
     c.tick = setInterval(() => {
       // Gone from the screen (another view, another chat): the microphone is not kept open.
       if (!c.form.isConnected || !c.bar.isConnected || c.bar.offsetParent === null) { hangUp(); return; }
+      // Another Chief chat shown (or a new one): the Chief's own message box stays where it is, so this is how leaving is seen.
+      if (isChief(c) && !c.sending && c.chatId !== (state.chatId || null)) { hangUp(); return; }
       stillOnIt(c);
       draw(c);
     }, 300);
@@ -374,5 +432,5 @@ const Voice = (() => {
     $('.voice-btn', c.form)?.classList.remove('on');
   }
 
-  return { available, load, attach, started: startedOf, draft: draftOf, ended: endedOf, hangUp, fillerTexts };
+  return { available, load, attach, attachChief, started: startedOf, draft: draftOf, ended: endedOf, chiefStarted, chiefDraft, chiefEnded, hangUp, fillerTexts };
 })();

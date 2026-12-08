@@ -137,6 +137,10 @@ function openBoatComputer(bot) {
   fit();
 }
 
+// Whether a bot's screen is offered: on the account's computer, on a machine of its own on boat.dev, and on the owner's own PC
+// once the server carries its viewer (ADR 335).
+const screenOffered = (b) => b.computer === 'linux' || b.computer === 'boat' || (b.computer === 'own' && state.features.includes('own-pc-viewer'));
+
 function openScreen(botId) {
   const bot = state.bots.find((b) => b.id === botId);
   if (!bot) return;
@@ -180,8 +184,12 @@ function openScreen(botId) {
   window.addEventListener('resize', fit);
   const frame = () => {
     // Its own screen off on the running computer (#134): the server's words and a button, not a viewer that can't connect.
-    const off = state.computers?.[botId] === 'running' && info?.screenOff;
-    const on = state.computers?.[botId] === 'running' && !off;
+    // The owner's own PC (ADR 335): its viewer is shown whatever the PC is doing, and says by itself when it is away, its screen is
+    // off or its connector is old; its screen that is off may be started here, as the account's. It has no Reset or update here.
+    const pc = bot.computer === 'own';
+    const off = (pc || state.computers?.[botId] === 'running') && info?.screenOff;
+    const on = (pc || state.computers?.[botId] === 'running') && !off;
+    $('#screen-reset', m).classList.toggle('hidden', pc);
     $('#screen-control', m).textContent = control ? `👁 ${tr('Just watch')}` : `🖱 ${tr('Take control')}`;
     $('#screen-full', m).href = screenUrl(botId, control);
     $('#screen-done', m).classList.toggle('hidden', !(control && on && state.features.includes('screen-done')));
@@ -470,7 +478,7 @@ function goToCardHTML(run) {
     return `<div ${attrs} aria-label="${esc(tr('Go to {name}', { name: bot?.name || '' }))}"><div class="go-head"><span class="go-screen">${ICON.screen}<span class="go-dot" aria-hidden="true"></span></span><span class="go-text"><span class="go-title">${tr('Go to {name}', { name: computer })}</span><span class="go-sub">${esc(c.title || now)}</span></span>${done}</div></div>`;
   }
   const os = c.place === 'boat' ? 'Linux' : 'Ubuntu';
-  const place = c.place === 'boat' ? tr('Boat PC') : tr('This machine');
+  const place = c.place === 'boat' ? tr('Boat PC') : c.place === 'own' ? tr('Own PC') : tr('This machine');
   const steps = c.steps.map((s, i) => `<li class="${i + 1 < c.current ? 'ok' : i + 1 === c.current ? 'on' : ''}"${i + 1 === c.current ? ' aria-current="step"' : ''}><span class="go-n">${i + 1 < c.current ? GO_CHECK : i + 1}</span><span>${esc(s)}</span></li>`).join('');
   return `<div ${attrs} aria-label="${esc(tr('Go to {name}', { name: bot?.name || '' }))}">
     ${head(tr('Go to {name}', { name: computer }), `${os} · ${place}`, tr('Waiting for you'))}

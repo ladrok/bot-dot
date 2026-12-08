@@ -56,7 +56,7 @@ async function setup({ hello = {}, on = () => undefined } = {}) {
     }
     return { error: 'unknown' };
   };
-  const dial = (extra = {}) => connector({ port: server.address().port, key, answer, hello: { calls: ['run', 'start', 'end', 'put', 'get'], ...hello, ...extra } });
+  const dial = (extra = {}) => connector({ port: server.address().port, key, answer, hello: { calls: ['run', 'start', 'end', 'put', 'get', 'stream'], ...hello, ...extra } });
   let link = await dial();
   const computer = ownPcComputer.create({ pc, nameOf: (id) => (id === 'ann' ? 'Ann' : null) });
   return {
@@ -478,11 +478,11 @@ test('a connector that does not answer a call is told to be updated, and nothing
   } finally { await s.done(); }
 });
 
-test("the viewer of a screen is not there yet, and a bot with no screen yet has it off; the PC's screens are the screen tests'", async () => {
+test("a bot with no screen yet has it off, and its viewer is the PC's pipe (call 7); the PC's screens are the screen tests'", async () => {
   const s = await setup();
   try {
-    assert.throws(() => s.computer.screenPipe('ann'), /Watching the screen of your own PC isn't there yet/);
     assert.deepEqual(await s.computer.screenState('ann'), { state: 'off' });
+    s.computer.screenPipe('ann').kill();
     assert.deepEqual(await s.computer.restIdle(), []);
   } finally { await s.done(); }
 });

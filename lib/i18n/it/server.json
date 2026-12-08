@@ -882,5 +882,6 @@
   "Your own PC is away since {since}. Its files can't be shown now, and nothing is shown from this machine instead.": "Il tuo PC è offline dal {since}. I suoi file non si possono mostrare ora, e al loro posto non viene mostrato nulla da questo computer.",
   "Your own PC is away. Its files can't be shown now, and nothing is shown from this machine instead.": "Il tuo PC è offline. I suoi file non si possono mostrare ora, e al loro posto non viene mostrato nulla da questo computer.",
   "A project's folder is on the account's computer and this bot's files are on your own PC: copy through On botdot.": "La cartella di un progetto è sul computer dell'account e i file di questo bot sono sul tuo PC: copia passando da «Su botdot».",
-  "{name} works on your own PC, and a shared project's folder is on the account's computer.": "{name} lavora sul tuo PC, e la cartella di un progetto condiviso è sul computer dell'account."
+  "{name} works on your own PC, and a shared project's folder is on the account's computer.": "{name} lavora sul tuo PC, e la cartella di un progetto condiviso è sul computer dell'account.",
+  "The connector on your own PC is older than this botdot needs. Run the line from Settings → Computer on the PC again to update it.": "Il connettore sul tuo PC personale è più vecchio di quanto serve a questo botdot. Esegui di nuovo sul PC la riga di Impostazioni → Computer per aggiornarlo."
 }

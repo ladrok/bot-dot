@@ -61,14 +61,78 @@ function wrap(socket, rest) {
   return ws;
 }
 
+// The PC's end of call 7, a byte stream to a loopback port (ADR 335): what the connector does with a stream, scripted from a
+// test. `write(buf)` sends bytes up to botdot (in pieces, as far as botdot's credit goes, the rest waits), `half()` says
+// no more is coming, `end(error)` ends it; 'data' (a Buffer), 'half' and 'end' (botdot's error, if any) are what botdot sends.
+// Each piece botdot sends is credited back at once unless `hold` is true (a PC that is slow to take it); `release()` credits
+// what was held. `sent` counts the bytes sent up, `received` the bytes botdot sent.
+class PcStream extends EventEmitter {
+  constructor(ws, call, window) {
+    super();
+    this.ws = ws;
+    this.call = call;
+    this.id = call.id;
+    this.window = window;
+    this.credit = Number(call.window) || 0;
+    this.queue = [];
+    this.opened = false;
+    this.hold = false;
+    this.held = 0;
+    this.sent = 0;
+    this.received = 0;
+    this.halves = 0;
+  }
+  write(buf) {
+    for (let at = 0; at < buf.length; at += 32 * 1024) this.queue.push(buf.subarray(at, at + 32 * 1024));
+    this.flush();
+  }
+  half() { this.queue.push(null); this.flush(); }
+  end(error) { this.ws.send({ type: 'end', id: this.id, ...(error ? { error } : {}) }); }
+  flush() {
+    while (this.opened && this.queue.length) {
+      const next = this.queue[0];
+      if (next === null) { this.queue.shift(); this.ws.send({ type: 'half', id: this.id }); continue; }
+      if (this.credit <= 0) return;
+      const n = Math.min(next.length, this.credit);
+      this.queue[0] = next.subarray(n);
+      if (!this.queue[0].length) this.queue.shift();
+      this.credit -= n;
+      this.sent += n;
+      this.ws.send({ type: 'data', id: this.id, data: next.subarray(0, n).toString('base64') });
+    }
+  }
+  release() { const n = this.held; this.held = 0; if (n) this.ws.send({ type: 'credit', id: this.id, bytes: n }); }
+  got(o) {
+    if (o.type === 'data') {
+      const bytes = Buffer.from(o.data, 'base64');
+      this.received += bytes.length;
+      this.emit('data', bytes);
+      if (this.hold) this.held += bytes.length; else this.ws.send({ type: 'credit', id: this.id, bytes: bytes.length });
+    } else if (o.type === 'credit') { this.credit += o.bytes; this.flush(); } else if (o.type === 'half') { this.halves += 1; this.emit('half'); } else if (o.type === 'end') this.emit('end', o.error);
+  }
+}
+
 // Dials, says hello, waits for the answer to it. A call is answered by `answer(call)` (an object for its result, or
-// nothing to leave it hanging); the default runs nothing and answers exit 0.
-async function connector({ port, key, path, hello = {}, answer, headers = {} }) {
+// nothing to leave it hanging); the default runs nothing and answers exit 0. A call 7 (`stream`) is given to
+// `stream(call, s)` with a PcStream: it returns `{ error }` to refuse, else the stream is opened, and `ws.streams` has it.
+async function connector({ port, key, path, hello = {}, answer, stream, headers = {} }) {
   const r = await dial({ port, path, headers: { 'X-Botdot-Key': key, ...headers } });
   if (!r.ws) return r;
   const { ws } = r;
+  ws.streams = new Map();
   ws.on('message', (o) => {
+    if (['data', 'half', 'credit', 'end'].includes(o.type)) { ws.streams.get(o.id)?.got(o); return; }
     if (o.type !== 'call') return;
+    if (o.op === 'stream' && stream) {
+      const s = new PcStream(ws, o, 256 * 1024);
+      ws.streams.set(o.id, s);
+      const refused = stream(o, s);
+      if (refused?.error) { ws.streams.delete(o.id); return ws.send({ type: 'result', id: o.id, error: refused.error }); }
+      ws.send({ type: 'result', id: o.id, opened: true, window: 256 * 1024 });
+      s.opened = true;
+      s.flush();
+      return;
+    }
     const res = answer ? answer(o) : { exit: 0, stdout: '', stderr: '', timedOut: false };
     if (res) ws.send({ type: 'result', id: o.id, ...res });
   });
@@ -77,4 +141,4 @@ async function connector({ port, key, path, hello = {}, answer, headers = {} }) 
   return r;
 }
 
-module.exports = { dial, connector, HELLO };
+module.exports = { dial, connector, HELLO, PcStream };

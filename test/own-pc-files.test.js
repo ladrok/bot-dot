@@ -141,12 +141,14 @@ test("a bot on the own PC in a shared project gets no project folder made on the
   assert.deepEqual(sent, [], 'no project folder is made on the PC');
 });
 
-test("until the owner can watch it (#2125), a bot on the own PC is told the owner can't see or take its screen, and has no go_to_computer", async () => {
+test("a bot on the own PC is told the owner can watch its screen and take it over, and it asks for the owner's step with go_to_computer (#2125)", async () => {
   const { run, rec } = await heldRun(srv, bot, 'Sign in somewhere');
   const prompt = rec.system;
   assert.match(prompt, /the owner's own PC, a real Ubuntu Linux machine/);
-  assert.match(prompt, /The owner can't watch your screen or take it over yet/);
-  assert.doesNotMatch(prompt, /take over your screen|take the mouse and keyboard|go_to_computer/, 'nothing the owner could not do');
+  assert.match(prompt, /The owner can watch your screen and take the mouse and keyboard at any time/);
+  assert.doesNotMatch(prompt, /can't watch your screen|take it over yet|can't be done on this PC yet/, 'nothing that says the owner cannot');
+  assert.match(prompt, /whether they want to take over your screen now/, 'the sign-in by hand is the owner\'s, as on the account\'s computer');
+  assert.match(prompt, /call go_to_computer with the steps they do/);
   srv.release(rec);
   await srv.finished(run.id);
   srv.unhold();

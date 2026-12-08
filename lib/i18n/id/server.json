@@ -864,5 +864,6 @@
   "Your own PC is away since {since}. Its files can't be shown now, and nothing is shown from this machine instead.": "PC sendiri terputus sejak {since}. File-nya tidak bisa ditampilkan sekarang, dan tidak ada yang ditampilkan dari komputer ini sebagai gantinya.",
   "Your own PC is away. Its files can't be shown now, and nothing is shown from this machine instead.": "PC sendiri terputus. File-nya tidak bisa ditampilkan sekarang, dan tidak ada yang ditampilkan dari komputer ini sebagai gantinya.",
   "A project's folder is on the account's computer and this bot's files are on your own PC: copy through On botdot.": "Folder proyek ada di komputer akun, sedangkan file bot ini ada di PC sendiri: salin lewat “Di botdot”.",
-  "{name} works on your own PC, and a shared project's folder is on the account's computer.": "{name} bekerja di PC sendiri, dan folder proyek bersama ada di komputer akun."
+  "{name} works on your own PC, and a shared project's folder is on the account's computer.": "{name} bekerja di PC sendiri, dan folder proyek bersama ada di komputer akun.",
+  "The connector on your own PC is older than this botdot needs. Run the line from Settings → Computer on the PC again to update it.": "Konektor di PC sendirimu lebih lama dari yang dibutuhkan botdot ini. Jalankan lagi baris dari Pengaturan → Komputer di PC itu untuk memperbaruinya."
 }

@@ -864,5 +864,6 @@
   "Your own PC is away since {since}. Its files can't be shown now, and nothing is shown from this machine instead.": "自己的电脑自 {since} 起已离线。现在无法显示它的文件，也不会改为显示这台电脑上的文件。",
   "Your own PC is away. Its files can't be shown now, and nothing is shown from this machine instead.": "自己的电脑已离线。现在无法显示它的文件，也不会改为显示这台电脑上的文件。",
   "A project's folder is on the account's computer and this bot's files are on your own PC: copy through On botdot.": "项目的文件夹在账号的电脑上，而这个机器人的文件在自己的电脑上：请通过“在 botdot 上”复制。",
-  "{name} works on your own PC, and a shared project's folder is on the account's computer.": "{name} 在自己的电脑上工作，而共享项目的文件夹在账号的电脑上。"
+  "{name} works on your own PC, and a shared project's folder is on the account's computer.": "{name} 在自己的电脑上工作，而共享项目的文件夹在账号的电脑上。",
+  "The connector on your own PC is older than this botdot needs. Run the line from Settings → Computer on the PC again to update it.": "你自己电脑上的连接器比这个 botdot 需要的版本旧。请在电脑上重新运行设置 → 电脑里的那一行来更新。"
 }

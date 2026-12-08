@@ -151,7 +151,7 @@ fun LiveScreen(app: BotDotApp, botId: String, botName: String, onBack: () -> Uni
                         Text(ComputerScreen.controlLabel(control), color = if (control) p.err else p.text)
                     }
                     info?.update?.let { u -> if (state == "running") TextButton(onClick = { askUpdate = true }) { Text(u.yes.ifBlank { tr("Update") }, color = p.text) } }
-                    if (state == "running" || state == "error") TextButton(onClick = { askReset = true }) { Text(tr("Reset"), color = p.err) }
+                    if ((state == "running" || state == "error") && info?.kind != "own") TextButton(onClick = { askReset = true }) { Text(tr("Reset"), color = p.err) }
                 })
         },
         snackbarHost = { BotSnackbarHost(snack) },

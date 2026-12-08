@@ -489,7 +489,7 @@ function renderBotChat(root = $('#view-bot'), botId = state.botId, docked = null
   const look = bot.color + bot.state + JSON.stringify(bot.outfit || '');
   if (av.dataset.sig !== look) { av.dataset.sig = look; av.innerHTML = botFigure(bot.color, bot.state, 'sm', bot.outfit, bot.id); }
   part('bot-name').textContent = bot.name;
-  part('bot-screen').classList.toggle('hidden', bot.computer !== 'linux' && bot.computer !== 'boat');
+  part('bot-screen').classList.toggle('hidden', !screenOffered(bot));
   part('bot-files').classList.toggle('hidden', !state.features.includes('files-explorer'));
   // In its ⋯ menu (#635), with its computer: only where a group can be made.
   part('bot-add-to-chat').classList.toggle('hidden', !canMakeGroup(bot));

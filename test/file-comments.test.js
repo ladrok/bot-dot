@@ -44,6 +44,15 @@ test('a draft is added, listed, changed and deleted; only a Markdown file takes 
   assert.equal((await srv.api(url(bot, '?path='))).status, 400);
 });
 
+test("an id is never given twice: after the last comment is deleted the next one has a new id", async () => {
+  const first = await add({ path: 'reports/ids.md' }, other);
+  await srv.api(url(other, `/${first.data.id}`), { method: 'DELETE' });
+  assert.deepEqual(await list('reports/ids.md', other), []);
+  const second = await add({ path: 'reports/ids.md' }, other);
+  assert.notEqual(second.data.id, first.data.id);
+  await srv.api(url(other, `/${second.data.id}`), { method: 'DELETE' });
+});
+
 test('a comment is cut and cleaned: a long passage and a long comment are cut, control characters go', async () => {
   const r = await add({ quote: `${'x'.repeat(900)}\u0007`, text: `${'y'.repeat(5000)}\u0000` });
   assert.equal(r.data.quote.length, 500);

@@ -35,7 +35,7 @@ test('web: what boat.dev said of the key is said in words, and a size shows its 
   const name = p.sizeName({ id: 'large', cpus: 4, memoryGB: 8, price: 0.5, monthly: 20 });
   assert.equal(name, 'Large · 4 CPUs · 8 GB');
   assert.doesNotMatch(settings.split('\n').find((l) => l.startsWith('const sizeName')), /price|cost|€|usd/i, 'no price in the size line');
-  assert.deepEqual(Object.keys(p.PLACES), ['linux', 'boat']);
+  assert.deepEqual(Object.keys(p.PLACES), ['linux', 'boat', 'own'], 'the own PC is named for the row; the key section\'s own choice leaves it out');
 });
 
 test("web: the key is saved, removed and asked about with the server's routes, and never drawn back", () => {

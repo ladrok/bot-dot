@@ -44,7 +44,7 @@ test('with no PC linked the place own is refused, and nothing changes', async ()
   assert.equal(r.status, 400);
   assert.match(r.data.error, /No own PC is linked/);
   assert.equal((await api('/settings/computer')).data.place, 'linux');
-  assert.equal((await api('/settings/computer')).data.ownPc, false);
+  assert.equal((await api('/settings/computer')).data.ownPc, undefined);
 });
 
 test('linked, the place own is chosen by the owner alone: the admin page, the Chief and a bot get 403', async () => {

@@ -38,7 +38,7 @@ async function setup({ kit = 'ready', kitAfter = 'ready', looks = 0, early = fal
   const key = (await pc.trade(pc.makeLine().code, null)).key;
   const sim = {
     calls: [], kit, kitAfter, installing: looks, files: new Map(), screens: new Set(), bridges: new Set(), bridgeDown: false,
-    secrets: [], proxyFails: false, kitStarts: 0, endFails: false, restFails: false, failedStep: 'Camoufox (exit 1)', requests: [],
+    secrets: [], proxyFails: false, kitStarts: 0, firewall: 'up', reloads: 0, endFails: false, restFails: false, failedStep: 'Camoufox (exit 1)', requests: [],
   };
   const answer = (c) => {
     sim.calls.push(c);
@@ -49,6 +49,12 @@ async function setup({ kit = 'ready', kitAfter = 'ready', looks = 0, early = fal
         if (sim.kit === 'ready') return out(`version ${VERSION}\n`);
         if (sim.kit === 'failed') return out(`failed\n${sim.failedStep}\nthe log's last line\n`);
         return out('version old\n');
+      }
+      if (c.argv[2] === ownPcScreens.FIREWALL) {
+        // The check of botdot's firewall table: 'up' passes, 'gone' is reloaded from /etc/botdot/screens.nft and passes, 'broken' fails.
+        if (sim.firewall === 'broken') return out('', 1);
+        if (sim.firewall === 'gone') { sim.firewall = 'up'; sim.reloads += 1; }
+        return out();
       }
       if (c.argv[2] === S.REST_SCREEN) {
         if (sim.restFails) return out('', 1);
@@ -935,4 +941,96 @@ test('a bot of unknown place deleted when no PC is linked: its number is free ag
     assert.deepEqual(s.numbers.owed(), []);
     assert.deepEqual(s.numbers.held(), []);
   } finally { await s.done(); }
+});
+
+// botdot's firewall table is checked before every start of a screen's services (#2124 review): the owner's own `nft -f` or a stop of
+// nftables takes it away while the kit is still known to be on the PC, and a screen must never start without it (ADR 332).
+const firewallRuns = (s) => s.sim.calls.filter((c) => c.op === 'run' && c.argv[2] === ownPcScreens.FIREWALL);
+const startsOf = (s) => s.screenCalls('start').filter((c) => c.argv.includes('/usr/bin/supervisord') || c.argv.includes('/usr/local/bin/camoufox-browser'));
+
+test("a screen does not start while botdot's firewall table is gone and can't be loaded again: the tool fails with the reason, nothing starts, and the next tool tries again", async () => {
+  const s = await setup();
+  try {
+    s.sim.firewall = 'broken';
+    await assert.rejects(s.facade.request('ann', '/status'), /firewall table for the screens/);
+    await assert.rejects(s.facade.browserTool('ann', { op: 'snapshot' }), /firewall table for the screens/);
+    await assert.rejects(s.facade.startProgram('ann', 'xfce4-terminal'), /firewall table for the screens/);
+    assert.equal(startsOf(s).length, 0, 'neither the desktop nor the bridge was started');
+    assert.equal(s.sim.screens.size, 0);
+    assert.equal(s.sim.bridges.size, 0);
+    assert.ok(firewallRuns(s).length >= 3, 'asked again at each tool, never cached');
+    // The owner fixed it: the next tool starts the screen.
+    s.sim.firewall = 'up';
+    const r = await s.facade.request('ann', '/status');
+    assert.equal(r.ok, true);
+    assert.equal(supervisorStarts(s).length, 1);
+  } finally { await s.done(); }
+});
+
+test("a screen that starts after botdot's firewall table was taken away loads it again from /etc/botdot/screens.nft first", async () => {
+  const s = await setup();
+  try {
+    s.sim.firewall = 'gone';
+    const r = await s.facade.request('ann', '/status');
+    assert.equal(r.ok, true);
+    assert.equal(s.sim.reloads, 1);
+    const check = s.sim.calls.findIndex((c) => c.op === 'run' && c.argv[2] === ownPcScreens.FIREWALL);
+    const first = s.sim.calls.findIndex((c) => c.op === 'start' && (c.argv.includes('/usr/bin/supervisord') || c.argv.includes('/usr/local/bin/camoufox-browser')));
+    assert.ok(check >= 0 && first > check, 'the table was checked before the first start');
+    const call = firewallRuns(s)[0];
+    assert.equal(call.user, undefined, 'as root: no user is given');
+  } finally { await s.done(); }
+});
+
+test("a bridge that is started again, or started for a proxy, is not started while the firewall table is gone and can't be loaded", async () => {
+  const s = await setup();
+  try {
+    await s.facade.request('ann', '/status');
+    const before = startsOf(s).length;
+    s.sim.firewall = 'broken';
+    s.sim.bridgeDown = true;
+    // A bridge that died, found by a browser tool: not started again, and the tool says why.
+    await assert.rejects(s.facade.browserTool('ann', { op: 'snapshot' }).then((r) => { if (r?.ok === false) throw new Error(r.error); return r; }), /firewall table for the screens/);
+    // A proxy handed to a bot whose bridge isn't running: the bridge is not started for it, and the proxy is refused with the reason.
+    const r = await s.facade.setProxy('bob', PROXY);
+    assert.equal(r.ok, false);
+    assert.match(r.error, /firewall table for the screens/);
+    assert.equal(startsOf(s).length, before, 'no bridge was started');
+  } finally { await s.done(); }
+});
+
+test("the firewall check is one root command that loads /etc/botdot/screens.nft only when the table is not there, and fails when it still isn't", () => {
+  const { spawnSync } = require('node:child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-test-fw-'));
+  try {
+    const nft = path.join(dir, 'nft');
+    const log = path.join(dir, 'log');
+    // A fake nft: `list table inet botdot` succeeds when the file `table` exists; `-f` makes it exist unless `broken` does.
+    fs.writeFileSync(nft, `#!/bin/sh
+echo "$*" >>"${log}"
+case "$1" in
+  list) [ -f "${dir}/table" ] ;;
+  -f) [ -f "${dir}/broken" ] && exit 1; : >"${dir}/table" ;;
+esac
+`, { mode: 0o755 });
+    const script = ownPcScreens.FIREWALL.replaceAll('/usr/sbin/nft', nft);
+    assert.ok(script.includes('table inet botdot') && script.includes('/etc/botdot/screens.nft'));
+    const run = () => spawnSync('sh', ['-c', script, 'sh'], { encoding: 'utf8' }).status;
+    // Present: only looked at, nothing loaded.
+    fs.writeFileSync(path.join(dir, 'table'), '');
+    assert.equal(run(), 0);
+    assert.doesNotMatch(fs.readFileSync(log, 'utf8'), /^-f/m);
+    // Gone: loaded from the kit's file, then passes.
+    fs.rmSync(path.join(dir, 'table'));
+    assert.equal(run(), 0);
+    assert.match(fs.readFileSync(log, 'utf8'), /^-f \/etc\/botdot\/screens\.nft$/m);
+    // Gone and the load fails: fails.
+    fs.rmSync(path.join(dir, 'table'));
+    fs.writeFileSync(path.join(dir, 'broken'), '');
+    assert.notEqual(run(), 0);
+    // Gone, and the load "works" but leaves no table: fails too.
+    fs.rmSync(path.join(dir, 'broken'));
+    fs.writeFileSync(nft, '#!/bin/sh\ncase "$1" in list) exit 1;; esac\nexit 0\n', { mode: 0o755 });
+    assert.notEqual(run(), 0);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

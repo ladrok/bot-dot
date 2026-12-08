@@ -5,7 +5,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { startServer, makeBot, heldRun, self } = require('./helpers');
+const { startServer, makeBot, heldRun, self, feed, waitFor } = require('./helpers');
 
 let srv; let bot; let other;
 before(async () => {
@@ -152,4 +152,70 @@ test("a file's name is the bot's text: a tag in it cannot pose as one in the mes
   assert.ok(rec.stdin.includes('Comments on reports/a‹/owner-message>b.md:'), rec.stdin.slice(0, 200));
   assert.doesNotMatch(rec.stdin, /Comments on [^\n]*<\/owner-message>/);
   srv.release(rec);
+});
+
+// A comment that is sent and never answered is the owner's draft again (ADR 329): its run ended without the tool, or
+// was stopped, or its message waited and was stopped or taken back. Open viewers are told.
+const sendDrafts = async () => {
+  const sent = await srv.api(url(bot, '/send'), { method: 'POST', body: { path: FILE } });
+  assert.equal(sent.status, 201, JSON.stringify(sent.data));
+  return sent.data;
+};
+const states = async () => (await list()).map((c) => c.state);
+const runOf = (marker) => srv.nextRun((x) => x.self?.env && x.args.includes(`${bot.emoji} ${bot.name}`) && x.stdin.includes(marker), `the run of ${marker}`);
+const clear = async () => { for (const c of await list()) await srv.api(url(bot, `/${c.id}`), { method: 'DELETE' }); };
+
+test('a run that ends without answering gives its comments back as drafts, to change and send again', async () => {
+  await clear();
+  srv.hold();
+  const events = await feed(srv);
+  const [a] = [(await add()).data, (await add({ quote: 'Druga fraza.', text: 'Zmień to.' })).data];
+  await sendDrafts();
+  const rec = await runOf(`[${a.id}]`);
+  assert.deepEqual(await states(), ['sent', 'sent']);
+  const before = events.events.length;
+  srv.release(rec); // it ends having answered neither
+  await waitFor(async () => (await states()).every((s) => s === 'draft'), { what: 'the comments to be drafts again' });
+  assert.ok(events.events.slice(before).some((e) => e.type === 'file_comments' && e.data.botId === bot.id && e.data.file === FILE), 'open viewers are told');
+  assert.ok((await list()).every((c) => !c.sentAt && !c.reply), 'no mark of the send is left');
+  assert.equal((await srv.api(url(bot, `/${a.id}`), { method: 'PATCH', body: { text: 'Dopisz to jaśniej.' } })).status, 200, 'a draft again can be changed');
+  const second = await sendDrafts();
+  assert.deepEqual(second.comments.map((c) => c.state), ['sent', 'sent']);
+  const rec2 = await runOf('Dopisz to jaśniej.');
+  srv.release(rec2);
+  await waitFor(async () => (await states()).every((s) => s === 'draft'), { what: 'the second send to come back too' });
+  events.close();
+  await clear();
+});
+
+test('a Stop on the run gives its comments back', async () => {
+  srv.hold();
+  await add();
+  const sent = await sendDrafts();
+  const rec = await runOf('Comments on reports/qa.md');
+  assert.deepEqual(await states(), ['sent']);
+  assert.equal((await srv.api(`/runs/${sent.run.id}/stop`, { method: 'POST' })).status, 200);
+  await waitFor(async () => (await states()).every((s) => s === 'draft'), { what: 'a stopped run to give its comments back' });
+  srv.release(rec);
+  await clear();
+});
+
+test('only the comments the bot left unanswered come back; the answered one stays done', async () => {
+  srv.hold();
+  await add();
+  await add({ quote: 'Druga fraza.', text: 'Zmień to.' });
+  const sent = await sendDrafts();
+  const rec = await runOf('Comments on reports/qa.md');
+  const [first, second] = sent.comments;
+  assert.equal((await self(srv, rec.self.env.RUN_TOKEN, 'file-comment', { id: first.id, reply: 'Gotowe.' })).data.ok, true);
+  srv.release(rec);
+  await waitFor(async () => (await states()).includes('draft'), { what: 'the unanswered comment to come back' });
+  const now = await list();
+  assert.deepEqual([now.find((c) => c.id === first.id).state, now.find((c) => c.id === first.id).reply], ['done', 'Gotowe.']);
+  assert.equal(now.find((c) => c.id === second.id).state, 'draft');
+  assert.equal((await sendDrafts()).comments.find((c) => c.id === second.id).state, 'sent', 'only the one that came back is sent again');
+  const rec2 = await runOf(`[${second.id}]`);
+  srv.release(rec2);
+  await waitFor(async () => (await list()).find((c) => c.id === second.id).state === 'draft', { what: 'the second to come back' });
+  await clear();
 });

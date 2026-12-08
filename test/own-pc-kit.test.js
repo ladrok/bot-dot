@@ -64,7 +64,7 @@ test('the kit is valid shell, and says its end in the two files botdot reads', (
 test('the kit keeps the bridge and the screens off the network and the machine\'s own files alone', () => {
   // It sets up users, folders and /opt only; it never touches sshd, a firewall or the machine's own desktop.
   for (const word of ['sshd_config', 'ufw ', 'iptables', 'nftables', 'passwd box', 'authorized_keys']) assert.ok(!kit.includes(word), word);
-  assert.match(kit, /\[ "\$\{ID:-\}" = ubuntu \] && \[ "\$\{VERSION_ID:-\}" = 24\.04 \]/, 'only Ubuntu 24.04');
+  assert.match(kit, /\[ "\$OS_ID" = ubuntu \] && \[ "\$OS_VERSION_ID" = 24\.04 \]/, 'only Ubuntu 24.04');
 });
 
 test('its version is a hash of its files: the same files, the same version; any file changed, another', () => {
@@ -78,4 +78,17 @@ test('its version is a hash of its files: the same files, the same version; any 
     assert.notEqual(ownPcKit.versionOf((name) => changed.get(name)), v, `${f} changes it`);
   }
   assert.match(ownPcKit.versionOf(), /^[0-9a-f]{16}$/, "and the repo's own files have one");
+});
+
+test("the kit reads /etc/os-release only in a subshell, so Ubuntu's VERSION never takes the place of the kit's own", () => {
+  const sourced = kit.split('\n').filter((l) => /(^|[;&|]\s*)\.\s+\/etc\/os-release/.test(l) && !/\$\(/.test(l));
+  assert.deepEqual(sourced, [], 'sourced in the kit\'s own shell');
+  // Played: the kit's machine check with an os-release that sets VERSION leaves the kit's version as it was.
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'own-kit-os-'));
+  const rel = path.join(dir, 'os-release');
+  fs.writeFileSync(rel, 'NAME="Ubuntu"\nVERSION="24.04.5 LTS (Noble Numbat)"\nID=ubuntu\nVERSION_ID="24.04"\nPRETTY_NAME="Ubuntu 24.04.5 LTS"\n');
+  const lines = kit.split('\n').filter((l) => l.includes('/etc/os-release')).map((l) => l.replaceAll('/etc/os-release', rel)).join('\n');
+  const out = execFileSync('sh', ['-c', `VERSION=kit-hash\n${lines.replace(/^say .*$/m, '')}\necho "$VERSION"`]).toString().trim().split('\n').pop();
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.equal(out, 'kit-hash');
 });

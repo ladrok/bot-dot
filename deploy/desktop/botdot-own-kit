@@ -138,9 +138,14 @@ PY
 
 # ---- 1. the machine ---------------------------------------------------------------------------------------------
 step "the machine is one the kit is for"
+# Read in subshells: os-release sets VERSION, which would take the place of the kit's own (its hash, written at the end).
 # shellcheck source=/dev/null
-. /etc/os-release
-[ "${ID:-}" = ubuntu ] && [ "${VERSION_ID:-}" = 24.04 ] || { echo "this is ${PRETTY_NAME:-not Ubuntu}: the kit is for Ubuntu 24.04" >&2; exit 1; }
+OS_ID=$(. /etc/os-release && echo "${ID:-}")
+# shellcheck source=/dev/null
+OS_VERSION_ID=$(. /etc/os-release && echo "${VERSION_ID:-}")
+# shellcheck source=/dev/null
+OS_NAME=$(. /etc/os-release && echo "${PRETTY_NAME:-not Ubuntu}")
+[ "$OS_ID" = ubuntu ] && [ "$OS_VERSION_ID" = 24.04 ] || { echo "this is $OS_NAME: the kit is for Ubuntu 24.04" >&2; exit 1; }
 case "$(dpkg --print-architecture)" in amd64|arm64) ;; *) echo "only amd64 and arm64: $(dpkg --print-architecture)" >&2; exit 1 ;; esac
 [ -d /run/systemd/system ] || { echo "systemd does not run here" >&2; exit 1; }
 # vncserver looks its own name up; a machine whose hostname is in no hosts file would stop it.

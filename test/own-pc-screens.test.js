@@ -912,3 +912,27 @@ test('the end of a screen on a PC that is away says so and sends nothing', async
     assert.equal(s.sim.calls.length, before);
   } finally { await s.done(); }
 });
+
+// A server that never linked a PC (or whose PC was removed) has nothing on it to end: a deleted bot whose screen's place is unknown
+// (it has a number from before botdot kept one) is ended on every computer it could be on, and the own PC's end must not read
+// "no PC" as "couldn't be ended", or its number is held for a connection that never comes and 89 deletes use up every screen.
+test('a bot of unknown place deleted when no PC is linked: its number is free again, not held', async () => {
+  const s = await setup({ inUse: false, numbered: ['ann'] });
+  try {
+    await s.pc.remove(); // no PC is linked now
+    assert.equal(s.pc.status().linked, false);
+    const before = s.sim.calls.length;
+    const facade = screensLib.facade(new Proxy({ screenState: async () => ({ state: 'off' }) }, { get: (o, name) => o[name] || (async () => ({ ok: true, text: '{}' })) }), s.numbers, { own: s.computer, kindOf: () => 'linux', now: s.clock.now, nameOf: (id) => id });
+    await facade.free('ann');
+    assert.deepEqual(s.numbers.held(), [], 'no number is held for a PC that is not there');
+    assert.equal(s.numbers.has('ann'), false);
+    assert.equal(s.numbers.of('bob'), 1, 'the number is given out again');
+    assert.equal(s.sim.calls.length, before, 'nothing was sent');
+    // Resting, leaving and the removal of a PC owe nothing either.
+    await s.numbers.of('carol');
+    await s.computer.restScreen('carol');
+    await s.computer.freeScreen('carol');
+    assert.deepEqual(s.numbers.owed(), []);
+    assert.deepEqual(s.numbers.held(), []);
+  } finally { await s.done(); }
+});

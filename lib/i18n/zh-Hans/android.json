@@ -207,6 +207,7 @@
   "Couldn't copy its files": "无法复制它的文件",
   "Couldn't erase it": "无法清除",
   "Copy its files": "复制它的文件",
+  "Copy its files to your own PC?": "要把它的文件复制到你自己的电脑吗？",
   "Erase it": "清除",
   "The account's computer was erased. The next computer tool of any bot starts it again, fresh.": "账号的电脑已清除。任意机器人下次使用电脑工具时，会重新启动一台全新的。",
   "Its computer was erased. The next run starts from a fresh desktop.": "它的电脑已清除。下次运行会从全新的桌面开始。",

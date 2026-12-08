@@ -215,6 +215,7 @@
   "Couldn't copy its files": "Не удалось скопировать файлы",
   "Couldn't erase it": "Не удалось стереть",
   "Copy its files": "Скопировать файлы",
+  "Copy its files to your own PC?": "Скопировать его файлы на ваш ПК?",
   "Erase it": "Стереть",
   "The account's computer was erased. The next computer tool of any bot starts it again, fresh.": "Компьютер аккаунта стёрт. Следующий инструмент компьютера у любого бота запустит его заново, с чистого листа.",
   "Its computer was erased. The next run starts from a fresh desktop.": "Его компьютер стёрт. Следующий запуск начнётся с чистого рабочего стола.",

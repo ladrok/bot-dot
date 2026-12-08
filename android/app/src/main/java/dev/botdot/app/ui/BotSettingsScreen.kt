@@ -121,6 +121,7 @@ fun BotSettingsScreen(app: BotDotApp, botId: String, focusSkill: String? = null,
     var accountPlace by remember { mutableStateOf<String?>(null) } // where the account has its computer, once known
     var boatOwn by remember { mutableStateOf(false) } // its machine of its own on the Boat PC (ADR 263)
     var askOwn by remember { mutableStateOf<Boolean?>(null) } // the machine the question about its files is for: its own (true) or the account's
+    var ownPcLinked by remember { mutableStateOf(false) } // an own PC is linked (ADR 333): a bot may have it as its place
     var accountOwnKey by remember { mutableStateOf(false) } // the account pays with its own boat.dev key, so the owner chooses
     val botsNow by app.store.bots.value.collectAsState()
     var useSkills by remember { mutableStateOf(true) }
@@ -160,7 +161,10 @@ fun BotSettingsScreen(app: BotDotApp, botId: String, focusSkill: String? = null,
     // Where the account has its computer, for the first choice of a bot's own place (ADR 261).
     LaunchedEffect(api, server?.features) {
         val a = api ?: return@LaunchedEffect
-        if (("bot-computer-place" in server?.features.orEmpty() || "bot-own-machine" in server?.features.orEmpty()) && dev.botdot.app.data.ComputerPlace.shows(server?.features, server?.boat)) runCatching { a.computerPlace() }.onSuccess { accountPlace = it.place; accountOwnKey = it.ownKey }
+        val f = server?.features
+        val boatKnown = ("bot-computer-place" in f.orEmpty() || "bot-own-machine" in f.orEmpty()) && dev.botdot.app.data.ComputerPlace.shows(f, server?.boat)
+        // The own PC is a place only while one is linked, which the account's answer says (ADR 333).
+        if (boatKnown || ("bot-computer-place" in f.orEmpty() && dev.botdot.app.data.ComputerPlace.asksOwnPc(f))) runCatching { a.computerPlace() }.onSuccess { accountPlace = it.place; accountOwnKey = it.ownKey; ownPcLinked = it.ownPc }
     }
 
     val keepsFiles = UploadedFiles.shows(server?.features)
@@ -271,9 +275,9 @@ fun BotSettingsScreen(app: BotDotApp, botId: String, focusSkill: String? = null,
                         moveFiles = false
                     }
                 } else if (dev.botdot.app.data.BotSettings.showsBrowser(server?.features)) SwitchRow(tr("Browser"), checked = computer) { computer = it }
-                // Its place of its own (ADR 261), with Advanced on and a boat.dev key: this machine, the Boat
-                // PC, or the account's. Between the two its files go along or not: asked first (#556).
-                val places = dev.botdot.app.data.BotSettings.placeChoices(advOn, server?.features, server?.boat == true, b, accountPlace)
+                // Its place of its own (ADR 261), with Advanced on and a boat.dev key or a linked own PC: this
+                // machine, the Boat PC, the own PC (ADR 333), or the account's. Between two its files go along or not: asked first (#556).
+                val places = dev.botdot.app.data.BotSettings.placeChoices(advOn, server?.features, server?.boat == true, b, accountPlace, ownPcLinked)
                 if (places != null) Choice(tr("Computer"), computerPlace, places.map { it.id to it.label }) { to ->
                     val where = to.ifEmpty { accountPlace ?: b.computer }
                     if (dev.botdot.app.data.BotSettings.asksMove(server?.features, b, where)) { askPlace = to; askMove = where; return@Choice }

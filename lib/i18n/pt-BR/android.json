@@ -215,6 +215,7 @@
   "Couldn't copy its files": "Não foi possível copiar os arquivos",
   "Couldn't erase it": "Não foi possível apagar",
   "Copy its files": "Copiar os arquivos",
+  "Copy its files to your own PC?": "Copiar os arquivos dele para o seu PC próprio?",
   "Erase it": "Apagar",
   "The account's computer was erased. The next computer tool of any bot starts it again, fresh.": "O computador da conta foi apagado. A próxima ferramenta de computador de qualquer bot o inicia de novo, do zero.",
   "Its computer was erased. The next run starts from a fresh desktop.": "O computador dele foi apagado. A próxima execução começa com uma área de trabalho limpa.",

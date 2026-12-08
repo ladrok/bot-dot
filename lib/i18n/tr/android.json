@@ -704,5 +704,6 @@
   "Can't use the microphone. Allow it for botdot in Android's settings.": "Mikrofon kullanılamıyor. Android ayarlarında botdot için izin ver.",
   "Bot": "Bot",
   "Your own PC is away.": "Kendi PC'n çevrimdışı.",
-  "Your own PC is away": "Kendi PC'n çevrimdışı"
+  "Your own PC is away": "Kendi PC'n çevrimdışı",
+  "Copy its files to your own PC?": "Dosyaları kendi PC'ne kopyalansın mı?"
 }

@@ -177,7 +177,7 @@ data class Bot(
     val state: String = "idle", // what its figure shows: idle, working, waiting, needs_you, failed, paused
     val outfit: JsonElement? = null, // what it wears: { hat }, a kit name, "" or a hat drawn inline; null: none
     val computer: String = "none", // where it works now: its own place, else the account's
-    val computerPlace: String = "", // its place of its own (ADR 261, `bot-computer-place`): "" follows the account's, else "linux" or "boat"
+    val computerPlace: String = "", // its place of its own (ADR 261, `bot-computer-place`): "" follows the account's, else "linux", "boat" or "own" (the own PC, ADR 333, `bot-own-pc`)
     val boatOwnMachine: Boolean = false, // a machine of its own on the Boat PC (ADR 263, `bot-own-machine`); false: the account's one
     val nextRunAt: String? = null,
     val jobs: List<Job> = emptyList(),
@@ -1447,6 +1447,8 @@ data class ComputerPlace(val place: String = "linux", val boat: Boolean = false,
         /** The place's name as the apps say it: "This machine", "Boat PC", "Own PC" (ADR 330); null for one this app doesn't know. */
         fun name(place: String): String? = (options + ("own" to tr("Own PC"))).firstOrNull { it.first == place }?.second
         fun shows(features: List<String>?, boat: Boolean?) = boat == true && "account-computer" in features.orEmpty()
+        /** A bot's own place may be the own PC (ADR 333, `bot-own-pc`): whether a PC is linked is then read from [ownPc]. */
+        fun asksOwnPc(features: Collection<String>?) = "bot-own-pc" in features.orEmpty()
         /** Only the admin moves it, on the admin page (ADR 146): the owner sees where it is, no switch. */
         fun byAdmin(features: List<String>?) = "computer-place-admin" in features.orEmpty()
         /** While the account pays with its own boat.dev key ([ownKey], ADR 263) the owner moves it, in Settings → Computer. */

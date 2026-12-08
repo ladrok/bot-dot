@@ -44,6 +44,50 @@ class BotComputerProxyTest {
         assertTrue(BotSettings.placeChoices(true, placeF, boat = false, bot("""{"id":"a","name":"A","computer":"boat","computerPlace":"boat"}""")) != null, "already there: it can come back")
     }
 
+    private val ownF = placeF + listOf("own-pc", "own-pc-copy", "bot-own-pc")
+
+    @Test fun theOwnPcIsABotsPlaceOnlyWhileAPcIsLinkedAndForABotAlreadyThere() {
+        assertEquals(listOf("" to "Account's choice", "linux" to "This machine", "own" to "Own PC"),
+            BotSettings.placeChoices(true, ownF, boat = false, linux, ownPc = true)?.map { it.id to it.label }, "no boat.dev key: only the PC to add")
+        assertEquals(listOf("", "linux", "boat", "own"), BotSettings.placeChoices(true, ownF, boat = true, linux, ownPc = true)?.map { it.id })
+        assertEquals(listOf("", "linux", "boat"), BotSettings.placeChoices(true, ownF, boat = true, linux, ownPc = false)?.map { it.id }, "no PC linked: not offered")
+        assertNull(BotSettings.placeChoices(true, ownF, boat = false, linux, ownPc = false), "nothing to choose between")
+        assertNull(BotSettings.placeChoices(true, placeF, boat = false, linux, ownPc = true), "a server from before bot-own-pc")
+        assertNull(BotSettings.placeChoices(false, ownF, boat = false, linux, ownPc = true), "Advanced off")
+        val there = bot("""{"id":"a","name":"A","computer":"own","computerPlace":"own"}""")
+        assertEquals(listOf("", "linux", "own"), BotSettings.placeChoices(true, ownF, boat = false, there, ownPc = false)?.map { it.id }, "already there: it can come back")
+        assertEquals("Account's (Own PC)", BotSettings.placeChoices(true, ownF, false, linux, account = "own", ownPc = true)?.first()?.label)
+        assertEquals("Account's (This machine)", BotSettings.placeChoices(true, ownF, false, linux, account = "linux", ownPc = true)?.first()?.label)
+    }
+
+    @Test fun aMoveToOrFromTheOwnPcAsksAboutItsFilesAndSendsTheChoice() {
+        val onOwn = bot("""{"id":"a","name":"A","computer":"own","computerPlace":"own"}""")
+        assertTrue(BotSettings.asksMove(ownF, linux, "own"))
+        assertTrue(BotSettings.asksMove(ownF, onOwn, "linux"))
+        assertTrue(BotSettings.asksMove(ownF, onOwn, "boat"))
+        assertFalse(BotSettings.asksMove(ownF, onOwn, "own"), "the same place")
+        assertFalse(BotSettings.asksMove(ownF - "own-pc-copy", linux, "own"), "a server that does not copy to the PC: it starts empty, nothing to ask")
+        assertTrue(BotSettings.asksMove(ownF - "own-pc-copy", linux, "boat"), "the other places are asked as before")
+        assertEquals("Copy its files to your own PC?", BotSettings.moveQuestion("own"))
+        assertEquals("Copy its files to this machine?", BotSettings.moveQuestion("linux"))
+        val b = bot("""{"id":"a","name":"A","computer":"linux","computerPlace":""}""")
+        val d = BotSettings.draft(b, emptyList())
+        val copy = BotSettings.changes(b, d.withComputerPlace("own", move = true), ownF, emptyList())
+        assertEquals("own", copy["computerPlace"]?.toString()?.trim('"'))
+        assertEquals("true", copy["moveFiles"]?.toString())
+        assertFalse("moveFiles" in BotSettings.changes(b, d.withComputerPlace("own", move = false), ownF, emptyList()), "Start empty")
+        val back = BotSettings.changes(onOwn, BotSettings.draft(onOwn, emptyList()).withComputerPlace("", move = true), ownF, emptyList())
+        assertEquals("", back["computerPlace"]?.toString()?.trim('"'))
+        assertEquals("true", back["moveFiles"]?.toString())
+    }
+
+    @Test fun theAccountsOwnPcAnswerTellsWhetherAPcIsLinked() {
+        assertTrue(Api.JSON.decodeFromString(ComputerPlace.serializer(), """{"place":"linux","ownPc":true}""").ownPc)
+        assertFalse(Api.JSON.decodeFromString(ComputerPlace.serializer(), """{"place":"linux"}""").ownPc)
+        assertTrue(ComputerPlace.asksOwnPc(ownF), "the bot's own place reads it")
+        assertFalse(ComputerPlace.asksOwnPc(placeF))
+    }
+
     @Test fun aChangeOfItsOwnPlaceIsSentAloneWithItsFilesWhenAsked() {
         val b = bot("""{"id":"a","name":"A","computer":"linux","computerPlace":""}""")
         assertEquals("", b.computerPlace)

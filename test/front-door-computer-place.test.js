@@ -1,4 +1,4 @@
-// Where each account's computer is (ADR 146): this machine or its External Virtual PC on boat.dev, chosen by the admin
+// Where each account's computer is (ADR 146): this machine or its Boat PC on boat.dev, chosen by the admin
 // alone on the admin page, per account. The front door asks the account (a stand-in here), which keeps it; the admin's
 // list shows it while boat.dev has a key, and a move is in the audit log. The account itself refuses its owner (see
 // computer-move-route.test.js).
@@ -75,14 +75,14 @@ test("the admin moves an account's computer on the admin page; its owner can't; 
   assert.deepEqual(await listed(a), { ann: 'linux', bob: 'boat' });
 
   const entry = (await a.get('/admin/audit?action=computer')).data.entries[0];
-  assert.deepEqual([entry.account, entry.detail], ['bob', 'the External Virtual PC · files copied']);
+  assert.deepEqual([entry.account, entry.detail], ['bob', 'the Boat PC · files copied']);
 
   // The owner's own request, passed on by the front door, never carries the front door's header.
   const own = await bob.post('/api/settings/computer', { place: 'linux' }, { 'X-Botdot-Room': '1' });
   assert.equal(own.status, 403);
   assert.equal(stands.bob.seen.at(-1).headers['x-botdot-room'], undefined);
 
-  // The size of its External Virtual PC (ADR 163): the admin's too, and in the list only while the computer is there.
+  // The size of its Boat PC (ADR 163): the admin's too, and in the list only while the computer is there.
   const rows = Object.fromEntries((await a.get('/admin/accounts')).data.accounts.map((x) => [x.name, x.boatSize]));
   assert.equal(rows.ann, undefined, 'on this machine: no size');
   assert.deepEqual(rows.bob, { size: 'default', sizes: [{ id: 'default', cpus: 4, memoryGB: 8, available: true }, { id: 'large', cpus: 8, memoryGB: 16, available: false }] }, 'no prices');

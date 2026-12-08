@@ -84,7 +84,7 @@ test("the account's switch moves every bot with a computer there, its files copi
   assert.equal((await srv.api('/settings/computer')).data.place, 'linux', 'the owner still reads it');
   const boat = await srv.api('/settings/computer', { method: 'PUT', body: { place: 'boat' }, headers: ADMIN });
   assert.equal(boat.status, 400);
-  assert.match(boat.data.error, /External Virtual PC is not set up/);
+  assert.match(boat.data.error, /Boat PC is not set up/);
   const r = await srv.api('/settings/computer', { method: 'PUT', body: { place: 'linux', moveFiles: true }, headers: ADMIN });
   assert.deepEqual(r.data, { place: 'linux', boat: false, ownKey: false });
   for (const id of ['alone', 'older']) assert.equal((await botOf(id)).computer, 'linux');

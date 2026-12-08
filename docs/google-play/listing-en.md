@@ -30,7 +30,7 @@ What you can do in the app
 • Groups: put two to six bots in one chat. Write once, and they answer and hand the work on to each other.
 • Projects: one goal, a team of bots with a lead, a team chat, goals you can count and a calendar of to-dos.
 • Pages: a bot writes a page for you and keeps it up to date on a schedule, with live numbers and charts.
-• The bots' computer: each bot that uses it has its own screen and browser there, on your server or on an external virtual PC.
+• The bots' computer: each bot that uses it has its own screen and browser there, on your server or on a Boat PC.
 • Notifications when a bot replies, finishes or needs you, sent straight from your botdot, with no push service in between.
 
 You need a botdot account

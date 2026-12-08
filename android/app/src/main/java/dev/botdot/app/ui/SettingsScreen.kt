@@ -185,7 +185,7 @@ fun SettingsScreen(
             }, enabled = boatKeyText.isNotBlank() && !boatKeyBusy, colors = ButtonDefaults.buttonColors(containerColor = p.ink, contentColor = p.inkText)) { Text(tr("Save")) }
             if (k.set) TextButton(onClick = { confirmRemoveBoatKey = true }) { Text(tr("Remove"), color = p.text) }
         }
-        if (!k.set) Hint(tr("With your own key boat.dev bills you directly for the External Virtual PC, and you choose where the account's computer is."))
+        if (!k.set) Hint(tr("With your own key boat.dev bills you directly for the Boat PC, and you choose where the account's computer is."))
     }
 
     @Composable
@@ -436,7 +436,7 @@ fun SettingsScreen(
                     }
                 }
             } else if (dev.botdot.app.data.BoatSizes.byAdmin(server?.features)) {
-                if (sizeShown) Fact(tr("Computer"), listOfNotNull(tr("External Virtual PC"), boatSizes?.sizeName).joinToString(" · "))
+                if (sizeShown) Fact(tr("Computer"), listOfNotNull(tr("Boat PC"), boatSizes?.sizeName).joinToString(" · "))
             } else if (sizeShown || (computerPlace != null && !dev.botdot.app.data.ComputerPlace.byAdmin(server?.features))) FoldSection(tr("Computer"), computerPlace?.let { c -> dev.botdot.app.data.ComputerPlace.options.firstOrNull { it.first == c.place }?.second }) {
                 // Only the admin moves it, on the admin page, on a server that says so (ADR 146): then it is the section's value alone.
                 computerPlace?.takeUnless { dev.botdot.app.data.ComputerPlace.byAdmin(server?.features) }?.let { c ->
@@ -640,7 +640,7 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { confirmRemoveBoatKey = false },
             title = { Text(tr("Remove your boat.dev key?")) },
-            text = { Text(if (boatKey?.machineKey == true) { if (made > 0) trn(made, "Your bots then go on with the admin's key on the External Virtual PC. It made {n} machine on boat.dev: delete it with its files, or keep it there.", "Your bots then go on with the admin's key on the External Virtual PC. It made {n} machines on boat.dev: delete them with their files, or keep them there.") else tr("Your bots then go on with the admin's key on the External Virtual PC.") } else if (made > 0) trn(made, "Your bots then work on this machine. It made {n} machine on boat.dev: delete it with its files, or keep it there.", "Your bots then work on this machine. It made {n} machines on boat.dev: delete them with their files, or keep them there.") else tr("Your bots then work on this machine.")) },
+            text = { Text(if (boatKey?.machineKey == true) { if (made > 0) trn(made, "Your bots then go on with the admin's key on the Boat PC. It made {n} machine on boat.dev: delete it with its files, or keep it there.", "Your bots then go on with the admin's key on the Boat PC. It made {n} machines on boat.dev: delete them with their files, or keep them there.") else tr("Your bots then go on with the admin's key on the Boat PC.") } else if (made > 0) trn(made, "Your bots then work on this machine. It made {n} machine on boat.dev: delete it with its files, or keep it there.", "Your bots then work on this machine. It made {n} machines on boat.dev: delete them with their files, or keep them there.") else tr("Your bots then work on this machine.")) },
             confirmButton = {
                 if (made > 0) Row {
                     TextButton(onClick = { remove("keep") }) { Text(tr("Keep them"), color = p.text) }
@@ -657,7 +657,7 @@ fun SettingsScreen(
         }
         AlertDialog(
             onDismissRequest = { askPlace = null },
-            title = { Text(if (to == "boat") tr("Copy the bots' files to the External Virtual PC?") else tr("Copy the bots' files to this machine?")) },
+            title = { Text(if (to == "boat") tr("Copy the bots' files to the Boat PC?") else tr("Copy the bots' files to this machine?")) },
             confirmButton = { TextButton(onClick = { move(true) }) { Text(tr("Copy files"), color = p.text) } },
             dismissButton = { TextButton(onClick = { move(false) }) { Text(tr("Start empty"), color = p.text) } },
         )

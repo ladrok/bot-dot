@@ -527,7 +527,7 @@ function wireLanguage(root) {
   };
 }
 
-// Where the account's computer is (#579) and, on its External Virtual PC on boat.dev, its size: the admin chooses both,
+// Where the account's computer is (#579) and, on its Boat PC on boat.dev, its size: the admin chooses both,
 // on the admin page (ADR 146, ADR 163), so here they are a row's value, shown only while the computer is there. With
 // Advanced on, a server that knows the account's own boat.dev key (`boat-own-key`, ADR 263) draws a Computer section
 // instead, where the key is added, replaced or removed and, while the account pays with it, the owner chooses both.
@@ -537,7 +537,7 @@ const computerRowHTML = () => (ownKeyShown() || ownPcShown()
   ? `<details class="bs-row bs-more" id="computer-card"><summary><b>${tr('Computer')}</b><span class="bs-val" id="computer-place-val"></span>${CHEV}</summary><div class="bs-body" id="computer-body"><div id="computer-keys">${ownKeyShown() ? `<span class="faint">${tr('Loading…')}</span>` : ''}</div><div id="own-pc"></div></div></details>`
   : state.features.includes('boat-size') && state.status?.boat ? `<div class="bs-row" id="boat-size-card" hidden><b>${tr('Computer')}</b><span class="bs-val" id="computer-place-val"></span></div>` : '');
 const boatSizeLabel = (id) => id.charAt(0).toUpperCase() + id.slice(1);
-const COMPUTER_PLACES = { linux: tr('This machine'), boat: tr('External Virtual PC'), own: tr('Own PC') };
+const COMPUTER_PLACES = { linux: tr('This machine'), boat: tr('Boat PC'), own: tr('Own PC') };
 // What boat.dev said of the account's key, in a few words.
 const KEY_STATE = {
   ok: tr('Works'),
@@ -567,7 +567,7 @@ async function loadComputerCard(root) {
     body.innerHTML = `
       <div class="bs-row"><b>${tr('boat.dev key')}</b><span class="bs-val${key.set && key.check && key.check !== 'ok' ? ' bs-warn' : ''}" id="bk-state">${key.set ? esc([tr('Set'), KEY_STATE[key.check]].filter(Boolean).join(' · ')) : tr('Not set')}</span></div>
       <form id="bk-form" class="bs-row key-row" autocomplete="off"><input type="password" name="key" placeholder="${esc(key.set ? tr('New boat.dev key') : tr('boat.dev key'))}" aria-label="${esc(tr('boat.dev key'))}" spellcheck="false" required><button class="btn primary">${tr('Save')}</button>${key.set ? `<button type="button" class="btn sm danger" id="bk-remove">${tr('Remove')}</button>` : ''}</form>
-      <p class="faint" id="bk-note" role="status">${key.set ? '' : tr('With your own key boat.dev bills you directly for the External Virtual PC, and you choose where the account\'s computer is.')}</p>
+      <p class="faint" id="bk-note" role="status">${key.set ? '' : tr('With your own key boat.dev bills you directly for the Boat PC, and you choose where the account\'s computer is.')}</p>
       ${key.set && where && !where.ownPc ? `<label class="bs-row"><b>${tr('Where')}</b><select id="cp-place" aria-label="${esc(tr('Where'))}">${Object.entries(COMPUTER_PLACES).filter(([v]) => v !== 'own').map(([v, n]) => `<option value="${v}"${v === where.place ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}
       ${sizes ? `<label class="bs-row"><b>${tr('Size')}</b><select id="cp-size" aria-label="${esc(tr('Size'))}">${sizes.sizes.filter((z) => z.available || z.id === sizes.size).map((z) => `<option value="${z.id}"${z.id === sizes.size ? ' selected' : ''}>${esc(sizeName(z))}</option>`).join('')}</select></label>` : ''}`;
     const note = (text, bad = false) => { const n = $('#bk-note', root); n.textContent = text; n.classList.toggle('danger-text', bad); };
@@ -584,12 +584,12 @@ async function loadComputerCard(root) {
       let how = null;
       if (key.machines) {
         const text = key.machineKey
-          ? tr("Remove your boat.dev key? Your bots then go on with the admin's key on the External Virtual PC.\n\nIt made {n} on boat.dev: they can be deleted with their files, or kept there.", { n: trn(key.machines, '{n} machine', '{n} machines') })
+          ? tr("Remove your boat.dev key? Your bots then go on with the admin's key on the Boat PC.\n\nIt made {n} on boat.dev: they can be deleted with their files, or kept there.", { n: trn(key.machines, '{n} machine', '{n} machines') })
           : tr('Remove your boat.dev key? Your bots then work on this machine.\n\nIt made {n} on boat.dev: they can be deleted with their files, or kept there.', { n: trn(key.machines, '{n} machine', '{n} machines') });
         const a = await askWhich(text, tr('Delete its machines on boat.dev'), tr('Keep them'));
         if (!a) return;
         how = a === 'yes' ? 'delete' : 'keep';
-      } else if (!(await askFirst(key.machineKey ? tr("Remove your boat.dev key? Your bots then go on with the admin's key on the External Virtual PC.") : tr('Remove your boat.dev key? Your bots then work on this machine.'), tr('Remove')))) return;
+      } else if (!(await askFirst(key.machineKey ? tr("Remove your boat.dev key? Your bots then go on with the admin's key on the Boat PC.") : tr('Remove your boat.dev key? Your bots then work on this machine.'), tr('Remove')))) return;
       remove.disabled = true;
       try { await api(`/settings/boat-key${how ? `?machines=${how}` : ''}`, { method: 'DELETE' }); toast(tr('Removed')); await paint(); refresh(); } catch (err) { note(err.message, true); remove.disabled = false; }
     };
@@ -619,7 +619,7 @@ async function loadComputerCard(root) {
 }
 // ---------- the account's own PC (#2122, ADR 330) ----------
 
-// Under Computer with Advanced on: a PC of the owner's, linked with one pasted line. "Add your own PC" first says what it
+// Under Computer with Advanced on: a PC of the owner's, linked with one pasted line. "Use another PC" first says what it
 // means (the bots will be root there), then shows the line with its copy button, the script to read and its ten minutes,
 // and waits: the section turns to Connected with the PC's name, CPUs and memory by itself, and stays as Connected, or Away
 // since a time, with Remove. A botdot that only this computer reaches shows no line, as the phone's upload has none (ADR 165).
@@ -651,7 +651,7 @@ function ownPcSection(root) {
       return `${row(word, where, pc.awaySince ? ' bs-warn' : '')}${pc.name ? `<div class="bs-row"><span class="faint">${esc(facts(pc))}</span></div>` : ''}${removeHTML()}`;
     }
     if (!pc.reachable) return row(word, esc(tr("A PC can't reach your botdot yet.")));
-    if (step === 'idle') return `<div class="bs-row"><b>${word}</b><button type="button" class="btn sm" id="opc-add">${esc(tr('Add your own PC'))}</button></div>`;
+    if (step === 'idle') return `<div class="bs-row"><b>${word}</b><button type="button" class="btn sm" id="opc-add">${esc(tr('Use another PC'))}</button></div>`;
     if (step === 'explain') {
       return `<div class="bs-row"><b>${word}</b></div><p>${esc(tr('The bots will be root on this PC. Use a machine for the bots alone, one you would reinstall: Ubuntu 24.04 Server with 4 GB of memory and 20 GB of disk or more.'))}</p>
         <div class="bs-row"><button type="button" class="btn primary sm" id="opc-show">${esc(tr('Show the line'))}</button><button type="button" class="btn sm" id="opc-cancel">${esc(tr('Cancel'))}</button></div>`;
@@ -686,7 +686,7 @@ function ownPcSection(root) {
         // To or from the PC the files are not copied (the server says no to it): it starts empty, and says where the files stay.
         if (state.bots.some((b) => b.computer && b.computer !== 'none')) {
           const text = to === 'own' ? tr("Your bots will work on your own PC, with empty folders. Their files stay where they are.")
-            : to === 'boat' ? tr('Your bots will work on the External Virtual PC, with empty folders. Their files stay on your own PC.')
+            : to === 'boat' ? tr('Your bots will work on the Boat PC, with empty folders. Their files stay on your own PC.')
               : tr('Your bots will work here, with empty folders. Their files stay on your own PC.');
           if (!(await askFirst(text, tr('Start empty'), { danger: false }))) return;
         }
@@ -737,7 +737,7 @@ function ownPcSection(root) {
 }
 // The account's bots with a computer move along with its place: their files copied or not (#556, ADR 091).
 function askMovePlace(to) {
-  return askWhich(to === 'boat' ? tr("Copy the bots' files to the External Virtual PC?") : tr("Copy the bots' files to this machine?"), tr('Copy files'), tr('Start empty')).then((a) => (a === 'yes' ? true : a === 'other' ? false : null));
+  return askWhich(to === 'boat' ? tr("Copy the bots' files to the Boat PC?") : tr("Copy the bots' files to this machine?"), tr('Copy files'), tr('Start empty')).then((a) => (a === 'yes' ? true : a === 'other' ? false : null));
 }
 async function loadComputerPlace(root) {
   const row = $('#boat-size-card', root);
@@ -747,7 +747,7 @@ async function loadComputerPlace(root) {
   if (place !== 'boat') return;
   let size = '';
   try { size = boatSizeLabel((await api('/settings/boat-size')).size); } catch { /* the place alone */ }
-  $('#computer-place-val', root).textContent = [tr('External Virtual PC'), size].filter(Boolean).join(' · ');
+  $('#computer-place-val', root).textContent = [tr('Boat PC'), size].filter(Boolean).join(' · ');
   row.hidden = false;
 }
 

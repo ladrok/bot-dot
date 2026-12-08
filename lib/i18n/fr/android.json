@@ -301,12 +301,12 @@
   "Remove the provider?": "Supprimer le fournisseur ?",
   "Bots on its models will run on the default model instead.": "Les bots qui utilisent ses modèles passeront sur le modèle par défaut.",
   "Remove your boat.dev key?": "Supprimer ta clé boat.dev ?",
-  "Your bots then go on with the admin's key on the External Virtual PC. It made {n} machines on boat.dev: delete them with their files, or keep them there.": {
-    "one": "Tes bots continuent alors avec la clé de l'administrateur sur le PC virtuel externe. Elle a créé {n} machine sur boat.dev : supprime-la avec ses fichiers, ou garde-la là-bas.",
-    "many": "Tes bots continuent alors avec la clé de l'administrateur sur le PC virtuel externe. Elle a créé {n} machines sur boat.dev : supprime-les avec leurs fichiers, ou garde-les là-bas.",
-    "other": "Tes bots continuent alors avec la clé de l'administrateur sur le PC virtuel externe. Elle a créé {n} machines sur boat.dev : supprime-les avec leurs fichiers, ou garde-les là-bas."
+  "Your bots then go on with the admin's key on the Boat PC. It made {n} machines on boat.dev: delete them with their files, or keep them there.": {
+    "one": "Tes bots continuent alors avec la clé de l'administrateur sur le Boat PC. Elle a créé {n} machine sur boat.dev : supprime-la avec ses fichiers, ou garde-la là-bas.",
+    "many": "Tes bots continuent alors avec la clé de l'administrateur sur le Boat PC. Elle a créé {n} machines sur boat.dev : supprime-les avec leurs fichiers, ou garde-les là-bas.",
+    "other": "Tes bots continuent alors avec la clé de l'administrateur sur le Boat PC. Elle a créé {n} machines sur boat.dev : supprime-les avec leurs fichiers, ou garde-les là-bas."
   },
-  "Your bots then go on with the admin's key on the External Virtual PC.": "Tes bots continuent alors avec la clé de l'administrateur sur le PC virtuel externe.",
+  "Your bots then go on with the admin's key on the Boat PC.": "Tes bots continuent alors avec la clé de l'administrateur sur le Boat PC.",
   "Your bots then work on this machine. It made {n} machines on boat.dev: delete them with their files, or keep them there.": {
     "one": "Tes bots travaillent alors sur cette machine. Elle a créé {n} machine sur boat.dev : supprime-la avec ses fichiers, ou garde-la là-bas.",
     "many": "Tes bots travaillent alors sur cette machine. Elle a créé {n} machines sur boat.dev : supprime-les avec leurs fichiers, ou garde-les là-bas.",

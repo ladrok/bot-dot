@@ -169,7 +169,7 @@ test("a boat bot's commands and Vault secrets go to boat.dev; its placed files a
   assert.equal(login.code, 0);
   assert.match(b.calls.filter((c) => c.path.endsWith('/commands')).map((c) => c.body.command).filter((c) => c.includes(' botdot-run ')).at(-1), /exec timeout -k 15 120 python3 -I -c '[\s\S]*' botdot-run --memory \d+ -- sh -c 'x'$/);
   assert.match((await f.placeFile('coder', { path: '/etc/x' })).error, /keeps no file of the Vault/);
-  assert.throws(() => f.screenPipe('coder'), /External Virtual PC is watched through its own stream/);
+  assert.throws(() => f.screenPipe('coder'), /Boat PC is watched through its own stream/);
   assert.deepEqual(got, [], "nothing reached the account's computer");
 });
 
@@ -326,13 +326,13 @@ test("a bot's machine is described as the owner sees it: not made yet, on, stopp
   const b = fakeBoat();
   let now = 0;
   const boat = boatLib.create(dir(), { kitOnStart: false, fetch: b.fetch, sleep: async () => {}, now: () => now, restAfterMs: 1000, size: () => 'small' });
-  assert.deepEqual(boat.info('coder'), { state: 'none', size: 'small', shared: false, text: 'External Virtual PC · 2 CPUs · 4 GB · not made yet' });
+  assert.deepEqual(boat.info('coder'), { state: 'none', size: 'small', shared: false, text: 'Boat PC · 2 CPUs · 4 GB · not made yet' });
   await boat.runShell('coder', { command: 'ls' });
-  assert.deepEqual(boat.info('coder'), { state: 'running', size: 'small', shared: false, text: 'External Virtual PC · 2 CPUs · 4 GB · on' });
+  assert.deepEqual(boat.info('coder'), { state: 'running', size: 'small', shared: false, text: 'Boat PC · 2 CPUs · 4 GB · on' });
   now = 5000;
   await boat.restIdle();
   assert.equal(boat.info('coder').state, 'stopped');
-  assert.equal(boat.info('coder').text, 'External Virtual PC · 2 CPUs · 4 GB · stopped');
+  assert.equal(boat.info('coder').text, 'Boat PC · 2 CPUs · 4 GB · stopped');
 });
 
 // The Vault on the bot's machine (#560, ADR 092): the secret goes through the file API, never in a command.

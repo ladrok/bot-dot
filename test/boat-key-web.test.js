@@ -67,9 +67,9 @@ function botPage({ features = ['bot-own-machine'] } = {}) {
 }
 const bot = (extra = {}) => ({ id: 'a', computer: 'boat', boatOwnMachine: false, ...extra });
 
-test("web: a bot's machine on the External Virtual PC is a row for a bot that works there, hidden until the account has its own key", () => {
+test("web: a bot's machine on the Boat PC is a row for a bot that works there, hidden until the account has its own key", () => {
   assert.equal(botPage().shown(bot()), true);
-  assert.equal(botPage().shown(bot({ computer: 'linux' })), false, 'only the External Virtual PC');
+  assert.equal(botPage().shown(bot({ computer: 'linux' })), false, 'only the Boat PC');
   assert.equal(botPage({ features: [] }).shown(bot()), false, 'an older server');
   const html = botPage().row(bot());
   assert.match(html, /id="bs-own-machine" hidden/, 'drawn hidden: the page shows it once the server says the account has its own key');

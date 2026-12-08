@@ -41,7 +41,7 @@ The German glossary: [lib/i18n/GLOSSARY.md](../GLOSSARY.md) says what each Engli
 | note / pinned | Notiz / angeheftet |
 | teammate | Teamkollege |
 | account's computer | Computer des Kontos |
-| External Virtual PC | Externer virtueller PC |
+| Boat PC | Boat PC (Eigenname, nicht Ã¼bersetzt) |
 | working line | Statuszeile |
 | answer buttons | Antwort-Buttons |
 | Always allow / Allow once / Decline | Immer erlauben / Einmal erlauben / Ablehnen |

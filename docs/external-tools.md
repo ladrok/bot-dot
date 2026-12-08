@@ -44,7 +44,7 @@ Status: **ok** = newest stable, **behind** = a newer stable exists, **held** = b
 
 ## Computer image (`deploy/desktop/Dockerfile`) and boat.dev kit (`deploy/desktop/botdot-boat-kit`)
 
-The kit installs the same pins on an External Virtual PC; `test/boat-screen.test.js` fails when the two differ.
+The kit installs the same pins on a Boat PC; `test/boat-screen.test.js` fails when the two differ.
 
 | Tool | Pinned | Where | Newest | Status |
 | --- | --- | --- | --- | --- |

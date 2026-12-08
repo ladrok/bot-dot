@@ -38,7 +38,7 @@ The Dutch glossary: [lib/i18n/GLOSSARY.md](../GLOSSARY.md) says what each Englis
 | note / pinned | notitie / vastgezet |
 | teammate | teamgenoot |
 | account's computer | de computer van je account |
-| External Virtual PC | Externe virtuele pc |
+| Boat PC | Boat PC (eigennaam, niet vertaald) |
 | working line | statusregel |
 | answer buttons | antwoordknoppen |
 | Always allow / Allow once / Decline | Altijd toestaan / Eenmalig toestaan / Weigeren |

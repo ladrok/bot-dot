@@ -12,7 +12,7 @@ test('a tool that changes another one\'s thing takes its fields without their wo
   for (const [changes, makes] of [['update_tile', 'add_tile'], ['update_bot', 'create_bot']]) {
     const own = tool(changes).inputSchema.properties;
     const made = tool(makes).inputSchema.properties;
-    // update_bot alone has the two of a bot's machine on the External Virtual PC (ADR 263), with their words: a new bot shares the account's.
+    // update_bot alone has the two of a bot's machine on the Boat PC (ADR 263), with their words: a new bot shares the account's.
     const extra = changes === 'update_bot' ? ['boatOwnMachine', 'moveFiles'] : [];
     assert.deepEqual(Object.keys(own), ['id', ...Object.keys(made), ...extra], changes);
     for (const [f, schema] of Object.entries(made)) assert.deepEqual(own[f], strip(schema), `${changes}.${f}`);

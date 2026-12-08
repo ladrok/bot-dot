@@ -10,6 +10,7 @@ const crypto = require('crypto');
 const { spawn } = require('child_process');
 const frontDoorCalls = require('../lib/front-door/calls');
 const frontDoorDrops = require('../lib/front-door/drops');
+const frontDoorLink = require('../lib/front-door/link');
 
 const ROOT = path.join(__dirname, '..');
 const FAKE_CLAUDE = path.join(__dirname, 'fixtures', 'fake-claude.js');
@@ -218,14 +219,17 @@ async function startServer({ dir, env = {}, broker = false, wait = true, account
 // (/call/<account>/<bot>/<job>) and a phone's upload (/drop/<account>/<token>) are passed on as the real one passes them
 // (lib/front-door/calls.js, drops.js), without their limits.
 async function frontDoorStandIn(socketPath, account) {
-  const headersOf = (req) => { const h = { ...req.headers, 'x-forwarded-proto': 'http', 'x-botdot-account': account }; delete h['x-botdot-drop']; return h; };
+  const headersOf = (req) => { const h = { ...req.headers, 'x-forwarded-proto': 'http', 'x-botdot-account': account }; delete h['x-botdot-drop']; delete h['x-botdot-link']; return h; };
   const server = http.createServer((req, res) => {
     const pathname = new URL(req.url, 'http://x').pathname;
     const call = frontDoorCalls.callOf(pathname);
     if (call && call.account !== account) { req.resume(); res.writeHead(401, { 'Content-Type': 'application/json' }); return res.end('{"error":"Wrong key."}'); }
     const drop = frontDoorDrops.dropOf(pathname);
     if (drop && drop.account !== account) { req.resume(); res.writeHead(404, { 'Content-Type': 'application/json' }); return res.end('{"error":"This code has expired."}'); }
+    const connect = frontDoorLink.connectOf(pathname);
+    if (connect && connect.account !== account) { req.resume(); res.writeHead(404, { 'Content-Type': 'application/json' }); return res.end('{"error":"This line has expired."}'); }
     const to = call ? { path: call.path, headers: frontDoorCalls.callHeaders(req, account, frontDoorCalls.clientOf(req)) }
+      : connect ? { path: connect.path, headers: frontDoorLink.linkHeaders(req, account, frontDoorCalls.clientOf(req), 'http') }
       : drop ? { path: drop.path, headers: frontDoorDrops.dropHeaders(req, account, frontDoorCalls.clientOf(req), 'http') }
       : { path: req.url, headers: headersOf(req) };
     const up = http.request({ socketPath, agent: false, method: req.method, ...to }, (answer) => {
@@ -238,9 +242,11 @@ async function frontDoorStandIn(socketPath, account) {
     frontDoorCalls.sendOn(req, up);
   });
   server.on('upgrade', (req, socket, head) => {
+    const link = frontDoorLink.linkOf(new URL(req.url, 'http://x').pathname);
+    if (link && link.account !== account) return socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
     const up = net.connect(socketPath, () => {
-      const lines = Object.entries(headersOf(req)).map(([k, v]) => `${k}: ${v}`);
-      up.write(`${req.method} ${req.url} HTTP/1.1\r\n${lines.join('\r\n')}\r\n\r\n`);
+      const lines = Object.entries(link ? frontDoorLink.linkHeaders(req, account, frontDoorCalls.clientOf(req), 'http', true) : headersOf(req)).map(([k, v]) => `${k}: ${v}`);
+      up.write(`${link ? 'GET' : req.method} ${link ? link.path : req.url} HTTP/1.1\r\n${lines.join('\r\n')}\r\n\r\n`);
       if (head.length) up.write(head);
       socket.pipe(up);
       up.pipe(socket);

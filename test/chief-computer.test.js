@@ -112,7 +112,7 @@ test("the account's computer is not restarted on the Chief's word under a bot's 
 
 test('the three tools read what is not the owner\'s, and the Chief still has no Bash', async (t) => {
   const listed = (await chief(t).request('tools/list')).tools.map((x) => x.name);
-  for (const tool of ['computer_status', 'computer_logs', 'restart_computer']) {
+  for (const tool of ['computer_status', 'computer_logs', 'restart_computer', 'own_pc_status']) {
     assert.ok(listed.includes(tool), tool);
     assert.equal(READS[tool], 'bot', tool);
   }

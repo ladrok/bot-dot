@@ -61,6 +61,26 @@ test('the kit is valid shell, and says its end in the two files botdot reads', (
   assert.match(kit, /^step "[^"]+"/m);
 });
 
+// The kit is started with call 2, which sends its stderr to the journal or nowhere (#2124 review): its own reasons (the wrong
+// OS, a library Camoufox lacks, a fetch that failed, a patch that no longer applies) reach /opt/botdot/kit.log only when the
+// script sends its stderr there itself, and kit-failed holds the last reason beside the step.
+test('the kit sends its own stderr to its log right after it opens it, and keeps its last reason beside the failed step', () => {
+  const at = (re) => { const m = re.exec(kit); assert.ok(m, String(re)); return m.index; };
+  assert.ok(at(/^exec 2>>"\$LOG"$/m) > at(/^LOG="\$OPT\/kit\.log"$/m), 'stderr goes to the log it just named');
+  // Nothing the kit says on stderr comes before it, except the three usage and precondition lines at the top (run as root, arguments).
+  const first = at(/^exec 2>>"\$LOG"$/m);
+  const early = [...kit.matchAll(/>&2/g)].filter((m) => m.index < first).length;
+  assert.equal(early, 1, 'only "needs root" before the log is open: the arguments are checked by the shell itself');
+  assert.match(kit, /^die\(\) \{ REASON="\$\*"; echo "\$\*" >&2; exit 1; \}$/m, 'a failed step says its reason on stderr and keeps it');
+  assert.match(kit, /\[ -z "\$REASON" \] \|\| printf '%s\\n' "\$REASON" >>"\$OPT\/kit-failed"/, 'the reason is in kit-failed beside the step');
+  // Every reason the kit gives is said through die, so it is in the log and in kit-failed; the patch that no longer applies too.
+  for (const re of [/is for Ubuntu 24\.04"$/m, /only amd64 and arm64/, /systemd does not run here/, /camoufox fetch failed four times/, /libraries this machine lacks/, /camoufox-bin is not under/, /loopback change of .* no longer applies/]) {
+    const line = kit.split('\n').find((l) => re.test(l));
+    assert.ok(line && /\bdie "/.test(line), `${re}: said with die`);
+  }
+  assert.deepEqual(kit.slice(first).split('\n').filter((l) => />&2/.test(l) && !/^die\(\)/.test(l)), [], 'no reason bypasses die after the log is open');
+});
+
 test('the kit keeps the bridge and the screens off the network and the machine\'s own files alone', () => {
   // It sets up users, folders and /opt only; it never touches sshd, a firewall or the machine's own desktop.
   for (const word of ['sshd_config', 'ufw ', 'iptables', 'nftables', 'passwd box', 'authorized_keys']) assert.ok(!kit.includes(word), word);

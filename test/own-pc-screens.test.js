@@ -26,8 +26,8 @@ const SECRET = 'hunter2-a-very-secret-value-0451';
 // The PC: what the kit made of it, which screens and bridges run, and every call it got, in order.
 // `early`: as botdot's own wiring has it (lib/bots.js): the PC's connection starts the setup, with no tool asking.
 // `inUse`: whether the account's place is the own PC or a bot works there (lib/bots.js ownInUse): a PC linked and unused is
-// given nothing. A test sets `s.use.on` to switch the place.
-async function setup({ kit = 'ready', kitAfter = 'ready', looks = 0, early = false, inUse = true, calls = ['run', 'start', 'end', 'put', 'get', 'request'] } = {}) {
+// given nothing. A test sets `s.use.on` to switch the place. `numbered`: bots that have a screen number already, as the facade finds them.
+async function setup({ kit = 'ready', kitAfter = 'ready', looks = 0, early = false, inUse = true, numbered = [], calls = ['run', 'start', 'end', 'put', 'get', 'request'] } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-test-ownpc-screens-'));
   let computer = null;
   const pc = ownPc.create(dir, early ? { onChange: () => computer?.changed() } : {});
@@ -83,6 +83,7 @@ async function setup({ kit = 'ready', kitAfter = 'ready', looks = 0, early = fal
   let t = 1_000_000;
   const clock = { now: () => t, tick: (ms) => { t += ms; } };
   const numbers = screensLib.create(dir);
+  for (const id of numbered) numbers.of(id); // bots with a screen number and no entry of where it started: from before botdot kept one
   const use = { on: inUse };
   computer = ownPcComputer.create({ pc, nameOf: (id) => id, screens: numbers, sleep: async () => {}, now: clock.now, kitEarly: early, inUse: () => use.on });
   const stand = new Proxy({}, { get: (_o, name) => (...args) => { throw new Error(`the account's computer was asked: ${String(name)}`); } });
@@ -518,5 +519,42 @@ test('a connector too old for call 6 says so at once: no screen is started, and 
     for (let i = 0; i < 2; i++) await assert.rejects(s.facade.ensure('ann'), /older than this botdot needs/);
     await assert.rejects(s.facade.request('ann', '/cmd', {}), /older than this botdot needs/);
     assert.equal(supervisorStarts(s).length, 0, 'no desktop started on the PC');
+  } finally { await s.done(); }
+});
+
+// Ending or resting a screen never sets a PC up (#2124 review, ADR 332): a PC that is linked and used by no bot gets no user
+// `box` with sudo and no kit from the end of a screen whose place is not known, which the facade ends on both computers.
+const setsUp = (s) => s.sim.calls.filter((c) => c.op === 'put' || c.op === 'start' || (c.op === 'run' && (/useradd|visudo/.test(String(c.argv?.[2])) || String(c.argv?.[2]).includes('kit-failed'))));
+test('a screen of no known place that is rested or ended sets up no PC that no bot uses: no user box, no kit', async () => {
+  const s = await setup({ inUse: false, early: true, kit: 'none', numbered: ['ann'] });
+  try {
+    // A bot of the account's computer (kindOf says "own" in this harness, so the facade is told the bot is elsewhere) uses its screen.
+    const facade = screensLib.facade(new Proxy({ screenState: async () => ({ state: 'off' }) }, { get: (o, name) => o[name] || (async () => ({ ok: true, text: '{}' })) }), s.numbers, { own: s.computer, kindOf: () => 'linux', now: s.clock.now, nameOf: (id) => id });
+    await new Promise((r) => setTimeout(r, 100));
+    await facade.request('ann', '/cmd', {}).catch(() => {}); // begin(): the screen's place is unknown, so it is ended on the PC too
+    await new Promise((r) => setTimeout(r, 200));
+    s.clock.tick(31 * 60_000);
+    await facade.restIdle();
+    await facade.endOwnScreens();
+    await s.computer.restScreen('ann');
+    await s.computer.freeScreen('ann');
+    assert.deepEqual(setsUp(s).map((c) => c.op), [], 'nothing was set up on the PC');
+    assert.equal(s.sim.kitStarts, 0);
+    // What was sent are the ends alone, as root.
+    const runs = s.screenCalls('run');
+    assert.ok(runs.length > 0 && runs.every((c) => c.argv[2] === S.REST_SCREEN || c.argv[2] === S.END_SCREEN), runs.map((c) => String(c.argv?.[2]).slice(0, 40)).join(' | '));
+    assert.ok(runs.every((c) => !c.user));
+  } finally { await s.done(); }
+});
+
+test('the end of a screen on a PC that is away says so and sends nothing', async () => {
+  const s = await setup({ inUse: false });
+  try {
+    s.ws.close();
+    await waitFor(() => !s.pc.connected(), 'the PC to be away');
+    const before = s.sim.calls.length;
+    await s.computer.restScreen('ann'); // away: nothing to end
+    await assert.rejects(() => s.computer.freeScreen('ann'), /away/i);
+    assert.equal(s.sim.calls.length, before);
   } finally { await s.done(); }
 });

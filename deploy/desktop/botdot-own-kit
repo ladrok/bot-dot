@@ -29,23 +29,31 @@ FROM="${2:?usage: sudo sh botdot-own-kit <version> <folder with the kit files>}"
 OPT=/opt/botdot
 LOG="$OPT/kit.log"
 mkdir -p "$OPT"
+# The kit's own reasons (the wrong OS, a library Camoufox lacks, a fetch that failed, a patch that no longer applies) are written
+# to stderr, and botdot starts the kit with its stderr in the journal or nowhere: they go to the log, where the owner reads them.
+exec 2>>"$LOG"
 export HOME=/root
 export DEBIAN_FRONTEND=noninteractive
 # Ubuntu Server's needrestart would ask which services to restart after an install, and wait for an answer.
 export NEEDRESTART_MODE=a NEEDRESTART_SUSPEND=1
 STEP="start"
+REASON=""
 CHANGES=0
 TMP="$(mktemp -d)"
 
 say() { printf '%s %s\n' "$(date +%H:%M:%S)" "$*" >>"$LOG"; }
 step() { STEP="$1"; say "step: $1"; }
 changed() { CHANGES=$((CHANGES + 1)); say "  changed: $*"; }
+# The reason a step failed: said on stderr (the log) and kept for kit-failed. `die <reason>` ends the kit with exit 1.
+die() { REASON="$*"; echo "$*" >&2; exit 1; }
 # A command whose output goes to the log; its failure ends the kit at this step.
 run() { printf '+ %s\n' "$*" >>"$LOG"; "$@" >>"$LOG" 2>&1; }
 ended() {
   s=$?
   if [ "$s" != 0 ]; then
     printf '%s (exit %s)\n' "$STEP" "$s" >"$OPT/kit-failed"
+    # What the kit said last before it ended, beside the step (the second line of kit-failed).
+    [ -z "$REASON" ] || printf '%s\n' "$REASON" >>"$OPT/kit-failed"
     printf '\nKIT FAILED at step: %s (exit %s)\n' "$STEP" "$s" >>"$LOG"
   fi
   rm -rf "$TMP"
@@ -84,7 +92,7 @@ FIREFOX_PKGS="libgtk-3-0t64 libdbus-glib-1-2 libasound2t64 libx11-xcb1 libxtst6 
 
 # ---- is the kit current? ----------------------------------------------------------------------------------------
 KIT_FILES="botdot-desktop botdot-screen.conf botdot-xstartup camoufox-browser camoufox.desktop camoufox-helper.desktop"
-for f in $KIT_FILES; do [ -f "$FROM/$f" ] || { echo "$FROM/$f is missing: botdot puts it there" >&2; exit 2; }; done
+for f in $KIT_FILES; do [ -f "$FROM/$f" ] || die "$FROM/$f is missing: botdot puts it there"; done
 if [ "$(cat "$OPT/kit-version" 2>/dev/null || true)" = "$VERSION" ] && [ ! -e "$OPT/kit-failed" ] \
    && id box >/dev/null 2>&1 && [ -x /opt/camoufox/bin/python ] && [ -x /opt/computer-server/venv/bin/python ]; then
   say "the kit of this version is on the machine already: nothing to do"
@@ -126,7 +134,7 @@ PY
 }
 # a file of the repo with one string changed for a machine on the LAN: the change is checked to apply
 patched() { # SRC DST OLD NEW
-  python3 - "$1" "$2" "$3" "$4" <<'PY'
+  python3 - "$1" "$2" "$3" "$4" <<'PY' || die "the loopback change of $(basename "$1") no longer applies (see the log)"
 import sys
 src, dst, old, new = sys.argv[1:]
 text = open(src).read()
@@ -145,9 +153,9 @@ OS_ID=$(. /etc/os-release && echo "${ID:-}")
 OS_VERSION_ID=$(. /etc/os-release && echo "${VERSION_ID:-}")
 # shellcheck source=/dev/null
 OS_NAME=$(. /etc/os-release && echo "${PRETTY_NAME:-not Ubuntu}")
-[ "$OS_ID" = ubuntu ] && [ "$OS_VERSION_ID" = 24.04 ] || { echo "this is $OS_NAME: the kit is for Ubuntu 24.04" >&2; exit 1; }
-case "$(dpkg --print-architecture)" in amd64|arm64) ;; *) echo "only amd64 and arm64: $(dpkg --print-architecture)" >&2; exit 1 ;; esac
-[ -d /run/systemd/system ] || { echo "systemd does not run here" >&2; exit 1; }
+[ "$OS_ID" = ubuntu ] && [ "$OS_VERSION_ID" = 24.04 ] || die "this is $OS_NAME: the kit is for Ubuntu 24.04"
+case "$(dpkg --print-architecture)" in amd64|arm64) ;; *) die "only amd64 and arm64: $(dpkg --print-architecture)" ;; esac
+[ -d /run/systemd/system ] || die "systemd does not run here"
 # vncserver looks its own name up; a machine whose hostname is in no hosts file would stop it.
 if ! getent hosts "$(hostname)" >/dev/null 2>&1; then
   printf '127.0.1.1 %s\n' "$(hostname)" >>/etc/hosts
@@ -229,7 +237,7 @@ if ! camoufox_ok; then
   tries=0
   until run env XDG_CACHE_HOME=/opt/camoufox-cache /opt/camoufox/bin/python -m camoufox fetch; do
     tries=$((tries + 1))
-    [ "$tries" -lt 4 ] || { echo "camoufox fetch failed four times (GitHub's rate limit? see the log)" >&2; exit 1; }
+    [ "$tries" -lt 4 ] || die "camoufox fetch failed four times (GitHub's rate limit? see the log)"
     say "  camoufox fetch failed: again in 20 s"
     sleep 20
   done
@@ -245,9 +253,9 @@ dir 700 browser browser /opt/camoufox-cache/camoufox/fontconfig
 bin="$(find /opt/camoufox-cache/camoufox -maxdepth 5 -name camoufox-bin -type f 2>/dev/null | head -n 1)"
 if [ -n "$bin" ]; then
   lacking="$(ldd "$bin" 2>/dev/null | awk '/not found/ {print $1}' | tr '\n' ' ')"
-  [ -z "$lacking" ] || { echo "Camoufox links libraries this machine lacks: $lacking" >&2; exit 1; }
+  [ -z "$lacking" ] || die "Camoufox links libraries this machine lacks: $lacking"
 else
-  echo "camoufox-bin is not under /opt/camoufox-cache after the fetch: where is the browser?" >&2; exit 1
+  die "camoufox-bin is not under /opt/camoufox-cache after the fetch: where is the browser?"
 fi
 
 # ---- 5. botdot's own files: the bridge, the screen's desktop and services, Camoufox as the default browser --------

@@ -1,7 +1,7 @@
 // The account's computer in a third place, the owner's own PC (#2123, ADR 331): the place `own` is accepted once a PC is
 // linked and only the owner chooses it (403 for the admin's page, the Chief and a bot), moving there starts empty, a bot's
 // computer is `own` there, and Remove puts the bots back on this machine. Moving to or from it may copy the bots' files
-// (#2126, ADR 332): the copy's bytes are test/own-pc-copy.test.js's; here the switch starts it and a failed copy waits.
+// (#2126, ADR 333): the copy's bytes are test/own-pc-copy.test.js's; here the switch starts it and a failed copy waits.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

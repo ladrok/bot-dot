@@ -662,7 +662,7 @@ function ownPcSection(root) {
       <div class="bs-row"><a href="${esc(line?.scriptUrl || '#')}" download="botdot-connect.sh" target="_blank" rel="noopener">${esc(tr('Download the script'))}</a><span class="faint" id="opc-left"></span><button type="button" class="btn sm" id="opc-new">${esc(tr('New line'))}</button></div>`;
   }
   // Where the account's computer is, once the PC is linked: this machine or the PC (and boat.dev from here only with the account's own key).
-  // The owner alone moves it, and is asked whether the bots' files go along, as for the other places (ADR 091, ADR 332).
+  // The owner alone moves it, and is asked whether the bots' files go along, as for the other places (ADR 091, ADR 333).
   const placeHTML = () => {
     if (!where?.ownPc) return '';
     const names = { linux: COMPUTER_PLACES.linux, own: COMPUTER_PLACES.own, ...(where.ownKey || where.place === 'boat' ? { boat: COMPUTER_PLACES.boat } : {}) };
@@ -732,7 +732,7 @@ function ownPcSection(root) {
   }, 1000);
   refresh(true);
 }
-// The account's bots with a computer move along with its place: their files copied or not (#556, ADR 091, ADR 332).
+// The account's bots with a computer move along with its place: their files copied or not (#556, ADR 091, ADR 333).
 function askMovePlace(to) {
   const heads = { boat: tr("Copy the bots' files to the External Virtual PC?"), own: tr("Copy the bots' files to your own PC?"), linux: tr("Copy the bots' files to this machine?") };
   return askWhich(heads[to] || heads.linux, tr('Copy files'), tr('Start empty')).then((a) => (a === 'yes' ? true : a === 'other' ? false : null));

@@ -173,7 +173,7 @@ test('web: declining the move changes nothing, and a PC not linked has no place 
   assert.doesNotMatch(none.box.innerHTML, /opc-place/);
 });
 
-// A move between two places asks to copy the files or start empty (ADR 091), the own PC one of three (ADR 332).
+// A move between two places asks to copy the files or start empty (ADR 091), the own PC one of three (ADR 333).
 async function moveBetween(from, to, bots, extra = {}) {
   const linked = { linked: true, connected: true, reachable: true };
   const s = section({

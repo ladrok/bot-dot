@@ -1,4 +1,4 @@
-// A bot's files copied to and from the owner's own PC (#2126, ADR 332, ADR 091): the own PC is a third side of the copy,
+// A bot's files copied to and from the owner's own PC (#2126, ADR 333, ADR 091): the own PC is a third side of the copy,
 // reached through call 1 with botdot's fixed scripts as the user box. A fake connector over a real WebSocket plays the PC
 // (a folder per bot, the packed tar in /tmp, each step of the copy answered as the scripts would), so the copy runs as it
 // does in the product: the folder moves in pieces, in order, to and from the PC; a PC that is away fails the copy with the

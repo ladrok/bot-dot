@@ -1,4 +1,4 @@
-# ADR-332: A bot's files are copied to and from an own PC, and a bot may have it as its own place
+# ADR-333: A bot's files are copied to and from an own PC, and a bot may have it as its own place
 
 - **Status:** Accepted (by the owner, [#2121](https://github.com/ladrok/bot-dot/issues/2121), 2026-12-08)
 - **Owning task:** [#2126](https://github.com/ladrok/bot-dot/issues/2126)

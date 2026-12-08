@@ -1,5 +1,5 @@
 // A bot's place of its own on the web page (#1613, ADR 261): under Settings → Advanced a bot is put on this machine or
-// the External Virtual PC, the owner's own PC (#2126, ADR 332) or follows the account; offered only where boat.dev has a key
+// the External Virtual PC, the owner's own PC (#2126, ADR 333) or follows the account; offered only where boat.dev has a key
 // (the PC: while one is linked); asked about its files first.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');

@@ -60,7 +60,7 @@ function askMoveFiles(to, heads = COMPUTER_PLACE) {
 }
 const isComputerMove = (from, to) => from !== to && !!COMPUTER_PLACE[from] && !!COMPUTER_PLACE[to];
 // A bot's place of its own (ADR 261), under Settings → Advanced: where it works, this machine or the External Virtual
-// PC or the owner's own PC (ADR 332), or '' for wherever the account has its computer. Offered where boat.dev has a key
+// PC or the owner's own PC (ADR 333), or '' for wherever the account has its computer. Offered where boat.dev has a key
 // (`state.status.boat`) and, once the server says a PC is linked (/api/settings/computer `ownPc`), the own PC; and for a bot
 // that is there already, so it can come back.
 const PLACE_NAME = { linux: tr('This machine'), boat: tr('External Virtual PC'), own: tr('Own PC') };

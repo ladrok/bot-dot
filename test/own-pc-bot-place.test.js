@@ -1,4 +1,4 @@
-// A bot's own place may be the owner's own PC (#2126, ADR 332, ADR 261): chosen by the owner alone in the bot's settings
+// A bot's own place may be the owner's own PC (#2126, ADR 333, ADR 261): chosen by the owner alone in the bot's settings
 // (403 for the Chief and a bot, 400 while no PC is linked), it puts that one bot on the PC while the others stay where
 // the account has them, its files copied or not; and Remove puts the bots there back on the account's place, told how
 // many first, after a copy to or from the PC is done.

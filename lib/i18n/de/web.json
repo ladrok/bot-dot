@@ -2074,5 +2074,7 @@
   },
   "Your bots will work on your own PC, with empty folders. Their files stay where they are.": "Deine Bots arbeiten auf deinem eigenen PC, mit leeren Ordnern. Ihre Dateien bleiben, wo sie sind.",
   "Your bots will work here, with empty folders. Their files stay on your own PC.": "Deine Bots arbeiten hier, mit leeren Ordnern. Ihre Dateien bleiben auf deinem eigenen PC.",
-  "Your bots will work on the Boat PC, with empty folders. Their files stay on your own PC.": "Deine Bots arbeiten auf dem Boat PC, mit leeren Ordnern. Ihre Dateien bleiben auf deinem eigenen PC."
+  "Your bots will work on the Boat PC, with empty folders. Their files stay on your own PC.": "Deine Bots arbeiten auf dem Boat PC, mit leeren Ordnern. Ihre Dateien bleiben auf deinem eigenen PC.",
+  "Your own PC is away.": "Dein eigener PC ist nicht erreichbar.",
+  "Your own PC is away": "Dein eigener PC ist nicht erreichbar"
 }

@@ -1,7 +1,9 @@
 package dev.botdot.app.data
 
 import kotlin.test.Test
+import kotlinx.coroutines.test.runTest
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -81,6 +83,9 @@ class FilesBrowserTest {
     @Test fun theFoldersSpaceSaysWhatWentWrongThatItComesOrWhatItHolds() {
         val one = listOf(WorkspaceEntry("a.md", "a.md"))
         assertEquals(FilesExplorer.Pane.COMPUTER_OFF, FilesExplorer.pane(null, "computer", ApiException("off", 409), null, emptyList()))
+        // The own PC away (ADR 334) is not "the computer is off": there is nothing to start from here.
+        assertEquals(FilesExplorer.Pane.PC_AWAY, FilesExplorer.pane(null, "computer", ApiException("away", 409, said = true, state = "pc-away"), null, emptyList()))
+        assertEquals(FilesExplorer.Pane.COMPUTER_OFF, FilesExplorer.pane(null, "computer", ApiException("off", 409, said = true, state = "computer-off"), null, emptyList()))
         assertEquals(FilesExplorer.Pane.GONE, FilesExplorer.pane(null, "server", ApiException("gone", 404), null, emptyList()))
         assertEquals(FilesExplorer.Pane.FAILED, FilesExplorer.pane(null, "server", ApiException("no", 500), null, emptyList()))
         assertEquals(FilesExplorer.Pane.LOADING, FilesExplorer.pane(null, "server", null, null, emptyList()))
@@ -104,6 +109,7 @@ class FilesBrowserTest {
     @Test fun theViewersBodyIsDecidedByWhatWentWrongThenTheKindOfFile() {
         assertEquals(DocumentView.Pane.NOT_FOUND, DocumentView.pane(null, ApiException("x", 404), page = false))
         assertEquals(DocumentView.Pane.COMPUTER_OFF, DocumentView.pane(null, ApiException("x", 409), page = false))
+        assertEquals(DocumentView.Pane.PC_AWAY, DocumentView.pane(null, ApiException("x", 409, state = "pc-away"), page = false))
         assertEquals(DocumentView.Pane.FAILED, DocumentView.pane(null, IllegalStateException("x"), page = false))
         assertEquals(DocumentView.Pane.LOADING, DocumentView.pane(null, null, page = false))
         assertEquals(DocumentView.Pane.TOO_LARGE, DocumentView.pane(FileView(kind = "none", downloadable = false), null, page = false))
@@ -124,5 +130,15 @@ class FilesBrowserTest {
         assertEquals(listOf("rendered", "source"), DocumentView.modes("markdown").map { it.first })
         assertEquals(listOf("Table", "Source code"), DocumentView.modes("csv").map { it.second })
         assertTrue(DocumentView.modes("text").isEmpty())
+    }
+
+    @Test fun aRefusalCarriesTheStateTheServerNamedSoThePcAwayIsNotTakenForTheComputerOff() = runTest {
+        val server = FakeServer { 409 to """{"error":"Your own PC is away.","state":"pc-away"}""" }
+        val e = assertFailsWith<ApiException> { server.api.workspace("news", "computer", "") }
+        assertEquals(409, e.status)
+        assertEquals("pc-away", e.state)
+        assertEquals(FilesExplorer.Pane.PC_AWAY, FilesExplorer.pane(null, "computer", e, null, emptyList()))
+        val plain = FakeServer { 409 to """{"error":"The computer is off. Start it."}""" }
+        assertNull(assertFailsWith<ApiException> { plain.api.workspace("news", "computer", "") }.state)
     }
 }

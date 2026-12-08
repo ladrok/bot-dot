@@ -92,6 +92,8 @@ struct FilesView: View {
                 } actions: {
                     Button(tr("Start the computer")) { Task { await model.startComputer() } }.buttonStyle(.borderedProminent)
                 }
+            case .pcAway:
+                ContentUnavailableView(tr("Your own PC is away."), systemImage: "desktopcomputer")
             case .gone:
                 ContentUnavailableView(tr("This folder is gone."), systemImage: "folder.badge.questionmark")
             case .failed:
@@ -412,6 +414,8 @@ struct ViewerView: View {
                         Button(tr("Start the computer")) { Task { await model.startComputer() } }.buttonStyle(.borderedProminent)
                     }
                 }
+            case .pcAway:
+                ContentUnavailableView(tr("Your own PC is away"), systemImage: "desktopcomputer", description: Text(viewed.failed ?? ""))
             case .interactive:
                 if let site = viewed.site { interactive(site) }
             case .failed:

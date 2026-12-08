@@ -321,6 +321,7 @@ private fun ViewerScreen(req: DocViewer.Request, onBack: () -> Unit) {
                 }
                 SecondaryButton(onClick = onBack) { Text(tr("Not now"), color = p.text) }
             }
+            DocumentView.Pane.PC_AWAY -> ViewerState(tr("Your own PC is away"), e?.message.orEmpty()) { SecondaryButton(onClick = onBack) { Text(tr("Not now"), color = p.text) } }
             DocumentView.Pane.FAILED -> ViewerState(tr("Couldn't open it"), e?.message.orEmpty()) { SecondaryButton(onClick = onBack) { Text(tr("Back to the chat"), color = p.text) } }
             DocumentView.Pane.LOADING -> Column(Modifier.padding(Space.s16), verticalArrangement = Arrangement.spacedBy(Space.s12)) {
                 listOf(0.6f, 0.92f, 0.84f, 0.7f, 0.88f).forEach { w -> Box(Modifier.fillMaxWidth(w).height(12.dp).clip(Radius.small).background(p.sunk)) }

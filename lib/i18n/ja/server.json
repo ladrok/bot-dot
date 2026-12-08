@@ -857,5 +857,10 @@
   "Checking your own PC": "自分のPCを確認中",
   "Not done: the owner links or removes their own PC, in Settings → Computer. Nothing was changed.": "実行しませんでした：自分のPCの接続と削除はオーナーが設定 → コンピューターで行います。何も変更していません。",
   "A PC can't reach your botdot yet.": "PCはまだbotdotに接続できません。",
-  "A bot's files are still being copied to or from your own PC: remove it once that is done.": "ボットのファイルを自分のPCへ、またはPCからコピーしています。終わってから削除してください。"
+  "A bot's files are still being copied to or from your own PC: remove it once that is done.": "ボットのファイルを自分のPCへ、またはPCからコピーしています。終わってから削除してください。",
+  "your own PC is away": "自分のPCに接続できません",
+  "Your own PC is away since {since}. Its files can't be shown now, and nothing is shown from this machine instead.": "自分のPCは{since}から接続できません。ファイルは今は表示できず、代わりにこのコンピューターのファイルが表示されることもありません。",
+  "Your own PC is away. Its files can't be shown now, and nothing is shown from this machine instead.": "自分のPCに接続できません。ファイルは今は表示できず、代わりにこのコンピューターのファイルが表示されることもありません。",
+  "A project's folder is on the account's computer and this bot's files are on your own PC: copy through On botdot.": "プロジェクトのフォルダーはアカウントのコンピューターにあり、このボットのファイルは自分のPCにあります。「botdot上」を経由してコピーしてください。",
+  "{name} works on your own PC, and a shared project's folder is on the account's computer.": "{name}は自分のPCで作業しており、共有プロジェクトのフォルダーはアカウントのコンピューターにあります。"
 }

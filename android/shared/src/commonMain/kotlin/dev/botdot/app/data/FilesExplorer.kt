@@ -25,9 +25,9 @@ object FilesExplorer {
     fun shows(features: Collection<String>?): Boolean = features != null && FEATURE in features
     fun searches(features: Collection<String>?): Boolean = features != null && SEARCH in features
 
-    /** Every place of the bot, in the order the place sheet lists them; the Chief has its folder on botdot alone. */
+    /** Every place of the bot, in the order the place sheet lists them; the Chief has its folder on botdot alone. A bot on the owner's own PC ("own", ADR 334) has its folder there. */
     fun places(botId: String, computer: String, projects: List<Project>): List<String> =
-        listOf(WorkspaceFiles.SERVER) + if (computer == "linux") listOf(WorkspaceFiles.COMPUTER) + Projects.of(botId, projects).map { WorkspaceFiles.projectRoot(it.name) } else emptyList()
+        listOf(WorkspaceFiles.SERVER) + if (computer == "linux" || computer == "own") listOf(WorkspaceFiles.COMPUTER) + Projects.of(botId, projects).map { WorkspaceFiles.projectRoot(it.name) } else emptyList()
 
     fun placeName(root: String): String = when (root) {
         WorkspaceFiles.SERVER -> tr("On botdot")
@@ -216,14 +216,15 @@ object FilesExplorer {
         DocumentView.Opening(WorkspaceFiles.file(ownerId, at, e.path), e.name, from, botId = if (at != WorkspaceFiles.SERVER && UploadedFiles.folderOf(ownerId) == null) ownerId else null)
 
     /** What the folder's space shows: what went wrong reading it, that it is still coming, that it is empty, or its entries. */
-    enum class Pane { COMPUTER_OFF, GONE, FAILED, LOADING, EMPTY, ENTRIES, SEARCH_FAILED }
+    /** PC_AWAY: the bot is on the owner's own PC (ADR 334) and it is away: said, with no Start button, as there is nothing to start from here. */
+    enum class Pane { COMPUTER_OFF, PC_AWAY, GONE, FAILED, LOADING, EMPTY, ENTRIES, SEARCH_FAILED }
 
     /** [searchFailed]: the search couldn't be made (offline, a server error): said, with Try again, never "Nothing by that name". */
     fun pane(found: List<FoundFile>?, place: String, failed: Throwable?, listing: WorkspaceListing?, shown: List<WorkspaceEntry>, searchFailed: Throwable? = null): Pane {
         val read = found == null && place != KEPT
         return when {
             searchFailed != null -> Pane.SEARCH_FAILED
-            read && failed != null -> when ((failed as? ApiException)?.status) { 409 -> Pane.COMPUTER_OFF; 404 -> Pane.GONE; else -> Pane.FAILED }
+            read && failed != null -> when ((failed as? ApiException)?.status) { 409 -> if (ApiException.pcAway(failed)) Pane.PC_AWAY else Pane.COMPUTER_OFF; 404 -> Pane.GONE; else -> Pane.FAILED }
             read && listing == null -> Pane.LOADING
             shown.isEmpty() -> Pane.EMPTY
             else -> Pane.ENTRIES

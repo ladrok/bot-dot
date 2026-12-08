@@ -1,0 +1,64 @@
+passed 34, failed 4
+PASS	ssh reaches the machine	01-ssh-reaches-the-machine.txt
+PASS	the machine is Ubuntu 24.04 (cpus, memory and disk in the output)	02-the-machine-is-Ubuntu-24-04--cpus--memory-and-disk-in-th.txt
+PASS	sudo asks this user no password	03-sudo-asks-this-user-no-password.txt
+PASS	the kit's pins are the Dockerfile's	04-the-kit-s-pins-are-the-Dockerfile-s.txt
+PASS	the kit's files are put on the machine	05-the-kit-s-files-are-put-on-the-machine.txt
+PASS	the kit runs on the stock machine, from one command	06-the-kit-runs-on-the-stock-machine--from-one-command.txt
+PASS	a second run of the kit changes nothing	07-a-second-run-of-the-kit-changes-nothing.txt
+PASS	a third run says the kit is current, at once	08-a-third-run-says-the-kit-is-current--at-once.txt
+PASS	trial-a: its screen starts (display :11, VNC, websockify, computer-server, bridge)	09-trial-a--its-screen-starts--display--11--VNC--websockify.txt
+PASS	trial-b: its screen starts (display :12, VNC, websockify, computer-server, bridge)	10-trial-b--its-screen-starts--display--12--VNC--websockify.txt
+FAIL	trial-a: a screenshot through computer-server	11-trial-a--a-screenshot-through-computer-server.txt
+PASS	trial-a: a click through computer-server lands on its screen	12-trial-a--a-click-through-computer-server-lands-on-its-sc.txt
+PASS	trial-a: a command runs as box in /workspace/trial-a, on :11	13-trial-a--a-command-runs-as-box-in--workspace-trial-a--on.txt
+FAIL	trial-b: a screenshot through computer-server	14-trial-b--a-screenshot-through-computer-server.txt
+PASS	trial-b: a click through computer-server lands on its screen	15-trial-b--a-click-through-computer-server-lands-on-its-sc.txt
+PASS	trial-b: a command runs as box in /workspace/trial-b, on :12	16-trial-b--a-command-runs-as-box-in--workspace-trial-b--on.txt
+PASS	two desktops (Xtigervnc) run at once	17-two-desktops--Xtigervnc--run-at-once.txt
+PASS	trial-a: its page and Camoufox are started (as open_browser starts them)	18-trial-a--its-page-and-Camoufox-are-started--as-open-brow.txt
+PASS	trial-b: its page and Camoufox are started (as open_browser starts them)	19-trial-b--its-page-and-Camoufox-are-started--as-open-brow.txt
+PASS	trial-a: Camoufox opens, and the bridge says so	20-trial-a--Camoufox-opens--and-the-bridge-says-so.txt
+PASS	trial-a: browser_snapshot reads its page	21-trial-a--browser-snapshot-reads-its-page.txt
+PASS	trial-a: browser_click, by ref, goes on to the second page	22-trial-a--browser-click--by-ref--goes-on-to-the-second-pa.txt
+FAIL	trial-a: a screenshot with Camoufox open	23-trial-a--a-screenshot-with-Camoufox-open.txt
+PASS	trial-b: Camoufox opens, and the bridge says so	24-trial-b--Camoufox-opens--and-the-bridge-says-so.txt
+PASS	trial-b: browser_snapshot reads its page	25-trial-b--browser-snapshot-reads-its-page.txt
+PASS	trial-b: browser_click, by ref, goes on to the second page	26-trial-b--browser-click--by-ref--goes-on-to-the-second-pa.txt
+FAIL	trial-b: a screenshot with Camoufox open	27-trial-b--a-screenshot-with-Camoufox-open.txt
+PASS	the port plan listens on the loopback, and nothing of it beyond	28-the-port-plan-listens-on-the-loopback--and-nothing-of-it.txt
+PASS	viewer.cjs carries a screen's websocket through ssh (the RFB greeting of trial-a)	29-viewer-cjs-carries-a-screen-s-websocket-through-ssh--the.txt
+PASS	viewer.cjs carries a screen's websocket through ssh (the RFB greeting of trial-b)	30-viewer-cjs-carries-a-screen-s-websocket-through-ssh--the.txt
+PASS	sudo apt-get install, as box	31-sudo-apt-get-install--as-box.txt
+PASS	a systemd service started and stopped, as box	32-a-systemd-service-started-and-stopped--as-box.txt
+PASS	Docker installed, and docker run hello-world, as box	33-Docker-installed--and-docker-run-hello-world--as-box.txt
+PASS	a command with stdin, and a secret in its environment and nowhere else	34-a-command-with-stdin--and-a-secret-in-its-environment-an.txt
+PASS	a file is put into /workspace/trial-a/uploads and read back	35-a-file-is-put-into--workspace-trial-a-uploads-and-read-b.txt
+PASS	what a command leaves running ends with it (botdot-run)	36-what-a-command-leaves-running-ends-with-it--botdot-run-.txt
+PASS	a program started detached keeps running after the call	37-a-program-started-detached-keeps-running-after-the-call.txt
+PASS	the end of a run ends its command (SIGTERM to botdot-run --run)	38-the-end-of-a-run-ends-its-command--SIGTERM-to-botdot-run.txt
+kit: minutes, first run	3.3
+kit: disk used by the whole kit, MB (df / before and after)	4014
+kit: seconds, second run (every step walked, nothing to do)	3
+kit: seconds, third run (the stamp of the kit's files)	0
+memory used by the machine before any screen, MB (of 7941)	675
+CPU busy before any screen, % (5 s)	0.1
+both screens idle, trial-a: memory of its processes (PSS), MB	236.8
+both screens idle, trial-a: its CPU, % of one core (10 s)	0.2
+both screens idle, trial-b: memory of its processes (PSS), MB	234.4
+both screens idle, trial-b: its CPU, % of one core (10 s)	0.1
+both screens idle: memory used by the machine, MB	967
+both screens idle: memory available, MB	6974
+both screens idle: CPU busy of the machine, % (5 s)	0.2
+both screens with Camoufox open, trial-a: memory of its processes (PSS), MB	897.3
+both screens with Camoufox open, trial-a: its CPU, % of one core (10 s)	1.4
+both screens with Camoufox open, trial-b: memory of its processes (PSS), MB	892.1
+both screens with Camoufox open, trial-b: its CPU, % of one core (10 s)	1.4
+both screens with Camoufox open: memory used by the machine, MB	2113
+both screens with Camoufox open: memory available, MB	5828
+both screens with Camoufox open: CPU busy of the machine, % (5 s)	0.7
+one screen with Camoufox open: what the machine's memory grows by, MB	719
+one idle screen: what the machine's memory grows by, MB	146
+memory free of 7941 MB with both screens and Camoufox open, MB	5828
+ESTIMATE screens with Camoufox open in 8192 MB (90% of it, less the machine's own)	9
+ESTIMATE idle screens in 8192 MB (90% of it, less the machine's own)	45

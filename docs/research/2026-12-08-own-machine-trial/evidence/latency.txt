@@ -1,0 +1,8 @@
+all in ms, from the Mac; the screen is :11 of trial-a
+
+ssh, the open connection: `true`                                    20  median      20  min      17  max      24
+ssh, a new connection each time: `true`                              5  median     229  min     225  max     621
+a command as box in /workspace/<bot> (as_box, `true`)               10  median     101  min     100  max     125
+screenshot, on the machine only (computer-server to a file)         10  median     220  min     212  max     245
+screenshot, the PNG on the Mac (call, capture, transfer)            10  median     230  min     213  max     283   21 KB
+browser_snapshot through the bridge (as the browser user)           10  median     182  min     178  max     208   0 KB

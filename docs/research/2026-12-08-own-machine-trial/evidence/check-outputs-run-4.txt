@@ -1,0 +1,89 @@
+===== 31-sudo-apt-get-install--as-box
+Reading package lists...
+Building dependency tree...
+Reading state information...
+tree is already the newest version (2.1.1-2ubuntu3.24.04.2).
+0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.
+tree v2.1.1 © 1996 - 2023 by Steve Baker, Thomas Moore, Francesc Rocher, Florian Sesser, Kyosuke Tokoro
+
+===== 32-a-systemd-service-started-and-stopped--as-box
+after start: active
+its stamp moved: 1796738860 -> 1796738862
+after stop: inactive
+
+===== 33-Docker-installed--and-docker-run-hello-world--as-box
+Reading package lists...
+Building dependency tree...
+Reading state information...
+docker.io is already the newest version (29.1.3-0ubuntu3~24.04.2).
+0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.
+
+Hello from Docker!
+This message shows that your installation appears to be working correctly.
+
+To generate this message, Docker took the following steps:
+ 1. The Docker client contacted the Docker daemon.
+ 2. The Docker daemon pulled the "hello-world" image from the Docker Hub.
+    (amd64)
+ 3. The Docker daemon created a new container from that image which runs the
+    executable that produces the output you are currently reading.
+ 4. The Docker daemon streamed that output to the Docker client, which sent it
+    to your terminal.
+
+To try something more ambitious, you can run an Ubuntu container with:
+ $ docker run -it ubuntu bash
+
+Share images, automate workflows, and more with a free Docker ID:
+ https://hub.docker.com/
+
+For more examples and ideas, visit:
+ https://docs.docker.com/get-started/
+
+===== 34-a-command-with-stdin--and-a-secret-in-its-environment-an
+stdin lines: 3
+secret length: 32
+command lines holding the secret: 0
+files holding the secret: 0
+
+===== 35-a-file-is-put-into--workspace-trial-a-uploads-and-read-b
+716800 bytes came back the same
+-rw-r--r-- 1 box box 716800 Dec  8 14:07 uploads/probe.bin
+
+===== 36-what-a-command-leaves-running-ends-with-it--botdot-run-
+left two programs running, and ended the command
+left after the command: none
+
+===== 37-a-program-started-detached-keeps-running-after-the-call
+46426 sudo -n -u box env HOME=/home/box TZ=UTC DISPLAY=:11 SCREEN=11 python3 -I /opt/botdot/botdot-run --keep --screen 11 -- sh -c PATH="$HOME/.local/env/bin:$HOME/.local/bin:$PATH"; export PATH; mkdir -p "$1" 2>/dev/null; cd "$1" 2>/dev/null; exec sh -c "$2" sh /workspace/trial-a sleep 700
+46427 python3 -I /opt/botdot/botdot-run --keep --screen 11 -- sh -c PATH="$HOME/.local/env/bin:$HOME/.local/bin:$PATH"; export PATH; mkdir -p "$1" 2>/dev/null; cd "$1" 2>/dev/null; exec sh -c "$2" sh /workspace/trial-a sleep 700
+46428 sh -c sleep 700
+46430 sleep 700
+
+===== 38-the-end-of-a-run-ends-its-command--SIGTERM-to-botdot-run
+46436 sudo -n -u box env HOME=/home/box TZ=UTC DISPLAY=:11 python3 -I /opt/botdot/botdot-run --run trial-run-1 -- sh -c PATH="$HOME/.local/env/bin:$HOME/.local/bin:$PATH"; export PATH; mkdir -p "$1" 2>/dev/null; cd "$1" 2>/dev/null; exec sh -c "$2" sh /workspace/trial-a sleep 800
+46437 python3 -I /opt/botdot/botdot-run --run trial-run-1 -- sh -c PATH="$HOME/.local/env/bin:$HOME/.local/bin:$PATH"; export PATH; mkdir -p "$1" 2>/dev/null; cd "$1" 2>/dev/null; exec sh -c "$2" sh /workspace/trial-a sleep 800
+46438 sh -c sleep 800
+46440 sleep 800
+after end_run: none
+
+===== 12-trial-a--a-click-through-computer-server-lands-on-its-sc
+{"success": true}
+x:321 y:234 screen:0 window:555
+
+===== 13-trial-a--a-command-runs-as-box-in--workspace-trial-a--on
+user=box dir=/workspace/trial-a display=:11
+made-here
+site
+uploads
+
+===== 21-trial-a--browser-snapshot-reads-its-page
+Page: botdot trial trial-a (http://127.0.0.1:18011/)
+- heading "botdot trial trial-a" [level=1]
+- paragraph:
+  - link "Go on" [ref=e1]:
+    - /url: next.html
+
+===== 22-trial-a--browser-click--by-ref--goes-on-to-the-second-pa
+Page: second page of trial-a (http://127.0.0.1:18011/next.html)
+- heading "second page of trial-a" [level=1]
+

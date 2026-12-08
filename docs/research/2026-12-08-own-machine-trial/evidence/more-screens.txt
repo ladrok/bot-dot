@@ -1,0 +1,6 @@
+screens  bot          used MB   avail MB    busy %   its PSS MB  its CPU %
+2        trial-b         2366       5575      15.8        980.1       28.5
+3        trial-c         3319       4622      24.6       1032.0       27.1
+4        trial-d         4158       3783      32.8       1028.1       26.2
+5        trial-e         4869       3072      45.2        876.6       29.0
+6        trial-f         5687       2254      44.3        850.7       30.2

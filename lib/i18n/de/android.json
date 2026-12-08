@@ -872,6 +872,7 @@
   "Count": "Anzahl",
   "Providers": "Anbieter",
   "Not signed in, so Claude's models can't run.": "Nicht angemeldet, daher können die Modelle von Claude nicht laufen.",
+  "Claude isn't signed in; sign in to use its models too.": "Claude ist nicht angemeldet; melde dich an, um auch seine Modelle zu nutzen.",
   "Claude runs on your Anthropic API key {key}.": "Claude läuft mit deinem Anthropic-API-Schlüssel {key}.",
   "Connected: {names}.": "Verbunden: {names}.",
   "Connect another provider": "Weiteren Anbieter verbinden",

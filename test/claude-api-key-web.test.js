@@ -54,7 +54,10 @@ test('web: Setup with the subscription signed out and the default on a provider 
   const ctx = page();
   const OUT_ON_PROVIDER = { installed: true, loggedIn: true, using: 'provider', connection: 'subscription', subscription: false, apiKey: null, providers: [{ preset: 'deepseek', name: 'DeepSeek' }] };
   const out = ctx.claudeSetupItem(OUT_ON_PROVIDER, false);
-  assert.match(out, /Not signed in, so Claude's models can't run\./);
+  assert.match(out, /Connected: <b>DeepSeek<\/b>\. Claude isn't signed in; sign in to use its models too\./, 'bots run on the provider, so it leads (#2107)');
+  assert.doesNotMatch(out, /Not signed in/);
+  // The default on Claude's own model while signed out (`loggedIn` false): bots can't run, and Setup asks to sign in.
+  assert.match(ctx.claudeSetupItem({ ...OUT_ON_PROVIDER, using: 'subscription', loggedIn: false }, false), /setup-item todo[\s\S]*Sign in to Claude/);
   assert.match(out, /id="claude-login">Sign in to Claude<\/button>/);
   assert.doesNotMatch(out, /claude-logout|claude-switch/, 'no Sign out for a session that is not there');
   assert.match(out, /Remove DeepSeek/, 'the provider links stay');

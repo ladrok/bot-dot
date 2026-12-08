@@ -1963,6 +1963,7 @@
   "Not quite. The answer is {answer}.": "Nie do końca. Odpowiedź to {answer}.",
   "Providers": "Dostawcy",
   "Not signed in, so Claude's models can't run.": "Brak logowania, więc modele Claude nie mogą działać.",
+  "Claude isn't signed in; sign in to use its models too.": "Claude nie jest zalogowany; zaloguj się, by używać też jego modeli.",
   "Claude runs on your Anthropic API key {key}.": "Claude działa na twoim kluczu API Anthropic {key}.",
   "Connected: {names}.": "Połączeni dostawcy: {names}.",
   "Connect another provider": "Połącz innego dostawcę",

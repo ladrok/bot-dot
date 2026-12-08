@@ -62,6 +62,10 @@ const claudeProviderNote = (c) => (claudeProviders(c).length ? ` ${tr('Connected
 const claudeOnOwn = (c) => (claudeConnection(c) === 'api-key' ? claudeOnKey(c) : null);
 // Whether the Claude models cannot run: the subscription is the connection, and the check says it is signed out (a server from before says only `loggedIn`).
 const claudeOut = (c) => claudeConnection(c) === 'subscription' && (c.subscription === false || (c.subscription == null && c.loggedIn === false));
+// The subscription is signed out while bots run on a provider's model (`loggedIn` follows the account default): the
+// providers connected come first and Claude's sign-in is offered as an extra, never a bare "Not signed in" (#2107).
+const claudeOutOnProvider = (c) => claudeOut(c) && c.loggedIn === true && claudeProviders(c).length > 0;
+const claudeOutOnProviderSays = (c) => `${claudeProviderNote(c).trim()} ${tr("Claude isn't signed in; sign in to use its models too.")}${claudeKeyNote(c)}`;
 // The key's links, none while signing in or while the key box is open (busy).
 function claudeKeyActions(c, busy) {
   const here = typeof state === 'undefined' ? {} : state; // the page's state, where the page has one
@@ -377,7 +381,7 @@ function claudeSetupItem(c, signingIn, keyOpen = false) {
   return c.loggedIn
     ? setupItem({
       state: 'ok', icon: '✳︎', title: 'Claude',
-      body: (claudeOut(c) ? tr("Not signed in, so Claude's models can't run.") : c.fromEnv ? tr("Signed in with a token from the server's settings.") : c.email ? tr('Signed in with {email}.', { email: `<b>${esc(c.email)}</b>` }) : tr('Signed in.')) + claudeKeyNote(c) + claudeProviderNote(c),
+      body: claudeOutOnProvider(c) ? claudeOutOnProviderSays(c) : (claudeOut(c) ? tr("Not signed in, so Claude's models can't run.") : c.fromEnv ? tr("Signed in with a token from the server's settings.") : c.email ? tr('Signed in with {email}.', { email: `<b>${esc(c.email)}</b>` }) : tr('Signed in.')) + claudeKeyNote(c) + claudeProviderNote(c),
       // The subscription is signed out and bots run on a provider: Sign in, as in Settings → Claude, never a Sign out of a session that isn't there.
       action: claudeOut(c) ? [signIn, links(keys)].filter(Boolean).join(' ')
         : links([...(c.fromEnv ? [] : [`<button class="link-btn" id="claude-switch">${tr('Use another account')}</button>`, `<button class="link-btn" id="claude-logout">${tr('Sign out')}</button>`]), ...keys]),

@@ -407,6 +407,7 @@
   "Checking…": "確認中…",
   "Claude Code isn't installed on this machine, so bots can't run.": "このマシンにClaude Codeがインストールされていないため、ボットを実行できません。",
   "Not signed in, so Claude's models can't run.": "サインインしていないため、Claudeのモデルを実行できません。",
+  "Claude isn't signed in; sign in to use its models too.": "Claudeにはサインインしていません。サインインするとClaudeのモデルも使えます。",
   "Not signed in, so bots can't run.": "サインインしていないため、ボットを実行できません。",
   "Signed in with a token from the server's settings.": "サーバー設定のトークンでサインインしています。",
   "Signed in with {email}.": "{email}でサインインしています。",

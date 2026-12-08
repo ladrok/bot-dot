@@ -407,6 +407,7 @@
   "Checking…": "正在检查…",
   "Claude Code isn't installed on this machine, so bots can't run.": "本机没有安装 Claude Code，机器人无法运行。",
   "Not signed in, so Claude's models can't run.": "未登录，Claude 的模型无法运行。",
+  "Claude isn't signed in; sign in to use its models too.": "未登录 Claude；登录后也能使用 Claude 的模型。",
   "Not signed in, so bots can't run.": "未登录，机器人无法运行。",
   "Signed in with a token from the server's settings.": "已用服务器设置中的令牌登录。",
   "Signed in with {email}.": "已用 {email} 登录。",

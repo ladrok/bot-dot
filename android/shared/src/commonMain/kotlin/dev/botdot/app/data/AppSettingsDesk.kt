@@ -10,8 +10,9 @@ import kotlinx.serialization.json.JsonObject
 
 /** Claude's row in a word or two: what bots run on, or that they can't. */
 fun claudeValue(c: ClaudeStatus): String = if (c.mixed) {
-    // Claude's own connection first, then the providers connected beside it (ADR 267).
-    (listOf(if (c.claudeOnKey) tr("API key") else if (c.claudeOut) tr("Not signed in") else c.email ?: tr("Signed in")) + c.providers.orEmpty().map { it.name }).joinToString(", ")
+    // Claude's own connection first, then the providers connected beside it (ADR 267); signed out while bots run on a
+    // provider, only the providers: the hint under the row says Claude can be signed in too (#2107).
+    if (c.claudeOutOnProvider) c.providers.orEmpty().joinToString(", ") { it.name } else (listOf(if (c.claudeOnKey) tr("API key") else if (c.claudeOut) tr("Not signed in") else c.email ?: tr("Signed in")) + c.providers.orEmpty().map { it.name }).joinToString(", ")
 } else when {
     c.onApiKey -> tr("API key")
     c.onProvider -> c.provider!!.name

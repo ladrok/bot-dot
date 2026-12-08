@@ -19,7 +19,10 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -472,5 +475,47 @@ class BotChatTalkTest {
         store.lines.waiting("bot:b1", "r1", true)
         until("it waits (heldRuns)") { steps("r1")?.held == true }
         assertEquals("${OpeningLine.WAITING_FOR_OK}, 2 steps", steps("r1")!!.label)
+    }
+
+    // What was said in a voice conversation (ADR 328): sent as a message marked `voice`, with no message box to go back to.
+
+    @Test fun aSpokenTurnMadeWhileATypedMessageIsOnItsWayWaitsForItAndIsThenSent() = runTest {
+        val release = kotlinx.coroutines.CompletableDeferred<Unit>()
+        var posts = 0
+        val fake = FakeBotdot { a ->
+            when {
+                a.method == "POST" && a.path == "/bots/b1/run" -> { if (++posts == 1) release.await(); 200 to run("r$posts") }
+                else -> 200 to "[]"
+            }
+        }
+        val (_, chat) = chat(fake)
+        val typed = backgroundScope.async { chat.submit("typed", emptyList()) }
+        until("the typed message is on its way") { fake.asked().any { it.path == "/bots/b1/run" } }
+        val spoken = backgroundScope.async { chat.sendSpoken("spoken") }
+        advanceTimeBy(500); runCurrent()
+        withContext(Dispatchers.Default) { delay(50) }
+        assertEquals(1, fake.asked().count { it.path == "/bots/b1/run" }, "the spoken turn waits: it is not sent beside the typed one")
+        assertFalse(spoken.isCompleted, "and is not refused either")
+        release.complete(Unit)
+        until("the spoken turn is sent") { fake.asked().count { it.path == "/bots/b1/run" } == 2 }
+        assertTrue(typed.await(), "the typed message went")
+        assertNull(spoken.await(), "the spoken one went")
+        val bodies = fake.asked().filter { it.path == "/bots/b1/run" }.map { Api.JSON.parseToJsonElement(it.body).jsonObject }
+        assertEquals(listOf("typed", "spoken"), bodies.map { it["prompt"]!!.jsonPrimitive.content }, "in the order they were made")
+        assertNull(bodies[0]["voice"], "typed: not marked")
+        assertEquals(true, bodies[1]["voice"]?.jsonPrimitive?.boolean, "spoken: marked as spoken")
+        val keys = bodies.map { it["key"]!!.jsonPrimitive.content }
+        assertTrue(keys[0].isNotEmpty() && keys[1].isNotEmpty() && keys[0] != keys[1], "the spoken turn has a key of its own: $keys")
+    }
+
+    @Test fun aSpokenTurnThatFailedSaysWhyAndLeavesTheMessageBoxAlone() = runTest {
+        val fake = FakeBotdot { a ->
+            if (a.method == "POST" && a.path == "/bots/b1/run") 422 to """{"error":"That is too long"}""" else 200 to "[]"
+        }
+        val (_, chat) = chat(fake)
+        val said = chat.sendSpoken("spoken")
+        assertEquals(true, said?.startsWith("Not sent: That is too long."), "the line that says why: $said")
+        assertNull(chat.takeFailed(), "its words are not put back in the message box")
+        assertNull(chat.state.value.sent, "nothing is left on its way")
     }
 }

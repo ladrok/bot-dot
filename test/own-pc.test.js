@@ -265,3 +265,16 @@ test('a connection let in on a key that is gone before its hello (a new code tra
     } finally { await s.done(); }
   }
 });
+
+test('a call without a time limit still sends the hour the server waits for, so the PC ends the command and its tree too', async () => {
+  // #2128 review: without timeoutMs no limit was sent, so a hung command ran on for ever on the PC and kept a call
+  // slot while the server had given up after an hour.
+  const s = await setup();
+  try {
+    const key = await linked(s);
+    let seen = null;
+    await connector({ port: s.port, key, answer: (c) => { seen = c; return { exit: 0, stdout: '', stderr: '', timedOut: false, truncated: false }; } });
+    await s.pc.run({ argv: ['true'] });
+    assert.equal(seen.timeout, 3600);
+  } finally { await s.done(); }
+});

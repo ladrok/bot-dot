@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>botdot comments in a file mockup</title>
+<style>
+@font-face { font-family: Geist; src: url("../public/fonts/Geist.ttf") format("truetype"); font-weight: 100 900; font-display: swap; }
+:root {
+  color-scheme: light;
+  --bg: #ececec; --raise: #f7f7f7; --raise-2: #ffffff; --fill: #ececec; --line: #e4e4e4; --line-2: #d4d4d4;
+  --text: #171717; --muted: #5c5c5c; --faint: #6b6b6b; --ink: #171717; --ink-text: #fafafa;
+  --dot: #d85a30; --mention: #2a78c4; --ok: #1f8a5c; --ok-soft: #e3f3ea;
+  --mark: #fbe7b5; --mark-on: #f5cf6b; --mark-done: #dcefe3;
+  --focus-ring: #5c5c5c;
+  --shadow-md: 0 8px 24px rgba(0,0,0,.12); --shadow-sm: 0 1px 2px rgba(0,0,0,.08);
+  --r-8: 8px; --r-14: 14px; --r-pill: 99px;
+  --font: Geist, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --out: cubic-bezier(.2, .8, .2, 1);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #000; --raise: #0f0f0f; --raise-2: #171717; --fill: #232323; --line: #1f1f1f; --line-2: #2b2b2b;
+    --text: #fff; --muted: #a3a3a3; --faint: #838383; --ink: #fff; --ink-text: #000;
+    --mention: #378add; --ok: #45c78e; --ok-soft: #16281f;
+    --mark: #3a2f14; --mark-on: #6a5216; --mark-done: #16281f; --focus-ring: #a3a3a3;
+    --shadow-md: 0 12px 32px rgba(0,0,0,.6); --shadow-sm: none;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #000; --raise: #0f0f0f; --raise-2: #171717; --fill: #232323; --line: #1f1f1f; --line-2: #2b2b2b;
+  --text: #fff; --muted: #a3a3a3; --faint: #838383; --ink: #fff; --ink-text: #000;
+  --mention: #378add; --ok: #45c78e; --ok-soft: #16281f;
+  --mark: #3a2f14; --mark-on: #6a5216; --mark-done: #16281f; --focus-ring: #a3a3a3;
+  --shadow-md: 0 12px 32px rgba(0,0,0,.6); --shadow-sm: none;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 var(--font); -webkit-font-smoothing: antialiased; padding: 24px 16px 64px; }
+button, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+p { margin: 0; }
+svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+.page { width: min(100%, 1280px); margin-inline: auto; display: grid; gap: 16px; }
+.notes { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: baseline; color: var(--muted); }
+.notes h1 { font-size: 20px; font-weight: 600; letter-spacing: -.01em; margin: 0; color: var(--text); }
+.notes button { background: none; border: 0; padding: 0; color: var(--muted); text-decoration: underline; font-size: 12px; }
+
+/* frame */
+.app { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; background: var(--raise); border-radius: var(--r-14); padding: 16px; min-height: 720px; }
+@media (max-width: 900px) { .app { grid-template-columns: 1fr; padding: 8px; } }
+
+/* file viewer */
+.viewer { background: var(--raise-2); border-radius: var(--r-14); display: grid; grid-template-rows: auto auto 1fr; min-width: 0; position: relative; }
+.v-head { display: flex; gap: 12px; align-items: flex-start; padding: 16px 16px 8px 24px; }
+.v-head .name { font-weight: 600; font-size: 16px; }
+.v-head .meta { color: var(--faint); font-size: 12px; }
+.v-head .grow { flex: 1; min-width: 0; }
+.icon-btn { width: 32px; height: 32px; display: grid; place-items: center; border: 0; background: none; border-radius: var(--r-pill); color: var(--muted); }
+.icon-btn:hover { background: var(--fill); color: var(--text); }
+.v-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 16px 12px 24px; border-bottom: 1px solid var(--line); }
+.seg { display: inline-flex; background: var(--fill); border-radius: var(--r-pill); padding: 4px; }
+.seg span { padding: 4px 12px; border-radius: var(--r-pill); color: var(--muted); }
+.seg span.on { background: var(--raise-2); color: var(--text); box-shadow: var(--shadow-sm); }
+.v-bar .grow { flex: 1; }
+.btn { border: 0; border-radius: var(--r-pill); padding: 6px 12px; background: var(--fill); display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.btn:hover { background: var(--line-2); }
+.btn.primary { background: var(--ink); color: var(--ink-text); }
+.btn.primary:hover { opacity: .9; }
+.btn.quiet { background: none; color: var(--muted); }
+.btn.quiet:hover { background: var(--fill); color: var(--text); }
+.btn[hidden] { display: none; }
+
+/* review bar: appears once there's at least one draft comment */
+.review { display: none; align-items: center; gap: 12px; padding: 8px 8px 8px 24px; background: var(--raise-2); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 3; animation: rise 200ms var(--out); }
+.review.on { display: flex; }
+.review .count { flex: 1; color: var(--muted); }
+.review .count b { color: var(--text); font-weight: 600; }
+.review .count { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+@media (max-width: 600px) { .review { padding-left: 16px; gap: 4px; } .review .count .rest, #discard { display: none; } }
+
+.v-body { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 24px; padding: 24px; align-items: start; }
+@media (max-width: 1180px) { .v-body { grid-template-columns: minmax(0, 1fr); } .rail { display: none !important; } }
+.doc { max-width: 72ch; font-size: 16px; line-height: 1.6; }
+.doc h2 { font-size: 23px; line-height: 1.25; letter-spacing: -.01em; margin: 0 0 24px; font-weight: 600; }
+.doc h3 { font-size: 19px; margin: 24px 0 8px; font-weight: 600; }
+.doc ol, .doc ul { margin: 0; padding-left: 24px; display: grid; gap: 8px; }
+.doc code { font-family: var(--mono); font-size: 14px; background: var(--fill); padding: 1px 4px; border-radius: 4px; }
+.doc ::selection { background: var(--mark-on); }
+
+mark.c { background: var(--mark); color: inherit; border-radius: 2px; cursor: pointer; transition: background 120ms; }
+mark.c.on { background: var(--mark-on); }
+mark.c.done { background: var(--mark-done); }
+del.edit { color: var(--faint); }
+ins.edit { text-decoration: none; background: var(--mark-done); border-radius: 2px; }
+
+/* floating "Comment" after a selection */
+.pop { position: absolute; z-index: 5; display: none; background: var(--ink); color: var(--ink-text); border: 0; border-radius: var(--r-pill); padding: 6px 12px; gap: 6px; align-items: center; box-shadow: var(--shadow-md); }
+.pop.on { display: inline-flex; animation: rise 120ms var(--out); }
+
+/* comment threads: in the rail on wide screens, inline under the paragraph on narrow */
+.rail { position: relative; align-self: stretch; }
+.rail .thread { position: absolute; left: 0; right: 0; transition: top 200ms var(--out); }
+.thread { background: var(--raise-2); border: 1px solid var(--line); border-radius: var(--r-14); padding: 12px; display: grid; gap: 8px; font-size: 14px; animation: rise 200ms var(--out); }
+.thread.on { border-color: var(--line-2); box-shadow: var(--shadow-md); }
+.thread.done { opacity: .7; }
+.thread .quote { color: var(--faint); font-size: 12px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.thread .who { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 12px; }
+.thread .who .t { color: var(--faint); font-weight: 400; }
+.thread .who .state { margin-left: auto; color: var(--faint); font-weight: 400; display: inline-flex; gap: 4px; align-items: center; }
+.thread .who .state.ok { color: var(--ok); }
+.av { width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; font-size: 11px; font-weight: 600; color: #fff; flex: none; }
+.av.me { background: #5c5c5c; }
+.av.bot { background: #9a5f12; }
+.thread .reply { border-top: 1px solid var(--line); padding-top: 8px; display: grid; gap: 4px; }
+.thread textarea { width: 100%; resize: none; border: 1px solid var(--line-2); background: var(--raise); border-radius: var(--r-8); padding: 8px; min-height: 64px; outline: none; }
+.thread textarea:focus { border-color: var(--focus-ring); }
+.thread .acts { display: flex; gap: 8px; justify-content: flex-end; }
+.thread .acts .btn { padding: 4px 12px; font-size: 13px; }
+.typing { display: inline-flex; gap: 3px; }
+.typing i { width: 4px; height: 4px; border-radius: 50%; background: var(--faint); animation: blink 1s infinite; }
+.typing i:nth-child(2) { animation-delay: .15s; } .typing i:nth-child(3) { animation-delay: .3s; }
+
+/* chat pane */
+.chat { background: var(--raise-2); border-radius: var(--r-14); display: grid; grid-template-rows: auto 1fr auto; min-height: 560px; min-width: 0; }
+.c-head { display: flex; align-items: center; gap: 12px; padding: 16px; }
+.c-head .av { width: 32px; height: 32px; border-radius: 10px; font-size: 14px; }
+.c-head b { font-size: 16px; flex: 1; }
+.msgs { padding: 8px 16px; display: flex; flex-direction: column; gap: 16px; justify-content: flex-end; overflow: auto; }
+.msg { color: var(--text); }
+.msg ul { margin: 4px 0 0; padding-left: 20px; }
+.file-link { color: var(--mention); text-decoration: underline; }
+.mine { align-self: flex-end; background: var(--ink); color: var(--ink-text); padding: 10px 12px; border-radius: var(--r-14); max-width: 90%; display: grid; gap: 8px; animation: rise 260ms var(--out); }
+.mine .file { font-size: 12px; opacity: .7; display: flex; gap: 6px; align-items: center; }
+.mine .file svg { width: 12px; height: 12px; }
+.mine .cq { display: grid; gap: 2px; padding-left: 8px; border-left: 2px solid currentColor; }
+.mine .cq q { opacity: .65; font-size: 12px; quotes: none; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; }
+.bot-msg { animation: rise 260ms var(--out); display: grid; gap: 8px; }
+.change { display: flex; gap: 8px; align-items: center; background: var(--raise); border: 1px solid var(--line); border-radius: var(--r-8); padding: 8px 12px; font-size: 13px; }
+.change .grow { flex: 1; }
+.change .meta { color: var(--faint); }
+.composer { margin: 12px; background: var(--raise); border: 1px solid var(--line); border-radius: var(--r-pill); padding: 6px 6px 6px 16px; display: flex; gap: 8px; align-items: center; }
+.composer span { flex: 1; color: var(--faint); }
+.send { width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--ink); color: var(--ink-text); display: grid; place-items: center; }
+
+/* inline thread on narrow screens */
+.inline-threads { display: none; }
+@media (max-width: 1180px) { .inline-threads { display: grid; gap: 8px; margin: 8px 0 0; } }
+
+@keyframes rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes blink { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+
+<div class="page">
+  <div class="notes">
+    <h1>Comments in a bot's file</h1>
+    <span>Select any text in the file, write a comment, send them all to the bot. It answers under each comment and edits the file.</span>
+    <button type="button" id="reset">Start over</button>
+    <button type="button" id="theme">Light / dark</button>
+  </div>
+
+  <div class="app">
+    <section class="viewer" aria-label="File">
+      <div class="v-head">
+        <div class="grow">
+          <div class="name">qa-p1-vm112-2026-12-08-full.md</div>
+          <div class="meta" id="meta">From QA Tester, 2 KB, 10:48 AM</div>
+        </div>
+        <button class="icon-btn" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+      <div class="v-bar">
+        <div class="seg"><span class="on">Rendered</span><span>Source code</span></div>
+        <span class="grow"></span>
+        <button class="btn quiet" id="show-all" hidden></button>
+        <button class="btn"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Copy</button>
+        <button class="btn"><svg viewBox="0 0 24 24"><path d="M12 4v12M6 10l6 6 6-6M5 20h14"/></svg>Download</button>
+      </div>
+
+      <div>
+        <div class="review" id="review" role="region" aria-label="Comments to send">
+          <span class="count" id="count"></span>
+          <button class="btn quiet" id="discard">Discard</button>
+          <button class="btn primary" id="send">Send to QA Tester</button>
+        </div>
+
+        <div class="v-body">
+          <article class="doc" id="doc">
+            <h2>P1 clean-install test, VM 112 (qa-loadtest), 2026-12-08, main ddfb226e3</h2>
+            <h3>Bugi / uwagi (najpierw)</h3>
+            <ol>
+              <li data-p="1">FAIL: deinstalator zostawia 2 obrazy Dockera (razem 14 GB). Usunięte ręcznie.</li>
+              <li data-p="2">UWAGA: Setup pisze "Claude: Not signed in", mimo że Chief odpowiada przez OpenCode Go. Bot z komputerem pokazał przy starcie "Waiting for Claude's servers" (kilka minut), potem ruszył. Niejasne, czy komunikat jest błędny.</li>
+              <li data-p="3">UWAGA: "New bot" z menu "+" otwiera nowy czat z Chiefem z dopisanym "A new bot that...", nie formularz. Pierwsze kliknięcia nic nie pokazały (wylądowałem na Board). Karta zatwierdzenia nie wspomina o komputerze bota.</li>
+              <li data-p="4">UWAGA: pip-owy cowsay wymaga <code>-t</code>, to nie błąd bot-dota.</li>
+            </ol>
+            <h3>Wyniki</h3>
+            <ul>
+              <li data-p="5">OK Odinstalowanie starej wersji (kod 0), dysk 91% → 44%.</li>
+              <li data-p="6">OK install.sh ~4 min, BOTDOT_READY, 17 GB wolne po instalacji (56%).</li>
+              <li data-p="7">OK Chief: ping → pong (~20 s), przez OpenCode Go.</li>
+              <li data-p="8">OK Pulpit bota startuje na 8 GB RAM, Camoufox otwiera example.com ("Example Domain").</li>
+            </ul>
+          </article>
+          <aside class="rail" id="rail" aria-label="Comments"></aside>
+        </div>
+      </div>
+
+      <button class="pop" id="pop" type="button"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Comment</button>
+    </section>
+
+    <section class="chat" aria-label="Chat with QA Tester">
+      <div class="c-head">
+        <span class="av bot">Q</span><b>QA Tester</b>
+        <button class="icon-btn" aria-label="Files"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>
+      </div>
+      <div class="msgs" id="msgs">
+        <div class="msg">Raport z sekcją „Użytkownik nietechniczny” to <span class="file-link">qa-p1-vm112-2026-12-08-full.md</span> w folderze projektu.</div>
+        <div class="msg">Czy mam przekazać te 4 uwagi Issue Writerowi, żeby zgłosił je na GitHubie?</div>
+      </div>
+      <div class="composer"><span>Message QA Tester</span><button class="send" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div>
+    </section>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const doc = $('#doc'), rail = $('#rail'), pop = $('#pop'), viewer = document.querySelector('.viewer');
+let comments = [], seq = 0, pendingRange = null, sent = false;
+
+const icons = {
+  check: '<svg viewBox="0 0 24 24" style="width:12px;height:12px"><path d="M5 12l5 5 9-10"/></svg>',
+  file: '<svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>'
+};
+
+function esc(s) { return s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+// 1. Select text in the file: a "Comment" button appears by the selection
+document.addEventListener('selectionchange', () => {
+  const sel = getSelection();
+  if (!sel.rangeCount || sel.isCollapsed || sent) { if (!pop.matches(':hover')) pop.classList.remove('on'); return; }
+  const r = sel.getRangeAt(0);
+  if (!doc.contains(r.commonAncestorContainer) || !sel.toString().trim()) { pop.classList.remove('on'); return; }
+  const box = r.getBoundingClientRect(), vb = viewer.getBoundingClientRect();
+  pop.style.left = Math.max(8, box.right - vb.left - 40) + 'px';
+  pop.style.top = (box.bottom - vb.top + 8) + 'px';
+  pop.classList.add('on');
+  pendingRange = r.cloneRange();
+});
+
+pop.addEventListener('mousedown', e => e.preventDefault());
+pop.addEventListener('click', () => {
+  if (!pendingRange) return;
+  const id = ++seq;
+  const quote = pendingRange.toString().trim();
+  const mark = document.createElement('mark');
+  mark.className = 'c'; mark.dataset.id = id;
+  try { pendingRange.surroundContents(mark); }
+  catch { mark.appendChild(pendingRange.extractContents()); pendingRange.insertNode(mark); }
+  getSelection().removeAllRanges(); pop.classList.remove('on');
+  const li = mark.closest('[data-p]');
+  comments.push({ id, quote, text: '', state: 'editing', p: li && li.dataset.p });
+  render(); focusThread(id);
+});
+
+// 2. A thread per comment: write, save as a draft, edit or delete
+function threadHTML(c) {
+  const head = `<div class="quote">${esc(c.quote)}</div>`;
+  if (c.state === 'editing') return head + `
+    <textarea aria-label="Comment" placeholder="Comment for QA Tester">${esc(c.text)}</textarea>
+    <div class="acts"><button class="btn quiet" data-act="cancel">Cancel</button><button class="btn primary" data-act="save">Comment</button></div>`;
+  let h = head + `<div class="who"><span class="av me">B</span>You
+      ${c.state === 'draft' ? '<span class="state">Not sent</span>' : ''}
+      ${c.state === 'done' ? `<span class="state ok">${icons.check}Done</span>` : ''}</div>
+    <p>${esc(c.text)}</p>`;
+  if (c.state === 'draft') h += `<div class="acts"><button class="btn quiet" data-act="delete">Delete</button><button class="btn quiet" data-act="edit">Edit</button></div>`;
+  if (c.state === 'thinking') h += `<div class="reply"><div class="who"><span class="av bot">Q</span>QA Tester</div><span class="typing" aria-label="Writing"><i></i><i></i><i></i></span></div>`;
+  if (c.reply) h += `<div class="reply"><div class="who"><span class="av bot">Q</span>QA Tester<span class="t">now</span></div><p>${esc(c.reply)}</p></div>
+    <div class="acts">${c.state === 'done' ? '<button class="btn quiet" data-act="reopen">Reply</button>' : ''}</div>`;
+  return h;
+}
+
+function render() {
+  // rail on wide screens, inline under the paragraph on narrow
+  document.querySelectorAll('.inline-threads').forEach(n => n.remove());
+  rail.innerHTML = '';
+  for (const c of comments) {
+    const html = threadHTML(c);
+    const t = document.createElement('div');
+    t.className = 'thread' + (c.state === 'done' ? ' done' : ''); t.dataset.id = c.id; t.innerHTML = html;
+    rail.appendChild(t);
+    const li = doc.querySelector(`[data-p="${c.p}"]`);
+    if (li) {
+      let box = li.querySelector('.inline-threads');
+      if (!box) { box = document.createElement('div'); box.className = 'inline-threads'; li.appendChild(box); }
+      const t2 = t.cloneNode(true); box.appendChild(t2);
+    }
+  }
+  const drafts = comments.filter(c => c.state === 'draft').length;
+  $('#review').classList.toggle('on', drafts > 0 && !sent);
+  $('#count').innerHTML = `<b>${drafts} ${drafts === 1 ? 'comment' : 'comments'}</b><span class="rest"> not sent yet</span>`;
+  $('#send').textContent = drafts === 1 ? 'Send to QA Tester' : `Send ${drafts} to QA Tester`;
+  doc.querySelectorAll('mark.c').forEach(m => {
+    const c = comments.find(x => x.id == m.dataset.id);
+    m.classList.toggle('done', !!c && c.state === 'done');
+  });
+  placeRail();
+}
+
+// each card sits beside its highlight; cards push each other down when they would overlap
+function placeRail() {
+  let floor = 0;
+  const top0 = rail.getBoundingClientRect().top;
+  [...rail.children].map(t => {
+    const m = doc.querySelector(`mark.c[data-id="${t.dataset.id}"]`);
+    return { t, want: m ? m.getBoundingClientRect().top - top0 - 12 : 0 };
+  }).sort((a, b) => a.want - b.want).forEach(({ t, want }) => {
+    const top = Math.max(want, floor);
+    t.style.top = top + 'px';
+    floor = top + t.offsetHeight + 12;
+  });
+}
+addEventListener('resize', placeRail);
+
+function focusThread(id) {
+  document.querySelectorAll('.thread').forEach(t => t.classList.toggle('on', t.dataset.id == id && t.offsetParent));
+  doc.querySelectorAll('mark.c').forEach(m => m.classList.toggle('on', m.dataset.id == id));
+  const t = [...document.querySelectorAll(`.thread[data-id="${id}"]`)].find(n => n.offsetParent);
+  const ta = t && t.querySelector('textarea'); if (ta) ta.focus();
+}
+
+document.addEventListener('click', e => {
+  const m = e.target.closest('mark.c'); if (m) { focusThread(m.dataset.id); return; }
+  const t = e.target.closest('.thread'); if (!t) return;
+  const c = comments.find(x => x.id == t.dataset.id);
+  const act = e.target.closest('[data-act]')?.dataset.act;
+  if (!act) { focusThread(c.id); return; }
+  if (act === 'save') { const v = t.querySelector('textarea').value.trim(); if (!v) return; c.text = v; c.state = 'draft'; }
+  if (act === 'cancel' || act === 'delete') {
+    if (act === 'cancel' && c.text) { c.state = 'draft'; }
+    else { unwrap(c.id); comments = comments.filter(x => x !== c); }
+  }
+  if (act === 'edit') c.state = 'editing';
+  if (act === 'reopen') return;
+  render(); if (c.state === 'editing') focusThread(c.id);
+});
+document.addEventListener('keydown', e => {
+  if (e.target.matches('.thread textarea') && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) e.target.closest('.thread').querySelector('[data-act="save"]').click();
+  if (e.target.matches('.thread textarea') && e.key === 'Escape') e.target.closest('.thread').querySelector('[data-act="cancel"]').click();
+});
+document.addEventListener('input', e => { if (e.target.matches('.thread textarea')) { const c = comments.find(x => x.id == e.target.closest('.thread').dataset.id); c.text = e.target.value; } });
+
+function unwrap(id) { const m = doc.querySelector(`mark.c[data-id="${id}"]`); if (m) m.replaceWith(...m.childNodes); }
+
+$('#discard').addEventListener('click', () => { comments.filter(c => c.state === 'draft').forEach(c => unwrap(c.id)); comments = comments.filter(c => c.state !== 'draft'); render(); });
+
+// 3. Send: one message in the chat with all comments; the bot answers under each and edits the file
+$('#send').addEventListener('click', () => {
+  const batch = comments.filter(c => c.state === 'draft');
+  if (!batch.length) return;
+  sent = true;
+  batch.forEach(c => c.state = 'thinking');
+  render();
+  const msgs = $('#msgs');
+  const b = document.createElement('div'); b.className = 'mine';
+  b.innerHTML = `<span class="file">${icons.file}qa-p1-vm112-2026-12-08-full.md</span>` +
+    batch.map(c => `<div class="cq"><q>${esc(c.quote)}</q><span>${esc(c.text)}</span></div>`).join('');
+  msgs.appendChild(b); msgs.scrollTop = msgs.scrollHeight;
+
+  setTimeout(() => {
+    batch.forEach(c => {
+      c.state = 'done';
+      c.reply = replyFor(c);
+      const m = doc.querySelector(`mark.c[data-id="${c.id}"]`);
+      if (m && c.edit) { m.innerHTML = `<del class="edit">${esc(c.quote)}</del> <ins class="edit">${esc(c.edit)}</ins>`; }
+    });
+    render();
+    $('#meta').textContent = 'From QA Tester, 2 KB, edited now';
+    const r = document.createElement('div'); r.className = 'bot-msg';
+    r.innerHTML = `<p>Poprawiłem raport według ${batch.length === 1 ? 'komentarza' : batch.length + ' komentarzy'}. Odpowiedzi są przy każdym komentarzu w pliku.</p>
+      <div class="change">${icons.file}<span class="grow">qa-p1-vm112-2026-12-08-full.md</span><span class="meta">${batch.filter(c => c.edit).length} ${batch.filter(c => c.edit).length === 1 ? 'change' : 'changes'}</span></div>`;
+    msgs.appendChild(r); msgs.scrollTop = msgs.scrollHeight;
+  }, 2200);
+});
+
+// canned bot answers for the mockup
+function replyFor(c) {
+  const t = c.text.toLowerCase();
+  if (/usu|delete|remove|wywal|niepotrz|nie błąd/.test(t)) { c.edit = '(usunięte, to nie dotyczy bot-dota)'; return 'Usunąłem ten punkt z raportu i nie przekażę go Issue Writerowi.'; }
+  if (/\?|dlaczego|why|czemu|sprawdź|check/.test(t)) { return 'Sprawdziłem logi: komunikat pochodzi z setupu sprzed wyboru dostawcy. To błąd tekstu, dopisałem to do punktu.'; }
+  c.edit = c.quote.replace(/\.$/, '') + ` (${c.text})`;
+  return 'Dopisałem to do punktu. Zgłoszę go razem z tą uwagą.';
+}
+
+// Seed: one comment already drafted so the idea reads at a glance
+function seed() {
+  const li = doc.querySelector('[data-p="3"]');
+  const node = li.firstChild; const s = node.textContent; const q = 'Karta zatwierdzenia nie wspomina o komputerze bota.';
+  const i = s.indexOf(q); const r = document.createRange(); r.setStart(node, i); r.setEnd(node, i + q.length);
+  const m = document.createElement('mark'); m.className = 'c'; m.dataset.id = ++seq; r.surroundContents(m);
+  comments.push({ id: seq, quote: q, text: 'To jest ważne: dopisz, że bot dostaje komputer i ile to kosztuje RAM.', state: 'draft', p: '3' });
+  render();
+}
+seed();
+
+$('#reset').addEventListener('click', () => location.reload());
+$('#theme').addEventListener('click', () => {
+  const el = document.documentElement;
+  const dark = el.dataset.theme ? el.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  el.dataset.theme = dark ? 'light' : 'dark';
+});
+</script>
+</html>

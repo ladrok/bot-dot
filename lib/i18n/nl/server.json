@@ -851,5 +851,16 @@
   "Setting up a job of my own": "Ik stel een eigen taak in",
   "Changing a job of my own": "Ik wijzig een eigen taak",
   "Removing a job of my own": "Ik verwijder een eigen taak",
-  "Starting a job of my own": "Ik start een eigen taak"
+  "Starting a job of my own": "Ik start een eigen taak",
+  "Answering a comment": "Beantwoordt een reactie",
+  "Only the owner comments on a bot's file.": "Alleen de eigenaar reageert op het bestand van een bot.",
+  "There are no comments to send.": "Er zijn geen reacties om te versturen.",
+  "Say which file the comment is on.": "Zeg bij welk bestand de reactie hoort.",
+  "Comments are for a Markdown file (.md).": "Reacties zijn voor een Markdown-bestand (.md).",
+  "Comments are for a file in the bot's folder, not on the computer.": "Opmerkingen zijn voor een bestand in de map van de bot, niet op de computer.",
+  "Select a passage of the file to comment on.": "Selecteer een passage van het bestand om op te reageren.",
+  "Write the comment.": "Schrijf de reactie.",
+  "There are too many comments on this file. Delete some first.": "Er zijn te veel reacties op dit bestand. Verwijder er eerst een paar.",
+  "No such comment.": "Deze reactie bestaat niet.",
+  "A comment that was sent can no longer be changed.": "Een verstuurde reactie kun je niet meer wijzigen."
 }

@@ -749,7 +749,21 @@
   "“Put a shopping list on my board.”": "« Mets une liste de courses sur mon Tableau. »",
   "Waiting on me": "Pour moi",
   "No bot waits on you.": "Aucun bot ne t'attend.",
+  "{n} comments not sent yet": {
+    "one": "{n} commentaire non envoyé",
+    "many": "{n} commentaires non envoyés",
+    "other": "{n} commentaires non envoyés"
+  },
+  "Discard": "Abandonner",
+  "Send to {name}": "Envoyer à {name}",
+  "Send {n} to {name}": "Envoyer {n} à {name}",
+  "Comment": "Commenter",
+  "Comment for {name}": "Commentaire pour {name}",
+  "Writing": "Écriture en cours",
+  "These passages aren't in this version of the file": "Ces passages ne sont pas dans cette version du fichier",
+  "Edited after your comments": "Modifié après tes commentaires",
   "Not sent.": "Non envoyé.",
   "Allow the microphone to talk to botdot.": "Autorise botdot à utiliser le micro pour parler.",
-  "Can't use the microphone. Allow it for botdot in Android's settings.": "Impossible d'utiliser le micro. Autorise-le pour botdot dans les paramètres d'Android."
+  "Can't use the microphone. Allow it for botdot in Android's settings.": "Impossible d'utiliser le micro. Autorise-le pour botdot dans les paramètres d'Android.",
+  "Bot": "Bot"
 }

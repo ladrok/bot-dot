@@ -2440,6 +2440,47 @@ a.g-name:hover, a.g-name:focus-visible { text-decoration: underline; text-underl
 .dv-acts { display: flex; flex-wrap: wrap; gap: var(--sp-8); justify-content: center; }
 .dv-sk { height: 12px; margin: 0 0 var(--sp-12); border-radius: var(--r-8); background: var(--sunk); }
 .dv-sk:first-child { height: 18px; }
+/* Comments on a bot's file (viewer.js, ADR 329): a passage selected in the rendered Markdown gets a Comment button;
+   each comment is a card beside its highlight (the rail, in a wide viewer) or under its paragraph (in a narrow one). */
+/* A commented passage is marked with the warm and green soft fills of the theme: no colours of their own. */
+.dv-cbody { --mark: var(--warn-soft); --mark-on: color-mix(in srgb, var(--warn) 45%, var(--warn-soft)); --mark-done: var(--ok-soft); }
+.dv-cbody { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-24); align-items: start; }
+.dv-cbody.rail-on { grid-template-columns: minmax(0, 760px) minmax(240px, 300px); }
+.dv-body:has(.dv-cbody) { position: relative; }
+.dv-md ::selection { background: var(--mark-on); }
+mark.dv-mark { background: var(--mark); color: inherit; border-radius: var(--r-8); cursor: pointer; }
+mark.dv-mark.on { background: var(--mark-on); }
+mark.dv-mark.done { background: var(--mark-done); }
+.dv-pop { position: absolute; z-index: 5; display: none; align-items: center; gap: var(--sp-8); background: var(--ink); color: var(--ink-text); border: 0; border-radius: var(--r-pill); padding: var(--sp-8) var(--sp-12); font: inherit; font-size: var(--fs-14); box-shadow: var(--sh-md); cursor: pointer; }
+.dv-pop.on { display: inline-flex; }
+.dv-pop svg, .dv-thread svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.dv-review { display: flex; align-items: center; gap: var(--sp-12); position: sticky; top: calc(var(--sp-16) * -1); z-index: 3; margin: calc(var(--sp-16) * -1) calc(var(--sp-24) * -1) var(--sp-16); padding: var(--sp-8) var(--sp-16) var(--sp-8) var(--sp-24); background: var(--raise-2); box-shadow: var(--sh-sm); }
+.dv-review .dv-rc { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-14); }
+.dv-rail { position: relative; align-self: stretch; }
+.dv-rail .dv-thread { position: absolute; left: 0; right: 0; }
+.dv-cthreads { display: grid; gap: var(--sp-8); margin: var(--sp-8) 0; }
+.dv-thread { display: grid; gap: var(--sp-8); background: var(--raise-2); box-shadow: var(--sh-md); border-radius: var(--r-14); padding: var(--sp-12); font-size: var(--fs-14); line-height: 1.5; min-width: 0; }
+.dv-thread.on { box-shadow: var(--sh-md), 0 0 0 1px var(--line-2); }
+.dv-thread.done { opacity: .8; }
+.dv-thread .dv-q { color: var(--faint); font-size: var(--fs-12); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.dv-thread .dv-who { display: flex; align-items: center; gap: var(--sp-8); font-weight: 600; font-size: var(--fs-12); min-width: 0; }
+.dv-thread .dv-who .dv-st { margin-left: auto; color: var(--faint); font-weight: 400; display: inline-flex; gap: var(--sp-4); align-items: center; white-space: nowrap; }
+.dv-thread .dv-who .dv-st.ok { color: var(--ok-text); }
+.dv-thread p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.dv-av { width: 20px; height: 20px; border-radius: var(--r-8); display: grid; place-items: center; background: var(--dim); color: #fff; flex: none; }
+.dv-av svg { width: 12px; height: 12px; }
+.dv-av.bot { font-size: var(--fs-12); font-weight: 600; background: var(--bc, var(--dim)); }
+.dv-reply { padding-top: var(--sp-8); display: grid; gap: var(--sp-4); }
+.dv-thread textarea { width: 100%; resize: none; font: inherit; color: var(--text); background: var(--raise-2); border: 0; box-shadow: var(--sink); border-radius: var(--r-8); padding: var(--sp-8); min-height: 64px; }
+.dv-thread .dv-tacts { display: flex; gap: var(--sp-8); justify-content: flex-end; }
+.dv-typing { display: inline-flex; gap: var(--sp-4); }
+.dv-typing i { width: 4px; height: 4px; border-radius: 50%; background: var(--faint); animation: dv-blink 1s infinite; }
+.dv-typing i:nth-child(2) { animation-delay: .15s; }
+.dv-typing i:nth-child(3) { animation-delay: .3s; }
+@keyframes dv-blink { 50% { opacity: .3; } }
+.dv-lost { margin: var(--sp-24) 0 0; display: grid; gap: var(--sp-8); }
+.dv-lost > b { font-size: var(--fs-12); color: var(--faint); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .dv-typing i { animation: none; } }
 /* A path in a reply (app.js linkPaths): a small link with a file icon. */
 a.file-path { display: inline-flex; align-items: baseline; gap: var(--sp-4); color: var(--mention-text); text-decoration: none; overflow-wrap: anywhere; }
 a.file-path:hover { text-decoration: underline; }
@@ -2451,6 +2492,7 @@ a.bot-link, .chat-thread .bubble.from-bot .md a.bot-link { color: var(--mention-
   .doc-viewer { position: fixed; inset: 0; z-index: 30; width: auto; border-left: 0; }
   .dv-back { display: grid; margin-left: calc(var(--sp-8) * -1); }
   .dv-close, .dv-full { display: none; }
+  .dv-review .dv-rc { white-space: normal; }
 }
 /* Settings → Usage (usage.js, #301): the timeframe, the totals, a bar a day and a bar a bot. */
 .usage-picker { display: flex; flex-wrap: wrap; gap: var(--sp-8); margin: var(--sp-4) 0 var(--sp-12); }

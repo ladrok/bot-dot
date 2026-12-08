@@ -860,5 +860,16 @@
   "Setting up a job of my own": "Je crée une tâche à moi",
   "Changing a job of my own": "Je modifie une tâche à moi",
   "Removing a job of my own": "Je supprime une tâche à moi",
-  "Starting a job of my own": "Je lance une tâche à moi"
+  "Starting a job of my own": "Je lance une tâche à moi",
+  "Answering a comment": "Réponse à un commentaire",
+  "Only the owner comments on a bot's file.": "Seul le propriétaire commente le fichier d'un bot.",
+  "There are no comments to send.": "Il n'y a aucun commentaire à envoyer.",
+  "Say which file the comment is on.": "Indique de quel fichier est le commentaire.",
+  "Comments are for a Markdown file (.md).": "Les commentaires sont pour un fichier Markdown (.md).",
+  "Comments are for a file in the bot's folder, not on the computer.": "Les commentaires concernent un fichier du dossier du bot, pas de l'ordinateur.",
+  "Select a passage of the file to comment on.": "Sélectionne un passage du fichier à commenter.",
+  "Write the comment.": "Écris le commentaire.",
+  "There are too many comments on this file. Delete some first.": "Il y a trop de commentaires sur ce fichier. Supprime-en d'abord.",
+  "No such comment.": "Ce commentaire n'existe pas.",
+  "A comment that was sent can no longer be changed.": "Un commentaire envoyé ne peut plus être modifié."
 }

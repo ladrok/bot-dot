@@ -705,7 +705,19 @@
   "“Put a shopping list on my board.”": "“Taruh daftar belanja di papanku.”",
   "Waiting on me": "Menungguku",
   "No bot waits on you.": "Tidak ada bot yang menunggumu.",
+  "{n} comments not sent yet": {
+    "other": "{n} komentar belum terkirim"
+  },
+  "Discard": "Buang",
+  "Send to {name}": "Kirim ke {name}",
+  "Send {n} to {name}": "Kirim {n} ke {name}",
+  "Comment": "Komentari",
+  "Comment for {name}": "Komentar untuk {name}",
+  "Writing": "Menulis",
+  "These passages aren't in this version of the file": "Bagian ini tidak ada di versi file ini",
+  "Edited after your comments": "Diedit setelah komentarmu",
   "Not sent.": "Tidak terkirim.",
   "Allow the microphone to talk to botdot.": "Izinkan botdot memakai mikrofon untuk berbicara.",
-  "Can't use the microphone. Allow it for botdot in Android's settings.": "Mikrofon tidak bisa dipakai. Izinkan untuk botdot di pengaturan Android."
+  "Can't use the microphone. Allow it for botdot in Android's settings.": "Mikrofon tidak bisa dipakai. Izinkan untuk botdot di pengaturan Android.",
+  "Bot": "Bot"
 }

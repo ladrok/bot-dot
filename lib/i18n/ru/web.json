@@ -2097,5 +2097,19 @@
   "One moment.": "Одну минуту.",
   "Let me check.": "Сейчас проверю.",
   "Still on it.": "Всё ещё работаю над этим.",
-  "Still working on it.": "Ещё занимаюсь этим."
+  "Still working on it.": "Ещё занимаюсь этим.",
+  "{n} comments not sent yet": {
+    "one": "{n} комментарий не отправлен",
+    "few": "{n} комментария не отправлено",
+    "many": "{n} комментариев не отправлено"
+  },
+  "Discard": "Сбросить",
+  "Send to {name}": "Отправить: {name}",
+  "Send {n} to {name}": "Отправить ({n}): {name}",
+  "Comments": "Комментарии",
+  "Comment": "Комментировать",
+  "Comment for {name}": "Комментарий для: {name}",
+  "Writing": "Пишет",
+  "These passages aren't in this version of the file": "Этих фрагментов нет в этой версии файла",
+  "Edited after your comments": "Изменено после ваших комментариев"
 }

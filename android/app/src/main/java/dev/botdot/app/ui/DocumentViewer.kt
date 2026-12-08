@@ -63,6 +63,8 @@ import dev.botdot.app.BotDotApp
 import dev.botdot.app.data.ApiException
 import dev.botdot.app.data.BotFiles
 import dev.botdot.app.data.DocumentView
+import dev.botdot.app.data.FileComments
+import dev.botdot.app.data.FileCommentsDesk
 import dev.botdot.app.data.FileView
 import dev.botdot.app.data.KeepDraft
 import dev.botdot.app.data.PageInfo
@@ -205,6 +207,22 @@ private fun ViewerScreen(req: DocViewer.Request, onBack: () -> Unit) {
     LaunchedEffect(req, readsTiles) {
         while ((view?.interactive?.tiles ?: view?.tiles)?.isNotEmpty() == true) { kotlinx.coroutines.delay(dev.botdot.app.data.PageReblock.EVERY_MS); reblock() }
     }
+    // Comments on a bot's file (#2109, ADR 329): a Markdown file of a bot's folder, from a server that has them. The desk is made
+    // once the file is known to be Markdown, and stays while the viewer flips to Source and back.
+    var markdown by remember(req) { mutableStateOf(false) }
+    LaunchedEffect(view) { view?.let { markdown = it.kind == "markdown" } }
+    val commentsOn = FileComments.takes(server?.features, req.src, if (markdown) "markdown" else null, rendered = true, page = req.page != null)
+    val commentDesk = remember(req, api, commentsOn) { val a = api; if (a != null && commentsOn != null) FileCommentsDesk(scope, a, commentsOn) else null }
+    LaunchedEffect(commentDesk) { commentDesk?.read() }
+    // A comment changed (the feed's `file_comments`): read again; when the bot answered one it edited the file, so the file too.
+    val commentSaves by app.store.fileCommentSaves.value.collectAsState()
+    val commentSaved = commentDesk?.let { commentSaves[it.target.botId] }
+    LaunchedEffect(commentSaved) {
+        val d = commentDesk ?: return@LaunchedEffect
+        val saved = commentSaved ?: return@LaunchedEffect
+        if (d.changed(saved.second)) api?.let { a -> runCatching { a.viewFile(src) }.onSuccess { view = it } }
+    }
+    val commentsEdited = commentDesk?.state?.collectAsState()?.value?.comments?.let { FileComments.edited(it) } == true
     // Its download is a zip of the version shown, named as the server names it.
     val fileName = view?.interactive?.let { view?.name } ?: req.name
     var keeping by remember(req) { mutableStateOf(false) }
@@ -233,7 +251,8 @@ private fun ViewerScreen(req: DocViewer.Request, onBack: () -> Unit) {
                 val sub = if (req.text != null) listOfNotNull(req.from.ifBlank { null }, trn(dev.botdot.app.data.DocumentExport.words(req.text), "{n} word", "{n} words")).joinToString(" · ")
                     else if (req.page != null) Pages.subtitle(req.from, view?.page)
                     else DocumentView.subtitle(req.from, view, shortTime(view?.at))
-                if (sub.isNotEmpty()) Text(sub, color = p.muted, fontSize = Type.s12, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val subline = if (commentsEdited) listOf(sub, tr("Edited after your comments")).filter { it.isNotEmpty() }.joinToString(" · ") else sub
+                if (subline.isNotEmpty()) Text(subline, color = p.muted, fontSize = Type.s12, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = tr("More"), tint = p.text) }
@@ -337,6 +356,7 @@ private fun ViewerScreen(req: DocViewer.Request, onBack: () -> Unit) {
                 when {
                     // An HTML file rendered: scripts on, in the sandbox's WebView and nothing more (ADR 281).
                     htmlFrame != null && mode == "rendered" -> HtmlFrame(htmlFrame)
+                    v.kind == "markdown" && mode == "rendered" && commentDesk != null && v.parts == null -> CommentedDocument(commentDesk, text, req.from)
                     v.kind == "markdown" && mode == "rendered" -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.s16, vertical = Space.s12)) {
                         if (v.parts != null) PageParts(v.parts!!) else MarkdownText(text, onWeb = null, paths = null)
                         Spacer(Modifier.height(Space.s32))

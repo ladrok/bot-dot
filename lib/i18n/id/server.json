@@ -842,5 +842,16 @@
   "Setting up a job of my own": "Saya menyiapkan tugas saya sendiri",
   "Changing a job of my own": "Saya mengubah tugas saya sendiri",
   "Removing a job of my own": "Saya menghapus tugas saya sendiri",
-  "Starting a job of my own": "Saya memulai tugas saya sendiri"
+  "Starting a job of my own": "Saya memulai tugas saya sendiri",
+  "Answering a comment": "Menjawab komentar",
+  "Only the owner comments on a bot's file.": "Hanya pemilik yang berkomentar di file bot.",
+  "There are no comments to send.": "Tidak ada komentar untuk dikirim.",
+  "Say which file the comment is on.": "Sebutkan file yang dikomentari.",
+  "Comments are for a Markdown file (.md).": "Komentar hanya untuk file Markdown (.md).",
+  "Comments are for a file in the bot's folder, not on the computer.": "Komentar untuk file di folder bot, bukan di komputer.",
+  "Select a passage of the file to comment on.": "Pilih bagian file yang mau dikomentari.",
+  "Write the comment.": "Tulis komentarnya.",
+  "There are too many comments on this file. Delete some first.": "Komentar di file ini terlalu banyak. Hapus beberapa dulu.",
+  "No such comment.": "Komentar itu tidak ada.",
+  "A comment that was sent can no longer be changed.": "Komentar yang sudah terkirim tidak bisa diubah lagi."
 }

@@ -1596,7 +1596,20 @@
   "Put on my Board: ": "Setz auf mein Board: ",
   "Waiting on me": "Wartet auf mich",
   "No bot waits on you.": "Kein Bot wartet auf dich.",
+  "{n} comments not sent yet": {
+    "one": "{n} Kommentar noch nicht gesendet",
+    "other": "{n} Kommentare noch nicht gesendet"
+  },
+  "Discard": "Verwerfen",
+  "Send to {name}": "An {name} senden",
+  "Send {n} to {name}": "{n} an {name} senden",
+  "Comment": "Kommentieren",
+  "Comment for {name}": "Kommentar für {name}",
+  "Writing": "Schreibt",
+  "These passages aren't in this version of the file": "Diese Stellen gibt es in dieser Version der Datei nicht",
+  "Edited after your comments": "Nach deinen Kommentaren bearbeitet",
   "Not sent.": "Nicht gesendet.",
   "Allow the microphone to talk to botdot.": "Erlaube botdot das Mikrofon, um zu sprechen.",
-  "Can't use the microphone. Allow it for botdot in Android's settings.": "Das Mikrofon lässt sich nicht verwenden. Erlaube es für botdot in den Android-Einstellungen."
+  "Can't use the microphone. Allow it for botdot in Android's settings.": "Das Mikrofon lässt sich nicht verwenden. Erlaube es für botdot in den Android-Einstellungen.",
+  "Bot": "Bot"
 }

@@ -2087,5 +2087,19 @@
   "One moment.": "Chwileczkę.",
   "Let me check.": "Sprawdzę to.",
   "Still on it.": "Nadal się tym zajmuję.",
-  "Still working on it.": "Nadal nad tym pracuję."
+  "Still working on it.": "Nadal nad tym pracuję.",
+  "{n} comments not sent yet": {
+    "one": "{n} komentarz niewysłany",
+    "few": "{n} komentarze niewysłane",
+    "many": "{n} komentarzy niewysłanych"
+  },
+  "Discard": "Odrzuć",
+  "Send to {name}": "Wyślij do: {name}",
+  "Send {n} to {name}": "Wyślij {n} do: {name}",
+  "Comments": "Komentarze",
+  "Comment": "Skomentuj",
+  "Comment for {name}": "Komentarz dla: {name}",
+  "Writing": "Pisze",
+  "These passages aren't in this version of the file": "Tych fragmentów nie ma w tej wersji pliku",
+  "Edited after your comments": "Zmieniono po twoich komentarzach"
 }

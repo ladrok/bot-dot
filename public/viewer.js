@@ -71,7 +71,7 @@ const DocViewer = (() => {
 
   function headHTML(c) {
     const v = c.view;
-    const sub = c.page ? Pages.subtitle(c.from, v?.page) : [c.from ? tr('From {name}', { name: c.from }) : '', v ? KB(v.size) : '', v?.at ? msgTime(v.at) : ''].filter(Boolean).join(' · ');
+    const sub = c.page ? Pages.subtitle(c.from, v?.page) : [c.from ? tr('From {name}', { name: c.from }) : '', v ? KB(v.size) : '', v?.at ? msgTime(v.at) : '', typeof FileComments !== 'undefined' ? FileComments.edited(c) : ''].filter(Boolean).join(' · ');
     return `<div class="dv-head">
       <button type="button" class="icon-btn dv-back" data-dv="close" aria-label="${tr('Back to the chat')}">${ICON.back}</button>
       <div class="dv-title"><b>${esc(c.name)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</div>
@@ -113,10 +113,16 @@ const DocViewer = (() => {
       <tbody>${t.rows.map((r) => `<tr><td class="dv-n">${r.n}</td>${Array.from({ length: t.cols }, (_, i) => `<td${isNum(r.cells[i] ?? '') ? ' class="num"' : ''}>${esc(r.cells[i] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table>
       ${t.rows.length ? '' : `<p class="faint">${tr('Nothing found.')}</p>`}</div>`;
   }
+  // A file of a bot's folder takes comments (file-comments.js): the owner selects a passage and writes to the bot.
+  function markdownHTML(c) {
+    const article = `<article class="md dv-md">${md(c.view.text)}</article>`;
+    return (typeof FileComments !== 'undefined' && FileComments.body(c, article)) || article;
+  }
+
   function bodyHTML(c) {
     const v = c.view;
     if (v.kind === 'image') return `<div class="dv-image"><img src="/api${esc(c.src)}" alt="${esc(c.name)}"></div>`;
-    if (v.kind === 'markdown' && c.mode === 'rendered') return v.parts && typeof pageHTML === 'function' ? `<article class="md dv-md dv-page">${pageHTML(v.parts, c.src)}</article>` : `<article class="md dv-md">${md(v.text)}</article>`;
+    if (v.kind === 'markdown' && c.mode === 'rendered') return v.parts && typeof pageHTML === 'function' ? `<article class="md dv-md dv-page">${pageHTML(v.parts, c.src)}</article>` : markdownHTML(c);
     if (v.kind === 'csv' && c.mode === 'table') return tableHTML(c);
     return linesHTML(v.text);
   }
@@ -176,6 +182,7 @@ const DocViewer = (() => {
     place(el);
     el.classList.toggle('full', !!cur?.full);
     el.innerHTML = cur ? html(cur) : '';
+    if (cur && typeof FileComments !== 'undefined') FileComments.paint(cur, el);
     if (cur?.view?.parts && typeof wireCharts === 'function') { wireCharts(el); wireTables(el); }
     const site = $('iframe.dv-site', el);
     if (site) { const c = cur; site.onload = () => handValues(c); }
@@ -232,6 +239,7 @@ const DocViewer = (() => {
     c.rows = null;
     try { c.view = await api(withQuery(c.src, 'view=1')); c.error = null; } catch (e) { c.view = null; c.error = e; }
     if (c.view && !again) c.mode = c.view.kind === 'markdown' || htmlFrame(c) ? 'rendered' : c.view.kind === 'csv' ? 'table' : 'source';
+    if (c.view && typeof FileComments !== 'undefined') await FileComments.read(c); // a bot's file brings the comments on it
     if (cur !== c) return;
     const top = again ? $('.dv-body', box())?.scrollTop : 0;
     draw();
@@ -299,6 +307,19 @@ const DocViewer = (() => {
       return load(cur, true);
     }
     return null;
+  }
+
+  // The live feed's `file_comments`: a comment on a file of this bot changed (the bot answered, another window wrote).
+  // The comments are read again and drawn; a comment the bot has answered since means it edited the file, which is read again.
+  async function commentsChanged(d) {
+    const c = cur;
+    const fc = c?.fc;
+    if (!fc || !d || d.botId !== fc.botId || (d.file && d.file !== fc.path) || typeof FileComments === 'undefined') return;
+    const was = new Map(fc.comments.map((x) => [x.id, x.state]));
+    await FileComments.read(c);
+    if (cur !== c) return;
+    if (fc.comments.some((x) => x.state === 'done' && was.get(x.id) !== 'done')) return load(c, true);
+    FileComments.redraw(c, box());
   }
 
   async function act(btn) {
@@ -369,13 +390,33 @@ const DocViewer = (() => {
       const btn = e.target.closest?.('#doc-viewer [data-dv]');
       if (btn && cur) act(btn);
     });
+    // Comments on a bot's file (file-comments.js): its buttons, a highlighted passage, and the words typed in a card.
+    doc.addEventListener('click', (e) => {
+      if (!cur?.fc || typeof FileComments === 'undefined') return;
+      const btn = e.target.closest?.('#doc-viewer [data-fc]');
+      if (btn) { FileComments.act(cur, btn, box()); return; }
+      const m = e.target.closest?.('#doc-viewer mark.dv-mark');
+      const t = e.target.closest?.('#doc-viewer .dv-thread');
+      if (m || t) FileComments.focusOn(cur, box(), (m || t).dataset.cid);
+    });
+    doc.addEventListener('mousedown', (e) => { if (e.target.closest?.('#doc-viewer .dv-pop')) e.preventDefault(); }); // the selection stays while the button is pressed
+    doc.addEventListener('selectionchange', () => { if (cur?.fc && typeof FileComments !== 'undefined') FileComments.selecting(cur, box()); });
+    if (typeof window !== 'undefined' && window.addEventListener) {
+      let again = 0;
+      window.addEventListener('resize', () => { clearTimeout(again); again = setTimeout(() => { if (cur?.fc?.comments.length || cur?.fc?.editing) FileComments.paint(cur, box()); }, 150); });
+    }
     doc.addEventListener('input', (e) => {
+      if (e.target.matches?.('#doc-viewer .dv-thread textarea') && cur?.fc) { FileComments.typing(cur, e.target); return; }
       if (!e.target.matches?.('#doc-viewer .dv-find') || !cur) return;
       cur.find = e.target.value;
       drawTable();
     });
     // Esc closes the viewer only: the keypad's own Esc (list.js) skips a key already used.
-    doc.addEventListener('keydown', (e) => { if (e.key === 'Escape' && cur && !waiting() && !$('#modal')?.open) { e.preventDefault(); close(); } });
+    doc.addEventListener('keydown', (e) => {
+      // Cmd or Ctrl and Enter saves a comment, Esc in its box cancels it: the viewer stays open (file-comments.js).
+      if (cur?.fc && typeof FileComments !== 'undefined' && FileComments.key(e, box())) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+      if (e.key === 'Escape' && cur && !waiting() && !$('#modal')?.open) { e.preventDefault(); close(); }
+    });
     // A path's tip says its size once it is known: "Open report.md · 12 KB".
     doc.addEventListener('mouseover', (e) => {
       const a = e.target.closest?.('a.file-path');
@@ -385,7 +426,7 @@ const DocViewer = (() => {
     });
   }
 
-  return { open, close, inFront, coversPanel, html, csvRows, tableOf, isPdf, wire, pageChanged, tileChanged, now: () => cur };
+  return { open, close, inFront, coversPanel, html, csvRows, tableOf, isPdf, wire, pageChanged, tileChanged, commentsChanged, now: () => cur };
 })();
 
 if (typeof document !== 'undefined' && document.addEventListener) DocViewer.wire(document);

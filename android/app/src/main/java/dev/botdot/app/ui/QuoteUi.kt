@@ -39,6 +39,17 @@ class QuoteBox {
 
 val LocalQuote = compositionLocalOf<QuoteBox?> { null }
 
+/**
+ * Comment (#2109, ADR 329): a file of a bot's folder shown rendered gives its paragraphs this in place of [LocalQuote]; the
+ * selection's menu then has Comment, which hands the selected text to [take].
+ */
+class CommentBox(val take: (String) -> Unit)
+
+val LocalComment = compositionLocalOf<CommentBox?> { null }
+
+/** Where Comment's item is in the selection menu. */
+private object CommentKey
+
 /** Where Quote's item is in the selection menu. */
 private object QuoteKey
 
@@ -50,7 +61,8 @@ private object QuoteKey
 @Composable
 fun QuotableSelection(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val box = LocalQuote.current
-    if (box == null) return SelectionContainer(modifier) { content() }
+    val comment = LocalComment.current
+    if (box == null && comment == null) return SelectionContainer(modifier) { content() }
     val clipboard = LocalClipboard.current
     val taker = remember(clipboard) { TakingClipboard(clipboard) }
     // The menu's Copy, as the menu now shown has it: Quote is that, with the text taken.
@@ -62,10 +74,10 @@ fun QuotableSelection(modifier: Modifier = Modifier, content: @Composable () -> 
                 true
             }
             .appendTextContextMenuComponents {
-                item(QuoteKey, tr("Quote")) {
+                item(if (comment != null) CommentKey else QuoteKey, if (comment != null) tr("Comment") else tr("Quote")) {
                     val copyNow = copy[0]
                     if (copyNow != null) {
-                        taker.next = { box.quote(it) } // the copy's text, when it comes (it may come after run returns)
+                        taker.next = { if (comment != null) comment.take(it) else box?.quote(it) } // the copy's text, when it comes (it may come after run returns)
                         copyNow()
                     }
                     close()

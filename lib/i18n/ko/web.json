@@ -1979,5 +1979,17 @@
   "One moment.": "잠시만요.",
   "Let me check.": "확인해 볼게요.",
   "Still on it.": "아직 작업 중이에요.",
-  "Still working on it.": "아직 처리하고 있어요."
+  "Still working on it.": "아직 처리하고 있어요.",
+  "{n} comments not sent yet": {
+    "other": "보내지 않은 댓글 {n}개"
+  },
+  "Discard": "버리기",
+  "Send to {name}": "{name}에 보내기",
+  "Send {n} to {name}": "{n}개를 {name}에 보내기",
+  "Comments": "댓글",
+  "Comment": "댓글 달기",
+  "Comment for {name}": "{name}에 남길 댓글",
+  "Writing": "작성 중",
+  "These passages aren't in this version of the file": "이 버전의 파일에 없는 부분",
+  "Edited after your comments": "댓글 이후 수정됨"
 }

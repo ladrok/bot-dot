@@ -2097,5 +2097,19 @@
   "One moment.": "Un instant.",
   "Let me check.": "Je vérifie.",
   "Still on it.": "Je suis toujours dessus.",
-  "Still working on it.": "J'y travaille encore."
+  "Still working on it.": "J'y travaille encore.",
+  "{n} comments not sent yet": {
+    "one": "{n} commentaire non envoyé",
+    "many": "{n} commentaires non envoyés",
+    "other": "{n} commentaires non envoyés"
+  },
+  "Discard": "Abandonner",
+  "Send to {name}": "Envoyer à {name}",
+  "Send {n} to {name}": "Envoyer {n} à {name}",
+  "Comments": "Commentaires",
+  "Comment": "Commenter",
+  "Comment for {name}": "Commentaire pour {name}",
+  "Writing": "Écriture en cours",
+  "These passages aren't in this version of the file": "Ces passages ne sont pas dans cette version du fichier",
+  "Edited after your comments": "Modifié après tes commentaires"
 }

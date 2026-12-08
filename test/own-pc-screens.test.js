@@ -389,6 +389,8 @@ test("a proxy that can't be had because the screen setup failed stops the bot's 
     const r = await s.facade.setProxy('bob', { name: 'p' });
     assert.equal(r.ok, false);
     assert.match(r.error, /failed at "Camoufox/);
+    assert.doesNotMatch(r.error, /commands and files work/, 'a bot with a proxy is not told its commands work');
+    assert.match(r.error, /your commands can't run until it is fixed/);
     s.sim.kit = 'failed';
     assert.deepEqual(await s.facade.setProxy('bob', null), { ok: true });
     assert.equal(s.sim.secrets.length, 0, 'no proxy was handed to a bridge that is not there');

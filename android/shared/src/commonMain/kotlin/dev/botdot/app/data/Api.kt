@@ -800,6 +800,12 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
     suspend fun computerPlace(): ComputerPlace = json.decodeFromString(get("/settings/computer"))
     suspend fun setComputerPlace(place: String, moveFiles: Boolean): ComputerPlace = json.decodeFromString(send("PUT", "/settings/computer", buildJsonObject { put("place", place); put("moveFiles", moveFiles) }))
     suspend fun boatSizes(): BoatSizes = json.decodeFromString(get("/settings/boat-size"))
+    /** The account's own PC (ADR 330, `own-pc`): whether one is linked and connected, never its key. */
+    suspend fun ownPc(): OwnPc = json.decodeFromString(get("/settings/own-pc"))
+    /** A new line to paste on the PC, good for ten minutes and one use; the owner's alone. */
+    suspend fun ownPcLine(): OwnPcLine = json.decodeFromString(send("POST", "/settings/own-pc/line"))
+    /** Removes the PC: its connector is told to stop; the account and its bots go back to this machine. */
+    suspend fun removeOwnPc(): OwnPc = json.decodeFromString(send("DELETE", "/settings/own-pc"))
     /** The account's own boat.dev key (ADR 263): whether one is set and its check, never the key. */
     suspend fun boatKey(): BoatKey = json.decodeFromString(get("/settings/boat-key"))
     /** Keeps or replaces the key after boat.dev checked it; a refusal comes back as an error with boat.dev's reason. */

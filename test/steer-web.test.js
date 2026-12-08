@@ -61,7 +61,7 @@ test('web: in a Chief chat the messages a reply read stand before it, as the own
 });
 
 test('web: the Chief\'s stream says when its reply read a steered message, and the page draws them before that reply', () => {
-  const follow = cut('function followChief(id) {', '    } else if (ev.type === \'file\') {');
+  const follow = cut('function followChief(id, at) {', '    } else if (ev.type === \'file\') {');
   assert.match(follow, /ev\.type === 'steered'/);
   assert.match(follow, /row\.insertAdjacentHTML\('beforebegin', steeredBubbles\(ev\.steered\)\)/);
 });

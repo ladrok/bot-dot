@@ -243,7 +243,7 @@ test('web: the bot chat draws the draft in the running run\'s row and nowhere el
 test('web: the Chief chat draws the draft in its pending reply, from a server with drafts, and done draws the reply in its place', () => {
   const bubble = cut('function chiefBubble(', '// What Approve sends');
   assert.match(bubble, /: m\.pending \? draftHTML\(replyDrafts\.of\(`chief:\$\{state\.chatId\}`\)\) : ''\}/, 'a chat drawn again keeps the draft');
-  const follow = cut('function followChief(id) {', '// EventSource reconnects after transport errors');
+  const follow = cut('function followChief(id, at) {', '// EventSource reconnects after transport errors');
   assert.match(follow, /ev\.type === 'reply_draft'\) \{[\s\S]*?if \(showsDrafts\(\)\) replyDrafts\.say\(`chief:\$\{id\}`, String\(ev\.text \?\? ''\), \(\) => \[\$\$\('\[data-pending\]', thread\)\.pop\(\), thread\]\);/);
   const done = follow.slice(follow.indexOf("ev.type === 'done'"));
   assert.ok(done.indexOf('replyDrafts.end(`chief:${id}`)') >= 0 && done.indexOf('replyDrafts.end(`chief:${id}`)') < done.indexOf('row.outerHTML = chiefBubble(ev.message, true)'), 'the reply takes the draft\'s place, drawn as without drafts');

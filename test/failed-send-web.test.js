@@ -407,7 +407,7 @@ function senders(reply) {
     sentAtOnce() {}, sentMoved() {}, sentOver() {}, showSent() {}, queuedIn: () => [], setQueued() {},
   });
   vm.runInContext(`${cut('const messageKey = ', '// Copy a whole message')}
-    ${cut('async function sendToChief(text, attachments = [], key = messageKey())', 'function followChief(id)')}
+    ${cut('async function sendToChief(text, attachments = [], key = messageKey())', 'function followChief(id, at)')}
     ${cut('async function runBot(botId, text, attachments = [], key = messageKey(), replyTo = null, answers = null)', '// A bot\'s running run as it happens')}
     this.sendToChief = sendToChief; this.runBot = runBot;`, ctx);
   return { ctx, thread, calls, bodies, said };

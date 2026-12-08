@@ -37,7 +37,7 @@ function page({ features = ['voice-conversation'], key = '…wxyz', language = '
   form.parts['.composer-box'] = { before() {} };
   const stream = { getAudioTracks: () => [{ enabled: true }], getTracks: () => [{ stop() { log.stopped++; } }] };
   const ctx = vm.createContext({
-    state: { features, runs: [] }, tr: (s) => s, toast: (m) => log.toasts.push(m), I18n: { language }, refresh: async () => {}, queuedIn: () => [],
+    state: { features, runs: [], chatId: 'c1' }, chiefTurns: new Map(), tr: (s) => s, toast: (m) => log.toasts.push(m), I18n: { language }, refresh: async () => {}, queuedIn: () => [],
     api: async (p) => (p === '/voice' ? { key, voice: own.voice } : p === '/voice/token' ? { token: 'sutkn_x' } : {}),
     $: (sel, root) => root?.parts?.[sel] ?? null,
     document: { createElement: () => el({ '.voice-mode': el(), '.voice-caption': el(), '.voice-mute': el(), '.voice-end': el() }) },
@@ -61,6 +61,8 @@ function page({ features = ['voice-conversation'], key = '…wxyz', language = '
       });
     },
     sendVoiceMessage: async (botId, text) => { log.sent.push([botId, text]); return { id: 'r1' }; },
+    // The Chief's: to the chat that is open; a new chat is made first when none is (chief.js sendToChiefAbout).
+    sendVoiceMessageToChief: async (text) => { if (!ctx.state.chatId) ctx.state.chatId = 'c9'; log.sent.push(['chief', text]); return {}; },
   });
   vm.runInContext(`${read('speech-text.js')}\n${read('voice.js')}\nthis.Voice = Voice;`, ctx);
   const texts = ctx.Voice.fillerTexts();
@@ -535,4 +537,182 @@ test('web: a redraw that follows the old run again does not claim the turn', asy
   await flush();
   p.Voice.hangUp();
   assert.deepEqual(p.log.console, ['[voice] turn: sent +0ms, run +200ms, first text +300ms, first sentence +300ms, audio fetched +300ms, playing +300ms']);
+});
+
+// ---------- the Chief's chat (#2097) ----------
+
+const openChief = async (p) => { p.Voice.attachChief(p.form); await tick(); p.form.parts['.voice-btn'].onclick(); await tick(); };
+
+test('web: a Chief chat has the voice button with the feature and a saved key, and without them none', async () => {
+  for (const o of [{ features: [] }, { key: null }]) {
+    const p = page(o);
+    p.Voice.attachChief(p.form);
+    await tick();
+    assert.equal(p.form.parts['.voice-btn'], null, JSON.stringify(o));
+  }
+  const p = page();
+  p.Voice.attachChief(p.form);
+  await tick();
+  assert.ok(p.form.parts['.voice-btn']);
+});
+
+test("web: what is heard in a Chief chat is sent to the Chief's chat, and its reply draft is spoken a sentence at a time, then what is left at its end", async () => {
+  const p = page();
+  await openChief(p);
+  p.say({ message_type: 'committed_transcript', text: ' what is on today ' });
+  await tick();
+  assert.deepEqual(p.log.sent, [['chief', 'what is on today']], 'not to a bot');
+  p.Voice.chiefStarted('c1');
+  p.Voice.chiefDraft('c1', 'Well, here is a long first sentence that goes on and on, with clauses, and more words until it finally ends. Second one! Thi');
+  p.Voice.chiefDraft('c1', 'Well, here is a long first sentence that goes on and on, with clauses, and more words until it finally ends. Second one! Third. Fo');
+  p.Voice.chiefDraft('c1', 'Well, here is a long first sentence that goes on and on, with clauses, and more words until it finally ends. Second one! Third. Fo');
+  await tick();
+  assert.equal(p.log.spoken[0], 'Well, here is a long first sentence that goes on and on, with clauses,', 'the first is short, cut at a clause');
+  await playOut(p);
+  assert.deepEqual(p.log.spoken.slice(1), ['and more words until it finally ends.', 'Second one!', 'Third.']);
+  p.Voice.chiefEnded('c1', { role: 'chief', text: 'Well, here is a long first sentence that goes on and on, with clauses, and more words until it finally ends. Second one! Third. Fourth.\n[[choices: Yes | No]]' });
+  await playOut(p);
+  assert.equal(p.log.spoken.at(-1), 'Fourth.');
+  assert.equal(p.log.spoken.length, 5, 'nothing twice');
+  p.Voice.hangUp();
+});
+
+test("web: a reply without a draft is spoken whole from the stream's end; one that failed says nothing", async () => {
+  const p = page();
+  await openChief(p);
+  p.say({ message_type: 'committed_transcript', text: 'hello' });
+  await tick();
+  p.Voice.chiefEnded('c1', { role: 'chief', text: 'Good morning. Nine meetings.' });
+  await playOut(p);
+  assert.deepEqual(p.log.spoken, ['Good morning.', 'Nine meetings.']);
+  p.say({ message_type: 'committed_transcript', text: 'again' });
+  await tick();
+  const before = p.log.spoken.length;
+  p.Voice.chiefEnded('c1', { role: 'chief', text: '', error: 'It failed.' });
+  await playOut(p);
+  assert.equal(p.log.spoken.length, before, 'a failed reply is not read out');
+  p.Voice.hangUp();
+});
+
+test('web: the reply that was going when the conversation opened is not spoken; the one after it is; and what goes to another Chief chat is no one\'s', async () => {
+  const p = page();
+  p.ctx.chiefTurns.set('c1', ''); // the Chief is replying in this chat
+  p.Voice.chiefStarted('c1', 'T1'); // its reply, as botdot dates it
+  await openChief(p);
+  p.Voice.chiefDraft('c1', 'An old reply that was already going. More words here', 'T1');
+  p.Voice.chiefDraft('c2', 'Another chat is not this one. Its words are not said');
+  await tick();
+  assert.equal(p.log.spoken.length, 0);
+  p.Voice.chiefEnded('c1', { role: 'chief', text: 'An old reply that was already going. More words here.' }, 'T1');
+  p.ctx.chiefTurns.delete('c1');
+  await tick();
+  assert.equal(p.log.spoken.length, 0, 'its end says nothing either');
+  p.say({ message_type: 'committed_transcript', text: 'and now' });
+  await tick();
+  p.ctx.chiefTurns.set('c1', '');
+  p.Voice.chiefStarted('c1', 'T2');
+  p.Voice.chiefDraft('c1', 'A new reply. And more', 'T2');
+  await tick();
+  assert.deepEqual(p.log.spoken, ['A new reply.']);
+  p.Voice.hangUp();
+});
+
+test("web: speaking over the Chief's reply stops it and leaves out the rest of it; the reply to what was said is spoken once that one has ended", async () => {
+  const p = page();
+  await openChief(p);
+  p.say({ message_type: 'committed_transcript', text: 'tell me about my week' });
+  await tick();
+  p.ctx.chiefTurns.set('c1', '');
+  p.Voice.chiefDraft('c1', 'Your next meeting is at nine with Anna. Then lunch. And more');
+  await tick();
+  assert.equal(p.log.plays.filter((src) => src === 'blob:x').length, 1);
+  p.say({ message_type: 'partial_transcript', text: 'stop talking' });
+  assert.equal(p.log.paused, 1, 'the audio stops');
+  p.say({ message_type: 'committed_transcript', text: 'stop talking' });
+  await tick();
+  assert.deepEqual(p.log.sent.map((x) => x[1]), ['tell me about my week', 'stop talking']);
+  const before = p.log.spoken.length;
+  p.Voice.chiefDraft('c1', 'Your next meeting is at nine with Anna. Then lunch. And more. Even more');
+  p.Voice.chiefEnded('c1', { role: 'chief', text: 'Your next meeting is at nine with Anna. Then lunch. And more. Even more.' });
+  await tick();
+  assert.equal(p.log.spoken.length, before, 'the rest of that reply is not said');
+  p.Voice.chiefDraft('c1', 'Sure, stopping now. Anything else');
+  await tick();
+  assert.equal(p.log.spoken.at(-1), 'Sure, stopping now.', 'the Chief\'s answer to the interruption is said');
+  p.Voice.hangUp();
+});
+
+test("web: a Chief reply is told from the one before by its message's time, not by the ends the page saw: a stream reopened with no `done`, after the owner spoke over the old reply, speaks the new one", async () => {
+  const p = page();
+  await openChief(p);
+  p.say({ message_type: 'committed_transcript', text: 'tell me about my week' });
+  await tick();
+  p.ctx.chiefTurns.set('c1', '');
+  p.Voice.chiefStarted('c1', 'T1');
+  p.Voice.chiefDraft('c1', 'Your next meeting is at nine with Anna. Then lunch. And more', 'T1');
+  await tick();
+  p.say({ message_type: 'partial_transcript', text: 'stop talking' });
+  p.say({ message_type: 'committed_transcript', text: 'stop talking' });
+  await tick();
+  // The reply ended at botdot before the message reached it: the page follows the new reply, and the old stream
+  // is closed with no `done` (followChief, chief.js).
+  p.Voice.chiefStarted('c1', 'T2');
+  p.Voice.chiefDraft('c1', 'Sure, stopping now. Anything else', 'T2');
+  await tick();
+  assert.equal(p.log.spoken.at(-1), 'Sure, stopping now.', 'the answer to the owner\'s words is said');
+  p.Voice.chiefEnded('c1', { role: 'chief', text: 'Sure, stopping now. Anything else?' }, 'T2');
+  await tick();
+  assert.equal(p.log.spoken.at(-1), 'Anything else?');
+  p.Voice.hangUp();
+});
+
+test("web: a new Chief reply that follows one whose `done` was missed has a planner of its own, with no interruption either", async () => {
+  const q = page();
+  await openChief(q);
+  q.say({ message_type: 'committed_transcript', text: 'hello' });
+  await tick();
+  q.ctx.chiefTurns.set('c1', '');
+  q.Voice.chiefStarted('c1', 'T1');
+  q.Voice.chiefDraft('c1', 'The first reply. Said in part', 'T1');
+  await tick();
+  q.Voice.chiefStarted('c1', 'T2'); // no `done` of T1 reached the page
+  q.Voice.chiefDraft('c1', 'A second reply. And more', 'T2');
+  await tick();
+  assert.deepEqual(q.log.spoken, ['The first reply.', 'A second reply.']);
+  q.Voice.hangUp();
+});
+
+test('web: showing another Chief chat, or a new one, hangs up', async () => {
+  for (const other of ['c2', null]) {
+    const p = page();
+    await openChief(p);
+    assert.ok(p.ws(), 'a conversation');
+    p.ctx.state.chatId = other;
+    await new Promise((r) => setTimeout(r, 400));
+    assert.equal(p.ws().closed, true, `hung up for ${other}`);
+    assert.equal(p.log.stopped, 1, 'the microphone is released');
+  }
+});
+
+test('web: a conversation begun in a new Chief chat follows the chat that its first words make, and is not hung up by it', async () => {
+  const p = page();
+  p.ctx.state.chatId = null;
+  await openChief(p);
+  p.say({ message_type: 'committed_transcript', text: 'hello there' });
+  await tick();
+  assert.equal(p.ctx.state.chatId, 'c9', 'the chat was made by the first message');
+  p.Voice.chiefDraft('c9', 'Hello. How can I help');
+  await tick();
+  assert.deepEqual(p.log.spoken, ['Hello.']);
+  await new Promise((r) => setTimeout(r, 400));
+  assert.notEqual(p.ws().closed, true, 'still on');
+  p.Voice.hangUp();
+});
+
+test('web: a voice conversation with a bot and one with the Chief are never both open', async () => {
+  const p = page();
+  await open(p);
+  p.Voice.attachChief(p.form); // the Chief's chat is shown now
+  assert.equal(p.ws().closed, true, 'the bot\'s is hung up');
+  p.Voice.hangUp();
 });

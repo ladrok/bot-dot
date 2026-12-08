@@ -207,6 +207,56 @@ test('a spoken message that waits for a free place is still a spoken message whe
   for (const id of [first.run.id, two.data.id, three.data.id]) await srv.finished(id);
 });
 
+// The Chief's chat (#2097, ADR 328): the same field on the Chief's message route.
+const isChief = (x) => x.args.includes('🧭 Chief of Staff');
+const chiefQuiet = (id) => waitFor(async () => { const c = (await srv.api(`/chief/chats/${id}`)).data; return !c.busy && !c.queued.length && !c.messages.at(-1)?.pending ? c : null; }, { what: 'the Chief to finish' });
+
+test("a spoken message to the Chief is the owner's own words in the chat, and its turn alone is told to answer to be heard", async () => {
+  const id = (await srv.api('/chief/chats', { method: 'POST' })).data.id;
+  const say = async (text, extra = {}) => {
+    srv.reply('Done.');
+    const r = await srv.api(`/chief/chats/${id}/messages`, { method: 'POST', body: { text, ...extra } });
+    assert.equal(r.status, 201, JSON.stringify(r.data));
+    const rec = await srv.nextRun((x) => isChief(x) && x.stdin.includes(text), `the Chief's turn for "${text}"`);
+    await chiefQuiet(id);
+    return `${rec.system}\n${rec.stdin}`;
+  };
+  const spoken = await say('what is on today', { voice: true });
+  assert.match(spoken, /talking to you by voice/);
+  assert.match(spoken, /a few short spoken sentences/);
+  const chat = (await srv.api(`/chief/chats/${id}`)).data;
+  assert.equal(chat.messages.find((m) => m.role === 'user').text, 'what is on today', 'the message shows as the owner said it, with no instruction in it');
+  assert.doesNotMatch(JSON.stringify(chat.messages), /voice|spoken sentences/i);
+
+  // That turn alone: the next ones, in the same chat, read none of it unless they are spoken too.
+  assert.doesNotMatch(await say('a typed one'), /talking to you by voice/, 'a typed message');
+  assert.doesNotMatch(await say('an odd one', { voice: 'yes' }), /talking to you by voice/, 'a voice that is not true');
+  assert.doesNotMatch(await say('and another typed one', { voice: false }), /talking to you by voice/);
+  assert.match(await say('spoken again', { voice: true }), /talking to you by voice/, 'spoken again: told again');
+  assert.equal(srv.runs().filter(isChief).filter((x) => /talking to you by voice/.test(`${x.system}\n${x.stdin}`)).length, 2, 'only the two spoken turns');
+});
+
+test('a spoken message to a Chief that replies waits its turn, and is still spoken when its turn starts', async (t) => {
+  t.after(() => { srv.unhold(); fs.rmSync(path.join(srv.out, 'follow-up.txt'), { force: true }); });
+  fs.writeFileSync(path.join(srv.out, 'follow-up.txt'), '{"decision":"new"}'); // sorted as a task of its own: it waits
+  const id = (await srv.api('/chief/chats', { method: 'POST' })).data.id;
+  const send = (body) => srv.api(`/chief/chats/${id}/messages`, { method: 'POST', body });
+  srv.reply('Done.');
+  srv.hold();
+  await send({ text: 'Plan my week' });
+  const first = await srv.nextRun((x) => isChief(x) && x.stdin.includes('Plan my week'), 'the first turn');
+  const queued = await send({ text: 'and what is next', voice: true });
+  assert.deepEqual(queued.data.queued.map((q) => q.text), ['and what is next'], 'it waits');
+  assert.equal(readData(srv.data, 'chief-waiting-turns.json')[id].find((x) => x.text === 'and what is next').voice, true, 'and keeps that it was spoken');
+  assert.doesNotMatch(`${first.system}\n${first.stdin}`, /talking to you by voice/, 'the reply that goes on is not told');
+  srv.unhold();
+  srv.release(first);
+  const rec = await srv.nextRun((x) => isChief(x) && x.stdin.includes('and what is next'), 'the waiting message\'s turn');
+  assert.match(`${rec.system}\n${rec.stdin}`, /talking to you by voice/, 'its turn is told to answer to be heard');
+  await chiefQuiet(id);
+  assert.doesNotMatch(JSON.stringify((await srv.api(`/chief/chats/${id}`)).data.messages), /talking to you by voice/, 'and nothing of it is in the chat');
+});
+
 test('a key removed is gone: the file, the answers, and the speech', async () => {
   const r = await srv.api('/voice/key', { method: 'DELETE' });
   assert.deepEqual([r.status, r.data], [200, { key: null, voice: null }]);

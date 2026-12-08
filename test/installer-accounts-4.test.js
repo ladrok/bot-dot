@@ -170,6 +170,48 @@ test("the sandbox's address for interactive pages (#399): an update adds it and 
   assert.match(gone.system, /^tailscale serve --https=8443 off$/m);
 });
 
+// The machine's Docker after an install (#2106): botdot's images and the admin's own, as the stand-in docker keeps them.
+const sha = (c) => `sha256:${c.repeat(64)}`;
+const NODE_PIN = 'node@sha256:01d566e8d94d8c619591d78652babfccd3c6992a3dffa9ed5ab39e11cf6c70e9';
+const RELEASE = { 'dev.botdot.release.version': '312' };
+const machineImages = (refuse = {}) => JSON.stringify({
+  containers: [{ Id: 'c'.repeat(64), Image: sha('9') }],
+  refuse,
+  images: [
+    { Id: sha('1'), Size: 7e9, Labels: RELEASE, RepoTags: ['ghcr.io/ladrok/bot-dot:latest'], RepoDigests: [`ghcr.io/ladrok/bot-dot@${sha('a')}`] },
+    { Id: sha('2'), Size: 7e9, Labels: RELEASE, RepoTags: [], RepoDigests: [`ghcr.io/ladrok/bot-dot-desktop@${sha('b')}`] },
+    { Id: sha('3'), Size: 1e9, Labels: RELEASE, RepoTags: [], RepoDigests: [] }, // what a pull left when it moved a tag
+    { Id: sha('4'), Size: 2e8, Labels: {}, RepoTags: [], RepoDigests: [NODE_PIN] },
+    // Not botdot's: the admin's, a self-built botdot server, a node pulled by tag, a nameless image without the label.
+    { Id: sha('5'), Size: 3e8, Labels: {}, RepoTags: ['myapp:latest'], RepoDigests: [] },
+    { Id: sha('6'), Size: 2e9, Labels: RELEASE, RepoTags: ['bot-dot/server:latest'], RepoDigests: [] },
+    { Id: sha('7'), Size: 2e8, Labels: {}, RepoTags: ['node:24-bookworm-slim'], RepoDigests: [`node@${sha('d')}`] },
+    { Id: sha('8'), Size: 1e8, Labels: {}, RepoTags: [], RepoDigests: [] },
+    { Id: sha('9'), Size: 1e8, Labels: {}, RepoTags: ['postgres:17'], RepoDigests: [] },
+  ],
+});
+
+test("botdot's images in the machine's Docker go with it (#2106), said with their size, and nobody else's stay", (t) => {
+  const first = rerun(t);
+  const done = uninstall(t, first, { input: 'yes\n', answers: { 'host.json': machineImages() } });
+  assert.equal(done.status, 0, `${done.said}\n${done.stderr}`);
+  assert.match(done.said, / {2}- botdot's images in this machine's Docker: 4, 15\.2 GB\n/);
+  const removed = done.calls.filter((c) => c.startsWith('image rm ')).map((c) => c.slice('image rm '.length));
+  assert.deepEqual(removed, ['ghcr.io/ladrok/bot-dot:latest', `ghcr.io/ladrok/bot-dot@${sha('a')}`, `ghcr.io/ladrok/bot-dot-desktop@${sha('b')}`, sha('3'), NODE_PIN],
+    'tags before digests, nothing forced, and only botdot\'s');
+  assert.ok(done.calls.indexOf(`compose --project-directory ${first.dir}/front-door down -v --remove-orphans`) < done.calls.indexOf('image rm ghcr.io/ladrok/bot-dot:latest'), 'after the front door that used them');
+  assert.match(done.said, /botdot's images are removed from this machine's Docker/);
+  assert.match(done.said, /botdot is removed from this machine\./);
+
+  // One that something still uses stays, and is said, also when BOT_DOT_YES=1 answers.
+  const other = rerun(t);
+  const ref = `ghcr.io/ladrok/bot-dot-desktop@${sha('b')}`;
+  const refused = uninstall(t, other, { given: { BOT_DOT_YES: '1' }, answers: { 'host.json': machineImages({ [ref]: 'Error response from daemon: conflict: unable to remove repository reference (must force) - container 0123 is using its referenced image' }) } });
+  assert.equal(refused.status, 1, `${refused.said}\n${refused.stderr}`);
+  assert.ok(refused.said.includes(`  - botdot's images: ${ref} (see: sudo docker image rm ${ref})`), refused.said);
+  assert.ok(refused.calls.includes(`image rm ${sha('3')}`), 'the others go on');
+});
+
 test("the uninstaller never touches what isn't botdot's, and says what it couldn't remove", (t) => {
   const { first } = withBob(t);
   fs.appendFileSync(path.join(first.etc, 'passwd'), 'botdot-zed:x:1500:1500:not an account:/home/zed:/bin/sh\n');

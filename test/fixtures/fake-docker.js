@@ -12,7 +12,7 @@
 //   labels.txt  what `docker inspect` of the account computer's labels prints, e.g. 2|2
 //
 // For the image cleanup (lib/image-cleanup.js), host.json in $FAKE_DOCKER_OUT is a small Docker host:
-//   images      [{ Id, RepoTags, RepoDigests, Labels }]
+//   images      [{ Id, RepoTags, RepoDigests, Labels, Size }]
 //   containers  [{ Id, Image }], Image an image id; `late` alike, for containers that exist only from
 //               the second `docker ps` on
 //   refuse      { "<reference>": "<what docker says>" }: `docker image rm` of it fails with that
@@ -85,6 +85,8 @@ if (fs.existsSync(hostFile) && (['ps'].includes(args[0]) || args[0] === 'image' 
     for (const ref of things) { const i = find(ref); if (i) found.push(i); else missing = `No such image: ${ref}`; }
     const format = args[args.indexOf('--format') + 1] || '';
     if (format.includes('len .RepoTags')) for (const i of found) say(`${i.RepoTags.length} ${i.RepoDigests.length}`);
+    // install.sh's botdot_images (#2106): id, size, botdot's release label in brackets, then every name.
+    else if (format.includes('range .RepoTags')) for (const i of found) say([i.Id, i.Size || 0, `[${(i.Labels || {})['dev.botdot.release.version'] || ''}]`, ...i.RepoTags, ...i.RepoDigests].join(' '));
     else if (args.includes('--format')) for (const i of found) say(i.Id);
     else say(JSON.stringify(found.map((i) => ({ Id: i.Id, RepoTags: i.RepoTags, RepoDigests: i.RepoDigests, Config: { Labels: i.Labels || null } }))));
   } else {

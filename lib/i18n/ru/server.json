@@ -861,5 +861,14 @@
   "Changing a job of my own": "Изменяю собственное задание",
   "Removing a job of my own": "Удаляю собственное задание",
   "Starting a job of my own": "Запускаю собственное задание",
-  "Answering a comment": "Отвечает на комментарий"
+  "Answering a comment": "Отвечает на комментарий",
+  "Only the owner comments on a bot's file.": "Файл бота комментирует только владелец.",
+  "There are no comments to send.": "Нет комментариев для отправки.",
+  "Say which file the comment is on.": "Укажите, к какому файлу относится комментарий.",
+  "Comments are for a Markdown file (.md).": "Комментарии есть только для файла Markdown (.md).",
+  "Select a passage of the file to comment on.": "Выделите фрагмент файла, который хотите прокомментировать.",
+  "Write the comment.": "Напишите комментарий.",
+  "There are too many comments on this file. Delete some first.": "У этого файла слишком много комментариев. Сначала удалите несколько.",
+  "No such comment.": "Такого комментария нет.",
+  "A comment that was sent can no longer be changed.": "Отправленный комментарий больше нельзя изменить."
 }

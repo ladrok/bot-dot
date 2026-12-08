@@ -843,5 +843,14 @@
   "Changing a job of my own": "내 작업을 변경하고 있어요",
   "Removing a job of my own": "내 작업을 제거하고 있어요",
   "Starting a job of my own": "내 작업을 시작하고 있어요",
-  "Answering a comment": "댓글에 답하는 중"
+  "Answering a comment": "댓글에 답하는 중",
+  "Only the owner comments on a bot's file.": "봇의 파일에는 소유자만 댓글을 달 수 있어요.",
+  "There are no comments to send.": "보낼 댓글이 없어요.",
+  "Say which file the comment is on.": "댓글을 달 파일을 알려 주세요.",
+  "Comments are for a Markdown file (.md).": "댓글은 Markdown 파일(.md)에만 달 수 있어요.",
+  "Select a passage of the file to comment on.": "댓글을 달 파일의 부분을 선택하세요.",
+  "Write the comment.": "댓글을 쓰세요.",
+  "There are too many comments on this file. Delete some first.": "이 파일에 댓글이 너무 많아요. 먼저 몇 개를 삭제하세요.",
+  "No such comment.": "그런 댓글은 없어요.",
+  "A comment that was sent can no longer be changed.": "보낸 댓글은 더 이상 바꿀 수 없어요."
 }

@@ -843,5 +843,14 @@
   "Changing a job of my own": "我正在修改自己的任务",
   "Removing a job of my own": "我正在移除自己的任务",
   "Starting a job of my own": "我正在启动自己的任务",
-  "Answering a comment": "正在回复评论"
+  "Answering a comment": "正在回复评论",
+  "Only the owner comments on a bot's file.": "只有所有者可以评论机器人的文件。",
+  "There are no comments to send.": "没有可发送的评论。",
+  "Say which file the comment is on.": "请说明评论属于哪个文件。",
+  "Comments are for a Markdown file (.md).": "评论只适用于 Markdown 文件（.md）。",
+  "Select a passage of the file to comment on.": "请选择文件中要评论的一段。",
+  "Write the comment.": "请写下评论。",
+  "There are too many comments on this file. Delete some first.": "这个文件的评论太多了。请先删除一些。",
+  "No such comment.": "没有这条评论。",
+  "A comment that was sent can no longer be changed.": "已发送的评论不能再修改。"
 }

@@ -892,5 +892,14 @@
   "Changing a job of my own": "Kendi işlerimden birini değiştiriyorum",
   "Removing a job of my own": "Kendi işlerimden birini kaldırıyorum",
   "Starting a job of my own": "Kendi işlerimden birini başlatıyorum",
-  "Answering a comment": "Bir yorum yanıtlanıyor"
+  "Answering a comment": "Bir yorum yanıtlanıyor",
+  "Only the owner comments on a bot's file.": "Bir botun dosyasına yalnızca sahibi yorum yapabilir.",
+  "There are no comments to send.": "Gönderilecek yorum yok.",
+  "Say which file the comment is on.": "Yorumun hangi dosyada olduğunu söyle.",
+  "Comments are for a Markdown file (.md).": "Yorumlar Markdown dosyaları (.md) içindir.",
+  "Select a passage of the file to comment on.": "Yorum yapmak istediğin dosya bölümünü seç.",
+  "Write the comment.": "Yorumu yaz.",
+  "There are too many comments on this file. Delete some first.": "Bu dosyada çok fazla yorum var. Önce birkaçını sil.",
+  "No such comment.": "Böyle bir yorum yok.",
+  "A comment that was sent can no longer be changed.": "Gönderilmiş bir yorum artık değiştirilemez."
 }

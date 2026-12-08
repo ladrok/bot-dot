@@ -115,7 +115,7 @@ const Files = (() => {
 
   const folderOnly = (c) => !!c.bot.folder;
   const isChief = (c) => !!c.bot.base && !folderOnly(c);
-  const hasComputer = (c) => c.bot.computer === 'linux' || c.bot.computer === 'own'; // the account's computer, or the owner's own PC (ADR 333)
+  const hasComputer = (c) => c.bot.computer === 'linux' || c.bot.computer === 'own'; // the account's computer, or the owner's own PC (ADR 334)
   const mine = (c) => (c.projects || []).filter((p) => p.bots.includes(c.bot.id));
   const sameKey = (a, b) => a.root === b.root && (a.project || null) === (b.project || null);
   const placeKey = (p) => (p.root === 'project' ? `project:${p.project}` : p.root);

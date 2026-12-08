@@ -25,7 +25,7 @@ object FilesExplorer {
     fun shows(features: Collection<String>?): Boolean = features != null && FEATURE in features
     fun searches(features: Collection<String>?): Boolean = features != null && SEARCH in features
 
-    /** Every place of the bot, in the order the place sheet lists them; the Chief has its folder on botdot alone. A bot on the owner's own PC ("own", ADR 333) has its folder there. */
+    /** Every place of the bot, in the order the place sheet lists them; the Chief has its folder on botdot alone. A bot on the owner's own PC ("own", ADR 334) has its folder there. */
     fun places(botId: String, computer: String, projects: List<Project>): List<String> =
         listOf(WorkspaceFiles.SERVER) + if (computer == "linux" || computer == "own") listOf(WorkspaceFiles.COMPUTER) + Projects.of(botId, projects).map { WorkspaceFiles.projectRoot(it.name) } else emptyList()
 

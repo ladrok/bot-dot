@@ -1,4 +1,4 @@
-# ADR-333: The Files panel and a job's folder follow a bot to the own PC, and a project's folder stays on the account's computer
+# ADR-334: The Files panel and a job's folder follow a bot to the own PC, and a project's folder stays on the account's computer
 
 - **Status:** Accepted (by the owner, [#2121](https://github.com/ladrok/bot-dot/issues/2121), 2026-12-08)
 - **Owning task:** [#2130](https://github.com/ladrok/bot-dot/issues/2130)

@@ -279,7 +279,7 @@ test('a computer is reached as it is: a boat.dev machine only while it is up and
   assert.deepEqual(await fc.readFolder(async () => ({ off: true }), { id: 'b1' }, { folder: 'D' }, '.'), { why: 'off' });
 });
 
-test("the owner's own PC is read through its connector's call, only while connected, and its line says the PC is away (ADR 333)", async () => {
+test("the owner's own PC is read through its connector's call, only while connected, and its line says the PC is away (ADR 334)", async () => {
   reset();
   // The PC, stood in for: linked, connected or not; a command on it goes through the facade as the bot's other commands do.
   let pcOn = true;

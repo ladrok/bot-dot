@@ -140,7 +140,7 @@ test('web: the computer off shows Start the computer, and only a tap starts it',
   assert.ok(calls.some(([u, o]) => u === '/bots/b1/computer' && o.body.action === 'start'));
 });
 
-test("web: a bot on the own PC has the Computer place there; while the PC is away it says so and offers nothing to start (ADR 333)", async () => {
+test("web: a bot on the own PC has the Computer place there; while the PC is away it says so and offers nothing to start (ADR 334)", async () => {
   const pcBot = { id: 'b2', name: 'Desk Worker', computer: 'own' };
   const away = Object.assign(new Error('Your own PC is away since 2026-12-08 10:00 UTC.'), { status: 409, state: 'pc-away' });
   const { F, calls } = page({ answers: { '/bots/b2/workspace?root=computer': away } });

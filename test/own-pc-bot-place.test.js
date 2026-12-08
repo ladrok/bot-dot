@@ -95,6 +95,18 @@ test("linked, the owner puts one bot on the PC and the others stay where the acc
   assert.equal((await botOf('writer')).computer, 'linux');
 });
 
+test("a bot whose own place is the PC has what an account on the PC has (ADR 334): its Files on the PC, and no shared project", async () => {
+  assert.equal((await botOf('coder')).computer, 'own');
+  const files = await api('/bots/coder/workspace?root=computer&path=');
+  // The stand-in PC answers with nothing, so the listing fails: but it was asked, which is what a bot with no computer never is.
+  assert.notEqual(files.data.state, 'no-computer', JSON.stringify(files.data));
+  assert.notEqual(files.data.state, 'pc-away');
+  const project = await api('/projects', { method: 'POST', body: { name: 'Website', bots: ['coder'] } });
+  assert.equal(project.status, 400);
+  assert.equal(project.data.error, "Coder works on your own PC, and a shared project's folder is on the account's computer.");
+  assert.equal((await api('/projects')).data.projects.some((p) => p.name === 'Website'), false);
+});
+
 test('one bot put on the PC with "Copy files" starts its copy; one that fails waits for "Try again"', async () => {
   const r = await put('third', { computerPlace: 'own', moveFiles: true });
   assert.equal(r.status, 200, JSON.stringify(r.data));

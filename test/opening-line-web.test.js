@@ -146,7 +146,7 @@ test('web: the page draws it under the chat and takes it away when the run ends'
   assert.match(app, /es\.addEventListener\('run_finished', \(e\) => \{[\s\S]{0,200}openingLines\.end\(`bot:\$\{d\.botId\}`, d\.id\)\) \{ renderContacts\(\); placeStatusLines\(\); \}/);
   assert.match(app, /if \(\[openingLines\.end\(`chief:\$\{d\.chatId\}`\), !followed && chiefTurns\.delete\(d\.chatId\)\]\.some\(Boolean\)\) placeStatusLines\(\);/);
   assert.match(app, /openingLines\.sync\(\[\s*\.\.\.runs\.filter\(\(r\) => r\.status === 'running'\)\.map\(\(r\) => \(\{ chat: `bot:\$\{r\.botId\}`, runId: r\.id, text: OpeningLine\.ofRun\(r, state\.features\) \}\)\),/);
-  assert.match(app, /if \(OpeningLine\.says\(ev\.type, state\.features\)\) onLine\?\.\(ev\.text\);/, 'which event brings a run\'s line: test/working-line-web.test.js');
+  assert.match(app, /if \(OpeningLine\.says\(ev\.type, state\.features\)\) onLine\?\.\(ev\.text, ev\.spoken\);/, 'which event brings a run\'s line: test/working-line-web.test.js');
   assert.match(app, /\} else if \(ev\.type === 'opening_line'\) \{\s*if \(openingLines\.say\(`chief:\$\{id\}`, ev\.text\)\) placeStatusLines\(\);/);
   assert.match(app, /openingLines\.end\(`chief:\$\{id\}`\);\s*chiefTurns\.delete\(id\);\s*placeStatusLines\(\);/, 'the Chief\'s stream ending removes it');
   // Drawn by OpeningLine.status only, in the bot's colour and the Chief's, above the cards that wait.

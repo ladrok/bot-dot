@@ -5,7 +5,8 @@
 // lets everything go. What the owner talks over is not paid for: a piece is fetched (and played) one ahead of the one playing,
 // and an interruption or a hang-up aborts every fetch that is going. The fillers (#2095, ADR 328) are made once for the
 // conversation and kept: one plays at 600 ms when no sentence of the reply is ready, "still on it" at 8 s and not again
-// before 15 s, and the turn's timings go to the console; those tests run on fake timers.
+// before 15 s, and the turn's timings go to the console; those tests run on fake timers. What the bot is doing (#2102): its working
+// line, in the spoken form the server gives it, is said in place of "still on it" when it has not been said yet.
 const { test, mock } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -415,6 +416,183 @@ test('web: no "still on it" when the run is over, while the owner is speaking, o
   await flush();
   await advance(20000);
   assert.equal(stills().length, 1, 'while the voice is speaking (its audio has not ended), nothing is said over it');
+});
+
+// ---------- what is said while it works (#2102, ADR 328): the working line, in its spoken form, in place of "still on it" ----------
+
+const SAVING = ['Saving a file on its computer', 'Saving a file on my computer.']; // [the line, how a voice says it]: the server decides (working-line.js wording)
+const stillsOf = (p) => fillerPlays(p).filter((x) => p.texts.still.includes(x));
+// The turn begins, its acknowledgement is said and over: only the silence is left.
+const quietTurn = async (p, words = 'check my mail') => { await commit(p, words); await advance(600); p.log.audio.onended(); await flush(); };
+
+test('web: after 8 s of silence the latest working line is said in its spoken form, in place of "still on it", made through /api/voice/speak', async (t) => {
+  fake(t);
+  const p = page();
+  await openFake(p);
+  await quietTurn(p);
+  p.Voice.line(run, 'Reading a file on its computer', 'Reading a file on my computer.');
+  p.Voice.line(run, ...SAVING); // the latest of the turn's run is the one said
+  await advance(7000);
+  assert.deepEqual(p.log.spoken, [], 'not before 8 s, and nothing is made before it is needed');
+  await advance(2000);
+  assert.deepEqual(p.log.spoken, ['Saving a file on my computer.'], 'asked once, for the latest line');
+  assert.equal(p.log.plays.filter((src) => src === 'blob:x').length, 1, 'and it plays');
+  assert.deepEqual(stillsOf(p), [], 'in place of "Still on it."');
+  assert.deepEqual(p.log.sent, [['b1', 'check my mail']], 'it is not a message');
+  p.Voice.hangUp();
+});
+
+test('web: the same line is not said twice (a turn says "still on it" then), a new one is, and a repeated phrase is not made again', async (t) => {
+  fake(t);
+  const p = page();
+  await openFake(p);
+  await quietTurn(p);
+  p.Voice.line(run, ...SAVING);
+  await advance(9000);
+  const first = p.log.playAt.at(-1);
+  p.log.audio.onended();
+  await flush();
+  await advance(first + 15100 - Date.now());
+  assert.deepEqual(p.log.spoken, ['Saving a file on my computer.'], 'the line stands, said already');
+  assert.equal(stillsOf(p).length, 1, '"Still on it." is what a stale line gives, not more often than every 15 s');
+  p.log.audio.onended();
+  await flush();
+  p.Voice.line(run, 'Looking at its screen', 'Looking at my screen.');
+  await advance(15100);
+  assert.deepEqual(p.log.spoken, ['Saving a file on my computer.', 'Looking at my screen.'], 'a new line is said');
+  p.log.audio.onended();
+  await flush();
+  // The next turn, its own run: the same phrase again is free, its audio was kept.
+  const run2 = { ...run, id: 'r2' };
+  p.ctx.state.runs = [{ ...run, status: 'success' }];
+  await quietTurn(p, 'and my calendar');
+  p.ctx.state.runs = [{ ...run, status: 'success' }, run2];
+  p.Voice.line(run2, ...SAVING);
+  await advance(15000); // 15 s after the line before
+  assert.deepEqual(p.log.spoken, ['Saving a file on my computer.', 'Looking at my screen.'], 'made once for the conversation');
+  assert.equal(p.log.plays.filter((src) => src === 'blob:x').length, 3, 'and said again in the new turn');
+  assert.deepEqual(p.log.revoked.filter((u) => u === 'blob:x'), [], 'its audio is kept while the conversation is open');
+  p.Voice.hangUp();
+  await flush();
+  assert.equal(p.log.revoked.filter((u) => u === 'blob:x').length, 2, 'hanging up lets it go');
+});
+
+test('web: no line, or a line with no spoken form (a name in it), is "Still on it."', async (t) => {
+  fake(t);
+  const p = page();
+  await openFake(p);
+  await quietTurn(p);
+  await advance(9000);
+  assert.equal(stillsOf(p).length, 1, 'no line');
+  p.log.audio.onended();
+  await flush();
+  p.Voice.line(run, 'Reading nytimes.com', null); // a host: the server sends no spoken form
+  await advance(15100);
+  assert.equal(stillsOf(p).length, 2, 'a line with a name');
+  p.log.audio.onended();
+  await flush();
+  p.Voice.line(run, ...SAVING);
+  p.Voice.line(run, 'Running Disk check', undefined); // the latest line is one with a name: the one before is not said late
+  await advance(15100);
+  assert.equal(stillsOf(p).length, 3);
+  assert.deepEqual(p.log.spoken, [], 'nothing was made for them');
+  p.Voice.hangUp();
+});
+
+test('web: once the reply has a first sentence no line is said; nor when the owner is speaking or the run is over', async (t) => {
+  fake(t);
+  const p = page();
+  await openFake(p);
+  await quietTurn(p);
+  p.Voice.line(run, ...SAVING);
+  await advance(7000);
+  p.say({ message_type: 'partial_transcript', text: 'and also' });
+  await advance(5000);
+  assert.deepEqual(p.log.spoken, [], 'the owner is speaking');
+  p.say({ message_type: 'partial_transcript', text: '' });
+  p.ctx.state.runs = [{ ...run, status: 'success' }];
+  await advance(2000);
+  assert.deepEqual(p.log.spoken, [], 'the run is over');
+  p.ctx.state.runs = [run];
+  p.Voice.draft(run, 'Your next meeting is at nine with Anna. Then lunch. And more'); // the reply's first sentence is ready
+  await flush();
+  p.log.audio.onended();
+  await flush();
+  p.log.audio.onended();
+  await flush();
+  await advance(30000);
+  assert.deepEqual(p.log.spoken.filter((s) => s === 'Saving a file on my computer.'), [], 'the reply wins');
+  p.Voice.hangUp();
+});
+
+test('web: a line that is being made is not said over a reply that came meanwhile; one that cannot be made is "still on it"', async (t) => {
+  fake(t);
+  const p = page({ slow: true });
+  await openFake(p);
+  await quietTurn(p);
+  p.Voice.line(run, ...SAVING);
+  await advance(9000);
+  const asked = p.log.fetches.filter((f) => f.text === 'Saving a file on my computer.');
+  assert.equal(asked.length, 1, 'being made');
+  p.Voice.draft(run, 'Your next meeting is at nine with Anna. Then lunch. And more'); // the reply is here before it
+  await flush();
+  asked[0].resolve();
+  await advance(500);
+  assert.equal(p.log.plays.filter((src) => src === 'blob:x').length, 0, 'the line is not said over it');
+  p.Voice.hangUp();
+  // It can't be made: the voice says "Still on it." instead.
+  const q = page();
+  const asking = q.ctx.fetch;
+  q.ctx.fetch = (url, opts) => (JSON.parse(opts.body).text === 'Saving a file on my computer.' ? Promise.resolve({ ok: false }) : asking(url, opts));
+  await openFake(q);
+  await quietTurn(q);
+  q.Voice.line(run, ...SAVING);
+  await advance(9000);
+  assert.equal(stillsOf(q).length, 1);
+  assert.equal(q.log.toasts.length, 0, 'no error for a line');
+  q.Voice.hangUp();
+});
+
+test('web: the owner speaking over a line stops it, and its own words are not taken for the owner', async (t) => {
+  fake(t);
+  const p = page();
+  await openFake(p);
+  await quietTurn(p);
+  p.Voice.line(run, ...SAVING);
+  await advance(9000);
+  assert.equal(p.log.plays.filter((src) => src === 'blob:x').length, 1);
+  p.say({ message_type: 'partial_transcript', text: 'saving a file on my computer' }); // the microphone hears the voice
+  assert.equal(p.log.paused, 0, 'no interruption');
+  p.say({ message_type: 'partial_transcript', text: 'wait stop' });
+  assert.equal(p.log.paused, 1, 'barge-in stops it');
+  assert.deepEqual(p.log.revoked.filter((u) => u === 'blob:x'), [], 'its audio is kept for the next time');
+  p.Voice.hangUp();
+});
+
+test("web: the Chief's activity says it too, with its spoken form; its opening line and \"Thinking\" have none", async (t) => {
+  fake(t);
+  const p = page();
+  p.Voice.attachChief(p.form);
+  await flush();
+  p.form.parts['.voice-btn'].onclick();
+  await flush();
+  p.say({ message_type: 'committed_transcript', text: 'what is on today' });
+  await flush();
+  p.ctx.chiefTurns.set('c1', 'Working'); // its reply is going on
+  p.Voice.chiefStarted('c1', 'at1');
+  await advance(600);
+  p.log.audio.onended();
+  await flush();
+  p.Voice.chiefLine('c1', 'Checking your bots', 'Checking your bots.', 'at1');
+  await advance(9000);
+  assert.deepEqual(p.log.spoken, ['Checking your bots.']);
+  p.log.audio.onended();
+  await flush();
+  p.Voice.chiefLine('c1', 'Waiting for Web Surfer', undefined, 'at1');
+  await advance(15100);
+  assert.deepEqual(p.log.spoken, ['Checking your bots.'], 'a name: "Still on it."');
+  assert.equal(stillsOf(p).length, 1);
+  p.Voice.hangUp();
 });
 
 test('web: speaking over a filler stops it, and its audio is kept for the next turn', async (t) => {

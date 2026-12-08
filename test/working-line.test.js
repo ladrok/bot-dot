@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { words, pacer, follow, MAX, OPENER_MAX, simpleStep, stepDone, TOOL_NAMES } = require('../lib/working-line');
+const { words, wording, pacer, follow, MAX, OPENER_MAX, simpleStep, stepDone, TOOL_NAMES } = require('../lib/working-line');
 const { startServer, makeBot, heldRun, feed, waitFor, sleep, streamOf } = require('./helpers');
 
 const say = (text) => ({ type: 'assistant', message: { content: [{ type: 'text', text }] } });
@@ -218,6 +218,64 @@ test('a run\'s line reads its phase, else its latest step, else its opening line
   line.phase(null); assert.equal(next(), 'Opening bbc.com', 'the computer is up: the step it was started for');
   line.step('mcp__self__message_bot', { to: 'surf' }); assert.equal(next(), 'Messaging Web Surfer');
   assert.deepEqual(sent, ['Running Morning news', 'Checking the news', 'Reading nytimes.com', 'Opening bbc.com', 'Starting its computer', 'Opening bbc.com', 'Messaging Web Surfer']);
+});
+
+// ADR 328, "What is said while it works": a voice conversation says a line in the first person, and only a fixed phrase.
+test('a fixed phrase has a spoken form, in the first person; a line with a name, a description or an opening line has none', () => {
+  const spoken = (tool, input, lang) => wording({ tool, input }, { lang, who: () => 'Web Surfer' }).spoken;
+  assert.equal(spoken('mcp__computer__write_file', {}), 'Saving a file on my computer.');
+  assert.equal(spoken('mcp__self__recall', {}), 'Looking through my memory.');
+  assert.equal(spoken('mcp__botdot__set_your_name', {}), 'Changing my name.');
+  assert.equal(wording({ phase: 'computer' }).spoken, 'Starting my computer.');
+  assert.equal(spoken('WebSearch', {}), 'Searching the web.', 'a phrase that says nothing of "its" is said as it reads');
+  assert.equal(spoken('mcp__self__list_project_todos', {}), 'Looking at the to-do.');
+  assert.equal(spoken('Bash', {}), 'Running a command.');
+  assert.equal(wording({ phase: 'retry' }).spoken, "Waiting for Claude's servers.");
+  // What has a name in it, or the bot's own words, is never said: no host, file, teammate or job goes to the speech service.
+  assert.equal(spoken('WebFetch', { url: 'https://www.nytimes.com/x' }), null);
+  assert.equal(spoken('Read', { file_path: '/w/plan.md' }), null);
+  assert.equal(spoken('mcp__self__message_bot', { to: 'b' }), null);
+  assert.equal(spoken('Skill', { skill: 'meal-plan' }), null);
+  assert.equal(spoken('mcp__connectors__connector_run', { app: 'gmail' }), null);
+  assert.equal(spoken('Bash', { command: 'ls', description: 'Check disk space' }), null, "a command's description is the bot's");
+  assert.equal(wording({ job: 'Disk check' }).spoken, null);
+  assert.equal(spoken('mcp__botdot__wait_for_run', { runId: 'r' }), 'Waiting for the bot to finish.', 'no name known: the fixed phrase');
+  assert.equal(wording({ tool: 'TodoWrite' }).text, null, 'a step without words has neither');
+  // In the account's language: a text of the dictionary, with the sentence's end the language has.
+  assert.equal(spoken('mcp__computer__write_file', {}, 'pl'), 'Zapisuję plik na moim komputerze.');
+  assert.equal(spoken('mcp__computer__write_file', {}, 'ja'), 'コンピューターにファイルを保存しています。');
+  assert.equal(spoken('mcp__computer__write_file', {}, 'de'), 'Ich speichere eine Datei auf meinem Computer.');
+});
+
+test('every phrase that says "its" has a spoken form of its own in every language, and every other phrase is said as it reads', () => {
+  const { offered } = require('../lib/i18n');
+  const { TOOL_NAMES } = require('../lib/working-line');
+  const langs = ['en', ...offered()];
+  for (const tool of TOOL_NAMES) {
+    const en = words({ tool, input: {} });
+    for (const lang of langs) {
+      const w = wording({ tool, input: {} }, { lang });
+      if (!w.text) continue;
+      assert.ok(w.spoken, `${tool} in ${lang}`);
+      if (lang === 'en') assert.equal(w.spoken, `${en.replace(/\bits own\b/, 'my own').replace(/\bitself\b/, 'myself').replace(/\bits\b/, 'my')}.`, tool);
+    }
+  }
+  assert.ok(langs.length > 10);
+});
+
+test('a run\'s line is sent with its spoken form, which is that of the phase or the step it reads, never of an opening line or a job', () => {
+  const c = clock();
+  const sent = [];
+  const line = follow((text, spoken) => sent.push([text, spoken]), { ...c.opts, who: () => 'Web Surfer' });
+  const next = () => { c.pass(1000); return [line.line(), line.spoken()]; };
+  line.job('Morning news'); assert.deepEqual(next(), ['Running Morning news', null]);
+  line.opener('Checking the news'); assert.deepEqual(next(), ['Checking the news', null], "an opening line is the bot's: it has no spoken form");
+  line.step('mcp__computer__write_file', {}); assert.deepEqual(next(), ['Saving a file on its computer', 'Saving a file on my computer.']);
+  line.step('WebFetch', { url: 'https://nytimes.com/x' }); assert.deepEqual(next(), ['Reading nytimes.com', null]);
+  line.step('WebSearch', {}); line.phase('computer');
+  assert.deepEqual(next(), ['Starting its computer', 'Starting my computer.']);
+  line.phase(null); assert.deepEqual(next(), ['Searching the web', 'Searching the web.']);
+  assert.deepEqual(sent.map(([text]) => text), ['Running Morning news', 'Checking the news', 'Saving a file on its computer', 'Reading nytimes.com', 'Searching the web', 'Starting its computer', 'Searching the web']);
 });
 
 test('a run that starts again reads its job, and what its first start said is neither sent nor kept', () => {
@@ -449,7 +507,7 @@ test('"Starting its computer" is the line while the bot\'s computer starts', asy
   const asked = srv.api('/vault/session/computer', { method: 'POST', headers: { 'X-Vault-Token': token } });
   await lineIs(run.id, 'Starting its computer');
   assert.equal((await runOf(run.id)).workingLine, 'Starting its computer');
-  assert.match(await streamOf(srv, `/runs/${run.id}/stream?simple`, /working_line/), /data: \{"type":"working_line","text":"Starting its computer","steps":\d+\}/, 'in the simple form too, which has no `phase`');
+  assert.match(await streamOf(srv, `/runs/${run.id}/stream?simple`, /working_line/), /data: \{"type":"working_line","text":"Starting its computer","steps":\d+,"spoken":"Starting my computer."\}/, 'in the simple form too, which has no `phase`; with how a voice says it');
   assert.equal((await asked).data.ok, false, 'the stand-in computer never starts');
   await lineIs(run.id, 'Opening nytimes.com'); // the start is over: the step it was for
   srv.release(rec);

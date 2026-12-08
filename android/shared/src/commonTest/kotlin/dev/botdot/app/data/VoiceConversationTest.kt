@@ -196,6 +196,26 @@ class VoiceConversationTest {
         assertTrue(r.out.played.none { it !in fillers })
     }
 
+    @Test fun aNewChiefChatIsLoadedAndEmptyBeforeItExistsSoItsFirstReplyIsSaid() = runTest {
+        val r = Rig(this, VoiceChat.EMPTY).also { it.start() } // the chat is not known yet: nothing is held back for good
+        r.chat.value = (null as ChiefChat?).voiceChat(isNew = true); r.go() // no id and none to pick: loaded, empty
+        r.said("hello chief"); r.time(10)
+        // The answer to the first message holds the Chief's pending reply already: it is new, not what was there before.
+        val id = chiefReplyId("2026-12-08T10:00:01Z")
+        r.chat.value = VoiceChat(loaded = true, replies = listOf(working(id)), unseen = false); r.go()
+        assertEquals(VoiceMode.THINKING, r.conversation.bar.value.mode)
+        r.draft(id, "Hello there. How can")
+        assertEquals(listOf("Hello there."), r.out.played, "its drafts are spoken")
+        r.chat.value = VoiceChat(loaded = true, replies = listOf(done(id, "Hello there. How can I help.")), unseen = false); r.go()
+        r.out.finish(); r.go()
+        assertEquals(listOf("Hello there.", "How can I help."), r.out.played)
+    }
+
+    @Test fun aChiefChatNotYetPickedHoldsItsBaselineBackAndOneThatDoesNotExistDoesNot() {
+        assertEquals(VoiceChat.EMPTY, (null as ChiefChat?).voiceChat())
+        assertEquals(VoiceChat(loaded = true, unseen = false), (null as ChiefChat?).voiceChat(isNew = true))
+    }
+
     @Test fun aShortFillerIsSaidWhenNoSentenceIsReadyAndNeverTwiceInARow() = runTest {
         val r = Rig(this).also { it.start() }
         assertEquals(6, r.asked.size, "the six lines are made when the conversation starts: ${r.asked}")

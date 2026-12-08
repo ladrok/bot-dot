@@ -208,7 +208,7 @@ class ChiefChatModel(private val app: BotDotApp, start: String) : ViewModel() {
     private var confirmed = false
     var chatId by mutableStateOf(start.takeIf { it != "latest" && it != "new" } ?: kept?.id)
         private set
-    private var pickLatest = start == "latest" && kept == null // only on first open, not after ＋
+    private var pickLatest by mutableStateOf(start == "latest" && kept == null) // only on first open, not after ＋; state: the voice view reads it
     /** The part of the chat that's loaded: its messages from [ChiefChat.offset] to the end. */
     var chat by mutableStateOf<ChiefChat?>(kept)
         private set
@@ -246,7 +246,7 @@ class ChiefChatModel(private val app: BotDotApp, start: String) : ViewModel() {
     }
 
     /** The replies of the chat that is open, as a voice conversation sees them. */
-    private val voiceChat = snapshotFlow { chat.voiceChat() }
+    private val voiceChat = snapshotFlow { chat.voiceChat(isNew = chatId == null && !pickLatest) }
 
     /** Each draft of the Chief's reply as its stream sends it, none merged (a voice conversation speaks them as sentences). */
     private val drafted = MutableSharedFlow<VoiceDraft>(extraBufferCapacity = 64)

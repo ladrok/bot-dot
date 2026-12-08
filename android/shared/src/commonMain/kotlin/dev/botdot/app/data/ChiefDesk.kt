@@ -653,7 +653,7 @@ class ChiefDesk(
             name = store.chiefName.value,
             chats = store.chief.value.value?.chats.orEmpty(),
             plan = c?.let { PlanView.ofChief(it.id, messages, plans::dismissed) }?.let { DockPlan(it, plans.folded(planChat)) },
-            voice = c.voiceChat(),
+            voice = c.voiceChat(isNew = chatId == null && !pickLatest),
         )
     }
 

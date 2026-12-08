@@ -198,8 +198,12 @@ fun BotChatState.voiceChat(): VoiceChat = VoiceChat(
 /** A Chief reply is known by its message's time, which botdot gives: a count of the ends seen would miss one when a stream drops. */
 fun chiefReplyId(at: String): String = "chief:$at"
 
-/** The replies of a Chief chat as a conversation sees them; none while the chat is not loaded. */
-fun ChiefChat?.voiceChat(): VoiceChat = if (this == null) VoiceChat.EMPTY else VoiceChat(
+/**
+ * The replies of a Chief chat as a conversation sees them; none while the chat is not loaded. A chat that does not exist
+ * yet ([isNew]: no id, and none to be picked) is loaded and empty: its baseline is taken at once, so the first reply of
+ * the chat a spoken message makes (which `POST /chief/chats/:id/messages` answers already holding the pending reply) is new.
+ */
+fun ChiefChat?.voiceChat(isNew: Boolean = false): VoiceChat = if (this == null) (if (isNew) VoiceChat(loaded = true, unseen = false) else VoiceChat.EMPTY) else VoiceChat(
     loaded = true,
     replies = messages.filter { it.role == "chief" && it.at != null }.map { VoiceReply(chiefReplyId(it.at.orEmpty()), Voice.replyAt(it.at), working = it.pending, text = it.text, failed = it.failed) },
     waiting = queued.isNotEmpty(),

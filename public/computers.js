@@ -439,11 +439,19 @@ const goAnswers = new Map(); // run id -> { state: 'sending' | 'done' | 'later',
 const goRuns = new Map(); // run id -> the run as last drawn: { id, botId, goTo }
 const GO_CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
 
+// A card stored with "[object Object]" for its steps (a bot once sent objects) shows its title instead, or a plain line:
+// it stays answerable.
+function goCardSteps(c, bot) {
+  const steps = c.steps.filter((s) => s !== '[object Object]');
+  if (steps.length === c.steps.length) return c;
+  return { ...c, steps: steps.length ? steps : [c.title || tr('Go to {name}', { name: tr("{name}'s computer", { name: bot?.name || '' }) })], current: Math.max(c.steps.slice(0, Number(c.current) || 1).filter((s) => s !== '[object Object]').length, 1) };
+}
+
 function goToCardHTML(run) {
-  const c = run?.goTo;
-  if (!c || !Array.isArray(c.steps) || !c.steps.length || !['waiting', 'done', 'later'].includes(c.state)) return '';
-  goRuns.set(run.id, { id: run.id, botId: run.botId, goTo: c });
+  if (!run?.goTo || !Array.isArray(run.goTo.steps) || !run.goTo.steps.length || !['waiting', 'done', 'later'].includes(run.goTo.state)) return '';
   const bot = botById(run.botId);
+  const c = goCardSteps(run.goTo, bot);
+  goRuns.set(run.id, { id: run.id, botId: run.botId, goTo: run.goTo });
   const local = goAnswers.get(run.id);
   const sending = c.state === 'waiting' && local?.state === 'sending';
   const state = c.state === 'waiting' && local && !sending ? local.state : c.state;

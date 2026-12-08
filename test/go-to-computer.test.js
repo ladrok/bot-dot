@@ -53,6 +53,12 @@ test('a card with no steps, too many, or a current step that is not one is refus
   assert.equal(card.make({ steps: ['a'], title: 'x'.repeat(200) }).title.length, 80);
 });
 
+test('a step a bot sends as an object is its text, and one that is not a line of text is refused in its words', () => {
+  assert.deepEqual(card.make({ steps: [{ text: 'Log in to Claude' }, { title: '', label: 'Press I\'m done' }, { step: 'a' }, { description: 'b' }, 'c', 4] }).steps, ['Log in to Claude', "Press I'm done", 'a', 'b', 'c', '4']);
+  for (const bad of [{}, { x: 'y' }, { text: 7 }, ['a'], true, null]) assert.throws(() => card.make({ steps: ['ok', bad] }), /short line of text/);
+  assert.ok(!JSON.stringify(card.make({ steps: [{ text: 'a' }] })).includes('[object Object]'));
+});
+
 test('the tool needs the run\'s key', async () => {
   assert.equal((await go('made-up', { steps: ['a'] })).status, 403);
 });

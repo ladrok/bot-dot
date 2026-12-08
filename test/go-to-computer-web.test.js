@@ -57,7 +57,7 @@ test('web: a waiting card has the steps, the one the owner is on, and its three 
   for (const what of ['done', 'screen', 'later']) assert.match(html, new RegExp(`data-go-card="${what}"`));
   assert.match(html, /class="btn primary" data-go-card="done"/);
   assert.doesNotMatch(ctx.goToCardHTML(run({})), /Takes about/, 'no time hint when the bot gave none');
-  assert.match(ctx.goToCardHTML(run({ place: 'boat' })), /Linux · External Virtual PC/);
+  assert.match(ctx.goToCardHTML(run({ place: 'boat' })), /Linux · Boat PC/);
 });
 
 test('web: nothing a bot wrote is markup', () => {

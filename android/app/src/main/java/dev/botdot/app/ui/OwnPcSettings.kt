@@ -41,7 +41,7 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 
 /**
- * Settings → Computer, the account's own PC (#2127, ADR 330), as the web page draws it: "Add your own PC" says what it means
+ * Settings → Computer, the account's own PC (#2127, ADR 330), as the web page draws it: "Use another PC" says what it means
  * (the bots will be root there), then shows the line to paste on that PC with its copy button, its ten minutes and "New
  * line", and waits; the section turns to Connected with the PC's name, CPUs and memory by itself, or Away since a time, with
  * the choice of where the account's computer is and Remove. A botdot that only this computer reaches shows no line.
@@ -112,7 +112,7 @@ fun OwnPcControls(
             !pc.reachable -> Fact(word, tr("A PC can't reach your botdot yet."))
             step == "idle" -> Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(word, color = p.text, style = MaterialTheme.typography.bodyLarge)
-                SecondaryButton({ step = "explain" }, Modifier.heightIn(min = 48.dp)) { Text(tr("Add your own PC")) }
+                SecondaryButton({ step = "explain" }, Modifier.heightIn(min = 48.dp)) { Text(tr("Use another PC")) }
             }
             step == "explain" -> {
                 Text(word, color = p.text, style = MaterialTheme.typography.bodyLarge)

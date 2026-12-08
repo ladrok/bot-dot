@@ -42,7 +42,7 @@ How to choose a word:
 | note / pinned | Something the Chief or a bot keeps in mind about the owner / a note that never drops out. |
 | teammate | Another bot of the same team or group. |
 | account's computer | The one Linux computer every bot of the account works on. |
-| External Virtual PC | The account's computer when it runs on boat.dev, a cloud service. |
+| Boat PC | The account's computer when it runs on boat.dev, a cloud service. A product name: keep "Boat PC" in every language. |
 | working line | The one line under a working bot's chat saying what it is doing now ("Reading nytimes.com"). |
 | answer buttons | The short choices under a bot's question ("Yes", "No thanks"). |
 | Always allow / Allow once / Decline | The buttons of a card: for good / this time / no. |

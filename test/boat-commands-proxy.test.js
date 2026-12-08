@@ -1,4 +1,4 @@
-// A bot's commands on the External Virtual PC go through the account's proxy (#1612, ADR 262): the account's proxy is
+// A bot's commands on the Boat PC go through the account's proxy (#1612, ADR 262): the account's proxy is
 // handed to the bridge's forwarder on the machine (ADR 171), which is started for commands alone, without the screen, and
 // a command gets the proxy variables to it. When the proxy can't be handed over or the forwarder doesn't answer, the
 // command does not run. This file tests lib/boat.js and the facade against a stand-in boat.dev with a stand-in machine;
@@ -194,7 +194,7 @@ test("a proxied command is never run on the account's computer when the machine 
   const { f, got } = facadeWith({ runShell: async () => { throw new Error('boat.dev is down'); }, boxOf: () => 'x' });
   const proxied = await f.runShell('coder', { command: 'curl x', proxied: true });
   assert.equal(proxied.code, null);
-  assert.match(proxied.error, /^Your External Virtual PC couldn't be reached.*this command did not run, so nothing went out directly$/);
+  assert.match(proxied.error, /^Your Boat PC couldn't be reached.*this command did not run, so nothing went out directly$/);
   assert.ok(!/ran on this machine/.test(proxied.error), 'it does not say it ran');
   assert.ok(!got.some(([n]) => n === 'runShell'), 'it did not run on the account\'s computer');
   const plain = await f.runShell('coder', { command: 'ls' });

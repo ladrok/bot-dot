@@ -90,7 +90,7 @@ class OwnPcTest {
         assertFalse(OwnPcRules.asksBeforeMove("linux", "boat", listOf(on)))
         assertEquals("Your bots will work on your own PC, with empty folders. Their files stay where they are.", OwnPcRules.moveQuestion("own"))
         assertEquals("Your bots will work here, with empty folders. Their files stay on your own PC.", OwnPcRules.moveQuestion("linux"))
-        assertEquals("Your bots will work on the External Virtual PC, with empty folders. Their files stay on your own PC.", OwnPcRules.moveQuestion("boat"))
+        assertEquals("Your bots will work on the Boat PC, with empty folders. Their files stay on your own PC.", OwnPcRules.moveQuestion("boat"))
     }
 
     @Test fun aBotOnTheOwnPcKeepsItsComputerWhenItsSettingsAreSaved() {

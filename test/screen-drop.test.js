@@ -85,7 +85,7 @@ test("a bot whose computer is on boat.dev is told so in the page: its files have
   assert.equal(boat.boat, true);
   assert.equal(boat.bot, 'bot-b');
   assert.equal(attr(screenPage.page(html, 'en', 'bot-b')).boat, false);
-  assert.match(boat.words.boat, /External Virtual PC/);
+  assert.match(boat.words.boat, /Boat PC/);
 });
 
 test("the viewer uploads by the Files page's route: into the bot's own folder on the computer, never over a file, up to the limit", async () => {

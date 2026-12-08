@@ -91,7 +91,7 @@
 # is otherwise asked as a question; BOT_DOT_VERBOSE=1 shows Docker's whole download output and the technical wording.
 # FRONT_DOOR_TERMS_URL, FRONT_DOOR_PRIVACY_URL and FRONT_DOOR_TERMS_VERSION (default 1), kept once given: with both
 # addresses, sign-up asks the owner to agree to the terms and the privacy policy (docs/install-linux.md).
-# A first install also asks whether to use Jev, the decision model, and boat.dev, the External Virtual PC, and for
+# A first install also asks whether to use Jev, the decision model, and boat.dev, the Boat PC, and for
 # each one's key, and for the Composio key of the admin's own account's connectors; BOT_DOT_OPENROUTER_KEY,
 # BOT_DOT_BOAT_KEY and BOT_DOT_COMPOSIO_KEY answer beforehand (empty: no). The first two are set later on the admin page
 # too, the Composio key on the Connectors page. It asks last whether to send Feedback to botdot's developers (ADR 259,
@@ -2734,7 +2734,7 @@ if [ -n "${BOT_DOT_DEMO_CODE_SHA256:-}" ]; then
   set_env "$ENV" FRONT_DOOR_DEMO_CODE_SHA256 "$BOT_DOT_DEMO_CODE_SHA256"
 fi
 
-# Jev, the decision model, boat.dev, the External Virtual PC (#513, #529), and Composio for the admin's own account's
+# Jev, the decision model, boat.dev, the Boat PC (#513, #529), and Composio for the admin's own account's
 # connectors (ADR 161): each asked once, on the first install, never on this computer only, which has no admin page.
 # BOT_DOT_OPENROUTER_KEY, BOT_DOT_BOAT_KEY and BOT_DOT_COMPOSIO_KEY answer beforehand (empty: no), on any install. A key
 # is checked as the admin page (the Connectors page for Composio) checks it, with the image's own check, and handed to
@@ -2784,7 +2784,7 @@ if [ "$REACH" != local ]; then
   take_key group-router OpenRouter BOT_DOT_OPENROUTER_KEY "Use Jev as the decision model?" "OpenRouter key:" \
     https://openrouter.ai/settings/keys "admin page"
   OPENROUTER_KEY="$KEY_TAKEN"
-  take_key boat boat.dev BOT_DOT_BOAT_KEY "Use boat.dev for the External Virtual PC?" "boat.dev API key:" \
+  take_key boat boat.dev BOT_DOT_BOAT_KEY "Use boat.dev for the Boat PC?" "boat.dev API key:" \
     'https://boat.dev/dashboard?tab=api-keys' "admin page"
   BOAT_KEY="$KEY_TAKEN"
   take_key connectors Composio BOT_DOT_COMPOSIO_KEY "Use Composio for connectors?" "Composio API key:" \

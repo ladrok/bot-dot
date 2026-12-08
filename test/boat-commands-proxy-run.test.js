@@ -19,7 +19,7 @@ const assert = require('node:assert/strict');
 const B = require('../lib/bots');
 const boatLib = require('../lib/boat');
 
-boatLib.setKey(`boat_${'x'.repeat(16)}`); // no real key: the External Virtual PC is set up, and never asked
+boatLib.setKey(`boat_${'x'.repeat(16)}`); // no real key: the Boat PC is set up, and never asked
 
 after(() => { boatLib.setKey(null); B.stopAllRuns(); fs.rmSync(dir, { recursive: true, force: true }); });
 
@@ -33,7 +33,7 @@ const add = (name, host) => B.proxies.add({ name, type: 'socks5', host, port: 10
 const useAccountProxy = (p) => B.settings.update({ proxy: p ? p.id : '' });
 const boatBot = (name, extra = {}) => {
   const bot = B.bots.create({ name, prompt: 'Build things.', computerPlace: 'boat', ...extra });
-  assert.equal(B.bots.get(bot.id).computer, 'boat', 'a bot that works on the External Virtual PC');
+  assert.equal(B.bots.get(bot.id).computer, 'boat', 'a bot that works on the Boat PC');
   return bot;
 };
 
@@ -90,7 +90,7 @@ test("a machine that can't take the proxy is said as the machine's fault, and se
   // boat.dev can't start the machine: the proxy is fine, and a test of it would pass.
   answer = { ok: false, error: 'boat.dev is down' };
   await assert.rejects(B.commandProxy(bot.id), (e) => {
-    assert.match(e.message, /the External Virtual PC wasn't ready to take its proxy PL \(boat\.dev is down\), so this did not run and nothing went out directly\./);
+    assert.match(e.message, /the Boat PC wasn't ready to take its proxy PL \(boat\.dev is down\), so this did not run and nothing went out directly\./);
     assert.doesNotMatch(e.message, /Settings → Proxy/);
     return true;
   });

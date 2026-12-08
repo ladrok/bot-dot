@@ -301,12 +301,12 @@
   "Remove the provider?": "Remover o provedor?",
   "Bots on its models will run on the default model instead.": "Os bots que usam os modelos dele passam a usar o modelo padrão.",
   "Remove your boat.dev key?": "Remover sua chave do boat.dev?",
-  "Your bots then go on with the admin's key on the External Virtual PC. It made {n} machines on boat.dev: delete them with their files, or keep them there.": {
-    "one": "Seus bots então continuam com a chave do administrador no PC Virtual Externo. Ela criou {n} máquina no boat.dev: exclua com os arquivos ou mantenha lá.",
-    "many": "Seus bots então continuam com a chave do administrador no PC Virtual Externo. Ela criou {n} máquinas no boat.dev: exclua com os arquivos ou mantenha lá.",
-    "other": "Seus bots então continuam com a chave do administrador no PC Virtual Externo. Ela criou {n} máquinas no boat.dev: exclua com os arquivos ou mantenha lá."
+  "Your bots then go on with the admin's key on the Boat PC. It made {n} machines on boat.dev: delete them with their files, or keep them there.": {
+    "one": "Seus bots então continuam com a chave do administrador no Boat PC. Ela criou {n} máquina no boat.dev: exclua com os arquivos ou mantenha lá.",
+    "many": "Seus bots então continuam com a chave do administrador no Boat PC. Ela criou {n} máquinas no boat.dev: exclua com os arquivos ou mantenha lá.",
+    "other": "Seus bots então continuam com a chave do administrador no Boat PC. Ela criou {n} máquinas no boat.dev: exclua com os arquivos ou mantenha lá."
   },
-  "Your bots then go on with the admin's key on the External Virtual PC.": "Seus bots então continuam com a chave do administrador no PC Virtual Externo.",
+  "Your bots then go on with the admin's key on the Boat PC.": "Seus bots então continuam com a chave do administrador no Boat PC.",
   "Your bots then work on this machine. It made {n} machines on boat.dev: delete them with their files, or keep them there.": {
     "one": "Seus bots então trabalham nesta máquina. Ela criou {n} máquina no boat.dev: exclua com os arquivos ou mantenha lá.",
     "many": "Seus bots então trabalham nesta máquina. Ela criou {n} máquinas no boat.dev: exclua com os arquivos ou mantenha lá.",

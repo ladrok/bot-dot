@@ -24,7 +24,7 @@ const VERSION = ownPcKit.versionOf();
 const SECRET = 'hunter2-a-very-secret-value-0451';
 
 // The PC: what the kit made of it, which screens and bridges run, and every call it got, in order.
-async function setup({ kit = 'ready', kitAfter = 'ready', looks = 0 } = {}) {
+async function setup({ kit = 'ready', kitAfter = 'ready', looks = 0, calls = ['run', 'start', 'end', 'put', 'get', 'request'] } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-test-ownpc-screens-'));
   const pc = ownPc.create(dir);
   const server = http.createServer();
@@ -68,7 +68,7 @@ async function setup({ kit = 'ready', kitAfter = 'ready', looks = 0 } = {}) {
     }
     return { error: 'unknown' };
   };
-  const dial = (extra = {}) => connector({ port: server.address().port, key, answer, hello: { calls: ['run', 'start', 'end', 'put', 'get', 'request'], ...extra } });
+  const dial = (extra = {}) => connector({ port: server.address().port, key, answer, hello: { calls, ...extra } });
   let link = await dial();
   let t = 1_000_000;
   const clock = { now: () => t, tick: (ms) => { t += ms; } };
@@ -339,5 +339,14 @@ test("a deleted bot's screen ends on the PC and its number is free", async () =>
     const end = s.sim.calls.filter((c) => c.op === 'run' && c.argv[2] === S.END_SCREEN).at(-1);
     assert.deepEqual(end.argv.slice(3), ['sh', '11', 'ann']);
     assert.equal(s.numbers.has('ann'), false);
+  } finally { await s.done(); }
+});
+
+test('a connector too old for call 6 says so at once: no screen is started, and the owner is told to run the line again', async () => {
+  const s = await setup({ calls: ['run', 'start', 'end', 'put', 'get'] });
+  try {
+    for (let i = 0; i < 2; i++) await assert.rejects(s.facade.ensure('ann'), /older than this botdot needs/);
+    await assert.rejects(s.facade.request('ann', '/cmd', {}), /older than this botdot needs/);
+    assert.equal(supervisorStarts(s).length, 0, 'no desktop started on the PC');
   } finally { await s.done(); }
 });

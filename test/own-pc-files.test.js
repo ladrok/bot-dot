@@ -21,8 +21,10 @@ const pcFiles = new Map(); // path on the PC -> Buffer
 
 // What the PC does with a call: files held in memory, and the read-a-file script of lib/computer-bridge.js played as its
 // shell would: the file named, a refusal for one out of its roots, "gone" for one that is not there.
+let kitHangs = false; // while on, a call about the screen kit is never answered: the kit is still installing
 function answer(c) {
   calls.push(c);
+  if (kitHangs && /kit/.test(JSON.stringify(c.argv || c.path || ''))) return undefined;
   if (c.op === 'get') {
     const f = pcFiles.get(c.path);
     if (!f) return { ok: false, why: 'No such file or folder' };
@@ -59,7 +61,7 @@ before(async () => {
   const made = await call('/api/settings/own-pc/line', { method: 'POST' });
   const code = /\/connect\/tester\/([A-Za-z0-9_-]{32})/.exec(made.data.line)[1];
   const key = (await call(`/connect/tester/${code}/trade`, { method: 'POST' })).text;
-  link = await connector({ port: srv.port, key, headers: { Host: HOST }, hello: { calls: ['run', 'start', 'end', 'put', 'get'] }, answer });
+  link = await connector({ port: srv.port, key, headers: { Host: HOST }, hello: { calls: ['run', 'start', 'end', 'put', 'get', 'request'] }, answer });
   await waitFor(async () => (await srv.api('/settings/own-pc')).data.connected, { what: 'the PC to be connected' });
   bot = await makeBot(srv, { computer: 'linux' });
   const r = await srv.api('/settings/computer', { method: 'PUT', body: { place: 'own' } });
@@ -148,4 +150,23 @@ test("until the owner can watch it (#2125), a bot on the own PC is told the owne
   srv.release(rec);
   await srv.finished(run.id);
   srv.unhold();
+});
+
+test("a command on the own PC doesn't wait for the screen setup a screen tool of the same run is waiting on", async () => {
+  const { run, rec, token } = await heldRun(srv, bot, 'Look and list');
+  const vault = (p, body) => srv.api(`/vault/session/computer${p}`, { method: 'POST', body, headers: { 'X-Vault-Token': token } });
+  // The screen waits for the kit, which this PC never finishes (no kit-version appears): it is not awaited.
+  kitHangs = true;
+  const screen = vault('/cmd', { command: 'screenshot', params: {} }).catch(() => null);
+  await new Promise((r) => setTimeout(r, 300));
+  const started = Date.now();
+  const shell = await Promise.race([vault('/shell', { command: 'echo hi' }), new Promise((r) => setTimeout(() => r('waited'), 5000))]);
+  assert.notEqual(shell, 'waited', 'the command waited for the screen setup');
+  assert.equal(shell.data.ok, true, JSON.stringify(shell.data));
+  assert.ok(Date.now() - started < 5000);
+  srv.release(rec);
+  await srv.finished(run.id);
+  srv.unhold();
+  kitHangs = false;
+  void screen;
 });

@@ -578,6 +578,7 @@ try:
             data = f.read(req["length"])
         done(ok=True, size=st.st_size, data=base64.b64encode(data).decode())
     os.umask(0o022)
+    path = os.path.realpath(path)  # a symlink is written through, as a shell's > does
     folder, name = os.path.split(path)
     os.makedirs(folder, exist_ok=True)
     part = os.path.join(folder, ".botdot-%s.part" % req["upload"])
@@ -603,7 +604,11 @@ try:
     if os.path.getsize(part) != req["size"]:
         os.unlink(part)
         done(ok=False, why="The file came out of a different size")
-    os.chmod(part, int(req["mode"], 8))
+    if req["mode"]:
+        os.chmod(part, int(req["mode"], 8))
+    else:  # no mode named: a file that is there keeps its own, a new one is 644
+        try: os.chmod(part, stat.S_IMODE(os.stat(path).st_mode))
+        except FileNotFoundError: os.chmod(part, 0o644)
     if os.path.isdir(path):
         os.unlink(part)
         done(ok=False, why="It is a folder")
@@ -632,10 +637,10 @@ def file_call(msg):
         req.update(offset=offset, length=min(length, MAX_PIECE))
     else:
         size, offset, data, upload = msg.get("size"), msg.get("offset", 0), msg.get("data", ""), msg.get("upload")
-        mode = msg.get("mode") or "644"
+        mode = msg.get("mode") or ""
         if not (isinstance(size, int) and size >= 0 and isinstance(offset, int) and offset >= 0 and isinstance(data, str)):
             return {"error": "size and offset are whole numbers, data is base64"}
-        if not isinstance(upload, str) or not UPLOAD_ID.match(upload) or not isinstance(mode, str) or not MODE.match(mode):
+        if not isinstance(upload, str) or not UPLOAD_ID.match(upload) or not isinstance(mode, str) or (mode and not MODE.match(mode)):
             return {"error": "an upload has an id and a mode"}
         if len(data) > MAX_PIECE * 4 // 3 + 8:
             return {"error": "a piece is too large"}

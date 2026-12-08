@@ -190,11 +190,22 @@ test('call 4 puts a file whole or not at all: pieces, the size checked, the mode
     // The same name again replaces it, whole.
     await s.pc.put({ path: file, size: 3, offset: 0, data: Buffer.from('new'), upload: 'efgh5678' });
     assert.equal(fs.readFileSync(file, 'utf8'), 'new');
-    assert.equal(fs.statSync(file).mode & 0o777, 0o644, 'the default mode');
+    assert.equal(fs.statSync(file).mode & 0o777, 0o640, 'no mode named: a file that is there keeps its own');
     // An empty file.
     const empty = path.join(s.dir, 'empty');
     assert.equal((await s.pc.put({ path: empty, size: 0, offset: 0, data: Buffer.alloc(0), upload: 'ijkl9012' })).done, true);
     assert.equal(fs.statSync(empty).size, 0);
+    assert.equal(fs.statSync(empty).mode & 0o777, 0o644, 'a new file is 644 by default');
+    // A link is written through, and its target keeps its mode.
+    const target = path.join(s.dir, 'target.sh');
+    fs.writeFileSync(target, 'old', { mode: 0o755 });
+    fs.chmodSync(target, 0o755);
+    const link = path.join(s.dir, 'link.sh');
+    fs.symlinkSync(target, link);
+    assert.equal((await s.pc.put({ path: link, size: 3, offset: 0, data: Buffer.from('new'), upload: 'mnop3456' })).done, true);
+    assert.equal(fs.lstatSync(link).isSymbolicLink(), true, 'the link is still a link');
+    assert.equal(fs.readFileSync(target, 'utf8'), 'new');
+    assert.equal(fs.statSync(target).mode & 0o777, 0o755);
   } finally { await s.done(); }
 });
 

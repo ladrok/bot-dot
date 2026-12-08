@@ -599,6 +599,10 @@ class BotChat(
         publish()
     }
 
+    // A voice conversation hears only the owner's runs (as [voiceChat] shows them, and as the web's eligible()): a job's or a
+    // watch's report that starts meanwhile is not said, and is not taken for the turn's reply.
+    private fun isManual(id: String): Boolean = all.firstOrNull { it.id == id }?.let { it.jobName == null && (it.trigger ?: "manual") == "manual" } == true
+
     // Each run that goes on now is followed: its line, its draft, its end.
     private val streams = mutableMapOf<String, Job>()
     private fun follow() {
@@ -614,9 +618,9 @@ class BotChat(
                 runCatching {
                     apiOf()?.runStream(id)?.collect { ev ->
                         when (ev) {
-                            is RunEvent.Draft -> if (ReplyDraft.shows(store.version.value.value?.features)) { drafts = if (ev.text.isEmpty()) drafts - id else drafts + (id to ev.text); _drafted.tryEmit(VoiceDraft(id, ev.text)); publish() }
+                            is RunEvent.Draft -> if (ReplyDraft.shows(store.version.value.value?.features)) { drafts = if (ev.text.isEmpty()) drafts - id else drafts + (id to ev.text); if (isManual(id)) _drafted.tryEmit(VoiceDraft(id, ev.text)); publish() }
                             is RunEvent.End, is RunEvent.File -> kicks.tryEmit(Unit)
-                            is RunEvent.Line -> { store.lines.streamed("bot:$botId", ev, id); if (ev.working == OpeningLine.follows(store.version.value.value?.features)) _lined.tryEmit(VoiceLine(id, ev.text, ev.spoken)); publish() }
+                            is RunEvent.Line -> { store.lines.streamed("bot:$botId", ev, id); if (ev.working == OpeningLine.follows(store.version.value.value?.features) && isManual(id)) _lined.tryEmit(VoiceLine(id, ev.text, ev.spoken)); publish() }
                             // Its plan as it changes: on the run as this chat holds it, until the run is read again.
                             is RunEvent.Planned -> { all = all.map { if (it.id == id) it.copy(planValue = ev.value?.takeIf { v -> v !is JsonNull }) else it }; publish() }
                             else -> Unit

@@ -182,6 +182,23 @@ class VoiceConversationTest {
         assertEquals(listOf("Short answer.", "Two parts."), r.out.played)
     }
 
+    @Test fun aJobsRunThatStartsDuringATurnIsNotSaidAndDoesNotTakeTheOwnersTurn() = runTest {
+        val r = Rig(this).also { it.start() }
+        r.said("what's the news"); r.time(10)
+        // A scheduled job starts before the owner's own run: the chat does not show it as a reply, its stream still speaks.
+        r.draft("job1", "Job report. More of it")
+        r.line("job1", "Reading the mail", "Reading the mail.")
+        r.time(100)
+        assertTrue(r.spoken.isEmpty(), "a job's report is not said: ${r.spoken}")
+        r.reply(working("run1"))
+        r.draft("run1", "My answer. Then the rest")
+        assertEquals(listOf("My answer."), r.spoken, "the owner's run still gets the turn")
+        r.reply(done("run1", "My answer. Then the rest follows."))
+        assertEquals(listOf("My answer.", "Then the rest follows."), r.spoken, "what remains is said at the end")
+        r.out.finish(); r.go()
+        assertEquals(listOf("My answer.", "Then the rest follows."), r.out.played.filterNot { it in fillers })
+    }
+
     @Test fun aReplyThatFailedSaysNothing() = runTest {
         val r = Rig(this).also { it.start() }
         r.said("go"); r.time(10)

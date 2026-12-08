@@ -252,9 +252,13 @@ class VoiceConversation(
         draw()
     }
 
+    // Only a reply the chat shows as the owner's (a bot's manual runs, the Chief's replies) is heard: a job's or a watch's run
+    // that starts meanwhile streams its draft and lines too, but is not said and is not the turn's reply.
+    private fun inView(id: String) = view.replies.any { it.id == id }
+
     private fun draft(id: String, text: String) {
         val known = before ?: return
-        if (closed || id in known || id in finished) return
+        if (closed || id in known || id in finished || !inView(id)) return
         seenWorking += id
         if (text.isNotEmpty()) mark(turnOf(id), "text")
         for (piece in planner(id).draft(text)) speak(id, piece)
@@ -263,7 +267,7 @@ class VoiceConversation(
     // The latest working line of the turn's run, with how a voice says it (null: not one of the server's fixed phrases).
     private fun line(l: VoiceLine) {
         val known = before ?: return
-        if (closed || l.replyId in known || l.replyId in finished) return
+        if (closed || l.replyId in known || l.replyId in finished || !inView(l.replyId)) return
         turnOf(l.replyId)?.line = if (l.text.isEmpty()) null else l
     }
 

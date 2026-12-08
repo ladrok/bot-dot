@@ -980,6 +980,7 @@
   "A PC can't reach your botdot yet.": "Żaden komputer nie może jeszcze połączyć się z twoim botdotem.",
   "Setting up the screens and browsers for your bots. This takes a few minutes, once.": "Przygotowuję ekrany i przeglądarki dla twoich botów. To potrwa kilka minut i dzieje się tylko raz.",
   "The screen setup failed at “{step}”. Your bots’ commands and files still work; its log is /opt/botdot/kit.log on the PC.": "Przygotowanie ekranów nie powiodło się na kroku „{step}”. Polecenia i pliki twoich botów nadal działają; log jest w /opt/botdot/kit.log na komputerze.",
+  "A bot's files are still being copied to or from your own PC: remove it once that is done.": "Pliki bota są jeszcze kopiowane na twój własny komputer lub z niego: usuń go, gdy to się skończy.",
   "your own PC is away": "twój własny komputer jest niedostępny",
   "Your own PC is away since {since}. Its files can't be shown now, and nothing is shown from this machine instead.": "Twój własny komputer jest niedostępny od {since}. Jego plików nie można teraz pokazać i nic nie jest pokazywane w zamian z tej maszyny.",
   "Your own PC is away. Its files can't be shown now, and nothing is shown from this machine instead.": "Twój własny komputer jest niedostępny. Jego plików nie można teraz pokazać i nic nie jest pokazywane w zamian z tej maszyny.",

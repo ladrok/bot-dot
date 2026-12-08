@@ -2126,6 +2126,13 @@
   "Download the script": "Baixar o script",
   "New line": "Nova linha",
   "Remove this PC? Its connector stops and disables itself, and your bots can no longer reach it. Nothing else is deleted from it.": "Remover este PC? O conector dele para e se desativa, e seus bots não conseguem mais alcançá-lo. Nada mais é excluído dele.",
+  "Copy its files to your own PC?": "Copiar os arquivos dele para o seu PC próprio?",
+  "Copy the bots' files to your own PC?": "Copiar os arquivos dos bots para o seu PC próprio?",
+  "Remove this PC? {n} bots will move to the account's computer ({place}), starting with empty folders; their files stay on your PC. The connector stops and disables itself, and nothing else is deleted from the PC.": {
+    "one": "Remover este PC? {n} bot passa para o computador da conta ({place}) com pastas vazias; os arquivos dele ficam no seu PC. O conector para e se desativa, e nada mais é excluído do PC.",
+    "many": "Remover este PC? {n} bots passam para o computador da conta ({place}) com pastas vazias; os arquivos deles ficam no seu PC. O conector para e se desativa, e nada mais é excluído do PC.",
+    "other": "Remover este PC? {n} bots passam para o computador da conta ({place}) com pastas vazias; os arquivos deles ficam no seu PC. O conector para e se desativa, e nada mais é excluído do PC."
+  },
   "Your bots will work on your own PC, with empty folders. Their files stay where they are.": "Seus bots vão trabalhar no seu PC próprio, com pastas vazias. Os arquivos deles ficam onde estão.",
   "Your bots will work here, with empty folders. Their files stay on your own PC.": "Seus bots vão trabalhar aqui, com pastas vazias. Os arquivos deles ficam no seu PC próprio.",
   "Your bots will work on the Boat PC, with empty folders. Their files stay on your own PC.": "Seus bots vão trabalhar no Boat PC, com pastas vazias. Os arquivos deles ficam no seu PC próprio.",

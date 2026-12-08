@@ -31,11 +31,12 @@ function openInline(host, html) {
   return p;
 }
 
-// A bot's computer moves between this machine and boat.dev (#556): its files copied along, or not. true, false, or
-// null for neither (the switch is taken back).
+// A bot's computer moves between this machine, boat.dev and the owner's own PC (#556, #2126): its files copied along, or
+// not. true, false, or null for neither (the switch is taken back).
 const COMPUTER_PLACE = {
   linux: tr('Copy its files to this machine?'),
   boat: tr('Copy its files to the Boat PC?'),
+  own: tr('Copy its files to your own PC?'),
 };
 // Its machine on the Boat PC (ADR 263): the account's one, or one of its own.
 const OWN_MACHINE_COPY = {
@@ -59,15 +60,19 @@ function askMoveFiles(to, heads = COMPUTER_PLACE) {
 }
 const isComputerMove = (from, to) => from !== to && !!COMPUTER_PLACE[from] && !!COMPUTER_PLACE[to];
 // A bot's place of its own (ADR 261), under Settings → Advanced: where it works, this machine or the Boat
-// PC, or '' for wherever the account has its computer. Offered where boat.dev has a key (`state.status.boat`), and for
-// a bot that is there already, so it can come back.
-const PLACE_NAME = { linux: tr('This machine'), boat: tr('Boat PC') };
-const botPlaceShown = (b) => state.features.includes('bot-computer-place') && !!(state.status?.boat || b.computerPlace === 'boat');
+// PC or the owner's own PC (ADR 333), or '' for wherever the account has its computer. Offered where boat.dev has a key
+// (`state.status.boat`) and, once the server says a PC is linked (/api/settings/computer `ownPc`), the own PC; and for a bot
+// that is there already, so it can come back.
+const PLACE_NAME = { linux: tr('This machine'), boat: tr('Boat PC'), own: tr('Own PC') };
+const botPlaceShown = (b) => state.features.includes('bot-computer-place') && !!(state.status?.boat || b.computerPlace === 'boat' || b.computerPlace === 'own' || state.features.includes('bot-own-pc'));
 function botPlaceRow(b, docker) {
   const own = b.computerPlace || '';
   const option = (value, label, off = false) => `<option value="${value}" ${own === value ? 'selected' : ''} ${off && own !== value ? 'disabled' : ''}>${esc(label)}</option>`;
-  return `<label class="bs-row" id="bs-place"${advanced() ? '' : ' hidden'}><b>${tr('Computer')}</b>
-          <select name="computerPlace" aria-label="${esc(tr('Computer'))}">${option('', tr("Account's choice"))}${option('linux', PLACE_NAME.linux, !docker)}${option('boat', PLACE_NAME.boat, !state.status?.boat)}</select>${CHEV}
+  // Only the own PC to offer, and it is not known linked yet: the row waits for the server's answer, and stays hidden without it.
+  const waiting = !state.status?.boat && own !== 'boat' && own !== 'own';
+  const ownPc = state.features.includes('bot-own-pc') ? option('own', PLACE_NAME.own, true) : '';
+  return `<label class="bs-row" id="bs-place"${advanced() && !waiting ? '' : ' hidden'}><b>${tr('Computer')}</b>
+          <select name="computerPlace" aria-label="${esc(tr('Computer'))}">${option('', tr("Account's choice"))}${option('linux', PLACE_NAME.linux, !docker)}${option('boat', PLACE_NAME.boat, !state.status?.boat)}${ownPc}</select>${CHEV}
         </label>`;
 }
 // A bot's machine on the Boat PC (ADR 263), under Advanced: shared with the account's other bots (the default,
@@ -425,7 +430,17 @@ function renderBotSettings(force = false) {
   if (form.computerPlace) {
     let account = null;
     const first = form.computerPlace.options[0];
-    api('/settings/computer').then((r) => { account = r.place; if (PLACE_NAME[account]) first.textContent = tr("Account's ({name})", { name: PLACE_NAME[account] }); }, () => {});
+    api('/settings/computer').then((r) => {
+      account = r.place;
+      if (PLACE_NAME[account]) first.textContent = tr("Account's ({name})", { name: PLACE_NAME[account] });
+      // A PC is linked: it can be chosen, and the row shows where it was waiting for that.
+      if (r.ownPc) {
+        const o = form.computerPlace.querySelector('option[value="own"]');
+        if (o) o.disabled = false;
+        const row = $('#bs-place', root);
+        if (row) row.hidden = !advanced();
+      }
+    }, () => {});
     form.computerPlace.addEventListener('change', async (e) => {
       const select = e.target;
       const to = select.value;

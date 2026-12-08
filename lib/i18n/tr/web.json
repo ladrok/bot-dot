@@ -2066,6 +2066,12 @@
   "Download the script": "Betiği indir",
   "New line": "Yeni komut",
   "Remove this PC? Its connector stops and disables itself, and your bots can no longer reach it. Nothing else is deleted from it.": "Bu PC kaldırılsın mı? Bağlayıcısı durur ve kendini devre dışı bırakır, botların ona bir daha ulaşamaz. Üzerinden başka hiçbir şey silinmez.",
+  "Copy its files to your own PC?": "Dosyaları kendi PC'ne kopyalansın mı?",
+  "Copy the bots' files to your own PC?": "Botların dosyaları kendi PC'ne kopyalansın mı?",
+  "Remove this PC? {n} bots will move to the account's computer ({place}), starting with empty folders; their files stay on your PC. The connector stops and disables itself, and nothing else is deleted from the PC.": {
+    "one": "Bu PC kaldırılsın mı? {n} bot hesabın bilgisayarına ({place}) geçecek ve boş klasörlerle başlayacak; dosyaları PC'nde kalır. Bağlayıcı durur ve kendini devre dışı bırakır, PC'den başka hiçbir şey silinmez.",
+    "other": "Bu PC kaldırılsın mı? {n} bot hesabın bilgisayarına ({place}) geçecek ve boş klasörlerle başlayacak; dosyaları PC'nde kalır. Bağlayıcı durur ve kendini devre dışı bırakır, PC'den başka hiçbir şey silinmez."
+  },
   "Your bots will work on your own PC, with empty folders. Their files stay where they are.": "Botların kendi PC'nde, boş klasörlerle çalışacak. Dosyaları olduğu yerde kalır.",
   "Your bots will work here, with empty folders. Their files stay on your own PC.": "Botların burada, boş klasörlerle çalışacak. Dosyaları kendi PC'nde kalır.",
   "Your bots will work on the Boat PC, with empty folders. Their files stay on your own PC.": "Botların Boat PC'de, boş klasörlerle çalışacak. Dosyaları kendi PC'nde kalır.",

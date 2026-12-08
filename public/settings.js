@@ -662,7 +662,7 @@ function ownPcSection(root) {
       <div class="bs-row"><a href="${esc(line?.scriptUrl || '#')}" download="botdot-connect.sh" target="_blank" rel="noopener">${esc(tr('Download the script'))}</a><span class="faint" id="opc-left"></span><button type="button" class="btn sm" id="opc-new">${esc(tr('New line'))}</button></div>`;
   }
   // Where the account's computer is, once the PC is linked: this machine or the PC (and boat.dev from here only with the account's own key).
-  // The owner alone moves it, and it starts empty: the bots' files stay where they are (copying them is not there yet).
+  // The owner alone moves it, and is asked whether the bots' files go along, as for the other places (ADR 091, ADR 333).
   const placeHTML = () => {
     if (!where?.ownPc) return '';
     const names = { linux: COMPUTER_PLACES.linux, own: COMPUTER_PLACES.own, ...(where.ownKey || where.place === 'boat' ? { boat: COMPUTER_PLACES.boat } : {}) };
@@ -681,17 +681,8 @@ function ownPcSection(root) {
       const to = place.value;
       place.value = where.place;
       let moveFiles = false;
-      const from = where.place;
-      if (from === 'own' || to === 'own') {
-        // To or from the PC the files are not copied (the server says no to it): it starts empty, and says where the files stay.
-        if (state.bots.some((b) => b.computer && b.computer !== 'none')) {
-          const text = to === 'own' ? tr("Your bots will work on your own PC, with empty folders. Their files stay where they are.")
-            : to === 'boat' ? tr('Your bots will work on the Boat PC, with empty folders. Their files stay on your own PC.')
-              : tr('Your bots will work here, with empty folders. Their files stay on your own PC.');
-          if (!(await askFirst(text, tr('Start empty'), { danger: false }))) return;
-        }
-      } else if (state.bots.some((b) => b.computer === 'linux' || b.computer === 'boat')) {
-        // This machine and boat.dev: their files are copied or not, as in the key's own Where choice (ADR 091).
+      if (state.bots.some((b) => b.computer === 'linux' || b.computer === 'boat' || b.computer === 'own')) {
+        // Their files are copied or not, as between this machine and boat.dev (ADR 091); a copy that fails waits with "Try again".
         const copy = await askMovePlace(to);
         if (copy === null) return;
         moveFiles = copy;
@@ -700,7 +691,13 @@ function ownPcSection(root) {
       try { await api('/settings/computer', { method: 'PUT', body: { place: to, moveFiles } }); toast(tr('Saved')); await refresh(true); window.refresh?.(); } catch (err) { toast(err.message, true); place.disabled = false; }
     };
     on('#opc-remove', async () => {
-      if (!(await askFirst(tr('Remove this PC? Its connector stops and disables itself, and your bots can no longer reach it. Nothing else is deleted from it.'), tr('Remove')))) return;
+      // The bots that work there go back to the account's place with empty folders, and the owner is told how many first.
+      const back = where?.place === 'own' ? COMPUTER_PLACES.linux : COMPUTER_PLACES[where?.place] || COMPUTER_PLACES.linux;
+      const text = pc.bots > 0
+        ? trn(pc.bots, "Remove this PC? {n} bot will move to the account's computer ({place}), starting with empty folders; its files stay on your PC. The connector stops and disables itself, and nothing else is deleted from the PC.",
+          "Remove this PC? {n} bots will move to the account's computer ({place}), starting with empty folders; their files stay on your PC. The connector stops and disables itself, and nothing else is deleted from the PC.", { place: back })
+        : tr('Remove this PC? Its connector stops and disables itself, and your bots can no longer reach it. Nothing else is deleted from it.');
+      if (!(await askFirst(text, tr('Remove')))) return;
       try { await api('/settings/own-pc', { method: 'DELETE' }); toast(tr('Removed')); step = 'idle'; line = null; await refresh(true); note(''); } catch (err) { toast(err.message, true); }
     });
   }
@@ -735,9 +732,10 @@ function ownPcSection(root) {
   }, 1000);
   refresh(true);
 }
-// The account's bots with a computer move along with its place: their files copied or not (#556, ADR 091).
+// The account's bots with a computer move along with its place: their files copied or not (#556, ADR 091, ADR 333).
 function askMovePlace(to) {
-  return askWhich(to === 'boat' ? tr("Copy the bots' files to the Boat PC?") : tr("Copy the bots' files to this machine?"), tr('Copy files'), tr('Start empty')).then((a) => (a === 'yes' ? true : a === 'other' ? false : null));
+  const heads = { boat: tr("Copy the bots' files to the Boat PC?"), own: tr("Copy the bots' files to your own PC?"), linux: tr("Copy the bots' files to this machine?") };
+  return askWhich(heads[to] || heads.linux, tr('Copy files'), tr('Start empty')).then((a) => (a === 'yes' ? true : a === 'other' ? false : null));
 }
 async function loadComputerPlace(root) {
   const row = $('#boat-size-card', root);

@@ -930,6 +930,7 @@
   "A PC can't reach your botdot yet.": "Ein PC kann dein botdot noch nicht erreichen.",
   "Setting up the screens and browsers for your bots. This takes a few minutes, once.": "Die Bildschirme und Browser für deine Bots werden eingerichtet. Das dauert einige Minuten, einmalig.",
   "The screen setup failed at “{step}”. Your bots’ commands and files still work; its log is /opt/botdot/kit.log on the PC.": "Die Einrichtung der Bildschirme ist bei „{step}“ fehlgeschlagen. Befehle und Dateien deiner Bots funktionieren weiter; das Protokoll liegt in /opt/botdot/kit.log auf dem PC.",
+  "A bot's files are still being copied to or from your own PC: remove it once that is done.": "Die Dateien eines Bots werden noch auf oder von deinem eigenen PC kopiert: Entferne ihn, sobald das fertig ist.",
   "your own PC is away": "dein eigener PC ist nicht erreichbar",
   "Your own PC is away since {since}. Its files can't be shown now, and nothing is shown from this machine instead.": "Dein eigener PC ist seit {since} nicht erreichbar. Seine Dateien können jetzt nicht angezeigt werden, und von diesem Computer wird stattdessen nichts gezeigt.",
   "Your own PC is away. Its files can't be shown now, and nothing is shown from this machine instead.": "Dein eigener PC ist nicht erreichbar. Seine Dateien können jetzt nicht angezeigt werden, und von diesem Computer wird stattdessen nichts gezeigt.",

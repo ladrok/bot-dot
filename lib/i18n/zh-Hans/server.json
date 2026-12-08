@@ -859,6 +859,7 @@
   "A PC can't reach your botdot yet.": "还没有电脑能连到你的 botdot。",
   "Setting up the screens and browsers for your bots. This takes a few minutes, once.": "正在为你的机器人准备屏幕和浏览器。需要几分钟，只做一次。",
   "The screen setup failed at “{step}”. Your bots’ commands and files still work; its log is /opt/botdot/kit.log on the PC.": "屏幕准备在“{step}”这一步失败了。机器人的命令和文件仍可使用；日志在电脑上的 /opt/botdot/kit.log。",
+  "A bot's files are still being copied to or from your own PC: remove it once that is done.": "有机器人的文件还在复制到你自己的电脑或从中复制：复制完成后再移除。",
   "your own PC is away": "自己的电脑已离线",
   "Your own PC is away since {since}. Its files can't be shown now, and nothing is shown from this machine instead.": "自己的电脑自 {since} 起已离线。现在无法显示它的文件，也不会改为显示这台电脑上的文件。",
   "Your own PC is away. Its files can't be shown now, and nothing is shown from this machine instead.": "自己的电脑已离线。现在无法显示它的文件，也不会改为显示这台电脑上的文件。",

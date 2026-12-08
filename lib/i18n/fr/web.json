@@ -2126,6 +2126,13 @@
   "Download the script": "Télécharger le script",
   "New line": "Nouvelle ligne",
   "Remove this PC? Its connector stops and disables itself, and your bots can no longer reach it. Nothing else is deleted from it.": "Supprimer ce PC ? Son connecteur s'arrête et se désactive, et tes bots ne pourront plus l'atteindre. Rien d'autre n'y est supprimé.",
+  "Copy its files to your own PC?": "Copier ses fichiers sur ton PC perso ?",
+  "Copy the bots' files to your own PC?": "Copier les fichiers des bots sur ton PC perso ?",
+  "Remove this PC? {n} bots will move to the account's computer ({place}), starting with empty folders; their files stay on your PC. The connector stops and disables itself, and nothing else is deleted from the PC.": {
+    "one": "Supprimer ce PC ? {n} bot passera sur l'ordinateur du compte ({place}) avec des dossiers vides ; ses fichiers restent sur ton PC. Le connecteur s'arrête et se désactive, et rien d'autre n'est supprimé du PC.",
+    "many": "Supprimer ce PC ? {n} bots passeront sur l'ordinateur du compte ({place}) avec des dossiers vides ; leurs fichiers restent sur ton PC. Le connecteur s'arrête et se désactive, et rien d'autre n'est supprimé du PC.",
+    "other": "Supprimer ce PC ? {n} bots passeront sur l'ordinateur du compte ({place}) avec des dossiers vides ; leurs fichiers restent sur ton PC. Le connecteur s'arrête et se désactive, et rien d'autre n'est supprimé du PC."
+  },
   "Your bots will work on your own PC, with empty folders. Their files stay where they are.": "Tes bots travailleront sur ton PC perso, avec des dossiers vides. Leurs fichiers restent où ils sont.",
   "Your bots will work here, with empty folders. Their files stay on your own PC.": "Tes bots travailleront ici, avec des dossiers vides. Leurs fichiers restent sur ton PC perso.",
   "Your bots will work on the Boat PC, with empty folders. Their files stay on your own PC.": "Tes bots travailleront sur le Boat PC, avec des dossiers vides. Leurs fichiers restent sur ton PC perso.",

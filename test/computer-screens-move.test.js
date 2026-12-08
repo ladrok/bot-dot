@@ -68,6 +68,37 @@ test('a deleted bot\'s screen ends where it was started, whatever its computer i
   assert.deepEqual(t.calls(), ['linux.freeScreen']);
 });
 
+// A rest the PC could not run (it is away) is owed, and the screen is still there. A bot deleted after its move off the PC
+// has no known place left (the move forgot it), so its end must still go to the PC: it holds the number, not frees it.
+test("a bot moved off the away PC and then deleted: the end still goes to the PC, and its number is held, not given out", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-screens-owed-'));
+  const seats = screensLib.create(dir);
+  const n = seats.of('ann');
+  const calls = [];
+  let away = true;
+  const own = {
+    ensureScreen: async () => {},
+    restScreen: async (id) => { calls.push('own.restScreen'); if (away) seats.owe(id, n); },
+    freeScreen: async () => { calls.push('own.freeScreen'); if (away) throw Object.assign(new Error('away'), { code: 'away' }); },
+  };
+  const linux = new Proxy({}, { get: (_, name) => async () => { calls.push(`linux.${name}`); return { ok: true }; } });
+  const kinds = { ann: 'own' };
+  const facade = screensLib.facade(linux, seats, { own, kindOf: (id) => kinds[id], restAfterMs: 1000 });
+  await facade.ensure('ann');
+  calls.length = 0;
+  kinds.ann = 'linux'; // moved to this machine while the PC is away: the rest is owed
+  await facade.leave('ann');
+  assert.deepEqual(calls.splice(0), ['own.restScreen']);
+  assert.deepEqual(seats.owed(), [{ bot: 'ann', screen: n }]);
+  kinds.ann = 'none'; // deleted
+  await facade.free('ann');
+  assert.ok(calls.includes('own.freeScreen'), 'the end goes to the PC, where the screen still runs');
+  assert.deepEqual(seats.held(), [{ bot: 'ann', screen: n }], 'its number waits for the end');
+  assert.deepEqual(seats.owed(), [], 'the end takes the place of the rest');
+  assert.notEqual(seats.of('bob'), n, 'the next bot is given another number');
+  seats.release(n);
+});
+
 test('a move ends the screen on the computer the bot left, and a bot that stays keeps its screen', async () => {
   const s = setup({ place: 'own' });
   await s.facade.ensure('ann');

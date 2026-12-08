@@ -32,11 +32,12 @@ test('web: the Computer card is drawn for a server that knows only own-pc, with 
 
 // The section, with the server's answers in `answers` (GET /settings/own-pc in turn, POST …/line) and the page's elements
 // stood in for: every element the section looks up by id is one object, so a test clicks what the page drew.
-function section(answers) {
+function section(answers, { bots = [], answer = true } = {}) {
   const els = {};
   const box = { innerHTML: '', textContent: '', isConnected: true };
   const card = { open: true };
   const calls = [];
+  const asked = [];
   let tick = null;
   const $ = (sel) => {
     if (sel === '#own-pc') return box;
@@ -53,7 +54,8 @@ function section(answers) {
   };
   const ctx = vm.createContext({
     $, api, esc, tr, Date, Math, JSON, String,
-    toast() {}, askFirst: async () => true, fmtTime: (t) => `at ${t}`,
+    toast() {}, askFirst: async (text, yes) => { asked.push({ text, yes }); return answer; }, fmtTime: (t) => `at ${t}`,
+    state: { features: ['own-pc', 'account-computer'], bots }, COMPUTER_PLACES: { linux: 'This machine', boat: 'External Virtual PC', own: 'Own PC' }, askMovePlace: async () => false, window: { refresh() {} },
     setInterval: (fn) => { tick = fn; return 1; }, clearInterval() {},
   });
   const from = settings.indexOf('const OWN_PC_POLL_MS');
@@ -61,7 +63,7 @@ function section(answers) {
   assert.ok(from > 0 && to > from);
   vm.runInContext(`${settings.slice(from, to)}; ownPcSection({});`, ctx);
   const settle = () => new Promise((r) => setImmediate(r));
-  return { box, els, calls, settle, tick: async () => { tick(); await settle(); } };
+  return { box, els, calls, asked, settle, tick: async () => { tick(); await settle(); } };
 }
 
 test("web: a botdot no PC can reach says so, and offers no line", async () => {
@@ -131,4 +133,39 @@ test('web: an expired line says so instead of a time', async () => {
   await s.els['#opc-show'].onclick();
   await s.settle();
   assert.equal(s.els['#opc-left'].textContent, 'This line has expired.');
+});
+
+test('web: with a PC linked the owner chooses where the account\'s computer is: it starts empty, and says so first', async () => {
+  const linked = { linked: true, connected: true, name: 'spare-pc', cpus: 4, memory: 8 * 1024 ** 3, reachable: true };
+  const s = section({
+    'GET /settings/own-pc': linked,
+    'GET /settings/computer': [{ place: 'linux', ownKey: false, ownPc: true }, { place: 'own', ownKey: false, ownPc: true }],
+    'PUT /settings/computer': { place: 'own' },
+  }, { bots: [{ id: 'a', computer: 'linux' }] });
+  await s.settle();
+  assert.match(s.box.innerHTML, /<select id="opc-place" aria-label="Where"><option value="linux" selected>This machine<\/option><option value="own">Own PC<\/option><\/select>/, 'this machine and the PC; boat.dev needs the own key');
+  const pick = s.els['#opc-place'];
+  pick.value = 'own';
+  await pick.onchange();
+  await s.settle();
+  assert.equal(s.asked[0].yes, 'Start empty', 'there is no copy of the files to offer');
+  assert.match(s.asked[0].text, /Your bots will work on your own PC, with empty folders\. Their files stay where they are\./);
+  assert.ok(s.calls.includes('PUT /settings/computer'));
+  assert.match(s.box.innerHTML, /<option value="own" selected>Own PC<\/option>/);
+});
+
+test('web: declining the move changes nothing, and a PC not linked has no place to choose', async () => {
+  const s = section({
+    'GET /settings/own-pc': { linked: true, connected: true, reachable: true },
+    'GET /settings/computer': { place: 'own', ownKey: false, ownPc: true },
+  }, { bots: [{ id: 'a', computer: 'own' }], answer: false });
+  await s.settle();
+  const pick = s.els['#opc-place'];
+  pick.value = 'linux';
+  await pick.onchange();
+  assert.match(s.asked[0].text, /Your bots will work here, with empty folders\. Their files stay on your own PC\./);
+  assert.ok(!s.calls.includes('PUT /settings/computer'));
+  const none = section({ 'GET /settings/own-pc': { linked: false, connected: false, reachable: true } });
+  await none.settle();
+  assert.doesNotMatch(none.box.innerHTML, /opc-place/);
 });

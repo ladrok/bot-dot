@@ -2125,5 +2125,7 @@
   "Paste this line in a terminal on that PC:": "Pega esta línea en una terminal de ese PC:",
   "Download the script": "Descargar el script",
   "New line": "Línea nueva",
-  "Remove this PC? Its connector stops and disables itself, and your bots can no longer reach it. Nothing else is deleted from it.": "¿Quitar este PC? Su conector se detiene y se desactiva, y tus bots ya no podrán llegar a él. No se elimina nada más de él."
+  "Remove this PC? Its connector stops and disables itself, and your bots can no longer reach it. Nothing else is deleted from it.": "¿Quitar este PC? Su conector se detiene y se desactiva, y tus bots ya no podrán llegar a él. No se elimina nada más de él.",
+  "Your bots will work on your own PC, with empty folders. Their files stay where they are.": "Tus bots trabajarán en tu PC propio, con carpetas vacías. Sus archivos se quedan donde están.",
+  "Your bots will work here, with empty folders. Their files stay on your own PC.": "Tus bots trabajarán aquí, con carpetas vacías. Sus archivos se quedan en tu PC propio."
 }

@@ -537,7 +537,7 @@ const computerRowHTML = () => (ownKeyShown() || ownPcShown()
   ? `<details class="bs-row bs-more" id="computer-card"><summary><b>${tr('Computer')}</b><span class="bs-val" id="computer-place-val"></span>${CHEV}</summary><div class="bs-body" id="computer-body"><div id="computer-keys">${ownKeyShown() ? `<span class="faint">${tr('Loading…')}</span>` : ''}</div><div id="own-pc"></div></div></details>`
   : state.features.includes('boat-size') && state.status?.boat ? `<div class="bs-row" id="boat-size-card" hidden><b>${tr('Computer')}</b><span class="bs-val" id="computer-place-val"></span></div>` : '');
 const boatSizeLabel = (id) => id.charAt(0).toUpperCase() + id.slice(1);
-const COMPUTER_PLACES = { linux: tr('This machine'), boat: tr('External Virtual PC') };
+const COMPUTER_PLACES = { linux: tr('This machine'), boat: tr('External Virtual PC'), own: tr('Own PC') };
 // What boat.dev said of the account's key, in a few words.
 const KEY_STATE = {
   ok: tr('Works'),
@@ -568,7 +568,7 @@ async function loadComputerCard(root) {
       <div class="bs-row"><b>${tr('boat.dev key')}</b><span class="bs-val${key.set && key.check && key.check !== 'ok' ? ' bs-warn' : ''}" id="bk-state">${key.set ? esc([tr('Set'), KEY_STATE[key.check]].filter(Boolean).join(' · ')) : tr('Not set')}</span></div>
       <form id="bk-form" class="bs-row key-row" autocomplete="off"><input type="password" name="key" placeholder="${esc(key.set ? tr('New boat.dev key') : tr('boat.dev key'))}" aria-label="${esc(tr('boat.dev key'))}" spellcheck="false" required><button class="btn primary">${tr('Save')}</button>${key.set ? `<button type="button" class="btn sm danger" id="bk-remove">${tr('Remove')}</button>` : ''}</form>
       <p class="faint" id="bk-note" role="status">${key.set ? '' : tr('With your own key boat.dev bills you directly for the External Virtual PC, and you choose where the account\'s computer is.')}</p>
-      ${key.set && where ? `<label class="bs-row"><b>${tr('Where')}</b><select id="cp-place" aria-label="${esc(tr('Where'))}">${Object.entries(COMPUTER_PLACES).map(([v, n]) => `<option value="${v}"${v === where.place ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}
+      ${key.set && where && !where.ownPc ? `<label class="bs-row"><b>${tr('Where')}</b><select id="cp-place" aria-label="${esc(tr('Where'))}">${Object.entries(COMPUTER_PLACES).filter(([v]) => v !== 'own').map(([v, n]) => `<option value="${v}"${v === where.place ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}
       ${sizes ? `<label class="bs-row"><b>${tr('Size')}</b><select id="cp-size" aria-label="${esc(tr('Size'))}">${sizes.sizes.filter((z) => z.available || z.id === sizes.size).map((z) => `<option value="${z.id}"${z.id === sizes.size ? ' selected' : ''}>${esc(sizeName(z))}</option>`).join('')}</select></label>` : ''}`;
     const note = (text, bad = false) => { const n = $('#bk-note', root); n.textContent = text; n.classList.toggle('danger-text', bad); };
     $('#bk-form', root).onsubmit = async (e) => {
@@ -631,6 +631,7 @@ function ownPcSection(root) {
   let line = null; // { line, scriptUrl, expires }
   let drawn = '';
   let pc = null;
+  let where = null; // where the account's computer is, once a PC is linked: { place, ownKey, ownPc }
   const left = () => (line ? Math.max(0, Date.parse(line.expires) - Date.now()) : 0);
   const clock = () => {
     const el = $('#opc-left', box);
@@ -660,7 +661,14 @@ function ownPcSection(root) {
       <div class="bs-row key-row"><code class="own-pc-line" id="opc-line">${esc(line?.line || '')}</code><button type="button" class="btn sm" data-copy="${esc(line?.line || '')}">${esc(tr('Copy'))}</button></div>
       <div class="bs-row"><a href="${esc(line?.scriptUrl || '#')}" download="botdot-connect.sh" target="_blank" rel="noopener">${esc(tr('Download the script'))}</a><span class="faint" id="opc-left"></span><button type="button" class="btn sm" id="opc-new">${esc(tr('New line'))}</button></div>`;
   }
-  const removeHTML = () => `<div class="bs-row"><button type="button" class="btn sm danger" id="opc-remove">${esc(tr('Remove'))}</button></div>`;
+  // Where the account's computer is, once the PC is linked: this machine or the PC (and boat.dev from here only with the account's own key).
+  // The owner alone moves it, and it starts empty: the bots' files stay where they are (copying them is not there yet).
+  const placeHTML = () => {
+    if (!where?.ownPc) return '';
+    const names = { linux: COMPUTER_PLACES.linux, own: COMPUTER_PLACES.own, ...(where.ownKey || where.place === 'boat' ? { boat: COMPUTER_PLACES.boat } : {}) };
+    return `<label class="bs-row"><b>${esc(tr('Where'))}</b><select id="opc-place" aria-label="${esc(tr('Where'))}">${Object.entries(names).map(([v, n]) => `<option value="${v}"${v === where.place ? ' selected' : ''}${v === 'boat' && !where.ownKey ? ' disabled' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
+  };
+  const removeHTML = () => `${placeHTML()}<div class="bs-row"><button type="button" class="btn sm danger" id="opc-remove">${esc(tr('Remove'))}</button></div>`;
 
   function wire() {
     const on = (id, fn) => { const b = $(id, box); if (b) b.onclick = fn; };
@@ -668,6 +676,19 @@ function ownPcSection(root) {
     on('#opc-cancel', () => { step = 'idle'; draw(true); });
     on('#opc-show', makeLine);
     on('#opc-new', makeLine);
+    const place = $('#opc-place', box);
+    if (place) place.onchange = async () => {
+      const to = place.value;
+      place.value = where.place;
+      let moveFiles = false;
+      if (state.bots.some((b) => b.computer && b.computer !== 'none')) {
+        const text = to === 'own' ? tr("Your bots will work on your own PC, with empty folders. Their files stay where they are.")
+          : tr('Your bots will work here, with empty folders. Their files stay on your own PC.');
+        if (to === 'boat') { const copy = await askMovePlace(to); if (copy === null) return; moveFiles = copy; } else if (!(await askFirst(text, tr('Start empty'), { danger: false }))) return;
+      }
+      place.disabled = true;
+      try { await api('/settings/computer', { method: 'PUT', body: { place: to, moveFiles } }); toast(tr('Saved')); await refresh(true); window.refresh?.(); } catch (err) { toast(err.message, true); place.disabled = false; }
+    };
     on('#opc-remove', async () => {
       if (!(await askFirst(tr('Remove this PC? Its connector stops and disables itself, and your bots can no longer reach it. Nothing else is deleted from it.'), tr('Remove')))) return;
       try { await api('/settings/own-pc', { method: 'DELETE' }); toast(tr('Removed')); step = 'idle'; line = null; await refresh(true); note(''); } catch (err) { toast(err.message, true); }
@@ -678,7 +699,7 @@ function ownPcSection(root) {
   }
   function draw(force = false) {
     if (!pc) return;
-    const sig = JSON.stringify([pc, step, line?.line]);
+    const sig = JSON.stringify([pc, step, line?.line, where]);
     if (!force && sig === drawn) return;
     drawn = sig;
     box.innerHTML = `${html()}<p class="faint" id="opc-note" role="status"></p>`;
@@ -687,6 +708,9 @@ function ownPcSection(root) {
   }
   async function refresh(force = false) {
     try { pc = await api('/settings/own-pc'); } catch (err) { if (!pc) box.textContent = err.message; return; }
+    if (pc.linked && state.features.includes('account-computer')) { try { where = await api('/settings/computer'); } catch { where = null; } } else where = null;
+    const val = $('#computer-place-val');
+    if (val && where?.place) val.textContent = COMPUTER_PLACES[where.place] || '';
     if (pc.linked && step !== 'idle') { step = 'idle'; line = null; } // it linked: the line is done with
     draw(force);
   }

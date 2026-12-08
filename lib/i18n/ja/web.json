@@ -2005,5 +2005,7 @@
   "Paste this line in a terminal on that PC:": "そのPCのターミナルにこのコマンドを貼り付けてください：",
   "Download the script": "スクリプトをダウンロード",
   "New line": "新しいコマンド",
-  "Remove this PC? Its connector stops and disables itself, and your bots can no longer reach it. Nothing else is deleted from it.": "このPCを削除しますか？コネクタは停止して自分で無効になり、ボットはこのPCに接続できなくなります。PC上のほかのものは削除されません。"
+  "Remove this PC? Its connector stops and disables itself, and your bots can no longer reach it. Nothing else is deleted from it.": "このPCを削除しますか？コネクタは停止して自分で無効になり、ボットはこのPCに接続できなくなります。PC上のほかのものは削除されません。",
+  "Your bots will work on your own PC, with empty folders. Their files stay where they are.": "ボットは自分のPCで、空のフォルダーで作業します。ファイルは今の場所に残ります。",
+  "Your bots will work here, with empty folders. Their files stay on your own PC.": "ボットはここで、空のフォルダーで作業します。ファイルは自分のPCに残ります。"
 }

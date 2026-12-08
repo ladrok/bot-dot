@@ -2125,5 +2125,7 @@
   "Paste this line in a terminal on that PC:": "Вставьте эту команду в терминал на этом ПК:",
   "Download the script": "Скачать скрипт",
   "New line": "Новая команда",
-  "Remove this PC? Its connector stops and disables itself, and your bots can no longer reach it. Nothing else is deleted from it.": "Удалить этот ПК? Его коннектор остановится и отключится сам, а ваши боты больше не смогут до него дотянуться. Больше ничего на нём не удаляется."
+  "Remove this PC? Its connector stops and disables itself, and your bots can no longer reach it. Nothing else is deleted from it.": "Удалить этот ПК? Его коннектор остановится и отключится сам, а ваши боты больше не смогут до него дотянуться. Больше ничего на нём не удаляется.",
+  "Your bots will work on your own PC, with empty folders. Their files stay where they are.": "Твои боты будут работать на твоём ПК с пустыми папками. Их файлы останутся там, где лежат.",
+  "Your bots will work here, with empty folders. Their files stay on your own PC.": "Твои боты будут работать здесь с пустыми папками. Их файлы останутся на твоём ПК."
 }

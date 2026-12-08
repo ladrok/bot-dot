@@ -18,6 +18,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -138,6 +139,29 @@ class VoiceCall(
 class VoiceControl(val bar: VoiceBar?, val onStart: () -> Unit, val onMute: () -> Unit, val onHangUp: () -> Unit)
 
 /**
+ * Ends the conversation when its chat leaves: the app goes to the background, or the chat is no longer drawn (a chat in
+ * the Company floor's sheet is closed or replaced by another while its screen stays RESUMED, and its model, which keeps
+ * the call, lives on). Turning the phone does both too, and the conversation goes on through it.
+ */
+@Composable
+internal fun HangUpWhenLeft(hangUp: () -> Unit) {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val latest by rememberUpdatedState(hangUp)
+    DisposableEffect(lifecycle) {
+        val turning = { (context as? Activity)?.isChangingConfigurations == true }
+        val watch = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP && !turning()) latest()
+        }
+        lifecycle.addObserver(watch)
+        onDispose {
+            lifecycle.removeObserver(watch)
+            if (!turning()) latest()
+        }
+    }
+}
+
+/**
  * The voice button's logic for a chat screen: null while the button is not offered (botdot has no voice conversations,
  * or no ElevenLabs key is saved). The microphone is asked for at the tap; when it is refused the owner is told where to
  * allow it (Android's settings for the app), once it is refused for good the dialog no longer comes. The conversation
@@ -159,15 +183,7 @@ fun rememberVoiceControl(call: VoiceCall, features: Collection<String>?, snack: 
             }
         }
     }
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    DisposableEffect(lifecycle, call) {
-        val watch = LifecycleEventObserver { _, event ->
-            // Turning the phone stops the activity too, and the conversation goes on through it.
-            if (event == Lifecycle.Event.ON_STOP && (context as? Activity)?.isChangingConfigurations != true) call.hangUp()
-        }
-        lifecycle.addObserver(watch)
-        onDispose { lifecycle.removeObserver(watch) }
-    }
+    HangUpWhenLeft(call::hangUp)
     val offered = Voice.available(features, app.voice.info)
     return remember(offered, call.bar) {
         if (!offered) null else VoiceControl(

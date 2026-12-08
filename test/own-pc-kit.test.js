@@ -190,3 +190,20 @@ test("the kit reads /etc/os-release only in a subshell, so Ubuntu's VERSION neve
   fs.rmSync(dir, { recursive: true, force: true });
   assert.equal(out, 'kit-hash');
 });
+
+test("the kit turns off the packaged supervisor only when it installed it, so an owner's own supervisor keeps running", () => {
+  const at = kit.indexOf('# The packaged supervisor');
+  assert.ok(at > 0, 'the kit has the step');
+  const block = kit.slice(at, kit.indexOf('\nfi\n', at) + 4);
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'own-kit-sup-'));
+  fs.writeFileSync(path.join(dir, 'systemctl'), '#!/bin/sh\n[ "$1" = disable ] && echo "$*" >>"$CALLS"\nexit 0\n', { mode: 0o755 });
+  const play = (need) => {
+    const calls = path.join(dir, `calls-${need.trim() || 'none'}`);
+    execFileSync('sh', ['-c', `run() { "$@"; }\nchanged() { :; }\nneed="${need}"\n${block}`], { env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, CALLS: calls } });
+    return fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8').trim() : '';
+  };
+  assert.equal(play(' xauth supervisor fonts-dejavu-core'), 'disable --now supervisor', 'installed by this run: off');
+  assert.equal(play(''), '', "the owner's own: left as it is");
+  assert.equal(play(' xauth'), '', 'present before the kit: left as it is');
+  fs.rmSync(dir, { recursive: true, force: true });
+});

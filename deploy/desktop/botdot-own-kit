@@ -185,8 +185,10 @@ if [ -n "$need" ]; then
   run apt-get -o DPkg::Lock::Timeout=600 install -y -q --no-install-recommends $need
   changed "packages:$need"
 fi
-# The packaged supervisor starts a supervisord of its own, which nothing here uses: botdot-screen.conf is started one a screen.
-if systemctl is-enabled supervisor >/dev/null 2>&1 || systemctl is-active supervisor >/dev/null 2>&1; then
+# The packaged supervisor starts a supervisord of its own, which nothing here uses: botdot-screen.conf is started once a screen.
+# It is turned off only when this run installed it; an owner's own supervisor, with their programs in conf.d, is left as it is.
+case " $need " in *" supervisor "*) sup_new=1 ;; *) sup_new="" ;; esac
+if [ -n "$sup_new" ] && { systemctl is-enabled supervisor >/dev/null 2>&1 || systemctl is-active supervisor >/dev/null 2>&1; }; then
   run systemctl disable --now supervisor
   changed "the packaged supervisord is off"
 fi

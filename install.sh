@@ -1458,8 +1458,8 @@ UNITS="botdot-computers.service botdot-computers.timer botdot-account@.service b
 OWN="front-door accounts sockets embed disks bin backup offsite update.log install.log requests.log computer-preparation computer-preparation.log demo-seeded"
 PACKAGES="runsc docker-ce-rootless-extras"
 
-# botdot_images: the images in the machine's Docker that botdot downloaded (#2106), one a line: its size in bytes when
-# all of it goes (0 when it also has a name botdot didn't give it, which stays with the image), then what to remove,
+# botdot_images: the images in the machine's Docker that botdot downloaded (#2106), one a line: its size in bytes (layers
+# it shares with another image included) when all of it goes (0 when it also has a name botdot didn't give it, which stays with the image), then what to remove,
 # tags before digests (removing a repository's last tag takes its digests with it). botdot's are the images of its
 # repositories ($IMAGES, $MOVED_FROM and a registry's image the front door's .env names), the helpers it pins by digest
 # (the front door's Caddy, the node of the signature check), and a nameless image that carries botdot's release label
@@ -1552,12 +1552,13 @@ if [ "$MODE" = uninstall ]; then
     say "This removes botdot from this machine for good:"
     [ -z "$door" ] || say "  - the front door: its containers and volumes in this machine's Docker, and its Linux user $DOOR_USER"
     [ -z "$embed_user" ] || say "  - the shared embedding server's Linux user $EMBED_USER"
+    for n in $NAMES; do say "  - the account $n: its botdot server, its bots' computers, its rootless Docker, its Linux user botdot-$n, its disk and its data"; done
+    # Their sizes added up count a layer two images share twice: what removing them frees is at most that.
     if [ -n "$images" ]; then
       images_n="$(printf '%s\n' "$images" | wc -l | tr -d ' ')"
       images_bytes="$(printf '%s\n' "$images" | awk '{ t += $1 } END { printf "%.0f", t }')"
-      say "  - botdot's images in this machine's Docker: $images_n, $(awk -v b="$images_bytes" 'BEGIN { printf "%.1f", b / 1e9 }') GB"
+      say "  - botdot's images in this machine's Docker: $images_n, up to $(awk -v b="$images_bytes" 'BEGIN { printf "%.1f", b / 1e9 }') GB"
     fi
-    for n in $NAMES; do say "  - the account $n: its botdot server, its bots' computers, its rootless Docker, its Linux user botdot-$n, its disk and its data"; done
     [ -z "$units" ] || say "  - botdot's systemd units: $units$shares"
     [ -z "$profile" ] || say "  - the AppArmor profile botdot-rootlesskit"
     [ -z "$serve$sites_serve" ] || say "  - Tailscale Serve's setting for botdot"

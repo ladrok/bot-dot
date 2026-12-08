@@ -195,7 +195,7 @@ test("botdot's images in the machine's Docker go with it (#2106), said with thei
   const first = rerun(t);
   const done = uninstall(t, first, { input: 'yes\n', answers: { 'host.json': machineImages() } });
   assert.equal(done.status, 0, `${done.said}\n${done.stderr}`);
-  assert.match(done.said, / {2}- botdot's images in this machine's Docker: 4, 15\.2 GB\n/);
+  assert.match(done.said, / {2}- botdot's images in this machine's Docker: 4, up to 15\.2 GB\n/);
   const removed = done.calls.filter((c) => c.startsWith('image rm ')).map((c) => c.slice('image rm '.length));
   assert.deepEqual(removed, ['ghcr.io/ladrok/bot-dot:latest', `ghcr.io/ladrok/bot-dot@${sha('a')}`, `ghcr.io/ladrok/bot-dot-desktop@${sha('b')}`, sha('3'), NODE_PIN],
     'tags before digests, nothing forced, and only botdot\'s');

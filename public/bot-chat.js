@@ -680,7 +680,7 @@ function followBotRun(run, root = $('#view-bot'), streams = state.botStreams) {
     else live.insertAdjacentHTML('beforeend', html);
     const t = thread();
     if (t && t.scrollHeight - t.scrollTop - t.clientHeight < 200) t.scrollTop = t.scrollHeight;
-  }, (line) => { if (openingLines.say(`bot:${run.botId}`, line, run.id)) { renderContacts(); placeStatusLines(); } },
+  }, (line, spoken) => { if (openingLines.say(`bot:${run.botId}`, line, run.id)) { renderContacts(); placeStatusLines(); } if (typeof Voice === 'object') Voice.line(run, line, spoken); },
   (text) => { replyDrafts.say(run.id, text, () => [$(`[data-live="${CSS.escape(run.id)}"]`, root), thread()]); if (typeof Voice === 'object') Voice.draft(run, text); },
   (plan) => {
     const held = state.runs.find((r) => r.id === run.id);
@@ -692,8 +692,8 @@ function followBotRun(run, root = $('#view-bot'), streams = state.botStreams) {
 
 // Follow a running run, in the stream's simple form (docs/api.md, ?simple): what already happened is replayed first,
 // then the run's lines, draft and plan as they read now. onEnd() when the run finishes; onFile(file) for a file it
-// attached; onLine(text) with its line, each time the server says one: its working line, or its opening line from a
-// server without the working line. Its steps are not read: the words for what a run is doing are the server's.
+// attached; onLine(text, spoken) with its line, each time the server says one: its working line, or its opening line from a
+// server without the working line; `spoken` is how a voice says it, when the line is one of the server's fixed phrases. Its steps are not read: the words for what a run is doing are the server's.
 // onDraft(text) with its reply draft, from a server that has drafts ('' for none). onPlan(plan) with its plan each
 // time it changes (null when it was cleared; plan.js).
 // A stream that drops while the run still runs comes back (EventSource retries by itself; one the browser gave up on
@@ -710,7 +710,7 @@ function watchRun(runId, onEnd, onFile, onLine, onDraft, onPlan) {
       let ev = null;
       try { ev = JSON.parse(msg.data); } catch { return; }
       if (ev.type === 'file') onFile?.(ev.file); // a file it attached: shown at once
-      if (OpeningLine.says(ev.type, state.features)) onLine?.(ev.text);
+      if (OpeningLine.says(ev.type, state.features)) onLine?.(ev.text, ev.spoken);
       if (ev.type === 'reply_draft' && showsDrafts()) onDraft?.(String(ev.text ?? ''));
       if (ev.type === 'plan') onPlan?.(ev.plan || null);
       if (ev.type === 'end') { close(); onEnd?.(); }

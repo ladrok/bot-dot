@@ -4,12 +4,13 @@
 // at a time as its draft grows (ADR 042), through botdot's /api/voice/speak. Speaking over the voice stops it; the reply
 // goes on. A conversation has a target, the chat it is in: { kind: 'bot', id } or { kind: 'chief' } (a Chief chat: its
 // id is read from state.chatId, and the conversation ends when another chat is shown). Loaded after bot-chat.js and
-// chief.js: bot-chat.js calls Voice.attach (the button), Voice.started, Voice.draft and Voice.ended (a followed run);
-// chief.js calls Voice.attachChief (the button), Voice.chiefStarted, Voice.chiefDraft and Voice.chiefEnded (the Chief's
+// chief.js: bot-chat.js calls Voice.attach (the button), Voice.started, Voice.line, Voice.draft and Voice.ended (a followed run);
+// chief.js calls Voice.attachChief (the button), Voice.chiefStarted, Voice.chiefLine, Voice.chiefDraft and Voice.chiefEnded (the Chief's
 // reply on its chat's stream, which has no run: a reply is known by the `at` of its message, which botdot gives, not by
 // a count of the ends this page saw). Uses speech-text.js.
 // While the reply is awaited the voice says a short filler, made once for the conversation and kept as audio in the page
-// (ADR 328, "Fillers"); each turn logs where its time went.
+// (ADR 328, "Fillers"); after a long silence it says what the bot is doing, when the server gave that line a spoken form (the
+// working line's `spoken`, ADR 328, "What is said while it works"); each turn logs where its time went.
 const Voice = (() => {
   const STT = 'wss://api.elevenlabs.io/v1/speech-to-text/realtime';
   const SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='; // plays nothing: lets the page speak later
@@ -137,6 +138,7 @@ const Voice = (() => {
     c.fillersKey = key;
     c.fillerAbort?.abort();
     for (const f of [...(c.fillers?.ack || []), ...(c.fillers?.still || [])]) URL.revokeObjectURL(f.url);
+    releaseLines(c);
     const made = (c.fillers = { ack: [], still: [] });
     const abort = (c.fillerAbort = new AbortController());
     for (const [kind, texts] of Object.entries(fillerTexts())) {
@@ -162,18 +164,41 @@ const Voice = (() => {
     const f = pickFiller(c, 'ack');
     if (f) player.filler(f.text, f.url);
   }
-  // Called often: while the bot's run goes on and nothing was said for a while, "still on it", not more often than
-  // every STILL_EVERY_MS and never while the owner is speaking (a partial transcript is coming in).
+  // Called often: while the bot's run goes on and nothing was said for a while, what it is doing now if that was not said yet
+  // (its working line, in its spoken form), else "still on it"; not more often than every STILL_EVERY_MS and never while
+  // the owner is speaking (a partial transcript is coming in). The line is the latest of the turn's run; one with a name in
+  // it has no spoken form (the server leaves it out) and is "still on it"; once the reply's first sentence is ready no line is said.
   function stillOnIt(c) {
     const turn = c.turn;
     if (!turn || c.caption || player.busy() || !working(c)) return;
     const now = Date.now();
     if (Math.min(now - turn.at, player.silentFor()) < STILL_AFTER_MS || now - (c.lastStill ?? -Infinity) < STILL_EVERY_MS) return;
+    const line = turn.line?.spoken;
+    if (line && turn.marks.sentence == null && !turn.said?.has(line)) { sayLine(c, turn, line, now); return; }
     const f = pickFiller(c, 'still');
     if (!f) return;
     c.lastStill = now;
     player.filler(f.text, f.url);
   }
+  // Is it still the moment to say something of the bot's work (the reply, the owner or the end of the run may have come)?
+  const stillWorking = (c, turn) => call === c && c.turn === turn && turn.marks.sentence == null && !player.busy() && !c.caption && working(c);
+  // The line's audio is made the first time it is needed and kept for the conversation, as the fillers are (a repeated phrase
+  // is free). It is said once a turn; if it can't be made, "still on it" is.
+  function sayLine(c, turn, text, now) {
+    (turn.said ||= new Set()).add(text);
+    c.lastStill = now;
+    const lines = (c.lines ||= new Map()); // spoken text -> Promise of its audio's URL
+    if (!lines.has(text)) {
+      const made = speech(text, c.fillerAbort?.signal).then((blob) => URL.createObjectURL(blob));
+      lines.set(text, made);
+      made.catch(() => { if (lines.get(text) === made) lines.delete(text); });
+    }
+    lines.get(text).then((url) => { if (stillWorking(c, turn)) player.filler(text, url); }, () => {
+      const f = stillWorking(c, turn) && pickFiller(c, 'still');
+      if (f) player.filler(f.text, f.url);
+    });
+  }
+  const releaseLines = (c) => { for (const made of c.lines?.values() || []) made.then((u) => URL.revokeObjectURL(u), () => {}); c.lines = null; };
 
   // Where a turn's time goes, from the committed transcript (turn.at): one console line a turn.
   const LABELS = [['sent', 'sent'], ['run', 'run'], ['text', 'first text'], ['sentence', 'first sentence'], ['fetched', 'audio fetched'], ['playing', 'playing']];
@@ -308,6 +333,12 @@ const Voice = (() => {
     if (text) mark(turnOf(call, run), 'text');
     for (const piece of plannerOf(call, run.id).draft(text)) speak(call, run, piece);
   }
+  // The latest working line of the turn's run, and how a voice says it (null: it is not one of the server's fixed phrases).
+  function lineOf(run, text, spoken) {
+    if (!call || !eligible(call, run)) return;
+    const turn = turnOf(call, run);
+    if (turn) turn.line = text ? { text, spoken: typeof spoken === 'string' && spoken.trim() ? spoken.trim() : null } : null;
+  }
   async function endedOf(run) {
     const c = call;
     if (!c || !eligible(c, run)) return;
@@ -340,6 +371,10 @@ const Voice = (() => {
     if (!c) return;
     if (at != null && before != null && before !== at) c.planners.delete(chiefReply(c, before).id);
     if (eligible(c, chiefReply(c, at))) turnOf(c, chiefReply(c, at));
+  }
+  function chiefLine(chatId, text, spoken, at) {
+    const c = inChief(chatId);
+    if (c) lineOf(chiefReply(c, at), text, spoken);
   }
   function chiefDraft(chatId, text, at) {
     const c = inChief(chatId);
@@ -438,6 +473,7 @@ const Voice = (() => {
     report(c.turn);
     c.fillerAbort?.abort();
     for (const f of [...(c.fillers?.ack || []), ...(c.fillers?.still || [])]) URL.revokeObjectURL(f.url);
+    releaseLines(c);
     if (c.redraw) player.unlisten(c.redraw);
     player.stop();
     try { c.ws?.close(); } catch { /* closed */ }
@@ -448,5 +484,5 @@ const Voice = (() => {
     $('.voice-btn', c.form)?.classList.remove('on');
   }
 
-  return { available, load, attach, attachChief, started: startedOf, draft: draftOf, ended: endedOf, chiefStarted, chiefDraft, chiefEnded, hangUp, fillerTexts };
+  return { available, load, attach, attachChief, started: startedOf, line: lineOf, draft: draftOf, ended: endedOf, chiefStarted, chiefLine, chiefDraft, chiefEnded, hangUp, fillerTexts };
 })();

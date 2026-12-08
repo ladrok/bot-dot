@@ -1041,6 +1041,7 @@ function followChief(id, at) {
     const ev = JSON.parse(msg.data);
     if (ev.type === 'activity') {
       if (chiefTurns.get(id) !== chiefActivity(ev)) { chiefTurns.set(id, chiefActivity(ev)); placeStatusLines(); }
+      if (typeof Voice === 'object') Voice.chiefLine(id, ev.text, ev.spoken, at); // what it is doing, said when the wait is long (voice.js)
     } else if (ev.type === 'opening_line') {
       if (openingLines.say(`chief:${id}`, ev.text)) placeStatusLines();
     } else if (ev.type === 'plan') {

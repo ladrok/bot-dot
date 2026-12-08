@@ -36,6 +36,7 @@ const state = async () => (await api('/settings/own-pc')).data;
 
 test('announced in features, and nothing is linked at first', async () => {
   assert.ok((await srv.api('/version')).data.features.includes('own-pc'));
+  assert.ok((await srv.api('/version')).data.features.includes('own-pc-screen'), 'the screens and browsers are there (#2124)');
   assert.deepEqual((await srv.api('/settings/own-pc')).data, { linked: false, connected: false, reachable: false }, 'reached at the loopback');
   assert.deepEqual(await state(), { linked: false, connected: false, reachable: true });
 });

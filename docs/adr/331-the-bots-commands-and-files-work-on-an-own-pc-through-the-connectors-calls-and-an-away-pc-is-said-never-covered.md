@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (by the owner, [#2121](https://github.com/ladrok/bot-dot/issues/2121), 2026-12-08)
 - **Owning task:** [#2123](https://github.com/ladrok/bot-dot/issues/2123)
+- **Amended by:** [ADR 332](332-an-own-pc-has-a-screen-and-a-browser-for-each-bot-on-a-kit-botdot-puts-there.md) (its "No screen yet")
 - **Amends:** [ADR 330](330-an-own-pc-is-linked-by-a-one-time-code-and-a-connector-that-dials-out.md) (its "Not yet": the place `own` is chosen, bots work on the PC, the connector has calls 2 to 5), [ADR 098](098-the-accounts-computer-is-in-one-place-for-all-its-bots.md) and [ADR 146](146-only-the-admin-moves-an-accounts-computer.md) (a third place; the owner, not the admin, chooses it)
 - **Builds on:** [ADR 035](035-the-account-has-one-computer-all-its-bots-work-on-with-sudo.md), [ADR 088](088-a-bots-computer-may-be-a-machine-of-its-own-on-boat-dev.md) (the facade's third place; its fall back is **not** copied), [ADR 091](091-a-bots-files-are-copied-when-its-computer-moves.md), [ADR 092](092-a-bots-machine-on-boat-dev-takes-a-vault-secret-for-one-command.md), [ADR 131](131-a-bots-commands-end-with-its-run-and-have-limits-on-both-its-shells.md), [ADR 104](104-a-replays-commands-run-on-a-throwaway-copy-of-the-bots-computer.md)
 

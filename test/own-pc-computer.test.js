@@ -145,15 +145,16 @@ test('what a command answers: its exit code, a time limit that ran out (124, as 
   } finally { await s.done(); }
 });
 
-test('a command through a proxy is never run: the proxy is on the screen an own PC does not have yet, and nothing goes out directly', async () => {
+test("a command through a proxy goes through its bridge's forwarder on the PC's loopback, with the usual variables and no login", async () => {
   const s = await setup();
   try {
-    const r = await s.computer.runShell('ann', { command: 'curl x', proxied: true });
-    assert.equal(r.code, null);
-    assert.match(r.error, /did not run, so nothing went out directly/);
-    assert.equal(s.calls.length, 0, 'nothing was sent to the PC');
-    assert.deepEqual(await s.computer.setProxy('ann', null), { ok: true });
-    assert.equal((await s.computer.setProxy('ann', { name: 'p' })).ok, false);
+    await s.computer.runShell('ann', { command: 'curl x', proxied: true });
+    const c = s.after('run').at(-1);
+    // ann's screen is number 1 here (display :11): its forwarder listens on 47300 + 11.
+    for (const name of ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'http_proxy', 'https_proxy', 'all_proxy']) assert.equal(c.env[name], 'http://127.0.0.1:47311', name);
+    assert.equal(c.env.NO_PROXY, 'localhost,127.0.0.1,::1');
+    await s.computer.runShell('ann', { command: 'curl y' });
+    assert.equal(s.after('run').at(-1).env.HTTP_PROXY, undefined, 'a command with no proxy has none');
   } finally { await s.done(); }
 });
 
@@ -469,11 +470,10 @@ test('a connector that does not answer a call is told to be updated, and nothing
   } finally { await s.done(); }
 });
 
-test('the screen tools say an own PC has no screens yet, once the PC is there, and never fall back', async () => {
+test("the viewer of a screen is not there yet, and a bot with no screen yet has it off; the PC's screens are the screen tests'", async () => {
   const s = await setup();
   try {
-    for (const tool of ['request', 'typeSecret', 'browserTool', 'startProgram']) await assert.rejects(s.computer[tool]('ann'), /Screens and the browser aren't on your own PC yet/);
-    assert.throws(() => s.computer.screenPipe('ann'), /aren't on your own PC yet/);
+    assert.throws(() => s.computer.screenPipe('ann'), /Watching the screen of your own PC isn't there yet/);
     assert.deepEqual(await s.computer.screenState('ann'), { state: 'off' });
     assert.deepEqual(await s.computer.restIdle(), []);
   } finally { await s.done(); }

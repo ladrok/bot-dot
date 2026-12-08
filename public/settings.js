@@ -645,7 +645,7 @@ function ownPcSection(root) {
 
   function html() {
     const word = tr('Own PC');
-    if (pc.linked && pc.connected) return `${row(word, esc(tr('Connected')))}${pc.name ? `<div class="bs-row"><span class="faint">${esc(facts(pc))}</span></div>` : ''}${removeHTML()}`;
+    if (pc.linked && pc.connected) return `${row(word, esc(tr('Connected')))}${pc.name ? `<div class="bs-row"><span class="faint">${esc(facts(pc))}</span></div>` : ''}${pc.screens?.text ? `<div class="bs-row"><span class="faint${pc.screens.state === 'failed' ? ' danger-text' : ''}">${esc(pc.screens.text)}</span></div>` : ''}${removeHTML()}`;
     if (pc.linked) {
       const where = pc.awaySince ? esc(tr('Away since {when}', { when: fmtTime(pc.awaySince) })) : esc(tr('Waiting for your PC…'));
       return `${row(word, where, pc.awaySince ? ' bs-warn' : '')}${pc.name ? `<div class="bs-row"><span class="faint">${esc(facts(pc))}</span></div>` : ''}${removeHTML()}`;

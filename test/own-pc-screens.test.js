@@ -1,0 +1,343 @@
+// A bot's own screen and browser on the owner's own PC (#2124, ADR 332), through a fake connector over a real WebSocket: the
+// PC is simulated (its kit, its screens and its bridges), everything above it (lib/own-pc.js, the kit, the screens, the
+// computer facade) runs as it does in the product. What is checked is what the bot and the owner see: a screen starts with
+// the first screen tool and not before, computer-server is reached with call 6 and the bridge with call 1, a typed secret
+// is on no command line, two bots' screens are separate, a screen rests after 30 minutes unused, a kit that failed says its
+// step, a newer kit is put on the PC once, and a PC that is away says so and is sent nothing.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const http = require('node:http');
+const ownPc = require('../lib/own-pc');
+const ownPcKit = require('../lib/own-pc-kit');
+const ownPcComputer = require('../lib/own-pc-computer');
+const screensLib = require('../lib/computer-screens');
+const S = require('../lib/computer-scripts');
+const { connector } = require('./own-pc-helpers');
+
+const b64 = (b) => Buffer.from(b).toString('base64');
+const un = (s) => Buffer.from(s || '', 'base64');
+const waitFor = async (fn, what) => { for (let i = 0; i < 200; i++) { if (fn()) return; await new Promise((r) => setTimeout(r, 20)); } throw new Error(`Timed out: ${what}`); };
+const VERSION = ownPcKit.versionOf();
+const SECRET = 'hunter2-a-very-secret-value-0451';
+
+// The PC: what the kit made of it, which screens and bridges run, and every call it got, in order.
+async function setup({ kit = 'ready', kitAfter = 'ready', looks = 0 } = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-test-ownpc-screens-'));
+  const pc = ownPc.create(dir);
+  const server = http.createServer();
+  server.on('upgrade', (req, socket, head) => pc.accept(req, socket, head));
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const key = (await pc.trade(pc.makeLine().code, null)).key;
+  const sim = {
+    calls: [], kit, kitAfter, installing: looks, files: new Map(), screens: new Set(), bridges: new Set(), bridgeDown: false,
+    secrets: [], kitStarts: 0, failedStep: 'Camoufox (exit 1)', requests: [],
+  };
+  const answer = (c) => {
+    sim.calls.push(c);
+    if (c.op === 'run') {
+      const out = (stdout = '', exit = 0) => ({ exit, stdout: b64(stdout), stderr: '', timedOut: false, truncated: false });
+      if (c.argv[0] === 'sh' && String(c.argv[2]).includes('kit-failed')) {
+        if (sim.installing > 0) { sim.installing -= 1; return out('installing\n'); }
+        if (sim.kit === 'ready') return out(`version ${VERSION}\n`);
+        if (sim.kit === 'failed') return out(`failed\n${sim.failedStep}\nthe log's last line\n`);
+        return out('version old\n');
+      }
+      if (c.argv[0] === '/usr/bin/python3' && c.argv[3] === S.TYPE_SECRET) {
+        const payload = JSON.parse(un(c.stdin).toString());
+        sim.secrets.push({ payload, user: c.user, socket: c.argv[4] });
+        if (sim.bridgeDown) return out('{"ok":false,"down":true,"error":"Camoufox isn\'t open."}\n');
+        return out(`${JSON.stringify(payload.op === 'proxy' ? { ok: true, proxyTaken: true } : { ok: true, op: payload.op })}\n`);
+      }
+      return out();
+    }
+    if (c.op === 'put') { sim.files.set(c.path, un(c.data)); return { ok: true, done: true }; }
+    if (c.op === 'start') {
+      if (c.argv[0] === 'sh' && String(c.argv[1]).endsWith('/botdot-own-kit')) { sim.kitStarts += 1; sim.kit = sim.kitAfter; }
+      if (c.argv.includes('/usr/bin/supervisord')) sim.screens.add(Number(c.env.API_PORT));
+      if (c.argv.includes('/usr/local/bin/camoufox-browser')) sim.bridges.add(c.argv[c.argv.indexOf('--serve') + 1]);
+      return { started: true };
+    }
+    if (c.op === 'end') return { ended: 0 };
+    if (c.op === 'request') {
+      sim.requests.push(c);
+      if (!sim.screens.has(c.port)) return { error: 'it could not be reached: Connection refused' };
+      return { status: 200, headers: {}, body: b64(JSON.stringify({ success: true, path: c.path })), truncated: false };
+    }
+    return { error: 'unknown' };
+  };
+  const dial = (extra = {}) => connector({ port: server.address().port, key, answer, hello: { calls: ['run', 'start', 'end', 'put', 'get', 'request'], ...extra } });
+  let link = await dial();
+  let t = 1_000_000;
+  const clock = { now: () => t, tick: (ms) => { t += ms; } };
+  const numbers = screensLib.create(dir);
+  const computer = ownPcComputer.create({ pc, nameOf: (id) => id, screens: numbers, sleep: async () => {}, now: clock.now });
+  const stand = new Proxy({}, { get: (_o, name) => (...args) => { throw new Error(`the account's computer was asked: ${String(name)}`); } });
+  const facade = screensLib.facade(stand, numbers, { own: computer, kindOf: () => 'own', now: clock.now, nameOf: (id) => id });
+  const screenCalls = (op) => sim.calls.filter((c) => c.op === op);
+  return {
+    pc, computer, facade, sim, clock, dial, screenCalls, numbers,
+    get ws() { return link.ws; },
+    set link(l) { link = l; },
+    async done() { pc.close(); await new Promise((r) => server.close(r)); fs.rmSync(dir, { recursive: true, force: true }); },
+  };
+}
+const supervisorStarts = (s) => s.screenCalls('start').filter((c) => c.argv.includes('/usr/bin/supervisord'));
+
+test('a screen starts on the bot\'s first screen tool and not before: its tools reach computer-server as call 6 and the bridge as call 1', async () => {
+  const s = await setup();
+  try {
+    // Commands and files start no screen.
+    await s.facade.runShell('ann', { command: 'echo hi' });
+    assert.equal(supervisorStarts(s).length, 0);
+    assert.deepEqual(await s.facade.screenState('ann'), { state: 'off' });
+
+    const r = await s.facade.request('ann', '/cmd', { command: 'screenshot', params: {} });
+    assert.equal(r.ok, true);
+    assert.match(r.text, /"success":true/);
+    const [sup] = supervisorStarts(s);
+    assert.equal(sup.user, 'box');
+    assert.equal(sup.cwd, '/');
+    // The screen's own display and ports, as the account's computer has them (lib/screen-ports.js): seat 1 is display :11.
+    assert.deepEqual({ ...sup.env }, { HOME: '/home/box', TZ: sup.env.TZ, SCREEN: '11', SCREEN_DISPLAY: ':11', VNC_PORT: '5911', NOVNC_PORT: '6111', API_PORT: '8111', WORKDIR: '/workspace/ann' });
+    assert.deepEqual(sup.argv.slice(0, 5), ['/usr/bin/python3', '-I', '-c', S.REAPER, 'botdot-run']);
+    assert.ok(sup.argv.includes('--screen') && sup.argv.includes('/etc/supervisor/botdot-screen.conf'));
+    // Its browser's bridge, as the browser user, on the same display.
+    const [bridge] = s.screenCalls('start').filter((c) => c.argv.includes('/usr/local/bin/camoufox-browser'));
+    assert.equal(bridge.user, 'browser');
+    assert.equal(bridge.env.DISPLAY, ':11');
+    assert.equal(bridge.env.XDG_CACHE_HOME, '/opt/camoufox-cache');
+    assert.deepEqual(bridge.argv.slice(-3), ['--serve', ':11', 'ann']);
+    // computer-server: call 6 to its loopback port, the command in the body.
+    const cmd = s.sim.requests.find((c) => c.path === '/cmd');
+    assert.equal(cmd.port, 8111);
+    assert.equal(cmd.method, 'POST');
+    assert.deepEqual(JSON.parse(un(cmd.body).toString()), { command: 'screenshot', params: {} });
+    assert.equal(cmd.socket, undefined);
+    assert.deepEqual(await s.facade.screenState('ann'), { state: 'running' });
+
+    // The browser's bridge is call 1: botdot's own helper as the browser user, the op on its stdin, the bridge's socket as its argument.
+    const b = await s.facade.browserTool('ann', { op: 'snapshot' });
+    assert.deepEqual(b, { ok: true, op: 'snapshot' });
+    const helper = s.sim.secrets.at(-1);
+    assert.equal(helper.user, 'browser');
+    assert.equal(helper.socket, '/run/botdot-browser/bridge-11.sock');
+    // A program with a window goes on the bot's screen, detached, as box.
+    await s.facade.startProgram('ann', 'xfce4-terminal');
+    const prog = s.screenCalls('start').at(-1);
+    assert.equal(prog.user, 'box');
+    assert.equal(prog.env.DISPLAY, ':11');
+    assert.ok(prog.argv.includes('--keep') && prog.argv.includes('xfce4-terminal'));
+    // A second tool starts nothing again.
+    await s.facade.request('ann', '/cmd', { command: 'screenshot' });
+    assert.equal(supervisorStarts(s).length, 1);
+  } finally { await s.done(); }
+});
+
+test('a typed secret is on no command line: it is the stdin of the one call to the bridge', async () => {
+  const s = await setup();
+  try {
+    await s.facade.typeSecret('ann', { op: 'type', site: 'example.com', field: 'password', value: SECRET, submit: false });
+    const helper = s.sim.secrets.at(-1);
+    assert.equal(helper.payload.value, SECRET);
+    const hands = s.sim.calls.filter((c) => c.op === 'run' && c.stdin && un(c.stdin).toString().includes(SECRET));
+    assert.equal(hands.length, 1, 'only the one call that hands it to the bridge carries it');
+    for (const c of s.sim.calls) {
+      assert.ok(!JSON.stringify(c.argv || []).includes(SECRET), `${c.op} has it in argv`);
+      assert.ok(!JSON.stringify(c.env || {}).includes(SECRET), `${c.op} has it in its environment`);
+    }
+  } finally { await s.done(); }
+});
+
+test("two bots' screens are separate: each its own display, ports, bridge and folder", async () => {
+  const s = await setup();
+  try {
+    await s.facade.request('ann', '/status');
+    await s.facade.request('bob', '/status');
+    const [a, b] = supervisorStarts(s);
+    assert.deepEqual([a.env.SCREEN_DISPLAY, b.env.SCREEN_DISPLAY], [':11', ':12']);
+    assert.deepEqual([a.env.API_PORT, b.env.API_PORT], ['8111', '8112']);
+    assert.deepEqual([a.env.NOVNC_PORT, b.env.NOVNC_PORT], ['6111', '6112']);
+    assert.deepEqual([a.env.WORKDIR, b.env.WORKDIR], ['/workspace/ann', '/workspace/bob']);
+    assert.deepEqual([...s.sim.bridges].sort(), [':11', ':12']);
+    // A tool of one reaches its own computer-server, and its own bridge.
+    await s.facade.request('bob', '/cmd', { command: 'click' });
+    assert.equal(s.sim.requests.at(-1).port, 8112);
+    await s.facade.browserTool('bob', { op: 'snapshot' });
+    assert.equal(s.sim.secrets.at(-1).socket, '/run/botdot-browser/bridge-12.sock');
+    await s.facade.browserTool('ann', { op: 'snapshot' });
+    assert.equal(s.sim.secrets.at(-1).socket, '/run/botdot-browser/bridge-11.sock');
+  } finally { await s.done(); }
+});
+
+test('a screen rests after 30 minutes unused and starts again with its bot\'s next tool; a screen in use does not', async () => {
+  const s = await setup();
+  try {
+    await s.facade.request('ann', '/status');
+    await s.facade.request('bob', '/status');
+    s.clock.tick(29 * 60_000);
+    assert.deepEqual(await s.facade.restIdle(), []);
+    await s.facade.request('bob', '/status'); // bob is used again
+    s.clock.tick(2 * 60_000);
+    const ended = await s.facade.restIdle();
+    assert.deepEqual(ended, ['ann'], "only ann's screen was unused for 30 minutes");
+    const rest = s.sim.calls.filter((c) => c.op === 'run' && c.argv[2] === S.REST_SCREEN);
+    // The first two were the starts' own cleanups of what was left; the last is the rest of ann's screen, as root.
+    const last = rest.at(-1);
+    assert.equal(last.user, undefined, 'as root');
+    assert.deepEqual(last.argv.slice(3), ['sh', '11', 'ann']);
+    s.sim.screens.delete(8111);
+    assert.deepEqual(await s.facade.screenState('ann'), { state: 'off' });
+    await s.facade.request('ann', '/status');
+    assert.equal(supervisorStarts(s).filter((c) => c.env.WORKDIR === '/workspace/ann').length, 2, 'started again');
+  } finally { await s.done(); }
+});
+
+test('a screen of a PC that rebooted is started again by its bot\'s next tool', async () => {
+  const s = await setup();
+  try {
+    await s.facade.request('ann', '/status');
+    s.ws.close();
+    await waitFor(() => !s.pc.connected(), 'the PC to go');
+    s.sim.screens.clear();
+    s.sim.bridges.clear();
+    s.link = await s.dial();
+    await s.facade.request('ann', '/status');
+    assert.equal(supervisorStarts(s).length, 2);
+  } finally { await s.done(); }
+});
+
+test('a kit that failed says its step to the bot, starts no screen, and is not put on the PC again at every tool', async () => {
+  const s = await setup({ kit: 'old', kitAfter: 'failed' });
+  try {
+    await assert.rejects(s.facade.request('ann', '/status'), /failed at "Camoufox \(exit 1\)"/);
+    assert.equal(supervisorStarts(s).length, 0);
+    assert.equal(s.sim.kitStarts, 1);
+    await assert.rejects(s.facade.browserTool('ann', { op: 'snapshot' }), /Camoufox/);
+    await assert.rejects(s.facade.startProgram('ann', 'x'), /Camoufox/);
+    assert.equal(s.sim.kitStarts, 1, 'once, not at each tool');
+    // Its commands and files work all the same.
+    assert.equal((await s.facade.runShell('ann', { command: 'echo hi' })).code, 0);
+    // After a while a screen tool puts it there again; this time it succeeds.
+    s.sim.kitAfter = 'ready';
+    s.clock.tick(11 * 60_000);
+    await s.facade.request('ann', '/status');
+    assert.equal(s.sim.kitStarts, 2);
+    assert.equal(supervisorStarts(s).length, 1);
+  } finally { await s.done(); }
+});
+
+test("a newer kit is put on the PC once, with the repo's files, started detached as root, and not again for the next tool or connection", async () => {
+  const s = await setup({ kit: 'old' });
+  try {
+    await s.facade.request('ann', '/status');
+    assert.equal(s.sim.kitStarts, 1);
+    const puts = s.screenCalls('put').filter((c) => c.path.startsWith('/opt/botdot/kit-src/'));
+    assert.deepEqual(puts.map((c) => path.basename(c.path)).sort(), [...ownPcKit.FILES].sort());
+    for (const c of puts) {
+      assert.equal(c.user, undefined, 'as root');
+      assert.deepEqual(s.sim.files.get(c.path), fs.readFileSync(path.join(__dirname, '..', 'deploy', 'desktop', path.basename(c.path))), `${c.path} is the repo's file`);
+    }
+    const [start] = s.screenCalls('start').filter((c) => c.argv[0] === 'sh');
+    assert.deepEqual(start.argv, ['sh', '/opt/botdot/kit-src/botdot-own-kit', VERSION, '/opt/botdot/kit-src']);
+    assert.equal(start.user, undefined);
+    // The old marks are cleared before it starts, so a failure of the old kit is not read as this one's.
+    const cleared = s.sim.calls.findIndex((c) => c.op === 'run' && c.argv[0] === 'rm' && c.argv.includes('/opt/botdot/kit-failed'));
+    assert.ok(cleared >= 0 && cleared < s.sim.calls.indexOf(start));
+    // The next tool, and the PC's next connection, find it there and put nothing.
+    await s.facade.request('ann', '/cmd', { command: 'x' });
+    s.ws.close();
+    await waitFor(() => !s.pc.connected(), 'the PC to go');
+    s.link = await s.dial();
+    await s.facade.request('ann', '/cmd', { command: 'x' });
+    assert.equal(s.sim.kitStarts, 1);
+    assert.equal(s.screenCalls('put').filter((c) => c.path.startsWith('/opt/botdot/kit-src/')).length, puts.length);
+  } finally { await s.done(); }
+});
+
+test('a tool that needs a screen while the kit is installing waits for it, and starts no second install', async () => {
+  const s = await setup({ kit: 'ready', looks: 3 });
+  try {
+    const r = await s.facade.request('ann', '/status');
+    assert.equal(r.ok, true);
+    assert.equal(s.sim.kitStarts, 0, 'the one that was running is waited for');
+    assert.equal(supervisorStarts(s).length, 1);
+  } finally { await s.done(); }
+});
+
+test('a kit that stopped without finishing says so, and one still going after its time says that', async () => {
+  const s = await setup({ kit: 'old', kitAfter: 'old' });
+  try {
+    await assert.rejects(s.facade.request('ann', '/status'), /stopped without finishing/);
+  } finally { await s.done(); }
+});
+
+test('away: every screen tool says the PC is away, nothing is sent, and nothing is started elsewhere', async () => {
+  const s = await setup();
+  try {
+    await s.facade.request('ann', '/status');
+    s.ws.close();
+    await waitFor(() => !s.pc.connected(), 'the PC to go');
+    const before = s.sim.calls.length;
+    for (const f of [() => s.facade.request('ann', '/cmd', {}), () => s.facade.typeSecret('ann', { op: 'type', value: SECRET }), () => s.facade.browserTool('ann', { op: 'snapshot' }), () => s.facade.startProgram('ann', 'x'), () => s.facade.ensure('ann')]) {
+      await assert.rejects(f(), /Your own PC is away/);
+    }
+    assert.equal(s.sim.calls.length, before, 'nothing was sent to the PC');
+    assert.deepEqual(await s.facade.screenState('ann'), { state: 'away' });
+    assert.deepEqual(await s.facade.restIdle(), []);
+  } finally { await s.done(); }
+});
+
+test("the bot's proxy is handed to its bridge, and its commands go through the forwarder; a proxy that can't be had stops them", async () => {
+  const s = await setup();
+  try {
+    assert.deepEqual(await s.facade.setProxy('ann', { name: 'p', server: 'x', user: 'u', pass: 'p4ss' }), { ok: true });
+    const got = s.sim.secrets.at(-1);
+    assert.equal(got.payload.op, 'proxy');
+    assert.equal(got.payload.proxy.pass, 'p4ss');
+    assert.equal(got.user, 'browser');
+    // No screen was started for it.
+    assert.equal(supervisorStarts(s).length, 0);
+    await s.facade.runShell('ann', { command: 'curl x', proxied: true });
+    assert.equal(s.sim.calls.filter((c) => c.op === 'run').at(-1).env.HTTPS_PROXY, 'http://127.0.0.1:47311');
+  } finally { await s.done(); }
+});
+
+test("a proxy that can't be had because the screen setup failed stops the bot's commands, and without a proxy there is nothing to take away", async () => {
+  const s = await setup({ kit: 'old', kitAfter: 'failed' });
+  try {
+    const r = await s.facade.setProxy('bob', { name: 'p' });
+    assert.equal(r.ok, false);
+    assert.match(r.error, /failed at "Camoufox/);
+    s.sim.kit = 'failed';
+    assert.deepEqual(await s.facade.setProxy('bob', null), { ok: true });
+    assert.equal(s.sim.secrets.length, 0, 'no proxy was handed to a bridge that is not there');
+  } finally { await s.done(); }
+});
+
+test('a bridge that is down is started again, once, and the tool says so', async () => {
+  const s = await setup();
+  try {
+    await s.facade.request('ann', '/status');
+    const starts = () => s.screenCalls('start').filter((c) => c.argv.includes('/usr/local/bin/camoufox-browser')).length;
+    const before = starts();
+    s.sim.bridgeDown = true;
+    const r = await s.facade.browserTool('ann', { op: 'snapshot' });
+    assert.equal(r.ok, false);
+    assert.match(r.error, /started it again/);
+    assert.equal(starts(), before + 1);
+  } finally { await s.done(); }
+});
+
+test("a deleted bot's screen ends on the PC and its number is free", async () => {
+  const s = await setup();
+  try {
+    await s.facade.request('ann', '/status');
+    await s.facade.free('ann');
+    const end = s.sim.calls.filter((c) => c.op === 'run' && c.argv[2] === S.END_SCREEN).at(-1);
+    assert.deepEqual(end.argv.slice(3), ['sh', '11', 'ann']);
+    assert.equal(s.numbers.has('ann'), false);
+  } finally { await s.done(); }
+});

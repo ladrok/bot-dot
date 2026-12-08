@@ -905,5 +905,7 @@
   "A comment that was sent can no longer be changed.": "Gönderilmiş bir yorum artık değiştirilemez.",
   "Checking your own PC": "Kendi PC'sine bakıyor",
   "Not done: the owner links or removes their own PC, in Settings → Computer. Nothing was changed.": "Yapılmadı: kendi PC'sini sahibi Ayarlar → Bilgisayar'dan bağlar veya kaldırır. Hiçbir şey değiştirilmedi.",
-  "A PC can't reach your botdot yet.": "Hiçbir PC henüz botdot'una ulaşamıyor."
+  "A PC can't reach your botdot yet.": "Hiçbir PC henüz botdot'una ulaşamıyor.",
+  "Setting up the screens and browsers for your bots. This takes a few minutes, once.": "Botların için ekranlar ve tarayıcılar hazırlanıyor. Birkaç dakika sürer, yalnızca bir kez.",
+  "The screen setup failed at “{step}”. Your bots’ commands and files still work; its log is /opt/botdot/kit.log on the PC.": "Ekran kurulumu “{step}” adımında başarısız oldu. Botlarının komutları ve dosyaları çalışmaya devam ediyor; günlük PC'deki /opt/botdot/kit.log dosyasında."
 }

@@ -856,5 +856,7 @@
   "A comment that was sent can no longer be changed.": "보낸 댓글은 더 이상 바꿀 수 없어요.",
   "Checking your own PC": "내 PC 확인 중",
   "Not done: the owner links or removes their own PC, in Settings → Computer. Nothing was changed.": "하지 않았어요: 내 PC 연결과 제거는 소유자가 설정 → 컴퓨터에서 해요. 바뀐 것은 없어요.",
-  "A PC can't reach your botdot yet.": "PC가 아직 botdot에 연결할 수 없어요."
+  "A PC can't reach your botdot yet.": "PC가 아직 botdot에 연결할 수 없어요.",
+  "Setting up the screens and browsers for your bots. This takes a few minutes, once.": "봇의 화면과 브라우저를 준비하고 있어요. 몇 분 걸리지만 처음 한 번만 해요.",
+  "The screen setup failed at “{step}”. Your bots’ commands and files still work; its log is /opt/botdot/kit.log on the PC.": "화면 준비가 「{step}」 단계에서 실패했어요. 봇의 명령과 파일은 그대로 쓸 수 있어요. 로그는 PC의 /opt/botdot/kit.log에 있어요."
 }

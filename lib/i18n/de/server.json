@@ -927,5 +927,7 @@
   "A comment that was sent can no longer be changed.": "Ein gesendeter Kommentar lässt sich nicht mehr ändern.",
   "Checking your own PC": "Prüft deinen eigenen PC",
   "Not done: the owner links or removes their own PC, in Settings → Computer. Nothing was changed.": "Nicht erledigt: Den eigenen PC verbindet oder entfernt der Besitzer in Einstellungen → Computer. Es wurde nichts geändert.",
-  "A PC can't reach your botdot yet.": "Ein PC kann dein botdot noch nicht erreichen."
+  "A PC can't reach your botdot yet.": "Ein PC kann dein botdot noch nicht erreichen.",
+  "Setting up the screens and browsers for your bots. This takes a few minutes, once.": "Die Bildschirme und Browser für deine Bots werden eingerichtet. Das dauert einige Minuten, einmalig.",
+  "The screen setup failed at “{step}”. Your bots’ commands and files still work; its log is /opt/botdot/kit.log on the PC.": "Die Einrichtung der Bildschirme ist bei „{step}“ fehlgeschlagen. Befehle und Dateien deiner Bots funktionieren weiter; das Protokoll liegt in /opt/botdot/kit.log auf dem PC."
 }

@@ -865,5 +865,7 @@
   "A comment that was sent can no longer be changed.": "Een verstuurde reactie kun je niet meer wijzigen.",
   "Checking your own PC": "Je eigen pc controleren",
   "Not done: the owner links or removes their own PC, in Settings → Computer. Nothing was changed.": "Niet gedaan: de eigenaar koppelt of verwijdert de eigen pc in Instellingen → Computer. Er is niets gewijzigd.",
-  "A PC can't reach your botdot yet.": "Een pc kan je botdot nog niet bereiken."
+  "A PC can't reach your botdot yet.": "Een pc kan je botdot nog niet bereiken.",
+  "Setting up the screens and browsers for your bots. This takes a few minutes, once.": "De schermen en browsers voor je bots worden ingericht. Dat duurt een paar minuten, eenmalig.",
+  "The screen setup failed at “{step}”. Your bots’ commands and files still work; its log is /opt/botdot/kit.log on the PC.": "Het inrichten van de schermen is mislukt bij “{step}”. De opdrachten en bestanden van je bots werken nog; het logboek staat in /opt/botdot/kit.log op de pc."
 }

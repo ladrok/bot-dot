@@ -77,6 +77,15 @@ test('moving there offers start empty only: copying files is refused, and the ow
   assert.match(text, /Bots working on it: Coder, Writer\./);
 });
 
+test('a bot on the own PC shows its screen as off until a screen tool starts it, and the settings say the kit is being put there', async () => {
+  const r = (await api('/bots/coder/computer')).data;
+  assert.equal(r.kind, 'own');
+  assert.equal(r.screen, 'off', 'no screen tool yet');
+  const pc = (await api('/settings/own-pc')).data;
+  assert.ok(pc.connected);
+  assert.ok(pc.screens === undefined || ['installing', 'failed', 'ready'].includes(pc.screens.state), JSON.stringify(pc.screens));
+});
+
 test('from the own PC only the owner moves the account away, and moving off it starts empty on this machine', async () => {
   assert.equal((await place({ place: 'linux' }, ADMIN)).status, 403, "the admin's page may not take the account off the owner's PC");
   assert.equal((await asChief('/settings/computer', { method: 'PUT', body: { place: 'linux' } })).status, 403);

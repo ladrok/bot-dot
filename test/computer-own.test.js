@@ -32,7 +32,7 @@ async function setup({ place = 'own' } = {}) {
   const boatTouched = [];
   const kinds = { ann: place, bob: 'linux' };
   const screens = screensLib.create(dir);
-  const own = ownPcComputer.create({ pc, nameOf: () => null });
+  const own = ownPcComputer.create({ pc, nameOf: () => null, sleep: async () => {} });
   const computers = stand(touched);
   const boat = stand(boatTouched);
   const facade = screensLib.facade(computers, screens, { boat, own, kindOf: (id) => kinds[id] });
@@ -77,18 +77,19 @@ test('a PC that is away answers away to each tool, and nothing falls back to thi
   } finally { await s.done(); }
 });
 
-test("an own PC bot's screen calls say there is no screen yet, and never start the account's computer", async () => {
+test("an own PC bot's screen is the PC's, never the account's computer: its state, its proxy, its viewer", async () => {
   const s = await setup();
   try {
-    for (const name of ['request', 'typeSecret', 'browserTool', 'startProgram']) await assert.rejects(s.facade[name]('ann', {}), /Screens and the browser aren't on your own PC yet/, name);
-    assert.throws(() => s.facade.screenPipe('ann'), /aren't on your own PC yet/);
+    assert.throws(() => s.facade.screenPipe('ann'), /Watching the screen of your own PC isn't there yet/);
     assert.deepEqual(await s.facade.screenState('ann'), { state: 'off' });
-    assert.equal(await s.facade.ensure('ann'), 'own-pc');
     assert.equal(await s.facade.ensureMachine('ann'), 'own-pc');
-    assert.deepEqual((await s.facade.setProxy('ann', null)), { ok: true });
-    assert.equal((await s.facade.setProxy('ann', { name: 'p' })).ok, false, "a proxy that can't be had is said: nothing goes out directly");
     assert.deepEqual(await s.facade.inspect('ann'), { state: 'running' });
+    // A proxy that can't be had is said (here the PC has no setup for screens): nothing goes out directly, and nothing was asked elsewhere.
+    assert.equal((await s.facade.setProxy('ann', { name: 'p' })).ok, false);
     assert.deepEqual(s.touched, []);
+    await s.ws.close();
+    await waitFor(() => !s.pc.connected());
+    assert.deepEqual(await s.facade.screenState('ann'), { state: 'away' });
   } finally { await s.done(); }
 });
 

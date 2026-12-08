@@ -668,6 +668,15 @@ test('a failed job cancels the rest of its run, from a workflow that only that r
   assert.deepEqual(stop.on.workflow_run.types, ['in_progress']);
   assert.deepEqual(stop.on.workflow_run.workflows, [workflows['tests.yml'].name, workflows['ios.yml'].name]);
   assert.deepEqual(stop.permissions, { actions: 'write' });
+  // Pull requests only: a push to main shows its own full result, and ios.yml's `app` saves the caches near its end.
+  assert.equal(stop.jobs.watch.if, "github.event.workflow_run.event == 'pull_request'");
+  // The token has 1,000 calls an hour for every workflow: one call a loop (the attempt's jobs), a minute apart, and an
+  // end after a few errors in a row instead of a loop that hides them.
+  const script = stop.jobs.watch.steps[0].run;
+  assert.equal(script.match(/gh api /g).length, 1, 'one API call in the loop');
+  assert.match(script, /sleep 60\b/);
+  assert.match(script, /errors" -ge \d+/);
+  assert.doesNotMatch(script, /\|\| true\s*\)/, 'a failed read is not hidden');
   // It runs with a write token for a fork's pull request too: it never checks out or runs the pull request's code.
   assert.doesNotMatch(JSON.stringify(stop), /actions\/checkout|github\.event\.workflow_run\.(head|pull)/);
   // The workflows it watches grant no write access themselves, so a workflow that calls them is never asked for more.

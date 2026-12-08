@@ -580,7 +580,8 @@ const cases = [
       assert.equal(machine.exec('sh', '-c', 'test -e /run/botdot-accounts && echo there || echo gone'), 'gone');
       assert.equal(machine.exec('sh', '-c', 'grep "^botdot-" /etc/subuid /etc/subgid || true'), '', 'no sub-IDs of an account');
       assert.match(yes.stdout, /botdot's images in this machine's Docker: \d+, up to [\d.]+ GB/);
-      assert.ok(!machine.inner('image', 'ls', '--format', '{{.Repository}}').split('\n').some((r) => r.startsWith(REGISTRY)), "no image of botdot's registry stays (#2106)");
+      const imagesLeft = machine.inner('image', 'ls', '-a', '--digests', '--format', '{{.Repository}}:{{.Tag}}@{{.Digest}} {{.ID}}');
+      assert.ok(!imagesLeft.split('\n').some((r) => r.startsWith(REGISTRY)), `no image of botdot's registry stays (#2106):\n${imagesLeft}\n${yes.stdout}`);
 
       stage.step('Docker after the uninstall');
       const status = (p) => machine.exec('sh', '-c', `dpkg-query -W --showformat='\${Status}' ${p} 2>/dev/null || true`);

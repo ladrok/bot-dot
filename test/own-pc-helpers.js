@@ -6,7 +6,7 @@ const crypto = require('node:crypto');
 const { EventEmitter } = require('node:events');
 const { encode, Parser, acceptKey, OP } = require('../lib/ws');
 
-const HELLO = { type: 'hello', version: '1', host: 'homelab-vm', system: 'Ubuntu 24.04.5 LTS', cpus: 4, memory: 8 * 1024 ** 3 };
+const HELLO = { type: 'hello', version: '1', host: 'spare-pc-vm', system: 'Ubuntu 24.04.5 LTS', cpus: 4, memory: 8 * 1024 ** 3 };
 
 // Connects to `port` at `path`, asking to upgrade. Resolves to { status, ws } where ws is the fake connector's end
 // (null when the answer was not 101), and head: the raw answer's start, for a refusal's text.

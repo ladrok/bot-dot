@@ -85,7 +85,7 @@ test('a connector with the key links: connected with its name, CPUs and memory; 
     const { ws } = await connector({ port: s.port, key });
     const st = s.pc.status();
     assert.equal(st.connected, true);
-    assert.equal(st.name, 'homelab-vm');
+    assert.equal(st.name, 'spare-pc-vm');
     assert.equal(st.cpus, 4);
     assert.equal(st.memory, 8 * 1024 ** 3);
     assert.equal(st.system, 'Ubuntu 24.04.5 LTS');
@@ -96,12 +96,12 @@ test('a connector with the key links: connected with its name, CPUs and memory; 
     const away = s.pc.status();
     assert.equal(away.connected, false);
     assert.equal(away.awaySince, new Date(s.clock.t).toISOString());
-    assert.equal(away.name, 'homelab-vm', 'what it said of itself stays');
+    assert.equal(away.name, 'spare-pc-vm', 'what it said of itself stays');
     // It comes back by itself: connected again, a new since.
     s.clock.t += 60_000;
-    await connector({ port: s.port, key, hello: { host: 'homelab-vm2' } });
+    await connector({ port: s.port, key, hello: { host: 'spare-pc-vm2' } });
     assert.equal(s.pc.status().connected, true);
-    assert.equal(s.pc.status().name, 'homelab-vm2');
+    assert.equal(s.pc.status().name, 'spare-pc-vm2');
     assert.equal(s.pc.status().awaySince, undefined);
   } finally { await s.done(); }
 });

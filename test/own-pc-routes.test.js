@@ -105,19 +105,19 @@ test('the marked routes reach nothing else of botdot, and an unmarked request to
 test('a connector with the key connects: connected with its name, CPUs and memory; away with a time when it goes; refused with a wrong key', async () => {
   assert.equal((await dial({ port: srv.port, headers: { Host: HOST, 'X-Botdot-Key': 'wrong' } })).status, 401);
   assert.equal((await dial({ port: srv.port, path: '/link/other', headers: { Host: HOST, 'X-Botdot-Key': key } })).status, 401, "another account's address");
-  const { ws } = await connector({ port: srv.port, key, headers: { Host: HOST }, hello: { host: 'homelab', cpus: 6, memory: 16 * 1024 ** 3 } });
+  const { ws } = await connector({ port: srv.port, key, headers: { Host: HOST }, hello: { host: 'spare-pc', cpus: 6, memory: 16 * 1024 ** 3 } });
   const s = await state();
   assert.equal(s.connected, true);
-  assert.deepEqual([s.name, s.cpus, s.memory], ['homelab', 6, 16 * 1024 ** 3]);
+  assert.deepEqual([s.name, s.cpus, s.memory], ['spare-pc', 6, 16 * 1024 ** 3]);
   assert.ok(s.since);
   const status = (await asChief('/computer/own-pc')).data;
   assert.equal(status.connected, true);
-  assert.match(status.text, /^Own PC \(homelab, 6 CPUs, 16\.0 GB memory, Ubuntu 24\.04\.5 LTS\): Connected since .* No bot works on it yet\.$/);
+  assert.match(status.text, /^Own PC \(spare-pc, 6 CPUs, 16\.0 GB memory, Ubuntu 24\.04\.5 LTS\): Connected since .* No bot works on it yet\.$/);
   ws.close();
   await waitFor(async () => !(await state()).connected, { what: 'away' });
   const away = await state();
   assert.ok(away.awaySince);
-  assert.equal(away.name, 'homelab');
+  assert.equal(away.name, 'spare-pc');
   assert.match((await asChief('/computer/own-pc')).data.text, /Away since /);
 });
 

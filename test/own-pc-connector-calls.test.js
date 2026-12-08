@@ -115,7 +115,8 @@ open(${JSON.stringify(seen)}, 'w').write('\\n'.join(out))
   const s = await setup({ env: { PATH: `${bin}${path.delimiter}${process.env.PATH}`, BOTDOT_DETACH: 'systemd' } });
   try {
     const secret = 'sekrit "quoted" value\nwith a line';
-    const r = await s.pc.start({ argv: ['/usr/bin/botdot-run', '--keep', '--', 'tool'], env: { BOTDOT_SECRET: secret, PLAIN: 'x' }, cwd: '/workspace/ann' });
+    const shell = 'costs $5 and `date` and a \\ backslash';
+    const r = await s.pc.start({ argv: ['/usr/bin/botdot-run', '--keep', '--', 'tool'], env: { BOTDOT_SECRET: secret, PLAIN: 'x', SHELLISH: shell }, cwd: '/workspace/ann' });
     assert.equal(r.started, true);
     assert.match(r.unit, /^botdot-start-[a-z0-9]+$/);
     const text = fs.readFileSync(seen, 'utf8');
@@ -125,8 +126,9 @@ open(${JSON.stringify(seen)}, 'w').write('\\n'.join(out))
     assert.deepEqual(args.slice(args.indexOf('--') + 1), ['/usr/bin/botdot-run', '--keep', '--', 'tool']);
     assert.ok(!text.split('ENVFILE-MODE')[0].includes('sekrit'), 'the secret is on no argument');
     assert.match(text, /ENVFILE-MODE 600/);
-    assert.ok(text.includes('BOTDOT_SECRET="sekrit \\"quoted\\" value\\nwith a line"'), 'quoted for systemd');
+    assert.ok(text.includes('BOTDOT_SECRET="sekrit \\"quoted\\" value\nwith a line"'), 'quoted for systemd, its line break kept as one');
     assert.ok(text.includes('PLAIN="x"'));
+    assert.ok(text.includes('SHELLISH="costs \\$5 and \\`date\\` and a \\\\ backslash"'), '$, ` and \\ escaped for systemd');
     const file = args.find((a) => a.startsWith('EnvironmentFile=')).slice('EnvironmentFile='.length);
     assert.ok(!fs.existsSync(file), 'the file is removed once the unit is started');
   } finally { await s.done(); fs.rmSync(bin, { recursive: true, force: true }); }

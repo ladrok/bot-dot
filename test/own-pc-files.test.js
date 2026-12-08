@@ -119,3 +119,22 @@ test("a file that arrives in a group message while the run works reaches the PC 
   srv.release(rec);
   srv.unhold();
 });
+
+test("a bot on the own PC in a shared project gets no project folder made on the PC: the project stays on the account's computer", async () => {
+  // It joined the project on this machine's computer, and the account moved to the PC after.
+  const place = (p) => srv.api('/settings/computer', { method: 'PUT', body: { place: p } });
+  assert.equal((await place('linux')).status, 200);
+  const made = await srv.api('/projects', { method: 'POST', body: { name: 'Website', bots: [bot.id] } });
+  assert.equal(made.status, 201, JSON.stringify(made.data));
+  assert.equal((await place('own')).status, 200);
+  assert.equal((await srv.api(`/bots/${bot.id}`)).data.computer, 'own');
+  const before = calls.length;
+  const { run, rec, token } = await heldRun(srv, bot, 'Look at the site');
+  pcFiles.set(`/workspace/${bot.id}/notes.txt`, Buffer.from('notes'));
+  assert.equal((await self(srv, token, 'file', { path: `/workspace/${bot.id}/notes.txt` })).data.ok, true, 'the run used the PC');
+  srv.release(rec);
+  await srv.finished(run.id);
+  srv.unhold();
+  const sent = calls.slice(before).filter((c) => c.op === 'run' && JSON.stringify(c.argv).includes('/workspace/projects'));
+  assert.deepEqual(sent, [], 'no project folder is made on the PC');
+});

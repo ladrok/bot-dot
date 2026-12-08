@@ -426,10 +426,11 @@ def detach_mode():
 
 
 def env_file_text(env):
-    # systemd's EnvironmentFile: NAME="value", with \\ and \" and a line's end written out.
+    # systemd's EnvironmentFile: NAME="value". In double quotes it unescapes only \\, \", \` and \$, and keeps a raw line
+    # break as one (a written-out \n would reach the program as a backslash and an n).
     lines = []
     for k, v in env.items():
-        v = v.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+        v = v.replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$").replace("`", "\\`")
         lines.append('%s="%s"' % (k, v))
     return "\n".join(lines) + "\n"
 

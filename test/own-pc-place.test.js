@@ -95,5 +95,8 @@ test('Remove puts the account and its bots back on this machine, and the PC is t
   assert.equal((await api('/settings/computer')).data.place, 'linux');
   assert.equal(await computerOf('coder'), 'linux');
   assert.equal(await computerOf('writer'), 'linux');
+  // Saved, not only read so: a PC linked again later must not take back bots whose record still said own (#2129 review).
+  const saved = JSON.parse(fs.readFileSync(path.join(srv.dir, 'data', 'bots.json'), 'utf8'));
+  assert.deepEqual(saved.map((b) => [b.id, b.computer]), [['coder', 'linux'], ['writer', 'linux']], 'bots.json says linux');
   assert.equal((await place({ place: 'own' })).status, 400, 'no PC, no place');
 });

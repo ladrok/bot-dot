@@ -986,5 +986,7 @@
   "Your own PC is away. Its files can't be shown now, and nothing is shown from this machine instead.": "Twój własny komputer jest niedostępny. Jego plików nie można teraz pokazać i nic nie jest pokazywane w zamian z tej maszyny.",
   "A project's folder is on the account's computer and this bot's files are on your own PC: copy through On botdot.": "Folder projektu jest na komputerze konta, a pliki tego bota są na Twoim własnym komputerze: skopiuj przez „Na botdot”.",
   "{name} works on your own PC, and a shared project's folder is on the account's computer.": "{name} pracuje na Twoim własnym komputerze, a folder wspólnego projektu jest na komputerze konta.",
-  "The connector on your own PC is older than this botdot needs. Run the line from Settings → Computer on the PC again to update it.": "Łącznik na twoim własnym komputerze jest starszy, niż ten botdot potrzebuje. Uruchom na nim jeszcze raz linię z Ustawień → Komputer, żeby go zaktualizować."
+  "The connector on your own PC is older than this botdot needs. Run the line from Settings → Computer on the PC again to update it.": "Łącznik na twoim własnym komputerze jest starszy, niż ten botdot potrzebuje. Uruchom na nim jeszcze raz linię z Ustawień → Komputer, żeby go zaktualizować.",
+  "Your own PC is away since {since}. Its screen can't be shown now.": "Twój własny komputer jest niedostępny od {since}. Jego ekranu nie można teraz pokazać.",
+  "Your own PC is away. Its screen can't be shown now.": "Twój własny komputer jest niedostępny. Jego ekranu nie można teraz pokazać."
 }

@@ -207,7 +207,8 @@ test("a PC that is away: the viewer shows its note, no stream is opened and the 
   const before = streams.length;
   const note = await page();
   assert.equal(note.status, 503);
-  assert.match(note.body, /This bot's computer is turned off/);
+  assert.match(note.body, /Your own PC is away since \d{4}-\d\d-\d\d \d\d:\d\d UTC\./, 'the note says the PC is away, since when');
+  assert.doesNotMatch(note.body, /turned off/, 'an own PC that is away is not a computer turned off');
   assert.equal((await api('/bots/coder/computer')).data.screen, 'away');
   assert.notEqual(typeof (await view()), 'object', 'no socket to a PC that is away');
   assert.equal(streams.length, before);
@@ -230,4 +231,11 @@ test("an updated connector shows the screen again, and `features` announces the 
   const features = (await api('/version')).data.features;
   assert.ok(features.includes('own-pc-viewer'), 'the apps may offer the screen of the PC');
   assert.ok(features.includes('own-pc-screen'));
+});
+
+test("the note of a PC that is away says since when, or only that it is away, in the account's language", () => {
+  const screenPage = require('../lib/screen-page');
+  assert.equal(screenPage.notes('en', '2026-12-08 09:15 UTC').away, "Your own PC is away since 2026-12-08 09:15 UTC. Its screen can't be shown now.");
+  assert.equal(screenPage.notes('en').away, "Your own PC is away. Its screen can't be shown now.");
+  assert.match(screenPage.notes('pl', '2026-12-08 09:15 UTC').away, /niedostępny od 2026-12-08 09:15 UTC/);
 });

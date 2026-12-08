@@ -1097,9 +1097,9 @@ async function serveScreen(req, res, { botId, rest }) {
   const lang = B.settings.get().language; // the viewer and its notes speak the account's language (ADR 108)
   const { state } = file !== VIEWER_PAGE ? { state: 'running' } : boat ? { state: B.boatStream(botId) ? 'running' : 'stopped' } : await B.computers.screenState(botId);
   if (state !== 'running') {
-    const words = screenPage.notes(lang);
+    const words = screenPage.notes(lang, state === 'away' ? B.ownPcAwaySince() : '');
     res.writeHead(503, { 'Content-Type': HTML_UTF8 });
-    return res.end(screenNote(state === 'off' ? words.start : state === 'old' ? words.old : words.off, lang));
+    return res.end(screenNote(state === 'off' ? words.start : state === 'old' ? words.old : state === 'away' ? words.away : words.off, lang));
   }
   const headers = { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache', ...(file === VIEWER_PAGE ? { 'Content-Security-Policy': screenCsp(req) } : {}) };
   if (req.method === 'HEAD') { res.writeHead(200, headers); return res.end(); }

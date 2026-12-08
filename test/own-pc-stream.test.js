@@ -245,3 +245,35 @@ test('messages for a stream botdot does not have open, or one it has closed, cha
     assert.equal(s.pc.connected(), true);
   } finally { await s.done(); }
 });
+
+test("a PC that sends past botdot's window, or a bad piece, ends the stream and is told so, so it can't grow botdot's memory", async () => {
+  const play = (feed) => {
+    const sent = [];
+    const pipe = ownPcStream.create({ send: (m) => sent.push(m) });
+    pipe.opened(ownPcStream.WINDOW);
+    let why;
+    const closed = Promise.race([new Promise((resolve) => pipe.on('close', () => { why = pipe.why; resolve(); })), new Promise((resolve) => setTimeout(resolve, 500).unref())]);
+    feed(pipe); // the viewer reads nothing: no credit goes back
+    return { sent, pipe, closed, get why() { return why; } };
+  };
+  const piece = Buffer.alloc(ownPcStream.PIECE, 1).toString('base64');
+  const over = play((p) => { for (let i = 0; i <= ownPcStream.WINDOW / ownPcStream.PIECE; i++) p.got({ type: 'data', data: piece }); });
+  await over.closed;
+  assert.match(over.why, /window/);
+  assert.ok(over.sent.some((m) => m.type === 'end' && /window/.test(m.error)), 'the PC is told');
+  assert.ok(over.pipe.stdout.readableLength <= ownPcStream.WINDOW, 'botdot holds at most one window');
+
+  const within = play((p) => { for (let i = 0; i < ownPcStream.WINDOW / ownPcStream.PIECE; i++) p.got({ type: 'data', data: piece }); });
+  assert.equal(within.pipe.done, false, 'one whole window is the PC\'s to send');
+  within.pipe.kill();
+
+  for (const bad of [{ type: 'data', data: '' }, { type: 'data', data: Buffer.alloc(ownPcStream.PIECE + 1).toString('base64') }]) {
+    const b = play((p) => p.got(bad));
+    await b.closed;
+    assert.ok(b.why, 'a bad piece ends the stream, not dropped without a word');
+    assert.ok(b.sent.some((m) => m.type === 'end' && m.error));
+  }
+  const after = play((p) => { p.got({ type: 'half' }); p.got({ type: 'data', data: piece }); });
+  await after.closed;
+  assert.ok(after.why, 'bytes after the PC said it sends no more end the stream');
+});

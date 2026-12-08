@@ -155,8 +155,9 @@ function planner() {
     said = Math.max(said, all.length);
     return dropping ? [] : fresh;
   };
-  // The words of the message being written that were not given as pieces yet (a sentence that may still grow, held back).
-  const held = () => { if (!last) return ''; const got = pieces(last.clean, last); return [...got.pieces.slice(said), got.rest].filter(Boolean).join(' '); };
+  // The words of the message being written that were not given as pieces yet (a sentence that may still grow, held back);
+  // none once the owner spoke over it, whose growing text is not theirs to have cut off again.
+  const held = () => { if (!last || dropping) return ''; const got = pieces(last.clean, last); return [...got.pieces.slice(said), got.rest].filter(Boolean).join(' '); };
   return { draft: (text) => take(text, false), end: (reply) => take(reply, true), drop() { dropping = true; }, held };
 }
 

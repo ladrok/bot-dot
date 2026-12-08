@@ -644,17 +644,50 @@
     },
     {
      "drop": true,
-     "held": "Thi"
+     "held": ""
     },
     {
      "draft": "First thing here. Second thing here! Third thing. Fou",
      "say": [],
-     "held": "Fou"
+     "held": ""
     },
     {
      "end": "First thing here. Second thing here! Third thing. Fourth thing.",
      "say": [],
      "held": ""
+    }
+   ]
+  },
+  {
+   "name": "what was spoken over holds nothing while its text keeps growing, so a second cut-off does not repeat it, and the next message holds again once the draft is cleared",
+   "steps": [
+    {
+     "draft": "First thing here. Seco",
+     "say": [
+      "First thing here."
+     ],
+     "held": "Seco"
+    },
+    {
+     "drop": true,
+     "held": ""
+    },
+    {
+     "draft": "First thing here. Second thing here! Thi",
+     "say": [],
+     "held": ""
+    },
+    {
+     "draft": "",
+     "say": [],
+     "held": ""
+    },
+    {
+     "draft": "Next thing. Ano",
+     "say": [
+      "Next thing."
+     ],
+     "held": "Ano"
     }
    ]
   },

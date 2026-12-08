@@ -230,8 +230,9 @@ object SpeechText {
         /** The owner spoke over it: the rest of the message being written is not said. */
         fun drop() { dropping = true }
 
-        /** The words of the message being written that were not given as pieces yet (a sentence that may still grow, held back). */
+        /** The words of the message being written that were not given as pieces yet (a sentence that may still grow, held back); none once the owner spoke over it. */
         fun held(): String {
+            if (dropping) return ""
             val (clean, lead, final) = last ?: return ""
             val got = pieces(clean, lead = lead, final = final)
             return (got.pieces.drop(said) + got.rest).filter { it.isNotEmpty() }.joinToString(" ")

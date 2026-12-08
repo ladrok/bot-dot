@@ -6,11 +6,11 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
@@ -71,11 +71,17 @@ class VoiceConversation(
     private val _bar = MutableStateFlow(VoiceBar())
     /** What the bar shows; [VoiceBar.open] is false once the conversation ended. */
     val bar: StateFlow<VoiceBar> = _bar
-    private val _notices = MutableSharedFlow<String>(extraBufferCapacity = 8)
-    /** What the owner is told: the microphone can't be used, speech could not be made, the connection was lost. */
-    val notices: SharedFlow<String> = _notices
+    private val _notices = Channel<String>(Channel.UNLIMITED)
+    /**
+     * What the owner is told: the microphone can't be used, speech could not be made, the connection was lost, a message
+     * was not sent. The flow ends, after the last notice, once the conversation is hung up and the sends it made are over
+     * (a send in flight when the owner hangs up can still fail, and its "Not sent" still reaches the chat), so whoever
+     * collects it holds nothing of an ended conversation. One collector.
+     */
+    val notices: Flow<String> = _notices.receiveAsFlow()
+    private var sendsInFlight = 0
 
-    private val player = VoicePlayer(scope, now, ports.speech, ports.out) { if (!spokeFailed) { spokeFailed = true; _notices.tryEmit(tr("Couldn't speak the reply. Check the ElevenLabs key in Settings.")) } }
+    private val player = VoicePlayer(scope, now, ports.speech, ports.out) { if (!spokeFailed) { spokeFailed = true; _notices.trySend(tr("Couldn't speak the reply. Check the ElevenLabs key in Settings.")) } }
     private var spokeFailed = false
     private var closed = false
     @Volatile private var muted = false
@@ -125,7 +131,7 @@ class VoiceConversation(
                 throw e
             } catch (e: Exception) {
                 if (closed) return@launch
-                _notices.tryEmit(if (e is VoiceMic.Unavailable) tr("Can't use the microphone. Allow it for botdot in Android's settings.") else e.message ?: tr("Couldn't start the voice conversation."))
+                _notices.trySend(if (e is VoiceMic.Unavailable) tr("Can't use the microphone. Allow it for botdot in Android's settings.") else e.message ?: tr("Couldn't start the voice conversation."))
                 hangUp()
                 return@launch
             }
@@ -166,7 +172,7 @@ class VoiceConversation(
         connection = null
         socket = null
         socketOpen = false
-        if (++failures > 3) { _notices.tryEmit(tr("The voice conversation ended: botdot lost the connection to ElevenLabs.")); hangUp(); return }
+        if (++failures > 3) { _notices.trySend(tr("The voice conversation ended: botdot lost the connection to ElevenLabs.")); hangUp(); return }
         scope.launch {
             delay(1000L * failures)
             if (!closed) try { openSocket() } catch (e: CancellationException) { throw e } catch (e: Exception) { if (!closed) reconnect() }
@@ -192,7 +198,7 @@ class VoiceConversation(
             }
             is Voice.Heard.Failed -> {
                 ports.log("[voice] ${h.type}: ${h.message}")
-                if (Voice.endsConversation(h)) { _notices.tryEmit(tr("ElevenLabs refused the voice conversation. Check the key and the plan in ElevenLabs.")); hangUp() }
+                if (Voice.endsConversation(h)) { _notices.trySend(tr("ElevenLabs refused the voice conversation. Check the key and the plan in ElevenLabs.")); hangUp() }
             }
         }
     }
@@ -211,21 +217,27 @@ class VoiceConversation(
         scope.launch { ensureFillers() } // a no-op unless the voice changed
         t.timer = scope.launch { delay(FILLER_AFTER_MS); acknowledge(t) }
         sending = true
+        sendsInFlight++
         scope.launch {
             try {
                 val why = sends.withLock { ports.send(text) }
-                if (why == null) mark(t, "sent") else { t.timer?.cancel(); if (turn === t) turn = null; _notices.tryEmit(why) }
+                if (why == null) mark(t, "sent") else { t.timer?.cancel(); if (turn === t) turn = null; _notices.trySend(why) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 t.timer?.cancel()
                 if (turn === t) turn = null
-                _notices.tryEmit(e.message ?: tr("Couldn't send"))
+                _notices.trySend(e.message ?: tr("Couldn't send"))
             }
             sending = false
+            sendsInFlight--
             draw()
+            settle()
         }
     }
+
+    // The conversation is over and nothing it sent is still on its way: no notice can come, the flow of them ends.
+    private fun settle() { if (closed && sendsInFlight == 0) _notices.close() }
 
     // ---------- the replies ----------
 
@@ -306,6 +318,7 @@ class VoiceConversation(
     // Made through the same /api/voice/speak as the reply, once for the conversation and again only when the voice (or the
     // language) is not the one they were made in. A filler that could not be made is left out: it is never an error.
     private fun ensureFillers() {
+        if (closed) return
         val key = fillerKey()
         if (fillersKey == key) return
         fillersKey = key
@@ -417,6 +430,11 @@ class VoiceConversation(
         turn?.timer?.cancel()
         fillerJob?.cancel()
         releaseLines()
+        // The fillers and the planners are of this conversation: let go of them, the chat's model may keep it a long while.
+        ackFillers = ArrayList()
+        stillFillers = ArrayList()
+        lastFiller.clear()
+        planners.clear()
         jobs.forEach { it.cancel() }
         player.stop()
         connection = null
@@ -425,6 +443,7 @@ class VoiceConversation(
         socketOpen = false
         runCatching { ports.mic.stop() }
         _bar.value = VoiceBar(open = false, muted = muted)
+        settle()
     }
 
     companion object {

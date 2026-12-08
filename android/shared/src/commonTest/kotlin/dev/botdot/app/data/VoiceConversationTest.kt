@@ -473,4 +473,36 @@ class VoiceConversationTest {
         assertEquals(listOf("One."), r.out.played, "nothing more is said")
         assertNull(r.sockets.opened.single().sent.singleOrNull { it.contains("committed") })
     }
+
+    @Test fun aSendStillOnItsWayWhenTheOwnerHangsUpCanStillSayItWasNotSent() = runTest {
+        val r = Rig(this).also { it.start() }
+        r.holdSend = CompletableDeferred()
+        r.said("go"); r.time(10)
+        r.conversation.hangUp(); r.go()
+        r.refuse = "Not sent: can't reach botdot."
+        r.holdSend!!.complete(Unit); r.go()
+        assertEquals(listOf("Not sent: can't reach botdot."), r.notices)
+    }
+
+    @Test fun theNoticesEndOnceTheConversationIsOverAndItsLastSendIs() = runTest {
+        val r = Rig(this).also { it.start() }
+        var ended = false
+        backgroundScope.launch { r.conversation.notices.collect { }; ended = true }
+        r.holdSend = CompletableDeferred()
+        r.said("go"); r.time(10)
+        r.conversation.hangUp(); r.go()
+        assertFalse(ended, "a send is still on its way")
+        r.holdSend!!.complete(Unit); r.go()
+        assertTrue(ended)
+    }
+
+    @Test fun theNoticesEndAtOnceWhenNothingIsOnItsWay() = runTest {
+        val r = Rig(this).also { it.start() }
+        var ended = false
+        backgroundScope.launch { r.conversation.notices.collect { }; ended = true }
+        r.go()
+        assertFalse(ended, "the conversation goes on")
+        r.conversation.hangUp(); r.go()
+        assertTrue(ended)
+    }
 }

@@ -36,6 +36,7 @@ import dev.botdot.app.data.VoiceInfo
 import dev.botdot.app.data.VoiceLine
 import dev.botdot.app.data.tr
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 
@@ -93,6 +94,7 @@ class VoiceCall(
         private set
     private var conversation: VoiceConversation? = null
     private var focus: AudioFocusRequest? = null
+    private var barJob: Job? = null
 
     val on: Boolean get() = conversation != null
 
@@ -102,7 +104,9 @@ class VoiceCall(
         conversation = c
         bar = c.bar.value
         takeFocus()
-        scope.launch { c.bar.collect { b -> if (conversation === c) { if (b.open) bar = b else close(c) } } }
+        // The bar's flow never ends: its collector is cancelled when the conversation is closed. The notices end by
+        // themselves once the conversation is over and its last send has (a send still on its way can say "Not sent").
+        barJob = scope.launch { c.bar.collect { b -> if (conversation === c) { if (b.open) bar = b else close(c) } } }
         scope.launch { c.notices.collect { say(it) } }
         c.start()
     }
@@ -114,6 +118,8 @@ class VoiceCall(
     private fun close(c: VoiceConversation) {
         if (conversation !== c) return
         conversation = null
+        barJob?.cancel()
+        barJob = null
         bar = null
         giveFocus()
     }

@@ -12,6 +12,7 @@ const path = require('node:path');
 const http = require('node:http');
 const ownPc = require('../lib/own-pc');
 const ownPcKit = require('../lib/own-pc-kit');
+const ownPcScreens = require('../lib/own-pc-screens');
 const ownPcComputer = require('../lib/own-pc-computer');
 const screensLib = require('../lib/computer-screens');
 const S = require('../lib/computer-scripts');
@@ -88,11 +89,12 @@ async function setup({ kit = 'ready', kitAfter = 'ready', looks = 0, early = fal
   const use = { on: inUse };
   computer = ownPcComputer.create({ pc, nameOf: (id) => id, screens: numbers, sleep: async () => {}, now: clock.now, kitEarly: early, inUse: () => use.on });
   const stand = new Proxy({}, { get: (_o, name) => (...args) => { throw new Error(`the account's computer was asked: ${String(name)}`); } });
-  const facade = screensLib.facade(stand, numbers, { own: computer, kindOf: () => 'own', now: clock.now, nameOf: (id) => id });
+  const kinds = {}; // a bot's computer when it is not the own PC: a test sets `s.kinds.ann = 'linux'` to move it
+  const facade = screensLib.facade(stand, numbers, { own: computer, kindOf: (id) => kinds[id] || 'own', now: clock.now, nameOf: (id) => id });
   const screenCalls = (op) => sim.calls.filter((c) => c.op === op);
   link = await dial();
   return {
-    pc, computer, facade, sim, clock, dial, screenCalls, numbers, use, dir,
+    pc, computer, facade, sim, clock, dial, screenCalls, numbers, use, dir, kinds,
     get ws() { return link.ws; },
     set link(l) { link = l; },
     async done() { pc.close(); await new Promise((r) => server.close(r)); fs.rmSync(dir, { recursive: true, force: true }); },
@@ -490,6 +492,89 @@ test("a proxy that can't be handed to the new bridge fails the screen tool with 
   } finally { await s.done(); }
 });
 
+// A bridge that setProxy starts is the facade's to end, as a screen is (#2124 review): a proxied bot that only runs commands has no
+// screen, but its bridge's forwarder is signed into the account's proxy and /home/browser/proxy-<n>.json holds the login.
+const droppedFiles = (s) => s.sim.calls.filter((c) => c.op === 'run' && c.argv[2] === ownPcScreens.DROP_PROXY_FILE && c.argv[4] === '11');
+const restRuns = (s) => s.sim.calls.filter((c) => c.op === 'run' && c.argv[2] === S.REST_SCREEN && c.argv[4] === '11');
+async function proxiedCommandsOnly(s) {
+  assert.deepEqual(await s.facade.setProxy('ann', PROXY), { ok: true });
+  await s.facade.runShell('ann', { command: 'curl x', proxied: true });
+  assert.equal(supervisorStarts(s).length, 0, 'no screen was ever started');
+  assert.equal(restRuns(s).length, 0);
+}
+
+test("a proxied bot that only runs commands, and then moves off the PC: its bridge ends there and its proxy file is removed", async () => {
+  const s = await setup();
+  try {
+    await proxiedCommandsOnly(s);
+    assert.equal(await s.facade.leave('ann'), false, 'it is still on the PC');
+    s.kinds.ann = 'linux';
+    assert.equal(await s.facade.leave('ann'), true);
+    assert.equal(restRuns(s).length, 1, 'REST_SCREEN ran on the PC, where the bridge and its forwarder are');
+    assert.equal(droppedFiles(s).length, 1, 'and its proxy file is taken away');
+    assert.ok(s.sim.calls.indexOf(droppedFiles(s)[0]) > s.sim.calls.indexOf(restRuns(s)[0]), 'after the bridge stopped');
+    assert.equal(await s.facade.leave('ann'), false, 'ended once');
+  } finally { await s.done(); }
+});
+
+test("a proxied bot that only runs commands: removing the PC ends its bridge and takes its proxy file away", async () => {
+  const s = await setup();
+  try {
+    await proxiedCommandsOnly(s);
+    assert.deepEqual(await s.facade.endOwnScreens(), ['ann']);
+    assert.equal(restRuns(s).length, 1);
+    assert.equal(droppedFiles(s).length, 1);
+    assert.deepEqual(await s.facade.endOwnScreens(), [], 'ended once');
+  } finally { await s.done(); }
+});
+
+test("a proxied bot that only runs commands rests after 30 minutes unused, and its commands keep its bridge from resting", async () => {
+  const s = await setup();
+  try {
+    await proxiedCommandsOnly(s);
+    s.clock.tick(20 * 60_000);
+    await s.facade.runShell('ann', { command: 'curl y', proxied: true });
+    s.clock.tick(20 * 60_000);
+    assert.deepEqual(await s.facade.restIdle(), [], '20 minutes since its last proxied command');
+    s.clock.tick(11 * 60_000);
+    assert.deepEqual(await s.facade.restIdle(), ['ann']);
+    assert.equal(restRuns(s).length, 1);
+    assert.equal(droppedFiles(s).length, 1);
+    // Its next run gives the proxy again, and the bridge it starts is the facade's again.
+    assert.deepEqual(await s.facade.setProxy('ann', PROXY), { ok: true });
+    assert.equal(proxyHands(s).length, 2);
+    s.clock.tick(31 * 60_000);
+    assert.deepEqual(await s.facade.restIdle(), ['ann']);
+  } finally { await s.done(); }
+});
+
+test("a bridge that is rested and its screen started again gets the proxy again, as its proxy file is gone", async () => {
+  const s = await setup();
+  try {
+    assert.deepEqual(await s.facade.setProxy('ann', PROXY), { ok: true });
+    await s.facade.request('ann', '/status');
+    s.clock.tick(31 * 60_000);
+    assert.deepEqual(await s.facade.restIdle(), ['ann']);
+    assert.equal(droppedFiles(s).length, 1);
+    await s.facade.request('ann', '/status');
+    assert.equal(proxyHands(s).length, 2, 'handed to the new bridge');
+    assert.equal(proxyFileRms(s).length, 0, "the bot's own proxy is not taken away");
+  } finally { await s.done(); }
+});
+
+test("a bot that clears its proxy has nothing to track, and a proxy that can't be had still leaves its bridge to end", async () => {
+  const s = await setup();
+  try {
+    assert.deepEqual(await s.facade.setProxy('ann', null), { ok: true });
+    s.clock.tick(31 * 60_000);
+    assert.deepEqual(await s.facade.restIdle(), []);
+    s.sim.proxyFails = true;
+    assert.equal((await s.facade.setProxy('ann', PROXY)).ok, false);
+    s.clock.tick(31 * 60_000);
+    assert.deepEqual(await s.facade.restIdle(), ['ann'], 'the bridge may be running with the login');
+  } finally { await s.done(); }
+});
+
 test('a bridge that is down is started again, once, and the tool says so', async () => {
   const s = await setup();
   try {
@@ -608,9 +693,9 @@ test('a screen of no known place that is rested or ended sets up no PC that no b
     await s.computer.freeScreen('ann');
     assert.deepEqual(setsUp(s).map((c) => c.op), [], 'nothing was set up on the PC');
     assert.equal(s.sim.kitStarts, 0);
-    // What was sent are the ends alone, as root.
+    // What was sent are the ends alone (and the removal of a proxy file), as root.
     const runs = s.screenCalls('run');
-    assert.ok(runs.length > 0 && runs.every((c) => c.argv[2] === S.REST_SCREEN || c.argv[2] === S.END_SCREEN), runs.map((c) => String(c.argv?.[2]).slice(0, 40)).join(' | '));
+    assert.ok(runs.length > 0 && runs.every((c) => c.argv[2] === S.REST_SCREEN || c.argv[2] === S.END_SCREEN || c.argv[2] === ownPcScreens.DROP_PROXY_FILE), runs.map((c) => String(c.argv?.[2]).slice(0, 40)).join(' | '));
     assert.ok(runs.every((c) => !c.user));
   } finally { await s.done(); }
 });

@@ -20,6 +20,12 @@
 # to apply (the kit stops when a repo file no longer says what it replaces): they listen on all interfaces (VNC
 # `-localhost no`, computer-server `--host 0.0.0.0`, websockify on every address), which is fine in a container with a
 # firewall of its own and open to the whole LAN on a PC. The kit makes the three loopback only.
+#
+# Loopback is every local user's, though, and these services hand out root (computer-server and the desktop run as box, who has
+# sudo; the bridge's forwarder is signed into the bot's proxy). So the kit also loads one firewall table of botdot's own, `inet
+# botdot` (botdot-screens.nft), at each boot by a systemd unit of its own, which turns away a new connection to the screens'
+# ports on lo unless it is root's, box's or browser's. It changes no other table and none of the machine's own rules, ufw or
+# iptables, and does not touch its nftables.conf or nftables.service.
 set -eu
 set -f # no globbing: the pins below hold brackets
 
@@ -79,8 +85,9 @@ CAMOUFOX_PINS='camoufox[geoip]==0.5.9 certifi==2026.10.23'
 # cua's computer-server drives the screen with. It cannot be opened from where this was written, so the list is read
 # from what the repo's files call (each named below) and from what the Firefox of Ubuntu depends on; the end of the
 # Camoufox step checks the browser for missing libraries (ldd) and names them.
-# tools a bot and the kit use, which the minimal server may lack
-BASE_PKGS="ca-certificates curl git unzip sudo openssh-client procps psmisc iproute2 python3 python3-venv python3-dev python3-tk gcc"
+# tools a bot and the kit use, which the minimal server may lack (nftables: the `nft` that loads botdot's own table; the package's
+# own service stays as the package leaves it, and nothing here starts it or reads its nftables.conf)
+BASE_PKGS="ca-certificates curl git unzip sudo openssh-client procps psmisc iproute2 python3 python3-venv python3-dev python3-tk gcc nftables"
 # the screen: Xtigervnc and its vncserver (botdot-desktop), xauth and the keyboard tools Xtigervnc starts with, xhost,
 # xset and xsetroot (botdot-desktop, botdot-xstartup), xdpyinfo (camoufox-browser's screen size), dbus-launch and
 # xfwm4 (botdot-xstartup), xfconf-query and the Greybird theme (botdot-desktop), supervisord (botdot-screen.conf), a terminal
@@ -91,7 +98,7 @@ CUA_PKGS="xdotool xclip xsel scrot wmctrl"
 FIREFOX_PKGS="libgtk-3-0t64 libdbus-glib-1-2 libasound2t64 libx11-xcb1 libxtst6 libxt6t64 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libxcursor1 libxi6 libxcb-shm0 libgl1 libegl1 libgbm1"
 
 # ---- is the kit current? ----------------------------------------------------------------------------------------
-KIT_FILES="botdot-desktop botdot-screen.conf botdot-xstartup camoufox-browser camoufox.desktop camoufox-helper.desktop"
+KIT_FILES="botdot-desktop botdot-screen.conf botdot-xstartup camoufox-browser camoufox.desktop camoufox-helper.desktop botdot-screens.nft"
 for f in $KIT_FILES; do [ -f "$FROM/$f" ] || die "$FROM/$f is missing: botdot puts it there"; done
 if [ "$(cat "$OPT/kit-version" 2>/dev/null || true)" = "$VERSION" ] && [ ! -e "$OPT/kit-failed" ] \
    && id box >/dev/null 2>&1 && [ -x /opt/camoufox/bin/python ] && [ -x /opt/computer-server/venv/bin/python ]; then
@@ -193,6 +200,49 @@ printf 'box ALL=(ALL:ALL) NOPASSWD: ALL\n' >"$TMP/sudoers"
 chmod 0440 "$TMP/sudoers"
 visudo -cf "$TMP/sudoers" >>"$LOG" 2>&1
 put 440 "$TMP/sudoers" /etc/sudoers.d/botdot-box
+
+step "botdot's firewall table for the screens"
+# One table of botdot's own, `inet botdot`: a new connection on lo to a screen's ports is turned away unless it is root's, box's or
+# browser's (botdot-screens.nft says why). It is loaded from /etc/botdot/screens.nft by a unit of its own at each boot; the machine's
+# nftables.conf, nftables.service, ufw and iptables are not read, started, changed or flushed. A screen is never started without it:
+# a step that fails here fails the kit, and botdot starts no screen.
+[ -x /usr/sbin/nft ] || die "nft is not at /usr/sbin/nft: the package nftables did not install it"
+BOX_UID=$(id -u box)
+BROWSER_UID=$(id -u browser)
+sed -e "s/@BOX_UID@/$BOX_UID/" -e "s/@BROWSER_UID@/$BROWSER_UID/" "$FROM/botdot-screens.nft" >"$TMP/screens.nft"
+if grep -q '@' "$TMP/screens.nft"; then die "botdot-screens.nft has a placeholder the kit does not fill in"; fi
+/usr/sbin/nft -c -f "$TMP/screens.nft" >>"$LOG" 2>&1 || die "botdot's firewall table for the screens does not check (see the log)"
+dir 755 root root /etc/botdot
+put 644 "$TMP/screens.nft" /etc/botdot/screens.nft
+# After nftables.service (and restarted with it), so that a `flush ruleset` of the machine's own at boot never takes the table away.
+cat >"$TMP/botdot-screens-firewall.service" <<'UNIT'
+[Unit]
+Description=botdot's firewall table for the screens of its bots (their loopback ports answer root, box and browser only)
+DefaultDependencies=no
+After=nftables.service
+PartOf=nftables.service
+Before=network-pre.target
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/botdot/screens.nft
+ExecReload=/usr/sbin/nft -f /etc/botdot/screens.nft
+ExecStop=-/usr/sbin/nft delete table inet botdot
+
+[Install]
+WantedBy=sysinit.target
+UNIT
+if ! cmp -s "$TMP/botdot-screens-firewall.service" /etc/systemd/system/botdot-screens-firewall.service 2>/dev/null; then
+  put 644 "$TMP/botdot-screens-firewall.service" /etc/systemd/system/botdot-screens-firewall.service
+  run systemctl daemon-reload
+fi
+run systemctl enable botdot-screens-firewall.service
+# In force now, whatever the unit's state: one transaction, which replaces the table of an older kit.
+run /usr/sbin/nft -f /etc/botdot/screens.nft
+run systemctl start botdot-screens-firewall.service
+/usr/sbin/nft list table inet botdot >/dev/null 2>&1 || die "botdot's firewall table for the screens is not loaded"
 
 step "folders"
 # Camoufox's launcher, the bridge's socket and the desktop's pid files, as the Dockerfile makes them. /run is new at

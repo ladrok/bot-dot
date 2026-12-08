@@ -8,6 +8,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const ownPcKit = require('../lib/own-pc-kit');
+const { screenPorts, MAX_SCREENS } = require('../lib/screen-ports');
+const ownPcScreensSource = fs.readFileSync(path.join(__dirname, '..', 'lib', 'own-pc-screens.js'), 'utf8');
 
 const DESKTOP = path.join(__dirname, '..', 'deploy', 'desktop');
 const read = (name) => fs.readFileSync(path.join(DESKTOP, name), 'utf8');
@@ -82,9 +84,85 @@ test('the kit sends its own stderr to its log right after it opens it, and keeps
 });
 
 test('the kit keeps the bridge and the screens off the network and the machine\'s own files alone', () => {
-  // It sets up users, folders and /opt only; it never touches sshd, a firewall or the machine's own desktop.
-  for (const word of ['sshd_config', 'ufw ', 'iptables', 'nftables', 'passwd box', 'authorized_keys']) assert.ok(!kit.includes(word), word);
+  // It sets up users, folders and /opt only; it never touches sshd, the machine's own firewall or its own desktop.
+  const code = kit.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
+  for (const word of ['sshd_config', 'ufw', 'iptables', 'ip6tables', 'firewalld', 'passwd box', 'authorized_keys']) assert.ok(!code.includes(word), word);
   assert.match(kit, /\[ "\$OS_ID" = ubuntu \] && \[ "\$OS_VERSION_ID" = 24\.04 \]/, 'only Ubuntu 24.04');
+});
+
+// On a PC every local user reaches the loopback, and computer-server (as box, who has sudo), the VNC desktop and the proxy's
+// forwarder hand out root and the bot's paid proxy (#2124 review). The kit loads one table of botdot's own that turns away a
+// new connection to those ports unless it is root's, box's or browser's, and nothing else of the machine's firewall.
+const rules = read('botdot-screens.nft');
+const ruleLine = rules.split('\n').find((l) => /^\s*oifname /.test(l));
+
+test("the kit's firewall change is botdot's own table `inet botdot` and nothing of the machine's own: no flush, no other table, no nftables.conf, no nftables.service", () => {
+  const code = (text) => text.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
+  const tables = [...code(rules).matchAll(/^\s*(?:add |delete )?table (\S+) (\S+)/gm)].map((m) => `${m[1]} ${m[2]}`);
+  assert.deepEqual([...new Set(tables)], ['inet botdot'], 'only its own table is named');
+  assert.match(code(rules), /^table inet botdot\ndelete table inet botdot\ntable inet botdot \{/m, 'replaced in one load, never added twice');
+  assert.doesNotMatch(code(rules), /flush|ruleset|include/);
+  assert.equal([...code(rules).matchAll(/\bchain \S+/g)].length, 1, 'one chain');
+  assert.match(code(rules), /type filter hook output priority 0; policy accept;/, 'on output, and it drops nothing by itself');
+  // Every call of nft in the kit, and in the unit it writes, is one of these four, on the kit's own file or table.
+  const unit = kit.match(/<<'UNIT'\n([\s\S]*?)\nUNIT\n/)[1];
+  const calls = [...(code(kit).replace(unit, '') + '\n' + unit).matchAll(/^.*\/usr\/sbin\/nft\b.*$/gm)]
+    .map((m) => m[0].trim().replace(/^run /, '').replace(/ (\|\||>>?|2>&1).*$/, '').replace(/^\[ -x \/usr\/sbin\/nft \]$/, '-x'));
+  assert.deepEqual([...new Set(calls)].sort(), [
+    '-x',
+    '/usr/sbin/nft -c -f "$TMP/screens.nft"',
+    '/usr/sbin/nft -f /etc/botdot/screens.nft',
+    '/usr/sbin/nft list table inet botdot',
+    'ExecReload=/usr/sbin/nft -f /etc/botdot/screens.nft',
+    'ExecStart=/usr/sbin/nft -f /etc/botdot/screens.nft',
+    'ExecStop=-/usr/sbin/nft delete table inet botdot',
+  ].sort());
+  for (const word of ['nftables.conf', 'flush', '/etc/nftables', 'nft add', 'nft delete rule', 'nft -f /etc/nftables']) assert.ok(!code(kit).includes(word), word);
+  // The service of the package nftables is never started, enabled, restarted or stopped by the kit; its unit only goes after it.
+  assert.doesNotMatch(code(kit), /systemctl\s+\S+\s+nftables/);
+  assert.match(unit, /^After=nftables\.service$/m);
+  assert.match(unit, /^PartOf=nftables\.service$/m);
+  assert.match(unit, /^WantedBy=sysinit\.target$/m, 'loaded at every boot');
+  assert.match(unit, /^Type=oneshot$/m);
+  assert.match(kit, /run systemctl enable botdot-screens-firewall\.service/);
+  assert.match(kit, /put 644 "\$TMP\/screens\.nft" \/etc\/botdot\/screens\.nft/, 'a file of its own under /etc/botdot');
+  assert.match(kit, /^BASE_PKGS="[^"]* nftables"$/m, 'nft is there');
+});
+
+test("the table turns away a new connection on lo to every port of every screen unless it is root's, box's or browser's, and the ports are lib/screen-ports.js's", () => {
+  // The ranges of the rule are the screens' ports, for every screen number there can be.
+  const all = Array.from({ length: MAX_SCREENS }, (_, i) => screenPorts({ bot: 'a', screen: i + 1 }));
+  const range = (key) => `${Math.min(...all.map((p) => p[key]))}-${Math.max(...all.map((p) => p[key]))}`;
+  const wanted = ['vnc', 'novnc', 'api', 'browser', 'proxy'].map(range);
+  const set = ruleLine.match(/tcp dport \{ ([^}]+) \}/)[1].split(/,\s*/);
+  assert.deepEqual(set, wanted, 'VNC, websockify, computer-server, the bridge\'s opener and the forwarder, exactly');
+  assert.deepEqual(set, ['5911-5999', '6111-6199', '8111-8199', '47211-47299', '47311-47399']);
+  // On the loopback only, new connections only, the owners that may.
+  assert.match(ruleLine, /^\s*oifname "lo" ct state new tcp dport /);
+  assert.match(ruleLine, /meta skuid != \{ 0, @BOX_UID@, @BROWSER_UID@ \} reject with tcp reset$/);
+  assert.equal(rules.split('\n').filter((l) => /^\s*oifname /.test(l)).length, 1, 'one rule');
+  // The kit fills in the ids of the two users it makes, and checks and loads it before a screen can start.
+  assert.match(kit, /BOX_UID=\$\(id -u box\)/);
+  assert.match(kit, /BROWSER_UID=\$\(id -u browser\)/);
+  assert.ok(kit.indexOf('step "the users box and browser"') < kit.indexOf('step "botdot\'s firewall table for the screens"'), 'after the users exist');
+  assert.ok(kit.indexOf('step "botdot\'s firewall table for the screens"') < kit.indexOf('step "computer-server"'));
+  assert.ok(kit.indexOf('step "botdot\'s firewall table for the screens"') < kit.indexOf('printf \'%s\\n\' "$VERSION" >"$OPT/kit-version"'), 'a kit that could not load it is not done');
+  assert.match(kit, /nft -c -f "\$TMP\/screens\.nft"[^\n]*\|\| die /, 'checked before it replaces anything');
+  // Those that must get through do: botdot's connector is root (calls 6 and 7), the bots' commands and the screen's services are
+  // box, Camoufox is browser.
+  assert.match(ownPcScreensSource, /user: 'box'/);
+  assert.match(ownPcScreensSource, /user: BROWSER_USER/);
+});
+
+test("the table's placeholders are filled and it loads: checked with nft itself where there is one (not on every machine)", { skip: (() => { try { execFileSync('nft', ['--version'], { stdio: 'pipe' }); return false; } catch { return 'nft is not on this machine'; } })() }, (t) => {
+  const filled = rules.replace('@BOX_UID@', '1001').replace('@BROWSER_UID@', '1002');
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'own-kit-nft-'));
+  const file = path.join(dir, 'screens.nft');
+  fs.writeFileSync(file, filled);
+  try { execFileSync('nft', ['-c', '-f', file], { stdio: 'pipe' }); } catch (e) {
+    if (/Operation not permitted|permission/i.test(String(e.stderr))) return t.skip('nft needs root here');
+    throw new Error(String(e.stderr));
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('its version is a hash of its files: the same files, the same version; any file changed, another', () => {

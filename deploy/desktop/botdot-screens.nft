@@ -1,0 +1,26 @@
+# botdot's own firewall table on an owner's own PC (#2124, ADR 332): the loopback ports of the bots' screens answer root, box and
+# browser only. Loaded by botdot-own-kit (which puts the user ids of box and browser into the rule's two placeholders) from
+# /etc/botdot/screens.nft, at each boot by its own systemd unit, never by the machine's nftables.conf.
+#
+# Why: a screen's computer-server (no login, run as box, who has passwordless sudo), its VNC desktop (no password) and its
+# websockify, and the bridge's forwarder (signed into the bot's proxy), listen on 127.0.0.1 only, and on a PC with more than one
+# local user that is every user's loopback. This turns away a new connection from any other user: its connect() fails with a
+# reset. Root is the connector, which reaches them with its calls 6 and 7; box is every bot's own commands and the screen's own
+# services (websockify to VNC, the desktop's browser opener); browser is Camoufox, which goes out through the forwarder.
+#
+# The table is botdot's alone: its own name, one chain on output. It touches no other table, the machine's rules, ufw's or
+# iptables' chains, and a rule of anyone else's that drops a packet still drops it. `delete` first, so that loading it again
+# (a newer kit) replaces it in one step.
+#
+# The ports are lib/screen-ports.js's for the screens 1 to 89 (display :11 to :99): VNC 5900+n, websockify 6100+n, computer-server
+# 8100+n, the bridge's page-opener 47200+n and its forwarder 47300+n. test/own-pc-kit.test.js keeps this list equal to that file.
+# Only new connections are looked at: the replies of a service of the machine's own to a client whose own port happens to be in a
+# range (the ones of 47000 and up are the kernel's to give) are not its to turn away.
+table inet botdot
+delete table inet botdot
+table inet botdot {
+	chain screens {
+		type filter hook output priority 0; policy accept;
+		oifname "lo" ct state new tcp dport { 5911-5999, 6111-6199, 8111-8199, 47211-47299, 47311-47399 } meta skuid != { 0, @BOX_UID@, @BROWSER_UID@ } reject with tcp reset
+	}
+}

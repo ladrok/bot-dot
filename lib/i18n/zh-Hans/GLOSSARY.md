@@ -68,7 +68,7 @@ The Simplified Chinese glossary: [lib/i18n/GLOSSARY.md](../GLOSSARY.md) says wha
 | account | 账号 |
 | account's computer | 账号的电脑 |
 | bot's computer (its screen there) | 机器人的屏幕 |
-| External Virtual PC | 外部虚拟电脑 |
+| Boat PC | Boat PC（产品名称，不翻译） |
 | botdot server | botdot 服务器 |
 | admin / admin page | 管理员 / 管理页面 |
 | share (of the machine) | 配额 |

@@ -1,4 +1,4 @@
-// The size of the account's External Virtual PC on boat.dev (ADR 163): the admin chooses it on the admin page, through
+// The size of the account's Boat PC on boat.dev (ADR 163): the admin chooses it on the admin page, through
 // the front door's own header, as where the computer is (ADR 146). The owner reads it.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -10,7 +10,7 @@ let srv;
 test.before(async () => { srv = await startServer({ env: { BOT_DOT_BOAT_URL: 'http://127.0.0.1:9' } }); });
 test.after(async () => { srv.unhold(); await srv.stop(); });
 
-test("only the admin chooses the External Virtual PC's size; the owner reads it", async () => {
+test("only the admin chooses the Boat PC's size; the owner reads it", async () => {
   assert.equal((await srv.api('/settings/boat-size')).status, 404, 'no boat.dev key here');
   assert.equal((await srv.api('/boat', { method: 'POST', body: { key: 'boat_goodkey12345' }, headers: ADMIN })).status, 200);
 
@@ -19,7 +19,7 @@ test("only the admin chooses the External Virtual PC's size; the owner reads it"
   assert.deepEqual(read.data.sizes.map((s) => s.id), ['small', 'default', 'large', 'xlarge']);
 
   const owner = await srv.api('/settings/boat-size', { method: 'PUT', body: { size: 'large' } });
-  assert.deepEqual([owner.status, owner.data.error], [403, "Not done: the admin chooses the size of the account's External Virtual PC, on the admin page. Nothing was changed."]);
+  assert.deepEqual([owner.status, owner.data.error], [403, "Not done: the admin chooses the size of the account's Boat PC, on the admin page. Nothing was changed."]);
   assert.equal((await srv.asChief('/settings/boat-size', { method: 'PUT', body: { size: 'large' }, headers: ADMIN })).status, 403, 'not the Chief');
   assert.equal((await srv.api('/settings', { method: 'PUT', body: { boatSize: 'large' } })).data.settings.boatSize, 'default', 'nor through the settings');
   assert.equal((await srv.api('/settings/boat-size')).data.size, 'default');

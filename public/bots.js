@@ -35,10 +35,10 @@ function openInline(host, html) {
 // not. true, false, or null for neither (the switch is taken back).
 const COMPUTER_PLACE = {
   linux: tr('Copy its files to this machine?'),
-  boat: tr('Copy its files to the External Virtual PC?'),
+  boat: tr('Copy its files to the Boat PC?'),
   own: tr('Copy its files to your own PC?'),
 };
-// Its machine on the External Virtual PC (ADR 263): the account's one, or one of its own.
+// Its machine on the Boat PC (ADR 263): the account's one, or one of its own.
 const OWN_MACHINE_COPY = {
   own: tr('Copy its files to its own machine?'),
   shared: tr("Copy its files to the account's machine?"),
@@ -59,11 +59,11 @@ function askMoveFiles(to, heads = COMPUTER_PLACE) {
   });
 }
 const isComputerMove = (from, to) => from !== to && !!COMPUTER_PLACE[from] && !!COMPUTER_PLACE[to];
-// A bot's place of its own (ADR 261), under Settings → Advanced: where it works, this machine or the External Virtual
+// A bot's place of its own (ADR 261), under Settings → Advanced: where it works, this machine or the Boat
 // PC or the owner's own PC (ADR 333), or '' for wherever the account has its computer. Offered where boat.dev has a key
 // (`state.status.boat`) and, once the server says a PC is linked (/api/settings/computer `ownPc`), the own PC; and for a bot
 // that is there already, so it can come back.
-const PLACE_NAME = { linux: tr('This machine'), boat: tr('External Virtual PC'), own: tr('Own PC') };
+const PLACE_NAME = { linux: tr('This machine'), boat: tr('Boat PC'), own: tr('Own PC') };
 const botPlaceShown = (b) => state.features.includes('bot-computer-place') && !!(state.status?.boat || b.computerPlace === 'boat' || b.computerPlace === 'own' || state.features.includes('bot-own-pc'));
 function botPlaceRow(b, docker) {
   const own = b.computerPlace || '';
@@ -75,15 +75,15 @@ function botPlaceRow(b, docker) {
           <select name="computerPlace" aria-label="${esc(tr('Computer'))}">${option('', tr("Account's choice"))}${option('linux', PLACE_NAME.linux, !docker)}${option('boat', PLACE_NAME.boat, !state.status?.boat)}${ownPc}</select>${CHEV}
         </label>`;
 }
-// A bot's machine on the External Virtual PC (ADR 263), under Advanced: shared with the account's other bots (the default,
-// ADR 096) or one of its own. Drawn for a bot that works on the External Virtual PC, and shown only while the account pays
+// A bot's machine on the Boat PC (ADR 263), under Advanced: shared with the account's other bots (the default,
+// ADR 096) or one of its own. Drawn for a bot that works on the Boat PC, and shown only while the account pays
 // for it with its own boat.dev key (/api/settings/computer says `ownKey`): with the machine's, the admin pays and every
 // bot shares the account's machine. A bot that has one of its own keeps the row either way, so it can come back.
 const botOwnMachineShown = (b) => state.features.includes('bot-own-machine') && b.computer === 'boat';
 function botOwnMachineRow(b) {
   const own = b.boatOwnMachine === true;
-  return `<label class="bs-row" id="bs-own-machine" hidden><b>${tr('Machine on the External Virtual PC')}</b>
-          <select name="boatOwnMachine" aria-label="${esc(tr('Machine on the External Virtual PC'))}"><option value="shared" ${own ? '' : 'selected'}>${tr("Shared with the account's bots")}</option><option value="own" ${own ? 'selected' : ''}>${tr('Its own machine')}</option></select>${CHEV}
+  return `<label class="bs-row" id="bs-own-machine" hidden><b>${tr('Machine on the Boat PC')}</b>
+          <select name="boatOwnMachine" aria-label="${esc(tr('Machine on the Boat PC'))}"><option value="shared" ${own ? '' : 'selected'}>${tr("Shared with the account's bots")}</option><option value="own" ${own ? 'selected' : ''}>${tr('Its own machine')}</option></select>${CHEV}
         </label>`;
 }
 // Its copy's line under Computer: how far it is, or that it failed, with Try again. Why it failed stays in the API
@@ -148,7 +148,7 @@ function readBotForm(form, sel) {
     systemPrompt: form.systemPrompt.value,
     ...(form.computer ? { computer: form.computer.value } : {}), // which one, where a server still has a choice (#541); every bot has one (ADR 192)
     ...(form.computerPlace ? { computerPlace: form.computerPlace.value } : {}), // its place of its own, '' the account's (ADR 261)
-    ...(form.boatOwnMachine ? { boatOwnMachine: form.boatOwnMachine.value === 'own' } : {}), // its machine of its own on the External Virtual PC (ADR 263)
+    ...(form.boatOwnMachine ? { boatOwnMachine: form.boatOwnMachine.value === 'own' } : {}), // its machine of its own on the Boat PC (ADR 263)
     skills: [...sel.skills],
     disabledSkills: readDisabledSkills(form),
     connectors: [...sel.connectors],
@@ -291,7 +291,7 @@ function renderBotSettings(force = false) {
   // A bot's computer: its screen on the account's computer, or a machine of its own on boat.dev once the admin set
   // a key there (ADR 088).
   const hasComputer = b.computer === 'linux' || b.computer === 'boat';
-  // Where it is, this machine or the External Virtual PC, is the account's choice in Settings (#579): here only whether.
+  // Where it is, this machine or the Boat PC, is the account's choice in Settings (#579): here only whether.
   const accountComputer = state.features.includes('account-computer');
   const boatChoice = !accountComputer && state.features.includes('boat-computer') && (state.status?.boat || b.computer === 'boat');
   // Its head (figure, name, what it does), colour, category and main assignment, then its rows in three lists: how it runs, what it uses, who and what it may (#728).
@@ -343,7 +343,7 @@ function renderBotSettings(force = false) {
           <div class="bs-body pg-list" id="page-list"><span class="faint">${tr('Loading…')}</span></div>
         </details>` : ''}
         ${boatChoice ? `<label class="bs-row"${advanced() ? '' : ' hidden'}><b>${tr('Computer')}</b>
-          <select name="computer" aria-label="${esc(tr('Computer'))}"><option value="linux" ${b.computer === 'linux' ? 'selected' : ''} ${docker || b.computer === 'linux' ? '' : 'disabled'}>${tr('This machine')}</option><option value="boat" ${b.computer === 'boat' ? 'selected' : ''}>${tr('External Virtual PC')}</option></select>${CHEV}
+          <select name="computer" aria-label="${esc(tr('Computer'))}"><option value="linux" ${b.computer === 'linux' ? 'selected' : ''} ${docker || b.computer === 'linux' ? '' : 'disabled'}>${tr('This machine')}</option><option value="boat" ${b.computer === 'boat' ? 'selected' : ''}>${tr('Boat PC')}</option></select>${CHEV}
         </label>` : ''}
         ${botPlaceShown(b) ? botPlaceRow(b, docker) : ''}
         ${botOwnMachineShown(b) ? botOwnMachineRow(b) : ''}

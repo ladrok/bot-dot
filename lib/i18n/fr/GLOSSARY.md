@@ -52,7 +52,7 @@ The French glossary: [lib/i18n/GLOSSARY.md](../GLOSSARY.md) says what each Engli
 | note / pinned | note / épinglée |
 | teammate | coéquipier |
 | account's computer | ordinateur du compte |
-| External Virtual PC | PC virtuel externe |
+| Boat PC | Boat PC (nom propre, non traduit) |
 | screenshot | capture d'écran |
 | working line | ligne d'activité |
 | answer buttons | boutons de réponse |

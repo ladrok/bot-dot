@@ -1,5 +1,5 @@
 // A replay's computer (#595, ADR 104): a bot with a computer is replayed with commands on a throwaway copy of it, a
-// container made from the account's computer here or a fork of its External Virtual PC on boat.dev. The copy has no
+// container made from the account's computer here or a fork of its Boat PC on boat.dev. The copy has no
 // network, its commands never reach the bot's own computer, and it goes when the replay ends. lib/replay-computer.js.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -83,7 +83,7 @@ test('the helper takes only botdot\'s own ids for a copy', () => {
   assert.ok(!helper.validate('replayShell', [id, 'b1', { command: 'ls', seat: 1 }]));
 });
 
-// ---------- on boat.dev: a fork of the External Virtual PC ----------
+// ---------- on boat.dev: a fork of the Boat PC ----------
 
 const KEY = `boat_${'x'.repeat(16)}`; // no real key
 function fakeBoat({ cut = 0, sealed = 0 } = {}) {
@@ -114,7 +114,7 @@ function boatWith(fake) {
   return { boat: boatLib.create(dir, { fetch: fake.fetch, ownOf: () => false, kitOnStart: false, sleep: async () => {} }), dir };
 }
 
-test("on boat.dev a replay's commands run on a fork, sealed off the internet, never on the External Virtual PC, and the fork is deleted", async (t) => {
+test("on boat.dev a replay's commands run on a fork, sealed off the internet, never on the Boat PC, and the fork is deleted", async (t) => {
   const fake = fakeBoat();
   const { boat, dir } = boatWith(fake);
   t.after(() => { boatLib.setKey(null); fs.rmSync(dir, { recursive: true, force: true }); });

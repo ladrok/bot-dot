@@ -26,7 +26,7 @@ class BotComputerProxyTest {
         assertFalse(BotSettings.asksMove(boatF, linux, "linux"), "the same")
         assertFalse(BotSettings.asksMove(boatF, linux, "none"), "to none: nothing to move")
         assertFalse(BotSettings.asksMove(listOf("boat-computer"), linux, "boat"), "no computer-move")
-        assertEquals("Copy its files to the External Virtual PC?", BotSettings.moveQuestion("boat"))
+        assertEquals("Copy its files to the Boat PC?", BotSettings.moveQuestion("boat"))
         val d = BotDraft(computer = true, computerOn = "linux").withComputerOn("boat", move = true)
         assertEquals(Triple(true, "boat", true), Triple(d.computer, d.computerOn, d.moveFiles))
         assertEquals("none", BotSettings.computerValue(d.withComputerOn("none", false)))
@@ -35,9 +35,9 @@ class BotComputerProxyTest {
     private val placeF = listOf("account-computer", "computer-place-admin", "computer-move", "bot-computer-place")
 
     @Test fun aBotsOwnPlaceShowsWithAdvancedOnAndABoatDevKeyAndNotWithoutThem() {
-        assertEquals(listOf("" to "Account's choice", "linux" to "This machine", "boat" to "External Virtual PC"),
+        assertEquals(listOf("" to "Account's choice", "linux" to "This machine", "boat" to "Boat PC"),
             BotSettings.placeChoices(true, placeF, boat = true, linux)?.map { it.id to it.label })
-        assertEquals("Account's (External Virtual PC)", BotSettings.placeChoices(true, placeF, true, linux, account = "boat")?.first()?.label)
+        assertEquals("Account's (Boat PC)", BotSettings.placeChoices(true, placeF, true, linux, account = "boat")?.first()?.label)
         assertNull(BotSettings.placeChoices(false, placeF, true, linux), "Advanced off: the row is hidden")
         assertNull(BotSettings.placeChoices(true, placeF, boat = false, linux), "no boat.dev key: the choice is not offered")
         assertNull(BotSettings.placeChoices(true, listOf("account-computer"), true, linux), "an older server")

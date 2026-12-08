@@ -291,10 +291,10 @@
   "Remove the provider?": "제공자를 제거할까요?",
   "Bots on its models will run on the default model instead.": "이 제공자의 모델을 쓰던 봇은 기본 모델로 실행돼요.",
   "Remove your boat.dev key?": "boat.dev 키를 제거할까요?",
-  "Your bots then go on with the admin's key on the External Virtual PC. It made {n} machines on boat.dev: delete them with their files, or keep them there.": {
-    "other": "이후 봇은 외부 가상 PC에서 관리자의 키로 계속 작동해요. 이 키로 boat.dev에 머신 {n}대를 만들었어요. 파일과 함께 삭제하거나 그대로 둘 수 있어요."
+  "Your bots then go on with the admin's key on the Boat PC. It made {n} machines on boat.dev: delete them with their files, or keep them there.": {
+    "other": "이후 봇은 Boat PC에서 관리자의 키로 계속 작동해요. 이 키로 boat.dev에 머신 {n}대를 만들었어요. 파일과 함께 삭제하거나 그대로 둘 수 있어요."
   },
-  "Your bots then go on with the admin's key on the External Virtual PC.": "이후 봇은 외부 가상 PC에서 관리자의 키로 계속 작동해요.",
+  "Your bots then go on with the admin's key on the Boat PC.": "이후 봇은 Boat PC에서 관리자의 키로 계속 작동해요.",
   "Your bots then work on this machine. It made {n} machines on boat.dev: delete them with their files, or keep them there.": {
     "other": "이후 봇은 이 컴퓨터에서 작동해요. 이 키로 boat.dev에 머신 {n}대를 만들었어요. 파일과 함께 삭제하거나 그대로 둘 수 있어요."
   },

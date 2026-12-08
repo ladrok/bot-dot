@@ -75,7 +75,7 @@ A run that fails prints no such line.
 A first install asks about three services, each with its own key. Answer `n` to skip one: botdot works without them, and each can be set later.
 
 - **Jev, through OpenRouter:** a small model that picks which bot answers in a group chat, in place of Claude Haiku. Key from https://openrouter.ai/settings/keys; set later on the admin page.
-- **boat.dev:** a cloud computer for the bots (the External Virtual PC), in place of the one on this machine. Paid on boat.dev. Key from https://boat.dev/dashboard?tab=api-keys; set later on the admin page.
+- **boat.dev:** a cloud computer for the bots (the Boat PC), in place of the one on this machine. Paid on boat.dev. Key from https://boat.dev/dashboard?tab=api-keys; set later on the admin page.
 - **Composio:** bots use your apps, such as Gmail, Slack or GitHub. Key from https://platform.composio.dev; set later on your account's Connectors page.
 
 ## More accounts
@@ -142,7 +142,7 @@ cd bot-dot-source && sudo make images && sudo BOT_DOT_IMAGE=bot-dot/server:lates
 
 To answer the questions beforehand, set `BOT_DOT_REACH` (`public` or `tailnet`), `BOT_DOT_DOMAIN` and `BOT_DOT_ADMIN`; for the Android app, `FRONT_DOOR_ANDROID_KEYS` (below); for terms of service, `FRONT_DOOR_TERMS_URL`, `FRONT_DOOR_PRIVACY_URL` and `FRONT_DOOR_TERMS_VERSION` (below).
 
-A first install also asks whether to use Jev as the decision model (with an OpenRouter key, made at https://openrouter.ai/settings/keys), boat.dev for the External Virtual PC (with a boat.dev API key, made at https://boat.dev/dashboard?tab=api-keys) and Composio for the admin's own account's connectors (with a Composio API key, made at https://platform.composio.dev). Each key is checked before it is kept; one that is refused is asked again, and one that can't be checked is set later: the OpenRouter and boat.dev keys on the admin page, where both can be changed, the Composio key on the admin's Connectors page. The Composio key goes to the admin's account only, once it is made, and only while it has no key of its own: every other account pastes its own ([ADR 160](adr/160-the-installer-gives-the-admins-account-its-composio-key.md)). Set `BOT_DOT_OPENROUTER_KEY`, `BOT_DOT_BOAT_KEY` and `BOT_DOT_COMPOSIO_KEY` to answer beforehand, or set any to nothing to skip it without a question.
+A first install also asks whether to use Jev as the decision model (with an OpenRouter key, made at https://openrouter.ai/settings/keys), boat.dev for the Boat PC (with a boat.dev API key, made at https://boat.dev/dashboard?tab=api-keys) and Composio for the admin's own account's connectors (with a Composio API key, made at https://platform.composio.dev). Each key is checked before it is kept; one that is refused is asked again, and one that can't be checked is set later: the OpenRouter and boat.dev keys on the admin page, where both can be changed, the Composio key on the admin's Connectors page. The Composio key goes to the admin's account only, once it is made, and only while it has no key of its own: every other account pastes its own ([ADR 160](adr/160-the-installer-gives-the-admins-account-its-composio-key.md)). Set `BOT_DOT_OPENROUTER_KEY`, `BOT_DOT_BOAT_KEY` and `BOT_DOT_COMPOSIO_KEY` to answer beforehand, or set any to nothing to skip it without a question.
 
 ### Feedback to the developers
 

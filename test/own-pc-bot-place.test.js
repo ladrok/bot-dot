@@ -77,7 +77,16 @@ test("linked, the owner puts one bot on the PC and the others stay where the acc
   assert.equal((await api('/settings/computer')).data.place, 'linux', "the account's place is unchanged");
   assert.equal((await api('/settings/own-pc')).data.bots, 1, 'one bot works on the PC');
   assert.match((await asChief('/computer/own-pc')).data.text, /Bots working on it: Coder\./);
-  // Duplicated by the owner, it keeps the place; the account's own move leaves it where it is.
+  // Duplicated by the owner, it keeps the place (the Chief's copy has none: the choice is the owner's alone).
+  const mine = await api('/bots/coder/duplicate', { method: 'POST', body: { name: 'Coder by me' } });
+  assert.equal(mine.status, 201, JSON.stringify(mine.data));
+  assert.equal(mine.data.computerPlace, 'own', "the owner's copy keeps the PC as its place");
+  assert.equal(mine.data.computer, 'own');
+  const theirs = await asChief('/bots/coder/duplicate', { method: 'POST', body: { name: 'Coder by Chief' } });
+  assert.equal(theirs.status, 201, JSON.stringify(theirs.data));
+  assert.equal(theirs.data.computerPlace, '', "the Chief's copy follows the account");
+  for (const copy of [mine.data, theirs.data]) assert.equal((await api(`/bots/${copy.id}`, { method: 'DELETE' })).status, 200);
+  // The account's own move leaves it where it is.
   assert.equal((await api('/settings/computer', { method: 'PUT', body: { place: 'own' } })).status, 200);
   assert.equal((await botOf('coder')).computer, 'own');
   assert.equal((await botOf('writer')).computer, 'own');

@@ -244,7 +244,7 @@ test('a first install asks for Jev, boat.dev and Composio, checks each key, asks
   assert.match(done.said, /Use Jev as the decision model\? \[y\/N\]/);
   assert.match(done.said, /OpenRouter key:/);
   assert.match(done.said, /OpenRouter refused this key\./);
-  assert.match(done.said, /Use boat\.dev for the External Virtual PC\? \[y\/N\]/);
+  assert.match(done.said, /Use boat\.dev for the Boat PC\? \[y\/N\]/);
   assert.match(done.said, /boat\.dev API key:/);
   assert.match(done.said, /Use Composio for connectors\? \[y\/N\]/);
   assert.match(done.said, /Composio API key:/);

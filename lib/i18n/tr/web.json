@@ -258,16 +258,16 @@
   "Hide": "Gizle",
   "Starting its computer…": "Bilgisayarı başlatılıyor…",
   "Copy its files to this machine?": "Dosyaları bu makineye kopyalansın mı?",
-  "Copy its files to the External Virtual PC?": "Dosyaları Harici Sanal PC'ye kopyalansın mı?",
+  "Copy its files to the Boat PC?": "Dosyaları Boat PC'ye kopyalansın mı?",
   "Copy its files to its own machine?": "Dosyaları kendi makinesine kopyalansın mı?",
   "Copy its files to the account's machine?": "Dosyaları hesabın makinesine kopyalansın mı?",
   "Start empty": "Boş başla",
   "Copy files": "Dosyaları kopyala",
   "This machine": "Bu makine",
-  "External Virtual PC": "Harici Sanal PC",
+  "Boat PC": "Boat PC",
   "Computer": "Bilgisayar",
   "Account's choice": "Hesabın seçimi",
-  "Machine on the External Virtual PC": "Harici Sanal PC'deki makine",
+  "Machine on the Boat PC": "Boat PC'deki makine",
   "Shared with the account's bots": "Hesabın botlarıyla ortak",
   "Its own machine": "Kendi makinesi",
   "Copying files · {pct}%": "Dosyalar kopyalanıyor · %{pct}",
@@ -1493,8 +1493,8 @@
   "Set": "Ayarlı",
   "Not set": "Ayarlı değil",
   "New boat.dev key": "Yeni boat.dev anahtarı",
-  "With your own key boat.dev bills you directly for the External Virtual PC, and you choose where the account's computer is.": "Kendi anahtarınla boat.dev, Harici Sanal PC'yi doğrudan sana faturalar ve hesabın bilgisayarının nerede olacağını sen seçersin.",
-  "Remove your boat.dev key? Your bots then go on with the admin's key on the External Virtual PC.\n\nIt made {n} on boat.dev: they can be deleted with their files, or kept there.": "boat.dev anahtarın kaldırılsın mı? Botların o zaman Harici Sanal PC'de yöneticinin anahtarıyla devam eder.\n\nAnahtarın boat.dev'de {n} oluşturdu: dosyalarıyla birlikte silinebilir ya da orada tutulabilir.",
+  "With your own key boat.dev bills you directly for the Boat PC, and you choose where the account's computer is.": "Kendi anahtarınla boat.dev, Boat PC'yi doğrudan sana faturalar ve hesabın bilgisayarının nerede olacağını sen seçersin.",
+  "Remove your boat.dev key? Your bots then go on with the admin's key on the Boat PC.\n\nIt made {n} on boat.dev: they can be deleted with their files, or kept there.": "boat.dev anahtarın kaldırılsın mı? Botların o zaman Boat PC'de yöneticinin anahtarıyla devam eder.\n\nAnahtarın boat.dev'de {n} oluşturdu: dosyalarıyla birlikte silinebilir ya da orada tutulabilir.",
   "{n} machines": {
     "one": "{n} makine",
     "other": "{n} makine"
@@ -1502,9 +1502,9 @@
   "Remove your boat.dev key? Your bots then work on this machine.\n\nIt made {n} on boat.dev: they can be deleted with their files, or kept there.": "boat.dev anahtarın kaldırılsın mı? Botların o zaman bu makinede çalışır.\n\nAnahtarın boat.dev'de {n} oluşturdu: dosyalarıyla birlikte silinebilir ya da orada tutulabilir.",
   "Delete its machines on boat.dev": "boat.dev'deki makinelerini sil",
   "Keep them": "Kalsın",
-  "Remove your boat.dev key? Your bots then go on with the admin's key on the External Virtual PC.": "boat.dev anahtarın kaldırılsın mı? Botların o zaman Harici Sanal PC'de yöneticinin anahtarıyla devam eder.",
+  "Remove your boat.dev key? Your bots then go on with the admin's key on the Boat PC.": "boat.dev anahtarın kaldırılsın mı? Botların o zaman Boat PC'de yöneticinin anahtarıyla devam eder.",
   "Remove your boat.dev key? Your bots then work on this machine.": "boat.dev anahtarın kaldırılsın mı? Botların o zaman bu makinede çalışır.",
-  "Copy the bots' files to the External Virtual PC?": "Botların dosyaları Harici Sanal PC'ye kopyalansın mı?",
+  "Copy the bots' files to the Boat PC?": "Botların dosyaları Boat PC'ye kopyalansın mı?",
   "Copy the bots' files to this machine?": "Botların dosyaları bu makineye kopyalansın mı?",
   "Tap Share, then “Add to Home Screen”.": "Paylaş'a dokun, sonra “Ana Ekrana Ekle”.",
   "In Safari’s menu: File, then “Add to Dock”.": "Safari menüsünde: Dosya, sonra “Dock'a Ekle”.",
@@ -2059,7 +2059,7 @@
   "Away since {when}": "{when} saatinden beri çevrimdışı",
   "Waiting for your PC…": "PC'n bekleniyor…",
   "A PC can't reach your botdot yet.": "Hiçbir PC henüz botdot'una ulaşamıyor.",
-  "Add your own PC": "Kendi PC'ni ekle",
+  "Use another PC": "Başka bir PC kullan",
   "The bots will be root on this PC. Use a machine for the bots alone, one you would reinstall: Ubuntu 24.04 Server with 4 GB of memory and 20 GB of disk or more.": "Botlar bu PC'de root olacak. Yalnızca botlara ayırdığın, gerekirse yeniden kuracağın bir makine kullan: 4 GB bellekli ve 20 GB veya daha fazla diskli Ubuntu 24.04 Server.",
   "Show the line": "Komutu göster",
   "Paste this line in a terminal on that PC:": "Bu komutu o PC'deki bir terminale yapıştır:",
@@ -2071,5 +2071,8 @@
   "Remove this PC? {n} bots will move to the account's computer ({place}), starting with empty folders; their files stay on your PC. The connector stops and disables itself, and nothing else is deleted from the PC.": {
     "one": "Bu PC kaldırılsın mı? {n} bot hesabın bilgisayarına ({place}) geçecek ve boş klasörlerle başlayacak; dosyaları PC'nde kalır. Bağlayıcı durur ve kendini devre dışı bırakır, PC'den başka hiçbir şey silinmez.",
     "other": "Bu PC kaldırılsın mı? {n} bot hesabın bilgisayarına ({place}) geçecek ve boş klasörlerle başlayacak; dosyaları PC'nde kalır. Bağlayıcı durur ve kendini devre dışı bırakır, PC'den başka hiçbir şey silinmez."
-  }
+  },
+  "Your bots will work on your own PC, with empty folders. Their files stay where they are.": "Botların kendi PC'nde, boş klasörlerle çalışacak. Dosyaları olduğu yerde kalır.",
+  "Your bots will work here, with empty folders. Their files stay on your own PC.": "Botların burada, boş klasörlerle çalışacak. Dosyaları kendi PC'nde kalır.",
+  "Your bots will work on the Boat PC, with empty folders. Their files stay on your own PC.": "Botların Boat PC'de, boş klasörlerle çalışacak. Dosyaları kendi PC'nde kalır."
 }

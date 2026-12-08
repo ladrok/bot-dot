@@ -147,7 +147,7 @@ test("a bot's own machine let go during its copy is never made again: a new one 
   await boat.forget('coder');
   const gone = await boat.moveFiles('coder', { op: 'read', offset: 0, length: 5 }, { own: true });
   assert.equal(gone.code, null);
-  assert.match(gone.error, /no External Virtual PC of its own/);
+  assert.match(gone.error, /no Boat PC of its own/);
   assert.equal((await boat.moveFiles('coder', { op: 'drop' }, { own: true })).code, 0, 'nothing to drop');
   assert.equal(b.machines.size, 1, 'no machine made for it');
 });
@@ -174,10 +174,10 @@ test("a copy kept from before #568 was from or to the bot's own machine", () => 
   assert.equal(moves.holdsBoat('coder'), true);
 });
 
-test("the Chief's card names the account's External Virtual PC", () => {
+test("the Chief's card names the account's Boat PC", () => {
   const part = (a) => asks.proposalView({ kind: 'bot-change', botId: 'b1', ...a }, 'Coder').parts[0].now;
-  assert.match(part({ changes: { computer: 'boat' }, before: { computer: 'none' } }), /^the account's External Virtual PC$/);
-  assert.match(part({ changes: { computer: 'boat' }, before: { computer: 'none' }, ownMachine: true, moveFiles: true }), /^the account's External Virtual PC, with its files$/, 'a card kept from before #579 names it too');
+  assert.match(part({ changes: { computer: 'boat' }, before: { computer: 'none' } }), /^the account's Boat PC$/);
+  assert.match(part({ changes: { computer: 'boat' }, before: { computer: 'none' }, ownMachine: true, moveFiles: true }), /^the account's Boat PC, with its files$/, 'a card kept from before #579 names it too');
 });
 
 test("a copy to or from the account's machine moves the folder alone, never a bot's browser profile", async () => {
@@ -229,7 +229,7 @@ test('a handover that failed keeps the bot on its own machine; a bot without one
   const boat = boatLib.create(dir(), { fetch: failing, sleep: async () => {}, ownOf: (id) => own.has(id) });
   await boat.runShell('coder', { command: 'ls' });
   own.clear();
-  await assert.rejects(() => boat.handOver('coder'), /couldn't make its own External Virtual PC the account's: mv: disk full/);
+  await assert.rejects(() => boat.handOver('coder'), /couldn't make its own Boat PC the account's: mv: disk full/);
   assert.equal(boat.has('coder'), true, 'still on its own machine');
   assert.equal(await boat.handOver('writer'), false);
 });

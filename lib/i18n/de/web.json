@@ -258,16 +258,16 @@
   "Hide": "Ausblenden",
   "Starting its computer…": "Sein Computer startet …",
   "Copy its files to this machine?": "Seine Dateien auf diesen Rechner kopieren?",
-  "Copy its files to the External Virtual PC?": "Seine Dateien auf den Externen virtuellen PC kopieren?",
+  "Copy its files to the Boat PC?": "Seine Dateien auf den Boat PC kopieren?",
   "Copy its files to its own machine?": "Seine Dateien auf seinen eigenen Rechner kopieren?",
   "Copy its files to the account's machine?": "Seine Dateien auf den Rechner des Kontos kopieren?",
   "Start empty": "Leer beginnen",
   "Copy files": "Dateien kopieren",
   "This machine": "Dieser Rechner",
-  "External Virtual PC": "Externer virtueller PC",
+  "Boat PC": "Boat PC",
   "Computer": "Computer",
   "Account's choice": "Wie im Konto eingestellt",
-  "Machine on the External Virtual PC": "Rechner auf dem Externen virtuellen PC",
+  "Machine on the Boat PC": "Rechner auf dem Boat PC",
   "Shared with the account's bots": "Mit den Bots des Kontos geteilt",
   "Its own machine": "Eigener Rechner",
   "Copying files · {pct}%": "Dateien werden kopiert · {pct} %",
@@ -1493,8 +1493,8 @@
   "Set": "Gesetzt",
   "Not set": "Nicht gesetzt",
   "New boat.dev key": "Neuer boat.dev-Schlüssel",
-  "With your own key boat.dev bills you directly for the External Virtual PC, and you choose where the account's computer is.": "Mit deinem eigenen Schlüssel rechnet boat.dev den Externen virtuellen PC direkt mit dir ab, und du wählst, wo der Computer des Kontos steht.",
-  "Remove your boat.dev key? Your bots then go on with the admin's key on the External Virtual PC.\n\nIt made {n} on boat.dev: they can be deleted with their files, or kept there.": "Deinen boat.dev-Schlüssel entfernen? Deine Bots arbeiten dann mit dem Schlüssel des Admins auf dem Externen virtuellen PC weiter.\n\nMit deinem Schlüssel auf boat.dev erstellt: {n}. Du kannst sie samt Dateien löschen oder dort behalten.",
+  "With your own key boat.dev bills you directly for the Boat PC, and you choose where the account's computer is.": "Mit deinem eigenen Schlüssel rechnet boat.dev den Boat PC direkt mit dir ab, und du wählst, wo der Computer des Kontos steht.",
+  "Remove your boat.dev key? Your bots then go on with the admin's key on the Boat PC.\n\nIt made {n} on boat.dev: they can be deleted with their files, or kept there.": "Deinen boat.dev-Schlüssel entfernen? Deine Bots arbeiten dann mit dem Schlüssel des Admins auf dem Boat PC weiter.\n\nMit deinem Schlüssel auf boat.dev erstellt: {n}. Du kannst sie samt Dateien löschen oder dort behalten.",
   "{n} machines": {
     "one": "{n} Rechner",
     "other": "{n} Rechner"
@@ -1502,9 +1502,9 @@
   "Remove your boat.dev key? Your bots then work on this machine.\n\nIt made {n} on boat.dev: they can be deleted with their files, or kept there.": "Deinen boat.dev-Schlüssel entfernen? Deine Bots arbeiten dann auf diesem Rechner.\n\nMit deinem Schlüssel auf boat.dev erstellt: {n}. Du kannst sie samt Dateien löschen oder dort behalten.",
   "Delete its machines on boat.dev": "Seine Rechner auf boat.dev löschen",
   "Keep them": "Behalten",
-  "Remove your boat.dev key? Your bots then go on with the admin's key on the External Virtual PC.": "Deinen boat.dev-Schlüssel entfernen? Deine Bots arbeiten dann mit dem Schlüssel des Admins auf dem Externen virtuellen PC weiter.",
+  "Remove your boat.dev key? Your bots then go on with the admin's key on the Boat PC.": "Deinen boat.dev-Schlüssel entfernen? Deine Bots arbeiten dann mit dem Schlüssel des Admins auf dem Boat PC weiter.",
   "Remove your boat.dev key? Your bots then work on this machine.": "Deinen boat.dev-Schlüssel entfernen? Deine Bots arbeiten dann auf diesem Rechner.",
-  "Copy the bots' files to the External Virtual PC?": "Die Dateien der Bots auf den Externen virtuellen PC kopieren?",
+  "Copy the bots' files to the Boat PC?": "Die Dateien der Bots auf den Boat PC kopieren?",
   "Copy the bots' files to this machine?": "Die Dateien der Bots auf diesen Rechner kopieren?",
   "Tap Share, then “Add to Home Screen”.": "Tippe auf „Teilen“, dann auf „Zum Home-Bildschirm“.",
   "In Safari’s menu: File, then “Add to Dock”.": "Im Safari-Menü: Ablage, dann „Zum Dock hinzufügen“.",
@@ -2059,7 +2059,7 @@
   "Away since {when}": "Nicht erreichbar seit {when}",
   "Waiting for your PC…": "Warte auf deinen PC…",
   "A PC can't reach your botdot yet.": "Ein PC kann dein botdot noch nicht erreichen.",
-  "Add your own PC": "Eigenen PC hinzufügen",
+  "Use another PC": "Anderen PC verwenden",
   "The bots will be root on this PC. Use a machine for the bots alone, one you would reinstall: Ubuntu 24.04 Server with 4 GB of memory and 20 GB of disk or more.": "Die Bots sind auf diesem PC root. Nimm einen Rechner nur für die Bots, einen, den du neu installieren würdest: Ubuntu 24.04 Server mit mindestens 4 GB Arbeitsspeicher und 20 GB Speicherplatz.",
   "Show the line": "Befehl anzeigen",
   "Paste this line in a terminal on that PC:": "Füge diesen Befehl in ein Terminal auf dem PC ein:",
@@ -2071,5 +2071,8 @@
   "Remove this PC? {n} bots will move to the account's computer ({place}), starting with empty folders; their files stay on your PC. The connector stops and disables itself, and nothing else is deleted from the PC.": {
     "one": "Diesen PC entfernen? {n} Bot zieht auf den Computer des Kontos um ({place}) und beginnt mit leeren Ordnern; seine Dateien bleiben auf deinem PC. Der Konnektor stoppt und deaktiviert sich, sonst wird nichts auf dem PC gelöscht.",
     "other": "Diesen PC entfernen? {n} Bots ziehen auf den Computer des Kontos um ({place}) und beginnen mit leeren Ordnern; ihre Dateien bleiben auf deinem PC. Der Konnektor stoppt und deaktiviert sich, sonst wird nichts auf dem PC gelöscht."
-  }
+  },
+  "Your bots will work on your own PC, with empty folders. Their files stay where they are.": "Deine Bots arbeiten auf deinem eigenen PC, mit leeren Ordnern. Ihre Dateien bleiben, wo sie sind.",
+  "Your bots will work here, with empty folders. Their files stay on your own PC.": "Deine Bots arbeiten hier, mit leeren Ordnern. Ihre Dateien bleiben auf deinem eigenen PC.",
+  "Your bots will work on the Boat PC, with empty folders. Their files stay on your own PC.": "Deine Bots arbeiten auf dem Boat PC, mit leeren Ordnern. Ihre Dateien bleiben auf deinem eigenen PC."
 }

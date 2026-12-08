@@ -392,7 +392,7 @@ fun BotSettingsScreen(app: BotDotApp, botId: String, focusSkill: String? = null,
                 empty = tr("None yet."), tell = ::tell)
             // Its workspace (#296): every file in its folder, and in its folder on the account's computer.
             if (!explorer && dev.botdot.app.data.WorkspaceFiles.shows(server?.features)) {
-                WorkspaceSection(api, botId, b.name, usesComputer = b.computer == "linux", viewer = dev.botdot.app.data.DocumentView.shows(server?.features), tell = ::tell, folders = dev.botdot.app.data.WorkspaceFiles.folders(server?.features), projects = dev.botdot.app.data.Projects.shows(server?.features))
+                WorkspaceSection(api, botId, b.name, usesComputer = b.computer == "linux" || b.computer == "own", viewer = dev.botdot.app.data.DocumentView.shows(server?.features), tell = ::tell, folders = dev.botdot.app.data.WorkspaceFiles.folders(server?.features), projects = dev.botdot.app.data.Projects.shows(server?.features))
             }
             val trusted = dev.botdot.app.data.BotSettings.trusted(b)
             val grants = b.alwaysAllowed

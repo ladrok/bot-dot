@@ -2008,5 +2008,7 @@
   "Remove this PC? Its connector stops and disables itself, and your bots can no longer reach it. Nothing else is deleted from it.": "이 PC를 제거할까요? 커넥터가 멈추고 스스로 비활성화되며, 봇이 더는 이 PC에 접근할 수 없어요. PC에서 다른 것은 삭제되지 않아요.",
   "Your bots will work on your own PC, with empty folders. Their files stay where they are.": "봇이 내 PC에서 빈 폴더로 작업합니다. 파일은 지금 있는 곳에 그대로 남습니다.",
   "Your bots will work here, with empty folders. Their files stay on your own PC.": "봇이 여기서 빈 폴더로 작업합니다. 파일은 내 PC에 그대로 남습니다.",
-  "Your bots will work on the External Virtual PC, with empty folders. Their files stay on your own PC.": "봇이 외부 가상 PC에서 빈 폴더로 작업합니다. 파일은 내 PC에 그대로 남습니다."
+  "Your bots will work on the External Virtual PC, with empty folders. Their files stay on your own PC.": "봇이 외부 가상 PC에서 빈 폴더로 작업합니다. 파일은 내 PC에 그대로 남습니다.",
+  "Your own PC is away.": "내 PC 연결이 끊겨 있어요.",
+  "Your own PC is away": "내 PC 연결이 끊겨 있어요"
 }

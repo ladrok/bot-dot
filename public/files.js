@@ -115,7 +115,7 @@ const Files = (() => {
 
   const folderOnly = (c) => !!c.bot.folder;
   const isChief = (c) => !!c.bot.base && !folderOnly(c);
-  const hasComputer = (c) => c.bot.computer === 'linux';
+  const hasComputer = (c) => c.bot.computer === 'linux' || c.bot.computer === 'own'; // the account's computer, or the owner's own PC (ADR 333)
   const mine = (c) => (c.projects || []).filter((p) => p.bots.includes(c.bot.id));
   const sameKey = (a, b) => a.root === b.root && (a.project || null) === (b.project || null);
   const placeKey = (p) => (p.root === 'project' ? `project:${p.project}` : p.root);
@@ -242,6 +242,7 @@ const Files = (() => {
       const e = c.error;
       const body = e.state === 'computer-off'
         ? `<p class="muted">${tr('The computer is off.')}</p><button type="button" class="btn" data-fx="start">${tr('Start the computer')}</button>`
+        : e.state === 'pc-away' ? `<p class="muted">${tr('Your own PC is away.')}</p>` // nothing to start from here: the PC dials in by itself
         : e.status === 404 ? `<p class="muted">${tr('This folder is gone.')}</p><button type="button" class="btn" data-fx="go" data-path="">${tr('Back to the top')}</button>`
           : `<p class="muted">${esc(e.message || tr("Couldn't load it."))}</p>`;
       return `<div class="fx-state">${body}</div>`;
@@ -276,7 +277,7 @@ const Files = (() => {
     if (!e || e.type !== 'file') return '';
     const p = c.preview?.path === e.path ? c.preview : null;
     let body = `<p class="faint">${tr('Loading…')}</p>`;
-    if (p?.error) body = `<p class="muted">${esc(p.error.state === 'computer-off' ? tr('The computer is off.') : p.error.message || tr("Couldn't open it."))}</p>`;
+    if (p?.error) body = `<p class="muted">${esc(p.error.state === 'computer-off' ? tr('The computer is off.') : p.error.state === 'pc-away' ? tr('Your own PC is away.') : p.error.message || tr("Couldn't open it."))}</p>`;
     else if (p?.view) {
       const v = p.view;
       if (v.kind === 'image') body = `<img class="fx-pv-img" src="/api${esc(at(c, 'file', e.path, e.place || c.place))}" alt="${esc(e.name)}">`;

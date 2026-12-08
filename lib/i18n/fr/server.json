@@ -874,5 +874,6 @@
   "A comment that was sent can no longer be changed.": "Un commentaire envoyé ne peut plus être modifié.",
   "Checking your own PC": "Vérifie ton PC perso",
   "Not done: the owner links or removes their own PC, in Settings → Computer. Nothing was changed.": "Non fait : c'est le propriétaire qui lie ou supprime son PC perso, dans Paramètres → Ordinateur. Rien n'a été modifié.",
-  "A PC can't reach your botdot yet.": "Aucun PC ne peut encore joindre ton botdot."
+  "A PC can't reach your botdot yet.": "Aucun PC ne peut encore joindre ton botdot.",
+  "your own PC is away": "ton PC perso est hors ligne"
 }

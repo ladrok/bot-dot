@@ -856,5 +856,6 @@
   "A comment that was sent can no longer be changed.": "送信したコメントは変更できません。",
   "Checking your own PC": "自分のPCを確認中",
   "Not done: the owner links or removes their own PC, in Settings → Computer. Nothing was changed.": "実行しませんでした：自分のPCの接続と削除はオーナーが設定 → コンピューターで行います。何も変更していません。",
-  "A PC can't reach your botdot yet.": "PCはまだbotdotに接続できません。"
+  "A PC can't reach your botdot yet.": "PCはまだbotdotに接続できません。",
+  "your own PC is away": "自分のPCに接続できません"
 }

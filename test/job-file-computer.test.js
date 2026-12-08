@@ -279,6 +279,47 @@ test('a computer is reached as it is: a boat.dev machine only while it is up and
   assert.deepEqual(await fc.readFolder(async () => ({ off: true }), { id: 'b1' }, { folder: 'D' }, '.'), { why: 'off' });
 });
 
+test("the owner's own PC is read through its connector's call, only while connected, and its line says the PC is away (ADR 333)", async () => {
+  reset();
+  // The PC, stood in for: linked, connected or not; a command on it goes through the facade as the bot's other commands do.
+  let pcOn = true;
+  const status = B.ownPc.status;
+  const connected = B.ownPc.connected;
+  B.ownPc.status = () => ({ linked: true, connected: pcOn });
+  B.ownPc.connected = () => pcOn;
+  const place = B.settings.get().computerPlace;
+  B.settings.update({ computerPlace: 'own' }); // the account's computer is the PC
+  try {
+    const bot = makeBot('On the PC');
+    assert.equal(B.bots.get(bot.id).computer, 'own');
+    const at = fc.reach(B.bots.get(bot.id), { computers: B.computers, boat: null, ownPc: B.ownPc, computerRoot: (id) => `/workspace/${id}` });
+    assert.deepEqual([at.root, at.away, await at.on()], [`/workspace/${bot.id}`, true, true]);
+    put(`/workspace/${bot.id}`, record('x.pdf', 1)); // not the folder asked for
+    put('Downloads', record('seed.pdf', 1));
+    await look(); // the list begins, read through the facade's runShell: the connector's call 1 for this bot
+    assert.ok(computer.calls.includes(bot.id), 'asked of its folder, as a command of the bot');
+    assert.equal(computer.started, 0);
+    assert.equal(line(bot), 'When a file named *.pdf arrives in Downloads/ on the computer', 'nothing to say while it is read');
+    pcOn = false;
+    computer.calls.length = 0;
+    put('Downloads', record('a.pdf', 10));
+    await look();
+    await look();
+    assert.ok(!computer.calls.includes(bot.id), 'no command was sent for it, to the PC or to any computer in its place');
+    assert.equal(runsOf(bot).length, 0);
+    assert.equal(line(bot), 'When a file named *.pdf arrives in Downloads/ on the computer (your own PC is away)', 'not "the computer is off"');
+    assert.equal(B.fileJobLine(jobOf(bot), 'When…', 'pl'), 'When… (twój własny komputer jest niedostępny)', "in the reader's language");
+    pcOn = true;
+    await look(); // it is back: what arrived meanwhile is seen again, and the line says nothing more
+    assert.equal(line(bot), 'When a file named *.pdf arrives in Downloads/ on the computer');
+    B.bots.update(bot.id, { jobs: [{ ...jobOf(bot), enabled: false }] });
+  } finally {
+    B.ownPc.status = status;
+    B.ownPc.connected = connected;
+    B.settings.update({ computerPlace: place || 'linux' });
+  }
+});
+
 test('a read that never answers is let go of after its limit', async () => {
   let called = 0;
   const hang = () => { called++; return new Promise(() => {}); };

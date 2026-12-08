@@ -865,5 +865,6 @@
   "A comment that was sent can no longer be changed.": "Een verstuurde reactie kun je niet meer wijzigen.",
   "Checking your own PC": "Je eigen pc controleren",
   "Not done: the owner links or removes their own PC, in Settings → Computer. Nothing was changed.": "Niet gedaan: de eigenaar koppelt of verwijdert de eigen pc in Instellingen → Computer. Er is niets gewijzigd.",
-  "A PC can't reach your botdot yet.": "Een pc kan je botdot nog niet bereiken."
+  "A PC can't reach your botdot yet.": "Een pc kan je botdot nog niet bereiken.",
+  "your own PC is away": "je eigen pc is offline"
 }

@@ -140,6 +140,20 @@ test('web: the computer off shows Start the computer, and only a tap starts it',
   assert.ok(calls.some(([u, o]) => u === '/bots/b1/computer' && o.body.action === 'start'));
 });
 
+test("web: a bot on the own PC has the Computer place there; while the PC is away it says so and offers nothing to start (ADR 333)", async () => {
+  const pcBot = { id: 'b2', name: 'Desk Worker', computer: 'own' };
+  const away = Object.assign(new Error('Your own PC is away since 2026-12-08 10:00 UTC.'), { status: 409, state: 'pc-away' });
+  const { F, calls } = page({ answers: { '/bots/b2/workspace?root=computer': away } });
+  await F.open(pcBot);
+  await settle();
+  assert.equal(JSON.stringify(F.places(F.now()).map((p) => p.root)), JSON.stringify(['server', 'computer']));
+  await F.act({ dataset: { fx: 'place', root: 'computer' }, closest: () => null });
+  const html = F.html(F.now());
+  assert.match(html, /Your own PC is away\./);
+  assert.doesNotMatch(html, /Start the computer|The computer is off/, 'nothing to start from here');
+  assert.ok(!calls.some(([u]) => u.endsWith('/computer')), 'nothing started');
+});
+
 test('web: a dropped folder keeps its tree inside the folder made for it', () => {
   const { F } = page();
   const plan = F.folderPlan([{ file: { name: 'a.css' }, rel: 'site/css/a.css' }, { file: { name: 'i.html' }, rel: 'site/i.html' }], 'site (2)');

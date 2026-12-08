@@ -439,7 +439,9 @@ class Connector:
                 refused = 0
             except Refused as e:
                 log("botdot refused the key (%s)" % e.status)
-                if e.status in (401, 403):
+                # 401 is botdot's own "no such key" (and the front door's for an account that is gone). A 403 is the
+                # front door's access block, which may be passing: never a reason to unlink a PC.
+                if e.status == 401:
                     refused += 1
                     if refused >= REFUSALS_BEFORE_STOP:
                         self.stop_for_good("botdot no longer knows this PC's key: stopping and disabling")

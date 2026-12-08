@@ -244,3 +244,33 @@ test('refusals count only in a row: a connection the server took between them st
     assert.ok(!fs.existsSync(disabled), 'its unit was not disabled');
   } finally { child.kill('SIGKILL'); server.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('a 403 (the front door blocking its address) is never counted as a removal, however many come', { skip }, async () => {
+  // #2128 review: an access block answers 403, and three of them unlinked a PC whose key botdot still knew.
+  const { encode, acceptKey, OP } = require('../lib/ws');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-test-connector-'));
+  const disabled = path.join(dir, 'disabled');
+  let tries = 0;
+  const server = http.createServer();
+  server.on('upgrade', (req, socket) => {
+    tries += 1;
+    socket.on('error', () => {});
+    if (tries <= 5) { socket.end('HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'); return; }
+    socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${acceptKey(req.headers['sec-websocket-key'])}\r\n\r\n`);
+    socket.write(encode(OP.TEXT, Buffer.from(JSON.stringify({ type: 'hello-ok' }))));
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const child = spawn(python, [CONNECTOR], {
+    env: {
+      PATH: process.env.PATH, BOTDOT_LINK: `ws://127.0.0.1:${server.address().port}/link/x`, BOTDOT_KEY: 'k', BOTDOT_STATE: path.join(dir, 's'),
+      BOTDOT_BACKOFF_MIN: '0.05', BOTDOT_BACKOFF_MAX: '0.3', BOTDOT_DISABLE: `touch ${disabled}`,
+    },
+    stdio: 'ignore',
+  });
+  try {
+    await waitFor(() => tries >= 6, 'a sixth connection', 10000);
+    await waitFor(() => { try { return fs.readFileSync(path.join(dir, 's'), 'utf8').startsWith('connected'); } catch { return false; } }, 'connected');
+    assert.equal(child.exitCode, null, 'it is still running');
+    assert.ok(!fs.existsSync(disabled), 'its unit was not disabled');
+  } finally { child.kill('SIGKILL'); server.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});

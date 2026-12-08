@@ -373,6 +373,9 @@ fun FilesScreen(app: BotDotApp, ownerId: String, startRoot: String = "", startPa
                     Text(tr("The computer is off."), color = p.muted)
                     Button(onClick = { act(tr("start it")) { if (folder == null) it.startComputer(ownerId) } }, modifier = Modifier.padding(top = Space.s12), colors = ButtonDefaults.buttonColors(containerColor = p.ink, contentColor = p.inkText)) { Text(tr("Start the computer")) }
                 }
+                FilesExplorer.Pane.PC_AWAY -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Text(tr("Your own PC is away."), color = p.muted, modifier = Modifier.padding(horizontal = Space.s24))
+                }
                 FilesExplorer.Pane.GONE -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     Text(tr("This folder is gone."), color = p.muted)
                     SecondaryButton(onClick = { path = "" }, modifier = Modifier.padding(top = Space.s12)) { Text(tr("Back to the top"), color = p.text) }

@@ -876,5 +876,10 @@
   "Not done: the owner links or removes their own PC, in Settings → Computer. Nothing was changed.": "Não feito: quem conecta ou remove o PC próprio é o dono, em Configurações → Computador. Nada foi alterado.",
   "A PC can't reach your botdot yet.": "Nenhum PC consegue alcançar o seu botdot ainda.",
   "Setting up the screens and browsers for your bots. This takes a few minutes, once.": "Preparando as telas e os navegadores dos seus bots. Leva alguns minutos, uma única vez.",
-  "The screen setup failed at “{step}”. Your bots’ commands and files still work; its log is /opt/botdot/kit.log on the PC.": "A preparação das telas falhou em “{step}”. Os comandos e arquivos dos seus bots continuam funcionando; o registro está em /opt/botdot/kit.log no PC."
+  "The screen setup failed at “{step}”. Your bots’ commands and files still work; its log is /opt/botdot/kit.log on the PC.": "A preparação das telas falhou em “{step}”. Os comandos e arquivos dos seus bots continuam funcionando; o registro está em /opt/botdot/kit.log no PC.",
+  "your own PC is away": "seu PC próprio está desconectado",
+  "Your own PC is away since {since}. Its files can't be shown now, and nothing is shown from this machine instead.": "Seu PC próprio está desconectado desde {since}. Os arquivos dele não podem ser mostrados agora, e nada deste computador é mostrado no lugar.",
+  "Your own PC is away. Its files can't be shown now, and nothing is shown from this machine instead.": "Seu PC próprio está desconectado. Os arquivos dele não podem ser mostrados agora, e nada deste computador é mostrado no lugar.",
+  "A project's folder is on the account's computer and this bot's files are on your own PC: copy through On botdot.": "A pasta de um projeto fica no computador da conta e os arquivos deste bot ficam no seu PC próprio: copie por “No botdot”.",
+  "{name} works on your own PC, and a shared project's folder is on the account's computer.": "{name} trabalha no seu PC próprio, e a pasta de um projeto compartilhado fica no computador da conta."
 }

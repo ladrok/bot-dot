@@ -2008,5 +2008,7 @@
   "Remove this PC? Its connector stops and disables itself, and your bots can no longer reach it. Nothing else is deleted from it.": "Hapus PC ini? Konektornya berhenti dan menonaktifkan dirinya sendiri, dan bot-botmu tidak bisa lagi menjangkaunya. Tidak ada hal lain yang dihapus darinya.",
   "Your bots will work on your own PC, with empty folders. Their files stay where they are.": "Bot-mu akan bekerja di PC sendiri, dengan folder kosong. File mereka tetap di tempatnya.",
   "Your bots will work here, with empty folders. Their files stay on your own PC.": "Bot-mu akan bekerja di sini, dengan folder kosong. File mereka tetap di PC sendiri.",
-  "Your bots will work on the Boat PC, with empty folders. Their files stay on your own PC.": "Bot-mu akan bekerja di Boat PC, dengan folder kosong. File mereka tetap di PC sendiri."
+  "Your bots will work on the Boat PC, with empty folders. Their files stay on your own PC.": "Bot-mu akan bekerja di Boat PC, dengan folder kosong. File mereka tetap di PC sendiri.",
+  "Your own PC is away.": "PC sendiri terputus.",
+  "Your own PC is away": "PC sendiri terputus"
 }

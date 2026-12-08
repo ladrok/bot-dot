@@ -719,5 +719,7 @@
   "Not sent.": "Tidak terkirim.",
   "Allow the microphone to talk to botdot.": "Izinkan botdot memakai mikrofon untuk berbicara.",
   "Can't use the microphone. Allow it for botdot in Android's settings.": "Mikrofon tidak bisa dipakai. Izinkan untuk botdot di pengaturan Android.",
-  "Bot": "Bot"
+  "Bot": "Bot",
+  "Your own PC is away.": "PC sendiri terputus.",
+  "Your own PC is away": "PC sendiri terputus"
 }

@@ -109,9 +109,10 @@ class Link:
             raise ConnectionError("botdot's answer is not HTTP")
         if status != 101:
             raise Refused(status)
-        headers = dict(l.split(":", 1) for l in lines[1:] if ":" in l)
+        # Header names are case-insensitive: Caddy (Go) writes "Sec-Websocket-Accept", Node "Sec-WebSocket-Accept".
+        headers = {k.strip().lower(): v for k, v in (l.split(":", 1) for l in lines[1:] if ":" in l)}
         want = base64.b64encode(hashlib.sha1((wskey + GUID).encode()).digest()).decode()
-        if headers.get("Sec-WebSocket-Accept", headers.get("sec-websocket-accept", "")).strip() != want:
+        if headers.get("sec-websocket-accept", "").strip() != want:
             raise ConnectionError("botdot's answer to the upgrade is wrong")
 
     # -- sending: masked, as a client's frames are; one at a time

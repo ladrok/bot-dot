@@ -274,3 +274,25 @@ test('a 403 (the front door blocking its address) is never counted as a removal,
     assert.ok(!fs.existsSync(disabled), 'its unit was not disabled');
   } finally { child.kill('SIGKILL'); server.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test("the upgrade's answer is read with its header names in any case, as Caddy (Go) writes them", { skip }, async () => {
+  // #2128 review: only "Sec-WebSocket-Accept" and "sec-websocket-accept" were read, and Go writes "Sec-Websocket-Accept",
+  // so a connector behind the install's Caddy could never connect.
+  const { encode, acceptKey, OP } = require('../lib/ws');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-test-connector-'));
+  const state = path.join(dir, 's');
+  const server = http.createServer();
+  server.on('upgrade', (req, socket) => {
+    socket.on('error', () => {});
+    socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-Websocket-Accept: ${acceptKey(req.headers['sec-websocket-key'])}\r\n\r\n`);
+    socket.write(encode(OP.TEXT, Buffer.from(JSON.stringify({ type: 'hello-ok' }))));
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const child = spawn(python, [CONNECTOR], {
+    env: { PATH: process.env.PATH, BOTDOT_LINK: `ws://127.0.0.1:${server.address().port}/link/x`, BOTDOT_KEY: 'k', BOTDOT_STATE: state, BOTDOT_BACKOFF_MIN: '0.05', BOTDOT_BACKOFF_MAX: '0.3' },
+    stdio: 'ignore',
+  });
+  try {
+    await waitFor(() => { try { return fs.readFileSync(state, 'utf8').startsWith('connected'); } catch { return false; } }, 'connected behind a server that writes Sec-Websocket-Accept', 5000);
+  } finally { child.kill('SIGKILL'); server.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});

@@ -128,7 +128,7 @@ test('what a tool server reads from its environment is what it is made with: the
   assert.deepEqual(await list('vault-mcp', { VAULT_REPLAY: '1' }), ['list_logins', 'api_request'], 'a replay reads only');
   assert.ok((await list('computer-mcp', {})).includes('place_secret_file'));
   assert.ok(!(await list('computer-mcp', { COMPUTER_KIND: 'boat' })).includes('place_secret_file'), 'not on a boat.dev machine');
-  assert.ok(!(await list('computer-mcp', { COMPUTER_KIND: 'own' })).includes('go_to_computer'), 'not on the own PC until the owner can watch its screen (#2125)');
+  assert.ok((await list('computer-mcp', { COMPUTER_KIND: 'own' })).includes('go_to_computer'), 'on the own PC the owner watches and takes over its screen (#2125)');
   const connectors = require('../lib/connectors-mcp');
   const description = async (env) => (await connectors.create(env).handle({ jsonrpc: '2.0', id: 1, method: 'tools/list' })).result.tools.find((t) => t.name === 'connector_run').description;
   assert.match(await description({ CONNECTOR_APPS: 'gmail,slack' }), /waits for the owner's OK/);

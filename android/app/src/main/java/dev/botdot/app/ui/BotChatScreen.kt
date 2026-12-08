@@ -249,7 +249,7 @@ fun BotChatScreen(app: BotDotApp, botId: String, shared: List<Uri>, sharedText: 
                 ) {
                     // Its files (#603), as a file manager shows them.
                     if (bot != null && dev.botdot.app.data.FilesExplorer.shows(features)) RoundButton(Icons.Filled.Folder, tr("Files"), onClick = onFiles)
-                    if (bot?.computer == "linux" || (bot?.computer == "boat" && "boat-desktop" in features.orEmpty())) RoundButton(Icons.Filled.DesktopWindows, tr("Its screen"), onClick = onScreen)
+                    if (dev.botdot.app.data.ComputerScreen.shows(bot, features) || (bot?.computer == "boat" && "boat-desktop" in features.orEmpty())) RoundButton(Icons.Filled.DesktopWindows, tr("Its screen"), onClick = onScreen)
                     val jobs = bot?.jobs.orEmpty()
                     if (jobs.isNotEmpty()) RoundButton(Icons.Filled.Schedule, tr("Scheduled jobs"), dot = jobs.any { it.waits }, onClick = onJobs)
                 }

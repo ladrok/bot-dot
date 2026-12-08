@@ -31,6 +31,16 @@ object ComputerScreen {
      */
     fun opens(bot: Bot): Boolean = bot.computer == "linux"
 
+    /** The server's `features` entry for the viewer of an own PC's screens (ADR 335): an older server has none. */
+    const val OWN_PC_VIEWER = "own-pc-viewer"
+
+    /**
+     * Whether the Android app offers [bot]'s screen: the account's computer, or the owner's own PC (ADR 335) on a server
+     * that carries its viewer.
+     */
+    fun shows(bot: Bot?, features: List<String>?): Boolean =
+        bot?.computer == "linux" || (bot?.computer == "own" && features?.contains(OWN_PC_VIEWER) == true)
+
     /** The screen's title: the bot's emoji and name, as Android's. */
     fun title(bot: Bot): String = "${bot.emoji} ${bot.name}"
 
@@ -51,6 +61,9 @@ object ComputerScreen {
     @Throws(Exception::class)
     suspend fun open(api: Api, botId: String, starting: (ComputerInfo?) -> Unit = {}): Opened {
         val found = quietly { api.computer(botId) }
+        // An own PC is not started from here: its screen shows the viewer's own note while the PC is away, its screen is off,
+        // or its connector is old, and its off screen is started with "Start its screen" (ADR 335).
+        if (found?.kind == "own") return Opened(if (found.screenOff != null) OFF else RUNNING, found)
         if (found?.state == "running") return Opened(if (found.screenOff != null) OFF else RUNNING, found)
         starting(found)
         return start(api, botId).copy(info = found)

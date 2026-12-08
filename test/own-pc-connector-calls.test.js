@@ -1,4 +1,4 @@
-// The own PC's connector, calls 2 to 5 (deploy/own-pc/connector.py, ADR 330, #2123), against lib/own-pc.js and a real
+// The own PC's connector, calls 2 to 7 (deploy/own-pc/connector.py, ADR 330, #2123), against lib/own-pc.js and a real
 // connector process: a program started to go on that outlives the connector, a run's end that ends all its commands, a
 // file put in pieces whole or not at all, and a file got in pieces. The connector runs here as the user of this machine,
 // so what needs root (a user to run as, systemd) is checked with stand-ins and, for the real thing, on a VM by hand.
@@ -58,8 +58,8 @@ test('the connector says which calls it answers', { skip }, async () => {
   const s = await setup();
   try {
     const hello = JSON.parse(fs.readFileSync(path.join(s.dir, 'own-pc.json'), 'utf8')).info;
-    assert.deepEqual(hello.calls, ['run', 'start', 'end', 'put', 'get', 'request']);
-    assert.equal(hello.version, '3');
+    assert.deepEqual(hello.calls, ['run', 'start', 'end', 'put', 'get', 'request', 'stream']);
+    assert.equal(hello.version, '4');
   } finally { await s.done(); }
 });
 
@@ -377,4 +377,140 @@ test('call 6 goes to the loopback and a socket only: it names no other address a
     await refused({ port: web.port, timeout: 5000 }, /up to 900 seconds/);
     assert.equal(web.seen.length, 1, 'nothing refused reached the server');
   } finally { await web.close(); await s.done(); }
+});
+
+// ---------- call 7: a byte stream to a loopback port (ADR 335, #2125) ----------
+
+const net = require('node:net');
+const closedPort = async () => { const t = net.createServer(); await new Promise((r) => t.listen(0, '127.0.0.1', r)); const { port } = t.address(); await new Promise((r) => t.close(r)); return port; };
+// A port that stands for websockify: `onConnection(socket)` is the test's.
+async function tcp(onConnection) {
+  const sockets = new Set();
+  const server = net.createServer((c) => { sockets.add(c); c.on('close', () => sockets.delete(c)); c.on('error', () => {}); onConnection(c); });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  return { port: server.address().port, sockets, close: () => new Promise((r) => { for (const c of sockets) c.destroy(); server.close(r); }) };
+}
+const done = (pipe) => new Promise((r) => (pipe.done ? r() : pipe.once('close', r)));
+const readAll = (stream) => new Promise((resolve) => { const parts = []; stream.on('data', (c) => parts.push(c)); stream.once('end', () => resolve(Buffer.concat(parts))); });
+
+test('call 7 carries bytes both ways to a loopback port, with the connector doing the connecting', { skip }, async () => {
+  const s = await setup();
+  const web = await tcp((c) => c.on('data', (d) => c.write(Buffer.from(d.toString().toUpperCase()))));
+  try {
+    const pipe = s.pc.stream({ port: web.port });
+    const out = [];
+    pipe.stdout.on('data', (c) => out.push(c));
+    pipe.stdin.write('GET / HTTP/1.1\r\n');
+    pipe.stdin.write('Upgrade: websocket\r\n\r\n');
+    await waitFor(() => Buffer.concat(out).toString() === 'GET / HTTP/1.1\r\nUPGRADE: WEBSOCKET\r\n\r\n'.toUpperCase(), 'the echo of both writes');
+    pipe.kill();
+    await done(pipe);
+  } finally { await web.close(); await s.done(); }
+});
+
+test('call 7: a half-close goes through both ways, and a port that closes ends the stream instead of hanging', { skip }, async () => {
+  const s = await setup();
+  let seen = null;
+  const web = await tcp((c) => { const parts = []; c.on('data', (d) => parts.push(d)); c.on('end', () => { seen = Buffer.concat(parts).toString(); c.end('and goodbye'); }); });
+  try {
+    const pipe = s.pc.stream({ port: web.port });
+    const read = readAll(pipe.stdout);
+    pipe.stdin.end('the last of what the viewer sent'); // a half-close: the port still answers
+    assert.equal((await read).toString(), 'and goodbye');
+    assert.equal(seen, 'the last of what the viewer sent');
+    await done(pipe); // both ways done: the stream is over by itself
+    assert.equal(pipe.why, undefined);
+    await waitFor(() => web.sockets.size === 0, 'the connector to close its end');
+    // The port closing at once (a screen that was closed) also ends it.
+    const web2 = await tcp((c) => c.destroy());
+    const pipe2 = s.pc.stream({ port: web2.port });
+    const ended = new Promise((r) => pipe2.stdout.once('end', r));
+    pipe2.stdout.resume();
+    await ended; // what the viewer reads ends, and its close then ends the stream
+    pipe2.kill();
+    await done(pipe2);
+    await web2.close();
+  } finally { await web.close(); await s.done(); }
+});
+
+test('call 7 says when nothing listens, names a port only, and takes eight streams at once', { skip }, async () => {
+  const s = await setup();
+  const web = await tcp(() => {});
+  try {
+    const pipe = s.pc.stream({ port: await closedPort() });
+    await done(pipe);
+    assert.match(pipe.why, /could not be reached/);
+    const refused = async (fields, re) => assert.rejects(s.pc.send('stream', { window: 1000, ...fields }, 5000), (e) => re.test(e.message), JSON.stringify(fields));
+    await refused({}, /port is a whole number/);
+    await refused({ port: 0 }, /port is a whole number/);
+    await refused({ port: '80' }, /port is a whole number/);
+    // A host in the call is ignored: the connection is to 127.0.0.1 (the port above answered, on the loopback only).
+    const open = Array.from({ length: 8 }, () => s.pc.stream({ port: web.port }));
+    await waitFor(() => web.sockets.size === 8, 'eight streams to open');
+    const ninth = s.pc.stream({ port: web.port });
+    await done(ninth);
+    assert.match(ninth.why, /Too many screens|too many streams/);
+    for (const p of open) p.kill();
+    await waitFor(() => web.sockets.size === 0, 'the connector to close the streams botdot ended');
+  } finally { await web.close(); await s.done(); }
+});
+
+test('call 7 holds the PC\'s port back when the viewer reads slowly: a window of bytes in flight, then nothing until it reads', { skip }, async () => {
+  const s = await setup();
+  const size = 6 * 1024 * 1024;
+  const data = Buffer.alloc(size);
+  for (let i = 0; i < size; i++) data[i] = (i * 7) % 253;
+  let wrote = 0;
+  const web = await tcp((c) => { c.write(data, () => { wrote = size; }); });
+  try {
+    const pipe = s.pc.stream({ port: web.port });
+    await new Promise((r) => setTimeout(r, 700)); // the viewer reads nothing
+    const ownPcStream = require('../lib/own-pc-stream');
+    assert.ok(pipe.stdout.readableLength <= ownPcStream.WINDOW + ownPcStream.BUFFER + ownPcStream.PIECE, `botdot holds ${pipe.stdout.readableLength} bytes of a viewer that read none`);
+    assert.ok(pipe.stdout.readableLength > 0);
+    let at = 0;
+    let ok = true;
+    pipe.stdout.on('data', (c) => { for (let i = 0; i < c.length; i++, at++) if (c[i] !== data[at]) ok = false; });
+    await waitFor(() => at === size, 'all the bytes to reach the viewer', 30000);
+    assert.equal(ok, true);
+    assert.equal(wrote, size);
+    pipe.kill();
+  } finally { await web.close(); await s.done(); }
+});
+
+test('call 7 ends its streams when the connection to botdot drops, so none is left on the PC', { skip }, async () => {
+  const s = await setup();
+  const web = await tcp(() => {});
+  try {
+    const pipe = s.pc.stream({ port: web.port });
+    await waitFor(() => web.sockets.size === 1, 'the stream to open');
+    s.child.kill('SIGKILL'); // the connector itself goes: botdot's end is told by the link
+    await done(pipe);
+    assert.match(pipe.why, /away/);
+    await waitFor(() => web.sockets.size === 0, 'the port to see the connection close');
+  } finally { await web.close(); await s.done(); }
+});
+
+test("call 7: bytes from botdot after its half, or a bad piece, end the stream with the connector's reason, not held without a word", { skip }, async () => {
+  const s = await setup();
+  const ownPcStream = require('../lib/own-pc-stream');
+  // A port that keeps its own side open after the connector's half-close, so the stream is still there for what follows.
+  const held = new Set();
+  const server = net.createServer({ allowHalfOpen: true }, (c) => { held.add(c); c.on('close', () => held.delete(c)); c.on('error', () => {}); });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const web = { port: server.address().port, sockets: held, close: () => new Promise((r) => { for (const c of held) c.destroy(); server.close(r); }) };
+  const real = ownPcStream.create;
+  try {
+    for (const [after, re] of [[true, /no more/], [false, /empty|too big/]]) {
+      let raw;
+      ownPcStream.create = (o) => { raw = o.send; return real(o); };
+      const pipe = s.pc.stream({ port: web.port, graceMs: 60_000 });
+      ownPcStream.create = real;
+      await waitFor(() => web.sockets.size > 0, 'the stream to open');
+      if (after) { pipe.stdin.end(); await new Promise((r) => setTimeout(r, 200)); raw({ type: 'data', data: Buffer.from('more').toString('base64') }); } else raw({ type: 'data', data: '' });
+      await Promise.race([done(pipe), new Promise((r, j) => setTimeout(() => j(new Error(`the stream did not end (${after ? 'after half' : 'bad piece'})`)), 5000).unref())]);
+      assert.match(String(pipe.why), re, `${after ? 'after half' : 'bad piece'}: ${pipe.why}`);
+      for (const c of held) c.destroy();
+    }
+  } finally { ownPcStream.create = real; await web.close(); await s.done(); }
 });

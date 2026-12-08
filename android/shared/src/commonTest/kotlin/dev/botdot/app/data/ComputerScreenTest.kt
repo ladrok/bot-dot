@@ -222,4 +222,31 @@ class ComputerScreenTest {
         assertEquals("botdot_session=abc; Path=/; Secure; HttpOnly", c?.header)
         assertNull(ComputerScreen.cookie(Api("https://botdot.test")))
     }
+
+    // The owner's own PC (ADR 335): its screen is the viewer's page, whose own notes say a PC that is away, a screen that is off
+    // and a connector that is too old; it is never started like the account's computer.
+    @Test fun anOwnPcShowsItsViewerEvenWhileTheyArentThere() = runTest {
+        val botdot = FakeBotdot { 200 to """{"kind":"own","state":"stopped","screen":"away"}""" }
+        val s = desk(botdot).settled()
+        assertEquals(ComputerScreen.RUNNING, s.state, "the viewer says the PC is away")
+        assertTrue(s.url.orEmpty().contains("/computer/b/vnc.html"))
+        assertTrue(botdot.posts().isEmpty(), "an own PC is not started from the app")
+    }
+
+    @Test fun anOwnPcWhoseScreenIsOffOffersToStartIt() = runTest {
+        val botdot = FakeBotdot { 200 to """{"kind":"own","state":"running","screen":"off","screenOff":{"text":"Its screen is off.","start":"Turn it on"}}""" }
+        val s = desk(botdot).settled()
+        assertEquals(ComputerScreen.OFF, s.state)
+        assertEquals("Turn it on", ComputerScreen.startLabel(s.info))
+    }
+
+    @Test fun theScreenOfAnOwnPcIsOfferedOnlyByAServerThatCarriesItsViewer() {
+        val own = Bot(id = "b", name = "Ann", computer = "own")
+        assertFalse(ComputerScreen.shows(own, listOf("own-pc")))
+        assertFalse(ComputerScreen.shows(own, null))
+        assertTrue(ComputerScreen.shows(own, listOf("own-pc", ComputerScreen.OWN_PC_VIEWER)))
+        assertTrue(ComputerScreen.shows(Bot(id = "b", name = "Ann", computer = "linux"), null))
+        assertFalse(ComputerScreen.shows(Bot(id = "b", name = "Ann", computer = "boat"), listOf(ComputerScreen.OWN_PC_VIEWER)))
+        assertFalse(ComputerScreen.shows(null, listOf(ComputerScreen.OWN_PC_VIEWER)))
+    }
 }

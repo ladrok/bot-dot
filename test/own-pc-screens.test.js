@@ -28,7 +28,7 @@ const SECRET = 'hunter2-a-very-secret-value-0451';
 // `early`: as botdot's own wiring has it (lib/bots.js): the PC's connection starts the setup, with no tool asking.
 // `inUse`: whether the account's place is the own PC or a bot works there (lib/bots.js ownInUse): a PC linked and unused is
 // given nothing. A test sets `s.use.on` to switch the place. `numbered`: bots that have a screen number already, as the facade finds them.
-async function setup({ kit = 'ready', kitAfter = 'ready', looks = 0, early = false, inUse = true, numbered = [], calls = ['run', 'start', 'end', 'put', 'get', 'request'] } = {}) {
+async function setup({ kit = 'ready', kitAfter = 'ready', looks = 0, early = false, inUse = true, numbered = [], calls = ['run', 'start', 'end', 'put', 'get', 'request', 'stream'] } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-test-ownpc-screens-'));
   let computer = null;
   const pc = ownPc.create(dir, early ? { onChange: () => computer?.changed() } : {});
@@ -38,7 +38,7 @@ async function setup({ kit = 'ready', kitAfter = 'ready', looks = 0, early = fal
   const key = (await pc.trade(pc.makeLine().code, null)).key;
   const sim = {
     calls: [], kit, kitAfter, installing: looks, files: new Map(), screens: new Set(), bridges: new Set(), bridgeDown: false,
-    secrets: [], proxyFails: false, kitStarts: 0, firewall: 'up', reloads: 0, endFails: false, restFails: false, failedStep: 'Camoufox (exit 1)', requests: [],
+    streams: [], secrets: [], proxyFails: false, kitStarts: 0, firewall: 'up', reloads: 0, endFails: false, restFails: false, failedStep: 'Camoufox (exit 1)', requests: [],
   };
   const answer = (c) => {
     sim.calls.push(c);
@@ -89,7 +89,7 @@ async function setup({ kit = 'ready', kitAfter = 'ready', looks = 0, early = fal
     }
     return { error: 'unknown' };
   };
-  const dial = (extra = {}) => connector({ port: server.address().port, key, answer, hello: { calls, ...extra } });
+  const dial = (extra = {}) => connector({ port: server.address().port, key, answer, stream: (call, st) => { sim.streams.push({ call, st }); st.on('half', () => st.half()); }, hello: { calls, ...extra } });
   let link = null;
   let t = 1_000_000;
   const clock = { now: () => t, tick: (ms) => { t += ms; } };
@@ -1033,4 +1033,41 @@ esac
     fs.writeFileSync(nft, '#!/bin/sh\ncase "$1" in list) exit 1;; esac\nexit 0\n', { mode: 0o755 });
     assert.notEqual(run(), 0);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("the owner watching a screen keeps it from resting, and it rests 30 minutes after they stop (#2125)", async () => {
+  const s = await setup();
+  try {
+    await s.facade.request('ann', '/status');
+    assert.deepEqual(await s.facade.screenState('ann'), { state: 'running' });
+    const pipe = s.facade.screenPipe('ann');
+    await waitFor(() => s.sim.streams.length === 1, "the viewer's stream to open on the PC");
+    assert.equal(s.sim.streams[0].call.port, 6111, "the bot's websockify");
+    s.clock.tick(31 * 60_000);
+    assert.deepEqual(await s.facade.restIdle(), [], 'a screen that is watched is in use: it does not rest');
+    assert.deepEqual(await s.facade.screenState('ann'), { state: 'running' });
+    pipe.kill(); // the owner closes the viewer
+    await waitFor(() => pipe.done, 'the pipe to close');
+    s.clock.tick(29 * 60_000);
+    assert.deepEqual(await s.facade.restIdle(), [], 'the time of its use counts from when they stopped');
+    s.clock.tick(2 * 60_000);
+    assert.deepEqual(await s.facade.restIdle(), ['ann'], 'then it rests, as any screen does');
+    assert.deepEqual(await s.facade.screenState('ann'), { state: 'off' });
+  } finally { await s.done(); }
+});
+
+test('a screen is watched on the PC it runs on, and a bot whose computer is not the PC has its viewer on its own computer (#2125)', async () => {
+  const s = await setup();
+  try {
+    const calls = [];
+    // The account's computer stands in for another bot's: its viewer is its own, never the PC's.
+    s.kinds.bob = 'linux';
+    const stand = new Proxy({}, { get: (_o, name) => name === 'screenPipe' ? (seat) => { calls.push(seat.bot); const { PassThrough } = require('node:stream'); const p = new (require('node:events').EventEmitter)(); p.stdin = new PassThrough(); p.stdout = new PassThrough(); p.kill = () => p.emit('close'); return p; } : () => {} });
+    const facade = screensLib.facade(stand, s.numbers, { own: s.computer, kindOf: (id) => s.kinds[id] || 'own', now: s.clock.now, nameOf: (id) => id });
+    facade.screenPipe('bob');
+    assert.deepEqual(calls, ['bob']);
+    assert.equal(s.sim.streams.length, 0, "nothing was opened on the PC for a bot that works elsewhere");
+    facade.screenPipe('ann').kill();
+    await waitFor(() => s.sim.streams.length === 1, "a bot of the PC's viewer is the PC's");
+  } finally { await s.done(); }
 });

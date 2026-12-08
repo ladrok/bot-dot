@@ -27,7 +27,7 @@ async function setup({ place = 'own' } = {}) {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const key = (await pc.trade(pc.makeLine().code, null)).key;
   const calls = [];
-  const link = await connector({ port: server.address().port, key, hello: { calls: ['run', 'start', 'end', 'put', 'get'] }, answer: (c) => { calls.push(c); return c.op === 'run' ? { exit: 0, stdout: '', stderr: '', timedOut: false, truncated: false } : { ok: true, done: true, ended: 1, started: true, size: 0, data: '' }; } });
+  const link = await connector({ port: server.address().port, key, hello: { calls: ['run', 'start', 'end', 'put', 'get', 'stream'] }, answer: (c) => { calls.push(c); return c.op === 'run' ? { exit: 0, stdout: '', stderr: '', timedOut: false, truncated: false } : { ok: true, done: true, ended: 1, started: true, size: 0, data: '' }; } });
   const touched = [];
   const boatTouched = [];
   const kinds = { ann: place, bob: 'linux' };
@@ -80,8 +80,10 @@ test('a PC that is away answers away to each tool, and nothing falls back to thi
 test("an own PC bot's screen is the PC's, never the account's computer: its state, its proxy, its viewer", async () => {
   const s = await setup();
   try {
-    assert.throws(() => s.facade.screenPipe('ann'), /Watching the screen of your own PC isn't there yet/);
     assert.deepEqual(await s.facade.screenState('ann'), { state: 'off' });
+    // Its viewer is the PC's too (call 7, ADR 335): a pipe opened through the connector, never the account's computer.
+    s.facade.screenPipe('ann').kill();
+    assert.deepEqual(s.touched, []);
     assert.equal(await s.facade.ensureMachine('ann'), 'own-pc');
     assert.deepEqual(await s.facade.inspect('ann'), { state: 'running' });
     // A proxy that can't be had is said (here the PC has no setup for screens): nothing goes out directly, and nothing was asked elsewhere.

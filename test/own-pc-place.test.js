@@ -55,7 +55,7 @@ test('linked, the place own is chosen by the owner alone: the admin page, the Ch
   const made = await api('/settings/own-pc/line', { method: 'POST' });
   const code = /\/connect\/tester\/([A-Za-z0-9_-]{32})/.exec(made.data.line)[1];
   const key = (await call(`/connect/tester/${code}/trade`, { method: 'POST' })).text;
-  link = await connector({ port: srv.port, key, headers: { Host: HOST }, hello: { calls: ['run', 'start', 'end', 'put', 'get', 'request'] }, answer: (c) => { seen.push(c); return { exit: 0, stdout: '', stderr: '', timedOut: false, truncated: false }; } });
+  link = await connector({ port: srv.port, key, headers: { Host: HOST }, hello: { calls: ['run', 'start', 'end', 'put', 'get', 'request', 'stream'] }, answer: (c) => { seen.push(c); return { exit: 0, stdout: '', stderr: '', timedOut: false, truncated: false }; } });
   await waitFor(async () => (await api('/settings/own-pc')).data.connected);
   assert.equal((await api('/settings/computer')).data.ownPc, true);
 

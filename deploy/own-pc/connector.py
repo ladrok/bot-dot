@@ -29,6 +29,16 @@ once, each by its id:
      a request to a loopback port ("port") or a unix socket ("socket", a whole path) of this PC: never to any other
      address. A server that does not answer is {"type": "result", "id": "12", "error": "..."}.
 
+  {"type": "call", "id": "13", "op": "stream", "port": 6111, "window": 262144}
+  -> {"type": "result", "id": "13", "opened": true, "window": 262144}   a byte stream to 127.0.0.1:<port> of this PC and
+     nowhere else, both ways, until it ends. Then, with the call's id, either side sends
+       {"type": "data", "id": "13", "data": "<base64>"}   up to 32 KB of the stream
+       {"type": "half", "id": "13"}   no more from me (a shutdown of the write side); the other way goes on
+       {"type": "end", "id": "13", "error": "..."}   the stream is over (error when it ended badly)
+       {"type": "credit", "id": "13", "bytes": 32768}   I have handed that much of what you sent on: send that much more
+     each side has at most `window` bytes sent and not yet credited, so a slow reader stops its writer and one stream
+     can't fill the memory of botdot or this PC. A port nothing listens on is {"type": "result", "id": "13", "error": ...}.
+
   {"type": "removed"}   botdot says this PC was removed: the connector disables itself and stops.
 
 Its settings come from the environment (systemd reads /etc/botdot/connector.env):
@@ -61,8 +71,8 @@ import threading
 import time
 from urllib.parse import urlsplit
 
-VERSION = "3"
-CALLS = ["run", "start", "end", "put", "get", "request"]
+VERSION = "4"
+CALLS = ["run", "start", "end", "put", "get", "request", "stream"]
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 MAX_MESSAGE = 16 * 1024 * 1024
 MAX_CALLS = 64
@@ -72,6 +82,10 @@ MAX_PIECE = 8 * 1024 * 1024
 RUN_ID = re.compile(r"^[A-Za-z0-9._:-]{1,120}$")
 UPLOAD_ID = re.compile(r"^[A-Za-z0-9]{8,64}$")
 MODE = re.compile(r"^[0-7]{3,4}$")
+# A byte stream (call 7): what each side may have sent and not had credited, the largest piece, and how many at once.
+STREAM_WINDOW = 256 * 1024
+STREAM_PIECE = 32 * 1024
+MAX_STREAMS = 8
 
 LOG = sys.stderr
 
@@ -730,6 +744,228 @@ def request_call(msg):
         conn.close()
 
 
+# ---------- call 7: a byte stream to a loopback port ----------
+
+
+class Stream:
+    """One stream to 127.0.0.1:<port>, both ways. run() is its reader (this PC's port -> botdot) and starts its writer
+    (botdot -> this PC's port); got() takes botdot's messages for it and never blocks, so a slow port can't hold the
+    link's other calls."""
+
+    def __init__(self, link, sid, port, window, owner):
+        self.link, self.id, self.port, self.owner = link, sid, port, owner
+        self.cond = threading.Condition()
+        self.credit = window  # bytes this side may still send to botdot
+        self.queue = []  # pieces from botdot for the port; None is "botdot sends no more"
+        self.unacked = 0  # bytes botdot sent that are not written to the port yet
+        self.peer_half = False  # botdot said it sends no more
+        self.closed = False
+        self.sock = None
+        self.read_eof = False
+        self.write_done = False
+
+    def say(self, **kw):
+        self.link.send_json(dict(kw, id=self.id))
+
+    def close(self):
+        with self.cond:
+            if self.closed:
+                return
+            self.closed = True
+            self.cond.notify_all()
+        sock = self.sock
+        if sock is not None:
+            try:
+                sock.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            try:
+                sock.close()
+            except OSError:
+                pass
+        self.owner.forget(self)
+
+    def fail(self, why):
+        """The stream ends badly: botdot is told, once."""
+        with self.cond:
+            told = self.closed
+        if not told:
+            try:
+                self.say(type="end", error=why)
+            except (OSError, ConnectionError):
+                pass
+        self.close()
+
+    def got(self, msg):
+        kind = msg.get("type")
+        with self.cond:
+            if self.closed:
+                return
+            if kind == "data":
+                try:
+                    data = base64.b64decode(msg.get("data") or "", validate=True)
+                except (ValueError, TypeError):
+                    data = None
+                if not data or len(data) > STREAM_PIECE:
+                    data = "botdot sent a piece of the stream that is empty or too big"
+                elif self.peer_half:
+                    data = "botdot sent more after it said it sends no more"
+                elif self.unacked + len(data) > STREAM_WINDOW:
+                    data = "botdot sent more than the stream's window"
+                else:
+                    self.unacked += len(data)
+                    self.queue.append(data)
+                    self.cond.notify_all()
+                    return
+            elif kind == "half":
+                if self.peer_half:
+                    return
+                self.peer_half = True
+                self.queue.append(None)
+                self.cond.notify_all()
+                return
+            elif kind == "credit":
+                n = msg.get("bytes")
+                if isinstance(n, int) and not isinstance(n, bool) and n > 0:
+                    self.credit = min(self.credit + n, STREAM_WINDOW)
+                    self.cond.notify_all()
+                return
+            elif kind == "end":
+                data = None
+            else:
+                return
+        if isinstance(data, str):
+            self.fail(data)
+        else:
+            self.close()
+
+    def run(self):
+        """Connects, answers the call, then reads the port until it ends. Runs in a thread of its own."""
+        try:
+            sock = socket.create_connection(("127.0.0.1", self.port), timeout=10)
+        except OSError as e:
+            self.say(type="result", error="it could not be reached: %s" % (getattr(e, "strerror", None) or e))
+            self.close()
+            return
+        sock.settimeout(None)
+        try:
+            sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        except OSError:
+            pass
+        with self.cond:
+            if self.closed:  # botdot ended it while it was being opened
+                sock.close()
+                return
+            self.sock = sock
+        try:
+            self.say(type="result", opened=True, window=STREAM_WINDOW)
+        except (OSError, ConnectionError):
+            self.close()
+            return
+        threading.Thread(target=self.write_loop, daemon=True).start()
+        try:
+            while True:
+                with self.cond:
+                    while self.credit <= 0 and not self.closed:
+                        self.cond.wait()
+                    if self.closed:
+                        return
+                    room = min(STREAM_PIECE, self.credit)
+                try:
+                    data = sock.recv(room)
+                except OSError as e:
+                    if not self.closed:
+                        self.fail("the port was closed: %s" % (getattr(e, "strerror", None) or e))
+                    return
+                if not data:
+                    break
+                with self.cond:
+                    self.credit -= len(data)
+                self.say(type="data", data=base64.b64encode(data).decode())
+            # The port will send no more: botdot is told, and the write side goes on until botdot's own half.
+            if self.closed:
+                return
+            self.say(type="half")
+            with self.cond:
+                self.read_eof = True
+                finished = self.write_done
+            if finished:
+                self.close()
+        except (OSError, ConnectionError):
+            self.close()
+
+    def write_loop(self):
+        sock = self.sock
+        while True:
+            with self.cond:
+                while not self.queue and not self.closed:
+                    self.cond.wait()
+                if self.closed:
+                    return
+                piece = self.queue.pop(0)
+            if piece is None:
+                try:
+                    sock.shutdown(socket.SHUT_WR)
+                except OSError:
+                    pass
+                with self.cond:
+                    self.write_done = True
+                    finished = self.read_eof
+                if finished:
+                    self.close()
+                return
+            try:
+                sock.sendall(piece)
+            except OSError as e:
+                if not self.closed:
+                    self.fail("the port was closed: %s" % (getattr(e, "strerror", None) or e))
+                return
+            with self.cond:
+                self.unacked -= len(piece)
+            try:
+                self.say(type="credit", bytes=len(piece))
+            except (OSError, ConnectionError):
+                self.close()
+                return
+
+
+class Streams:
+    """The streams of one connection, by their call's id."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.table = {}
+
+    def forget(self, stream):
+        with self.lock:
+            if self.table.get(stream.id) is stream:
+                del self.table[stream.id]
+
+    def get(self, sid):
+        with self.lock:
+            return self.table.get(sid)
+
+    def open(self, link, msg):
+        sid = str(msg.get("id"))
+        port, window = msg.get("port"), msg.get("window")
+        if not (isinstance(port, int) and not isinstance(port, bool) and 1 <= port <= 65535):
+            return {"error": "a port is a whole number from 1 to 65535"}
+        if not (isinstance(window, int) and not isinstance(window, bool) and 0 < window <= 1024 * 1024):
+            window = STREAM_WINDOW
+        with self.lock:
+            if len(self.table) >= MAX_STREAMS or sid in self.table:
+                return {"error": "this PC has too many streams open"}
+            stream = self.table[sid] = Stream(link, sid, port, window, self)
+        threading.Thread(target=stream.run, daemon=True).start()
+        return None
+
+    def close_all(self):
+        with self.lock:
+            streams = list(self.table.values())
+        for stream in streams:
+            stream.close()
+
+
 # ---------- the connector ----------
 
 
@@ -744,6 +980,7 @@ class Connector:
         self.limit = int(env_number("BOTDOT_MAX_OUTPUT", 2 * 1024 * 1024))
         self.disable = os.environ.get("BOTDOT_DISABLE", "systemctl disable --now botdot-connector.service")
         self.calls = threading.Semaphore(MAX_CALLS)
+        self.streams = Streams()
         if not self.url or not self.key:
             raise SystemExit("botdot-connector: BOTDOT_LINK and BOTDOT_KEY are not set")
 
@@ -800,6 +1037,14 @@ class Connector:
                     log("connected")
                 elif kind == "removed":
                     return "removed", connected
+                elif kind in ("data", "half", "credit", "end") and connected:
+                    stream = self.streams.get(str(msg.get("id")))
+                    if stream:
+                        stream.got(msg)
+                elif kind == "call" and connected and msg.get("op") == "stream":
+                    refused = self.streams.open(link, msg)
+                    if refused:
+                        link.send_json(dict(refused, type="result", id=msg.get("id")))
                 elif kind == "call" and connected:
                     if not self.calls.acquire(blocking=False):
                         link.send_json({"type": "result", "id": msg.get("id"), "error": "this PC is busy: too many calls at once"})
@@ -807,6 +1052,7 @@ class Connector:
                     threading.Thread(target=self.answer, args=(link, msg), daemon=True).start()
             return "closed", connected
         finally:
+            self.streams.close_all()
             link.close()
 
     def stop_for_good(self, why):

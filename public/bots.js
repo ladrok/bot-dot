@@ -349,7 +349,7 @@ function renderBotSettings(force = false) {
         ${botOwnMachineShown(b) ? botOwnMachineRow(b) : ''}
         ${b.computer === 'linux' && typeof Proxies !== 'undefined' ? `<div class="bs-slot" id="bs-proxy"${advanced() ? '' : ' hidden'}>${Proxies.botRowHTML(b)}</div>` : ''}
         <div class="bs-row bs-note" id="bs-move">${computerMoveLine(b)}</div>
-        ${hasComputer ? `<button type="button" class="bs-row bs-link" data-bs-screen><b>${tr('Its screen')}</b>${CHEV}</button>` : ''}
+        ${hasComputer || screenOffered(b) ? `<button type="button" class="bs-row bs-link" data-bs-screen><b>${tr('Its screen')}</b>${CHEV}</button>` : ''}
       </div>
 
       <div class="set-list">

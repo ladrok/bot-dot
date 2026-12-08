@@ -305,7 +305,7 @@ fun BotSettingsScreen(app: BotDotApp, botId: String, focusSkill: String? = null,
                         TextButton(onClick = { scope.launch { runCatching { api!!.retryComputerMove(botId) }.onError { tell(it.message ?: tr("Couldn't try again")) } } }) { Text(tr("Try again"), color = p.text) }
                     }
                 }
-                if (b.computer == "linux" || (b.computer == "boat" && "boat-desktop" in server?.features.orEmpty())) SecondaryButton(onClick = onScreen) { Text("🖥 " + tr("See its screen"), color = p.text) }
+                if (dev.botdot.app.data.ComputerScreen.shows(b, server?.features) || (b.computer == "boat" && "boat-desktop" in server?.features.orEmpty())) SecondaryButton(onClick = onScreen) { Text("🖥 " + tr("See its screen"), color = p.text) }
                 val waiting = b.jobs.count { it.waits }
                 androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onJobs).padding(vertical = Space.s12), verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("Scheduled jobs"), color = p.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))

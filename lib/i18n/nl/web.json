@@ -2067,5 +2067,6 @@
   "New line": "Nieuwe regel",
   "Remove this PC? Its connector stops and disables itself, and your bots can no longer reach it. Nothing else is deleted from it.": "Deze pc verwijderen? De koppeling stopt en schakelt zichzelf uit, en je bots kunnen er niet meer bij. Er wordt verder niets van verwijderd.",
   "Your bots will work on your own PC, with empty folders. Their files stay where they are.": "Je bots werken op je eigen pc, met lege mappen. Hun bestanden blijven waar ze zijn.",
-  "Your bots will work here, with empty folders. Their files stay on your own PC.": "Je bots werken hier, met lege mappen. Hun bestanden blijven op je eigen pc."
+  "Your bots will work here, with empty folders. Their files stay on your own PC.": "Je bots werken hier, met lege mappen. Hun bestanden blijven op je eigen pc.",
+  "Your bots will work on the External Virtual PC, with empty folders. Their files stay on your own PC.": "Je bots werken op de externe virtuele pc, met lege mappen. Hun bestanden blijven op je eigen pc."
 }

@@ -2067,5 +2067,6 @@
   "New line": "Neuer Befehl",
   "Remove this PC? Its connector stops and disables itself, and your bots can no longer reach it. Nothing else is deleted from it.": "Diesen PC entfernen? Sein Konnektor stoppt und deaktiviert sich, und deine Bots erreichen ihn nicht mehr. Sonst wird nichts darauf gelöscht.",
   "Your bots will work on your own PC, with empty folders. Their files stay where they are.": "Deine Bots arbeiten auf deinem eigenen PC, mit leeren Ordnern. Ihre Dateien bleiben, wo sie sind.",
-  "Your bots will work here, with empty folders. Their files stay on your own PC.": "Deine Bots arbeiten hier, mit leeren Ordnern. Ihre Dateien bleiben auf deinem eigenen PC."
+  "Your bots will work here, with empty folders. Their files stay on your own PC.": "Deine Bots arbeiten hier, mit leeren Ordnern. Ihre Dateien bleiben auf deinem eigenen PC.",
+  "Your bots will work on the External Virtual PC, with empty folders. Their files stay on your own PC.": "Deine Bots arbeiten auf dem Externen virtuellen PC, mit leeren Ordnern. Ihre Dateien bleiben auf deinem eigenen PC."
 }

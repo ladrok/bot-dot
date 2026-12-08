@@ -32,12 +32,14 @@ test('web: the Computer card is drawn for a server that knows only own-pc, with 
 
 // The section, with the server's answers in `answers` (GET /settings/own-pc in turn, POST …/line) and the page's elements
 // stood in for: every element the section looks up by id is one object, so a test clicks what the page drew.
-function section(answers, { bots = [], answer = true } = {}) {
+function section(answers, { bots = [], answer = true, copyAnswer = false } = {}) {
   const els = {};
   const box = { innerHTML: '', textContent: '', isConnected: true };
   const card = { open: true };
   const calls = [];
+  const puts = [];
   const asked = [];
+  const copies = []; // the "copy the files?" questions of a move between this machine and boat.dev
   let tick = null;
   const $ = (sel) => {
     if (sel === '#own-pc') return box;
@@ -47,6 +49,7 @@ function section(answers, { bots = [], answer = true } = {}) {
   };
   const api = async (url, opts = {}) => {
     calls.push(`${opts.method || 'GET'} ${url}`);
+    if (opts.method === 'PUT') puts.push(JSON.parse(JSON.stringify(opts.body)));
     const a = answers[`${opts.method || 'GET'} ${url}`];
     const next = Array.isArray(a) ? (a.length > 1 ? a.shift() : a[0]) : a;
     if (next instanceof Error) throw next;
@@ -55,7 +58,7 @@ function section(answers, { bots = [], answer = true } = {}) {
   const ctx = vm.createContext({
     $, api, esc, tr, Date, Math, JSON, String,
     toast() {}, askFirst: async (text, yes) => { asked.push({ text, yes }); return answer; }, fmtTime: (t) => `at ${t}`,
-    state: { features: ['own-pc', 'account-computer'], bots }, COMPUTER_PLACES: { linux: 'This machine', boat: 'External Virtual PC', own: 'Own PC' }, askMovePlace: async () => false, window: { refresh() {} },
+    state: { features: ['own-pc', 'account-computer'], bots }, COMPUTER_PLACES: { linux: 'This machine', boat: 'External Virtual PC', own: 'Own PC' }, askMovePlace: async (to) => { copies.push(to); return copyAnswer; }, window: { refresh() {} },
     setInterval: (fn) => { tick = fn; return 1; }, clearInterval() {},
   });
   const from = settings.indexOf('const OWN_PC_POLL_MS');
@@ -63,7 +66,7 @@ function section(answers, { bots = [], answer = true } = {}) {
   assert.ok(from > 0 && to > from);
   vm.runInContext(`${settings.slice(from, to)}; ownPcSection({});`, ctx);
   const settle = () => new Promise((r) => setImmediate(r));
-  return { box, els, calls, asked, settle, tick: async () => { tick(); await settle(); } };
+  return { box, els, calls, asked, copies, puts, settle, tick: async () => { tick(); await settle(); } };
 }
 
 test("web: a botdot no PC can reach says so, and offers no line", async () => {
@@ -168,4 +171,53 @@ test('web: declining the move changes nothing, and a PC not linked has no place 
   const none = section({ 'GET /settings/own-pc': { linked: false, connected: false, reachable: true } });
   await none.settle();
   assert.doesNotMatch(none.box.innerHTML, /opc-place/);
+});
+
+// A move that does not involve the PC is the move of ADR 091 as before: between this machine and boat.dev the owner is asked
+// to copy the files or start empty. A move to or from the PC always starts empty (the server rejects a copy there), and says so.
+async function moveBetween(from, to, bots, extra = {}) {
+  const linked = { linked: true, connected: true, reachable: true };
+  const s = section({
+    'GET /settings/own-pc': linked,
+    'GET /settings/computer': [{ place: from, ownKey: true, ownPc: true }, { place: to, ownKey: true, ownPc: true }],
+    'PUT /settings/computer': { place: to },
+  }, { bots, ...extra });
+  await s.settle();
+  const pick = s.els['#opc-place'];
+  pick.value = to;
+  await pick.onchange();
+  await s.settle();
+  return s;
+}
+
+test('web: a move between this machine and boat.dev asks to copy the files, with a PC linked as without', async () => {
+  for (const [from, to] of [['linux', 'boat'], ['boat', 'linux']]) {
+    const s = await moveBetween(from, to, [{ id: 'a', computer: from }], { copyAnswer: true });
+    assert.deepEqual(s.copies, [to], `${from} to ${to}: the question of the files`);
+    assert.equal(s.asked.length, 0, 'no PC wording');
+    assert.deepEqual(s.puts, [{ place: to, moveFiles: true }]);
+  }
+  const empty = await moveBetween('linux', 'boat', [{ id: 'a', computer: 'linux' }], { copyAnswer: false });
+  assert.deepEqual(empty.puts, [{ place: 'boat', moveFiles: false }]);
+  const none = await moveBetween('linux', 'boat', []);
+  assert.deepEqual(none.copies, [], 'no bot with a computer: nothing to copy');
+  assert.deepEqual(none.puts, [{ place: 'boat', moveFiles: false }]);
+});
+
+test('web: a move to or from the PC never offers Copy files, and says where the files stay', async () => {
+  const to = await moveBetween('boat', 'own', [{ id: 'a', computer: 'boat' }]);
+  assert.deepEqual(to.copies, []);
+  assert.match(to.asked[0].text, /Your bots will work on your own PC, with empty folders\. Their files stay where they are\./);
+  assert.equal(to.asked[0].yes, 'Start empty');
+  assert.deepEqual(to.puts, [{ place: 'own', moveFiles: false }]);
+
+  const fromBoat = await moveBetween('own', 'boat', [{ id: 'a', computer: 'own' }]);
+  assert.deepEqual(fromBoat.copies, [], 'the server rejects a copy from the PC to boat.dev');
+  assert.match(fromBoat.asked[0].text, /Your bots will work on the External Virtual PC, with empty folders\. Their files stay on your own PC\./);
+  assert.deepEqual(fromBoat.puts, [{ place: 'boat', moveFiles: false }]);
+
+  const here = await moveBetween('own', 'linux', [{ id: 'a', computer: 'own' }]);
+  assert.deepEqual(here.copies, []);
+  assert.match(here.asked[0].text, /Your bots will work here, with empty folders\. Their files stay on your own PC\./);
+  assert.deepEqual(here.puts, [{ place: 'linux', moveFiles: false }]);
 });

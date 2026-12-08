@@ -681,10 +681,20 @@ function ownPcSection(root) {
       const to = place.value;
       place.value = where.place;
       let moveFiles = false;
-      if (state.bots.some((b) => b.computer && b.computer !== 'none')) {
-        const text = to === 'own' ? tr("Your bots will work on your own PC, with empty folders. Their files stay where they are.")
-          : tr('Your bots will work here, with empty folders. Their files stay on your own PC.');
-        if (to === 'boat') { const copy = await askMovePlace(to); if (copy === null) return; moveFiles = copy; } else if (!(await askFirst(text, tr('Start empty'), { danger: false }))) return;
+      const from = where.place;
+      if (from === 'own' || to === 'own') {
+        // To or from the PC the files are not copied (the server says no to it): it starts empty, and says where the files stay.
+        if (state.bots.some((b) => b.computer && b.computer !== 'none')) {
+          const text = to === 'own' ? tr("Your bots will work on your own PC, with empty folders. Their files stay where they are.")
+            : to === 'boat' ? tr('Your bots will work on the External Virtual PC, with empty folders. Their files stay on your own PC.')
+              : tr('Your bots will work here, with empty folders. Their files stay on your own PC.');
+          if (!(await askFirst(text, tr('Start empty'), { danger: false }))) return;
+        }
+      } else if (state.bots.some((b) => b.computer === 'linux' || b.computer === 'boat')) {
+        // This machine and boat.dev: their files are copied or not, as in the key's own Where choice (ADR 091).
+        const copy = await askMovePlace(to);
+        if (copy === null) return;
+        moveFiles = copy;
       }
       place.disabled = true;
       try { await api('/settings/computer', { method: 'PUT', body: { place: to, moveFiles } }); toast(tr('Saved')); await refresh(true); window.refresh?.(); } catch (err) { toast(err.message, true); place.disabled = false; }

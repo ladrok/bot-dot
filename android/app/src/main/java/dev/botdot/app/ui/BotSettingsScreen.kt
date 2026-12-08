@@ -119,7 +119,7 @@ fun BotSettingsScreen(app: BotDotApp, botId: String, focusSkill: String? = null,
     var computerPlace by remember { mutableStateOf("") } // its place of its own: "" the account's (ADR 261)
     var askPlace by remember { mutableStateOf<String?>(null) } // the place of its own that the question about its files is for
     var accountPlace by remember { mutableStateOf<String?>(null) } // where the account has its computer, once known
-    var boatOwn by remember { mutableStateOf(false) } // its machine of its own on the External Virtual PC (ADR 263)
+    var boatOwn by remember { mutableStateOf(false) } // its machine of its own on the Boat PC (ADR 263)
     var askOwn by remember { mutableStateOf<Boolean?>(null) } // the machine the question about its files is for: its own (true) or the account's
     var accountOwnKey by remember { mutableStateOf(false) } // the account pays with its own boat.dev key, so the owner chooses
     val botsNow by app.store.bots.value.collectAsState()
@@ -257,7 +257,7 @@ fun BotSettingsScreen(app: BotDotApp, botId: String, focusSkill: String? = null,
                 if (adv && choices.canThink(effective)) Choice(tr("Reasoning"), choices.shownEffort(effort, effective), BotSettings.efforts(choices, effective).map { it.id to it.label }) { effort = it }
             }
             SettingsGroup {
-                // Where it is, this machine or the External Virtual PC, is the account's choice in Settings (#579): here
+                // Where it is, this machine or the Boat PC, is the account's choice in Settings (#579): here
                 // only whether. A server from before chose it per bot (ADR 088).
                 // Advanced (ADR 205): without it, where its computer is and its proxy are left as they are and not shown.
                 val advOn by dev.botdot.app.data.Advanced.on.collectAsState()
@@ -271,7 +271,7 @@ fun BotSettingsScreen(app: BotDotApp, botId: String, focusSkill: String? = null,
                         moveFiles = false
                     }
                 } else if (dev.botdot.app.data.BotSettings.showsBrowser(server?.features)) SwitchRow(tr("Browser"), checked = computer) { computer = it }
-                // Its place of its own (ADR 261), with Advanced on and a boat.dev key: this machine, the External Virtual
+                // Its place of its own (ADR 261), with Advanced on and a boat.dev key: this machine, the Boat
                 // PC, or the account's. Between the two its files go along or not: asked first (#556).
                 val places = dev.botdot.app.data.BotSettings.placeChoices(advOn, server?.features, server?.boat == true, b, accountPlace)
                 if (places != null) Choice(tr("Computer"), computerPlace, places.map { it.id to it.label }) { to ->
@@ -280,10 +280,10 @@ fun BotSettingsScreen(app: BotDotApp, botId: String, focusSkill: String? = null,
                     computerPlace = to
                     moveFiles = false
                 }
-                // Its machine on the External Virtual PC (ADR 263), with Advanced on and the account's own boat.dev key: shared
+                // Its machine on the Boat PC (ADR 263), with Advanced on and the account's own boat.dev key: shared
                 // with the account's bots, or one of its own. Between them its files go along or not: asked first (ADR 091).
                 val machines = dev.botdot.app.data.BotSettings.ownMachineChoices(advOn, server?.features, accountOwnKey, b)
-                if (machines != null) Choice(tr("Machine on the External Virtual PC"), if (boatOwn) "own" else "", machines.map { it.id to it.label }) { to ->
+                if (machines != null) Choice(tr("Machine on the Boat PC"), if (boatOwn) "own" else "", machines.map { it.id to it.label }) { to ->
                     val own = to == "own"
                     if (own == boatOwn) return@Choice
                     if ("computer-move" in server?.features.orEmpty()) { askOwn = own; return@Choice }

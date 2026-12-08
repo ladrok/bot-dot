@@ -50,7 +50,7 @@ class BoatOwnKeyTest {
             BotSettings.ownMachineChoices(true, features, ownKey = true, onBoat)?.map { it.id to it.label })
         assertNull(BotSettings.ownMachineChoices(false, features, true, onBoat), "Advanced off")
         assertNull(BotSettings.ownMachineChoices(true, features, ownKey = false, onBoat), "with the machine's key every bot shares the account's")
-        assertNull(BotSettings.ownMachineChoices(true, features, true, bot("""{"id":"a","name":"A","computer":"linux"}""")), "only on the External Virtual PC")
+        assertNull(BotSettings.ownMachineChoices(true, features, true, bot("""{"id":"a","name":"A","computer":"linux"}""")), "only on the Boat PC")
         assertNull(BotSettings.ownMachineChoices(true, listOf("boat-own-key"), true, onBoat), "an older server")
         val own = bot("""{"id":"a","name":"A","computer":"boat","boatOwnMachine":true}""")
         assertTrue(own.boatOwnMachine)

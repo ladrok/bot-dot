@@ -291,10 +291,10 @@
   "Remove the provider?": "要移除服务商吗？",
   "Bots on its models will run on the default model instead.": "使用它模型的机器人将改用默认模型。",
   "Remove your boat.dev key?": "要移除你的 boat.dev 密钥吗？",
-  "Your bots then go on with the admin's key on the External Virtual PC. It made {n} machines on boat.dev: delete them with their files, or keep them there.": {
-    "other": "之后你的机器人会用管理员的密钥继续在外部虚拟电脑上工作。它在 boat.dev 上创建了 {n} 台机器：可以连同文件一起删除，也可以保留在那里。"
+  "Your bots then go on with the admin's key on the Boat PC. It made {n} machines on boat.dev: delete them with their files, or keep them there.": {
+    "other": "之后你的机器人会用管理员的密钥继续在 Boat PC 上工作。它在 boat.dev 上创建了 {n} 台机器：可以连同文件一起删除，也可以保留在那里。"
   },
-  "Your bots then go on with the admin's key on the External Virtual PC.": "之后你的机器人会用管理员的密钥继续在外部虚拟电脑上工作。",
+  "Your bots then go on with the admin's key on the Boat PC.": "之后你的机器人会用管理员的密钥继续在 Boat PC 上工作。",
   "Your bots then work on this machine. It made {n} machines on boat.dev: delete them with their files, or keep them there.": {
     "other": "之后你的机器人会在本机上工作。它在 boat.dev 上创建了 {n} 台机器：可以连同文件一起删除，也可以保留在那里。"
   },

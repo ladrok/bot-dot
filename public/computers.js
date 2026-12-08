@@ -470,7 +470,7 @@ function goToCardHTML(run) {
     return `<div ${attrs} aria-label="${esc(tr('Go to {name}', { name: bot?.name || '' }))}"><div class="go-head"><span class="go-screen">${ICON.screen}<span class="go-dot" aria-hidden="true"></span></span><span class="go-text"><span class="go-title">${tr('Go to {name}', { name: computer })}</span><span class="go-sub">${esc(c.title || now)}</span></span>${done}</div></div>`;
   }
   const os = c.place === 'boat' ? 'Linux' : 'Ubuntu';
-  const place = c.place === 'boat' ? tr('External Virtual PC') : tr('This machine');
+  const place = c.place === 'boat' ? tr('Boat PC') : tr('This machine');
   const steps = c.steps.map((s, i) => `<li class="${i + 1 < c.current ? 'ok' : i + 1 === c.current ? 'on' : ''}"${i + 1 === c.current ? ' aria-current="step"' : ''}><span class="go-n">${i + 1 < c.current ? GO_CHECK : i + 1}</span><span>${esc(s)}</span></li>`).join('');
   return `<div ${attrs} aria-label="${esc(tr('Go to {name}', { name: bot?.name || '' }))}">
     ${head(tr('Go to {name}', { name: computer }), `${os} · ${place}`, tr('Waiting for you'))}

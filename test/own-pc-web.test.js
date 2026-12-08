@@ -1,5 +1,5 @@
 // Settings → Computer on the web page, the own PC (#2122, ADR 330): with Advanced on and a server that knows `own-pc`,
-// the Computer card has an Own PC section. "Add your own PC" says first what it means, then shows the line to paste with
+// the Computer card has an Own PC section. "Use another PC" says first what it means, then shows the line to paste with
 // its copy button, the script to read and a ten-minute countdown, and turns to Connected with the PC's name, CPUs and
 // memory by itself; a linked PC shows Connected or Away since a time, with Remove; a botdot no PC can reach shows no line.
 // The section's own code runs in a vm against a stand-in page and a stand-in server.
@@ -58,7 +58,7 @@ function section(answers, { bots = [], answer = true, copyAnswer = false } = {})
   const ctx = vm.createContext({
     $, api, esc, tr, Date, Math, JSON, String,
     toast() {}, askFirst: async (text, yes) => { asked.push({ text, yes }); return answer; }, fmtTime: (t) => `at ${t}`,
-    state: { features: ['own-pc', 'account-computer'], bots }, COMPUTER_PLACES: { linux: 'This machine', boat: 'External Virtual PC', own: 'Own PC' }, askMovePlace: async (to) => { copies.push(to); return copyAnswer; }, window: { refresh() {} },
+    state: { features: ['own-pc', 'account-computer'], bots }, COMPUTER_PLACES: { linux: 'This machine', boat: 'Boat PC', own: 'Own PC' }, askMovePlace: async (to) => { copies.push(to); return copyAnswer; }, window: { refresh() {} },
     setInterval: (fn) => { tick = fn; return 1; }, clearInterval() {},
   });
   const from = settings.indexOf('const OWN_PC_POLL_MS');
@@ -76,7 +76,7 @@ test("web: a botdot no PC can reach says so, and offers no line", async () => {
   assert.doesNotMatch(s.box.innerHTML, /opc-add|curl/);
 });
 
-test('web: Add your own PC says what it means first, then shows the line, its script and its ten minutes, and turns to Connected by itself', async () => {
+test('web: Use another PC says what it means first, then shows the line, its script and its ten minutes, and turns to Connected by itself', async () => {
   const expires = new Date(Date.now() + 10 * 60_000).toISOString();
   const line = { line: 'curl -fsSL https://hq.example/connect/ann/abc | sudo sh', scriptUrl: 'https://hq.example/connect/ann/abc', expires };
   const s = section({
@@ -85,7 +85,7 @@ test('web: Add your own PC says what it means first, then shows the line, its sc
     'POST /settings/own-pc/line': line,
   });
   await s.settle();
-  assert.match(s.box.innerHTML, /id="opc-add">Add your own PC</);
+  assert.match(s.box.innerHTML, /id="opc-add">Use another PC</);
   assert.doesNotMatch(s.box.innerHTML, /curl/, 'no line before the owner asks');
 
   s.els['#opc-add'].onclick();
@@ -123,7 +123,7 @@ test('web: a linked PC that is away says since when, and keeps Remove; Remove as
   await s.els['#opc-remove'].onclick();
   await s.settle();
   assert.ok(s.calls.includes('DELETE /settings/own-pc'));
-  assert.match(s.box.innerHTML, /id="opc-add">Add your own PC</);
+  assert.match(s.box.innerHTML, /id="opc-add">Use another PC</);
 });
 
 test('web: an expired line says so instead of a time', async () => {
@@ -213,7 +213,7 @@ test('web: a move to or from the PC never offers Copy files, and says where the 
 
   const fromBoat = await moveBetween('own', 'boat', [{ id: 'a', computer: 'own' }]);
   assert.deepEqual(fromBoat.copies, [], 'the server rejects a copy from the PC to boat.dev');
-  assert.match(fromBoat.asked[0].text, /Your bots will work on the External Virtual PC, with empty folders\. Their files stay on your own PC\./);
+  assert.match(fromBoat.asked[0].text, /Your bots will work on the Boat PC, with empty folders\. Their files stay on your own PC\./);
   assert.deepEqual(fromBoat.puts, [{ place: 'boat', moveFiles: false }]);
 
   const here = await moveBetween('own', 'linux', [{ id: 'a', computer: 'own' }]);

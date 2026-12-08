@@ -56,7 +56,7 @@ data class BotDraft(
     val moveFiles: Boolean = false,
     /** Its place of its own (ADR 261): "" follows the account's, else "linux" or "boat". */
     val computerPlace: String = "",
-    /** Its machine of its own on the External Virtual PC (ADR 263); false: the account's one. */
+    /** Its machine of its own on the Boat PC (ADR 263); false: the account's one. */
     val boatOwnMachine: Boolean = false,
     /** Its proxy (ADR 171): "" the account's, "none", or one by id. */
     val proxy: String = "",
@@ -135,7 +135,7 @@ object BotSettings {
     fun draft(b: Bot, others: List<Bot>) = BotDraft(
         color = b.color.orEmpty(), icon = iconOf(b.outfit), name = b.name, description = b.description, group = b.group,
         pinned = b.pinned > 0, task = b.prompt, model = b.model.orEmpty(), effort = b.effort.orEmpty(),
-        computer = b.computer == "linux" || b.computer == "boat", computerOn = if (b.computer == "boat") "boat" else "linux",
+        computer = b.computer == "linux" || b.computer == "boat" || b.computer == "own", computerOn = if (b.computer == "boat" || b.computer == "own") b.computer else "linux", // "own": the owner's own PC (ADR 330), kept as it is
         computerPlace = b.computerPlace, boatOwnMachine = b.boatOwnMachine, proxy = b.proxy, useSkills = b.useSkills, skills = b.skills.toSet(), disabled = b.disabledSkills.toSet(),
         connectors = b.connectors.toSet(), accounts = b.accounts,
         mayMessage = if (b.mayMessageAll) others.map { it.id }.toSet() else b.mayMessage.toSet(),
@@ -216,19 +216,19 @@ object BotSettings {
 
     /**
      * Where its computer is (ADR 088), with Advanced on: None (unless every bot has one, ADR 192), this machine or the
-     * External Virtual PC; null where the account chooses it in Settings (account-computer, #579), on a botdot
+     * Boat PC; null where the account chooses it in Settings (account-computer, #579), on a botdot
      * without boat.dev, or with Advanced off.
      */
     fun computerChoices(advanced: Boolean, features: Collection<String>?, boat: Boolean, b: Bot): List<Option>? {
         val f = features.orEmpty()
         if (!advanced || "account-computer" in f || "boat-computer" !in f || !(boat || b.computer == "boat")) return null
         return (if (limits(features)) listOf(Option("none", tr("None"))) else emptyList()) +
-            listOf(Option("linux", tr("This machine")), Option("boat", tr("External Virtual PC")))
+            listOf(Option("linux", tr("This machine")), Option("boat", tr("Boat PC")))
     }
 
     /**
      * Its place of its own (ADR 261, `bot-computer-place`), with Advanced on: the account's, this machine or the
-     * External Virtual PC. Offered where boat.dev has a key, and for a bot that is there already, so it can come back;
+     * Boat PC. Offered where boat.dev has a key, and for a bot that is there already, so it can come back;
      * null otherwise. [account]: where the account has its computer, when known.
      */
     fun placeChoices(advanced: Boolean, features: Collection<String>?, boat: Boolean, b: Bot, account: String? = null): List<Option>? {
@@ -239,7 +239,7 @@ object BotSettings {
     }
 
     /**
-     * Its machine on the External Virtual PC (ADR 263, `bot-own-machine`), with Advanced on: shared with the account's bots (the
+     * Its machine on the Boat PC (ADR 263, `bot-own-machine`), with Advanced on: shared with the account's bots (the
      * default) or one of its own. Only for a bot that works there and while the account pays with its own boat.dev key
      * ([ownKey], from [ComputerPlace.ownKey]), or for a bot that has one already, so it can come back; null otherwise.
      */
@@ -259,7 +259,7 @@ object BotSettings {
         "computer-move" in features.orEmpty() && to != b.computer && to != "none" && b.computer != "none"
 
     /** The question before a move, and its two answers. */
-    fun moveQuestion(to: String): String = if (to == "boat") tr("Copy its files to the External Virtual PC?") else tr("Copy its files to this machine?")
+    fun moveQuestion(to: String): String = if (to == "boat") tr("Copy its files to the Boat PC?") else tr("Copy its files to this machine?")
 
     /**
      * Its proxy (ADR 171), with Advanced on: on the account's computer only (boat.dev's browser uses the account's);
@@ -355,7 +355,7 @@ class BotSettingsState(
     val computerValue: String get() = BotSettings.computerValue(draft)
     fun asksMove(to: String): Boolean = bot?.let { BotSettings.asksMove(features, it, to) } == true
     fun moveQuestion(to: String): String = BotSettings.moveQuestion(to)
-    /** Its machine on the External Virtual PC ([BotSettings.ownMachineChoices]); null: no row. */
+    /** Its machine on the Boat PC ([BotSettings.ownMachineChoices]); null: no row. */
     val ownMachines: List<Option>? get() = bot?.let { BotSettings.ownMachineChoices(advanced, features, ownKey, it) }
     val proxies: List<Option>? get() = bot?.let { BotSettings.proxyChoices(advanced, features, it, proxyList) }
     /** Whether it has app [c] as the draft stands. */

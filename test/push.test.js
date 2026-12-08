@@ -155,11 +155,11 @@ test("a bot's plan rings unless its chat is on screen, and Claude's sign-out onc
   assert.equal(take(f, out).length, 1, 'the next sign-out rings again');
 });
 
-test("an External Virtual PC boat.dev can't save rings once per machine, also while the web page is in use, and ends when it saves again (#901)", () => {
+test("a Boat PC boat.dev can't save rings once per machine, also while the web page is in use, and ends when it saves again (#901)", () => {
   const f = push.follower({ rung: new Set() });
   const unsaved = (ids, extra) => ev('boat_unsaved', { machines: ids.map((id) => ({ id, since: null })) }, extra);
   assert.deepEqual(take(f, unsaved(['bx_aaaaaaaa'], { webActive: true })).map((n) => [n.title, n.body, n.target, n.tag, n.urgency]),
-    [['botdot', "The External Virtual PC can't be saved: what changed on it may be lost.", 'app', 'boat:bx_aaaaaaaa', 'high']]);
+    [['botdot', "The Boat PC can't be saved: what changed on it may be lost.", 'app', 'boat:bx_aaaaaaaa', 'high']]);
   assert.deepEqual(take(f, unsaved(['bx_aaaaaaaa'])), [], 'once');
   assert.deepEqual(take(f, unsaved(['bx_aaaaaaaa', 'bx_bbbbbbbb'])).map((n) => n.tag), ['boat:bx_bbbbbbbb']);
   assert.deepEqual(f.take(unsaved(['bx_bbbbbbbb'])).closed, ['boat:bx_aaaaaaaa']);

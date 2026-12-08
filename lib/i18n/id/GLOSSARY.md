@@ -41,7 +41,7 @@ The Indonesian glossary: [lib/i18n/GLOSSARY.md](../GLOSSARY.md) says what each E
 | note / pinned | catatan / disematkan ("Sematkan", "Lepas sematan") |
 | teammate | rekan tim |
 | account's computer / a bot's computer | komputer akun / komputer bot |
-| External Virtual PC | PC Virtual Eksternal |
+| Boat PC | Boat PC (nama produk, tidak diterjemahkan) |
 | working line | baris kerja |
 | opening line | baris pembuka |
 | answer buttons | tombol jawaban |

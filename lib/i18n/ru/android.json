@@ -301,12 +301,12 @@
   "Remove the provider?": "Удалить провайдера?",
   "Bots on its models will run on the default model instead.": "Боты на его моделях перейдут на модель по умолчанию.",
   "Remove your boat.dev key?": "Удалить ваш ключ boat.dev?",
-  "Your bots then go on with the admin's key on the External Virtual PC. It made {n} machines on boat.dev: delete them with their files, or keep them there.": {
-    "one": "Тогда боты продолжат работать на Внешнем виртуальном ПК с ключом администратора. С вашим ключом на boat.dev создана {n} машина: удалите её вместе с файлами или оставьте там.",
-    "few": "Тогда боты продолжат работать на Внешнем виртуальном ПК с ключом администратора. С вашим ключом на boat.dev созданы {n} машины: удалите их вместе с файлами или оставьте там.",
-    "many": "Тогда боты продолжат работать на Внешнем виртуальном ПК с ключом администратора. С вашим ключом на boat.dev создано {n} машин: удалите их вместе с файлами или оставьте там."
+  "Your bots then go on with the admin's key on the Boat PC. It made {n} machines on boat.dev: delete them with their files, or keep them there.": {
+    "one": "Тогда боты продолжат работать на Boat PC с ключом администратора. С вашим ключом на boat.dev создана {n} машина: удалите её вместе с файлами или оставьте там.",
+    "few": "Тогда боты продолжат работать на Boat PC с ключом администратора. С вашим ключом на boat.dev созданы {n} машины: удалите их вместе с файлами или оставьте там.",
+    "many": "Тогда боты продолжат работать на Boat PC с ключом администратора. С вашим ключом на boat.dev создано {n} машин: удалите их вместе с файлами или оставьте там."
   },
-  "Your bots then go on with the admin's key on the External Virtual PC.": "Тогда боты продолжат работать на Внешнем виртуальном ПК с ключом администратора.",
+  "Your bots then go on with the admin's key on the Boat PC.": "Тогда боты продолжат работать на Boat PC с ключом администратора.",
   "Your bots then work on this machine. It made {n} machines on boat.dev: delete them with their files, or keep them there.": {
     "one": "Тогда боты будут работать на этом сервере. С вашим ключом на boat.dev создана {n} машина: удалите её вместе с файлами или оставьте там.",
     "few": "Тогда боты будут работать на этом сервере. С вашим ключом на boat.dev созданы {n} машины: удалите их вместе с файлами или оставьте там.",

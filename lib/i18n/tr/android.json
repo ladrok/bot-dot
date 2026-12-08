@@ -279,11 +279,11 @@
   "Remove the provider?": "Sağlayıcı kaldırılsın mı?",
   "Bots on its models will run on the default model instead.": "Onun modellerini kullanan botlar bunun yerine varsayılan modelle çalışır.",
   "Remove your boat.dev key?": "boat.dev anahtarın kaldırılsın mı?",
-  "Your bots then go on with the admin's key on the External Virtual PC. It made {n} machines on boat.dev: delete them with their files, or keep them there.": {
-    "one": "Botların sonra Harici Sanal PC'de yöneticinin anahtarıyla devam eder. Bu anahtar boat.dev'de {n} makine oluşturdu: onu dosyalarıyla birlikte sil ya da orada bırak.",
-    "other": "Botların sonra Harici Sanal PC'de yöneticinin anahtarıyla devam eder. Bu anahtar boat.dev'de {n} makine oluşturdu: onları dosyalarıyla birlikte sil ya da orada bırak."
+  "Your bots then go on with the admin's key on the Boat PC. It made {n} machines on boat.dev: delete them with their files, or keep them there.": {
+    "one": "Botların sonra Boat PC'de yöneticinin anahtarıyla devam eder. Bu anahtar boat.dev'de {n} makine oluşturdu: onu dosyalarıyla birlikte sil ya da orada bırak.",
+    "other": "Botların sonra Boat PC'de yöneticinin anahtarıyla devam eder. Bu anahtar boat.dev'de {n} makine oluşturdu: onları dosyalarıyla birlikte sil ya da orada bırak."
   },
-  "Your bots then go on with the admin's key on the External Virtual PC.": "Botların sonra Harici Sanal PC'de yöneticinin anahtarıyla devam eder.",
+  "Your bots then go on with the admin's key on the Boat PC.": "Botların sonra Boat PC'de yöneticinin anahtarıyla devam eder.",
   "Your bots then work on this machine. It made {n} machines on boat.dev: delete them with their files, or keep them there.": {
     "one": "Botların sonra bu makinede çalışır. Bu anahtar boat.dev'de {n} makine oluşturdu: onu dosyalarıyla birlikte sil ya da orada bırak.",
     "other": "Botların sonra bu makinede çalışır. Bu anahtar boat.dev'de {n} makine oluşturdu: onları dosyalarıyla birlikte sil ya da orada bırak."

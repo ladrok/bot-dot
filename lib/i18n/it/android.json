@@ -301,12 +301,12 @@
   "Remove the provider?": "Rimuovere il provider?",
   "Bots on its models will run on the default model instead.": "I bot sui suoi modelli useranno invece il modello predefinito.",
   "Remove your boat.dev key?": "Rimuovere la tua chiave boat.dev?",
-  "Your bots then go on with the admin's key on the External Virtual PC. It made {n} machines on boat.dev: delete them with their files, or keep them there.": {
-    "one": "I tuoi bot continueranno sul PC virtuale esterno con la chiave dell'amministratore. Ha creato {n} macchina su boat.dev: eliminala con i suoi file o lasciala lì.",
-    "many": "I tuoi bot continueranno sul PC virtuale esterno con la chiave dell'amministratore. Ha creato {n} macchine su boat.dev: eliminale con i loro file o lasciale lì.",
-    "other": "I tuoi bot continueranno sul PC virtuale esterno con la chiave dell'amministratore. Ha creato {n} macchine su boat.dev: eliminale con i loro file o lasciale lì."
+  "Your bots then go on with the admin's key on the Boat PC. It made {n} machines on boat.dev: delete them with their files, or keep them there.": {
+    "one": "I tuoi bot continueranno sul Boat PC con la chiave dell'amministratore. Ha creato {n} macchina su boat.dev: eliminala con i suoi file o lasciala lì.",
+    "many": "I tuoi bot continueranno sul Boat PC con la chiave dell'amministratore. Ha creato {n} macchine su boat.dev: eliminale con i loro file o lasciale lì.",
+    "other": "I tuoi bot continueranno sul Boat PC con la chiave dell'amministratore. Ha creato {n} macchine su boat.dev: eliminale con i loro file o lasciale lì."
   },
-  "Your bots then go on with the admin's key on the External Virtual PC.": "I tuoi bot continueranno sul PC virtuale esterno con la chiave dell'amministratore.",
+  "Your bots then go on with the admin's key on the Boat PC.": "I tuoi bot continueranno sul Boat PC con la chiave dell'amministratore.",
   "Your bots then work on this machine. It made {n} machines on boat.dev: delete them with their files, or keep them there.": {
     "one": "I tuoi bot lavoreranno su questa macchina. Ha creato {n} macchina su boat.dev: eliminala con i suoi file o lasciala lì.",
     "many": "I tuoi bot lavoreranno su questa macchina. Ha creato {n} macchine su boat.dev: eliminale con i loro file o lasciale lì.",

@@ -47,7 +47,7 @@
   "API key removed": "Klucz API usunięty",
   "Couldn't remove it": "Nie udało się usunąć",
   "Remove": "Usuń",
-  "Copy the bots' files to the External Virtual PC?": "Skopiować pliki botów na Zewnętrzny wirtualny PC?",
+  "Copy the bots' files to the Boat PC?": "Skopiować pliki botów na Boat PC?",
   "Copy the bots' files to this machine?": "Skopiować pliki botów na tę maszynę?",
   "Copy files": "Kopiuj pliki",
   "Start empty": "Zacznij od zera",
@@ -498,7 +498,7 @@
   "Duplicating {name}…": "Powielanie {name}…",
   "{name} made": "Utworzono {name}",
   "Duplicate": "Powiel",
-  "Copy its files to the External Virtual PC?": "Skopiować jego pliki na Zewnętrzny wirtualny PC?",
+  "Copy its files to the Boat PC?": "Skopiować jego pliki na Boat PC?",
   "Copy its files to this machine?": "Skopiować jego pliki na tę maszynę?",
   "Delete {name}?": "Usunąć {name}?",
   "Its settings and jobs go, and so do the skills it wrote itself, and its screen and its browser's logins on the account's computer. Its folder {folder} there stays, and so does the computer, which the other bots use. Its past runs stay.": "Znikną jego ustawienia i zadania, a także umiejętności, które sam napisał, oraz jego ekran i loginy jego przeglądarki na komputerze konta. Jego folder {folder} tam zostaje, podobnie jak komputer, którego używają inne boty. Jego dawne przebiegi zostają.",
@@ -1452,7 +1452,7 @@
   "App {app} · Server {server}": "Aplikacja {app} · Serwer {server}",
   "boat.dev key": "Klucz boat.dev",
   "New boat.dev key": "Nowy klucz boat.dev",
-  "With your own key boat.dev bills you directly for the External Virtual PC, and you choose where the account's computer is.": "Z własnym kluczem boat.dev rozlicza Zewnętrzny wirtualny PC bezpośrednio z Tobą, a Ty wybierasz, gdzie jest komputer konta.",
+  "With your own key boat.dev bills you directly for the Boat PC, and you choose where the account's computer is.": "Z własnym kluczem boat.dev rozlicza Boat PC bezpośrednio z Tobą, a Ty wybierasz, gdzie jest komputer konta.",
   "Remove your boat.dev key?": "Usunąć Twój klucz boat.dev?",
   "Your bots then work on this machine. It made {n} machines on boat.dev: delete them with their files, or keep them there.": {
     "one": "Twoje boty będą wtedy pracować na tej maszynie. Klucz utworzył {n} maszynę na boat.dev: usuń ją razem z plikami albo zostaw.",
@@ -1460,12 +1460,12 @@
     "many": "Twoje boty będą wtedy pracować na tej maszynie. Klucz utworzył {n} maszyn na boat.dev: usuń je razem z plikami albo zostaw."
   },
   "Your bots then work on this machine.": "Twoje boty będą wtedy pracować na tej maszynie.",
-  "Your bots then go on with the admin's key on the External Virtual PC. It made {n} machines on boat.dev: delete them with their files, or keep them there.": {
-    "one": "Twoje boty będą wtedy pracować dalej na Zewnętrznym wirtualnym PC, z kluczem administratora. Klucz utworzył {n} maszynę na boat.dev: usuń ją razem z plikami albo zostaw.",
-    "few": "Twoje boty będą wtedy pracować dalej na Zewnętrznym wirtualnym PC, z kluczem administratora. Klucz utworzył {n} maszyny na boat.dev: usuń je razem z plikami albo zostaw.",
-    "many": "Twoje boty będą wtedy pracować dalej na Zewnętrznym wirtualnym PC, z kluczem administratora. Klucz utworzył {n} maszyn na boat.dev: usuń je razem z plikami albo zostaw."
+  "Your bots then go on with the admin's key on the Boat PC. It made {n} machines on boat.dev: delete them with their files, or keep them there.": {
+    "one": "Twoje boty będą wtedy pracować dalej na Boat PC, z kluczem administratora. Klucz utworzył {n} maszynę na boat.dev: usuń ją razem z plikami albo zostaw.",
+    "few": "Twoje boty będą wtedy pracować dalej na Boat PC, z kluczem administratora. Klucz utworzył {n} maszyny na boat.dev: usuń je razem z plikami albo zostaw.",
+    "many": "Twoje boty będą wtedy pracować dalej na Boat PC, z kluczem administratora. Klucz utworzył {n} maszyn na boat.dev: usuń je razem z plikami albo zostaw."
   },
-  "Your bots then go on with the admin's key on the External Virtual PC.": "Twoje boty będą wtedy pracować dalej na Zewnętrznym wirtualnym PC, z kluczem administratora.",
+  "Your bots then go on with the admin's key on the Boat PC.": "Twoje boty będą wtedy pracować dalej na Boat PC, z kluczem administratora.",
   "Keep them": "Zostaw je",
   "Delete its machines on boat.dev": "Usuń jego maszyny na boat.dev",
   "Shared with the account's bots": "Wspólna z botami konta",

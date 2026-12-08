@@ -291,10 +291,10 @@
   "Remove the provider?": "Hapus penyedia?",
   "Bots on its models will run on the default model instead.": "Bot yang memakai modelnya akan beralih ke model bawaan.",
   "Remove your boat.dev key?": "Hapus kunci boat.dev milikmu?",
-  "Your bots then go on with the admin's key on the External Virtual PC. It made {n} machines on boat.dev: delete them with their files, or keep them there.": {
-    "other": "Botmu lalu lanjut dengan kunci admin di PC Virtual Eksternal. Kuncimu membuat {n} mesin di boat.dev: hapus beserta file-nya, atau biarkan di sana."
+  "Your bots then go on with the admin's key on the Boat PC. It made {n} machines on boat.dev: delete them with their files, or keep them there.": {
+    "other": "Botmu lalu lanjut dengan kunci admin di Boat PC. Kuncimu membuat {n} mesin di boat.dev: hapus beserta file-nya, atau biarkan di sana."
   },
-  "Your bots then go on with the admin's key on the External Virtual PC.": "Botmu lalu lanjut dengan kunci admin di PC Virtual Eksternal.",
+  "Your bots then go on with the admin's key on the Boat PC.": "Botmu lalu lanjut dengan kunci admin di Boat PC.",
   "Your bots then work on this machine. It made {n} machines on boat.dev: delete them with their files, or keep them there.": {
     "other": "Botmu lalu bekerja di mesin ini. Kuncimu membuat {n} mesin di boat.dev: hapus beserta file-nya, atau biarkan di sana."
   },

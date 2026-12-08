@@ -268,7 +268,7 @@ def fill_like_a_person(page, element, text):
 # snapshot, whose refs replace the old ones. A secret box is never filled, and no secret box's value is shown.
 BROWSER_OPS = {"snapshot", "click", "fill", "select", "find", "press", "goto", "wait"}
 SNAPSHOT_CAP = 12000  # characters of the tree a bot gets at most
-FULL_CAP = 60000  # characters of the tree browser_find looks through, sent whole to botdot (an External Virtual PC too)
+FULL_CAP = 60000  # characters of the tree browser_find looks through, sent whole to botdot (a Boat PC too)
 FIND_LINES = 40
 # Runs on an element: is it a box a person types text into?
 TEXT_BOX = """(el) => el.tagName === 'TEXTAREA' || el.tagName === 'INPUT'

@@ -572,7 +572,7 @@ function tellClaude(loggedIn) {
 B.onLimit(() => tellClaude(claudeSeen ?? !B.isClaudeOut(B.defaultConnection())));
 // Checked once a minute: it costs a process.
 setInterval(() => { claudeStatus().catch(() => null); }, 60_000).unref();
-// The account's External Virtual PC that boat.dev can't save (#901): the feed's `boat_unsaved` with the whole list
+// The account's Boat PC that boat.dev can't save (#901): the feed's `boat_unsaved` with the whole list
 // whenever it changed, and on the first answer after a start, so a notice that rang before a restart can end. Each
 // machine on it rings once (lib/push.js). No answer from boat.dev changes nothing. Asked every 15 minutes: boat.dev
 // tries for three days before it gives up on a machine.
@@ -1092,7 +1092,7 @@ async function serveScreen(req, res, { botId, rest }) {
     res.writeHead(404);
     return res.end('Not found');
   }
-  // The bot's own screen on the account's computer (#105), or its External Virtual PC's once botdot's viewer is up there.
+  // The bot's own screen on the account's computer (#105), or its Boat PC's once botdot's viewer is up there.
   const boat = B.bots.get(botId)?.computer === 'boat';
   const lang = B.settings.get().language; // the viewer and its notes speak the account's language (ADR 108)
   const { state } = file !== VIEWER_PAGE ? { state: 'running' } : boat ? { state: B.boatStream(botId) ? 'running' : 'stopped' } : await B.computers.screenState(botId);

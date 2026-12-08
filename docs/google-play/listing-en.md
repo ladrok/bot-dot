@@ -16,7 +16,7 @@ botdot
 A team of AI bots you run by chat, on your own server
 ```
 
-## Full description (4000): 2059
+## Full description (4000): 2046
 
 ```
 botdot is the Android app for botdot, open source software that gives you a team of AI bots you run by chat.

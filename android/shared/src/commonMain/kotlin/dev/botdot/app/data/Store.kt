@@ -267,7 +267,7 @@ class Store(
     private val parts = listOf(bots, chief, recent, dashboard, version, needs, skills, groups, pages, company, projects)
 
     /** Everything that waits for you, from the parts above: one list, so every screen counts the same. */
-    val waiting: Flow<List<Waiting>> = combine(bots.value, chief.value, needs.value, dashboard.value) { b, c, n, d -> waitingOf(b.orEmpty(), c, n, d) }
+    val waiting: Flow<List<Waiting>> = combine(bots.value, chief.value, needs.value, dashboard.value, cardGroups.value) { b, c, n, d, g -> waitingOf(b.orEmpty(), c, n, d, g) }
 
     init {
         // The botdot is known (right after the app starts) or another one was chosen: what's looked at loads (again).
@@ -466,12 +466,17 @@ data class Needs(
  * One thing that waits for the owner, as home's Needs you rows show it. [permission]: the id of a permission a bot asks
  * for, whose row says all there is to it, so the row itself answers it with No and Allow; anything else opens Needs you.
  */
-/** [act]: the ask whose row has its card's main button ([actLabel]: Connect, Reconnect, Open Connectors), as a permission's has No and Allow. */
-data class Waiting(val color: String?, val text: String, val outfit: JsonElement? = null, val bot: String? = null, val permission: String? = null, val group: String? = null, val act: String? = null, val actLabel: String? = null)
+/**
+ * [act]: the ask whose row has its card's main button ([actLabel]: Connect, Reconnect, Open Connectors), as a permission's has No and Allow.
+ * [group]: the group the card was asked in, where it stands at the end of that chat alone. [chief]: it stands in the Chief's chat
+ * and in no bot's own (a job, a tile, a login or an action the Chief asked for): where a key that says Needs you leads
+ * ([Keypad.waitTarget]).
+ */
+data class Waiting(val color: String?, val text: String, val outfit: JsonElement? = null, val bot: String? = null, val permission: String? = null, val group: String? = null, val act: String? = null, val actLabel: String? = null, val chief: Boolean = false)
 
 private const val NO_COLOR = "#888780" // the grey of a bot without a colour (FigureDef.GREY)
 
-fun waitingOf(bots: List<Bot>, chief: ChiefOverview?, needs: Needs?, dash: Dashboard?): List<Waiting> {
+fun waitingOf(bots: List<Bot>, chief: ChiefOverview?, needs: Needs?, dash: Dashboard?, cardGroups: Map<String, GroupRef> = emptyMap()): List<Waiting> {
     val byId = bots.associateBy { it.id }
     // As the web page marks it: a bot as it looks now, in the colour the server sent for one that is gone, else grey.
     val about = { ref: BotRef?, text: String ->
@@ -481,25 +486,27 @@ fun waitingOf(bots: List<Bot>, chief: ChiefOverview?, needs: Needs?, dash: Dashb
     return buildList {
         needs?.requests?.forEach { r ->
             val who = r.bot?.name ?: if (r.from == "chief") tr("The Chief") else tr("A bot")
-            add(about(r.bot, if (r.kind == "card") tr("{who} wants to pay on {site}", "who" to who, "site" to r.site) else tr("{who} needs a login for {site}", "who" to who, "site" to r.site)))
+            add(about(r.bot, if (r.kind == "card") tr("{who} wants to pay on {site}", "who" to who, "site" to r.site) else tr("{who} needs a login for {site}", "who" to who, "site" to r.site)).copy(group = r.group?.id, chief = r.from == "chief"))
         }
         if (needs?.bitwardenLocked == true) add(about(needs.bitwarden?.wantedBy, tr("Bitwarden is locked")))
-        bots.forEach { b -> b.jobs.filter { it.waits }.forEach { j -> add(Waiting(b.color ?: NO_COLOR, "${b.name}: ${jobWaits(j)}", b.outfit, b.id)) } }
+        bots.forEach { b -> b.jobs.filter { it.waits }.forEach { j -> add(Waiting(b.color ?: NO_COLOR, "${b.name}: ${jobWaits(j)}", b.outfit, b.id, group = cardGroups[CardGroups.jobKey(b.id, j.id)]?.id, chief = j.askedBy == "chief")) } }
         // A guarded change is not one to the shared memory: its line is the server's title ("Forget for good").
         needs?.memory?.forEach { m ->
             val who = nameOf(m.botId, m.bot?.name ?: tr("A bot"))
             val title = m.titleValue.textOrNull().takeIf { m.guarded }
-            add(about(m.bot ?: byId[m.botId]?.let { BotRef(it.id) }, if (title != null) "$who: $title" else tr("{who} wants to change the shared memory", "who" to who)))
+            add(about(m.bot ?: byId[m.botId]?.let { BotRef(it.id) }, if (title != null) "$who: $title" else tr("{who} wants to change the shared memory", "who" to who)).copy(group = m.group?.id))
         }
-        chief?.chats?.forEach { c -> c.waiting?.let { w -> add(about(w.from, tr("{name} sent the Chief a plan: {title}", "name" to w.from.name, "title" to c.title))) } }
+        chief?.chats?.forEach { c -> c.waiting?.let { w -> add(about(w.from, tr("{name} sent the Chief a plan: {title}", "name" to w.from.name, "title" to c.title)).copy(chief = true)) } }
         needs?.asks?.forEach { a ->
             val who = a.bot?.name ?: tr("The Chief")
+            // What stands in the Chief's chat and not in its bot's own (standsInChat): the Chief's own action on a bot's behalf.
+            val inChief = a.group == null && a.bot?.id?.let { !a.standsInChat(it) } == true
             if (a.kind == "permission") {
-                add(about(a.bot, tr("{who} asks to {what}", "who" to who, "what" to (a.what?.label ?: a.permission))).copy(permission = a.id, group = a.group?.id))
+                add(about(a.bot, tr("{who} asks to {what}", "who" to who, "what" to (a.what?.label ?: a.permission))).copy(permission = a.id, group = a.group?.id, chief = inChief))
                 return@forEach
             }
             a.actLabel?.let { label ->
-                add(about(a.bot, "$who: ${a.title.ifBlank { a.line }}").copy(act = a.id, actLabel = label, group = a.group?.id))
+                add(about(a.bot, "$who: ${a.title.ifBlank { a.line }}").copy(act = a.id, actLabel = label, group = a.group?.id, chief = inChief))
                 return@forEach
             }
             add(about(a.bot, when {
@@ -509,10 +516,10 @@ fun waitingOf(bots: List<Bot>, chief: ChiefOverview?, needs: Needs?, dash: Dashb
                 a.title.isNotBlank() -> "$who: ${a.title}"
                 a.written && a.line.isNotBlank() -> "$who: ${a.line}" // a skill it wrote: the server's line, nothing is installed
                 else -> tr("{who} asks to install the skill {name}", "who" to who, "name" to (a.skill?.name ?: "")).trim()
-            }))
+            }).copy(group = a.group?.id, chief = inChief))
         }
         dash?.waiting?.forEach { t ->
-            add(about(byId[t.bot]?.let { BotRef(it.id) }, nameOf(t.bot, tr("The Chief")) + ": " + if (t.approved && t.change != null) tr("a change to “{title}” on the Board waits for your OK", "title" to t.title) else tr("“{title}” on the Board waits for your OK", "title" to t.title)))
+            add(about(byId[t.bot]?.let { BotRef(it.id) }, nameOf(t.bot, tr("The Chief")) + ": " + if (t.approved && t.change != null) tr("a change to “{title}” on the Board waits for your OK", "title" to t.title) else tr("“{title}” on the Board waits for your OK", "title" to t.title)).copy(group = cardGroups[CardGroups.tileKey(t.id)]?.id, chief = t.askedBy != "bot"))
         }
     }
 }

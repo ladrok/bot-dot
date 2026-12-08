@@ -130,7 +130,7 @@ fun BotChatScreen(app: BotDotApp, botId: String, shared: List<Uri>, sharedText: 
         app.jump = null
         val runId = j.runId ?: return@LaunchedEffect
         if (!vm.reach(runId)) return@LaunchedEffect
-        showReply(runId)
+        if (showReply(runId)) { marked = runId; delay(1400); marked = null } // marked for a moment, as the group's chat marks it
     }
     // The runs its open questions are from (docs/api.md, "A bot that asks"), however far back: older pages until the
     // oldest is in the chat, so "Needs you" on its key points at something to answer. Two runs that went at once and

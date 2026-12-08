@@ -1595,5 +1595,8 @@
   "Add a tile": "Kachel hinzufügen",
   "Put on my Board: ": "Setz auf mein Board: ",
   "Waiting on me": "Wartet auf mich",
-  "No bot waits on you.": "Kein Bot wartet auf dich."
+  "No bot waits on you.": "Kein Bot wartet auf dich.",
+  "Not sent.": "Nicht gesendet.",
+  "Allow the microphone to talk to botdot.": "Erlaube botdot das Mikrofon, um zu sprechen.",
+  "Can't use the microphone. Allow it for botdot in Android's settings.": "Das Mikrofon lässt sich nicht verwenden. Erlaube es für botdot in den Android-Einstellungen."
 }

@@ -748,5 +748,8 @@
   "Put on my Board: ": "Mets sur mon Tableau : ",
   "“Put a shopping list on my board.”": "« Mets une liste de courses sur mon Tableau. »",
   "Waiting on me": "Pour moi",
-  "No bot waits on you.": "Aucun bot ne t'attend."
+  "No bot waits on you.": "Aucun bot ne t'attend.",
+  "Not sent.": "Non envoyé.",
+  "Allow the microphone to talk to botdot.": "Autorise botdot à utiliser le micro pour parler.",
+  "Can't use the microphone. Allow it for botdot in Android's settings.": "Impossible d'utiliser le micro. Autorise-le pour botdot dans les paramètres d'Android."
 }

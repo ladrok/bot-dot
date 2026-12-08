@@ -704,5 +704,8 @@
   "Put on my Board: ": "Taruh di Papanku: ",
   "“Put a shopping list on my board.”": "“Taruh daftar belanja di papanku.”",
   "Waiting on me": "Menungguku",
-  "No bot waits on you.": "Tidak ada bot yang menunggumu."
+  "No bot waits on you.": "Tidak ada bot yang menunggumu.",
+  "Not sent.": "Tidak terkirim.",
+  "Allow the microphone to talk to botdot.": "Izinkan botdot memakai mikrofon untuk berbicara.",
+  "Can't use the microphone. Allow it for botdot in Android's settings.": "Mikrofon tidak bisa dipakai. Izinkan untuk botdot di pengaturan Android."
 }

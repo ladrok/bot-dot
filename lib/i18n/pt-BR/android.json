@@ -748,5 +748,8 @@
   "Put on my Board: ": "Coloque no meu Quadro: ",
   "“Put a shopping list on my board.”": "“Coloque uma lista de compras no meu quadro.”",
   "Waiting on me": "Esperando por mim",
-  "No bot waits on you.": "Nenhum bot está esperando você."
+  "No bot waits on you.": "Nenhum bot está esperando você.",
+  "Not sent.": "Não enviada.",
+  "Allow the microphone to talk to botdot.": "Permita que o botdot use o microfone para conversar.",
+  "Can't use the microphone. Allow it for botdot in Android's settings.": "Não foi possível usar o microfone. Permita para o botdot nas configurações do Android."
 }

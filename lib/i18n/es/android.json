@@ -1890,5 +1890,8 @@
   "Add a tile": "Añadir mosaico",
   "Put on my Board: ": "Pon en mi Tablero: ",
   "Waiting on me": "Pendientes de mí",
-  "No bot waits on you.": "Ningún bot está pendiente de ti."
+  "No bot waits on you.": "Ningún bot está pendiente de ti.",
+  "Not sent.": "No se envió.",
+  "Allow the microphone to talk to botdot.": "Permite que botdot use el micrófono para hablar.",
+  "Can't use the microphone. Allow it for botdot in Android's settings.": "No se puede usar el micrófono. Permítelo para botdot en los ajustes de Android."
 }

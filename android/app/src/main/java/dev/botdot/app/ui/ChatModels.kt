@@ -34,6 +34,13 @@ import dev.botdot.app.data.Ratings
 import dev.botdot.app.data.Run
 import dev.botdot.app.data.ReplyDraft
 import dev.botdot.app.data.str
+import dev.botdot.app.data.VoiceDraft
+import dev.botdot.app.data.VoiceLine
+import dev.botdot.app.data.chiefReplyId
+import dev.botdot.app.data.messageKey
+import dev.botdot.app.data.voiceChat
+import dev.botdot.app.voice.VoiceCall
+import kotlinx.coroutines.flow.map
 import dev.botdot.app.data.tr
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
@@ -106,7 +113,10 @@ class BotChatModel(private val app: BotDotApp, val botId: String) : ViewModel() 
         viewModelScope.launch { app.api.filterNotNull().first(); chat.start() }
     }
 
-    override fun onCleared() { chat.stop() }
+    /** The voice conversation in this chat (ADR 328), kept here so that turning the phone does not end it. */
+    val voice = VoiceCall(app, viewModelScope, chat.state.map { it.voiceChat() }, chat.drafted, chat.lined, { chat.sendSpoken(it) }) { own.tryEmit(it) }
+
+    override fun onCleared() { voice.hangUp(); chat.stop() }
 
     /**
      * The chat came on screen, with the app in front: the line goes where the server says the new replies begin now,
@@ -198,7 +208,7 @@ class ChiefChatModel(private val app: BotDotApp, start: String) : ViewModel() {
     private var confirmed = false
     var chatId by mutableStateOf(start.takeIf { it != "latest" && it != "new" } ?: kept?.id)
         private set
-    private var pickLatest = start == "latest" && kept == null // only on first open, not after ＋
+    private var pickLatest by mutableStateOf(start == "latest" && kept == null) // only on first open, not after ＋; state: the voice view reads it
     /** The part of the chat that's loaded: its messages from [ChiefChat.offset] to the end. */
     var chat by mutableStateOf<ChiefChat?>(kept)
         private set
@@ -235,6 +245,18 @@ class ChiefChatModel(private val app: BotDotApp, start: String) : ViewModel() {
         return chatId == id && newFirst == at
     }
 
+    /** The replies of the chat that is open, as a voice conversation sees them. */
+    private val voiceChat = snapshotFlow { chat.voiceChat(isNew = chatId == null && !pickLatest) }
+
+    /** Each draft of the Chief's reply as its stream sends it, none merged (a voice conversation speaks them as sentences). */
+    private val drafted = MutableSharedFlow<VoiceDraft>(extraBufferCapacity = 64)
+
+    /** What the Chief says it is doing, with its spoken form: a voice conversation says it after a long silence. */
+    private val lined = MutableSharedFlow<VoiceLine>(extraBufferCapacity = 64)
+
+    /** The voice conversation in this chat (ADR 328), kept here so that turning the phone does not end it. */
+    val voice = VoiceCall(app, viewModelScope, voiceChat, drafted, lined, { sendSpoken(it) }) { _notes.tryEmit(it) }
+
     private val kicks = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private var wholeDue = false
     /** Refresh once a burst is over; whole: all of the loaded part (an answer can change an older message). */
@@ -258,7 +280,7 @@ class ChiefChatModel(private val app: BotDotApp, start: String) : ViewModel() {
         viewModelScope.launch { kicks.debounce(250).collect { val whole = wholeDue; wholeDue = false; refresh(whole) } }
     }
 
-    override fun onCleared() { keep() }
+    override fun onCleared() { voice.hangUp(); keep() }
 
     /** What the chat holds of its last messages, for the next time it opens (#2067): only what botdot has said. */
     private fun keep() {
@@ -270,6 +292,7 @@ class ChiefChatModel(private val app: BotDotApp, start: String) : ViewModel() {
     fun open(id: String?) {
         pickLatest = false
         if (id == chatId && chat != null) return
+        voice.hangUp() // a conversation is with one chat
         chatId = id
         chat = id?.let { app.api.value?.let { a -> app.store.chatPages.chief(a.baseUrl, id) } } // what it last had, until botdot's page comes
         confirmed = false
@@ -342,6 +365,26 @@ class ChiefChatModel(private val app: BotDotApp, start: String) : ViewModel() {
                 }
             }
         }.also { sent -> viewModelScope.launch { sent.await(); if (chat == null) load() else refresh() } }
+    }
+
+    /**
+     * What the owner said in a voice conversation (ADR 328), sent as their message and marked as spoken, like [send] without
+     * a box, attachments or card: null once it went, else the line that says why it did not.
+     */
+    suspend fun sendSpoken(text: String): String? {
+        outbox.untilFree() // a message still on its way (typed or spoken) is not refused for this one
+        val known = ownWords(chat).mapTo(HashSet()) { it.id }
+        val went = app.scope.async {
+            outbox.send(text, emptyList(), box = false, key = messageKey(), once = takesOnceIn(app), chat = chatId, known = known) { k ->
+                val a = app.api.value ?: throw ApiException(NOT_CONNECTED)
+                val id = chatId ?: try { a.newChiefChat().id.also { chatId = it; outbox.sentIn(it) } } catch (e: CancellationException) { throw e } catch (e: Exception) { throw notSent(e) }
+                a.sendToChief(id, text, emptyList(), k, voice = true)?.takeIf { it.id == chatId }?.let { now ->
+                    withAnswer(chat?.takeIf { it.id == now.id }, now)?.let { chat = it; follow() }
+                }
+            }
+        }.await()
+        if (chat == null) load() else refresh()
+        return if (went) null else outbox.note ?: tr("Not sent.")
     }
 
     /** As [BotChatModel.sent], in the chat it was sent in: the Chief's chats share one outbox. */
@@ -472,9 +515,15 @@ class ChiefChatModel(private val app: BotDotApp, start: String) : ViewModel() {
             runCatching {
                 app.api.value?.chiefStream(id)?.collect { (type, o) ->
                     when (type) {
-                        "activity" -> activity += OpeningLine.chiefActivity(o)
+                        "activity" -> {
+                            activity += OpeningLine.chiefActivity(o)
+                            chat?.messages?.lastOrNull { it.pending && it.role == "chief" }?.at?.let { lined.tryEmit(VoiceLine(chiefReplyId(it), o.str("text"), o.str("spoken").trim().ifEmpty { null })) }
+                        }
                         "opening_line" -> app.store.lines.say("chief:$id", o.str("text"))
-                        "reply_draft" -> if (ReplyDraft.shows(app.store.version.value.value?.features)) draft = o.str("text")
+                        "reply_draft" -> if (ReplyDraft.shows(app.store.version.value.value?.features)) {
+                            draft = o.str("text")
+                            chat?.messages?.lastOrNull { it.pending && it.role == "chief" }?.at?.let { drafted.tryEmit(VoiceDraft(chiefReplyId(it), draft)) }
+                        }
                         // Its plan as it changes: on the pending reply as this chat holds it, until the chat is read again.
                         "plan" -> chat = chat?.let { c -> c.copy(messages = c.messages.map { m -> if (m.pending && m.role == "chief") m.copy(planValue = o["plan"]?.takeIf { it !is kotlinx.serialization.json.JsonNull }) else m }) }
                         "done" -> { activity.clear(); app.store.lines.end("chief:$id") } // the reply is here, or it couldn't finish; its draft stands until it is read

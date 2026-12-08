@@ -411,6 +411,10 @@ fun SettingsScreen(
                 Rule()
             }
 
+            // The voice conversation's ElevenLabs key and voice (ADR 328): only from a botdot that has voice conversations.
+            val voiceApi = api
+            if (voiceApi != null && dev.botdot.app.data.Voice.offered(server?.features)) { VoiceSection(voiceApi, app.voice, ::tell, ::saved); Rule() }
+
             val sizeShown = boatSizes != null && (computerPlace == null || computerPlace?.place == "boat")
             // The account's own boat.dev key (ADR 263), with Advanced on: added, replaced or removed here, and while the account
             // pays with it the owner moves the account's computer and chooses its size, not the admin.

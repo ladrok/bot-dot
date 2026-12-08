@@ -78,7 +78,7 @@ test('web: a card with its form open is not drawn again until the form closes, i
   assert.equal(ctx.filling(box({ open: true, dataset: { need: 'req:gone' } }), items), false, 'answered elsewhere: the cards follow');
   assert.equal(ctx.filling(box({ open: false, dataset: { need: 'req:r1' } }), items), false, 'closed');
   assert.match(cut('function updateChatNeeds(thread, scope) {', '// "Always approve" a script job'), /if \(filling\(box, items\)\) return;/);
-  assert.match(cut('function drawNeedCards(root, items, head', '// A form open in a card'), /if \(root\.dataset\.sig === sig \|\| filling\(root, open\)\) return null;/);
+  assert.match(cut('function drawNeedCards(root, items, head', '// A form open in a card'), /if \(root\.dataset\.sig === sig \|\| filling\(root, open\)\) \{ toSeenNeed\(root\); return null; \}/);
 });
 
 test('web: the form opens inside its card, as a dialog would, and goes when it closes', () => {

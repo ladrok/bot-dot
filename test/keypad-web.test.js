@@ -58,7 +58,7 @@ function page({ bots = BOTS, groups = [EVENING], runs = [], dash = null, view = 
     botFigure: (color, st = 'idle') => `<div class="avatar head" data-st="${st}" data-c="${color}"></div>`,
     md: (t) => `<p>${esc(t)}</p>`,
     tintOf: (c) => c || '#888', CHIEF_COLOR: '#d85a30', chiefFigure: () => '<div class="avatar head chief"></div>', outfitOf: () => null,
-    answerNeed: (x, yes) => said.answers.push([x.key, yes]),
+    answerNeed: (x, yes) => said.answers.push([x.key, yes]), needsItems: () => [], needScope: () => null,
     setView: (v, sub) => said.views.push([v, sub]), openHome: (today) => said.views.push(['home', today]), openChiefChat: (id) => said.chief.push(id),
     api: async (path, { method, body }) => { said.puts.push([method, path, JSON.parse(JSON.stringify(body))]); return {}; }, toast: (t) => said.toasts.push(t), refresh: () => {},
     localStorage: (() => { const m = new Map([['botdot.groups.folded', JSON.stringify(folded)]]); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; })(),

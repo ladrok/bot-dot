@@ -41,7 +41,7 @@ The Brazilian Portuguese glossary: [lib/i18n/GLOSSARY.md](../GLOSSARY.md) says w
 | note / pinned | nota / fixada |
 | teammate | colega de equipe |
 | account's computer | computador da conta |
-| Boat PC | Boat PC (nome prÃ³prio, nÃ£o se traduz) |
+| Boat PC | Boat PC (nome próprio, não se traduz) |
 | working line | linha de status |
 | answer buttons | botões de resposta |
 | Always allow / Allow once / Decline | Sempre permitir / Permitir uma vez / Recusar |

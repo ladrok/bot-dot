@@ -46,7 +46,7 @@ The Spanish glossary: [lib/i18n/GLOSSARY.md](../GLOSSARY.md) says what each Engl
 | note / pinned | nota / fijada ("Fijar", "Dejar de fijar") |
 | teammate | compañero de equipo |
 | account's computer / a bot's computer | la computadora de la cuenta / la computadora del bot |
-| Boat PC / This machine | Boat PC (nombre propio, no se traduce) / Esta mÃ¡quina |
+| Boat PC / This machine | Boat PC (nombre propio, no se traduce) / Esta máquina |
 | botdot server | servidor de botdot |
 | account / admin / front door | cuenta / administrador (admin) / puerta de entrada |
 | working line | línea de trabajo |

@@ -45,7 +45,7 @@ The Turkish glossary: [lib/i18n/GLOSSARY.md](../GLOSSARY.md) says what each Engl
 | memory (a bot's notes and past runs) / shared memory | hafıza / ortak hafıza ("bellek" only for a computer's memory) |
 | teammate | ekip arkadaşı |
 | account's computer | hesabın bilgisayarı |
-| Boat PC | Boat PC (Ã¶zel ad, Ã§evrilmez) |
+| Boat PC | Boat PC (özel ad, çevrilmez) |
 | This machine | Bu makine |
 | working line | çalışma satırı |
 | answer buttons | yanıt düğmeleri |

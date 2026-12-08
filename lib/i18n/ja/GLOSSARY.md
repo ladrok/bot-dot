@@ -41,7 +41,7 @@ The Japanese glossary: [lib/i18n/GLOSSARY.md](../GLOSSARY.md) says what each Eng
 | note / pinned | メモ / ピン留め |
 | teammate | チームメイト |
 | account's computer | アカウントのコンピューター |
-| Boat PC | Boat PCï¼è£½ååã®ããè¨³ããªãï¼ |
+| Boat PC | Boat PC（製品名のため訳さない） |
 | working line | 作業中の表示 |
 | opening line | 最初のひとこと |
 | answer buttons | 回答ボタン |

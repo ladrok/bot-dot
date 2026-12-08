@@ -27,7 +27,7 @@ The Polish glossary: [lib/i18n/GLOSSARY.md](../GLOSSARY.md) says what each Engli
 | skill / helpers | umiejętność / pomocnicy |
 | note / pinned | notatka / przypięte |
 | teammate | kolega z zespołu |
-| Boat PC | Boat PC (nazwa wÅasna, nie tÅumaczymy) |
+| Boat PC | Boat PC (nazwa własna, nie tłumaczymy) |
 | Always allow / Allow once / Decline | Zezwalaj zawsze / Zezwól raz / Odrzuć |
 | Always approved / Revoke | Zawsze zatwierdzone / Cofnij |
 | Update now / Update automatically | Aktualizuj teraz / Aktualizuj automatycznie |

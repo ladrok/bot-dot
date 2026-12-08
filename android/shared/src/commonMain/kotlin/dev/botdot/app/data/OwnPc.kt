@@ -70,9 +70,9 @@ object OwnPcRules {
         return if (s > 0) tr("Expires in {time}", "time" to "${s / 60}:${(s % 60).toString().padStart(2, '0')}") else tr("This line has expired.")
     }
 
-    /** The choices of Where once the PC is linked: this machine, the PC, and the External Virtual PC only with the account's own boat.dev key (or while it is there). */
+    /** The choices of Where once the PC is linked: this machine, the PC, and the Boat PC only with the account's own boat.dev key (or while it is there). */
     fun places(where: ComputerPlace): List<Pair<String, String>> = listOf("linux" to tr("This machine"), "own" to tr("Own PC")) +
-        (if (where.ownKey || where.place == "boat") listOf("boat" to tr("External Virtual PC")) else emptyList())
+        (if (where.ownKey || where.place == "boat") listOf("boat" to tr("Boat PC")) else emptyList())
 
     /** A move to or from the PC starts empty, whatever the owner picks: its files stay where they are (copying them is not there yet). */
     fun movesEmpty(from: String, to: String) = from == "own" || to == "own"
@@ -83,7 +83,7 @@ object OwnPcRules {
     /** What the question says: where the bots will work, and where their files stay. */
     fun moveQuestion(to: String): String = when {
         to == "own" -> tr("Your bots will work on your own PC, with empty folders. Their files stay where they are.")
-        to == "boat" -> tr("Your bots will work on the External Virtual PC, with empty folders. Their files stay on your own PC.")
+        to == "boat" -> tr("Your bots will work on the Boat PC, with empty folders. Their files stay on your own PC.")
         else -> tr("Your bots will work here, with empty folders. Their files stay on your own PC.")
     }
 

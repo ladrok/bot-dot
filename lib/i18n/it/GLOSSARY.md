@@ -39,7 +39,7 @@ The Italian glossary: [lib/i18n/GLOSSARY.md](../GLOSSARY.md) says what each Engl
 | note / pinned | nota / fissata (a pinned note), fissato (a pinned bot: "Fissati") |
 | teammate | collega |
 | account's computer | computer dell'account |
-| External Virtual PC | PC virtuale esterno |
+| Boat PC | Boat PC (nome proprio, non si traduce) |
 | working line | riga di lavoro |
 | opening line | riga d'apertura |
 | reply draft | bozza della risposta |

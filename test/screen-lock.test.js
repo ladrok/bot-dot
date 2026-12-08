@@ -1,6 +1,6 @@
 // One run at a time on a screen and its browser (#847, ADR 133): a run takes the screen with a screen tool and keeps
 // it while it uses it; another run waits a moment, then is told who holds it. The hold ends with the run, or after a
-// while unused. The account's External Virtual PC is one screen for every boat bot on it; on this machine's computer
+// while unused. The account's Boat PC is one screen for every boat bot on it; on this machine's computer
 // each bot's screen is its own, shared only by its own runs.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');

@@ -1,4 +1,4 @@
-// A bot's computer may be in a place of its own (#1613, ADR 261): this machine (`linux`) or the External Virtual PC on
+// A bot's computer may be in a place of its own (#1613, ADR 261): this machine (`linux`) or the Boat PC on
 // boat.dev (`boat`), chosen by the owner in the bot's settings; '' follows the account's place (ADR 098, ADR 146), which
 // only the admin moves. `computer` is where the bot works now, whichever of the two decided it.
 const { test, before, after } = require('node:test');
@@ -38,17 +38,17 @@ test('a bot from before follows the account, and the place is announced', async 
   assert.ok((await srv.api('/version')).data.features.includes('bot-computer-place'));
 });
 
-test('without a boat.dev key a bot cannot be put on the External Virtual PC', async () => {
+test('without a boat.dev key a bot cannot be put on the Boat PC', async () => {
   const r = await put('coder', { computerPlace: 'boat' });
   assert.equal(r.status, 400);
-  assert.match(r.data.error, /External Virtual PC is not set up/);
+  assert.match(r.data.error, /Boat PC is not set up/);
   assert.equal((await botOf('coder')).computerPlace, '');
   assert.equal((await put('coder', { computerPlace: 'mars' })).status, 400, 'no such place');
   assert.equal((await put('coder', { computerPlace: 'linux' })).data.computerPlace, 'linux', 'this machine needs no key');
   assert.equal((await put('coder', { computerPlace: '' })).data.computerPlace, '');
 });
 
-test('a bot on the External Virtual PC works there while the account is on this machine, and the reverse', async () => {
+test('a bot on the Boat PC works there while the account is on this machine, and the reverse', async () => {
   assert.equal((await srv.api('/boat', { method: 'POST', body: { key: 'boat_goodkey12345' }, headers: ADMIN })).status, 200);
   assert.equal((await srv.api('/settings/computer')).data.place, 'linux');
 

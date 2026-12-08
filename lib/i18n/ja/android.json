@@ -291,10 +291,10 @@
   "Remove the provider?": "プロバイダーを削除しますか？",
   "Bots on its models will run on the default model instead.": "そのモデルを使っていたボットは、代わりに既定のモデルで動きます。",
   "Remove your boat.dev key?": "boat.devのキーを削除しますか？",
-  "Your bots then go on with the admin's key on the External Virtual PC. It made {n} machines on boat.dev: delete them with their files, or keep them there.": {
-    "other": "以後、ボットは管理者のキーで外部仮想PCを使い続けます。このキーでboat.devに作ったマシンが{n}台あります。ファイルごと削除するか、そのまま残すか選んでください。"
+  "Your bots then go on with the admin's key on the Boat PC. It made {n} machines on boat.dev: delete them with their files, or keep them there.": {
+    "other": "以後、ボットは管理者のキーでBoat PCを使い続けます。このキーでboat.devに作ったマシンが{n}台あります。ファイルごと削除するか、そのまま残すか選んでください。"
   },
-  "Your bots then go on with the admin's key on the External Virtual PC.": "以後、ボットは管理者のキーで外部仮想PCを使い続けます。",
+  "Your bots then go on with the admin's key on the Boat PC.": "以後、ボットは管理者のキーでBoat PCを使い続けます。",
   "Your bots then work on this machine. It made {n} machines on boat.dev: delete them with their files, or keep them there.": {
     "other": "以後、ボットはこのマシンで作業します。このキーでboat.devに作ったマシンが{n}台あります。ファイルごと削除するか、そのまま残すか選んでください。"
   },

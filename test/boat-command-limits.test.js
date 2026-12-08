@@ -1,4 +1,4 @@
-// A bot's commands on the External Virtual PC end with its run and have the limits of the account's computer (ADR 134):
+// A bot's commands on the Boat PC end with its run and have the limits of the account's computer (ADR 134):
 // a fake boat.dev runs each command botdot sends for real, here, in bash, so botdot-run holds what it starts as it does
 // on the machine.
 const { test } = require('node:test');
@@ -47,7 +47,7 @@ function machine(t, opts = {}) {
   return { b, boat: boatLib.create(dir(), { kitOnStart: false, fetch: b.fetch, sleep: async () => {}, ...opts }) };
 }
 
-test("a bot's command on the External Virtual PC ends as it did, under botdot-run with its run and its memory limit", LINUX, async (t) => {
+test("a bot's command on the Boat PC ends as it did, under botdot-run with its run and its memory limit", LINUX, async (t) => {
   const { b, boat } = machine(t, { size: () => 'small' });
   const run = runId();
   const r = await boat.runShell('coder', { command: "echo it\\'s here; exit 3", run });
@@ -57,7 +57,7 @@ test("a bot's command on the External Virtual PC ends as it did, under botdot-ru
   assert.ok(!b.commands()[0].includes(`--run ${run}`), "the shell around it never matches the end of its run");
 });
 
-test("the end of a run ends its command on the External Virtual PC, with what it left in the background, and no other run's", LINUX, async (t) => {
+test("the end of a run ends its command on the Boat PC, with what it left in the background, and no other run's", LINUX, async (t) => {
   const { boat } = machine(t);
   const tmp = dir();
   const [mine, theirs] = [runId(), runId()];
@@ -74,14 +74,14 @@ test("the end of a run ends its command on the External Virtual PC, with what it
   assert.equal((await other).stdout, 'done\n', "another run's command goes on");
 });
 
-test('a command over its memory limit on the External Virtual PC is stopped with all it started and says why', LINUX, async (t) => {
+test('a command over its memory limit on the Boat PC is stopped with all it started and says why', LINUX, async (t) => {
   const { boat } = machine(t, { size: () => 'small', memoryPercent: 1 }); // 40 MB
   const r = await boat.runShell('coder', { command: 'python3 -c "b=bytearray(120*1024*1024); import time; time.sleep(60)"', run: runId() });
   assert.equal(r.code, 137);
   assert.match(r.stderr, /botdot: stopped: this command used more than 0\.0 GB of memory/);
 });
 
-test('a command that outlives its time on the External Virtual PC is timed out, as on the account\'s computer', LINUX, async (t) => {
+test('a command that outlives its time on the Boat PC is timed out, as on the account\'s computer', LINUX, async (t) => {
   const { boat } = machine(t);
   const r = await boat.runShell('coder', { command: 'sleep 30', timeoutSeconds: 1, run: runId() });
   assert.equal(r.code, 124);
@@ -98,7 +98,7 @@ test('the end of a run never starts a machine that is not up, and a strange run 
   assert.equal(b.calls.length, before);
 });
 
-test("the end of a boat bot's run reaches its External Virtual PC and the account's computer, a linux bot's only the latter", async (t) => {
+test("the end of a boat bot's run reaches its Boat PC and the account's computer, a linux bot's only the latter", async (t) => {
   const asked = [];
   const boat = { endRun: async (bot, run) => { asked.push(['boat', bot, run]); } };
   const raw = { endRun: async (run) => { asked.push(['computer', run]); }, inspect: async () => ({ state: 'running' }) };

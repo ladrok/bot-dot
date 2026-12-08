@@ -2259,7 +2259,7 @@ async function listAccounts() {
     // An account that pays with its own boat.dev key chooses both itself (ADR 263): its row offers the admin neither.
     const where = state === 'running' && boat?.shown().keySet ? (await askAccount(a.name, 'GET', '/api/settings/computer', null, 2000)).data : undefined;
     const computer = where?.ownKey === true ? undefined : where?.place;
-    // And, while it is the External Virtual PC, its size and the sizes boat.dev makes (ADR 163): the admin's too.
+    // And, while it is the Boat PC, its size and the sizes boat.dev makes (ADR 163): the admin's too.
     const size = computer === 'boat' ? (await askAccount(a.name, 'GET', '/api/settings/boat-size', null, 2000)).data : null;
     const boatSize = typeof size?.size === 'string' && Array.isArray(size.sizes)
       ? { size: size.size, sizes: size.sizes.map((s) => ({ id: String(s.id), cpus: s.cpus, memoryGB: s.memoryGB, available: s.available !== false })) } : null;
@@ -2381,7 +2381,7 @@ async function accountAction(req, res, name, action) {
     askMachine(name);
     return send(res, 200, { ok: true, share });
   }
-  // Where the account's computer is (ADR 146): this machine or its External Virtual PC on boat.dev, for every bot of
+  // Where the account's computer is (ADR 146): this machine or its Boat PC on boat.dev, for every bot of
   // it with a computer, their files copied along with moveFiles. The admin alone chooses it; the account keeps it.
   if (action === 'computer') {
     const place = body.place;
@@ -2390,19 +2390,19 @@ async function accountAction(req, res, name, action) {
     const r = await askAccount(name, 'PUT', '/api/settings/computer', { place, moveFiles }, 10_000);
     if (!r.status) return send(res, 502, { error: `The account ${name} isn't running: its computer can be moved once it is.` });
     if (r.status !== 200) return send(res, r.status, { error: r.data?.error || `The account ${name} didn't move its computer.` });
-    const where = place === 'boat' ? 'the External Virtual PC' : 'this machine';
+    const where = place === 'boat' ? 'the Boat PC' : 'this machine';
     console.log(`[front door] the admin moved the computer of the account ${name} to ${where}${moveFiles ? ', its files copied' : ''}`);
     audited('computer', { account: name, detail: `${where}${moveFiles ? ' · files copied' : ' · started empty'}` });
     return send(res, 200, { ok: true, computer: r.data.place });
   }
-  // The size of the account's External Virtual PC (ADR 163): the admin alone chooses it, as where it is. Each machine
+  // The size of the account's Boat PC (ADR 163): the admin alone chooses it, as where it is. Each machine
   // takes it when it starts next.
   if (action === 'boat-size') {
     if (typeof body.size !== 'string' || !body.size) return send(res, 400, { error: 'size is one of the sizes boat.dev makes.' });
     const r = await askAccount(name, 'PUT', '/api/settings/boat-size', { size: body.size }, 10_000);
     if (!r.status) return send(res, 502, { error: `The account ${name} isn't running: its size can be changed once it is.` });
     if (r.status !== 200) return send(res, r.status, { error: r.data?.error || `The account ${name} didn't change its size.` });
-    console.log(`[front door] the admin set the size of the External Virtual PC of the account ${name} to ${r.data.size}`);
+    console.log(`[front door] the admin set the size of the Boat PC of the account ${name} to ${r.data.size}`);
     audited('boat-size', { account: name, detail: r.data.size });
     return send(res, 200, { ok: true, size: r.data.size });
   }

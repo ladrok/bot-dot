@@ -26,7 +26,7 @@ test('the server says it has the viewer, and a server without boat.dev says so f
   assert.ok(v.data.features.includes('boat-desktop-vnc'));
   const asked = await srv.api(`/bots/${bot.id}/computer/desktop`, { method: 'POST', body: { via: 'vnc' } });
   assert.equal(asked.status, 409);
-  assert.match(asked.data.error, /External Virtual PC is not set up/);
+  assert.match(asked.data.error, /Boat PC is not set up/);
   const chief = await srv.asChief(`/bots/${bot.id}/computer/desktop`, { method: 'POST', body: { via: 'vnc' } });
   assert.equal(chief.status, 403);
 });

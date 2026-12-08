@@ -1,5 +1,5 @@
 // A bot's place of its own on the web page (#1613, ADR 261): under Settings → Advanced a bot is put on this machine or
-// the External Virtual PC, or follows the account; offered only where boat.dev has a key; asked about its files first.
+// the Boat PC, or follows the account; offered only where boat.dev has a key; asked about its files first.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('vm');
@@ -26,12 +26,12 @@ test('web: the row is offered with a boat.dev key and not without one, nor to a 
   assert.equal(page({ boat: false }).shown(bot({ computer: 'boat', computerPlace: 'boat' })), true, 'already there: it can come back');
 });
 
-test('web: the row has the account, this machine and the External Virtual PC, and is hidden while Advanced is off', () => {
+test('web: the row has the account, this machine and the Boat PC, and is hidden while Advanced is off', () => {
   const html = page().row(bot({ computerPlace: 'boat', computer: 'boat' }), true);
   assert.match(html, /name="computerPlace"/);
   assert.match(html, /<option value="" +>Account's choice<\/option>/);
   assert.match(html, /<option value="linux" +>This machine<\/option>/);
-  assert.match(html, /<option value="boat" selected +>External Virtual PC<\/option>/);
+  assert.match(html, /<option value="boat" selected +>Boat PC<\/option>/);
   assert.doesNotMatch(html, /<label class="bs-row" id="bs-place" hidden>/, 'Advanced on');
   assert.match(page({ advanced: false }).row(bot(), true), /<label class="bs-row" id="bs-place" hidden>/, 'Advanced off: hidden, not dropped');
   assert.match(page({ boat: false }).row(bot(), true), /<option value="boat" +disabled>/, 'no key: not chosen');

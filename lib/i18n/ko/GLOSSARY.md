@@ -40,7 +40,7 @@ The Korean glossary: [lib/i18n/GLOSSARY.md](../GLOSSARY.md) says what each Engli
 | note / pinned | 메모 / 고정 (고정됨 as a state) |
 | teammate | 팀원 |
 | account's computer | 계정 컴퓨터 |
-| External Virtual PC | 외부 가상 PC |
+| Boat PC | Boat PC (제품 이름이라 번역하지 않음) |
 | working line | 작업 상태 줄 |
 | answer buttons | 답변 버튼 |
 | Always allow / Allow once / Decline | 항상 허용 / 이번만 허용 / 거절 |

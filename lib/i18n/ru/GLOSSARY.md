@@ -49,7 +49,7 @@ The Russian glossary: [lib/i18n/GLOSSARY.md](../GLOSSARY.md) says what each Engl
 | teammate | коллега по команде |
 | account's computer | компьютер аккаунта |
 | a bot's computer / screen | компьютер бота / экран |
-| External Virtual PC / This machine | Внешний виртуальный ПК / Этот сервер |
+| Boat PC / This machine | Boat PC (название, не переводится) / Этот сервер |
 | installed tool | установленная программа |
 | working line | строка статуса |
 | answer buttons | кнопки ответа |

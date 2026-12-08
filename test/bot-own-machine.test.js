@@ -1,5 +1,5 @@
 // A bot's machine of its own on boat.dev (#1617, ADR 263): while the account uses its own boat.dev key, a bot on the
-// External Virtual PC either shares the account's one machine (ADR 096, the default) or has a machine of its own. The
+// Boat PC either shares the account's one machine (ADR 096, the default) or has a machine of its own. The
 // owner switches it in the bot's settings, its files copied ("Copy files") or not ("Start empty", ADR 091); the Chief's
 // request waits for the owner's card. boat.dev here answers the key's check and then never answers: a copy stays running.
 const { test, before, after } = require('node:test');
@@ -43,14 +43,14 @@ test('a machine of its own from before #579 is no longer one, and a bot has none
   assert.ok((await srv.api('/version')).data.features.includes('bot-own-machine'));
 });
 
-test("it needs the account's own key, and a bot on the External Virtual PC", async () => {
+test("it needs the account's own key, and a bot on the Boat PC", async () => {
   const none = await put('coder', { boatOwnMachine: true });
   assert.equal(none.status, 400);
   assert.match(none.data.error, /own boat\.dev key/);
   await setKey();
   const local = await put('local', { boatOwnMachine: true });
   assert.equal(local.status, 400);
-  assert.match(local.data.error, /External Virtual PC/);
+  assert.match(local.data.error, /Boat PC/);
   assert.equal((await put('coder', { boatOwnMachine: 'yes' })).data.boatOwnMachine, false, 'only true is yes');
   assert.equal((await botOf('local')).boatOwnMachine, false);
 });
@@ -103,7 +103,7 @@ test("the Chief's request waits for the owner's card, which says what it costs; 
   assert.equal(r.data.boatOwnMachine, false, 'it waits for the owner');
   const ask = (await srv.api('/asks')).data.find((a) => a.botId === 'asked');
   assert.ok(ask, 'a card');
-  const part = ask.parts.find((p) => p.label === 'Machine on the External Virtual PC');
+  const part = ask.parts.find((p) => p.label === 'Machine on the Boat PC');
   assert.match(part.now, /^a machine of its own on boat\.dev, which has costs, with its files$/);
   assert.equal((await botOf('asked')).computerMove, undefined, 'nothing copied before the yes');
   assert.equal((await srv.api(`/asks/${ask.id}`, { method: 'POST', body: { yes: true } })).status, 200);

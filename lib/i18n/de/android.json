@@ -24,7 +24,7 @@
   "Signed out of Claude": "Von Claude abgemeldet",
   "API key removed": "API-Schlüssel entfernt",
   "Remove": "Entfernen",
-  "Copy the bots' files to the External Virtual PC?": "Die Dateien der Bots auf den Externen virtuellen PC kopieren?",
+  "Copy the bots' files to the Boat PC?": "Die Dateien der Bots auf den Boat PC kopieren?",
   "Copy the bots' files to this machine?": "Die Dateien der Bots auf diesen Rechner kopieren?",
   "Copy files": "Dateien kopieren",
   "Start empty": "Leer beginnen",
@@ -276,7 +276,7 @@
   "Duplicating {name}…": "{name} wird dupliziert …",
   "{name} made": "{name} erstellt",
   "Duplicate": "Duplizieren",
-  "Copy its files to the External Virtual PC?": "Seine Dateien auf den Externen virtuellen PC kopieren?",
+  "Copy its files to the Boat PC?": "Seine Dateien auf den Boat PC kopieren?",
   "Copy its files to this machine?": "Seine Dateien auf diesen Rechner kopieren?",
   "Delete {name}?": "{name} löschen?",
   "Delete": "Löschen",
@@ -845,7 +845,7 @@
   "Version": "Version",
   "boat.dev key": "boat.dev-Schlüssel",
   "New boat.dev key": "Neuer boat.dev-Schlüssel",
-  "With your own key boat.dev bills you directly for the External Virtual PC, and you choose where the account's computer is.": "Mit deinem eigenen Schlüssel rechnet boat.dev den Externen virtuellen PC direkt mit dir ab, und du wählst, wo der Computer des Kontos steht.",
+  "With your own key boat.dev bills you directly for the Boat PC, and you choose where the account's computer is.": "Mit deinem eigenen Schlüssel rechnet boat.dev den Boat PC direkt mit dir ab, und du wählst, wo der Computer des Kontos steht.",
   "Keep them": "Behalten",
   "Delete its machines on boat.dev": "Seine Rechner auf boat.dev löschen",
   "Shared with the account's bots": "Mit den Bots des Kontos geteilt",
@@ -1176,11 +1176,11 @@
   "Remove the provider?": "Anbieter entfernen?",
   "Bots on its models will run on the default model instead.": "Bots mit seinen Modellen laufen stattdessen mit dem Standardmodell.",
   "Remove your boat.dev key?": "Deinen boat.dev-Schlüssel entfernen?",
-  "Your bots then go on with the admin's key on the External Virtual PC. It made {n} machines on boat.dev: delete them with their files, or keep them there.": {
-    "one": "Deine Bots machen dann mit dem Schlüssel des Admins auf dem Externen virtuellen PC weiter. Mit deinem Schlüssel wurde {n} Rechner auf boat.dev erstellt: Lösche ihn mit seinen Dateien oder behalte ihn dort.",
-    "other": "Deine Bots machen dann mit dem Schlüssel des Admins auf dem Externen virtuellen PC weiter. Mit deinem Schlüssel wurden {n} Rechner auf boat.dev erstellt: Lösche sie mit ihren Dateien oder behalte sie dort."
+  "Your bots then go on with the admin's key on the Boat PC. It made {n} machines on boat.dev: delete them with their files, or keep them there.": {
+    "one": "Deine Bots machen dann mit dem Schlüssel des Admins auf dem Boat PC weiter. Mit deinem Schlüssel wurde {n} Rechner auf boat.dev erstellt: Lösche ihn mit seinen Dateien oder behalte ihn dort.",
+    "other": "Deine Bots machen dann mit dem Schlüssel des Admins auf dem Boat PC weiter. Mit deinem Schlüssel wurden {n} Rechner auf boat.dev erstellt: Lösche sie mit ihren Dateien oder behalte sie dort."
   },
-  "Your bots then go on with the admin's key on the External Virtual PC.": "Deine Bots machen dann mit dem Schlüssel des Admins auf dem Externen virtuellen PC weiter.",
+  "Your bots then go on with the admin's key on the Boat PC.": "Deine Bots machen dann mit dem Schlüssel des Admins auf dem Boat PC weiter.",
   "Your bots then work on this machine. It made {n} machines on boat.dev: delete them with their files, or keep them there.": {
     "one": "Deine Bots arbeiten dann auf diesem Rechner. Mit deinem Schlüssel wurde {n} Rechner auf boat.dev erstellt: Lösche ihn mit seinen Dateien oder behalte ihn dort.",
     "other": "Deine Bots arbeiten dann auf diesem Rechner. Mit deinem Schlüssel wurden {n} Rechner auf boat.dev erstellt: Lösche sie mit ihren Dateien oder behalte sie dort."

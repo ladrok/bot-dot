@@ -875,6 +875,8 @@
   "Checking your own PC": "Проверяет свой ПК",
   "Not done: the owner links or removes their own PC, in Settings → Computer. Nothing was changed.": "Не выполнено: свой ПК подключает и удаляет владелец, в «Настройки → Компьютер». Ничего не изменено.",
   "A PC can't reach your botdot yet.": "ПК пока не может подключиться к вашему botdot.",
+  "Setting up the screens and browsers for your bots. This takes a few minutes, once.": "Готовим экраны и браузеры для твоих ботов. Это займёт несколько минут и нужно один раз.",
+  "The screen setup failed at “{step}”. Your bots’ commands and files still work; its log is /opt/botdot/kit.log on the PC.": "Подготовка экранов не удалась на шаге «{step}». Команды и файлы твоих ботов по-прежнему работают; журнал лежит в /opt/botdot/kit.log на ПК.",
   "A bot's files are still being copied to or from your own PC: remove it once that is done.": "Файлы бота ещё копируются на ваш ПК или с него: удалите ПК, когда это закончится.",
   "your own PC is away": "нет связи с твоим ПК",
   "Your own PC is away since {since}. Its files can't be shown now, and nothing is shown from this machine instead.": "Нет связи с твоим ПК с {since}. Его файлы сейчас показать нельзя, и вместо них ничего не показывается с этого компьютера.",

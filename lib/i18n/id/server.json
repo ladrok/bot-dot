@@ -857,6 +857,8 @@
   "Checking your own PC": "Memeriksa PC sendiri",
   "Not done: the owner links or removes their own PC, in Settings → Computer. Nothing was changed.": "Tidak dilakukan: pemilik yang menghubungkan atau menghapus PC sendirinya, di Pengaturan → Komputer. Tidak ada yang diubah.",
   "A PC can't reach your botdot yet.": "Belum ada PC yang bisa menjangkau botdot-mu.",
+  "Setting up the screens and browsers for your bots. This takes a few minutes, once.": "Menyiapkan layar dan browser untuk bot-mu. Butuh beberapa menit, hanya sekali.",
+  "The screen setup failed at “{step}”. Your bots’ commands and files still work; its log is /opt/botdot/kit.log on the PC.": "Penyiapan layar gagal di langkah “{step}”. Perintah dan file bot-mu tetap berjalan; lognya ada di /opt/botdot/kit.log di PC.",
   "A bot's files are still being copied to or from your own PC: remove it once that is done.": "File sebuah bot masih disalin ke atau dari PC-mu sendiri: hapus setelah selesai.",
   "your own PC is away": "PC sendiri terputus",
   "Your own PC is away since {since}. Its files can't be shown now, and nothing is shown from this machine instead.": "PC sendiri terputus sejak {since}. File-nya tidak bisa ditampilkan sekarang, dan tidak ada yang ditampilkan dari komputer ini sebagai gantinya.",

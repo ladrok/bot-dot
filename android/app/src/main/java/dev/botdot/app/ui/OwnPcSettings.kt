@@ -93,6 +93,8 @@ fun OwnPcControls(
             pc.linked -> {
                 Fact(word, OwnPcRules.state(pc), warn = OwnPcRules.away(pc))
                 OwnPcRules.facts(pc).takeIf { it.isNotEmpty() }?.let { Hint(it) }
+                // The setup of its screens and browsers, in the server's words; in the error colour once it failed (the web page's danger text).
+                OwnPcRules.screens(pc)?.let { Text(it, color = if (OwnPcRules.screensFailed(pc)) p.err else p.muted, style = MaterialTheme.typography.bodyMedium) }
                 place?.takeIf { it.ownPc }?.let { w ->
                     Choice(tr("Where"), w.place, OwnPcRules.places(w)) { to ->
                         if (to == w.place) return@Choice

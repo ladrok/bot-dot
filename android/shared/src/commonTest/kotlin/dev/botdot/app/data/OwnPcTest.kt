@@ -36,6 +36,19 @@ class OwnPcTest {
         assertEquals("", OwnPcRules.state(pc("""{"linked":false,"connected":false,"reachable":true}""")))
     }
 
+    @Test fun theScreenSetupIsSaidUnderConnectedAndFailedIsTheErrorKind() {
+        val installing = pc("""{"linked":true,"connected":true,"reachable":true,"screens":{"state":"installing","text":"Setting up the screens and browsers for your bots. This takes a few minutes, once."}}""")
+        assertEquals("Setting up the screens and browsers for your bots. This takes a few minutes, once.", OwnPcRules.screens(installing))
+        assertFalse(OwnPcRules.screensFailed(installing))
+        val failed = pc("""{"linked":true,"connected":true,"reachable":true,"screens":{"state":"failed","step":"Camoufox (exit 1)","text":"The screen setup failed at “Camoufox (exit 1)”."}}""")
+        assertEquals("The screen setup failed at “Camoufox (exit 1)”.", OwnPcRules.screens(failed))
+        assertTrue(OwnPcRules.screensFailed(failed))
+        assertEquals(null, OwnPcRules.screens(pc("""{"linked":true,"connected":true,"reachable":true,"screens":{"state":"ready"}}""")), "ready says nothing")
+        assertEquals(null, OwnPcRules.screens(pc("""{"linked":true,"connected":true,"reachable":true}""")), "an older server, or a PC not asked for screens yet")
+        assertEquals(null, OwnPcRules.screens(pc("""{"linked":true,"connected":false,"reachable":true,"screens":{"state":"failed","text":"x"}}""")), "an away PC shows no setup")
+        assertFalse(OwnPcRules.screensFailed(pc("""{"linked":true,"connected":false,"reachable":true,"screens":{"state":"failed","text":"x"}}""")))
+    }
+
     @Test fun theModelHasNoKeyAndAnUnreachableBotdotHasNoLine() {
         assertFalse("key" in Api.JSON.encodeToString(OwnPc.serializer(), pc("""{"linked":true,"connected":true,"key":"x","reachable":true}""")).lowercase())
         assertFalse(pc("""{"linked":false,"connected":false,"reachable":false}""").reachable)

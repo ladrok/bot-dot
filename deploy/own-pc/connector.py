@@ -23,6 +23,12 @@ once, each by its id:
   -> {"type": "result", "id": "11", "ok": true, "size": 12, "data": "<base64>"}
   (a file call that could not be done answers {"ok": false, "why": "..."}: the file is not there, it is a folder...)
 
+  {"type": "call", "id": "12", "op": "request", "port": 8111, "method": "POST", "path": "/cmd",
+   "headers": {"Content-Type": "application/json"}, "body": "<base64>", "timeout": 120}
+  -> {"type": "result", "id": "12", "status": 200, "headers": {"content-type": "..."}, "body": "<base64>", "truncated": false}
+     a request to a loopback port ("port") or a unix socket ("socket", a whole path) of this PC: never to any other
+     address. A server that does not answer is {"type": "result", "id": "12", "error": "..."}.
+
   {"type": "removed"}   botdot says this PC was removed: the connector disables itself and stops.
 
 Its settings come from the environment (systemd reads /etc/botdot/connector.env):
@@ -35,6 +41,7 @@ as dead, 75: botdot pings every 20).
 """
 import base64
 import hashlib
+import http.client
 import json
 import os
 import platform
@@ -54,8 +61,8 @@ import threading
 import time
 from urllib.parse import urlsplit
 
-VERSION = "2"
-CALLS = ["run", "start", "end", "put", "get"]
+VERSION = "3"
+CALLS = ["run", "start", "end", "put", "get", "request"]
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 MAX_MESSAGE = 16 * 1024 * 1024
 MAX_CALLS = 64
@@ -657,6 +664,72 @@ def file_call(msg):
         return {"error": "the file helper said nothing: %s" % r.stderr.decode("utf-8", "replace").strip()[-200:]}
 
 
+# ---------- call 6: a request to a loopback port or a unix socket ----------
+
+REQUEST_METHODS = ("GET", "POST", "PUT", "DELETE")
+HEADER_NAME = re.compile(r"^[A-Za-z0-9-]{1,64}$")
+
+
+class UnixConnection(http.client.HTTPConnection):
+    """An HTTP connection to a unix socket: what a screen's browser bridge listens on."""
+
+    def __init__(self, path, timeout):
+        http.client.HTTPConnection.__init__(self, "localhost", timeout=timeout)
+        self.unix_path = path
+
+    def connect(self):
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.settimeout(self.timeout)
+        s.connect(self.unix_path)
+        self.sock = s
+
+
+def request_call(msg):
+    """One HTTP request, to 127.0.0.1:<port> or to the unix socket <socket>, and nothing else: the address is never
+    named, so botdot (or whatever it is tricked by) cannot make this PC fetch a page from the network."""
+    port, sock = msg.get("port"), msg.get("socket")
+    if (port is None) == (sock is None):
+        return {"error": "a request names a loopback port or a unix socket, not both"}
+    if port is not None and not (isinstance(port, int) and not isinstance(port, bool) and 1 <= port <= 65535):
+        return {"error": "a port is a whole number from 1 to 65535"}
+    if sock is not None and not (isinstance(sock, str) and sock.startswith("/") and "\0" not in sock and "/../" not in sock + "/"):
+        return {"error": "a socket is named by its whole path"}
+    method, target = msg.get("method", "GET"), msg.get("path", "/")
+    if method not in REQUEST_METHODS:
+        return {"error": "a request is a GET, POST, PUT or DELETE"}
+    if not isinstance(target, str) or not target.startswith("/") or re.search(r"[\s\x00-\x1f\x7f]", target):
+        return {"error": "a request's path starts with / and has no spaces"}
+    headers = {}
+    for k, v in (msg.get("headers") or {}).items():
+        if not (isinstance(k, str) and isinstance(v, str) and HEADER_NAME.match(k)) or re.search(r"[\r\n\x00]", v):
+            return {"error": "a header is a name and a one-line value"}
+        if k.lower() not in ("host", "content-length", "connection"):
+            headers[k] = v
+    try:
+        body = base64.b64decode(msg.get("body") or "", validate=True)
+    except (ValueError, TypeError):
+        return {"error": "the body is base64"}
+    if len(body) > MAX_PIECE:
+        return {"error": "a body is too large"}
+    timeout = msg.get("timeout", 120)
+    if not isinstance(timeout, (int, float)) or isinstance(timeout, bool) or not 0 < timeout <= 900:
+        return {"error": "a time limit is up to 900 seconds"}
+    conn = UnixConnection(sock, timeout) if sock is not None else http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
+    try:
+        conn.request(method, target, body=body or None, headers=headers)
+        resp = conn.getresponse()
+        data = resp.read(MAX_PIECE + 1)
+        truncated = len(data) > MAX_PIECE
+        return {"status": resp.status, "headers": {k.lower(): v for k, v in resp.getheaders()}, "truncated": truncated,
+                "body": base64.b64encode(data[:MAX_PIECE]).decode()}
+    except socket.timeout:
+        return {"error": "it did not answer in %s seconds" % timeout}
+    except (OSError, http.client.HTTPException) as e:
+        return {"error": "it could not be reached: %s" % (getattr(e, "strerror", None) or e)}
+    finally:
+        conn.close()
+
+
 # ---------- the connector ----------
 
 
@@ -694,6 +767,8 @@ class Connector:
                 result = end_call(msg)
             elif op in ("put", "get"):
                 result = file_call(msg)
+            elif op == "request":
+                result = request_call(msg)
             else:
                 result = {"error": "this connector does not know %r" % op}
         except Exception as e:  # a bug here must answer, not hang the call

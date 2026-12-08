@@ -70,6 +70,7 @@ test('the connector dials with the key, says what this PC is, and writes that it
     assert.ok(st.memory > 1e8 && st.memory <= os.totalmem() * 1.01, `memory ${st.memory}`);
     assert.match(st.system, new RegExp(os.type() === 'Darwin' ? 'Darwin' : 'Linux'));
     assert.ok(st.version);
+    await waitFor(() => { try { return /^connected \d+\n$/.test(fs.readFileSync(s.state, 'utf8')); } catch { return false; } }, 'the connector to write its state'); // after its hello, not before it
     assert.match(fs.readFileSync(s.state, 'utf8'), /^connected \d+\n$/);
     assert.equal(execFileSync(python, [CONNECTOR, '--version'], { encoding: 'utf8' }).trim(), st.version);
   } finally { await s.done(); }

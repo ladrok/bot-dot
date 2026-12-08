@@ -58,8 +58,8 @@ test('the connector says which calls it answers', { skip }, async () => {
   const s = await setup();
   try {
     const hello = JSON.parse(fs.readFileSync(path.join(s.dir, 'own-pc.json'), 'utf8')).info;
-    assert.deepEqual(hello.calls, ['run', 'start', 'end', 'put', 'get']);
-    assert.equal(hello.version, '2');
+    assert.deepEqual(hello.calls, ['run', 'start', 'end', 'put', 'get', 'request']);
+    assert.equal(hello.version, '3');
   } finally { await s.done(); }
 });
 
@@ -274,4 +274,107 @@ test('call 1 can ask for more output than the usual cut, up to what one message 
     assert.equal(cap.bytes.stdout.length, 8 * 1024 * 1024, 'never past 8 MB');
     assert.equal(cap.truncated, true);
   } finally { await s.done(); }
+});
+
+// ---------- call 6: a request to a loopback port or a unix socket (#2124) ----------
+
+// A little HTTP server of this test's own, standing in for computer-server (a port) and the bridge's socket.
+async function stand({ socket = false } = {}) {
+  const seen = [];
+  const server = http.createServer((req, res) => {
+    const chunks = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', () => {
+      seen.push({ method: req.method, url: req.url, headers: req.headers, body: Buffer.concat(chunks).toString() });
+      if (req.url === '/missing') { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('no such thing'); }
+      if (req.url === '/slow') return; // never answers
+      if (req.url === '/big') { res.writeHead(200); return res.end(Buffer.alloc(9 * 1024 * 1024, 97)); }
+      res.writeHead(200, { 'Content-Type': 'application/json', 'X-Seen': 'yes' });
+      res.end(JSON.stringify({ echoed: Buffer.concat(chunks).toString() }));
+    });
+  });
+  const where = socket ? path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-sock-')), 'bridge.sock') : null;
+  await new Promise((r) => (socket ? server.listen(where, r) : server.listen(0, '127.0.0.1', r)));
+  return { seen, server, where, port: socket ? null : server.address().port, close: () => new Promise((r) => { server.closeAllConnections?.(); server.close(r); }) };
+}
+
+test('call 6 makes a request to a loopback port: the method, path, headers and body go, the status, headers and body come back', { skip }, async () => {
+  const s = await setup();
+  const web = await stand();
+  try {
+    const r = await s.pc.request({ port: web.port, method: 'POST', path: '/cmd?x=1', headers: { 'Content-Type': 'application/json', 'X-Tool': 'click' }, body: JSON.stringify({ command: 'screenshot' }) });
+    assert.equal(r.status, 200);
+    assert.equal(r.headers['x-seen'], 'yes');
+    assert.deepEqual(JSON.parse(r.text), { echoed: '{"command":"screenshot"}' });
+    assert.equal(web.seen[0].method, 'POST');
+    assert.equal(web.seen[0].url, '/cmd?x=1');
+    assert.equal(web.seen[0].headers['x-tool'], 'click');
+    assert.equal(web.seen[0].headers['content-type'], 'application/json');
+    assert.equal((await s.pc.request({ port: web.port, path: '/status' })).status, 200);
+    assert.equal(web.seen[1].method, 'GET');
+    const missing = await s.pc.request({ port: web.port, path: '/missing' });
+    assert.equal(missing.status, 404, 'a status is an answer, not an error');
+    assert.equal(missing.text, 'no such thing');
+  } finally { await web.close(); await s.done(); }
+});
+
+test('call 6 reaches a unix socket by its whole path', { skip: skip || (process.platform === 'win32' && 'posix only') }, async () => {
+  const s = await setup();
+  const web = await stand({ socket: true });
+  try {
+    const r = await s.pc.request({ socket: web.where, method: 'POST', path: '/x', body: 'hello' });
+    assert.equal(r.status, 200);
+    assert.deepEqual(JSON.parse(r.text), { echoed: 'hello' });
+  } finally { await web.close(); await s.done(); fs.rmSync(path.dirname(web.where), { recursive: true, force: true }); }
+});
+
+test('call 6 says when nothing answers, and when it takes too long', { skip }, async () => {
+  const s = await setup();
+  const web = await stand();
+  try {
+    const closed = await stand();
+    const port = closed.port;
+    await closed.close();
+    await assert.rejects(s.pc.request({ port, path: '/' }), (e) => e.code === 'failed' && /could not be reached/.test(e.message));
+    await assert.rejects(s.pc.request({ socket: path.join(s.dir, 'no-such.sock'), path: '/' }), (e) => e.code === 'failed' && /could not be reached/.test(e.message));
+    await assert.rejects(s.pc.request({ port: web.port, path: '/slow', timeoutMs: 1000 }), (e) => e.code === 'failed' && /did not answer in 1(\.0)? seconds/.test(e.message));
+  } finally { await web.close(); await s.done(); }
+});
+
+test('call 6 cuts what it gives back at 8 MB and says so', { skip }, async () => {
+  const s = await setup();
+  const web = await stand();
+  try {
+    const r = await s.pc.request({ port: web.port, path: '/big' });
+    assert.equal(r.truncated, true);
+    assert.equal(r.body.length, 8 * 1024 * 1024);
+  } finally { await web.close(); await s.done(); }
+});
+
+test('call 6 goes to the loopback and a socket only: it names no other address and refuses what is not a plain request', { skip }, async () => {
+  const s = await setup();
+  const web = await stand();
+  try {
+    // The call has no host: a field that names one is ignored, and the request is to 127.0.0.1.
+    const r = await s.pc.send('request', { port: web.port, host: 'example.com', method: 'GET', path: '/', timeout: 5 }, 5000);
+    assert.equal(r.status, 200);
+    assert.equal(web.seen.at(-1).headers.host, `127.0.0.1:${web.port}`);
+    const refused = async (fields, re) => assert.rejects(s.pc.send('request', { timeout: 5, ...fields }, 5000), (e) => re.test(e.message), JSON.stringify(fields));
+    await refused({ port: web.port, socket: '/tmp/x.sock' }, /not both/);
+    await refused({}, /not both/);
+    await refused({ port: 0 }, /port is a whole number/);
+    await refused({ port: 70000 }, /port is a whole number/);
+    await refused({ port: '80' }, /port is a whole number/);
+    await refused({ socket: 'relative.sock' }, /whole path/);
+    await refused({ socket: '/run/../etc/x' }, /whole path/);
+    await refused({ port: web.port, method: 'TRACE' }, /GET, POST, PUT or DELETE/);
+    await refused({ port: web.port, path: 'no-slash' }, /starts with \//);
+    await refused({ port: web.port, path: '/a b' }, /starts with \//);
+    await refused({ port: web.port, path: '/a\r\nHost: x' }, /starts with \//);
+    await refused({ port: web.port, headers: { 'X-A': 'one\r\nX-B: two' } }, /header is a name/);
+    await refused({ port: web.port, headers: { 'Bad Name': 'x' } }, /header is a name/);
+    await refused({ port: web.port, body: '!!!notbase64' }, /body is base64/);
+    await refused({ port: web.port, timeout: 5000 }, /up to 900 seconds/);
+    assert.equal(web.seen.length, 1, 'nothing refused reached the server');
+  } finally { await web.close(); await s.done(); }
 });

@@ -24,7 +24,13 @@ data class OwnPc(
     val version: String? = null,
     val linkedAt: String? = null,
     val reachable: Boolean = false,
+    /** What the PC's screen setup is doing while it is connected (#2124, ADR 332); left out when it has nothing to say. */
+    val screens: OwnPcScreens? = null,
 )
+
+/** The setup of an own PC's screens and browsers: [state] `installing`, `failed` or `ready`, and [text], the server's words for it in the owner's language. */
+@Serializable
+data class OwnPcScreens(val state: String = "", val text: String = "")
 
 /** `POST /api/settings/own-pc/line`: the [line] to paste on the PC, the address of its [scriptUrl] to read first, and when it [expires] (ISO 8601, ten minutes on). */
 @Serializable
@@ -53,6 +59,12 @@ object OwnPcRules {
         pc.awaySince != null -> tr("Away since {when}", "when" to chatClock(pc.awaySince))
         else -> tr("Waiting for your PC…")
     }
+
+    /** The screen setup's words under the Connected row, as the server says them: only while the PC is connected and it has something to say ("Setting up…", "failed at …"); null otherwise. */
+    fun screens(pc: OwnPc): String? = if (pc.linked && pc.connected) pc.screens?.text?.takeIf { it.isNotBlank() } else null
+
+    /** Whether the screen setup failed: its line is then drawn in the error colour. */
+    fun screensFailed(pc: OwnPc) = screens(pc) != null && pc.screens?.state == "failed"
 
     /** Whether the state is the warning kind: away since a time. */
     fun away(pc: OwnPc) = pc.linked && !pc.connected && pc.awaySince != null

@@ -207,6 +207,7 @@
   "Couldn't copy its files": "파일을 복사하지 못했어요",
   "Couldn't erase it": "지우지 못했어요",
   "Copy its files": "파일 복사",
+  "Copy its files to your own PC?": "파일을 내 PC로 복사할까요?",
   "Erase it": "지우기",
   "The account's computer was erased. The next computer tool of any bot starts it again, fresh.": "계정 컴퓨터를 지웠어요. 어느 봇이든 다음에 컴퓨터 도구를 쓰면 새로 시작돼요.",
   "Its computer was erased. The next run starts from a fresh desktop.": "컴퓨터를 지웠어요. 다음 실행은 새 데스크톱에서 시작해요.",

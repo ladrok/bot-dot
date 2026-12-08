@@ -227,15 +227,21 @@ object BotSettings {
     }
 
     /**
-     * Its place of its own (ADR 261, `bot-computer-place`), with Advanced on: the account's, this machine or the
-     * Boat PC. Offered where boat.dev has a key, and for a bot that is there already, so it can come back;
-     * null otherwise. [account]: where the account has its computer, when known.
+     * Its place of its own (ADR 261, `bot-computer-place`), with Advanced on: the account's, this machine, the Boat PC
+     * and, with `bot-own-pc` while a PC is linked ([ownPc], from [ComputerPlace.ownPc]), the owner's own PC (ADR 333).
+     * Each place is offered where it can be had (boat.dev has a key, a PC is linked) and for a bot that is there already,
+     * so it can come back; null when there is nothing to choose between. [account]: where the account has its computer,
+     * when known.
      */
-    fun placeChoices(advanced: Boolean, features: Collection<String>?, boat: Boolean, b: Bot, account: String? = null): List<Option>? {
-        if (!advanced || "bot-computer-place" !in features.orEmpty() || !(boat || b.computerPlace == "boat")) return null
-        val where = ComputerPlace.options.toMap()
-        val own = account?.let { where[it] }?.let { tr("Account's ({name})", "name" to it) } ?: tr("Account's choice")
-        return listOf(Option("", own)) + ComputerPlace.options.map { Option(it.first, it.second) }
+    fun placeChoices(advanced: Boolean, features: Collection<String>?, boat: Boolean, b: Bot, account: String? = null, ownPc: Boolean = false): List<Option>? {
+        val f = features.orEmpty()
+        if (!advanced || "bot-computer-place" !in f) return null
+        val boatOk = boat || b.computerPlace == "boat"
+        val ownOk = "bot-own-pc" in f && (ownPc || b.computerPlace == "own")
+        if (!boatOk && !ownOk) return null
+        val where = account?.let { ComputerPlace.name(it) }?.let { tr("Account's ({name})", "name" to it) } ?: tr("Account's choice")
+        val offered = ComputerPlace.options.filter { (it.first != "boat" || boatOk) } + (if (ownOk) listOf("own" to tr("Own PC")) else emptyList())
+        return listOf(Option("", where)) + offered.map { Option(it.first, it.second) }
     }
 
     /**
@@ -255,11 +261,19 @@ object BotSettings {
     fun computerValue(d: BotDraft): String = if (d.computer) d.computerOn else "none"
 
     /** Between this machine and boat.dev its files go along or not: asked first (#556, computer-move). */
-    fun asksMove(features: Collection<String>?, b: Bot, to: String): Boolean =
-        "computer-move" in features.orEmpty() && to != b.computer && to != "none" && b.computer != "none"
+    fun asksMove(features: Collection<String>?, b: Bot, to: String): Boolean {
+        val f = features.orEmpty()
+        // To or from the own PC only where the server copies there (ADR 333): else it starts empty and there is nothing to ask.
+        if (("own" == to || "own" == b.computer) && "own-pc-copy" !in f) return false
+        return "computer-move" in f && to != b.computer && to != "none" && b.computer != "none"
+    }
 
     /** The question before a move, and its two answers. */
-    fun moveQuestion(to: String): String = if (to == "boat") tr("Copy its files to the Boat PC?") else tr("Copy its files to this machine?")
+    fun moveQuestion(to: String): String = when (to) {
+        "boat" -> tr("Copy its files to the Boat PC?")
+        "own" -> tr("Copy its files to your own PC?")
+        else -> tr("Copy its files to this machine?")
+    }
 
     /**
      * Its proxy (ADR 171), with Advanced on: on the account's computer only (boat.dev's browser uses the account's);

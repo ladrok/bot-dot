@@ -207,6 +207,7 @@
   "Couldn't copy its files": "ファイルをコピーできませんでした",
   "Couldn't erase it": "消去できませんでした",
   "Copy its files": "ファイルをコピー",
+  "Copy its files to your own PC?": "ファイルを自分のPCにコピーしますか？",
   "Erase it": "消去",
   "The account's computer was erased. The next computer tool of any bot starts it again, fresh.": "アカウントのコンピューターを消去しました。どれかのボットが次にコンピューターツールを使うと、まっさらな状態で起動します。",
   "Its computer was erased. The next run starts from a fresh desktop.": "コンピューターを消去しました。次の実行はまっさらなデスクトップから始まります。",

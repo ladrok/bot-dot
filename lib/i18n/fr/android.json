@@ -215,6 +215,7 @@
   "Couldn't copy its files": "Impossible de copier ses fichiers",
   "Couldn't erase it": "Impossible de l'effacer",
   "Copy its files": "Copier ses fichiers",
+  "Copy its files to your own PC?": "Copier ses fichiers sur ton PC perso ?",
   "Erase it": "L'effacer",
   "The account's computer was erased. The next computer tool of any bot starts it again, fresh.": "L'ordinateur du compte a été effacé. Le prochain outil d'ordinateur d'un bot le redémarre à neuf.",
   "Its computer was erased. The next run starts from a fresh desktop.": "Son ordinateur a été effacé. La prochaine exécution part d'un bureau tout neuf.",

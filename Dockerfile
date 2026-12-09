@@ -70,6 +70,8 @@ ADD --checksum=sha256:aa473d51f451a22f0fcf39ba3330c14bed38a385712b1113440f69df40
 WORKDIR /opt/bot-dot
 # What goes in is listed in .dockerignore (an allowlist): botdot's code, never data or secrets.
 COPY . .
+# The setup endpoint reads these files when an owner links another PC (ADR 330).
+RUN test -s deploy/own-pc/connect.sh && test -s deploy/own-pc/connector.py
 
 ENV NODE_ENV=production \
     BOT_DOT_DATA=/data \

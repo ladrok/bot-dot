@@ -158,14 +158,13 @@ test('changing or losing a Responses credential explains why active replies stop
   assert.equal((await srv.api('/settings', { method: 'PUT', body: { chiefModel: choice } })).status, 200);
   const chat = (await srv.api('/chief/chats', { method: 'POST' })).data.id;
   const reason = 'The model connection changed or became unavailable.';
-  const say = async (text) => {
-    const sent = await srv.api(`/chief/chats/${chat}/messages`, { method: 'POST', body: { text } });
+  const say = async (text, attachments = []) => {
+    const sent = await srv.api(`/chief/chats/${chat}/messages`, { method: 'POST', body: { text, attachments } });
     assert.equal(sent.status, 201, JSON.stringify(sent.data));
   };
-  const expectChiefStopped = () => waitFor(async () => {
+  const expectChiefStopped = (from) => waitFor(async () => {
     const { data } = await srv.api(`/chief/chats/${chat}`);
-    const reply = data.messages.at(-1);
-    return reply?.role === 'chief' && !reply.pending && reply;
+    return data.messages.slice(from).findLast((reply) => reply.role === 'chief' && reply.error === reason);
   }, { what: 'the stopped Chief reply' }).then((reply) => assert.equal(reply.error, reason));
   const expectRunStopped = async (run) => {
     const finished = await srv.finished(run.id);
@@ -176,22 +175,33 @@ test('changing or losing a Responses credential explains why active replies stop
     upstream.block(promise);
     t.after(resolve);
     const before = upstream.calls.length;
+    const from = (await srv.api(`/chief/chats/${chat}`)).data.messages.length;
     const run = await send(srv, first, prompt);
     await say(prompt);
     await waitFor(() => upstream.calls.length === before + 2, { what: 'both replies to reach the Responses endpoint' });
-    return { run, resolve };
+    return { run, resolve, from };
   };
   const rotating = await block('Finish the reply after rotation.');
+  const queuedText = 'Continue the same work with the new key.';
+  const file = (await srv.api('/uploads?to=chief', { method: 'POST', raw: Buffer.from('Figures for the resumed turn.'), headers: { 'X-File-Name': 'figures.txt' } })).data;
+  await say(queuedText, [file]);
+  assert.equal((await srv.api(`/chief/chats/${chat}`)).data.queued[0]?.text, queuedText);
   upstream.rotateKey(SECOND_KEY);
   assert.equal((await save(srv, 'Team models', upstream, model, SECOND_KEY, id)).status, 200);
-  await Promise.all([expectRunStopped(rotating.run), expectChiefStopped()]);
+  await Promise.all([expectRunStopped(rotating.run), expectChiefStopped(rotating.from)]);
   rotating.resolve();
+  const resumed = await waitFor(() => upstream.calls.find(({ body }) =>
+    JSON.stringify(body?.observed?.prompt || body?.input || '').includes(queuedText)), { what: 'the queued Chief turn on the rotated credential' });
+  assert.equal(resumed.authorization, `Bearer ${SECOND_KEY}`);
+  assert.match(JSON.stringify(resumed.body), /Finish the reply after rotation/);
+  assert.match(JSON.stringify(resumed.body), /Figures for the resumed turn/);
+  await waitFor(async () => !(await srv.api(`/chief/chats/${chat}`)).data.busy, { what: 'the Chief to finish on the new key' });
   assert.equal((await srv.finished((await send(srv, second, 'Use the new key.')).id)).result, 'A reply from the service.');
 
   const revoked = await block('This reply is still in progress.');
   upstream.mode('revoked');
   await srv.finished((await send(srv, second, 'Discover the revoked key.')).id);
-  await Promise.all([expectRunStopped(revoked.run), expectChiefStopped()]);
+  await Promise.all([expectRunStopped(revoked.run), expectChiefStopped(revoked.from)]);
   revoked.resolve();
   assert.equal((await srv.api(SETUP)).data.connections[0].status, 'invalid');
   assert.equal((await send(srv, second, 'Wait for a working key.')).status, 'queued');

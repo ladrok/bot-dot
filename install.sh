@@ -3375,7 +3375,7 @@ JSON
   if [ -n "$TOKEN" ]; then set_env "$aenv" BOT_DOT_REGISTRY_TOKEN "$TOKEN"; fi
   set_env "$aenv" TZ "$TZ_NAME"
   set_env "$aenv" BOT_DOT_ACCOUNT "$name"
-  set_env "$aenv" BOT_DOT_REACH "$REACH"
+  set_env "$aenv" BOT_DOT_REACH "$(get_env "$ENV" BOT_DOT_REACH)"
   set_env "$aenv" BOT_DOT_MANAGED "$MANAGED"
   set_env "$aenv" BOT_DOT_INSTANCE "$INSTANCE"
   set_env "$aenv" BOT_DOT_FRONT_DOOR_FOLDER "$folder"

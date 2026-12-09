@@ -1,0 +1,20 @@
+# ADR-339: Codex for the Chief and background model calls
+
+- **Status:** Accepted (2026-12-09).
+- **Owning task:** [#2155](https://github.com/ladrok/bot-dot/issues/2155).
+- **Builds on:** [ADR 338](338-codex-runs-alongside-claude-code.md), [ADR 267](267-several-providers-at-once-and-the-model-decides-which-one-runs.md), [ADR 270](270-a-runs-tools-are-served-by-botdot-itself-over-mcps-streamable-http.md) and [ADR 006](006-a-look-is-its-own-read-only-chief-session.md).
+
+## Context
+
+The Codex preview handled text in a bot's chat. Chief chats, looks and background calls still needed Claude Code even when the owner chose a Codex model for their bots.
+
+## Decision
+
+- Resolve the model, connection and reasoning level at the start of each call. A Chief turn, a look and the dresser use the Chief's choice with the account default as usual. A named helper model uses its explicit Codex or provider choice when supplied. A helper asking for a Claude family on a Codex default uses that configured Codex model. No second Codex model is inferred from its name. The existing Claude and Anthropic Messages provider mappings still apply.
+- Run a Codex Chief turn, look or short helper in its own app-server as the Chief. Give each process a private Codex home and its own Responses token. Turn history comes from eligible messages in that chat. A look and a short call each get only their own prepared input. A reply that was cut off by a restart stays interrupted.
+- In the Chief's chat, expose bot and model listings. In a turn the owner started, also expose text delegation and a wait restricted to runs the turn started. Delegation uses the existing bot run and queue. A late result returns to the chat that asked, through a turn of botdot's. Such a turn gets the listing tools alone. The server verifies each tool against the session's list and binds the private MCP and Responses tokens to the run's principal.
+- A look or checkup gets the permitted botdot reading tools. Short calls, including the Chief's memory review, receive no tools. The Responses route strips native tool definitions that app-server adds by default and forwards only the run's approved MCP tools. A bot's memory review uses its own bot principal and the existing review rules for reading and changing notes. Its preview excludes changes to skills and the Board. Keep web search, connected apps, files and wider tool permissions for their own tickets.
+
+## Consequences
+
+The existing chat, stream and Settings endpoints serve Codex and Claude. A Codex Chief reply can take the owner's next message after it finishes. Its text and draft use the same event handling as a Claude reply. The preview uses the server's OpenAI project key and has no model picker entry or subscription sign-in.

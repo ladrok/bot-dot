@@ -24,37 +24,55 @@ read.on('line', async (line) => {
   if (method === 'turn/start') {
     const prompt = params.input[0].text;
     const cwd = fs.realpathSync(process.cwd());
-    const self = thread.config.mcp_servers.self;
-    const tools = await fetch(self.url, {
-      method: 'POST', headers: { ...self.http_headers, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
-    }).then((res) => res.json()).then((data) => data.result.tools.map((tool) => tool.name));
-    const model = await fetch(`${url}/responses`, {
-      method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: thread.model, stream: true, store: true }),
-    });
-    if (!model.ok) throw new Error(`The run's model connection answered ${model.status}`);
-    await model.text();
-    fs.writeFileSync('codex-test.json', JSON.stringify({
-      pid: process.pid, uid: process.getuid(), cwd, prompt, tools, url, token,
+    const servers = thread.config.mcp_servers;
+    const rpc = (server, method, params) => fetch(server.url, {
+      method: 'POST', headers: { ...server.http_headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+    }).then((res) => res.json());
+    const tools = Object.fromEntries(await Promise.all(Object.entries(servers).map(async ([name, server]) => [name, (await rpc(server, 'tools/list')).result.tools.map((tool) => tool.name)])));
+    const observed = {
+      pid: process.pid, uid: process.getuid(), cwd, prompt, url, token,
       instructions: thread.developerInstructions,
       model: thread.model, effort: params.effort, ephemeral: thread.ephemeral,
+      sandbox: thread.sandbox, approvals: thread.approvalPolicy, codexHome: process.env.CODEX_HOME,
       openaiKey: Object.values(process.env).includes('openai-test-key'),
       claudeToken: !!process.env.CLAUDE_CODE_OAUTH_TOKEN,
       promptInArgs: process.argv.some((arg) => arg.includes(prompt)),
-    }));
+    };
+    const model = await fetch(`${url}/responses`, {
+      method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: thread.model, stream: true, store: true, observed, toolsListed: tools, servers }),
+    });
+    if (!model.ok) throw new Error(`The run's model connection answered ${model.status}`);
+    const frame = JSON.parse((await model.text()).split('\n')[0].replace(/^data: /, ''));
+    const fixture = frame.fixture;
+    if (!fixture) fs.writeFileSync('codex-test.json', JSON.stringify({ ...observed, tools: tools.self }));
     reply({ turn: { id: turnId, status: 'inProgress' } });
-    const tool = { type: 'mcpToolCall', id: 'list-jobs', server: 'self', tool: 'list_jobs', arguments: {}, status: 'inProgress' };
-    event('item/started', { threadId, turnId, item: tool });
-    event('item/completed', { threadId, turnId, item: { ...tool, status: 'completed', result: { content: [] } } });
-    const text = `A reply from Codex for ${prompt}\nIt reached the bot's own chat.`;
+    let output;
+    for (const [i, call] of (fixture?.calls || (fixture ? [] : [{ server: 'self', tool: 'list_jobs' }])).entries()) {
+      const args = { ...call.args, ...(call.previousRun ? { runId: output?.id } : {}) };
+      const tool = { type: 'mcpToolCall', id: `tool-${i}`, server: call.server, tool: call.tool, arguments: args, status: 'inProgress' };
+      event('item/started', { threadId, turnId, item: tool });
+      const { result, error } = await rpc(servers[call.server], 'tools/call', { name: call.tool, arguments: args });
+      if (call.expectError !== undefined && call.expectError !== !!(error || result?.isError)) throw new Error(`Unexpected tool result for ${call.tool}`);
+      try { output = JSON.parse(result.content[0].text); } catch { output = null; }
+      event('item/completed', { threadId, turnId, item: { ...tool, status: error ? 'failed' : 'completed', result } });
+    }
+    const text = fixture ? fixture.text + (fixture.relay ? ` ${output?.result}` : '') : `A reply from Codex for ${prompt}\nIt reached the bot's own chat.`;
     event('item/started', { threadId, turnId, item: { type: 'agentMessage', id: itemId, text: '' } });
     event('item/agentMessage/delta', { threadId, turnId, itemId, delta: text });
-    const wait = setInterval(() => {
-      if (!fs.existsSync('codex-finish')) return;
-      clearInterval(wait);
+    const complete = () => {
       event('item/completed', { threadId, turnId, item: { type: 'agentMessage', id: itemId, text } });
       event('turn/completed', { threadId, turn: { id: turnId, status: 'completed' } });
-    }, 20);
+    };
+    if (fixture && !fixture.hold) complete();
+    else {
+      const release = typeof fixture?.hold === 'string' ? fixture.hold : 'codex-finish';
+      const wait = setInterval(() => {
+        if (!fs.existsSync(release)) return;
+        clearInterval(wait);
+        complete();
+      }, 20);
+    }
   }
 });

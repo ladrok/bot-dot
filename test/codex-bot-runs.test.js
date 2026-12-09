@@ -38,12 +38,12 @@ const codexEnv = (bin, url) => ({
   CODEX_BIN: bin, CLAUDE_CODE_OAUTH_TOKEN: 'claude-test-token', BOT_DOT_TEST_OPENAI_URL: url, BOT_DOT_RUNS_MAX: '1',
 });
 
-async function withOpenAI(t, bin, url, env = {}, { key = 'openai-test-key', account = 'tester' } = {}) {
+async function withOpenAI(t, bin, url, env = {}, { key = 'openai-test-key', account = 'tester', broker = BROKER } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), require('./run').SCRATCH_PREFIX));
   const config = path.join(dir, 'config');
   fs.mkdirSync(config);
   fs.writeFileSync(path.join(config, 'codex-api-key'), key, { mode: 0o600 });
-  const srv = await startServer({ dir, broker: BROKER, account, env: { ...codexEnv(bin, url), ...env } });
+  const srv = await startServer({ dir, broker, account, env: { ...codexEnv(bin, url), ...env } });
   t.after(() => srv.stop());
   return srv;
 }
@@ -716,7 +716,8 @@ test('a Codex MCP token is bound to the account and, under the broker, to its bo
     } : { text: 'Holding.', hold: true });
   });
   const left = await withOpenAI(t, CODEX, url);
-  const right = await withOpenAI(t, CODEX, url, {}, { key: 'second-account-test-key', account: 'second' });
+  // Each account normally has its own broker socket in its container. The foreign HTTP token only needs a separate server here.
+  const right = await withOpenAI(t, CODEX, url, {}, { key: 'second-account-test-key', account: 'second', broker: false });
   const outside = await makeBot(right, { name: 'Separate account', model: 'codex:gpt-5.4' });
   await run(right, outside, 'Hold the other account’s run.');
   foreign = (await waitFor(() => requests[0], { what: 'the other account’s token' })).servers.self;

@@ -13,13 +13,13 @@ const ROOT = path.join(__dirname, '..');
 const DAY = 24 * 3600_000;
 
 // sockets: the folder of the accounts' sockets, when real botdot servers made theirs there (else one of its own).
-async function startFrontDoor({ env = {}, sockets: socketsDir, tries = 3 } = {}) {
+async function startFrontDoor({ env = {}, sockets: socketsDir, tries = 3, firstPort } = {}) {
   // Short: a socket's path may be at most about 100 characters.
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fd-'));
   const data = path.join(dir, 'data');
   const sockets = socketsDir || path.join(dir, 's');
   fs.mkdirSync(sockets, { recursive: true });
-  const port = await freePort();
+  const port = firstPort ?? await freePort();
   // A test may give the front door another address, a public one: the requests then name its host.
   const origin = env.FRONT_DOOR_ORIGIN || `http://localhost:${port}`;
   const log = [];
@@ -94,8 +94,10 @@ async function startFrontDoor({ env = {}, sockets: socketsDir, tries = 3 } = {})
     async stop() { if (child.exitCode === null) { child.kill('SIGTERM'); await exited; } },
   };
   // The free port was let go before the front door took it: under load another test's server can take it first.
-  // Then the front door stops at once, and starts again on another port.
+  // Wait for this child's listen message before probing: the other server can answer /api/version before this child
+  // reports EADDRINUSE. When the port was taken, start again on another one.
   const taken = () => child.exitCode !== null && /EADDRINUSE/.test(log.join(''));
+  const listening = () => /^The front door is at /m.test(log.join(''));
   // Its data folder is new, so it has no account: unless it holds one account or is managed, it prints the first sign-up link as
   // it starts. Its output comes on a pipe of its own, which may reach this side after its first answer does.
   // A managed machine prints none either: its first account is made with the setup key (ADR 154).
@@ -103,6 +105,7 @@ async function startFrontDoor({ env = {}, sockets: socketsDir, tries = 3 } = {})
   try {
     await waitFor(async () => {
       if (taken()) return true;
+      if (!listening()) return false;
       try { return (await request('GET', '/api/version')).status === 200 && printed(); } catch { return false; }
     }, { timeout: 15_000, what: 'the front door to start' });
   } catch (e) {

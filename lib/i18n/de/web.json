@@ -52,6 +52,7 @@
   "Claude is signed out: bots that use it can't work.": "Claude ist abgemeldet: Bots, die es nutzen, können nicht arbeiten.",
   "Sign in": "Anmelden",
   "{name}'s usage limit is reached: its bots carry on at {time}.": "Das Nutzungslimit von {name} ist erreicht: Seine Bots machen um {time} weiter.",
+  "Change provider": "Anbieter wechseln",
   "Claude's usage limit is reached: bots carry on at {time}.": "Das Nutzungslimit von Claude ist erreicht: Bots machen um {time} weiter.",
   "Sign in again, then try once more.": "Melde dich erneut an und versuche es dann noch einmal.",
   "botdot doesn't allow that here.": "Das erlaubt botdot hier nicht.",

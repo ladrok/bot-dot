@@ -52,6 +52,7 @@
   "Claude is signed out: bots that use it can't work.": "Вход в Claude не выполнен: боты, которые им пользуются, не могут работать.",
   "Sign in": "Войти",
   "{name}'s usage limit is reached: its bots carry on at {time}.": "Лимит {name} исчерпан: его боты продолжат в {time}.",
+  "Change provider": "Сменить провайдера",
   "Claude's usage limit is reached: bots carry on at {time}.": "Лимит Claude исчерпан: боты продолжат в {time}.",
   "Sign in again, then try once more.": "Войдите снова и повторите попытку.",
   "botdot doesn't allow that here.": "botdot здесь этого не разрешает.",

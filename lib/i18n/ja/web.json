@@ -52,6 +52,7 @@
   "Claude is signed out: bots that use it can't work.": "Claudeからサインアウトしているため、Claudeを使うボットは作業できません。",
   "Sign in": "サインイン",
   "{name}'s usage limit is reached: its bots carry on at {time}.": "{name}の利用上限に達しました。対象のボットは{time}に再開します。",
+  "Change provider": "プロバイダーを変更",
   "Claude's usage limit is reached: bots carry on at {time}.": "Claudeの利用上限に達しました。ボットは{time}に再開します。",
   "Sign in again, then try once more.": "もう一度サインインしてから、再度お試しください。",
   "botdot doesn't allow that here.": "この操作はbotdotでは許可されていません。",

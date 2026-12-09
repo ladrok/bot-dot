@@ -52,6 +52,7 @@
   "Claude is signed out: bots that use it can't work.": "Claude belum login: bot yang memakainya tidak bisa bekerja.",
   "Sign in": "Masuk",
   "{name}'s usage limit is reached: its bots carry on at {time}.": "Batas pemakaian {name} tercapai: botnya lanjut pukul {time}.",
+  "Change provider": "Ganti penyedia",
   "Claude's usage limit is reached: bots carry on at {time}.": "Batas pemakaian Claude tercapai: bot lanjut pukul {time}.",
   "Sign in again, then try once more.": "Masuk lagi, lalu coba sekali lagi.",
   "botdot doesn't allow that here.": "botdot tidak mengizinkan itu di sini.",

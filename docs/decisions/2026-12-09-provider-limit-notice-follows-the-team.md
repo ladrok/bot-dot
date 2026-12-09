@@ -1,0 +1,1 @@
+2026-12-09: The usage-limit notice opens the existing model settings, even with Advanced off. Once the last bot, the Chief and the account helpers have moved off a limited connection, its notice goes away. The server keeps the hold until it resets, so switching back still shows the limit (ADR 272).

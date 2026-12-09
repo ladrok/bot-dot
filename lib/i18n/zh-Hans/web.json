@@ -52,6 +52,7 @@
   "Claude is signed out: bots that use it can't work.": "Claude 已退出登录，使用它的机器人无法工作。",
   "Sign in": "登录",
   "{name}'s usage limit is reached: its bots carry on at {time}.": "{name} 已达用量上限，使用它的机器人将于 {time} 继续工作。",
+  "Change provider": "更换服务商",
   "Claude's usage limit is reached: bots carry on at {time}.": "Claude 已达用量上限，机器人将于 {time} 继续工作。",
   "Sign in again, then try once more.": "请重新登录，然后再试一次。",
   "botdot doesn't allow that here.": "botdot 不允许在此执行该操作。",

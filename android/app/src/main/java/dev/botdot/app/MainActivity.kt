@@ -80,6 +80,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.core.content.IntentCompat
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -541,6 +542,10 @@ class MainActivity : ComponentActivity() {
                 Box(chatPane.then(windowCard(panes))) {
                 CompositionLocalProvider(LocalGround provides null, LocalChatCovered provides (shown != null && !room)) {
                 // Screens move as one system (#496), not with Navigation's 700 ms fade.
+                fun openModelSettings() {
+                    nav.navigate("settings?models=true") { launchSingleTop = true }
+                }
+
                 NavHost(nav, startDestination = "home", modifier = Modifier.fillMaxSize(),
                     enterTransition = ScreenMotion.enter(wide), exitTransition = ScreenMotion.exit(wide),
                     popEnterTransition = ScreenMotion.popEnter(wide), popExitTransition = ScreenMotion.popExit(wide)) {
@@ -569,7 +574,7 @@ class MainActivity : ComponentActivity() {
                         if (homePage) HomePage(app, onAllTiles = { open("dashboard") }, onTile = { app.boardTile = it; open("dashboard") }, onChat = { open("chief/$it") },
                             scrollToToday = scrollToToday, onScrolled = { scrollToToday = false })
                         else if (wide) ChiefScreen(app, "latest", emptyList(), "", onSettings = { panelKept = SettingsPanel.toggle(panelKept, SettingsPanel.CHIEF) }, onNeeds = { nav.navigate("needs") },
-                            onBot = { open("bot/$it") }, onScreen = { nav.navigate("screen/$it") }, onSkills = { nav.navigate("skills") }, onSignIn = { nav.navigate("settings") { launchSingleTop = true } }, onFiles = { nav.navigate("files/${UploadedFiles.CHIEF}") }, onGroup = { openGroup(it) }, onProject = { goSpace(it) }) {}
+                            onBot = { open("bot/$it") }, onScreen = { nav.navigate("screen/$it") }, onSkills = { nav.navigate("skills") }, onSignIn = { nav.navigate("settings") { launchSingleTop = true } }, onChangeProvider = ::openModelSettings, onFiles = { nav.navigate("files/${UploadedFiles.CHIEF}") }, onGroup = { openGroup(it) }, onProject = { goSpace(it) }) {}
                         else Home(Modifier.fillMaxSize())
                     }
                     val attachArg = listOf(navArgument("attach") { defaultValue = "0" })
@@ -578,21 +583,21 @@ class MainActivity : ComponentActivity() {
                         val id = e.arguments?.getString("id") ?: ""
                         BotChatScreen(app, id, files, shared, onJobs = { panelKept = SettingsPanel.jobs(panelKept, id) }, onSettings = { panelKept = SettingsPanel.toggle(panelKept, id) }, onNeeds = { nav.navigate("needs") }, onLearned = { panelKept = SettingsPanel.settings(id, it) },
                             // A group made from this bot's chat is in the list and open.
-                            onSignIn = { nav.navigate("settings") { launchSingleTop = true } }, onGroup = { openGroup(it) }, onScreen = { nav.navigate("screen/$id") }, onFiles = { nav.navigate("files/$id") }) { nav.popBackStack() }
+                            onSignIn = { nav.navigate("settings") { launchSingleTop = true } }, onChangeProvider = ::openModelSettings, onGroup = { openGroup(it) }, onScreen = { nav.navigate("screen/$id") }, onFiles = { nav.navigate("files/$id") }) { nav.popBackStack() }
                     }
                     composable("chief/{id}?attach={attach}", arguments = attachArg) { e ->
                         val (files, text) = remember { takeShared(e.arguments?.getString("attach") == "1") }
                         // Words the Company's floor started for the owner (Change direction at a check-in), else what was shared.
                         val words = remember { app.chiefWords?.also { app.chiefWords = null } ?: text }
                         ChiefScreen(app, e.arguments?.getString("id") ?: "latest", files, words, onSettings = { panelKept = SettingsPanel.toggle(panelKept, SettingsPanel.CHIEF) }, onNeeds = { nav.navigate("needs") },
-                            onBot = { nav.navigate("bot/$it") }, onScreen = { nav.navigate("screen/$it") }, onSkills = { nav.navigate("skills") }, onSignIn = { nav.navigate("settings") { launchSingleTop = true } }, onFiles = { nav.navigate("files/${UploadedFiles.CHIEF}") }, onGroup = { openGroup(it) }, onProject = { goSpace(it) }) { nav.popBackStack() }
+                            onBot = { nav.navigate("bot/$it") }, onScreen = { nav.navigate("screen/$it") }, onSkills = { nav.navigate("skills") }, onSignIn = { nav.navigate("settings") { launchSingleTop = true } }, onChangeProvider = ::openModelSettings, onFiles = { nav.navigate("files/${UploadedFiles.CHIEF}") }, onGroup = { openGroup(it) }, onProject = { goSpace(it) }) { nav.popBackStack() }
                     }
                     composable("group/{id}") { e ->
                         val id = e.arguments?.getString("id") ?: ""
                         // The chat leaves by itself when its group is gone: only while it is the screen in front. Deleted from
                         // its own panel, the way back to the list is taken already, and a second step back would leave the list.
                         GroupChatScreen(app, id, onSettings = { panelKept = SettingsPanel.toggle(panelKept, groupKey(id)) }, onNeeds = { nav.navigate("needs") },
-                            onSignIn = { nav.navigate("settings") { launchSingleTop = true } }) { if (nav.currentBackStackEntry == e) nav.popBackStack() }
+                            onSignIn = { nav.navigate("settings") { launchSingleTop = true } }, onChangeProvider = ::openModelSettings) { if (nav.currentBackStackEntry == e) nav.popBackStack() }
                     }
                     // Shared rooms (ADR 060): the list, a room's chat, its settings.
                     composable("rooms") {
@@ -636,13 +641,16 @@ class MainActivity : ComponentActivity() {
                                     if (o.kind == ProjectChats.CHIEF) ChiefScreen(app, o.id, emptyList(), "", onSettings = { panelKept = SettingsPanel.toggle(panelKept, SettingsPanel.CHIEF) },
                                         onNeeds = { undock { nav.navigate("needs") } }, onBot = { dock(ProjectChats.Open(ProjectChats.BOT, it)) }, onScreen = { undock { nav.navigate("screen/$it") } },
                                         onSkills = { undock { nav.navigate("skills") } }, onSignIn = { undock { nav.navigate("settings") { launchSingleTop = true } } },
+                                        onChangeProvider = { undock(::openModelSettings) },
                                         onFiles = { undock { nav.navigate("files/${UploadedFiles.CHIEF}") } }, onGroup = { dock(ProjectChats.Open(ProjectChats.TEAM, it)) }) { undock() }
                                     else if (o.kind == ProjectChats.TEAM) GroupChatScreen(app, o.id, onSettings = { panelKept = SettingsPanel.toggle(panelKept, groupKey(o.id)) }, onNeeds = { undock { nav.navigate("needs") } },
-                                        onSignIn = { undock { nav.navigate("settings") { launchSingleTop = true } } }) { undock() }
+                                        onSignIn = { undock { nav.navigate("settings") { launchSingleTop = true } } },
+                                        onChangeProvider = { undock(::openModelSettings) }) { undock() }
                                     else {
                                         BotChatScreen(app, o.id, emptyList(), "", onJobs = { panelKept = SettingsPanel.jobs(panelKept, o.id) }, onSettings = { panelKept = SettingsPanel.toggle(panelKept, o.id) },
                                             onNeeds = { undock { nav.navigate("needs") } }, onLearned = { panelKept = SettingsPanel.settings(o.id, it) },
-                                            onSignIn = { undock { nav.navigate("settings") { launchSingleTop = true } } }, onGroup = { undock { openGroup(it) } },
+                                            onSignIn = { undock { nav.navigate("settings") { launchSingleTop = true } } },
+                                            onChangeProvider = { undock(::openModelSettings) }, onGroup = { undock { openGroup(it) } },
                                             onScreen = { undock { nav.navigate("screen/${o.id}") } }, onFiles = { undock { nav.navigate("files/${o.id}") } }) { undock() }
                                     }
                                 }
@@ -664,8 +672,8 @@ class MainActivity : ComponentActivity() {
                         val name = bot?.let { dev.botdot.app.data.ComputerScreen.title(it) }.orEmpty()
                         if (bot?.computer == "boat") BoatScreen(app, id, name) { nav.popBackStack() } else LiveScreen(app, id, name) { nav.popBackStack() }
                     }
-                    composable("settings") {
-                        SettingsScreen(app, onSkills = { nav.navigate("skills") }, onConnectors = { nav.navigate("connectors") }, onVault = { nav.navigate("vault") }, onPages = { nav.navigate("pages") }, onStorage = { nav.navigate("storage") },
+                    composable("settings?models={models}", arguments = listOf(navArgument("models") { type = NavType.BoolType; defaultValue = false })) { e ->
+                        SettingsScreen(app, showModel = e.arguments?.getBoolean("models") == true, onSkills = { nav.navigate("skills") }, onConnectors = { nav.navigate("connectors") }, onVault = { nav.navigate("vault") }, onPages = { nav.navigate("pages") }, onStorage = { nav.navigate("storage") },
                             onChangeServer = { nav.navigate("connect") }, onBattery = { askBackgroundOk() }) { nav.popBackStack() }
                     }
                     composable("skills") { SkillsScreen(app) { nav.popBackStack() } }

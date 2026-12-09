@@ -1,4 +1,4 @@
-# ADR-341: Codex uses botdot's run-scoped tools
+# ADR-342: Codex uses botdot's run-scoped tools
 
 - **Status:** Accepted (2026-12-09).
 - **Owning task:** [#2158](https://github.com/ladrok/bot-dot/issues/2158).

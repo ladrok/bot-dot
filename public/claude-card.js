@@ -29,7 +29,8 @@ async function loadClaudeCard(fresh = true) {
   // A check that could not tell says its own sentence, never "Not signed in"; the way to sign in stays.
   const unknown = claudeUnknown(c);
   const out = claudeOut(c); // the subscription is Claude's connection and is signed out
-  const projectReady = ['ready', 'limited'].includes(state.setup.openaiProjectKey?.status);
+  const projectReady = ['ready', 'limited'].includes(state.setup.openaiProjectKey?.status) ||
+    state.setup.customResponses?.some((entry) => entry.status !== 'invalid');
   const body = c.installed === false && projectReady ? tr('Not connected')
     : c.installed === false ? tr("Claude Code isn't installed on this machine, so bots can't run.")
     : unknown ? esc(unknown)

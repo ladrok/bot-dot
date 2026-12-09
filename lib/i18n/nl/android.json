@@ -762,5 +762,13 @@
   "Claude settings": "Claude-instellingen",
   "Setup": "Instellen",
   "Meet your Chief of Staff": "Maak kennis met je Stafchef",
-  "Checking…": "Controleren…"
+  "Checking…": "Controleren…",
+  "On hold": "In de wacht",
+  "Add connection": "Verbinding toevoegen",
+  "Work on this connection will wait until you choose another model.": "Werk op deze verbinding wacht tot je een ander model kiest.",
+  "Base URL": "Basis-URL",
+  "API key (optional)": "API-sleutel (optioneel)",
+  "Model ID": "Model-ID",
+  "No model list. Enter a model ID.": "Geen modellenlijst beschikbaar. Voer een model-ID in.",
+  "Custom Responses": "Eigen Responses-verbindingen"
 }

@@ -373,6 +373,114 @@ const setupModelReady = (s) => (s.modelReady ?? s.claude?.loggedIn) || !!claudeU
 const opensSetup = (s) => !!s && (!s.done || !setupModelReady(s));
 
 const PROJECT_KEY_PATH = '/setup/openai-project-key';
+const CUSTOM_RESPONSES_PATH = '/setup/custom-responses';
+
+function wireCustomResponses(area, connections, onChanged) {
+  let editing = null;
+  const formHTML = (entry) => `<form class="setup-provider" autocomplete="off">
+    <label class="field">${tr('Name')}<input type="text" name="name" value="${esc(entry.name || '')}" maxlength="60" required></label>
+    <label class="field">${tr('Base URL')}<input type="url" name="baseUrl" value="${esc(entry.baseUrl || '')}" maxlength="2000" autocapitalize="off" spellcheck="false" required></label>
+    <label class="field">${tr('API key (optional)')}<input type="password" name="key" autocomplete="off" maxlength="4096" autocapitalize="off" spellcheck="false"></label>
+    ${entry.hasKey ? `<label class="toggle"><input type="checkbox" name="clearKey"> ${tr('Remove key')}</label>` : ''}
+    <label class="field">${tr('Model ID')}<input type="text" name="model" value="${esc(entry.model || '')}" maxlength="256" autocapitalize="off" spellcheck="false" required></label>
+    <button class="link-btn" type="button" data-load-models>${tr('Load models')}</button>
+    <select aria-label="${esc(tr('Choose a model'))}" data-discovered-models hidden></select>
+    <div class="provider-actions">
+      <button class="link-btn" type="button" data-cancel-response>${tr('Cancel')}</button>
+      <button class="btn primary" type="submit">${tr('Verify and save')}</button>
+    </div>
+  </form>`;
+  const line = (entry) => entry.status === 'ready' ? '' : entry.status === 'limited' ? tr('On hold') : tr('Not connected');
+  function draw(focus) {
+    area.innerHTML = `${connections.map((entry) => `<div data-response-connection="${esc(entry.id)}">
+      <div><b>${esc(entry.name)}</b>${line(entry) ? ` <span class="muted">${line(entry)}</span>` : ''}</div>
+      <div class="muted">${esc(entry.model)}</div>
+      ${editing?.id === entry.id ? formHTML(editing) : `<div class="setup-actions">
+        <button type="button" class="link-btn" data-edit-response>${entry.status === 'invalid' ? tr('Reconnect') : tr('Edit')}</button>
+        <button type="button" class="link-btn" data-remove-response>${tr('Remove')}</button>
+      </div>`}
+    </div>`).join('')}
+    ${editing && !editing.id ? formHTML(editing) : `<button type="button" class="btn sm" data-add-response>${tr('Add connection')}</button>`}
+    <p role="status" hidden></p>`;
+    const form = $('form', area);
+    if (form) wireForm(form);
+    $('[data-add-response]', area)?.addEventListener('click', () => { editing = {}; draw('input'); });
+    for (const [index, row] of $$('[data-response-connection]', area).entries()) {
+      const entry = connections[index];
+      $('[data-edit-response]', row)?.addEventListener('click', () => { editing = entry; draw('input'); });
+      $('[data-remove-response]', row)?.addEventListener('click', async () => {
+        if (await askFirst(tr('Work on this connection will wait until you choose another model.'), tr('Remove'))) {
+          perform(() => api(`${CUSTOM_RESPONSES_PATH}/${entry.id}`, { method: 'DELETE' }), apply);
+        }
+      });
+    }
+    if (focus) $(focus, area)?.focus();
+  }
+  function wireForm(form) {
+    const fields = form.elements;
+    const found = $('[data-discovered-models]', form);
+    const keyValue = () => fields.clearKey?.checked ? { key: '' } : fields.key.value ? { key: fields.key.value } : {};
+    for (const field of [fields.baseUrl, fields.key, fields.clearKey]) field?.addEventListener('input', () => { found.hidden = true; });
+    fields.clearKey?.addEventListener('change', () => {
+      fields.key.disabled = fields.clearKey.checked;
+      if (fields.clearKey.checked) fields.key.value = '';
+    });
+    found.onchange = () => {
+      if (!found.value) return;
+      fields.model.value = found.value;
+      found.hidden = true;
+      fields.model.focus();
+    };
+    $('[data-cancel-response]', form).onclick = () => {
+      const focus = editing.id ? `[data-response-connection="${editing.id}"] [data-edit-response]` : '[data-add-response]';
+      editing = null;
+      draw(focus);
+    };
+    $('[data-load-models]', form).onclick = () => {
+      if (!fields.baseUrl.reportValidity()) return;
+      perform(() => api(`${CUSTOM_RESPONSES_PATH}/models`, { method: 'POST', body: { id: editing.id, baseUrl: fields.baseUrl.value, ...keyValue() } }),
+        ({ models }) => {
+          found.hidden = !models.length;
+          if (!models.length) { say(tr('No model list. Enter a model ID.'), true); return; }
+          found.innerHTML = `<option value="">${tr('Choose a model')}</option>${models.map((model) => `<option>${esc(model)}</option>`).join('')}`;
+          if (models.includes(fields.model.value)) found.value = fields.model.value;
+          found.disabled = false;
+          found.focus();
+        }, tr('Loading models…'));
+    };
+    form.onsubmit = (event) => {
+      event.preventDefault();
+      const { id } = editing;
+      const body = { name: fields.name.value, baseUrl: fields.baseUrl.value, model: fields.model.value, ...keyValue() };
+      fields.key.value = '';
+      perform(() => api(id ? `${CUSTOM_RESPONSES_PATH}/${id}` : CUSTOM_RESPONSES_PATH, { method: id ? 'PUT' : 'POST', body }), apply);
+    };
+  }
+  function say(text, error = false) {
+    const status = $('[role="status"]', area);
+    status.hidden = !text;
+    status.classList.toggle('warn-text', error);
+    status.textContent = text;
+  }
+  async function perform(action, done, status = tr('Checking…')) {
+    const controls = $$('button, input, select', area).filter((control) => !control.disabled);
+    controls.forEach((control) => { control.disabled = true; });
+    say(status);
+    try {
+      const result = await action();
+      if (area.isConnected) { say(''); await done(result); }
+    } catch (error) { say(error.message, true); }
+    finally { controls.forEach((control) => { control.disabled = false; }); }
+  }
+  async function apply(data) {
+    connections = data.connections;
+    editing = null;
+    draw('[data-add-response]');
+    await onChanged(connections);
+  }
+  draw();
+}
+
 function projectKeyLine(connection) {
   const { status, key } = connection;
   if (status === 'ready') return tr('Connected ({key})', { key });
@@ -476,8 +584,12 @@ function drawSetup() {
     state: ['ready', 'limited'].includes(projectKey.status) ? 'ok' : 'todo', icon: '', title: tr('OpenAI project key'),
     body: `<span data-project-key-status>${esc(projectKeyLine(projectKey))}</span><div data-openai-project-key></div>`,
   }) : '';
+  const responses = state.features?.includes('custom-responses') && Array.isArray(s.customResponses) ? setupItem({
+    state: s.customResponses.some(({ status }) => status !== 'invalid') ? 'ok' : 'off', icon: '', title: tr('Custom Responses'),
+    body: '<div data-custom-responses></div>',
+  }) : '';
   const keyOpen = !!state.setupKey && !signingIn;
-  const claude = claudeSetupItem(c, signingIn, keyOpen, !!project) + (keyOpen ? claudeKeyBox(false) : '') + (state.setupProvider && !signingIn ? claudeProviderBox(false) : '');
+  const claude = claudeSetupItem(c, signingIn, keyOpen, !!(project || responses)) + (keyOpen ? claudeKeyBox(false) : '') + (state.setupProvider && !signingIn ? claudeProviderBox(false) : '');
   const loginBox = signingIn ? `<div class="card setup-login">
       <ol>
         <li><a class="btn primary" href="${esc(state.setupLogin.url)}" target="_blank" rel="noopener">${tr('Open the sign-in page')}</a><span class="muted">${tr('Sign in, allow access, and copy the code it shows.')}</span></li>
@@ -528,8 +640,8 @@ function drawSetup() {
 
   root.innerHTML = `
     ${PAGE_BACK}
-    <div class="section-head"><div><h1>${tr('Setup')}</h1>${ready || project ? '' : `<p>${tr('One step and botdot is ready.')}</p>`}</div></div>
-    ${claude}${loginBox}${project}
+    <div class="section-head"><div><h1>${tr('Setup')}</h1>${ready || project || responses ? '' : `<p>${tr('One step and botdot is ready.')}</p>`}</div></div>
+    ${claude}${loginBox}${project}${responses}
     ${chiefNameSetupItem(s)}
     ${adv ? computers : ''}${phone}${tz}
     ${adv ? `<h3 class="page-sub">${tr('Extras')}</h3>
@@ -541,6 +653,16 @@ function drawSetup() {
   const redraw = () => drawSetup();
   const onClick = (sel, fn) => { const el = $(sel, root); if (el) el.onclick = fn; };
   wireClaudeKey(root, c, redraw);
+  const customArea = $('[data-custom-responses]', root);
+  if (customArea) wireCustomResponses(customArea, s.customResponses, async () => {
+    state.setup = await api('/setup');
+    const card = customArea.closest('.setup-item');
+    const connected = state.setup.customResponses.some(({ status }) => status !== 'invalid');
+    card.classList.toggle('ok', connected);
+    card.classList.toggle('off', !connected);
+    $('.setup-mark', card).textContent = connected ? '✓' : '–';
+    $('#setup-done', root).disabled = !setupModelReady(state.setup);
+  });
   wireOpenAIProjectKey(root, projectKey, async (status, error) => {
     if (!error) { await renderSetup(true); return; }
     $('[data-project-key-status]', root).textContent = projectKeyLine(status);
@@ -622,7 +744,7 @@ async function finishSetup() {
   } catch (err) {
     if (err.status === 400) { toast(err.message, true); return; }
   }
-  if (state.setup.openaiProjectKey?.status === 'ready') refresh();
+  if (state.setup.openaiProjectKey?.status === 'ready' || state.setup.customResponses?.length) refresh();
   setView('chief');
 }
 // ---------- end of the setup question

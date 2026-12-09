@@ -1,4 +1,5 @@
 {
+  "Work assigned to the previous model will wait until you choose another model.": "以前のモデルに割り当てた作業は、別のモデルを選ぶまで待機します。",
   "This reply was stopped because the OpenAI project key was removed.": "OpenAI のプロジェクトキーが削除されたため、この返信は停止しました。",
   "This Chief of Staff task needs a Claude model.": "チーフ・オブ・スタッフのこのタスクには Claude モデルが必要です。",
   "Codex is available for messages in a bot’s own chat.": "Codex は、ボットとの個別チャットに送ったメッセージで利用できます。",
@@ -880,5 +881,21 @@
   "OpenAI refused this project key.": "OpenAIがこのプロジェクトキーを拒否しました。",
   "Could not verify the OpenAI project key. Try again.": "OpenAIプロジェクトキーを確認できませんでした。もう一度お試しください。",
   "Enter an OpenAI project key that starts with sk-proj-.": "sk-proj- で始まるOpenAIプロジェクトキーを入力してください。",
-  "The OpenAI project key was unavailable.": "OpenAIプロジェクトキーを利用できませんでした。"
+  "The OpenAI project key was unavailable.": "OpenAIプロジェクトキーを利用できませんでした。",
+  "Reconnect the model connection or choose another model.": "モデルに再接続するか、別のモデルを選んでください。",
+  "Use a public HTTPS address or a private address approved by your botdot operator.": "公開HTTPSアドレスか、botdotの運用者が許可したプライベートアドレスを使ってください。",
+  "Could not reach the Responses connection. Check its address and try again.": "Responsesの接続先にアクセスできません。アドレスを確認して、もう一度試してください。",
+  "This model did not complete a streamed Responses reply.": "モデルがResponsesのストリーミング応答を完了できませんでした。",
+  "This model did not complete the Responses tool check.": "モデルがResponsesのツール確認を完了できませんでした。",
+  "The Responses connection refused access. Check the API key.": "Responsesの接続先がアクセスを拒否しました。APIキーを確認してください。",
+  "The Responses connection is temporarily on hold.": "Responses接続は一時的に保留されています。",
+  "Enter the API key again.": "APIキーをもう一度入力してください。",
+  "Enter a valid API key.": "有効なAPIキーを入力してください。",
+  "Enter a connection name of up to 60 characters.": "接続名を60文字以内で入力してください。",
+  "Enter the model ID used by this connection.": "この接続で使うモデルIDを入力してください。",
+  "Keep the API key in its own field.": "APIキーは専用の欄に入力してください。",
+  "The model connection was unavailable.": "モデル接続を利用できませんでした。",
+  "Only the owner can manage model connections.": "モデル接続を管理できるのはアカウントのオーナーだけです。",
+  "Custom Responses": "カスタムResponses接続",
+  "The model connection was removed.": "モデル接続が削除されました。"
 }

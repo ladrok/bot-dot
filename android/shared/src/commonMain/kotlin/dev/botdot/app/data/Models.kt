@@ -363,7 +363,7 @@ fun claudeBackAtName(v: JsonElement?): String? =
  * A connection other than the account default's that botdot holds ([claudeHeld]): a provider's usage limit, or Claude's
  * sign-out or limit while the account default runs on a provider (#1668). One line each, beside the default's own.
  */
-data class ClaudeHeld(val name: String, val signedOut: Boolean, val backAt: String?, val disconnected: Boolean = false)
+data class ClaudeHeld(val name: String, val signedOut: Boolean, val backAt: String?, val disconnected: Boolean = false, val problem: String? = null)
 
 /**
  * `held` of a `claude` (docs/api.md): each connection that is signed out, or whose usage limit has still to end. Empty
@@ -374,7 +374,9 @@ fun claudeHeld(v: JsonElement?, now: kotlin.time.Instant = kotlin.time.Clock.Sys
     return list.mapNotNull { e ->
         val h = e as? JsonObject ?: return@mapNotNull null
         val name = (h["name"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return@mapNotNull null
-        if ((h["disconnected"] as? JsonPrimitive)?.booleanOrNull == true) return@mapNotNull ClaudeHeld(name, false, null, disconnected = true)
+        if ((h["disconnected"] as? JsonPrimitive)?.booleanOrNull == true) return@mapNotNull ClaudeHeld(
+            name, false, null, disconnected = true, problem = (h["problem"] as? JsonPrimitive)?.takeIf { it.isString }?.content,
+        )
         if (((h["signedOut"] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull) == true) return@mapNotNull ClaudeHeld(name, true, null)
         val at = (h["backAt"] as? JsonPrimitive)?.takeIf { it.isString }?.content
             ?.takeIf { runCatching { kotlin.time.Instant.parse(it) > now }.getOrDefault(false) } ?: return@mapNotNull null
@@ -1526,6 +1528,7 @@ data class SettingsInfo(
 
     fun canThink(id: String): Boolean {
         val model = shownModel(id)
+        if (effectiveModel(model).startsWith("codex:custom-responses-")) return false
         return if (mixed) models.firstOrNull { it.id == effectiveModel(model) }?.effort ?: !effectiveModel(model).startsWith("codex:project-key:")
         else if (provider == null) BotSettings.canThink(models, model)
         else models.firstOrNull { it.id == model.ifEmpty { provider.main } }?.effort == true
@@ -1566,7 +1569,11 @@ data class SettingsInfo(
     /** A model's name, with its provider's first when it is not Claude's: "DeepSeek · DeepSeek V4 Pro". */
     fun modelLabel(id: String): String {
         val shown = shownModel(id)
-        val choice = models.firstOrNull { it.id == shown } ?: return if (shown.startsWith("codex:project-key:")) "OpenAI · ${shown.substringAfterLast(':')}" else shown.ifEmpty { defaultModelLabel() }
+        val choice = models.firstOrNull { it.id == shown } ?: return when {
+            shown.startsWith("codex:custom-responses-") -> shown.substringAfter(':').substringAfter(':')
+            shown.startsWith("codex:project-key:") -> "OpenAI · ${shown.substringAfterLast(':')}"
+            else -> shown.ifEmpty { defaultModelLabel() }
+        }
         val name = choice.label.ifBlank { choice.id }
         return if (choice.provider != null && !choice.group.isNullOrBlank()) "${choice.group} · $name" else name
     }
@@ -1746,9 +1753,22 @@ data class SetupInfo(
     val chiefName: String = ChiefName.ROLE, val chiefNameAsked: Boolean = true,
     val openaiProjectKey: OpenAIProjectKey? = null,
     val modelReady: Boolean? = null,
+    val customResponses: List<CustomResponsesConnection>? = null,
 ) {
-    val opensModelSetup: Boolean get() = !done && openaiProjectKey != null && !claude.loggedIn
+    val opensModelSetup: Boolean get() = !done && (openaiProjectKey != null || customResponses != null) && !claude.loggedIn
 }
+
+@Serializable
+data class CustomResponsesConnection(
+    val id: String, val name: String, val baseUrl: String, val model: String, val hasKey: Boolean = false,
+    val status: String = "ready", val backAt: String? = null,
+)
+
+@Serializable
+internal data class CustomResponsesList(val connections: List<CustomResponsesConnection>)
+
+@Serializable
+internal data class CustomResponsesModels(val models: List<String>)
 
 @Serializable
 data class LoginLink(val url: String)

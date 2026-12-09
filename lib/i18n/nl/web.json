@@ -1,4 +1,5 @@
 {
+  "The model connection changed or became unavailable.": "De modelverbinding is gewijzigd of niet meer beschikbaar.",
   "This run was stopped because the OpenAI project key was removed.": "Deze uitvoering is gestopt omdat de OpenAI-projectsleutel is verwijderd.",
   "{from} to {to}": "{from} tot {to}",
   "yes": "ja",
@@ -2089,5 +2090,14 @@
   "Remove key": "Sleutel verwijderen",
   "Verify and save": "Controleren en opslaan",
   "Work on this key will wait until you connect a key or choose another model.": "Werk voor deze sleutel wacht totdat je een sleutel verbindt of een ander model kiest.",
-  "Connect an OpenAI project key or choose another model.": "Verbind een OpenAI-projectsleutel of kies een ander model."
+  "Connect an OpenAI project key or choose another model.": "Verbind een OpenAI-projectsleutel of kies een ander model.",
+  "Custom Responses": "Eigen Responses-verbindingen",
+  "Base URL": "Basis-URL",
+  "API key (optional)": "API-sleutel (optioneel)",
+  "Model ID": "Model-ID",
+  "On hold": "In de wacht",
+  "Add connection": "Verbinding toevoegen",
+  "Work on this connection will wait until you choose another model.": "Werk op deze verbinding wacht tot je een ander model kiest.",
+  "No model list. Enter a model ID.": "Geen modellenlijst beschikbaar. Voer een model-ID in.",
+  "The model connection was removed.": "De modelverbinding is verwijderd."
 }

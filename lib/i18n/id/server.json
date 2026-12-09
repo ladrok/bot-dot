@@ -1,4 +1,5 @@
 {
+  "Work assigned to the previous model will wait until you choose another model.": "Pekerjaan untuk model sebelumnya akan menunggu sampai Anda memilih model lain.",
   "This reply was stopped because the OpenAI project key was removed.": "Balasan ini dihentikan karena kunci proyek OpenAI dihapus.",
   "This Chief of Staff task needs a Claude model.": "Tugas Kepala Staf ini memerlukan model Claude.",
   "Codex is available for messages in a bot’s own chat.": "Codex tersedia untuk pesan di chat bot itu sendiri.",
@@ -880,5 +881,21 @@
   "OpenAI refused this project key.": "OpenAI menolak kunci proyek ini.",
   "Could not verify the OpenAI project key. Try again.": "Kunci proyek OpenAI tidak dapat diverifikasi. Coba lagi.",
   "Enter an OpenAI project key that starts with sk-proj-.": "Masukkan kunci proyek OpenAI yang diawali sk-proj-.",
-  "The OpenAI project key was unavailable.": "Kunci proyek OpenAI tidak tersedia."
+  "The OpenAI project key was unavailable.": "Kunci proyek OpenAI tidak tersedia.",
+  "Reconnect the model connection or choose another model.": "Hubungkan kembali model atau pilih model lain.",
+  "Use a public HTTPS address or a private address approved by your botdot operator.": "Gunakan alamat HTTPS publik atau alamat privat yang disetujui admin botdot kamu.",
+  "Could not reach the Responses connection. Check its address and try again.": "Koneksi Responses tidak dapat dijangkau. Periksa alamatnya dan coba lagi.",
+  "This model did not complete a streamed Responses reply.": "Model tidak menuntaskan balasan streaming Responses.",
+  "This model did not complete the Responses tool check.": "Model tidak menuntaskan pemeriksaan alat Responses.",
+  "The Responses connection refused access. Check the API key.": "Koneksi Responses menolak akses. Periksa kunci API.",
+  "The Responses connection is temporarily on hold.": "Koneksi Responses ditahan sementara.",
+  "Enter the API key again.": "Masukkan kembali kunci API.",
+  "Enter a valid API key.": "Masukkan kunci API yang valid.",
+  "Enter a connection name of up to 60 characters.": "Masukkan nama koneksi dengan maksimal 60 karakter.",
+  "Enter the model ID used by this connection.": "Masukkan ID model yang dipakai koneksi ini.",
+  "Keep the API key in its own field.": "Masukkan kunci API hanya di kolomnya.",
+  "The model connection was unavailable.": "Koneksi model tidak tersedia.",
+  "Only the owner can manage model connections.": "Hanya pemilik akun yang dapat mengelola koneksi model.",
+  "Custom Responses": "Koneksi Responses kustom",
+  "The model connection was removed.": "Koneksi model telah dihapus."
 }

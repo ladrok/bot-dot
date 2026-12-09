@@ -785,6 +785,18 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
         json.decodeFromString(send("PUT", OPENAI_PROJECT_KEY_PATH, buildJsonObject { put("key", key) }))
     suspend fun verifyOpenAIProjectKey(): OpenAIProjectKey = json.decodeFromString(send("POST", OPENAI_PROJECT_KEY_PATH))
     suspend fun removeOpenAIProjectKey(): OpenAIProjectKey = json.decodeFromString(send("DELETE", OPENAI_PROJECT_KEY_PATH))
+    suspend fun discoverResponsesModels(id: String?, baseUrl: String, key: String?): List<String> =
+        json.decodeFromString<CustomResponsesModels>(send("POST", "$CUSTOM_RESPONSES_PATH/models", buildJsonObject {
+            id?.let { put("id", it) }; put("baseUrl", baseUrl); key?.let { put("key", it) }
+        })).models
+    suspend fun saveCustomResponses(id: String?, name: String, baseUrl: String, model: String, key: String?): List<CustomResponsesConnection> =
+        json.decodeFromString<CustomResponsesList>(send(
+            if (id == null) "POST" else "PUT", id?.let { "$CUSTOM_RESPONSES_PATH/${enc(it)}" } ?: CUSTOM_RESPONSES_PATH, buildJsonObject {
+                put("name", name); put("baseUrl", baseUrl); put("model", model); key?.let { put("key", it) }
+            },
+        )).connections
+    suspend fun removeCustomResponses(id: String): List<CustomResponsesConnection> =
+        json.decodeFromString<CustomResponsesList>(send("DELETE", "$CUSTOM_RESPONSES_PATH/${enc(id)}")).connections
     /** The owner's answer to the question for the Chief's name (ChiefName): "" keeps "Chief of Staff". A refusal throws the server's words. */
     /** This device's time zone for a botdot with none of its own (#756): it takes it once, so bots say times in the owner's time. */
     suspend fun deviceTimezone(zone: String) { send("PUT", "/setup", buildJsonObject { put("deviceTimezone", zone) }) }
@@ -1390,3 +1402,4 @@ fun shortWhy(message: String?): String? {
 }
 
 private const val OPENAI_PROJECT_KEY_PATH = "/setup/openai-project-key"
+private const val CUSTOM_RESPONSES_PATH = "/setup/custom-responses"

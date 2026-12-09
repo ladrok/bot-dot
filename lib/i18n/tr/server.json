@@ -1,4 +1,5 @@
 {
+  "Work assigned to the previous model will wait until you choose another model.": "Önceki modele atanan işler, başka bir model seçene kadar bekler.",
   "This reply was stopped because the OpenAI project key was removed.": "OpenAI proje anahtarı kaldırıldığı için bu yanıt durduruldu.",
   "This Chief of Staff task needs a Claude model.": "Kurmay Başkanının bu görevi için bir Claude modeli gerekiyor.",
   "Codex is available for messages in a bot’s own chat.": "Codex, botun kendi sohbetindeki mesajlar için kullanılabilir.",
@@ -929,5 +930,21 @@
   "OpenAI refused this project key.": "OpenAI bu proje anahtarını reddetti.",
   "Could not verify the OpenAI project key. Try again.": "OpenAI proje anahtarı doğrulanamadı. Tekrar deneyin.",
   "Enter an OpenAI project key that starts with sk-proj-.": "sk-proj- ile başlayan bir OpenAI proje anahtarı girin.",
-  "The OpenAI project key was unavailable.": "OpenAI proje anahtarı kullanılamıyordu."
+  "The OpenAI project key was unavailable.": "OpenAI proje anahtarı kullanılamıyordu.",
+  "Reconnect the model connection or choose another model.": "Modeli yeniden bağla veya başka bir model seç.",
+  "Use a public HTTPS address or a private address approved by your botdot operator.": "Herkese açık bir HTTPS adresi veya botdot yöneticinin onayladığı özel bir adres kullan.",
+  "Could not reach the Responses connection. Check its address and try again.": "Responses bağlantısına ulaşılamadı. Adresi kontrol edip tekrar dene.",
+  "This model did not complete a streamed Responses reply.": "Model, Responses yanıt akışını tamamlamadı.",
+  "This model did not complete the Responses tool check.": "Model, Responses araç denetimini tamamlamadı.",
+  "The Responses connection refused access. Check the API key.": "Responses bağlantısı erişimi reddetti. API anahtarını kontrol et.",
+  "The Responses connection is temporarily on hold.": "Responses bağlantısı geçici olarak beklemede.",
+  "Enter the API key again.": "API anahtarını yeniden gir.",
+  "Enter a valid API key.": "Geçerli bir API anahtarı gir.",
+  "Enter a connection name of up to 60 characters.": "Bağlantı için en fazla 60 karakterlik bir ad gir.",
+  "Enter the model ID used by this connection.": "Bu bağlantının kullandığı modelin kimliğini gir.",
+  "Keep the API key in its own field.": "API anahtarını yalnızca kendi alanına gir.",
+  "The model connection was unavailable.": "Model bağlantısı kullanılamadı.",
+  "Only the owner can manage model connections.": "Model bağlantılarını yalnızca hesabın sahibi yönetebilir.",
+  "Custom Responses": "Özel Responses bağlantıları",
+  "The model connection was removed.": "Model bağlantısı kaldırıldı."
 }

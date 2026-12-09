@@ -1,4 +1,5 @@
 {
+  "Work assigned to the previous model will wait until you choose another model.": "Praca przypisana do poprzedniego modelu zaczeka, aż wybierzesz inny model.",
   "This reply was stopped because the OpenAI project key was removed.": "Tę odpowiedź zatrzymano, bo usunięto klucz projektu OpenAI.",
   "This Chief of Staff task needs a Claude model.": "Do tego zadania Szefa sztabu potrzebny jest model Claude.",
   "Codex is available for messages in a bot’s own chat.": "Codex jest dostępny dla wiadomości w indywidualnym czacie z botem.",
@@ -1001,5 +1002,21 @@
   "OpenAI refused this project key.": "OpenAI odrzuciło ten klucz projektu.",
   "Could not verify the OpenAI project key. Try again.": "Nie udało się sprawdzić klucza projektu OpenAI. Spróbuj ponownie.",
   "Enter an OpenAI project key that starts with sk-proj-.": "Wpisz klucz projektu OpenAI zaczynający się od sk-proj-.",
-  "The OpenAI project key was unavailable.": "Klucz projektu OpenAI był niedostępny."
+  "The OpenAI project key was unavailable.": "Klucz projektu OpenAI był niedostępny.",
+  "Reconnect the model connection or choose another model.": "Połącz model ponownie lub wybierz inny model.",
+  "Use a public HTTPS address or a private address approved by your botdot operator.": "Użyj publicznego adresu HTTPS lub prywatnego adresu zatwierdzonego przez osobę zarządzającą Twoim botdotem.",
+  "Could not reach the Responses connection. Check its address and try again.": "Nie udało się nawiązać połączenia Responses. Sprawdź adres i spróbuj ponownie.",
+  "This model did not complete a streamed Responses reply.": "Model nie zakończył strumieniowej odpowiedzi Responses.",
+  "This model did not complete the Responses tool check.": "Model nie ukończył sprawdzania narzędzi Responses.",
+  "The Responses connection refused access. Check the API key.": "Połączenie Responses odmówiło dostępu. Sprawdź klucz API.",
+  "The Responses connection is temporarily on hold.": "Połączenie Responses jest tymczasowo wstrzymane.",
+  "Enter the API key again.": "Wpisz klucz API ponownie.",
+  "Enter a valid API key.": "Wpisz prawidłowy klucz API.",
+  "Enter a connection name of up to 60 characters.": "Wpisz nazwę połączenia o długości do 60 znaków.",
+  "Enter the model ID used by this connection.": "Wpisz identyfikator modelu używanego na tym połączeniu.",
+  "Keep the API key in its own field.": "Wpisz klucz API tylko w przeznaczonym do tego polu.",
+  "The model connection was unavailable.": "Połączenie modelu było niedostępne.",
+  "Only the owner can manage model connections.": "Tylko właściciel konta może zarządzać połączeniami modeli.",
+  "Custom Responses": "Własne połączenia Responses",
+  "The model connection was removed.": "Połączenie modelu zostało usunięte."
 }

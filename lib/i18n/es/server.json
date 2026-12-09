@@ -1,4 +1,5 @@
 {
+  "Work assigned to the previous model will wait until you choose another model.": "El trabajo asignado al modelo anterior quedará en espera hasta que elijas otro modelo.",
   "This reply was stopped because the OpenAI project key was removed.": "Esta respuesta se detuvo porque se eliminó la clave de proyecto de OpenAI.",
   "This Chief of Staff task needs a Claude model.": "Esta tarea del Jefe de gabinete requiere un modelo de Claude.",
   "Codex is available for messages in a bot’s own chat.": "Codex está disponible para los mensajes en el chat propio de un bot.",
@@ -898,5 +899,21 @@
   "OpenAI refused this project key.": "OpenAI rechazó esta clave de proyecto.",
   "Could not verify the OpenAI project key. Try again.": "No se pudo verificar la clave de proyecto de OpenAI. Vuelve a intentarlo.",
   "Enter an OpenAI project key that starts with sk-proj-.": "Introduce una clave de proyecto de OpenAI que empiece por sk-proj-.",
-  "The OpenAI project key was unavailable.": "La clave de proyecto de OpenAI no estaba disponible."
+  "The OpenAI project key was unavailable.": "La clave de proyecto de OpenAI no estaba disponible.",
+  "Reconnect the model connection or choose another model.": "Vuelve a conectar el modelo o elige otro.",
+  "Use a public HTTPS address or a private address approved by your botdot operator.": "Usa una dirección HTTPS pública o una dirección privada autorizada por quien administra tu instalación de botdot.",
+  "Could not reach the Responses connection. Check its address and try again.": "No se pudo acceder a la conexión Responses. Revisa la dirección e inténtalo de nuevo.",
+  "This model did not complete a streamed Responses reply.": "El modelo no completó la respuesta en streaming de Responses.",
+  "This model did not complete the Responses tool check.": "El modelo no completó la comprobación de herramientas de Responses.",
+  "The Responses connection refused access. Check the API key.": "La conexión Responses denegó el acceso. Revisa la clave de API.",
+  "The Responses connection is temporarily on hold.": "La conexión Responses está en pausa temporalmente.",
+  "Enter the API key again.": "Vuelve a escribir la clave de API.",
+  "Enter a valid API key.": "Escribe una clave de API válida.",
+  "Enter a connection name of up to 60 characters.": "Escribe un nombre de hasta 60 caracteres para la conexión.",
+  "Enter the model ID used by this connection.": "Escribe el ID del modelo que usa esta conexión.",
+  "Keep the API key in its own field.": "Escribe la clave de API solo en su propio campo.",
+  "The model connection was unavailable.": "La conexión del modelo no estaba disponible.",
+  "Only the owner can manage model connections.": "Solo el titular de la cuenta puede gestionar las conexiones de modelos.",
+  "Custom Responses": "Conexiones Responses personalizadas",
+  "The model connection was removed.": "Se eliminó la conexión del modelo."
 }

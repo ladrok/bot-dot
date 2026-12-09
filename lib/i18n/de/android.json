@@ -1633,6 +1633,14 @@
   "Setup": "Einrichtung",
   "Meet your Chief of Staff": "Lerne deinen Stabschef kennen",
   "Checking…": "Wird geprüft …",
+  "On hold": "Wartet",
+  "Add connection": "Verbindung hinzufügen",
+  "Work on this connection will wait until you choose another model.": "Aufgaben über diese Verbindung warten, bis du ein anderes Modell auswählst.",
+  "Base URL": "Basis-URL",
+  "API key (optional)": "API-Schlüssel (optional)",
+  "Model ID": "Modell-ID",
+  "No model list. Enter a model ID.": "Keine Modellliste verfügbar. Gib eine Modell-ID ein.",
+  "Custom Responses": "Eigene Responses-Verbindungen",
   "Open the sign-in link on the computer running botdot.": "Öffne den Anmeldelink auf dem Computer, auf dem botdot läuft.",
   "Share sign-in link": "Anmeldelink teilen"
 }

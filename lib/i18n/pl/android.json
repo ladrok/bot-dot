@@ -1655,6 +1655,14 @@
   "Setup": "Konfiguracja",
   "Meet your Chief of Staff": "Poznaj Szefa sztabu",
   "Checking…": "Sprawdzanie…",
+  "On hold": "Wstrzymane",
+  "Add connection": "Dodaj połączenie",
+  "Work on this connection will wait until you choose another model.": "Praca na tym połączeniu poczeka, aż wybierzesz inny model.",
+  "Base URL": "Adres bazowy",
+  "API key (optional)": "Klucz API (opcjonalnie)",
+  "Model ID": "Identyfikator modelu",
+  "No model list. Enter a model ID.": "Brak listy modeli. Wpisz identyfikator modelu.",
+  "Custom Responses": "Własne połączenia Responses",
   "Open the sign-in link on the computer running botdot.": "Otwórz link do logowania na komputerze, na którym działa botdot.",
   "Share sign-in link": "Udostępnij link do logowania"
 }

@@ -35,10 +35,14 @@ function shownModel(id = '') {
 // A model's name, with its provider's first when it is not Claude's: "DeepSeek · DeepSeek V4 Pro". A row cuts a long
 // line at its end, and the provider is what tells two sources of one model apart (docs/api.md, models[].provider).
 const projectKeyModel = (id) => id?.startsWith('codex:project-key:');
+const customResponsesModel = (id) => /^codex:custom-responses-[0-9a-f]{16}:(.+)$/.exec(id || '')?.[1];
 const modelLabel = (id = '') => {
   const shown = shownModel(id);
   const info = state.models?.find((x) => x.id === shown);
-  return info ? (info.provider ? `${info.group} · ${info.label}` : info.label) : projectKeyModel(shown) ? `OpenAI · ${shown.slice('codex:project-key:'.length)}` : shown || tr("Claude Code's default");
+  if (info) return info.provider ? `${info.group} · ${info.label}` : info.label;
+  const custom = customResponsesModel(shown);
+  if (custom) return custom;
+  return projectKeyModel(shown) ? `OpenAI · ${shown.slice('codex:project-key:'.length)}` : shown || tr("Claude Code's default");
 };
 const effortLabel = (id) => (!id ? tr("Claude Code's default") : state.efforts?.find((x) => x.id === id)?.label || id);
 const modelInfo = (id) => state.models?.find((x) => x.id === shownModel(id));
@@ -46,7 +50,7 @@ const modelInfo = (id) => state.models?.find((x) => x.id === shownModel(id));
 // from Anthropic's model list; unknown names are assumed to.
 const takesEffort = (id = '') => {
   const m = modelInfo(id);
-  return m ? m.effort !== false : !projectKeyModel(id) && !/haiku/i.test(id);
+  return m ? m.effort !== false : !projectKeyModel(id) && !customResponsesModel(id) && !/haiku/i.test(id);
 };
 function llmSummary(model, effort) {
   if (!model && !effort) return tr("Claude Code's choice");
@@ -85,10 +89,15 @@ function llmFieldsHTML(prefix, { model = '', effort = '' }) {
   model = shownModel(model);
   const models = state.models || [];
   const known = models.some((x) => x.id === model);
-  const groups = [...new Set(models.map((x) => x.group))];
+  const groups = new Map();
+  for (const choice of models) {
+    const group = choice.provider || choice.group;
+    if (!groups.has(group)) groups.set(group, []);
+    groups.get(group).push(choice);
+  }
   const modelOpts = [
     `<option value="" ${!model ? 'selected' : ''}>${esc(prefix === 'default' ? modelLabel() : modelInherit())}</option>`,
-    ...groups.map((g) => `<optgroup label="${esc(g)}">${models.filter((x) => x.group === g).map((x) => `<option value="${esc(x.id)}" ${x.id === model ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</optgroup>`),
+    ...Array.from(groups.values(), (choices) => `<optgroup label="${esc(choices[0].group)}">${choices.map((x) => `<option value="${esc(x.id)}" ${x.id === model ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</optgroup>`),
     model && !known ? `<option value="${esc(model)}" selected>${esc(modelLabel(model))}</option>` : '',
   ].join('');
   const effortOpts = [`<option value="" ${!effort ? 'selected' : ''}>${esc(effortInherit(prefix, model))}</option>`, ...(state.efforts || []).map((x) => `<option value="${esc(x.id)}" ${x.id === effort ? 'selected' : ''}>${esc(x.label)}</option>`)].join('');
@@ -126,7 +135,7 @@ function wireLlmFields(form, prefix) {
     const effective = id || (prefix !== 'default' ? state.settings?.defaultModel : '');
     const noEffort = !!effective && !takesEffort(effective);
     e.disabled = noEffort;
-    const levels = projectKeyModel(effective) ? [] : modelInfo(effective)?.efforts; // a provider's model: its own levels only
+    const levels = projectKeyModel(effective) || customResponsesModel(effective) ? [] : modelInfo(effective)?.efforts; // a provider's model: its own levels only
     e.closest('label').classList.toggle('hidden', noEffort && !!levels);
     for (const option of e.options) {
       option.disabled = option.hidden = !!levels && !!option.value && !levels.includes(option.value);
@@ -407,6 +416,7 @@ function renderSettings() {
       </details>` : `<div class="bs-row"${tipAttrs(tr('Every bot uses the default. Change a bot in its settings.'))}><b>${tr('Bots with their own model')}</b><span class="bs-val">${tr('None')}</span></div>`}` : ''}
       ${state.features.includes('chatgpt-plan') ? '<details class="bs-row bs-more" id="chatgpt-settings" hidden></details>' : ''}
       ${state.features.includes('openai-project-key') ? `<details class="bs-row bs-more" id="openai-project-key"><summary><b>${tr('OpenAI project key')}</b><span class="bs-val">${tr('Checking…')}</span>${CHEV}</summary><div class="bs-body" data-openai-project-key></div></details>` : ''}
+      ${state.features.includes('custom-responses') ? `<details class="bs-row bs-more" id="custom-responses"><summary><b>${tr('Custom Responses')}</b>${CHEV}</summary><div class="bs-body" data-custom-responses role="status">${tr('Checking…')}</div></details>` : ''}
       ${computerRowHTML()}
       ${state.features.includes('token-usage') ? '<details class="bs-row bs-more" id="usage-card"></details>' : ''}
       <label class="bs-row"><b>${tr('Appearance')}</b><select id="settings-theme" aria-label="${esc(tr('Appearance'))}">${themeChoices().map(([id, name]) => `<option value="${id}"${id === Theme.choice ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select></label>
@@ -426,6 +436,23 @@ function renderSettings() {
     </div>`;
   if ($('#chatgpt-settings', root)) loadChatgptSettings();
   wireAdvanced(root);
+  async function reloadModelChoices() {
+    const cfg = await api('/settings').catch(() => null);
+    if (!cfg) return;
+    Object.assign(state, { settings: cfg.settings, models: cfg.models, efforts: cfg.efforts, providers: cfg.providers, catalog: cfg.catalog });
+    redrawDefaultModel(root);
+  }
+  const responses = $('#custom-responses', root);
+  if (responses) responses.addEventListener('toggle', async () => {
+    const area = $('[data-custom-responses]', responses);
+    if (!responses.open || $('form', area)) return;
+    try {
+      const { connections } = await api(CUSTOM_RESPONSES_PATH);
+      if (!responses.open || $('form', area)) return;
+      area.removeAttribute('role');
+      wireCustomResponses(area, connections, reloadModelChoices);
+    } catch (error) { area.textContent = error.message; }
+  });
   const projectKey = $('#openai-project-key', root);
   if (projectKey) {
     const label = $('.bs-val', projectKey);
@@ -433,11 +460,7 @@ function renderSettings() {
       label.textContent = projectKeyLine(status);
       wireOpenAIProjectKey(projectKey, status, async (changed) => {
         label.textContent = projectKeyLine(changed);
-        const cfg = await api('/settings').catch(() => null);
-        if (cfg) {
-          Object.assign(state, { settings: cfg.settings, models: cfg.models, efforts: cfg.efforts, providers: cfg.providers, catalog: cfg.catalog });
-          redrawDefaultModel(root);
-        }
+        await reloadModelChoices();
       });
     }).catch((e) => { label.textContent = e.message; });
   }

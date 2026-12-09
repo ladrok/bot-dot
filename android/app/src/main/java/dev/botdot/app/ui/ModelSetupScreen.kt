@@ -76,6 +76,14 @@ fun ModelSetupScreen(api: Api, onSettings: () -> Unit, onDone: () -> Unit) {
             setup?.chatgpt?.let { plan ->
                 ChatgptControls(api, plan, inSetup = true, onChanged = { scope.launch { load() } })
             }
+            setup?.customResponses?.let { connections ->
+                FoldSection(tr("Custom Responses"), startOpen = true) {
+                    CustomResponsesControls(api, connections) { updated ->
+                        setup = setup?.copy(customResponses = updated)
+                        load()
+                    }
+                }
+            }
             SecondaryButton(onClick = onSettings) { Text(tr("Claude settings"), color = p.text) }
             val asksName = setup?.chiefNameAsked == false
             if (asksName) Field(name, { name = it.take(ChiefName.MAX) }, label = { Text(ChiefName.question) },

@@ -787,6 +787,14 @@
   "Setup": "Настройка",
   "Meet your Chief of Staff": "Познакомиться с Начальником штаба",
   "Checking…": "Проверяю…",
+  "On hold": "Приостановлено",
+  "Add connection": "Добавить подключение",
+  "Work on this connection will wait until you choose another model.": "Работа через это подключение подождёт, пока вы не выберете другую модель.",
+  "Base URL": "Базовый URL",
+  "API key (optional)": "Ключ API (необязательно)",
+  "Model ID": "ID модели",
+  "No model list. Enter a model ID.": "Список моделей недоступен. Введите ID модели.",
+  "Custom Responses": "Пользовательские подключения Responses",
   "Open the sign-in link on the computer running botdot.": "Откройте ссылку для входа на компьютере, где работает botdot.",
   "Share sign-in link": "Поделиться ссылкой для входа"
 }

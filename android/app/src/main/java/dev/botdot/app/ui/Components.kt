@@ -970,7 +970,7 @@ fun Composer(
                     .then(if (onSignInHeld != null) Modifier.clickable(onClickLabel = tr("Sign in"), role = Role.Button, onClick = onSignInHeld) else Modifier)
                     .padding(start = Space.s8, end = Space.s8).wrapContentHeight(Alignment.CenterVertically),
             ) else Text(
-                if (h.disconnected) tr("Connect an OpenAI project key or choose another model.")
+                if (h.disconnected) h.problem ?: tr("Connect an OpenAI project key or choose another model.")
                 else tr("{name}'s usage limit is reached: its bots carry on at {time}.", "name" to h.name, "time" to shortTime(h.backAt ?: "")),
                 color = p.warnText, fontSize = Type.s12, lineHeight = Type.line16,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = Space.s8, end = Space.s8).wrapContentHeight(Alignment.CenterVertically)

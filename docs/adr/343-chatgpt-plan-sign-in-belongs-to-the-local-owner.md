@@ -1,8 +1,8 @@
-# ADR-341: ChatGPT plan sign-in belongs to the local owner
+# ADR-343: ChatGPT plan sign-in belongs to the local owner
 
 - **Status:** Accepted (2026-12-09).
 - **Owning task:** [#2156](https://github.com/ladrok/bot-dot/issues/2156), part of [#2153](https://github.com/ladrok/bot-dot/issues/2153).
-- **Builds on:** [ADR 338](338-codex-runs-alongside-claude-code.md) and the [deployment eligibility decision](../research/2026-12-09-chatgpt-plan-deployment-eligibility.md).
+- **Builds on:** [ADR 338](338-codex-runs-alongside-claude-code.md), [ADR 342](342-codex-uses-botdots-run-scoped-tools.md) and the [deployment eligibility decision](../research/2026-12-09-chatgpt-plan-deployment-eligibility.md).
 
 ## Decision
 
@@ -13,6 +13,8 @@ The account server keeps a private, atomically replaced file in its local config
 Use the token's granted scopes, its actual model catalog and a completed streamed Responses request to decide which connection is ready. A readiness test sends a fixed instruction with no account data. A hold without a reported reset belongs to that connection and has no inferred end time.
 
 Models refer to one registration by its local ID. A plan model can be assigned to the Chief of Staff, a bot, or the account default. Neither refreshing nor losing the grant switches the model to another credential. Codex receives the existing short-lived proxy token for its principal and role. The proxy uses the plan's current access token on the public Responses endpoint, keeps storage off and omits unsupported HTTP continuation fields. Context stays under botdot's existing chat rules and does not depend on which access token carried the turn.
+
+Botdot grants the same run-scoped tools it would grant the bot or the Chief on another Codex connection. The project key, Custom Responses and the operator's key each keep their own route.
 
 The owner may separately allow background jobs, watches and eligible short calls to use each registration. The proxy checks that permission again before inference. Shared rooms and external calls cannot use the plan. Renewal and sign-out stop use of a revoked credential without affecting any other connection.
 

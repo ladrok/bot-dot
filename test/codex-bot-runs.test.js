@@ -674,6 +674,26 @@ test('a Codex bot uses granted skills, Vault and computer tools without receivin
   if (!BROKER) assert.ok(docker.calls().some(({ args }) => args.includes('printf computer-check') && args.includes(`/workspace/${bot.id}`)));
 });
 
+test('a Codex slash command asks for the granted skill and keeps the owner’s arguments', async (t) => {
+  const { requests, url } = await responses(t, (res, body) => fixtureReply(res, {
+    text: 'Ready.', ...(body.observed.prompt.startsWith('Load the skill') ? { calls: [
+      { server: 'workspace', tool: 'read_skill', args: { name: 'botdot:checklist' }, expect: 'Verify the notes.' },
+    ] } : {}),
+  }));
+  const srv = await withOpenAI(t, CODEX, url);
+  const bot = await makeBot(srv, { name: 'Editor', model: 'codex:gpt-5.4' });
+  const saved = await srv.api('/skills', { method: 'POST', body: { name: 'checklist', description: 'Checks a report.', instructions: 'Verify the notes.', bots: [bot.id] } });
+  assert.equal(saved.status, 201, JSON.stringify(saved.data));
+  const command = '/checklist tidy the May notes';
+  const started = await run(srv, bot, command);
+  assert.equal(started.prompt, command);
+  assert.equal((await srv.finished(started.id)).result, 'Ready.', fixtureError(srv, bot));
+  assert.match(requests[0].observed.prompt, /^Load the skill botdot:checklist with read_skill[^\n]*\n\ntidy the May notes(\n|$)/);
+  const unknown = await run(srv, bot, '/unknown tidy the May notes');
+  assert.equal((await srv.finished(unknown.id)).result, 'Ready.');
+  assert.equal(requests[1].observed.prompt, '/unknown tidy the May notes');
+});
+
 test('a shared-room mention needs its tool’s own card before the Codex run can write a file', async (t) => {
   const { url } = await responses(t, (res) => fixtureReply(res, { text: 'Done.', calls: [
     { server: 'workspace', tool: 'write_file', args: { path: 'no.txt', text: 'Decline this' }, expectError: true },

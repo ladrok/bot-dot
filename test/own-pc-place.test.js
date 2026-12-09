@@ -29,8 +29,8 @@ before(async () => {
 });
 after(async () => { link?.ws?.close(); await srv.stop(); docker.remove(); });
 
-const call = (p, { method = 'GET', headers = {}, body } = {}) => new Promise((resolve, reject) => {
-  const req = http.request({ host: '127.0.0.1', port: srv.port, path: p, method, agent: false, headers: { Host: HOST, 'X-Bot-Dot': '1', ...(body ? { 'Content-Type': 'application/json' } : {}), ...headers } }, (res) => {
+const call = (p, { method = 'GET', headers = {}, body, port = srv.port } = {}) => new Promise((resolve, reject) => {
+  const req = http.request({ host: '127.0.0.1', port, path: p, method, agent: false, headers: { Host: HOST, 'X-Bot-Dot': '1', ...(body ? { 'Content-Type': 'application/json' } : {}), ...headers } }, (res) => {
     const chunks = [];
     res.on('data', (c) => chunks.push(c));
     res.on('end', () => { const text = Buffer.concat(chunks).toString('utf8'); let data = null; try { data = JSON.parse(text); } catch { /* text */ } resolve({ status: res.statusCode, text, data }); });
@@ -39,7 +39,9 @@ const call = (p, { method = 'GET', headers = {}, body } = {}) => new Promise((re
   req.end(body ? JSON.stringify(body) : undefined);
 });
 const api = (p, o) => call(`/api${p}`, o);
-const asChief = (p, o = {}) => api(p, { ...o, headers: { 'X-Chief-Key': srv.chiefKey, ...o.headers } });
+// The Chief's tools call botdot's own port. The stand-in front door sends the headers ahead of the body and can
+// lose the Chief's early 403 when that body reaches a Unix socket botdot has already closed (#2131).
+const asChief = (p, o = {}) => api(p, { ...o, port: srv.botdotPort, headers: { 'X-Chief-Key': srv.chiefKey, ...o.headers } });
 const place = (body, headers) => api('/settings/computer', { method: 'PUT', body, headers });
 const computerOf = async (id) => (await api(`/bots/${id}`)).data.computer;
 
@@ -51,7 +53,7 @@ test('with no PC linked the place own is refused, and nothing changes', async ()
   assert.equal((await api('/settings/computer')).data.ownPc, undefined);
 });
 
-test('linked, the place own is chosen by the owner alone: the admin page, the Chief and a bot get 403', async () => {
+test('linked, the place own is chosen by the owner alone: the admin page and the Chief get 403', async () => {
   const made = await api('/settings/own-pc/line', { method: 'POST' });
   const code = /\/connect\/tester\/([A-Za-z0-9_-]{32})/.exec(made.data.line)[1];
   const key = (await call(`/connect/tester/${code}/trade`, { method: 'POST' })).text;
@@ -66,7 +68,8 @@ test('linked, the place own is chosen by the owner alone: the admin page, the Ch
 
   assert.equal((await place({ place: 'own' }, ADMIN)).status, 403, "the admin's page");
   const chief = await asChief('/settings/computer', { method: 'PUT', body: { place: 'own' } });
-  assert.equal(chief.status, 403);
+  assert.equal(chief.status, 403, chief.text);
+  assert.match(chief.data?.error || '', /The Chief's tools can't do that/);
   assert.equal((await api('/settings/computer')).data.place, 'linux');
   assert.equal(await computerOf('coder'), 'linux');
 });
@@ -86,7 +89,7 @@ test('moving there with "Copy files" starts each bot\'s copy, and one that faile
   const failed = await until(async () => { const m = await moveOf('coder'); return m?.state === 'failed' && m; });
   assert.deepEqual([failed.from, failed.to], ['linux', 'own']);
   assert.match(failed.error, /Docker is not running/);
-  assert.equal((await api('/bots/coder/computer/move', { method: 'POST', headers: { 'X-Chief-Key': srv.chiefKey } })).status, 403, 'only the owner tries again');
+  assert.equal((await asChief('/bots/coder/computer/move', { method: 'POST' })).status, 403, 'only the owner tries again');
   assert.equal((await api('/bots/coder/computer/move', { method: 'POST' })).status, 200, 'Try again');
   await until(async () => (await moveOf('coder'))?.state === 'failed');
   await until(async () => (await moveOf('writer'))?.state === 'failed');
@@ -120,7 +123,9 @@ test('a bot on the own PC shows its screen as off until a screen tool starts it,
 
 test('from the own PC only the owner moves the account away, with its files or empty', async () => {
   assert.equal((await place({ place: 'linux' }, ADMIN)).status, 403, "the admin's page may not take the account off the owner's PC");
-  assert.equal((await asChief('/settings/computer', { method: 'PUT', body: { place: 'linux' } })).status, 403);
+  const chief = await asChief('/settings/computer', { method: 'PUT', body: { place: 'linux' } });
+  assert.equal(chief.status, 403, chief.text);
+  assert.match(chief.data?.error || '', /The Chief's tools can't do that/);
   assert.equal((await place({ place: 'boat' })).status, 403, 'to boat.dev needs the account\'s own key');
   assert.equal((await place({ place: 'linux', moveFiles: true })).status, 200);
   assert.deepEqual([(await moveOf('coder')).from, (await moveOf('coder')).to], ['own', 'linux']);

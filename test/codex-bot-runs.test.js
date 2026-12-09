@@ -1329,6 +1329,27 @@ test('a steered group attachment stays with the Codex turn that accepted it', as
   assert.equal((await srv.api(`${urlOf}/messages/${waiting.id}`, { method: 'DELETE' })).status, 409);
 });
 
+test('a mixed group uses the pinned Codex binary for a reply and a pass beside Claude', { skip: !NATIVE && 'set BOT_DOT_NATIVE_CODEX to the pinned executable' }, async (t) => {
+  const { requests, url } = await responses(t, (res, body, n) => nativeResponse(res, body, n, null,
+    body.model === 'gpt-5.4' ? '@Pearl check the launch date.' : 'PASS'));
+  const srv = await withOpenAI(t, NATIVE, url);
+  const amber = await makeBot(srv, { name: 'Amber', model: 'codex:gpt-5.4' });
+  const jade = await makeBot(srv, { name: 'Jade', model: 'codex:gpt-5.4-mini' });
+  const pearl = await makeBot(srv, { name: 'Pearl', model: 'sonnet' });
+  const group = (await srv.api('/group-chats', { method: 'POST', body: { name: 'Launch', members: [amber.id, jade.id, pearl.id] } })).data;
+  const route = `/group-chats/${group.id}`;
+  srv.reply('The launch is on Friday.');
+  assert.equal((await srv.api(`${route}/messages`, { method: 'POST', body: { text: '@Amber @Jade check the launch.' } })).status, 201);
+  const chat = await waitFor(async () => {
+    const { data } = await srv.api(`${route}/chat`);
+    return data.items.some(({ run }) => run?.botId === pearl.id && run.status === 'success') && data;
+  }, { what: 'the Claude member’s handed-on reply' });
+  assert.deepEqual(chat.items.filter(({ type }) => type === 'reply').map(({ run }) => [run.botId, run.result]), [
+    [amber.id, '@Pearl check the launch date.'], [pearl.id, 'The launch is on Friday.'],
+  ]);
+  assert.deepEqual(requests.map(({ model }) => model), ['gpt-5.4', 'gpt-5.4-mini']);
+});
+
 test('the pinned Codex binary uses MCP for a bot and the Chief, and offers no tools to a short call', { skip: !NATIVE && 'set BOT_DOT_NATIVE_CODEX to the pinned executable' }, async (t) => {
   const text = 'Codex delivered this reply through botdot.';
   const { requests, url } = await responses(t, (res, body, n) => {

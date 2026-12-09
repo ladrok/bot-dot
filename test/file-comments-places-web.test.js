@@ -101,6 +101,25 @@ test("web: a project's file takes comments from a chip, the Files panel and a pa
   assert.deepEqual(plain(p.calls.find((x) => x[0].endsWith('/send'))), ['/bots/qa/file-comments/send', 'POST', { path: FILE, root: 'project', project: 'Website' }]);
 });
 
+test("project Files loads and sends the Project Manager's comments", async () => {
+  const src = '/projects/Web%20Site/workspace/file?root=project&project=Web%20Site&path=reports%2Fqa.md';
+  const place = { root: 'project', project: 'Web Site', path: FILE, commentBot: BOT.id };
+  const query = '?path=reports%2Fqa.md&root=project&project=Web%20Site';
+  const api = '/bots/qa/file-comments';
+  const p = pages([...FEATURES, 'project-file-comments'], {
+    [`GET ${api}${query}`]: { comments: [{ id: 'c1', state: 'draft' }] },
+  });
+  const c = viewing(src, { place });
+  assert.match(p.FC.body(c, '<article>QA</article>'), /data-fc="pop"/);
+  await p.FC.read(c);
+  assert.match(p.FC.body(c, '<article>QA</article>'), /Send to QA Tester/);
+  const el = { querySelector: () => null, querySelectorAll: () => [] };
+  await p.FC.act(c, { dataset: { fc: 'send' }, closest: () => null }, el);
+  assert.deepEqual(plain(p.calls.at(-1)), [`${api}/send`, 'POST', { path: FILE, root: 'project', project: 'Web Site' }]);
+  assert.equal(p.FC.body(viewing(src, { place: { ...place, commentBot: null } }), ''), null);
+  assert.equal(pages().FC.body(viewing(src, { place }), ''), null);
+});
+
 test('web: a file on the computer takes no comments, from any entry point', async () => {
   const p = pages();
   assert.equal(p.FC.target(viewing(chip(p.FM, { path: FILE, root: 'computer' }))), null, 'a chip of the computer');

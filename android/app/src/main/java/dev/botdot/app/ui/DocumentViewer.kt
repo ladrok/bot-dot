@@ -212,6 +212,8 @@ private fun ViewerScreen(req: DocViewer.Request, onBack: () -> Unit) {
     var markdown by remember(req) { mutableStateOf(false) }
     LaunchedEffect(view) { view?.let { markdown = it.kind == "markdown" } }
     val commentsOn = FileComments.takes(server?.features, req.src, if (markdown) "markdown" else null, rendered = true, page = req.page != null, place = view?.place)
+    val bots by app.store.bots.value.collectAsState()
+    val commentRecipient = view?.place?.commentBot?.let { id -> bots.firstOrNull { it.id == id }?.name.orEmpty() } ?: req.from
     val commentDesk = remember(req, api, commentsOn) { val a = api; if (a != null && commentsOn != null) FileCommentsDesk(scope, a, commentsOn) else null }
     LaunchedEffect(commentDesk) { commentDesk?.read() }
     // A comment changed (the feed's `file_comments`): read again; when the bot answered one it edited the file, so the file too.
@@ -357,7 +359,7 @@ private fun ViewerScreen(req: DocViewer.Request, onBack: () -> Unit) {
                 when {
                     // An HTML file rendered: scripts on, in the sandbox's WebView and nothing more (ADR 281).
                     htmlFrame != null && mode == "rendered" -> HtmlFrame(htmlFrame)
-                    v.kind == "markdown" && mode == "rendered" && commentDesk != null && v.parts == null -> CommentedDocument(commentDesk, text, req.from)
+                    v.kind == "markdown" && mode == "rendered" && commentDesk != null && v.parts == null -> CommentedDocument(commentDesk, text, commentRecipient)
                     v.kind == "markdown" && mode == "rendered" -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.s16, vertical = Space.s12)) {
                         if (v.parts != null) PageParts(v.parts!!) else MarkdownText(text, onWeb = null, paths = null)
                         Spacer(Modifier.height(Space.s32))

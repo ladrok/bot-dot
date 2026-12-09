@@ -82,6 +82,15 @@ class FileCommentsTest {
         assertTrue(inProject != inBot)
     }
 
+    @Test fun projectFilesUsesTheProjectManagerNamedByTheServer() {
+        val src = WorkspaceFiles.file(ProjectFiles.owner("Web site"), WorkspaceFiles.projectRoot("Web site"), "reports/qa.md")
+        val features = places + FileComments.PROJECT_FILES
+        val view = Api.JSON.decodeFromString(FileView.serializer(), """{"kind":"markdown","place":{"root":"project","project":"Web site","path":"reports/qa.md","commentBot":"ops"}}""")
+        assertEquals(inProject, takes(src, view.place, features))
+        assertNull(takes(src, view.place, places))
+        assertNull(takes(src, view.place?.copy(commentBot = null), features))
+    }
+
     @Test fun aFileOnTheComputerTakesNoCommentsFromAnyEntryPoint() {
         val chip = WorkspaceFiles.file("ops", FileMentions.Dir("computer", "reports/qa.md").apiRoot, "reports/qa.md")
         val files = FilesExplorer.opening("ops", WorkspaceFiles.COMPUTER, WorkspaceEntry("qa.md", "reports/qa.md", "file"), "Ops").src

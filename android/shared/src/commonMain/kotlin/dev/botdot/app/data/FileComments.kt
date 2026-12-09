@@ -22,6 +22,7 @@ object FileComments {
     const val FEATURE = "file-comments"
     /** The server keeps a project's files' comments and says where a path in a reply is (#2117). */
     const val PLACES = "file-comments-places"
+    const val PROJECT_FILES = "project-file-comments"
 
     fun shows(features: Collection<String>?): Boolean = features != null && FEATURE in features
 
@@ -33,6 +34,7 @@ object FileComments {
     data class Target(val botId: String, val path: String, val root: String = "server", val project: String = "")
 
     private val BOT_PATH = Regex("""^/bots/([^/?#]+)/path\?path=([^&#]+)(?:&view=1)?$""")
+    private val PROJECT_FILE = Regex("""^/projects/[^/?#]+/workspace/file\?""")
     private val WORKSPACE_FILE = Regex("""^/bots/([^/?#]+)/workspace/file\?([^#]+)$""")
 
     private fun inFolder(path: String) = path.isNotEmpty() && !path.startsWith("/") && !path.startsWith("~/")
@@ -73,8 +75,13 @@ object FileComments {
     }
 
     /** A comment may be made on this file: a Markdown file of a bot's folder or a project's, shown rendered, from a server that has comments. */
-    fun takes(features: Collection<String>?, src: String, kind: String?, rendered: Boolean, page: Boolean, place: FilePlace? = null): Target? =
-        if (shows(features) && kind == "markdown" && rendered && !page) target(src, place, PLACES in features.orEmpty()) else null
+    fun takes(features: Collection<String>?, src: String, kind: String?, rendered: Boolean, page: Boolean, place: FilePlace? = null): Target? {
+        if (!shows(features) || kind != "markdown" || !rendered || page) return null
+        if (PROJECT_FILES in features.orEmpty() && PROJECT_FILE.containsMatchIn(src) && place?.root == "project" &&
+            place.project.isNotEmpty() && !place.commentBot.isNullOrEmpty() && inFolder(place.path)
+        ) return Target(place.commentBot, clean(place.path), "project", place.project)
+        return target(src, place, PLACES in features.orEmpty())
+    }
 
     /** Whether the feed's `file_comments` ([file] and, for a project's file, [root] and [project]) names [target]'s file; no file names every one. */
     fun names(target: Target, file: String, root: String = "", project: String = ""): Boolean =

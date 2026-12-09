@@ -126,6 +126,27 @@ test('a Chief job uses the selected Codex model and reports in the Chief chat', 
   assert.deepEqual(srv.runs(), []);
 });
 
+test('a due Chief job reports a missing Codex key once in its chat', async (t) => {
+  const srv = await startServer({ env: { CODEX_BIN: CODEX, BOT_DOT_CHIEF_JOBS_EVERY_MS: '100' } });
+  t.after(() => srv.stop());
+  await srv.api('/settings', { method: 'PUT', body: { chiefModel: 'codex:gpt-5.4' } });
+  const job = await srv.api('/chief/jobs', {
+    method: 'POST', body: { name: 'One report', task: 'Prepare a report.', at: new Date(Date.now() + 2000).toISOString() },
+  });
+  assert.equal(job.status, 201, JSON.stringify(job.data));
+  const messages = await waitFor(async () => {
+    const chat = (await srv.api('/chief')).data.chats[0];
+    if (!chat) return null;
+    const data = (await srv.api(`/chief/chats/${chat.id}`)).data;
+    const reports = data.messages.filter((m) => m.job?.id === job.data.id);
+    return reports.length && reports;
+  }, { what: 'the Chief to report the unavailable Codex key', timeout: 5000 });
+  assert.equal(messages.length, 1);
+  assert.match(messages[0].text, /could not run.*OpenAI project key/);
+  assert.deepEqual((await srv.api('/chief/jobs')).data.jobs, []);
+  assert.deepEqual(srv.runs(), []);
+});
+
 test('scheduled and called AI jobs use the bot’s Codex model and keep their reporting rules', async (t) => {
   const { requests, url } = await responses(t, (res) => res.end('data: {"fixture":{"text":"The check is complete."}}\n\n'));
   const srv = await withOpenAI(t, CODEX, url);

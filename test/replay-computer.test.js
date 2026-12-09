@@ -221,6 +221,8 @@ test("the replay's computer tools ask botdot with the replay's key, for its copy
   assert.match((await answer(2)).result.content[0].text, /stdout:\nhi[\s\S]*exit code: 0/);
   ask(3, 'tools/call', { name: 'read_file', arguments: { path: 'a.txt' } });
   assert.equal((await answer(3)).result.content[0].text, 'text');
+  ask(4, 'resources/list', {});
+  assert.equal((await answer(4)).error.code, -32601);
   assert.deepEqual(seen.map((s) => [s.url, s.key]), [['/api/replay/session/shell', 'k1'], ['/api/replay/session/read', 'k1']]);
   assert.deepEqual(seen[0].body, { command: 'echo hi', timeoutSeconds: 120 });
 });

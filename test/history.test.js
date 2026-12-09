@@ -3,6 +3,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
+const net = require('net');
 const os = require('os');
 const path = require('path');
 const { startServer, makeBot, waitFor } = require('./helpers');
@@ -69,13 +70,17 @@ test('the run list is the same as reading every file, and reads only the runs it
   } finally { await srv.stop(); }
 });
 
-test('damaged inbox, wait and reminder files are kept aside, and botdot carries on', async () => {
+test('damaged inbox, wait and reminder files are kept aside, and botdot carries on', async (t) => {
   const dir = scratch();
   const data = path.join(dir, 'data');
   fs.mkdirSync(path.join(data, 'inbox'), { recursive: true });
   fs.writeFileSync(path.join(data, 'awaits.json'), '[{"runId": ');
   fs.writeFileSync(path.join(data, 'reminders.json'), 'not json');
-  const srv = await startServer({ dir });
+  // The first process can keep the damaged wait file aside before it finds its port taken.
+  const occupied = net.createServer();
+  await new Promise((resolve) => occupied.listen(0, '127.0.0.1', resolve));
+  t.after(() => occupied.close());
+  const srv = await startServer({ dir, firstPort: occupied.address().port });
   try {
     const bot = await makeBot(srv);
     fs.writeFileSync(path.join(data, 'inbox', `${bot.id}.json`), '[{"text": "half');

@@ -54,7 +54,7 @@ process.on('exit', () => {
 // Start a server. dir: reuse a scratch folder (to restart one). env: extra settings. wait: false returns it at once,
 // without waiting for it to answer (a server that is not expected to). account: the account it serves; its socket is
 // <dir>/fd/<account>/botdot.sock, where a real front door with FRONT_DOOR_SOCKETS=<dir>/fd looks for it.
-async function startServer({ dir, env = {}, broker = false, wait = true, account = 'tester', tries = 3 } = {}) {
+async function startServer({ dir, env = {}, broker = false, wait = true, account = 'tester', tries = 3, firstPort } = {}) {
   dir ||= fs.mkdtempSync(path.join(os.tmpdir(), SCRATCH_PREFIX));
   if (path.basename(dir).startsWith(SCRATCH_PREFIX)) scratchDirs.add(dir);
   const data = path.join(dir, 'data');
@@ -68,7 +68,7 @@ async function startServer({ dir, env = {}, broker = false, wait = true, account
     fs.chmodSync(path.join(dir, 'fd'), 0o711);
     fs.chownSync(path.join(dir, 'fd', account), 60000, 60000);
   }
-  const botdotPort = await freePort();
+  const botdotPort = firstPort ?? await freePort();
   // The front door's socket, in a folder of its own (a socket's path may be at most about 100 characters).
   const socket = path.join(dir, 'fd', account, 'botdot.sock');
   const chiefKey = crypto.randomBytes(24).toString('hex');
@@ -137,6 +137,7 @@ async function startServer({ dir, env = {}, broker = false, wait = true, account
   child.stdout.on('data', (c) => log.push(String(c)));
   child.stderr.on('data', (c) => log.push(String(c)));
   const exited = new Promise((r) => child.on('exit', r));
+  const closed = new Promise((r) => child.once('close', r));
   // The tests reach botdot the way people do: through a front door, here a stand-in that passes every request
   // on to botdot's socket naming the account (frontDoorStandIn). srv.botdotPort is botdot's own port, which only
   // the Chief's and the bots' tools use.
@@ -208,7 +209,13 @@ async function startServer({ dir, env = {}, broker = false, wait = true, account
   }
   if (taken()) {
     door.close();
-    if (tries > 1) return startServer({ dir, env, broker, wait, account, tries: tries - 1 });
+    // Startup can change the shared data folder before binding the port. Keep that attempt's logs with the retry's.
+    await closed;
+    if (tries > 1) {
+      const restarted = await startServer({ dir, env, broker, wait, account, tries: tries - 1 });
+      restarted.log.unshift(...log);
+      return restarted;
+    }
     throw new Error(`botdot's port was taken\n${log.join('')}`);
   }
   return srv;

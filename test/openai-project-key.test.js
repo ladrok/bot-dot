@@ -58,6 +58,31 @@ const send = async (srv, bot, prompt) => {
   return res.data;
 };
 
+test('a project key can finish Setup and run a bot when its catalog only has GPT-6 text models', async (t) => {
+  const upstream = await provider(t);
+  const sol = 'gpt-6.2-sol';
+  upstream.catalogs.set(firstKey, [sol, 'whisper-1', 'gpt-6.2-sol-realtime-preview']);
+  const srv = await startServer({ env: { CODEX_BIN: NATIVE || FAKE_CODEX, BOT_DOT_TEST_OPENAI_URL: upstream.url } });
+  t.after(() => srv.stop());
+  fs.writeFileSync(file.join(srv.out, 'signed-out'), '');
+  assert.equal((await srv.api('/setup?fresh')).data.modelReady, false);
+
+  const added = await save(srv, firstKey);
+  assert.equal(added.status, 200, JSON.stringify(added.data));
+  assert.equal(added.data.modelCount, 1);
+  assert.equal((await srv.api('/setup', { method: 'PUT', body: { done: true, chiefName: 'Alex' } })).data.done, true);
+  const { data: settings } = await srv.api('/settings');
+  assert.equal(settings.settings.defaultModel, 'codex:project-key:gpt-6.2-sol');
+  assert.deepEqual(settings.models.filter(({ provider }) => provider === 'openai-project-key').map(({ id }) => id),
+    ['codex:project-key:gpt-6.2-sol']);
+  const bot = await makeBot(srv);
+  const done = await srv.finished((await send(srv, bot, 'Reply once.')).id);
+  assert.equal(done.status, 'success', done.error);
+  assert.equal(done.modelUsed, sol);
+  assert.equal(done.result, 'Reply from the local OpenAI test provider.');
+  assert.deepEqual(upstream.requests.filter(({ body }) => body).map(({ body }) => body.model), [sol, sol]);
+});
+
 test('a project key can verify and keep working when one of its models returns 403', async (t) => {
   const upstream = await provider(t);
   upstream.forbidden.add(model);

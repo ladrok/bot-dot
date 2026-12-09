@@ -1,4 +1,5 @@
 {
+  "This reply was stopped because the OpenAI project key was removed.": "OpenAI proje anahtarı kaldırıldığı için bu yanıt durduruldu.",
   "This Chief of Staff task needs a Claude model.": "Kurmay Başkanının bu görevi için bir Claude modeli gerekiyor.",
   "Codex can’t read attached files yet.": "Codex henüz ekli dosyaları okuyamıyor.",
   "Codex is available for messages in a bot’s own chat.": "Codex, botun kendi sohbetindeki mesajlar için kullanılabilir.",
@@ -924,6 +925,12 @@
   "Your own PC is away. Its screen can't be shown now.": "Kendi PC'n çevrimdışı. Ekranı şu an gösterilemiyor.",
   "The Project Manager changed. Open the file again.": "Proje Yöneticisi değişti. Dosyayı yeniden açın.",
   "That item is no longer in Current work.": "Bu öğe artık Süren işler listesinde yok.",
+  "Connect an OpenAI project key or choose another model.": "Bir OpenAI proje anahtarı bağlayın veya başka bir model seçin.",
+  "Only the owner can manage the OpenAI project key.": "OpenAI proje anahtarını yalnızca hesap sahibi yönetebilir.",
+  "OpenAI refused this project key.": "OpenAI bu proje anahtarını reddetti.",
+  "Could not verify the OpenAI project key. Try again.": "OpenAI proje anahtarı doğrulanamadı. Tekrar deneyin.",
+  "Enter an OpenAI project key that starts with sk-proj-.": "sk-proj- ile başlayan bir OpenAI proje anahtarı girin.",
+  "The OpenAI project key was unavailable.": "OpenAI proje anahtarı kullanılamıyordu.",
   "ChatGPT is waiting for you to check its connection in Settings.": "Çalışmaya devam etmek için Ayarlar'da ChatGPT bağlantısını kontrol et.",
   "Shared rooms and outside calls cannot use ChatGPT plans.": "Ortak odalar ve dışarıdan çağrılar ChatGPT planlarını kullanamaz.",
   "This ChatGPT connection is unavailable.": "Bu ChatGPT bağlantısı kullanılamıyor.",

@@ -383,6 +383,7 @@ test('web: an ended run draws the server\'s `problem`: who stopped it, in the se
     owner: 'You stopped this run before it finished.',
     chief: 'The Chief stopped this run before it finished.',
     signout: 'This run was stopped because Claude was signed out.',
+    'project-key-removed': 'This run was stopped because the OpenAI project key was removed.',
     limit: 'I stopped after 4 hours: this took too long. Send it again, or break it into smaller pieces.',
   };
   for (const [endedBy, problem] of Object.entries(sentences)) {

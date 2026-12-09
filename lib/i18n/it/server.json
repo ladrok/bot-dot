@@ -1,4 +1,5 @@
 {
+  "This reply was stopped because the OpenAI project key was removed.": "Questa risposta è stata interrotta perché la chiave di progetto OpenAI è stata rimossa.",
   "This Chief of Staff task needs a Claude model.": "Per questo compito del Capo dello staff serve un modello Claude.",
   "Codex can’t read attached files yet.": "Codex non può ancora leggere i file allegati.",
   "Codex is available for messages in a bot’s own chat.": "Codex è disponibile per i messaggi nella chat del bot.",
@@ -893,6 +894,12 @@
   "Your own PC is away. Its screen can't be shown now.": "Il tuo PC è offline. Il suo schermo non si può mostrare ora.",
   "The Project Manager changed. Open the file again.": "Il Project Manager è cambiato. Riapri il file.",
   "That item is no longer in Current work.": "Questa voce non compare più in Lavoro in corso.",
+  "Connect an OpenAI project key or choose another model.": "Collega una chiave di progetto OpenAI o scegli un altro modello.",
+  "Only the owner can manage the OpenAI project key.": "Solo il titolare dell’account può gestire la chiave di progetto OpenAI.",
+  "OpenAI refused this project key.": "OpenAI ha rifiutato questa chiave di progetto.",
+  "Could not verify the OpenAI project key. Try again.": "Impossibile verificare la chiave di progetto OpenAI. Riprova.",
+  "Enter an OpenAI project key that starts with sk-proj-.": "Inserisci una chiave di progetto OpenAI che inizi con sk-proj-.",
+  "The OpenAI project key was unavailable.": "La chiave di progetto OpenAI non era disponibile.",
   "ChatGPT is waiting for you to check its connection in Settings.": "Verifica la connessione a ChatGPT nelle Impostazioni per riprendere il lavoro.",
   "Shared rooms and outside calls cannot use ChatGPT plans.": "Le stanze condivise e le chiamate esterne non possono usare piani ChatGPT.",
   "This ChatGPT connection is unavailable.": "Questa connessione a ChatGPT non è disponibile.",

@@ -91,6 +91,7 @@
   --sp-96: 96px;           /* only the room at a long page's foot, under a floating button */
   --r-8: 8px;
   --r-14: 14px;
+  --form-measure: 480px;
   --r-pill: 99px;          /* and 50% for round things */
   --radius: var(--r-14);
   --window-r: calc(var(--r-14) + var(--sp-8)); /* the window's and the rail's frame: concentric with what sits in it, the pane's 14 and the frame's 8 of padding */
@@ -1813,6 +1814,7 @@ div.field .hint { font-weight: 400; color: var(--faint); }
 .setup-code { display: flex; gap: var(--sp-8); }
 .setup-name { max-width: 320px; }
 .setup-provider { display: grid; gap: var(--sp-12); }
+[data-openai-project-key] .setup-provider { max-width: var(--form-measure); margin-top: var(--sp-8); }
 .setup-provider [hidden] { display: none; }
 .setup-provider :is(input, select, button) { min-height: 44px; }
 .setup-provider input[type=url] { background: var(--bg); }

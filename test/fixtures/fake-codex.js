@@ -35,7 +35,7 @@ read.on('line', async (line) => {
       instructions: thread.developerInstructions,
       model: thread.model, effort: params.effort, ephemeral: thread.ephemeral,
       sandbox: thread.sandbox, approvals: thread.approvalPolicy, codexHome: process.env.CODEX_HOME,
-      openaiKey: Object.values(process.env).includes('openai-test-key'),
+      openaiKey: [...Object.values(process.env), ...process.argv].some((value) => /openai-test-key|sk-proj-test-|operator-preview/.test(value)),
       claudeToken: !!process.env.CLAUDE_CODE_OAUTH_TOKEN,
       planToken: Object.values(process.env).some((value) => /fixture-(first|fresh)-(access|refresh)/.test(value)),
       promptInArgs: process.argv.some((arg) => arg.includes(prompt)),

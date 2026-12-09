@@ -34,10 +34,11 @@ function shownModel(id = '') {
 }
 // A model's name, with its provider's first when it is not Claude's: "DeepSeek · DeepSeek V4 Pro". A row cuts a long
 // line at its end, and the provider is what tells two sources of one model apart (docs/api.md, models[].provider).
+const projectKeyModel = (id) => id?.startsWith('codex:project-key:');
 const modelLabel = (id = '') => {
   const shown = shownModel(id);
   const info = state.models?.find((x) => x.id === shown);
-  return info ? (info.provider ? `${info.group} · ${info.label}` : info.label) : shown || tr("Claude Code's default");
+  return info ? (info.provider ? `${info.group} · ${info.label}` : info.label) : projectKeyModel(shown) ? `OpenAI · ${shown.slice('codex:project-key:'.length)}` : shown || tr("Claude Code's default");
 };
 const effortLabel = (id) => (!id ? tr("Claude Code's default") : state.efforts?.find((x) => x.id === id)?.label || id);
 const modelInfo = (id) => state.models?.find((x) => x.id === shownModel(id));
@@ -45,7 +46,7 @@ const modelInfo = (id) => state.models?.find((x) => x.id === shownModel(id));
 // from Anthropic's model list; unknown names are assumed to.
 const takesEffort = (id = '') => {
   const m = modelInfo(id);
-  return m ? m.effort !== false : !/haiku/i.test(id);
+  return m ? m.effort !== false : !projectKeyModel(id) && !/haiku/i.test(id);
 };
 function llmSummary(model, effort) {
   if (!model && !effort) return tr("Claude Code's choice");
@@ -88,7 +89,7 @@ function llmFieldsHTML(prefix, { model = '', effort = '' }) {
   const modelOpts = [
     `<option value="" ${!model ? 'selected' : ''}>${esc(prefix === 'default' ? modelLabel() : modelInherit())}</option>`,
     ...groups.map((g) => `<optgroup label="${esc(g)}">${models.filter((x) => x.group === g).map((x) => `<option value="${esc(x.id)}" ${x.id === model ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</optgroup>`),
-    model && !known ? `<option value="${esc(model)}" selected>${esc(model)}</option>` : '',
+    model && !known ? `<option value="${esc(model)}" selected>${esc(modelLabel(model))}</option>` : '',
   ].join('');
   const effortOpts = [`<option value="" ${!effort ? 'selected' : ''}>${esc(effortInherit(prefix, model))}</option>`, ...(state.efforts || []).map((x) => `<option value="${esc(x.id)}" ${x.id === effort ? 'selected' : ''}>${esc(x.label)}</option>`)].join('');
   return `
@@ -125,7 +126,7 @@ function wireLlmFields(form, prefix) {
     const effective = id || (prefix !== 'default' ? state.settings?.defaultModel : '');
     const noEffort = !!effective && !takesEffort(effective);
     e.disabled = noEffort;
-    const levels = modelInfo(effective)?.efforts; // a provider's model: its own levels only
+    const levels = projectKeyModel(effective) ? [] : modelInfo(effective)?.efforts; // a provider's model: its own levels only
     e.closest('label').classList.toggle('hidden', noEffort && !!levels);
     for (const option of e.options) {
       option.disabled = option.hidden = !!levels && !!option.value && !levels.includes(option.value);
@@ -405,6 +406,7 @@ function renderSettings() {
         <div class="bs-body">${custom.map((b) => `<button type="button" class="settings-bot" data-edit-bot="${esc(b.id)}"><span>${botLabel(b)}</span><span class="muted">${esc(llmSummary(b.model, b.effort))}</span></button>`).join('')}</div>
       </details>` : `<div class="bs-row"${tipAttrs(tr('Every bot uses the default. Change a bot in its settings.'))}><b>${tr('Bots with their own model')}</b><span class="bs-val">${tr('None')}</span></div>`}` : ''}
       ${state.features.includes('chatgpt-plan') ? '<details class="bs-row bs-more" id="chatgpt-settings" hidden></details>' : ''}
+      ${state.features.includes('openai-project-key') ? `<details class="bs-row bs-more" id="openai-project-key"><summary><b>${tr('OpenAI project key')}</b><span class="bs-val">${tr('Checking…')}</span>${CHEV}</summary><div class="bs-body" data-openai-project-key></div></details>` : ''}
       ${computerRowHTML()}
       ${state.features.includes('token-usage') ? '<details class="bs-row bs-more" id="usage-card"></details>' : ''}
       <label class="bs-row"><b>${tr('Appearance')}</b><select id="settings-theme" aria-label="${esc(tr('Appearance'))}">${themeChoices().map(([id, name]) => `<option value="${id}"${id === Theme.choice ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select></label>
@@ -424,6 +426,21 @@ function renderSettings() {
     </div>`;
   if ($('#chatgpt-settings', root)) loadChatgptSettings();
   wireAdvanced(root);
+  const projectKey = $('#openai-project-key', root);
+  if (projectKey) {
+    const label = $('.bs-val', projectKey);
+    api(PROJECT_KEY_PATH).then((status) => {
+      label.textContent = projectKeyLine(status);
+      wireOpenAIProjectKey(projectKey, status, async (changed) => {
+        label.textContent = projectKeyLine(changed);
+        const cfg = await api('/settings').catch(() => null);
+        if (cfg) {
+          Object.assign(state, { settings: cfg.settings, models: cfg.models, efforts: cfg.efforts, providers: cfg.providers, catalog: cfg.catalog });
+          redrawDefaultModel(root);
+        }
+      });
+    }).catch((e) => { label.textContent = e.message; });
+  }
   drawInstallCard();
   loadUpdateCard();
   wirePushCard(root);

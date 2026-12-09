@@ -131,6 +131,7 @@ import dev.botdot.app.ui.ScreenMotion
 import dev.botdot.app.ui.ShareScreen
 import dev.botdot.app.ui.PausedScreen
 import dev.botdot.app.ui.SignInScreen
+import dev.botdot.app.ui.ModelSetupScreen
 import dev.botdot.app.ui.VaultScreen
 import dev.botdot.app.ui.StorageScreen
 import kotlinx.coroutines.flow.first
@@ -240,7 +241,7 @@ class MainActivity : ComponentActivity() {
                 val toggleList = remember { { listShown = !listShown } }
                 val entry by nav.currentBackStackEntryAsState()
                 val route = entry?.destination?.route
-                val panes = wide && route != null && route != "connect" && route != "sign-in" && route != "share" && route != "paused"
+                val panes = wide && route != null && route != "connect" && route != "sign-in" && route != "share" && route != "paused" && route != "model-setup"
                 // From 840 dp a list and one main panel (ADR 283): Home, or the chat that is open (Keypad.home).
                 val home = if (panes) Keypad.home(width.value.toInt()) else Keypad.Home.PHONE
                 val mainPanel = home == Keypad.Home.PANEL
@@ -257,6 +258,17 @@ class MainActivity : ComponentActivity() {
                     if (signInFor == null || signInFor != server || route == null || route == "sign-in" || route == "connect") return@LaunchedEffect
                     panelOff.value()
                     nav.navigate("sign-in") { popUpTo(nav.graph.id) { inclusive = true } }
+                }
+                val modelSetupApi by app.api.collectAsState()
+                var setupChecked by remember { mutableStateOf<dev.botdot.app.data.Api?>(null) }
+                var needsModelSetup by remember(modelSetupApi) { mutableStateOf(false) }
+                LaunchedEffect(modelSetupApi, route, signInFor) {
+                    val api = modelSetupApi ?: return@LaunchedEffect
+                    if (route != "home" || setupChecked === api || signInFor == server) return@LaunchedEffect
+                    val setup = runCatching { api.setup() }.getOrNull() ?: return@LaunchedEffect
+                    setupChecked = api
+                    needsModelSetup = setup.opensModelSetup
+                    if (needsModelSetup) nav.navigate("model-setup") { launchSingleTop = true }
                 }
                 // The admin paused the account (#466): its screen in place of all, with the way to another account, until
                 // botdot answers again; signed out from there, the sign-in above takes over.
@@ -505,7 +517,8 @@ class MainActivity : ComponentActivity() {
                     // A bot's name in a message opens its chat; the Chief's, the latest chat of the Chief.
                     dev.botdot.app.ui.LocalOpenChat provides { id -> open(if (id == dev.botdot.app.data.Mentions.CHIEF) "chief/latest" else "bot/$id") }) {
                 // The first-run question for that name, once the phone is in (not while it connects or signs in).
-                if (route != null && route != "connect" && route != "sign-in" && route != "paused") ChiefNameQuestion(app)
+                if (!needsModelSetup && (route != "home" || setupChecked === modelSetupApi) &&
+                    route != null && route != "connect" && route != "sign-in" && route != "paused") ChiefNameQuestion(app)
                 // A wide screen is a window on the canvas (#1858): the system's bars and cutouts are the canvas's, and the rail and
                 // the window float on it. Elsewhere the page fills the screen as before.
                 Row(Modifier.fillMaxSize().background(if (panes) p.canvas else p.bg)
@@ -538,6 +551,12 @@ class MainActivity : ComponentActivity() {
                     }
                     composable("sign-in") {
                         SignInScreen(app, onChangeServer = { nav.navigate("connect") })
+                    }
+                    composable("model-setup") {
+                        modelSetupApi?.let { api -> ModelSetupScreen(api, onSettings = { nav.navigate("settings") }, onDone = {
+                            needsModelSetup = false
+                            nav.popBackStack("home", inclusive = false)
+                        }) }
                     }
                     composable("paused") {
                         PausedScreen(app)

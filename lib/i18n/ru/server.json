@@ -1,4 +1,5 @@
 {
+  "This reply was stopped because the OpenAI project key was removed.": "Этот ответ прерван, потому что ключ проекта OpenAI был удалён.",
   "This Chief of Staff task needs a Claude model.": "Для этой задачи Начальника штаба нужна модель Claude.",
   "Codex can’t read attached files yet.": "Codex пока не может читать прикреплённые файлы.",
   "Codex is available for messages in a bot’s own chat.": "Codex доступен для сообщений в личном чате с ботом.",
@@ -893,6 +894,12 @@
   "Your own PC is away. Its screen can't be shown now.": "Нет связи с твоим ПК. Его экран сейчас показать нельзя.",
   "The Project Manager changed. Open the file again.": "Менеджер проекта сменился. Откройте файл заново.",
   "That item is no longer in Current work.": "Этого пункта больше нет в разделе «Текущая работа».",
+  "Connect an OpenAI project key or choose another model.": "Подключите ключ проекта OpenAI или выберите другую модель.",
+  "Only the owner can manage the OpenAI project key.": "Управлять ключом проекта OpenAI может только владелец аккаунта.",
+  "OpenAI refused this project key.": "OpenAI отклонила этот ключ проекта.",
+  "Could not verify the OpenAI project key. Try again.": "Не удалось проверить ключ проекта OpenAI. Попробуйте ещё раз.",
+  "Enter an OpenAI project key that starts with sk-proj-.": "Введите ключ проекта OpenAI, который начинается с sk-proj-.",
+  "The OpenAI project key was unavailable.": "Ключ проекта OpenAI был недоступен.",
   "ChatGPT is waiting for you to check its connection in Settings.": "Проверьте подключение к ChatGPT в настройках, чтобы продолжить работу.",
   "Shared rooms and outside calls cannot use ChatGPT plans.": "Общие комнаты и внешние вызовы не могут использовать планы ChatGPT.",
   "This ChatGPT connection is unavailable.": "Это подключение к ChatGPT недоступно.",

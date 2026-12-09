@@ -779,6 +779,17 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
     suspend fun chiefGrants(kind: ChiefGrant.Kind): List<ChiefGrant> = ChiefGrant.of(kind, get(kind.path))
     suspend fun revokeChiefGrant(g: ChiefGrant): List<ChiefGrant> = ChiefGrant.of(g.kind, send("DELETE", g.kind.path, buildJsonObject { put(g.kind.key, g.id) }))
     suspend fun setup(): SetupInfo = json.decodeFromString(get("/setup?fresh"))
+    suspend fun finishSetup(chiefName: String? = null) {
+        send("PUT", "/setup", buildJsonObject {
+            put("done", true)
+            if (chiefName != null) put("chiefName", chiefName)
+        })
+    }
+    suspend fun openAIProjectKey(): OpenAIProjectKey = json.decodeFromString(get(OPENAI_PROJECT_KEY_PATH))
+    suspend fun saveOpenAIProjectKey(key: String): OpenAIProjectKey =
+        json.decodeFromString(send("PUT", OPENAI_PROJECT_KEY_PATH, buildJsonObject { put("key", key) }))
+    suspend fun verifyOpenAIProjectKey(): OpenAIProjectKey = json.decodeFromString(send("POST", OPENAI_PROJECT_KEY_PATH))
+    suspend fun removeOpenAIProjectKey(): OpenAIProjectKey = json.decodeFromString(send("DELETE", OPENAI_PROJECT_KEY_PATH))
     suspend fun chatgptPlan(): ChatgptPlan = json.decodeFromString(get("/setup/chatgpt"))
     suspend fun chatgptLogin(id: String?, consent: Boolean): LoginLink = json.decodeFromString(
         send("POST", "/setup/chatgpt/login", buildJsonObject {
@@ -794,9 +805,6 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
     }
     suspend fun chatgptForSetup(model: String) {
         send("PUT", "/setup", buildJsonObject { put("chatgptModel", model) })
-    }
-    suspend fun finishChatgptSetup(name: String) {
-        send("PUT", "/setup", buildJsonObject { put("done", true); put("chiefName", name) })
     }
     /** The owner's answer to the question for the Chief's name (ChiefName): "" keeps "Chief of Staff". A refusal throws the server's words. */
     /** This device's time zone for a botdot with none of its own (#756): it takes it once, so bots say times in the owner's time. */
@@ -1401,3 +1409,5 @@ fun shortWhy(message: String?): String? {
     val m = message ?: return null
     return Regex("""NSLocalizedDescription=([^,}]+)""").find(m)?.groupValues?.get(1)?.trim()?.removeSuffix(".") ?: m
 }
+
+private const val OPENAI_PROJECT_KEY_PATH = "/setup/openai-project-key"

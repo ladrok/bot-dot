@@ -8,6 +8,7 @@ const path = require('node:path');
 const { startFrontDoor } = require('./front-door-helpers');
 const passkey = require('./fixtures/soft-passkey');
 const { startServer, makeBot, waitFor } = require('./helpers');
+const { projectKeyProvider, firstKey, secondKey, model: projectModel } = require('./fixtures/openai-project-key');
 
 const ISSUER = 'https://auth.openai.com';
 const RESOURCE = 'https://api.openai.com/v1';
@@ -315,7 +316,7 @@ test('terminal refresh clears the session, while failed remote revocation still 
   assert.ok(!fs.readFileSync(path.join(srv.dir, 'config', 'chatgpt-plan.json'), 'utf8').includes('fixture-first-'));
 });
 
-test('the Chief and two bots use the selected plan through the private proxy while a project key stays separate', async (t) => {
+test('only a selected plan is ready for Setup, then the Chief and two bots can use it alongside operator Codex', async (t) => {
   const provider = await openAI(t);
   provider.exchange = { expiry: 10 };
   const fixture = path.join(__dirname, 'fixtures', 'fake-codex.js');
@@ -328,8 +329,10 @@ test('the Chief and two bots use the selected plan through the private proxy whi
   const before = await srv.api('/setup');
   assert.equal(before.data.chatgpt.connections[0].status, 'ready');
   assert.equal(before.data.chatgptReady, false);
+  assert.equal(before.data.modelReady, false);
   assert.equal((await srv.api('/setup', { method: 'PUT', body: { done: true, chatgptModel: model } })).status, 200);
   assert.equal((await srv.api('/setup')).data.chatgptReady, true);
+  assert.equal((await srv.api('/setup')).data.modelReady, true);
   const configure = await srv.api('/settings');
   assert.equal(configure.data.settings.chiefModel, model);
   assert.ok(configure.data.models.some((m) => m.id === model));
@@ -419,19 +422,42 @@ test('background consent applies when a scheduled job starts, and cannot authori
 });
 
 const NATIVE = process.env.BOT_DOT_NATIVE_CODEX;
-test('pinned app-server sends full input through the plan proxy and real streamed replies reach bot chat', { skip: !NATIVE && 'set BOT_DOT_NATIVE_CODEX to the pinned executable' }, async (t) => {
+test('pinned app-server runs a plan and a project key concurrently with separate credentials', { skip: !NATIVE && 'set BOT_DOT_NATIVE_CODEX to the pinned executable' }, async (t) => {
   const provider = await openAI(t);
+  const project = await projectKeyProvider();
+  t.after(() => project.close());
   provider.native = true;
-  provider.catalog = [{ slug: 'gpt-5.4-mini', display_name: 'GPT-5.4 mini', visibility: 'list' }];
-  const srv = await startServer({ env: { ...provider.env, CODEX_BIN: NATIVE } });
+  provider.catalog = [{ slug: projectModel, display_name: 'Plan model', visibility: 'list' }];
+  const srv = await startServer({ env: { ...provider.env, CODEX_BIN: NATIVE, BOT_DOT_TEST_OPENAI_URL: project.url } });
   t.after(() => srv.stop());
   await callback(await begin(srv, provider));
   const { id } = (await srv.api('/setup/chatgpt')).data.connections[0];
-  const bot = await makeBot(srv, { name: 'Plan writer', model: 'chatgpt:' + id + ':gpt-5.4-mini' });
-  const run = await srv.api(`/bots/${bot.id}/run`, { method: 'POST', body: { prompt: 'A new plan turn.' } });
-  const finished = await srv.finished(run.data.id);
-  assert.equal(finished.status, 'success', JSON.stringify(finished));
-  assert.equal(finished.result, 'Codex used the ChatGPT plan.');
+  const planModel = `chatgpt:${id}:${projectModel}`;
+  const projectId = `codex:project-key:${projectModel}`;
+  const keyPath = '/setup/openai-project-key';
+  const save = (key) => srv.api(keyPath, { method: 'PUT', body: { key } });
+  assert.equal((await save(firstKey)).data.status, 'ready');
+  assert.equal((await srv.api('/setup', { method: 'PUT', body: { done: true, chatgptModel: planModel } })).status, 200);
+  const { models, settings } = (await srv.api('/settings')).data;
+  assert.equal(settings.defaultModel, planModel);
+  assert.equal(settings.chiefModel, planModel);
+  assert.ok(models.some(({ id }) => id === planModel));
+  assert.ok(models.some(({ id }) => id === projectId));
+  const planBot = await makeBot(srv, { name: 'Plan writer', model: planModel });
+  const keyBot = await makeBot(srv, { name: 'Project key writer', model: projectId });
+  const run = async (bot, prompt) => {
+    const started = await srv.api(`/bots/${bot.id}/run`, { method: 'POST', body: { prompt } });
+    assert.ok(started.data.id, JSON.stringify(started.data));
+    return srv.finished(started.data.id);
+  };
+  const [planReply, projectReply] = await Promise.all([
+    run(planBot, 'A new plan turn.'),
+    run(keyBot, 'A new project key turn.'),
+  ]);
+  assert.equal(planReply.status, 'success', JSON.stringify(planReply));
+  assert.equal(planReply.result, 'Codex used the ChatGPT plan.');
+  assert.equal(projectReply.status, 'success', JSON.stringify(projectReply));
+  assert.equal(projectReply.result, 'Reply from the local OpenAI test provider.');
   const upstream = provider.calls.find(({ raw }) => raw.includes('A new plan turn.'));
   assert.equal(upstream.auth, 'Bearer fixture-first-access');
   const body = JSON.parse(upstream.raw);
@@ -439,4 +465,18 @@ test('pinned app-server sends full input through the plan proxy and real streame
   assert.equal(body.store, false);
   assert.equal(body.stream, true);
   assert.equal(body.previous_response_id, undefined);
+  const projectTurn = (prompt) => project.requests.find(({ body }) => body && JSON.stringify(body.input).includes(prompt));
+  assert.equal(projectTurn('A new project key turn.').key, firstKey);
+
+  assert.equal((await save(secondKey)).data.status, 'ready');
+  assert.equal((await run(keyBot, 'Turn after key rotation.')).status, 'success');
+  assert.equal(projectTurn('Turn after key rotation.').key, secondKey);
+  assert.equal((await srv.api(keyPath, { method: 'DELETE' })).data.status, 'disconnected');
+  const held = await srv.api(`/bots/${keyBot.id}/run`, { method: 'POST', body: { prompt: 'Wait for a new key.' } });
+  assert.equal(held.data.status, 'queued');
+  assert.equal((await run(planBot, 'Plan turn after key removal.')).status, 'success');
+  assert.equal(provider.calls.find(({ raw }) => raw.includes('Plan turn after key removal.')).auth, 'Bearer fixture-first-access');
+  assert.ok(provider.calls.filter(({ path }) => path.startsWith('/v1/')).every(({ auth }) => auth === 'Bearer fixture-first-access'));
+  assert.ok(project.requests.every(({ key }) => key === firstKey || key === secondKey));
+  assert.equal(project.requests.some(({ body }) => JSON.stringify(body).includes('Wait for a new key.')), false);
 });

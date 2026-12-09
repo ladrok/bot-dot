@@ -65,6 +65,7 @@ test('a project key can finish Setup and run a bot when its catalog only has GPT
   const srv = await startServer({ env: { CODEX_BIN: NATIVE || FAKE_CODEX, BOT_DOT_TEST_OPENAI_URL: upstream.url } });
   t.after(() => srv.stop());
   fs.writeFileSync(file.join(srv.out, 'signed-out'), '');
+  assert.equal((await srv.api('/setup?fresh')).data.modelReady, false);
 
   const added = await save(srv, firstKey);
   assert.equal(added.status, 200, JSON.stringify(added.data));

@@ -60,6 +60,7 @@ async function readyForSecrets(botId) {
 const loginRequests = require('./lib/login-requests');
 const connectedAppsLib = require('./lib/connected-apps');
 const asksLib = require('./lib/asks');
+const carriedEffects = require('./lib/carried-effects');
 const { isCustomApp } = require('./lib/custom-app');
 const { tr } = require('./lib/i18n');
 const screenPage = require('./lib/screen-page');
@@ -1402,4 +1403,13 @@ server.listen(PORT, HOST, () => {
   tools.reconcile().catch((e) => console.error(`[tools] ${e.message}`));
   // What botdot had to tell the Chief behind a reply when it stopped: its tools can call botdot now.
   try { chief.startWaitingTurns(); } catch (e) { console.error(`[chief] ${e.message}`); }
+  const pruneCarriedEffects = () => {
+    try {
+      const keep = new Set([...B.pendingEffectRoots(), ...chief.pendingEffectRoots()]);
+      const since = Date.now() - asksLib.CARRY_HOURS * 3600e3;
+      carriedEffects.prune(B.DATA_DIR, (root, modified) => keep.has(root) || modified >= since);
+    } catch (e) { console.error(`[runs] ${e.message}`); }
+  };
+  pruneCarriedEffects();
+  setInterval(pruneCarriedEffects, 24 * 3600_000).unref();
 });

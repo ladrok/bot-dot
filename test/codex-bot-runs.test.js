@@ -587,6 +587,9 @@ test('Codex carries on with fresh tokens after a restart without sending an appr
   assert.equal((await answerCard(srv, card, true)).status, 200);
   await waitFor(() => deliveredMail(app).length === 1, { what: 'the approved write to reach the connected app' });
   await srv.stop();
+  const receipt = path.join(srv.data, 'carried-effects', `${first.id}.json`);
+  const old = new Date(Date.now() - 8 * 86400_000);
+  fs.utimesSync(receipt, old, old);
 
   const restarted = await startServer({
     dir: srv.dir, broker: BROKER, env: { ...codexEnv(CODEX, url), ...app.env, BOT_DOT_RESTART_CARRY_ON: 'on' },
@@ -600,6 +603,16 @@ test('Codex carries on with fresh tokens after a restart without sending an appr
   assert.notEqual(requests[0].observed.token, requests[1].observed.token);
   assert.notEqual(requests[0].servers.connectors.http_headers.Authorization, requests[1].servers.connectors.http_headers.Authorization);
   assert.equal((await restarted.api('/asks')).data.length, 0);
+
+  restarted.hold();
+  const chat = (await restarted.api('/chief/chats', { method: 'POST' })).data.id;
+  const request = 'Forget that email request.';
+  assert.equal((await restarted.api(`/chief/chats/${chat}/messages`, { method: 'POST', body: { text: request } })).status, 201);
+  await restarted.nextRun((entry) => entry.stdin.includes(request));
+  assert.ok(fs.existsSync(receipt));
+  const forgot = await restarted.asChief('/chief/memory', { method: 'POST', headers: { 'X-Chief-Chat': chat }, body: { action: 'forget', runs: [first.id] } });
+  assert.equal(forgot.data.result, 'forgotten', JSON.stringify(forgot.data));
+  assert.ok(!fs.existsSync(receipt));
 });
 
 test('a late yes after restart carries on only with the bot’s current model and connector permissions', async (t) => {
@@ -677,6 +690,10 @@ test('the Chief uses connected writes and a remote server without sending their 
   assert.ok(!JSON.stringify(requests).includes(remoteKey));
   assert.ok(!JSON.stringify(requests).includes('fixture-key'));
   assert.equal((await mcpList(requests[0].servers.botdot)).status, 401);
+  const receipts = path.join(srv.data, 'carried-effects');
+  assert.equal(fs.readdirSync(receipts).length, 1);
+  assert.equal((await srv.api(`/chief/chats/${chat}`, { method: 'DELETE' })).status, 200);
+  assert.deepEqual(fs.readdirSync(receipts), []);
 });
 
 test('a Chief changing engines rebuilds only eligible history and attachments in its own chat', async (t) => {

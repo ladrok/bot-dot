@@ -186,23 +186,37 @@ fun BotChatScreen(app: BotDotApp, botId: String, shared: List<Uri>, sharedText: 
 
     // From the message box: a message that did not go comes back into it, with the line that says why.
     // The board tile the owner pointed at with its pencil (ADR 276) while this is the project's chat: the message carries it, and sending clears it.
-    val pointed = app.cardTarget?.takeIf { it.isIn(dev.botdot.app.data.ProjectChats.Open(dev.botdot.app.data.ProjectChats.BOT, botId)) }
+    val work = app.workTargets[botId]
+    val pointed = work ?: app.cardTarget?.takeIf { it.isIn(dev.botdot.app.data.ProjectChats.Open(dev.botdot.app.data.ProjectChats.BOT, botId)) }
+    LaunchedEffect(work) { if (work != null) vm.clearReply() }
+    fun clearPointed(reference: dev.botdot.app.data.CardEdit.Target) {
+        if (reference.isWork) {
+            if (app.workTargets[botId] === reference) app.workTargets.remove(botId)
+        } else if (app.cardTarget === reference) app.cardTarget = null
+    }
     fun sendText(text: String, attachments: List<dev.botdot.app.data.Attachment>) {
-        val sent = vm.send(text, attachments, replyTo = vm.reply?.runId, card = pointed)
-        if (pointed != null) scope.launch { if (sent.await() && app.cardTarget == pointed) app.cardTarget = null }
+        val sent = vm.send(text, attachments, replyTo = vm.reply?.runId.takeIf { work == null }, card = pointed)
+        if (pointed != null) app.scope.launch { if (sent.await()) clearPointed(pointed) }
+    }
+    fun replyTo(runId: String) {
+        if (work != null) clearPointed(work)
+        vm.replyTo(runId)
     }
     // An empty chat (#727): the box in the middle, under its head and name, and its jobs under it. Gone with the first message.
     val empty = loaded && runs.isEmpty() && waiting.isEmpty() && vm.sent == null && vm.queued.isEmpty() && vm.started.isEmpty()
     val voice = dev.botdot.app.voice.rememberVoiceControl(vm.voice, features, snack)
     @Composable fun box() {
-        pointed?.let { CardChip(it.label) { app.cardTarget = null } }
+        pointed?.let {
+            val label = if (it.isWork) tr("About {name}", "name" to it.label) else it.label
+            CardChip(label, maxLines = if (it.isWork) 2 else 1) { clearPointed(it) }
+        }
         Composer(
-            placeholder = tr("Message"),
+            placeholder = if (work != null) tr("Ask about this work…") else tr("Message"),
             files = files,
             busy = boxStops(running != null, features),
             outbox = vm.outbox,
             onSend = { text, attachments -> sendText(text, attachments) },
-            focusOn = pointed,
+            focusOn = pointed.takeUnless { it?.isWork == true },
             onStop = { vm.stop() },
             onError = { scope.launch { snack.showError(it) } },
             initialText = sharedText,
@@ -258,7 +272,7 @@ fun BotChatScreen(app: BotDotApp, botId: String, shared: List<Uri>, sharedText: 
                 PlanDock(planView, bot?.color, bot?.name ?: tr("It"), vm.planFolded,
                     onFold = { vm.foldPlan(it) },
                     onDismiss = { vm.dismissPlan() })
-                vm.reply?.let { ReplyChip(it.text) { vm.clearReply() } }
+                if (work == null) vm.reply?.let { ReplyChip(it.text) { vm.clearReply() } }
                 box()
             } },
         ) { pad ->
@@ -310,7 +324,7 @@ fun BotChatScreen(app: BotDotApp, botId: String, shared: List<Uri>, sharedText: 
                         val older = newestFirst.getOrNull(at + 1).orEmpty().map { it.id } // the block above this one
                         // Details on the long press opens the newest round's steps; Copy takes its reply.
                         val detailed = rounds.lastOrNull { RunSteps.shows(it) }
-                        RunBlock(onReply = if (replies && vm.replies(last.id)) ({ vm.replyTo(last.id) }) else null, onDetails = detailed?.let { d -> { stepsOpen[d.id] = d.isRunning } }, copy = rounds.lastOrNull { it.status == "success" }?.result,
+                        RunBlock(onReply = if (replies && vm.replies(last.id)) ({ replyTo(last.id) }) else null, onDetails = detailed?.let { d -> { stepsOpen[d.id] = d.isRunning } }, copy = rounds.lastOrNull { it.status == "success" }?.result,
                             marked = marked != null && rounds.any { it.id == marked }) {
                             rounds.forEachIndexed { n, r ->
                                 if (n > 0) RoundRule()

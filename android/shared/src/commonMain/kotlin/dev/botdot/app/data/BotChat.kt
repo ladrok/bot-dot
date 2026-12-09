@@ -384,7 +384,7 @@ class BotChat(
     suspend fun submit(text: String, attachments: List<Attachment>, box: Boolean = true, key: String? = null, replyTo: String? = null, answers: String? = null, card: CardEdit.Target? = null, voice: Boolean = false, unsaid: String = ""): Boolean {
         var waits = false // the answer was a message that waits its turn: it is in the bot's list, not among its runs
         val known = ownWords(all, queued).mapTo(HashSet()) { it.id }
-        val went = outbox.send(text, attachments, box, key, once = takesOnce(store.version.value.value?.features), known = known) { k ->
+        val went = outbox.send(text, attachments, box, key, once = takesOnce(store.version.value.value?.features), known = known, context = card) { k ->
             publish() // the message on its way is drawn at once
             val run = api.runBot(botId, text, attachments, k, replyTo, answers, card, voice, unsaid)
             if (replyTo != null && replying?.runId == replyTo) replying = null

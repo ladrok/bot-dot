@@ -24,7 +24,7 @@ function composerHTML(placeholder, ctx = '') {
 const PHONE_WIDTH = '(max-width: 479px)';
 const boxWords = (placeholder) => (placeholder && globalThis.matchMedia?.(PHONE_WIDTH).matches ? tr('Message') : placeholder);
 globalThis.matchMedia?.(PHONE_WIDTH).addEventListener?.('change', () => {
-  for (const ta of document.querySelectorAll('textarea[data-placeholder]')) ta.placeholder = boxWords(ta.dataset.placeholder);
+  for (const ta of document.querySelectorAll('textarea[data-placeholder]')) ta.placeholder = ta.dataset.workPlaceholder || boxWords(ta.dataset.placeholder);
 });
 
 // Files attached in a composer: uploaded right away into the bot's (or the Chief's) workspace, and
@@ -259,7 +259,7 @@ const failedSends = new Map(); // chat → { text, held, err, sent }
 // onSend(text, attachments, key) sends: a promise that rejects when the message did not go. The box empties at
 // once, so the next message can be typed, and gets the text and the files back when the send failed. The
 // message keeps its key (messageKey) until it went or is changed: sent again as it is, botdot takes it once.
-function wireComposer(form, onSend, uploadTo, chat) {
+function wireComposer(form, onSend, uploadTo, chat, reference = () => null) {
   const ta = form.text;
   const btn = form.querySelector('.send-btn');
   const files = uploadTo ? wireAttachments(form, uploadTo) : null;
@@ -287,8 +287,7 @@ function wireComposer(form, onSend, uploadTo, chat) {
     paint();
   };
   const mentions = chat ? wireMentions(form, chat, grow) : null;
-  // The message that failed last, as it was sent: { text, files, key }. Sent again with this text and these files,
-  // it is that message; an edit, or other files, makes a new one.
+  // The message that failed last, as it was sent: { text, files, context, key }. An edit to any of them makes a new one.
   let failed = null;
   const same = (a, b) => a.length === b.length && a.every((f, i) => f === b[i]);
   ta.oninput = () => { grow(); showSendNote(form, null); failed = null; }; // edited: the line goes, and its key
@@ -319,7 +318,9 @@ function wireComposer(form, onSend, uploadTo, chat) {
     if (!text && !files?.count()) return;
     if (looksLikeSecret(text) && !(await askFirst(tr('This looks like it contains a password.\n\nMessages are sent to the AI and saved on disk. Let the bot ask for it instead: it opens a secure box that goes straight into your Passwords.\n\nSend anyway?'), tr('Send')))) return;
     const held = files ? files.held() : [];
-    const sent = failed && failed.text === text && same(failed.files, held) ? failed : { text, files: held, key: messageKey() };
+    const ref = reference();
+    const context = ref ? JSON.stringify([ref.project, ref.card, ref.label]) : '';
+    const sent = failed && failed.text === text && same(failed.files, held) && failed.context === context ? failed : { text, files: held, context, key: messageKey() };
     failed = null;
     ta.value = '';
     grow();
@@ -328,7 +329,7 @@ function wireComposer(form, onSend, uploadTo, chat) {
     sendingIn.add(form);
     btn.disabled = true;
     try {
-      await onSend(text, files ? files.take() : [], sent.key);
+      await onSend(text, files ? files.take() : [], sent.key, ref);
     } catch (err) {
       if (form.isConnected === false) {
         // This box is gone: the owner opened another bot meanwhile. Said now, and back in the box with that chat.

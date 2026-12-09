@@ -10,8 +10,11 @@ import kotlinx.serialization.Serializable
  * [ManyProjects.CARD_EDIT].
  */
 object CardEdit {
+    private const val WORK_CHAT = "work-chat"
+
     /** The tile the owner pointed at: its id as the board's layout names it (`replies`, `card:<id>`), its name, and the chat the chip stands in. */
     data class Target(val project: String, val id: String, val label: String, val chat: ProjectChats.Open) {
+        val isWork: Boolean get() = id.startsWith("work:")
         /** The chat's own box carries it only while that chat is the project's manager's. */
         fun isIn(open: ProjectChats.Open): Boolean = chat == open
     }
@@ -32,11 +35,23 @@ object CardEdit {
 
     fun id(card: ProjectCard): String = "card:${card.id}"
 
+    /** A Current work row only points at the bot's own chat (ADR 336). */
+    fun workTarget(project: String, row: OverviewEntry, features: Collection<String>): Target? {
+        val bot = row.botId ?: return null
+        if (WORK_CHAT !in features || row.groupId != null || row.chatId != null) return null
+        val label = Overviews.text(row).trim().replace(Regex("\\s+"), " ")
+        return Target(project, "work:${row.id}", label, ProjectChats.Open(ProjectChats.BOT, bot))
+    }
+
     /**
      * The tile's name above a message that was about it. botdot stores a piece's name in English, so a piece is named
      * by its id in the owner's language, as the chip was; only a card made by Claude has a name of its own (its title).
      */
-    fun nameOf(ref: TileRef): String = if (ref.id in PIECES) ProjectBoard.label(ref.id) else ref.label
+    fun nameOf(ref: TileRef): String = when {
+        ref.id.startsWith("work:") -> tr("About {name}", "name" to ref.label)
+        ref.id in PIECES -> ProjectBoard.label(ref.id)
+        else -> ref.label
+    }
 
     /** The tile's name small above an owner's message that was about it ([nameOf]); null for a plain message. */
     fun about(ref: TileRef?): String? = ref?.takeIf { it.label.isNotEmpty() }?.let(::nameOf)

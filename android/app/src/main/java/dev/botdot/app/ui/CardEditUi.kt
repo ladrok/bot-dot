@@ -58,7 +58,7 @@ internal fun Modifier.cardRing(id: String): Modifier {
 
 /** Above the message box while a tile is pointed at: its name, and ✕ to send a plain message. */
 @Composable
-fun CardChip(label: String, onClear: () -> Unit) {
+fun CardChip(label: String, maxLines: Int = 1, onClear: () -> Unit) {
     val p = LocalPaper.current
     Row(
         Modifier.fillMaxWidth().padding(horizontal = Space.s16, vertical = Space.s4),
@@ -68,7 +68,7 @@ fun CardChip(label: String, onClear: () -> Unit) {
             Modifier.clip(Radius.small).background(p.fill).padding(start = Space.s12),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(label, color = p.text, fontSize = Type.s12, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Text(label, color = p.text, fontSize = Type.s12, maxLines = maxLines, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             IconButton(onClick = onClear, modifier = Modifier.size(28.dp)) {
                 Icon(Icons.Outlined.Close, tr("Remove {name} from this message", "name" to label), tint = p.muted, modifier = Modifier.size(14.dp))
             }

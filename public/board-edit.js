@@ -9,8 +9,10 @@
   const X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   const on = () => (state.features || []).includes('card-edit');
 
-  // The tile the pencil points at now: { project, id, label }, until it is sent, taken off, or its tile is gone.
+  // The tile the pencil points at, and the work reference in each bot's draft (ADR 336).
   let target = null;
+  const workDrafts = new Map();
+  const openWork = () => state.view === 'bot' ? workDrafts.get(state.botId) : null;
   let opening = false; // the chat the pencil asked for is still opening: it is not docked yet, and that is no reason to forget the tile
 
   // Where each pointable tile is in the drawn board, and the title it has: `tile` is the element that gets the ring,
@@ -30,8 +32,10 @@
   };
 
   function ring(root = document) {
+    const work = openWork();
+    const choice = work?.project === state.company?.id ? work : target;
     for (const el of $$('[data-be-ring]', root)) el.removeAttribute('data-be-ring');
-    if (target) for (const el of $$(`[data-be-tile="${CSS.escape(target.id)}"]`, root)) el.dataset.beRing = '';
+    if (choice) for (const el of $$(`[data-be-tile="${CSS.escape(choice.id)}"]`, root)) el.dataset.beRing = '';
   }
 
   // The pencils of a drawn board (company-home.js, after the tiles stand where they are), and the ring.
@@ -64,6 +68,8 @@
 
   // The pencil was pressed: the chat opens beside the board, the chip stands above its box, and the box has the focus.
   async function pick(c, id, label) {
+    const chat = Dock.defaultChat();
+    if (chat?.kind === 'bot') workDrafts.delete(chat.id);
     target = { project: c.id, id, label };
     opening = true;
     ring();
@@ -74,7 +80,18 @@
     if (box) box.focus({ preventScroll: true });
   }
 
-  // The message box of the project's own chat when it is the one open: the manager's, as Dock chooses it.
+  function pickWork(c, botId, id, label) {
+    target = null;
+    workDrafts.set(botId, { project: c.id, id, label, botId });
+    replyingTo.delete(botId);
+    drawReplyChip(botId);
+    setView('bot', botId);
+    ring();
+    sync();
+    if (matchMedia('(min-width: 1001px)').matches) replyHere();
+  }
+
+  // The box of the project's own chat when the pencil was pressed.
   function composer() {
     const c = state.company;
     const d = c && Dock.defaultChat();
@@ -87,22 +104,43 @@
   function sync() {
     // The project's chat no longer docked (the owner left the board for another chat): nothing is pointed at any more.
     if (target && !opening && (state.company?.id !== target.project || !Dock.docked())) { target = null; ring(); }
-    const mine = target ? composer() : null;
-    for (const chip of $$('.card-chip')) if (!mine || !mine.contains(chip)) chip.remove();
+    const work = openWork();
+    const choice = work || target;
+    const mine = work ? $('#view-bot form.composer') : target ? composer() : null;
+    for (const chip of $$('.card-chip')) if (!mine || !mine.contains(chip) || !!chip.dataset.work !== !!work) {
+      if (chip.dataset.work) {
+        const box = chip.closest('form')?.text;
+        if (box) {
+          delete box.dataset.workPlaceholder;
+          box.placeholder = boxWords(box.dataset.placeholder);
+          box.removeAttribute('aria-describedby');
+        }
+      }
+      chip.remove();
+      if (chip.dataset.work) ring();
+    }
     if (!mine) return;
     let chip = $('.card-chip', mine);
     if (!chip) {
       chip = document.createElement('div');
-      chip.className = 'card-chip';
+      chip.className = work ? 'card-chip work-chip' : 'card-chip';
       chip.setAttribute('role', 'group');
+      if (work) {
+        chip.dataset.work = '1';
+        mine.text.placeholder = mine.text.dataset.workPlaceholder = tr('Ask about this work…');
+        mine.text.setAttribute('aria-describedby', 'work-context');
+        ring();
+      }
       $('.composer-box', mine).before(chip);
     }
-    const sig = `${target.id}\n${target.label}`;
+    const sig = `${choice.project}\n${choice.id}\n${choice.label}`;
     if (chip.dataset.sig === sig) return;
     chip.dataset.sig = sig;
-    chip.setAttribute('aria-label', tr('About {name}', { name: target.label }));
-    chip.innerHTML = `<span class="card-chip-name">${esc(target.label)}</span><button type="button" aria-label="${esc(tr('Remove {name} from this message', { name: target.label }))}" title="${esc(tr('Remove'))}">${X}</button>`;
-    $('button', chip).onclick = () => { clear(); mine.text?.focus(); };
+    const about = tr('About {name}', { name: choice.label });
+    const title = work ? ` id="work-context" title="${esc(about)}"` : '';
+    chip.setAttribute('aria-label', about);
+    chip.innerHTML = `<span class="card-chip-name"${title}>${esc(work ? about : choice.label)}</span><button type="button" aria-label="${esc(tr('Remove {name} from this message', { name: choice.label }))}" title="${esc(tr('Remove'))}">${X}</button>`;
+    $('button', chip).onclick = () => { if (work) clearWork(work.botId); else clear(); mine.text?.focus(); };
   }
 
   function clear() {
@@ -110,26 +148,38 @@
     ring();
     sync();
   }
+  function clearWork(botId) {
+    if (workDrafts.delete(botId)) { ring(); sync(); }
+  }
 
   // What a message sent from the open chat carries: the tile and its project, or null (a plain message). kind: 'bot' or
   // 'chief'; id: the bot's id, or the Chief chat's.
   function cardFor(kind, id) {
+    const work = openWork();
+    if (kind === 'bot' && work?.botId === id && $('#view-bot form.composer')?.querySelector('.work-chip')) {
+      return { card: work.id, project: work.project, label: work.label, work };
+    }
     const c = state.company;
-    const d = on() && target && c?.id === target.project ? Dock.defaultChat() : null;
+    if (!target || c?.id !== target.project) return null;
+    const d = on() ? Dock.defaultChat() : null;
     // A tile goes only from the box that shows its chip: a chat opened from the bot list has none, and sends a plain message.
     if (d && !composer()?.querySelector('.card-chip')) return null;
     if (!d || d.kind !== kind || (kind === 'bot' ? d.id !== id : c.chiefChat !== id)) return null;
     return { card: target.id, project: target.project, label: target.label };
   }
   // The message with the tile went: the chip and the ring are done.
-  const sent = (card) => { if (card && target?.id === card.card && target.project === card.project) clear(); };
+  function sent(card) {
+    if (card?.work) {
+      if (workDrafts.get(card.work.botId) === card.work) clearWork(card.work.botId);
+    } else if (card && target?.id === card.card && target.project === card.project) clear();
+  }
 
   // The tile's name above the owner's message that was about it (a run's, a Chief chat's, a waiting one's). The server
   // stores a fixed piece's name in English (lib/project-board-note.js), so a piece is drawn by its id in the owner's
   // language, as the chip was; only a card made by Claude has a name of its own, which is its title.
   const PIECES = ['work', 'blockers', 'replies', 'calendar', 'todo', 'files'];
-  const nameOf = (card) => (PIECES.includes(card.id) ? Company.pieceLabel(card.id) || card.label : card.label);
+  const nameOf = (card) => (card.id?.startsWith('work:') ? tr('About {name}', { name: card.label }) : PIECES.includes(card.id) ? Company.pieceLabel(card.id) || card.label : card.label);
   const aboutHTML = (card) => (card && typeof card.label === 'string' && card.label ? `<span class="card-about">${esc(nameOf(card))}</span>` : '');
 
-  window.BoardEdit = { apply, sync, clear, cardFor, sent, aboutHTML };
+  window.BoardEdit = { apply, sync, clear, pickWork, clearWork, cardFor, sent, aboutHTML };
 })();

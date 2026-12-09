@@ -877,5 +877,6 @@
   "The connector on your own PC is older than this botdot needs. Run the line from Settings → Computer on the PC again to update it.": "De koppeling op je eigen pc is ouder dan deze botdot nodig heeft. Voer de regel uit Instellingen → Computer nog een keer uit op de pc om hem bij te werken.",
   "Your own PC is away since {since}. Its screen can't be shown now.": "Je eigen pc is offline sinds {since}. Het scherm ervan kan nu niet worden getoond.",
   "Your own PC is away. Its screen can't be shown now.": "Je eigen pc is offline. Het scherm ervan kan nu niet worden getoond.",
-  "The Project Manager changed. Open the file again.": "De Projectmanager is gewijzigd. Open het bestand opnieuw."
+  "The Project Manager changed. Open the file again.": "De Projectmanager is gewijzigd. Open het bestand opnieuw.",
+  "That item is no longer in Current work.": "Dit item staat niet meer onder Huidig werk."
 }

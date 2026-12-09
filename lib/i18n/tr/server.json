@@ -917,5 +917,6 @@
   "The connector on your own PC is older than this botdot needs. Run the line from Settings → Computer on the PC again to update it.": "Kendi PC'ndeki bağlayıcı bu botdot'un ihtiyaç duyduğundan eski. Güncellemek için PC'de Ayarlar → Bilgisayar'daki satırı yeniden çalıştır.",
   "Your own PC is away since {since}. Its screen can't be shown now.": "Kendi PC'n {since} tarihinden beri çevrimdışı. Ekranı şu an gösterilemiyor.",
   "Your own PC is away. Its screen can't be shown now.": "Kendi PC'n çevrimdışı. Ekranı şu an gösterilemiyor.",
-  "The Project Manager changed. Open the file again.": "Proje Yöneticisi değişti. Dosyayı yeniden açın."
+  "The Project Manager changed. Open the file again.": "Proje Yöneticisi değişti. Dosyayı yeniden açın.",
+  "That item is no longer in Current work.": "Bu öğe artık Süren işler listesinde yok."
 }

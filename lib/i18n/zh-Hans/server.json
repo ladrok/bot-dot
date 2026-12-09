@@ -868,5 +868,6 @@
   "The connector on your own PC is older than this botdot needs. Run the line from Settings → Computer on the PC again to update it.": "你自己电脑上的连接器比这个 botdot 需要的版本旧。请在电脑上重新运行设置 → 电脑里的那一行来更新。",
   "Your own PC is away since {since}. Its screen can't be shown now.": "自己的电脑自 {since} 起已离线。现在无法显示它的屏幕。",
   "Your own PC is away. Its screen can't be shown now.": "自己的电脑已离线。现在无法显示它的屏幕。",
-  "The Project Manager changed. Open the file again.": "项目经理已更换。请重新打开文件。"
+  "The Project Manager changed. Open the file again.": "项目经理已更换。请重新打开文件。",
+  "That item is no longer in Current work.": "当前工作中已没有这一项。"
 }

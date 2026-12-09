@@ -515,6 +515,7 @@ a.more-btn { text-decoration: none; }
 .cf-home [data-be-ring] { box-shadow: var(--lift), 0 0 0 1px var(--muted); }
 .card-chip { display: flex; align-items: center; gap: var(--sp-4); width: fit-content; max-width: 100%; margin: 0 0 var(--sp-8); padding: var(--sp-4) var(--sp-4) var(--sp-4) var(--sp-8); border-radius: var(--r-8); background: var(--fill); font-size: var(--fs-12); }
 .card-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.work-chip .card-chip-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
 .card-chip button { display: grid; place-items: center; flex: none; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
 .card-chip button:hover { background: var(--line-2); color: var(--text); }
 .card-chip svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
@@ -4199,6 +4200,8 @@ button.po-meta { width: 100%; padding: 0; text-align: left; font: inherit; color
 /* A board card's question in Needs you (#1885): its choices stand under its words, in the text's column; the card's tile is ringed when the row is tapped. */
 .po-who > .po-choices { grid-column: 2; margin-top: var(--sp-8); }
 button.po-meta:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.po-next { width: 12px; height: 12px; margin-left: var(--sp-4); vertical-align: text-bottom; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cf-home .po-row[data-po-work][data-be-ring] { background: var(--fill); border-radius: var(--r-8); box-shadow: none; }
 /* A project update: one card of the block kit in a chat (public/project-update.js, #1755). */
 .bubble.from-bot.pu { max-width: min(100%, 680px); width: 100%; padding: 0; background: none; box-shadow: none; border-radius: 0; line-height: 1.5; }
 .pu-card { background: var(--raise-2); box-shadow: var(--lift); border-radius: var(--r-14); overflow: hidden; text-align: left; }

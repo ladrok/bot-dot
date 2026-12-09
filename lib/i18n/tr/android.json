@@ -705,5 +705,7 @@
   "Bot": "Bot",
   "Your own PC is away.": "Kendi PC'n çevrimdışı.",
   "Your own PC is away": "Kendi PC'n çevrimdışı",
-  "Copy its files to your own PC?": "Dosyaları kendi PC'ne kopyalansın mı?"
+  "Copy its files to your own PC?": "Dosyaları kendi PC'ne kopyalansın mı?",
+  "Ask about this work…": "Bu iş hakkında sor…",
+  "About {name}": "Hakkında: {name}"
 }

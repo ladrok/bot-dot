@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import dev.botdot.app.data.Bot
+import dev.botdot.app.data.CardEdit
 import dev.botdot.app.data.CHIEF_COLOR
 import dev.botdot.app.data.Company
 import dev.botdot.app.data.FigureDef
@@ -70,6 +71,7 @@ internal fun FixedProjectOverview(ui: CompanyUi, c: Company, ways: CompanyWays, 
         }
     }
     val open = remember(c, ways) { overviewOpener(ui, c, ways) }
+    val openWork = remember(c, ways) { overviewOpener(ui, c, ways, currentWork = true) }
     // The questions waiting for the owner stand in Needs you, above, not again under Blockers.
     needsYou(snapshot?.questions().orEmpty(), open)
     Column(Modifier.fillMaxWidth().testTag("project-overview"), verticalArrangement = Arrangement.spacedBy(Space.s16)) {
@@ -77,7 +79,7 @@ internal fun FixedProjectOverview(ui: CompanyUi, c: Company, ways: CompanyWays, 
         Text(state.status, color = p.muted, fontSize = if (snapshot != null) Type.s12 else androidx.compose.ui.unit.TextUnit.Unspecified)
         SmallButton(tr("Refresh")) { request++ }
         snapshot?.let { d ->
-            OverviewSection(tr("Current work")) { OverviewRows(d.work, bots, open, dev.botdot.app.data.Overviews.noWork, sites) }
+            OverviewSection(tr("Current work")) { OverviewRows(d.work, bots, openWork, dev.botdot.app.data.Overviews.noWork, sites) }
             OverviewSection(tr("Blockers")) { OverviewRows(d.failures(), bots, open, dev.botdot.app.data.Overviews.noBlockers, sites) }
             OverviewSection(tr("Latest replies")) { OverviewRows(d.replies, bots, open, dev.botdot.app.data.Overviews.noReplies, sites) }
         }
@@ -198,9 +200,16 @@ internal fun rememberOverviewFeed(ui: CompanyUi, c: Company): OverviewState {
 }
 
 /** Where a row of the overview opens ([Overviews.open]): its team chat, its bot, a Chief chat, or the Chief. */
-internal fun overviewOpener(ui: CompanyUi, c: Company, ways: CompanyWays): (OverviewEntry) -> Unit = { x ->
+internal fun overviewOpener(ui: CompanyUi, c: Company, ways: CompanyWays, currentWork: Boolean = false): (OverviewEntry) -> Unit = { x ->
+    val app = ui.app
+    val features = app.store.version.value.value?.features.orEmpty()
     ui.app.jump = x.jump() // a question: the chat goes to its message once it is open (BotChatScreen, ChiefScreen)
-    when (val to = Overviews.open(x.destination(c, ui.bots.value, ui.app.store.version.value.value?.features))) {
+    val work = if (currentWork) CardEdit.workTarget(c.id, x, features) else null
+    if (work != null) {
+        app.cardTarget = null
+        app.workTargets[work.chat.id] = work
+    }
+    when (val to = Overviews.open(x.destination(c, ui.bots.value, features))) {
         is Overviews.Open.Team -> ways.onTeam?.invoke(to.groupId) ?: ways.onNeeds()
         is Overviews.Open.Bot -> ways.onBot(to.botId)
         Overviews.Open.ProjectChief -> ways.onChiefChat?.let { ui.openChief(c, it) }

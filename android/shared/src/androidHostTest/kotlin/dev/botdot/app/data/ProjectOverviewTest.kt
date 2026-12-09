@@ -32,6 +32,19 @@ class ProjectOverviewTest {
         assertEquals("bot/manager", todo.destination(project.copy(lead = "manager"), listOf(Bot(id = "manager", name = "Manager")), features))
     }
 
+    @Test fun currentWorkPointsAtTheSelectedRowInItsBotsChat() {
+        val work = OverviewEntry(id = "todo", botId = "writer", state = "planned", text = "Review\nthe copy")
+        val features = listOf("work-chat")
+        val target = CardEdit.workTarget("p1", work, features)!!
+        assertEquals(ProjectChats.Open(ProjectChats.BOT, "writer"), target.chat)
+        assertEquals("Review the copy", target.label)
+        assertEquals("work:todo" to "p1", CardEdit.ids(target))
+        assertEquals("Working", CardEdit.workTarget("p1", work.copy(text = "", state = "working"), features)?.label)
+        assertEquals(null, CardEdit.workTarget("p1", work, emptyList()))
+        assertEquals(null, CardEdit.workTarget("p1", work.copy(groupId = "team"), features))
+        assertEquals(null, CardEdit.workTarget("p1", work.copy(botId = null), features))
+    }
+
     @Test fun eachEntryShowsWhoseItIs() {
         val writer = Bot(id = "writer", name = "Writer")
         assertEquals(Overviews.Head.Of(writer), Overviews.head(OverviewEntry(id = "r", botId = "writer"), listOf(writer)))

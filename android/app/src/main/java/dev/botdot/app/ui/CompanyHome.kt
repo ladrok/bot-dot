@@ -120,7 +120,10 @@ internal fun CompanyHome(ui: CompanyUi, c: Company, ways: CompanyWays, overview:
     val pointed = app.cardTarget?.takeIf { it.project == c.id && chat != null && it.chat == chat }
     val handle = if (chat == null) null else CardEditHandle(pointed) { id, label ->
         app.cardTarget = dev.botdot.app.data.CardEdit.Target(c.id, id, label, chat)
-        if (chat.kind == dev.botdot.app.data.ProjectChats.BOT) ways.onBot(chat.id) else ways.onChiefChat?.invoke(chat.id)
+        if (chat.kind == dev.botdot.app.data.ProjectChats.BOT) {
+            app.workTargets.remove(chat.id)
+            ways.onBot(chat.id)
+        } else ways.onChiefChat?.invoke(chat.id)
     }
     androidx.compose.runtime.CompositionLocalProvider(LocalCardEdit provides handle) { CompanyHomeBody(ui, c, ways, overview, teamView, onTeamView, onBoard, onOverview) }
 }
@@ -173,6 +176,7 @@ private fun CompanyHomeBody(ui: CompanyUi, c: Company, ways: CompanyWays, overvi
     val one = dev.botdot.app.data.ProjectOverview.BOARD in features
     val feed = if (one && !teamView) rememberOverviewFeed(ui, c) else null
     val openEntry = remember(c, ways) { overviewOpener(ui, c, ways) }
+    val openWork = remember(c, ways) { overviewOpener(ui, c, ways, currentWork = true) }
     Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.runtime.key(c.id, overview, teamView) { rememberScrollState() }).padding(horizontal = Space.s16, vertical = Space.s12).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(Space.s16)) {
         // Its name picks another project and its gear opens its settings (#703).
         ProjectTitle(ui, c, ways, boardTools = !overview && !teamView) {
@@ -239,7 +243,7 @@ private fun CompanyHomeBody(ui: CompanyUi, c: Company, ways: CompanyWays, overvi
                 .filterNot { it.startsWith("goal:") && it.removePrefix("goal:") in ui.removingGoals }
             val tiles = ids.mapNotNull { id ->
                 when {
-                    id == "work" || id == "blockers" || id == "replies" -> feed?.let { f -> Tile(id) { m, fixed -> OverviewTile(id, f, bots, openEntry, m, fixed) } }
+                    id == "work" || id == "blockers" || id == "replies" -> feed?.let { f -> Tile(id) { m, fixed -> OverviewTile(id, f, bots, if (id == "work") openWork else openEntry, m, fixed) } }
                     id == "days" -> if (on("days")) c.day?.let { day -> Tile(id) { m, _ -> Column(m, verticalArrangement = Arrangement.spacedBy(Space.s12)) { DaysLine(c, day); c.checkin?.let { CheckinCard(ui, it, ways) } } } }
                         // An ongoing project's monthly review (#925) stands where the 90-day line would.
                         else c.checkin?.let { k -> Tile(id) { m, _ -> Box(m) { CheckinCard(ui, k, ways, ongoing = true) } } }
@@ -275,7 +279,7 @@ private fun CompanyHomeBody(ui: CompanyUi, c: Company, ways: CompanyWays, overvi
             holdAndDrag(onHold = { at -> if (flowFields.holdsLocal(at)) false else { started = true; haptic.performHapticFeedback(HapticFeedbackType.LongPress); true } })
         } else Modifier), verticalArrangement = Arrangement.spacedBy(Space.s16)) {
         if (needsTile) needsBox(Modifier)
-        feed?.let { f -> listOf("work", "blockers").filter { on(it) }.forEach { k -> OverviewTile(k, f, bots, openEntry) } }
+        feed?.let { f -> listOf("work", "blockers").filter { on(it) }.forEach { k -> OverviewTile(k, f, bots, if (k == "work") openWork else openEntry) } }
         if (on("days")) {
             c.day?.let { DaysLine(c, it) }
             c.checkin?.let { CheckinCard(ui, it, ways) }

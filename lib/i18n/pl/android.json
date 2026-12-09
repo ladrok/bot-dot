@@ -1637,5 +1637,7 @@
   "Can't use the microphone. Allow it for botdot in Android's settings.": "Nie można użyć mikrofonu. Zezwól na niego aplikacji botdot w ustawieniach Androida.",
   "Bot": "Bot",
   "Your own PC is away.": "Twój własny komputer jest niedostępny.",
-  "Your own PC is away": "Twój własny komputer jest niedostępny"
+  "Your own PC is away": "Twój własny komputer jest niedostępny",
+  "Ask about this work…": "Zapytaj o tę pracę…",
+  "About {name}": "O: {name}"
 }

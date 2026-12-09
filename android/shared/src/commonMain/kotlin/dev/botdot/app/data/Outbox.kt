@@ -329,8 +329,9 @@ class Outbox {
     var back: FailedSend?
         get() = backState.value
         private set(v) { backState.value = v }
-    /** The message from the box that failed last, as it was sent, with its key. */
-    private var failed: Pair<FailedSend, String>? = null
+    /** The message from the box that failed last, including what it pointed at. */
+    private data class Attempt(val message: FailedSend, val context: CardEdit.Target?, val key: String)
+    private var failed: Attempt? = null
     /**
      * The message that is on its way, as its chat draws it from Send until botdot answered ([SentMessage]). It goes
      * with the answer: the chat has botdot's own version by then, or the message is back in the box.
@@ -348,7 +349,7 @@ class Outbox {
      * says why, and a message from the message box ([box]) waits in [back], in front of one that already waits there.
      * A quick answer or a question card ([box] false) keeps what was tapped or typed by staying on screen, and gives
      * its own [key], the same for every send of it. A message from the box has the key it failed with when its text
-     * and files are those that failed, else a new one. [once]: see [sendNote].
+     * and files and [context] are those that failed, else a new one. [once]: see [sendNote].
      *
      * From here until [request] ends the message stands in [sent], for its chat to draw: [chat] is the chat it was
      * sent in, where one outbox serves several, and [known] the ids of the owner's messages that chat had already
@@ -357,14 +358,15 @@ class Outbox {
      */
     suspend fun send(
         text: String, attachments: List<Attachment>, box: Boolean, key: String? = null, once: Boolean = false,
-        chat: String? = null, known: Set<String> = emptySet(), draw: Boolean = true, request: suspend (String) -> Unit,
+        chat: String? = null, known: Set<String> = emptySet(), draw: Boolean = true, context: CardEdit.Target? = null,
+        request: suspend (String) -> Unit,
     ): Boolean {
         if (sending) {
             if (box) giveBack(text, attachments) // the box emptied for it: nothing typed is lost
             return false
         }
         val message = FailedSend(text, attachments)
-        val k = key ?: failed?.takeIf { box && it.first == message }?.second ?: messageKey()
+        val k = key ?: failed?.takeIf { box && it.message == message && it.context == context }?.key ?: messageKey()
         sending = true
         note = null
         sent = if (draw) SentMessage(k, text, attachments, chat, known) else null
@@ -376,7 +378,7 @@ class Outbox {
             throw e
         } catch (e: Exception) {
             if (delivered(e)) { if (box) failed = null; return true }
-            if (box) { giveBack(text, attachments); failed = message to k }
+            if (box) { giveBack(text, attachments); failed = Attempt(message, context, k) }
             note = sendNote(e, once)
             return false
         } finally {

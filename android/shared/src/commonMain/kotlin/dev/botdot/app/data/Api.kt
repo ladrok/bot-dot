@@ -447,7 +447,11 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
             if (key != null) put("key", key)
             if (replyTo != null) put("replyTo", replyTo) // a run the owner picked Reply on (#627)
             if (answers != null) put("answers", answers) // the run whose question a tapped answer or a sent card answers (#1380)
-            card?.let { put("card", it.id); put("project", it.project) } // the tile of the project's board it points at (ADR 276)
+            card?.let {
+                put("card", it.id)
+                put("project", it.project)
+                if (it.isWork) put("workLabel", it.label)
+            }
             if (voice) put("voice", true) // the owner spoke it (ADR 328): the run is asked to answer in a few short spoken sentences
             if (voice && unsaid.isNotBlank()) put("unsaid", unsaid) // what the voice had not said when their words cut it off: the bot is told (#2116)
         }),

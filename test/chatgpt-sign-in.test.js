@@ -10,6 +10,7 @@ const passkey = require('./fixtures/soft-passkey');
 const { startServer, makeBot, waitFor } = require('./helpers');
 const { projectKeyProvider, firstKey, secondKey, model: projectModel } = require('./fixtures/openai-project-key');
 const { modelServer } = require('./fixtures/custom-responses');
+const { chatServer } = require('./fixtures/chat-completions');
 
 const ISSUER = 'https://auth.openai.com';
 const RESOURCE = 'https://api.openai.com/v1';
@@ -56,6 +57,7 @@ async function openAI(t) {
     if (req.url === '/v1/responses') {
       res.writeHead(200, { 'Content-Type': 'text/event-stream' });
       const body = JSON.parse(raw);
+      if (body.observed && fixture.runGate) await fixture.runGate;
       const runEvent = body.observed && req.headers.authorization.startsWith('Bearer fixture-') && fixture.runEvent;
       const data = runEvent || fixture.event || { type: 'response.completed', response: { status: 'completed' } };
       if (fixture.native && !fixture.event) {
@@ -323,17 +325,19 @@ test('terminal refresh clears the session, while failed remote revocation still 
   assert.ok(!fs.readFileSync(path.join(srv.dir, 'config', 'chatgpt-plan.json'), 'utf8').includes('fixture-first-'));
 });
 
-test('Setup selects a plan for the Chief and two bots while project, custom and operator connections use their own keys', async (t) => {
+test('Setup selects a plan for the Chief and two bots alongside Claude and each independently keyed Codex connection', async (t) => {
   const provider = await openAI(t);
   const project = await projectKeyProvider();
   t.after(() => project.close());
   const customKey = 'fixture-chatgpt-test-custom-key';
   const custom = await modelServer(t, '/custom/v1', customKey, projectModel, 'Reply from Custom Responses.', { native: false });
+  const chatKey = 'fixture-chatgpt-test-chat-key';
+  const compatibleChat = await chatServer(t, { model: projectModel, key: chatKey });
   provider.catalog = [{ slug: projectModel, display_name: 'Plan model', visibility: 'list' }];
   provider.exchange = { expiry: 10 };
   const fixture = path.join(__dirname, 'fixtures', 'fake-codex.js');
   const srv = await startServer({ env: { ...provider.env, CODEX_BIN: fixture,
-    BOT_DOT_TEST_OPENAI_URL: project.url, BOT_DOT_CUSTOM_RESPONSES_PRIVATE_URLS: custom.baseUrl } });
+    BOT_DOT_TEST_OPENAI_URL: project.url, BOT_DOT_CUSTOM_RESPONSES_PRIVATE_URLS: [custom.baseUrl, compatibleChat.baseUrl].join(',') } });
   t.after(() => srv.stop());
   const signedOut = path.join(srv.out, 'signed-out');
   fs.writeFileSync(signedOut, '');
@@ -356,6 +360,12 @@ test('Setup selects a plan for the Chief and two bots while project, custom and 
     body: { name: 'Custom fixture', baseUrl: custom.baseUrl, model: projectModel, key: customKey } });
   assert.equal(customSaved.status, 201, JSON.stringify(customSaved.data));
   const customId = `codex:${customSaved.data.connections[0].id}:${projectModel}`;
+  const chatSaved = await srv.api('/setup/custom-responses', { method: 'POST', body: {
+    name: 'Chat Completions fixture', baseUrl: compatibleChat.baseUrl, model: projectModel, key: chatKey, protocol: 'chat-completions',
+  } });
+  assert.equal(chatSaved.status, 201, JSON.stringify(chatSaved.data));
+  const chatConnection = chatSaved.data.connections.find(({ protocol }) => protocol === 'chat-completions');
+  const chatModel = `codex:${chatConnection.id}:${projectModel}`;
   const setup = (await srv.api('/setup')).data;
   assert.equal(setup.claude.loggedIn, false);
   assert.equal(setup.chatgptReady, true);
@@ -364,49 +374,67 @@ test('Setup selects a plan for the Chief and two bots while project, custom and 
   const configure = await srv.api('/settings');
   assert.equal(configure.data.settings.chiefModel, model);
   assert.equal(configure.data.settings.defaultModel, model);
-  for (const id of [model, projectId, customId]) assert.ok(configure.data.models.some((m) => m.id === id), id);
+  for (const id of [model, projectId, customId, chatModel]) assert.ok(configure.data.models.some((m) => m.id === id), id);
   fs.unlinkSync(signedOut);
   assert.equal((await srv.api('/setup?fresh')).data.claude.loggedIn, true);
   srv.reply('Reply from Claude.');
-  const [a, b, keyBot, customBot, operatorBot, claudeBot] = await Promise.all([
+  const [a, b, keyBot, customBot, chatBot, operatorBot, claudeBot] = await Promise.all([
     makeBot(srv, { name: 'Plan writer', model }),
     makeBot(srv, { name: 'Plan reader', model }),
     makeBot(srv, { name: 'Project key bot', model: projectId }),
     makeBot(srv, { name: 'Custom Responses bot', model: customId }),
+    makeBot(srv, { name: 'Chat Completions bot', model: chatModel }),
     makeBot(srv, { name: 'Operator bot', model: operatorId }),
     makeBot(srv, { name: 'Claude bot', model: 'sonnet' }),
   ]);
   const chat = await srv.api('/chief/chats', { method: 'POST', body: {} });
   const chatId = chat.data.id;
   assert.ok(chatId, JSON.stringify(chat.data));
-  const [first, second, keyed, compatible, operator, claude, chief] = await Promise.all([
+  const gate = Promise.withResolvers();
+  t.after(gate.resolve);
+  provider.runGate = gate.promise;
+  custom.block(gate.promise);
+  compatibleChat.block(gate.promise);
+  const [first, second, keyed, compatible, completion, operator, claude, chief] = await Promise.all([
     srv.api(`/bots/${a.id}/run`, { method: 'POST', body: { prompt: 'Write the report' } }),
     srv.api(`/bots/${b.id}/run`, { method: 'POST', body: { prompt: 'Read the report' } }),
     srv.api(`/bots/${keyBot.id}/run`, { method: 'POST', body: { prompt: 'Project key request' } }),
     srv.api(`/bots/${customBot.id}/run`, { method: 'POST', body: { prompt: 'Custom Responses request' } }),
+    srv.api(`/bots/${chatBot.id}/run`, { method: 'POST', body: { prompt: 'Chat Completions request' } }),
     srv.api(`/bots/${operatorBot.id}/run`, { method: 'POST', body: { prompt: 'Operator request' } }),
     srv.api(`/bots/${claudeBot.id}/run`, { method: 'POST', body: { prompt: 'Claude request' } }),
     srv.api(`/chief/chats/${chatId}/messages`, { method: 'POST', body: { text: 'Check the report' } }),
   ]);
   assert.equal(chief.status, 201, JSON.stringify(chief.data));
-  const runs = await Promise.all([first, second, keyed, compatible, operator, claude].map(({ data }) => srv.finished(data.id)));
+  const planTurns = () => provider.calls.filter(({ path, raw }) => path === '/v1/responses' && JSON.parse(raw).observed);
+  const responsesTurn = () => custom.calls.find(({ body }) => JSON.stringify(body?.input)?.includes('Custom Responses request'));
+  const chatTurn = () => compatibleChat.calls.find(({ body }) =>
+    body.messages.some(({ content }) => content === 'Chat Completions request'));
+  await waitFor(() => planTurns().length === 3 && responsesTurn() && chatTurn(),
+    { what: 'the Chief and four bots to reach their three model connections together' });
+  gate.resolve();
+  const runs = await Promise.all([first, second, keyed, compatible, completion, operator, claude].map(({ data }) => srv.finished(data.id)));
   assert.deepEqual(runs.map(({ status, result }) => [status, result]), [
     ['success', 'Reply for Write the report'], ['success', 'Reply for Read the report'],
     ['success', 'Reply from the local OpenAI test provider.'], ['success', 'Reply from Custom Responses.'],
+    ['success', 'A Chat Completions reply.'],
     ['success', 'Reply from the local OpenAI test provider.'], ['success', 'Reply from Claude.'],
   ]);
   await waitFor(async () => (await srv.api('/chief/chats/' + chatId)).data.messages?.some((m) => JSON.stringify(m).includes('Reply for')), { what: 'the Chief to answer' });
   assert.equal(provider.calls.filter(({ raw }) => new URLSearchParams(raw).get('grant_type') === 'refresh_token').length, 1);
-  const responses = provider.calls.filter(({ path, raw }) => path === '/v1/responses' && JSON.parse(raw).observed);
+  const responses = planTurns();
   assert.equal(responses.length, 3);
   assert.ok(responses.every(({ auth }) => auth === 'Bearer fixture-fresh-access'));
   const keyedRequests = project.requests.filter(({ body }) => body?.observed);
   assert.deepEqual(Object.fromEntries(keyedRequests.map(({ key, body }) => [body.observed.prompt, key])),
     { 'Project key request': firstKey, 'Operator request': 'operator-preview' });
-  const customRequest = custom.calls.find(({ body }) => JSON.stringify(body).includes('Custom Responses request'));
+  const customRequest = responsesTurn();
   assert.equal(customRequest.authorization, `Bearer ${customKey}`);
   assert.ok(custom.calls.every(({ authorization }) => authorization === `Bearer ${customKey}`));
   assert.equal(customRequest.body.store, false);
+  const completionRequest = chatTurn();
+  assert.equal(completionRequest.authorization, `Bearer ${chatKey}`);
+  assert.ok(compatibleChat.calls.every(({ authorization }) => authorization === `Bearer ${chatKey}`));
   for (const { raw } of responses) {
     const { observed, store, background } = JSON.parse(raw);
     assert.equal(store, false);
@@ -426,7 +454,7 @@ test('Setup selects a plan for the Chief and two bots while project, custom and 
   assert.equal(held.backAt, undefined);
   const queued = await srv.api(`/bots/${a.id}/run`, { method: 'POST', body: { prompt: 'Wait for the connection' } });
   assert.equal(queued.data.status, 'queued');
-  const unrelated = await Promise.all([keyBot, customBot, operatorBot].map((bot) =>
+  const unrelated = await Promise.all([keyBot, customBot, chatBot, operatorBot].map((bot) =>
     srv.api(`/bots/${bot.id}/run`, { method: 'POST', body: { prompt: 'The other connection still works' } })));
   for (const { data } of unrelated) assert.equal((await srv.finished(data.id)).status, 'success');
   provider.runEvent = null;

@@ -2052,5 +2052,10 @@
   "ChatGPT sign-in did not finish.": "ChatGPT 로그인이 완료되지 않았어요.",
   "Use this model": "이 모델 사용",
   "Disconnect botdot in ChatGPT Settings to finish signing out.": "로그아웃을 완료하려면 ChatGPT 설정에서 botdot 연결을 해제하세요.",
-  "ChatGPT Settings": "ChatGPT 설정"
+  "ChatGPT Settings": "ChatGPT 설정",
+  "Custom model connections": "사용자 지정 모델 연결",
+  "API type": "API 유형",
+  "Responses": "Responses",
+  "Chat Completions": "Chat Completions",
+  "{api} verified for streamed text and function tools": "{api}의 텍스트 스트리밍 및 함수 호출 확인 완료"
 }

@@ -132,6 +132,7 @@ import dev.botdot.app.ui.ShareScreen
 import dev.botdot.app.ui.PausedScreen
 import dev.botdot.app.ui.SignInScreen
 import dev.botdot.app.ui.ModelSetupScreen
+import dev.botdot.app.ui.CUSTOM_CHAT_COMPLETIONS
 import dev.botdot.app.ui.VaultScreen
 import dev.botdot.app.ui.StorageScreen
 import kotlinx.coroutines.flow.first
@@ -553,10 +554,13 @@ class MainActivity : ComponentActivity() {
                         SignInScreen(app, onChangeServer = { nav.navigate("connect") })
                     }
                     composable("model-setup") {
-                        modelSetupApi?.let { api -> ModelSetupScreen(api, onSettings = { nav.navigate("settings") }, onDone = {
-                            needsModelSetup = false
-                            nav.popBackStack("home", inclusive = false)
-                        }) }
+                        modelSetupApi?.let { api ->
+                            ModelSetupScreen(api, allowsCustomChat = CUSTOM_CHAT_COMPLETIONS in features.orEmpty(),
+                                onSettings = { nav.navigate("settings") }, onDone = {
+                                    needsModelSetup = false
+                                    nav.popBackStack("home", inclusive = false)
+                                })
+                        }
                     }
                     composable("paused") {
                         PausedScreen(app)

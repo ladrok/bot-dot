@@ -2052,5 +2052,10 @@
   "ChatGPT sign-in did not finish.": "未完成 ChatGPT 登录。",
   "Use this model": "使用此模型",
   "Disconnect botdot in ChatGPT Settings to finish signing out.": "要完成退出，请在 ChatGPT 设置中断开与 botdot 的连接。",
-  "ChatGPT Settings": "ChatGPT 设置"
+  "ChatGPT Settings": "ChatGPT 设置",
+  "Custom model connections": "自定义模型连接",
+  "API type": "API 类型",
+  "Responses": "Responses",
+  "Chat Completions": "Chat Completions",
+  "{api} verified for streamed text and function tools": "已验证 {api} 支持流式文本和函数调用"
 }

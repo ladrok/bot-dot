@@ -5,13 +5,14 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 const { startServer } = require('../helpers');
 const { modelServer } = require('../fixtures/custom-responses');
+const { chatServer } = require('../fixtures/chat-completions');
 
 (async () => {
   const close = [];
   const t = { after(fn) { close.unshift(fn); } };
   const key = 'fixture-browser-responses-key';
   const first = await modelServer(t, '/gateway/one/v1', key, 'local/First:latest', 'First reply.');
-  const second = await modelServer(t, '/v1', '', 'other-model', 'Second reply.');
+  const second = await chatServer(t, { model: 'other-model' });
   const srv = await startServer({ env: { BOT_DOT_CUSTOM_RESPONSES_PRIVATE_URLS: [first.baseUrl, second.baseUrl].join(',') } });
   close.unshift(() => srv.stop());
   try {
@@ -72,16 +73,19 @@ const { modelServer } = require('../fixtures/custom-responses');
     if (!await advanced.isChecked()) await page.locator('label').filter({ has: advanced }).click();
     await page.locator('#settings-model > summary').waitFor();
     const settings = page.locator('#custom-responses');
-    await settings.getByText('Custom Responses', { exact: true }).click();
+    await settings.getByText('Custom model connections', { exact: true }).click();
     const settingsArea = settings.locator('[data-custom-responses]');
     await settingsArea.getByRole('button', { name: 'Add connection' }).click();
     await settingsArea.getByLabel('Name', { exact: true }).fill('Local model');
     await settingsArea.getByLabel('Base URL').fill(second.baseUrl);
+    await settingsArea.getByLabel('API type').selectOption('chat-completions');
     await settingsArea.getByRole('button', { name: 'Load models' }).click();
     await settingsArea.getByText('No model list. Enter a model ID.').waitFor();
     await settingsArea.getByLabel('Model ID').fill('other-model');
+    await shot('settings-chat-completions-form', settingsArea.locator('form'));
     await settingsArea.getByRole('button', { name: 'Verify and save' }).click();
     await settingsArea.getByText('Local model', { exact: true }).waitFor();
+    await settingsArea.getByText('Chat Completions verified for streamed text and function tools').waitFor();
     await shot('settings-responses', settings);
     await page.locator('#settings-model > summary').click();
     const option = page.locator('select[name="defaultModel"] optgroup[label="Local model"] option');

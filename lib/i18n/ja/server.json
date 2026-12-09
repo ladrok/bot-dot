@@ -909,5 +909,12 @@
   "Choose whether ChatGPT can run background work.": "バックグラウンド作業を許可",
   "Wait for ChatGPT sign-in to finish.": "ChatGPT へのサインインを待っています",
   "Wait for ChatGPT sign-out to finish.": "この ChatGPT 接続は利用できません。",
-  "Unknown or expired sign-in": "ChatGPT へのサインインが完了しませんでした。"
+  "Unknown or expired sign-in": "ChatGPT へのサインインが完了しませんでした。",
+  "Could not reach the Chat Completions connection. Check its address and try again.": "Chat Completionsの接続先にアクセスできませんでした。アドレスを確認して、もう一度お試しください。",
+  "This model did not complete a streamed Chat Completions reply.": "このモデルはChat Completionsのストリーミング応答を完了できませんでした。",
+  "This model did not complete the Chat Completions tool check.": "このモデルはChat Completionsの関数呼び出しの確認を完了できませんでした。",
+  "The Chat Completions connection refused access. Check the API key.": "Chat Completionsの接続先がアクセスを拒否しました。APIキーを確認してください。",
+  "The Chat Completions connection is temporarily on hold.": "Chat Completionsの接続は一時停止中です。",
+  "Choose Responses or Chat Completions.": "ResponsesまたはChat Completionsを選んでください。",
+  "Chat Completions supports text and permitted function tools for this connection.": "このChat Completions接続では、テキストと許可された関数呼び出しを利用できます。"
 }

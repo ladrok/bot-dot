@@ -416,7 +416,7 @@ function renderSettings() {
       </details>` : `<div class="bs-row"${tipAttrs(tr('Every bot uses the default. Change a bot in its settings.'))}><b>${tr('Bots with their own model')}</b><span class="bs-val">${tr('None')}</span></div>`}` : ''}
       ${state.features.includes('chatgpt-plan') ? '<details class="bs-row bs-more" id="chatgpt-settings" hidden></details>' : ''}
       ${state.features.includes('openai-project-key') ? `<details class="bs-row bs-more" id="openai-project-key"><summary><b>${tr('OpenAI project key')}</b><span class="bs-val">${tr('Checking…')}</span>${CHEV}</summary><div class="bs-body" data-openai-project-key></div></details>` : ''}
-      ${state.features.includes('custom-responses') ? `<details class="bs-row bs-more" id="custom-responses"><summary><b>${tr('Custom Responses')}</b>${CHEV}</summary><div class="bs-body" data-custom-responses role="status">${tr('Checking…')}</div></details>` : ''}
+      ${state.features.includes('custom-responses') ? `<details class="bs-row bs-more" id="custom-responses"><summary><b>${customConnectionsTitle()}</b>${CHEV}</summary><div class="bs-body" data-custom-responses role="status">${tr('Checking…')}</div></details>` : ''}
       ${computerRowHTML()}
       ${state.features.includes('token-usage') ? '<details class="bs-row bs-more" id="usage-card"></details>' : ''}
       <label class="bs-row"><b>${tr('Appearance')}</b><select id="settings-theme" aria-label="${esc(tr('Appearance'))}">${themeChoices().map(([id, name]) => `<option value="${id}"${id === Theme.choice ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select></label>

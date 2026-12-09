@@ -918,5 +918,12 @@
   "Choose whether ChatGPT can run background work.": "Werk op de achtergrond toestaan",
   "Wait for ChatGPT sign-in to finish.": "Wachten op inloggen bij ChatGPT",
   "Wait for ChatGPT sign-out to finish.": "Deze ChatGPT-verbinding is niet beschikbaar.",
-  "Unknown or expired sign-in": "Inloggen bij ChatGPT is niet voltooid."
+  "Unknown or expired sign-in": "Inloggen bij ChatGPT is niet voltooid.",
+  "Could not reach the Chat Completions connection. Check its address and try again.": "De Chat Completions-verbinding is onbereikbaar. Controleer het adres en probeer het opnieuw.",
+  "This model did not complete a streamed Chat Completions reply.": "Dit model heeft het gestreamde antwoord via Chat Completions niet afgemaakt.",
+  "This model did not complete the Chat Completions tool check.": "Dit model heeft de test van functieaanroepen via Chat Completions niet afgerond.",
+  "The Chat Completions connection refused access. Check the API key.": "De Chat Completions-verbinding heeft toegang geweigerd. Controleer de API-sleutel.",
+  "The Chat Completions connection is temporarily on hold.": "De Chat Completions-verbinding is tijdelijk gepauzeerd.",
+  "Choose Responses or Chat Completions.": "Kies Responses of Chat Completions.",
+  "Chat Completions supports text and permitted function tools for this connection.": "Deze Chat Completions-verbinding ondersteunt tekst en toegestane functieaanroepen."
 }

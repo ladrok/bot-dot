@@ -42,7 +42,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ModelSetupScreen(api: Api, onSettings: () -> Unit, onDone: () -> Unit) {
+fun ModelSetupScreen(api: Api, allowsCustomChat: Boolean, onSettings: () -> Unit, onDone: () -> Unit) {
     val p = LocalPaper.current
     val scope = rememberCoroutineScope()
     var setup by remember(api) { mutableStateOf<SetupInfo?>(null) }
@@ -77,8 +77,8 @@ fun ModelSetupScreen(api: Api, onSettings: () -> Unit, onDone: () -> Unit) {
                 ChatgptControls(api, plan, inSetup = true, onChanged = { scope.launch { load() } })
             }
             setup?.customResponses?.let { connections ->
-                FoldSection(tr("Custom Responses"), startOpen = true) {
-                    CustomResponsesControls(api, connections) { updated ->
+                FoldSection(customConnectionsTitle(allowsCustomChat), startOpen = true) {
+                    CustomResponsesControls(api, connections, allowsCustomChat) { updated ->
                         setup = setup?.copy(customResponses = updated)
                         load()
                     }

@@ -733,5 +733,10 @@
   "No model list. Enter a model ID.": "Model listesi yok. Model kimliğini gir.",
   "Custom Responses": "Özel Responses bağlantıları",
   "Open the sign-in link on the computer running botdot.": "Giriş bağlantısını botdot'un çalıştığı bilgisayarda aç.",
-  "Share sign-in link": "Giriş bağlantısını paylaş"
+  "Share sign-in link": "Giriş bağlantısını paylaş",
+  "Custom model connections": "Özel model bağlantıları",
+  "API type": "API türü",
+  "Responses": "Responses",
+  "Chat Completions": "Chat Completions",
+  "{api} verified for streamed text and function tools": "{api} için metin akışı ve işlev çağrıları doğrulandı"
 }

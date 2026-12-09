@@ -1788,7 +1788,11 @@ data class ChatgptSignOut(val revoked: Boolean = false)
 data class CustomResponsesConnection(
     val id: String, val name: String, val baseUrl: String, val model: String, val hasKey: Boolean = false,
     val status: String = "ready", val backAt: String? = null,
+    val protocol: String = "responses", val capabilities: CustomModelCapabilities? = null,
 )
+
+@Serializable
+data class CustomModelCapabilities(val streamingText: Boolean = false, val functionTools: Boolean = false)
 
 @Serializable
 internal data class CustomResponsesList(val connections: List<CustomResponsesConnection>)

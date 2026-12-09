@@ -14,7 +14,7 @@ Use the token's granted scopes, its actual model catalog and a completed streame
 
 Models refer to one registration by its local ID. A plan model can be assigned to the Chief of Staff, a bot, or the account default. Neither refreshing nor losing the grant switches the model to another credential. Codex receives the existing short-lived proxy token for its principal and role. The proxy uses the plan's current access token on the public Responses endpoint, keeps storage off and omits unsupported HTTP continuation fields. Context stays under botdot's existing chat rules and does not depend on which access token carried the turn.
 
-Botdot grants the same run-scoped tools it would grant the bot or the Chief on another Codex connection. The project key, Custom Responses and the operator's key each keep their own route.
+Botdot grants the same run-scoped tools it would grant the bot or the Chief on another Codex connection. The project key, custom Responses and Chat Completions connections, and the operator's key each keep their own route.
 
 The owner may separately allow background jobs, watches and eligible short calls to use each registration. The proxy checks that permission again before inference. Shared rooms and external calls cannot use the plan. Renewal and sign-out stop use of a revoked credential without affecting any other connection.
 

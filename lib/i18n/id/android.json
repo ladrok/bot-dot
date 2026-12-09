@@ -750,5 +750,10 @@
   "No model list. Enter a model ID.": "Daftar model tidak tersedia. Masukkan ID model.",
   "Custom Responses": "Koneksi Responses kustom",
   "Open the sign-in link on the computer running botdot.": "Buka link masuk di komputer yang menjalankan botdot.",
-  "Share sign-in link": "Bagikan link masuk"
+  "Share sign-in link": "Bagikan link masuk",
+  "Custom model connections": "Koneksi model kustom",
+  "API type": "Jenis API",
+  "Responses": "Responses",
+  "Chat Completions": "Chat Completions",
+  "{api} verified for streamed text and function tools": "{api} terverifikasi untuk streaming teks dan pemanggilan fungsi"
 }

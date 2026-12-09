@@ -909,5 +909,12 @@
   "Choose whether ChatGPT can run background work.": "Izinkan pekerjaan di latar belakang",
   "Wait for ChatGPT sign-in to finish.": "Menunggu proses masuk ke ChatGPT",
   "Wait for ChatGPT sign-out to finish.": "Koneksi ChatGPT ini tidak tersedia.",
-  "Unknown or expired sign-in": "Proses masuk ke ChatGPT belum selesai."
+  "Unknown or expired sign-in": "Proses masuk ke ChatGPT belum selesai.",
+  "Could not reach the Chat Completions connection. Check its address and try again.": "Koneksi Chat Completions tidak dapat dijangkau. Periksa alamatnya dan coba lagi.",
+  "This model did not complete a streamed Chat Completions reply.": "Model ini tidak menyelesaikan respons streaming Chat Completions.",
+  "This model did not complete the Chat Completions tool check.": "Model ini tidak menyelesaikan pengujian pemanggilan fungsi Chat Completions.",
+  "The Chat Completions connection refused access. Check the API key.": "Koneksi Chat Completions menolak akses. Periksa kunci API.",
+  "The Chat Completions connection is temporarily on hold.": "Koneksi Chat Completions dijeda sementara.",
+  "Choose Responses or Chat Completions.": "Pilih Responses atau Chat Completions.",
+  "Chat Completions supports text and permitted function tools for this connection.": "Koneksi Chat Completions ini mendukung teks dan pemanggilan fungsi yang diizinkan."
 }

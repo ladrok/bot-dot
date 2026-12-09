@@ -2052,5 +2052,10 @@
   "ChatGPT sign-in did not finish.": "ChatGPT へのサインインが完了しませんでした。",
   "Use this model": "このモデルを使う",
   "Disconnect botdot in ChatGPT Settings to finish signing out.": "サインアウトを完了するには、ChatGPT の設定で botdot の接続を解除してください。",
-  "ChatGPT Settings": "ChatGPT の設定"
+  "ChatGPT Settings": "ChatGPT の設定",
+  "Custom model connections": "カスタムモデル接続",
+  "API type": "APIの種類",
+  "Responses": "Responses",
+  "Chat Completions": "Chat Completions",
+  "{api} verified for streamed text and function tools": "{api}でテキストのストリーミングと関数呼び出しを確認済み"
 }

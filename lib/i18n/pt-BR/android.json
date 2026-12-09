@@ -796,5 +796,10 @@
   "No model list. Enter a model ID.": "Não há lista de modelos. Digite o ID do modelo.",
   "Custom Responses": "Conexões Responses personalizadas",
   "Open the sign-in link on the computer running botdot.": "Abra o link de acesso no computador em que o botdot está rodando.",
-  "Share sign-in link": "Compartilhar link de acesso"
+  "Share sign-in link": "Compartilhar link de acesso",
+  "Custom model connections": "Conexões de modelos personalizadas",
+  "API type": "Tipo de API",
+  "Responses": "Responses",
+  "Chat Completions": "Chat Completions",
+  "{api} verified for streamed text and function tools": "{api} verificada para texto em streaming e chamadas de função"
 }

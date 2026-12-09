@@ -750,5 +750,10 @@
   "No model list. Enter a model ID.": "没有模型列表。请输入模型 ID。",
   "Custom Responses": "自定义 Responses 连接",
   "Open the sign-in link on the computer running botdot.": "在运行 botdot 的电脑上打开登录链接。",
-  "Share sign-in link": "分享登录链接"
+  "Share sign-in link": "分享登录链接",
+  "Custom model connections": "自定义模型连接",
+  "API type": "API 类型",
+  "Responses": "Responses",
+  "Chat Completions": "Chat Completions",
+  "{api} verified for streamed text and function tools": "已验证 {api} 支持流式文本和函数调用"
 }

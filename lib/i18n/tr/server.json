@@ -958,5 +958,12 @@
   "Choose whether ChatGPT can run background work.": "Arka planda çalışmaya izin ver",
   "Wait for ChatGPT sign-in to finish.": "ChatGPT'ye giriş bekleniyor",
   "Wait for ChatGPT sign-out to finish.": "Bu ChatGPT bağlantısı kullanılamıyor.",
-  "Unknown or expired sign-in": "ChatGPT'ye giriş tamamlanmadı."
+  "Unknown or expired sign-in": "ChatGPT'ye giriş tamamlanmadı.",
+  "Could not reach the Chat Completions connection. Check its address and try again.": "Chat Completions bağlantısına ulaşılamadı. Adresini kontrol edip yeniden dene.",
+  "This model did not complete a streamed Chat Completions reply.": "Bu model Chat Completions üzerinden yanıt akışını tamamlamadı.",
+  "This model did not complete the Chat Completions tool check.": "Bu model Chat Completions üzerinden işlev çağrısı denetimini tamamlamadı.",
+  "The Chat Completions connection refused access. Check the API key.": "Chat Completions bağlantısı erişimi reddetti. API anahtarını kontrol et.",
+  "The Chat Completions connection is temporarily on hold.": "Chat Completions bağlantısı geçici olarak beklemede.",
+  "Choose Responses or Chat Completions.": "Responses veya Chat Completions seç.",
+  "Chat Completions supports text and permitted function tools for this connection.": "Bu Chat Completions bağlantısı metni ve izin verilen işlev çağrılarını destekler."
 }

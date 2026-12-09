@@ -2174,5 +2174,10 @@
   "ChatGPT sign-in did not finish.": "No se completó el inicio de sesión en ChatGPT.",
   "Use this model": "Usar este modelo",
   "Disconnect botdot in ChatGPT Settings to finish signing out.": "Desconecta botdot en los ajustes de ChatGPT para terminar de cerrar sesión.",
-  "ChatGPT Settings": "Ajustes de ChatGPT"
+  "ChatGPT Settings": "Ajustes de ChatGPT",
+  "Custom model connections": "Conexiones de modelos personalizadas",
+  "API type": "Tipo de API",
+  "Responses": "Responses",
+  "Chat Completions": "Chat Completions",
+  "{api} verified for streamed text and function tools": "{api} con texto en streaming y llamadas a funciones verificados"
 }

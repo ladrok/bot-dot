@@ -927,5 +927,12 @@
   "Choose whether ChatGPT can run background work.": "Permitir trabajo en segundo plano",
   "Wait for ChatGPT sign-in to finish.": "Esperando el inicio de sesión en ChatGPT",
   "Wait for ChatGPT sign-out to finish.": "Esta conexión a ChatGPT no está disponible.",
-  "Unknown or expired sign-in": "No se completó el inicio de sesión en ChatGPT."
+  "Unknown or expired sign-in": "No se completó el inicio de sesión en ChatGPT.",
+  "Could not reach the Chat Completions connection. Check its address and try again.": "No se pudo acceder a la conexión de Chat Completions. Comprueba la dirección y vuelve a intentarlo.",
+  "This model did not complete a streamed Chat Completions reply.": "Este modelo no completó la respuesta en streaming de Chat Completions.",
+  "This model did not complete the Chat Completions tool check.": "Este modelo no completó la prueba de llamadas a funciones de Chat Completions.",
+  "The Chat Completions connection refused access. Check the API key.": "La conexión de Chat Completions denegó el acceso. Comprueba la clave de API.",
+  "The Chat Completions connection is temporarily on hold.": "La conexión de Chat Completions está en pausa temporalmente.",
+  "Choose Responses or Chat Completions.": "Elige Responses o Chat Completions.",
+  "Chat Completions supports text and permitted function tools for this connection.": "Esta conexión de Chat Completions admite texto y llamadas a las funciones permitidas."
 }

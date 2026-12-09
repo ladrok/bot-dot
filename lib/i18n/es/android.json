@@ -1927,5 +1927,13 @@
   "Connect an OpenAI project key or choose another model.": "Conecta una clave de proyecto de OpenAI o elige otro modelo.",
   "Claude settings": "Ajustes de Claude",
   "Setup": "Configuración inicial",
-  "Meet your Chief of Staff": "Conoce a tu Jefe de gabinete"
+  "Meet your Chief of Staff": "Conoce a tu Jefe de gabinete",
+  "On hold": "En espera",
+  "Add connection": "Añadir conexión",
+  "Work on this connection will wait until you choose another model.": "El trabajo de esta conexión quedará en espera hasta que elijas otro modelo.",
+  "Base URL": "URL base",
+  "API key (optional)": "Clave de API (opcional)",
+  "Model ID": "ID del modelo",
+  "No model list. Enter a model ID.": "No hay lista de modelos. Escribe el ID del modelo.",
+  "Custom Responses": "Conexiones Responses personalizadas"
 }

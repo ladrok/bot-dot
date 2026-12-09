@@ -899,5 +899,21 @@
   "OpenAI refused this project key.": "OpenAI отклонила этот ключ проекта.",
   "Could not verify the OpenAI project key. Try again.": "Не удалось проверить ключ проекта OpenAI. Попробуйте ещё раз.",
   "Enter an OpenAI project key that starts with sk-proj-.": "Введите ключ проекта OpenAI, который начинается с sk-proj-.",
-  "The OpenAI project key was unavailable.": "Ключ проекта OpenAI был недоступен."
+  "The OpenAI project key was unavailable.": "Ключ проекта OpenAI был недоступен.",
+  "Reconnect the model connection or choose another model.": "Подключите модель заново или выберите другую.",
+  "Use a public HTTPS address or a private address approved by your botdot operator.": "Укажите публичный HTTPS-адрес или частный адрес, разрешённый администратором вашего botdot.",
+  "Could not reach the Responses connection. Check its address and try again.": "Не удалось связаться с сервисом Responses. Проверьте адрес и повторите попытку.",
+  "This model did not complete a streamed Responses reply.": "Модель не завершила потоковый ответ Responses.",
+  "This model did not complete the Responses tool check.": "Модель не прошла проверку инструментов Responses.",
+  "The Responses connection refused access. Check the API key.": "Сервис Responses отказал в доступе. Проверьте ключ API.",
+  "The Responses connection is temporarily on hold.": "Подключение Responses временно приостановлено.",
+  "Enter the API key again.": "Введите ключ API ещё раз.",
+  "Enter a valid API key.": "Введите действительный ключ API.",
+  "Enter a connection name of up to 60 characters.": "Введите название подключения длиной не более 60 символов.",
+  "Enter the model ID used by this connection.": "Введите ID модели, которую использует это подключение.",
+  "Keep the API key in its own field.": "Вводите ключ API только в предназначенном для него поле.",
+  "The model connection was unavailable.": "Подключение к модели было недоступно.",
+  "Only the owner can manage model connections.": "Управлять подключениями моделей может только владелец аккаунта.",
+  "Custom Responses": "Пользовательские подключения Responses",
+  "The model connection was removed.": "Подключение к модели удалено."
 }

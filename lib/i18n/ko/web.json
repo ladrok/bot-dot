@@ -2028,5 +2028,14 @@
   "Remove key": "키 삭제",
   "Verify and save": "확인 후 저장",
   "Work on this key will wait until you connect a key or choose another model.": "이 키를 사용하는 작업은 키를 연결하거나 다른 모델을 선택할 때까지 대기합니다.",
-  "Connect an OpenAI project key or choose another model.": "OpenAI 프로젝트 키를 연결하거나 다른 모델을 선택하세요."
+  "Connect an OpenAI project key or choose another model.": "OpenAI 프로젝트 키를 연결하거나 다른 모델을 선택하세요.",
+  "Custom Responses": "사용자 지정 Responses 연결",
+  "Base URL": "기본 URL",
+  "API key (optional)": "API 키(선택 사항)",
+  "Model ID": "모델 ID",
+  "On hold": "보류 중",
+  "Add connection": "연결 추가",
+  "Work on this connection will wait until you choose another model.": "다른 모델을 선택할 때까지 이 연결을 사용하는 작업이 대기합니다.",
+  "No model list. Enter a model ID.": "모델 목록이 없습니다. 모델 ID를 입력하세요.",
+  "The model connection was removed.": "모델 연결이 삭제되었습니다."
 }

@@ -2028,5 +2028,14 @@
   "Remove key": "キーを削除",
   "Verify and save": "確認して保存",
   "Work on this key will wait until you connect a key or choose another model.": "このキーを使う作業は、キーを接続するか別のモデルを選ぶまで待機します。",
-  "Connect an OpenAI project key or choose another model.": "OpenAIプロジェクトキーを接続するか、別のモデルを選んでください。"
+  "Connect an OpenAI project key or choose another model.": "OpenAIプロジェクトキーを接続するか、別のモデルを選んでください。",
+  "Custom Responses": "カスタムResponses接続",
+  "Base URL": "ベースURL",
+  "API key (optional)": "APIキー（任意）",
+  "Model ID": "モデルID",
+  "On hold": "保留中",
+  "Add connection": "接続を追加",
+  "Work on this connection will wait until you choose another model.": "別のモデルを選ぶまで、この接続を使う作業は保留されます。",
+  "No model list. Enter a model ID.": "モデル一覧を取得できません。モデルIDを入力してください。",
+  "The model connection was removed.": "モデル接続が削除されました。"
 }

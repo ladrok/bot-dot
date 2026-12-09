@@ -2141,5 +2141,14 @@
   "Remove key": "Usuń klucz",
   "Verify and save": "Sprawdź i zapisz",
   "Work on this key will wait until you connect a key or choose another model.": "Praca na tym kluczu zaczeka, aż połączysz klucz lub wybierzesz inny model.",
-  "Connect an OpenAI project key or choose another model.": "Połącz klucz projektu OpenAI lub wybierz inny model."
+  "Connect an OpenAI project key or choose another model.": "Połącz klucz projektu OpenAI lub wybierz inny model.",
+  "Custom Responses": "Własne połączenia Responses",
+  "Base URL": "Adres bazowy",
+  "API key (optional)": "Klucz API (opcjonalnie)",
+  "Model ID": "Identyfikator modelu",
+  "On hold": "Wstrzymane",
+  "Add connection": "Dodaj połączenie",
+  "Work on this connection will wait until you choose another model.": "Praca na tym połączeniu poczeka, aż wybierzesz inny model.",
+  "No model list. Enter a model ID.": "Brak listy modeli. Wpisz identyfikator modelu.",
+  "The model connection was removed.": "Połączenie modelu zostało usunięte."
 }

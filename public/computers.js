@@ -262,6 +262,7 @@ const ENDED_BY = {
   chief: tr('The Chief stopped this run before it finished.'),
   signout: tr('This run was stopped because Claude was signed out.'),
   'project-key-removed': tr('This run was stopped because the OpenAI project key was removed.'),
+  'model-connection-removed': tr('The model connection was removed.'),
   idle: tr('I stopped because nothing happened for 20 minutes: I seemed stuck. Send it again, or break it into smaller pieces.'),
   limit: tr('I stopped after 4 hours: this took too long. Send it again, or break it into smaller pieces.'),
 };

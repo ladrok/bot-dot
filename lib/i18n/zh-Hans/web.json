@@ -2028,5 +2028,14 @@
   "Remove key": "移除密钥",
   "Verify and save": "验证并保存",
   "Work on this key will wait until you connect a key or choose another model.": "使用此密钥的工作会等待，直到你连接密钥或选择其他模型。",
-  "Connect an OpenAI project key or choose another model.": "请连接 OpenAI 项目密钥或选择其他模型。"
+  "Connect an OpenAI project key or choose another model.": "请连接 OpenAI 项目密钥或选择其他模型。",
+  "Custom Responses": "自定义 Responses 连接",
+  "Base URL": "基础 URL",
+  "API key (optional)": "API 密钥（选填）",
+  "Model ID": "模型 ID",
+  "On hold": "已暂停",
+  "Add connection": "添加连接",
+  "Work on this connection will wait until you choose another model.": "使用此连接的工作会等待你选择其他模型。",
+  "No model list. Enter a model ID.": "没有模型列表。请输入模型 ID。",
+  "The model connection was removed.": "模型连接已删除。"
 }

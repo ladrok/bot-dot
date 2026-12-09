@@ -2150,5 +2150,14 @@
   "Remove key": "Удалить ключ",
   "Verify and save": "Проверить и сохранить",
   "Work on this key will wait until you connect a key or choose another model.": "Работа с этим ключом подождёт, пока вы не подключите ключ или не выберете другую модель.",
-  "Connect an OpenAI project key or choose another model.": "Подключите ключ проекта OpenAI или выберите другую модель."
+  "Connect an OpenAI project key or choose another model.": "Подключите ключ проекта OpenAI или выберите другую модель.",
+  "Custom Responses": "Пользовательские подключения Responses",
+  "Base URL": "Базовый URL",
+  "API key (optional)": "Ключ API (необязательно)",
+  "Model ID": "ID модели",
+  "On hold": "Приостановлено",
+  "Add connection": "Добавить подключение",
+  "Work on this connection will wait until you choose another model.": "Работа через это подключение подождёт, пока вы не выберете другую модель.",
+  "No model list. Enter a model ID.": "Список моделей недоступен. Введите ID модели.",
+  "The model connection was removed.": "Подключение к модели удалено."
 }

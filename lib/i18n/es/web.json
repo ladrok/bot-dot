@@ -2150,5 +2150,14 @@
   "Remove key": "Eliminar clave",
   "Verify and save": "Verificar y guardar",
   "Work on this key will wait until you connect a key or choose another model.": "Las tareas asignadas a esta clave quedarán en espera hasta que conectes una clave o elijas otro modelo.",
-  "Connect an OpenAI project key or choose another model.": "Conecta una clave de proyecto de OpenAI o elige otro modelo."
+  "Connect an OpenAI project key or choose another model.": "Conecta una clave de proyecto de OpenAI o elige otro modelo.",
+  "Custom Responses": "Conexiones Responses personalizadas",
+  "Base URL": "URL base",
+  "API key (optional)": "Clave de API (opcional)",
+  "Model ID": "ID del modelo",
+  "On hold": "En espera",
+  "Add connection": "Añadir conexión",
+  "Work on this connection will wait until you choose another model.": "El trabajo de esta conexión quedará en espera hasta que elijas otro modelo.",
+  "No model list. Enter a model ID.": "No hay lista de modelos. Escribe el ID del modelo.",
+  "The model connection was removed.": "Se eliminó la conexión del modelo."
 }

@@ -723,5 +723,13 @@
   "Claude settings": "Claude ayarları",
   "Setup": "Kurulum",
   "Meet your Chief of Staff": "Kurmay Başkanınla tanış",
-  "Checking…": "Kontrol ediliyor…"
+  "Checking…": "Kontrol ediliyor…",
+  "On hold": "Beklemede",
+  "Add connection": "Bağlantı ekle",
+  "Work on this connection will wait until you choose another model.": "Başka bir model seçene kadar bu bağlantıdaki işler bekler.",
+  "Base URL": "Temel URL",
+  "API key (optional)": "API anahtarı (isteğe bağlı)",
+  "Model ID": "Model kimliği",
+  "No model list. Enter a model ID.": "Model listesi yok. Model kimliğini gir.",
+  "Custom Responses": "Özel Responses bağlantıları"
 }

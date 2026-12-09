@@ -899,5 +899,21 @@
   "OpenAI refused this project key.": "OpenAI ha rifiutato questa chiave di progetto.",
   "Could not verify the OpenAI project key. Try again.": "Impossibile verificare la chiave di progetto OpenAI. Riprova.",
   "Enter an OpenAI project key that starts with sk-proj-.": "Inserisci una chiave di progetto OpenAI che inizi con sk-proj-.",
-  "The OpenAI project key was unavailable.": "La chiave di progetto OpenAI non era disponibile."
+  "The OpenAI project key was unavailable.": "La chiave di progetto OpenAI non era disponibile.",
+  "Reconnect the model connection or choose another model.": "Riconnetti il modello o scegline un altro.",
+  "Use a public HTTPS address or a private address approved by your botdot operator.": "Usa un indirizzo HTTPS pubblico o un indirizzo privato autorizzato da chi gestisce la tua installazione botdot.",
+  "Could not reach the Responses connection. Check its address and try again.": "Non è stato possibile raggiungere la connessione Responses. Controlla l’indirizzo e riprova.",
+  "This model did not complete a streamed Responses reply.": "Il modello non ha completato la risposta in streaming di Responses.",
+  "This model did not complete the Responses tool check.": "Il modello non ha completato la verifica degli strumenti di Responses.",
+  "The Responses connection refused access. Check the API key.": "La connessione Responses ha negato l’accesso. Controlla la chiave API.",
+  "The Responses connection is temporarily on hold.": "La connessione Responses è temporaneamente in pausa.",
+  "Enter the API key again.": "Inserisci di nuovo la chiave API.",
+  "Enter a valid API key.": "Inserisci una chiave API valida.",
+  "Enter a connection name of up to 60 characters.": "Inserisci un nome per la connessione di massimo 60 caratteri.",
+  "Enter the model ID used by this connection.": "Inserisci l’ID del modello usato da questa connessione.",
+  "Keep the API key in its own field.": "Inserisci la chiave API soltanto nel suo campo.",
+  "The model connection was unavailable.": "La connessione al modello non era disponibile.",
+  "Only the owner can manage model connections.": "Solo il titolare dell’account può gestire le connessioni ai modelli.",
+  "Custom Responses": "Connessioni Responses personalizzate",
+  "The model connection was removed.": "La connessione al modello è stata rimossa."
 }

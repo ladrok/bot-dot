@@ -740,5 +740,13 @@
   "Claude settings": "Claudeの設定",
   "Setup": "セットアップ",
   "Meet your Chief of Staff": "チーフ・オブ・スタッフに会う",
-  "Checking…": "確認中…"
+  "Checking…": "確認中…",
+  "On hold": "保留中",
+  "Add connection": "接続を追加",
+  "Work on this connection will wait until you choose another model.": "別のモデルを選ぶまで、この接続を使う作業は保留されます。",
+  "Base URL": "ベースURL",
+  "API key (optional)": "APIキー（任意）",
+  "Model ID": "モデルID",
+  "No model list. Enter a model ID.": "モデル一覧を取得できません。モデルIDを入力してください。",
+  "Custom Responses": "カスタムResponses接続"
 }

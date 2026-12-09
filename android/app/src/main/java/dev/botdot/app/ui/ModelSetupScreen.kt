@@ -64,6 +64,14 @@ fun ModelSetupScreen(api: Api, onSettings: () -> Unit, onDone: () -> Unit) {
                     }
                 }
             }
+            setup?.customResponses?.let { connections ->
+                FoldSection(tr("Custom Responses"), startOpen = true) {
+                    CustomResponsesControls(api, connections) { updated ->
+                        setup = setup?.copy(customResponses = updated)
+                        load()
+                    }
+                }
+            }
             SecondaryButton(onClick = onSettings) { Text(tr("Claude settings"), color = p.text) }
             if (error.isNotBlank()) {
                 Text(error, color = p.warnText, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })

@@ -374,12 +374,19 @@ const opensSetup = (s) => !!s && (!s.done || !setupModelReady(s));
 
 const PROJECT_KEY_PATH = '/setup/openai-project-key';
 const CUSTOM_RESPONSES_PATH = '/setup/custom-responses';
+const customChatCompletions = () => state.features?.includes('custom-chat-completions');
+const customConnectionsTitle = () => customChatCompletions() ? tr('Custom model connections') : tr('Custom Responses');
+const customProtocolLabel = (protocol) => protocol === 'chat-completions' ? tr('Chat Completions') : tr('Responses');
 
 function wireCustomResponses(area, connections, onChanged) {
   let editing = null;
+  const allowsChat = customChatCompletions();
   const formHTML = (entry) => `<form class="setup-provider" autocomplete="off">
     <label class="field">${tr('Name')}<input type="text" name="name" value="${esc(entry.name || '')}" maxlength="60" required></label>
     <label class="field">${tr('Base URL')}<input type="url" name="baseUrl" value="${esc(entry.baseUrl || '')}" maxlength="2000" autocapitalize="off" spellcheck="false" required></label>
+    ${allowsChat ? `<label class="field">${tr('API type')}<select name="protocol">
+      ${['responses', 'chat-completions'].map((protocol) => `<option value="${protocol}"${entry.protocol === protocol ? ' selected' : ''}>${customProtocolLabel(protocol)}</option>`).join('')}
+    </select></label>` : ''}
     <label class="field">${tr('API key (optional)')}<input type="password" name="key" autocomplete="off" maxlength="4096" autocapitalize="off" spellcheck="false"></label>
     ${entry.hasKey ? `<label class="toggle"><input type="checkbox" name="clearKey"> ${tr('Remove key')}</label>` : ''}
     <label class="field">${tr('Model ID')}<input type="text" name="model" value="${esc(entry.model || '')}" maxlength="256" autocapitalize="off" spellcheck="false" required></label>
@@ -391,10 +398,16 @@ function wireCustomResponses(area, connections, onChanged) {
     </div>
   </form>`;
   const line = (entry) => entry.status === 'ready' ? '' : entry.status === 'limited' ? tr('On hold') : tr('Not connected');
+  const apiLine = (entry) => {
+    const api = customProtocolLabel(entry.protocol);
+    return entry.status !== 'invalid' && entry.capabilities?.streamingText && entry.capabilities?.functionTools
+      ? tr('{api} verified for streamed text and function tools', { api }) : api;
+  };
   function draw(focus) {
     area.innerHTML = `${connections.map((entry) => `<div data-response-connection="${esc(entry.id)}">
       <div><b>${esc(entry.name)}</b>${line(entry) ? ` <span class="muted">${line(entry)}</span>` : ''}</div>
       <div class="muted">${esc(entry.model)}</div>
+      ${allowsChat && editing?.id !== entry.id ? `<div class="muted">${esc(apiLine(entry))}</div>` : ''}
       ${editing?.id === entry.id ? formHTML(editing) : `<div class="setup-actions">
         <button type="button" class="link-btn" data-edit-response>${entry.status === 'invalid' ? tr('Reconnect') : tr('Edit')}</button>
         <button type="button" class="link-btn" data-remove-response>${tr('Remove')}</button>
@@ -420,6 +433,7 @@ function wireCustomResponses(area, connections, onChanged) {
     const fields = form.elements;
     const found = $('[data-discovered-models]', form);
     const keyValue = () => fields.clearKey?.checked ? { key: '' } : fields.key.value ? { key: fields.key.value } : {};
+    const protocolValue = () => allowsChat ? { protocol: fields.protocol.value } : {};
     for (const field of [fields.baseUrl, fields.key, fields.clearKey]) field?.addEventListener('input', () => { found.hidden = true; });
     fields.clearKey?.addEventListener('change', () => {
       fields.key.disabled = fields.clearKey.checked;
@@ -438,7 +452,7 @@ function wireCustomResponses(area, connections, onChanged) {
     };
     $('[data-load-models]', form).onclick = () => {
       if (!fields.baseUrl.reportValidity()) return;
-      perform(() => api(`${CUSTOM_RESPONSES_PATH}/models`, { method: 'POST', body: { id: editing.id, baseUrl: fields.baseUrl.value, ...keyValue() } }),
+      perform(() => api(`${CUSTOM_RESPONSES_PATH}/models`, { method: 'POST', body: { id: editing.id, baseUrl: fields.baseUrl.value, ...protocolValue(), ...keyValue() } }),
         ({ models }) => {
           found.hidden = !models.length;
           if (!models.length) { say(tr('No model list. Enter a model ID.'), true); return; }
@@ -451,7 +465,7 @@ function wireCustomResponses(area, connections, onChanged) {
     form.onsubmit = (event) => {
       event.preventDefault();
       const { id } = editing;
-      const body = { name: fields.name.value, baseUrl: fields.baseUrl.value, model: fields.model.value, ...keyValue() };
+      const body = { name: fields.name.value, baseUrl: fields.baseUrl.value, model: fields.model.value, ...protocolValue(), ...keyValue() };
       fields.key.value = '';
       perform(() => api(id ? `${CUSTOM_RESPONSES_PATH}/${id}` : CUSTOM_RESPONSES_PATH, { method: id ? 'PUT' : 'POST', body }), apply);
     };
@@ -585,7 +599,7 @@ function drawSetup() {
     body: `<span data-project-key-status>${esc(projectKeyLine(projectKey))}</span><div data-openai-project-key></div>`,
   }) : '';
   const responses = state.features?.includes('custom-responses') && Array.isArray(s.customResponses) ? setupItem({
-    state: s.customResponses.some(({ status }) => status !== 'invalid') ? 'ok' : 'off', icon: '', title: tr('Custom Responses'),
+    state: s.customResponses.some(({ status }) => status !== 'invalid') ? 'ok' : 'off', icon: '', title: customConnectionsTitle(),
     body: '<div data-custom-responses></div>',
   }) : '';
   const keyOpen = !!state.setupKey && !signingIn;

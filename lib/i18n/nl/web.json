@@ -2099,5 +2099,10 @@
   "Add connection": "Verbinding toevoegen",
   "Work on this connection will wait until you choose another model.": "Werk op deze verbinding wacht tot je een ander model kiest.",
   "No model list. Enter a model ID.": "Geen modellenlijst beschikbaar. Voer een model-ID in.",
-  "The model connection was removed.": "De modelverbinding is verwijderd."
+  "The model connection was removed.": "De modelverbinding is verwijderd.",
+  "Custom model connections": "Eigen modelverbindingen",
+  "API type": "API-type",
+  "Responses": "Responses",
+  "Chat Completions": "Chat Completions",
+  "{api} verified for streamed text and function tools": "{api} getest op tekststreaming en functieaanroepen"
 }

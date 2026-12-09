@@ -915,5 +915,12 @@
   "The model connection was unavailable.": "Подключение к модели было недоступно.",
   "Only the owner can manage model connections.": "Управлять подключениями моделей может только владелец аккаунта.",
   "Custom Responses": "Пользовательские подключения Responses",
-  "The model connection was removed.": "Подключение к модели удалено."
+  "The model connection was removed.": "Подключение к модели удалено.",
+  "Could not reach the Chat Completions connection. Check its address and try again.": "Не удалось установить соединение Chat Completions. Проверьте адрес и повторите попытку.",
+  "This model did not complete a streamed Chat Completions reply.": "Модель не завершила потоковый ответ через Chat Completions.",
+  "This model did not complete the Chat Completions tool check.": "Модель не завершила проверку вызова функций через Chat Completions.",
+  "The Chat Completions connection refused access. Check the API key.": "Подключение Chat Completions отклонило запрос. Проверьте ключ API.",
+  "The Chat Completions connection is temporarily on hold.": "Подключение Chat Completions временно приостановлено.",
+  "Choose Responses or Chat Completions.": "Выберите Responses или Chat Completions.",
+  "Chat Completions supports text and permitted function tools for this connection.": "Это подключение Chat Completions поддерживает текст и вызовы разрешённых функций."
 }

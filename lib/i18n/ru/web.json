@@ -2160,5 +2160,10 @@
   "Add connection": "Добавить подключение",
   "Work on this connection will wait until you choose another model.": "Работа через это подключение подождёт, пока вы не выберете другую модель.",
   "No model list. Enter a model ID.": "Список моделей недоступен. Введите ID модели.",
-  "The model connection was removed.": "Подключение к модели удалено."
+  "The model connection was removed.": "Подключение к модели удалено.",
+  "Custom model connections": "Пользовательские подключения моделей",
+  "API type": "Тип API",
+  "Responses": "Responses",
+  "Chat Completions": "Chat Completions",
+  "{api} verified for streamed text and function tools": "{api} проверен на потоковую передачу текста и вызовы функций"
 }

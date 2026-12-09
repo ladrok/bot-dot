@@ -748,5 +748,10 @@
   "API key (optional)": "Kunci API (opsional)",
   "Model ID": "ID model",
   "No model list. Enter a model ID.": "Daftar model tidak tersedia. Masukkan ID model.",
-  "Custom Responses": "Koneksi Responses kustom"
+  "Custom Responses": "Koneksi Responses kustom",
+  "Custom model connections": "Koneksi model kustom",
+  "API type": "Jenis API",
+  "Responses": "Responses",
+  "Chat Completions": "Chat Completions",
+  "{api} verified for streamed text and function tools": "{api} terverifikasi untuk streaming teks dan pemanggilan fungsi"
 }

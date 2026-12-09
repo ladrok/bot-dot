@@ -897,5 +897,12 @@
   "The model connection was unavailable.": "模型连接不可用。",
   "Only the owner can manage model connections.": "只有账号所有者可以管理模型连接。",
   "Custom Responses": "自定义 Responses 连接",
-  "The model connection was removed.": "模型连接已删除。"
+  "The model connection was removed.": "模型连接已删除。",
+  "Could not reach the Chat Completions connection. Check its address and try again.": "无法连接到 Chat Completions。请检查地址后重试。",
+  "This model did not complete a streamed Chat Completions reply.": "此模型未完成 Chat Completions 流式回复。",
+  "This model did not complete the Chat Completions tool check.": "此模型未完成 Chat Completions 函数调用检查。",
+  "The Chat Completions connection refused access. Check the API key.": "Chat Completions 连接拒绝访问。请检查 API 密钥。",
+  "The Chat Completions connection is temporarily on hold.": "Chat Completions 连接已暂时暂停。",
+  "Choose Responses or Chat Completions.": "请选择 Responses 或 Chat Completions。",
+  "Chat Completions supports text and permitted function tools for this connection.": "此 Chat Completions 连接支持文本和调用已获准的函数。"
 }

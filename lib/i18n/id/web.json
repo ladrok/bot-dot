@@ -2038,5 +2038,10 @@
   "Add connection": "Tambah koneksi",
   "Work on this connection will wait until you choose another model.": "Pekerjaan pada koneksi ini akan menunggu sampai kamu memilih model lain.",
   "No model list. Enter a model ID.": "Daftar model tidak tersedia. Masukkan ID model.",
-  "The model connection was removed.": "Koneksi model telah dihapus."
+  "The model connection was removed.": "Koneksi model telah dihapus.",
+  "Custom model connections": "Koneksi model kustom",
+  "API type": "Jenis API",
+  "Responses": "Responses",
+  "Chat Completions": "Chat Completions",
+  "{api} verified for streamed text and function tools": "{api} terverifikasi untuk streaming teks dan pemanggilan fungsi"
 }

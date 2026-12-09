@@ -2160,5 +2160,10 @@
   "Add connection": "Ajouter une connexion",
   "Work on this connection will wait until you choose another model.": "Le travail sur cette connexion attendra que vous choisissiez un autre modèle.",
   "No model list. Enter a model ID.": "Aucune liste de modèles disponible. Saisissez un identifiant de modèle.",
-  "The model connection was removed.": "La connexion au modèle a été supprimée."
+  "The model connection was removed.": "La connexion au modèle a été supprimée.",
+  "Custom model connections": "Connexions de modèles personnalisées",
+  "API type": "Type d’API",
+  "Responses": "Responses",
+  "Chat Completions": "Chat Completions",
+  "{api} verified for streamed text and function tools": "{api} vérifiée pour le texte en continu et les appels de fonctions"
 }

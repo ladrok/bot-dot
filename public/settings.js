@@ -399,12 +399,12 @@ function renderSettings() {
           </div>
         </form>
       </details>
-      ${state.features.includes('chatgpt-plan') ? '<details class="bs-row bs-more" id="chatgpt-settings" hidden></details>' : ''}
       ${typeof Proxies !== 'undefined' ? Proxies.rowHTML() : ''}
       ${custom.length ? `<details class="bs-row bs-more">
         <summary><b>${tr('Bots with their own model')}</b><span class="bs-val">${custom.length}</span>${CHEV}</summary>
         <div class="bs-body">${custom.map((b) => `<button type="button" class="settings-bot" data-edit-bot="${esc(b.id)}"><span>${botLabel(b)}</span><span class="muted">${esc(llmSummary(b.model, b.effort))}</span></button>`).join('')}</div>
       </details>` : `<div class="bs-row"${tipAttrs(tr('Every bot uses the default. Change a bot in its settings.'))}><b>${tr('Bots with their own model')}</b><span class="bs-val">${tr('None')}</span></div>`}` : ''}
+      ${state.features.includes('chatgpt-plan') ? '<details class="bs-row bs-more" id="chatgpt-settings" hidden></details>' : ''}
       ${computerRowHTML()}
       ${state.features.includes('token-usage') ? '<details class="bs-row bs-more" id="usage-card"></details>' : ''}
       <label class="bs-row"><b>${tr('Appearance')}</b><select id="settings-theme" aria-label="${esc(tr('Appearance'))}">${themeChoices().map(([id, name]) => `<option value="${id}"${id === Theme.choice ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select></label>

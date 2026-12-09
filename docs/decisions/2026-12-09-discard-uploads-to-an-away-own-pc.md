@@ -1,0 +1,1 @@
+2026-12-09: When an upload targets an away own PC, botdot discards the body up to the workspace upload limit before answering 409. This keeps the front door's write from failing on a closed Unix socket before it reads the refusal. Changing only the test client was rejected because a real upload uses the same front door forwarding. (#2142)

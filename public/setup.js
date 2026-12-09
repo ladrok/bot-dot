@@ -1,8 +1,7 @@
 // ---------- setup ----------
 
-// A checklist of what botdot needs: Claude (required), then the bots' computers, your phone, the
-// time zone, and optional extras. Shown on first start and while Claude isn't signed in; also at its
-// address, #setup. Signing in to Claude again later is in Settings → Claude.
+// The account's first model connection, name, computers, phone, time zone and optional extras.
+// For a supported local install the owner can choose a ChatGPT model for Setup or connect it in Settings.
 const deviceTimezone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; } };
 
 // The six lines a bot's key can say, in the order a new owner meets them (#1699): its example bot (a colour of
@@ -369,7 +368,7 @@ function wireClaudeKey(root, c, redraw) {
   }
 }
 // First start, or Claude is known not to be signed in: the page opens on Setup. Not for a check that could not tell.
-const opensSetup = (s) => !!s && (!s.done || (!s.claude?.loggedIn && !claudeUnknown(s.claude)));
+const opensSetup = (s) => !!s && (!s.done || (!s.chatgptModel && !s.claude?.loggedIn && !claudeUnknown(s.claude)));
 // Setup's Claude item: signed in, a check that could not tell (its sentence, and the way to sign in stays), or the step to do.
 // keyOpen: the API key's box is open.
 function claudeSetupItem(c, signingIn, keyOpen = false) {
@@ -408,6 +407,7 @@ function drawSetup() {
   const signingIn = !!state.setupLogin;
 
   const unknown = !!claudeUnknown(c);
+  const ready = c.loggedIn || s.chatgptReady;
   const keyOpen = !!state.setupKey && !signingIn;
   const claude = claudeSetupItem(c, signingIn, keyOpen) + (keyOpen ? claudeKeyBox(false) : '') + (state.setupProvider && !signingIn ? claudeProviderBox(false) : '');
   const loginBox = signingIn ? `<div class="card setup-login">
@@ -460,7 +460,8 @@ function drawSetup() {
 
   root.innerHTML = `
     ${PAGE_BACK}
-    <div class="section-head"><div><h1>${tr('Setup')}</h1>${unknown || c.loggedIn ? '' : `<p>${tr('One step and botdot is ready.')}</p>`}</div></div>
+    <div class="section-head"><div><h1>${tr('Setup')}</h1>${unknown || ready ? '' : `<p>${tr('One step and botdot is ready.')}</p>`}</div></div>
+    ${s.chatgpt ? '<div id="chatgpt-setup"></div>' : ''}
     ${claude}${loginBox}
     ${chiefNameSetupItem(s)}
     ${adv ? computers : ''}${phone}${tz}
@@ -468,11 +469,12 @@ function drawSetup() {
     ${extras.join('')}` : ''}
     ${botStatesCard()}
     ${state.bots.length ? '' : `<p class="muted settings-hint">${tr('Moving from another botdot?')} <button type="button" class="link-btn" id="restore-open">${tr('Restore a backup')}</button></p>`}
-    <div class="settings-foot"><button class="btn primary" id="setup-done" ${c.loggedIn || unknown ? '' : 'disabled'}>${s.done ? tr('Back to your bots') : tr('Meet your Chief of Staff')}</button></div>`;
+    <div class="settings-foot"><button class="btn primary" id="setup-done" ${ready || unknown ? '' : 'disabled'}>${s.done ? tr('Back to your bots') : tr('Meet your Chief of Staff')}</button></div>`;
 
   const redraw = () => drawSetup();
   const onClick = (sel, fn) => { const el = $(sel, root); if (el) el.onclick = fn; };
   wireClaudeKey(root, c, redraw);
+  drawChatgptCard($('#chatgpt-setup', root), true);
   onClick('#restore-open', openRestoreDialog);
   onClick('#claude-login', async (e) => {
     e.target.disabled = true;

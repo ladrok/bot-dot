@@ -12,4 +12,10 @@ The account server keeps a private, atomically replaced file in its local config
 
 Use the token's granted scopes, its actual model catalog and a completed streamed Responses request to decide which connection is ready. A readiness test sends a fixed instruction with no account data. A hold without a reported reset belongs to that connection and has no inferred end time.
 
+Models refer to one registration by its local ID. A plan model can be assigned to the Chief of Staff, a bot, or the account default. Neither refreshing nor losing the grant switches the model to another credential. Codex receives the existing short-lived proxy token for its principal and role. The proxy uses the plan's current access token on the public Responses endpoint, keeps storage off and omits unsupported HTTP continuation fields. Context stays under botdot's existing chat rules and does not depend on which access token carried the turn.
+
+The owner may separately allow background jobs, watches and eligible short calls to use each registration. The proxy checks that permission again before inference. Shared rooms and external calls cannot use the plan. Renewal and sign-out stop use of a revoked credential without affecting any other connection.
+
+The web page and Android use the existing Setup and Settings entry points. The system browser on the local computer receives the callback. Android can share the one-use launch link so the owner can open it on that computer.
+
 See OpenAI's current [registration and sign-in](https://developers.openai.com/siwc/token-sharing-open-source/sign-in), [account sessions](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions) and [models and inference](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference) documentation.

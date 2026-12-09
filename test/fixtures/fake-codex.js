@@ -37,15 +37,21 @@ read.on('line', async (line) => {
       sandbox: thread.sandbox, approvals: thread.approvalPolicy, codexHome: process.env.CODEX_HOME,
       openaiKey: Object.values(process.env).includes('openai-test-key'),
       claudeToken: !!process.env.CLAUDE_CODE_OAUTH_TOKEN,
+      planToken: Object.values(process.env).some((value) => /fixture-(first|fresh)-(access|refresh)/.test(value)),
       promptInArgs: process.argv.some((arg) => arg.includes(prompt)),
     };
     const model = await fetch(`${url}/responses`, {
       method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: thread.model, stream: true, store: true, observed, toolsListed: tools, servers }),
+      body: JSON.stringify({ model: thread.model, stream: true, store: true, input: [{ role: 'user', content: prompt }], observed, toolsListed: tools, servers }),
     });
     if (!model.ok) throw new Error(`The run's model connection answered ${model.status}`);
     const frame = JSON.parse((await model.text()).split('\n')[0].replace(/^data: /, ''));
     const fixture = frame.fixture;
+    if (frame.type === 'response.failed') {
+      reply({ turn: { id: turnId, status: 'inProgress' } });
+      event('turn/completed', { threadId, turn: { id: turnId, status: 'failed' } });
+      return;
+    }
     if (!fixture) fs.writeFileSync('codex-test.json', JSON.stringify({ ...observed, tools: tools.self }));
     reply({ turn: { id: turnId, status: 'inProgress' } });
     let output;

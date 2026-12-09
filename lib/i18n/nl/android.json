@@ -746,5 +746,7 @@
   "Your own PC is away.": "Je eigen pc is offline.",
   "Your own PC is away": "Je eigen pc is offline",
   "Ask about this work…": "Vraag naar dit werk…",
-  "About {name}": "Over {name}"
+  "About {name}": "Over {name}",
+  "Open the sign-in link on the computer running botdot.": "Open de inloglink op de computer waarop botdot draait.",
+  "Share sign-in link": "Inloglink delen"
 }

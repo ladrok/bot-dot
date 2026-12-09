@@ -2016,5 +2016,19 @@
   "Your bots will work on the Boat PC, with empty folders. Their files stay on your own PC.": "ボットはBoat PCで、空のフォルダーで作業します。ファイルは自分のPCに残ります。",
   "Your own PC is away.": "自分のPCに接続できません。",
   "Your own PC is away": "自分のPCに接続できません",
-  "Ask about this work…": "この作業について質問する…"
+  "Ask about this work…": "この作業について質問する…",
+  "Signed out": "サインアウト済み",
+  "Sign in again": "再サインイン",
+  "ChatGPT has paused requests. Check the connection to try again.": "ChatGPT のリクエストが一時停止しています。接続を確認してから再試行してください。",
+  "This account or workspace cannot use a ChatGPT plan in botdot.": "このアカウントまたはワークスペースでは、botdot で ChatGPT プランを使えません。",
+  "ChatGPT plan access needs your consent.": "ChatGPT プランの利用を許可してください。",
+  "Connection needs a check": "接続の確認が必要です",
+  "Check connection": "接続を確認",
+  "Continue with ChatGPT": "ChatGPT で続ける",
+  "Allow background work": "バックグラウンド作業を許可",
+  "Waiting for ChatGPT sign-in": "ChatGPT へのサインインを待っています",
+  "ChatGPT sign-in did not finish.": "ChatGPT へのサインインが完了しませんでした。",
+  "Use this model": "このモデルを使う",
+  "Disconnect botdot in ChatGPT Settings to finish signing out.": "サインアウトを完了するには、ChatGPT の設定で botdot の接続を解除してください。",
+  "ChatGPT Settings": "ChatGPT の設定"
 }

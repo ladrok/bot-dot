@@ -892,5 +892,17 @@
   "Your own PC is away since {since}. Its screen can't be shown now.": "Tu PC propio está sin conexión desde {since}. Su pantalla no se puede mostrar ahora.",
   "Your own PC is away. Its screen can't be shown now.": "Tu PC propio está sin conexión. Su pantalla no se puede mostrar ahora.",
   "The Project Manager changed. Open the file again.": "Ha cambiado el Gestor del proyecto. Vuelve a abrir el archivo.",
-  "That item is no longer in Current work.": "Este elemento ya no aparece en Trabajo en curso."
+  "That item is no longer in Current work.": "Este elemento ya no aparece en Trabajo en curso.",
+  "ChatGPT is waiting for you to check its connection in Settings.": "Comprueba la conexión a ChatGPT en Ajustes para continuar el trabajo.",
+  "Shared rooms and outside calls cannot use ChatGPT plans.": "Las salas compartidas y las llamadas externas no pueden usar planes de ChatGPT.",
+  "This ChatGPT connection is unavailable.": "Esta conexión a ChatGPT no está disponible.",
+  "This model is unavailable on your ChatGPT connection.": "Este modelo no está disponible en tu conexión a ChatGPT.",
+  "Allow background work for this ChatGPT connection in Settings.": "Permite en Ajustes el trabajo en segundo plano para esta conexión a ChatGPT.",
+  "Return to botdot to check your ChatGPT connection.": "Vuelve a botdot para comprobar tu conexión a ChatGPT.",
+  "ChatGPT could not check this connection. Try again.": "Hay que comprobar la conexión",
+  "Connect ChatGPT before allowing background work.": "Esta conexión a ChatGPT no está disponible.",
+  "Choose whether ChatGPT can run background work.": "Permitir trabajo en segundo plano",
+  "Wait for ChatGPT sign-in to finish.": "Esperando el inicio de sesión en ChatGPT",
+  "Wait for ChatGPT sign-out to finish.": "Esta conexión a ChatGPT no está disponible.",
+  "Unknown or expired sign-in": "No se completó el inicio de sesión en ChatGPT."
 }

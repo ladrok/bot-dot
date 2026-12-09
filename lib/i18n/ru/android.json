@@ -770,5 +770,7 @@
   "Your own PC is away.": "Нет связи с твоим ПК.",
   "Your own PC is away": "Нет связи с твоим ПК",
   "Ask about this work…": "Спросите об этой работе…",
-  "About {name}": "Подробнее: {name}"
+  "About {name}": "Подробнее: {name}",
+  "Open the sign-in link on the computer running botdot.": "Откройте ссылку для входа на компьютере, где работает botdot.",
+  "Share sign-in link": "Поделиться ссылкой для входа"
 }

@@ -2138,5 +2138,19 @@
   "Your bots will work on the Boat PC, with empty folders. Their files stay on your own PC.": "I tuoi bot lavoreranno sul Boat PC, con cartelle vuote. I loro file restano sul tuo PC personale.",
   "Your own PC is away.": "Il tuo PC è offline.",
   "Your own PC is away": "Il tuo PC è offline",
-  "Ask about this work…": "Chiedi di questo lavoro…"
+  "Ask about this work…": "Chiedi di questo lavoro…",
+  "Signed out": "Disconnesso",
+  "Sign in again": "Accedi di nuovo",
+  "ChatGPT has paused requests. Check the connection to try again.": "ChatGPT ha sospeso le richieste. Verifica la connessione per riprovare.",
+  "This account or workspace cannot use a ChatGPT plan in botdot.": "Questo account o spazio di lavoro non può usare un piano ChatGPT in botdot.",
+  "ChatGPT plan access needs your consent.": "Autorizza l’uso del tuo piano ChatGPT.",
+  "Connection needs a check": "Connessione da verificare",
+  "Check connection": "Verifica connessione",
+  "Continue with ChatGPT": "Continua con ChatGPT",
+  "Allow background work": "Consenti lavoro in background",
+  "Waiting for ChatGPT sign-in": "In attesa dell’accesso a ChatGPT",
+  "ChatGPT sign-in did not finish.": "L’accesso a ChatGPT non è stato completato.",
+  "Use this model": "Usa questo modello",
+  "Disconnect botdot in ChatGPT Settings to finish signing out.": "Scollega botdot nelle impostazioni di ChatGPT per completare la disconnessione.",
+  "ChatGPT Settings": "Impostazioni di ChatGPT"
 }

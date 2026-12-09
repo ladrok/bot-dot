@@ -770,5 +770,7 @@
   "Your own PC is away.": "Ton PC perso est hors ligne.",
   "Your own PC is away": "Ton PC perso est hors ligne",
   "Ask about this work…": "Poser une question sur ce travail…",
-  "About {name}": "À propos de {name}"
+  "About {name}": "À propos de {name}",
+  "Open the sign-in link on the computer running botdot.": "Ouvre le lien de connexion sur l’ordinateur où tourne botdot.",
+  "Share sign-in link": "Partager le lien de connexion"
 }

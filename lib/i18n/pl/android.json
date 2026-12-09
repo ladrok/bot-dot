@@ -1639,5 +1639,7 @@
   "Your own PC is away.": "Twój własny komputer jest niedostępny.",
   "Your own PC is away": "Twój własny komputer jest niedostępny",
   "Ask about this work…": "Zapytaj o tę pracę…",
-  "About {name}": "O: {name}"
+  "About {name}": "O: {name}",
+  "Open the sign-in link on the computer running botdot.": "Otwórz link do logowania na komputerze, na którym działa botdot.",
+  "Share sign-in link": "Udostępnij link do logowania"
 }

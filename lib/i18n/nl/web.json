@@ -2077,5 +2077,19 @@
   "Your bots will work on the Boat PC, with empty folders. Their files stay on your own PC.": "Je bots werken op de Boat PC, met lege mappen. Hun bestanden blijven op je eigen pc.",
   "Your own PC is away.": "Je eigen pc is offline.",
   "Your own PC is away": "Je eigen pc is offline",
-  "Ask about this work…": "Vraag naar dit werk…"
+  "Ask about this work…": "Vraag naar dit werk…",
+  "Signed out": "Uitgelogd",
+  "Sign in again": "Opnieuw inloggen",
+  "ChatGPT has paused requests. Check the connection to try again.": "ChatGPT heeft aanvragen gepauzeerd. Controleer de verbinding om het opnieuw te proberen.",
+  "This account or workspace cannot use a ChatGPT plan in botdot.": "Dit account of deze werkruimte kan in botdot geen ChatGPT-abonnement gebruiken.",
+  "ChatGPT plan access needs your consent.": "Geef toestemming om je ChatGPT-abonnement te gebruiken.",
+  "Connection needs a check": "Controle van verbinding nodig",
+  "Check connection": "Verbinding controleren",
+  "Continue with ChatGPT": "Doorgaan met ChatGPT",
+  "Allow background work": "Werk op de achtergrond toestaan",
+  "Waiting for ChatGPT sign-in": "Wachten op inloggen bij ChatGPT",
+  "ChatGPT sign-in did not finish.": "Inloggen bij ChatGPT is niet voltooid.",
+  "Use this model": "Dit model gebruiken",
+  "Disconnect botdot in ChatGPT Settings to finish signing out.": "Ontkoppel botdot in de ChatGPT-instellingen om het uitloggen af te ronden.",
+  "ChatGPT Settings": "ChatGPT-instellingen"
 }

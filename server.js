@@ -13,6 +13,7 @@ const fs = require('./lib/principal-fs');
 const path = require('path');
 const { Readable } = require('stream'); // a held request of the Chief's, done on the owner's yes (replayAsChief)
 const B = require('./lib/bots');
+const chatgptPlan = require('./lib/chatgpt-plan');
 const boatStream = require('./lib/boat-stream');
 const botFiles = require('./lib/bot-files'); // a bot's files, for a held card's title (#235)
 const audit = require('./lib/audit').create(B.DATA_DIR);
@@ -433,7 +434,7 @@ async function versionInfo() {
   const u = await updates.status().catch(() => null);
   const revision = u?.version?.revision || GIT_REV;
   // whatsNew: the newest note this version ships, so the front door can say what a waiting update brings (#303).
-  return { app: 'bot-dot', version: PKG_VERSION, revision, short: revision ? revision.slice(0, 7) : null, apiVersion: API_VERSION, features: [...(UPDATES_BY_ADMIN ? FEATURES.filter((f) => f !== 'updates') : FEATURES), ...(push.relayOn() ? ['apns-push'] : [])], docker: fs.existsSync('/.dockerenv'), boat: B.boatReady(), android: withoutFile(androidApp() || {}), whatsNew: whatsNew.newest(), web: pageStamp() };
+  return { app: 'bot-dot', version: PKG_VERSION, revision, short: revision ? revision.slice(0, 7) : null, apiVersion: API_VERSION, features: [...(UPDATES_BY_ADMIN ? FEATURES.filter((f) => f !== 'updates') : FEATURES), ...(push.relayOn() ? ['apns-push'] : []), ...(chatgptPlan.available ? ['chatgpt-plan'] : [])], docker: fs.existsSync('/.dockerenv'), boat: B.boatReady(), android: withoutFile(androidApp() || {}), whatsNew: whatsNew.newest(), web: pageStamp() };
 }
 
 // What needs the owner, now: for the feed's first message and to notice changes.
@@ -560,7 +561,7 @@ function withHeld(claude) {
   const at = B.limitBackAt(own);
   const held = B.heldNow().filter((h) => h.connection !== own);
   // `backAtName` names whose limit `backAt` is when it is not Claude's: the account default is a provider that reached its own.
-  return { ...claude, ...(at ? { backAt: at, ...(own !== 'claude' ? { backAtName: B.connectionName(own) } : {}) } : {}), ...(held.length ? { held } : {}) };
+  return { ...claude, ...(chatgptPlan.isConnection(own) ? { loggedIn: true } : {}), ...(at ? { backAt: at, ...(own !== 'claude' ? { backAtName: B.connectionName(own) } : {}) } : {}), ...(held.length ? { held } : {}) };
 }
 const heldSig = () => JSON.stringify({ own: B.defaultConnection(), held: B.heldNow() });
 let heldSeen = null; // what the apps were last told is held (heldSig), so that a hold that moved without the sign-in is said too
@@ -570,6 +571,13 @@ function tellClaude(loggedIn) {
 }
 // A limit was reached, moved or reset: the apps are told, with the sign-in as the server last saw it.
 B.onLimit(() => tellClaude(claudeSeen ?? !B.isClaudeOut(B.defaultConnection())));
+chatgptPlan.onChange((connection, status) => {
+  if (status === 'signed_out' || status === 'reconnect') {
+    B.stopAllRuns('signout', connection);
+    chief.stopAll('signout', connection);
+  }
+  feed.emit('chatgpt', {});
+});
 // Checked once a minute: it costs a process.
 setInterval(() => { claudeStatus().catch(() => null); }, 60_000).unref();
 // The account's Boat PC that boat.dev can't save (#901): the feed's `boat_unsaved` with the whole list
@@ -1159,7 +1167,10 @@ async function handle(req, res) {
   });
   let url;
   try { url = new URL(req.url, `http://${req.headers.host}`); } catch { throw httpError(400, 'Bad address'); }
-  if (chatgptBrowser.callbackPath(url.pathname)) return chatgptRoute.browser(req, res, url, req.socket[FROM_FRONT_DOOR]);
+  if (chatgptBrowser.callbackPath(url.pathname)) {
+    req.lang = readerLanguage(req);
+    return chatgptRoute.browser(req, res, url, req.socket[FROM_FRONT_DOOR]);
+  }
   if (url.pathname === '/connectors/done') {
     // Where Composio's sign-in page sends you back to. The web page notices the new connection itself. No script:
     // a tab the page didn't open can't close itself anyway, so the page says to.

@@ -724,5 +724,7 @@
   "Your own PC is away.": "自己的电脑已离线。",
   "Your own PC is away": "自己的电脑已离线",
   "Ask about this work…": "询问这项工作…",
-  "About {name}": "关于 {name}"
+  "About {name}": "关于 {name}",
+  "Open the sign-in link on the computer running botdot.": "在运行 botdot 的电脑上打开登录链接。",
+  "Share sign-in link": "分享登录链接"
 }

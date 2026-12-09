@@ -923,5 +923,17 @@
   "Your own PC is away since {since}. Its screen can't be shown now.": "Kendi PC'n {since} tarihinden beri çevrimdışı. Ekranı şu an gösterilemiyor.",
   "Your own PC is away. Its screen can't be shown now.": "Kendi PC'n çevrimdışı. Ekranı şu an gösterilemiyor.",
   "The Project Manager changed. Open the file again.": "Proje Yöneticisi değişti. Dosyayı yeniden açın.",
-  "That item is no longer in Current work.": "Bu öğe artık Süren işler listesinde yok."
+  "That item is no longer in Current work.": "Bu öğe artık Süren işler listesinde yok.",
+  "ChatGPT is waiting for you to check its connection in Settings.": "Çalışmaya devam etmek için Ayarlar'da ChatGPT bağlantısını kontrol et.",
+  "Shared rooms and outside calls cannot use ChatGPT plans.": "Ortak odalar ve dışarıdan çağrılar ChatGPT planlarını kullanamaz.",
+  "This ChatGPT connection is unavailable.": "Bu ChatGPT bağlantısı kullanılamıyor.",
+  "This model is unavailable on your ChatGPT connection.": "Bu model ChatGPT bağlantında kullanılamıyor.",
+  "Allow background work for this ChatGPT connection in Settings.": "Ayarlar'da bu ChatGPT bağlantısı için arka planda çalışmaya izin ver.",
+  "Return to botdot to check your ChatGPT connection.": "ChatGPT bağlantını kontrol etmek için botdot'a dön.",
+  "ChatGPT could not check this connection. Try again.": "Bağlantı kontrol edilmeli",
+  "Connect ChatGPT before allowing background work.": "Bu ChatGPT bağlantısı kullanılamıyor.",
+  "Choose whether ChatGPT can run background work.": "Arka planda çalışmaya izin ver",
+  "Wait for ChatGPT sign-in to finish.": "ChatGPT'ye giriş bekleniyor",
+  "Wait for ChatGPT sign-out to finish.": "Bu ChatGPT bağlantısı kullanılamıyor.",
+  "Unknown or expired sign-in": "ChatGPT'ye giriş tamamlanmadı."
 }

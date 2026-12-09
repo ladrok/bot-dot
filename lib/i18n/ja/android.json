@@ -724,5 +724,7 @@
   "Your own PC is away.": "自分のPCに接続できません。",
   "Your own PC is away": "自分のPCに接続できません",
   "Ask about this work…": "この作業について質問する…",
-  "About {name}": "{name}について"
+  "About {name}": "{name}について",
+  "Open the sign-in link on the computer running botdot.": "botdot が動作しているコンピューターでサインインリンクを開いてください。",
+  "Share sign-in link": "サインインリンクを共有"
 }

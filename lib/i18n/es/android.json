@@ -1913,5 +1913,7 @@
   "Your own PC is away.": "Tu PC propio está sin conexión.",
   "Your own PC is away": "Tu PC propio está sin conexión",
   "Ask about this work…": "Pregunta sobre este trabajo…",
-  "About {name}": "Sobre {name}"
+  "About {name}": "Sobre {name}",
+  "Open the sign-in link on the computer running botdot.": "Abre el enlace de acceso en el ordenador donde se ejecuta botdot.",
+  "Share sign-in link": "Compartir enlace de acceso"
 }

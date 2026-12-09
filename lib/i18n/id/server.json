@@ -874,5 +874,17 @@
   "Your own PC is away since {since}. Its screen can't be shown now.": "PC sendiri terputus sejak {since}. Layarnya tidak bisa ditampilkan sekarang.",
   "Your own PC is away. Its screen can't be shown now.": "PC sendiri terputus. Layarnya tidak bisa ditampilkan sekarang.",
   "The Project Manager changed. Open the file again.": "Manajer Proyek telah berganti. Buka kembali file ini.",
-  "That item is no longer in Current work.": "Item ini tidak lagi ada di Pekerjaan saat ini."
+  "That item is no longer in Current work.": "Item ini tidak lagi ada di Pekerjaan saat ini.",
+  "ChatGPT is waiting for you to check its connection in Settings.": "Periksa koneksi ChatGPT di Pengaturan agar pekerjaan dapat dilanjutkan.",
+  "Shared rooms and outside calls cannot use ChatGPT plans.": "Ruang bersama dan panggilan dari luar tidak bisa memakai paket ChatGPT.",
+  "This ChatGPT connection is unavailable.": "Koneksi ChatGPT ini tidak tersedia.",
+  "This model is unavailable on your ChatGPT connection.": "Model ini tidak tersedia di koneksi ChatGPT milikmu.",
+  "Allow background work for this ChatGPT connection in Settings.": "Izinkan pekerjaan di latar belakang untuk koneksi ChatGPT ini di Pengaturan.",
+  "Return to botdot to check your ChatGPT connection.": "Kembali ke botdot untuk memeriksa koneksi ChatGPT.",
+  "ChatGPT could not check this connection. Try again.": "Koneksi perlu diperiksa",
+  "Connect ChatGPT before allowing background work.": "Koneksi ChatGPT ini tidak tersedia.",
+  "Choose whether ChatGPT can run background work.": "Izinkan pekerjaan di latar belakang",
+  "Wait for ChatGPT sign-in to finish.": "Menunggu proses masuk ke ChatGPT",
+  "Wait for ChatGPT sign-out to finish.": "Koneksi ChatGPT ini tidak tersedia.",
+  "Unknown or expired sign-in": "Proses masuk ke ChatGPT belum selesai."
 }

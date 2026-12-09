@@ -779,6 +779,25 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
     suspend fun chiefGrants(kind: ChiefGrant.Kind): List<ChiefGrant> = ChiefGrant.of(kind, get(kind.path))
     suspend fun revokeChiefGrant(g: ChiefGrant): List<ChiefGrant> = ChiefGrant.of(g.kind, send("DELETE", g.kind.path, buildJsonObject { put(g.kind.key, g.id) }))
     suspend fun setup(): SetupInfo = json.decodeFromString(get("/setup?fresh"))
+    suspend fun chatgptPlan(): ChatgptPlan = json.decodeFromString(get("/setup/chatgpt"))
+    suspend fun chatgptLogin(id: String?, consent: Boolean): LoginLink = json.decodeFromString(
+        send("POST", "/setup/chatgpt/login", buildJsonObject {
+            if (id != null) put("connection", id)
+            if (consent) put("consent", true)
+        }),
+    )
+    suspend fun chatgptCancel() { send("DELETE", "/setup/chatgpt/login") }
+    suspend fun chatgptCheck(id: String) { send("POST", "/setup/chatgpt/${enc(id)}/check") }
+    suspend fun chatgptSignOut(id: String): ChatgptSignOut = json.decodeFromString(send("DELETE", "/setup/chatgpt/${enc(id)}"))
+    suspend fun chatgptBackground(id: String, allow: Boolean) {
+        send("PUT", "/setup/chatgpt/${enc(id)}", buildJsonObject { put("background", allow) })
+    }
+    suspend fun chatgptForSetup(model: String) {
+        send("PUT", "/setup", buildJsonObject { put("chatgptModel", model) })
+    }
+    suspend fun finishChatgptSetup(name: String) {
+        send("PUT", "/setup", buildJsonObject { put("done", true); put("chiefName", name) })
+    }
     /** The owner's answer to the question for the Chief's name (ChiefName): "" keeps "Chief of Staff". A refusal throws the server's words. */
     /** This device's time zone for a botdot with none of its own (#756): it takes it once, so bots say times in the owner's time. */
     suspend fun deviceTimezone(zone: String) { send("PUT", "/setup", buildJsonObject { put("deviceTimezone", zone) }) }

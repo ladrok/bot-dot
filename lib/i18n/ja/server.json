@@ -874,5 +874,17 @@
   "Your own PC is away since {since}. Its screen can't be shown now.": "自分のPCは{since}から接続できません。画面は今は表示できません。",
   "Your own PC is away. Its screen can't be shown now.": "自分のPCに接続できません。画面は今は表示できません。",
   "The Project Manager changed. Open the file again.": "プロジェクトマネージャーが変わりました。ファイルを開き直してください。",
-  "That item is no longer in Current work.": "この項目は進行中の作業に表示されていません。"
+  "That item is no longer in Current work.": "この項目は進行中の作業に表示されていません。",
+  "ChatGPT is waiting for you to check its connection in Settings.": "作業を再開するには、設定で ChatGPT の接続を確認してください。",
+  "Shared rooms and outside calls cannot use ChatGPT plans.": "共有ルームや外部からの呼び出しでは ChatGPT プランを使えません。",
+  "This ChatGPT connection is unavailable.": "この ChatGPT 接続は利用できません。",
+  "This model is unavailable on your ChatGPT connection.": "お使いの ChatGPT 接続ではこのモデルを利用できません。",
+  "Allow background work for this ChatGPT connection in Settings.": "設定で、この ChatGPT 接続を使ったバックグラウンド作業を許可してください。",
+  "Return to botdot to check your ChatGPT connection.": "botdot に戻って ChatGPT の接続を確認してください。",
+  "ChatGPT could not check this connection. Try again.": "接続の確認が必要です",
+  "Connect ChatGPT before allowing background work.": "この ChatGPT 接続は利用できません。",
+  "Choose whether ChatGPT can run background work.": "バックグラウンド作業を許可",
+  "Wait for ChatGPT sign-in to finish.": "ChatGPT へのサインインを待っています",
+  "Wait for ChatGPT sign-out to finish.": "この ChatGPT 接続は利用できません。",
+  "Unknown or expired sign-in": "ChatGPT へのサインインが完了しませんでした。"
 }

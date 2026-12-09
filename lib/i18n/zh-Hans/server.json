@@ -874,5 +874,17 @@
   "Your own PC is away since {since}. Its screen can't be shown now.": "自己的电脑自 {since} 起已离线。现在无法显示它的屏幕。",
   "Your own PC is away. Its screen can't be shown now.": "自己的电脑已离线。现在无法显示它的屏幕。",
   "The Project Manager changed. Open the file again.": "项目经理已更换。请重新打开文件。",
-  "That item is no longer in Current work.": "当前工作中已没有这一项。"
+  "That item is no longer in Current work.": "当前工作中已没有这一项。",
+  "ChatGPT is waiting for you to check its connection in Settings.": "请在设置中检查 ChatGPT 连接，检查后可继续工作。",
+  "Shared rooms and outside calls cannot use ChatGPT plans.": "共享房间和外部调用无法使用 ChatGPT 套餐。",
+  "This ChatGPT connection is unavailable.": "此 ChatGPT 连接不可用。",
+  "This model is unavailable on your ChatGPT connection.": "你的 ChatGPT 连接无法使用此模型。",
+  "Allow background work for this ChatGPT connection in Settings.": "请在设置中允许此 ChatGPT 连接用于后台工作。",
+  "Return to botdot to check your ChatGPT connection.": "返回 botdot 检查 ChatGPT 连接。",
+  "ChatGPT could not check this connection. Try again.": "需要检查连接",
+  "Connect ChatGPT before allowing background work.": "此 ChatGPT 连接不可用。",
+  "Choose whether ChatGPT can run background work.": "允许后台工作",
+  "Wait for ChatGPT sign-in to finish.": "正在等待登录 ChatGPT",
+  "Wait for ChatGPT sign-out to finish.": "此 ChatGPT 连接不可用。",
+  "Unknown or expired sign-in": "未完成 ChatGPT 登录。"
 }

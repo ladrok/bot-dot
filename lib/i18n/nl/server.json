@@ -883,5 +883,17 @@
   "Your own PC is away since {since}. Its screen can't be shown now.": "Je eigen pc is offline sinds {since}. Het scherm ervan kan nu niet worden getoond.",
   "Your own PC is away. Its screen can't be shown now.": "Je eigen pc is offline. Het scherm ervan kan nu niet worden getoond.",
   "The Project Manager changed. Open the file again.": "De Projectmanager is gewijzigd. Open het bestand opnieuw.",
-  "That item is no longer in Current work.": "Dit item staat niet meer onder Huidig werk."
+  "That item is no longer in Current work.": "Dit item staat niet meer onder Huidig werk.",
+  "ChatGPT is waiting for you to check its connection in Settings.": "Controleer de ChatGPT-verbinding in Instellingen om het werk te hervatten.",
+  "Shared rooms and outside calls cannot use ChatGPT plans.": "Gedeelde kamers en externe aanroepen kunnen geen ChatGPT-abonnement gebruiken.",
+  "This ChatGPT connection is unavailable.": "Deze ChatGPT-verbinding is niet beschikbaar.",
+  "This model is unavailable on your ChatGPT connection.": "Dit model is niet beschikbaar via je ChatGPT-verbinding.",
+  "Allow background work for this ChatGPT connection in Settings.": "Sta in Instellingen achtergrondwerk toe voor deze ChatGPT-verbinding.",
+  "Return to botdot to check your ChatGPT connection.": "Ga terug naar botdot om je ChatGPT-verbinding te controleren.",
+  "ChatGPT could not check this connection. Try again.": "Controle van verbinding nodig",
+  "Connect ChatGPT before allowing background work.": "Deze ChatGPT-verbinding is niet beschikbaar.",
+  "Choose whether ChatGPT can run background work.": "Werk op de achtergrond toestaan",
+  "Wait for ChatGPT sign-in to finish.": "Wachten op inloggen bij ChatGPT",
+  "Wait for ChatGPT sign-out to finish.": "Deze ChatGPT-verbinding is niet beschikbaar.",
+  "Unknown or expired sign-in": "Inloggen bij ChatGPT is niet voltooid."
 }

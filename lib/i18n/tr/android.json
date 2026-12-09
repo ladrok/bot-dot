@@ -707,5 +707,7 @@
   "Your own PC is away": "Kendi PC'n çevrimdışı",
   "Copy its files to your own PC?": "Dosyaları kendi PC'ne kopyalansın mı?",
   "Ask about this work…": "Bu iş hakkında sor…",
-  "About {name}": "Hakkında: {name}"
+  "About {name}": "Hakkında: {name}",
+  "Open the sign-in link on the computer running botdot.": "Giriş bağlantısını botdot'un çalıştığı bilgisayarda aç.",
+  "Share sign-in link": "Giriş bağlantısını paylaş"
 }

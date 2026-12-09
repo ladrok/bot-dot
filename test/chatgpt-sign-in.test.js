@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { startFrontDoor } = require('./front-door-helpers');
 const passkey = require('./fixtures/soft-passkey');
-const { startServer } = require('./helpers');
+const { startServer, makeBot, waitFor } = require('./helpers');
 
 const ISSUER = 'https://auth.openai.com';
 const RESOURCE = 'https://api.openai.com/v1';
@@ -42,6 +42,7 @@ async function openAI(t) {
       if (form.grant_type === 'refresh_token') {
         return json({ access_token: 'fixture-fresh-access', refresh_token: 'fixture-fresh-refresh', token_type: 'Bearer', expires_in: 3600 });
       }
+      if (fixture.exchangeError) return json({ error: fixture.exchangeError }, 400);
       return json({
         access_token: 'fixture-first-access', refresh_token: 'fixture-first-refresh', token_type: 'Bearer',
         expires_in: fixture.exchange.expiry ?? 3600, scope: fixture.exchange.scopes ?? SCOPES,
@@ -52,8 +53,23 @@ async function openAI(t) {
     if (req.url === '/v1/models') return json({ models: fixture.catalog });
     if (req.url === '/v1/responses') {
       res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+      const body = JSON.parse(raw);
       const data = fixture.event ?? { type: 'response.completed', response: { status: 'completed' } };
-      return res.end('event: ' + data.type + '\r\ndata: ' + JSON.stringify(data) + '\r\n\r\n');
+      if (fixture.native && !fixture.event) {
+        const text = 'Codex used the ChatGPT plan.';
+        const item = { id: 'msg_1', type: 'message', phase: 'final_answer', role: 'assistant', content: [{ type: 'output_text', text, annotations: [] }], status: 'completed' };
+        const response = { id: 'resp_1', status: 'completed', model: body.model, output: [item],
+          usage: { input_tokens: 10, output_tokens: 5, total_tokens: 15 } };
+        const send = (type, fields) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...fields })}\n\n`);
+        send('response.created', { response: { ...response, status: 'in_progress', output: [] } });
+        send('response.output_item.added', { output_index: 0, item: { ...item, content: [], status: 'in_progress' } });
+        send('response.output_text.delta', { item_id: item.id, output_index: 0, content_index: 0, delta: text });
+        send('response.output_item.done', { output_index: 0, item });
+        send('response.completed', { response });
+        return res.end();
+      }
+      if (body.observed) data.fixture = { text: 'Reply for ' + body.observed.prompt };
+      return res.end('data: ' + JSON.stringify(data) + '\r\n\r\n');
     }
     return json({}, 404);
   });
@@ -171,6 +187,24 @@ test('declined consent and invalid identity never reach the model endpoints', as
   assert.ok(!provider.calls.some((call) => call.path.startsWith('/v1/')));
 });
 
+
+test('an expired code uses a fresh OAuth attempt with the issued client, without saving a registration early', async (t) => {
+  const provider = await openAI(t);
+  const srv = await startServer({ env: provider.env });
+  t.after(() => srv.stop());
+  provider.exchangeError = 'invalid_grant';
+  const first = await begin(srv, provider);
+  await callback(first);
+  assert.equal((await srv.api('/setup/chatgpt')).data.connections.length, 0);
+  provider.exchangeError = null;
+  const next = await begin(srv, provider);
+  assert.equal(next.get('client_id'), CLIENT);
+  assert.notEqual(next.get('state'), first.get('state'));
+  assert.notEqual(next.get('code_challenge'), first.get('code_challenge'));
+  await callback(next);
+  assert.equal((await srv.api('/setup/chatgpt')).data.connections[0].status, 'ready');
+});
+
 test('one refresh serves concurrent connection checks and sign-out revokes the last token after restart', async (t) => {
   const provider = await openAI(t);
   provider.exchange = { expiry: 10 };
@@ -266,4 +300,116 @@ test('terminal refresh clears the session, while failed remote revocation still 
   assert.equal(provider.calls.filter(({ path }) => path.endsWith('/oauth/revoke')).length, 3);
   assert.equal((await srv.api('/setup/chatgpt')).data.connections[0].status, 'signed_out');
   assert.ok(!fs.readFileSync(path.join(srv.dir, 'config', 'chatgpt-plan.json'), 'utf8').includes('fixture-first-'));
+});
+
+test('the Chief and two bots use the selected plan through the private proxy while a project key stays separate', async (t) => {
+  const provider = await openAI(t);
+  provider.exchange = { expiry: 10 };
+  const fixture = path.join(__dirname, 'fixtures', 'fake-codex.js');
+  const srv = await startServer({ env: { ...provider.env, CLAUDE_BIN: '/nonexistent/claude', CODEX_BIN: fixture, BOT_DOT_TEST_OPENAI_URL: provider.env.BOT_DOT_TEST_CHATGPT_URL + '/v1/responses' } });
+  t.after(() => srv.stop());
+  await callback(await begin(srv, provider));
+  fs.writeFileSync(path.join(srv.dir, 'config', 'codex-api-key'), 'openai-test-key', { mode: 0o600 });
+  const { id } = (await srv.api('/setup/chatgpt')).data.connections[0];
+  const model = 'chatgpt:' + id + ':fixture-plan-model';
+  const before = await srv.api('/setup');
+  assert.equal(before.data.chatgpt.connections[0].status, 'ready');
+  assert.equal(before.data.chatgptReady, false);
+  assert.equal((await srv.api('/setup', { method: 'PUT', body: { done: true, chatgptModel: model } })).status, 200);
+  assert.equal((await srv.api('/setup')).data.chatgptReady, true);
+  const configure = await srv.api('/settings');
+  assert.equal(configure.data.settings.chiefModel, model);
+  assert.ok(configure.data.models.some((m) => m.id === model));
+  const [a, b, separate] = await Promise.all([
+    makeBot(srv, { name: 'Plan writer', model }),
+    makeBot(srv, { name: 'Plan reader', model }),
+    makeBot(srv, { name: 'Project key bot', model: 'codex:fixture-key-model' }),
+  ]);
+  const chat = await srv.api('/chief/chats', { method: 'POST', body: {} });
+  const chatId = chat.data.id;
+  assert.ok(chatId, JSON.stringify(chat.data));
+  const [first, second, unrelated, chief] = await Promise.all([
+    srv.api(`/bots/${a.id}/run`, { method: 'POST', body: { prompt: 'Write the report' } }),
+    srv.api(`/bots/${b.id}/run`, { method: 'POST', body: { prompt: 'Read the report' } }),
+    srv.api(`/bots/${separate.id}/run`, { method: 'POST', body: { prompt: 'Separate request' } }),
+    srv.api(`/chief/chats/${chatId}/messages`, { method: 'POST', body: { text: 'Check the report' } }),
+  ]);
+  assert.equal(chief.status, 201, JSON.stringify(chief.data));
+  const runs = await Promise.all([first, second, unrelated].map(({ data }) => srv.finished(data.id)));
+  assert.ok(runs.every((run) => run.status === 'success'), JSON.stringify(runs));
+  await waitFor(async () => (await srv.api('/chief/chats/' + chatId)).data.messages?.some((m) => JSON.stringify(m).includes('Reply for')), { what: 'the Chief to answer' });
+  assert.equal(provider.calls.filter(({ raw }) => new URLSearchParams(raw).get('grant_type') === 'refresh_token').length, 1);
+  const responses = provider.calls.filter(({ path, raw }) => path === '/v1/responses' && JSON.parse(raw).observed);
+  assert.equal(responses.filter(({ auth }) => auth === 'Bearer fixture-fresh-access').length, 3);
+  assert.equal(responses.filter(({ auth }) => auth === 'Bearer openai-test-key').length, 1);
+  for (const { raw } of responses) {
+    const { observed, store, background } = JSON.parse(raw);
+    assert.equal(store, false);
+    assert.equal(background, undefined);
+    assert.equal(observed.planToken, false);
+    assert.equal(observed.ephemeral, true);
+  }
+  const followup = await srv.api(`/bots/${a.id}/run`, { method: 'POST', body: { prompt: 'Add a conclusion' } });
+  assert.equal((await srv.finished(followup.data.id)).status, 'success');
+  assert.match(provider.calls.at(-1).raw, /Write the report/);
+});
+
+test('background consent applies when a scheduled job starts, and cannot authorize a shared room', async (t) => {
+  const provider = await openAI(t);
+  const srv = await startServer({ env: { ...provider.env, CODEX_BIN: path.join(__dirname, 'fixtures', 'fake-codex.js') } });
+  t.after(() => srv.stop());
+  await callback(await begin(srv, provider));
+  const { id } = (await srv.api('/setup/chatgpt')).data.connections[0];
+  const model = 'chatgpt:' + id + ':fixture-plan-model';
+  const bot = await makeBot(srv, { name: 'Evening report', model, rooms: { whoMayMention: 'anyone' } });
+  const job = await srv.api(`/bots/${bot.id}/jobs`, { method: 'POST', body: { name: 'Check the report', kind: 'ai', cron: '* * * * *', prompt: 'Check the report' } });
+  assert.equal(job.status, 201);
+  const actual = () => provider.calls.filter(({ path, raw }) => path === '/v1/responses' && JSON.parse(raw).observed);
+  const scheduled = (n) => waitFor(async () => {
+    const { data } = await srv.api('/runs?botId=' + bot.id);
+    const runs = data.filter((run) => run.trigger === 'schedule' && run.status !== 'running');
+    return runs.length === n && runs;
+  }, { what: 'the scheduled job to end' });
+  await srv.tick();
+  assert.match((await scheduled(1))[0].error, /Allow background work/);
+  assert.equal(actual().length, 0);
+  const consent = (background) => srv.api('/setup/chatgpt/' + id, { method: 'PUT', body: { background } });
+  assert.equal((await consent(true)).data.background, true);
+  await srv.tick();
+  assert.ok((await scheduled(2)).some((run) => run.status === 'success'));
+  assert.equal(actual().length, 1);
+  const room = await srv.api('/room-turn', {
+    method: 'POST', headers: { 'X-Botdot-Room': '1' },
+    body: { bot: bot.id, room: { id: 'abc', name: 'Shared room' },
+      messages: [{ account: 'other', name: 'Other', bot: false, text: 'Look at the report' }] },
+  });
+  assert.equal(room.status, 502, JSON.stringify(room.data));
+  assert.equal(actual().length, 1);
+  assert.equal((await consent(false)).data.background, false);
+  await srv.tick();
+  await scheduled(3);
+  assert.equal(actual().length, 1);
+});
+
+const NATIVE = process.env.BOT_DOT_NATIVE_CODEX;
+test('pinned app-server sends full input through the plan proxy and real streamed replies reach bot chat', { skip: !NATIVE && 'set BOT_DOT_NATIVE_CODEX to the pinned executable' }, async (t) => {
+  const provider = await openAI(t);
+  provider.native = true;
+  provider.catalog = [{ slug: 'gpt-5.4-mini', display_name: 'GPT-5.4 mini', visibility: 'list' }];
+  const srv = await startServer({ env: { ...provider.env, CODEX_BIN: NATIVE } });
+  t.after(() => srv.stop());
+  await callback(await begin(srv, provider));
+  const { id } = (await srv.api('/setup/chatgpt')).data.connections[0];
+  const bot = await makeBot(srv, { name: 'Plan writer', model: 'chatgpt:' + id + ':gpt-5.4-mini' });
+  const run = await srv.api(`/bots/${bot.id}/run`, { method: 'POST', body: { prompt: 'A new plan turn.' } });
+  const finished = await srv.finished(run.data.id);
+  assert.equal(finished.status, 'success', JSON.stringify(finished));
+  assert.equal(finished.result, 'Codex used the ChatGPT plan.');
+  const upstream = provider.calls.find(({ raw }) => raw.includes('A new plan turn.'));
+  assert.equal(upstream.auth, 'Bearer fixture-first-access');
+  const body = JSON.parse(upstream.raw);
+  assert.ok(Array.isArray(body.input));
+  assert.equal(body.store, false);
+  assert.equal(body.stream, true);
+  assert.equal(body.previous_response_id, undefined);
 });

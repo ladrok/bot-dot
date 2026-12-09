@@ -724,5 +724,7 @@
   "Your own PC is away.": "내 PC 연결이 끊겨 있어요.",
   "Your own PC is away": "내 PC 연결이 끊겨 있어요",
   "Ask about this work…": "이 일에 대해 질문하기…",
-  "About {name}": "{name} 정보"
+  "About {name}": "{name} 정보",
+  "Open the sign-in link on the computer running botdot.": "botdot이 실행 중인 컴퓨터에서 로그인 링크를 여세요.",
+  "Share sign-in link": "로그인 링크 공유"
 }

@@ -1835,6 +1835,14 @@ div.field .hint { font-weight: 400; color: var(--faint); }
 .model-credentials > summary > [data-provider-label] { margin-inline-end: auto; }
 .model-credentials[open] > summary > .bs-chev { transform: rotate(90deg); }
 .model-provider-controls { padding-block: var(--sp-8); }
+[data-oai-siwc-button] { display: inline-flex; gap: var(--sp-8); align-items: center; }
+.chatgpt-sign-in-mark {
+  width: var(--sp-24);
+  height: var(--sp-24);
+  flex: none;
+  background: currentColor;
+  mask: url('/chatgpt-sign-in.svg') center / contain no-repeat;
+}
 .model-credentials .setup-actions { margin-top: var(--sp-4); }
 #settings-model-search { margin-bottom: var(--sp-8); }
 .provider-actions { display: flex; gap: var(--sp-12); justify-content: flex-end; align-items: center; }

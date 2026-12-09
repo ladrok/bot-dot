@@ -390,6 +390,7 @@ function renderSettings() {
           </div>
         </form>
       </details>
+      ${state.features.includes('chatgpt-plan') ? '<details class="bs-row bs-more" id="chatgpt-settings" hidden></details>' : ''}
       ${typeof Proxies !== 'undefined' ? Proxies.rowHTML() : ''}
       ${custom.length ? `<details class="bs-row bs-more">
         <summary><b>${tr('Bots with their own model')}</b><span class="bs-val">${custom.length}</span>${CHEV}</summary>

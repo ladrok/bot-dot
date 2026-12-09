@@ -892,5 +892,17 @@
   "Your own PC is away since {since}. Its screen can't be shown now.": "Нет связи с твоим ПК с {since}. Его экран сейчас показать нельзя.",
   "Your own PC is away. Its screen can't be shown now.": "Нет связи с твоим ПК. Его экран сейчас показать нельзя.",
   "The Project Manager changed. Open the file again.": "Менеджер проекта сменился. Откройте файл заново.",
-  "That item is no longer in Current work.": "Этого пункта больше нет в разделе «Текущая работа»."
+  "That item is no longer in Current work.": "Этого пункта больше нет в разделе «Текущая работа».",
+  "ChatGPT is waiting for you to check its connection in Settings.": "Проверьте подключение к ChatGPT в настройках, чтобы продолжить работу.",
+  "Shared rooms and outside calls cannot use ChatGPT plans.": "Общие комнаты и внешние вызовы не могут использовать планы ChatGPT.",
+  "This ChatGPT connection is unavailable.": "Это подключение к ChatGPT недоступно.",
+  "This model is unavailable on your ChatGPT connection.": "Эта модель недоступна с вашим подключением к ChatGPT.",
+  "Allow background work for this ChatGPT connection in Settings.": "Разрешите фоновую работу для этого подключения к ChatGPT в настройках.",
+  "Return to botdot to check your ChatGPT connection.": "Вернитесь в botdot, чтобы проверить подключение к ChatGPT.",
+  "ChatGPT could not check this connection. Try again.": "Нужно проверить подключение",
+  "Connect ChatGPT before allowing background work.": "Это подключение к ChatGPT недоступно.",
+  "Choose whether ChatGPT can run background work.": "Разрешить фоновую работу",
+  "Wait for ChatGPT sign-in to finish.": "Ожидание входа в ChatGPT",
+  "Wait for ChatGPT sign-out to finish.": "Это подключение к ChatGPT недоступно.",
+  "Unknown or expired sign-in": "Вход в ChatGPT не завершён."
 }

@@ -487,6 +487,14 @@ fun SettingsScreen(
                 FoldSection("Claude", dev.botdot.app.data.claudeValue(s.claude)) { ClaudeControls() }
             }
 
+            val planApi = api
+            val plan = setup?.chatgpt
+            if (planApi != null && plan != null) {
+                FoldSection("ChatGPT", if (plan.connections.any { it.status == "ready" }) tr("Connected") else null) {
+                    ChatgptControls(planApi, plan, onChanged = { scope.launch { load() } })
+                }
+            }
+
             backups?.let { b ->
                 FoldSection(tr("Backups"), backupValue(b, preparing)) {
                     val o = b.offsite

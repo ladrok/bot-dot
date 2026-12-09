@@ -1733,7 +1733,32 @@ data class SetupInfo(
     // The Chief's name, and whether the owner answered the question for it (ChiefName). A botdot from before the name
     // sends neither: nothing is asked.
     val chiefName: String = ChiefName.ROLE, val chiefNameAsked: Boolean = true,
+    val chatgpt: ChatgptPlan? = null,
+    val chatgptReady: Boolean = false,
 )
+
+@Serializable
+data class ChatgptPlan(
+    val connections: List<ChatgptConnection> = emptyList(),
+    val signingIn: Boolean = false,
+    val signInResult: String? = null,
+)
+
+@Serializable
+data class ChatgptConnection(
+    val id: String,
+    val email: String = "",
+    val label: String? = null,
+    val status: String,
+    val models: List<ChatgptModel> = emptyList(),
+    val background: Boolean = false,
+)
+
+@Serializable
+data class ChatgptModel(val id: String, val name: String)
+
+@Serializable
+data class ChatgptSignOut(val revoked: Boolean = false)
 
 @Serializable
 data class LoginLink(val url: String)

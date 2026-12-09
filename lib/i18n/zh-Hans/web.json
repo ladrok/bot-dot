@@ -2016,5 +2016,19 @@
   "Your bots will work on the Boat PC, with empty folders. Their files stay on your own PC.": "你的机器人将在 Boat PC 上工作，使用空文件夹。它们的文件留在你自己的电脑上。",
   "Your own PC is away.": "自己的电脑已离线。",
   "Your own PC is away": "自己的电脑已离线",
-  "Ask about this work…": "询问这项工作…"
+  "Ask about this work…": "询问这项工作…",
+  "Signed out": "已退出登录",
+  "Sign in again": "重新登录",
+  "ChatGPT has paused requests. Check the connection to try again.": "ChatGPT 已暂停请求。检查连接后可重试。",
+  "This account or workspace cannot use a ChatGPT plan in botdot.": "此账号或工作区无法在 botdot 中使用 ChatGPT 套餐。",
+  "ChatGPT plan access needs your consent.": "请授权使用你的 ChatGPT 套餐。",
+  "Connection needs a check": "需要检查连接",
+  "Check connection": "检查连接",
+  "Continue with ChatGPT": "使用 ChatGPT 继续",
+  "Allow background work": "允许后台工作",
+  "Waiting for ChatGPT sign-in": "正在等待登录 ChatGPT",
+  "ChatGPT sign-in did not finish.": "未完成 ChatGPT 登录。",
+  "Use this model": "使用此模型",
+  "Disconnect botdot in ChatGPT Settings to finish signing out.": "要完成退出，请在 ChatGPT 设置中断开与 botdot 的连接。",
+  "ChatGPT Settings": "ChatGPT 设置"
 }

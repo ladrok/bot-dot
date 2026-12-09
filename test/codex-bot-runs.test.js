@@ -1032,8 +1032,8 @@ test('a Codex slash command asks for the granted skill and keeps the owner’s a
   assert.equal(requests[1].observed.prompt, '/unknown tidy the May notes');
 });
 
-test('a shared-room mention needs its tool’s own card before the Codex run can write a file', async (t) => {
-  const { url } = await responses(t, (res) => fixtureReply(res, { text: 'Done.', calls: [
+test('a queued shared-room mention keeps its own tool cards when the owner tries to steer it', async (t) => {
+  const { requests, url } = await responses(t, (res, body) => fixtureReply(res, body.observed.prompt === 'Check the forecast.' ? { text: 'Rain tomorrow.', hold: true } : { text: 'Done.', calls: [
     { server: 'workspace', tool: 'write_file', args: { path: 'no.txt', text: 'Decline this' }, expectError: true },
     { server: 'workspace', tool: 'write_file', args: { path: 'yes.txt', text: 'Allow this' }, expectError: false },
   ] }));
@@ -1043,10 +1043,21 @@ test('a shared-room mention needs its tool’s own card before the Codex run can
   const headers = { 'X-Botdot-Room': '1' };
   const synced = await srv.api('/room-sync', { method: 'POST', headers, body: { rooms: [{ ...room, bots: [bot.id] }] } });
   assert.equal(synced.status, 200);
+  const privateRun = await run(srv, bot, 'Check the forecast.');
+  await waitFor(() => requests.length === 1, { what: 'the private Codex run to start' });
   const sent = await srv.api('/room-turn', { method: 'POST', headers, body: {
     bot: bot.id, room, messages: [{ account: 'tester', name: 'Owner', bot: false, text: '@Scout make a note' }],
   } });
   assert.equal(sent.status, 202, JSON.stringify(sent.data));
+  const { queued } = (await srv.api(`/bots/${bot.id}`)).data;
+  assert.equal(queued.length, 1);
+  const steer = await srv.api(`/bots/${bot.id}/queued/${queued[0].id}/steer`, { method: 'POST' });
+  assert.equal(steer.status, 409, JSON.stringify(steer.data));
+  assert.deepEqual((await srv.api(`/bots/${bot.id}`)).data.queued, queued);
+  fs.writeFileSync(path.join(srv.data, 'workspaces', bot.id, 'codex-finish'), '');
+  const first = await srv.finished(privateRun.id);
+  assert.equal(first.result, 'Rain tomorrow.');
+  assert.deepEqual(first.steered || [], []);
   const mine = (a) => a.kind === 'room-tool' && a.botId === bot.id;
   const roomCards = '/asks?room-tool=1&room-post=1';
   const refused = await cardFor(srv, mine, roomCards);
@@ -1055,7 +1066,7 @@ test('a shared-room mention needs its tool’s own card before the Codex run can
   const allowed = await cardFor(srv, (a) => mine(a) && a.id !== refused.id, roomCards);
   assert.ok(allowed.rows.some(({ value }) => value === 'yes.txt'));
   assert.equal((await answerCard(srv, allowed, true)).status, 200);
-  const completed = await waitFor(async () => (await srv.api(`/runs?botId=${bot.id}`)).data.find((r) => r.status === 'success'), { what: 'the room run to finish' });
+  const completed = await srv.finished(queued[0].id);
   assert.equal(completed.result, 'Done.');
   const list = (await srv.api(`/bots/${bot.id}/workspace`)).data.entries.map(({ name }) => name);
   assert.ok(list.includes('yes.txt') && !list.includes('no.txt'));

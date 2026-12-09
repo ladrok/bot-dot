@@ -749,6 +749,8 @@
   "Model ID": "ID model",
   "No model list. Enter a model ID.": "Daftar model tidak tersedia. Masukkan ID model.",
   "Custom Responses": "Koneksi Responses kustom",
+  "Open the sign-in link on the computer running botdot.": "Buka link masuk di komputer yang menjalankan botdot.",
+  "Share sign-in link": "Bagikan link masuk",
   "Custom model connections": "Koneksi model kustom",
   "API type": "Jenis API",
   "Responses": "Responses",

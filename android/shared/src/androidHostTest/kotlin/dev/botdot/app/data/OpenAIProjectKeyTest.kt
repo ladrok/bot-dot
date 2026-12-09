@@ -14,6 +14,17 @@ class OpenAIProjectKeyTest {
         assertFalse(setup.opensModelSetup)
     }
 
+    @Test fun modelSetupOpensForChatgptAndReadsReadinessFromEitherServerVersion() {
+        val setup = Api.JSON.decodeFromString<SetupInfo>(
+            """{"done":false,"claude":{"loggedIn":false},"chatgpt":{},"openaiProjectKey":{"status":"disconnected"},"modelReady":true}""",
+        )
+        assertTrue(setup.opensModelSetup)
+        assertTrue(setup.canFinishModelSetup)
+        assertFalse(setup.copy(modelReady = false).canFinishModelSetup)
+        assertTrue(setup.copy(modelReady = null, openaiProjectKey = null, chatgptReady = true).canFinishModelSetup)
+        assertFalse(setup.copy(done = true).opensModelSetup)
+    }
+
     @Test fun theProjectKeyHasItsOwnStatusAndCanFinishSetupWithoutClaude(): Unit = runBlocking {
         val server = MockWebServer()
         server.start()
@@ -36,8 +47,8 @@ class OpenAIProjectKeyTest {
             assertEquals("…1234", setup.openaiProjectKey?.key)
             request("GET", "/api/setup?fresh")
             next("""{"done":true}""")
-            api.finishSetup()
-            assertEquals("""{"done":true}""", request("PUT", "/api/setup").body!!.utf8())
+            api.finishSetup("Mira")
+            assertEquals("""{"done":true,"chiefName":"Mira"}""", request("PUT", "/api/setup").body!!.utf8())
 
             next("""{"status":"ready","key":"…5678"}""")
             assertEquals("…5678", api.saveOpenAIProjectKey("sk-proj-test-rotation-5678").key)

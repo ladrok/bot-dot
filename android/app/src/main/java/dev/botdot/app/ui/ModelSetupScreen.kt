@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import dev.botdot.app.data.Api
+import dev.botdot.app.data.ChiefName
 import dev.botdot.app.data.OpenAIProjectKey
 import dev.botdot.app.data.SetupInfo
 import dev.botdot.app.data.tr
@@ -47,12 +48,20 @@ fun ModelSetupScreen(api: Api, allowsCustomChat: Boolean, onSettings: () -> Unit
     var setup by remember(api) { mutableStateOf<SetupInfo?>(null) }
     var error by remember(api) { mutableStateOf("") }
     var finishing by remember(api) { mutableStateOf(false) }
+    var name by remember(api) { mutableStateOf("") }
     suspend fun load() {
         try { setup = api.setup(); error = "" }
         catch (e: CancellationException) { throw e }
         catch (e: Exception) { error = e.message ?: tr("Couldn't load") }
     }
-    LaunchedEffect(api) { load() }
+    LaunchedEffect(api) {
+        load()
+        if (setup?.let { it.savedTimezone == null } == true) {
+            try { api.deviceTimezone(java.util.TimeZone.getDefault().id) }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { /* Setup can continue with the server's time zone. */ }
+        }
+    }
     Scaffold(containerColor = p.bg, topBar = { TopAppBar(title = { Text(tr("Setup")) }) }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(Space.s16),
             verticalArrangement = Arrangement.spacedBy(Space.s16)) {
@@ -64,6 +73,9 @@ fun ModelSetupScreen(api: Api, allowsCustomChat: Boolean, onSettings: () -> Unit
                     }
                 }
             }
+            setup?.chatgpt?.let { plan ->
+                ChatgptControls(api, plan, inSetup = true, onChanged = { scope.launch { load() } })
+            }
             setup?.customResponses?.let { connections ->
                 FoldSection(customConnectionsTitle(allowsCustomChat), startOpen = true) {
                     CustomResponsesControls(api, connections, allowsCustomChat) { updated ->
@@ -73,16 +85,19 @@ fun ModelSetupScreen(api: Api, allowsCustomChat: Boolean, onSettings: () -> Unit
                 }
             }
             SecondaryButton(onClick = onSettings) { Text(tr("Claude settings"), color = p.text) }
+            val asksName = setup?.chiefNameAsked == false
+            if (asksName) Field(name, { name = it.take(ChiefName.MAX) }, label = { Text(ChiefName.question) },
+                placeholder = { Text(ChiefName.role) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             if (error.isNotBlank()) {
                 Text(error, color = p.warnText, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 if (setup == null) TextButton(onClick = { scope.launch { load() } }) { Text(tr("Try again")) }
             }
-            Button(enabled = setup?.modelReady == true && !finishing,
+            Button(enabled = setup?.canFinishModelSetup == true && !finishing,
                 colors = ButtonDefaults.buttonColors(containerColor = p.ink, contentColor = p.inkText),
                 onClick = {
                     finishing = true
                     scope.launch {
-                        try { api.finishSetup(); onDone() }
+                        try { api.finishSetup(name.takeIf { asksName }); onDone() }
                         catch (e: CancellationException) { throw e }
                         catch (e: Exception) { error = e.message ?: tr("Couldn't save") }
                         finally { finishing = false }

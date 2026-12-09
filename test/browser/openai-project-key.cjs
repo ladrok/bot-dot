@@ -8,7 +8,7 @@ const { projectKeyProvider, firstKey, secondKey, badKey, model } = require('../f
 
 (async () => {
   const upstream = await projectKeyProvider();
-  const srv = await startServer({ env: { BOT_DOT_TEST_OPENAI_URL: upstream.url, CODEX_BIN: path.join(__dirname, '../fixtures/fake-codex.js') } });
+  const srv = await startServer({ env: { BOT_DOT_REACH: 'local', BOT_DOT_TEST_OPENAI_URL: upstream.url, CODEX_BIN: path.join(__dirname, '../fixtures/fake-codex.js') } });
   let browser;
   try {
     fs.writeFileSync(path.join(srv.out, 'signed-out'), '');
@@ -35,6 +35,8 @@ const { projectKeyProvider, firstKey, secondKey, badKey, model } = require('../f
     const setup = page.locator('#view-setup');
     const finish = setup.getByRole('button', { name: 'Meet your Chief of Staff' });
     await finish.waitFor();
+    await setup.getByRole('button', { name: 'Continue with ChatGPT' }).waitFor();
+    await setup.getByRole('heading', { name: 'Custom model connections' }).waitFor();
     assert.ok(await finish.isDisabled());
     await setup.getByRole('button', { name: 'Connect OpenAI' }).click();
     const input = setup.locator('[data-openai-project-key] input');
@@ -52,7 +54,13 @@ const { projectKeyProvider, firstKey, secondKey, badKey, model } = require('../f
     await setup.waitFor({ state: 'hidden' });
     assert.equal((await srv.api('/settings')).data.settings.defaultModel, `codex:project-key:${model}`);
     await page.goto(`${srv.base}/#settings`, { waitUntil: 'domcontentloaded' });
+    const plan = page.locator('#chatgpt-settings');
+    await plan.getByText('ChatGPT', { exact: true }).click();
+    await plan.getByRole('button', { name: 'Continue with ChatGPT' }).waitFor();
+    await page.locator('#custom-responses').getByText('Custom model connections', { exact: true }).waitFor();
+    assert.equal(await page.locator('#custom-responses').count(), 1);
     const settings = page.locator('#openai-project-key');
+    assert.equal(await settings.count(), 1);
     await settings.getByText('Connected (…1234)').click();
     await settings.getByRole('button', { name: 'Replace key' }).click();
     await settings.locator('input').fill(secondKey);

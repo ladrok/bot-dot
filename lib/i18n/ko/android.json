@@ -749,6 +749,8 @@
   "Model ID": "모델 ID",
   "No model list. Enter a model ID.": "모델 목록이 없습니다. 모델 ID를 입력하세요.",
   "Custom Responses": "사용자 지정 Responses 연결",
+  "Open the sign-in link on the computer running botdot.": "botdot이 실행 중인 컴퓨터에서 로그인 링크를 여세요.",
+  "Share sign-in link": "로그인 링크 공유",
   "Custom model connections": "사용자 지정 모델 연결",
   "API type": "API 유형",
   "Responses": "Responses",

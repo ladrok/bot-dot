@@ -80,6 +80,7 @@ async function onLine(line) {
       sandbox: thread.sandbox, approvals: thread.approvalPolicy, codexHome: process.env.CODEX_HOME,
       openaiKey: [...Object.values(process.env), ...process.argv].some((value) => /openai-test-key|sk-proj-test-|operator-preview/.test(value)),
       claudeToken: !!process.env.CLAUDE_CODE_OAUTH_TOKEN,
+      planToken: Object.values(process.env).some((value) => /fixture-(first|fresh)-(access|refresh)/.test(value)),
       promptInArgs: process.argv.some((arg) => arg.includes(prompt)),
     };
     const model = await fetch(`${url}/responses`, {
@@ -87,19 +88,16 @@ async function onLine(line) {
       body: JSON.stringify({ model: thread.model, stream: true, store: true, observed, toolsListed: tools, servers,
         instructions: thread.developerInstructions, input: [{ role: 'user', content: [{ type: 'input_text', text: prompt }] }] }),
     });
-    if (!model.ok) {
-      reply({ turn: { id: turnId, status: 'inProgress' } });
-      event('turn/completed', { threadId, turn: { id: turnId, status: 'failed' } });
-      return;
-    }
-    const data = (await model.text()).split('\n').filter((row) => row.startsWith('data: {')).map((row) => JSON.parse(row.slice(6)));
-    if (data.some(({ type }) => type === 'error')) {
+    const data = model.ok
+      ? (await model.text()).split('\n').filter((row) => row.startsWith('data: {')).map((row) => JSON.parse(row.slice(6)))
+      : [];
+    if (!model.ok || data.some(({ type }) => type === 'error' || type === 'response.failed')) {
       reply({ turn: { id: turnId, status: 'inProgress' } });
       event('turn/completed', { threadId, turn: { id: turnId, status: 'failed' } });
       return;
     }
     const completed = data.find(({ type }) => type === 'response.completed');
-    const streamed = completed?.response.output.find(({ type }) => type === 'message')?.content[0]?.text;
+    const streamed = completed?.response.output?.find(({ type }) => type === 'message')?.content[0]?.text;
     const fixture = data[0]?.fixture ?? (streamed === undefined ? null : { text: streamed });
     if (!fixture) fs.writeFileSync('codex-test.json', JSON.stringify({ ...observed, tools: tools.self }));
     reply({ turn: { id: turnId, status: 'inProgress' } });

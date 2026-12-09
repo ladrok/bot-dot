@@ -605,14 +605,18 @@ test('Codex carries on with fresh tokens after a restart without sending an appr
 test('a late yes after restart carries on only with the bot’s current model and connector permissions', async (t) => {
   const app = await fakeConnectedApp({ connected: ['gmail'] });
   t.after(() => app.close());
+  const checks = BROKER ? [
+    { server: 'workspace', tool: 'run_command', args: { command: 'pwd', description: 'Read the workspace path' }, expect: '/workspaces/' },
+    { server: 'workspace', tool: 'run_command', args: { command: 'printf check-failed; exit 1', description: 'Run the check' }, expect: 'check-failed' },
+  ] : [];
   const { requests, url } = await responses(t, (res, { observed }) => {
-    if (observed.prompt.startsWith('botdot writes this')) return fixtureReply(res, { text: 'I cannot use Gmail now.' });
+    if (observed.prompt.startsWith('botdot writes this')) return fixtureReply(res, { text: 'I cannot use Gmail now.', calls: checks });
     if (observed.prompt === 'Keep working on the draft.') return fixtureReply(res, { text: 'I finished the draft.', hold: 'release-busy' });
-    return fixtureReply(res, { text: 'Sent.', calls: [sendMail()] });
+    return fixtureReply(res, { text: 'Sent.', calls: [...checks, sendMail()] });
   });
   const srv = await withOpenAI(t, CODEX, url, app.env);
   await app.connect(srv);
-  const bot = await makeBot(srv, { name: 'Mailer', model: 'codex:gpt-5.4', connectors: ['gmail'] });
+  const bot = await makeBot(srv, { name: 'Mailer', model: 'codex:gpt-5.4', connectors: ['gmail'], allowedTools: ['Read', 'Bash'] });
   const first = await run(srv, bot, 'Send only after my OK.');
   const card = await cardFor(srv, (a) => a.runId === first.id);
   await srv.stop();

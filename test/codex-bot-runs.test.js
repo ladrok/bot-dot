@@ -132,6 +132,60 @@ test('two Codex bots and a Claude bot answer in their own chats when one Codex p
   assert.match((await srv.finished(next.id)).result, /A reply from Codex for Read this after Jade finishes/);
 });
 
+test('a message with a file in a Codex bot chat explains why the reply failed', async (t) => {
+  const { requests, url } = await responses(t, (res) => res.end('data: {}\n\n'));
+  const srv = await withOpenAI(t, CODEX, url);
+  const bot = await makeBot(srv, { name: 'Reader', model: 'codex:gpt-5.4' });
+  const upload = await srv.api(`/uploads?to=bot:${bot.id}`, {
+    method: 'POST', raw: Buffer.from('Friday is free.'), headers: { 'X-File-Name': 'notes.txt' },
+  });
+  assert.ok(upload.data.file, JSON.stringify(upload.data));
+  const sent = await srv.api(`/bots/${bot.id}/run`, { method: 'POST', body: { attachments: [upload.data] } });
+  assert.equal(sent.status, 201, JSON.stringify(sent.data));
+  const failed = await srv.finished(sent.data.id);
+  assert.equal(failed.status, 'error');
+  assert.equal(failed.error, 'Codex can’t read attached files yet.');
+  assert.equal(failed.attachments[0].name, 'notes.txt');
+  assert.deepEqual(requests, []);
+  assert.deepEqual(srv.runs(), []);
+});
+
+test('teammate and Chief requests to a Codex bot fail without starting a backend or taking its notes', async (t) => {
+  const { requests, url } = await responses(t, (res) => res.end('data: {}\n\n'));
+  const srv = await withOpenAI(t, CODEX, url);
+  const sender = await makeBot(srv, { name: 'Sender' });
+  const target = await makeBot(srv, { name: 'Recipient', model: 'codex:gpt-5.4' });
+  const { rec, run: pending, token } = await heldRun(srv, sender);
+  const note = 'Friday is free.';
+  const sent = await self(srv, token, 'message', { to: target.id, message: note, priority: false });
+  assert.equal(sent.data.delivered, 'inbox');
+  const findRun = (predicate) => waitFor(async () => {
+    const listed = await srv.api(`/runs?botId=${target.id}`);
+    return listed.data.find(predicate);
+  }, { what: 'the Codex bot’s run from a teammate' });
+  const wake = await findRun((r) => r.trigger === 'bot' && !r.fromBot);
+  const wakeFinished = await srv.finished(wake.id);
+  const asked = await self(srv, token, 'message', { to: target.id, message: 'What time works?', priority: true });
+  assert.equal(asked.data.delivered, 'started');
+  const teammate = await findRun((r) => r.fromBot?.id === sender.id);
+  const teammateFinished = await srv.finished(teammate.id);
+  const chief = await srv.asChief(`/bots/${target.id}/run`, { method: 'POST', body: { prompt: 'Check the schedule.' } });
+  assert.equal(chief.status, 201, JSON.stringify(chief.data));
+  assert.equal(chief.data.startedBy, 'chief');
+  for (const failed of [wakeFinished, teammateFinished, await srv.finished(chief.data.id)]) {
+    assert.equal(failed.status, 'error');
+    assert.equal(failed.error, 'Codex is available for messages in a bot’s own chat.');
+  }
+  const inbox = await srv.api(`/bots/${target.id}/inbox`);
+  assert.deepEqual(inbox.data.map((entry) => entry.text), [note]);
+  const workspace = path.join(srv.data, 'workspaces', target.id);
+  assert.ok(!fs.existsSync(path.join(workspace, 'codex-test.json')));
+  assert.deepEqual(requests, []);
+  assert.deepEqual(srv.runs().map((r) => r.n), [rec.n]);
+  srv.release(rec);
+  await srv.finished(pending.id);
+});
+
 test('a Codex run without its connection leaves unread teammate notes for the next run', async (t) => {
   const { url } = await responses(t, (res) => res.end('data: {}\n\n'));
   const srv = await withOpenAI(t, CODEX, url);

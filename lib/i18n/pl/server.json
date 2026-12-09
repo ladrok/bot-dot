@@ -1,4 +1,5 @@
 {
+  "Codex can’t read attached files yet.": "Codex nie może jeszcze odczytywać załączonych plików.",
   "Codex is available for messages in a bot’s own chat.": "Codex jest dostępny dla wiadomości w indywidualnym czacie z botem.",
   "Set up the OpenAI project key on the server to run this bot with Codex.": "Skonfiguruj na serwerze klucz projektu OpenAI, aby uruchamiać tego bota przez Codex.",
   "Codex could not finish this reply.": "Codex nie zdołał dokończyć tej odpowiedzi.",

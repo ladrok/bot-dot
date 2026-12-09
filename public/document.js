@@ -58,12 +58,12 @@ const ICON_DOWN = '<svg viewBox="0 0 24 24"><path d="M12 4v11 M7 10l5 5 5-5 M5 2
 const ICON_FILE = '<svg viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z M14 3v5h5"/></svg>';
 const FORMATS = [['docx', tr('Word document'), '.docx'], ['pdf', 'PDF', '.pdf'], ['md', 'Markdown', '.md']];
 
-// What a document address shows: { title, who, at, text, back, botId }.
+// What a document address shows: { title, who, at, text, back, botId, linkFilePaths }.
 async function load(src, g) {
   if (src.run) {
     const r = await g.api(`/runs/${encodeURIComponent(src.run)}`);
     const bot = g.botName?.(r.botId) || r.botName || tr('A bot');
-    return { text: r.result || '', who: bot, at: r.endedAt || r.startedAt, back: r.groupId ? `#group/${r.groupId}` : `#bot/${r.botId}`, botId: r.botId };
+    return { text: r.result || '', who: bot, at: r.endedAt || r.startedAt, back: r.groupId ? `#group/${r.groupId}` : `#bot/${r.botId}`, botId: r.botId, linkFilePaths: r.linkFilePaths };
   }
   if (src.chat != null) {
     const c = await g.api(`/chief/chats/${encodeURIComponent(src.chat)}?offset=${src.at}&limit=1`);
@@ -144,7 +144,7 @@ async function show(hash, g) {
     </header>
     <div class="doc-wrap">
       <nav class="doc-toc" aria-label="${tr('On this page')}"></nav>
-      <article class="md doc-md">${g.md(doc.text, doc.botId)}</article>
+      <article class="md doc-md">${g.md(doc.text, doc.botId, false, { linkFilePaths: doc.linkFilePaths })}</article>
     </div>
     <div class="doc-saved" role="status" hidden></div>
     ${doc.truncated ? `<p class="doc-cut">${tr('Too large to show whole: this is its start. Download the file for all of it.')}</p>` : ''}`;

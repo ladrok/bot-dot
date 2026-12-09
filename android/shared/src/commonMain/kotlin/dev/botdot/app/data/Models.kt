@@ -453,7 +453,8 @@ data class Run(
     val endedAt: String? = null,
     val costUsd: Double? = null,
     val attachments: List<Attachment>? = null,
-    val files: List<Attachment>? = null, // files it attached to its reply
+    val files: List<Attachment>? = null, // files attached to the reply, including a teammate's
+    val linkFilePaths: Boolean = true, // a follow-up opens its attachments by their source run instead
     val fromBot: BotRef? = null, // a run started by another bot's message
     val startedBy: String? = null, // "chief" when the Chief handed the bot this task
     val notificationAudience: String? = null, // "owner" when its reply addresses the owner, a teammate's request too

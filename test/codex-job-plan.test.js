@@ -44,7 +44,7 @@ test('a local plan needs express consent for background jobs and looks, includin
   } }), { mode: 0o600 });
   const srv = await startServer({ dir, env: {
     BOT_DOT_REACH: 'local', BOT_DOT_TEST_CHATGPT_URL: `http://127.0.0.1:${upstream.address().port}`, BOT_DOT_LOOK_ON_DEMAND: '1',
-    BOT_DOT_WAKE_GATE: 'on', BOT_DOT_RUNS_MAX: '1', CODEX_BIN: path.join(__dirname, 'fixtures', 'fake-codex.js'),
+    BOT_DOT_WAKE_GATE: 'on', BOT_DOT_RUNS_MAX: '1', BOT_DOT_CHIEF_JOBS_EVERY_MS: '100', CODEX_BIN: path.join(__dirname, 'fixtures', 'fake-codex.js'),
   } });
   t.after(() => srv.stop());
   const selection = `chatgpt:${id}:${model}`;
@@ -117,4 +117,30 @@ test('a local plan needs express consent for background jobs and looks, includin
   assert.equal((await srv.api(`/setup/chatgpt/${id}/check`, { method: 'POST' })).data.status, 'ready');
   await waitFor(async () => (await srv.api(`/runs?botId=${bot.id}`)).data.some((r) => r.jobId === job.id && r.trigger === 'manual' && r.status === 'success' && r.startedAt > limitedRun.startedAt), { what: 'the owner’s held job to finish' });
   assert.equal(requests.length, 7);
+
+  await t.test('a one-time Chief job waits for consent and runs once when it is allowed', async () => {
+    const at = Date.now() + 2000;
+    const created = await srv.api('/chief/jobs', {
+      method: 'POST', body: { name: 'One report', task: 'Prepare the one-time report.', at: new Date(at).toISOString() },
+    });
+    assert.equal(created.status, 201, JSON.stringify(created.data));
+    const { id: chiefJobId } = created.data;
+    const report = async () => {
+      const { data: { chats } } = await srv.api('/chief');
+      for (const chat of chats) {
+        const { data: { messages } } = await srv.api(`/chief/chats/${chat.id}`);
+        const found = messages.find((message) => message.job?.id === chiefJobId);
+        if (found) return found;
+      }
+      return null;
+    };
+    await new Promise((resolve) => setTimeout(resolve, Math.max(0, at - Date.now()) + 500));
+    assert.equal((await srv.api('/chief/jobs')).data.jobs[0]?.id, chiefJobId);
+    assert.equal(await report(), null);
+    assert.equal(requests.length, 7);
+    assert.equal((await consent({ background: true })).data.background, true);
+    assert.equal((await waitFor(report, { what: 'the one-time Chief job to report' })).text, 'The report is ready.');
+    assert.deepEqual((await srv.api('/chief/jobs')).data.jobs, []);
+    assert.equal(requests.filter(({ observed }) => observed.prompt.includes('Prepare the one-time report.')).length, 1);
+  });
 });

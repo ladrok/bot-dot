@@ -437,6 +437,7 @@ const cases = [
       const version = local('GET', '/api/version');
       assert.equal(version.status, 200);
       assert.notEqual(version.body.frontDoor, true, "the account's own botdot server answers");
+      assert.ok(version.body.features.includes('chatgpt-plan'), 'the local account server offers ChatGPT plan sign-in');
       const status = local('GET', '/api/status');
       assert.equal(status.body.docker.ok, true, `botdot reaches Docker through its helper: ${JSON.stringify(status.body.docker)}`);
       assert.equal(status.body.docker.image, true, "and sees the bots' computer image");

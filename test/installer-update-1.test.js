@@ -68,9 +68,12 @@ test('an update of a local install keeps it on localhost with its one account, a
   assert.equal(first.status, 0, `${first.said}\n${first.stderr}`);
   const before = first.env;
   const seen = first.system.length;
+  const accountEnv = path.join(first.dir, 'accounts', before.FRONT_DOOR_ONE_ACCOUNT, '.env');
+  fs.writeFileSync(accountEnv, fs.readFileSync(accountEnv, 'utf8').replace(/^BOT_DOT_(?:REACH|MANAGED)=.*\n/gm, ''));
   const done = installer(t, { again: first, dotenv: '', args: ['--update'] });
   assert.equal(done.status, 0, `${done.said}\n${done.stderr}`);
   for (const k of ['BOT_DOT_REACH', 'FRONT_DOOR_ORIGIN', 'FRONT_DOOR_PORT', 'FRONT_DOOR_SITES_ORIGIN', 'FRONT_DOOR_SITES_PORT', 'FRONT_DOOR_ONE_ACCOUNT', 'FRONT_DOOR_SETUP_KEY']) assert.equal(done.env[k], before[k], k);
+  assert.equal(done.accountEnv(before.FRONT_DOOR_ONE_ACCOUNT).BOT_DOT_REACH, 'local');
   assert.match(done.system.slice(seen), /^curl -fsS -o \/dev\/null -H Host: localhost:5200 http:\/\/127\.0\.0\.1:5200\/api\/version$/m);
   assert.doesNotMatch(done.system.slice(seen), /^tailscale /m);
   assert.doesNotMatch(done.said, /BOTDOT_LOCAL|sign-up/);

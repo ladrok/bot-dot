@@ -749,6 +749,8 @@
   "Model ID": "モデルID",
   "No model list. Enter a model ID.": "モデル一覧を取得できません。モデルIDを入力してください。",
   "Custom Responses": "カスタムResponses接続",
+  "Open the sign-in link on the computer running botdot.": "botdot が動作しているコンピューターでサインインリンクを開いてください。",
+  "Share sign-in link": "サインインリンクを共有",
   "Custom model connections": "カスタムモデル接続",
   "API type": "APIの種類",
   "Responses": "Responses",

@@ -31,12 +31,14 @@ async function loadClaudeCard(fresh = true) {
   const out = claudeOut(c); // the subscription is Claude's connection and is signed out
   const projectReady = ['ready', 'limited'].includes(state.setup.openaiProjectKey?.status) ||
     state.setup.customResponses?.some((entry) => entry.status !== 'invalid');
-  const body = c.installed === false && projectReady ? tr('Not connected')
+  const hasPlan = !!state.setup.chatgpt;
+  const body = c.installed === false && hasPlan ? tr("Claude Code isn't installed on this machine.")
+    : c.installed === false && projectReady ? tr('Not connected')
     : c.installed === false ? tr("Claude Code isn't installed on this machine, so bots can't run.")
     : unknown ? esc(unknown)
     : claudeOnOwn(c) ? claudeOnOwn(c) + claudeProviderNote(c)
     : claudeOutOnProvider(c) ? claudeOutOnProviderSays(c)
-    : (out ? (projectReady || claudeProviders(c).length ? tr("Not signed in, so Claude's models can't run.") : tr("Not signed in, so bots can't run."))
+    : (out ? (hasPlan || projectReady || claudeProviders(c).length ? tr("Not signed in, so Claude's models can't run.") : tr("Not signed in, so bots can't run."))
       : c.fromEnv ? tr("Signed in with a token from the server's settings.")
       : c.email ? tr('Signed in with {email}.', { email: `<b>${esc(c.email)}</b>` }) : tr('Signed in.')) + claudeKeyNote(c) + claudeProviderNote(c);
   const keys = claudeKeyActions(c, signingIn || keyOpen).join(' · ');

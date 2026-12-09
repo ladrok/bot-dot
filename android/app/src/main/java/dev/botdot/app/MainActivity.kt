@@ -262,12 +262,14 @@ class MainActivity : ComponentActivity() {
                 }
                 val modelSetupApi by app.api.collectAsState()
                 var setupChecked by remember { mutableStateOf<dev.botdot.app.data.Api?>(null) }
+                var needsModelSetup by remember(modelSetupApi) { mutableStateOf(false) }
                 LaunchedEffect(modelSetupApi, route, signInFor) {
                     val api = modelSetupApi ?: return@LaunchedEffect
                     if (route != "home" || setupChecked === api || signInFor == server) return@LaunchedEffect
                     val setup = runCatching { api.setup() }.getOrNull() ?: return@LaunchedEffect
                     setupChecked = api
-                    if (setup.opensModelSetup) nav.navigate("model-setup") { launchSingleTop = true }
+                    needsModelSetup = setup.opensModelSetup
+                    if (needsModelSetup) nav.navigate("model-setup") { launchSingleTop = true }
                 }
                 // The admin paused the account (#466): its screen in place of all, with the way to another account, until
                 // botdot answers again; signed out from there, the sign-in above takes over.
@@ -516,7 +518,8 @@ class MainActivity : ComponentActivity() {
                     // A bot's name in a message opens its chat; the Chief's, the latest chat of the Chief.
                     dev.botdot.app.ui.LocalOpenChat provides { id -> open(if (id == dev.botdot.app.data.Mentions.CHIEF) "chief/latest" else "bot/$id") }) {
                 // The first-run question for that name, once the phone is in (not while it connects or signs in).
-                if (route != null && route != "connect" && route != "sign-in" && route != "paused") ChiefNameQuestion(app)
+                if (!needsModelSetup && (route != "home" || setupChecked === modelSetupApi) &&
+                    route != null && route != "connect" && route != "sign-in" && route != "paused") ChiefNameQuestion(app)
                 // A wide screen is a window on the canvas (#1858): the system's bars and cutouts are the canvas's, and the rail and
                 // the window float on it. Elsewhere the page fills the screen as before.
                 Row(Modifier.fillMaxSize().background(if (panes) p.canvas else p.bg)
@@ -551,8 +554,13 @@ class MainActivity : ComponentActivity() {
                         SignInScreen(app, onChangeServer = { nav.navigate("connect") })
                     }
                     composable("model-setup") {
-                        modelSetupApi?.let { api -> ModelSetupScreen(api, CUSTOM_CHAT_COMPLETIONS in features.orEmpty(),
-                            onSettings = { nav.navigate("settings") }, onDone = { nav.popBackStack("home", inclusive = false) }) }
+                        modelSetupApi?.let { api ->
+                            ModelSetupScreen(api, allowsCustomChat = CUSTOM_CHAT_COMPLETIONS in features.orEmpty(),
+                                onSettings = { nav.navigate("settings") }, onDone = {
+                                    needsModelSetup = false
+                                    nav.popBackStack("home", inclusive = false)
+                                })
+                        }
                     }
                     composable("paused") {
                         PausedScreen(app)

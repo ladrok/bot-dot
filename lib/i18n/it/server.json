@@ -1,7 +1,7 @@
 {
   "Codex can’t read attached files yet.": "Codex non può ancora leggere i file allegati.",
   "Codex is available for messages in a bot’s own chat.": "Codex è disponibile per i messaggi nella chat del bot.",
-  "Set up the OpenAI project key on the server to run this bot with Codex.": "Configura la chiave di progetto OpenAI sul server per usare questo bot con Codex.",
+  "Set up the OpenAI project key on the server to use Codex.": "Configura la chiave di progetto OpenAI sul server per usare Codex.",
   "Codex could not finish this reply.": "Codex non è riuscito a completare questa risposta.",
   "browse the web": "navigare sul web",
   "search, and read web pages": "cercare e leggere pagine web",

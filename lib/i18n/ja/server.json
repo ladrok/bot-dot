@@ -1,7 +1,7 @@
 {
   "Codex can’t read attached files yet.": "Codex はまだ添付ファイルを読み込めません。",
   "Codex is available for messages in a bot’s own chat.": "Codex は、ボットとの個別チャットに送ったメッセージで利用できます。",
-  "Set up the OpenAI project key on the server to run this bot with Codex.": "このボットを Codex で動かすには、サーバーに OpenAI のプロジェクトキーを設定してください。",
+  "Set up the OpenAI project key on the server to use Codex.": "Codex を使うには、サーバーに OpenAI のプロジェクトキーを設定してください。",
   "Codex could not finish this reply.": "Codex はこの返信を最後まで作成できませんでした。",
   "browse the web": "Webの閲覧",
   "search, and read web pages": "検索とWebページの閲覧",

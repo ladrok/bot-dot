@@ -12,10 +12,33 @@ const itemId = 'codex-test-reply';
 const url = JSON.parse(process.argv.find((arg) => arg.startsWith('model_providers.botdot_openai.base_url=')).split('=').slice(1).join('='));
 const token = process.env.BOT_DOT_CODEX_RUN_TOKEN;
 let thread;
+let steer;
+let finish;
+let steeredUser;
 
 async function onLine(line) {
   const { id, method, params } = JSON.parse(line);
   const reply = (result) => send({ id, result });
+  if (method === 'turn/steer') {
+    if (params.threadId !== threadId || params.expectedTurnId !== turnId) throw new Error('Steer targeted the wrong turn');
+    fs.writeFileSync('codex-steer', params.input[0].text);
+    steeredUser = { type: 'userMessage', clientId: params.clientUserMessageId };
+    reply({ turnId });
+    if (steer === 'finish') finish();
+    else if (steer === 'accept') {
+      event('item/completed', { threadId, turnId, item: steeredUser });
+      finish('I took the change into account.');
+    }
+  }
+  if (method === 'turn/interrupt') {
+    if (params.threadId !== threadId || params.turnId !== turnId) throw new Error('Stop targeted the wrong turn');
+    fs.writeFileSync('codex-interrupt', turnId);
+    reply({});
+    if (steeredUser) event('item/completed', { threadId, turnId, item: steeredUser });
+    event('item/completed', { threadId, turnId: 'stale-turn', item: { type: 'agentMessage', id: itemId, text: 'Late answer' } });
+    event('item/completed', { threadId, turnId, item: { type: 'agentMessage', id: itemId, text: 'Completed after Stop' } });
+    event('turn/completed', { threadId, turn: { id: turnId, status: 'interrupted' } });
+  }
   if (method === 'initialize') reply({ userAgent: 'codex/test' });
   if (method === 'thread/start') {
     thread = params;
@@ -61,7 +84,7 @@ async function onLine(line) {
     };
     const model = await fetch(`${url}/responses`, {
       method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: thread.model, stream: true, store: true, observed, toolsListed: tools, servers }),
+      body: JSON.stringify({ model: thread.model, stream: true, store: true, input: [{ role: 'user', content: [{ type: 'input_text', text: prompt }] }], observed, toolsListed: tools, servers }),
     });
     if (!model.ok) throw new Error(`The run's model connection answered ${model.status}`);
     const frame = JSON.parse((await model.text()).split('\n')[0].replace(/^data: /, ''));
@@ -87,10 +110,12 @@ async function onLine(line) {
     const text = fixture ? fixture.text + (fixture.relay ? ` ${output?.result ?? output}` : '') : `A reply from Codex for ${prompt}\nIt reached the bot's own chat.`;
     event('item/started', { threadId, turnId, item: { type: 'agentMessage', id: itemId, text: '' } });
     event('item/agentMessage/delta', { threadId, turnId, itemId, delta: text });
-    const complete = () => {
-      event('item/completed', { threadId, turnId, item: { type: 'agentMessage', id: itemId, text } });
+    const complete = (answer = text) => {
+      event('item/completed', { threadId, turnId, item: { type: 'agentMessage', id: itemId, text: answer } });
       event('turn/completed', { threadId, turn: { id: turnId, status: 'completed' } });
     };
+    steer = fixture?.steer;
+    finish = complete;
     if (fixture && !fixture.hold) complete();
     else {
       const release = typeof fixture?.hold === 'string' ? fixture.hold : 'codex-finish';

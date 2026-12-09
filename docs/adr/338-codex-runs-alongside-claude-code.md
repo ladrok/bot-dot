@@ -24,3 +24,14 @@ The owner wants Claude and OpenAI models available to the same team, including m
 ## Consequences
 
 The two engines can run side by side and use the same chat and run APIs. The pinned app-server protocol and the mapping into botdot's events are part of the server's test boundary. Each future tool or trigger needs its existing botdot permissions carried across before it is enabled on Codex.
+
+
+## Amendment for Stop, Steer and carry-on
+
+[#2159](https://github.com/ladrok/bot-dot/issues/2159) applies [ADR 040](040-a-waiting-message-is-steered-into-the-run-at-its-next-tool-call.md), [ADR 012](012-a-run-keeps-who-ended-it-and-a-stop-ends-what-its-turn-started.md) and [ADR 140](140-what-a-restart-cut-off-carries-on-by-itself.md) to Codex.
+
+- The existing queue holds each marked message and its files. botdot sends `turn/steer` with the exact active turn ID and a unique client message ID. The RPC response admits the input to Codex's pending queue. A matching completed user-message item makes the input part of the run and moves it to the chat record. Take back waits for the outcome of an input already sent over stdio. If the run finishes or is interrupted before accepting it, the waiting message starts under the ordinary queue rules. The Claude hooks keep their existing timing.
+- Stop sends `turn/interrupt` for the thread and turn whose process botdot started. botdot revokes its tools and Responses token as soon as Stop is requested. It terminates a process that has no active turn yet, or kills one that fails to exit after interruption. The first reason is kept. Late events are ignored, including an answer arriving after Stop.
+- A Codex continuation resolves the model, credential and tools as work starts. A recent restart makes a new run under the existing carry-on rules. Work still waiting for a connected-app card stays available for its answer. The Chief's restart turn can read eligible attachments and has its usual limited tools for turns of botdot's.
+- Before a connected or remote write is dispatched, botdot keeps a private fingerprint of the action and its arguments with the work it belongs to. A continuation refuses the same write when it was already sent, even if the earlier process died before it heard the outcome. It can say whether success was confirmed or the outcome is unknown. A workspace command is handled the same way using its command text. The owner's current grant and connector checks still apply to each call.
+- Every Codex chat turn rebuilds from botdot's eligible history. A model or credential change starts a fresh process for the next turn. The inputs come from the chat and its retained attachments, with the same exclusions as recall. A run that continues a forgotten request is also left out. A finished turn's ephemeral Codex thread is discarded with its private home.

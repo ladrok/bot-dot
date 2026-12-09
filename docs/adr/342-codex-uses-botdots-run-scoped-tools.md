@@ -14,4 +14,4 @@
 
 ## Consequences
 
-The same cards and run events work on the web page and Android. The existing account, principal and tool permission checks apply to both Codex connections. The server keeps provider credentials and the Chief's key outside the model process and the account's computer. Native Codex web search, helpers, Steer, restart recovery and carry-on are outside this decision.
+The same cards and run events work on the web page and Android. The existing account, principal and tool permission checks apply to both Codex connections. The server keeps provider credentials and the Chief's key outside the model process and the account's computer. Native Codex web search and helpers are outside this decision. [ADR 338’s amendment](338-codex-runs-alongside-claude-code.md#amendment-for-stop-steer-and-carry-on) covers Steer, restart recovery and carry-on.

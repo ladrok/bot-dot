@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Owning task:** [#173](https://github.com/ladrok/bot-dot/issues/173)
-- **Changed by:** [ADR 253](253-a-waiting-message-in-a-group-is-steered-into-the-busy-members-run.md): a group's waiting message can be steered too; amended on 2026-12-03 (below): a run about to end with its answer reads what was steered meanwhile
+- **Changed by:** [ADR 253](253-a-waiting-message-in-a-group-is-steered-into-the-busy-members-run.md): a group's waiting message can be steered too; amended on 2026-12-03 (below): a run about to end with its answer reads what was steered meanwhile. The [amendment to ADR 338](338-codex-runs-alongside-claude-code.md#amendment-for-stop-steer-and-carry-on) describes how Codex confirms delivery.
 
 ## Context
 

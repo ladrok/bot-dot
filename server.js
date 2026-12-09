@@ -140,6 +140,7 @@ const activity = require('./lib/activity').create(B.DATA_DIR, { onMessage: () =>
 // Whether the account is idle, for the front door's switch to a new version (#1688), and what a restart would cut off.
 const updateIdle = require('./lib/update-idle').create({ bots: B, chief, roomTurns: require('./lib/room-turn'), activity });
 const asks = asksLib.create(B.DATA_DIR, { describe: (a, list) => askBrief(a, list), shown: () => activity.cardShown(), answered: (at) => activity.cardAnswered(at) }); // permissions and skills bots ask the owner for
+B.onRecoveryWaitsForCard((id) => asks.list().some((a) => a.kind === 'connector-action' && a.runId === id));
 const secretFiles = require('./lib/secret-files').create(B.DATA_DIR); // Vault secrets kept in files, by the owner's yes (#253)
 // A change a bot proposed to its own instructions keeps the run that proposed it: the bot carries on after the yes (ADR 009).
 // Its own main assignment or rules are tried on its past tasks first (changeTrials, below; #596).
@@ -163,7 +164,7 @@ B.onWaitingOnCards((bot) => [
 // The Chief is a caller too, in the turns the owner started, and a late yes on its card starts its turn (ADR 047).
 const irreversibleStepsLib = require('./lib/irreversible-steps');
 const connectorApprovals = require('./lib/connector-approvals').create(B.DATA_DIR, {
-  asks, active: B.acceptsTools, bot: B.bots.get, whatCarriesOn: (ask) => B.whatCarriesOn(ask), carryOn: (found, answers) => B.carryOn(found, answers), appName: B.appName, groupOfRun: B.groupOfRun,
+  asks, active: B.acceptsTools, bot: B.bots.get, effectScope: B.effectScope, whatCarriesOn: (ask) => B.whatCarriesOn(ask), carryOn: (found, answers) => B.carryOn(found, answers), appName: B.appName, groupOfRun: B.groupOfRun,
   customMay: (botId, slug) => (botId ? B.customServers.mayUse(botId, slug) : !!B.customServers.find(slug)),
   chiefApps: () => B.connectors.knownApps(), chiefFits: (ask) => chief.lateYesFits(ask.chatId, ask.at), chiefCarryOn: (ask, grant) => chief.doAgain(ask, grant), chiefName: () => chief.named().name,
 });
@@ -197,13 +198,13 @@ chief.connectorsWith({
   // A turn after an app was connected from the Chief's card has that app, also before a list of Composio's shows it.
   // The owner's own remote MCP servers (ADR 266) are every Chief turn's the owner started (`owner`); a look has none,
   // and a turn botdot started has only the server its late yes was for (a grant of its own), never the others.
-  open: ({ chatId, grants, connectedFor = [], apps: only = null, readOnly = false, owner = false }) => {
+  open: ({ chatId, grants, connectedFor = [], apps: only = null, readOnly = false, owner = false, onCodex = false, effectRoot = null }) => {
     const composio = grants.filter((g) => !isCustomApp(g.app));
     const known = [...new Set([...(B.connectors.knownApps() ?? composio.map((g) => g.app)), ...connectedFor])];
     const apps = only ? only.filter((a) => known.includes(a)) : known;
     const granted = new Set(grants.filter((g) => isCustomApp(g.app)).map((g) => g.app));
     const servers = readOnly ? [] : B.customServers.list().filter(({ id }) => owner || granted.has(id)).map(({ id, name }) => ({ id, name }));
-    return apps.length || servers.length ? { ...connectorApprovals.openChief({ chatId, grants, ...(readOnly ? { apps, readOnly } : owner ? {} : { servers: servers.map((x) => x.id) }) }), apps, servers } : null;
+    return apps.length || servers.length ? { ...connectorApprovals.openChief({ chatId, grants, onCodex, effectRoot, ...(readOnly ? { apps, readOnly } : owner ? {} : { servers: servers.map((x) => x.id) }) }), apps, servers } : null;
   },
   connected: () => B.connectors.knownApps() || [],
   close: (session, ended) => connectorApprovals.closeChief(session.turnId, ended),

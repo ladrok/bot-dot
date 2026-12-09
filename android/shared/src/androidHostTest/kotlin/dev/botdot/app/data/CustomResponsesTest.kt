@@ -31,6 +31,7 @@ class CustomResponsesTest {
             val setup = api.setup()
             assertTrue(setup.opensModelSetup)
             assertTrue(setup.customResponses!!.single().hasKey)
+            assertEquals("responses", setup.customResponses.single().protocol)
             request("GET", "/api/setup?fresh")
             assertFalse(Api.JSON.decodeFromString<SetupInfo>("{}").opensModelSetup)
 
@@ -40,11 +41,16 @@ class CustomResponsesTest {
             assertEquals(id, discovery["id"]?.jsonPrimitive?.content)
             assertNull(discovery["key"])
 
-            next("""{"connections":[$entry]}""")
-            assertEquals(model, api.saveCustomResponses(id, "Team", url, model, "").single().model)
+            val chatEntry = entry.dropLast(1) + ""","protocol":"chat-completions","capabilities":{"streamingText":true,"functionTools":true}}"""
+            next("""{"connections":[$chatEntry]}""")
+            val saved = api.saveCustomResponses(id, "Team", url, model, "", "chat-completions").single()
+            assertEquals(model, saved.model)
+            assertEquals("chat-completions", saved.protocol)
+            assertEquals(CustomModelCapabilities(streamingText = true, functionTools = true), saved.capabilities)
             val edit = Api.JSON.parseToJsonElement(request("PUT", "$endpoint/$id").body!!.utf8()).jsonObject
             assertEquals("", edit["key"]?.jsonPrimitive?.content)
             assertEquals(model, edit["model"]?.jsonPrimitive?.content)
+            assertEquals("chat-completions", edit["protocol"]?.jsonPrimitive?.content)
 
             next("""{"connections":[]}""")
             assertTrue(api.removeCustomResponses(id).isEmpty())

@@ -785,14 +785,15 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
         json.decodeFromString(send("PUT", OPENAI_PROJECT_KEY_PATH, buildJsonObject { put("key", key) }))
     suspend fun verifyOpenAIProjectKey(): OpenAIProjectKey = json.decodeFromString(send("POST", OPENAI_PROJECT_KEY_PATH))
     suspend fun removeOpenAIProjectKey(): OpenAIProjectKey = json.decodeFromString(send("DELETE", OPENAI_PROJECT_KEY_PATH))
-    suspend fun discoverResponsesModels(id: String?, baseUrl: String, key: String?): List<String> =
+    suspend fun discoverResponsesModels(id: String?, baseUrl: String, key: String?, protocol: String? = null): List<String> =
         json.decodeFromString<CustomResponsesModels>(send("POST", "$CUSTOM_RESPONSES_PATH/models", buildJsonObject {
-            id?.let { put("id", it) }; put("baseUrl", baseUrl); key?.let { put("key", it) }
+            id?.let { put("id", it) }; put("baseUrl", baseUrl); key?.let { put("key", it) }; protocol?.let { put("protocol", it) }
         })).models
-    suspend fun saveCustomResponses(id: String?, name: String, baseUrl: String, model: String, key: String?): List<CustomResponsesConnection> =
+    suspend fun saveCustomResponses(id: String?, name: String, baseUrl: String, model: String, key: String?, protocol: String? = null): List<CustomResponsesConnection> =
         json.decodeFromString<CustomResponsesList>(send(
             if (id == null) "POST" else "PUT", id?.let { "$CUSTOM_RESPONSES_PATH/${enc(it)}" } ?: CUSTOM_RESPONSES_PATH, buildJsonObject {
                 put("name", name); put("baseUrl", baseUrl); put("model", model); key?.let { put("key", it) }
+                protocol?.let { put("protocol", it) }
             },
         )).connections
     suspend fun removeCustomResponses(id: String): List<CustomResponsesConnection> =

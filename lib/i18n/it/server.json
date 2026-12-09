@@ -915,5 +915,12 @@
   "The model connection was unavailable.": "La connessione al modello non era disponibile.",
   "Only the owner can manage model connections.": "Solo il titolare dell’account può gestire le connessioni ai modelli.",
   "Custom Responses": "Connessioni Responses personalizzate",
-  "The model connection was removed.": "La connessione al modello è stata rimossa."
+  "The model connection was removed.": "La connessione al modello è stata rimossa.",
+  "Could not reach the Chat Completions connection. Check its address and try again.": "Impossibile raggiungere la connessione Chat Completions. Controlla l’indirizzo e riprova.",
+  "This model did not complete a streamed Chat Completions reply.": "Questo modello non ha completato la risposta in streaming tramite Chat Completions.",
+  "This model did not complete the Chat Completions tool check.": "Questo modello non ha completato la verifica delle chiamate a funzioni tramite Chat Completions.",
+  "The Chat Completions connection refused access. Check the API key.": "La connessione Chat Completions ha rifiutato l’accesso. Controlla la chiave API.",
+  "The Chat Completions connection is temporarily on hold.": "La connessione Chat Completions è temporaneamente in pausa.",
+  "Choose Responses or Chat Completions.": "Scegli Responses o Chat Completions.",
+  "Chat Completions supports text and permitted function tools for this connection.": "Questa connessione Chat Completions supporta il testo e le chiamate alle funzioni consentite."
 }

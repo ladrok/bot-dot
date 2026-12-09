@@ -2038,5 +2038,10 @@
   "Add connection": "接続を追加",
   "Work on this connection will wait until you choose another model.": "別のモデルを選ぶまで、この接続を使う作業は保留されます。",
   "No model list. Enter a model ID.": "モデル一覧を取得できません。モデルIDを入力してください。",
-  "The model connection was removed.": "モデル接続が削除されました。"
+  "The model connection was removed.": "モデル接続が削除されました。",
+  "Custom model connections": "カスタムモデル接続",
+  "API type": "APIの種類",
+  "Responses": "Responses",
+  "Chat Completions": "Chat Completions",
+  "{api} verified for streamed text and function tools": "{api}でテキストのストリーミングと関数呼び出しを確認済み"
 }

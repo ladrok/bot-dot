@@ -748,5 +748,10 @@
   "API key (optional)": "APIキー（任意）",
   "Model ID": "モデルID",
   "No model list. Enter a model ID.": "モデル一覧を取得できません。モデルIDを入力してください。",
-  "Custom Responses": "カスタムResponses接続"
+  "Custom Responses": "カスタムResponses接続",
+  "Custom model connections": "カスタムモデル接続",
+  "API type": "APIの種類",
+  "Responses": "Responses",
+  "Chat Completions": "Chat Completions",
+  "{api} verified for streamed text and function tools": "{api}でテキストのストリーミングと関数呼び出しを確認済み"
 }

@@ -2038,5 +2038,10 @@
   "Add connection": "연결 추가",
   "Work on this connection will wait until you choose another model.": "다른 모델을 선택할 때까지 이 연결을 사용하는 작업이 대기합니다.",
   "No model list. Enter a model ID.": "모델 목록이 없습니다. 모델 ID를 입력하세요.",
-  "The model connection was removed.": "모델 연결이 삭제되었습니다."
+  "The model connection was removed.": "모델 연결이 삭제되었습니다.",
+  "Custom model connections": "사용자 지정 모델 연결",
+  "API type": "API 유형",
+  "Responses": "Responses",
+  "Chat Completions": "Chat Completions",
+  "{api} verified for streamed text and function tools": "{api}의 텍스트 스트리밍 및 함수 호출 확인 완료"
 }

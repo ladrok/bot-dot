@@ -770,5 +770,10 @@
   "API key (optional)": "API-sleutel (optioneel)",
   "Model ID": "Model-ID",
   "No model list. Enter a model ID.": "Geen modellenlijst beschikbaar. Voer een model-ID in.",
-  "Custom Responses": "Eigen Responses-verbindingen"
+  "Custom Responses": "Eigen Responses-verbindingen",
+  "Custom model connections": "Eigen modelverbindingen",
+  "API type": "API-type",
+  "Responses": "Responses",
+  "Chat Completions": "Chat Completions",
+  "{api} verified for streamed text and function tools": "{api} getest op tekststreaming en functieaanroepen"
 }

@@ -1662,5 +1662,10 @@
   "API key (optional)": "Klucz API (opcjonalnie)",
   "Model ID": "Identyfikator modelu",
   "No model list. Enter a model ID.": "Brak listy modeli. Wpisz identyfikator modelu.",
-  "Custom Responses": "Własne połączenia Responses"
+  "Custom Responses": "Własne połączenia Responses",
+  "Custom model connections": "Własne połączenia modeli",
+  "API type": "Typ API",
+  "Responses": "Responses",
+  "Chat Completions": "Chat Completions",
+  "{api} verified for streamed text and function tools": "{api}: sprawdzono strumieniowanie tekstu i wywoływanie funkcji"
 }

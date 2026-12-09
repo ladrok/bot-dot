@@ -61,11 +61,23 @@ async function onLine(line) {
     };
     const model = await fetch(`${url}/responses`, {
       method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: thread.model, stream: true, store: true, observed, toolsListed: tools, servers }),
+      body: JSON.stringify({ model: thread.model, stream: true, store: true, observed, toolsListed: tools, servers,
+        instructions: thread.developerInstructions, input: [{ role: 'user', content: [{ type: 'input_text', text: prompt }] }] }),
     });
-    if (!model.ok) throw new Error(`The run's model connection answered ${model.status}`);
-    const frame = JSON.parse((await model.text()).split('\n')[0].replace(/^data: /, ''));
-    const fixture = frame.fixture;
+    if (!model.ok) {
+      reply({ turn: { id: turnId, status: 'inProgress' } });
+      event('turn/completed', { threadId, turn: { id: turnId, status: 'failed' } });
+      return;
+    }
+    const data = (await model.text()).split('\n').filter((row) => row.startsWith('data: {')).map((row) => JSON.parse(row.slice(6)));
+    if (data.some(({ type }) => type === 'error')) {
+      reply({ turn: { id: turnId, status: 'inProgress' } });
+      event('turn/completed', { threadId, turn: { id: turnId, status: 'failed' } });
+      return;
+    }
+    const completed = data.find(({ type }) => type === 'response.completed');
+    const streamed = completed?.response.output.find(({ type }) => type === 'message')?.content[0]?.text;
+    const fixture = data[0]?.fixture ?? (streamed === undefined ? null : { text: streamed });
     if (!fixture) fs.writeFileSync('codex-test.json', JSON.stringify({ ...observed, tools: tools.self }));
     reply({ turn: { id: turnId, status: 'inProgress' } });
     for (const { server, status } of fixture?.probes || []) {

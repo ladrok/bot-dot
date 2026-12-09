@@ -499,8 +499,9 @@ fun SettingsScreen(
             }
             val responses = setup?.customResponses
             if (projectApi != null && responses != null) {
-                FoldSection(tr("Custom Responses")) {
-                    CustomResponsesControls(projectApi, responses) { updated ->
+                val allowsCustomChat = CUSTOM_CHAT_COMPLETIONS in server?.features.orEmpty()
+                FoldSection(customConnectionsTitle(allowsCustomChat)) {
+                    CustomResponsesControls(projectApi, responses, allowsCustomChat) { updated ->
                         setup = setup?.copy(customResponses = updated)
                         runCatching { projectApi.settings() }.onSuccess { info = it; edit = it.settings }
                     }

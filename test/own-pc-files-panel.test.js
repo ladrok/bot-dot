@@ -28,14 +28,17 @@ function answer(c) {
 }
 const scripts = () => calls.filter((c) => c.op === 'run' && c.argv.length > 3).map((c) => c.argv.at(-1));
 const execs = () => docker.calls().filter((x) => x.args[0] === 'exec');
-const call = (p, { method = 'GET', body, raw, headers = {} } = {}) => new Promise((resolve, reject) => {
+const call = (p, { method = 'GET', body, raw, headers = {}, bodyDelay = 0 } = {}) => new Promise((resolve, reject) => {
   const req = http.request({ host: '127.0.0.1', port: srv.port, path: p, method, agent: false, headers: { Host: HOST, 'X-Bot-Dot': '1', ...(body ? { 'Content-Type': 'application/json' } : {}), ...headers } }, (res) => {
+    const bodySent = req.writableEnded;
     const chunks = [];
     res.on('data', (c) => chunks.push(c));
-    res.on('end', () => { const text = Buffer.concat(chunks).toString('utf8'); let data = null; try { data = JSON.parse(text); } catch { /* text */ } resolve({ status: res.statusCode, text, data }); });
+    res.on('error', reject);
+    res.on('end', () => { const text = Buffer.concat(chunks).toString('utf8'); let data = null; try { data = JSON.parse(text); } catch { /* text */ } resolve({ status: res.statusCode, text, data, bodySent }); });
   });
   req.on('error', reject);
-  req.end(raw || (body ? JSON.stringify(body) : undefined));
+  const end = () => req.end(raw || (body ? JSON.stringify(body) : undefined));
+  if (bodyDelay) { req.flushHeaders(); setTimeout(end, bodyDelay); } else end();
 });
 
 before(async () => {
@@ -199,8 +202,12 @@ test('while the PC is away every answer says so, and nothing is read from this m
     r = await srv.api(p, { method: m, ...(m === 'POST' ? { body: { path: '', name: 'x' } } : {}) });
     assert.deepEqual([r.status, r.data.state], [409, 'pc-away'], `${m} ${p}: ${JSON.stringify(r.data)}`);
   }
-  r = await call(`/api${ws('/upload?root=computer&path=')}`, { method: 'POST', raw: Buffer.from('x'), headers: { 'X-File-Name': 'a.txt', 'Content-Type': 'application/octet-stream' } });
-  assert.equal(r.data.state, 'pc-away', 'an upload is refused before its bytes are read');
+  // Send the headers ahead of the file, as the front door does. An early answer can close the socket while
+  // the file is still being forwarded, losing the owner's refusal.
+  r = await call(`/api${ws('/upload?root=computer&path=')}`, { method: 'POST', raw: Buffer.from('x'), bodyDelay: 200, headers: { 'X-File-Name': 'a.txt', 'Content-Type': 'application/octet-stream', 'Content-Length': '1' } });
+  assert.equal(r.bodySent, true, 'the refusal should wait for the in-flight upload');
+  assert.deepEqual([r.status, r.data?.state], [409, 'pc-away'], r.text);
+  assert.match(r.data.error, /^Your own PC is away since /);
   r = await srv.api(`/bots/${bot.id}/path?path=${encodeURIComponent(`/workspace/${bot.id}/draft.md`)}&view=1`);
   assert.deepEqual([r.status, r.data.state], [409, 'pc-away'], "a path that is on the PC is not looked for on this machine's computer instead");
   r = await srv.api(`/bots/${bot.id}/path?path=draft.md&view=1`);

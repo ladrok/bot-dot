@@ -479,7 +479,7 @@ function drawSetup() {
   const redraw = () => drawSetup();
   const onClick = (sel, fn) => { const el = $(sel, root); if (el) el.onclick = fn; };
   wireClaudeKey(root, c, redraw);
-  drawChatgptCard($('#chatgpt-setup', root), true);
+  if (s.chatgpt) drawChatgptCard($('#chatgpt-setup', root), true);
   onClick('#restore-open', openRestoreDialog);
   onClick('#claude-login', async (e) => {
     e.target.disabled = true;

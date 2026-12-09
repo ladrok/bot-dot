@@ -13,6 +13,7 @@ const fs = require('./lib/principal-fs');
 const path = require('path');
 const { Readable } = require('stream'); // a held request of the Chief's, done on the owner's yes (replayAsChief)
 const B = require('./lib/bots');
+const chatgptPlan = require('./lib/chatgpt-plan');
 const boatStream = require('./lib/boat-stream');
 const botFiles = require('./lib/bot-files'); // a bot's files, for a held card's title (#235)
 const audit = require('./lib/audit').create(B.DATA_DIR);
@@ -435,7 +436,7 @@ async function versionInfo() {
   const u = await updates.status().catch(() => null);
   const revision = u?.version?.revision || GIT_REV;
   // whatsNew: the newest note this version ships, so the front door can say what a waiting update brings (#303).
-  return { app: 'bot-dot', version: PKG_VERSION, revision, short: revision ? revision.slice(0, 7) : null, apiVersion: API_VERSION, features: [...(UPDATES_BY_ADMIN ? FEATURES.filter((f) => f !== 'updates') : FEATURES), ...(push.relayOn() ? ['apns-push'] : [])], docker: fs.existsSync('/.dockerenv'), boat: B.boatReady(), android: withoutFile(androidApp() || {}), whatsNew: whatsNew.newest(), web: pageStamp() };
+  return { app: 'bot-dot', version: PKG_VERSION, revision, short: revision ? revision.slice(0, 7) : null, apiVersion: API_VERSION, features: [...(UPDATES_BY_ADMIN ? FEATURES.filter((f) => f !== 'updates') : FEATURES), ...(push.relayOn() ? ['apns-push'] : []), ...(chatgptPlan.available ? ['chatgpt-plan'] : [])], docker: fs.existsSync('/.dockerenv'), boat: B.boatReady(), android: withoutFile(androidApp() || {}), whatsNew: whatsNew.newest(), web: pageStamp() };
 }
 
 // What needs the owner, now: for the feed's first message and to notice changes.
@@ -630,6 +631,14 @@ function customResponsesFailed(id, version, status, retryAfter) {
     }
   }
 }
+
+chatgptPlan.onChange((connection, status) => {
+  if (status === 'signed_out' || status === 'reconnect') {
+    B.stopAllRuns('signout', connection);
+    chief.stopAll('signout', connection);
+  }
+  feed.emit('chatgpt', {});
+});
 
 // Checked once a minute: it costs a process.
 setInterval(() => { claudeStatus().catch(() => null); }, 60_000).unref();
@@ -965,7 +974,10 @@ const drops = require('./lib/routes/drops').create(ctx);
 const ownPcRoutes = require('./lib/routes/own-pc').create(ctx); // an own PC's line and connector reach marked requests only (ADR 330)
 const mcpRoute = require('./lib/routes/mcp').create(ctx); // the run's tool servers, over MCP's Streamable HTTP (ADR 270)
 const codexRoute = require('./lib/routes/codex'); // a run's model traffic, with the project key held by botdot (ADR 338)
+const chatgptRoute = require('./lib/routes/chatgpt');
+const chatgptBrowser = require('./lib/chatgpt-loopback');
 const ROUTES = [
+  chatgptRoute.create(ctx),
   drops.routes,
   require('./lib/routes/system').create(ctx),
   require('./lib/routes/room-turn').create(ctx), // a bot's reply in a shared room, for the front door only (ADR 060)
@@ -1179,12 +1191,13 @@ async function serveScreen(req, res, { botId, rest }) {
 
 // Every request, on the port and on the front door's socket.
 async function respond(req, res) {
-  held.request(req.method, req.url);
+  const diagnosticPath = chatgptBrowser.callbackPath(pathOf(req)) ? pathOf(req) : req.url;
+  held.request(req.method, diagnosticPath);
   try {
     await handle(req, res);
   } catch (e) {
     // A bad address, a body that's too big, a bug: answer this request, and keep serving the others.
-    if (!e.status) console.error(`[http] ${req.method} ${String(req.url).slice(0, 200)}: ${e.stack || e.message}`);
+    if (!e.status) console.error(`[http] ${req.method} ${String(diagnosticPath).slice(0, 200)}: ${e.stack || e.message}`);
     if (!res.headersSent) send(res, e.status || 500, { error: e.status ? e.message : 'Something went wrong' });
     else res.destroy();
   }
@@ -1217,6 +1230,10 @@ async function handle(req, res) {
   });
   let url;
   try { url = new URL(req.url, `http://${req.headers.host}`); } catch { throw httpError(400, 'Bad address'); }
+  if (chatgptBrowser.callbackPath(url.pathname)) {
+    req.lang = readerLanguage(req);
+    return chatgptRoute.browser(req, res, url, req.socket[FROM_FRONT_DOOR]);
+  }
   if (url.pathname === '/connectors/done') {
     // Where Composio's sign-in page sends you back to. The web page notices the new connection itself. No script:
     // a tab the page didn't open can't close itself anyway, so the page says to.

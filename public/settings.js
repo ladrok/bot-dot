@@ -379,6 +379,15 @@ function drawSettingsLinks(root) {
   $$('[data-go]', box).forEach((b) => (b.onclick = () => setView(b.dataset.go)));
 }
 
+function redrawDefaultModel(root) {
+  const form = $('#settings-form', root);
+  if (!form) return;
+  const { defaultModel: model, defaultEffort: effort } = state.settings;
+  $('[data-llm="default"]', form).outerHTML = llmFieldsHTML('default', { model, effort });
+  $('[data-llm-val]', root).textContent = llmSummary(model, effort);
+  wireLlmFields(form, 'default');
+}
+
 // Settings: the pages it opens, then the account's own settings, a row each; a row with more to it opens under it.
 function renderSettings() {
   const root = $('#view-settings');
@@ -405,12 +414,13 @@ function renderSettings() {
         <summary><b>${tr('Bots with their own model')}</b><span class="bs-val">${custom.length}</span>${CHEV}</summary>
         <div class="bs-body">${custom.map((b) => `<button type="button" class="settings-bot" data-edit-bot="${esc(b.id)}"><span>${botLabel(b)}</span><span class="muted">${esc(llmSummary(b.model, b.effort))}</span></button>`).join('')}</div>
       </details>` : `<div class="bs-row"${tipAttrs(tr('Every bot uses the default. Change a bot in its settings.'))}><b>${tr('Bots with their own model')}</b><span class="bs-val">${tr('None')}</span></div>`}` : ''}
+      ${state.features.includes('chatgpt-plan') ? '<details class="bs-row bs-more" id="chatgpt-settings" hidden></details>' : ''}
+      ${state.features.includes('openai-project-key') ? `<details class="bs-row bs-more" id="openai-project-key"><summary><b>${tr('OpenAI project key')}</b><span class="bs-val">${tr('Checking…')}</span>${CHEV}</summary><div class="bs-body" data-openai-project-key></div></details>` : ''}
+      ${state.features.includes('custom-responses') ? `<details class="bs-row bs-more" id="custom-responses"><summary><b>${customConnectionsTitle()}</b>${CHEV}</summary><div class="bs-body" data-custom-responses role="status">${tr('Checking…')}</div></details>` : ''}
       ${computerRowHTML()}
       ${state.features.includes('token-usage') ? '<details class="bs-row bs-more" id="usage-card"></details>' : ''}
       <label class="bs-row"><b>${tr('Appearance')}</b><select id="settings-theme" aria-label="${esc(tr('Appearance'))}">${themeChoices().map(([id, name]) => `<option value="${id}"${id === Theme.choice ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select></label>
       <label class="bs-row"><b>${tr('Language')}</b><select id="settings-language" aria-label="${esc(tr('Language'))}">${languageChoices(state.languages).map(([id, name]) => `<option value="${esc(id)}"${id === (s.language || 'en') ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select></label>
-      ${state.features.includes('openai-project-key') ? `<details class="bs-row bs-more" id="openai-project-key"><summary><b>${tr('OpenAI project key')}</b><span class="bs-val">${tr('Checking…')}</span>${CHEV}</summary><div class="bs-body" data-openai-project-key></div></details>` : ''}
-      ${state.features.includes('custom-responses') ? `<details class="bs-row bs-more" id="custom-responses"><summary><b>${customConnectionsTitle()}</b>${CHEV}</summary><div class="bs-body" data-custom-responses role="status">${tr('Checking…')}</div></details>` : ''}
       ${pushCardHTML()}
       <div class="bs-group" id="install-card" hidden></div>
       <details class="bs-row bs-more" id="backups-card">
@@ -424,18 +434,13 @@ function renderSettings() {
       ${signOutCardHTML()}
       ${deleteCardHTML()}
     </div>`;
+  if ($('#chatgpt-settings', root)) loadChatgptSettings();
   wireAdvanced(root);
   async function reloadModelChoices() {
     const cfg = await api('/settings').catch(() => null);
     if (!cfg) return;
     Object.assign(state, { settings: cfg.settings, models: cfg.models, efforts: cfg.efforts, providers: cfg.providers, catalog: cfg.catalog });
-    const form = $('#settings-form', root);
-    if (form) {
-      const { defaultModel: model, defaultEffort: effort } = cfg.settings;
-      $('[data-llm="default"]', form).outerHTML = llmFieldsHTML('default', { model, effort });
-      $('[data-llm-val]', root).textContent = llmSummary(model, effort);
-      wireLlmFields(form, 'default');
-    }
+    redrawDefaultModel(root);
   }
   const responses = $('#custom-responses', root);
   if (responses) responses.addEventListener('toggle', async () => {
@@ -491,10 +496,7 @@ function renderSettings() {
       const r = await api(`/settings/refresh-models${discovers ? '?catalog' : ''}`, { method: 'POST' });
       if (!form.isConnected) return;
       Object.assign(state, { models: r.models, efforts: r.efforts, catalog: r.catalog, providers: r.providers });
-      const { defaultModel: model, defaultEffort: effort } = state.settings;
-      $('[data-llm="default"]', form).outerHTML = llmFieldsHTML('default', { model, effort });
-      $('[data-llm-val]', root).textContent = llmSummary(model, effort);
-      wireLlmFields(form, 'default');
+      redrawDefaultModel(root);
       status.textContent = r.catalog?.error || '';
     } catch (err) { status.textContent = err.message; }
     finally { refresh.disabled = false; }

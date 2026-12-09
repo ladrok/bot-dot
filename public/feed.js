@@ -108,6 +108,7 @@ function listenFeed(es) {
   const claude = (of) => (e) => { try { setSignedOut(of(JSON.parse(e.data))); } catch { /* not ours */ } };
   es.addEventListener('hello', claude((d) => d.claude));
   es.addEventListener('claude', claude((d) => d));
+  es.addEventListener('chatgpt', () => chatgptChanged().catch(() => {}));
   // The owner's messages that wait in a chat changed: one was taken, started, or was taken back. The whole list
   // comes with it, also to a page that sent none of them.
   es.addEventListener('queued', (e) => {

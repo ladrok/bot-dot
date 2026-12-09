@@ -1936,6 +1936,8 @@
   "Model ID": "ID del modelo",
   "No model list. Enter a model ID.": "No hay lista de modelos. Escribe el ID del modelo.",
   "Custom Responses": "Conexiones Responses personalizadas",
+  "Open the sign-in link on the computer running botdot.": "Abre el enlace de acceso en el ordenador donde se ejecuta botdot.",
+  "Share sign-in link": "Compartir enlace de acceso",
   "Custom model connections": "Conexiones de modelos personalizadas",
   "API type": "Tipo de API",
   "Responses": "Responses",

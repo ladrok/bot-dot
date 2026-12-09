@@ -795,6 +795,8 @@
   "Model ID": "ID модели",
   "No model list. Enter a model ID.": "Список моделей недоступен. Введите ID модели.",
   "Custom Responses": "Пользовательские подключения Responses",
+  "Open the sign-in link on the computer running botdot.": "Откройте ссылку для входа на компьютере, где работает botdot.",
+  "Share sign-in link": "Поделиться ссылкой для входа",
   "Custom model connections": "Пользовательские подключения моделей",
   "API type": "Тип API",
   "Responses": "Responses",

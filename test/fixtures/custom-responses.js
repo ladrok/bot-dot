@@ -1,7 +1,7 @@
 const http = require('node:http');
 const { once } = require('node:events');
 
-async function modelServer(t, prefix, key, model, text) {
+async function modelServer(t, prefix, key, model, text, { native = !!process.env.BOT_DOT_NATIVE_CODEX } = {}) {
   const calls = [];
   let mode = '';
   let redirect;
@@ -34,7 +34,7 @@ async function modelServer(t, prefix, key, model, text) {
     const response = { id: 'resp_1', status: 'completed', model, output: [item], usage: { input_tokens: 10, output_tokens: 5, total_tokens: 15 } };
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
     // The usual suite uses the stdio stand-in. The native run below uses only Responses events.
-    if (!process.env.BOT_DOT_NATIVE_CODEX && !probe) res.write(`data: ${JSON.stringify({ fixture: { text } })}\n\n`);
+    if (!native && !probe) res.write(`data: ${JSON.stringify({ fixture: { text } })}\n\n`);
     const send = (type, fields) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...fields })}\n\n`);
     send('response.created', { response: { ...response, status: 'in_progress', output: [] } });
     send('response.output_item.added', { output_index: 0, item: { ...item, ...(item.type === 'function_call' ? { arguments: '' } : { content: [] }), status: 'in_progress' } });

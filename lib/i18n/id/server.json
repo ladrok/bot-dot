@@ -89,6 +89,7 @@
   "Goes to": "Pindah ke",
   "Bitwarden's Trash, where you can restore it for 30 days": "Sampah Bitwarden, dan bisa dipulihkan selama 30 hari",
   "Let {bot} use {tool}?": "Izinkan {bot} memakai {tool}?",
+  "ChatGPT plans cannot be used in shared rooms. The bot’s owner can choose a different connection.": "Paket ChatGPT tidak dapat digunakan di ruang bersama. Pemilik bot dapat memilih koneksi lain.",
   "For your message in the shared room “{room}”. Every tool it uses there waits for your OK, one call at a time.": "Untuk pesanmu di ruang bersama “{room}”. Setiap alat yang dipakainya di sana menunggu persetujuanmu, satu per satu.",
   "Post {bot}'s reply in “{room}”?": "Kirim balasan {bot} ke “{room}”?",
   "Let {bot} write in “{room}”?": "Izinkan {bot} menulis di “{room}”?",

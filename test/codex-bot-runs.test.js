@@ -288,6 +288,147 @@ test('group routing, group notes, setup help and app errors use their chosen too
   }
 });
 
+test('a mixed group brings an outside Codex answer back to the member that asked', async (t) => {
+  const { requests, url } = await responses(t, (res, body) => {
+    if (body.model === 'gpt-5.4') return fixtureReply(res, { text: 'I checked with Jade.', relay: true, calls: [
+      { server: 'self', tool: 'ask_bot', args: { to: 'Jade', question: 'What time is the launch?' }, expect: 'Friday at noon.' },
+    ] });
+    if (body.observed.prompt.endsWith('Who is on call?')) return fixtureReply(res, { text: 'Jade is on call.' });
+    fixtureReply(res, { text: 'Friday at noon.', calls: [
+      { server: 'self', tool: 'message_bot', args: { to: 'Amber', message: 'A duplicate answer.', priority: true }, expectError: true, expect: 'waiting for it in the group' },
+    ] });
+  });
+  const srv = await withOpenAI(t, CODEX, url);
+  const amber = await makeBot(srv, { name: 'Amber', model: 'codex:gpt-5.4' });
+  const jade = await makeBot(srv, { name: 'Jade', model: 'codex:gpt-5.4-mini' });
+  const pearl = await makeBot(srv, { name: 'Pearl', model: 'sonnet' });
+  const makeGroup = async (name) => (await srv.api('/group-chats', { method: 'POST', body: { name, members: [amber.id, pearl.id] } })).data;
+  const launch = await makeGroup('Launch');
+  const other = await makeGroup('Other work');
+  const sent = await srv.api(`/group-chats/${launch.id}/messages`, { method: 'POST', body: { text: '@Amber confirm the launch.' } });
+  assert.equal(sent.status, 201);
+  const turn = await waitFor(async () => (await srv.api(`/runs?group=${launch.id}`)).data.find((r) => r.status !== 'running'), { what: 'the group reply' });
+  assert.equal(turn.status, 'success', fixtureError(srv, amber));
+  const { data: result } = await srv.api(`/runs/${turn.id}`);
+  assert.match(result.result, /Friday at noon\./);
+  assert.deepEqual(result.asked.map(({ id, reply }) => [id, reply]), [[jade.id, 'Friday at noon.']]);
+  const { data: [answer] } = await srv.api(`/runs?botId=${jade.id}`);
+  assert.equal(answer.id, result.asked[0].runId);
+  assert.deepEqual(answer.fromBot.group, { id: launch.id, name: launch.name, runId: turn.id });
+  for (const scope of [`group=${other.id}`, `botId=${amber.id}`, `botId=${pearl.id}`]) assert.deepEqual((await srv.api(`/runs?${scope}`)).data, []);
+  assert.deepEqual(requests.map(({ model }) => model), ['gpt-5.4', 'gpt-5.4-mini']);
+
+  srv.hold();
+  assert.equal((await srv.api(`/group-chats/${other.id}/messages`, { method: 'POST', body: { text: '@Pearl check the rota.' } })).status, 201);
+  const { self: { env } } = await srv.nextRun(({ who }) => who === 'Pearl', 'the Claude member’s turn');
+  const asked = await self(srv, env.RUN_TOKEN, 'ask-bot', { to: jade.id, question: 'Who is on call?' });
+  assert.equal(asked.status, 200, JSON.stringify(asked.data));
+  const response = await self(srv, env.RUN_TOKEN, 'ask-bot-answer', { runId: asked.data.runId });
+  assert.deepEqual(response.data, { ok: true, done: true, status: 'success', reply: 'Jade is on call.', problem: '' });
+  srv.reply(response.data.reply);
+  srv.unhold();
+  const second = await waitFor(async () => (await srv.api(`/runs?group=${other.id}`)).data.find((r) => r.status === 'success'), { what: 'the Claude reply in the other group' });
+  assert.deepEqual(second.asked.map(({ runId, reply }) => [runId, reply]), [[asked.data.runId, 'Jade is on call.']]);
+  assert.equal((await srv.api(`/runs/${asked.data.runId}`)).data.fromBot.group.runId, second.id);
+  assert.equal((await srv.api(`/runs?group=${launch.id}`)).data.length, 1);
+  assert.deepEqual((await srv.api(`/runs?botId=${pearl.id}`)).data, []);
+});
+
+test('a mixed group routes once, hides a Codex pass and keeps a cross-engine hand-on in the group', async (t) => {
+  const { requests, url } = await responses(t, (res, body) => {
+    const text = body.observed.instructions?.startsWith('You route messages') ? '{"members":[1,2]}'
+      : body.observed.instructions?.startsWith('You keep the notes') ? '{"keep":[],"add":[{"kind":"decision","text":"Launch on Friday","line":1}]}'
+        : body.model === 'gpt-5.4' ? '@Pearl check the launch date.' : 'PASS';
+    fixtureReply(res, { text });
+  });
+  const srv = await withOpenAI(t, CODEX, url, { BOT_DOT_GROUP_ROUTER: 'on', BOT_DOT_GROUP_NOTES: 'on' });
+  await srv.api('/settings', { method: 'PUT', body: { defaultModel: 'codex:gpt-5.4-nano' } });
+  const amber = await makeBot(srv, { name: 'Amber', model: 'codex:gpt-5.4' });
+  const jade = await makeBot(srv, { name: 'Jade', model: 'codex:gpt-5.4-mini' });
+  const pearl = await makeBot(srv, { name: 'Pearl', model: 'sonnet' });
+  const group = (await srv.api('/group-chats', { method: 'POST', body: { name: 'Launch', members: [amber.id, jade.id, pearl.id] } })).data;
+  srv.reply('The launch is on Friday.');
+  const sent = await srv.api(`/group-chats/${group.id}/messages`, { method: 'POST', body: { text: 'Check the launch date.' } });
+  assert.equal(sent.status, 201);
+  const notes = await waitFor(async () => (await srv.api(`/group-chats/${group.id}/notes`)).data.items?.[0], { what: 'the mixed group’s note' });
+  assert.equal(notes.text, 'Launch on Friday');
+  const { data: chat } = await srv.api(`/group-chats/${group.id}/chat`);
+  assert.deepEqual(chat.items.filter(({ type }) => type === 'message').map(({ to }) => to), [[amber.id, jade.id]]);
+  const replies = chat.items.filter(({ type }) => type === 'reply').map(({ run }) => run);
+  assert.deepEqual(replies.map(({ botId, result }) => [botId, result]), [[amber.id, '@Pearl check the launch date.'], [pearl.id, 'The launch is on Friday.']]);
+  assert.equal(replies[1].handedBy.id, amber.id);
+  assert.equal(replies[0].groupMessageId, replies[1].groupMessageId);
+  assert.ok(requests.some(({ model }) => model === 'gpt-5.4-mini'), 'Jade took the turn and passed');
+  assert.match(srv.runs().find(({ who }) => who === 'Pearl').system, /Amber/);
+  for (const bot of [amber, jade, pearl]) assert.deepEqual((await srv.api(`/runs?botId=${bot.id}`)).data, []);
+});
+
+test('a group can use its explicit router when the account default is on hold', async (t) => {
+  const { requests, url } = await responses(t, (res) => fixtureReply(res, { text: '{"members":[2]}' }));
+  const srv = await withOpenAI(t, CODEX, url, { BOT_DOT_GROUP_ROUTER: 'on', BOT_DOT_GROUP_ROUTER_MODEL: 'codex:gpt-5.4-mini' });
+  const settings = await srv.api('/settings', { method: 'PUT', body: { defaultModel: 'codex:project-key:gpt-5.4' } });
+  assert.equal(settings.status, 200);
+  const amber = await makeBot(srv, { name: 'Amber', model: 'codex:gpt-5.4' });
+  const pearl = await makeBot(srv, { name: 'Pearl', model: 'sonnet' });
+  const group = (await srv.api('/group-chats', { method: 'POST', body: { name: 'Launch', members: [amber.id, pearl.id] } })).data;
+  srv.reply('The launch is on Friday.');
+  assert.equal((await srv.api(`/group-chats/${group.id}/messages`, { method: 'POST', body: { text: 'Check the launch date.' } })).status, 201);
+  const { model, observed } = await waitFor(() => requests[0], { what: 'the first request to Codex' });
+  assert.equal(model, 'gpt-5.4-mini');
+  assert.ok(observed.instructions.startsWith('You route messages'));
+  const reply = await waitFor(async () => (await srv.api(`/runs?group=${group.id}`)).data.find((r) => r.status === 'success'), { what: 'the routed reply' });
+  assert.equal(reply.botId, pearl.id);
+});
+
+test('a Codex requester gets one follow-up in its chat after a Claude teammate answers', async (t) => {
+  const { requests, url } = await responses(t, (res, { observed }) => {
+    if (observed.prompt.endsWith('Get the deadline.')) return fixtureReply(res, { text: 'I asked Pearl.', calls: [
+      { server: 'self', tool: 'message_bot', args: { to: 'Pearl', message: 'When is the deadline?', priority: true }, expect: 'Sent' },
+    ] });
+    fixtureReply(res, { text: 'Pearl confirmed Tuesday.' });
+  });
+  const srv = await withOpenAI(t, CODEX, url);
+  const amber = await makeBot(srv, { name: 'Amber', model: 'codex:gpt-5.4' });
+  const pearl = await makeBot(srv, { name: 'Pearl', model: 'sonnet' });
+  srv.reply('Tuesday at four.');
+  const original = await run(srv, amber, 'Get the deadline.');
+  const ownRuns = async (bot) => (await srv.api(`/runs?botId=${bot.id}`)).data;
+  const followUp = await waitFor(async () => (await ownRuns(amber)).find((r) => r.trigger === 'replies' && r.status !== 'running'), { what: 'the requester’s follow-up' });
+  assert.equal(followUp.result, 'Pearl confirmed Tuesday.', fixtureError(srv, amber));
+  const { data: details } = await srv.api(`/runs/${followUp.id}`);
+  assert.equal(details.chainId, original.id);
+  assert.equal((await ownRuns(pearl)).length, 1);
+  assert.equal((await ownRuns(amber)).filter(({ trigger }) => trigger === 'replies').length, 1);
+  assert.equal(requests.length, 2);
+  assert.match(requests[1].observed.prompt, /Tuesday at four\./);
+});
+
+test('one group Stop ends the Claude and Codex turns and the outside run a member asked for', async (t) => {
+  const { requests, url } = await responses(t, (res, body) => fixtureReply(res, body.model === 'gpt-5.4' ? { calls: [
+    { server: 'self', tool: 'ask_bot', args: { to: 'Jade', question: 'Find the forecast.' } },
+  ] } : { text: 'Finishing.', hold: true }));
+  const srv = await withOpenAI(t, CODEX, url);
+  const amber = await makeBot(srv, { name: 'Amber', model: 'codex:gpt-5.4' });
+  const jade = await makeBot(srv, { name: 'Jade', model: 'codex:gpt-5.4-mini' });
+  const pearl = await makeBot(srv, { name: 'Pearl', model: 'sonnet' });
+  const group = (await srv.api('/group-chats', { method: 'POST', body: { name: 'Launch', members: [amber.id, pearl.id] } })).data;
+  srv.hold();
+  const sent = await srv.api(`/group-chats/${group.id}/messages`, { method: 'POST', body: { text: '@all Check the forecast.' } });
+  assert.equal(sent.status, 201);
+  await srv.nextRun(({ who }) => who === 'Pearl', 'the Claude member’s turn');
+  await waitFor(() => requests.length === 2, { what: 'the two Codex turns to be running' });
+  const groupRuns = (await srv.api(`/runs?group=${group.id}`)).data;
+  const [outside] = (await srv.api(`/runs?botId=${jade.id}`)).data;
+  const stopped = await srv.api(`/group-chats/${group.id}/stop`, { method: 'POST' });
+  assert.deepEqual(stopped.data, { ok: true, stopped: 3, dropped: 0 });
+  const results = await Promise.all([...groupRuns, outside].map(({ id }) => srv.finished(id)));
+  assert.ok(results.every(({ status, endedBy }) => status === 'stopped' && endedBy === 'owner'));
+  for (const bot of [amber, jade]) assert.ok(fs.existsSync(path.join(srv.data, 'workspaces', bot.id, 'codex-interrupt')));
+  const asker = results.find(({ botId }) => botId === amber.id);
+  assert.deepEqual(asker.asked.map(({ runId, status }) => [runId, status]), [[outside.id, 'stopped']]);
+  assert.deepEqual((await srv.api(`/runs?botId=${amber.id}`)).data, []);
+});
+
 test('two Codex bots and a Claude bot answer in their own chats when one Codex process is lost', async (t) => {
   const { requests, url } = await responses(t, (res) => res.end('data: {}\n\n'));
   const srv = await withOpenAI(t, CODEX, url);
@@ -921,6 +1062,67 @@ test('a shared-room mention needs its tool’s own card before the Codex run can
   await cardFor(srv, (a) => a.kind === 'room-post' && a.botId === bot.id, roomCards);
 });
 
+test('a shared room refuses a ChatGPT plan and uses the selected project key when the owner changes it', async (t) => {
+  const { projectKeyProvider, firstKey, model } = require('./fixtures/openai-project-key');
+  const provider = await projectKeyProvider();
+  t.after(() => provider.close());
+  const srv = await withOpenAI(t, CODEX, provider.url, { CLAUDE_BIN: '/nonexistent/claude', CLAUDE_CODE_OAUTH_TOKEN: '' }, { key: 'operator-preview' });
+  const { startFrontDoor } = require('./front-door-helpers');
+  const passkey = require('./fixtures/soft-passkey');
+  const door = await startFrontDoor({ env: { FRONT_DOOR_ADMIN: 'tester' } });
+  t.after(() => door.stop());
+  fs.symlinkSync(path.dirname(srv.socket), path.join(door.sockets, srv.account));
+  async function signUp(name, path) {
+    const browser = door.browser();
+    const key = passkey.create({ rpId: door.rpId, origin: door.origin });
+    const options = await browser.post(`${path}/options`, { name });
+    const signed = await browser.post(path, { name, credential: key.register(options.data.publicKey) });
+    assert.equal(signed.status, 201, signed.text);
+    return browser;
+  }
+  const owner = await signUp('tester', door.firstLink.path);
+  const link = (await owner.post('/admin/links', {})).data.url;
+  const visitor = await signUp('visitor', new URL(link).pathname);
+  assert.equal((await owner.post('/admin/rooms', { on: true })).status, 200);
+  const { room } = (await owner.post('/front-door/rooms', { name: 'Garden club' })).data;
+  const roomPath = `/front-door/rooms/${room.id}`;
+  assert.equal((await owner.post(`${roomPath}/invite`, { account: 'visitor' })).status, 200);
+  assert.equal((await visitor.post(`${roomPath}/accept`, {})).status, 200);
+  const planModel = 'chatgpt:973255f5-e16a-4bcc-af5b-c95b63f09d83:gpt-5.4';
+  const scout = await makeBot(srv, { name: 'Scout', model: planModel, rooms: { whoMayMention: 'anyone' } });
+  assert.equal((await owner.post(`${roomPath}/bots`, { bot: scout.id })).status, 200);
+  const turn = (account, bot = false) => srv.api('/room-turn', { method: 'POST', headers: { 'X-Botdot-Room': '1' }, body: {
+    bot: scout.id, room, messages: [
+      { account: 'tester', name: 'Owner', bot: false, text: 'Previous room message.' },
+      { account, name: bot ? 'Teammate' : 'Person', bot, text: '@Scout what grows in shade?' },
+    ],
+  } });
+  for (const [account, bot] of [['visitor', false], ['tester', true], ['tester', false]]) {
+    const result = await turn(account, bot);
+    assert.equal(result.status, 403, JSON.stringify(result.data));
+    assert.match(result.data.error, /ChatGPT plan/);
+  }
+  const roomMessage = (test, what) => waitFor(async () => (await visitor.get(`${roomPath}/messages`)).data.messages.find(test), { what });
+  await visitor.post(`${roomPath}/messages`, { text: '@Scout what grows in shade?' });
+  await roomMessage(({ text }) => /ChatGPT plans cannot be used in shared rooms/.test(text), 'the blocked connection notice');
+  assert.deepEqual(provider.requests, []);
+  assert.equal((await srv.api('/setup/openai-project-key', { method: 'PUT', body: { key: firstKey } })).status, 200);
+  const selected = await srv.api(`/bots/${scout.id}`, { method: 'PUT', body: { model: `codex:project-key:${model}` } });
+  assert.equal(selected.status, 200, JSON.stringify(selected.data));
+  await visitor.post(`${roomPath}/messages`, { text: '@Scout what grows in shade now?' });
+  const result = await roomMessage(({ bot }) => bot?.id === scout.id, 'the bot’s talk-only reply');
+  assert.equal(result.text, 'Reply from the local OpenAI test provider.');
+  const inferences = provider.requests.filter(({ body }) => body?.observed);
+  assert.equal(inferences.length, 1);
+  const [inference] = inferences;
+  assert.equal(inference.key, firstKey);
+  assert.equal(inference.body.model, model);
+  assert.match(inference.body.observed.prompt, /a person of the account visitor/);
+  assert.deepEqual(inference.body.toolsListed, {});
+  assert.deepEqual((await srv.api(`/runs?botId=${scout.id}`)).data, []);
+  assert.deepEqual((await srv.api('/asks?room-tool=1&room-post=1')).data, []);
+});
+
 test('a Codex MCP token is bound to the account and, under the broker, to its bot principal', async (t) => {
   let foreign, first;
   const { requests, url } = await responses(t, (res, body) => {
@@ -947,8 +1149,10 @@ test('a Codex MCP token is bound to the account and, under the broker, to its bo
   assert.deepEqual(requests.map(({ auth }) => auth), ['Bearer second-account-test-key', 'Bearer openai-test-key', 'Bearer openai-test-key']);
 });
 
-test('teammate and Chief requests to a Codex bot fail without starting a backend or taking its notes', async (t) => {
-  const { requests, url } = await responses(t, (res) => res.end('data: {}\n\n'));
+test('a Codex bot reads a teammate’s note and answers its request while an unsupported Chief request still fails', async (t) => {
+  const { requests, url } = await responses(t, (res, { observed }) => fixtureReply(res, {
+    text: observed.prompt.endsWith('What time works?') ? 'Friday at four.' : 'I read the schedule note.',
+  }));
   const srv = await withOpenAI(t, CODEX, url);
   const sender = await makeBot(srv, { name: 'Sender' });
   const target = await makeBot(srv, { name: 'Recipient', model: 'codex:gpt-5.4' });
@@ -961,26 +1165,25 @@ test('teammate and Chief requests to a Codex bot fail without starting a backend
     return listed.data.find(predicate);
   }, { what: 'the Codex bot’s run from a teammate' });
   const wake = await findRun((r) => r.trigger === 'bot' && !r.fromBot);
-  const wakeFinished = await srv.finished(wake.id);
+  assert.equal((await srv.finished(wake.id)).result, 'I read the schedule note.');
   const asked = await self(srv, token, 'message', { to: target.id, message: 'What time works?', priority: true });
   assert.equal(asked.data.delivered, 'started');
   const teammate = await findRun((r) => r.fromBot?.id === sender.id);
-  const teammateFinished = await srv.finished(teammate.id);
+  assert.equal((await srv.finished(teammate.id)).result, 'Friday at four.');
   const chief = await srv.asChief(`/bots/${target.id}/run`, { method: 'POST', body: { prompt: 'Check the schedule.' } });
   assert.equal(chief.status, 201, JSON.stringify(chief.data));
   assert.equal(chief.data.startedBy, 'chief');
-  for (const failed of [wakeFinished, teammateFinished, await srv.finished(chief.data.id)]) {
-    assert.equal(failed.status, 'error');
-    assert.equal(failed.error, 'Codex is available for messages in a bot’s own chat.');
-  }
+  const failed = await srv.finished(chief.data.id);
+  assert.equal(failed.status, 'error');
+  assert.equal(failed.error, 'Codex is available for messages in a bot’s own chat.');
   const inbox = await srv.api(`/bots/${target.id}/inbox`);
-  assert.deepEqual(inbox.data.map((entry) => entry.text), [note]);
-  const workspace = path.join(srv.data, 'workspaces', target.id);
-  assert.ok(!fs.existsSync(path.join(workspace, 'codex-test.json')));
-  assert.deepEqual(requests, []);
-  assert.deepEqual(srv.runs().map((r) => r.n), [rec.n]);
+  assert.deepEqual(inbox.data, []);
+  assert.equal(requests.length, 2);
+  assert.ok(requests[0].observed.prompt.includes(note), 'the Codex turn reads the note');
   srv.release(rec);
   await srv.finished(pending.id);
+  const returned = await srv.nextRun(({ stdin }) => stdin.includes('Friday at four.'), 'the Claude requester’s follow-up');
+  assert.ok(returned.stdin.includes(pending.prompt));
 });
 
 test('a Codex run without its connection leaves unread teammate notes for the next run', async (t) => {

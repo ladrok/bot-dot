@@ -20,7 +20,7 @@ function turns({ may = () => true, out = false, answer = 'Tomatoes.' } = {}) {
     account: 'bob',
     bot: (id) => (id === 'b1' ? SCOUT : null),
     mayAnswer: (bot, how) => { asked.push(['may', bot.id, how]); return may(bot, how); },
-    claudeOut: () => out,
+    checkModel: () => { if (out) throw Object.assign(new Error('Signed out'), { status: 503 }); },
     ask: async (prompt, opts) => { asked.push(['ask', prompt, opts]); return typeof answer === 'function' ? answer() : answer; },
     llmOf: () => ({ model: 'sonnet', effort: '' }),
     log: () => {},

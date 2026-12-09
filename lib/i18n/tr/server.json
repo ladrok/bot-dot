@@ -89,6 +89,7 @@
   "Goes to": "Gideceği yer",
   "Bitwarden's Trash, where you can restore it for 30 days": "Bitwarden'ın çöp kutusu; oradan 30 gün boyunca geri yükleyebilirsin",
   "Let {bot} use {tool}?": "{bot}, {tool} aracını kullanabilsin mi?",
+  "ChatGPT plans cannot be used in shared rooms. The bot’s owner can choose a different connection.": "ChatGPT planları ortak odalarda kullanılamaz. Botun sahibi başka bir bağlantı seçebilir.",
   "For your message in the shared room “{room}”. Every tool it uses there waits for your OK, one call at a time.": "“{room}” ortak odasındaki mesajın için. Orada kullandığı her araç, her çağrıda tek tek senin onayını bekler.",
   "Post {bot}'s reply in “{room}”?": "{bot} botunun yanıtı “{room}” odasında paylaşılsın mı?",
   "Let {bot} write in “{room}”?": "{bot}, “{room}” odasına yazabilsin mi?",

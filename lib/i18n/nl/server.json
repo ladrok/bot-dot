@@ -89,6 +89,7 @@
   "Goes to": "Gaat naar",
   "Bitwarden's Trash, where you can restore it for 30 days": "de prullenbak van Bitwarden, waar je het 30 dagen kunt terugzetten",
   "Let {bot} use {tool}?": "Mag {bot} {tool} gebruiken?",
+  "ChatGPT plans cannot be used in shared rooms. The bot’s owner can choose a different connection.": "ChatGPT-abonnementen kunnen niet in gedeelde ruimtes worden gebruikt. De eigenaar van de bot kan een andere verbinding kiezen.",
   "For your message in the shared room “{room}”. Every tool it uses there waits for your OK, one call at a time.": "Voor je bericht in de gedeelde ruimte “{room}”. Elke tool die hij daar gebruikt, wacht op je akkoord, één aanroep tegelijk.",
   "Post {bot}'s reply in “{room}”?": "Het antwoord van {bot} plaatsen in “{room}”?",
   "Let {bot} write in “{room}”?": "Mag {bot} schrijven in “{room}”?",

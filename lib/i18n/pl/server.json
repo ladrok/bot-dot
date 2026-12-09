@@ -96,6 +96,7 @@
   "Bitwarden's Trash, where you can restore it for 30 days": "Kosza Bitwardena, skąd możesz go przywrócić przez 30 dni",
   "Let {bot} use {tool}?": "Czy {bot} może użyć {tool}?",
   "the bot": "bot",
+  "ChatGPT plans cannot be used in shared rooms. The bot’s owner can choose a different connection.": "We wspólnych pokojach nie można korzystać z planów ChatGPT. Właściciel bota może wybrać inne połączenie.",
   "For your message in the shared room “{room}”. Every tool it uses there waits for your OK, one call at a time.": "Do twojej wiadomości we wspólnym pokoju „{room}”. Każde narzędzie, którego tam używa, czeka na twoje OK, po jednym wywołaniu.",
   "Post {bot}'s reply in “{room}”?": "Opublikować odpowiedź bota {bot} w „{room}”?",
   "Let {bot} write in “{room}”?": "Czy {bot} może pisać w „{room}”?",

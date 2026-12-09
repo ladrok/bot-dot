@@ -89,6 +89,7 @@
   "Goes to": "移動先",
   "Bitwarden's Trash, where you can restore it for 30 days": "Bitwardenのごみ箱（30日間は復元できます）",
   "Let {bot} use {tool}?": "{bot}が{tool}を使うことを許可しますか？",
+  "ChatGPT plans cannot be used in shared rooms. The bot’s owner can choose a different connection.": "共有ルームでは ChatGPT プランを使えません。ボットのオーナーは別の接続先を選べます。",
   "For your message in the shared room “{room}”. Every tool it uses there waits for your OK, one call at a time.": "共有ルーム「{room}」でのあなたのメッセージに対応するためです。そこで使うツールは、1回ごとにあなたの承認を待ちます。",
   "Post {bot}'s reply in “{room}”?": "{bot}の返信を「{room}」に投稿しますか？",
   "Let {bot} write in “{room}”?": "{bot}が「{room}」に書き込むことを許可しますか？",

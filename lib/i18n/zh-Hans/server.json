@@ -89,6 +89,7 @@
   "Goes to": "移到",
   "Bitwarden's Trash, where you can restore it for 30 days": "Bitwarden 的回收站，30 天内可以恢复",
   "Let {bot} use {tool}?": "允许 {bot} 使用 {tool} 吗？",
+  "ChatGPT plans cannot be used in shared rooms. The bot’s owner can choose a different connection.": "共享房间无法使用 ChatGPT 套餐。机器人的所有者可以选择其他连接。",
   "For your message in the shared room “{room}”. Every tool it uses there waits for your OK, one call at a time.": "用于你在共享房间“{room}”中的消息。它在那里使用的每个工具都要等你确认，一次一个调用。",
   "Post {bot}'s reply in “{room}”?": "要在“{room}”中发布 {bot} 的回复吗？",
   "Let {bot} write in “{room}”?": "允许 {bot} 在“{room}”中发言吗？",

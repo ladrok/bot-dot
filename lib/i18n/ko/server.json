@@ -89,6 +89,7 @@
   "Goes to": "이동 위치",
   "Bitwarden's Trash, where you can restore it for 30 days": "Bitwarden 휴지통, 30일 동안 복원 가능",
   "Let {bot} use {tool}?": "{bot}이(가) {tool}을(를) 쓰게 할까요?",
+  "ChatGPT plans cannot be used in shared rooms. The bot’s owner can choose a different connection.": "공유 채팅방에서는 ChatGPT 요금제를 사용할 수 없습니다. 봇 소유자가 다른 연결을 선택할 수 있습니다.",
   "For your message in the shared room “{room}”. Every tool it uses there waits for your OK, one call at a time.": "공유 채팅방 “{room}”에 보낸 내 메시지 때문이에요. 그곳에서 쓰는 도구는 호출할 때마다 승인을 기다려요.",
   "Post {bot}'s reply in “{room}”?": "{bot}의 답변을 “{room}”에 올릴까요?",
   "Let {bot} write in “{room}”?": "{bot}이(가) “{room}”에 글을 쓰게 할까요?",

@@ -505,7 +505,8 @@ test('background consent applies when a scheduled job starts, and cannot authori
     body: { bot: bot.id, room: { id: 'abc', name: 'Shared room' },
       messages: [{ account: 'other', name: 'Other', bot: false, text: 'Look at the report' }] },
   });
-  assert.equal(room.status, 502, JSON.stringify(room.data));
+  assert.equal(room.status, 403, JSON.stringify(room.data));
+  assert.match(room.data.error, /ChatGPT plans cannot be used in shared rooms/);
   assert.equal(actual().length, 1);
   assert.equal((await consent(false)).data.background, false);
   await srv.tick();

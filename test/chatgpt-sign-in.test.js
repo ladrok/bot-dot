@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { startFrontDoor } = require('./front-door-helpers');
 const passkey = require('./fixtures/soft-passkey');
-const { startServer, makeBot, waitFor } = require('./helpers');
+const { startServer, makeBot, waitFor, fakeConnectedApp } = require('./helpers');
 const { projectKeyProvider, firstKey, secondKey, model: projectModel } = require('./fixtures/openai-project-key');
 const { modelServer } = require('./fixtures/custom-responses');
 const { chatServer } = require('./fixtures/chat-completions');
@@ -79,7 +79,7 @@ async function openAI(t) {
         send('response.completed', { response });
         return res.end();
       }
-      if (body.observed) data.fixture = { text: 'Reply for ' + body.observed.prompt };
+      if (body.observed) data.fixture = fixture.runReply || { text: 'Reply for ' + body.observed.prompt };
       return res.end('data: ' + JSON.stringify(data) + '\r\n\r\n');
     }
     return json({}, 404);
@@ -511,6 +511,64 @@ test('background consent applies when a scheduled job starts, and cannot authori
   await srv.tick();
   await scheduled(3);
   assert.equal(actual().length, 1);
+});
+
+test('an owner message in a local group works with ChatGPT background consent off', async (t) => {
+  const provider = await openAI(t);
+  const srv = await startServer({ env: { ...provider.env, CODEX_BIN: path.join(__dirname, 'fixtures', 'fake-codex.js') } });
+  t.after(() => srv.stop());
+  await callback(await begin(srv, provider));
+  const { id, background } = (await srv.api('/setup/chatgpt')).data.connections[0];
+  assert.equal(background, false);
+  const bot = await makeBot(srv, { name: 'Planner', model: `chatgpt:${id}:fixture-plan-model` });
+  const other = await makeBot(srv, { name: 'Reader', model: 'sonnet' });
+  const group = await srv.api('/group-chats', { method: 'POST', body: { name: 'Planning', members: [bot.id, other.id] } });
+  assert.equal(group.status, 201, JSON.stringify(group.data));
+  const sent = await srv.api(`/group-chats/${group.data.id}/messages`, { method: 'POST', body: { text: '@Planner Read the report.' } });
+  assert.equal(sent.status, 201, JSON.stringify(sent.data));
+  const turn = await waitFor(async () => (await srv.api(`/runs?botId=${bot.id}&group=${group.data.id}`)).data[0], { what: 'the group turn' });
+  const done = await srv.finished(turn.id);
+  assert.equal(done.status, 'success', done.error);
+  assert.ok(provider.calls.some(({ path, raw }) => path === '/v1/responses' && JSON.parse(raw).observed?.prompt.includes('Read the report.')));
+});
+
+test('owner-approved bot and Chief continuations work with ChatGPT background consent off', async (t) => {
+  const provider = await openAI(t);
+  const app = await fakeConnectedApp({ connected: ['gmail'] });
+  t.after(() => app.close());
+  const srv = await startServer({ env: { ...provider.env, ...app.env, BOT_DOT_CONNECTOR_WAIT_MS: '100', CODEX_BIN: path.join(__dirname, 'fixtures', 'fake-codex.js') } });
+  t.after(() => srv.stop());
+  await app.connect(srv);
+  await callback(await begin(srv, provider));
+  const { id, background } = (await srv.api('/setup/chatgpt')).data.connections[0];
+  assert.equal(background, false);
+  const model = `chatgpt:${id}:fixture-plan-model`;
+  const bot = await makeBot(srv, { name: 'Mailer', model, connectors: ['gmail'] });
+  assert.equal((await srv.api('/settings', { method: 'PUT', body: { chiefModel: model } })).status, 200);
+  const chat = (await srv.api('/chief/chats', { method: 'POST' })).data.id;
+  const urlOf = `/chief/chats/${chat}`;
+  const mail = { recipient_email: 'owner@example.test', subject: 'Friday', body: 'Friday is free.' };
+  const call = { server: 'connectors', tool: 'connector_run', args: { app: 'gmail', action: 'GMAIL_SEND_EMAIL', arguments: mail } };
+  provider.runReply = { text: 'Waiting for approval.', calls: [{ ...call, expectError: true, expect: 'has not answered' }] };
+  const first = await srv.api(`/bots/${bot.id}/run`, { method: 'POST', body: { prompt: 'Send the Friday update.' } });
+  assert.equal(first.status, 201);
+  assert.equal((await srv.finished(first.data.id)).result, 'Waiting for approval.');
+  assert.equal((await srv.api(`${urlOf}/messages`, { method: 'POST', body: { text: 'Send the Friday update.' } })).status, 201);
+  const idle = async () => { const { data } = await srv.api(urlOf); return !data.busy && data; };
+  assert.equal((await waitFor(idle)).messages.at(-1).text, 'Waiting for approval.');
+  assert.ok(!app.executed.some(({ action }) => action === 'GMAIL_SEND_EMAIL'));
+
+  const cards = (await srv.api('/asks')).data.filter((ask) => ask.action === 'GMAIL_SEND_EMAIL');
+  assert.equal(cards.length, 2);
+  provider.runReply = { text: 'Sent after approval.', calls: [call] };
+  for (const card of cards) assert.equal((await srv.api(`/asks/${card.id}`, { method: 'POST', body: { yes: true } })).status, 200);
+  const carried = await waitFor(async () => (await srv.api(`/runs?botId=${bot.id}`)).data.find((item) => item.continues === first.data.id));
+  const done = await srv.finished(carried.id);
+  assert.equal(done.result, 'Sent after approval.', done.error);
+  const continuedChat = await waitFor(idle);
+  assert.equal(continuedChat.messages.at(-1).text, 'Sent after approval.', continuedChat.messages.at(-1).error);
+  assert.deepEqual(app.executed.filter(({ action }) => action === 'GMAIL_SEND_EMAIL').map(({ args }) => args), [mail, mail]);
+  assert.equal((await srv.api('/setup/chatgpt')).data.connections[0].background, false);
 });
 
 const NATIVE = process.env.BOT_DOT_NATIVE_CODEX;

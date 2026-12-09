@@ -423,6 +423,41 @@ test('a cut-off Codex Chief reply carries on in its chat with its attachment and
   assert.notEqual(requests[0].observed.token, requests[1].observed.token);
 });
 
+test('a Codex Chief reply ends with an error when its restored turn cannot start', async (t) => {
+  const { requests, url } = await responses(t, (res) => fixtureReply(res, { text: 'Still writing.', hold: true }));
+  const srv = await withOpenAI(t, CODEX, url, {}, { broker: false });
+  await srv.api('/settings', { method: 'PUT', body: { chiefModel: 'codex:gpt-5.4' } });
+  const chat = (await srv.api('/chief/chats', { method: 'POST' })).data.id;
+  const urlOf = `/chief/chats/${chat}`;
+  assert.equal((await srv.api(`${urlOf}/messages`, { method: 'POST', body: { text: 'Prepare the draft.' } })).status, 201);
+  await waitFor(() => requests.length === 1, { what: 'the first Chief turn to reach Codex' });
+  await srv.stop();
+
+  const fault = path.join(srv.dir, 'workspace-start-fault.cjs');
+  fs.writeFileSync(fault, `const sessions = require(${JSON.stringify(path.join(__dirname, '../lib/mcp-sessions'))});
+const group = sessions.group;
+sessions.group = (options) => {
+  const session = group(options);
+  const serve = session.serve;
+  session.serve = (name, ...args) => {
+    if (name === 'workspace') throw new Error('Test workspace setup failure');
+    return serve(name, ...args);
+  };
+  return session;
+};\n`);
+  const restarted = await startServer({ dir: srv.dir, env: {
+    ...codexEnv(CODEX, url), BOT_DOT_RESTART_CARRY_ON: 'on', NODE_OPTIONS: `--require=${fault}`,
+  } });
+  t.after(() => restarted.stop());
+  const { data } = await restarted.api(urlOf);
+  assert.equal(data.messages.length, 3);
+  assert.match(data.messages[1].error, /cut off/);
+  assert.equal(data.messages[2].pending, false);
+  assert.ok(data.messages[2].error);
+  assert.equal(data.busy, false);
+  assert.equal(requests.length, 1);
+});
+
 test('a Codex bot reads an owner attachment through its workspace tools', async (t) => {
   const { requests, url } = await responses(t, (res, body) => {
     const file = body.observed.prompt.match(/uploads\/[^\s]+\.txt/)[0];

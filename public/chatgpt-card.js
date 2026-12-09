@@ -60,6 +60,7 @@ function drawChatgptCard(root, inSetup = false) {
     if (hard || (plan.signingIn && !state.setup.chatgpt.signingIn)) {
       const cfg = await api('/settings');
       Object.assign(state, { settings: cfg.settings, models: cfg.models, efforts: cfg.efforts, catalog: cfg.catalog, providers: cfg.providers });
+      if (!inSetup) redrawDefaultModel($('#view-settings'));
     }
     drawChatgptCard(root, inSetup);
   };
@@ -110,7 +111,7 @@ async function chatgptChanged() {
   state.setup.chatgpt = next;
   Object.assign(state, { settings: cfg.settings, models: cfg.models, efforts: cfg.efforts, catalog: cfg.catalog, providers: cfg.providers });
   if (state.view === 'setup') drawChatgptCard(setup, true);
-  else chatgptInSettings();
+  else if (settings) { redrawDefaultModel($('#view-settings')); chatgptInSettings(); }
 }
 
 async function loadChatgptSettings() {

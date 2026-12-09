@@ -28,6 +28,7 @@ test('web: the page opens on Setup at a first start or when Claude is signed out
   assert.match(app, /const setupNow = await setupRead;\n {2}if \(opensSetup\(setupNow\)\) \{\n {4}setView\('setup'\);/);
   assert.deepEqual([{ done: true, claude: IN }, { done: true, claude: UNKNOWN }, { done: true, claude: { ...IN, error: COULD_NOT } }, null].map(ctx.opensSetup), [false, false, false, false]);
   assert.deepEqual([{ done: true, claude: OUT }, { done: true, claude: NONE }, { done: true }, { done: false, claude: IN }, { done: false, claude: UNKNOWN }].map(ctx.opensSetup), [true, true, true, true, true]);
+  assert.equal(ctx.opensSetup({ done: true, claude: OUT, chatgptModel: 'chatgpt:fixture:model' }), false);
 });
 
 test('web: Setup shows the sentence of a check that could not tell, not the step "Sign in to Claude" as if it were signed out', () => {
@@ -44,9 +45,9 @@ test('web: Setup shows the sentence of a check that could not tell, not the step
   assert.match(ctx.claudeSetupItem(NONE, false), /Claude Code isn&#39;t installed|Claude Code isn't installed/);
   assert.doesNotMatch(ctx.claudeSetupItem(NONE, false), /id="claude-login"/);
   const draw = cut('function drawSetup()', "onClick('#restore-open'");
-  assert.match(draw, /const unknown = !!claudeUnknown\(c\);\n {2}const keyOpen = !!state\.setupKey && !signingIn;\n {2}const claude = claudeSetupItem\(c, signingIn, keyOpen\)/);
-  assert.match(draw, /id="setup-done" \$\{c\.loggedIn \|\| unknown \? '' : 'disabled'\}/, 'the way back to the bots is open');
-  assert.match(draw, /<h1>\$\{tr\('Setup'\)\}<\/h1>\$\{unknown \|\| c\.loggedIn \? '' : `<p>\$\{tr\('One step and botdot is ready\.'\)\}<\/p>`\}/, 'and no "one step" is asked for');
+  assert.match(draw, /const ready = c\.loggedIn \|\| s\.chatgptReady;/);
+  assert.match(draw, /id="setup-done" \$\{ready \|\| unknown \? '' : 'disabled'\}/, 'a working backend or an unknown check leaves the way back open');
+  assert.match(draw, /unknown \|\| ready \? '' : `<p>\$\{tr\('One step and botdot is ready\.'\)\}<\/p>`/, 'no connection step is asked for when there is a backend or a check could not tell');
 });
 
 test('web: Settings → Claude shows the sentence, never "Not signed in", for a check that could not tell', async () => {

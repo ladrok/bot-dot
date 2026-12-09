@@ -369,6 +369,15 @@ function drawSettingsLinks(root) {
   $$('[data-go]', box).forEach((b) => (b.onclick = () => setView(b.dataset.go)));
 }
 
+function redrawDefaultModel(root) {
+  const form = $('#settings-form', root);
+  if (!form) return;
+  const { defaultModel: model, defaultEffort: effort } = state.settings;
+  $('[data-llm="default"]', form).outerHTML = llmFieldsHTML('default', { model, effort });
+  $('[data-llm-val]', root).textContent = llmSummary(model, effort);
+  wireLlmFields(form, 'default');
+}
+
 // Settings: the pages it opens, then the account's own settings, a row each; a row with more to it opens under it.
 function renderSettings() {
   const root = $('#view-settings');
@@ -447,10 +456,7 @@ function renderSettings() {
       const r = await api(`/settings/refresh-models${discovers ? '?catalog' : ''}`, { method: 'POST' });
       if (!form.isConnected) return;
       Object.assign(state, { models: r.models, efforts: r.efforts, catalog: r.catalog, providers: r.providers });
-      const { defaultModel: model, defaultEffort: effort } = state.settings;
-      $('[data-llm="default"]', form).outerHTML = llmFieldsHTML('default', { model, effort });
-      $('[data-llm-val]', root).textContent = llmSummary(model, effort);
-      wireLlmFields(form, 'default');
+      redrawDefaultModel(root);
       status.textContent = r.catalog?.error || '';
     } catch (err) { status.textContent = err.message; }
     finally { refresh.disabled = false; }

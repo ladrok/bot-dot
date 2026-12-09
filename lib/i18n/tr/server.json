@@ -946,5 +946,12 @@
   "The model connection was unavailable.": "Model bağlantısı kullanılamadı.",
   "Only the owner can manage model connections.": "Model bağlantılarını yalnızca hesabın sahibi yönetebilir.",
   "Custom Responses": "Özel Responses bağlantıları",
-  "The model connection was removed.": "Model bağlantısı kaldırıldı."
+  "The model connection was removed.": "Model bağlantısı kaldırıldı.",
+  "Could not reach the Chat Completions connection. Check its address and try again.": "Chat Completions bağlantısına ulaşılamadı. Adresini kontrol edip yeniden dene.",
+  "This model did not complete a streamed Chat Completions reply.": "Bu model Chat Completions üzerinden yanıt akışını tamamlamadı.",
+  "This model did not complete the Chat Completions tool check.": "Bu model Chat Completions üzerinden işlev çağrısı denetimini tamamlamadı.",
+  "The Chat Completions connection refused access. Check the API key.": "Chat Completions bağlantısı erişimi reddetti. API anahtarını kontrol et.",
+  "The Chat Completions connection is temporarily on hold.": "Chat Completions bağlantısı geçici olarak beklemede.",
+  "Choose Responses or Chat Completions.": "Responses veya Chat Completions seç.",
+  "Chat Completions supports text and permitted function tools for this connection.": "Bu Chat Completions bağlantısı metni ve izin verilen işlev çağrılarını destekler."
 }

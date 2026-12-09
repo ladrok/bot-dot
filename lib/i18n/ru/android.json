@@ -794,5 +794,10 @@
   "API key (optional)": "Ключ API (необязательно)",
   "Model ID": "ID модели",
   "No model list. Enter a model ID.": "Список моделей недоступен. Введите ID модели.",
-  "Custom Responses": "Пользовательские подключения Responses"
+  "Custom Responses": "Пользовательские подключения Responses",
+  "Custom model connections": "Пользовательские подключения моделей",
+  "API type": "Тип API",
+  "Responses": "Responses",
+  "Chat Completions": "Chat Completions",
+  "{api} verified for streamed text and function tools": "{api} проверен на потоковую передачу текста и вызовы функций"
 }

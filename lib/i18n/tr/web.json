@@ -2099,5 +2099,10 @@
   "Add connection": "Bağlantı ekle",
   "Work on this connection will wait until you choose another model.": "Başka bir model seçene kadar bu bağlantıdaki işler bekler.",
   "No model list. Enter a model ID.": "Model listesi yok. Model kimliğini gir.",
-  "The model connection was removed.": "Model bağlantısı kaldırıldı."
+  "The model connection was removed.": "Model bağlantısı kaldırıldı.",
+  "Custom model connections": "Özel model bağlantıları",
+  "API type": "API türü",
+  "Responses": "Responses",
+  "Chat Completions": "Chat Completions",
+  "{api} verified for streamed text and function tools": "{api} için metin akışı ve işlev çağrıları doğrulandı"
 }

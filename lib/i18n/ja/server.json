@@ -897,5 +897,12 @@
   "The model connection was unavailable.": "モデル接続を利用できませんでした。",
   "Only the owner can manage model connections.": "モデル接続を管理できるのはアカウントのオーナーだけです。",
   "Custom Responses": "カスタムResponses接続",
-  "The model connection was removed.": "モデル接続が削除されました。"
+  "The model connection was removed.": "モデル接続が削除されました。",
+  "Could not reach the Chat Completions connection. Check its address and try again.": "Chat Completionsの接続先にアクセスできませんでした。アドレスを確認して、もう一度お試しください。",
+  "This model did not complete a streamed Chat Completions reply.": "このモデルはChat Completionsのストリーミング応答を完了できませんでした。",
+  "This model did not complete the Chat Completions tool check.": "このモデルはChat Completionsの関数呼び出しの確認を完了できませんでした。",
+  "The Chat Completions connection refused access. Check the API key.": "Chat Completionsの接続先がアクセスを拒否しました。APIキーを確認してください。",
+  "The Chat Completions connection is temporarily on hold.": "Chat Completionsの接続は一時停止中です。",
+  "Choose Responses or Chat Completions.": "ResponsesまたはChat Completionsを選んでください。",
+  "Chat Completions supports text and permitted function tools for this connection.": "このChat Completions接続では、テキストと許可された関数呼び出しを利用できます。"
 }

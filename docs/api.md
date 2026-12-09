@@ -1438,7 +1438,7 @@ A bot can give the owner files with its reply (a PDF, a Word or Excel file…). 
 
 `GET /api/files/<file>` (that is, `/api/files/<runId>/<name>`, each part URL-encoded) downloads one. PDFs come `inline`, everything else as an attachment. They are kept for 90 days; after that it's a 404.
 
-With `delegated-reply-files` ([ADR 336](adr/336-files-from-a-delegated-task-keep-their-original-reply-address.md)), a successful follow-up to a teammate's answer includes that teammate's files for the owner in `files`, alongside its own. Each `file` keeps the source run's address and retention. A new follow-up has `linkFilePaths: false` in the run and its feed summary. The apps show its files from `files` and leave paths in the reply's prose as text. An older run without this field keeps the existing path links.
+With `delegated-reply-files` ([ADR 336](adr/336-files-from-a-delegated-task-keep-their-original-reply-address.md)), a successful follow-up to a teammate's answer includes that teammate's files for the owner in `files`, alongside its own. Each `file` keeps the source run's address and retention. A new follow-up has `linkFilePaths: false` in the run and its feed summary. The apps open the attached files from `files`. Paths in prose stay as text, and media in answer views that name a file in a bot's folder show their labels. An older run without this field keeps the existing path links.
 
 ## Comments on a bot's file
 

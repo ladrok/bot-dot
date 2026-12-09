@@ -112,12 +112,15 @@ val LocalViewChat = compositionLocalOf<ViewChat?> { null }
 /** The bot message a view is in; null where a view only shows. */
 val LocalViewReply = compositionLocalOf<ViewReply?> { null }
 
+/** Whether a view can open paths in the replying bot's folder. */
+internal val LocalAnswerFilePaths = compositionLocalOf { true }
+
 /** Marks the views drawn inside it as those of the bot message [id] of the chat above. */
 @Composable
-fun ViewReplyScope(id: String, content: @Composable () -> Unit) {
+fun ViewReplyScope(id: String, linkFilePaths: Boolean = true, content: @Composable () -> Unit) {
     val chat = LocalViewChat.current
     val reply = remember(chat, id) { chat?.reply(id) }
-    androidx.compose.runtime.CompositionLocalProvider(LocalViewReply provides reply, content = content)
+    androidx.compose.runtime.CompositionLocalProvider(LocalViewReply provides reply, LocalAnswerFilePaths provides linkFilePaths, content = content)
 }
 
 /** What views remember for as long as the app runs: what was typed, what this phone posted that its chat may not show yet, and the sends on their way. */

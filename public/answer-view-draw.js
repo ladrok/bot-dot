@@ -56,14 +56,14 @@ const AnswerViews = (() => {
   const title = (s, cls = 'av-title') => (s ? `<div class="${cls}">${esc(s)}</div>` : '');
   const unknown = () => `<p class="av-unknown">${tr("Can't show this here")}</p>`;
 
-  // A picture or a file from the bot's own files, or a picture from an https address, as the page asks for it.
-  function address(m, botId) {
+  // An HTTPS picture comes through botdot. A file path needs the bot's folder to be the source of the reply's files.
+  function address(m, { botId, linkFilePaths = true } = {}) {
     if (!m) return '';
     if (m.kind === 'https') return `/api/product-image?url=${encodeURIComponent(m.url)}`;
-    return botId ? `/api/bots/${encodeURIComponent(botId)}/path?path=${encodeURIComponent(m.path)}` : '';
+    return botId && linkFilePaths ? `/api/bots/${encodeURIComponent(botId)}/path?path=${encodeURIComponent(m.path)}` : '';
   }
-  const picture = (m, alt, botId, cls = '') => {
-    const src = address(m, botId);
+  const picture = (m, alt, ctx, cls = '') => {
+    const src = address(m, ctx);
     return `<span class="av-img ${cls}"><span class="av-ph" aria-hidden="true">${esc(alt)}</span>${src ? `<img alt="${esc(alt)}" loading="lazy" decoding="async" src="${esc(src)}">` : ''}</span>`;
   };
 
@@ -209,7 +209,7 @@ const AnswerViews = (() => {
   }
 
   function linkCard(n) {
-    const img = n.image ? picture(n.image, n.title, '', 'small') : '';
+    const img = n.image ? picture(n.image, n.title, undefined, 'small') : '';
     return `<a class="av-link" href="${esc(n.url)}" target="_blank" rel="noopener noreferrer" data-site-icon>${img}<span class="av-link-t"><b>${esc(n.title)}</b>${n.text ? `<span>${esc(n.text)}</span>` : ''}<small>${esc(linkLabel(n.url))}</small></span></a>`;
   }
 
@@ -384,9 +384,9 @@ const AnswerViews = (() => {
     return { right, text: n.explain ? `${first} ${n.explain}` : first };
   }
 
-  // Where a file is, or '' when this reply is no bot's.
+  // A file with an address can be opened or played. A file named without an address keeps its label.
   function mediaBox(n, ctx, inner, fallback) {
-    const src = address(n.src, ctx.botId);
+    const src = address(n.src, ctx);
     return src ? inner(src) : `<span class="av-missing">${esc(fallback)}</span>`;
   }
 
@@ -445,8 +445,8 @@ const AnswerViews = (() => {
       case 'gauge': return gauge(n, ctx, path);
       case 'heatmap': return heatmap(n, ctx, path);
 
-      case 'image': return `<figure class="av-figure">${picture(n.src, n.alt, ctx.botId)}${n.caption ? `<figcaption>${esc(n.caption)}</figcaption>` : ''}</figure>`;
-      case 'gallery': return `<div class="av-gallery">${n.items.map((x) => `<figure class="av-figure">${picture(x.src, x.alt, ctx.botId)}${x.caption ? `<figcaption>${esc(x.caption)}</figcaption>` : ''}</figure>`).join('')}</div>`;
+      case 'image': return `<figure class="av-figure">${picture(n.src, n.alt, ctx)}${n.caption ? `<figcaption>${esc(n.caption)}</figcaption>` : ''}</figure>`;
+      case 'gallery': return `<div class="av-gallery">${n.items.map((x) => `<figure class="av-figure">${picture(x.src, x.alt, ctx)}${x.caption ? `<figcaption>${esc(x.caption)}</figcaption>` : ''}</figure>`).join('')}</div>`;
       case 'video': return `<figure class="av-figure">${mediaBox(n, ctx, (src) => `<video controls preload="metadata" playsinline aria-label="${esc(n.alt)}" src="${esc(src)}"></video>`, n.alt)}${n.caption ? `<figcaption>${esc(n.caption)}</figcaption>` : ''}</figure>`;
       case 'audio': return `<figure class="av-figure av-audio"><figcaption>${esc(n.title)}</figcaption>${mediaBox(n, ctx, (src) => `<audio controls preload="none" aria-label="${esc(n.title)}" src="${esc(src)}"></audio>`, tr("Can't play this here"))}</figure>`;
       case 'file': { const name = n.title || n.src.path.split('/').pop(); return mediaBox(n, ctx, (src) => `<a class="av-file" href="${esc(src)}" download="${esc(n.src.path.split('/').pop())}">${FILE_ICON}<span>${esc(name)}</span></a>`, name); }
@@ -464,8 +464,8 @@ const AnswerViews = (() => {
   }
 
   // One view: the fence's alt names it for a screen reader.
-  function html(v, botId = '') {
-    const key = hash(JSON.stringify(v));
+  function html(v, botId = '', linkFilePaths = true) {
+    const key = hash(JSON.stringify(linkFilePaths ? v : [v, linkFilePaths]));
     if (v.root.type === 'unknown') return `${altLine(v.alt)}${unknown()}`;
     // Several quizzes or polls and no form are picked in and sent together, as a form is: 'picks' (ADR 265, amendment).
     const picks = !words.fields(v.root).length && words.questions(v.root).length > 1;
@@ -474,8 +474,8 @@ const AnswerViews = (() => {
     // A form has one Send; the line under it says what was sent, once something was.
     const tail = act ? `${act === 'form' || act === 'picks' ? `<div class="av-actions"><button type="button" class="btn primary av-send" data-av-send disabled>${tr('Send')}</button></div>` : ''}<p class="av-sent" role="status" hidden></p>` : '';
     const live = boundIn(v.root).length > 0;
-    if (live) { written.delete(key); written.set(key, { root: v.root, botId }); if (written.size > 300) written.delete(written.keys().next().value); }
-    return `<div class="av" role="group" aria-label="${esc(v.alt)}" data-av="${key}"${act ? ` data-av-act="${act}"` : ''}${live ? ' data-av-live' : ''}>${draw(v.root, { botId, key, picks })}${tail}</div>`;
+    if (live) { written.delete(key); written.set(key, { root: v.root, botId, linkFilePaths }); if (written.size > 300) written.delete(written.keys().next().value); }
+    return `<div class="av" role="group" aria-label="${esc(v.alt)}" data-av="${key}"${act ? ` data-av-act="${act}"` : ''}${live ? ' data-av-live' : ''}>${draw(v.root, { botId, key, picks, linkFilePaths })}${tail}</div>`;
   }
   const trees = new Map(); // a view's key -> its tree, for the views that can be sent (what the page needs to read a form)
   const altLine = (alt) => (alt ? `<p class="av-alt">${esc(alt)}</p>` : '');
@@ -489,7 +489,7 @@ const AnswerViews = (() => {
   function parts(src, { botId = '', done = true, tables = false, linkFilePaths = true } = {}) {
     const all = view.split(src, { done });
     return all.flatMap((p, i) => {
-      if (p.view) return [html(p.view, botId)];
+      if (p.view) return [html(p.view, botId, linkFilePaths)];
       if (p.code != null) return [codeHTML(p)];
       if (p.drawing) return [drawingHTML()];
       const draft = !done && i === all.length - 1;
@@ -514,7 +514,7 @@ const AnswerViews = (() => {
     return out;
   }
   let ask = null; // the page's api(), once the server says `ui-live`
-  const written = new Map(); // a view's key -> { root, botId }: the tree as it was written, for the views that bind
+  const written = new Map(); // a view's key -> { root, botId, linkFilePaths }: the tree as it was written, for the views that bind
   const filled = new Map(); // a view's key -> { at, nodes: { path: the node with the tile's values }, tiles: [ids] }
   const asking = new Set();
   const STALE = 20000; // a chat drawn again within this long of an answer asks nothing new
@@ -540,7 +540,7 @@ const AnswerViews = (() => {
   function repaintLive(key) {
     const w = written.get(key);
     if (!w || typeof document === 'undefined') return;
-    const ctx = { botId: w.botId, key };
+    const ctx = { botId: w.botId, linkFilePaths: w.linkFilePaths, key };
     const nodes = boundIn(w.root);
     for (const av of $$(`.av[data-av="${key}"]`)) {
       for (const box of $$('.av-live', av)) {

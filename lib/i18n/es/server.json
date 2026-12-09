@@ -885,5 +885,6 @@
   "{name} works on your own PC, and a shared project's folder is on the account's computer.": "{name} trabaja en tu PC propio, y la carpeta de un proyecto compartido está en la computadora de la cuenta.",
   "The connector on your own PC is older than this botdot needs. Run the line from Settings → Computer on the PC again to update it.": "El conector de tu PC propio es más antiguo de lo que este botdot necesita. Ejecuta de nuevo en el PC la línea de Ajustes → Computadora para actualizarlo.",
   "Your own PC is away since {since}. Its screen can't be shown now.": "Tu PC propio está sin conexión desde {since}. Su pantalla no se puede mostrar ahora.",
-  "Your own PC is away. Its screen can't be shown now.": "Tu PC propio está sin conexión. Su pantalla no se puede mostrar ahora."
+  "Your own PC is away. Its screen can't be shown now.": "Tu PC propio está sin conexión. Su pantalla no se puede mostrar ahora.",
+  "The Project Manager changed. Open the file again.": "Ha cambiado el Gestor del proyecto. Vuelve a abrir el archivo."
 }

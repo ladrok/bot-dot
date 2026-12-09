@@ -867,5 +867,6 @@
   "{name} works on your own PC, and a shared project's folder is on the account's computer.": "{name} bekerja di PC sendiri, dan folder proyek bersama ada di komputer akun.",
   "The connector on your own PC is older than this botdot needs. Run the line from Settings → Computer on the PC again to update it.": "Konektor di PC sendirimu lebih lama dari yang dibutuhkan botdot ini. Jalankan lagi baris dari Pengaturan → Komputer di PC itu untuk memperbaruinya.",
   "Your own PC is away since {since}. Its screen can't be shown now.": "PC sendiri terputus sejak {since}. Layarnya tidak bisa ditampilkan sekarang.",
-  "Your own PC is away. Its screen can't be shown now.": "PC sendiri terputus. Layarnya tidak bisa ditampilkan sekarang."
+  "Your own PC is away. Its screen can't be shown now.": "PC sendiri terputus. Layarnya tidak bisa ditampilkan sekarang.",
+  "The Project Manager changed. Open the file again.": "Manajer Proyek telah berganti. Buka kembali file ini."
 }

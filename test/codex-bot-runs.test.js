@@ -1123,6 +1123,31 @@ test('a shared room refuses a ChatGPT plan and uses the selected project key whe
   assert.deepEqual((await srv.api('/asks?room-tool=1&room-post=1')).data, []);
 });
 
+test('a queued owner mention is refused if the bot switches to a ChatGPT plan before it starts', async (t) => {
+  const { requests, url } = await responses(t, (res) => fixtureReply(res, { text: 'Finished the first request.', hold: true }));
+  const srv = await withOpenAI(t, CODEX, url);
+  const scout = await makeBot(srv, { name: 'Scout', model: 'codex:gpt-5.4' });
+  const working = await run(srv, scout, 'Check the current forecast.');
+  await waitFor(() => requests.length === 1, { what: 'the first Codex request' });
+  const text = '@Scout what grows in shade?';
+  const room = await srv.api('/room-turn', { method: 'POST', headers: { 'X-Botdot-Room': '1' }, body: {
+    bot: scout.id, room: { id: 'r1', name: 'Garden club' }, messages: [{ account: srv.account, name: 'Owner', bot: false, text }],
+  } });
+  assert.equal(room.status, 202, JSON.stringify(room.data));
+  const queued = (await srv.api(`/bots/${scout.id}`)).data.queued.find((item) => item.text === text);
+  assert.ok(queued, 'the room mention waits behind the first request');
+  const planModel = 'chatgpt:973255f5-e16a-4bcc-af5b-c95b63f09d83:gpt-5.4';
+  assert.equal((await srv.api(`/bots/${scout.id}`, { method: 'PUT', body: { model: planModel } })).status, 200);
+  fs.writeFileSync(path.join(srv.data, 'workspaces', scout.id, 'codex-finish'), '');
+  assert.equal((await srv.finished(working.id)).result, 'Finished the first request.');
+  const blocked = await srv.finished(queued.id);
+  assert.equal(blocked.status, 'error');
+  assert.match(blocked.error, /ChatGPT plans cannot be used in shared rooms/);
+  assert.equal(requests.length, 1);
+  assert.deepEqual(srv.runs(), []);
+  assert.deepEqual((await srv.api('/asks?room-tool=1&room-post=1')).data, []);
+});
+
 test('a Codex MCP token is bound to the account and, under the broker, to its bot principal', async (t) => {
   let foreign, first;
   const { requests, url } = await responses(t, (res, body) => {

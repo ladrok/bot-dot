@@ -283,6 +283,18 @@ test('remote installs, cross-origin writes, Chief tools and the internal listene
   assert.equal(provider.calls.length, 0);
 });
 
+test('a damaged private record does not put its contents into an error or the log', async (t) => {
+  const srv = await startServer({ env: { BOT_DOT_REACH: 'local' } });
+  t.after(() => srv.stop());
+  const config = path.join(srv.dir, 'config');
+  fs.mkdirSync(config, { recursive: true, mode: 0o700 });
+  fs.writeFileSync(path.join(config, 'chatgpt-plan.json'), 'fixture-credential-in-damaged-file', { mode: 0o600 });
+  const result = await srv.api('/setup/chatgpt');
+  assert.equal(result.status, 400);
+  assert.match(result.data.error, /Invalid ChatGPT credential file/);
+  assert.doesNotMatch(JSON.stringify(srv.log), /fixture-credential-in-damaged-file/);
+});
+
 test('terminal refresh clears the session, while failed remote revocation still signs out locally', async (t) => {
   const provider = await openAI(t);
   const srv = await startServer({ env: provider.env });

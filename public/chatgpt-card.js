@@ -27,7 +27,7 @@ function chatgptMarkup(plan, inSetup) {
     const actions = ['ready', 'held', 'ineligible', 'unverified'].includes(c.status)
       ? button(tr('Check connection'), 'check', c.id)
       : button(tr('Continue with ChatGPT'), c.status === 'consent_required' ? 'consent' : 'login', c.id);
-    return `<div class="setup-actions"><b>${esc(c.label || c.email || 'ChatGPT')}</b> <span class="muted">${status}</span>
+    return `<div class="setup-actions"><b class="chatgpt-account">${esc(c.label || c.email || 'ChatGPT')}</b> <span class="muted">${status}</span>
       ${c.status === 'held' ? `<a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">${tr('ChatGPT Settings')}</a>` : ''}
       ${plan.signingIn ? '' : actions}
       ${c.status !== 'signed_out' && c.status !== 'reconnect' ? button(tr('Sign out'), 'out', c.id, 'link-btn') : ''}

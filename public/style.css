@@ -1835,6 +1835,8 @@ div.field .hint { font-weight: 400; color: var(--faint); }
 .model-credentials > summary > [data-provider-label] { margin-inline-end: auto; }
 .model-credentials[open] > summary > .bs-chev { transform: rotate(90deg); }
 .model-provider-controls { padding-block: var(--sp-8); }
+#chatgpt-settings[open] > summary > .bs-val { visibility: hidden; }
+.chatgpt-account { overflow-wrap: anywhere; }
 [data-oai-siwc-button] { border-radius: var(--r-8); }
 .chatgpt-sign-in-mark {
   width: var(--sp-24);

@@ -141,7 +141,7 @@ const ProjectOverview = (() => {
     // search match: list.js, chief.js, bot-chat.js, groups.js). An older snapshot has no index: the chat only opens.
     open('[data-po-bot]', (b) => {
       const { poBot, poRun, poWork, beTile } = b.dataset;
-      state.jump = poRun ? { runId: poRun, bot: { id: poBot } } : null;
+      state.jump = poRun ? { runId: poRun, bot: { id: poBot }, boardQuestion: true } : null;
       if (poWork && globalThis.BoardEdit) BoardEdit.pickWork(c, poBot, beTile, poWork);
       else setView('bot', poBot);
     });

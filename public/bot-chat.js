@@ -358,12 +358,14 @@ function readOwnRuns(botId) {
 // The open chat's runs from further back than the page holds: read when its "New" line or its open question is above
 // them, and kept while that stays.
 let reached = null; // { botId, first, runs }
-function chatRuns(botId, first) {
-  const held = state.runs.filter((r) => r.botId === botId);
+function chatRuns(botId, first, question = null) {
+  // The Board saw the finished reply. A run list read before it finished can still say it is working.
+  const stale = (r) => r.id === question?.id && (r.status === 'running' || r.status === 'queued');
+  const held = state.runs.filter((r) => r.botId === botId && !stale(r));
   if (first === null) reached = null;
   const known = new Set(held.map((r) => r.id));
-  const more = [...(own?.botId === botId ? own.runs : []), ...(reached && reached.botId === botId && reached.first === first ? reached.runs : [])]
-    .filter((r) => r && !r.quiet && !known.has(r.id) && (known.add(r.id), true)); // the page's own copy is the newest
+  const more = [...(own?.botId === botId ? own.runs : []), ...(reached && reached.botId === botId && reached.first === first ? reached.runs : []), question]
+    .filter((r) => r && !r.quiet && !stale(r) && !known.has(r.id) && (known.add(r.id), true));
   if (!more.length) return held;
   return held.concat(more).sort((a, b) => String(b.startedAt).localeCompare(String(a.startedAt)) || b.id.localeCompare(a.id));
 }
@@ -376,6 +378,27 @@ function reachNew(botId, first) {
     mine.runs = runs;
     if (state.view === 'bot' && state.botId === botId) renderBotChat();
   }).catch(() => { if (reached === mine) reached = null; }); // the server couldn't be asked: the next draw asks again
+}
+
+// A question on the Board can arrive before the chat has the reply. Read it by id, and hold it while its chat is open.
+let boardQuestionRun = null;
+function keepBoardQuestionFor(botId) {
+  if (state.jump?.boardQuestion && state.jump.bot.id !== botId) state.jump = null;
+  if (boardQuestionRun?.botId !== botId) boardQuestionRun = null;
+}
+function readBoardQuestion(jump) {
+  if (jump.loading) return;
+  jump.loading = true;
+  const { runId, bot: { id: botId } } = jump;
+  api(`/runs/${encodeURIComponent(runId)}?events=0`).then((run) => {
+    if (state.jump !== jump) return;
+    if (run?.id !== runId || run.botId !== botId || run.groupId || run.quiet || run.status === 'running' || run.status === 'queued') {
+      state.jump = null;
+      return;
+    }
+    boardQuestionRun = run;
+    redrawBotChat(botId);
+  }).catch(() => { if (state.jump === jump) state.jump = null; });
 }
 
 // The plan under a reply that is done (plan.js): folded, its steps inside. Not under the newest run that was stopped
@@ -437,7 +460,10 @@ function renderBotChat(root = $('#view-bot'), botId = state.botId, docked = null
   // run its open question is from (bot.asks), however far back: "Needs you" on its key points at something to answer.
   // A docked chat draws what the page holds.
   const back = chatBack(bot, newFirst);
-  const drawn = Unread.shown(docked ? state.runs.filter((r) => r.botId === bot.id) : chatRuns(bot.id, back), back);
+  const question = !docked && boardQuestionRun?.botId === bot.id ? boardQuestionRun : null;
+  const available = docked ? state.runs.filter((r) => r.botId === bot.id) : chatRuns(bot.id, back, question);
+  const limit = question ? Math.max(Unread.CHAT_RUNS, available.findIndex((r) => r.id === question.id) + 1) : Unread.CHAT_RUNS;
+  const drawn = Unread.shown(available, back, limit);
   if (drawn.missing && !docked) reachNew(bot.id, back);
   const runs = drawn.runs.reverse();
   if (root.dataset.bot !== bot.id) {
@@ -539,12 +565,13 @@ function renderBotChat(root = $('#view-bot'), botId = state.botId, docked = null
   // From a search match or a question in Needs you: that run, also in a chat that is drawn already (older runs than
   // the chat shows open on their own).
   if (!docked && state.jump?.runId && state.jump.bot?.id === bot.id) {
-    const id = state.jump.runId;
+    const jump = state.jump, id = jump.runId;
     const row = $(`[data-details="${CSS.escape(id)}"]`, thread)?.closest('.bubble-row');
     // Between bots it's folded: open it (and the message that started it) so the match shows, and keep it open.
     state.keepOpen = id;
     [row, row?.previousElementSibling].forEach((el) => el && $$('details.notes-fold', el).forEach((d) => { d.open = true; }));
-    if (!jumpTo(row)) openRun(id);
+    if (!row && jump.boardQuestion && boardQuestionRun?.id !== id) readBoardQuestion(jump);
+    else if (!jumpTo(row) && !jump.boardQuestion) openRun(id);
   }
   // A reply that is new in the open chat arrives (a reply arrives): the reply side of its run's row, with its
   // quick answers. What started the run stands still.

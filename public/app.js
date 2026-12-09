@@ -1621,6 +1621,8 @@ function show({ view: v, panel, via }, fresh = false) {
   if (changed && v === 'needs') state.cameFrom = NeedsReturn.from(state, matchMedia(PHONE).matches && !$('#app').classList.contains('in-main'));
   const was = panelPage();
   state.view = v;
+  keepBoardQuestionFor(v === 'bot' ? state.botId : null);
+  const question = state.jump?.boardQuestion ? state.jump : null;
   state.panel = panel;
   state.via = via; // the jobs came from the settings: Back returns there
   // A page opened from Setup goes back to Setup; any other way in, to Settings. Moving between them keeps it.
@@ -1669,7 +1671,9 @@ function show({ view: v, panel, via }, fresh = false) {
   placedChat = CHAT_VIEWS.includes(v) ? chatInView() : null;
   sayPresent();
   syncRead();
-  if (placesThread({ panelOnly: !changed && was !== now, again, hid, covered })) requestAnimationFrame(threadToEnd);
+  if (placesThread({ panelOnly: !changed && was !== now, again, hid, covered })) {
+    requestAnimationFrame(() => { if (!question || state.jump === question) threadToEnd(); });
+  }
   // What the catch-up line pointed to is open and in front: asked once what follows this show() has run (catch-up.js).
   queueMicrotask(() => endCatchUp(inFrontView()));
 }

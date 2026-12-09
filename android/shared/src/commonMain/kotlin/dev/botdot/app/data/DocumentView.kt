@@ -193,7 +193,7 @@ data class FileView(
 
 /** The place of a file: [root] "server" (the bot's folder on botdot), "project" (a project's folder, its [project] name) or "computer"; [path] in that folder. */
 @Serializable
-data class FilePlace(val root: String = "", val project: String = "", val path: String = "")
+data class FilePlace(val root: String = "", val project: String = "", val path: String = "", val commentBot: String? = null)
 
 /** The frame an HTML file is shown in (ADR 281), and when its address runs out. */
 @Serializable

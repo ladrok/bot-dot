@@ -72,13 +72,15 @@ const FileComments = (() => {
 
   // ---- What a file's address says ----
   // The place a viewed file is, or null: { botId, root: "server" | "project", project, path }, as the server keeps comments
-  // (ADR 329, #2117), the same however the file was opened. Three addresses name a file of a bot's own folder or of a
+  // (ADR 329, #2117), the same however the file was opened. These addresses name a file of a bot's own folder or of a
   // project the bot is in, as a Markdown file shown rendered, from a server that has comments:
   //   /bots/<id>/path?path=…  a path in a reply: where it really is is the view's `place`, which the server hands out;
   //   /bots/<id>/workspace/file?root=server&path=…  a chip in the bot's chat or its Files panel, in the bot's folder;
   //   /bots/<id>/workspace/file?root=project&project=…&path=…  the same, in a project's folder.
+  //   /projects/<name>/workspace/file?…  the project's Files: the view names the Project Manager bot.
   // A file on the account's computer (root=computer, an absolute path, a place of `computer`) takes none.
   const BOT_PATH = /^\/bots\/([^/?#]+)\/path\?path=([^&#]+)(?:&view=1)?$/;
+  const PROJECT_FILE = /^\/projects\/[^/?#]+\/workspace\/file\?/;
   const WORKSPACE_FILE = /^\/bots\/([^/?#]+)\/workspace\/file\?([^#]+)$/;
   const clean = (p) => String(p).replace(/^(\.\/)+/, '');
   const inFolder = (p) => !!p && !/^(\/|~\/)/.test(p);
@@ -87,15 +89,17 @@ const FileComments = (() => {
     const features = state.features || [];
     if (!features.includes('file-comments')) return null;
     const src = c.src || '';
+    const place = c.view.place;
     let t = null;
     try {
       const m = BOT_PATH.exec(src);
       if (m) {
-        const place = c.view.place;
         // A server that says where the file is (file-comments-places) has the last word: a project's file, or one on the computer. An older one says nothing: the bot's folder.
         if (!place) t = { botId: decodeURIComponent(m[1]), root: 'server', project: '', path: decodeURIComponent(m[2]) };
         else if (place.root === 'server') t = { botId: decodeURIComponent(m[1]), root: 'server', project: '', path: place.path };
         else if (place.root === 'project') t = { botId: decodeURIComponent(m[1]), root: 'project', project: place.project, path: place.path };
+      } else if (features.includes('project-file-comments') && PROJECT_FILE.test(src) && place?.root === 'project' && place.project && place.commentBot) {
+        t = { botId: place.commentBot, root: 'project', project: place.project, path: place.path, projectFiles: true };
       } else if (features.includes('file-comments-places')) {
         const w = WORKSPACE_FILE.exec(src);
         const q = w && new URLSearchParams(w[2]);
@@ -355,7 +359,7 @@ const FileComments = (() => {
       fc.sending = true;
       redrawAll(c, el);
       try {
-        const r = await api(apiPath(fc, '/send'), { method: 'POST', body: placeBody(fc) });
+        const r = await api(apiPath(fc, '/send'), { method: 'POST', body: { ...placeBody(fc), ...(fc.projectFiles ? { projectFiles: true } : {}) } });
         if (Array.isArray(r?.comments)) fc.comments = r.comments;
         if (typeof refresh === 'function') refresh(); // the message is in the bot's chat now
       } catch (err) { failed(err); }

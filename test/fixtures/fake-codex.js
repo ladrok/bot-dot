@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const readline = require('node:readline');
 const read = readline.createInterface({ input: process.stdin });
+read.on('close', () => process.exit(0));
 const send = (data) => process.stdout.write(JSON.stringify(data) + '\n');
 const event = (method, params) => send({ method, params });
 const threadId = 'codex-test-thread';

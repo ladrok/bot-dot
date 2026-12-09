@@ -34,14 +34,16 @@ async function responses(t, answer) {
   return { requests, url: `http://127.0.0.1:${openai.address().port}/v1/responses` };
 }
 
+const codexEnv = (bin, url) => ({
+  CODEX_BIN: bin, CLAUDE_CODE_OAUTH_TOKEN: 'claude-test-token', BOT_DOT_TEST_OPENAI_URL: url, BOT_DOT_RUNS_MAX: '1',
+});
+
 async function withOpenAI(t, bin, url) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), require('./run').SCRATCH_PREFIX));
   const config = path.join(dir, 'config');
   fs.mkdirSync(config);
   fs.writeFileSync(path.join(config, 'codex-api-key'), 'openai-test-key', { mode: 0o600 });
-  const srv = await startServer({ dir, broker: BROKER, env: {
-    CODEX_BIN: bin, CLAUDE_CODE_OAUTH_TOKEN: 'claude-test-token', BOT_DOT_TEST_OPENAI_URL: url, BOT_DOT_RUNS_MAX: '1',
-  } });
+  const srv = await startServer({ dir, broker: BROKER, env: codexEnv(bin, url) });
   t.after(() => srv.stop());
   return srv;
 }
@@ -130,6 +132,30 @@ test('two Codex bots and a Claude bot answer in their own chats when one Codex p
   assert.equal(pearlRun.status, 'success');
   assert.equal(pearlRun.result, 'A reply from Pearl.');
   assert.match((await srv.finished(next.id)).result, /A reply from Codex for Read this after Jade finishes/);
+});
+
+test('a Codex reply cut off by a server restart stays interrupted', async (t) => {
+  const { requests, url } = await responses(t, (res) => res.end('data: {}\n\n'));
+  const srv = await withOpenAI(t, CODEX, url);
+  const bot = await makeBot(srv, { name: 'Writer', model: 'codex:gpt-5.4' });
+  const workspace = path.join(srv.data, 'workspaces', bot.id);
+  const first = await run(srv, bot, 'Draft the report.');
+  await waitFor(() => fs.existsSync(path.join(workspace, 'codex-test.json')), { what: 'the first Codex reply to start' });
+  await srv.stop();
+
+  const restarted = await startServer({
+    dir: srv.dir, broker: BROKER, env: { ...codexEnv(CODEX, url), BOT_DOT_RESTART_CARRY_ON: 'on' },
+  });
+  t.after(() => restarted.stop());
+  const runs = await restarted.api(`/runs?botId=${bot.id}`);
+  assert.deepEqual(runs.data.map(({ id, status }) => [id, status]), [[first.id, 'interrupted']]);
+  assert.equal(requests.length, 1);
+
+  fs.writeFileSync(path.join(workspace, 'codex-finish'), '');
+  const next = await run(restarted, bot, 'Try the report again.');
+  assert.equal((await restarted.finished(next.id)).status, 'success');
+  assert.equal(requests.length, 2);
+  assert.deepEqual(restarted.runs(), []);
 });
 
 test('a message with a file in a Codex bot chat explains why the reply failed', async (t) => {

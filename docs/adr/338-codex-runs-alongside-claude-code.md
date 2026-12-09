@@ -14,7 +14,7 @@ The owner wants Claude and OpenAI models available to the same team, including m
 - The server image pins Codex. Botdot starts one app-server over stdio in the bot's workspace under its principal. The adapter translates reply deltas, tool steps and completed or failed turns into botdot's existing run events. The server continues to own the chat, run, drafts and queue.
 - Text and instructions go over stdio. The first Codex runs are ephemeral, with a private empty Codex home, and read past chat through botdot. Its own memory, automatic project instructions, project configuration and native command tools are disabled for the preview. The only exposed MCP tool reads that bot's jobs. Botdot filters the tool on its server and revokes the token when the run ends.
 - Use a private, run-scoped Responses route to forward streams to OpenAI. It uses the model chosen at run start and keeps the project key in botdot's process. Codex receives only a revocable run token. Forward only to the OpenAI Responses endpoint with storage off. The route checks the principal and is unavailable through the front door.
-- Start with ordinary bot chat. The account operator enables it using [server configuration](../development.md#setup-notes). ChatGPT-plan sign-in, model choices in Setup, wider tool permissions and other OpenAI-compatible endpoints have their own tickets.
+- Start with ordinary bot chat. A Codex run cut off by a server restart stays interrupted. The account operator enables the preview using [server configuration](../development.md#setup-notes). ChatGPT-plan sign-in, model choices in Setup, wider tool permissions and other OpenAI-compatible endpoints have their own tickets.
 
 ## Alternatives
 

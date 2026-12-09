@@ -133,6 +133,7 @@ test("a teammate's file opens from the asker's reply under its original address"
   await self(srv, asker.token, 'message', { to: coder.id, message: 'Send the setup screenshot for the owner.', priority: true });
   const source = await srv.nextRun(isRunOf(coder), 'Coder to start');
   const name = '03-setup.png';
+  assert.match(source.system, /call attach_file with its path before you report it ready/);
   const inFiles = (bot, file) => path.join(srv.data, 'workspaces', bot.id, file);
   const original = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a/lkAAAAASUVORK5CYII=', 'base64');
   fs.writeFileSync(inFiles(coder, name), original);

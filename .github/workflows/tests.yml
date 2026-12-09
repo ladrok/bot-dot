@@ -190,6 +190,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: apt-get update -qq && apt-get install -y --no-install-recommends git curl python3
       - run: BOT_DOT_TEST_UIDS=1 node --test test/users.test.js test/nonroot.test.js test/principal-fs.test.js test/privilege-broker.test.js test/update-install.test.js
+      - run: BOT_DOT_TEST_CODEX_BROKER=1 node --test test/codex-bot-runs.test.js
 
   # No passwords, tokens or keys in the code or its history: on every run, whatever changed.
   secrets:

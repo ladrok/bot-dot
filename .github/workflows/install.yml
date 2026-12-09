@@ -94,12 +94,31 @@ jobs:
         env:
           INSTALL_PREREQS_DISTRO: ${{ matrix.distro }}
 
-  # One check named as before, green when every share and every distribution passed.
+  # The installer uses a stand-in server image. Build the actual server on each architecture too.
+  server-image:
+    name: Server image (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker build --platform linux/${{ matrix.arch }} --tag botdot-ci-server .
+      - run: docker run --rm --entrypoint /usr/local/bin/codex botdot-ci-server app-server --help
+
+  # One check named as before, green when the installer and both server images passed.
   install-real:
-    needs: [install-real-shard, install-real-distro, install-prereqs]
+    needs: [install-real-shard, install-real-distro, install-prereqs, server-image]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - run: test "${{ needs.install-real-shard.result }}" = success
       - run: test "${{ needs.install-real-distro.result }}" = success
       - run: test "${{ needs.install-prereqs.result }}" = success
+      - run: test "${{ needs.server-image.result }}" = success

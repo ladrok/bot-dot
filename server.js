@@ -902,6 +902,7 @@ ctx.api = (req, res, url) => api(req, res, url);
 const drops = require('./lib/routes/drops').create(ctx);
 const ownPcRoutes = require('./lib/routes/own-pc').create(ctx); // an own PC's line and connector reach marked requests only (ADR 330)
 const mcpRoute = require('./lib/routes/mcp').create(ctx); // the run's tool servers, over MCP's Streamable HTTP (ADR 270)
+const codexRoute = require('./lib/routes/codex'); // a run's model traffic, with the project key held by botdot (ADR 338)
 const ROUTES = [
   drops.routes,
   require('./lib/routes/system').create(ctx),
@@ -1034,6 +1035,7 @@ function gate(req) {
     // A replay's computer tools (ADR 104): the key of a copy made for one of this bot's replays.
     if (p.startsWith(COPY_PATH)) return B.replayComputers.byKey(req.headers['x-replay-key'])?.botId === who.bot ? null : "That replay key isn't this bot's.";
     if (p.startsWith(mcpSessions.PATH)) return null; // the run's tools served by botdot (ADR 270): its route checks the token, and that it is this bot's
+    if (p === codexRoute.PATH) return null; // the route checks the token and its principal
     if (!BOT_PATHS.some((pre) => p === pre || p.startsWith(`${pre}/`))) return "Bots can only use their own run's tools.";
     const session = B.runSession(req.headers['x-run-token'] || req.headers['x-vault-token']) || replayOf(req, p);
     if (!session || session.botId !== who.bot) return "That run key isn't this bot's.";
@@ -1049,6 +1051,7 @@ function gate(req) {
   if (p.startsWith(COPY_PATH) && B.replayComputers.byKey(req.headers['x-replay-key'])) return null;
   if (replayOf(req, p)) return null;
   if (p.startsWith(mcpSessions.PATH)) return null; // the run's tools served by botdot (ADR 270): its route checks the token
+  if (p === codexRoute.PATH) return null;
   // The tools of a Chief turn that has connected apps, with that turn's own token (ADR 047): only their routes.
   if ((p === '/api/connectors/session' || p.startsWith('/api/connectors/session/')) && connectorApprovals.chiefSession(req.headers['x-run-token'])) return null;
   if (p === '/api/version' && req.method === 'GET') return null;
@@ -1166,6 +1169,9 @@ async function handle(req, res) {
   if (req.headers['x-botdot-link'] === '1' && req.socket[FROM_FRONT_DOOR]) return ownPcRoutes.marked(req, res, url);
   if (!url.pathname.startsWith('/api/')) return serveStatic(req, res);
   if (called) return takeCall(req, res, called);
+  if (url.pathname === codexRoute.PATH) return codexRoute.forward(req, res, {
+    who: B.identity.identify(req.socket), enabled: B.identity.enabled, fromFrontDoor: req.socket[FROM_FRONT_DOOR],
+  });
   // Custom header forces a CORS preflight (which we never approve) on cross-site writes.
   if (req.method !== 'GET' && req.headers['x-bot-dot'] !== '1') return send(res, 403, { error: 'Missing X-Bot-Dot header' });
   // The owner's own request, through the front door: counted for the day's usage (ADR 105), never what it says. The

@@ -1,4 +1,8 @@
 {
+  "Codex can’t read attached files yet.": "Codex henüz ekli dosyaları okuyamıyor.",
+  "Codex is available for messages in a bot’s own chat.": "Codex, botun kendi sohbetindeki mesajlar için kullanılabilir.",
+  "Set up the OpenAI project key on the server to run this bot with Codex.": "Bu botu Codex ile çalıştırmak için sunucuda OpenAI proje anahtarını ayarlayın.",
+  "Codex could not finish this reply.": "Codex bu yanıtı tamamlayamadı.",
   "browse the web": "web'de gezinme",
   "search, and read web pages": "arama yapma ve web sayfalarını okuma",
   "change files": "dosyaları değiştirme",

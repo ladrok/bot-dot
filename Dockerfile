@@ -36,7 +36,7 @@ RUN apt-get update \
       weasyprint python3-docx python3-openpyxl fonts-dejavu fonts-liberation2 \
  && rm -rf /var/lib/apt/lists/*
 
-# Node (botdot itself, and the Claude Code and Bitwarden CLIs).
+# Node (botdot itself, and the Claude Code, Codex and Bitwarden CLIs).
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
@@ -48,10 +48,10 @@ COPY --from=dockercli /usr/local/bin/docker /usr/local/bin/docker
 # …and Compose, so botdot can update itself (Settings → Updates).
 COPY --from=dockercli /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
 
-# Claude Code 2.1.331 (the bots' engine), Bitwarden CLI 2026.9.0 (the vault).
-RUN npm install -g @anthropic-ai/claude-code@2.1.331 @bitwarden/cli@2026.9.0 \
+# The bot engines (Claude Code and Codex) and the vault (Bitwarden).
+RUN npm install -g @anthropic-ai/claude-code@2.1.331 @openai/codex@0.174.0 @bitwarden/cli@2026.9.0 \
  && npm cache clean --force \
- && claude --version && bw --version
+ && claude --version && test "$(codex --version)" = 'codex-cli 0.174.0' && bw --version
 
 # micromamba, for the tools user alone (UID 60400, lib/privilege-broker.js): the broker runs it to install a
 # bot's tools; a bot and the Chief cannot run it.
@@ -77,6 +77,7 @@ ENV NODE_ENV=production \
     EMBED_SERVER_BIN=/app/llama-server \
     EMBED_MODEL_FILE=/opt/models/bge-m3-q8_0.gguf \
     CLAUDE_BIN=/usr/local/bin/claude \
+    CODEX_BIN=/usr/local/bin/codex \
     MICROMAMBA_BIN=/usr/local/bin/micromamba \
     PORT=4747
 

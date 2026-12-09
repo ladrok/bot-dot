@@ -93,7 +93,7 @@ import kotlinx.coroutines.launch
 
 /** The Chief of Staff: a chat that manages your bots. chatId "latest" opens the newest chat. */
 @Composable
-fun ChiefScreen(app: BotDotApp, startChatId: String, shared: List<Uri>, sharedText: String, onSettings: () -> Unit, onNeeds: () -> Unit, onBot: (String) -> Unit, onScreen: (String) -> Unit, onSkills: () -> Unit, onSignIn: () -> Unit = {}, onFiles: () -> Unit = {}, onGroup: (String) -> Unit = {}, onProject: (String) -> Unit = {}, onBack: () -> Unit) {
+fun ChiefScreen(app: BotDotApp, startChatId: String, shared: List<Uri>, sharedText: String, onSettings: () -> Unit, onNeeds: () -> Unit, onBot: (String) -> Unit, onScreen: (String) -> Unit, onSkills: () -> Unit, onSignIn: () -> Unit = {}, onChangeProvider: () -> Unit = {}, onFiles: () -> Unit = {}, onGroup: (String) -> Unit = {}, onProject: (String) -> Unit = {}, onBack: () -> Unit) {
     val p = LocalPaper.current
     val scope = rememberCoroutineScope()
     val snack = remember { SnackbarHostState() }
@@ -206,6 +206,7 @@ fun ChiefScreen(app: BotDotApp, startChatId: String, shared: List<Uri>, sharedTe
             backAtName = backAtName,
             held = heldLines,
             onSignInHeld = onSignIn,
+            onChangeProvider = onChangeProvider,
             voice = voice,
         )
     }

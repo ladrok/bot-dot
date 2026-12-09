@@ -80,7 +80,9 @@ const signedOutHTML = () => [
         : esc(tr("Claude's usage limit is reached: bots carry on at {time}.", { time: msgTime(signedOut.backAt) }))]
     : []),
   ...signedOut.held.map(heldHTML),
-].join('<br>');
+].join('<br>') + (signedOut.backAt || signedOut.held.some((h) => h.backAt)
+  ? ` <button type="button" data-change-provider>${esc(tr('Change provider'))}</button>`
+  : '');
 // claude: `{ loggedIn, backAt?, backAtName?, held? }`. Anything else says nothing, and the line stays as it is.
 function setSignedOut(claude) {
   if (typeof claude?.loggedIn !== 'boolean') return;
@@ -1552,6 +1554,7 @@ function setView(v, sub) {
   if (v === 'home' && !isWide()) v = 'dashboard'; // Home is the main panel's page beside the list; narrower, the Board's own page is its place
   if (BOT_NAMES.includes(v) && sub) state.botId = sub;
   if (GROUP_NAMES.includes(v) && sub) state.groupId = sub;
+  state.openProviderSettings = v === 'settings' && sub === 'models';
   if (v === 'rooms') state.roomId = sub || null; // a room, or the list of rooms (rooms.js)
   // Asked for by name, the panel is drawn fresh from what is saved.
   show(Panel.next(state, { view: v, covered: panelCovers() }), Panel.NAMES.includes(v));

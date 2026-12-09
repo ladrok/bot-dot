@@ -10,7 +10,7 @@
     if (!updates || $('#claude-card')) return;
     const models = $('#settings-form');
     (models || updates).insertAdjacentHTML('beforebegin', models
-      ? `<details class="bs-body model-credentials" id="claude-card" data-in-model><summary>${tr('Providers')}</summary><p>${tr('Checking…')}</p></details>`
+      ? `<details class="bs-body model-credentials" id="claude-card" data-in-model${state.openProviderSettings ? ' open' : ''}><summary>${tr('Providers')}</summary><p>${tr('Checking…')}</p></details>`
       : `<div class="settings-card card" id="claude-card"><p>${tr('Checking…')}</p></div>`);
     loadClaudeCard();
   };

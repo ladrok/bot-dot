@@ -29,12 +29,13 @@ test('web: Settings ends with the Advanced switch, saved by itself, and draws ag
   assert.match(wire, /render\(\);/, 'every screen draws again');
 });
 
-test('web: without Advanced, Settings leaves out the model, the proxy and the bots with a model of their own', () => {
-  const i = settings.indexOf('${advanced() ? `<details class="bs-row bs-more" id="settings-model">');
+test('web: without Advanced, Settings shows the model only when the owner opens it from the limit banner', () => {
+  assert.match(settings, /const showModel = advanced\(\) \|\| state\.openProviderSettings;/);
+  const i = settings.indexOf('${showModel ? `<details class="bs-row bs-more" id="settings-model"');
   assert.ok(i > 0);
   const j = settings.indexOf("` : ''}", settings.indexOf('Bots with their own model', i));
   const part = settings.slice(i, j);
-  assert.match(part, /Proxies\.rowHTML\(\)/);
+  assert.match(part, /advanced\(\) && typeof Proxies !== 'undefined'/);
   assert.match(part, /Bots with their own model/);
   assert.match(settings, /const form = \$\('#settings-form', root\);\n  if \(!form\) return;/, 'no model row: nothing to wire');
   assert.match(settings, /id="chief-model"\$\{advanced\(\) \? '' : ' hidden'\}/, "the Chief's model too");

@@ -52,6 +52,7 @@
   "Claude is signed out: bots that use it can't work.": "Claude oturumu kapalı: onu kullanan botlar çalışamıyor.",
   "Sign in": "Giriş yap",
   "{name}'s usage limit is reached: its bots carry on at {time}.": "{name} kullanım sınırı doldu: botları {time} itibarıyla devam eder.",
+  "Change provider": "Sağlayıcıyı değiştir",
   "Claude's usage limit is reached: bots carry on at {time}.": "Claude kullanım sınırı doldu: botlar {time} itibarıyla devam eder.",
   "Sign in again, then try once more.": "Yeniden giriş yap, sonra bir kez daha dene.",
   "botdot doesn't allow that here.": "botdot burada buna izin vermiyor.",

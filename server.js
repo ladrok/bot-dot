@@ -478,8 +478,13 @@ async function attention() {
 
 let seen = null; // the last attention() snapshot the feed reported
 let claudeSeen = null;
+let modelsChanged = false;
 async function watchForFeed() {
   try {
+    if (modelsChanged) {
+      modelsChanged = false;
+      modelHoldsChanged();
+    }
     const now = await attention();
     if (seen) {
       const had = new Map(seen.loginRequests.map((r) => [r.id, r]));
@@ -500,7 +505,10 @@ function watchSoon() {
   if (!watchTimer) watchTimer = setTimeout(() => { watchTimer = null; watchForFeed(); }, 150);
 }
 const WATCH_OWN = new Set(['login_request', 'login_request_closed', 'bitwarden', 'approvals', 'update_available']); // what it emits itself
-feed.subscribe((ev) => { if (!WATCH_OWN.has(ev.type)) watchSoon(); });
+feed.subscribe((ev) => {
+  if (ev.type === 'bots') modelsChanged = true; // bots being added, removed or assigned a model can change the visible holds
+  if (!WATCH_OWN.has(ev.type)) watchSoon();
+});
 loginRequests.onChange(watchSoon);
 // A login added after the run that asked for it gave up waiting: that run's work carries on (ADR 189).
 loginRequests.onLater((r) => { try { B.carryOnAfterLogin(r); } catch (e) { console.error(`[login] ${e.message}`); } });
@@ -556,7 +564,7 @@ function saysHeld() {
 const helloClaude = (known) => (known !== null ? withHeld({ loggedIn: known }) : B.isClaudeOut(B.defaultConnection()) ? withHeld({ loggedIn: false }) : B.heldNow().length ? withHeld({ loggedIn: true }) : null);
 // Over a usage limit (#1090, #1668): `loggedIn` and `backAt` say what the account default runs on (the sign-in, and when its
 // connection goes on), as an app from before read them, which knew one limit; `held` says every other connection botdot holds
-// now ({ connection, name, signedOut?, backAt? }, Claude's first), one line each in the apps. Signed in or not: the sign-out's
+// and the team still uses ({ connection, name, signedOut?, backAt? }, Claude's first), one line each in the apps. Signed in or not: the sign-out's
 // line wins.
 function withHeld(claude) {
   const own = B.defaultConnection();
@@ -572,10 +580,10 @@ function tellClaude(loggedIn) {
   feed.emit('claude', withHeld({ loggedIn }));
 }
 function modelHoldsChanged() {
-  if (heldSig() !== heldSeen) tellClaude(claudeSeen ?? true);
+  if (heldSig() !== heldSeen) tellClaude(!B.isClaudeOut(B.defaultConnection()));
 }
-// A limit was reached, moved or reset: the apps are told, with the sign-in as the server last saw it.
-B.onLimit(() => tellClaude(claudeSeen ?? !B.isClaudeOut(B.defaultConnection())));
+// A limit was reached, moved or reset: send the current default's sign-in along with the holds.
+B.onLimit(() => tellClaude(!B.isClaudeOut(B.defaultConnection())));
 
 const PROJECT_KEY = require('./lib/openai-project-key').CONNECTION;
 function projectKeyStatus() {

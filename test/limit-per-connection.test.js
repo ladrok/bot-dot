@@ -156,6 +156,24 @@ test('a limit of a provider that is the account default names it next to `backAt
   const both = (await ownFeed.wait('claude', (d) => (d.held || []).some((h) => h.connection === 'claude'))).data;
   assert.equal(both.backAtName, 'Other');
   assert.deepEqual(both.held.map((h) => [h.connection, h.name]), [['claude', 'Claude']]);
+
+  // Change the default while both connections are limited. The explicit provider bot still uses its own connection.
+  assert.equal((await own.api('/settings', { method: 'PUT', body: { defaultModel: 'sonnet' } })).status, 200);
+  const switched = await waitFor(() => ownFeed.events.filter((e) => e.type === 'claude').findLast((e) => !!e.data.backAt && !e.data.backAtName), { timeout: 2_000, what: 'the new default and the old provider still used by a bot' });
+  assert.deepEqual(switched.data.held.map((h) => h.connection), ['custom']);
+
+  const before = ownFeed.events.length;
+  assert.equal((await own.api(`/bots/${providerBot.id}`, { method: 'PUT', body: { model: 'opus' } })).status, 200);
+  await waitFor(() => ownFeed.events.slice(before).find((e) => e.type === 'claude' && !!e.data.backAt && !e.data.held), { timeout: 2_000, what: 'the old provider limit to disappear once its last bot changes' });
+  const reconnected = await feed(own);
+  try {
+    assert.equal(reconnected.events.find((e) => e.type === 'hello').data.claude.held, undefined);
+  } finally { reconnected.close(); }
+
+  const cleared = ownFeed.events.length;
+  assert.equal((await own.api('/settings', { method: 'PUT', body: { defaultModel: 'provider:custom:model-a' } })).status, 200);
+  const returned = await waitFor(() => ownFeed.events.slice(cleared).find((e) => e.type === 'claude' && e.data.backAtName === 'Other'), { timeout: 2_000, what: 'the notice to return upon switching back' });
+  assert.equal(returned.data.backAt, told.backAt);
 });
 
 test('signing out of the subscription stops and holds the Claude runs, and not a bot on a provider', async (t) => {

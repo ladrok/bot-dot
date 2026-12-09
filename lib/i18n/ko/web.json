@@ -52,6 +52,7 @@
   "Claude is signed out: bots that use it can't work.": "Claude에서 로그아웃되어 Claude를 쓰는 봇이 작업할 수 없어요.",
   "Sign in": "로그인",
   "{name}'s usage limit is reached: its bots carry on at {time}.": "{name} 사용 한도에 도달했어요. 봇은 {time}에 다시 작업해요.",
+  "Change provider": "제공자 변경",
   "Claude's usage limit is reached: bots carry on at {time}.": "Claude 사용 한도에 도달했어요. 봇은 {time}에 다시 작업해요.",
   "Sign in again, then try once more.": "다시 로그인한 뒤 한 번 더 시도해 주세요.",
   "botdot doesn't allow that here.": "botdot에서 여기서는 허용하지 않아요.",

@@ -52,6 +52,7 @@
   "Claude is signed out: bots that use it can't work.": "No hay sesión iniciada en Claude: los bots que lo usan no pueden trabajar.",
   "Sign in": "Iniciar sesión",
   "{name}'s usage limit is reached: its bots carry on at {time}.": "{name} llegó a su límite de uso: sus bots continúan a las {time}.",
+  "Change provider": "Cambiar de proveedor",
   "Claude's usage limit is reached: bots carry on at {time}.": "Claude llegó a su límite de uso: los bots continúan a las {time}.",
   "Sign in again, then try once more.": "Vuelve a iniciar sesión y prueba otra vez.",
   "botdot doesn't allow that here.": "botdot no permite eso aquí.",

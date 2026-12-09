@@ -52,6 +52,7 @@
   "Claude is signed out: bots that use it can't work.": "Claude is uitgelogd: bots die het gebruiken kunnen niet werken.",
   "Sign in": "Inloggen",
   "{name}'s usage limit is reached: its bots carry on at {time}.": "De gebruikslimiet van {name} is bereikt: de bots gaan om {time} verder.",
+  "Change provider": "Andere provider",
   "Claude's usage limit is reached: bots carry on at {time}.": "De gebruikslimiet van Claude is bereikt: bots gaan om {time} verder.",
   "Sign in again, then try once more.": "Log opnieuw in en probeer het nog een keer.",
   "botdot doesn't allow that here.": "botdot staat dat hier niet toe.",

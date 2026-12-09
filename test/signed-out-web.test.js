@@ -126,7 +126,7 @@ test('web: over Claude\'s usage limit the same line says when the bots carry on,
   const backAt = new Date(Date.now() + 3600e3).toISOString();
   ctx.setSignedOut({ loggedIn: true, backAt });
   assert.deepEqual([shows(el.out), shows(el.outLine)], [true, true]);
-  assert.equal(el.out.innerHTML, esc(`Claude's usage limit is reached: bots carry on at at:${backAt}.`));
+  assert.equal(el.out.innerHTML, esc(`Claude's usage limit is reached: bots carry on at at:${backAt}.`) + ' <button type="button" data-change-provider>Change provider</button>');
   assert.doesNotMatch(el.out.innerHTML, /Sign in/, 'nothing to sign in to');
   assert.ok(timers.at(-1).ms > 3600e3, 'it goes by itself a minute after that time');
   ctx.setSignedOut({ loggedIn: false, backAt });
@@ -144,7 +144,7 @@ test('web: the limit of a provider that is the account default is named, not cal
   const at = new Date(Date.now() + 3600_000).toISOString();
   ctx.setSignedOut({ loggedIn: true, backAt: at, backAtName: 'DeepSeek' });
   assert.deepEqual(shown().out, [true, true]);
-  assert.equal(ctx.signedOutHTML(), `DeepSeek&#39;s usage limit is reached: its bots carry on at ${at.slice(11, 16)}.`);
+  assert.equal(ctx.signedOutHTML(), `DeepSeek&#39;s usage limit is reached: its bots carry on at ${at.slice(11, 16)}. <button type="button" data-change-provider>Change provider</button>`);
   assert.doesNotMatch(ctx.signedOutHTML(), /Claude/);
   ctx.setSignedOut({ loggedIn: true, backAt: at });
   assert.match(ctx.signedOutHTML(), /^Claude&#39;s usage limit is reached: bots carry on at /, 'an older server names nobody: Claude\'s');
@@ -169,7 +169,7 @@ test('web: a provider\'s usage limit is a line of its own beside the account def
   const at = new Date(Date.now() + 3600_000).toISOString();
   ctx.setSignedOut({ loggedIn: true, held: [{ connection: 'custom', name: 'DeepSeek', backAt: at }] });
   assert.deepEqual(shown().out, [true, true], 'the account default is signed in, a provider is limited: the line stands');
-  assert.equal(ctx.signedOutHTML(), `DeepSeek&#39;s usage limit is reached: its bots carry on at ${at.slice(11, 16)}.`);
+  assert.equal(ctx.signedOutHTML(), `DeepSeek&#39;s usage limit is reached: its bots carry on at ${at.slice(11, 16)}. <button type="button" data-change-provider>Change provider</button>`);
   // Beside the default's own limit, and Claude's sign-out while the default is a provider.
   ctx.setSignedOut({ loggedIn: true, backAt: at, held: [{ connection: 'claude', name: 'Claude', signedOut: true }, { connection: 'custom', name: 'DeepSeek', backAt: at }] });
   const lines = ctx.signedOutHTML().split('<br>');

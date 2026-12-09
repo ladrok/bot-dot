@@ -392,14 +392,15 @@ function redrawDefaultModel(root) {
 function renderSettings() {
   const root = $('#view-settings');
   if (!state.settings) { root.innerHTML = `<div class="empty">${tr('Loading…')}</div>`; return; }
-  if (root.querySelector('#settings-form')) return drawSettingsLinks(root); // don't wipe unsaved edits on refresh
+  const showModel = advanced() || state.openProviderSettings;
+  if (showModel && root.querySelector('#settings-form')) return drawSettingsLinks(root); // don't wipe unsaved edits on refresh
   const s = state.settings;
   const custom = state.bots.filter((b) => b.model || b.effort);
   root.innerHTML = `
     <div class="section-head set-title">${BACK_BTN}<h1>${tr('Settings')}</h1><span class="saved-note" role="status"></span></div>
     <div class="set-list" id="settings-links"></div>
     <div class="set-list">
-      ${advanced() ? `<details class="bs-row bs-more" id="settings-model">
+      ${showModel ? `<details class="bs-row bs-more" id="settings-model"${state.openProviderSettings ? ' open' : ''}>
         <summary${tipAttrs(tr('The model and reasoning level of every bot without a choice of its own.'))}><b>${tr('Model')}</b><span class="bs-val" data-llm-val>${esc(llmSummary(s.defaultModel, s.defaultEffort))}</span>${CHEV}</summary>
         <form class="bs-body" id="settings-form" autocomplete="off">
           ${llmFieldsHTML('default', { model: s.defaultModel, effort: s.defaultEffort })}
@@ -409,7 +410,7 @@ function renderSettings() {
           </div>
         </form>
       </details>
-      ${typeof Proxies !== 'undefined' ? Proxies.rowHTML() : ''}
+      ${advanced() && typeof Proxies !== 'undefined' ? Proxies.rowHTML() : ''}
       ${custom.length ? `<details class="bs-row bs-more">
         <summary><b>${tr('Bots with their own model')}</b><span class="bs-val">${custom.length}</span>${CHEV}</summary>
         <div class="bs-body">${custom.map((b) => `<button type="button" class="settings-bot" data-edit-bot="${esc(b.id)}"><span>${botLabel(b)}</span><span class="muted">${esc(llmSummary(b.model, b.effort))}</span></button>`).join('')}</div>

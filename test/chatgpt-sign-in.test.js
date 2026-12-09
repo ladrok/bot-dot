@@ -55,7 +55,8 @@ async function openAI(t) {
     if (req.url === '/api/accounts/oauth/revoke') { res.writeHead(fixture.revokeStatus ?? 200); return res.end(); }
     if (req.url === '/v1/models') return json({ models: fixture.catalog });
     if (req.url === '/v1/responses') {
-      res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+      const { responseType = 'text/event-stream' } = fixture;
+      res.writeHead(200, responseType === null ? {} : { 'Content-Type': responseType });
       const body = JSON.parse(raw);
       if (body.observed && fixture.runGate) await fixture.runGate;
       const runEvent = body.observed && req.headers.authorization.startsWith('Bearer fixture-') && fixture.runEvent;
@@ -278,6 +279,31 @@ test('an unfinished stream, a plan restriction and an unknown reset stay scoped 
   assert.equal(unavailable.status, 503);
   assert.equal(unavailable.data.error, 'ChatGPT could not check this connection. Try again.');
   assert.deepEqual((await srv.api('/setup/chatgpt')).data.connections, ready);
+});
+
+test('a Responses stream without a content type reports plan limits and still needs completed inference', async (t) => {
+  const provider = await openAI(t);
+  provider.responseType = null;
+  provider.event = { type: 'response.failed', response: { status: 'failed', error: { code: 'subscription_sharing_usage_limit_exceeded' } } };
+  const srv = await startServer({ env: provider.env });
+  t.after(() => srv.stop());
+  await callback(await begin(srv, provider));
+  const { data: { connections: [held] } } = await srv.api('/setup/chatgpt');
+  assert.equal(held.status, 'held');
+  assert.deepEqual(held.models, []);
+  const check = () => srv.api('/setup/chatgpt/' + held.id + '/check', { method: 'POST' });
+
+  provider.event = { type: 'response.output_text.delta', delta: 'OK' };
+  assert.equal((await check()).status, 503);
+  assert.equal((await srv.api('/setup/chatgpt')).data.connections[0].status, 'held');
+
+  provider.event = { type: 'response.completed', response: { status: 'completed' } };
+  provider.responseType = 'application/json';
+  assert.equal((await check()).status, 503);
+  provider.responseType = null;
+  const recovered = await check();
+  assert.equal(recovered.data.status, 'ready');
+  assert.deepEqual(recovered.data.models, [{ id: 'fixture-plan-model', name: 'Plan model' }]);
 });
 
 test('remote installs, cross-origin writes, Chief tools and the internal listener cannot start OAuth', async (t) => {
@@ -578,6 +604,7 @@ test('pinned app-server uses role-scoped tools on the plan while project and cus
   const project = await projectKeyProvider();
   t.after(() => project.close());
   provider.native = true;
+  provider.responseType = null;
   provider.catalog = [{ slug: projectModel, display_name: 'Plan model', visibility: 'list' }];
   const customKey = 'fixture-native-custom-key';
   const custom = await modelServer(t, '/models/v1', customKey, projectModel, 'Codex used Custom Responses.');

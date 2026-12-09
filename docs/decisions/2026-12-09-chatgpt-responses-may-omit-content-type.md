@@ -1,0 +1,1 @@
+2026-12-09: The ChatGPT plan adapter accepts an omitted Responses Content-Type because OpenAI returned a valid event stream without it during release verification. An explicitly declared media type must still be SSE. Setup requires a completed inference event and keeps the provider’s exact usage-hold result (#2185).

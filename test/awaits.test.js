@@ -149,6 +149,9 @@ test("a teammate's file opens from the asker's reply under its original address"
   srv.release(asker.rec);
   const follow = await srv.nextRun(isRunOf(doctor), 'the follow-up');
   const run = (await runsOf(doctor)).find((r) => r.trigger === 'replies' && r.chainId === asker.run.id);
+  const next = await self(srv, follow.self.env.RUN_TOKEN, 'message', { to: mail.id, message: 'Check the remaining guide steps.', priority: true });
+  assert.equal(next.data.delivered, 'started');
+  const secondSource = await srv.nextRun(isRunOf(mail), 'another teammate to start');
   srv.release(follow);
   const done = await srv.finished(run.id);
   replyWith(null);
@@ -166,6 +169,11 @@ test("a teammate's file opens from the asker's reply under its original address"
   assert.equal(download.status, 200);
   assert.deepEqual(Buffer.from(await download.arrayBuffer()), original);
   assert.equal((await fetch(`${srv.base}/api/files/${run.id}/${name}`)).status, 404, 'only the source run owns the file');
+  srv.release(secondSource);
+  const nextFollow = await srv.nextRun(isRunOf(doctor), 'the follow-up to a new question');
+  const nextRun = (await runsOf(doctor)).find((r) => r.trigger === 'replies' && r.follows === done.id);
+  srv.release(nextFollow);
+  assert.equal((await srv.finished(nextRun.id)).files, undefined, 'a new hand-off does not attach the earlier file again');
 });
 
 test("an explicit teammate answer carries the owner's file but keeps the bot's input private", async () => {

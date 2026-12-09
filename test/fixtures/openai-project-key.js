@@ -12,19 +12,23 @@ async function projectKeyProvider() {
   const limited = new Set();
   const truncated = new Set();
   const replies = new Map();
+  const catalogs = new Map();
+  const delays = new Map();
   const server = http.createServer(async (req, res) => {
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
     const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : null;
     const key = req.headers.authorization?.replace(/^Bearer /, '');
     requests.push({ path: req.url, body, key });
+    const delay = delays.get(body?.observed?.prompt);
+    if (delay) await delay;
     if (![firstKey, secondKey, badKey, 'operator-preview'].includes(key) || revoked.has(key) || (key === badKey && body)) {
       res.writeHead(401).end(`Refused ${key}`);
       return;
     }
     if (req.url === '/v1/models') {
       res.setHeader('Content-Type', 'application/json');
-      res.end(JSON.stringify({ data: [{ id: 'whisper-1' }, { id: 'gpt-5.4' }, { id: model }] }));
+      res.end(JSON.stringify({ data: (catalogs.get(key) || ['whisper-1', 'gpt-5.4', model]).map((id) => ({ id })) }));
       return;
     }
     if (req.url !== '/v1/responses' || body?.stream !== true || body?.store !== false) {
@@ -48,7 +52,7 @@ async function projectKeyProvider() {
   });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
-  return { requests, revoked, limited, truncated, replies, url: `http://127.0.0.1:${server.address().port}/v1/responses`,
+  return { requests, revoked, limited, truncated, replies, catalogs, delays, url: `http://127.0.0.1:${server.address().port}/v1/responses`,
     close() { server.closeAllConnections(); return new Promise((resolve) => server.close(resolve)); } };
 }
 

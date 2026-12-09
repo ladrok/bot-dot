@@ -137,7 +137,9 @@ test('project-key holds, rotation and removal leave the Claude subscription and 
   assert.equal(queued.status, 'queued');
   assert.equal((await srv.finished((await send(srv, preview, 'The preview can still answer.')).id)).status, 'success');
   assert.equal((await srv.api(`/runs/${otherRun.id}`)).data.status, 'running');
+  upstream.catalogs.set(secondKey, ['gpt-5.4']);
   assert.equal((await save(srv, secondKey)).data.key, '…5678');
+  assert.ok(!(await srv.api('/settings')).data.models.some((candidate) => candidate.id === MODEL_ID));
   assert.equal((await srv.finished(queued.id)).status, 'success');
   assert.equal(authOf('Wait for a working key.').key, secondKey);
 
@@ -203,4 +205,37 @@ test('a /btw to a busy project-key bot waits as an ordinary Codex chat message',
   assert.equal((await srv.finished(waiting.id)).result, 'Reply from the local OpenAI test provider.');
   assert.ok(upstream.requests.some(({ body }) => body?.observed?.prompt.endsWith('Are you ready?')));
   assert.deepEqual(srv.runs(), []);
+});
+
+test('Setup keeps the selected Claude default when its sign-in check cannot tell', async (t) => {
+  const upstream = await provider(t);
+  const srv = await startServer({ env: { BOT_DOT_TEST_OPENAI_URL: upstream.url } });
+  t.after(() => srv.stop());
+  assert.equal((await srv.api('/settings', { method: 'PUT', body: { defaultModel: 'sonnet' } })).status, 200);
+  assert.equal((await save(srv, firstKey)).status, 200);
+  fs.writeFileSync(file.join(srv.out, 'auth-fails'), '');
+  const setup = (await srv.api('/setup?fresh')).data;
+  assert.ok(setup.claude.error);
+  assert.equal(setup.modelReady, true);
+  assert.equal((await srv.api('/setup', { method: 'PUT', body: { done: true } })).data.done, true);
+  assert.equal((await srv.api('/settings')).data.settings.defaultModel, 'sonnet');
+});
+
+test('verifying the same key preserves holds reported by work already in flight', async (t) => {
+  const upstream = await provider(t);
+  const srv = await startServer({ env: { CODEX_BIN: FAKE_CODEX, BOT_DOT_TEST_OPENAI_URL: upstream.url } });
+  t.after(() => srv.stop());
+  assert.equal((await save(srv, firstKey)).status, 200);
+  const bot = await makeBot(srv, { name: 'Writer', model: MODEL_ID });
+  const prompt = 'Wait for verification before replying.';
+  let resume;
+  upstream.delays.set(prompt, new Promise((resolve) => { resume = resolve; }));
+  const running = await send(srv, bot, prompt);
+  try {
+    await waitFor(() => upstream.requests.some(({ body }) => body?.observed?.prompt === prompt), { what: 'the original request to reach OpenAI' });
+    assert.equal((await srv.api(path, { method: 'POST' })).data.status, 'ready');
+    upstream.limited.add(firstKey);
+  } finally { resume(); }
+  assert.equal((await srv.finished(running.id)).status, 'error');
+  assert.equal((await srv.api(path)).data.status, 'limited');
 });

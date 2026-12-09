@@ -1,7 +1,6 @@
 {
   "This reply was stopped because the OpenAI project key was removed.": "OpenAI proje anahtarı kaldırıldığı için bu yanıt durduruldu.",
   "This Chief of Staff task needs a Claude model.": "Kurmay Başkanının bu görevi için bir Claude modeli gerekiyor.",
-  "Codex can’t read attached files yet.": "Codex henüz ekli dosyaları okuyamıyor.",
   "Codex is available for messages in a bot’s own chat.": "Codex, botun kendi sohbetindeki mesajlar için kullanılabilir.",
   "Set up the OpenAI project key on the server to use Codex.": "Codex’i kullanmak için sunucuda OpenAI proje anahtarını ayarlayın.",
   "Codex could not finish this reply.": "Codex bu yanıtı tamamlayamadı.",

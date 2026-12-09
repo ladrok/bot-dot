@@ -1,7 +1,6 @@
 {
   "This reply was stopped because the OpenAI project key was removed.": "Tę odpowiedź zatrzymano, bo usunięto klucz projektu OpenAI.",
   "This Chief of Staff task needs a Claude model.": "Do tego zadania Szefa sztabu potrzebny jest model Claude.",
-  "Codex can’t read attached files yet.": "Codex nie może jeszcze odczytywać załączonych plików.",
   "Codex is available for messages in a bot’s own chat.": "Codex jest dostępny dla wiadomości w indywidualnym czacie z botem.",
   "Set up the OpenAI project key on the server to use Codex.": "Skonfiguruj na serwerze klucz projektu OpenAI, aby korzystać z Codex.",
   "Codex could not finish this reply.": "Codex nie zdołał dokończyć tej odpowiedzi.",

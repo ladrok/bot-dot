@@ -163,7 +163,7 @@ B.onWaitingOnCards((bot) => [
 // The Chief is a caller too, in the turns the owner started, and a late yes on its card starts its turn (ADR 047).
 const irreversibleStepsLib = require('./lib/irreversible-steps');
 const connectorApprovals = require('./lib/connector-approvals').create(B.DATA_DIR, {
-  asks, active: B.isActive, bot: B.bots.get, whatCarriesOn: (ask) => B.whatCarriesOn(ask), carryOn: (found, answers) => B.carryOn(found, answers), appName: B.appName, groupOfRun: B.groupOfRun,
+  asks, active: B.acceptsTools, bot: B.bots.get, whatCarriesOn: (ask) => B.whatCarriesOn(ask), carryOn: (found, answers) => B.carryOn(found, answers), appName: B.appName, groupOfRun: B.groupOfRun,
   customMay: (botId, slug) => (botId ? B.customServers.mayUse(botId, slug) : !!B.customServers.find(slug)),
   chiefApps: () => B.connectors.knownApps(), chiefFits: (ask) => chief.lateYesFits(ask.chatId, ask.at), chiefCarryOn: (ask, grant) => chief.doAgain(ask, grant), chiefName: () => chief.named().name,
 });
@@ -174,7 +174,7 @@ B.onRoomsOf((botId) => roomRuns.roomsOf(botId));
 // An irreversible step on a bot's computer waits for the owner's OK on a card; a no is final for its run and the run
 // that carries it on, and a step on a connected app's site goes through that app's card instead (ADR 107).
 const irreversibleSteps = irreversibleStepsLib.create(B.DATA_DIR, {
-  asks, active: B.isActive, groupOfRun: B.groupOfRun,
+  asks, active: B.acceptsTools, groupOfRun: B.groupOfRun,
   connectedApp: (botId, site) => { const app = irreversibleStepsLib.appOfSite(B.bots.get(botId)?.connectors, site); return app ? B.appName(app) || app : null; },
 });
 // Attention (ADR 175): the cards that wait in Needs you and when the owner last wrote, for what the Chief notices between its looks.

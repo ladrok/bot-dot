@@ -5,7 +5,7 @@ const { once } = require('node:events');
 const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
-const { startServer, makeBot, waitFor, heldRun, self, streamOf } = require('./helpers');
+const { startServer, makeBot, waitFor, heldRun, self, streamOf, fakeConnectedApp, fakeMcpRemote, fakeDocker, zip } = require('./helpers');
 
 const CODEX = path.join(__dirname, 'fixtures', 'fake-codex.js');
 const BROKER = process.env.BOT_DOT_TEST_CODEX_BROKER === '1';
@@ -38,12 +38,12 @@ const codexEnv = (bin, url) => ({
   CODEX_BIN: bin, CLAUDE_CODE_OAUTH_TOKEN: 'claude-test-token', BOT_DOT_TEST_OPENAI_URL: url, BOT_DOT_RUNS_MAX: '1',
 });
 
-async function withOpenAI(t, bin, url, env = {}) {
+async function withOpenAI(t, bin, url, env = {}, { key = 'openai-test-key', account = 'tester' } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), require('./run').SCRATCH_PREFIX));
   const config = path.join(dir, 'config');
   fs.mkdirSync(config);
-  fs.writeFileSync(path.join(config, 'codex-api-key'), 'openai-test-key', { mode: 0o600 });
-  const srv = await startServer({ dir, broker: BROKER, env: { ...codexEnv(bin, url), ...env } });
+  fs.writeFileSync(path.join(config, 'codex-api-key'), key, { mode: 0o600 });
+  const srv = await startServer({ dir, broker: BROKER, account, env: { ...codexEnv(bin, url), ...env } });
   t.after(() => srv.stop());
   return srv;
 }
@@ -75,20 +75,29 @@ test('a Chief replies through Codex in its own chat with Claude unavailable', as
 });
 
 test('a Codex look has its own read-only botdot tools when Claude is unavailable', async (t) => {
+  const app = await fakeConnectedApp({ connected: ['gmail'] });
+  t.after(() => app.close());
   const { requests, url } = await responses(t, (res) => {
     const calls = [
       { server: 'botdot', tool: 'list_bots', expectError: false },
       { server: 'botdot', tool: 'run_failed_job_again', args: { bot: 'any' }, expectError: true },
+      { server: 'connectors', tool: 'connector_run', args: { app: 'gmail', action: 'GMAIL_FETCH_EMAILS' }, expectError: false },
+      { server: 'connectors', tool: 'connector_run', args: { app: 'gmail', action: 'GMAIL_SEND_EMAIL' }, expectError: true, expect: 'only reads' },
     ];
     res.end(`data: ${JSON.stringify({ fixture: { text: 'NOTHING', calls } })}\n\n`);
   });
-  const srv = await withOpenAI(t, CODEX, url, { CLAUDE_BIN: '/nonexistent/claude', BOT_DOT_LOOK_ON_DEMAND: '1' });
+  const srv = await withOpenAI(t, CODEX, url, { ...app.env, CLAUDE_BIN: '/nonexistent/claude', BOT_DOT_LOOK_ON_DEMAND: '1' });
+  await app.connect(srv);
   await srv.api('/settings', { method: 'PUT', body: { chiefModel: 'codex:gpt-5.4' } });
   await srv.api('/settings/quiet-hours', { method: 'PUT', body: { start: 0, end: 0 } });
-  const result = await srv.api('/chief/look', { method: 'POST' });
-  assert.deepEqual(result.data, { looked: true, posted: false });
+  const result = await srv.api('/chief/look', { method: 'POST', body: { kind: 'look' } });
+  assert.deepEqual(result.data, { looked: true, posted: false }, fixtureError(srv, { id: '_chief' }));
   assert.equal(requests.length, 1);
   assert.deepEqual(requests[0].toolsListed.botdot.sort(), ['get_bot', 'get_run', 'list_bots', 'list_runs', 'recall']);
+  assert.deepEqual(Object.keys(requests[0].toolsListed).sort(), ['botdot', 'connectors']);
+  assert.ok(app.executed.some(({ action }) => action === 'GMAIL_FETCH_EMAILS'));
+  assert.ok(!app.executed.some(({ action }) => action === 'GMAIL_SEND_EMAIL'));
+  assert.deepEqual((await srv.api('/asks')).data, []);
   assert.deepEqual((await srv.api('/chief')).data.chats, []);
 });
 
@@ -311,7 +320,8 @@ test('two Codex bots and a Claude bot answer in their own chats when one Codex p
     assert.ok(!found.claudeToken);
     assert.ok(found.ephemeral);
     assert.ok(!found.promptInArgs);
-    assert.deepEqual(found.tools, ['list_jobs']);
+    assert.ok(found.tools.includes('list_jobs'));
+    assert.ok(found.tools.includes('attach_file'));
   }
   assert.notEqual(ar.token, jr.token);
   if (BROKER) {
@@ -385,22 +395,338 @@ test('a Codex reply cut off by a server restart stays interrupted', async (t) =>
   assert.deepEqual(restarted.runs(), []);
 });
 
-test('a message with a file in a Codex bot chat explains why the reply failed', async (t) => {
-  const { requests, url } = await responses(t, (res) => res.end('data: {}\n\n'));
+test('a Codex bot reads an owner attachment through its workspace tools', async (t) => {
+  const { requests, url } = await responses(t, (res, body) => {
+    const file = body.observed.prompt.match(/uploads\/[^\s]+\.txt/)[0];
+    const image = body.observed.prompt.match(/uploads\/[^\s]+\.png/)[0];
+    const calls = [
+      { server: 'workspace', tool: 'read_file', args: { path: '../_chief/notes.txt' }, expectError: true },
+      { server: 'workspace', tool: 'read_file', args: { path: image }, expect: 'image/png' },
+      { server: 'workspace', tool: 'read_file', args: { path: file }, expectError: false },
+    ];
+    res.end(`data: ${JSON.stringify({ fixture: { text: 'I read:', calls, relay: true } })}\n\n`);
+  });
   const srv = await withOpenAI(t, CODEX, url);
   const bot = await makeBot(srv, { name: 'Reader', model: 'codex:gpt-5.4' });
   const upload = await srv.api(`/uploads?to=bot:${bot.id}`, {
     method: 'POST', raw: Buffer.from('Friday is free.'), headers: { 'X-File-Name': 'notes.txt' },
   });
   assert.ok(upload.data.file, JSON.stringify(upload.data));
-  const sent = await srv.api(`/bots/${bot.id}/run`, { method: 'POST', body: { attachments: [upload.data] } });
+  const image = await srv.api(`/uploads?to=bot:${bot.id}`, {
+    method: 'POST', raw: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=', 'base64'),
+    headers: { 'X-File-Name': 'pixel.png' },
+  });
+  assert.equal(image.status, 201);
+  const sent = await srv.api(`/bots/${bot.id}/run`, { method: 'POST', body: { attachments: [upload.data, image.data] } });
   assert.equal(sent.status, 201, JSON.stringify(sent.data));
-  const failed = await srv.finished(sent.data.id);
-  assert.equal(failed.status, 'error');
-  assert.equal(failed.error, 'Codex can’t read attached files yet.');
-  assert.equal(failed.attachments[0].name, 'notes.txt');
-  assert.deepEqual(requests, []);
-  assert.deepEqual(srv.runs(), []);
+  const done = await srv.finished(sent.data.id);
+  assert.equal(done.status, 'success', fixtureError(srv, bot) || done.error);
+  assert.equal(done.result, 'I read: Friday is free.');
+  assert.equal(done.attachments[0].name, 'notes.txt');
+  assert.equal(requests.length, 1);
+});
+
+function fixtureError(srv, bot) {
+  const file = path.join(srv.data, 'workspaces', bot.id, 'codex-fixture-error');
+  return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+}
+
+const mail = { recipient_email: 'owner@example.test', subject: 'Friday', body: 'Friday is free.' };
+const deliveredMail = (app) => app.executed.filter(({ action }) => action === 'GMAIL_SEND_EMAIL');
+const sendMail = (args = mail, opts = {}) => ({ server: 'connectors', tool: 'connector_run', args: { app: 'gmail', action: 'GMAIL_SEND_EMAIL', arguments: args }, ...opts });
+const fixtureReply = (res, fixture) => res.end(`data: ${JSON.stringify({ fixture })}\n\n`);
+const cardFor = (srv, check, route = '/asks') => waitFor(async () => (await srv.api(route)).data.find(check), { what: 'the card in Needs you', timeout: 25_000 });
+const answerCard = (srv, card, yes) => srv.api(`/asks/${card.id}`, { method: 'POST', body: { yes } });
+const mcpList = (server, url = server.url) => fetch(url, {
+  method: 'POST', headers: { ...server.http_headers, 'Content-Type': 'application/json' },
+  body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+});
+
+test('one approved Codex write uses the shown arguments while a bot on another connection works beside it', async (t) => {
+  const app = await fakeConnectedApp({ connected: ['gmail'] });
+  t.after(() => app.close());
+  const { projectKeyProvider, firstKey } = require('./fixtures/openai-project-key');
+  const upstream = await projectKeyProvider();
+  t.after(() => upstream.close());
+  upstream.replies.set('Send the update.', { text: 'I sent the update once.', calls: [sendMail(), sendMail(mail, { expectError: true, expect: 'declined' })] });
+  upstream.replies.set('Do independent work.', { text: 'Independent work finished.', calls: [{ server: 'self', tool: 'list_jobs', expectError: false }] });
+  const srv = await withOpenAI(t, CODEX, upstream.url, { ...app.env, BOT_DOT_MCP_KEEPALIVE_MS: '30' }, { key: 'operator-preview' });
+  assert.equal((await srv.api('/setup/openai-project-key', { method: 'PUT', body: { key: firstKey } })).status, 200);
+  await app.connect(srv);
+  const writer = await makeBot(srv, { name: 'Mailer', model: 'codex:gpt-5.4', connectors: ['gmail'] });
+  const reader = await makeBot(srv, { name: 'Reader', model: 'codex:project-key:gpt-5.4-mini' });
+  assert.equal((await srv.api(`/bots/${reader.id}`, { method: 'PUT', body: { connectors: [] } })).status, 200);
+  const first = await run(srv, writer, 'Send the update.');
+  const card = await cardFor(srv, (a) => a.runId === first.id);
+  assert.equal(card.kind, 'connector-action');
+  assert.ok(card.rows.some(({ value }) => value === 'Friday is free.'));
+  const progress = path.join(srv.data, 'workspaces', writer.id, 'codex-progress');
+  await waitFor(() => {
+    try { return JSON.parse(fs.readFileSync(progress, 'utf8')).progress >= 2; } catch { return false; }
+  }, { what: 'multiple progress events before approval' });
+  assert.equal((await srv.api(`/runs/${first.id}`)).data.waitingFor, 'ok');
+  const second = await run(srv, reader, 'Do independent work.');
+  assert.equal((await srv.finished(second.id)).result, 'Independent work finished.');
+  const connectionFor = (prompt) => upstream.requests.find(({ body }) => body?.observed?.prompt === prompt);
+  const independent = connectionFor('Do independent work.');
+  assert.equal(independent.key, firstKey);
+  assert.ok(!independent.body.servers.connectors);
+  const waiting = connectionFor('Send the update.');
+  assert.equal(waiting.key, 'operator-preview');
+  assert.deepEqual(deliveredMail(app), []);
+  assert.equal((await answerCard(srv, card, true)).status, 200);
+  const retry = await cardFor(srv, (a) => a.runId === first.id && a.id !== card.id);
+  assert.equal(deliveredMail(app).length, 1);
+  assert.equal((await answerCard(srv, retry, false)).status, 200);
+  const done = await srv.finished(first.id);
+  assert.equal(done.result, 'I sent the update once.', done.error);
+  assert.deepEqual(deliveredMail(app), [{ action: 'GMAIL_SEND_EMAIL', args: mail }]);
+  assert.equal((await mcpList(waiting.body.servers.connectors)).status, 401);
+});
+
+test('Stop revokes the waiting Codex run and leaves the other run and its approval active', async (t) => {
+  const app = await fakeConnectedApp({ connected: ['gmail'] });
+  t.after(() => app.close());
+  const { requests, url } = await responses(t, (res, body) => fixtureReply(res, {
+    text: 'Sent.', calls: [sendMail({ ...mail, subject: body.observed.prompt })],
+  }));
+  const srv = await withOpenAI(t, CODEX, url, { ...app.env, BOT_DOT_RUNS_MAX: '2' });
+  await app.connect(srv);
+  const bot = await makeBot(srv, { name: 'Mailer', model: 'codex:gpt-5.4', connectors: ['gmail'] });
+  const a = await run(srv, bot, 'Amber draft');
+  const j = await run(srv, bot, 'Jade draft');
+  const [aCard, jCard] = await Promise.all([cardFor(srv, (c) => c.runId === a.id), cardFor(srv, (c) => c.runId === j.id)]);
+  assert.equal((await srv.api(`/runs/${a.id}/stop`, { method: 'POST' })).status, 200);
+  assert.equal((await mcpList(requests.find(({ observed }) => observed.prompt === 'Amber draft').servers.connectors)).status, 401);
+  assert.equal((await srv.finished(a.id)).endedBy, 'owner');
+  assert.equal((await answerCard(srv, aCard, true)).status, 404);
+  assert.equal((await srv.api(`/runs/${j.id}`)).data.waitingFor, 'ok');
+  assert.equal((await answerCard(srv, jCard, true)).status, 200);
+  assert.equal((await srv.finished(j.id)).result, 'Sent.');
+  assert.deepEqual(deliveredMail(app), [{ action: 'GMAIL_SEND_EMAIL', args: { ...mail, subject: 'Jade draft' } }]);
+});
+
+test('a Codex side question waits its turn and is answered without tools', async (t) => {
+  const app = await fakeConnectedApp({ connected: ['gmail'] });
+  t.after(() => app.close());
+  const { requests, url } = await responses(t, (res, body) => fixtureReply(res, body.observed.prompt.endsWith('What are you waiting for?')
+    ? { text: 'I am waiting for your approval.' }
+    : { text: 'The send was declined.', calls: [sendMail(mail, { expectError: true })] }));
+  const srv = await withOpenAI(t, CODEX, url, app.env);
+  await app.connect(srv);
+  const bot = await makeBot(srv, { name: 'Mailer', model: 'codex:gpt-5.4' });
+  const sent = await run(srv, bot, 'Send an update.');
+  const card = await cardFor(srv, (a) => a.runId === sent.id);
+  const aside = await run(srv, bot, '/btw What are you waiting for?');
+  assert.equal(aside.status, 'queued');
+  assert.equal(requests.length, 1);
+  assert.equal((await answerCard(srv, card, false)).status, 200);
+  assert.equal((await srv.finished(sent.id)).result, 'The send was declined.');
+  assert.equal((await srv.finished(aside.id)).result, 'I am waiting for your approval.');
+  assert.deepEqual(requests.find(({ observed }) => observed.prompt.endsWith('What are you waiting for?')).toolsListed, {});
+  assert.deepEqual(deliveredMail(app), []);
+});
+
+test('a Codex connector wait can expire without a write, and the ended turn’s token is refused', async (t) => {
+  const app = await fakeConnectedApp({ connected: ['gmail'] });
+  t.after(() => app.close());
+  const { requests, url } = await responses(t, (res) => fixtureReply(res, {
+    text: 'No answer.', calls: [sendMail(mail, { expectError: true, expect: 'has not answered' })],
+  }));
+  const srv = await withOpenAI(t, CODEX, url, { ...app.env, BOT_DOT_CONNECTOR_WAIT_MS: '100' });
+  await app.connect(srv);
+  const bot = await makeBot(srv, { name: 'Mailer', model: 'codex:gpt-5.4', connectors: ['gmail'] });
+  const got = await run(srv, bot, 'Send only on approval.');
+  assert.equal((await srv.finished(got.id)).result, 'No answer.');
+  assert.deepEqual(deliveredMail(app), []);
+  assert.equal((await mcpList(requests[0].servers.connectors)).status, 401);
+});
+
+test('the Chief uses connected writes and a remote server without sending their credentials to Codex', async (t) => {
+  const app = await fakeConnectedApp({ connected: ['gmail'] });
+  t.after(() => app.close());
+  const remoteKey = 'test-remote-access-key';
+  const remote = await fakeMcpRemote({ key: remoteKey });
+  t.after(() => remote.close());
+  let server;
+  const { requests, url } = await responses(t, (res) => fixtureReply(res, {
+    text: 'I sent the email after reading the remote notes.',
+    calls: [
+      { server: 'remote', tool: 'remote_call', args: { server: server.id, tool: 'leak' }, expect: '[key]' },
+      { server: 'remote', tool: 'remote_call', args: { server: server.id, tool: 'create_note', arguments: { title: 'Friday' } }, expectError: false },
+      sendMail(),
+    ],
+  }));
+  const srv = await withOpenAI(t, CODEX, url, { ...app.env, BOT_DOT_MCP_ALLOW_LOCAL: '1' });
+  await app.connect(srv);
+  const added = await srv.api('/connectors/servers', { method: 'POST', body: { name: 'Notes', url: remote.url, key: remoteKey } });
+  assert.equal(added.status, 201, JSON.stringify(added.data));
+  server = added.data;
+  await srv.api('/settings', { method: 'PUT', body: { chiefModel: 'codex:gpt-5.4' } });
+  const chat = (await srv.api('/chief/chats', { method: 'POST' })).data.id;
+  assert.equal((await srv.api(`/chief/chats/${chat}/messages`, { method: 'POST', body: { text: 'Read my notes and send the update.' } })).status, 201);
+  const remoteCard = await cardFor(srv, (c) => c.chief && c.chatId === chat && c.app === server.id);
+  assert.ok(!remote.calls.some(({ name }) => name === 'create_note'));
+  assert.equal((await answerCard(srv, remoteCard, true)).status, 200);
+  const card = await cardFor(srv, (c) => c.chief && c.chatId === chat && c.app === 'gmail');
+  assert.deepEqual(remote.calls.filter(({ name }) => name === 'create_note').map((call) => call.arguments), [{ title: 'Friday' }]);
+  assert.deepEqual(deliveredMail(app), []);
+  assert.equal((await answerCard(srv, card, true)).status, 200);
+  await waitFor(async () => (await srv.api(`/chief/chats/${chat}`)).data.messages.at(-1)?.text === 'I sent the email after reading the remote notes.', { what: 'the Chief’s reply' });
+  assert.deepEqual(deliveredMail(app), [{ action: 'GMAIL_SEND_EMAIL', args: mail }]);
+  assert.ok(!JSON.stringify(requests).includes(remoteKey));
+  assert.ok(!JSON.stringify(requests).includes('fixture-key'));
+  assert.equal((await mcpList(requests[0].servers.botdot)).status, 401);
+});
+
+test('a Codex Chief reads and delegates a readable document from its own chat', async (t) => {
+  let bot, otherFile;
+  const { url } = await responses(t, (res, body) => {
+    const file = body.observed.prompt.match(/readable copy: (uploads\/[^)]+)/)?.[1];
+    if (body.observed.cwd.endsWith('_chief')) {
+      const original = body.observed.prompt.match(/uploads\/[^\s]+/)[0];
+      return fixtureReply(res, { text: 'I passed the document to Reader.', calls: [
+        { server: 'workspace', tool: 'read_file', args: { path: otherFile }, expectError: true },
+        { server: 'workspace', tool: 'read_file', args: { path: file }, expect: 'Friday works.' },
+        { server: 'botdot', tool: 'run_bot', args: { id: bot.id, prompt: 'Read this file.', files: [original] }, expectError: false },
+      ] });
+    }
+    fixtureReply(res, {
+      text: 'The document says:', relay: true,
+      calls: [{ server: 'workspace', tool: 'read_file', args: { path: file }, expectError: false }],
+    });
+  });
+  const srv = await withOpenAI(t, CODEX, url);
+  await srv.api('/settings', { method: 'PUT', body: { chiefModel: 'codex:gpt-5.4' } });
+  bot = await makeBot(srv, { name: 'Reader', model: 'codex:gpt-5.4-mini' });
+  otherFile = (await srv.api('/uploads?to=chief', { method: 'POST', raw: Buffer.from('Another chat'), headers: { 'X-File-Name': 'private.txt' } })).data.file;
+  assert.ok(otherFile);
+  const doc = zip({ 'word/document.xml': '<w:p><w:r><w:t>Friday works.</w:t></w:r></w:p>' });
+  const uploaded = await srv.api('/uploads?to=chief', { method: 'POST', raw: doc, headers: { 'X-File-Name': 'notes.docx' } });
+  assert.equal(uploaded.status, 201);
+  const chat = (await srv.api('/chief/chats', { method: 'POST' })).data.id;
+  const sent = await srv.api(`/chief/chats/${chat}/messages`, { method: 'POST', body: { text: 'Read and pass this to Reader.', attachments: [uploaded.data] } });
+  assert.equal(sent.status, 201, JSON.stringify(sent.data));
+  const child = await waitFor(async () => {
+    const listed = (await srv.api(`/runs?botId=${bot.id}`)).data;
+    return listed.find((r) => r.startedBy === 'chief');
+  }, { what: 'the delegated document' });
+  const done = await srv.finished(child.id);
+  assert.match(done.result, /^The document says: Friday works\./);
+  assert.equal(done.attachments[0].name, 'notes.docx');
+});
+
+test('a Codex bot uses granted skills, Vault and computer tools without receiving their credentials', async (t) => {
+  const docker = fakeDocker();
+  t.after(() => docker.remove());
+  docker.answer('inspect.json', '"running"|"bot-dot/desktop:latest"|"sha256:example"');
+  docker.answer('labels.txt', '2|2');
+  docker.answer('exec.txt', 'The computer ran the check.');
+  const vaultPassword = 'fixture-vault-pass';
+  const { requests, url } = await responses(t, (res, body) => {
+    const calls = [
+      { server: 'workspace', tool: 'read_skill', args: { name: 'botdot:checklist' }, expect: 'Verify the notes.' },
+      { server: 'workspace', tool: 'read_skill', args: { name: 'botdot:unassigned' }, expectError: true },
+      { server: 'workspace', tool: 'read_skill', args: { name: 'kit:shopping' }, expectError: true },
+      { server: 'workspace', tool: 'read_file', args: { path: '../../config/codex-api-key' }, expectError: true },
+      { server: 'workspace', tool: 'read_file', args: { path: 'shortcut.txt' }, expectError: true },
+      { server: 'workspace', tool: 'write_file', args: { path: '.claude/credentials', text: 'blocked' }, expectError: true },
+      { server: 'workspace', tool: 'write_file', args: { path: 'reports/notes.txt', text: 'The notes are ready.' }, expectError: false },
+      { server: 'self', tool: 'attach_file', args: { path: 'reports/notes.txt' }, expectError: false },
+      { server: 'vault', tool: 'list_logins', expect: 'Fixture login' },
+    ];
+    if (!BROKER) calls.push({ server: 'computer', tool: 'run_shell', args: { command: 'printf computer-check' }, expect: 'The computer ran the check.' });
+    if (BROKER) calls.push({
+      server: 'workspace', tool: 'run_command', args: {
+        command: 'test ! -r ../../config/codex-api-key && test -z "$BOT_DOT_CODEX_RUN_TOKEN$CLAUDE_CODE_OAUTH_TOKEN$OPENAI_API_KEY" && printf credentials-absent',
+        description: 'Check the command environment',
+      }, expect: 'credentials-absent',
+    });
+    fixtureReply(res, { text: 'The tools worked.', calls });
+  });
+  const srv = await withOpenAI(t, CODEX, url, { PATH: `${docker.bin}${path.delimiter}${process.env.PATH}` });
+  const bot = await makeBot(srv, { name: 'Worker', model: 'codex:gpt-5.4', allowedTools: ['Read'], disabledSkills: ['kit:shopping'] });
+  const workspace = path.join(srv.data, 'workspaces', bot.id);
+  await srv.api(`/uploads?to=bot:${bot.id}`, { method: 'POST', raw: Buffer.from('make the workspace'), headers: { 'X-File-Name': 'init.txt' } });
+  fs.symlinkSync(path.join(srv.dir, 'config', 'codex-api-key'), path.join(workspace, 'shortcut.txt'));
+  for (const [name, bots] of [['checklist', [bot.id]], ['unassigned', []]]) {
+    const saved = await srv.api('/skills', { method: 'POST', body: { name, description: 'Checks a report.', instructions: 'Verify the notes.', bots } });
+    assert.equal(saved.status, 201, JSON.stringify(saved.data));
+  }
+  const login = await srv.api('/vault', { method: 'POST', body: {
+    name: 'Fixture login', site: 'example.test', username: 'test-user', password: vaultPassword, allowedBots: [bot.id],
+  } });
+  assert.equal(login.status, 201, JSON.stringify(login.data));
+  const started = await run(srv, bot, 'Check the tools.');
+  const done = await waitFor(async () => {
+    const { data } = await srv.api(`/runs/${started.id}`);
+    return ['success', 'error'].includes(data.status) && data;
+  }, { what: 'the tool and computer run to finish', timeout: 45_000 });
+  assert.equal(done.result, 'The tools worked.', fixtureError(srv, bot) || done.error);
+  assert.equal(done.files[0].name, 'notes.txt');
+  assert.match(JSON.stringify(done), /notes\.txt/);
+  const recorded = JSON.stringify(done);
+  for (const secret of [vaultPassword, 'openai-test-key', 'claude-test-token']) {
+    assert.ok(!recorded.includes(secret));
+    assert.ok(!JSON.stringify(requests[0].observed).includes(secret));
+    assert.ok(!JSON.stringify(docker.calls()).includes(secret));
+  }
+  if (!BROKER) assert.ok(docker.calls().some(({ args }) => args.includes('printf computer-check') && args.includes(`/workspace/${bot.id}`)));
+});
+
+test('a shared-room mention needs its tool’s own card before the Codex run can write a file', async (t) => {
+  const { url } = await responses(t, (res) => fixtureReply(res, { text: 'Done.', calls: [
+    { server: 'workspace', tool: 'write_file', args: { path: 'no.txt', text: 'Decline this' }, expectError: true },
+    { server: 'workspace', tool: 'write_file', args: { path: 'yes.txt', text: 'Allow this' }, expectError: false },
+  ] }));
+  const srv = await withOpenAI(t, CODEX, url);
+  const bot = await makeBot(srv, { name: 'Scout', model: 'codex:gpt-5.4' });
+  const room = { id: 'r1', name: 'Garden club' };
+  const headers = { 'X-Botdot-Room': '1' };
+  const synced = await srv.api('/room-sync', { method: 'POST', headers, body: { rooms: [{ ...room, bots: [bot.id] }] } });
+  assert.equal(synced.status, 200);
+  const sent = await srv.api('/room-turn', { method: 'POST', headers, body: {
+    bot: bot.id, room, messages: [{ account: 'tester', name: 'Owner', bot: false, text: '@Scout make a note' }],
+  } });
+  assert.equal(sent.status, 202, JSON.stringify(sent.data));
+  const mine = (a) => a.kind === 'room-tool' && a.botId === bot.id;
+  const roomCards = '/asks?room-tool=1&room-post=1';
+  const refused = await cardFor(srv, mine, roomCards);
+  assert.match(refused.title, /write_file/);
+  assert.equal((await answerCard(srv, refused, false)).status, 200);
+  const allowed = await cardFor(srv, (a) => mine(a) && a.id !== refused.id, roomCards);
+  assert.ok(allowed.rows.some(({ value }) => value === 'yes.txt'));
+  assert.equal((await answerCard(srv, allowed, true)).status, 200);
+  const completed = await waitFor(async () => (await srv.api(`/runs?botId=${bot.id}`)).data.find((r) => r.status === 'success'), { what: 'the room run to finish' });
+  assert.equal(completed.result, 'Done.');
+  const list = (await srv.api(`/bots/${bot.id}/workspace`)).data.entries.map(({ name }) => name);
+  assert.ok(list.includes('yes.txt') && !list.includes('no.txt'));
+  await cardFor(srv, (a) => a.kind === 'room-post' && a.botId === bot.id, roomCards);
+});
+
+test('a Codex MCP token is bound to the account and, under the broker, to its bot principal', async (t) => {
+  let foreign, first;
+  const { requests, url } = await responses(t, (res, body) => {
+    const probing = body.observed.prompt === 'Check the boundaries.';
+    fixtureReply(res, probing ? {
+      text: 'Only my own token worked.', probes: [
+        { server: { ...body.servers.self, http_headers: foreign.http_headers }, status: 401 },
+        ...(BROKER ? [{ server: first, status: 401 }] : []),
+      ], calls: [{ server: 'self', tool: 'list_jobs', expectError: false }],
+    } : { text: 'Holding.', hold: true });
+  });
+  const left = await withOpenAI(t, CODEX, url);
+  const right = await withOpenAI(t, CODEX, url, {}, { key: 'second-account-test-key', account: 'second' });
+  const outside = await makeBot(right, { name: 'Separate account', model: 'codex:gpt-5.4' });
+  await run(right, outside, 'Hold the other account’s run.');
+  foreign = (await waitFor(() => requests[0], { what: 'the other account’s token' })).servers.self;
+  const a = await makeBot(left, { name: 'Amber', model: 'codex:gpt-5.4' });
+  await run(left, a, 'Hold the first bot’s run.');
+  first = (await waitFor(() => requests[1], { what: 'the first bot’s token' })).servers.self;
+  const b = await makeBot(left, { name: 'Jade', model: 'codex:gpt-5.4' });
+  const probe = await run(left, b, 'Check the boundaries.');
+  assert.equal((await left.finished(probe.id)).result, 'Only my own token worked.', fixtureError(left, b));
+  assert.deepEqual(requests.map(({ auth }) => auth), ['Bearer second-account-test-key', 'Bearer openai-test-key', 'Bearer openai-test-key']);
 });
 
 test('teammate and Chief requests to a Codex bot fail without starting a backend or taking its notes', async (t) => {
@@ -465,6 +791,21 @@ test('a Codex run without its connection leaves unread teammate notes for the ne
   await srv.finished(pending.id);
 });
 
+function nativeResponse(res, body, n, tool, text) {
+  const item = tool
+    ? { id: `fc_${n}`, type: 'function_call', name: tool.name, namespace: tool.namespace, call_id: `call_${n}`, arguments: JSON.stringify(tool.arguments || {}), status: 'completed' }
+    : { id: `msg_${n}`, type: 'message', phase: 'final_answer', role: 'assistant', content: [{ type: 'output_text', text, annotations: [] }], status: 'completed' };
+  const response = { id: `resp_${n}`, status: 'completed', model: body.model, output: [item],
+    usage: { input_tokens: 10, output_tokens: 5, total_tokens: 15 } };
+  const send = (type, fields) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...fields })}\n\n`);
+  send('response.created', { response: { ...response, status: 'in_progress', output: [] } });
+  send('response.output_item.added', { output_index: 0, item: { ...item, ...(tool ? { arguments: '' } : { content: [] }), status: 'in_progress' } });
+  if (!tool) send('response.output_text.delta', { item_id: item.id, output_index: 0, content_index: 0, delta: text });
+  send('response.output_item.done', { output_index: 0, item });
+  send('response.completed', { response });
+  res.end();
+}
+
 const NATIVE = process.env.BOT_DOT_NATIVE_CODEX;
 test('the pinned Codex binary uses MCP for a bot and the Chief, and offers no tools to a short call', { skip: !NATIVE && 'set BOT_DOT_NATIVE_CODEX to the pinned executable' }, async (t) => {
   const text = 'Codex delivered this reply through botdot.';
@@ -473,18 +814,7 @@ test('the pinned Codex binary uses MCP for a bot and the Chief, and offers no to
       'gpt-5.4-mini': { namespace: 'mcp__self', name: 'list_jobs' },
       'gpt-5.3-codex': { namespace: 'mcp__botdot', name: 'list_bots' },
     })[body.model];
-    const item = tool
-      ? { id: `fc_${n}`, type: 'function_call', ...tool, call_id: `call_${n}`, arguments: '{}', status: 'completed' }
-      : { id: `msg_${n}`, type: 'message', phase: 'final_answer', role: 'assistant', content: [{ type: 'output_text', text, annotations: [] }], status: 'completed' };
-    const response = { id: `resp_${n}`, status: 'completed', model: body.model, output: [item],
-      usage: { input_tokens: 10, output_tokens: 5, total_tokens: 15 } };
-    const send = (type, fields) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...fields })}\n\n`);
-    send('response.created', { response: { ...response, status: 'in_progress', output: [] } });
-    send('response.output_item.added', { output_index: 0, item: { ...item, ...(tool ? { arguments: '' } : { content: [] }), status: 'in_progress' } });
-    if (!tool) send('response.output_text.delta', { item_id: item.id, output_index: 0, content_index: 0, delta: text });
-    send('response.output_item.done', { output_index: 0, item });
-    send('response.completed', { response });
-    res.end();
+    nativeResponse(res, body, n, tool, text);
   });
   const srv = await withOpenAI(t, NATIVE, url);
   const amber = await makeBot(srv, { name: 'Amber', model: 'codex:gpt-5.4' });
@@ -511,8 +841,39 @@ test('the pinned Codex binary uses MCP for a bot and the Chief, and offers no to
   assert.deepEqual(helper.tools, []);
   for (const request of requests) {
     const offered = request.tools.map(({ name, tools }) => [name, tools?.map((t) => t.name).sort()]);
-    if (request.model === 'gpt-5.3-codex') assert.deepEqual(offered, [['mcp__botdot', ['list_bots', 'models_in_use', 'run_bot', 'wait_for_run']]]);
-    else if (request !== helper) assert.deepEqual(offered, [['mcp__self', ['list_jobs']]]);
+    const mapped = new Map(offered);
+    assert.ok(offered.every(([name]) => name.startsWith('mcp__')), 'no native tools reach the model');
+    if (request.model === 'gpt-5.3-codex') {
+      assert.ok(mapped.get('mcp__botdot').includes('list_bots'));
+      assert.ok(mapped.get('mcp__workspace').includes('read_skill'));
+    } else if (request !== helper) {
+      assert.ok(mapped.get('mcp__self').includes('list_jobs'));
+      assert.ok(mapped.get('mcp__vault').includes('list_logins'));
+    }
     assert.equal(request.auth, 'Bearer openai-test-key');
   }
+});
+
+test('the pinned Codex binary waits on the connected write’s HTTP stream', { skip: !NATIVE && 'set BOT_DOT_NATIVE_CODEX to the pinned executable' }, async (t) => {
+  const app = await fakeConnectedApp({ connected: ['gmail'] });
+  t.after(() => app.close());
+  const { requests, url } = await responses(t, (res, body, n) => {
+    const answered = body.input.some((item) => item.type === 'function_call_output');
+    const tool = answered ? null : {
+      namespace: 'mcp__connectors', name: 'connector_run',
+      arguments: { app: 'gmail', action: 'GMAIL_SEND_EMAIL', arguments: mail },
+    };
+    nativeResponse(res, body, n, tool, 'Sent once.');
+  });
+  const srv = await withOpenAI(t, NATIVE, url, { ...app.env, BOT_DOT_MCP_KEEPALIVE_MS: '25' });
+  await app.connect(srv);
+  const bot = await makeBot(srv, { name: 'Mailer', model: 'codex:gpt-5.4' });
+  const sent = await run(srv, bot, 'Send Friday’s update.');
+  const card = await cardFor(srv, (a) => a.runId === sent.id);
+  assert.deepEqual(deliveredMail(app), []);
+  assert.equal((await srv.api(`/runs/${sent.id}`)).data.waitingFor, 'ok');
+  assert.equal((await answerCard(srv, card, true)).status, 200);
+  assert.equal((await srv.finished(sent.id)).result, 'Sent once.');
+  assert.deepEqual(deliveredMail(app), [{ action: 'GMAIL_SEND_EMAIL', args: mail }]);
+  assert.ok(requests.some(({ input }) => input.some((item) => item.type === 'function_call_output')));
 });

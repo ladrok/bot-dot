@@ -11,6 +11,7 @@ async function projectKeyProvider() {
   const revoked = new Set();
   const limited = new Set();
   const truncated = new Set();
+  const replies = new Map();
   const server = http.createServer(async (req, res) => {
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
@@ -36,7 +37,7 @@ async function projectKeyProvider() {
     const response = { id: 'resp_1', status: 'completed', model: body.model, output: [item], usage: { input_tokens: 10, output_tokens: 5, total_tokens: 15 } };
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
     const send = (type, fields) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...fields })}\n\n`);
-    if (body.observed) res.write(`data: ${JSON.stringify({ fixture: { text } })}\n\n`);
+    if (body.observed) res.write(`data: ${JSON.stringify({ fixture: replies.get(body.observed.prompt) || { text } })}\n\n`);
     send('response.created', { response: { ...response, status: 'in_progress', output: [] } });
     send('response.output_item.added', { output_index: 0, item: { ...item, content: [], status: 'in_progress' } });
     send('response.output_text.delta', { item_id: item.id, output_index: 0, content_index: 0, delta: text });
@@ -47,7 +48,7 @@ async function projectKeyProvider() {
   });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
-  return { requests, revoked, limited, truncated, url: `http://127.0.0.1:${server.address().port}/v1/responses`,
+  return { requests, revoked, limited, truncated, replies, url: `http://127.0.0.1:${server.address().port}/v1/responses`,
     close() { server.closeAllConnections(); return new Promise((resolve) => server.close(resolve)); } };
 }
 

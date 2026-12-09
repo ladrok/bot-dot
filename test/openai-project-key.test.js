@@ -160,3 +160,47 @@ test('project-key holds, rotation and removal leave the Claude subscription and 
   assert.ok(!srv.log.join('').includes(firstKey));
   assert.ok(!srv.log.join('').includes(secondKey));
 });
+
+test('the Chief on a project key can delegate to a bot on the same connection', async (t) => {
+  const upstream = await provider(t);
+  const srv = await startServer({ env: { CODEX_BIN: FAKE_CODEX, BOT_DOT_TEST_OPENAI_URL: upstream.url } });
+  t.after(() => srv.stop());
+  assert.equal((await save(srv, firstKey)).status, 200);
+  assert.equal((await srv.api('/settings', { method: 'PUT', body: { chiefModel: MODEL_ID, defaultModel: MODEL_ID } })).status, 200);
+  const bot = await makeBot(srv, { name: 'Scheduler' });
+  upstream.replies.set('Delegate the check.', { text: 'The result was', relay: true, calls: [
+    { server: 'botdot', tool: 'run_bot', args: { id: bot.id, prompt: 'Check Friday.' }, expectError: false },
+    { server: 'botdot', tool: 'wait_for_run', args: {}, previousRun: true, expectError: false },
+  ] });
+  upstream.replies.set('Check Friday.', { text: 'Friday is free.' });
+  const chat = (await srv.api('/chief/chats', { method: 'POST' })).data.id;
+  assert.equal((await srv.api(`/chief/chats/${chat}/messages`, { method: 'POST', body: { text: 'Delegate the check.' } })).status, 201);
+  const reply = await waitFor(async () => {
+    const { data } = await srv.api(`/chief/chats/${chat}`);
+    return data.messages.find((message) => message.role === 'chief' && !message.pending);
+  }, { what: 'the Chief’s answer to the delegated task' });
+  assert.equal(reply.text, 'The result was Friday is free.', JSON.stringify(reply));
+  const [{ runId }] = reply.actions;
+  const run = await srv.finished(runId);
+  assert.equal(run.status, 'success', run.error);
+  assert.equal(run.startedBy, 'chief');
+  assert.equal(run.botId, bot.id);
+});
+
+test('a /btw to a busy project-key bot waits as an ordinary Codex chat message', async (t) => {
+  const upstream = await provider(t);
+  const srv = await startServer({ env: { CODEX_BIN: FAKE_CODEX, BOT_DOT_TEST_OPENAI_URL: upstream.url, BOT_DOT_RUNS_MAX: '1' } });
+  t.after(() => srv.stop());
+  assert.equal((await save(srv, firstKey)).status, 200);
+  upstream.replies.set('Hold this reply.', { text: 'The earlier reply.', hold: true });
+  const bot = await makeBot(srv, { name: 'Writer', model: MODEL_ID });
+  const working = await send(srv, bot, 'Hold this reply.');
+  await waitFor(() => upstream.requests.some(({ body }) => body?.observed?.prompt === 'Hold this reply.'), { what: 'the bot to start its reply' });
+  const waiting = await send(srv, bot, '/btw Are you ready?');
+  assert.equal(waiting.status, 'queued');
+  fs.writeFileSync(file.join(srv.data, 'workspaces', bot.id, 'codex-finish'), '');
+  assert.equal((await srv.finished(working.id)).result, 'The earlier reply.');
+  assert.equal((await srv.finished(waiting.id)).result, 'Reply from the local OpenAI test provider.');
+  assert.ok(upstream.requests.some(({ body }) => body?.observed?.prompt.endsWith('Are you ready?')));
+  assert.deepEqual(srv.runs(), []);
+});

@@ -10,6 +10,7 @@ async function projectKeyProvider() {
   const requests = [];
   const revoked = new Set();
   const limited = new Set();
+  const forbidden = new Set();
   const truncated = new Set();
   const replies = new Map();
   const catalogs = new Map();
@@ -36,6 +37,7 @@ async function projectKeyProvider() {
       return;
     }
     if (limited.has(key)) { res.writeHead(429, { 'Retry-After': '60' }).end('Try later'); return; }
+    if (forbidden.has(body.model)) { res.writeHead(403).end('Model permission denied'); return; }
     const text = 'Reply from the local OpenAI test provider.';
     const item = { id: 'msg_1', type: 'message', phase: 'final_answer', role: 'assistant', content: [{ type: 'output_text', text, annotations: [] }], status: 'completed' };
     const response = { id: 'resp_1', status: 'completed', model: body.model, output: [item], usage: { input_tokens: 10, output_tokens: 5, total_tokens: 15 } };
@@ -52,7 +54,7 @@ async function projectKeyProvider() {
   });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
-  return { requests, revoked, limited, truncated, replies, catalogs, delays, url: `http://127.0.0.1:${server.address().port}/v1/responses`,
+  return { requests, revoked, limited, forbidden, truncated, replies, catalogs, delays, url: `http://127.0.0.1:${server.address().port}/v1/responses`,
     close() { server.closeAllConnections(); return new Promise((resolve) => server.close(resolve)); } };
 }
 

@@ -58,6 +58,23 @@ const send = async (srv, bot, prompt) => {
   return res.data;
 };
 
+test('a project key can verify and keep working when one of its models returns 403', async (t) => {
+  const upstream = await provider(t);
+  upstream.forbidden.add(model);
+  const srv = await startServer({ env: { CODEX_BIN: FAKE_CODEX, BOT_DOT_TEST_OPENAI_URL: upstream.url } });
+  t.after(() => srv.stop());
+  const added = await save(srv, firstKey);
+  assert.equal(added.status, 200, JSON.stringify(added.data));
+  assert.equal(added.data.status, 'ready');
+  assert.deepEqual(upstream.requests.filter((r) => r.body).map((r) => r.body.model), [model, 'gpt-5.4']);
+
+  const restricted = await makeBot(srv, { name: 'Restricted', model: MODEL_ID });
+  const available = await makeBot(srv, { name: 'Available', model: 'codex:project-key:gpt-5.4' });
+  assert.equal((await srv.finished((await send(srv, restricted, 'Try the restricted model.')).id)).status, 'error');
+  assert.equal((await srv.api(path)).data.status, 'ready');
+  assert.equal((await srv.finished((await send(srv, available, 'Try the available model.')).id)).status, 'success');
+});
+
 test('a fresh account can finish Setup and the Chief and two bots use its only connection', async (t) => {
   const upstream = await provider(t);
   const srv = await startServer({ env: { CODEX_BIN: NATIVE || FAKE_CODEX, BOT_DOT_TEST_OPENAI_URL: upstream.url } });

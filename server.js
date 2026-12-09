@@ -589,7 +589,7 @@ function projectKeyChanged({ replace = false, remove = false } = {}) {
 }
 function projectKeyFailed(version, status, retryAfter) {
   if (!B.settings.projectKey.current(version)) return;
-  if ((status === 401 || status === 403) && B.settings.projectKey.invalidate(version)) projectKeyChanged();
+  if (status === 401 && B.settings.projectKey.invalidate(version)) projectKeyChanged();
   if (status === 429) {
     const now = Date.now();
     const at = /^\d+$/.test(retryAfter || '') ? now + Number(retryAfter) * 1000 : Date.parse(retryAfter || '');

@@ -1,7 +1,10 @@
 const http = require('node:http');
 const { once } = require('node:events');
 
-async function chatServer(t, { model, key, reply = 'A Chat Completions reply.', path = '/gateway/v1', tool = { name: 'list_jobs', args: {} } }) {
+async function chatServer(t, {
+  model, key, reply = 'A Chat Completions reply.', path = '/gateway/v1',
+  tool = { name: 'list_jobs', args: {} }, toolFinish = 'tool_calls',
+}) {
   const calls = [];
   let mode = '';
   let gate;
@@ -39,7 +42,7 @@ async function chatServer(t, { model, key, reply = 'A Chat Completions reply.', 
       const args = JSON.stringify(probe ? { word: 'ready' } : tool.args);
       send({ tool_calls: [{ index: 0, id: 'call_fixture', type: 'function', function: { name: fn.name.slice(0, 8), arguments: args.slice(0, 1) } }] });
       send({ tool_calls: [{ index: 0, function: { name: fn.name.slice(8), arguments: args.slice(1) } }] });
-      send({}, 'tool_calls');
+      send({}, toolFinish);
     } else {
       const text = probe && last?.role === 'tool' && mode !== 'ignore-result' ? last.content : mode === 'echo-key' ? `Reply: ${key}` : reply;
       const split = mode === 'echo-key' ? 10 : afterText ? 40 : 2;

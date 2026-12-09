@@ -37,7 +37,7 @@ async function send(srv, bot, prompt) {
 }
 
 test('Setup verifies the selected protocol, streamed text and a function argument and result round trip', async (t) => {
-  const chat = await chatServer(t, { model: MODEL, key: CHAT_KEY });
+  const chat = await chatServer(t, { model: MODEL, key: CHAT_KEY, toolFinish: 'stop' });
   const srv = await start(t, [chat]);
   assert.equal((await save(srv, chat, CHAT_KEY, 'responses')).status, 502);
   assert.deepEqual(chat.calls.map(({ url }) => url), ['/gateway/v1/responses']);
@@ -224,7 +224,7 @@ test('a pinned Codex bot on Chat Completions waits for the owner’s approval be
     t.after(() => app.close());
     const mail = { recipient_email: 'owner@example.test', subject: 'Friday', body: 'Friday is free.' };
     const chat = await chatServer(t, { model: MODEL, key: CHAT_KEY, tool: { name: 'connector_run',
-      args: { app: 'gmail', action: 'GMAIL_SEND_EMAIL', arguments: mail } }, reply: 'Sent once.' });
+      args: { app: 'gmail', action: 'GMAIL_SEND_EMAIL', arguments: mail } }, reply: 'Sent once.', toolFinish: 'stop' });
     const srv = await start(t, [chat], { ...app.env, BOT_DOT_MCP_KEEPALIVE_MS: '25' });
     await app.connect(srv);
     const saved = await save(srv, chat, CHAT_KEY, 'chat-completions');

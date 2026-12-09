@@ -1,4 +1,5 @@
 {
+  "This Chief of Staff task needs a Claude model.": "Esta tarefa do Chefe de equipe precisa de um modelo Claude.",
   "Codex can’t read attached files yet.": "O Codex ainda não consegue ler arquivos anexados.",
   "Codex is available for messages in a bot’s own chat.": "O Codex está disponível para mensagens no chat individual de um bot.",
   "Set up the OpenAI project key on the server to use Codex.": "Configure a chave de projeto da OpenAI no servidor para usar o Codex.",

@@ -1,4 +1,5 @@
 {
+  "This Chief of Staff task needs a Claude model.": "幕僚长的这项任务需要使用 Claude 模型。",
   "Codex can’t read attached files yet.": "Codex 目前还无法读取附件。",
   "Codex is available for messages in a bot’s own chat.": "Codex 可用于发给机器人的私聊消息。",
   "Set up the OpenAI project key on the server to use Codex.": "请在服务器上配置 OpenAI 项目密钥以使用 Codex。",

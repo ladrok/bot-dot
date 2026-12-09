@@ -92,6 +92,28 @@ test('a Codex look has its own read-only botdot tools when Claude is unavailable
   assert.deepEqual((await srv.api('/chief')).data.chats, []);
 });
 
+test('a Chief job explains that it needs a Claude model when the Chief uses Codex', async (t) => {
+  const { requests, url } = await responses(t, (res) => res.end('data: {}\n\n'));
+  const srv = await withOpenAI(t, CODEX, url);
+  const settings = await srv.api('/settings', { method: 'PUT', body: { chiefModel: 'codex:gpt-5.4' } });
+  assert.equal(settings.status, 200);
+  const job = await srv.api('/chief/jobs', {
+    method: 'POST', body: { name: 'Weekly report', task: 'Summarize the week.', cron: '0 17 * * 5' },
+  });
+  assert.equal(job.status, 201, JSON.stringify(job.data));
+  assert.equal((await srv.api(`/chief/jobs/${job.data.id}/run`, { method: 'POST' })).status, 202);
+  const note = await waitFor(async () => {
+    const { data } = await srv.api('/chief');
+    const chat = data.chats[0];
+    if (!chat) return null;
+    const { data: detail } = await srv.api(`/chief/chats/${chat.id}`);
+    return detail.messages.find((message) => message.job?.id === job.data.id);
+  }, { what: 'the Chief job’s message' });
+  assert.match(note.text, /This Chief of Staff task needs a Claude model\./);
+  assert.deepEqual(requests, []);
+  assert.deepEqual(srv.runs(), []);
+});
+
 test('signing out of Claude leaves an in-flight Codex look on its original connection', async (t) => {
   const { requests, url } = await responses(t, (res) => res.end('data: {"fixture":{"text":"NOTHING","hold":true}}\n\n'));
   const srv = await withOpenAI(t, CODEX, url, { CLAUDE_CODE_OAUTH_TOKEN: '', BOT_DOT_LOOK_ON_DEMAND: '1' });

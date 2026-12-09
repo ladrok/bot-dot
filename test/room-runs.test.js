@@ -174,7 +174,7 @@ test('the hook lets a tool through only on a yes, and blocks it whenever botdot 
 test("a room turn: the owner's own words start the run; a bot of the same account naming it stays talk-only", async () => {
   const started = [];
   const t = roomTurn.create({
-    account: 'bob', bot: () => ({ id: 'b1', name: 'Scout' }), mayAnswer: () => true, claudeOut: () => false,
+    account: 'bob', bot: () => ({ id: 'b1', name: 'Scout' }), mayAnswer: () => true, checkModel: () => {},
     ask: async () => 'Talk only.', llmOf: () => ({}), log: () => {},
     ownerRun: async (bot, asked) => { started.push(asked); return 'run1'; },
   });

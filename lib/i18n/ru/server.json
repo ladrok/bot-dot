@@ -89,6 +89,7 @@
   "Goes to": "Попадёт в",
   "Bitwarden's Trash, where you can restore it for 30 days": "корзину Bitwarden, откуда её можно восстановить в течение 30 дней",
   "Let {bot} use {tool}?": "Разрешить боту {bot} использовать {tool}?",
+  "ChatGPT plans cannot be used in shared rooms. The bot’s owner can choose a different connection.": "Тарифы ChatGPT недоступны в общих комнатах. Владелец бота может выбрать другое подключение.",
   "For your message in the shared room “{room}”. Every tool it uses there waits for your OK, one call at a time.": "Для вашего сообщения в общей комнате «{room}». Каждый инструмент там ждёт вашего согласия — по одному вызову.",
   "Post {bot}'s reply in “{room}”?": "Опубликовать ответ бота {bot} в «{room}»?",
   "Let {bot} write in “{room}”?": "Разрешить боту {bot} писать в «{room}»?",

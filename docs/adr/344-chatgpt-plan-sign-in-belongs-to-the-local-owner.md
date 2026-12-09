@@ -1,4 +1,4 @@
-# ADR-343: ChatGPT plan sign-in belongs to the local owner
+# ADR-344: ChatGPT plan sign-in belongs to the local owner
 
 - **Status:** Accepted (2026-12-09).
 - **Owning task:** [#2156](https://github.com/ladrok/bot-dot/issues/2156), part of [#2153](https://github.com/ladrok/bot-dot/issues/2153).

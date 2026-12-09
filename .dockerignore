@@ -14,6 +14,9 @@
 !bot-skills/
 !vendor/
 !deploy/desktop/
+# Served when the owner links another PC (ADR 330).
+!deploy/own-pc/connect.sh
+!deploy/own-pc/connector.py
 # Read back out of the image by install.sh: the background computer download and a demo's fictional data.
 !deploy/prepare-computers.sh
 !deploy/seed-demo.js

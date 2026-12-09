@@ -79,18 +79,37 @@ class OwnPcTest {
         assertFalse(Api.JSON.decodeFromString(ComputerPlace.serializer(), """{"place":"linux"}""").ownPc, "an older server")
     }
 
-    @Test fun aMoveToOrFromThePcStartsEmptyAndIsAskedWhereABotHasAComputer() {
+    @Test fun accountMovesOnlyOfferToCopyToOrFromThePcOnServersThatCanCopy() {
         val on = Api.JSON.decodeFromString(Bot.serializer(), """{"id":"a","name":"A","computer":"linux"}""")
         val none = Api.JSON.decodeFromString(Bot.serializer(), """{"id":"b","name":"B","computer":"none"}""")
-        assertTrue(OwnPcRules.movesEmpty("linux", "own"))
-        assertTrue(OwnPcRules.movesEmpty("own", "boat"))
-        assertFalse(OwnPcRules.movesEmpty("linux", "boat"), "those two copy their files or not, as before")
-        assertTrue(OwnPcRules.asksBeforeMove("linux", "own", listOf(on, none)))
-        assertFalse(OwnPcRules.asksBeforeMove("linux", "own", listOf(none)), "no bot has a computer: nothing to ask")
-        assertFalse(OwnPcRules.asksBeforeMove("linux", "boat", listOf(on)))
+        val source = features + "own-pc-copy"
+        for ((from, to) in listOf("linux" to "own", "own" to "linux", "boat" to "own", "own" to "boat")) {
+            assertTrue(OwnPcRules.canCopy(source, from, to))
+            assertFalse(OwnPcRules.canCopy(features, from, to), "an older server")
+        }
+        assertTrue(OwnPcRules.canCopy(features, "linux", "boat"), "those two copy their files or not, as before")
+        assertTrue(OwnPcRules.asksBeforeMove(listOf(on, none)))
+        assertFalse(OwnPcRules.asksBeforeMove(listOf(none)), "no bot has a computer: nothing to ask")
+        assertTrue(OwnPcRules.asksBeforeMove(listOf(on.copy(computer = "own"))))
+        assertTrue(OwnPcRules.asksBeforeMove(null), "the bot list may still be loading")
+        assertEquals("Copy the bots' files to your own PC?", OwnPcRules.copyQuestion("own"))
+        assertEquals("Copy the bots' files to this machine?", OwnPcRules.copyQuestion("linux"))
+        assertEquals("Copy the bots' files to the Boat PC?", OwnPcRules.copyQuestion("boat"))
         assertEquals("Your bots will work on your own PC, with empty folders. Their files stay where they are.", OwnPcRules.moveQuestion("own"))
         assertEquals("Your bots will work here, with empty folders. Their files stay on your own PC.", OwnPcRules.moveQuestion("linux"))
         assertEquals("Your bots will work on the Boat PC, with empty folders. Their files stay on your own PC.", OwnPcRules.moveQuestion("boat"))
+    }
+
+    @Test fun removeNamesTheNumberOfBotsAndThePlaceTheyMoveTo() {
+        assertEquals(0, pc("""{"linked":true}""").bots, "an older server leaves out the count")
+        assertEquals("Remove this PC? Its connector stops and disables itself, and your bots can no longer reach it. Nothing else is deleted from it.",
+            OwnPcRules.removeQuestion(pc("""{"linked":true,"bots":0}"""), ComputerPlace("linux")))
+        val one = OwnPcRules.removeQuestion(pc("""{"linked":true,"bots":1}"""), ComputerPlace("own"))
+        assertTrue(one.contains("1 bot will move to the account's computer (This machine)"), one)
+        assertTrue(one.contains("starting with empty folders"), one)
+        val many = OwnPcRules.removeQuestion(pc("""{"linked":true,"bots":3}"""), ComputerPlace("boat"))
+        assertTrue(many.contains("3 bots will move to the account's computer (Boat PC)"), many)
+        assertTrue(many.contains("their files stay on your PC"), many)
     }
 
     @Test fun aBotOnTheOwnPcKeepsItsComputerWhenItsSettingsAreSaved() {
@@ -116,11 +135,13 @@ class OwnPcTest {
         val api = s.api
         assertEquals("homelab", api.ownPc().name)
         assertTrue(api.ownPcLine().line.endsWith("| sudo sh"))
-        assertTrue(api.setComputerPlace("own", false).ownPc)
+        assertTrue(api.setComputerPlace("own", true).ownPc)
+        assertTrue(api.setComputerPlace("linux", false).ownPc)
         assertFalse(api.removeOwnPc().linked)
         val sent = s.posts().map { it.method to it.path }
-        assertEquals(listOf("POST" to "/api/settings/own-pc/line", "PUT" to "/api/settings/computer", "DELETE" to "/api/settings/own-pc"), sent)
-        assertTrue("\"moveFiles\":false" in s.posts()[1].body.replace(" ", ""), "a move to the PC never asks to copy: the server refuses it")
+        assertEquals(listOf("POST" to "/api/settings/own-pc/line", "PUT" to "/api/settings/computer", "PUT" to "/api/settings/computer", "DELETE" to "/api/settings/own-pc"), sent)
+        assertEquals("""{"place":"own","moveFiles":true}""", s.posts()[1].body.replace(" ", ""))
+        assertEquals("""{"place":"linux","moveFiles":false}""", s.posts()[2].body.replace(" ", ""))
     }
 
     @Test fun whyBotdotRefusedALineIsSaid() = runTest {

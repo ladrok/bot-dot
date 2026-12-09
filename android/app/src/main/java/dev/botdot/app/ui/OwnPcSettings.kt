@@ -38,7 +38,6 @@ import dev.botdot.app.data.tr
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
-import kotlin.time.Instant
 
 /**
  * Settings → Computer, the account's own PC (#2127, ADR 330), as the web page draws it: "Use another PC" says what it means
@@ -46,12 +45,12 @@ import kotlin.time.Instant
  * line", and waits; the section turns to Connected with the PC's name, CPUs and memory by itself, or Away since a time, with
  * the choice of where the account's computer is and Remove. A botdot that only this computer reaches shows no line.
  *
- * [pc] and [place] are the parent's (the row's value follows [place]); [reload] asks the server for both again, [askCopy] asks whether the bots' files go along on a move between this machine and boat.dev. The state is
+ * [pc] and [place] are the parent's (the row's value follows [place]); [reload] asks the server for both again, [askCopy] asks whether the bots' files go along on a move. The state is
  * asked again every few seconds while this is on the screen, which is while its section is open.
  */
 @Composable
 fun OwnPcControls(
-    api: Api, pc: OwnPc, place: ComputerPlace?, bots: List<Bot>?,
+    api: Api, pc: OwnPc, place: ComputerPlace?, bots: List<Bot>?, features: Collection<String>?,
     reload: suspend () -> Unit, tell: (String) -> Unit, saved: () -> Unit, botsChanged: () -> Unit, askCopy: (String) -> Unit,
 ) {
     val p = LocalPaper.current
@@ -80,9 +79,8 @@ fun OwnPcControls(
             busy = false
         }
     }
-    fun move(to: String) {
+    fun moveEmpty(to: String) {
         scope.launch {
-            // A move to or from the PC always starts empty: its files are not copied (the server says no to it).
             runCatching { api.setComputerPlace(to, false) }.onSuccess { saved(); botsChanged(); reload() }.onFailure { tell(it.message ?: tr("Couldn't save")) }
         }
     }
@@ -99,11 +97,9 @@ fun OwnPcControls(
                     Choice(tr("Where"), w.place, OwnPcRules.places(w)) { to ->
                         if (to == w.place) return@Choice
                         when {
-                            // To or from the PC the files are not copied: said first, where a bot has a computer that is left.
-                            OwnPcRules.movesEmpty(w.place, to) -> if (OwnPcRules.asksBeforeMove(w.place, to, bots)) askMoveTo = to else move(to)
-                            // Between this machine and boat.dev they are copied or not, as in the key's own Where (ADR 091).
-                            bots.orEmpty().any { it.computer == "linux" || it.computer == "boat" } -> askCopy(to)
-                            else -> move(to)
+                            !OwnPcRules.asksBeforeMove(bots) -> moveEmpty(to)
+                            OwnPcRules.canCopy(features, w.place, to) -> askCopy(to)
+                            else -> askMoveTo = to
                         }
                     }
                 }
@@ -145,7 +141,7 @@ fun OwnPcControls(
 
     if (askRemove) AlertDialog(
         onDismissRequest = { askRemove = false },
-        text = { Text(OwnPcRules.removeQuestion()) },
+        text = { Text(OwnPcRules.removeQuestion(pc, place)) },
         confirmButton = {
             TextButton(onClick = {
                 askRemove = false
@@ -154,7 +150,7 @@ fun OwnPcControls(
                     runCatching { api.removeOwnPc() }.onSuccess { tell(tr("Removed")); step = "idle"; line = null; botsChanged(); reload() }.onFailure { tell(it.message ?: tr("Couldn't remove it")) }
                     busy = false
                 }
-            }) { Text(tr("Remove"), color = p.text) }
+            }) { Text(tr("Remove"), color = p.err) }
         },
         dismissButton = { TextButton(onClick = { askRemove = false }) { Text(tr("Cancel"), color = p.text) } },
     )
@@ -162,7 +158,7 @@ fun OwnPcControls(
         AlertDialog(
             onDismissRequest = { askMoveTo = null },
             text = { Text(OwnPcRules.moveQuestion(to)) },
-            confirmButton = { TextButton(onClick = { askMoveTo = null; move(to) }) { Text(tr("Start empty"), color = p.text) } },
+            confirmButton = { TextButton(onClick = { askMoveTo = null; moveEmpty(to) }) { Text(tr("Start empty"), color = p.text) } },
             dismissButton = { TextButton(onClick = { askMoveTo = null }) { Text(tr("Cancel"), color = p.text) } },
         )
     }

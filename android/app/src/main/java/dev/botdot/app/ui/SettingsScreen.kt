@@ -52,6 +52,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.botdot.app.BotDotApp
 import dev.botdot.app.BuildConfig
 import dev.botdot.app.data.AppSettings
+import dev.botdot.app.data.OwnPcRules
 import dev.botdot.app.data.ProviderModel
 import dev.botdot.app.data.SettingsInfo
 import dev.botdot.app.data.SetupInfo
@@ -441,7 +442,7 @@ fun SettingsScreen(
                     if (dev.botdot.app.data.BoatKey.shows(server?.features, adv) && boatKey != null) BoatKeyControls()
                     val pcApi = api
                     if (pcShown && pcApi != null) ownPc?.let { pc ->
-                        OwnPcControls(pcApi, pc, shownPlace, botsNow, reload = { reloadOwnPc() }, tell = ::tell, saved = ::saved,
+                        OwnPcControls(pcApi, pc, shownPlace, botsNow, server?.features, reload = { reloadOwnPc() }, tell = ::tell, saved = ::saved,
                             botsChanged = { scope.launch { app.store.bots.refresh() } }, askCopy = { to -> askPlace = to })
                     }
                     // Linked, the own PC's section has its own Where, with the PC among its choices.
@@ -680,9 +681,16 @@ fun SettingsScreen(
         }
         AlertDialog(
             onDismissRequest = { askPlace = null },
-            title = { Text(if (to == "boat") tr("Copy the bots' files to the Boat PC?") else tr("Copy the bots' files to this machine?")) },
+            title = { Text(OwnPcRules.copyQuestion(to)) },
             confirmButton = { TextButton(onClick = { move(true) }) { Text(tr("Copy files"), color = p.text) } },
-            dismissButton = { TextButton(onClick = { move(false) }) { Text(tr("Start empty"), color = p.text) } },
+            dismissButton = {
+                Row {
+                    if (to == "own" || computerPlace?.place == "own") {
+                        TextButton(onClick = { askPlace = null }) { Text(tr("Cancel"), color = p.muted) }
+                    }
+                    TextButton(onClick = { move(false) }) { Text(tr("Start empty"), color = p.text) }
+                }
+            },
         )
     }
 

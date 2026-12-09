@@ -1,4 +1,5 @@
 {
+  "This reply was stopped because the OpenAI project key was removed.": "OpenAI 项目密钥已移除，本次回复已停止。",
   "This Chief of Staff task needs a Claude model.": "幕僚长的这项任务需要使用 Claude 模型。",
   "Codex can’t read attached files yet.": "Codex 目前还无法读取附件。",
   "Codex is available for messages in a bot’s own chat.": "Codex 可用于发给机器人的私聊消息。",

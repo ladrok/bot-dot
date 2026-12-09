@@ -1,4 +1,5 @@
 {
+  "This reply was stopped because the OpenAI project key was removed.": "Dit antwoord is gestopt omdat de OpenAI-projectsleutel is verwijderd.",
   "This Chief of Staff task needs a Claude model.": "Voor deze taak van de Stafchef is een Claude-model nodig.",
   "Codex can’t read attached files yet.": "Codex kan bijgevoegde bestanden nog niet lezen.",
   "Codex is available for messages in a bot’s own chat.": "Codex is beschikbaar voor berichten in de eigen chat van een bot.",

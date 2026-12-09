@@ -180,6 +180,34 @@ test('project-key holds, rotation and removal leave the Claude subscription and 
   assert.ok(!srv.log.join('').includes(secondKey));
 });
 
+test('removing the project key names what stopped the bot and Chief', async (t) => {
+  const upstream = await provider(t);
+  const srv = await startServer({ env: { CODEX_BIN: FAKE_CODEX, BOT_DOT_TEST_OPENAI_URL: upstream.url, CLAUDE_CODE_OAUTH_TOKEN: 'claude-test-token' } });
+  t.after(() => srv.stop());
+  assert.equal((await save(srv, firstKey)).status, 200);
+  assert.equal((await srv.api('/settings', { method: 'PUT', body: { chiefModel: MODEL_ID } })).status, 200);
+  upstream.replies.set('Bot reply in progress.', { text: 'Still working.', hold: true });
+  upstream.replies.set('Chief reply in progress.', { text: 'Still working.', hold: true });
+  const bot = await makeBot(srv, { name: 'Writer', model: MODEL_ID });
+  const working = await send(srv, bot, 'Bot reply in progress.');
+  const chat = (await srv.api('/chief/chats', { method: 'POST' })).data.id;
+  assert.equal((await srv.api(`/chief/chats/${chat}/messages`, { method: 'POST', body: { text: 'Chief reply in progress.' } })).status, 201);
+  await waitFor(() => upstream.requests.filter(({ body }) => body?.observed).length === 2, { what: 'the bot and the Chief to reach OpenAI' });
+
+  assert.equal((await srv.api(path, { method: 'DELETE' })).data.status, 'disconnected');
+  const ended = await srv.finished(working.id);
+  assert.deepEqual([ended.status, ended.endedBy, ended.problem], [
+    'error', 'project-key-removed', 'This run was stopped because the OpenAI project key was removed.',
+  ]);
+  const reply = await waitFor(async () => {
+    const { data } = await srv.api(`/chief/chats/${chat}`);
+    const last = data.messages.at(-1);
+    return last?.role === 'chief' && !last.pending && last;
+  }, { what: 'the Chief’s stopped reply' });
+  assert.equal(reply.error, 'This reply was stopped because the OpenAI project key was removed.');
+  assert.equal((await srv.api('/setup')).data.claude.loggedIn, true);
+});
+
 test('the Chief on a project key can delegate to a bot on the same connection', async (t) => {
   const upstream = await provider(t);
   const srv = await startServer({ env: { CODEX_BIN: FAKE_CODEX, BOT_DOT_TEST_OPENAI_URL: upstream.url } });

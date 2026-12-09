@@ -1,4 +1,5 @@
 {
+  "This run was stopped because the OpenAI project key was removed.": "Cette exécution a été arrêtée parce que la clé de projet OpenAI a été supprimée.",
   "{from} to {to}": "{from} à {to}",
   "yes": "oui",
   "no": "non",

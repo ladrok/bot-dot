@@ -72,6 +72,7 @@ test('the rule: a failed scheduled run of a repeating job is quiet after the fir
   assert.deepEqual(said({ trigger: 'manual' }, nights, { failures: 2 }), [undefined, false], '"Run now" and the owner\'s message');
   assert.deepEqual(said({ oneTime: true }, nights, { failures: 2 }), [undefined, false], 'a one-time job');
   assert.deepEqual(said({ endedBy: 'signout' }, off, null), ['quiet', true], 'a run a sign-out ended: the sign-out is said by itself');
+  assert.deepEqual(said({ endedBy: 'project-key-removed' }, off, null), ['quiet', true], 'removing a key is reported outside the job’s failure row');
   assert.deepEqual(said({ endedBy: 'limit' }, off, null), [undefined, false], 'the limit is a failure like any');
   assert.deepEqual(said({ status: 'stopped' }, nights, { failures: 2 }), [undefined, false], 'a stopped run is no failure');
   // Told in the morning, the held one says how often, when that is more than once.

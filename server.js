@@ -580,8 +580,8 @@ function projectKeyStatus() {
 function projectKeyChanged({ replace = false, remove = false } = {}) {
   if (remove) {
     codexRoute.revokeProjectKey();
-    B.stopAllRuns('signout', PROJECT_KEY);
-    chief.stopAll('signout', PROJECT_KEY);
+    B.stopAllRuns('project-key-removed', PROJECT_KEY);
+    chief.stopAll('project-key-removed', PROJECT_KEY);
   }
   if (replace || remove) B.clearLimit(PROJECT_KEY);
   if (B.settings.projectKey.ready()) B.connectionBack(PROJECT_KEY);

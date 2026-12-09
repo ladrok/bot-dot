@@ -1,0 +1,1 @@
+2026-12-09: The own PC connector's backoff test records the delays passed to Python's sleep while it makes real connection attempts. Measuring elapsed time between attempts was rejected because time spent waiting for a busy CI runner could make a capped delay look too long. (#2137)

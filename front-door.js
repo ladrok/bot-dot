@@ -360,6 +360,8 @@ if (!SOCKETS) {
 }
 const PORT = Number(process.env.FRONT_DOOR_PORT) || 4700;
 const HOST = process.env.FRONT_DOOR_HOST || '127.0.0.1';
+const chatgpt = require('./lib/front-door/chatgpt');
+const chatgptPort = chatgpt.localPort({ origin: ORIGIN, host: HOST, port: PORT, account: ONE_ACCOUNT, managed: MANAGED });
 const COOKIE = 'botdot_session';
 const BODY_MAX = 64 * 1024;
 // A Feedback report with its screenshots (#223): three of 5 MB as base64, and the text. Every other route keeps BODY_MAX.
@@ -2448,7 +2450,7 @@ async function accountAction(req, res, name, action) {
 // and the Chief's key belongs to the Chief's tools inside the account, which never come through here. A phone's upload
 // (ADR 165) is the front door's alone to mark.
 // The sandbox's request for a file (#399) and its address are the front door's alone to say, too.
-const PASSED_OFF = new Set(['x-botdot-account', 'x-botdot-drop', 'x-botdot-link', 'x-botdot-room', 'x-chief-key', 'x-botdot-sandbox', 'x-botdot-sites', 'connection', 'keep-alive', 'proxy-connection', 'upgrade']);
+const PASSED_OFF = new Set([chatgpt.HEADER, 'x-botdot-account', 'x-botdot-drop', 'x-botdot-link', 'x-botdot-room', 'x-chief-key', 'x-botdot-sandbox', 'x-botdot-sites', 'connection', 'keep-alive', 'proxy-connection', 'upgrade']);
 function headersFor(req, account) {
   const out = {};
   for (const [k, v] of Object.entries(req.headers)) if (!PASSED_OFF.has(k)) out[k] = v;
@@ -2456,6 +2458,7 @@ function headersFor(req, account) {
   if (cookie) out.cookie = cookie; else delete out.cookie;
   out['x-forwarded-proto'] = ORIGIN.protocol.slice(0, -1);
   out['x-botdot-account'] = account;
+  if (chatgptPort && account === ONE_ACCOUNT) out[chatgpt.HEADER] = String(chatgptPort);
   if (SITES_ORIGIN) out['x-botdot-sites'] = SITES_ORIGIN.origin;
   return out;
 }
@@ -2568,13 +2571,22 @@ const server = http.createServer({ requestTimeout: 0, headersTimeout: 60_000 }, 
   watchRequestBody(req);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'same-origin');
+  let p;
   try {
+    try { p = new URL(req.url, ORIGIN.origin).pathname; } catch { return send(res, 400, { error: 'Bad address' }); }
+    // OAuth navigates to 127.0.0.1, which cannot use the localhost passkey or cookie.
+    // These two GETs are scoped by a one-use launch key or OAuth state in the account server.
+    if (chatgpt.callbackPath(p) && chatgpt.fromBrowser(req, chatgptPort)) {
+      if (!doors.accountExists(ONE_ACCOUNT) || doors.isSuspended(ONE_ACCOUNT)) return send(res, 404, { error: 'Not found' });
+      return pass(req, res, ONE_ACCOUNT, { headers: {
+        host: req.headers.host, 'x-botdot-account': ONE_ACCOUNT, [chatgpt.HEADER]: String(chatgptPort),
+      } });
+    }
+    if (chatgpt.callbackPath(p)) return send(res, 404, { error: 'Not found' });
     if (String(req.headers.host || '').toLowerCase() !== ORIGIN.host) {
       res.writeHead(403, { 'Content-Type': 'text/plain' });
       return res.end(`The front door answers only as ${ORIGIN.host}.`);
     }
-    let p;
-    try { p = new URL(req.url, ORIGIN.origin).pathname; } catch { return send(res, 400, { error: 'Bad address' }); }
     // A write from a page of another site can't send this header without a preflight, which nothing approves.
     // A machine of one account (the Mac app's) has no admin page (ADR 028): there /admin is the account's own.
     // A managed machine has none either, and nothing answers there (ADR 154): the fleet console is its admin.
@@ -2636,7 +2648,7 @@ const server = http.createServer({ requestTimeout: 0, headersTimeout: 60_000 }, 
     if (!p.startsWith('/api/') && (req.method === 'GET' || req.method === 'HEAD')) { res.writeHead(302, { Location: '/sign-in', 'Cache-Control': 'no-store' }); return res.end(); }
     return send(res, 401, { error: 'Sign in first.', signIn: '/sign-in' });
   } catch (e) {
-    if (!e.status) console.error(`[front door] ${req.method} ${String(req.url).slice(0, 100)}: ${e.stack || e.message}`);
+    if (!e.status) console.error(`[front door] ${req.method} ${String(chatgpt.callbackPath(p) ? p : req.url).slice(0, 100)}: ${e.stack || e.message}`);
     if (!res.headersSent) send(res, e.status || 500, { error: e.status ? e.message : 'Something went wrong' }, e.status === 413 ? { Connection: 'close' } : {});
     else res.destroy();
   }

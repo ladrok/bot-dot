@@ -903,7 +903,10 @@ const drops = require('./lib/routes/drops').create(ctx);
 const ownPcRoutes = require('./lib/routes/own-pc').create(ctx); // an own PC's line and connector reach marked requests only (ADR 330)
 const mcpRoute = require('./lib/routes/mcp').create(ctx); // the run's tool servers, over MCP's Streamable HTTP (ADR 270)
 const codexRoute = require('./lib/routes/codex'); // a run's model traffic, with the project key held by botdot (ADR 338)
+const chatgptRoute = require('./lib/routes/chatgpt');
+const chatgptBrowser = require('./lib/front-door/chatgpt');
 const ROUTES = [
+  chatgptRoute.create(ctx),
   drops.routes,
   require('./lib/routes/system').create(ctx),
   require('./lib/routes/room-turn').create(ctx), // a bot's reply in a shared room, for the front door only (ADR 060)
@@ -1117,12 +1120,13 @@ async function serveScreen(req, res, { botId, rest }) {
 
 // Every request, on the port and on the front door's socket.
 async function respond(req, res) {
-  held.request(req.method, req.url);
+  const diagnosticPath = chatgptBrowser.callbackPath(pathOf(req)) ? pathOf(req) : req.url;
+  held.request(req.method, diagnosticPath);
   try {
     await handle(req, res);
   } catch (e) {
     // A bad address, a body that's too big, a bug: answer this request, and keep serving the others.
-    if (!e.status) console.error(`[http] ${req.method} ${String(req.url).slice(0, 200)}: ${e.stack || e.message}`);
+    if (!e.status) console.error(`[http] ${req.method} ${String(diagnosticPath).slice(0, 200)}: ${e.stack || e.message}`);
     if (!res.headersSent) send(res, e.status || 500, { error: e.status ? e.message : 'Something went wrong' });
     else res.destroy();
   }
@@ -1155,6 +1159,7 @@ async function handle(req, res) {
   });
   let url;
   try { url = new URL(req.url, `http://${req.headers.host}`); } catch { throw httpError(400, 'Bad address'); }
+  if (chatgptBrowser.callbackPath(url.pathname)) return chatgptRoute.browser(req, res, url, req.socket[FROM_FRONT_DOOR]);
   if (url.pathname === '/connectors/done') {
     // Where Composio's sign-in page sends you back to. The web page notices the new connection itself. No script:
     // a tab the page didn't open can't close itself anyway, so the page says to.

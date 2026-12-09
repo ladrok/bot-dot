@@ -1835,7 +1835,7 @@ div.field .hint { font-weight: 400; color: var(--faint); }
 .model-credentials > summary > [data-provider-label] { margin-inline-end: auto; }
 .model-credentials[open] > summary > .bs-chev { transform: rotate(90deg); }
 .model-provider-controls { padding-block: var(--sp-8); }
-[data-oai-siwc-button] { display: inline-flex; gap: var(--sp-8); align-items: center; }
+[data-oai-siwc-button] { border-radius: var(--r-sm); }
 .chatgpt-sign-in-mark {
   width: var(--sp-24);
   height: var(--sp-24);

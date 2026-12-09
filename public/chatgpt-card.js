@@ -31,7 +31,7 @@ function chatgptMarkup(plan, inSetup) {
       ${c.status === 'held' ? `<a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">${tr('ChatGPT Settings')}</a>` : ''}
       ${plan.signingIn ? '' : actions}
       ${c.status !== 'signed_out' && c.status !== 'reconnect' ? button(tr('Sign out'), 'out', c.id, 'link-btn') : ''}
-      ${!inSetup && c.status === 'ready' ? `<label><input type="checkbox" data-plan-background="${esc(c.id)}"${c.background ? ' checked' : ''}> ${tr('Allow background work')}</label>` : ''}
+      ${!inSetup && (c.status === 'ready' || c.background) ? `<label><input type="checkbox" data-plan-background="${esc(c.id)}"${c.background ? ' checked' : ''}> ${tr('Allow background work')}</label>` : ''}
     </div>`;
   }).join('');
   const pending = chatgptLaunch
@@ -100,6 +100,17 @@ function drawChatgptCard(root, inSetup = false) {
     } catch (error) { chatgptError = error.message; }
     await refresh(action === 'check' || action === 'out').catch(() => { button.disabled = false; });
   };
+}
+
+async function chatgptChanged() {
+  const setup = $('#chatgpt-setup');
+  const settings = $('#chatgpt-settings');
+  if ((!setup && !settings) || !state.setup?.chatgpt || state.setup.chatgpt.signingIn) return;
+  const [next, cfg] = await Promise.all([api('/setup/chatgpt'), api('/settings')]);
+  state.setup.chatgpt = next;
+  Object.assign(state, { settings: cfg.settings, models: cfg.models, efforts: cfg.efforts, catalog: cfg.catalog, providers: cfg.providers });
+  if (state.view === 'setup') drawChatgptCard(setup, true);
+  else chatgptInSettings();
 }
 
 function chatgptInSettings() {

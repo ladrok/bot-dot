@@ -30,11 +30,14 @@ async function loadClaudeCard(fresh = true) {
   // A check that could not tell says its own sentence, never "Not signed in"; the way to sign in stays.
   const unknown = claudeUnknown(c);
   const out = claudeOut(c); // the subscription is Claude's connection and is signed out
-  const body = c.installed === false ? tr("Claude Code isn't installed on this machine, so bots can't run.")
+  const hasPlan = !!state.setup.chatgpt;
+  const body = c.installed === false ? (hasPlan
+    ? tr("Claude Code isn't installed on this machine.")
+    : tr("Claude Code isn't installed on this machine, so bots can't run."))
     : unknown ? esc(unknown)
     : claudeOnOwn(c) ? claudeOnOwn(c) + claudeProviderNote(c)
     : claudeOutOnProvider(c) ? claudeOutOnProviderSays(c)
-    : (out ? (claudeProviders(c).length ? tr("Not signed in, so Claude's models can't run.") : tr("Not signed in, so bots can't run."))
+    : (out ? (hasPlan || claudeProviders(c).length ? tr("Not signed in, so Claude's models can't run.") : tr("Not signed in, so bots can't run."))
       : c.fromEnv ? tr("Signed in with a token from the server's settings.")
       : c.email ? tr('Signed in with {email}.', { email: `<b>${esc(c.email)}</b>` }) : tr('Signed in.')) + claudeKeyNote(c) + claudeProviderNote(c);
   const keys = claudeKeyActions(c, signingIn || keyOpen).join(' · ');

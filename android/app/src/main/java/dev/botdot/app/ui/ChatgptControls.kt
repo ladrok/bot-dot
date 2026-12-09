@@ -104,7 +104,7 @@ internal fun ChatgptControls(api: Api, initial: ChatgptPlan, inSetup: Boolean = 
                     } }, enabled = !busy) { Text(tr("Sign out")) }
                 }
             }
-            if (connection.status == "ready" && !inSetup) {
+            if ((connection.status == "ready" || connection.background) && !inSetup) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(connection.background, { allowed -> act { api.chatgptBackground(connection.id, allowed) } }, enabled = !busy)
                     Text(tr("Allow background work"))

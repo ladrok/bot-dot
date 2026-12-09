@@ -371,11 +371,16 @@ function wireClaudeKey(root, c, redraw) {
 const opensSetup = (s) => !!s && (!s.done || (!s.chatgptModel && !s.claude?.loggedIn && !claudeUnknown(s.claude)));
 // Setup's Claude item: signed in, a check that could not tell (its sentence, and the way to sign in stays), or the step to do.
 // keyOpen: the API key's box is open.
-function claudeSetupItem(c, signingIn, keyOpen = false) {
+function claudeSetupItem(c, signingIn, keyOpen = false, hasPlan = false) {
   const signIn = c.installed === false || signingIn ? '' : `<button class="btn primary" id="claude-login">${tr('Sign in to Claude')}</button>`;
   const keys = claudeKeyActions(c, signingIn || keyOpen);
   const links = (list) => list.join(' · ');
   if (claudeUnknown(c)) return setupItem({ state: 'todo', icon: '✳︎', title: 'Claude', body: esc(claudeUnknown(c)), action: [signIn, links(keys)].filter(Boolean).join(' ') });
+  if (hasPlan && !c.loggedIn) return setupItem({
+    state: 'off', icon: '✳︎', title: 'Claude',
+    body: c.installed === false ? tr("Claude Code isn't installed on this machine.") : tr('Signed out'),
+    action: [signIn, links(keys)].filter(Boolean).join(' '),
+  });
   if (claudeOnOwn(c)) return setupItem({ state: 'ok', icon: '✳︎', title: 'Claude', body: claudeOnOwn(c) + claudeProviderNote(c), action: links(keys) });
   return c.loggedIn
     ? setupItem({
@@ -409,7 +414,7 @@ function drawSetup() {
   const unknown = !!claudeUnknown(c);
   const ready = c.loggedIn || s.chatgptReady;
   const keyOpen = !!state.setupKey && !signingIn;
-  const claude = claudeSetupItem(c, signingIn, keyOpen) + (keyOpen ? claudeKeyBox(false) : '') + (state.setupProvider && !signingIn ? claudeProviderBox(false) : '');
+  const claude = claudeSetupItem(c, signingIn, keyOpen, !!s.chatgpt) + (keyOpen ? claudeKeyBox(false) : '') + (state.setupProvider && !signingIn ? claudeProviderBox(false) : '');
   const loginBox = signingIn ? `<div class="card setup-login">
       <ol>
         <li><a class="btn primary" href="${esc(state.setupLogin.url)}" target="_blank" rel="noopener">${tr('Open the sign-in page')}</a><span class="muted">${tr('Sign in, allow access, and copy the code it shows.')}</span></li>

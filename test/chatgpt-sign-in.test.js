@@ -54,7 +54,8 @@ async function openAI(t) {
     if (req.url === '/v1/responses') {
       res.writeHead(200, { 'Content-Type': 'text/event-stream' });
       const body = JSON.parse(raw);
-      const data = fixture.event ?? { type: 'response.completed', response: { status: 'completed' } };
+      const runEvent = body.observed && req.headers.authorization.startsWith('Bearer fixture-') && fixture.runEvent;
+      const data = runEvent || fixture.event || { type: 'response.completed', response: { status: 'completed' } };
       if (fixture.native && !fixture.event) {
         const text = 'Codex used the ChatGPT plan.';
         const item = { id: 'msg_1', type: 'message', phase: 'final_answer', role: 'assistant', content: [{ type: 'output_text', text, annotations: [] }], status: 'completed' };
@@ -352,6 +353,20 @@ test('the Chief and two bots use the selected plan through the private proxy whi
   const followup = await srv.api(`/bots/${a.id}/run`, { method: 'POST', body: { prompt: 'Add a conclusion' } });
   assert.equal((await srv.finished(followup.data.id)).status, 'success');
   assert.match(provider.calls.at(-1).raw, /Write the report/);
+
+  provider.runEvent = { type: 'response.failed', response: { error: { code: 'subscription_sharing_usage_limit_exceeded' } } };
+  const failed = await srv.api(`/bots/${a.id}/run`, { method: 'POST', body: { prompt: 'Try the ChatGPT plan' } });
+  assert.equal((await srv.finished(failed.data.id)).status, 'error');
+  const held = (await srv.api('/setup/chatgpt')).data.connections[0];
+  assert.equal(held.status, 'held');
+  assert.equal(held.backAt, undefined);
+  const queued = await srv.api(`/bots/${a.id}/run`, { method: 'POST', body: { prompt: 'Wait for the connection' } });
+  assert.equal(queued.data.status, 'queued');
+  const otherKey = await srv.api(`/bots/${separate.id}/run`, { method: 'POST', body: { prompt: 'The other connection still works' } });
+  assert.equal((await srv.finished(otherKey.data.id)).status, 'success');
+  provider.runEvent = null;
+  await srv.api('/setup/chatgpt/' + id + '/check', { method: 'POST' });
+  assert.equal((await srv.finished(queued.data.id)).status, 'success');
 });
 
 test('background consent applies when a scheduled job starts, and cannot authorize a shared room', async (t) => {

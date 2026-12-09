@@ -85,6 +85,7 @@ import dev.botdot.app.answerview.AnswerViews
 import dev.botdot.app.answerview.ReplyPart
 import dev.botdot.app.answerview.AnswerViewLive
 import dev.botdot.app.answerview.ViewNode
+import dev.botdot.app.answerview.ViewMedia
 import dev.botdot.app.answerview.flag
 import dev.botdot.app.answerview.media
 import dev.botdot.app.answerview.number
@@ -684,18 +685,20 @@ private fun ViewCallout(n: ViewNode) {
 
 // ---- media ----
 
-/** An image through botdot, never from the host: an https address as a product photo is (/product-image), a file of the bot's by its path. */
+/** The API path of a picture, or null if the reply has no bot folder to open it from. */
+internal fun viewPicturePath(media: ViewMedia, botId: String?, linkFilePaths: Boolean): String? = when {
+    !media.isFile -> "/product-image?url=" + Api.enc(media.value)
+    linkFilePaths && botId != null -> DocumentView.pathFile(botId, media.value)
+    else -> null
+}
+
 @Composable
-internal fun ViewPicture(media: dev.botdot.app.answerview.ViewMedia?, alt: String, modifier: Modifier, scale: ContentScale) {
+internal fun ViewPicture(media: ViewMedia?, alt: String, modifier: Modifier, scale: ContentScale) {
     val p = LocalPaper.current
     val api by BotDotApp.of(LocalContext.current).api.collectAsState()
     val bot = LocalProductSaver.current
-    val a = api
-    val src = when {
-        media == null || a == null -> null
-        media.isFile -> bot?.let { a.url(DocumentView.pathFile(it, media.value)) }
-        else -> a.url("/product-image?url=" + Api.enc(media.value))
-    }
+    val linkFilePaths = LocalAnswerFilePaths.current
+    val src = media?.let { viewPicturePath(it, bot, linkFilePaths) }?.let { api?.url(it) }
     var failed by remember(src) { mutableStateOf(false) }
     // The alt is the box's own words, so it is read whether the picture came, failed or was never asked for.
     Box(modifier.clip(Radius.small).background(p.sunk).clearAndSetSemantics { contentDescription = alt }, contentAlignment = Alignment.Center) {
@@ -736,7 +739,7 @@ private fun ViewGallery(n: ViewNode) {
 @Composable
 private fun ViewFileRow(media: dev.botdot.app.answerview.ViewMedia?, title: String, caption: String?, icon: androidx.compose.ui.graphics.vector.ImageVector, kind: String) {
     val p = LocalPaper.current
-    val paths = LocalPathActions.current
+    val paths = if (LocalAnswerFilePaths.current) LocalPathActions.current else null
     val path = media?.takeIf { it.isFile }?.value
     val open = if (paths != null && path != null) ({ paths.open(path, path.substringAfterLast('/')) }) else null
     Row(

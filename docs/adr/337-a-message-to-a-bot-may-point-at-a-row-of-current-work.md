@@ -1,4 +1,4 @@
-# ADR-336: A message to a bot may point at a row of Current work
+# ADR-337: A message to a bot may point at a row of Current work
 
 - **Status:** Accepted
 - **Owning task:** [#2151](https://github.com/ladrok/bot-dot/issues/2151)

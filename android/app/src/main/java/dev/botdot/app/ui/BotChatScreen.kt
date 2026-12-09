@@ -341,7 +341,7 @@ fun BotChatScreen(app: BotDotApp, botId: String, shared: List<Uri>, sharedText: 
                                 val steps = RunSteps.shows(r)
                                 if (steps) StepLine(r, runLines[r.id], maxOf(runSteps[r.id] ?: 0, r.steps?.count ?: 0), r.waitsForOk || r.id in heldRuns, bot?.color,
                                     open = RunSteps.open(stepsOpen, r), onOpen = { if (it) stepsOpen[r.id] = r.isRunning else stepsOpen.remove(r.id) }, onStop = { vm.stop(r.id) })
-                                val theirs = @Composable { ViewReplyScope(r.id) {
+                                val theirs = @Composable { ViewReplyScope(r.id, linkFilePaths = r.linkFilePaths) {
                                     val asksHere = (r.id in askedIn || (r.id == lastReply && !r.asks)) && r.status == "success"
                                     TheirSide(r, open = r.id in opened, asksOpen = asksHere, features = features, timed = steps, draft = vm.drafts[r.id], plan = r.plan?.takeIf { r.id != planView?.id },
                                         learned = dev.botdot.app.data.LearnedChips.of(r, features).map { x -> x.text to when (val to = dev.botdot.app.data.LearnedChips.open(x)) { dev.botdot.app.data.LearnedChips.Open.Jobs -> onJobs; is dev.botdot.app.data.LearnedChips.Open.Settings -> ({ onLearned(to.skill) }); null -> null } })
@@ -407,6 +407,7 @@ private fun drawsAsked(r: Run): Boolean = !r.inbox.isNullOrEmpty() || when (Unre
 @Composable
 private fun TheirSide(r: Run, open: Boolean = false, asksOpen: Boolean, features: Collection<String>? = null, draft: String? = null, plan: Plan? = null, learned: List<Pair<String, (() -> Unit)?>> = emptyList(), timed: Boolean = false) {
     val p = LocalPaper.current
+    val paths = LocalPathActions.current.takeIf { r.linkFilePaths }
     // [timed]: its step line says how long it took (#636), and its reply has no footer.
     val footer = if (timed) "" else listOf(shortTime(r.endedAt ?: r.startedAt), RunSteps.took(r.startedAt, r.endedAt)).filter { it.isNotEmpty() }.joinToString(" · ")
     // What it learned is the server's line where the server writes it (`memory-chips`): printed whole. Before, cut as it was.
@@ -424,7 +425,7 @@ private fun TheirSide(r: Run, open: Boolean = false, asksOpen: Boolean, features
     val reply: @Composable () -> Unit = {
         TheirBubble(footer, copyText = text, chips = learned, wholeChips = whole, plain = true) {
             Column {
-                MarkdownText(tables = true, text = (if (folded != null && !more) folded else text).ifBlank { if (r.files.isNullOrEmpty() && r.pages.isEmpty() && r.reconnect.isEmpty()) tr("Done.") else "" })
+                MarkdownText(tables = true, text = (if (folded != null && !more) folded else text).ifBlank { if (r.files.isNullOrEmpty() && r.pages.isEmpty() && r.reconnect.isEmpty()) tr("Done.") else "" }, paths = paths)
                 if (folded != null && !more) Text(tr("More"), color = p.muted, fontSize = Type.s14, modifier = Modifier.clip(Radius.small).clickable { more = true }.padding(top = Space.s8, bottom = Space.s4))
                 OpenAsDocument(text, r.botName); BotFilesRow(r.files); PageChips(r.botId, r.pages); ReconnectCards(r.reconnect, r.botId); PlanFold(plan)
             }
@@ -446,7 +447,7 @@ private fun TheirSide(r: Run, open: Boolean = false, asksOpen: Boolean, features
     when (r.status) {
         // No bubble while it works: the status line says it; only what it attached so far. From a server with drafts,
         // the reply as it is written so far stands in the reply's place and grows there (ReplyDraft).
-        "running" -> if (draft.isNullOrEmpty()) BotFilesRow(r.files) else TheirBubble(plain = true) { Column { MarkdownText(draftSource(draft), copy = false, draft = true); BotFilesRow(r.files) } }
+        "running" -> if (draft.isNullOrEmpty()) BotFilesRow(r.files) else TheirBubble(plain = true) { Column { MarkdownText(draftSource(draft), paths = paths, copy = false, draft = true); BotFilesRow(r.files) } }
         "success" -> reply()
         else -> when (val ended = endedWords(r, features)) {
             // A stopped run the server says nothing of, and every stopped run of a botdot from before `ended-by`.

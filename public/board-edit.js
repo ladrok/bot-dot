@@ -9,7 +9,7 @@
   const X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   const on = () => (state.features || []).includes('card-edit');
 
-  // The tile the pencil points at, and the work reference in each bot's draft (ADR 336).
+  // The tile the pencil points at, and the work reference in each bot's draft (ADR 337).
   let target = null;
   const workDrafts = new Map();
   const openWork = () => state.view === 'bot' ? workDrafts.get(state.botId) : null;

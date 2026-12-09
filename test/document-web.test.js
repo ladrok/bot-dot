@@ -6,11 +6,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const { cut, read, esc, words } = require('./web-page');
+const { cut, read, esc, words, element } = require('./web-page');
 
 const { cases } = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'document-cases.json'), 'utf8'));
 const page = vm.createContext({ ...words, esc });
-vm.runInContext(`${cut('function md(src, botId, tables = false)', '// Link bare web addresses after rendering')}
+vm.runInContext(`${cut('function md(', '// Link bare web addresses after rendering')}
   this.mdBlocks = mdBlocks;`, page);
 vm.runInContext(read('document.js'), page);
 const { DocPage, mdBlocks } = page;
@@ -50,6 +50,31 @@ test('the boot opens a document address as the document alone; every chat draws 
   const html = read('index.html');
   assert.ok(html.indexOf('/document.js') < html.indexOf('/app.js'), 'loaded before app.js');
   assert.match(read('style.css'), /body\.doc-mode > \.app \{ display: none; \}/);
+});
+
+test('a run opened as a document follows the reply’s file link policy', async () => {
+  const view = element({ '.doc-md': element(), '.doc-toc': element() });
+  const ctx = vm.createContext({
+    ...words, esc, URL, state: { features: ['document-viewer'] },
+    document: element({}, { body: element({}, { append() {} }), createElement: () => view }),
+    addEventListener() {},
+  });
+  vm.runInContext(`${cut('function md(', 'function linkifyChat(root)')}
+    ${read('document.js')}
+    Object.assign(this, { md, mdBlocks });`, ctx);
+  const run = { botId: 'manager', result: 'Saved \`report.pdf\`. [Status](https://example.com/status)' };
+  const show = (flags) => ctx.DocPage.show('#doc/run/follow', {
+    esc, md: ctx.md, mdBlocks: ctx.mdBlocks, api: async (src) => {
+      assert.equal(src, '/runs/follow');
+      return { ...run, ...flags };
+    },
+  });
+  await show({ linkFilePaths: false });
+  assert.match(view.innerHTML, /<code>report\.pdf<\/code>/);
+  assert.doesNotMatch(view.innerHTML, /\/bots\/manager\/path/);
+  assert.match(view.innerHTML, /href="https:\/\/example\.com\/status"/);
+  await show({});
+  assert.match(view.innerHTML, /\/bots\/manager\/path\?path=report\.pdf/);
 });
 
 // Save to Google Docs from the Export menu (#378): the tap used to set the address to /#connectors, which changed nothing

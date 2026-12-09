@@ -94,7 +94,7 @@ class BotDotApp : Application(), SingletonImageLoader.Factory {
     /** The board tile the owner pointed at with its pencil (ADR 276): the chip in the project's chat and the ring on the tile, until it is sent or taken off. */
     var cardTarget by androidx.compose.runtime.mutableStateOf<dev.botdot.app.data.CardEdit.Target?>(null)
 
-    /** Work references stay with each bot's draft while the owner moves between chats (ADR 336). */
+    /** Work references stay with each bot's draft while the owner moves between chats (ADR 337). */
     val workTargets = androidx.compose.runtime.mutableStateMapOf<String, dev.botdot.app.data.CardEdit.Target>()
 
     /** Words to start a new Chief chat with, taken once by the chat that opens (the Company's "Change direction"). */

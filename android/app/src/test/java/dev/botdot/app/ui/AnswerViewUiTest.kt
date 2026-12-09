@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -25,6 +27,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import dev.botdot.app.answerview.AnswerViews
+import dev.botdot.app.answerview.ViewMedia
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -47,6 +50,30 @@ class AnswerViewUiTest {
     private fun fence(json: String) = "```ui\n$json\n```"
     private fun show(reply: String, draft: Boolean = false, catalog: AnswerViews? = views, tables: Boolean = false) =
         rule.setContent { CompositionLocalProvider(LocalAnswerViews provides catalog) { Column { MarkdownText(reply, draft = draft, tables = tables) } } }
+
+    @Test fun aDelegatedReplyDoesNotOpenAFileFromTheAskingBotsFolder() {
+        val opened = mutableListOf<String>()
+        val paths = PathActions("Manager", open = { path, _ -> opened += path }, menu = {})
+        val code = fence("""{"alt":"Report","root":{"type":"file","src":"report.pdf","title":"Report"}}""")
+        var linkFilePaths by mutableStateOf(false)
+        rule.setContent {
+            CompositionLocalProvider(LocalAnswerViews provides views, LocalPathActions provides paths) {
+                ViewReplyScope("reply", linkFilePaths = linkFilePaths) { MarkdownText(code) }
+            }
+        }
+        rule.onNodeWithContentDescription("File: Report").assert(!hasClickAction())
+        rule.runOnIdle { linkFilePaths = true }
+        rule.onNodeWithContentDescription("File: Report").performClick()
+        rule.runOnIdle { assertEquals(listOf("report.pdf"), opened) }
+    }
+
+    @Test fun aDelegatedReplyCanShowAPictureFromTheWeb() {
+        val local = ViewMedia("file", "03-setup.png")
+        val remote = ViewMedia("https", "https://example.com/image.png")
+        assertEquals(null, viewPicturePath(local, "manager", linkFilePaths = false))
+        assertEquals("/bots/manager/path?path=03-setup.png", viewPicturePath(local, "manager", linkFilePaths = true))
+        assertEquals("/product-image?url=https%3A%2F%2Fexample.com%2Fimage.png", viewPicturePath(remote, "manager", linkFilePaths = false))
+    }
 
     @Test fun aKpiAndATableAreDrawnWithWhereTheirNumbersCameFrom() {
         show("Here it is.\n\n" + fence("""{"alt":"Users and plans","root":{"type":"stack","children":[

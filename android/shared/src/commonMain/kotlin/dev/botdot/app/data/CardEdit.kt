@@ -35,7 +35,7 @@ object CardEdit {
 
     fun id(card: ProjectCard): String = "card:${card.id}"
 
-    /** A Current work row only points at the bot's own chat (ADR 336). */
+    /** A Current work row only points at the bot's own chat (ADR 337). */
     fun workTarget(project: String, row: OverviewEntry, features: Collection<String>): Target? {
         val bot = row.botId ?: return null
         if (WORK_CHAT !in features || row.groupId != null || row.chatId != null) return null

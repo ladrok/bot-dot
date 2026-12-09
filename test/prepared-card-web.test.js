@@ -10,7 +10,7 @@ const state = { features: ['prepared-actions', 'prepared-cards'], bots: [], runs
 const page = vm.createContext({ ...noDrafts, ...words, esc, state, CHIEF_COLOR: '#d85a30', msgTime: () => '07:31', copyBtn: () => '', choicesHTML: (c) => (c?.length ? `<choices:${c.join('|')}>` : ''), questionsHTML: () => '', botLabel: (b) => b.name });
 vm.runInContext(read('unread.js'), page);
 vm.runInContext(read('ratings.js'), page);
-vm.runInContext(`${cut('function md(src, botId, tables = false)', '// Link bare web addresses after rendering')}
+vm.runInContext(`${cut('function md(', '// Link bare web addresses after rendering')}
   ${cut('const fmtSize = ', '// Files botdot already has')}
   ${cut('function actionBot(a)', '// What Approve sends to answer')}
   Object.assign(this, { chiefBubble });`, page);

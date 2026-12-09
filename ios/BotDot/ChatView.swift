@@ -37,7 +37,7 @@ struct ChatView: View {
                     if let s = model.state {
                         Color.clear.frame(height: 1).onAppear { model.loadOlder() }
                         ForEach(s.runs.reversed(), id: \.run.id) { r in
-                            RunRow(view: r, paths: s.opensFiles, stops: model.state?.boxStops == false, onStop: { model.stopRun(r.run.id) },
+                            RunRow(view: r, paths: s.opensFiles && r.run.linkFilePaths, stops: model.state?.boxStops == false, onStop: { model.stopRun(r.run.id) },
                                    color: s.bot?.color, onAnswer: { await model.answer(r.run.id, $0) },
                                    onAnswers: { await model.answerQuestions(r.run.id, $0) },
                                    onDismiss: { await model.dismissChoices(r.run.id, $0) },

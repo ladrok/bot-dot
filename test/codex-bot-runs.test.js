@@ -6,6 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
 const { startServer, makeBot, waitFor, heldRun, self, streamOf, fakeConnectedApp, fakeMcpRemote, fakeDocker, zip } = require('./helpers');
+const { turnOn, call } = require('./call-helpers');
 
 const CODEX = path.join(__dirname, 'fixtures', 'fake-codex.js');
 const BROKER = process.env.BOT_DOT_TEST_CODEX_BROKER === '1';
@@ -101,8 +102,8 @@ test('a Codex look has its own read-only botdot tools when Claude is unavailable
   assert.deepEqual((await srv.api('/chief')).data.chats, []);
 });
 
-test('a Chief job explains that it needs a Claude model when the Chief uses Codex', async (t) => {
-  const { requests, url } = await responses(t, (res) => res.end('data: {}\n\n'));
+test('a Chief job uses the selected Codex model and reports in the Chief chat', async (t) => {
+  const { requests, url } = await responses(t, (res) => res.end('data: {"fixture":{"text":"The weekly report is ready."}}\n\n'));
   const srv = await withOpenAI(t, CODEX, url);
   const settings = await srv.api('/settings', { method: 'PUT', body: { chiefModel: 'codex:gpt-5.4' } });
   assert.equal(settings.status, 200);
@@ -118,9 +119,181 @@ test('a Chief job explains that it needs a Claude model when the Chief uses Code
     const { data: detail } = await srv.api(`/chief/chats/${chat.id}`);
     return detail.messages.find((message) => message.job?.id === job.data.id);
   }, { what: 'the Chief job’s message' });
-  assert.match(note.text, /This Chief of Staff task needs a Claude model\./);
-  assert.deepEqual(requests, []);
+  assert.equal(note.text, 'The weekly report is ready.');
+  assert.equal(requests[0]?.model, 'gpt-5.4');
+  assert.match(requests[0].observed.prompt, /Summarize the week/);
+  assert.deepEqual(requests[0].toolsListed.botdot.sort(), ['get_bot', 'get_run', 'list_bots', 'list_runs', 'recall']);
   assert.deepEqual(srv.runs(), []);
+});
+
+test('scheduled and called AI jobs use the bot’s Codex model and keep their reporting rules', async (t) => {
+  const { requests, url } = await responses(t, (res) => res.end('data: {"fixture":{"text":"The check is complete."}}\n\n'));
+  const srv = await withOpenAI(t, CODEX, url);
+  await srv.api('/settings/quiet-hours', { method: 'PUT', body: { start: 0, end: 0 } });
+  const bot = await makeBot(srv, { name: 'Report bot', model: 'codex:gpt-5.4-mini' });
+  const jobs = `/bots/${bot.id}/jobs`;
+  const scheduled = (await srv.api(jobs, { method: 'POST', body: { name: 'Scheduled check', kind: 'ai', cron: '* * * * *', prompt: 'Check the schedule.', notify: 'always' } })).data;
+  const called = (await srv.api(jobs, { method: 'POST', body: { name: 'Called check', kind: 'ai', cron: '0 4 1 1 *', prompt: 'Check the device.', notify: 'report-only' } })).data;
+  const key = await turnOn(srv, bot, called);
+  await srv.tick();
+  const finished = await waitFor(async () => (await srv.api(`/runs?botId=${bot.id}`)).data.find((r) => r.jobId === scheduled.id && r.status !== 'running'), { what: 'the scheduled Codex job' });
+  assert.equal(finished.status, 'success', finished.error);
+  assert.equal(finished.reporting, 'delivered');
+  const response = await call(srv, bot, called, key, { body: 'DEVICE_BODY' });
+  assert.equal(response.status, 202, JSON.stringify(response.data));
+  const calledRun = await srv.finished(response.data.runId);
+  assert.equal(calledRun.status, 'success', calledRun.error);
+  assert.deepEqual(calledRun.outside, ['call']);
+  assert.equal(calledRun.reporting, 'quiet');
+  const inputs = requests.filter((r) => r.observed.prompt.includes('Check the'));
+  assert.deepEqual(inputs.map((r) => r.model), ['gpt-5.4-mini', 'gpt-5.4-mini']);
+  assert.match(inputs[1].observed.prompt, /Check the device\.[\s\S]*<call-body>\nDEVICE_BODY/);
+});
+
+test('a job failure waits through quiet hours and only the first failure reaches the chat', async (t) => {
+  const { url } = await responses(t, (res) => res.end('data: {"type":"error"}\n\n'));
+  const srv = await withOpenAI(t, CODEX, url);
+  const hour = new Date().getUTCHours();
+  await srv.api('/settings/quiet-hours', { method: 'PUT', body: { start: hour, end: (hour + 2) % 24, timeZone: 'UTC' } });
+  const bot = await makeBot(srv, { name: 'Report bot', model: 'codex:gpt-5.4-mini' });
+  const jobs = `/bots/${bot.id}/jobs`;
+  const job = (await srv.api(jobs, { method: 'POST', body: { name: 'Failing check', kind: 'ai', cron: '* * * * *', prompt: 'Check the schedule.' } })).data;
+  const finished = (n) => waitFor(async () => {
+    const list = (await srv.api(`/runs?botId=${bot.id}`)).data.filter((r) => r.jobId === job.id && r.status === 'error');
+    return list.length === n && list;
+  }, { what: `failure ${n}` });
+  await srv.tick();
+  const [first] = await finished(1);
+  assert.equal(first.reporting, 'held');
+  await srv.tick();
+  const [second] = await finished(2);
+  assert.notEqual(first.id, second.id);
+  assert.equal(second.reporting, 'quiet');
+  await srv.api(`${jobs}/${job.id}`, { method: 'PUT', body: { enabled: false } });
+  await srv.api('/settings/quiet-hours', { method: 'PUT', body: { start: 0, end: 0 } });
+  await srv.tick();
+  assert.equal((await srv.api(`/runs/${first.id}`)).data.reporting, 'delivered');
+  assert.equal((await srv.api(`/runs/${first.id}`)).data.row.failures, 2);
+  assert.equal((await srv.api(`/runs/${second.id}`)).data.reporting, 'quiet');
+});
+
+test('only jobs on the limited or lost Codex connection wait', async (t) => {
+  const { projectKeyProvider, firstKey, secondKey } = require('./fixtures/openai-project-key');
+  const upstream = await projectKeyProvider();
+  t.after(() => upstream.close());
+  const srv = await withOpenAI(t, CODEX, upstream.url, {}, { key: 'operator-preview' });
+  const setup = '/setup/openai-project-key';
+  const connect = (key) => srv.api(setup, { method: 'PUT', body: { key } });
+  assert.equal((await connect(firstKey)).status, 200);
+  const held = await makeBot(srv, { name: 'Project key bot', model: 'codex:project-key:gpt-5.4-mini' });
+  const free = await makeBot(srv, { name: 'Other bot', model: 'codex:gpt-5.4' });
+  const addJob = async (bot, name, extra = {}) => {
+    const made = await srv.api(`/bots/${bot.id}/jobs`, { method: 'POST', body: { name, kind: 'ai', cron: '0 4 1 1 *', prompt: name, ...extra } });
+    assert.equal(made.status, 201, JSON.stringify(made.data));
+    return made.data;
+  };
+  const start = (bot, job) => srv.api(`/bots/${bot.id}/jobs/${job.id}/run`, { method: 'POST' });
+  const first = await addJob(held, 'Find the limit');
+  const waiting = await addJob(held, 'Wait for the connection');
+  const independent = await addJob(free, 'Finish independently');
+  const script = await addJob(held, 'Local script', { kind: 'script', script: 'printf "script still runs\\n"', aiWhen: 'never' });
+  assert.equal((await srv.api(`/bots/${held.id}/jobs/${script.id}/approve`, { method: 'POST' })).status, 200);
+  upstream.limited.add(firstKey);
+  assert.equal((await srv.finished((await start(held, first)).data.run.id)).status, 'error');
+  assert.equal((await srv.api(setup)).data.status, 'limited');
+  assert.equal((await start(held, waiting)).data.queued, true);
+  assert.equal((await start(held, script)).data.started, 'script');
+  await waitFor(async () => (await srv.api(`/runs?botId=${held.id}`)).data.find((r) => r.jobId === script.id && r.status === 'success'), { what: 'the script job on the held bot' });
+  assert.equal((await srv.finished((await start(free, independent)).data.run.id)).status, 'success');
+  assert.equal((await srv.api(setup, { method: 'DELETE' })).status, 200);
+  assert.equal((await start(held, waiting)).data.queued, true);
+  assert.equal((await srv.finished((await start(free, independent)).data.run.id)).status, 'success');
+  assert.equal(upstream.requests.filter((r) => r.body?.observed?.prompt === waiting.name).length, 0);
+  assert.equal((await connect(secondKey)).status, 200);
+  const recovered = await waitFor(async () => (await srv.api(`/runs?botId=${held.id}`)).data.find((r) => r.jobId === waiting.id && r.status === 'success'), { what: 'the Codex job waiting for its connection' });
+  assert.equal(recovered.result, 'Reply from the local OpenAI test provider.');
+  assert.deepEqual(upstream.requests.filter((r) => r.body?.observed?.prompt === waiting.name).map((r) => r.key), [secondKey]);
+});
+
+test('a Board tap gives its saved task to the selected Codex bot without making it the owner’s words', async (t) => {
+  const { requests, url } = await responses(t, (res) => fixtureReply(res, { text: 'The Board task is done.' }));
+  const srv = await withOpenAI(t, CODEX, url);
+  const bot = await makeBot(srv, { name: 'Board bot', model: 'codex:gpt-5.4-mini' });
+  const tile = await srv.api('/dashboard/tiles', { method: 'POST', body: { bot: bot.id, title: 'Board task', kind: 'button', do: { type: 'bot', message: 'Check the Board task.' } } });
+  assert.equal(tile.status, 201, JSON.stringify(tile.data));
+  const tapped = await srv.api(`/dashboard/tiles/${tile.data.id}/tap`, { method: 'POST' });
+  assert.equal(tapped.status, 200, JSON.stringify(tapped.data));
+  const done = await srv.finished(tapped.data.runId);
+  assert.equal(done.othersWords, true);
+  assert.equal(done.result, 'The Board task is done.');
+  const request = requests.find((r) => r.observed.prompt === 'Check the Board task.');
+  assert.equal(request.model, 'gpt-5.4-mini');
+  assert.match(request.observed.instructions, /written for the owner by a bot or the Chief of Staff/);
+});
+
+test('a project Board card uses the Chief’s Codex connection and gets only its project inputs', async (t) => {
+  const { requests, url } = await responses(t, (res, { observed }) => {
+    if (!observed.prompt.includes('<ask>') || !observed.instructions.includes('```card')) return fixtureReply(res, { text: '{"title":"Project count","questions":[],"reads":"own"}' });
+    fixtureReply(res, {
+      text: '```card\n{"title":"Project count","value":"7","how":"Read the project folder."}\n```',
+      calls: [{ server: 'botdot', tool: 'list_bots', expectError: true }],
+    });
+  });
+  const srv = await withOpenAI(t, CODEX, url, { BOT_DOT_CARDS_EVERY_MS: '200' });
+  await srv.api('/settings', { method: 'PUT', body: { chiefModel: 'codex:gpt-5.4-mini' } });
+  await srv.api('/company', { method: 'POST', body: { start: 'fernhill.app' } });
+  const co = (await srv.api('/company')).data.company;
+  fs.writeFileSync(path.join(srv.data, 'company.json'), JSON.stringify({ ...co, phase: 'running', startedAt: new Date().toISOString() }));
+  const added = await srv.api('/company/cards', { method: 'POST', body: { ask: 'Read the count from the project folder' } });
+  assert.equal(added.status, 201, JSON.stringify(added.data));
+  const id = added.data.cards.at(-1).id;
+  const card = await waitFor(async () => {
+    const got = (await srv.api('/company')).data.company.cards.find((c) => c.id === id);
+    return ['ready', 'failed'].includes(got?.state) && got;
+  }, { what: 'the Codex Board card to finish' });
+  assert.equal(card.state, 'ready', JSON.stringify(card));
+  assert.equal(card.body.value, '7');
+  const build = requests.find((r) => r.observed.instructions.includes('```card'));
+  assert.equal(build.model, 'gpt-5.4-mini');
+  assert.deepEqual(build.toolsListed, { botdot: ['list_project_files', 'read_project_file'] });
+});
+
+test('a bot’s watch reads without a model and wakes the selected Codex bot once', async (t) => {
+  let ready = false;
+  const site = http.createServer((req, res) => res.end(JSON.stringify({ state: ready ? 'ready' : 'waiting' })));
+  site.listen(0, '127.0.0.1');
+  await once(site, 'listening');
+  t.after(() => { site.closeAllConnections(); return new Promise((resolve) => site.close(resolve)); });
+  const { requests, url } = await responses(t, (res, { observed }) => fixtureReply(res, observed.prompt === 'Watch the service.' ? {
+    text: 'I’ll watch the service.', calls: [{ server: 'self', tool: 'watch', args: {
+      name: 'Service ready', url: `http://127.0.0.1:${site.address().port}/status`, path: 'state', is: 'ready', then: 'Tell the owner the service is ready.', every: 1,
+    }, expectError: false }],
+  } : { text: 'The service is ready.' }));
+  const srv = await withOpenAI(t, CODEX, url, { BOT_DOT_WATCH_LOCAL: '1', BOT_DOT_WATCH_TICK_MS: '100', BOT_DOT_WATCH_MINUTE_MS: '200', BOT_DOT_LOOK_ON_DEMAND: '1' });
+  const bot = await makeBot(srv, { name: 'Watch bot', model: 'codex:gpt-5.4-mini' });
+  assert.equal((await srv.finished((await run(srv, bot, 'Watch the service.')).id)).status, 'success', fixtureError(srv, bot));
+  assert.equal((await srv.api(`/bots/${bot.id}/watches`)).data.length, 1);
+  const chiefWatch = await srv.api('/chief/watches', { method: 'POST', body: {
+    name: 'Service check', url: `http://127.0.0.1:${site.address().port}/status`, path: 'state', is: 'ready', then: 'Mention the service check.', every: 1,
+  } });
+  assert.equal(chiefWatch.status, 201, JSON.stringify(chiefWatch.data));
+  assert.equal(requests.length, 1);
+  ready = true;
+  const landed = await waitFor(async () => (await srv.api(`/runs?botId=${bot.id}`)).data.find((r) => r.trigger === 'watch' && r.status === 'success'), { what: 'the watch to wake its Codex bot' });
+  assert.equal(landed.watchName, 'Service ready');
+  assert.equal(landed.result, 'The service is ready.');
+  assert.deepEqual((await srv.api(`/bots/${bot.id}/watches`)).data, []);
+  assert.equal(requests.length, 2);
+  assert.equal(requests[1].model, 'gpt-5.4-mini');
+  assert.match(requests[1].observed.prompt, /data from outside[\s\S]*<then>\nTell the owner the service is ready\./);
+  await waitFor(async () => (await srv.api('/chief/reminders')).data.some((r) => r.text.includes('Service check')), { what: 'the Chief’s watch to become a check' });
+  await srv.api('/settings', { method: 'PUT', body: { chiefModel: 'codex:gpt-5.4' } });
+  await srv.api('/settings/quiet-hours', { method: 'PUT', body: { start: 0, end: 0 } });
+  const looked = await srv.api('/chief/look', { method: 'POST', body: { kind: 'look' } });
+  assert.equal(looked.data.posted, true, JSON.stringify(looked.data));
+  const chat = (await srv.api(`/chief/chats/${looked.data.chatId}`)).data;
+  assert.equal(chat.messages.at(-1).text, 'The service is ready.');
+  assert.equal(requests.at(-1).model, 'gpt-5.4');
 });
 
 test('signing out of Claude leaves an in-flight Codex look on its original connection', async (t) => {
@@ -505,6 +678,36 @@ const mcpList = (server, url = server.url) => fetch(url, {
   body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
 });
 
+test('a Codex replay uses the bot’s model and dry-run tools without writing to the app or chat', async (t) => {
+  const app = await fakeConnectedApp({ connected: ['gmail'] });
+  t.after(() => app.close());
+  const { requests, url } = await responses(t, (res, { observed }) => {
+    const replay = observed.instructions.includes('This run is a replay');
+    fixtureReply(res, replay ? { text: 'I would send the notice.', calls: [
+      { server: 'connectors', tool: 'connector_run', args: { app: 'gmail', action: 'GMAIL_READ' }, expectError: false },
+      sendMail(mail, { expectError: false, expect: 'dry run: not done' }),
+      { server: 'workspace', tool: 'write_file', args: { path: 'live.txt', content: 'must not be written' }, expectError: true },
+    ] } : { text: 'The notice is ready.' });
+  });
+  const srv = await withOpenAI(t, CODEX, url, { ...app.env, BOT_DOT_REPLAYS_PER_HOUR: '60', BOT_DOT_REPLAY_GAP_MS: '0' });
+  await app.connect(srv);
+  const bot = await makeBot(srv, { name: 'Mailer', model: 'codex:gpt-5.4-mini', connectors: ['gmail'], allowedTools: ['Read', 'Write'] });
+  const first = await run(srv, bot, 'Prepare the notice.');
+  assert.equal((await srv.finished(first.id)).status, 'success');
+  const note = (await srv.api('/memory/notes', { method: 'POST', body: { owner: '_shared', text: 'Keep notices short.' } })).data.note.id;
+  srv.reply(JSON.stringify({ proposals: [{ kind: 'skill', name: 'short-notices', description: 'Write notices', instructions: 'Keep them short.', bots: ['Mailer'], replaces: [note], reason: 'A how-to.' }] }));
+  assert.equal((await srv.asChief('/memory/review/chief', { method: 'POST' })).status, 200);
+  await cardFor(srv, (a) => a.kind === 'skill');
+  const replays = requests.filter((r) => r.observed.instructions.includes('This run is a replay'));
+  assert.deepEqual(replays.map((r) => r.model), ['gpt-5.4-mini', 'gpt-5.4-mini']);
+  assert.deepEqual(replays.map((r) => Object.keys(r.toolsListed).sort()), [['connectors', 'vault', 'workspace'], ['connectors', 'vault', 'workspace']]);
+  assert.deepEqual(replays[0].toolsListed.vault, ['list_logins', 'api_request']);
+  if (!BROKER) assert.equal((await mcpList(replays[0].servers.connectors)).status, 401);
+  assert.deepEqual(app.executed.filter((r) => r.action !== 'GMAIL_GET_PROFILE').map((r) => r.action), ['GMAIL_READ', 'GMAIL_READ']);
+  assert.deepEqual((await srv.api(`/runs?botId=${bot.id}`)).data.map((r) => r.id), [first.id]);
+  assert.equal(fs.existsSync(path.join(srv.data, 'workspaces', bot.id, 'live.txt')), false);
+});
+
 test('one approved Codex write uses the shown arguments while a bot on another connection works beside it', async (t) => {
   const app = await fakeConnectedApp({ connected: ['gmail'] });
   t.after(() => app.close());
@@ -688,6 +891,51 @@ test('a late yes after restart carries on only with the bot’s current model an
   assert.equal(last.servers.connectors, undefined);
   assert.notEqual(last.observed.token, requests[0].observed.token);
   assert.deepEqual(deliveredMail(app), []);
+});
+
+test('a queued call and a job’s unanswered card survive restart without repeating the earlier write', async (t) => {
+  const app = await fakeConnectedApp({ connected: ['gmail'] });
+  t.after(() => app.close());
+  const secondMail = { ...mail, subject: 'Second update' };
+  const { requests, url } = await responses(t, (res, { observed }) => {
+    if (observed.prompt.startsWith('botdot writes this')) return fixtureReply(res, {
+      text: 'The two updates are complete.', calls: [sendMail(mail, { expectError: true, expect: 'already sent' }), sendMail(secondMail)],
+    });
+    if (observed.prompt.includes('QUEUED_CALL_BODY')) return fixtureReply(res, { text: 'The queued check is complete.' });
+    return fixtureReply(res, { text: 'The updates are ready.', calls: [sendMail(), sendMail(secondMail)] });
+  });
+  const srv = await withOpenAI(t, CODEX, url, app.env);
+  await app.connect(srv);
+  const bot = await makeBot(srv, { name: 'Mailer', model: 'codex:gpt-5.4', connectors: ['gmail'] });
+  const createJob = async (name, notify = 'report-only') => (await srv.api(`/bots/${bot.id}/jobs`, {
+    method: 'POST', body: { name, kind: 'ai', cron: '0 4 1 1 *', prompt: name, notify },
+  })).data;
+  const mailJob = await createJob('Send the two updates');
+  const calledJob = await createJob('Check the queued device', 'always');
+  const key = await turnOn(srv, bot, calledJob);
+  const started = (await srv.api(`/bots/${bot.id}/jobs/${mailJob.id}/run`, { method: 'POST' })).data.run;
+  const firstCard = await cardFor(srv, (a) => a.runId === started.id);
+  assert.equal((await answerCard(srv, firstCard, true)).status, 200);
+  const secondCard = await cardFor(srv, (a) => a.runId === started.id && a.id !== firstCard.id);
+  assert.deepEqual(deliveredMail(app).map((a) => a.args), [mail]);
+  const called = await call(srv, bot, calledJob, key, { body: 'QUEUED_CALL_BODY' });
+  assert.equal(called.status, 202, JSON.stringify(called.data));
+  assert.ok(called.data.runId);
+  assert.equal(requests.filter((r) => r.observed.prompt.includes('QUEUED_CALL_BODY')).length, 0);
+  await srv.stop();
+
+  const restarted = await startServer({ dir: srv.dir, broker: BROKER, env: { ...codexEnv(CODEX, url), ...app.env, BOT_DOT_RESTART_CARRY_ON: 'on' } });
+  t.after(() => restarted.stop());
+  const finished = await restarted.finished(called.data.runId);
+  assert.equal(finished.status, 'success', fixtureError(restarted, bot) || finished.error);
+  assert.equal(finished.rawResult, 'The queued check is complete.');
+  assert.equal((await restarted.api(`/runs/${started.id}`)).data.status, 'interrupted');
+  const answer = await answerCard(restarted, secondCard, true);
+  assert.equal(answer.data.carriesOn?.who, 'bot', JSON.stringify(answer.data));
+  const carried = await waitFor(async () => (await restarted.api(`/runs?botId=${bot.id}`)).data.find((r) => r.continues === started.id), { what: 'the Codex job to carry on after its card' });
+  assert.equal((await restarted.finished(carried.id)).result, 'The two updates are complete.', fixtureError(restarted, bot));
+  assert.deepEqual(deliveredMail(app).map((a) => a.args), [mail, secondMail]);
+  assert.equal(requests.filter((r) => r.observed.prompt.includes('QUEUED_CALL_BODY')).length, 1);
 });
 
 test('the Chief uses connected writes and a remote server without sending their credentials to Codex', async (t) => {

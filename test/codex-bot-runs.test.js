@@ -990,6 +990,26 @@ function nativeResponse(res, body, n, tool, text) {
 }
 
 const NATIVE = process.env.BOT_DOT_NATIVE_CODEX;
+test('a teammate priority message wakes the Codex turn chosen by sorting', async (t) => {
+  const { requests, url } = await responses(t, (res) => fixtureReply(res, { text: 'Working.', hold: true, steer: 'accept' }));
+  const srv = await withOpenAI(t, CODEX, url);
+  const sender = await makeBot(srv, { name: 'Sender' });
+  const recipient = await makeBot(srv, { name: 'Recipient', model: 'codex:gpt-5.4' });
+  const upstream = await heldRun(srv, sender, 'Coordinate the team schedule.');
+  const working = await run(srv, recipient, 'Prepare the schedule.');
+  await waitFor(() => requests[0], { what: 'the Codex turn to start' });
+  fs.writeFileSync(path.join(srv.out, 'follow-up.txt'), '{"decision":"steer","run":1}');
+
+  const message = 'Move the review to Friday.';
+  const sent = await self(srv, upstream.token, 'message', { to: recipient.id, message, priority: true });
+  assert.equal(sent.data.delivered, 'steered', JSON.stringify(sent.data));
+  const marker = path.join(srv.data, 'workspaces', recipient.id, 'codex-steer');
+  await waitFor(() => fs.existsSync(marker), { what: 'the teammate message to reach the Codex turn' });
+  const done = await srv.finished(working.id);
+  assert.deepEqual(done.steered.map(({ text, fromBot }) => [text, fromBot?.id]), [[message, sender.id]]);
+  assert.deepEqual((await srv.api(`/runs?botId=${recipient.id}`)).data.map(({ id }) => id), [working.id]);
+});
+
 test('only a steer accepted by the targeted Codex turn leaves the queue', async (t) => {
   const { url } = await responses(t, (res, { observed }) => {
     const steer = /^First (accept|finish|stop)/.exec(observed.prompt)?.[1];

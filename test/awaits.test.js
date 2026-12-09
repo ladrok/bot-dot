@@ -245,6 +245,60 @@ test('a teammate that ended early and one asked later by the same run: one follo
   assert.equal((await runsOf(doctor)).length, before + 2, 'one follow-up for both');
 });
 
+for (const firstFails of [false, true]) {
+  const title = firstFails ? 'recovers files from a failed first reply' : 'shows each file once';
+  test(`a split hand-off ${title} and passes both files to its asker`, async (t) => {
+    const lead = await makeBot(srv, { name: firstFails ? 'Recovery Lead' : 'Team Lead', emoji: '🧭' });
+    const top = await heldRun(srv, lead, 'Ask Fleet Doctor for the reports.');
+    await self(srv, top.token, 'message', { to: doctor.id, message: 'Collect the reports.', priority: true });
+    const delegated = await srv.nextRun(isRunOf(doctor), 'Fleet Doctor to start');
+    const original = (await runsOf(doctor)).find((r) => r.chainId === top.run.id);
+    srv.release(top.rec);
+    await srv.finished(top.run.id);
+
+    const askForFile = async (bot, name) => {
+      const sent = await self(srv, delegated.self.env.RUN_TOKEN, 'message', { to: bot.id, message: `Attach ${name} for the owner.`, priority: true });
+      assert.equal(sent.data.delivered, 'started');
+      const run = await srv.nextRun(isRunOf(bot), `${bot.name} to start`);
+      fs.writeFileSync(path.join(srv.data, 'workspaces', bot.id, name), name);
+      const attached = await self(srv, run.self.env.RUN_TOKEN, 'file', { path: name });
+      assert.equal(attached.data.ok, true, JSON.stringify(attached.data));
+      return { run, file: attached.data.file };
+    };
+    const first = await askForFile(coder, 'code-status.txt');
+    srv.release(first.run);
+    const queuePath = path.join(srv.data, 'queue.json');
+    await waitFor(() => fs.existsSync(queuePath) && JSON.parse(fs.readFileSync(queuePath, 'utf8')).queues[doctor.id]?.some((x) => x.kind === 'replies'), { what: 'the first follow-up to be queued' });
+    const second = await askForFile(mail, 'mail-status.txt');
+    srv.release(delegated);
+    const doneOf = async (bot, started) => {
+      const run = (await runsOf(bot)).find((r) => r.trigger === 'replies' && r.status === 'running' && r.chainId === top.run.id);
+      srv.release(started);
+      return srv.finished(run.id);
+    };
+    const firstFollow = await srv.nextRun(isRunOf(doctor), 'Fleet Doctor to follow up with the first file');
+    const failure = path.join(srv.out, 'fail.txt');
+    if (firstFails) {
+      fs.writeFileSync(failure, 'The first reply failed.');
+      t.after(() => fs.rmSync(failure, { force: true }));
+    }
+    const firstDone = await doneOf(doctor, firstFollow);
+    if (firstFails) fs.rmSync(failure);
+    assert.equal(firstDone.follows, original.id);
+    assert.equal(firstDone.status, firstFails ? 'error' : 'success');
+    assert.deepEqual(firstDone.files, firstFails ? undefined : [first.file]);
+    srv.release(second.run);
+    const secondFollow = await srv.nextRun(isRunOf(doctor), 'Fleet Doctor to follow up with the second file');
+    const secondDone = await doneOf(doctor, secondFollow);
+    assert.equal(secondDone.follows, original.id);
+    assert.deepEqual(secondDone.files, firstFails ? [first.file, second.file] : [second.file]);
+    const announced = secondFollow.system.match(/botdot brings these files to the owner with your reply: [^\n]+/)?.[0];
+    assert.equal(announced?.includes('code-status.txt'), firstFails);
+    const finalFollow = await srv.nextRun(isRunOf(lead), 'Team Lead to follow up with both files');
+    assert.deepEqual((await doneOf(lead, finalFollow)).files, [first.file, second.file]);
+  });
+}
+
 test("a teammate whose own follow-up still waits is not taken for finished: the asker gets that follow-up's reply", async () => {
   const before = (await runsOf(doctor)).length;
   const asker = await heldRun(srv, doctor, 'Status round six.');

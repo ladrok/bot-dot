@@ -11,7 +11,7 @@ A bot can finish work for a teammate and name the files it made. The teammate ca
 ## Decision
 
 - A bot attaches the files it means to give the owner with `attach_file` before it reports them ready. botdot keeps the bytes in the original run's outbox. Files sent as inputs to a teammate remain inputs.
-- When a waiting bot continues, botdot gets the files from the exact runs that answered its wait. Its successful reply shows those files with their original addresses. A nested follow-up passes the same references along. A private job's attachments still follow its reporting rule.
+- When a waiting bot continues, botdot gets the files from the exact runs that answered its wait. Its successful reply shows those files with their original addresses. If the wait resumes in parts, each file appears in the first successful reply that has it. A bot receiving the whole result gets the references from all its parts. A private job's attachments still follow its reporting rule.
 - The server tells the apps to leave path-like text in new follow-up replies as text. The existing viewer opens each attached file by its source run's address. Older replies keep their existing links.
 
 ## Consequences

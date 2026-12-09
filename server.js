@@ -390,7 +390,7 @@ const callAddresses = calls.addresses(B.DATA_DIR, ACCOUNT);
 // ---------- the live feed ----------
 
 const API_VERSION = 1;
-const FEATURES = ['events', 'uploads', 'setup', 'updates', 'jobs-pause', 'chief', 'vault-requests', 'bitwarden', 'memory', 'bot-messages', 'chief-suggestions', 'backups', 'android-app', 'inbox', 'figure', 'outfits', 'unread', 'opening-line', 'working-line', 'ratings', 'tools', 'vault-types', 'needs-text', 'message-key', 'ask-continues', 'connector-waits', 'custom-mcp-servers', 'message-waits', 'ended-by', 'job-line', 'asks-you', 'decline-words', 'staged-changes', 'proposal-carries-on', 'memory-chips', 'memory-cards', 'memory-forget', 'change-summary', 'groups', 'job-calls', 'self-built', 'accounts', 'passkeys', 'vault-in-computer', 'chief-skills', 'vault-ssh-keys', 'chief-name', 'claude-api-key', 'llm-provider', 'provider-model-catalog', 'provider-model-settings', 'provider-mix', 'connection-limits', 'vault-switch', 'chief-action', 'web-push', 'notification-events', 'job-notify', 'job-call-signed', 'computer-reset', 'old-computer-copy', 'computer-usage', 'group-all', 'group-all-anywhere', 'vault-remove', 'vault-ssh-key-add', 'vault-github-app', 'vault-files', 'steer', 'chief-steer', 'reply-draft', 'chief-ssh-key-add', 'chief-ssh-key-change', 'chief-vault-remove', 'chief-connectors', 'whats-new', 'duplicate-bot', 'skill-commands', 'notes-wake', 'bot-files', 'vault-file', 'override', 'document-viewer', 'chat-attachments', 'more-always', 'ask-batches', 'plan', 'pins-shared', 'workspace-files', 'token-usage', 'bot-reminders', 'document-export', 'document-google-docs', 'bot-hotkeys', 'pages', 'pages-all', 'chief-pages', 'room-settings', 'room-runs', 'board-blocks', 'page-blocks', 'interactive-pages', 'chief-files', 'chief-jobs', 'mail-draft', 'tile-change', 'home-tiles', 'board-refresh', 'pages-board', 'page-mentions', 'bot-always-allowed', 'job-logins', 'site-icons', 'boat-computer', 'boat-size', 'computer-move', 'boat-desktop', 'boat-desktop-vnc', 'workspace-folders', 'projects', 'account-computer', 'computer-place-admin', 'bot-computer-place', 'boat-own-key', 'bot-own-machine', 'boat-size-admin', 'workspace-search', 'file-mentions', 'files-explorer', 'reply-to', 'language', 'languages', 'company', 'company-team', 'company-about', 'about-project', 'company-checkins', 'company-leads', 'product-cards', 'project-todos', 'company-decisions', 'company-standup', 'project-calendar', 'team-chats', 'projects-many', 'company-display', 'objective-sources', 'project-settings', 'project-mentions', 'project-folder', 'project-cards', 'project-board', 'project-layout', 'project-empty', 'project-delivery', 'project-logins', 'project-screens', 'team-reaches', 'project-starter', 'objective-change', 'group-notes', 'project-ongoing', 'objective-remove', 'vault-save', 'team-chat-rename', 'team-chat-members', 'team-chat-lead', 'team-chat-delete', 'project-lead', 'storage', 'backup-alerts', 'backup-download', 'project-files', 'phone-upload', 'tile-confirm', 'connect-cards', 'proxies', 'connector-accounts', 'every-bot-always', 'advanced', 'everything-allowed', 'project-chief', 'vault-categories', 'board-tidy', 'project-manager', 'project-manager-bot', 'teammate-steer', 'screen-done', 'project-bots', 'project-overview', 'overview-board', 'project-conversation', 'project-updates', 'project-update-card', 'asks-several', 'setup-existing-bots', 'watches', 'card-text-size', 'group-steer', 'computer-card', 'choices-dismiss', 'ui-catalog', 'ui-live', 'rooms-every-bot', 'update-offer', 'version-update-card', 'card-edit', 'work-chat', 'card-queue', 'html-preview', 'html-preview-bundle', 'card-asks-in-needs', 'card-cadence', 'todo-progress', 'facts-card', 'prepared-actions', 'notification-answers', 'catch-up-line', 'file-jobs', 'file-jobs-computer', 'tile-alert', 'prepared-cards', 'tile-size', 'group-stop-here', 'home-view', 'voice-conversation', 'file-comments', 'file-comments-places', 'project-file-comments', 'own-pc', 'own-pc-copy', 'bot-own-pc', 'own-pc-screen', 'own-pc-viewer', 'delegated-reply-files'];
+const FEATURES = ['events', 'uploads', 'setup', 'updates', 'jobs-pause', 'chief', 'vault-requests', 'bitwarden', 'memory', 'bot-messages', 'chief-suggestions', 'backups', 'android-app', 'inbox', 'figure', 'outfits', 'unread', 'opening-line', 'working-line', 'ratings', 'tools', 'vault-types', 'needs-text', 'message-key', 'ask-continues', 'connector-waits', 'custom-mcp-servers', 'message-waits', 'ended-by', 'job-line', 'asks-you', 'decline-words', 'staged-changes', 'proposal-carries-on', 'memory-chips', 'memory-cards', 'memory-forget', 'change-summary', 'groups', 'job-calls', 'self-built', 'accounts', 'passkeys', 'vault-in-computer', 'chief-skills', 'vault-ssh-keys', 'chief-name', 'claude-api-key', 'llm-provider', 'provider-model-catalog', 'provider-model-settings', 'provider-mix', 'openai-project-key', 'connection-limits', 'vault-switch', 'chief-action', 'web-push', 'notification-events', 'job-notify', 'job-call-signed', 'computer-reset', 'old-computer-copy', 'computer-usage', 'group-all', 'group-all-anywhere', 'vault-remove', 'vault-ssh-key-add', 'vault-github-app', 'vault-files', 'steer', 'chief-steer', 'reply-draft', 'chief-ssh-key-add', 'chief-ssh-key-change', 'chief-vault-remove', 'chief-connectors', 'whats-new', 'duplicate-bot', 'skill-commands', 'notes-wake', 'bot-files', 'vault-file', 'override', 'document-viewer', 'chat-attachments', 'more-always', 'ask-batches', 'plan', 'pins-shared', 'workspace-files', 'token-usage', 'bot-reminders', 'document-export', 'document-google-docs', 'bot-hotkeys', 'pages', 'pages-all', 'chief-pages', 'room-settings', 'room-runs', 'board-blocks', 'page-blocks', 'interactive-pages', 'chief-files', 'chief-jobs', 'mail-draft', 'tile-change', 'home-tiles', 'board-refresh', 'pages-board', 'page-mentions', 'bot-always-allowed', 'job-logins', 'site-icons', 'boat-computer', 'boat-size', 'computer-move', 'boat-desktop', 'boat-desktop-vnc', 'workspace-folders', 'projects', 'account-computer', 'computer-place-admin', 'bot-computer-place', 'boat-own-key', 'bot-own-machine', 'boat-size-admin', 'workspace-search', 'file-mentions', 'files-explorer', 'reply-to', 'language', 'languages', 'company', 'company-team', 'company-about', 'about-project', 'company-checkins', 'company-leads', 'product-cards', 'project-todos', 'company-decisions', 'company-standup', 'project-calendar', 'team-chats', 'projects-many', 'company-display', 'objective-sources', 'project-settings', 'project-mentions', 'project-folder', 'project-cards', 'project-board', 'project-layout', 'project-empty', 'project-delivery', 'project-logins', 'project-screens', 'team-reaches', 'project-starter', 'objective-change', 'group-notes', 'project-ongoing', 'objective-remove', 'vault-save', 'team-chat-rename', 'team-chat-members', 'team-chat-lead', 'team-chat-delete', 'project-lead', 'storage', 'backup-alerts', 'backup-download', 'project-files', 'phone-upload', 'tile-confirm', 'connect-cards', 'proxies', 'connector-accounts', 'every-bot-always', 'advanced', 'everything-allowed', 'project-chief', 'vault-categories', 'board-tidy', 'project-manager', 'project-manager-bot', 'teammate-steer', 'screen-done', 'project-bots', 'project-overview', 'overview-board', 'project-conversation', 'project-updates', 'project-update-card', 'asks-several', 'setup-existing-bots', 'watches', 'card-text-size', 'group-steer', 'computer-card', 'choices-dismiss', 'ui-catalog', 'ui-live', 'rooms-every-bot', 'update-offer', 'version-update-card', 'card-edit', 'work-chat', 'card-queue', 'html-preview', 'html-preview-bundle', 'card-asks-in-needs', 'card-cadence', 'todo-progress', 'facts-card', 'prepared-actions', 'notification-answers', 'catch-up-line', 'file-jobs', 'file-jobs-computer', 'tile-alert', 'prepared-cards', 'tile-size', 'group-stop-here', 'home-view', 'voice-conversation', 'file-comments', 'file-comments-places', 'project-file-comments', 'own-pc', 'own-pc-copy', 'bot-own-pc', 'own-pc-screen', 'own-pc-viewer', 'delegated-reply-files'];
 const PKG_VERSION = (() => { try { return require('./package.json').version; } catch { return '0'; } })();
 const GIT_REV = (() => { try { return require('child_process').execFileSync('git', ['rev-parse', 'HEAD'], { cwd: __dirname, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { return null; } })();
 
@@ -558,9 +558,9 @@ const helloClaude = (known) => (known !== null ? withHeld({ loggedIn: known }) :
 function withHeld(claude) {
   const own = B.defaultConnection();
   const at = B.limitBackAt(own);
-  const held = B.heldNow().filter((h) => h.connection !== own);
+  const held = B.heldNow().filter((h) => h.connection !== own || h.disconnected);
   // `backAtName` names whose limit `backAt` is when it is not Claude's: the account default is a provider that reached its own.
-  return { ...claude, ...(at ? { backAt: at, ...(own !== 'claude' ? { backAtName: B.connectionName(own) } : {}) } : {}), ...(held.length ? { held } : {}) };
+  return { ...claude, ...(own === PROJECT_KEY ? { loggedIn: true } : {}), ...(at ? { backAt: at, ...(own !== 'claude' ? { backAtName: B.connectionName(own) } : {}) } : {}), ...(held.length ? { held } : {}) };
 }
 const heldSig = () => JSON.stringify({ own: B.defaultConnection(), held: B.heldNow() });
 let heldSeen = null; // what the apps were last told is held (heldSig), so that a hold that moved without the sign-in is said too
@@ -570,6 +570,33 @@ function tellClaude(loggedIn) {
 }
 // A limit was reached, moved or reset: the apps are told, with the sign-in as the server last saw it.
 B.onLimit(() => tellClaude(claudeSeen ?? !B.isClaudeOut(B.defaultConnection())));
+
+const PROJECT_KEY = require('./lib/openai-project-key').CONNECTION;
+function projectKeyStatus() {
+  const status = B.settings.projectKey.status();
+  const backAt = B.limitBackAt(PROJECT_KEY);
+  return status.status === 'ready' && backAt ? { ...status, status: 'limited', backAt } : status;
+}
+function projectKeyChanged({ replace = false, remove = false } = {}) {
+  if (remove) {
+    codexRoute.revokeProjectKey();
+    B.stopAllRuns('signout', PROJECT_KEY);
+    chief.stopAll('signout', PROJECT_KEY);
+  }
+  if (replace || remove) B.clearLimit(PROJECT_KEY);
+  if (B.settings.projectKey.ready()) B.connectionBack(PROJECT_KEY);
+  if (heldSig() !== heldSeen) tellClaude(claudeSeen ?? true);
+}
+function projectKeyFailed(version, status, retryAfter) {
+  if (!B.settings.projectKey.current(version)) return;
+  if ((status === 401 || status === 403) && B.settings.projectKey.invalidate(version)) projectKeyChanged();
+  if (status === 429) {
+    const now = Date.now();
+    const at = /^\d+$/.test(retryAfter || '') ? now + Number(retryAfter) * 1000 : Date.parse(retryAfter || '');
+    B.limitReached(at > now ? Math.min(at, now + 86_400_000) : now + 60_000, PROJECT_KEY);
+  }
+}
+
 // Checked once a minute: it costs a process.
 setInterval(() => { claudeStatus().catch(() => null); }, 60_000).unref();
 // The account's Boat PC that boat.dev can't save (#901): the feed's `boat_unsaved` with the whole list
@@ -891,7 +918,7 @@ chief.mailSentWith({ sent: (sent) => require('./lib/no-reply').watchAnswer(watch
 const ctx = { ACCOUNT, audit, watches, storage, secretFiles, callKeys, callRefusals, keys, vault, bitwarden, store, readyForSecrets, setup, updates,
   UPDATES_BY_ADMIN, BY_ADMIN, board: dashboard.valueOf(), asks, connectorApprovals, irreversibleSteps,
   withdrawCards: require('./lib/withdraw-cards').create({ asks, loginRequests, connectorApprovals, irreversibleSteps, roomRuns }), roomRuns, backups, backupAlert, updateOffer, connectedApps, tools, chiefReview, connectAsks, PORT,
-  ALLOWED_HOSTS, callAddresses, androidApp, versionInfo, sawClaude, claudeStatus, saysHeld, streamEvents,
+  ALLOWED_HOSTS, callAddresses, androidApp, versionInfo, sawClaude, claudeStatus, saysHeld, projectKeyChanged, projectKeyStatus, streamEvents,
   chiefChatOf, doHeldAction, holdAfterWeb, push, unlockWanted: () => unlockWanted, setUnlockWanted: (v) => { unlockWanted = v; },
   fromFrontDoor: (req) => !!req.socket[FROM_FRONT_DOOR], activity, updateIdle, ...shared };
 // A bot's computer and its jobs: bots.js and vault.js hand those requests on to them.
@@ -1170,7 +1197,7 @@ async function handle(req, res) {
   if (!url.pathname.startsWith('/api/')) return serveStatic(req, res);
   if (called) return takeCall(req, res, called);
   if (url.pathname === codexRoute.PATH) return codexRoute.forward(req, res, {
-    who: B.identity.identify(req.socket), enabled: B.identity.enabled, fromFrontDoor: req.socket[FROM_FRONT_DOOR],
+    who: B.identity.identify(req.socket), enabled: B.identity.enabled, fromFrontDoor: req.socket[FROM_FRONT_DOOR], projectKeyFailed,
   });
   // Custom header forces a CORS preflight (which we never approve) on cross-site writes.
   if (req.method !== 'GET' && req.headers['x-bot-dot'] !== '1') return send(res, 403, { error: 'Missing X-Bot-Dot header' });

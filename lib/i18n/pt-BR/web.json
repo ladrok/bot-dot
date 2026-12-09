@@ -762,7 +762,7 @@
   "switched off": "desativado",
   "Get a key": "Obter uma chave",
   "Couldn't show your apps: {why}": "Não foi possível mostrar seus apps: {why}",
-  "Not connected": "Não conectado",
+  "Not connected": "Sem conexão",
   "Key {key} refused": "Chave {key} recusada",
   "Key refused": "Chave recusada",
   "New Composio API key": "Nova chave de API do Composio",
@@ -2138,5 +2138,16 @@
   "Your bots will work on the Boat PC, with empty folders. Their files stay on your own PC.": "Seus bots vão trabalhar no Boat PC, com pastas vazias. Os arquivos deles ficam no seu PC próprio.",
   "Your own PC is away.": "Seu PC próprio está desconectado.",
   "Your own PC is away": "Seu PC próprio está desconectado",
-  "Ask about this work…": "Pergunte sobre este trabalho…"
+  "Ask about this work…": "Pergunte sobre este trabalho…",
+  "OpenAI project key": "Chave de projeto da OpenAI",
+  "Connected ({key})": "Conectada ({key})",
+  "Key rejected ({key})": "Chave rejeitada ({key})",
+  "Temporarily on hold ({key})": "Em pausa temporária ({key})",
+  "Connect OpenAI": "Conectar à OpenAI",
+  "Replace key": "Trocar chave",
+  "Verify key": "Verificar chave",
+  "Remove key": "Remover chave",
+  "Verify and save": "Verificar e salvar",
+  "Work on this key will wait until you connect a key or choose another model.": "As tarefas que usam esta chave ficam em espera até você conectar uma chave ou escolher outro modelo.",
+  "Connect an OpenAI project key or choose another model.": "Conecte uma chave de projeto da OpenAI ou escolha outro modelo."
 }

@@ -883,5 +883,11 @@
   "Your own PC is away since {since}. Its screen can't be shown now.": "Je eigen pc is offline sinds {since}. Het scherm ervan kan nu niet worden getoond.",
   "Your own PC is away. Its screen can't be shown now.": "Je eigen pc is offline. Het scherm ervan kan nu niet worden getoond.",
   "The Project Manager changed. Open the file again.": "De Projectmanager is gewijzigd. Open het bestand opnieuw.",
-  "That item is no longer in Current work.": "Dit item staat niet meer onder Huidig werk."
+  "That item is no longer in Current work.": "Dit item staat niet meer onder Huidig werk.",
+  "Connect an OpenAI project key or choose another model.": "Verbind een OpenAI-projectsleutel of kies een ander model.",
+  "Only the owner can manage the OpenAI project key.": "Alleen de accounteigenaar kan de OpenAI-projectsleutel beheren.",
+  "OpenAI refused this project key.": "OpenAI heeft deze projectsleutel geweigerd.",
+  "Could not verify the OpenAI project key. Try again.": "De OpenAI-projectsleutel kon niet worden gecontroleerd. Probeer het opnieuw.",
+  "Enter an OpenAI project key that starts with sk-proj-.": "Voer een OpenAI-projectsleutel in die begint met sk-proj-.",
+  "The OpenAI project key was unavailable.": "De OpenAI-projectsleutel was niet beschikbaar."
 }

@@ -779,6 +779,12 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
     suspend fun chiefGrants(kind: ChiefGrant.Kind): List<ChiefGrant> = ChiefGrant.of(kind, get(kind.path))
     suspend fun revokeChiefGrant(g: ChiefGrant): List<ChiefGrant> = ChiefGrant.of(g.kind, send("DELETE", g.kind.path, buildJsonObject { put(g.kind.key, g.id) }))
     suspend fun setup(): SetupInfo = json.decodeFromString(get("/setup?fresh"))
+    suspend fun finishSetup() { send("PUT", "/setup", buildJsonObject { put("done", true) }) }
+    suspend fun openAIProjectKey(): OpenAIProjectKey = json.decodeFromString(get(OPENAI_PROJECT_KEY_PATH))
+    suspend fun saveOpenAIProjectKey(key: String): OpenAIProjectKey =
+        json.decodeFromString(send("PUT", OPENAI_PROJECT_KEY_PATH, buildJsonObject { put("key", key) }))
+    suspend fun verifyOpenAIProjectKey(): OpenAIProjectKey = json.decodeFromString(send("POST", OPENAI_PROJECT_KEY_PATH))
+    suspend fun removeOpenAIProjectKey(): OpenAIProjectKey = json.decodeFromString(send("DELETE", OPENAI_PROJECT_KEY_PATH))
     /** The owner's answer to the question for the Chief's name (ChiefName): "" keeps "Chief of Staff". A refusal throws the server's words. */
     /** This device's time zone for a botdot with none of its own (#756): it takes it once, so bots say times in the owner's time. */
     suspend fun deviceTimezone(zone: String) { send("PUT", "/setup", buildJsonObject { put("deviceTimezone", zone) }) }
@@ -1382,3 +1388,5 @@ fun shortWhy(message: String?): String? {
     val m = message ?: return null
     return Regex("""NSLocalizedDescription=([^,}]+)""").find(m)?.groupValues?.get(1)?.trim()?.removeSuffix(".") ?: m
 }
+
+private const val OPENAI_PROJECT_KEY_PATH = "/setup/openai-project-key"

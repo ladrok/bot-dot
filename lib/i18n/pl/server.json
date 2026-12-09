@@ -995,5 +995,11 @@
   "Your own PC is away since {since}. Its screen can't be shown now.": "Twój własny komputer jest niedostępny od {since}. Jego ekranu nie można teraz pokazać.",
   "Your own PC is away. Its screen can't be shown now.": "Twój własny komputer jest niedostępny. Jego ekranu nie można teraz pokazać.",
   "The Project Manager changed. Open the file again.": "Kierownik projektu się zmienił. Otwórz plik ponownie.",
-  "That item is no longer in Current work.": "Tej pozycji nie ma już w Bieżącej pracy."
+  "That item is no longer in Current work.": "Tej pozycji nie ma już w Bieżącej pracy.",
+  "Connect an OpenAI project key or choose another model.": "Połącz klucz projektu OpenAI lub wybierz inny model.",
+  "Only the owner can manage the OpenAI project key.": "Tylko właściciel konta może zarządzać kluczem projektu OpenAI.",
+  "OpenAI refused this project key.": "OpenAI odrzuciło ten klucz projektu.",
+  "Could not verify the OpenAI project key. Try again.": "Nie udało się sprawdzić klucza projektu OpenAI. Spróbuj ponownie.",
+  "Enter an OpenAI project key that starts with sk-proj-.": "Wpisz klucz projektu OpenAI zaczynający się od sk-proj-.",
+  "The OpenAI project key was unavailable.": "Klucz projektu OpenAI był niedostępny."
 }

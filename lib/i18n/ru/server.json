@@ -892,5 +892,11 @@
   "Your own PC is away since {since}. Its screen can't be shown now.": "Нет связи с твоим ПК с {since}. Его экран сейчас показать нельзя.",
   "Your own PC is away. Its screen can't be shown now.": "Нет связи с твоим ПК. Его экран сейчас показать нельзя.",
   "The Project Manager changed. Open the file again.": "Менеджер проекта сменился. Откройте файл заново.",
-  "That item is no longer in Current work.": "Этого пункта больше нет в разделе «Текущая работа»."
+  "That item is no longer in Current work.": "Этого пункта больше нет в разделе «Текущая работа».",
+  "Connect an OpenAI project key or choose another model.": "Подключите ключ проекта OpenAI или выберите другую модель.",
+  "Only the owner can manage the OpenAI project key.": "Управлять ключом проекта OpenAI может только владелец аккаунта.",
+  "OpenAI refused this project key.": "OpenAI отклонила этот ключ проекта.",
+  "Could not verify the OpenAI project key. Try again.": "Не удалось проверить ключ проекта OpenAI. Попробуйте ещё раз.",
+  "Enter an OpenAI project key that starts with sk-proj-.": "Введите ключ проекта OpenAI, который начинается с sk-proj-.",
+  "The OpenAI project key was unavailable.": "Ключ проекта OpenAI был недоступен."
 }

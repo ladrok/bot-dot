@@ -487,6 +487,17 @@ fun SettingsScreen(
                 FoldSection("Claude", dev.botdot.app.data.claudeValue(s.claude)) { ClaudeControls() }
             }
 
+            val projectApi = api
+            val projectKey = setup?.openaiProjectKey
+            if (projectApi != null && projectKey != null) {
+                FoldSection(tr("OpenAI project key"), projectKey.label) {
+                    OpenAIProjectKeyControls(projectApi, projectKey) { updated ->
+                        setup = setup?.copy(openaiProjectKey = updated)
+                        runCatching { projectApi.settings() }.onSuccess { info = it; edit = it.settings }
+                    }
+                }
+            }
+
             backups?.let { b ->
                 FoldSection(tr("Backups"), backupValue(b, preparing)) {
                     val o = b.offsite

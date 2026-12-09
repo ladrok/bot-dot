@@ -724,7 +724,7 @@
   "switched off": "オフ",
   "Get a key": "キーを取得",
   "Couldn't show your apps: {why}": "アプリを表示できませんでした：{why}",
-  "Not connected": "未連携",
+  "Not connected": "未接続",
   "Key {key} refused": "キー{key}が拒否されました",
   "Key refused": "キーが拒否されました",
   "New Composio API key": "新しいComposio APIキー",
@@ -2016,5 +2016,16 @@
   "Your bots will work on the Boat PC, with empty folders. Their files stay on your own PC.": "ボットはBoat PCで、空のフォルダーで作業します。ファイルは自分のPCに残ります。",
   "Your own PC is away.": "自分のPCに接続できません。",
   "Your own PC is away": "自分のPCに接続できません",
-  "Ask about this work…": "この作業について質問する…"
+  "Ask about this work…": "この作業について質問する…",
+  "OpenAI project key": "OpenAIプロジェクトキー",
+  "Connected ({key})": "接続済み（{key}）",
+  "Key rejected ({key})": "キーが拒否されました（{key}）",
+  "Temporarily on hold ({key})": "一時停止中（{key}）",
+  "Connect OpenAI": "OpenAIに接続",
+  "Replace key": "キーを交換",
+  "Verify key": "キーを確認",
+  "Remove key": "キーを削除",
+  "Verify and save": "確認して保存",
+  "Work on this key will wait until you connect a key or choose another model.": "このキーを使う作業は、キーを接続するか別のモデルを選ぶまで待機します。",
+  "Connect an OpenAI project key or choose another model.": "OpenAIプロジェクトキーを接続するか、別のモデルを選んでください。"
 }

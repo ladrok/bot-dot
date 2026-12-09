@@ -874,5 +874,11 @@
   "Your own PC is away since {since}. Its screen can't be shown now.": "自己的电脑自 {since} 起已离线。现在无法显示它的屏幕。",
   "Your own PC is away. Its screen can't be shown now.": "自己的电脑已离线。现在无法显示它的屏幕。",
   "The Project Manager changed. Open the file again.": "项目经理已更换。请重新打开文件。",
-  "That item is no longer in Current work.": "当前工作中已没有这一项。"
+  "That item is no longer in Current work.": "当前工作中已没有这一项。",
+  "Connect an OpenAI project key or choose another model.": "请连接 OpenAI 项目密钥或选择其他模型。",
+  "Only the owner can manage the OpenAI project key.": "只有账号所有者可以管理 OpenAI 项目密钥。",
+  "OpenAI refused this project key.": "OpenAI 拒绝了此项目密钥。",
+  "Could not verify the OpenAI project key. Try again.": "无法验证 OpenAI 项目密钥。请重试。",
+  "Enter an OpenAI project key that starts with sk-proj-.": "请输入以 sk-proj- 开头的 OpenAI 项目密钥。",
+  "The OpenAI project key was unavailable.": "OpenAI 项目密钥当时不可用。"
 }

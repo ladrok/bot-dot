@@ -746,5 +746,21 @@
   "Your own PC is away.": "Je eigen pc is offline.",
   "Your own PC is away": "Je eigen pc is offline",
   "Ask about this work…": "Vraag naar dit werk…",
-  "About {name}": "Over {name}"
+  "About {name}": "Over {name}",
+  "OpenAI project key": "OpenAI-projectsleutel",
+  "Connected ({key})": "Verbonden ({key})",
+  "Key rejected ({key})": "Sleutel geweigerd ({key})",
+  "Temporarily on hold ({key})": "Tijdelijk gepauzeerd ({key})",
+  "Not connected": "Niet verbonden",
+  "Connect OpenAI": "OpenAI verbinden",
+  "Replace key": "Sleutel vervangen",
+  "Verify key": "Sleutel controleren",
+  "Remove key": "Sleutel verwijderen",
+  "Verify and save": "Controleren en opslaan",
+  "Work on this key will wait until you connect a key or choose another model.": "Werk voor deze sleutel wacht totdat je een sleutel verbindt of een ander model kiest.",
+  "Connect an OpenAI project key or choose another model.": "Verbind een OpenAI-projectsleutel of kies een ander model.",
+  "Claude settings": "Claude-instellingen",
+  "Setup": "Instellen",
+  "Meet your Chief of Staff": "Maak kennis met je Stafchef",
+  "Checking…": "Controleren…"
 }

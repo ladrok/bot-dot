@@ -2016,5 +2016,16 @@
   "Your bots will work on the Boat PC, with empty folders. Their files stay on your own PC.": "你的机器人将在 Boat PC 上工作，使用空文件夹。它们的文件留在你自己的电脑上。",
   "Your own PC is away.": "自己的电脑已离线。",
   "Your own PC is away": "自己的电脑已离线",
-  "Ask about this work…": "询问这项工作…"
+  "Ask about this work…": "询问这项工作…",
+  "OpenAI project key": "OpenAI 项目密钥",
+  "Connected ({key})": "已连接（{key}）",
+  "Key rejected ({key})": "密钥被拒绝（{key}）",
+  "Temporarily on hold ({key})": "暂时搁置（{key}）",
+  "Connect OpenAI": "连接 OpenAI",
+  "Replace key": "更换密钥",
+  "Verify key": "验证密钥",
+  "Remove key": "移除密钥",
+  "Verify and save": "验证并保存",
+  "Work on this key will wait until you connect a key or choose another model.": "使用此密钥的工作会等待，直到你连接密钥或选择其他模型。",
+  "Connect an OpenAI project key or choose another model.": "请连接 OpenAI 项目密钥或选择其他模型。"
 }

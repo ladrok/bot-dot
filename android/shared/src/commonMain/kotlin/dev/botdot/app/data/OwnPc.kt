@@ -24,6 +24,8 @@ data class OwnPc(
     val version: String? = null,
     val linkedAt: String? = null,
     val reachable: Boolean = false,
+    /** How many bots work there, as counted by the server before Remove (ADR 333). */
+    val bots: Int = 0,
     /** What the PC's screen setup is doing while it is connected (#2124, ADR 332); left out when it has nothing to say. */
     val screens: OwnPcScreens? = null,
 )
@@ -86,19 +88,34 @@ object OwnPcRules {
     fun places(where: ComputerPlace): List<Pair<String, String>> = listOf("linux" to tr("This machine"), "own" to tr("Own PC")) +
         (if (where.ownKey || where.place == "boat") listOf("boat" to tr("Boat PC")) else emptyList())
 
-    /** A move to or from the PC starts empty, whatever the owner picks: its files stay where they are (copying them is not there yet). */
-    fun movesEmpty(from: String, to: String) = from == "own" || to == "own"
+    /** Older servers can copy between this machine and the Boat PC, but can only start empty on moves involving the own PC. */
+    fun canCopy(features: Collection<String>?, from: String, to: String) =
+        "own-pc-copy" in features.orEmpty() || (from != "own" && to != "own")
 
-    /** Whether the owner is asked before such a move: only when a bot has a computer that is left. */
-    fun asksBeforeMove(from: String, to: String, bots: List<Bot>?) = movesEmpty(from, to) && bots.orEmpty().any { it.computer != "none" && it.computer.isNotEmpty() }
+    /** Ask when at least one bot uses a computer, or when the list is still loading. */
+    fun asksBeforeMove(bots: List<Bot>?) =
+        bots?.any { it.computer == "linux" || it.computer == "boat" || it.computer == "own" } != false
 
-    /** What the question says: where the bots will work, and where their files stay. */
+    fun copyQuestion(to: String): String = when (to) {
+        "own" -> tr("Copy the bots' files to your own PC?")
+        "boat" -> tr("Copy the bots' files to the Boat PC?")
+        else -> tr("Copy the bots' files to this machine?")
+    }
+
+    /** The question on an older server that can only start empty. */
     fun moveQuestion(to: String): String = when {
         to == "own" -> tr("Your bots will work on your own PC, with empty folders. Their files stay where they are.")
         to == "boat" -> tr("Your bots will work on the Boat PC, with empty folders. Their files stay on your own PC.")
         else -> tr("Your bots will work here, with empty folders. Their files stay on your own PC.")
     }
 
-    /** The question before the PC is removed. */
-    fun removeQuestion(): String = tr("Remove this PC? Its connector stops and disables itself, and your bots can no longer reach it. Nothing else is deleted from it.")
+    /** Removal moves the bots that are on the PC to the account's place, or to this machine if the PC was that place. */
+    fun removeQuestion(pc: OwnPc, where: ComputerPlace?): String {
+        if (pc.bots <= 0) return tr("Remove this PC? Its connector stops and disables itself, and your bots can no longer reach it. Nothing else is deleted from it.")
+        val back = where?.place?.takeUnless { it == "own" }?.let { ComputerPlace.name(it) } ?: tr("This machine")
+        return trn(pc.bots,
+            "Remove this PC? {n} bot will move to the account's computer ({place}), starting with empty folders; its files stay on your PC. The connector stops and disables itself, and nothing else is deleted from the PC.",
+            "Remove this PC? {n} bots will move to the account's computer ({place}), starting with empty folders; their files stay on your PC. The connector stops and disables itself, and nothing else is deleted from the PC.",
+            "place" to back)
+    }
 }

@@ -1,4 +1,5 @@
 {
+  "This run was stopped because the OpenAI project key was removed.": "Proses ini dihentikan karena kunci proyek OpenAI dihapus.",
   "{from} to {to}": "{from}–{to}",
   "yes": "ya",
   "no": "tidak",
@@ -2016,5 +2017,16 @@
   "Your bots will work on the Boat PC, with empty folders. Their files stay on your own PC.": "Bot-mu akan bekerja di Boat PC, dengan folder kosong. File mereka tetap di PC sendiri.",
   "Your own PC is away.": "PC sendiri terputus.",
   "Your own PC is away": "PC sendiri terputus",
-  "Ask about this work…": "Tanya tentang pekerjaan ini…"
+  "Ask about this work…": "Tanya tentang pekerjaan ini…",
+  "OpenAI project key": "Kunci proyek OpenAI",
+  "Connected ({key})": "Terhubung ({key})",
+  "Key rejected ({key})": "Kunci ditolak ({key})",
+  "Temporarily on hold ({key})": "Dijeda sementara ({key})",
+  "Connect OpenAI": "Hubungkan OpenAI",
+  "Replace key": "Ganti kunci",
+  "Verify key": "Verifikasi kunci",
+  "Remove key": "Hapus kunci",
+  "Verify and save": "Verifikasi dan simpan",
+  "Work on this key will wait until you connect a key or choose another model.": "Pekerjaan yang menggunakan kunci ini akan menunggu sampai Anda menghubungkan kunci atau memilih model lain.",
+  "Connect an OpenAI project key or choose another model.": "Hubungkan kunci proyek OpenAI atau pilih model lain."
 }

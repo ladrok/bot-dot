@@ -54,8 +54,14 @@ async function waitingForOk(t, bot) {
 }
 
 test('the sentences, word for word', () => {
-  assert.deepEqual(ENDED, { owner: OWNER, chief: CHIEF, signout: SIGNOUT, idle: IDLE, limit: LIMIT });
-  assert.deepEqual(REPLY_ENDED, { owner: 'You stopped this reply.', signout: 'This reply was stopped because Claude was signed out.', idle: IDLE, limit: LIMIT });
+  assert.deepEqual(ENDED, {
+    owner: OWNER, chief: CHIEF, signout: SIGNOUT, idle: IDLE, limit: LIMIT,
+    'project-key-removed': 'This run was stopped because the OpenAI project key was removed.',
+  });
+  assert.deepEqual(REPLY_ENDED, {
+    owner: 'You stopped this reply.', signout: 'This reply was stopped because Claude was signed out.', idle: IDLE, limit: LIMIT,
+    'project-key-removed': 'This reply was stopped because the OpenAI project key was removed.',
+  });
   assert.equal(friendlyProblem({ status: 'stopped', endedBy: 'owner' }), OWNER);
   assert.equal(friendlyProblem({ status: 'stopped', endedBy: 'chief' }), CHIEF);
   assert.equal(friendlyProblem({ status: 'error', endedBy: 'signout', error: 'Claude is not logged in' }), SIGNOUT, 'not the sentence of a run that started signed out');

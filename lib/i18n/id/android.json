@@ -724,5 +724,21 @@
   "Your own PC is away.": "PC sendiri terputus.",
   "Your own PC is away": "PC sendiri terputus",
   "Ask about this work…": "Tanya tentang pekerjaan ini…",
-  "About {name}": "Tentang {name}"
+  "About {name}": "Tentang {name}",
+  "OpenAI project key": "Kunci proyek OpenAI",
+  "Connected ({key})": "Terhubung ({key})",
+  "Key rejected ({key})": "Kunci ditolak ({key})",
+  "Temporarily on hold ({key})": "Dijeda sementara ({key})",
+  "Not connected": "Belum terhubung",
+  "Connect OpenAI": "Hubungkan OpenAI",
+  "Replace key": "Ganti kunci",
+  "Verify key": "Verifikasi kunci",
+  "Remove key": "Hapus kunci",
+  "Verify and save": "Verifikasi dan simpan",
+  "Work on this key will wait until you connect a key or choose another model.": "Pekerjaan yang menggunakan kunci ini akan menunggu sampai Anda menghubungkan kunci atau memilih model lain.",
+  "Connect an OpenAI project key or choose another model.": "Hubungkan kunci proyek OpenAI atau pilih model lain.",
+  "Claude settings": "Pengaturan Claude",
+  "Setup": "Penyiapan",
+  "Meet your Chief of Staff": "Kenalan dengan Kepala Stafmu",
+  "Checking…": "Memeriksa…"
 }

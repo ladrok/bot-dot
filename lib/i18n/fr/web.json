@@ -1,4 +1,5 @@
 {
+  "This run was stopped because the OpenAI project key was removed.": "Cette exécution a été arrêtée parce que la clé de projet OpenAI a été supprimée.",
   "{from} to {to}": "{from} à {to}",
   "yes": "oui",
   "no": "non",
@@ -762,7 +763,7 @@
   "switched off": "désactivé",
   "Get a key": "Obtenir une clé",
   "Couldn't show your apps: {why}": "Impossible d'afficher tes applis : {why}",
-  "Not connected": "Non connecté",
+  "Not connected": "Non connectée",
   "Key {key} refused": "Clé {key} refusée",
   "Key refused": "Clé refusée",
   "New Composio API key": "Nouvelle clé API Composio",
@@ -2138,5 +2139,16 @@
   "Your bots will work on the Boat PC, with empty folders. Their files stay on your own PC.": "Tes bots travailleront sur le Boat PC, avec des dossiers vides. Leurs fichiers restent sur ton PC perso.",
   "Your own PC is away.": "Ton PC perso est hors ligne.",
   "Your own PC is away": "Ton PC perso est hors ligne",
-  "Ask about this work…": "Poser une question sur ce travail…"
+  "Ask about this work…": "Poser une question sur ce travail…",
+  "OpenAI project key": "Clé de projet OpenAI",
+  "Connected ({key})": "Connectée ({key})",
+  "Key rejected ({key})": "Clé refusée ({key})",
+  "Temporarily on hold ({key})": "En pause temporairement ({key})",
+  "Connect OpenAI": "Connecter OpenAI",
+  "Replace key": "Remplacer la clé",
+  "Verify key": "Vérifier la clé",
+  "Remove key": "Retirer la clé",
+  "Verify and save": "Vérifier et enregistrer",
+  "Work on this key will wait until you connect a key or choose another model.": "Les tâches associées à cette clé attendront que vous connectiez une clé ou choisissiez un autre modèle.",
+  "Connect an OpenAI project key or choose another model.": "Connectez une clé de projet OpenAI ou choisissez un autre modèle."
 }

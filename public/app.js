@@ -68,7 +68,7 @@ function drawAway() {
 // Claude's sign-out or limit while the default runs on a provider.
 const signedOut = { on: false, backAt: null, backAtName: null, held: [], timer: 0 };
 const SIGNED_OUT = tr("Claude is signed out: bots can't work.");
-const heldHTML = (h) => (h.signedOut
+const heldHTML = (h) => h.disconnected ? esc(tr('Connect an OpenAI project key or choose another model.')) : (h.signedOut
   ? `${esc(tr("Claude is signed out: bots that use it can't work."))} <button type="button" data-sign-in>${tr('Sign in')}</button>`
   : esc(tr("{name}'s usage limit is reached: its bots carry on at {time}.", { name: h.name, time: msgTime(h.backAt) })));
 const signedOutHTML = () => [
@@ -87,8 +87,8 @@ function setSignedOut(claude) {
   const backAt = claude.loggedIn && typeof claude.backAt === 'string' && Date.parse(claude.backAt) > Date.now() ? claude.backAt : null;
   const backAtName = backAt && typeof claude.backAtName === 'string' && claude.backAtName ? claude.backAtName : null; // whose limit it is, when not Claude's
   const held = (Array.isArray(claude.held) ? claude.held : [])
-    .filter((h) => typeof h?.name === 'string' && (h.signedOut === true || (typeof h.backAt === 'string' && Date.parse(h.backAt) > Date.now())))
-    .map((h) => ({ name: h.name, ...(h.signedOut === true ? { signedOut: true } : { backAt: h.backAt }) }));
+    .filter((h) => typeof h?.name === 'string' && (h.disconnected === true || h.signedOut === true || (typeof h.backAt === 'string' && Date.parse(h.backAt) > Date.now())))
+    .map((h) => ({ name: h.name, ...(h.disconnected === true ? { disconnected: true } : h.signedOut === true ? { signedOut: true } : { backAt: h.backAt }) }));
   if (signedOut.on === !claude.loggedIn && signedOut.backAt === backAt && signedOut.backAtName === backAtName && JSON.stringify(signedOut.held) === JSON.stringify(held)) return;
   signedOut.on = !claude.loggedIn;
   signedOut.backAt = backAt;

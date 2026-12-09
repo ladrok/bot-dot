@@ -1,4 +1,5 @@
 {
+  "This run was stopped because the OpenAI project key was removed.": "Deze uitvoering is gestopt omdat de OpenAI-projectsleutel is verwijderd.",
   "{from} to {to}": "{from} tot {to}",
   "yes": "ja",
   "no": "nee",
@@ -406,7 +407,7 @@
   "switched off": "uitgeschakeld",
   "Get a key": "Sleutel aanvragen",
   "Couldn't show your apps: {why}": "Je apps tonen mislukt: {why}",
-  "Not connected": "Niet gekoppeld",
+  "Not connected": "Niet verbonden",
   "Key {key} refused": "Sleutel {key} geweigerd",
   "Key refused": "Sleutel geweigerd",
   "New Composio API key": "Nieuwe Composio-API-sleutel",
@@ -2077,5 +2078,16 @@
   "Your bots will work on the Boat PC, with empty folders. Their files stay on your own PC.": "Je bots werken op de Boat PC, met lege mappen. Hun bestanden blijven op je eigen pc.",
   "Your own PC is away.": "Je eigen pc is offline.",
   "Your own PC is away": "Je eigen pc is offline",
-  "Ask about this work…": "Vraag naar dit werk…"
+  "Ask about this work…": "Vraag naar dit werk…",
+  "OpenAI project key": "OpenAI-projectsleutel",
+  "Connected ({key})": "Verbonden ({key})",
+  "Key rejected ({key})": "Sleutel geweigerd ({key})",
+  "Temporarily on hold ({key})": "Tijdelijk gepauzeerd ({key})",
+  "Connect OpenAI": "OpenAI verbinden",
+  "Replace key": "Sleutel vervangen",
+  "Verify key": "Sleutel controleren",
+  "Remove key": "Sleutel verwijderen",
+  "Verify and save": "Controleren en opslaan",
+  "Work on this key will wait until you connect a key or choose another model.": "Werk voor deze sleutel wacht totdat je een sleutel verbindt of een ander model kiest.",
+  "Connect an OpenAI project key or choose another model.": "Verbind een OpenAI-projectsleutel of kies een ander model."
 }

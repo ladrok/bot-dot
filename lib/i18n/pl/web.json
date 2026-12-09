@@ -1,4 +1,5 @@
 {
+  "This run was stopped because the OpenAI project key was removed.": "Ten przebieg zatrzymano, bo usunięto klucz projektu OpenAI.",
   "This is a demo account: it is not deleted.": "To konto demo: nie zostało usunięte.",
   "Your account is deleted, but not all its machines on boat.dev were ({why}). Tell the admin of this machine.": "Twoje konto jest usunięte, ale nie wszystkie jego maszyny na boat.dev zostały usunięte ({why}). Powiedz o tym adminowi tej maszyny.",
   "Latest": "Najnowsze",
@@ -2128,5 +2129,17 @@
   "Your bots will work on the Boat PC, with empty folders. Their files stay on your own PC.": "Twoje boty będą pracować na Boat PC, z pustymi folderami. Ich pliki zostają na twoim własnym komputerze.",
   "Your own PC is away.": "Twój własny komputer jest niedostępny.",
   "Your own PC is away": "Twój własny komputer jest niedostępny",
-  "Ask about this work…": "Zapytaj o tę pracę…"
+  "Ask about this work…": "Zapytaj o tę pracę…",
+  "OpenAI project key": "Klucz projektu OpenAI",
+  "Connected ({key})": "Połączono ({key})",
+  "Key rejected ({key})": "Klucz odrzucony ({key})",
+  "Temporarily on hold ({key})": "Tymczasowo wstrzymano ({key})",
+  "Not connected": "Brak połączenia",
+  "Connect OpenAI": "Połącz z OpenAI",
+  "Replace key": "Zastąp klucz",
+  "Verify key": "Sprawdź klucz",
+  "Remove key": "Usuń klucz",
+  "Verify and save": "Sprawdź i zapisz",
+  "Work on this key will wait until you connect a key or choose another model.": "Praca na tym kluczu zaczeka, aż połączysz klucz lub wybierzesz inny model.",
+  "Connect an OpenAI project key or choose another model.": "Połącz klucz projektu OpenAI lub wybierz inny model."
 }

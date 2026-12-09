@@ -724,5 +724,21 @@
   "Your own PC is away.": "내 PC 연결이 끊겨 있어요.",
   "Your own PC is away": "내 PC 연결이 끊겨 있어요",
   "Ask about this work…": "이 일에 대해 질문하기…",
-  "About {name}": "{name} 정보"
+  "About {name}": "{name} 정보",
+  "OpenAI project key": "OpenAI 프로젝트 키",
+  "Connected ({key})": "연결됨({key})",
+  "Key rejected ({key})": "키가 거부됨({key})",
+  "Temporarily on hold ({key})": "일시 보류 중({key})",
+  "Not connected": "연결 안 됨",
+  "Connect OpenAI": "OpenAI 연결",
+  "Replace key": "키 교체",
+  "Verify key": "키 확인",
+  "Remove key": "키 삭제",
+  "Verify and save": "확인 후 저장",
+  "Work on this key will wait until you connect a key or choose another model.": "이 키를 사용하는 작업은 키를 연결하거나 다른 모델을 선택할 때까지 대기합니다.",
+  "Connect an OpenAI project key or choose another model.": "OpenAI 프로젝트 키를 연결하거나 다른 모델을 선택하세요.",
+  "Claude settings": "Claude 설정",
+  "Setup": "초기 설정",
+  "Meet your Chief of Staff": "비서실장 만나기",
+  "Checking…": "확인하는 중…"
 }

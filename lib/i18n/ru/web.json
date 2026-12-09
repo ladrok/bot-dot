@@ -1,4 +1,5 @@
 {
+  "This run was stopped because the OpenAI project key was removed.": "Этот запуск остановлен, потому что ключ проекта OpenAI был удалён.",
   "{from} to {to}": "{from} – {to}",
   "yes": "да",
   "no": "нет",
@@ -762,7 +763,7 @@
   "switched off": "выключено",
   "Get a key": "Получить ключ",
   "Couldn't show your apps: {why}": "Не удалось показать ваши приложения: {why}",
-  "Not connected": "Не подключено",
+  "Not connected": "Не подключён",
   "Key {key} refused": "Ключ {key} отклонён",
   "Key refused": "Ключ отклонён",
   "New Composio API key": "Новый ключ API Composio",
@@ -2138,5 +2139,16 @@
   "Your bots will work on the Boat PC, with empty folders. Their files stay on your own PC.": "Твои боты будут работать на Boat PC с пустыми папками. Их файлы останутся на твоём ПК.",
   "Your own PC is away.": "Нет связи с твоим ПК.",
   "Your own PC is away": "Нет связи с твоим ПК",
-  "Ask about this work…": "Спросите об этой работе…"
+  "Ask about this work…": "Спросите об этой работе…",
+  "OpenAI project key": "Ключ проекта OpenAI",
+  "Connected ({key})": "Подключён ({key})",
+  "Key rejected ({key})": "Ключ отклонён ({key})",
+  "Temporarily on hold ({key})": "Временно приостановлено ({key})",
+  "Connect OpenAI": "Подключить OpenAI",
+  "Replace key": "Заменить ключ",
+  "Verify key": "Проверить ключ",
+  "Remove key": "Удалить ключ",
+  "Verify and save": "Проверить и сохранить",
+  "Work on this key will wait until you connect a key or choose another model.": "Работа с этим ключом подождёт, пока вы не подключите ключ или не выберете другую модель.",
+  "Connect an OpenAI project key or choose another model.": "Подключите ключ проекта OpenAI или выберите другую модель."
 }

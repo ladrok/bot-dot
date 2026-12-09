@@ -1,4 +1,5 @@
 {
+  "This run was stopped because the OpenAI project key was removed.": "Esta ejecución se detuvo porque se eliminó la clave de proyecto de OpenAI.",
   "{from} to {to}": "{from} a {to}",
   "yes": "sí",
   "no": "no",
@@ -2138,5 +2139,16 @@
   "Your bots will work on the Boat PC, with empty folders. Their files stay on your own PC.": "Tus bots trabajarán en el Boat PC, con carpetas vacías. Sus archivos se quedan en tu PC propio.",
   "Your own PC is away.": "Tu PC propio está sin conexión.",
   "Your own PC is away": "Tu PC propio está sin conexión",
-  "Ask about this work…": "Pregunta sobre este trabajo…"
+  "Ask about this work…": "Pregunta sobre este trabajo…",
+  "OpenAI project key": "Clave de proyecto de OpenAI",
+  "Connected ({key})": "Conectada ({key})",
+  "Key rejected ({key})": "Clave rechazada ({key})",
+  "Temporarily on hold ({key})": "En pausa temporalmente ({key})",
+  "Connect OpenAI": "Conectar OpenAI",
+  "Replace key": "Reemplazar clave",
+  "Verify key": "Verificar clave",
+  "Remove key": "Eliminar clave",
+  "Verify and save": "Verificar y guardar",
+  "Work on this key will wait until you connect a key or choose another model.": "Las tareas asignadas a esta clave quedarán en espera hasta que conectes una clave o elijas otro modelo.",
+  "Connect an OpenAI project key or choose another model.": "Conecta una clave de proyecto de OpenAI o elige otro modelo."
 }

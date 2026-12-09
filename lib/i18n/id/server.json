@@ -1,4 +1,5 @@
 {
+  "This reply was stopped because the OpenAI project key was removed.": "Balasan ini dihentikan karena kunci proyek OpenAI dihapus.",
   "This Chief of Staff task needs a Claude model.": "Tugas Kepala Staf ini memerlukan model Claude.",
   "Codex can’t read attached files yet.": "Codex belum bisa membaca lampiran.",
   "Codex is available for messages in a bot’s own chat.": "Codex tersedia untuk pesan di chat bot itu sendiri.",
@@ -874,5 +875,11 @@
   "Your own PC is away since {since}. Its screen can't be shown now.": "PC sendiri terputus sejak {since}. Layarnya tidak bisa ditampilkan sekarang.",
   "Your own PC is away. Its screen can't be shown now.": "PC sendiri terputus. Layarnya tidak bisa ditampilkan sekarang.",
   "The Project Manager changed. Open the file again.": "Manajer Proyek telah berganti. Buka kembali file ini.",
-  "That item is no longer in Current work.": "Item ini tidak lagi ada di Pekerjaan saat ini."
+  "That item is no longer in Current work.": "Item ini tidak lagi ada di Pekerjaan saat ini.",
+  "Connect an OpenAI project key or choose another model.": "Hubungkan kunci proyek OpenAI atau pilih model lain.",
+  "Only the owner can manage the OpenAI project key.": "Hanya pemilik akun yang dapat mengelola kunci proyek OpenAI.",
+  "OpenAI refused this project key.": "OpenAI menolak kunci proyek ini.",
+  "Could not verify the OpenAI project key. Try again.": "Kunci proyek OpenAI tidak dapat diverifikasi. Coba lagi.",
+  "Enter an OpenAI project key that starts with sk-proj-.": "Masukkan kunci proyek OpenAI yang diawali sk-proj-.",
+  "The OpenAI project key was unavailable.": "Kunci proyek OpenAI tidak tersedia."
 }

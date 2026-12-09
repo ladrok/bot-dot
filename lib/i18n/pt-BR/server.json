@@ -1,4 +1,5 @@
 {
+  "This reply was stopped because the OpenAI project key was removed.": "Esta resposta foi interrompida porque a chave de projeto da OpenAI foi removida.",
   "This Chief of Staff task needs a Claude model.": "Esta tarefa do Chefe de equipe precisa de um modelo Claude.",
   "Codex can’t read attached files yet.": "O Codex ainda não consegue ler arquivos anexados.",
   "Codex is available for messages in a bot’s own chat.": "O Codex está disponível para mensagens no chat individual de um bot.",
@@ -892,5 +893,11 @@
   "Your own PC is away since {since}. Its screen can't be shown now.": "Seu PC próprio está desconectado desde {since}. A tela dele não pode ser mostrada agora.",
   "Your own PC is away. Its screen can't be shown now.": "Seu PC próprio está desconectado. A tela dele não pode ser mostrada agora.",
   "The Project Manager changed. Open the file again.": "O Gerente de projeto mudou. Abra o arquivo novamente.",
-  "That item is no longer in Current work.": "Este item não aparece mais em Trabalho atual."
+  "That item is no longer in Current work.": "Este item não aparece mais em Trabalho atual.",
+  "Connect an OpenAI project key or choose another model.": "Conecte uma chave de projeto da OpenAI ou escolha outro modelo.",
+  "Only the owner can manage the OpenAI project key.": "Apenas o titular da conta pode gerenciar a chave de projeto da OpenAI.",
+  "OpenAI refused this project key.": "A OpenAI rejeitou esta chave de projeto.",
+  "Could not verify the OpenAI project key. Try again.": "Não foi possível verificar a chave de projeto da OpenAI. Tente novamente.",
+  "Enter an OpenAI project key that starts with sk-proj-.": "Digite uma chave de projeto da OpenAI que comece com sk-proj-.",
+  "The OpenAI project key was unavailable.": "A chave de projeto da OpenAI estava indisponível."
 }

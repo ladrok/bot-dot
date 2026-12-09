@@ -1,4 +1,5 @@
 {
+  "This run was stopped because the OpenAI project key was removed.": "OpenAI proje anahtarı kaldırıldığı için bu çalıştırma durduruldu.",
   "{from} to {to}": "{from} – {to}",
   "yes": "evet",
   "no": "hayır",
@@ -2077,5 +2078,16 @@
   "Your bots will work on the Boat PC, with empty folders. Their files stay on your own PC.": "Botların Boat PC'de, boş klasörlerle çalışacak. Dosyaları kendi PC'nde kalır.",
   "Your own PC is away.": "Kendi PC'n çevrimdışı.",
   "Your own PC is away": "Kendi PC'n çevrimdışı",
-  "Ask about this work…": "Bu iş hakkında sor…"
+  "Ask about this work…": "Bu iş hakkında sor…",
+  "OpenAI project key": "OpenAI proje anahtarı",
+  "Connected ({key})": "Bağlı ({key})",
+  "Key rejected ({key})": "Anahtar reddedildi ({key})",
+  "Temporarily on hold ({key})": "Geçici olarak beklemede ({key})",
+  "Connect OpenAI": "OpenAI’ı bağla",
+  "Replace key": "Anahtarı değiştir",
+  "Verify key": "Anahtarı doğrula",
+  "Remove key": "Anahtarı kaldır",
+  "Verify and save": "Doğrula ve kaydet",
+  "Work on this key will wait until you connect a key or choose another model.": "Bu anahtara bağlı işler, bir anahtar bağlayana veya başka bir model seçene kadar bekler.",
+  "Connect an OpenAI project key or choose another model.": "Bir OpenAI proje anahtarı bağlayın veya başka bir model seçin."
 }

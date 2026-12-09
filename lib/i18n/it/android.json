@@ -770,5 +770,21 @@
   "Your own PC is away.": "Il tuo PC è offline.",
   "Your own PC is away": "Il tuo PC è offline",
   "Ask about this work…": "Chiedi di questo lavoro…",
-  "About {name}": "Su {name}"
+  "About {name}": "Su {name}",
+  "OpenAI project key": "Chiave di progetto OpenAI",
+  "Connected ({key})": "Collegata ({key})",
+  "Key rejected ({key})": "Chiave rifiutata ({key})",
+  "Temporarily on hold ({key})": "In pausa temporaneamente ({key})",
+  "Not connected": "Non collegata",
+  "Connect OpenAI": "Collega OpenAI",
+  "Replace key": "Sostituisci la chiave",
+  "Verify key": "Verifica la chiave",
+  "Remove key": "Rimuovi la chiave",
+  "Verify and save": "Verifica e salva",
+  "Work on this key will wait until you connect a key or choose another model.": "Il lavoro assegnato a questa chiave resta in attesa finché non colleghi una chiave o scegli un altro modello.",
+  "Connect an OpenAI project key or choose another model.": "Collega una chiave di progetto OpenAI o scegli un altro modello.",
+  "Claude settings": "Impostazioni di Claude",
+  "Setup": "Configurazione",
+  "Meet your Chief of Staff": "Conosci il tuo Capo dello staff",
+  "Checking…": "Verifica…"
 }

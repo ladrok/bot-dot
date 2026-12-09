@@ -23,7 +23,6 @@ async function loadClaudeCard(fresh = true) {
   if (fresh || !state.setup) {
     try { state.setup = await api('/setup'); } catch (e) { card.querySelector('p').textContent = e.message; return; }
   }
-  chatgptInSettings();
   const c = state.setup.claude || {};
   const signingIn = !!state.setupLogin;
   const keyOpen = !!state.setupKey && !signingIn; // the API key's box (#35)

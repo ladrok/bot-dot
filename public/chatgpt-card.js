@@ -113,6 +113,18 @@ async function chatgptChanged() {
   else chatgptInSettings();
 }
 
+async function loadChatgptSettings() {
+  try {
+    if (!state.setup?.chatgpt) state.setup = await api('/setup');
+    chatgptInSettings();
+  } catch (error) {
+    const card = $('#chatgpt-settings');
+    if (!card) return;
+    card.hidden = false;
+    card.innerHTML = `<summary><b>ChatGPT</b>${CHEV}</summary><div class="bs-body" role="status">${esc(error.message)}</div>`;
+  }
+}
+
 function chatgptInSettings() {
   const root = $('#view-settings');
   if (!state.setup?.chatgpt || !root) return;

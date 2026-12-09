@@ -413,6 +413,7 @@ function renderSettings() {
       ${signOutCardHTML()}
       ${deleteCardHTML()}
     </div>`;
+  if ($('#chatgpt-settings', root)) loadChatgptSettings();
   wireAdvanced(root);
   drawInstallCard();
   loadUpdateCard();

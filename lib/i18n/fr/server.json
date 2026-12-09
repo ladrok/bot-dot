@@ -2,7 +2,6 @@
   "Work assigned to the previous model will wait until you choose another model.": "Les tâches confiées à l’ancien modèle attendront que vous choisissiez un autre modèle.",
   "This reply was stopped because the OpenAI project key was removed.": "Cette réponse a été arrêtée parce que la clé de projet OpenAI a été supprimée.",
   "This Chief of Staff task needs a Claude model.": "Cette tâche du Chef de cabinet nécessite un modèle Claude.",
-  "Codex can’t read attached files yet.": "Codex ne peut pas encore lire les fichiers joints.",
   "Codex is available for messages in a bot’s own chat.": "Codex est disponible pour les messages envoyés dans la conversation du bot.",
   "Set up the OpenAI project key on the server to use Codex.": "Configurez la clé de projet OpenAI sur le serveur pour utiliser Codex.",
   "Codex could not finish this reply.": "Codex n’a pas pu terminer cette réponse.",

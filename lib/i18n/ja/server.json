@@ -2,7 +2,6 @@
   "Work assigned to the previous model will wait until you choose another model.": "以前のモデルに割り当てた作業は、別のモデルを選ぶまで待機します。",
   "This reply was stopped because the OpenAI project key was removed.": "OpenAI のプロジェクトキーが削除されたため、この返信は停止しました。",
   "This Chief of Staff task needs a Claude model.": "チーフ・オブ・スタッフのこのタスクには Claude モデルが必要です。",
-  "Codex can’t read attached files yet.": "Codex はまだ添付ファイルを読み込めません。",
   "Codex is available for messages in a bot’s own chat.": "Codex は、ボットとの個別チャットに送ったメッセージで利用できます。",
   "Set up the OpenAI project key on the server to use Codex.": "Codex を使うには、サーバーに OpenAI のプロジェクトキーを設定してください。",
   "Codex could not finish this reply.": "Codex はこの返信を最後まで作成できませんでした。",

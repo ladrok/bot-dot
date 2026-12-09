@@ -103,9 +103,9 @@ test('two bots reach different Responses connections concurrently with only thei
   ], JSON.stringify(finished));
   if (NATIVE) {
     for (const upstream of [first, second]) {
-      const followUp = upstream.calls.slice(2).find(({ body }) => body.input.some(({ type }) => type === 'function_call_output'));
-      assert.ok(followUp, 'Codex sent back the bot’s real list_jobs result');
-      assert.match(JSON.stringify(followUp.body.input), /\[\]/);
+      const result = upstream.calls.slice(2).flatMap(({ body }) => body.input).find(({ type }) => type === 'function_call_output');
+      assert.ok(result, 'Codex sent back the bot’s real list_jobs result');
+      assert.match(JSON.stringify(result.output), /\[\]/);
     }
   }
 

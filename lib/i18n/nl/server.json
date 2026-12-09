@@ -2,7 +2,6 @@
   "Work assigned to the previous model will wait until you choose another model.": "Werk voor het vorige model wacht tot je een ander model kiest.",
   "This reply was stopped because the OpenAI project key was removed.": "Dit antwoord is gestopt omdat de OpenAI-projectsleutel is verwijderd.",
   "This Chief of Staff task needs a Claude model.": "Voor deze taak van de Stafchef is een Claude-model nodig.",
-  "Codex can’t read attached files yet.": "Codex kan bijgevoegde bestanden nog niet lezen.",
   "Codex is available for messages in a bot’s own chat.": "Codex is beschikbaar voor berichten in de eigen chat van een bot.",
   "Set up the OpenAI project key on the server to use Codex.": "Stel de OpenAI-projectsleutel in op de server om Codex te gebruiken.",
   "Codex could not finish this reply.": "Codex kon dit antwoord niet afmaken.",

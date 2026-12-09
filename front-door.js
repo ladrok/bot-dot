@@ -360,7 +360,7 @@ if (!SOCKETS) {
 }
 const PORT = Number(process.env.FRONT_DOOR_PORT) || 4700;
 const HOST = process.env.FRONT_DOOR_HOST || '127.0.0.1';
-const chatgpt = require('./lib/front-door/chatgpt');
+const chatgpt = require('./lib/chatgpt-loopback');
 const chatgptPort = chatgpt.localPort({ origin: ORIGIN, host: HOST, port: PORT, account: ONE_ACCOUNT, managed: MANAGED });
 const COOKIE = 'botdot_session';
 const BODY_MAX = 64 * 1024;

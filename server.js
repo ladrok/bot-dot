@@ -912,7 +912,7 @@ const ownPcRoutes = require('./lib/routes/own-pc').create(ctx); // an own PC's l
 const mcpRoute = require('./lib/routes/mcp').create(ctx); // the run's tool servers, over MCP's Streamable HTTP (ADR 270)
 const codexRoute = require('./lib/routes/codex'); // a run's model traffic, with the project key held by botdot (ADR 338)
 const chatgptRoute = require('./lib/routes/chatgpt');
-const chatgptBrowser = require('./lib/front-door/chatgpt');
+const chatgptBrowser = require('./lib/chatgpt-loopback');
 const ROUTES = [
   chatgptRoute.create(ctx),
   drops.routes,

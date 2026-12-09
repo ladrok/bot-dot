@@ -7,7 +7,7 @@ A messenger-style app for a team of AI bots, run by a Chief of Staff. Each perso
 ### The team
 
 **Bot**:
-A headless Claude Code agent with its own main assignment, rules, tools, permissions, workspace and jobs, shown as a head in its colour whose face shows its state, with an outfit (a hat); beside its name in text, as a small head with its hat.
+A headless AI worker with its own main assignment, rules, tools, permissions, workspace and jobs, shown as a head in its colour whose face shows its state, with an outfit (a hat); beside its name in text, as a small head with its hat.
 _Avoid_: agent, assistant
 
 **Main assignment**:

@@ -1,4 +1,7 @@
 {
+  "Codex is available for messages in a bot’s own chat.": "Codex tersedia untuk pesan di chat bot itu sendiri.",
+  "Set up the OpenAI project key on the server to run this bot with Codex.": "Siapkan kunci proyek OpenAI di server untuk menjalankan bot ini dengan Codex.",
+  "Codex could not finish this reply.": "Codex tidak dapat menyelesaikan balasan ini.",
   "browse the web": "menjelajah web",
   "search, and read web pages": "mencari, dan membaca situs web",
   "change files": "mengubah file",

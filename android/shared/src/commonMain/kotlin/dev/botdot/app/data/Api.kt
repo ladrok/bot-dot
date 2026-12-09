@@ -779,6 +779,46 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
     suspend fun chiefGrants(kind: ChiefGrant.Kind): List<ChiefGrant> = ChiefGrant.of(kind, get(kind.path))
     suspend fun revokeChiefGrant(g: ChiefGrant): List<ChiefGrant> = ChiefGrant.of(g.kind, send("DELETE", g.kind.path, buildJsonObject { put(g.kind.key, g.id) }))
     suspend fun setup(): SetupInfo = json.decodeFromString(get("/setup?fresh"))
+    suspend fun finishSetup(chiefName: String? = null) {
+        send("PUT", "/setup", buildJsonObject {
+            put("done", true)
+            if (chiefName != null) put("chiefName", chiefName)
+        })
+    }
+    suspend fun openAIProjectKey(): OpenAIProjectKey = json.decodeFromString(get(OPENAI_PROJECT_KEY_PATH))
+    suspend fun saveOpenAIProjectKey(key: String): OpenAIProjectKey =
+        json.decodeFromString(send("PUT", OPENAI_PROJECT_KEY_PATH, buildJsonObject { put("key", key) }))
+    suspend fun verifyOpenAIProjectKey(): OpenAIProjectKey = json.decodeFromString(send("POST", OPENAI_PROJECT_KEY_PATH))
+    suspend fun removeOpenAIProjectKey(): OpenAIProjectKey = json.decodeFromString(send("DELETE", OPENAI_PROJECT_KEY_PATH))
+    suspend fun chatgptPlan(): ChatgptPlan = json.decodeFromString(get("/setup/chatgpt"))
+    suspend fun chatgptLogin(id: String?, consent: Boolean): LoginLink = json.decodeFromString(
+        send("POST", "/setup/chatgpt/login", buildJsonObject {
+            if (id != null) put("connection", id)
+            if (consent) put("consent", true)
+        }),
+    )
+    suspend fun chatgptCancel() { send("DELETE", "/setup/chatgpt/login") }
+    suspend fun chatgptCheck(id: String) { send("POST", "/setup/chatgpt/${enc(id)}/check") }
+    suspend fun chatgptSignOut(id: String): ChatgptSignOut = json.decodeFromString(send("DELETE", "/setup/chatgpt/${enc(id)}"))
+    suspend fun chatgptBackground(id: String, allow: Boolean) {
+        send("PUT", "/setup/chatgpt/${enc(id)}", buildJsonObject { put("background", allow) })
+    }
+    suspend fun chatgptForSetup(model: String) {
+        send("PUT", "/setup", buildJsonObject { put("chatgptModel", model) })
+    }
+    suspend fun discoverResponsesModels(id: String?, baseUrl: String, key: String?, protocol: String? = null): List<String> =
+        json.decodeFromString<CustomResponsesModels>(send("POST", "$CUSTOM_RESPONSES_PATH/models", buildJsonObject {
+            id?.let { put("id", it) }; put("baseUrl", baseUrl); key?.let { put("key", it) }; protocol?.let { put("protocol", it) }
+        })).models
+    suspend fun saveCustomResponses(id: String?, name: String, baseUrl: String, model: String, key: String?, protocol: String? = null): List<CustomResponsesConnection> =
+        json.decodeFromString<CustomResponsesList>(send(
+            if (id == null) "POST" else "PUT", id?.let { "$CUSTOM_RESPONSES_PATH/${enc(it)}" } ?: CUSTOM_RESPONSES_PATH, buildJsonObject {
+                put("name", name); put("baseUrl", baseUrl); put("model", model); key?.let { put("key", it) }
+                protocol?.let { put("protocol", it) }
+            },
+        )).connections
+    suspend fun removeCustomResponses(id: String): List<CustomResponsesConnection> =
+        json.decodeFromString<CustomResponsesList>(send("DELETE", "$CUSTOM_RESPONSES_PATH/${enc(id)}")).connections
     /** The owner's answer to the question for the Chief's name (ChiefName): "" keeps "Chief of Staff". A refusal throws the server's words. */
     /** This device's time zone for a botdot with none of its own (#756): it takes it once, so bots say times in the owner's time. */
     suspend fun deviceTimezone(zone: String) { send("PUT", "/setup", buildJsonObject { put("deviceTimezone", zone) }) }
@@ -1382,3 +1422,6 @@ fun shortWhy(message: String?): String? {
     val m = message ?: return null
     return Regex("""NSLocalizedDescription=([^,}]+)""").find(m)?.groupValues?.get(1)?.trim()?.removeSuffix(".") ?: m
 }
+
+private const val OPENAI_PROJECT_KEY_PATH = "/setup/openai-project-key"
+private const val CUSTOM_RESPONSES_PATH = "/setup/custom-responses"

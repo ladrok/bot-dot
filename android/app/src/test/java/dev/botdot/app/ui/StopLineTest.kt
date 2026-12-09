@@ -61,6 +61,7 @@ class StopLineTest {
             "owner" to ("stopped" to "You stopped this run before it finished."),
             "chief" to ("stopped" to "The Chief stopped this run before it finished."),
             "signout" to ("error" to "This run was stopped because Claude was signed out."),
+            "project-key-removed" to ("error" to "This run was stopped because the OpenAI project key was removed."),
             "limit" to ("error" to "I stopped after 60 minutes: this took too long. Send it again, or break it into smaller pieces."),
         )
         for ((by, said) in sentences) {

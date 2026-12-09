@@ -14,6 +14,7 @@ function page(runs) {
   const ctx = vm.createContext({
     ...words,
     state: { runs, bots: [], settings: {} },
+    advanced: () => true, // the model form is already on screen
     activityRuns: () => runs,
     $: (sel, r) => (r ? r.querySelector(sel) : sel === '#view-settings' ? root : null),
     $$: (sel, r) => r.querySelectorAll(sel),

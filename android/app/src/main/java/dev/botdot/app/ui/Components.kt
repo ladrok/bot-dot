@@ -871,6 +871,7 @@ fun Composer(
     backAtName: String? = null, // whose limit it is when not Claude's: the account default is a provider that reached its own
     held: List<ClaudeHeld> = emptyList(), // the other connections botdot holds (#1668): a line each
     onSignInHeld: (() -> Unit)? = null, // the way to sign in to Claude, for a held line that says it is signed out
+    onChangeProvider: (() -> Unit)? = null,
     focusOn: Any? = null, // a board tile's pencil was pressed (ADR 276): the box takes the focus when this changes to something
     voice: dev.botdot.app.voice.VoiceControl? = null, // the voice conversation (ADR 328): null while botdot offers none or no key is saved
 ) {
@@ -970,11 +971,15 @@ fun Composer(
                     .then(if (onSignInHeld != null) Modifier.clickable(onClickLabel = tr("Sign in"), role = Role.Button, onClick = onSignInHeld) else Modifier)
                     .padding(start = Space.s8, end = Space.s8).wrapContentHeight(Alignment.CenterVertically),
             ) else Text(
-                tr("{name}'s usage limit is reached: its bots carry on at {time}.", "name" to h.name, "time" to shortTime(h.backAt ?: "")),
+                if (h.disconnected) h.problem ?: tr("Connect an OpenAI project key or choose another model.")
+                else tr("{name}'s usage limit is reached: its bots carry on at {time}.", "name" to h.name, "time" to shortTime(h.backAt ?: "")),
                 color = p.warnText, fontSize = Type.s12, lineHeight = Type.line16,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = Space.s8, end = Space.s8).wrapContentHeight(Alignment.CenterVertically)
                     .semantics { liveRegion = LiveRegionMode.Polite },
             )
+        }
+        if (onChangeProvider != null && (backAt != null || held.any { it.backAt != null && !it.signedOut && !it.disconnected })) {
+            androidx.compose.material3.TextButton(onClick = onChangeProvider) { Text(tr("Change provider")) }
         }
         // Why the last send failed, until the owner sends or edits.
         outbox.note?.let { note ->

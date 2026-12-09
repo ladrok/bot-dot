@@ -75,7 +75,7 @@ import kotlinx.coroutines.launch
 fun SettingsScreen(
     app: BotDotApp,
     onSkills: () -> Unit, onConnectors: () -> Unit, onVault: () -> Unit, onPages: () -> Unit, onStorage: () -> Unit = {},
-    onChangeServer: () -> Unit, onBattery: () -> Unit, onBack: () -> Unit,
+    onChangeServer: () -> Unit, onBattery: () -> Unit, showModel: Boolean = false, onBack: () -> Unit,
 ) {
     val p = LocalPaper.current
     val api by app.api.collectAsState()
@@ -345,9 +345,9 @@ fun SettingsScreen(
             if (dev.botdot.app.data.Storage.shows(server?.features)) Link(tr("Storage"), onClick = onStorage) // what the account's files take on the disk
             Spacer(Modifier.height(Space.s16))
 
-            if (adv) {
+            if (adv || showModel) {
                 val value = if (info.mixed) info.summary(edit.defaultModel, edit.defaultEffort) else models.firstOrNull { it.first == info.shownModel(edit.defaultModel) }?.second
-                FoldSection(tr("Model"), value) {
+                FoldSection(tr("Model"), value, startOpen = showModel) {
                     val modelApi = api
                     val discovers = server?.features?.contains("provider-model-catalog") == true
                     var modelStatus by remember { mutableStateOf("") }
@@ -378,7 +378,7 @@ fun SettingsScreen(
                             s.claude.onApiKey -> tr("Anthropic API key")
                             else -> tr("Claude subscription")
                         }
-                        FoldSection(if (s.claude.mixed) tr("Providers") else tr("Provider"), provider) { ClaudeControls() }
+                        FoldSection(if (s.claude.mixed) tr("Providers") else tr("Provider"), provider, startOpen = showModel) { ClaudeControls() }
                     }
                     val shown = info.shownModel(edit.defaultModel)
                     if (info.mixed) {
@@ -485,6 +485,35 @@ fun SettingsScreen(
 
             if (!adv) setup?.let { s ->
                 FoldSection("Claude", dev.botdot.app.data.claudeValue(s.claude)) { ClaudeControls() }
+            }
+
+            val projectApi = api
+            val projectKey = setup?.openaiProjectKey
+            if (projectApi != null && projectKey != null) {
+                FoldSection(tr("OpenAI project key"), projectKey.label) {
+                    OpenAIProjectKeyControls(projectApi, projectKey) { updated ->
+                        setup = setup?.copy(openaiProjectKey = updated)
+                        runCatching { projectApi.settings() }.onSuccess { info = it; edit = it.settings }
+                    }
+                }
+            }
+            val responses = setup?.customResponses
+            if (projectApi != null && responses != null) {
+                val allowsCustomChat = CUSTOM_CHAT_COMPLETIONS in server?.features.orEmpty()
+                FoldSection(customConnectionsTitle(allowsCustomChat)) {
+                    CustomResponsesControls(projectApi, responses, allowsCustomChat) { updated ->
+                        setup = setup?.copy(customResponses = updated)
+                        runCatching { projectApi.settings() }.onSuccess { info = it; edit = it.settings }
+                    }
+                }
+            }
+
+            val planApi = api
+            val plan = setup?.chatgpt
+            if (planApi != null && plan != null) {
+                FoldSection("ChatGPT", if (plan.connections.any { it.status == "ready" }) tr("Connected") else null) {
+                    ChatgptControls(planApi, plan, onChanged = { scope.launch { load() } })
+                }
             }
 
             backups?.let { b ->

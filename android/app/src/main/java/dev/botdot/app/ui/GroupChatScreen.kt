@@ -412,7 +412,7 @@ internal fun ownWords(rows: List<GroupItem>): List<dev.botdot.app.data.Queued> =
  * wait for a busy member with "Take back", and the cards asked in the group. The title opens the group's settings.
  */
 @Composable
-fun GroupChatScreen(app: BotDotApp, groupId: String, onSettings: () -> Unit, onNeeds: () -> Unit, onSignIn: () -> Unit = {}, onBack: () -> Unit) {
+fun GroupChatScreen(app: BotDotApp, groupId: String, onSettings: () -> Unit, onNeeds: () -> Unit, onSignIn: () -> Unit = {}, onChangeProvider: () -> Unit = {}, onBack: () -> Unit) {
     val p = LocalPaper.current
     val scope = rememberCoroutineScope()
     val snack = remember { SnackbarHostState() }
@@ -556,6 +556,7 @@ fun GroupChatScreen(app: BotDotApp, groupId: String, onSettings: () -> Unit, onN
                     backAtName = backAtName,
                     held = heldLines,
                     onSignInHeld = onSignIn,
+                    onChangeProvider = onChangeProvider,
                 )
             } },
         ) { pad ->

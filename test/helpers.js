@@ -140,7 +140,7 @@ async function startServer({ dir, env = {}, broker = false, wait = true, account
   // The tests reach botdot the way people do: through a front door, here a stand-in that passes every request
   // on to botdot's socket naming the account (frontDoorStandIn). srv.botdotPort is botdot's own port, which only
   // the Chief's and the bots' tools use.
-  const door = await frontDoorStandIn(socket, account);
+  const door = await frontDoorStandIn(socket, account, env.BOT_DOT_REACH === 'local');
   exited.then(() => door.close()); // also when botdot stops by itself (a restore restarts it)
   const port = door.port;
   const base = `http://127.0.0.1:${port}`;
@@ -218,8 +218,8 @@ async function startServer({ dir, env = {}, broker = false, wait = true, account
 // on to botdot's socket as it came, with the account named, as the real one does for a signed-in session. A call
 // (/call/<account>/<bot>/<job>) and a phone's upload (/drop/<account>/<token>) are passed on as the real one passes them
 // (lib/front-door/calls.js, drops.js), without their limits.
-async function frontDoorStandIn(socketPath, account) {
-  const headersOf = (req) => { const h = { ...req.headers, 'x-forwarded-proto': 'http', 'x-botdot-account': account }; delete h['x-botdot-drop']; delete h['x-botdot-link']; return h; };
+async function frontDoorStandIn(socketPath, account, local) {
+  const headersOf = (req) => { const h = { ...req.headers, 'x-forwarded-proto': 'http', 'x-botdot-account': account }; delete h['x-botdot-drop']; delete h['x-botdot-link']; delete h['x-botdot-chatgpt-port']; if (local) h['x-botdot-chatgpt-port'] = String(server.address().port); return h; };
   const server = http.createServer((req, res) => {
     const pathname = new URL(req.url, 'http://x').pathname;
     const call = frontDoorCalls.callOf(pathname);

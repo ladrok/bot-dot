@@ -1,8 +1,7 @@
 // ---------- setup ----------
 
-// A checklist of what botdot needs: Claude (required), then the bots' computers, your phone, the
-// time zone, and optional extras. Shown on first start and while Claude isn't signed in; also at its
-// address, #setup. Signing in to Claude again later is in Settings → Claude.
+// The account's first model connection, name, computers, phone, time zone and optional extras.
+// For a supported local install the owner can choose a ChatGPT model for Setup or connect it in Settings.
 const deviceTimezone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; } };
 
 // The six lines a bot's key can say, in the order a new owner meets them (#1699): its example bot (a colour of
@@ -368,15 +367,205 @@ function wireClaudeKey(root, c, redraw) {
     };
   }
 }
-// First start, or Claude is known not to be signed in: the page opens on Setup. Not for a check that could not tell.
-const opensSetup = (s) => !!s && (!s.done || (!s.claude?.loggedIn && !claudeUnknown(s.claude)));
+// First start, or Claude is known to be signed out and there is no other model connection.
+// A selected plan is managed in Settings.
+const setupModelReady = (s) => (s.modelReady ?? (s.chatgptReady || s.claude?.loggedIn)) || !!claudeUnknown(s.claude);
+const opensSetup = (s) => !!s && (!s.done || (!s.chatgptModel && !setupModelReady(s)));
+
+const PROJECT_KEY_PATH = '/setup/openai-project-key';
+const CUSTOM_RESPONSES_PATH = '/setup/custom-responses';
+const customChatCompletions = () => state.features?.includes('custom-chat-completions');
+const customConnectionsTitle = () => customChatCompletions() ? tr('Custom model connections') : tr('Custom Responses');
+const customProtocolLabel = (protocol) => protocol === 'chat-completions' ? tr('Chat Completions') : tr('Responses');
+
+function wireCustomResponses(area, connections, onChanged) {
+  let editing = null;
+  const allowsChat = customChatCompletions();
+  const formHTML = (entry) => `<form class="setup-provider" autocomplete="off">
+    <label class="field">${tr('Name')}<input type="text" name="name" value="${esc(entry.name || '')}" maxlength="60" required></label>
+    <label class="field">${tr('Base URL')}<input type="url" name="baseUrl" value="${esc(entry.baseUrl || '')}" maxlength="2000" autocapitalize="off" spellcheck="false" required></label>
+    ${allowsChat ? `<label class="field">${tr('API type')}<select name="protocol">
+      ${['responses', 'chat-completions'].map((protocol) => `<option value="${protocol}"${entry.protocol === protocol ? ' selected' : ''}>${customProtocolLabel(protocol)}</option>`).join('')}
+    </select></label>` : ''}
+    <label class="field">${tr('API key (optional)')}<input type="password" name="key" autocomplete="off" maxlength="4096" autocapitalize="off" spellcheck="false"></label>
+    ${entry.hasKey ? `<label class="toggle"><input type="checkbox" name="clearKey"> ${tr('Remove key')}</label>` : ''}
+    <label class="field">${tr('Model ID')}<input type="text" name="model" value="${esc(entry.model || '')}" maxlength="256" autocapitalize="off" spellcheck="false" required></label>
+    <button class="link-btn" type="button" data-load-models>${tr('Load models')}</button>
+    <select aria-label="${esc(tr('Choose a model'))}" data-discovered-models hidden></select>
+    <div class="provider-actions">
+      <button class="link-btn" type="button" data-cancel-response>${tr('Cancel')}</button>
+      <button class="btn primary" type="submit">${tr('Verify and save')}</button>
+    </div>
+  </form>`;
+  const line = (entry) => entry.status === 'ready' ? '' : entry.status === 'limited' ? tr('On hold') : tr('Not connected');
+  const apiLine = (entry) => {
+    const api = customProtocolLabel(entry.protocol);
+    return entry.status !== 'invalid' && entry.capabilities?.streamingText && entry.capabilities?.functionTools
+      ? tr('{api} verified for streamed text and function tools', { api }) : api;
+  };
+  function draw(focus) {
+    area.innerHTML = `${connections.map((entry) => `<div data-response-connection="${esc(entry.id)}">
+      <div><b>${esc(entry.name)}</b>${line(entry) ? ` <span class="muted">${line(entry)}</span>` : ''}</div>
+      <div class="muted">${esc(entry.model)}</div>
+      ${allowsChat && editing?.id !== entry.id ? `<div class="muted">${esc(apiLine(entry))}</div>` : ''}
+      ${editing?.id === entry.id ? formHTML(editing) : `<div class="setup-actions">
+        <button type="button" class="link-btn" data-edit-response>${entry.status === 'invalid' ? tr('Reconnect') : tr('Edit')}</button>
+        <button type="button" class="link-btn" data-remove-response>${tr('Remove')}</button>
+      </div>`}
+    </div>`).join('')}
+    ${editing && !editing.id ? formHTML(editing) : `<button type="button" class="btn sm" data-add-response>${tr('Add connection')}</button>`}
+    <p role="status" hidden></p>`;
+    const form = $('form', area);
+    if (form) wireForm(form);
+    $('[data-add-response]', area)?.addEventListener('click', () => { editing = {}; draw('input'); });
+    for (const [index, row] of $$('[data-response-connection]', area).entries()) {
+      const entry = connections[index];
+      $('[data-edit-response]', row)?.addEventListener('click', () => { editing = entry; draw('input'); });
+      $('[data-remove-response]', row)?.addEventListener('click', async () => {
+        if (await askFirst(tr('Work on this connection will wait until you choose another model.'), tr('Remove'))) {
+          perform(() => api(`${CUSTOM_RESPONSES_PATH}/${entry.id}`, { method: 'DELETE' }), apply);
+        }
+      });
+    }
+    if (focus) $(focus, area)?.focus();
+  }
+  function wireForm(form) {
+    const fields = form.elements;
+    const found = $('[data-discovered-models]', form);
+    const keyValue = () => fields.clearKey?.checked ? { key: '' } : fields.key.value ? { key: fields.key.value } : {};
+    const protocolValue = () => allowsChat ? { protocol: fields.protocol.value } : {};
+    for (const field of [fields.baseUrl, fields.key, fields.clearKey]) field?.addEventListener('input', () => { found.hidden = true; });
+    fields.clearKey?.addEventListener('change', () => {
+      fields.key.disabled = fields.clearKey.checked;
+      if (fields.clearKey.checked) fields.key.value = '';
+    });
+    found.onchange = () => {
+      if (!found.value) return;
+      fields.model.value = found.value;
+      found.hidden = true;
+      fields.model.focus();
+    };
+    $('[data-cancel-response]', form).onclick = () => {
+      const focus = editing.id ? `[data-response-connection="${editing.id}"] [data-edit-response]` : '[data-add-response]';
+      editing = null;
+      draw(focus);
+    };
+    $('[data-load-models]', form).onclick = () => {
+      if (!fields.baseUrl.reportValidity()) return;
+      perform(() => api(`${CUSTOM_RESPONSES_PATH}/models`, { method: 'POST', body: { id: editing.id, baseUrl: fields.baseUrl.value, ...protocolValue(), ...keyValue() } }),
+        ({ models }) => {
+          found.hidden = !models.length;
+          if (!models.length) { say(tr('No model list. Enter a model ID.'), true); return; }
+          found.innerHTML = `<option value="">${tr('Choose a model')}</option>${models.map((model) => `<option>${esc(model)}</option>`).join('')}`;
+          if (models.includes(fields.model.value)) found.value = fields.model.value;
+          found.disabled = false;
+          found.focus();
+        }, tr('Loading models…'));
+    };
+    form.onsubmit = (event) => {
+      event.preventDefault();
+      const { id } = editing;
+      const body = { name: fields.name.value, baseUrl: fields.baseUrl.value, model: fields.model.value, ...protocolValue(), ...keyValue() };
+      fields.key.value = '';
+      perform(() => api(id ? `${CUSTOM_RESPONSES_PATH}/${id}` : CUSTOM_RESPONSES_PATH, { method: id ? 'PUT' : 'POST', body }), apply);
+    };
+  }
+  function say(text, error = false) {
+    const status = $('[role="status"]', area);
+    status.hidden = !text;
+    status.classList.toggle('warn-text', error);
+    status.textContent = text;
+  }
+  async function perform(action, done, status = tr('Checking…')) {
+    const controls = $$('button, input, select', area).filter((control) => !control.disabled);
+    controls.forEach((control) => { control.disabled = true; });
+    say(status);
+    try {
+      const result = await action();
+      if (area.isConnected) { say(''); await done(result); }
+    } catch (error) { say(error.message, true); }
+    finally { controls.forEach((control) => { control.disabled = false; }); }
+  }
+  async function apply(data) {
+    connections = data.connections;
+    editing = null;
+    draw('[data-add-response]');
+    await onChanged(connections);
+  }
+  draw();
+}
+
+function projectKeyLine(connection) {
+  const { status, key } = connection;
+  if (status === 'ready') return tr('Connected ({key})', { key });
+  if (status === 'invalid') return tr('Key rejected ({key})', { key });
+  if (status === 'limited') return tr('Temporarily on hold ({key})', { key });
+  return tr('Not connected');
+}
+
+function wireOpenAIProjectKey(root, connection, changed) {
+  const area = $('[data-openai-project-key]', root);
+  if (!area || !connection) return;
+  let editing = false;
+  function draw(error = '') {
+    area.innerHTML = `${editing ? `<form class="setup-provider">
+        <label class="field"><span>${tr('API key')}</span><input type="password" name="key" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="4096" required></label>
+        <div class="provider-actions"><button type="button" class="link-btn muted" data-key-cancel>${tr('Cancel')}</button><button type="submit" class="btn primary">${tr('Verify and save')}</button></div>
+      </form>` : `<div class="setup-actions">
+        <button type="button" class="btn sm" data-key-edit>${connection.key ? tr('Replace key') : tr('Connect OpenAI')}</button>
+        ${connection.key ? `<button type="button" class="link-btn" data-key-check>${tr('Verify key')}</button><button type="button" class="link-btn" data-key-remove>${tr('Remove key')}</button>` : ''}
+      </div>`}<p class="muted" role="status" ${error ? '' : 'hidden'}>${esc(error)}</p>`;
+    const form = $('form', area);
+    if (form) {
+      form.onsubmit = (event) => {
+        event.preventDefault();
+        const input = $('input', form);
+        const key = input.value;
+        input.value = '';
+        mutate('PUT', { key });
+      };
+      $('[data-key-cancel]', area).onclick = () => { editing = false; draw(); $('[data-key-edit]', area)?.focus(); };
+    } else {
+      $('[data-key-edit]', area).onclick = () => { editing = true; draw(); $('input', area)?.focus(); };
+      if (connection.key) {
+        $('[data-key-check]', area).onclick = () => mutate('POST');
+        $('[data-key-remove]', area).onclick = async () => {
+          if (await askFirst(tr('Work on this key will wait until you connect a key or choose another model.'), tr('Remove key'))) mutate('DELETE');
+        };
+      }
+    }
+  }
+  async function mutate(method, body) {
+    const buttons = $$('button', area);
+    buttons.forEach((button) => { button.disabled = true; });
+    const message = $('[role="status"]', area);
+    message.hidden = false;
+    message.textContent = tr('Checking…');
+    let error = '';
+    try { connection = await api(PROJECT_KEY_PATH, { method, body }); editing = false; }
+    catch (e) {
+      error = e.message;
+      if (method === 'POST') connection = await api(PROJECT_KEY_PATH).catch(() => connection);
+    }
+    if (area.isConnected) {
+      await changed(connection, error);
+      if (area.isConnected) draw(error);
+    }
+  }
+  draw();
+}
 // Setup's Claude item: signed in, a check that could not tell (its sentence, and the way to sign in stays), or the step to do.
 // keyOpen: the API key's box is open.
-function claudeSetupItem(c, signingIn, keyOpen = false) {
-  const signIn = c.installed === false || signingIn ? '' : `<button class="btn primary" id="claude-login">${tr('Sign in to Claude')}</button>`;
+function claudeSetupItem(c, signingIn, keyOpen = false, hasProjectKey = false, hasPlan = false) {
+  const signIn = c.installed === false || signingIn ? '' : `<button class="btn${hasProjectKey || hasPlan ? '' : ' primary'}" id="claude-login">${tr('Sign in to Claude')}</button>`;
   const keys = claudeKeyActions(c, signingIn || keyOpen);
   const links = (list) => list.join(' · ');
   if (claudeUnknown(c)) return setupItem({ state: 'todo', icon: '✳︎', title: 'Claude', body: esc(claudeUnknown(c)), action: [signIn, links(keys)].filter(Boolean).join(' ') });
+  if (hasPlan && !c.loggedIn) return setupItem({
+    state: 'off', icon: '✳︎', title: 'Claude',
+    body: c.installed === false ? tr("Claude Code isn't installed on this machine.") : tr('Signed out'),
+    action: [signIn, links(keys)].filter(Boolean).join(' '),
+  });
   if (claudeOnOwn(c)) return setupItem({ state: 'ok', icon: '✳︎', title: 'Claude', body: claudeOnOwn(c) + claudeProviderNote(c), action: links(keys) });
   return c.loggedIn
     ? setupItem({
@@ -388,7 +577,8 @@ function claudeSetupItem(c, signingIn, keyOpen = false) {
     })
     : setupItem({
       state: 'todo', icon: '✳︎', title: tr('Sign in to Claude'),
-      body: c.installed === false ? tr("Claude Code isn't installed on this machine, so bots can't run.") : `${tr('Your bots run on your Claude subscription. Sign in once; it stays signed in.')}${claudeHasKeys(c) ? ` ${tr('Or run them on an Anthropic API key.')}` : ''}${claudeKeyNote(c)}${claudeProviderNote(c)}`,
+      body: hasProjectKey ? (c.installed === false ? tr('Not connected') : tr("Not signed in, so Claude's models can't run."))
+        : c.installed === false ? tr("Claude Code isn't installed on this machine, so bots can't run.") : `${tr('Your bots run on your Claude subscription. Sign in once; it stays signed in.')}${claudeHasKeys(c) ? ` ${tr('Or run them on an Anthropic API key.')}` : ''}${claudeKeyNote(c)}${claudeProviderNote(c)}`,
       action: [signIn, links(keys)].filter(Boolean).join(' '),
     });
 }
@@ -407,9 +597,18 @@ function drawSetup() {
   const now = new Date().toLocaleTimeString(I18n.locale, { timeZone: s.timezone, hour: '2-digit', minute: '2-digit' });
   const signingIn = !!state.setupLogin;
 
-  const unknown = !!claudeUnknown(c);
+  const ready = setupModelReady(s);
+  const projectKey = s.openaiProjectKey;
+  const project = state.features?.includes('openai-project-key') && projectKey ? setupItem({
+    state: ['ready', 'limited'].includes(projectKey.status) ? 'ok' : 'todo', icon: '', title: tr('OpenAI project key'),
+    body: `<span data-project-key-status>${esc(projectKeyLine(projectKey))}</span><div data-openai-project-key></div>`,
+  }) : '';
+  const responses = state.features?.includes('custom-responses') && Array.isArray(s.customResponses) ? setupItem({
+    state: s.customResponses.some(({ status }) => status !== 'invalid') ? 'ok' : 'off', icon: '', title: customConnectionsTitle(),
+    body: '<div data-custom-responses></div>',
+  }) : '';
   const keyOpen = !!state.setupKey && !signingIn;
-  const claude = claudeSetupItem(c, signingIn, keyOpen) + (keyOpen ? claudeKeyBox(false) : '') + (state.setupProvider && !signingIn ? claudeProviderBox(false) : '');
+  const claude = claudeSetupItem(c, signingIn, keyOpen, !!(project || responses), !!s.chatgpt) + (keyOpen ? claudeKeyBox(false) : '') + (state.setupProvider && !signingIn ? claudeProviderBox(false) : '');
   const loginBox = signingIn ? `<div class="card setup-login">
       <ol>
         <li><a class="btn primary" href="${esc(state.setupLogin.url)}" target="_blank" rel="noopener">${tr('Open the sign-in page')}</a><span class="muted">${tr('Sign in, allow access, and copy the code it shows.')}</span></li>
@@ -460,19 +659,35 @@ function drawSetup() {
 
   root.innerHTML = `
     ${PAGE_BACK}
-    <div class="section-head"><div><h1>${tr('Setup')}</h1>${unknown || c.loggedIn ? '' : `<p>${tr('One step and botdot is ready.')}</p>`}</div></div>
-    ${claude}${loginBox}
+    <div class="section-head"><div><h1>${tr('Setup')}</h1>${ready || project || responses || s.chatgpt ? '' : `<p>${tr('One step and botdot is ready.')}</p>`}</div></div>
+    ${s.chatgpt ? '<div id="chatgpt-setup"></div>' : ''}
+    ${claude}${loginBox}${project}${responses}
     ${chiefNameSetupItem(s)}
     ${adv ? computers : ''}${phone}${tz}
     ${adv ? `<h3 class="page-sub">${tr('Extras')}</h3>
     ${extras.join('')}` : ''}
     ${botStatesCard()}
     ${state.bots.length ? '' : `<p class="muted settings-hint">${tr('Moving from another botdot?')} <button type="button" class="link-btn" id="restore-open">${tr('Restore a backup')}</button></p>`}
-    <div class="settings-foot"><button class="btn primary" id="setup-done" ${c.loggedIn || unknown ? '' : 'disabled'}>${s.done ? tr('Back to your bots') : tr('Meet your Chief of Staff')}</button></div>`;
+    <div class="settings-foot"><button class="btn primary" id="setup-done" ${ready ? '' : 'disabled'}>${s.done ? tr('Back to your bots') : tr('Meet your Chief of Staff')}</button></div>`;
 
   const redraw = () => drawSetup();
   const onClick = (sel, fn) => { const el = $(sel, root); if (el) el.onclick = fn; };
   wireClaudeKey(root, c, redraw);
+  if (s.chatgpt) drawChatgptCard($('#chatgpt-setup', root), true);
+  const customArea = $('[data-custom-responses]', root);
+  if (customArea) wireCustomResponses(customArea, s.customResponses, async () => {
+    state.setup = await api('/setup');
+    const card = customArea.closest('.setup-item');
+    const connected = state.setup.customResponses.some(({ status }) => status !== 'invalid');
+    card.classList.toggle('ok', connected);
+    card.classList.toggle('off', !connected);
+    $('.setup-mark', card).textContent = connected ? '✓' : '–';
+    $('#setup-done', root).disabled = !setupModelReady(state.setup);
+  });
+  wireOpenAIProjectKey(root, projectKey, async (status, error) => {
+    if (!error) { await renderSetup(true); return; }
+    $('[data-project-key-status]', root).textContent = projectKeyLine(status);
+  });
   onClick('#restore-open', openRestoreDialog);
   onClick('#claude-login', async (e) => {
     e.target.disabled = true;
@@ -550,6 +765,7 @@ async function finishSetup() {
   } catch (err) {
     if (err.status === 400) { toast(err.message, true); return; }
   }
+  if (state.setup.openaiProjectKey?.status === 'ready' || state.setup.customResponses?.length) refresh();
   setView('chief');
 }
 // ---------- end of the setup question

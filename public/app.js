@@ -68,7 +68,7 @@ function drawAway() {
 // Claude's sign-out or limit while the default runs on a provider.
 const signedOut = { on: false, backAt: null, backAtName: null, held: [], timer: 0 };
 const SIGNED_OUT = tr("Claude is signed out: bots can't work.");
-const heldHTML = (h) => (h.signedOut
+const heldHTML = (h) => h.disconnected ? esc(h.problem || tr('Connect an OpenAI project key or choose another model.')) : (h.signedOut
   ? `${esc(tr("Claude is signed out: bots that use it can't work."))} <button type="button" data-sign-in>${tr('Sign in')}</button>`
   : esc(tr("{name}'s usage limit is reached: its bots carry on at {time}.", { name: h.name, time: msgTime(h.backAt) })));
 const signedOutHTML = () => [
@@ -80,15 +80,17 @@ const signedOutHTML = () => [
         : esc(tr("Claude's usage limit is reached: bots carry on at {time}.", { time: msgTime(signedOut.backAt) }))]
     : []),
   ...signedOut.held.map(heldHTML),
-].join('<br>');
+].join('<br>') + (signedOut.backAt || signedOut.held.some((h) => h.backAt)
+  ? ` <button type="button" data-change-provider>${esc(tr('Change provider'))}</button>`
+  : '');
 // claude: `{ loggedIn, backAt?, backAtName?, held? }`. Anything else says nothing, and the line stays as it is.
 function setSignedOut(claude) {
   if (typeof claude?.loggedIn !== 'boolean') return;
   const backAt = claude.loggedIn && typeof claude.backAt === 'string' && Date.parse(claude.backAt) > Date.now() ? claude.backAt : null;
   const backAtName = backAt && typeof claude.backAtName === 'string' && claude.backAtName ? claude.backAtName : null; // whose limit it is, when not Claude's
   const held = (Array.isArray(claude.held) ? claude.held : [])
-    .filter((h) => typeof h?.name === 'string' && (h.signedOut === true || (typeof h.backAt === 'string' && Date.parse(h.backAt) > Date.now())))
-    .map((h) => ({ name: h.name, ...(h.signedOut === true ? { signedOut: true } : { backAt: h.backAt }) }));
+    .filter((h) => typeof h?.name === 'string' && (h.disconnected === true || h.signedOut === true || (typeof h.backAt === 'string' && Date.parse(h.backAt) > Date.now())))
+    .map((h) => ({ name: h.name, ...(h.disconnected === true ? { disconnected: true, ...(typeof h.problem === 'string' ? { problem: h.problem } : {}) } : h.signedOut === true ? { signedOut: true } : { backAt: h.backAt }) }));
   if (signedOut.on === !claude.loggedIn && signedOut.backAt === backAt && signedOut.backAtName === backAtName && JSON.stringify(signedOut.held) === JSON.stringify(held)) return;
   signedOut.on = !claude.loggedIn;
   signedOut.backAt = backAt;
@@ -1552,6 +1554,7 @@ function setView(v, sub) {
   if (v === 'home' && !isWide()) v = 'dashboard'; // Home is the main panel's page beside the list; narrower, the Board's own page is its place
   if (BOT_NAMES.includes(v) && sub) state.botId = sub;
   if (GROUP_NAMES.includes(v) && sub) state.groupId = sub;
+  state.openProviderSettings = v === 'settings' && sub === 'models';
   if (v === 'rooms') state.roomId = sub || null; // a room, or the list of rooms (rooms.js)
   // Asked for by name, the panel is drawn fresh from what is saved.
   show(Panel.next(state, { view: v, covered: panelCovers() }), Panel.NAMES.includes(v));

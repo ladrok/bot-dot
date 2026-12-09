@@ -18,7 +18,7 @@ function page() {
   const toasts = [];
   const ctx = vm.createContext({ ...words, esc, toast: (text, bad = false) => toasts.push([text, bad]) });
   vm.runInContext(`${cut('function setupItem(', 'function drawSetup()')}
-    Object.assign(this, { claudeUnknown, opensSetup, claudeSetupItem, toastClaude });`, ctx);
+    Object.assign(this, { claudeUnknown, opensSetup, setupModelReady, claudeSetupItem, toastClaude });`, ctx);
   return { ctx, toasts };
 }
 
@@ -28,6 +28,8 @@ test('web: the page opens on Setup at a first start or when Claude is signed out
   assert.match(app, /const setupNow = await setupRead;\n {2}if \(opensSetup\(setupNow\)\) \{\n {4}setView\('setup'\);/);
   assert.deepEqual([{ done: true, claude: IN }, { done: true, claude: UNKNOWN }, { done: true, claude: { ...IN, error: COULD_NOT } }, null].map(ctx.opensSetup), [false, false, false, false]);
   assert.deepEqual([{ done: true, claude: OUT }, { done: true, claude: NONE }, { done: true }, { done: false, claude: IN }, { done: false, claude: UNKNOWN }].map(ctx.opensSetup), [true, true, true, true, true]);
+  assert.equal(ctx.opensSetup({ done: true, claude: OUT, chatgptModel: 'chatgpt:fixture:model' }), false);
+  assert.equal(ctx.opensSetup({ done: true, claude: OUT, modelReady: true }), false);
 });
 
 test('web: Setup shows the sentence of a check that could not tell, not the step "Sign in to Claude" as if it were signed out', () => {
@@ -44,15 +46,17 @@ test('web: Setup shows the sentence of a check that could not tell, not the step
   assert.match(ctx.claudeSetupItem(NONE, false), /Claude Code isn&#39;t installed|Claude Code isn't installed/);
   assert.doesNotMatch(ctx.claudeSetupItem(NONE, false), /id="claude-login"/);
   const draw = cut('function drawSetup()', "onClick('#restore-open'");
-  assert.match(draw, /const unknown = !!claudeUnknown\(c\);\n {2}const keyOpen = !!state\.setupKey && !signingIn;\n {2}const claude = claudeSetupItem\(c, signingIn, keyOpen\)/);
-  assert.match(draw, /id="setup-done" \$\{c\.loggedIn \|\| unknown \? '' : 'disabled'\}/, 'the way back to the bots is open');
-  assert.match(draw, /<h1>\$\{tr\('Setup'\)\}<\/h1>\$\{unknown \|\| c\.loggedIn \? '' : `<p>\$\{tr\('One step and botdot is ready\.'\)\}<\/p>`\}/, 'and no "one step" is asked for');
+  assert.equal(ctx.setupModelReady({ claude: UNKNOWN }), true, 'the way back to the bots is open');
+  assert.equal(ctx.setupModelReady({ claude: OUT, modelReady: true }), true, 'another working connection is enough');
+  assert.equal(ctx.setupModelReady({ claude: OUT, chatgptReady: true }), true, 'a server that only supplies plan readiness still works');
+  assert.equal(ctx.setupModelReady({ claude: OUT, modelReady: false }), false);
+  assert.match(draw, /id="setup-done" \$\{ready \? '' : 'disabled'\}/);
 });
 
 test('web: Settings → Claude shows the sentence, never "Not signed in", for a check that could not tell', async () => {
   const card = element();
   const ctx = vm.createContext({ ...words, ...finders(element({ '#claude-card': card })), esc, state: {}, api: async () => ({ claude: ctx.claude }), toast() {} });
-  vm.runInContext(`${cut('const claudeUnknown', '// First start, or Claude is known')}
+  vm.runInContext(`${cut('const claudeUnknown', 'const setupModelReady')}
     ${read('claude-card.js').slice(read('claude-card.js').indexOf('async function loadClaudeCard'))}
     this.loadClaudeCard = loadClaudeCard;`, ctx);
   const drawn = async (claude) => { ctx.claude = claude; await ctx.loadClaudeCard(); return card.innerHTML; };

@@ -67,6 +67,7 @@ test("root's step makes each account the front door made and asked for, as the i
   assert.equal(JSON.parse(fs.readFileSync(path.join(home, '.config', 'docker', 'daemon.json'), 'utf8'))['default-runtime'], 'runsc');
   const env = done.accountEnv('bob');
   assert.equal(env.BOT_DOT_ACCOUNT, 'bob');
+  assert.equal(env.BOT_DOT_REACH, first.env.BOT_DOT_REACH, 'the reach the install saved');
   assert.equal(env.DOCKER_SOCKET, `${done.run}/bob/docker.sock`);
   assert.equal(env.BOT_DOT_IMAGE, first.accountEnv('ann').BOT_DOT_IMAGE, 'the images the install pinned');
   assert.equal(env.BOT_DOT_COMPUTER_IMAGE, first.accountEnv('ann').BOT_DOT_COMPUTER_IMAGE);

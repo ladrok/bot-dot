@@ -91,6 +91,7 @@
   --sp-96: 96px;           /* only the room at a long page's foot, under a floating button */
   --r-8: 8px;
   --r-14: 14px;
+  --form-measure: 480px;
   --r-pill: 99px;          /* and 50% for round things */
   --radius: var(--r-14);
   --window-r: calc(var(--r-14) + var(--sp-8)); /* the window's and the rail's frame: concentric with what sits in it, the pane's 14 and the frame's 8 of padding */
@@ -1813,6 +1814,13 @@ div.field .hint { font-weight: 400; color: var(--faint); }
 .setup-code { display: flex; gap: var(--sp-8); }
 .setup-name { max-width: 320px; }
 .setup-provider { display: grid; gap: var(--sp-12); }
+[data-openai-project-key] .setup-provider { max-width: var(--form-measure); margin-top: var(--sp-8); }
+[data-custom-responses] { display: grid; gap: var(--sp-12); justify-items: start; overflow-wrap: anywhere; }
+[data-custom-responses] .setup-provider { width: 100%; max-width: var(--form-measure); }
+[data-load-models] { justify-self: start; }
+[data-response-connection] { width: 100%; }
+[data-response-connection] .setup-actions { margin-top: var(--sp-4); }
+[data-response-connection] .setup-actions button { min-height: 44px; }
 .setup-provider [hidden] { display: none; }
 .setup-provider :is(input, select, button) { min-height: 44px; }
 .setup-provider input[type=url] { background: var(--bg); }
@@ -1835,6 +1843,16 @@ div.field .hint { font-weight: 400; color: var(--faint); }
 .model-credentials > summary > [data-provider-label] { margin-inline-end: auto; }
 .model-credentials[open] > summary > .bs-chev { transform: rotate(90deg); }
 .model-provider-controls { padding-block: var(--sp-8); }
+#chatgpt-settings[open] > summary > .bs-val { visibility: hidden; }
+.chatgpt-account { overflow-wrap: anywhere; }
+[data-oai-siwc-button] { border-radius: var(--r-8); }
+.chatgpt-sign-in-mark {
+  width: var(--sp-24);
+  height: var(--sp-24);
+  flex: none;
+  background: currentColor;
+  mask: url('/chatgpt-sign-in.svg') center / contain no-repeat;
+}
 .model-credentials .setup-actions { margin-top: var(--sp-4); }
 #settings-model-search { margin-bottom: var(--sp-8); }
 .provider-actions { display: flex; gap: var(--sp-12); justify-content: flex-end; align-items: center; }

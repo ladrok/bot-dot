@@ -92,7 +92,7 @@ import kotlinx.coroutines.launch
  * opens it. Only against a botdot server that has groups, and with another bot to add.
  */
 @Composable
-fun BotChatScreen(app: BotDotApp, botId: String, shared: List<Uri>, sharedText: String, onJobs: () -> Unit, onSettings: () -> Unit, onScreen: () -> Unit, onNeeds: () -> Unit, onLearned: (skill: String?) -> Unit = { onSettings() }, onSignIn: () -> Unit = {}, onGroup: (String) -> Unit = {}, onFiles: () -> Unit = {}, onBack: () -> Unit) {
+fun BotChatScreen(app: BotDotApp, botId: String, shared: List<Uri>, sharedText: String, onJobs: () -> Unit, onSettings: () -> Unit, onScreen: () -> Unit, onNeeds: () -> Unit, onLearned: (skill: String?) -> Unit = { onSettings() }, onSignIn: () -> Unit = {}, onChangeProvider: () -> Unit = {}, onGroup: (String) -> Unit = {}, onFiles: () -> Unit = {}, onBack: () -> Unit) {
     val p = LocalPaper.current
     val scope = rememberCoroutineScope()
     val snack = remember { SnackbarHostState() }
@@ -225,6 +225,7 @@ fun BotChatScreen(app: BotDotApp, botId: String, shared: List<Uri>, sharedText: 
             backAtName = backAtName,
             held = heldLines,
             onSignInHeld = onSignIn,
+            onChangeProvider = onChangeProvider,
             voice = voice,
         )
     }

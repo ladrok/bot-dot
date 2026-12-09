@@ -101,7 +101,7 @@ test('a room turn that Claude is still answering counts as work', async () => {
   let release;
   const held = new Promise((r) => { release = r; });
   const t = roomTurn.create({
-    account: 'bob', bot: () => ({ id: 'b1', name: 'Scout', description: '' }), mayAnswer: () => true, claudeOut: () => false,
+    account: 'bob', bot: () => ({ id: 'b1', name: 'Scout', description: '' }), mayAnswer: () => true, checkModel: () => {},
     ask: () => held.then(() => 'Tomatoes.'), llmOf: () => ({ model: 'sonnet', effort: '' }), log: () => {},
   });
   const before = roomTurn.going();

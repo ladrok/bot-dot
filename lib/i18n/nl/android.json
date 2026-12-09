@@ -744,5 +744,7 @@
   "Can't use the microphone. Allow it for botdot in Android's settings.": "De microfoon is niet te gebruiken. Sta hem toe voor botdot in de Android-instellingen.",
   "Bot": "Bot",
   "Your own PC is away.": "Je eigen pc is offline.",
-  "Your own PC is away": "Je eigen pc is offline"
+  "Your own PC is away": "Je eigen pc is offline",
+  "Ask about this work…": "Vraag naar dit werk…",
+  "About {name}": "Over {name}"
 }

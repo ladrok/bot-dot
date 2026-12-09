@@ -886,5 +886,6 @@
   "The connector on your own PC is older than this botdot needs. Run the line from Settings → Computer on the PC again to update it.": "El conector de tu PC propio es más antiguo de lo que este botdot necesita. Ejecuta de nuevo en el PC la línea de Ajustes → Computadora para actualizarlo.",
   "Your own PC is away since {since}. Its screen can't be shown now.": "Tu PC propio está sin conexión desde {since}. Su pantalla no se puede mostrar ahora.",
   "Your own PC is away. Its screen can't be shown now.": "Tu PC propio está sin conexión. Su pantalla no se puede mostrar ahora.",
-  "The Project Manager changed. Open the file again.": "Ha cambiado el Gestor del proyecto. Vuelve a abrir el archivo."
+  "The Project Manager changed. Open the file again.": "Ha cambiado el Gestor del proyecto. Vuelve a abrir el archivo.",
+  "That item is no longer in Current work.": "Este elemento ya no aparece en Trabajo en curso."
 }

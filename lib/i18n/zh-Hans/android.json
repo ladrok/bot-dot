@@ -722,5 +722,7 @@
   "Can't use the microphone. Allow it for botdot in Android's settings.": "无法使用麦克风。请在 Android 设置中允许 botdot 使用。",
   "Bot": "机器人",
   "Your own PC is away.": "自己的电脑已离线。",
-  "Your own PC is away": "自己的电脑已离线"
+  "Your own PC is away": "自己的电脑已离线",
+  "Ask about this work…": "询问这项工作…",
+  "About {name}": "关于 {name}"
 }

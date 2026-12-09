@@ -2015,5 +2015,6 @@
   "Your bots will work here, with empty folders. Their files stay on your own PC.": "ボットはここで、空のフォルダーで作業します。ファイルは自分のPCに残ります。",
   "Your bots will work on the Boat PC, with empty folders. Their files stay on your own PC.": "ボットはBoat PCで、空のフォルダーで作業します。ファイルは自分のPCに残ります。",
   "Your own PC is away.": "自分のPCに接続できません。",
-  "Your own PC is away": "自分のPCに接続できません"
+  "Your own PC is away": "自分のPCに接続できません",
+  "Ask about this work…": "この作業について質問する…"
 }

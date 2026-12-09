@@ -886,5 +886,6 @@
   "The connector on your own PC is older than this botdot needs. Run the line from Settings → Computer on the PC again to update it.": "Коннектор на твоём ПК старее, чем нужно этому botdot. Запусти на ПК ещё раз строку из «Настройки → Компьютер», чтобы обновить его.",
   "Your own PC is away since {since}. Its screen can't be shown now.": "Нет связи с твоим ПК с {since}. Его экран сейчас показать нельзя.",
   "Your own PC is away. Its screen can't be shown now.": "Нет связи с твоим ПК. Его экран сейчас показать нельзя.",
-  "The Project Manager changed. Open the file again.": "Менеджер проекта сменился. Откройте файл заново."
+  "The Project Manager changed. Open the file again.": "Менеджер проекта сменился. Откройте файл заново.",
+  "That item is no longer in Current work.": "Этого пункта больше нет в разделе «Текущая работа»."
 }

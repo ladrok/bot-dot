@@ -64,9 +64,15 @@ const ProjectOverview = (() => {
   // alone, ADR 123), a tap on the row goes to the card's tile, where the owner can type their own.
   const cardRow = (x) => `<div class="po-row po-who po-card" data-po-card="${esc(x.cardId)}">${head(x)}
       <button type="button" class="po-meta"><b>${esc(x.name)}</b><span>${esc(label(x.state))}${x.at ? ` · ${when(x)}` : ''}</span></button><span class="po-text md">${x.text ? mdPreview(x.text) : esc(label(x.state))}</span>${(x.choices || []).length ? `<div class="pc-choices po-choices">${x.choices.map((k) => `<button type="button" class="co-chip" data-po-pick="${esc(k)}">${esc(k)}</button>`).join('')}</div>` : ''}</div>`;
-  function rows(items, empty = '') {
-    return items.length ? items.map((x) => (x.cardId ? cardRow(x) : `<div class="po-row po-who" ${x.groupId ? `data-po-group="${esc(x.groupId)}"` : x.chatId ? `data-po-chief="${esc(x.chatId)}"` : x.botId ? `data-po-bot="${esc(x.botId)}"` : 'data-po-chat'}${aim(x)}>${head(x)}
-      <button type="button" class="po-meta"><b>${esc(x.name)}</b><span>${esc(label(x.state))}${x.at ? ` · ${when(x)}` : ''}</span></button><span class="po-text md">${x.text ? mdPreview(x.text) : esc(label(x.state))}${x.note ? `<span class="po-note">${esc(x.note)}</span>` : ''}</span></div>`)).join('') : empty ? `<p class="po-empty">${empty}</p>` : '';
+  function rows(items, empty = '', currentWork = false) {
+    const canPoint = currentWork && state.features?.includes('work-chat');
+    return items.length ? items.map((x) => {
+      if (x.cardId) return cardRow(x);
+      const work = canPoint && x.botId && !x.groupId && !x.chatId && (x.text?.replace(/\s+/g, ' ').trim() || label(x.state));
+      const point = work ? ` data-be-tile="work:${esc(x.id)}" data-po-work="${esc(work)}"` : '';
+      return `<div class="po-row po-who" ${x.groupId ? `data-po-group="${esc(x.groupId)}"` : x.chatId ? `data-po-chief="${esc(x.chatId)}"` : x.botId ? `data-po-bot="${esc(x.botId)}"` : 'data-po-chat'}${aim(x)}${point}>${head(x)}
+        <button type="button" class="po-meta"${work ? ` aria-description="${esc(work)}"` : ''}><b>${esc(x.name)}</b><span>${esc(label(x.state))}${x.at ? ` · ${when(x)}` : ''}${work ? '<svg class="po-next" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>' : ''}</span></button><span class="po-text md">${x.text ? mdPreview(x.text) : esc(label(x.state))}${x.note ? `<span class="po-note">${esc(x.note)}</span>` : ''}</span></div>`;
+    }).join('') : empty ? `<p class="po-empty">${empty}</p>` : '';
   }
   function html(c) {
     refresh(c);
@@ -78,7 +84,7 @@ const ProjectOverview = (() => {
     const line = filesLine(s);
     const files = line ? `<p>${line}</p>` : s.files.files.map((f) => `<button type="button" class="po-row" data-po-file="${esc(f.path)}"><span class="po-text">${esc(f.name)}</span><span class="po-stamp">${esc(Files.whenOf(f.at, true))}</span></button>`).join('');
     return `<div data-po-root class="po-overview">${notice}${updated}<button type="button" class="btn sm" data-po-refresh${s.busy ? ' disabled' : ''}>${tr('Refresh')}</button>
-      ${d ? section(tr('Current work'), rows(d.work, tr('No recorded work.'))) + section(tr('Blockers'), rows(d.blockers.filter((x) => x.state !== 'asks'), tr('No failed work.'))) + section(tr('Latest replies'), rows(d.replies, tr('No replies yet.'))) : ''}
+      ${d ? section(tr('Current work'), rows(d.work, tr('No recorded work.'), true)) + section(tr('Blockers'), rows(d.blockers.filter((x) => x.state !== 'asks'), tr('No failed work.'))) + section(tr('Latest replies'), rows(d.replies, tr('No replies yet.'))) : ''}
       ${section(tr('Files'), fileState + files + (c.folder ? `<button type="button" class="btn sm" data-po-folder>${tr('Open folder')}</button>` : ''))}</div>`;
   }
   // One of its sections as a board tile (overview-board, ADR 245): Current work, Blockers or Latest replies. It reads the
@@ -89,7 +95,7 @@ const ProjectOverview = (() => {
     const title = { work: tr('Current work'), blockers: tr('Blockers'), replies: tr('Latest replies') }[key];
     const notice = s.error ? `<p${alertOf(s, 'error', 'said')} class="po-error">${tr("Couldn't refresh")}: ${esc(s.error)}</p>` : '';
     const body = !d ? `<p class="po-empty">${s.error ? tr('Information unavailable') : tr('Loading…')}</p>`
-      : key === 'work' ? rows(d.work, tr('No recorded work.'))
+      : key === 'work' ? rows(d.work, tr('No recorded work.'), true)
         : key === 'blockers' ? rows(d.blockers.filter((x) => x.state !== 'asks'), tr('No failed work.'))
           : rows(d.replies, tr('No replies yet.'));
     return `<section class="cf-ov" data-cf-ov="${key}"><h2>${title}</h2>${notice}${body}</section>`;
@@ -133,7 +139,12 @@ const ProjectOverview = (() => {
     const open = (sel, go) => root.querySelectorAll(sel).forEach((b) => b.onclick = (e) => { if (!e.target.closest('a')) go(b); });
     // A question's row goes to its message: the chat opens at it, or is already open and goes to it (state.jump, as a
     // search match: list.js, chief.js, bot-chat.js, groups.js). An older snapshot has no index: the chat only opens.
-    open('[data-po-bot]', (b) => { state.jump = b.dataset.poRun ? { runId: b.dataset.poRun, bot: { id: b.dataset.poBot } } : null; setView('bot', b.dataset.poBot); });
+    open('[data-po-bot]', (b) => {
+      const { poBot, poRun, poWork, beTile } = b.dataset;
+      state.jump = poRun ? { runId: poRun, bot: { id: poBot } } : null;
+      if (poWork && globalThis.BoardEdit) BoardEdit.pickWork(c, poBot, beTile, poWork);
+      else setView('bot', poBot);
+    });
     open('[data-po-group]', (b) => { state.jump = b.dataset.poRun ? { runId: b.dataset.poRun, group: { id: b.dataset.poGroup } } : null; setView('group', b.dataset.poGroup); });
     open('[data-po-chief]', (b) => { state.jump = b.dataset.poIndex ? { chatId: b.dataset.poChief, index: Number(b.dataset.poIndex) } : null; Dock.openChief(b.dataset.poChief); });
     open('[data-po-chat]', () => Dock.openDefault());

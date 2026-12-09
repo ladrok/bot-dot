@@ -160,7 +160,7 @@ test("a fixed tile's name is drawn in the owner's language, by its id, once the 
 
 test('the chats send the tile, keep it on the waiting and the sent bubble, and clear it when the message went', () => {
   const bot = source('public/bot-chat.js');
-  assert.match(bot, /runBotAbout\(bot\.id, text, files, key, replyingTo\.get\(bot\.id\)\?\.runId, null, globalThis\.BoardEdit\?\.cardFor\('bot', bot\.id\)\)/);
+  assert.match(bot, /wireComposer\(form, \(text, files, key, card\) => runBotAbout\([^\n]*, card\),\s*\(\) => `bot:\$\{bot\.id\}`, bot\.id, \(\) => globalThis\.BoardEdit\?\.cardFor\('bot', bot\.id\)\)/);
   assert.match(bot, /\.\.\.\(card \? \{ card: card\.card, project: card\.project \} : \{\}\)/);
   assert.match(bot, /globalThis\.BoardEdit\?\.sent\(card\)/);
   assert.match(bot, /globalThis\.BoardEdit\?\.aboutHTML\(r\.card\)/);

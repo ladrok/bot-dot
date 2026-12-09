@@ -886,5 +886,6 @@
   "The connector on your own PC is older than this botdot needs. Run the line from Settings → Computer on the PC again to update it.": "Le connecteur de ton PC perso est plus ancien que ce dont ce botdot a besoin. Relance sur le PC la ligne de Paramètres → Ordinateur pour le mettre à jour.",
   "Your own PC is away since {since}. Its screen can't be shown now.": "Ton PC perso est hors ligne depuis {since}. Son écran ne peut pas être affiché pour le moment.",
   "Your own PC is away. Its screen can't be shown now.": "Ton PC perso est hors ligne. Son écran ne peut pas être affiché pour le moment.",
-  "The Project Manager changed. Open the file again.": "Le Chef de projet a changé. Rouvrez le fichier."
+  "The Project Manager changed. Open the file again.": "Le Chef de projet a changé. Rouvrez le fichier.",
+  "That item is no longer in Current work.": "Cet élément ne figure plus dans Travail en cours."
 }

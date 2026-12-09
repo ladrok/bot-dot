@@ -468,7 +468,8 @@ function renderBotChat(root = $('#view-bot'), botId = state.botId, docked = null
       ${composerHTML(tr('Message {name}', { name: bot.name }))}
       <div class="job-chips"${id('bot-job-chips')}></div>`;
     const form = $('form.composer', root);
-    wireComposer(form, (text, files, key) => runBotAbout(bot.id, text, files, key, replyingTo.get(bot.id)?.runId, null, globalThis.BoardEdit?.cardFor('bot', bot.id)), () => `bot:${bot.id}`, bot.id);
+    wireComposer(form, (text, files, key, card) => runBotAbout(bot.id, text, files, key, replyingTo.get(bot.id)?.runId, null, card),
+      () => `bot:${bot.id}`, bot.id, () => globalThis.BoardEdit?.cardFor('bot', bot.id));
     $('.attach-list', form).insertAdjacentHTML('beforebegin', '<div class="reply-chip hidden"></div>');
     putCarried(form, `bot:${bot.id}`);
     if (typeof Voice === 'object') Voice.attach(form, bot); // the voice button, with a key saved (voice.js, ADR 328)
@@ -589,11 +590,11 @@ async function runBot(botId, text, attachments = [], key = messageKey(), replyTo
 // The message box's send: the same, with the board tile the owner pointed at (board-edit.js), if any.
 async function runBotAbout(botId, text, attachments, key, replyTo, answers, card, voice = false, unsaid = '') {
   const at = `bot:${botId}`;
-  sentAtOnce(at, { key, text, attachments, card });
+  sentAtOnce(at, { key, text, attachments, card: card && { id: card.card, label: card.label } });
   showSent(botThread(botId));
   let took;
   try {
-    took = await api(`/bots/${botId}/run`, { method: 'POST', body: { prompt: text || undefined, attachments, key, ...(replyTo ? { replyTo } : {}), ...(answers ? { answers } : {}), ...(card ? { card: card.card, project: card.project } : {}), ...(voice ? { voice: true, ...(unsaid ? { unsaid } : {}) } : {}) } });
+    took = await api(`/bots/${botId}/run`, { method: 'POST', body: { prompt: text || undefined, attachments, key, ...(replyTo ? { replyTo } : {}), ...(answers ? { answers } : {}), ...(card ? { card: card.card, project: card.project } : {}), ...(card?.work ? { workLabel: card.label } : {}), ...(voice ? { voice: true, ...(unsaid ? { unsaid } : {}) } : {}) } });
   } catch (e) {
     sentOver(at, key, false); // it did not go: nothing of it stays in the chat
     placeStatusLines();
@@ -643,6 +644,7 @@ function followBotRuns(running, root = $('#view-bot')) {
 const replyingTo = new Map();
 // Reply on a block: the chip above the box names the request of the block's first round, and the box takes the words.
 function pickReply(botId, runId, root = $('#view-bot')) {
+  globalThis.BoardEdit?.clearWork(botId);
   const runs = state.runs.filter((r) => r.botId === botId);
   let first = runs.find((r) => r.id === runId);
   for (let i = 0; first?.replyTo && i < 50; i++) first = runs.find((r) => r.id === first.replyTo) || first;

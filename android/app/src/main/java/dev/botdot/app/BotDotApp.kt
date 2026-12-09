@@ -94,6 +94,9 @@ class BotDotApp : Application(), SingletonImageLoader.Factory {
     /** The board tile the owner pointed at with its pencil (ADR 276): the chip in the project's chat and the ring on the tile, until it is sent or taken off. */
     var cardTarget by androidx.compose.runtime.mutableStateOf<dev.botdot.app.data.CardEdit.Target?>(null)
 
+    /** Work references stay with each bot's draft while the owner moves between chats (ADR 337). */
+    val workTargets = androidx.compose.runtime.mutableStateMapOf<String, dev.botdot.app.data.CardEdit.Target>()
+
     /** Words to start a new Chief chat with, taken once by the chat that opens (the Company's "Change direction"). */
     var chiefWords: String? = null
 
@@ -246,6 +249,7 @@ class BotDotApp : Application(), SingletonImageLoader.Factory {
             settings.server.collect { url ->
                 if (url == _api.value?.baseUrl && url != null) return@collect // the same botdot: keep it as it is
                 val a = url?.let { Api(it, session) }
+                workTargets.clear()
                 _api.value = a
                 notifier.serverUrl = url
                 feed.connect(a)
@@ -254,7 +258,14 @@ class BotDotApp : Application(), SingletonImageLoader.Factory {
         // The voice setup is read when botdot's features are known, and again each time the app comes to the front (the key may have been saved on the web page).
         scope.launch { combine(api, store.version.value, resumed) { _, _, front -> front }.collectLatest { front -> if (front) voice.refresh() } }
         // Signed out (here or in another app): nothing the chats kept is drawn for whoever signs in next (#2067).
-        scope.launch { session.signInNeeded.collect { if (it != null) store.chatPages.clear() } }
+        scope.launch {
+            session.signInNeeded.collect {
+                if (it != null) {
+                    store.chatPages.clear()
+                    workTargets.clear()
+                }
+            }
+        }
         // The widget shows nothing of another botdot's account, nor of one that is signed out or paused here.
         scope.launch { combine(settings.server, session.signInNeeded, session.paused) { server, needed, paused -> server to (needed != null || paused != null) }.collect { (server, blocked) -> widget.account(server, blocked) } }
         // While the app is in front it follows what it holds and the feed for the widget, and reads the Chief's line once (the feed's service does the same while it runs).

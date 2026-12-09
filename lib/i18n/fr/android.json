@@ -768,5 +768,7 @@
   "Can't use the microphone. Allow it for botdot in Android's settings.": "Impossible d'utiliser le micro. Autorise-le pour botdot dans les paramètres d'Android.",
   "Bot": "Bot",
   "Your own PC is away.": "Ton PC perso est hors ligne.",
-  "Your own PC is away": "Ton PC perso est hors ligne"
+  "Your own PC is away": "Ton PC perso est hors ligne",
+  "Ask about this work…": "Poser une question sur ce travail…",
+  "About {name}": "À propos de {name}"
 }

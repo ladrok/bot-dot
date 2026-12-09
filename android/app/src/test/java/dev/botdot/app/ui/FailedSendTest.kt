@@ -11,6 +11,8 @@ import dev.botdot.app.data.Outbox
 import dev.botdot.app.data.FailedSend
 import dev.botdot.app.data.ApiException
 import dev.botdot.app.data.Attachment
+import dev.botdot.app.data.CardEdit
+import dev.botdot.app.data.ProjectChats
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
@@ -249,6 +251,20 @@ class FailedSendTest {
         box.send("Do the thing today", listOf(file), box = true, request = request)
         assertEquals(4, keys.toSet().size)
         assertEquals(keys[3], keys[4])
+    }
+
+    @Test fun changingTheWorkReferenceGivesTheSameQuestionANewKey() = runBlocking {
+        val box = Outbox()
+        val chat = ProjectChats.Open(ProjectChats.BOT, "writer")
+        val work = CardEdit.Target("launch", "work:one", "Write the first draft", chat)
+        val keys = mutableListOf<String>()
+        val request: suspend (String) -> Unit = { keys += it; throw down }
+        for (reference in listOf(work, work, work.copy(id = "work:two", label = "Review the draft"), null)) {
+            assertFalse(box.send("What is missing?", emptyList(), box = true, context = reference, request = request))
+            assertEquals("What is missing?", box.take()?.text)
+        }
+        assertEquals(keys[0], keys[1])
+        assertEquals(3, keys.toSet().size)
     }
 
     @Test fun whatWasTypedWhileItWasSentMakesANewMessage() = runBlocking {

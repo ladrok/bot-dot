@@ -568,6 +568,9 @@ function tellClaude(loggedIn) {
   heldSeen = heldSig();
   feed.emit('claude', withHeld({ loggedIn }));
 }
+function modelHoldsChanged() {
+  if (heldSig() !== heldSeen) tellClaude(claudeSeen ?? true);
+}
 // A limit was reached, moved or reset: the apps are told, with the sign-in as the server last saw it.
 B.onLimit(() => tellClaude(claudeSeen ?? !B.isClaudeOut(B.defaultConnection())));
 
@@ -585,7 +588,7 @@ function projectKeyChanged({ replace = false, remove = false } = {}) {
   }
   if (replace || remove) B.clearLimit(PROJECT_KEY);
   if (B.settings.projectKey.ready()) B.connectionBack(PROJECT_KEY);
-  if (heldSig() !== heldSeen) tellClaude(claudeSeen ?? true);
+  modelHoldsChanged();
 }
 function projectKeyFailed(version, status, retryAfter) {
   if (!B.settings.projectKey.current(version)) return;
@@ -611,7 +614,7 @@ function customResponsesChanged(id, { revoke, reset, remove } = {}) {
   }
   if (reset) B.clearLimit(id);
   B.connectionBack(id);
-  if (heldSig() !== heldSeen) tellClaude(claudeSeen ?? true);
+  modelHoldsChanged();
 }
 function customResponsesFailed(id, version, status, retryAfter) {
   const connections = B.settings.customResponses;
@@ -947,7 +950,7 @@ const ctx = { ACCOUNT, audit, watches, storage, secretFiles, callKeys, callRefus
   UPDATES_BY_ADMIN, BY_ADMIN, board: dashboard.valueOf(), asks, connectorApprovals, irreversibleSteps,
   withdrawCards: require('./lib/withdraw-cards').create({ asks, loginRequests, connectorApprovals, irreversibleSteps, roomRuns }), roomRuns, backups, backupAlert, updateOffer, connectedApps, tools, chiefReview, connectAsks, PORT,
   ALLOWED_HOSTS, callAddresses, androidApp, versionInfo, sawClaude, claudeStatus, saysHeld, projectKeyChanged, projectKeyStatus,
-  customResponsesChanged, customResponsesStatus, streamEvents,
+  customResponsesChanged, customResponsesStatus, modelHoldsChanged, streamEvents,
   chiefChatOf, doHeldAction, holdAfterWeb, push, unlockWanted: () => unlockWanted, setUnlockWanted: (v) => { unlockWanted = v; },
   fromFrontDoor: (req) => !!req.socket[FROM_FRONT_DOOR], activity, updateIdle, ...shared };
 // A bot's computer and its jobs: bots.js and vault.js hand those requests on to them.

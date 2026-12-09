@@ -156,6 +156,14 @@ test('web: the limit of a provider that is the account default is named, not cal
 });
 
 // #1668: a connection other than the account default's that botdot holds is a line of its own (`held` of `claude`).
+test('web: a connection hold draws the server’s explanation as text', () => {
+  const { ctx } = page();
+  ctx.setSignedOut({ loggedIn: true, held: [{ name: 'Team models', disconnected: true, problem: 'Choose a model for <Team>.' }] });
+  assert.equal(ctx.signedOutHTML(), 'Choose a model for &lt;Team&gt;.');
+  ctx.setSignedOut({ loggedIn: true, held: [{ name: 'OpenAI', disconnected: true }] });
+  assert.equal(ctx.signedOutHTML(), 'Connect an OpenAI project key or choose another model.');
+});
+
 test('web: a provider\'s usage limit is a line of its own beside the account default\'s, and goes with its reset', () => {
   const { ctx, shown } = page();
   const at = new Date(Date.now() + 3600_000).toISOString();

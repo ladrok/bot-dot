@@ -1,4 +1,5 @@
 {
+  "Work assigned to the previous model will wait until you choose another model.": "Задачи, назначенные прежней модели, будут ждать, пока вы не выберете другую.",
   "This reply was stopped because the OpenAI project key was removed.": "Этот ответ прерван, потому что ключ проекта OpenAI был удалён.",
   "This Chief of Staff task needs a Claude model.": "Для этой задачи Начальника штаба нужна модель Claude.",
   "Codex can’t read attached files yet.": "Codex пока не может читать прикреплённые файлы.",

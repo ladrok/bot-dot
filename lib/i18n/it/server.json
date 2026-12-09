@@ -1,4 +1,5 @@
 {
+  "Work assigned to the previous model will wait until you choose another model.": "Il lavoro assegnato al modello precedente rimarrà in attesa finché non sceglierai un altro modello.",
   "This reply was stopped because the OpenAI project key was removed.": "Questa risposta è stata interrotta perché la chiave di progetto OpenAI è stata rimossa.",
   "This Chief of Staff task needs a Claude model.": "Per questo compito del Capo dello staff serve un modello Claude.",
   "Codex can’t read attached files yet.": "Codex non può ancora leggere i file allegati.",

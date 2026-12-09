@@ -363,7 +363,7 @@ fun claudeBackAtName(v: JsonElement?): String? =
  * A connection other than the account default's that botdot holds ([claudeHeld]): a provider's usage limit, or Claude's
  * sign-out or limit while the account default runs on a provider (#1668). One line each, beside the default's own.
  */
-data class ClaudeHeld(val name: String, val signedOut: Boolean, val backAt: String?, val disconnected: Boolean = false)
+data class ClaudeHeld(val name: String, val signedOut: Boolean, val backAt: String?, val disconnected: Boolean = false, val problem: String? = null)
 
 /**
  * `held` of a `claude` (docs/api.md): each connection that is signed out, or whose usage limit has still to end. Empty
@@ -374,7 +374,9 @@ fun claudeHeld(v: JsonElement?, now: kotlin.time.Instant = kotlin.time.Clock.Sys
     return list.mapNotNull { e ->
         val h = e as? JsonObject ?: return@mapNotNull null
         val name = (h["name"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return@mapNotNull null
-        if ((h["disconnected"] as? JsonPrimitive)?.booleanOrNull == true) return@mapNotNull ClaudeHeld(name, false, null, disconnected = true)
+        if ((h["disconnected"] as? JsonPrimitive)?.booleanOrNull == true) return@mapNotNull ClaudeHeld(
+            name, false, null, disconnected = true, problem = (h["problem"] as? JsonPrimitive)?.takeIf { it.isString }?.content,
+        )
         if (((h["signedOut"] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull) == true) return@mapNotNull ClaudeHeld(name, true, null)
         val at = (h["backAt"] as? JsonPrimitive)?.takeIf { it.isString }?.content
             ?.takeIf { runCatching { kotlin.time.Instant.parse(it) > now }.getOrDefault(false) } ?: return@mapNotNull null

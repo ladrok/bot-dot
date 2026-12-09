@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
-const { makeBot, startServer, waitFor } = require('./helpers');
+const { feed, makeBot, startServer, waitFor } = require('./helpers');
 const { modelServer } = require('./fixtures/custom-responses');
 
 const SETUP = '/setup/custom-responses';
@@ -144,6 +144,47 @@ test('two bots reach different Responses connections concurrently with only thei
   assert.equal(stopped.problem, 'The model connection was removed.');
   assert.equal((await send(srv, amber, 'Hold without a fallback.')).status, 'queued');
   assert.equal((await srv.finished((await send(srv, jade, 'Jade still runs.')).id)).status, 'success');
+});
+
+test('editing a Responses model holds old assignments until they choose a model again', async (t) => {
+  const first = await modelServer(t, '/first/v1', FIRST_KEY, 'old-model', 'Old reply.');
+  const second = await modelServer(t, '/second/v1', SECOND_KEY, 'new-model', 'New reply.');
+  const srv = await start(t, [first.baseUrl, second.baseUrl]);
+  const added = await save(srv, 'Team models', first, 'old-model', FIRST_KEY);
+  assert.equal(added.status, 201, JSON.stringify(added.data));
+  const [{ id }] = added.data.connections;
+  const oldChoice = modelId(id, 'old-model');
+  const newChoice = modelId(id, 'new-model');
+  const bot = await makeBot(srv, { name: 'Writer', model: oldChoice });
+  assert.equal((await srv.api('/settings', { method: 'PUT', body: { chiefModel: oldChoice } })).status, 200);
+  const events = await feed(srv);
+  t.after(() => events.close());
+  const edited = await save(srv, 'Team models', second, 'new-model', SECOND_KEY, id);
+  assert.equal(edited.status, 200, JSON.stringify(edited.data));
+  const waiting = await send(srv, bot, 'Hold this request.');
+  assert.equal(waiting.status, 'queued');
+  const held = await events.wait('claude', (data) => data.held?.some((h) => h.connection === id && h.disconnected));
+  assert.match(held.data.held.find((h) => h.connection === id).problem, /choose another model/);
+  const chat = (await srv.api('/chief/chats', { method: 'POST' })).data.id;
+  const request = await srv.api(`/chief/chats/${chat}/messages`, { method: 'POST', body: { text: 'Hold this Chief request.' } });
+  assert.equal(request.status, 201, JSON.stringify(request.data));
+  assert.deepEqual(request.data.queued.map(({ text }) => text), ['Hold this Chief request.']);
+  const job = await srv.api(`/bots/${bot.id}/jobs`, { method: 'POST', body: { name: 'Minute job', cron: '* * * * *', prompt: 'Check the minute.' } });
+  assert.equal(job.status, 201, JSON.stringify(job.data));
+  await srv.tick();
+  const last = (await srv.api(`/bots/${bot.id}/jobs`)).data.find((item) => item.id === job.data.id).last;
+  assert.equal(last.status, 'missed');
+  assert.match(last.text, /model connection was unavailable/i);
+  assert.equal((await srv.api(`/runs?botId=${bot.id}`)).data.length, 0);
+
+  const available = await makeBot(srv, { name: 'Reader', model: newChoice });
+  assert.equal((await srv.finished((await send(srv, available, 'The new model can work.')).id)).result, 'New reply.');
+  assert.equal((await srv.api(`/bots/${bot.id}`, { method: 'PUT', body: { model: newChoice } })).status, 200);
+  assert.equal((await srv.finished(waiting.id)).result, 'New reply.');
+  assert.equal((await srv.api('/settings', { method: 'PUT', body: { chiefModel: newChoice } })).status, 200);
+  await waitFor(async () => (await srv.api(`/chief/chats/${chat}`)).data.messages.at(-1)?.text === 'New reply.', { what: 'the queued Chief reply' });
+  await waitFor(() => events.events.slice(events.events.indexOf(held) + 1).some((event) =>
+    event.type === 'claude' && !event.data.held?.some((h) => h.connection === id)), { what: 'the model hold to clear' });
 });
 
 test('Hosted defaults refuse private destinations; redirects and changed addresses cannot receive a saved key', async (t) => {

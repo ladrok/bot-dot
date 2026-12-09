@@ -14,7 +14,7 @@ const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'fil
 // md() and the links of a reply, cut out of app.js, with the features the server named.
 function chat(features = ['document-viewer']) {
   const ctx = vm.createContext({ ...words, URL, esc, state: { features } });
-  vm.runInContext(`${cut('function md(src, botId, tables = false)', 'function linkifyChat(root)')}
+  vm.runInContext(`${cut('function md(', 'function linkifyChat(root)')}
     Object.assign(this, { md, filePaths, isFilePath, linkPaths });`, ctx);
   return ctx;
 }
@@ -45,25 +45,38 @@ test("web: a path in a bot's reply becomes a link to open it, a path in a code b
   assert.doesNotMatch(old.md(reply, 'news'), /file-path/);
 });
 
-test('web: a delegated reply opens the attached screenshot from its source run and leaves the filenames as text', () => {
+test('web: a delegated reply keeps cards, views and attachments while filenames in prose stay as text', () => {
   const ctx = chat();
   const unread = vm.createContext({});
   vm.runInContext(read('unread.js'), unread);
   Object.assign(ctx, require('./web-page').noDrafts, {
     Unread: unread.Unread, msgTime: () => '09:14', copyBtn: () => '', learnedChips: () => '', dur: () => '',
     filesHTML: () => '', notesFoldHTML: () => '', escMentions: esc, choicesHTML: () => '', questionsHTML: () => '',
-    sentTo: () => [], sender: () => null,
+    sentTo: () => [], sender: () => null, $$: () => [],
   });
-  vm.runInContext(`${cut('const fileHref = ', '// Files botdot already has')}
+  vm.runInContext(`${read('products.js')}
+    ${read('answer-view.js')}
+    ${read('answer-text.js')}
+    ${read('answer-view-draw.js')}
+    ${cut('const fileHref = ', '// Files botdot already has')}
     ${cut('function botThreadHTML(bot, runs, newFirst = null) {', '// The notes other bots left for a bot')}
-    this.botThreadHTML = botThreadHTML;`, ctx);
+    this.botThreadHTML = botThreadHTML; this.AnswerViews = AnswerViews;`, ctx);
+  ctx.AnswerViews.use(require('../lib/ui-catalog.json'));
   const bot = { id: 'manager', name: 'Manager' };
-  const reply = { id: 'follow', botId: bot.id, trigger: 'replies', status: 'success', result: 'Ready: \`03-setup.png\`. Waiting for \`04-pending.png\`.',
+  const prose = 'Ready: \`03-setup.png\`. Waiting for \`04-pending.png\`.';
+  const products = '\n\n\`\`\`products\n[{"name":"Desk","url":"https://shop.example/desk"}]\n\`\`\`';
+  const picture = '\n\n\`\`\`ui\n{"alt":"Preview","root":{"type":"image","src":"out/preview.png","alt":"Preview"}}\n\`\`\`';
+  const reply = { id: 'follow', botId: bot.id, trigger: 'replies', status: 'success', result: prose + products,
     files: [{ file: 'qa-run/03-setup.png', name: '03-setup.png', size: 68 }], linkFilePaths: false };
   const html = ctx.botThreadHTML(bot, [reply]);
   assert.match(html, /data-view="\/files\/qa-run\/03-setup\.png"/);
   assert.match(html, /<code>04-pending\.png<\/code>/);
   assert.doesNotMatch(html, /\/bots\/manager\/path/);
+  assert.match(html, /data-product-save="manager"/);
+  const withView = ctx.botThreadHTML(bot, [{ ...reply, result: reply.result + picture }]);
+  assert.match(withView, /data-product-save="manager"/);
+  assert.match(withView, /<img[^>]+src="\/api\/bots\/manager\/path\?path=out%2Fpreview\.png"/);
+  assert.doesNotMatch(withView, /class="file-path"/);
   assert.match(ctx.botThreadHTML(bot, [{ ...reply, linkFilePaths: undefined }]), /\/bots\/manager\/path\?path=04-pending\.png/);
 });
 

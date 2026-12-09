@@ -18,7 +18,7 @@ const page = vm.createContext({ ...noDrafts, ...words,
 });
 vm.runInContext(read('unread.js'), page);
 vm.runInContext(read('ratings.js'), page);
-vm.runInContext(`${cut('function md(src, botId, tables = false)', '// Link bare web addresses after rendering')}
+vm.runInContext(`${cut('function md(', '// Link bare web addresses after rendering')}
   ${cut('const fmtSize = ', '// Files botdot already has')}
   ${cut('function actionBot(a)', '// What Approve sends to answer')}
   Object.assign(this, { chiefBubble, factsCardHTML, wireFacts, factsStruck });`, page);

@@ -19,7 +19,7 @@ vm.runInContext(`${read('products.js')}
   ${read('answer-view.js')}
   ${read('answer-text.js')}
   ${read('answer-view-draw.js')}
-  ${cut('function md(src, botId, tables = false)', '// Link bare web addresses after rendering')}
+  ${cut('function md(', '// Link bare web addresses after rendering')}
   this.md = md; this.draftSource = draftSource; this.AnswerViews = AnswerViews; this.mdPreview = mdPreview; this.previewLines = previewLines;`, page);
 const { md, AnswerViews, previewLines } = page;
 AnswerViews.use(catalog);
@@ -671,7 +671,7 @@ test('once a poll or a quiz was sent, the choice that went is marked, and a quiz
 
 test('a view that names a tile (#1630) is drawn with its written values; an open chat swaps in the tile\'s live ones, and what the tile can\'t say leaves them', async () => {
   const lv = vm.createContext({ ...words, esc, URL, JSON, linkPaths: (html) => html, FILE_ICON: '<svg></svg>', wireCharts() {}, document: { addEventListener() {} }, $$: () => [] });
-  vm.runInContext(`${read('products.js')}\n${read('blocks.js')}\n${read('answer-view.js')}\n${read('answer-text.js')}\n${read('answer-view-draw.js')}\n${cut('function md(src, botId, tables = false)', '// Link bare web addresses after rendering')}\nthis.md = md; this.AnswerViews = AnswerViews;`, lv);
+  vm.runInContext(`${read('products.js')}\n${read('blocks.js')}\n${read('answer-view.js')}\n${read('answer-text.js')}\n${read('answer-view-draw.js')}\n${cut('function md(', '// Link bare web addresses after rendering')}\nthis.md = md; this.AnswerViews = AnswerViews;`, lv);
   const asked = [];
   const answer = { nodes: [], tiles: ['t_q'] };
   await lv.AnswerViews.load(async (p, o) => { asked.push({ p, body: o.body }); assert.equal(o.method, 'POST'); return answer; }, ['ui-live']);
@@ -679,7 +679,7 @@ test('a view that names a tile (#1630) is drawn with its written values; an open
 
   const kpi = { type: 'kpi', label: 'Queue', value: '5', unit: ' jobs', source: 'the bot', tile: 'Queue', bind: 'value' };
   const text = { type: 'text', text: 'Hi' };
-  const html = lv.md(reply(view({ type: 'stack', children: [text, kpi, { type: 'table', columns: [{ label: 'A' }], rows: [['x']], tile: 'Queue' }] })), 'shopper');
+  const html = lv.md(reply(view({ type: 'stack', children: [text, kpi, { type: 'table', columns: [{ label: 'A' }], rows: [['x']], tile: 'Queue' }] })), 'shopper', false, { linkFilePaths: false });
   assert.match(html, /<div class="av" [^>]*data-av-live>/);
   assert.equal((html.match(/<div class="av-live" data-av-at="0\.\d">/g) || []).length, 2, 'the two that bind each have their own box, by their path');
   assert.match(html, /av-kpi[^]*?>5</, 'the written value shows first');
@@ -776,7 +776,7 @@ test('the style of a table has a centred column for views and replies alike', ()
 });
 
 test("only a bot's, the Chief's or a group's reply asks for its tables as views: a document, a file, a tile and the owner's message do not", () => {
-  const asks = { 'bot-chat.js': /\$\{md\(body, [^,]+, !failed\)\}/, 'groups.js': /md\(reply, t\.id, true\)/, 'rooms.js': /md\(text, undefined, !!bot\)/, 'chief.js': /md\(m\.text, undefined, !m\.error\)[\s\S]*md\(m\.text, undefined, true\)[\s\S]*report-msg"><div class="md">\$\{md\(m\.text, undefined, !m\.error\)/ };
+  const asks = { 'bot-chat.js': /\$\{md\(body, [^,]+, !failed(?:, \{[^}]*\})?\)\}/, 'groups.js': /md\(reply, t\.id, true\)/, 'rooms.js': /md\(text, undefined, !!bot\)/, 'chief.js': /md\(m\.text, undefined, !m\.error\)[\s\S]*md\(m\.text, undefined, true\)[\s\S]*report-msg"><div class="md">\$\{md\(m\.text, undefined, !m\.error\)/ };
   // A failed Chief reply or report keeps its table on the web page and in the Android app alike (ChiefScreen.kt: tables = error == null, !m.failed).
   for (const [file, rx] of Object.entries(asks)) assert.match(read(file), rx, file);
   for (const file of ['document.js', 'files.js', 'board.js', 'list.js', 'viewer.js', 'blocks.js', 'skills.js', 'runs.js']) assert.doesNotMatch(read(file), /\bmd\([^)]*(?:undefined|botId|doc\.botId), (?:true|!)/, `${file} keeps the table it had`);

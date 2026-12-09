@@ -839,14 +839,14 @@ const MODE_INFO = {
 
 // Tiny markdown renderer. Input is escaped first, so output is safe: mdBlocks reads the escaped text into blocks
 // by the rules both apps share (test/fixtures/markdown-cases.json), and mdHTML writes them with its own tags.
-// [botId]: a bot's reply, whose file paths open in the viewer (linkPaths, #251).
+// [botId]: the bot that owns the reply's cards and views. Its paths open in the viewer unless linkFilePaths is false.
 // [tables]: a bot's reply, whose tables are drawn as answer views' tables (tableView, ADR 264 amendment); a document, a file, a tile
 // or the owner's own message keeps the table it always had.
-function md(src, botId, tables = false) {
+function md(src, botId, tables = false, { linkFilePaths = true } = {}) {
   // A reply with answer views (answer-view-draw.js): its ```ui fences drawn, the rest as ever.
-  if (typeof AnswerViews === 'object' && AnswerViews.has(src)) return AnswerViews.parts(src, { botId, tables }).join('\n'); // the paths of its text are links, the views' own words are not
+  if (typeof AnswerViews === 'object' && AnswerViews.has(src)) return AnswerViews.parts(src, { botId, tables, linkFilePaths }).join('\n');
   const html = mdHTML(mdBlocks(src), botId, tables);
-  return botId ? linkPaths(html, botId) : html;
+  return botId && linkFilePaths ? linkPaths(html, botId) : html;
 }
 
 // A reply draft (docs/api.md, "The reply draft") as it can be drawn while it still grows, by the rules both apps

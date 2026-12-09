@@ -16,7 +16,7 @@ const page = (extra = {}) => {
     ProjectOverview: { head: (x) => (x.chatId ? '<div class="avatar head sm" data-chief></div>' : x.botId ? `<div class="avatar head sm" data-bot="${x.botId}"></div>` : '<span class="cf-you sm"></span>') },
     ...extra,
   });
-  vm.runInContext(`${cut('function md(src, botId, tables = false)', '// Link bare web addresses after rendering')}\nthis.mdPreview = mdPreview;`, ctx);
+  vm.runInContext(`${cut('function md(', '// Link bare web addresses after rendering')}\nthis.mdPreview = mdPreview;`, ctx);
   vm.runInContext(`${read('project-update.js')}\nthis.ProjectUpdate = ProjectUpdate;`, ctx);
   return ctx.ProjectUpdate;
 };

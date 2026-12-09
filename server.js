@@ -128,7 +128,7 @@ async function runTileSource(tile, source, where, extra = {}) {
     return B.runTileScript(bot, tile.id, source, env);
   }
   // A busy bot is asked all the same: the request waits its turn among the owner's messages (ADR 011).
-  if (source.type === 'bot') { const asked = B.askBot(bot, { prompt: source.message, othersWords: true }); return asked.run ? { runId: asked.run.id } : { runId: asked.queued.id, queued: true }; }
+  if (source.type === 'bot') { const asked = B.askBot(bot, { prompt: source.message, ownerChat: true, othersWords: true }); return asked.run ? { runId: asked.run.id } : { runId: asked.queued.id, queued: true }; }
   if (!(await readyForSecrets(bot.id))) throw new Error('Bitwarden is locked');
   const creds = store().credentials(bot.id, source.login);
   let r;
@@ -1309,6 +1309,8 @@ async function takeCall(req, res, { botId, jobId }) {
   if (!job.approved) return refuse(409, "This job waits for the owner's approval.", 'waits for approval');
   // Unlike "Run now", a call never waits for its job to be switched on again: an old event would run late.
   if (!job.enabled) return asksLib.paused(bot) ? refuse(409, 'This bot is paused.', 'paused') : refuse(409, 'This job is switched off.', 'switched off');
+  const originProblem = B.callOriginProblem(bot, job);
+  if (originProblem) return refuse(409, originProblem, 'refused origin');
   // A signed request runs once: played again, by anyone who saw it go by, it is refused. A call that starts nothing
   // gives its signature back, so that the sender may try it again.
   if (signature && !callsSeen.take(botId, jobId, signature)) return refuse(409, 'This signed call was taken already: each one runs once.', 'repeated');

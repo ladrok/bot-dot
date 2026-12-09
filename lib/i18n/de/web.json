@@ -1,4 +1,5 @@
 {
+  "The model connection changed or became unavailable.": "Die Modellverbindung wurde geändert oder ist nicht mehr verfügbar.",
   "This run was stopped because the OpenAI project key was removed.": "Dieser Lauf wurde angehalten, weil der OpenAI-Projektschlüssel entfernt wurde.",
   "{from} to {to}": "{from} – {to}",
   "yes": "ja",
@@ -2089,5 +2090,14 @@
   "Remove key": "Schlüssel entfernen",
   "Verify and save": "Prüfen und speichern",
   "Work on this key will wait until you connect a key or choose another model.": "Aufgaben mit diesem Schlüssel warten, bis du einen Schlüssel verbindest oder ein anderes Modell auswählst.",
-  "Connect an OpenAI project key or choose another model.": "Verbinde einen OpenAI-Projektschlüssel oder wähle ein anderes Modell."
+  "Connect an OpenAI project key or choose another model.": "Verbinde einen OpenAI-Projektschlüssel oder wähle ein anderes Modell.",
+  "Custom Responses": "Eigene Responses-Verbindungen",
+  "Base URL": "Basis-URL",
+  "API key (optional)": "API-Schlüssel (optional)",
+  "Model ID": "Modell-ID",
+  "On hold": "Wartet",
+  "Add connection": "Verbindung hinzufügen",
+  "Work on this connection will wait until you choose another model.": "Aufgaben über diese Verbindung warten, bis du ein anderes Modell auswählst.",
+  "No model list. Enter a model ID.": "Keine Modellliste verfügbar. Gib eine Modell-ID ein.",
+  "The model connection was removed.": "Die Modellverbindung wurde entfernt."
 }

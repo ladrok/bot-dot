@@ -1,4 +1,5 @@
 {
+  "Work assigned to the previous model will wait until you choose another model.": "分配给旧模型的任务会等待，直到你选择另一个模型。",
   "This reply was stopped because the OpenAI project key was removed.": "OpenAI 项目密钥已移除，本次回复已停止。",
   "This Chief of Staff task needs a Claude model.": "幕僚长的这项任务需要使用 Claude 模型。",
   "Codex can’t read attached files yet.": "Codex 目前还无法读取附件。",
@@ -881,5 +882,21 @@
   "OpenAI refused this project key.": "OpenAI 拒绝了此项目密钥。",
   "Could not verify the OpenAI project key. Try again.": "无法验证 OpenAI 项目密钥。请重试。",
   "Enter an OpenAI project key that starts with sk-proj-.": "请输入以 sk-proj- 开头的 OpenAI 项目密钥。",
-  "The OpenAI project key was unavailable.": "OpenAI 项目密钥当时不可用。"
+  "The OpenAI project key was unavailable.": "OpenAI 项目密钥当时不可用。",
+  "Reconnect the model connection or choose another model.": "重新连接此模型，或选择其他模型。",
+  "Use a public HTTPS address or a private address approved by your botdot operator.": "请使用公开的 HTTPS 地址，或 botdot 管理员批准的私有地址。",
+  "Could not reach the Responses connection. Check its address and try again.": "无法访问 Responses 连接。请检查地址后重试。",
+  "This model did not complete a streamed Responses reply.": "模型未能完成 Responses 流式回复。",
+  "This model did not complete the Responses tool check.": "模型未能完成 Responses 工具验证。",
+  "The Responses connection refused access. Check the API key.": "Responses 连接拒绝访问。请检查 API 密钥。",
+  "The Responses connection is temporarily on hold.": "Responses 连接已暂时暂停。",
+  "Enter the API key again.": "请重新输入 API 密钥。",
+  "Enter a valid API key.": "请输入有效的 API 密钥。",
+  "Enter a connection name of up to 60 characters.": "请输入不超过 60 个字符的连接名称。",
+  "Enter the model ID used by this connection.": "请输入此连接使用的模型 ID。",
+  "Keep the API key in its own field.": "API 密钥只能填在专用的输入框中。",
+  "The model connection was unavailable.": "模型连接不可用。",
+  "Only the owner can manage model connections.": "只有账号所有者可以管理模型连接。",
+  "Custom Responses": "自定义 Responses 连接",
+  "The model connection was removed.": "模型连接已删除。"
 }

@@ -740,5 +740,13 @@
   "Claude settings": "Claude 设置",
   "Setup": "初始设置",
   "Meet your Chief of Staff": "认识你的幕僚长",
-  "Checking…": "正在检查…"
+  "Checking…": "正在检查…",
+  "On hold": "已暂停",
+  "Add connection": "添加连接",
+  "Work on this connection will wait until you choose another model.": "使用此连接的工作会等待你选择其他模型。",
+  "Base URL": "基础 URL",
+  "API key (optional)": "API 密钥（选填）",
+  "Model ID": "模型 ID",
+  "No model list. Enter a model ID.": "没有模型列表。请输入模型 ID。",
+  "Custom Responses": "自定义 Responses 连接"
 }

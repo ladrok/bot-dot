@@ -786,5 +786,13 @@
   "Claude settings": "Paramètres de Claude",
   "Setup": "Configuration",
   "Meet your Chief of Staff": "Rencontrer ton Chef de cabinet",
-  "Checking…": "Vérification…"
+  "Checking…": "Vérification…",
+  "On hold": "En attente",
+  "Add connection": "Ajouter une connexion",
+  "Work on this connection will wait until you choose another model.": "Le travail sur cette connexion attendra que vous choisissiez un autre modèle.",
+  "Base URL": "URL de base",
+  "API key (optional)": "Clé API (facultative)",
+  "Model ID": "Identifiant du modèle",
+  "No model list. Enter a model ID.": "Aucune liste de modèles disponible. Saisissez un identifiant de modèle.",
+  "Custom Responses": "Connexions Responses personnalisées"
 }

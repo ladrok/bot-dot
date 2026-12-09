@@ -59,6 +59,17 @@ class UsageLimitTest {
         assertTrue(claudeHeld(null, now).isEmpty())
     }
 
+    @Test fun aConnectionHoldKeepsTheServersExplanation() {
+        val held = claudeHeld(data("""{"loggedIn":true,"held":[{"name":"Team models","disconnected":true,"problem":"Choose another model."},{"name":"OpenAI","disconnected":true}]}"""), now)
+        assertEquals(
+            listOf(
+                ClaudeHeld("Team models", false, null, disconnected = true, problem = "Choose another model."),
+                ClaudeHeld("OpenAI", false, null, disconnected = true),
+            ),
+            held,
+        )
+    }
+
     @Test fun theStateKeepsWhatIsHeldBesideTheDefaultsLine() {
         val claude = ClaudeState()
         val later = (kotlin.time.Clock.System.now() + kotlin.time.Duration.parse("1h")).toString()

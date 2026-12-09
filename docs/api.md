@@ -312,6 +312,7 @@ The `problem` of a run, a Chief reply's `error` for a failed or ended turn, and 
 | `"signout"` | a sign-out of Claude, which ends everything that is going | `error` | `This run was stopped because Claude was signed out.` |
 | `"project-key-removed"` | removal of the OpenAI project key, which ends runs on that connection | `error` | `This run was stopped because the OpenAI project key was removed.` |
 | `"model-connection-removed"` | removal of a custom model connection, which ends runs on that connection | `error` | `The model connection was removed.` |
+| `"model-connection-changed"` | a custom model connection changed or became unavailable, ending runs on its previous configuration | `error` | `The model connection changed or became unavailable.` |
 | `"idle"` | the silence: a run that writes nothing for 20 minutes is ended ([ADR 043](adr/043-a-run-is-ended-when-it-is-silent-not-when-it-is-long.md)) | `error` | `I stopped because nothing happened for 20 minutes: I seemed stuck. Send it again, or break it into smaller pieces.` |
 | `"limit"` | the time limit: a run that goes on for 4 hours is ended, however it works | `error` | `I stopped after 4 hours: this took too long. Send it again, or break it into smaller pieces.` |
 

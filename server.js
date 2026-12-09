@@ -607,10 +607,11 @@ function customResponsesStatus() {
   });
 }
 function customResponsesChanged(id, { revoke, reset, remove } = {}) {
-  if (remove || revoke) codexRoute.revokeCustomResponses(id, revoke);
-  if (remove) {
-    B.stopAllRuns('model-connection-removed', id);
-    chief.stopAll('model-connection-removed', id);
+  if (remove || revoke) {
+    const reason = remove ? 'model-connection-removed' : 'model-connection-changed';
+    B.stopAllRuns(reason, id, revoke);
+    chief.stopAll(reason, id, revoke);
+    codexRoute.revokeCustomResponses(id, revoke);
   }
   if (reset) B.clearLimit(id);
   B.connectionBack(id);

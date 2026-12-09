@@ -21,4 +21,6 @@ Passing the URL and credential directly to Codex would put the key in the run's 
 
 ## Consequences
 
+When an edit or invalidation revokes a saved connection's configuration, active runs on that version end with the connection change recorded. New work uses its currently verified configuration.
+
 The owner can mix connections in the existing model picker. A compatible endpoint receives the turn input and tool results needed for its work. Legacy Codex selections and the OpenAI project key keep their own routes. Chat Completions compatibility can use the same private boundary and connection form when [#2164](https://github.com/ladrok/bot-dot/issues/2164) adds its transport.

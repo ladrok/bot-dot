@@ -1,4 +1,5 @@
 {
+  "The model connection changed or became unavailable.": "De modelverbinding is gewijzigd of niet meer beschikbaar.",
   "This run was stopped because the OpenAI project key was removed.": "Deze uitvoering is gestopt omdat de OpenAI-projectsleutel is verwijderd.",
   "{from} to {to}": "{from} tot {to}",
   "yes": "ja",

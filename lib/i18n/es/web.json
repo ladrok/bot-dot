@@ -1,4 +1,5 @@
 {
+  "The model connection changed or became unavailable.": "La conexión del modelo cambió o dejó de estar disponible.",
   "This run was stopped because the OpenAI project key was removed.": "Esta ejecución se detuvo porque se eliminó la clave de proyecto de OpenAI.",
   "{from} to {to}": "{from} a {to}",
   "yes": "sí",

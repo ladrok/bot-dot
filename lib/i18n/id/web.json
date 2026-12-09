@@ -1,4 +1,5 @@
 {
+  "The model connection changed or became unavailable.": "Koneksi model berubah atau tidak lagi tersedia.",
   "This run was stopped because the OpenAI project key was removed.": "Proses ini dihentikan karena kunci proyek OpenAI dihapus.",
   "{from} to {to}": "{from}–{to}",
   "yes": "ya",

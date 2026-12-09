@@ -59,11 +59,13 @@ test('the sentences, word for word', () => {
     owner: OWNER, chief: CHIEF, signout: SIGNOUT, idle: IDLE, limit: LIMIT,
     'project-key-removed': 'This run was stopped because the OpenAI project key was removed.',
     'model-connection-removed': MODEL_CONNECTION_REMOVED,
+    'model-connection-changed': 'The model connection changed or became unavailable.',
   });
   assert.deepEqual(REPLY_ENDED, {
     owner: 'You stopped this reply.', signout: 'This reply was stopped because Claude was signed out.', idle: IDLE, limit: LIMIT,
     'project-key-removed': 'This reply was stopped because the OpenAI project key was removed.',
     'model-connection-removed': MODEL_CONNECTION_REMOVED,
+    'model-connection-changed': 'The model connection changed or became unavailable.',
   });
   assert.equal(friendlyProblem({ status: 'stopped', endedBy: 'owner' }), OWNER);
   assert.equal(friendlyProblem({ status: 'stopped', endedBy: 'chief' }), CHIEF);

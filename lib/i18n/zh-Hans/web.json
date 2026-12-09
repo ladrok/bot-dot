@@ -1,4 +1,5 @@
 {
+  "The model connection changed or became unavailable.": "模型连接已更改或无法使用。",
   "This run was stopped because the OpenAI project key was removed.": "OpenAI 项目密钥已移除，本次运行已停止。",
   "{from} to {to}": "{from}–{to}",
   "yes": "是",

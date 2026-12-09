@@ -48,7 +48,14 @@ async function modelServer(t, prefix, key, model, text) {
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => { server.closeAllConnections(); return new Promise((resolve) => server.close(resolve)); });
-  return { calls, baseUrl: `http://127.0.0.1:${server.address().port}${prefix}`, mode: (value) => { mode = value; }, redirectTo: (url) => { redirect = url; }, block: (promise) => { wait = promise; } };
+  return {
+    calls,
+    baseUrl: `http://127.0.0.1:${server.address().port}${prefix}`,
+    mode: (value) => { mode = value; },
+    redirectTo: (url) => { redirect = url; },
+    block: (promise) => { wait = promise; },
+    rotateKey: (value) => { key = value; },
+  };
 }
 
 module.exports = { modelServer };

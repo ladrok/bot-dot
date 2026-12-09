@@ -146,6 +146,57 @@ test('two bots reach different Responses connections concurrently with only thei
   assert.equal((await srv.finished((await send(srv, jade, 'Jade still runs.')).id)).status, 'success');
 });
 
+test('changing or losing a Responses credential explains why active replies stopped', async (t) => {
+  const upstream = await modelServer(t, '/models/v1', FIRST_KEY, 'local-model', 'A reply from the service.');
+  const srv = await start(t, [upstream.baseUrl]);
+  const added = await save(srv, 'Team models', upstream, 'local-model', FIRST_KEY);
+  assert.equal(added.status, 201, JSON.stringify(added.data));
+  const [{ id, model }] = added.data.connections;
+  const choice = modelId(id, model);
+  const first = await makeBot(srv, { name: 'Writer', model: choice });
+  const second = await makeBot(srv, { name: 'Reader', model: choice });
+  assert.equal((await srv.api('/settings', { method: 'PUT', body: { chiefModel: choice } })).status, 200);
+  const chat = (await srv.api('/chief/chats', { method: 'POST' })).data.id;
+  const reason = 'The model connection changed or became unavailable.';
+  const say = async (text) => {
+    const sent = await srv.api(`/chief/chats/${chat}/messages`, { method: 'POST', body: { text } });
+    assert.equal(sent.status, 201, JSON.stringify(sent.data));
+  };
+  const expectChiefStopped = () => waitFor(async () => {
+    const { data } = await srv.api(`/chief/chats/${chat}`);
+    const reply = data.messages.at(-1);
+    return reply?.role === 'chief' && !reply.pending && reply;
+  }, { what: 'the stopped Chief reply' }).then((reply) => assert.equal(reply.error, reason));
+  const expectRunStopped = async (run) => {
+    const finished = await srv.finished(run.id);
+    assert.deepEqual([finished.status, finished.endedBy, finished.problem], ['error', 'model-connection-changed', reason]);
+  };
+  const block = async (prompt) => {
+    const { promise, resolve } = Promise.withResolvers();
+    upstream.block(promise);
+    t.after(resolve);
+    const before = upstream.calls.length;
+    const run = await send(srv, first, prompt);
+    await say(prompt);
+    await waitFor(() => upstream.calls.length === before + 2, { what: 'both replies to reach the Responses endpoint' });
+    return { run, resolve };
+  };
+  const rotating = await block('Finish the reply after rotation.');
+  upstream.rotateKey(SECOND_KEY);
+  assert.equal((await save(srv, 'Team models', upstream, model, SECOND_KEY, id)).status, 200);
+  await Promise.all([expectRunStopped(rotating.run), expectChiefStopped()]);
+  rotating.resolve();
+  assert.equal((await srv.finished((await send(srv, second, 'Use the new key.')).id)).result, 'A reply from the service.');
+
+  const revoked = await block('This reply is still in progress.');
+  upstream.mode('revoked');
+  await srv.finished((await send(srv, second, 'Discover the revoked key.')).id);
+  await Promise.all([expectRunStopped(revoked.run), expectChiefStopped()]);
+  revoked.resolve();
+  assert.equal((await srv.api(SETUP)).data.connections[0].status, 'invalid');
+  assert.equal((await send(srv, second, 'Wait for a working key.')).status, 'queued');
+});
+
 test('editing a Responses model holds old assignments until they choose a model again', async (t) => {
   const first = await modelServer(t, '/first/v1', FIRST_KEY, 'old-model', 'Old reply.');
   const second = await modelServer(t, '/second/v1', SECOND_KEY, 'new-model', 'New reply.');

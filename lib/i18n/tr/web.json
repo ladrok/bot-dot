@@ -1,4 +1,5 @@
 {
+  "The model connection changed or became unavailable.": "Model bağlantısı değişti veya artık kullanılamıyor.",
   "This run was stopped because the OpenAI project key was removed.": "OpenAI proje anahtarı kaldırıldığı için bu çalıştırma durduruldu.",
   "{from} to {to}": "{from} – {to}",
   "yes": "evet",

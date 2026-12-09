@@ -10,7 +10,8 @@ const os = require('node:os');
 const path = require('node:path');
 const net = require('node:net');
 const http = require('node:http');
-const { spawn, execFileSync } = require('node:child_process');
+const { spawn, execFile, execFileSync } = require('node:child_process');
+const { promisify } = require('node:util');
 const ownPc = require('../lib/own-pc');
 
 const CONNECTOR = path.join(__dirname, '..', 'deploy', 'own-pc', 'connector.py');
@@ -162,22 +163,36 @@ test('it reconnects by itself, after the server drops it, and says away meanwhil
 
 test('with nobody answering it tries again with a growing wait that stops growing', { skip }, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-test-connector-'));
-  const times = [];
-  const server = net.createServer((sock) => { times.push(Date.now()); sock.destroy(); });
+  let attempts = 0;
+  const server = net.createServer((sock) => { attempts++; sock.destroy(); });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const child = spawn(python, [CONNECTOR], {
-    env: { PATH: process.env.PATH, BOTDOT_LINK: `ws://127.0.0.1:${server.address().port}/link/x`, BOTDOT_KEY: 'k', BOTDOT_STATE: path.join(dir, 's'), BOTDOT_BACKOFF_MIN: '0.1', BOTDOT_BACKOFF_MAX: '0.8' },
-    stdio: 'ignore',
-  });
+  // Keep the real connection attempts and jitter, and record the sleeps Python was asked for.
+  const driver = `
+import json, runpy, sys, time
+waits = []
+def record(seconds):
+    waits.append(seconds)
+    if len(waits) == 6:
+        print(json.dumps(waits))
+        raise SystemExit
+time.sleep = record
+runpy.run_path(sys.argv.pop(1), run_name="__main__")
+`;
   try {
-    await waitFor(() => times.length >= 7, 'seven attempts', 15000);
-    const gaps = times.slice(1).map((t, i) => t - times[i]);
-    // 0.2, 0.4, then 0.8 and no more (each ±20%): the first gaps grow, and none is above the cap.
-    assert.ok(gaps[0] < gaps[1] && gaps[1] < gaps[2] + 200, `growing: ${gaps}`);
-    assert.ok(gaps[0] < gaps[3] - 200, `longer later: ${gaps}`);
-    assert.ok(gaps.every((g) => g < 1100), `capped: ${gaps}`);
-    assert.ok(gaps.slice(3).every((g) => g > 500), `stays long: ${gaps}`);
-  } finally { child.kill('SIGKILL'); server.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+    const { stdout } = await promisify(execFile)(python, ['-c', driver, CONNECTOR], {
+      env: { PATH: process.env.PATH, BOTDOT_LINK: `ws://127.0.0.1:${server.address().port}/link/x`, BOTDOT_KEY: 'k', BOTDOT_STATE: path.join(dir, 's'), BOTDOT_BACKOFF_MIN: '0.1', BOTDOT_BACKOFF_MAX: '0.8' },
+      timeout: 15000,
+    });
+    const waits = JSON.parse(stdout);
+    assert.equal(attempts, 6);
+    assert.equal(waits.length, 6);
+    // The failed connections double the wait from 0.1 s up to 0.8 s, with ±20% jitter at each step.
+    const bounds = [[0.16, 0.24], [0.32, 0.48], ...Array(4).fill([0.64, 0.96])];
+    waits.forEach((s, i) => assert.ok(s >= bounds[i][0] && s <= bounds[i][1], `attempt ${i + 1}: ${s} s outside ${bounds[i].join('–')}`));
+  } finally {
+    await new Promise((r) => server.close(r));
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('told that the PC was removed, it disables its unit and stops', { skip }, async () => {

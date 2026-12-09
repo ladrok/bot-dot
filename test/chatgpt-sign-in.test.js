@@ -271,6 +271,13 @@ test('an unfinished stream, a plan restriction and an unknown reset stay scoped 
   await callback(await begin(srv, provider), { client_id: 'oaiapp_other' });
   assert.deepEqual((await srv.api('/setup/chatgpt')).data.connections.map((item) => item.status), ['held', 'ready']);
   assert.equal((await check()).data.status, 'ready');
+
+  const ready = (await srv.api('/setup/chatgpt')).data.connections;
+  provider.event = { type: 'response.failed', response: { error: { code: 'server_error' } } };
+  const unavailable = await check();
+  assert.equal(unavailable.status, 503);
+  assert.equal(unavailable.data.error, 'ChatGPT could not check this connection. Try again.');
+  assert.deepEqual((await srv.api('/setup/chatgpt')).data.connections, ready);
 });
 
 test('remote installs, cross-origin writes, Chief tools and the internal listener cannot start OAuth', async (t) => {

@@ -213,7 +213,7 @@ private fun ViewerScreen(req: DocViewer.Request, onBack: () -> Unit) {
     LaunchedEffect(view) { view?.let { markdown = it.kind == "markdown" } }
     val commentsOn = FileComments.takes(server?.features, req.src, if (markdown) "markdown" else null, rendered = true, page = req.page != null, place = view?.place)
     val bots by app.store.bots.value.collectAsState()
-    val commentRecipient = view?.place?.commentBot?.let { id -> bots.firstOrNull { it.id == id }?.name.orEmpty() } ?: req.from
+    val commentRecipient = view?.place?.commentBot?.let { id -> bots?.firstOrNull { it.id == id }?.name.orEmpty() } ?: req.from
     val commentDesk = remember(req, api, commentsOn) { val a = api; if (a != null && commentsOn != null) FileCommentsDesk(scope, a, commentsOn) else null }
     LaunchedEffect(commentDesk) { commentDesk?.read() }
     // A comment changed (the feed's `file_comments`): read again; when the bot answered one it edited the file, so the file too.

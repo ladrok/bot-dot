@@ -115,7 +115,7 @@ test("project Files loads and sends the Project Manager's comments", async () =>
   assert.match(p.FC.body(c, '<article>QA</article>'), /Send to QA Tester/);
   const el = { querySelector: () => null, querySelectorAll: () => [] };
   await p.FC.act(c, { dataset: { fc: 'send' }, closest: () => null }, el);
-  assert.deepEqual(plain(p.calls.at(-1)), [`${api}/send`, 'POST', { path: FILE, root: 'project', project: 'Web Site' }]);
+  assert.deepEqual(plain(p.calls.at(-1)), [`${api}/send`, 'POST', { path: FILE, root: 'project', project: 'Web Site', projectFiles: true }]);
   assert.equal(p.FC.body(viewing(src, { place: { ...place, commentBot: null } }), ''), null);
   assert.equal(pages().FC.body(viewing(src, { place }), ''), null);
 });

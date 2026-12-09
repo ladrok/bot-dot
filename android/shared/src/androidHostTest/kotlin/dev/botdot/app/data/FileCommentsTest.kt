@@ -86,7 +86,7 @@ class FileCommentsTest {
         val src = WorkspaceFiles.file(ProjectFiles.owner("Web site"), WorkspaceFiles.projectRoot("Web site"), "reports/qa.md")
         val features = places + FileComments.PROJECT_FILES
         val view = Api.JSON.decodeFromString(FileView.serializer(), """{"kind":"markdown","place":{"root":"project","project":"Web site","path":"reports/qa.md","commentBot":"ops"}}""")
-        assertEquals(inProject, takes(src, view.place, features))
+        assertEquals(inProject.copy(projectFiles = true), takes(src, view.place, features))
         assertNull(takes(src, view.place, places))
         assertNull(takes(src, view.place?.copy(commentBot = null), features))
     }

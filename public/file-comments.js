@@ -99,7 +99,7 @@ const FileComments = (() => {
         else if (place.root === 'server') t = { botId: decodeURIComponent(m[1]), root: 'server', project: '', path: place.path };
         else if (place.root === 'project') t = { botId: decodeURIComponent(m[1]), root: 'project', project: place.project, path: place.path };
       } else if (features.includes('project-file-comments') && PROJECT_FILE.test(src) && place?.root === 'project' && place.project && place.commentBot) {
-        t = { botId: place.commentBot, root: 'project', project: place.project, path: place.path };
+        t = { botId: place.commentBot, root: 'project', project: place.project, path: place.path, projectFiles: true };
       } else if (features.includes('file-comments-places')) {
         const w = WORKSPACE_FILE.exec(src);
         const q = w && new URLSearchParams(w[2]);
@@ -359,7 +359,7 @@ const FileComments = (() => {
       fc.sending = true;
       redrawAll(c, el);
       try {
-        const r = await api(apiPath(fc, '/send'), { method: 'POST', body: placeBody(fc) });
+        const r = await api(apiPath(fc, '/send'), { method: 'POST', body: { ...placeBody(fc), ...(fc.projectFiles ? { projectFiles: true } : {}) } });
         if (Array.isArray(r?.comments)) fc.comments = r.comments;
         if (typeof refresh === 'function') refresh(); // the message is in the bot's chat now
       } catch (err) { failed(err); }

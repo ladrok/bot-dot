@@ -31,7 +31,7 @@ object FileComments {
      * project [project] ([root] "project"). One file has one place however it was opened, so every way of opening it shows the
      * same comments.
      */
-    data class Target(val botId: String, val path: String, val root: String = "server", val project: String = "")
+    data class Target(val botId: String, val path: String, val root: String = "server", val project: String = "", val projectFiles: Boolean = false)
 
     private val BOT_PATH = Regex("""^/bots/([^/?#]+)/path\?path=([^&#]+)(?:&view=1)?$""")
     private val PROJECT_FILE = Regex("""^/projects/[^/?#]+/workspace/file\?""")
@@ -79,7 +79,7 @@ object FileComments {
         if (!shows(features) || kind != "markdown" || !rendered || page) return null
         if (PROJECT_FILES in features.orEmpty() && PROJECT_FILE.containsMatchIn(src) && place?.root == "project" &&
             place.project.isNotEmpty() && !place.commentBot.isNullOrEmpty() && inFolder(place.path)
-        ) return Target(place.commentBot, clean(place.path), "project", place.project)
+        ) return Target(place.commentBot, clean(place.path), "project", place.project, projectFiles = true)
         return target(src, place, PLACES in features.orEmpty())
     }
 
@@ -253,7 +253,7 @@ class FileCommentsDesk(private val scope: CoroutineScope, private val api: Api, 
         if (_state.value.sending || _state.value.drafts.isEmpty()) return
         _state.value = _state.value.copy(sending = true, error = null)
         scope.launch {
-            guarded { _state.value = _state.value.copy(comments = api.sendFileComments(target.botId, target.path, target.root, target.project)) }
+            guarded { _state.value = _state.value.copy(comments = api.sendFileComments(target.botId, target.path, target.root, target.project, target.projectFiles)) }
             _state.value = _state.value.copy(sending = false)
         }
     }

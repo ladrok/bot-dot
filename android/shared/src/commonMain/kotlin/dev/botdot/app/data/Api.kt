@@ -872,8 +872,11 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
     /** Deletes every draft of a file. */
     suspend fun discardFileComments(botId: String, path: String, root: String = "server", project: String = "") { send("POST", comments(botId, "/discard"), buildJsonObject { place(path, root, project) }) }
     /** Sends every draft of a file to the bot as one message in its chat; the file's comments as they are then. */
-    suspend fun sendFileComments(botId: String, path: String, root: String = "server", project: String = ""): List<FileComment> =
-        json.decodeFromString<FileCommentSent>(send("POST", comments(botId, "/send"), buildJsonObject { place(path, root, project) })).comments
+    suspend fun sendFileComments(botId: String, path: String, root: String = "server", project: String = "", projectFiles: Boolean = false): List<FileComment> =
+        json.decodeFromString<FileCommentSent>(send("POST", comments(botId, "/send"), buildJsonObject {
+            place(path, root, project)
+            if (projectFiles) put("projectFiles", true)
+        })).comments
 
     /** A page's blocks filled in anew (#395). */
     suspend fun pageBlocks(src: String): PageBlocks = json.decodeFromString(get(Pages.blocksSrc(src)))

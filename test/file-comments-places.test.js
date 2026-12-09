@@ -176,43 +176,62 @@ test("Files in a project shows the Project Manager's comments even when the mana
   const folder = folders.find(p => p.project === started.id);
   assert.ok(folder);
   assert.ok(!folder.bots.includes(outsider.id), 'the Project Manager is outside the teams');
-  const src = `/projects/${encodeURIComponent(folder.name)}/workspace/file?root=project&path=reports%2Fqa.md&view=1`;
+  const file = 'reports/a<tag.md';
+  const src = `/projects/${encodeURIComponent(folder.name)}/workspace/file?root=project&path=${encodeURIComponent(file)}&view=1`;
   docker.answer('inspect.json', RUNNING);
   docker.answer('exec.txt', `ok 16 1760000000\n${Buffer.from('# Quick install\n').toString('base64')}`);
   try {
     const view = await srv.api(src);
-    const place = { root: 'project', project: folder.name, path: FILE };
+    const place = { root: 'project', project: folder.name, path: file };
     assert.deepEqual([view.status, view.data.place], [200, { ...place, commentBot: outsider.id }]);
     assert.equal((await add(place, {}, bot)).status, 404, 'another bot cannot comment here');
     const draft = await add(place, {}, outsider);
     assert.equal(draft.status, 201);
     assert.equal((await list(place, outsider))[0].id, draft.data.id);
     srv.hold();
-    const sent = await srv.api(url(outsider, '/send'), { method: 'POST', body: place });
+    const sent = await srv.api(url(outsider, '/send'), { method: 'POST', body: { ...place, projectFiles: true } });
     assert.equal(sent.status, 201, JSON.stringify(sent.data));
     assert.equal(sent.data.run.botId, outsider.id);
-    assert.match(sent.data.run.prompt, /read_project_file/);
-    const fromReply = await srv.api(`/bots/${outsider.id}/path?path=${encodeURIComponent(folder.folder + '/' + FILE)}&view=1`);
-    assert.deepEqual(fromReply.data.place, place);
-    const rec = await srv.nextRun((x) => x.stdin.includes(`Comments on ${folder.folder}/${FILE}`), "the Project Manager's comment run");
+    const args = sent.data.run.prompt.match(/JSON arguments: (\{[^\n]*\})\./)?.[1];
+    assert.deepEqual(JSON.parse(args), { project: started.id, path: file });
+    assert.doesNotMatch(sent.data.run.prompt, /<tag/);
+    docker.answer('exec-when.json', JSON.stringify([
+      { has: `p='${folder.folder}/${file}'`, text: `ok 16 1760000000\n${Buffer.from('# Quick install\n').toString('base64')}` },
+      { has: "p='", text: 'gone\n' },
+    ]));
+    for (const link of [file, folder.folder + '/' + file]) {
+      const fromReply = await srv.api(`/bots/${outsider.id}/path?path=${encodeURIComponent(link)}&view=1`);
+      assert.deepEqual(fromReply.data.place, place);
+    }
+    docker.answer('exec-when.json', null);
+    const rec = await srv.nextRun((x) => x.stdin.includes(`Comments on ${folder.folder}/reports/`), "the Project Manager's comment run");
     assert.equal(rec.self.env.SELF_FOLDER, 'review');
     const token = rec.self.env.RUN_TOKEN;
-    const projectFile = (action, path = FILE, content) => self(srv, token, 'project-files', { action, project: started.id, path, content });
+    const projectFile = (action, path = file, content) => self(srv, token, 'project-files', { action, project: started.id, path, content });
     assert.equal((await projectFile('read')).data.text, '# Quick install\n');
     assert.equal((await projectFile('write', 'other.md', 'outside the review')).data.ok, false);
+    assert.equal((await projectFile('read', ' ' + file)).data.ok, false);
     assert.equal((await projectFile('remove')).data.ok, false);
     docker.answer('exec.txt', 'ok\n');
-    assert.equal((await projectFile('write', FILE, '# Updated')).data.text, `Wrote ${FILE}.`);
+    assert.equal((await projectFile('write', file, '# Updated')).data.text, `Wrote ${file}.`);
     const answer = await self(srv, token, 'file-comment', { id: draft.data.id, reply: 'Updated.' });
     assert.equal(answer.data.ok, true, JSON.stringify(answer.data));
     assert.deepEqual((await list(place, outsider)).map(c => [c.id, c.state, c.reply]), [[draft.data.id, 'done', 'Updated.']]);
-    assert.equal((await projectFile('write', FILE, 'after review')).data.ok, false);
+    assert.equal((await projectFile('write', file, 'after review')).data.ok, false);
     srv.release(rec);
     docker.answer('exec.txt', `ok 16 1760000000\n${Buffer.from('# Quick install\n').toString('base64')}`);
+    assert.equal((await srv.api(`/company/teams?project=${started.id}`, { method: 'POST', body: { name: 'Writers', bots: [outsider.id] } })).status, 200);
+    await srv.api(settings, { method: 'PATCH', body: { lead: bot.id } });
+    assert.equal((await add(place, {}, outsider)).status, 201, 'the former manager still belongs to the project');
+    const stale = await srv.api(url(outsider, '/send'), { method: 'POST', body: { ...place, projectFiles: true } });
+    assert.equal(stale.status, 409);
+    assert.equal((await list(place, outsider)).at(-1).state, 'draft');
+    assert.equal((await srv.api(src)).data.place.commentBot, bot.id);
     await srv.api(settings, { method: 'PATCH', body: { lead: null } });
     assert.equal((await srv.api(src)).data.place?.commentBot, undefined);
   } finally {
     srv.unhold();
+    docker.answer('exec-when.json', null);
     docker.answer('exec.txt', null);
     docker.answer('inspect.json', null);
   }

@@ -2183,6 +2183,14 @@
   "Chat Completions": "Chat Completions",
   "{api} verified for streamed text and function tools": "{api} verificata per il testo in streaming e le chiamate a funzioni",
   "Paste the address from your browser's address bar": "Incolla l’indirizzo dalla barra degli indirizzi del tuo browser",
-  "After you approve, your browser shows a page that does not load. Copy its address and paste it here.": "Dopo la tua approvazione, il browser mostra una pagina che non si carica. Copia il suo indirizzo e incollalo qui.",
-  "Finish sign-in": "Completa l’accesso"
+  "Finish sign-in": "Completa l’accesso",
+  "Open ChatGPT in a new tab": "Apri ChatGPT in una nuova scheda",
+  "Approve botdot in ChatGPT.": "Autorizza botdot in ChatGPT.",
+  "Your browser then shows a page that says “This site can’t be reached”, or a similar error. That is expected.": "Il browser mostra poi una pagina con scritto «Impossibile raggiungere il sito» o un errore simile. È normale.",
+  "Copy that page’s address, come back here and paste it.": "Copia l’indirizzo di quella pagina, torna qui e incollalo.",
+  "Paste the address instead": "Incolla invece l’indirizzo",
+  "Paste from clipboard": "Incolla dagli appunti",
+  "Start again": "Ricomincia",
+  "Your browser did not give botdot the clipboard. Paste the address into the field.": "Il tuo browser non ha dato a botdot l’accesso agli appunti. Incolla l’indirizzo nel campo.",
+  "That is not the address of the page that did not load. Copy the address from that page’s address bar.": "Questo non è l’indirizzo della pagina che non si è caricata. Copia l’indirizzo dalla barra degli indirizzi di quella pagina."
 }

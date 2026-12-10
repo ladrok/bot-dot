@@ -788,6 +788,8 @@ class MainActivity : ComponentActivity() {
             BotDotApp.of(this).backFromBrowser(intent.dataString)
             return
         }
+        // The page a ChatGPT sign-in was answered with (botdot://chatgpt): the app is in front again, and that is all.
+        if (intent.action == Intent.ACTION_VIEW && intent.data?.let { it.scheme == "botdot" && it.host == "chatgpt" } == true) return
         intent.getStringExtra(Notifier.EXTRA_OPEN)?.let { openTarget.value = it }
         when (intent.action) {
             Intent.ACTION_SEND -> {

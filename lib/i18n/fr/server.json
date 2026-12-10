@@ -937,5 +937,7 @@
   "Choose Responses or Chat Completions.": "Choisis Responses ou Chat Completions.",
   "Chat Completions supports text and permitted function tools for this connection.": "Cette connexion Chat Completions prend en charge le texte et les appels de fonctions autorisés.",
   "Choose \"api-key\" or \"subscription\". A provider's models are picked in Settings → Models.": "Choisis « api-key » ou « subscription ». Les modèles d’un fournisseur se choisissent dans Paramètres → Modèles.",
-  "That is not the address ChatGPT sent your browser to.": "Ce n’est pas l’adresse vers laquelle ChatGPT a redirigé ton navigateur."
+  "That is not the address ChatGPT sent your browser to.": "Ce n’est pas l’adresse vers laquelle ChatGPT a redirigé ton navigateur.",
+  "Signed in. You can close this tab and go back to botdot.": "Connecté. Tu peux fermer cet onglet et revenir dans botdot.",
+  "ChatGPT sign-in did not finish. Go back to botdot and start again.": "La connexion à ChatGPT n’a pas abouti. Reviens dans botdot et recommence."
 }

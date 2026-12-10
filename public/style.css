@@ -1844,6 +1844,7 @@ div.field .hint { font-weight: 400; color: var(--faint); }
 .bs-body.connection-settings { padding-inline-start: var(--sp-16); }
 .connection-settings .settings-hint { margin: 0; }
 .chatgpt-account { overflow-wrap: anywhere; }
+.chatgpt-steps { margin: var(--sp-12) 0 0; padding-inline-start: var(--sp-24); display: grid; gap: var(--sp-4); }
 [data-oai-siwc-button] { border-radius: var(--r-8); }
 .chatgpt-sign-in-mark {
   width: var(--sp-24);

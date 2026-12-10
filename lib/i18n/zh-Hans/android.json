@@ -758,5 +758,10 @@
   "{api} verified for streamed text and function tools": "已验证 {api} 支持流式文本和函数调用",
   "Paste the address from your browser's address bar": "粘贴浏览器地址栏中的地址",
   "After you approve, your browser shows a page that does not load. Copy its address and paste it here.": "批准后，浏览器会显示一个无法加载的页面。复制它的地址，粘贴到这里。",
-  "Finish sign-in": "完成登录"
+  "Finish sign-in": "完成登录",
+  "ChatGPT sign-in did not finish. Go back to botdot and start again.": "未完成 ChatGPT 登录。返回 botdot 重新开始。",
+  "This is not the answer of ChatGPT that botdot waits for. Go back to botdot and start again.": "这不是 botdot 在等待的 ChatGPT 回应。返回 botdot 重新开始。",
+  "Return to botdot": "返回 botdot",
+  "Signed in. You can close this tab and go back to botdot.": "已登录。你可以关闭此标签页并返回 botdot。",
+  "Paste the address instead": "改为粘贴地址"
 }

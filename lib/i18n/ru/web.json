@@ -2183,6 +2183,14 @@
   "Chat Completions": "Chat Completions",
   "{api} verified for streamed text and function tools": "{api} проверен на потоковую передачу текста и вызовы функций",
   "Paste the address from your browser's address bar": "Вставьте адрес из адресной строки браузера",
-  "After you approve, your browser shows a page that does not load. Copy its address and paste it here.": "После подтверждения браузер покажет страницу, которая не загружается. Скопируйте её адрес и вставьте сюда.",
-  "Finish sign-in": "Завершить вход"
+  "Finish sign-in": "Завершить вход",
+  "Open ChatGPT in a new tab": "Открыть ChatGPT в новой вкладке",
+  "Approve botdot in ChatGPT.": "Подтвердите доступ для botdot в ChatGPT.",
+  "Your browser then shows a page that says “This site can’t be reached”, or a similar error. That is expected.": "Затем браузер покажет страницу «Не удаётся получить доступ к сайту» или похожую ошибку. Так и должно быть.",
+  "Copy that page’s address, come back here and paste it.": "Скопируйте адрес этой страницы, вернитесь сюда и вставьте его.",
+  "Paste the address instead": "Вставить адрес вручную",
+  "Paste from clipboard": "Вставить из буфера обмена",
+  "Start again": "Начать заново",
+  "Your browser did not give botdot the clipboard. Paste the address into the field.": "Браузер не дал botdot доступ к буферу обмена. Вставьте адрес в поле.",
+  "That is not the address of the page that did not load. Copy the address from that page’s address bar.": "Это не адрес страницы, которая не загрузилась. Скопируйте адрес из адресной строки этой страницы."
 }

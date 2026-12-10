@@ -791,12 +791,16 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
     suspend fun verifyOpenAIProjectKey(): OpenAIProjectKey = json.decodeFromString(send("POST", OPENAI_PROJECT_KEY_PATH))
     suspend fun removeOpenAIProjectKey(): OpenAIProjectKey = json.decodeFromString(send("DELETE", OPENAI_PROJECT_KEY_PATH))
     suspend fun chatgptPlan(): ChatgptPlan = json.decodeFromString(get("/setup/chatgpt"))
-    suspend fun chatgptLogin(id: String?, consent: Boolean): LoginLink = json.decodeFromString(
+    /** [catching]: this phone listens for the redirect, so the server need not ask for the pasted address (ADR 346). */
+    suspend fun chatgptLogin(id: String?, consent: Boolean, catching: Boolean = false): LoginLink = json.decodeFromString(
         send("POST", "/setup/chatgpt/login", buildJsonObject {
             if (id != null) put("connection", id)
             if (consent) put("consent", true)
+            if (catching) put("catching", true)
         }),
     )
+    /** Says whether this phone listens for the redirect now; `false` once it cannot (a server from before has no such call). */
+    suspend fun chatgptCatching(catching: Boolean) { send("PUT", "/setup/chatgpt/login/catch", buildJsonObject { put("catching", catching) }) }
     suspend fun chatgptPaste(address: String): ChatgptPlan = json.decodeFromString(
         send("POST", "/setup/chatgpt/login/paste", buildJsonObject { put("address", address) }),
     )

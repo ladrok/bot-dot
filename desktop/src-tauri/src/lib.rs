@@ -2,6 +2,7 @@
 // its own, ui/, asks for an address; the tray icon's menu (the menu bar's on the Mac) holds the rest.
 
 mod address;
+mod catcher;
 #[cfg(target_os = "macos")]
 mod dialogs;
 mod feed;
@@ -24,7 +25,7 @@ use serde::Serialize;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use tauri::webview::{cookie::Cookie, NewWindowResponse, PageLoadEvent};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Wry};
@@ -54,6 +55,8 @@ struct App {
     windows: AtomicUsize,
     /// A sign-in waiting in the browser.
     waiting: Mutex<Option<(Url, Secret)>>,
+    /// The ChatGPT sign-in whose redirect the app catches (`catch_sign_in`): setting it ends the listening.
+    catching: Mutex<Option<Arc<AtomicBool>>>,
     /// The feeds followed, one for each address with a session: its session's cookie and its number. A feed whose
     /// number is no longer here stops.
     feeds: Mutex<HashMap<String, (String, u64)>>,
@@ -156,6 +159,60 @@ fn open_target(app: &AppHandle, address: &str, target: &str) {
 
 fn open_in_browser(app: &AppHandle, url: &Url) {
     let _ = app.opener().open_url(url.as_str(), None::<&str>);
+    if catcher::is_sign_in(url) {
+        catch_sign_in(app);
+    }
+}
+
+// A ChatGPT plan sign-in on a server that is not on this computer (ADR 346): the browser it was just opened in is on this
+// computer, and OpenAI sends it back to a loopback address that nothing answers. The app answers it for the one request,
+// while the server still waits for it, and says so to the front door, so that the page waits instead of asking for the
+// address. Where the port is busy it says nothing, and the page asks.
+fn catch_sign_in(app: &AppHandle) {
+    let state = app.state::<App>();
+    let Some(door) = state.door() else { return };
+    let Some(cookie) = state.kept.lock().unwrap().get(door.as_str()).and_then(|b| b.cookie.clone()) else { return };
+    let cookie = feed::cookie_of(&cookie).to_string();
+    let stop = Arc::new(AtomicBool::new(false));
+    // A newer sign-in takes the place of the one before.
+    if let Some(before) = state.catching.lock().unwrap().replace(stop.clone()) {
+        before.store(true, Ordering::SeqCst);
+    }
+    std::thread::spawn(move || {
+        let words = catcher::words();
+        if catcher::pending(&door, &cookie) != Some(true) {
+            return;
+        }
+        let bound = (0..20).find_map(|_| catcher::bind(catcher::PORT).ok().or_else(|| { std::thread::sleep(std::time::Duration::from_millis(50)); None }));
+        let Some(listener) = bound else {
+            catcher::tell(&door, &cookie, false);
+            return;
+        };
+        catcher::tell(&door, &cookie, true);
+        // The listening goes when the owner cancels the attempt, or it ends, in the page.
+        let over = Arc::new(AtomicBool::new(false));
+        let watch = (stop.clone(), over.clone(), door.clone(), cookie.clone());
+        std::thread::spawn(move || {
+            let (stop, over, door, cookie) = watch;
+            while !over.load(Ordering::SeqCst) {
+                for _ in 0..50 {
+                    std::thread::sleep(std::time::Duration::from_millis(100));
+                    if over.load(Ordering::SeqCst) {
+                        return;
+                    }
+                }
+                if catcher::pending(&door, &cookie) == Some(false) {
+                    stop.store(true, Ordering::SeqCst);
+                }
+            }
+        });
+        let ended = catcher::run(listener, catcher::ATTEMPT, &stop, &|address| catcher::paste(&door, &cookie, address, words), words);
+        over.store(true, Ordering::SeqCst);
+        // A request that did not finish the sign-in, or none in time: the page asks for the address.
+        if ended != catcher::Ended::Cancelled {
+            catcher::tell(&door, &cookie, false);
+        }
+    });
 }
 
 // The cookie, for this address and no other, then the page.
@@ -175,6 +232,9 @@ fn enter_at(app: &AppHandle, address: &Url, set_cookie: &str, page: Url) -> Opti
 // The session is over: its cookie goes, here and in the window, the windows of its links close, and the app's screen
 // comes back with the address.
 fn session_over(app: &AppHandle, door: &Url) {
+    if let Some(catching) = app.state::<App>().catching.lock().unwrap().take() {
+        catching.store(true, Ordering::SeqCst);
+    }
     let _ = app.state::<App>().keep(|kept| kept.session_over(door.as_str()));
     follow_feeds(app);
     forget_cookies(app, door);
@@ -661,6 +721,7 @@ pub fn run() {
                 door: Mutex::new(None),
                 windows: AtomicUsize::new(0),
                 waiting: Mutex::new(None),
+                catching: Mutex::new(None),
                 feeds: Mutex::new(HashMap::new()),
                 feed_numbers: AtomicU64::new(0),
                 setting_up: AtomicBool::new(false),

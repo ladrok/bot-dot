@@ -2061,6 +2061,14 @@
   "Chat Completions": "Chat Completions",
   "{api} verified for streamed text and function tools": "{api} terverifikasi untuk streaming teks dan pemanggilan fungsi",
   "Paste the address from your browser's address bar": "Tempel alamat dari bilah alamat browser",
-  "After you approve, your browser shows a page that does not load. Copy its address and paste it here.": "Setelah disetujui, browser menampilkan halaman yang tidak bisa dimuat. Salin alamatnya, lalu tempel di sini.",
-  "Finish sign-in": "Selesaikan proses masuk"
+  "Finish sign-in": "Selesaikan proses masuk",
+  "Open ChatGPT in a new tab": "Buka ChatGPT di tab baru",
+  "Approve botdot in ChatGPT.": "Setujui botdot di ChatGPT.",
+  "Your browser then shows a page that says “This site can’t be reached”, or a similar error. That is expected.": "Browser-mu lalu menampilkan halaman bertuliskan “Situs ini tidak dapat dijangkau” atau error serupa. Itu memang diharapkan.",
+  "Copy that page’s address, come back here and paste it.": "Salin alamat halaman itu, kembali ke sini, lalu tempel.",
+  "Paste the address instead": "Tempel alamat secara manual",
+  "Paste from clipboard": "Tempel dari clipboard",
+  "Start again": "Mulai lagi",
+  "Your browser did not give botdot the clipboard. Paste the address into the field.": "Browser-mu tidak memberi botdot akses ke clipboard. Tempel alamat ke kolom.",
+  "That is not the address of the page that did not load. Copy the address from that page’s address bar.": "Itu bukan alamat halaman yang gagal dimuat. Salin alamat dari bilah alamat halaman itu."
 }

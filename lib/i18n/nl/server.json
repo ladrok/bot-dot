@@ -928,5 +928,7 @@
   "Choose Responses or Chat Completions.": "Kies Responses of Chat Completions.",
   "Chat Completions supports text and permitted function tools for this connection.": "Deze Chat Completions-verbinding ondersteunt tekst en toegestane functieaanroepen.",
   "Choose \"api-key\" or \"subscription\". A provider's models are picked in Settings → Models.": "Kies ‘api-key’ of ‘subscription’. De modellen van een provider kies je in Instellingen → Modellen.",
-  "That is not the address ChatGPT sent your browser to.": "Dit is niet het adres waarnaar ChatGPT je browser heeft gestuurd."
+  "That is not the address ChatGPT sent your browser to.": "Dit is niet het adres waarnaar ChatGPT je browser heeft gestuurd.",
+  "Signed in. You can close this tab and go back to botdot.": "Ingelogd. Je kunt dit tabblad sluiten en teruggaan naar botdot.",
+  "ChatGPT sign-in did not finish. Go back to botdot and start again.": "Inloggen bij ChatGPT is niet voltooid. Ga terug naar botdot en begin opnieuw."
 }

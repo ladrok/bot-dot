@@ -968,5 +968,7 @@
   "Choose Responses or Chat Completions.": "Responses veya Chat Completions seç.",
   "Chat Completions supports text and permitted function tools for this connection.": "Bu Chat Completions bağlantısı metni ve izin verilen işlev çağrılarını destekler.",
   "Choose \"api-key\" or \"subscription\". A provider's models are picked in Settings → Models.": "“api-key” veya “subscription” seç. Sağlayıcının modellerini Ayarlar → Modeller bölümünden seçebilirsin.",
-  "That is not the address ChatGPT sent your browser to.": "Bu, ChatGPT'nin tarayıcıyı yönlendirdiği adres değil."
+  "That is not the address ChatGPT sent your browser to.": "Bu, ChatGPT'nin tarayıcıyı yönlendirdiği adres değil.",
+  "Signed in. You can close this tab and go back to botdot.": "Giriş yapıldı. Bu sekmeyi kapatıp botdot'a dönebilirsin.",
+  "ChatGPT sign-in did not finish. Go back to botdot and start again.": "ChatGPT'ye giriş tamamlanmadı. botdot'a dön ve baştan başla."
 }

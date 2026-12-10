@@ -741,5 +741,10 @@
   "{api} verified for streamed text and function tools": "{api} için metin akışı ve işlev çağrıları doğrulandı",
   "Paste the address from your browser's address bar": "Tarayıcının adres çubuğundaki adresi yapıştır",
   "After you approve, your browser shows a page that does not load. Copy its address and paste it here.": "Onayladıktan sonra tarayıcı yüklenmeyen bir sayfa gösterir. Sayfanın adresini kopyala ve buraya yapıştır.",
-  "Finish sign-in": "Girişi tamamla"
+  "Finish sign-in": "Girişi tamamla",
+  "ChatGPT sign-in did not finish. Go back to botdot and start again.": "ChatGPT'ye giriş tamamlanmadı. botdot'a dön ve baştan başla.",
+  "This is not the answer of ChatGPT that botdot waits for. Go back to botdot and start again.": "Bu, botdot'un beklediği ChatGPT yanıtı değil. botdot'a dön ve baştan başla.",
+  "Return to botdot": "botdot'a dön",
+  "Signed in. You can close this tab and go back to botdot.": "Giriş yapıldı. Bu sekmeyi kapatıp botdot'a dönebilirsin.",
+  "Paste the address instead": "Adresi elle yapıştır"
 }

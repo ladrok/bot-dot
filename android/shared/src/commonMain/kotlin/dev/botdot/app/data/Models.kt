@@ -1767,7 +1767,11 @@ data class ChatgptPlan(
     val signingIn: Boolean = false,
     /** Where the browser is not on the server's computer: the owner pastes back the address it was left on (#2195). */
     val pasteBack: Boolean = false,
+    /** An app on the owner's computer or phone says it catches the redirect: nothing to paste (ADR 346). */
+    val catching: Boolean = false,
     val signInResult: String? = null,
+    /** What the page the app answers the browser with says, from the paste answer, in the account's language. */
+    val message: String = "",
 )
 
 @Serializable
@@ -1803,7 +1807,7 @@ internal data class CustomResponsesList(val connections: List<CustomResponsesCon
 internal data class CustomResponsesModels(val models: List<String>)
 
 @Serializable
-data class LoginLink(val url: String, val paste: Boolean = false)
+data class LoginLink(val url: String, val paste: Boolean = false, val catching: Boolean = false)
 
 /**
  * A bot's computer (`GET /api/bots/:id/computer`): the account's one computer, which every bot with a computer works

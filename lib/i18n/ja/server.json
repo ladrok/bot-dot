@@ -919,5 +919,7 @@
   "Choose Responses or Chat Completions.": "ResponsesまたはChat Completionsを選んでください。",
   "Chat Completions supports text and permitted function tools for this connection.": "このChat Completions接続では、テキストと許可された関数呼び出しを利用できます。",
   "Choose \"api-key\" or \"subscription\". A provider's models are picked in Settings → Models.": "「api-key」または「subscription」を選んでください。プロバイダーのモデルは設定 → モデルで選びます。",
-  "That is not the address ChatGPT sent your browser to.": "これは ChatGPT がブラウザーを移動させたアドレスではありません。"
+  "That is not the address ChatGPT sent your browser to.": "これは ChatGPT がブラウザーを移動させたアドレスではありません。",
+  "Signed in. You can close this tab and go back to botdot.": "サインインしました。このタブを閉じて botdot に戻れます。",
+  "ChatGPT sign-in did not finish. Go back to botdot and start again.": "ChatGPT へのサインインが完了しませんでした。botdot に戻って、最初からやり直してください。"
 }

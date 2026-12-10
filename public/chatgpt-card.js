@@ -4,6 +4,30 @@ let chatgptLaunch = '';
 let chatgptPasted = '';
 let chatgptTimer;
 let chatgptError = '';
+let chatgptNote = '';
+let chatgptManual = false;
+let chatgptRestart = false;
+
+// What OpenAI sends the browser to where it is not on botdot's computer (the server's PASTE_PORT): the one address
+// that finishes a sign-in by itself when it is pasted (ADR 346).
+function chatgptCallback(text) {
+  try {
+    const url = new URL(String(text).trim());
+    return url.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(url.hostname) && url.port === '41735'
+      && url.pathname === '/auth/callback' && url.searchParams.has('state')
+      && (url.searchParams.has('code') || url.searchParams.has('error'));
+  } catch { return false; }
+}
+
+// Back on this tab after ChatGPT: the field is the next thing the owner needs.
+function chatgptFocusField() {
+  if (typeof document === 'undefined' || document.hidden) return;
+  document.querySelector('[data-plan-paste]')?.focus();
+}
+if (typeof window !== 'undefined' && window.addEventListener) {
+  window.addEventListener('focus', chatgptFocusField);
+  document.addEventListener('visibilitychange', chatgptFocusField);
+}
 
 function chatgptStatus(status) {
   switch (status) {
@@ -36,20 +60,34 @@ function chatgptMarkup(plan, inSetup) {
       ${!inSetup && (c.status === 'ready' || c.background) ? `<label><input type="checkbox" data-plan-background="${esc(c.id)}"${c.background ? ' checked' : ''}> ${tr('Allow background work')}</label>` : ''}
     </div>`;
   }).join('');
-  const pending = chatgptLaunch
-    ? `<a class="btn" href="${esc(chatgptLaunch)}" target="_blank" rel="noopener noreferrer">${tr('Open the sign-in page')}</a> ${button(tr('Cancel'), 'cancel', '', 'link-btn')}`
-    : `<span role="status">${tr('Waiting for ChatGPT sign-in')}</span> ${button(tr('Cancel'), 'cancel', '', 'link-btn')}`;
-  const paste = plan.signingIn && plan.pasteBack
-    ? `<p class="muted">${tr('After you approve, your browser shows a page that does not load. Copy its address and paste it here.')}</p>
-    <div class="setup-actions"><label>${tr("Paste the address from your browser's address bar")}
+  const pasting = plan.signingIn && plan.pasteBack;
+  const waitingForApp = pasting && plan.catching && !chatgptManual;
+  const open = chatgptLaunch
+    ? `<a class="btn" href="${esc(chatgptLaunch)}" target="_blank" rel="noopener noreferrer">${pasting ? tr('Open ChatGPT in a new tab') : tr('Open the sign-in page')}</a>`
+    : '';
+  const pending = chatgptLaunch && !waitingForApp
+    ? `${open} ${button(tr('Cancel'), 'cancel', '', 'link-btn')}`
+    : `${open}<span role="status">${tr('Waiting for ChatGPT sign-in')}</span> ${button(tr('Cancel'), 'cancel', '', 'link-btn')}`;
+  // Where the owner's browser is not on botdot's computer, the page it is left on does not load. Said before ChatGPT opens,
+  // so that the page is expected, and the address on it is what comes back here.
+  const steps = pasting && !waitingForApp
+    ? `<ol class="chatgpt-steps"><li>${tr('Approve botdot in ChatGPT.')}</li>
+    <li>${tr('Your browser then shows a page that says “This site can’t be reached”, or a similar error. That is expected.')}</li>
+    <li>${tr('Copy that page’s address, come back here and paste it.')}</li></ol>` : '';
+  const manual = waitingForApp ? `<p>${button(tr('Paste the address instead'), 'manual', '', 'link-btn')}</p>` : '';
+  const paste = pasting && !waitingForApp
+    ? `<div class="setup-actions"><label>${tr("Paste the address from your browser's address bar")}
     <input type="text" inputmode="url" autocomplete="off" spellcheck="false" data-plan-paste value="${esc(chatgptPasted)}"></label>
-    ${button(tr('Finish sign-in'), 'paste')}</div>` : '';
+    ${typeof navigator !== 'undefined' && navigator.clipboard?.readText ? button(tr('Paste from clipboard'), 'clipboard', '', 'btn sm') : ''}
+    ${button(tr('Finish sign-in'), 'paste')}</div>
+    ${chatgptNote ? `<p class="muted" role="status">${esc(chatgptNote)}</p>` : ''}` : '';
   const error = chatgptError || (['failed', 'denied'].includes(plan.signInResult) ? tr('ChatGPT sign-in did not finish.') : '');
+  const again = error && chatgptRestart ? button(tr('Start again'), 'restart', '', 'btn sm') : '';
   const picker = inSetup && models.length ? `<div class="setup-actions"><label>${tr('Model')}
     <select data-plan-model>${models.map(([id, name]) => `<option value="${esc(id)}"${state.setup.chatgptModel === id ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select>
     </label> ${button(tr('Use this model'), 'select')}</div>` : '';
   return `${list}${picker}<div class="setup-actions">${plan.signingIn ? pending
-    : button(tr('Continue with ChatGPT'), 'login', '', plan.connections.length ? 'btn sm' : 'btn')}</div>${paste}${error ? `<p role="status">${esc(error)}</p>` : ''}`;
+    : again ? '' : button(tr('Continue with ChatGPT'), 'login', '', plan.connections.length ? 'btn sm' : 'btn')}</div>${steps}${manual}${paste}${error ? `<p role="status">${esc(error)}</p>` : ''}${again ? `<div class="setup-actions">${again}</div>` : ''}`;
 }
 
 async function refreshChatgptStatus(inSetup) {
@@ -75,7 +113,7 @@ function drawChatgptCard(root, inSetup = false) {
     if (!root.isConnected) return;
     await refreshChatgptStatus(inSetup);
     if (polling && JSON.stringify(plan) === JSON.stringify(state.setup.chatgpt)) { poll(); return; }
-    if (!state.setup.chatgpt.signingIn) { chatgptLaunch = ''; chatgptPasted = ''; }
+    if (!state.setup.chatgpt.signingIn) { chatgptLaunch = ''; chatgptPasted = ''; chatgptManual = false; chatgptNote = ''; }
     if (hard || (plan.signingIn && !state.setup.chatgpt.signingIn)) {
       const cfg = await api('/settings');
       Object.assign(state, { settings: cfg.settings, models: cfg.models, efforts: cfg.efforts, catalog: cfg.catalog, providers: cfg.providers });
@@ -85,11 +123,17 @@ function drawChatgptCard(root, inSetup = false) {
   };
   const poll = () => { chatgptTimer = setTimeout(() => refresh(false, true).catch(poll), 1500); };
   if (plan.signingIn) poll();
-  root.oninput = (e) => { if (e.target.matches('[data-plan-paste]')) chatgptPasted = e.target.value; };
+  // The address the owner pastes is sent as it lands: no second click for the one address that finishes the sign-in.
+  root.oninput = (e) => {
+    if (!e.target.matches('[data-plan-paste]')) return;
+    chatgptPasted = e.target.value;
+    if (/^insertFrom(Paste|Drop)/.test(e.inputType || '') && chatgptCallback(chatgptPasted)) $('[data-plan-action="paste"]', root)?.click();
+  };
   root.onkeydown = (e) => { if (e.key === 'Enter' && e.target.matches('[data-plan-paste]')) $('[data-plan-action="paste"]', root)?.click(); };
   root.onchange = async (e) => {
     const id = e.target.dataset.planBackground;
     if (!id) return;
+    chatgptRestart = false;
     try {
       await api('/setup/chatgpt/' + id, { method: 'PUT', body: { background: e.target.checked } });
       await refresh();
@@ -101,11 +145,34 @@ function drawChatgptCard(root, inSetup = false) {
     const { planAction: action, planId: id } = button.dataset;
     button.disabled = true;
     chatgptError = '';
+    chatgptNote = '';
+    if (!['paste', 'clipboard'].includes(action)) chatgptRestart = false;
     try {
-      if (action === 'login' || action === 'consent') {
+      if (action === 'login' || action === 'consent' || action === 'restart') {
+        if (action === 'restart') await api('/setup/chatgpt/login', { method: 'DELETE' });
         const { url } = await api('/setup/chatgpt/login', { method: 'POST', body: { ...(id ? { connection: id } : {}), consent: action === 'consent' } });
         chatgptLaunch = url;
+        chatgptPasted = '';
+        chatgptManual = false;
+        chatgptRestart = false;
+      } else if (action === 'manual') {
+        chatgptManual = true;
+      } else if (action === 'clipboard') {
+        // The browser may refuse to hand over the clipboard: the field is where the owner pastes by hand.
+        let text = '';
+        try { text = (await navigator.clipboard.readText()).trim(); } catch { chatgptNote = tr('Your browser did not give botdot the clipboard. Paste the address into the field.'); }
+        if (text) chatgptPasted = text;
+        if (text && !chatgptCallback(text)) chatgptNote = tr('That is not the address of the page that did not load. Copy the address from that page’s address bar.');
+        if (text && chatgptCallback(text)) {
+          chatgptRestart = true;
+          await api('/setup/chatgpt/login/paste', { method: 'POST', body: { address: text } });
+        } else {
+          await refresh().catch(() => {});
+          chatgptFocusField();
+          return;
+        }
       } else if (action === 'paste') {
+        chatgptRestart = true;
         await api('/setup/chatgpt/login/paste', { method: 'POST', body: { address: chatgptPasted } });
       } else if (action === 'cancel') {
         await api('/setup/chatgpt/login', { method: 'DELETE' });

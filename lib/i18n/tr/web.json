@@ -2122,6 +2122,14 @@
   "Chat Completions": "Chat Completions",
   "{api} verified for streamed text and function tools": "{api} için metin akışı ve işlev çağrıları doğrulandı",
   "Paste the address from your browser's address bar": "Tarayıcının adres çubuğundaki adresi yapıştır",
-  "After you approve, your browser shows a page that does not load. Copy its address and paste it here.": "Onayladıktan sonra tarayıcı yüklenmeyen bir sayfa gösterir. Sayfanın adresini kopyala ve buraya yapıştır.",
-  "Finish sign-in": "Girişi tamamla"
+  "Finish sign-in": "Girişi tamamla",
+  "Open ChatGPT in a new tab": "ChatGPT'yi yeni sekmede aç",
+  "Approve botdot in ChatGPT.": "ChatGPT'de botdot'a izin ver.",
+  "Your browser then shows a page that says “This site can’t be reached”, or a similar error. That is expected.": "Tarayıcın bundan sonra “Bu siteye ulaşılamıyor” yazan veya benzer bir hata sayfası gösterir. Bu beklenen bir durum.",
+  "Copy that page’s address, come back here and paste it.": "O sayfanın adresini kopyala, buraya dön ve yapıştır.",
+  "Paste the address instead": "Adresi elle yapıştır",
+  "Paste from clipboard": "Panodan yapıştır",
+  "Start again": "Baştan başla",
+  "Your browser did not give botdot the clipboard. Paste the address into the field.": "Tarayıcın botdot'a panoya erişim vermedi. Adresi alana yapıştır.",
+  "That is not the address of the page that did not load. Copy the address from that page’s address bar.": "Bu, yüklenmeyen sayfanın adresi değil. Adresi o sayfanın adres çubuğundan kopyala."
 }

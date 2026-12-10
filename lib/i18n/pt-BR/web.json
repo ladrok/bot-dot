@@ -2181,5 +2181,8 @@
   "API type": "Tipo de API",
   "Responses": "Responses",
   "Chat Completions": "Chat Completions",
-  "{api} verified for streamed text and function tools": "{api} verificada para texto em streaming e chamadas de função"
+  "{api} verified for streamed text and function tools": "{api} verificada para texto em streaming e chamadas de função",
+  "Paste the address from your browser's address bar": "Cole o endereço da barra de endereços do navegador",
+  "After you approve, your browser shows a page that does not load. Copy its address and paste it here.": "Depois que você aprovar, o navegador mostra uma página que não carrega. Copie o endereço dela e cole aqui.",
+  "Finish sign-in": "Concluir o login"
 }

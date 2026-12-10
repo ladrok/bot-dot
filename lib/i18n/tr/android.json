@@ -738,5 +738,8 @@
   "API type": "API türü",
   "Responses": "Responses",
   "Chat Completions": "Chat Completions",
-  "{api} verified for streamed text and function tools": "{api} için metin akışı ve işlev çağrıları doğrulandı"
+  "{api} verified for streamed text and function tools": "{api} için metin akışı ve işlev çağrıları doğrulandı",
+  "Paste the address from your browser's address bar": "Tarayıcının adres çubuğundaki adresi yapıştır",
+  "After you approve, your browser shows a page that does not load. Copy its address and paste it here.": "Onayladıktan sonra tarayıcı yüklenmeyen bir sayfa gösterir. Sayfanın adresini kopyala ve buraya yapıştır.",
+  "Finish sign-in": "Girişi tamamla"
 }

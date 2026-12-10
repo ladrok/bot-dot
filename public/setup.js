@@ -1,7 +1,7 @@
 // ---------- setup ----------
 
 // The account's first model connection, name, computers, phone, time zone and optional extras.
-// For a supported local install the owner can choose a ChatGPT model for Setup or connect it in Settings.
+// The owner can choose a ChatGPT plan model for Setup, or connect it in Settings, on every install.
 const deviceTimezone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; } };
 
 // The six lines a bot's key can say, in the order a new owner meets them (#1699): its example bot (a colour of

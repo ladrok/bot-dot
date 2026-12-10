@@ -918,5 +918,6 @@
   "The Chat Completions connection is temporarily on hold.": "Chat Completions 连接已暂时暂停。",
   "Choose Responses or Chat Completions.": "请选择 Responses 或 Chat Completions。",
   "Chat Completions supports text and permitted function tools for this connection.": "此 Chat Completions 连接支持文本和调用已获准的函数。",
-  "Choose \"api-key\" or \"subscription\". A provider's models are picked in Settings → Models.": "请选择“api-key”或“subscription”。在设置 → 模型中选择提供商的模型。"
+  "Choose \"api-key\" or \"subscription\". A provider's models are picked in Settings → Models.": "请选择“api-key”或“subscription”。在设置 → 模型中选择提供商的模型。",
+  "That is not the address ChatGPT sent your browser to.": "这不是 ChatGPT 让浏览器跳转到的地址。"
 }

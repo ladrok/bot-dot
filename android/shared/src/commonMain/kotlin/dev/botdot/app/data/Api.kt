@@ -797,6 +797,9 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
             if (consent) put("consent", true)
         }),
     )
+    suspend fun chatgptPaste(address: String): ChatgptPlan = json.decodeFromString(
+        send("POST", "/setup/chatgpt/login/paste", buildJsonObject { put("address", address) }),
+    )
     suspend fun chatgptCancel() { send("DELETE", "/setup/chatgpt/login") }
     suspend fun chatgptCheck(id: String) { send("POST", "/setup/chatgpt/${enc(id)}/check") }
     suspend fun chatgptSignOut(id: String): ChatgptSignOut = json.decodeFromString(send("DELETE", "/setup/chatgpt/${enc(id)}"))

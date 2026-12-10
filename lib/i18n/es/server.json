@@ -936,5 +936,6 @@
   "The Chat Completions connection is temporarily on hold.": "La conexión de Chat Completions está en pausa temporalmente.",
   "Choose Responses or Chat Completions.": "Elige Responses o Chat Completions.",
   "Chat Completions supports text and permitted function tools for this connection.": "Esta conexión de Chat Completions admite texto y llamadas a las funciones permitidas.",
-  "Choose \"api-key\" or \"subscription\". A provider's models are picked in Settings → Models.": "Elige «api-key» o «subscription». Los modelos de un proveedor se eligen en Ajustes → Modelos."
+  "Choose \"api-key\" or \"subscription\". A provider's models are picked in Settings → Models.": "Elige «api-key» o «subscription». Los modelos de un proveedor se eligen en Ajustes → Modelos.",
+  "That is not the address ChatGPT sent your browser to.": "Esa no es la dirección a la que ChatGPT envió tu navegador."
 }

@@ -755,5 +755,8 @@
   "API type": "Jenis API",
   "Responses": "Responses",
   "Chat Completions": "Chat Completions",
-  "{api} verified for streamed text and function tools": "{api} terverifikasi untuk streaming teks dan pemanggilan fungsi"
+  "{api} verified for streamed text and function tools": "{api} terverifikasi untuk streaming teks dan pemanggilan fungsi",
+  "Paste the address from your browser's address bar": "Tempel alamat dari bilah alamat browser",
+  "After you approve, your browser shows a page that does not load. Copy its address and paste it here.": "Setelah disetujui, browser menampilkan halaman yang tidak bisa dimuat. Salin alamatnya, lalu tempel di sini.",
+  "Finish sign-in": "Selesaikan proses masuk"
 }

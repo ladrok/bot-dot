@@ -1,5 +1,7 @@
-// The same ChatGPT controls appear in Setup and Settings. The one-use browser link stays in memory.
+// The same ChatGPT controls appear in Setup and Settings. The one-use browser link, and the address pasted back
+// where the browser is not on botdot's computer (`pasteBack`), stay in memory.
 let chatgptLaunch = '';
+let chatgptPasted = '';
 let chatgptTimer;
 let chatgptError = '';
 
@@ -37,12 +39,17 @@ function chatgptMarkup(plan, inSetup) {
   const pending = chatgptLaunch
     ? `<a class="btn" href="${esc(chatgptLaunch)}" target="_blank" rel="noopener noreferrer">${tr('Open the sign-in page')}</a> ${button(tr('Cancel'), 'cancel', '', 'link-btn')}`
     : `<span role="status">${tr('Waiting for ChatGPT sign-in')}</span> ${button(tr('Cancel'), 'cancel', '', 'link-btn')}`;
+  const paste = plan.signingIn && plan.pasteBack
+    ? `<p class="muted">${tr('After you approve, your browser shows a page that does not load. Copy its address and paste it here.')}</p>
+    <div class="setup-actions"><label>${tr("Paste the address from your browser's address bar")}
+    <input type="text" inputmode="url" autocomplete="off" spellcheck="false" data-plan-paste value="${esc(chatgptPasted)}"></label>
+    ${button(tr('Finish sign-in'), 'paste')}</div>` : '';
   const error = chatgptError || (['failed', 'denied'].includes(plan.signInResult) ? tr('ChatGPT sign-in did not finish.') : '');
   const picker = inSetup && models.length ? `<div class="setup-actions"><label>${tr('Model')}
     <select data-plan-model>${models.map(([id, name]) => `<option value="${esc(id)}"${state.setup.chatgptModel === id ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select>
     </label> ${button(tr('Use this model'), 'select')}</div>` : '';
   return `${list}${picker}<div class="setup-actions">${plan.signingIn ? pending
-    : button(tr('Continue with ChatGPT'), 'login', '', plan.connections.length ? 'btn sm' : 'btn')}</div>${error ? `<p role="status">${esc(error)}</p>` : ''}`;
+    : button(tr('Continue with ChatGPT'), 'login', '', plan.connections.length ? 'btn sm' : 'btn')}</div>${paste}${error ? `<p role="status">${esc(error)}</p>` : ''}`;
 }
 
 async function refreshChatgptStatus(inSetup) {
@@ -68,7 +75,7 @@ function drawChatgptCard(root, inSetup = false) {
     if (!root.isConnected) return;
     await refreshChatgptStatus(inSetup);
     if (polling && JSON.stringify(plan) === JSON.stringify(state.setup.chatgpt)) { poll(); return; }
-    if (!state.setup.chatgpt.signingIn) chatgptLaunch = '';
+    if (!state.setup.chatgpt.signingIn) { chatgptLaunch = ''; chatgptPasted = ''; }
     if (hard || (plan.signingIn && !state.setup.chatgpt.signingIn)) {
       const cfg = await api('/settings');
       Object.assign(state, { settings: cfg.settings, models: cfg.models, efforts: cfg.efforts, catalog: cfg.catalog, providers: cfg.providers });
@@ -78,6 +85,8 @@ function drawChatgptCard(root, inSetup = false) {
   };
   const poll = () => { chatgptTimer = setTimeout(() => refresh(false, true).catch(poll), 1500); };
   if (plan.signingIn) poll();
+  root.oninput = (e) => { if (e.target.matches('[data-plan-paste]')) chatgptPasted = e.target.value; };
+  root.onkeydown = (e) => { if (e.key === 'Enter' && e.target.matches('[data-plan-paste]')) $('[data-plan-action="paste"]', root)?.click(); };
   root.onchange = async (e) => {
     const id = e.target.dataset.planBackground;
     if (!id) return;
@@ -96,6 +105,8 @@ function drawChatgptCard(root, inSetup = false) {
       if (action === 'login' || action === 'consent') {
         const { url } = await api('/setup/chatgpt/login', { method: 'POST', body: { ...(id ? { connection: id } : {}), consent: action === 'consent' } });
         chatgptLaunch = url;
+      } else if (action === 'paste') {
+        await api('/setup/chatgpt/login/paste', { method: 'POST', body: { address: chatgptPasted } });
       } else if (action === 'cancel') {
         await api('/setup/chatgpt/login', { method: 'DELETE' });
       } else if (action === 'check') {

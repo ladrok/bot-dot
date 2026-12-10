@@ -1,5 +1,7 @@
 # ChatGPT plan eligibility for local botdot, a VPS and Hosted
 
+> **Reversed on 2026-12-10.** The owner decided to offer ChatGPT plan sign-in on every install, including an owner-run VPS and botdot Hosted, accepting the open terms question for their own installs ([ADR 346](../adr/346-chatgpt-plan-sign-in-is-offered-on-every-install.md), [#2195](https://github.com/ladrok/bot-dot/issues/2195)). The "Hold" rows and the remote hold check below record what was known on 2026-12-09 and no longer decide what botdot does.
+
 Public sources checked on 2026-12-09 for [#2162](https://github.com/ladrok/bot-dot/issues/2162), part of [#2153](https://github.com/ladrok/bot-dot/issues/2153). The decision is to proceed with local support and hold subscription sign-in on both remote deployments. This is a documentation review. No credentials were used, no authentication was enabled, and no confirmation was requested from OpenAI.
 
 ## Deployment decision

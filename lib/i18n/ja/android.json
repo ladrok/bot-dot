@@ -755,5 +755,8 @@
   "API type": "APIの種類",
   "Responses": "Responses",
   "Chat Completions": "Chat Completions",
-  "{api} verified for streamed text and function tools": "{api}でテキストのストリーミングと関数呼び出しを確認済み"
+  "{api} verified for streamed text and function tools": "{api}でテキストのストリーミングと関数呼び出しを確認済み",
+  "Paste the address from your browser's address bar": "ブラウザーのアドレスバーにあるアドレスを貼り付けてください",
+  "After you approve, your browser shows a page that does not load. Copy its address and paste it here.": "承認すると、ブラウザーに読み込めないページが表示されます。そのアドレスをコピーして、ここに貼り付けてください。",
+  "Finish sign-in": "サインインを完了"
 }

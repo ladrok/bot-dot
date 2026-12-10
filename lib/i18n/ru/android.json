@@ -801,5 +801,8 @@
   "API type": "Тип API",
   "Responses": "Responses",
   "Chat Completions": "Chat Completions",
-  "{api} verified for streamed text and function tools": "{api} проверен на потоковую передачу текста и вызовы функций"
+  "{api} verified for streamed text and function tools": "{api} проверен на потоковую передачу текста и вызовы функций",
+  "Paste the address from your browser's address bar": "Вставьте адрес из адресной строки браузера",
+  "After you approve, your browser shows a page that does not load. Copy its address and paste it here.": "После подтверждения браузер покажет страницу, которая не загружается. Скопируйте её адрес и вставьте сюда.",
+  "Finish sign-in": "Завершить вход"
 }

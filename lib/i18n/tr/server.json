@@ -967,5 +967,6 @@
   "The Chat Completions connection is temporarily on hold.": "Chat Completions bağlantısı geçici olarak beklemede.",
   "Choose Responses or Chat Completions.": "Responses veya Chat Completions seç.",
   "Chat Completions supports text and permitted function tools for this connection.": "Bu Chat Completions bağlantısı metni ve izin verilen işlev çağrılarını destekler.",
-  "Choose \"api-key\" or \"subscription\". A provider's models are picked in Settings → Models.": "“api-key” veya “subscription” seç. Sağlayıcının modellerini Ayarlar → Modeller bölümünden seçebilirsin."
+  "Choose \"api-key\" or \"subscription\". A provider's models are picked in Settings → Models.": "“api-key” veya “subscription” seç. Sağlayıcının modellerini Ayarlar → Modeller bölümünden seçebilirsin.",
+  "That is not the address ChatGPT sent your browser to.": "Bu, ChatGPT'nin tarayıcıyı yönlendirdiği adres değil."
 }

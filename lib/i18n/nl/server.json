@@ -926,5 +926,6 @@
   "The Chat Completions connection refused access. Check the API key.": "De Chat Completions-verbinding heeft toegang geweigerd. Controleer de API-sleutel.",
   "The Chat Completions connection is temporarily on hold.": "De Chat Completions-verbinding is tijdelijk gepauzeerd.",
   "Choose Responses or Chat Completions.": "Kies Responses of Chat Completions.",
-  "Chat Completions supports text and permitted function tools for this connection.": "Deze Chat Completions-verbinding ondersteunt tekst en toegestane functieaanroepen."
+  "Chat Completions supports text and permitted function tools for this connection.": "Deze Chat Completions-verbinding ondersteunt tekst en toegestane functieaanroepen.",
+  "Choose \"api-key\" or \"subscription\". A provider's models are picked in Settings → Models.": "Kies ‘api-key’ of ‘subscription’. De modellen van een provider kies je in Instellingen → Modellen."
 }

@@ -917,5 +917,6 @@
   "The Chat Completions connection refused access. Check the API key.": "Koneksi Chat Completions menolak akses. Periksa kunci API.",
   "The Chat Completions connection is temporarily on hold.": "Koneksi Chat Completions dijeda sementara.",
   "Choose Responses or Chat Completions.": "Pilih Responses atau Chat Completions.",
-  "Chat Completions supports text and permitted function tools for this connection.": "Koneksi Chat Completions ini mendukung teks dan pemanggilan fungsi yang diizinkan."
+  "Chat Completions supports text and permitted function tools for this connection.": "Koneksi Chat Completions ini mendukung teks dan pemanggilan fungsi yang diizinkan.",
+  "Choose \"api-key\" or \"subscription\". A provider's models are picked in Settings → Models.": "Pilih \"api-key\" atau \"subscription\". Pilih model penyedia di Pengaturan → Model."
 }

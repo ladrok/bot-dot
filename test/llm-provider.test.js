@@ -1,5 +1,5 @@
 // Claude Code on another model provider (ADR 255; docs/api.md, Setup and updates): the owner saves DeepSeek, GLM,
-// MiniMax, OpenCode Go, OpenRouter, Ollama or an address of their own in Settings → Claude; botdot checks it with a short
+// MiniMax, OpenCode Go, OpenRouter, Ollama or an address of their own in Settings → Models → Providers; botdot checks it with a short
 // real request (here a stand-in), keeps its key encrypted and never answers it whole; runs and Chief turns get its
 // address, key and models in the variables Claude Code reads, a model asked for is turned into the provider's, and the
 // Claude subscription is never sent to it.
@@ -313,8 +313,15 @@ test('a model of a removed provider falls back to the account default, and the a
   assert.deepEqual(after.anthropic, {}, 'the account default was the removed provider\'s: Claude');
   assert.ok(!after.args.includes('--model'));
   const none = await srv.api('/setup/claude/use', { method: 'PUT', body: { use: 'provider' } });
-  assert.deepEqual([none.status, none.data.error], [400, 'Choose "api-key" or "subscription". A provider\'s models are picked in Settings → Model.']);
-  assert.equal((await srv.api('/settings', { method: 'PUT', body: { defaultModel: '' } })).status, 200);
+  assert.deepEqual([none.status, none.data.error], [400, 'Choose "api-key" or "subscription". A provider\'s models are picked in Settings → Models.']);
+  assert.equal((await srv.api('/settings', { method: 'PUT', body: { language: 'pl' } })).status, 200);
+  try {
+    const localized = await srv.api('/setup/claude/use', { method: 'PUT', body: { use: 'provider' } });
+    assert.equal(localized.status, 400);
+    assert.match(localized.data.error, /Ustawienia → Modele/);
+  } finally {
+    assert.equal((await srv.api('/settings', { method: 'PUT', body: { defaultModel: '', language: 'en' } })).status, 200);
+  }
 });
 
 test('a keyless provider (Ollama on this machine) is saved without a key', async () => {

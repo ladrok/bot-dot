@@ -935,5 +935,6 @@
   "The Chat Completions connection refused access. Check the API key.": "Подключение Chat Completions отклонило запрос. Проверьте ключ API.",
   "The Chat Completions connection is temporarily on hold.": "Подключение Chat Completions временно приостановлено.",
   "Choose Responses or Chat Completions.": "Выберите Responses или Chat Completions.",
-  "Chat Completions supports text and permitted function tools for this connection.": "Это подключение Chat Completions поддерживает текст и вызовы разрешённых функций."
+  "Chat Completions supports text and permitted function tools for this connection.": "Это подключение Chat Completions поддерживает текст и вызовы разрешённых функций.",
+  "Choose \"api-key\" or \"subscription\". A provider's models are picked in Settings → Models.": "Выберите «api-key» или «subscription». Модели поставщика можно выбрать в разделе Настройки → Модели."
 }

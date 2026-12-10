@@ -1,6 +1,6 @@
 // A check of Claude's sign-in that could not tell, on the web page (BUSY-010): the setup checklist's `claude` has
 // an `error` then, a sentence, and its `loggedIn` says nothing (docs/api.md, GET /api/setup). The page does not
-// open Setup for it and nowhere says "Not signed in": Setup and Settings → Claude show the sentence, and the answer
+// open Setup for it and nowhere says "Not signed in": Setup and Settings → Models → Claude show the sentence, and the answer
 // to a sign-in or a sign-out that could not be checked is that sentence, not "Signed in" or "Signed out".
 // The page's own code, cut out of public/app.js and public/claude-card.js and run against stand-ins.
 const { test } = require('node:test');
@@ -53,7 +53,7 @@ test('web: Setup shows the sentence of a check that could not tell, not the step
   assert.match(draw, /id="setup-done" \$\{ready \? '' : 'disabled'\}/);
 });
 
-test('web: Settings → Claude shows the sentence, never "Not signed in", for a check that could not tell', async () => {
+test('web: Settings → Models → Claude shows the sentence, never "Not signed in", for a check that could not tell', async () => {
   const { connection: card, ...find } = claudeSettings();
   const ctx = vm.createContext({ ...words, ...find, esc, CHEV: '›', state: {}, api: async () => ({ claude: ctx.claude }), toast() {} });
   vm.runInContext(`${cut('const claudeUnknown', 'const setupModelReady')}

@@ -1,5 +1,5 @@
 // Claude on an Anthropic API key as well as a subscription (#35; docs/api.md, Setup and updates): the owner saves a
-// key in Settings → Claude, botdot checks it with Anthropic (here a stand-in), keeps it encrypted with the Vault's
+// key in Settings → Models → Claude, botdot checks it with Anthropic (here a stand-in), keeps it encrypted with the Vault's
 // key and never answers or logs it whole; runs and Chief turns get it in ANTHROPIC_API_KEY only while the owner
 // picked it, and the setup checklist says which of the two is used when both are there.
 const { test, before, after } = require('node:test');

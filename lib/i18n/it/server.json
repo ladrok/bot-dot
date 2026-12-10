@@ -935,5 +935,6 @@
   "The Chat Completions connection refused access. Check the API key.": "La connessione Chat Completions ha rifiutato l’accesso. Controlla la chiave API.",
   "The Chat Completions connection is temporarily on hold.": "La connessione Chat Completions è temporaneamente in pausa.",
   "Choose Responses or Chat Completions.": "Scegli Responses o Chat Completions.",
-  "Chat Completions supports text and permitted function tools for this connection.": "Questa connessione Chat Completions supporta il testo e le chiamate alle funzioni consentite."
+  "Chat Completions supports text and permitted function tools for this connection.": "Questa connessione Chat Completions supporta il testo e le chiamate alle funzioni consentite.",
+  "Choose \"api-key\" or \"subscription\". A provider's models are picked in Settings → Models.": "Scegli «api-key» o «subscription». I modelli di un provider si scelgono in Impostazioni → Modelli."
 }

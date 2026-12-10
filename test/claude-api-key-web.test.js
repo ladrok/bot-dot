@@ -1,4 +1,4 @@
-// The web page's side of Claude on an Anthropic API key (#35): Setup and Settings → Claude say which of the two
+// The web page's side of Claude on an Anthropic API key (#35): Setup and Settings → Models → Claude say which of the two
 // bots run on, name the other as not used when both are there, offer the key as the other way to run, and save,
 // pick and remove it with the server's routes (docs/api.md, Setup and updates). The key is typed in a password
 // field and never drawn. The page's own code, cut out of public/app.js and public/claude-card.js.
@@ -67,7 +67,7 @@ test('web: Setup with the subscription signed out and the default on a provider 
   assert.doesNotMatch(signedIn, /claude-login/);
 });
 
-test('web: Settings → Claude says the same, and the key box opens there', async () => {
+test('web: Settings → Models → Claude says the same, and the key box opens there', async () => {
   const { connection: card, ...find } = claudeSettings();
   const ctx = vm.createContext({ ...words, ...find, esc, CHEV: '›', state: {}, api: async () => ({ claude: ctx.claude }), toast() {} });
   vm.runInContext(`${cut('const claudeUnknown', '// First start, or Claude is known')}

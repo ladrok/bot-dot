@@ -77,7 +77,7 @@ test('web: a question\'s row carries its message, and a tap sets state.jump befo
   click(ctx, PO.rows([{ id: 'chief', chatId: 'c2', name: 'Chief', state: 'asks' }]));
   const seen = ctx.opened.map(([view, id, jump]) => [view, id, jump && { ...jump, bot: jump.bot && { ...jump.bot }, group: jump.group && { ...jump.group } }]);
   assert.deepEqual(JSON.parse(JSON.stringify(seen)), [
-    ['bot', 'b1', { runId: 'run-1', bot: { id: 'b1' } }],
+    ['bot', 'b1', { runId: 'run-1', bot: { id: 'b1' }, boardQuestion: true }],
     ['group', 'g1', { runId: 'run-2', group: { id: 'g1' } }],
     ['chief', 'c1', { chatId: 'c1', index: 4 }],
     ['chief', 'c2', null],

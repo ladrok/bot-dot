@@ -1,7 +1,7 @@
 // A change a bot makes to its approved job in the run the owner started (ADR 345, changing ADR 013 and ADR 178): the
 // owner asked for it in their own message, so a plain AI job is changed at once, with no "change" card, as a new one
 // is (ADR 178). After outside content, in a run the owner did not start, and for a script, a call, a notify address or
-// a new login, the change still waits beside the approved job (ADR 013).
+// a new login, and for a change from a script job to an AI job, the change still waits beside the approved job (ADR 013).
 process.env.TZ = 'UTC';
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
@@ -52,6 +52,9 @@ test('a script, a call, a notify address and a new login still wait, also in a c
   const script = normalizeJob({ name: 'S', kind: 'script', script: 'echo hi', aiWhen: 'never', cron: '0 9 * * *', logins: [] }, null, 'you');
   assert.ok(normalizeJob({ ...script, script: 'echo changed' }, script, 'bot', owners).change, 'a change of a script job');
   assert.ok(normalizeJob({ ...script, logins: ['Bank'] }, script, 'bot', owners).change, 'a new login');
+  const changedBack = normalizeJob({ ...script, kind: 'ai', script: '', prompt: 'Do what the script did.', aiWhen: 'always' }, script, 'bot', owners);
+  assert.ok(changedBack.change, 'a script job changed to an AI job');
+  assert.equal(changedBack.kind, 'script', 'the approved script keeps running as it was');
   const called = { ...approved(), call: true, callMode: 'bearer' }; // a job the owner let take calls
   assert.ok(normalizeJob({ ...called, prompt: 'Different.' }, called, 'bot', owners).change, 'a job that takes calls is not a plain AI job');
 });

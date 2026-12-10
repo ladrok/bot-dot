@@ -982,6 +982,7 @@ const drops = require('./lib/routes/drops').create(ctx);
 const ownPcRoutes = require('./lib/routes/own-pc').create(ctx); // an own PC's line and connector reach marked requests only (ADR 330)
 const mcpRoute = require('./lib/routes/mcp').create(ctx); // the run's tool servers, over MCP's Streamable HTTP (ADR 270)
 const codexRoute = require('./lib/routes/codex'); // a run's model traffic, with the project key held by botdot (ADR 338)
+const vibeRoute = require('./lib/routes/vibe');
 const chatgptRoute = require('./lib/routes/chatgpt');
 const chatgptBrowser = require('./lib/chatgpt-loopback');
 const ROUTES = [
@@ -1133,7 +1134,7 @@ function gate(req) {
   if (p.startsWith(COPY_PATH) && B.replayComputers.byKey(req.headers['x-replay-key'])) return null;
   if (replayOf(req, p)) return null;
   if (p.startsWith(mcpSessions.PATH)) return null; // the run's tools served by botdot (ADR 270): its route checks the token
-  if (p === codexRoute.PATH) return null;
+  if (p === codexRoute.PATH || p === vibeRoute.PATH) return null;
   // The tools of a Chief turn that has connected apps, with that turn's own token (ADR 047): only their routes.
   if ((p === '/api/connectors/session' || p.startsWith('/api/connectors/session/')) && connectorApprovals.chiefSession(req.headers['x-run-token'])) return null;
   if (p === '/api/version' && req.method === 'GET') return null;
@@ -1258,6 +1259,9 @@ async function handle(req, res) {
   if (called) return takeCall(req, res, called);
   if (url.pathname === codexRoute.PATH) return codexRoute.forward(req, res, {
     who: B.identity.identify(req.socket), enabled: B.identity.enabled, fromFrontDoor: req.socket[FROM_FRONT_DOOR], projectKeyFailed, customResponsesFailed,
+  });
+  if (url.pathname === vibeRoute.PATH) return vibeRoute.forward(req, res, {
+    local: req.socket.remoteAddress === '127.0.0.1' && !B.identity.enabled, fromFrontDoor: req.socket[FROM_FRONT_DOOR],
   });
   // Custom header forces a CORS preflight (which we never approve) on cross-site writes.
   if (req.method !== 'GET' && req.headers['x-bot-dot'] !== '1') return send(res, 403, { error: 'Missing X-Bot-Dot header' });

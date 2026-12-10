@@ -65,10 +65,20 @@ const HOME_STEP_KEYS = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1
 function homeStepKey(e) {
   return (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && HOME_STEP_KEYS[e.key]) || 0;
 }
+// Home's new order kept. A chosen Home keeps its own list (saveHome). An automatic Home (homeAuto) is the Board's order, so
+// the tile `id` moves on the Board instead, before the tile after it and under that tile's heading (the one before it at
+// the end): Home stays automatic and a tile the Chief adds later still shows there.
+function saveHomeOrder(order, id) {
+  if (!state.dash?.homeAuto) return saveHome(order);
+  const i = order.indexOf(id);
+  const before = order[i + 1] || null;
+  const near = (state.dash.tiles || []).find((t) => t.id === (before || order[i - 1]));
+  return moveHomeOnBoard(id, { section: near?.section || '', parent: null, before });
+}
 function stepHomeTile(id, by) {
   const order = homeStep(boardTiles().map((t) => t.id), id, by);
   if (!order) return;
-  saveHome(order);
+  saveHomeOrder(order, id);
   requestAnimationFrame(() => $(`#view-home [data-home-tile="${CSS.escape(id)}"]`)?.focus()); // Home was drawn again: the focus is not lost
 }
 
@@ -116,7 +126,7 @@ function wireHomeDrag(root) {
       document.body.classList.remove('home-dragging');
       d.tile.classList.remove('drag-ghost');
       const order = homeIdsDrawn(d.grid);
-      if (ev.type === 'pointerup' && order.join() !== d.order0.join()) saveHome(order);
+      if (ev.type === 'pointerup' && order.join() !== d.order0.join()) saveHomeOrder(order, d.id);
       else { d.els.forEach((el) => d.grid.append(el)); renderHome(); } // cancelled, or let go where it began: as it was, and what was held back is drawn
       if (ev.type !== 'pointercancel') dropNextClick();
     };

@@ -18,8 +18,8 @@ const boardBits = `${board.slice(board.indexOf('const tileNote ='), board.indexO
 // The pencil of a tile and the sizes (tile-size.js), as the page has them.
 const penBits = board.slice(board.indexOf('const canAsk ='), board.indexOf('// A switch or a button as a row of the Controls box'));
 const sizes = read('tile-size.js');
-function page({ tiles = [], items = [], asking = [], drawCards = null, runs = [], kept = null, root = null, pending = [], tapped = new Map(), popped = new Set(), features = [] } = {}) {
-  const state = { dash: { tiles, pending }, bots: BOTS, view: 'home', features };
+function page({ homeAuto = false, tiles = [], items = [], asking = [], drawCards = null, runs = [], kept = null, root = null, pending = [], tapped = new Map(), popped = new Set(), features = [] } = {}) {
+  const state = { dash: { tiles, pending, homeAuto }, bots: BOTS, view: 'home', features };
   const calls = [];
   const win = {}; // the window's listeners
   const store = new Map(kept ? [['botdot.home.tab', kept]] : []);
@@ -41,11 +41,11 @@ function page({ tiles = [], items = [], asking = [], drawCards = null, runs = []
     isKpiTile: (t) => t.kind !== 'group' && (t.look?.face || []).length === 1 && ['value', 'kpi'].includes(t.look.face[0].type),
     tapTile: (t) => calls.push(['tapTile', t.id]), showBoardTile: (t) => calls.push(['showBoardTile', t.id]),
     localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, v) },
-    saveHome: (order) => calls.push(['saveHome', order]), requestAnimationFrame: (fn) => fn(), CSS: { escape: (s) => s },
+    saveHome: (order) => calls.push(['saveHome', order]), moveHomeOnBoard: async (id, body) => calls.push(['moveHomeOnBoard', id, body]), requestAnimationFrame: (fn) => fn(), CSS: { escape: (s) => s },
     document: { body: element() }, addEventListener: (type, fn) => (win[type] ||= []).push(fn),
     removeEventListener: (type, fn) => { win[type] = (win[type] || []).filter((f) => f !== fn); },
   });
-  vm.runInContext(`${listDraw}\n${boardBits}\n${penBits}\n${sizes}\n${home}\nObject.assign(this, { homeStep, homeDropBefore, homeStepKey, stepHomeTile, homeDragging, tapHomeTile, drawHomeNeeds, HOME_TABS, homeTileHTML, homeBoardHTML, homeTabsHTML, homeToday, homeRunLine, homeActivityHTML, pickHomeTab, homeTabKey, renderHome });`, ctx);
+  vm.runInContext(`${listDraw}\n${boardBits}\n${penBits}\n${sizes}\n${home}\nObject.assign(this, { saveHomeOrder, homeStep, homeDropBefore, homeStepKey, stepHomeTile, homeDragging, tapHomeTile, drawHomeNeeds, HOME_TABS, homeTileHTML, homeBoardHTML, homeTabsHTML, homeToday, homeRunLine, homeActivityHTML, pickHomeTab, homeTabKey, renderHome });`, ctx);
   return { ctx, state, store, calls, win };
 }
 
@@ -615,4 +615,18 @@ test('web: Home is not drawn again under a tile in hand, and the click that lets
   assert.equal(win.click?.length, 1, 'the next click is caught');
   win.click[0]({ stopPropagation() {}, preventDefault() {} });
   assert.deepEqual(calls.filter((c) => c[0] !== 'saveHome'), [], 'and it taps no tile');
+});
+
+test('web: on an automatic Home a moved tile moves on the Board, so Home stays automatic; a chosen Home saves its list', async () => {
+  const tiles = [{ id: 'a', section: '' }, { id: 'b', section: 'House' }, { id: 'c', section: 'House' }];
+  const auto = page({ tiles, homeAuto: true });
+  await auto.ctx.saveHomeOrder(['b', 'a', 'c'], 'b');
+  assert.deepEqual(JSON.parse(JSON.stringify(auto.calls)), [['moveHomeOnBoard', 'b', { section: '', parent: null, before: 'a' }]],
+    'before the tile after it, under that tile\'s heading; no chosen list saved');
+  auto.calls.splice(0);
+  await auto.ctx.saveHomeOrder(['b', 'c', 'a'], 'a');
+  assert.deepEqual(JSON.parse(JSON.stringify(auto.calls[0])), ['moveHomeOnBoard', 'a', { section: 'House', parent: null, before: null }], 'last: at the end, under the heading of the tile before it');
+  const chosen = page({ tiles, homeAuto: false });
+  await chosen.ctx.saveHomeOrder(['b', 'a', 'c'], 'b');
+  assert.deepEqual(JSON.parse(JSON.stringify(chosen.calls)), [['saveHome', ['b', 'a', 'c']]]);
 });

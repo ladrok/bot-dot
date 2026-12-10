@@ -852,6 +852,12 @@ async function saveHome(home) {
   drawHomeTiles();
   try { await api('/dashboard/layout', { method: 'PUT', body: { home } }); } catch (e) { state.dash.home = before; drawHomeTiles(); toast(e.message, true); }
 }
+// A tile moved on an automatic Home (home.js, saveHomeOrder): moved on the Board, which that Home follows.
+async function moveHomeOnBoard(id, body) {
+  try { await api(`/dashboard/tiles/${encodeURIComponent(id)}/move`, { method: 'POST', body }); } catch (e) { toast(e.message, true); }
+  await loadDash(true);
+  drawHomeTiles();
+}
 function toggleHome(id) {
   const on = homeRows().on;
   saveHome(on.includes(id) ? on.filter((x) => x !== id) : [...on, id]);

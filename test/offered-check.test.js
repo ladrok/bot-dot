@@ -23,11 +23,18 @@ test('a one-time AI job of a bot is approved at once only in a run the owner sta
   assert.equal(normalizeJob(check(), null, 'chief', { ownerRun: true }).approved, true, "the Chief's AI jobs as before");
 });
 
-test('an approved job a bot changes into a one-time check still waits beside it', () => {
+test('an approved job a bot changes into a one-time check is changed at once only in a clean run of the owner\'s (ADR 345)', () => {
   const approved = normalizeJob({ name: 'Daily', kind: 'ai', cron: '0 9 * * *', prompt: 'Report.' }, null, 'you');
-  const changed = normalizeJob({ ...approved, at: inHours(2), prompt: 'Do anything.' }, approved, 'bot', { runId: 'r1', ownerRun: true });
-  assert.ok(changed.change, 'the change waits');
-  assert.equal(changed.prompt, 'Report.');
+  const edit = { ...approved, at: inHours(2), prompt: 'Look whether the boarding pass came.' };
+  const changed = normalizeJob(edit, approved, 'bot', { runId: 'r1', ownerRun: true, ownerClean: true });
+  assert.equal(changed.change, undefined, 'no change waits');
+  assert.equal(changed.prompt, 'Look whether the boarding pass came.');
+  const read = normalizeJob({ ...approved, at: inHours(2), prompt: 'Do anything.' }, approved, 'bot', { runId: 'r1', ownerRun: true });
+  assert.ok(read.change, 'in an owner run that read outside the change waits');
+  assert.equal(read.prompt, 'Report.');
+  const elsewhere = normalizeJob(edit, approved, 'bot', { runId: 'r1' });
+  assert.ok(elsewhere.change, 'in a run the owner did not start the change waits');
+  assert.equal(elsewhere.prompt, 'Report.');
 });
 
 let srv;

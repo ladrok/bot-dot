@@ -325,6 +325,8 @@
   "Pinned below the Chief": "Şefin altına sabitlendi",
   "Pinned": "Sabitlenmiş",
   "Model": "Model",
+  "Models": "Modeller",
+  "Default model": "Varsayılan model",
   "Rules": "Kurallar",
   "Personality and rules": "Kişilik ve kurallar",
   "Skills": "Beceriler",
@@ -435,7 +437,6 @@
   "Sign in, allow access, and copy the code it shows.": "Giriş yap, erişime izin ver ve gösterilen kodu kopyala.",
   "Paste the code here": "Kodu buraya yapıştır",
   "Anthropic API key": "Anthropic API anahtarı",
-  "Claude subscription": "Claude aboneliği",
   "Starting…": "Başlatılıyor…",
   "{n} bots are working right now; they will be stopped.": {
     "one": "Şu an bir bot çalışıyor; durdurulacak.",

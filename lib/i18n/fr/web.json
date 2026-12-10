@@ -336,6 +336,8 @@
   "Pinned below the Chief": "Épinglé sous le Chef",
   "Pinned": "Épinglé",
   "Model": "Modèle",
+  "Models": "Modèles",
+  "Default model": "Modèle par défaut",
   "Rules": "Règles",
   "Personality and rules": "Personnalité et règles",
   "Skills": "Compétences",
@@ -448,7 +450,6 @@
   "Sign in, allow access, and copy the code it shows.": "Connecte-toi, autorise l'accès et copie le code affiché.",
   "Paste the code here": "Colle le code ici",
   "Anthropic API key": "Clé API Anthropic",
-  "Claude subscription": "Abonnement Claude",
   "Starting…": "Démarrage…",
   "{n} bots are working right now; they will be stopped.": {
     "one": "Un bot travaille en ce moment ; il sera arrêté.",

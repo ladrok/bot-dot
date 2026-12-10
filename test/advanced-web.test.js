@@ -29,15 +29,14 @@ test('web: Settings ends with the Advanced switch, saved by itself, and draws ag
   assert.match(wire, /render\(\);/, 'every screen draws again');
 });
 
-test('web: without Advanced, Settings shows the model only when the owner opens it from the limit banner', () => {
+test('web: Settings keeps the connections accessible with Advanced off and opens the picker from the limit banner', () => {
   assert.match(settings, /const showModel = advanced\(\) \|\| state\.openProviderSettings;/);
-  const i = settings.indexOf('${showModel ? `<details class="bs-row bs-more" id="settings-model"');
+  const i = settings.indexOf('${showModel ? `<form id="settings-form"');
   assert.ok(i > 0);
-  const j = settings.indexOf("` : ''}", settings.indexOf('Bots with their own model', i));
-  const part = settings.slice(i, j);
-  assert.match(part, /advanced\(\) && typeof Proxies !== 'undefined'/);
-  assert.match(part, /Bots with their own model/);
-  assert.match(settings, /const form = \$\('#settings-form', root\);\n  if \(!form\) return;/, 'no model row: nothing to wire');
+  const j = settings.indexOf('id="claude-card"', i);
+  assert.match(settings.slice(i, j), /Bots with their own model/);
+  assert.match(settings, /advanced\(\) && typeof Proxies !== 'undefined'/);
+  assert.match(settings, /const form = \$\('#settings-form', root\);\n  if \(!form\) return;/, 'no picker: nothing to wire');
   assert.match(settings, /id="chief-model"\$\{advanced\(\) \? '' : ' hidden'\}/, "the Chief's model too");
 });
 

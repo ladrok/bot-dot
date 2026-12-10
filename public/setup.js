@@ -318,15 +318,7 @@ function wireClaudeKey(root, c, redraw) {
         if (cfg) {
           Object.assign(state, { settings: cfg.settings, models: cfg.models, efforts: cfg.efforts, catalog: cfg.catalog, providers: cfg.providers });
           const settings = $('#view-settings');
-          if (settings) {
-            const openModel = $('#settings-model', settings)?.open;
-            settings.innerHTML = '';
-            if (state.view === 'settings' || panelPage() === 'settings') {
-              renderSettings();
-              const model = $('#settings-model', settings);
-              if (openModel && model) model.open = true;
-            }
-          }
+          if (settings) redrawDefaultModel(settings);
         }
       }
       toastClaude(r.claude, said);

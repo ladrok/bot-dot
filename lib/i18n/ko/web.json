@@ -314,6 +314,8 @@
   "Pinned below the Chief": "비서실장 아래에 고정",
   "Pinned": "고정",
   "Model": "모델",
+  "Models": "모델",
+  "Default model": "기본 모델",
   "Rules": "규칙",
   "Personality and rules": "성격과 규칙",
   "Skills": "스킬",
@@ -422,7 +424,6 @@
   "Sign in, allow access, and copy the code it shows.": "로그인하고 접근을 허용한 뒤 표시되는 코드를 복사하세요.",
   "Paste the code here": "여기에 코드 붙여넣기",
   "Anthropic API key": "Anthropic API 키",
-  "Claude subscription": "Claude 구독",
   "Starting…": "시작하는 중…",
   "{n} bots are working right now; they will be stopped.": {
     "other": "지금 작업 중인 봇 {n}개가 중지돼요."

@@ -336,6 +336,8 @@
   "Pinned below the Chief": "Закреплён под Шефом",
   "Pinned": "Закреплённые",
   "Model": "Модель",
+  "Models": "Модели",
+  "Default model": "Модель по умолчанию",
   "Rules": "Правила",
   "Personality and rules": "Характер и правила",
   "Skills": "Навыки",
@@ -448,7 +450,6 @@
   "Sign in, allow access, and copy the code it shows.": "Войдите, разрешите доступ и скопируйте показанный код.",
   "Paste the code here": "Вставьте код сюда",
   "Anthropic API key": "Ключ API Anthropic",
-  "Claude subscription": "Подписка Claude",
   "Starting…": "Запуск…",
   "{n} bots are working right now; they will be stopped.": {
     "one": "Сейчас работает {n} бот: его работа будет остановлена.",

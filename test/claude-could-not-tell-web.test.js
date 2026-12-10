@@ -6,7 +6,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('vm');
-const { app, read, cut, esc, element, finders, words } = require('./web-page');
+const { app, read, cut, esc, claudeSettings, words } = require('./web-page');
 
 const COULD_NOT = 'Could not ask Claude Code whether it is signed in.';
 const UNKNOWN = { installed: true, loggedIn: false, error: COULD_NOT };
@@ -54,14 +54,14 @@ test('web: Setup shows the sentence of a check that could not tell, not the step
 });
 
 test('web: Settings → Claude shows the sentence, never "Not signed in", for a check that could not tell', async () => {
-  const card = element();
-  const ctx = vm.createContext({ ...words, ...finders(element({ '#claude-card': card })), esc, state: {}, api: async () => ({ claude: ctx.claude }), toast() {} });
+  const { connection: card, ...find } = claudeSettings();
+  const ctx = vm.createContext({ ...words, ...find, esc, CHEV: '›', state: {}, api: async () => ({ claude: ctx.claude }), toast() {} });
   vm.runInContext(`${cut('const claudeUnknown', 'const setupModelReady')}
     ${read('claude-card.js').slice(read('claude-card.js').indexOf('async function loadClaudeCard'))}
     this.loadClaudeCard = loadClaudeCard;`, ctx);
   const drawn = async (claude) => { ctx.claude = claude; await ctx.loadClaudeCard(); return card.innerHTML; };
   const unknown = await drawn(UNKNOWN);
-  assert.match(unknown, /<p class="muted settings-hint" style="margin:0">Could not ask Claude Code whether it is signed in\.<\/p>/);
+  assert.match(unknown, /<p class="muted settings-hint">Could not ask Claude Code whether it is signed in\.<\/p>/);
   assert.doesNotMatch(unknown, /Not signed in|claude-logout/);
   assert.match(unknown, /id="claude-login"/);
   assert.match(await drawn(OUT), /Not signed in, so bots can't run\.[\s\S]*id="claude-login"/);

@@ -261,7 +261,6 @@
   "Sign in, allow access, and copy the code it shows.": "Log in, geef toegang en kopieer de code die je ziet.",
   "Paste the code here": "Plak de code hier",
   "Anthropic API key": "Anthropic-API-sleutel",
-  "Claude subscription": "Claude-abonnement",
   "Starting…": "Starten…",
   "{n} bots are working right now; they will be stopped.": {
     "one": "Er is nu een bot aan het werk; die wordt gestopt.",
@@ -1145,6 +1144,8 @@
   "Pinned below the Chief": "Vastgezet onder de Chef",
   "Pinned": "Vastgezet",
   "Model": "Model",
+  "Models": "Modellen",
+  "Default model": "Standaardmodel",
   "Rules": "Regels",
   "Personality and rules": "Persoonlijkheid en regels",
   "Skills": "Vaardigheden",

@@ -314,6 +314,8 @@
   "Pinned below the Chief": "置顶在幕僚长下方",
   "Pinned": "置顶",
   "Model": "模型",
+  "Models": "模型",
+  "Default model": "默认模型",
   "Rules": "规则",
   "Personality and rules": "性格与规则",
   "Skills": "技能",
@@ -422,7 +424,6 @@
   "Sign in, allow access, and copy the code it shows.": "登录、允许访问，然后复制显示的代码。",
   "Paste the code here": "在此粘贴代码",
   "Anthropic API key": "Anthropic API 密钥",
-  "Claude subscription": "Claude 订阅",
   "Starting…": "正在启动…",
   "{n} bots are working right now; they will be stopped.": {
     "other": "{n} 个机器人正在工作，会被停止。"

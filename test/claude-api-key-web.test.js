@@ -5,7 +5,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('vm');
-const { app, read, cut, esc, element, finders, words } = require('./web-page');
+const { app, read, cut, esc, claudeSettings, words } = require('./web-page');
 
 const SUB = { installed: true, loggedIn: true, email: 'me@example.com', using: 'subscription', apiKey: null, subscription: true };
 const SUB_AND_KEY = { ...SUB, apiKey: '…wxyz' };
@@ -68,15 +68,19 @@ test('web: Setup with the subscription signed out and the default on a provider 
 });
 
 test('web: Settings → Claude says the same, and the key box opens there', async () => {
-  const card = element();
-  const ctx = vm.createContext({ ...words, ...finders(element({ '#claude-card': card })), esc, state: {}, api: async () => ({ claude: ctx.claude }), toast() {} });
+  const { connection: card, ...find } = claudeSettings();
+  const ctx = vm.createContext({ ...words, ...find, esc, CHEV: '›', state: {}, api: async () => ({ claude: ctx.claude }), toast() {} });
   vm.runInContext(`${cut('const claudeUnknown', '// First start, or Claude is known')}
     ${read('claude-card.js').slice(read('claude-card.js').indexOf('async function loadClaudeCard'))}
     this.loadClaudeCard = loadClaudeCard;`, ctx);
   const drawn = async (claude) => { ctx.claude = claude; await ctx.loadClaudeCard(); return card.innerHTML; };
-  assert.match(await drawn(KEY_AND_SUB), /Claude runs on your Anthropic API key <b>…wxyz<\/b>\. Your Claude subscription \(<b>me@example\.com<\/b>\) is signed in too; bots don't use it\.[\s\S]*id="claude-use-sub"[\s\S]*id="claude-key-remove"/);
+  const usingKey = await drawn(KEY_AND_SUB);
+  assert.match(usingKey, /id="claude-use-sub"[\s\S]*Anthropic API key[\s\S]*Claude runs on your Anthropic API key <b>…wxyz<\/b>\.[\s\S]*id="claude-key-remove"/);
   assert.match(await drawn(SUB_AND_KEY), /An Anthropic API key \(<b>…wxyz<\/b>\) is saved too; bots don't use it\.[\s\S]*id="claude-use-key"/);
   assert.match(await drawn(NOTHING), /Not signed in, so bots can't run\.[\s\S]*id="claude-login"[\s\S]*id="claude-key-new"/);
+  const inconclusive = await drawn({ ...KEY_ONLY, subscription: null });
+  assert.match(inconclusive, /Connection needs a check/);
+  assert.doesNotMatch(inconclusive, /Not connected|id="claude-login"/);
   ctx.state.setupKey = true;
   ctx.claude = NOTHING;
   await ctx.loadClaudeCard(false);

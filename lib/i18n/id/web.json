@@ -314,6 +314,8 @@
   "Pinned below the Chief": "Disematkan di bawah Kepala Staf",
   "Pinned": "Disematkan",
   "Model": "Model",
+  "Models": "Model",
+  "Default model": "Model bawaan",
   "Rules": "Aturan",
   "Personality and rules": "Kepribadian dan aturan",
   "Skills": "Skill",
@@ -422,7 +424,6 @@
   "Sign in, allow access, and copy the code it shows.": "Masuk, izinkan akses, lalu salin kode yang muncul.",
   "Paste the code here": "Tempel kodenya di sini",
   "Anthropic API key": "Kunci API Anthropic",
-  "Claude subscription": "Langganan Claude",
   "Starting…": "Memulai…",
   "{n} bots are working right now; they will be stopped.": {
     "other": "{n} bot sedang bekerja; semuanya akan dihentikan."

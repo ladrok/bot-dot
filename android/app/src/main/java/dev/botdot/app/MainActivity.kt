@@ -674,7 +674,8 @@ class MainActivity : ComponentActivity() {
                     }
                     composable("settings?models={models}", arguments = listOf(navArgument("models") { type = NavType.BoolType; defaultValue = false })) { e ->
                         SettingsScreen(app, showModel = e.arguments?.getBoolean("models") == true, onSkills = { nav.navigate("skills") }, onConnectors = { nav.navigate("connectors") }, onVault = { nav.navigate("vault") }, onPages = { nav.navigate("pages") }, onStorage = { nav.navigate("storage") },
-                            onChangeServer = { nav.navigate("connect") }, onBattery = { askBackgroundOk() }) { nav.popBackStack() }
+                            onChangeServer = { nav.navigate("connect") }, onBattery = { askBackgroundOk() },
+                            onBotSettings = { id -> panelKept = SettingsPanel.settings(id); nav.navigate("bot/$id") }) { nav.popBackStack() }
                     }
                     composable("skills") { SkillsScreen(app) { nav.popBackStack() } }
                     composable("pages") { PagesScreen(app) { nav.popBackStack() } }

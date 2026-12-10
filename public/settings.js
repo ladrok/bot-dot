@@ -105,7 +105,7 @@ function llmFieldsHTML(prefix, { model = '', effort = '' }) {
     <div class="llm-fields" data-llm="${prefix}">
       <input class="pick-search" type="search" data-model-search placeholder="${esc(tr('Search models'))}" aria-label="${esc(tr('Search models'))}"${models.length < 12 ? ' hidden' : ''}>
       <div class="row">
-        <label class="field">${tr('Model')}<select name="${prefix}Model" data-saved-model="${esc(savedModel)}" data-shown-model="${esc(model)}">${modelOpts}</select></label>
+        <label class="field">${prefix === 'default' ? tr('Default model') : tr('Model')}<select name="${prefix}Model" data-saved-model="${esc(savedModel)}" data-shown-model="${esc(model)}">${modelOpts}</select></label>
         <label class="field">${tr('Reasoning level')}<select name="${prefix}Effort">${effortOpts}</select></label>
       </div>
 
@@ -393,31 +393,48 @@ function renderSettings() {
   const root = $('#view-settings');
   if (!state.settings) { root.innerHTML = `<div class="empty">${tr('Loading…')}</div>`; return; }
   const showModel = advanced() || state.openProviderSettings;
-  if (showModel && root.querySelector('#settings-form')) return drawSettingsLinks(root); // don't wipe unsaved edits on refresh
+  const existing = $('#settings-model', root);
+  if (existing && showModel === !!$('#settings-form', existing)) return drawSettingsLinks(root); // don't wipe unsaved edits on refresh
   const s = state.settings;
   const custom = state.bots.filter((b) => b.model || b.effort);
+  const chatgpt = state.features.includes('chatgpt-plan');
+  const project = state.features.includes('openai-project-key');
   root.innerHTML = `
     <div class="section-head set-title">${BACK_BTN}<h1>${tr('Settings')}</h1><span class="saved-note" role="status"></span></div>
     <div class="set-list" id="settings-links"></div>
     <div class="set-list">
-      ${showModel ? `<details class="bs-row bs-more" id="settings-model"${state.openProviderSettings ? ' open' : ''}>
-        <summary${tipAttrs(tr('The model and reasoning level of every bot without a choice of its own.'))}><b>${tr('Model')}</b><span class="bs-val" data-llm-val>${esc(llmSummary(s.defaultModel, s.defaultEffort))}</span>${CHEV}</summary>
-        <form class="bs-body" id="settings-form" autocomplete="off">
-          ${llmFieldsHTML('default', { model: s.defaultModel, effort: s.defaultEffort })}
-          <div class="catalog-line">
-            <span data-model-status role="status">${catalogLine()}</span>
-            <button type="button" class="link-btn" id="refresh-models">${tr('Refresh models')}</button>
-          </div>
-        </form>
+      <details class="bs-row bs-more" id="settings-model"${state.openProviderSettings ? ' open' : ''}>
+        <summary${tipAttrs(tr('The model and reasoning level of every bot without a choice of its own.'))}><b>${tr('Models')}</b><span class="bs-val" data-llm-val>${showModel ? esc(llmSummary(s.defaultModel, s.defaultEffort)) : ''}</span>${CHEV}</summary>
+        <div class="bs-body model-settings">
+          ${showModel ? `<form id="settings-form" autocomplete="off">
+            ${llmFieldsHTML('default', { model: s.defaultModel, effort: s.defaultEffort })}
+            <div class="catalog-line">
+              <span data-model-status role="status">${catalogLine()}</span>
+              <button type="button" class="link-btn" id="refresh-models">${tr('Refresh models')}</button>
+            </div>
+          </form>
+          ${custom.length ? `<details class="bs-row bs-more">
+            <summary><b>${tr('Bots with their own model')}</b><span class="bs-val">${custom.length}</span>${CHEV}</summary>
+            <div class="bs-body">${custom.map((b) => `<button type="button" class="settings-bot" data-edit-bot="${esc(b.id)}"><span>${botLabel(b)}</span><span class="muted">${esc(llmSummary(b.model, b.effort))}</span></button>`).join('')}</div>
+          </details>` : `<div class="bs-row"${tipAttrs(tr('Every bot uses the default. Change a bot in its settings.'))}><b>${tr('Bots with their own model')}</b><span class="bs-val">${tr('None')}</span></div>`}` : ''}
+          <details class="bs-row bs-more" id="claude-card">
+            <summary><b>Claude</b>${CHEV}</summary><div class="bs-body connection-settings" data-claude-connection role="status">${tr('Checking…')}</div>
+          </details>
+          ${chatgpt || project ? `<details class="bs-row bs-more" id="chatgpt-connections"${project ? '' : ' hidden'}>
+            <summary><b>ChatGPT</b>${CHEV}</summary>
+            <div class="bs-body connection-settings">
+              ${chatgpt ? '<div id="chatgpt-settings" hidden></div>' : ''}
+              ${project ? `<details class="bs-row bs-more" id="openai-project-key"><summary><b>${tr('OpenAI project key')}</b><span class="bs-val">${tr('Checking…')}</span>${CHEV}</summary><div class="bs-body" data-openai-project-key></div></details>` : ''}
+            </div>
+          </details>` : ''}
+          <details class="bs-row bs-more" id="model-providers" hidden${state.openProviderSettings ? ' open' : ''}>
+            <summary><b>${tr('Providers')}</b><span class="bs-val"></span>${CHEV}</summary><div class="bs-body"></div>
+          </details>
+          ${state.features.includes('custom-responses') ? `<details class="bs-row bs-more" id="custom-responses"><summary><b>${customConnectionsTitle()}</b>${CHEV}</summary><div class="bs-body" data-custom-responses role="status">${tr('Checking…')}</div></details>` : ''}
+          ${state.features.includes('voice-conversation') ? `<details class="bs-row bs-more" id="voice-card"><summary><b>${tr('Voice conversation')}</b><span class="bs-val"></span>${CHEV}</summary><div class="bs-body" data-voice-settings role="status">${tr('Checking…')}</div></details>` : ''}
+        </div>
       </details>
       ${advanced() && typeof Proxies !== 'undefined' ? Proxies.rowHTML() : ''}
-      ${custom.length ? `<details class="bs-row bs-more">
-        <summary><b>${tr('Bots with their own model')}</b><span class="bs-val">${custom.length}</span>${CHEV}</summary>
-        <div class="bs-body">${custom.map((b) => `<button type="button" class="settings-bot" data-edit-bot="${esc(b.id)}"><span>${botLabel(b)}</span><span class="muted">${esc(llmSummary(b.model, b.effort))}</span></button>`).join('')}</div>
-      </details>` : `<div class="bs-row"${tipAttrs(tr('Every bot uses the default. Change a bot in its settings.'))}><b>${tr('Bots with their own model')}</b><span class="bs-val">${tr('None')}</span></div>`}` : ''}
-      ${state.features.includes('chatgpt-plan') ? '<details class="bs-row bs-more" id="chatgpt-settings" hidden></details>' : ''}
-      ${state.features.includes('openai-project-key') ? `<details class="bs-row bs-more" id="openai-project-key"><summary><b>${tr('OpenAI project key')}</b><span class="bs-val">${tr('Checking…')}</span>${CHEV}</summary><div class="bs-body" data-openai-project-key></div></details>` : ''}
-      ${state.features.includes('custom-responses') ? `<details class="bs-row bs-more" id="custom-responses"><summary><b>${customConnectionsTitle()}</b>${CHEV}</summary><div class="bs-body" data-custom-responses role="status">${tr('Checking…')}</div></details>` : ''}
       ${computerRowHTML()}
       ${state.features.includes('token-usage') ? '<details class="bs-row bs-more" id="usage-card"></details>' : ''}
       <label class="bs-row"><b>${tr('Appearance')}</b><select id="settings-theme" aria-label="${esc(tr('Appearance'))}">${themeChoices().map(([id, name]) => `<option value="${id}"${id === Theme.choice ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select></label>
@@ -435,7 +452,9 @@ function renderSettings() {
       ${signOutCardHTML()}
       ${deleteCardHTML()}
     </div>`;
-  if ($('#chatgpt-settings', root)) loadChatgptSettings();
+  const planSettings = $('#chatgpt-settings', root);
+  loadClaudeCard().then(() => { if (planSettings?.isConnected) loadChatgptSettings(); });
+  if ($('#voice-card', root)) loadVoiceCard();
   wireAdvanced(root);
   async function reloadModelChoices() {
     const cfg = await api('/settings').catch(() => null);
@@ -505,6 +524,7 @@ function renderSettings() {
   if (refresh) refresh.onclick = refreshModels;
   if (discovers && (state.providers?.length || state.catalog?.source === 'anthropic-key') && refresh) {
     section.addEventListener('toggle', () => { if (section.open) refreshModels(); });
+    if (section.open) refreshModels();
   }
   $$('[data-edit-bot]', root).forEach((b) => (b.onclick = () => setView('botsettings', b.dataset.editBot)));
   // Saves by itself, like a bot's settings.

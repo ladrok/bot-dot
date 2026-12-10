@@ -58,9 +58,11 @@ async function refreshChatgptStatus(inSetup) {
 function drawChatgptCard(root, inSetup = false) {
   if (!root || !state.setup?.chatgpt) return;
   const plan = state.setup.chatgpt;
+  const connected = plan.connections.some((c) => c.status === 'ready');
+  const status = connected ? tr('Connected') : plan.connections.length ? '' : tr('Not connected');
   root.innerHTML = inSetup
     ? `<section class="card setup-item"><div class="setup-body"><h3>ChatGPT</h3>${chatgptMarkup(plan, true)}</div></section>`
-    : `<summary><b>ChatGPT</b><span class="bs-val">${plan.connections.some((c) => c.status === 'ready') ? tr('Connected') : ''}</span>${CHEV}</summary><div class="bs-body">${chatgptMarkup(plan, false)}</div>`;
+    : `<div class="bs-row"><b>${tr('Subscription')}</b><span class="bs-val">${status}</span></div>${chatgptMarkup(plan, false)}`;
   clearTimeout(chatgptTimer);
   const refresh = async (hard = false, polling = false) => {
     if (!root.isConnected) return;
@@ -131,8 +133,8 @@ async function loadChatgptSettings() {
   } catch (error) {
     const card = $('#chatgpt-settings');
     if (!card) return;
-    card.hidden = false;
-    card.innerHTML = `<summary><b>ChatGPT</b>${CHEV}</summary><div class="bs-body" role="status">${esc(error.message)}</div>`;
+    card.closest('#chatgpt-connections').hidden = card.hidden = false;
+    card.innerHTML = `<div class="bs-row"><b>${tr('Subscription')}</b></div><p role="status">${esc(error.message)}</p>`;
   }
 }
 
@@ -141,6 +143,6 @@ function chatgptInSettings() {
   if (!state.setup?.chatgpt || !root) return;
   const card = $('#chatgpt-settings', root);
   if (!card) return;
-  card.hidden = false;
+  card.closest('#chatgpt-connections').hidden = card.hidden = false;
   drawChatgptCard(card);
 }

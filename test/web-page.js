@@ -59,6 +59,18 @@ const finders = (page = element()) => ({
   $$: (sel, root = page) => root.querySelectorAll(sel),
 });
 
+// The account Settings mounts the Claude and Providers bodies separately under Models.
+function claudeSettings() {
+  const connection = element({}, { removeAttribute() {} });
+  const providerName = element();
+  const providerBody = element();
+  const providers = element({ '.bs-val': providerName, '.bs-body': providerBody });
+  const models = element();
+  const claude = element({ '[data-claude-connection]': connection }, { isConnected: true, closest: () => models });
+  const page = element({ '#claude-card': claude, '#model-providers': providers });
+  return { ...finders(page), connection, providerName, providerBody };
+}
+
 // A stand-in fetch that answers with a status and a body; without a body, one that is no JSON, as a gateway's page.
 const answer = (status, body) => async () => ({ ok: status >= 200 && status < 300, status, statusText: 'Browser Words', json: async () => { if (body === undefined) throw new SyntaxError('Unexpected token <'); return body; } });
 
@@ -124,4 +136,4 @@ const fitHeight = (() => {
   return ctx.fitHeight;
 })();
 
-module.exports = { fitHeight, feedStandIns, noDrafts, app, read, cut, esc, element, finders, answer, thread, whileBusy, words };
+module.exports = { fitHeight, feedStandIns, noDrafts, app, read, cut, esc, element, finders, claudeSettings, answer, thread, whileBusy, words };

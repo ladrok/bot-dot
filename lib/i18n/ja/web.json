@@ -314,6 +314,8 @@
   "Pinned below the Chief": "チーフの下にピン留め",
   "Pinned": "ピン留め",
   "Model": "モデル",
+  "Models": "モデル",
+  "Default model": "既定のモデル",
   "Rules": "ルール",
   "Personality and rules": "性格とルール",
   "Skills": "スキル",
@@ -422,7 +424,6 @@
   "Sign in, allow access, and copy the code it shows.": "サインインしてアクセスを許可し、表示されたコードをコピーしてください。",
   "Paste the code here": "ここにコードを貼り付け",
   "Anthropic API key": "Anthropic APIキー",
-  "Claude subscription": "Claudeのサブスクリプション",
   "Starting…": "起動中…",
   "{n} bots are working right now; they will be stopped.": {
     "other": "現在{n}体のボットが作業中です。作業は停止されます。"

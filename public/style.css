@@ -1838,12 +1838,12 @@ div.field .hint { font-weight: 400; color: var(--faint); }
 .provider-option { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8); padding: var(--sp-12); border-radius: var(--r-8); cursor: pointer; overflow-wrap: anywhere; }
 .provider-option:hover, .provider-option.active { background: var(--fill); }
 .provider-option[aria-selected="true"] { font-weight: 600; }
-.model-credentials.bs-body { padding-block: 0; }
-.model-credentials > summary { display: flex; align-items: center; gap: var(--sp-8); min-height: 40px; cursor: pointer; }
-.model-credentials > summary > [data-provider-label] { margin-inline-end: auto; }
-.model-credentials[open] > summary > .bs-chev { transform: rotate(90deg); }
-.model-provider-controls { padding-block: var(--sp-8); }
-#chatgpt-settings[open] > summary > .bs-val { visibility: hidden; }
+.model-settings { border-top: 1px solid var(--line); }
+.bs-body.model-settings { gap: 0; }
+.model-settings > form { padding-bottom: var(--sp-8); }
+.model-settings > form ~ #claude-card, .model-settings > #voice-card { border-top: 1px solid var(--line); }
+.bs-body.connection-settings { padding-inline-start: var(--sp-16); }
+.connection-settings .settings-hint { margin: 0; }
 .chatgpt-account { overflow-wrap: anywhere; }
 [data-oai-siwc-button] { border-radius: var(--r-8); }
 .chatgpt-sign-in-mark {
@@ -1853,7 +1853,6 @@ div.field .hint { font-weight: 400; color: var(--faint); }
   background: currentColor;
   mask: url('/chatgpt-sign-in.svg') center / contain no-repeat;
 }
-.model-credentials .setup-actions { margin-top: var(--sp-4); }
 #settings-model-search { margin-bottom: var(--sp-8); }
 .provider-actions { display: flex; gap: var(--sp-12); justify-content: flex-end; align-items: center; }
 .setup-code input { flex: 1; min-width: 0; font-family: var(--mono); }

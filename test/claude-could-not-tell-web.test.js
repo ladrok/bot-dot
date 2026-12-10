@@ -1,12 +1,12 @@
 // A check of Claude's sign-in that could not tell, on the web page (BUSY-010): the setup checklist's `claude` has
 // an `error` then, a sentence, and its `loggedIn` says nothing (docs/api.md, GET /api/setup). The page does not
-// open Setup for it and nowhere says "Not signed in": Setup and Settings → Claude show the sentence, and the answer
+// open Setup for it and nowhere says "Not signed in": Setup and Settings → Models → Claude show the sentence, and the answer
 // to a sign-in or a sign-out that could not be checked is that sentence, not "Signed in" or "Signed out".
 // The page's own code, cut out of public/app.js and public/claude-card.js and run against stand-ins.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('vm');
-const { app, read, cut, esc, element, finders, words } = require('./web-page');
+const { app, read, cut, esc, claudeSettings, words } = require('./web-page');
 
 const COULD_NOT = 'Could not ask Claude Code whether it is signed in.';
 const UNKNOWN = { installed: true, loggedIn: false, error: COULD_NOT };
@@ -53,15 +53,15 @@ test('web: Setup shows the sentence of a check that could not tell, not the step
   assert.match(draw, /id="setup-done" \$\{ready \? '' : 'disabled'\}/);
 });
 
-test('web: Settings → Claude shows the sentence, never "Not signed in", for a check that could not tell', async () => {
-  const card = element();
-  const ctx = vm.createContext({ ...words, ...finders(element({ '#claude-card': card })), esc, state: {}, api: async () => ({ claude: ctx.claude }), toast() {} });
+test('web: Settings → Models → Claude shows the sentence, never "Not signed in", for a check that could not tell', async () => {
+  const { connection: card, ...find } = claudeSettings();
+  const ctx = vm.createContext({ ...words, ...find, esc, CHEV: '›', state: {}, api: async () => ({ claude: ctx.claude }), toast() {} });
   vm.runInContext(`${cut('const claudeUnknown', 'const setupModelReady')}
     ${read('claude-card.js').slice(read('claude-card.js').indexOf('async function loadClaudeCard'))}
     this.loadClaudeCard = loadClaudeCard;`, ctx);
   const drawn = async (claude) => { ctx.claude = claude; await ctx.loadClaudeCard(); return card.innerHTML; };
   const unknown = await drawn(UNKNOWN);
-  assert.match(unknown, /<p class="muted settings-hint" style="margin:0">Could not ask Claude Code whether it is signed in\.<\/p>/);
+  assert.match(unknown, /<p class="muted settings-hint">Could not ask Claude Code whether it is signed in\.<\/p>/);
   assert.doesNotMatch(unknown, /Not signed in|claude-logout/);
   assert.match(unknown, /id="claude-login"/);
   assert.match(await drawn(OUT), /Not signed in, so bots can't run\.[\s\S]*id="claude-login"/);

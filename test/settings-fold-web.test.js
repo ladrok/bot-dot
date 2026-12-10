@@ -11,13 +11,13 @@ const settings = cut('function renderSettings()', '// ---------- installing the 
   + cut('// ---------- signing out everywhere ----------', 'async function signOutEverywhere()');
 
 test('web: every row of Settings with more to it opens under itself, its label as the summary, closed when Settings opens', () => {
-  for (const [title, id] of [['Model', 'settings-model'], ['Backups', 'backups-card'], ['Updates', 'update-card'], ['Sign-ins', 'sign-out-card']]) {
+  for (const [title, id] of [['Models', 'settings-model'], ['Backups', 'backups-card'], ['Updates', 'update-card'], ['Sign-ins', 'sign-out-card']]) {
     assert.match(settings, new RegExp(`<details class="bs-row bs-more" id="${id}"`), id);
     assert.match(settings, new RegExp(`<summary[^>]*><b>\\$\\{tr\\('${title}'\\)\\}</b>`), title);
   }
   assert.match(settings, /'<details class="bs-row bs-more" id="usage-card"><\/details>'/);
   assert.match(read('usage.js'), /<summary[^>]*><b>\$\{tr\('Usage'\)\}<\/b><span class="bs-chev" aria-hidden="true">›<\/span><\/summary>/);
-  assert.doesNotMatch(settings.replace("${state.openProviderSettings ? ' open' : ''}", ''), /<details[^>]*bs-more[^>]*\sopen/, 'closed when Settings opens normally');
+  assert.doesNotMatch(settings.replaceAll("${state.openProviderSettings ? ' open' : ''}", ''), /<details[^>]*bs-more[^>]*\sopen/, 'closed when Settings opens normally');
   assert.match(read('style.css'), /\.bs-more\[open\] > summary > \.bs-chev \{ transform: rotate\(90deg\); \}|\.bs-more\[open\] > summary > \.bs-chev/);
 });
 

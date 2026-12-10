@@ -86,13 +86,13 @@ function claudeProviderLinks(c) {
     link('claude-provider-new', claudeProviders(c).length ? tr('Connect another provider') : tr('Connect a provider')),
   ];
 }
-// Where the key is pasted: a password field, so it is never shown. inCard: in Settings → Claude.
+// Where the key is pasted: a password field, so it is never shown. inCard: in Settings → Models → Claude.
 const claudeKeyBox = (inCard) => `<div class="${inCard ? 'setup-login" style="padding:0;margin:12px 0 0' : 'card setup-login'}">
       <form id="claude-key-form" class="setup-code"><input type="password" name="key" placeholder="sk-ant-…" autocomplete="off" autocapitalize="off" spellcheck="false" required><button class="btn primary" type="submit">${tr('Save')}</button></form>
       <p class="muted settings-hint">${tr('Make one in the Claude Console (console.anthropic.com → API keys). botdot checks it with Anthropic, keeps it encrypted and never shows it again.')}</p>
       <button class="link-btn muted" id="claude-key-cancel">${tr('Cancel')}</button>
     </div>`;
-// The same provider form in Setup and Settings → Claude.
+// The same provider form in Setup and Settings → Models → Providers.
 const claudeProviderBox = (inCard) => {
   const presets = state.setup?.providers || [];
   // The first one not connected yet; a connected one saved again replaces it.
@@ -304,7 +304,7 @@ function wireProviderForm(form, claude, save) {
   fit();
 }
 
-// The key's links and box in root, for Setup and Settings → Claude; redraw draws root again from state.setup.
+// The key's links and box in root, for Setup and Settings → Models → Claude; redraw draws root again from state.setup.
 function wireClaudeKey(root, c, redraw) {
   const on = (sel, fn) => { const el = $(sel, root); if (el) el.onclick = fn; };
   const ask = async (call, said, keepOpen = false) => {
@@ -318,15 +318,7 @@ function wireClaudeKey(root, c, redraw) {
         if (cfg) {
           Object.assign(state, { settings: cfg.settings, models: cfg.models, efforts: cfg.efforts, catalog: cfg.catalog, providers: cfg.providers });
           const settings = $('#view-settings');
-          if (settings) {
-            const openModel = $('#settings-model', settings)?.open;
-            settings.innerHTML = '';
-            if (state.view === 'settings' || panelPage() === 'settings') {
-              renderSettings();
-              const model = $('#settings-model', settings);
-              if (openModel && model) model.open = true;
-            }
-          }
+          if (settings) redrawDefaultModel(settings);
         }
       }
       toastClaude(r.claude, said);
@@ -571,7 +563,7 @@ function claudeSetupItem(c, signingIn, keyOpen = false, hasProjectKey = false, h
     ? setupItem({
       state: 'ok', icon: '✳︎', title: 'Claude',
       body: claudeOutOnProvider(c) ? claudeOutOnProviderSays(c) : (claudeOut(c) ? tr("Not signed in, so Claude's models can't run.") : c.fromEnv ? tr("Signed in with a token from the server's settings.") : c.email ? tr('Signed in with {email}.', { email: `<b>${esc(c.email)}</b>` }) : tr('Signed in.')) + claudeKeyNote(c) + claudeProviderNote(c),
-      // The subscription is signed out and bots run on a provider: Sign in, as in Settings → Claude, never a Sign out of a session that isn't there.
+      // The subscription is signed out and bots run on a provider: Sign in, as in Settings → Models → Claude, never a Sign out of a session that isn't there.
       action: claudeOut(c) ? [signIn, links(keys)].filter(Boolean).join(' ')
         : links([...(c.fromEnv ? [] : [`<button class="link-btn" id="claude-switch">${tr('Use another account')}</button>`, `<button class="link-btn" id="claude-logout">${tr('Sign out')}</button>`]), ...keys]),
     })

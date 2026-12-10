@@ -57,7 +57,6 @@ import dev.botdot.app.data.ProviderModel
 import dev.botdot.app.data.SettingsInfo
 import dev.botdot.app.data.SetupInfo
 import dev.botdot.app.data.claudeCouldNotTell
-import dev.botdot.app.data.claudeSays
 import dev.botdot.app.data.I18n
 import dev.botdot.app.data.tr
 import dev.botdot.app.data.trn
@@ -75,7 +74,7 @@ import kotlinx.coroutines.launch
 fun SettingsScreen(
     app: BotDotApp,
     onSkills: () -> Unit, onConnectors: () -> Unit, onVault: () -> Unit, onPages: () -> Unit, onStorage: () -> Unit = {},
-    onChangeServer: () -> Unit, onBattery: () -> Unit, showModel: Boolean = false, onBack: () -> Unit,
+    onChangeServer: () -> Unit, onBattery: () -> Unit, onBotSettings: (String) -> Unit, showModel: Boolean = false, onBack: () -> Unit,
 ) {
     val p = LocalPaper.current
     val api by app.api.collectAsState()
@@ -202,130 +201,133 @@ fun SettingsScreen(
     }
 
     @Composable
-    fun ClaudeControls() {
+    fun ClaudeSettings() {
         val s = setup ?: return
-        // An Anthropic API key as well as the subscription (#35): only from a server that takes one.
-        val keys = s.claude.knowsKeys && server?.features?.contains("claude-api-key") == true
-        // Another model provider (ADR 255): only from a server that offers some.
-        val providers = s.claude.knowsKeys && server?.features?.contains("llm-provider") == true && s.providers.isNotEmpty()
-        val openProvider = { providerOpen = true; keyOpen = false }
+        val connected = api ?: return
+        val c = s.claude
+        val keys = c.knowsKeys && server?.features?.contains("claude-api-key") == true
+        val providers = c.knowsKeys && server?.features?.contains("llm-provider") == true
+        val canManageProviders = c.installed && providers && (s.providers.isNotEmpty() || c.savedProviders.isNotEmpty())
+        val signingIn = loginUrl != null
+        val signedIn = c.subscription ?: if (c.using == "provider" || c.claudeOnKey) null else c.loggedIn
+        val problem = claudeCouldNotTell(c)
         fun keyChange(said: String, call: suspend () -> dev.botdot.app.data.ClaudeStatus?) {
             scope.launch {
-                runCatching { call() }.onSuccess { tell(claudeCouldNotTell(it) ?: said); keyOpen = false; apiKey = ""; providerOpen = false }.onError { tell(it.message ?: tr("Couldn't change it")) }
+                runCatching { call() }.onSuccess {
+                    tell(claudeCouldNotTell(it) ?: said)
+                    keyOpen = false
+                    apiKey = ""
+                    providerOpen = false
+                }.onError { tell(it.message ?: tr("Couldn't change it")) }
                 load()
             }
         }
         val signIn = {
-            scope.launch { runCatching { api!!.claudeLogin() }.onSuccess { loginUrl = it.url }.onError { tell(it.message ?: tr("Couldn't start")) } }
+            scope.launch { runCatching { connected.claudeLogin() }.onSuccess { loginUrl = it.url }.onError { tell(it.message ?: tr("Couldn't start")) } }
             Unit
         }
-        val useProvider = { keyChange(tr("Bots now run on {name}", "name" to s.claude.provider?.name.orEmpty())) { api!!.claudeUse("provider") } }
-        if (providers && providerOpen && loginUrl == null) {
-            api?.let { connected ->
+        FoldSection("Claude", startOpen = showModel && !canManageProviders) {
+            Column(Modifier.padding(start = Space.s16)) {
+                Fact(tr("Subscription"), if (!c.installed || problem != null || signedIn == null) "" else if (signedIn) tr("Connected") else tr("Not connected"))
+                if (signingIn) {
+                    // Open the page, sign in and allow access, then paste the code it shows.
+                    SecondaryButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(loginUrl))) }) { Text(tr("Open the sign-in page"), color = p.text) }
+                    Field(code, { code = it.trim() }, label = { Text(tr("Code")) }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false), modifier = Modifier.fillMaxWidth())
+                    Row(horizontalArrangement = Arrangement.spacedBy(Space.s12)) {
+                        Button(onClick = {
+                            scope.launch {
+                                runCatching { connected.claudeCode(code) }.onSuccess { tell(claudeCouldNotTell(it) ?: tr("Signed in to Claude")) }.onError { tell(it.message ?: tr("That code didn't work")) }
+                                loginUrl = null; code = ""; load()
+                            }
+                        }, enabled = code.isNotBlank(), colors = ButtonDefaults.buttonColors(containerColor = p.ink, contentColor = p.inkText)) { Text(tr("Sign in")) }
+                        TextButton(onClick = { loginUrl = null; code = "" }) { Text(tr("Cancel"), color = p.text) }
+                    }
+                } else {
+                    if (!c.installed) Hint(tr("Claude Code isn't installed on this machine."))
+                    else if (problem != null || signedIn == false) {
+                        problem?.let { Hint(it) }
+                        SecondaryButton(onClick = signIn) { Text(tr("Sign in to Claude"), color = p.text) }
+                    } else if (signedIn == null) Hint(tr("Connection needs a check"))
+                    else {
+                        if (c.fromEnv) Hint(tr("Signed in with a token from the server's settings."))
+                        else c.email?.let { Hint(tr("Signed in with {email}.", "email" to it)) }
+                        if (c.claudeOnKey || (!c.mixed && c.onProvider)) {
+                            TextButton(onClick = { keyChange(tr("Bots now run on your Claude subscription")) { connected.claudeUse("subscription") } }) {
+                                Text(tr("Use the subscription instead"), color = p.text)
+                            }
+                        } else if (!c.fromEnv) {
+                            Row {
+                                TextButton(onClick = signIn) { Text(tr("Use another account"), color = p.text) }
+                                // Ask with a fresh count of what's running, since signing out stops it.
+                                TextButton(onClick = { scope.launch { confirmLogout = runCatching { connected.setup().running }.getOrDefault(0) } }) {
+                                    Text(tr("Sign out"), color = p.text)
+                                }
+                            }
+                        }
+                    }
+                }
+                if (keys && c.installed) FoldSection(tr("Anthropic API key"), c.apiKey ?: tr("Not connected")) {
+                    if (keyOpen && !signingIn) {
+                        Field(apiKey, { apiKey = it.trim() }, label = { Text(tr("Anthropic API key")) }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false), modifier = Modifier.fillMaxWidth())
+                        Row(horizontalArrangement = Arrangement.spacedBy(Space.s12)) {
+                            Button(onClick = { val key = apiKey; keyChange(tr("Saved. Bots now run on your API key")) { connected.claudeSaveKey(key) } }, enabled = apiKey.isNotBlank(),
+                                colors = ButtonDefaults.buttonColors(containerColor = p.ink, contentColor = p.inkText)) { Text(tr("Save")) }
+                            TextButton(onClick = { keyOpen = false; apiKey = "" }) { Text(tr("Cancel"), color = p.text) }
+                        }
+                    } else if (!signingIn && !providerOpen) {
+                        if (c.claudeOnKey) {
+                            Hint(tr("Claude runs on your Anthropic API key {key}.", "key" to c.apiKey.orEmpty()))
+                            TextButton(onClick = { confirmRemoveKey = true }) { Text(tr("Remove the key"), color = p.text) }
+                        } else KeyOffer(c.apiKey != null, onUse = { keyChange(tr("Bots now run on your API key")) { connected.claudeUse("api-key") } },
+                            onNew = { keyOpen = true; providerOpen = false })
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    fun ProviderSettings() {
+        val s = setup ?: return
+        val connected = api ?: return
+        val c = s.claude
+        val savedProviders = c.savedProviders
+        if (!c.installed || !c.knowsKeys || server?.features?.contains("llm-provider") != true || (s.providers.isEmpty() && savedProviders.isEmpty())) return
+        val openProvider = { providerOpen = true; keyOpen = false; apiKey = "" }
+        FoldSection(tr("Providers"), savedProviders.joinToString(", ") { it.name }, startOpen = showModel) {
+            if (loginUrl != null || keyOpen) return@FoldSection
+            if (providerOpen) {
                 ProviderSetupForm(
                     connected, s, server?.features?.contains("provider-model-catalog") == true,
                     onCancel = { providerOpen = false },
                     onSaved = { status ->
-                        tell(claudeCouldNotTell(status) ?: if (s.claude.mixed) tr("Connected. Its models are in the Model list.") else tr("Saved. Bots now run on it"))
+                        tell(claudeCouldNotTell(status) ?: if (c.mixed) tr("Connected. Its models are in the Model list.") else tr("Saved. Bots now run on it"))
                         providerOpen = false
-                        // Saving moves nothing the server doesn't decide (ADR 267): it makes the provider's main model the default when Claude can't run.
                         scope.launch { load() }
                     },
                 )
-            }
-        } else if (keys && keyOpen && loginUrl == null) {
-            Field(apiKey, { apiKey = it.trim() }, label = { Text(tr("Anthropic API key")) }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false), modifier = Modifier.fillMaxWidth())
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.s12)) {
-                Button(onClick = { val key = apiKey; keyChange(tr("Saved. Bots now run on your API key")) { api!!.claudeSaveKey(key) } }, enabled = apiKey.isNotBlank(),
-                    colors = ButtonDefaults.buttonColors(containerColor = p.ink, contentColor = p.inkText)) { Text(tr("Save")) }
-                TextButton(onClick = { keyOpen = false; apiKey = "" }) { Text(tr("Cancel"), color = p.text) }
-            }
-        } else if (s.claude.mixed && loginUrl == null) {
-            // Several connections at once (ADR 267): Claude's own, and the providers beside it. A model decides which runs.
-            val c = s.claude
-            Hint(claudeSays(c))
-            if (c.claudeOnKey) {
-                Row {
-                    if (c.subscription == true) TextButton(onClick = { keyChange(tr("Bots now run on your Claude subscription")) { api!!.claudeUse("subscription") } }) {
-                        Text(tr("Use the subscription instead"), color = p.text)
-                    }
-                    TextButton(onClick = { confirmRemoveKey = true }) { Text(tr("Remove the key"), color = p.text) }
-                }
-            } else {
-                if (c.claudeOut) TextButton(onClick = signIn) { Text(tr("Sign in to Claude"), color = p.text) }
-                else if (c.loggedIn && !c.fromEnv) Row {
-                    TextButton(onClick = signIn) { Text(tr("Use another account"), color = p.text) }
-                    // Ask with a fresh count of what's running, since signing out stops it.
-                    TextButton(onClick = { scope.launch { confirmLogout = runCatching { api!!.setup().running }.getOrDefault(0) } }) { Text(tr("Sign out"), color = p.text) }
-                }
-                if (keys) KeyOffer(c.apiKey != null, onUse = { keyChange(tr("Bots now run on your API key")) { api!!.claudeUse("api-key") } }, onNew = { keyOpen = true })
-            }
-            if (providers) {
-                c.providers.orEmpty().forEach { saved ->
+            } else if (c.mixed) {
+                savedProviders.forEach { saved ->
                     TextButton(onClick = { confirmRemoveProvider = saved.preset }) { Text(tr("Remove {name}", "name" to saved.name), color = p.text) }
                 }
-                TextButton(onClick = openProvider) { Text(if (c.providers.orEmpty().isEmpty()) tr("Connect a provider") else tr("Connect another provider"), color = p.text) }
-            }
-        } else if (s.claude.onProvider && loginUrl == null) {
-            Hint(claudeSays(s.claude))
-            if (s.claude.subscription == false) TextButton(onClick = signIn) { Text(tr("Sign in to Claude"), color = p.text) }
-            Row {
-                if (s.claude.subscription == true) TextButton(onClick = { keyChange(tr("Bots now run on your Claude subscription")) { api!!.claudeUse("subscription") } }) {
-                    Text(tr("Use the subscription instead"), color = p.text)
+                if (s.providers.isNotEmpty()) TextButton(onClick = openProvider) {
+                    Text(if (savedProviders.isEmpty()) tr("Connect a provider") else tr("Connect another provider"), color = p.text)
                 }
-                if (keys) KeyOffer(s.claude.apiKey != null, onUse = { keyChange(tr("Bots now run on your API key")) { api!!.claudeUse("api-key") } }, onNew = { keyOpen = true })
-            }
-            Row {
-                TextButton(onClick = openProvider) { Text(tr("Change provider"), color = p.text) }
-                TextButton(onClick = { confirmRemoveProvider = "" }) { Text(tr("Remove the provider"), color = p.text) }
-            }
-        } else if (s.claude.onApiKey && loginUrl == null) {
-            Hint(claudeSays(s.claude))
-            if (s.claude.subscription == false) TextButton(onClick = signIn) { Text(tr("Sign in to Claude"), color = p.text) }
-            Row {
-                if (s.claude.subscription == true) TextButton(onClick = { keyChange(tr("Bots now run on your Claude subscription")) { api!!.claudeUse("subscription") } }) {
-                    Text(tr("Use the subscription instead"), color = p.text)
-                }
-                TextButton(onClick = { confirmRemoveKey = true }) { Text(tr("Remove the key"), color = p.text) }
-            }
-            if (providers) ProviderOffer(s.claude.provider?.name, onUse = useProvider, onNew = openProvider)
-        } else if (s.claude.loggedIn && loginUrl == null) {
-            if (s.claude.fromEnv) Hint(claudeSays(s.claude))
-            else {
-                Hint(claudeSays(s.claude))
+            } else if (c.onProvider) {
                 Row {
-                    TextButton(onClick = signIn) {
-                        Text(tr("Use another account"), color = p.text)
-                    }
-                    // Ask with a fresh count of what's running, since signing out stops it.
-                    TextButton(onClick = { scope.launch { confirmLogout = runCatching { api!!.setup().running }.getOrDefault(0) } }) {
-                        Text(tr("Sign out"), color = p.text)
-                    }
+                    TextButton(onClick = openProvider) { Text(tr("Change provider"), color = p.text) }
+                    TextButton(onClick = { confirmRemoveProvider = "" }) { Text(tr("Remove the provider"), color = p.text) }
                 }
-            }
-            if (keys) KeyOffer(s.claude.apiKey != null, onUse = { keyChange(tr("Bots now run on your API key")) { api!!.claudeUse("api-key") } }, onNew = { keyOpen = true })
-            if (providers) ProviderOffer(s.claude.provider?.name, onUse = useProvider, onNew = openProvider)
-        } else if (loginUrl == null) {
-            Hint(claudeSays(s.claude))
-            Button(onClick = signIn,
-                colors = ButtonDefaults.buttonColors(containerColor = p.ink, contentColor = p.inkText)) { Text(tr("Sign in to Claude")) }
-            if (keys) KeyOffer(s.claude.apiKey != null, onUse = { keyChange(tr("Bots now run on your API key")) { api!!.claudeUse("api-key") } }, onNew = { keyOpen = true })
-            if (providers) ProviderOffer(s.claude.provider?.name, onUse = useProvider, onNew = openProvider)
-        } else {
-            // Open the page, sign in and allow access, then paste the code it shows.
-            SecondaryButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(loginUrl))) }) { Text(tr("Open the sign-in page"), color = p.text) }
-            Field(code, { code = it.trim() }, label = { Text(tr("Code")) }, singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false), modifier = Modifier.fillMaxWidth())
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.s12)) {
-                Button(onClick = {
-                    scope.launch {
-                        runCatching { api!!.claudeCode(code) }.onSuccess { tell(claudeCouldNotTell(it) ?: tr("Signed in to Claude")) }.onError { tell(it.message ?: tr("That code didn't work")) }
-                        loginUrl = null; code = ""; load()
-                    }
-                }, enabled = code.isNotBlank(), colors = ButtonDefaults.buttonColors(containerColor = p.ink, contentColor = p.inkText)) { Text(tr("Sign in")) }
-                TextButton(onClick = { loginUrl = null; code = "" }) { Text(tr("Cancel"), color = p.text) }
-            }
+            } else ProviderOffer(c.provider?.name, onUse = {
+                scope.launch {
+                    runCatching { connected.claudeUse("provider") }
+                        .onSuccess { tell(claudeCouldNotTell(it) ?: tr("Bots now run on {name}", "name" to c.provider?.name.orEmpty())) }
+                        .onError { tell(it.message ?: tr("Couldn't change it")) }
+                    load()
+                }
+            }, onNew = openProvider)
         }
     }
 
@@ -345,9 +347,9 @@ fun SettingsScreen(
             if (dev.botdot.app.data.Storage.shows(server?.features)) Link(tr("Storage"), onClick = onStorage) // what the account's files take on the disk
             Spacer(Modifier.height(Space.s16))
 
-            if (adv || showModel) {
-                val value = if (info.mixed) info.summary(edit.defaultModel, edit.defaultEffort) else models.firstOrNull { it.first == info.shownModel(edit.defaultModel) }?.second
-                FoldSection(tr("Model"), value, startOpen = showModel) {
+            val modelValue = if (adv || showModel) info.summary(edit.defaultModel, edit.defaultEffort) else null
+            FoldSection(tr("Models"), modelValue, startOpen = showModel) {
+                if (adv || showModel) {
                     val modelApi = api
                     val discovers = server?.features?.contains("provider-model-catalog") == true
                     var modelStatus by remember { mutableStateOf("") }
@@ -370,38 +372,77 @@ fun SettingsScreen(
                     LaunchedEffect(modelApi, discovers, setup?.claude?.provider, setup?.claude?.providers, info.provider?.main, info.providers?.map { it.preset }, info.catalog?.source) {
                         if (discovers && (info.provider != null || info.providers?.isNotEmpty() == true || info.catalog?.source == "anthropic-key")) refreshModels()
                     }
-                    setup?.let { s ->
-                        // The connections (ADR 267): Claude's, and every provider connected beside it.
-                        val provider = if (s.claude.mixed) (listOf(if (s.claude.claudeOnKey) tr("Anthropic API key") else tr("Claude subscription")) + s.claude.providers.orEmpty().map { it.name }).joinToString(", ")
-                        else when {
-                            s.claude.onProvider -> s.claude.provider?.name
-                            s.claude.onApiKey -> tr("Anthropic API key")
-                            else -> tr("Claude subscription")
-                        }
-                        FoldSection(if (s.claude.mixed) tr("Providers") else tr("Provider"), provider, startOpen = showModel) { ClaudeControls() }
-                    }
                     val shown = info.shownModel(edit.defaultModel)
                     if (info.mixed) {
                         // One list of every connected provider's models, grouped by provider, searchable.
-                        ModelPick(tr("Model"), shown, info.modelLabel(shown), dev.botdot.app.data.AppSettingsRules.models(info)) { saveModel(edit.copy(defaultModel = it)) }
+                        ModelPick(tr("Default model"), shown, info.modelLabel(shown), dev.botdot.app.data.AppSettingsRules.models(info)) { saveModel(edit.copy(defaultModel = it)) }
                     } else if (models.size < 12) {
-                        Choice(tr("Model"), shown, models) { saveModel(edit.copy(defaultModel = it)) }
+                        Choice(tr("Default model"), shown, models) { saveModel(edit.copy(defaultModel = it)) }
                     } else {
                         var choosing by remember { mutableStateOf(false) }
-                        Link(tr("Model"), value = value) { choosing = !choosing }
+                        Link(tr("Default model"), value = modelValue) { choosing = !choosing }
                         if (choosing) ModelOptions(models.map { (id, label) -> ProviderModel(id, label) }, shown) {
                             choosing = false
                             saveModel(edit.copy(defaultModel = it))
                         }
                     }
-                    if (info.canThink(edit.defaultModel)) Choice(tr("Reasoning"), info.shownEffort(edit.defaultEffort, edit.defaultModel), efforts) { saveModel(edit.copy(defaultEffort = it)) }
+                    if (info.canThink(edit.defaultModel)) Choice(tr("Reasoning level"), info.shownEffort(edit.defaultEffort, edit.defaultModel), efforts) { saveModel(edit.copy(defaultEffort = it)) }
                     if (modelStatus.isNotEmpty()) Hint(modelStatus)
                     if ((discovers || info.provider?.refreshable == true || info.providers?.any { it.refreshable } == true) && modelApi != null) {
                         TextButton(enabled = !checkingModels, onClick = { scope.launch { refreshModels() } }) {
                             Text(if (discovers) tr("Refresh models") else tr("Refresh reasoning levels"), color = p.text)
                         }
                     }
+                    val custom = botsNow.orEmpty().filter { !it.model.isNullOrEmpty() || !it.effort.isNullOrEmpty() }
+                    if (custom.isEmpty()) Fact(tr("Bots with their own model"), tr("None"))
+                    else FoldSection(tr("Bots with their own model"), custom.size.toString()) {
+                        custom.forEach { bot ->
+                            Link(bot.name, info.summary(bot.model.orEmpty(), bot.effort.orEmpty())) { onBotSettings(bot.id) }
+                        }
+                    }
                 }
+
+                ClaudeSettings()
+
+                val modelApi = api
+                val plan = setup?.chatgpt
+                val projectKey = setup?.openaiProjectKey
+                if (modelApi != null && (plan != null || projectKey != null)) {
+                    FoldSection("ChatGPT") {
+                        Column(Modifier.padding(start = Space.s16)) {
+                            if (plan != null) {
+                                val status = when {
+                                    plan.connections.any { it.status == "ready" } -> tr("Connected")
+                                    plan.connections.isEmpty() -> tr("Not connected")
+                                    else -> ""
+                                }
+                                Fact(tr("Subscription"), status)
+                                ChatgptControls(modelApi, plan, onChanged = { scope.launch { load() } })
+                            }
+                            if (projectKey != null) FoldSection(tr("OpenAI project key"), projectKey.label) {
+                                OpenAIProjectKeyControls(modelApi, projectKey) { updated ->
+                                    setup = setup?.copy(openaiProjectKey = updated)
+                                    runCatching { modelApi.settings() }.onSuccess { info = it; edit = it.settings }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                ProviderSettings()
+
+                val responses = setup?.customResponses
+                if (modelApi != null && responses != null) {
+                    val allowsCustomChat = CUSTOM_CHAT_COMPLETIONS in server?.features.orEmpty()
+                    FoldSection(customConnectionsTitle(allowsCustomChat)) {
+                        CustomResponsesControls(modelApi, responses, allowsCustomChat) { updated ->
+                            setup = setup?.copy(customResponses = updated)
+                            runCatching { modelApi.settings() }.onSuccess { info = it; edit = it.settings }
+                        }
+                    }
+                }
+
+                if (modelApi != null && dev.botdot.app.data.Voice.offered(server?.features)) VoiceSection(modelApi, app.voice, ::tell, ::saved)
             }
 
             // The account's proxies (ADR 171): the one the bots use, each with its test.
@@ -423,10 +464,6 @@ fun SettingsScreen(
                 }
                 Rule()
             }
-
-            // The voice conversation's ElevenLabs key and voice (ADR 328): only from a botdot that has voice conversations.
-            val voiceApi = api
-            if (voiceApi != null && dev.botdot.app.data.Voice.offered(server?.features)) { VoiceSection(voiceApi, app.voice, ::tell, ::saved); Rule() }
 
             // The account's own PC (ADR 330, #2127) is drawn with Advanced on, as the account's own boat.dev key is; "own" is a place
             // only where it is shown.
@@ -482,39 +519,6 @@ fun SettingsScreen(
             // Usage (#301): only from a server that counts it; without Advanced (ADR 205) without tokens.
             val usageApi = api
             if (usageApi != null && dev.botdot.app.data.Usage.shows(server?.features)) UsageSection(usageApi)
-
-            if (!adv) setup?.let { s ->
-                FoldSection("Claude", dev.botdot.app.data.claudeValue(s.claude)) { ClaudeControls() }
-            }
-
-            val projectApi = api
-            val projectKey = setup?.openaiProjectKey
-            if (projectApi != null && projectKey != null) {
-                FoldSection(tr("OpenAI project key"), projectKey.label) {
-                    OpenAIProjectKeyControls(projectApi, projectKey) { updated ->
-                        setup = setup?.copy(openaiProjectKey = updated)
-                        runCatching { projectApi.settings() }.onSuccess { info = it; edit = it.settings }
-                    }
-                }
-            }
-            val responses = setup?.customResponses
-            if (projectApi != null && responses != null) {
-                val allowsCustomChat = CUSTOM_CHAT_COMPLETIONS in server?.features.orEmpty()
-                FoldSection(customConnectionsTitle(allowsCustomChat)) {
-                    CustomResponsesControls(projectApi, responses, allowsCustomChat) { updated ->
-                        setup = setup?.copy(customResponses = updated)
-                        runCatching { projectApi.settings() }.onSuccess { info = it; edit = it.settings }
-                    }
-                }
-            }
-
-            val planApi = api
-            val plan = setup?.chatgpt
-            if (planApi != null && plan != null) {
-                FoldSection("ChatGPT", if (plan.connections.any { it.status == "ready" }) tr("Connected") else null) {
-                    ChatgptControls(planApi, plan, onChanged = { scope.launch { load() } })
-                }
-            }
 
             backups?.let { b ->
                 FoldSection(tr("Backups"), backupValue(b, preparing)) {

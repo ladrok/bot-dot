@@ -1038,5 +1038,6 @@
   "The Chat Completions connection refused access. Check the API key.": "Połączenie Chat Completions odmówiło dostępu. Sprawdź klucz API.",
   "The Chat Completions connection is temporarily on hold.": "Połączenie Chat Completions jest chwilowo wstrzymane.",
   "Choose Responses or Chat Completions.": "Wybierz Responses lub Chat Completions.",
-  "Chat Completions supports text and permitted function tools for this connection.": "To połączenie Chat Completions obsługuje tekst i wywołania dozwolonych funkcji."
+  "Chat Completions supports text and permitted function tools for this connection.": "To połączenie Chat Completions obsługuje tekst i wywołania dozwolonych funkcji.",
+  "Choose \"api-key\" or \"subscription\". A provider's models are picked in Settings → Models.": "Wybierz „api-key” albo „subscription”. Modele dostawcy wybiera się w Ustawienia → Modele."
 }

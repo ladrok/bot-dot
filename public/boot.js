@@ -52,13 +52,7 @@ document.addEventListener('click', (e) => { if (e.target.closest('[data-sign-in]
 document.addEventListener('click', (e) => {
   if (!e.target.closest('[data-change-provider]')) return;
   setView('settings', 'models');
-  const model = $('#settings-model');
-  if (model) {
-    model.open = true;
-    const providers = $('#claude-card[data-in-model]', model);
-    if (providers) providers.open = true;
-    $('summary', model)?.focus();
-  }
+  $('#settings-model > summary')?.focus();
 });
 $('#contact-search').oninput = () => { searchChats(); renderContacts(); markSearch(); };
 addEventListener('keydown', onListKey); // the list's keys: digits, Esc and Ctrl+K, from 1001 px

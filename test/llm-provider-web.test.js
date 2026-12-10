@@ -6,7 +6,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('vm');
-const { app, read, cut, esc, element, finders, words } = require('./web-page');
+const { app, read, cut, esc, element, finders, claudeSettings, words } = require('./web-page');
 
 const PRESETS = [
   { id: 'deepseek', name: 'DeepSeek', url: 'https://api.deepseek.com/anthropic', big: 'deepseek-v4-pro', small: 'deepseek-flash' },
@@ -166,56 +166,27 @@ test('web: a provider\'s model offers only its own reasoning levels, and none wh
   assert.doesNotMatch(source, /modelProvider/, 'the picker holds no single provider');
 });
 
-test('web: opening Settings mounts the Providers card by the Updates row', () => {
-  const outputs = [];
-  const widget = { insertAdjacentHTML(where, html) { outputs.push(where, html); } };
-  const state = { setup: { providers: PRESETS } };
-  const ctx = vm.createContext({
-    ...words, state, renderSettings() { outputs.push('settings'); },
-    $: (sel) => sel === '#update-card' ? widget : null,
-  });
-  vm.runInContext(read('claude-card.js'), ctx);
-  ctx.renderSettings();
-  assert.deepEqual(outputs.slice(0, 2), ['settings', 'beforebegin']);
-  assert.match(outputs[2], /id="claude-card"/);
-});
-
-test('web: the providers card is inside the Model row', () => {
-  const outputs = [];
-  const form = { insertAdjacentHTML(where, html) { outputs.push(where, html); } };
-  const state = { setup: { providers: PRESETS }, models: [] };
-  const ctx = vm.createContext({
-    ...words, state, esc, renderSettings() {},
-    $: (sel) => ({ '#settings-form': form, '#update-card': {} })[sel],
-  });
-  vm.runInContext(read('claude-card.js'), ctx);
-  ctx.renderSettings();
-  assert.equal(outputs[0], 'beforebegin');
-  assert.match(outputs[1], /id="claude-card" data-in-model><summary>Providers<\/summary>/);
-});
-
 test('web: Settings → Providers names the connections, and the provider box opens there', async () => {
-  const card = element();
-  card.dataset = { inModel: '' };
+  const { connection, providerName, providerBody, ...find } = claudeSettings();
   const state = { setup: { providers: PRESETS } };
-  const ctx = vm.createContext({ ...words, ...finders(element({ '#claude-card': card })), esc, state, CHEV: '›', api: async () => ({ claude: ctx.claude }), toast() {} });
+  const ctx = vm.createContext({ ...words, ...find, esc, state, CHEV: '›', api: async () => ({ claude: ctx.claude, providers: PRESETS }), toast() {} });
   vm.runInContext(`${cut('const claudeUnknown', '// First start, or Claude is known')}
     ${read('claude-card.js').slice(read('claude-card.js').indexOf('async function loadClaudeCard'))}
     this.loadClaudeCard = loadClaudeCard;`, ctx);
   ctx.claude = DEFAULT_ON_PROVIDER;
   await ctx.loadClaudeCard();
-  assert.match(card.innerHTML, /<span data-provider-label>Providers<\/span><span class="muted">Claude subscription, DeepSeek, Z\.ai GLM<\/span>/);
-  assert.match(card.innerHTML, /Connected: <b>DeepSeek<\/b>, <b>Z\.ai GLM<\/b>[\s\S]*data-remove-provider="deepseek"[\s\S]*id="claude-provider-new">Connect another provider/);
-  // Claude signed out while bots run on a provider: the provider leads, as on Setup (#2107).
+  assert.equal(providerName.textContent, 'DeepSeek, Z.ai GLM');
+  assert.match(providerBody.innerHTML, /data-remove-provider="deepseek"[\s\S]*id="claude-provider-new">Connect another provider/);
   ctx.claude = PROVIDER_ONLY;
   await ctx.loadClaudeCard();
-  assert.match(card.innerHTML, /Connected: <b>DeepSeek<\/b>\. Claude isn't signed in; sign in to use its models too\.[\s\S]*id="claude-login">Sign in to Claude/);
-  assert.doesNotMatch(card.innerHTML, /Not signed in/);
-  ctx.claude = SUB;
+  assert.equal(providerName.textContent, 'DeepSeek');
+  assert.match(connection.innerHTML, /Claude isn't signed in; sign in to use its models too\.[\s\S]*id="claude-login">Sign in to Claude/);
+  assert.doesNotMatch(connection.innerHTML, /Not signed in/);
+  state.setup.claude = SUB;
   state.setupProvider = true;
   await ctx.loadClaudeCard(false);
-  assert.match(card.innerHTML, /id="claude-provider-form"/);
-  assert.doesNotMatch(card.innerHTML, /id="claude-provider-new"/, 'the box is open');
+  assert.match(providerBody.innerHTML, /id="claude-provider-form"/);
+  assert.doesNotMatch(providerBody.innerHTML, /id="claude-provider-new"/, 'the box is open');
 });
 
 test('web: a provider is saved and removed with the server\'s routes, moving nothing, and the answer is drawn', () => {

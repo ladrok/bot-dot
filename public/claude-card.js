@@ -1,51 +1,42 @@
-// Settings → Claude: which account botdot uses, with sign out, use another account, and sign in
-// when it isn't signed in, or the Anthropic API key bots run on instead (#35), same as the phone app. Loaded after app.js and uses its helpers ($, api,
-// esc, toast, state, claudeUnknown, toastClaude). Shows the provider controls in Model when the row is available.
-
-(() => {
-  const drawSettings = renderSettings;
-  renderSettings = function () {
-    drawSettings();
-    const updates = $('#update-card');
-    if (!updates || $('#claude-card')) return;
-    const models = $('#settings-form');
-    (models || updates).insertAdjacentHTML('beforebegin', models
-      ? `<details class="bs-body model-credentials" id="claude-card" data-in-model${state.openProviderSettings ? ' open' : ''}><summary>${tr('Providers')}</summary><p>${tr('Checking…')}</p></details>`
-      : `<div class="settings-card card" id="claude-card"><p>${tr('Checking…')}</p></div>`);
-    loadClaudeCard();
-  };
-})();
-
-// fresh: ask the server for the status first.
+// Settings → Models: the Claude subscription and Anthropic API key, and the providers connected beside Claude.
 async function loadClaudeCard(fresh = true) {
   const card = $('#claude-card');
   if (!card) return;
+  const connection = $('[data-claude-connection]', card);
+  const providers = $('#model-providers');
   if (fresh || !state.setup) {
-    try { state.setup = await api('/setup'); } catch (e) { card.querySelector('p').textContent = e.message; return; }
+    try { state.setup = await api('/setup'); } catch (e) { connection.textContent = e.message; return; }
   }
+  if (!card.isConnected) return;
   const c = state.setup.claude || {};
   const signingIn = !!state.setupLogin;
-  const keyOpen = !!state.setupKey && !signingIn; // the API key's box (#35)
-  // A check that could not tell says its own sentence, never "Not signed in"; the way to sign in stays.
+  const keyOpen = !!state.setupKey && !signingIn;
+  const keyExpanded = keyOpen || $('#claude-key-card', card)?.open;
+  const providerOpen = !!state.setupProvider && !signingIn;
   const unknown = claudeUnknown(c);
-  const out = claudeOut(c); // the subscription is Claude's connection and is signed out
+  const onKey = claudeConnection(c) === 'api-key';
+  const legacySignIn = c.using === 'provider' || onKey ? null : c.loggedIn;
+  const signedIn = c.subscription === undefined ? legacySignIn : c.subscription;
+  const available = c.installed !== false;
+  const showProviders = available && (state.setup.providers?.length || claudeProviders(c).length);
   const projectReady = ['ready', 'limited'].includes(state.setup.openaiProjectKey?.status) ||
     state.setup.customResponses?.some((entry) => entry.status !== 'invalid');
-  const hasPlan = !!state.setup.chatgpt;
-  const body = c.installed === false && hasPlan ? tr("Claude Code isn't installed on this machine.")
-    : c.installed === false && projectReady ? tr('Not connected')
-    : c.installed === false ? tr("Claude Code isn't installed on this machine, so bots can't run.")
+  const otherConnection = state.setup.chatgpt || projectReady || claudeProviders(c).length;
+  const status = !available ? (otherConnection ? tr("Claude Code isn't installed on this machine.") : tr("Claude Code isn't installed on this machine, so bots can't run."))
     : unknown ? esc(unknown)
-    : claudeOnOwn(c) ? claudeOnOwn(c) + claudeProviderNote(c)
-    : claudeOutOnProvider(c) ? claudeOutOnProviderSays(c)
-    : (out ? (hasPlan || projectReady || claudeProviders(c).length ? tr("Not signed in, so Claude's models can't run.") : tr("Not signed in, so bots can't run."))
-      : c.fromEnv ? tr("Signed in with a token from the server's settings.")
-      : c.email ? tr('Signed in with {email}.', { email: `<b>${esc(c.email)}</b>` }) : tr('Signed in.')) + claudeKeyNote(c) + claudeProviderNote(c);
-  const keys = claudeKeyActions(c, signingIn || keyOpen).join(' · ');
-  const action = signingIn || c.installed === false ? ''
-    : claudeOnOwn(c) ? keys
-    : unknown || out ? [`<button class="btn primary" id="claude-login">${tr('Sign in to Claude')}</button>`, keys].filter(Boolean).join(' ')
-    : [...(c.fromEnv ? [] : [`<button class="link-btn" id="claude-switch">${tr('Use another account')}</button>`, `<button class="link-btn" id="claude-logout">${tr('Sign out')}</button>`]), ...(keys ? [keys] : [])].join(' · ');
+    : signedIn ? (c.fromEnv ? tr("Signed in with a token from the server's settings.")
+      : c.email ? tr('Signed in with {email}.', { email: `<b>${esc(c.email)}</b>` }) : '')
+    : signedIn == null ? tr('Connection needs a check')
+    : claudeOutOnProvider(c) ? tr("Claude isn't signed in; sign in to use its models too.")
+    : onKey ? '' : (otherConnection ? tr("Not signed in, so Claude's models can't run.") : tr("Not signed in, so bots can't run."));
+  const link = (id, label) => `<button type="button" class="link-btn" id="${id}">${label}</button>`;
+  const subscriptionAction = signingIn || !available ? ''
+    : unknown || signedIn === false ? `<button type="button" class="btn primary" id="claude-login">${tr('Sign in to Claude')}</button>`
+    : signedIn == null ? ''
+    : onKey ? link('claude-use-sub', tr('Use the subscription instead'))
+    : c.fromEnv ? '' : link('claude-switch', tr('Use another account')) + link('claude-logout', tr('Sign out'));
+  const keyAction = signingIn || keyOpen || providerOpen ? '' : onKey ? link('claude-key-remove', tr('Remove the key'))
+    : c.apiKey ? link('claude-use-key', tr('Use the API key instead')) : link('claude-key-new', tr('Use an API key instead'));
   const steps = signingIn ? `<div class="setup-login" style="padding:0;margin:12px 0 0">
       <ol>
         <li><a class="btn primary" href="${esc(state.setupLogin.url)}" target="_blank" rel="noopener">${tr('Open the sign-in page')}</a><span class="muted">${tr('Sign in, allow access, and copy the code it shows.')}</span></li>
@@ -53,18 +44,27 @@ async function loadClaudeCard(fresh = true) {
       </ol>
       <button class="link-btn muted" id="claude-cancel">${tr('Cancel')}</button>
     </div>` : '';
-  const inModel = card.dataset?.inModel !== undefined;
-  // What the row says: Claude's connection, then each provider by name.
-  const provider = [claudeConnection(c) === 'api-key' ? tr('Anthropic API key') : tr('Claude subscription'), ...claudeProviders(c).map((p) => p.name)].join(', ');
-  const controls = `<p class="muted settings-hint" style="margin:0">${body}</p>
-    ${action ? `<div class="setup-actions">${action}</div>` : ''}
-    ${steps}${keyOpen ? claudeKeyBox(true) : ''}${state.setupProvider && !signingIn ? claudeProviderBox(true) : ''}`;
-  card.innerHTML = inModel
-    ? `<summary><span data-provider-label>${tr('Providers')}</span><span class="muted">${esc(provider || '')}</span>${CHEV}</summary><div class="model-provider-controls">${controls}</div>`
-    : `<h3 class="page-sub" style="margin-top:0">✳︎ Claude</h3>${controls}`;
-
+  connection.removeAttribute('role');
+  connection.innerHTML = `
+    <div class="bs-row"><b>${tr('Subscription')}</b><span class="bs-val">${unknown || !available || signedIn == null ? '' : signedIn ? tr('Connected') : tr('Not connected')}</span></div>
+    ${status ? `<p class="muted settings-hint">${status}</p>` : ''}
+    ${subscriptionAction ? `<div class="setup-actions">${subscriptionAction}</div>` : ''}${steps}
+    ${claudeHasKeys(c) ? `<details class="bs-row bs-more" id="claude-key-card"${keyExpanded ? ' open' : ''}>
+      <summary><b>${tr('Anthropic API key')}</b><span class="bs-val">${esc(c.apiKey || tr('Not connected'))}</span>${CHEV}</summary>
+      <div class="bs-body">
+        ${c.apiKey ? `<p class="muted settings-hint">${onKey ? claudeOnKey(c) : claudeKeyNote(c).trim()}</p>` : ''}
+        ${keyAction ? `<div class="setup-actions">${keyAction}</div>` : ''}${keyOpen ? claudeKeyBox(true) : ''}
+      </div>
+    </details>` : ''}`;
+  if (providers) {
+    providers.hidden = !showProviders;
+    $('.bs-val', providers).textContent = claudeProviders(c).map((provider) => provider.name).join(', ');
+    $('.bs-body', providers).innerHTML = signingIn || keyOpen ? '' : providerOpen ? claudeProviderBox(true)
+      : `<div class="setup-actions">${claudeProviderLinks(c).join('')}</div>`;
+    if (state.openProviderSettings && !showProviders) card.open = true;
+  }
+  wireClaudeKey(card.closest('#settings-model'), c, () => loadClaudeCard(false));
   const onClick = (sel, fn) => { const el = $(sel, card); if (el) el.onclick = fn; };
-  wireClaudeKey(card, c, () => loadClaudeCard(false));
   onClick('#claude-login', async (e) => {
     e.target.disabled = true;
     e.target.textContent = tr('Starting…');

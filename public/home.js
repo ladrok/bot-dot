@@ -35,6 +35,109 @@ function askAboutHomeTile(card) {
   if (t) openAsk(t, true);
 }
 
+// The order of Home's tiles, changed where the tiles stand (the pencil's list in board.js is the other way, and saves the
+// same: saveHome → PUT /api/dashboard/layout { home }). A mouse or a pen drags a tile among the others, which make room as
+// it goes; Alt and an arrow on a focused tile steps it one place. A finger does neither: a long press there is the change
+// pop and a drag is the page's scroll, so a phone or a tablet has the pencil's list (docs/decisions/2026-12-10-home-tiles-are-dragged-by-a-mouse-not-a-finger.md).
+// homeStep: the ids with `id` moved `by` places (−1 earlier, 1 later), or null where there is no such place.
+function homeStep(ids, id, by) {
+  const i = ids.indexOf(id), j = i + by;
+  if (i < 0 || j < 0 || j >= ids.length) return null;
+  const out = [...ids];
+  [out[i], out[j]] = [out[j], out[i]];
+  return out;
+}
+// Where a tile held at (x, y) goes among the others (`others`: their ids and rectangles, in the order they are drawn): the id
+// of the tile it goes before, null for the end, undefined to leave it where it is. Over a tile's left half it goes before
+// that tile, over its right half after it; above the first or below the last it goes first or last; in a gap, nowhere new.
+function homeDropBefore(others, x, y) {
+  const over = others.findIndex((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom);
+  if (over >= 0) {
+    const r = others[over];
+    return x > (r.left + r.right) / 2 ? (others[over + 1]?.id ?? null) : r.id;
+  }
+  if (others.length && y < Math.min(...others.map((r) => r.top))) return others[0].id;
+  if (others.length && y > Math.max(...others.map((r) => r.bottom))) return null;
+  return undefined;
+}
+const HOME_STEP_KEYS = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
+// Alt and an arrow on a focused tile: left and up earlier, right and down later. Returns the step, or 0 when the key is not one.
+function homeStepKey(e) {
+  return (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && HOME_STEP_KEYS[e.key]) || 0;
+}
+// Home's new order kept. A chosen Home keeps its own list (saveHome). An automatic Home (homeAuto) is the Board's order, so
+// the tile `id` moves on the Board instead, before the tile after it and under that tile's heading (the one before it at
+// the end): Home stays automatic and a tile the Chief adds later still shows there.
+function saveHomeOrder(order, id) {
+  if (!state.dash?.homeAuto) return saveHome(order);
+  const i = order.indexOf(id);
+  const before = order[i + 1] || null;
+  const near = (state.dash.tiles || []).find((t) => t.id === (before || order[i - 1]));
+  return moveHomeOnBoard(id, { section: near?.section || '', parent: null, before });
+}
+function stepHomeTile(id, by) {
+  const order = homeStep(boardTiles().map((t) => t.id), id, by);
+  if (!order) return;
+  saveHomeOrder(order, id);
+  requestAnimationFrame(() => $(`#view-home [data-home-tile="${CSS.escape(id)}"]`)?.focus()); // Home was drawn again: the focus is not lost
+}
+
+let homeDrag = null; // { tile, grid, els, order0, id, x, y, live, end } from a press on a tile till it is let go
+const homeDragging = () => !!homeDrag?.live;
+const homeIdOf = (el) => $('[data-home-tile]', el)?.dataset.homeTile;
+const homeIdsDrawn = (grid) => [...grid.children].map(homeIdOf);
+function wireHomeDrag(root) {
+  root.addEventListener('dragstart', (e) => { if (homeDrag) e.preventDefault(); }); // a picture or a link in a tile is not carried off by the browser
+  root.addEventListener('pointerdown', (e) => {
+    if (e.button || e.pointerType === 'touch' || !canHome()) return;
+    const card = e.target.closest?.('[data-home-tile]');
+    // The pencil, a control inside the card and the card's edges (outside it) are their own.
+    if (!card || e.target.closest('[data-tile-edit], input, select, textarea, a')) return;
+    const tile = card.closest('.home-tile');
+    const grid = tile?.parentElement;
+    if (!grid || grid.children.length < 2) return;
+    homeDrag?.end({ type: 'pointercancel' }); // a press whose release was never seen (the window lost it) ends here
+    homeDrag = { tile, grid, els: [...grid.children], order0: homeIdsDrawn(grid), id: card.dataset.homeTile, x: e.clientX, y: e.clientY, live: false };
+    const move = (ev) => {
+      const d = homeDrag;
+      if (!d) return;
+      if (!d.live) {
+        if (Math.hypot(ev.clientX - d.x, ev.clientY - d.y) < 6) return; // a press that moves a little is a tap
+        d.live = true;
+        d.tile.classList.add('drag-ghost');
+        document.body.classList.add('home-dragging');
+        if (typeof getSelection === 'function') getSelection().removeAllRanges();
+      }
+      const others = d.els.filter((el) => el !== d.tile).map((el) => { const r = el.getBoundingClientRect(); return { id: homeIdOf(el), el, left: r.left, top: r.top, right: r.right, bottom: r.bottom }; });
+      const before = homeDropBefore(others, ev.clientX, ev.clientY);
+      if (before === undefined) return;
+      const next = before === null ? null : others.find((o) => o.id === before)?.el || null;
+      if (d.tile.nextElementSibling !== next) d.grid.insertBefore(d.tile, next);
+    };
+    const escape = (ev) => { if (ev.key === 'Escape' && homeDragging()) { ev.preventDefault(); end({ type: 'cancel' }); } };
+    const end = (ev) => {
+      removeEventListener('pointermove', move);
+      removeEventListener('pointerup', end);
+      removeEventListener('pointercancel', end);
+      removeEventListener('keydown', escape, true);
+      const d = homeDrag;
+      homeDrag = null;
+      if (!d?.live) return; // never moved: a tap, and its click is the tile's own
+      document.body.classList.remove('home-dragging');
+      d.tile.classList.remove('drag-ghost');
+      const order = homeIdsDrawn(d.grid);
+      if (ev.type === 'pointerup' && order.join() !== d.order0.join()) saveHomeOrder(order, d.id);
+      else { d.els.forEach((el) => d.grid.append(el)); renderHome(); } // cancelled, or let go where it began: as it was, and what was held back is drawn
+      if (ev.type !== 'pointercancel') dropNextClick();
+    };
+    homeDrag.end = end;
+    addEventListener('pointermove', move);
+    addEventListener('pointerup', end);
+    addEventListener('pointercancel', end);
+    addEventListener('keydown', escape, true); // first: the list's Esc (the Chief) sees it handled
+  });
+}
+
 // The bot that keeps a tile: the one it names, or the one whose tiles a group holds; a tile with neither is the Chief's.
 const tileKeeper = (t) => botById(t.bot || groupBot(t)) || null;
 // What a tile shows on Home (home-view): its own view there (`look.home`, set by chat), else a bigger tile's whole face,
@@ -133,7 +236,7 @@ function homeTabKey(e) {
 
 function renderHome() {
   const root = $('#view-home');
-  if (!root || tileResizing()) return; // an edge in hand: the page is drawn again when it is let go
+  if (!root || tileResizing() || homeDragging()) return; // an edge or a tile in hand: the page is drawn again when it is let go
   if (!root.dataset.ready) {
     root.dataset.ready = '1';
     root.innerHTML = `<div id="home-board"></div>
@@ -154,10 +257,12 @@ function renderHome() {
       if (tile) tapHomeTile(tile.dataset.homeTile);
     });
     root.addEventListener('keydown', homeTabKey);
-    // A tile is a button: Enter or Space on it taps it. Shift and an arrow step its size.
+    // A tile is a button: Enter or Space on it taps it. Shift and an arrow step its size, Alt and an arrow its place.
     root.addEventListener('keydown', (e) => {
       const tile = e.target.closest?.('[data-home-tile]');
       if (!tile || e.target !== tile) return;
+      const step = canHome() && homeStepKey(e);
+      if (step) { e.preventDefault(); return stepHomeTile(tile.dataset.homeTile, step); }
       const size = canSize() && tileSizeKey(e, sizeOfTile(homeTileOf(tile.dataset.homeTile) || {}));
       if (size) { e.preventDefault(); return stepTileSize(tile.dataset.homeTile, size); }
       if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -179,6 +284,7 @@ function renderHome() {
       if (tile && !e.target.closest('[data-tile-edit]')) homePress = setTimeout(() => { homeHeld = true; askAboutHomeTile(tile); }, 550);
     });
     for (const type of ['pointerup', 'pointercancel']) root.addEventListener(type, () => clearTimeout(homePress));
+    wireHomeDrag(root);
     wireTileResize(root, { sel: '.home-tile', idOf: (el) => $('[data-home-tile]', el)?.dataset.homeTile, save: setTileSize, redraw: redrawTiles });
   }
   drawHTML($('#home-board', root), homeBoardHTML());

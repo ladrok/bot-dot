@@ -576,3 +576,25 @@ test('the owner chooses the tiles on home, in order; the Chief can too (#447)', 
   assert.ok(d.home.includes(a.id) && !d.home.includes(b.id), 'null: automatic again');
   for (const t of [b, g, a]) await srv.api(`/dashboard/tiles/${t.id}`, { method: 'DELETE' });
 });
+
+test('a tile moved on the Board page moves on a chosen Home too, and Home is its own order otherwise', async () => {
+  const add = async (title) => (await srv.asChief('/dashboard/tiles', { method: 'POST', body: { kind: 'value', title, value: '1' } })).data;
+  const [a, b, c, e] = [await add('Order A'), await add('Order B'), await add('Order C'), await add('Order E')];
+  const home = async () => (await srv.api('/dashboard')).data.home;
+  const move = (t, body) => srv.api(`/dashboard/tiles/${t.id}/move`, { method: 'POST', body });
+  // Home chosen, in an order of its own (the Board's: a, b, c, e).
+  await srv.api('/dashboard/layout', { method: 'PUT', body: { home: [c.id, a.id, b.id] } });
+  await move(c, { before: b.id }); // the Board: a, c, b, e
+  assert.deepEqual(await home(), [a.id, c.id, b.id], 'c dragged before b stands before b on Home: where the owner dropped it');
+  await move(a, { before: null }); // the Board: c, b, e, a
+  assert.deepEqual(await home(), [c.id, b.id, a.id], 'a dragged to the end follows the tiles that were after it');
+  await move(b, { before: c.id }); // the Board: b, c, e, a
+  assert.deepEqual(await home(), [b.id, c.id, a.id]);
+  await move(e, { before: b.id }); // the Board: e, b, c, a
+  assert.deepEqual(await home(), [b.id, c.id, a.id], 'a tile that is not on Home stays off it');
+  // Automatic Home follows the Board's order by itself, as before.
+  await srv.api('/dashboard/layout', { method: 'PUT', body: { home: null } });
+  await move(e, { before: a.id });
+  assert.deepEqual((await home()).filter((id) => [a.id, e.id].includes(id)), [e.id, a.id]);
+  for (const t of [a, b, c, e]) await srv.api(`/dashboard/tiles/${t.id}`, { method: 'DELETE' });
+});

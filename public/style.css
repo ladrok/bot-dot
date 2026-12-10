@@ -2235,6 +2235,9 @@ a.g-name:hover, a.g-name:focus-visible { text-decoration: underline; text-underl
 .home-card .what > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-card .what .avatar { width: 20px; height: 20px; }
 .home-card .tile-edit { margin-left: auto; }
+/* A tile held by a mouse (home.js, wireHomeDrag): it stays where the others make room for it, faint, and the pointer grabs. */
+.home-tile.drag-ghost { opacity: .35; }
+body.home-dragging, body.home-dragging .home-card { cursor: grabbing; user-select: none; }
 .home-tile:hover .tile-edit, .home-card:focus-within .tile-edit, .home-card.asking .tile-edit { opacity: 1; }
 .home-card .kp-card { margin-top: var(--sp-24); }
 .home-card .kp-card .kit-num { font-size: var(--fs-64); font-weight: 400; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }

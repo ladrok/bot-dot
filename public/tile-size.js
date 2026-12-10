@@ -46,6 +46,15 @@ function tileSizeKey(e, size) {
   return to === size ? null : to;
 }
 
+// The release of a drag is not a tap: the click that follows it, on the tile or on what it was let go over, is dropped
+// (a pointercancel, a touch taken over by a scroll, is followed by no click; the next press drops this too).
+function dropNextClick() {
+  const drop = () => { removeEventListener('click', swallow, true); removeEventListener('pointerdown', drop, true); };
+  const swallow = (c) => { c.stopPropagation(); c.preventDefault(); drop(); };
+  addEventListener('click', swallow, true);
+  addEventListener('pointerdown', drop, true);
+}
+
 // The drag. `sel` finds the element that carries the size class from a handle (the Board's tile, Home's tile with its
 // button), `idOf` its tile's id, `save(id, size)` is what letting go does. One listener on the page's root, once.
 let resizing = null; // { el, id, from, size, cols, ... } while a handle is held
@@ -95,13 +104,7 @@ function wireTileResize(root, { sel, idOf, save, redraw }) {
       if (!keep) sizeClass(r.el, r.from); // cancelled, or let go where it began
       if (keep) save(r.id, r.size);
       else redraw();
-      // The release of a drag is not a tap: the click that follows it, on the tile or on what it was let go over, is dropped
-      // (a pointercancel, a touch taken over by a scroll, is followed by no click; the next press drops this too).
-      if (ev.type === 'pointercancel') return;
-      const drop = () => { removeEventListener('click', swallow, true); removeEventListener('pointerdown', drop, true); };
-      const swallow = (c) => { c.stopPropagation(); c.preventDefault(); drop(); };
-      addEventListener('click', swallow, true);
-      addEventListener('pointerdown', drop, true);
+      if (ev.type !== 'pointercancel') dropNextClick();
     };
     addEventListener('pointermove', move);
     addEventListener('pointerup', end);

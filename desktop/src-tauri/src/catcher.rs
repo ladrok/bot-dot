@@ -206,6 +206,10 @@ struct Said {
     signing_in: bool,
     #[serde(default, rename = "pasteBack")]
     paste_back: bool,
+    /// How the attempt that just ended came out (`ready`, `denied`, `failed`, `consent_required`, `ineligible`), or
+    /// nothing while it is pending. The server clears `signingIn` whatever the outcome, so only this says success.
+    #[serde(default, rename = "signInResult")]
+    sign_in_result: Option<String>,
 }
 
 /// Whether the server waits for a pasted-back address now: a sign-in that a page of another site, or an attempt that
@@ -245,7 +249,8 @@ pub fn paste(door: &Url, cookie: &str, address: &str, words: &Words) -> Reply {
     let message = if ok { said.message } else { said.error };
     // A server from before the page's words says none: its outcome is the web page's to show.
     let message = if message.is_empty() { words.not_done.to_string() } else { message };
-    Reply { done: ok && !said.signing_in, message }
+    // A `200` answers a denied, failed or consent-needing sign-in too: only a connection that is ready is done.
+    Reply { done: ok && !said.signing_in && said.sign_in_result.as_deref() == Some("ready"), message }
 }
 
 #[cfg(test)]
@@ -442,7 +447,7 @@ mod tests {
 
     #[test]
     fn the_address_goes_to_the_front_door_as_a_pasted_one_with_the_apps_session() {
-        let (door, asked) = door("200 OK", "{\"signingIn\":false,\"message\":\"Signed in. You can close this tab. OK.\"}");
+        let (door, asked) = door("200 OK", "{\"signingIn\":false,\"signInResult\":\"ready\",\"message\":\"Signed in. You can close this tab. OK.\"}");
         let address = format!("http://127.0.0.1:{PORT}/auth/callback?code=c&state=s");
         let reply = paste(&door, "botdot_session=s3", &address, &EN);
         assert_eq!(reply, Reply { done: true, message: "Signed in. You can close this tab. OK.".into() });
@@ -462,6 +467,21 @@ mod tests {
         drop(nothing);
         assert_eq!(paste(&gone, "c=1", "x", &PL), Reply { done: false, message: PL.not_done.into() });
         assert_eq!(pending(&gone, "c=1"), None, "a connection that fails ends nothing");
+    }
+
+    #[test]
+    fn only_a_ready_sign_in_is_done_whatever_else_the_server_answers_with_a_200() {
+        for (outcome, done) in [("ready", true), ("denied", false), ("failed", false), ("consent_required", false), ("ineligible", false)] {
+            let body = format!("{{\"signingIn\":false,\"signInResult\":\"{outcome}\",\"message\":\"said {outcome}\"}}");
+            let (front, _) = door("200 OK", &body);
+            let reply = paste(&front, "c=1", "http://127.0.0.1:41735/auth/callback?code=c&state=s", &EN);
+            assert_eq!(reply, Reply { done, message: format!("said {outcome}") }, "{outcome}");
+        }
+        // No outcome (an older server, or an attempt still pending) is not a success either.
+        let (front, _) = door("200 OK", "{\"signingIn\":false,\"message\":\"hm\"}");
+        assert!(!paste(&front, "c=1", "x", &EN).done);
+        let (front, _) = door("200 OK", "{\"signingIn\":true,\"signInResult\":null,\"message\":\"hm\"}");
+        assert!(!paste(&front, "c=1", "x", &EN).done);
     }
 
     #[test]

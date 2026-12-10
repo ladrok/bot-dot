@@ -145,15 +145,18 @@ fn answer(head: &Head, port: u16, forward: &dyn Fn(&str) -> Reply, words: &Words
 /// not the one waited for. The server's own are in the language of the account (`Reply`).
 pub struct Words {
     pub not_done: &'static str,
+    pub signed_in: &'static str,
     pub not_the_answer: &'static str,
 }
 
 pub const EN: Words = Words {
     not_done: "ChatGPT sign-in did not finish. Go back to botdot and start again.",
+    signed_in: "Signed in with ChatGPT. You can close this tab and go back to botdot.",
     not_the_answer: "This is not the answer of ChatGPT that botdot waits for. Go back to botdot and start again.",
 };
 pub const PL: Words = Words {
     not_done: "Logowanie przez ChatGPT nie zostało dokończone. Wróć do botdota i zacznij od nowa.",
+    signed_in: "Zalogowano przez ChatGPT. Możesz zamknąć tę kartę i wrócić do botdota.",
     not_the_answer: "To nie jest odpowiedź ChatGPT, na którą czeka botdot. Wróć do botdota i zacznij od nowa.",
 };
 
@@ -246,11 +249,12 @@ pub fn paste(door: &Url, cookie: &str, address: &str, words: &Words) -> Reply {
     };
     let ok = answer.status() == 200;
     let said = said_in(&mut answer).unwrap_or_default();
-    let message = if ok { said.message } else { said.error };
-    // A server from before the page's words says none: its outcome is the web page's to show.
-    let message = if message.is_empty() { words.not_done.to_string() } else { message };
     // A `200` answers a denied, failed or consent-needing sign-in too: only a connection that is ready is done.
-    Reply { done: ok && !said.signing_in && said.sign_in_result.as_deref() == Some("ready"), message }
+    let done = ok && !said.signing_in && said.sign_in_result.as_deref() == Some("ready");
+    let message = if ok { said.message } else { said.error };
+    // A server from before the page's words says none: the outcome decides which of the app's own words fit.
+    let message = if message.is_empty() { (if done { words.signed_in } else { words.not_done }).to_string() } else { message };
+    Reply { done, message }
 }
 
 #[cfg(test)]
@@ -482,6 +486,15 @@ mod tests {
         assert!(!paste(&front, "c=1", "x", &EN).done);
         let (front, _) = door("200 OK", "{\"signingIn\":true,\"signInResult\":null,\"message\":\"hm\"}");
         assert!(!paste(&front, "c=1", "x", &EN).done);
+    }
+
+    #[test]
+    fn a_ready_sign_in_without_a_message_is_done_and_said_in_the_apps_signed_in_words() {
+        let (front, _) = door("200 OK", "{\"signingIn\":false,\"signInResult\":\"ready\"}");
+        let reply = paste(&front, "c=1", "http://127.0.0.1:41735/auth/callback?code=c&state=s", &EN);
+        assert_eq!(reply, Reply { done: true, message: EN.signed_in.into() });
+        let (front, _) = door("200 OK", "{\"signingIn\":false,\"signInResult\":\"denied\"}");
+        assert_eq!(paste(&front, "c=1", "x", &PL), Reply { done: false, message: PL.not_done.into() });
     }
 
     #[test]

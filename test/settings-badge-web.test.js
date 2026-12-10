@@ -10,7 +10,8 @@ const { cut, element, words } = require('./web-page');
 function page(runs) {
   const links = element();
   links.querySelectorAll = () => [];
-  const root = element({ '#settings-links': links, '#settings-form': element() });
+  const model = element({ '#settings-form': element() });
+  const root = element({ '#settings-links': links, '#settings-model': model });
   const ctx = vm.createContext({
     ...words,
     state: { runs, bots: [], settings: {} },

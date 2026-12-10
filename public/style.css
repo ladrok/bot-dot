@@ -1838,10 +1838,9 @@ div.field .hint { font-weight: 400; color: var(--faint); }
 .provider-option { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8); padding: var(--sp-12); border-radius: var(--r-8); cursor: pointer; overflow-wrap: anywhere; }
 .provider-option:hover, .provider-option.active { background: var(--fill); }
 .provider-option[aria-selected="true"] { font-weight: 600; }
-.model-settings { border-top: 1px solid var(--line); }
-.bs-body.model-settings { gap: 0; }
+.bs-body.model-settings { gap: 0; padding-inline-start: var(--sp-12); }
 .model-settings > form { padding-bottom: var(--sp-8); }
-.model-settings > form ~ #claude-card, .model-settings > #voice-card { border-top: 1px solid var(--line); }
+.model-settings > form ~ #claude-card, .model-settings > #voice-card { margin-top: var(--sp-8); }
 .bs-body.connection-settings { padding-inline-start: var(--sp-16); }
 .connection-settings .settings-hint { margin: 0; }
 .chatgpt-account { overflow-wrap: anywhere; }

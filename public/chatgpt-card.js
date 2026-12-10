@@ -7,6 +7,8 @@ let chatgptError = '';
 let chatgptNote = '';
 let chatgptManual = false;
 let chatgptRestart = false;
+// What the last sign-in began with (a saved connection, the owner's consent): "Start again" begins the same.
+let chatgptLastStart = { id: '', consent: false };
 
 // What OpenAI sends the browser to where it is not on botdot's computer (the server's PASTE_PORT): the one address
 // that finishes a sign-in by itself when it is pasted (ADR 346).
@@ -150,7 +152,9 @@ function drawChatgptCard(root, inSetup = false) {
     try {
       if (action === 'login' || action === 'consent' || action === 'restart') {
         if (action === 'restart') await api('/setup/chatgpt/login', { method: 'DELETE' });
-        const { url } = await api('/setup/chatgpt/login', { method: 'POST', body: { ...(id ? { connection: id } : {}), consent: action === 'consent' } });
+        else chatgptLastStart = { id: id || '', consent: action === 'consent' };
+        const start = chatgptLastStart;
+        const { url } = await api('/setup/chatgpt/login', { method: 'POST', body: { ...(start.id ? { connection: start.id } : {}), consent: start.consent } });
         chatgptLaunch = url;
         chatgptPasted = '';
         chatgptManual = false;

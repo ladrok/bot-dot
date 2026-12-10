@@ -37,6 +37,22 @@ object ChatgptCatcher {
 
     enum class Ended { ANSWERED, TIMED_OUT }
 
+    /**
+     * Whether a pasted-back sign-in still waits on the server. Once it does not (pasted by hand, cancelled, expired or
+     * finished elsewhere) the listener has nothing to catch and gives its port back, so that it never tells a newer
+     * attempt that nothing listens.
+     */
+    fun pending(plan: ChatgptPlan): Boolean = plan.signingIn && plan.pasteBack
+
+    /**
+     * What the browser is told once the server has answered the paste call: [Reply.done] only where the sign-in
+     * succeeded. A `200` also answers a denied, failed or consent-needing sign-in, whose page has no way back to botdot.
+     */
+    fun reply(result: ChatgptPlan, signedIn: String, notDone: String): Reply {
+        val done = !result.signingIn && result.signInResult == "ready"
+        return Reply(done, result.message.ifBlank { if (done) signedIn else notDone })
+    }
+
     /** Whether this address is the page that starts a sign-in this app catches: OpenAI's, with the loopback redirect. */
     fun isSignIn(address: String): Boolean {
         val uri = parsed(address) ?: return false

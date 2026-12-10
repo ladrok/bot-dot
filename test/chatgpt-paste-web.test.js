@@ -160,6 +160,8 @@ test('web: a wrong or expired address is said, with "Start again", which begins 
   assert.deepEqual(calls.slice(0, 2).map(([method, url]) => method + ' ' + url), ['DELETE /setup/chatgpt/login', 'POST /setup/chatgpt/login']);
   assert.match(root.innerHTML, /href="https:\/\/auth\.openai\.com\/api\/accounts\/authorize\?y=2"/);
   assert.doesNotMatch(root.innerHTML, /That is not the address ChatGPT sent your browser to\./);
+  // A new account was begun: nothing saved comes back with it.
+  assert.deepEqual(JSON.parse(JSON.stringify(calls.find(([method, url]) => method === 'POST' && url === '/setup/chatgpt/login'))), ['POST', '/setup/chatgpt/login', { consent: false }]);
   // An attempt that ran out says so, and its button is "Start again" too.
   const expired = Object.assign(new Error('Unknown or expired sign-in'), { status: 400 });
   const gone = page({ '/setup/chatgpt/login/paste': expired, '/setup/chatgpt': { connections: [], signingIn: false, signInResult: 'failed' } });
@@ -168,4 +170,26 @@ test('web: a wrong or expired address is said, with "Start again", which begins 
   assert.match(gone.root.innerHTML, /Unknown or expired sign-in/);
   assert.match(gone.root.innerHTML, /data-plan-action="restart"[^>]*>Start again</);
   assert.doesNotMatch(gone.root.innerHTML, /Continue with ChatGPT<\/button><\/div><p/, 'one way to go on');
+});
+
+test('web: "Start again" begins what the owner began, with the saved connection and the consent', async () => {
+  const refusal = Object.assign(new Error('That is not the address ChatGPT sent your browser to.'), { status: 400 });
+  const still = { connections: [{ id: 'c1', email: 'a@b.c', status: 'consent_required', models: [] }], signingIn: true, pasteBack: true, signInResult: null };
+  const { ctx, calls, root } = page({ '/setup/chatgpt/login/paste': refusal, '/setup/chatgpt': still,
+    '/setup/chatgpt/login': { url: 'https://auth.openai.com/api/accounts/authorize?y=3', paste: true } });
+  ctx.drawChatgptCard(root, false);
+  const press = (planAction, planId = '') => root.onclick({ target: { closest: () => ({ dataset: { planAction, planId }, disabled: false }) } });
+  const started = () => calls.filter(([method, url]) => method === 'POST' && url === '/setup/chatgpt/login').map(([, , body]) => JSON.parse(JSON.stringify(body)));
+  await press('consent', 'c1');
+  root.oninput({ target: { matches: () => true, value: 'nonsense' } });
+  await press('paste');
+  assert.match(root.innerHTML, /data-plan-action="restart"[^>]*>Start again</);
+  await press('restart');
+  assert.deepEqual(started(), [{ connection: 'c1', consent: true }, { connection: 'c1', consent: true }]);
+  // Starting again twice goes on with the same connection; a reconnect without consent is not made one.
+  await press('login', 'c2');
+  root.oninput({ target: { matches: () => true, value: 'nonsense' } });
+  await press('paste');
+  await press('restart');
+  assert.deepEqual(started().slice(2), [{ connection: 'c2', consent: false }, { connection: 'c2', consent: false }]);
 });

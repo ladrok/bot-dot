@@ -81,7 +81,7 @@ internal fun ChatgptControls(api: Api, initial: ChatgptPlan, inSetup: Boolean = 
                 ChatgptCatcher.run(server, ChatgptCatcher.ATTEMPT_MS, words) { address ->
                     try {
                         val result = api.chatgptPaste(address)
-                        ChatgptCatcher.Reply(true, result.message.ifBlank { tr("Signed in. You can close this tab and go back to botdot.") })
+                        ChatgptCatcher.reply(result, tr("Signed in. You can close this tab and go back to botdot."), words.notDone)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -95,6 +95,9 @@ internal fun ChatgptControls(api: Api, initial: ChatgptPlan, inSetup: Boolean = 
         }
     }
     DisposableEffect(api) { onDispose { catcher?.cancel() } }
+    // The listener lives only while a pasted-back sign-in waits: pasted by hand, cancelled, expired or finished elsewhere
+    // frees the port at once, and an attempt that follows is not told by the old listener that nothing listens.
+    LaunchedEffect(api, plan.signingIn, plan.pasteBack) { if (!ChatgptCatcher.pending(plan)) catcher?.cancel() }
     fun act(block: suspend () -> Unit) {
         busy = true
         error = ""

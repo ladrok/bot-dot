@@ -175,4 +175,39 @@ class ChatgptCatcherTest {
             server.close()
         }
     }
+    private fun plan(json: String) = Api.JSON.decodeFromString<ChatgptPlan>(json)
+
+    @Test fun theListenerIsWantedOnlyWhileAPastedBackSignInWaits() {
+        assertTrue(ChatgptCatcher.pending(plan("""{"signingIn":true,"pasteBack":true,"catching":true}""")))
+        // Pasted by hand, cancelled, expired or finished on the web page: the server waits for nothing.
+        assertFalse(ChatgptCatcher.pending(plan("""{"signingIn":false,"signInResult":"ready"}""")))
+        assertFalse(ChatgptCatcher.pending(plan("""{"signingIn":false,"signInResult":"failed"}""")))
+        // A sign-in the browser finishes on the server's own computer has nothing to paste back.
+        assertFalse(ChatgptCatcher.pending(plan("""{"signingIn":true,"pasteBack":false}""")))
+    }
+
+    @Test fun aCancelledListenerGivesItsPortBackAtOnce() = runBlocking {
+        val server = ChatgptCatcher.bind(0)!!
+        val port = server.localPort
+        val job = launch { ChatgptCatcher.run(server, 60_000, words) { signedIn(it) } }
+        delay(200)
+        withTimeout(5_000) { job.cancelAndJoin() }
+        ChatgptCatcher.bind(port)!!.close()
+    }
+
+    @Test fun theBrowserIsToldItWorkedOnlyWhereTheSignInDid() {
+        fun said(json: String) = ChatgptCatcher.reply(plan(json), "signed in", "not done")
+        val ready = said("""{"signingIn":false,"signInResult":"ready","message":"Signed in. Close this tab."}""")
+        assertTrue(ready.done)
+        assertEquals("Signed in. Close this tab.", ready.message)
+        assertEquals("signed in", said("""{"signingIn":false,"signInResult":"ready"}""").message)
+        // The paste call answers 200 for a sign-in that ended without a connection too.
+        for (result in listOf("denied", "failed", "consent_required", "ineligible")) {
+            val reply = said("""{"signingIn":false,"signInResult":"$result","message":"ChatGPT sign-in did not finish."}""")
+            assertFalse(result, reply.done)
+            assertEquals("ChatGPT sign-in did not finish.", reply.message)
+        }
+        assertEquals("not done", said("""{"signingIn":false,"signInResult":"denied"}""").message)
+        assertFalse(said("""{"signingIn":true,"signInResult":null}""").done)
+    }
 }

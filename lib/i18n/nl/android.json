@@ -777,5 +777,8 @@
   "API type": "API-type",
   "Responses": "Responses",
   "Chat Completions": "Chat Completions",
-  "{api} verified for streamed text and function tools": "{api} getest op tekststreaming en functieaanroepen"
+  "{api} verified for streamed text and function tools": "{api} getest op tekststreaming en functieaanroepen",
+  "Paste the address from your browser's address bar": "Plak het adres uit de adresbalk van je browser",
+  "After you approve, your browser shows a page that does not load. Copy its address and paste it here.": "Nadat je akkoord bent gegaan, toont je browser een pagina die niet laadt. Kopieer het adres en plak het hier.",
+  "Finish sign-in": "Inloggen afronden"
 }

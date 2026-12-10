@@ -918,5 +918,6 @@
   "The Chat Completions connection is temporarily on hold.": "Koneksi Chat Completions dijeda sementara.",
   "Choose Responses or Chat Completions.": "Pilih Responses atau Chat Completions.",
   "Chat Completions supports text and permitted function tools for this connection.": "Koneksi Chat Completions ini mendukung teks dan pemanggilan fungsi yang diizinkan.",
-  "Choose \"api-key\" or \"subscription\". A provider's models are picked in Settings → Models.": "Pilih \"api-key\" atau \"subscription\". Pilih model penyedia di Pengaturan → Model."
+  "Choose \"api-key\" or \"subscription\". A provider's models are picked in Settings → Models.": "Pilih \"api-key\" atau \"subscription\". Pilih model penyedia di Pengaturan → Model.",
+  "That is not the address ChatGPT sent your browser to.": "Itu bukan alamat tempat ChatGPT mengarahkan browser."
 }

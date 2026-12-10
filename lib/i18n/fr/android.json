@@ -801,5 +801,8 @@
   "API type": "Type d’API",
   "Responses": "Responses",
   "Chat Completions": "Chat Completions",
-  "{api} verified for streamed text and function tools": "{api} vérifiée pour le texte en continu et les appels de fonctions"
+  "{api} verified for streamed text and function tools": "{api} vérifiée pour le texte en continu et les appels de fonctions",
+  "Paste the address from your browser's address bar": "Colle l’adresse de la barre d’adresse de ton navigateur",
+  "After you approve, your browser shows a page that does not load. Copy its address and paste it here.": "Une fois que tu as accepté, ton navigateur affiche une page qui ne se charge pas. Copie son adresse et colle-la ici.",
+  "Finish sign-in": "Terminer la connexion"
 }

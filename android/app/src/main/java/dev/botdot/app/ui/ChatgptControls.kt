@@ -5,6 +5,8 @@ import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -17,8 +19,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.input.KeyboardType
 import dev.botdot.app.R
 import dev.botdot.app.data.Api
 import dev.botdot.app.data.ChatgptPlan
@@ -51,6 +55,7 @@ internal fun ChatgptControls(api: Api, initial: ChatgptPlan, inSetup: Boolean = 
     val scope = rememberCoroutineScope()
     var plan by remember(api, initial) { mutableStateOf(initial) }
     var link by remember(api) { mutableStateOf("") }
+    var address by remember(api) { mutableStateOf("") }
     var busy by remember(api) { mutableStateOf(false) }
     var error by remember(api) { mutableStateOf("") }
     var chosen by remember(api) { mutableStateOf("") }
@@ -61,7 +66,7 @@ internal fun ChatgptControls(api: Api, initial: ChatgptPlan, inSetup: Boolean = 
             try {
                 block()
                 plan = api.chatgptPlan()
-                if (!plan.signingIn) { link = ""; onChanged() }
+                if (!plan.signingIn) { link = ""; address = ""; onChanged() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -120,12 +125,23 @@ internal fun ChatgptControls(api: Api, initial: ChatgptPlan, inSetup: Boolean = 
             }
         }
         if (plan.signingIn) {
-            Hint(tr("Open the sign-in link on the computer running botdot."))
-            if (link.isNotEmpty()) {
-                TextButton(onClick = {
-                    val share = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link)
-                    context.startActivity(Intent.createChooser(share, tr("Share sign-in link")))
-                }) { Text(tr("Share sign-in link")) }
+            if (plan.pasteBack) {
+                // The server is not the browser's computer: sign in on this phone, then paste back the address its browser is left on.
+                Hint(tr("After you approve, your browser shows a page that does not load. Copy its address and paste it here."))
+                if (link.isNotEmpty()) {
+                    SecondaryButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) }) { Text(tr("Open the sign-in page")) }
+                }
+                Field(address, { address = it.trim() }, label = { Text(tr("Paste the address from your browser's address bar")) }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false), modifier = Modifier.fillMaxWidth())
+                TextButton(onClick = { act { api.chatgptPaste(address) } }, enabled = address.isNotBlank() && !busy) { Text(tr("Finish sign-in")) }
+            } else {
+                Hint(tr("Open the sign-in link on the computer running botdot."))
+                if (link.isNotEmpty()) {
+                    TextButton(onClick = {
+                        val share = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link)
+                        context.startActivity(Intent.createChooser(share, tr("Share sign-in link")))
+                    }) { Text(tr("Share sign-in link")) }
+                }
             }
             TextButton(onClick = { act { api.chatgptCancel() } }, enabled = !busy) { Text(tr("Cancel")) }
         } else {

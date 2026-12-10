@@ -306,17 +306,11 @@ test('a Responses stream without a content type reports plan limits and still ne
   assert.deepEqual(recovered.data.models, [{ id: 'fixture-plan-model', name: 'Plan model' }]);
 });
 
-test('remote installs, cross-origin writes, Chief tools and the internal listener cannot start OAuth', async (t) => {
+test('cross-origin writes, Chief tools and the internal listener cannot start OAuth', async (t) => {
   const provider = await openAI(t);
-  const [local, remote, managed] = await Promise.all([
-    startServer({ env: provider.env }),
-    startServer({ env: { ...provider.env, BOT_DOT_REACH: 'public' } }),
-    startServer({ env: { ...provider.env, BOT_DOT_MANAGED: '1' } }),
-  ]);
-  t.after(() => Promise.all([local, remote, managed].map((srv) => srv.stop())));
+  const local = await startServer({ env: provider.env });
+  t.after(() => local.stop());
   const options = { method: 'POST', body: {} };
-  assert.equal((await remote.api('/setup/chatgpt/login', options)).status, 404);
-  assert.equal((await managed.api('/setup/chatgpt/login', options)).status, 404);
   assert.equal((await local.asChief('/setup/chatgpt/login', options)).status, 403);
   assert.equal((await local.api('/setup/chatgpt/login', { ...options, headers: { Origin: 'https://other.test' } })).status, 403);
   const internal = await fetch(`http://127.0.0.1:${local.botdotPort}/api/setup/chatgpt/login`, {
@@ -324,6 +318,193 @@ test('remote installs, cross-origin writes, Chief tools and the internal listene
   });
   assert.equal(internal.status, 403);
   assert.equal(provider.calls.length, 0);
+});
+
+// A server the owner's browser is not on: public, tailnet or managed, or a machine of several accounts. Its front door
+// sends no loopback port, so sign-in is by pasting the address back.
+const REMOTE = [['public', { BOT_DOT_REACH: 'public' }], ['tailnet', { BOT_DOT_REACH: 'tailnet' }],
+  ['managed', { BOT_DOT_REACH: 'public', BOT_DOT_MANAGED: '1' }]];
+
+async function beginRemote(srv, provider, body = {}) {
+  const started = await srv.api('/setup/chatgpt/login', { method: 'POST', body });
+  assert.equal(started.status, 200, JSON.stringify(started.data));
+  assert.equal(started.data.paste, true);
+  const authorization = new URL(started.data.url);
+  assert.equal(authorization.origin + authorization.pathname, ISSUER + '/api/accounts/authorize');
+  provider.nonce = authorization.searchParams.get('nonce');
+  return authorization.searchParams;
+}
+
+// The address the browser is left on after consent, as the owner copies it.
+function address(params, replacement = {}) {
+  const url = new URL(params.get('redirect_uri'));
+  url.search = new URLSearchParams({ state: params.get('state'), code: 'fixture-code', client_id: CLIENT, ...replacement });
+  return url.href;
+}
+const paste = (srv, text) => srv.api('/setup/chatgpt/login/paste', { method: 'POST', body: { address: text } });
+
+for (const [reach, env] of REMOTE) {
+  test(`on a ${reach} install the plan is offered and the owner finishes sign-in by pasting the browser's address`, async (t) => {
+    const provider = await openAI(t);
+    const srv = await startServer({ env: { ...provider.env, ...env } });
+    t.after(() => srv.stop());
+    assert.ok((await srv.api('/version')).data.features.includes('chatgpt-plan'));
+    const setup = (await srv.api('/setup')).data;
+    assert.deepEqual(setup.chatgpt, { connections: [], signingIn: false, signInResult: null });
+    assert.equal((await srv.api('/setup/chatgpt')).status, 200);
+
+    const params = await beginRemote(srv, provider);
+    assert.equal(params.get('client_id'), 'dynamic_agent_client');
+    assert.equal(params.get('scope'), SCOPES);
+    assert.equal(params.get('code_challenge_method'), 'S256');
+    const redirect = new URL(params.get('redirect_uri'));
+    assert.equal(redirect.origin, 'http://127.0.0.1:41735');
+    assert.equal(redirect.pathname, '/auth/callback');
+    assert.deepEqual((await srv.api('/setup/chatgpt')).data, { connections: [], signingIn: true, pasteBack: true, signInResult: null });
+
+    const done = await paste(srv, '  ' + address(params) + '\n');
+    assert.equal(done.status, 200, JSON.stringify(done.data));
+    assert.equal(done.data.signingIn, false);
+    assert.equal(done.data.signInResult, 'ready');
+    assert.equal(done.data.pasteBack, undefined);
+    const [connection] = done.data.connections;
+    assert.equal(connection.status, 'ready');
+    assert.equal(connection.email, 'person@example.test');
+    assert.deepEqual(connection.models, [{ id: 'fixture-plan-model', name: 'Plan model' }]);
+    const exchange = Object.fromEntries(new URLSearchParams(provider.calls.find((call) => call.path.endsWith('/oauth/token')).raw));
+    assert.equal(exchange.code, 'fixture-code');
+    assert.equal(exchange.redirect_uri, params.get('redirect_uri'));
+    assert.equal(crypto.createHash('sha256').update(exchange.code_verifier).digest('base64url'), params.get('code_challenge'));
+    assert.ok(!JSON.stringify(done.data).includes('fixture-first-'));
+    assert.equal(fs.statSync(path.join(srv.dir, 'config', 'chatgpt-plan.json')).mode & 0o777, 0o600);
+    // The attempt is spent: the same address cannot finish anything again.
+    assert.equal((await paste(srv, address(params))).status, 400);
+    assert.equal(provider.calls.filter((call) => call.path.endsWith('/oauth/token')).length, 1);
+    // Models of the plan are choices for the account, as on a local install.
+    const choices = (await srv.api('/settings')).data.models.filter(({ provider: p }) => p === 'chatgpt:' + connection.id);
+    assert.equal(choices.length, 1);
+    const chosen = 'chatgpt:' + connection.id + ':fixture-plan-model';
+    assert.equal((await srv.api('/setup', { method: 'PUT', body: { chatgptModel: chosen } })).status, 200);
+    const after = (await srv.api('/setup')).data;
+    assert.equal(after.chatgptModel, chosen);
+    assert.equal(after.chatgptReady, true);
+  });
+}
+
+test('a pasted address with another attempt\'s state, no code, or from another host does not finish or end the attempt', async (t) => {
+  const provider = await openAI(t);
+  const srv = await startServer({ env: { ...provider.env, BOT_DOT_REACH: 'public' } });
+  t.after(() => srv.stop());
+  const params = await beginRemote(srv, provider);
+  const refused = [
+    [address(params, { state: 'wrong-state' }), 'Unknown or expired sign-in'],
+    [address(params, { state: params.get('state') + 'x' }), 'Unknown or expired sign-in'],
+    [address(params) + '&state=' + params.get('state'), 'Unknown or expired sign-in'],
+    [address(params).replace(/code=[^&]*&?/, ''), 'That is not the address ChatGPT sent your browser to.'],
+    [address(params).replace('127.0.0.1:41735', 'evil.test'), 'That is not the address ChatGPT sent your browser to.'],
+    [address(params).replace('http://127.0.0.1', 'https://127.0.0.1'), 'That is not the address ChatGPT sent your browser to.'],
+    [address(params).replace('127.0.0.1:41735', '127.0.0.1:9999'), 'That is not the address ChatGPT sent your browser to.'],
+    [address(params).replace('/auth/callback', '/other'), 'That is not the address ChatGPT sent your browser to.'],
+    [address(params).replace('http://', 'http://user:pass@'), 'That is not the address ChatGPT sent your browser to.'],
+    ['https://auth.openai.com/api/accounts/authorize?code=fixture-code&state=' + params.get('state'), 'That is not the address ChatGPT sent your browser to.'],
+    ['fixture-code', 'That is not the address ChatGPT sent your browser to.'],
+    ['', 'That is not the address ChatGPT sent your browser to.'],
+  ];
+  for (const [text, error] of refused) {
+    const result = await paste(srv, text);
+    assert.equal(result.status, 400, text);
+    assert.equal(result.data.error, error, text);
+  }
+  assert.equal((await srv.api('/setup/chatgpt/login/paste', { method: 'POST', body: { address: 42 } })).status, 400);
+  assert.equal((await srv.api('/setup/chatgpt/login/paste', { method: 'POST', body: {} })).status, 400);
+  assert.ok(!provider.calls.some((call) => call.path.endsWith('/oauth/token')));
+  assert.equal((await srv.api('/setup/chatgpt')).data.signingIn, true);
+  // The right address still finishes it afterwards, and localhost is the same loopback.
+  const done = await paste(srv, address(params).replace('127.0.0.1', 'localhost'));
+  assert.equal(done.data.connections[0].status, 'ready');
+});
+
+test('a pasted address after the attempt expired, was cancelled or was never begun finishes nothing', async (t) => {
+  const provider = await openAI(t);
+  const srv = await startServer({ env: { ...provider.env, BOT_DOT_REACH: 'public', BOT_DOT_TEST_CHATGPT_ATTEMPT_MS: '600' } });
+  t.after(() => srv.stop());
+  const never = await paste(srv, 'http://127.0.0.1:41735/auth/callback?code=fixture-code&state=anything');
+  assert.equal(never.status, 400);
+  assert.equal(never.data.error, 'Unknown or expired sign-in');
+  const params = await beginRemote(srv, provider);
+  assert.equal((await srv.api('/setup/chatgpt/login', { method: 'DELETE' })).data.signingIn, false);
+  assert.equal((await paste(srv, address(params))).status, 400);
+  const expiring = await beginRemote(srv, provider);
+  await new Promise((resolve) => setTimeout(resolve, 800));
+  const late = await paste(srv, address(expiring));
+  assert.equal(late.status, 400);
+  assert.equal(late.data.error, 'Unknown or expired sign-in');
+  const { data } = await srv.api('/setup/chatgpt');
+  assert.deepEqual(data, { connections: [], signingIn: false, signInResult: 'failed' });
+  assert.ok(!provider.calls.some((call) => call.path.endsWith('/oauth/token')));
+});
+
+test('a pasted address that OpenAI denied or that fails identity checks leaves no connection', async (t) => {
+  const provider = await openAI(t);
+  const srv = await startServer({ env: { ...provider.env, BOT_DOT_REACH: 'public' } });
+  t.after(() => srv.stop());
+  const denied = await beginRemote(srv, provider);
+  const refusal = await paste(srv, address(denied, { code: undefined, error: 'access_denied' }));
+  assert.equal(refusal.status, 200);
+  assert.equal(refusal.data.signInResult, 'denied');
+  for (const exchange of [{ badSignature: true }, { claims: { nonce: 'another-attempt' } }, { claims: { aud: 'oaiapp_different' } }]) {
+    provider.exchange = exchange;
+    const params = await beginRemote(srv, provider);
+    const result = await paste(srv, address(params));
+    assert.equal(result.data.signInResult, 'failed');
+    assert.deepEqual(result.data.connections, []);
+  }
+  assert.ok(!provider.calls.some((call) => call.path.startsWith('/v1/')));
+  provider.exchange = { scopes: SCOPES.replace(' chatgpt.tokens.use.direct', '') };
+  const missing = await paste(srv, address(await beginRemote(srv, provider)));
+  assert.equal(missing.data.connections[0].status, 'consent_required');
+  assert.ok(!provider.calls.some((call) => call.path.startsWith('/v1/')));
+});
+
+test('on a remote server the management routes answer the owner session only and keep the same-origin check', async (t) => {
+  const provider = await openAI(t);
+  const srv = await startServer({ env: { ...provider.env, BOT_DOT_REACH: 'public' } });
+  t.after(() => srv.stop());
+  const login = { method: 'POST', body: {} };
+  assert.equal((await srv.api('/setup/chatgpt/login', { ...login, headers: { Origin: 'https://other.test' } })).status, 403);
+  assert.equal((await srv.api('/setup/chatgpt/login/paste', { method: 'POST', body: { address: 'x' }, headers: { Origin: 'https://other.test' } })).status, 403);
+  assert.equal((await srv.asChief('/setup/chatgpt', {})).status, 403);
+  assert.equal((await srv.asChief('/setup/chatgpt/login', login)).status, 403);
+  assert.equal((await srv.asChief('/setup/chatgpt/login/paste', { method: 'POST', body: { address: 'x' } })).status, 403);
+  for (const headers of [{ 'X-Botdot-Room': '1' }, { 'X-Botdot-Sandbox': '1' }]) {
+    for (const refused of [await srv.api('/setup/chatgpt/login', { ...login, headers }), await srv.api('/setup/chatgpt', { headers })]) {
+      assert.ok([403, 404, 405].includes(refused.status), JSON.stringify(headers));
+    }
+    const setup = await srv.api('/setup', { headers });
+    assert.ok(setup.status !== 200 || !('chatgpt' in setup.data), JSON.stringify(headers));
+  }
+  const internal = await fetch(`http://127.0.0.1:${srv.botdotPort}/api/setup/chatgpt/login`, {
+    method: 'POST', headers: { 'X-Bot-Dot': '1' }, body: '{}',
+  });
+  assert.ok([403, 404].includes(internal.status));
+  assert.equal(provider.calls.length, 0);
+  const sameOrigin = await srv.api('/setup/chatgpt/login', { ...login, headers: { Origin: srv.base } });
+  assert.equal(sameOrigin.status, 200);
+  assert.equal(sameOrigin.data.paste, true);
+});
+
+test('each account of a machine keeps its own ChatGPT connections', async (t) => {
+  const provider = await openAI(t);
+  const [first, second] = await Promise.all([
+    startServer({ env: { ...provider.env, BOT_DOT_REACH: 'public' } }),
+    startServer({ env: { ...provider.env, BOT_DOT_REACH: 'public' } }),
+  ]);
+  t.after(() => Promise.all([first, second].map((srv) => srv.stop())));
+  await paste(first, address(await beginRemote(first, provider)));
+  assert.equal((await first.api('/setup/chatgpt')).data.connections.length, 1);
+  assert.deepEqual((await second.api('/setup/chatgpt')).data.connections, []);
+  assert.ok(fs.existsSync(path.join(first.dir, 'config', 'chatgpt-plan.json')));
+  assert.ok(!fs.existsSync(path.join(second.dir, 'config', 'chatgpt-plan.json')));
 });
 
 test('a damaged private record does not put its contents into an error or the log', async (t) => {

@@ -927,5 +927,6 @@
   "The Chat Completions connection is temporarily on hold.": "De Chat Completions-verbinding is tijdelijk gepauzeerd.",
   "Choose Responses or Chat Completions.": "Kies Responses of Chat Completions.",
   "Chat Completions supports text and permitted function tools for this connection.": "Deze Chat Completions-verbinding ondersteunt tekst en toegestane functieaanroepen.",
-  "Choose \"api-key\" or \"subscription\". A provider's models are picked in Settings → Models.": "Kies ‘api-key’ of ‘subscription’. De modellen van een provider kies je in Instellingen → Modellen."
+  "Choose \"api-key\" or \"subscription\". A provider's models are picked in Settings → Models.": "Kies ‘api-key’ of ‘subscription’. De modellen van een provider kies je in Instellingen → Modellen.",
+  "That is not the address ChatGPT sent your browser to.": "Dit is niet het adres waarnaar ChatGPT je browser heeft gestuurd."
 }

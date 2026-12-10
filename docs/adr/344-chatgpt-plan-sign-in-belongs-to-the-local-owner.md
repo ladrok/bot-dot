@@ -1,6 +1,6 @@
 # ADR-344: ChatGPT plan sign-in belongs to the local owner
 
-- **Status:** Accepted (2026-12-09).
+- **Status:** Accepted (2026-12-09). Amended by [ADR 346](346-chatgpt-plan-sign-in-is-offered-on-every-install.md): the plan is offered on every install, and a remote server's owner finishes sign-in by pasting the address back; the loopback sign-in of a local install stays as decided here.
 - **Owning task:** [#2156](https://github.com/ladrok/bot-dot/issues/2156), part of [#2153](https://github.com/ladrok/bot-dot/issues/2153).
 - **Builds on:** [ADR 338](338-codex-runs-alongside-claude-code.md), [ADR 342](342-codex-uses-botdots-run-scoped-tools.md) and the [deployment eligibility decision](../research/2026-12-09-chatgpt-plan-deployment-eligibility.md).
 

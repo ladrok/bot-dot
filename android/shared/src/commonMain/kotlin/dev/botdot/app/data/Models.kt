@@ -1765,6 +1765,8 @@ data class SetupInfo(
 data class ChatgptPlan(
     val connections: List<ChatgptConnection> = emptyList(),
     val signingIn: Boolean = false,
+    /** Where the browser is not on the server's computer: the owner pastes back the address it was left on (#2195). */
+    val pasteBack: Boolean = false,
     val signInResult: String? = null,
 )
 
@@ -1801,7 +1803,7 @@ internal data class CustomResponsesList(val connections: List<CustomResponsesCon
 internal data class CustomResponsesModels(val models: List<String>)
 
 @Serializable
-data class LoginLink(val url: String)
+data class LoginLink(val url: String, val paste: Boolean = false)
 
 /**
  * A bot's computer (`GET /api/bots/:id/computer`): the account's one computer, which every bot with a computer works

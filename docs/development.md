@@ -42,6 +42,17 @@ BOT_DOT_NATIVE_VIBE_APP_SERVER=/path/to/vibe-app-server BOT_DOT_NATIVE_VIBE_LONG
   test/vibe-tools.test.js test/vibe-roles.test.js
 ```
 
+## Antigravity pilot (operator switch)
+
+An operator can run one bot's chat on Google's Antigravity CLI, `agy` ([ADR 352](adr/352-one-installed-bot-can-reply-through-the-antigravity-cli.md)). It is not a connection a person chooses and nothing in the apps shows it. Set `BOT_DOT_AGY_PILOT_BOT` to the bot's id and `BOT_DOT_AGY_MODEL` to a model the signed-in Google account offers, in `.env` next to `compose.yaml`; botdot does the rest on start. The pinned release (1.5.29) is downloaded into the `bot-dot-runtime` volume and checked against its SHA-256; the image never holds it, because Google's licence does not allow that. Until the account connection exists, sign `agy` in by hand on the machine (`antigravity acp --login --gemini-dir=<folder>`) and set `BOT_DOT_AGY_SIGNIN_DIR` to that folder: each run starts from a copy of it. Only the owner's text messages to that bot go through `agy`, and it has one tool, `list_jobs`. Unset the two variables to stop.
+
+For development, `AGY_BIN` names an `antigravity` executable instead of the download. The tests run the real binary against a fake model server, in a few seconds; they say why they skip when there is none. `BOT_DOT_AGY_LONG_MS=600000` also runs a tool call of 10 minutes.
+
+```sh
+BOT_DOT_NATIVE_AGY=/path/to/antigravity node --test --test-concurrency=1 test/agy-install.test.js test/agy-pilot.test.js
+# or let the test download the pinned release: BOT_DOT_AGY_FETCH=1 node --test ...
+```
+
 ## Tests
 
 `npm test` runs them, except the installer's (`test/installer*.test.js`: install.sh on a stand-in machine, two thirds of all the test time, Linux only), and says so: `make installer-test` runs those alone, `BOT_DOT_INSTALLER_TESTS=1 npm test` runs everything, as CI does when a pull request changes what the installer reads and on every run that is not a pull request. It takes about 2 minutes (two tests wait out a real one-minute schedule). Each test file starts real botdot servers on free ports with scratch data folders and their own vault keys, and a stand-in for Claude (`test/fixtures/fake-claude.js`), so they never touch your data or cost anything. When they are done, `npm test` checks that no stand-in Claude of this checkout was left running, and fails if one was (`test/run.js`). They cover bots and runs, bots messaging each other, the Chief's suggestions and answer buttons, the quiet phone, backups and restoring, memory, attached files, jobs, quiet scheduled runs, the bots' computers, the vault, who may use botdot, and the apps' updates (phone and Mac).

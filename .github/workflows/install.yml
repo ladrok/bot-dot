@@ -18,6 +18,11 @@ on:
       - lib/vibe-*.js
       - lib/mistral-api-key.js
       - lib/mcp-sessions.js
+      - lib/routes/mcp.js
+      - lib/agy-*.js
+      - test/agy-*.test.js
+      - test/fixtures/agy-binary.js
+      - test/fixtures/fake-gemini-gateway.js
       - lib/routes/vibe.js
       - lib/privilege-broker.js
       - test/vibe-runtime.test.js
@@ -148,6 +153,14 @@ jobs:
           -e BOT_DOT_TEST_VIBE_BROKER=1
           botdot-ci-server node --test --test-concurrency=1
           test/vibe-runtime.test.js test/mistral-api-key.test.js test/vibe-tools.test.js test/vibe-roles.test.js
+      - name: Download the pinned Antigravity CLI and run it under the Linux privilege broker
+        run: >-
+          docker run --rm
+          --mount "type=bind,source=$PWD/test,target=/opt/bot-dot/test,readonly"
+          -e CI=true
+          -e BOT_DOT_TEST_AGY_BROKER=1
+          botdot-ci-server node --test --test-concurrency=1
+          test/agy-install.test.js test/agy-pilot.test.js
       - name: Install, enable and roll back Mistral on the packaged server
         run: make install-real
         env:

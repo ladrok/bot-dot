@@ -69,6 +69,9 @@ RUN --mount=from=uv,source=/uv,target=/usr/local/bin/uv \
 COPY --from=micromamba --chown=60400:60400 --chmod=0550 /micromamba /usr/local/bin/micromamba
 RUN micromamba --version
 
+# Where the runtime volume is mounted (compose.yaml): what is downloaded at install, as the Antigravity CLI whose licence forbids shipping it.
+RUN mkdir -p -m 755 /opt/botdot-runtime
+
 # The bge-m3 embedding model (about 635 MB, MIT licence), published by the llama.cpp project.
 # Readable by every user: a file added from a link is its owner's alone (0600, root), and botdot's server, which
 # starts llama-server with it, has not been root since it got its own user. Its folder is made first, so that

@@ -46,6 +46,10 @@ services:
       BOT_DOT_HELPER_SOCKET: /run/botdot/helper.sock
       # Operator opt-in for the account's Mistral connection.
       BOT_DOT_VIBE_ENABLED: ${BOT_DOT_VIBE_ENABLED:-}
+      # Operator pilot (docs/development.md): one bot's chat on the Antigravity CLI, which is downloaded into the runtime volume.
+      BOT_DOT_AGY_PILOT_BOT: ${BOT_DOT_AGY_PILOT_BOT:-}
+      BOT_DOT_AGY_MODEL: ${BOT_DOT_AGY_MODEL:-}
+      BOT_DOT_AGY_SIGNIN_DIR: ${BOT_DOT_AGY_SIGNIN_DIR:-}
       # How long a command in Claude Code's Bash may run (ADR 131): empty is the default, 0 no limit.
       BOT_DOT_BASH_MAX_SECONDS: ${BOT_DOT_BASH_MAX_SECONDS:-}
       # The push relay the iOS app's notifications go through (ADR 150): empty sends them nothing.
@@ -56,6 +60,7 @@ services:
       - ./data:/data                                # bots, runs, memory, skills, vault (encrypted)
       - bot-dot-config:/config                      # the vault's encryption key, kept apart from the data
       - bot-dot-home:/root                          # application sign-ins migrated; legacy Docker credentials stay root-only
+      - bot-dot-runtime:/opt/botdot-runtime         # runtimes downloaded at install, never in the image (the Antigravity CLI: ADR 352)
       - bot-dot-helper:/run/botdot:ro                # connect only; helper owns directory and socket
       # The front door's way in: a folder only this server's user and the front door may enter (install.sh).
       - ${BOT_DOT_FRONT_DOOR_FOLDER:-./front-door}:/run/front-door
@@ -97,6 +102,7 @@ services:
       - ${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock
 
 volumes:
+  bot-dot-runtime:
   bot-dot-config:
   bot-dot-home:
   bot-dot-helper:

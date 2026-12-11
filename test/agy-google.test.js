@@ -157,7 +157,7 @@ test('a bot on a Google model answers its owner\'s chat, and the token it renewe
   assert.match(kept, /renewed/);
   assert.deepEqual(gwTokens(c.gw), []);
   await waitFor(() => !fs.existsSync(c.area(bot)) || !fs.readdirSync(c.area(bot)).some((name) => name.startsWith('botdot-agy-')), { what: 'the run\'s folder to go' });
-  // Other bots are not on it, and the bot's other work (a button's request, a job, a group's turn) is the same run on the same model (ADR 357).
+  // Other bots are not on it, and the bot's other work (a button's request, a job, a group's turn) is the same run on the same model (ADR 358).
   srv.reply('Another connection answered.');
   assert.equal((await srv.finished((await c.chat(other, 'OTHER_CHAT')).id)).result, 'Another connection answered.');
   const tile = await srv.api('/dashboard/tiles', { method: 'POST', body: { kind: 'button', title: 'Hi', bot: bot.id, do: { type: 'bot', message: 'GOOGLE_TILE: hi' } } });

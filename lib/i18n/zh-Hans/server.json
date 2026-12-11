@@ -957,5 +957,6 @@
   "Explaining an app's error": "解释应用的错误",
   "A project's team proposal": "项目的团队提案",
   "This background work": "这项后台工作",
-  "{feature} can't run on your Google sign-in. It needs another connection in Models.": "{feature}无法通过你的 Google 登录运行，需要在“模型”中使用其他连接。"
+  "{feature} can't run on your Google sign-in. It needs another connection in Models.": "{feature}无法通过你的 Google 登录运行，需要在“模型”中使用其他连接。",
+  "Background calls can't run on a Google model. Choose another model.": "后台调用无法在 Google 模型上运行。请选择其他模型。"
 }

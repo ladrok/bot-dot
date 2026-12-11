@@ -1,4 +1,4 @@
-// The Chief of Staff, groups, shared rooms and scheduled jobs on the account's Google connection (ADR 357), next to Claude, Codex and Vibe.
+// The Chief of Staff, groups, shared rooms and scheduled jobs on the account's Google connection (ADR 358), next to Claude, Codex and Vibe.
 // The real pinned `agy` runs against a fake Gemini server; Codex, Vibe and Claude are the stand-ins of their own tests. Nothing here
 // reaches Google or needs a Google account (only `agy --login` is a stand-in). Run with BOT_DOT_NATIVE_AGY=<antigravity>, or
 // BOT_DOT_AGY_FETCH=1 to download the pinned release.

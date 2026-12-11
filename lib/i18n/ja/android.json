@@ -770,5 +770,7 @@
   "Come back here and paste it.": "ここに戻って貼り付けてください。",
   "The code or the page address": "コードまたはページのアドレス",
   "Sign in with Google": "Googleでサインイン",
-  "Work on Google models will wait until you sign in again or choose another model.": "Googleモデルでの作業は、再度サインインするか別のモデルを選ぶまで待機します。"
+  "Work on Google models will wait until you sign in again or choose another model.": "Googleモデルでの作業は、再度サインインするか別のモデルを選ぶまで待機します。",
+  "Background model": "バックグラウンドのモデル",
+  "Automatic choice": "自動で選択"
 }

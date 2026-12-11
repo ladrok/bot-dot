@@ -1414,6 +1414,8 @@ private fun guardedWords(action: String): CardWords = when (action) {
 
 @Serializable
 data class AppSettings(val defaultModel: String = "", val defaultEffort: String = "", val chiefModel: String = "", val chiefEffort: String = "", val chiefRules: String = "",
+                       /** The background model (ADR 357): null from a server without it, and not sent; "" is Automatic. */
+                       val backgroundModel: String? = null,
                        /** The library skills the owner gave the Chief (ChiefSkills); null from a server without them, and not sent. */
                        val chiefSkills: List<String>? = null,
                        /** Advanced (ADR 205): null from a server without it, and not sent unless changed. */

@@ -957,5 +957,6 @@
   "Explaining an app's error": "アプリのエラーの説明",
   "A project's team proposal": "プロジェクトのチーム案",
   "This background work": "このバックグラウンドの処理",
-  "{feature} can't run on your Google sign-in. It needs another connection in Models.": "{feature}はGoogleのサインインでは実行できません。モデルで別の接続が必要です。"
+  "{feature} can't run on your Google sign-in. It needs another connection in Models.": "{feature}はGoogleのサインインでは実行できません。モデルで別の接続が必要です。",
+  "Background calls can't run on a Google model. Choose another model.": "バックグラウンドの呼び出しは Google のモデルでは実行できません。別のモデルを選んでください。"
 }

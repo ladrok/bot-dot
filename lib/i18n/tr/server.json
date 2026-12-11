@@ -1006,5 +1006,6 @@
   "Explaining an app's error": "Bir uygulama hatasını açıklama",
   "A project's team proposal": "Bir projenin ekip önerisi",
   "This background work": "Bu arka plan işi",
-  "{feature} can't run on your Google sign-in. It needs another connection in Models.": "{feature} Google girişinle çalışamaz. Bunun için Modeller'de başka bir bağlantı gerekir."
+  "{feature} can't run on your Google sign-in. It needs another connection in Models.": "{feature} Google girişinle çalışamaz. Bunun için Modeller'de başka bir bağlantı gerekir.",
+  "Background calls can't run on a Google model. Choose another model.": "Arka plan çağrıları bir Google modelinde çalışamaz. Başka bir model seç."
 }

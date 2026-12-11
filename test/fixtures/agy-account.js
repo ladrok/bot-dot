@@ -1,4 +1,4 @@
-// The Antigravity CLI as the tests of the account's Google connection run it (ADR 356, ADR 357): the real pinned binary, with `--login`
+// The Antigravity CLI as the tests of the account's Google connection run it (ADR 356, ADR 358): the real pinned binary, with `--login`
 // answered by a stand-in (the real Google login needs a real account) and the tokens renewed while a `renew` file exists.
 const fs = require('node:fs');
 const os = require('node:os');

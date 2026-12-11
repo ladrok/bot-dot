@@ -975,5 +975,6 @@
   "Explaining an app's error": "Объяснение ошибки приложения",
   "A project's team proposal": "Предложение команды для проекта",
   "This background work": "Эта фоновая работа",
-  "{feature} can't run on your Google sign-in. It needs another connection in Models.": "{feature}: это не может работать через ваш вход в Google. Нужно другое подключение в разделе «Модели»."
+  "{feature} can't run on your Google sign-in. It needs another connection in Models.": "{feature}: это не может работать через ваш вход в Google. Нужно другое подключение в разделе «Модели».",
+  "Background calls can't run on a Google model. Choose another model.": "Фоновые вызовы не могут работать на модели Google. Выберите другую модель."
 }

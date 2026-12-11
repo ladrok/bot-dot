@@ -975,5 +975,6 @@
   "Explaining an app's error": "Expliquer l'erreur d'une app",
   "A project's team proposal": "La proposition d'équipe d'un projet",
   "This background work": "Ce travail en arrière-plan",
-  "{feature} can't run on your Google sign-in. It needs another connection in Models.": "{feature} ne peut pas passer par ta connexion à Google. Il faut une autre connexion dans Modèles."
+  "{feature} can't run on your Google sign-in. It needs another connection in Models.": "{feature} ne peut pas passer par ta connexion à Google. Il faut une autre connexion dans Modèles.",
+  "Background calls can't run on a Google model. Choose another model.": "Les appels en arrière-plan ne peuvent pas utiliser un modèle Google. Choisis un autre modèle."
 }

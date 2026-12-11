@@ -957,5 +957,6 @@
   "Explaining an app's error": "Menjelaskan galat aplikasi",
   "A project's team proposal": "Usulan tim untuk proyek",
   "This background work": "Tugas latar belakang ini",
-  "{feature} can't run on your Google sign-in. It needs another connection in Models.": "{feature} tidak bisa berjalan dengan proses masuk Google-mu. Tugas ini memerlukan koneksi lain di Model."
+  "{feature} can't run on your Google sign-in. It needs another connection in Models.": "{feature} tidak bisa berjalan dengan proses masuk Google-mu. Tugas ini memerlukan koneksi lain di Model.",
+  "Background calls can't run on a Google model. Choose another model.": "Panggilan latar belakang tidak bisa berjalan di model Google. Pilih model lain."
 }

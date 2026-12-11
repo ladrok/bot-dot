@@ -966,5 +966,6 @@
   "Explaining an app's error": "De fout van een app uitleggen",
   "A project's team proposal": "Het teamvoorstel voor een project",
   "This background work": "Dit werk op de achtergrond",
-  "{feature} can't run on your Google sign-in. It needs another connection in Models.": "{feature} kan niet via je Google-login draaien. Daarvoor is een andere verbinding nodig in Modellen."
+  "{feature} can't run on your Google sign-in. It needs another connection in Models.": "{feature} kan niet via je Google-login draaien. Daarvoor is een andere verbinding nodig in Modellen.",
+  "Background calls can't run on a Google model. Choose another model.": "Achtergrondaanroepen kunnen niet op een Google-model draaien. Kies een ander model."
 }

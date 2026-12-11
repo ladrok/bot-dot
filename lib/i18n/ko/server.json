@@ -957,5 +957,6 @@
   "Explaining an app's error": "앱 오류 설명하기",
   "A project's team proposal": "프로젝트 팀 제안",
   "This background work": "이 백그라운드 작업",
-  "{feature} can't run on your Google sign-in. It needs another connection in Models.": "{feature}은(는) Google 로그인으로 실행할 수 없어요. 모델에서 다른 연결이 필요해요."
+  "{feature} can't run on your Google sign-in. It needs another connection in Models.": "{feature}은(는) Google 로그인으로 실행할 수 없어요. 모델에서 다른 연결이 필요해요.",
+  "Background calls can't run on a Google model. Choose another model.": "백그라운드 호출은 Google 모델에서 실행할 수 없어요. 다른 모델을 선택해 주세요."
 }

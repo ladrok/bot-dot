@@ -2213,5 +2213,8 @@
   "Trying it": "Testando",
   "Putting it on the Board": "Colocando no quadro",
   "Not built": "Não criado",
-  "Building": "Criando"
+  "Building": "Criando",
+  "The model of botdot's short background calls, such as who answers in a group. Used when Jev isn't chosen or doesn't answer.": "O modelo das chamadas curtas que o botdot faz em segundo plano, como decidir quem responde num grupo. Usado quando o Jev não está escolhido ou não responde.",
+  "Background model": "Modelo em segundo plano",
+  "Automatic choice": "Escolha automática"
 }

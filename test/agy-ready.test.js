@@ -1,4 +1,4 @@
-// agy answers session/new before it has taken in the tools its MCP servers listed (ADR 357): a turn's prompt waits until each of the run's
+// agy answers session/new before it has taken in the tools its MCP servers listed (ADR 358): a turn's prompt waits until each of the run's
 // tool servers has answered agy its tools/list, and a moment after. A stand-in for agy's side of the protocol, so no binary is needed.
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');

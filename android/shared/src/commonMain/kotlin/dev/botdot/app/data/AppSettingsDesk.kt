@@ -29,6 +29,20 @@ object AppSettingsRules {
     fun efforts(info: SettingsInfo, model: String = info.settings.defaultModel): List<Option> =
         listOf(Option("", if (info.provider == null && !info.mixed) tr("Claude Code's default") else tr("Default"))) + info.availableEfforts(model).map { Option(it.id, it.label) }
 
+    /** The background model's row (ADR 357), from a server that has it. */
+    const val BACKGROUND_MODEL = "background-model"
+    fun showsBackgroundModel(features: List<String>?): Boolean = features?.contains(BACKGROUND_MODEL) == true
+
+    /**
+     * The background model's choices (ADR 357): Automatic choice, then every model the pickers offer but Google's (a short
+     * background call never runs on the Antigravity CLI).
+     */
+    fun backgroundModels(info: SettingsInfo): List<Option> = listOf(Option("", tr("Automatic choice"))) +
+        info.models.filter { it.provider != "agy-google" && !it.id.startsWith("agy:") }.map { Option(it.id, it.label.ifBlank { it.id }, it.group) }
+
+    /** What the background model's row says: Automatic, or the chosen model's name. */
+    fun backgroundModelLabel(info: SettingsInfo): String = info.settings.backgroundModel.orEmpty().let { if (it.isEmpty()) tr("Automatic choice") else info.modelLabel(it) }
+
     /** botdot's address as its row says it: without the scheme and the last slash. */
     fun address(baseUrl: String): String = baseUrl.removePrefix("https://").removePrefix("http://").trimEnd('/')
 }
@@ -148,6 +162,9 @@ class AppSettingsDesk(private val api: Api, private val store: Store) {
 
     /** The account's default model, saved as it is picked. */
     suspend fun setModel(id: String) = save(_state.value.info.settings.copy(defaultModel = id))
+
+    /** The background model (ADR 357), saved as it is picked; "" is Automatic. */
+    suspend fun setBackgroundModel(id: String) = save(_state.value.info.settings.copy(backgroundModel = id))
 
     /** The account's default reasoning, saved as it is picked. */
     suspend fun setEffort(id: String) = save(_state.value.info.settings.copy(defaultEffort = id))

@@ -2094,5 +2094,6 @@
   "Building": "制作中",
   "The model of botdot's short background calls, such as who answers in a group. Used when Jev isn't chosen or doesn't answer.": "botdot 在后台进行的简短调用所用的模型，例如决定群组里由谁回答。未选择 Jev 或 Jev 没有回应时使用。",
   "Background model": "后台模型",
-  "Automatic choice": "自动选择"
+  "Automatic choice": "自动选择",
+  "Not available": "不可用"
 }

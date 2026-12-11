@@ -68,7 +68,7 @@ async function account(t, { env = {}, claude = true, others = true } = {}) {
   if (others) fs.writeFileSync(path.join(dir, 'config', 'codex-api-key'), 'openai-test-key', { mode: 0o600 });
   const wrap = wrapper(t, found.bin);
   const runtime = {
-    BOT_DOT_AGY_ENABLED: '1', AGY_BIN: wrap.bin, BOT_DOT_AGY_TEST_GATEWAY: gw.url,
+    AGY_BIN: wrap.bin, BOT_DOT_AGY_TEST_GATEWAY: gw.url,
     ...(others ? { CODEX_BIN: CODEX, BOT_DOT_TEST_OPENAI_URL: codexProvider.url, BOT_DOT_VIBE_ENABLED: '1', VIBE_APP_SERVER_BIN: VIBE, BOT_DOT_TEST_MISTRAL_URL: mistral.url } : {}),
     ...(claude ? { CLAUDE_CODE_OAUTH_TOKEN: 'claude-test-token' } : { CLAUDE_BIN: '/nonexistent/claude', CLAUDE_CODE_OAUTH_TOKEN: '' }),
     ...env,

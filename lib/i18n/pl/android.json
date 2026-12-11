@@ -1685,5 +1685,6 @@
   "Sign in with Google": "Zaloguj się przez Google",
   "Work on Google models will wait until you sign in again or choose another model.": "Praca na modelach Google zaczeka, aż zalogujesz się ponownie albo wybierzesz inny model.",
   "Background model": "Model w tle",
-  "Automatic choice": "Wybór automatyczny"
+  "Automatic choice": "Wybór automatyczny",
+  "Not available": "Niedostępne"
 }

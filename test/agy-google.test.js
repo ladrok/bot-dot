@@ -23,7 +23,7 @@ const id = (name) => `agy:google:${name}`;
 
 // What the fake model answers: a plain answer, unless `mode.chatFails` (a bot's turn) or `mode.checkFails` (the readiness turn) says
 // the request fails with that text, as Google's API answers a refused request.
-async function connection(t, { models = MODELS, env = {}, enabled = true } = {}) {
+async function connection(t, { models = MODELS, env = {} } = {}) {
   const found = await agyBinary();
   if (found.skip) return t.skip(found.skip) ?? null;
   const mode = { chatFails: null, checkFails: null, checks: 0 };
@@ -48,7 +48,7 @@ async function connection(t, { models = MODELS, env = {}, enabled = true } = {})
   });
   t.after(() => gw.close());
   const wrap = wrapper(t, found.bin);
-  const srv = await startServer({ broker: BROKER, env: { ...(enabled ? { BOT_DOT_AGY_ENABLED: '1' } : {}), AGY_BIN: wrap.bin, BOT_DOT_AGY_TEST_GATEWAY: gw.url, BOT_DOT_RUNS_MAX: '1', ...env } });
+  const srv = await startServer({ broker: BROKER, env: { AGY_BIN: wrap.bin, BOT_DOT_AGY_TEST_GATEWAY: gw.url, BOT_DOT_RUNS_MAX: '1', ...env } });
   t.after(() => srv.stop());
   const login = () => srv.api(`${ROUTE}/login`, { method: 'POST' });
   const paste = (code) => srv.api(`${ROUTE}/login/paste`, { method: 'POST', body: { code } });
@@ -124,15 +124,6 @@ test('the owner signs in with a link and a pasted code, and the models appear on
   assert.deepEqual(gwTokens(c.gw), [], 'the token reached no model request');
 });
 const gwTokens = (gw) => gw.requests.filter((r) => /FIXTURE_(REFRESH|ACCESS)/.test(r.text));
-
-test('without the operator\'s switch there is no Google sign-in', { timeout: 60_000 }, async (t) => {
-  const c = await connection(t, { enabled: false });
-  if (!c) return;
-  assert.equal((await c.srv.api('/version')).data.features.includes('agy-google'), false);
-  assert.equal((await c.srv.api(ROUTE)).status, 404);
-  assert.equal((await c.login()).status, 404);
-  assert.equal('agyGoogle' in (await c.srv.api('/setup')).data, false);
-});
 
 test('a bot on a Google model answers its owner\'s chat, and the token it renewed is kept', { timeout: 120_000 }, async (t) => {
   const c = await connection(t);

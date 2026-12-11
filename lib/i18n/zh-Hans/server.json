@@ -958,5 +958,10 @@
   "A project's team proposal": "项目的团队提案",
   "This background work": "这项后台工作",
   "{feature} can't run on your Google sign-in. It needs another connection in Models.": "{feature}无法通过你的 Google 登录运行，需要在“模型”中使用其他连接。",
-  "Background calls can't run on a Google model. Choose another model.": "后台调用无法在 Google 模型上运行。请选择其他模型。"
+  "Background calls can't run on a Google model. Choose another model.": "后台调用无法在 Google 模型上运行。请选择其他模型。",
+  "Google sign-in doesn't work while botdot runs as root. Run botdot as an ordinary user, as the installer sets it up.": "botdot 以 root 身份运行时，无法使用 Google 登录。请按安装程序的设置，以普通用户身份运行 botdot。",
+  "Google sign-in isn't available for this machine's system.": "此机器的系统无法使用 Google 登录。",
+  "botdot is getting Google sign-in ready. Look again in a few minutes.": "botdot 正在准备 Google 登录。请几分钟后再来看看。",
+  "botdot couldn't download what Google sign-in needs. It tries again every 30 minutes and at each restart: check that this machine can reach github.com.": "botdot 无法下载 Google 登录所需的内容。它会每 30 分钟以及每次重启时重试：请检查这台机器能否访问 github.com。",
+  "This server doesn't download what Google sign-in needs. Run botdot as the installer sets it up, or set AGY_BIN to Google's Antigravity CLI.": "此服务器不会下载 Google 登录所需的内容。请按安装程序的设置运行 botdot，或将 AGY_BIN 指向 Google 的 Antigravity CLI。"
 }

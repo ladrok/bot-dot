@@ -2155,5 +2155,6 @@
   "Building": "Wird gebaut",
   "The model of botdot's short background calls, such as who answers in a group. Used when Jev isn't chosen or doesn't answer.": "Das Modell für die kurzen Hintergrundaufrufe von botdot, etwa wer in einer Gruppe antwortet. Wird genutzt, wenn Jev nicht gewählt ist oder nicht antwortet.",
   "Background model": "Hintergrundmodell",
-  "Automatic choice": "Automatische Wahl"
+  "Automatic choice": "Automatische Wahl",
+  "Not available": "Nicht verfügbar"
 }

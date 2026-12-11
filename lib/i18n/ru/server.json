@@ -976,5 +976,10 @@
   "A project's team proposal": "Предложение команды для проекта",
   "This background work": "Эта фоновая работа",
   "{feature} can't run on your Google sign-in. It needs another connection in Models.": "{feature}: это не может работать через ваш вход в Google. Нужно другое подключение в разделе «Модели».",
-  "Background calls can't run on a Google model. Choose another model.": "Фоновые вызовы не могут работать на модели Google. Выберите другую модель."
+  "Background calls can't run on a Google model. Choose another model.": "Фоновые вызовы не могут работать на модели Google. Выберите другую модель.",
+  "Google sign-in doesn't work while botdot runs as root. Run botdot as an ordinary user, as the installer sets it up.": "Вход через Google не работает, пока botdot запущен от root. Запустите botdot от обычного пользователя, как это настраивает установщик.",
+  "Google sign-in isn't available for this machine's system.": "Вход через Google недоступен для системы этой машины.",
+  "botdot is getting Google sign-in ready. Look again in a few minutes.": "botdot готовит вход через Google. Загляните сюда через несколько минут.",
+  "botdot couldn't download what Google sign-in needs. It tries again every 30 minutes and at each restart: check that this machine can reach github.com.": "botdot не смог скачать то, что нужно для входа через Google. Он пробует снова каждые 30 минут и при каждом перезапуске: проверьте, что эта машина может подключиться к github.com.",
+  "This server doesn't download what Google sign-in needs. Run botdot as the installer sets it up, or set AGY_BIN to Google's Antigravity CLI.": "Этот сервер не скачивает то, что нужно для входа через Google. Запустите botdot так, как это настраивает установщик, или укажите в AGY_BIN Antigravity CLI от Google."
 }

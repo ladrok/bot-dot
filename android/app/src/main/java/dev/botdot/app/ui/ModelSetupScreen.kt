@@ -199,6 +199,8 @@ fun GoogleSignInControls(api: Api, connection: GoogleSignIn, onChanged: suspend 
             } finally { busy = false }
         }
     }
+    // Where Google's CLI can't run (ADR 359): the server's reason, and nothing to start.
+    if (!connection.available) { Hint(connection.reason); return }
     val link = connection.signIn?.link
     if (link != null) {
         SecondaryButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) } }) { Text(tr("Open Google's sign-in page")) }

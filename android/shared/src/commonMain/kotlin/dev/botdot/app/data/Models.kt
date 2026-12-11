@@ -1749,11 +1749,17 @@ typealias OpenAIProjectKey = ModelApiKey
 
 /** The owner's Google sign-in for the Antigravity CLI (ADR 356): `GET /api/setup/agy-google`. [signIn] is the one that waits for the owner's code. */
 @Serializable
-data class GoogleSignIn(val status: String = "disconnected", val modelCount: Int = 0, val backAt: String? = null, val signIn: GoogleLink? = null) {
+data class GoogleSignIn(
+    val status: String = "disconnected", val modelCount: Int = 0, val backAt: String? = null, val signIn: GoogleLink? = null,
+    // Why Google can't be used on this server, with status "unavailable" (ADR 359): the server's sentence, in the account's language.
+    val reason: String = "",
+) {
+    val available: Boolean get() = status != "unavailable"
     val label: String get() = when (status) {
         "ready" -> tr("Connected")
         "limited" -> tr("Temporarily on hold")
         "invalid" -> tr("Sign in again")
+        "unavailable" -> tr("Not available")
         else -> tr("Not connected")
     }
 }
@@ -1785,7 +1791,7 @@ data class SetupInfo(
     val modelReady: Boolean? = null,
     val customResponses: List<CustomResponsesConnection>? = null,
 ) {
-    val opensModelSetup: Boolean get() = !done && (chatgpt != null || ((openaiProjectKey != null || mistralApiKey != null || agyGoogle != null || customResponses != null) && !claude.loggedIn))
+    val opensModelSetup: Boolean get() = !done && (chatgpt != null || ((openaiProjectKey != null || mistralApiKey != null || agyGoogle?.available == true || customResponses != null) && !claude.loggedIn))
     val canFinishModelSetup: Boolean get() = modelReady ?: (chatgptReady || claude.loggedIn)
 }
 

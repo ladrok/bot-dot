@@ -3,12 +3,22 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
-const { startServer, makeBot, waitFor } = require('../helpers');
-const { mistralProvider, first, second, rejected, modelId, answer } = require('../fixtures/mistral-api-key');
+const { fakeConnectedApp, startServer, makeBot, waitFor } = require('../helpers');
+const { mistralProvider, first, second, rejected, modelId, answer, streamReply } = require('../fixtures/mistral-api-key');
 
 (async () => {
-  const upstream = await mistralProvider();
-  const srv = await startServer({ env: { BOT_DOT_REACH: 'local', BOT_DOT_VIBE_ENABLED: '1',
+  const mail = { recipient_email: 'fixture@example.invalid', subject: 'Mistral fixture approval', body: 'Synthetic message.' };
+  const app = await fakeConnectedApp({ connected: ['gmail'] });
+  const upstream = await mistralProvider({ onChat(res, body) {
+    if (body.messages.some(message => message.role === 'tool')) {
+      streamReply(res, body.model, { text: 'I sent the synthetic message.' });
+      return true;
+    }
+    if (body.messages.at(-1)?.content !== 'Send the synthetic message.') return false;
+    streamReply(res, body.model, { tool: { name: 'connector_run', input: { app: 'gmail', action: 'GMAIL_SEND_EMAIL', arguments: mail } } });
+    return true;
+  } });
+  const srv = await startServer({ env: { ...app.env, BOT_DOT_REACH: 'local', BOT_DOT_VIBE_ENABLED: '1',
     BOT_DOT_TEST_MISTRAL_URL: upstream.url, VIBE_APP_SERVER_BIN: path.join(__dirname, '../fixtures/fake-vibe-app-server.js'),
   } });
   let browser;
@@ -55,7 +65,8 @@ const { mistralProvider, first, second, rejected, modelId, answer } = require('.
     assert.equal((await srv.api('/settings')).data.settings.defaultModel, modelId);
 
     assert.equal((await srv.api('/settings', { method: 'PUT', body: { advanced: true } })).status, 200);
-    const bot = await makeBot(srv, { name: 'Job notes' });
+    await app.connect(srv);
+    const bot = await makeBot(srv, { name: 'Job notes', connectors: ['gmail'] });
     await page.goto(`${srv.base}/#bot/${bot.id}`, { waitUntil: 'domcontentloaded' });
     await page.locator('#bot-settings').click();
     await page.locator('#bs-model summary').click();
@@ -65,6 +76,20 @@ const { mistralProvider, first, second, rejected, modelId, answer } = require('.
     await page.locator('#view-bot textarea').fill('Read the jobs.');
     await page.locator('#view-bot .send-btn').click();
     await page.locator('#bot-thread').getByText(answer).waitFor();
+
+    await page.locator('#view-bot textarea').fill('Send the synthetic message.');
+    await page.locator('#view-bot .send-btn').click();
+    await waitFor(async () => (await srv.api('/asks')).data.some(card => card.kind === 'connector-action'), { what: 'the Vibe approval card' });
+    await page.locator('#needs-open').click();
+    const approval = page.locator('#view-needs .need-card').filter({ hasText: mail.subject });
+    await approval.getByText(mail.recipient_email, { exact: true }).waitFor();
+    const sentMail = () => app.executed.filter(entry => entry.action === 'GMAIL_SEND_EMAIL');
+    assert.deepEqual(sentMail(), []);
+    await approval.getByRole('button', { name: 'Allow once' }).click();
+    await approval.waitFor({ state: 'hidden' });
+    await page.goto(`${srv.base}/#bot/${bot.id}`, { waitUntil: 'domcontentloaded' });
+    await page.locator('#bot-thread').getByText('I sent the synthetic message.').waitFor();
+    assert.deepEqual(sentMail(), [{ action: 'GMAIL_SEND_EMAIL', args: mail }]);
 
     await page.goto(`${srv.base}/#settings`, { waitUntil: 'domcontentloaded' });
     const models = page.locator('#settings-model');
@@ -84,5 +109,6 @@ const { mistralProvider, first, second, rejected, modelId, answer } = require('.
     await browser?.close();
     await srv.stop();
     await upstream.close();
+    app.close();
   }
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -1,11 +1,11 @@
 # ADR-347: One installed bot can reply through Vibe
 
-- **Status:** Accepted for the operator pilot (2026-12-11).
+- **Status:** Pilot retired by [ADR 351](351-vibe-runs-through-the-accounts-mistral-connection.md).
 - **Builds on:** [ADR 014](014-botdots-memory-is-the-only-memory-a-bot-keeps.md), [ADR 040](040-a-waiting-message-is-steered-into-the-run-at-its-next-tool-call.md), [ADR 042](042-a-reply-is-sent-as-it-is-written-on-the-streams-that-follow-it.md), [ADR 270](270-a-runs-tools-are-served-by-botdot-itself-over-mcps-streamable-http.md) and [ADR 338](338-codex-runs-alongside-claude-code.md).
 
 ## Decision
 
-An operator opts one bot per account into Vibe by selecting its ID and a Mistral model. Text messages the owner sends to that bot in its own chat use Vibe. The selected engine is recorded in the run. Failures stay with that run. Other work uses its configured connection. [Pilot setup](../development.md#vibe-pilot).
+The pilot let an operator select one bot per account and a Mistral model. Text messages the owner sent to that bot in its own chat used Vibe. The selected engine was recorded in the run. Failures stayed with that run. Other work used its configured connection.
 
 Botdot ships Vibe 3.2.2 with a separate Python runtime in its Linux server image. It starts one app-server process per turn with stdio protocol 1 and verifies the reported Vibe version. On Linux, the privilege broker launches only the configured executable, for the selected bot, as that bot's user. The run has a fresh Vibe home, an empty working directory inside it, and an ephemeral session. The main assignment and eligible chat history come from botdot. The configuration disables Vibe's project context, session logging, native shell and file tools, and background features. Botdot removes the run home on exit and sweeps abandoned homes on startup.
 

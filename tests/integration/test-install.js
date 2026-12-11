@@ -354,7 +354,7 @@ function createStage(label, { keep = false } = {}) {
   };
   const stage = {
     temp, step,
-    server: () => image('server', buildServer),
+    server: () => process.env.INSTALL_REAL_SERVER_IMAGE || image('server', buildServer),
     computer: () => image('computer', buildComputer),
 
     async machine() {

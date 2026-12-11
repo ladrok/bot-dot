@@ -235,6 +235,25 @@ No subscription? Choose **Use an API key instead** and paste an Anthropic API ke
 
 Your bots run unattended under that sign-in: scheduled jobs run while you sleep, and bots hand work to each other. Before you rely on that, read what Anthropic's terms say about automated use of a subscription: [Claude Code's legal and compliance page](https://code.claude.com/docs/en/legal-and-compliance) and the [Consumer Terms](https://www.anthropic.com/legal/consumer-terms).
 
+## Connect Mistral
+
+Mistral starts disabled. On a self-hosted installation authorized to use the integration, add `BOT_DOT_VIBE_ENABLED=1` to the account's `.env`, then recreate its server. Replace `ann` below with the account name.
+
+```sh
+sudo DOCKER_HOST=unix:///run/botdot-accounts/ann/docker.sock docker compose \
+  --project-directory /var/lib/botdot/accounts/ann up -d --no-deps bot-dot
+```
+
+Open **Setup** or **Settings → Models**, connect the account's Mistral API key, then select a verified model for a bot, the Chief of Staff or the account default. The account keeps the key encrypted and shows only a hint. Former pilot bots pick their model here too. Once you verify the new connection, remove `BOT_DOT_VIBE_PILOT_BOT` and `BOT_DOT_VIBE_MODEL` from the account's `.env`, delete the retired `/config/vibe-api-key` from that account's server configuration volume and revoke the old key in Mistral if it was dedicated to the pilot.
+
+Verify on a test account with synthetic files and a test connected app. Check that the key discovers a model and a chat streams a reply. Ask the bot to read a synthetic workspace file, then issue a connected-app action against the test app. Wait over 60 seconds before approving it in **Needs you** and check that the action runs once and the chat finishes. Stop a second turn while it waits on its tool and check that its card and run end. Replace the test key in **Models**, send another chat and confirm it replies. Repeat with a Mistral-only account and one with Claude and Codex connected.
+
+Check setup, model selection, chat and **Needs you** on the web, Android and desktop. On iOS, connect the key on the web first, then check the Settings model picker, chat and **Needs you** in the app.
+
+To roll back, first move the account default, Chief and any affected bots to another connected model in **Models**. Disconnect the Mistral key there if access should be removed. Remove `BOT_DOT_VIBE_ENABLED` from the account's `.env` and recreate the account server with the command above. Open **Models** and check that the Mistral connection has gone from the options.
+
+The packaged runtime and harness carry the Apache-2.0 license and their notices. The Mistral API has its own terms. Obtain Mistral's written authorization before offering the integration to other customers where §2.2(i) requires it. On botdot-managed installations the connection stays disabled. [Vibe source](https://github.com/mistralai/mistral-vibe), [Mistral commercial terms](https://legal.mistral.ai/terms/commercial-terms-of-service/), [ADR 351](adr/351-vibe-runs-through-the-accounts-mistral-connection.md).
+
 ## Reach botdot
 
 - **On a public domain,** Caddy fetches the certificate by itself once the domain's DNS points at the machine and ports 80, 443 and 8443 are open. Until then the installer says that Caddy doesn't answer yet.

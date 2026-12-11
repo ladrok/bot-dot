@@ -44,6 +44,11 @@ async function mistralProvider({ onChat } = {}) {
       { id: 'mistral-archived', archived: true, capabilities: { completion_chat: true, function_calling: true } },
     ] }));
     if (req.url !== '/v1/chat/completions' || !visible.has(body?.model) || !body?.stream) return res.writeHead(400).end();
+    // Mistral's Chat Completions accepts the stream index on response deltas only.
+    if (body.messages.some(message => message.role === 'assistant' && message.tool_calls?.some(call => Object.hasOwn(call, 'index')) ||
+        message.role === 'tool' && Object.hasOwn(message, 'name'))) {
+      return res.writeHead(400).end();
+    }
     if (denied.has(body.model)) return res.writeHead(403).end();
     if (body.messages.at(-1)?.content === 'HOLD_MISTRAL') {
       held = true;

@@ -14,8 +14,10 @@
 // only the cases whose name contains it; INSTALL_REAL_SHARD=N/M the Nth of M shares of them, every Mth case from the
 // Nth (install.yml runs the shares on machines of their own); INSTALL_REAL_KEEP leaves the machines there to look at a
 // failure.
+// INSTALL_REAL_SERVER_IMAGE uses an already built server image for the selected cases.
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
+const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const passkey = require('../../test/fixtures/soft-passkey');
 const { createStage, until, REGISTRY, SERVER, DESKTOP, DOMAIN, ADMIN, DIR, REGISTRY_IMAGE } = require('./test-install');
@@ -438,6 +440,7 @@ const cases = [
       assert.equal(version.status, 200);
       assert.notEqual(version.body.frontDoor, true, "the account's own botdot server answers");
       assert.ok(version.body.features.includes('chatgpt-plan'), 'the local account server offers ChatGPT plan sign-in');
+      assert.ok(!version.body.features.includes('mistral-api-key'), 'Mistral starts disabled');
       const status = local('GET', '/api/status');
       assert.equal(status.body.docker.ok, true, `botdot reaches Docker through its helper: ${JSON.stringify(status.body.docker)}`);
       assert.equal(status.body.docker.image, true, "and sees the bots' computer image");
@@ -447,10 +450,55 @@ const cases = [
       assert.equal(session.body.account, ADMIN);
       assert.equal(session.body.admin, false, 'no admin page');
 
+      const mistralAvailable = () => local('GET', '/api/version').body.features?.includes('mistral-api-key');
+      const recreate = () => machine.account(ADMIN, 'compose', '--project-directory', HOME, 'up', '-d', '--no-deps', 'bot-dot');
+      const accountImage = () => machine.exec('sh', '-c', `sed -n 's/^BOT_DOT_IMAGE=//p' ${HOME}/.env`);
+      const packaged = Boolean(process.env.INSTALL_REAL_SERVER_IMAGE);
+      let updated;
+      if (packaged) {
+        stage.step('enabling Mistral on the installed server');
+        machine.exec('sh', '-c', `echo BOT_DOT_VIBE_ENABLED=1 >> ${HOME}/.env`);
+        recreate();
+        await until('Mistral in Models', mistralAvailable);
+        assert.deepEqual(local('GET', '/api/setup/mistral-api-key').body, { status: 'disconnected' });
+
+        stage.step('running pinned Vibe in the account’s gVisor runtime');
+        const beside = `${HOME}/vibe-tests`;
+        const copied = spawnSync('docker', ['cp', path.join(__dirname, '../../test'), `${machine.name}:${beside}`], { encoding: 'utf8' });
+        assert.equal(copied.status, 0, copied.stderr);
+        const probe = machine.account(ADMIN, 'create', '--runtime', 'runsc-uds', '--network', 'none',
+          '--cap-drop', 'ALL', ...['CHOWN', 'DAC_OVERRIDE', 'FOWNER', 'SETGID', 'SETUID', 'KILL'].flatMap(cap => ['--cap-add', cap]),
+          '--security-opt', 'no-new-privileges:true',
+          '-e', 'BOT_DOT_NATIVE_VIBE_APP_SERVER=/opt/vibe/bin/vibe-app-server', '-e', 'BOT_DOT_TEST_VIBE_BROKER=1',
+          accountImage(), 'node', '--test', '--test-name-pattern=^pinned Vibe answers|^Linux isolates', 'test/vibe-runtime.test.js');
+        try {
+          machine.account(ADMIN, 'cp', beside, `${probe}:/opt/bot-dot/test`);
+          const runtime = machine.account(ADMIN, 'start', '--attach', probe);
+          assert.match(runtime, /tests 2[\s\S]*pass 2/);
+        } finally { machine.account(ADMIN, 'rm', '-fv', probe); }
+
+        stage.step('publishing a second signed server image');
+        machine.inner('create', '--name', 'vibe-next', stage.server());
+        machine.inner('commit', '--change', 'LABEL dev.botdot.test.vibe-release=2', 'vibe-next', 'vibe-next:latest');
+        machine.inner('rm', '-v', 'vibe-next');
+        machine.publish('vibe-next:latest', `${SERVER}:latest`);
+        updated = machine.sign(`${SERVER}:latest`, { app: 'server', version: 2, revision: '2'.repeat(40) });
+        assert.notEqual(updated, accountImage());
+      }
+
       stage.step('install.sh again');
       const again = machine.install({ BOT_DOT_REACH: 'local', BOT_DOT_IMAGE: `${SERVER}:latest`, BOT_DOT_COMPUTER_IMAGE: `${DESKTOP}:latest` });
       assert.deepEqual(lineOf(again), { origin: ORIGIN }, 'once the account is made, no sign-up address');
       assert.equal(local('GET', '/api/version').status, 200, 'the same browser is still signed in: account and passkey kept');
+      if (packaged) {
+        assert.equal(mistralAvailable(), true, 'the installer preserves the Mistral opt-in');
+        assert.equal(accountImage(), updated, 'the account switched to the new signed digest');
+        stage.step('rolling back the Mistral opt-in');
+        machine.exec('sed', '-i', '/^BOT_DOT_VIBE_ENABLED=/d', `${HOME}/.env`);
+        recreate();
+        await until('the restarted account without Mistral', () => mistralAvailable() === false);
+        assert.equal(local('GET', '/front-door/session').body.account, ADMIN);
+      }
     },
   },
   {

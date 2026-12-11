@@ -78,7 +78,7 @@ jobs:
           ^lib/i18n/(index\.js|languages\.json|elision\.js)$
           ^lib/(vibe-(run|socket|runtime)|mistral-api-key|routes/vibe|privilege-broker)\.js$
           ^lib/mcp-sessions\.js$
-          ^test/(vibe-(pilot|roles|tools)\.test|mistral-api-key\.test|fixtures/(fake-vibe-app-server|mistral-api-key))\.js$
+          ^test/(vibe-(runtime|roles|tools)\.test|mistral-api-key\.test|fixtures/(fake-vibe-app-server|mistral-api-key|openai-project-key|fake-codex))\.js$
           ^test/installer.*\.js$
           ^test/(helpers|linux|run)\.js$
           ^test/fixtures/fake-docker\.js$

@@ -8,47 +8,38 @@ const { once } = require('node:events');
 const { test } = require('node:test');
 const { startServer, makeBot, streamOf, waitFor } = require('./helpers');
 
+const { mistralProvider, model: MODEL, modelId, first: KEY } = require('./fixtures/mistral-api-key');
+
 const FAKE = path.join(__dirname, 'fixtures', 'fake-vibe-app-server.js');
 const NATIVE = process.env.BOT_DOT_NATIVE_VIBE_APP_SERVER;
 const BROKER = process.env.BOT_DOT_TEST_VIBE_BROKER === '1';
 const LONG = process.env.BOT_DOT_NATIVE_VIBE_LONG === '1';
-const MODEL = 'mistral-pilot-fixture';
-const ANSWER = 'The read-only pilot found exactly zero scheduled jobs.';
+const ANSWER = 'The bot found exactly zero scheduled jobs.';
 
-async function pilot(t, bin, handleModel, { toolDelay = 0 } = {}) {
+async function connected(t, bin, handleModel, { toolDelay = 0 } = {}) {
   const requests = [];
-  const model = http.createServer(async (req, res) => {
-    try {
-      let raw = '';
-      for await (const chunk of req) raw += chunk;
-      const body = JSON.parse(raw);
-      requests.push({ ...body, authorization: req.headers.authorization });
-      handleModel(res, body);
-    } catch { res.writeHead(500).end(); }
-  });
-  model.listen(0, '127.0.0.1');
-  await once(model, 'listening');
-  t.after(() => { model.closeAllConnections(); return new Promise(resolve => model.close(resolve)); });
+  const provider = await mistralProvider({ onChat(res, body) {
+    if (body.messages[0]?.content === 'Reply with OK.') return false;
+    requests.push(body);
+    handleModel(res, body);
+    return true;
+  } });
+  t.after(() => provider.close());
 
-  const setup = await startServer({ broker: BROKER });
-  let bot, other;
-  try {
-    bot = await makeBot(setup, { name: 'Vibe pilot', prompt: 'PILOT_ASSIGNMENT: Check scheduled jobs for the owner.', systemPrompt: 'PILOT_RULE: Only answer about these jobs.' });
-    other = await makeBot(setup, { name: 'Another bot' });
-  } finally { await setup.stop(); }
-  const config = path.join(setup.dir, 'config');
-  fs.mkdirSync(config, { mode: 0o700, recursive: true });
-  fs.writeFileSync(path.join(config, 'vibe-api-key'), 'fixture-mistral-secret', { mode: 0o600 });
-  fs.writeFileSync(path.join(setup.data, 'AGENTS.md'), 'AMBIENT_RULE_MUST_STAY_OUT');
-  const srv = await startServer({ dir: setup.dir, broker: BROKER, env: {
-    BOT_DOT_VIBE_PILOT_BOT: bot.id,
+  const srv = await startServer({ broker: BROKER, env: {
+    BOT_DOT_VIBE_ENABLED: '1',
     VIBE_APP_SERVER_BIN: bin,
-    BOT_DOT_VIBE_MODEL: MODEL,
-    BOT_DOT_VIBE_TEST_CHAT_URL: `http://127.0.0.1:${model.address().port}/v1/chat/completions`,
+    BOT_DOT_TEST_MISTRAL_URL: provider.url,
     BOT_DOT_RUNS_MAX: '1',
     BOT_DOT_VIBE_TEST_TOOL_MS: String(toolDelay),
   } });
   t.after(() => srv.stop());
+  assert.equal((await srv.api('/setup/mistral-api-key', { method: 'PUT', body: { key: KEY } })).status, 200);
+  fs.writeFileSync(path.join(srv.data, 'AGENTS.md'), 'AMBIENT_RULE_MUST_STAY_OUT');
+  const bot = await makeBot(srv, { name: 'Vibe bot', model: modelId, permissionMode: 'plan', computer: 'none',
+    prompt: 'BOT_ASSIGNMENT: Check scheduled jobs for the owner.', systemPrompt: 'BOT_RULE: Only answer about these jobs.',
+  });
+  const other = await makeBot(srv, { name: 'Another bot', model: 'sonnet' });
   const run = async (prompt, who = bot, attachments = []) => {
     const response = await srv.api(`/bots/${who.id}/run`, { method: 'POST', body: { prompt, attachments } });
     assert.equal(response.status, 201, JSON.stringify(response.data));
@@ -89,10 +80,10 @@ const runtimes = [['app-server fixture', FAKE], ['pinned Vibe', NATIVE]];
 for (const [label, bin] of runtimes) {
   test(`${label} answers a normal chat from the selected bot through its read-only tool`, { skip: !bin && 'set BOT_DOT_NATIVE_VIBE_APP_SERVER', timeout: 60_000 }, async (t) => {
     const gate = Promise.withResolvers();
-    const { srv, other, run, requests, finished } = await pilot(t, bin, (res, body) => {
+    const { srv, other, run, requests, finished } = await connected(t, bin, (res, body) => {
       void gate.promise.then(() => replyModel(res, body));
     });
-    const sent = await run('PILOT_REQUEST: What jobs do you have?');
+    const sent = await run('BOT_REQUEST: What jobs do you have?');
     const streamed = await fetch(`${srv.base}/api/runs/${sent.id}/stream?simple`);
     assert.equal(streamed.status, 200);
     gate.resolve();
@@ -104,15 +95,17 @@ for (const [label, bin] of runtimes) {
     assert.match(events, /mcp__self__list_jobs/);
     assert.equal((await srv.api('/vibe/chat/completions', { method: 'POST', body: {} })).status, 404);
     assert.ok(requests.some(r => r.messages.some(m => m.role === 'tool' && m.content === '[]')));
-    assert.ok(requests.some(r => ['PILOT_ASSIGNMENT', 'PILOT_REQUEST', 'PILOT_RULE'].every(mark => JSON.stringify(r).includes(mark))));
-    assert.doesNotMatch(JSON.stringify(requests), /AMBIENT_RULE_MUST_STAY_OUT|fixture-mistral-secret/);
-    assert.ok(requests.every(r => !r.authorization && (r.tools || []).every(tool => tool.function?.name === 'list_jobs')));
+    assert.ok(requests.some(r => ['BOT_ASSIGNMENT', 'BOT_REQUEST', 'BOT_RULE'].every(mark => JSON.stringify(r).includes(mark))));
+    assert.doesNotMatch(JSON.stringify(requests), new RegExp(`AMBIENT_RULE_MUST_STAY_OUT|${KEY}`));
+    const names = requests[0].tools.map(tool => tool.function.name);
+    assert.ok(names.includes('list_jobs'));
+    assert.ok(!names.some(name => ['bash', 'run_shell', 'mcp__workspace__write_file'].includes(name)));
     const next = await run('What did I ask?');
     assert.equal((await finished(next.id)).status, 'success');
-    assert.ok(requests.some(r => JSON.stringify(r).includes('What did I ask?') && JSON.stringify(r).includes('PILOT_REQUEST')));
+    assert.ok(requests.some(r => JSON.stringify(r).includes('What did I ask?') && JSON.stringify(r).includes('BOT_REQUEST')));
     const previous = requests.length;
     await finished((await run('Another chat', other)).id);
-    assert.equal(requests.length, previous, 'the other bot did not contact the pilot model');
+    assert.equal(requests.length, previous, 'the other bot did not contact Mistral');
   });
 }
 
@@ -120,7 +113,7 @@ for (const [label, bin] of runtimes) {
   test(`${label} releases the current model request on Stop`, { skip: !bin && 'set BOT_DOT_NATIVE_VIBE_APP_SERVER', timeout: 60_000 }, async (t) => {
     let waiting = false;
     let closed = false;
-    const { srv, bot, run, finished } = await pilot(t, bin, (res, body) => {
+    const { srv, bot, run, finished } = await connected(t, bin, (res, body) => {
       if (body.messages.at(-1)?.content === 'HOLD_REQUEST') {
         waiting = true;
         res.once('close', () => { closed = true; });
@@ -147,7 +140,7 @@ for (const [label, bin] of runtimes) {
   test(`${label} steers a waiting message once and lets the owner take another back`, { skip, timeout: 60_000 }, async (t) => {
     const gate = Promise.withResolvers();
     t.after(() => gate.resolve());
-    const { srv, bot, run, finished, requests, queued } = await pilot(t, bin, (res, body) => {
+    const { srv, bot, run, finished, requests, queued } = await connected(t, bin, (res, body) => {
       void gate.promise.then(() => replyModel(res, body));
     });
     const first = await run('Read the jobs before you answer.');
@@ -163,7 +156,7 @@ for (const [label, bin] of runtimes) {
     assert.equal(uploaded.status, 201);
     const withFile = await run('Read the file', bot, [uploaded.data]);
     assert.equal(withFile.status, 'queued');
-    assert.equal((await srv.api(queued(withFile.id) + '/steer', { method: 'POST' })).status, 409);
+    assert.equal((await srv.api(queued(withFile.id) + '/steer', { method: 'POST' })).status, 200);
     assert.deepEqual((await srv.api(queued(withFile.id), { method: 'DELETE' })).data.attachments.map(file => file.file), [uploaded.data.file]);
     gate.resolve();
     const done = await finished(first.id);
@@ -176,7 +169,7 @@ for (const [label, bin] of runtimes) {
   test(`${label} runs an unread steered message after the first reply finishes`, { skip, timeout: 60_000 }, async (t) => {
     const gate = Promise.withResolvers();
     t.after(() => gate.resolve());
-    const { srv, run, finished, requests, queued } = await pilot(t, bin, (res, body) => {
+    const { srv, run, finished, requests, queued } = await connected(t, bin, (res, body) => {
       void gate.promise.then(() => replyModel(res, body, { tool: false }));
     });
     const first = await run('Reply without a tool');
@@ -191,7 +184,7 @@ for (const [label, bin] of runtimes) {
   });
 
   test(`${label} ends a pending tool on Stop`, { skip, timeout: 60_000 }, async (t) => {
-    const { srv, run, finished, requests } = await pilot(t, bin, replyModel, { toolDelay: 90_000 });
+    const { srv, run, finished, requests } = await connected(t, bin, replyModel, { toolDelay: 90_000 });
     const first = await run('Read the jobs');
     await streamOf(srv, `/runs/${first.id}/stream?simple`, /mcp__self__list_jobs/);
     assert.equal((await srv.api(`/runs/${first.id}/stop`, { method: 'POST' })).status, 200);
@@ -203,16 +196,16 @@ for (const [label, bin] of runtimes) {
   });
 
   test(`${label} reports a failed Vibe reply without going to another engine`, { skip, timeout: 60_000 }, async (t) => {
-    const { srv, run, finished } = await pilot(t, bin, (res) => res.writeHead(400).end());
+    const { srv, run, finished } = await connected(t, bin, (res) => res.writeHead(400).end());
     const done = await finished((await run('FAIL_REQUEST')).id);
     assert.equal(done.status, 'error');
-    assert.equal(done.model, `vibe:${MODEL}`);
+    assert.equal(done.model, modelId);
     assert.ok(!srv.runs().some(r => r.stdin.includes('FAIL_REQUEST')), 'Claude did not receive the Vibe prompt');
   });
 }
 
 test('the pinned Vibe runtime returns a tool result after a minute', { skip: !(NATIVE && LONG), timeout: 110_000 }, async (t) => {
-  const { run, finished, requests } = await pilot(t, NATIVE, replyModel, { toolDelay: 63_000 });
+  const { run, finished, requests } = await connected(t, NATIVE, replyModel, { toolDelay: 63_000 });
   const start = Date.now();
   const done = await finished((await run('List the jobs.')).id, 100_000);
   assert.equal(done.status, 'success', JSON.stringify(done));
@@ -223,7 +216,7 @@ test('the pinned Vibe runtime returns a tool result after a minute', { skip: !(N
 });
 
 test('Linux isolates the pinned runtime and ends its process and tool socket on Stop', { skip: !(NATIVE && BROKER), timeout: 60_000 }, async (t) => {
-  const { srv, bot, other, run, finished, requests } = await pilot(t, NATIVE, replyModel, { toolDelay: 90_000 });
+  const { srv, bot, other, run, finished, requests } = await connected(t, NATIVE, replyModel, { toolDelay: 90_000 });
   await finished((await run('Set up the other bot', other)).id);
   const held = await run('Read the jobs from the selected bot.');
   await streamOf(srv, `/runs/${held.id}/stream?simple`, /mcp__self__list_jobs/);
@@ -255,27 +248,28 @@ test('Linux isolates the pinned runtime and ends its process and tool socket on 
   assert.equal(requests.length, 1);
 });
 
-test('a misconfigured loopback model fails closed', () => {
-  const key = 'BOT_DOT_VIBE_TEST_CHAT_URL';
-  const previous = process.env[key];
-  process.env[key] = 'http://localhost:9000/v1/chat/completions';
-  try { assert.throws(() => require('../lib/routes/vibe').open(MODEL), /Invalid Vibe test model address/); }
-  finally { if (previous === undefined) delete process.env[key]; else process.env[key] = previous; }
+test('the retired operator pilot flags do not route work to Vibe', async (t) => {
+  const setup = await startServer({ broker: BROKER });
+  const bot = await makeBot(setup, { name: 'Former pilot', model: 'sonnet' });
+  await setup.stop();
+  const srv = await startServer({ dir: setup.dir, broker: BROKER, env: {
+    VIBE_APP_SERVER_BIN: NATIVE || FAKE, BOT_DOT_VIBE_PILOT_BOT: bot.id, BOT_DOT_VIBE_MODEL: MODEL,
+  } });
+  t.after(() => srv.stop());
+  assert.ok(!(await srv.api('/version')).data.features.includes('mistral-api-key'));
+  const sent = await srv.api(`/bots/${bot.id}/run`, { method: 'POST', body: { prompt: 'Reply with the configured model.' } });
+  assert.equal(sent.status, 201);
+  assert.equal((await srv.finished(sent.data.id)).model, 'sonnet');
+  assert.ok(srv.runs().some(run => run.stdin.includes('Reply with the configured model.')));
 });
 
 test('a Vibe model token belongs to one bot and is revoked when its run closes', async (t) => {
   const vibe = require('../lib/routes/vibe');
-  const key = 'BOT_DOT_VIBE_TEST_CHAT_URL';
-  const previous = process.env[key];
-  process.env[key] = 'http://127.0.0.1:9/v1/chat/completions';
-  let run, next;
-  try {
-    run = vibe.open(MODEL, 'selected-bot');
-    next = vibe.open(MODEL, 'selected-bot');
-  }
-  finally { if (previous === undefined) delete process.env[key]; else process.env[key] = previous; }
+  const credential = { key: KEY, version: 'test' };
+  const run = vibe.open(MODEL, 'selected-bot', credential);
+  const next = vibe.open(MODEL, 'selected-bot', credential);
   const proxy = http.createServer((req, res) => vibe.forward(req, res, {
-    local: true, enabled: true, who: { bot: req.headers['x-fixture-bot'] },
+    local: true, enabled: true, who: { bot: req.headers['x-fixture-bot'] }, mistralCurrent: version => version === credential.version,
   }));
   t.after(() => { run.close(); next.close(); proxy.closeAllConnections(); return new Promise(resolve => proxy.close(resolve)); });
   proxy.listen(0, '127.0.0.1');

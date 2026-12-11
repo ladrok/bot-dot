@@ -1,4 +1,4 @@
-// A bot on `agy` has the tools and the permissions its run would have on Claude, Codex or Vibe (ADR 353): the model is a fake Gemini
+// A bot on `agy` has the tools and the permissions its run would have on Claude, Codex or Vibe (ADR 355): the model is a fake Gemini
 // server, the connected app a stand-in, the rest is the real server and the real pinned `agy` (BOT_DOT_NATIVE_AGY, or BOT_DOT_AGY_FETCH=1).
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -361,7 +361,7 @@ test('a message that waits and is not steered runs on its own after the run, in 
 });
 
 // A call whose client goes away mid-call: agy cancels it after its own timeout, or its process dies. The result has nowhere to go, so
-// what the owner steered must not be taken with it: it stays queued, unread, and runs on its own after the run (ADR 353).
+// what the owner steered must not be taken with it: it stays queued, unread, and runs on its own after the run (ADR 355).
 for (const [how, accept] of [['an event stream', 'application/json, text/event-stream'], ['a plain answer', 'application/json']]) {
   test(`a steer is not read by a tool call whose client is gone, ${how}`, { timeout: 120_000, skip: BROKER && 'a call of the run\'s own user is made from a process of its own' }, async (t) => {
     let dropped = false;

@@ -1,4 +1,4 @@
-// botdot's real tool definitions, all of them at once, through the pinned `agy` and a fake Gemini server (ADR 353): what the model is
+// botdot's real tool definitions, all of them at once, through the pinned `agy` and a fake Gemini server (ADR 355): what the model is
 // declared, what Gemini would refuse in it, and that no tool is lost to the CLI's budget for the schemas of an MCP server.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

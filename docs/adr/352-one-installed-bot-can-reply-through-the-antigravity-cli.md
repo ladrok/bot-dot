@@ -1,6 +1,6 @@
 # ADR-352: One installed bot can reply through the Antigravity CLI
 
-- **Status:** Accepted; its tool, approval and Steer limits are lifted by [ADR 353](353-agy-uses-the-tools-granted-to-its-run.md). A pilot for an operator, not a connection a person can choose ([#2215](https://github.com/ladrok/bot-dot/issues/2215), [#2216](https://github.com/ladrok/bot-dot/issues/2216)).
+- **Status:** Accepted; its tool, approval and Steer limits are lifted by [ADR 355](355-agy-uses-the-tools-granted-to-its-run.md). A pilot for an operator, not a connection a person can choose ([#2215](https://github.com/ladrok/bot-dot/issues/2215), [#2216](https://github.com/ladrok/bot-dot/issues/2216)).
 - **Builds on:** [ADR 270](270-a-runs-tools-are-served-by-botdot-itself-over-mcps-streamable-http.md), [ADR 338](338-codex-runs-alongside-claude-code.md), [ADR 347](347-one-installed-bot-can-reply-through-vibe.md) and [ADR 042](042-a-reply-is-sent-as-it-is-written-on-the-streams-that-follow-it.md).
 
 ## Decision

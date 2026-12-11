@@ -178,7 +178,7 @@ test('a steered answer ended while a keep-alive beat is due writes nothing after
   }
 });
 
-// The steering step runs after the tool's work is done (ADR 353): a failure in it (a steered message's files that would not copy) is
+// The steering step runs after the tool's work is done (ADR 355): a failure in it (a steered message's files that would not copy) is
 // logged and nothing more. The tool's own answer reaches the client, not -32603 (the model would send a write again), and the
 // message stays queued and unread, to run on its own.
 for (const [how, accept] of [['an event stream', 'application/json, text/event-stream'], ['a plain answer', 'application/json']]) {

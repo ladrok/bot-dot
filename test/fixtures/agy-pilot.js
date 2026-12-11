@@ -1,4 +1,4 @@
-// The operator's pilot (ADR 352, ADR 353) as the tests of `agy` run it: a real server with one bot that answers its owner's chat through
+// The operator's pilot (ADR 352, ADR 355) as the tests of `agy` run it: a real server with one bot that answers its owner's chat through
 // the pinned `agy`, whose model is a fake Gemini server (test/fixtures/fake-gemini-gateway.js).
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

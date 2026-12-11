@@ -1,4 +1,4 @@
-# ADR-353: agy uses the tools granted to its run
+# ADR-355: agy uses the tools granted to its run
 
 - **Status:** Accepted (2026-12-11).
 - **Owning task:** [#2218](https://github.com/ladrok/bot-dot/issues/2218), part of [#2215](https://github.com/ladrok/bot-dot/issues/2215).

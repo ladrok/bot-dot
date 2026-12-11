@@ -1,4 +1,4 @@
-# ADR-353: An account signs in with Google to run bots on the Antigravity CLI
+# ADR-354: An account signs in with Google to run bots on the Antigravity CLI
 
 - **Status:** Accepted ([#2217](https://github.com/ladrok/bot-dot/issues/2217), part of [#2215](https://github.com/ladrok/bot-dot/issues/2215)). The pilot of [ADR 352](352-one-installed-bot-can-reply-through-the-antigravity-cli.md) becomes a connection the owner makes.
 - **Builds on:** [ADR 352](352-one-installed-bot-can-reply-through-the-antigravity-cli.md), [ADR 346](346-chatgpt-plan-sign-in-is-offered-on-every-install.md), [ADR 348](348-mistral-is-an-account-model-connection.md), [ADR 350](350-mistral-serves-the-chief-and-bots-in-their-working-contexts.md), [ADR 272](272-a-usage-limit-holds-only-the-runs-on-the-connection-that-reached-it.md), [ADR 242](242-the-ios-app-is-native-swiftui-on-the-android-apps-shared-kotlin-data-layer.md).

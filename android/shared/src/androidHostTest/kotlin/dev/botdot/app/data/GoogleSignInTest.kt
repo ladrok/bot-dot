@@ -9,7 +9,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The Google sign-in of the Antigravity CLI (ADR 353, #2217): its setup field, its calls, and the names of its models. */
+/** The Google sign-in of the Antigravity CLI (ADR 354, #2217): its setup field, its calls, and the names of its models. */
 class GoogleSignInTest {
     @Test fun setupOffersTheSignInAndReadsReadinessFromTheServer() {
         val setup = Api.JSON.decodeFromString<SetupInfo>(

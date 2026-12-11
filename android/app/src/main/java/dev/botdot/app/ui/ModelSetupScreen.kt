@@ -177,7 +177,7 @@ fun ModelApiKeyControls(api: Api, provider: ModelKeyConnection, connection: Mode
         dismissButton = { TextButton(onClick = { removing = false }) { Text(tr("Cancel"), color = p.text) } })
 }
 
-/** The Google sign-in of the Antigravity CLI (ADR 353): Google's link opens in the browser, and the code it gives is pasted back here. */
+/** The Google sign-in of the Antigravity CLI (ADR 354): Google's link opens in the browser, and the code it gives is pasted back here. */
 @Composable
 fun GoogleSignInControls(api: Api, connection: GoogleSignIn, onChanged: suspend (GoogleSignIn) -> Unit) {
     val p = LocalPaper.current

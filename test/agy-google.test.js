@@ -1,4 +1,4 @@
-// The account's Google sign-in for the Antigravity CLI (ADR 353): sign-in with the code pasted back, readiness by a real turn, the models,
+// The account's Google sign-in for the Antigravity CLI (ADR 354): sign-in with the code pasted back, readiness by a real turn, the models,
 // a chat on one, the failures, sign-out. The real pinned `agy` runs against a fake Gemini server; only `agy --login`, which needs a real
 // Google account, is a stand-in (test/fixtures/fake-agy-login.js) and says so. Run with BOT_DOT_NATIVE_AGY=<antigravity>.
 // As root (the server image's job in CI) botdot never runs agy, so that job sets BOT_DOT_TEST_AGY_BROKER=1: the servers start

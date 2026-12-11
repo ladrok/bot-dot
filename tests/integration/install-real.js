@@ -498,7 +498,7 @@ const cases = [
         await until('the restarted account without Mistral', () => mistralAvailable() === false);
         assert.equal(local('GET', '/front-door/session').body.account, ADMIN);
 
-        // ADR 353: the operator's switch of Google sign-in. A real Google login is not possible here, so this stops
+        // ADR 354: the operator's switch of Google sign-in. A real Google login is not possible here, so this stops
         // at what the install controls: the variable reaches the packaged server, which downloads the pinned agy
         // into the runtime volume and checks it, and announces the feature; without it nothing of that happens.
         const agyAvailable = () => local('GET', '/api/version').body.features?.includes('agy-google');

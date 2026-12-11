@@ -1745,7 +1745,7 @@ data class ModelApiKey(val status: String = "disconnected", val key: String? = n
 
 typealias OpenAIProjectKey = ModelApiKey
 
-/** The owner's Google sign-in for the Antigravity CLI (ADR 353): `GET /api/setup/agy-google`. [signIn] is the one that waits for the owner's code. */
+/** The owner's Google sign-in for the Antigravity CLI (ADR 354): `GET /api/setup/agy-google`. [signIn] is the one that waits for the owner's code. */
 @Serializable
 data class GoogleSignIn(val status: String = "disconnected", val modelCount: Int = 0, val backAt: String? = null, val signIn: GoogleLink? = null) {
     val label: String get() = when (status) {

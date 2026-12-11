@@ -1,4 +1,4 @@
-// The owner's Google sign-in for the Antigravity CLI (ADR 353), in Setup and in Settings. The server holds the sign-in that is under
+// The owner's Google sign-in for the Antigravity CLI (ADR 354), in Setup and in Settings. The server holds the sign-in that is under
 // way (Google's link and the time it ends), so a page that is reloaded or opened on another device shows the same step. The code
 // the owner pastes goes to the server and stays nowhere on this page.
 const GOOGLE_PATH = '/setup/agy-google';

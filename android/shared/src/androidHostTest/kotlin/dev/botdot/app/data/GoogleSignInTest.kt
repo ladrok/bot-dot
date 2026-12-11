@@ -21,6 +21,7 @@ class GoogleSignInTest {
         assertEquals("Not connected", GoogleSignIn().label)
         assertEquals("Sign in again", GoogleSignIn("invalid").label)
         assertEquals("Temporarily on hold", GoogleSignIn("limited").label)
+        assertTrue(GoogleSignIn().available)
         // A server without the connection sends no field: Setup stays as it was.
         assertFalse(Api.JSON.decodeFromString<SetupInfo>("""{"done":false,"claude":{"loggedIn":false}}""").opensModelSetup)
     }
@@ -50,5 +51,16 @@ class GoogleSignInTest {
             assertEquals("disconnected", api.googleSignOut().status)
             request("DELETE", "/setup/agy-google")
         } finally { server.close() }
+    }
+
+    @Test fun aServerWhereGoogleCantRunSaysWhyAndDoesNotOpenModelSetupForIt() {
+        val setup = Api.JSON.decodeFromString<SetupInfo>(
+            """{"done":false,"claude":{"loggedIn":false},"agyGoogle":{"status":"unavailable","reason":"botdot is getting Google sign-in ready."}}""",
+        )
+        val google = setup.agyGoogle!!
+        assertFalse(google.available)
+        assertEquals("Not available", google.label)
+        assertEquals("botdot is getting Google sign-in ready.", google.reason)
+        assertFalse(setup.opensModelSetup)
     }
 }

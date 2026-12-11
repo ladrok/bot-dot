@@ -1079,5 +1079,10 @@
   "A project's team proposal": "Propozycja zespołu dla projektu",
   "This background work": "Ta praca w tle",
   "{feature} can't run on your Google sign-in. It needs another connection in Models.": "{feature} nie może działać na twoim logowaniu Google. Potrzebuje innego połączenia w Modelach.",
-  "Background calls can't run on a Google model. Choose another model.": "Wywołania w tle nie mogą działać na modelu Google. Wybierz inny model."
+  "Background calls can't run on a Google model. Choose another model.": "Wywołania w tle nie mogą działać na modelu Google. Wybierz inny model.",
+  "Google sign-in doesn't work while botdot runs as root. Run botdot as an ordinary user, as the installer sets it up.": "Logowanie przez Google nie działa, gdy botdot działa jako root. Uruchom botdot jako zwykły użytkownik, tak jak ustawia to instalator.",
+  "Google sign-in isn't available for this machine's system.": "Logowanie przez Google nie jest dostępne dla systemu tej maszyny.",
+  "botdot is getting Google sign-in ready. Look again in a few minutes.": "botdot przygotowuje logowanie przez Google. Zajrzyj tu za kilka minut.",
+  "botdot couldn't download what Google sign-in needs. It tries again every 30 minutes and at each restart: check that this machine can reach github.com.": "botdot nie mógł pobrać tego, czego potrzebuje logowanie przez Google. Spróbuje ponownie co 30 minut i przy każdym restarcie: sprawdź, czy ta maszyna łączy się z github.com.",
+  "This server doesn't download what Google sign-in needs. Run botdot as the installer sets it up, or set AGY_BIN to Google's Antigravity CLI.": "Ten serwer nie pobiera tego, czego potrzebuje logowanie przez Google. Uruchom botdot tak, jak ustawia to instalator, albo ustaw AGY_BIN na Antigravity CLI od Google."
 }

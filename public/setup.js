@@ -610,7 +610,7 @@ function drawSetup() {
   }) : '';
   const googleSignIn = s.agyGoogle;
   const google = state.features?.includes('agy-google') && googleSignIn ? setupItem({
-    state: ['ready', 'limited'].includes(googleSignIn.status) ? 'ok' : 'todo', icon: '', title: 'Google',
+    state: ['ready', 'limited'].includes(googleSignIn.status) ? 'ok' : googleSignIn.status === 'unavailable' ? 'off' : 'todo', icon: '', title: 'Google',
     body: `<span data-google-status>${esc(googleLine(googleSignIn))}</span><div data-google-sign-in></div>`,
   }) : '';
   const responses = state.features?.includes('custom-responses') && Array.isArray(s.customResponses) ? setupItem({
@@ -618,7 +618,7 @@ function drawSetup() {
     body: '<div data-custom-responses></div>',
   }) : '';
   const keyOpen = !!state.setupKey && !signingIn;
-  const claude = claudeSetupItem(c, signingIn, keyOpen, !!(project || mistral || google || responses), !!s.chatgpt) + (keyOpen ? claudeKeyBox(false) : '') + (state.setupProvider && !signingIn ? claudeProviderBox(false) : '');
+  const claude = claudeSetupItem(c, signingIn, keyOpen, !!(project || mistral || (google && googleSignIn.status !== 'unavailable') || responses), !!s.chatgpt) + (keyOpen ? claudeKeyBox(false) : '') + (state.setupProvider && !signingIn ? claudeProviderBox(false) : '');
   const loginBox = signingIn ? `<div class="card setup-login">
       <ol>
         <li><a class="btn primary" href="${esc(state.setupLogin.url)}" target="_blank" rel="noopener">${tr('Open the sign-in page')}</a><span class="muted">${tr('Sign in, allow access, and copy the code it shows.')}</span></li>

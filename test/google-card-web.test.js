@@ -75,3 +75,12 @@ test('web: Finish sign-in sends the code, clears the field, and a refusal is sai
   assert.equal(seen.at(-1)[1], 'Google did not accept that code. Start the sign-in again.');
   assert.match(area.innerHTML, /Google did not accept that code\. Start the sign-in again\./);
 });
+
+test('web: where Google can\'t run here the card says why and offers nothing to start (ADR 359)', () => {
+  const { ctx, area } = page();
+  const reason = "botdot couldn't download what Google sign-in needs.";
+  assert.equal(ctx.googleLine({ status: 'unavailable', reason }), 'Not available');
+  ctx.wireGoogleSignIn(area, { status: 'unavailable', reason }, async () => {});
+  assert.match(area.innerHTML, /botdot couldn&#39;t download|botdot couldn&#x27;t download|botdot couldn't download/);
+  assert.doesNotMatch(area.innerHTML, /data-google-(start|check|out|form)/);
+});

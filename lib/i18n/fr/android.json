@@ -818,5 +818,6 @@
   "Sign in with Google": "Se connecter avec Google",
   "Work on Google models will wait until you sign in again or choose another model.": "Le travail avec les modèles Google attendra que tu te reconnectes ou que tu choisisses un autre modèle.",
   "Background model": "Modèle d'arrière-plan",
-  "Automatic choice": "Choix automatique"
+  "Automatic choice": "Choix automatique",
+  "Not available": "Non disponible"
 }

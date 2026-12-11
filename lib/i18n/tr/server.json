@@ -1007,5 +1007,10 @@
   "A project's team proposal": "Bir projenin ekip önerisi",
   "This background work": "Bu arka plan işi",
   "{feature} can't run on your Google sign-in. It needs another connection in Models.": "{feature} Google girişinle çalışamaz. Bunun için Modeller'de başka bir bağlantı gerekir.",
-  "Background calls can't run on a Google model. Choose another model.": "Arka plan çağrıları bir Google modelinde çalışamaz. Başka bir model seç."
+  "Background calls can't run on a Google model. Choose another model.": "Arka plan çağrıları bir Google modelinde çalışamaz. Başka bir model seç.",
+  "Google sign-in doesn't work while botdot runs as root. Run botdot as an ordinary user, as the installer sets it up.": "botdot root olarak çalışırken Google ile giriş çalışmaz. botdot'u, yükleyicinin kurduğu gibi sıradan bir kullanıcıyla çalıştır.",
+  "Google sign-in isn't available for this machine's system.": "Google ile giriş bu makinenin sisteminde kullanılamıyor.",
+  "botdot is getting Google sign-in ready. Look again in a few minutes.": "botdot Google ile girişi hazırlıyor. Birkaç dakika sonra tekrar bak.",
+  "botdot couldn't download what Google sign-in needs. It tries again every 30 minutes and at each restart: check that this machine can reach github.com.": "botdot, Google ile girişin ihtiyaç duyduğunu indiremedi. Her 30 dakikada bir ve her yeniden başlatmada tekrar dener: bu makinenin github.com'a ulaşabildiğini kontrol et.",
+  "This server doesn't download what Google sign-in needs. Run botdot as the installer sets it up, or set AGY_BIN to Google's Antigravity CLI.": "Bu sunucu Google ile girişin ihtiyaç duyduğunu indirmez. botdot'u yükleyicinin kurduğu gibi çalıştır ya da AGY_BIN'i Google'ın Antigravity CLI'ına yönlendir."
 }

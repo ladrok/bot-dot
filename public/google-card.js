@@ -8,6 +8,7 @@ function googleLine(connection) {
     case 'ready': return tr('Connected');
     case 'limited': return tr('Temporarily on hold');
     case 'invalid': return tr('Sign in again');
+    case 'unavailable': return tr('Not available');
     default: return tr('Not connected');
   }
 }
@@ -15,6 +16,8 @@ function googleLine(connection) {
 function wireGoogleSignIn(area, connection, changed) {
   if (!area || !connection) return;
   function draw(error = '') {
+    // Where Google's CLI can't run (ADR 359): the server's reason, and nothing to start.
+    if (connection.status === 'unavailable') { area.innerHTML = `<p class="muted">${esc(connection.reason || '')}</p>`; return; }
     const link = connection.signIn?.link;
     const out = connection.status !== 'disconnected';
     area.innerHTML = link ? `<ol class="chatgpt-steps">

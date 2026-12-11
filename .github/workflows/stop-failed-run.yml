@@ -40,7 +40,7 @@ jobs:
           ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
         run: |
           # One API call a minute: GITHUB_TOKEN has 1,000 calls an hour for the repository, shared by every workflow, and
-          # two calls every 15 seconds in each of the two watchers would use it up and starve claude-review and the rest.
+          # two calls every 15 seconds in each of the two watchers would use it up and starve the rest.
           errors=0
           while :; do
             if jobs="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" \

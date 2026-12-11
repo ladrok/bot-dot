@@ -754,7 +754,7 @@ A bot's run carries its steps, for the run's block in the chat (#625): how many 
 - **What an app draws.** One folded line in the run's block: the count, the skills it changed (`learned` of kind `skill` or `skill-updated`) and the bots it messaged (`sentTo`, `sentToAll`); opened, the rows, with the messages it sent and the skills it changed among them. A running run's line is its working line and the count so far.
 
 
-The development-only [Vibe pilot](adr/347-one-development-bot-can-reply-through-vibe.md) uses the existing chat run, stream and Stop routes. Its run's `model` is `vibe:<model-id>` and `modelUsed` is the configured Mistral model ID once the ACP session starts. The model proxy is private to the server's loopback port and uses a token for the current run.
+The operator's [Vibe pilot](adr/347-one-installed-bot-can-reply-through-vibe.md) uses the existing chat run, stream, Steer and Stop routes. Its run's `model` is `vibe:<model-id>` and `modelUsed` is the configured Mistral model ID once the session starts. Vibe checks for a steered message before its job-list tool returns. A message it never reads stays in the queue when the turn ends. The model proxy is private to the server's loopback port and uses a token for the current run.
 
 ## A run's tool servers
 

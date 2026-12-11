@@ -1118,7 +1118,7 @@ function gate(req) {
     // A replay's computer tools (ADR 104): the key of a copy made for one of this bot's replays.
     if (p.startsWith(COPY_PATH)) return B.replayComputers.byKey(req.headers['x-replay-key'])?.botId === who.bot ? null : "That replay key isn't this bot's.";
     if (p.startsWith(mcpSessions.PATH)) return null; // the run's tools served by botdot (ADR 270): its route checks the token, and that it is this bot's
-    if (p === codexRoute.PATH) return null; // the route checks the token and its principal
+    if (p === codexRoute.PATH || p === vibeRoute.PATH) return null; // the route checks the token and its principal
     if (!BOT_PATHS.some((pre) => p === pre || p.startsWith(`${pre}/`))) return "Bots can only use their own run's tools.";
     const session = B.runSession(req.headers['x-run-token'] || req.headers['x-vault-token']) || replayOf(req, p);
     if (!session || session.botId !== who.bot) return "That run key isn't this bot's.";
@@ -1261,7 +1261,8 @@ async function handle(req, res) {
     who: B.identity.identify(req.socket), enabled: B.identity.enabled, fromFrontDoor: req.socket[FROM_FRONT_DOOR], projectKeyFailed, customResponsesFailed,
   });
   if (url.pathname === vibeRoute.PATH) return vibeRoute.forward(req, res, {
-    local: req.socket.remoteAddress === '127.0.0.1' && !B.identity.enabled, fromFrontDoor: req.socket[FROM_FRONT_DOOR],
+    local: req.socket.remoteAddress === '127.0.0.1', fromFrontDoor: req.socket[FROM_FRONT_DOOR],
+    enabled: B.identity.enabled, who: B.identity.identify(req.socket),
   });
   // Custom header forces a CORS preflight (which we never approve) on cross-site writes.
   if (req.method !== 'GET' && req.headers['x-bot-dot'] !== '1') return send(res, 403, { error: 'Missing X-Bot-Dot header' });

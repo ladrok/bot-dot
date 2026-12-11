@@ -472,8 +472,8 @@ async function sharedByBot(srv, bot, text) {
 // fails: { ACTION: the app's own error } for an action that fails; breaks: { ACTION: how Composio itself breaks while
 // it runs it } (a status number it answers with, 'drop' for a connection lost without an answer, 'garbage' for a 200
 // that is not JSON), after the action was counted in executed, as when the request got there; accounts: the connections
-// as Composio lists them, in place of one per connected app.
-async function fakeConnectedApp({ connected = [], fails = {}, breaks = {}, accounts = null, authed = [], answers = {} } = {}) {
+// as Composio lists them, in place of one per connected app. onExecute can handle an action's HTTP response.
+async function fakeConnectedApp({ connected = [], fails = {}, breaks = {}, accounts = null, authed = [], answers = {}, onExecute = null } = {}) {
   const executed = [];
   const server = http.createServer((req, res) => {
     let body = '';
@@ -484,6 +484,7 @@ async function fakeConnectedApp({ connected = [], fails = {}, breaks = {}, accou
         const action = req.url.split('/').at(-1);
         const { arguments: args, connected_account_id: account } = JSON.parse(body);
         executed.push({ action, args, ...(account ? { account } : {}) });
+        if (onExecute?.(action, res)) return;
         const broken = breaks[action];
         if (broken === 'drop') return req.socket.destroy();
         if (broken === 'garbage') return res.end('<html>ok</html>');

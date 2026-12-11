@@ -756,6 +756,8 @@ A bot's run carries its steps, for the run's block in the chat (#625): how many 
 
 The operator's [Vibe pilot](adr/347-one-installed-bot-can-reply-through-vibe.md) uses the existing chat run, stream, Steer and Stop routes. Its run's `model` is `vibe:<model-id>` and `modelUsed` is the configured Mistral model ID once the session starts. Vibe checks for a steered message before its job-list tool returns. A message it never reads stays in the queue when the turn ends. The model proxy is private to the server's loopback port and uses a token for the current run.
 
+A bot in its own chat using the account's Mistral connection (`vibe:mistral:<model-id>`) can use the tools allowed on its run, including tools for attachments and connected apps. These runs use the existing Needs you and Stop routes, including `waitingFor: "ok"` and `continues` when a new run carries on after an approval. A tool error is returned to the bot during its turn. The final run status describes the outcome of the turn. [ADR 349](adr/349-vibe-uses-the-tools-granted-to-its-run.md)
+
 ## A run's tool servers
 
 A bot's run, a Chief turn and a Chief look reach their tools (`self`, `vault`, `connectors`, `computer` and `remote` for a bot, `botdot`, `connectors` and `remote` for the Chief) at `POST /api/mcp/<server>` on botdot's own port, over MCP's Streamable HTTP ([ADR 270](adr/270-a-runs-tools-are-served-by-botdot-itself-over-mcps-streamable-http.md)). It is for Claude Code, started by botdot, and for nobody else: no app calls it, and a request through the front door gets `404`. There is nothing in `features` for it.

@@ -77,7 +77,8 @@ jobs:
           ^lib/(vault|vault-item-types|login-match|network-address|github-app|app-errors|connected-apps)\.js$
           ^lib/i18n/(index\.js|languages\.json|elision\.js)$
           ^lib/(vibe-(run|socket|runtime)|mistral-api-key|routes/vibe|privilege-broker)\.js$
-          ^test/(vibe-pilot\.test|mistral-api-key\.test|fixtures/(fake-vibe-app-server|mistral-api-key))\.js$
+          ^lib/mcp-sessions\.js$
+          ^test/(vibe-(pilot|tools)\.test|mistral-api-key\.test|fixtures/(fake-vibe-app-server|mistral-api-key))\.js$
           ^test/installer.*\.js$
           ^test/(helpers|linux|run)\.js$
           ^test/fixtures/fake-docker\.js$

@@ -1,6 +1,8 @@
 // The account's Google sign-in for the Antigravity CLI (ADR 353): sign-in with the code pasted back, readiness by a real turn, the models,
 // a chat on one, the failures, sign-out. The real pinned `agy` runs against a fake Gemini server; only `agy --login`, which needs a real
 // Google account, is a stand-in (test/fixtures/fake-agy-login.js) and says so. Run with BOT_DOT_NATIVE_AGY=<antigravity>.
+// As root (the server image's job in CI) botdot never runs agy, so that job sets BOT_DOT_TEST_AGY_BROKER=1: the servers start
+// under the privilege broker, which runs them as their own user and each bot's run as the bot's, as test/agy-pilot.test.js does.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -11,6 +13,7 @@ const { gateway } = require('./fixtures/fake-gemini-gateway');
 const { agyBinary } = require('./fixtures/agy-binary');
 const failure = require('../lib/agy-failure');
 
+const BROKER = process.env.BOT_DOT_TEST_AGY_BROKER === '1';
 const ROUTE = '/setup/agy-google';
 const GOOD = 'GOOD-CODE-1234';
 const MODELS = ['agy-fixture', 'claude-fixture', 'gpt-oss-fixture'];
@@ -20,6 +23,7 @@ const id = (name) => `agy:google:${name}`;
 // `agy` as the tests run it: the real binary, with `--login` answered by the stand-in, and the tokens renewed while a `renew` file exists.
 function wrapper(t, real) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-agy-wrap-'));
+  if (BROKER) fs.chmodSync(dir, 0o755); // the server's user and the bots' users run it, not the test's
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const bin = path.join(dir, 'antigravity');
   fs.writeFileSync(bin, `#!/bin/sh
@@ -61,7 +65,7 @@ async function connection(t, { models = MODELS, env = {}, enabled = true } = {})
   });
   t.after(() => gw.close());
   const wrap = wrapper(t, found.bin);
-  const srv = await startServer({ env: { ...(enabled ? { BOT_DOT_AGY_ENABLED: '1' } : {}), AGY_BIN: wrap.bin, BOT_DOT_AGY_TEST_GATEWAY: gw.url, BOT_DOT_RUNS_MAX: '1', ...env } });
+  const srv = await startServer({ broker: BROKER, env: { ...(enabled ? { BOT_DOT_AGY_ENABLED: '1' } : {}), AGY_BIN: wrap.bin, BOT_DOT_AGY_TEST_GATEWAY: gw.url, BOT_DOT_RUNS_MAX: '1', ...env } });
   t.after(() => srv.stop());
   const login = () => srv.api(`${ROUTE}/login`, { method: 'POST' });
   const paste = (code) => srv.api(`${ROUTE}/login/paste`, { method: 'POST', body: { code } });
@@ -78,7 +82,9 @@ async function connection(t, { models = MODELS, env = {}, enabled = true } = {})
     return response.data;
   };
   const token = () => path.join(srv.dir, 'config', 'agy-google', 'antigravity-cli', 'antigravity-oauth-token');
-  return { srv, gw, wrap, mode, login, paste, signIn, chat, token };
+  // Where a run of a bot keeps its private folder while it goes (the broker gives each bot's user a home of its own).
+  const area = (bot) => BROKER ? path.join(srv.data, 'homes', bot.id) : path.join(srv.data, 'run-config');
+  return { srv, gw, wrap, mode, login, paste, signIn, chat, token, area };
 }
 
 test('the owner signs in with a link and a pasted code, and the models appear once a real turn works', { timeout: 120_000 }, async (t) => {
@@ -128,7 +134,7 @@ test('the owner signs in with a link and a pasted code, and the models appear on
   assert.equal(fs.statSync(c.token()).mode & 0o777, 0o600);
   const secret = fs.readFileSync(c.token(), 'utf8');
   assert.match(secret, /FIXTURE_REFRESH_TOKEN/);
-  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : e.isFile() ? [path.join(dir, e.name)] : []));
   assert.deepEqual(walk(srv.data).filter((file) => fs.readFileSync(file).includes('FIXTURE_REFRESH_TOKEN')), []);
   for (const url of ['/setup', ROUTE, '/settings', '/version']) assert.doesNotMatch(JSON.stringify((await srv.api(url)).data), /FIXTURE_/);
   assert.deepEqual(fs.readdirSync(path.join(srv.dir, 'config')).filter((name) => /^agy-(login|check|run)-/.test(name)), [], 'no folder of a sign-in or a check stays');
@@ -167,7 +173,7 @@ test('a bot on a Google model answers its owner\'s chat, and the token it renewe
   const kept = fs.readFileSync(c.token(), 'utf8');
   assert.match(kept, /renewed/);
   assert.deepEqual(gwTokens(c.gw), []);
-  await waitFor(() => !fs.readdirSync(path.join(srv.dir, 'data', 'run-config')).some((name) => name.startsWith('botdot-agy-')), { what: 'the run\'s folder to go' });
+  await waitFor(() => !fs.existsSync(c.area(bot)) || !fs.readdirSync(c.area(bot)).some((name) => name.startsWith('botdot-agy-')), { what: 'the run\'s folder to go' });
   // Other bots are not on it, and the owner's other turns of that bot ask for another model.
   srv.reply('Another connection answered.');
   assert.equal((await srv.finished((await c.chat(other, 'OTHER_CHAT')).id)).result, 'Another connection answered.');

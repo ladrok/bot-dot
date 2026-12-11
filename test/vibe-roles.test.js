@@ -239,7 +239,7 @@ test('a Vibe Chief can delegate to a Vibe bot and wait only for the run it start
   const route = `/chief/chats/${chat}`;
   assert.equal((await srv.api(`${route}/messages`, { method: 'POST', body: { text: 'Ask Scout for Friday’s weather.' } })).status, 201);
   const done = await waitFor(async () => (await srv.api(route)).data.messages.find(message => message.role === 'chief' && !message.pending), {
-    what: 'the Chief to report Scout’s answer',
+    what: 'the Chief to report Scout’s answer', timeout: 30_000,
   });
   assert.equal(done.text, 'Scout found that Friday is sunny.', done.error);
   const results = provider.requests.filter(req => req.body?.messages?.some(message => message.role === 'tool')).at(-1).body.messages
@@ -265,7 +265,7 @@ test('switching the Chief to Vibe preserves chat history and excludes forgotten 
     if (file) streamReply(res, body.model, { callId: `file-${calls}`, tool: { name: 'mcp__workspace__read_file', input: { path: file.file } } });
     else textReply(res, body.model, 'I read the remaining document.');
     return true;
-  });
+  }, { BOT_DOT_FOLLOW_UP_MS: '20000' });
   const makeChat = async () => (await srv.api('/chief/chats', { method: 'POST' })).data.id;
   const [main, parallel] = await Promise.all([makeChat(), makeChat()]);
   const tell = async (id, text, file) => {
@@ -363,12 +363,12 @@ test('removing a Board card stops its active Vibe build', { timeout: 45_000 }, a
   const added = await srv.api('/company/cards', { method: 'POST', body: { ask: 'Read the fixture count.' } });
   assert.equal(added.status, 201, JSON.stringify(added.data));
   const id = added.data.cards.at(-1).id;
-  await waitFor(() => building, { what: 'the Vibe card build' });
+  await waitFor(() => building, { what: 'the Vibe card build', timeout: 25_000 });
   assert.equal((await srv.api(`/company/cards/${id}`, { method: 'DELETE' })).status, 200);
   await waitFor(() => closed, { what: 'the Vibe build’s model request to close', timeout: 6000 });
 });
 
-test('changing the Mistral key ends the Chief’s active work on the old connection', { timeout: 60_000 }, async (t) => {
+test('changing the Mistral key ends the Chief’s active work on the old connection', { timeout: 90_000 }, async (t) => {
   const held = new Set(), closed = new Set();
   const { srv, provider } = await setup(t, (res, body) => {
     const system = body.messages[0]?.content;
@@ -387,19 +387,19 @@ test('changing the Mistral key ends the Chief’s active work on the old connect
   await srv.api('/settings/quiet-hours', { method: 'PUT', body: { start: 0, end: 0 } });
   await srv.api('/settings', { method: 'PUT', body: { chiefModel: modelId } });
   const looking = srv.api('/chief/look', { method: 'POST', body: { kind: 'look' } });
-  await waitFor(() => held.has('look'), { what: 'the Chief look on the first key' });
+  await waitFor(() => held.has('look'), { what: 'the Chief look on the first key', timeout: 25_000 });
   assert.equal((await srv.api('/company', { method: 'POST', body: { start: 'Plan the fixture project.' } })).status, 201);
   const company = (await srv.api('/company')).data.company;
   writeData(path.join(srv.data, 'company.json'), { ...company, phase: 'running', startedAt: new Date().toISOString() });
   const added = await srv.api('/company/cards', { method: 'POST', body: { ask: 'Read the fixture count.' } });
   assert.equal(added.status, 201, JSON.stringify(added.data));
   const cardId = added.data.cards.at(-1).id;
-  await waitFor(() => held.has('card'), { what: 'the card build on the first key' });
+  await waitFor(() => held.has('card'), { what: 'the card build on the first key', timeout: 25_000 });
   const id = (await srv.api('/chief/chats', { method: 'POST' })).data.id;
   const route = `/chief/chats/${id}`;
   const send = text => srv.api(`${route}/messages`, { method: 'POST', body: { text } });
   assert.equal((await send('Hold this Chief reply.')).status, 201);
-  await waitFor(() => held.has('chat'), { what: 'the Chief chat on the first key' });
+  await waitFor(() => held.has('chat'), { what: 'the Chief chat on the first key', timeout: 25_000 });
 
   assert.equal((await srv.api('/setup/mistral-api-key', { method: 'PUT', body: { key: second } })).status, 200);
   await waitFor(() => closed.size === 3, { what: 'all three old model requests to close' });

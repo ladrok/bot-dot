@@ -20,7 +20,8 @@ class BackgroundModelTest {
         "models":[
             {"id":"haiku","label":"Haiku (latest)","group":"Always the newest","effort":false},
             {"id":"$plan","label":"GPT-5.5 mini","group":"ChatGPT","provider":"chatgpt:chatgpt-plan-0123456789abcdef","effort":true,"efforts":["low"]},
-            {"id":"agy:google:gemini-3","label":"Gemini 3","group":"Google","provider":"agy-google","effort":false,"efforts":[]}],
+            {"id":"agy:google:gemini-3","label":"Gemini 3","group":"Google","provider":"agy-google","effort":false,"efforts":[]},
+            {"id":"agy:gemini-pilot","label":"Gemini pilot","group":"Google","effort":false,"efforts":[]}],
         "efforts":[{"id":"low","label":"Low"}],
         "providers":[]
     }""")

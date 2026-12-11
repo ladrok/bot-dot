@@ -1018,5 +1018,16 @@
   "Build an app on your Board": "Eine App auf deinem Board bauen",
   "Change an app on your Board": "Eine App auf deinem Board ändern",
   "That build is gone.": "Diesen Build gibt es nicht mehr.",
+  "Choosing who answers a group message": "Auswahl, wer auf eine Gruppennachricht antwortet",
+  "A group's notes": "Die Notizen einer Gruppe",
+  "Checking whether a note or a call needs a run": "Prüfung, ob eine Notiz oder ein Aufruf einen Lauf braucht",
+  "Sorting a message to a busy bot": "Einordnung einer Nachricht an einen beschäftigten Bot",
+  "A bot's answer in a shared room": "Die Antwort eines Bots in einem gemeinsamen Raum",
+  "The weekly memory review": "Die wöchentliche Durchsicht des Gedächtnisses",
+  "Checking a shadow script against the AI": "Abgleich eines Schattenskripts mit der KI",
+  "Explaining an app's error": "Erklärung eines App-Fehlers",
+  "A project's team proposal": "Der Team-Vorschlag für ein Projekt",
+  "This background work": "Diese Arbeit im Hintergrund",
+  "{feature} can't run on your Google sign-in. It needs another connection in Models.": "{feature} kann nicht über deine Google-Anmeldung laufen. Dafür braucht es eine andere Verbindung unter Modelle.",
   "Background calls can't run on a Google model. Choose another model.": "Hintergrundaufrufe können nicht mit einem Google-Modell laufen. Wähle ein anderes Modell."
 }

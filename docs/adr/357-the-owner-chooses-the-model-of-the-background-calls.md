@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (asked for by the owner, 2026-12-11: "Make sure that user can always choose the Jev replacement model.")
 - **Changes:** [ADR 082](082-the-admin-chooses-haiku-or-jev-to-pick-who-answers-in-a-group.md) ("An account's owner has no such choice"), and route 3 of [the 2026-11-25 decision](../decisions/2026-11-25-a-background-calls-model-has-three-routes-and-one-name.md) (the account default's provider has the last word).
+- **Changed by:** [ADR 358](358-the-chief-groups-rooms-and-jobs-run-on-agy-and-a-short-call-never-does.md): with "Automatic choice" a Google default sends the calls to Claude, and when Claude does not work `models_in_use` says which call needs another connection. No model the Antigravity CLI runs (`agy:…`) can be chosen, and one saved is never called.
 - **Builds on:** [ADR 083](083-a-small-model-decides-whether-a-note-or-a-call-needs-a-run-now.md), [ADR 255](255-bots-can-run-on-another-model-provider-under-claude-code.md), [ADR 267](267-several-providers-at-once-and-the-model-decides-which-one-runs.md), [ADR 356](356-an-account-signs-in-with-google-to-run-bots-on-antigravity.md).
 
 ## Context

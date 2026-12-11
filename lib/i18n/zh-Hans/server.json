@@ -947,5 +947,16 @@
   "Build an app on your Board": "在看板上制作应用",
   "Change an app on your Board": "修改看板上的应用",
   "That build is gone.": "该构建已不存在。",
+  "Choosing who answers a group message": "选择由谁回复群组消息",
+  "A group's notes": "群组的笔记",
+  "Checking whether a note or a call needs a run": "检查笔记或调用是否需要运行",
+  "Sorting a message to a busy bot": "分拣发给忙碌机器人的消息",
+  "A bot's answer in a shared room": "机器人在共享房间中的回复",
+  "The weekly memory review": "每周记忆整理",
+  "Checking a shadow script against the AI": "将影子脚本与 AI 的结果比对",
+  "Explaining an app's error": "解释应用的错误",
+  "A project's team proposal": "项目的团队提案",
+  "This background work": "这项后台工作",
+  "{feature} can't run on your Google sign-in. It needs another connection in Models.": "{feature}无法通过你的 Google 登录运行，需要在“模型”中使用其他连接。",
   "Background calls can't run on a Google model. Choose another model.": "后台调用无法在 Google 模型上运行。请选择其他模型。"
 }

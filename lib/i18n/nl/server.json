@@ -956,5 +956,16 @@
   "Build an app on your Board": "Een app op je bord bouwen",
   "Change an app on your Board": "Een app op je bord aanpassen",
   "That build is gone.": "Die build bestaat niet meer.",
+  "Choosing who answers a group message": "Kiezen wie op een groepsbericht antwoordt",
+  "A group's notes": "De notities van een groep",
+  "Checking whether a note or a call needs a run": "Nagaan of een notitie of een aanroep een run nodig heeft",
+  "Sorting a message to a busy bot": "Een bericht aan een bezige bot plaatsen",
+  "A bot's answer in a shared room": "Het antwoord van een bot in een gedeelde ruimte",
+  "The weekly memory review": "De wekelijkse geheugenreview",
+  "Checking a shadow script against the AI": "Een schaduwscript vergelijken met de AI",
+  "Explaining an app's error": "De fout van een app uitleggen",
+  "A project's team proposal": "Het teamvoorstel voor een project",
+  "This background work": "Dit werk op de achtergrond",
+  "{feature} can't run on your Google sign-in. It needs another connection in Models.": "{feature} kan niet via je Google-login draaien. Daarvoor is een andere verbinding nodig in Modellen.",
   "Background calls can't run on a Google model. Choose another model.": "Achtergrondaanroepen kunnen niet op een Google-model draaien. Kies een ander model."
 }

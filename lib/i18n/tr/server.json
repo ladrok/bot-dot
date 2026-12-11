@@ -996,5 +996,16 @@
   "Build an app on your Board": "Panonda uygulama oluştur",
   "Change an app on your Board": "Panondaki uygulamayı değiştir",
   "That build is gone.": "Bu yapı artık yok.",
+  "Choosing who answers a group message": "Grup mesajını kimin yanıtlayacağını seçme",
+  "A group's notes": "Bir grubun notları",
+  "Checking whether a note or a call needs a run": "Bir not ya da çağrının çalıştırma gerektirip gerektirmediğini kontrol etme",
+  "Sorting a message to a busy bot": "Meşgul bir bota gelen mesajı ayırma",
+  "A bot's answer in a shared room": "Bir botun ortak odadaki yanıtı",
+  "The weekly memory review": "Haftalık hafıza gözden geçirmesi",
+  "Checking a shadow script against the AI": "Gölge betiği yapay zekâyla karşılaştırma",
+  "Explaining an app's error": "Bir uygulama hatasını açıklama",
+  "A project's team proposal": "Bir projenin ekip önerisi",
+  "This background work": "Bu arka plan işi",
+  "{feature} can't run on your Google sign-in. It needs another connection in Models.": "{feature} Google girişinle çalışamaz. Bunun için Modeller'de başka bir bağlantı gerekir.",
   "Background calls can't run on a Google model. Choose another model.": "Arka plan çağrıları bir Google modelinde çalışamaz. Başka bir model seç."
 }

@@ -947,5 +947,16 @@
   "Build an app on your Board": "Buat aplikasi di Papanmu",
   "Change an app on your Board": "Ubah aplikasi di Papanmu",
   "That build is gone.": "Build itu sudah tidak ada.",
+  "Choosing who answers a group message": "Memilih siapa yang menjawab pesan grup",
+  "A group's notes": "Catatan grup",
+  "Checking whether a note or a call needs a run": "Memeriksa apakah catatan atau panggilan perlu dijalankan",
+  "Sorting a message to a busy bot": "Memilah pesan untuk bot yang sedang sibuk",
+  "A bot's answer in a shared room": "Jawaban bot di ruang bersama",
+  "The weekly memory review": "Tinjauan ingatan mingguan",
+  "Checking a shadow script against the AI": "Membandingkan skrip bayangan dengan AI",
+  "Explaining an app's error": "Menjelaskan galat aplikasi",
+  "A project's team proposal": "Usulan tim untuk proyek",
+  "This background work": "Tugas latar belakang ini",
+  "{feature} can't run on your Google sign-in. It needs another connection in Models.": "{feature} tidak bisa berjalan dengan proses masuk Google-mu. Tugas ini memerlukan koneksi lain di Model.",
   "Background calls can't run on a Google model. Choose another model.": "Panggilan latar belakang tidak bisa berjalan di model Google. Pilih model lain."
 }

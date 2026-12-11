@@ -965,5 +965,16 @@
   "Build an app on your Board": "Создать приложение на доске",
   "Change an app on your Board": "Изменить приложение на доске",
   "That build is gone.": "Эта сборка больше не существует.",
+  "Choosing who answers a group message": "Выбор, кто отвечает на сообщение в группе",
+  "A group's notes": "Заметки группы",
+  "Checking whether a note or a call needs a run": "Проверка, нужен ли запуск для заметки или вызова",
+  "Sorting a message to a busy bot": "Разбор сообщения занятому боту",
+  "A bot's answer in a shared room": "Ответ бота в общей комнате",
+  "The weekly memory review": "Еженедельный обзор памяти",
+  "Checking a shadow script against the AI": "Сверка теневого скрипта с ИИ",
+  "Explaining an app's error": "Объяснение ошибки приложения",
+  "A project's team proposal": "Предложение команды для проекта",
+  "This background work": "Эта фоновая работа",
+  "{feature} can't run on your Google sign-in. It needs another connection in Models.": "{feature}: это не может работать через ваш вход в Google. Нужно другое подключение в разделе «Модели».",
   "Background calls can't run on a Google model. Choose another model.": "Фоновые вызовы не могут работать на модели Google. Выберите другую модель."
 }

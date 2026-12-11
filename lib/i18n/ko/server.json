@@ -947,5 +947,16 @@
   "Build an app on your Board": "보드에 앱 만들기",
   "Change an app on your Board": "보드의 앱 바꾸기",
   "That build is gone.": "그 빌드는 더 이상 없습니다.",
+  "Choosing who answers a group message": "그룹 메시지에 누가 답할지 정하기",
+  "A group's notes": "그룹 메모",
+  "Checking whether a note or a call needs a run": "메모나 호출에 실행이 필요한지 확인하기",
+  "Sorting a message to a busy bot": "작업 중인 봇에게 온 메시지 분류하기",
+  "A bot's answer in a shared room": "공유 채팅방에서의 봇 답변",
+  "The weekly memory review": "매주 하는 기억 점검",
+  "Checking a shadow script against the AI": "섀도 스크립트와 AI 결과 비교하기",
+  "Explaining an app's error": "앱 오류 설명하기",
+  "A project's team proposal": "프로젝트 팀 제안",
+  "This background work": "이 백그라운드 작업",
+  "{feature} can't run on your Google sign-in. It needs another connection in Models.": "{feature}은(는) Google 로그인으로 실행할 수 없어요. 모델에서 다른 연결이 필요해요.",
   "Background calls can't run on a Google model. Choose another model.": "백그라운드 호출은 Google 모델에서 실행할 수 없어요. 다른 모델을 선택해 주세요."
 }

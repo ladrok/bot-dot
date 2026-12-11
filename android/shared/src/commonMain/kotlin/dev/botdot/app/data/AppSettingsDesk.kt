@@ -38,7 +38,7 @@ object AppSettingsRules {
      * background call never runs on the Antigravity CLI).
      */
     fun backgroundModels(info: SettingsInfo): List<Option> = listOf(Option("", tr("Automatic choice"))) +
-        info.models.filter { it.provider != "agy-google" && !it.id.startsWith("agy:google:") }.map { Option(it.id, it.label.ifBlank { it.id }, it.group) }
+        info.models.filter { it.provider != "agy-google" && !it.id.startsWith("agy:") }.map { Option(it.id, it.label.ifBlank { it.id }, it.group) }
 
     /** What the background model's row says: Automatic, or the chosen model's name. */
     fun backgroundModelLabel(info: SettingsInfo): String = info.settings.backgroundModel.orEmpty().let { if (it.isEmpty()) tr("Automatic choice") else info.modelLabel(it) }

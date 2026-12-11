@@ -5,13 +5,13 @@
 // under the privilege broker, which runs them as their own user and each bot's run as the bot's, as test/agy-pilot.test.js does.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
 const { startServer, makeBot, waitFor, feed } = require('./helpers');
 const { gateway } = require('./fixtures/fake-gemini-gateway');
 const { agyBinary } = require('./fixtures/agy-binary');
 const { useTool, resultOf } = require('./fixtures/agy-pilot');
+const { wrapper } = require('./fixtures/agy-account');
 const failure = require('../lib/agy-failure');
 
 const BROKER = process.env.BOT_DOT_TEST_AGY_BROKER === '1';
@@ -20,25 +20,6 @@ const GOOD = 'GOOD-CODE-1234';
 const MODELS = ['agy-fixture', 'claude-fixture', 'gpt-oss-fixture'];
 const ANSWER = 'Hello from the account\'s Google sign-in.';
 const id = (name) => `agy:google:${name}`;
-
-// `agy` as the tests run it: the real binary, with `--login` answered by the stand-in, and the tokens renewed while a `renew` file exists.
-function wrapper(t, real) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-agy-wrap-'));
-  if (BROKER) fs.chmodSync(dir, 0o755); // the server's user and the bots' users run it, not the test's
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const bin = path.join(dir, 'antigravity');
-  fs.writeFileSync(bin, `#!/bin/sh
-for a in "$@"; do
-  [ "$a" = "--login" ] && exec "${process.execPath}" "${path.join(__dirname, 'fixtures', 'fake-agy-login.js')}" "$@"
-  case "$a" in --gemini-dir=*) gem="\${a#--gemini-dir=}";; esac
-done
-if [ -f "${dir}/renew" ] && [ -n "$gem" ] && [ -f "$gem/antigravity-cli/antigravity-oauth-token" ]; then
-  printf '%s' "{\\"renewed\\":\\"$$\\"}" > "$gem/antigravity-cli/antigravity-oauth-token"
-fi
-exec "${real}" "$@"
-`, { mode: 0o755 });
-  return { bin, renew: () => fs.writeFileSync(path.join(dir, 'renew'), '') };
-}
 
 // What the fake model answers: a plain answer, unless `mode.chatFails` (a bot's turn) or `mode.checkFails` (the readiness turn) says
 // the request fails with that text, as Google's API answers a refused request.
@@ -176,17 +157,14 @@ test('a bot on a Google model answers its owner\'s chat, and the token it renewe
   assert.match(kept, /renewed/);
   assert.deepEqual(gwTokens(c.gw), []);
   await waitFor(() => !fs.existsSync(c.area(bot)) || !fs.readdirSync(c.area(bot)).some((name) => name.startsWith('botdot-agy-')), { what: 'the run\'s folder to go' });
-  // Other bots are not on it, and the owner's other turns of that bot ask for another model.
+  // Other bots are not on it, and the bot's other work (a button's request, a job, a group's turn) is the same run on the same model (ADR 358).
   srv.reply('Another connection answered.');
   assert.equal((await srv.finished((await c.chat(other, 'OTHER_CHAT')).id)).result, 'Another connection answered.');
   const tile = await srv.api('/dashboard/tiles', { method: 'POST', body: { kind: 'button', title: 'Hi', bot: bot.id, do: { type: 'bot', message: 'GOOGLE_TILE: hi' } } });
   const tapped = await srv.api(`/dashboard/tiles/${tile.data.id}/tap`, { method: 'POST', body: {} });
   const ended = await srv.finished(tapped.data.runId);
-  assert.equal(ended.status, 'error');
-  assert.equal(ended.error, 'This work needs another model.');
-  assert.ok(!c.gw.requests.some((r) => r.text.includes('GOOGLE_TILE')), 'Google was asked nothing');
-  // The Chief on a Google model is not served by it yet, and does not fall back to Claude either.
-  assert.equal((await srv.api('/settings', { method: 'PUT', body: { chiefModel: id('agy-fixture') } })).status, 200);
+  assert.equal(ended.status, 'success', JSON.stringify(ended));
+  assert.ok(c.gw.requests.some((r) => r.text.includes('GOOGLE_TILE')), 'the button\'s request went to Google');
 });
 
 test('a bot on a Google model has botdot\'s tools, and the result of a tool reaches the model (ADR 355)', { timeout: 120_000 }, async (t) => {

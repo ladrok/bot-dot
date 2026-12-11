@@ -37,6 +37,8 @@ function shownModel(id = '') {
 const projectKeyModel = (id) => id?.startsWith('codex:project-key:');
 const mistralKeyModel = (id) => id?.startsWith('vibe:mistral:');
 const googleModel = (id) => id?.startsWith('agy:google:');
+// A model the Antigravity CLI runs: the account's Google connection's, or the operator pilot's (`agy:…`, ADR 352).
+const agyModel = (id) => String(id || '').startsWith('agy:');
 const customResponsesModel = (id) => /^codex:custom-responses-[0-9a-f]{16}:(.+)$/.exec(id || '')?.[1];
 const modelLabel = (id = '') => {
   const shown = shownModel(id);
@@ -389,7 +391,7 @@ function drawSettingsLinks(root) {
 function backgroundModelHTML() {
   if (!(state.features || []).includes('background-model')) return '';
   const chosen = state.settings?.backgroundModel || '';
-  const models = (state.models || []).filter((x) => x.provider !== 'agy-google' && !googleModel(x.id));
+  const models = (state.models || []).filter((x) => x.provider !== 'agy-google' && !agyModel(x.id));
   const groups = new Map();
   for (const choice of models) {
     const group = choice.provider || choice.group;

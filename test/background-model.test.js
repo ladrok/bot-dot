@@ -82,6 +82,48 @@ test('models in use shows the chosen model for the background calls, and says it
   withSettings({ defaultModel: 'opus' }, (s) => assert.doesNotMatch(build({ settings: s, bots: [], reviewModel: 'opus' }).note, /owner chose/));
 });
 
+// Google's terms (clause 6; ADR 358): botdot's short background calls never run through the Antigravity CLI, whatever is chosen or saved.
+const GOOGLE = 'agy:google:gemini-3';
+const never = (s, label) => {
+  for (const asked of [{ model: HELPER_MODEL }, { model: 'haiku', effort: 'low' }, {}, { model: 'claude-opus-5-5', effort: 'medium' }, { model: GOOGLE }]) {
+    assert.doesNotMatch(s.forHelper(asked).model, /^agy:/, `${label}: ${JSON.stringify(asked)}`);
+  }
+};
+
+test('a stored Google background model is never called: Automatic goes on, and a Google default still sends the calls to Claude', () => {
+  for (const stored of [GOOGLE, 'agy:gemini-pilot']) {
+    withSettings({ defaultModel: 'opus', backgroundModel: stored }, (s) => {
+      assert.equal(s.backgroundChoice(), '', stored);
+      assert.equal(s.forHelper({ model: HELPER_MODEL }).model, HELPER_MODEL, 'Automatic on a Claude default');
+      never(s, `Claude default, ${stored} saved`);
+    });
+    withSettings({ defaultModel: GOOGLE, chiefModel: GOOGLE, backgroundModel: stored }, (s) => {
+      assert.equal(s.backgroundChoice(), '');
+      assert.deepEqual(s.forHelper({ model: HELPER_MODEL }), { model: '', effort: '' }, 'Claude Code\'s own choice, not Google');
+      assert.equal(s.connectionOf(s.forHelper({ model: HELPER_MODEL }).model), 'claude');
+      never(s, `Google default, ${stored} saved`);
+    });
+  }
+});
+
+test('with Google as the default, a chosen model of another connection is still honoured, and only what goes to Claude needs a connection', () => {
+  const { build } = require('../lib/models-in-use');
+  withSettings({ defaultModel: GOOGLE, chiefModel: GOOGLE, backgroundModel: 'provider:glm:glm-5.3', providers: GLM }, (s) => {
+    assert.equal(s.forHelper({ model: HELPER_MODEL }).model, 'provider:glm:glm-5.3');
+    assert.equal(s.forHelper().model, 'provider:glm:glm-5.3', 'the Chief\'s short calls on a Google Chief');
+    never(s, 'Google default, GLM chosen');
+    const r = build({ settings: s, bots: [], reviewModel: 'claude-opus-5-5', router: 'haiku', googleOnly: () => true });
+    const small = r.background.find((c) => c.for === "Explaining an app's error");
+    assert.equal(small.needs, undefined, 'it runs on the chosen model, Claude or not');
+    assert.match(small.model, /glm/i);
+    assert.match(r.background.find((c) => c.for.startsWith("Each bot's weekly memory review")).needs, /needs another connection/, 'the review on Opus goes to Claude, which is out');
+  });
+  withSettings({ defaultModel: GOOGLE }, (s) => {
+    const r = build({ settings: s, bots: [], reviewModel: 'claude-opus-5-5', router: 'haiku', googleOnly: () => true });
+    assert.ok(r.background.every((c) => /needs another connection/.test(c.needs)), 'Automatic: each call goes to Claude, which is out');
+  });
+});
+
 let srv;
 before(async () => { srv = await startServer({ env: { CLAUDE_CODE_OAUTH_TOKEN: 'subscription-token-AAAA' } }); });
 after(async () => { await srv?.stop(); });
@@ -97,6 +139,8 @@ test('PUT /api/settings keeps backgroundModel, refuses a Google one, "" goes bac
   assert.equal(r.status, 400);
   assert.match(r.data.error, /Google model/);
   assert.equal((await srv.api('/settings')).data.settings.backgroundModel, 'sonnet', 'nothing changed');
+  r = await srv.api('/settings', { method: 'PUT', body: { backgroundModel: 'agy:gemini-pilot' } });
+  assert.equal(r.status, 400, 'no model the Antigravity CLI runs');
   r = await srv.api('/settings', { method: 'PUT', body: { backgroundModel: '' } });
   assert.equal(r.data.settings.backgroundModel, '');
 });
@@ -105,17 +149,19 @@ const by = (list, what) => list.find((x) => x.for === what);
 test('web: the background model row offers every model but Google\'s, Automatic first, only on a server that has it', () => {
   const src = cut('function backgroundModelHTML(', 'function redrawDefaultModel(');
   const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const draw = (state) => new Function('state', 'tr', 'esc', 'tipAttrs', 'googleModel', 'modelLabel', `${src}; return backgroundModelHTML();`)(
-    state, (x) => x, esc, () => '', (id) => id?.startsWith('agy:google:'), (id) => id);
+  const draw = (state) => new Function('state', 'tr', 'esc', 'tipAttrs', 'agyModel', 'modelLabel', `${src}; return backgroundModelHTML();`)(
+    state, (x) => x, esc, () => '', (id) => String(id || '').startsWith('agy:'), (id) => id);
   const models = [
     { id: 'haiku', label: 'Haiku (latest)', group: 'Always the newest' },
     { id: PLAN, label: 'GPT-5.5 mini', group: 'ChatGPT', provider: 'chatgpt:chatgpt-plan-0123456789abcdef' },
     { id: 'agy:google:gemini-3', label: 'Gemini 3', group: 'Google', provider: 'agy-google' },
+    { id: 'agy:gemini-pilot', label: 'Gemini pilot', group: 'Google' },
   ];
   assert.equal(draw({ features: [], models, settings: {} }), '', 'an older server: no row');
   const html = draw({ features: ['background-model'], models, settings: { backgroundModel: PLAN } });
   assert.match(html, /<select name="backgroundModel"><option value="" >Automatic choice<\/option>/);
   assert.match(html, new RegExp(`<option value="${PLAN}" selected>GPT-5.5 mini</option>`));
-  assert.doesNotMatch(html, /gemini/);
+  assert.doesNotMatch(html, /gemini/i);
+  assert.doesNotMatch(draw({ features: ['background-model'], models, settings: { backgroundModel: '' } }), /agy:|Gemini/, 'no Google model, whatever is chosen');
   assert.match(html, /Background model/);
 });

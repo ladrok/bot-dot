@@ -192,6 +192,7 @@ const tileNote = (t, waiting) => (waiting ? tr('Waiting for your OK') : tapped.g
 
 // sourced: its heading already says where its values come from.
 function tileHTML(t, waiting, sourced = false) {
+  if (AppCard.isApp(t)) return AppCard.html(t); // an interactive page works as an app in a card (ADR 353)
   const look = t.look || { dot: { filled: true }, face: [], tap: 'none' };
   let dot = dotHTML(look.dot, t);
   let body = blocksHTML(look.face, t, 'face');
@@ -303,9 +304,10 @@ function renderDashboard() {
   if (!d) { root.innerHTML = `<div class="empty">${tr('Loading…')}</div>`; return; }
   if (tileDrag || tileResizing()) return; // redrawing would drop the tile you're dragging, or the edge you hold
   if (ctlHeld) { ctlHeld.later = true; return; } // nor while a slider or the colour wheel is in your hand
+  if (AppCard.inside()) { AppCard.later(); return; } // nor while you work in an app of a card: drawing loads its frame again
   renderPanel();
   const waiting = new Set((d.pending || []).map((t) => t.id));
-  const sig = JSON.stringify([d, [...tapped], [...popped], [...openGroups], boardFilter, boardRefreshing, state.bots.map((b) => [b.color, b.name])]);
+  const sig = JSON.stringify([{ ...d, tiles: AppCard.looks(d.tiles) }, [...tapped], [...popped], [...openGroups], boardFilter, boardRefreshing, state.bots.map((b) => [b.color, b.name])]);
   if (root.dataset.sig === sig) return;
   root.dataset.sig = sig;
   const loose = d.tiles.filter((t) => !t.parent);
@@ -331,7 +333,8 @@ function renderDashboard() {
     return `${name ? `<h3 class="dash-sec">${esc(name)}${by ? ` <span class="by">${esc(by)}</span>` : ''}${from ? ageHTML(newestAt(ts.filter((t) => t.source)), from) : ''}</h3>` : ''}<div class="dash-grid" data-section="${esc(name)}">${boardRuns(ts).map((r) => runHTML(r, !!from)).join('')}</div>`;
   }).join('')}
     ${(d.suggestions || []).length ? `<h3 class="dash-sec">${tr('Suggested')}</h3><div class="dash-grid">${d.suggestions.map(suggestedHTML).join('')}</div>` : ''}`;
-  $$('[data-tile]', root).forEach((el) => {
+  AppCard.wire(root, d.tiles);
+  $$('[data-tile]:not([data-app-tile])', root).forEach((el) => {
     const t = d.tiles.find((x) => x.id === el.dataset.tile);
     wireTile(el, t, waiting.has(el.dataset.tile));
     if (t && !waiting.has(t.id)) wireControls(el, t);

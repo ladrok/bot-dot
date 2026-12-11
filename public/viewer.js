@@ -186,7 +186,12 @@ const DocViewer = (() => {
     if (cur && typeof FileComments !== 'undefined') FileComments.paint(cur, el);
     if (cur?.view?.parts && typeof wireCharts === 'function') { wireCharts(el); wireTables(el); }
     const site = $('iframe.dv-site', el);
-    if (site) { const c = cur; site.onload = () => handValues(c); }
+    if (site) {
+      const c = cur;
+      site.onload = () => handValues(c);
+      // The page as an app (ADR 353): it is handed the data kept for it, and what it saves is kept (app-frame.js).
+      if (c.page && typeof AppFrame !== 'undefined') AppFrame.hold(site, { botId: c.page.botId, slug: c.page.slug, app: state.features.includes('app-tiles') });
+    }
   }
 
   // An interactive page in full screen or back (#399): everything but its frame is drawn again, so the page keeps
@@ -221,13 +226,7 @@ const DocViewer = (() => {
     c.view.interactive = { ...c.view.interactive, values: r.values, tiles: r.tiles || [] };
     handValues(c, r.values);
   }
-  // The one thing a frame may ask (#399): a link out, which the owner sees first. Nothing else is taken.
-  if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('message', (e) => {
-    const f = $('iframe.dv-site', box());
-    const d = e.data;
-    if (!f || e.source !== f.contentWindow || !cur?.view?.interactive) return;
-    if (d && typeof d === 'object' && d.botdot === 'open' && typeof d.url === 'string') Pages.askOpen(d.url.slice(0, 2000));
-  });
+  // What a frame may say, a link out (#399) and, as an app, the data it saves (ADR 353), is read in app-frame.js.
   // Only the table, so the box keeps its words and the focus while they are typed.
   function drawTable() {
     const body = $('.dv-body', box());
@@ -248,8 +247,8 @@ const DocViewer = (() => {
   }
   // Opens a file: src is its API path (no /api), as data-view says it.
   // page: { botId, slug } for a bot's page (#346); its src is then the page's own address.
-  function open({ src, name, from = '', bot = '', page = null }) {
-    cur = { src, name, from, bot, page, view: null, error: null, mode: 'source', sort: null, find: '', full: false };
+  function open({ src, name, from = '', bot = '', page = null, full = false }) {
+    cur = { src, name, from, bot, page, view: null, error: null, mode: 'source', sort: null, find: '', full };
     panelFront = false; // the file just asked for is the one in front
     draw();
     return load(cur);

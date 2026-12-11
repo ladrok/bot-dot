@@ -51,6 +51,12 @@ function listenFeed(es) {
     state.mentionPagesAt = 0; // its title can be mentioned now (#473)
     loadMentionPages();
   });
+  // An app's saved data changed on another device (ADR 353): the frames of that page are handed it (public/app-frame.js).
+  es.addEventListener('page-data', (e) => {
+    let d = {};
+    try { d = JSON.parse(e.data); } catch { /* not ours */ }
+    if (typeof AppFrame !== 'undefined') AppFrame.told(d);
+  });
   // A comment on a bot's file changed (ADR 329): an open file of that bot reads its comments again (public/viewer.js).
   es.addEventListener('file_comments', (e) => {
     let d = {};
@@ -161,7 +167,8 @@ function listenFeed(es) {
   es.addEventListener('dashboard', (e) => {
     let d = {};
     try { d = JSON.parse(e.data); } catch { /* not ours */ }
-    if (d.tile && state.dash) { state.dash.tiles = state.dash.tiles.map((t) => (t.id === d.tile.id ? d.tile : t)); if (state.view === 'dashboard') renderDashboard(); else if (state.view === 'home') renderHome(); }
+    // A tile sent alone is not read for the sandbox's address: an app card keeps the one it has (ADR 353).
+    if (d.tile && state.dash) { state.dash.tiles = state.dash.tiles.map((t) => (t.id === d.tile.id ? (t.app && d.tile.kind === 'page' ? { ...d.tile, app: t.app } : d.tile) : t)); if (state.view === 'dashboard') renderDashboard(); else if (state.view === 'home') renderHome(); }
     else loadDash(!boardShown());
     if (typeof DocViewer !== 'undefined') DocViewer.tileChanged(d.tile?.id); // a page whose blocks read it (#395)
     if (typeof AnswerViews === 'object') AnswerViews.tileChanged(d.tile?.id); // an answer view bound to it, in the open chat (#1630)

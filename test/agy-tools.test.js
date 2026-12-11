@@ -128,6 +128,24 @@ test('a pending card survives a restart, and only the owner\'s answer carries on
   assert.deepEqual(writes(app), [{ action: 'GMAIL_SEND_EMAIL', args: mail }]);
 });
 
+test('a yes after the pilot was switched off does not send the work to another provider', { timeout: 120_000 }, async (t) => {
+  const p = await mailer(t, { respond: sendThenAnswer() });
+  if (!p) return;
+  const { srv, app, bot, run, start, gw } = p;
+  const original = await run('Wait for my approval before sending.');
+  const card = await cardFor(srv, original.id);
+  await srv.stop();
+  const turns = gw.turns().length;
+  const restarted = await start({ BOT_DOT_RESTART_CARRY_ON: 'on', BOT_DOT_AGY_PILOT_BOT: '', BOT_DOT_AGY_MODEL: '' });
+  t.after(() => restarted.stop());
+  assert.equal((await answer(restarted, card, true)).status, 200);
+  const carried = await waitFor(async () => (await restarted.api(`/runs?botId=${bot.id}`)).data.find((r) => r.continues === original.id), { what: 'the run that carries on' });
+  const done = await waitFor(async () => { const { data } = await restarted.api(`/runs/${carried.id}`); return data.status !== 'running' && data.status !== 'queued' ? data : null; }, { what: 'it to end' });
+  assert.equal(done.status, 'error');
+  assert.equal(gw.turns().length, turns, 'agy was not asked');
+  assert.deepEqual(writes(app), []);
+});
+
 test('a write whose outcome is unknown after a restart is not sent again', { timeout: 120_000 }, async (t) => {
   const p = await mailer(t, {
     appOptions: { breaks: { GMAIL_SEND_EMAIL: 'drop' } },
@@ -168,8 +186,9 @@ test('a lost agy process while a card waits ends the run, and the owner\'s answe
   assert.equal(lost.error, "Something went wrong and I couldn't finish.");
   assert.deepEqual(writes(app), []);
   await answer(srv, card, true);
+  await waitFor(async () => writes(app).length === 1, { what: 'the one send after the yes' });
   await sleep(1500);
-  assert.ok(writes(app).length <= 1, 'the yes after a lost process sends at most once');
+  assert.equal(writes(app).length, 1, 'the yes after a lost process sends once');
 });
 
 test('Stop cancels the request to a connected app after it was dispatched', { timeout: 120_000 }, async (t) => {

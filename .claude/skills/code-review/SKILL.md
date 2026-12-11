@@ -20,6 +20,8 @@ Whatever the user said is the fixed point (a commit SHA, branch name, tag, `main
 
 Capture the diff command once: `git diff <fixed-point>...HEAD` (three-dot, so the comparison is against the merge-base). Also note the list of commits via `git log <fixed-point>..HEAD --oneline`.
 
+**Before a commit** (this repository: every commit made by an agent, enforced by `scripts/review-gate.js`, a hook in `.claude/settings.json`): the fixed point is `HEAD` and the change is the staged one, so the diff command is `git diff --cached` and there are no commits to list. Stage the whole change with `git add` first. When no valid finding is left, run `node scripts/review-gate.js --approve` on that same staged change, then commit; an edit after the approval needs a new review.
+
 Before going further, confirm the fixed point resolves (`git rev-parse <fixed-point>`) and the diff is non-empty. A bad ref or empty diff should fail here, not inside two parallel sub-agents.
 
 ### 2. Identify the spec source
@@ -57,7 +59,7 @@ Each smell reads *what it is* → *how to fix*; match it against the diff:
 
 ### 4. Spawn both sub-agents in parallel
 
-Issue both sub-agent calls together, in the foreground, and aggregate the reports they return.
+Issue both sub-agent calls together, in the foreground, and aggregate the reports they return. Start both with the Agent tool's `model: "opus"` and `effort: "medium"` (this skill asks for that effort), whatever model the calling thread runs on: the reviewer is Claude Opus 5.5, at least as strong as any model that wrote the code.
 
 **Standards sub-agent prompt** should include:
 

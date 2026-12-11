@@ -12,6 +12,4 @@ Call the Skill tool with "tdd" where possible, at pre-agreed seams.
 
 Run typechecking regularly, single test files regularly, and the full test suite once at the end.
 
-Once done, call the Skill tool with "code-review" to review the work.
-
-Commit your work to the current branch.
+Before every commit, stage the change (`git add`) and call the Skill tool with "code-review" to review the staged change (fixed point: `HEAD`, diff `git diff --cached`). Fix the valid findings, review again until none is left, then run `node scripts/review-gate.js --approve` on the same staged change and commit your work to the current branch. A hook blocks the commit until that approval, and an edit after it needs a new review.

@@ -121,22 +121,12 @@ test('no workflow uses a self-hosted runner', () => {
   }
 });
 
-// The one exception, chosen by the owner: Claude's review (claude-review.yml) holds its sign-in secret, and only for a
-// pull request from a branch of this repository, which only someone with write access can open. GitHub gives a
-// fork's pull request no secrets anyway; the condition says the job is not meant for one.
-// The condition must be exactly this one (spacing and ${{ }} aside): anything looser could be inverted or widened.
-const SAME_REPOSITORY = '!github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository';
-const bare = (expr) => String(expr).replace(/^\s*\$\{\{([\s\S]*)\}\}\s*$/, '$1').replace(/\s+/g, ' ').trim();
-const sameRepositoryOnly = (job) => typeof job.if === 'string' && bare(job.if) === SAME_REPOSITORY
-  && !job.environment && job.permissions?.contents === 'read';
-
 test('no job a pull request starts holds a secret or the release environment', () => {
   const workflows = readWorkflows(WORKFLOWS);
   const found = [];
   for (const [name, wf] of Object.entries(workflows)) {
     if (!triggersOf(workflows, name).some((t) => PULL_REQUEST.includes(t.event))) continue;
     for (const [id, job] of Object.entries(wf.jobs || {})) {
-      if (name === 'claude-review.yml' && id === 'review' && sameRepositoryOnly(job)) continue;
       if (/\$\{\{[^}]*\bsecrets\./.test(JSON.stringify(job)) || job.environment) found.push(`${name} ${id}`);
     }
   }
@@ -638,19 +628,8 @@ test("Build all's Images step never starts a second build because a look failed"
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-// Claude reviews every pull request from this repository's branches and answers @claude on a pull request.
-test("Claude's review runs only for non-draft pull requests from this repository, with read-only tools", () => {
-  const { on, jobs: { review } } = workflow('claude-review.yml');
-  assert.deepEqual([...on.pull_request.types].sort(), ['opened', 'ready_for_review', 'reopened', 'synchronize']);
-  assert.ok(sameRepositoryOnly(review), 'no fork, no environment, nothing pushed');
-  for (const loose of ['!(github.event.pull_request.head.repo.full_name == github.repository)',
-    `!((${SAME_REPOSITORY}))`, `${SAME_REPOSITORY} || true`, 'github.event.pull_request.head.repo.full_name == github.repository']) {
-    assert.ok(!sameRepositoryOnly({ ...review, if: loose }), loose);
-  }
-  const step = review.steps.find((st) => /^anthropics\/claude-code-action@[0-9a-f]{40} /.test(`${st.uses} `));
-  assert.ok(step, 'the action is pinned to a commit');
-  assert.match(step.with.prompt, /No issues found\./, 'a clean review says so in words a thread can look for');
-  assert.doesNotMatch(step.with.claude_args, /Bash\((?!gh pr (comment|diff|view):)/, 'no shell beyond gh pr');
+// @claude on a pull request is the only Claude job a pull request's comments start (claude.yml).
+test('@claude runs only from comments and reviews, never for a fork', () => {
   // @claude (claude.yml) starts only from comments and reviews, never from a pull request event.
   assert.deepEqual(Object.keys(workflow('claude.yml').on).sort(), ['issue_comment', 'pull_request_review', 'pull_request_review_comment']);
   // And never for a fork's pull request: every step after the lookup runs only when it is not one.

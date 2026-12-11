@@ -82,3 +82,47 @@ test('a build that a restart stopped goes back in the line and is built, not fai
   await settled(() => again.ran.length === 2, 'the build to run after the restart, and once more by itself');
   assert.equal(again.builds.get(b.id).state, 'failed', 'a restart counts as no try of its own');
 });
+
+// A run that its own clock ended (ADR 360, lib/chief.js buildApp): silent too long (`endedBy: idle`) or too long in all
+// (`limit`) is a failure that passes too. Its kind is `too-long`, not `limit`, which is a usage limit's and is said at once.
+const ended = (endedBy) => () => { throw Object.assign(new Error(`ended: ${endedBy}`), { timeout: true, endedBy, elapsedMs: 301_000, model: 'deepseek-v4.1-flash', stderr: 'still thinking' }); };
+
+test('a build that stopped making progress, or took too long in all, is built again once, then failed with its own line', async (t) => {
+  for (const [endedBy, kind, line] of [['idle', 'idle', 'It stopped making progress'], ['limit', 'too-long', 'Took too long']]) {
+    const { builds, board, said, ran, dir } = made(t, { runs: [ended(endedBy), ended(endedBy)] });
+    const errors = [];
+    t.mock.method(console, 'error', (m) => errors.push(String(m)));
+    const { build } = await board.begin({ ask: 'A timer', chatId: 'c1' });
+    const failed = await settled(() => builds.get(build.id)?.state === 'failed' && builds.get(build.id), 'the build to fail');
+    t.mock.restoreAll();
+    assert.equal(ran.length, 2, `${endedBy}: built twice`);
+    assert.deepEqual([failed.error, failed.kind, failed.tries, failed.elapsedMs, failed.model], [line, kind, 1, 301_000, 'deepseek-v4.1-flash']);
+    assert.equal(said.length, 1, 'said once, after the second try');
+    assert.deepEqual(said[0].extra, { app: null, retry: build.id });
+    assert.equal(errors.filter((e) => e.includes(`: ${kind}: `)).length, 2, 'each try is in botdot\'s log');
+    assert.match(errors[0], /\(trying again\)$/);
+    // Both tries are in the build's one log, each with its first and last line.
+    const log = fs.readFileSync(path.join(dir, 'app-build-logs', `${build.id}.jsonl`), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    assert.deepEqual(log.filter((l) => l.build).length, 2);
+    assert.deepEqual(log.filter((l) => l.end).map((l) => [l.end, l.kind, !!l.again]), [['failed', kind, true], ['failed', kind, false]]);
+  }
+});
+
+test("a usage limit is said at once, though failureOf calls it `limit` and the run's clock calls the total `limit`", async (t) => {
+  const usage = () => { throw new Error('Claude AI usage limit reached|1700000000'); };
+  const { builds, board, ran } = made(t, { runs: [usage] });
+  const { build } = await board.begin({ ask: 'A timer', chatId: null });
+  const failed = await settled(() => builds.get(build.id)?.state === 'failed' && builds.get(build.id), 'the build to fail');
+  assert.equal(ran.length, 1);
+  assert.equal(failed.kind, 'limit');
+});
+
+test("the owner's Try again forgets the last failure: its line, how long it ran and what it did now", async (t) => {
+  const { builds, board } = made(t, { runs: ['FAILED: no', new Promise(() => {})] });
+  const { build } = await board.begin({ ask: 'A timer', chatId: null });
+  const failed = await settled(() => builds.get(build.id)?.state === 'failed' && builds.get(build.id), 'the build to fail');
+  assert.equal(failed.kind, 'failed');
+  board.again(build.id);
+  const now = builds.get(build.id);
+  for (const k of ['error', 'elapsedMs', 'model', 'kind', 'detail', 'steps']) assert.equal(now[k], undefined, k);
+});

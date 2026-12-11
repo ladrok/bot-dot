@@ -981,5 +981,6 @@
   "Google sign-in isn't available for this machine's system.": "Вход через Google недоступен для системы этой машины.",
   "botdot is getting Google sign-in ready. Look again in a few minutes.": "botdot готовит вход через Google. Загляните сюда через несколько минут.",
   "botdot couldn't download what Google sign-in needs. It tries again every 30 minutes and at each restart: check that this machine can reach github.com.": "botdot не смог скачать то, что нужно для входа через Google. Он пробует снова каждые 30 минут и при каждом перезапуске: проверьте, что эта машина может подключиться к github.com.",
-  "This server doesn't download what Google sign-in needs. Run botdot as the installer sets it up, or set AGY_BIN to Google's Antigravity CLI.": "Этот сервер не скачивает то, что нужно для входа через Google. Запустите botdot так, как это настраивает установщик, или укажите в AGY_BIN Antigravity CLI от Google."
+  "This server doesn't download what Google sign-in needs. Run botdot as the installer sets it up, or set AGY_BIN to Google's Antigravity CLI.": "Этот сервер не скачивает то, что нужно для входа через Google. Запустите botdot так, как это настраивает установщик, или укажите в AGY_BIN Antigravity CLI от Google.",
+  "It stopped making progress": "Перестало продвигаться"
 }

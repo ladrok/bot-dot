@@ -300,12 +300,22 @@ let boardFilter = (() => { try { return localStorage.getItem('board-filter') || 
 
 // An app the Chief is building, or failed to (#2226, ADR 354): a card above the tiles with the run's steps, which Stop ends
 // (or Dismiss clears, once it failed; Try again builds a failed one anew, #2249). The steps are what its tools did: the files
-// written, the try, the publish.
+// written, the try, the publish. Above them, while it builds, what its run does now and for how long it has been at it (`now`,
+// `startedAt`, #2248): a model may think for minutes before it writes a file.
 const BUILD_X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+const buildStepWords = (st) => (st.kind === 'write' ? (st.what ? tr('Writing {file}', { file: st.what }) : tr('Writing a file'))
+  : st.kind === 'try' ? tr('Trying it') : st.kind === 'publish' ? tr('Putting it on the Board')
+    : st.kind === 'read' ? tr('Reading the files') : st.kind === 'thinking' ? tr('Thinking…') : '');
 function buildStepsHTML(b) {
-  const said = (st) => (st.kind === 'write' ? tr('Writing {file}', { file: st.what }) : st.kind === 'try' ? tr('Trying it') : tr('Putting it on the Board'));
   const steps = (b.steps || []).slice(-4);
-  return steps.map((st, i) => `<li class="${b.state === 'building' && i === steps.length - 1 ? 'now' : 'done'}">${esc(said(st))}</li>`).join('');
+  const live = b.state === 'building' && !b.now; // an older botdot has no live line: its last step is the one at work
+  return steps.map((st, i) => `<li class="${live && i === steps.length - 1 ? 'now' : 'done'}">${esc(buildStepWords(st))}</li>`).join('');
+}
+function buildNowHTML(b) {
+  const words = b.now ? buildStepWords(b.now) : '';
+  const since = Date.parse(b.startedAt || '');
+  if (!words && !since) return '';
+  return `<p class="build-now">${words ? `<span aria-live="polite">${esc(words)}</span>` : ''}${since ? `<span class="build-time" data-age="${since}" data-short>${esc(ageWords((Date.now() - since) / 1000, true))}</span>` : ''}</p>`;
 }
 function buildingHTML(b) {
   const failed = b.state === 'failed';
@@ -314,7 +324,7 @@ function buildingHTML(b) {
   return `<div class="tile kind-building size-wide${failed ? ' failed' : ''}" data-building="${esc(b.id)}" role="group" aria-label="${title}">
     <div class="tile-head"><span class="tile-title">${title}</span><span class="app-badge">${failed ? tr('Not built') : tr('Building')}</span>
       <button type="button" class="tile-edit" data-building-end aria-label="${end}" title="${end}">${BUILD_X}</button></div>
-    ${failed ? `<p class="build-error">${esc(b.error || '')}</p><div><button type="button" class="btn sm" data-building-again>${esc(tr('Try again'))}</button></div>` : `<ol class="build-steps">${buildStepsHTML(b)}</ol>`}
+    ${failed ? `<p class="build-error">${esc(b.error || '')}</p><div><button type="button" class="btn sm" data-building-again>${esc(tr('Try again'))}</button></div>` : `${buildNowHTML(b)}<ol class="build-steps">${buildStepsHTML(b)}</ol>`}
   </div>`;
 }
 

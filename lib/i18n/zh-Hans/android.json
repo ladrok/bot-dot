@@ -773,5 +773,6 @@
   "Work on Google models will wait until you sign in again or choose another model.": "使用 Google 模型的工作会等待，直到你重新登录或选择其他模型。",
   "Background model": "后台模型",
   "Automatic choice": "自动选择",
-  "Not available": "不可用"
+  "Not available": "不可用",
+  "Reading the files": "正在读取文件"
 }

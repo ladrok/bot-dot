@@ -101,3 +101,19 @@ test('web: the Board draws a Building card with the steps of the run, and a fail
   assert.doesNotMatch(going, /data-building-again/, 'not one at work');
   assert.doesNotMatch(ctx.buildingHTML({ id: 'a3', title: '<b>x</b>', ask: 'x', state: 'building', steps: [] }), /<b>/, 'escaped');
 });
+
+test('web: a Building card says what the run does now and for how long, as it works (#2248)', () => {
+  const ctx = vm.createContext({ ...words, esc, Date, ageWords: (s) => `${Math.floor(s / 60)} min` });
+  const src = read('board.js');
+  vm.runInContext(`${src.slice(src.indexOf('// An app the Chief is building'), src.indexOf('function renderDashboard()'))}\nthis.buildingHTML = buildingHTML;`, ctx);
+  const startedAt = new Date(Date.now() - 4 * 60_000 - 5000).toISOString();
+  const thinking = ctx.buildingHTML({ id: 'a1', title: 'To-do', ask: 'x', state: 'building', steps: [], startedAt, now: { kind: 'thinking', what: '', at: startedAt } });
+  assert.match(thinking, /<p class="build-now"><span aria-live="polite">Thinking…<\/span><span class="build-time" data-age="\d+" data-short>4 min<\/span><\/p>/);
+  const writing = ctx.buildingHTML({ id: 'a1', title: 'To-do', ask: 'x', state: 'building', steps: [{ kind: 'write', what: 'index.html' }], startedAt, now: { kind: 'write', what: 'app.js', at: startedAt } });
+  assert.match(writing, /<span aria-live="polite">Writing app\.js<\/span>/);
+  assert.match(writing, /<li class="done">Writing index\.html<\/li>/, 'with a live line every step is done');
+  assert.match(ctx.buildingHTML({ id: 'a1', title: 'x', ask: 'x', state: 'building', steps: [], startedAt, now: { kind: 'write', what: '' } }), /<span aria-live="polite">Writing a file<\/span>/);
+  assert.match(ctx.buildingHTML({ id: 'a1', title: 'x', ask: 'x', state: 'building', steps: [], startedAt, now: { kind: 'read', what: '' } }), /<span aria-live="polite">Reading the files<\/span>/);
+  assert.doesNotMatch(ctx.buildingHTML({ id: 'a1', title: 'x', ask: 'x', state: 'building', steps: [] }), /build-now/, 'an older botdot: no line');
+  assert.doesNotMatch(ctx.buildingHTML({ id: 'a2', title: 'x', ask: 'x', state: 'failed', steps: [], startedAt, error: 'Took too long' }), /build-now/);
+});

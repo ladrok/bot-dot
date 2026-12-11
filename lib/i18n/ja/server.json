@@ -963,5 +963,6 @@
   "Google sign-in isn't available for this machine's system.": "このマシンのシステムでは、Google でのサインインは使えません。",
   "botdot is getting Google sign-in ready. Look again in a few minutes.": "botdot が Google でのサインインを準備しています。数分後にもう一度確認してください。",
   "botdot couldn't download what Google sign-in needs. It tries again every 30 minutes and at each restart: check that this machine can reach github.com.": "Google でのサインインに必要なものを botdot がダウンロードできませんでした。30 分ごとと再起動のたびに再試行します。このマシンから github.com に接続できるか確認してください。",
-  "This server doesn't download what Google sign-in needs. Run botdot as the installer sets it up, or set AGY_BIN to Google's Antigravity CLI.": "このサーバーは Google でのサインインに必要なものをダウンロードしません。インストーラーの設定どおりに botdot を動かすか、AGY_BIN に Google の Antigravity CLI を指定してください。"
+  "This server doesn't download what Google sign-in needs. Run botdot as the installer sets it up, or set AGY_BIN to Google's Antigravity CLI.": "このサーバーは Google でのサインインに必要なものをダウンロードしません。インストーラーの設定どおりに botdot を動かすか、AGY_BIN に Google の Antigravity CLI を指定してください。",
+  "It stopped making progress": "作業が進まなくなりました"
 }

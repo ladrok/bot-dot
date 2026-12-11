@@ -6,10 +6,15 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * The Board's Building card (ADR 354, #2249), as the web page's board.js draws it (test/app-builds-web.test.js): the builds
- * `GET /api/dashboard` lists, their last steps, and Try again on a failed one when botdot offers it.
+ * The Board's Building card (ADR 354, #2249, ADR 360), as the web page's board.js draws it (test/app-builds-web.test.js): the
+ * builds `GET /api/dashboard` lists, what each run does now and for how long, their last steps, and Try again on a failed one
+ * when botdot offers it.
  */
 class AppBuildsTest {
+    private fun board(building: String) = Api.JSON.decodeFromString(Dashboard.serializer(), """{"tiles":[],"building":[$building]}""")
+    private val started = "2026-12-11T18:01:30.000Z"
+    private val startedMs = kotlin.time.Instant.parse(started).toEpochMilliseconds()
+
     private val board = """{"sections":[],"tiles":[],"building":[
         {"id":"a1","title":"Shopping list","ask":"a list","state":"building","steps":[{"kind":"write","what":"index.html"},{"kind":"write","what":"app.js"},{"kind":"write","what":"app.css"},{"kind":"try","what":""},{"kind":"publish","what":""}]},
         {"id":"a2","title":"","ask":"a habit tracker","state":"failed","steps":[],"error":"Took too long","change":true,"later":1}
@@ -43,5 +48,35 @@ class AppBuildsTest {
         assertEquals(listOf("building", "building"), tried.map { it.state })
         assertEquals(null, tried[1].error)
         assertEquals(going, tried[0], "only the one tried changes")
+    }
+
+    @Test fun aBuildSaysWhatItDoesNowAndForHowLong() {
+        val b = board("""{"id":"a1","title":"To-do","ask":"a todo list","state":"building","steps":[{"kind":"write","what":"index.html"}],"startedAt":"$started","now":{"kind":"write","what":"app.js","at":"$started"}}""").building.single()
+        assertEquals("Writing app.js", AppBuilds.doing(b))
+        assertEquals("4 min", AppBuilds.elapsed(b, startedMs + 4 * 60_000 + 5_000))
+        assertEquals("12s", AppBuilds.elapsed(b, startedMs + 12_000))
+        assertEquals(listOf("Writing index.html"), AppBuilds.steps(b).map(AppBuilds::stepWords))
+        val tried = AppBuilds.tried(listOf(b.copy(state = "failed", error = "It stopped making progress")), "a1").single()
+        assertEquals(listOf(null, null, ""), listOf(tried.startedAt, tried.now, AppBuilds.elapsed(tried, startedMs)), "a try again starts its clock anew")
+    }
+
+    @Test fun eachKindHasItsWords() {
+        fun said(kind: String, what: String = "") = AppBuilds.stepWords(AppBuildStep(kind, what))
+        assertEquals("Thinking…", said("thinking"))
+        assertEquals("Reading the files", said("read"))
+        assertEquals("Writing a file", said("write"))
+        assertEquals("Trying it", said("try"))
+        assertEquals("Putting it on the Board", said("publish"))
+        assertEquals("", said("dancing"), "a kind it does not know says nothing")
+    }
+
+    @Test fun aFailedBuildAndAnOlderBotdotSayNoLiveLine() {
+        val failed = board("""{"id":"a2","ask":"a habit tracker","state":"failed","startedAt":"$started","error":"Took too long","elapsedMs":1800000}""").building.single()
+        assertTrue(failed.failed)
+        assertEquals("", AppBuilds.doing(failed))
+        val older = board("""{"id":"a3","title":"x","ask":"x","state":"building","steps":[{"kind":"try","what":""}]}""").building.single()
+        assertEquals("", AppBuilds.doing(older))
+        assertEquals("", AppBuilds.elapsed(older, startedMs))
+        assertEquals(emptyList(), board("").building)
     }
 }

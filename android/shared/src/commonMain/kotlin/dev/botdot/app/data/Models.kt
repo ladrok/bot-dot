@@ -1897,7 +1897,8 @@ data class OldCopied(val copied: String = "")
 
 /**
  * The Board (GET /api/dashboard): headings in order, the tiles, and those whose script waits for your OK. [home]: the
- * ids of the tiles on home, in order (#447); null from a botdot from before it.
+ * ids of the tiles on home, in order (#447); null from a botdot from before it. [building]: the apps the Chief is
+ * building or failed to (ADR 354, #2248; [AppBuilds]).
  */
 @Serializable
 data class Dashboard(val sections: List<String> = emptyList(), val tiles: List<Tile> = emptyList(), val pending: List<Tile> = emptyList(), val suggestions: List<TileSuggestion> = emptyList(), val home: List<String>? = null, val building: List<AppBuild> = emptyList()) {

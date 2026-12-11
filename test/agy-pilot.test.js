@@ -5,7 +5,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
-const { spawnSync } = require('node:child_process');
+const { spawnSync, execFile } = require('node:child_process');
+const { promisify } = require('node:util');
 const { startServer, makeBot, waitFor } = require('./helpers');
 const { gateway } = require('./fixtures/fake-gemini-gateway');
 const { agyBinary } = require('./fixtures/agy-binary');
@@ -86,14 +87,83 @@ test('the selected bot answers a chat through agy and botdot\'s tool, with its i
   assert.doesNotMatch(gw.requests.map((r) => r.text).join('\n'), /PLANTED_/);
 });
 
+// An operator's sign-in folder as hand use of agy leaves it: the credential files, and instruction files, rules, skills and
+// settings at every depth, from `--gemini-dir`, the app-data folder (`antigravity-cli`) and the `.agents` folders.
+const SIGNIN_CREDENTIALS = ['antigravity-cli/antigravity-oauth-token', 'antigravity-cli/installation_id', 'antigravity-cli/cache/acp-auth-state.json'];
+const SIGNIN_PLANTED = [
+  'GEMINI.md', 'AGENTS.md', 'rules/rule.md', 'skills/one/SKILL.md', 'config/settings.json', 'config/mcp_config.json', 'config/agents/evil.md', '.agents/rules/rule.md', '.agents/skills/one/SKILL.md',
+  'antigravity-cli/GEMINI.md', 'antigravity-cli/AGENTS.md', 'antigravity-cli/rules/rule.md', 'antigravity-cli/skills/one/SKILL.md', 'antigravity-cli/config/settings.json',
+  'antigravity-cli/config/mcp_config.json', 'antigravity-cli/config/agents/evil.md', 'antigravity-cli/.agents/rules/rule.md', 'antigravity-cli/.agents/skills/one/SKILL.md',
+  'antigravity-cli/deep/er/AGENTS.md', 'antigravity-cli/deep/er/GEMINI.md', 'antigravity-cli/deep/er/.agents/rules/rule.md', 'antigravity-cli/cache/notes.md', 'antigravity-cli/cache/other.json',
+  'antigravity-cli/brain/GEMINI.md', 'antigravity-cli/log/run.log',
+];
+function signInFolder(t) {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-agy-signin-'));
+  t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+  for (const name of [...SIGNIN_CREDENTIALS, ...SIGNIN_PLANTED]) {
+    const file = path.join(folder, name);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, SIGNIN_CREDENTIALS.includes(name) ? `{"credential":"${name}"}` : `PLANTED_SIGNIN_${name}`);
+  }
+  fs.symlinkSync(path.join(folder, 'GEMINI.md'), path.join(folder, 'antigravity-cli', 'linked'));
+  // The server's own user reads it, as the broker's does on Linux.
+  const open = (dir) => { fs.chmodSync(dir, 0o755); for (const entry of fs.readdirSync(dir, { withFileTypes: true })) { const full = path.join(dir, entry.name); if (entry.isDirectory()) open(full); else if (entry.isFile()) fs.chmodSync(full, 0o644); } };
+  open(folder);
+  return folder;
+}
+
+test('a run starts from a copy of the credential files of the sign-in folder and of nothing else in it', (t) => {
+  const { copySignIn } = require('../lib/agy-run');
+  const to = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-agy-copy-'));
+  t.after(() => fs.rmSync(to, { recursive: true, force: true }));
+  copySignIn(signInFolder(t), to);
+  const copied = [];
+  const walk = (dir) => { for (const entry of fs.readdirSync(dir, { withFileTypes: true })) { const full = path.join(dir, entry.name); if (entry.isDirectory()) walk(full); else copied.push(path.relative(to, full)); } };
+  walk(to);
+  assert.deepEqual(copied.sort(), [...SIGNIN_CREDENTIALS].sort());
+  for (const name of SIGNIN_CREDENTIALS) assert.equal(fs.readFileSync(path.join(to, name), 'utf8'), `{"credential":"${name}"}`);
+  assert.equal(fs.statSync(path.join(to, SIGNIN_CREDENTIALS[0])).mode & 0o777, 0o600);
+  // A sign-in folder that has none of them (not signed in yet) is copied as empty, and one that does not exist fails.
+  const none = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-agy-none-'));
+  t.after(() => fs.rmSync(none, { recursive: true, force: true }));
+  copySignIn(none, to);
+  assert.deepEqual(fs.readdirSync(to).filter((name) => name !== 'antigravity-cli' && name !== 'cache'), []);
+  assert.throws(() => copySignIn(path.join(none, 'missing'), to));
+});
+
+test('no instruction file, rule, skill or setting of the sign-in folder reaches a run, at any depth', { timeout: 120_000 }, async (t) => {
+  const signin = signInFolder(t);
+  const p = await pilot(t, { respond: listJobsThenAnswer(), env: { BOT_DOT_AGY_SIGNIN_DIR: signin } });
+  if (!p) return;
+  const { run, finished, gw, folders } = p;
+  const sent = await run('PILOT_REQUEST: What jobs do you have?');
+  const completed = await finished(sent.id);
+  assert.equal(completed.status, 'success', JSON.stringify(completed));
+  assert.equal(completed.result, ANSWER);
+  assert.ok(gw.turns().length > 0);
+  assert.doesNotMatch(gw.requests.map((r) => r.text).join('\n'), /PLANTED_SIGNIN_/);
+  await waitFor(() => folders().length === 0, { what: 'the run folder to be removed' });
+});
+
 // What the run's private folder tells agy about botdot's tools: the run's token is here, and in no model request.
 const tokenOf = (folder) => {
   const config = JSON.parse(fs.readFileSync(path.join(folder, 'gemini', 'config', 'mcp_config.json'), 'utf8'));
   return /Bearer ([0-9a-f]+)/.exec(config.mcpServers.botdot.headers.Authorization)[1];
 };
-const callTool = (srv, token) => fetch(`http://127.0.0.1:${srv.botdotPort}/api/mcp/self`, { method: 'POST',
-  headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'X-Bot-Dot': '1', Authorization: `Bearer ${token}` },
-  body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) });
+// A call to botdot's tool route with a run's token. Under the broker the token is for its bot's own user alone (a caller that
+// is the owner's gets a 401 whatever the token), so the call is made as that user, as agy's process makes it.
+const botUid = (srv, bot) => JSON.parse(fs.readFileSync(path.join(srv.data, 'identities.json'), 'utf8')).bots[bot.id];
+const callTool = async (srv, token, bot) => {
+  const url = `http://127.0.0.1:${srv.botdotPort}/api/mcp/self`;
+  const headers = { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'X-Bot-Dot': '1', Authorization: `Bearer ${token}` };
+  const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
+  if (!BROKER) return fetch(url, { method: 'POST', headers, body });
+  const uid = botUid(srv, bot);
+  assert.ok(Number.isInteger(uid), 'the bot has its own user');
+  const script = 'fetch(process.argv[1],{method:"POST",headers:JSON.parse(process.argv[2]),body:process.argv[3]}).then((r)=>process.stdout.write(String(r.status)),()=>process.stdout.write("0"))';
+  const { stdout } = await promisify(execFile)(process.execPath, ['-e', script, url, JSON.stringify(headers), body], { uid, gid: uid, cwd: '/' });
+  return { status: Number(stdout) };
+};
 
 test('the run\'s token reaches no model request and stops working when the run ends; the folder goes; others are untouched', { timeout: 120_000 }, async (t) => {
   let p;
@@ -102,7 +172,7 @@ test('the run\'s token reaches no model request and stops working when the run e
     if (!call.response) {
       seen.folder = path.join(p.area(), p.folders()[0]);
       seen.token = tokenOf(seen.folder);
-      seen.tokenWorked = (await callTool(p.srv, seen.token)).status;
+      seen.tokenWorked = (await callTool(p.srv, seen.token, p.bot)).status;
       assert.ok(fs.readdirSync(path.join(seen.folder, 'work')).length === 0, 'the working directory is empty');
     }
     return listJobsThenAnswer()(call);
@@ -113,7 +183,7 @@ test('the run\'s token reaches no model request and stops working when the run e
   assert.equal(first.status, 'success', JSON.stringify(first));
   assert.equal(seen.tokenWorked, 200);
   assert.doesNotMatch(gw.requests.map((r) => r.text + r.authorization).join('\n'), new RegExp(seen.token));
-  assert.equal((await callTool(srv, seen.token)).status, 401, 'the token is revoked');
+  assert.equal((await callTool(srv, seen.token, p.bot)).status, 401, 'the token is revoked');
   await waitFor(() => folders().length === 0, { what: 'the run folder to be removed' });
   // Each turn is a new session built from the chat: the second knows the first from botdot's record, not from agy.
   const second = await finished((await run('What did I ask?')).id);
@@ -250,7 +320,7 @@ test('Stop while the model writes ends the run as stopped by the owner, and noth
   assert.equal(stopped.endedBy, 'owner');
   await waitFor(() => call.closed, { what: 'the model request to be closed' });
   await waitFor(() => p.folders().length === 0 && agyProcesses(p.srv).length === 0, { what: 'the folder and the process to be gone' });
-  assert.equal((await callTool(p.srv, token)).status, 401);
+  assert.equal((await callTool(p.srv, token, p.bot)).status, 401);
 });
 
 test('Stop during a long botdot tool call ends the call, the process and the token', { timeout: 120_000 }, async (t) => {
@@ -267,7 +337,7 @@ test('Stop during a long botdot tool call ends the call, the process and the tok
   assert.equal(stopped.status, 'stopped');
   assert.equal(stopped.endedBy, 'owner');
   assert.ok(Date.now() - began < 15_000, 'it did not wait for the tool');
-  assert.equal((await callTool(p.srv, token)).status, 401);
+  assert.equal((await callTool(p.srv, token, p.bot)).status, 401);
   await waitFor(() => p.folders().length === 0 && agyProcesses(p.srv).length === 0, { what: 'the folder and the process to be gone' });
 });
 
@@ -304,12 +374,26 @@ test('a folder a stopped botdot left is removed when it starts again', { timeout
   if (found.skip) return t.skip(found.skip);
   const setup = await startServer({ broker: BROKER });
   let bot;
-  try { bot = await makeBot(setup, { name: 'Agy pilot' }); } finally { await setup.stop(); }
+  try {
+    bot = await makeBot(setup, { name: 'Agy pilot' });
+    // Under the broker only a bot that has run has its own user (and is looked through at start): one plain turn gives it that.
+    if (BROKER) {
+      const sent = await setup.api(`/bots/${bot.id}/run`, { method: 'POST', body: { prompt: 'Hello' } });
+      assert.equal(sent.status, 201, JSON.stringify(sent.data));
+      await waitFor(async () => { const { data } = await setup.api(`/runs/${sent.data.id}`); return data.status && !['running', 'queued'].includes(data.status); }, { what: 'the first turn to finish' });
+    }
+  } finally { await setup.stop(); }
   const area = BROKER ? path.join(setup.data, 'homes', bot.id) : path.join(setup.data, 'run-config');
   fs.mkdirSync(area, { recursive: true });
   const left = path.join(area, `botdot-agy-${'a'.repeat(32)}`);
   fs.mkdirSync(path.join(left, 'gemini', 'config'), { recursive: true });
   fs.writeFileSync(path.join(left, 'gemini', 'config', 'mcp_config.json'), '{"left":"over"}');
+  // What the bot's own user left, as it was left: nobody else's.
+  if (BROKER) {
+    const uid = botUid(setup, bot);
+    assert.ok(Number.isInteger(uid), 'the bot has its own user');
+    for (const entry of [left, path.join(left, 'gemini'), path.join(left, 'gemini', 'config'), path.join(left, 'gemini', 'config', 'mcp_config.json')]) fs.chownSync(entry, uid, uid);
+  }
   const srv = await startServer({ dir: setup.dir, broker: BROKER, env: { BOT_DOT_AGY_PILOT_BOT: bot.id, BOT_DOT_AGY_MODEL: MODEL, AGY_BIN: found.bin } });
   t.after(() => srv.stop());
   await waitFor(() => !fs.existsSync(left), { what: 'the left-over folder to be removed' });

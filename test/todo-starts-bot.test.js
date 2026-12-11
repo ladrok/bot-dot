@@ -140,9 +140,22 @@ test("the owner edits an item in place: the words alone start nothing, a move to
   assert.equal((await srv.api('/company/todos/edit1', { method: 'PUT', body: { text: 'Edited in place, with a fix' } })).status, 200);
   await quiet();
   assert.equal((await runsOn(old, 'Edited in place')).length, 0, 'a typo starts nothing');
-  const r = await srv.api('/company/todos/edit1', { method: 'PUT', body: { due: serverDay() } });
-  assert.equal(r.status, 200, JSON.stringify(r.data));
-  assert.equal((await item('edit1')).started, undefined, "the owner's move clears the mark, so the next look starts it");
+  // The sweep runs every 300 ms and starts the bot on the item the moment it is due today, which sets `started`:
+  // between the PUT and the read below it can already have run. srv.hold() holds the bots' runs, not the sweep;
+  // what holds the sweep is the owner's quiet hours (startDueTodos does nothing in them), here the current and the
+  // next hour, until the mark has been read.
+  const hour = new Date().getUTCHours(); // the server runs in UTC (test/helpers.js)
+  const quietNow = { start: hour, end: (hour + 2) % 24 };
+  assert.equal((await srv.api('/settings/quiet-hours', { method: 'PUT', body: quietNow })).status, 200);
+  try {
+    const r = await srv.api('/company/todos/edit1', { method: 'PUT', body: { due: serverDay() } });
+    assert.equal(r.status, 200, JSON.stringify(r.data));
+    await quiet(); // a few rounds of the sweep, which start nothing in the quiet hours
+    assert.equal((await runsOn(old, 'Edited in place')).length, 0);
+    assert.equal((await item('edit1')).started, undefined, "the owner's move clears the mark, so the next look starts it");
+  } finally {
+    assert.equal((await srv.api('/settings/quiet-hours', { method: 'PUT', body: { start: 0, end: 0 } })).status, 200);
+  }
   const runs = await waitFor(async () => { const x = await runsOn(old, 'Edited in place'); return x.length ? x : null; }, { what: 'the bot started on the item the owner moved to today' });
   assert.equal(runs.length, 1);
   await quiet();

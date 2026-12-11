@@ -33,5 +33,15 @@ The owner wants to ask the Chief of Staff for "a to-do list for groceries and er
 - A page that saves something it should not (a secret the owner typed) puts it in botdot's data folder, like any other of the owner's data there; it is never sent to a bot unless the owner mentions the page, and it is never in a message to a model by itself.
 - Two devices that save at the same moment: the last save wins, as any page's would; the apps tell the other devices, so the loser sees the winner's data at once.
 - A card per interactive page on the Board runs a bot's script on the Board's page all the time it is open (it ran only in the viewer before): the same sandbox, the same files, but more often. A machine that does not want that does not put the page on the Board.
-- Android and iOS draw the tile as before (no `app`-aware code) until #2227 and the iOS catch-up; they never receive a message from a frame they do not draw. An older web page ignores `app`.
+- iOS draws the tile as before (no `app`-aware code) until its catch-up ([#1355](https://github.com/ladrok/bot-dot/issues/1355)); it never receives a message from a frame it does not draw. An older web page or app ignores `app`. Android draws it since #2227 (below).
 - The web page's full-screen view of the page is the same app: it is handed the data and its saves are kept the same way.
+
+## Amendment: Android draws the card (#2227, 2026-12-11)
+
+Android draws a tile with `app` as the card, the same rules as the web page's `app-frame.js`, in the shared data layer (`AppData`) so that the iOS app takes them as they are. What the phone adds to the decision above:
+
+- **The frame is the WebView an interactive page already has:** JavaScript on, no bridge to the app, no storage, no file access, no new windows. Its messages come out as before, by a script run when the page has loaded that turns each into a navigation to a scheme the WebView never loads (`botdot-open:`, and now `botdot-save:` with the data as JSON and `botdot-height:` with a number), which the app reads in `shouldOverrideUrlLoading` and cancels. They go one at a time, a moment apart, of the saves and heights only the newest. Only a frame held as an app is listened to for `save` and `height`; a page's HTML file preview and a version that is not the page's current one keep nothing, as on the web page.
+- **The data goes the other way** as `window.postMessage({ botdot: "data", data })` with the JSON parsed in the page (`JSON.parse`), so a key named `__proto__` stays a key.
+- **The kit knows it is in an app.** An app's page is its WebView's top window and has no parent, so the kit could not tell it is framed and would not wait for its data: the WebView's user agent ends with `BotdotApp/1`, and the kit takes that as being framed (it waits for the data `load()` is given, and reports its height).
+- **The card keeps its frame** while the Board is read again (the signed address changes with each read, every 15 seconds on a phone): it loads again only with a new version of the page. A page the Board scrolls away is loaded again, and handed its data again, when it comes back.
+- **One rule is stricter than the web page's code:** a Board read that said nothing is saved (`rev` null) is always read again, even when this device knows of no save: it may be older than another device's.

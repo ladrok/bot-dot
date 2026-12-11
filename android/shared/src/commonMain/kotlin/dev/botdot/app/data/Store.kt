@@ -160,6 +160,12 @@ class Store(
     val cardGroups = CardGroups()
     /** Pages bots saved (#346), from the feed's `page`: an open page and a bot's list of pages follow. */
     val pageSaves = PageSaves()
+    /** What the apps on the Board and an app's page in full screen are handed and save (ADR 353): the feed's `page-data` tells it of another device's save. */
+    val appData = AppData(scope, object : AppDataSource {
+        override suspend fun read(botId: String, slug: String) = (api.value ?: throw IllegalStateException(tr("Not connected to botdot"))).appData(botId, slug)
+        override suspend fun save(botId: String, slug: String, data: kotlinx.serialization.json.JsonElement, source: String) =
+            (api.value ?: throw IllegalStateException(tr("Not connected to botdot"))).saveAppData(botId, slug, data, source).rev
+    })
     val fileCommentSaves = FileCommentSaves() // a comment on a bot's file changed (ADR 329)
     val tileTicks = TileTicks() // a page's blocks read tiles (#395)
     /** The skill library and the Claude account's skills (for mentions and the skills "/" runs: see Mentions). */
@@ -274,7 +280,7 @@ class Store(
         // The botdot is known (right after the app starts) or another one was chosen: what's looked at loads (again).
         scope.launch {
             var had: String? = null
-            api.collect { a -> if (a?.baseUrl != had) { lines.serverHas(null); lines.clear(); jobThens.clear(); claude.clear(); _chiefName.value = ChiefName.role; turnLines.clear(); cardGroups.clear(); pageSaves.clear(); fileCommentSaves.clear(); chatPages.clear(); parts.forEach { it.clear(a?.baseUrl) }; _projectList.value = emptyList(); _addingProject.value = false; had = a?.baseUrl }
+            api.collect { a -> if (a?.baseUrl != had) { lines.serverHas(null); lines.clear(); jobThens.clear(); claude.clear(); _chiefName.value = ChiefName.role; turnLines.clear(); cardGroups.clear(); pageSaves.clear(); appData.clear(); fileCommentSaves.clear(); chatPages.clear(); parts.forEach { it.clear(a?.baseUrl) }; _projectList.value = emptyList(); _addingProject.value = false; had = a?.baseUrl }
                 // A new Api for the same botdot (signed in again) acts on the project shown, as the one before it.
                 else if (a != null && many) a.project = company.value.value?.company?.id
             }
@@ -291,6 +297,7 @@ class Store(
         pageSaves.handle(ev) // a bot saved a page (#346)
         fileCommentSaves.handle(ev) // a comment on a bot's file changed (ADR 329)
         chatPages.handle(ev) // a chat that is not on screen has a kept page that is no longer the newest (#2067)
+        if (ev.type == "page-data") appData.told(ev.data) // an app's data was saved or reset on another device (ADR 353)
         if (ev.type == "page") pages.changed() // its title can be mentioned (#473)
         if (ev.type == "company" || ev.type == "project") projects.changed() // its name can be mentioned (#700)
         // What happens in a group: who works in it, its newest reply, its question, its stopped line, its new replies.

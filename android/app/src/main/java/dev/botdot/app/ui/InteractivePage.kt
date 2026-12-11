@@ -27,6 +27,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +40,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import dev.botdot.app.data.AppCards
+import dev.botdot.app.data.AppData
+import dev.botdot.app.data.AppFrame
 import dev.botdot.app.data.InteractivePages
 import dev.botdot.app.data.InteractiveView
 import dev.botdot.app.data.tr
@@ -74,9 +78,15 @@ fun InteractiveBar(site: InteractiveView, full: Boolean, onFull: () -> Unit, onV
     }
 }
 
-/** The page itself; without the sandbox's address on this machine, only what to do instead. */
+/**
+ * An interactive page held as an app (ADR 353): its frame is handed the data botdot keeps for the page, and what it saves goes
+ * to botdot ([AppData]). [onHeight]: how high it says its content is, within limits, for a card to be as high.
+ */
+class AppHold(val data: AppData, val botId: String, val slug: String, val rev: String? = null, val onHeight: (Int) -> Unit = {})
+
+/** The page itself; without the sandbox's address on this machine, only what to do instead. [hold]: it is an app (see [AppHold]). */
 @Composable
-fun InteractiveFrame(site: InteractiveView, values: JsonObject?, onDownload: () -> Unit) {
+fun InteractiveFrame(site: InteractiveView, values: JsonObject?, onDownload: () -> Unit, hold: AppHold? = null) {
     val p = LocalPaper.current
     val frame = site.frame
     if (frame == null) {
@@ -85,7 +95,7 @@ fun InteractiveFrame(site: InteractiveView, values: JsonObject?, onDownload: () 
         }
         return
     }
-    SandboxedFrame(frame, values, p.bg.toArgb())
+    SandboxedFrame(frame, values, p.bg.toArgb(), Modifier.fillMaxSize(), hold)
 }
 
 /**
@@ -93,7 +103,7 @@ fun InteractiveFrame(site: InteractiveView, values: JsonObject?, onDownload: () 
  * very WebView an interactive page has. White where the page sets no colour, as a browser shows it; no values are handed in.
  */
 @Composable
-fun HtmlFrame(frame: String) = SandboxedFrame(frame, null, android.graphics.Color.WHITE)
+fun HtmlFrame(frame: String) = SandboxedFrame(frame, null, android.graphics.Color.WHITE, Modifier.fillMaxSize(), null)
 
 /**
  * A page on the sandbox's own address (#399, ADR 072; an HTML file's preview, ADR 281). The WebView has JavaScript for the
@@ -102,11 +112,15 @@ fun HtmlFrame(frame: String) = SandboxedFrame(frame, null, android.graphics.Colo
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun SandboxedFrame(frame: String, values: JsonObject?, background: Int) {
+internal fun SandboxedFrame(frame: String, values: JsonObject?, background: Int, modifier: Modifier, hold: AppHold?) {
     var asking by remember { mutableStateOf<String?>(null) }
+    // The frame of an app, once it is made: what it saves and how high it is are told to it, and it is let go when the page leaves the screen.
+    val held = remember(frame) { arrayOfNulls<AppFrame>(1) }
+    DisposableEffect(frame) { onDispose { held[0]?.release() } }
     // A new address (another version, or a new publish) is a new WebView, so what it may load is checked against it.
-    key(frame) { AndroidView(modifier = Modifier.fillMaxSize(), factory = { ctx ->
+    key(frame) { AndroidView(modifier = modifier, factory = { ctx ->
         WebView(ctx).apply {
+            val web = this
             setBackgroundColor(background)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = false
@@ -118,17 +132,26 @@ private fun SandboxedFrame(frame: String, values: JsonObject?, background: Int) 
             settings.setGeolocationEnabled(false)
             settings.mediaPlaybackRequiresUserGesture = true
             settings.saveFormData = false
+            // An app's page is its WebView's top window, with no parent: its user agent says it is framed (the kit waits for its data, and reports its height).
+            if (hold != null) settings.userAgentString = settings.userAgentString + " " + InteractivePages.USER_AGENT
             android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
+            if (hold != null) held[0] = hold.data.hold(hold.botId, hold.slug, hold.rev, post = { web.evaluateJavascript(AppCards.dataScript(it), null) }, onHeight = hold.onHeight)
             webViewClient = object : WebViewClient() {
-                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     when (val go = InteractivePages.go(frame, request.url.toString())) {
-                        InteractivePages.Go.Stay -> false
-                        is InteractivePages.Go.Ask -> { asking = go.url; true }
-                        InteractivePages.Go.Block -> true
+                        InteractivePages.Go.Stay -> return false
+                        is InteractivePages.Go.Ask -> asking = go.url
+                        // What an app's frame saves and how high it is: only a frame held as an app is listened to.
+                        is InteractivePages.Go.Save -> held[0]?.save(go.data)
+                        is InteractivePages.Go.Height -> held[0]?.height(go.px)
+                        InteractivePages.Go.Block -> {}
                     }
+                    return true
+                }
                 override fun onPageFinished(view: WebView, url: String?) {
-                    view.evaluateJavascript(InteractivePages.LISTENER, null)
+                    view.evaluateJavascript(if (hold != null) InteractivePages.APP_LISTENER else InteractivePages.LISTENER, null)
                     (view.tag as? JsonObject)?.let { view.evaluateJavascript(InteractivePages.valuesScript(it), null) }
+                    held[0]?.loaded()
                 }
             }
             tag = values
@@ -139,7 +162,7 @@ private fun SandboxedFrame(frame: String, values: JsonObject?, background: Int) 
             web.tag = values
             values?.let { web.evaluateJavascript(InteractivePages.valuesScript(it), null) }
         }
-    }) }
+    }, onRelease = { it.destroy() }) }
     asking?.let { url -> LinkOut(url) { asking = null } }
 }
 

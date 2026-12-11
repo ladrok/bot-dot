@@ -360,6 +360,51 @@ test('a message that waits and is not steered runs on its own after the run, in 
   assert.equal(done.model.startsWith('agy:'), true);
 });
 
+// A call whose client goes away mid-call: agy cancels it after its own timeout, or its process dies. The result has nowhere to go, so
+// what the owner steered must not be taken with it: it stays queued, unread, and runs on its own after the run (ADR 353).
+for (const [how, accept] of [['an event stream', 'application/json, text/event-stream'], ['a plain answer', 'application/json']]) {
+  test(`a steer is not read by a tool call whose client is gone, ${how}`, { timeout: 120_000, skip: BROKER && 'a call of the run\'s own user is made from a process of its own' }, async (t) => {
+    let dropped = false;
+    let atEnd;
+    const p = await pilot(t, { env: { BOT_DOT_AGY_TEST_TOOL_MS: '2500' }, respond: async (call) => {
+      if (!dropped && !resultsIn(call)) try {
+        dropped = true;
+        const { srv, bot } = p;
+        const client = new AbortController();
+        const token = tokenOf(path.join(p.area(), p.folders()[0]), 'self');
+        const going = fetch(`http://127.0.0.1:${srv.botdotPort}/api/mcp/self`, { method: 'POST', signal: client.signal,
+          headers: { 'Content-Type': 'application/json', Accept: accept, 'X-Bot-Dot': '1', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'list_jobs', arguments: {} } }) }).then((r) => r.text()).catch(() => 'dropped');
+        const sent = await srv.api(`/bots/${bot.id}/run`, { method: 'POST', body: { prompt: 'STEERED_WORDS: use the other folder' } });
+        assert.equal(sent.status, 201, JSON.stringify(sent.data));
+        const queued = await waitFor(async () => (await srv.api(`/bots/${bot.id}`)).data.queued?.[0], { what: 'the message to wait' });
+        assert.equal((await srv.api(`/bots/${bot.id}/queued/${queued.id}/steer`, { method: 'POST' })).status, 200);
+        client.abort();
+        assert.equal(await going, 'dropped');
+        await sleep(4000); // the tool ends, into a connection that is gone
+        const now = (await srv.api(`/bots/${bot.id}`)).data;
+        atEnd = { queued: (now.queued || []).map((x) => x.id), steered: (await srv.api(`/runs?botId=${bot.id}`)).data[0]?.steered };
+        assert.deepEqual(atEnd.queued, [queued.id], 'the steered message is still queued');
+        atEnd.id = queued.id;
+        call.send([{ text: ANSWER }]);
+      } catch (e) { call.send([{ text: ANSWER }]); throw e; } else call.send([{ text: ANSWER }]);
+      call.end();
+    } });
+    if (!p) return;
+    const { srv, bot, run, finished, gw } = p;
+    const first = await run('PILOT_REQUEST: list the jobs');
+    const done = await finished(first.id);
+    assert.equal(done.status, 'success', JSON.stringify(done));
+    assert.ok(!done.steered?.length, 'the run did not read it');
+    assert.ok(!atEnd.steered?.length, 'and was never told it was read');
+    const second = await waitFor(async () => (await srv.api(`/runs?botId=${bot.id}`)).data.find((r) => r.id !== first.id), { what: 'the steered message to run on its own' });
+    assert.equal((await finished(second.id)).status, 'success');
+    assert.equal(JSON.stringify(gw.turns().map((turn) => turn.body)).includes('STEERED_WORDS'), true, 'the model got it in the run of its own');
+    assert.equal(JSON.stringify(gw.turns().slice(0, 1).map((turn) => turn.body)).includes('STEERED_WORDS'), false, 'and not before');
+    assert.deepEqual((await srv.api(`/bots/${bot.id}`)).data.queued || [], []);
+  });
+}
+
 // A one-pixel image the workspace tool reads. Gemini models take images in a tool result; the fixture model's name must be one the CLI
 // knows as one that does, or it leaves the picture out of the request.
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=';

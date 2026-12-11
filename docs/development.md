@@ -32,20 +32,15 @@ botdot is only reached through its front door (ADR 028), so `npm start` runs bot
 
 ## Mistral connection
 
-Set `BOT_DOT_VIBE_ENABLED=1` on a self-hosted account and recreate the account server. In development, install the pinned Vibe package and set `VIBE_APP_SERVER_BIN` as below. The server then offers Mistral in Setup and Models. Connect an account API key there and choose one of the verified models for a bot.
+For development, install the pinned package with `uv tool install --python 3.12 mistral-vibe==3.2.2`. Set `VIBE_APP_SERVER_BIN` to the absolute path to `vibe-app-server` and `BOT_DOT_VIBE_ENABLED=1`, then start the server without root. Setup and Models offer the account connection. See the [operator instructions](install-linux.md#connect-mistral) for a Linux installation and its authorized use.
 
-For deterministic verification, run `BOT_DOT_NATIVE_VIBE_APP_SERVER=/path/to/vibe-app-server node --test test/mistral-api-key.test.js`. The two Linux server-image checks in the Install workflow also run this suite with the privilege broker.
+The following runs model discovery, streaming, Stop, approvals and role tests against a local provider fixture. The long test waits over one minute. The Install workflow repeats these tests with the packaged runtime and the Linux privilege broker on amd64 and arm64.
 
-## Vibe pilot
-
-Use one test bot with synthetic data. Pick its ID and a Mistral model ID available to the account's API key.
-
-- **Installed server.** Set `BOT_DOT_VIBE_PILOT_BOT` and `BOT_DOT_VIBE_MODEL` in the account's Compose `.env` and recreate its server container. The image ships Vibe 3.2.2. Add `vibe-api-key` beside `/config/vault.key` in the account's configuration volume, owned by the botdot server user (UID 60000) with mode `0600`. Remove `BOT_DOT_VIBE_PILOT_BOT` and recreate the container to turn the pilot off.
-- **Development server.** Run `uv tool install --python 3.12 mistral-vibe==3.2.2`, set the same two variables and set `VIBE_APP_SERVER_BIN` to the absolute path to `vibe-app-server`. Add the key to `vibe-api-key` beside `vault.key` (normally in `~/.config/bot-dot/`) with mode `0600` and start the server without root.
-
-Send a text message in the selected bot's own chat. The pilot can reply and list the bot's jobs. To test with a loopback model without a Mistral key, run `BOT_DOT_NATIVE_VIBE_APP_SERVER=/path/to/vibe-app-server BOT_DOT_NATIVE_VIBE_LONG=1 node --test test/vibe-pilot.test.js`. The two Linux server-image checks in the Install workflow run the same suite with the privilege broker.
-
-See [ADR 347](adr/347-one-installed-bot-can-reply-through-vibe.md).
+```sh
+BOT_DOT_NATIVE_VIBE_APP_SERVER=/path/to/vibe-app-server BOT_DOT_NATIVE_VIBE_LONG=1 \
+  node --test --test-concurrency=1 test/vibe-runtime.test.js test/mistral-api-key.test.js \
+  test/vibe-tools.test.js test/vibe-roles.test.js
+```
 
 ## Tests
 

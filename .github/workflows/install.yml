@@ -20,12 +20,14 @@ on:
       - lib/mcp-sessions.js
       - lib/routes/vibe.js
       - lib/privilege-broker.js
-      - test/vibe-pilot.test.js
+      - test/vibe-runtime.test.js
       - test/vibe-roles.test.js
       - test/vibe-tools.test.js
       - test/mistral-api-key.test.js
       - test/fixtures/mistral-api-key.js
       - test/fixtures/fake-vibe-app-server.js
+      - test/fixtures/openai-project-key.js
+      - test/fixtures/fake-codex.js
       - front-door.js
       - lib/front-door/**
       - lib/updates.js
@@ -109,7 +111,7 @@ jobs:
   server-image:
     name: Server image (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -120,8 +122,23 @@ jobs:
             runner: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
       - run: docker build --platform linux/${{ matrix.arch }} --tag botdot-ci-server .
       - run: docker run --rm --entrypoint /usr/local/bin/codex botdot-ci-server app-server --help
+      - name: Verify the Vibe runtime notices in the built image
+        run: |
+          docker run --rm -i --entrypoint /opt/vibe/bin/python botdot-ci-server - <<'PY'
+          from importlib.metadata import distribution
+
+          for name, notice in [('mistral-vibe', 'NOTICE'), ('mistralai-vibe-harness', 'THIRD_PARTY_NOTICES.html')]:
+              package = distribution(name)
+              assert package.metadata['License-Expression'] == 'Apache-2.0', name
+              for filename in ['LICENSE', notice]:
+                  file = next(path for path in package.files if str(path).endswith('/licenses/' + filename))
+                  assert package.locate_file(file).stat().st_size > 0, (name, filename)
+          PY
       - name: Run pinned Vibe under the Linux privilege broker
         run: >-
           docker run --rm
@@ -130,7 +147,12 @@ jobs:
           -e BOT_DOT_NATIVE_VIBE_LONG=1
           -e BOT_DOT_TEST_VIBE_BROKER=1
           botdot-ci-server node --test --test-concurrency=1
-          test/vibe-pilot.test.js test/mistral-api-key.test.js test/vibe-tools.test.js test/vibe-roles.test.js
+          test/vibe-runtime.test.js test/mistral-api-key.test.js test/vibe-tools.test.js test/vibe-roles.test.js
+      - name: Install, enable and roll back Mistral on the packaged server
+        run: make install-real
+        env:
+          INSTALL_REAL_CASE: 'a local install:'
+          INSTALL_REAL_SERVER_IMAGE: botdot-ci-server
 
   # One check named as before, green when the installer and both server images passed.
   install-real:

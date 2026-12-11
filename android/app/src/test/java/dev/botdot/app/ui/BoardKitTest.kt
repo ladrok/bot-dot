@@ -26,6 +26,23 @@ class BoardKitTest {
         assertFalse(BoardKit.isWords(null))
     }
 
+    @Test fun fiveStatsOfARowAreTwoAcrossOnAPhoneAndMoreOnAWideScreen() { // as .b-row on the web page
+        // A phone's card leaves about 300dp: five stats in one line broke their words ("Uży/tko/wni/cy") and numbers.
+        assertEquals(2, BoardKit.rowColumns(300f, 5))
+        assertEquals("the narrowest phone still has two", 2, BoardKit.rowColumns(268f, 5))
+        assertEquals("narrower than two columns: one under the other", 1, BoardKit.rowColumns(250f, 5))
+        assertEquals(4, BoardKit.rowColumns(600f, 5))
+        assertEquals("all in one line once each has its room", 5, BoardKit.rowColumns(700f, 5))
+        assertEquals("never more columns than blocks", 2, BoardKit.rowColumns(900f, 2))
+        assertEquals(1, BoardKit.rowColumns(300f, 1))
+        assertEquals("a width no one measured (a scroller) puts them all in one line", 5, BoardKit.rowColumns(Float.POSITIVE_INFINITY, 5))
+        // No column is narrower than ROW_MIN.
+        for (w in 140..1200 step 7) for (n in 1..8) {
+            val c = BoardKit.rowColumns(w.toFloat(), n)
+            if (c > 1) assertTrue("$w dp, $n blocks", (w - BoardKit.ROW_GAP * (c - 1)) / c >= BoardKit.ROW_MIN)
+        }
+    }
+
     @Test fun theRefreshButtonSaysTheAgeOfTheNewestValue() {
         assertEquals("a tile and a heading say only how long ago it read", "1 min ago", BoardKit.ageWords(65))
         assertEquals("3s ago", BoardKit.ageWords(3))

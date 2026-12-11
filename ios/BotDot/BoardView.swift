@@ -433,6 +433,7 @@ struct BlockView: View {
     let `where`: String
     let key: String
     let model: BoardModel
+    @Environment(\.inRow) private var inRow
 
     var body: some View {
         let own = Board.tint(b.color, color)
@@ -446,7 +447,7 @@ struct BlockView: View {
                     .lineLimit(b.lines.map { Int(truncating: $0) })
             }
         case "value", "kpi":
-            Kpi(b: b, color: own, compact: `where` == "compact")
+            Kpi(b: b, color: own, compact: `where` == "compact", stacked: inRow)
         case "dot":
             HStack(spacing: 8) {
                 TileDot(filled: b.filled?.boolValue, color: own, big: b.big)
@@ -497,9 +498,10 @@ struct BlockView: View {
                 }
             }
         case "row":
-            HStack(alignment: .top, spacing: 12) {
-                ForEach(Array(b.blocks.enumerated()), id: \.offset) { _, x in BlockView(b: x, color: color, where: `where`, key: key, model: model).frame(maxWidth: .infinity, alignment: .leading) }
+            RowGrid {
+                ForEach(Array(b.blocks.enumerated()), id: \.offset) { _, x in BlockView(b: x, color: color, where: `where`, key: key, model: model) }
             }
+            .environment(\.inRow, true)
         case "column":
             Blocks(list: b.blocks, color: color, where: `where`, key: key, model: model)
         case "color":
@@ -519,33 +521,83 @@ struct BlockView: View {
     }
 }
 
+extension EnvironmentValues {
+    /// Inside a cell of a row: a kpi draws its sparkline under its number, at the cell's width.
+    @Entry var inRow = false
+}
+
+/// A row of blocks as a grid of as many columns as fit at BoardKit.ROW_MIN each (two on a phone), its lines aligned at
+/// their tops, as Android's "row" and the web page's .b-row: five stats squeezed into one line broke inside their words.
+struct RowGrid: Layout {
+    var gap = CGFloat(BoardKit.shared.ROW_GAP)
+    var lineGap: CGFloat = 16
+
+    private func columns(_ width: CGFloat?, _ count: Int) -> Int {
+        Int(BoardKit.shared.rowColumns(width: Float(width ?? .infinity), count: Int32(count)))
+    }
+
+    private func lines(_ width: CGFloat?, _ subviews: Subviews) -> (cols: Int, cell: CGFloat?, heights: [CGFloat]) {
+        let cols = columns(width, subviews.count)
+        let cell = width.map { ($0 - gap * CGFloat(cols - 1)) / CGFloat(cols) }
+        let sizes = subviews.map { $0.sizeThatFits(ProposedViewSize(width: cell, height: nil)) }
+        let heights = stride(from: 0, to: sizes.count, by: cols).map { i in sizes[i..<min(i + cols, sizes.count)].map { $0.height }.max() ?? 0 }
+        return (cols, cell ?? sizes.map { $0.width }.max(), heights)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let (cols, cell, heights) = lines(proposal.width, subviews)
+        let width = proposal.width ?? (cell ?? 0) * CGFloat(cols) + gap * CGFloat(cols - 1)
+        return CGSize(width: width, height: heights.reduce(0, +) + lineGap * CGFloat(max(0, heights.count - 1)))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let (cols, cell, heights) = lines(bounds.width, subviews)
+        let w = cell ?? bounds.width
+        var y = bounds.minY
+        for (line, h) in heights.enumerated() {
+            for c in 0..<cols {
+                let i = line * cols + c
+                guard i < subviews.count else { break }
+                subviews[i].place(at: CGPoint(x: bounds.minX + CGFloat(c) * (w + gap), y: y), anchor: .topLeading, proposal: ProposedViewSize(width: w, height: nil))
+            }
+            y += h + lineGap
+        }
+    }
+}
+
 /// A kpi, or a value: the number big with its unit and "of N", the line under it, a sparkline beside it and a bar under it.
+/// [stacked]: a cell of a row's grid: its sparkline under it at the cell's width, the number and its change each on one line.
 struct Kpi: View {
     let b: Block
     let color: Color
     let compact: Bool
+    var stacked = false
 
     var body: some View {
         let words = BoardKit.shared.isWords(text: b.text)
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .bottom, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
-                    if let label = b.label { Text(label).font(.caption).foregroundStyle(.secondary) }
+                    if let label = b.label { Text(label).font(.caption).foregroundStyle(.secondary).lineLimit(stacked ? 2 : nil) }
                     (Text((b.text ?? "").isEmpty ? "·" : b.text!)
                         + Text(b.unit.map { " " + $0 } ?? "").font(.callout).foregroundStyle(.tertiary)
                         + Text(b.of.map { "  " + tr("of {total}", ["total": $0]) } ?? "").font(.callout).foregroundStyle(.tertiary))
                         .font(words ? .title3.weight(.semibold) : .title.weight(.semibold))
                         .foregroundStyle(b.type == "value" && b.color != nil ? Board.tint(b.color, .primary) : .primary)
-                        .lineLimit(2)
+                        .lineLimit(stacked && !words ? 1 : 2)
                     if let d = b.delta {
                         Text(BoardKit.shared.deltaLine(b: b, clock: { BoardKit.shared.clock(ms: $0.int64Value) }))
                             .font(.caption).foregroundStyle(d.good?.boolValue == true ? .green : d.good?.boolValue == false ? .red : .secondary)
+                            .lineLimit(stacked ? 1 : nil)
                     }
                     if let sub = b.sub { Text(sub).font(.caption).foregroundStyle(Board.tint(b.subColor, .secondary)) }
                 }
-                if b.points.count >= 2 && !compact {
+                if b.points.count >= 2 && !compact && !stacked {
                     Spark(points: b.points.map { $0.doubleValue }, color: color).frame(height: 44)
                 }
+            }
+            if b.points.count >= 2 && stacked {
+                Spark(points: b.points.map { $0.doubleValue }, color: color).frame(maxWidth: .infinity).frame(height: 36)
             }
             if let r = b.ratio?.doubleValue { ProgressView(value: min(max(r, 0), 1)).tint(color) }
         }

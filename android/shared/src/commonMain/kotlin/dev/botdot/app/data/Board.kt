@@ -39,6 +39,23 @@ object BoardKit {
      *  so it fits one line, while a number stays big. kitIsWords on the web page says the same. */
     fun isWords(text: String?): Boolean = text.orEmpty().trim().let { it.isNotEmpty() && !number.matches(it) }
 
+    /** The narrowest a block of a row is drawn, in dp: a stat's label, number and change each stay on whole words. */
+    const val ROW_MIN = 128f
+
+    /** The gap between the blocks of a row, in dp. */
+    const val ROW_GAP = 12f
+
+    /**
+     * How many of a row's [count] blocks stand side by side in [width] dp: as many as fit at [ROW_MIN] each, at least
+     * one; the rest flow onto the next lines of the same columns. Five stats are two across on a phone, more on a
+     * wider screen, all of them in one line only when each still has [ROW_MIN]. The web page's .b-row says the same.
+     */
+    fun rowColumns(width: Float, count: Int): Int {
+        if (count <= 1) return 1
+        val fit = ((width + ROW_GAP) / (ROW_MIN + ROW_GAP)).toInt()
+        return fit.coerceIn(1, count)
+    }
+
     /** A tile whose face is one number (a value or a kpi): a kpi's head; a small one goes two across on a phone. */
     fun isKpiTile(t: Tile): Boolean = t.kind != "group" && t.look?.face?.singleOrNull()?.type in setOf("value", "kpi")
 

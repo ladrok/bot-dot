@@ -102,7 +102,8 @@ test('the Board\'s revision of the data saves the read when this device has it a
 
 test('what the frame saves is sent whole a moment after its last save, with this device named so it is not told of it', async () => {
   const p = page();
-  const f = held(p);
+  const f = held(p, { rev: null });
+  await f.load(); // handed its data: only then is a save kept
   f.say({ botdot: 'save', data: { items: ['a'] } });
   f.say({ botdot: 'save', data: { items: ['a', 'b'] } });
   assert.deepEqual(p.log.api, [], 'not at once');
@@ -113,7 +114,8 @@ test('what the frame saves is sent whole a moment after its last save, with this
 
 test('a save that fails is said, and the next one is tried', async () => {
   const p = page();
-  const f = held(p);
+  const f = held(p, { rev: null });
+  await f.load(); // handed its data: only then is a save kept
   p.ctx.api = async () => { throw new Error("The app's data is over 256 KB: at most 256 KB of JSON is kept."); };
   f.say({ botdot: 'save', data: { x: 1 } });
   await p.run();
@@ -122,7 +124,8 @@ test('a save that fails is said, and the next one is tried', async () => {
 
 test('anything else a frame posts is ignored: another window, a message that is no object, a save that is not JSON or is too big', async () => {
   const p = page();
-  const f = held(p);
+  const f = held(p, { rev: null });
+  await f.load(); // handed its data: only then is a save kept
   const other = p.frame();
   other.say({ botdot: 'save', data: { evil: 1 } }, {}); // from a window that is no held frame
   f.say(null); f.say('save'); f.say(42);
@@ -253,4 +256,24 @@ test('the Board is drawn again only for what shows: a new signed address or a ne
   const b = JSON.stringify(AppCard.looks([tile({ app: { frame: FRAME.replace('Mh-v', 'Mh-w'), expires: 'later', rev: 'r2' } }), { id: 'n', kind: 'note' }]));
   assert.equal(a, b);
   assert.notEqual(a, JSON.stringify(AppCard.looks([tile({ page: { bot: 'b1', slug: 'groceries', kind: 'interactive', version: 4 } }), { id: 'n', kind: 'note' }])), 'a new version is');
+});
+
+test("a frame's save before it was handed its data is not kept; a read that failed is tried again until it is handed", async () => {
+  const p = page({ data: { items: ['milk', 'bread'] } });
+  const real = p.ctx.api;
+  let fail = true;
+  p.ctx.api = async (...a) => { if (fail && (a[1]?.method || 'GET') === 'GET') { p.log.api.push(['GET', a[0], undefined]); throw new Error('offline'); } return real(...a); };
+  const f = held(p);
+  await f.load();
+  assert.deepEqual(f.heard, [], 'the read failed: nothing is handed, not even null');
+  f.say({ botdot: 'save', data: { items: [] } }); // an app that started empty
+  await p.run(); // also runs the retry, which fails again
+  assert.equal(p.log.api.filter((c) => c[0] === 'PUT').length, 0, 'what it saved before it was handed its data is not kept');
+  assert.deepEqual(p.stored.data, { items: ['milk', 'bread'] });
+  fail = false;
+  await p.run(); // the retry scheduled by the last failure
+  assert.deepEqual(f.heard.at(-1)[0], { botdot: 'data', data: { items: ['milk', 'bread'] } }, 'the retry hands the data kept');
+  f.say({ botdot: 'save', data: { items: ['milk'] } });
+  await p.run();
+  assert.deepEqual(p.stored.data, { items: ['milk'] }, 'handed, it saves');
 });

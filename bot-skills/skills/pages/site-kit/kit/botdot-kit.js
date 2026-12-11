@@ -7,7 +7,9 @@
 //   botdot.load()            what the page saved last (a Promise): the JSON the app keeps for this page, whichever device
 //                            saved it, or null when nothing was saved yet or the page is opened alone
 //   botdot.save(data)        saves JSON (at most 256 KB) for this page: it is the same after a reload and on the owner's
-//                            other devices, and a new version of the page keeps it. Returns false when it can't be saved
+//                            other devices, and a new version of the page keeps it. Returns false when it can't be saved,
+//                            and while the app has not handed the page its data yet (load() gave up waiting): a page that
+//                            started empty never overwrites what was saved
 //   botdot.onData(fn)        fn(data) when another of the owner's devices saved something else, after load()
 //   botdot.ring(el, pct, label)   draws the hero's ring into el
 //   botdot.spark(points)     an SVG sparkline (a string) for a kpi
@@ -20,6 +22,7 @@
   var MAX = 256 * 1024; // what the app keeps for a page, as JSON
   var saved = null; // the data as the app last handed it, or as this page last saved it
   var arrived = false; // the app handed some, or load() gave up waiting
+  var handed = false; // the app handed the page its data: only then does a save keep anything
   var waiting = [];
   var changed = [];
 
@@ -29,6 +32,7 @@
     if (d.botdot === 'data') {
       var first = !arrived;
       arrived = true;
+      handed = true;
       saved = d.data === undefined ? null : d.data;
       waiting.splice(0).forEach(function (done) { done(saved); });
       if (!first) changed.forEach(function (fn) { try { fn(saved); } catch (err) { console.error(err); } });
@@ -53,6 +57,7 @@
     var text;
     try { text = JSON.stringify(data); } catch (err) { console.error('botdot.save: not JSON'); return false; }
     if (typeof text !== 'string' || new TextEncoder().encode(text).length > MAX) { console.error('botdot.save: JSON of at most 256 KB'); return false; }
+    if (!handed) { console.error('botdot.save: the app has not handed this page its data yet'); return false; }
     arrived = true;
     saved = data;
     parent.postMessage({ botdot: 'save', data: data }, '*');

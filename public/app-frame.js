@@ -35,6 +35,7 @@ const AppFrame = (() => {
 
   const post = (reg, got) => {
     reg.sent = got.rev;
+    reg.handed = true;
     try { reg.el.contentWindow?.postMessage({ botdot: 'data', data: got.data }, '*'); } catch { /* the frame is gone */ }
   };
 
@@ -53,10 +54,16 @@ const AppFrame = (() => {
     return got;
   }
 
-  // The frame loaded: it is handed what is kept for its page; one that gets nothing starts empty.
-  async function hand(reg) {
+  // The frame loaded: it is handed what is kept for its page; one that gets nothing starts empty. A read that fails (a
+  // flaky network, a restarting server) is tried again, ever later, while the frame is there: until the frame is handed
+  // its data, what it saves is not kept (see the listener), so an app that started empty never overwrites what was saved.
+  const RETRY = [1000, 2000, 4000, 8000, 15000, 30000];
+  async function hand(reg, tries = 0) {
     let got;
-    try { got = await read(reg.botId, reg.slug, reg.rev); } catch { return; }
+    try { got = await read(reg.botId, reg.slug, reg.rev); } catch {
+      if (reg.el.isConnected) setTimeout(() => hand(reg, tries + 1), RETRY[Math.min(tries, RETRY.length - 1)]);
+      return;
+    }
     if (reg.el.isConnected) post(reg, got);
   }
 
@@ -65,7 +72,7 @@ const AppFrame = (() => {
   // app: false for a botdot without `app-tiles`, which keeps nothing: only the link out is read from the frame.
   function hold(el, { botId, slug, rev, onHeight = () => {}, app = true }) {
     live();
-    const reg = { el, botId, slug, rev, onHeight, app, sent: undefined };
+    const reg = { el, botId, slug, rev, onHeight, app, sent: undefined, handed: false };
     frames.add(reg);
     if (app) el.addEventListener('load', () => hand(reg));
     return reg;
@@ -119,7 +126,8 @@ const AppFrame = (() => {
     if (d.botdot === 'open' && typeof d.url === 'string') { if (typeof Pages !== 'undefined') Pages.askOpen(d.url.slice(0, 2000)); return; }
     if (!reg.app) return;
     if (d.botdot === 'height') { if (typeof d.height === 'number' && Number.isFinite(d.height)) reg.onHeight(clamp(d.height)); return; }
-    if (d.botdot === 'save' && fits(d.data)) save(reg, d.data);
+    // A save before the frame was handed its data is from an app that does not know what is kept: it is not kept.
+    if (d.botdot === 'save' && reg.handed && fits(d.data)) save(reg, d.data);
   });
 
   return { hold, told, forget, isFrame, HEIGHT, SAVE_MAX, me };

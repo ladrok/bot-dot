@@ -49,6 +49,9 @@ test('load() is what the app hands over on load, and null when nothing was saved
 
 test('save(data) posts the one message the app takes, and what the page saved is what load() says next', async () => {
   const p = page();
+  assert.equal(p.botdot.save({ a: [1, 2] }), false, 'not handed its data yet: nothing is saved');
+  assert.deepEqual(p.host.filter((m) => m.botdot === 'save'), []);
+  p.hand({ botdot: 'data', data: null });
   assert.equal(p.botdot.save({ a: [1, 2] }), true);
   assert.deepEqual(p.host.filter((m) => m.botdot === 'save'), [{ botdot: 'save', data: { a: [1, 2] } }]);
   assert.deepEqual(await p.botdot.load(), { a: [1, 2] });
@@ -56,6 +59,7 @@ test('save(data) posts the one message the app takes, and what the page saved is
 
 test('save refuses what the app would refuse: not JSON, and over 256 KB', () => {
   const p = page();
+  p.hand({ botdot: 'data', data: null });
   const cycle = {}; cycle.me = cycle;
   assert.equal(p.botdot.save(cycle), false);
   assert.equal(p.botdot.save(undefined), false);

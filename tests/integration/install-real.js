@@ -463,19 +463,18 @@ const cases = [
         assert.deepEqual(local('GET', '/api/setup/mistral-api-key').body, { status: 'disconnected' });
 
         stage.step('running pinned Vibe in the account’s gVisor runtime');
-        const beside = `${HOME}/vibe-tests`;
-        const copied = spawnSync('docker', ['cp', path.join(__dirname, '../../test'), `${machine.name}:${beside}`], { encoding: 'utf8' });
-        assert.equal(copied.status, 0, copied.stderr);
-        const probe = machine.account(ADMIN, 'create', '--runtime', 'runsc-uds', '--network', 'none',
+        const fixture = '/tmp/vibe-fixture';
+        const archive = spawnSync('tar', ['-C', path.join(__dirname, '../..'), '-cf', '-', 'test'], { maxBuffer: 32 * 1024 * 1024 });
+        assert.equal(archive.status, 0, archive.stderr?.toString());
+        machine.exec('mkdir', fixture);
+        machine.innerInput(archive.stdout, 'tar', '-xf', '-', '-C', fixture);
+        machine.exec('test', '-f', `${fixture}/test/vibe-runtime.test.js`);
+        const runtime = machine.account(ADMIN, 'run', '--rm', '--runtime', 'runsc-uds', '--network', 'none',
           '--cap-drop', 'ALL', ...['CHOWN', 'DAC_OVERRIDE', 'FOWNER', 'SETGID', 'SETUID', 'KILL'].flatMap(cap => ['--cap-add', cap]),
-          '--security-opt', 'no-new-privileges:true',
+          '--security-opt', 'no-new-privileges:true', '-v', `${fixture}/test:/opt/bot-dot/test:ro`,
           '-e', 'BOT_DOT_NATIVE_VIBE_APP_SERVER=/opt/vibe/bin/vibe-app-server', '-e', 'BOT_DOT_TEST_VIBE_BROKER=1',
           accountImage(), 'node', '--test', '--test-name-pattern=^pinned Vibe answers|^Linux isolates', 'test/vibe-runtime.test.js');
-        try {
-          machine.account(ADMIN, 'cp', beside, `${probe}:/opt/bot-dot/test`);
-          const runtime = machine.account(ADMIN, 'start', '--attach', probe);
-          assert.match(runtime, /tests 2[\s\S]*pass 2/);
-        } finally { machine.account(ADMIN, 'rm', '-fv', probe); }
+        assert.match(runtime, /tests 2[\s\S]*pass 2/);
 
         stage.step('publishing a second signed server image');
         machine.inner('create', '--name', 'vibe-next', stage.server());

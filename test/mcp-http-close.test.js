@@ -177,3 +177,42 @@ test('a steered answer ended while a keep-alive beat is due writes nothing after
     caller = 'owner'; run.close();
   }
 });
+
+// The steering step runs after the tool's work is done (ADR 353): a failure in it (a steered message's files that would not copy) is
+// logged and nothing more. The tool's own answer reaches the client, not -32603 (the model would send a write again), and the
+// message stays queued and unread, to run on its own.
+for (const [how, accept] of [['an event stream', 'application/json, text/event-stream'], ['a plain answer', 'application/json']]) {
+  test(`a steering that fails before it delivers leaves the tool's own answer, ${how}`, async () => {
+    const queue = ['the steered message']; // what takeSteered leaves in place when it throws before it hands anything over
+    const read = [];
+    const logged = [];
+    const error = console.error;
+    console.error = (...args) => logged.push(args.join(' '));
+    const run = mcp.group({
+      botId: 'bot-a',
+      // As takeSteered goes: the files are copied first, the message leaves the queue only once it was handed over.
+      afterTool: async (signal, write) => {
+        throw new Error("Couldn't copy notes.txt: disk full");
+        read.push(queue.shift()); await write('never');
+      },
+    });
+    try {
+      const token = tokenOf(run.serve('self', {}));
+      caller = { bot: 'bot-a' };
+      resErrors.length = 0;
+      const r = await fetch(`${base}self`, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: accept, 'X-Bot-Dot': '1', Authorization: `Bearer ${token}` }, body: JSON.stringify({ jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name: 'list_jobs', arguments: {} } }) });
+      const text = await ends(r.text(), 'the answer');
+      const body = JSON.parse(accept.includes('event-stream') ? text.split('\n').find((l) => l.startsWith('data: ')).slice(6) : text);
+      assert.equal(body.id, 9);
+      assert.equal(body.error, undefined, 'no -32603 in place of the tool\'s result');
+      assert.ok(body.result?.content?.length, 'the plain result of the tool');
+      assert.ok(!/steered|disk full/.test(JSON.stringify(body)), 'carrying nothing of the steering');
+      assert.ok(logged.some((l) => /\[mcp\] steering into list_jobs: Couldn't copy notes\.txt/.test(l)), logged.join('\n'));
+      assert.deepEqual(queue, ['the steered message'], 'the message is still queued');
+      assert.deepEqual(read, [], 'and unread');
+      await new Promise((res) => setTimeout(res, 50));
+      assert.deepEqual(resErrors.map((e) => e.code), [], 'no error on the response');
+      assert.equal((await ping('self', token)).status, 200, 'the server keeps running');
+    } finally { console.error = error; caller = 'owner'; run.close(); }
+  });
+}

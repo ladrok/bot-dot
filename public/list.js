@@ -323,14 +323,17 @@ function keyWaits(x) {
 const keyOpen = (x) => (x.members ? state.view === 'group' && state.groupId === x.id : state.view === 'bot' && state.botId === x.id);
 // The pages as the list shows them: all, or while "Waiting on me" is on (and nothing is searched) the waiting ones.
 const shownPages = (pages, q = '') => (!q && listWaiting() ? Keypad.only(pages, (x) => keyWaits(x) || keyOpen(x)) : pages);
+const FILTER_ALL_ICON = '<svg class="lf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>';
+const FILTER_WAITING_ICON = '<svg class="lf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l2-8h12l2 8v6H4zM4 13h5l1 2h4l1-2h5"/></svg>';
 // The switch over the bots: All, or Waiting on me with how many wait. `none`: nothing but Pinned shows under it, and
 // with none that waits the list says so.
 function waitingSwitchHTML(pages, none) {
   const on = listWaiting();
   const n = pages.flatMap((p) => p.keys).filter(keyWaits).length;
+  // In a list too narrow for the words (style.css, @container side) each button is its icon and a small count, and its words stay for a screen reader.
   return `<div class="list-filter" role="group" aria-label="${esc(tr('Show'))}">`
-    + `<button type="button" data-list-waiting="0" aria-pressed="${!on}"${on ? '' : ' class="on"'}>${tr('All')}</button>`
-    + `<button type="button" data-list-waiting="1" aria-pressed="${on}"${on ? ' class="on"' : ''}>${tr('Waiting on me')}${n ? `<span class="n">${n}</span>` : ''}</button></div>`
+    + `<button type="button" data-list-waiting="0" aria-pressed="${!on}"${on ? '' : ' class="on"'}>${FILTER_ALL_ICON}<span class="lf-txt">${tr('All')}</span></button>`
+    + `<button type="button" data-list-waiting="1" aria-pressed="${on}"${on ? ' class="on"' : ''}>${FILTER_WAITING_ICON}<span class="lf-txt">${tr('Waiting on me')}</span>${n ? `<span class="n">${n}</span>` : ''}</button></div>`
     + (on && none && !n ? `<div class="list-empty">${tr('No bot waits on you.')} <button type="button" data-list-waiting="0">${tr('Show all')}</button></div>` : '');
 }
 const wireWaitingSwitch = (el) => $$('[data-list-waiting]', el).forEach((b) => (b.onclick = () => setListWaiting(b.dataset.listWaiting === '1')));

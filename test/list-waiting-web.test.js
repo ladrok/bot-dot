@@ -32,8 +32,9 @@ test('web: off, the list shows every bot and group; the switch says All and coun
   assert.equal(ctx.listWaiting(), false);
   assert.equal(ctx.shownPages(pages), pages);
   const html = ctx.waitingSwitchHTML(pages, false);
-  assert.match(html, /data-list-waiting="0" aria-pressed="true" class="on">All</);
-  assert.match(html, /Waiting on me<span class="n">4<\/span>/);
+  assert.match(html, /data-list-waiting="0" aria-pressed="true" class="on"><svg class="lf-ico"[^>]*aria-hidden="true">[^]*?<\/svg><span class="lf-txt">All<\/span><\/button>/, 'an icon for a list too narrow for the words, and the words in a span');
+  assert.match(html, /<span class="lf-txt">Waiting on me<\/span><span class="n">4<\/span>/);
+  assert.doesNotMatch(html, /aria-label="(All|Waiting)/, 'the words are the buttons\' names');
   assert.doesNotMatch(html, /list-empty/);
 });
 
@@ -48,7 +49,7 @@ test('web: on with nothing waiting, the list says so and offers all of them', ()
   const shown = ctx.shownPages(pagesOf());
   assert.deepEqual(ids(shown), ['Pinned: pin'], 'only the pinned one, which always shows');
   const html = ctx.waitingSwitchHTML(pagesOf(), shown.every((p) => p.kind === 'pinned'));
-  assert.match(html, /aria-pressed="true" class="on">Waiting on me<\/button>/, 'no count when none waits');
+  assert.match(html, /aria-pressed="true" class="on">[^]*?<span class="lf-txt">Waiting on me<\/span><\/button>/, 'no count when none waits');
   assert.match(html, /No bot waits on you\. <button type="button" data-list-waiting="0">Show all<\/button>/);
 });
 
@@ -57,7 +58,7 @@ test('web: on, a pinned bot that waits is counted and the list does not say noth
   const shown = ctx.shownPages(pagesOf());
   assert.deepEqual(ids(shown), ['Pinned: pin']);
   const html = ctx.waitingSwitchHTML(pagesOf(), shown.every((p) => p.kind === 'pinned'));
-  assert.match(html, /Waiting on me<span class="n">1<\/span>/);
+  assert.match(html, /<span class="lf-txt">Waiting on me<\/span><span class="n">1<\/span>/);
   assert.doesNotMatch(html, /list-empty/);
 });
 

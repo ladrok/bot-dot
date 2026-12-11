@@ -222,6 +222,52 @@ test('web: a list of figures only has no search, a mark for the Board, and a lin
   assert.doesNotMatch(html, /side-search-btn/);
 });
 
+// What a row and the top of the list hold from 1001 px (list.js, drawContacts): the status line under the name, the dots and the "?"
+// after the figure, the Needs you count, the catch-up line, "Waiting on me" and "No bot waits on you". Each stands in a narrow list.
+const BELOW_ROW = (...rest) => [...ROW, ...rest];
+const ST = BELOW_ROW({ tag: 'div', classes: ['grow'], index: 2 }, { tag: 'div', classes: ['st'], index: 2 });
+const AFTER = (cls) => BELOW_ROW({ tag: 'span', classes: [cls], index: 3 });
+const LISTING = [...SIDE, { tag: 'div', classes: ['contacts'], index: 3 }];
+const FILTER = [...LISTING, { tag: 'div', classes: ['list-filter'], index: 5 }];
+const FILTER_BUTTON = [...FILTER, { tag: 'button', classes: ['on'], index: 1 }];
+const inFilter = (cls, tag = 'span') => [...FILTER_BUTTON, { tag, classes: [cls], index: 1 }];
+const pos = (rules, chain) => winner(rules, chain, 'position')?.value || 'static';
+
+test('web: a list of figures only shows no status line, and its dots, its "?" and its count stand at the figure\'s corner', () => {
+  for (const [side, figures] of [[300, false], [240, false], [200, false], [140, false], [139, true], [110, true], [72, true]]) {
+    const rules = cssAt(1400, side);
+    assert.equal(shown(rules, ST), !figures, `${side}: the status line ("Watching, last 09:00 AM", "1 unread")`);
+    for (const cls of ['unread-dots', 'asks-mark', 'count']) {
+      assert.equal(shown(rules, AFTER(cls)), true, `${side}: the ${cls} of a row`);
+      assert.equal(pos(rules, AFTER(cls)) === 'absolute', figures, `${side}: the ${cls} ${figures ? 'is laid over the row\'s corner, so the figure stays in the middle' : 'stands in the row'}`);
+    }
+    assert.equal(shown(rules, [...LISTING, { tag: 'button', classes: ['catch-up'], index: 2 }]), !figures, `${side}: the catch-up line under the Chief`);
+    assert.equal(shown(rules, [...LISTING, { tag: 'div', classes: ['list-empty'], index: 6 }]), !figures, `${side}: "No bot waits on you"`);
+    assert.equal(winner(rules, FILTER, 'flex-direction')?.value === 'column', figures, `${side}: the switch stands in a column`);
+  }
+});
+
+test('web: the switch over the bots is its words from 180 up and two icons under it, its count never cut', () => {
+  for (const [side, words] of [[300, true], [240, true], [200, true], [180, true], [179, false], [140, false], [110, false], [72, false]]) {
+    const rules = cssAt(1400, side);
+    assert.equal(winner(rules, inFilter('lf-txt'), 'width')?.value === '1px', !words, `${side}: the words ${words ? 'are drawn' : 'are for a screen reader only'}`);
+    assert.equal(shown(rules, inFilter('lf-ico', 'svg')), !words, `${side}: the icon`);
+    assert.equal(shown(rules, inFilter('n')), true, `${side}: how many wait`);
+    assert.equal(pos(rules, inFilter('n')) === 'absolute', !words, `${side}: the count ${words ? 'follows the words' : 'is at the icon\'s corner'}`);
+  }
+  const rules = cssAt(1400, 200);
+  assert.equal(winner(rules, inFilter('n'), 'flex')?.value, 'none', 'a list of words cuts the words (ellipsis), not the count');
+  assert.equal(winner(rules, inFilter('lf-txt'), 'text-overflow')?.value, 'ellipsis');
+});
+
+test('web: a list under 240 gives its rows the room the compact layout means, above 1000 px too', () => {
+  for (const [side, pad] of [[239, 'var(--sp-8)'], [200, 'var(--sp-8)'], [140, 'var(--sp-8)'], [300, 'var(--sp-12)']]) {
+    assert.equal(winner(cssAt(1400, side), ROW, 'padding')?.value.split(' ').at(-1), pad, `${side}: a row's side padding`);
+  }
+  assert.equal(winner(cssAt(1400, 110), ROW, 'padding')?.value, 'var(--sp-8) 0', 'figures only: the figure is centred in the column');
+  assert.match(winner(cssAt(1400, 110), [...LISTING], 'padding')?.value || '', /var\(--sp-8\)/, 'and the column keeps all it can');
+});
+
 test('web: every row carries its name as its title, for a list that shows figures only', () => {
   const { app } = require('./web-page');
   assert.match(app, /data-contact="chief" title="\$\{esc\(chiefTitle\(\)\)\}">/);

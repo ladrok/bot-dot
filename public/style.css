@@ -1577,8 +1577,8 @@ input[type=checkbox], input[type=radio] { accent-color: var(--text); }
 @container side (max-width: 239px) {
   .side-head { padding: var(--sp-16) var(--sp-8) var(--sp-12) var(--sp-16); gap: var(--sp-4); }
   .more-btn { width: 34px; height: 34px; }
-  .contacts { padding: var(--sp-4) var(--sp-8) var(--sp-8); }
-  .contact { padding: var(--sp-8); gap: var(--sp-12); border-radius: var(--r-14); }
+  .sidebar .contacts { padding: var(--sp-4) var(--sp-8) var(--sp-8); } /* with .sidebar: the rows from 1001 px (below) would keep 16 and 12 */
+  .sidebar .contact { padding: var(--sp-8); gap: var(--sp-12); border-radius: var(--r-14); }
   .contact .avatar { width: 34px; height: 34px; font-size: var(--fs-16); }
   .contact .group-pic { width: 34px; height: 34px; }
   .contact .group-pic > i { width: 22px; height: 22px; }
@@ -1595,7 +1595,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--text); }
   .side-head .away { order: 0; flex: none; text-align: center; }
   .side-tools { flex-direction: column; margin: 0; }
   .search, .sidebar.search-open .search, .sidebar.searching .search, #search-btn { display: none; }
-  .contact { position: relative; justify-content: center; padding: var(--sp-8) 0; }
+  .sidebar .contact { position: relative; justify-content: center; padding: var(--sp-8) 0; }
   .contact .grow { position: absolute; top: 3px; right: 5px; flex: none; }
   .contact .name { display: none; }
   .dash-strip, .dash-strip:has(.none) { justify-content: center; padding: var(--sp-8) 0; }
@@ -1603,8 +1603,18 @@ input[type=checkbox], input[type=radio] { accent-color: var(--text); }
   .dash-strip .board-ico { display: block; }
   .contacts .group-head, .contacts .group-head:first-of-type { height: 1px; margin: var(--sp-8) var(--sp-8); background: var(--line); }
   .contacts .group-head > * { display: none; }
+  .contact-sep:has(+ .group-head) { display: none; } /* the category's line is the line */
   .contact.hit, .hits-head { display: none; }
-  .list-filter { flex-direction: column; margin: var(--sp-4); } /* All over Waiting on me: both fit, and the filter stays in sight */
+  .sidebar .list-filter { flex-direction: column; margin: var(--sp-4); } /* All over Waiting on me: both fit, and the filter stays in sight */
+  .contact .st, .sidebar .catch-up, .sidebar .list-empty { display: none; } /* a row's status line, the catch-up line and "No bot waits on you": words; the figure, its dots and its "?" are what is left */
+  .contact > .unread-dots, .contact > .asks-mark, .contact > .count { position: absolute; top: 3px; right: 5px; margin: 0; } /* beside the figure, as the dots of a row of two lines (above 1000 px) stand */
+}
+/* A list under 180 wide: the switch's words do not fit, so each button is its icon, and the count of those that wait stands at its corner. */
+@container side (max-width: 179px) {
+  .sidebar .list-filter button { position: relative; padding: var(--sp-8) 0; }
+  .sidebar .list-filter .lf-txt { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); } /* the words stay for a screen reader (.sr-only) */
+  .sidebar .list-filter .lf-ico { display: block; width: 18px; height: 18px; }
+  .sidebar .list-filter .n { position: absolute; top: 0; right: var(--sp-4); margin: 0; }
 }
 
 /* Inside the chat or page column, adapt to the column's own width. */
@@ -4563,10 +4573,12 @@ input[type="range"].av-in { width: 100%; accent-color: var(--text); }
 
 /* "Waiting on me" (#2074): the list's switch over its bots, All or only those that wait on the owner. */
 .list-filter { display: flex; gap: var(--sp-4); padding: var(--sp-4); margin: var(--sp-4) var(--sp-8) var(--sp-8); border-radius: var(--r-14); background: var(--sunk); box-shadow: var(--sink); }
-.list-filter button { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--muted); font: var(--fs-12)/1.5 var(--font); padding: var(--sp-4) var(--sp-8); border-radius: var(--r-8); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.list-filter button { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; border: 0; background: transparent; color: var(--muted); font: var(--fs-12)/1.5 var(--font); padding: var(--sp-4) var(--sp-8); border-radius: var(--r-8); cursor: pointer; white-space: nowrap; }
+.list-filter .lf-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* a narrow list cuts the words, never the count */
+.list-filter .lf-ico { display: none; }
 .list-filter button:hover { color: var(--text); }
 .list-filter button.on { background: var(--raise-2); box-shadow: var(--sh-sm); color: var(--text); font-weight: 600; }
-.list-filter .n { margin-left: var(--sp-4); color: var(--dot-text); font-variant-numeric: tabular-nums; }
+.list-filter .n { flex: none; margin-left: var(--sp-4); color: var(--dot-text); font-variant-numeric: tabular-nums; }
 .list-empty { padding: var(--sp-12) var(--sp-16); color: var(--muted); font-size: var(--fs-14); }
 .list-empty button { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--text); cursor: pointer; }
 .kp-sections > .list-filter { margin: 0 0 var(--sp-16); max-width: 420px; }

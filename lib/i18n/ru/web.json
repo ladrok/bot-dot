@@ -2192,5 +2192,12 @@
   "Paste from clipboard": "Вставить из буфера обмена",
   "Start again": "Начать заново",
   "Your browser did not give botdot the clipboard. Paste the address into the field.": "Браузер не дал botdot доступ к буферу обмена. Вставьте адрес в поле.",
-  "That is not the address of the page that did not load. Copy the address from that page’s address bar.": "Это не адрес страницы, которая не загрузилась. Скопируйте адрес из адресной строки этой страницы."
+  "That is not the address of the page that did not load. Copy the address from that page’s address bar.": "Это не адрес страницы, которая не загрузилась. Скопируйте адрес из адресной строки этой страницы.",
+  "Reset the data of “{title}”?": "Сбросить данные «{title}»?",
+  "Everything the app saved is erased, on all your devices, and the app starts empty.": "Всё, что сохранило приложение, будет стёрто на всех ваших устройствах, и приложение начнёт с чистого листа.",
+  "The data of the app was reset": "Данные приложения сброшены",
+  "Open full screen": "Открыть во весь экран",
+  "Change it…": "Изменить…",
+  "Reset its data…": "Сбросить данные…",
+  "Couldn't save what the app keeps": "Не удалось сохранить данные приложения"
 }

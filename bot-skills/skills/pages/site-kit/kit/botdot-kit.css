@@ -52,6 +52,8 @@ h1, h2, h3, h4 { margin: 0; font-weight: 600; letter-spacing: -.02em; }
 .faint { color: var(--faint); }
 .mono { font-family: var(--mono); }
 [hidden] { display: none !important; }
+/* In a card on the Board the page is as high as its content (botdot-kit.js reports it), not as the frame. */
+.botdot-framed .site { min-height: 0; }
 
 /* ---------- the page ---------- */
 .site {

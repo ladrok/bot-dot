@@ -2070,5 +2070,12 @@
   "Paste from clipboard": "クリップボードから貼り付け",
   "Start again": "最初からやり直す",
   "Your browser did not give botdot the clipboard. Paste the address into the field.": "ブラウザーが botdot にクリップボードを渡しませんでした。アドレスを入力欄に貼り付けてください。",
-  "That is not the address of the page that did not load. Copy the address from that page’s address bar.": "読み込めなかったページのアドレスではありません。そのページのアドレスバーからアドレスをコピーしてください。"
+  "That is not the address of the page that did not load. Copy the address from that page’s address bar.": "読み込めなかったページのアドレスではありません。そのページのアドレスバーからアドレスをコピーしてください。",
+  "Reset the data of “{title}”?": "「{title}」のデータをリセットしますか？",
+  "Everything the app saved is erased, on all your devices, and the app starts empty.": "アプリが保存した内容はすべてのデバイスから消去され、アプリは空の状態から始まります。",
+  "The data of the app was reset": "アプリのデータをリセットしました",
+  "Open full screen": "全画面で開く",
+  "Change it…": "変更…",
+  "Reset its data…": "データをリセット…",
+  "Couldn't save what the app keeps": "アプリのデータを保存できませんでした"
 }

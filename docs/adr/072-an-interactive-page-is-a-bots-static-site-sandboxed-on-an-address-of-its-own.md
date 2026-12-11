@@ -3,6 +3,7 @@
 - **Status:** Accepted (by the owner, 2026-10-22)
 - **Owning task:** [#399](https://github.com/ladrok/bot-dot/issues/399)
 - **Builds on:** [ADR 065](065-a-page-is-a-bots-markdown-kept-up-to-date-by-the-owners-tap.md) (a page is Markdown, never HTML), [ADR 071](071-a-page-draws-the-block-kit-bound-to-the-boards-tiles.md) (blocks bound to the Board's tiles), [ADR 035](035-the-account-has-one-computer-all-its-bots-work-on-with-sudo.md) (the account's computer)
+- **Amended by:** [ADR 353](353-an-interactive-page-can-be-an-app-on-the-board-that-saves-its-own-data.md): "one thing goes out" is now `open`, `save` (JSON of at most 256 KB, kept per page by botdot and handed back as `data`) and `height` (a number for the card's layout, used for nothing else); the isolation is unchanged
 - **Amends:** ADR 065's "Never HTML or scripts from the bot", for this one kind of page
 
 ## Context

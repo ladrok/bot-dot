@@ -2070,5 +2070,12 @@
   "Paste from clipboard": "클립보드에서 붙여넣기",
   "Start again": "처음부터 다시",
   "Your browser did not give botdot the clipboard. Paste the address into the field.": "브라우저가 botdot에 클립보드를 허용하지 않았어요. 주소를 입력란에 붙여넣으세요.",
-  "That is not the address of the page that did not load. Copy the address from that page’s address bar.": "불러오지 못한 페이지의 주소가 아니에요. 그 페이지의 주소 표시줄에서 주소를 복사하세요."
+  "That is not the address of the page that did not load. Copy the address from that page’s address bar.": "불러오지 못한 페이지의 주소가 아니에요. 그 페이지의 주소 표시줄에서 주소를 복사하세요.",
+  "Reset the data of “{title}”?": "“{title}”의 데이터를 초기화할까요?",
+  "Everything the app saved is erased, on all your devices, and the app starts empty.": "앱이 저장한 내용이 모든 기기에서 지워지고, 앱은 빈 상태로 다시 시작해요.",
+  "The data of the app was reset": "앱의 데이터를 초기화했어요",
+  "Open full screen": "전체 화면으로 열기",
+  "Change it…": "변경…",
+  "Reset its data…": "데이터 초기화…",
+  "Couldn't save what the app keeps": "앱의 데이터를 저장하지 못했어요"
 }

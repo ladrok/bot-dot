@@ -2192,5 +2192,12 @@
   "Paste from clipboard": "Pegar del portapapeles",
   "Start again": "Empezar de nuevo",
   "Your browser did not give botdot the clipboard. Paste the address into the field.": "Tu navegador no dio a botdot acceso al portapapeles. Pega la dirección en el campo.",
-  "That is not the address of the page that did not load. Copy the address from that page’s address bar.": "Esa no es la dirección de la página que no cargó. Copia la dirección de la barra de direcciones de esa página."
+  "That is not the address of the page that did not load. Copy the address from that page’s address bar.": "Esa no es la dirección de la página que no cargó. Copia la dirección de la barra de direcciones de esa página.",
+  "Reset the data of “{title}”?": "¿Restablecer los datos de «{title}»?",
+  "Everything the app saved is erased, on all your devices, and the app starts empty.": "Se borra todo lo que guardó la app, en todos tus dispositivos, y la app empieza vacía.",
+  "The data of the app was reset": "Se restablecieron los datos de la app",
+  "Open full screen": "Abrir en pantalla completa",
+  "Change it…": "Cambiarla…",
+  "Reset its data…": "Restablecer sus datos…",
+  "Couldn't save what the app keeps": "No se pudieron guardar los datos de la app"
 }

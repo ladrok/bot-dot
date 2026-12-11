@@ -60,7 +60,10 @@ async function prompt(params) {
       update('history/entryAdded', { entry: { id: effect, type: 'effect', detail: { toolName: full, input } } });
       const outcome = await requestTool('tools/call', { name: full, input, toolCallId: call.id });
       const failed = outcome.error || outcome.result?.error;
-      update('history/entryUpdated', { entryId: effect, patch: [{ path: '/state/status', value: failed ? 'failed' : 'completed' }] });
+      update('history/entryUpdated', { entryId: effect, patch: [
+        { path: '/state/status', value: failed ? 'failed' : 'completed' },
+        { path: '/state/outputText', value: outcome.result?.output },
+      ] });
       const content = failed ? JSON.stringify(failed) : typeof outcome.result.output === 'string' ? outcome.result.output : JSON.stringify(outcome.result.output);
       messages.push({ role: 'assistant', tool_calls: [call] }, { role: 'tool', content, tool_call_id: call.id }, ...steered.splice(0));
       result = await complete(messages);

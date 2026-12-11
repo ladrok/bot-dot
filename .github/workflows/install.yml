@@ -21,6 +21,7 @@ on:
       - lib/routes/vibe.js
       - lib/privilege-broker.js
       - test/vibe-pilot.test.js
+      - test/vibe-roles.test.js
       - test/vibe-tools.test.js
       - test/mistral-api-key.test.js
       - test/fixtures/mistral-api-key.js
@@ -129,7 +130,7 @@ jobs:
           -e BOT_DOT_NATIVE_VIBE_LONG=1
           -e BOT_DOT_TEST_VIBE_BROKER=1
           botdot-ci-server node --test --test-concurrency=1
-          test/vibe-pilot.test.js test/mistral-api-key.test.js test/vibe-tools.test.js
+          test/vibe-pilot.test.js test/mistral-api-key.test.js test/vibe-tools.test.js test/vibe-roles.test.js
 
   # One check named as before, green when the installer and both server images passed.
   install-real:

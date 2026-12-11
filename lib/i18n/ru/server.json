@@ -937,5 +937,9 @@
   "Choose Responses or Chat Completions.": "Выберите Responses или Chat Completions.",
   "Chat Completions supports text and permitted function tools for this connection.": "Это подключение Chat Completions поддерживает текст и вызовы разрешённых функций.",
   "Choose \"api-key\" or \"subscription\". A provider's models are picked in Settings → Models.": "Выберите «api-key» или «subscription». Модели поставщика можно выбрать в разделе Настройки → Модели.",
-  "That is not the address ChatGPT sent your browser to.": "Это не тот адрес, на который ChatGPT перенаправил браузер."
+  "That is not the address ChatGPT sent your browser to.": "Это не тот адрес, на который ChatGPT перенаправил браузер.",
+  "Connect a Mistral API key or choose another model.": "Подключите ключ API Mistral или выберите другую модель.",
+  "This work needs another model.": "Для этой задачи нужна другая модель.",
+  "Mistral refused this API key.": "Mistral отклонил этот ключ API.",
+  "Could not verify the Mistral API key. Try again.": "Не удалось проверить ключ API Mistral. Попробуйте ещё раз."
 }

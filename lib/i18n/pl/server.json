@@ -1040,5 +1040,9 @@
   "Choose Responses or Chat Completions.": "Wybierz Responses lub Chat Completions.",
   "Chat Completions supports text and permitted function tools for this connection.": "To połączenie Chat Completions obsługuje tekst i wywołania dozwolonych funkcji.",
   "Choose \"api-key\" or \"subscription\". A provider's models are picked in Settings → Models.": "Wybierz „api-key” albo „subscription”. Modele dostawcy wybiera się w Ustawienia → Modele.",
-  "That is not the address ChatGPT sent your browser to.": "To nie jest adres, na który ChatGPT przekierował przeglądarkę."
+  "That is not the address ChatGPT sent your browser to.": "To nie jest adres, na który ChatGPT przekierował przeglądarkę.",
+  "Connect a Mistral API key or choose another model.": "Połącz klucz API Mistral albo wybierz inny model.",
+  "This work needs another model.": "Do tej pracy potrzebny jest inny model.",
+  "Mistral refused this API key.": "Mistral odrzucił ten klucz API.",
+  "Could not verify the Mistral API key. Try again.": "Nie udało się sprawdzić klucza API Mistral. Spróbuj ponownie."
 }

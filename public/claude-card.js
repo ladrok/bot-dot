@@ -20,7 +20,7 @@ async function loadClaudeCard(fresh = true) {
   const available = c.installed !== false;
   const showProviders = available && (state.setup.providers?.length || claudeProviders(c).length);
   const projectReady = ['ready', 'limited'].includes(state.setup.openaiProjectKey?.status) ||
-    state.setup.customResponses?.some((entry) => entry.status !== 'invalid');
+    ['ready', 'limited'].includes(state.setup.mistralApiKey?.status) || state.setup.customResponses?.some((entry) => entry.status !== 'invalid');
   const otherConnection = state.setup.chatgpt || projectReady || claudeProviders(c).length;
   const status = !available ? (otherConnection ? tr("Claude Code isn't installed on this machine.") : tr("Claude Code isn't installed on this machine, so bots can't run."))
     : unknown ? esc(unknown)

@@ -785,11 +785,16 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
             if (chiefName != null) put("chiefName", chiefName)
         })
     }
-    suspend fun openAIProjectKey(): OpenAIProjectKey = json.decodeFromString(get(OPENAI_PROJECT_KEY_PATH))
-    suspend fun saveOpenAIProjectKey(key: String): OpenAIProjectKey =
-        json.decodeFromString(send("PUT", OPENAI_PROJECT_KEY_PATH, buildJsonObject { put("key", key) }))
-    suspend fun verifyOpenAIProjectKey(): OpenAIProjectKey = json.decodeFromString(send("POST", OPENAI_PROJECT_KEY_PATH))
-    suspend fun removeOpenAIProjectKey(): OpenAIProjectKey = json.decodeFromString(send("DELETE", OPENAI_PROJECT_KEY_PATH))
+    suspend fun modelApiKey(connection: ModelKeyConnection): ModelApiKey = json.decodeFromString(get(connection.path))
+    suspend fun saveModelApiKey(connection: ModelKeyConnection, key: String): ModelApiKey =
+        json.decodeFromString(send("PUT", connection.path, buildJsonObject { put("key", key) }))
+    suspend fun verifyModelApiKey(connection: ModelKeyConnection): ModelApiKey = json.decodeFromString(send("POST", connection.path))
+    suspend fun removeModelApiKey(connection: ModelKeyConnection): ModelApiKey = json.decodeFromString(send("DELETE", connection.path))
+
+    suspend fun openAIProjectKey(): OpenAIProjectKey = modelApiKey(ModelKeyConnection.OpenAI)
+    suspend fun saveOpenAIProjectKey(key: String): OpenAIProjectKey = saveModelApiKey(ModelKeyConnection.OpenAI, key)
+    suspend fun verifyOpenAIProjectKey(): OpenAIProjectKey = verifyModelApiKey(ModelKeyConnection.OpenAI)
+    suspend fun removeOpenAIProjectKey(): OpenAIProjectKey = removeModelApiKey(ModelKeyConnection.OpenAI)
     suspend fun chatgptPlan(): ChatgptPlan = json.decodeFromString(get("/setup/chatgpt"))
     suspend fun chatgptLogin(id: String?, consent: Boolean): LoginLink = json.decodeFromString(
         send("POST", "/setup/chatgpt/login", buildJsonObject {
@@ -1426,5 +1431,4 @@ fun shortWhy(message: String?): String? {
     return Regex("""NSLocalizedDescription=([^,}]+)""").find(m)?.groupValues?.get(1)?.trim()?.removeSuffix(".") ?: m
 }
 
-private const val OPENAI_PROJECT_KEY_PATH = "/setup/openai-project-key"
 private const val CUSTOM_RESPONSES_PATH = "/setup/custom-responses"

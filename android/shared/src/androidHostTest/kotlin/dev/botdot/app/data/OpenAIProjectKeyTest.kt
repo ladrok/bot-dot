@@ -64,4 +64,33 @@ class OpenAIProjectKeyTest {
             request("DELETE")
         } finally { server.close() }
     }
+
+    @Test fun mistralUsesTheSameSetupAndConnectionContract(): Unit = runBlocking {
+        val server = MockWebServer()
+        server.start()
+        try {
+            val api = Api(server.url("/").toString().trimEnd('/'))
+            val connection = ModelKeyConnection.Mistral
+            val endpoint = "/api/setup/mistral-api-key"
+            fun next(body: String) = server.enqueue(MockResponse.Builder().addHeader("Content-Type", "application/json").body(body).build())
+            fun request(method: String) = server.takeRequest().also { assertEquals(method to endpoint, it.method to it.target) }
+            next("""{"done":false,"claude":{"loggedIn":false},"modelReady":true,"mistralApiKey":{"status":"ready","key":"…1234"}}""")
+            val setup = api.setup()
+            assertTrue(setup.opensModelSetup)
+            assertTrue(setup.canFinishModelSetup)
+            assertEquals("Connected (…1234)", setup.mistralApiKey?.label)
+            assertEquals("/api/setup?fresh", server.takeRequest().target)
+            next("""{"status":"ready","key":"…5678","modelCount":1}""")
+            val testKey = "TEST-KEY"
+            assertEquals(1, api.saveModelApiKey(connection, testKey).modelCount)
+            val payload = Api.JSON.decodeFromString<Map<String, String>>(request("PUT").body!!.utf8())
+            assertEquals(mapOf("key" to testKey), payload)
+            next("""{"status":"ready","key":"…5678"}""")
+            assertEquals("…5678", api.verifyModelApiKey(connection).key)
+            request("POST")
+            next("""{"status":"disconnected"}""")
+            assertEquals("disconnected", api.removeModelApiKey(connection).status)
+            request("DELETE")
+        } finally { server.close() }
+    }
 }

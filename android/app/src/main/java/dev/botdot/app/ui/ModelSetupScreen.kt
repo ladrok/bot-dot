@@ -34,7 +34,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import dev.botdot.app.data.Api
 import dev.botdot.app.data.ChiefName
-import dev.botdot.app.data.OpenAIProjectKey
+import dev.botdot.app.data.ModelApiKey
+import dev.botdot.app.data.ModelKeyConnection
 import dev.botdot.app.data.SetupInfo
 import dev.botdot.app.data.tr
 import kotlinx.coroutines.CancellationException
@@ -67,7 +68,7 @@ fun ModelSetupScreen(api: Api, allowsCustomChat: Boolean, onSettings: () -> Unit
             verticalArrangement = Arrangement.spacedBy(Space.s16)) {
             setup?.openaiProjectKey?.let { key ->
                 FoldSection(tr("OpenAI project key"), key.label, startOpen = true) {
-                    OpenAIProjectKeyControls(api, key) { updated ->
+                    ModelApiKeyControls(api, ModelKeyConnection.OpenAI, key) { updated ->
                         setup = setup?.copy(openaiProjectKey = updated)
                         load()
                     }
@@ -75,6 +76,14 @@ fun ModelSetupScreen(api: Api, allowsCustomChat: Boolean, onSettings: () -> Unit
             }
             setup?.chatgpt?.let { plan ->
                 ChatgptControls(api, plan, inSetup = true, onChanged = { scope.launch { load() } })
+            }
+            setup?.mistralApiKey?.let { key ->
+                FoldSection("Mistral", key.label, startOpen = true) {
+                    ModelApiKeyControls(api, ModelKeyConnection.Mistral, key) { updated ->
+                        setup = setup?.copy(mistralApiKey = updated)
+                        load()
+                    }
+                }
             }
             setup?.customResponses?.let { connections ->
                 FoldSection(customConnectionsTitle(allowsCustomChat), startOpen = true) {
@@ -108,15 +117,15 @@ fun ModelSetupScreen(api: Api, allowsCustomChat: Boolean, onSettings: () -> Unit
 }
 
 @Composable
-fun OpenAIProjectKeyControls(api: Api, connection: OpenAIProjectKey, onChanged: suspend (OpenAIProjectKey) -> Unit) {
+fun ModelApiKeyControls(api: Api, provider: ModelKeyConnection, connection: ModelApiKey, onChanged: suspend (ModelApiKey) -> Unit) {
     val p = LocalPaper.current
     val scope = rememberCoroutineScope()
-    var value by remember(api) { mutableStateOf("") }
-    var editing by remember(api) { mutableStateOf(false) }
-    var removing by remember(api) { mutableStateOf(false) }
-    var busy by remember(api) { mutableStateOf(false) }
-    var error by remember(api) { mutableStateOf("") }
-    fun change(refreshOnError: Boolean = false, action: suspend () -> OpenAIProjectKey) {
+    var value by remember(api, provider) { mutableStateOf("") }
+    var editing by remember(api, provider) { mutableStateOf(false) }
+    var removing by remember(api, provider) { mutableStateOf(false) }
+    var busy by remember(api, provider) { mutableStateOf(false) }
+    var error by remember(api, provider) { mutableStateOf("") }
+    fun change(refreshOnError: Boolean = false, action: suspend () -> ModelApiKey) {
         busy = true
         error = ""
         scope.launch {
@@ -127,7 +136,7 @@ fun OpenAIProjectKeyControls(api: Api, connection: OpenAIProjectKey, onChanged: 
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
                 error = e.message ?: tr("Couldn't change it")
-                if (refreshOnError) runCatching { api.openAIProjectKey() }.getOrNull()?.let { onChanged(it) }
+                if (refreshOnError) runCatching { api.modelApiKey(provider) }.getOrNull()?.let { onChanged(it) }
             } finally { busy = false }
         }
     }
@@ -137,13 +146,13 @@ fun OpenAIProjectKeyControls(api: Api, connection: OpenAIProjectKey, onChanged: 
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false))
         Row(horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
             TextButton(onClick = { editing = false; value = ""; error = "" }, enabled = !busy) { Text(tr("Cancel"), color = p.text) }
-            Button(onClick = { val key = value; value = ""; change { api.saveOpenAIProjectKey(key) } }, enabled = !busy && value.isNotBlank(),
+            Button(onClick = { val key = value; value = ""; change { api.saveModelApiKey(provider, key) } }, enabled = !busy && value.isNotBlank(),
                 colors = ButtonDefaults.buttonColors(containerColor = p.ink, contentColor = p.inkText)) { Text(tr("Verify and save")) }
         }
     } else {
-        TextButton(onClick = { editing = true; error = "" }, enabled = !busy) { Text(if (connection.key == null) tr("Connect OpenAI") else tr("Replace key"), color = p.text) }
+        TextButton(onClick = { editing = true; error = "" }, enabled = !busy) { Text(if (connection.key != null) tr("Replace key") else if (provider == ModelKeyConnection.Mistral) tr("Connect {app}", "app" to "Mistral") else tr("Connect OpenAI"), color = p.text) }
         if (connection.key != null) {
-            TextButton(onClick = { change(refreshOnError = true) { api.verifyOpenAIProjectKey() } }, enabled = !busy) { Text(tr("Verify key"), color = p.text) }
+            TextButton(onClick = { change(refreshOnError = true) { api.verifyModelApiKey(provider) } }, enabled = !busy) { Text(tr("Verify key"), color = p.text) }
             TextButton(onClick = { removing = true }, enabled = !busy) { Text(tr("Remove key"), color = p.text) }
         }
     }
@@ -152,6 +161,6 @@ fun OpenAIProjectKeyControls(api: Api, connection: OpenAIProjectKey, onChanged: 
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     if (removing) AlertDialog(onDismissRequest = { removing = false }, title = { Text(tr("Remove key")) },
         text = { Text(tr("Work on this key will wait until you connect a key or choose another model.")) },
-        confirmButton = { TextButton(onClick = { removing = false; change { api.removeOpenAIProjectKey() } }) { Text(tr("Remove"), color = p.warnText) } },
+        confirmButton = { TextButton(onClick = { removing = false; change { api.removeModelApiKey(provider) } }) { Text(tr("Remove"), color = p.warnText) } },
         dismissButton = { TextButton(onClick = { removing = false }) { Text(tr("Cancel"), color = p.text) } })
 }

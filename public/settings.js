@@ -35,6 +35,7 @@ function shownModel(id = '') {
 // A model's name, with its provider's first when it is not Claude's: "DeepSeek · DeepSeek V4 Pro". A row cuts a long
 // line at its end, and the provider is what tells two sources of one model apart (docs/api.md, models[].provider).
 const projectKeyModel = (id) => id?.startsWith('codex:project-key:');
+const mistralKeyModel = (id) => id?.startsWith('vibe:mistral:');
 const customResponsesModel = (id) => /^codex:custom-responses-[0-9a-f]{16}:(.+)$/.exec(id || '')?.[1];
 const modelLabel = (id = '') => {
   const shown = shownModel(id);
@@ -42,6 +43,7 @@ const modelLabel = (id = '') => {
   if (info) return info.provider ? `${info.group} · ${info.label}` : info.label;
   const custom = customResponsesModel(shown);
   if (custom) return custom;
+  if (mistralKeyModel(shown)) return `Mistral · ${shown.slice('vibe:mistral:'.length)}`;
   return projectKeyModel(shown) ? `OpenAI · ${shown.slice('codex:project-key:'.length)}` : shown || tr("Claude Code's default");
 };
 const effortLabel = (id) => (!id ? tr("Claude Code's default") : state.efforts?.find((x) => x.id === id)?.label || id);
@@ -50,7 +52,7 @@ const modelInfo = (id) => state.models?.find((x) => x.id === shownModel(id));
 // from Anthropic's model list; unknown names are assumed to.
 const takesEffort = (id = '') => {
   const m = modelInfo(id);
-  return m ? m.effort !== false : !projectKeyModel(id) && !customResponsesModel(id) && !/haiku/i.test(id);
+  return m ? m.effort !== false : !projectKeyModel(id) && !mistralKeyModel(id) && !customResponsesModel(id) && !/haiku/i.test(id);
 };
 function llmSummary(model, effort) {
   if (!model && !effort) return tr("Claude Code's choice");
@@ -135,7 +137,7 @@ function wireLlmFields(form, prefix) {
     const effective = id || (prefix !== 'default' ? state.settings?.defaultModel : '');
     const noEffort = !!effective && !takesEffort(effective);
     e.disabled = noEffort;
-    const levels = projectKeyModel(effective) || customResponsesModel(effective) ? [] : modelInfo(effective)?.efforts; // a provider's model: its own levels only
+    const levels = projectKeyModel(effective) || mistralKeyModel(effective) || customResponsesModel(effective) ? [] : modelInfo(effective)?.efforts; // a provider's model: its own levels only
     e.closest('label').classList.toggle('hidden', noEffort && !!levels);
     for (const option of e.options) {
       option.disabled = option.hidden = !!levels && !!option.value && !levels.includes(option.value);
@@ -427,6 +429,7 @@ function renderSettings() {
               ${project ? `<details class="bs-row bs-more" id="openai-project-key"><summary><b>${tr('OpenAI project key')}</b><span class="bs-val">${tr('Checking…')}</span>${CHEV}</summary><div class="bs-body" data-openai-project-key></div></details>` : ''}
             </div>
           </details>` : ''}
+          ${state.features.includes('mistral-api-key') ? `<details class="bs-row bs-more" id="mistral-api-key"><summary><b>Mistral</b><span class="bs-val">${tr('Checking…')}</span>${CHEV}</summary><div class="bs-body" data-mistral-api-key></div></details>` : ''}
           <details class="bs-row bs-more" id="model-providers" hidden${state.openProviderSettings ? ' open' : ''}>
             <summary><b>${tr('Providers')}</b><span class="bs-val"></span>${CHEV}</summary><div class="bs-body"></div>
           </details>
@@ -483,6 +486,17 @@ function renderSettings() {
         await reloadModelChoices();
       });
     }).catch((e) => { label.textContent = e.message; });
+  }
+  const mistralKey = $('#mistral-api-key', root);
+  if (mistralKey) {
+    const label = $('.bs-val', mistralKey);
+    api(MISTRAL_KEY_PATH).then(status => {
+      label.textContent = projectKeyLine(status);
+      wireMistralKey(mistralKey, status, async (changed) => {
+        label.textContent = projectKeyLine(changed);
+        await reloadModelChoices();
+      });
+    }).catch(error => { label.textContent = error.message; });
   }
   drawInstallCard();
   loadUpdateCard();

@@ -1,5 +1,6 @@
 package dev.botdot.app.ui
 
+import dev.botdot.app.data.ModelKeyConnection
 import dev.botdot.app.data.without
 import android.content.Intent
 import android.net.Uri
@@ -420,12 +421,20 @@ fun SettingsScreen(
                                 ChatgptControls(modelApi, plan, onChanged = { scope.launch { load() } })
                             }
                             if (projectKey != null) FoldSection(tr("OpenAI project key"), projectKey.label) {
-                                OpenAIProjectKeyControls(modelApi, projectKey) { updated ->
+                                ModelApiKeyControls(modelApi, ModelKeyConnection.OpenAI, projectKey) { updated ->
                                     setup = setup?.copy(openaiProjectKey = updated)
                                     runCatching { modelApi.settings() }.onSuccess { info = it; edit = it.settings }
                                 }
                             }
                         }
+                    }
+                }
+
+                val mistralKey = setup?.mistralApiKey
+                if (modelApi != null && mistralKey != null) FoldSection("Mistral", mistralKey.label) {
+                    ModelApiKeyControls(modelApi, ModelKeyConnection.Mistral, mistralKey) { updated ->
+                        setup = setup?.copy(mistralApiKey = updated)
+                        runCatching { modelApi.settings() }.onSuccess { info = it; edit = it.settings }
                     }
                 }
 

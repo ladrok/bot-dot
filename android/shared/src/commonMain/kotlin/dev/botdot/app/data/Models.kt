@@ -1528,7 +1528,7 @@ data class SettingsInfo(
 
     fun canThink(id: String): Boolean {
         val model = shownModel(id)
-        if (effectiveModel(model).startsWith("codex:custom-responses-")) return false
+        if (effectiveModel(model).startsWith("codex:custom-responses-") || effectiveModel(model).startsWith("vibe:mistral:")) return false
         return if (mixed) models.firstOrNull { it.id == effectiveModel(model) }?.effort ?: !effectiveModel(model).startsWith("codex:project-key:")
         else if (provider == null) BotSettings.canThink(models, model)
         else models.firstOrNull { it.id == model.ifEmpty { provider.main } }?.effort == true
@@ -1571,6 +1571,7 @@ data class SettingsInfo(
         val shown = shownModel(id)
         val choice = models.firstOrNull { it.id == shown } ?: return when {
             shown.startsWith("codex:custom-responses-") -> shown.substringAfter(':').substringAfter(':')
+            shown.startsWith("vibe:mistral:") -> "Mistral · ${shown.removePrefix("vibe:mistral:")}"
             shown.startsWith("codex:project-key:") -> "OpenAI · ${shown.substringAfterLast(':')}"
             else -> shown.ifEmpty { defaultModelLabel() }
         }
@@ -1732,13 +1733,20 @@ data class ProviderModel(val id: String, val label: String, val group: String? =
 data class ProviderModelCatalog(val models: List<ProviderModel> = emptyList(), val main: String = "", val helper: String = "", val limited: Boolean = false)
 
 @Serializable
-data class OpenAIProjectKey(val status: String = "disconnected", val key: String? = null, val modelCount: Int = 0, val backAt: String? = null) {
+data class ModelApiKey(val status: String = "disconnected", val key: String? = null, val modelCount: Int = 0, val backAt: String? = null) {
     val label: String get() = when (status) {
         "ready" -> tr("Connected ({key})", "key" to key.orEmpty())
         "invalid" -> tr("Key rejected ({key})", "key" to key.orEmpty())
         "limited" -> tr("Temporarily on hold ({key})", "key" to key.orEmpty())
         else -> tr("Not connected")
     }
+}
+
+typealias OpenAIProjectKey = ModelApiKey
+
+enum class ModelKeyConnection(internal val path: String) {
+    OpenAI("/setup/openai-project-key"),
+    Mistral("/setup/mistral-api-key"),
 }
 
 @Serializable
@@ -1754,10 +1762,11 @@ data class SetupInfo(
     val chatgpt: ChatgptPlan? = null,
     val chatgptReady: Boolean = false,
     val openaiProjectKey: OpenAIProjectKey? = null,
+    val mistralApiKey: ModelApiKey? = null,
     val modelReady: Boolean? = null,
     val customResponses: List<CustomResponsesConnection>? = null,
 ) {
-    val opensModelSetup: Boolean get() = !done && (chatgpt != null || ((openaiProjectKey != null || customResponses != null) && !claude.loggedIn))
+    val opensModelSetup: Boolean get() = !done && (chatgpt != null || ((openaiProjectKey != null || mistralApiKey != null || customResponses != null) && !claude.loggedIn))
     val canFinishModelSetup: Boolean get() = modelReady ?: (chatgptReady || claude.loggedIn)
 }
 

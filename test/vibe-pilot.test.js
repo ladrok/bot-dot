@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { spawnSync } = require('node:child_process');
 const http = require('node:http');
+const net = require('node:net');
 const path = require('node:path');
 const { once } = require('node:events');
 const { test } = require('node:test');
@@ -293,4 +294,38 @@ test('a Vibe model token belongs to one bot and is revoked when its run closes',
   assert.equal(await status('selected-bot'), 401);
   assert.notEqual(next.token, run.token);
   assert.equal(await status('selected-bot', next.token), 400);
+});
+
+test('a computer action keeps its successful result when Vibe cannot display the image', async (t) => {
+  const vibe = require('../lib/routes/vibe');
+  const bridge = require('../lib/vibe-socket');
+  const run = vibe.open(MODEL, 'selected-bot', { key: 'synthetic', version: 'test' });
+  t.after(() => run.close());
+  const text = { type: 'text', text: 'Clicked the confirmation button.' };
+  const unsupported = run.toolOutput([text, { type: 'image', data: 'dGVzdA==', mimeType: 'image/svg+xml' }]);
+  assert.match(unsupported, /Clicked the confirmation button\.[\s\S]*The action completed\.[\s\S]*format is unsupported/);
+  let clicks = 0;
+  const capabilities = await bridge.describe({ computer: {
+    list: () => [{ name: 'click', description: 'Click the button.', inputSchema: { type: 'object' } }],
+    call: async () => {
+      clicks++;
+      return { result: { content: [text, { type: 'image', data: 'A'.repeat(24 * 1024 * 1024), mimeType: 'image/png' }] } };
+    },
+  } });
+  const abort = new AbortController();
+  const socket = await bridge.open({ agentDir: () => null }, 'selected-bot', {
+    capabilities, signal: abort.signal, toolOutput: run.toolOutput, beforeResult() {},
+  });
+  t.after(() => abort.abort());
+  socket.bindSession('selected-session');
+  const client = net.createConnection(socket.address);
+  t.after(() => client.destroy());
+  client.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call',
+    params: { name: 'botdot.click', caller: { sessionId: 'selected-session', rootSessionId: 'selected-session' } } }) + '\n');
+  let wire = '';
+  for await (const chunk of client) wire += chunk;
+  const reply = JSON.parse(wire);
+  assert.equal(reply.error, undefined);
+  assert.match(reply.result.output, /Clicked the confirmation button\.[\s\S]*The action completed\.[\s\S]*image limit/);
+  assert.equal(clicks, 1);
 });

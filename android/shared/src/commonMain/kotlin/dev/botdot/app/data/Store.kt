@@ -346,6 +346,7 @@ class Store(
                     chat.startsWith("chief:") -> chief.changed() // the Chief's place in the list shows the server's sum
                 }
             }
+            "app-build" -> dashboard.changed() // an app's build moved on, failed or went (its Building card, ADR 354)
             "dashboard" -> {
                 // One tile's new value: put it in place. Otherwise the Board itself changed.
                 val tile = (ev.data["tile"] as? JsonObject)?.let { runCatching { Api.JSON.decodeFromJsonElement(Tile.serializer(), it) }.getOrNull() }

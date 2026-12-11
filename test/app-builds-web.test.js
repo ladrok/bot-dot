@@ -97,5 +97,7 @@ test('web: the Board draws a Building card with the steps of the run, and a fail
   assert.match(failed, /<p class="build-error">The build did not finish<\/p>/);
   assert.match(failed, /data-building-end aria-label="Dismiss"/);
   assert.doesNotMatch(failed, /build-steps/);
+  assert.match(failed, /<button type="button" class="btn sm" data-building-again>Try again<\/button>/, 'a failed one can be built again (#2249)');
+  assert.doesNotMatch(going, /data-building-again/, 'not one at work');
   assert.doesNotMatch(ctx.buildingHTML({ id: 'a3', title: '<b>x</b>', ask: 'x', state: 'building', steps: [] }), /<b>/, 'escaped');
 });

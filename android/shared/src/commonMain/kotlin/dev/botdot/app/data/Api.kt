@@ -574,6 +574,10 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
     suspend fun setHomeTiles(ids: List<String>) {
         send("PUT", "/dashboard/layout", buildJsonObject { put("home", JsonArray(ids.map { JsonPrimitive(it) })) })
     }
+    /** Stops an app's build at work, or dismisses one that failed (ADR 354). */
+    suspend fun endAppBuild(id: String) { send("DELETE", "/app-builds/${enc(id)}") }
+    /** Builds a failed app again with the same ask and answers (`app-build-again`, #2249). */
+    suspend fun appBuildAgain(id: String) { send("POST", "/app-builds/${enc(id)}/again") }
     /** A bot's suggestion: Add (true) or ✕ (false; that bot won't suggest it again). */
     suspend fun answerSuggestion(id: String, add: Boolean): Answered =
         Answered.of(send("POST", "/dashboard/suggestions/${enc(id)}", buildJsonObject { put("add", add) }))

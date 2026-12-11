@@ -1900,7 +1900,7 @@ data class OldCopied(val copied: String = "")
  * ids of the tiles on home, in order (#447); null from a botdot from before it.
  */
 @Serializable
-data class Dashboard(val sections: List<String> = emptyList(), val tiles: List<Tile> = emptyList(), val pending: List<Tile> = emptyList(), val suggestions: List<TileSuggestion> = emptyList(), val home: List<String>? = null) {
+data class Dashboard(val sections: List<String> = emptyList(), val tiles: List<Tile> = emptyList(), val pending: List<Tile> = emptyList(), val suggestions: List<TileSuggestion> = emptyList(), val home: List<String>? = null, val building: List<AppBuild> = emptyList()) {
     /**
      * The tiles that wait for the owner, each once: those never approved ([pending]) and the approved ones with a
      * change beside them (`staged-changes`), wherever the server lists those.

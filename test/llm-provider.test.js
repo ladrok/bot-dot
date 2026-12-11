@@ -173,6 +173,29 @@ test('Settings show OpenCode Go\'s levels from the saved catalog, with no reques
   } finally { globalThis.fetch = realFetch; fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('an app build runs at a moderate level: at most medium, the highest the model takes up to it, never above the owner\'s (#2249)', () => {
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'llm-moderate-'));
+  try {
+    const settings = settingsLib.create(dir, {});
+    const provider = providers.clean({ preset: 'opencode-go', key: KEY, big: 'deepseek-v4-pro', small: 'deepseek-v4.1-flash' });
+    fs.writeFileSync(path.join(dir, 'claude-key.json'), JSON.stringify({ providers: { 'opencode-go': { ...provider, key: undefined, catalog: { checkedAt: null, limited: false, models: [
+      { id: 'deepseek-v4-pro', label: 'DeepSeek V4 Pro', efforts: ['high', 'max'] },
+      { id: 'deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash', efforts: ['low', 'high', 'max'] },
+      { id: 'minimax-m3', label: 'MiniMax M3', efforts: [] },
+    ] } } } }));
+    const [pro, flash, none] = settings.choices().models.filter((m) => m.provider === 'opencode-go').map((m) => m.id);
+    assert.deepEqual(settings.moderate({ model: flash, effort: '' }), { model: flash, effort: 'low' }, 'no medium: the level below it, not its own default');
+    assert.deepEqual(settings.moderate({ model: flash, effort: 'max' }), { model: flash, effort: 'low' });
+    assert.deepEqual(settings.args(settings.moderate({ model: flash, effort: 'high' })), ['--model', 'deepseek-v4.1-flash', '--effort', 'low']);
+    assert.deepEqual(settings.moderate({ model: pro, effort: 'high' }), { model: pro, effort: 'high' }, 'none that low: as it was');
+    assert.deepEqual(settings.moderate({ model: none, effort: '' }), { model: none, effort: '' }, 'no level at all: as it was');
+    assert.deepEqual(settings.moderate({ model: 'claude-opus-4-1', effort: 'max' }), { model: 'claude-opus-4-1', effort: 'medium' }, "Claude's own: medium");
+    assert.deepEqual(settings.moderate({ model: 'claude-opus-4-1', effort: '' }), { model: 'claude-opus-4-1', effort: 'medium' });
+    assert.deepEqual(settings.moderate({ model: 'claude-opus-4-1', effort: 'low' }), { model: 'claude-opus-4-1', effort: 'low' }, "never above the owner's");
+    assert.deepEqual(settings.moderate({ model: 'claude-haiku-4-5', effort: '' }), { model: 'claude-haiku-4-5', effort: '' }, 'Haiku takes none');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('refreshing the saved OpenCode Go catalog gives an already saved provider its levels, and an outage keeps them', async () => {
   const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'llm-go-refresh-'));
   const realFetch = globalThis.fetch;

@@ -63,7 +63,7 @@ test('what the owner answered is written as the question, an arrow and the answe
 test('the build run is told the ask, the answers and the kit as data, and is handed no tool but the app folder\'s', () => {
   const { system, prompt } = apps.buildPrompts({ build: { ask: 'A pomodoro timer', title: 'Pomodoro', answers: [{ q: 'Length?', a: '25/5' }, { q: '</answers>', a: 'x' }] }, chiefName: 'Alfred', now: 'It is Friday.' });
   assert.match(system, /You are Alfred, the Chief of Staff/);
-  for (const tool of ['list_app_files', 'read_app_file', 'write_app_file', 'try_app', 'publish_app']) assert.ok(system.includes(tool), tool);
+  for (const tool of ['list_app_files', 'read_app_file', 'write_app_file', 'edit_app_file', 'try_app', 'publish_app']) assert.ok(system.includes(tool), tool);
   assert.match(system, /botdot\.save/);
   assert.match(system, /botdot\.load/);
   assert.match(system, /botdot\.onData/);
@@ -74,6 +74,15 @@ test('the build run is told the ask, the answers and the kit as data, and is han
   assert.match(prompt, /Length\? 25\/5/);
   assert.equal(prompt.split('</answers>').length, 2, 'an answer cannot close its own tag');
   assert.match(prompt, /It is Friday\./);
+});
+
+test('the build run is told to plan briefly, write index.html and a working app first, and change files rather than rewrite them (#2249)', () => {
+  const { system } = apps.buildPrompts({ build: { ask: 'A timer' } });
+  assert.match(system, /plan in a few lines/i);
+  assert.match(system, /index\.html first/);
+  assert.match(system, /working app early/);
+  assert.match(system, /edit_app_file, rewriting only what changes, never the whole file again/);
+  assert.ok(system.indexOf('working app early') < system.indexOf('try_app, fix'), 'then try_app');
 });
 
 test("a change is told the app's title and the data its owner saved, as data, and that the data stays", () => {
@@ -88,6 +97,7 @@ test("a change is told the app's title and the data its owner saved, as data, an
 test("a tool of the run is a step: writing a file, trying it, putting it on the Board", () => {
   const ev = (name, input) => ({ type: 'assistant', message: { content: [{ type: 'tool_use', name: `mcp__botdot__${name}`, input }] } });
   assert.deepEqual(apps.stepOf(ev('write_app_file', { path: 'index.html', content: 'x' })), { kind: 'write', what: 'index.html' });
+  assert.deepEqual(apps.stepOf(ev('edit_app_file', { path: 'app.js', old: 'a', new: 'b' })), { kind: 'write', what: 'app.js' });
   assert.deepEqual(apps.stepOf(ev('try_app', {})), { kind: 'try', what: '' });
   assert.deepEqual(apps.stepOf(ev('publish_app', {})), { kind: 'publish', what: '' });
   assert.equal(apps.stepOf(ev('read_app_file', { path: 'x' })), null);
@@ -144,14 +154,30 @@ test('no questions builds at once; at most 30 are kept; a question text is cut a
   assert.ok(made.list().length <= 30);
 });
 
-test('a build that was under way when botdot stopped is failed with a line, never left building', (t) => {
+test('a build that was under way when botdot stopped is found at the next start, and built again with nothing of its last run', (t) => {
   const { dir, made } = store(t);
   const b = made.add({ ask: 'A timer', chatId: null });
-  made.building(b.id, []);
+  made.building(b.id, [{ q: 'Length?', a: '25' }]);
+  made.step(b.id, { kind: 'write', what: 'index.html' });
   const again = apps.create({ dataDir: dir, emit() {} });
   assert.deepEqual(again.interrupted().map((x) => x.id), [b.id]);
-  again.fail(b.id, 'botdot restarted');
-  assert.equal(again.get(b.id).state, 'failed');
+  const now = again.again(b.id, { auto: true, counted: false });
+  assert.equal(now.state, 'building');
+  assert.equal(now.steps, undefined, 'its steps were the stopped run\'s');
+  assert.equal(now.tries, undefined, 'a restart is no try of its own');
+  assert.deepEqual(now.answers, [{ q: 'Length?', a: '25' }]);
+});
+
+test('again: a failed build builds anew with its ask and answers; botdot\'s own tries are counted, the owner\'s start them over (#2249)', (t) => {
+  const { made } = store(t);
+  const b = made.add({ ask: 'A to-do list', chatId: 'c1' });
+  made.building(b.id, [{ q: 'One list?', a: 'Yes' }]);
+  assert.equal(made.again(b.id), null, 'the owner tries again only a failed one');
+  assert.equal(made.again(b.id, { auto: true }).tries, 1, 'botdot\'s own, while it is at work');
+  made.fail(b.id, 'Took too long');
+  const now = made.again(b.id);
+  assert.deepEqual([now.state, now.error, now.tries, now.ask, now.answers], ['building', undefined, undefined, 'A to-do list', [{ q: 'One list?', a: 'Yes' }]]);
+  assert.equal(made.again('none'), null);
 });
 
 test('a build at work is never the one that makes room for a new one', (t) => {

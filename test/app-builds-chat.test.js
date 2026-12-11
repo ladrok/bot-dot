@@ -102,7 +102,7 @@ test('questions: up to three, asked on one card under the Chief\'s reply, and th
   assert.match(run.stdin, /It stays, ticked/);
   assert.doesNotMatch(run.stdin, /Shared with others\?/, 'a skipped question is not an answer');
   const allowed = run.args.slice(run.args.indexOf('--allowedTools') + 1);
-  assert.deepEqual(allowed.filter((a) => a.startsWith('mcp__botdot__')), ['mcp__botdot__list_app_files', 'mcp__botdot__read_app_file', 'mcp__botdot__write_app_file', 'mcp__botdot__try_app', 'mcp__botdot__publish_app'], 'the app\'s folder, nothing else of botdot');
+  assert.deepEqual(allowed.filter((a) => a.startsWith('mcp__botdot__')), ['mcp__botdot__list_app_files', 'mcp__botdot__read_app_file', 'mcp__botdot__write_app_file', 'mcp__botdot__edit_app_file', 'mcp__botdot__try_app', 'mcp__botdot__publish_app'], 'the app\'s folder, nothing else of botdot');
   assert.ok(!allowed.includes('WebFetch') && !allowed.includes('WebSearch'), 'no web');
 
   const card = (await building())[0];
@@ -110,7 +110,7 @@ test('questions: up to three, asked on one card under the Chief\'s reply, and th
   assert.equal(card.title, 'Shopping list');
 
   const { rpc, env } = await tools(t, run);
-  assert.deepEqual((await rpc.request('tools/list')).tools.map((x) => x.name), ['list_app_files', 'read_app_file', 'write_app_file', 'try_app', 'publish_app']);
+  assert.deepEqual((await rpc.request('tools/list')).tools.map((x) => x.name), ['list_app_files', 'read_app_file', 'write_app_file', 'edit_app_file', 'try_app', 'publish_app']);
   assert.match(await rpc.text('list_app_files'), /index\.html[\s\S]*kit\/botdot-kit\.js/, 'the folder starts with the kit and a bare index.html');
   assert.match((await rpc.call('publish_app')).content[0].text, /^Error: Call try_app on these files first/, 'nothing is published before it is tried');
   assert.match((await rpc.call('write_app_file', { path: '../x.js', content: 'x' })).content[0].text, /^Error:.*not a path a page may hold/);
@@ -122,6 +122,12 @@ test('questions: up to three, asked on one card under the Chief\'s reply, and th
   assert.match((await rpc.call('publish_app')).content[0].text, /^Error:.*not ready|^Error: It is not ready/, 'a problem blocks it');
   await rpc.text('write_app_file', { path: 'index.html', content: GOOD['index.html'] });
   await rpc.text('write_app_file', { path: 'app.js', content: GOOD['app.js'] });
+  // A change in place (#2249): one piece of text found once; the rest of the file stays.
+  assert.match((await rpc.call('edit_app_file', { path: 'gone.js', old: 'a', new: 'b' })).content[0].text, /^Error: There is no gone\.js/);
+  assert.match((await rpc.call('edit_app_file', { path: 'app.js', old: 'not in it', new: 'b' })).content[0].text, /^Error: app\.js does not hold that text/);
+  assert.match((await rpc.call('edit_app_file', { path: 'app.js', old: 'items', new: 'b' })).content[0].text, /^Error: app\.js holds that text more than once/);
+  assert.match(await rpc.text('edit_app_file', { path: 'app.js', old: 'let items = [];', new: 'let items = []; /* the list */' }), /^Changed app\.js/);
+  assert.equal(await rpc.text('read_app_file', { path: 'app.js' }), GOOD['app.js'].replace('let items = [];', 'let items = []; /* the list */'));
   assert.match((await rpc.call('publish_app')).content[0].text, /^Error: Call try_app on these files first/, 'a file written after the try was not tried');
   tried = await rpc.text('try_app');
   assert.match(tried, /^It holds together/);
@@ -210,6 +216,26 @@ test('a build that fails stays on the Board as a failed card with its line, says
   assert.ok(card.error, 'a line says why');
   const chat = await waitFor(async () => { const c = await chatOf(chatId); return c.messages.some((m) => /couldn't be built/.test(m.text || '')) ? c : null; }, { what: 'the chat to say it' });
   assert.match(chat.messages.at(-1).text, /Broken/);
+  // Its message offers Try again (#2249): one button, which builds it anew with the same ask, before the Chief's turn.
+  const failed = chat.messages.at(-1);
+  assert.deepEqual([failed.choices, failed.app], [['Try again'], { slug: '', retry: card.id }]);
+  assert.equal((await srv.asChief(`/app-builds/${card.id}/again`, { method: 'POST' })).status, 403, "the Chief's way is build_app again, in the owner's turn");
+  await turn('Try again', async ({ run }) => {
+    assert.match(run.stdin, /botdot started building it again with the same ask and answers/);
+    srv.release(await buildRun('cannot be built', 'the build again'));
+  }, { id: chatId });
+  await waitFor(async () => (await building()).find((c) => c.id === card.id && c.state === 'failed'), { what: 'the build to fail again' });
+  // And from its card on the Board: the owner's own route.
+  srv.hold();
+  try {
+    const again = await srv.api(`/app-builds/${card.id}/again`, { method: 'POST' });
+    assert.deepEqual([again.status, again.data.state], [200, 'building']);
+    assert.equal((await srv.api(`/app-builds/${card.id}/again`, { method: 'POST' })).status, 409, 'not while it is being built');
+    assert.equal((await building()).find((c) => c.id === card.id).state, 'building');
+    srv.release(await buildRun('cannot be built', 'the build from the card'));
+  } finally { srv.unhold(); }
+  await waitFor(async () => (await building()).find((c) => c.id === card.id && c.state === 'failed'), { what: 'the build to fail once more' });
+  assert.equal((await srv.api('/app-builds/gone0000/again', { method: 'POST' })).status, 404);
   assert.equal((await srv.api(`/app-builds/${card.id}`, { method: 'DELETE' })).status, 200);
   assert.equal((await building()).some((c) => c.id === card.id), false);
   assert.equal((await srv.asChief(`/app-builds/${card.id}`, { method: 'DELETE' })).status, 403, 'only the owner dismisses');

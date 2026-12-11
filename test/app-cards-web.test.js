@@ -55,8 +55,8 @@ test('a frame that has loaded is handed the data kept for its page, to no named 
   const fresh = page();
   const none = held(fresh, { rev: null });
   await none.load();
-  assert.deepEqual(none.heard, [[{ botdot: 'data', data: null }, '*']], 'the Board said nothing is saved: nothing is asked');
-  assert.equal(fresh.log.api.length, 0);
+  assert.deepEqual(none.heard, [[{ botdot: 'data', data: null }, '*']]);
+  assert.equal(fresh.log.api.length, 1, 'a Board read that said nothing is saved may be stale: botdot is asked');
 });
 
 test('a Board read that said nothing was saved does not hide what this device saved since', async () => {
@@ -104,6 +104,7 @@ test('what the frame saves is sent whole a moment after its last save, with this
   const p = page();
   const f = held(p, { rev: null });
   await f.load(); // handed its data: only then is a save kept
+  p.log.api.length = 0;
   f.say({ botdot: 'save', data: { items: ['a'] } });
   f.say({ botdot: 'save', data: { items: ['a', 'b'] } });
   assert.deepEqual(p.log.api, [], 'not at once');
@@ -116,6 +117,7 @@ test('a save that fails is said, and the next one is tried', async () => {
   const p = page();
   const f = held(p, { rev: null });
   await f.load(); // handed its data: only then is a save kept
+  p.log.api.length = 0;
   p.ctx.api = async () => { throw new Error("The app's data is over 256 KB: at most 256 KB of JSON is kept."); };
   f.say({ botdot: 'save', data: { x: 1 } });
   await p.run();
@@ -126,6 +128,7 @@ test('anything else a frame posts is ignored: another window, a message that is 
   const p = page();
   const f = held(p, { rev: null });
   await f.load(); // handed its data: only then is a save kept
+  p.log.api.length = 0;
   const other = p.frame();
   other.say({ botdot: 'save', data: { evil: 1 } }, {}); // from a window that is no held frame
   f.say(null); f.say('save'); f.say(42);
@@ -276,4 +279,13 @@ test("a frame's save before it was handed its data is not kept; a read that fail
   f.say({ botdot: 'save', data: { items: ['milk'] } });
   await p.run();
   assert.deepEqual(p.stored.data, { items: ['milk'] }, 'handed, it saves');
+});
+
+test("a card drawn from a Board read that said nothing was saved is handed what another device saved since", async () => {
+  const p = page();
+  p.stored.data = { items: ['saved elsewhere'] }; p.stored.rev = 'rev-other'; // another device saved after the Board was read
+  await p.AppFrame.told({ botId: 'b1', slug: 'groceries', rev: 'rev-other', source: 'someone-else' });
+  const f = held(p, { rev: null }); // the Board's old read
+  await f.load();
+  assert.deepEqual(f.heard.at(-1)[0], { botdot: 'data', data: { items: ['saved elsewhere'] } });
 });

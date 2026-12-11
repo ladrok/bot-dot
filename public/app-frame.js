@@ -40,13 +40,13 @@ const AppFrame = (() => {
   };
 
   // The data of a page as botdot has it now. `rev` is what the Board's read said it is: with that revision at hand
-  // nothing is asked, and null says nothing is saved.
+  // nothing is asked. A read that said nothing is saved (null) is always asked again: it may be older than a save
+  // another device made since, and a frame handed null would start empty and overwrite that save.
   async function read(botId, slug, rev) {
     const key = keyOf(botId, slug);
     const pending = saving.get(key); // a save still on its way is the newest data there is
     if (pending) return { data: pending.data, rev: undefined };
     const have = known.get(key);
-    if (rev === null && !have) return { data: null, rev: null };
     if (rev !== undefined && have && have.rev === rev) return have;
     const r = await api(route(botId, slug));
     const got = { data: r.data ?? null, rev: r.rev ?? null };

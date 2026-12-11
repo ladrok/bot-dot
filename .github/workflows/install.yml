@@ -162,7 +162,7 @@ jobs:
           -e BOT_DOT_TEST_AGY_BROKER=1
           botdot-ci-server node --test --test-concurrency=1
           test/agy-install.test.js test/agy-pilot.test.js test/agy-google.test.js
-      - name: Install, enable and roll back Mistral on the packaged server
+      - name: Install, enable and roll back Mistral and Google sign-in on the packaged server
         run: make install-real
         env:
           INSTALL_REAL_CASE: 'a local install:'

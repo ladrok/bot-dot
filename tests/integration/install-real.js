@@ -497,6 +497,36 @@ const cases = [
         recreate();
         await until('the restarted account without Mistral', () => mistralAvailable() === false);
         assert.equal(local('GET', '/front-door/session').body.account, ADMIN);
+
+        // ADR 353: the operator's switch of Google sign-in. A real Google login is not possible here, so this stops
+        // at what the install controls: the variable reaches the packaged server, which downloads the pinned agy
+        // into the runtime volume and checks it, and announces the feature; without it nothing of that happens.
+        const agyAvailable = () => local('GET', '/api/version').body.features?.includes('agy-google');
+        const pinned = require('../../lib/agy-runtime');
+        const asset = pinned.asset('linux', process.arch);
+        assert.ok(asset, `the pin has a Linux release for ${process.arch}`);
+        const agyFolder = `${pinned.runtimeDir()}/agy/${pinned.VERSION}`;
+        const inServer = (script) => machine.account(ADMIN, 'exec', machine.account(ADMIN, 'compose', '--project-directory', HOME, 'ps', '-q', 'bot-dot'), 'sh', '-c', script);
+        assert.equal(agyAvailable(), false, 'Google sign-in starts disabled');
+        assert.equal(inServer(`test -e ${agyFolder} && echo there || echo absent`), 'absent', 'and the Antigravity CLI is not downloaded');
+        assert.equal(local('GET', '/api/setup/agy-google').status, 404, 'its endpoint is not there');
+
+        stage.step('enabling Google sign-in on the installed server');
+        machine.exec('sh', '-c', `echo BOT_DOT_AGY_ENABLED=1 >> ${HOME}/.env`);
+        recreate();
+        await until('Google sign-in in Models', agyAvailable, 10 * 60_000);
+        assert.match(machine.exec('cat', `${HOME}/.env`), /^BOT_DOT_AGY_ENABLED=1$/m);
+        assert.equal(inServer('echo "$BOT_DOT_AGY_ENABLED"'), '1', 'the variable reaches the packaged server');
+        assert.equal(inServer(`cat ${agyFolder}/antigravity.sha256`), asset.sha256, 'the pinned archive was downloaded and checked against its SHA-256');
+        assert.equal(inServer(`test -x ${agyFolder}/antigravity && echo yes`), 'yes', 'and its executable is in the runtime volume');
+        assert.equal(local('GET', '/api/setup/agy-google').body.status, 'disconnected', 'the owner is not signed in yet');
+
+        stage.step('rolling back Google sign-in');
+        machine.exec('sed', '-i', '/^BOT_DOT_AGY_ENABLED=/d', `${HOME}/.env`);
+        recreate();
+        await until('the restarted account without Google sign-in', () => agyAvailable() === false);
+        assert.equal(local('GET', '/api/setup/agy-google').status, 404, 'its endpoint is gone again');
+        assert.equal(local('GET', '/front-door/session').body.account, ADMIN);
       }
     },
   },

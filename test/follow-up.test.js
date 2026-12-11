@@ -119,6 +119,36 @@ test('a follow-up the model says belongs to the run waits steered into it, and i
   await srv.finished(long.run.id);
 });
 
+test('a follow-up sorter sees neither forgotten chat history nor a forgotten active run', async (t) => {
+  const bot = await makeBot(srv, { name: 'Sorter fixture' });
+  t.after(() => srv.unhold());
+  srv.reply('CHARTREUSE_REPLY');
+  const old = await send(bot, 'CHARTREUSE_REQUEST');
+  assert.equal((await srv.finished(old.data.id)).result, 'CHARTREUSE_REPLY');
+  fs.rmSync(path.join(srv.out, 'result.txt'), { force: true });
+
+  const hidden = await heldRun(srv, bot, 'COBALT_ACTIVE');
+  answer('{"decision":"new"}');
+  const visible = await heldRun(srv, bot, 'Keep checking Friday’s calendar.');
+  const chat = (await srv.api('/chief/chats', { method: 'POST' })).data.id;
+  assert.equal((await srv.api(`/chief/chats/${chat}/messages`, { method: 'POST', body: { text: 'Forget these fixture runs.' } })).status, 201);
+  const chief = await srv.nextRun(run => run.stdin.includes('Forget these fixture runs.'), 'the Chief’s forget turn');
+  const forgot = await srv.asChief('/chief/memory', { method: 'POST', headers: { 'X-Chief-Chat': chat },
+    body: { action: 'forget', runs: [old.data.id, hidden.run.id] } });
+  assert.equal(forgot.data.result, 'forgotten', JSON.stringify(forgot.data));
+
+  answer('{"decision":"steer","run":1}');
+  const followup = await send(bot, 'Add a reminder about Friday.');
+  assert.equal(followup.data.steering, visible.run.id);
+  const asked = fs.readFileSync(path.join(srv.out, asks().at(-1)), 'utf8');
+  assert.match(asked, /Keep checking Friday’s calendar/);
+  assert.doesNotMatch(asked, /CHARTREUSE|COBALT_ACTIVE/);
+
+  srv.unhold();
+  for (const run of [hidden.rec, visible.rec, chief]) srv.release(run);
+  await Promise.all([srv.finished(hidden.run.id), srv.finished(visible.run.id)]);
+});
+
 test('a question about the work is answered aside, as a "/btw", with no run', async () => {
   const bot = await makeBot(srv, { name: 'Infra Admin', emoji: '🛠️' });
   const long = await heldRun(srv, bot, 'Restart the containers');

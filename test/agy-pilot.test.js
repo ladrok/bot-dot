@@ -406,3 +406,23 @@ test('a reply that starts with a warning sign is a reply, not a failure', { time
   assert.equal(done.status, 'success', JSON.stringify(done));
   assert.equal(done.result, '⚠ Careful: nothing is scheduled.');
 });
+
+test('a Board tile\'s request to the pilot bot is not the owner\'s own message: it runs on the bot\'s normal model, not agy', { timeout: 120_000 }, async (t) => {
+  const p = await pilot(t, { respond: listJobsThenAnswer() });
+  if (!p) return;
+  const { srv, bot, finished, gw } = p;
+  srv.reply('The tile was handled by the normal model.');
+  const tile = await srv.api('/dashboard/tiles', { method: 'POST', body: { kind: 'button', title: 'Jobs', bot: bot.id, do: { type: 'bot', message: 'PILOT_TILE: List the jobs' } } });
+  assert.equal(tile.status, 201, JSON.stringify(tile.data));
+  const tapped = await srv.api(`/dashboard/tiles/${tile.data.id}/tap`, { method: 'POST', body: {} });
+  assert.equal(tapped.status, 200, JSON.stringify(tapped.data));
+  const tileRun = await finished(tapped.data.runId);
+  assert.equal(tileRun.status, 'success', JSON.stringify(tileRun));
+  assert.doesNotMatch(String(tileRun.model), /^agy:/);
+  assert.equal(tileRun.result, 'The tile was handled by the normal model.');
+  assert.equal(gw.requests.length, 0, 'agy asked its model nothing');
+  // The owner's own message in the same chat still goes through agy.
+  const own = await finished((await p.run('PILOT_REQUEST: What jobs do you have?')).id);
+  assert.equal(own.model, `agy:${MODEL}`);
+  assert.equal(own.result, ANSWER);
+});

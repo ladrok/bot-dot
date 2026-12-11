@@ -47,6 +47,7 @@ async function connection(t, { models = MODELS, env = {}, enabled = true } = {})
     respond: async (call) => {
       if (call.text.includes('Reply with OK.')) {
         mode.checks++;
+        if (mode.checkDelay) await new Promise((resolve) => setTimeout(resolve, mode.checkDelay));
         if (mode.checkFails) return call.fail(400, mode.checkFails);
         call.send([{ text: 'OK' }]);
         return call.end();
@@ -274,6 +275,20 @@ test('a sign-in whose turn does not work is not offered, and the sign-in it had 
   assert.equal(fs.readFileSync(c.token(), 'utf8'), before);
 });
 
+test('a code pasted late in the sign-in window still signs in when the window ends during the exchange or the check', { timeout: 120_000 }, async (t) => {
+  const c = await connection(t, { env: { BOT_DOT_TEST_AGY_ATTEMPT_MS: '4000' } });
+  if (!c) return;
+  const { srv, mode } = c;
+  mode.checkDelay = 6000; // the window (4 s) ends while the readiness turn still runs
+  await c.login();
+  await new Promise((resolve) => setTimeout(resolve, 2000));
+  const done = await c.paste(GOOD);
+  assert.equal(done.status, 200, JSON.stringify(done.data));
+  assert.equal(done.data.status, 'ready');
+  assert.ok(fs.existsSync(c.token()), 'the token the sign-in gave is kept');
+  assert.equal((await srv.api(ROUTE)).data.status, 'ready');
+});
+
 test('signing out calls agy\'s logout, removes the token files, ends its runs and leaves the other connections alone', { timeout: 120_000 }, async (t) => {
   const c = await connection(t, { env: { BOT_DOT_TEST_AGY_TOOL_MS: '60000' } });
   if (!c) return;
@@ -321,6 +336,11 @@ test('what Google says is told apart, and the link shown is only ever Google\'s 
     ['No capacity available for model gemini-3-pro on the server', 'capacity'],
     ['Authentication required', 'signedOut'],
     ['oauth2: "invalid_grant" "Bad Request"', 'signedOut'],
+    ['Token has been expired or revoked.', 'signedOut'],
+    ['request had invalid authentication credentials', 'signedOut'],
+    // A short network failure while agy renews its token does not end the sign-in: only a refusal that means the grant is gone does.
+    ['failed to refresh token: dial tcp: i/o timeout', null],
+    ['context deadline exceeded while using refresh token', null],
     ['Error 429, Message: Resource has been exhausted (e.g. check quota)., Status: RESOURCE_EXHAUSTED', 'limit'],
     ['Usage Limit Reached\n\nYou have exhausted your capacity on this model. Your quota will reset after 1h5m.', 'limit'],
     ['too many requests, rate limit', 'limit'],

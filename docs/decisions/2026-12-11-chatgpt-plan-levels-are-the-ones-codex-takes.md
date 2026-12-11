@@ -1,0 +1,1 @@
+2026-12-11: a ChatGPT plan model offers only the reasoning levels a Codex run takes (low, medium, high, xhigh) that its catalog lists, because the page and the apps name those levels and a run here sends only those; none, minimal and the like are left out. Rejected: naming every level the catalog can hold (each needs its text in every language, and a run could not send it).

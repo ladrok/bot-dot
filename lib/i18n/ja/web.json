@@ -2084,5 +2084,12 @@
   "Open full screen": "全画面で開く",
   "Change it…": "変更…",
   "Reset its data…": "データをリセット…",
-  "Couldn't save what the app keeps": "アプリのデータを保存できませんでした"
+  "Couldn't save what the app keeps": "アプリのデータを保存できませんでした",
+  "Other…": "その他…",
+  "Skip questions": "質問をスキップ",
+  "Skip the questions and build it from my ask.": "質問をスキップして、私のリクエストから作ってください。",
+  "Trying it": "試しています",
+  "Putting it on the Board": "ボードに置いています",
+  "Not built": "作成できませんでした",
+  "Building": "作成中"
 }

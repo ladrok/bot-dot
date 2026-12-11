@@ -957,5 +957,12 @@
   "Start the Google sign-in first.": "Avvia prima l’accesso a Google.",
   "That is not the code Google gave you.": "Questo non è il codice che ti ha dato Google.",
   "Google did not accept that code. Start the sign-in again.": "Google non ha accettato quel codice. Avvia di nuovo l’accesso.",
-  "Could not start the Google sign-in. Try again.": "Non è stato possibile avviare l’accesso a Google. Riprova."
+  "Could not start the Google sign-in. Try again.": "Non è stato possibile avviare l’accesso a Google. Riprova.",
+  "Done: {title} is on your Board.": "Fatto: {title} è nella tua bacheca.",
+  "The app {title} couldn't be built: {problem}.": "Non è stato possibile creare l'app {title}: {problem}.",
+  "Building an app": "Creo un'app",
+  "Changing an app": "Modifico un'app",
+  "Build an app on your Board": "Crea un'app nella tua bacheca",
+  "Change an app on your Board": "Modifica un'app della tua bacheca",
+  "That build is gone.": "Quella creazione non esiste più."
 }

@@ -2206,5 +2206,12 @@
   "Open full screen": "Abrir en pantalla completa",
   "Change it…": "Cambiarla…",
   "Reset its data…": "Restablecer sus datos…",
-  "Couldn't save what the app keeps": "No se pudieron guardar los datos de la app"
+  "Couldn't save what the app keeps": "No se pudieron guardar los datos de la app",
+  "Other…": "Otro…",
+  "Skip questions": "Omitir preguntas",
+  "Skip the questions and build it from my ask.": "Omite las preguntas y créala con lo que te pedí.",
+  "Trying it": "Probándola",
+  "Putting it on the Board": "Poniéndola en el tablero",
+  "Not built": "No creada",
+  "Building": "Creando"
 }

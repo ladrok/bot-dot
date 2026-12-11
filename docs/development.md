@@ -57,7 +57,7 @@ It prints a Google link; open it in any browser, sign in as the account whose mo
 
 ### Google sign-in for an account
 
-With `BOT_DOT_AGY_ENABLED=1` in `.env` next to `compose.yaml` ([ADR 354](adr/354-an-account-signs-in-with-google-to-run-bots-on-antigravity.md)), the owner signs in with Google in Setup or Settings → Models instead of by hand: botdot shows Google's link, the owner pastes the code back, and botdot checks the sign-in with one real turn. The supervisor then downloads the pinned `agy` as it does for the pilot. The token is `<config>/agy-google/` (`/config/agy-google/` in the container, the `bot-dot-config` volume), apart from the data folder and its backups. Sign out in the same place removes it. A managed install ignores the switch.
+With `BOT_DOT_AGY_ENABLED=1` in `.env` next to `compose.yaml` ([ADR 356](adr/356-an-account-signs-in-with-google-to-run-bots-on-antigravity.md)), the owner signs in with Google in Setup or Settings → Models instead of by hand: botdot shows Google's link, the owner pastes the code back, and botdot checks the sign-in with one real turn. The supervisor then downloads the pinned `agy` as it does for the pilot. The token is `<config>/agy-google/` (`/config/agy-google/` in the container, the `bot-dot-config` volume), apart from the data folder and its backups. Sign out in the same place removes it. A managed install ignores the switch.
 
 The tests need `BOT_DOT_NATIVE_AGY=<antigravity>` too; a real Google login cannot be completed in them, so `test/fixtures/fake-agy-login.js` stands in for it and the fake Gemini server answers the turns:
 

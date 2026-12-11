@@ -957,5 +957,12 @@
   "Start the Google sign-in first.": "Primero empieza el inicio de sesión con Google.",
   "That is not the code Google gave you.": "Ese no es el código que te dio Google.",
   "Google did not accept that code. Start the sign-in again.": "Google no aceptó ese código. Empieza de nuevo el inicio de sesión.",
-  "Could not start the Google sign-in. Try again.": "No se pudo empezar el inicio de sesión con Google. Inténtalo de nuevo."
+  "Could not start the Google sign-in. Try again.": "No se pudo empezar el inicio de sesión con Google. Inténtalo de nuevo.",
+  "Done: {title} is on your Board.": "Listo: {title} está en tu tablero.",
+  "The app {title} couldn't be built: {problem}.": "No se pudo crear la app {title}: {problem}.",
+  "Building an app": "Creando una app",
+  "Changing an app": "Cambiando una app",
+  "Build an app on your Board": "Crear una app en tu tablero",
+  "Change an app on your Board": "Cambiar una app de tu tablero",
+  "That build is gone.": "Esa compilación ya no existe."
 }

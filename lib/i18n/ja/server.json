@@ -939,5 +939,12 @@
   "Start the Google sign-in first.": "先にGoogleのサインインを開始してください。",
   "That is not the code Google gave you.": "これはGoogleが示したコードではありません。",
   "Google did not accept that code. Start the sign-in again.": "Googleがそのコードを受け付けませんでした。サインインを最初からやり直してください。",
-  "Could not start the Google sign-in. Try again.": "Googleのサインインを開始できませんでした。もう一度お試しください。"
+  "Could not start the Google sign-in. Try again.": "Googleのサインインを開始できませんでした。もう一度お試しください。",
+  "Done: {title} is on your Board.": "完了しました。{title}がボードにあります。",
+  "The app {title} couldn't be built: {problem}.": "アプリ「{title}」を作成できませんでした: {problem}",
+  "Building an app": "アプリを作成しています",
+  "Changing an app": "アプリを変更しています",
+  "Build an app on your Board": "ボードにアプリを作成",
+  "Change an app on your Board": "ボードのアプリを変更",
+  "That build is gone.": "そのビルドはもうありません。"
 }

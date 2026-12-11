@@ -2196,5 +2196,12 @@
   "Open full screen": "Otwórz na pełnym ekranie",
   "Change it…": "Zmień…",
   "Reset its data…": "Zresetuj jej dane…",
-  "Couldn't save what the app keeps": "Nie udało się zapisać danych aplikacji"
+  "Couldn't save what the app keeps": "Nie udało się zapisać danych aplikacji",
+  "Other…": "Inne…",
+  "Skip questions": "Pomiń pytania",
+  "Skip the questions and build it from my ask.": "Pomiń pytania i zbuduj to z mojej prośby.",
+  "Trying it": "Wypróbowuję",
+  "Putting it on the Board": "Kładę na tablicy",
+  "Not built": "Nie zbudowano",
+  "Building": "Budowanie"
 }

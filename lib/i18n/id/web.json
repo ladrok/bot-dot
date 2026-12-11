@@ -2084,5 +2084,12 @@
   "Open full screen": "Buka layar penuh",
   "Change it…": "Ubah…",
   "Reset its data…": "Reset datanya…",
-  "Couldn't save what the app keeps": "Tidak bisa menyimpan data aplikasi"
+  "Couldn't save what the app keeps": "Tidak bisa menyimpan data aplikasi",
+  "Other…": "Lainnya…",
+  "Skip questions": "Lewati pertanyaan",
+  "Skip the questions and build it from my ask.": "Lewati pertanyaannya dan buat dari permintaanku.",
+  "Trying it": "Mencobanya",
+  "Putting it on the Board": "Menaruhnya di Papan",
+  "Not built": "Belum dibuat",
+  "Building": "Membuat"
 }

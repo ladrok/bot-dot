@@ -1010,5 +1010,12 @@
   "Start the Google sign-in first.": "Starte zuerst die Google-Anmeldung.",
   "That is not the code Google gave you.": "Das ist nicht der Code, den Google dir gegeben hat.",
   "Google did not accept that code. Start the sign-in again.": "Google hat diesen Code nicht akzeptiert. Starte die Anmeldung neu.",
-  "Could not start the Google sign-in. Try again.": "Die Google-Anmeldung konnte nicht gestartet werden. Versuche es erneut."
+  "Could not start the Google sign-in. Try again.": "Die Google-Anmeldung konnte nicht gestartet werden. Versuche es erneut.",
+  "Done: {title} is on your Board.": "Fertig: {title} ist auf deinem Board.",
+  "The app {title} couldn't be built: {problem}.": "Die App {title} konnte nicht gebaut werden: {problem}.",
+  "Building an app": "Baut eine App",
+  "Changing an app": "Ändert eine App",
+  "Build an app on your Board": "Eine App auf deinem Board bauen",
+  "Change an app on your Board": "Eine App auf deinem Board ändern",
+  "That build is gone.": "Diesen Build gibt es nicht mehr."
 }

@@ -298,6 +298,25 @@ setInterval(() => {
 // The heading shown (its name), or all of them (''); kept in this browser.
 let boardFilter = (() => { try { return localStorage.getItem('board-filter') || ''; } catch { return ''; } })();
 
+// An app the Chief is building, or failed to (#2226, ADR 354): a card above the tiles with the run's steps, which Stop ends
+// (or Dismiss clears, once it failed). The steps are what its tools did: the files written, the try, the publish.
+const BUILD_X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+function buildStepsHTML(b) {
+  const said = (st) => (st.kind === 'write' ? tr('Writing {file}', { file: st.what }) : st.kind === 'try' ? tr('Trying it') : tr('Putting it on the Board'));
+  const steps = (b.steps || []).slice(-4);
+  return steps.map((st, i) => `<li class="${b.state === 'building' && i === steps.length - 1 ? 'now' : 'done'}">${esc(said(st))}</li>`).join('');
+}
+function buildingHTML(b) {
+  const failed = b.state === 'failed';
+  const title = esc(b.title || b.ask);
+  const end = esc(failed ? tr('Dismiss') : tr('Stop'));
+  return `<div class="tile kind-building size-wide${failed ? ' failed' : ''}" data-building="${esc(b.id)}" role="group" aria-label="${title}">
+    <div class="tile-head"><span class="tile-title">${title}</span><span class="app-badge">${failed ? tr('Not built') : tr('Building')}</span>
+      <button type="button" class="tile-edit" data-building-end aria-label="${end}" title="${end}">${BUILD_X}</button></div>
+    ${failed ? `<p class="build-error">${esc(b.error || '')}</p>` : `<ol class="build-steps">${buildStepsHTML(b)}</ol>`}
+  </div>`;
+}
+
 function renderDashboard() {
   const root = $('#view-dashboard');
   const d = state.dash;
@@ -323,6 +342,7 @@ function renderDashboard() {
   root.innerHTML = `
     <div class="section-head board-head"><div class="title-back">${BACK_BTN}<h1>${tr('Board')}</h1></div>
       <div class="board-tools">${d.tiles.some((t) => t.source) ? `<button type="button" class="board-live ${boardRefreshing ? 'spin' : ''}" data-board-refresh aria-label="${tr('Refresh')}" title="${tr('Refresh')}">${REFRESH}${newest ? `<span data-live>${esc(ageWords((Date.now() - newest) / 1000))}</span>` : ''}</button>` : ''}${named.length > 1 ? `<div class="seg board-filter">${['', ...named].map((n) => `<button class="${n === boardFilter ? 'on' : ''}" data-filter="${esc(n)}">${esc(n || tr('All'))}</button>`).join('')}</div>` : ''}${d.tiles.length ? `<button type="button" class="btn board-add" data-board-add>${PLUS}${tr('Add')}</button>` : ''}</div></div>
+    ${(d.building || []).length ? `<div class="dash-grid" data-building-grid>${d.building.map(buildingHTML).join('')}</div>` : ''}
     ${d.tiles.length ? '' : `<div class="dash-empty">
       <p>${tr('Tiles for the things you use most: a light switch, the temperature, a shopping list, a morning summary.')}</p>
       <button type="button" class="btn primary board-add" data-board-add>${PLUS}${tr('Add a tile')}</button>
@@ -334,6 +354,15 @@ function renderDashboard() {
   }).join('')}
     ${(d.suggestions || []).length ? `<h3 class="dash-sec">${tr('Suggested')}</h3><div class="dash-grid">${d.suggestions.map(suggestedHTML).join('')}</div>` : ''}`;
   AppCard.wire(root, d.tiles);
+  $$('[data-building-end]', root).forEach((el) => {
+    el.onclick = async () => {
+      const id = el.closest('[data-building]').dataset.building;
+      el.disabled = true;
+      try { await api(`/app-builds/${encodeURIComponent(id)}`, { method: 'DELETE' }); } catch (e) { toast(e.message, true); el.disabled = false; return; }
+      state.dash = { ...state.dash, building: (state.dash.building || []).filter((b) => b.id !== id) };
+      renderDashboard();
+    };
+  });
   $$('[data-tile]:not([data-app-tile])', root).forEach((el) => {
     const t = d.tiles.find((x) => x.id === el.dataset.tile);
     wireTile(el, t, waiting.has(el.dataset.tile));

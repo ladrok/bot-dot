@@ -2145,5 +2145,12 @@
   "Open full screen": "Volledig scherm openen",
   "Change it…": "Wijzigen…",
   "Reset its data…": "Gegevens resetten…",
-  "Couldn't save what the app keeps": "De gegevens van de app konden niet worden bewaard"
+  "Couldn't save what the app keeps": "De gegevens van de app konden niet worden bewaard",
+  "Other…": "Overig…",
+  "Skip questions": "Vragen overslaan",
+  "Skip the questions and build it from my ask.": "Sla de vragen over en bouw het van mijn verzoek.",
+  "Trying it": "Probeert het uit",
+  "Putting it on the Board": "Zet het op het bord",
+  "Not built": "Niet gebouwd",
+  "Building": "Wordt gebouwd"
 }

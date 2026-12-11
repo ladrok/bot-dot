@@ -957,5 +957,12 @@
   "Start the Google sign-in first.": "Сначала начните вход в Google.",
   "That is not the code Google gave you.": "Это не тот код, который дал Google.",
   "Google did not accept that code. Start the sign-in again.": "Google не принял этот код. Начните вход заново.",
-  "Could not start the Google sign-in. Try again.": "Не удалось начать вход в Google. Повторите попытку."
+  "Could not start the Google sign-in. Try again.": "Не удалось начать вход в Google. Повторите попытку.",
+  "Done: {title} is on your Board.": "Готово: {title} на вашей доске.",
+  "The app {title} couldn't be built: {problem}.": "Не удалось создать приложение {title}: {problem}.",
+  "Building an app": "Создаёт приложение",
+  "Changing an app": "Меняет приложение",
+  "Build an app on your Board": "Создать приложение на доске",
+  "Change an app on your Board": "Изменить приложение на доске",
+  "That build is gone.": "Эта сборка больше не существует."
 }

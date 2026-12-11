@@ -939,5 +939,12 @@
   "Start the Google sign-in first.": "먼저 Google 로그인을 시작해 주세요.",
   "That is not the code Google gave you.": "Google이 알려 준 코드가 아니에요.",
   "Google did not accept that code. Start the sign-in again.": "Google이 그 코드를 받아들이지 않았어요. 로그인을 처음부터 다시 시작해 주세요.",
-  "Could not start the Google sign-in. Try again.": "Google 로그인을 시작하지 못했어요. 다시 시도해 주세요."
+  "Could not start the Google sign-in. Try again.": "Google 로그인을 시작하지 못했어요. 다시 시도해 주세요.",
+  "Done: {title} is on your Board.": "완료했어요. {title}이(가) 보드에 있어요.",
+  "The app {title} couldn't be built: {problem}.": "앱 {title}을(를) 만들지 못했어요: {problem}",
+  "Building an app": "앱 만드는 중",
+  "Changing an app": "앱 바꾸는 중",
+  "Build an app on your Board": "보드에 앱 만들기",
+  "Change an app on your Board": "보드의 앱 바꾸기",
+  "That build is gone.": "그 빌드는 더 이상 없습니다."
 }

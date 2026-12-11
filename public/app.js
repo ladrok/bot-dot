@@ -497,8 +497,12 @@ async function putChoices(root, key, url, dismissed) {
 // Several questions at once ([[ask: …]]): a card under the newest reply, a box under each question, and under a box
 // the question's choices (`picks`, the reply's questionChoices), each a button that fills it. of: the reply's id, so
 // that what the card sends answers that reply (#1380).
-const questionsHTML = (questions, picks, of = '') => (questions?.length
-  ? `<div class="ask-card card"${of ? ` data-of="${esc(of)}"` : ''}>${questions.map((q, i) => `<label><span>${esc(q)}</span><textarea rows="1" data-q="${esc(q)}"></textarea>${picks?.[i]?.length ? `<span class="ask-picks">${picks[i].map((c) => `<button type="button" class="btn" data-pick="${esc(c)}">${esc(c)}</button>`).join('')}</span>` : ''}</label>`).join('')}<button class="btn primary sm" data-send disabled>${tr('Send')}</button></div>`
+// app: the questions of an app the Chief is about to build (#2226, ADR 354): the same card, its boxes say "Other…", and it
+// sends with "Build it" (every question is optional) or "Skip questions".
+const questionsHTML = (questions, picks, of = '', app = false) => (questions?.length
+  ? `<div class="ask-card card${app ? ' app-ask' : ''}"${of ? ` data-of="${esc(of)}"` : ''}>${questions.map((q, i) => `<label><span>${esc(q)}</span><textarea rows="1" data-q="${esc(q)}"${app ? ` placeholder="${esc(tr('Other…'))}"` : ''}></textarea>${picks?.[i]?.length ? `<span class="ask-picks">${picks[i].map((c) => `<button type="button" class="btn" data-pick="${esc(c)}">${esc(c)}</button>`).join('')}</span>` : ''}</label>`).join('')}${app
+    ? `<span class="ask-actions"><button type="button" class="btn sm" data-skip>${esc(tr('Skip questions'))}</button><button class="btn primary sm" data-send>${esc(tr('Build it'))}</button></span>`
+    : `<button class="btn primary sm" data-send disabled>${tr('Send')}</button>`}</div>`
   : '');
 // A run's reply as its bubble draws it. A reply that asked several questions at once had them taken off its text for
 // its card; once that card is closed (answered, or ended by another message) they are part of what it said, so they
@@ -584,7 +588,7 @@ function wireChoices(root, send) {
       const picks = $$('[data-pick]', ta.closest('label'));
       ta.oninput = () => {
         fitHeight(ta);
-        btn.disabled = !boxes.some((b) => b.value.trim());
+        btn.disabled = !card.classList.contains('app-ask') && !boxes.some((b) => b.value.trim()); // an app's card builds with no answer too
         picks.forEach((p) => p.classList.toggle('on', p.dataset.pick === ta.value.trim())); // the one the box says
         if (!card.dataset.of) return; // no reply to keep it by: a later card with the same questions must start empty
         if (boxes.some((b) => b.value)) { if (cardDrafts.size > 100 && !cardDrafts.has(draft)) cardDrafts.clear(); cardDrafts.set(draft, boxes.map((b) => b.value)); } else cardDrafts.delete(draft);
@@ -600,6 +604,14 @@ function wireChoices(root, send) {
     });
     const kept = card.dataset.of ? cardDrafts.get(draft) : null;
     if (kept?.length === boxes.length) boxes.forEach((ta, i) => { ta.value = kept[i]; ta.oninput(); }); // drawn again: what was typed stands
+    // "Skip questions" of an app's card: one plain message, in the owner's language (lib/app-builds.js SKIP_ASK).
+    const skip = $('[data-skip]', card);
+    if (skip) skip.onclick = async () => {
+      skip.disabled = true;
+      btn.disabled = true;
+      if (await send(tr('Skip the questions and build it from my ask.'), messageKey(), card.dataset.of || null)) { cardDrafts.delete(draft); card.remove(); }
+      else { skip.disabled = false; btn.disabled = false; }
+    };
     let last = null; // { text, key }: what the card sent last, while it has not gone
     btn.onclick = async () => {
       btn.disabled = true;

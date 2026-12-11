@@ -948,5 +948,12 @@
   "Start the Google sign-in first.": "Start eerst het inloggen met Google.",
   "That is not the code Google gave you.": "Dat is niet de code die Google je gaf.",
   "Google did not accept that code. Start the sign-in again.": "Google heeft die code niet geaccepteerd. Begin het inloggen opnieuw.",
-  "Could not start the Google sign-in. Try again.": "Het inloggen met Google kon niet worden gestart. Probeer het opnieuw."
+  "Could not start the Google sign-in. Try again.": "Het inloggen met Google kon niet worden gestart. Probeer het opnieuw.",
+  "Done: {title} is on your Board.": "Klaar: {title} staat op je bord.",
+  "The app {title} couldn't be built: {problem}.": "De app {title} kon niet gebouwd worden: {problem}.",
+  "Building an app": "Bouwt een app",
+  "Changing an app": "Past een app aan",
+  "Build an app on your Board": "Een app op je bord bouwen",
+  "Change an app on your Board": "Een app op je bord aanpassen",
+  "That build is gone.": "Die build bestaat niet meer."
 }

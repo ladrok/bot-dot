@@ -2084,5 +2084,12 @@
   "Open full screen": "전체 화면으로 열기",
   "Change it…": "변경…",
   "Reset its data…": "데이터 초기화…",
-  "Couldn't save what the app keeps": "앱의 데이터를 저장하지 못했어요"
+  "Couldn't save what the app keeps": "앱의 데이터를 저장하지 못했어요",
+  "Other…": "기타…",
+  "Skip questions": "질문 건너뛰기",
+  "Skip the questions and build it from my ask.": "질문은 건너뛰고 내 요청대로 만들어 주세요.",
+  "Trying it": "시험해 보는 중",
+  "Putting it on the Board": "보드에 올리는 중",
+  "Not built": "만들지 못했어요",
+  "Building": "만드는 중"
 }

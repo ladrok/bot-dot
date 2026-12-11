@@ -939,5 +939,12 @@
   "Start the Google sign-in first.": "Mulai dulu proses masuk Google.",
   "That is not the code Google gave you.": "Itu bukan kode yang diberikan Google.",
   "Google did not accept that code. Start the sign-in again.": "Google tidak menerima kode itu. Mulai lagi proses masuknya.",
-  "Could not start the Google sign-in. Try again.": "Proses masuk Google tidak bisa dimulai. Coba lagi."
+  "Could not start the Google sign-in. Try again.": "Proses masuk Google tidak bisa dimulai. Coba lagi.",
+  "Done: {title} is on your Board.": "Selesai: {title} sudah ada di Papanmu.",
+  "The app {title} couldn't be built: {problem}.": "Aplikasi {title} tidak bisa dibuat: {problem}.",
+  "Building an app": "Membuat aplikasi",
+  "Changing an app": "Mengubah aplikasi",
+  "Build an app on your Board": "Buat aplikasi di Papanmu",
+  "Change an app on your Board": "Ubah aplikasi di Papanmu",
+  "That build is gone.": "Build itu sudah tidak ada."
 }

@@ -919,5 +919,9 @@
   "Choose Responses or Chat Completions.": "ResponsesまたはChat Completionsを選んでください。",
   "Chat Completions supports text and permitted function tools for this connection.": "このChat Completions接続では、テキストと許可された関数呼び出しを利用できます。",
   "Choose \"api-key\" or \"subscription\". A provider's models are picked in Settings → Models.": "「api-key」または「subscription」を選んでください。プロバイダーのモデルは設定 → モデルで選びます。",
-  "That is not the address ChatGPT sent your browser to.": "これは ChatGPT がブラウザーを移動させたアドレスではありません。"
+  "That is not the address ChatGPT sent your browser to.": "これは ChatGPT がブラウザーを移動させたアドレスではありません。",
+  "Connect a Mistral API key or choose another model.": "Mistral の API キーを接続するか、別のモデルを選んでください。",
+  "This work needs another model.": "この作業には別のモデルが必要です。",
+  "Mistral refused this API key.": "Mistral がこの API キーを拒否しました。",
+  "Could not verify the Mistral API key. Try again.": "Mistral の API キーを確認できませんでした。もう一度お試しください。"
 }

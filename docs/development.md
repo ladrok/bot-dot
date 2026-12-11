@@ -30,6 +30,12 @@ botdot is only reached through its front door (ADR 028), so `npm start` runs bot
 - **Tool servers.** A bot's run, a Chief turn and a Chief look reach their tools at `/api/mcp/<server>`, which botdot answers itself, so no Node process starts for them ([ADR 270](adr/270-a-runs-tools-are-served-by-botdot-itself-over-mcps-streamable-http.md)). `BOT_DOT_MCP=stdio` starts the processes again (`lib/self-mcp.js` and the others), as a way back if a version of Claude Code does not take an HTTP MCP server; `BOT_DOT_MCP_KEEPALIVE_MS` (default 20000) is how often a call that takes long sends a comment. The tests start their servers with `BOT_DOT_MCP=stdio`, and the tests of the route (`test/mcp-http.test.js`) set it to `http`.
 - **Security.** By default the server listens on 127.0.0.1 only. It rejects unknown Host headers and write requests that lack its custom header, so other websites can't trigger bots.
 
+## Mistral connection
+
+Set `BOT_DOT_VIBE_ENABLED=1` on a self-hosted account and recreate the account server. In development, install the pinned Vibe package and set `VIBE_APP_SERVER_BIN` as below. The server then offers Mistral in Setup and Models. Connect an account API key there and choose one of the verified models for a bot.
+
+For deterministic verification, run `BOT_DOT_NATIVE_VIBE_APP_SERVER=/path/to/vibe-app-server node --test test/mistral-api-key.test.js`. The two Linux server-image checks in the Install workflow also run this suite with the privilege broker.
+
 ## Vibe pilot
 
 Use one test bot with synthetic data. Pick its ID and a Mistral model ID available to the account's API key.

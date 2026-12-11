@@ -1,5 +1,7 @@
 package dev.botdot.app.ui
 
+import dev.botdot.app.data.AppBuild
+import dev.botdot.app.data.AppBuilds
 import dev.botdot.app.data.AppCards
 import dev.botdot.app.data.BoardKit
 import dev.botdot.app.data.BoardTap
@@ -50,6 +52,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.Delete
@@ -354,6 +357,14 @@ fun DashboardScreen(app: BotDotApp, onBot: (String) -> Unit, onNeeds: () -> Unit
             val cols = BoardKit.columns(maxWidth.value)
             val gap = 10.dp
             LazyVerticalGrid(GridCells.Fixed(cols), Modifier.fillMaxSize(), state = gridState, contentPadding = PaddingValues(Space.s16), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                // The apps the Chief is building, or failed to (ADR 354): a card each above the tiles.
+                items(d?.building.orEmpty(), key = { "build:${it.id}" }, span = { GridItemSpan(maxLineSpan) }) { b ->
+                    Box(Modifier.padding(bottom = gap)) {
+                        BuildingCard(b, AppBuilds.canTryAgain(server?.features, b),
+                            onEnd = { failed -> scope.launch { runCatching { api!!.endAppBuild(b.id) }.onSuccess { store.dashboard.update { x -> x.copy(building = x.building.filter { it.id != b.id }) } }.onError { failed(); tell(it.message ?: tr("That didn't work")) } } },
+                            onAgain = { failed -> scope.launch { runCatching { api!!.appBuildAgain(b.id) }.onSuccess { store.dashboard.update { x -> x.copy(building = AppBuilds.tried(x.building, b.id)) } }.onError { failed(); tell(it.message ?: tr("That didn't work")) } } })
+                    }
+                }
                 if (d != null && d.tiles.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Empty(onAdd) }
                 // One heading at a time, or all of them.
                 if (named.size > 1) item(key = "f:filter", span = { GridItemSpan(maxLineSpan) }) {
@@ -420,6 +431,35 @@ fun DashboardScreen(app: BotDotApp, onBot: (String) -> Unit, onNeeds: () -> Unit
                     }
                 }
             }
+            }
+        }
+    }
+}
+
+/**
+ * An app the Chief is building onto the Board, or failed to (ADR 354): its name, a badge, the run's last steps (the newest
+ * at work) or the line of its failure, the ✕ that stops or dismisses it, and Try again on a failed one ([again], #2249).
+ */
+@Composable
+private fun BuildingCard(b: AppBuild, again: Boolean, onEnd: (failed: () -> Unit) -> Unit, onAgain: (failed: () -> Unit) -> Unit) {
+    val p = LocalPaper.current
+    var busy by remember(b.id, b.state) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().raised(Radius.card, p.raise2).padding(horizontal = Space.s16, vertical = Space.s16), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
+            Text(b.name, color = p.text, fontSize = Type.s14, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(AppBuilds.badge(b), color = p.muted, fontSize = Type.s12, modifier = Modifier.clip(Radius.pill).background(p.fill).padding(horizontal = Space.s8, vertical = 1.dp))
+            IconButton(onClick = { if (!busy) { busy = true; onEnd { busy = false } } }, modifier = Modifier.size(32.dp)) {
+                Icon(Icons.Default.Close, contentDescription = AppBuilds.endWords(b), tint = p.muted, modifier = Modifier.size(18.dp))
+            }
+        }
+        if (b.failed) {
+            Text(b.error.orEmpty(), color = p.muted, fontSize = Type.s14)
+            if (again) SmallButton(tr("Try again")) { if (!busy) { busy = true; onAgain { busy = false } } }
+        } else {
+            val steps = AppBuilds.steps(b)
+            steps.forEachIndexed { i, s ->
+                val now = i == steps.lastIndex
+                Text(AppBuilds.stepWords(s) + if (now) "…" else "", color = if (now) p.text else p.muted, fontSize = Type.s14)
             }
         }
     }

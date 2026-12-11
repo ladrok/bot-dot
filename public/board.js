@@ -299,7 +299,8 @@ setInterval(() => {
 let boardFilter = (() => { try { return localStorage.getItem('board-filter') || ''; } catch { return ''; } })();
 
 // An app the Chief is building, or failed to (#2226, ADR 354): a card above the tiles with the run's steps, which Stop ends
-// (or Dismiss clears, once it failed). The steps are what its tools did: the files written, the try, the publish.
+// (or Dismiss clears, once it failed; Try again builds a failed one anew, #2249). The steps are what its tools did: the files
+// written, the try, the publish.
 const BUILD_X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 function buildStepsHTML(b) {
   const said = (st) => (st.kind === 'write' ? tr('Writing {file}', { file: st.what }) : st.kind === 'try' ? tr('Trying it') : tr('Putting it on the Board'));
@@ -313,7 +314,7 @@ function buildingHTML(b) {
   return `<div class="tile kind-building size-wide${failed ? ' failed' : ''}" data-building="${esc(b.id)}" role="group" aria-label="${title}">
     <div class="tile-head"><span class="tile-title">${title}</span><span class="app-badge">${failed ? tr('Not built') : tr('Building')}</span>
       <button type="button" class="tile-edit" data-building-end aria-label="${end}" title="${end}">${BUILD_X}</button></div>
-    ${failed ? `<p class="build-error">${esc(b.error || '')}</p>` : `<ol class="build-steps">${buildStepsHTML(b)}</ol>`}
+    ${failed ? `<p class="build-error">${esc(b.error || '')}</p><div><button type="button" class="btn sm" data-building-again>${esc(tr('Try again'))}</button></div>` : `<ol class="build-steps">${buildStepsHTML(b)}</ol>`}
   </div>`;
 }
 
@@ -360,6 +361,15 @@ function renderDashboard() {
       el.disabled = true;
       try { await api(`/app-builds/${encodeURIComponent(id)}`, { method: 'DELETE' }); } catch (e) { toast(e.message, true); el.disabled = false; return; }
       state.dash = { ...state.dash, building: (state.dash.building || []).filter((b) => b.id !== id) };
+      renderDashboard();
+    };
+  });
+  $$('[data-building-again]', root).forEach((el) => {
+    el.onclick = async () => {
+      const id = el.closest('[data-building]').dataset.building;
+      el.disabled = true;
+      try { await api(`/app-builds/${encodeURIComponent(id)}/again`, { method: 'POST' }); } catch (e) { toast(e.message, true); el.disabled = false; return; }
+      state.dash = { ...state.dash, building: (state.dash.building || []).map((b) => (b.id === id ? { ...b, state: 'building', steps: [], error: undefined } : b)) };
       renderDashboard();
     };
   });

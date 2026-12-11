@@ -242,7 +242,7 @@ test('a change by chat is a new version of the app and its saved data stays; the
   const { chat } = await turn('Add a button to clear the done ones in my shopping list', async ({ headers }) => {
     assert.equal((await ask(headers, { app: 'No such app', change: 'x' }, '/app-builds/changes')).status, 404);
     assert.equal((await ask(headers, { app: 'shopping-list', change: '' }, '/app-builds/changes')).status, 400);
-    const r = await ask(headers, { app: 'shopping-list', change: 'add a button to clear the bought items' }, '/app-builds/changes');
+    const r = await ask(headers, { app: 'Shopping list', change: 'add a button to clear the bought items' }, '/app-builds/changes'); // by its title, as the Chief often names it
     assert.equal(r.status, 200, JSON.stringify(r.data));
     assert.match(r.data.note, /new version/);
     assert.equal((await ask(headers, { app: 'shopping-list', change: 'again' }, '/app-builds/changes')).status, 409, 'one change at a time');
@@ -267,4 +267,29 @@ test('a change by chat is a new version of the app and its saved data stays; the
   assert.equal((await srv.api('/dashboard')).data.tiles.filter((x) => x.page?.slug === 'shopping-list').length, 1, 'still one tile');
   const said = await waitFor(async () => { const c = await chatOf(chat.id); return c.messages.find((m) => m.app?.slug === 'shopping-list'); }, { what: 'the Chief to say it is done' });
   assert.match(said.text, /Clear bought/);
+});
+
+test('a new app of a title that is taken is a page of its own, one publish puts it once, and a run that ends in an error after it published still gave the app', async (t) => {
+  questions({ title: 'Shopping list', questions: [] });
+  fs.writeFileSync(path.join(srv.out, 'fail.txt'), 'overloaded');
+  let rec;
+  try {
+    await turn('Build me another shopping list', async ({ headers }) => {
+      assert.equal((await ask(headers, { ask: 'a second shopping list, for the cabin' })).data.state, 'building');
+      rec = await buildRun('second shopping list');
+      const { rpc } = await tools(t, rec);
+      for (const [path_, content] of Object.entries(GOOD)) await rpc.text('write_app_file', { path: path_, content });
+      assert.match(await rpc.text('try_app'), /^It holds together/);
+      const both = await Promise.allSettled([rpc.text('publish_app'), rpc.text('publish_app')]);
+      assert.equal(both.filter((x) => x.status === 'fulfilled' && /^Published/.test(x.value)).length, 1, 'one of two calls at once publishes');
+      srv.release(rec);
+    });
+  } finally { fs.rmSync(path.join(srv.out, 'fail.txt'), { force: true }); }
+  const tiles = (await srv.api('/dashboard')).data.tiles.filter((x) => x.kind === 'page');
+  assert.deepEqual(tiles.map((x) => x.page.slug).filter((x) => /^shopping-list/.test(x)).sort(), ['shopping-list', 'shopping-list-2'], 'the first app is not touched');
+  assert.equal((await srv.api('/bots/chief/pages/shopping-list-2?view=1')).data.interactive.current, 1, 'a first version, not a second of the old one');
+  assert.equal((await srv.api('/bots/chief/pages/shopping-list?view=1')).data.interactive.current, 2);
+  const mine = async () => (await building()).filter((c) => c.ask === 'a second shopping list, for the cabin');
+  await waitFor(async () => (await mine()).length === 0 || null, { what: 'the Building card to go' });
+  assert.deepEqual(await mine(), [], 'it published: no card, and no failed one either');
 });

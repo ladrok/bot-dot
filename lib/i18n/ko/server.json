@@ -931,5 +931,6 @@
   "Building an app": "앱 만드는 중",
   "Changing an app": "앱 바꾸는 중",
   "Build an app on your Board": "보드에 앱 만들기",
-  "Change an app on your Board": "보드의 앱 바꾸기"
+  "Change an app on your Board": "보드의 앱 바꾸기",
+  "That build is gone.": "그 빌드는 더 이상 없습니다."
 }

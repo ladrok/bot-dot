@@ -931,5 +931,6 @@
   "Building an app": "アプリを作成しています",
   "Changing an app": "アプリを変更しています",
   "Build an app on your Board": "ボードにアプリを作成",
-  "Change an app on your Board": "ボードのアプリを変更"
+  "Change an app on your Board": "ボードのアプリを変更",
+  "That build is gone.": "そのビルドはもうありません。"
 }

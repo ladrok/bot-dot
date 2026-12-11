@@ -949,5 +949,6 @@
   "Building an app": "Создаёт приложение",
   "Changing an app": "Меняет приложение",
   "Build an app on your Board": "Создать приложение на доске",
-  "Change an app on your Board": "Изменить приложение на доске"
+  "Change an app on your Board": "Изменить приложение на доске",
+  "That build is gone.": "Эта сборка больше не существует."
 }

@@ -940,5 +940,6 @@
   "Building an app": "Bouwt een app",
   "Changing an app": "Past een app aan",
   "Build an app on your Board": "Een app op je bord bouwen",
-  "Change an app on your Board": "Een app op je bord aanpassen"
+  "Change an app on your Board": "Een app op je bord aanpassen",
+  "That build is gone.": "Die build bestaat niet meer."
 }

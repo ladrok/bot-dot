@@ -151,7 +151,7 @@ A lasting page a bot writes for the user in Markdown (a report, a memo, an overv
 _Avoid_: artifact, document, report (for the page itself)
 
 **Interactive page**:
-A bot's page that is a small site it built on its computer (views, filters, a kanban), shown in a sandbox on an address of its own that can't see the account or reach the internet, with its versions ([ADR 072](docs/adr/072-an-interactive-page-is-a-bots-static-site-sandboxed-on-an-address-of-its-own.md)). The one kind of page that is HTML.
+A bot's page that is a small site it built on its computer, or the Chief built from the owner's ask ([ADR 354](docs/adr/354-the-chief-asks-at-most-three-questions-then-builds-an-app-onto-the-board.md)) (views, filters, a kanban), shown in a sandbox on an address of its own that can't see the account or reach the internet, with its versions ([ADR 072](docs/adr/072-an-interactive-page-is-a-bots-static-site-sandboxed-on-an-address-of-its-own.md)). The one kind of page that is HTML.
 _Avoid_: artifact, website (in what the user reads). "App" is what the user installs on a phone; of an interactive page only as an App card.
 
 **App card**:

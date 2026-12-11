@@ -931,5 +931,6 @@
   "Building an app": "正在制作应用",
   "Changing an app": "正在修改应用",
   "Build an app on your Board": "在看板上制作应用",
-  "Change an app on your Board": "修改看板上的应用"
+  "Change an app on your Board": "修改看板上的应用",
+  "That build is gone.": "该构建已不存在。"
 }

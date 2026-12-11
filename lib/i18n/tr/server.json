@@ -980,5 +980,6 @@
   "Building an app": "Uygulama oluşturuluyor",
   "Changing an app": "Uygulama değiştiriliyor",
   "Build an app on your Board": "Panonda uygulama oluştur",
-  "Change an app on your Board": "Panondaki uygulamayı değiştir"
+  "Change an app on your Board": "Panondaki uygulamayı değiştir",
+  "That build is gone.": "Bu yapı artık yok."
 }

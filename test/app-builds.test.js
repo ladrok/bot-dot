@@ -154,6 +154,28 @@ test('a build that was under way when botdot stopped is failed with a line, neve
   assert.equal(again.get(b.id).state, 'failed');
 });
 
+test('a build at work is never the one that makes room for a new one', (t) => {
+  const { made } = store(t);
+  const old = made.add({ ask: 'Old one' });
+  const working = made.add({ ask: 'Working' });
+  made.questions(working.id, { title: 'W', questions: [] });
+  for (let i = 0; i < apps.MAX.builds + 2; i += 1) made.add({ ask: `Filler ${i}` });
+  assert.equal(made.get(working.id).state, 'building', 'a build at work stays however many come');
+  assert.equal(made.get(old.id), null, 'the oldest that only waited made room');
+  assert.ok(made.list().length <= apps.MAX.builds);
+});
+
+test('expire lets go of a build that waited past the time, and only of those that wait', (t) => {
+  const { dir, made } = store(t);
+  const waits = made.add({ ask: 'Waits' });
+  const works = made.add({ ask: 'Works' });
+  made.questions(works.id, { title: 'W', questions: [] });
+  const tomorrow = apps.create({ dataDir: dir, emit() {}, now: () => new Date('2026-12-13T10:00:00Z') });
+  assert.equal(tomorrow.expire(86_400_000), 1);
+  assert.equal(tomorrow.get(waits.id), null);
+  assert.equal(tomorrow.get(works.id).state, 'building');
+});
+
 test('an app that holds together passes the check, with its notes', async () => {
   const r = await apps.check([file('index.html', INDEX), file('app.js', APP), file('kit/botdot-kit.css', 'body{}'), file('kit/botdot-kit.js', 'window.botdot={load(){return Promise.resolve(null)},save(){return true},onData(){},onValues(){}}')]);
   assert.deepEqual(r.problems, []);
@@ -187,6 +209,19 @@ test('a script that does not parse, and one that touches storage or the network,
   assert.match(storage.problems.join(' '), /botdot\.save/);
   const net = await apps.check([file('index.html', '<script>fetch("https://api.example/x")</script>')]);
   assert.match(net.problems.join(' '), /network|fetch|request/i);
+});
+
+test('the page starts in a process of its own with no files, no processes and no environment, and an endless promise loop is cut off', async () => {
+  const escape = await apps.check([file('index.html', `<script>
+    const p = (function () { return this; })().__proto__.constructor.constructor('return process')();
+    let seen = 'env=' + Object.keys(p.env).filter((k) => !/^(__CF|NoDefault)/.test(k)).length;
+    try { p.mainModule.require('fs').readFileSync('/etc/hosts'); seen += ' read'; } catch (e) { seen += ' ' + e.code; }
+    try { p.mainModule.require('child_process').execSync('id'); seen += ' ran'; } catch (e) { seen += ' ' + e.code; }
+    throw new Error(seen);
+  </script>`)]);
+  assert.match(escape.problems.join(' '), /env=0 ERR_ACCESS_DENIED ERR_ACCESS_DENIED/);
+  const loop = await apps.check([file('index.html', '<script>(async function again() { for (;;) await null; })();</script>')]);
+  assert.match(loop.problems.join(' '), /too long|never|endless/i);
 });
 
 test('an app that throws when it starts, with an empty page, is told what threw', async () => {

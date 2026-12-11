@@ -173,6 +173,8 @@ function listenFeed(es) {
     if (typeof DocViewer !== 'undefined') DocViewer.tileChanged(d.tile?.id); // a page whose blocks read it (#395)
     if (typeof AnswerViews === 'object') AnswerViews.tileChanged(d.tile?.id); // an answer view bound to it, in the open chat (#1630)
   });
+  // An app the Chief builds: its Building card on the Board changed, ended, or the page is there now (#2226).
+  es.addEventListener('app-build', () => { loadDash(!boardShown()); });
   // A working bot's plan changed (#629): on its run as the page holds it, and its chat drawn again when it is open.
   // The run's own stream says it too, but one that dropped says nothing more, and the feed reconnects.
   es.addEventListener('run_plan', (e) => {

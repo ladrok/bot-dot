@@ -2199,5 +2199,12 @@
   "Open full screen": "Открыть во весь экран",
   "Change it…": "Изменить…",
   "Reset its data…": "Сбросить данные…",
-  "Couldn't save what the app keeps": "Не удалось сохранить данные приложения"
+  "Couldn't save what the app keeps": "Не удалось сохранить данные приложения",
+  "Other…": "Другое…",
+  "Skip questions": "Пропустить вопросы",
+  "Skip the questions and build it from my ask.": "Пропусти вопросы и создай по моему запросу.",
+  "Trying it": "Проверяет",
+  "Putting it on the Board": "Кладёт на доску",
+  "Not built": "Не создано",
+  "Building": "Создаётся"
 }

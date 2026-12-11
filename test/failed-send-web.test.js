@@ -882,7 +882,7 @@ test('web: a card of questions drawn without its reply keeps no draft, and every
   // The bot's, the Chief's and a group's chat each pass the reply the card is under.
   for (const f of ['bot-chat.js', 'chief.js', 'groups.js']) {
     const src = fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8');
-    for (const call of src.match(/questionsHTML\([^)]*\)/g)) assert.match(call, /questionsHTML\([^,]+,[^,]+,[^,)]+\)/, `${f}: ${call}`);
+    for (const call of src.match(/questionsHTML\([^)]*\)/g)) assert.match(call, /questionsHTML\([^,]+,[^,]+,[^,)]+(,[^,)]+)?\)/, `${f}: ${call}`); // the Chief's names an app's build too (#2226)
   }
   const chief = fs.readFileSync(path.join(__dirname, '..', 'android', 'app', 'src', 'main', 'java', 'dev', 'botdot', 'app', 'ui', 'ChiefScreen.kt'), 'utf8');
   for (const call of chief.match(/\bQuestions\(m\.[^{]*/g)) assert.match(call, /of = /, call);

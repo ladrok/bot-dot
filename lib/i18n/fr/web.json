@@ -2199,5 +2199,12 @@
   "Open full screen": "Ouvrir en plein écran",
   "Change it…": "La modifier…",
   "Reset its data…": "Réinitialiser ses données…",
-  "Couldn't save what the app keeps": "Impossible d'enregistrer les données de l'appli"
+  "Couldn't save what the app keeps": "Impossible d'enregistrer les données de l'appli",
+  "Other…": "Autre…",
+  "Skip questions": "Passer les questions",
+  "Skip the questions and build it from my ask.": "Passe les questions et crée-la d'après ma demande.",
+  "Trying it": "Essai en cours",
+  "Putting it on the Board": "Mise sur le tableau",
+  "Not built": "Non créée",
+  "Building": "Création"
 }

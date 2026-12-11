@@ -925,5 +925,12 @@
   "Connect a Mistral API key or choose another model.": "Mistral の API キーを接続するか、別のモデルを選んでください。",
   "This work needs another model.": "この作業には別のモデルが必要です。",
   "Mistral refused this API key.": "Mistral がこの API キーを拒否しました。",
-  "Could not verify the Mistral API key. Try again.": "Mistral の API キーを確認できませんでした。もう一度お試しください。"
+  "Could not verify the Mistral API key. Try again.": "Mistral の API キーを確認できませんでした。もう一度お試しください。",
+  "Done: {title} is on your Board.": "完了しました。{title}がボードにあります。",
+  "The app {title} couldn't be built: {problem}.": "アプリ「{title}」を作成できませんでした: {problem}",
+  "Building an app": "アプリを作成しています",
+  "Changing an app": "アプリを変更しています",
+  "Build an app on your Board": "ボードにアプリを作成",
+  "Change an app on your Board": "ボードのアプリを変更",
+  "That build is gone.": "そのビルドはもうありません。"
 }

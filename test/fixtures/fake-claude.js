@@ -162,6 +162,23 @@ if (String(val('--system-prompt') || '').startsWith('You help a person put a sma
   });
   return;
 }
+// The Chief's questions for an app on the Board (lib/app-builds.js, #2226), told by its own system prompt: no run. It writes
+// what it was asked to $FAKE_OUT/app-<n>.txt and answers $FAKE_OUT/app-questions.txt (or no questions), or fails when
+// $FAKE_OUT/app-fails exists.
+if (String(val('--system-prompt') || '').startsWith('You help a person put a small app on their Board')) {
+  let asked = '';
+  process.stdin.on('data', (c) => { asked += c; });
+  process.stdin.on('end', () => {
+    const at = `${Date.now()}-${process.pid}`;
+    fs.writeFileSync(path.join(OUT, `app-${at}.txt`), asked);
+    if (has('app-fails')) { console.error('overloaded'); process.exit(1); }
+    let answer = '{"title":"","questions":[]}';
+    try { answer = fs.readFileSync(path.join(OUT, 'app-questions.txt'), 'utf8'); } catch { /* none */ }
+    console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: answer, session_id: `app-${at}`, usage: { input_tokens: 300, output_tokens: 10 } }));
+    process.exit(0);
+  });
+  return;
+}
 // The Chief's help with a company's setup (lib/company-chief.js, #670), told by its own system prompt: no run. It
 // writes what it was asked to $FAKE_OUT/company-<n>.txt and answers $FAKE_OUT/company.txt (or "No."), or fails when
 // $FAKE_OUT/company-fails exists.

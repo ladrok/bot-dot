@@ -934,5 +934,12 @@
   "Connect a Mistral API key or choose another model.": "Verbind een Mistral-API-sleutel of kies een ander model.",
   "This work needs another model.": "Voor deze taak is een ander model nodig.",
   "Mistral refused this API key.": "Mistral heeft deze API-sleutel geweigerd.",
-  "Could not verify the Mistral API key. Try again.": "De Mistral-API-sleutel kon niet worden gecontroleerd. Probeer het opnieuw."
+  "Could not verify the Mistral API key. Try again.": "De Mistral-API-sleutel kon niet worden gecontroleerd. Probeer het opnieuw.",
+  "Done: {title} is on your Board.": "Klaar: {title} staat op je bord.",
+  "The app {title} couldn't be built: {problem}.": "De app {title} kon niet gebouwd worden: {problem}.",
+  "Building an app": "Bouwt een app",
+  "Changing an app": "Past een app aan",
+  "Build an app on your Board": "Een app op je bord bouwen",
+  "Change an app on your Board": "Een app op je bord aanpassen",
+  "That build is gone.": "Die build bestaat niet meer."
 }

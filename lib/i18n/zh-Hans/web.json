@@ -2077,5 +2077,12 @@
   "Open full screen": "全屏打开",
   "Change it…": "修改…",
   "Reset its data…": "重置其数据…",
-  "Couldn't save what the app keeps": "无法保存应用的数据"
+  "Couldn't save what the app keeps": "无法保存应用的数据",
+  "Other…": "其他…",
+  "Skip questions": "跳过问题",
+  "Skip the questions and build it from my ask.": "跳过问题，按我的要求制作。",
+  "Trying it": "正在试用",
+  "Putting it on the Board": "正在放到看板上",
+  "Not built": "未制作",
+  "Building": "制作中"
 }

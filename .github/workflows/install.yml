@@ -16,6 +16,7 @@ on:
       - Dockerfile
       - lib/docker-helper.js
       - lib/vibe-*.js
+      - deploy/vibe/requirements.txt
       - lib/mistral-api-key.js
       - lib/mcp-sessions.js
       - lib/routes/mcp.js

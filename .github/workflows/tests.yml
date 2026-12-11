@@ -69,7 +69,7 @@ jobs:
           ^compose[^/]*\.yaml$
           ^package\.json$
           ^front-door\.js$
-          ^deploy/(prepare-computers\.sh|seed-demo\.js)$
+          ^deploy/(prepare-computers\.sh|seed-demo\.js|vibe/requirements\.txt)$
           ^lib/front-door/
           ^lib/(docker-helper|updates|signed-image|registry|release-manifest|release-trust|image-cleanup|image-layers|update-install)\.js$
           ^lib/(audit|helper-client|helper-model|tools-link|tools-worker|browser-locale|group-router|prompt-text)\.js$

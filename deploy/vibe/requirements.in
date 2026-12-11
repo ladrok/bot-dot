@@ -1,0 +1,3 @@
+# What the Dockerfile installs for Vibe (#2244). Change the version here, in the Dockerfile's check and in
+# lib/vibe-runtime.js, then run the command at the top of requirements.txt (test/vibe-pin.test.js checks they agree).
+mistral-vibe==3.2.2

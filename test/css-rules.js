@@ -70,6 +70,7 @@ function compoundMatches(el, simples, selector) {
     else if (s.startsWith(':not(')) ok = !compoundMatches(el, simplesOf(s.slice(5, -1)), selector);
     else if (s.startsWith(':nth-child(')) ok = nth(s.slice(11, -1), el.index);
     else if (s === ':first-child') ok = el.index === 1;
+    else if (s === ':first-of-type') ok = !(el.before || []).some((b) => b.tag === el.tag);
     else if (AT_REST.test(s)) ok = false;
     else { unknown.push(s); continue; }
     if (!ok) return false;

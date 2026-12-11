@@ -2070,5 +2070,12 @@
   "Paste from clipboard": "从剪贴板粘贴",
   "Start again": "重新开始",
   "Your browser did not give botdot the clipboard. Paste the address into the field.": "浏览器没有让 botdot 读取剪贴板。请把地址粘贴到输入框中。",
-  "That is not the address of the page that did not load. Copy the address from that page’s address bar.": "这不是未能加载的页面的地址。请从该页面的地址栏复制地址。"
+  "That is not the address of the page that did not load. Copy the address from that page’s address bar.": "这不是未能加载的页面的地址。请从该页面的地址栏复制地址。",
+  "Reset the data of “{title}”?": "要重置“{title}”的数据吗？",
+  "Everything the app saved is erased, on all your devices, and the app starts empty.": "应用保存的所有内容都会在你的所有设备上被清除，应用将从空白开始。",
+  "The data of the app was reset": "应用的数据已重置",
+  "Open full screen": "全屏打开",
+  "Change it…": "修改…",
+  "Reset its data…": "重置其数据…",
+  "Couldn't save what the app keeps": "无法保存应用的数据"
 }

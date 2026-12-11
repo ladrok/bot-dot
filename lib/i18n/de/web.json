@@ -2131,5 +2131,12 @@
   "Paste from clipboard": "Aus der Zwischenablage einfügen",
   "Start again": "Neu starten",
   "Your browser did not give botdot the clipboard. Paste the address into the field.": "Dein Browser hat botdot keinen Zugriff auf die Zwischenablage gegeben. Füge die Adresse ins Feld ein.",
-  "That is not the address of the page that did not load. Copy the address from that page’s address bar.": "Das ist nicht die Adresse der Seite, die nicht geladen wurde. Kopiere die Adresse aus der Adressleiste dieser Seite."
+  "That is not the address of the page that did not load. Copy the address from that page’s address bar.": "Das ist nicht die Adresse der Seite, die nicht geladen wurde. Kopiere die Adresse aus der Adressleiste dieser Seite.",
+  "Reset the data of “{title}”?": "Daten von „{title}“ zurücksetzen?",
+  "Everything the app saved is erased, on all your devices, and the app starts empty.": "Alles, was die App gespeichert hat, wird auf allen deinen Geräten gelöscht, und die App startet leer.",
+  "The data of the app was reset": "Die Daten der App wurden zurückgesetzt",
+  "Open full screen": "Im Vollbild öffnen",
+  "Change it…": "Ändern …",
+  "Reset its data…": "Daten zurücksetzen …",
+  "Couldn't save what the app keeps": "Die Daten der App konnten nicht gespeichert werden"
 }

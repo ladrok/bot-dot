@@ -2131,5 +2131,12 @@
   "Paste from clipboard": "Plakken van klembord",
   "Start again": "Opnieuw beginnen",
   "Your browser did not give botdot the clipboard. Paste the address into the field.": "Je browser gaf botdot geen toegang tot het klembord. Plak het adres in het veld.",
-  "That is not the address of the page that did not load. Copy the address from that page’s address bar.": "Dat is niet het adres van de pagina die niet laadde. Kopieer het adres uit de adresbalk van die pagina."
+  "That is not the address of the page that did not load. Copy the address from that page’s address bar.": "Dat is niet het adres van de pagina die niet laadde. Kopieer het adres uit de adresbalk van die pagina.",
+  "Reset the data of “{title}”?": "De gegevens van “{title}” resetten?",
+  "Everything the app saved is erased, on all your devices, and the app starts empty.": "Alles wat de app heeft bewaard, wordt gewist op al je apparaten, en de app begint leeg.",
+  "The data of the app was reset": "De gegevens van de app zijn gereset",
+  "Open full screen": "Volledig scherm openen",
+  "Change it…": "Wijzigen…",
+  "Reset its data…": "Gegevens resetten…",
+  "Couldn't save what the app keeps": "De gegevens van de app konden niet worden bewaard"
 }

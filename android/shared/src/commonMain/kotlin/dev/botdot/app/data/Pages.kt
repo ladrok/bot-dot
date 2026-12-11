@@ -206,7 +206,7 @@ object InteractivePages {
         "setTimeout(function(){busy=false;pump();},30);}" +
         "function report(){var h=Math.ceil(document.documentElement.getBoundingClientRect().height);" +
         "if(h>0&&h!==sent){sent=h;latest.height='$HEIGHT_SCHEME:'+h;pump();}}" +
-        "window.addEventListener('message',function(e){var d=e.data;if(!d||typeof d!=='object')return;" +
+        "window.addEventListener('message',function(e){var d=e.data;if(e.source!==window||!d||typeof d!=='object')return;" +
         "if(d.botdot==='open'&&typeof d.url==='string'){outs.push('$OPEN_SCHEME:'+encodeURIComponent(d.url.slice(0,2000)));pump();}" +
         "else if(d.botdot==='save'){var t;try{t=JSON.stringify(d.data);}catch(x){return;}" +
         "if(typeof t==='string'){latest.save='$SAVE_SCHEME:'+encodeURIComponent(t);pump();}}" +

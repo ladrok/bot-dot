@@ -43,9 +43,15 @@ class AppFrame internal constructor(
     internal var sent: String? = null
     internal var sentKnown = false
     internal var handedOnce = false
+    /** The page's document is there to be handed something: from its load to the next one. A post to a frame that has not loaded goes to nothing. */
+    internal var ready = false
+    internal var gen = 0
+
+    /** A new document starts to load in the frame: what it was handed is no longer there, and it is handed its data again once it has loaded. */
+    fun started() { ready = false; handedOnce = false; gen++ }
 
     /** The frame has loaded: it is handed what is kept for its page. */
-    fun loaded() = owner.hand(this)
+    fun loaded() { ready = true; owner.hand(this) }
 
     /** The frame saved [data]; kept only when the frame was handed its data first and it is JSON botdot keeps. */
     fun save(data: JsonElement) { if (attached && handedOnce && AppCards.fits(data)) owner.save(this, data) }
@@ -117,12 +123,13 @@ class AppData(private val scope: CoroutineScope, private val source: AppDataSour
     }
 
     internal fun hand(f: AppFrame, tries: Int = 0) {
+        val gen = if (tries == 0) ++f.gen else f.gen // a load that came again starts the tries over: one chain of them per document
         scope.launch {
             val got = try { read(f.botId, f.slug, f.rev) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
-                if (f.attached) scope.launch { delay(AppCards.RETRY_MS[minOf(tries, AppCards.RETRY_MS.size - 1)]); if (f.attached) hand(f, tries + 1) }
+                if (f.attached) scope.launch { delay(AppCards.RETRY_MS[minOf(tries, AppCards.RETRY_MS.size - 1)]); if (f.attached && f.gen == gen) hand(f, tries + 1) }
                 return@launch
             }
-            if (f.attached) deliver(f, got)
+            if (f.attached && f.gen == gen) deliver(f, got)
         }
     }
 
@@ -142,9 +149,12 @@ class AppData(private val scope: CoroutineScope, private val source: AppDataSour
         val data = q.data
         try {
             val rev = source.save(f.botId, f.slug, data, me)
-            known[key] = Got(data, rev)
-            // The page open in another frame of this device (the Board's card, and the page in full screen) shows it too.
-            for (o in live()) if (o !== f && keyOf(o.botId, o.slug) == key) deliver(o, Got(data, rev))
+            // A reset meanwhile dropped this save: what it wrote is not what is kept to be told.
+            if (saving[key] === q) {
+                known[key] = Got(data, rev)
+                // The page open in another frame of this device (the Board's card, and the page in full screen) shows it too.
+                for (o in live()) if (o !== f && o.ready && keyOf(o.botId, o.slug) == key) deliver(o, Got(data, rev))
+            }
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
             _errors.tryEmit(e.message?.takeIf { it.isNotBlank() } ?: tr("Couldn't save what the app keeps"))
         }
@@ -164,7 +174,7 @@ class AppData(private val scope: CoroutineScope, private val source: AppDataSour
         if (mine.isEmpty()) return // read again when a frame needs it
         scope.launch {
             val got = try { read(botId, slug, null) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { return@launch }
-            for (r in mine) if (r.attached && !(r.handedOnce && r.sentKnown == got.revKnown && r.sent == got.rev)) deliver(r, got)
+            for (r in mine) if (r.attached && r.ready && !(r.handedOnce && r.sentKnown == got.revKnown && r.sent == got.rev)) deliver(r, got)
         }
     }
 
@@ -178,7 +188,7 @@ class AppData(private val scope: CoroutineScope, private val source: AppDataSour
         saving.remove(key)?.timer?.cancel()
         val got = Got(JsonNull, null)
         known[key] = got
-        for (r in live()) if (keyOf(r.botId, r.slug) == key) deliver(r, got)
+        for (r in live()) if (r.ready && keyOf(r.botId, r.slug) == key) deliver(r, got)
     }
 
     companion object {

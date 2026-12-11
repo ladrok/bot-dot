@@ -142,12 +142,14 @@ internal fun SandboxedFrame(frame: String, values: JsonObject?, background: Int,
                         InteractivePages.Go.Stay -> return false
                         is InteractivePages.Go.Ask -> asking = go.url
                         // What an app's frame saves and how high it is: only a frame held as an app is listened to.
-                        is InteractivePages.Go.Save -> held[0]?.save(go.data)
-                        is InteractivePages.Go.Height -> held[0]?.height(go.px)
+                        // Only the page's own window speaks for the app: a frame inside it does not.
+                        is InteractivePages.Go.Save -> if (request.isForMainFrame) held[0]?.save(go.data)
+                        is InteractivePages.Go.Height -> if (request.isForMainFrame) held[0]?.height(go.px)
                         InteractivePages.Go.Block -> {}
                     }
                     return true
                 }
+                override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) { held[0]?.started() }
                 override fun onPageFinished(view: WebView, url: String?) {
                     view.evaluateJavascript(if (hold != null) InteractivePages.APP_LISTENER else InteractivePages.LISTENER, null)
                     (view.tag as? JsonObject)?.let { view.evaluateJavascript(InteractivePages.valuesScript(it), null) }

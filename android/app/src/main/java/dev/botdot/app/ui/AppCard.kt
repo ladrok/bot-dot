@@ -27,7 +27,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -42,11 +41,11 @@ import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.botdot.app.data.Api
 import dev.botdot.app.data.AppData
+import dev.botdot.app.data.DocumentView
+import dev.botdot.app.data.InteractivePages
 import dev.botdot.app.data.InteractiveView
 import dev.botdot.app.data.Mentions
 import dev.botdot.app.data.Pages
@@ -62,7 +61,7 @@ import kotlinx.coroutines.launch
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun AppCard(t: Tile, appData: AppData, api: Api?, botName: String, modifier: Modifier, onFull: () -> Unit, onChange: (String) -> Unit, onChanged: () -> Unit, tell: (String) -> Unit) {
+fun AppCard(t: Tile, appData: AppData, api: Api?, botName: String, canChange: Boolean, modifier: Modifier, onFull: () -> Unit, onChange: (String) -> Unit, onChanged: () -> Unit, tell: (String) -> Unit) {
     val p = LocalPaper.current
     val page = t.page ?: return
     val app = t.app ?: return
@@ -89,7 +88,7 @@ fun AppCard(t: Tile, appData: AppData, api: Api?, botName: String, modifier: Mod
                     @Composable fun item(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, err: Boolean = false, go: () -> Unit) =
                         DropdownMenuItem(text = { Text(label, color = if (err) p.err else p.text) }, leadingIcon = { Icon(icon, contentDescription = null, tint = if (err) p.err else p.muted) }, onClick = { menu = false; go() })
                     item(Icons.Outlined.OpenInFull, tr("Open full screen")) { onFull() }
-                    item(Icons.Outlined.Edit, tr("Change it…")) { onChange("@${botName.takeIf { it.isNotEmpty() }?.let { Mentions.shortName(it) + "/" }.orEmpty()}${Mentions.shortName(t.title)} ") }
+                    if (canChange) item(Icons.Outlined.Edit, tr("Change it…")) { onChange("@${botName.takeIf { it.isNotEmpty() }?.let { Mentions.shortName(it) + "/" }.orEmpty()}${Mentions.shortName(t.title)} ") }
                     item(Icons.Outlined.History, tr("Versions")) {
                         val a = api ?: return@item tell(tr("Not connected to botdot"))
                         scope.launch { runCatching { a.viewFile(Pages.src(page.bot, page.slug)) }.onSuccess { v -> v.interactive?.let { versions = it } }.onFailure { tell(it.message ?: tr("Couldn't load")) } }
@@ -109,11 +108,11 @@ fun AppCard(t: Tile, appData: AppData, api: Api?, botName: String, modifier: Mod
     versions?.let { site ->
         VersionsSheet(t.title, site, onShow = { n ->
             versions = null
-            DocViewer.open = DocViewer.Request(dev.botdot.app.data.DocumentView.withQuery(Pages.src(page.bot, page.slug), "version=$n"), t.title, botName, page = DocViewer.PageAt(page.bot, page.slug))
+            DocViewer.open = DocViewer.Request(DocumentView.withQuery(Pages.src(page.bot, page.slug), "version=$n"), t.title, botName, page = DocViewer.PageAt(page.bot, page.slug))
         }, onCurrent = { n ->
             versions = null
             val a = api ?: return@VersionsSheet tell(tr("Not connected to botdot"))
-            scope.launch { runCatching { a.setPageVersion(page.bot, page.slug, n) }.onSuccess { tell(dev.botdot.app.data.InteractivePages.shownAgain(n)); onChanged() }.onFailure { tell(it.message ?: tr("Couldn't change it")) } }
+            scope.launch { runCatching { a.setPageVersion(page.bot, page.slug, n) }.onSuccess { tell(InteractivePages.shownAgain(n)); onChanged() }.onFailure { tell(it.message ?: tr("Couldn't change it")) } }
         }, onDismiss = { versions = null })
     }
     if (resetting) AlertDialog(

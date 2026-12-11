@@ -119,7 +119,7 @@ import kotlinx.serialization.json.jsonPrimitive
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun DashboardScreen(app: BotDotApp, onBot: (String) -> Unit, onNeeds: () -> Unit, onAdd: () -> Unit, onChangeApp: (String) -> Unit = {}, onBack: () -> Unit) {
+fun DashboardScreen(app: BotDotApp, onBot: (String) -> Unit, onNeeds: () -> Unit, onAdd: () -> Unit, onChangeApp: (String) -> Unit, onBack: () -> Unit) {
     val p = LocalPaper.current
     val api by app.api.collectAsState()
     val scope = rememberCoroutineScope()
@@ -394,7 +394,7 @@ fun DashboardScreen(app: BotDotApp, onBot: (String) -> Unit, onNeeds: () -> Unit
                                     // An interactive page is its app (ADR 353): the page itself in a card; the head takes the tap and the hold, the page its own.
                                     else if (AppCards.isApp(server?.features, t)) {
                                         val page = t.page!!
-                                        AppCard(t, store.appData, api, if (page.bot == dev.botdot.app.data.Pages.CHIEF) chiefName else bots.firstOrNull { it.id == page.bot }?.name.orEmpty(), handle,
+                                        AppCard(t, store.appData, api, if (page.bot == dev.botdot.app.data.Pages.CHIEF) chiefName else bots.firstOrNull { it.id == page.bot }?.name.orEmpty(), TileAsk.shows(server?.features), handle,
                                             onFull = { tap(t, t.id in waiting) }, onChange = onChangeApp, onChanged = { scope.launch { load(quiet = true) } }, tell = ::tell)
                                     }
                                     else TileCard(t, colorOf(t), t.id in waiting, taps.flash[t.id], controlsFor(t), handle, now,

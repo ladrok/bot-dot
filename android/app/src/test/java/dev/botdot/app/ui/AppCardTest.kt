@@ -42,7 +42,7 @@ class AppCardTest {
     })
 
     private fun draw(told: MutableList<String> = mutableListOf(), full: MutableList<Boolean> = mutableListOf(), said: MutableList<String> = mutableListOf()) = rule.setContent {
-        AppCard(tile, data, api = null, botName = "Home Ops", modifier = Modifier, onFull = { full += true }, onChange = { told += it }, onChanged = {}, tell = { said += it })
+        AppCard(tile, data, api = null, botName = "Home Ops", canChange = true, modifier = Modifier, onFull = { full += true }, onChange = { told += it }, onChanged = {}, tell = { said += it })
     }
 
     @Test fun theCardSaysItIsAnAppAndItsMenuIsTheWebs() {

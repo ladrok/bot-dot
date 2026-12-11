@@ -319,6 +319,33 @@ class AppCardsTest {
         assertEquals(JsonNull, again.heard.last())
     }
 
+    @Test fun aFrameThatHasNotLoadedIsNotHandedWhatAnotherFrameSavedAndIsNotTakenForHandedUntilItLoads() = runTest {
+        val (data, source) = setup()
+        val card = data.frame(); val full = data.frame()
+        card.frame.loaded(); runCurrent() // the full-screen frame is still loading
+        card.frame.save(obj("done", 1)); advanceTimeBy(AppCards.SAVE_AFTER_MS + 1); runCurrent()
+        assertEquals(emptyList(), full.heard, "its document is not there to hear it")
+        source.log.clear()
+        full.frame.save(obj("early", 1)); advanceTimeBy(AppCards.SAVE_AFTER_MS + 1); runCurrent()
+        assertEquals(emptyList(), source.log, "an app that has not been handed its data keeps nothing")
+        full.frame.loaded(); runCurrent()
+        assertEquals(listOf(obj("done", 1)), full.heard)
+    }
+
+    @Test fun aNewDocumentInTheFrameIsHandedItsDataAgainAndOneChainOfRetriesRunsForIt() = runTest {
+        val (data, source) = setup(Source().also { it.saved(obj("n", 1), "rev0") })
+        val f = data.frame(); f.frame.loaded(); runCurrent()
+        f.frame.started() // the page went to another file of its own
+        f.frame.save(obj("n", 9)); advanceTimeBy(AppCards.SAVE_AFTER_MS + 1); runCurrent()
+        assertTrue(source.log.none { it.startsWith("PUT") }, "not handed again yet")
+        f.frame.loaded(); runCurrent()
+        assertEquals(2, f.heard.size)
+        source.failReads = true; source.log.clear()
+        f.frame.started(); f.frame.loaded(); f.frame.loaded(); runCurrent() // a load that fires twice
+        advanceTimeBy(1001); runCurrent()
+        assertEquals(3, source.log.size, "two reads at the load, one retry: not two chains")
+    }
+
     @Test fun theHeightAFrameSaidIsKeptWhileTheBoardIsDrawnAgain() = runTest {
         val (data, _) = setup()
         assertEquals(AppCards.HEIGHT_FIRST, data.heightOf("b1", "groceries"))

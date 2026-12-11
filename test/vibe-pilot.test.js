@@ -267,18 +267,21 @@ test('a Vibe model token belongs to one bot and is revoked when its run closes',
   const key = 'BOT_DOT_VIBE_TEST_CHAT_URL';
   const previous = process.env[key];
   process.env[key] = 'http://127.0.0.1:9/v1/chat/completions';
-  let run;
-  try { run = vibe.open(MODEL, 'selected-bot'); }
+  let run, next;
+  try {
+    run = vibe.open(MODEL, 'selected-bot');
+    next = vibe.open(MODEL, 'selected-bot');
+  }
   finally { if (previous === undefined) delete process.env[key]; else process.env[key] = previous; }
   const proxy = http.createServer((req, res) => vibe.forward(req, res, {
     local: true, enabled: true, who: { bot: req.headers['x-fixture-bot'] },
   }));
-  t.after(() => { run.close(); proxy.closeAllConnections(); return new Promise(resolve => proxy.close(resolve)); });
+  t.after(() => { run.close(); next.close(); proxy.closeAllConnections(); return new Promise(resolve => proxy.close(resolve)); });
   proxy.listen(0, '127.0.0.1');
   await once(proxy, 'listening');
-  async function status(bot) {
+  async function status(bot, token = run.token) {
     const response = await fetch(`http://127.0.0.1:${proxy.address().port}${vibe.PATH}`, {
-      method: 'POST', headers: { Authorization: `Bearer ${run.token}`, 'X-Fixture-Bot': bot }, body: '{}',
+      method: 'POST', headers: { Authorization: `Bearer ${token}`, 'X-Fixture-Bot': bot }, body: '{}',
     });
     await response.body?.cancel();
     return response.status;
@@ -288,4 +291,6 @@ test('a Vibe model token belongs to one bot and is revoked when its run closes',
   assert.equal(await status('another-bot'), 401);
   run.close();
   assert.equal(await status('selected-bot'), 401);
+  assert.notEqual(next.token, run.token);
+  assert.equal(await status('selected-bot', next.token), 400);
 });

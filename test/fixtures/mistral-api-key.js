@@ -8,7 +8,7 @@ const second = 'fixture-mistral-key-5678';
 const rejected = 'fixture-mistral-key-rejected';
 const answer = 'Reply from the Mistral test provider.';
 
-async function mistralProvider() {
+async function mistralProvider({ onChat } = {}) {
   const requests = [];
   const invalid = new Set();
   const denied = new Set();
@@ -35,6 +35,7 @@ async function mistralProvider() {
       res.once('close', () => { closed = true; });
       return;
     }
+    if (onChat?.(res, body)) return;
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
     for (const [delta, finish_reason] of [[{ role: 'assistant' }, null], [{ content: answer }, null], [{}, 'stop']]) {
       res.write('data: ' + JSON.stringify({ id: 'fixture', object: 'chat.completion.chunk', created: 1, model: body.model,

@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // The same model fixture is also used with the pinned Vibe binary.
 const assert = require('node:assert/strict');
+const { randomUUID } = require('node:crypto');
 const fs = require('node:fs');
 const net = require('node:net');
 const path = require('node:path');
 const readline = require('node:readline');
 
-const sessionId = 'test-session';
+const sessionId = randomUUID();
 const turnId = 'test-turn';
 const write = message => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\n');
 const answer = (id, result) => write({ id, result });
@@ -18,8 +19,10 @@ const base = JSON.parse(/^api_base = ("[^"]+")$/m.exec(config)[1]);
 const system = fs.readFileSync(path.join(home, 'prompts', 'botdot.md'), 'utf8');
 const controller = new AbortController();
 const steered = [];
+let tools = [];
 
-async function tool(method, params) {
+async function requestTool(method, params) {
+  if (method === 'tools/call' && !params.caller) params = { ...params, caller: { sessionId, rootSessionId: sessionId } };
   const socket = net.createConnection(process.argv[3]);
   socket.setEncoding('utf8');
   socket.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) + '\n');
@@ -31,8 +34,8 @@ async function tool(method, params) {
 async function complete(messages) {
   const response = await fetch(base + '/chat/completions', { method: 'POST', headers: {
     'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env.BOTDOT_VIBE_TOKEN,
-  }, body: JSON.stringify({ model, messages, stream: true, tools: ['list_jobs', 'bash'].map(name =>
-    ({ type: 'function', function: { name, parameters: { type: 'object' } } })) }), signal: controller.signal });
+  }, body: JSON.stringify({ model, messages, stream: true, tools: [...tools.map(({ name, inputSchema }) => ({ type: 'function', function: { name, parameters: inputSchema } })),
+    { type: 'function', function: { name: 'bash', parameters: { type: 'object' } } }] }), signal: controller.signal });
   if (!response.ok) throw Error('upstream ' + response.status);
   return (await response.text()).split('\n').filter(l => l.startsWith('data: {')).flatMap(l => JSON.parse(l.slice(6)).choices.map(c => c.delta));
 }
@@ -41,12 +44,26 @@ async function prompt(params) {
   try {
     const messages = [{ role: 'system', content: system }, { role: 'user', content: params.message[0].text }];
     let result = await complete(messages);
-    if (result.some(d => d.tool_calls)) {
-      assert.ok((await tool('tools/call', { name: 'botdot.add_job', arguments: {} })).error);
-      update('history/entryAdded', { entry: { id: 'jobs', type: 'effect', detail: { toolName: 'botdot.list_jobs' } } });
-      const jobs = await tool('tools/call', { name: 'botdot.list_jobs', arguments: {} });
-      update('history/entryUpdated', { entryId: 'jobs', patch: [{ path: '/state/status', value: 'completed' }] });
-      result = await complete([...messages, { role: 'tool', content: jobs.result.output }, ...steered]);
+    for (let n = 0; result.some(delta => delta.tool_calls); n++) {
+      if (n >= 15) throw Error('Too many fixture tools');
+      const [call] = result.flatMap(delta => delta.tool_calls || []);
+      const { name, arguments: args } = call.function;
+      const tool = tools.find(tool => tool.name === name);
+      assert.ok(tool, `missing direct tool ${name}`);
+      if (tools.length === 1 && name === 'list_jobs') {
+        assert.ok((await requestTool('tools/call', { name: 'botdot.add_job', input: {} })).error);
+      }
+      const input = JSON.parse(args);
+      const full = tool.namespace + '.' + name;
+      assert.match((await requestTool('tools/call', { name: full, input, caller: { sessionId: 'old-session', rootSessionId: 'old-session' } })).error?.message, /outside this session/);
+      const effect = 'tool-' + n;
+      update('history/entryAdded', { entry: { id: effect, type: 'effect', detail: { toolName: full, input } } });
+      const outcome = await requestTool('tools/call', { name: full, input, toolCallId: call.id });
+      const failed = outcome.error || outcome.result?.error;
+      update('history/entryUpdated', { entryId: effect, patch: [{ path: '/state/status', value: failed ? 'failed' : 'completed' }] });
+      const content = failed ? JSON.stringify(failed) : typeof outcome.result.output === 'string' ? outcome.result.output : JSON.stringify(outcome.result.output);
+      messages.push({ role: 'assistant', tool_calls: [call] }, { role: 'tool', content, tool_call_id: call.id }, ...steered.splice(0));
+      result = await complete(messages);
     }
     const content = result.filter(d => d.content).map(d => ({ type: 'text', text: d.content }));
     update('history/entryAdded', { entry: { id: 'answer', type: 'message', role: 'assistant', content } });
@@ -68,9 +85,10 @@ async function receive(line) {
       break;
     case 'session/start': {
       assert.equal(params.kind, 'ephemeral');
-      const discovery = await tool('agent/initialize', { protocolVersion: 2, vibeVersion: '3.2.2' });
+      const discovery = await requestTool('agent/initialize', { protocolVersion: 2, vibeVersion: '3.2.2' });
       assert.equal(discovery.result.toolTimeoutSeconds, 900);
-      assert.deepEqual(discovery.result.tools.map(tool => [tool.namespace, tool.name, tool.modelAccess]), [['botdot', 'list_jobs', 'direct']]);
+      tools = discovery.result.tools;
+      assert.ok(tools.every(tool => tool.namespace === 'botdot' && tool.modelAccess === 'direct'));
       answer(id, { state: { session: { id: sessionId } } });
       break;
     }

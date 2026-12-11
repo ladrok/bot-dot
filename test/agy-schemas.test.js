@@ -78,7 +78,9 @@ async function mcpServer(servers) {
 const lower = (node) => Array.isArray(node) ? node.map(lower) : node && typeof node === 'object'
   ? Object.fromEntries(Object.entries(node).map(([key, value]) => [key, key === 'type' && typeof value === 'string' ? value.toLowerCase() : lower(value)])) : node;
 
-test('through agy, every tool is declared or told in the instructions, and what agy declares is what Gemini accepts', { timeout: 120_000 }, async (t) => {
+// Agy never runs as root (`canRun`), and this test starts it from the test's own process with a hand-made identity, not through the
+// privilege broker: in the server image's job, which runs the agy tests as root, it is left to the normal server tests, which run as a user.
+test('through agy, every tool is declared or told in the instructions, and what agy declares is what Gemini accepts', { timeout: 120_000, skip: process.getuid?.() === 0 && 'agy never runs as root: this starts it in the test\'s own process, so the server tests (a user) run it' }, async (t) => {
   const found = await agyBinary();
   if (found.skip) return t.skip(found.skip);
   const servers = await definitions();

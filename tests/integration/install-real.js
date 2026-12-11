@@ -477,7 +477,7 @@ const cases = [
         assert.match(runtime, /tests 2[\s\S]*pass 2/);
 
         stage.step('publishing a second signed server image');
-        machine.inner('create', '--name', 'vibe-next', stage.server());
+        machine.inner('create', '--pull', 'never', '--name', 'vibe-next', accountImage());
         machine.inner('commit', '--change', 'LABEL dev.botdot.test.vibe-release=2', 'vibe-next', 'vibe-next:latest');
         machine.inner('rm', '-v', 'vibe-next');
         machine.publish('vibe-next:latest', `${SERVER}:latest`);

@@ -4,6 +4,13 @@
 //   botdot.onValues(fn)      fn(values) with the live values of the Board tiles named at publish, now if they came
 //                            already and again on each change; values maps each name to { title, data, at }
 //   botdot.open(url)         asks the app to open a link out: the owner sees where it leads first
+//   botdot.load()            what the page saved last (a Promise): the JSON the app keeps for this page, whichever device
+//                            saved it, or null when nothing was saved yet or the page is opened alone
+//   botdot.save(data)        saves JSON (at most 256 KB) for this page: it is the same after a reload and on the owner's
+//                            other devices, and a new version of the page keeps it. Returns false when it can't be saved,
+//                            and while the app has not handed the page its data yet (load() gave up waiting): a page that
+//                            started empty never overwrites what was saved
+//   botdot.onData(fn)        fn(data) when another of the owner's devices saved something else, after load()
 //   botdot.ring(el, pct, label)   draws the hero's ring into el
 //   botdot.spark(points)     an SVG sparkline (a string) for a kpi
 //   botdot.esc(text)         text made safe to put into innerHTML
@@ -12,13 +19,70 @@
   'use strict';
   var last = null;
   var listeners = [];
+  var MAX = 256 * 1024; // what the app keeps for a page, as JSON
+  var saved = null; // the data as the app last handed it, or as this page last saved it
+  var arrived = false; // the app handed some, or load() gave up waiting
+  var handed = false; // the app handed the page its data: only then does a save keep anything
+  var waiting = [];
+  var changed = [];
 
   window.addEventListener('message', function (e) {
     var d = e.data;
-    if (!d || typeof d !== 'object' || d.botdot !== 'values' || !d.values || typeof d.values !== 'object') return;
+    if (!d || typeof d !== 'object') return;
+    if (d.botdot === 'data') {
+      var first = !arrived;
+      arrived = true;
+      handed = true;
+      saved = d.data === undefined ? null : d.data;
+      waiting.splice(0).forEach(function (done) { done(saved); });
+      if (!first) changed.forEach(function (fn) { try { fn(saved); } catch (err) { console.error(err); } });
+      return;
+    }
+    if (d.botdot !== 'values' || !d.values || typeof d.values !== 'object') return;
     last = d.values;
     listeners.forEach(function (fn) { try { fn(last); } catch (err) { console.error(err); } });
   });
+
+  function load() {
+    if (arrived) return Promise.resolve(saved);
+    return new Promise(function (done) {
+      waiting.push(done);
+      // The app hands the data when the frame has loaded, which waits for its fonts and pictures. Opened alone, or by an app
+      // that keeps nothing for pages, nothing will come: framed it waits long, alone it does not wait.
+      setTimeout(function () { if (!arrived) { arrived = true; waiting.splice(0).forEach(function (w) { w(saved); }); } }, window.parent !== window ? 8000 : 0);
+    });
+  }
+
+  function save(data) {
+    var text;
+    try { text = JSON.stringify(data); } catch (err) { console.error('botdot.save: not JSON'); return false; }
+    if (typeof text !== 'string' || new TextEncoder().encode(text).length > MAX) { console.error('botdot.save: JSON of at most 256 KB'); return false; }
+    if (!handed) { console.error('botdot.save: the app has not handed this page its data yet'); return false; }
+    arrived = true;
+    saved = data;
+    parent.postMessage({ botdot: 'save', data: data }, '*');
+    return true;
+  }
+
+  function onData(fn) {
+    changed.push(fn);
+    return function () { changed = changed.filter(function (f) { return f !== fn; }); };
+  }
+
+  // On the Board the page sits in a card as high as it says it is: its content, not the card's.
+  var sent = 0;
+  function report() {
+    var h = Math.ceil(document.documentElement.getBoundingClientRect().height);
+    if (h > 0 && h !== sent) { sent = h; parent.postMessage({ botdot: 'height', height: h }, '*'); }
+  }
+  if (window.parent !== window) {
+    document.documentElement.classList.add('botdot-framed');
+    document.addEventListener('DOMContentLoaded', function () {
+      report();
+      if (window.ResizeObserver) new ResizeObserver(report).observe(document.documentElement);
+    });
+    window.addEventListener('load', report);
+  }
 
   function data() {
     return fetch('data.json', { cache: 'no-store' })
@@ -75,5 +139,5 @@
       '<path d="' + d + '" fill="none" stroke="#378add" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>';
   }
 
-  window.botdot = { data: data, onValues: onValues, open: open, ring: ring, spark: spark, esc: esc };
+  window.botdot = { data: data, onValues: onValues, open: open, load: load, save: save, onData: onData, ring: ring, spark: spark, esc: esc };
 })();

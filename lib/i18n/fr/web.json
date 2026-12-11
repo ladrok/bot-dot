@@ -2199,5 +2199,12 @@
   "Come back here and paste it.": "Reviens ici et colle-le.",
   "The code or the page address": "Le code ou l’adresse de la page",
   "Sign in with Google": "Se connecter avec Google",
-  "Work on Google models will wait until you sign in again or choose another model.": "Le travail avec les modèles Google attendra que tu te reconnectes ou que tu choisisses un autre modèle."
+  "Work on Google models will wait until you sign in again or choose another model.": "Le travail avec les modèles Google attendra que tu te reconnectes ou que tu choisisses un autre modèle.",
+  "Reset the data of “{title}”?": "Réinitialiser les données de « {title} » ?",
+  "Everything the app saved is erased, on all your devices, and the app starts empty.": "Tout ce que l'appli a enregistré est effacé, sur tous tes appareils, et l'appli repart de zéro.",
+  "The data of the app was reset": "Les données de l'appli ont été réinitialisées",
+  "Open full screen": "Ouvrir en plein écran",
+  "Change it…": "La modifier…",
+  "Reset its data…": "Réinitialiser ses données…",
+  "Couldn't save what the app keeps": "Impossible d'enregistrer les données de l'appli"
 }

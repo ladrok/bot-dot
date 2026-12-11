@@ -30,5 +30,7 @@ A page is Markdown, drawn by the apps' own code (ADR 065). The owner wants pages
 
 ## Amendment: a page on the Board (#451, 2026-10-23)
 
+*Amended by [ADR 353](353-an-interactive-page-can-be-an-app-on-the-board-that-saves-its-own-data.md): the tile of an interactive page now draws the page itself, as an app card.*
+
 The other way round: a page can be a tile of the Board. A tile of kind `page` points to the page (`page: { bot, slug }`) and has no sources and no blocks of its own; botdot fills in its look from the page each time the Board is read: up to three of the page's first kpis, else its first chart, else its first lines, and nothing for an interactive page. The apps draw it with the block kit and open the page on a tap. The owner puts it there with "Board" on the page or the switch in the Pages list, the Chief with `add_tile`, a bot by suggesting its own page; no page is there by itself. A tile whose page is gone is not shown until the page is back, and goes with its bot.
 

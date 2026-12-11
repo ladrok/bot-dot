@@ -152,7 +152,11 @@ _Avoid_: artifact, document, report (for the page itself)
 
 **Interactive page**:
 A bot's page that is a small site it built on its computer (views, filters, a kanban), shown in a sandbox on an address of its own that can't see the account or reach the internet, with its versions ([ADR 072](docs/adr/072-an-interactive-page-is-a-bots-static-site-sandboxed-on-an-address-of-its-own.md)). The one kind of page that is HTML.
-_Avoid_: app, artifact, website (in what the user reads)
+_Avoid_: artifact, website (in what the user reads). "App" is what the user installs on a phone; of an interactive page only as an App card.
+
+**App card**:
+The Board's tile of an interactive page, drawn as the page itself, working, in a frame sized to its content, with an "App" badge and a menu. It saves what the user does in it (JSON, kept per page and across its versions), so it is the same after a reload and on the user's other devices, and a bot reads it when the user mentions the page ([ADR 353](docs/adr/353-an-interactive-page-can-be-an-app-on-the-board-that-saves-its-own-data.md)).
+_Avoid_: widget, mini-app, applet
 
 **Kept in mind**:
 Of a bot's file: its text, or the bot's summary of it, comes with every task of the bot. The API calls it `pinned`; the user reads "Keep in mind", so it is never mixed up with a pinned bot or a pinned note.

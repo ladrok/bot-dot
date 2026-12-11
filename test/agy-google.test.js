@@ -356,6 +356,12 @@ test('what Google says is told apart, and the link shown is only ever Google\'s 
   for (const [text, kind] of kinds) assert.equal(failure.classify(text)?.kind ?? null, kind, text);
   assert.equal(failure.classify('Your quota will reset after 1h5m30s: quota exceeded').holdMs, (3600 + 300 + 30) * 1000);
   assert.equal(failure.classify('quota exceeded').holdMs, 5 * 60_000, 'a limit with no end says nothing it does not know');
+  // The reset is a Go duration: "ms" is milliseconds (never minutes), and a reset under half a minute is held for half a minute.
+  const hold = (text) => failure.classify(`Quota exceeded. Your quota will reset after ${text}`)?.holdMs;
+  for (const [text, ms] of [
+    ['850ms', 30_000], ['2h30m5s', (2 * 3600 + 30 * 60 + 5) * 1000], ['1m30s', 90_000], ['45s', 45_000], ['1.5s', 30_000], ['500us', 30_000],
+    ['2h0m0.5s', 2 * 3600_000 + 500], ['90.5s', 90_500], ['1500ms', 30_000], ['40000ms', 40_000], ['1000h', 24 * 3600_000], ['no time given', 5 * 60_000], ['soon', 5 * 60_000],
+  ]) assert.equal(hold(text), ms, text);
   assert.equal(failure.classify('building toolbox: tool "mcp_botdot_send_note" advertises an invalid parameter schema').tool, 'send_note');
   assert.equal(failure.classify('GenerateContentRequest.tools[0].function_declarations[1].parameters: missing field').tool, undefined);
   // Verification: the link is the one in the answer when it is Google's, and never one on another site.

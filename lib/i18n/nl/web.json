@@ -2156,5 +2156,6 @@
   "The model of botdot's short background calls, such as who answers in a group. Used when Jev isn't chosen or doesn't answer.": "Het model voor de korte achtergrondaanroepen van botdot, zoals wie in een groep antwoordt. Gebruikt als Jev niet gekozen is of niet antwoordt.",
   "Background model": "Achtergrondmodel",
   "Automatic choice": "Automatische keuze",
-  "Not available": "Niet beschikbaar"
+  "Not available": "Niet beschikbaar",
+  "Reading the files": "Leest de bestanden"
 }

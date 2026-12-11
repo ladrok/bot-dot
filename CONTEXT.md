@@ -159,7 +159,7 @@ The Board's tile of an interactive page, drawn as the page itself, working, in a
 _Avoid_: widget, mini-app, applet
 
 **Building card**:
-The Board's card for an app the Chief is building or failed to build: its name, a "Building" badge and the steps of its run (the files it writes, the try, the publish). Stop ends the build; a failed one says why and is dismissed. It is not a tile and goes when the app is on the Board ([ADR 354](docs/adr/354-the-chief-asks-at-most-three-questions-then-builds-an-app-onto-the-board.md)).
+The Board's card for an app the Chief is building or failed to build: its name, a "Building" badge, the line of what its run does now with how long it has been at it ("Writing app.js · 4 min", [ADR 360](docs/adr/360-an-app-build-is-ended-when-it-is-silent-and-says-what-it-does-meanwhile.md)) and the steps of its run (the files it writes, the try, the publish). Stop ends the build; a failed one says why and is dismissed or tried again. It is not a tile and goes when the app is on the Board ([ADR 354](docs/adr/354-the-chief-asks-at-most-three-questions-then-builds-an-app-onto-the-board.md)).
 _Avoid_: progress tile, loading card
 
 **App questions**:

@@ -471,6 +471,8 @@ process.stdin.on('end', () => {
       const events = JSON.parse(fs.readFileSync(path.join(OUT, `events-${n}.json`), 'utf8'));
       for (; emitted < events.length; emitted++) console.log(JSON.stringify(events[emitted]));
     } catch { /* no events yet */ }
+    // While $FAKE_OUT/beat exists a held run says it is thinking, as Claude Code does while a model thinks (#2248).
+    if (fs.existsSync(path.join(OUT, 'beat'))) console.log(JSON.stringify({ type: 'system', subtype: 'thinking_tokens', estimated_tokens: emitted }));
     if (released()) { clearInterval(t); finish(); }
   }, 50);
 });

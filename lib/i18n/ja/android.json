@@ -773,5 +773,6 @@
   "Work on Google models will wait until you sign in again or choose another model.": "Googleモデルでの作業は、再度サインインするか別のモデルを選ぶまで待機します。",
   "Background model": "バックグラウンドのモデル",
   "Automatic choice": "自動で選択",
-  "Not available": "利用できません"
+  "Not available": "利用できません",
+  "Reading the files": "ファイルを読んでいます"
 }

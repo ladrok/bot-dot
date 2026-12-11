@@ -357,10 +357,10 @@ fun DashboardScreen(app: BotDotApp, onBot: (String) -> Unit, onNeeds: () -> Unit
             val cols = BoardKit.columns(maxWidth.value)
             val gap = 10.dp
             LazyVerticalGrid(GridCells.Fixed(cols), Modifier.fillMaxSize(), state = gridState, contentPadding = PaddingValues(Space.s16), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                // The apps the Chief is building, or failed to (ADR 354): a card each above the tiles.
+                // The apps the Chief is building, or failed to (ADR 354, ADR 360): a card each above the tiles.
                 items(d?.building.orEmpty(), key = { "build:${it.id}" }, span = { GridItemSpan(maxLineSpan) }) { b ->
                     Box(Modifier.padding(bottom = gap)) {
-                        BuildingCard(b, AppBuilds.canTryAgain(server?.features, b),
+                        BuildingCard(b, now, AppBuilds.canTryAgain(server?.features, b),
                             onEnd = { failed -> scope.launch { runCatching { api!!.endAppBuild(b.id) }.onSuccess { store.dashboard.update { x -> x.copy(building = x.building.filter { it.id != b.id }) } }.onError { failed(); tell(it.message ?: tr("That didn't work")) } } },
                             onAgain = { failed -> scope.launch { runCatching { api!!.appBuildAgain(b.id) }.onSuccess { store.dashboard.update { x -> x.copy(building = AppBuilds.tried(x.building, b.id)) } }.onError { failed(); tell(it.message ?: tr("That didn't work")) } } })
                     }
@@ -437,11 +437,12 @@ fun DashboardScreen(app: BotDotApp, onBot: (String) -> Unit, onNeeds: () -> Unit
 }
 
 /**
- * An app the Chief is building onto the Board, or failed to (ADR 354): its name, a badge, the run's last steps (the newest
- * at work) or the line of its failure, the ✕ that stops or dismisses it, and Try again on a failed one ([again], #2249).
+ * An app the Chief is building onto the Board, or failed to (ADR 354): its name, a badge, what its run does now ("Writing
+ * app.js") and for how long as of [now] (ADR 360), the run's last steps, or the line of its failure, the ✕ that stops or
+ * dismisses it, and Try again on a failed one ([again], #2249).
  */
 @Composable
-private fun BuildingCard(b: AppBuild, again: Boolean, onEnd: (failed: () -> Unit) -> Unit, onAgain: (failed: () -> Unit) -> Unit) {
+private fun BuildingCard(b: AppBuild, now: Long, again: Boolean, onEnd: (failed: () -> Unit) -> Unit, onAgain: (failed: () -> Unit) -> Unit) {
     val p = LocalPaper.current
     var busy by remember(b.id, b.state) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().raised(Radius.card, p.raise2).padding(horizontal = Space.s16, vertical = Space.s16), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
@@ -456,10 +457,16 @@ private fun BuildingCard(b: AppBuild, again: Boolean, onEnd: (failed: () -> Unit
             Text(b.error.orEmpty(), color = p.muted, fontSize = Type.s14)
             if (again) SmallButton(tr("Try again")) { if (!busy) { busy = true; onAgain { busy = false } } }
         } else {
+            val doing = AppBuilds.doing(b)
+            val elapsed = AppBuilds.elapsed(b, now)
+            if (doing.isNotEmpty() || elapsed.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
+                Text(doing, color = p.text, fontSize = Type.s14, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                if (elapsed.isNotEmpty()) Text(elapsed, color = p.muted, fontSize = Type.s14)
+            }
             val steps = AppBuilds.steps(b)
             steps.forEachIndexed { i, s ->
-                val now = i == steps.lastIndex
-                Text(AppBuilds.stepWords(s) + if (now) "…" else "", color = if (now) p.text else p.muted, fontSize = Type.s14)
+                val going = b.now == null && i == steps.lastIndex // an older botdot: its last step is the one at work
+                Text(AppBuilds.stepWords(s) + if (going) "…" else "", color = if (going) p.text else p.muted, fontSize = Type.s14)
             }
         }
     }

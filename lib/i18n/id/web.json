@@ -2095,5 +2095,6 @@
   "The model of botdot's short background calls, such as who answers in a group. Used when Jev isn't chosen or doesn't answer.": "Model untuk panggilan singkat botdot di latar belakang, seperti siapa yang menjawab di grup. Dipakai saat Jev tidak dipilih atau tidak menjawab.",
   "Background model": "Model latar belakang",
   "Automatic choice": "Pilihan otomatis",
-  "Not available": "Tidak tersedia"
+  "Not available": "Tidak tersedia",
+  "Reading the files": "Membaca file"
 }

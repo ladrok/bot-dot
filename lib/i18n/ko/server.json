@@ -920,6 +920,8 @@
   "Chat Completions supports text and permitted function tools for this connection.": "이 Chat Completions 연결에서는 텍스트와 허용된 함수 호출을 사용할 수 있습니다.",
   "Choose \"api-key\" or \"subscription\". A provider's models are picked in Settings → Models.": "“api-key” 또는 “subscription”을 선택해 주세요. 제공업체의 모델은 설정 → 모델에서 선택할 수 있습니다.",
   "That is not the address ChatGPT sent your browser to.": "ChatGPT가 브라우저를 보낸 주소가 아닙니다.",
+  "Signed in. You can close this tab and go back to botdot.": "로그인했어요. 이 탭을 닫고 botdot으로 돌아가면 돼요.",
+  "ChatGPT sign-in did not finish. Go back to botdot and start again.": "ChatGPT 로그인이 완료되지 않았어요. botdot으로 돌아가 처음부터 다시 해 주세요.",
   "Connect a Mistral API key or choose another model.": "Mistral API 키를 연결하거나 다른 모델을 선택하세요.",
   "This work needs another model.": "이 작업에는 다른 모델이 필요합니다.",
   "Mistral refused this API key.": "Mistral이 이 API 키를 거부했습니다.",

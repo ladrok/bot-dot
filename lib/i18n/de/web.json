@@ -2122,6 +2122,14 @@
   "Chat Completions": "Chat Completions",
   "{api} verified for streamed text and function tools": "{api} für gestreamten Text und Funktionswerkzeuge geprüft",
   "Paste the address from your browser's address bar": "Füge die Adresse aus der Adressleiste deines Browsers ein",
-  "After you approve, your browser shows a page that does not load. Copy its address and paste it here.": "Nach deiner Zustimmung zeigt dein Browser eine Seite an, die sich nicht laden lässt. Kopiere ihre Adresse und füge sie hier ein.",
-  "Finish sign-in": "Anmeldung abschließen"
+  "Finish sign-in": "Anmeldung abschließen",
+  "Open ChatGPT in a new tab": "ChatGPT in neuem Tab öffnen",
+  "Approve botdot in ChatGPT.": "Bestätige botdot in ChatGPT.",
+  "Your browser then shows a page that says “This site can’t be reached”, or a similar error. That is expected.": "Dein Browser zeigt dann eine Seite mit „Diese Website ist nicht erreichbar“ oder einem ähnlichen Fehler. Das ist so gewollt.",
+  "Copy that page’s address, come back here and paste it.": "Kopiere die Adresse dieser Seite, komm hierher zurück und füge sie ein.",
+  "Paste the address instead": "Stattdessen Adresse einfügen",
+  "Paste from clipboard": "Aus der Zwischenablage einfügen",
+  "Start again": "Neu starten",
+  "Your browser did not give botdot the clipboard. Paste the address into the field.": "Dein Browser hat botdot keinen Zugriff auf die Zwischenablage gegeben. Füge die Adresse ins Feld ein.",
+  "That is not the address of the page that did not load. Copy the address from that page’s address bar.": "Das ist nicht die Adresse der Seite, die nicht geladen wurde. Kopiere die Adresse aus der Adressleiste dieser Seite."
 }

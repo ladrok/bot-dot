@@ -2061,6 +2061,14 @@
   "Chat Completions": "Chat Completions",
   "{api} verified for streamed text and function tools": "已验证 {api} 支持流式文本和函数调用",
   "Paste the address from your browser's address bar": "粘贴浏览器地址栏中的地址",
-  "After you approve, your browser shows a page that does not load. Copy its address and paste it here.": "批准后，浏览器会显示一个无法加载的页面。复制它的地址，粘贴到这里。",
-  "Finish sign-in": "完成登录"
+  "Finish sign-in": "完成登录",
+  "Open ChatGPT in a new tab": "在新标签页中打开 ChatGPT",
+  "Approve botdot in ChatGPT.": "在 ChatGPT 中批准 botdot。",
+  "Your browser then shows a page that says “This site can’t be reached”, or a similar error. That is expected.": "随后浏览器会显示一个写着“无法访问此网站”的页面，或类似的错误。这是正常的。",
+  "Copy that page’s address, come back here and paste it.": "复制该页面的地址，回到这里粘贴。",
+  "Paste the address instead": "改为粘贴地址",
+  "Paste from clipboard": "从剪贴板粘贴",
+  "Start again": "重新开始",
+  "Your browser did not give botdot the clipboard. Paste the address into the field.": "浏览器没有让 botdot 读取剪贴板。请把地址粘贴到输入框中。",
+  "That is not the address of the page that did not load. Copy the address from that page’s address bar.": "这不是未能加载的页面的地址。请从该页面的地址栏复制地址。"
 }

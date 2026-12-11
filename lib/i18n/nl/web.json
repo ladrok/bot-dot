@@ -2122,6 +2122,14 @@
   "Chat Completions": "Chat Completions",
   "{api} verified for streamed text and function tools": "{api} getest op tekststreaming en functieaanroepen",
   "Paste the address from your browser's address bar": "Plak het adres uit de adresbalk van je browser",
-  "After you approve, your browser shows a page that does not load. Copy its address and paste it here.": "Nadat je akkoord bent gegaan, toont je browser een pagina die niet laadt. Kopieer het adres en plak het hier.",
-  "Finish sign-in": "Inloggen afronden"
+  "Finish sign-in": "Inloggen afronden",
+  "Open ChatGPT in a new tab": "ChatGPT openen in een nieuw tabblad",
+  "Approve botdot in ChatGPT.": "Keur botdot goed in ChatGPT.",
+  "Your browser then shows a page that says “This site can’t be reached”, or a similar error. That is expected.": "Je browser toont daarna een pagina met “Deze site is niet bereikbaar” of een vergelijkbare fout. Dat hoort zo.",
+  "Copy that page’s address, come back here and paste it.": "Kopieer het adres van die pagina, kom hier terug en plak het.",
+  "Paste the address instead": "In plaats daarvan het adres plakken",
+  "Paste from clipboard": "Plakken van klembord",
+  "Start again": "Opnieuw beginnen",
+  "Your browser did not give botdot the clipboard. Paste the address into the field.": "Je browser gaf botdot geen toegang tot het klembord. Plak het adres in het veld.",
+  "That is not the address of the page that did not load. Copy the address from that page’s address bar.": "Dat is niet het adres van de pagina die niet laadde. Kopieer het adres uit de adresbalk van die pagina."
 }

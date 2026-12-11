@@ -1671,5 +1671,10 @@
   "{api} verified for streamed text and function tools": "{api}: sprawdzono strumieniowanie tekstu i wywoływanie funkcji",
   "Paste the address from your browser's address bar": "Wklej adres z paska adresu przeglądarki",
   "After you approve, your browser shows a page that does not load. Copy its address and paste it here.": "Po zatwierdzeniu przeglądarka pokaże stronę, która się nie wczytuje. Skopiuj jej adres i wklej go tutaj.",
-  "Finish sign-in": "Dokończ logowanie"
+  "Finish sign-in": "Dokończ logowanie",
+  "ChatGPT sign-in did not finish. Go back to botdot and start again.": "Logowanie do ChatGPT nie zostało zakończone. Wróć do botdota i zacznij od nowa.",
+  "This is not the answer of ChatGPT that botdot waits for. Go back to botdot and start again.": "To nie jest odpowiedź ChatGPT, na którą czeka botdot. Wróć do botdota i zacznij od nowa.",
+  "Return to botdot": "Wróć do botdota",
+  "Signed in. You can close this tab and go back to botdot.": "Zalogowano. Możesz zamknąć tę kartę i wrócić do botdota.",
+  "Paste the address instead": "Wklej adres ręcznie"
 }

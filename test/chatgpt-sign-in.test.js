@@ -391,6 +391,75 @@ for (const [reach, env] of REMOTE) {
   });
 }
 
+const catchFlag = (srv, catching) => srv.api('/setup/chatgpt/login/catch', { method: 'PUT', body: { catching } });
+
+test('an app that catches the redirect says so, the page waits, and the address it sends on finishes the attempt (ADR 346)', async (t) => {
+  const provider = await openAI(t);
+  const srv = await startServer({ env: { ...provider.env, BOT_DOT_REACH: 'public' } });
+  t.after(() => srv.stop());
+  // An older app says nothing: the paste field, as before.
+  const plain = await beginRemote(srv, provider);
+  assert.deepEqual((await srv.api('/setup/chatgpt')).data, { connections: [], signingIn: true, pasteBack: true, signInResult: null });
+  // The app listens after it opened the sign-in page, and takes it back when the port turns out busy.
+  assert.equal((await catchFlag(srv, true)).data.catching, true);
+  assert.deepEqual((await srv.api('/setup/chatgpt')).data, { connections: [], signingIn: true, pasteBack: true, catching: true, signInResult: null });
+  assert.equal((await catchFlag(srv, false)).data.catching, undefined);
+  assert.equal((await catchFlag(srv, 'yes')).data.catching, undefined, 'only true is true');
+  await srv.api('/setup/chatgpt/login', { method: 'DELETE' });
+
+  // An app that knows before it starts says so in the request, and the answer says it was heard.
+  const params = await beginRemote(srv, provider, { catching: true });
+  assert.notEqual(params.get('state'), plain.get('state'));
+  const status = (await srv.api('/setup/chatgpt')).data;
+  assert.equal(status.catching, true);
+  assert.equal(status.pasteBack, true);
+  // What the app forwards is the browser's address with the loopback host, as a pasted one: the same finish.
+  const done = await paste(srv, address(params));
+  assert.equal(done.status, 200, JSON.stringify(done.data));
+  assert.equal(done.data.signInResult, 'ready');
+  assert.equal(done.data.message, 'Signed in. You can close this tab and go back to botdot.');
+  assert.equal(done.data.catching, undefined, 'a finished attempt is not waiting for anything');
+  assert.equal((await catchFlag(srv, true)).status, 400, 'no attempt, nothing to catch');
+});
+
+test('an app cannot say it catches where there is no pasted-back attempt, and a wrong or second request ends nothing', async (t) => {
+  const provider = await openAI(t);
+  const srv = await startServer({ env: { ...provider.env, BOT_DOT_REACH: 'public', BOT_DOT_TEST_CHATGPT_ATTEMPT_MS: '600' } });
+  t.after(() => srv.stop());
+  assert.equal((await catchFlag(srv, true)).status, 400, 'no attempt');
+  const params = await beginRemote(srv, provider, { catching: true });
+  // Another attempt's state, or an address that is not the callback, is refused and the attempt stays.
+  const other = await paste(srv, address(params, { state: 'someone-else' }));
+  assert.equal(other.status, 400);
+  assert.equal(other.data.message, undefined);
+  assert.equal((await paste(srv, 'http://127.0.0.1:41735/other?code=c&state=' + params.get('state'))).status, 400);
+  assert.equal((await srv.api('/setup/chatgpt')).data.catching, true);
+  assert.equal((await paste(srv, address(params))).data.signInResult, 'ready');
+  assert.equal((await paste(srv, address(params))).status, 400, 'the second request finishes nothing');
+  assert.equal(provider.calls.filter((call) => call.path.endsWith('/oauth/token')).length, 1);
+  // A denial is said as such, and an attempt that ran out says nothing is waiting.
+  const denied = await beginRemote(srv, provider, { catching: true });
+  const refusal = await paste(srv, address(denied, { code: undefined, error: 'access_denied' }));
+  assert.equal(refusal.data.signInResult, 'denied');
+  assert.equal(refusal.data.message, 'ChatGPT sign-in did not finish. Go back to botdot and start again.');
+  const late = await beginRemote(srv, provider, { catching: true });
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  assert.equal((await srv.api('/setup/chatgpt')).data.catching, undefined);
+  assert.equal((await catchFlag(srv, true)).status, 400, 'an attempt that expired cannot be caught');
+  assert.equal((await paste(srv, address(late))).status, 400);
+});
+
+test('the paste answer and the catch call are the owner\'s own, as the other ChatGPT routes', async (t) => {
+  const provider = await openAI(t);
+  const srv = await startServer({ env: { ...provider.env, BOT_DOT_REACH: 'public' } });
+  t.after(() => srv.stop());
+  await beginRemote(srv, provider);
+  assert.equal((await srv.api('/setup/chatgpt/login/catch', { method: 'PUT', body: { catching: true }, headers: { Origin: 'https://other.test' } })).status, 403);
+  assert.equal((await srv.asChief('/setup/chatgpt/login/catch', { method: 'PUT', body: { catching: true } })).status, 403);
+  assert.equal((await srv.api('/setup/chatgpt/login/catch', { method: 'POST', body: { catching: true } })).status, 404);
+  assert.equal((await srv.api('/setup/chatgpt')).data.catching, undefined);
+});
+
 test('a pasted address with another attempt\'s state, no code, or from another host does not finish or end the attempt', async (t) => {
   const provider = await openAI(t);
   const srv = await startServer({ env: { ...provider.env, BOT_DOT_REACH: 'public' } });

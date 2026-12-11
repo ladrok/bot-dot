@@ -1944,5 +1944,10 @@
   "{api} verified for streamed text and function tools": "{api} con texto en streaming y llamadas a funciones verificados",
   "Paste the address from your browser's address bar": "Pega la dirección de la barra de direcciones de tu navegador",
   "After you approve, your browser shows a page that does not load. Copy its address and paste it here.": "Cuando lo apruebes, tu navegador mostrará una página que no carga. Copia su dirección y pégala aquí.",
-  "Finish sign-in": "Terminar el inicio de sesión"
+  "Finish sign-in": "Terminar el inicio de sesión",
+  "ChatGPT sign-in did not finish. Go back to botdot and start again.": "No se completó el inicio de sesión en ChatGPT. Vuelve a botdot y empieza de nuevo.",
+  "This is not the answer of ChatGPT that botdot waits for. Go back to botdot and start again.": "Esta no es la respuesta de ChatGPT que botdot espera. Vuelve a botdot y empieza de nuevo.",
+  "Return to botdot": "Volver a botdot",
+  "Signed in. You can close this tab and go back to botdot.": "Sesión iniciada. Puedes cerrar esta pestaña y volver a botdot.",
+  "Paste the address instead": "Pegar la dirección en su lugar"
 }

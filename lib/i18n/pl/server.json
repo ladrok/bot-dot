@@ -1041,6 +1041,8 @@
   "Chat Completions supports text and permitted function tools for this connection.": "To połączenie Chat Completions obsługuje tekst i wywołania dozwolonych funkcji.",
   "Choose \"api-key\" or \"subscription\". A provider's models are picked in Settings → Models.": "Wybierz „api-key” albo „subscription”. Modele dostawcy wybiera się w Ustawienia → Modele.",
   "That is not the address ChatGPT sent your browser to.": "To nie jest adres, na który ChatGPT przekierował przeglądarkę.",
+  "Signed in. You can close this tab and go back to botdot.": "Zalogowano. Możesz zamknąć tę kartę i wrócić do botdota.",
+  "ChatGPT sign-in did not finish. Go back to botdot and start again.": "Logowanie do ChatGPT nie zostało zakończone. Wróć do botdota i zacznij od nowa.",
   "Connect a Mistral API key or choose another model.": "Połącz klucz API Mistral albo wybierz inny model.",
   "This work needs another model.": "Do tej pracy potrzebny jest inny model.",
   "Mistral refused this API key.": "Mistral odrzucił ten klucz API.",

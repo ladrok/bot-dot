@@ -804,5 +804,10 @@
   "{api} verified for streamed text and function tools": "{api} vérifiée pour le texte en continu et les appels de fonctions",
   "Paste the address from your browser's address bar": "Colle l’adresse de la barre d’adresse de ton navigateur",
   "After you approve, your browser shows a page that does not load. Copy its address and paste it here.": "Une fois que tu as accepté, ton navigateur affiche une page qui ne se charge pas. Copie son adresse et colle-la ici.",
-  "Finish sign-in": "Terminer la connexion"
+  "Finish sign-in": "Terminer la connexion",
+  "ChatGPT sign-in did not finish. Go back to botdot and start again.": "La connexion à ChatGPT n’a pas abouti. Reviens dans botdot et recommence.",
+  "This is not the answer of ChatGPT that botdot waits for. Go back to botdot and start again.": "Ce n’est pas la réponse de ChatGPT qu’attend botdot. Reviens dans botdot et recommence.",
+  "Return to botdot": "Retourner dans botdot",
+  "Signed in. You can close this tab and go back to botdot.": "Connecté. Tu peux fermer cet onglet et revenir dans botdot.",
+  "Paste the address instead": "Coller l’adresse à la place"
 }

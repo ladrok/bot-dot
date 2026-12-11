@@ -2061,6 +2061,14 @@
   "Chat Completions": "Chat Completions",
   "{api} verified for streamed text and function tools": "{api}でテキストのストリーミングと関数呼び出しを確認済み",
   "Paste the address from your browser's address bar": "ブラウザーのアドレスバーにあるアドレスを貼り付けてください",
-  "After you approve, your browser shows a page that does not load. Copy its address and paste it here.": "承認すると、ブラウザーに読み込めないページが表示されます。そのアドレスをコピーして、ここに貼り付けてください。",
-  "Finish sign-in": "サインインを完了"
+  "Finish sign-in": "サインインを完了",
+  "Open ChatGPT in a new tab": "ChatGPT を新しいタブで開く",
+  "Approve botdot in ChatGPT.": "ChatGPT で botdot を承認します。",
+  "Your browser then shows a page that says “This site can’t be reached”, or a similar error. That is expected.": "その後、ブラウザーに「このサイトにアクセスできません」などのエラーページが表示されますが、これで正常です。",
+  "Copy that page’s address, come back here and paste it.": "そのページのアドレスをコピーして、ここに戻って貼り付けてください。",
+  "Paste the address instead": "代わりにアドレスを貼り付ける",
+  "Paste from clipboard": "クリップボードから貼り付け",
+  "Start again": "最初からやり直す",
+  "Your browser did not give botdot the clipboard. Paste the address into the field.": "ブラウザーが botdot にクリップボードを渡しませんでした。アドレスを入力欄に貼り付けてください。",
+  "That is not the address of the page that did not load. Copy the address from that page’s address bar.": "読み込めなかったページのアドレスではありません。そのページのアドレスバーからアドレスをコピーしてください。"
 }

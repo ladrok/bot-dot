@@ -54,6 +54,13 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="botdot" android:host="signed-in" />
             </intent-filter>
+            <!-- The page the app answers a ChatGPT sign-in's redirect with (ADR 346) links here, to bring the app back. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="botdot" android:host="chatgpt" />
+            </intent-filter>
         </activity>
 
         <!-- Hands a downloaded update to Android's installer. -->

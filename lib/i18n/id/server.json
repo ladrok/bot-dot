@@ -920,6 +920,8 @@
   "Chat Completions supports text and permitted function tools for this connection.": "Koneksi Chat Completions ini mendukung teks dan pemanggilan fungsi yang diizinkan.",
   "Choose \"api-key\" or \"subscription\". A provider's models are picked in Settings → Models.": "Pilih \"api-key\" atau \"subscription\". Pilih model penyedia di Pengaturan → Model.",
   "That is not the address ChatGPT sent your browser to.": "Itu bukan alamat tempat ChatGPT mengarahkan browser.",
+  "Signed in. You can close this tab and go back to botdot.": "Berhasil masuk. Kamu bisa menutup tab ini dan kembali ke botdot.",
+  "ChatGPT sign-in did not finish. Go back to botdot and start again.": "Proses masuk ke ChatGPT belum selesai. Kembali ke botdot dan mulai lagi.",
   "Connect a Mistral API key or choose another model.": "Hubungkan kunci API Mistral atau pilih model lain.",
   "This work needs another model.": "Tugas ini memerlukan model lain.",
   "Mistral refused this API key.": "Mistral menolak kunci API ini.",

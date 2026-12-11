@@ -758,5 +758,10 @@
   "{api} verified for streamed text and function tools": "{api} terverifikasi untuk streaming teks dan pemanggilan fungsi",
   "Paste the address from your browser's address bar": "Tempel alamat dari bilah alamat browser",
   "After you approve, your browser shows a page that does not load. Copy its address and paste it here.": "Setelah disetujui, browser menampilkan halaman yang tidak bisa dimuat. Salin alamatnya, lalu tempel di sini.",
-  "Finish sign-in": "Selesaikan proses masuk"
+  "Finish sign-in": "Selesaikan proses masuk",
+  "ChatGPT sign-in did not finish. Go back to botdot and start again.": "Proses masuk ke ChatGPT belum selesai. Kembali ke botdot dan mulai lagi.",
+  "This is not the answer of ChatGPT that botdot waits for. Go back to botdot and start again.": "Ini bukan jawaban ChatGPT yang ditunggu botdot. Kembali ke botdot dan mulai lagi.",
+  "Return to botdot": "Kembali ke botdot",
+  "Signed in. You can close this tab and go back to botdot.": "Berhasil masuk. Kamu bisa menutup tab ini dan kembali ke botdot.",
+  "Paste the address instead": "Tempel alamat secara manual"
 }

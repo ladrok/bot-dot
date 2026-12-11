@@ -758,5 +758,10 @@
   "{api} verified for streamed text and function tools": "{api}でテキストのストリーミングと関数呼び出しを確認済み",
   "Paste the address from your browser's address bar": "ブラウザーのアドレスバーにあるアドレスを貼り付けてください",
   "After you approve, your browser shows a page that does not load. Copy its address and paste it here.": "承認すると、ブラウザーに読み込めないページが表示されます。そのアドレスをコピーして、ここに貼り付けてください。",
-  "Finish sign-in": "サインインを完了"
+  "Finish sign-in": "サインインを完了",
+  "ChatGPT sign-in did not finish. Go back to botdot and start again.": "ChatGPT へのサインインが完了しませんでした。botdot に戻って、最初からやり直してください。",
+  "This is not the answer of ChatGPT that botdot waits for. Go back to botdot and start again.": "botdot が待っている ChatGPT の応答ではありません。botdot に戻って、最初からやり直してください。",
+  "Return to botdot": "botdot に戻る",
+  "Signed in. You can close this tab and go back to botdot.": "サインインしました。このタブを閉じて botdot に戻れます。",
+  "Paste the address instead": "代わりにアドレスを貼り付ける"
 }

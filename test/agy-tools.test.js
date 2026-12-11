@@ -146,6 +146,24 @@ test('a yes after the pilot was switched off does not send the work to another p
   assert.deepEqual(writes(app), []);
 });
 
+test('a yes after the pilot moved to another bot does not run the old bot on agy', { timeout: 120_000 }, async (t) => {
+  const p = await mailer(t, { respond: sendThenAnswer() });
+  if (!p) return;
+  const { srv, app, bot, run, start, gw } = p;
+  const original = await run('Wait for my approval before sending.');
+  const card = await cardFor(srv, original.id);
+  await srv.stop();
+  const turns = gw.turns().length;
+  const restarted = await start({ BOT_DOT_RESTART_CARRY_ON: 'on', BOT_DOT_AGY_PILOT_BOT: 'another-bot' });
+  t.after(() => restarted.stop());
+  assert.equal((await answer(restarted, card, true)).status, 200);
+  const carried = await waitFor(async () => (await restarted.api(`/runs?botId=${bot.id}`)).data.find((r) => r.continues === original.id), { what: 'the run that carries on' });
+  const done = await waitFor(async () => { const { data } = await restarted.api(`/runs/${carried.id}`); return data.status !== 'running' && data.status !== 'queued' ? data : null; }, { what: 'it to end' });
+  assert.equal(done.status, 'error');
+  assert.equal(gw.turns().length, turns, 'agy was not asked');
+  assert.deepEqual(writes(app), []);
+});
+
 test('a write whose outcome is unknown after a restart is not sent again', { timeout: 120_000 }, async (t) => {
   const p = await mailer(t, {
     appOptions: { breaks: { GMAIL_SEND_EMAIL: 'drop' } },

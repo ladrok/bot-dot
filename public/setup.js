@@ -608,12 +608,17 @@ function drawSetup() {
     state: ['ready', 'limited'].includes(mistralKey.status) ? 'ok' : 'todo', icon: '', title: 'Mistral',
     body: `<span data-mistral-key-status>${esc(projectKeyLine(mistralKey))}</span><div data-mistral-api-key></div>`,
   }) : '';
+  const googleSignIn = s.agyGoogle;
+  const google = state.features?.includes('agy-google') && googleSignIn ? setupItem({
+    state: ['ready', 'limited'].includes(googleSignIn.status) ? 'ok' : 'todo', icon: '', title: 'Google',
+    body: `<span data-google-status>${esc(googleLine(googleSignIn))}</span><div data-google-sign-in></div>`,
+  }) : '';
   const responses = state.features?.includes('custom-responses') && Array.isArray(s.customResponses) ? setupItem({
     state: s.customResponses.some(({ status }) => status !== 'invalid') ? 'ok' : 'off', icon: '', title: customConnectionsTitle(),
     body: '<div data-custom-responses></div>',
   }) : '';
   const keyOpen = !!state.setupKey && !signingIn;
-  const claude = claudeSetupItem(c, signingIn, keyOpen, !!(project || mistral || responses), !!s.chatgpt) + (keyOpen ? claudeKeyBox(false) : '') + (state.setupProvider && !signingIn ? claudeProviderBox(false) : '');
+  const claude = claudeSetupItem(c, signingIn, keyOpen, !!(project || mistral || google || responses), !!s.chatgpt) + (keyOpen ? claudeKeyBox(false) : '') + (state.setupProvider && !signingIn ? claudeProviderBox(false) : '');
   const loginBox = signingIn ? `<div class="card setup-login">
       <ol>
         <li><a class="btn primary" href="${esc(state.setupLogin.url)}" target="_blank" rel="noopener">${tr('Open the sign-in page')}</a><span class="muted">${tr('Sign in, allow access, and copy the code it shows.')}</span></li>
@@ -666,7 +671,7 @@ function drawSetup() {
     ${PAGE_BACK}
     <div class="section-head"><div><h1>${tr('Setup')}</h1>${ready || project || responses || s.chatgpt ? '' : `<p>${tr('One step and botdot is ready.')}</p>`}</div></div>
     ${s.chatgpt ? '<div id="chatgpt-setup"></div>' : ''}
-    ${claude}${loginBox}${project}${mistral}${responses}
+    ${claude}${loginBox}${project}${mistral}${google}${responses}
     ${chiefNameSetupItem(s)}
     ${adv ? computers : ''}${phone}${tz}
     ${adv ? `<h3 class="page-sub">${tr('Extras')}</h3>
@@ -696,6 +701,10 @@ function drawSetup() {
   wireMistralKey(root, mistralKey, async (status, error) => {
     if (!error) { await renderSetup(true); return; }
     $('[data-mistral-key-status]', root).textContent = projectKeyLine(status);
+  });
+  wireGoogleSignIn($('[data-google-sign-in]', root), googleSignIn, async (status, error) => {
+    if (!error) { await renderSetup(true); return; }
+    $('[data-google-status]', root).textContent = googleLine(status);
   });
   onClick('#restore-open', openRestoreDialog);
   onClick('#claude-login', async (e) => {
@@ -774,7 +783,7 @@ async function finishSetup() {
   } catch (err) {
     if (err.status === 400) { toast(err.message, true); return; }
   }
-  if (state.setup.openaiProjectKey?.status === 'ready' || state.setup.mistralApiKey?.status === 'ready' || state.setup.customResponses?.length) refresh();
+  if (state.setup.openaiProjectKey?.status === 'ready' || state.setup.mistralApiKey?.status === 'ready' || state.setup.agyGoogle?.status === 'ready' || state.setup.customResponses?.length) refresh();
   setView('chief');
 }
 // ---------- end of the setup question

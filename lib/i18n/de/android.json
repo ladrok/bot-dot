@@ -1654,5 +1654,12 @@
   "This is not the answer of ChatGPT that botdot waits for. Go back to botdot and start again.": "Das ist nicht die Antwort von ChatGPT, auf die botdot wartet. Kehre zu botdot zurück und starte neu.",
   "Return to botdot": "Zurück zu botdot",
   "Signed in. You can close this tab and go back to botdot.": "Angemeldet. Du kannst diesen Tab schließen und zu botdot zurückkehren.",
-  "Paste the address instead": "Stattdessen Adresse einfügen"
+  "Paste the address instead": "Stattdessen Adresse einfügen",
+  "Temporarily on hold": "Vorübergehend pausiert",
+  "Open Google's sign-in page": "Google-Anmeldeseite öffnen",
+  "Sign in and allow access. Google then shows a code, or a page that does not load. Copy the code or the address of that page.": "Melde dich an und erlaube den Zugriff. Google zeigt dir dann einen Code oder eine Seite, die nicht lädt. Kopiere den Code oder die Adresse dieser Seite.",
+  "Come back here and paste it.": "Komm hierher zurück und füge ihn ein.",
+  "The code or the page address": "Der Code oder die Seitenadresse",
+  "Sign in with Google": "Mit Google anmelden",
+  "Work on Google models will wait until you sign in again or choose another model.": "Arbeit mit Google-Modellen wartet, bis du dich erneut anmeldest oder ein anderes Modell wählst."
 }

@@ -438,6 +438,14 @@ fun SettingsScreen(
                     }
                 }
 
+                val googleSignIn = setup?.agyGoogle
+                if (modelApi != null && googleSignIn != null) FoldSection("Google", googleSignIn.label) {
+                    GoogleSignInControls(modelApi, googleSignIn) { updated ->
+                        setup = setup?.copy(agyGoogle = updated)
+                        runCatching { modelApi.settings() }.onSuccess { info = it; edit = it.settings }
+                    }
+                }
+
                 ProviderSettings()
 
                 val responses = setup?.customResponses

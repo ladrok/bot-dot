@@ -763,5 +763,12 @@
   "This is not the answer of ChatGPT that botdot waits for. Go back to botdot and start again.": "botdot が待っている ChatGPT の応答ではありません。botdot に戻って、最初からやり直してください。",
   "Return to botdot": "botdot に戻る",
   "Signed in. You can close this tab and go back to botdot.": "サインインしました。このタブを閉じて botdot に戻れます。",
-  "Paste the address instead": "代わりにアドレスを貼り付ける"
+  "Paste the address instead": "代わりにアドレスを貼り付ける",
+  "Temporarily on hold": "一時停止中",
+  "Open Google's sign-in page": "Googleのサインインページを開く",
+  "Sign in and allow access. Google then shows a code, or a page that does not load. Copy the code or the address of that page.": "サインインしてアクセスを許可してください。Googleがコード、または読み込まれないページを表示します。コードかそのページのアドレスをコピーしてください。",
+  "Come back here and paste it.": "ここに戻って貼り付けてください。",
+  "The code or the page address": "コードまたはページのアドレス",
+  "Sign in with Google": "Googleでサインイン",
+  "Work on Google models will wait until you sign in again or choose another model.": "Googleモデルでの作業は、再度サインインするか別のモデルを選ぶまで待機します。"
 }

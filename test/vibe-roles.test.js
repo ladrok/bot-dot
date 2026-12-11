@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { test } = require('node:test');
 const { fakeConnectedApp, makeBot, startServer, waitFor, writeData } = require('./helpers');
-const { mistralProvider, textReply, streamReply, modelId, model, first, answer } = require('./fixtures/mistral-api-key');
+const { mistralProvider, textReply, streamReply, modelId, model, first, second, answer } = require('./fixtures/mistral-api-key');
 
 const bin = process.env.BOT_DOT_NATIVE_VIBE_APP_SERVER || path.join(__dirname, 'fixtures', 'fake-vibe-app-server.js');
 const broker = process.env.BOT_DOT_TEST_VIBE_BROKER === '1';
@@ -366,4 +366,54 @@ test('removing a Board card stops its active Vibe build', { timeout: 45_000 }, a
   await waitFor(() => building, { what: 'the Vibe card build' });
   assert.equal((await srv.api(`/company/cards/${id}`, { method: 'DELETE' })).status, 200);
   await waitFor(() => closed, { what: 'the Vibe build’s model request to close', timeout: 6000 });
+});
+
+test('changing the Mistral key ends the Chief’s active work on the old connection', { timeout: 60_000 }, async (t) => {
+  const held = new Set(), closed = new Set();
+  const { srv, provider } = await setup(t, (res, body) => {
+    const system = body.messages[0]?.content;
+    if (system === 'Reply with OK.') return false;
+    const asking = body.messages.some(message => String(message.content).includes('<ask>'));
+    const card = system?.includes('```card') && asking;
+    const last = String(body.messages.at(-1)?.content || '');
+    if (last.includes('Reply after reconnecting.')) { textReply(res, body.model, answer); return true; }
+    const slot = card ? 'card' : last.includes('Hold this Chief reply.') ? 'chat' : body.tools?.some(tool => tool.function.name === 'get_run') && !asking ? 'look' : null;
+    if (slot) {
+      held.add(slot);
+      res.once('close', () => closed.add(slot));
+    } else textReply(res, body.model, '{"title":"Fixture count","questions":[],"reads":"own"}');
+    return true;
+  }, { BOT_DOT_LOOK_ON_DEMAND: '1', BOT_DOT_CARDS_EVERY_MS: '100' });
+  await srv.api('/settings/quiet-hours', { method: 'PUT', body: { start: 0, end: 0 } });
+  await srv.api('/settings', { method: 'PUT', body: { chiefModel: modelId } });
+  const looking = srv.api('/chief/look', { method: 'POST', body: { kind: 'look' } });
+  await waitFor(() => held.has('look'), { what: 'the Chief look on the first key' });
+  assert.equal((await srv.api('/company', { method: 'POST', body: { start: 'Plan the fixture project.' } })).status, 201);
+  const company = (await srv.api('/company')).data.company;
+  writeData(path.join(srv.data, 'company.json'), { ...company, phase: 'running', startedAt: new Date().toISOString() });
+  const added = await srv.api('/company/cards', { method: 'POST', body: { ask: 'Read the fixture count.' } });
+  assert.equal(added.status, 201, JSON.stringify(added.data));
+  const cardId = added.data.cards.at(-1).id;
+  await waitFor(() => held.has('card'), { what: 'the card build on the first key' });
+  const id = (await srv.api('/chief/chats', { method: 'POST' })).data.id;
+  const route = `/chief/chats/${id}`;
+  const send = text => srv.api(`${route}/messages`, { method: 'POST', body: { text } });
+  assert.equal((await send('Hold this Chief reply.')).status, 201);
+  await waitFor(() => held.has('chat'), { what: 'the Chief chat on the first key' });
+
+  assert.equal((await srv.api('/setup/mistral-api-key', { method: 'PUT', body: { key: second } })).status, 200);
+  await waitFor(() => closed.size === 3, { what: 'all three old model requests to close' });
+  assert.deepEqual((await looking).data, { looked: true, posted: false, failed: true });
+  const response = () => srv.api(route).then(({ data }) => !data.busy && data.messages.at(-1));
+  const ended = await waitFor(response, { what: 'the Chief’s interrupted chat reply' });
+  assert.match(ended.error, /The model connection changed/);
+  const card = await waitFor(async () => {
+    const { data } = await srv.api('/company');
+    return data.company.cards.find(card => card.id === cardId && card.error);
+  }, { what: 'the Board card to report the interrupted build' });
+  assert.equal(card.error, 'Stopped');
+
+  assert.equal((await send('Reply after reconnecting.')).status, 201);
+  assert.equal((await waitFor(response, { what: 'the Chief’s reply on the new key' })).text, answer);
+  assert.equal(provider.requests.at(-1).key, second);
 });

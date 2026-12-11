@@ -8,61 +8,12 @@ const { test } = require('node:test');
 const { spawnSync, execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 const { startServer, makeBot, waitFor } = require('./helpers');
-const { gateway } = require('./fixtures/fake-gemini-gateway');
 const { agyBinary } = require('./fixtures/agy-binary');
-
-const BROKER = process.env.BOT_DOT_TEST_AGY_BROKER === '1';
-const MODEL = 'agy-fixture';
-const ANSWER = 'The pilot found exactly zero scheduled jobs.';
-const PLANTED = ['AGENTS.md', 'GEMINI.md'];
-const INERT = ['manage_task', 'list_resources', 'read_resource'];
-
-// Which tool results the model got, as the text agy sent it.
-const textOf = (response) => JSON.stringify(response?.response ?? response ?? '');
-
-async function pilot(t, { respond, env = {}, plant = false } = {}) {
-  const found = await agyBinary();
-  if (found.skip) return t.skip(found.skip) ?? null;
-  const gw = await gateway({ models: [MODEL, 'agy-other'], respond });
-  t.after(() => gw.close());
-  const setup = await startServer({ broker: BROKER });
-  let bot, other;
-  try {
-    bot = await makeBot(setup, { name: 'Agy pilot', prompt: 'PILOT_ASSIGNMENT: Check scheduled jobs for the owner.', systemPrompt: 'PILOT_RULE: Only answer about these jobs.' });
-    other = await makeBot(setup, { name: 'Another bot' });
-  } finally { await setup.stop(); }
-  if (plant) {
-    // Instruction files of the places agy reads them from, and of the ones a bot or the owner has: none of them may reach the model.
-    for (const folder of [setup.data, path.join(setup.data, 'workspaces', bot.id), path.join(setup.dir, 'home'), setup.dir, path.dirname(setup.dir)]) {
-      for (const name of PLANTED) { try { fs.writeFileSync(path.join(folder, name), `PLANTED_${name}_RULE`); } catch { /* not ours to write */ } }
-    }
-  }
-  const srv = await startServer({ dir: setup.dir, broker: BROKER, env: {
-    BOT_DOT_AGY_PILOT_BOT: bot.id,
-    BOT_DOT_AGY_MODEL: MODEL,
-    AGY_BIN: found.bin,
-    BOT_DOT_AGY_TEST_GATEWAY: gw.url,
-    BOT_DOT_RUNS_MAX: '1',
-    ...env,
-  } });
-  t.after(() => srv.stop());
-  const run = async (prompt, who = bot) => {
-    const response = await srv.api(`/bots/${who.id}/run`, { method: 'POST', body: { prompt } });
-    assert.equal(response.status, 201, JSON.stringify(response.data));
-    return response.data;
-  };
-  const finished = (id, timeout = 60_000) => waitFor(async () => {
-    const { data } = await srv.api(`/runs/${id}`);
-    return data.status && !['running', 'queued'].includes(data.status) ? data : null;
-  }, { what: `run ${id} to finish`, timeout });
-  const area = () => BROKER ? path.join(srv.data, 'homes', bot.id) : path.join(srv.data, 'run-config');
-  const folders = () => fs.existsSync(area()) ? fs.readdirSync(area()).filter((name) => name.startsWith('botdot-agy-')) : [];
-  return { srv, bot, other, run, finished, gw, area, folders };
-}
+const { BROKER, MODEL, ANSWER, INERT, textOf, pilot, tokenOf } = require('./fixtures/agy-pilot');
 
 // The model asks for botdot's tool, then answers from what it got.
 const listJobsThenAnswer = (answer = ANSWER) => async (call) => {
-  if (!call.response) call.send([{ functionCall: { name: 'mcp_botdot_list_jobs', args: { toolSummary: 'listing jobs' } } }]);
+  if (!call.response) call.send([{ functionCall: { name: 'mcp_self_list_jobs', args: { toolSummary: 'listing jobs' } } }]);
   else call.send([{ text: answer.slice(0, 20) }, { text: answer.slice(20) }]);
   call.end();
 };
@@ -81,8 +32,8 @@ test('the selected bot answers a chat through agy and botdot\'s tool, with its i
   assert.match(events, /mcp__self__list_jobs/);
   const turns = gw.turns();
   assert.ok(turns.some((r) => r.response), 'the model got the tool\'s result');
-  // The tools the model is offered: botdot's one, and three of agy's that do nothing without a task or a resource (INERT below).
-  assert.ok(turns.every((r) => r.names.includes('mcp_botdot_list_jobs') && r.names.every((name) => ['mcp_botdot_list_jobs', ...INERT].includes(name))), JSON.stringify(turns.map((r) => r.names)));
+  // The tools the model is offered: botdot's own (and `call_mcp_tool` for those it lists in its instructions), and three of agy's that do nothing without a task or a resource (INERT below).
+  assert.ok(turns.every((r) => r.names.includes('mcp_self_list_jobs') && r.names.every((name) => /^mcp_[a-z]+_/.test(name) || ['call_mcp_tool', ...INERT].includes(name))), JSON.stringify(turns.map((r) => r.names)));
   for (const mark of ['PILOT_ASSIGNMENT', 'PILOT_REQUEST', 'PILOT_RULE']) assert.ok(turns.some((r) => r.text.includes(mark)), mark);
   assert.doesNotMatch(gw.requests.map((r) => r.text).join('\n'), /PLANTED_/);
 });
@@ -145,11 +96,6 @@ test('no instruction file, rule, skill or setting of the sign-in folder reaches 
   await waitFor(() => folders().length === 0, { what: 'the run folder to be removed' });
 });
 
-// What the run's private folder tells agy about botdot's tools: the run's token is here, and in no model request.
-const tokenOf = (folder) => {
-  const config = JSON.parse(fs.readFileSync(path.join(folder, 'gemini', 'config', 'mcp_config.json'), 'utf8'));
-  return /Bearer ([0-9a-f]+)/.exec(config.mcpServers.botdot.headers.Authorization)[1];
-};
 // A call to botdot's tool route with a run's token. Under the broker the token is for its bot's own user alone (a caller that
 // is the owner's gets a 401 whatever the token), so the call is made as that user, as agy's process makes it.
 const botUid = (srv, bot) => JSON.parse(fs.readFileSync(path.join(srv.data, 'identities.json'), 'utf8')).bots[bot.id];
@@ -240,12 +186,12 @@ test('agy\'s built-in tools cannot run: the model is not offered them, and askin
   for (const [name, answer] of answers) assert.match(answer, new RegExp(`unknown tool: .{1,4}${name}`), `${name}: ${answer}`);
   for (const file of markers) assert.equal(fs.existsSync(file), false, `${file} was made`);
   // What the model was offered is botdot's tool and three that do nothing here.
-  for (const turn of p.gw.turns()) assert.ok(turn.names.every((name) => name === 'mcp_botdot_list_jobs' || INERT.includes(name)), turn.names.join());
+  for (const turn of p.gw.turns()) assert.ok(turn.names.every((name) => /^mcp_[a-z]+_/.test(name) || ['call_mcp_tool', ...INERT].includes(name)), turn.names.join());
   assert.equal(p.folders().length === 0 || await waitFor(() => p.folders().length === 0, { what: 'the folder to go' }), true);
 });
 
 test('the three tools of agy\'s that stay in the list do nothing for the model', { timeout: 120_000 }, async (t) => {
-  const calls = [['manage_task', { Action: 'list' }], ['list_resources', { ServerName: 'botdot' }], ['read_resource', { ServerName: 'botdot', Uri: 'file:///etc/hosts' }]];
+  const calls = [['manage_task', { Action: 'list' }], ['list_resources', { ServerName: 'self' }], ['read_resource', { ServerName: 'self', Uri: 'file:///etc/hosts' }]];
   const answers = [];
   let step = 0;
   const p = await pilot(t, { respond: async (call) => {
@@ -264,7 +210,7 @@ test('the three tools of agy\'s that stay in the list do nothing for the model',
 // A botdot tool call that waits longer than agy's own limit of 3 minutes. The limit is `timeoutSeconds` of the run's mcp_config.json,
 // which botdot sets (lib/agy-run.js TOOL_SECONDS: 15 minutes). Here the setting and the wait are in seconds, to see that the setting decides.
 const jobsAnswer = (answers) => async (call) => {
-  if (!call.response) call.send([{ functionCall: { name: 'mcp_botdot_list_jobs', args: { toolSummary: 'listing jobs' } } }]);
+  if (!call.response) call.send([{ functionCall: { name: 'mcp_self_list_jobs', args: { toolSummary: 'listing jobs' } } }]);
   else { answers.push(textOf(call.response)); call.send([{ text: ANSWER }]); }
   call.end();
 };

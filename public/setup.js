@@ -365,6 +365,7 @@ const setupModelReady = (s) => (s.modelReady ?? (s.chatgptReady || s.claude?.log
 const opensSetup = (s) => !!s && (!s.done || (!s.chatgptModel && !setupModelReady(s)));
 
 const PROJECT_KEY_PATH = '/setup/openai-project-key';
+const MISTRAL_KEY_PATH = '/setup/mistral-api-key';
 const CUSTOM_RESPONSES_PATH = '/setup/custom-responses';
 const customChatCompletions = () => state.features?.includes('custom-chat-completions');
 const customConnectionsTitle = () => customChatCompletions() ? tr('Custom model connections') : tr('Custom Responses');
@@ -495,8 +496,7 @@ function projectKeyLine(connection) {
   return tr('Not connected');
 }
 
-function wireOpenAIProjectKey(root, connection, changed) {
-  const area = $('[data-openai-project-key]', root);
+function wireModelKey(area, connection, { path, connect }, changed) {
   if (!area || !connection) return;
   let editing = false;
   function draw(error = '') {
@@ -504,7 +504,7 @@ function wireOpenAIProjectKey(root, connection, changed) {
         <label class="field"><span>${tr('API key')}</span><input type="password" name="key" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="4096" required></label>
         <div class="provider-actions"><button type="button" class="link-btn muted" data-key-cancel>${tr('Cancel')}</button><button type="submit" class="btn primary">${tr('Verify and save')}</button></div>
       </form>` : `<div class="setup-actions">
-        <button type="button" class="btn sm" data-key-edit>${connection.key ? tr('Replace key') : tr('Connect OpenAI')}</button>
+        <button type="button" class="btn sm" data-key-edit>${connection.key ? tr('Replace key') : connect}</button>
         ${connection.key ? `<button type="button" class="link-btn" data-key-check>${tr('Verify key')}</button><button type="button" class="link-btn" data-key-remove>${tr('Remove key')}</button>` : ''}
       </div>`}<p class="muted" role="status" ${error ? '' : 'hidden'}>${esc(error)}</p>`;
     const form = $('form', area);
@@ -534,10 +534,10 @@ function wireOpenAIProjectKey(root, connection, changed) {
     message.hidden = false;
     message.textContent = tr('Checking…');
     let error = '';
-    try { connection = await api(PROJECT_KEY_PATH, { method, body }); editing = false; }
+    try { connection = await api(path, { method, body }); editing = false; }
     catch (e) {
       error = e.message;
-      if (method === 'POST') connection = await api(PROJECT_KEY_PATH).catch(() => connection);
+      if (method === 'POST') connection = await api(path).catch(() => connection);
     }
     if (area.isConnected) {
       await changed(connection, error);
@@ -546,6 +546,14 @@ function wireOpenAIProjectKey(root, connection, changed) {
   }
   draw();
 }
+function wireOpenAIProjectKey(root, connection, changed) {
+  wireModelKey($('[data-openai-project-key]', root), connection, { path: PROJECT_KEY_PATH, connect: tr('Connect OpenAI') }, changed);
+}
+
+function wireMistralKey(root, connection, changed) {
+  wireModelKey($('[data-mistral-api-key]', root), connection, { path: MISTRAL_KEY_PATH, connect: tr('Connect {app}', { app: 'Mistral' }) }, changed);
+}
+
 // Setup's Claude item: signed in, a check that could not tell (its sentence, and the way to sign in stays), or the step to do.
 // keyOpen: the API key's box is open.
 function claudeSetupItem(c, signingIn, keyOpen = false, hasProjectKey = false, hasPlan = false) {
@@ -595,12 +603,17 @@ function drawSetup() {
     state: ['ready', 'limited'].includes(projectKey.status) ? 'ok' : 'todo', icon: '', title: tr('OpenAI project key'),
     body: `<span data-project-key-status>${esc(projectKeyLine(projectKey))}</span><div data-openai-project-key></div>`,
   }) : '';
+  const mistralKey = s.mistralApiKey;
+  const mistral = state.features?.includes('mistral-api-key') && mistralKey ? setupItem({
+    state: ['ready', 'limited'].includes(mistralKey.status) ? 'ok' : 'todo', icon: '', title: 'Mistral',
+    body: `<span data-mistral-key-status>${esc(projectKeyLine(mistralKey))}</span><div data-mistral-api-key></div>`,
+  }) : '';
   const responses = state.features?.includes('custom-responses') && Array.isArray(s.customResponses) ? setupItem({
     state: s.customResponses.some(({ status }) => status !== 'invalid') ? 'ok' : 'off', icon: '', title: customConnectionsTitle(),
     body: '<div data-custom-responses></div>',
   }) : '';
   const keyOpen = !!state.setupKey && !signingIn;
-  const claude = claudeSetupItem(c, signingIn, keyOpen, !!(project || responses), !!s.chatgpt) + (keyOpen ? claudeKeyBox(false) : '') + (state.setupProvider && !signingIn ? claudeProviderBox(false) : '');
+  const claude = claudeSetupItem(c, signingIn, keyOpen, !!(project || mistral || responses), !!s.chatgpt) + (keyOpen ? claudeKeyBox(false) : '') + (state.setupProvider && !signingIn ? claudeProviderBox(false) : '');
   const loginBox = signingIn ? `<div class="card setup-login">
       <ol>
         <li><a class="btn primary" href="${esc(state.setupLogin.url)}" target="_blank" rel="noopener">${tr('Open the sign-in page')}</a><span class="muted">${tr('Sign in, allow access, and copy the code it shows.')}</span></li>
@@ -653,7 +666,7 @@ function drawSetup() {
     ${PAGE_BACK}
     <div class="section-head"><div><h1>${tr('Setup')}</h1>${ready || project || responses || s.chatgpt ? '' : `<p>${tr('One step and botdot is ready.')}</p>`}</div></div>
     ${s.chatgpt ? '<div id="chatgpt-setup"></div>' : ''}
-    ${claude}${loginBox}${project}${responses}
+    ${claude}${loginBox}${project}${mistral}${responses}
     ${chiefNameSetupItem(s)}
     ${adv ? computers : ''}${phone}${tz}
     ${adv ? `<h3 class="page-sub">${tr('Extras')}</h3>
@@ -679,6 +692,10 @@ function drawSetup() {
   wireOpenAIProjectKey(root, projectKey, async (status, error) => {
     if (!error) { await renderSetup(true); return; }
     $('[data-project-key-status]', root).textContent = projectKeyLine(status);
+  });
+  wireMistralKey(root, mistralKey, async (status, error) => {
+    if (!error) { await renderSetup(true); return; }
+    $('[data-mistral-key-status]', root).textContent = projectKeyLine(status);
   });
   onClick('#restore-open', openRestoreDialog);
   onClick('#claude-login', async (e) => {
@@ -757,7 +774,7 @@ async function finishSetup() {
   } catch (err) {
     if (err.status === 400) { toast(err.message, true); return; }
   }
-  if (state.setup.openaiProjectKey?.status === 'ready' || state.setup.customResponses?.length) refresh();
+  if (state.setup.openaiProjectKey?.status === 'ready' || state.setup.mistralApiKey?.status === 'ready' || state.setup.customResponses?.length) refresh();
   setView('chief');
 }
 // ---------- end of the setup question

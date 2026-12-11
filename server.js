@@ -14,6 +14,8 @@ const path = require('path');
 const { Readable } = require('stream'); // a held request of the Chief's, done on the owner's yes (replayAsChief)
 const B = require('./lib/bots');
 const chatgptPlan = require('./lib/chatgpt-plan');
+const mistral = require('./lib/mistral-api-key');
+const vibeRuntime = require('./lib/vibe-runtime');
 const boatStream = require('./lib/boat-stream');
 const botFiles = require('./lib/bot-files'); // a bot's files, for a held card's title (#235)
 const audit = require('./lib/audit').create(B.DATA_DIR);
@@ -436,7 +438,7 @@ async function versionInfo() {
   const u = await updates.status().catch(() => null);
   const revision = u?.version?.revision || GIT_REV;
   // whatsNew: the newest note this version ships, so the front door can say what a waiting update brings (#303).
-  return { app: 'bot-dot', version: PKG_VERSION, revision, short: revision ? revision.slice(0, 7) : null, apiVersion: API_VERSION, features: [...(UPDATES_BY_ADMIN ? FEATURES.filter((f) => f !== 'updates') : FEATURES), ...(push.relayOn() ? ['apns-push'] : [])], docker: fs.existsSync('/.dockerenv'), boat: B.boatReady(), android: withoutFile(androidApp() || {}), whatsNew: whatsNew.newest(), web: pageStamp() };
+  return { app: 'bot-dot', version: PKG_VERSION, revision, short: revision ? revision.slice(0, 7) : null, apiVersion: API_VERSION, features: [...(UPDATES_BY_ADMIN ? FEATURES.filter((f) => f !== 'updates') : FEATURES), ...(push.relayOn() ? ['apns-push'] : []), ...(vibeRuntime.available() ? [mistral.CONNECTION] : [])], docker: fs.existsSync('/.dockerenv'), boat: B.boatReady(), android: withoutFile(androidApp() || {}), whatsNew: whatsNew.newest(), web: pageStamp() };
 }
 
 // What needs the owner, now: for the feed's first message and to notice changes.
@@ -605,6 +607,29 @@ function projectKeyFailed(version, status, retryAfter) {
   if (!B.settings.projectKey.current(version)) return;
   if (status === 401 && B.settings.projectKey.invalidate(version)) projectKeyChanged();
   if (status === 429) modelLimit(PROJECT_KEY, retryAfter);
+}
+function mistralStatus() {
+  const view = B.settings.mistralKey.status();
+  const backAt = B.limitBackAt(mistral.CONNECTION);
+  return view.status === 'ready' && backAt ? { ...view, status: 'limited', backAt } : view;
+}
+function mistralChanged({ revoke, remove = false, reset = false } = {}) {
+  if (revoke) {
+    vibeRoute.revoke(revoke);
+    B.stopAllRuns(remove ? 'model-connection-removed' : 'model-connection-changed', mistral.CONNECTION, revoke);
+  }
+  if (reset) B.clearLimit(mistral.CONNECTION);
+  if (B.settings.mistralKey.ready()) B.connectionBack(mistral.CONNECTION);
+  modelHoldsChanged();
+}
+function mistralFailed(version, status, retryAfter, token) {
+  const key = B.settings.mistralKey;
+  if (!key.current(version)) return;
+  if (status === 429) modelLimit(mistral.CONNECTION, retryAfter);
+  if (status === 401 && key.invalidate(version)) {
+    vibeRoute.revoke(version, token);
+    modelHoldsChanged();
+  }
 }
 function modelLimit(connection, retryAfter) {
   const now = Date.now();
@@ -970,7 +995,7 @@ const ctx = { ACCOUNT, audit, watches, storage, secretFiles, callKeys, callRefus
   UPDATES_BY_ADMIN, BY_ADMIN, board: dashboard.valueOf(), asks, connectorApprovals, irreversibleSteps,
   withdrawCards: require('./lib/withdraw-cards').create({ asks, loginRequests, connectorApprovals, irreversibleSteps, roomRuns }), roomRuns, backups, backupAlert, updateOffer, connectedApps, tools, chiefReview, connectAsks, PORT,
   ALLOWED_HOSTS, callAddresses, androidApp, versionInfo, sawClaude, claudeStatus, saysHeld, projectKeyChanged, projectKeyStatus,
-  customResponsesChanged, customResponsesStatus, modelHoldsChanged, streamEvents,
+  customResponsesChanged, customResponsesStatus, mistralChanged, mistralStatus, modelHoldsChanged, streamEvents,
   chiefChatOf, doHeldAction, holdAfterWeb, push, unlockWanted: () => unlockWanted, setUnlockWanted: (v) => { unlockWanted = v; },
   fromFrontDoor: (req) => !!req.socket[FROM_FRONT_DOOR], activity, updateIdle, ...shared };
 // A bot's computer and its jobs: bots.js and vault.js hand those requests on to them.
@@ -982,6 +1007,7 @@ const drops = require('./lib/routes/drops').create(ctx);
 const ownPcRoutes = require('./lib/routes/own-pc').create(ctx); // an own PC's line and connector reach marked requests only (ADR 330)
 const mcpRoute = require('./lib/routes/mcp').create(ctx); // the run's tool servers, over MCP's Streamable HTTP (ADR 270)
 const codexRoute = require('./lib/routes/codex'); // a run's model traffic, with the project key held by botdot (ADR 338)
+const vibeRoute = require('./lib/routes/vibe');
 const chatgptRoute = require('./lib/routes/chatgpt');
 const chatgptBrowser = require('./lib/chatgpt-loopback');
 const ROUTES = [
@@ -1117,7 +1143,7 @@ function gate(req) {
     // A replay's computer tools (ADR 104): the key of a copy made for one of this bot's replays.
     if (p.startsWith(COPY_PATH)) return B.replayComputers.byKey(req.headers['x-replay-key'])?.botId === who.bot ? null : "That replay key isn't this bot's.";
     if (p.startsWith(mcpSessions.PATH)) return null; // the run's tools served by botdot (ADR 270): its route checks the token, and that it is this bot's
-    if (p === codexRoute.PATH) return null; // the route checks the token and its principal
+    if (p === codexRoute.PATH || p === vibeRoute.PATH) return null; // the route checks the token and its principal
     if (!BOT_PATHS.some((pre) => p === pre || p.startsWith(`${pre}/`))) return "Bots can only use their own run's tools.";
     const session = B.runSession(req.headers['x-run-token'] || req.headers['x-vault-token']) || replayOf(req, p);
     if (!session || session.botId !== who.bot) return "That run key isn't this bot's.";
@@ -1133,7 +1159,7 @@ function gate(req) {
   if (p.startsWith(COPY_PATH) && B.replayComputers.byKey(req.headers['x-replay-key'])) return null;
   if (replayOf(req, p)) return null;
   if (p.startsWith(mcpSessions.PATH)) return null; // the run's tools served by botdot (ADR 270): its route checks the token
-  if (p === codexRoute.PATH) return null;
+  if (p === codexRoute.PATH || p === vibeRoute.PATH) return null;
   // The tools of a Chief turn that has connected apps, with that turn's own token (ADR 047): only their routes.
   if ((p === '/api/connectors/session' || p.startsWith('/api/connectors/session/')) && connectorApprovals.chiefSession(req.headers['x-run-token'])) return null;
   if (p === '/api/version' && req.method === 'GET') return null;
@@ -1258,6 +1284,11 @@ async function handle(req, res) {
   if (called) return takeCall(req, res, called);
   if (url.pathname === codexRoute.PATH) return codexRoute.forward(req, res, {
     who: B.identity.identify(req.socket), enabled: B.identity.enabled, fromFrontDoor: req.socket[FROM_FRONT_DOOR], projectKeyFailed, customResponsesFailed,
+  });
+  if (url.pathname === vibeRoute.PATH) return vibeRoute.forward(req, res, {
+    local: req.socket.remoteAddress === '127.0.0.1', fromFrontDoor: req.socket[FROM_FRONT_DOOR],
+    enabled: B.identity.enabled, who: B.identity.identify(req.socket),
+    mistralCurrent: B.settings.mistralKey.current, mistralFailed,
   });
   // Custom header forces a CORS preflight (which we never approve) on cross-site writes.
   if (req.method !== 'GET' && req.headers['x-bot-dot'] !== '1') return send(res, 403, { error: 'Missing X-Bot-Dot header' });

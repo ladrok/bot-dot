@@ -11,6 +11,9 @@ ARG NODE_IMAGE=node:24-bookworm-slim@sha256:01d566e8d94d8c619591d78652babfccd3c6
 ARG LLAMA_IMAGE=ghcr.io/ggml-org/llama.cpp:server@sha256:f9115c95639e60abc09d4ea83b26fd4d56c66aa1174594393335a514da00c283
 ARG DOCKER_CLI_IMAGE=docker:29.7.2-cli@sha256:3f4743208d2338c934d7b8bcfbe1bb54c0b2355c510ad5e0f31c0c4a54bd704e
 
+ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.9.21@sha256:15f68a476b768083505fe1dbfcc998344d0135f0ca1b8465c4760b323904f05a
+
+FROM ${UV_IMAGE} AS uv
 FROM ${NODE_IMAGE} AS node
 FROM ${DOCKER_CLI_IMAGE} AS dockercli
 
@@ -53,6 +56,14 @@ RUN npm install -g @anthropic-ai/claude-code@2.1.331 @openai/codex@0.174.0 @bitw
  && npm cache clean --force \
  && claude --version && test "$(codex --version)" = 'codex-cli 0.174.0' && bw --version
 
+# Vibe's app-server runs on a private Python, separate from the Python bots use for documents.
+RUN --mount=from=uv,source=/uv,target=/usr/local/bin/uv \
+    export UV_NO_CACHE=1 UV_PYTHON_INSTALL_DIR=/opt/vibe-python \
+ && uv python install 3.12.12 \
+ && uv venv --python 3.12.12 /opt/vibe \
+ && uv pip install --python /opt/vibe/bin/python 'mistral-vibe==3.2.2' \
+ && /opt/vibe/bin/python -c "from vibe import __version__; assert __version__ == '3.2.2'"
+
 # micromamba, for the tools user alone (UID 60400, lib/privilege-broker.js): the broker runs it to install a
 # bot's tools; a bot and the Chief cannot run it.
 COPY --from=micromamba --chown=60400:60400 --chmod=0550 /micromamba /usr/local/bin/micromamba
@@ -80,6 +91,7 @@ ENV NODE_ENV=production \
     EMBED_MODEL_FILE=/opt/models/bge-m3-q8_0.gguf \
     CLAUDE_BIN=/usr/local/bin/claude \
     CODEX_BIN=/usr/local/bin/codex \
+    VIBE_APP_SERVER_BIN=/opt/vibe/bin/vibe-app-server \
     MICROMAMBA_BIN=/usr/local/bin/micromamba \
     PORT=4747
 

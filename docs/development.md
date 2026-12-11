@@ -30,6 +30,23 @@ botdot is only reached through its front door (ADR 028), so `npm start` runs bot
 - **Tool servers.** A bot's run, a Chief turn and a Chief look reach their tools at `/api/mcp/<server>`, which botdot answers itself, so no Node process starts for them ([ADR 270](adr/270-a-runs-tools-are-served-by-botdot-itself-over-mcps-streamable-http.md)). `BOT_DOT_MCP=stdio` starts the processes again (`lib/self-mcp.js` and the others), as a way back if a version of Claude Code does not take an HTTP MCP server; `BOT_DOT_MCP_KEEPALIVE_MS` (default 20000) is how often a call that takes long sends a comment. The tests start their servers with `BOT_DOT_MCP=stdio`, and the tests of the route (`test/mcp-http.test.js`) set it to `http`.
 - **Security.** By default the server listens on 127.0.0.1 only. It rejects unknown Host headers and write requests that lack its custom header, so other websites can't trigger bots.
 
+## Mistral connection
+
+Set `BOT_DOT_VIBE_ENABLED=1` on a self-hosted account and recreate the account server. In development, install the pinned Vibe package and set `VIBE_APP_SERVER_BIN` as below. The server then offers Mistral in Setup and Models. Connect an account API key there and choose one of the verified models for a bot.
+
+For deterministic verification, run `BOT_DOT_NATIVE_VIBE_APP_SERVER=/path/to/vibe-app-server node --test test/mistral-api-key.test.js`. The two Linux server-image checks in the Install workflow also run this suite with the privilege broker.
+
+## Vibe pilot
+
+Use one test bot with synthetic data. Pick its ID and a Mistral model ID available to the account's API key.
+
+- **Installed server.** Set `BOT_DOT_VIBE_PILOT_BOT` and `BOT_DOT_VIBE_MODEL` in the account's Compose `.env` and recreate its server container. The image ships Vibe 3.2.2. Add `vibe-api-key` beside `/config/vault.key` in the account's configuration volume, owned by the botdot server user (UID 60000) with mode `0600`. Remove `BOT_DOT_VIBE_PILOT_BOT` and recreate the container to turn the pilot off.
+- **Development server.** Run `uv tool install --python 3.12 mistral-vibe==3.2.2`, set the same two variables and set `VIBE_APP_SERVER_BIN` to the absolute path to `vibe-app-server`. Add the key to `vibe-api-key` beside `vault.key` (normally in `~/.config/bot-dot/`) with mode `0600` and start the server without root.
+
+Send a text message in the selected bot's own chat. The pilot can reply and list the bot's jobs. To test with a loopback model without a Mistral key, run `BOT_DOT_NATIVE_VIBE_APP_SERVER=/path/to/vibe-app-server BOT_DOT_NATIVE_VIBE_LONG=1 node --test test/vibe-pilot.test.js`. The two Linux server-image checks in the Install workflow run the same suite with the privilege broker.
+
+See [ADR 347](adr/347-one-installed-bot-can-reply-through-vibe.md).
+
 ## Tests
 
 `npm test` runs them, except the installer's (`test/installer*.test.js`: install.sh on a stand-in machine, two thirds of all the test time, Linux only), and says so: `make installer-test` runs those alone, `BOT_DOT_INSTALLER_TESTS=1 npm test` runs everything, as CI does when a pull request changes what the installer reads and on every run that is not a pull request. It takes about 2 minutes (two tests wait out a real one-minute schedule). Each test file starts real botdot servers on free ports with scratch data folders and their own vault keys, and a stand-in for Claude (`test/fixtures/fake-claude.js`), so they never touch your data or cost anything. When they are done, `npm test` checks that no stand-in Claude of this checkout was left running, and fails if one was (`test/run.js`). They cover bots and runs, bots messaging each other, the Chief's suggestions and answer buttons, the quiet phone, backups and restoring, memory, attached files, jobs, quiet scheduled runs, the bots' computers, the vault, who may use botdot, and the apps' updates (phone and Mac).

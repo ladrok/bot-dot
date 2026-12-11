@@ -939,5 +939,9 @@
   "Choose \"api-key\" or \"subscription\". A provider's models are picked in Settings → Models.": "Escolha “api-key” ou “subscription”. Os modelos de um provedor são escolhidos em Configurações → Modelos.",
   "That is not the address ChatGPT sent your browser to.": "Esse não é o endereço para o qual o ChatGPT enviou o navegador.",
   "Signed in. You can close this tab and go back to botdot.": "Login concluído. Você pode fechar esta aba e voltar ao botdot.",
-  "ChatGPT sign-in did not finish. Go back to botdot and start again.": "A entrada no ChatGPT não foi concluída. Volte ao botdot e comece de novo."
+  "ChatGPT sign-in did not finish. Go back to botdot and start again.": "A entrada no ChatGPT não foi concluída. Volte ao botdot e comece de novo.",
+  "Connect a Mistral API key or choose another model.": "Conecte uma chave de API da Mistral ou escolha outro modelo.",
+  "This work needs another model.": "Esta tarefa precisa de outro modelo.",
+  "Mistral refused this API key.": "A Mistral recusou esta chave de API.",
+  "Could not verify the Mistral API key. Try again.": "Não foi possível verificar a chave de API da Mistral. Tente novamente."
 }

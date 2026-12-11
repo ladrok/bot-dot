@@ -921,5 +921,9 @@
   "Choose \"api-key\" or \"subscription\". A provider's models are picked in Settings → Models.": "请选择“api-key”或“subscription”。在设置 → 模型中选择提供商的模型。",
   "That is not the address ChatGPT sent your browser to.": "这不是 ChatGPT 让浏览器跳转到的地址。",
   "Signed in. You can close this tab and go back to botdot.": "已登录。你可以关闭此标签页并返回 botdot。",
-  "ChatGPT sign-in did not finish. Go back to botdot and start again.": "未完成 ChatGPT 登录。返回 botdot 重新开始。"
+  "ChatGPT sign-in did not finish. Go back to botdot and start again.": "未完成 ChatGPT 登录。返回 botdot 重新开始。",
+  "Connect a Mistral API key or choose another model.": "连接 Mistral API 密钥或选择其他模型。",
+  "This work needs another model.": "这项工作需要其他模型。",
+  "Mistral refused this API key.": "Mistral 拒绝了此 API 密钥。",
+  "Could not verify the Mistral API key. Try again.": "无法验证 Mistral API 密钥。请重试。"
 }

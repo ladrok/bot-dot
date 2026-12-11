@@ -44,6 +44,10 @@ services:
       # one; without a registry, or when unset, it is a local image, built the first time if missing.
       BOT_DOT_COMPUTER_IMAGE: ${BOT_DOT_COMPUTER_IMAGE:-}
       BOT_DOT_HELPER_SOCKET: /run/botdot/helper.sock
+      # Operator opt-in for the account's Mistral connection and the Vibe pilot.
+      BOT_DOT_VIBE_ENABLED: ${BOT_DOT_VIBE_ENABLED:-}
+      BOT_DOT_VIBE_PILOT_BOT: ${BOT_DOT_VIBE_PILOT_BOT:-}
+      BOT_DOT_VIBE_MODEL: ${BOT_DOT_VIBE_MODEL:-}
       # How long a command in Claude Code's Bash may run (ADR 131): empty is the default, 0 no limit.
       BOT_DOT_BASH_MAX_SECONDS: ${BOT_DOT_BASH_MAX_SECONDS:-}
       # The push relay the iOS app's notifications go through (ADR 150): empty sends them nothing.

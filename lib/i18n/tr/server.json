@@ -970,5 +970,9 @@
   "Choose \"api-key\" or \"subscription\". A provider's models are picked in Settings → Models.": "“api-key” veya “subscription” seç. Sağlayıcının modellerini Ayarlar → Modeller bölümünden seçebilirsin.",
   "That is not the address ChatGPT sent your browser to.": "Bu, ChatGPT'nin tarayıcıyı yönlendirdiği adres değil.",
   "Signed in. You can close this tab and go back to botdot.": "Giriş yapıldı. Bu sekmeyi kapatıp botdot'a dönebilirsin.",
-  "ChatGPT sign-in did not finish. Go back to botdot and start again.": "ChatGPT'ye giriş tamamlanmadı. botdot'a dön ve baştan başla."
+  "ChatGPT sign-in did not finish. Go back to botdot and start again.": "ChatGPT'ye giriş tamamlanmadı. botdot'a dön ve baştan başla.",
+  "Connect a Mistral API key or choose another model.": "Bir Mistral API anahtarı bağlayın veya başka bir model seçin.",
+  "This work needs another model.": "Bu iş için başka bir model gerekiyor.",
+  "Mistral refused this API key.": "Mistral bu API anahtarını reddetti.",
+  "Could not verify the Mistral API key. Try again.": "Mistral API anahtarı doğrulanamadı. Tekrar deneyin."
 }

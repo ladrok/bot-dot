@@ -1,0 +1,53 @@
+const http = require('node:http');
+const { once } = require('node:events');
+
+const model = 'mistral-small-fixture';
+const modelId = 'vibe:mistral:' + model;
+const first = 'fixture-mistral-key-1234';
+const second = 'fixture-mistral-key-5678';
+const rejected = 'fixture-mistral-key-rejected';
+const answer = 'Reply from the Mistral test provider.';
+
+async function mistralProvider() {
+  const requests = [];
+  const invalid = new Set();
+  const denied = new Set();
+  const visible = new Set([model]);
+  let held = false;
+  let closed = false;
+  const provider = http.createServer(async (req, res) => {
+    let raw = '';
+    for await (const chunk of req) raw += chunk;
+    const body = raw && JSON.parse(raw);
+    const key = req.headers.authorization?.replace(/^Bearer /, '');
+    requests.push({ path: req.url, body, key });
+    if (invalid.has(key) || ![first, second].includes(key)) return res.writeHead(401).end();
+    if (req.url === '/v1/models') return res.end(JSON.stringify({ data: [
+      ...[...visible].map(id => ({ id, capabilities: { completion_chat: true, function_calling: true } })),
+      { id: 'mistral-embed', capabilities: { embedding: true } },
+      { id: 'mistral-text-only', capabilities: { completion_chat: true } },
+      { id: 'mistral-archived', archived: true, capabilities: { completion_chat: true, function_calling: true } },
+    ] }));
+    if (req.url !== '/v1/chat/completions' || !visible.has(body?.model) || !body?.stream) return res.writeHead(400).end();
+    if (denied.has(body.model)) return res.writeHead(403).end();
+    if (body.messages.at(-1)?.content === 'HOLD_MISTRAL') {
+      held = true;
+      res.once('close', () => { closed = true; });
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+    for (const [delta, finish_reason] of [[{ role: 'assistant' }, null], [{ content: answer }, null], [{}, 'stop']]) {
+      res.write('data: ' + JSON.stringify({ id: 'fixture', object: 'chat.completion.chunk', created: 1, model: body.model,
+        choices: [{ index: 0, delta, finish_reason }], usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 } }) + '\n\n');
+    }
+    return res.end('data: [DONE]\n\n');
+  });
+  provider.listen(0, '127.0.0.1');
+  await once(provider, 'listening');
+  return { url: `http://127.0.0.1:${provider.address().port}/v1/`, requests, invalid, denied, visible,
+    held: () => held, closed: () => closed,
+    close() { provider.closeAllConnections(); return new Promise(resolve => provider.close(resolve)); },
+  };
+}
+
+module.exports = { mistralProvider, model, modelId, first, second, rejected, answer };

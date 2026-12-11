@@ -11,6 +11,7 @@ const { test } = require('node:test');
 const { startServer, makeBot, waitFor, feed } = require('./helpers');
 const { gateway } = require('./fixtures/fake-gemini-gateway');
 const { agyBinary } = require('./fixtures/agy-binary');
+const { useTool, resultOf } = require('./fixtures/agy-pilot');
 const failure = require('../lib/agy-failure');
 
 const BROKER = process.env.BOT_DOT_TEST_AGY_BROKER === '1';
@@ -57,6 +58,7 @@ async function connection(t, { models = MODELS, env = {}, enabled = true } = {})
         return call.end();
       }
       if (mode.chatFails) return call.fail(400, mode.chatFails);
+      if (mode.respond) return mode.respond(call);
       // A turn that does not answer until the client goes (`gw.hold`): work that is still running when the owner signs out.
       if (gw.hold && call.text.includes('HOLD_GOOGLE')) { while (!call.closed) await new Promise((resolve) => setTimeout(resolve, 50)); return; }
       call.send([{ text: ANSWER }]);
@@ -185,6 +187,25 @@ test('a bot on a Google model answers its owner\'s chat, and the token it renewe
   assert.ok(!c.gw.requests.some((r) => r.text.includes('GOOGLE_TILE')), 'Google was asked nothing');
   // The Chief on a Google model is not served by it yet, and does not fall back to Claude either.
   assert.equal((await srv.api('/settings', { method: 'PUT', body: { chiefModel: id('agy-fixture') } })).status, 200);
+});
+
+test('a bot on a Google model has botdot\'s tools, and the result of a tool reaches the model (ADR 355)', { timeout: 120_000 }, async (t) => {
+  const c = await connection(t);
+  if (!c) return;
+  const { srv } = c;
+  await c.signIn();
+  const bot = await makeBot(srv, { model: id('agy-fixture') });
+  let seen = null;
+  c.mode.respond = async (call) => {
+    if (!call.response) call.send([useTool(call, 'self', 'list_jobs')]);
+    else { seen = resultOf(call); call.send([{ text: 'Tool done.' }]); }
+    call.end();
+  };
+  const done = await srv.finished((await c.chat(bot, 'GOOGLE_TOOLS: what jobs do you have?')).id);
+  assert.equal(done.status, 'success', JSON.stringify(done));
+  assert.equal(done.result, 'Tool done.');
+  assert.equal(done.model, id('agy-fixture'));
+  assert.ok(seen && !/error/i.test(seen), `the model read the tool's result: ${seen}`);
 });
 
 test('Google\'s failures become plain sentences, and only a limit or a refused sign-in holds the connection', { timeout: 240_000 }, async (t) => {

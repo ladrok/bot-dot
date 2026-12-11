@@ -15,6 +15,11 @@ on:
       - compose*.yaml
       - Dockerfile
       - lib/docker-helper.js
+      - lib/vibe-*.js
+      - lib/routes/vibe.js
+      - lib/privilege-broker.js
+      - test/vibe-pilot.test.js
+      - test/fixtures/fake-vibe-app-server.js
       - front-door.js
       - lib/front-door/**
       - lib/updates.js
@@ -94,7 +99,7 @@ jobs:
         env:
           INSTALL_PREREQS_DISTRO: ${{ matrix.distro }}
 
-  # The installer uses a stand-in server image. Build the actual server on each architecture too.
+  # The installer uses a stand-in server image. Exercise the runtimes from the actual image on each architecture.
   server-image:
     name: Server image (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
@@ -111,6 +116,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: docker build --platform linux/${{ matrix.arch }} --tag botdot-ci-server .
       - run: docker run --rm --entrypoint /usr/local/bin/codex botdot-ci-server app-server --help
+      - name: Run pinned Vibe under the Linux privilege broker
+        run: >-
+          docker run --rm
+          --mount "type=bind,source=$PWD/test,target=/opt/bot-dot/test,readonly"
+          -e BOT_DOT_NATIVE_VIBE_APP_SERVER=/opt/vibe/bin/vibe-app-server
+          -e BOT_DOT_NATIVE_VIBE_LONG=1
+          -e BOT_DOT_TEST_VIBE_BROKER=1
+          botdot-ci-server node --test test/vibe-pilot.test.js
 
   # One check named as before, green when the installer and both server images passed.
   install-real:

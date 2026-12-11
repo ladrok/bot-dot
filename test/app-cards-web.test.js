@@ -289,3 +289,20 @@ test("a card drawn from a Board read that said nothing was saved is handed what 
   await f.load();
   assert.deepEqual(f.heard.at(-1)[0], { botdot: 'data', data: { items: ['saved elsewhere'] } });
 });
+
+test('a reset from this device hands nothing kept to every frame of the page here, and drops a save still waiting', async () => {
+  const p = page({ data: { items: ['milk'] } });
+  const card = held(p);
+  const full = held(p); // the same page in full screen
+  const other = held(p, { slug: 'another' });
+  await card.load(); await full.load(); await other.load();
+  card.say({ botdot: 'save', data: { items: ['milk', 'eggs'] } }); // not sent yet
+  p.stored.data = null; p.stored.rev = null; // the DELETE
+  p.AppFrame.reset('b1', 'groceries');
+  await p.run();
+  assert.deepEqual(card.heard.at(-1)[0], { botdot: 'data', data: null });
+  assert.deepEqual(full.heard.at(-1)[0], { botdot: 'data', data: null });
+  assert.equal(other.heard.length, 1, 'another page is not touched');
+  assert.equal(p.log.api.filter((c) => c[0] === 'PUT').length, 0, 'the waiting save is dropped');
+  assert.equal(p.stored.data, null);
+});

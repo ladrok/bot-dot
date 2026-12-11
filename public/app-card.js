@@ -83,8 +83,7 @@ const AppCard = (() => {
   async function reset(t) {
     if (!(await askFirst(`${tr('Reset the data of “{title}”?', { title: t.title })}\n\n${tr('Everything the app saved is erased, on all your devices, and the app starts empty.')}`, tr('Reset')))) return;
     try { await api(`${routeOf(t)}/data?source=${encodeURIComponent(AppFrame.me)}`, { method: 'DELETE' }); } catch (e) { return toast(e.message, true); }
-    AppFrame.forget(t.page.bot, t.page.slug);
-    document.querySelectorAll(`[data-tile="${CSS.escape(t.id)}"] .app-frame`).forEach((f) => { f.src = f.src; }); // it loads again, with nothing saved
+    AppFrame.reset(t.page.bot, t.page.slug); // every frame of the page on this device is handed nothing kept
     toast(tr('The data of the app was reset'));
   }
   async function remove(t) {

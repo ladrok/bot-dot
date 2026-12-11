@@ -116,8 +116,17 @@ const AppFrame = (() => {
     for (const r of mine) if (r.el.isConnected && r.sent !== got.rev) post(r, got);
   }
 
-  // The page's data was reset from this device: what it held is not what botdot has.
-  const forget = (botId, slug) => known.delete(keyOf(botId, slug));
+  // The page's data was reset from this device. The feed's `page-data` names this device as the source and is not told
+  // to it, so every frame of the page here (the Board's card, the page in full screen) is handed nothing kept now, and a
+  // save still waiting to go is dropped: it would bring back what was reset.
+  function reset(botId, slug) {
+    const key = keyOf(botId, slug);
+    const q = saving.get(key);
+    if (q) { clearTimeout(q.timer); saving.delete(key); }
+    const got = { data: null, rev: null };
+    known.set(key, got);
+    for (const r of live()) if (keyOf(r.botId, r.slug) === key && r.app) post(r, got);
+  }
 
   if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('message', (e) => {
     const reg = [...live()].find((r) => r.el.contentWindow && r.el.contentWindow === e.source);
@@ -130,5 +139,5 @@ const AppFrame = (() => {
     if (d.botdot === 'save' && reg.handed && fits(d.data)) save(reg, d.data);
   });
 
-  return { hold, told, forget, isFrame, HEIGHT, SAVE_MAX, me };
+  return { hold, told, reset, isFrame, HEIGHT, SAVE_MAX, me };
 })();

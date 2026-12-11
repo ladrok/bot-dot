@@ -12,6 +12,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -32,6 +33,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -39,6 +41,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -121,6 +124,9 @@ fun Blocks(list: List<Block>, color: Color, where: String, ctl: TileControls, mo
     }
 }
 
+/** Inside a cell of a row: a kpi draws its sparkline under its number, at the cell's width. */
+private val LocalInRow = staticCompositionLocalOf { false }
+
 @Composable
 private fun Faint() = Text("·", color = LocalPaper.current.faint)
 
@@ -146,7 +152,7 @@ fun BlockView(b: Block, color: Color, where: String, ctl: TileControls) {
             }
         }
         // With its recent values (a value tile's own number): drawn as a kpi, its change and a sparkline beside it.
-        "value" -> if (b.points.size >= 2 || b.delta != null) KitKpi(b, tint(b.color, color), compact = where == "compact") else {
+        "value" -> if (b.points.size >= 2 || b.delta != null) KitKpi(b, tint(b.color, color), compact = where == "compact", stacked = LocalInRow.current) else {
             val t = b.text.orEmpty()
             if (t.isEmpty()) Faint()
             else Text(buildAnnotatedString {
@@ -186,7 +192,7 @@ fun BlockView(b: Block, color: Color, where: String, ctl: TileControls) {
         }
         // A small tile's face has no room for the axes' numbers; the tooltip says them.
         "chart" -> KitChart(b, tint(b.color, color), axes = where == "panel" || where == "wide")
-        "kpi" -> KitKpi(b, tint(b.color, color), compact = where == "compact")
+        "kpi" -> KitKpi(b, tint(b.color, color), compact = where == "compact", stacked = LocalInRow.current)
         "status" -> KitStatus(b)
         "callout" -> KitCallout(b)
         "table" -> KitTableView(b)
@@ -233,8 +239,18 @@ fun BlockView(b: Block, color: Color, where: String, ctl: TileControls) {
                 }
             }
         }
-        "row" -> Row(horizontalArrangement = Arrangement.spacedBy(Space.s12)) {
-            b.blocks.forEach { Box(Modifier.weight(1f)) { BlockView(it, color, where, ctl) } }
+        // A grid of as many columns as fit at BoardKit.ROW_MIN each (two on a phone), its lines aligned: five stats
+        // squeezed into one line broke their labels, numbers and changes inside the words.
+        "row" -> BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val cols = BoardKit.rowColumns(maxWidth.value, b.blocks.size)
+            Column(verticalArrangement = Arrangement.spacedBy(Space.s16)) {
+                b.blocks.chunked(cols).forEach { line ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(BoardKit.ROW_GAP.dp)) {
+                        line.forEach { Box(Modifier.weight(1f)) { CompositionLocalProvider(LocalInRow provides true) { BlockView(it, color, where, ctl) } } }
+                        repeat(cols - line.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
         }
         "column" -> Column(verticalArrangement = Arrangement.spacedBy(Space.s8)) {
             b.blocks.forEach { BlockView(it, color, where, ctl) }

@@ -1326,8 +1326,14 @@ input[type=checkbox], input[type=radio] { accent-color: var(--text); }
 .b-text.large, .tile-note.large { font-size: var(--fs-20); font-weight: 600; letter-spacing: -.01em; }
 .b-text.clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines); line-clamp: var(--lines); overflow: hidden; }
 .b-dot { display: inline-flex; align-items: center; gap: var(--sp-8); font-size: var(--fs-14); }
-.b-row { display: flex; gap: var(--sp-12); align-items: flex-start; min-width: 0; }
-.b-row > * { flex: 1 1 0; min-width: 0; }
+/* A row is a grid of as many columns as fit at 128px each (two on a phone, more on a wider screen), its lines aligned,
+   as BoardKit.rowColumns on Android: five stats squeezed into one line broke their words and numbers. */
+.b-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr)); gap: var(--sp-16) var(--sp-12); align-items: start; min-width: 0; }
+.b-row > * { min-width: 0; }
+/* A kpi in a row: its sparkline under its number at the cell's width, the number (not words) and its change each on one line. */
+.b-row .kit-kpi.has-spark { flex-direction: column; align-items: stretch; flex-wrap: nowrap; }
+.b-row .kit-kpi .kit-spark { flex: none; width: 100%; min-width: 0; height: 36px; }
+.b-row .kit-num:not(.words), .b-row .kit-delta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
 /* A kpi in a row or column starts at its top, as on Android: its margin-top: auto (which sets a lone kpi at a tile's
    foot) would push each kpi of a row down by its own height, so their labels and numbers wouldn't line up. */
 .b-row > .kit-kpi, .b-col > .kit-kpi { margin-top: 0; }

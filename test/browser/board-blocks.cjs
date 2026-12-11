@@ -2,7 +2,8 @@
 // A Board with three headings: a value with its recent values (a kpi with its change and sparkline), two switches and
 // a button (one Controls box), a list, a note a bot wrote (written by AI), a kpi with a bar, a status pill, a callout
 // and a chart of two series. At 1440px the headings name their bots, the Live marker counts, the filter shows one
-// heading, the chart's tooltip says its values; on a phone (390px) the tiles go one across and the kpis two across.
+// heading, the chart's tooltip says its values; on a phone (390px) the tiles go one across and the kpis two across, and a
+// row of five stats flows two across, each number and change on one line and its sparkline under it.
 // SHOTS=<folder> keeps a picture of each. Scratch data and the stand-in Claude only.
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -32,6 +33,10 @@ const { startServer, makeBot } = require('../helpers');
     await add({ kind: 'custom', title: 'Updates', section: 'Server', bot: watch.id, value: 3, face: [{ type: 'kpi', bind: 'value', sub: 'waiting for your OK', subColor: 'warn', spark: false, change: false }, { type: 'callout', level: 'warn', text: 'Kernel update needs a restart.' }] });
     const cpu = await add({ kind: 'custom', title: 'CPU and RAM', section: 'Server', bot: watch.id, size: 'wide', value: { cpu: 30, ram: 60 }, face: [{ type: 'chart', label: 'last hour', unit: '%', series: [{ bind: 'value.cpu', label: 'CPU', color: '#3b82f6' }, { bind: 'value.ram', label: 'RAM', color: 'ok' }] }] });
     for (const [c, r] of [[42, 61], [38, 62], [55, 64], [47, 63], [64, 68], [51, 66], [58, 67]]) await srv.asChief(`/dashboard/tiles/${cpu.id}/value`, { method: 'PUT', body: { value: { cpu: c, ram: r } } });
+    // Five stats in one row: squeezed into one line on a phone they broke inside their words ("Uży/tko/wni/cy", "3/6").
+    const stat = (k, label) => ({ type: 'kpi', bind: `value.${k}`, label });
+    const stats = await add({ kind: 'custom', title: 'Qwotz: PostHog', section: 'Server', bot: watch.id, size: 'wide', value: {}, face: [{ type: 'row', blocks: [stat('a', 'Użytkownicy dziś'), stat('b', 'Użytkownicy 7 dni'), stat('c', 'Rejestracje 7 dni'), stat('d', 'Quotes 7 days'), stat('e', 'Błędy 24h')] }] });
+    for (const [a, b, c, d, e] of [[30, 1100, 5, 4, 2], [33, 1050, 4, 6, 3], [35, 1004, 5, 5, 3], [36, 1001, 3, 9, 7]]) await srv.asChief(`/dashboard/tiles/${stats.id}/value`, { method: 'PUT', body: { value: { a, b, c, d, e } } });
     await srv.api('/dashboard/refresh', { method: 'POST' });
 
     browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}) });
@@ -44,7 +49,7 @@ const { startServer, makeBot } = require('../helpers');
     await page.locator('#contacts [data-nav="home"]').click(); // Home, and from it the Board's page
     await page.locator('#view-home [data-board-all]').click();
     await page.waitForSelector('#view-dashboard .dash-grid');
-    await page.waitForFunction(() => document.querySelectorAll('#view-dashboard [data-tile]').length === 11);
+    await page.waitForFunction(() => document.querySelectorAll('#view-dashboard [data-tile]').length === 12);
     const heads = await page.locator('#view-dashboard h3.dash-sec').allInnerTexts();
     assert.equal(heads.length, 3);
     assert.match(heads[0], /^Home\nHome Helper\n\d+s ago$/, 'each heading with its bots, and how long ago its values were read');
@@ -94,6 +99,21 @@ const { startServer, makeBot } = require('../helpers');
     const half = await width(`[data-tile="${mail.id}"]`);
     assert.ok(half < grid / 2 + 1 && half > grid / 3, `a tile of one number two across (${half} of ${grid})`);
     await shot('board-phone');
+    const row = page.locator(`[data-tile="${stats.id}"] .b-row`);
+    await row.scrollIntoViewIfNeeded();
+    assert.equal(await row.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length), 2, 'five stats two across on a phone');
+    const cells = await row.evaluate((el) => [...el.querySelectorAll('.kit-kpi')].map((k) => {
+      const r = (s) => k.querySelector(s)?.getBoundingClientRect();
+      const num = k.querySelector('.kit-num');
+      return { num: r('.kit-num').height, fits: num.scrollWidth <= num.clientWidth, delta: r('.kit-delta')?.height, numBottom: r('.kit-num').bottom, spark: r('.kit-spark'), width: k.getBoundingClientRect().width };
+    }));
+    assert.equal(cells.length, 5);
+    for (const c of cells) {
+      assert.ok(c.num < 50 && c.fits, `the number on one line (${JSON.stringify(c)})`);
+      if (c.delta) assert.ok(c.delta < 20, `the change on one line (${JSON.stringify(c)})`);
+      assert.ok(c.spark && c.spark.top >= c.numBottom && Math.abs(c.spark.width - c.width) < 2, `the sparkline under the number at the cell's width (${JSON.stringify(c)})`);
+    }
+    await shot('board-phone-stats');
     await page.evaluate(() => document.querySelector('#view-dashboard').scrollTo(0, 99999));
     await shot('board-phone-end');
     assert.deepEqual(errors, []);

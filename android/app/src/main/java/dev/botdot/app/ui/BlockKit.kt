@@ -119,30 +119,35 @@ fun KitSpark(points: List<Double>, color: Color, modifier: Modifier) {
  * A kpi: the number big with its unit and "of N", the line under it (its change, or what `sub` says), a sparkline
  * beside it (not when [compact]: half a phone's width) and a bar under it. A value with its recent values is drawn the same.
  * [small]: a card of the strip over the keys (#397): a smaller number, its sparkline under it.
+ * [stacked]: a cell of a row's grid: its sparkline under it at the cell's width, the number (not words) and its change each on one line.
  */
 @Composable
-fun KitKpi(b: Block, color: Color, compact: Boolean, small: Boolean = false) {
+fun KitKpi(b: Block, color: Color, compact: Boolean, small: Boolean = false, stacked: Boolean = false) {
     val p = LocalPaper.current
+    // A number stays on one line in a row's cell; a value in words keeps its two.
+    val oneLine = stacked && !BoardKit.isWords(b.text)
     Column(verticalArrangement = Arrangement.spacedBy(Space.s8)) {
         Row(verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(Space.s4)) {
-                b.label?.let { Text(it, color = p.muted, fontSize = Type.s12) }
+                b.label?.let { Text(it, color = p.muted, fontSize = Type.s12, maxLines = if (stacked) 2 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis) }
                 Text(buildAnnotatedString {
                     append(b.text?.ifEmpty { "·" } ?: "·")
                     b.unit?.let { withStyle(SpanStyle(fontSize = Type.s16, fontWeight = FontWeight.Normal, color = p.faint)) { append(" $it") } }
                     b.of?.let { withStyle(SpanStyle(fontSize = Type.s16, fontWeight = FontWeight.Normal, color = p.faint)) { append("  " + tr("of {total}", "total" to it)) } }
-                }, color = if (b.type == "value" && b.color != null) tint(b.color, p.text, words = true) else p.text, fontSize = if (small || BoardKit.isWords(b.text)) Type.s20 else Type.s32, fontWeight = FontWeight.SemiBold, lineHeight = if (small || BoardKit.isWords(b.text)) Type.s24 else Type.s32, maxLines = if (small) 1 else 2, overflow = TextOverflow.Ellipsis)
+                }, color = if (b.type == "value" && b.color != null) tint(b.color, p.text, words = true) else p.text, fontSize = if (small || BoardKit.isWords(b.text)) Type.s20 else Type.s32, fontWeight = FontWeight.SemiBold, lineHeight = if (small || BoardKit.isWords(b.text)) Type.s24 else Type.s32, maxLines = if (small || oneLine) 1 else 2, softWrap = !(small || oneLine), overflow = TextOverflow.Ellipsis)
                 b.delta?.let { d ->
-                    Text(BoardKit.deltaLine(b), fontSize = Type.s12, color = when (d.good) { true -> p.okText; false -> p.err; null -> p.faint })
+                    Text(BoardKit.deltaLine(b), fontSize = Type.s12, color = when (d.good) { true -> p.okText; false -> p.err; null -> p.faint },
+                        maxLines = if (stacked) 1 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
                 }
                 b.sub?.let { Text(it, fontSize = Type.s12, color = tint(b.subColor, p.muted, words = true)) }
             }
-            if (b.points.size >= 2 && !compact) {
+            if (b.points.size >= 2 && !compact && !stacked) {
                 Spacer(Modifier.size(12.dp))
                 KitSpark(b.points, color, Modifier.weight(1f).height(44.dp))
             }
         }
         if (small && b.points.size >= 2) KitSpark(b.points, color, Modifier.fillMaxWidth().height(22.dp))
+        else if (stacked && b.points.size >= 2) KitSpark(b.points, color, Modifier.fillMaxWidth().height(36.dp))
         b.ratio?.let { r ->
             Box(Modifier.fillMaxWidth().height(6.dp).clip(Radius.pill).background(p.sunk)) {
                 Box(Modifier.fillMaxWidth(r.toFloat().coerceIn(0f, 1f)).height(6.dp).clip(Radius.pill).background(color))

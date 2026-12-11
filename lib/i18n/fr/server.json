@@ -943,5 +943,12 @@
   "Connect a Mistral API key or choose another model.": "Connecte une clé API Mistral ou choisis un autre modèle.",
   "This work needs another model.": "Cette tâche nécessite un autre modèle.",
   "Mistral refused this API key.": "Mistral a refusé cette clé API.",
-  "Could not verify the Mistral API key. Try again.": "Impossible de vérifier la clé API Mistral. Réessaie."
+  "Could not verify the Mistral API key. Try again.": "Impossible de vérifier la clé API Mistral. Réessaie.",
+  "Done: {title} is on your Board.": "Terminé : {title} est sur ton tableau.",
+  "The app {title} couldn't be built: {problem}.": "L'appli {title} n'a pas pu être créée : {problem}.",
+  "Building an app": "Création d'une appli",
+  "Changing an app": "Modification d'une appli",
+  "Build an app on your Board": "Créer une appli sur ton tableau",
+  "Change an app on your Board": "Modifier une appli de ton tableau",
+  "That build is gone.": "Cette construction n'existe plus."
 }

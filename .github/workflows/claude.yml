@@ -1,5 +1,5 @@
 # @claude in a comment or review on a pull request, by someone with write access, runs Claude there. It can push
-# commits to the pull request's branch; that push gets a review of its own (claude-review.yml). Mentions on one pull
+# commits to the pull request's branch. Mentions on one pull
 # request run one after another, none dropped. A fork's pull request is skipped: Claude would run its code with the
 # repository's secrets and write access.
 #

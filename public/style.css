@@ -569,6 +569,7 @@ a.more-btn { text-decoration: none; }
 .ask-card label { display: flex; flex-direction: column; gap: var(--sp-4); font-size: var(--fs-14); }
 .ask-card textarea { overflow-y: hidden; resize: none; min-height: 0; max-height: 200px; line-height: 1.45; }
 .ask-card > .btn { align-self: flex-end; }
+.ask-actions { display: flex; justify-content: flex-end; gap: var(--sp-8); }
 .ask-picks { display: flex; flex-wrap: wrap; gap: var(--sp-8); }
 .ask-picks .btn.on { background: var(--ink); color: var(--ink-text); border-color: var(--ink); }
 .stack.mine { align-items: flex-end; max-width: 76%; }
@@ -2694,6 +2695,14 @@ button.pg-row { width: 100%; background: none; font: inherit; text-align: left; 
 .tile.kind-app:hover { background: var(--raise-2); }
 .tile.kind-app:active { transform: none; }
 .app-head { position: relative; }
+/* An app the Chief builds (#2226): a card above the tiles, its steps one under the other, the last one at work. */
+.tile.kind-building { cursor: default; gap: var(--sp-8); }
+.tile.kind-building:hover { background: var(--raise-2); }
+.tile.kind-building:active { transform: none; }
+.build-steps { display: flex; flex-direction: column; gap: var(--sp-4); margin: 0; padding: 0; list-style: none; font-size: var(--fs-14); color: var(--muted); }
+.build-steps li.now { color: var(--ink); }
+.build-steps li.now::after { content: '…'; }
+.build-error { margin: 0; font-size: var(--fs-14); color: var(--muted); }
 .app-badge { flex: none; padding: 1px var(--sp-8); border-radius: var(--r-8); background: var(--fill); color: var(--muted); font-size: var(--fs-12); line-height: 1.5; }
 .app-menu-btn { opacity: 1; }
 @media (hover: none) { .tile-edit.app-menu-btn { display: grid; } }

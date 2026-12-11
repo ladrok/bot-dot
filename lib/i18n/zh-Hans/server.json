@@ -925,5 +925,12 @@
   "Connect a Mistral API key or choose another model.": "连接 Mistral API 密钥或选择其他模型。",
   "This work needs another model.": "这项工作需要其他模型。",
   "Mistral refused this API key.": "Mistral 拒绝了此 API 密钥。",
-  "Could not verify the Mistral API key. Try again.": "无法验证 Mistral API 密钥。请重试。"
+  "Could not verify the Mistral API key. Try again.": "无法验证 Mistral API 密钥。请重试。",
+  "Done: {title} is on your Board.": "完成：{title} 已在你的看板上。",
+  "The app {title} couldn't be built: {problem}.": "应用 {title} 无法制作：{problem}",
+  "Building an app": "正在制作应用",
+  "Changing an app": "正在修改应用",
+  "Build an app on your Board": "在看板上制作应用",
+  "Change an app on your Board": "修改看板上的应用",
+  "That build is gone.": "该构建已不存在。"
 }

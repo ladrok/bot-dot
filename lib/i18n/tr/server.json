@@ -974,5 +974,12 @@
   "Connect a Mistral API key or choose another model.": "Bir Mistral API anahtarı bağlayın veya başka bir model seçin.",
   "This work needs another model.": "Bu iş için başka bir model gerekiyor.",
   "Mistral refused this API key.": "Mistral bu API anahtarını reddetti.",
-  "Could not verify the Mistral API key. Try again.": "Mistral API anahtarı doğrulanamadı. Tekrar deneyin."
+  "Could not verify the Mistral API key. Try again.": "Mistral API anahtarı doğrulanamadı. Tekrar deneyin.",
+  "Done: {title} is on your Board.": "Bitti: {title} Panonda.",
+  "The app {title} couldn't be built: {problem}.": "{title} uygulaması oluşturulamadı: {problem}.",
+  "Building an app": "Uygulama oluşturuluyor",
+  "Changing an app": "Uygulama değiştiriliyor",
+  "Build an app on your Board": "Panonda uygulama oluştur",
+  "Change an app on your Board": "Panondaki uygulamayı değiştir",
+  "That build is gone.": "Bu yapı artık yok."
 }

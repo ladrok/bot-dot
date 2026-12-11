@@ -25,4 +25,6 @@ The skills `AGENTS.md` routes work through, copied unchanged so that cloud sessi
 | `prototype` | `skills/engineering/prototype` | Called by `wayfinder` |
 | `research` | `skills/engineering/research` | Called by `wayfinder` |
 
-To update, copy the same folders from a newer commit of the source, unchanged, and change the commit above. Local changes belong in `AGENTS.md` or `docs/agents/`, not in these files.
+Two local changes, both for the review gate ([docs/decisions/2026-12-11-claude-reviews-locally-before-every-commit.md](../../docs/decisions/2026-12-11-claude-reviews-locally-before-every-commit.md)): `code-review` reviews the staged change before a commit (fixed point `HEAD`, `git diff --cached`), starts its reviewers on Opus at medium effort and says to run `node scripts/review-gate.js --approve` when no valid finding is left; `implement` reviews and approves before every commit. Keep them when copying a newer commit.
+
+To update, copy the same folders from a newer commit of the source, unchanged (apart from the two above), and change the commit above. Other local changes belong in `AGENTS.md` or `docs/agents/`, not in these files.

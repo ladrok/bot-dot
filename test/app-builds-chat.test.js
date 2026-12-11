@@ -217,18 +217,33 @@ test('a build that fails stays on the Board as a failed card with its line, says
 
 test('the owner stops a build that is going: its run ends and its card is gone', async () => {
   questions({ title: 'Slow one', questions: [] });
-  srv.hold();
-  const { chat } = await turn('Build me a slow app', async ({ headers }) => {
-    await ask(headers, { ask: 'a slow app for stopping' });
-  });
-  const run = await buildRun('a slow app for stopping');
-  const card = (await building()).find((c) => c.ask === 'a slow app for stopping');
-  assert.ok(card);
-  assert.equal((await srv.api(`/app-builds/${card.id}`, { method: 'DELETE' })).status, 200);
-  assert.equal((await building()).some((c) => c.id === card.id), false, 'gone at once');
-  srv.unhold(); srv.release(run);
-  const after = await chatOf(chat.id);
-  assert.ok(!after.messages.some((m) => /couldn't be built/.test(m.text || '')), 'a build the owner stopped says nothing');
+  // Hold the build's run on its own: turn() lifts the general hold when the Chief's turn ends (#2237), and a build run that
+  // is not held finishes by itself, fails ("did not finish") and says so in the chat before the owner's Stop reaches it.
+  // The fake's name for the run called "🧭 Chief of Staff · app" (fixtures/fake-claude.js `who`): hold-<name> holds that run alone.
+  const holdApp = path.join(srv.out, 'hold-ChiefofStaffapp');
+  fs.writeFileSync(holdApp, '');
+  try {
+    const { chat } = await turn('Build me a slow app', async ({ headers }) => {
+      await ask(headers, { ask: 'a slow app for stopping' });
+    });
+    const run = await buildRun('a slow app for stopping');
+    const card = (await building()).find((c) => c.ask === 'a slow app for stopping');
+    assert.ok(card);
+    assert.equal(card.state, 'building', 'still at work when the owner stops it');
+    assert.equal((await srv.api(`/app-builds/${card.id}`, { method: 'DELETE' })).status, 200);
+    assert.equal((await building()).some((c) => c.id === card.id), false, 'gone at once');
+    srv.release(run);
+    // One run builds at a time: the next one starts only once the stopped run has ended and its end was handled. It ends
+    // without publishing, so it fails and its card stays: it is dismissed below.
+    questions({ title: 'Next one', questions: [] });
+    await turn('Build me a next app', async ({ headers }) => { await ask(headers, { ask: 'a next app after the stop' }); });
+    const next = await buildRun('a next app after the stop');
+    const after = await chatOf(chat.id);
+    assert.ok(!after.messages.some((m) => /couldn't be built/.test(m.text || '')), 'a build the owner stopped says nothing');
+    srv.release(next);
+    const over = await waitFor(async () => (await building()).find((c) => c.ask === 'a next app after the stop' && c.state === 'failed'), { what: 'the next run to end' });
+    assert.equal((await srv.api(`/app-builds/${over.id}`, { method: 'DELETE' })).status, 200);
+  } finally { fs.rmSync(holdApp, { force: true }); }
 });
 
 test('a change by chat is a new version of the app and its saved data stays; the run is handed the data', async (t) => {

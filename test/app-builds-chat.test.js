@@ -217,16 +217,24 @@ test('a build that fails stays on the Board as a failed card with its line, says
 
 test('the owner stops a build that is going: its run ends and its card is gone', async () => {
   questions({ title: 'Slow one', questions: [] });
-  srv.hold();
+  let id;
+  // The stop comes inside the turn, where the build's run is still held: after turn() the stand-in is unheld and the run
+  // would end by itself, and under load before the owner's stop (then it is a failed build that is dismissed, not stopped).
   const { chat } = await turn('Build me a slow app', async ({ headers }) => {
-    await ask(headers, { ask: 'a slow app for stopping' });
+    const r = await ask(headers, { ask: 'a slow app for stopping' });
+    assert.equal(r.data.state, 'building', JSON.stringify(r.data));
+    id = r.data.app;
+    await buildRun('a slow app for stopping');
+    const card = (await building()).find((c) => c.id === id);
+    assert.equal(card?.state, 'building');
+    assert.ok(fs.existsSync(path.join(srv.data, 'app-builds', id)), 'its run is at work in its folder');
+    assert.equal((await srv.api(`/app-builds/${id}`, { method: 'DELETE' })).status, 200);
+    assert.equal((await building()).some((c) => c.id === id), false, 'gone at once');
+    // Still held: the run ends only because the stop ended it. Its end is handled once its folder is gone (the server removes it,
+    // then checks that the owner stopped it, in one go), so nothing can be said after this.
+    await waitFor(async () => (fs.existsSync(path.join(srv.data, 'app-builds', id)) ? null : true), { what: "the stopped run's end to be handled" });
   });
-  const run = await buildRun('a slow app for stopping');
-  const card = (await building()).find((c) => c.ask === 'a slow app for stopping');
-  assert.ok(card);
-  assert.equal((await srv.api(`/app-builds/${card.id}`, { method: 'DELETE' })).status, 200);
-  assert.equal((await building()).some((c) => c.id === card.id), false, 'gone at once');
-  srv.unhold(); srv.release(run);
+  assert.equal((await building()).some((c) => c.id === id), false, 'no failed card in its place');
   const after = await chatOf(chat.id);
   assert.ok(!after.messages.some((m) => /couldn't be built/.test(m.text || '')), 'a build the owner stopped says nothing');
 });

@@ -148,7 +148,51 @@ test('a completed brokered shell releases pipes held by its background process g
   assert.ok(Date.now() - began < 1500, 'shell completion must not wait for background children to close inherited pipes');
 });
 
-test('migration preserves a principal-owned FIFO and hardlinks without changing their targets', { skip: !ROOT_LINUX && 'needs isolated Linux root' }, (t) => {
+// ADR 352: `agy` gets its two settings and the run's home, whatever their names look like (the file-token one holds "TOKEN"), and no other secret-looking variable.
+test('the Antigravity CLI is started with its own two settings and none of the server\'s secrets', { skip: !ROOT_LINUX && 'needs isolated Linux root', timeout: 10000 }, async (t) => {
+  const fs = require('node:fs'); const os = require('node:os'); const net = require('node:net');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'broker-agy-')); fs.chmodSync(dir, 0o755);
+  for (const name of ['homes', 'workspaces', 'skill-packs']) fs.mkdirSync(path.join(dir, name), { mode: 0o755 });
+  const stub = path.join(dir, 'antigravity'); // prints the environment it was started with
+  fs.writeFileSync(stub, '#!/bin/sh\nexec /usr/bin/env\n', { mode: 0o755 });
+  const kept = { BOT_DOT_AGY_PILOT_BOT: process.env.BOT_DOT_AGY_PILOT_BOT, BOT_DOT_AGY_MODEL: process.env.BOT_DOT_AGY_MODEL, BOT_DOT_MANAGED: process.env.BOT_DOT_MANAGED };
+  Object.assign(process.env, { BOT_DOT_AGY_PILOT_BOT: 'bot1', BOT_DOT_AGY_MODEL: 'agy-fixture' }); delete process.env.BOT_DOT_MANAGED;
+  const socket = path.join(dir, 'broker.sock');
+  const server = require('../lib/privilege-broker').createBroker({ dataDir: dir, socket, agyBin: stub });
+  await new Promise((resolve) => server.listen(socket, resolve));
+  t.after(async () => {
+    server.stopChildren(); await new Promise((resolve) => server.close(resolve)); fs.rmSync(dir, { recursive: true, force: true });
+    for (const [key, value] of Object.entries(kept)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; }
+  });
+  const ask = (request) => new Promise((resolve, reject) => {
+    const client = net.createConnection(socket); let data = '';
+    client.setEncoding('utf8');
+    client.on('connect', () => client.write(`${JSON.stringify(request)}\n${JSON.stringify({ end: true })}\n`));
+    client.on('data', (chunk) => { data += chunk; }); client.on('error', reject);
+    client.on('end', () => resolve(data.trim().split('\n').map((line) => JSON.parse(line))));
+  });
+  const prepared = (await ask({ operation: 'prepare', principal: 'bot1' }))[0].value;
+  const home = path.join(prepared.home, `botdot-agy-${'a'.repeat(32)}`);
+  fs.mkdirSync(path.join(home, 'work'), { recursive: true });
+  for (const folder of [home, path.join(home, 'work')]) fs.chownSync(folder, prepared.uid, prepared.uid);
+  const frames = await ask({
+    operation: 'spawn', principal: 'bot1', command: stub, cwd: path.join(home, 'work'),
+    args: ['acp', `--gemini-dir=${path.join(home, 'gemini')}`, '--app-data-dir=antigravity-cli', '--disable-telemetry', '--agent=botdot'],
+    env: {
+      BOTDOT_AGY_HOME: home, HOME: '/root', AGY_CLI_DISABLE_AUTO_UPDATE: '1', AGY_CLI_FORCE_FILE_TOKEN_STORAGE: '1',
+      SERVER_API_TOKEN: 'server-token', GEMINI_API_KEY: 'gemini-key', ANTHROPIC_API_KEY: 'anthropic-key', BOT_DOT_SESSION_SECRET: 'session',
+      AGY_CLI_OTHER_TOKEN: 'other-token', NODE_OPTIONS: '--require=/evil.js', LD_PRELOAD: '/evil.so',
+    },
+  });
+  assert.equal(frames.find((frame) => frame.exit !== undefined)?.exit, 0, JSON.stringify(frames));
+  const seen = Object.fromEntries(frames.filter((frame) => frame.stdout).map((frame) => Buffer.from(frame.stdout, 'base64').toString()).join('').split('\n').filter(Boolean).map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]));
+  assert.equal(seen.AGY_CLI_DISABLE_AUTO_UPDATE, '1');
+  assert.equal(seen.AGY_CLI_FORCE_FILE_TOKEN_STORAGE, '1', 'agy signs in by the run folder\'s token file, not the keyring');
+  assert.equal(seen.HOME, home);
+  for (const key of ['SERVER_API_TOKEN', 'GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'BOT_DOT_SESSION_SECRET', 'AGY_CLI_OTHER_TOKEN', 'NODE_OPTIONS', 'LD_PRELOAD']) assert.equal(key in seen, false, `${key} must not reach agy`);
+});
+
+test('migration preserves a principal-owned FIFO and hardlinks without changing their targets',{ skip: !ROOT_LINUX && 'needs isolated Linux root' }, (t) => {
   const fs = require('node:fs'); const os = require('node:os');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'broker-migrate-')); fs.chmodSync(dir, 0o711);
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));

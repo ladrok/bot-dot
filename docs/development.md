@@ -42,6 +42,26 @@ BOT_DOT_NATIVE_VIBE_APP_SERVER=/path/to/vibe-app-server BOT_DOT_NATIVE_VIBE_LONG
   test/vibe-tools.test.js test/vibe-roles.test.js
 ```
 
+## Antigravity pilot (operator switch)
+
+An operator can run one bot's chat on Google's Antigravity CLI, `agy` ([ADR 352](adr/352-one-installed-bot-can-reply-through-the-antigravity-cli.md)). It is not a connection a person chooses and nothing in the apps shows it. Set `BOT_DOT_AGY_PILOT_BOT` to the bot's id and `BOT_DOT_AGY_MODEL` to a model the signed-in Google account offers, in `.env` next to `compose.yaml`; botdot does the rest on start. The pinned release (1.5.29) is downloaded into the `bot-dot-runtime` volume and checked against its SHA-256; the image never holds it, because Google's licence does not allow that. Only the owner's text messages to that bot go through `agy`, and it has one tool, `list_jobs`. Unset the two variables to stop.
+
+Until the account connection exists, the operator signs `agy` in by hand, inside the server's container, as the server's own user (uid 60000), because the executable exists only in the `bot-dot-runtime` volume and the server reads the sign-in as that user. The folder is `/config/agy-signin`, in the `bot-dot-config` volume that holds the vault's key: apart from the data folder and its backups, and closed to the bots. From the folder with `compose.yaml`, once the two variables are set and `docker compose up -d` has run (the download comes with the start; the executable is `/opt/botdot-runtime/agy/1.5.29/antigravity`):
+
+```sh
+docker compose exec -u 60000:60000 -e HOME=/tmp -e AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 bot-dot \
+  sh -c 'umask 077 && mkdir -p /config/agy-signin && exec /opt/botdot-runtime/agy/1.5.29/antigravity acp --login --gemini-dir=/config/agy-signin'
+```
+
+It prints a Google link; open it in any browser, sign in as the account whose models `BOT_DOT_AGY_MODEL` names, and paste the authorization code back if it asks. Then add `BOT_DOT_AGY_SIGNIN_DIR=/config/agy-signin` to `.env` (the path inside the container, not on the host) and run `docker compose up -d` again. Each run starts from a copy of the credential files in that folder (`antigravity-cli/antigravity-oauth-token`, `antigravity-cli/installation_id` and the sign-in method in `cache/acp-auth-state.json`) and of nothing else in it, so an instruction file, rule, skill or setting left there never reaches a run. A new pinned release has a new path: use its version in the command. If a turn fails with the usual "Something went wrong", `docker compose exec -u 60000:60000 bot-dot ls -l /config/agy-signin/antigravity-cli` shows whether the token is there and the server's user can read it.
+
+For development, `AGY_BIN` names an `antigravity` executable instead of the download. The tests run the real binary against a fake model server, in a few seconds; they say why they skip when there is none. `BOT_DOT_AGY_LONG_MS=600000` also runs a tool call of 10 minutes.
+
+```sh
+BOT_DOT_NATIVE_AGY=/path/to/antigravity node --test --test-concurrency=1 test/agy-install.test.js test/agy-pilot.test.js
+# or let the test download the pinned release: BOT_DOT_AGY_FETCH=1 node --test ...
+```
+
 ## Tests
 
 `npm test` runs them, except the installer's (`test/installer*.test.js`: install.sh on a stand-in machine, two thirds of all the test time, Linux only), and says so: `make installer-test` runs those alone, `BOT_DOT_INSTALLER_TESTS=1 npm test` runs everything, as CI does when a pull request changes what the installer reads and on every run that is not a pull request. It takes about 2 minutes (two tests wait out a real one-minute schedule). Each test file starts real botdot servers on free ports with scratch data folders and their own vault keys, and a stand-in for Claude (`test/fixtures/fake-claude.js`), so they never touch your data or cost anything. When they are done, `npm test` checks that no stand-in Claude of this checkout was left running, and fails if one was (`test/run.js`). They cover bots and runs, bots messaging each other, the Chief's suggestions and answer buttons, the quiet phone, backups and restoring, memory, attached files, jobs, quiet scheduled runs, the bots' computers, the vault, who may use botdot, and the apps' updates (phone and Mac).

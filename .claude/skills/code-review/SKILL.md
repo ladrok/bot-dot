@@ -59,7 +59,7 @@ Each smell reads *what it is* → *how to fix*; match it against the diff:
 
 ### 4. Spawn both sub-agents in parallel
 
-Issue both sub-agent calls together, in the foreground, and aggregate the reports they return. Start both with the Agent tool's `model: "opus"` and `effort: "medium"` (this skill asks for that effort), whatever model the calling thread runs on: the reviewer is Claude Opus 5.5, stronger than the Sonnet that wrote the code.
+Issue both sub-agent calls together, in the foreground, and aggregate the reports they return. Start both with the Agent tool's `model: "opus"` and `effort: "medium"` (this skill asks for that effort), whatever model the calling thread runs on: the reviewer is Claude Opus 5.5, at least as strong as any model that wrote the code.
 
 **Standards sub-agent prompt** should include:
 

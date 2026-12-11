@@ -1661,5 +1661,7 @@
   "Come back here and paste it.": "Komm hierher zurück und füge ihn ein.",
   "The code or the page address": "Der Code oder die Seitenadresse",
   "Sign in with Google": "Mit Google anmelden",
-  "Work on Google models will wait until you sign in again or choose another model.": "Arbeit mit Google-Modellen wartet, bis du dich erneut anmeldest oder ein anderes Modell wählst."
+  "Work on Google models will wait until you sign in again or choose another model.": "Arbeit mit Google-Modellen wartet, bis du dich erneut anmeldest oder ein anderes Modell wählst.",
+  "Background model": "Hintergrundmodell",
+  "Automatic choice": "Automatische Wahl"
 }

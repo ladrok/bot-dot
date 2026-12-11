@@ -946,5 +946,6 @@
   "Changing an app": "正在修改应用",
   "Build an app on your Board": "在看板上制作应用",
   "Change an app on your Board": "修改看板上的应用",
-  "That build is gone.": "该构建已不存在。"
+  "That build is gone.": "该构建已不存在。",
+  "Background calls can't run on a Google model. Choose another model.": "后台调用无法在 Google 模型上运行。请选择其他模型。"
 }

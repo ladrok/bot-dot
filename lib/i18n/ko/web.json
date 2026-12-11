@@ -2091,5 +2091,8 @@
   "Trying it": "시험해 보는 중",
   "Putting it on the Board": "보드에 올리는 중",
   "Not built": "만들지 못했어요",
-  "Building": "만드는 중"
+  "Building": "만드는 중",
+  "The model of botdot's short background calls, such as who answers in a group. Used when Jev isn't chosen or doesn't answer.": "botdot이 백그라운드에서 하는 짧은 호출(그룹에서 누가 답할지 등)에 쓰는 모델이에요. Jev가 선택되지 않았거나 응답하지 않을 때 사용돼요.",
+  "Background model": "백그라운드 모델",
+  "Automatic choice": "자동 선택"
 }

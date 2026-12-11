@@ -816,5 +816,7 @@
   "Come back here and paste it.": "Volte aqui e cole.",
   "The code or the page address": "O código ou o endereço da página",
   "Sign in with Google": "Entrar com o Google",
-  "Work on Google models will wait until you sign in again or choose another model.": "O trabalho com modelos do Google espera até você entrar de novo ou escolher outro modelo."
+  "Work on Google models will wait until you sign in again or choose another model.": "O trabalho com modelos do Google espera até você entrar de novo ou escolher outro modelo.",
+  "Background model": "Modelo em segundo plano",
+  "Automatic choice": "Escolha automática"
 }

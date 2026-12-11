@@ -383,6 +383,28 @@ function drawSettingsLinks(root) {
   $$('[data-go]', box).forEach((b) => (b.onclick = () => setView(b.dataset.go)));
 }
 
+// The background model (ADR 357): the model of botdot's short background calls, the one asked when Jev isn't chosen
+// or doesn't answer. Every model the pickers offer but Google's (a short call never runs on the Antigravity CLI);
+// "Automatic choice" first, what the server did before. A server without `background-model` gets no row.
+function backgroundModelHTML() {
+  if (!(state.features || []).includes('background-model')) return '';
+  const chosen = state.settings?.backgroundModel || '';
+  const models = (state.models || []).filter((x) => x.provider !== 'agy-google' && !googleModel(x.id));
+  const groups = new Map();
+  for (const choice of models) {
+    const group = choice.provider || choice.group;
+    if (!groups.has(group)) groups.set(group, []);
+    groups.get(group).push(choice);
+  }
+  const known = models.some((x) => x.id === chosen);
+  const options = [
+    `<option value="" ${!chosen ? 'selected' : ''}>${esc(tr('Automatic choice'))}</option>`,
+    ...Array.from(groups.values(), (choices) => `<optgroup label="${esc(choices[0].group)}">${choices.map((x) => `<option value="${esc(x.id)}" ${x.id === chosen ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</optgroup>`),
+    chosen && !known ? `<option value="${esc(chosen)}" selected>${esc(modelLabel(chosen))}</option>` : '',
+  ].join('');
+  return `<div class="row" data-background-model><label class="field"${tipAttrs(tr("The model of botdot's short background calls, such as who answers in a group. Used when Jev isn't chosen or doesn't answer."))}>${tr('Background model')}<select name="backgroundModel">${options}</select></label></div>`;
+}
+
 function redrawDefaultModel(root) {
   const form = $('#settings-form', root);
   if (!form) return;
@@ -390,6 +412,8 @@ function redrawDefaultModel(root) {
   $('[data-llm="default"]', form).outerHTML = llmFieldsHTML('default', { model, effort });
   $('[data-llm-val]', root).textContent = llmSummary(model, effort);
   wireLlmFields(form, 'default');
+  const helper = $('[data-background-model]', form);
+  if (helper) helper.outerHTML = backgroundModelHTML();
 }
 
 // Settings: the pages it opens, then the account's own settings, a row each; a row with more to it opens under it.
@@ -412,6 +436,7 @@ function renderSettings() {
         <div class="bs-body model-settings">
           ${showModel ? `<form id="settings-form" autocomplete="off">
             ${llmFieldsHTML('default', { model: s.defaultModel, effort: s.defaultEffort })}
+            ${backgroundModelHTML()}
             <div class="catalog-line">
               <span data-model-status role="status">${catalogLine()}</span>
               <button type="button" class="link-btn" id="refresh-models">${tr('Refresh models')}</button>
@@ -559,6 +584,13 @@ function renderSettings() {
   form.onsubmit = (e) => e.preventDefault();
   form.onchange = async (event) => {
     if (event.target.matches?.('[data-model-search]')) return;
+    if (event.target.name === 'backgroundModel') {
+      try {
+        state.settings = (await api('/settings', { method: 'PUT', body: { backgroundModel: event.target.value } })).settings;
+        flashSaved(root);
+      } catch (err) { toast(err.message, true); event.target.value = state.settings?.backgroundModel || ''; }
+      return;
+    }
     const d = readLlmFields(form, 'default');
     try {
       const r = await api('/settings', { method: 'PUT', body: { defaultModel: d.model, defaultEffort: d.effort } });

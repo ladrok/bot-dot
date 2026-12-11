@@ -964,5 +964,6 @@
   "Changing an app": "Modifico un'app",
   "Build an app on your Board": "Crea un'app nella tua bacheca",
   "Change an app on your Board": "Modifica un'app della tua bacheca",
-  "That build is gone.": "Quella creazione non esiste più."
+  "That build is gone.": "Quella creazione non esiste più.",
+  "Background calls can't run on a Google model. Choose another model.": "Le chiamate in background non possono usare un modello Google. Scegli un altro modello."
 }

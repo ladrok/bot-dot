@@ -2152,5 +2152,8 @@
   "Trying it": "Probeert het uit",
   "Putting it on the Board": "Zet het op het bord",
   "Not built": "Niet gebouwd",
-  "Building": "Wordt gebouwd"
+  "Building": "Wordt gebouwd",
+  "The model of botdot's short background calls, such as who answers in a group. Used when Jev isn't chosen or doesn't answer.": "Het model voor de korte achtergrondaanroepen van botdot, zoals wie in een groep antwoordt. Gebruikt als Jev niet gekozen is of niet antwoordt.",
+  "Background model": "Achtergrondmodel",
+  "Automatic choice": "Automatische keuze"
 }

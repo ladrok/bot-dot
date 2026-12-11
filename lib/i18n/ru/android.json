@@ -816,5 +816,7 @@
   "Come back here and paste it.": "Вернитесь сюда и вставьте его.",
   "The code or the page address": "Код или адрес страницы",
   "Sign in with Google": "Войти через Google",
-  "Work on Google models will wait until you sign in again or choose another model.": "Работа на моделях Google подождёт, пока вы снова не войдёте или не выберете другую модель."
+  "Work on Google models will wait until you sign in again or choose another model.": "Работа на моделях Google подождёт, пока вы снова не войдёте или не выберете другую модель.",
+  "Background model": "Фоновая модель",
+  "Automatic choice": "Автоматический выбор"
 }

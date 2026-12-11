@@ -964,5 +964,6 @@
   "Changing an app": "Меняет приложение",
   "Build an app on your Board": "Создать приложение на доске",
   "Change an app on your Board": "Изменить приложение на доске",
-  "That build is gone.": "Эта сборка больше не существует."
+  "That build is gone.": "Эта сборка больше не существует.",
+  "Background calls can't run on a Google model. Choose another model.": "Фоновые вызовы не могут работать на модели Google. Выберите другую модель."
 }

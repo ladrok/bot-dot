@@ -2213,5 +2213,8 @@
   "Trying it": "Проверяет",
   "Putting it on the Board": "Кладёт на доску",
   "Not built": "Не создано",
-  "Building": "Создаётся"
+  "Building": "Создаётся",
+  "The model of botdot's short background calls, such as who answers in a group. Used when Jev isn't chosen or doesn't answer.": "Модель для коротких фоновых вызовов botdot, например чтобы решить, кто отвечает в группе. Используется, когда Jev не выбран или не отвечает.",
+  "Background model": "Фоновая модель",
+  "Automatic choice": "Автоматический выбор"
 }

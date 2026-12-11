@@ -1956,5 +1956,7 @@
   "Come back here and paste it.": "Vuelve aquí y pégalo.",
   "The code or the page address": "El código o la dirección de la página",
   "Sign in with Google": "Iniciar sesión con Google",
-  "Work on Google models will wait until you sign in again or choose another model.": "El trabajo con modelos de Google esperará hasta que vuelvas a iniciar sesión o elijas otro modelo."
+  "Work on Google models will wait until you sign in again or choose another model.": "El trabajo con modelos de Google esperará hasta que vuelvas a iniciar sesión o elijas otro modelo.",
+  "Background model": "Modelo en segundo plano",
+  "Automatic choice": "Elección automática"
 }

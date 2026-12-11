@@ -254,6 +254,10 @@ To roll back, first move the account default, Chief and any affected bots to ano
 
 The packaged runtime and harness carry the Apache-2.0 license and their notices. The Mistral API has its own terms. Obtain Mistral's written authorization before offering the integration to other customers where §2.2(i) requires it. On botdot-managed installations the connection stays disabled. [Vibe source](https://github.com/mistralai/mistral-vibe), [Mistral commercial terms](https://legal.mistral.ai/terms/commercial-terms-of-service/), [ADR 351](adr/351-vibe-runs-through-the-accounts-mistral-connection.md).
 
+## Connect Google (Antigravity)
+
+Signing in with Google starts disabled. On a self-hosted installation, add `BOT_DOT_AGY_ENABLED=1` to the account's `.env` and recreate its server with the command above ([ADR 353](adr/353-an-account-signs-in-with-google-to-run-bots-on-antigravity.md)). The server downloads Google's pinned Antigravity CLI into its runtime volume, because the image may not carry it. Then open **Setup** or **Settings → Models**, choose **Sign in with Google**, open the link Google gives, and paste the code back. A bot's own chat can then run on any model Google lists for the account. The token stays in the account's private configuration, apart from the data folder and its backups. **Sign out** there ends the connection; end the access in the Google account too, because the CLI's logout does not revoke it. To roll back, move bots to another model, sign out, remove `BOT_DOT_AGY_ENABLED` and recreate the server. The connection stays disabled on botdot-managed installations. This path has not been run through `make install-real`.
+
 ## Reach botdot
 
 - **On a public domain,** Caddy fetches the certificate by itself once the domain's DNS points at the machine and ports 80, 443 and 8443 are open. Until then the installer says that Caddy doesn't answer yet.

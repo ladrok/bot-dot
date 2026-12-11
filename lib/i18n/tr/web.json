@@ -2131,5 +2131,12 @@
   "Paste from clipboard": "Panodan yapıştır",
   "Start again": "Baştan başla",
   "Your browser did not give botdot the clipboard. Paste the address into the field.": "Tarayıcın botdot'a panoya erişim vermedi. Adresi alana yapıştır.",
-  "That is not the address of the page that did not load. Copy the address from that page’s address bar.": "Bu, yüklenmeyen sayfanın adresi değil. Adresi o sayfanın adres çubuğundan kopyala."
+  "That is not the address of the page that did not load. Copy the address from that page’s address bar.": "Bu, yüklenmeyen sayfanın adresi değil. Adresi o sayfanın adres çubuğundan kopyala.",
+  "Temporarily on hold": "Geçici olarak duraklatıldı",
+  "Open Google's sign-in page": "Google giriş sayfasını aç",
+  "Sign in and allow access. Google then shows a code, or a page that does not load. Copy the code or the address of that page.": "Giriş yap ve erişime izin ver. Google sonra bir kod ya da yüklenmeyen bir sayfa gösterir. Kodu ya da o sayfanın adresini kopyala.",
+  "Come back here and paste it.": "Buraya dön ve yapıştır.",
+  "The code or the page address": "Kod ya da sayfa adresi",
+  "Sign in with Google": "Google ile giriş yap",
+  "Work on Google models will wait until you sign in again or choose another model.": "Google modelleriyle çalışma, yeniden giriş yapana ya da başka bir model seçene kadar bekler."
 }

@@ -791,6 +791,14 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
     suspend fun verifyModelApiKey(connection: ModelKeyConnection): ModelApiKey = json.decodeFromString(send("POST", connection.path))
     suspend fun removeModelApiKey(connection: ModelKeyConnection): ModelApiKey = json.decodeFromString(send("DELETE", connection.path))
 
+    suspend fun googleSignIn(): GoogleSignIn = json.decodeFromString(get("/setup/agy-google"))
+    suspend fun googleStart(): GoogleSignIn = json.decodeFromString(send("POST", "/setup/agy-google/login"))
+    suspend fun googleCancel(): GoogleSignIn = json.decodeFromString(send("DELETE", "/setup/agy-google/login"))
+    suspend fun googlePaste(code: String): GoogleSignIn =
+        json.decodeFromString(send("POST", "/setup/agy-google/login/paste", buildJsonObject { put("code", code) }))
+    suspend fun googleCheck(): GoogleSignIn = json.decodeFromString(send("POST", "/setup/agy-google"))
+    suspend fun googleSignOut(): GoogleSignIn = json.decodeFromString(send("DELETE", "/setup/agy-google"))
+
     suspend fun openAIProjectKey(): OpenAIProjectKey = modelApiKey(ModelKeyConnection.OpenAI)
     suspend fun saveOpenAIProjectKey(key: String): OpenAIProjectKey = saveModelApiKey(ModelKeyConnection.OpenAI, key)
     suspend fun verifyOpenAIProjectKey(): OpenAIProjectKey = verifyModelApiKey(ModelKeyConnection.OpenAI)

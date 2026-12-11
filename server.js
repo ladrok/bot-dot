@@ -16,6 +16,8 @@ const B = require('./lib/bots');
 const chatgptPlan = require('./lib/chatgpt-plan');
 const mistral = require('./lib/mistral-api-key');
 const vibeRuntime = require('./lib/vibe-runtime');
+const agyGoogle = require('./lib/agy-google');
+const agyRuntime = require('./lib/agy-runtime');
 const boatStream = require('./lib/boat-stream');
 const botFiles = require('./lib/bot-files'); // a bot's files, for a held card's title (#235)
 const audit = require('./lib/audit').create(B.DATA_DIR);
@@ -440,7 +442,7 @@ async function versionInfo() {
   const u = await updates.status().catch(() => null);
   const revision = u?.version?.revision || GIT_REV;
   // whatsNew: the newest note this version ships, so the front door can say what a waiting update brings (#303).
-  return { app: 'bot-dot', version: PKG_VERSION, revision, short: revision ? revision.slice(0, 7) : null, apiVersion: API_VERSION, features: [...(UPDATES_BY_ADMIN ? FEATURES.filter((f) => f !== 'updates') : FEATURES), ...(push.relayOn() ? ['apns-push'] : []), ...(vibeRuntime.available() ? [mistral.CONNECTION] : [])], docker: fs.existsSync('/.dockerenv'), boat: B.boatReady(), android: withoutFile(androidApp() || {}), whatsNew: whatsNew.newest(), web: pageStamp() };
+  return { app: 'bot-dot', version: PKG_VERSION, revision, short: revision ? revision.slice(0, 7) : null, apiVersion: API_VERSION, features: [...(UPDATES_BY_ADMIN ? FEATURES.filter((f) => f !== 'updates') : FEATURES), ...(push.relayOn() ? ['apns-push'] : []), ...(vibeRuntime.available() ? [mistral.CONNECTION] : []), ...(agyRuntime.accountAvailable() ? [agyGoogle.CONNECTION] : [])], docker: fs.existsSync('/.dockerenv'), boat: B.boatReady(), android: withoutFile(androidApp() || {}), whatsNew: whatsNew.newest(), web: pageStamp() };
 }
 
 // What needs the owner, now: for the feed's first message and to notice changes.
@@ -634,6 +636,22 @@ function mistralFailed(version, status, retryAfter, token) {
     vibeRoute.revoke(version, token);
     modelHoldsChanged();
   }
+}
+function googleStatus() {
+  const view = B.settings.googleSignIn.status();
+  const backAt = B.limitBackAt(agyGoogle.CONNECTION);
+  return view.status === 'ready' && backAt ? { ...view, status: 'limited', backAt } : view;
+}
+// The owner signed in again, checked it, or signed out: what ran on the sign-in before it ends, and the hold of the connection is lifted.
+function googleChanged({ revoke, remove = false, reset = false } = {}) {
+  if (revoke) {
+    const reason = remove ? 'model-connection-removed' : 'model-connection-changed';
+    B.stopAllRuns(reason, agyGoogle.CONNECTION, revoke);
+    chief.stopAll(reason, agyGoogle.CONNECTION, revoke);
+  }
+  if (reset) B.clearLimit(agyGoogle.CONNECTION);
+  if (B.settings.googleSignIn.ready()) B.connectionBack(agyGoogle.CONNECTION);
+  modelHoldsChanged();
 }
 function modelLimit(connection, retryAfter) {
   const now = Date.now();
@@ -1000,7 +1018,7 @@ const ctx = { ACCOUNT, audit, watches, storage, secretFiles, callKeys, callRefus
   UPDATES_BY_ADMIN, BY_ADMIN, board: dashboard.valueOf(), asks, connectorApprovals, irreversibleSteps,
   withdrawCards: require('./lib/withdraw-cards').create({ asks, loginRequests, connectorApprovals, irreversibleSteps, roomRuns }), roomRuns, backups, backupAlert, updateOffer, connectedApps, tools, chiefReview, connectAsks, PORT,
   ALLOWED_HOSTS, callAddresses, androidApp, versionInfo, sawClaude, claudeStatus, saysHeld, projectKeyChanged, projectKeyStatus,
-  customResponsesChanged, customResponsesStatus, mistralChanged, mistralStatus, modelHoldsChanged, streamEvents,
+  customResponsesChanged, customResponsesStatus, mistralChanged, mistralStatus, googleChanged, googleStatus, modelHoldsChanged, streamEvents,
   chiefChatOf, doHeldAction, holdAfterWeb, push, unlockWanted: () => unlockWanted, setUnlockWanted: (v) => { unlockWanted = v; },
   fromFrontDoor: (req) => !!req.socket[FROM_FRONT_DOOR], activity, updateIdle, ...shared };
 // A bot's computer and its jobs: bots.js and vault.js hand those requests on to them.

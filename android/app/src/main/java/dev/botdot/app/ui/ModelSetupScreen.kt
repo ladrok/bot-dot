@@ -30,10 +30,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import dev.botdot.app.data.Api
 import dev.botdot.app.data.ChiefName
+import dev.botdot.app.data.GoogleSignIn
 import dev.botdot.app.data.ModelApiKey
 import dev.botdot.app.data.ModelKeyConnection
 import dev.botdot.app.data.SetupInfo
@@ -81,6 +85,14 @@ fun ModelSetupScreen(api: Api, allowsCustomChat: Boolean, onSettings: () -> Unit
                 FoldSection("Mistral", key.label, startOpen = true) {
                     ModelApiKeyControls(api, ModelKeyConnection.Mistral, key) { updated ->
                         setup = setup?.copy(mistralApiKey = updated)
+                        load()
+                    }
+                }
+            }
+            setup?.agyGoogle?.let { google ->
+                FoldSection("Google", google.label, startOpen = true) {
+                    GoogleSignInControls(api, google) { updated ->
+                        setup = setup?.copy(agyGoogle = updated)
                         load()
                     }
                 }
@@ -163,4 +175,55 @@ fun ModelApiKeyControls(api: Api, provider: ModelKeyConnection, connection: Mode
         text = { Text(tr("Work on this key will wait until you connect a key or choose another model.")) },
         confirmButton = { TextButton(onClick = { removing = false; change { api.removeModelApiKey(provider) } }) { Text(tr("Remove"), color = p.warnText) } },
         dismissButton = { TextButton(onClick = { removing = false }) { Text(tr("Cancel"), color = p.text) } })
+}
+
+/** The Google sign-in of the Antigravity CLI (ADR 353): Google's link opens in the browser, and the code it gives is pasted back here. */
+@Composable
+fun GoogleSignInControls(api: Api, connection: GoogleSignIn, onChanged: suspend (GoogleSignIn) -> Unit) {
+    val p = LocalPaper.current
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var code by remember(api) { mutableStateOf("") }
+    var signingOut by remember(api) { mutableStateOf(false) }
+    var busy by remember(api) { mutableStateOf(false) }
+    var error by remember(api) { mutableStateOf("") }
+    fun change(refreshOnError: Boolean = false, action: suspend () -> GoogleSignIn) {
+        busy = true
+        error = ""
+        scope.launch {
+            try { onChanged(action()) }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                error = e.message ?: tr("Couldn't change it")
+                if (refreshOnError || connection.signIn != null) runCatching { api.googleSignIn() }.getOrNull()?.let { onChanged(it) }
+            } finally { busy = false }
+        }
+    }
+    val link = connection.signIn?.link
+    if (link != null) {
+        SecondaryButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) } }) { Text(tr("Open Google's sign-in page")) }
+        Hint(tr("Sign in and allow access. Google then shows a code, or a page that does not load. Copy the code or the address of that page."))
+        Hint(tr("Come back here and paste it."))
+        Field(code, { code = it }, label = { Text(tr("The code or the page address")) }, singleLine = true, enabled = !busy,
+            modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false))
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
+            TextButton(onClick = { code = ""; change { api.googleCancel() } }, enabled = !busy) { Text(tr("Cancel"), color = p.text) }
+            Button(onClick = { val text = code; code = ""; change { api.googlePaste(text) } }, enabled = !busy && code.isNotBlank(),
+                colors = ButtonDefaults.buttonColors(containerColor = p.ink, contentColor = p.inkText)) { Text(tr("Finish sign-in")) }
+        }
+    } else {
+        val made = connection.status != "disconnected"
+        TextButton(onClick = { change { api.googleStart() } }, enabled = !busy) { Text(if (made) tr("Sign in again") else tr("Sign in with Google"), color = p.text) }
+        if (connection.status == "ready" || connection.status == "limited") {
+            TextButton(onClick = { change(refreshOnError = true) { api.googleCheck() } }, enabled = !busy) { Text(tr("Check connection"), color = p.text) }
+        }
+        if (made) TextButton(onClick = { signingOut = true }, enabled = !busy) { Text(tr("Sign out"), color = p.text) }
+    }
+    if (busy) Hint(tr("Checking…"))
+    if (error.isNotBlank()) Text(error, color = p.warnText, style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    if (signingOut) AlertDialog(onDismissRequest = { signingOut = false }, title = { Text(tr("Sign out")) },
+        text = { Text(tr("Work on Google models will wait until you sign in again or choose another model.")) },
+        confirmButton = { TextButton(onClick = { signingOut = false; change { api.googleSignOut() } }) { Text(tr("Sign out"), color = p.warnText) } },
+        dismissButton = { TextButton(onClick = { signingOut = false }) { Text(tr("Cancel"), color = p.text) } })
 }

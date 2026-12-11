@@ -943,5 +943,19 @@
   "Connect a Mistral API key or choose another model.": "Collega una chiave API di Mistral o scegli un altro modello.",
   "This work needs another model.": "Per questo lavoro serve un altro modello.",
   "Mistral refused this API key.": "Mistral ha rifiutato questa chiave API.",
-  "Could not verify the Mistral API key. Try again.": "Non è stato possibile verificare la chiave API di Mistral. Riprova."
+  "Could not verify the Mistral API key. Try again.": "Non è stato possibile verificare la chiave API di Mistral. Riprova.",
+  "Google's limit for your plan was reached. Work on Google models waits and starts again later.": "Il limite di Google per il tuo piano è stato raggiunto. Il lavoro con i modelli Google aspetta e riparte più tardi.",
+  "Google has no room for {model} right now. Try again soon or choose another model.": "Google non ha posto per {model} in questo momento. Riprova tra poco o scegli un altro modello.",
+  "Google needs you to verify your account before it can go on: {link}": "Google ti chiede di verificare il tuo account prima di andare avanti: {link}",
+  "Google does not offer its models in the place this server is in.": "Google non offre i suoi modelli nel luogo in cui si trova questo server.",
+  "Your Google sign-in has ended. Sign in again in Setup or Models.": "Il tuo accesso a Google è terminato. Accedi di nuovo in Configurazione o in Modelli.",
+  "Google no longer offers {model} for your sign-in. Choose another model.": "Google non offre più {model} per il tuo accesso. Scegli un altro modello.",
+  "Google refused the tool \"{tool}\", so this work could not run.": "Google ha rifiutato lo strumento “{tool}”, quindi questo lavoro non ha potuto partire.",
+  "Google refused one of the tools, so this work could not run.": "Google ha rifiutato uno degli strumenti, quindi questo lavoro non ha potuto partire.",
+  "Sign in with Google or choose another model.": "Accedi con Google o scegli un altro modello.",
+  "Could not verify the Google sign-in. Try again.": "Non è stato possibile verificare l’accesso a Google. Riprova.",
+  "Start the Google sign-in first.": "Avvia prima l’accesso a Google.",
+  "That is not the code Google gave you.": "Questo non è il codice che ti ha dato Google.",
+  "Google did not accept that code. Start the sign-in again.": "Google non ha accettato quel codice. Avvia di nuovo l’accesso.",
+  "Could not start the Google sign-in. Try again.": "Non è stato possibile avviare l’accesso a Google. Riprova."
 }

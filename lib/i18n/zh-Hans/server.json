@@ -925,5 +925,19 @@
   "Connect a Mistral API key or choose another model.": "连接 Mistral API 密钥或选择其他模型。",
   "This work needs another model.": "这项工作需要其他模型。",
   "Mistral refused this API key.": "Mistral 拒绝了此 API 密钥。",
-  "Could not verify the Mistral API key. Try again.": "无法验证 Mistral API 密钥。请重试。"
+  "Could not verify the Mistral API key. Try again.": "无法验证 Mistral API 密钥。请重试。",
+  "Google's limit for your plan was reached. Work on Google models waits and starts again later.": "你的套餐在 Google 的额度已用完。使用 Google 模型的工作会等待，稍后再继续。",
+  "Google has no room for {model} right now. Try again soon or choose another model.": "Google 目前没有余量提供 {model}。请稍后再试，或选择其他模型。",
+  "Google needs you to verify your account before it can go on: {link}": "Google 要求你先验证账号才能继续：{link}",
+  "Google does not offer its models in the place this server is in.": "Google 在此服务器所在的地区不提供其模型。",
+  "Your Google sign-in has ended. Sign in again in Setup or Models.": "你的 Google 登录已结束。请在“初始设置”或“模型”中重新登录。",
+  "Google no longer offers {model} for your sign-in. Choose another model.": "Google 不再为你的登录提供 {model}。请选择其他模型。",
+  "Google refused the tool \"{tool}\", so this work could not run.": "Google 拒绝了工具“{tool}”，因此这项工作无法运行。",
+  "Google refused one of the tools, so this work could not run.": "Google 拒绝了其中一个工具，因此这项工作无法运行。",
+  "Sign in with Google or choose another model.": "请使用 Google 登录，或选择其他模型。",
+  "Could not verify the Google sign-in. Try again.": "无法验证 Google 登录。请重试。",
+  "Start the Google sign-in first.": "请先开始 Google 登录。",
+  "That is not the code Google gave you.": "这不是 Google 给你的代码。",
+  "Google did not accept that code. Start the sign-in again.": "Google 没有接受该代码。请重新开始登录。",
+  "Could not start the Google sign-in. Try again.": "无法开始 Google 登录。请重试。"
 }

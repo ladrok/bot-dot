@@ -746,5 +746,12 @@
   "This is not the answer of ChatGPT that botdot waits for. Go back to botdot and start again.": "Bu, botdot'un beklediği ChatGPT yanıtı değil. botdot'a dön ve baştan başla.",
   "Return to botdot": "botdot'a dön",
   "Signed in. You can close this tab and go back to botdot.": "Giriş yapıldı. Bu sekmeyi kapatıp botdot'a dönebilirsin.",
-  "Paste the address instead": "Adresi elle yapıştır"
+  "Paste the address instead": "Adresi elle yapıştır",
+  "Temporarily on hold": "Geçici olarak duraklatıldı",
+  "Open Google's sign-in page": "Google giriş sayfasını aç",
+  "Sign in and allow access. Google then shows a code, or a page that does not load. Copy the code or the address of that page.": "Giriş yap ve erişime izin ver. Google sonra bir kod ya da yüklenmeyen bir sayfa gösterir. Kodu ya da o sayfanın adresini kopyala.",
+  "Come back here and paste it.": "Buraya dön ve yapıştır.",
+  "The code or the page address": "Kod ya da sayfa adresi",
+  "Sign in with Google": "Google ile giriş yap",
+  "Work on Google models will wait until you sign in again or choose another model.": "Google modelleriyle çalışma, yeniden giriş yapana ya da başka bir model seçene kadar bekler."
 }

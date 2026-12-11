@@ -1528,7 +1528,7 @@ data class SettingsInfo(
 
     fun canThink(id: String): Boolean {
         val model = shownModel(id)
-        if (effectiveModel(model).startsWith("codex:custom-responses-") || effectiveModel(model).startsWith("vibe:mistral:")) return false
+        if (effectiveModel(model).startsWith("codex:custom-responses-") || effectiveModel(model).startsWith("vibe:mistral:") || effectiveModel(model).startsWith("agy:google:")) return false
         return if (mixed) models.firstOrNull { it.id == effectiveModel(model) }?.effort ?: !effectiveModel(model).startsWith("codex:project-key:")
         else if (provider == null) BotSettings.canThink(models, model)
         else models.firstOrNull { it.id == model.ifEmpty { provider.main } }?.effort == true
@@ -1572,6 +1572,7 @@ data class SettingsInfo(
         val choice = models.firstOrNull { it.id == shown } ?: return when {
             shown.startsWith("codex:custom-responses-") -> shown.substringAfter(':').substringAfter(':')
             shown.startsWith("vibe:mistral:") -> "Mistral · ${shown.removePrefix("vibe:mistral:")}"
+            shown.startsWith("agy:google:") -> "Google · ${shown.removePrefix("agy:google:")}"
             shown.startsWith("codex:project-key:") -> "OpenAI · ${shown.substringAfterLast(':')}"
             else -> shown.ifEmpty { defaultModelLabel() }
         }
@@ -1744,6 +1745,21 @@ data class ModelApiKey(val status: String = "disconnected", val key: String? = n
 
 typealias OpenAIProjectKey = ModelApiKey
 
+/** The owner's Google sign-in for the Antigravity CLI (ADR 353): `GET /api/setup/agy-google`. [signIn] is the one that waits for the owner's code. */
+@Serializable
+data class GoogleSignIn(val status: String = "disconnected", val modelCount: Int = 0, val backAt: String? = null, val signIn: GoogleLink? = null) {
+    val label: String get() = when (status) {
+        "ready" -> tr("Connected")
+        "limited" -> tr("Temporarily on hold")
+        "invalid" -> tr("Sign in again")
+        else -> tr("Not connected")
+    }
+}
+
+/** Google's page for the owner to sign in at, and when the attempt ends. */
+@Serializable
+data class GoogleLink(val link: String, val expiresAt: String = "")
+
 enum class ModelKeyConnection(internal val path: String) {
     OpenAI("/setup/openai-project-key"),
     Mistral("/setup/mistral-api-key"),
@@ -1763,10 +1779,11 @@ data class SetupInfo(
     val chatgptReady: Boolean = false,
     val openaiProjectKey: OpenAIProjectKey? = null,
     val mistralApiKey: ModelApiKey? = null,
+    val agyGoogle: GoogleSignIn? = null,
     val modelReady: Boolean? = null,
     val customResponses: List<CustomResponsesConnection>? = null,
 ) {
-    val opensModelSetup: Boolean get() = !done && (chatgpt != null || ((openaiProjectKey != null || mistralApiKey != null || customResponses != null) && !claude.loggedIn))
+    val opensModelSetup: Boolean get() = !done && (chatgpt != null || ((openaiProjectKey != null || mistralApiKey != null || agyGoogle != null || customResponses != null) && !claude.loggedIn))
     val canFinishModelSetup: Boolean get() = modelReady ?: (chatgptReady || claude.loggedIn)
 }
 

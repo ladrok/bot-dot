@@ -55,6 +55,16 @@ docker compose exec -u 60000:60000 -e HOME=/tmp -e AGY_CLI_FORCE_FILE_TOKEN_STOR
 
 It prints a Google link; open it in any browser, sign in as the account whose models `BOT_DOT_AGY_MODEL` names, and paste the authorization code back if it asks. Then add `BOT_DOT_AGY_SIGNIN_DIR=/config/agy-signin` to `.env` (the path inside the container, not on the host) and run `docker compose up -d` again. Each run starts from a copy of the credential files in that folder (`antigravity-cli/antigravity-oauth-token`, `antigravity-cli/installation_id` and the sign-in method in `cache/acp-auth-state.json`) and of nothing else in it, so an instruction file, rule, skill or setting left there never reaches a run. A new pinned release has a new path: use its version in the command. If a turn fails with the usual "Something went wrong", `docker compose exec -u 60000:60000 bot-dot ls -l /config/agy-signin/antigravity-cli` shows whether the token is there and the server's user can read it.
 
+### Google sign-in for an account
+
+With `BOT_DOT_AGY_ENABLED=1` in `.env` next to `compose.yaml` ([ADR 353](adr/353-an-account-signs-in-with-google-to-run-bots-on-antigravity.md)), the owner signs in with Google in Setup or Settings → Models instead of by hand: botdot shows Google's link, the owner pastes the code back, and botdot checks the sign-in with one real turn. The supervisor then downloads the pinned `agy` as it does for the pilot. The token is `<config>/agy-google/` (`/config/agy-google/` in the container, the `bot-dot-config` volume), apart from the data folder and its backups. Sign out in the same place removes it. A managed install ignores the switch.
+
+The tests need `BOT_DOT_NATIVE_AGY=<antigravity>` too; a real Google login cannot be completed in them, so `test/fixtures/fake-agy-login.js` stands in for it and the fake Gemini server answers the turns:
+
+```sh
+BOT_DOT_NATIVE_AGY=/path/to/antigravity node --test --test-concurrency=1 test/agy-google.test.js
+```
+
 For development, `AGY_BIN` names an `antigravity` executable instead of the download. The tests run the real binary against a fake model server, in a few seconds; they say why they skip when there is none. `BOT_DOT_AGY_LONG_MS=600000` also runs a tool call of 10 minutes.
 
 ```sh

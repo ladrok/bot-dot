@@ -943,5 +943,19 @@
   "Connect a Mistral API key or choose another model.": "Подключите ключ API Mistral или выберите другую модель.",
   "This work needs another model.": "Для этой задачи нужна другая модель.",
   "Mistral refused this API key.": "Mistral отклонил этот ключ API.",
-  "Could not verify the Mistral API key. Try again.": "Не удалось проверить ключ API Mistral. Попробуйте ещё раз."
+  "Could not verify the Mistral API key. Try again.": "Не удалось проверить ключ API Mistral. Попробуйте ещё раз.",
+  "Google's limit for your plan was reached. Work on Google models waits and starts again later.": "Лимит Google для вашего тарифа исчерпан. Работа на моделях Google ждёт и позже начнётся снова.",
+  "Google has no room for {model} right now. Try again soon or choose another model.": "У Google сейчас нет места для {model}. Повторите попытку чуть позже или выберите другую модель.",
+  "Google needs you to verify your account before it can go on: {link}": "Google просит подтвердить ваш аккаунт, прежде чем продолжить: {link}",
+  "Google does not offer its models in the place this server is in.": "Google не предлагает свои модели там, где находится этот сервер.",
+  "Your Google sign-in has ended. Sign in again in Setup or Models.": "Вход в Google завершён. Войдите снова в разделе «Настройка» или «Модели».",
+  "Google no longer offers {model} for your sign-in. Choose another model.": "Google больше не предлагает {model} для вашего входа. Выберите другую модель.",
+  "Google refused the tool \"{tool}\", so this work could not run.": "Google отклонил инструмент «{tool}», поэтому эта работа не смогла выполниться.",
+  "Google refused one of the tools, so this work could not run.": "Google отклонил один из инструментов, поэтому эта работа не смогла выполниться.",
+  "Sign in with Google or choose another model.": "Войдите через Google или выберите другую модель.",
+  "Could not verify the Google sign-in. Try again.": "Не удалось проверить вход в Google. Повторите попытку.",
+  "Start the Google sign-in first.": "Сначала начните вход в Google.",
+  "That is not the code Google gave you.": "Это не тот код, который дал Google.",
+  "Google did not accept that code. Start the sign-in again.": "Google не принял этот код. Начните вход заново.",
+  "Could not start the Google sign-in. Try again.": "Не удалось начать вход в Google. Повторите попытку."
 }

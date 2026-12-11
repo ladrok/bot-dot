@@ -2131,5 +2131,12 @@
   "Paste from clipboard": "Aus der Zwischenablage einfügen",
   "Start again": "Neu starten",
   "Your browser did not give botdot the clipboard. Paste the address into the field.": "Dein Browser hat botdot keinen Zugriff auf die Zwischenablage gegeben. Füge die Adresse ins Feld ein.",
-  "That is not the address of the page that did not load. Copy the address from that page’s address bar.": "Das ist nicht die Adresse der Seite, die nicht geladen wurde. Kopiere die Adresse aus der Adressleiste dieser Seite."
+  "That is not the address of the page that did not load. Copy the address from that page’s address bar.": "Das ist nicht die Adresse der Seite, die nicht geladen wurde. Kopiere die Adresse aus der Adressleiste dieser Seite.",
+  "Temporarily on hold": "Vorübergehend pausiert",
+  "Open Google's sign-in page": "Google-Anmeldeseite öffnen",
+  "Sign in and allow access. Google then shows a code, or a page that does not load. Copy the code or the address of that page.": "Melde dich an und erlaube den Zugriff. Google zeigt dir dann einen Code oder eine Seite, die nicht lädt. Kopiere den Code oder die Adresse dieser Seite.",
+  "Come back here and paste it.": "Komm hierher zurück und füge ihn ein.",
+  "The code or the page address": "Der Code oder die Seitenadresse",
+  "Sign in with Google": "Mit Google anmelden",
+  "Work on Google models will wait until you sign in again or choose another model.": "Arbeit mit Google-Modellen wartet, bis du dich erneut anmeldest oder ein anderes Modell wählst."
 }

@@ -763,5 +763,12 @@
   "This is not the answer of ChatGPT that botdot waits for. Go back to botdot and start again.": "botdot이 기다리는 ChatGPT의 응답이 아니에요. botdot으로 돌아가 처음부터 다시 해 주세요.",
   "Return to botdot": "botdot으로 돌아가기",
   "Signed in. You can close this tab and go back to botdot.": "로그인했어요. 이 탭을 닫고 botdot으로 돌아가면 돼요.",
-  "Paste the address instead": "대신 주소 붙여넣기"
+  "Paste the address instead": "대신 주소 붙여넣기",
+  "Temporarily on hold": "일시 중지됨",
+  "Open Google's sign-in page": "Google 로그인 페이지 열기",
+  "Sign in and allow access. Google then shows a code, or a page that does not load. Copy the code or the address of that page.": "로그인하고 접근을 허용해 주세요. 그러면 Google이 코드 또는 열리지 않는 페이지를 보여 줘요. 코드나 그 페이지의 주소를 복사해 주세요.",
+  "Come back here and paste it.": "여기로 돌아와 붙여넣어 주세요.",
+  "The code or the page address": "코드 또는 페이지 주소",
+  "Sign in with Google": "Google로 로그인",
+  "Work on Google models will wait until you sign in again or choose another model.": "Google 모델 작업은 다시 로그인하거나 다른 모델을 고를 때까지 기다려요."
 }

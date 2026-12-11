@@ -925,5 +925,19 @@
   "Connect a Mistral API key or choose another model.": "Hubungkan kunci API Mistral atau pilih model lain.",
   "This work needs another model.": "Tugas ini memerlukan model lain.",
   "Mistral refused this API key.": "Mistral menolak kunci API ini.",
-  "Could not verify the Mistral API key. Try again.": "Kunci API Mistral tidak dapat diverifikasi. Coba lagi."
+  "Could not verify the Mistral API key. Try again.": "Kunci API Mistral tidak dapat diverifikasi. Coba lagi.",
+  "Google's limit for your plan was reached. Work on Google models waits and starts again later.": "Batas Google untuk paketmu sudah tercapai. Pekerjaan dengan model Google menunggu dan dimulai lagi nanti.",
+  "Google has no room for {model} right now. Try again soon or choose another model.": "Google sedang tidak punya ruang untuk {model}. Coba lagi sebentar lagi atau pilih model lain.",
+  "Google needs you to verify your account before it can go on: {link}": "Google meminta kamu memverifikasi akunmu sebelum bisa dilanjutkan: {link}",
+  "Google does not offer its models in the place this server is in.": "Google tidak menawarkan modelnya di tempat server ini berada.",
+  "Your Google sign-in has ended. Sign in again in Setup or Models.": "Proses masuk Google-mu sudah berakhir. Masuk lagi di Penyiapan atau Model.",
+  "Google no longer offers {model} for your sign-in. Choose another model.": "Google tidak lagi menawarkan {model} untuk akun yang kamu pakai masuk. Pilih model lain.",
+  "Google refused the tool \"{tool}\", so this work could not run.": "Google menolak alat “{tool}”, jadi pekerjaan ini tidak bisa berjalan.",
+  "Google refused one of the tools, so this work could not run.": "Google menolak salah satu alat, jadi pekerjaan ini tidak bisa berjalan.",
+  "Sign in with Google or choose another model.": "Masuk dengan Google atau pilih model lain.",
+  "Could not verify the Google sign-in. Try again.": "Proses masuk Google tidak bisa diverifikasi. Coba lagi.",
+  "Start the Google sign-in first.": "Mulai dulu proses masuk Google.",
+  "That is not the code Google gave you.": "Itu bukan kode yang diberikan Google.",
+  "Google did not accept that code. Start the sign-in again.": "Google tidak menerima kode itu. Mulai lagi proses masuknya.",
+  "Could not start the Google sign-in. Try again.": "Proses masuk Google tidak bisa dimulai. Coba lagi."
 }

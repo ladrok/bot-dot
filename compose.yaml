@@ -46,7 +46,9 @@ services:
       BOT_DOT_HELPER_SOCKET: /run/botdot/helper.sock
       # Operator opt-in for the account's Mistral connection.
       BOT_DOT_VIBE_ENABLED: ${BOT_DOT_VIBE_ENABLED:-}
-      # Operator pilot (docs/development.md): one bot's chat on the Antigravity CLI, which is downloaded into the runtime volume.
+      # Operator opt-in for the account's Google sign-in (ADR 353); the Antigravity CLI is downloaded into the runtime volume.
+      BOT_DOT_AGY_ENABLED: ${BOT_DOT_AGY_ENABLED:-}
+      # Operator pilot (docs/development.md): one bot's chat on the Antigravity CLI.
       BOT_DOT_AGY_PILOT_BOT: ${BOT_DOT_AGY_PILOT_BOT:-}
       BOT_DOT_AGY_MODEL: ${BOT_DOT_AGY_MODEL:-}
       BOT_DOT_AGY_SIGNIN_DIR: ${BOT_DOT_AGY_SIGNIN_DIR:-}

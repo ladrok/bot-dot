@@ -2070,5 +2070,12 @@
   "Paste from clipboard": "从剪贴板粘贴",
   "Start again": "重新开始",
   "Your browser did not give botdot the clipboard. Paste the address into the field.": "浏览器没有让 botdot 读取剪贴板。请把地址粘贴到输入框中。",
-  "That is not the address of the page that did not load. Copy the address from that page’s address bar.": "这不是未能加载的页面的地址。请从该页面的地址栏复制地址。"
+  "That is not the address of the page that did not load. Copy the address from that page’s address bar.": "这不是未能加载的页面的地址。请从该页面的地址栏复制地址。",
+  "Temporarily on hold": "暂时搁置",
+  "Open Google's sign-in page": "打开 Google 登录页面",
+  "Sign in and allow access. Google then shows a code, or a page that does not load. Copy the code or the address of that page.": "登录并允许访问。随后 Google 会显示一个代码，或一个无法加载的页面。请复制该代码或该页面的地址。",
+  "Come back here and paste it.": "回到这里并粘贴。",
+  "The code or the page address": "代码或页面地址",
+  "Sign in with Google": "使用 Google 登录",
+  "Work on Google models will wait until you sign in again or choose another model.": "使用 Google 模型的工作会等待，直到你重新登录或选择其他模型。"
 }

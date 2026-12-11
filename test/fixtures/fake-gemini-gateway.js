@@ -1,12 +1,12 @@
 // The model server the tests give `agy` (AGY_LLM_GATEWAY_URL): the Gemini API's two calls it makes, answered from a script.
 //   GET  /v1beta/models                              the models the account offers
 //   POST /v1beta/models/<id>:streamGenerateContent   one model request, answered as server-sent events
-// `respond(call)` says what the model does: call.send(parts, last) writes one chunk (the last one ends the answer), call.names are the
+// `respond(call)` says what the model does (`respondEmpty(call)`, when given, for a request that offers no tool: the title agy asks for, or a turn of an agent with none): call.send(parts, last) writes one chunk (the last one ends the answer), call.names are the
 // tools the request offers, call.response is the result of the tool the model called before, call.closed is whether the client went.
 const http = require('node:http');
 const { once } = require('node:events');
 
-async function gateway({ models = ['agy-fixture'], respond }) {
+async function gateway({ models = ['agy-fixture'], respond, respondEmpty }) {
   const requests = [];
   const server = http.createServer(async (req, res) => {
     try {
@@ -40,7 +40,11 @@ async function gateway({ models = ['agy-fixture'], respond }) {
       call.send = (...args) => { start(); return send(...args); };
       res.once('close', () => { call.closed = true; });
       // The title agy asks for once, from a request that offers no tool.
-      if (!names.length) { call.send([{ text: 'Chat' }]); return res.end(); }
+      if (!names.length) {
+        if (respondEmpty) return await respondEmpty(call);
+        call.send([{ text: 'Chat' }]);
+        return res.end();
+      }
       await respond(call);
     } catch (e) { if (!res.headersSent) res.writeHead(500); res.end(); }
   });

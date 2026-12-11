@@ -672,6 +672,7 @@ chatgptPlan.onChange((connection, status) => {
   }
   feed.emit('chatgpt', {});
 });
+chatgptPlan.backfillLevels().catch(() => {});
 
 // Checked once a minute: it costs a process.
 setInterval(() => { claudeStatus().catch(() => null); }, 60_000).unref();

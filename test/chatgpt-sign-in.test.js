@@ -151,7 +151,7 @@ test('the local owner registers botdot using OAuth and gets only models discover
   assert.equal(data.connections[0].status, 'ready');
   assert.equal(data.connections[0].email, 'person@example.test');
   assert.equal(data.connections[0].background, false);
-  assert.deepEqual(data.connections[0].models, [{ id: 'fixture-plan-model', name: 'Plan model' }]);
+  assert.deepEqual(data.connections[0].models, [{ id: 'fixture-plan-model', name: 'Plan model', efforts: [] }]);
   assert.ok(!JSON.stringify(data).includes('fixture-first-'));
   const modelCall = provider.calls.find((call) => call.path === '/v1/models');
   const inference = provider.calls.find((call) => call.path === '/v1/responses');
@@ -303,7 +303,7 @@ test('a Responses stream without a content type reports plan limits and still ne
   provider.responseType = null;
   const recovered = await check();
   assert.equal(recovered.data.status, 'ready');
-  assert.deepEqual(recovered.data.models, [{ id: 'fixture-plan-model', name: 'Plan model' }]);
+  assert.deepEqual(recovered.data.models, [{ id: 'fixture-plan-model', name: 'Plan model', efforts: [] }]);
 });
 
 test('cross-origin writes, Chief tools and the internal listener cannot start OAuth', async (t) => {
@@ -370,7 +370,7 @@ for (const [reach, env] of REMOTE) {
     const [connection] = done.data.connections;
     assert.equal(connection.status, 'ready');
     assert.equal(connection.email, 'person@example.test');
-    assert.deepEqual(connection.models, [{ id: 'fixture-plan-model', name: 'Plan model' }]);
+    assert.deepEqual(connection.models, [{ id: 'fixture-plan-model', name: 'Plan model', efforts: [] }]);
     const exchange = Object.fromEntries(new URLSearchParams(provider.calls.find((call) => call.path.endsWith('/oauth/token')).raw));
     assert.equal(exchange.code, 'fixture-code');
     assert.equal(exchange.redirect_uri, params.get('redirect_uri'));

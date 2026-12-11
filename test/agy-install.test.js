@@ -67,3 +67,12 @@ test('a failed download, and an archive without the executable, fail clearly', a
   await assert.rejects(install.ensure({ dir: path.join(dir, 'runtime'), asset: { file: 'x', sha256 }, url: 'u', fetcher: serving(bytes), version: 'test' }), /holds no antigravity/);
   await assert.rejects(install.ensure({ dir, platform: 'win32', arch: 'x64' }), /no release/);
 });
+
+test('a file that cannot be written fails the install, and does not end the process', async (t) => {
+  const dir = scratch(t);
+  const { bytes } = archive(dir, { antigravity: 'x'.repeat(2000) });
+  const { Readable } = require('node:stream');
+  const gunzip = require('node:zlib').createGunzip();
+  Readable.from([bytes]).pipe(gunzip);
+  await assert.rejects(install.extractOne(gunzip, path.join(dir, 'missing-folder', 'antigravity'), 'antigravity'), /ENOENT/);
+});

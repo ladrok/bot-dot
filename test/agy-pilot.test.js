@@ -314,3 +314,11 @@ test('a folder a stopped botdot left is removed when it starts again', { timeout
   t.after(() => srv.stop());
   await waitFor(() => !fs.existsSync(left), { what: 'the left-over folder to be removed' });
 });
+
+test('a reply that starts with a warning sign is a reply, not a failure', { timeout: 120_000 }, async (t) => {
+  const p = await pilot(t, { respond: async (call) => { call.send([{ text: '⚠ Careful: nothing is scheduled.' }]); call.end(); } });
+  if (!p) return;
+  const done = await p.finished((await p.run('PILOT_REQUEST: warn me')).id);
+  assert.equal(done.status, 'success', JSON.stringify(done));
+  assert.equal(done.result, '⚠ Careful: nothing is scheduled.');
+});

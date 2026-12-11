@@ -995,5 +995,6 @@
   "Changing an app": "Uygulama değiştiriliyor",
   "Build an app on your Board": "Panonda uygulama oluştur",
   "Change an app on your Board": "Panondaki uygulamayı değiştir",
-  "That build is gone.": "Bu yapı artık yok."
+  "That build is gone.": "Bu yapı artık yok.",
+  "Background calls can't run on a Google model. Choose another model.": "Arka plan çağrıları bir Google modelinde çalışamaz. Başka bir model seç."
 }

@@ -955,5 +955,6 @@
   "Changing an app": "Past een app aan",
   "Build an app on your Board": "Een app op je bord bouwen",
   "Change an app on your Board": "Een app op je bord aanpassen",
-  "That build is gone.": "Die build bestaat niet meer."
+  "That build is gone.": "Die build bestaat niet meer.",
+  "Background calls can't run on a Google model. Choose another model.": "Achtergrondaanroepen kunnen niet op een Google-model draaien. Kies een ander model."
 }

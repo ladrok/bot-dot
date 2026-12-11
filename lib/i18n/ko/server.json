@@ -946,5 +946,6 @@
   "Changing an app": "앱 바꾸는 중",
   "Build an app on your Board": "보드에 앱 만들기",
   "Change an app on your Board": "보드의 앱 바꾸기",
-  "That build is gone.": "그 빌드는 더 이상 없습니다."
+  "That build is gone.": "그 빌드는 더 이상 없습니다.",
+  "Background calls can't run on a Google model. Choose another model.": "백그라운드 호출은 Google 모델에서 실행할 수 없어요. 다른 모델을 선택해 주세요."
 }

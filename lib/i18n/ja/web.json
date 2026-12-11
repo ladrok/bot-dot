@@ -2091,5 +2091,8 @@
   "Trying it": "試しています",
   "Putting it on the Board": "ボードに置いています",
   "Not built": "作成できませんでした",
-  "Building": "作成中"
+  "Building": "作成中",
+  "The model of botdot's short background calls, such as who answers in a group. Used when Jev isn't chosen or doesn't answer.": "botdot がバックグラウンドで行う短い呼び出し（グループで誰が答えるかなど）のモデルです。Jev が選ばれていないときや応答しないときに使われます。",
+  "Background model": "バックグラウンドのモデル",
+  "Automatic choice": "自動で選択"
 }

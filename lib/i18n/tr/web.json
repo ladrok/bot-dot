@@ -2152,5 +2152,8 @@
   "Trying it": "Deniyor",
   "Putting it on the Board": "Pano'ya koyuyor",
   "Not built": "Oluşturulamadı",
-  "Building": "Oluşturuluyor"
+  "Building": "Oluşturuluyor",
+  "The model of botdot's short background calls, such as who answers in a group. Used when Jev isn't chosen or doesn't answer.": "botdot'un arka plandaki kısa çağrılarının modeli; örneğin bir grupta kimin yanıt vereceği. Jev seçili değilse ya da yanıt vermezse kullanılır.",
+  "Background model": "Arka plan modeli",
+  "Automatic choice": "Otomatik seçim"
 }

@@ -388,6 +388,11 @@ fun SettingsScreen(
                         }
                     }
                     if (info.canThink(edit.defaultModel)) Choice(tr("Reasoning level"), info.shownEffort(edit.defaultEffort, edit.defaultModel), efforts) { saveModel(edit.copy(defaultEffort = it)) }
+                    // The model of the short background calls, asked when Jev isn't chosen or doesn't answer (ADR 357).
+                    if (dev.botdot.app.data.AppSettingsRules.showsBackgroundModel(server?.features)) {
+                        ModelPick(tr("Background model"), edit.backgroundModel.orEmpty(), dev.botdot.app.data.AppSettingsRules.backgroundModelLabel(info.copy(settings = edit)),
+                            dev.botdot.app.data.AppSettingsRules.backgroundModels(info)) { saveModel(edit.copy(backgroundModel = it)) }
+                    }
                     if (modelStatus.isNotEmpty()) Hint(modelStatus)
                     if ((discovers || info.provider?.refreshable == true || info.providers?.any { it.refreshable } == true) && modelApi != null) {
                         TextButton(enabled = !checkingModels, onClick = { scope.launch { refreshModels() } }) {

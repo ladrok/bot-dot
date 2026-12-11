@@ -753,5 +753,7 @@
   "Come back here and paste it.": "Buraya dön ve yapıştır.",
   "The code or the page address": "Kod ya da sayfa adresi",
   "Sign in with Google": "Google ile giriş yap",
-  "Work on Google models will wait until you sign in again or choose another model.": "Google modelleriyle çalışma, yeniden giriş yapana ya da başka bir model seçene kadar bekler."
+  "Work on Google models will wait until you sign in again or choose another model.": "Google modelleriyle çalışma, yeniden giriş yapana ya da başka bir model seçene kadar bekler.",
+  "Background model": "Arka plan modeli",
+  "Automatic choice": "Otomatik seçim"
 }

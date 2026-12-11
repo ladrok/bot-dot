@@ -1067,5 +1067,6 @@
   "Changing an app": "Zmieniam aplikację",
   "Build an app on your Board": "Zbuduj aplikację na tablicy",
   "Change an app on your Board": "Zmień aplikację na tablicy",
-  "That build is gone.": "Tego budowania już nie ma."
+  "That build is gone.": "Tego budowania już nie ma.",
+  "Background calls can't run on a Google model. Choose another model.": "Wywołania w tle nie mogą działać na modelu Google. Wybierz inny model."
 }

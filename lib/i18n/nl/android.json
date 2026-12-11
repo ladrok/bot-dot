@@ -792,5 +792,7 @@
   "Come back here and paste it.": "Kom hier terug en plak het.",
   "The code or the page address": "De code of het paginaadres",
   "Sign in with Google": "Inloggen met Google",
-  "Work on Google models will wait until you sign in again or choose another model.": "Werk met Google-modellen wacht tot je opnieuw inlogt of een ander model kiest."
+  "Work on Google models will wait until you sign in again or choose another model.": "Werk met Google-modellen wacht tot je opnieuw inlogt of een ander model kiest.",
+  "Background model": "Achtergrondmodel",
+  "Automatic choice": "Automatische keuze"
 }

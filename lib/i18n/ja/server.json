@@ -946,5 +946,6 @@
   "Changing an app": "アプリを変更しています",
   "Build an app on your Board": "ボードにアプリを作成",
   "Change an app on your Board": "ボードのアプリを変更",
-  "That build is gone.": "そのビルドはもうありません。"
+  "That build is gone.": "そのビルドはもうありません。",
+  "Background calls can't run on a Google model. Choose another model.": "バックグラウンドの呼び出しは Google のモデルでは実行できません。別のモデルを選んでください。"
 }

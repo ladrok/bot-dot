@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (asked for by the owner, 2026-10-23)
 - **Owning task:** [#513](https://github.com/ladrok/bot-dot/issues/513)
+- **Changed by:** [ADR 357](357-the-owner-chooses-the-model-of-the-background-calls.md): the owner chooses the model asked when Jev is not chosen or fails (Jev stays the admin's).
 - **Changes:** [ADR 081](081-a-short-model-call-picks-who-answers-a-group-message-without-a-mention.md) (the model that picks)
 
 ## Context

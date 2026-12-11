@@ -24,6 +24,7 @@ on:
       - test/fixtures/agy-binary.js
       - test/fixtures/agy-pilot.js
       - test/fixtures/fake-agy-login.js
+      - test/fixtures/agy-account.js
       - test/fixtures/fake-gemini-gateway.js
       - lib/routes/vibe.js
       - lib/privilege-broker.js
@@ -162,7 +163,7 @@ jobs:
           -e CI=true
           -e BOT_DOT_TEST_AGY_BROKER=1
           botdot-ci-server node --test --test-concurrency=1
-          test/agy-install.test.js test/agy-pilot.test.js test/agy-tools.test.js test/agy-schemas.test.js test/agy-google.test.js
+          test/agy-install.test.js test/agy-pilot.test.js test/agy-tools.test.js test/agy-schemas.test.js test/agy-google.test.js test/agy-roles.test.js
       - name: Install, enable and roll back Mistral and Google sign-in on the packaged server
         run: make install-real
         env:

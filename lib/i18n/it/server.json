@@ -964,5 +964,16 @@
   "Changing an app": "Modifico un'app",
   "Build an app on your Board": "Crea un'app nella tua bacheca",
   "Change an app on your Board": "Modifica un'app della tua bacheca",
-  "That build is gone.": "Quella creazione non esiste più."
+  "That build is gone.": "Quella creazione non esiste più.",
+  "Choosing who answers a group message": "Scegliere chi risponde a un messaggio del gruppo",
+  "A group's notes": "Le note di un gruppo",
+  "Checking whether a note or a call needs a run": "Verificare se una nota o una chiamata richiede un'esecuzione",
+  "Sorting a message to a busy bot": "Smistare un messaggio a un bot occupato",
+  "A bot's answer in a shared room": "La risposta di un bot in una stanza condivisa",
+  "The weekly memory review": "La revisione settimanale della memoria",
+  "Checking a shadow script against the AI": "Confrontare uno script ombra con l'IA",
+  "Explaining an app's error": "Spiegare l'errore di un'app",
+  "A project's team proposal": "La proposta di team per un progetto",
+  "This background work": "Questo lavoro in background",
+  "{feature} can't run on your Google sign-in. It needs another connection in Models.": "{feature} non può funzionare con il tuo accesso a Google. Serve un'altra connessione in Modelli."
 }

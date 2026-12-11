@@ -946,5 +946,16 @@
   "Changing an app": "アプリを変更しています",
   "Build an app on your Board": "ボードにアプリを作成",
   "Change an app on your Board": "ボードのアプリを変更",
-  "That build is gone.": "そのビルドはもうありません。"
+  "That build is gone.": "そのビルドはもうありません。",
+  "Choosing who answers a group message": "グループのメッセージに誰が答えるかの判断",
+  "A group's notes": "グループのメモ",
+  "Checking whether a note or a call needs a run": "メモや呼び出しに実行が必要かの確認",
+  "Sorting a message to a busy bot": "作業中のボットへのメッセージの仕分け",
+  "A bot's answer in a shared room": "共有ルームでのボットの返答",
+  "The weekly memory review": "毎週の記憶の見直し",
+  "Checking a shadow script against the AI": "シャドウスクリプトとAIの照合",
+  "Explaining an app's error": "アプリのエラーの説明",
+  "A project's team proposal": "プロジェクトのチーム案",
+  "This background work": "このバックグラウンドの処理",
+  "{feature} can't run on your Google sign-in. It needs another connection in Models.": "{feature}はGoogleのサインインでは実行できません。モデルで別の接続が必要です。"
 }

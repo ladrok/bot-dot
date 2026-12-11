@@ -44,7 +44,7 @@ BOT_DOT_NATIVE_VIBE_APP_SERVER=/path/to/vibe-app-server BOT_DOT_NATIVE_VIBE_LONG
 
 ## Antigravity pilot (operator switch)
 
-An operator can run one bot's chat on Google's Antigravity CLI, `agy` ([ADR 352](adr/352-one-installed-bot-can-reply-through-the-antigravity-cli.md)). It is not a connection a person chooses and nothing in the apps shows it. Set `BOT_DOT_AGY_PILOT_BOT` to the bot's id and `BOT_DOT_AGY_MODEL` to a model the signed-in Google account offers, in `.env` next to `compose.yaml`; botdot does the rest on start. The pinned release (1.5.29) is downloaded into the `bot-dot-runtime` volume and checked against its SHA-256; the image never holds it, because Google's licence does not allow that. Only the owner's text messages to that bot go through `agy`, and it has one tool, `list_jobs`. Unset the two variables to stop.
+An operator can run one bot's chat on Google's Antigravity CLI, `agy` ([ADR 352](adr/352-one-installed-bot-can-reply-through-the-antigravity-cli.md)). It is not a connection a person chooses and nothing in the apps shows it. Set `BOT_DOT_AGY_PILOT_BOT` to the bot's id and `BOT_DOT_AGY_MODEL` to a model the signed-in Google account offers, in `.env` next to `compose.yaml`; botdot does the rest on start. The pinned release (1.5.29) is downloaded into the `bot-dot-runtime` volume and checked against its SHA-256; the image never holds it, because Google's licence does not allow that. Only the owner's text messages to that bot go through `agy`, with the tools its permissions grant and its Needs you cards and Steer ([ADR 355](adr/355-agy-uses-the-tools-granted-to-its-run.md)). Unset the two variables to stop.
 
 Until the account connection exists, the operator signs `agy` in by hand, inside the server's container, as the server's own user (uid 60000), because the executable exists only in the `bot-dot-runtime` volume and the server reads the sign-in as that user. The folder is `/config/agy-signin`, in the `bot-dot-config` volume that holds the vault's key: apart from the data folder and its backups, and closed to the bots. From the folder with `compose.yaml`, once the two variables are set and `docker compose up -d` has run (the download comes with the start; the executable is `/opt/botdot-runtime/agy/1.5.29/antigravity`):
 
@@ -68,7 +68,7 @@ BOT_DOT_NATIVE_AGY=/path/to/antigravity node --test --test-concurrency=1 test/ag
 For development, `AGY_BIN` names an `antigravity` executable instead of the download. The tests run the real binary against a fake model server, in a few seconds; they say why they skip when there is none. `BOT_DOT_AGY_LONG_MS=600000` also runs a tool call of 10 minutes.
 
 ```sh
-BOT_DOT_NATIVE_AGY=/path/to/antigravity node --test --test-concurrency=1 test/agy-install.test.js test/agy-pilot.test.js
+BOT_DOT_NATIVE_AGY=/path/to/antigravity node --test --test-concurrency=1 test/agy-install.test.js test/agy-pilot.test.js test/agy-tools.test.js test/agy-schemas.test.js
 # or let the test download the pinned release: BOT_DOT_AGY_FETCH=1 node --test ...
 ```
 

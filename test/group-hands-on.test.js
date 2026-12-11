@@ -495,6 +495,9 @@ test('"Stop here" ends every stopped line of the group, as "Stop all" does, and 
   hold(srv, third);
   const busy = await send(srv, group, { text: '@HereThird is the page up?' });
   await waitFor(async () => (await chatOf(srv, group)).working.some((w) => w.botId === third.id), { what: 'the third member to be at work' });
+  // The stand-in writes a run's record once its prompt is in, a moment after the run shows as at work: count the runs
+  // once the member at work has its record, or the count depends on which came first.
+  await waitFor(() => ranOf(srv, third).length === 1, { what: "the member at work to have started its run" });
   const ran = srv.runs().length;
 
   const ended = await stopHere(srv, group);
@@ -513,7 +516,7 @@ test('"Stop here" ends every stopped line of the group, as "Stop all" does, and 
   const done = await settled(srv, group, busy.data.id);
   assert.deepEqual([repliesOf(done, busy.data.id).map((r) => r.result), messageIn(done, busy.data.id).stopped], [['The page is up.'], undefined]);
   await sleep(300);
-  assert.equal(srv.runs().length, ran + 1, 'only the member at work ran');
+  assert.equal(srv.runs().length, ran, 'nothing but the run of the member at work started');
   assert.deepEqual([repliesOf(await chatOf(srv, group), a.data.id).length, repliesOf(await chatOf(srv, group), b.data.id).length], [12, 12]);
   assert.deepEqual([(await goOn(srv, group)).status, (await stopHere(srv, group)).status], [409, 409]);
 });

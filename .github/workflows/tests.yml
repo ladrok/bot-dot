@@ -78,9 +78,9 @@ jobs:
           ^lib/i18n/(index\.js|languages\.json|elision\.js)$
           ^lib/(vibe-(run|socket|runtime)|mistral-api-key|routes/vibe|privilege-broker)\.js$
           ^lib/mcp-sessions\.js$
-          ^lib/(agy-(run|runtime|install|failure|google)|routes/mcp)\.js$
+          ^lib/(agy-(run|runtime|install|tools|failure|google)|routes/mcp)\.js$
           ^test/(vibe-(runtime|roles|tools)\.test|mistral-api-key\.test|fixtures/(fake-vibe-app-server|mistral-api-key|openai-project-key|fake-codex))\.js$
-          ^test/(agy-(install|pilot|google)\.test|fixtures/(agy-binary|fake-agy-login|fake-gemini-gateway))\.js$
+          ^test/(agy-(install|pilot|tools|schemas|google)\.test|fixtures/(agy-binary|agy-pilot|fake-agy-login|fake-gemini-gateway))\.js$
           ^test/installer.*\.js$
           ^test/(helpers|linux|run)\.js$
           ^test/fixtures/fake-docker\.js$

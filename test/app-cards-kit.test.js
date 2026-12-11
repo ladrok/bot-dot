@@ -24,7 +24,7 @@ function page({ framed = true, height = 300 } = {}) {
     documentElement: { classList: { add: (c) => classes.add(c) }, getBoundingClientRect: () => ({ height }) },
     body: {},
   };
-  const ctx = vm.createContext({ window: win, document: doc, parent: win.parent, fetch: async () => ({ ok: false }), setTimeout, console: { error() {} }, ResizeObserver: win.ResizeObserver, Math, JSON, Promise });
+  const ctx = vm.createContext({ TextEncoder, window: win, document: doc, parent: win.parent, fetch: async () => ({ ok: false }), setTimeout, console: { error() {} }, ResizeObserver: win.ResizeObserver, Math, JSON, Promise });
   vm.runInContext(KIT, ctx);
   return {
     botdot: win.botdot, host, classes,
@@ -44,7 +44,7 @@ test('load() is what the app hands over on load, and null when nothing was saved
   none.hand({ botdot: 'data', data: null });
   assert.equal(await none.botdot.load(), null);
   const alone = page({ framed: false });
-  assert.equal(await alone.botdot.load(), null, 'opened alone it gives up waiting and says nothing is saved');
+  assert.equal(await alone.botdot.load(), null, 'opened alone it does not wait: nothing is saved');
 });
 
 test('save(data) posts the one message the app takes, and what the page saved is what load() says next', async () => {

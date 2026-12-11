@@ -101,10 +101,10 @@ const AppCard = (() => {
       ${item('full', ICON.full, tr('Open full screen'))}${canAsk() ? item('change', ICON.pen, tr('Change it…')) : ''}${item('versions', ICON.versions, tr('Versions'))}${item('reset', ICON.reset, tr('Reset its data…'))}${item('remove', ICON.remove, tr('Remove from Board'), 'danger')}</div>`);
     const menu = $('.app-menu', btn.closest('.tile-head'));
     const o = menuOwner();
-    if (o) menu.onkeydown = (e) => BoardMenu.keys(e, menu, o);
+    if (o) menu.onkeydown = (e) => window.BoardMenu.keys(e, menu, o);
     const act = { full: fullScreen, change, versions, reset, remove };
     $$('[data-app-do]', menu).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); closeMenu({ focus: true }); act[b.dataset.appDo](t); }));
-    BoardMenu?.focusFirst(menu);
+    window.BoardMenu?.focusFirst(menu);
   }
 
   // After the Board is drawn: each card's frame is held (it is handed its data when it loads, and says how high it is),

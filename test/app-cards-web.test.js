@@ -18,7 +18,7 @@ function page({ features = ['app-tiles'], data = { null: true } } = {}) {
   const stored = { data: data.null ? null : data, rev: data.null ? null : 'rev0' };
   const win = { addEventListener: (t, f) => (listeners[t] ||= []).push(f) };
   const ctx = vm.createContext({
-    window: win, setTimeout: (fn) => { timers.set(++timerId, fn); return timerId; }, clearTimeout: (id) => timers.delete(id), setInterval: () => 0, clearInterval() {}, JSON, Math, Number, Promise, console,
+    window: win, TextEncoder, setTimeout: (fn) => { timers.set(++timerId, fn); return timerId; }, clearTimeout: (id) => timers.delete(id), setInterval: () => 0, clearInterval() {}, JSON, Math, Number, Promise, console,
     state: { features, view: 'dashboard' },
     tr: (s, v = {}) => s.replace(/\{(\w+)\}/g, (_, k) => v[k]), esc: (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
     toast: (m, bad) => log.toasts.push([m, !!bad]),
@@ -52,10 +52,40 @@ test('a frame that has loaded is handed the data kept for its page, to no named 
   await f.load();
   assert.deepEqual(f.heard, [[{ botdot: 'data', data: { items: ['milk'] } }, '*']]);
   assert.deepEqual(p.log.api, [['GET', '/bots/b1/pages/groceries/data', undefined]]);
-  const none = held(p, { rev: null });
+  const fresh = page();
+  const none = held(fresh, { rev: null });
   await none.load();
   assert.deepEqual(none.heard, [[{ botdot: 'data', data: null }, '*']], 'the Board said nothing is saved: nothing is asked');
-  assert.equal(p.log.api.length, 1);
+  assert.equal(fresh.log.api.length, 0);
+});
+
+test('a Board read that said nothing was saved does not hide what this device saved since', async () => {
+  const p = page();
+  const first = held(p, { rev: null });
+  await first.load();
+  first.say({ botdot: 'save', data: { items: ['milk'] } });
+  await p.run();
+  const again = held(p, { rev: null }); // the Board was drawn again with its old read
+  await again.load();
+  assert.deepEqual(again.heard.at(-1)[0], { botdot: 'data', data: { items: ['milk'] } });
+});
+
+test('a frame that loads while a save is on its way is handed that save, not the older data', async () => {
+  const p = page({ data: { n: 1 } });
+  const f = held(p);
+  await f.load();
+  f.say({ botdot: 'save', data: { n: 2 } }); // waiting its moment
+  const again = held(p);
+  await again.load();
+  assert.deepEqual(again.heard.at(-1)[0], { botdot: 'data', data: { n: 2 } });
+});
+
+test('the size of a save is counted in bytes, as botdot counts it', async () => {
+  const p = page();
+  const f = held(p);
+  f.say({ botdot: 'save', data: '字'.repeat(100000) }); // 300 KB as UTF-8, 100,000 characters
+  await p.run();
+  assert.deepEqual(p.log.api, []);
 });
 
 test('the Board\'s revision of the data saves the read when this device has it already', async () => {

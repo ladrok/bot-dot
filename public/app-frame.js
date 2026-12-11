@@ -26,11 +26,11 @@ const AppFrame = (() => {
 
   const live = () => { for (const r of frames) if (!r.el.isConnected) frames.delete(r); return frames; };
   const clamp = (h) => Math.min(HEIGHT.max, Math.max(HEIGHT.min, Math.round(h)));
-  // Whether a frame's data is JSON of a size botdot keeps.
+  // Whether a frame's data is JSON of a size botdot keeps (bytes, as botdot counts them).
   function fits(data) {
     let text;
     try { text = JSON.stringify(data); } catch { return false; }
-    return typeof text === 'string' && text.length <= SAVE_MAX;
+    return typeof text === 'string' && new TextEncoder().encode(text).length <= SAVE_MAX;
   }
 
   const post = (reg, got) => {
@@ -41,8 +41,11 @@ const AppFrame = (() => {
   // The data of a page as botdot has it now. `rev` is what the Board's read said it is: with that revision at hand
   // nothing is asked, and null says nothing is saved.
   async function read(botId, slug, rev) {
-    if (rev === null) return { data: null, rev: null };
-    const have = known.get(keyOf(botId, slug));
+    const key = keyOf(botId, slug);
+    const pending = saving.get(key); // a save still on its way is the newest data there is
+    if (pending) return { data: pending.data, rev: undefined };
+    const have = known.get(key);
+    if (rev === null && !have) return { data: null, rev: null };
     if (rev !== undefined && have && have.rev === rev) return have;
     const r = await api(route(botId, slug));
     const got = { data: r.data ?? null, rev: r.rev ?? null };

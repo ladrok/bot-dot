@@ -3,7 +3,7 @@
 - **Status:** Accepted (by the owner, in the spec of [#2224](https://github.com/ladrok/bot-dot/issues/2224))
 - **Owning task:** [#2225](https://github.com/ladrok/bot-dot/issues/2225) (App cards 1/3; the Chief's questions are #2226, Android is #2227)
 - **Builds on:** [ADR 072](072-an-interactive-page-is-a-bots-static-site-sandboxed-on-an-address-of-its-own.md) (the sandbox), [ADR 071](071-a-page-draws-the-block-kit-bound-to-the-boards-tiles.md) (a page on the Board, its #451 amendment), [ADR 078](078-a-mentioned-page-or-tile-is-handed-to-the-run.md) (a mention hands content to the run)
-- **Amends:** ADR 072's "Data comes in, one thing goes out" (now two things go out, `open` and `save`), and ADR 071's page tile ("nothing for an interactive page": it now draws the page)
+- **Amends:** ADR 072's "Data comes in, one thing goes out" (now three things go out: `open`, `save`, and `height`, a number for layout only), and ADR 071's page tile ("nothing for an interactive page": it now draws the page)
 
 ## Context
 

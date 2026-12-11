@@ -43,15 +43,16 @@
     if (arrived) return Promise.resolve(saved);
     return new Promise(function (done) {
       waiting.push(done);
-      // Opened alone, or by an app that keeps nothing for pages: nothing will come.
-      setTimeout(function () { if (!arrived) { arrived = true; waiting.splice(0).forEach(function (w) { w(saved); }); } }, 1500);
+      // The app hands the data when the frame has loaded, which waits for its fonts and pictures. Opened alone, or by an app
+      // that keeps nothing for pages, nothing will come: framed it waits long, alone it does not wait.
+      setTimeout(function () { if (!arrived) { arrived = true; waiting.splice(0).forEach(function (w) { w(saved); }); } }, window.parent !== window ? 8000 : 0);
     });
   }
 
   function save(data) {
     var text;
     try { text = JSON.stringify(data); } catch (err) { console.error('botdot.save: not JSON'); return false; }
-    if (typeof text !== 'string' || text.length > MAX) { console.error('botdot.save: JSON of at most 256 KB'); return false; }
+    if (typeof text !== 'string' || new TextEncoder().encode(text).length > MAX) { console.error('botdot.save: JSON of at most 256 KB'); return false; }
     arrived = true;
     saved = data;
     parent.postMessage({ botdot: 'save', data: data }, '*');

@@ -190,7 +190,7 @@ const DocViewer = (() => {
       const c = cur;
       site.onload = () => handValues(c);
       // The page as an app (ADR 353): it is handed the data kept for it, and what it saves is kept (app-frame.js).
-      if (c.page && typeof AppFrame !== 'undefined') AppFrame.hold(site, { botId: c.page.botId, slug: c.page.slug, app: state.features.includes('app-tiles') });
+      if (c.page && typeof AppFrame !== 'undefined') AppFrame.hold(site, { botId: c.page.botId, slug: c.page.slug, app: state.features.includes('app-tiles') && c.page.botId !== Pages.CHIEF && c.view.interactive.shown === c.view.interactive.current }); // an older version shown is not the app: it keeps nothing
     }
   }
 

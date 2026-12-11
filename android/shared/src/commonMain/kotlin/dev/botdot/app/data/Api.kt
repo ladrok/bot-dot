@@ -939,6 +939,13 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
 
     /** An interactive page's live values (#399): the values of the tiles it reads, for its frame. */
     suspend fun pageValues(src: String): PageValues = json.decodeFromString(get(DocumentView.withQuery(src, "values=1")))
+    /** An app's data (ADR 353, with `app-tiles`): the JSON an interactive page saved, and its revision; both null while nothing is saved. */
+    suspend fun appData(botId: String, slug: String): AppDataRead = json.decodeFromString(get("${Pages.src(botId, slug)}/data"))
+    /** Saves an app's data whole (at most 256 KB of JSON); [source] names this device, so the feed's `page-data` does not tell it of its own save. */
+    suspend fun saveAppData(botId: String, slug: String, data: JsonElement, source: String): AppSaved =
+        json.decodeFromString(send("PUT", "${Pages.src(botId, slug)}/data", buildJsonObject { put("data", data); put("source", source) }))
+    /** Reset: erases what an app saved, on every device; the app starts empty. */
+    suspend fun resetAppData(botId: String, slug: String, source: String) { send("DELETE", "${Pages.src(botId, slug)}/data?source=${enc(source)}") }
     /** Rolls an interactive page back (#399): a version still kept becomes the one it shows. */
     suspend fun setPageVersion(botId: String, slug: String, version: Int): PageInfo? = json.decodeFromString<PageKept>(send("POST", "${Pages.src(botId, slug)}/versions/$version")).page
 

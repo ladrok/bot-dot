@@ -9,7 +9,7 @@ const vm = require('vm');
 const KIT = fs.readFileSync(path.join(__dirname, '..', 'bot-skills', 'skills', 'pages', 'site-kit', 'kit', 'botdot-kit.js'), 'utf8');
 
 // A page in a frame: `host` collects what it posts to its parent; hand(msg) is the host's message to the page.
-function page({ framed = true, height = 300 } = {}) {
+function page({ framed = true, height = 300, userAgent } = {}) {
   const host = [];
   const listeners = { window: {}, document: {} };
   const classes = new Set();
@@ -17,6 +17,7 @@ function page({ framed = true, height = 300 } = {}) {
     addEventListener: (t, f) => (listeners.window[t] ||= []).push(f),
     ResizeObserver: class { constructor(fn) { win.resized = fn; } observe() {} },
   };
+  win.postMessage = (m) => host.push(JSON.parse(JSON.stringify(m))); // a top window posts to itself, where the app's own script listens
   win.parent = framed ? { postMessage: (m) => host.push(JSON.parse(JSON.stringify(m))) } : win;
   win.window = win;
   const doc = {
@@ -24,7 +25,7 @@ function page({ framed = true, height = 300 } = {}) {
     documentElement: { classList: { add: (c) => classes.add(c) }, getBoundingClientRect: () => ({ height }) },
     body: {},
   };
-  const ctx = vm.createContext({ TextEncoder, window: win, document: doc, parent: win.parent, fetch: async () => ({ ok: false }), setTimeout, console: { error() {} }, ResizeObserver: win.ResizeObserver, Math, JSON, Promise });
+  const ctx = vm.createContext({ ...(userAgent ? { navigator: { userAgent } } : {}), TextEncoder, window: win, document: doc, parent: win.parent, fetch: async () => ({ ok: false }), setTimeout, console: { error() {} }, ResizeObserver: win.ResizeObserver, Math, JSON, Promise });
   vm.runInContext(KIT, ctx);
   return {
     botdot: win.botdot, host, classes,
@@ -106,4 +107,21 @@ test('the values a page reads from the Board still come as before', () => {
   p.hand({ botdot: 'whatever', values: { x: 1 } });
   p.hand(null);
   assert.equal(got.length, 1, 'anything else is ignored');
+});
+
+test("an Android app's WebView is its page's top window: its user agent says it is framed, so load() waits for the app's data and the page reports its height", async () => {
+  const android = page({ framed: false, userAgent: 'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/130 Mobile Safari/537.36 BotdotApp/1' });
+  let said = false;
+  android.botdot.load().then(() => { said = true; });
+  await new Promise((r) => setImmediate(r));
+  assert.equal(said, false, 'it waits: the app hands the data when the page has loaded');
+  assert.equal(android.classes.has('botdot-framed'), true);
+  android.ready();
+  assert.deepEqual(android.host, [{ botdot: 'height', height: 300 }]);
+  android.hand({ botdot: 'data', data: { items: ['milk'] } });
+  await new Promise((r) => setImmediate(r));
+  assert.equal(said, true);
+  const browser = page({ framed: false, userAgent: 'Mozilla/5.0 Chrome/130 Safari/537.36' });
+  assert.equal(await browser.botdot.load(), null, 'a page opened alone in a browser does not wait');
+  assert.equal(browser.classes.has('botdot-framed'), false);
 });

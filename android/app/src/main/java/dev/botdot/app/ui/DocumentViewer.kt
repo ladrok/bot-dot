@@ -165,6 +165,7 @@ private fun ViewerScreen(req: DocViewer.Request, onBack: () -> Unit) {
     androidx.activity.compose.BackHandler(enabled = siteFull) { siteFull = false }
     val server by app.store.version.value.collectAsState()
     val tell = { t: String -> android.widget.Toast.makeText(context, t, android.widget.Toast.LENGTH_LONG).show() }
+    LaunchedEffect(app) { app.store.appData.errors.collect { tell(it) } } // what the app on this page could not save (ADR 353)
     LaunchedEffect(req, api, tries, version) {
         view = null; error = null
         // A reply opened as a document: its text is here already.
@@ -331,7 +332,9 @@ private fun ViewerScreen(req: DocViewer.Request, onBack: () -> Unit) {
             DocumentView.Pane.TOO_LARGE -> ViewerState(tr("Too large to bring out of the computer"), tr("Files on the computer open here up to 1 MB. Ask the bot to put it in its folder or to make it smaller.")) {
                 SecondaryButton(onClick = onBack) { Text(tr("Back to the chat"), color = p.text) }
             }
-            DocumentView.Pane.INTERACTIVE -> InteractiveFrame(site!!, values, onDownload = download)
+            // An app's page in full screen is the same app as its card (ADR 353): handed the data, its saves kept. An older version shown, or the Chief's page, keeps nothing.
+            DocumentView.Pane.INTERACTIVE -> InteractiveFrame(site!!, values, onDownload = download,
+                hold = req.page?.takeIf { dev.botdot.app.data.AppCards.shows(server?.features) && it.botId != Pages.CHIEF && site.shown == site.current }?.let { AppHold(app.store.appData, it.botId, it.slug) })
             DocumentView.Pane.PDF -> PdfPages(req.src, req.name, noPreview)
             DocumentView.Pane.NO_PREVIEW -> noPreview()
             DocumentView.Pane.IMAGE -> Box(Modifier.fillMaxSize().padding(Space.s12), contentAlignment = Alignment.Center) {

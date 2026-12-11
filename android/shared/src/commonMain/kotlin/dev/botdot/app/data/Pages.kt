@@ -148,16 +148,35 @@ object InteractivePages {
     sealed interface Go {
         data object Stay : Go
         data class Ask(val url: String) : Go
+        /** An app's frame saved its data (ADR 353): JSON, which [AppFrame.save] checks for its size. Only an app held as one acts on it. */
+        data class Save(val data: JsonElement) : Go
+        /** An app's frame said how high its content is, in dp, as it said it. Only an app held as one acts on it. */
+        data class Height(val px: Double) : Go
         data object Block : Go
     }
 
     /** The scheme the frame's one request, a link out, arrives on (the script [LISTENER] turns its message into it). */
     const val OPEN_SCHEME = "botdot-open"
 
+    /** What an app's WebView adds to its user agent: the kit of the page knows it is framed by an app that hands it its data. */
+    const val USER_AGENT = "BotdotApp/1"
+
+    /** The schemes of an app's other two messages ([APP_LISTENER]): what it saves, and how high it is. */
+    const val SAVE_SCHEME = "botdot-save"
+    const val HEIGHT_SCHEME = "botdot-height"
+
     fun go(frame: String, url: String): Go {
         if (url.startsWith("$OPEN_SCHEME:")) return linkOut(formDecode(url.removePrefix("$OPEN_SCHEME:")))
+        if (url.startsWith("$SAVE_SCHEME:")) return save(url.removePrefix("$SAVE_SCHEME:"))
+        if (url.startsWith("$HEIGHT_SCHEME:")) return url.removePrefix("$HEIGHT_SCHEME:").toDoubleOrNull()?.takeIf { it.isFinite() }?.let { Go.Height(it) } ?: Go.Block
         if (url.startsWith(prefix(frame))) return Go.Stay
         return linkOut(url)
+    }
+
+    // The save of an app comes in as JSON of at most 256 KB, percent-encoded (three characters a byte at the most): a longer one is not a save.
+    private fun save(encoded: String): Go {
+        if (encoded.length > AppCards.SAVE_MAX * 3) return Go.Block
+        return runCatching { Api.JSON.parseToJsonElement(formDecode(encoded)) }.fold({ Go.Save(it) }, { Go.Block })
     }
 
     private fun linkOut(url: String): Go {
@@ -172,6 +191,28 @@ object InteractivePages {
      */
     const val LISTENER = "(function(){if(window.__botdotOpen)return;window.__botdotOpen=1;window.addEventListener('message',function(e){var d=e.data;" +
         "if(d&&d.botdot==='open'&&typeof d.url==='string')location.href='$OPEN_SCHEME:'+encodeURIComponent(d.url.slice(0,2000));});})();"
+
+    /**
+     * What an app's page is given instead of [LISTENER] (ADR 353; the web page's app-frame.js reads the same three messages): its link out, its
+     * save, { botdot: "save", data } as JSON, and how high its content is, { botdot: "height", height }, each a navigation to a scheme the
+     * WebView never loads. They go one by one, a moment apart (a navigation started before the last one ended would replace it), the
+     * link outs in order and of the saves and heights only the newest. The page is marked as framed (the kit's styles make it as high as
+     * its content, not as the card), and what it is high is reported now and whenever it changes.
+     */
+    const val APP_LISTENER = "(function(){if(window.__botdotOpen)return;window.__botdotOpen=1;" +
+        "var outs=[],latest={},busy=false,sent=0;" +
+        "function pump(){if(busy)return;var u=outs.shift();if(u===undefined){u=latest.save;delete latest.save;}" +
+        "if(u===undefined){u=latest.height;delete latest.height;}if(u===undefined)return;busy=true;location.href=u;" +
+        "setTimeout(function(){busy=false;pump();},30);}" +
+        "function report(){var h=Math.ceil(document.documentElement.getBoundingClientRect().height);" +
+        "if(h>0&&h!==sent){sent=h;latest.height='$HEIGHT_SCHEME:'+h;pump();}}" +
+        "window.addEventListener('message',function(e){var d=e.data;if(e.source!==window||!d||typeof d!=='object')return;" +
+        "if(d.botdot==='open'&&typeof d.url==='string'){outs.push('$OPEN_SCHEME:'+encodeURIComponent(d.url.slice(0,2000)));pump();}" +
+        "else if(d.botdot==='save'){var t;try{t=JSON.stringify(d.data);}catch(x){return;}" +
+        "if(typeof t==='string'){latest.save='$SAVE_SCHEME:'+encodeURIComponent(t);pump();}}" +
+        "else if(d.botdot==='height'&&typeof d.height==='number'&&isFinite(d.height)){latest.height='$HEIGHT_SCHEME:'+Math.round(d.height);pump();}});" +
+        "document.documentElement.classList.add('botdot-framed');" +
+        "if(window.ResizeObserver)new ResizeObserver(report).observe(document.documentElement);report();})();"
 
     /** A version's line in the versions list: "Version 3 · on the page", then when, its size and its files. */
     fun versionTitle(v: SiteVersion, current: Int): String = tr("Version {n}", "n" to v.n) + if (v.n == current) " · " + tr("on the page") else ""

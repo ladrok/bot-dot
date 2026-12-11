@@ -1,5 +1,6 @@
 package dev.botdot.app.ui
 
+import dev.botdot.app.data.AppCards
 import dev.botdot.app.data.BoardKit
 import dev.botdot.app.data.BoardTap
 import dev.botdot.app.data.BoardWords
@@ -113,11 +114,12 @@ import kotlinx.serialization.json.jsonPrimitive
  * The Board (like the web page's): tiles the Chief put together, under their headings. A tap does the
  * tile's thing (switch, button, refresh), a list or note opens its bot's chat. Press, hold and drag to move a
  * tile (among others, under another heading, into or out of an open group); hold and let go to ask the Chief for a change or remove it (#430; remove only, from a botdot before it). While it's on screen, the stale tiles are read again every little while.
+ * [onChangeApp]: "Change it…" in the menu of an app's card (ADR 353): a new chat with the Chief, its box started with the words it is given.
  * [onAdd]: "+" in the head, or Add a tile on the empty page: a new chat with the Chief, its box started ([BoardWords.START]).
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun DashboardScreen(app: BotDotApp, onBot: (String) -> Unit, onNeeds: () -> Unit, onAdd: () -> Unit, onBack: () -> Unit) {
+fun DashboardScreen(app: BotDotApp, onBot: (String) -> Unit, onNeeds: () -> Unit, onAdd: () -> Unit, onChangeApp: (String) -> Unit, onBack: () -> Unit) {
     val p = LocalPaper.current
     val api by app.api.collectAsState()
     val scope = rememberCoroutineScope()
@@ -135,6 +137,8 @@ fun DashboardScreen(app: BotDotApp, onBot: (String) -> Unit, onNeeds: () -> Unit
     val chiefName by store.chiefName.collectAsState()
     val open = remember { mutableStateMapOf<String, Boolean>() } // the groups you opened
     var panel by remember { mutableStateOf<Pair<String, String?>?>(null) } // a tile's pop-up: its id, and the one block it shows (a colour swatch's wheel) or null for its whole panel
+    // What an app's card could not save (ADR 353): said once, whichever card it was.
+    LaunchedEffect(store) { store.appData.errors.collect { tell(it) } }
     val taps = rememberTileTaps(app, ::tell) // what a tap on a switch or a button does, as on Home
     val haptic = LocalHapticFeedback.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -362,7 +366,7 @@ fun DashboardScreen(app: BotDotApp, onBot: (String) -> Unit, onNeeds: () -> Unit
                     }
                 }
                 val colorOf = { t: Tile -> tileColor(t, d?.tiles.orEmpty(), bots) }
-                items(rows.toList(), key = { it }, span = { k -> GridItemSpan(if (k.contains(':') || ctl(k)) maxLineSpan else tilesById[k]?.let { BoardKit.span(it, maxLineSpan) } ?: maxLineSpan) }) { k ->
+                items(rows.toList(), key = { it }, span = { k -> GridItemSpan(if (k.contains(':') || ctl(k)) maxLineSpan else tilesById[k]?.let { if (AppCards.isApp(server?.features, it)) maxOf(BoardKit.span(it, maxLineSpan), minOf(2, maxLineSpan)) else BoardKit.span(it, maxLineSpan) } ?: maxLineSpan) }) { k ->
                     val i = rows.indexOf(k)
                     val firstRow = ctl(k) && !ctl(rows.getOrNull(i - 1) ?: "")
                     val lastRow = ctl(k) && !ctl(rows.getOrNull(i + 1) ?: "")
@@ -387,6 +391,12 @@ fun DashboardScreen(app: BotDotApp, onBot: (String) -> Unit, onNeeds: () -> Unit
                                 ).clickable { if (held == t.id) held = null else tap(t, t.id in waiting) }
                                 Box(Modifier.graphicsLayer { val s = if (lifted) 1.04f else bump; scaleX = s; scaleY = s }) {
                                     if (ctl(k)) ControlRow(t, t.id in waiting, taps.flash[t.id], handle, firstRow, lastRow)
+                                    // An interactive page is its app (ADR 353): the page itself in a card; the head takes the tap and the hold, the page its own.
+                                    else if (AppCards.isApp(server?.features, t)) {
+                                        val page = t.page!!
+                                        AppCard(t, store.appData, api, if (page.bot == dev.botdot.app.data.Pages.CHIEF) chiefName else bots.firstOrNull { it.id == page.bot }?.name.orEmpty(), TileAsk.shows(server?.features), handle,
+                                            onFull = { tap(t, t.id in waiting) }, onChange = onChangeApp, onChanged = { scope.launch { load(quiet = true) } }, tell = ::tell)
+                                    }
                                     else TileCard(t, colorOf(t), t.id in waiting, taps.flash[t.id], controlsFor(t), handle, now,
                                         inside = d?.tiles.orEmpty().filter { it.parent == t.id }.map { it to colorOf(it) },
                                         open = inGroup || open[t.id] == true,
@@ -566,5 +576,5 @@ fun SuggestedCard(x: dev.botdot.app.data.TileSuggestion, bot: Bot?, onAnswer: (B
 }
 
 @Composable
-private fun Title(text: String, lines: Int = 1) =
+internal fun Title(text: String, lines: Int = 1) =
     Text(text, color = LocalPaper.current.text, fontSize = Type.s14, fontWeight = FontWeight.SemiBold, maxLines = lines, overflow = TextOverflow.Ellipsis)

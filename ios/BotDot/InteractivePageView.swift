@@ -100,6 +100,9 @@ struct InteractiveFrame: UIViewRepresentable {
                 decisionHandler(.cancel)
                 askOut(ask.url, from: web)
             case .block: decisionHandler(.cancel)
+            // An app's save and height (ADR 353) are for the Board's app card, which the iOS app does not draw yet (#1355):
+            // like every message of the page, the navigation is never loaded.
+            case .save, .height: decisionHandler(.cancel)
             }
         }
 

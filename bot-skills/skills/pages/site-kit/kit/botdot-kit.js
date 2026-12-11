@@ -26,6 +26,9 @@
   var waiting = [];
   var changed = [];
 
+  // Framed by the web page, or the page of an Android app's own WebView, which has no parent: its user agent says "BotdotApp/".
+  var framed = window.parent !== window || (typeof navigator !== 'undefined' && /\bBotdotApp\//.test(navigator.userAgent || ''));
+
   window.addEventListener('message', function (e) {
     var d = e.data;
     if (!d || typeof d !== 'object') return;
@@ -49,7 +52,7 @@
       waiting.push(done);
       // The app hands the data when the frame has loaded, which waits for its fonts and pictures. Opened alone, or by an app
       // that keeps nothing for pages, nothing will come: framed it waits long, alone it does not wait.
-      setTimeout(function () { if (!arrived) { arrived = true; waiting.splice(0).forEach(function (w) { w(saved); }); } }, window.parent !== window ? 8000 : 0);
+      setTimeout(function () { if (!arrived) { arrived = true; waiting.splice(0).forEach(function (w) { w(saved); }); } }, framed ? 8000 : 0);
     });
   }
 
@@ -75,7 +78,7 @@
     var h = Math.ceil(document.documentElement.getBoundingClientRect().height);
     if (h > 0 && h !== sent) { sent = h; parent.postMessage({ botdot: 'height', height: h }, '*'); }
   }
-  if (window.parent !== window) {
+  if (framed) {
     document.documentElement.classList.add('botdot-framed');
     document.addEventListener('DOMContentLoaded', function () {
       report();

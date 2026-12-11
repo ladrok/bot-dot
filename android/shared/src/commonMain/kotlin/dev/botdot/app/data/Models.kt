@@ -1903,7 +1903,14 @@ data class SuggestedTile(val kind: String = "value", val title: String = "", val
  */
 /** The page a page tile opens (#451): its bot ("chief" for the Chief's), slug, when it was saved and its kind. */
 @Serializable
-data class TilePage(val bot: String = "", val slug: String = "", val updatedAt: String? = null, val kind: String = "")
+data class TilePage(val bot: String = "", val slug: String = "", val updatedAt: String? = null, val kind: String = "", val version: Int? = null)
+
+/**
+ * An interactive page's tile as an app (ADR 353, `app` with `app-tiles` in `features`): [frame] its address on the sandbox, signed anew with each
+ * read of the Board (so a drawn card does not load again for it), [expires] when that stops working, [rev] the data's revision (null: none saved).
+ */
+@Serializable
+data class TileApp(val frame: String = "", val expires: String? = null, val rev: String? = null)
 
 /**
  * A value tile's alert (ADR 303, `alert` of a tile, with `tile-alert` in `features`): [text] is the alert in the server's words for the owner's
@@ -1947,6 +1954,8 @@ data class Tile(
     val actions: JsonElement? = null,
     /** A page's tile (#451, kind "page"): the page it opens. */
     val page: TilePage? = null,
+    /** An interactive page's tile as an app (ADR 353): where its frame is, and the revision of its data. Only from a server with `app-tiles`. */
+    val app: TileApp? = null,
     val confirm: String? = null, // a tap asks first: "off" (a switch before it turns off), "on" or "always"
     @SerialName("scripts") val scriptList: JsonElement? = null,
     @SerialName("then") val thenValue: JsonElement? = null, // a waiting tile: what a yes would start, kept as it came

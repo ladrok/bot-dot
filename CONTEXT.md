@@ -158,6 +158,14 @@ _Avoid_: artifact, website (in what the user reads). "App" is what the user inst
 The Board's tile of an interactive page, drawn as the page itself, working, in a frame sized to its content, with an "App" badge and a menu. It saves what the user does in it (JSON, kept per page and across its versions), so it is the same after a reload and on the user's other devices, and a bot reads it when the user mentions the page ([ADR 353](docs/adr/353-an-interactive-page-can-be-an-app-on-the-board-that-saves-its-own-data.md)).
 _Avoid_: widget, mini-app, applet
 
+**Building card**:
+The Board's card for an app the Chief is building or failed to build: its name, a "Building" badge and the steps of its run (the files it writes, the try, the publish). Stop ends the build; a failed one says why and is dismissed. It is not a tile and goes when the app is on the Board ([ADR 354](docs/adr/354-the-chief-asks-at-most-three-questions-then-builds-an-app-onto-the-board.md)).
+_Avoid_: progress tile, loading card
+
+**App questions**:
+The at most three questions the Chief asks before it builds an app, on one card under its reply, each with up to four ready answers, an "Other…" box, and the buttons "Build it" and "Skip questions". It asks only what changes how the app is built, never about looks. The answers go back as one plain message of the owner's ([ADR 354](docs/adr/354-the-chief-asks-at-most-three-questions-then-builds-an-app-onto-the-board.md)).
+_Avoid_: wizard, form, survey
+
 **Kept in mind**:
 Of a bot's file: its text, or the bot's summary of it, comes with every task of the bot. The API calls it `pinned`; the user reads "Keep in mind", so it is never mixed up with a pinned bot or a pinned note.
 _Avoid_: pinned file, remembered

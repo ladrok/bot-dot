@@ -943,5 +943,11 @@
   "Connect a Mistral API key or choose another model.": "Подключите ключ API Mistral или выберите другую модель.",
   "This work needs another model.": "Для этой задачи нужна другая модель.",
   "Mistral refused this API key.": "Mistral отклонил этот ключ API.",
-  "Could not verify the Mistral API key. Try again.": "Не удалось проверить ключ API Mistral. Попробуйте ещё раз."
+  "Could not verify the Mistral API key. Try again.": "Не удалось проверить ключ API Mistral. Попробуйте ещё раз.",
+  "Done: {title} is on your Board.": "Готово: {title} на вашей доске.",
+  "The app {title} couldn't be built: {problem}.": "Не удалось создать приложение {title}: {problem}.",
+  "Building an app": "Создаёт приложение",
+  "Changing an app": "Меняет приложение",
+  "Build an app on your Board": "Создать приложение на доске",
+  "Change an app on your Board": "Изменить приложение на доске"
 }

@@ -2138,5 +2138,12 @@
   "Open full screen": "Tam ekran aç",
   "Change it…": "Değiştir…",
   "Reset its data…": "Verilerini sıfırla…",
-  "Couldn't save what the app keeps": "Uygulamanın verileri kaydedilemedi"
+  "Couldn't save what the app keeps": "Uygulamanın verileri kaydedilemedi",
+  "Other…": "Diğer…",
+  "Skip questions": "Soruları atla",
+  "Skip the questions and build it from my ask.": "Soruları atla ve isteğimden oluştur.",
+  "Trying it": "Deniyor",
+  "Putting it on the Board": "Pano'ya koyuyor",
+  "Not built": "Oluşturulamadı",
+  "Building": "Oluşturuluyor"
 }

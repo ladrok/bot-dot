@@ -996,5 +996,11 @@
   "Connect a Mistral API key or choose another model.": "Verbinde einen Mistral-API-Schlüssel oder wähle ein anderes Modell.",
   "This work needs another model.": "Diese Aufgabe braucht ein anderes Modell.",
   "Mistral refused this API key.": "Mistral hat diesen API-Schlüssel abgelehnt.",
-  "Could not verify the Mistral API key. Try again.": "Der Mistral-API-Schlüssel konnte nicht geprüft werden. Versuche es erneut."
+  "Could not verify the Mistral API key. Try again.": "Der Mistral-API-Schlüssel konnte nicht geprüft werden. Versuche es erneut.",
+  "Done: {title} is on your Board.": "Fertig: {title} ist auf deinem Board.",
+  "The app {title} couldn't be built: {problem}.": "Die App {title} konnte nicht gebaut werden: {problem}.",
+  "Building an app": "Baut eine App",
+  "Changing an app": "Ändert eine App",
+  "Build an app on your Board": "Eine App auf deinem Board bauen",
+  "Change an app on your Board": "Eine App auf deinem Board ändern"
 }

@@ -925,5 +925,11 @@
   "Connect a Mistral API key or choose another model.": "Hubungkan kunci API Mistral atau pilih model lain.",
   "This work needs another model.": "Tugas ini memerlukan model lain.",
   "Mistral refused this API key.": "Mistral menolak kunci API ini.",
-  "Could not verify the Mistral API key. Try again.": "Kunci API Mistral tidak dapat diverifikasi. Coba lagi."
+  "Could not verify the Mistral API key. Try again.": "Kunci API Mistral tidak dapat diverifikasi. Coba lagi.",
+  "Done: {title} is on your Board.": "Selesai: {title} sudah ada di Papanmu.",
+  "The app {title} couldn't be built: {problem}.": "Aplikasi {title} tidak bisa dibuat: {problem}.",
+  "Building an app": "Membuat aplikasi",
+  "Changing an app": "Mengubah aplikasi",
+  "Build an app on your Board": "Buat aplikasi di Papanmu",
+  "Change an app on your Board": "Ubah aplikasi di Papanmu"
 }

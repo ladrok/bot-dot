@@ -23,13 +23,14 @@ let caller = 'owner'; // what `identity.identify` says of the next request's soc
 let fromFrontDoor = false;
 const identify = B.identity.identify;
 let routes, server, base, stub, stubBase;
+const resErrors = []; // 'error' events of the route's responses (nothing else listens: an unhandled one would end the process)
 const polls = []; // the paths botdot's stand-in was asked for
 const stubOpen = new Set(); // its requests still waiting
 
 before(async () => {
   B.identity.identify = () => caller;
   routes = create({ fromFrontDoor: () => fromFrontDoor });
-  server = http.createServer((req, res) => routes(req, res, new URL(req.url, 'http://x')));
+  server = http.createServer((req, res) => { res.on('error', (e) => resErrors.push(e)); routes(req, res, new URL(req.url, 'http://x')); });
   // A stand-in for botdot's routes the Chief's tools wait on: a run that never ends, and a login request nobody answers.
   stub = http.createServer((req, res) => {
     polls.push(`${req.method} ${req.url.split('?')[0]}`);
@@ -135,4 +136,44 @@ test('closing a run whose server was never made makes none, and ends the run all
     run.close(); // twice is nothing
     assert.equal(makes, 0, 'closing made no server, and nothing after it did');
   } finally { vault.create = made; }
+});
+
+test('a steered answer ended while a keep-alive beat is due writes nothing after the end, and the server goes on', async () => {
+  // The beat is the route's own timer: caught here so the test fires it at the moment between `end()` and `close`.
+  const MS = '7919';
+  const keep = process.env.BOT_DOT_MCP_KEEPALIVE_MS;
+  const set = global.setInterval, clear = global.clearInterval;
+  const beats = new Map(); // handle -> the beat's function
+  const cleared = [];
+  process.env.BOT_DOT_MCP_KEEPALIVE_MS = MS;
+  global.setInterval = (fn, ms, ...rest) => { if (ms !== Number(MS)) return set(fn, ms, ...rest); const handle = { unref() {} }; beats.set(handle, fn); return handle; };
+  global.clearInterval = (handle) => { if (beats.has(handle)) { cleared.push(handle); beats.delete(handle); return; } clear(handle); };
+  let fired = 0;
+  const run = mcp.group({
+    botId: 'bot-a',
+    afterTool: async (signal, write) => {
+      const due = [...beats.values()]; // the beat is due the moment the answer is written
+      const written = write('A message the owner steered.');
+      assert.equal(cleared.length, 1, 'the beat was stopped before the response ended');
+      for (const beat of due) { beat(); fired++; } // a due beat that the interval's clear could not stop (it was already running)
+      return written;
+    },
+  });
+  try {
+    const token = tokenOf(run.serve('self', {}));
+    caller = { bot: 'bot-a' };
+    resErrors.length = 0;
+    const r = await fetch(`${base}self`, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'X-Bot-Dot': '1', Authorization: `Bearer ${token}` }, body: JSON.stringify({ jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name: 'list_jobs', arguments: {}, _meta: { progressToken: 'p' } } }) });
+    const text = await ends(r.text(), 'the stream');
+    assert.equal(fired, 1, 'the due beat fired after the response ended');
+    assert.match(text, /steered/, 'the answer carries the steered message');
+    assert.ok(!/keep-alive|notifications\/progress/.test(text.replace(/^: botdot\n\n/, '')), 'and nothing was written after it');
+    await new Promise((res) => setTimeout(res, 50)); // a write after the end reports its error on the next tick
+    assert.deepEqual(resErrors.map((e) => e.code), [], 'no write-after-end error on the response');
+    assert.equal((await ping('self', token)).status, 200, 'the server keeps running');
+  } finally {
+    global.setInterval = set; global.clearInterval = clear;
+    if (keep === undefined) delete process.env.BOT_DOT_MCP_KEEPALIVE_MS; else process.env.BOT_DOT_MCP_KEEPALIVE_MS = keep;
+    caller = 'owner'; run.close();
+  }
 });

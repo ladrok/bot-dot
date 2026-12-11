@@ -57,11 +57,16 @@ RUN npm install -g @anthropic-ai/claude-code@2.1.331 @openai/codex@0.174.0 @bitw
  && claude --version && test "$(codex --version)" = 'codex-cli 0.174.0' && bw --version
 
 # Vibe's app-server runs on a private Python, separate from the Python bots use for documents.
+# Every package is pinned with its hashes (deploy/vibe/requirements.txt), so a new release upstream can't change the
+# image unseen. The packages' own tests are left out: mistralai's carry fake keys that the secret gate rightly
+# finds (#2244), and a file deleted in a later layer would still be in this one.
 RUN --mount=from=uv,source=/uv,target=/usr/local/bin/uv \
+    --mount=type=bind,source=deploy/vibe/requirements.txt,target=/tmp/vibe-requirements.txt \
     export UV_NO_CACHE=1 UV_PYTHON_INSTALL_DIR=/opt/vibe-python \
  && uv python install 3.12.12 \
  && uv venv --python 3.12.12 /opt/vibe \
- && uv pip install --python /opt/vibe/bin/python 'mistral-vibe==3.2.2' \
+ && uv pip install --python /opt/vibe/bin/python --require-hashes -r /tmp/vibe-requirements.txt \
+ && find /opt/vibe/lib/python3.12/site-packages -type d \( -name tests -o -name test \) -prune -exec rm -rf {} + \
  && /opt/vibe/bin/python -c "from vibe import __version__; assert __version__ == '3.2.2'"
 
 # micromamba, for the tools user alone (UID 60400, lib/privilege-broker.js): the broker runs it to install a

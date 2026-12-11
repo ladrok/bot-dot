@@ -8,6 +8,21 @@ const second = 'fixture-mistral-key-5678';
 const rejected = 'fixture-mistral-key-rejected';
 const answer = 'Reply from the Mistral test provider.';
 
+function textReply(res, model, text) {
+  streamReply(res, model, { text });
+}
+
+function streamReply(res, model, { text, tool, callId = 'fixture-call' }) {
+  res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+  const content = tool ? { tool_calls: [{ index: 0, id: callId, type: 'function',
+    function: { name: tool.name, arguments: JSON.stringify(tool.input) } }] } : { content: text };
+  for (const [delta, finish_reason] of [[{ role: 'assistant' }, null], [content, null], [{}, tool ? 'tool_calls' : 'stop']]) {
+    res.write('data: ' + JSON.stringify({ id: 'fixture', object: 'chat.completion.chunk', created: 1, model,
+      choices: [{ index: 0, delta, finish_reason }], usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 } }) + '\n\n');
+  }
+  res.end('data: [DONE]\n\n');
+}
+
 async function mistralProvider({ onChat } = {}) {
   const requests = [];
   const invalid = new Set();
@@ -36,12 +51,7 @@ async function mistralProvider({ onChat } = {}) {
       return;
     }
     if (onChat?.(res, body)) return;
-    res.writeHead(200, { 'Content-Type': 'text/event-stream' });
-    for (const [delta, finish_reason] of [[{ role: 'assistant' }, null], [{ content: answer }, null], [{}, 'stop']]) {
-      res.write('data: ' + JSON.stringify({ id: 'fixture', object: 'chat.completion.chunk', created: 1, model: body.model,
-        choices: [{ index: 0, delta, finish_reason }], usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 } }) + '\n\n');
-    }
-    return res.end('data: [DONE]\n\n');
+    return textReply(res, body.model, answer);
   });
   provider.listen(0, '127.0.0.1');
   await once(provider, 'listening');
@@ -51,4 +61,4 @@ async function mistralProvider({ onChat } = {}) {
   };
 }
 
-module.exports = { mistralProvider, model, modelId, first, second, rejected, answer };
+module.exports = { mistralProvider, textReply, streamReply, model, modelId, first, second, rejected, answer };

@@ -3,6 +3,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { test } = require('node:test');
 const { makeBot, startServer, waitFor } = require('./helpers');
+const { startFrontDoor } = require('./front-door-helpers');
+const passkey = require('./fixtures/soft-passkey');
 
 const route = '/setup/mistral-api-key';
 const { mistralProvider, model, modelId, first, second, rejected, answer } = require('./fixtures/mistral-api-key');
@@ -96,6 +98,59 @@ test('a Mistral key alone can finish Setup and gives new bots a working default'
   assert.equal((await srv.api('/settings')).data.settings.defaultModel, modelId);
   const bot = await makeBot(srv);
   assert.equal((await srv.finished((await chat(bot, 'MISTRAL_DEFAULT')).id)).status, 'success');
+});
+
+// The broker occupies a fixed socket inside each installed account's container. This fixture runs both accounts
+// in one container, so it tests the real account servers through the front door without the broker.
+test('each signed-in account can use and change only its own Mistral connection', { skip: broker, timeout: 60_000 }, async (t) => {
+  const { srv, env, requests } = await fixture(t);
+  const other = await startServer({ env, account: 'other' });
+  t.after(() => other.stop());
+  const door = await startFrontDoor();
+  t.after(async () => {
+    await door.stop();
+    fs.rmSync(path.dirname(door.data), { recursive: true, force: true });
+  });
+  for (const account of [srv, other]) {
+    fs.symlinkSync(path.dirname(account.socket), path.join(door.sockets, account.account), 'dir');
+  }
+  async function session(account) {
+    const browser = door.browser();
+    const link = door.newLink();
+    const key = passkey.create({ rpId: door.rpId, origin: door.origin });
+    const options = await browser.post(`${link.path}/options`, { name: account });
+    assert.equal(options.status, 200);
+    const registration = await browser.post(link.path, { name: account, credential: key.register(options.data.publicKey) });
+    assert.equal(registration.status, 201);
+    return (method, pathname, body, headers = {}) => door.request(method, `/api${pathname}`, {
+      body, headers: { Cookie: browser.cookie(), 'X-Bot-Dot': '1', ...headers },
+    });
+  }
+  const owner = await session(srv.account);
+  const neighbor = await session(other.account);
+  const wrongAccount = { 'X-Botdot-Account': srv.account };
+  assert.equal((await owner('PUT', route, { key: first })).data.key, '…1234');
+  assert.equal((await neighbor('GET', route, undefined, wrongAccount)).data.status, 'disconnected');
+  assert.equal((await neighbor('PUT', route, { key: second }, wrongAccount)).data.key, '…5678');
+
+  const bot = await makeBot(srv, { model: modelId });
+  const neighborBot = await makeBot(other, { model: modelId });
+  const send = (api, target, prompt, headers) => api('POST', `/bots/${target.id}/run`, { prompt }, headers);
+  const before = requests.length;
+  assert.equal((await send(neighbor, bot, 'Another account’s bot', wrongAccount)).status, 404);
+  assert.equal(requests.length, before);
+
+  const sent = await send(neighbor, neighborBot, 'The neighbor’s bot', wrongAccount);
+  assert.equal(sent.status, 201);
+  assert.equal((await other.finished(sent.data.id)).result, answer);
+  assert.equal(requests.at(-1).key, second);
+  assert.equal((await neighbor('DELETE', route, undefined, wrongAccount)).data.status, 'disconnected');
+
+  assert.equal((await owner('GET', route)).data.key, '…1234');
+  const own = await send(owner, bot, 'The owner’s bot');
+  assert.equal(own.status, 201);
+  assert.equal((await srv.finished(own.data.id)).result, answer);
+  assert.equal(requests.at(-1).key, first);
 });
 
 test('a server without the enabled Vibe runtime keeps the Mistral connection hidden', async (t) => {

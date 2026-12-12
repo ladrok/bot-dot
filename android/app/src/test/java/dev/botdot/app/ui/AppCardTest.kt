@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performClick
 import dev.botdot.app.data.AppData
 import dev.botdot.app.data.AppDataRead
 import dev.botdot.app.data.AppDataSource
+import dev.botdot.app.data.AppSaved
 import dev.botdot.app.data.Tile
 import dev.botdot.app.data.TileApp
 import dev.botdot.app.data.TilePage
@@ -38,7 +39,7 @@ class AppCardTest {
     private val tile = Tile(id = "t1", kind = "page", title = "Grocery list", page = TilePage("b1", "groceries", kind = "interactive", version = 2), app = TileApp(frame, rev = null))
     private val data = AppData(CoroutineScope(Dispatchers.Unconfined), object : AppDataSource {
         override suspend fun read(botId: String, slug: String) = AppDataRead()
-        override suspend fun save(botId: String, slug: String, data: JsonElement, source: String): String? = null
+        override suspend fun save(botId: String, slug: String, data: JsonElement, source: String, base: String?) = AppSaved()
     })
 
     private fun draw(told: MutableList<String> = mutableListOf(), full: MutableList<Boolean> = mutableListOf(), said: MutableList<String> = mutableListOf()) = rule.setContent {

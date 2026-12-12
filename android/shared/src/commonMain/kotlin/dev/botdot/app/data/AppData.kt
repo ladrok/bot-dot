@@ -16,17 +16,17 @@ import kotlin.random.Random
 
 /** An interactive page's data as botdot keeps it (`GET …/pages/<slug>/data`): [rev] null while nothing is saved. */
 @Serializable
-data class AppDataRead(val data: JsonElement? = null, val rev: String? = null, val at: String? = null)
+data class AppDataRead(val data: JsonElement? = null, val rev: String? = null, val at: String? = null, val version: String? = null)
 
 /** What a save answers: when, and the new revision. */
 @Serializable
-data class AppSaved(val at: String? = null, val rev: String? = null)
+data class AppSaved(val at: String? = null, val rev: String? = null, val version: String? = null)
 
 /** Where an app's data is kept: botdot's API ([Api.appData], [Api.saveAppData]), or a stand-in in a test. */
 interface AppDataSource {
     suspend fun read(botId: String, slug: String): AppDataRead
     /** Saves [data] whole for the page; [source] names this device, so the feed does not tell it of its own save. Returns the new revision. */
-    suspend fun save(botId: String, slug: String, data: JsonElement, source: String): String?
+    suspend fun save(botId: String, slug: String, data: JsonElement, source: String, base: String?): AppSaved
 }
 
 /** The frame of an app as it is drawn: an interactive page in the locked-down WebView (ADR 072, ADR 353). */
@@ -41,6 +41,7 @@ class AppFrame internal constructor(
     internal var attached = true
     /** The revision this frame was last handed (null: none saved); [handedOnce] false until it was handed anything. */
     internal var sent: String? = null
+    internal var version: String? = null
     internal var sentKnown = false
     internal var handedOnce = false
     /** The page's document is there to be handed something: from its load to the next one. A post to a frame that has not loaded goes to nothing. */
@@ -77,8 +78,8 @@ class AppFrame internal constructor(
  * - [reset] hands nothing kept to every frame of the page here and drops a save still waiting.
  */
 class AppData(private val scope: CoroutineScope, private val source: AppDataSource, val me: String = newSource()) {
-    private class Got(val data: JsonElement, val rev: String?, val revKnown: Boolean = true)
-    private class Saving(var frame: AppFrame, var data: JsonElement, var timer: Job? = null, var busy: Boolean = false, var again: Boolean = false)
+    private class Got(val data: JsonElement, val rev: String?, val revKnown: Boolean = true, val version: String? = null)
+    private class Saving(var frame: AppFrame, var data: JsonElement, var base: String?, var timer: Job? = null, var busy: Boolean = false, var again: Boolean = false, var conflict: Boolean = false)
 
     private val frames = mutableSetOf<AppFrame>()
     private val known = mutableMapOf<String, Got>() // the data this device last read or saved
@@ -93,7 +94,14 @@ class AppData(private val scope: CoroutineScope, private val source: AppDataSour
 
     /** Takes a frame under its care. [post] hands it { botdot: "data", data }; [onHeight] is told a height it reports, within limits. [rev]: the Board's read of the data's revision. */
     fun hold(botId: String, slug: String, rev: String?, post: (JsonElement) -> Unit, onHeight: (Int) -> Unit = {}): AppFrame =
-        AppFrame(this, botId, slug, rev, post, onHeight).also { frames += it }
+        AppFrame(this, botId, slug, rev, post, onHeight).also {
+            val key = keyOf(botId, slug)
+            if (saving[key]?.conflict == true && frames.none { f -> f.botId == botId && f.slug == slug }) {
+                saving.remove(key)
+                known.remove(key)
+            }
+            frames += it
+        }
 
     /** How high a page's card last was: kept while the Board is drawn again. */
     fun heightOf(botId: String, slug: String): Int = heights[keyOf(botId, slug)] ?: AppCards.HEIGHT_FIRST
@@ -108,18 +116,19 @@ class AppData(private val scope: CoroutineScope, private val source: AppDataSour
     }
 
     private fun deliver(f: AppFrame, got: Got) {
-        f.sentKnown = got.revKnown; f.sent = got.rev; f.handedOnce = true
+        f.version = got.version; f.sentKnown = got.revKnown; f.sent = got.rev; f.handedOnce = true
         f.post(got.data)
     }
 
     /** The data of a page as botdot has it now; with the Board's [rev] at hand and this device having that revision nothing is asked. */
     private suspend fun read(botId: String, slug: String, rev: String?): Got {
         val key = keyOf(botId, slug)
-        saving[key]?.let { return Got(it.data, null, revKnown = false) } // a save still on its way is the newest data there is
+        saving[key]?.let { return Got(it.data, null, revKnown = false, version = it.base) } // a save still on its way is the newest data there is
         val have = known[key]
         if (rev != null && have != null && have.rev == rev) return have
         val r = source.read(botId, slug)
-        return Got(r.data ?: JsonNull, r.rev).also { known[key] = it }
+        saving[key]?.let { return Got(it.data, null, revKnown = false, version = it.base) }
+        return Got(r.data ?: JsonNull, r.rev, version = r.version).also { known[key] = it }
     }
 
     internal fun hand(f: AppFrame, tries: Int = 0) {
@@ -135,10 +144,10 @@ class AppData(private val scope: CoroutineScope, private val source: AppDataSour
 
     internal fun save(f: AppFrame, data: JsonElement) {
         val key = keyOf(f.botId, f.slug)
-        val q = saving.getOrPut(key) { Saving(f, data) }
+        val q = saving.getOrPut(key) { Saving(f, data, f.version) }
         q.timer?.cancel()
         q.frame = f; q.data = data
-        q.timer = scope.launch { delay(AppCards.SAVE_AFTER_MS); flush(key) }
+        q.timer = scope.launch { delay(AppCards.SAVE_AFTER_MS); q.timer = null; flush(key) }
     }
 
     private suspend fun flush(key: String) {
@@ -148,15 +157,23 @@ class AppData(private val scope: CoroutineScope, private val source: AppDataSour
         val f = q.frame
         val data = q.data
         try {
-            val rev = source.save(f.botId, f.slug, data, me)
+            val saved = source.save(f.botId, f.slug, data, me, q.base)
             // A reset meanwhile dropped this save: what it wrote is not what is kept to be told.
             if (saving[key] === q) {
-                known[key] = Got(data, rev)
+                q.base = saved.version
+                f.version = saved.version
+                f.sentKnown = true
+                f.sent = saved.rev
+                val got = Got(data, saved.rev, version = saved.version)
+                known[key] = got
                 // The page open in another frame of this device (the Board's card, and the page in full screen) shows it too.
-                for (o in live()) if (o !== f && o.ready && keyOf(o.botId, o.slug) == key) deliver(o, Got(data, rev))
+                for (o in live()) if (o !== f && o.ready && keyOf(o.botId, o.slug) == key) deliver(o, got)
             }
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
+            if (saving[key] !== q) return
             _errors.tryEmit(e.message?.takeIf { it.isNotBlank() } ?: tr("Couldn't save what the app keeps"))
+            // Keep the unsaved copy on screen. Never retry against the other device’s version.
+            if (e is ApiException && e.status == 409) { q.conflict = true; q.busy = false; q.again = false; return }
         }
         q.busy = false
         if (q.again) { q.again = false; flush(key) } else if (q.data === data) saving.remove(key)
@@ -171,10 +188,11 @@ class AppData(private val scope: CoroutineScope, private val source: AppDataSour
         val key = keyOf(botId, slug)
         known.remove(key)
         val mine = live().filter { keyOf(it.botId, it.slug) == key }
-        if (mine.isEmpty()) return // read again when a frame needs it
+        if (mine.isEmpty() || key in saving) return // read again when a frame needs it
         scope.launch {
             val got = try { read(botId, slug, null) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { return@launch }
-            for (r in mine) if (r.attached && r.ready && !(r.handedOnce && r.sentKnown == got.revKnown && r.sent == got.rev)) deliver(r, got)
+            if (key in saving) return@launch
+            for (r in mine) if (r.attached && r.ready && !(r.handedOnce && r.sentKnown == got.revKnown && r.sent == got.rev && r.version == got.version)) deliver(r, got)
         }
     }
 
@@ -183,10 +201,10 @@ class AppData(private val scope: CoroutineScope, private val source: AppDataSour
      * to it, so every frame of the page here is handed nothing kept now, and a save still waiting to go is dropped: it
      * would bring back what was reset.
      */
-    fun reset(botId: String, slug: String) {
+    fun reset(botId: String, slug: String, version: String? = null) {
         val key = keyOf(botId, slug)
         saving.remove(key)?.timer?.cancel()
-        val got = Got(JsonNull, null)
+        val got = Got(JsonNull, null, version = version)
         known[key] = got
         for (r in live()) if (r.ready && keyOf(r.botId, r.slug) == key) deliver(r, got)
     }

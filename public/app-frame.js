@@ -35,6 +35,7 @@ const AppFrame = (() => {
 
   const post = (reg, got) => {
     reg.sent = got.rev;
+    reg.version = got.version;
     reg.handed = true;
     try { reg.el.contentWindow?.postMessage({ botdot: 'data', data: got.data }, '*'); } catch { /* the frame is gone */ }
   };
@@ -45,11 +46,12 @@ const AppFrame = (() => {
   async function read(botId, slug, rev) {
     const key = keyOf(botId, slug);
     const pending = saving.get(key); // a save still on its way is the newest data there is
-    if (pending) return { data: pending.data, rev: undefined };
+    if (pending) return { data: pending.data, rev: undefined, version: pending.base };
     const have = known.get(key);
     if (rev !== undefined && have && have.rev === rev) return have;
     const r = await api(route(botId, slug));
-    const got = { data: r.data ?? null, rev: r.rev ?? null };
+    if (saving.has(key)) return read(botId, slug, rev);
+    const got = { data: r.data ?? null, rev: r.rev ?? null, version: r.version };
     known.set(keyOf(botId, slug), got);
     return got;
   }
@@ -71,7 +73,10 @@ const AppFrame = (() => {
   // Board's read said of its data's revision, when it said.
   // app: false for a botdot without `app-tiles`, which keeps nothing: only the link out is read from the frame.
   function hold(el, { botId, slug, rev, onHeight = () => {}, app = true }) {
-    live();
+    const key = keyOf(botId, slug);
+    const open = [...live()].some(r => keyOf(r.botId, r.slug) === key);
+    // Keep a rejected edit while its page is open. Reopening starts from the saved copy.
+    if (!open && saving.get(key)?.conflict) { saving.delete(key); known.delete(key); }
     const reg = { el, botId, slug, rev, onHeight, app, sent: undefined, handed: false };
     frames.add(reg);
     if (app) el.addEventListener('load', () => hand(reg));
@@ -81,7 +86,7 @@ const AppFrame = (() => {
   // What a frame saves goes to botdot a moment after its last save, whole, and one request at a time per page.
   function save(reg, data) {
     const key = keyOf(reg.botId, reg.slug);
-    const q = saving.get(key) || {};
+    const q = saving.get(key) || { base: reg.version };
     clearTimeout(q.timer);
     Object.assign(q, { reg, data, timer: setTimeout(() => flush(key), SAVE_AFTER) });
     saving.set(key, q);
@@ -93,12 +98,19 @@ const AppFrame = (() => {
     q.busy = true;
     const { reg, data } = q;
     try {
-      const r = await api(route(reg.botId, reg.slug), { method: 'PUT', body: { data, source: me } });
-      known.set(key, { data, rev: r.rev ?? null });
+      const r = await api(route(reg.botId, reg.slug), { method: 'PUT', body: { data, source: me, base: state.features?.includes('app-data-version') ? q.base : undefined } });
+      if (saving.get(key) !== q) return; // Reset won while the save was in flight.
+      reg.version = q.base = r.version;
+      reg.sent = r.rev ?? null;
+      const saved = { data, rev: reg.sent, version: r.version };
+      known.set(key, saved);
       // The page open in another frame of this device (the Board's card, and the page in full screen) shows it too.
-      for (const o of live()) if (o !== reg && keyOf(o.botId, o.slug) === key) post(o, { data, rev: r.rev ?? null });
+      for (const o of live()) if (o !== reg && keyOf(o.botId, o.slug) === key) post(o, saved);
     } catch (e) {
+      if (saving.get(key) !== q) return;
       toast(e.message || tr("Couldn't save what the app keeps"), true);
+      // Keep the local copy available for copying. Never replay it onto a newer version.
+      if (e.status === 409) { q.conflict = true; q.busy = false; q.again = false; return; }
     }
     q.busy = false;
     if (q.again) { q.again = false; flush(key); } else if (q.data === data) saving.delete(key);
@@ -110,20 +122,21 @@ const AppFrame = (() => {
     const key = keyOf(d.botId, d.slug);
     const mine = [...live()].filter((r) => keyOf(r.botId, r.slug) === key);
     known.delete(key);
-    if (!mine.length) return; // read again when a frame needs it
+    if (!mine.length || saving.has(key)) return; // read again when a frame needs it
     let got;
     try { got = await read(d.botId, d.slug); } catch { return; }
-    for (const r of mine) if (r.el.isConnected && r.sent !== got.rev) post(r, got);
+    if (saving.has(key)) return;
+    for (const r of mine) if (r.el.isConnected && (r.sent !== got.rev || r.version !== got.version)) post(r, got);
   }
 
   // The page's data was reset from this device. The feed's `page-data` names this device as the source and is not told
   // to it, so every frame of the page here (the Board's card, the page in full screen) is handed nothing kept now, and a
   // save still waiting to go is dropped: it would bring back what was reset.
-  function reset(botId, slug) {
+  function reset(botId, slug, version) {
     const key = keyOf(botId, slug);
     const q = saving.get(key);
     if (q) { clearTimeout(q.timer); saving.delete(key); }
-    const got = { data: null, rev: null };
+    const got = { data: null, rev: null, version };
     known.set(key, got);
     for (const r of live()) if (keyOf(r.botId, r.slug) === key && r.app) post(r, got);
   }

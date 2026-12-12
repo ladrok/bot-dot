@@ -1,4 +1,5 @@
 {
+  "Changed on another device. Copy your unsaved changes before reopening the app.": "別の端末で変更されました。アプリを開き直す前に、未保存の変更をコピーしてください。",
   "Work assigned to the previous model will wait until you choose another model.": "以前のモデルに割り当てた作業は、別のモデルを選ぶまで待機します。",
   "This reply was stopped because the OpenAI project key was removed.": "OpenAI のプロジェクトキーが削除されたため、この返信は停止しました。",
   "This Chief of Staff task needs a Claude model.": "チーフ・オブ・スタッフのこのタスクには Claude モデルが必要です。",

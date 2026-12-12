@@ -125,7 +125,7 @@ fun AppCard(t: Tile, appData: AppData, api: Api?, botName: String, canChange: Bo
                 val a = api ?: return@TextButton tell(tr("Not connected to botdot"))
                 scope.launch {
                     runCatching { a.resetAppData(page.bot, page.slug, appData.me) }
-                        .onSuccess { appData.reset(page.bot, page.slug); tell(tr("The data of the app was reset")) } // every frame of the page on this device is handed nothing kept
+                        .onSuccess { appData.reset(page.bot, page.slug, it.version); tell(tr("The data of the app was reset")) } // every frame of the page on this device is handed nothing kept
                         .onFailure { tell(it.message ?: tr("Couldn't change it")) }
                 }
             }) { Text(tr("Reset"), color = p.err) }

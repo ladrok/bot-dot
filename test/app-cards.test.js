@@ -36,7 +36,7 @@ test('the server says it draws app cards', async () => {
 });
 
 test("an app's data: none at first, then what its frame saved, as it was; null or Reset clears it", async () => {
-  assert.deepEqual((await srv.api(route())).data, { data: null, rev: null, at: null });
+  assert.deepEqual((await srv.api(route())).data, { data: null, rev: null, at: null, version: '0' });
   const put = await srv.api(route(), { method: 'PUT', body: { data: { items: [{ text: 'milk', done: true }], n: 2 } } });
   assert.equal(put.status, 200, JSON.stringify(put.data));
   assert.match(put.data.rev, /^[0-9a-f]{12}$/);
@@ -47,7 +47,7 @@ test("an app's data: none at first, then what its frame saved, as it was; null o
   assert.equal((await srv.api(route(), { method: 'PUT', body: { data: [1, 2] } })).status, 200, 'any JSON value');
   const del = await srv.api(route(), { method: 'DELETE' });
   assert.equal(del.status, 200);
-  assert.deepEqual((await srv.api(route())).data, { data: null, rev: null, at: null });
+  assert.deepEqual((await srv.api(route())).data, { data: null, rev: null, at: null, version: del.data.version });
   await srv.api(route(), { method: 'PUT', body: { data: { a: 1 } } });
   assert.equal((await srv.api(route(), { method: 'PUT', body: { data: null } })).status, 200);
   assert.equal((await srv.api(route())).data.data, null, 'saving null clears');
@@ -133,4 +133,21 @@ test("a mention of the page hands its saved data to the run, as content", async 
   const rec2 = await srv.nextRun((x) => x.args.includes(`${ops.emoji} ${ops.name}`) && x.stdin.includes('Again'), 'a run of Ops');
   assert.match(rec2.system, /an interactive page \(an app\), with no data saved yet/);
   await srv.finished(none.data.id);
+});
+
+test('two edits from one version cannot overwrite each other, even across a reset to empty', async () => {
+  const put = (base, data) => srv.api(route(), { method: 'PUT', body: { base, data } });
+  await srv.api(route(), { method: 'DELETE' });
+  const start = (await srv.api(route())).data.version;
+  assert.ok(start);
+  const a = await put(start, ['pears']);
+  assert.equal(a.status, 200);
+  assert.equal((await put(start, ['oranges'])).status, 409);
+  assert.deepEqual((await srv.api(route())).data.data, ['pears']);
+  const reset = (await srv.api(route(), { method: 'DELETE' })).data;
+  assert.notEqual(reset.version, start);
+  assert.equal((await put(a.data.version, ['pears', 'bread'])).status, 409);
+  assert.equal((await put(start, ['oranges'])).status, 409);
+  assert.equal((await srv.api(route())).data.data, null);
+  assert.equal((await put(reset.version, ['bread'])).status, 200);
 });

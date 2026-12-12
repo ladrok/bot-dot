@@ -163,8 +163,9 @@ class Store(
     /** What the apps on the Board and an app's page in full screen are handed and save (ADR 353): the feed's `page-data` tells it of another device's save. */
     val appData = AppData(scope, object : AppDataSource {
         override suspend fun read(botId: String, slug: String) = (api.value ?: throw IllegalStateException(tr("Not connected to botdot"))).appData(botId, slug)
-        override suspend fun save(botId: String, slug: String, data: kotlinx.serialization.json.JsonElement, source: String) =
-            (api.value ?: throw IllegalStateException(tr("Not connected to botdot"))).saveAppData(botId, slug, data, source).rev
+        override suspend fun save(botId: String, slug: String, data: kotlinx.serialization.json.JsonElement, source: String, base: String?) =
+            (api.value ?: throw IllegalStateException(tr("Not connected to botdot"))).saveAppData(botId, slug, data, source,
+                base.takeIf { "app-data-version" in version.value.value?.features.orEmpty() })
     })
     val fileCommentSaves = FileCommentSaves() // a comment on a bot's file changed (ADR 329)
     val tileTicks = TileTicks() // a page's blocks read tiles (#395)

@@ -105,3 +105,72 @@ test('web: a read that hangs holds the others back for 30 s at most (#1066)', as
   assert.equal(p.state.bots[0].id, 'fresh');
   void hung;
 });
+
+// A refresh reads the two views of the same history through the server's paging interface.
+async function history(rows, { groups = true, rejectGroups = false } = {}) {
+  const { ctx, state, answerAll } = page();
+  if (groups) state.features.push('groups');
+  if (groups === null) {
+    state.features = [];
+    ctx.loadFeatures = async () => { state.features = ['groups']; };
+    ctx.syncRead = () => {};
+  }
+  vm.runInContext(cut("function activityRuns()", "function activityRows("), ctx);
+  const api = ctx.api;
+  const reads = [];
+  ctx.api = async (path) => {
+    if (!path.startsWith('/runs?')) return api(path);
+    const query = new URL(path, 'http://localhost').searchParams;
+    reads.push(path);
+    if (query.has('groups') && rejectGroups) throw new Error('Unsupported request');
+    const list = query.has('groups') ? rows : rows.filter((r) => !r.groupId);
+    const start = query.has('before') ? list.findIndex((r) => r.id === query.get('before')) + 1 : 0;
+    return list.slice(start, start + Number(query.get('limit')));
+  };
+  const done = ctx.refresh();
+  await answerAll('test');
+  await done;
+  return { reads, waitingFor: state.runs[0]?.waitingFor, own: Array.from(state.runs, r => r.id), activity: Array.from(ctx.activityRuns(), r => r.id) };
+}
+
+test("a full page of bot chats supplies both the list and Activity in one read", async () => {
+  const rows = Array.from({ length: 201 }, (_, n) => ({ id: String(n), startedAt: new Date(500 - n).toISOString() }));
+  rows[0].waitingFor = 'ok';
+  const { reads, own, activity, waitingFor } = await history(rows);
+  assert.equal(waitingFor, 'ok', 'refresh keeps the live waiting line');
+  assert.equal(reads.length, 1);
+  assert.equal(own.length, 200);
+  assert.equal(own[199], '199');
+  assert.deepEqual(activity, own);
+});
+
+test('a busy group cannot crowd direct replies out of a bot chat', async () => {
+  const groups = Array.from({ length: 205 }, (_, n) => ({ id: 'g' + n, groupId: 'team', startedAt: new Date(500 - n).toISOString() }));
+  const bot = { id: 'bot', startedAt: new Date(10).toISOString() };
+  const full = await history([...groups, bot]);
+  assert.deepEqual(full.own, ['bot']);
+  assert.equal(full.activity.length, 201);
+  assert.deepEqual(full.activity.slice(-2), ['g199', 'bot']);
+  const mixed = await history([groups[0], { id: 'one', startedAt: new Date(499).toISOString() }, ...groups.slice(2), bot]);
+  assert.deepEqual(mixed.own, ['one', 'bot']);
+  assert.equal(mixed.activity.length, 201);
+  assert.deepEqual(mixed.activity.slice(0, 3), ['g0', 'one', 'g2']);
+  const short = await history([groups[0], bot]);
+  assert.equal(short.reads.length, 1);
+  assert.deepEqual(short.own, ['bot']);
+  assert.deepEqual(short.activity, ['g0', 'bot']);
+});
+
+test('older servers and a failed Activity read still supply direct chat history', async () => {
+  for (const options of [{ groups: false }, { rejectGroups: true }]) {
+    const { own, activity, reads } = await history([{ id: 'a' }], options);
+    assert.deepEqual(own, ['a']);
+    assert.deepEqual(activity, ['a']);
+    assert.equal(reads.length, options.groups === false ? 1 : 2);
+  }
+});
+
+test('Activity includes group replies even when features are learned after the first refresh', async () => {
+  const { activity } = await history([{ id: 'group-reply', groupId: 'team' }], { groups: null });
+  assert.deepEqual(activity, ['group-reply']);
+});

@@ -178,3 +178,15 @@ test('a reply that a restart cut off says so in the account\'s language', async 
   const done = (await own.api(`/chief/chats/${chat.id}`)).data;
   assert.equal(done.messages.at(-1).error, 'Tę odpowiedź przerwano, bo botdot uruchomił się ponownie.');
 });
+
+test('successful and quiet runs need no account language lookup', () => {
+  let reads = 0;
+  try {
+    problems.use(() => { reads++; return 'pl'; });
+    withProblem({ status: 'success', result: 'Done' });
+    assert.equal(withProblem({ status: 'success', passed: true }).quiet, true);
+    assert.equal(reads, 0);
+    assert.equal(withProblem({ status: 'error', error: 'ENOSPC: no space left on device' }).problem, 'Brak miejsca na serwerze.');
+    assert.equal(reads, 1);
+  } finally { problems.use(() => 'en'); }
+});

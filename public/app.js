@@ -1450,6 +1450,24 @@ function takeBootSettings() {
   return read;
 }
 
+// Activity includes the bots' own chats. Only group turns belong exclusively to Activity (ADR 018).
+async function readRunHistory() {
+  const limit = 200;
+  // The list of features may still be unknown on the first refresh.
+  const includeGroups = !state.features.length || state.features.includes('groups');
+  const withGroups = includeGroups && await api(`/runs?groups&limit=${limit}`).catch(() => null);
+  if (!Array.isArray(withGroups)) return { runs: await api(`/runs?limit=${limit}`), activity: [] };
+  const runs = withGroups.filter((r) => !r.groupId);
+  const activity = withGroups.filter((r) => r.groupId);
+  // A full page can push older direct replies out. Fetch only the missing runs in the bots' own chats.
+  if (withGroups.length === limit && activity.length) {
+    const before = runs.length ? `&before=${encodeURIComponent(runs.at(-1).id)}` : '';
+    const older = await api(`/runs?limit=${limit - runs.length}${before}`);
+    runs.push(...older);
+  }
+  return { runs, activity };
+}
+
 async function readAll() {
   const seq = ++refreshSeq;
   const latest = () => seq === refreshSeq;
@@ -1463,12 +1481,12 @@ async function readAll() {
     // The computers' state comes on its own (#1107): a slow docker never holds the list back.
     const computersRead = api('/computers').catch(() => null);
     const t0 = Date.now(); // when the Chief's read began: the first after coming back settles the catch-up line (catch-up.js)
-    const [bots, runs, activity, chief, cfg] = await Promise.all([api('/bots'), api('/runs?limit=200'), api('/runs?groups&limit=200').catch(() => null), api('/chief'), takeBootSettings() || api('/settings').catch(() => null)]);
+    const [bots, { runs, activity }, chief, cfg] = await Promise.all([api('/bots'), readRunHistory(), api('/chief'), takeBootSettings() || api('/settings').catch(() => null)]);
     // The first time, the chats are drawn without waiting for it (#1103), and again when it comes: a skill named in
     // a message is then drawn as a mention.
     if (!state.skillLib && skillLib) skillLib.then(() => { if (latest() && state.skillLib) render(); });
     if (!latest()) return; // a read that hung, and a newer one began
-    Object.assign(state, { bots, botsKnown: true, runs, activity: Array.isArray(activity) ? activity : [], chats: chief.chats, chiefBusy: chief.busy, chiefUnread: Unread.count(chief), catchUpLine: chief.catchUp || null, groups: await groupsRead });
+    Object.assign(state, { bots, botsKnown: true, runs, activity, chats: chief.chats, chiefBusy: chief.busy, chiefUnread: Unread.count(chief), catchUpLine: chief.catchUp || null, groups: await groupsRead });
     if (typeof catchUp !== 'undefined') catchUp.settle(chief.catchUp, t0);
     if (takeChiefName(chief.chief?.name)) drawChiefName();
     if (state.view === 'group' && state.groupId) loadGroupChat(state.groupId);

@@ -285,6 +285,8 @@
   "Copying files · {pct}%": "Copie des fichiers · {pct} %",
   "Copying files…": "Copie des fichiers…",
   "Files not copied": "Fichiers non copiés",
+  "Couldn't load Setup.": "Impossible de charger la configuration.",
+  "Couldn't confirm that Setup was saved.": "Impossible de confirmer que la configuration a été enregistrée.",
   "Try again": "Réessayer",
   "Run {name}": "Lancer {name}",
   "Run a bot": "Lancer un bot",

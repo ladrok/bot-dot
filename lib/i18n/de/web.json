@@ -276,6 +276,8 @@
   "Copying files · {pct}%": "Dateien werden kopiert · {pct} %",
   "Copying files…": "Dateien werden kopiert …",
   "Files not copied": "Dateien nicht kopiert",
+  "Couldn't load Setup.": "Die Einrichtung konnte nicht geladen werden.",
+  "Couldn't confirm that Setup was saved.": "Ob die Einrichtung gespeichert wurde, ließ sich nicht bestätigen.",
   "Try again": "Erneut versuchen",
   "Run {name}": "{name} ausführen",
   "Run a bot": "Einen Bot ausführen",

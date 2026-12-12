@@ -267,6 +267,8 @@
   "Copying files · {pct}%": "ファイルをコピー中 · {pct}%",
   "Copying files…": "ファイルをコピー中…",
   "Files not copied": "ファイルはコピーされていません",
+  "Couldn't load Setup.": "セットアップを読み込めませんでした。",
+  "Couldn't confirm that Setup was saved.": "セットアップが保存されたか確認できませんでした。",
   "Try again": "再試行",
   "Run {name}": "{name}を実行",
   "Run a bot": "ボットを実行",

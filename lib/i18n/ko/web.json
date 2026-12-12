@@ -267,6 +267,8 @@
   "Copying files · {pct}%": "파일 복사 중 · {pct}%",
   "Copying files…": "파일 복사 중…",
   "Files not copied": "파일을 복사하지 못함",
+  "Couldn't load Setup.": "초기 설정을 불러오지 못했어요.",
+  "Couldn't confirm that Setup was saved.": "초기 설정이 저장됐는지 확인하지 못했어요.",
   "Try again": "다시 시도",
   "Run {name}": "{name} 실행",
   "Run a bot": "봇 실행",

@@ -267,6 +267,8 @@
   "Copying files · {pct}%": "正在复制文件 · {pct}%",
   "Copying files…": "正在复制文件…",
   "Files not copied": "文件未复制",
+  "Couldn't load Setup.": "无法加载初始设置。",
+  "Couldn't confirm that Setup was saved.": "无法确认初始设置是否已保存。",
   "Try again": "重试",
   "Run {name}": "运行 {name}",
   "Run a bot": "运行机器人",

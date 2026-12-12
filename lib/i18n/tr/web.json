@@ -276,6 +276,8 @@
   "Copying files · {pct}%": "Dosyalar kopyalanıyor · %{pct}",
   "Copying files…": "Dosyalar kopyalanıyor…",
   "Files not copied": "Dosyalar kopyalanmadı",
+  "Couldn't load Setup.": "Kurulum yüklenemedi.",
+  "Couldn't confirm that Setup was saved.": "Kurulumun kaydedildiği doğrulanamadı.",
   "Try again": "Tekrar dene",
   "Run {name}": "Çalıştır: {name}",
   "Run a bot": "Bot çalıştır",

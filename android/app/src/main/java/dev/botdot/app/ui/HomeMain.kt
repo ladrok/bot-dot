@@ -93,7 +93,7 @@ internal fun waitingCount(waiting: List<dev.botdot.app.data.Waiting>): Int = wai
 
 /** The page: [onAllTiles] the Board's own page, [onTile] that page at one tile (a tile that is not a switch or a button). [scrollToToday]: the list's Needs you row was pressed, so Today comes into view ([onScrolled] says it did). */
 @Composable
-internal fun HomePage(app: BotDotApp, onAllTiles: () -> Unit, onTile: (String) -> Unit, onChat: (String) -> Unit, scrollToToday: Boolean, onScrolled: () -> Unit, modifier: Modifier = Modifier) {
+internal fun HomePage(app: BotDotApp, onAllTiles: () -> Unit, onTile: (String) -> Unit, onChat: (String) -> Unit, onGroup: (String) -> Unit, scrollToToday: Boolean, onScrolled: () -> Unit, modifier: Modifier = Modifier) {
     val p = LocalPaper.current
     val scope = rememberCoroutineScope()
     val store = app.store
@@ -120,7 +120,7 @@ internal fun HomePage(app: BotDotApp, onAllTiles: () -> Unit, onTile: (String) -
     }
     Box(modifier.fillMaxSize().testTag(HOME_PAGE)) {
         when (tab) {
-            HomeTab.NEEDS -> NeedsYouScreen(app, onChat = onChat, onBack = {}, home = HomeEmbed(state, top))
+            HomeTab.NEEDS -> NeedsYouScreen(app, onChat = onChat, onGroup = onGroup, onBack = {}, home = HomeEmbed(state, top))
             HomeTab.ACTIVITY -> ActivityTab(bots, TodayRuns.of(recent.orEmpty()), state, top)
         }
         BotSnackbarHost(snack, Modifier.align(Alignment.BottomCenter))

@@ -124,7 +124,9 @@ struct NeedsCardView: View {
                 if let form = card.unlock { UnlockForm(key: card.key, form: form, model: model) }
                 if let form = card.login { LoginForm(key: card.key, form: form, wide: card.buttons, model: model, tap: tap) }
                 if let form = card.answer { AnswerForm(key: card.key, form: form, model: model) }
-                if card.login == nil, !card.buttons.isEmpty { NeedsButtons(key: card.key, buttons: card.buttons, tap: tap) }
+                if let group = card.replyTo?.group, let button = card.buttons.first {
+                    NavigationLink(value: GroupRoute(groupId: group.id, name: group.name)) { Text(button.label) }
+                } else if card.login == nil, !card.buttons.isEmpty { NeedsButtons(key: card.key, buttons: card.buttons, tap: tap) }
             }
             if let failed = card.failed {
                 Text(failed).font(.subheadline).foregroundStyle(.red).accessibilityIdentifier("failed")

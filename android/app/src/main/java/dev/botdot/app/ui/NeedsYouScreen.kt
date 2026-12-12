@@ -166,7 +166,7 @@ import kotlinx.serialization.json.put
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NeedsYouScreen(app: BotDotApp, onChat: (String) -> Unit = {}, onDone: (() -> Unit)? = null, home: HomeEmbed? = null, onBack: () -> Unit) {
+fun NeedsYouScreen(app: BotDotApp, onGroup: (String) -> Unit, onChat: (String) -> Unit = {}, onDone: (() -> Unit)? = null, home: HomeEmbed? = null, onBack: () -> Unit) {
     // After the last card, back where the screen was opened from: only while it is the screen in front.
     val leave = if (home != null) ({}) else onDone ?: onBack
     val p = LocalPaper.current
@@ -199,6 +199,8 @@ fun NeedsYouScreen(app: BotDotApp, onChat: (String) -> Unit = {}, onDone: (() ->
     val plans = remember(chiefNow) { chiefNow?.chats.orEmpty().filter { it.waiting != null } }
     val asks = needsNow?.asks.orEmpty()
     val tiles = dashNow?.waiting.orEmpty()
+    val questions = dev.botdot.app.data.groupQuestions(groupsNow.orEmpty(),
+        dev.botdot.app.data.waitingOf(bots, chiefNow, needsNow, dashNow, cardGroups), bots)
     val loaded = needsNow != null
     val unlocking by app.bwUnlocking.collectAsState()
     val unlockError by app.bwUnlockError.collectAsState()
@@ -210,7 +212,7 @@ fun NeedsYouScreen(app: BotDotApp, onChat: (String) -> Unit = {}, onDone: (() ->
     if (home == null || (bw?.configured == true && bw.unlocked == false) || requests.any { it.kind != "card" }) Secure()
 
     // After you answered something, or pulled to refresh: all of it again, at once.
-    suspend fun load() = coroutineScope { listOf(store.needs, store.bots, store.chief, store.dashboard).forEach { launch { it.refresh() } } }
+    suspend fun load() = coroutineScope { listOf(store.needs, store.bots, store.chief, store.dashboard, store.groups).forEach { launch { it.refresh() } } }
     LaunchedEffect(needsError) { needsError?.let { tell(it) } }
     var fresh by remember { mutableStateOf(false) } // the lists were read from the server since the screen opened
     LaunchedEffect(unlocking) { if (!unlocking) { load(); fresh = true } }
@@ -229,7 +231,7 @@ fun NeedsYouScreen(app: BotDotApp, onChat: (String) -> Unit = {}, onDone: (() ->
     // The last open card answered here: back where the screen was opened from, after a moment to read the answer
     // (NeedsLeave, #264). Counted once the lists are fresh from the server, not as the app kept them, and a card
     // that comes in during the moment changes the count and calls the wait off.
-    val open = if (!loaded || !fresh) -1 else requests.size + (if (locked) 1 else 0) + waitingJobs.size + memory.size + plans.size + asks.size + tiles.size
+    val open = if (!loaded || !fresh) -1 else requests.size + (if (locked) 1 else 0) + waitingJobs.size + memory.size + plans.size + asks.size + tiles.size + questions.size
     var seenOpen by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(open) {
         if (open < 0) return@LaunchedEffect
@@ -309,8 +311,16 @@ fun NeedsYouScreen(app: BotDotApp, onChat: (String) -> Unit = {}, onDone: (() ->
                 home?.top?.invoke(this)
                 // In Home the button stands over the cards, where the top bar would hold it.
                 if (home != null && all.label != null) item(key = "approve-all") { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { ApproveAll(Modifier) } }
-                if (loaded && requests.isEmpty() && !locked && waitingJobs.isEmpty() && memory.isEmpty() && plans.isEmpty() && asks.isEmpty() && tiles.isEmpty()) item {
+                if (loaded && requests.isEmpty() && !locked && waitingJobs.isEmpty() && memory.isEmpty() && plans.isEmpty() && asks.isEmpty() && tiles.isEmpty() && questions.isEmpty()) item {
                     Text(tr("All done."), color = p.muted, modifier = Modifier.padding(Space.s12))
+                }
+                items(questions, key = { it.key }) { q ->
+                    val hit = q.replyTo ?: return@items
+                    val group = hit.group ?: return@items
+                    Card(q.who?.let { Named(it.name, it.color, it.outfit) }, q.title) {
+                        Text(q.buttons.single().label, color = p.text, fontSize = Type.s14,
+                            modifier = Modifier.clip(Radius.small).clickable { app.jump = hit; onGroup(group.id) }.padding(Space.s12))
+                    }
                 }
                 // What the button above leaves for its own card, in one line.
                 all.line?.let { line -> item(key = "left") { Text(line, color = p.muted, fontSize = Type.s12, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth()) } }

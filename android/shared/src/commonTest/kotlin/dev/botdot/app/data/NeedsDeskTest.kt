@@ -65,6 +65,28 @@ class NeedsDeskTest {
     private fun bot(json: String): Bot = Api.JSON.decodeFromString(Bot.serializer(), json)
     private fun ask(json: String): Ask = Api.JSON.decodeFromString(Ask.serializer(), json)
 
+    @Test fun groupQuestionAppearsOnceUntilAnsweredOrCoveredByACard() = runTest {
+        val (store, desk) = desk()
+        store.bots.set(emptyList())
+        store.needs.set(Needs())
+        val group = Group.list("""[{"id":"dev","name":"Dev","asks":{"botId":"b","botName":"Coder","text":"Which day?","runId":"r1"}}]""").single()
+        store.groups.set(listOf(group))
+        runCurrent()
+        val card = desk.state.value.cards.single()
+        assertEquals("Which day?", card.title)
+        assertEquals("dev", card.replyTo?.group?.id)
+        assertEquals("r1", card.replyTo?.runId)
+        assertEquals("Reply", card.buttons.single().label)
+        assertNull(desk.state.value.allDone)
+        store.needs.set(Needs(asks = listOf(ask("""{"id":"a","kind":"permission","permission":"web","groupId":"dev","groupName":"Dev"}"""))))
+        runCurrent()
+        assertEquals("a:a", desk.state.value.cards.single().key)
+        store.needs.set(Needs())
+        store.groups.set(listOf(Group("dev")))
+        runCurrent()
+        assertEquals("All done.", desk.state.value.allDone)
+    }
+
     @Test fun nothingWaitingIsAllDone() = runTest {
         val (store, desk) = desk()
         store.bots.set(emptyList())

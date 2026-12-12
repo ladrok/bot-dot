@@ -56,7 +56,7 @@ test("the desktop app's sign-in in the browser comes back as a code, and its sec
   assert.ok(Object.values(saved.sessions).some((s) => s.account === 'dana' && s.app === 'desktop'), 'a session of the desktop app');
 });
 
-test('a sign-up link opened from the desktop app hands its new account back the same way', async () => {
+test('after sign-up lost its return to the desktop app, a fresh sign-in accepts only its own code, once', async () => {
   const link = door.newLink();
   const h = handoff();
   const browser = door.browser();
@@ -67,6 +67,22 @@ test('a sign-up link opened from the desktop app hands its new account back the 
   assert.equal(made.status, 201, made.text);
   assert.equal(made.headers['set-cookie'], undefined);
   assert.match(made.data.next, /^botdot:\/\/signed-in\?code=/);
+
+  // The account exists even if the tab closed before the desktop app got the code.
+  assert.equal((await browser.get(link.path)).status, 410);
+  const retry = handoff();
+  const next = await browser.post('/sign-in/options', {});
+  const signedIn = await browser.post('/sign-in', { credential: key.signIn(next.data.publicKey), app: 'desktop', handoff: retry.challenge });
+  assert.equal(signedIn.status, 200);
+  const app = door.browser();
+  const exchange = (code) => app.post('/sign-in/handoff', { code, verifier: retry.verifier });
+  const late = await exchange(made.data.code);
+  assert.equal(late.status, 401);
+  assert.equal(late.headers['set-cookie'], undefined);
+  const current = await exchange(signedIn.data.code);
+  assert.equal(current.status, 200);
+  assert.equal(current.data.account, 'fern');
+  assert.equal((await exchange(signedIn.data.code)).status, 401);
 });
 
 test('the sign-in page treats the desktop app as a native app, and an unknown app as the web page', async () => {

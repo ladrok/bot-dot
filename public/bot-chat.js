@@ -591,14 +591,18 @@ function renderBotChat(root = $('#view-bot'), botId = state.botId, docked = null
 // 'group:<id>', and put back once when that chat's box is built again, behind a failed message given back.
 const carried = new Map();
 function carry(root, chat) {
-  const typed = $('textarea', root)?.value;
-  if (typed?.trim()) carried.set(chat, typed);
+  const draft = $('form.composer', root)?._draft?.() || { text: $('textarea', root)?.value };
+  if (draft.text?.trim() || draft.files?.length || draft.note) carried.set(chat, draft);
 }
 function putCarried(form, chat) {
   if (!carried.has(chat)) return;
-  form.text.value = withFailed(form.text.value, carried.get(chat));
+  const draft = carried.get(chat);
   carried.delete(chat);
-  form.text.dispatchEvent(new Event('input'));
+  if (form._restore) form._restore(draft);
+  else {
+    form.text.value = withFailed(form.text.value, draft.text);
+    form.text.dispatchEvent(new Event('input'));
+  }
 }
 // The chat of a bot drawn on the page: the open view's.
 const botChats = (botId) => [$('#view-bot')].filter((el) => el?.dataset.bot === botId);

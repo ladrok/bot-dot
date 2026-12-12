@@ -70,6 +70,8 @@ function wireAttachments(form, uploadTo) {
   const input = form.files;
   form._files = [];
   const draw = () => {
+    // A bot's box may have been rebuilt during the upload.
+    for (const f of form._files) if (f.status === 'uploading') f.redraw = draw;
     list.classList.toggle('hidden', !form._files.length);
     list.innerHTML = form._files.map((f) => fileChipHTML(f, true)).join('');
     $$('[data-unattach]', list).forEach((b) => (b.onclick = () => { form._files = form._files.filter((f) => f.key !== b.dataset.unattach); draw(); }));
@@ -87,7 +89,7 @@ function wireAttachments(form, uploadTo) {
         const d = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(d.error || statusWords(r.status));
         Object.assign(f, d, { name: file.name, status: 'ready' });
-      }).catch((e) => { f.status = 'failed'; toast(`${file.name}: ${e.message}`, true); }).finally(draw);
+      }).catch((e) => { f.status = 'failed'; toast(`${file.name}: ${e.message}`, true); }).finally(() => { f.redraw?.(); delete f.redraw; });
     }
     draw();
   };
@@ -108,6 +110,7 @@ function wireAttachments(form, uploadTo) {
   zone.ondragleave = (e) => { if (!zone.contains(e.relatedTarget)) zone.classList.remove('dropping'); };
   zone.ondrop = (e) => { if (!e.dataTransfer?.files?.length) return; e.preventDefault(); zone.classList.remove('dropping'); add([...e.dataTransfer.files]); };
   return {
+    replace: list => { form._files = list; draw(); },
     busy: () => form._files.some((f) => f.status === 'uploading'),
     // What take() is about to send, and those files back in the list, in front of any attached since: for a send that failed.
     held: () => form._files.filter((f) => f.status === 'ready'),
@@ -298,7 +301,34 @@ function wireComposer(form, onSend, uploadTo, chat, reference = () => null) {
     showSendNote(form, err);
     failed = sent || null;
   };
-  const key = uploadTo?.();
+  // Keep the actual file objects: an upload can finish while its chat is away.
+  let key = uploadTo?.();
+  form._draft = () => ({ text: ta.value, files: form._files || [], failed, note: form.querySelector('.send-note')?.textContent });
+  form._restore = draft => {
+    ta.value = withFailed(ta.value, draft?.text || '');
+    files?.put(draft?.files || []);
+    if (!failed) { failed = draft?.failed || null; showBoxNote(form, draft?.note); }
+    grow();
+  };
+  if (key === 'chief') {
+    const drafts = new Map();
+    key = 'chief:';
+    form._switchChat = id => {
+      const next = 'chief:' + (id || '');
+      if (key === next) return;
+      const old = form._draft();
+      if (old.text || old.files.length || old.note) drafts.set(key, old);
+      key = next;
+      mentions?.close();
+      ta.value = '';
+      files?.replace([]);
+      failed = null;
+      form._restore(drafts.get(key));
+      drafts.delete(key);
+      if (failedSends.has(key)) { giveBack(failedSends.get(key)); failedSends.delete(key); }
+    };
+    form._createdChat = id => { key = 'chief:' + id; };
+  }
   if (failedSends.has(key)) { giveBack(failedSends.get(key)); failedSends.delete(key); }
   // A waiting message the owner took back (takeBack): its text in front of what was typed since, its files
   // ready to send. It is a new message: it has no key yet.
@@ -312,11 +342,13 @@ function wireComposer(form, onSend, uploadTo, chat, reference = () => null) {
   };
   form.onsubmit = async (e) => {
     e.preventDefault();
-    if (btn.classList.contains('stop') || sendingIn.has(form)) return; // one message at a time: a second Send waits for the first
+    if (form.inert || btn.classList.contains('stop') || sendingIn.has(form)) return; // one message at a time: a second Send waits for the first
     const text = ta.value.trim();
     if (files?.busy()) return toast(tr('Wait a moment: the files are still uploading.'));
     if (!text && !files?.count()) return;
+    const destination = key;
     if (looksLikeSecret(text) && !(await askFirst(tr('This looks like it contains a password.\n\nMessages are sent to the AI and saved on disk. Let the bot ask for it instead: it opens a secure box that goes straight into your Passwords.\n\nSend anyway?'), tr('Send')))) return;
+    if (destination !== key) return;
     const held = files ? files.held() : [];
     const ref = reference();
     const context = ref ? JSON.stringify([ref.project, ref.card, ref.label]) : '';
@@ -331,11 +363,12 @@ function wireComposer(form, onSend, uploadTo, chat, reference = () => null) {
     try {
       await onSend(text, files ? files.take() : [], sent.key, ref);
     } catch (err) {
-      if (form.isConnected === false) {
+      const origin = err?.chatKey || destination;
+      if (form.isConnected === false || origin !== key) {
         // This box is gone: the owner opened another bot meanwhile. Said now, and back in the box with that chat.
         // Two messages that wait there together are one new message.
-        const waiting = failedSends.get(key);
-        failedSends.set(key, { text: withFailed(text, waiting?.text || ''), held: [...held, ...(waiting?.held || [])], err, sent: waiting ? null : sent });
+        const waiting = failedSends.get(origin);
+        failedSends.set(origin, { text: withFailed(text, waiting?.text || ''), held: [...held, ...(waiting?.held || [])], err, sent: waiting ? null : sent });
         toast(sendNoteText(err), true);
       } else giveBack({ text, held, err, sent });
     } finally {
@@ -501,7 +534,7 @@ function renderChatList() {
         <span class="grow">${esc(c.title)}</span><span class="faint">${esc(shortTime(c.updatedAt))}</span>
       </button>`).join('')
     : `<div class="faint" style="padding:11px 0;font-size:12.5px">${tr('No previous chats')}</div>`;
-  $$('[data-chat]', el).forEach((b) => (b.onclick = () => { setView('chief'); showChat(b.dataset.chat); renderChatList(); }));
+  $$('[data-chat]', el).forEach((b) => (b.onclick = () => { openChiefChat(b.dataset.chat); }));
 }
 
 // Under the Chief's header, the three latest chats other than the open one, each a chip: its title and short time, a
@@ -809,30 +842,62 @@ function wireActions(root) {
 // Open the Chief on this chat (null: a new one), whether or not its page is built yet.
 function openChiefChat(id) {
   const built = !!$('#chat-thread');
-  state.chatId = id;
+  if (!built) state.chatId = id;
   state.chatNew = !id;
   setView('chief');
-  if (built) showChat(id);
+  if (built) {
+    delete $('#chat-thread')._opening;
+    showChat(id);
+  }
 }
 
 // The owner reads at the end of the Chief's chat, not back up: what arrives then scrolls it.
 const nearEnd = (thread) => thread.scrollHeight - thread.scrollTop - thread.clientHeight < 160;
 
 async function showChat(id) {
-  if (state.chatStream) { state.chatStream.close(); state.chatStream = null; }
-  state.chatReload = false; // this is the chat read again
-  state.chatId = id;
-  if (id) state.chatNew = false;
-  if (state.view === 'chief') writeHash();
-  sayPresent();
-  syncRead();
-  globalThis.renderRecentChats?.(); // the open chat is not among the earlier ones
   const thread = $('#chat-thread');
   const form = $('#view-chief form.composer');
   if (!thread) return;
+  const previous = state.chatId;
+  // A feed refresh of the visible chat must not cancel a switch the owner just requested.
+  if (id && id === previous && thread._opening && thread._opening.id !== id) {
+    thread._opening.refresh = true;
+    return;
+  }
+  const request = thread._opening = { id };
+  // No visible conversation yet on a direct link. Keep the box out of use until its chat is drawn.
+  if (form) form.inert = !!id && !thread.dataset.chat && !thread.querySelector('.chief-empty');
+  let chat;
+  if (id) {
+    try { chat = await api(`/chief/chats/${id}${chatPart(thread, id)}`); } catch (e) {
+      if (thread._opening !== request || state.chatId !== previous) return;
+      delete thread._opening;
+      if (form) form.inert = false;
+      toast(e.message, true);
+      state.chatId = thread.dataset.chat || null;
+      if (state.view === 'chief') writeHash();
+      sayPresent();
+      syncRead();
+      if (request.refresh && state.chatId) return showChat(state.chatId);
+      return;
+    }
+    if (thread._opening !== request || state.chatId !== previous) return;
+  }
+  if (state.chatStream) { state.chatStream.close(); state.chatStream = null; }
+  delete thread._opening;
+  if (form) form.inert = false;
+  state.chatReload = false;
+  form?._switchChat?.(id);
+  state.chatId = id;
+  if (id) state.chatNew = false;
+  if (state.view === 'chief') writeHash();
+  globalThis.renderRecentChats?.();
+  globalThis.renderChatList?.();
   if (!id) {
     delete thread.dataset.mentions;
     delete thread.dataset.chat;
+    sayPresent();
+    syncRead();
     // A new chat is the Chief's head and the message box (#635): no tagline, no example requests.
     thread.innerHTML = `<div class="chief-empty">${chiefFigure('lg')}<h3>${esc(chiefTitle())}</h3></div>`;
     drawChiefJobChips();
@@ -842,14 +907,6 @@ async function showChat(id) {
     if (!matchMedia('(pointer: coarse)').matches) form.text.focus();
     return;
   }
-  let chat;
-  try { chat = await api(`/chief/chats/${id}${chatPart(thread, id)}`); } catch (e) {
-    toast(e.message, true);
-    // Not read (#1075): the screen still shows the chat that was there, and the box writes to that one, not the one picked.
-    if (state.chatId === id) { state.chatId = thread.dataset.chat || null; if (state.view === 'chief') writeHash(); sayPresent(); syncRead(); }
-    return;
-  }
-  if (state.chatId !== id) return;
   // The same chat drawn again (a bot's report, a /btw answer, a reply that ended with the chat read again): an owner
   // reading back up stays where they are (#1073). Another chat opens at its end.
   const stays = thread.dataset.chat === id && !nearEnd(thread);
@@ -864,6 +921,8 @@ async function showChat(id) {
   placeStatusLines();
   updateChatNeeds(thread, 'chief');
   thread.scrollTop = stays ? at : thread.scrollHeight;
+  sayPresent();
+  syncRead();
   placeChiefLine(); // the "New" line, when this chat was opened with new replies
   markSearch(); // what you searched for, marked in the chat
   if (state.jump?.chatId === id) jumpTo($(`[data-msg="${state.jump.index}"]`, thread)); // from a search match
@@ -879,7 +938,7 @@ function chatPart(thread, id) {
   const from = [];
   if (thread.dataset.chat === id && Number.isInteger(thread._from)) from.push(thread._from);
   if (state.jump?.chatId === id && Number.isInteger(state.jump.index)) from.push(state.jump.index);
-  const line = newLine.first(`chief:${id}`);
+  const line = newLine.first(`chief:${id}`) ?? state.chats?.find(c => c.id === id)?.firstUnread;
   if (Number.isInteger(line)) from.push(line);
   return from.length ? `?offset=${Math.max(0, Math.min(...from))}` : `?limit=${CHAT_PAGE}`;
 }
@@ -962,12 +1021,16 @@ async function sendToChiefAbout(text, attachments, key, card, voice = false, uns
       // No message was sent yet: whatever failed here, it was not sent.
       const chat = await api('/chief/chats', { method: 'POST' }).catch((e) => { throw Object.assign(e, { unsure: false }); });
       id = chat.id;
-      state.chatId = id; // kept when the message then fails: sending again uses this chat
-      state.chatNew = false;
+      if (!state.chatId) {
+        state.chatId = id;
+        state.chatNew = false;
+        $('#view-chief form.composer')?._createdChat?.(id);
+      }
       sentMoved(at, at = `chief:${id}`);
     }
     took = await api(`/chief/chats/${id}/messages`, { method: 'POST', body: { text, attachments, key, ...(card ? { card: card.card, project: card.project } : {}), ...(voice ? { voice: true, ...(unsaid ? { unsaid } : {}) } : {}) } });
   } catch (e) {
+    if (fresh && id) e.chatKey = at;
     sentOver(at, key, false); // it did not go: nothing of it stays in the chat
     placeStatusLines();
     throw e;
@@ -976,6 +1039,7 @@ async function sendToChiefAbout(text, attachments, key, card, voice = false, uns
   globalThis.BoardEdit?.sent(card); // the chip and the ring of the tile it was about are done
   try {
     // botdot had it already, from a send whose answer was lost: the chat as botdot has it, with the message once.
+    if (state.chatId !== id) { sentOver(at, key); loadChief().then(markMore); return; }
     if (took?.again) { await showChat(id); loadChief().then(markMore); return; }
     // The Chief is replying: the message waits its turn on the botdot server (the chat's `queued`). It is drawn
     // from that list, faded, and the page adds no bubble of its own. The reply that is going on is followed

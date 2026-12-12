@@ -101,7 +101,7 @@ test('the row is wired into the Chief: under its header, drawn with every render
   assert.match(chief, /<\/div>\s*<nav class="chief-recent" id="chief-recent" aria-label="\$\{tr\('Previous chats'\)\}" hidden><\/nav>\s*<div class="chat-thread" id="chat-thread">/, 'between the header and the chat');
   assert.match(chief, /renderChatList\(\);\s*renderRecentChats\(\);\s*\}/, 'render() (the feed refresh) draws it again');
   assert.match(chief, /\$\('#chief-new'\)\.onclick = \(\) => \{ state\.chatNew = true; showChat\(null\); \};/, 'the New chat button stays');
-  assert.match(cut('async function showChat(', 'const thread = $(\'#chat-thread\');'), /renderRecentChats\?\.\(\)/, 'a chat opened, or a new one, moves the row');
+  assert.match(cut('async function showChat(', 'function chatPart('), /renderRecentChats\?\.\(\)/, 'a chat opened, or a new one, moves the row');
   assert.match(cut('function renderChatList()', 'function actionBot('), /state\.chats\.map\(/, "the Chief's settings keep the full list");
 });
 

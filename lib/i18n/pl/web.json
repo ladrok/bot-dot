@@ -561,6 +561,8 @@
   "Category removed": "Usunięto kategorię",
   "No connection · botdot": "Brak połączenia · botdot",
   "No connection to botdot. Check this device's internet, then try again.": "Brak połączenia z botdot. Sprawdź internet na tym urządzeniu i spróbuj ponownie.",
+  "Couldn't load Setup.": "Nie udało się wczytać konfiguracji.",
+  "Couldn't confirm that Setup was saved.": "Nie udało się potwierdzić zapisu konfiguracji.",
   "Try again": "Spróbuj ponownie",
   "Notifications are blocked for botdot in this browser. Allow them in its settings, then turn this on again.": "Powiadomienia botdot są zablokowane w tej przeglądarce. Zezwól na nie w jej ustawieniach i włącz to ponownie.",
   "Notifications were not allowed.": "Nie zezwolono na powiadomienia.",

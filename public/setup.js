@@ -24,11 +24,29 @@ function botStatesCard() {
 async function renderSetup(fresh = false) {
   const root = $('#view-setup');
   if (root.dataset.ready && !fresh) return;
+  const opening = !root.dataset.ready || !state.setup;
   root.dataset.ready = '1';
   if (!state.setup || fresh) {
-    if (!state.setup) root.innerHTML = `<div class="empty">${tr('Checking…')}</div>`;
-    try { state.setup = await api(`/setup${fresh ? '?fresh' : ''}`); } catch (e) { root.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+    if (!state.setup) root.innerHTML = `${PAGE_BACK}<div class="empty">${tr('Checking…')}</div>`;
+    const setup = await api(`/setup${fresh ? '?fresh' : ''}`).catch(() => null);
+    if (state.view !== 'setup') return;
+    if (typeof setup?.done !== 'boolean') {
+      // A refresh can fail after a connection change. Keep the last form and its inputs.
+      if (!$('h1', root)) root.innerHTML = `${PAGE_BACK}<div class="section-head"><div><h1>${tr('Setup')}</h1></div></div>`;
+      $('#setup-read-error', root)?.remove();
+      $('h1', root).insertAdjacentHTML('afterend', `<div class="setup-actions" id="setup-read-error">
+        <span role="alert" id="setup-read-message">${tr("Couldn't load Setup.")}</span>
+        <button class="btn" id="setup-retry" aria-describedby="setup-read-message">${tr('Try again')}</button></div>`);
+      const retry = $('#setup-retry', root);
+      retry.onclick = () => { retry.disabled = true; renderSetup(true); };
+      if (!document.activeElement?.matches('input, textarea, select')) retry.focus();
+      return;
+    }
+    state.setup = setup;
   }
+  // A lost save reply can leave us here while the feed already lists the first chat.
+  // Remember across retries and refreshes that this visit started with no chats.
+  if (opening) state.setupOpensFirstChat = !state.setup.done && state.chats.length === 0;
   drawSetup();
 }
 
@@ -672,13 +690,14 @@ function drawSetup() {
     <div class="section-head"><div><h1>${tr('Setup')}</h1>${ready || project || responses || s.chatgpt ? '' : `<p>${tr('One step and botdot is ready.')}</p>`}</div></div>
     ${s.chatgpt ? '<div id="chatgpt-setup"></div>' : ''}
     ${claude}${loginBox}${project}${mistral}${google}${responses}
-    ${chiefNameSetupItem(s)}
+    ${chiefNameSetupItem(s, $('#chief-name', root)?.value)}
     ${adv ? computers : ''}${phone}${tz}
     ${adv ? `<h3 class="page-sub">${tr('Extras')}</h3>
     ${extras.join('')}` : ''}
     ${botStatesCard()}
     ${state.bots.length ? '' : `<p class="muted settings-hint">${tr('Moving from another botdot?')} <button type="button" class="link-btn" id="restore-open">${tr('Restore a backup')}</button></p>`}
-    <div class="settings-foot"><button class="btn primary" id="setup-done" ${ready ? '' : 'disabled'}>${s.done ? tr('Back to your bots') : tr('Meet your Chief of Staff')}</button></div>`;
+    <div class="settings-foot"><span class="req-error" role="alert" id="setup-save-error" hidden></span>
+      <button class="btn primary" id="setup-done" ${ready ? '' : 'disabled'}>${s.done ? tr('Back to your bots') : tr('Meet your Chief of Staff')}</button></div>`;
 
   const redraw = () => drawSetup();
   const onClick = (sel, fn) => { const el = $(sel, root); if (el) el.onclick = fn; };
@@ -760,32 +779,60 @@ function drawSetup() {
     renderSetup(true);
   });
   $$('[data-setup-go]', root).forEach((b) => (b.onclick = () => setView(b.dataset.setupGo)));
-  onClick('#setup-done', finishSetup);
+  onClick('#setup-done', async ({ currentTarget: button }) => {
+    if (button.ariaDisabled === 'true') return;
+    button.ariaDisabled = 'true'; // keep the sticky action in place while saving
+    const field = $('#chief-name', root);
+    if (field) field.readOnly = true;
+    const error = $('#setup-save-error', root);
+    error.hidden = true;
+    error.textContent = '';
+    try { await finishSetup(); } finally {
+      button.ariaDisabled = null;
+      if (field) field.readOnly = false;
+    }
+  });
 }
 
 // The question for the Chief's name in the first-run setup (#41), until setup is done. Its value is the name the
 // Chief has, empty for "Chief of Staff"; Done sends it. Later the owner asks the Chief for another name.
-function chiefNameSetupItem(s) {
+function chiefNameSetupItem(s, draft) {
   if (s.done) return '';
-  const name = s.chiefName && s.chiefName !== 'Chief of Staff' ? s.chiefName : '';
+  const name = draft ?? (s.chiefName && s.chiefName !== 'Chief of Staff' ? s.chiefName : '');
   return setupItem({
     state: s.chiefNameAsked ? 'ok' : 'todo', icon: '🧭', title: tr('Name your Chief of Staff'),
     body: tr('It runs your team of bots and talks with you. Leave it empty to keep “Chief of Staff”. You can ask it for another name any time.'),
     action: `<input type="text" id="chief-name" class="setup-name" maxlength="40" placeholder="${tr('Chief of Staff')}" autocomplete="off" value="${esc(name)}">`,
   });
 }
-// Done: setup is done, with the name asked above. A name the server refuses (a bot's) keeps Setup open with its
-// sentence; a server that could not be reached does not hold the owner up.
+// A first visit waits for confirmation. Someone returning to Setup can still leave during an outage.
 async function finishSetup() {
   const field = $('#chief-name');
-  const first = !state.setup.done && state.chats?.length === 0;
+  const alreadyDone = state.setup.done;
+  let saved;
   try {
-    state.setup = { ...state.setup, ...(await api('/setup', { method: 'PUT', body: { done: true, ...(field ? { chiefName: field.value } : {}) } })) };
+    saved = await api('/setup', { method: 'PUT', body: { done: true, ...(field ? { chiefName: field.value } : {}) } });
   } catch (err) {
-    if (err.status === 400) { toast(err.message, true); return; }
+    if (err.status === 400) {
+      toast(err.message, true);
+      field?.focus();
+      return;
+    }
   }
+  // A dropped reply (even an empty 200) can hide a completed save and its first question.
+  if (!alreadyDone && saved?.done !== true) {
+    saved = await api('/setup').catch(() => null);
+    if (saved?.done !== true) {
+      const error = $('#setup-save-error');
+      error.hidden = false;
+      error.textContent = tr("Couldn't confirm that Setup was saved.");
+      $('#setup-done').textContent = tr('Try again');
+      return;
+    }
+  }
+  state.setup = { ...state.setup, ...saved };
   if (state.setup.openaiProjectKey?.status === 'ready' || state.setup.mistralApiKey?.status === 'ready' || state.setup.agyGoogle?.status === 'ready' || state.setup.customResponses?.length) refresh();
-  if (first && state.setup.done) {
+  if (state.setupOpensFirstChat) {
     await loadChief();
     if (state.view !== 'setup') return;
     if (state.chats.length === 1 && !state.chatNew && !$('#view-chief form.composer textarea')?.value) {

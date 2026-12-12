@@ -1095,6 +1095,8 @@
   "Copying files · {pct}%": "Bestanden kopiëren · {pct}%",
   "Copying files…": "Bestanden kopiëren…",
   "Files not copied": "Bestanden niet gekopieerd",
+  "Couldn't load Setup.": "Instellen kon niet worden geladen.",
+  "Couldn't confirm that Setup was saved.": "botdot kon niet bevestigen dat het instellen is voltooid.",
   "Try again": "Opnieuw proberen",
   "Run {name}": "{name} uitvoeren",
   "Run a bot": "Een bot uitvoeren",

@@ -285,6 +285,8 @@
   "Copying files · {pct}%": "Копирование файлов · {pct}%",
   "Copying files…": "Копирование файлов…",
   "Files not copied": "Файлы не скопированы",
+  "Couldn't load Setup.": "Не удалось загрузить экран настройки.",
+  "Couldn't confirm that Setup was saved.": "Не удалось подтвердить, что настройка завершена.",
   "Try again": "Повторить",
   "Run {name}": "Запустить {name}",
   "Run a bot": "Запустить бота",

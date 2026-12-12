@@ -285,6 +285,8 @@
   "Copying files · {pct}%": "Copiando archivos · {pct}%",
   "Copying files…": "Copiando archivos…",
   "Files not copied": "Archivos no copiados",
+  "Couldn't load Setup.": "No se pudo cargar la configuración inicial.",
+  "Couldn't confirm that Setup was saved.": "No se pudo confirmar si se guardó la configuración inicial.",
   "Try again": "Reintentar",
   "Run {name}": "Ejecutar {name}",
   "Run a bot": "Ejecutar un bot",

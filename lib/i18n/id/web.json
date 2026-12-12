@@ -267,6 +267,8 @@
   "Copying files · {pct}%": "Menyalin file · {pct}%",
   "Copying files…": "Menyalin file…",
   "Files not copied": "File tidak tersalin",
+  "Couldn't load Setup.": "Penyiapan gagal dimuat.",
+  "Couldn't confirm that Setup was saved.": "Belum bisa memastikan apakah penyiapan sudah tersimpan.",
   "Try again": "Coba lagi",
   "Run {name}": "Jalankan {name}",
   "Run a bot": "Jalankan bot",

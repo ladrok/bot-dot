@@ -75,6 +75,9 @@ const DESKTOP = { width: 1280, height: 800 };
     };
     // Nothing of the card reaches past its edge, nothing in it scrolls sideways, and neither does the page.
     const fits = async (card, where) => {
+      // Wait for the pane and card to arrive, leaving the working spinner alone.
+      await page.evaluate(() => Promise.allSettled(document.getAnimations()
+        .filter(a => a.effect.getTiming().iterations !== Infinity).map(a => a.finished)));
       const s = await card.evaluate((el) => {
         const box = el.getBoundingClientRect();
         const blocks = [el, ...el.querySelectorAll('.need-who, .need-title, .need-meta, .need-body, .nb, dt, dd, .need-actions')];
@@ -220,15 +223,15 @@ const DESKTOP = { width: 1280, height: 800 };
     const run = { id: 'run-waits', botId: mail.id, botName: mail.name, status: 'running', trigger: 'manual', prompt: 'Tell Anna I\'ll be 20 minutes late for the 14:00 call.', customPrompt: true, startedAt: new Date().toISOString(), openingLine: 'Writing to Anna' };
     runs = [{ ...run, waitingFor: 'ok' }];
     await page.evaluate(() => refresh());
-    const line = page.locator('#bot-thread .status-line');
-    await page.locator('#bot-thread .status-line.held').waitFor();
-    const look = () => line.evaluate((el) => ({ text: el.querySelector('span').textContent, after: getComputedStyle(el.querySelector('span'), '::after').content, animation: getComputedStyle(el.querySelector('i')).animationName, stop: el.querySelector('button')?.textContent, held: el.classList.contains('held') }));
+    const line = page.locator('#bot-thread .run-block.live .steps-row');
+    await page.locator('#bot-thread .run-block.held .steps-row').waitFor();
+    const look = () => line.evaluate((el) => ({ text: el.querySelector('.step-now').textContent, after: getComputedStyle(el.querySelector('.step-now'), '::after').content, animation: getComputedStyle(el.querySelector('.plan-spin')).animationName, stop: el.querySelector('[data-stop-run]')?.textContent, held: !!el.closest('.held') }));
     const held = await look();
     assert.equal(held.text, 'Waiting for your OK');
     assert.ok(held.after === '""' || held.after === 'none', `no dots after the words: ${held.after}`);
     assert.equal(held.animation, 'none', 'the dot stands still');
     assert.equal(held.stop, 'Stop');
-    assert.equal(await page.locator('#bot-thread .status-line + .chat-needs').count(), 1, 'the line stands above the card that waits');
+    assert.equal(await page.locator('#bot-thread .run-block.held ~ .chat-needs').count(), 1, 'the line stands above the card that waits');
     await shot('carries-on-waiting-phone');
     await page.setViewportSize(DESKTOP);
     assert.equal(await line.isVisible(), true);
@@ -240,12 +243,12 @@ const DESKTOP = { width: 1280, height: 800 };
     await waitFor(async () => !(await look()).held, { what: 'the line to leave "Waiting for your OK"' });
     const working = await look();
     assert.equal(working.text, 'Writing to Anna');
-    assert.equal(working.animation, 'status-pulse');
+    assert.equal(working.animation, 'plan-spin');
     assert.equal(working.stop, 'Stop');
 
     // A run that carried on: the request once, the first reply, the new reply.
     const stopped = { ...run, id: 'run-stopped', status: 'success', result: 'Not sent yet: I may not use Gmail.', endedAt: new Date().toISOString(), openingLine: undefined };
-    runs = [{ ...stopped, id: 'run-carries', continues: 'run-stopped', customPrompt: false, result: 'Sent. Anna knows you\'ll be 20 minutes late.' }, stopped]; // newest first, as the server lists them
+    runs = [{ ...stopped, id: 'run-carries', startedAt: stopped.endedAt, continues: 'run-stopped', customPrompt: false, result: 'Sent. Anna knows you\'ll be 20 minutes late.' }, stopped]; // newest first, as the server lists them
     await page.evaluate(() => refresh());
     await waitFor(async () => (await page.locator('#bot-thread .bubble.from-bot').count()) === 2, { what: 'both replies' });
     assert.equal(await page.locator('#bot-thread .bubble.from-me').count(), 1, 'the owner\'s request shows once');

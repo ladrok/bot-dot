@@ -68,19 +68,22 @@ const NOTE = "Not sent: can't reach botdot. Your message is still here.";
       assert.equal(await form.locator('.attach-list .file-chip.ready').count(), 1, 'and its file');
       assert.equal(await rows(), before, 'nothing was added to the chat');
       assert.equal(await page.locator('#toast').isVisible(), false, 'no toast for it');
-      const warn = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--warn').trim());
+      const warn = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--warn-text').trim());
       const rgb = await note.evaluate((el, hex) => { const d = document.createElement('i'); d.style.color = hex; document.body.append(d); const want = getComputedStyle(d).color; d.remove(); return [getComputedStyle(el).color, want]; }, warn);
       assert.equal(rgb[0], rgb[1], 'in the warning colour');
       const above = await page.evaluate(() => document.querySelector('#view-chief .send-note').getBoundingClientRect().bottom <= document.querySelector('#view-chief .composer-box').getBoundingClientRect().top);
       assert.ok(above, 'above the box');
       await shot('not-sent');
 
-      // "Can't reach botdot": under the logo where the list shows, once botdot stayed silent for AWAY_AFTER_MS; above
+      // "Can't reach botdot": in the head of the list, once botdot stayed silent for AWAY_AFTER_MS; above
       // the box on a phone, once the longer line went.
       if (!phone) {
         await awayBeside.waitFor();
-        const [head, line] = await page.evaluate(() => [document.querySelector('.brand').getBoundingClientRect(), document.querySelector('#away').getBoundingClientRect()].map((r) => ({ bottom: r.bottom, top: r.top, height: r.height })));
-        assert.ok(line.top >= head.bottom && line.height < 24, 'one line under the logo, never a letter a line beside it');
+        const head = await page.locator('.side-head').boundingBox();
+        const line = await awayBeside.boundingBox();
+        const logo = await page.locator('.brand').first().boundingBox();
+        assert.ok(line.x >= head.x && line.y >= head.y && line.x + line.width <= head.x + head.width + 0.5 && line.y + line.height <= head.y + head.height + 0.5, 'inside the list head');
+        assert.ok(line.height < 24 && (!logo || line.x >= logo.x + logo.width || line.y >= logo.y + logo.height), 'one line clear of the logo');
         assert.equal(await awayBeside.innerText(), "Can't reach botdot");
         assert.equal(await awayAbove.isVisible(), false);
       } else {

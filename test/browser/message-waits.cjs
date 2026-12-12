@@ -46,7 +46,7 @@ const SIGNED_OUT = 'Claude is signed out: bots can\'t work. Sign in';
       let chiefQueued = [{ id: 'q7', text: MORE, attachments: [], at }];
       let claude = { loggedIn: true };
       const asked = [];
-      const context = await browser.newContext({ viewport, deviceScaleFactor: 2 });
+      const context = await browser.newContext({ reducedMotion: 'reduce', viewport, deviceScaleFactor: 2 });
       await context.route((url) => url.pathname === '/api/bots', async (r) => {
         if (r.request().method() !== 'GET') return r.fallback();
         const res = await r.fetch();
@@ -101,8 +101,8 @@ const SIGNED_OUT = 'Claude is signed out: bots can\'t work. Sign in';
       // ---- A bot's chat: the working line with Stop, then what waits.
       await open(`bot/${doctor.id}`, '#bot-thread .chat-queued .bubble.waits');
       const thread = page.locator('#bot-thread');
-      assert.equal(await thread.locator('.status-line span').innerText(), 'Reading last night\'s backup log');
-      assert.equal(await thread.locator('.status-line button').innerText(), 'Stop');
+      assert.equal(await thread.locator('.steps-row .step-now').innerText(), 'Reading last night\'s backup log');
+      assert.equal(await thread.locator('.steps-row [data-stop-run]').innerText(), 'Stop');
       const waits = thread.locator('.chat-queued .bubble.waits');
       assert.equal(await waits.count(), 1);
       assert.ok((await waits.innerText()).startsWith(SECOND));
@@ -110,8 +110,8 @@ const SIGNED_OUT = 'Claude is signed out: bots can\'t work. Sign in';
       assert.equal(await waits.locator('.file-chip .fname').innerText(), 'backup-2026-10-05.log', 'its file, as on a sent message');
       assert.equal(await thread.locator('.chat-queued .bubble-meta span').innerText(), 'Waits until Fleet Doctor is free');
       assert.equal(await thread.locator('.chat-queued [data-take-back]').innerText(), 'Take back');
-      await whole('#bot-thread .status-line', '#bot-thread .status-line button', '#bot-thread .chat-queued .bubble.waits', '#bot-thread .chat-queued .bubble-meta', '#bot-thread .chat-queued [data-take-back]', '#view-bot .composer-box');
-      await above('#bot-thread .status-line', '#bot-thread .chat-queued');
+      await whole('#bot-thread .steps-row', '#bot-thread .steps-row [data-stop-run]', '#bot-thread .chat-queued .bubble.waits', '#bot-thread .chat-queued .bubble-meta', '#bot-thread .chat-queued [data-take-back]', '#view-bot .composer-box');
+      await above('#bot-thread .steps-row', '#bot-thread .chat-queued');
       await above('#bot-thread .chat-queued .bubble.waits', '#bot-thread .chat-queued .bubble-meta');
       await above('#bot-thread .chat-queued', '#view-bot .composer-box');
       const send = page.locator('#view-bot .send-btn');
@@ -120,7 +120,7 @@ const SIGNED_OUT = 'Claude is signed out: bots can\'t work. Sign in';
       await shot('bot-waits');
 
       // Stop is the word on the line.
-      await thread.locator('.status-line button').click();
+      await thread.locator('.steps-row [data-stop-run]').click();
       await waitFor(() => asked.includes('stop the run'), { what: 'Stop to stop the run' });
 
       // Take back: its text and file are in the box, and the bubble is gone.
@@ -129,7 +129,7 @@ const SIGNED_OUT = 'Claude is signed out: bots can\'t work. Sign in';
       assert.deepEqual(asked.filter((a) => a.endsWith('take back')), ['DELETE take back']);
       assert.equal(await page.locator('#view-bot .attach-list .file-chip.ready').count(), 1, 'its file, ready to send');
       await waitFor(async () => (await thread.locator('.chat-queued .bubble.waits').count()) === 0, { what: 'the waiting bubble to go' });
-      assert.equal(await thread.locator('.status-line').count(), 1, 'the bot works on');
+      assert.equal(await thread.locator('.steps-row').count(), 1, 'the bot works on');
       await whole('#view-bot .composer-box', '#view-bot .attach-list');
       await shot('bot-taken-back');
 

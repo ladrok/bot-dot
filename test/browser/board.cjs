@@ -1,6 +1,6 @@
 // Optional browser check of the Board in the web list (BOARD-001): NODE_PATH=<directory containing playwright> node test/browser/board.cjs
 // On a fresh botdot server the list shows the strip "Board · Nothing on it yet ›" above the Chief of Staff,
-// whole on one line at 1440px, at the list's narrowest width (200px, in a 600px window) and on a phone (390px).
+// whole on one line on narrow screens. Wide windows open Home instead (ADR 283).
 // A tap opens the page headed "Board" with its line and Add a tile. A tile added through the API takes their place,
 // with Add in the head, and removing it brings them back; a tile whose script waits for the OK leaves them; a bot's
 // suggestion shows under them; typing in Search hides the strip; the strip is no contact row. Add a tile opens a new
@@ -69,31 +69,31 @@ const LINES = [
 
     // ---- zero tiles: the strip above the Chief of Staff, at three widths ----
     await page.goto(srv.base);
+    page.setDefaultTimeout(15000);
+    await page.waitForURL('**/#home');
+    await page.locator('#view-home').waitFor();
+    assert.equal(await strip.count(), 0);
+    await page.setViewportSize({ width: 900, height: 900 });
     await strip.waitFor();
-    let d = await wholeOnOneLine('1440px');
+    const d = await wholeOnOneLine('900px');
     assert.equal(d.tag, 'BUTTON');
     assert.equal(d.contact, 'dashboard', 'the same strip button');
     assert.ok(!d.classes.includes('contact'), 'never a contact row');
     assert.equal(d.title, 'Board');
     assert.ok(d.first, 'at the top of the list');
     assert.equal(d.next, 'chief', 'above the Chief of Staff');
-    assert.equal(Math.round((await box('.sidebar')).width), 300);
-    await shot('1440-empty-strip');
-
-    await page.setViewportSize({ width: 600, height: 800 });
-    assert.equal(Math.round((await box('.sidebar')).width), 200, 'the list at its narrowest');
-    await wholeOnOneLine('200px');
-    await shot('600-empty-strip');
-
     await page.setViewportSize({ width: 390, height: 844 });
-    assert.equal(Math.round((await box('.sidebar')).width), 390, 'a phone shows the list first');
-    await wholeOnOneLine('390px');
-    await shot('390-empty-strip');
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('about:blank');
+    await page.goto(srv.base);
+    await page.locator('#kp-phone-board [data-board]').waitFor();
+    assert.equal(await strip.isVisible(), false, 'the phone keypad replaces the strip');
+    await shot('390-keypad');
+    await page.setViewportSize({ width: 900, height: 900 });
 
     // ---- the strip is no contact row, and typing in Search hides it ----
     const rows = await count('#contacts .contact');
     assert.equal(rows, 1, 'a fresh botdot server: the Chief of Staff alone');
+    await page.locator('#search-btn').click();
     await page.locator('#contact-search').fill('chief');
     await strip.waitFor({ state: 'detached' });
     assert.equal(await count('#contacts .contact'), rows, 'as many rows without the strip as with it');
@@ -118,7 +118,7 @@ const LINES = [
     assert.equal(await page.locator('#view-dashboard .dash-empty .btn.primary[data-board-add]').innerText(), 'Add a tile');
     assert.equal(await count('#view-dashboard [data-board-add]'), 1, 'no Add in the head of an empty Board');
     assert.ok((await strip.getAttribute('class')).split(' ').includes('active'), 'the strip is marked while the Board is open');
-    await shot('1440-empty-board');
+    await shot('900-empty-board');
 
     // ---- a tile added through the API takes the text's place; removing it brings the text back ----
     const tile = await srv.asChief('/dashboard/tiles', { method: 'POST', body: { kind: 'note', title: 'Shopping', value: 'Milk\nEggs' } });
@@ -132,7 +132,7 @@ const LINES = [
     assert.equal(await page.locator('#view-dashboard h1').innerText(), 'Board');
     assert.equal(await page.locator('#view-dashboard .board-tools [data-board-add]').innerText(), 'Add', 'Add in the head');
     assert.equal(await count('#view-dashboard .btn.primary[data-board-add]'), 0);
-    await shot('1440-one-tile');
+    await shot('900-one-tile');
     assert.equal((await srv.api(`/dashboard/tiles/${tile.data.id}`, { method: 'DELETE' })).data.ok, true);
     await page.locator('#contacts .dash-strip .none').waitFor();
     assert.equal(await stripText(), EMPTY);
@@ -163,7 +163,7 @@ const LINES = [
     assert.deepEqual(await page.locator('#view-dashboard h3.dash-sec').allInnerTexts(), ['Suggested']);
     assert.ok((await box('#view-dashboard .tile.suggested')).y > (await box('#view-dashboard .dash-empty')).y, 'under the two lines');
     assert.equal(await stripText(), EMPTY);
-    await shot('1440-empty-board-with-a-suggestion');
+    await shot('900-empty-board-with-a-suggestion');
     srv.unhold();
     srv.release(rec);
 
@@ -176,7 +176,7 @@ const LINES = [
     assert.deepEqual(typed, { value: 'Put on my Board: ', focused: true, at: 'Put on my Board: '.length });
     assert.equal(await page.evaluate(() => state.chatId), null, 'a new chat');
     assert.deepEqual(await chats(), asked, 'nothing sent');
-    await shot('1440-add-opens-the-chief');
+    await shot('900-add-opens-the-chief');
 
     assert.deepEqual(errors, []);
     console.log(`PASS: the Board's strip at zero tiles reads "${EMPTY} ›", whole on one line (the text takes ${Object.entries(measured).map(([at, px]) => `${px} at ${at}`).join(', ')}), above the Chief of Staff and no contact row; Search hides it; a tap opens the page headed "Board" with its line and Add a tile; a tile takes their place with Add in the head, and its removal brings them back; a tile waiting for the OK and a bot's suggestion leave them; Add a tile opens a new chat with the Chief, its box started and nothing sent; no browser errors.`);

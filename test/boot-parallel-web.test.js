@@ -58,3 +58,20 @@ test("the front door's own /version is no answer for the account, and features l
   const readAll = app.slice(app.indexOf('async function readAll()'), app.indexOf('function render()'));
   assert.match(readAll, /if \(!state\.features\.length\) loadFeatures\(\)\.then\(\(\) => \{ if \(state\.features\.length && typeof Company !== 'undefined'\) Company\.init\(\); syncRead\(\); \}\);/);
 });
+
+test('a fast server cannot start drawing while the browser is still loading view scripts', async () => {
+  const events = [];
+  let ready;
+  const context = vm.createContext({
+    document: { readyState: 'loading', addEventListener(name, fn) { if (name === 'DOMContentLoaded') ready = fn; } },
+    loadFigure() {}, loadFeatures() {}, state: {}, api: async path => { events.push(path); return {}; },
+    I18n: { sync: () => events.push('ready') },
+  });
+  const start = boot.slice(boot.indexOf('(async () => {'), boot.indexOf("// A document's own tab"));
+  const done = vm.runInContext(start + '})();', context);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(events, ['/status', '/setup', '/settings']);
+  ready();
+  await done;
+  assert.equal(events.at(-1), 'ready');
+});

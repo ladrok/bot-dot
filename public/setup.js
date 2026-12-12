@@ -778,12 +778,21 @@ function chiefNameSetupItem(s) {
 // sentence; a server that could not be reached does not hold the owner up.
 async function finishSetup() {
   const field = $('#chief-name');
+  const first = !state.setup.done && state.chats?.length === 0;
   try {
     state.setup = { ...state.setup, ...(await api('/setup', { method: 'PUT', body: { done: true, ...(field ? { chiefName: field.value } : {}) } })) };
   } catch (err) {
     if (err.status === 400) { toast(err.message, true); return; }
   }
   if (state.setup.openaiProjectKey?.status === 'ready' || state.setup.mistralApiKey?.status === 'ready' || state.setup.agyGoogle?.status === 'ready' || state.setup.customResponses?.length) refresh();
+  if (first && state.setup.done) {
+    await loadChief();
+    if (state.view !== 'setup') return;
+    if (state.chats.length === 1 && !state.chatNew && !$('#view-chief form.composer textarea')?.value) {
+      openChiefChat(state.chats[0].id);
+      return;
+    }
+  }
   setView('chief');
 }
 // ---------- end of the setup question

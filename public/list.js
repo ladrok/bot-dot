@@ -196,6 +196,7 @@ function drawContacts(before = () => {}) {
   const rooms = !q && typeof roomsRowHTML === 'function' ? roomsRowHTML() : ''; // shared rooms, when they are on (rooms.js)
   if (rooms) lead.push(rooms);
   items.push(...lead);
+  if (!wide && !q && !allPages.length) items.push(homeQuestionHTML(true));
   if (wide ? pinned.length || rooms : items.length) items.push('<div class="contact-sep"></div>');
   const rest = pages.filter((p) => p.kind !== 'pinned');
   const cats = categoryNames(bots.filter((b) => !(b.pinned > 0)), state.groups.filter((g) => !(g.pinned > 0)));
@@ -229,6 +230,7 @@ function drawContacts(before = () => {}) {
   $$('[data-fold]').forEach((el) => (el.onclick = () => { toggleGroupFold(el.dataset.fold || '\u0000'); renderContacts(); }));
   $$('[data-group-menu]').forEach((el) => (el.onclick = () => openGroupMenu(el.dataset.groupMenu)));
   wireWaitingSwitch($('#contacts'));
+  wireHomeQuestion($('#contacts'));
   if (filtering) $$('#contacts [draggable="true"]').forEach((el) => (el.draggable = false)); // a filtered list has no places to drop on
   else wireDrags();
   $$('[data-nav]').forEach((el) => (el.onclick = () => openHome(el.dataset.nav === 'needs')));
@@ -256,6 +258,21 @@ function drawHTML(el, html) {
   el._drawn = drawnKey(html);
   el.innerHTML = html;
   return true;
+}
+// Home points back to the automatic question, even after it was read or another chat opened.
+function homeQuestion() {
+  if (state.bots?.length !== 0 || state.groups?.length || state.dash?.tiles?.length !== 0) return null;
+  const chat = state.questionChat;
+  return chat && !needsCount() ? chat : null;
+}
+function homeQuestionHTML(underChief = false) {
+  const chat = homeQuestion();
+  return chat ? `<button type="button" class="home-question" data-first-question="${esc(chat.id)}">
+    ${underChief ? '' : chiefFigure()}<span class="grow">${underChief ? '' : `<span>${esc(chiefTitle())}</span>`}<b>${esc(chat.firstQuestion)}</b></span><span aria-hidden="true">›</span>
+  </button>` : '';
+}
+function wireHomeQuestion(root) {
+  $$('[data-first-question]', root).forEach((el) => (el.onclick = () => openChiefChat(el.dataset.firstQuestion)));
 }
 // The Chief's row (Esc): the chat with new replies, else the one its preview shows.
 const openChief = () => openChiefChat((state.chats.find((c) => Unread.count(c)) || state.chats[0])?.id || null); // setView('chief') ends the catch-up line once the chat is in front (show)
@@ -375,7 +392,8 @@ function stripKpi(t, label = t.title) {
 function boardLine() {
   if (!state.dash) return '';
   const edit = canHome() ? `<button type="button" class="kp-board-edit" data-home-edit aria-label="${tr('Tiles on home')}">${PEN}</button>` : '';
-  return `<div class="kp-board-line ${state.view === 'dashboard' ? 'active' : ''}" role="button" tabindex="0" data-board title="${tr('Board')}">${boardTiles().map((t) => stripKpi(t)).join('') || BOARD_EMPTY}</div>${edit}`;
+  const empty = homeQuestion() ? `<span class="none"><b>${tr('Board')}</b></span>` : BOARD_EMPTY;
+  return `<div class="kp-board-line ${state.view === 'dashboard' ? 'active' : ''}" role="button" tabindex="0" data-board title="${tr('Board')}">${boardTiles().map((t) => stripKpi(t)).join('') || empty}</div>${edit}`;
 }
 // A folded note that has more to it fades out at the bottom, as on the Board (#1502). Measured again whenever its
 // line changes size, so a note drawn while its line was hidden (the other layout's, or home behind a chat) fades once shown.
@@ -428,7 +446,8 @@ function drawKeypadSections(pages) {
   const section = (p, n) => `<section class="kp-section${p.kind === 'pinned' ? ' kp-sec-pinned' : ''}${pageFolded(p) ? ' folded' : ''}" data-section="${n}">${p.kind === 'pinned' ? '' : `<h3 class="kp-sec-head">${pageHead(p, `data-section-fold="${n}"`)}</h3>`}<div class="kp-sec-keys">${pageFolded(p) ? '' : p.keys.map((x, i) => keyHTML(x, i, n)).join('')}</div></section>`;
   const pinned = pages[0]?.kind === 'pinned' ? 1 : 0;
   const cats = pages.slice(pinned).map((p, n) => section(p, n + pinned)).join('');
-  drawHTML(sections, `${all.length ? waitingSwitchHTML(all, pages.every((p) => p.kind === 'pinned')) : ''}${pinned ? section(pages[0], 0) : ''}${cats ? `<div class="kp-cats">${cats}</div>` : ''}`);
+  drawHTML(sections, homeQuestionHTML() || `${all.length ? waitingSwitchHTML(all, pages.every((p) => p.kind === 'pinned')) : ''}${pinned ? section(pages[0], 0) : ''}${cats ? `<div class="kp-cats">${cats}</div>` : ''}`);
+  wireHomeQuestion(sections);
   wireWaitingSwitch(sections);
   $$('[data-section-fold]', sections).forEach((el) => (el.onclick = () => foldPage(pages[Number(el.dataset.sectionFold)])));
   $$('[data-section-key]', sections).forEach((el) => (el.onclick = () => { const [n, i] = el.dataset.sectionKey.split('.').map(Number); openKey(pages[n].keys[i]); }));

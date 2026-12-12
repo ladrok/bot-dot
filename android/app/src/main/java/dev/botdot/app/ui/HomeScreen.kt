@@ -85,6 +85,8 @@ import dev.botdot.app.data.Groups
 import dev.botdot.app.data.OpeningLine
 import dev.botdot.app.data.Run
 import dev.botdot.app.data.WhatsNew
+import dev.botdot.app.data.homeQuestion
+import dev.botdot.app.data.questionChat
 import dev.botdot.app.data.hasPinsShared
 import dev.botdot.app.data.jobWaits
 import androidx.compose.ui.semantics.contentDescription
@@ -222,6 +224,11 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
         }
     }
     val dash by store.dashboard.value.collectAsState()
+    val first = chief?.homeQuestion(dash, bots, groups, needs)
+    @Composable fun EmptyTeam() {
+        if (first != null) HomeQuestion(first, Modifier.padding(Space.s16)) { onOpen("chief/$it") }
+        else Text(tr("No bots yet. Ask the Chief of Staff to make one."), color = p.muted, modifier = Modifier.padding(Space.s16))
+    }
     // The tiles on home, chosen in a sheet (#447): a long press on the Board's strip.
     var choosingHome by remember { mutableStateOf(false) }
     // A desk for each time the sheet opens, gone with it: what one session said is not said again in the next.
@@ -234,7 +241,16 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
     // The Board's line is looked at again while the list is in front, at once and then once a minute, so a tile's
     // "5 minutes ago" moves on (botdot works out those words when it is asked).
     val life = LocalLifecycleOwner.current
-    LaunchedEffect(api) { life.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { while (true) { store.dashboard.refresh(); delay(60_000) } } }
+    LaunchedEffect(api) {
+        life.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                store.dashboard.refresh()
+                // Even with no new messages the unanswered question can expire (ADR 304).
+                if (store.chief.value.value?.questionChat != null) store.chief.changed()
+                delay(60_000)
+            }
+        }
+    }
     // The search box: bots by name, and messages in every chat (fetched a moment after you stop typing).
     var query by rememberSaveable { mutableStateOf("") }
     var searching by rememberSaveable { mutableStateOf(false) } // the search box shows only once you ask for it
@@ -533,7 +549,7 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
                 item(key = "rooms") { RoomsRow(app) { onOpen("rooms") } }
                 if (pages.isNotEmpty()) item(key = "waiting") { WaitingSwitch(waitingOnly, waitingCount, Modifier.padding(horizontal = Space.s8, vertical = Space.s4), onChange = setWaiting) }
                 if (waitingOnly && pages.isNotEmpty() && Keypad.nothingWaits(shownPages, waitingCount)) item(key = "nothing-waits") { NothingWaits { setWaiting(false) } }
-                if (bots?.isEmpty() == true && groups.isEmpty()) item(key = "empty") {
+                if (first == null && bots?.isEmpty() == true && groups.isEmpty()) item(key = "empty") {
                     Text(tr("No bots yet. Ask the Chief of Staff to make one."), color = p.muted, modifier = Modifier.padding(Space.s16))
                 }
             }
@@ -549,7 +565,7 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
                 AboveKeys()
                 if (pages.isNotEmpty()) WaitingSwitch(waitingOnly, waitingCount, Modifier.padding(horizontal = Space.s12).padding(top = Space.s8), onChange = setWaiting)
                 if (waitingOnly && pages.isNotEmpty() && Keypad.nothingWaits(shownPages, waitingCount)) NothingWaits { setWaiting(false) }
-                if (bots != null && pages.isEmpty()) Text(tr("No bots yet. Ask the Chief of Staff to make one."), color = p.muted, modifier = Modifier.padding(Space.s16))
+                if (bots != null && pages.isEmpty()) EmptyTeam()
             }
         }
         else PullToRefreshBox(
@@ -657,9 +673,7 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
                         }
                     }
                 }
-                if (bots?.isEmpty() == true && groups.isEmpty() && !figures) item {
-                    Text(tr("No bots yet. Ask the Chief of Staff to make one."), color = p.muted, modifier = Modifier.padding(Space.s16))
-                }
+                if (bots?.isEmpty() == true && groups.isEmpty() && !figures) item { EmptyTeam() }
             }
         }
     }

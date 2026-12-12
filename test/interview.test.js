@@ -123,8 +123,12 @@ test('every turn of the interview waits on a card for its bots, the owner\'s yes
 
 test('the first message of a new account says who the Chief is, asks the first question and offers Skip, in the account\'s language', () => {
   const en = interview.firstMessage({ language: 'en', name: 'Chief of Staff' });
-  assert.equal(en.text, "I'm Chief of Staff, your Chief of Staff. A few quick questions so I can start in the right place; skip any of them.\n\nWhat do you do?");
+  assert.equal(en.text, "I'm your Chief of Staff. I have a few questions to help me get started. You can skip any of them.\n\nWhat do you do?");
   assert.deepEqual(en.choices, ['Skip']);
+  const unnamed = interview.firstMessage({ language: 'pl', name: 'Chief of Staff' });
+  assert.match(unnamed.text, /^Jestem twoim Szefem sztabu\./);
+  assert.match(unnamed.text, /Czym się zajmujesz\?$/);
+  assert.deepEqual(unnamed.choices, ['Pomiń']);
   const pl = interview.firstMessage({ language: 'pl', name: 'Alfred' });
   assert.match(pl.text, /^Jestem Alfred, twój Szef sztabu\./);
   assert.match(pl.text, /Czym się zajmujesz\?$/);

@@ -713,6 +713,7 @@ data class ChiefChatSummary(
     val unread: Int = 0, // its new replies
     val firstUnread: Int? = null, // the place of the first of them in the whole chat
     val openingLine: String? = null, // while the Chief replies in it: what it said it is about to do (OpeningLine)
+    val firstQuestion: String? = null, // the unanswered first question of a new account (ADR 304)
 )
 
 /** A bot's plan for the Chief that waits for your "Approve". */

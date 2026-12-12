@@ -313,8 +313,30 @@ function wireComposer(form, onSend, uploadTo, chat, reference = () => null) {
   if (key === 'chief') {
     const drafts = new Map();
     key = 'chief:';
-    form._switchChat = id => {
+    // Keep an unfinished first answer across a reload of this tab. The question's own random
+    // answer key binds it to the message, even if another account opens in this tab.
+    let firstAnswer = null;
+    const slot = 'botdot.firstAnswer';
+    globalThis.addEventListener?.('pagehide', () => {
+      if (!firstAnswer) return;
+      try {
+        sessionStorage.removeItem(slot);
+        if (state.questionChat?.id !== firstAnswer.id) return;
+        const draft = key === firstAnswer.key ? form._draft() : drafts.get(firstAnswer.key);
+        const files = draft?.files.filter((f) => f.status === 'ready') || [];
+        if (draft?.text || files.length) sessionStorage.setItem(slot, JSON.stringify({ answer: firstAnswer.answer, text: draft.text, files }));
+      } catch { /* storage unavailable */ }
+    });
+    form._switchChat = (id, answer) => {
       const next = 'chief:' + (id || '');
+      if (answer && !firstAnswer) {
+        firstAnswer = { id, key: next, answer };
+        try {
+          const saved = JSON.parse(sessionStorage.getItem(slot));
+          sessionStorage.removeItem(slot);
+          if (saved?.answer === answer && typeof saved.text === 'string') drafts.set(next, { text: saved.text, files: readyFiles(saved.files) });
+        } catch { /* storage unavailable */ }
+      }
       if (key === next) return;
       const old = form._draft();
       if (old.text || old.files.length || old.note) drafts.set(key, old);
@@ -887,7 +909,7 @@ async function showChat(id) {
   delete thread._opening;
   if (form) form.inert = false;
   state.chatReload = false;
-  form?._switchChat?.(id);
+  form?._switchChat?.(id, id && state.questionChat?.id === id ? chat?.messages.at(-1)?.answerKey : null);
   state.chatId = id;
   if (id) state.chatNew = false;
   if (state.view === 'chief') writeHash();

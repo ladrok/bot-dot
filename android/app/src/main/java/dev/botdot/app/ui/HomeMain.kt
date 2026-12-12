@@ -27,6 +27,8 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.animation.core.animateFloatAsState
@@ -59,6 +61,8 @@ import dev.botdot.app.data.BoardKit
 import dev.botdot.app.data.BoardTap
 import dev.botdot.app.data.HomeTap
 import dev.botdot.app.data.Bot
+import dev.botdot.app.data.ChiefChatSummary
+import dev.botdot.app.data.homeQuestion
 import dev.botdot.app.data.Run
 import dev.botdot.app.data.Tile
 import dev.botdot.app.data.TodayRuns
@@ -104,13 +108,17 @@ internal fun HomePage(app: BotDotApp, onAllTiles: () -> Unit, onTile: (String) -
     val recent by store.recent.value.collectAsState()
     val botsNow by store.bots.value.collectAsState()
     val bots = botsNow.orEmpty()
+    val chief by store.chief.value.collectAsState()
+    val dash by store.dashboard.value.collectAsState()
+    val groups by store.groups.value.collectAsState()
+    val first = chief?.homeQuestion(dash, botsNow, groups.orEmpty(), waitingCount(waiting))
     val snack = remember { SnackbarHostState() }
     val taps = rememberTileTaps(app) { msg -> scope.launch { snack.showSnackbar(msg) } }
     // The list's Needs you row: Today, where the cards wait.
     LaunchedEffect(scrollToToday) { if (scrollToToday) { state.animateScrollToItem(TODAY_ITEM); onScrolled() } }
     val top: LazyListScope.() -> Unit = {
         // A tile that waits for the owner's OK is answered among the cards under Today, as the Board's page sends it to Needs you.
-        item(key = "board") { BoardSection(app, bots, taps, onAllTiles, onTile, onNeeds = { scope.launch { app.settings.setHomeTab(HomeTab.NEEDS.id); state.animateScrollToItem(TODAY_ITEM) } }) }
+        item(key = "board") { BoardSection(app, bots, taps, onAllTiles, onTile, first, onChat, onNeeds = { scope.launch { app.settings.setHomeTab(HomeTab.NEEDS.id); state.animateScrollToItem(TODAY_ITEM) } }) }
         item(key = "today") {
             Column {
                 Text(tr("Today"), color = p.text, fontSize = Type.s24, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = Space.s24))
@@ -151,9 +159,27 @@ internal fun HomeTabs(selected: HomeTab, needs: Int, onPick: (HomeTab) -> Unit) 
     }
 }
 
+/** The Chief’s first question, in the space an empty Home has on a phone and in the main panel. */
+@Composable
+internal fun HomeQuestion(chat: ChiefChatSummary, modifier: Modifier = Modifier, onChat: (String) -> Unit) {
+    val question = chat.firstQuestion ?: return
+    val p = LocalPaper.current
+    val chief = chiefNamed()
+    Row(modifier.widthIn(max = 480.dp).fillMaxWidth().shadowed(p.sh.sm, Radius.card).raised(Radius.card).clip(Radius.card)
+        .clickable(role = Role.Button) { onChat(chat.id) }.padding(Space.s16),
+        horizontalArrangement = Arrangement.spacedBy(Space.s12), verticalAlignment = Alignment.CenterVertically) {
+        BotFigure(chief.color, "idle", 48, chief.outfit)
+        Column(Modifier.weight(1f)) {
+            Text(chief.name, color = p.muted, fontSize = Type.s16)
+            Text(question, color = p.text, fontSize = Type.s16, fontWeight = FontWeight.SemiBold)
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = p.muted)
+    }
+}
+
 /** The Board's heading with its two tools, then its tiles as large values. */
 @Composable
-private fun BoardSection(app: BotDotApp, bots: List<Bot>, taps: TileTaps, onAllTiles: () -> Unit, onTile: (String) -> Unit, onNeeds: () -> Unit) {
+private fun BoardSection(app: BotDotApp, bots: List<Bot>, taps: TileTaps, onAllTiles: () -> Unit, onTile: (String) -> Unit, first: ChiefChatSummary?, onChat: (String) -> Unit, onNeeds: () -> Unit) {
     val p = LocalPaper.current
     val store = app.store
     val api by app.api.collectAsState()
@@ -179,7 +205,8 @@ private fun BoardSection(app: BotDotApp, bots: List<Bot>, taps: TileTaps, onAllT
         }
         if (tiles == null) return
         if (tiles.isEmpty()) {
-            Text(tr("Nothing on it yet"), color = p.muted, fontSize = Type.s16)
+            if (first != null) HomeQuestion(first, onChat = onChat)
+            else Text(tr("Nothing on it yet"), color = p.muted, fontSize = Type.s16)
             return
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {

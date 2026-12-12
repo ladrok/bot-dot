@@ -1,5 +1,13 @@
 package dev.botdot.app.data
 
+/** The chat the server marked, even if a different chat is newer or unread. */
+val ChiefOverview.questionChat: ChiefChatSummary?
+    get() = chats.firstOrNull { !it.firstQuestion.isNullOrBlank() }
+
+/** The opening question only takes the place of an empty Home. */
+fun ChiefOverview.homeQuestion(dash: Dashboard?, bots: List<Bot>?, groups: List<Group>, waiting: Int): ChiefChatSummary? =
+    if (bots?.isEmpty() == true && groups.isEmpty() && dash?.tiles?.isEmpty() == true && waiting == 0) questionChat else null
+
 /**
  * The row under the Chief's header: the three latest earlier chats, from the chat list the server already sends
  * (`GET /api/chief` `chats`, newest first), other than the open one. Written once for Android and iOS;

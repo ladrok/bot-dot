@@ -563,6 +563,7 @@ class MainActivity : ComponentActivity() {
                             ModelSetupScreen(api, allowsCustomChat = CUSTOM_CHAT_COMPLETIONS in features.orEmpty(),
                                 onSettings = ::openModelSettings, onDone = {
                                     needsModelSetup = false
+                                    app.store.chief.changed() // Setup may have posted the first question while Home was away.
                                     nav.popBackStack("home", inclusive = false)
                                 })
                         }

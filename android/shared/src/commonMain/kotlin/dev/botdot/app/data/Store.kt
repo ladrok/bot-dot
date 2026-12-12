@@ -329,6 +329,8 @@ class Store(
             "bots" -> { bots.changed(); skills.changed() } // a bot may have made or picked a skill
             "groups" -> groups.changed() // a group was made, changed or deleted, or a deleted bot left one
             "approvals" -> { bots.changed(); needs.changed(); dashboard.changed() }
+            // Deleting even an already-read chat clears its notification on every device.
+            "chat_seen" -> chief.value.value?.questionChat?.let { if (ev.data.str("chat") == "chief:${it.id}") chief.changed() }
             "chief_started", "chief_reply", "chief_edited", "chief_suggestion", "plan_closed" -> chief.changed()
             "chief_name" -> { _chiefName.value = ChiefName.named(ev.data.str("name")); chief.changed() } // the owner gave the Chief another name
             "login_request", "login_request_closed", "asks", "bitwarden" -> { needs.changed(); bots.changed() } // a bot's figure says it needs you

@@ -44,7 +44,7 @@ async function finish(chat, rec, replyText) {
 const said = (r) => r.content.map((c) => c.text || '').join('');
 const asked = (n) => [1, 2, 3, 4, 5].slice(0, n).flatMap((k) => [{ role: 'chief', text: `Question ${k}?`, interview: 'ask', startedBy: 'owner' }, ...(k < n ? [{ role: 'user', text: `Answer number ${k}` }] : [])]);
 const PROPOSAL = { role: 'chief', text: 'I propose two bots:\n- Inbox Triage: sorts mail; never sends\n- Order Watcher: reads orders; never pays', interview: 'team', startedBy: 'owner', choices: ['Create them', 'Change them', 'Leave it'] };
-const FIRST = "I'm Chief of Staff, your Chief of Staff. A few quick questions so I can start in the right place; skip any of them.\n\nWhat do you do?";
+const FIRST = "I'm your Chief of Staff. I have a few questions to help me get started. You can skip any of them.\n\nWhat do you do?";
 
 // The owner writes and the stand-in answers with `reply`; the turn's input and the chat after it come back.
 async function answer(chatId, text, reply) {
@@ -78,7 +78,7 @@ test('a new account\'s chat stays empty until its setup is done, then holds the 
 test('the answer is told where the interview stands, the question is quoted as the Chief\'s own and not a look\'s, and the next question has Skip last', async () => {
   const [{ id }] = await chats();
   const { rec, reply } = await answer(id, 'I run a small bakery with two employees', 'What eats most of your time each week?\n[[interview: ask]]');
-  assert.match(rec.stdin, /<your-unasked-message>\nI'm Chief of Staff[^]*?What do you do\?\n\nPossible answers: Skip\n<\/your-unasked-message>/);
+  assert.match(rec.stdin, /<your-unasked-message>\nI'm your Chief of Staff[^]*?What do you do\?\n\nPossible answers: Skip\n<\/your-unasked-message>/);
   assert.match(rec.stdin, /as the first question of the interview that gets to know me/);
   assert.doesNotMatch(rec.stdin, /a moment it gives you a few times a day/, 'the look\'s note about how often it writes is not told');
   assert.match(rec.stdin, /Interview: 1 of at most 5 questions asked\./);

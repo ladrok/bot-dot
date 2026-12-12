@@ -268,7 +268,7 @@ function homeQuestion() {
 function homeQuestionHTML(underChief = false) {
   const chat = homeQuestion();
   return chat ? `<button type="button" class="home-question" data-first-question="${esc(chat.id)}">
-    ${underChief ? '' : chiefFigure()}<span>${underChief ? '' : `<span>${esc(chiefTitle())}</span>`}<b>${esc(chat.firstQuestion)}</b></span><span aria-hidden="true">›</span>
+    ${underChief ? '' : chiefFigure()}<span class="grow">${underChief ? '' : `<span>${esc(chiefTitle())}</span>`}<b>${esc(chat.firstQuestion)}</b></span><span aria-hidden="true">›</span>
   </button>` : '';
 }
 function wireHomeQuestion(root) {

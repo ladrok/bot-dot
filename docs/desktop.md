@@ -2,6 +2,13 @@
 
 The desktop app for Windows, Mac and Linux shows a botdot in a window of its own, with a tray icon, notifications and "Open at login" ([ADR 137](adr/137-the-desktop-app-is-a-tauri-window-onto-the-front-door.md)). It can open a botdot that runs somewhere else, or run one on the computer itself ([ADR 136](adr/136-a-local-botdot-runs-the-linux-installer-in-a-vm-of-its-own.md), [ADR 170](adr/170-the-desktop-app-on-linux-runs-botdot-on-the-computer-itself.md)).
 
+## Before you download
+
+- **Run botdot on this computer** (preview) with at least 12 GB of memory on Mac or Linux, 16 GB on Windows and 40 GB of free disk (under `/var/lib` on Linux). [Check your operating system](#requirements). Bots pause when the computer sleeps and on Windows when you sign out.
+- **Use a server** for phone access or work around the clock. [Install botdot on Linux](install-linux.md) or enter your existing server’s address. Opening that address in the app needs no local installation of botdot’s server.
+
+Either way, [one working model connection](install-linux.md#connect-one-model) is enough. For example, you can use an OpenAI project key, an eligible ChatGPT account or a Claude subscription with Claude Code access.
+
 ## Download
 
 | | |
@@ -30,6 +37,8 @@ No botdot yet? [Install one on a Linux server](install-linux.md), or run one on 
 ## Run botdot on this computer (preview)
 
 On a computer with no server, choose **Run botdot on this Mac**, **Run botdot on this PC** or, on Linux, **Run botdot on this computer**. On the Mac and Windows the app sets up a Linux VM that belongs to botdot alone and runs the same installer a server runs in it. On Linux it runs that installer on the computer itself, after your password. Then it opens the sign-up page in your browser to make your passkey.
+
+In **Setup**, [connect one model](install-linux.md#connect-one-model), optionally name your Chief of Staff and choose **Meet your Chief of Staff**.
 
 If your ChatGPT account is eligible, choose **Continue with ChatGPT** in Setup or Settings and finish sign-in in this computer’s browser. When botdot is on another computer, the app catches ChatGPT’s redirect itself: it listens on this computer’s port 41735 (loopback only) while the sign-in waits, for ten minutes at most and for one request, so you have no address to copy. If another program holds that port, paste the address as before. You can then use its models for your Chief of Staff and bots. Background work needs your permission in Settings.
 

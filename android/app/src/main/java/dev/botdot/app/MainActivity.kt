@@ -561,7 +561,7 @@ class MainActivity : ComponentActivity() {
                     composable("model-setup") {
                         modelSetupApi?.let { api ->
                             ModelSetupScreen(api, allowsCustomChat = CUSTOM_CHAT_COMPLETIONS in features.orEmpty(),
-                                onSettings = { nav.navigate("settings") }, onDone = {
+                                onSettings = ::openModelSettings, onDone = {
                                     needsModelSetup = false
                                     nav.popBackStack("home", inclusive = false)
                                 })

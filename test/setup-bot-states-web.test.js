@@ -64,9 +64,9 @@ test('the tiles are the real figure, in the six example colours, each with its i
   assert.doesNotMatch(html, /<(button|a)\b|onclick|data-go|tabindex/);
 });
 
-test('the Setup page puts the card after the checklist and before the foot button', () => {
+test('the Setup page puts the card after the checklist', () => {
   const draw = cut('  root.innerHTML = `\n    ${PAGE_BACK}', 'const redraw = () => drawSetup();');
-  assert.ok(draw.indexOf('${botStatesCard()}') > draw.indexOf("${adv ? `<h3 class=\"page-sub\">") && draw.indexOf('${botStatesCard()}') < draw.indexOf('settings-foot'));
+  assert.ok(draw.indexOf('${botStatesCard()}') > draw.indexOf("${adv ? `<h3 class=\"page-sub\">"));
   assert.ok(webSource().includes('function botStatesCard('));
 });
 

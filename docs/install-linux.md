@@ -19,7 +19,7 @@ One machine serves several **accounts**, each walled off from the others ([ADR 0
 - **A way in**, one of the two, chosen when you install:
   - **a public domain** whose DNS points at the machine, with ports 80, 443 and 8443 free (8443 is the sandbox's address for interactive pages): Caddy answers there over HTTPS and fetches its own certificate;
   - **a tailnet only**, with a Tailscale account (free for personal use): Tailscale Serve gives botdot an HTTPS name on your tailnet, and nothing is on the internet.
-- **A Claude subscription** (Pro, Max or Ultra), or an Anthropic API key, for each account. The Chief of Staff and the bots run as Claude Code, signed in with it or on the key.
+- **One model connection per account.** [Check the options and eligibility](#connect-one-model) before installing.
 - **Disk space:** about 15 GB for each account: botdot's image is about 4 GB and the bots' computer image about 7 GB. An update downloads only botdot's image (it removes the ones no longer used first); the computer's newer image is downloaded when the computer is updated or reset (the screen view's **Update**), and the old one goes then, so leave room for one more of each.
 
 ## Install
@@ -82,7 +82,7 @@ A first install asks about three services, each with its own key. Answer `n` to 
 
 Open **`https://<your address>/admin`**, the admin page, signed in as yourself, and choose **New sign-up link**. Hand the link to one person: it works once, for 7 days, and you can revoke it there. The page lists every link: open, used (by which account) or ended. No other account reaches the admin page, and it never shows what is inside an account.
 
-When the link is opened, the sign-up page first says that you, the admin, can technically reach everything in the account. The person picks the account's name and makes a passkey, and the machine makes their account as the installer made yours: its own Linux user, rootless Docker under gVisor, botdot server and docker-helper. That takes a few minutes, while their page says that the account is being made; then they get their own setup page (their own Claude sign-in and time zone) and an empty list with their own Chief of Staff.
+When the link is opened, the sign-up page first says that you, the admin, can technically reach everything in the account. The person picks the account's name and makes a passkey, and the machine makes their account as the installer made yours: its own Linux user, rootless Docker under gVisor, botdot server and docker-helper. That takes a few minutes, while their page says that the account is being made; then they get their own setup page (their own model connections and time zone) and an empty list with their own Chief of Staff.
 
 **Shared rooms**, on the admin page, lets the people of different accounts chat with each other's bots in shared rooms. It is off by default; turned off, every shared room is closed ([ADR 060](adr/060-a-shared-room-lets-bots-of-several-accounts-talk-through-the-front-door.md)).
 
@@ -227,9 +227,24 @@ The Android app signs in on your front door's own sign-in page, in the phone's b
 - When the browser stays on the page after the passkey, tap **Back to the app** there.
 - An app from before this signed in through Android's Credential Manager, which needed the front door's `/.well-known/assetlinks.json` to name the key that signed the app. The front door still names botdot's release key and the keys in `FRONT_DOOR_ANDROID_KEYS` (`sudo FRONT_DOOR_ANDROID_KEYS=AA:BB:…,CC:DD:… sh bot-dot-source/install.sh`) for those installs; update the app and they are not needed.
 
+## Connect one model
+
+After you make your passkey, **Setup** asks for one model connection. Choose one you already have access to. The choices depend on your server and account.
+
+| Connection | What you need |
+| --- | --- |
+| ChatGPT | An eligible OpenAI account and workspace. Choose **Continue with ChatGPT**, approve access, then select a model and choose **Use this model** on the web or tap the model’s **Use** button on Android. Signing in alone leaves the model unselected. [Background work needs separate permission](adr/346-chatgpt-plan-sign-in-is-offered-on-every-install.md). |
+| OpenAI project key | A project API key with access to list models and stream a Responses reply. Choose **Connect OpenAI**, then **Verify and save**. This works independently of a ChatGPT plan. |
+| [Claude](#sign-in-to-claude) | A subscription with Claude Code access or an Anthropic API key. On Android, open **Claude settings**. |
+| [Google](#connect-google-antigravity) | A Google account with access to Antigravity models. The server must have the Antigravity CLI ready. **Unavailable connections** explains when it cannot run. |
+| [Mistral](#connect-mistral) | A Mistral API key with access to a model that can call functions. The server administrator must enable Vibe on a self-hosted installation. |
+| Another provider | For an Anthropic-compatible API, choose **Connect a provider** under Claude on the web or use **Settings → Models → Providers**. For **Custom model connections**, use a compatible Responses or Chat Completions address and a model that can stream text and call functions. Enter its key if required. |
+
+When **Model connected** appears, you can name your Chief of Staff or leave the name blank. Choose **Meet your Chief of Staff**. You can add other connections later in **Settings → Models**.
+
 ## Sign in to Claude
 
-After your passkey, botdot opens on its **setup page**. Choose **Sign in to Claude**, sign in with your Claude subscription on the page it opens, and paste the code back. Each account signs in with its own subscription.
+Choose **Sign in to Claude**, sign in on the page it opens and paste the code back. Each account uses its own subscription.
 
 No subscription? Choose **Use an API key instead** and paste an Anthropic API key from the [Claude Console](https://console.anthropic.com) (API keys): bots and the Chief of Staff then run on it, paid as you go to Anthropic. botdot checks the key with Anthropic, keeps it encrypted, and never shows it again. With both set up, Settings → Models → Claude says which one bots run on and switches between them.
 
@@ -323,7 +338,7 @@ An account's bots, chats, runs, memory and encrypted vault are in `/var/lib/botd
 
 Each account is backed up with the machine every night when the machine has an [off-site](#off-site) backup, and keeps no backups of its own on the machine ([ADR 158](adr/158-an-account-is-backed-up-off-site-and-downloaded-on-request.md)). In **Settings → Backups** its owner sees when the account's data last went off-site (or **Off**, on a machine without an off-site backup), and **Download** makes a backup of the account at that moment: one file, encrypted with a passphrase chosen for it, holding everything in `data`, the vault's key and the computer's `/workspace` (without `node_modules`). It leaves out the Claude and Bitwarden sign-ins and downloaded models. The file is made while it downloads and is never kept on the server. Keep the passphrase safe (in Bitwarden, for example): without it the file can't be opened. Backups an account made every night before this (in `data/backups`) are removed once its data is off-site, or once its owner downloads one; they still restore.
 
-To restore, on the same server or a new one: install botdot, open it, and choose **Restore a backup** on its setup page. botdot restarts with your data, and you sign in to Claude again.
+To restore, on the same server or a new one: install botdot, open it, and choose **Restore a backup** on its setup page. botdot restarts with your data, and you reconnect any model that needs a fresh sign-in.
 
 ### The whole machine
 

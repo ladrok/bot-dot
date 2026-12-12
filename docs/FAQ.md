@@ -15,19 +15,19 @@ Short answers to the questions people ask about botdot, with links to where each
 
 ### What is botdot?
 
-A messenger for your own team of AI bots. Each bot is a Claude Code agent with one job: its own instructions, tools, permissions, workspace and scheduled jobs. You talk to a **Chief of Staff**, which creates the bots, changes them, runs them and reports back. It runs on your own Linux server, and you use it from the web page or the Android app. See the [README](../README.md) and the [user guide](user-guide.md).
+A messenger for your own team of AI bots. Each bot has one job and its own instructions, tools, permissions, workspace and scheduled jobs. You talk to a **Chief of Staff**, which creates the bots, changes them, runs them and reports back. Run botdot on your computer or on a Linux server. A phone needs a server. See the [README](../README.md) and the [user guide](user-guide.md).
 
 ### Is it a hosted service?
 
-No. botdot is free, open source software you install on a Linux server or VM of your own, where your bots, chats and logins stay on that machine. There is no hosted version yet: nobody runs botdot for you.
+No. You [run botdot yourself](../README.md#install) on a Linux server or on your own computer with the desktop app. Your bots, chats and logins stay on the machine that runs botdot.
 
 ### Which AI models does it use?
 
-Claude by default, and other providers too. Every bot and the Chief of Staff run as the official Claude Code CLI (`claude -p`), signed in to your Claude subscription or an Anthropic API key. In **Settings** you can also connect providers that offer an Anthropic-compatible API (DeepSeek, Z.ai GLM, MiniMax, OpenCode Go, OpenRouter, an Ollama on your network, or another address): Claude Code then runs on that provider's model, and the default, the Chief and each bot can pick any connected provider's model ([ADR 267](adr/267-several-providers-at-once-and-the-model-decides-which-one-runs.md)). You pick the default model and reasoning level in **Settings**, and any bot can use its own ([Settings: model and reasoning level](user-guide.md#settings-model-and-reasoning-level)). The list of models is read from Anthropic's documentation, so new ones show up by themselves.
+Each account needs [one working model connection](install-linux.md#connect-one-model). Choose an eligible ChatGPT account, an OpenAI project key, Claude, Google, Mistral where enabled, or a compatible provider. In **Settings → Models** you can add more connections, set a default and choose different models for individual bots and the Chief of Staff.
 
 ### What does it cost?
 
-botdot itself is free and open source under the [MIT licence](../LICENSE): run it yourself and you pay for the server you run it on. What costs money besides is the model: each account signs in with its own Claude subscription (Pro, Max or Ultra), whose usage limits its bots' runs count against, or with an Anthropic API key, paid as you go, or connects another provider with a key of its own. Runs that use the bots' computer cost more, because screenshots count as input.
+botdot is free and open source under the [MIT licence](../LICENSE). You cover the machine that runs botdot and any charges from the model provider you choose. On a subscription, bot runs count toward the plan's usage limits. Screenshots from the account's computer count as input and can increase the cost of a run.
 
 ### Can I use my Claude subscription for bots that run unattended?
 
@@ -35,7 +35,7 @@ botdot signs in with the account you give it on the setup page, and its bots run
 
 ### Can several people use one server?
 
-Yes. One machine holds several **accounts**, each with its own passkey, Claude sign-in, bots and data, walled off from the others. The admin hands out one-time sign-up links from the admin page (`/admin`) and sets each account's share of the machine ([More accounts](install-linux.md#more-accounts), [Shares of the machine](install-linux.md#shares-of-the-machine)).
+Yes. One machine holds several **accounts**, each with its own passkey, model connections, bots and data, walled off from the others. The admin hands out one-time sign-up links from the admin page (`/admin`) and sets each account's share of the machine ([More accounts](install-linux.md#more-accounts), [Shares of the machine](install-linux.md#shares-of-the-machine)).
 
 ## What you need
 
@@ -47,7 +47,7 @@ Yes. One machine holds several **accounts**, each with its own passkey, Claude s
 | **Access** | `sudo`: the installer runs as root, because it makes a Linux user for each account |
 | **Software** | Docker with Docker Compose, git and curl. The installer offers to install Docker, rootless Docker, gVisor and Tailscale when they are missing |
 | **A way in** | A public domain whose DNS points at the server, with ports 80, 443 and 8443 free (8443 carries interactive pages), or a [Tailscale](https://tailscale.com) tailnet, where nothing is on the internet |
-| **Claude** | A Claude subscription (Pro, Max or Ultra) or an Anthropic API key, for each account |
+| **Models** | [One supported connection per account](install-linux.md#connect-one-model) |
 
 SELinux in enforcing mode (Fedora, RHEL) is not tested yet ([Platforms](install-linux.md#platforms)).
 
@@ -59,7 +59,7 @@ On disk, plan about **15 GB per account**: botdot's image is about 4 GB and the 
 
 ### Can I run it on my Mac, Windows PC or a laptop?
 
-Yes, as a preview: the [desktop app](desktop.md) can run botdot on a Mac or a Windows PC, in a Linux VM of its own (Lima or WSL2), and on a Linux desktop on the computer itself, as one account on `http://localhost:4700`. It needs about 16 GB of memory on Windows (12 GB on a Mac) and 40 GB of free disk. A local botdot sleeps with the computer: its bots run only while the computer is on and awake, and a phone can't reach it. For bots that run around the clock, use a server: a Linux VM works, as long as it stays on.
+Yes. The [desktop app](desktop.md) can run botdot locally as a preview. It needs at least 12 GB of memory on Mac or Linux, 16 GB on Windows and 40 GB of free disk. Your bots pause when the computer sleeps and on Windows when you sign out. For phone access or work around the clock, use a server.
 
 ### Does it run in an LXC container, on Unraid or on a NAS?
 
@@ -84,7 +84,7 @@ git clone https://github.com/ladrok/bot-dot.git bot-dot-source
 sudo sh bot-dot-source/install.sh
 ```
 
-The installer asks how people reach botdot and your account's name, installs what is missing, and ends with your address and a sign-up link. Open the link, make your passkey, sign in to Claude on the setup page, then ask the Chief of Staff for your first bot ([Install](install-linux.md#install)).
+The installer asks how people reach botdot and your account's name, installs what is missing, and ends with your address and a sign-up link. Open the link, make your passkey, [connect one model](install-linux.md#connect-one-model) in Setup, then ask the Chief of Staff for your first bot ([Install](install-linux.md#install)).
 
 ### Why does the installer run from the cloned source?
 
@@ -131,7 +131,7 @@ It is the chat that runs your team. Describe what you need, and it creates bots 
 
 ### What is a bot, exactly?
 
-A Claude Code agent with one job. Each bot has its own main assignment, rules, allowed tools, workspace, memory, skills and scheduled jobs. Messaging a bot gives it a task, and its runs show up as a conversation. A message to a bot that is working starts beside what it is doing, up to three at once; start one with `/btw` for a quick side question it answers from what it is doing, without stopping ([The app](user-guide.md#the-app)).
+A bot does one job. It has its own main assignment, rules, allowed tools, workspace, memory, skills and scheduled jobs. Messaging a bot gives it a task, and its runs show up as a conversation. A message to a bot that is working starts beside what it is doing, up to three at once; start one with `/btw` for a quick side question it answers from what it is doing, without stopping ([The app](user-guide.md#the-app)).
 
 ### Do scheduled jobs always use AI?
 
@@ -267,7 +267,7 @@ Docker came from the distribution (`docker.io`, `moby-engine`), which has no roo
 
 ### A bot says it isn't signed in to Claude.
 
-The setup page opens by itself: choose **Sign in to Claude** there, or use an API key.
+Open **Settings → Models → Claude** to sign in or use an Anthropic API key. You can also choose a model on another connection for the bot.
 
 ### A run says "No space left on the server."
 
@@ -295,7 +295,7 @@ The account uses 90% or more of its share's RAM, and its site may stall. Give it
 
 ### A bot or the Chief says it isn't signed in to Claude.
 
-The setup page opens by itself whenever Claude isn't signed in. Choose **Sign in to Claude** there, sign in, and paste the code back, or use an API key instead.
+Open **Settings → Models → Claude**, sign in and paste the code back, or use an Anthropic API key. If you have another working connection, you can choose one of its models instead.
 
 ### On a public domain, the installer says Caddy doesn't answer yet.
 

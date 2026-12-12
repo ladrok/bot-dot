@@ -13,7 +13,7 @@ function googleLine(connection) {
   }
 }
 
-function wireGoogleSignIn(area, connection, changed) {
+function wireGoogleSignIn(area, connection, changed, inSetup = false) {
   if (!area || !connection) return;
   function draw(error = '') {
     // Where Google's CLI can't run (ADR 359): the server's reason, and nothing to start.
@@ -29,7 +29,7 @@ function wireGoogleSignIn(area, connection, changed) {
         <button type="submit" class="btn primary">${tr('Finish sign-in')}</button>
         <button type="button" class="link-btn" data-google-cancel>${tr('Cancel')}</button>
       </form>` : `<div class="setup-actions">
-        <button type="button" class="btn sm${out ? '' : ' primary'}" data-google-start>${out ? tr('Sign in again') : tr('Sign in with Google')}</button>
+        <button type="button" class="btn sm${out || inSetup ? '' : ' primary'}" data-google-start>${out ? tr('Sign in again') : tr('Sign in with Google')}</button>
         ${connection.status === 'ready' || connection.status === 'limited' ? `<button type="button" class="link-btn" data-google-check>${tr('Check connection')}</button>` : ''}
         ${out ? `<button type="button" class="link-btn" data-google-out>${tr('Sign out')}</button>` : ''}
       </div>`;

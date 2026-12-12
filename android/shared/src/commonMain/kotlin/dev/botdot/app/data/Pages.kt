@@ -139,7 +139,7 @@ data class PageValues(val values: JsonObject? = null, val tiles: List<String> = 
 /** An interactive page in its frame (#399): what the app may and may not let through. */
 object InteractivePages {
     const val FEATURE = "interactive-pages"
-    val ISOLATED: String get() = tr("Isolated: runs on its own address, cannot see your account, cannot reach the internet.")
+    val ISOLATED: String get() = tr("Isolated: runs on its own address and cannot see your account.")
 
     /** The address the page's own files are under: its frame's address up to its last /. */
     fun prefix(frame: String): String = frame.substringBeforeLast('/') + "/"

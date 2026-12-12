@@ -82,12 +82,15 @@ test("the sandbox's answer: the page's files with its rules, no cookie in or out
   assert.equal(page.headers['content-type'], 'text/html; charset=utf-8');
   const csp = page.headers['content-security-policy'];
   assert.match(csp, /^sandbox allow-scripts; default-src 'none'; /, 'no origin of its own: no cookie, storage or API of the app');
-  assert.ok(csp.includes(`connect-src http://localhost:${sitesPort}${prefix};`), 'it fetches only its own files');
-  assert.ok(csp.includes(`script-src http://localhost:${sitesPort}${prefix} 'unsafe-inline';`));
   assert.ok(csp.includes(`frame-ancestors ${door.origin}`), 'framed by the app alone');
   assert.match(csp, /form-action 'none'/);
   assert.deepEqual([...new Set(csp.match(/https?:\/\/[^\s;]+/g))], [`http://localhost:${sitesPort}${prefix}`, door.origin], 'no other address anywhere in its rules');
   assert.ok(!csp.includes('*'));
+  for (const f of ['page', 'data.json', 'assets/logo.svg']) {
+    const r = f === 'page' ? page : await site('GET', `${prefix}${f}`);
+    assert.equal(r.headers['content-security-policy'], csp, `${f}: every file of the page has the same rules`);
+    assert.equal(r.headers['x-botdot-sandbox-kind'], undefined, "botdot's word for the front door is not passed on");
+  }
   assert.equal(page.headers['access-control-allow-origin'], '*');
   assert.equal(page.headers['referrer-policy'], 'no-referrer');
   assert.equal(page.headers['set-cookie'], undefined);
@@ -107,6 +110,32 @@ test("the sandbox's answer: the page's files with its rules, no cookie in or out
   // A token changed by a character is refused by botdot.
   const forged = pathOf(frame).replace(/([A-Za-z0-9_-])(\/index\.html)$/, (_, c, rest) => `${c === 'A' ? 'B' : 'A'}${rest}`);
   assert.equal((await site('GET', forged)).status, 403);
+});
+
+test('a page reaches the internet over https: and wss:, never plain http:, and keeps its own files and sandbox (ADR 363)', async () => {
+  const { frame } = (await owner.get(`/api/bots/${bot.id}/pages/roadmap?view=1`)).data.interactive;
+  const prefix = pathOf(frame).replace(/index\.html$/, '');
+  const own = `http://localhost:${sitesPort}${prefix}`;
+  const csp = (await site('GET', pathOf(frame))).headers['content-security-policy'];
+  const rules = Object.fromEntries(csp.split('; ').map((r) => [r.split(' ')[0], r.split(' ').slice(1)]));
+  assert.deepEqual(rules['connect-src'], [own, 'https:', 'wss:'], 'it fetches its own files and public https APIs');
+  assert.deepEqual(rules['script-src'], [own, 'https:', "'unsafe-inline'"], 'a library from a CDN');
+  assert.deepEqual(rules['style-src'], [own, 'https:', "'unsafe-inline'"]);
+  assert.deepEqual(rules['img-src'], [own, 'https:', 'data:', 'blob:']);
+  assert.deepEqual(rules['font-src'], [own, 'https:', 'data:']);
+  assert.deepEqual(rules['media-src'], [own, 'https:', 'data:', 'blob:']);
+  assert.deepEqual(rules.sandbox, ['allow-scripts'], 'still an opaque origin: no cookie, storage, forms, popups or top navigation');
+  assert.deepEqual(rules['default-src'], ["'none'"]);
+  for (const r of ['frame-src', 'worker-src', 'object-src', 'form-action', 'base-uri']) assert.deepEqual(rules[r], ["'none'"], r);
+  assert.deepEqual(rules['frame-ancestors'], [door.origin]);
+  assert.doesNotMatch(csp, /(^|\s)(http:|ws:|\*)(\s|;|$)/, 'plain http: and ws: stay blocked, and nothing is allowed everywhere');
+});
+
+test("a request from a sandboxed page to the app's own address is signed out, whatever cookie came with it (ADR 363)", async () => {
+  assert.equal((await owner.get('/api/bots')).status, 200, 'the owner, from the app');
+  const fromPage = await owner.get('/api/bots', { Origin: 'null' });
+  assert.equal(fromPage.status, 401, `${fromPage.status} ${fromPage.text}`);
+  assert.doesNotMatch(fromPage.text, /Ops/);
 });
 
 test("the app's own address never serves a page, and a browser can't say it asks for one", async () => {
@@ -129,6 +158,7 @@ test("the front door passes no cookie or header of the browser's on, and its rul
     const r = await site('GET', `/bob/${token}/assets/app.js?x=1`, { Cookie: bob.cookie(), 'X-Botdot-Account': 'ann', 'X-Botdot-Sandbox': '0', 'X-Botdot-Sites': 'http://evil.example', Authorization: 'Bearer x', 'X-Chief-Key': 'k' });
     assert.equal(r.status, 200, `${r.status} ${r.text} ${JSON.stringify(fake.seen)}`);
     assert.match(r.headers['content-security-policy'], /^sandbox allow-scripts; /, "the sandbox's rules, though botdot's answer had none");
+    assert.doesNotMatch(r.headers['content-security-policy'], /https:/, 'an answer that does not say it is a page stays closed');
     const seen = fake.seen.at(-1);
     assert.equal(seen.url, `/sandbox/${token}/assets/app.js`, 'no query');
     assert.deepEqual(Object.keys(seen.headers).filter((k) => k !== 'connection').sort(), ['host', 'x-botdot-account', 'x-botdot-sandbox']);

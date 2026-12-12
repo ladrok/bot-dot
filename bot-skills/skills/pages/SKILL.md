@@ -128,7 +128,8 @@ Use the kit's classes, not your own colours, so the page looks like the rest of 
 | a kanban | `.kanban` of `.col` (`h4` with `<i style="--c:var(--warn)">` and `<em>` count), cards `.fc` (`.t`, `.s`, `.more`, `.open`), `.progress` with `--p`, `.avatars` |
 | what waits for the owner | `.callout` (`.info`, `.err`) |
 
-- **Nothing from the internet:** no CDN, no web fonts, no API; the sandbox blocks them and the page breaks. Bundle what you use.
+- **The internet over https only:** the page may load a script, a style, a font or a picture from an `https://` address (a chart library from a CDN) and `fetch` a public `https://` API that needs no key (live weather, exchange rates), or open a `wss://` connection. Plain `http://` is blocked, and so are frames, forms and popups. Prefer the kit and files in the folder for what the page always needs, and say in the page when a request fails (offline, the API down) instead of breaking.
+- **Never a secret in a page:** no API key, token or password, and nothing of the owner's account: anyone with the page's files can read them, and a page can send what it shows anywhere. Data from the owner's account (mail, calendar, a connected app) goes in through `data.json` or the Board's tiles, never a request of the page's own.
 - **Text into HTML goes through `botdot.esc`** (or Svelte's `{}`), never raw.
 - **A link out** is an `<a href="https://…">`: the kit asks the app to open it, and the owner sees where it leads first.
 - **Check it before you publish:** serve the folder on your computer (`python3 -m http.server 8080` in it, or `npx vite preview` after a build: a page opened as a file can't read its `data.json`), open it in the browser, and look at it narrow too: a phone gets one column.

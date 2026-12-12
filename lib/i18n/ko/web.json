@@ -1262,7 +1262,7 @@
   "Ask a bot for a page, a report or an overview.": "봇에게 페이지, 보고서, 개요를 요청해 보세요.",
   "No pages yet.": "아직 페이지가 없어요.",
   "Couldn't load the pages.": "페이지를 불러오지 못했어요.",
-  "Isolated: runs on its own address, cannot see your account, cannot reach the internet.": "격리됨: 별도 주소에서 실행되고, 내 계정을 볼 수 없으며, 인터넷에 연결할 수 없어요.",
+  "Isolated: runs on its own address and cannot see your account.": "격리됨: 별도 주소에서 실행되고, 내 계정을 볼 수 없어요.",
   "Back beside the chat": "채팅 옆으로 돌아가기",
   "Versions": "버전",
   "You are looking at version {shown}. The page shows version {current}.": "버전 {shown}을(를) 보고 있어요. 페이지에는 버전 {current}이(가) 표시돼요.",

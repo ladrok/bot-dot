@@ -1334,7 +1334,7 @@
   "Ask a bot for a page, a report or an overview.": "Chiedi a un bot una pagina, un report o una panoramica.",
   "No pages yet.": "Ancora nessuna pagina.",
   "Couldn't load the pages.": "Impossibile caricare le pagine.",
-  "Isolated: runs on its own address, cannot see your account, cannot reach the internet.": "Isolata: gira su un indirizzo tutto suo, non vede il tuo account e non raggiunge internet.",
+  "Isolated: runs on its own address and cannot see your account.": "Isolata: gira su un indirizzo tutto suo e non vede il tuo account.",
   "Back beside the chat": "Torna accanto alla chat",
   "Versions": "Versioni",
   "You are looking at version {shown}. The page shows version {current}.": "Stai guardando la versione {shown}. La pagina mostra la versione {current}.",

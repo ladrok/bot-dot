@@ -1640,7 +1640,7 @@
   "Every hour": "Cada hora",
   "Every morning": "Cada mañana",
   "Every Monday": "Cada lunes",
-  "Isolated: runs on its own address, cannot see your account, cannot reach the internet.": "Aislada: funciona en su propia dirección, no ve tu cuenta y no accede a internet.",
+  "Isolated: runs on its own address and cannot see your account.": "Aislada: funciona en su propia dirección y no ve tu cuenta.",
   "Version {n}": "Versión {n}",
   "on the page": "en la página",
   "The page shows version {n} again": "La página vuelve a mostrar la versión {n}",

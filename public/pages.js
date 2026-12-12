@@ -205,7 +205,7 @@ const Pages = (() => {
 
   // ---------- an interactive page (#399, ADR 072) ----------
 
-  const ISOLATED = tr('Isolated: runs on its own address, cannot see your account, cannot reach the internet.');
+  const ISOLATED = tr('Isolated: runs on its own address and cannot see your account.');
   // The viewer's bar on it: what the sandbox is, then Full screen, Versions and Download.
   function siteBarHTML(c, download) {
     const i = c.view.interactive;

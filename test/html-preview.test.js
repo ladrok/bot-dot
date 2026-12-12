@@ -230,6 +230,7 @@ test("the sandbox serves the files beside the HTML file, each as its own kind, w
   }
   assert.equal(css.headers['content-security-policy'], (await site('GET', pathOf(frame))).headers['content-security-policy'], 'the CSP is the one of a single file, unchanged: nothing from the internet');
   assert.doesNotMatch(css.headers['content-security-policy'], /https?:\/\/(?!localhost)|\*/);
+  assert.doesNotMatch(css.headers['content-security-policy'], /\s(https|wss):/, "a bot's page may reach https: (ADR 363), an HTML file the owner opened may not");
   // The relative address a page writes, from the frame's own address, is that file.
   assert.equal(new URL('img/logo.png', `http://localhost:${sitesPort}${pathOf(frame)}`).pathname, `${prefix}img/logo.png`);
 });

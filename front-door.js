@@ -2567,8 +2567,13 @@ function takeLinkSocket(req, socket, link) {
 
 // ---------- the server ----------
 
+// A request whose Origin is "null" comes from a sandboxed page, such as a bot's interactive page, which may reach https:
+// and so this address (ADR 363): it is answered as signed out, whatever cookie the browser sent with it. A browser sends
+// a SameSite=Lax session from there in no case we know of; this keeps it so if one did. Nothing of botdot's own sends it.
+const dropSandboxCookie = (req) => { if (req.headers.origin === 'null') delete req.headers.cookie; };
 const server = http.createServer({ requestTimeout: 0, headersTimeout: 60_000 }, async (req, res) => {
   watchRequestBody(req);
+  dropSandboxCookie(req);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'same-origin');
   let p;
@@ -2657,6 +2662,7 @@ const server = http.createServer({ requestTimeout: 0, headersTimeout: 60_000 }, 
 // A WebSocket (a bot's live screen): passed on as it is, with the account named, once its session is known.
 server.on('upgrade', (req, socket, head) => {
   socket.on('error', () => socket.destroy());
+  dropSandboxCookie(req);
   // An own PC's connector has no session: its key is what lets it in (takeLinkSocket).
   let link = null;
   try { if (String(req.headers.host || '').toLowerCase() === ORIGIN.host) link = ownPcLink.linkOf(new URL(req.url, ORIGIN.origin).pathname); } catch { /* a bad address is no connector's */ }
@@ -2687,15 +2693,18 @@ server.on('upgrade', (req, socket, head) => {
 // A file of an interactive page: GET /<account>/<token>/<path>, the token signed by that account's botdot server for its
 // owner alone and for a short while. Passed on without a cookie or any header of the browser's, and answered with
 // the sandbox's rules whatever botdot says: the page runs in a sandbox of its own (no origin, so no cookie, storage or
-// API of the front door's), loads only its own files under its own address, reaches nothing else, and is framed by the
-// front door's own page alone. A request on this address never reaches any other route.
+// API of the front door's), loads its own files under its own address, and is framed by the front door's own page alone.
+// A bot's page may also load and fetch from https: and wss: addresses (ADR 363), never plain http:; an HTML file the owner
+// opened (ADR 281, 282) loads only its own files. botdot says which it is (x-botdot-sandbox-kind: page), and a missing or
+// other word is the closed rules. A request on this address never reaches any other route.
 const SITES_PATH = /^\/([a-z][a-z0-9-]{1,23})\/([A-Za-z0-9_-]{10,400}\.[A-Za-z0-9_-]{32})\/([^#]*)$/;
-function sitesHeaders(prefix) {
+function sitesHeaders(prefix, internet = false) {
   const own = `${SITES_ORIGIN.origin}${prefix}`;
+  const web = internet ? ' https:' : '';
   return {
     'Content-Security-Policy': [
-      'sandbox allow-scripts', "default-src 'none'", `script-src ${own} 'unsafe-inline'`, `style-src ${own} 'unsafe-inline'`, `img-src ${own} data: blob:`,
-      `font-src ${own} data:`, `media-src ${own} data: blob:`, `connect-src ${own}`, "worker-src 'none'", "frame-src 'none'", "object-src 'none'",
+      'sandbox allow-scripts', "default-src 'none'", `script-src ${own}${web} 'unsafe-inline'`, `style-src ${own}${web} 'unsafe-inline'`, `img-src ${own}${web} data: blob:`,
+      `font-src ${own}${web} data:`, `media-src ${own}${web} data: blob:`, `connect-src ${own}${internet ? ' https: wss:' : ''}`, "worker-src 'none'", "frame-src 'none'", "object-src 'none'",
       "form-action 'none'", "base-uri 'none'", `frame-ancestors ${ORIGIN.origin}`,
     ].join('; '),
     // The page's own origin is opaque, so its scripts and its fetch of data.json are requests from another origin.
@@ -2719,7 +2728,7 @@ function sitesAnswer(req, res) {
   const [, account, token, rest] = m;
   const headers = { host: 'sandbox', 'x-botdot-account': account, 'x-botdot-sandbox': '1', ...(req.headers['if-none-match'] ? { 'if-none-match': String(req.headers['if-none-match']).slice(0, 200) } : {}) };
   const up = http.request({ socketPath: socketOf(account), method: req.method, path: `/sandbox/${token}/${rest}`, headers, timeout: 30_000 }, (answer) => {
-    const out = sitesHeaders(`/${account}/${token}/`);
+    const out = sitesHeaders(`/${account}/${token}/`, answer.headers['x-botdot-sandbox-kind'] === 'page');
     for (const k of ['content-type', 'content-length', 'etag', 'cache-control']) if (answer.headers[k]) out[k] = answer.headers[k];
     res.writeHead(answer.statusCode, out);
     answer.pipe(res);

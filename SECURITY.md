@@ -103,8 +103,12 @@ fixes. botdot updates itself from Settings → Updates.
   and the Chief's own jobs, which only read ([ADR 073](docs/adr/073-the-chiefs-own-jobs-only-read.md)).
 - An interactive page, a static site a bot built, is served by the front door on a second address (port 8443)
   and sandboxed twice (the frame's `sandbox` and a `Content-Security-Policy: sandbox`): it has no cookies,
-  storage or access to the app, loads only its own files and reaches nothing on the internet
+  storage or access to the app, and a request from it to the app's address is signed out
   ([ADR 072](docs/adr/072-an-interactive-page-is-a-bots-static-site-sandboxed-on-an-address-of-its-own.md)).
+  It may load from and fetch `https:` (and `wss:`) addresses, never plain `http:`, so it can send what it shows
+  (the Board values it named, the data it saved) to another site: an accepted risk
+  ([ADR 363](docs/adr/363-an-interactive-page-may-reach-the-internet-over-https.md)). An HTML file you open in the
+  viewer stays off the internet.
 - Shared rooms are off until the admin turns them on. Once they are on, every bot may be in them: there is no
   per-bot switch (ADR 269), so anyone who invites the owner's bot into a room can reach it, within "Who may
   mention it" (only its owner by default) and the owner's cards. A bot mentioned in one by anyone but its owner gets a

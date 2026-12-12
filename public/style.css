@@ -941,6 +941,8 @@ img.shot { display: block; max-width: 100%; border-top: 1px solid var(--line); }
 .catalog-line { font-size: var(--fs-12); color: var(--faint); line-height: 1.5; }
 .catalog-line .link-btn { color: var(--muted); }
 .warn-text { color: var(--warn-text); }
+#view-setup:has(#setup-done:enabled) { padding-bottom: 0; }
+#view-setup .settings-foot:has(#setup-done:enabled) { position: sticky; bottom: 0; background: var(--bg); padding: var(--sp-12) 0 calc(var(--sp-16) + env(safe-area-inset-bottom)); }
 .settings-foot { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-12); margin-top: var(--sp-4); }
 
 /* vault */

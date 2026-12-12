@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/screenshots/hero.png" alt="botdot: a team of Claude Code bots you run by chat, on your own server. The web page in a wide window: two things waiting in Needs you, the Board's live values, the Chief of Staff and the bots as icon tiles with their status, a project's team, and News Monitor's chat with the morning headlines">
+  <img src="docs/screenshots/hero.png" alt="botdot. Ask your Chief of Staff to create and run bots by chat. The Board shows live tiles and work waiting in Needs you, beside the list of bots and their status.">
 </p>
 
 <p align="center">
@@ -11,11 +11,18 @@
   <a href="LICENSE">MIT</a>
 </p>
 
-A messenger-style app for a team of **bots**. Each bot is a Claude Code agent with one job, its own tools, permissions, workspace and schedule. You tell the **Chief of Staff** what you need in a chat, and it makes the bots, runs them and reports back. Anything risky waits for your OK.
+A messenger-style app for a team of **bots**. Each bot has one job, its own tools, permissions, workspace and schedule. Tell the **Chief of Staff** what you need in a chat. It makes the bots, runs them and reports back. Anything risky waits for your OK.
 
-It runs on your own Linux server, each account walled off under rootless Docker and gVisor, with the official Claude Code CLI signed in to your own Claude subscription or API key. No telemetry. You use it in the browser, in the [Android app](#android) or in the [desktop app](#desktop-app) for Windows, Mac and Linux. botdot is free and open source, and there is no hosted version yet: you run it on a server of your own ([FAQ](docs/FAQ.md#is-it-a-hosted-service)).
+botdot is free and open source. Run it on your computer or a Linux server. Each account keeps its own bots, chats and logins. No telemetry.
 
 ## Install
+
+**One model connection is enough.** Sign in with an eligible ChatGPT account, Claude or Google, use an OpenAI project key or an Anthropic API key, or connect a compatible provider. Mistral needs a self-hosted server with the integration enabled. [Check which connection you can use](docs/install-linux.md#connect-one-model). Before running bots unattended on a Claude subscription, [read the terms for automated use](docs/install-linux.md#sign-in-to-claude).
+
+- **On this computer** (preview), the [desktop app](#desktop-app) runs botdot while the computer is awake. Check the memory and disk requirements below.
+- **For phone access or bots that work around the clock**, [install botdot on a Linux server](docs/install-linux.md). Open its address in your browser, the desktop app or the [Android app](#android).
+
+### Linux server
 
 On a fresh Linux VM or VPS (not a container), as a user with `sudo`:
 
@@ -31,18 +38,16 @@ git clone https://github.com/ladrok/bot-dot.git bot-dot-source
 sudo sh bot-dot-source/install.sh
 ```
 
-The installer asks before it installs Docker, rootless Docker and gVisor, checks the signature of botdot's images (about 11 GB), and asks how you reach botdot: a **public domain** or a **Tailscale tailnet**. It ends with a sign-up link: make your passkey, sign in to Claude, and ask for your first bot.
+The installer asks before it installs Docker, rootless Docker and gVisor, checks the signature of botdot's images (about 11 GB), and asks how you reach botdot. Open its sign-up link, make your passkey and connect one model in **Setup**. Choose **Meet your Chief of Staff** to ask for your first bot.
 
 | | |
 | --- | --- |
 | **Server** | Ubuntu 22.04+, Debian 12 or 13, Fedora, RHEL 9 or 10 and its rebuilds; Intel/AMD or ARM; a full VM, not LXC or OpenVZ |
 | **Size** | 4 CPUs, 8 GB RAM recommended, 40 GB disk for one account |
-| **Claude** | Pro, Max, Ultra or an Anthropic API key, per account |
+| **Models** | [One supported connection per account](docs/install-linux.md#connect-one-model) |
 | **Access** | A domain pointed at the server (ports 80, 443, 8443), or Tailscale |
 
-On a Mac or a Windows PC there is no server to set up: the [desktop app](#desktop-app) opens a botdot that runs elsewhere, or runs one on the computer itself (preview: about 16 GB of memory and 40 GB of free disk, and it sleeps with the computer). The server above is for bots that run around the clock.
-
-botdot runs bots unattended: read [Claude Code's legal and compliance page](https://code.claude.com/docs/en/legal-and-compliance) and the [Consumer Terms](https://www.anthropic.com/legal/consumer-terms) first. [Install on Linux](docs/install-linux.md) has the full requirements, the optional services (Composio, Bitwarden, OpenRouter, boat.dev), what the installer changes, updates, backups and uninstalling. Stuck? [Troubleshooting](docs/FAQ.md#troubleshooting).
+[Install on Linux](docs/install-linux.md) has the full requirements, the optional services (Composio, Bitwarden, OpenRouter, boat.dev), what the installer changes, updates, backups and uninstalling. Stuck? [Troubleshooting](docs/FAQ.md#troubleshooting).
 
 ## What it does
 
@@ -76,9 +81,11 @@ Also: scheduled jobs that run a small script when no AI is needed, groups of two
 
 <img src="docs/screenshots/phones.png" alt="botdot on a phone: Home with what needs you, the Board's values and the bots; News Monitor's chat; the Board; Needs you with two cards waiting for an OK">
 
-The [Android app](android/README.md) adds notifications with **Reply** and **Approve**, without Google's push service. Download the `.apk` from the newest `android-v…` release on the [Releases page](https://github.com/ladrok/bot-dot/releases) once; after that it updates itself from your server. The web page works on any phone and installs as an app.
+You need the address of a botdot server your phone can reach. The [Android app](android/README.md) adds notifications with **Reply** and **Approve**, without Google's push service. Download the `.apk` from the newest `android-v…` release on the [Releases page](https://github.com/ladrok/bot-dot/releases) once; after that it updates itself from your server. The web page works on any phone and installs as an app.
 
 ## Desktop app
+
+**Running locally** needs at least **12 GB of memory on Mac or Linux**, **16 GB on Windows** and **40 GB of free disk** (under `/var/lib` on Linux). The bots pause when the computer sleeps, and on Windows when you sign out. A phone needs a [server](#linux-server). If you already have one, just open its address in the app. The local requirements apply only when running botdot on this computer.
 
 | Windows | Mac | Linux |
 | --- | --- | --- |
@@ -86,7 +93,7 @@ The [Android app](android/README.md) adds notifications with **Reply** and **App
 
 <img src="docs/screenshots/desktop-linux.gif" alt="The Linux app: downloading the AppImage, running botdot on the computer itself, making a passkey on the sign-up page and landing in the app">
 
-Your botdot in a window of its own, kept up to date. Without a server it can run botdot on the computer itself (preview): in a VM on a Mac or PC, directly on Linux. The apps are not signed yet ([#1365](https://github.com/ladrok/bot-dot/issues/1365)): on Windows choose **More info → Run anyway**, on a Mac **System Settings → Privacy & Security → Open Anyway**. [Install the desktop app](docs/desktop.md) has the requirements and the details.
+[Check the supported systems](docs/desktop.md#requirements) before installing locally. The apps are not signed yet ([#1365](https://github.com/ladrok/bot-dot/issues/1365)): on Windows choose **More info → Run anyway**, on a Mac **System Settings → Privacy & Security → Open Anyway**. [Install the desktop app](docs/desktop.md) has the requirements and the details.
 
 Screenshots and the recording show demo data.
 

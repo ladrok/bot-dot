@@ -323,7 +323,7 @@ function wireProviderForm(form, claude, save) {
 }
 
 // The key's links and box in root, for Setup and Settings → Models → Claude; redraw draws root again from state.setup.
-function wireClaudeKey(root, c, redraw) {
+function wireClaudeKey(root, c, redraw, changed = redraw) {
   const on = (sel, fn) => { const el = $(sel, root); if (el) el.onclick = fn; };
   const ask = async (call, said, keepOpen = false) => {
     try {
@@ -340,8 +340,8 @@ function wireClaudeKey(root, c, redraw) {
         }
       }
       toastClaude(r.claude, said);
-    } catch (err) { toast(err.message, true); if (keepOpen) return; }
-    redraw();
+    } catch (err) { toast(err.message, true); if (!keepOpen) redraw(); return; }
+    changed();
   };
   on('#claude-key-new', () => { state.setupKey = true; state.setupProvider = false; redraw(); });
   on('#claude-key-cancel', () => { state.setupKey = false; redraw(); });
@@ -379,8 +379,8 @@ function wireClaudeKey(root, c, redraw) {
 }
 // First start, or Claude is known to be signed out and there is no other model connection.
 // A selected plan is managed in Settings.
-const setupModelReady = (s) => (s.modelReady ?? (s.chatgptReady || s.claude?.loggedIn)) || !!claudeUnknown(s.claude);
-const opensSetup = (s) => !!s && (!s.done || (!s.chatgptModel && !setupModelReady(s)));
+const setupModelReady = (s) => s.modelReady ?? !!(s.chatgptReady || (s.claude?.loggedIn && !claudeUnknown(s.claude)));
+const opensSetup = (s) => !!s && (!s.done || (!s.chatgptModel && !claudeUnknown(s.claude) && !setupModelReady(s)));
 
 const PROJECT_KEY_PATH = '/setup/openai-project-key';
 const MISTRAL_KEY_PATH = '/setup/mistral-api-key';
@@ -574,14 +574,14 @@ function wireMistralKey(root, connection, changed) {
 
 // Setup's Claude item: signed in, a check that could not tell (its sentence, and the way to sign in stays), or the step to do.
 // keyOpen: the API key's box is open.
-function claudeSetupItem(c, signingIn, keyOpen = false, hasProjectKey = false, hasPlan = false) {
-  const signIn = c.installed === false || signingIn ? '' : `<button class="btn${hasProjectKey || hasPlan ? '' : ' primary'}" id="claude-login">${tr('Sign in to Claude')}</button>`;
+function claudeSetupItem(c, signingIn, keyOpen = false, hasAlternatives = false) {
+  const signIn = c.installed === false || signingIn ? '' : `<button class="btn${hasAlternatives ? '' : ' primary'}" id="claude-login">${tr('Sign in to Claude')}</button>`;
   const keys = claudeKeyActions(c, signingIn || keyOpen);
-  const links = (list) => list.join(' · ');
+  const links = (list) => list.join(' ');
   if (claudeUnknown(c)) return setupItem({ state: 'todo', icon: '✳︎', title: 'Claude', body: esc(claudeUnknown(c)), action: [signIn, links(keys)].filter(Boolean).join(' ') });
-  if (hasPlan && !c.loggedIn) return setupItem({
+  if (hasAlternatives && !c.loggedIn) return setupItem({
     state: 'off', icon: '✳︎', title: 'Claude',
-    body: c.installed === false ? tr("Claude Code isn't installed on this machine.") : tr('Signed out'),
+    body: c.installed === false ? tr("Claude Code isn't installed on this machine.") : claudeProviderNote(c) + claudeKeyNote(c),
     action: [signIn, links(keys)].filter(Boolean).join(' '),
   });
   if (claudeOnOwn(c)) return setupItem({ state: 'ok', icon: '✳︎', title: 'Claude', body: claudeOnOwn(c) + claudeProviderNote(c), action: links(keys) });
@@ -595,8 +595,7 @@ function claudeSetupItem(c, signingIn, keyOpen = false, hasProjectKey = false, h
     })
     : setupItem({
       state: 'todo', icon: '✳︎', title: tr('Sign in to Claude'),
-      body: hasProjectKey ? (c.installed === false ? tr('Not connected') : tr("Not signed in, so Claude's models can't run."))
-        : c.installed === false ? tr("Claude Code isn't installed on this machine, so bots can't run.") : `${tr('Your bots run on your Claude subscription. Sign in once; it stays signed in.')}${claudeHasKeys(c) ? ` ${tr('Or run them on an Anthropic API key.')}` : ''}${claudeKeyNote(c)}${claudeProviderNote(c)}`,
+      body: c.installed === false ? tr("Claude Code isn't installed on this machine, so bots can't run.") : `${tr('Your bots run on your Claude subscription. Sign in once; it stays signed in.')}${claudeHasKeys(c) ? ` ${tr('Or run them on an Anthropic API key.')}` : ''}${claudeKeyNote(c)}${claudeProviderNote(c)}`,
       action: [signIn, links(keys)].filter(Boolean).join(' '),
     });
 }
@@ -616,27 +615,31 @@ function drawSetup() {
   const signingIn = !!state.setupLogin;
 
   const ready = setupModelReady(s);
+  const justConnected = ready && !s.done && $('#setup-done', root)?.disabled;
+  function connectionItem(title, connection, line, controls) {
+    const { status } = connection;
+    return setupItem({
+      state: status === 'ready' ? 'ok' : ['invalid', 'limited'].includes(status) ? 'todo' : 'off',
+      icon: '', title, body: (status === 'disconnected' ? '' : esc(line(connection))) + controls,
+    });
+  }
   const projectKey = s.openaiProjectKey;
-  const project = state.features?.includes('openai-project-key') && projectKey ? setupItem({
-    state: ['ready', 'limited'].includes(projectKey.status) ? 'ok' : 'todo', icon: '', title: tr('OpenAI project key'),
-    body: `<span data-project-key-status>${esc(projectKeyLine(projectKey))}</span><div data-openai-project-key></div>`,
-  }) : '';
+  const project = state.features?.includes('openai-project-key') && projectKey
+    ? connectionItem(tr('OpenAI project key'), projectKey, projectKeyLine, '<div data-openai-project-key></div>') : '';
   const mistralKey = s.mistralApiKey;
-  const mistral = state.features?.includes('mistral-api-key') && mistralKey ? setupItem({
-    state: ['ready', 'limited'].includes(mistralKey.status) ? 'ok' : 'todo', icon: '', title: 'Mistral',
-    body: `<span data-mistral-key-status>${esc(projectKeyLine(mistralKey))}</span><div data-mistral-api-key></div>`,
-  }) : '';
+  const mistral = state.features?.includes('mistral-api-key') && mistralKey
+    ? connectionItem('Mistral', mistralKey, projectKeyLine, '<div data-mistral-api-key></div>') : '';
   const googleSignIn = s.agyGoogle;
-  const google = state.features?.includes('agy-google') && googleSignIn ? setupItem({
-    state: ['ready', 'limited'].includes(googleSignIn.status) ? 'ok' : googleSignIn.status === 'unavailable' ? 'off' : 'todo', icon: '', title: 'Google',
-    body: `<span data-google-status>${esc(googleLine(googleSignIn))}</span><div data-google-sign-in></div>`,
-  }) : '';
+  const google = state.features?.includes('agy-google') && googleSignIn
+    ? connectionItem('Google', googleSignIn, googleLine, '<div data-google-sign-in></div>') : '';
   const responses = state.features?.includes('custom-responses') && Array.isArray(s.customResponses) ? setupItem({
-    state: s.customResponses.some(({ status }) => status !== 'invalid') ? 'ok' : 'off', icon: '', title: customConnectionsTitle(),
+    state: s.customResponses.some(({ status }) => status !== 'ready') ? 'todo' : s.customResponses.length ? 'ok' : 'off', icon: '', title: customConnectionsTitle(),
     body: '<div data-custom-responses></div>',
   }) : '';
   const keyOpen = !!state.setupKey && !signingIn;
-  const claude = claudeSetupItem(c, signingIn, keyOpen, !!(project || mistral || (google && googleSignIn.status !== 'unavailable') || responses), !!s.chatgpt) + (keyOpen ? claudeKeyBox(false) : '') + (state.setupProvider && !signingIn ? claudeProviderBox(false) : '');
+  const alternatives = !!(s.chatgpt || project || mistral || (google && googleSignIn.status !== 'unavailable') || responses);
+  const claude = claudeSetupItem(c, signingIn, keyOpen, alternatives)
+    + (keyOpen ? claudeKeyBox(false) : '') + (state.setupProvider && !signingIn ? claudeProviderBox(false) : '');
   const loginBox = signingIn ? `<div class="card setup-login">
       <ol>
         <li><a class="btn primary" href="${esc(state.setupLogin.url)}" target="_blank" rel="noopener">${tr('Open the sign-in page')}</a><span class="muted">${tr('Sign in, allow access, and copy the code it shows.')}</span></li>
@@ -644,6 +647,27 @@ function drawSetup() {
       </ol>
       <button class="link-btn muted" id="claude-cancel">${tr('Cancel')}</button>
     </div>` : '';
+
+  // Keep saved connections, failed checks and unfinished sign-ins in view, even when another model is ready.
+  const main = [], other = [], unavailable = [];
+  function choice(html, unused, missing = false) {
+    if (!html) return;
+    if (missing) unavailable.push(html);
+    else if (ready && unused) other.push(html);
+    else main.push(html);
+  }
+  if (s.chatgpt) choice('<div id="chatgpt-setup"></div>', !s.chatgpt.connections.length && !s.chatgpt.signingIn && !['failed', 'denied'].includes(s.chatgpt.signInResult));
+  choice(claude + loginBox, !c.loggedIn && !c.error && !c.apiKey && !claudeProviders(c).length && !signingIn && !keyOpen && !state.setupProvider, c.installed === false);
+  choice(project, projectKey?.status === 'disconnected');
+  choice(mistral, mistralKey?.status === 'disconnected');
+  choice(google, googleSignIn?.status === 'disconnected' && !googleSignIn.signIn, googleSignIn?.status === 'unavailable');
+  choice(responses, !s.customResponses?.length);
+  const fold = (label, items) => items.length ? `<details class="setup-fold"><summary>${label}</summary>${items.join('')}</details>` : '';
+  const finishBlock = `<div class="setup-next">
+    ${chiefNameSetupItem(s, $('#chief-name', root)?.value)}
+    <span class="req-error" role="alert" id="setup-save-error" hidden></span>
+    <button class="btn primary" id="setup-done" ${ready ? '' : 'disabled'}>${s.done ? tr('Back to your bots') : tr('Meet your Chief of Staff')}</button>
+  </div>`;
 
   const computers = !s.docker?.ok
     ? setupItem({ state: 'off', icon: '🖥', title: tr('Bot computers'), body: tr("{why}, so bots can't have their own desktop. Everything else works.", { why: esc(s.docker?.error || tr('Docker is not available')) }) })
@@ -687,44 +711,48 @@ function drawSetup() {
 
   root.innerHTML = `
     ${PAGE_BACK}
-    <div class="section-head"><div><h1>${tr('Setup')}</h1>${ready || project || responses || s.chatgpt ? '' : `<p>${tr('One step and botdot is ready.')}</p>`}</div></div>
-    ${s.chatgpt ? '<div id="chatgpt-setup"></div>' : ''}
-    ${claude}${loginBox}${project}${mistral}${google}${responses}
-    ${chiefNameSetupItem(s, $('#chief-name', root)?.value)}
-    ${adv ? computers : ''}${phone}${tz}
-    ${adv ? `<h3 class="page-sub">${tr('Extras')}</h3>
-    ${extras.join('')}` : ''}
+    <div class="section-head"><div><h1>${tr('Setup')}</h1></div></div>
+    <div class="setup-connections">
+      <h2 class="page-sub">${ready ? tr('Model connected') : tr('Choose one model connection')}</h2>
+      ${ready ? finishBlock : ''}
+      ${main.join('')}
+      ${ready ? '' : finishBlock}
+      ${fold(tr('Other connections'), other)}
+      ${fold(tr('Unavailable connections'), unavailable)}
+      <details class="setup-fold">
+        <summary>${tr('More options')}</summary>
+        ${adv ? computers : ''}${phone}${tz}
+        ${adv ? `<h3 class="page-sub">${tr('Extras')}</h3>
+        ${extras.join('')}` : ''}
+      </details>
+    </div>
     ${botStatesCard()}
-    ${state.bots.length ? '' : `<p class="muted settings-hint">${tr('Moving from another botdot?')} <button type="button" class="link-btn" id="restore-open">${tr('Restore a backup')}</button></p>`}
-    <div class="settings-foot"><span class="req-error" role="alert" id="setup-save-error" hidden></span>
-      <button class="btn primary" id="setup-done" ${ready ? '' : 'disabled'}>${s.done ? tr('Back to your bots') : tr('Meet your Chief of Staff')}</button></div>`;
+    ${state.bots.length ? '' : `<p class="muted settings-hint">${tr('Moving from another botdot?')} <button type="button" class="link-btn" id="restore-open">${tr('Restore a backup')}</button></p>`}`;
 
+  if (justConnected) {
+    root.scrollTop = 0;
+    $('#setup-done', root).focus({ preventScroll: true });
+  }
   const redraw = () => drawSetup();
   const onClick = (sel, fn) => { const el = $(sel, root); if (el) el.onclick = fn; };
-  wireClaudeKey(root, c, redraw);
+  // Only GET /setup knows whether a change made this account ready.
+  const reload = () => renderSetup(true);
+  wireClaudeKey(root, c, redraw, reload);
   if (s.chatgpt) drawChatgptCard($('#chatgpt-setup', root), true);
   const customArea = $('[data-custom-responses]', root);
-  if (customArea) wireCustomResponses(customArea, s.customResponses, async () => {
-    state.setup = await api('/setup');
-    const card = customArea.closest('.setup-item');
-    const connected = state.setup.customResponses.some(({ status }) => status !== 'invalid');
-    card.classList.toggle('ok', connected);
-    card.classList.toggle('off', !connected);
-    $('.setup-mark', card).textContent = connected ? '✓' : '–';
-    $('#setup-done', root).disabled = !setupModelReady(state.setup);
-  });
-  wireOpenAIProjectKey(root, projectKey, async (status, error) => {
-    if (!error) { await renderSetup(true); return; }
-    $('[data-project-key-status]', root).textContent = projectKeyLine(status);
-  });
-  wireMistralKey(root, mistralKey, async (status, error) => {
-    if (!error) { await renderSetup(true); return; }
-    $('[data-mistral-key-status]', root).textContent = projectKeyLine(status);
-  });
-  wireGoogleSignIn($('[data-google-sign-in]', root), googleSignIn, async (status, error) => {
-    if (!error) { await renderSetup(true); return; }
-    $('[data-google-status]', root).textContent = googleLine(status);
-  });
+  if (customArea) wireCustomResponses(customArea, s.customResponses, reload);
+  // A refused new key leaves the editor and its error in place. A failed check can also invalidate a saved
+  // connection, in which case refresh the account readiness and keep the error beside the updated controls.
+  const afterConnectionChange = (before, selector) => async (status, error) => {
+    if (!error) return reload();
+    if (status.status === before.status) return;
+    await reload();
+    const message = $(selector + ' [role="status"]', root);
+    if (message) { message.textContent = error; message.hidden = false; }
+  };
+  wireOpenAIProjectKey(root, projectKey, afterConnectionChange(projectKey, '[data-openai-project-key]'));
+  wireMistralKey(root, mistralKey, afterConnectionChange(mistralKey, '[data-mistral-api-key]'));
+  wireGoogleSignIn($('[data-google-sign-in]', root), googleSignIn, afterConnectionChange(googleSignIn, '[data-google-sign-in]'), true);
   onClick('#restore-open', openRestoreDialog);
   onClick('#claude-login', async (e) => {
     e.target.disabled = true;
@@ -781,7 +809,7 @@ function drawSetup() {
   $$('[data-setup-go]', root).forEach((b) => (b.onclick = () => setView(b.dataset.setupGo)));
   onClick('#setup-done', async ({ currentTarget: button }) => {
     if (button.ariaDisabled === 'true') return;
-    button.ariaDisabled = 'true'; // keep the sticky action in place while saving
+    button.ariaDisabled = 'true'; // keep the action focused while saving
     const field = $('#chief-name', root);
     if (field) field.readOnly = true;
     const error = $('#setup-save-error', root);
@@ -799,11 +827,9 @@ function drawSetup() {
 function chiefNameSetupItem(s, draft) {
   if (s.done) return '';
   const name = draft ?? (s.chiefName && s.chiefName !== 'Chief of Staff' ? s.chiefName : '');
-  return setupItem({
-    state: s.chiefNameAsked ? 'ok' : 'todo', icon: '🧭', title: tr('Name your Chief of Staff'),
-    body: tr('It runs your team of bots and talks with you. Leave it empty to keep “Chief of Staff”. You can ask it for another name any time.'),
-    action: `<input type="text" id="chief-name" class="setup-name" maxlength="40" placeholder="${tr('Chief of Staff')}" autocomplete="off" value="${esc(name)}">`,
-  });
+  return `<label class="field">${tr('Chief of Staff name (optional)')}
+    <input type="text" id="chief-name" class="setup-name" maxlength="40" placeholder="${tr('Chief of Staff')}" autocomplete="off" value="${esc(name)}">
+  </label>`;
 }
 // A first visit waits for confirmation. Someone returning to Setup can still leave during an outage.
 async function finishSetup() {

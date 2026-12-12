@@ -46,10 +46,12 @@ test('web: Setup shows the sentence of a check that could not tell, not the step
   assert.match(ctx.claudeSetupItem(NONE, false), /Claude Code isn&#39;t installed|Claude Code isn't installed/);
   assert.doesNotMatch(ctx.claudeSetupItem(NONE, false), /id="claude-login"/);
   const draw = cut('function drawSetup()', "onClick('#restore-open'");
-  assert.equal(ctx.setupModelReady({ claude: UNKNOWN }), true, 'the way back to the bots is open');
+  assert.equal(ctx.setupModelReady({ claude: UNKNOWN }), false, 'an older server’s failed check is not a connection');
   assert.equal(ctx.setupModelReady({ claude: OUT, modelReady: true }), true, 'another working connection is enough');
   assert.equal(ctx.setupModelReady({ claude: OUT, chatgptReady: true }), true, 'a server that only supplies plan readiness still works');
   assert.equal(ctx.setupModelReady({ claude: OUT, modelReady: false }), false);
+  assert.equal(ctx.setupModelReady({ done: false, claude: UNKNOWN, modelReady: false }), false, 'a failed check cannot override the server');
+  assert.equal(ctx.opensSetup({ done: true, claude: UNKNOWN, modelReady: false }), false, 'an inconclusive check leaves existing accounts alone');
   assert.match(draw, /id="setup-done" \$\{ready \? '' : 'disabled'\}/);
 });
 

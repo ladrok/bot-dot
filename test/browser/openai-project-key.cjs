@@ -69,7 +69,7 @@ const { projectKeyProvider, firstKey, secondKey, badKey, model } = require('../f
     await chatgpt.getByRole('button', { name: 'Continue with ChatGPT' }).waitFor();
     await models.locator('#custom-responses').getByText('Custom model connections', { exact: true }).waitFor();
     assert.deepEqual(await models.locator('.model-settings > details > summary > b').allTextContents(),
-      ['Claude', 'ChatGPT', 'Providers', 'Custom model connections', 'Voice conversation']);
+      ['Claude', 'ChatGPT', 'Google', 'Providers', 'Custom model connections', 'Voice conversation']);
     await shot('models-connections', models);
     const settings = chatgpt.locator('#openai-project-key');
     assert.equal(await settings.count(), 1);

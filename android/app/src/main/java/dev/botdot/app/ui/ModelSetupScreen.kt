@@ -67,63 +67,106 @@ fun ModelSetupScreen(api: Api, allowsCustomChat: Boolean, onSettings: () -> Unit
             catch (_: Exception) { /* Setup can continue with the server's time zone. */ }
         }
     }
+    val scroll = rememberScrollState()
+    LaunchedEffect(setup?.canFinishModelSetup) {
+        if (setup?.canFinishModelSetup == true) scroll.scrollTo(0)
+    }
     Scaffold(containerColor = p.bg, topBar = { TopAppBar(title = { Text(tr("Setup")) }) }) { pad ->
-        Column(Modifier.padding(pad).fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(Space.s16),
+        Column(Modifier.padding(pad).fillMaxSize().imePadding().verticalScroll(scroll).padding(Space.s16),
             verticalArrangement = Arrangement.spacedBy(Space.s16)) {
-            setup?.openaiProjectKey?.let { key ->
-                FoldSection(tr("OpenAI project key"), key.label, startOpen = true) {
-                    ModelApiKeyControls(api, ModelKeyConnection.OpenAI, key) { updated ->
-                        setup = setup?.copy(openaiProjectKey = updated)
-                        load()
-                    }
-                }
+            val info = setup
+            val connected = info?.canFinishModelSetup == true
+            val asksName = info != null && !info.done && !info.chiefNameAsked
+            val finishSetup: @Composable () -> Unit = {
+                if (asksName) Field(name, { name = it.take(ChiefName.MAX) },
+                    label = { Text(tr("Chief of Staff name (optional)")) }, placeholder = { Text(ChiefName.role) },
+                    singleLine = true, modifier = Modifier.fillMaxWidth())
+                Button(modifier = Modifier.fillMaxWidth(), enabled = connected && !finishing,
+                    colors = ButtonDefaults.buttonColors(containerColor = p.ink, contentColor = p.inkText),
+                    onClick = {
+                        if (info?.done == true) { onDone(); return@Button }
+                        finishing = true
+                        scope.launch {
+                            try { api.finishSetup(name.takeIf { asksName }); onDone() }
+                            catch (e: CancellationException) { throw e }
+                            catch (e: Exception) { error = e.message ?: tr("Couldn't save") }
+                            finally { finishing = false }
+                        }
+                    }) { Text(if (info?.done == true) tr("Back to your bots") else tr("Meet your Chief of Staff")) }
             }
-            setup?.chatgpt?.let { plan ->
-                ChatgptControls(api, plan, inSetup = true, onChanged = { scope.launch { load() } })
-            }
-            setup?.mistralApiKey?.let { key ->
-                FoldSection("Mistral", key.label, startOpen = true) {
-                    ModelApiKeyControls(api, ModelKeyConnection.Mistral, key) { updated ->
-                        setup = setup?.copy(mistralApiKey = updated)
-                        load()
-                    }
-                }
-            }
-            setup?.agyGoogle?.let { google ->
-                FoldSection("Google", google.label, startOpen = true) {
-                    GoogleSignInControls(api, google) { updated ->
-                        setup = setup?.copy(agyGoogle = updated)
-                        load()
-                    }
-                }
-            }
-            setup?.customResponses?.let { connections ->
-                FoldSection(customConnectionsTitle(allowsCustomChat), startOpen = true) {
-                    CustomResponsesControls(api, connections, allowsCustomChat) { updated ->
-                        setup = setup?.copy(customResponses = updated)
-                        load()
-                    }
-                }
-            }
-            SecondaryButton(onClick = onSettings) { Text(tr("Claude settings"), color = p.text) }
-            val asksName = setup?.chiefNameAsked == false
-            if (asksName) Field(name, { name = it.take(ChiefName.MAX) }, label = { Text(ChiefName.question) },
-                placeholder = { Text(ChiefName.role) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             if (error.isNotBlank()) {
                 Text(error, color = p.warnText, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 if (setup == null) TextButton(onClick = { scope.launch { load() } }) { Text(tr("Try again")) }
             }
-            Button(enabled = setup?.canFinishModelSetup == true && !finishing,
-                colors = ButtonDefaults.buttonColors(containerColor = p.ink, contentColor = p.inkText),
-                onClick = {
-                    finishing = true
-                    scope.launch {
-                        try { api.finishSetup(name.takeIf { asksName }); onDone() }
-                        catch (e: CancellationException) { throw e }
-                        catch (e: Exception) { error = e.message ?: tr("Couldn't save") }
-                        finally { finishing = false }
-                    }
-                }) { Text(tr("Meet your Chief of Staff")) }
+            if (info != null) {
+                Text(if (connected) tr("Model connected") else tr("Choose one model connection"), color = p.text,
+                    style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                if (connected) finishSetup()
+                ModelConnections(api, info, allowsCustomChat, onSettings) { scope.launch { load() } }
+                if (!connected) finishSetup()
+            }
+        }
+    }
+}
+
+/** Only unused connections fold away. A failed check or a sign-in in progress still needs its controls. */
+@Composable
+private fun ModelConnections(api: Api, info: SetupInfo, allowsCustomChat: Boolean, onSettings: () -> Unit, reload: () -> Unit) {
+    val p = LocalPaper.current
+    val main = mutableListOf<@Composable () -> Unit>()
+    val other = mutableListOf<@Composable () -> Unit>()
+    fun choice(unused: Boolean, content: @Composable () -> Unit) {
+        if (info.canFinishModelSetup && unused) other.add(content) else main.add(content)
+    }
+    fun keyChoice(provider: ModelKeyConnection, title: String, key: ModelApiKey?) {
+        if (key == null) return
+        val unused = key.status == "disconnected"
+        choice(unused) {
+            FoldSection(title, startOpen = true) {
+                if (!unused) Hint(key.label)
+                ModelApiKeyControls(api, provider, key) { reload() }
+            }
+        }
+    }
+    keyChoice(ModelKeyConnection.OpenAI, tr("OpenAI project key"), info.openaiProjectKey)
+    info.chatgpt?.let { plan ->
+        choice(plan.connections.isEmpty() && !plan.signingIn && plan.signInResult !in listOf("denied", "failed")) {
+            ChatgptControls(api, plan, inSetup = true, onChanged = reload)
+        }
+    }
+    keyChoice(ModelKeyConnection.Mistral, "Mistral", info.mistralApiKey)
+    val google = info.agyGoogle
+    if (google != null && google.available) {
+        choice(google.status == "disconnected" && google.signIn == null) {
+            FoldSection("Google", startOpen = true) {
+                if (google.status != "disconnected") Hint(google.label)
+                GoogleSignInControls(api, google) { reload() }
+            }
+        }
+    }
+    info.customResponses?.let { connections ->
+        choice(connections.isEmpty()) {
+            FoldSection(customConnectionsTitle(allowsCustomChat), startOpen = true) {
+                CustomResponsesControls(api, connections, allowsCustomChat) { reload() }
+            }
+        }
+    }
+    val claude = info.claude
+    if (claude.installed) {
+        choice(!claude.loggedIn && claude.error.isNullOrBlank() && claude.apiKey == null && claude.savedProviders.isEmpty()) {
+            claude.error?.let { Text(it, color = p.warnText) }
+            SecondaryButton(onClick = onSettings) { Text(tr("Claude settings"), color = p.text) }
+        }
+    }
+    main.forEach { it() }
+    if (other.isNotEmpty()) FoldSection(tr("Other connections")) { other.forEach { it() } }
+    if (google?.available == false || !claude.installed) {
+        FoldSection(tr("Unavailable connections")) {
+            if (google?.available == false) {
+                Text("Google", color = p.text)
+                Hint(google.reason)
+            }
+            if (!claude.installed) Hint(tr("Claude Code isn't installed on this machine."))
         }
     }
 }

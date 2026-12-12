@@ -941,8 +941,6 @@ img.shot { display: block; max-width: 100%; border-top: 1px solid var(--line); }
 .catalog-line { font-size: var(--fs-12); color: var(--faint); line-height: 1.5; }
 .catalog-line .link-btn { color: var(--muted); }
 .warn-text { color: var(--warn-text); }
-#view-setup:has(#setup-done:enabled) { padding-bottom: 0; }
-#view-setup .settings-foot:has(#setup-done:enabled) { position: sticky; bottom: 0; background: var(--bg); padding: var(--sp-12) 0 calc(var(--sp-16) + env(safe-area-inset-bottom)); }
 .settings-foot { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-12); margin-top: var(--sp-4); }
 
 /* vault */
@@ -1810,6 +1808,25 @@ div.field .hint { font-weight: 400; color: var(--faint); }
 .faint-strike { color: var(--faint); text-decoration: line-through; }
 
 /* Setup */
+#view-setup > * { max-width: 760px; }
+.setup-connections { margin-bottom: var(--sp-24); overflow-wrap: anywhere; }
+.setup-connections .page-sub { margin-top: 0; font-size: var(--fs-16); }
+.setup-connections .setup-item { padding-block: var(--sp-12); }
+.setup-connections .btn.sm, .setup-next label { font-size: var(--fs-14); }
+.setup-connections .link-btn, .setup-connections .btn:not(.primary) { color: var(--text); }
+.setup-connections .setup-body { grid-column: 1 / -1; min-width: 0; }
+.setup-connections .setup-mark { display: none; }
+.setup-connections .todo h3 { color: var(--warn-text); }
+.setup-connections .setup-actions { margin-top: var(--sp-4); gap: var(--sp-8) var(--sp-16); }
+.setup-connections .setup-actions:only-child { margin-top: 0; }
+.setup-connections .provider-actions { flex-wrap: wrap; }
+.setup-connections .setup-actions > label { min-width: 0; max-width: 100%; }
+.setup-connections button, .setup-connections input, .setup-connections select, .setup-connections .btn, .setup-connections summary {
+  min-width: 44px; max-width: 100%; min-height: 44px; white-space: normal;
+}
+.setup-next { display: grid; justify-items: start; gap: var(--sp-12); margin-block: var(--sp-16) var(--sp-24); }
+.setup-next label { width: 100%; }
+.setup-fold > summary { padding-block: var(--sp-12); cursor: pointer; font-weight: 600; }
 .setup-item { display: grid; grid-template-columns: 28px 1fr; gap: var(--sp-12); padding: var(--sp-16) var(--sp-16); margin-bottom: var(--sp-12); align-items: start; }
 .setup-mark { width: 24px; height: 24px; border-radius: var(--r-pill); display: grid; place-items: center; font-size: var(--fs-12); font-weight: 600; background: var(--sunk); color: var(--faint); }
 .setup-item.ok .setup-mark { background: var(--ok-soft); color: var(--ok-text); }

@@ -31,6 +31,7 @@ async function readFails(page, srv) {
 
   // Refresh after a time zone change. Keep using the valid form while the read is down.
   await page.route('**/api/setup?fresh', route => route.fulfill(unavailable));
+  await setup.getByText('More options', { exact: true }).click();
   await page.locator('#tz-use').click();
   await setup.getByRole('alert').waitFor();
   assert.ok(await name.isVisible(), 'a failed refresh keeps the last usable form');
@@ -118,6 +119,7 @@ async function lostReply(page, srv, loseCheck = false) {
     assert.equal((await srv.api('/setup')).data.done, true);
     await page.unroute('**/api/setup');
     // A successful refresh of the form can learn about that save before the owner retries.
+    await page.locator('#view-setup').getByText('More options', { exact: true }).click();
     await page.locator('#tz-use').click();
     await page.locator('#chief-name').waitFor({ state: 'detached' });
     await page.locator('#setup-done').click();

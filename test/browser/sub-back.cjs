@@ -16,7 +16,9 @@ const { startServer } = require('../helpers');
     page.on('pageerror', (e) => errors.push(e.message));
     const back = page.locator('#view-vault .sub-back');
 
+    await srv.api('/settings', { method: 'PUT', body: { advanced: true } });
     await page.goto(`${srv.base}/#setup`);
+    await page.locator('#view-setup').getByText('More options', { exact: true }).click();
     await page.locator('#view-setup [data-setup-go="vault"]').click();
     await back.waitFor();
     assert.equal((await back.innerText()).trim(), 'Setup');

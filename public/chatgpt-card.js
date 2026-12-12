@@ -94,9 +94,9 @@ function chatgptMarkup(plan, inSetup) {
 
 async function refreshChatgptStatus(inSetup) {
   if (inSetup) {
+    const ready = setupModelReady(state.setup);
     state.setup = await api('/setup');
-    const finish = $('#setup-done');
-    if (finish) finish.disabled = !setupModelReady(state.setup);
+    if ($('#setup-done') && ready !== setupModelReady(state.setup)) drawSetup();
   } else {
     state.setup.chatgpt = await api('/setup/chatgpt');
   }
@@ -121,7 +121,7 @@ function drawChatgptCard(root, inSetup = false) {
       Object.assign(state, { settings: cfg.settings, models: cfg.models, efforts: cfg.efforts, catalog: cfg.catalog, providers: cfg.providers });
       if (!inSetup) redrawDefaultModel($('#view-settings'));
     }
-    drawChatgptCard(root, inSetup);
+    if (root.isConnected) drawChatgptCard(root, inSetup);
   };
   const poll = () => { chatgptTimer = setTimeout(() => refresh(false, true).catch(poll), 1500); };
   if (plan.signingIn) poll();
@@ -186,10 +186,8 @@ function drawChatgptCard(root, inSetup = false) {
         const { revoked } = await api('/setup/chatgpt/' + id, { method: 'DELETE' });
         if (!revoked) chatgptError = tr('Disconnect botdot in ChatGPT Settings to finish signing out.');
       } else if (action === 'select') {
-        const name = $('#chief-name')?.value;
         await api('/setup', { method: 'PUT', body: { chatgptModel: $('[data-plan-model]', root).value } });
         await renderSetup(true);
-        if (name !== undefined && $('#chief-name')) $('#chief-name').value = name;
         return;
       }
     } catch (error) { chatgptError = error.message; }
@@ -204,8 +202,8 @@ async function chatgptChanged() {
   const inSetup = state.view === 'setup';
   const [, cfg] = await Promise.all([refreshChatgptStatus(inSetup), api('/settings')]);
   Object.assign(state, { settings: cfg.settings, models: cfg.models, efforts: cfg.efforts, catalog: cfg.catalog, providers: cfg.providers });
-  if (inSetup) drawChatgptCard(setup, true);
-  else if (settings) { redrawDefaultModel($('#view-settings')); chatgptInSettings(); }
+  if (inSetup && setup?.isConnected) drawChatgptCard(setup, true);
+  if (!inSetup && settings) { redrawDefaultModel($('#view-settings')); chatgptInSettings(); }
 }
 
 async function loadChatgptSettings() {

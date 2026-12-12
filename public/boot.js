@@ -92,6 +92,9 @@ document.addEventListener('click', (e) => {
   const settingsRead = api('/settings').catch(() => null);
   state.bootSettings = settingsRead;
   await loadFeatures();
+  // Requests can finish while the parser still waits on groups.js or another view (#2231).
+  // Keep the parallel reads above, but draw only once every script has run.
+  if (document.readyState === 'loading') await new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, { once: true }));
   await I18n.sync(api, state.features, settingsRead.then((s) => s || Promise.reject(new Error('no settings')))); // the account's language (#645): the page loads again when it changed
   // A document's own tab (#348): the document alone, none of the app.
   if (location.hash.startsWith('#doc/')) return DocPage.show(location.hash, docPageTools());

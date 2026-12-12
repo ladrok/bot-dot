@@ -125,8 +125,7 @@ document.getElementById('add').onclick = () => {
     await phone.locator('[data-app-do="remove"]').click();
     await phone.locator('#view-dashboard [data-app-tile]').waitFor({ state: 'detached', timeout: 20000 });
     assert.equal((await owner.get(`/api/bots/${bot.id}/pages`)).data.pages.length, 1);
-    // (main's list.js asks for categoryNames before groups.js defines it, with or without this change: not what is checked here)
-    assert.deepEqual(errors.filter((e) => !/categoryNames is not defined/.test(e)), []);
+    assert.deepEqual(errors, []);
     console.log('PASS  app card in the browser');
   } finally {
     await browser?.close();

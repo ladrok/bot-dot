@@ -33,6 +33,7 @@ class AppCardsTest {
     private class Source : AppDataSource {
         var data: JsonElement = JsonNull
         var rev: String? = null
+        val bases = mutableListOf<String?>()
         var n = 0
         val log = mutableListOf<String>()
         var failReads = false
@@ -42,11 +43,13 @@ class AppCardsTest {
             if (failReads) throw IllegalStateException("offline")
             return AppDataRead(data.takeIf { it !is JsonNull }, rev)
         }
-        override suspend fun save(botId: String, slug: String, data: JsonElement, source: String): String? {
+        override suspend fun save(botId: String, slug: String, data: JsonElement, source: String, base: String?): AppSaved {
+            bases += base
             log += "PUT $botId/$slug $data $source"
+            if (failSave == "conflict") throw ApiException("conflict", 409)
             failSave?.let { throw IllegalStateException(it) }
             this.data = data; rev = "rev${++n}"
-            return rev
+            return AppSaved(rev = rev, version = "v$n")
         }
         fun saved(d: JsonElement, r: String) { data = d; rev = r }
     }
@@ -430,5 +433,41 @@ class AppCardsTest {
         store.handle(FeedEvent("1.2", "page-data", buildJsonObject { put("botId", "b1"); put("slug", "groceries"); put("rev", "rev-x"); put("source", store.appData.me) }))
         settle { false }
         assertEquals(1, heard.size, "this device's own save is not told back")
+    }
+
+    @Test fun savesFollowTheLastAcceptedVersionAndReset() = runTest {
+        val (data, source) = setup(Source())
+        val f = data.frame()
+        f.frame.loaded()
+        runCurrent()
+        for (i in 1..3) {
+            if (i == 3) data.reset("b1", "groceries", "after-reset")
+            f.frame.save(obj("items", i))
+            advanceTimeBy(AppCards.SAVE_AFTER_MS + 1)
+            runCurrent()
+        }
+        assertEquals(listOf(null, "v1", "after-reset"), source.bases)
+    }
+
+    @Test fun conflictingEditStaysUntilTheLastFrameCloses() = runTest {
+        val (data, source) = setup(Source())
+        val f = data.frame()
+        f.frame.loaded()
+        runCurrent()
+        source.failSave = "conflict"
+        source.saved(obj("items", 2), "other")
+        f.frame.save(obj("items", 1))
+        advanceTimeBy(AppCards.SAVE_AFTER_MS + 1)
+        runCurrent()
+        val second = data.frame()
+        second.frame.loaded()
+        runCurrent()
+        assertEquals(obj("items", 1), second.heard.single())
+        second.frame.release()
+        f.frame.release()
+        val reopened = data.frame()
+        reopened.frame.loaded()
+        runCurrent()
+        assertEquals(obj("items", 2), reopened.heard.single())
     }
 }

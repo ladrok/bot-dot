@@ -306,3 +306,31 @@ test('a reset from this device hands nothing kept to every frame of the page her
   assert.equal(p.log.api.filter((c) => c[0] === 'PUT').length, 0, 'the waiting save is dropped');
   assert.equal(p.stored.data, null);
 });
+
+test('a stale edit stays available after a conflict and never silently replaces the winning edit', async () => {
+  const p = page({ features: ['app-tiles', 'app-data-version'] });
+  const bases = [];
+  p.ctx.api = async (_, options) => {
+    if (!options) return { data: [], rev: null, version: 'v1' };
+    bases.push(options.body.base);
+    if (bases.length === 1) return { rev: 'r2', version: 'v2' };
+    throw Object.assign(new Error('Copy your changes.'), { status: 409 });
+  };
+  const f = held(p);
+  await f.load();
+  f.say({ botdot: 'save', data: ['milk'] });
+  await p.run();
+  f.say({ botdot: 'save', data: ['milk', 'pears'] });
+  await p.run();
+  assert.deepEqual(bases, ['v1', 'v2']);
+  assert.deepEqual(p.log.toasts, [['Copy your changes.', true]]);
+  await p.AppFrame.told({ botId: 'b1', slug: 'groceries', source: 'other' });
+  const again = held(p);
+  await again.load();
+  assert.deepEqual(again.heard[0][0].data, ['milk', 'pears']);
+  f.el.isConnected = again.el.isConnected = false;
+  p.ctx.api = async () => ({ data: ['milk', 'oranges'], rev: 'r3', version: 'v3' });
+  const reopened = held(p);
+  await reopened.load();
+  assert.deepEqual(reopened.heard[0][0].data, ['milk', 'oranges']);
+});

@@ -19,6 +19,7 @@ const state = {
   botStreams: [], // the streams of the bot's runs that are going (bot-chat.js followBotRuns)
   chatNew: false,
   chats: [],
+  get questionChat() { return this.chats.find((c) => c.firstQuestion); },
   chatId: null,
   chatStream: null,
   chiefUnread: 0, // new replies in all the Chief's chats, for its one row (unread.js)
@@ -1611,10 +1612,19 @@ function writeHash(over = false) {
   // changes the address of; the view's address is written on the entry before it (stepGone).
   if (!CHAT_VIEWS.includes(v) && history.state?.over) { dropStep(); return; }
   const id = v === 'runs' ? state.selectedRun : v === 'chief' ? state.chatId : v === 'bot' ? state.botId : v === 'group' ? state.groupId : v === 'rooms' ? state.roomId : null;
+  // The phone keeps a chat behind Home. Reloading there must not open the question the owner just left.
+  if (v === 'chief' && (state.hash === '' || firstQuestionOpen()) && !inFrontView()) {
+    state.hash = '';
+    if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
+    return;
+  }
   state.hash = `#${Panel.name(v, state.panel)}${id ? '/' + id : ''}`; // what the address says now: no route of its own (boot.js)
   if (over && !history.state?.over) { history.pushState({ over: true }, '', state.hash); stepLength = history.length; }
   else history.replaceState(history.state, '', state.hash);
   onStep = !!history.state?.over;
+}
+function firstQuestionOpen() {
+  return state.view === 'chief' && !!state.chatId && state.questionChat?.id === state.chatId;
 }
 // A chat's step being gone back over without leaving anything (dropStep): its popstate only writes the address.
 let unstepping = false;
@@ -1635,7 +1645,9 @@ function stepGone() {
 // The popstate of the browser's Back (boot.js): true when it left a chat's step, so the chat is left too. An address
 // typed or pasted while the step is shown fires one too, as a new entry after it: that is the address's own route.
 function leftStep(e) {
-  const left = onStep && !e.state?.over && history.length === stepLength;
+  // Returning to the addressless Home under the first question can increase history.length in Chromium.
+  const home = !location.hash && firstQuestionOpen();
+  const left = onStep && !e.state?.over && (home || history.length === stepLength);
   onStep = !!e.state?.over;
   return left;
 }
@@ -1782,6 +1794,7 @@ function showList() {
   if (history.state?.over) dropStep();
   if (matchMedia(PHONE).matches && $('#app').classList.contains('in-main')) { Motion.leave($('.main'), 'm-push-out'); Motion.play($('.sidebar'), 'm-return'); }
   $('#app').classList.remove('in-main');
+  if (firstQuestionOpen()) writeHash();
   syncRead();
 }
 

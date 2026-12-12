@@ -130,10 +130,16 @@ function listenFeed(es) {
   es.addEventListener('chief_name', (e) => {
     if (takeChiefName(JSON.parse(e.data).name)) { renderContacts(); drawChiefName(); drawPanelHead(); }
   });
+  // A deleted chat also clears its notification. Check a question on Home even if it was already read.
+  es.addEventListener('chat_seen', (e) => {
+    const chat = state.questionChat;
+    if (chat && JSON.parse(e.data).chat === `chief:${chat.id}`) soon();
+  });
   es.addEventListener('chief_started', (e) => {
     let d = {};
     try { d = JSON.parse(e.data); } catch { /* not ours */ }
     if (typeof d.chatId !== 'string' || !d.chatId) return;
+    if (state.questionChat?.id === d.chatId) soon();
     if (!chiefTurns.has(d.chatId)) chiefTurns.set(d.chatId, '');
     placeStatusLines();
     if (state.view !== 'chief' || d.chatId !== state.chatId || sendingIn.has($('#view-chief form.composer'))) return;

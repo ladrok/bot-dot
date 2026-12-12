@@ -2233,6 +2233,12 @@ a.g-name:hover, a.g-name:focus-visible { text-decoration: underline; text-underl
 .home-head h1 { flex: 1; min-width: 0; margin: 0; font-size: var(--fs-32); font-weight: 600; letter-spacing: -.02em; line-height: 1.2; }
 .home-tools { flex: none; display: flex; align-items: center; gap: var(--sp-8); }
 .home-none { margin: 0 0 var(--sp-24); color: var(--muted); }
+.home-question { display: flex; align-items: center; gap: var(--sp-12); width: 100%; max-width: 48ch; margin-bottom: var(--sp-32); padding: var(--sp-16); border: 0; border-radius: var(--r-14); background: var(--raise-2); box-shadow: var(--sh-sm); color: var(--muted); font: inherit; font-size: var(--fs-16); text-align: left; cursor: pointer; }
+.contacts .home-question { margin-block: var(--sp-8); padding: var(--sp-12); font-size: var(--fs-14); }
+.home-question .avatar { width: var(--sp-48); height: var(--sp-48); }
+.home-question > span:has(b) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.home-question b { display: block; color: var(--text); font-weight: 600; }
+.home-question:hover b { text-decoration: underline; }
 /* The tiles' sizes (ADR 323), as the Board's page has them: wide takes two columns, big two columns and two rows, row every
    column. Where only one column fits (a main panel under 528 px: two of 240 px, a gap and 16 px of padding each side), every tile is
    one column wide. */

@@ -1,0 +1,1 @@
+2026-12-12: Keep the first answer and references to its uploaded files in sessionStorage on leaving the page, matched to the question’s random answer key, because reloading Home should keep the draft in that tab and another account must never see it. Rejected: localStorage (keeps a private answer after the tab closes and shares it between tabs). (#2275)

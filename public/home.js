@@ -173,7 +173,7 @@ function homeBoardHTML() {
   const tiles = boardTiles();
   const edit = canHome() ? `<button type="button" class="icon-btn" data-home-edit title="${tr('Tiles on home')}" aria-label="${tr('Tiles on home')}">${PEN}</button>` : '';
   return `<div class="home-head"><h1>${tr('Board')}</h1><div class="home-tools">${edit}<button type="button" class="btn sm" data-board-all>${tr('All tiles')}</button></div></div>
-    ${tiles.length ? `<div class="home-tiles">${tiles.map(homeTileHTML).join('')}</div>` : `<p class="home-none">${tr('Nothing on it yet')}</p>`}`;
+    ${tiles.length ? `<div class="home-tiles">${tiles.map(homeTileHTML).join('')}</div>` : homeQuestionHTML() || `<p class="home-none">${tr('Nothing on it yet')}</p>`}`;
 }
 const homeTabsHTML = () => HOME_TABS.map((t) => {
   const n = t.count?.() || 0;
@@ -246,6 +246,8 @@ function renderHome() {
     root.addEventListener('click', (e) => {
       if (e.target.closest('[data-rz]')) return;
       if (homeHeld) { homeHeld = false; return; } // the click that ends a long press
+      const question = e.target.closest('[data-first-question]');
+      if (question) return openChiefChat(question.dataset.firstQuestion);
       const pen = e.target.closest('[data-tile-edit]');
       if (pen) return askAboutHomeTile(pen.closest('[data-home-tile]'));
       if (e.target.closest('[data-board-all]')) return setView('dashboard');

@@ -52,9 +52,9 @@ COPY --from=dockercli /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=dockercli /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
 
 # The bot engines (Claude Code and Codex) and the vault (Bitwarden).
-RUN npm install -g @anthropic-ai/claude-code@2.1.331 @openai/codex@0.174.0 @bitwarden/cli@2026.9.0 \
+RUN npm install -g @anthropic-ai/claude-code@2.1.331 @openai/codex@0.177.3 @bitwarden/cli@2026.9.0 \
  && npm cache clean --force \
- && claude --version && test "$(codex --version)" = 'codex-cli 0.174.0' && bw --version
+ && claude --version && test "$(codex --version)" = 'codex-cli 0.177.3' && bw --version
 
 # Vibe's app-server runs on a private Python, separate from the Python bots use for documents.
 # Every package is pinned with its hashes (deploy/vibe/requirements.txt), so a new release upstream can't change the

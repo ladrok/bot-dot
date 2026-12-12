@@ -8,10 +8,85 @@ use ureq::tls::{RootCerts, TlsConfig};
 /// The app the front door makes the session for (docs/api.md).
 const APP: &str = "desktop";
 
+/// Keep the installer's one-use sign-up page in native memory. Only the origin can go to the form.
+struct Setup {
+    address: Url,
+    page: Url,
+}
+
+#[derive(Default)]
+pub struct Waiting {
+    setup: Option<Setup>,
+    active: Option<(Url, Secret)>,
+}
+
+impl Waiting {
+    pub fn start_setup(&mut self, address: Url, page: Url, open: impl FnOnce(&Url) -> bool) -> Result<(), &'static str> {
+        self.setup = Some(Setup { address, page });
+        self.retry(open)
+    }
+
+    pub fn retry(&mut self, open: impl FnOnce(&Url) -> bool) -> Result<(), &'static str> {
+        let setup = self.setup.as_ref().ok_or("failed")?;
+        self.open(setup.address.clone(), Some(setup.page.clone()), open)
+    }
+
+    /// The browser might already have made the account. Stop waiting before showing the sign-in form.
+    pub fn back_to_sign_in(&mut self) -> Option<String> {
+        let origin = self.setup.as_ref()?.address.to_string();
+        self.stop_waiting();
+        Some(origin)
+    }
+
+    pub fn sign_in(&mut self, address: Url, open: impl FnOnce(&Url) -> bool) -> Result<(), &'static str> {
+        self.open(address, None, open)
+    }
+
+    fn open(&mut self, address: Url, sign_up: Option<Url>, open: impl FnOnce(&Url) -> bool) -> Result<(), &'static str> {
+        self.stop_waiting();
+        let secret = Secret::new();
+        let page = match sign_up {
+            Some(page) => secret.on(page),
+            None => secret.page(&address),
+        };
+        if !open(&page) {
+            return Err("browser");
+        }
+        self.active = Some((address, secret));
+        Ok(())
+    }
+
+    /// A new attempt replaces the secret but can still go back to the same setup.
+    pub fn stop_waiting(&mut self) {
+        self.active = None;
+    }
+
+    /// The exchange runs outside the lock. Only the same attempt may use its answer, and a session
+    /// claims it before any cookie is saved or the window moves. A wrong code doesn't spend the attempt.
+    pub fn finish(&mut self, secret: &Secret, success: bool) -> bool {
+        if self.active.as_ref().is_none_or(|(_, current)| current.verifier != secret.verifier) {
+            return false;
+        }
+        if success {
+            self.cancel();
+        }
+        true
+    }
+
+    /// Leaving this screen also forgets the setup key.
+    pub fn cancel(&mut self) {
+        *self = Self::default();
+    }
+
+    pub fn active(&self) -> Option<(Url, Secret)> {
+        self.active.clone()
+    }
+}
+
 /// Forgotten once its code has brought a session.
 #[derive(Clone)]
 pub struct Secret {
-    pub verifier: String,
+    verifier: String,
 }
 
 impl Secret {
@@ -105,6 +180,79 @@ mod tests {
             String::from_utf8_lossy(&seen).into_owned()
         });
         (address, asked)
+    }
+
+    #[test]
+    fn a_failed_browser_open_leaves_setup_available_but_no_sign_in_to_accept() {
+        let address = Url::parse("http://localhost:4710/").unwrap();
+        let page = address.join("/sign-up/setup-key?name=dana").unwrap();
+        let mut waiting = Waiting::default();
+        let failed = waiting.start_setup(address, page, |url| {
+            assert_eq!(url.path(), "/sign-up/setup-key");
+            false
+        });
+        assert_eq!(failed, Err("browser"));
+        assert!(waiting.active().is_none());
+        assert_eq!(waiting.retry(|url| {
+            assert!(url.query_pairs().any(|(key, value)| key == "name" && value == "dana"));
+            true
+        }), Ok(()));
+        assert!(waiting.active().is_some());
+    }
+
+    #[test]
+    fn only_the_current_browser_can_finish_and_only_once() {
+        let address = Url::parse("http://localhost:4720/").unwrap();
+        let mut waiting = Waiting::default();
+        let page = address.join("/sign-up/setup-key?name=dana").unwrap();
+        waiting.start_setup(address.clone(), page, |_| true).unwrap();
+        let (_, first) = waiting.active().unwrap();
+
+        // A tab closed before the passkey was made. Retry the same setup with a fresh challenge.
+        waiting.retry(|url| {
+            assert_eq!(url.path(), "/sign-up/setup-key");
+            let mut hashes = url.query_pairs().filter(|(key, _)| key == "handoff");
+            assert!(hashes.next().unwrap().1 != first.challenge());
+            assert!(hashes.next().is_none());
+            true
+        }).unwrap();
+        let (_, second) = waiting.active().unwrap();
+        assert!(!waiting.finish(&first, true), "the first exchange completed after a retry");
+
+        // A tab closed after the passkey was made. Sign in, without the setup key.
+        let origin = waiting.back_to_sign_in().unwrap();
+        assert_eq!(origin, address.as_str());
+        assert!(!waiting.finish(&second, true), "going back ended the hand-off");
+        waiting.sign_in(Url::parse(&origin).unwrap(), |url| {
+            assert_eq!(url.origin(), address.origin());
+            assert_eq!(url.path(), "/sign-in");
+            assert!(!url.as_str().contains("setup-key"));
+            true
+        }).unwrap();
+        let (_, current) = waiting.active().unwrap();
+        assert!(!waiting.finish(&second, false), "a late failure can't interrupt sign-in");
+        assert!(waiting.finish(&current, false), "a refused code leaves the current attempt open");
+        assert!(waiting.finish(&current, true));
+        assert!(!waiting.finish(&current, true), "two callbacks raced");
+        assert!(waiting.active().is_none());
+        assert!(waiting.retry(|_| panic!("setup is over")).is_err());
+    }
+
+    #[test]
+    fn leaving_setup_ends_the_old_hand_off_even_if_the_next_browser_fails() {
+        let local = Url::parse("http://localhost:4720/").unwrap();
+        let other = Url::parse("https://elsewhere.example/").unwrap();
+        let mut waiting = Waiting::default();
+        let page = local.join("/sign-up/setup-key").unwrap();
+        waiting.start_setup(local, page, |_| true).unwrap();
+        let (_, first) = waiting.active().unwrap();
+        waiting.cancel();
+        assert!(!waiting.finish(&first, true));
+        assert!(waiting.retry(|_| panic!("setup was left")).is_err());
+        waiting.sign_in(other.clone(), |_| true).unwrap();
+        let (_, second) = waiting.active().unwrap();
+        assert_eq!(waiting.sign_in(other, |_| false), Err("browser"));
+        assert!(!waiting.finish(&second, true));
     }
 
     #[test]

@@ -38,6 +38,8 @@ No botdot yet? [Install one on a Linux server](install-linux.md), or run one on 
 
 On a computer with no server, choose **Run botdot on this Mac**, **Run botdot on this PC** or, on Linux, **Run botdot on this computer**. On the Mac and Windows the app sets up a Linux VM that belongs to botdot alone and runs the same installer a server runs in it. On Linux it runs that installer on the computer itself, after your password. Then it opens the sign-up page in your browser to make your passkey.
 
+If the browser doesn’t open or you close the tab before making your passkey, choose **Open passkey setup** in the desktop app. If you already made the passkey, choose **Back to sign-in**, then **Continue**. You don’t need to install botdot again.
+
 In **Setup**, [connect one model](install-linux.md#connect-one-model), optionally name your Chief of Staff and choose **Meet your Chief of Staff**.
 
 If your ChatGPT account is eligible, choose **Continue with ChatGPT** in Setup or Settings and finish sign-in in this computer’s browser. When botdot is on another computer, the app catches ChatGPT’s redirect itself: it listens on this computer’s port 41735 (loopback only) while the sign-in waits, for ten minutes at most and for one request, so you have no address to copy. If another program holds that port, paste the address as before. You can then use its models for your Chief of Staff and bots. Background work needs your permission in Settings.

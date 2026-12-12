@@ -1,13 +1,15 @@
 :root { color-scheme: light dark; --bg: #cdcdcf; --fg: #1c1c1e; --line: #a9a9ad; --dot: #d85a30; --err: #98190f; }
 @media (prefers-color-scheme: dark) { :root { --bg: #141413; --fg: #ecebe8; --line: #34332f; --err: #ef6b6b; } }
 body { margin: 0; min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 12px; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, sans-serif; }
-form { width: min(320px, calc(100vw - 32px)); }
+form, #retry, #back { width: min(320px, calc(100vw - 32px)); }
 input { box-sizing: border-box; width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: inherit; font: inherit; margin: 0 0 16px; }
 button { width: 100%; padding: 10px 12px; border: 0; border-radius: 8px; background: var(--dot); color: #000; font: inherit; font-weight: 600; cursor: pointer; }
-#here { margin-top: 8px; border: 1px solid var(--line); background: transparent; color: inherit; font-weight: 400; }
+#here { margin-top: 8px; }
+#here, #back { border: 1px solid var(--line); background: transparent; color: inherit; font-weight: 400; }
 button:disabled { opacity: .6; cursor: default; }
 p { min-height: 24px; margin: 12px 0 0; color: var(--err); }
 #line { min-height: 0; max-width: min(480px, calc(100vw - 32px)); margin: 0; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#line:not(.busy) { white-space: normal; text-align: center; }
 #line.busy:not([hidden]) { display: grid; justify-items: center; gap: 16px; }
 #line.busy::before { content: ''; width: 24px; height: 24px; border: 2px solid var(--line); border-top-color: var(--dot); border-radius: 50%; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }

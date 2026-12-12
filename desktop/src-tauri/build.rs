@@ -7,6 +7,6 @@ fn main() {
     if matches!(std::env::var("CARGO_CFG_TARGET_OS").as_deref(), Ok("macos" | "windows" | "linux")) {
         println!("cargo::rustc-cfg=local");
     }
-    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(&["start", "connect", "run_here"])))
+    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(&["start", "connect", "run_here", "retry_passkey", "back_to_sign_in"])))
         .expect("the app's manifest");
 }

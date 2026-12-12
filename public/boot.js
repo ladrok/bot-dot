@@ -13,7 +13,7 @@ function readRoute(hash) {
 // The content an address names, selected for the view that shows it: a chat, a run, a bot's skill.
 function selectRoute({ view, sub, skill }) {
   if (sub && view === 'runs') state.selectedRun = sub;
-  if (sub && (view === 'chief' || view === 'chiefsettings')) state.chatId = sub;
+  if (sub && (view === 'chief' || view === 'chiefsettings') && !$('#chat-thread')) state.chatId = sub;
   if (skill !== undefined) state.openSkill = { bot: sub, name: skill };
 }
 const routeSub = ({ view, sub }) => (BOT_NAMES.includes(view) || GROUP_NAMES.includes(view) || view === 'rooms' ? sub : undefined);

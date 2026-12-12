@@ -46,3 +46,28 @@ test('web: a chat picked meanwhile is not undone by one that failed before it', 
   await first;
   assert.equal(c.state.chatId, 'c3');
 });
+
+test('web: a pending switch never targets or marks the requested chat read', async () => {
+  let fail;
+  const c = chief(() => new Promise((_, no) => { fail = no; }));
+  const loading = c.ctx.showChat('c2');
+  assert.equal(c.state.chatId, 'c1');
+  assert.equal(c.said.read, 0);
+  fail(new Error('Offline'));
+  await loading;
+  assert.ok(!c.said.present.includes('c2'));
+});
+
+test('web: an update for the first chat cannot replace a later selection before either chat has loaded', async () => {
+  const calls = [];
+  let fail;
+  const c = chief(url => { calls.push(url); return new Promise((_, no) => { fail = no; }); });
+  delete c.t.dataset.chat;
+  const loading = c.ctx.showChat('c2');
+  const pending = c.t._opening;
+  c.ctx.showChat('c1');
+  assert.equal(c.t._opening, pending);
+  assert.equal(calls.length, 1);
+  fail(new Error('Offline'));
+  await loading;
+});

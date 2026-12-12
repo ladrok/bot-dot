@@ -7,7 +7,7 @@ let lastTouch = Date.now();
 let lastPresence = 0;
 let presenceChat = null;
 const presencePage = Unread.appId().slice(4); // this page among the account's pages in use
-const chatInView = () => (state.view === 'chief' && state.chatId ? `chief:${state.chatId}` : state.view === 'bot' && state.botId ? `bot:${state.botId}`
+const chatInView = () => (state.view === 'chief' && state.chatId && $('#chat-thread')?.dataset.chat === state.chatId ? `chief:${state.chatId}` : state.view === 'bot' && state.botId ? `bot:${state.botId}`
   : state.view === 'group' && state.groupId ? `group:${state.groupId}` : null);
 // The panel beside the chat leaves it on screen. In a column too narrow for both, the style takes the
 // chat away under the panel: it is not on screen then, as it was not under the settings page.

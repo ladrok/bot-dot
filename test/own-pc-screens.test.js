@@ -288,7 +288,8 @@ test("the PC's connection alone puts the kit there and starts it, so Settings sa
     await waitFor(() => s.sim.kitStarts === 1, 'the kit to be started by the connection alone');
     assert.deepEqual(s.screenCalls('put').map((c) => path.basename(c.path)).sort(), [...ownPcKit.FILES].sort());
     assert.equal(supervisorStarts(s).length, 0, 'no screen was started: only its kit');
-    assert.equal(s.computer.kit.status().state, 'ready', 'it is there, with no bot having asked for a tool');
+    // The kit is ready once the check that follows its start has found it, not at the start itself: waited for.
+    await waitFor(() => s.computer.kit.status().state === 'ready', 'the kit to be there, with no bot having asked for a tool');
     // The PC goes and dials again: its kit is looked at once more (it may have been changed while away), and is there.
     const looks = () => s.sim.calls.filter((c) => c.op === 'run' && c.argv[0] === 'sh' && String(c.argv[2]).includes('kit-failed')).length;
     const before = looks();
@@ -296,8 +297,8 @@ test("the PC's connection alone puts the kit there and starts it, so Settings sa
     await waitFor(() => !s.pc.connected(), 'the PC to go');
     s.link = await s.dial();
     await waitFor(() => looks() > before, 'the kit to be looked at again after the reconnection');
+    await waitFor(() => s.computer.kit.status().state === 'ready', 'the check after the reconnection to find the kit there');
     assert.equal(s.sim.kitStarts, 1, 'found there: not started again');
-    assert.equal(s.computer.kit.status().state, 'ready');
   } finally { await s.done(); }
 });
 
@@ -327,7 +328,7 @@ test("the place switched to the own PC while it is connected starts its setup an
     s.computer.changed(); // what lib/bots.js does at the switch
     await waitFor(() => s.sim.kitStarts === 1, 'the kit to be started by the switch');
     assert.equal(s.sim.calls.filter((c) => c.op === 'run' && !c.user && c.argv[2] === ownPcComputer.PREPARE).length, 1, 'the PC was prepared');
-    assert.equal(s.computer.kit.status().state, 'ready');
+    await waitFor(() => s.computer.kit.status().state === 'ready', 'the kit to be ready after the check that follows its start');
     // Said again, it starts nothing more: this connection is set up.
     s.computer.changed();
     s.computer.changed();

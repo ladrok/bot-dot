@@ -20,6 +20,17 @@ class Session(private val keep: Keep) {
         fun write(server: String, token: String?)
     }
 
+    // A new sign-in at the same address may be another person. Screens can drop private drafts without
+    // using the session secret as a key or keeping a copy of it.
+    private val signIn = observed(0)
+    internal val signInGeneration get() = signIn.value
+
+    private fun save(server: String, value: String?) {
+        val changed = keep.read(server) != value
+        keep.write(server, value)
+        if (changed) signIn.value++
+    }
+
     private val _signInNeeded = MutableStateFlow<String?>(null)
     /** The botdot address whose front door asks for a sign-in, or null while none does. */
     val signInNeeded: StateFlow<String?> = _signInNeeded
@@ -48,12 +59,12 @@ class Session(private val keep: Keep) {
             if (pair.substringBefore('=') != COOKIE) continue
             val value = pair.substringAfter('=', "")
             val cleared = value.isEmpty() || c.split(';').any { it.trim().equals("Max-Age=0", ignoreCase = true) }
-            keep.write(server, if (cleared) null else value)
+            save(server, if (cleared) null else value)
             _signInNeeded.value = if (cleared) server else _signInNeeded.value.takeIf { it != server }
         }
         // Only the session this request carried has ended: a sign-in that came meanwhile keeps its new one.
         if (code == 401 && asksForSignIn(body()) && keep.read(server) == sent) {
-            keep.write(server, null)
+            save(server, null)
             _signInNeeded.value = server
         }
         // Paused until botdot itself answers otherwise (the front door's own routes answer a paused account too), or

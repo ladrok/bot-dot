@@ -62,7 +62,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -97,7 +97,14 @@ fun ChiefScreen(app: BotDotApp, startChatId: String, shared: List<Uri>, sharedTe
     val p = LocalPaper.current
     val scope = rememberCoroutineScope()
     val snack = remember { SnackbarHostState() }
-    val vm: ChiefChatModel = viewModel(key = "chief:$startChatId") { ChiefChatModel(app, startChatId) }
+    val api by app.api.collectAsState()
+    var tookShared by rememberSaveable(startChatId) { mutableStateOf(false) }
+    if (api == null) {
+        ChatBar(CHIEF_COLOR, "idle", LocalChiefName.current, onSettings, onBack, outfit = FigureDef.CHIEF)
+        return
+    }
+    val drafts = app.currentChiefDrafts()
+    val vm: ChiefChatModel = viewModel(key = "chief:${drafts.key}:$startChatId") { ChiefChatModel(app, startChatId) }
     val chatId = vm.chatId
     val chat = vm.chat
     // The chat list (for its new replies) and the bots (for the chips), as the app keeps them.
@@ -118,7 +125,7 @@ fun ChiefScreen(app: BotDotApp, startChatId: String, shared: List<Uri>, sharedTe
     val backAtName by app.store.claude.backAtName.collectAsState()
     val heldLines by app.store.claude.held.collectAsState()
     val activity = vm.activity
-    val files = vm.files
+    val messageDraft = vm.messageDraft
     // Its plan above the message box (docs/api.md, "The plan"): the pending reply's, or the last reply's that was
     // stopped or failed before its plan was done, until dismissed. Folded to its one line unless opened in this chat.
     val planChat = "chief:${chatId.orEmpty()}"
@@ -140,7 +147,14 @@ fun ChiefScreen(app: BotDotApp, startChatId: String, shared: List<Uri>, sharedTe
         val last = now.offset + now.messages.size - 1
         if (k in now.offset..last) listState.scrollToItem(1 + (last - k)) // newest first, below what waits for your OK
     }
-    LaunchedEffect(Unit) { vm.addShared(shared) }
+    LaunchedEffect(messageDraft) { messageDraft.input.notes.collect { snack.showError(it) } }
+    LaunchedEffect(vm) {
+        // The share belongs to the account that opened this screen, even across a sign-in or rotation.
+        if (!tookShared && (shared.isNotEmpty() || sharedText.isNotEmpty())) {
+            tookShared = true
+            vm.addShared(shared, sharedText)
+        }
+    }
     // Near the top (the list is upside down: near its end): the messages before.
     LaunchedEffect(listState) {
         snapshotFlow { listState.layoutInfo.let { (it.visibleItemsInfo.lastOrNull()?.index ?: 0) >= it.totalItemsCount - 4 } }
@@ -177,30 +191,29 @@ fun ChiefScreen(app: BotDotApp, startChatId: String, shared: List<Uri>, sharedTe
     // The board tile the owner pointed at with its pencil (ADR 276) while this is the project's own chat: the message carries it, and sending clears it.
     val pointed = chatId?.let { id -> app.cardTarget?.takeIf { it.isIn(dev.botdot.app.data.ProjectChats.Open(dev.botdot.app.data.ProjectChats.CHIEF, id)) } }
     fun send(text: String, attachments: List<dev.botdot.app.data.Attachment>) {
-        val sent = vm.send(text, attachments, card = pointed)
+        val sent = vm.send(messageDraft, text, attachments, card = pointed)
         if (pointed != null) scope.launch { if (sent.await() && app.cardTarget == pointed) app.cardTarget = null }
     }
     // From a quick answer, a question card, a plan's Approve: whether it went. What was tapped stays until it did.
-    suspend fun sendFrom(text: String, key: String): Boolean = vm.send(text, emptyList(), box = false, key = key).await()
+    suspend fun sendFrom(text: String, key: String): Boolean = vm.send(messageDraft, text, emptyList(), box = false, key = key).await()
     // The inputs and buttons of an answer view send through the same function, as the owner's own message (ADR 265): a busy Chief shows it as waiting.
-    val sendView by rememberUpdatedState<suspend (String, String) -> Boolean> { t, k -> sendFrom(t, k) }
     val viewLater = vm.queued.map { it.text } + listOfNotNull(vm.sent?.text)
-    val viewChat = remember(chatId, chat?.messages, chat?.offset, viewLater) { ViewChat(chiefBubbles(chatId, chat?.messages.orEmpty(), chat?.offset ?: 0, viewLater)) { t, k -> sendView(t, k) } }
+    val viewChat = remember(messageDraft, chatId, chat?.messages, chat?.offset, viewLater) { ViewChat(chiefBubbles(chatId, chat?.messages.orEmpty(), chat?.offset ?: 0, viewLater)) { t, k -> sendFrom(t, k) } }
     // A new chat (#727): the box in the middle, under its head and name, and its own jobs (#408) under it. Gone with the first message.
-    val empty = chat?.messages.isNullOrEmpty() && vm.sent == null && vm.queued.isEmpty() && (chatId == null || chat != null)
+    val empty = vm.ready && chat?.messages.isNullOrEmpty() && vm.sent == null && vm.queued.isEmpty()
     val voice = dev.botdot.app.voice.rememberVoiceControl(vm.voice, features, snack)
-    @Composable fun box() {
+    @Composable fun box() = androidx.compose.runtime.key(messageDraft) {
         pointed?.let { CardChip(it.label) { app.cardTarget = null } }
         Composer(
             placeholder = tr("Message the Chief…"),
-            files = files,
+            files = messageDraft.input.files,
             busy = boxStops(busy, features),
-            outbox = vm.outbox,
+            outbox = messageDraft.outbox,
             onSend = { t, a -> send(t, a) },
             focusOn = pointed,
             onStop = { vm.stop() },
             onError = { scope.launch { snack.showError(it) } },
-            initialText = sharedText,
+            draft = messageDraft.input.text,
             onSignIn = onSignIn.takeIf { signedOut },
             backAt = backAt,
             backAtName = backAtName,
@@ -222,13 +235,12 @@ fun ChiefScreen(app: BotDotApp, startChatId: String, shared: List<Uri>, sharedTe
     // What "@" mentions in this chat are matched against: the composer's suggestions, your bubbles. And where Quote
     // puts text selected in a message: this chat's message box (QuoteUi.kt).
     // Where this chat opens on the web page, for the link under a diagram (Markdown.kt).
-    val api by app.api.collectAsState()
     val onWeb = api?.let { a -> chatId?.let { chatOnWeb(a.baseUrl, "chief", it) } }
     // A file you sent in this chat opens in the viewer (#268).
     val ownFiles = remember(chatId, server?.features) { chatId?.takeIf { DocumentView.opensChatFiles(server?.features) }?.let { id -> { f: Attachment -> DocumentView.chiefUpload(id, f.file) } } }
     val here = remember(chatId) { ChatHere("chief/${chatId.orEmpty()}") }
     LaunchedEffect(here.asked) { if (here.asked > 0) listState.scrollToItem(0) } // Reply on a row of this chat: the newest message
-    CompositionLocalProvider(LocalChatHere provides here, LocalMentions provides rememberMentions(app, Mentions.CHIEF), LocalQuote provides remember { QuoteBox() }, LocalChatOnWeb provides onWeb, LocalOwnFiles provides ownFiles, LocalSiteIcons provides sitesShown(features), LocalProductCards provides productCardsShown(features), LocalAnswerViews provides rememberAnswerViews(features), LocalViewChat provides viewChat, LocalBotLinks provides rememberBotLinks(app, Mentions.CHIEF)) {
+    CompositionLocalProvider(LocalChatHere provides here, LocalMentions provides rememberMentions(app, Mentions.CHIEF), LocalQuote provides remember(messageDraft) { QuoteBox() }, LocalChatOnWeb provides onWeb, LocalOwnFiles provides ownFiles, LocalSiteIcons provides sitesShown(features), LocalProductCards provides productCardsShown(features), LocalAnswerViews provides rememberAnswerViews(features), LocalViewChat provides viewChat, LocalBotLinks provides rememberBotLinks(app, Mentions.CHIEF)) {
         Scaffold(
             containerColor = p.bg,
             snackbarHost = { BotSnackbarHost(snack) },
@@ -241,13 +253,19 @@ fun ChiefScreen(app: BotDotApp, startChatId: String, shared: List<Uri>, sharedTe
                 // The three latest earlier chats, one line under the header; a tap opens one and the row follows.
                 RecentChatsRow(RecentChats.of(chats, chatId)) { vm.open(it) }
             } },
-            bottomBar = { if (!empty) Column {
+            bottomBar = { if (vm.ready && !empty) Column {
                 PlanDock(planView, CHIEF_COLOR, LocalChiefName.current, planFolded,
                     onFold = { planFolded = it; app.plans.setFolded(planChat, it) },
                     onDismiss = { planView?.let { app.plans.dismiss(it.id) }; planDismissed++ })
                 box()
             } },
         ) { pad ->
+            if (vm.loadFailed && !vm.ready) {
+                Box(Modifier.fillMaxSize().padding(pad), contentAlignment = Alignment.Center) {
+                    SecondaryButton(onClick = { scope.launch { vm.load() } }) { Text(tr("Try again"), color = p.text) }
+                }
+                return@Scaffold
+            }
             if (empty) {
                 EmptyChat(pad, chiefName, ownJobs, onJob = { runOwnJob(it) },
                     figure = { BotFigure(CHIEF_COLOR, if (busy) "working" else "idle", 56, FigureDef.CHIEF) }) { box() }

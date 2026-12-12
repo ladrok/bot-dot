@@ -6,9 +6,7 @@ import dev.botdot.app.data.withAnswer
 import dev.botdot.app.data.stopNote
 import dev.botdot.app.data.steered
 import dev.botdot.app.data.ownWords
-import dev.botdot.app.data.notSent
 import dev.botdot.app.data.SentMessage
-import dev.botdot.app.data.Outbox
 import dev.botdot.app.data.BotChat
 import dev.botdot.app.data.PlanView
 import dev.botdot.app.data.ReplyingTo
@@ -20,13 +18,19 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import dev.botdot.app.data.Unread
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.botdot.app.BotDotApp
+import dev.botdot.app.data.Api
 import dev.botdot.app.data.ApiException
 import dev.botdot.app.data.Attachment
 import dev.botdot.app.data.ChiefChat
+import dev.botdot.app.data.ChiefDrafts
+import dev.botdot.app.data.CardEdit
+import dev.botdot.app.data.withFailed
 import dev.botdot.app.data.InboxNote
 import dev.botdot.app.data.OpeningLine
 import dev.botdot.app.data.Queued
@@ -43,6 +47,7 @@ import dev.botdot.app.voice.VoiceCall
 import kotlinx.coroutines.flow.map
 import dev.botdot.app.data.tr
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.FlowPreview
@@ -185,6 +190,13 @@ class BotChatModel(private val app: BotDotApp, val botId: String) : ViewModel() 
 private const val ASK_MS = 3_000L
 
 
+/** Android keeps the cursor with the words, and a line for each Uri while it uploads. */
+class ChiefInput(app: BotDotApp, api: () -> Api?) {
+    val notes = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    val files = PendingFiles(app.scope, app, api, { "chief" }) { notes.tryEmit(it) }
+    val text = mutableStateOf(TextFieldValue())
+}
+
 /**
  * A chat with the Chief, kept while it's open (and while the phone turns). A long chat is read in parts: its last
  * messages first, older ones as you scroll up, and after an event only its end again.
@@ -194,21 +206,42 @@ class ChiefChatModel(private val app: BotDotApp, start: String) : ViewModel() {
     private val _notes = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val notes: SharedFlow<String> = _notes
 
-    val files = PendingFiles(viewModelScope, app, { app.api.value }, { "chief" }) { _notes.tryEmit(it) }
-    private var sharedTaken = false
-    fun addShared(uris: List<Uri>) { if (!sharedTaken && uris.isNotEmpty()) { sharedTaken = true; files.add(uris) } }
+    private val drafts = app.currentChiefDrafts()
+    // A cold "latest" has no id yet. The list or the owner's first explicit choice resolves it.
+    private val initialDraft = CompletableDeferred<ChiefDrafts<ChiefInput>.Draft>()
+
+    /** Shared words and files belong to the initial chat, even if the owner switches in the meantime. */
+    fun addShared(uris: List<Uri>, words: String) {
+        viewModelScope.launch {
+            val input = initialDraft.await().input
+            if (!drafts.isCurrent) return@launch
+            if (words.isNotEmpty()) {
+                val text = withFailed(input.text.value.text, words)
+                input.text.value = TextFieldValue(text, TextRange(text.length))
+            }
+            if (uris.isNotEmpty()) input.files.add(uris)
+        }
+    }
 
     // The messages it last had of this conversation, if this botdot has them (#2067): drawn at once, until botdot's own
     // page comes. For the latest conversation, the one the list names first, when the list is held.
     // The generation of the pages it keeps its own with: a sign-out in between drops them (ADR 028).
     private val pagesGeneration = app.store.chatPages.generation
-    private val kept = (start.takeIf { it != "latest" && it != "new" } ?: app.store.chief.value.value?.chats?.firstOrNull()?.id?.takeIf { start == "latest" })
-        ?.let { id -> app.api.value?.let { app.store.chatPages.chief(it.baseUrl, id) } }
+    private val initialId = when (start) {
+        "new" -> null
+        "latest" -> app.store.chief.value.value?.chats?.firstOrNull()?.id
+        else -> start
+    }
+    private val kept = initialId?.let { id -> drafts.connected()?.let { app.store.chatPages.chief(it.baseUrl, id) } }
     // Botdot's last page of it is in: what the chat holds is no longer the kept page.
     private var confirmed = false
-    var chatId by mutableStateOf(start.takeIf { it != "latest" && it != "new" } ?: kept?.id)
+    var messageDraft by mutableStateOf(drafts.forChat(initialId))
         private set
-    private var pickLatest by mutableStateOf(start == "latest" && kept == null) // only on first open, not after ＋; state: the voice view reads it
+    val chatId get() = if (pickLatest) null else messageDraft.chatId
+    var loadFailed by mutableStateOf(false)
+        private set
+    val ready get() = !pickLatest && chat?.id == chatId
+    private var pickLatest by mutableStateOf(start == "latest" && initialId == null) // only on first open, not after ＋; state: the voice view reads it
     /** The part of the chat that's loaded: its messages from [ChiefChat.offset] to the end. */
     var chat by mutableStateOf<ChiefChat?>(kept)
         private set
@@ -263,7 +296,8 @@ class ChiefChatModel(private val app: BotDotApp, start: String) : ViewModel() {
     private fun kick(whole: Boolean) { if (whole) wholeDue = true; kicks.tryEmit(Unit) }
 
     init {
-        viewModelScope.launch { app.api.filterNotNull().first(); load() }
+        if (!pickLatest) initialDraft.complete(messageDraft)
+        viewModelScope.launch { load() }
         viewModelScope.launch {
             app.feed.events.collect { ev ->
                 when {
@@ -284,45 +318,66 @@ class ChiefChatModel(private val app: BotDotApp, start: String) : ViewModel() {
 
     /** What the chat holds of its last messages, for the next time it opens (#2067): only what botdot has said. */
     private fun keep() {
-        val a = app.api.value ?: return
+        val a = drafts.connected() ?: return
         if (confirmed) chat?.let { app.store.chatPages.keepChief(a.baseUrl, it, pagesGeneration) }
+    }
+
+    private fun select(id: String?) {
+        messageDraft = drafts.forChat(id)
+        if (pickLatest) {
+            pickLatest = false
+            initialDraft.complete(messageDraft)
+        }
     }
 
     /** Open another chat (null: a new one, made when you send). */
     fun open(id: String?) {
-        pickLatest = false
+        val a = drafts.connected() ?: return
         if (id == chatId && chat != null) return
         voice.hangUp() // a conversation is with one chat
-        chatId = id
-        chat = id?.let { app.api.value?.let { a -> app.store.chatPages.chief(a.baseUrl, id) } } // what it last had, until botdot's page comes
+        loadFailed = false
+        select(id)
+        chat = id?.let { app.store.chatPages.chief(a.baseUrl, it) } // what it last had, until botdot's page comes
         confirmed = false
         newFirst = null // another chat: the line was the one before's
         follow()
         viewModelScope.launch { load() }
     }
 
-    /** Its last page, from scratch. */
+    /** Read the last page from scratch. A missing list leaves the latest chat unresolved. */
     suspend fun load() {
-        val a = app.api.value ?: return
-        if (chatId == null && pickLatest) {
+        val a = drafts.connected() ?: return
+        loadFailed = false
+        if (pickLatest) {
             val chats = app.store.chief.value.value ?: run { app.store.chief.refresh(); app.store.chief.value.value }
-            chatId = chats?.chats?.firstOrNull()?.id
-            pickLatest = false
+            if (!pickLatest) return // another chat or New chat was picked while the list was loading
+            if (chats == null) { loadFailed = true; return }
+            select(chats.chats.firstOrNull()?.id)
         }
-        val id = chatId ?: run { chat = null; return }
-        runCatching { a.chiefChat(id, limit = PAGE) }.onSuccess { if (id == chatId) { chat = it; confirmed = true; keep(); follow() } }
-            .onError { _notes.tryEmit(it.message ?: tr("Couldn't load")) }
+        val id = chatId ?: return
+        runCatching { a.chiefChat(id, limit = PAGE) }.onSuccess {
+            if (id != chatId) return@onSuccess
+            if (it.id != id) { loadFailed = chat == null; return@onSuccess }
+            chat = it
+            confirmed = true
+            loadFailed = false
+            keep()
+            follow()
+        }.onError {
+            if (id != chatId) return@onError
+            if (chat == null) loadFailed = true else _notes.tryEmit(it.message ?: tr("Couldn't load"))
+        }
     }
 
     /** Its end again (or all of the loaded part), put in place. */
     suspend fun refresh(whole: Boolean = false) {
-        val a = app.api.value ?: return
+        val a = drafts.connected() ?: return
         val had = chat ?: return load()
         if (!confirmed || had.total < 0) return load() // the kept page, or an older botdot: it sends all of it anyway
         val id = had.id
         val from = if (whole) had.offset else maxOf(had.offset, had.offset + had.messages.size - TAIL)
         runCatching { a.chiefChat(id, offset = from) }.onSuccess { part ->
-            if (id != chatId) return@onSuccess
+            if (id != chatId || part.id != id) return@onSuccess
             val now = chat ?: return@onSuccess
             chat = part.copy(offset = now.offset, messages = now.messages.take(from - now.offset) + part.messages)
             follow()
@@ -348,48 +403,34 @@ class ChiefChatModel(private val app: BotDotApp, start: String) : ViewModel() {
         }
     }
 
-    /** One for all the Chief's chats: they share the message box. */
-    val outbox = Outbox.of("chief")
-
-    /** As [BotChatModel.send]. A first message makes its chat; when the message then fails, the chat stays for the next try. */
-    fun send(text: String, attachments: List<Attachment>, box: Boolean = true, key: String? = null, card: dev.botdot.app.data.CardEdit.Target? = null): Deferred<Boolean> {
-        val known = ownWords(chat).mapTo(HashSet()) { it.id }
-        // Begun in the tap itself: the message is in the chat before anything else is drawn.
+    /** Capture the displayed draft in the tap. Its request goes on even if a different chat opens. */
+    fun send(
+        from: ChiefDrafts<ChiefInput>.Draft, text: String, attachments: List<Attachment>,
+        box: Boolean = true, key: String? = null, card: CardEdit.Target? = null, unsaidIfSpoken: String? = null,
+    ): Deferred<Boolean> {
+        val known = ownWords(chat?.takeIf { it.id == from.chatId }).mapTo(HashSet()) { it.id }
         return app.scope.async(start = CoroutineStart.UNDISPATCHED) {
-            outbox.send(text, attachments, box, key, once = takesOnceIn(app), chat = chatId, known = known) { k ->
-                val a = app.api.value ?: throw ApiException(NOT_CONNECTED)
-                val id = chatId ?: try { a.newChiefChat().id.also { chatId = it; outbox.sentIn(it) } } catch (e: CancellationException) { throw e } catch (e: Exception) { throw notSent(e) }
-                // The answer is the chat: the message is in it at once, or in its list while it waits for the reply to end.
-                a.sendToChief(id, text, attachments, k, card)?.takeIf { it.id == chatId }?.let { now ->
-                    withAnswer(chat?.takeIf { it.id == now.id }, now)?.let { chat = it; follow() }
+            from.outbox.send(text, attachments, box, key, once = takesOnceIn(app), chat = from.chatId, known = known, context = card) { k ->
+                val now = from.deliver(text, attachments, k, card, unsaidIfSpoken) { created ->
+                    if (messageDraft === from) chat = created
                 }
+                if (now != null && messageDraft === from) withAnswer(chat, now)?.let { chat = it; follow() }
             }
-        }.also { sent -> viewModelScope.launch { sent.await(); if (chat == null) load() else refresh() } }
+        }.also { sent -> viewModelScope.launch { sent.await(); if (messageDraft === from) refresh() } }
     }
 
     /**
-     * What the owner said in a voice conversation (ADR 328), sent as their message and marked as spoken, like [send] without
-     * a box, attachments or card: null once it went, else the line that says why it did not. [unsaid]: what the voice had not
-     * said when the owner's words cut it off, which botdot tells the Chief.
+     * A spoken turn (ADR 328) waits behind an earlier send in the same chat. [unsaid] is the part of
+     * the reply cut off when the owner spoke. Returns null on success, or the reason sending failed.
      */
     suspend fun sendSpoken(text: String, unsaid: String = ""): String? {
-        outbox.untilFree() // a message still on its way (typed or spoken) is not refused for this one
-        val known = ownWords(chat).mapTo(HashSet()) { it.id }
-        val went = app.scope.async {
-            outbox.send(text, emptyList(), box = false, key = messageKey(), once = takesOnceIn(app), chat = chatId, known = known) { k ->
-                val a = app.api.value ?: throw ApiException(NOT_CONNECTED)
-                val id = chatId ?: try { a.newChiefChat().id.also { chatId = it; outbox.sentIn(it) } } catch (e: CancellationException) { throw e } catch (e: Exception) { throw notSent(e) }
-                a.sendToChief(id, text, emptyList(), k, voice = true, unsaid = unsaid)?.takeIf { it.id == chatId }?.let { now ->
-                    withAnswer(chat?.takeIf { it.id == now.id }, now)?.let { chat = it; follow() }
-                }
-            }
-        }.await()
-        if (chat == null) load() else refresh()
-        return if (went) null else outbox.note ?: tr("Not sent.")
+        val from = messageDraft
+        from.outbox.untilFree()
+        val went = send(from, text, emptyList(), box = false, key = messageKey(), unsaidIfSpoken = unsaid).await()
+        return if (went) null else from.outbox.note ?: tr("Not sent.")
     }
 
-    /** As [BotChatModel.sent], in the chat it was sent in: the Chief's chats share one outbox. */
-    val sent: SentMessage? by derivedStateOf { outbox.sent?.takeIf { it.chat == chatId }?.unlessIn(ownWords(chat)) }
+    val sent: SentMessage? by derivedStateOf { if (pickLatest) null else messageDraft.outbox.sent?.unlessIn(ownWords(chat)) }
 
     /** The owner's messages that wait until the Chief's reply ends, oldest first: the server's list (`queued` on the chat). */
     val queued: List<Queued> get() = chat?.queued.orEmpty()
@@ -400,7 +441,8 @@ class ChiefChatModel(private val app: BotDotApp, start: String) : ViewModel() {
     fun takeBack(q: Queued) {
         val id = chatId ?: return
         if (!taking.add(q.id)) return
-        val taken = app.scope.async { outbox.takeBack { (app.api.value ?: throw ApiException(NOT_CONNECTED)).takeBackFromChief(id, q.id) } }
+        val outbox = messageDraft.outbox
+        val taken = app.scope.async { outbox.takeBack { (drafts.connected() ?: throw ApiException(NOT_CONNECTED)).takeBackFromChief(id, q.id) } }
         viewModelScope.launch {
             if (taken.await()) chat?.takeIf { it.id == id }?.let { c -> chat = c.copy(queuedValue = without(c.queuedValue, q.id)) }
             taking.remove(q.id)
@@ -412,9 +454,10 @@ class ChiefChatModel(private val app: BotDotApp, start: String) : ViewModel() {
     fun steer(q: Queued) {
         val id = chatId ?: return
         if (!taking.add(q.id)) return
+        val outbox = messageDraft.outbox
         viewModelScope.launch {
             try {
-                (app.api.value ?: throw ApiException(NOT_CONNECTED)).steerChief(id, q.id)
+                (drafts.connected() ?: throw ApiException(NOT_CONNECTED)).steerChief(id, q.id)
                 chat?.takeIf { it.id == id }?.let { c -> chat = c.copy(queuedValue = steered(c.queuedValue, q.id)) }
             } catch (e: CancellationException) {
                 throw e

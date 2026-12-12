@@ -26,6 +26,8 @@ import dev.botdot.app.data.Session
 import dev.botdot.app.data.Vault
 import dev.botdot.app.data.Settings
 import dev.botdot.app.data.Store
+import dev.botdot.app.data.ChiefDrafts
+import dev.botdot.app.ui.ChiefInput
 import dev.botdot.app.data.Feed
 import dev.botdot.app.feed.Notifier
 import dev.botdot.app.feed.newChats
@@ -163,6 +165,11 @@ class BotDotApp : Application(), SingletonImageLoader.Factory {
     private val _api = MutableStateFlow<Api?>(null)
     /** null until a botdot address is set. */
     val api: StateFlow<Api?> = _api
+
+    // A notification and a chat reached by any route use the same draft, only within this account.
+    private var drafts: ChiefDrafts<ChiefInput>? = null
+    fun currentChiefDrafts(): ChiefDrafts<ChiefInput> =
+        drafts?.takeIf { it.isCurrent } ?: ChiefDrafts({ api.value }) { ChiefInput(this, it) }.also { drafts = it }
 
     /** The bots, the Chief's chats, what waits for you, the Board: kept once, for every screen. */
     val store by lazy { Store(scope, api, front = resumed) }

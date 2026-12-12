@@ -124,15 +124,15 @@ const NO_SOURCE = [
   'no source', 'no sources', 'no source available', 'no source given', 'no source provided', 'no source known', 'no sources available', 'source unknown', 'source not available', 'no data source',
 ].map(phraseKey);
 const CLAUSE = /[:;,.()–—…]|\s-\s/;
-const pagePhrases = () => { try { return typeof I18n !== 'undefined' && I18n.phrases && Array.isArray(I18n.phrases.noSource) ? I18n.phrases.noSource : []; } catch (e) { return []; } };
-const noneOf = (more) => new Set(NO_SOURCE.concat((Array.isArray(more) ? more : pagePhrases()).filter((p) => typeof p === 'string').map(phraseKey)));
+const pagePhrases = () => { try { return typeof I18n !== 'undefined' && I18n.phrases && Array.isArray(I18n.phrases.noSource) ? I18n.phrases.noSource : null; } catch (e) { return null; } };
+const noneOf = (more) => new Set(NO_SOURCE.concat((more || []).filter((p) => typeof p === 'string').map(phraseKey)));
 const saysNone = (s, none) => { const parts = String(s).split(CLAUSE).map(phraseKey).filter(Boolean); return !parts.length || none.has(parts[parts.length - 1]); };
 
 function of(catalog, options) {
   const L = catalog.limits;
   const reserved = new Set((Array.isArray(catalog.reserved) ? catalog.reserved : []).map(phraseKey));
   const known = options && Number.isFinite(options.known) ? options.known : catalog.version;
-  const none = noneOf(options && options.noSource);
+  let noSourceWords, none; // the page can get its catalog before its phrases
   const components = catalog.components;
 
   // What one prop holds, or NO (can't be read) or EMPTY (a text with nothing in it). `at` is the node's path, `where` the prop's inside it.
@@ -258,7 +258,11 @@ function of(catalog, options) {
       }
     }
     // A source that only says there is none ("none", "n/a", "no source available") is no source: the quiet "No source" mark shows.
-    if (spec.sourced && out.source && saysNone(out.source, none)) delete out.source;
+    if (spec.sourced && out.source) {
+      const words = Array.isArray(options?.noSource) ? options.noSource : pagePhrases();
+      if (words !== noSourceWords) { noSourceWords = words; none = noneOf(words); }
+      if (saysNone(out.source, none)) delete out.source;
+    }
     if (spec.sourced && !out.source) out.noSource = true;
     return out;
   }

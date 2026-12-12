@@ -7,7 +7,7 @@ const { app, cut } = require('./web-page');
 
 // Polish's words for "password" come with the dictionary (lib/i18n/pl/phrases.json, ADR 280), as I18n.phrases.
 const page = vm.createContext({ String, I18n: { phrases: require('../lib/i18n/phrases').forApps() } });
-vm.runInContext(`${cut('const SECRET_AFTER = ', '// ---------- vault item types ----------')}\nthis.looksLikeSecret = looksLikeSecret;`, page);
+vm.runInContext(`${cut('function secretAfter()', '// ---------- vault item types ----------')}\nthis.looksLikeSecret = looksLikeSecret;`, page);
 const { looksLikeSecret } = page;
 
 test('web: it shows for a message with a password in it', () => {

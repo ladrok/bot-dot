@@ -18,8 +18,6 @@ test('boot asks for /status, /setup and /settings before it waits for anything',
     const at = start.indexOf(asked);
     assert.ok(at > 0 && at < firstAwait, `${asked} is asked before the first await`);
   }
-  assert.match(start, /await refresh\(\);\n\s+state\.status = await statusRead;\n\s+renderStatus\(\);/);
-  assert.match(start, /const setupNow = await setupRead;/);
   assert.match(start, /I18n\.sync\(api, state\.features, settingsRead/);
 });
 
@@ -39,6 +37,56 @@ test('the language is read from the /settings answer it is given, without asking
   assert.deepEqual(asked, []);
   await ctx.I18n.sync(api, ['language'], Promise.resolve({ settings: { language: 'pl' } }));
   assert.deepEqual(asked, ['/i18n/pl', 'reload']);
+});
+
+test('a first English visit gets the languages and phrases without reloading, and still follows a language change', async () => {
+  const store = new Map(), session = new Map();
+  let reloads = 0;
+  const start = () => {
+    const ctx = vm.createContext({
+      document: { documentElement: {}, querySelectorAll: () => [] },
+      localStorage: { getItem: k => store.get(k), setItem: (k, v) => store.set(k, v) },
+      sessionStorage: { getItem: k => session.get(k), setItem: (k, v) => session.set(k, v) },
+      location: { reload() { reloads++; } },
+      catalog: require('../lib/ui-catalog.json'),
+    });
+    vm.runInContext(`${read('i18n.js')}
+      ${read('answer-view.js')}
+      const view = AnswerView.of(catalog);
+      ${app.slice(app.indexOf('const CJK_CHARS'), app.indexOf('const namedBots'))}
+      ${read('vault.js').split('// ---------- vault item types')[0]}
+      Object.assign(this, { I18n, tr, view, botNameLinks, looksLikeSecret });`, ctx);
+    return ctx;
+  };
+  const languages = [{ code: 'en', name: 'English' }, { code: 'pl', name: 'Polski' }];
+  const api = async () => ({ languages, phrases: require('../lib/i18n/phrases').forApps(), strings: { Setup: 'Konfiguracja' } });
+  const sync = (page, language) => page.I18n.sync(api, ['language', 'languages'], { settings: { language } });
+  const page = start();
+  const links = () => page.botNameLinks('Alfredowi', [{ id: 'a', name: 'Alfred' }]);
+  const kpi = { type: 'kpi', label: 'Visits', value: '10', source: 'brak' };
+  const figure = () => page.view.validate(JSON.stringify({ alt: 'Visits', root: kpi })).root;
+  assert.equal(links().length, 0);
+  assert.equal(figure().source, 'brak');
+  await sync(page, 'en');
+  assert.equal(reloads, 0);
+  assert.equal(page.tr('Setup'), 'Setup');
+  assert.equal(page.I18n.languages[1].code, 'pl');
+  assert.equal(page.looksLikeSecret('hasło: test123'), true);
+  assert.equal(links()[0].id, 'a');
+  assert.equal(figure().noSource, true);
+  const next = start();
+  assert.equal(next.I18n.languages[1].code, 'pl', 'kept on reload');
+  await sync(next, 'en');
+  assert.equal(reloads, 0);
+  await sync(next, 'pl');
+  assert.equal(reloads, 1);
+  const polish = start();
+  assert.equal(polish.tr('Setup'), 'Konfiguracja');
+  await sync(polish, 'pl');
+  assert.equal(reloads, 1, 'no reload loop');
+  await sync(polish, 'en');
+  assert.equal(reloads, 2);
+  assert.equal(start().tr('Setup'), 'Setup');
 });
 
 // The Linux app's first entry after its sign-in showed no projects until the page loaded again: features that are

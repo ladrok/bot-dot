@@ -9,6 +9,8 @@ botdot's web page and the Android app use the same JSON API over HTTPS, through 
 
 **Start with `GET /api/version`.** Check `apiVersion` and `features` before using anything else. This page describes `apiVersion: 1`.
 
+**The web page's files.** The page names its scripts and styles with `?v=<content tag>`. The current tag gives an immutable response for one year. An old or missing tag and the page itself require revalidation. A matching `If-None-Match` returns `304`. The same tag covers Brotli, gzip and uncompressed copies, with `Vary: Accept-Encoding`. For text the server prefers Brotli when equally welcome and skips encodings given a weight of zero.
+
 ## The front door
 
 The one program on a machine that people reach (`front-door.js`, [ADR 028](adr/028-botdot-serves-several-accounts-on-one-machine-each-walled-off.md)). It answers only as its own name (`FRONT_DOOR_ORIGIN`): any other `Host` is `403`. Its writes need `X-Bot-Dot: 1`, as botdot's do. Errors are `{ "error": "…" }`, a sentence for the person.

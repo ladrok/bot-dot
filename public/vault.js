@@ -7,16 +7,16 @@
 // "=" a plain word counts too when the message ends with it. So "my password is wrong again" and "the password reset page" send without a question.
 // A PIN only counts when a number follows, so phrases like "pin the version" don't trigger it.
 // The words for "password" are English's and every offered language's (its phrases' password, ADR 280: "hasło"),
-// which come with the dictionary (I18n.phrases).
-const SECRET_AFTER = (() => {
+// which come with the dictionary (I18n.phrases), sometimes after this script loaded.
+function secretAfter() {
   const words = ['password', 'passwd', 'pwd', 'passcode', ...((typeof I18n !== 'undefined' && Array.isArray(I18n.phrases?.password)) ? I18n.phrases.password : [])]
     .filter((w) => typeof w === 'string' && w.trim()).map((w) => w.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'));
   return new RegExp(`(?:(?<![\\p{L}\\p{N}_])(?:${words.join('|')})(?:(?:\\s+is\\b)?\\s*([:=])|\\s+-|-(?=\\s)|\\s+is\\b)|\\bpass\\s*([:=]))\\s*(\\S{4,})`, 'giu'); // "pass" only with ":" or "=": not the verb
-})();
+}
 function looksLikeSecret(t) {
   const text = String(t ?? '');
   if (/\bpin\b\s*(code)?\s*(is|:|=|-)?\s*\d{4,8}\b/i.test(text)) return true;
-  for (const m of text.matchAll(SECRET_AFTER)) {
+  for (const m of text.matchAll(secretAfter())) {
     const token = m[3].replace(/[.,;:!?)"'…]+$/, ''); // the sentence's own punctuation is no symbol
     if (token.length >= 4 && /[^\p{L}\s-]/u.test(token)) return true;
     if ((m[1] || m[2]) && !text.slice(m.index + m[0].length).trim()) return true;

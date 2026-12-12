@@ -13,7 +13,8 @@ const I18n = (() => {
   const language = code(kept.language);
   const strings = language !== 'en' && kept.strings && typeof kept.strings === 'object' ? kept.strings : {};
   // The languages the account may choose: { code, name, locale, … } from the server; until it said, this one's.
-  const languages = Array.isArray(kept.languages) && kept.languages.length ? kept.languages.filter((l) => l && typeof l.code === 'string') : [{ code: 'en', name: 'English' }];
+  const offered = (list) => Array.isArray(list) && list.length ? list.filter((l) => l && typeof l.code === 'string') : [{ code: 'en', name: 'English' }];
+  const languages = offered(kept.languages);
   const phrases = kept.phrases && typeof kept.phrases === 'object' ? kept.phrases : {};
   const here = languages.find((l) => l.code === language);
   let plural;
@@ -102,7 +103,15 @@ const I18n = (() => {
     const was = { language, strings: language === 'en' ? {} : strings, ...(many ? { languages: kept.languages || [], phrases: kept.phrases || {}, elision: kept.elision || null } : {}) };
     const same = JSON.stringify({ ...next, strings: next.strings || {} }) === JSON.stringify(was);
     if (same) return;
+    // English is already drawn from the keys. Its list and phrases can be used as soon as they arrive,
+    // even on the first visit, without running every script a second time.
+    const english = many && language === 'en' && lang === 'en';
+    if (english) {
+      I18n.languages = offered(next.languages);
+      I18n.phrases = next.phrases;
+    }
     try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { return; } // no storage: stays as it is
+    if (english) return;
     let again = false;
     try { again = sessionStorage.getItem(KEY) === lang; sessionStorage.setItem(KEY, lang); } catch {}
     if (!again) location.reload();

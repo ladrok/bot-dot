@@ -1251,10 +1251,10 @@ const WORD_CHAR = `(?![${CJK_CHARS}])[\\p{L}\\p{N}_]`;
 // An ending written in Han, Kana or Hangul (a particle: "Annaは", "Anna의") is never part of the link: a name stands beside
 // those letters as it is, and the particle stays outside it.
 const CJK_LETTER = new RegExp(`[${CJK_CHARS}]`, 'u');
-const botNameEndings = (endings = typeof I18n !== 'undefined' ? I18n.phrases?.nameEndings : null) => [...new Set((Array.isArray(endings) ? endings : []).filter((e) => typeof e === 'string' && e && !CJK_LETTER.test(e)))]
+const botNameEndings = (endings) => [...new Set((Array.isArray(endings) ? endings : []).filter((e) => typeof e === 'string' && e && !CJK_LETTER.test(e)))]
   .sort((a, b) => b.length - a.length).map((e) => e.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
-const BOT_NAME_ENDINGS = botNameEndings();
 const botNameRes = new Map();
+let cachedNameEndings;
 // The names in a text: where each starts, the text of the name and its ending, and the id of the bot. bots: { id, name }.
 function botNameLinks(text, bots) {
   const ids = new Map();
@@ -1264,10 +1264,14 @@ function botNameLinks(text, bots) {
   }
   const names = [...ids].filter(([, id]) => id).map(([n]) => n).sort((a, b) => b.length - a.length);
   if (!names.length) return [];
+  // The same names can have new endings once the server's phrases arrive.
+  const words = typeof I18n !== 'undefined' ? I18n.phrases?.nameEndings : null;
+  if (words !== cachedNameEndings) { botNameRes.clear(); cachedNameEndings = words; }
   const key = names.join('\u0000');
   if (!botNameRes.has(key)) {
     if (botNameRes.size > 16) botNameRes.clear();
-    botNameRes.set(key, new RegExp(`(?<![@/-])(?<!${WORD_CHAR})(${names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})${BOT_NAME_ENDINGS ? `(?:${BOT_NAME_ENDINGS})?` : ''}(?!${WORD_CHAR})`, 'gu'));
+    const endings = botNameEndings(words);
+    botNameRes.set(key, new RegExp(`(?<![@/-])(?<!${WORD_CHAR})(${names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})${endings ? `(?:${endings})?` : ''}(?!${WORD_CHAR})`, 'gu'));
   }
   return [...text.matchAll(botNameRes.get(key))].map((m) => ({ index: m.index, text: m[0], id: ids.get(m[1]) }));
 }
@@ -1650,7 +1654,11 @@ function show({ view: v, panel, via }, fresh = false) {
   if (changed && v === 'vault') delete $('#view-vault').dataset.ready;
   if (changed && v === 'storage' && typeof StoragePage !== 'undefined') queueMicrotask(() => StoragePage.open()); // fresh each visit (storage.js)
   if (changed && (v === 'dashboard' || v === 'home')) loadDash();
-  if (changed && v === 'setup') { delete $('#view-setup').dataset.ready; state.setup = null; }
+  if (changed && v === 'setup') {
+    delete $('#view-setup').dataset.ready;
+    state.setup = state.bootSetup || null; // use the first checklist once, then ask again on each visit
+    state.bootSetup = null;
+  }
   if (v === 'settings' && (state.openProviderSettings || (changed && !advanced()))) $('#view-settings').replaceChildren();
   if (changed) { needsDone.clear(); needsOpen.clear(); $$('#view-needs, #home-panel').forEach((el) => { el.dataset.sig = ''; }); stayOnNeeds(); }
   if (changed && v === 'home') renderHome(); // at once: its frame and Needs you wait for no Board refresh, which fills the tiles in

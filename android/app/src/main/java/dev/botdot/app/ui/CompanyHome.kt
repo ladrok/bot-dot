@@ -72,6 +72,7 @@ import dev.botdot.app.data.CheckinDue
 import dev.botdot.app.data.Company
 import dev.botdot.app.data.GoalAsk
 import dev.botdot.app.data.CompanyFloor
+import dev.botdot.app.data.ProjectDispatch
 import dev.botdot.app.data.CompanyTeam
 import dev.botdot.app.data.Objective
 import dev.botdot.app.data.OpeningLine
@@ -98,6 +99,48 @@ internal class CompanyWays(
     /** The project's own Chief chat, from the Chief's head beside the gear (`project-chief`): its id. */
     val onChiefChat: ((String) -> Unit)? = null,
 )
+
+@Composable
+private fun DispatchPlan(plan: ProjectDispatch, bots: List<Bot>, teams: List<CompanyTeam>, sending: Boolean, submit: (Boolean) -> Unit) {
+    val p = LocalPaper.current
+    fun name(id: String) = bots.find { it.id == id }?.name ?: id
+    Column(Modifier.fillMaxWidth().raised(Radius.card).padding(Space.s16), verticalArrangement = Arrangement.spacedBy(Space.s12)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
+            Text(tr("Plan"), color = p.text, fontSize = Type.s16, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+            Text(plan.manager?.let(::name) ?: tr("Chief of Staff"), color = p.muted)
+        }
+        plan.steps.forEachIndexed { index, step ->
+            Column(verticalArrangement = Arrangement.spacedBy(Space.s4)) {
+                val recipient = step.team?.let { id -> teams.find { it.id == id }?.name }?.let { "$it · ${name(step.bot)}" } ?: name(step.bot)
+                Text("${index + 1}. $recipient", color = p.text, fontWeight = FontWeight.SemiBold)
+                Text(step.task, color = p.text)
+                Text(tr("Tools it uses: {tools}", "tools" to step.tools.joinToString(", ").ifEmpty { tr("None") }), color = p.muted)
+                if (step.approvals.isNotEmpty()) Text("${tr("Needs you")}: ${step.approvals.joinToString(", ")}", color = p.muted)
+                step.available?.let { available ->
+                    Text(tr("Available to this bot"), color = p.text, fontWeight = FontWeight.SemiBold)
+                    Text("${tr("Allowed tools")}: ${available.tools.joinToString(", ").ifEmpty { tr("None") }}", color = p.muted)
+                    Text("${tr("Connected apps")}: ${available.connections.joinToString(", ").ifEmpty { tr("None") }}", color = p.muted)
+                    Text("${tr("Computer")}: ${if (available.computer) tr("Yes") else tr("No")}", color = p.muted)
+                }
+                val status = when (step.status) {
+                    "queued" -> tr("Planned")
+                    "running" -> tr("Working")
+                    "needs-approval" -> tr("Needs you")
+                    "done" -> tr("Done")
+                    "failed" -> tr("Failed")
+                    "stopped" -> tr("Stopped")
+                    else -> null
+                }
+                status?.let { Text(it, color = p.muted) }
+            }
+        }
+        plan.result?.let { Text(it, color = p.text) }
+        val active = plan.approved && plan.steps.any { it.status in setOf("queued", "running", "needs-approval") } &&
+            plan.steps.none { it.status in setOf("failed", "stopped") }
+        if (!plan.approved) SmallButton(tr("Approve"), onClick = { if (!sending) submit(true) })
+        if (active) SmallButton(tr("Stop"), onClick = { if (!sending) submit(false) })
+    }
+}
 
 private val GOLD = Color(0xFFE8B44A)
 
@@ -231,6 +274,17 @@ private fun CompanyHomeBody(ui: CompanyUi, c: Company, ways: CompanyWays, overvi
                 }
             }
         } else {
+        if ("project-dispatch" in features) c.dispatch?.let { plan ->
+            var sending by remember(plan.id) { mutableStateOf(false) }
+            DispatchPlan(plan, bots, c.teams, sending) { approve ->
+                if (!sending) {
+                    sending = true
+                    ui.scope.launch {
+                        try { if (approve) ui.desk?.approveDispatch(plan.id) else ui.desk?.stopDispatch(plan.id) } finally { sending = false }
+                    }
+                }
+            }
+        }
         // The owner's arrangement (#784): every tile where it was put, on a canvas scaled to the screen.
         if (canvas && (saved != null || started)) {
             val cards = rememberCards(ui)

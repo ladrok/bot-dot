@@ -15,6 +15,7 @@ const between = (from, to) => {
   assert.ok(a >= 0 && b > a, `company-home.js has "${from}" … "${to}"`);
   return src.slice(a, b);
 };
+const dispatchSrc = between('function dispatchHTML(c)', 'function teamHome(root, c)');
 const homeSrc = between('const focusKey = (root) =>', 'function openTeam(id)'); // focusKey, refocus and home
 const filterSrc = between("$$('[data-cf-filter]', root)", '\n'); // the filter tabs' click, one line of wire()
 
@@ -39,7 +40,7 @@ function page() {
     CompanyFloor: { floor: () => ({}) }, info: () => ({}), projectNeeds: () => [], needsHTML: () => '', teamsHTML: () => '', goalsHTML: () => '', floorHTML: () => '',
     todoPanelHTML: () => '', teamHTML: () => '', fieldHTML: () => '', lineHTML: () => '', checkinHTML: () => '',
   });
-  vm.runInContext(`let teamOpen = null, filter = 'all'; ${homeSrc}\nfunction wire(root, c) { ${filterSrc} }\nthis.home = home; this.filterNow = () => filter;`, ctx);
+  vm.runInContext(`let teamOpen = null, filter = 'all'; ${dispatchSrc}\n${homeSrc}\nfunction wire(root, c) { ${filterSrc} }\nthis.home = home; this.filterNow = () => filter;`, ctx);
   const draw = (id) => { root.project = id; ctx.home(root, { id, name: id, teams: [], day: 0 }); };
   return { root, log, draw, ctx };
 }

@@ -594,6 +594,7 @@
   "Updating an objective": "正在更新目标",
   "Moving the dates": "正在调整日期",
   "Updating the goal": "正在更新项目目标",
+  "Drafting a project plan": "正在起草项目计划",
   "Drafting the week's plan": "正在起草本周计划",
   "Suggesting a bot": "正在提议机器人",
   "Setting the standup": "正在设置站会",
@@ -966,5 +967,19 @@
   "botdot is getting Google sign-in ready. Look again in a few minutes.": "botdot 正在准备 Google 登录。请几分钟后再来看看。",
   "botdot couldn't download what Google sign-in needs. It tries again every 30 minutes and at each restart: check that this machine can reach github.com.": "botdot 无法下载 Google 登录所需的内容。它会每 30 分钟以及每次重启时重试：请检查这台机器能否访问 github.com。",
   "This server doesn't download what Google sign-in needs. Run botdot as the installer sets it up, or set AGY_BIN to Google's Antigravity CLI.": "此服务器不会下载 Google 登录所需的内容。请按安装程序的设置运行 botdot，或将 AGY_BIN 指向 Google 的 Antigravity CLI。",
-  "It stopped making progress": "不再有进展"
+  "It stopped making progress": "不再有进展",
+  "This project is not running.": "此项目未在进行。",
+  "The project or its bots changed. Ask its manager for a new plan.": "项目或其机器人已更改。请项目经理提出新计划。",
+  "This project plan changed. Review it again.": "项目计划已更改。请重新审核。",
+  "Only the Project Manager can propose this plan.": "只有项目经理可以提出此计划。",
+  "Done": "已完成",
+  "Failed": "失败",
+  "Needs you": "待你处理",
+  "On the Board": "放上看板",
+  "This project already has an approved plan in progress.": "此项目已有一个获批的计划正在执行。",
+  "A project plan has two or three ordered steps.": "项目计划包含两个或三个依次执行的步骤。",
+  "Each step needs a project bot, an assignment, and its required tools (or an empty list).": "每个步骤都需要指定项目机器人、任务和所需工具；没有工具时可留空。",
+  "List the required approvals for each step, or leave the list empty.": "列出每个步骤所需的批准；无需批准时可留空。",
+  "Only this project’s manager can propose its plan.": "只有此项目的负责人可以提出计划。",
+  "Give either one project bot or one project team per step.": "每个步骤只能指定一个项目机器人或一个项目团队。"
 }

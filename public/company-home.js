@@ -602,6 +602,25 @@
     $('[data-po-board]', root).onclick = () => { boardFor = c.id; root.scrollTop = 0; Company.redraw(); };
   }
 
+  function dispatchHTML(c) {
+    if (!c.dispatch) return '';
+    const p = c.dispatch;
+    const name = (id) => state.bots.find((b) => b.id === id)?.name || id;
+    const statuses = { queued: tr('Planned'), running: tr('Working'), 'needs-approval': tr('Needs you'), done: tr('Done'), failed: tr('Failed'), stopped: tr('Stopped') };
+    const active = p.approved && p.steps.some((s) => ['queued', 'running', 'needs-approval'].includes(s.status)) && !p.steps.some((s) => ['stopped', 'failed'].includes(s.status));
+    const available = (a) => !a ? '' : `<dl><dt>${tr('Available to this bot')}</dt>
+      <dd>${tr('Allowed tools')}: ${esc(a.tools.join(', ') || tr('None'))}</dd>
+      <dd>${tr('Connected apps')}: ${esc(a.connections.join(', ') || tr('None'))}</dd>
+      <dd>${tr('Computer')}: ${a.computer ? tr('Yes') : tr('No')}</dd></dl>`;
+    const recipient = (s) => s.team ? `${c.teams.find((t) => t.id === s.team)?.name || s.team} · ${name(s.bot)}` : name(s.bot);
+    return `<section class="cf-plan"><div class="cf-card-head"><h2>${tr('Plan')}</h2><span>${esc(p.manager ? name(p.manager) : chiefTitle())}</span></div>
+      <ol class="cf-plan-items">${p.steps.map((s) => `<li><div class="cf-row-text"><strong>${esc(recipient(s))}</strong><div>${esc(s.task)}</div><small>${tr('Tools it uses: {tools}', { tools: esc(s.tools.length ? s.tools.join(', ') : tr('None')) })}</small>${s.approvals?.length ? `<div><small>${tr('Needs you')}: ${esc(s.approvals.join(', '))}</small></div>` : ''}${available(s.available)}</div>
+        ${s.outputRunId ? `<button type="button" class="btn sm" data-cf-dispatch-run="${esc(s.outputRunId)}">${tr('Done')}</button>` : `<span>${statuses[s.status] || ''}</span>`}</li>`).join('')}</ol>
+      ${p.result ? `<p class="cf-row-text">${esc(p.result).replaceAll('\n', '<br>')}</p>` : ''}
+      ${active ? `<div class="cf-actions"><button type="button" class="btn sm" data-cf-dispatch-stop="${esc(p.id)}">${tr('Stop')}</button></div>` : ''}
+      ${p.approved ? '' : `<div class="cf-actions"><span class="grow"></span><button type="button" class="btn primary sm" data-cf-dispatch-review="${esc(p.id)}">${tr('Approve')}</button></div>`}</section>`;
+  }
+
   function teamHome(root, c) {
     if ($('[data-pt-root]', root) && Company.teamSettings.hold(root)) return;
     root.innerHTML = `<div class="cf-home"><header class="cf-top"><h1>${Company.pickHTML(c.name || c.start)}</h1>${Company.chiefHTML()}<button type="button" class="btn sm" data-pt-back>${state.features.includes('overview-board') ? tr('Board') : tr('Overview')}</button></header>
@@ -654,6 +673,7 @@
     root.innerHTML = `<div class="cf-home">
       <header class="cf-top"${one ? ' data-cf-ov-feed' : ''}><h1>${Company.pickHTML(c.name || c.start)}</h1>${Company.gearHTML()}${Company.tidyHTML()}${Company.chiefHTML()}${days ? `<span class="cf-day">${tr('Day {n} of 90', { n: c.day })}</span>` : ''}${Company.railOn() ? Company.toolsHTML() : ''}</header>
       ${one ? teamChipsHTML(c) + needsTileHTML(c) : needsHTML(c, projectNeeds(c))}
+      ${dispatchHTML(c)}
       ${one ? ['work', 'blockers'].filter((k) => Company.onBoard(c, k)).map((k) => ProjectOverview.tile(c, k)).join('') : ''}
       ${days ? lineHTML(c) : ''}
       ${(days || c.ongoing) && c.checkin ? checkinHTML(c.checkin) : ''}
@@ -757,6 +777,17 @@
     $$('[data-cf-lead]', root).forEach((b) => (b.onclick = () => send(`/company/teams/${encodeURIComponent(teamOpen)}`, 'PUT', { lead: b.dataset.cfLead })));
     $('[data-cf-report]', root)?.addEventListener('change', (e) => send(`/company/teams/${encodeURIComponent(teamOpen)}`, 'PUT', { report: e.target.value || null }));
     $$('[data-cf-checkin]', root).forEach((b) => (b.onclick = () => checkin(c.checkin, b.dataset.cfCheckin, b)));
+    $('[data-cf-dispatch-review]', root)?.addEventListener('click', async (e) => {
+      const button = e.currentTarget;
+      button.disabled = true;
+      if (!(await send('/company/dispatch/approve', 'POST', { review: button.dataset.cfDispatchReview }))) button.disabled = false;
+    });
+    $('[data-cf-dispatch-stop]', root)?.addEventListener('click', async (e) => {
+      const button = e.currentTarget;
+      button.disabled = true;
+      if (!(await send('/company/dispatch/stop', 'POST', { review: button.dataset.cfDispatchStop }))) button.disabled = false;
+    });
+    $$('[data-cf-dispatch-run]', root).forEach((b) => (b.onclick = () => openRun(b.dataset.cfDispatchRun)));
     $('[data-cf-plan-approve]', root)?.addEventListener('click', (e) => { e.currentTarget.disabled = true; send('/company/plan/approve', 'POST', {}); });
     $('[data-cf-plan-change]', root)?.addEventListener('click', () => { changing = true; Company.redraw(); $('#cf-change input')?.focus(); });
     const change = $('#cf-change', root);

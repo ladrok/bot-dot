@@ -598,6 +598,7 @@
   "Updating an objective": "Обновляет цель",
   "Moving the dates": "Переносит сроки",
   "Updating the goal": "Обновляет цель проекта",
+  "Drafting a project plan": "Составляю план проекта",
   "Drafting the week's plan": "Составляет план на неделю",
   "Suggesting a bot": "Предлагает бота",
   "Setting the standup": "Настраивает планёрку",
@@ -984,5 +985,19 @@
   "botdot is getting Google sign-in ready. Look again in a few minutes.": "botdot готовит вход через Google. Загляните сюда через несколько минут.",
   "botdot couldn't download what Google sign-in needs. It tries again every 30 minutes and at each restart: check that this machine can reach github.com.": "botdot не смог скачать то, что нужно для входа через Google. Он пробует снова каждые 30 минут и при каждом перезапуске: проверьте, что эта машина может подключиться к github.com.",
   "This server doesn't download what Google sign-in needs. Run botdot as the installer sets it up, or set AGY_BIN to Google's Antigravity CLI.": "Этот сервер не скачивает то, что нужно для входа через Google. Запустите botdot так, как это настраивает установщик, или укажите в AGY_BIN Antigravity CLI от Google.",
-  "It stopped making progress": "Перестало продвигаться"
+  "It stopped making progress": "Перестало продвигаться",
+  "This project is not running.": "Этот проект не запущен.",
+  "The project or its bots changed. Ask its manager for a new plan.": "Проект или его боты изменились. Попросите руководителя проекта предложить новый план.",
+  "This project plan changed. Review it again.": "План проекта изменился. Проверьте его ещё раз.",
+  "Only the Project Manager can propose this plan.": "Только руководитель проекта может предложить этот план.",
+  "Done": "Готово",
+  "Failed": "Сбой",
+  "Needs you": "Ждёт вас",
+  "On the Board": "На Доске",
+  "This project already has an approved plan in progress.": "У этого проекта уже есть утверждённый план в работе.",
+  "A project plan has two or three ordered steps.": "План проекта состоит из двух или трёх последовательных шагов.",
+  "Each step needs a project bot, an assignment, and its required tools (or an empty list).": "Для каждого шага укажите бота проекта, задачу и необходимые инструменты (или оставьте список пустым).",
+  "List the required approvals for each step, or leave the list empty.": "Укажите необходимые согласования для каждого шага или оставьте список пустым.",
+  "Only this project’s manager can propose its plan.": "Предложить план может только руководитель этого проекта.",
+  "Give either one project bot or one project team per step.": "Укажите для каждого шага либо одного бота, либо одну команду проекта."
 }

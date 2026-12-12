@@ -582,6 +582,7 @@
   "Updating an objective": "Mise à jour d'un objectif",
   "Moving the dates": "Déplacement des dates",
   "Updating the goal": "Mise à jour de l'objectif",
+  "Drafting a project plan": "Préparation d’un plan de projet",
   "Drafting the week's plan": "Rédaction du plan de la semaine",
   "Suggesting a bot": "Suggestion d'un bot",
   "Setting the standup": "Réglage du point du matin",
@@ -984,5 +985,19 @@
   "botdot is getting Google sign-in ready. Look again in a few minutes.": "botdot prépare la connexion avec Google. Reviens dans quelques minutes.",
   "botdot couldn't download what Google sign-in needs. It tries again every 30 minutes and at each restart: check that this machine can reach github.com.": "botdot n'a pas pu télécharger ce dont la connexion avec Google a besoin. Il réessaie toutes les 30 minutes et à chaque redémarrage : vérifie que cette machine peut joindre github.com.",
   "This server doesn't download what Google sign-in needs. Run botdot as the installer sets it up, or set AGY_BIN to Google's Antigravity CLI.": "Ce serveur ne télécharge pas ce dont la connexion avec Google a besoin. Lance botdot comme le prévoit l'installateur, ou fais pointer AGY_BIN vers l'Antigravity CLI de Google.",
-  "It stopped making progress": "Ça n'avançait plus"
+  "It stopped making progress": "Ça n'avançait plus",
+  "This project is not running.": "Ce projet n’est pas en cours.",
+  "The project or its bots changed. Ask its manager for a new plan.": "Le projet ou ses bots ont changé. Demandez un nouveau plan au chef de projet.",
+  "This project plan changed. Review it again.": "Le plan du projet a changé. Vérifiez-le à nouveau.",
+  "Only the Project Manager can propose this plan.": "Seul le chef de projet peut proposer ce plan.",
+  "Done": "Terminé",
+  "Failed": "Échec",
+  "Needs you": "Pour toi",
+  "On the Board": "Sur le Tableau",
+  "This project already has an approved plan in progress.": "Un plan approuvé est déjà en cours pour ce projet.",
+  "A project plan has two or three ordered steps.": "Un plan de projet comporte deux ou trois étapes dans l’ordre.",
+  "Each step needs a project bot, an assignment, and its required tools (or an empty list).": "Chaque étape doit préciser un bot du projet, une tâche et les outils nécessaires (ou une liste vide).",
+  "List the required approvals for each step, or leave the list empty.": "Indique les autorisations nécessaires pour chaque étape ou laisse la liste vide.",
+  "Only this project’s manager can propose its plan.": "Seul le responsable de ce projet peut proposer son plan.",
+  "Give either one project bot or one project team per step.": "Indique soit un bot, soit une équipe du projet par étape."
 }

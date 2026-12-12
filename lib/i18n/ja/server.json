@@ -578,6 +578,7 @@
   "Updating an objective": "目標を更新中",
   "Moving the dates": "日程を変更中",
   "Updating the goal": "目標を更新中",
+  "Drafting a project plan": "プロジェクト計画を作成中",
   "Drafting the week's plan": "今週のプランを作成中",
   "Suggesting a bot": "ボットを提案中",
   "Setting the standup": "朝会を設定中",
@@ -966,5 +967,19 @@
   "botdot is getting Google sign-in ready. Look again in a few minutes.": "botdot が Google でのサインインを準備しています。数分後にもう一度確認してください。",
   "botdot couldn't download what Google sign-in needs. It tries again every 30 minutes and at each restart: check that this machine can reach github.com.": "Google でのサインインに必要なものを botdot がダウンロードできませんでした。30 分ごとと再起動のたびに再試行します。このマシンから github.com に接続できるか確認してください。",
   "This server doesn't download what Google sign-in needs. Run botdot as the installer sets it up, or set AGY_BIN to Google's Antigravity CLI.": "このサーバーは Google でのサインインに必要なものをダウンロードしません。インストーラーの設定どおりに botdot を動かすか、AGY_BIN に Google の Antigravity CLI を指定してください。",
-  "It stopped making progress": "作業が進まなくなりました"
+  "It stopped making progress": "作業が進まなくなりました",
+  "This project is not running.": "このプロジェクトは実行されていません。",
+  "The project or its bots changed. Ask its manager for a new plan.": "プロジェクトまたはボットが変更されました。プロジェクトマネージャーに新しい計画を依頼してください。",
+  "This project plan changed. Review it again.": "プロジェクト計画が変更されました。もう一度確認してください。",
+  "Only the Project Manager can propose this plan.": "この計画を提案できるのはプロジェクトマネージャーだけです。",
+  "Done": "完了",
+  "Failed": "失敗",
+  "Needs you": "対応待ち",
+  "On the Board": "ボードに表示",
+  "This project already has an approved plan in progress.": "このプロジェクトでは承認済みの計画が進行中です。",
+  "A project plan has two or three ordered steps.": "プロジェクトの計画には、順序を付けた手順を2つか3つ指定してください。",
+  "Each step needs a project bot, an assignment, and its required tools (or an empty list).": "各手順にプロジェクトのボット、作業内容、必要なツール（なければ空の一覧）を指定してください。",
+  "List the required approvals for each step, or leave the list empty.": "各手順に必要な承認を指定してください。なければ一覧を空にしてください。",
+  "Only this project’s manager can propose its plan.": "このプロジェクトのマネージャーだけが計画を提案できます。",
+  "Give either one project bot or one project team per step.": "各手順にはプロジェクトのボットかチームのどちらか一方を指定してください。"
 }

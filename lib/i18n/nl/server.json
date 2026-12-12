@@ -580,6 +580,7 @@
   "Updating an objective": "Werkt een doel bij",
   "Moving the dates": "Verschuift de datums",
   "Updating the goal": "Werkt het doel bij",
+  "Drafting a project plan": "Een projectplan opstellen",
   "Drafting the week's plan": "Schrijft het weekplan",
   "Suggesting a bot": "Stelt een bot voor",
   "Setting the standup": "Stelt de stand-up in",
@@ -975,5 +976,19 @@
   "botdot is getting Google sign-in ready. Look again in a few minutes.": "botdot maakt inloggen met Google klaar. Kijk over een paar minuten nog eens.",
   "botdot couldn't download what Google sign-in needs. It tries again every 30 minutes and at each restart: check that this machine can reach github.com.": "botdot kon niet downloaden wat inloggen met Google nodig heeft. Het probeert het elke 30 minuten en bij elke herstart opnieuw: controleer of deze machine github.com kan bereiken.",
   "This server doesn't download what Google sign-in needs. Run botdot as the installer sets it up, or set AGY_BIN to Google's Antigravity CLI.": "Deze server downloadt niet wat inloggen met Google nodig heeft. Start botdot zoals de installer het instelt, of laat AGY_BIN naar Googles Antigravity CLI wijzen.",
-  "It stopped making progress": "Het kwam niet meer verder"
+  "It stopped making progress": "Het kwam niet meer verder",
+  "This project is not running.": "Dit project loopt niet.",
+  "The project or its bots changed. Ask its manager for a new plan.": "Het project of de bots zijn gewijzigd. Vraag de projectmanager om een nieuw plan.",
+  "This project plan changed. Review it again.": "Het projectplan is gewijzigd. Bekijk het opnieuw.",
+  "Only the Project Manager can propose this plan.": "Alleen de projectmanager kan dit plan voorstellen.",
+  "Done": "Klaar",
+  "Failed": "Mislukt",
+  "Needs you": "Wacht op jou",
+  "On the Board": "Op het Bord",
+  "This project already has an approved plan in progress.": "Voor dit project loopt al een goedgekeurd plan.",
+  "A project plan has two or three ordered steps.": "Een projectplan heeft twee of drie stappen in een vaste volgorde.",
+  "Each step needs a project bot, an assignment, and its required tools (or an empty list).": "Elke stap heeft een projectbot, een taak en de vereiste hulpmiddelen (of een lege lijst) nodig.",
+  "List the required approvals for each step, or leave the list empty.": "Vermeld per stap de nodige goedkeuringen of laat de lijst leeg.",
+  "Only this project’s manager can propose its plan.": "Alleen de manager van dit project kan het plan voorstellen.",
+  "Give either one project bot or one project team per step.": "Geef per stap één projectbot of één projectteam op."
 }

@@ -780,5 +780,6 @@
   "Background model": "백그라운드 모델",
   "Automatic choice": "자동 선택",
   "Not available": "사용할 수 없음",
-  "Reading the files": "파일 읽는 중"
+  "Reading the files": "파일 읽는 중",
+  "Available to this bot": "이 봇이 사용할 수 있는 기능"
 }

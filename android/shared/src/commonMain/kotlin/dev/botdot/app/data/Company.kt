@@ -58,6 +58,7 @@ data class Company(
     val todos: List<Todo> = emptyList(),
     val events: List<ProjectEvent> = emptyList(),
     val plan: WeekPlan? = null,
+    val dispatch: ProjectDispatch? = null,
     val checkins: List<Checkin> = emptyList(),
     val checkin: CheckinDue? = null,
     val suggestion: Suggested? = null,
@@ -91,6 +92,33 @@ data class Company(
     /** The proposal as the Team step draws it. */
     fun proposed(): List<Proposed>? = proposal?.map { Api.JSON.decodeFromJsonElement(Proposed.serializer(), it) }
 }
+
+@Serializable
+data class ProjectDispatch(
+    val id: String,
+    val manager: String? = null,
+    val approved: Boolean = false,
+    val steps: List<ProjectDispatchStep> = emptyList(),
+    val result: String? = null,
+)
+
+@Serializable
+data class ProjectDispatchStep(
+    val bot: String,
+    val team: String? = null,
+    val task: String,
+    val approvals: List<String> = emptyList(),
+    val tools: List<String> = emptyList(),
+    val status: String? = null,
+    val available: ProjectDispatchCapabilities? = null,
+)
+
+@Serializable
+data class ProjectDispatchCapabilities(
+    val tools: List<String> = emptyList(),
+    val connections: List<String> = emptyList(),
+    val computer: Boolean = false,
+)
 
 /** A source; [upload] a file's, kept as it came so a PATCH of the sources keeps the file (#701). */
 @Serializable

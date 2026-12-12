@@ -920,6 +920,13 @@ class ProjectDesk(
         return call { it.patchCompany(if (bot == null) buildJsonObject { put("lead", JsonNull) } else buildJsonObject { put("lead", bot) }) }
     }
 
+    /** Approves the displayed revision of a project’s ordered plan. */
+    @Throws(Exception::class)
+    suspend fun approveDispatch(review: String): Boolean = call { it.approveDispatch(review) }
+
+    @Throws(Exception::class)
+    suspend fun stopDispatch(review: String): Boolean = call { it.stopDispatch(review) }
+
     /** Archive, or Unarchive. */
     @Throws(Exception::class)
     suspend fun setArchived(on: Boolean): Boolean = call { it.patchCompany(buildJsonObject { put("archived", on) }) }

@@ -1192,6 +1192,12 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
     /** The 90 days (#673): the check-in's answer, the week's plan, the bot the Chief suggests. */
     suspend fun answerCheckin(day: Int, decision: String): CheckinAnswer =
         json.decodeFromString(CheckinAnswer.serializer(), send("POST", co("/company/checkins"), buildJsonObject { put("day", day); put("decision", decision) }))
+    suspend fun approveDispatch(review: String): Company =
+        CompanySetup.of(send("POST", co("/company/dispatch/approve"), buildJsonObject { put("review", review) }))
+
+    suspend fun stopDispatch(review: String): Company =
+        CompanySetup.of(send("POST", co("/company/dispatch/stop"), buildJsonObject { put("review", review) }))
+
     suspend fun approvePlan(): Company = CompanySetup.of(send("POST", co("/company/plan/approve")))
     suspend fun changePlan(text: String): Company = CompanySetup.of(send("POST", co("/company/plan/change"), buildJsonObject { put("text", text) }))
     suspend fun addSuggested(): Company = CompanySetup.of(send("POST", co("/company/suggestion/add")))

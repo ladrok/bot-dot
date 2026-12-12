@@ -64,7 +64,7 @@ class NotificationActions : BroadcastReceiver() {
         // To a busy bot or a replying Chief the answer is the message that waits its turn (`message-waits`): it went,
         // as one that started a run did. It goes with a message key, as from the chat's box; one that did not go waits
         // in that box with the line that says why (#1069).
-        val notSent = replyFromNotification(chat, text, app.store.version.value.value?.features) { k ->
+        val notSent = replyFromNotification(chat, text, app.store.version.value.value?.features, app.currentChiefDrafts()) { k ->
             val a = api ?: throw ApiException(tr("Not connected to botdot"))
             PushNotices.reply(a, chat, text, k) // the chat's own send, as the iPhone's Reply (shared)
         }
@@ -75,7 +75,7 @@ class NotificationActions : BroadcastReceiver() {
     /** An answer of a Chief message, sent as its chat's own button sends it, with the message's key: once, wherever it is tapped. The notification stays until botdot reads the chat. */
     private suspend fun choice(context: Context, app: BotDotApp, api: Api?, chat: String, text: String, answerKey: String) {
         if (text.isBlank() || answerKey.isBlank()) return
-        val notSent = answerFromNotification(chat, text, answerKey, app.store.version.value.value?.features) { k ->
+        val notSent = answerFromNotification(chat, text, answerKey, app.store.version.value.value?.features, app.currentChiefDrafts()) { k ->
             val a = api ?: throw ApiException(tr("Not connected to botdot"))
             PushNotices.sendAnswer(a, chat, text, k) // the chat's own send, as the iPhone's (shared)
         }

@@ -259,17 +259,23 @@ fun sendNote(e: Throwable, once: Boolean = false): String {
 
 private fun notSentBecause(said: String) = tr("Not sent: {why}", "why" to said + if (said.last() in ".!?…") "" else ".") + " " + STILL_HERE
 
-/** The [Outbox] a chat's messages go through: one for all the Chief's chats ("chief:<id>"), else the chat's own. */
-fun outboxKey(chat: String): String = if (chat.startsWith("chief:")) "chief" else chat
+/** A Chief reply belongs to that conversation of this account, even when it came from a notification. */
+private fun notificationOutbox(chat: String, drafts: ChiefDrafts<*>): Outbox? {
+    if (!chat.startsWith("chief:")) return Outbox.of(chat)
+    // The phone may have timed out reading the address on startup. No account can claim this reply.
+    if (drafts.connected() == null) return null
+    return drafts.forChat(chat.removePrefix("chief:")).outbox
+}
 
 /**
  * A reply typed in a notification (#1069), to a chat ("chief:<id>", "bot:<id>", "group:<id>"): sent as its message box
  * sends, through the chat's [Outbox], with a message key [request] gets. Null once it went. When it did not, it waits
- * in that chat's box with the line that says why ([sendNote]), and that line is the answer.
+ * in that chat's box with the line that says why ([sendNote]), and that line is the answer. Without an
+ * account to keep a Chief reply for, the line only says it could not be sent.
  */
-suspend fun replyFromNotification(chat: String, text: String, features: Collection<String>?, request: suspend (key: String) -> Unit): String? {
-    val outbox = Outbox.of(outboxKey(chat))
-    val went = outbox.send(text, emptyList(), box = true, once = takesOnce(features), chat = chat.takeIf { it.startsWith("chief:") }?.removePrefix("chief:"), draw = false, request = request)
+suspend fun replyFromNotification(chat: String, text: String, features: Collection<String>?, drafts: ChiefDrafts<*>, request: suspend (key: String) -> Unit): String? {
+    val outbox = notificationOutbox(chat, drafts) ?: return tr("Not sent: can't reach botdot.")
+    val went = outbox.send(text, emptyList(), box = true, once = takesOnce(features), draw = false, request = request)
     return if (went) null else outbox.note ?: sendNote(ApiException(NOT_CONNECTED), takesOnce(features))
 }
 
@@ -279,9 +285,9 @@ suspend fun replyFromNotification(chat: String, text: String, features: Collecti
  * (a key botdot took before answers `200`, which counts as sent). Like a tapped quick answer it keeps nothing in the message box when
  * it fails: the notification stays, and the line says why ([sendNote]). Null once it went.
  */
-suspend fun answerFromNotification(chat: String, text: String, key: String, features: Collection<String>?, request: suspend (key: String) -> Unit): String? {
-    val outbox = Outbox.of(outboxKey(chat))
-    val went = outbox.send(text, emptyList(), box = false, key = key, once = takesOnce(features), chat = chat.takeIf { it.startsWith("chief:") }?.removePrefix("chief:"), draw = false, request = request)
+suspend fun answerFromNotification(chat: String, text: String, key: String, features: Collection<String>?, drafts: ChiefDrafts<*>, request: suspend (key: String) -> Unit): String? {
+    val outbox = notificationOutbox(chat, drafts) ?: return tr("Not sent: can't reach botdot.")
+    val went = outbox.send(text, emptyList(), box = false, key = key, once = takesOnce(features), draw = false, request = request)
     return if (went) null else outbox.note ?: sendNote(ApiException(NOT_CONNECTED), takesOnce(features))
 }
 
@@ -306,9 +312,9 @@ fun withFailed(failed: String, typedSince: String): String =
 data class FailedSend(val text: String, val attachments: List<Attachment>)
 
 /**
- * What a chat's message box is told about its sends, kept by chat ("bot:<id>", or "chief" for all the Chief's chats)
- * for as long as the app runs: a send goes on after its chat was left, and a message that then fails is back in the
- * box when the chat is opened again. One message at a time: while one is under way, another sends nothing.
+ * What a chat's message box is told about its sends, kept by chat for as long as the app runs.
+ * A send goes on after its chat was left, and a message that then fails is back in the box when the
+ * chat is opened again. One message at a time: while one is under way, another sends nothing.
  *
  * Every message goes with a key ([messageKey]). A message from the box that failed keeps its key until it went or
  * the owner changes it: sent again as it is, botdot takes it once.

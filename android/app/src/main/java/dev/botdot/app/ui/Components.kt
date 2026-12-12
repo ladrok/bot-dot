@@ -57,6 +57,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -818,6 +819,7 @@ class PendingFiles(private val scope: CoroutineScope, private val context: Conte
         // Each file's name and size are a query of the app that has it (a cloud's, perhaps): off the main thread, in order.
         scope.launch { for (uri in uris.take(10 - items.size)) {
             val (name, size) = withContext(Dispatchers.IO) { a.describe(context.contentResolver, uri) }
+            if (api() !== a) return@launch // the account changed while the provider described the file
             val item = Item(nextKey++, name, size, "uploading")
             items += item
             launch {
@@ -866,6 +868,7 @@ fun Composer(
     onStop: () -> Unit,
     onError: (String) -> Unit,
     initialText: String = "",
+    draft: MutableState<TextFieldValue>? = null,
     onSignIn: (() -> Unit)? = null,
     backAt: String? = null, // over Claude's usage limit (#1090): when the bots carry on
     backAtName: String? = null, // whose limit it is when not Claude's: the account default is a provider that reached its own
@@ -877,7 +880,7 @@ fun Composer(
 ) {
     val p = LocalPaper.current
     // Kept when the phone turns. With the cursor: a mention is what's typed before it.
-    var text by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(initialText, TextRange(initialText.length))) }
+    var text by draft ?: rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(initialText, TextRange(initialText.length))) }
     var picked by remember { mutableIntStateOf(-1) } // where a bot just picked (and its new space) ends; -1: none
     val mentions = LocalMentions.current
     val rows = remember(text, mentions) {
@@ -904,17 +907,19 @@ fun Composer(
     // What was typed and not sent when the chat was left (#1068) comes back once, in front of what is in the box. Taken
     // after this box is drawn, so also from a box of the same chat that was just replaced (an empty chat's first run).
     // A box the phone turned has its own text back already: what it left is not taken again.
-    val typed by rememberUpdatedState(text.text)
-    var tookUnsent by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(outbox) {
-        val unsent = outbox.takeUnsent()
-        if (tookUnsent || unsent.isEmpty()) { tookUnsent = true; return@LaunchedEffect }
-        tookUnsent = true
-        val now = withFailed(unsent, text.text)
-        text = TextFieldValue(now, TextRange(now.length))
-        picked = -1
+    if (draft == null) { // A conversation with its own field already keeps the text as it changes.
+        val typed by rememberUpdatedState(text.text)
+        var tookUnsent by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(outbox) {
+            val unsent = outbox.takeUnsent()
+            if (tookUnsent || unsent.isEmpty()) { tookUnsent = true; return@LaunchedEffect }
+            tookUnsent = true
+            val now = withFailed(unsent, text.text)
+            text = TextFieldValue(now, TextRange(now.length))
+            picked = -1
+        }
+        DisposableEffect(outbox) { onDispose { outbox.leave(typed) } }
     }
-    DisposableEffect(outbox) { onDispose { outbox.leave(typed) } }
     // Text quoted from a message of this chat (QuoteUi.kt): after what is typed, the cursor after it, ready to write.
     val quotes = LocalQuote.current
     val focus = remember { FocusRequester() }

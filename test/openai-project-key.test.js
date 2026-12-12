@@ -309,3 +309,21 @@ test('verifying the same key preserves holds reported by work already in flight'
   assert.equal((await srv.finished(running.id)).status, 'error');
   assert.equal((await srv.api(path)).data.status, 'limited');
 });
+
+test('changing only the default restarts waiting bots that inherit it', async (t) => {
+  const upstream = await provider(t);
+  const srv = await startServer({ env: { CODEX_BIN: FAKE_CODEX, BOT_DOT_TEST_OPENAI_URL: upstream.url } });
+  t.after(() => srv.stop());
+  await save(srv, firstKey);
+  const settings = body => srv.api('/settings', { method: 'PUT', body });
+  await settings({ defaultModel: MODEL_ID, chiefModel: 'sonnet', backgroundModel: 'haiku' });
+  const inherited = await makeBot(srv, { name: 'Planner' });
+  const pinned = await makeBot(srv, { name: 'Reader', model: MODEL_ID });
+  await srv.api(path, { method: 'DELETE' });
+  const first = await send(srv, inherited, 'Resume after switching.');
+  const second = await send(srv, pinned, 'Wait for my own connection.');
+  assert.deepEqual([first.status, second.status], ['queued', 'queued']);
+  assert.equal((await settings({ defaultModel: 'opus' })).status, 200);
+  await waitFor(async () => (await srv.api('/runs/' + first.id)).data.status === 'success', { timeout: 5000, what: 'the original message' });
+  assert.equal((await srv.api('/runs/' + second.id)).data.status, 'queued');
+});

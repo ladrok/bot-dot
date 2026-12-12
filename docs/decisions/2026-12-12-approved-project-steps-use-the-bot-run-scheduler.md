@@ -1,0 +1,1 @@
+2026-12-12: Save each output run before queuing the next step, because startup can recover from the same run record without starting it again. Rejected: use a Board checkbox to infer completion (a checkbox proves nothing about a run). (#2284)

@@ -966,5 +966,19 @@
   "botdot is getting Google sign-in ready. Look again in a few minutes.": "botdot sedang menyiapkan masuk dengan Google. Lihat lagi dalam beberapa menit.",
   "botdot couldn't download what Google sign-in needs. It tries again every 30 minutes and at each restart: check that this machine can reach github.com.": "botdot tidak bisa mengunduh yang dibutuhkan untuk masuk dengan Google. botdot mencoba lagi setiap 30 menit dan setiap kali dimulai ulang: periksa apakah mesin ini bisa menjangkau github.com.",
   "This server doesn't download what Google sign-in needs. Run botdot as the installer sets it up, or set AGY_BIN to Google's Antigravity CLI.": "Server ini tidak mengunduh yang dibutuhkan untuk masuk dengan Google. Jalankan botdot seperti yang diatur oleh penginstal, atau arahkan AGY_BIN ke Antigravity CLI dari Google.",
-  "It stopped making progress": "Berhenti membuat kemajuan"
+  "It stopped making progress": "Berhenti membuat kemajuan",
+  "This project is not running.": "Proyek ini tidak berjalan.",
+  "The project or its bots changed. Ask its manager for a new plan.": "Proyek atau botnya berubah. Minta rencana baru kepada manajer proyek.",
+  "This project plan changed. Review it again.": "Rencana proyek ini berubah. Tinjau lagi.",
+  "Only the Project Manager can propose this plan.": "Hanya manajer proyek yang dapat mengusulkan rencana ini.",
+  "Done": "Selesai",
+  "Failed": "Gagal",
+  "Needs you": "Menunggumu",
+  "On the Board": "Di Papan",
+  "This project already has an approved plan in progress.": "Proyek ini sudah memiliki rencana yang disetujui dan sedang berjalan.",
+  "A project plan has two or three ordered steps.": "Rencana proyek memiliki dua atau tiga langkah berurutan.",
+  "Each step needs a project bot, an assignment, and its required tools (or an empty list).": "Setiap langkah memerlukan bot proyek, tugas, dan alat yang dibutuhkan (atau daftar kosong).",
+  "List the required approvals for each step, or leave the list empty.": "Cantumkan persetujuan yang diperlukan untuk tiap langkah atau kosongkan daftarnya.",
+  "Only this project’s manager can propose its plan.": "Hanya manajer proyek ini yang dapat mengusulkan rencananya.",
+  "Give either one project bot or one project team per step.": "Pilih satu bot atau satu tim proyek untuk setiap langkah."
 }

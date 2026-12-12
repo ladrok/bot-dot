@@ -984,5 +984,19 @@
   "botdot is getting Google sign-in ready. Look again in a few minutes.": "O botdot está preparando a entrada com o Google. Veja de novo em alguns minutos.",
   "botdot couldn't download what Google sign-in needs. It tries again every 30 minutes and at each restart: check that this machine can reach github.com.": "O botdot não conseguiu baixar o que a entrada com o Google precisa. Ele tenta de novo a cada 30 minutos e a cada reinício: confira se esta máquina alcança github.com.",
   "This server doesn't download what Google sign-in needs. Run botdot as the installer sets it up, or set AGY_BIN to Google's Antigravity CLI.": "Este servidor não baixa o que a entrada com o Google precisa. Rode o botdot como o instalador configura, ou aponte AGY_BIN para a Antigravity CLI do Google.",
-  "It stopped making progress": "Parou de avançar"
+  "It stopped making progress": "Parou de avançar",
+  "This project is not running.": "Este projeto não está em andamento.",
+  "The project or its bots changed. Ask its manager for a new plan.": "O projeto ou seus bots mudaram. Peça um novo plano à pessoa que gerencia o projeto.",
+  "This project plan changed. Review it again.": "O plano do projeto mudou. Revise-o novamente.",
+  "Only the Project Manager can propose this plan.": "Só a pessoa que gerencia o projeto pode propor este plano.",
+  "Done": "Concluído",
+  "Failed": "Falhou",
+  "Needs you": "Aguardando você",
+  "On the Board": "No Quadro",
+  "This project already has an approved plan in progress.": "Este projeto já tem um plano aprovado em andamento.",
+  "A project plan has two or three ordered steps.": "Um plano de projeto tem duas ou três etapas em ordem.",
+  "Each step needs a project bot, an assignment, and its required tools (or an empty list).": "Cada etapa precisa de um bot do projeto, uma tarefa e as ferramentas necessárias (ou uma lista vazia).",
+  "List the required approvals for each step, or leave the list empty.": "Liste as aprovações necessárias para cada etapa ou deixe a lista vazia.",
+  "Only this project’s manager can propose its plan.": "Apenas quem gerencia este projeto pode propor seu plano.",
+  "Give either one project bot or one project team per step.": "Informe um bot ou uma equipe do projeto por etapa."
 }

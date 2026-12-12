@@ -1037,5 +1037,18 @@
   "botdot is getting Google sign-in ready. Look again in a few minutes.": "botdot bereitet die Anmeldung mit Google vor. Schau in ein paar Minuten wieder vorbei.",
   "botdot couldn't download what Google sign-in needs. It tries again every 30 minutes and at each restart: check that this machine can reach github.com.": "botdot konnte nicht herunterladen, was die Anmeldung mit Google braucht. Es versucht es alle 30 Minuten und bei jedem Neustart erneut: Prüfe, ob dieser Rechner github.com erreicht.",
   "This server doesn't download what Google sign-in needs. Run botdot as the installer sets it up, or set AGY_BIN to Google's Antigravity CLI.": "Dieser Server lädt nicht herunter, was die Anmeldung mit Google braucht. Starte botdot so, wie der Installer es einrichtet, oder setze AGY_BIN auf Googles Antigravity CLI.",
-  "It stopped making progress": "Es kam nicht mehr voran"
+  "It stopped making progress": "Es kam nicht mehr voran",
+  "This project is not running.": "Dieses Projekt läuft nicht.",
+  "The project or its bots changed. Ask its manager for a new plan.": "Das Projekt oder seine Bots wurden geändert. Bitte den Projektmanager um einen neuen Plan.",
+  "This project plan changed. Review it again.": "Dieser Projektplan wurde geändert. Prüfe ihn erneut.",
+  "Only the Project Manager can propose this plan.": "Nur der Projektmanager kann diesen Plan vorschlagen.",
+  "Done": "Fertig",
+  "Needs you": "Wartet auf dich",
+  "On the Board": "Auf dem Board",
+  "This project already has an approved plan in progress.": "Für dieses Projekt läuft bereits ein genehmigter Plan.",
+  "A project plan has two or three ordered steps.": "Ein Projektplan enthält zwei oder drei Schritte in fester Reihenfolge.",
+  "Each step needs a project bot, an assignment, and its required tools (or an empty list).": "Jeder Schritt braucht einen Projektbot, eine Aufgabe und die benötigten Werkzeuge (oder eine leere Liste).",
+  "List the required approvals for each step, or leave the list empty.": "Liste die nötigen Freigaben pro Schritt auf oder lass die Liste leer.",
+  "Only this project’s manager can propose its plan.": "Nur der Leiter dieses Projekts kann seinen Plan vorschlagen.",
+  "Give either one project bot or one project team per step.": "Gib pro Schritt entweder einen Projektbot oder ein Projektteam an."
 }

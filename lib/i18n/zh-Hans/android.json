@@ -780,5 +780,6 @@
   "Background model": "后台模型",
   "Automatic choice": "自动选择",
   "Not available": "不可用",
-  "Reading the files": "正在读取文件"
+  "Reading the files": "正在读取文件",
+  "Available to this bot": "此机器人可用的功能"
 }

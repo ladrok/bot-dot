@@ -1087,5 +1087,18 @@
   "botdot is getting Google sign-in ready. Look again in a few minutes.": "botdot przygotowuje logowanie przez Google. Zajrzyj tu za kilka minut.",
   "botdot couldn't download what Google sign-in needs. It tries again every 30 minutes and at each restart: check that this machine can reach github.com.": "botdot nie mógł pobrać tego, czego potrzebuje logowanie przez Google. Spróbuje ponownie co 30 minut i przy każdym restarcie: sprawdź, czy ta maszyna łączy się z github.com.",
   "This server doesn't download what Google sign-in needs. Run botdot as the installer sets it up, or set AGY_BIN to Google's Antigravity CLI.": "Ten serwer nie pobiera tego, czego potrzebuje logowanie przez Google. Uruchom botdot tak, jak ustawia to instalator, albo ustaw AGY_BIN na Antigravity CLI od Google.",
-  "It stopped making progress": "Praca utknęła w miejscu"
+  "It stopped making progress": "Praca utknęła w miejscu",
+  "This project is not running.": "Ten projekt nie jest aktywny.",
+  "The project or its bots changed. Ask its manager for a new plan.": "Projekt lub jego boty się zmieniły. Poproś kierownika projektu o nowy plan.",
+  "This project plan changed. Review it again.": "Plan projektu się zmienił. Sprawdź go ponownie.",
+  "Only the Project Manager can propose this plan.": "Tylko kierownik projektu może zaproponować ten plan.",
+  "Done": "Gotowe",
+  "Needs you": "Czeka na ciebie",
+  "On the Board": "Na Tablicy",
+  "This project already has an approved plan in progress.": "W tym projekcie jest już realizowany zatwierdzony plan.",
+  "A project plan has two or three ordered steps.": "Plan projektu ma dwa lub trzy kroki w ustalonej kolejności.",
+  "Each step needs a project bot, an assignment, and its required tools (or an empty list).": "Każdy krok wymaga bota projektu, zadania i listy potrzebnych narzędzi (może być pusta).",
+  "List the required approvals for each step, or leave the list empty.": "Podaj zgody potrzebne w każdym kroku lub zostaw listę pustą.",
+  "Only this project’s manager can propose its plan.": "Tylko kierownik tego projektu może zaproponować jego plan.",
+  "Give either one project bot or one project team per step.": "Podaj jednego bota albo jeden zespół projektu na krok."
 }

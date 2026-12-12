@@ -284,6 +284,9 @@ const MIME = {
 };
 
 const zlib = require('zlib');
+const { promisify } = require('util');
+const gzip = promisify(zlib.gzip);
+const brotli = promisify(zlib.brotliCompress);
 const crypto = require('crypto');
 // Sending JSON and reading a request's body, as every route does (lib/routes/http.js).
 const { NEXT, send, httpError, watchRequestBody, readBody, readRaw, drained, sendFile } = require('./lib/routes/http');
@@ -314,7 +317,7 @@ const BOAT_FRAME_CSP = [
   "frame-ancestors 'self'", "base-uri 'none'", "form-action 'none'",
 ].join('; ');
 
-// The page's own files, kept in memory with a gzip and a brotli copy (made once per version of each file).
+// The page's own files, kept in memory with the encodings asked for (made once per version of each file).
 // The browser checks back each time (no-cache) and gets a 304 while the file hasn't changed. index.html is the one
 // exception (#1108): it names its scripts and its stylesheet with their version (?v=<tag>), and a file asked for with
 // its version now is kept by the browser for good (immutable), so a load asks for index.html alone again, not for
@@ -322,25 +325,34 @@ const BOAT_FRAME_CSP = [
 // /vendor/mermaid/ is botdot's own copy of Mermaid (12.2.0, unchanged), which the diagrams' frame loads when a reply
 // has a diagram (ADR 041): its one file is 5.5 MB, 1.6 MB with gzip.
 const MERMAID = path.join(__dirname, 'vendor', 'mermaid'), MERMAID_PATH = '/vendor/mermaid';
-const staticCache = new Map(); // file -> { key, etag, raw, gz, br }
+const staticCache = new Map(); // file -> { key, etag, raw } and a promise for each requested encoding
 const STATIC_MAX = 8 * 1024 * 1024; // bigger files are streamed as they are
-const BROTLI_BIG = 1024 * 1024; // above it brotli at quality 5: at its best it holds the server for seconds per MB
+const BROTLI_BIG = 1024 * 1024; // keep quality 5 for large files such as Mermaid
 const INDEX = path.join(PUBLIC, 'index.html');
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 const VERSIONED = /(<script src="|<link rel="stylesheet" href=")(\/[\w./-]+\.(?:js|css))(")/g;
 const tagOf = (etag) => etag.slice(1, -1);
-// Its gzip and brotli copies, made the first time a browser asks for the file (index.html's versions read the
-// other files for their tags only, which a cold start must not pay brotli for).
-function compressed(c, type) {
-  if (c.gz !== undefined) return c;
+// Prefer Brotli for text when both are equally welcome. Fonts only get gzip.
+function staticEncoding(type, accepts = '') {
   const text = /^(text\/|application\/(json|manifest)|image\/svg)/.test(type);
-  // A font halves with gzip; brotli would hold the server most of a second per font for a tenth more.
-  const font = type === 'font/ttf';
-  c.gz = text || font ? zlib.gzipSync(c.raw) : null;
-  c.br = text ? zlib.brotliCompressSync(c.raw, c.raw.length > BROTLI_BIG ? { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } } : {}) : null;
-  return c;
+  if (!text && type !== 'font/ttf') return null;
+  const weights = { br: 0, gzip: 0, identity: 0 };
+  for (const part of accepts.toLowerCase().split(',')) {
+    const m = /^(br|gzip|identity)(?:\s*;\s*q=([\d.]+))?$/.exec(part.trim());
+    if (m) weights[m[1]] = Number(m[2] ?? 1);
+  }
+  if (text && weights.br > 0 && weights.br >= Math.max(weights.gzip, weights.identity)) return 'br';
+  return weights.gzip > 0 && weights.gzip >= weights.identity ? 'gzip' : null;
 }
-// A file of the page, from memory while it is unchanged: { key, etag, raw, gz, br }, or null when there is none.
+// Share the work even while it is in flight. A failed compression can be tried again.
+function compressed(c, enc) {
+  if (!c[enc]) {
+    const copy = enc === 'gzip' ? gzip(c.raw) : brotli(c.raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: c.raw.length > BROTLI_BIG ? 5 : 9 } });
+    c[enc] = copy.catch((err) => { delete c[enc]; throw err; });
+  }
+  return c[enc];
+}
+// A file of the page, from memory while it is unchanged, or null when there is none.
 async function staticEntry(file, st) {
   st ||= await fs.promises.stat(file).catch(() => null);
   if (!st || !st.isFile()) return null;
@@ -348,6 +360,8 @@ async function staticEntry(file, st) {
   let c = staticCache.get(file);
   if (!c || c.key !== key) {
     const raw = await fs.promises.readFile(file);
+    c = staticCache.get(file);
+    if (c?.key === key) return c; // another reader got there first
     // The tag is the file's content: a new version with the same size and time (an image built with fixed times) is still new.
     c = { key, etag: `"${crypto.createHash('sha1').update(raw).digest('base64url').slice(0, 16)}"`, raw };
     staticCache.set(file, c);
@@ -384,9 +398,8 @@ async function serveStatic(req, res) {
   headers.ETag = c.etag;
   headers.Vary = 'Accept-Encoding';
   if (req.headers['if-none-match'] === c.etag) { res.writeHead(304, headers); return res.end(); }
-  compressed(c, type);
-  const accepts = String(req.headers['accept-encoding'] || '');
-  const [body, enc] = c.br && /\bbr\b/.test(accepts) ? [c.br, 'br'] : c.gz && /\bgzip\b/.test(accepts) ? [c.gz, 'gzip'] : [c.raw, null];
+  const enc = staticEncoding(type, req.headers['accept-encoding']);
+  const body = enc ? await compressed(c, enc) : c.raw;
   res.writeHead(200, { ...headers, ...(enc ? { 'Content-Encoding': enc } : {}), 'Content-Length': body.length });
   res.end(req.method === 'HEAD' ? undefined : body);
 }

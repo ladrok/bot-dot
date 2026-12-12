@@ -108,20 +108,23 @@ document.addEventListener('click', (e) => {
   const sub = view === 'rooms' && typeof joinFromLink === 'function' && joinFromLink(route.sub) ? undefined : route.sub;
   selectRoute({ ...route, sub });
   await refresh();
-  state.status = await statusRead;
-  renderStatus();
+  // Setup has its own checklist. A slow computer check must not hold its controls or the feed back.
+  const statusReady = statusRead.then((status) => { state.status = status; renderStatus(); });
   if (typeof Company !== 'undefined') Company.init(); // the switch "Bots | Company", once the features are known (#669)
   // First start, or Claude isn't signed in: open the setup page.
   const setupNow = await setupRead;
-  if (opensSetup(setupNow)) {
+  const needsSetup = opensSetup(setupNow);
+  if (needsSetup || view === 'setup') {
+    state.bootSetup = typeof setupNow?.done === 'boolean' ? setupNow : null;
     setView('setup');
   } else {
+    await statusReady; // other views can need the computer's status when drawn
     // Without an address: the space this device last had (#837), a project or Home's Chief.
     const space = typeof Company !== 'undefined' && (state.features || []).includes('company') && Company.place() === 'company' ? 'company' : isWide() ? 'home' : 'chief';
     setView(known ? view : space, routeSub({ view, sub }));
     if (!known) showList(); // phones start on the contact list
-    showWhatsNew(); // after an update: what changed, once (whats-new.js)
   }
+  if (!needsSetup) showWhatsNew(); // after an update: what changed, once (whats-new.js)
   state.routed = true; // from now on the address opens what it names (the listener above)
   // No time zone of its own yet (#756): the botdot takes this device's, once, so bots say times in the owner's time.
   if (setupNow && !setupNow.savedTimezone && deviceTimezone()) api('/setup', { method: 'PUT', body: { deviceTimezone: deviceTimezone() } }).catch(() => {});

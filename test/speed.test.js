@@ -130,6 +130,29 @@ test('the page and long answers are compressed, and the page is cached until it 
   assert.ok(Array.isArray(await list.json()));
 });
 
+test('one version of a script serves concurrent readers in their own encoding, then validates without a body', async () => {
+  const html = await (await fetch(srv.base)).text();
+  const url = srv.base + html.match(/src="(\/boot\.js\?v=[\w-]+)"/)[1];
+  const script = fs.readFileSync(path.join(__dirname, '..', 'public', 'boot.js'), 'utf8');
+  const read = (encoding, options) => fetch(url, { ...options, headers: { 'Accept-Encoding': encoding, ...options?.headers } });
+  const [br, gzip, plain, again] = await Promise.all(['gzip, br', 'br;q=0, gzip', 'identity', 'br'].map((e) => read(e)));
+  assert.deepEqual([br, gzip, plain, again].map(r => r.headers.get('content-encoding')), ['br', 'gzip', null, 'br']);
+  const etag = plain.headers.get('etag');
+  for (const r of [br, gzip, plain, again]) {
+    assert.equal(r.headers.get('vary'), 'Accept-Encoding');
+    assert.match(r.headers.get('cache-control'), /immutable/);
+    assert.equal(r.headers.get('etag'), etag);
+    assert.equal(await r.text(), script);
+  }
+  const head = await read('br', { method: 'HEAD' });
+  assert.equal(head.headers.get('content-length'), br.headers.get('content-length'));
+  assert.equal(await head.text(), '');
+  const valid = await read('gzip', { headers: { 'If-None-Match': etag } });
+  assert.equal(valid.status, 304);
+  assert.equal(valid.headers.get('vary'), 'Accept-Encoding');
+  assert.equal(await valid.text(), '');
+});
+
 test('the feed tells about a new login request straight away', async () => {
   const f = await feed(srv);
   try {

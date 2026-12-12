@@ -18,7 +18,7 @@ mod notify;
 mod route;
 mod update;
 
-use handoff::Secret;
+use handoff::Waiting;
 use keep::Kept;
 use menu::Asked;
 use serde::Serialize;
@@ -54,7 +54,7 @@ struct App {
     /// Numbers the windows of the front door's own links.
     windows: AtomicUsize,
     /// A sign-in waiting in the browser.
-    waiting: Mutex<Option<(Url, Secret)>>,
+    waiting: Mutex<Waiting>,
     /// The ChatGPT sign-in whose redirect the app catches (`catch_sign_in`): setting it ends the listening.
     catching: Mutex<Option<Arc<AtomicBool>>>,
     /// The feeds followed, one for each address with a session: its session's cookie and its number. A feed whose
@@ -148,6 +148,7 @@ fn open_target(app: &AppHandle, address: &str, target: &str) {
     }
     let cookie = state.kept.lock().unwrap().get(address).and_then(|b| b.cookie.clone());
     let (Some(url), Some(cookie)) = (address::parse(address), cookie) else { return };
+    state.waiting.lock().unwrap().cancel();
     let _ = state.keep(|kept| kept.choose(address));
     refresh_menus(app);
     let mut page = url.clone();
@@ -256,6 +257,7 @@ fn forget_cookies(app: &AppHandle, door: &Url) {
 // The windows of the front door's links close with it.
 fn to_screen(app: &AppHandle, adding: bool) {
     let state = app.state::<App>();
+    state.waiting.lock().unwrap().cancel();
     *state.door.lock().unwrap() = None;
     for (label, window) in app.webview_windows() {
         if label != "main" {
@@ -440,19 +442,12 @@ fn local_ready(app: &AppHandle, installed: local::Installed) {
             if let Some(user) = ["USERNAME", "USER"].iter().find_map(|k| std::env::var(k).ok()).filter(|u| !u.is_empty()) {
                 page.query_pairs_mut().append_pair("name", &user);
             }
-            let secret = Secret::new();
-            open_in_browser(app, &secret.on(page));
-            *state.waiting.lock().unwrap() = Some((address, secret));
-            let _ = app.emit("local-passkey", ());
+            let opened = state.waiting.lock().unwrap().start_setup(address, page, |url| open_passkey(app, url));
+            let _ = app.emit("local-passkey", opened.is_ok());
         }
         None => {
-            let app = app.clone();
-            tauri::async_runtime::spawn(async move {
-                let _ = app.emit("local-passkey", ());
-                if connect(app.clone(), address.to_string()).await.is_err() {
-                    let _ = app.emit("sign-in-failed", ());
-                }
-            });
+            // The account exists. Leave its origin in the ordinary sign-in form for another try.
+            let _ = app.emit("local-sign-in", address.as_str());
         }
     }
 }
@@ -538,6 +533,7 @@ fn run_here(app: AppHandle) -> Result<(), &'static str> {
     if state.setting_up.swap(true, Ordering::SeqCst) {
         return Ok(());
     }
+    state.waiting.lock().unwrap().cancel();
     let kept = state.kept.lock().unwrap().local;
     let port = kept.unwrap_or_else(local::free_port);
     state.keep(|kept| kept.local = Some(port)).map_err(|_| "failed")?;
@@ -637,52 +633,67 @@ async fn start(app: AppHandle, adding: bool) -> Start {
 #[tauri::command]
 async fn connect(app: AppHandle, address: String) -> Result<(), &'static str> {
     let address = address::parse(&address).ok_or("invalid")?;
+    app.state::<App>().waiting.lock().unwrap().stop_waiting();
     if !reachable(&app, &address).await {
         return Err("unreachable");
     }
     let state = app.state::<App>();
     let cookie = state.kept.lock().unwrap().get(address.as_str()).and_then(|b| b.cookie.clone());
     if let Some(cookie) = cookie {
+        state.waiting.lock().unwrap().cancel();
         state.keep(|kept| kept.choose(address.as_str())).map_err(|_| "failed")?;
         refresh_menus(&app);
         return enter(&app, &address, &cookie).ok_or("failed");
     }
-    let secret = Secret::new();
-    let page = secret.page(&address);
-    *state.waiting.lock().unwrap() = Some((address, secret));
-    sign_in_page(&app, page)
+    let mut waiting = state.waiting.lock().unwrap();
+    waiting.sign_in(address, |url| open_passkey(&app, url))
 }
 
-// The sign-in page in the system browser, which hands the code back on botdot://.
-fn sign_in_page(app: &AppHandle, page: Url) -> Result<(), &'static str> {
-    open_in_browser(app, &page);
-    Ok(())
+/// From the setup screen only. The destination comes from the installer, never from the window.
+#[tauri::command]
+async fn retry_passkey(app: AppHandle) -> Result<(), &'static str> {
+    app.state::<App>().waiting.lock().unwrap().retry(|url| open_passkey(&app, url))
+}
+
+#[tauri::command]
+fn back_to_sign_in(app: AppHandle) -> Result<String, &'static str> {
+    app.state::<App>().waiting.lock().unwrap().back_to_sign_in().ok_or("failed")
+}
+
+// An opener error can contain the whole sign-up URL. Only success or failure goes to the screen.
+fn open_passkey(app: &AppHandle, page: &Url) -> bool {
+    app.opener().open_url(page.as_str(), None::<&str>).is_ok()
 }
 
 // The browser came back with `botdot://signed-in?code=…`. A link nobody waits for is nothing. The sign-in waits on
 // until a code works: a link from an older try fails without ending the newest.
 fn signed_in(app: &AppHandle, link: &Url) {
     let Some(code) = handoff::code_of(link) else { return };
-    let Some((address, secret)) = app.state::<App>().waiting.lock().unwrap().clone() else { return };
+    let Some((address, secret)) = app.state::<App>().waiting.lock().unwrap().active() else { return };
     bring_forward(app);
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let session = tauri::async_runtime::spawn_blocking({
-            let address = address.clone();
+            let (address, secret) = (address.clone(), secret.clone());
             move || handoff::take_session(&address, &code, &secret)
         })
         .await
         .ok()
         .flatten();
         let state = app.state::<App>();
-        let saved = session.as_ref().is_some_and(|cookie| state.keep(|kept| kept.signed_in(address.as_str(), cookie)).is_ok());
-        refresh_menus(&app);
-        follow_feeds(&app);
-        if !saved || enter(&app, &address, session.as_deref().unwrap_or_default()).is_none() {
-            let _ = app.emit("sign-in-failed", ());
+        if !state.waiting.lock().unwrap().finish(&secret, session.is_some()) {
             return;
         }
-        *state.waiting.lock().unwrap() = None;
+        let Some(cookie) = session else {
+            let _ = app.emit("sign-in-failed", ());
+            return;
+        };
+        let saved = state.keep(|kept| kept.signed_in(address.as_str(), &cookie)).is_ok();
+        refresh_menus(&app);
+        follow_feeds(&app);
+        if !saved || enter(&app, &address, &cookie).is_none() {
+            let _ = app.emit("sign-in-failed", address.as_str());
+        }
     });
 }
 
@@ -710,7 +721,7 @@ pub fn run() {
         // IPC, which the front door's page may not use, so the link did nothing. Such a link goes to `on_new_window`.
         .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![start, connect, run_here])
+        .invoke_handler(tauri::generate_handler![start, connect, run_here, retry_passkey, back_to_sign_in])
         .setup(move |app| {
             let handle = app.handle().clone();
             let file = app.path().app_data_dir()?.join("session.json");
@@ -720,7 +731,7 @@ pub fn run() {
                 screen: Mutex::new(None),
                 door: Mutex::new(None),
                 windows: AtomicUsize::new(0),
-                waiting: Mutex::new(None),
+                waiting: Mutex::new(Waiting::default()),
                 catching: Mutex::new(None),
                 feeds: Mutex::new(HashMap::new()),
                 feed_numbers: AtomicU64::new(0),

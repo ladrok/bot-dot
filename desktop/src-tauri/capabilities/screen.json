@@ -4,5 +4,5 @@
   "description": "The app's own screen. No page from a botdot or another site has a capability.",
   "local": true,
   "windows": ["main"],
-  "permissions": ["core:event:default", "allow-start", "allow-connect", "allow-run-here"]
+  "permissions": ["core:event:default", "allow-start", "allow-connect", "allow-run-here", "allow-retry-passkey", "allow-back-to-sign-in"]
 }

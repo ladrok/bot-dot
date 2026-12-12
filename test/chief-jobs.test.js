@@ -8,7 +8,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const jobsLib = require('../lib/chief-jobs');
-const { startServer, feed, waitFor } = require('./helpers');
+const { startServer, feed, waitFor, makeBot, sleep } = require('./helpers');
 
 const store = () => jobsLib.create(fs.mkdtempSync(path.join(os.tmpdir(), 'chief-jobs-')));
 
@@ -126,4 +126,50 @@ test("a job's run only reads, and its findings are the Chief's message in the ch
   await new Promise((r) => setTimeout(r, 500));
   assert.equal((await chatOf(c.id)).messages.length, before);
   await srv.api(`/chief/jobs/${job.id}`, { method: 'DELETE' });
+});
+
+test('all daily jobs due together wait their turn across minute changes', () => {
+  const s = store();
+  const names = ['News', 'Weather', 'Calendar', 'Paused', 'Removed'];
+  const jobs = names.map(name => s.add({ name, task: name, cron: '0 8 * * *' }));
+  const time = seconds => new Date(2030, 0, 7, 8, 0, seconds);
+  assert.equal(s.due(time(5)).name, 'News');
+  s.update(jobs[3].id, { on: false });
+  s.remove(jobs[4].id);
+  for (const [i, name] of names.slice(0, 3).entries()) {
+    const now = time(65 + 30 * i);
+    const job = s.due(now);
+    assert.equal(job?.name, name);
+    s.ran(job.id, now);
+  }
+  assert.equal(s.due(time(160)), null);
+});
+
+test('a one-time Chief job waits while the Claude connection is held', async t => {
+  const server = await startServer({ env: { BOT_DOT_CHIEF_JOBS_EVERY_MS: '100' } });
+  t.after(() => server.stop());
+  const bot = await makeBot(server, { name: 'Planner' });
+  fs.writeFileSync(path.join(server.out, 'error-result.txt'), 'Claude AI usage limit reached|' + (Math.ceil(Date.now() / 1000) + 3600));
+  const run = await server.api('/bots/' + bot.id + '/run', { method: 'POST', body: { prompt: 'Reach the limit.' } });
+  assert.equal((await server.finished(run.data.id)).status, 'error');
+  const at = new Date(Date.now() + 500).toISOString();
+  const job = await server.api('/chief/jobs', { method: 'POST', body: { name: 'News', task: 'Read news', at } });
+  assert.equal(job.status, 201);
+  await sleep(1000);
+  assert.equal(server.runs().filter(isJobRun).length, 0);
+  assert.equal((await server.api('/chief/jobs')).data.jobs[0]?.id, job.data.id);
+});
+
+test('consecutive minutes of a repeating job wait separately and expire on restart', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chief-jobs-'));
+  const jobs = jobsLib.create(dir);
+  const j = jobs.add({ name: 'News', task: 'News', cron: '* 8 * * *' });
+  for (const minute of [58, 59]) assert.equal(jobs.due(new Date(2030, 0, 7, 8, minute)).id, j.id);
+  const now = new Date(2030, 0, 7, 9);
+  assert.equal(jobsLib.create(dir).due(now), null);
+  for (let i = 0; i < 2; i++) {
+    assert.equal(jobs.due(now).id, j.id);
+    jobs.ran(j.id, now);
+  }
+  assert.equal(jobs.due(now), null);
 });

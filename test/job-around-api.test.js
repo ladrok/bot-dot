@@ -53,7 +53,11 @@ test('the Chief\'s own jobs take it: kept, shown in words, and run around the ti
   assert.equal(j.when, 'Daily around 08:30');
   // due: at one minute of the day, within 15 minutes of 08:30, once
   const due = [];
-  for (let k = 0; k < 1440; k++) { const m = new Date(2031, 5, 3, 0, k); if (s.due(m)) due.push(m); }
+  for (let k = 0; k < 1440; k++) {
+    const m = new Date(2031, 5, 3, 0, k);
+    const job = s.due(m);
+    if (job) { due.push(m); s.ran(job.id, m); } // a job not started is still due next minute
+  }
   assert.equal(due.length, 1);
   assert.ok(Math.abs((due[0].getHours() * 60 + due[0].getMinutes()) - (8 * 60 + 30)) <= 15);
   assert.equal(s.update(j.id, { name: 'News 2' }).around, true);

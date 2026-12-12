@@ -777,7 +777,7 @@ a.file-mention:hover { background: color-mix(in srgb, currentColor 16%, transpar
 /* An empty chat (#727): the head and name, the message box right under them and the jobs as chips under it, all in
    the middle. The first message (on Send, .chat-sent) puts the box back at the foot. */
 .job-chips { display: none; }
-:is(.bot-view:has(.chat-empty), #view-chief:has(.chief-empty)):not(:has(.chat-sent:not(:empty))) > .chat-thread { flex: none; margin-top: auto; padding-bottom: var(--sp-16); }
+:is(.bot-view:has(.chat-empty), #view-chief:has(.chief-empty)):not(:has(.chat-sent:not(:empty))) > .chat-thread { flex: 0 1 auto; margin-top: auto; padding-bottom: var(--sp-16); }
 :is(.bot-view:has(.chat-empty), #view-chief:has(.chief-empty)):not(:has(.chat-sent:not(:empty))) > .composer { margin-bottom: var(--sp-16); }
 :is(.bot-view:has(.chat-empty), #view-chief:has(.chief-empty)):not(:has(.chat-sent:not(:empty))) > .composer:has(+ .job-chips:empty) { margin-bottom: auto; }
 :is(.bot-view:has(.chat-empty), #view-chief:has(.chief-empty)):not(:has(.chat-sent:not(:empty))) > .job-chips:not(:empty) { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-8); max-width: 820px; width: 100%; margin: 0 auto auto; padding: 0 var(--sp-16) var(--sp-24); }

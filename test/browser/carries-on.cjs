@@ -202,6 +202,15 @@ const DESKTOP = { width: 1280, height: 800 };
     await shot('carries-on-too-long-closed-phone');
     await long.locator('.need-title').click();
     assert.deepEqual(await drawn(long), cells(200, 0));
+    // With no messages yet, even the last approval and the message box must be reachable (#2259).
+    const layout = await long.evaluate(el => {
+      const thread = el.closest('.chat-thread');
+      thread.scrollTop = thread.scrollHeight;
+      const rect = node => { const { top, bottom } = node.getBoundingClientRect(); return { top, bottom }; };
+      return { actions: rect(el.querySelector('.need-actions')), chat: rect(thread), box: rect(document.querySelector('#view-bot .composer-box')) };
+    });
+    assert.ok(layout.actions.top >= layout.chat.top && layout.actions.bottom <= layout.chat.bottom + 0.5, 'the last actions scroll into view');
+    assert.ok(layout.chat.bottom <= layout.box.top + 0.5 && layout.box.bottom <= PHONE.height, 'the message box stays below the cards and on screen');
     await fits(long, 'an action too long to show in full, open, at phone width');
     waiting = [CHANGE, EMAIL];
     await refreshed();

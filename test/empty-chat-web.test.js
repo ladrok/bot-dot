@@ -46,7 +46,7 @@ test('a bot without jobs: no chip, so only its head, name and message box show',
   const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'style.css'), 'utf8');
   assert.match(css, /\.job-chips \{ display: none; \}/, 'chips show only in an empty chat');
   assert.match(css, /> \.job-chips:not\(:empty\) \{ display: flex;/);
-  assert.match(css, /:not\(:has\(\.chat-sent:not\(:empty\)\)\) > \.chat-thread \{ flex: none; margin-top: auto;/, 'the first message puts the box back at the foot');
+  assert.match(css, /:not\(:has\(\.chat-sent:not\(:empty\)\)\) > \.chat-thread \{ flex: 0 1 auto; margin-top: auto;/, 'the first message puts the box back at the foot');
 });
 
 test("a tap runs the job by its own Run now: the same route and the same words", async () => {

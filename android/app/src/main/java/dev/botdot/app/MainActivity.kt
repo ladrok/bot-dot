@@ -571,7 +571,7 @@ class MainActivity : ComponentActivity() {
                         PausedScreen(app)
                     }
                     composable("home") {
-                        if (homePage) HomePage(app, onAllTiles = { open("dashboard") }, onTile = { app.boardTile = it; open("dashboard") }, onChat = { open("chief/$it") },
+                        if (homePage) HomePage(app, onAllTiles = { open("dashboard") }, onTile = { app.boardTile = it; open("dashboard") }, onChat = { open("chief/$it") }, onGroup = { open("group/$it") },
                             scrollToToday = scrollToToday, onScrolled = { scrollToToday = false })
                         else if (wide) ChiefScreen(app, "latest", emptyList(), "", onSettings = { panelKept = SettingsPanel.toggle(panelKept, SettingsPanel.CHIEF) }, onNeeds = { nav.navigate("needs") },
                             onBot = { open("bot/$it") }, onScreen = { nav.navigate("screen/$it") }, onSkills = { nav.navigate("skills") }, onSignIn = { nav.navigate("settings") { launchSingleTop = true } }, onChangeProvider = ::openModelSettings, onFiles = { nav.navigate("files/${UploadedFiles.CHIEF}") }, onGroup = { openGroup(it) }, onProject = { goSpace(it) }) {}
@@ -659,7 +659,7 @@ class MainActivity : ComponentActivity() {
                     }
                     // Add: a new chat with the Chief, who builds the Board, its box started for the owner to finish.
                     composable("dashboard") { DashboardScreen(app, onBot = { nav.navigate("bot/$it") }, onNeeds = { nav.navigate("needs") }, onAdd = { app.chiefWords = dev.botdot.app.data.BoardWords.START; open("chief/new") }, onChangeApp = { app.chiefWords = it; open("chief/new") }) { nav.popBackStack() } }
-                    composable("needs") { e -> NeedsYouScreen(app, onChat = { nav.navigate("chief/$it") }, onDone = { if (nav.currentBackStackEntry == e) nav.popBackStack() }) { nav.popBackStack() } }
+                    composable("needs") { e -> NeedsYouScreen(app, onGroup = openGroup, onChat = { nav.navigate("chief/$it") }, onDone = { if (nav.currentBackStackEntry == e) nav.popBackStack() }) { nav.popBackStack() } }
                     // A bot's files, or the Chief's (#603), full screen.
                     // Storage opens one at a folder: ?root=…&path=…; the board's Files tile also opens a file over it: &file=….
                     composable("files/{id}?root={root}&path={path}&file={file}", arguments = listOf(navArgument("root") { defaultValue = "" }, navArgument("path") { defaultValue = "" }, navArgument("file") { defaultValue = "" })) { e ->

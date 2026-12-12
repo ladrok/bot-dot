@@ -79,6 +79,7 @@ data class NeedsAnswerForm(val questions: List<String>, val picks: List<List<Str
 data class NeedsCard(
     val key: String, val who: NeedsWho?, val title: String, val meta: String?, val blocks: List<NeedsBlock>, val buttons: List<NeedsButton>,
     val failed: String? = null, val done: Boolean = false, val inner: Boolean = false, val busy: String? = null,
+    val replyTo: ChatHit? = null,
     val login: NeedsLoginForm? = null, val unlock: NeedsUnlockForm? = null, val answer: NeedsAnswerForm? = null,
 )
 
@@ -209,7 +210,7 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
     /** Pull to refresh, and after an answer: every list Needs you reads, at once. */
     @Throws(Exception::class)
     suspend fun load() = coroutineScope {
-        listOf(store.needs, store.bots, store.chief, store.dashboard).forEach { launch { it.refresh() } }
+        listOf(store.needs, store.bots, store.chief, store.dashboard, store.groups).forEach { launch { it.refresh() } }
     }
 
     /**
@@ -519,6 +520,8 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
             card(NeedsCard(key, who, title, null, listOf(NeedsBlock(NeedsLook.BOX, w.text.replace("**", "").replace(Regex("""(?m)^\s*[-*#]+\s+"""), ""))), yesNo(tr("Approve"), tr("Decline"))))
         }
 
+        cards += groupQuestions(n.groups.orEmpty(), waitingOf(bots, p.chief, needs, p.dash, n.cardGroups), bots)
+
         // A bot's open question, with its answers: in one place, once for each run that asks (ADR 211, ADR 243).
         for (b in bots) {
             val asks = b.asks ?: continue
@@ -800,3 +803,18 @@ fun shortClock(iso: String?, zone: TimeZone = TimeZone.currentSystemDefault(), n
  * which Needs you answers on its card.
  */
 fun needsYouOpens(waiting: List<Waiting>, bots: List<Bot>?): Boolean = waiting.isNotEmpty() || bots.orEmpty().any { it.asks != null }
+
+// A waiting card takes precedence over a question in the same group, as on the web page.
+fun groupQuestions(groups: List<Group>, waiting: List<Waiting>, bots: List<Bot>): List<NeedsCard> {
+    val covered = waiting.mapNotNull { it.group }.toSet()
+    return groups.mapNotNull { g ->
+        val ask = g.asks ?: return@mapNotNull null
+        if (g.id in covered || g.working.any { id -> bots.any { it.id == id } }) return@mapNotNull null
+        val bot = bots.firstOrNull { it.id == ask.botId }
+        val name = bot?.name ?: ask.botName.ifBlank { tr("A bot") }
+        val who = NeedsWho(nameInGroup(name, g.name), bot?.color, bot?.outfit)
+        NeedsCard("group:${g.id}", who, ask.text.ifBlank { tr("{name} asks", "name" to name) }, null, emptyList(),
+            listOf(NeedsButton("reply", tr("Reply"), NeedsButtonLook.LINK)),
+            replyTo = ChatHit(group = GroupRef(g.id, g.name), runId = ask.runId))
+    }
+}

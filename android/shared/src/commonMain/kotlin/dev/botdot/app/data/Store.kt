@@ -275,7 +275,12 @@ class Store(
     private val parts = listOf(bots, chief, recent, dashboard, version, needs, skills, groups, pages, company, projects)
 
     /** Everything that waits for you, from the parts above: one list, so every screen counts the same. */
-    val waiting: Flow<List<Waiting>> = combine(bots.value, chief.value, needs.value, dashboard.value, cardGroups.value) { b, c, n, d, g -> waitingOf(b.orEmpty(), c, n, d, g) }
+    private val cardsWaiting: Flow<List<Waiting>> = combine(bots.value, chief.value, needs.value, dashboard.value, cardGroups.value) { b, c, n, d, g -> waitingOf(b.orEmpty(), c, n, d, g) }
+    val waiting: Flow<List<Waiting>> = combine(cardsWaiting, groups.value, bots.value) { cards, chats, members ->
+        cards + groupQuestions(chats.orEmpty(), cards, members.orEmpty()).map { q ->
+            Waiting(q.who?.color ?: NO_COLOR, "${q.who?.name}: ${q.title}", q.who?.outfit, group = q.replyTo?.group?.id, question = q.replyTo)
+        }
+    }
 
     init {
         // The botdot is known (right after the app starts) or another one was chosen: what's looked at loads (again).
@@ -484,7 +489,7 @@ data class Needs(
  * and in no bot's own (a job, a tile, a login or an action the Chief asked for): where a key that says Needs you leads
  * ([Keypad.waitTarget]).
  */
-data class Waiting(val color: String?, val text: String, val outfit: JsonElement? = null, val bot: String? = null, val permission: String? = null, val group: String? = null, val act: String? = null, val actLabel: String? = null, val chief: Boolean = false)
+data class Waiting(val color: String?, val text: String, val outfit: JsonElement? = null, val bot: String? = null, val permission: String? = null, val group: String? = null, val act: String? = null, val actLabel: String? = null, val chief: Boolean = false, val question: ChatHit? = null)
 
 private const val NO_COLOR = "#888780" // the grey of a bot without a colour (FigureDef.GREY)
 

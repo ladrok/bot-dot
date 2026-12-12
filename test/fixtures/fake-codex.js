@@ -41,6 +41,12 @@ async function onLine(line) {
   }
   if (method === 'initialize') reply({ userAgent: 'codex/test' });
   if (method === 'thread/start') {
+    // Codex 0.177 refuses an MCP server field it does not know, and so does this stand-in.
+    const known = new Set(['url', 'http_headers', 'enabled_tools', 'default_tools_approval_mode', 'tool_timeout_sec']);
+    for (const [name, server] of Object.entries(params.config?.mcp_servers || {})) {
+      const unknown = Object.keys(server).find((field) => !known.has(field));
+      if (unknown) return send({ id, error: { code: -32600, message: `unknown configuration field \`mcp_servers.${name}.${unknown}\`` } });
+    }
     thread = params;
     reply({ thread: { id: threadId }, model: params.model });
   }

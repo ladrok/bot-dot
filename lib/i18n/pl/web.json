@@ -259,7 +259,7 @@
   "Ask a bot for a page, a report or an overview.": "Poproś bota o stronę, raport albo przegląd.",
   "No pages yet.": "Na razie brak stron.",
   "Couldn't load the pages.": "Nie udało się wczytać stron.",
-  "Isolated: runs on its own address, cannot see your account, cannot reach the internet.": "Odizolowana: działa pod własnym adresem, nie widzi twojego konta, nie ma dostępu do internetu.",
+  "Isolated: runs on its own address and cannot see your account.": "Odizolowana: działa pod własnym adresem i nie widzi twojego konta.",
   "Back beside the chat": "Wróć obok czatu",
   "Full screen": "Pełny ekran",
   "Versions": "Wersje",

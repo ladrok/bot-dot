@@ -15,6 +15,8 @@
 //   botdot.spark(points)     an SVG sparkline (a string) for a kpi
 //   botdot.esc(text)         text made safe to put into innerHTML
 // A click on a link to http(s) goes through botdot.open by itself: the sandbox opens nothing on its own.
+// The page may fetch a public https API that needs no key and load scripts, styles, fonts and pictures from https (ADR 363);
+// plain http is blocked. Never put a key, a token or a password in a page: anyone with its files can read them.
 (function () {
   'use strict';
   var last = null;

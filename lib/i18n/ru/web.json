@@ -1334,7 +1334,7 @@
   "Ask a bot for a page, a report or an overview.": "Попросите бота сделать страницу, отчёт или обзор.",
   "No pages yet.": "Страниц пока нет.",
   "Couldn't load the pages.": "Не удалось загрузить страницы.",
-  "Isolated: runs on its own address, cannot see your account, cannot reach the internet.": "Изолирована: работает по своему адресу, не видит ваш аккаунт и не выходит в интернет.",
+  "Isolated: runs on its own address and cannot see your account.": "Изолирована: работает по своему адресу и не видит ваш аккаунт.",
   "Back beside the chat": "Показать рядом с чатом",
   "Versions": "Версии",
   "You are looking at version {shown}. The page shows version {current}.": "Вы смотрите версию {shown}. На странице показана версия {current}.",

@@ -1,6 +1,7 @@
 /* botdot kit: the look of a bot's interactive page (#400), so it reads as part of botdot, not a random theme.
-   Dark only, the app's own colours and Geist. Everything is in this folder: no CDN, no internet (the page runs in a
-   sandbox that loads only its own files). Link it with <link rel="stylesheet" href="kit/botdot-kit.css">.
+   Dark only, the app's own colours and Geist. Everything the kit needs is in this folder, so it looks right offline too.
+   The page runs in a sandbox that may load from https addresses (a CDN, a public API) but never plain http, and that
+   holds no secret: anyone with its files reads them. Link it with <link rel="stylesheet" href="kit/botdot-kit.css">.
 
    Parts: .site (the page), .nav, .hero (+ .ring), .bar-row (chips and a sort), .grid, .card, .kpi, .pill, .chip,
    .ref, table.table, .kanban (.col, .fc), .progress, .avatars, .callout, .muted. A phone gets one column. */

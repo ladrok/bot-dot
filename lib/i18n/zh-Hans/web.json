@@ -1262,7 +1262,7 @@
   "Ask a bot for a page, a report or an overview.": "让机器人写一个页面、报告或概览。",
   "No pages yet.": "还没有页面。",
   "Couldn't load the pages.": "页面加载失败。",
-  "Isolated: runs on its own address, cannot see your account, cannot reach the internet.": "已隔离：在独立地址上运行，看不到你的账号，也无法访问互联网。",
+  "Isolated: runs on its own address and cannot see your account.": "已隔离：在独立地址上运行，看不到你的账号。",
   "Back beside the chat": "回到聊天旁",
   "Versions": "版本",
   "You are looking at version {shown}. The page shows version {current}.": "你正在看第 {shown} 版。页面当前显示第 {current} 版。",

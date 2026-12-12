@@ -1638,7 +1638,7 @@
   "Ask a bot for a page, a report or an overview.": "Vraag een bot om een pagina, een rapport of een overzicht.",
   "No pages yet.": "Nog geen pagina's.",
   "Couldn't load the pages.": "Pagina's laden mislukt.",
-  "Isolated: runs on its own address, cannot see your account, cannot reach the internet.": "Geïsoleerd: draait op een eigen adres, ziet je account niet en kan het internet niet bereiken.",
+  "Isolated: runs on its own address and cannot see your account.": "Geïsoleerd: draait op een eigen adres en ziet je account niet.",
   "Back beside the chat": "Terug naast de chat",
   "Versions": "Versies",
   "You are looking at version {shown}. The page shows version {current}.": "Je bekijkt versie {shown}. De pagina toont versie {current}.",

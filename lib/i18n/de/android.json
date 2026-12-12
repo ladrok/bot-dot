@@ -125,7 +125,7 @@
   "Every hour": "Stündlich",
   "Every morning": "Jeden Morgen",
   "Every Monday": "Jeden Montag",
-  "Isolated: runs on its own address, cannot see your account, cannot reach the internet.": "Isoliert: läuft unter eigener Adresse, sieht dein Konto nicht, kommt nicht ins Internet.",
+  "Isolated: runs on its own address and cannot see your account.": "Isoliert: läuft unter eigener Adresse und sieht dein Konto nicht.",
   "Reconnect": "Neu verbinden",
   "Opening…": "Wird geöffnet …",
   "Try again": "Erneut versuchen",

@@ -1298,7 +1298,7 @@
   "Ask a bot for a page, a report or an overview.": "Bir bottan sayfa, rapor ya da özet iste.",
   "No pages yet.": "Henüz sayfa yok.",
   "Couldn't load the pages.": "Sayfalar yüklenemedi.",
-  "Isolated: runs on its own address, cannot see your account, cannot reach the internet.": "Yalıtılmış: kendi adresinde çalışır, hesabını göremez, internete erişemez.",
+  "Isolated: runs on its own address and cannot see your account.": "Yalıtılmış: kendi adresinde çalışır ve hesabını göremez.",
   "Back beside the chat": "Sohbetin yanına dön",
   "Versions": "Sürümler",
   "You are looking at version {shown}. The page shows version {current}.": "{shown}. sürüme bakıyorsun. Sayfa {current}. sürümü gösteriyor.",

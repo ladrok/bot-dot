@@ -1262,7 +1262,7 @@
   "Ask a bot for a page, a report or an overview.": "Minta bot membuat halaman, laporan, atau ringkasan.",
   "No pages yet.": "Belum ada halaman.",
   "Couldn't load the pages.": "Gagal memuat halaman.",
-  "Isolated: runs on its own address, cannot see your account, cannot reach the internet.": "Terisolasi: berjalan di alamatnya sendiri, tidak bisa melihat akunmu, tidak bisa mengakses internet.",
+  "Isolated: runs on its own address and cannot see your account.": "Terisolasi: berjalan di alamatnya sendiri dan tidak bisa melihat akunmu.",
   "Back beside the chat": "Kembali di samping chat",
   "Versions": "Versi",
   "You are looking at version {shown}. The page shows version {current}.": "Kamu sedang melihat versi {shown}. Halamannya menampilkan versi {current}.",

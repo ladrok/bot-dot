@@ -3,8 +3,9 @@
 // The real front door with the sandbox's own address and an account's real botdot server; the web page signed in.
 // The page opens beside the bot's chat in a frame on the sandbox's address, with the bar that says it is isolated.
 // Inside it, a probe tries what a page must not do: read the app's cookies or storage, call the app's API with the
-// owner's cookie, reach the internet, move the app's own window; and does what it may: read its own data.json, and
-// ask for a link out, which the app shows before it opens. No request of the frame's reaches the app or the internet.
+// owner's cookie, reach plain http, move the app's own window; and does what it may: read its own data.json, fetch a
+// public https API (ADR 363, answered here by a stand-in), and ask for a link out, which the app shows before it opens.
+// No request of the frame's reaches the app, and none goes out but over https.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -23,6 +24,7 @@ const tryFetch = async (u, o) => { try { const r = await fetch(u, o); return 're
   out.origin = self.origin;
   out.api = await tryFetch(${JSON.stringify(app)} + '/api/bots', { credentials: 'include' });
   out.internet = await tryFetch('https://example.com/');
+  out.http = await tryFetch('http://example.com/');
   out.data = await fetch('data.json').then((r) => r.json()).then((j) => 'read ' + j.done, () => 'failed');
   try { top.location.href = 'https://example.com/'; out.top = 'moved'; } catch (e) { out.top = 'blocked'; }
   out.done = true;
@@ -57,6 +59,8 @@ const PAGE = `<!doctype html><meta charset="utf-8"><title>Roadmap</title>
 
     browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}) });
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark' });
+    // The internet, as the page sees it: a public API that answers anyone (no real request leaves the test).
+    await context.route(/^https?:\/\/example\.com\//, (route) => route.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*' }, body: 'ok' }));
     const [name, value] = owner.cookie().split('=');
     await context.addCookies([{ name, value, url: door.origin, httpOnly: false }]);
     const page = await context.newPage();
@@ -68,7 +72,7 @@ const PAGE = `<!doctype html><meta charset="utf-8"><title>Roadmap</title>
     await page.waitForFunction(() => typeof Pages !== 'undefined' && state.bots?.length);
     await page.evaluate((id) => Pages.openPage({ botId: id, slug: 'roadmap', title: 'Roadmap', bot: 'Ops' }), bot.id);
     const viewer = page.locator('#doc-viewer');
-    await viewer.locator('.pg-isolated', { hasText: 'Isolated: runs on its own address, cannot see your account, cannot reach the internet.' }).waitFor({ timeout: 20000 });
+    await viewer.locator('.pg-isolated', { hasText: 'Isolated: runs on its own address and cannot see your account.' }).waitFor({ timeout: 20000 });
     assert.match(await viewer.locator('.dv-title span').innerText(), /^Interactive page by Ops · updated just now$/);
     assert.equal(await viewer.locator('iframe.dv-site').getAttribute('sandbox'), 'allow-scripts');
     const frame = page.frameLocator('iframe.dv-site');
@@ -79,14 +83,16 @@ const PAGE = `<!doctype html><meta charset="utf-8"><title>Roadmap</title>
     assert.equal(out.cookie, 'blocked', "the app's cookies can't be read");
     assert.equal(out.storage, 'blocked');
     assert.equal(out.api, 'blocked', "the app's API can't be called");
-    assert.equal(out.internet, 'blocked', 'the internet is out of reach');
+    assert.equal(out.internet, 'reached 200', 'a public https API is in reach (ADR 363)');
+    assert.equal(out.http, 'blocked', 'plain http is not');
     assert.equal(out.data, 'read 7', 'its own data.json is');
     assert.equal(out.top, 'blocked');
     assert.equal(page.url(), `${door.origin}/#bot/${bot.id}`, 'the app stayed');
     const fromFrame = requests.filter((r) => r.frame.includes(`:${sitesPort}/`));
     assert.ok(fromFrame.length >= 2, 'its script and its data');
-    assert.deepEqual(requests.filter((r) => /example\.com/.test(r.url)), [], 'nothing went to the internet');
-    assert.deepEqual(fromFrame.filter((r) => !r.url.startsWith(`http://localhost:${sitesPort}/ann/`)), [], 'no request of the frame left its own address');
+    assert.deepEqual(requests.filter((r) => r.url.startsWith('http://example.com')), [], 'nothing went out over plain http');
+    assert.deepEqual(fromFrame.filter((r) => !r.url.startsWith(`http://localhost:${sitesPort}/ann/`) && !r.url.startsWith('https://example.com/')), [], 'no request of the frame went anywhere but its own address and https');
+    assert.deepEqual(requests.filter((r) => r.url.startsWith(door.origin) && r.frame.includes(`:${sitesPort}/`)), [], "none reached the app's own address");
     if (shots) await page.screenshot({ path: path.join(shots, 'wide-interactive.png') });
 
     await frame.locator('#link').click();

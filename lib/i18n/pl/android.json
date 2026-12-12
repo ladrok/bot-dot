@@ -223,7 +223,7 @@
   "Every hour": "Co godzinę",
   "Every morning": "Co rano",
   "Every Monday": "W każdy poniedziałek",
-  "Isolated: runs on its own address, cannot see your account, cannot reach the internet.": "Odizolowana: działa pod własnym adresem, nie widzi twojego konta, nie ma dostępu do internetu.",
+  "Isolated: runs on its own address and cannot see your account.": "Odizolowana: działa pod własnym adresem i nie widzi twojego konta.",
   "Reconnect": "Połącz ponownie",
   "Opening…": "Otwieranie…",
   "Try again": "Spróbuj ponownie",

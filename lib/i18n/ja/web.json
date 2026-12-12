@@ -1262,7 +1262,7 @@
   "Ask a bot for a page, a report or an overview.": "ボットにページ、レポート、まとめを頼んでください。",
   "No pages yet.": "ページはまだありません。",
   "Couldn't load the pages.": "ページを読み込めませんでした。",
-  "Isolated: runs on its own address, cannot see your account, cannot reach the internet.": "隔離環境：専用のアドレスで動作し、あなたのアカウントは見えず、インターネットにも接続できません。",
+  "Isolated: runs on its own address and cannot see your account.": "隔離環境：専用のアドレスで動作し、あなたのアカウントは見えません。",
   "Back beside the chat": "チャットの横に戻す",
   "Versions": "バージョン",
   "You are looking at version {shown}. The page shows version {current}.": "表示中はバージョン{shown}です。ページに表示されているのはバージョン{current}です。",

@@ -311,3 +311,23 @@ test('a reply the owner has not read, under more runs than the chat draws, is re
   // A run that is not this bot's is never reached.
   assert.equal(await Unread.reach(reply, page(busy.id)), null);
 });
+
+test('switching bots ends the old read report before the new lookup finishes', async () => {
+  const { cut } = require('./web-page');
+  const p = reporterWith();
+  let active = 'bot:a', finish;
+  const ctx = vm.createContext({ state: { features: ['unread'] }, window: {}, Push: { clear() {} },
+    inFront: () => true, chatOpen: () => active, unreadKnown: () => null, report: p.r,
+    unreadNow: async () => active === 'bot:a' ? {} : new Promise(resolve => { finish = resolve; }),
+    newLine: Unread.lineKeeper(), drawNewLine() {} });
+  vm.runInContext('let readChat=null, shownChat=null, hid=false;'+cut('function syncRead() {', 'function drawNewLine() {'), ctx);
+  ctx.syncRead();
+  await new Promise(resolve => setImmediate(resolve));
+  active = 'bot:b';
+  ctx.syncRead();
+  p.repeat();
+  assert.deepEqual(p.sent, ['bot:a', null]);
+  finish({});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(p.sent, ['bot:a', null, 'bot:b']);
+});

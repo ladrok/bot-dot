@@ -47,9 +47,11 @@ async function subscription(nav) {
 }
 
 // Is the switch on: this browser is subscribed, and allowed to show them?
-async function isOn(win) {
+async function isOn(win, api) {
   if (!supported(win) || win.Notification.permission !== 'granted') return false;
-  return !!(await subscription(win.navigator));
+  const sub = await subscription(win.navigator);
+  if (!sub || !api) return !!sub;
+  return sameKey(sub.options?.applicationServerKey, (await api('/push/key')).publicKey);
 }
 
 // The switch, turned on. `api` is the page's (app.js). Throws with a sentence for the owner.
@@ -85,7 +87,11 @@ async function turnOff(win, api) {
 async function again(win, api) {
   if (!supported(win) || win.Notification.permission !== 'granted') return;
   const sub = await subscription(win.navigator);
-  if (sub) await api('/push/subscriptions', { method: 'POST', body: { ...sub.toJSON(), device: deviceName(win.navigator) } }).catch(() => {});
+  if (!sub) return;
+  const key = await api('/push/key').catch(() => null);
+  if (key && sameKey(sub.options?.applicationServerKey, key.publicKey)) {
+    await api('/push/subscriptions', { method: 'POST', body: { ...sub.toJSON(), device: deviceName(win.navigator) } }).catch(() => {});
+  }
 }
 
 // A chat was opened here: its notifications on this device go.
@@ -114,7 +120,14 @@ function onTap(win, open) {
   win.navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.type === 'open') open(e.data.target); });
 }
 
-const api = { isIos, needsHomeScreen, supported, deviceName, keyBytes, sameKey, isOn, turnOn, turnOff, again, clear, viewOf, onTap };
+// Best effort only. Remote sign-out and a closed tab rely on the server check.
+async function disconnect(win) {
+  if (!supported(win)) return;
+  const sub = await subscription(win.navigator);
+  if (sub) await sub.unsubscribe().catch(() => {});
+}
+
+const api = { disconnect, isIos, needsHomeScreen, supported, deviceName, keyBytes, sameKey, isOn, turnOn, turnOff, again, clear, viewOf, onTap };
 if (typeof module === 'object' && module.exports) module.exports = api;
 else root.Push = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

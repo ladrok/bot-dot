@@ -180,12 +180,12 @@ test('a browser is sent the answers and the key; a push without them is what it 
   };
   const bodies = [];
   const p = push.create(fs.mkdtempSync(path.join(os.tmpdir(), 'bd-ans-')), { allowHttp: true, log: { log() {}, error() {} }, fetchImpl: async (url, opts) => { bodies.push(Buffer.from(opts.body)); return { status: 201, arrayBuffer: async () => new ArrayBuffer(0) }; } });
-  p.add({ endpoint: 'http://push.example/a', keys: { p256dh: ecdh.getPublicKey('base64url'), auth: auth.toString('base64url') } });
+  p.add({ endpoint: 'http://push.example/a', keys: { p256dh: ecdh.getPublicKey('base64url'), auth: auth.toString('base64url') } }, { session: 'one' });
   p.publicKey();
   await p.notify({ title: 'Ada', body: 'Run it again?', target: 'chief:c1', tag: 'chief:c1', buttons: { reply: 'Reply', answers: ['Yes', 'No'], key: KEYED } });
   await p.notify({ title: 'News', body: 'Found 3.', target: 'bot:b1', tag: 'bot:b1', buttons: { reply: 'Reply' } });
-  assert.deepEqual(read(bodies[0]), { title: 'Ada', body: 'Run it again?', target: 'chief:c1', tag: 'chief:c1', answers: ['Yes', 'No'], answerKey: KEYED });
-  assert.deepEqual(read(bodies[1]), { title: 'News', body: 'Found 3.', target: 'bot:b1', tag: 'bot:b1' });
+  assert.deepEqual(p.preview(read(bodies[0]).preview, 'one'), { title: 'Ada', body: 'Run it again?', target: 'chief:c1', tag: 'chief:c1', answers: ['Yes', 'No'], answerKey: KEYED });
+  assert.deepEqual(p.preview(read(bodies[1]).preview, 'one'), { title: 'News', body: 'Found 3.', target: 'bot:b1', tag: 'bot:b1' });
 });
 
 test('the seal of an iPhone holds the answers and their key', () => {

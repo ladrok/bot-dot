@@ -106,7 +106,20 @@ test('a browser signs in with the passkey and keeps its own session; signing out
     assert.equal(r.status, 200, r.text);
     assert.equal(r.data.account, 'gus');
     assert.equal((await second.get('/api/bots')).data.account, 'gus');
+    const binding = async b => {
+      await b.post('/api/push/subscriptions', {}, { 'X-Botdot-Push-Session': 'ignored' });
+      return stand.seen.at(-1).headers['x-botdot-push-session'];
+    };
+    const firstId = await binding(first);
+    assert.match(firstId, /^[a-f0-9]{64}$/);
+    assert.notEqual(await binding(second), firstId);
+    await first.post('/api/push/preview', {});
+    assert.equal(stand.seen.at(-1).headers['x-botdot-push-session'], firstId);
     assert.equal((await second.post('/sign-out', {})).status, 200);
+    assert.equal((await second.post('/api/push/preview', {})).status, 401);
+    const cleanup = await require('./helpers').waitFor(() => stand.seen.find(req => req.url === '/api/push/end'));
+    assert.equal(cleanup.headers['x-botdot-room'], '1');
+    assert.notEqual(JSON.parse(cleanup.body).session, firstId);
     assert.equal((await second.get('/api/bots')).status, 401, 'signed out');
     assert.equal((await first.get('/api/bots')).status, 200, 'the other session goes on');
   } finally { stand.close(); }
@@ -501,6 +514,9 @@ test('"Sign out everywhere" ends every session of the account, and no other acco
     const r = await second.post('/sign-out-everywhere', {});
     assert.equal(r.status, 200, r.text);
     assert.deepEqual(r.data, { ok: true, ended: 3 });
+    assert.equal((await first.post('/api/push/preview', {})).status, 401);
+    const cleanup = await require('./helpers').waitFor(() => stands2[0].seen.find(req => req.url === '/api/push/end'));
+    assert.deepEqual(JSON.parse(cleanup.body), { session: null });
     for (const b of [first, second, third]) {
       const after = await b.get('/api/bots');
       assert.equal(after.status, 401);

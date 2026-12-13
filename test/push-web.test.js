@@ -79,7 +79,12 @@ test('a subscription made with another key is replaced, and one made with this k
   assert.deepEqual(b.log.map((l) => l[0]), ['permission', 'register', 'api', 'unsubscribe', 'subscribe', 'api']);
   const same = browser({ permission: 'granted', existing: b.sub() });
   await Push.again(same.win, same.api);
-  assert.deepEqual(same.log.map((l) => l.slice(0, 3)), [['api', 'POST', '/push/subscriptions']], 'nothing asked');
+  assert.deepEqual(same.log.map((l) => l.slice(0, 3)), [['api', 'GET', '/push/key'], ['api', 'POST', '/push/subscriptions']], 'same account');
+  const other = browser({ permission: 'granted', existing: old });
+  await Push.again(other.win, other.api);
+  assert.equal(other.log.length, 1, 'another account never inherits the subscription');
+  assert.equal(await Push.isOn(other.win, other.api), false);
+  assert.equal(await Push.isOn(same.win, same.api), true);
   const notAllowed = browser({ permission: 'default', existing: b.sub() });
   await Push.again(notAllowed.win, notAllowed.api);
   assert.deepEqual(notAllowed.log, []);
@@ -162,4 +167,22 @@ test('the service worker shows what botdot sent, and a tap brings the page to th
   assert.deepEqual(told, [{ type: 'open', target: 'group:g1' }]);
   assert.ok(focused);
   assert.deepEqual(open.opened, []);
+});
+
+test('the worker shows a preview only after the current session can read it', async () => {
+  const on = {}, shown = [];
+  let allowed = false;
+  const self = { addEventListener: (name, fn) => { on[name] = fn; },
+    registration: { showNotification: async (_, opts) => shown.push(opts.body) } };
+  vm.runInNewContext(SW, { self, URL, fetch: async () => ({ ok: allowed, json: async () => ({ body: 'Private' }) }) });
+  async function deliver() {
+    let done;
+    on.push({ data: { json: () => ({ preview: 'sample' }) }, waitUntil: p => { done = p; } });
+    await done;
+  }
+  await deliver();
+  assert.deepEqual(shown, [''], 'a required visible notification contains no private text');
+  allowed = true;
+  await deliver();
+  assert.deepEqual(shown, ['', 'Private']);
 });

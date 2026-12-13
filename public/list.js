@@ -219,6 +219,8 @@ function drawContacts(before = () => {}) {
   // Messages that match, in every chat (see searchChats).
   const hits = q.length >= 2 && state.search?.q === q ? state.search.hits : [];
   if (hits.length) items.push(`<div class="contact-sep"></div><div class="hits-head">${tr('Messages')}</div>`, ...hits.map(hitHTML));
+  if (state.search?.q === q && state.search.loading) items.push(`<div class="faint" role="status">${tr('Loading…')}</div>`);
+  if (state.search?.q === q && state.search.failed) items.push(`<div role="alert">${tr("Couldn't load it.")} <button type="button" class="link-btn" data-retry-search>${tr('Try again')}</button></div>`);
   const html = items.join('') || `<div class="faint" style="padding:16px;font-size:13px">${tr('No matches')}</div>`;
   const drew = !drawnAs($('#contacts'), html);
   $('.sidebar')?.classList.toggle('searching', !!q); // a phone shows the results in place of its home
@@ -226,6 +228,8 @@ function drawContacts(before = () => {}) {
   before();
   drawHTML($('#contacts'), html);
   fitStrip();
+  const retry = $('[data-retry-search]', $('#contacts'));
+  if (retry) retry.onclick = () => { searchChats(); renderContacts(); };
   $$('[data-hit]').forEach((el) => (el.onclick = () => openHit(hits[Number(el.dataset.hit)])));
   $$('[data-fold]').forEach((el) => (el.onclick = () => { toggleGroupFold(el.dataset.fold || '\u0000'); renderContacts(); }));
   $$('[data-group-menu]').forEach((el) => (el.onclick = () => openGroupMenu(el.dataset.groupMenu)));
@@ -570,10 +574,11 @@ function searchChats() {
   const q = ($('#contact-search')?.value || '').trim().toLowerCase();
   clearTimeout(searchTimer);
   if (q.length < 2) { state.search = null; return; }
+  const pending = state.search = { q, hits: [], loading: true };
   searchTimer = setTimeout(async () => {
-    const hits = await api(`/search?q=${encodeURIComponent(q)}${hasGroups() ? '&groups=1' : ''}`).catch(() => []); // with the replies in the groups, for a page that draws groups
-    if (($('#contact-search')?.value || '').trim().toLowerCase() !== q) return; // typed on meanwhile
-    state.search = { q, hits };
+    const hits = await api(`/search?q=${encodeURIComponent(q)}${hasGroups() ? '&groups=1' : ''}`).catch(() => null);
+    if (state.search !== pending || ($('#contact-search')?.value || '').trim().toLowerCase() !== q) return;
+    state.search = Array.isArray(hits) ? { q, hits } : { q, hits: [], failed: true };
     renderContacts();
   }, 250);
 }

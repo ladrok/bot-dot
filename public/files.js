@@ -147,10 +147,14 @@ const Files = (() => {
   const at = (c, what, p, place = c.place) => `${base(c)}${what ? `/${what}` : ''}${rootQuery(place)}${p === null ? '' : `&path=${encodeURIComponent(p)}`}`;
   const filesBase = (c) => `${c.bot.base || `/bots/${encodeURIComponent(c.bot.id)}`}/files`;
 
-  // Folders the owner pinned to the side, kept in this browser for this bot: [{ root, project?, path }].
-  const pinKey = (c) => `botdot-files-pins:${c.bot.id}`;
-  function readPins(c) { try { return JSON.parse(localStorage.getItem(pinKey(c)) || '[]').filter((x) => x && typeof x.path === 'string'); } catch { return []; } }
-  function writePins(c) { try { localStorage.setItem(pinKey(c), JSON.stringify(c.pins)); } catch { /* this browser keeps none */ } }
+  // Folder paths belong to this signed-in page. The same browser can serve several accounts.
+  const folderPins = new Map();
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const key = localStorage.key(i);
+      if (key?.startsWith('botdot-files-pins:')) localStorage.removeItem(key);
+    }
+  } catch { /* storage unavailable */ }
 
   // ---------- drawing ----------
 
@@ -739,7 +743,7 @@ const Files = (() => {
         if (!e) return undefined;
         const i = c.pins.findIndex((p) => sameKey(p, c.place) && p.path === e.path);
         if (i >= 0) c.pins.splice(i, 1); else c.pins.push({ root: c.place.root, ...(c.place.project ? { project: c.place.project } : {}), path: e.path });
-        writePins(c);
+        folderPins.set(c.bot.id, c.pins);
         return draw(c);
       }
       case 'move-to': case 'copy-to': return openDialog(c, what === 'move-to' ? 'move' : 'copy', list());
@@ -955,7 +959,7 @@ const Files = (() => {
     let view = 'list';
     try { view = localStorage.getItem('botdot-files-view') === 'grid' ? 'grid' : 'list'; } catch { /* none kept */ }
     const c = { bot, place: at?.place || (bot.folder ? { root: 'project', project: bot.folder } : { root: 'server' }), path: at?.path || '', data: null, error: null, sort: 'name', view, sel: new Set(), anchor: null, focus: null, preview: null, back: [], fwd: [], projects: [], kept: [], pins: [], menu: null, sheet: null, dialog: null, selecting: false, query: '', results: null, drop: false, busy: null, searches: (state.features || []).includes('workspace-search') };
-    c.pins = readPins(c);
+    c.pins = folderPins.get(bot.id) || [];
     cur = c;
     if (el) {
       el.classList.remove('hidden');

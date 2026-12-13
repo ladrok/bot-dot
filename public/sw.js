@@ -72,22 +72,33 @@ function answersOf(d) {
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { /* not botdot's: a plain notification */ }
+  e.waitUntil(showPush(d));
+});
+
+async function showPush(d) {
+  if (d?.preview) {
+    try {
+      const response = await fetch('/api/push/preview', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Bot-Dot': '1' }, body: JSON.stringify({ preview: d.preview }) });
+      // A userVisibleOnly subscription needs a notification even offline.
+      // No private text or action without a confirmed preview.
+      d = response.ok ? await response.json() : {};
+    } catch { d = {}; }
+  }
   const title = typeof d.title === 'string' && d.title ? d.title : 'botdot';
   const tag = typeof d.tag === 'string' && d.tag ? d.tag : typeof d.target === 'string' ? d.target : undefined;
   // As many answers as the browser allows (often 2), first answers first; all of them are kept for the tap.
   const given = answersOf(d);
   const room = typeof Notification !== 'undefined' && Number.isInteger(Notification.maxActions) ? Notification.maxActions : 0;
   const actions = given ? given.answers.slice(0, room).map((title, i) => ({ action: `answer:${i}`, title })) : [];
-  // Every push shows a notification: a browser takes the subscription away from a page whose pushes show none.
-  e.waitUntil(self.registration.showNotification(title, {
+  return self.registration.showNotification(title, {
     body: typeof d.body === 'string' ? d.body : '',
     tag,
     renotify: !!tag,
     icon: '/icon-512.png',
     ...(actions.length ? { actions } : {}),
     data: { target: typeof d.target === 'string' ? d.target : 'app', ...(given ? { answers: given.answers, answerKey: given.key } : {}) },
-  }));
-});
+  });
+}
 
 // An answer tapped in the notification: sent through the route the chat's own buttons use, with the key they use, and the page
 // is not opened. false when it did not go (offline, refused): the tap then opens the chat, where the buttons are. A 200 is
@@ -119,12 +130,18 @@ self.addEventListener('notificationclick', (e) => {
   })());
 });
 
+if (typeof importScripts === 'function') importScripts('/push.js');
+
 // The push service renewed the subscription: botdot is given the new one.
 self.addEventListener('pushsubscriptionchange', (e) => {
   e.waitUntil((async () => {
     const key = e.oldSubscription?.options?.applicationServerKey;
     const sub = e.newSubscription || (key ? await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }) : null);
     if (!sub) return;
+    const current = await fetch('/api/push/key', { cache: 'no-store' });
+    if (!current.ok) return;
+    const serverKey = (await current.json()).publicKey;
+    if (!self.Push.sameKey(sub.options?.applicationServerKey, serverKey)) return;
     await fetch('/api/push/subscriptions', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Bot-Dot': '1' }, body: JSON.stringify(sub.toJSON()) });
   })().catch(() => {}));
 });

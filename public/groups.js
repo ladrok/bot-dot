@@ -14,9 +14,9 @@ const groupById = (id) => state.groups.find((g) => g.id === id) || null;
 // Its members that exist, in the group's order.
 const groupMembers = (g) => (Array.isArray(g?.members) ? g.members : []).map(botById).filter(Boolean);
 // Every group, each with what its chat holds now. A list that could not be read leaves the one the page has.
-function loadGroups() {
+function loadGroups(current = () => true) {
   if (!hasGroups()) { state.groupsKnown = true; return Promise.resolve([]); }
-  return api('/group-chats').then((list) => { state.groupsKnown = true; return Array.isArray(list) ? list.filter((g) => g && typeof g.id === 'string') : []; }).catch(() => state.groups);
+  return api('/group-chats').then((list) => { if (current()) state.groupsKnown = true; return Array.isArray(list) ? list.filter((g) => g && typeof g.id === 'string') : []; }).catch(() => state.groups);
 }
 // A member's name and colour now, or as the server said them for a bot that is gone.
 const memberName = (botId, said = '') => botById(botId)?.name || said || tr('A bot');

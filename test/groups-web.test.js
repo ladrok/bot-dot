@@ -1000,7 +1000,13 @@ test('web: new replies have a "New" line above the first, and opening the group 
   assert.match(h, /<div class="new-line" style="--c:#1d9e75">New<\/div><div class="bubble-row from-bot g-row" data-reply="r2">/, 'above the first new reply, in its bot\'s colour');
   assert.doesNotMatch(p.ctx.groupThreadHTML(p.group(), c), /new-line/);
   // The group is a chat the page reports as on screen, and its count and line are the server's.
-  assert.match(app, /state\.view === 'group' && state\.groupId \? `group:\$\{state\.groupId\}` : null\);/);
+  const view = element();
+  const active = vm.runInNewContext(cut('const chatInView = ', '// The panel beside the chat') + 'chatInView', {
+    state: { view: 'group', groupId: 'g1' }, $: () => view,
+  });
+  assert.equal(active(), null, 'the group list has not arrived');
+  view.dataset.group = 'g1';
+  assert.equal(active(), 'group:g1');
   assert.match(app, /kind === 'group' \? groupById\(id\) : state\.chats\.find/);
   assert.match(app, /kind === 'group' \? api\(`\/group-chats\/\$\{encodeURIComponent\(id\)\}`\)/);
   assert.match(app, /const bot = kind === 'bot' \? botById\(id\) : kind === 'group' \? groupById\(id\) : null;/);
@@ -1867,4 +1873,25 @@ test("web: a card of questions that closed stays in the chat: its questions stan
   const closed = p.ctx.groupThreadHTML(p.group(), p.chat([asked]));
   assert.match(closed, /<p>Three issues wait for your yes or no\.\n\n- #542: close it\?\n- #541: close it\?<\/p>/);
   assert.doesNotMatch(closed, /data-pick=/, 'nothing to tap on a closed card');
+});
+
+test('chat search shows a failure and retry before a successful empty result', async () => {
+  const p = page();
+  const list = p.doc['#contacts'] = element();
+  p.doc['#contact-search'] = { value: 'orchard' };
+  let fire;
+  p.ctx.setTimeout = fn => { fire = fn; };
+  p.ctx.renderContacts = () => p.ctx.drawContacts();
+  p.ctx.api = async () => { throw new Error('offline'); };
+  vm.runInContext(cut('let searchTimer = null;', '// One match:'), p.ctx);
+  p.ctx.searchChats();
+  p.ctx.drawContacts();
+  assert.match(list.innerHTML, /Loading…/);
+  await fire();
+  assert.match(list.innerHTML, /Try again/);
+  assert.doesNotMatch(list.innerHTML, /No matches/);
+  p.ctx.api = async () => [];
+  p.ctx.searchChats();
+  await fire();
+  assert.match(list.innerHTML, /No matches/);
 });

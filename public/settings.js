@@ -925,7 +925,7 @@ function pushCardHTML() {
 function wirePushCard(root) {
   const box = $('#push-on', root);
   if (!box) return;
-  Push.isOn(window).catch(() => false).then((on) => { box.checked = on; box.disabled = false; });
+  Push.isOn(window, api).catch(() => false).then((on) => { box.checked = on; box.disabled = false; });
   box.onchange = async () => {
     const on = box.checked;
     box.disabled = true;
@@ -935,7 +935,7 @@ function wirePushCard(root) {
     } catch (err) {
       toast(err.message || tr("Couldn't change notifications."), true);
     }
-    box.checked = await Push.isOn(window).catch(() => false);
+    box.checked = await Push.isOn(window, api).catch(() => false);
     box.disabled = false;
   };
 }
@@ -1083,7 +1083,11 @@ async function signOutVia(route) {
   let res;
   // The front door's own route, not botdot's: no botdot server, and so no Chief or bot, reaches a session.
   try { res = await fetch(route, { method: 'POST', headers: { 'X-Bot-Dot': '1' } }); } catch { toast(tr("Can't reach botdot."), true); return; }
-  if (res.ok || res.status === 401) { location.assign('/sign-in'); return; }
+  if (res.ok || res.status === 401) {
+    if (typeof Push !== 'undefined') Push.disconnect(window);
+    location.assign('/sign-in');
+    return;
+  }
   const data = await res.json().catch(() => ({}));
   toast(typeof data.error === 'string' && data.error.trim() ? data.error : tr("Couldn't sign out ({status}).", { status: res.status }), true);
 }

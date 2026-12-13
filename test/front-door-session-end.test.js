@@ -28,6 +28,7 @@ test('a session unused for 90 days ends; one used yesterday goes on, whatever it
     for (const day of [80, 160, 240]) assert.equal(d.sessionAccount(used, t0 + day * DAY), 'bob', `used on day ${day}`);
     assert.equal(d.sessionAccount(used, t0 + 240 * DAY + DAY), 'bob', 'used yesterday');
     assert.equal(d.sessionApp(used, t0 + 241 * DAY), 'android');
+    assert.equal(d.sessionAccount(unused, t0 + 80 * DAY, { touch: false }), 'bob', 'background notification checks do not extend a session');
     // Unused for 90 days: it reaches its account no more, and is gone from the file.
     assert.equal(d.sessionApp(unused, t0 + 90 * DAY), null);
     assert.equal(d.sessionAccount(unused, t0 + 90 * DAY), null);

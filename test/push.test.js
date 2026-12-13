@@ -201,13 +201,13 @@ test('the keys are made once and kept privately, a subscription is checked, kept
   }
   const a = browser('https://push.example/a');
   const c = browser('https://push.example/c');
-  p.add(a.sub, { subject: 'https://botdot.example', device: 'iPhone, Home Screen' });
-  p.add(a.sub, { subject: 'https://botdot.example' });
-  p.add(c.sub, { subject: 'javascript:alert(1)' });
+  p.add(a.sub, { session: 'one', subject: 'https://botdot.example', device: 'iPhone, Home Screen' });
+  p.add(a.sub, { session: 'one', subject: 'https://botdot.example' });
+  p.add(c.sub, { session: 'one', subject: 'javascript:alert(1)' });
   assert.equal(p.count(), 2, 'the same endpoint again replaces it');
   const results = await p.notify({ title: 'News', body: 'Found 3.', target: 'bot:b1', tag: 'bot:b1' });
   assert.deepEqual(results.map((r) => r.status), [201, 201]);
-  assert.deepEqual(a.read(sent[0].opts.body), { title: 'News', body: 'Found 3.', target: 'bot:b1', tag: 'bot:b1' });
+  assert.deepEqual(p.preview(a.read(sent[0].opts.body).preview, 'one'), { title: 'News', body: 'Found 3.', target: 'bot:b1', tag: 'bot:b1' });
   const claims = (s) => JSON.parse(Buffer.from(s.opts.headers.Authorization.match(/t=[\w-]+\.([\w-]+)/)[1], 'base64url'));
   assert.equal(claims(sent[0]).sub, 'https://botdot.example');
   assert.equal(claims(sent[1]).sub, 'mailto:botdot@localhost', 'a subject that is no https address is not sent');
@@ -215,7 +215,7 @@ test('the keys are made once and kept privately, a subscription is checked, kept
   await p.notify({ title: 'x', body: 'y', target: 'needs' });
   assert.equal(p.count(), 0, 'both push services said the subscription is gone');
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'push.json'), 'utf8')).subscriptions, []);
-  p.add(a.sub);
+  p.add(a.sub, { session: 'one' });
   answers.push(500);
   await p.notify({ title: 'x', body: 'y', target: 'needs' });
   assert.equal(p.count(), 1, 'a failure for now keeps it');
@@ -275,7 +275,11 @@ test("a bot's reply reaches the browser that subscribed, opens its chat, and a 4
   const got = await waitFor(() => service.got.find((g) => g.path === '/sub/one'), { what: 'the push' });
   assert.equal(got.headers['content-encoding'], 'aes128gcm');
   assert.match(got.headers.authorization, /^vapid t=[\w-]+\.[\w-]+\.[\w-]+, k=[\w-]+$/);
-  assert.deepEqual(b.read(got.body), { title: 'News', body: 'Found 3 articles.', target: `bot:${bot.id}`, tag: `bot:${bot.id}` });
+  const envelope = b.read(got.body);
+  assert.deepEqual(Object.keys(envelope), ['preview']);
+  assert.equal((await srv.api('/push/end', { method: 'POST', body: { session: null } })).status, 404);
+  const notice = await srv.api('/push/preview', { method: 'POST', body: envelope });
+  assert.deepEqual(notice.data, { title: 'News', body: 'Found 3 articles.', target: `bot:${bot.id}`, tag: `bot:${bot.id}` });
   // A chat on screen in an app is read as the reply lands: no push.
   const count = service.got.length;
   await srv.api('/read', { method: 'POST', body: { app: 'web-test', chat: `bot:${bot.id}` } });
@@ -336,4 +340,30 @@ test('a card the morning brief names rings nothing, and rings once its run waits
   const b1 = { ...skill, id: 'b1', batch };
   assert.deepEqual(take(f, ev('asks', { waiting: 2, list: [b1, { ...b1, id: 'b2', waitsForBrief: true }] })), []);
   assert.deepEqual(take(f, ev('asks', { waiting: 2, list: [b1, { ...b1, id: 'b2', waitsForBrief: undefined }] })).map((n) => n.tag), ['ask:batch:run-r2']);
+});
+
+test('only the subscribing session can read a pending preview, until removal', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'push-session-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const device = browser('https://push.example/device');
+  let envelope;
+  const p = push.create(dir, { fetchImpl: async (_, opts) => {
+    envelope = device.read(opts.body);
+    return new Response(null, { status: 201 });
+  } });
+  p.publicKey();
+  p.add(device.sub, { session: 'first' });
+  await p.notify({ title: 'News', body: 'Private', target: 'bot:b1', tag: 'bot:b1' });
+  assert.deepEqual(Object.keys(envelope), ['preview']);
+  assert.equal(p.preview(envelope.preview, 'second'), null);
+  assert.equal(p.preview(envelope.preview, undefined), null);
+  assert.equal(p.preview(envelope.preview, 'first').body, 'Private');
+  p.endSession('other');
+  assert.equal(p.count(), 1);
+  p.endSession('first');
+  assert.equal(p.count(), 0);
+  assert.equal(p.preview(envelope.preview, 'first'), null);
+  p.add(device.sub, { session: 'second' });
+  p.endSession(null);
+  assert.equal(p.count(), 0);
 });

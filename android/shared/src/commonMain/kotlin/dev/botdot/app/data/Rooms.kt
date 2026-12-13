@@ -87,7 +87,11 @@ data class RoomMessage(
 @Serializable
 data class RoomWorking(val account: String = "", val bot: String = "")
 
-/** A shared room as the front door hands it out (#318). [by]: the account that made it, the one that may delete it. */
+/**
+ * A shared room as the front door hands it out (#318). [by]: the account that made it, the one that may delete it.
+ * [unread]: the people's and bots' messages this account has not read, its own not counted, and [firstUnread] the first
+ * of them, where the "New" line goes (#2292; 0 and null from a front door before it).
+ */
 @Serializable
 data class Room(
     val id: String = "",
@@ -99,6 +103,8 @@ data class Room(
     val invites: List<RoomInvite> = emptyList(),
     val last: RoomMessage? = null,
     val working: List<RoomWorking> = emptyList(),
+    val unread: Int = 0,
+    val firstUnread: String? = null,
 )
 
 /** An invitation waiting for this account: to [room], from [by]. */
@@ -145,6 +151,12 @@ object Rooms {
 
     /** Whether the front door makes invite links for rooms (`roomLinks` in its session, ADR 068). */
     fun links(session: JsonObject?): Boolean = (session?.get("roomLinks") as? JsonPrimitive)?.let { !it.isString && it.content == "true" } == true
+
+    /** Whether the front door keeps what was read in each room (`roomUnread` in its session, #2292). */
+    fun unread(session: JsonObject?): Boolean = (session?.get("roomUnread") as? JsonPrimitive)?.let { !it.isString && it.content == "true" } == true
+
+    /** How many of [a]'s rooms have messages this account has not read. */
+    fun news(a: RoomsAnswer?): Int = a?.rooms.orEmpty().count { it.unread > 0 }
 
     private val JOIN = Regex("(?:^|[#/])join=([A-Za-z0-9_-]{1,100})\\s*$")
 
@@ -243,7 +255,8 @@ object Rooms {
 
     /**
      * [a] after one of the front door's live events: `room` puts the room in, `room_gone` takes it out, `invite` adds an
-     * invitation, `invite_gone` takes it away, `room_message` makes it the room's last message. Others change nothing.
+     * invitation, `invite_gone` takes it away, `room_message` makes it the room's last message, with what this account has
+     * not read in it when the event says. Others change nothing.
      */
     fun applied(a: RoomsAnswer, ev: FeedEvent): RoomsAnswer {
         val d = ev.data
@@ -254,7 +267,9 @@ object Rooms {
             "invite_gone" -> a.copy(invites = a.invites.filterNot { it.room.id == d.str("id") })
             "room_message" -> {
                 val m = decode<RoomMessage>(d["message"]) ?: return a
-                a.copy(rooms = a.rooms.map { if (it.id == d.str("roomId")) it.copy(last = m) else it })
+                val unread = (d["unread"] as? JsonPrimitive)?.takeIf { !it.isString }?.content?.toIntOrNull()
+                val first = (d["firstUnread"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+                a.copy(rooms = a.rooms.map { if (it.id != d.str("roomId")) it else if (unread == null) it.copy(last = m) else it.copy(last = m, unread = unread, firstUnread = first) })
             }
             else -> a
         }
@@ -280,8 +295,12 @@ object RoomWords {
 
     val NOT_CONNECTED: String get() = tr("Not connected to botdot")
 
-    /** What the row says after its name: only the invitations that wait (#493), nothing otherwise. */
-    fun rowLine(invites: Int): String? = if (invites > 0) trn(invites, "{n} invitation", "{n} invitations") else null
+    /** What the row says after its name: the invitations that wait (#493), else the rooms with [news] (#2292), nothing otherwise. */
+    fun rowLine(invites: Int, news: Int = 0): String? = when {
+        invites > 0 -> trn(invites, "{n} invitation", "{n} invitations")
+        news > 0 -> trn(news, "{n} new", "{n} new")
+        else -> null
+    }
 
     val NOT_A_LINK: String get() = tr("That isn't a room's invite link.")
 

@@ -25,8 +25,11 @@ import kotlin.time.Instant
 // room's chat, and its settings, with the Android app's rules and words (ui/RoomsScreens.kt). The iPhone draws what
 // these hand out and gives each tap back.
 
-/** A room in the list: its name, what its line says (who is writing, else its last message), and when that was. */
-data class RoomRowView(val id: String, val name: String, val line: String, val time: String)
+/**
+ * A room in the list: its name, what its line says (who is writing, else its last message), and when that was.
+ * [unread]: the messages this account has not read in it (#2292), drawn as dots.
+ */
+data class RoomRowView(val id: String, val name: String, val line: String, val time: String, val unread: Int = 0)
 
 /** An invitation in the list: the room's name, and who invites. */
 data class RoomInviteView(val id: String, val name: String, val line: String)
@@ -75,8 +78,8 @@ class RoomsDesk(private val hub: RoomsHub, private val api: Api, scope: Coroutin
         links = on && links,
         loaded = list != null,
         invites = list?.invites.orEmpty().map { RoomInviteView(it.room.id, it.room.name, RoomWords.invites(it)) },
-        rooms = list?.rooms.orEmpty().map { r -> RoomRowView(r.id, r.name, Rooms.workingLine(r).ifEmpty { Rooms.summary(r) }, time(r.last?.at)) },
-        row = RoomWords.rowLine(list?.invites?.size ?: 0),
+        rooms = list?.rooms.orEmpty().map { r -> RoomRowView(r.id, r.name, Rooms.workingLine(r).ifEmpty { Rooms.summary(r) }, time(r.last?.at), r.unread) },
+        row = RoomWords.rowLine(list?.invites?.size ?: 0, Rooms.news(list)),
     )
 
     /** Reads the rooms and the invitations again (the screen opened, a pull). */
@@ -169,6 +172,8 @@ data class RoomChatState(
     val back: String? = null,
     val placeholder: String = "",
     val gone: Boolean = false,
+    /** The message the "New" line goes above (#2292): the first unread when the room opened, kept while it is open. */
+    val newFirst: String? = null,
 )
 
 /**
@@ -237,11 +242,14 @@ class RoomChatDesk(
             }
         }
         jobs += scope.launch { hub.account.collect { publish() } }
+        jobs += scope.launch { hub.open.collect { publish() } }
+        hub.opened(roomId) // read while on screen, its New line placed
     }
 
     /** The chat was left: it follows nothing from here on (a send under way goes on). */
     fun stop() {
         stopped = true
+        hub.closed(roomId)
         following?.cancel()
         following = null
         jobs.forEach { it.cancel() }
@@ -254,10 +262,12 @@ class RoomChatDesk(
         try {
             val page = api.roomMessages(roomId)
             messages = Rooms.merge(messages, page.messages)
+            val first = !loaded
             if (!loaded) more = page.more
             loaded = true
             error = null
             follow()
+            if (first && hub.lineBeyond(roomId, messages)) loadOlder() // the "New" line's message is further back
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -374,6 +384,7 @@ class RoomChatDesk(
             back = back,
             placeholder = RoomChat.placeholder(room?.name),
             gone = gone,
+            newFirst = hub.open.value?.takeIf { it.id == roomId }?.line,
         )
     }
 

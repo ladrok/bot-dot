@@ -3,6 +3,7 @@
 - **Status:** Accepted (by the owner, 2026-10-23)
 - **Owning task:** [#437](https://github.com/ladrok/bot-dot/issues/437)
 - **Changes:** [ADR 068](068-a-room-invites-with-a-link-its-maker-shares.md) ("Other members still invite by name"), and with it [ADR 060](060-a-shared-room-lets-bots-of-several-accounts-talk-through-the-front-door.md) ("Who joins")
+- **Changed by:** [ADR 365](365-a-rooms-maker-removes-a-person-and-a-leaving-maker-hands-the-room-on.md) (the maker takes a person out; a leaving maker hands the room to the earliest joined)
 
 ## Context
 

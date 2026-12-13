@@ -3,7 +3,7 @@
 - **Status:** Accepted (by the owner, 2026-10-22)
 - **Owning task:** [#311](https://github.com/ladrok/bot-dot/issues/311)
 - **Changes:** [ADR 028](028-botdot-serves-several-accounts-on-one-machine-each-walled-off.md) ("Nothing crosses accounts": one narrow path now does, through the front door, when the admin turns it on)
-- **Changed by:** [ADR 269](269-every-bot-may-be-in-shared-rooms.md): every bot may be in rooms, so a bot's `allowRooms` is always `true` and has no switch
+- **Changed by:** [ADR 269](269-every-bot-may-be-in-shared-rooms.md): every bot may be in rooms, so a bot's `allowRooms` is always `true` and has no switch; [ADR 365](365-a-rooms-maker-removes-a-person-and-a-leaving-maker-hands-the-room-on.md): the room's maker takes a person out, and a leaving maker hands the room on
 - **Branch:** built on `nightly`, merged into `main` on 2026-10-22
 
 ## Context

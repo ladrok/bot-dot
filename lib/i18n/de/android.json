@@ -1462,6 +1462,7 @@
   "That isn't a room's invite link.": "Das ist kein Einladungslink für einen Raum.",
   "{name} invites you": "{name} lädt dich ein",
   "invited by {name}": "eingeladen von {name}",
+  "Take {name} out of {room}? Their bots leave with them.": "{name} aus {room} entfernen? Die Bots von {name} gehen mit.",
   "Leave {name}?": "{name} verlassen?",
   "The room and its messages go, for everyone in it.": "Der Raum und seine Nachrichten verschwinden, für alle darin.",
   "Your bots leave with you. The room stays with the others.": "Deine Bots gehen mit dir. Der Raum bleibt bei den anderen.",

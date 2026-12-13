@@ -544,6 +544,7 @@
   "That isn't a room's invite link.": "Bu bir oda davet bağlantısı değil.",
   "{name} invites you": "{name} seni davet ediyor",
   "invited by {name}": "davet eden: {name}",
+  "Take {name} out of {room}? Their bots leave with them.": "{name}, {room} odasından çıkarılsın mı? Botları da çıkar.",
   "Leave {name}?": "{name} odasından ayrılmak istiyor musun?",
   "The room and its messages go, for everyone in it.": "Oda ve mesajları, içindeki herkes için silinir.",
   "Your bots leave with you. The room stays with the others.": "Botların seninle birlikte çıkar. Oda diğerleriyle kalır.",

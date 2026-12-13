@@ -1696,6 +1696,7 @@
   "{name} invites you": "{name} te invita",
   "(you)": "(tú)",
   "invited by {name}": "invitado por {name}",
+  "Take {name} out of {room}? Their bots leave with them.": "¿Sacar a {name} de {room}? Sus bots salen también.",
   "Leave {name}?": "¿Salir de {name}?",
   "The room and its messages go, for everyone in it.": "La sala y sus mensajes desaparecen para todos sus miembros.",
   "Your bots leave with you. The room stays with the others.": "Tus bots salen contigo. La sala sigue para los demás.",

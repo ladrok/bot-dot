@@ -1241,11 +1241,12 @@ async function signInRoutes(req, res, p) {
     // account: whose session it is; rooms (ADR 060): the admin turned shared rooms on (/front-door/rooms); roomLinks
     // (ADR 068): a room's maker makes an invite link, and opening one joins.
     // roomUnread (#2292): rooms carry unread and firstUnread for the session, and POST /front-door/rooms/:id/read marks one read.
+    // roomMembers (ADR 365): a room's maker takes a person out, and a leaving maker hands the room on.
     // deleteAccount (#1307): its owner may delete it in Settings (POST /front-door/delete-account). deleteAccountPage
     // (#1312): where an older managed front door's owner started deleting it, a page of botdot.app; null now, since
     // a managed machine's owner asks for it in Settings (#1313), told so by deletionRequest.
     // subscriptionPage (ADR 234): the billing page the fleet console names for this account; null elsewhere.
-    return send(res, 200, { account, admin: !ONE_ACCOUNT && !!ADMIN && account === ADMIN, deleteAccount: deletesItself(account) || asksDeletion(account), deletionRequest: asksDeletion(account), deleteAccountPage: null, subscriptionPage: subscriptionLib.page(SUBSCRIPTION, account), feedback: sendsFeedback, feedbackTo: sendsFeedbackTo, feedbackScreenshots: sendsFeedback, feedbackReports: feedbackReports(account), ...(MANAGED ? { feedbackAsk: doors.feedbackAnswerOf(account) === null } : {}), updates: plansSwitches(), rooms: roomsOn(), roomLinks: roomsOn(), roomUnread: roomsOn() });
+    return send(res, 200, { account, admin: !ONE_ACCOUNT && !!ADMIN && account === ADMIN, deleteAccount: deletesItself(account) || asksDeletion(account), deletionRequest: asksDeletion(account), deleteAccountPage: null, subscriptionPage: subscriptionLib.page(SUBSCRIPTION, account), feedback: sendsFeedback, feedbackTo: sendsFeedbackTo, feedbackScreenshots: sendsFeedback, feedbackReports: feedbackReports(account), ...(MANAGED ? { feedbackAsk: doors.feedbackAnswerOf(account) === null } : {}), updates: plansSwitches(), rooms: roomsOn(), roomLinks: roomsOn(), roomUnread: roomsOn(), roomMembers: roomsOn() });
   }
   // When this account switches to a new version (ADR 053): its owner's "Update automatically", and "Update now" for a
   // version the admin installed. Only the owner signed in reaches it, never a botdot server.
@@ -1845,14 +1846,14 @@ if (rooms) turns.startCollecting(Number(process.env.BOT_DOT_ROOM_COLLECT_MS) || 
 // An account the admin deleted leaves every room.
 function roomsWithout(account) {
   if (!rooms) return;
-  for (const { room, gone } of rooms.dropAccount(account)) {
-    if (gone) { turns.forget(room.id); for (const i of room.invites) toAccount(i.account, 'invite_gone', { id: room.id }); } else roomChanged(room);
+  for (const { room, gone, said } of rooms.dropAccount(account)) {
+    if (gone) { turns.forget(room.id); for (const i of room.invites) toAccount(i.account, 'invite_gone', { id: room.id }); } else { roomChanged(room); if (said) roomSaid(room, said); }
   }
   roomStreams.delete(account);
 }
 
 // A room's id in a path: /front-door/rooms/<id>[/<what>[/<more>]].
-const ROOM_PATH = /^\/front-door\/rooms\/([0-9a-f]{32})(?:\/(name|invite|link|accept|decline|leave|delete|bots|messages|stop|read)(?:\/(remove))?)?$/;
+const ROOM_PATH = /^\/front-door\/rooms\/([0-9a-f]{32})(?:\/(name|invite|link|accept|decline|leave|delete|bots|members|messages|stop|read)(?:\/(remove))?)?$/;
 // An invite link's token in a path: /front-door/rooms/join/<token> (ADR 068).
 const JOIN_PATH = /^\/front-door\/rooms\/join\/([A-Za-z0-9_-]{1,100})$/;
 // The address of a room's invite link, as its maker shares it: the web page, which opens "Join" for it. The token is
@@ -1909,7 +1910,7 @@ async function roomRoutes(req, res, p) {
     const limit = q.has('limit') ? Number(q.get('limit')) : 50;
     return send(res, 200, rooms.messages(id, account, { before: q.get('before') || null, limit }));
   }
-  if (req.method !== 'POST' || what === null || (more && what !== 'bots' && what !== 'link')) { req.resume(); return send(res, 404, { error: 'Not found' }); }
+  if (req.method !== 'POST' || what === null || (more && what !== 'bots' && what !== 'link' && what !== 'members') || (what === 'members' && !more)) { req.resume(); return send(res, 404, { error: 'Not found' }); }
   const body = (await readJson(req)) || {};
   if (what === 'name') {
     const room = rooms.rename(id, account, body.name);
@@ -1948,6 +1949,17 @@ async function roomRoutes(req, res, p) {
     toAccount(account, 'room_gone', { id: room.id });
     if (gone) { turns.forget(room.id); for (const i of room.invites) toAccount(i.account, 'invite_gone', { id: room.id }); } else { roomChanged(room); roomSaid(room, room.messages.at(-1)); }
     return send(res, 200, { ok: true });
+  }
+  // Only the room's maker takes a person out, with its bots (ADR 365): the room says so, and the person is told it is gone.
+  if (what === 'members') {
+    const whom = typeof body.account === 'string' ? body.account : '';
+    const { room, uninvited } = rooms.removeMember(id, account, whom);
+    console.log(`[front door] the account ${account} took the account ${whom} out of a room (${room.id.slice(0, 8)})`);
+    toAccount(whom, 'room_gone', { id: room.id });
+    for (const a of uninvited) toAccount(a, 'invite_gone', { id: room.id });
+    roomChanged(room);
+    roomSaid(room, room.messages.at(-1));
+    return send(res, 200, { room: roomShown(room, account) });
   }
   if (what === 'delete') {
     const room = rooms.remove(id, account);

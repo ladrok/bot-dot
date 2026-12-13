@@ -67,7 +67,7 @@ test('web: the page loads rooms.js after boot.js, and has a Rooms view and a Roo
   assert.doesNotMatch(html, /id="kp-rooms"/, 'the wide keypad is gone (ADR 283): the list holds the Rooms row');
   assert.match(html, /id="kp-phone-rooms"/);
   // The session says it: on or off, and whose session it is.
-  assert.ok(settings.includes("if (typeof setRoomsOn === 'function') setRoomsOn(session?.rooms === true, session?.account, session?.roomLinks === true, session?.roomUnread === true);"));
+  assert.ok(settings.includes("if (typeof setRoomsOn === 'function') setRoomsOn(session?.rooms === true, session?.account, session?.roomLinks === true, session?.roomUnread === true, session?.roomMembers === true);"));
   // The view comes back from the address, with its room.
   assert.match(read('boot.js'), /'group', 'rooms', 'needs'/);
   assert.ok(cut('function setView(v, sub) {', '// The panel\'s own controls').includes("if (v === 'rooms') state.roomId = sub || null;"));
@@ -513,4 +513,33 @@ test('web: a read that does not reach the front door brings the count back; a me
   p.ctx.markRoomRead(r);
   await p.flush(); await p.flush();
   assert.equal(r.unread, 1, 'not read after all');
+});
+
+test("web: the room's maker takes a person out (ADR 365): Remove beside the others, once asked; nobody else sees it", async () => {
+  const p = page({ answer: (url) => (url.endsWith('/members/remove') ? [200, { room: { ...ROOM, members: [{ account: 'me' }] } }] : [200, { rooms: [ROOM, { ...ROOM, id: 'c'.repeat(32), by: 'ann' }], invites: [] }]) });
+  p.ctx.setRoomsOn(true, 'me', false, false, true);
+  await p.flush();
+  const root = element();
+  p.ctx.openModal = (x) => { p.said.modals.push(x); return element({ '#room-panel': root }); };
+  const buttons = [];
+  const form = element({}, { querySelector: () => element(), querySelectorAll: () => [] });
+  root.querySelector = (sel) => (sel === '#room-form' ? form : null);
+  p.ctx.$$ = (sel) => (sel === '[data-remove-person]' ? buttons : []);
+  const remove = element({}, { dataset: { removePerson: 'ann' } });
+  buttons.push(remove);
+  p.ctx.openRoomSettings(ROOM.id);
+  const h = root.innerHTML;
+  assert.match(h, /data-remove-person="ann"/);
+  assert.doesNotMatch(h, /data-remove-person="me"/, 'not the maker themselves: that is Leave');
+  assert.match(h, /me <span class="faint">\(you\)<\/span> <span class="faint">runs the room<\/span>/);
+  await remove.onclick({ currentTarget: remove });
+  for (let i = 0; i < 5; i++) await p.flush();
+  assert.match(p.said.confirms.at(-1), /Take ann out of Trip\?/);
+  assert.deepEqual(p.said.calls.find((c) => c[1].endsWith('/members/remove')), ['POST', `/front-door/rooms/${ROOM.id}/members/remove`, { account: 'ann' }]);
+  // Another's room, or a front door without roomMembers: no Remove.
+  p.ctx.openRoomSettings('c'.repeat(32));
+  assert.doesNotMatch(root.innerHTML, /data-remove-person/);
+  p.ctx.setRoomsOn(true, 'me', false, false, false);
+  p.ctx.openRoomSettings(ROOM.id);
+  assert.doesNotMatch(root.innerHTML, /data-remove-person/);
 });

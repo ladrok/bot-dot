@@ -597,6 +597,7 @@
   "That isn't a room's invite link.": "Esse não é um link de convite para uma sala.",
   "{name} invites you": "{name} convida você",
   "invited by {name}": "convidado por {name}",
+  "Take {name} out of {room}? Their bots leave with them.": "Tirar {name} de {room}? Os bots dessa pessoa saem junto.",
   "Leave {name}?": "Sair de {name}?",
   "The room and its messages go, for everyone in it.": "A sala e as mensagens dela somem, para todos que estão nela.",
   "Your bots leave with you. The room stays with the others.": "Seus bots saem com você. A sala continua com os outros.",

@@ -38,6 +38,9 @@ class RoomsHub(private val scope: CoroutineScope, private val api: StateFlow<Api
     /** The room whose chat is on screen, with its "New" line; null for none. */
     val open: StateFlow<OpenRoom?> = _open.asStateFlow()
     private val reading = mutableSetOf<String>()
+    private val _members = MutableStateFlow(false)
+    /** The room's maker takes a person out (ADR 365). */
+    val members: StateFlow<Boolean> = _members.asStateFlow()
     private val _list = MutableStateFlow<RoomsAnswer?>(null)
     /** The rooms and the invitations; null until read. */
     val list: StateFlow<RoomsAnswer?> = _list.asStateFlow()
@@ -52,6 +55,7 @@ class RoomsHub(private val scope: CoroutineScope, private val api: StateFlow<Api
                 _on.value = false
                 _links.value = false
                 _unread.value = false
+                _members.value = false
                 _account.value = null
                 _list.value = null
                 if (a == null || !accounts) return@collectLatest
@@ -60,6 +64,7 @@ class RoomsHub(private val scope: CoroutineScope, private val api: StateFlow<Api
                 _on.value = Rooms.on(listOf("accounts"), session)
                 _links.value = _on.value && Rooms.links(session)
                 _unread.value = _on.value && Rooms.unread(session)
+                _members.value = _on.value && Rooms.members(session)
                 if (_on.value) refresh()
             }
         }

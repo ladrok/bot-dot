@@ -446,11 +446,14 @@ fun listClock(iso: String?, zone: TimeZone = TimeZone.currentSystemDefault(), no
 /** One of the room's bots in its settings: its label ("name · account"), its colour and look, and whether Remove is offered (this account's). */
 data class RoomBotView(val id: String, val label: String, val color: String?, val outfit: JsonElement?, val removable: Boolean)
 
+/** One of the room's people in its settings: the account, its label ("ann (you)"), and whether Remove is offered (this account runs the room, ADR 365). */
+data class RoomPersonView(val account: String, val label: String, val removable: Boolean)
+
 /** A room's settings at one moment. [room]: false until the room is known. [gone]: left or deleted: back to the list. */
 data class RoomSettingsState(
     val room: Boolean = false,
     val name: String = "",
-    val people: List<String> = emptyList(),
+    val people: List<RoomPersonView> = emptyList(),
     val invited: List<String> = emptyList(),
     /** The invite link section shows: this account made the room and its link was read ([link] null: none yet). */
     val linkShown: Boolean = false,
@@ -478,7 +481,7 @@ class RoomSettingsDesk(private val hub: RoomsHub, private val api: Api, private 
 
     private val local = MutableStateFlow(Local())
 
-    val state: StateFlow<RoomSettingsState> = combine(hub.list, hub.account, hub.links, store.bots.value, local) { list, mine, links, bots, l -> build(list, mine, links, bots, l) }
+    val state: StateFlow<RoomSettingsState> = combine(hub.list, hub.account, combine(hub.links, hub.members) { a, b -> a to b }, store.bots.value, local) { list, mine, (links, members), bots, l -> build(list, mine, links, members, bots, l) }
         .stateIn(own, SharingStarted.Eagerly, RoomSettingsState())
 
     init {
@@ -493,12 +496,12 @@ class RoomSettingsDesk(private val hub: RoomsHub, private val api: Api, private 
     /** Calls [onChange] with the settings now and after every change, on the scope's thread. */
     fun watch(onChange: (RoomSettingsState) -> Unit): Job = own.launch { state.collect { onChange(it) } }
 
-    private fun build(list: RoomsAnswer?, mine: String?, links: Boolean, bots: List<Bot>?, l: Local): RoomSettingsState {
+    private fun build(list: RoomsAnswer?, mine: String?, links: Boolean, members: Boolean, bots: List<Bot>?, l: Local): RoomSettingsState {
         val r = list?.rooms?.firstOrNull { it.id == roomId } ?: return RoomSettingsState(busy = l.busy, notice = l.notice, noticeId = l.noticeId, gone = l.gone)
         return RoomSettingsState(
             room = true,
             name = r.name,
-            people = r.members.map { RoomWords.person(it, mine) },
+            people = r.members.map { RoomPersonView(it.account, RoomWords.person(it, mine), Rooms.mayRemove(r, mine, it.account, members)) },
             invited = r.invites.map { RoomWords.invited(it) },
             linkShown = Rooms.maker(r, mine, links) && l.linkRead,
             link = l.link,
@@ -538,6 +541,10 @@ class RoomSettingsDesk(private val hub: RoomsHub, private val api: Api, private 
     /** Remove on one of this account's bots in the room. */
     @Throws(Exception::class)
     suspend fun remove(bot: String) = act { hub.took(api.removeRoomBot(roomId, bot)) }
+
+    /** Remove beside one of the room's people, once asked ([RoomWords.askRemove]): only its maker (ADR 365). */
+    @Throws(Exception::class)
+    suspend fun removePerson(account: String) = act { hub.took(api.removeRoomMember(roomId, account)) }
 
     /** Leave, or Delete ([delete]) for the account that made it, once asked ([RoomWords.askTitle]): the room is gone from here. */
     @Throws(Exception::class)

@@ -571,6 +571,7 @@
   "That isn't a room's invite link.": "ルームの招待リンクではありません。",
   "{name} invites you": "{name}から招待が届いています",
   "invited by {name}": "{name}が招待",
+  "Take {name} out of {room}? Their bots leave with them.": "{name}を{room}から外しますか？その人のボットも一緒に退出します。",
   "Leave {name}?": "{name}から退出しますか？",
   "The room and its messages go, for everyone in it.": "ルームとそのメッセージが、参加者全員から削除されます。",
   "Your bots leave with you. The room stays with the others.": "あなたのボットも一緒に退出します。ルームはほかの参加者のために残ります。",

@@ -158,6 +158,9 @@ object Rooms {
     /** How many of [a]'s rooms have messages this account has not read. */
     fun news(a: RoomsAnswer?): Int = a?.rooms.orEmpty().count { it.unread > 0 }
 
+    /** Whether the room's maker may take a person out (`roomMembers` in the front door's session, ADR 365). */
+    fun members(session: JsonObject?): Boolean = (session?.get("roomMembers") as? JsonPrimitive)?.let { !it.isString && it.content == "true" } == true
+
     private val JOIN = Regex("(?:^|[#/])join=([A-Za-z0-9_-]{1,100})\\s*$")
 
     /**
@@ -225,8 +228,12 @@ object Rooms {
     fun addable(r: Room, mine: List<Bot>, account: String?): List<Bot> =
         mine.filter { b -> b.rooms?.allowRooms == true && r.bots.none { it.id == b.id && (account == null || it.account == account) } }
 
-    /** Whether [account] made [r], and so may delete it. */
+    /** Whether [account] runs [r] (its `by`: who made it, or took it over, ADR 365), and so may delete it. */
     fun mayDelete(r: Room, account: String?): Boolean = account != null && r.by == account
+
+    /** Whether [account] may take [whom] out of [r]: the front door says so ([members]), [account] runs it, and [whom] is another of its people (ADR 365). */
+    fun mayRemove(r: Room, account: String?, whom: String, members: Boolean): Boolean =
+        members && mayDelete(r, account) && whom != account && r.members.any { it.account == whom }
 
     /** The longest name a room has (the front door takes 1 to 60 characters). */
     const val LONGEST_NAME = 60
@@ -320,6 +327,10 @@ object RoomWords {
     fun askTitle(delete: Boolean, name: String?): String = if (delete) tr("Delete {name}?", "name" to name) else tr("Leave {name}?", "name" to name)
     fun askText(delete: Boolean): String = if (delete) tr("The room and its messages go, for everyone in it.") else tr("Your bots leave with you. The room stays with the others.")
     fun askYes(delete: Boolean): String = if (delete) tr("Delete") else tr("Leave")
+
+    /** The question before Remove beside [account] in the room [name] (ADR 365), and its button. */
+    fun askRemove(account: String, name: String?): String = tr("Take {name} out of {room}? Their bots leave with them.", "name" to account, "room" to name)
+    val REMOVE: String get() = tr("Remove")
 
     /** The join dialog's title: before the link was read, and once it shows the room. */
     fun joinTitle(seen: RoomLinkPreview?): String = seen?.let { tr("Join {name}?", "name" to it.room.name) } ?: tr("Join a room")

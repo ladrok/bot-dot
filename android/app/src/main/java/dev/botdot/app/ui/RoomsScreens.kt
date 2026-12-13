@@ -450,6 +450,7 @@ fun RoomSettingsScreen(app: BotDotApp, roomId: String, onGone: () -> Unit, onBac
     val bots by app.store.bots.value.collectAsState()
     val server by app.store.version.value.collectAsState()
     val links by app.rooms.links.collectAsState()
+    val members by app.rooms.members.collectAsState()
     val room = list?.rooms?.firstOrNull { it.id == roomId }
     val maker = Rooms.maker(room, mine, links)
     var link by remember { mutableStateOf<RoomLink?>(null) }
@@ -458,6 +459,7 @@ fun RoomSettingsScreen(app: BotDotApp, roomId: String, onGone: () -> Unit, onBac
     LaunchedEffect(maker) { if (maker) runCatching { app.api.value?.roomLink(roomId) }.onSuccess { link = it; linkRead = true } }
     var name by rememberSaveable(room?.name) { mutableStateOf(room?.name.orEmpty()) }
     var asking by remember { mutableStateOf<String?>(null) } // "leave" or "delete", while its confirmation is open
+    var removing by remember { mutableStateOf<String?>(null) } // the account whose Remove is being asked (ADR 365)
     var busy by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { runCatching { app.api.value?.room(roomId) }.onSuccess { it?.let(app.rooms::took) } }
     fun act(done: String? = null, block: suspend () -> Unit) = scope.launch {
@@ -482,6 +484,20 @@ fun RoomSettingsScreen(app: BotDotApp, roomId: String, onGone: () -> Unit, onBac
         )
     }
 
+    removing?.let { who ->
+        AlertDialog(
+            onDismissRequest = { removing = null },
+            text = { Text(RoomWords.askRemove(who, room?.name)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    removing = null
+                    act { app.rooms.took(api().removeRoomMember(roomId, who)) }
+                }) { Text(RoomWords.REMOVE, color = p.err) }
+            },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text(tr("Cancel"), color = p.text) } },
+        )
+    }
+
     Scaffold(
         containerColor = p.bg,
         snackbarHost = { BotSnackbarHost(snack) },
@@ -497,7 +513,12 @@ fun RoomSettingsScreen(app: BotDotApp, roomId: String, onGone: () -> Unit, onBac
                 if (Rooms.renamed(name, r.name) != null) SecondaryButton(enabled = !busy, onClick = { act(tr("Saved")) { app.rooms.took(api().renameRoom(roomId, name.trim())) } }) { Text(tr("Save"), color = p.text) }
             }
             Section(tr("People")) {
-                r.members.forEach { m -> Text(RoomWords.person(m, mine), color = p.text, style = MaterialTheme.typography.bodyLarge) }
+                r.members.forEach { m ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(RoomWords.person(m, mine), color = p.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                        if (Rooms.mayRemove(r, mine, m.account, members)) TextButton(enabled = !busy, onClick = { removing = m.account }) { Text(RoomWords.REMOVE, color = p.text) }
+                    }
+                }
                 r.invites.forEach { i -> Text(RoomWords.invited(i), color = p.muted, style = MaterialTheme.typography.bodyMedium) }
             }
             if (maker && linkRead) Section(tr("Invite link")) {

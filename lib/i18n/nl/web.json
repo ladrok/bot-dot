@@ -2164,5 +2164,7 @@
   "Automatic choice": "Automatische keuze",
   "Not available": "Niet beschikbaar",
   "Reading the files": "Leest de bestanden",
-  "Available to this bot": "Beschikbaar voor deze bot"
+  "Available to this bot": "Beschikbaar voor deze bot",
+  "Join a room": "Deelnemen aan een ruimte",
+  "That isn't a room's invite link.": "Dat is geen uitnodigingslink van een ruimte."
 }

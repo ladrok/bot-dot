@@ -7,6 +7,11 @@ enum RoomRoute: Hashable {
     case settings(String)
 }
 
+/// A shared room's chat opened from Home by a notification's tap (PushNotices.opening), as Android opens it.
+struct RoomChatRoute: Hashable {
+    let id: String
+}
+
 /// Shared rooms, opened from Home's row, as the Android app's RoomsScreen: the invitations that wait, each with Accept
 /// and Decline, then the rooms; New room and Join (with an invite link) at the top.
 struct RoomsView: View {

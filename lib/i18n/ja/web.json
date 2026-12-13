@@ -2103,5 +2103,7 @@
   "Automatic choice": "自動で選択",
   "Not available": "利用できません",
   "Reading the files": "ファイルを読んでいます",
-  "Available to this bot": "このボットが利用できる機能"
+  "Available to this bot": "このボットが利用できる機能",
+  "Join a room": "ルームに参加",
+  "That isn't a room's invite link.": "ルームの招待リンクではありません。"
 }

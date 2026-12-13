@@ -313,9 +313,12 @@ struct BotSettingsView: View {
                 if state.showsOthersMayAsk {
                     Toggle(tr("Other bots may ask it"), isOn: Binding(get: { draft.othersMayAsk }, set: { on in model.edit { $0.withOthersMayAsk(on: on) } }))
                 }
+                // A server with `rooms-every-bot` lets every bot be in them (ADR 269): no switch, and the choice always shows.
                 if state.showsRooms {
-                    Toggle(tr("May be in shared rooms"), isOn: Binding(get: { draft.rooms.allowRooms }, set: { on in model.edit { $0.withAllowRooms(on: on) } }))
-                    if draft.rooms.allowRooms {
+                    if !state.everyBotInRooms {
+                        Toggle(tr("May be in shared rooms"), isOn: Binding(get: { draft.rooms.allowRooms }, set: { on in model.edit { $0.withAllowRooms(on: on) } }))
+                    }
+                    if state.everyBotInRooms || draft.rooms.allowRooms {
                         Picker(tr("Who may mention it"), selection: Binding(get: { draft.rooms.whoMayMention }, set: { v in model.edit { $0.withWhoMayMention(who: v) } })) {
                             ForEach(state.whoMayMention, id: \.id) { Text($0.label).tag($0.id) }
                         }

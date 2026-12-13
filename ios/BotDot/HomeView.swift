@@ -210,6 +210,7 @@ struct HomeView: View {
         }
         .navigationDestination(for: ChiefRoute.self) { r in ChiefView(home: home.home, chatId: r.chatId) }
         .navigationDestination(for: GroupRoute.self) { r in GroupChatView(home: home.home, groupId: r.groupId, name: r.name, figure: home.figure) }
+        .navigationDestination(for: RoomChatRoute.self) { r in RoomChatView(rooms: home.rooms, id: r.id, figure: home.figure) }
             .toolbar { toolbar }
         .navigationDestination(isPresented: $vault) { VaultView(api: home.home.api, settings: model.settings) }
         .projectSpaces(home: home.home, figure: home.figure) // the switch of spaces, on a botdot with projects (#1366)
@@ -306,7 +307,7 @@ struct HomeView: View {
     }
 
     /// Opens the chat a notification asked for, as the shared layer decides (PushNotices.opening): a bot's or a group's
-    /// once Home has read them, a Chief conversation at once; what can't be opened is let go, so the same tap works again.
+    /// once Home has read them, a Chief conversation and a shared room at once; what can't be opened is let go, so the same tap works again.
     private func openAsked() {
         switch onEnum(of: PushNotices.shared.opening(chat: model.chatToOpen, bots: home.state?.bots, groups: home.state?.groups)) {
         case .unasked, .wait:
@@ -317,6 +318,8 @@ struct HomeView: View {
             path.append(ChiefRoute(chatId: c.chatId))
         case .groupChat(let g):
             path.append(GroupRoute(groupId: g.id, name: g.name))
+        case .roomChat(let r):
+            path.append(RoomChatRoute(id: r.id))
         case .letGo:
             break
         }

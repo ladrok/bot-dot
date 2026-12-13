@@ -2225,5 +2225,7 @@
   "Automatic choice": "Автоматический выбор",
   "Not available": "Недоступно",
   "Reading the files": "Читает файлы",
-  "Available to this bot": "Доступно этому боту"
+  "Available to this bot": "Доступно этому боту",
+  "Join a room": "Присоединиться к комнате",
+  "That isn't a room's invite link.": "Это не ссылка-приглашение в комнату."
 }

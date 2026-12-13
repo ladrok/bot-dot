@@ -1,7 +1,7 @@
 // Shared rooms on the web page (ADR 060; docs/api.md, "Shared rooms"). A room is one chat on this machine with
 // people of several accounts and their bots, kept by the front door: this file draws what the front door says and
 // decides nothing. The Rooms place in the list and on the keypad, the list of rooms with the invites waiting, a
-// room's chat, its settings (people, bots, invite, leave, delete), and "New room". A bot answers in a room only when
+// room's chat, its settings (people, bots, invite, leave, delete), "New room" and "Join" (with an invite link). A bot answers in a room only when
 // it is @mentioned, and only talks there. Nothing is shown unless the front door's session says `rooms: true`.
 // Loaded after app.js and boot.js, whose helpers it uses (esc, md, botFigure, openModal, toast, the message box);
 // list.js and settings.js call the functions of this file where a room takes part.
@@ -187,11 +187,13 @@ function renderRooms() {
   if (state.roomId && !r && rooms.known) { state.roomId = null; writeHash(); } // gone, here or in another app
   if (r) return renderRoomChat(root, r);
   if (root.dataset.room !== '') { root.dataset.room = ''; delete root.dataset.sig; }
-  const sig = JSON.stringify([rooms.list.map((x) => [x.id, x.name, x.last?.id, roomNews(x), roomPeople(x), roomBots(x).length]), rooms.invites, rooms.known]);
+  const sig = JSON.stringify([rooms.list.map((x) => [x.id, x.name, x.last?.id, roomNews(x), roomPeople(x), roomBots(x).length]), rooms.invites, rooms.known, rooms.links]);
   if (root.dataset.sig === sig) return;
   root.dataset.sig = sig;
   root.innerHTML = roomsListHTML();
   $('#room-new', root).onclick = openRoomMaker;
+  const join = $('#room-join-open', root);
+  if (join) join.onclick = openJoinBox;
   $$('[data-room]', root).forEach((el) => (el.onclick = () => setView('rooms', el.dataset.room)));
   $$('[data-accept]', root).forEach((el) => (el.onclick = () => answerInvite(el.dataset.accept, true, el)));
   $$('[data-decline]', root).forEach((el) => (el.onclick = () => answerInvite(el.dataset.decline, false, el)));
@@ -216,6 +218,7 @@ function roomsListHTML() {
   }).join('');
   return `
     <div class="chat-head">${BACK_BTN}<div class="grow"><h2>${tr('Rooms')}</h2></div>
+      ${rooms.links ? `<button type="button" class="btn sm" id="room-join-open">${tr('Join')}</button>` : ''}
       <button type="button" class="btn sm primary" id="room-new">${tr('New room')}</button></div>
     <div class="rooms-page">
       ${invites ? `<h3 class="page-sub">${tr('Invites')}</h3><div class="card rooms-card">${invites}</div>` : ''}
@@ -254,6 +257,38 @@ if (typeof addEventListener === 'function') addEventListener('hashchange', () =>
   const [view, sub] = location.hash.slice(1).split('/');
   if (view === 'rooms' && joinFromLink(sub)) setView('rooms');
 });
+
+// The token of an invite link as the owner pasted it: the whole link or its end ("join=<token>"); null for text that
+// isn't one. As the phones read it (Rooms.linkToken).
+const PASTED_JOIN = /(?:^|[#/])join=([A-Za-z0-9_-]{1,100})\s*$/;
+const roomLinkToken = (text) => PASTED_JOIN.exec(String(text || '').trim())?.[1] || null;
+
+// "Join" in Rooms: the owner pastes the invite link someone shared, as in the Android and iOS apps, and is asked as
+// by a link opened (openJoin).
+function openJoinBox() {
+  const m = openModal(`
+    <form id="room-paste" autocomplete="off">
+      <div class="modal-head"><h2>${tr('Join a room')}</h2><button type="button" class="btn ghost" data-dismiss>✕</button></div>
+      <div class="modal-body">
+        <label class="field">${tr('Invite link')}<input type="text" name="link" maxlength="400" required placeholder="https://…/#rooms/join=…"></label>
+        <div class="send-note hidden" role="alert"></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" data-dismiss>${tr('Cancel')}</button>
+        <button class="btn primary">${tr('Next')}</button>
+      </div>
+    </form>`);
+  const form = $('#room-paste', m);
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const token = roomLinkToken(form.link.value);
+    if (!token) { showBoxNote(form, tr("That isn't a room's invite link.")); return; }
+    m.close();
+    rooms.joining = token;
+    return openJoin();
+  };
+  return m;
+}
 
 // Asks once whether to join the room the waiting link opens; a member is taken to the room. A link that doesn't work
 // says so. Nothing while rooms are off: an account of this machine without them sees that it can't join.

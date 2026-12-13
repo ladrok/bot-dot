@@ -63,7 +63,16 @@ struct RoomsView: View {
         Button { open = .chat(r.id) } label: {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(r.name).lineLimit(1)
+                    HStack(spacing: 8) {
+                        Text(r.name).lineLimit(1)
+                        // What this account has not read (#2292): dots, as a bot's new replies.
+                        let dots = Int(Unread.shared.dots(unread: Int32(r.unread)))
+                        if dots > 0 {
+                            HStack(spacing: 4) { ForEach(0..<dots, id: \.self) { _ in Circle().fill(ContactRow.tint(nil)).frame(width: 7, height: 7) } }
+                                .accessibilityElement()
+                                .accessibilityLabel(tr("New"))
+                        }
+                    }
                     Text(r.line).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 8)
@@ -181,7 +190,17 @@ struct RoomChatView: View {
                         if let empty = state.empty {
                             Text(empty).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(24)
                         }
-                        ForEach(state.lines, id: \.id) { line in RoomLineView(line: line, figure: figure) }
+                        ForEach(state.lines, id: \.id) { line in
+                            // The "New" line above the first unread when the room opened (#2292).
+                            if line.id == state.newFirst {
+                                HStack(spacing: 12) {
+                                    Rectangle().fill(.secondary.opacity(0.45)).frame(height: 1)
+                                    Text(tr("New")).font(.caption).fontWeight(.semibold).foregroundStyle(.secondary)
+                                    Rectangle().fill(.secondary.opacity(0.45)).frame(height: 1)
+                                }
+                            }
+                            RoomLineView(line: line, figure: figure)
+                        }
                         if let sent = state.sent {
                             Bubble(text: sent, mine: true).opacity(0.6).frame(maxWidth: .infinity, alignment: .trailing)
                         }

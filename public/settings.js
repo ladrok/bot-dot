@@ -1271,7 +1271,7 @@ async function showAdminLink() {
   feedbackDevelopers = session?.feedbackTo === 'developers';
   feedbackReports = session?.feedbackReports === true;
   if (feedbackReports) showFixedNotice(); // a report fixed in the version this account runs: said once (#1569)
-  if (typeof setRoomsOn === 'function') setRoomsOn(session?.rooms === true, session?.account, session?.roomLinks === true); // shared rooms (rooms.js, ADR 060; links ADR 068)
+  if (typeof setRoomsOn === 'function') setRoomsOn(session?.rooms === true, session?.account, session?.roomLinks === true, session?.roomUnread === true); // shared rooms (rooms.js, ADR 060; links ADR 068; unread #2292)
 }
 
 // ---------- feedback ----------

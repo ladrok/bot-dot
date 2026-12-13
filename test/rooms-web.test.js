@@ -50,10 +50,10 @@ function page({ answer = () => [200, { rooms: [ROOM], invites: [INVITE] }], myBo
     openModal: (h) => { said.modals.push(h); return element(); }, showBoxNote: (_, t) => { if (t) said.toasts.push([t, 'box']); }, askFirst: async (t) => { said.confirms.push(t); return true; },
     md: (t) => `<p>${esc(t)}</p>`, copyBtn: () => '', msgTime: (iso) => String(iso).slice(11, 16), plain: (t) => t,
     escMentions: (t) => esc(t), botFigure: (c) => `<div class="avatar head" data-c="${c}"></div>`,
-    Unread: { tint: (c) => c }, ICON: { back: '<back>' }, BACK_BTN: '<button data-back></button>',
+    Unread: { tint: (c) => c, line: () => '<div class="new-line"></div>' }, ICON: { back: '<back>' }, BACK_BTN: '<button data-back></button>',
     composerHTML: () => '<form class="composer"></form>', wireComposer() {},
   });
-  vm.runInContext(`${src}\nObject.assign(this, { rooms, door, setRoomsOn, loadRooms, loadRoomChat, roomsRowHTML, drawRoomsKeys, roomsListHTML, roomThreadHTML, roomMessageHTML, roomMentionBots, roomWorkingHTML, sendToRoom, answerInvite, openRoomSettings, roomById, roomNews, markRoomSeen, joinFromLink, joinHash, roomLinkHTML, openRoomMaker, roomLinkToken, openJoinBox });`, ctx);
+  vm.runInContext(`${src}\nObject.assign(this, { rooms, door, setRoomsOn, loadRooms, loadRoomChat, roomsRowHTML, drawRoomsKeys, roomsListHTML, roomThreadHTML, roomMessageHTML, roomMentionBots, roomWorkingHTML, sendToRoom, answerInvite, openRoomSettings, roomById, roomNews, markRoomRead, roomsBadge, newLineFor, joinFromLink, joinHash, roomLinkHTML, openRoomMaker, roomLinkToken, openJoinBox });`, ctx);
   const flush = () => new Promise((r) => setImmediate(r));
   return { ctx, state, said, els, flush };
 }
@@ -67,7 +67,7 @@ test('web: the page loads rooms.js after boot.js, and has a Rooms view and a Roo
   assert.doesNotMatch(html, /id="kp-rooms"/, 'the wide keypad is gone (ADR 283): the list holds the Rooms row');
   assert.match(html, /id="kp-phone-rooms"/);
   // The session says it: on or off, and whose session it is.
-  assert.ok(settings.includes("if (typeof setRoomsOn === 'function') setRoomsOn(session?.rooms === true, session?.account, session?.roomLinks === true);"));
+  assert.ok(settings.includes("if (typeof setRoomsOn === 'function') setRoomsOn(session?.rooms === true, session?.account, session?.roomLinks === true, session?.roomUnread === true);"));
   // The view comes back from the address, with its room.
   assert.match(read('boot.js'), /'group', 'rooms', 'needs'/);
   assert.ok(cut('function setView(v, sub) {', '// The panel\'s own controls').includes("if (v === 'rooms') state.roomId = sub || null;"));
@@ -222,9 +222,7 @@ test('web: the live events change the list, the invites and the messages', async
   assert.equal(p.ctx.rooms.invites.length, 0);
   s.emit('room_message', { roomId: ROOM.id, message: msg('m7', { bot: { id: 'scout', name: 'Scout' } }) });
   assert.deepEqual(plain(p.ctx.rooms.chats.get(ROOM.id).items.map((m) => m.id)), ['m7']);
-  assert.equal(p.ctx.roomNews(p.ctx.roomById(ROOM.id)), true, 'news until it is read here');
-  p.ctx.markRoomSeen(p.ctx.roomById(ROOM.id));
-  assert.equal(p.ctx.roomNews(p.ctx.roomById(ROOM.id)), false);
+  assert.equal(p.ctx.roomNews(p.ctx.roomById(ROOM.id)), false, 'a front door without roomUnread: nothing is new, and nothing is kept here');
   s.emit('room', { room: { ...ROOM, name: 'Trip 2' } });
   assert.equal(p.ctx.roomById(ROOM.id).name, 'Trip 2');
   p.state.view = 'rooms'; p.state.roomId = ROOM.id;
@@ -448,4 +446,71 @@ test("web: the room's maker sees its invite link in the settings, with Copy, New
   p.ctx.openRoomSettings('c'.repeat(32));
   await p.flush();
   assert.equal(p.said.calls.slice(before).some((c) => c[1].endsWith('/link')), false, 'only the maker asks for it');
+});
+
+// ---------- unread, kept by the front door (#2292) ----------
+
+test('web: the dot, the count of rooms with news and the New line come from the front door, and opening a room marks it read', async () => {
+  const read = [];
+  const NEWS = { ...ROOM, id: 'c'.repeat(32), name: 'News', unread: 2, firstUnread: 'm2', last: msg('m3') };
+  const QUIET = { ...ROOM, unread: 0, firstUnread: null };
+  const p = page({
+    answer: (url, opts) => {
+      if (url.endsWith('/read')) { read.push([url, JSON.parse(opts.body)]); return [200, { room: { ...NEWS, unread: 0, firstUnread: null } }]; }
+      if (url.includes('/messages')) return [200, { messages: [msg('m1', { account: 'me' }), msg('m2'), msg('m3')], more: false }];
+      return [200, { rooms: [QUIET, NEWS], invites: [] }];
+    },
+  });
+  p.ctx.setRoomsOn(true, 'me', false, true);
+  await p.flush();
+  assert.equal(p.ctx.roomNews(p.ctx.roomById(NEWS.id)), true);
+  assert.equal(p.ctx.roomNews(p.ctx.roomById(ROOM.id)), false);
+  assert.equal(p.ctx.roomsBadge(), '1 new', 'the Rooms row counts the rooms with news');
+  assert.match(p.ctx.roomsListHTML(), /room-dot/);
+  assert.equal((p.ctx.roomsListHTML().match(/room-dot/g) || []).length, 1);
+  // Not in localStorage: the front door holds it.
+  assert.equal(src.includes('localStorage'), false);
+
+  // A new message comes with its count for this account.
+  p.said.streams[0].emit('room_message', { roomId: ROOM.id, message: msg('m9'), unread: 1, firstUnread: 'm9' });
+  assert.equal(p.ctx.roomById(ROOM.id).unread, 1);
+  assert.equal(p.ctx.roomsBadge(), '2 new');
+
+  // Opened and read: the line stays above the first unread while the room is open; the front door is told.
+  await p.ctx.loadRoomChat(NEWS.id);
+  p.state.view = 'rooms'; p.state.roomId = NEWS.id;
+  assert.equal(p.ctx.roomNews(p.ctx.roomById(NEWS.id)), false, 'open in front: no dot');
+  assert.equal(p.ctx.newLineFor(p.ctx.roomById(NEWS.id)), 'm2');
+  p.state.view = 'chief'; // the stand-in page draws no chat
+  p.ctx.markRoomRead(p.ctx.roomById(NEWS.id));
+  await p.flush();
+  assert.deepEqual(plain(read), [[`/front-door/rooms/${NEWS.id}/read`, { message: 'm3' }]]);
+  assert.equal(p.ctx.roomById(NEWS.id).unread, 0);
+  assert.equal(p.ctx.newLineFor(p.ctx.roomById(NEWS.id)), 'm2', 'the line stays while the room is open');
+  const html = p.ctx.roomThreadHTML(p.ctx.roomById(NEWS.id), p.ctx.rooms.chats.get(NEWS.id));
+  assert.ok(html.indexOf('new-line') > html.indexOf('data-rmsg="m1"') && html.indexOf('new-line') < html.indexOf('data-rmsg="m2"'), html);
+  p.ctx.markRoomRead(p.ctx.roomById(NEWS.id));
+  await p.flush();
+  assert.equal(read.length, 1, 'read once');
+  // Another room opened: the line is that room's.
+  p.state.roomId = ROOM.id;
+  assert.equal(p.ctx.newLineFor(p.ctx.roomById(ROOM.id)), 'm9');
+});
+
+test('web: a read that does not reach the front door brings the count back; a message that came while hidden gets the New line', async () => {
+  const NEWS = { ...ROOM, unread: 1, firstUnread: 'm2', last: msg('m2') };
+  const p = page({ answer: (url) => (url.endsWith('/read') ? new Error('offline') : [200, { rooms: [{ ...NEWS, unread: 0, firstUnread: null }], invites: [] }]) });
+  p.ctx.setTimeout = (fn) => fn();
+  p.ctx.setRoomsOn(true, 'me', false, true);
+  await p.flush();
+  const r = p.ctx.roomById(ROOM.id);
+  assert.equal(p.ctx.newLineFor(r), null, 'nothing new when it opened');
+  // The page is hidden; a message comes.
+  p.ctx.document.hidden = true;
+  Object.assign(r, { unread: 1, firstUnread: 'm2', last: msg('m2') });
+  assert.equal(p.ctx.newLineFor(r), 'm2');
+  p.ctx.document.hidden = false;
+  p.ctx.markRoomRead(r);
+  await p.flush(); await p.flush();
+  assert.equal(r.unread, 1, 'not read after all');
 });

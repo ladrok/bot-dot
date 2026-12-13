@@ -33,6 +33,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -79,7 +80,7 @@ import kotlinx.coroutines.launch
 
 private val NOT_CONNECTED: String get() = RoomWords.NOT_CONNECTED
 
-/** "Shared rooms" in the list, under Needs you and the Board, with the invitations that wait. */
+/** "Shared rooms" in the list, under Needs you and the Board, with the invitations that wait, else the rooms with news (#2292). */
 @Composable
 internal fun RoomsRow(app: BotDotApp, onClick: () -> Unit) {
     val p = LocalPaper.current
@@ -90,7 +91,7 @@ internal fun RoomsRow(app: BotDotApp, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = Space.s12, vertical = Space.s4).clickable(onClickLabel = ROOMS, onClick = onClick).padding(horizontal = Space.s8, vertical = Space.s12),
         verticalAlignment = Alignment.CenterVertically) {
         // One line however narrow the list (#493): the name and what waits in one text that ends in "…".
-        val line = RoomWords.rowLine(invites)
+        val line = RoomWords.rowLine(invites, Rooms.news(list))
         Text(buildAnnotatedString {
             withStyle(SpanStyle(color = p.text, fontWeight = FontWeight.SemiBold)) { append(ROOMS) }
             if (line != null) withStyle(SpanStyle(color = p.warnText)) { append(" · $line") }
@@ -166,7 +167,10 @@ private fun RoomRow(r: Room, onClick: () -> Unit) {
     val p = LocalPaper.current
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = Space.s8), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(r.name, color = p.text, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(r.name, color = p.text, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                UnreadDots(r.unread, GONE_COLOR, Modifier.padding(start = Space.s8)) // what this account has not read (#2292)
+            }
             Text(Rooms.workingLine(r).ifEmpty { Rooms.summary(r) }, color = p.muted, style = MaterialTheme.typography.bodySmall, maxLines = 1)
         }
         Text(listTime(r.last?.at), color = p.faint, fontSize = Type.s12)
@@ -276,7 +280,11 @@ class RoomChatModel(private val app: BotDotApp, val roomId: String) : ViewModel(
     suspend fun load() {
         val a = app.api.value ?: return
         runCatching { a.roomMessages(roomId) }
-            .onSuccess { page -> messages = Rooms.merge(messages, page.messages); if (!loaded) more = page.more; loaded = true; error = null }
+            .onSuccess { page ->
+                val first = !loaded
+                messages = Rooms.merge(messages, page.messages); if (!loaded) more = page.more; loaded = true; error = null
+                if (first && app.rooms.lineBeyond(roomId, messages)) loadOlder() // the "New" line's message is further back
+            }
             .onError { if (!loaded) error = RoomWords.failed(it) }
     }
 
@@ -341,6 +349,10 @@ fun RoomChatScreen(app: BotDotApp, roomId: String, onSettings: () -> Unit, onBac
         BotFigure(room?.bots?.firstOrNull { it.account == m.account && it.id == m.bot?.id }?.color ?: GONE_COLOR, "idle", 20, null)
     }
     val sent = vm.outbox.sent?.unlessIn(vm.own(mine))
+    val open by app.rooms.open.collectAsState()
+    val newFirst = open?.takeIf { it.id == roomId }?.line // where the "New" line goes, kept while the room is open
+    // While on screen it is the open room: read while the app is in front, its "New" line placed when it opened (#2292).
+    DisposableEffect(roomId) { app.rooms.opened(roomId); onDispose { app.rooms.closed(roomId) } }
     val server by app.store.version.value.collectAsState()
     CompositionLocalProvider(LocalMentions provides mentions, LocalSiteIcons provides sitesShown(server?.features), LocalProductCards provides productCardsShown(server?.features), LocalAnswerViews provides rememberAnswerViews(server?.features)) {
         Scaffold(
@@ -381,7 +393,9 @@ fun RoomChatScreen(app: BotDotApp, roomId: String, onSettings: () -> Unit, onBac
                         Text(RoomChat.EMPTY, color = p.muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(Space.s24))
                     }
                     vm.error?.let { e -> item { Text(e, color = p.err, modifier = Modifier.padding(Space.s16)) } }
-                    items(shown, key = { it.id }) { m -> RoomMessageRow(m, room, mine) }
+                    items(shown, key = { it.id }) { m ->
+                        if (m.id == newFirst) Column { NewLine(GONE_COLOR); RoomMessageRow(m, room, mine) } else RoomMessageRow(m, room, mine)
+                    }
                 }
                 ToLatestButton(listState, roomId, shown.firstOrNull()?.id, pad.calculateBottomPadding()) { newestHead() }
             }

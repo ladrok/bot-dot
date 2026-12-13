@@ -335,6 +335,8 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
         json.decodeFromString<RoomMessageAnswer>(door("${roomPath(id)}/messages", Rooms.messageBody(text, key))).message ?: throw ApiException(tr("The front door sent no message."))
     /** Drops the turns of this room that wait. */
     suspend fun stopRoom(id: String) { door("${roomPath(id)}/stop") }
+    /** This account read the room up to [message] (its last when null): the room with what is still unread (#2292). */
+    suspend fun readRoom(id: String, message: String? = null): Room = roomOf(door("${roomPath(id)}/read", buildJsonObject { if (message != null) put("message", message) }))
     /** The rooms' live events (`room`, `room_gone`, `invite`, `invite_gone`, `room_message`), as feed events. */
     fun roomEvents(): Flow<FeedEvent> = sse(Req(baseUrl.trimEnd('/') + "/front-door/rooms/events")) { meta, data ->
         val o = runCatching { json.parseToJsonElement(data).jsonObject }.getOrNull() ?: JsonObject(emptyMap())

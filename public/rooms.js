@@ -10,10 +10,11 @@
 
 // on: the session says rooms are on for this account. me: this account's name, as the front door labels it.
 // list: the rooms this account is in. invites: the invitations waiting for it. chats: room id → its messages read
-// so far, { items, more, loaded }. seen: room id → the id of its last message read here (this browser).
-// links: the front door makes invite links (ADR 068). joining: the token of an invite link opened, until it is answered.
-const rooms = { on: false, me: '', links: false, list: [], invites: [], known: false, chats: new Map(), stream: null, seen: {}, joining: null };
-try { rooms.seen = JSON.parse(localStorage.getItem('botdot.rooms.seen') || '{}') || {}; } catch { /* private mode */ }
+// so far, { items, more, loaded }. links: the front door makes invite links (ADR 068). joining: the token of an invite
+// link opened, until it is answered. unread: the front door keeps what was read (#2292): each room carries its
+// `unread` and `firstUnread`. line: the "New" line of the room open, { room, first }, kept while it stays open.
+// reading: the rooms whose read is on its way to the front door.
+const rooms = { on: false, me: '', links: false, unread: false, list: [], invites: [], known: false, chats: new Map(), stream: null, joining: null, line: null, reading: new Set() };
 
 const ROOM_GREY = '#888780';
 const roomById = (id) => rooms.list.find((r) => r.id === id) || null;
@@ -43,11 +44,12 @@ async function door(path, opts = {}) {
 }
 
 // The session's word (settings.js, showAdminLink): on or off, and whose session it is. Off takes every room away.
-function setRoomsOn(on, account = '', links = false) {
+function setRoomsOn(on, account = '', links = false, unread = false) {
   const was = rooms.on;
   rooms.on = on === true;
   rooms.me = typeof account === 'string' ? account : '';
   rooms.links = rooms.on && links === true;
+  rooms.unread = rooms.on && unread === true;
   if (rooms.on && !was) { loadRooms(); followRooms(); }
   if (rooms.on) openJoin();
   if (!rooms.on) {
@@ -104,7 +106,7 @@ function followRooms() {
   on('room_gone', (d) => dropRoom(d?.id));
   on('invite', (d) => { if (d?.room?.id && !rooms.invites.some((i) => i.room.id === d.room.id)) rooms.invites.push(d); });
   on('invite_gone', (d) => { rooms.invites = rooms.invites.filter((i) => i.room.id !== d?.id); });
-  on('room_message', (d) => takeMessage(d?.roomId, d?.message));
+  on('room_message', (d) => takeMessage(d?.roomId, d?.message, d));
   // Back after a break: what changed meanwhile.
   s.addEventListener('open', () => { if (rooms.known) loadRooms(); });
 }
@@ -119,22 +121,41 @@ function dropRoom(id) {
   rooms.chats.delete(id);
   if (state.view === 'rooms' && state.roomId === id) { state.roomId = null; writeHash(); }
 }
-function takeMessage(roomId, m) {
+// counts: what the event says this account has not read ({ unread, firstUnread }), when it says it.
+function takeMessage(roomId, m, counts = null) {
   if (!m || typeof m.id !== 'string') return;
   const r = roomById(roomId);
   if (r) r.last = m;
+  if (r && typeof counts?.unread === 'number') Object.assign(r, { unread: counts.unread, firstUnread: counts.firstUnread ?? null });
   const chat = rooms.chats.get(roomId);
   if (chat?.loaded) chat.items = mergeMessages(chat.items, [m]);
 }
 
 // ---------- read and unread ----------
 
-// A room has news when its last message is not the one last read here, and was not this account's own.
-const roomNews = (r) => !!r?.last?.id && rooms.seen[r.id] !== r.last.id && !(r.last.account === rooms.me && !r.last.bot) && !(state.view === 'rooms' && state.roomId === r.id && !document.hidden);
-function markRoomSeen(r) {
-  if (!r?.last?.id || rooms.seen[r.id] === r.last.id) return;
-  rooms.seen[r.id] = r.last.id;
-  try { localStorage.setItem('botdot.rooms.seen', JSON.stringify(rooms.seen)); } catch { /* private mode */ }
+// A room has news when the front door counts messages this account has not read (#2292), unless it is open in front.
+// A front door from before says nothing: nothing is new.
+const roomOpen = (r) => state.view === 'rooms' && state.roomId === r?.id;
+const roomNews = (r) => rooms.unread && r?.unread > 0 && !(roomOpen(r) && !document.hidden);
+// The room on screen was read to its last message: the front door is told, and it tells this account's other apps.
+function markRoomRead(r) {
+  if (!rooms.unread || !(r?.unread > 0) || !r.last?.id || rooms.reading.has(r.id)) return;
+  const was = { unread: r.unread, firstUnread: r.firstUnread };
+  Object.assign(r, { unread: 0, firstUnread: null });
+  rooms.reading.add(r.id);
+  door(`/rooms/${encodeURIComponent(r.id)}/read`, { method: 'POST', body: { message: r.last.id } })
+    .then((got) => { if (got?.room?.id === r.id) takeRoom(got.room); rooms.reading.delete(r.id); drawRooms(); }, () => {
+      // Not reached: its count comes back a little later, and the room is read again if it is still open.
+      setTimeout(() => { rooms.reading.delete(r.id); const now = roomById(r.id); if (now && !now.unread) Object.assign(now, was); drawRooms(); }, 5000);
+    });
+}
+// The message the "New" line of `r` goes above: the front door's firstUnread when the room was opened, kept while it
+// stays open, so reading it does not take the line away. One that came while the page was hidden gets the line too.
+function newLineFor(r) {
+  if (rooms.line?.room !== r.id) rooms.line = { room: r.id, first: null };
+  if (rooms.unread && !rooms.line.first && r.firstUnread && (r.unread > 0) && (document.hidden || !rooms.line.placed)) rooms.line.first = r.firstUnread;
+  rooms.line.placed = true;
+  return rooms.line.first;
 }
 // What the Rooms place says: the invites waiting, else the rooms with news.
 function roomsBadge() {
@@ -148,6 +169,7 @@ function roomsBadge() {
 const ROOMS_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11v8H8l-4 3zM15 10h5v7l-3-2h-6v-1"/></svg>';
 // Its row in the list, under the Chief and the pinned bots. None while rooms are off.
 function roomsRowHTML() {
+  if (!roomOpen(roomById(state.roomId))) rooms.line = null; // the room was left: its line goes (the list is drawn on every view)
   if (!rooms.on) return '';
   const badge = roomsBadge();
   const n = rooms.list.length;
@@ -333,6 +355,7 @@ async function openJoin() {
 
 function renderRoomChat(root, r) {
   const key = `room:${r.id}`;
+  const first = newLineFor(r);
   if (root.dataset.room !== r.id) {
     root.dataset.room = r.id;
     delete root.dataset.sig;
@@ -362,8 +385,10 @@ function renderRoomChat(root, r) {
   const stop = $('[data-room-stop]', thread);
   if (stop) stop.onclick = () => stopRoom(r.id);
   if (!chat?.loaded) return;
-  markRoomSeen(r);
-  const sig = JSON.stringify([chat.items.map((m) => [m.id, m.text]), chat.more, roomBots(r).map((b) => [b.account, b.id, b.name, b.color]), rooms.me]);
+  // The line's message is further back than the page holds: read further, once.
+  if (first && chat.more && !chat.reached && !chat.items.some((m) => m.id === first)) { chat.reached = true; loadRoomChat(r.id, chat.items[0]?.id || ''); }
+  if (!document.hidden) markRoomRead(r);
+  const sig = JSON.stringify([chat.items.map((m) => [m.id, m.text]), chat.more, roomBots(r).map((b) => [b.account, b.id, b.name, b.color]), rooms.me, first]);
   if (root.dataset.sig === sig) return;
   const atBottom = !root.dataset.sig || thread.scrollHeight - thread.scrollTop - thread.clientHeight < 120;
   root.dataset.sig = sig;
@@ -385,12 +410,14 @@ function roomThreadHTML(r, chat) {
     return `<div class="chat-empty"><div class="avatar rooms-pic lg">${ROOMS_ICON}</div><h3>${esc(r.name)}</h3>
       <p class="muted">${tr('Everyone in the room reads what is written here.')}<br>${tr('A bot answers when you @mention it, if its owner lets you.')}</p></div>`;
   }
+  const first = rooms.line?.room === r.id ? rooms.line.first : null;
   let lastDay = '';
   return (chat.more ? `<div class="g-earlier"><button type="button" class="btn sm" data-earlier>${tr('Earlier messages')}</button></div>` : '') + chat.items.map((m) => {
     const day = new Date(m.at).toDateString();
     const sep = day !== lastDay ? `<div class="day">${esc(new Date(m.at).toLocaleDateString(I18n.locale, { weekday: 'long', month: 'short', day: 'numeric' }))}</div>` : '';
     lastDay = day;
-    return sep + roomMessageHTML(r, m, key);
+    const line = m.id === first ? Unread.line(m.bot ? roomBots(r).find((b) => b.account === m.account && b.id === m.bot.id)?.color || ROOM_GREY : ROOM_GREY) : '';
+    return sep + line + roomMessageHTML(r, m, key);
   }).join('');
 }
 
@@ -437,7 +464,7 @@ function roomWorkingHTML(r, working) {
 // Send: the front door names the bots from the @names in the text. The key makes a resend the same message.
 async function sendToRoom(id, text, key) {
   const got = await door(`/rooms/${encodeURIComponent(id)}/messages`, { method: 'POST', body: { text, key } });
-  takeMessage(id, got?.message);
+  takeMessage(id, got?.message, { unread: 0, firstUnread: null }); // writing reads what came before
   drawRooms();
 }
 async function stopRoom(id) {

@@ -1240,11 +1240,12 @@ async function signInRoutes(req, res, p) {
     // updates (ADR 053): this account's owner chooses when it switches to a new version (/front-door/update).
     // account: whose session it is; rooms (ADR 060): the admin turned shared rooms on (/front-door/rooms); roomLinks
     // (ADR 068): a room's maker makes an invite link, and opening one joins.
+    // roomUnread (#2292): rooms carry unread and firstUnread for the session, and POST /front-door/rooms/:id/read marks one read.
     // deleteAccount (#1307): its owner may delete it in Settings (POST /front-door/delete-account). deleteAccountPage
     // (#1312): where an older managed front door's owner started deleting it, a page of botdot.app; null now, since
     // a managed machine's owner asks for it in Settings (#1313), told so by deletionRequest.
     // subscriptionPage (ADR 234): the billing page the fleet console names for this account; null elsewhere.
-    return send(res, 200, { account, admin: !ONE_ACCOUNT && !!ADMIN && account === ADMIN, deleteAccount: deletesItself(account) || asksDeletion(account), deletionRequest: asksDeletion(account), deleteAccountPage: null, subscriptionPage: subscriptionLib.page(SUBSCRIPTION, account), feedback: sendsFeedback, feedbackTo: sendsFeedbackTo, feedbackScreenshots: sendsFeedback, feedbackReports: feedbackReports(account), ...(MANAGED ? { feedbackAsk: doors.feedbackAnswerOf(account) === null } : {}), updates: plansSwitches(), rooms: roomsOn(), roomLinks: roomsOn() });
+    return send(res, 200, { account, admin: !ONE_ACCOUNT && !!ADMIN && account === ADMIN, deleteAccount: deletesItself(account) || asksDeletion(account), deletionRequest: asksDeletion(account), deleteAccountPage: null, subscriptionPage: subscriptionLib.page(SUBSCRIPTION, account), feedback: sendsFeedback, feedbackTo: sendsFeedbackTo, feedbackScreenshots: sendsFeedback, feedbackReports: feedbackReports(account), ...(MANAGED ? { feedbackAsk: doors.feedbackAnswerOf(account) === null } : {}), updates: plansSwitches(), rooms: roomsOn(), roomLinks: roomsOn(), roomUnread: roomsOn() });
   }
   // When this account switches to a new version (ADR 053): its owner's "Update automatically", and "Update now" for a
   // version the admin installed. Only the owner signed in reaches it, never a botdot server.
@@ -1823,17 +1824,17 @@ function closeRoomStreams() {
   roomStreams.clear();
 }
 const roomsAll = () => (rooms ? rooms.all() : []);
-const roomShown = (room) => rooms.shown(room, turns.working(room.id));
-// A room changed: each member is told.
+// A room as `account` gets it: with what it has not read (#2292).
+const roomShown = (room, account) => rooms.shown(room, turns.working(room.id), account);
+// A room changed: each member is told, with its own unread.
 function roomChanged(room) {
-  const shown = roomShown(room);
-  for (const m of room.members) toAccount(m.account, 'room', { room: shown });
+  for (const m of room.members) toAccount(m.account, 'room', { room: roomShown(room, m.account) });
 }
 // A new message: each member is told, and for a person's or a bot's message (not a notice) each member's account
 // but the writer's may push a notification (best effort).
 function roomSaid(room, message) {
   for (const m of room.members) {
-    toAccount(m.account, 'room_message', { roomId: room.id, message });
+    toAccount(m.account, 'room_message', { roomId: room.id, message, ...rooms.unread(room, m.account) });
     if (message.kind === 'text' && (m.account !== message.account || message.bot)) askAccount(m.account, 'POST', '/api/room-notice', { room: { id: room.id, name: room.name }, message }, 10_000);
   }
 }
@@ -1851,7 +1852,7 @@ function roomsWithout(account) {
 }
 
 // A room's id in a path: /front-door/rooms/<id>[/<what>[/<more>]].
-const ROOM_PATH = /^\/front-door\/rooms\/([0-9a-f]{32})(?:\/(name|invite|link|accept|decline|leave|delete|bots|messages|stop)(?:\/(remove))?)?$/;
+const ROOM_PATH = /^\/front-door\/rooms\/([0-9a-f]{32})(?:\/(name|invite|link|accept|decline|leave|delete|bots|messages|stop|read)(?:\/(remove))?)?$/;
 // An invite link's token in a path: /front-door/rooms/join/<token> (ADR 068).
 const JOIN_PATH = /^\/front-door\/rooms\/join\/([A-Za-z0-9_-]{1,100})$/;
 // The address of a room's invite link, as its maker shares it: the web page, which opens "Join" for it. The token is
@@ -1876,7 +1877,7 @@ async function roomRoutes(req, res, p) {
   if (p === '/front-door/rooms' && req.method === 'GET') {
     const mine = rooms.roomsOf(account);
     return send(res, 200, {
-      rooms: mine.filter((r) => rooms.isMember(r, account)).map(roomShown),
+      rooms: mine.filter((r) => rooms.isMember(r, account)).map((r) => roomShown(r, account)),
       invites: mine.filter((r) => rooms.isInvited(r, account)).map((r) => rooms.inviteShown(r, account)),
     });
   }
@@ -1884,7 +1885,7 @@ async function roomRoutes(req, res, p) {
     const room = rooms.create(account, ((await readJson(req)) || {}).name);
     console.log(`[front door] the account ${account} made a room (${room.id.slice(0, 8)})`);
     roomChanged(room);
-    return send(res, 201, { room: roomShown(room) });
+    return send(res, 201, { room: roomShown(room, account) });
   }
   const j = p.match(JOIN_PATH);
   if (j && req.method === 'GET') return send(res, 200, rooms.linkPreview(j[1], account));
@@ -1896,12 +1897,12 @@ async function roomRoutes(req, res, p) {
       roomChanged(room);
       roomSaid(room, room.messages.at(-1));
     }
-    return send(res, 200, { room: roomShown(room) });
+    return send(res, 200, { room: roomShown(room, account) });
   }
   const m = p.match(ROOM_PATH);
   if (!m) { req.resume(); return send(res, 404, { error: 'Not found' }); }
   const [, id, what = null, more = null] = m;
-  if (what === null && req.method === 'GET') return send(res, 200, { room: roomShown(rooms.memberRoom(id, account)) });
+  if (what === null && req.method === 'GET') return send(res, 200, { room: roomShown(rooms.memberRoom(id, account), account) });
   if (what === 'link' && req.method === 'GET') return send(res, 200, { link: linkOut(rooms.link(id, account)) });
   if (what === 'messages' && req.method === 'GET') {
     const q = new URL(req.url, ORIGIN.origin).searchParams;
@@ -1913,7 +1914,7 @@ async function roomRoutes(req, res, p) {
   if (what === 'name') {
     const room = rooms.rename(id, account, body.name);
     roomChanged(room);
-    return send(res, 200, { room: roomShown(room) });
+    return send(res, 200, { room: roomShown(room, account) });
   }
   // Only the room's maker: a new link (the one before stops working), or none.
   if (what === 'link') {
@@ -1928,13 +1929,13 @@ async function roomRoutes(req, res, p) {
     console.log(`[front door] the account ${account} invited the account ${invited} to a room (${room.id.slice(0, 8)})`);
     roomChanged(room);
     toAccount(invited, 'invite', rooms.inviteShown(room, invited));
-    return send(res, 200, { room: roomShown(room) });
+    return send(res, 200, { room: roomShown(room, account) });
   }
   if (what === 'accept') {
     const room = rooms.accept(id, account);
     roomChanged(room);
     roomSaid(room, room.messages.at(-1));
-    return send(res, 200, { room: roomShown(room) });
+    return send(res, 200, { room: roomShown(room, account) });
   }
   if (what === 'decline') {
     const room = rooms.decline(id, account);
@@ -1960,7 +1961,7 @@ async function roomRoutes(req, res, p) {
     const room = rooms.removeBot(id, account, typeof body.bot === 'string' ? body.bot : '');
     roomChanged(room);
     roomSaid(room, room.messages.at(-1));
-    return send(res, 200, { room: roomShown(room) });
+    return send(res, 200, { room: roomShown(room, account) });
   }
   if (what === 'bots') {
     rooms.memberRoom(id, account);
@@ -1976,7 +1977,7 @@ async function roomRoutes(req, res, p) {
     const room = rooms.addBot(id, account, bot);
     roomChanged(room);
     roomSaid(room, room.messages.at(-1));
-    return send(res, 200, { room: roomShown(room) });
+    return send(res, 200, { room: roomShown(room, account) });
   }
   if (what === 'messages') {
     const { room, message, named, again } = rooms.post(id, account, body);
@@ -1984,6 +1985,12 @@ async function roomRoutes(req, res, p) {
     roomSaid(room, message);
     turns.person(room, message, named);
     return send(res, 201, { message });
+  }
+  // Read up to `message`, or to the last: the account's other apps take their dots away too.
+  if (what === 'read') {
+    const shown = roomShown(rooms.markRead(id, account, typeof body.message === 'string' ? body.message : null), account);
+    toAccount(account, 'room', { room: shown });
+    return send(res, 200, { room: shown });
   }
   if (what === 'stop') {
     rooms.memberRoom(id, account);

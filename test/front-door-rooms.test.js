@@ -251,6 +251,26 @@ test("bots hand on by naming each other, and stop after 12 replies without a per
   await waitFor(async () => (await messagesOf(fay, room.id)).some((m) => m.text === 'Pong · fay is kept out of rooms by its owner.'), { what: 'the kept-out notice' });
 });
 
+test('a later bot named in one message reads the replies before its turn, and a handed-on turn the replies after the hand-on (#2289)', async () => {
+  const kim = await owner('kim');
+  const anyone = { allowRooms: true, whoMayMention: 'anyone' };
+  accounts.kim.bots = [bot('ant', 'Ant', anyone), bot('bee', 'Bee', anyone), bot('cat', 'Cat', anyone)];
+  accounts.kim.reply = (body) => [200, { reply: { ant: 'Ant here. Over to you @Cat', bee: 'Bee here.', cat: 'Cat here.' }[body.bot] }];
+  const room = (await kim.post('/front-door/rooms', { name: 'Order' })).data.room;
+  for (const b of ['ant', 'bee', 'cat']) await kim.post(`/front-door/rooms/${room.id}/bots`, { bot: b });
+  const asked = turnsAsked.length;
+  const sent = await kim.post(`/front-door/rooms/${room.id}/messages`, { text: '@Ant and @Bee, go' });
+  await waitFor(async () => (await messagesOf(kim, room.id)).some((m) => m.bot?.id === 'cat'), { what: "Cat's reply" });
+  const turns = Object.fromEntries(turnsAsked.slice(asked).map((t) => [t.body.bot, t.body]));
+  assert.deepEqual(Object.keys(turns), ['ant', 'bee', 'cat'], 'the order is kept');
+  assert.equal(turns.ant.messages.at(-1).text, sent.data.message.text);
+  assert.deepEqual(turns.ant.after, [], 'the first bot has nobody before it');
+  assert.equal(turns.bee.messages.at(-1).text, sent.data.message.text, 'the message that asks stays the last of messages');
+  assert.deepEqual(turns.bee.after.map((m) => [m.name, m.bot, m.text]), [['Ant', true, 'Ant here. Over to you @Cat']]);
+  assert.equal(turns.cat.messages.at(-1).text, 'Ant here. Over to you @Cat', 'a handed-on turn is asked by the hand-on reply');
+  assert.deepEqual(turns.cat.after.map((m) => m.text), ['Bee here.'], 'and reads what came after it');
+});
+
 test("a person's own x-botdot-room never reaches an account, and a deleted account leaves its rooms", async () => {
   const a = await admin();
   const gus = await owner('gus');

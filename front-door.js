@@ -361,7 +361,7 @@ if (!SOCKETS) {
 const PORT = Number(process.env.FRONT_DOOR_PORT) || 4700;
 const HOST = process.env.FRONT_DOOR_HOST || '127.0.0.1';
 const chatgpt = require('./lib/chatgpt-loopback');
-const pushSession = require('./lib/front-door/push-session');
+const { PUSH_SESSION_HEADER } = require('./lib/web-push');
 const chatgptPort = chatgpt.localPort({ origin: ORIGIN, host: HOST, port: PORT, account: ONE_ACCOUNT, managed: MANAGED });
 const COOKIE = 'botdot_session';
 const BODY_MAX = 64 * 1024;
@@ -1018,13 +1018,16 @@ function handoffOf(body, res) {
   }
   return { challenge: body.handoff };
 }
+// Only the front door handles the credential. The account receives an equality check (ADR 364).
+const pushFingerprint = session => crypto.createHash('sha256').update('botdot-push:' + session).digest('hex');
+
 // Removing delivery is best effort. Even if the account is stopped, the
 // front door has already ended access to every pending preview.
 function endBrowserSession(session) {
   if (!session) return;
   const account = doors.sessionAccount(session, Date.now(), { touch: false });
   doors.endSession(session);
-  if (account) void askAccount(account, 'POST', '/api/push/end', { session: pushSession.fingerprint(session) }, 2000);
+  if (account) void askAccount(account, 'POST', '/api/push/end', { session: pushFingerprint(session) }, 2000);
 }
 
 function endAllSessions(account) {
@@ -2466,7 +2469,7 @@ async function accountAction(req, res, name, action) {
 // and the Chief's key belongs to the Chief's tools inside the account, which never come through here. A phone's upload
 // (ADR 165) is the front door's alone to mark.
 // The sandbox's request for a file (#399) and its address are the front door's alone to say, too.
-const PASSED_OFF = new Set([chatgpt.HEADER, pushSession.HEADER, 'x-botdot-account', 'x-botdot-drop', 'x-botdot-link', 'x-botdot-room', 'x-chief-key', 'x-botdot-sandbox', 'x-botdot-sites', 'connection', 'keep-alive', 'proxy-connection', 'upgrade']);
+const PASSED_OFF = new Set([chatgpt.HEADER, PUSH_SESSION_HEADER, 'x-botdot-account', 'x-botdot-drop', 'x-botdot-link', 'x-botdot-room', 'x-chief-key', 'x-botdot-sandbox', 'x-botdot-sites', 'connection', 'keep-alive', 'proxy-connection', 'upgrade']);
 function headersFor(req, account) {
   const out = {};
   for (const [k, v] of Object.entries(req.headers)) if (!PASSED_OFF.has(k)) out[k] = v;
@@ -2477,7 +2480,7 @@ function headersFor(req, account) {
   // A non-credential for matching a notification to the signed-in browser (ADR 364).
   const session = sessionOf(req);
   if (session && req.url.startsWith('/api/push/')) {
-    out[pushSession.HEADER] = pushSession.fingerprint(session);
+    out[PUSH_SESSION_HEADER] = pushFingerprint(session);
   }
   if (chatgptPort && account === ONE_ACCOUNT) out[chatgpt.HEADER] = String(chatgptPort);
   if (SITES_ORIGIN) out['x-botdot-sites'] = SITES_ORIGIN.origin;

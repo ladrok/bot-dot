@@ -116,6 +116,10 @@ final class PushTests: XCTestCase {
         XCTAssertEqual(model.chatToOpen, "chief:c1")
         await Notifications.shared.handle(.init(action: UNNotificationDismissActionIdentifier, target: "bot:b9", tag: "bot:b9", thread: "bot:b9", title: "News", text: nil))
         XCTAssertEqual(model.chatToOpen, "chief:c1", "dismissed: nothing opens")
+        model.chatOpened()
+        // A shared room's notification opens the room, as on Android.
+        await Notifications.shared.handle(.init(action: UNNotificationDefaultActionIdentifier, target: "room:r1", tag: "room:r1", thread: "room:r1", title: "Ann in Team", text: nil))
+        XCTAssertEqual(model.chatToOpen, "room:r1")
     }
 
     func testTheKeyIsMadeOnceAndKeptAsThirtyTwoBytes() throws {

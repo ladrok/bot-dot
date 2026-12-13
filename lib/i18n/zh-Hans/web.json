@@ -2103,5 +2103,7 @@
   "Automatic choice": "自动选择",
   "Not available": "不可用",
   "Reading the files": "正在读取文件",
-  "Available to this bot": "此机器人可用的功能"
+  "Available to this bot": "此机器人可用的功能",
+  "Join a room": "加入房间",
+  "That isn't a room's invite link.": "这不是房间的邀请链接。"
 }

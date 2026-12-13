@@ -2164,5 +2164,7 @@
   "Automatic choice": "Otomatik seçim",
   "Not available": "Kullanılamıyor",
   "Reading the files": "Dosyalar okunuyor",
-  "Available to this bot": "Bu botun kullanabildikleri"
+  "Available to this bot": "Bu botun kullanabildikleri",
+  "Join a room": "Bir odaya katıl",
+  "That isn't a room's invite link.": "Bu bir oda davet bağlantısı değil."
 }

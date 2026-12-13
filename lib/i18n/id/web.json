@@ -2103,5 +2103,7 @@
   "Automatic choice": "Pilihan otomatis",
   "Not available": "Tidak tersedia",
   "Reading the files": "Membaca file",
-  "Available to this bot": "Tersedia untuk bot ini"
+  "Available to this bot": "Tersedia untuk bot ini",
+  "Join a room": "Gabung ke ruang",
+  "That isn't a room's invite link.": "Itu bukan link undangan ruang."
 }

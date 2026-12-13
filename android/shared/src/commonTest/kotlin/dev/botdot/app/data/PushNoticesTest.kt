@@ -38,7 +38,8 @@ class PushNoticesTest {
 
     @Test fun `what is no chat opens the app`() {
         assertEquals(PushNotices.Opens.App, PushNotices.opens(null))
-        assertEquals(PushNotices.Opens.App, PushNotices.opens("room:r1"))
+        assertEquals(PushNotices.Opens.Chat("room:r1"), PushNotices.opens("room:r1"), "a shared room's chat, as on Android")
+        assertEquals(PushNotices.Opens.App, PushNotices.opens("room:../x"))
         assertEquals(PushNotices.Opens.App, PushNotices.opens("bot:"))
         assertEquals(PushNotices.Opens.App, PushNotices.opens("bot:../x"))
         assertEquals(PushNotices.Opens.Chat("chief:c1"), PushNotices.opens(" ", "chief:c1"))
@@ -106,7 +107,12 @@ class PushNoticesTest {
         assertEquals(PushNotices.Opening.GroupChat("g1", "Dev"), PushNotices.opening("group:g1", emptyList(), groups))
         assertEquals(PushNotices.Opening.LetGo, PushNotices.opening("group:gone", emptyList(), groups), "a group no longer there")
         assertEquals(PushNotices.Opening.Unasked, PushNotices.opening(null, null, null))
-        assertEquals(PushNotices.Opening.LetGo, PushNotices.opening("room:r1", emptyList(), emptyList()))
+    }
+
+    @Test fun aSharedRoomOpensAtOnceAndTakesNoReply() {
+        assertEquals(PushNotices.Opening.RoomChat("r1"), PushNotices.opening("room:r1", null, null), "the room loads itself: no list to wait for")
+        assertEquals(PushNotices.Opening.LetGo, PushNotices.opening("room:", emptyList(), emptyList()))
+        assertNull(PushNotices.replyTo("room:r1"), "no Reply: a room is the front door's")
     }
 
     @Test fun `a Chief message's answers are on its notification beside Reply when there are two or more and a key`() {

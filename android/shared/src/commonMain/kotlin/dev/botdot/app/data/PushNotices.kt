@@ -46,16 +46,17 @@ object PushNotices {
     /**
      * What a tap on a notification opens. [target] is the payload's (`"bot:<id>"`, `"chief:<chatId>"`, `"group:<id>"`,
      * `"needs"`, …); [thread] the notification's thread, the target too (the relay's `thread-id`), which a notification
-     * whose seal could not be opened still has. A shared room and anything else open the app.
+     * whose seal could not be opened still has. A shared room (`"room:<id>"`) opens its chat, as on Android; anything
+     * else opens the app.
      */
     fun opens(target: String?, thread: String? = null): Opens {
         val t = target?.trim()?.ifEmpty { null } ?: thread?.trim()?.ifEmpty { null } ?: return Opens.App
         if (t == "needs") return Opens.NeedsYou
-        return if (chatOf(t) != null) Opens.Chat(t) else Opens.App
+        return if (chatOf(t) != null || roomOf(t) != null) Opens.Chat(t) else Opens.App
     }
 
     sealed class Opens {
-        /** A bot's chat, a Chief chat or a group's: [chat] is `"bot:<id>"`, `"chief:<chatId>"` or `"group:<id>"`. */
+        /** A bot's chat, a Chief chat, a group's or a shared room's: [chat] is `"bot:<id>"`, `"chief:<chatId>"`, `"group:<id>"` or `"room:<id>"`. */
         data class Chat(val chat: String) : Opens()
         data object NeedsYou : Opens()
         data object App : Opens()
@@ -67,10 +68,11 @@ object PushNotices {
     /**
      * What Home does with the chat a notification's tap asked for ([chat], `"bot:<id>"` and so on), knowing [bots]
      * and [groups] (null: not read yet). A bot's or a group's chat opens once it is known, and is let go when they are
-     * read and it isn't among them; a Chief conversation opens at once. What is let go leaves Home showing.
+     * read and it isn't among them; a Chief conversation and a shared room open at once (a room's chat reads the room
+     * itself). What is let go leaves Home showing.
      */
     fun opening(chat: String?, bots: List<Bot>?, groups: List<Group>?): Opening = when (val to = chat?.let { chatOf(it) }) {
-        null -> if (chat == null) Opening.Unasked else Opening.LetGo
+        null -> if (chat == null) Opening.Unasked else roomOf(chat)?.let { Opening.RoomChat(it) } ?: Opening.LetGo
         is ReplyTo.Bot -> when {
             bots == null -> Opening.Wait
             else -> bots.firstOrNull { it.id == to.id }?.let { Opening.BotChat(it.id, it.name) } ?: Opening.LetGo
@@ -92,6 +94,8 @@ object PushNotices {
         data class BotChat(val id: String, val name: String) : Opening()
         data class ChiefChat(val chatId: String) : Opening()
         data class GroupChat(val id: String, val name: String) : Opening()
+        /** A shared room's chat (ADR 060). */
+        data class RoomChat(val id: String) : Opening()
     }
 
     sealed class ReplyTo {
@@ -174,6 +178,9 @@ object PushNotices {
     }
 
     private val ID = Regex("""[\w.-]{1,80}""")
+
+    /** The room `"room:<id>"` names; null for anything else. A room is no chat a reply goes to: it has no Reply. */
+    private fun roomOf(t: String): String? = t.substringAfter(':', "").takeIf { t.substringBefore(':') == "room" && ID.matches(it) }
 
     private fun chatOf(t: String): ReplyTo? {
         val id = t.substringAfter(':', "")

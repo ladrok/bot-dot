@@ -2225,5 +2225,7 @@
   "Automatic choice": "Choix automatique",
   "Not available": "Non disponible",
   "Reading the files": "Lecture des fichiers",
-  "Available to this bot": "Disponible pour ce bot"
+  "Available to this bot": "Disponible pour ce bot",
+  "Join a room": "Rejoindre un salon",
+  "That isn't a room's invite link.": "Ce n'est pas un lien d'invitation à un salon."
 }

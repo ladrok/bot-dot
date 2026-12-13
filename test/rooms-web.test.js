@@ -47,13 +47,13 @@ function page({ answer = () => [200, { rooms: [ROOM], invites: [INVITE] }], myBo
     $: (sel, root) => (root ? root.querySelector(sel) : els[sel] || null), $$: () => [],
     toast: (t, bad) => said.toasts.push([t, !!bad]), setView: (v, sub) => said.views.push([v, sub ?? null]),
     writeHash() {}, panelPage: () => null, renderBotSettings() {}, renderContacts: () => { said.contacts++; },
-    openModal: (h) => { said.modals.push(h); return element(); }, showBoxNote() {}, askFirst: async (t) => { said.confirms.push(t); return true; },
+    openModal: (h) => { said.modals.push(h); return element(); }, showBoxNote: (_, t) => { if (t) said.toasts.push([t, 'box']); }, askFirst: async (t) => { said.confirms.push(t); return true; },
     md: (t) => `<p>${esc(t)}</p>`, copyBtn: () => '', msgTime: (iso) => String(iso).slice(11, 16), plain: (t) => t,
     escMentions: (t) => esc(t), botFigure: (c) => `<div class="avatar head" data-c="${c}"></div>`,
     Unread: { tint: (c) => c }, ICON: { back: '<back>' }, BACK_BTN: '<button data-back></button>',
     composerHTML: () => '<form class="composer"></form>', wireComposer() {},
   });
-  vm.runInContext(`${src}\nObject.assign(this, { rooms, door, setRoomsOn, loadRooms, loadRoomChat, roomsRowHTML, drawRoomsKeys, roomsListHTML, roomThreadHTML, roomMessageHTML, roomMentionBots, roomWorkingHTML, sendToRoom, answerInvite, openRoomSettings, roomById, roomNews, markRoomSeen, joinFromLink, joinHash, roomLinkHTML, openRoomMaker });`, ctx);
+  vm.runInContext(`${src}\nObject.assign(this, { rooms, door, setRoomsOn, loadRooms, loadRoomChat, roomsRowHTML, drawRoomsKeys, roomsListHTML, roomThreadHTML, roomMessageHTML, roomMentionBots, roomWorkingHTML, sendToRoom, answerInvite, openRoomSettings, roomById, roomNews, markRoomSeen, joinFromLink, joinHash, roomLinkHTML, openRoomMaker, roomLinkToken, openJoinBox });`, ctx);
   const flush = () => new Promise((r) => setImmediate(r));
   return { ctx, state, said, els, flush };
 }
@@ -389,6 +389,36 @@ test('web: an invite link of a room this account is in opens the room; one that 
   gone.ctx.joinFromLink(`join=${TOKEN}`);
   await gone.flush();
   assert.deepEqual(gone.said.toasts.at(-1), ['This invite link was taken back or has ended. Ask for a new one.', true]);
+});
+
+test('web: Join in Rooms takes a pasted invite link, as on the phones, and asks to join its room', async () => {
+  const link = `https://botdot.example/#rooms/join=${TOKEN}`;
+  assert.equal(page().ctx.roomLinkToken(link), TOKEN, 'the whole link');
+  assert.equal(page().ctx.roomLinkToken(`  join=${TOKEN} `), TOKEN, 'its end');
+  assert.equal(page().ctx.roomLinkToken('https://botdot.example/#rooms'), null);
+  assert.equal(page().ctx.roomLinkToken('join=../x'), null);
+  const p = page({ answer: (url) => (url.startsWith('/front-door/rooms/join/') ? [200, { room: { id: ROOM.id, name: 'Trip', by: 'ann' }, member: false }] : [200, { rooms: [], invites: [] }]) });
+  assert.doesNotMatch(p.ctx.roomsListHTML(), /id="room-join-open"/, 'no Join while the front door makes no links');
+  p.ctx.setRoomsOn(true, 'me', true);
+  await p.flush();
+  assert.match(p.ctx.roomsListHTML(), /id="room-join-open"[^>]*>Join</);
+  const input = element();
+  let closed = 0;
+  const form = element({ '.btn.primary': element() });
+  form.link = input;
+  p.ctx.openModal = (h) => { p.said.modals.push(h); return element({ '#room-paste': form, '#room-join': element({ '.btn.primary': element() }) }, { close() { closed++; } }); };
+  p.ctx.openJoinBox();
+  assert.match(p.said.modals.at(-1), /name="link"/);
+  input.value = 'hello';
+  await form.onsubmit({ preventDefault() {} });
+  assert.deepEqual(p.said.toasts.at(-1), ["That isn't a room's invite link.", 'box']);
+  assert.equal(closed, 0, 'kept open to paste again');
+  input.value = ` ${link} `;
+  await form.onsubmit({ preventDefault() {} });
+  await p.flush();
+  assert.equal(closed, 1);
+  assert.ok(p.said.calls.some((c) => c[0] === 'GET' && c[1] === `/front-door/rooms/join/${TOKEN}`));
+  assert.match(p.said.modals.at(-1), /Join Trip\?/);
 });
 
 test("web: the room's maker sees its invite link in the settings, with Copy, New link and Take back; others see none", async () => {

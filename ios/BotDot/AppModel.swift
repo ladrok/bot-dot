@@ -190,7 +190,7 @@ final class AppModel {
         return api(server)
     }
 
-    /// The chat a notification's tap asked for (`"bot:<id>"`, `"chief:<chatId>"`, `"group:<id>"`), until a chat
+    /// The chat a notification's tap asked for (`"bot:<id>"`, `"chief:<chatId>"`, `"group:<id>"`, `"room:<id>"`), until a chat
     /// screen takes it. The hook for the bot chat (#1390): it opens this chat when it is set and calls [chatOpened].
     /// Until then a tap opens Home, where the chat's bot is in the list.
     private(set) var chatToOpen: String?

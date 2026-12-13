@@ -2103,5 +2103,7 @@
   "Automatic choice": "자동 선택",
   "Not available": "사용할 수 없음",
   "Reading the files": "파일 읽는 중",
-  "Available to this bot": "이 봇이 사용할 수 있는 기능"
+  "Available to this bot": "이 봇이 사용할 수 있는 기능",
+  "Join a room": "채팅방 참여",
+  "That isn't a room's invite link.": "채팅방 초대 링크가 아니에요."
 }

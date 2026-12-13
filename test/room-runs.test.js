@@ -190,6 +190,11 @@ test("a room turn: the owner's own words start the run; a bot of the same accoun
   assert.doesNotMatch(c, /@Scout go/, "the owner's message is the request, not the context");
   assert.match(c, /outside content/);
   assert.match(c, /waits for your owner's OK/);
+  assert.doesNotMatch(c, /Never repeat/, 'nothing came after it');
+  // Bots named before it answered the owner's message already (#2289): the run reads them, inside the room's block.
+  const later = roomTurn.runContext(roomTurn.check({ bot: 'b1', room: { id: 'r1', name: 'Garden club' }, messages: [m()], after: [m({ account: 'ann', name: 'Ant', bot: true, text: 'Tomatoes in May.' })] }), 'bob', 'abcdef0123456789');
+  assert.match(later, /<shared-room>[\s\S]*after it, before your turn 1 of 1 · a bot of the account ann · the name\] Ant\nTomatoes in May\.[\s\S]*<\/shared-room>/);
+  assert.match(later, /Never repeat or restate/);
 });
 
 test('the front door: a 202 leaves the bot at work, and the posts it collects go into their rooms once, handing on', async () => {

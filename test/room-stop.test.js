@@ -217,13 +217,16 @@ test("the account: a front door that gives up on a turn ends it, and the bot is 
     await new Promise((r) => setTimeout(r, 1500)); // Claude is asked, and holds
     first.abort();
     assert.equal(await going, 'AbortError');
-    await new Promise((r) => setTimeout(r, 300));
-    // Still holding: an answer within the second would be the 409 of a bot that answers already.
-    const second = await turn(AbortSignal.timeout(1500)).then((r) => r.status, (e) => e.name);
+    // The close reaches the account a moment later: until then the bot answers already (409). Without the cut it would
+    // stay so for good, as Claude still holds; with it, a turn soon gets past that and is held by Claude in its turn.
+    const { waitFor } = require('./helpers');
+    const past409 = (signal) => async () => { const s = await turn(signal?.()).then((r) => (r.status === 409 ? 409 : r), (e) => e.name); return s !== 409 && s; };
+    const second = await waitFor(past409(() => AbortSignal.timeout(1500)), { timeout: 20_000, every: 200, what: 'the first turn to be ended' });
     assert.equal(second, 'TimeoutError', 'the first turn was ended: the bot was free for the second');
     srv.unhold();
     srv.reply('Ferns.');
-    const third = await turn();
+    // The second turn was given up on too: the third gets its answer once that close has reached the account.
+    const third = await waitFor(past409(), { timeout: 20_000, every: 200, what: 'the second turn to be ended' });
     assert.equal(third.status, 200);
     assert.deepEqual(await third.json(), { reply: 'Ferns.' });
   } finally { srv.unhold(); await srv.stop(); }

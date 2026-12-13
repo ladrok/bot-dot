@@ -38,7 +38,7 @@ class RoomsDeskTest {
     /** A front door with Rooms on, ann signed in, the room r1 and an invitation to r2, answering what the screens send. */
     private fun server(extra: suspend (Took) -> Pair<Int, String>? = { null }) = FakeServer { t ->
         extra(t) ?: when (t.method to t.path) {
-            "GET" to "/front-door/session" -> 200 to """{"rooms":true,"roomLinks":true,"account":"ann"}"""
+            "GET" to "/front-door/session" -> 200 to """{"rooms":true,"roomLinks":true,"roomMembers":true,"account":"ann"}"""
             "GET" to "/front-door/rooms" -> 200 to """{"rooms":[$room],"invites":[{"room":{"id":"r2","name":"Garden","by":"cy"},"by":"cy"}]}"""
             "POST" to "/front-door/rooms" -> 201 to """{"room":$made}"""
             "POST" to "/front-door/rooms/r9/link" -> 200 to """{"link":{"url":"https://botdot.test/#rooms/join=book-club-link"}}"""
@@ -52,6 +52,7 @@ class RoomsDeskTest {
             "POST" to "/front-door/rooms/r1/messages" -> 201 to """{"message":{"id":"m3","at":"2026-11-14T12:05:00Z","account":"ann","text":"Yes"}}"""
             "POST" to "/front-door/rooms/r1/name" -> 200 to """{"room":${room.replace("\"Plans\"", "\"Plans 2\"")}}"""
             "POST" to "/front-door/rooms/r1/leave" -> 200 to "{}"
+            "POST" to "/front-door/rooms/r1/members/remove" -> 200 to """{"room":${room.replace(""",{"account":"bob"}""", "")}}"""
             else -> 404 to """{"error":"No such thing"}"""
         }
     }
@@ -267,7 +268,8 @@ class RoomsDeskTest {
         val desk = RoomSettingsDesk(hub, s.api, store, "r1", backgroundScope)
         until { desk.state.value.room && desk.state.value.linkShown }
         val st = desk.state.value
-        assertEquals(listOf("ann (you)", "bob"), st.people)
+        assertEquals(listOf("ann (you)", "bob"), st.people.map { it.label })
+        assertEquals(listOf(false, true), st.people.map { it.removable }, "the maker takes the others out, not themselves (ADR 365)")
         assertEquals(listOf("cy · invited by ann"), st.invited)
         assertNull(st.link, "no link yet: Make an invite link")
         assertEquals(listOf("Scout · ann" to true, "Pip · bob" to false), st.bots.map { it.label to it.removable })
@@ -280,6 +282,11 @@ class RoomsDeskTest {
         until { desk.state.value.name == "Plans 2" }
         assertEquals("Saved", desk.state.value.notice)
         assertEquals("Plans 2", body(s.posts().last()).getValue("name").jsonPrimitive.content)
+
+        desk.removePerson("bob")
+        until { desk.state.value.people.size == 1 }
+        assertEquals("/front-door/rooms/r1/members/remove", s.posts().last().path)
+        assertEquals("bob", body(s.posts().last()).getValue("account").jsonPrimitive.content)
 
         desk.leave(delete = false)
         until { desk.state.value.gone }

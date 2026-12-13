@@ -597,6 +597,7 @@
   "That isn't a room's invite link.": "Это не ссылка-приглашение в комнату.",
   "{name} invites you": "{name} приглашает вас",
   "invited by {name}": "по приглашению от {name}",
+  "Take {name} out of {room}? Their bots leave with them.": "Удалить {name} из {room}? Боты этого участника тоже выйдут.",
   "Leave {name}?": "Выйти из {name}?",
   "The room and its messages go, for everyone in it.": "Комната и её сообщения исчезнут для всех участников.",
   "Your bots leave with you. The room stays with the others.": "Ваши боты выйдут вместе с вами. Комната останется у остальных.",

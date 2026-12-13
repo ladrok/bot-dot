@@ -109,6 +109,12 @@ class RoomsTest {
         assertTrue(Rooms.mayDelete(r, "ann"))
         assertFalse(Rooms.mayDelete(r, "bob"))
         assertFalse(Rooms.mayDelete(r, null))
+        // The maker takes another person out, once the front door says it may (ADR 365); not themselves.
+        val other = r.members.first { it.account != r.by }.account
+        assertTrue(Rooms.mayRemove(r, r.by, other, members = true))
+        assertFalse(Rooms.mayRemove(r, r.by, r.by, members = true))
+        assertFalse(Rooms.mayRemove(r, r.by, other, members = false))
+        assertFalse(Rooms.mayRemove(r, other, r.by, members = true))
     }
 
     @Test fun aBotsRoomSettingsAreReadAndChangedAsTheServerKeepsThem() {
@@ -146,6 +152,8 @@ class RoomsTest {
         assertFalse(Rooms.links(obj("""{"rooms":true}""")))
         assertFalse(Rooms.links(obj("""{"roomLinks":"true"}""")))
         assertFalse(Rooms.links(null))
+        assertTrue(Rooms.members(obj("""{"rooms":true,"roomMembers":true}""")))
+        assertFalse(Rooms.members(obj("""{"rooms":true,"roomLinks":true}""")))
         assertEquals(RoomLinkPreview(RoomRef("r1", "Trip", "ann"), member = true), Api.JSON.decodeFromString<RoomLinkPreview>("""{"room":{"id":"r1","name":"Trip","by":"ann"},"member":true}"""))
         assertEquals(RoomLink("https://x/#rooms/join=t", "2026-10-29T12:00:00.000Z"), Api.JSON.decodeFromString<RoomLinkAnswer>("""{"link":{"url":"https://x/#rooms/join=t","expires":"2026-10-29T12:00:00.000Z"}}""").link)
         assertNull(Api.JSON.decodeFromString<RoomLinkAnswer>("""{"link":null}""").link)

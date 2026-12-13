@@ -1094,6 +1094,7 @@
   "Its people and bots": "Ludzie i boty",
   "Message the room…": "Napisz do pokoju…",
   "Nothing here yet. Mention a bot with @ and it answers; it only talks, it uses no tools.": "Jeszcze nic tu nie ma. Wspomnij bota przez @, a odpowie; tylko rozmawia, nie używa narzędzi.",
+  "Take {name} out of {room}? Their bots leave with them.": "Usunąć {name} z pokoju {room}? Boty tej osoby wyjdą razem z nią.",
   "Leave {name}?": "Opuścić {name}?",
   "The room and its messages go, for everyone in it.": "Pokój i jego wiadomości znikną dla wszystkich.",
   "Your bots leave with you. The room stays with the others.": "Twoje boty wyjdą razem z tobą. Pokój zostaje z pozostałymi.",

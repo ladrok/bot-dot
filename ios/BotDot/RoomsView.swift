@@ -362,7 +362,8 @@ struct Bubble: View {
     }
 }
 
-/// A room's settings, as the Android app's RoomSettingsScreen: its name, its people and who is still invited, the
+/// A room's settings, as the Android app's RoomSettingsScreen: its name, its people (Remove beside the others for its
+/// maker, ADR 365) and who is still invited, the
 /// maker's invite link with Share, its bots with Remove on this account's own, adding one of this account's bots, and
 /// Leave (Delete for the account that made it).
 struct RoomSettingsView: View {
@@ -372,6 +373,7 @@ struct RoomSettingsView: View {
     @State private var model: RoomSettingsModel?
     @State private var name = ""
     @State private var asking: Bool? // true: Delete, false: Leave, while its question is open
+    @State private var removing: String? // the account whose Remove is being asked (ADR 365)
     @State private var notice: String?
     @Environment(\.dismiss) private var dismiss
 
@@ -385,7 +387,13 @@ struct RoomSettingsView: View {
                     }
                 }
                 Section(tr("People")) {
-                    ForEach(s.people, id: \.self) { Text($0) }
+                    ForEach(s.people, id: \.account) { person in
+                        HStack {
+                            Text(person.label)
+                            Spacer()
+                            if person.removable { Button(RoomWords.shared.REMOVE) { removing = person.account }.disabled(s.busy) }
+                        }
+                    }
                     ForEach(s.invited, id: \.self) { Text($0).foregroundStyle(.secondary) }
                 }
                 if s.linkShown {
@@ -424,6 +432,10 @@ struct RoomSettingsView: View {
             Button(tr("Cancel"), role: .cancel) {}
         } message: { delete in
             Text(RoomWords.shared.askText(delete: delete))
+        }
+        .alert(RoomWords.shared.askRemove(account: removing ?? "", name: model?.state?.name), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { who in
+            Button(RoomWords.shared.REMOVE, role: .destructive) { Task { await model?.removePerson(who) } }
+            Button(tr("Cancel"), role: .cancel) {}
         }
         .overlay(alignment: .bottom) {
             if let notice {

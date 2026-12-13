@@ -571,6 +571,7 @@
   "That isn't a room's invite link.": "Itu bukan link undangan ruang.",
   "{name} invites you": "{name} mengundangmu",
   "invited by {name}": "diundang oleh {name}",
+  "Take {name} out of {room}? Their bots leave with them.": "Keluarkan {name} dari {room}? Botnya ikut keluar.",
   "Leave {name}?": "Keluar dari {name}?",
   "The room and its messages go, for everyone in it.": "Ruang dan pesannya hilang, untuk semua orang di dalamnya.",
   "Your bots leave with you. The room stays with the others.": "Botmu ikut keluar bersamamu. Ruang tetap ada untuk yang lain.",

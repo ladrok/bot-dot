@@ -322,6 +322,8 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
     suspend fun declineRoom(id: String) { door("${roomPath(id)}/decline") }
     /** Leaves the room; this account's bots leave with it. */
     suspend fun leaveRoom(id: String) { door("${roomPath(id)}/leave") }
+    /** Takes [account] out of the room, with its bots: only its maker may (ADR 365). */
+    suspend fun removeRoomMember(id: String, account: String): Room = roomOf(door("${roomPath(id)}/members/remove", buildJsonObject { put("account", account) }))
     /** Deletes the room: only its maker may. */
     suspend fun deleteRoom(id: String) { door("${roomPath(id)}/delete") }
     /** Puts one of this account's own bots in the room (its id here). */

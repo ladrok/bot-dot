@@ -13,8 +13,8 @@
 // so far, { items, more, loaded }. links: the front door makes invite links (ADR 068). joining: the token of an invite
 // link opened, until it is answered. unread: the front door keeps what was read (#2292): each room carries its
 // `unread` and `firstUnread`. line: the "New" line of the room open, { room, first }, kept while it stays open.
-// reading: the rooms whose read is on its way to the front door.
-const rooms = { on: false, me: '', links: false, unread: false, list: [], invites: [], known: false, chats: new Map(), stream: null, joining: null, line: null, reading: new Set() };
+// reading: the rooms whose read is on its way to the front door. members: its maker takes a person out (ADR 365).
+const rooms = { on: false, me: '', links: false, unread: false, members: false, list: [], invites: [], known: false, chats: new Map(), stream: null, joining: null, line: null, reading: new Set() };
 
 const ROOM_GREY = '#888780';
 const roomById = (id) => rooms.list.find((r) => r.id === id) || null;
@@ -44,12 +44,13 @@ async function door(path, opts = {}) {
 }
 
 // The session's word (settings.js, showAdminLink): on or off, and whose session it is. Off takes every room away.
-function setRoomsOn(on, account = '', links = false, unread = false) {
+function setRoomsOn(on, account = '', links = false, unread = false, members = false) {
   const was = rooms.on;
   rooms.on = on === true;
   rooms.me = typeof account === 'string' ? account : '';
   rooms.links = rooms.on && links === true;
   rooms.unread = rooms.on && unread === true;
+  rooms.members = rooms.on && members === true;
   if (rooms.on && !was) { loadRooms(); followRooms(); }
   if (rooms.on) openJoin();
   if (!rooms.on) {
@@ -510,7 +511,7 @@ function openRoomMaker() {
 
 // ---------- a room's settings ----------
 
-// The room's people (with the invites by name still waiting), its maker's invite link, its bots each as
+// The room's people (with the invites by name still waiting, and Remove beside the others for its maker), its maker's invite link, its bots each as
 // "name · account" with Remove on this account's own, "Add a bot" of this account's bots that may take part, its
 // name, "Leave", and "Delete" for the one who made it. Every change is the front door's to refuse, in its words.
 function openRoomSettings(id) {
@@ -519,6 +520,13 @@ function openRoomSettings(id) {
   const m = openModal('<div id="room-panel"></div>');
   const root = $('#room-panel', m);
   let link; // the room's invite link, for its maker: undefined until read, null for none
+  let reading = false;
+  // Read once this account runs the room: when the settings open, or when the room is handed to it (ADR 365).
+  const readLink = () => {
+    if (reading || link !== undefined) return;
+    reading = true;
+    door(`/rooms/${encodeURIComponent(id)}/link`).then((got) => { link = got?.link || null; draw(); }, () => { reading = false; });
+  };
   const draw = () => {
     const room = roomById(id);
     if (!room) { m.close(); return; }
@@ -526,13 +534,14 @@ function openRoomSettings(id) {
     const mayAdd = state.bots.filter((b) => b.rooms?.allowRooms === true && !inRoom.has(b.id));
     const invited = Array.isArray(room.invites) ? room.invites : [];
     const maker = rooms.links && room.by === rooms.me;
+    if (maker) readLink();
     root.innerHTML = `
       <form id="room-form" autocomplete="off">
         <div class="modal-head"><h2>${esc(room.name)}</h2><button type="button" class="btn ghost" data-dismiss>✕</button></div>
         <div class="modal-body">
           <label class="field">${tr('Name')}<span class="room-inline"><input type="text" name="name" maxlength="60" value="${esc(room.name)}"><button type="button" class="btn sm" data-rename>${tr('Rename')}</button></span></label>
           <div class="field">${tr('People')}
-            <div class="room-list">${roomPeople(room).map((a) => `<div class="room-item"><span class="grow">${esc(a)}${a === rooms.me ? ` <span class="faint">${tr('(you)')}</span>` : ''}${a === room.by ? ` <span class="faint">${tr('made the room')}</span>` : ''}</span></div>`).join('')}
+            <div class="room-list">${roomPeople(room).map((a) => `<div class="room-item"><span class="grow">${esc(a)}${a === rooms.me ? ` <span class="faint">${tr('(you)')}</span>` : ''}${a === room.by ? ` <span class="faint">${tr('runs the room')}</span>` : ''}</span>${rooms.members && room.by === rooms.me && a !== rooms.me ? `<button type="button" class="link-btn" data-remove-person="${esc(a)}">${tr('Remove')}</button>` : ''}</div>`).join('')}
             ${invited.map((i) => `<div class="room-item"><span class="grow faint">${esc(i.account)} · ${tr('invited')}</span></div>`).join('')}</div>
             ${maker ? roomLinkHTML(link) : ''}
           </div>
@@ -566,6 +575,11 @@ function openRoomSettings(id) {
     const add = $('[data-add-bot]', form);
     if (add) add.onclick = () => act(add, async () => takeRoom((await post('/bots', { bot: form.bot.value }))?.room));
     $$('[data-remove-bot]', form).forEach((el) => (el.onclick = () => act(el, async () => takeRoom((await post('/bots/remove', { bot: el.dataset.removeBot }))?.room))));
+    $$('[data-remove-person]', form).forEach((el) => (el.onclick = async () => {
+      const who = el.dataset.removePerson;
+      if (!(await askFirst(tr('Take {name} out of {room}? Their bots leave with them.', { name: who, room: room.name }), tr('Remove')))) return;
+      act(el, async () => takeRoom((await post('/members/remove', { account: who }))?.room));
+    }));
     $('[data-leave-room]', form).onclick = async (e) => {
       const leave = e.currentTarget;
       if (!(await askFirst(tr('Leave {name}? Your bots leave with you; the room stays with the others.', { name: room.name }), tr('Leave')))) return;
@@ -579,7 +593,6 @@ function openRoomSettings(id) {
     form.onsubmit = (e) => e.preventDefault();
   };
   draw();
-  if (rooms.links && r.by === rooms.me) door(`/rooms/${encodeURIComponent(id)}/link`).then((got) => { link = got?.link || null; draw(); }, () => {});
   return m;
 }
 

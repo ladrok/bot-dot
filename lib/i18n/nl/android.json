@@ -584,6 +584,7 @@
   "That isn't a room's invite link.": "Dat is geen uitnodigingslink van een ruimte.",
   "{name} invites you": "{name} nodigt je uit",
   "invited by {name}": "uitgenodigd door {name}",
+  "Take {name} out of {room}? Their bots leave with them.": "{name} uit {room} verwijderen? De bots van {name} gaan mee.",
   "Leave {name}?": "{name} verlaten?",
   "The room and its messages go, for everyone in it.": "De ruimte en de berichten verdwijnen, voor iedereen erin.",
   "Your bots leave with you. The room stays with the others.": "Je bots vertrekken met je mee. De ruimte blijft voor de anderen.",

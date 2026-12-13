@@ -108,5 +108,6 @@ final class RoomSettingsModel {
     func dropLink() async { try? await desk.dropLink() }
     func add(_ bot: String) async { try? await desk.add(bot: bot) }
     func remove(_ bot: String) async { try? await desk.remove(bot: bot) }
+    func removePerson(_ account: String) async { try? await desk.removePerson(account: account) }
     func leave(delete: Bool) async { try? await desk.leave(delete: delete) }
 }

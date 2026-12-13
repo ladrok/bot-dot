@@ -528,3 +528,83 @@ test("a bot's reply that names another by its whole name hands on to it, and nev
     assert.deepEqual(r.message.mentions, [{ account: 'bob', bot: 'b2', name: 'Claude Coder' }]);
   });
 });
+
+test("the room's maker removes a member with its bots (ADR 365); a leaving maker hands the room to the earliest joined", () => {
+  const dir = require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'rooms-remove-'));
+  const store = rooms.open(dir);
+  const t0 = Date.parse('2026-12-13T12:00:00Z');
+  const room = store.create('ann', 'R', t0);
+  const { token } = store.makeLink(room.id, 'ann', t0);
+  store.joinByLink(token, 'bob', t0 + 1000);
+  store.joinByLink(token, 'cat', t0 + 2000);
+  store.joinByLink(token, 'dan', t0 + 3000);
+  store.addBot(room.id, 'cat', { id: 'scout', name: 'Scout' }, t0 + 4000);
+  store.addBot(room.id, 'ann', { id: 'pip', name: 'Pip' }, t0 + 4000);
+
+  // Only the maker removes; not themselves (that is Leave), and only a member.
+  assert.throws(() => store.removeMember(room.id, 'bob', 'cat', t0 + 5000), (e) => e.status === 403);
+  assert.throws(() => store.removeMember(room.id, 'ann', 'ann', t0 + 5000), (e) => e.status === 400);
+  assert.throws(() => store.removeMember(room.id, 'ann', 'eve', t0 + 5000), (e) => e.status === 404);
+  const out = store.removeMember(room.id, 'ann', 'cat', t0 + 5000);
+  assert.deepEqual(out.bots.map((b) => b.id), ['scout']);
+  assert.deepEqual(out.uninvited, []);
+  assert.deepEqual(store.get(room.id).members.map((m) => m.account), ['ann', 'bob', 'dan']);
+  assert.deepEqual(store.get(room.id).bots.map((b) => b.id), ['pip']);
+  assert.equal(store.get(room.id).messages.at(-1).text, 'ann took cat out of the room, with Scout.');
+  assert.equal(store.get(room.id).messages.at(-1).kind, 'notice');
+  assert.throws(() => store.memberRoom(room.id, 'cat'), (e) => e.status === 404);
+  // The link stays: the maker shared it and still holds it.
+  assert.equal(store.link(room.id, 'ann', t0 + 6000).token, token);
+
+  // The maker leaves: bob, who joined first of the rest, holds the room; the link goes with ann.
+  const left = store.leave(room.id, 'ann', t0 + 7000);
+  assert.equal(left.gone, false);
+  assert.equal(store.get(room.id).by, 'bob');
+  assert.equal(store.get(room.id).messages.at(-1).text, 'ann left the room, with Pip. bob runs the room now.');
+  assert.equal(store.link(room.id, 'bob', t0 + 8000), null);
+  assert.ok(store.makeLink(room.id, 'bob', t0 + 8000).token);
+  store.removeMember(room.id, 'bob', 'dan', t0 + 9000);
+  assert.deepEqual(store.get(room.id).members.map((m) => m.account), ['bob']);
+  // Kept in the file.
+  assert.equal(rooms.open(dir).get(room.id).by, 'bob');
+  // Another member leaving hands nothing on.
+  const r2 = store.create('ann', 'R2', t0);
+  store.joinByLink(store.makeLink(r2.id, 'ann', t0).token, 'bob', t0 + 1000);
+  store.leave(r2.id, 'bob', t0 + 2000);
+  assert.equal(store.get(r2.id).by, 'ann');
+  assert.equal(store.get(r2.id).messages.at(-1).text, 'bob left the room.');
+  require('fs').rmSync(dir, { recursive: true, force: true });
+});
+
+test('the front door: the maker removes a member, who is told room_gone; a deleted maker hands the room on', async () => {
+  const a = await admin();
+  const jo = await owner('jo');
+  const kit = await owner('kit');
+  const joLive = events(jo);
+  const kitLive = events(kit);
+  try {
+    assert.equal((await jo.get('/front-door/session')).data.roomMembers, true);
+    const room = (await a.post('/front-door/rooms', { name: 'Kept small' })).data.room;
+    const token = (await a.post(`/front-door/rooms/${room.id}/link`, {})).data.link.url.split('join=')[1];
+    await jo.post(`/front-door/rooms/join/${token}`, {});
+    await kit.post(`/front-door/rooms/join/${token}`, {});
+    assert.equal((await jo.post(`/front-door/rooms/${room.id}/members/remove`, { account: 'kit' })).status, 403);
+    assert.equal((await a.post(`/front-door/rooms/${room.id}/members/remove`, { account: 'nobody' })).status, 404);
+    assert.equal((await a.post(`/front-door/rooms/${room.id}/members`, { account: 'kit' })).status, 404);
+    const out = await a.post(`/front-door/rooms/${room.id}/members/remove`, { account: 'kit' });
+    assert.equal(out.status, 200, out.text);
+    assert.deepEqual(out.data.room.members.map((m) => m.account), ['ann', 'jo']);
+    await waitFor(() => kitLive.got.some((e) => e.event === 'room_gone' && e.data.id === room.id), { what: 'room_gone for the removed' });
+    await waitFor(() => joLive.got.some((e) => e.event === 'room_message' && e.data.message.text === 'ann took kit out of the room.'), { what: 'the notice' });
+    assert.equal((await kit.get(`/front-door/rooms/${room.id}`)).status, 404);
+    // The maker's account is deleted: jo holds the room, and is told so live.
+    const lee = await owner('lee');
+    const r3 = (await lee.post('/front-door/rooms', { name: 'Lee made it' })).data.room;
+    const t3 = (await lee.post(`/front-door/rooms/${r3.id}/link`, {})).data.link.url.split('join=')[1];
+    await jo.post(`/front-door/rooms/join/${t3}`, {});
+    assert.equal((await a.post('/admin/accounts/lee/delete', { name: 'lee' })).status, 200);
+    await waitFor(() => joLive.got.some((e) => e.event === 'room' && e.data.room.id === r3.id && e.data.room.by === 'jo'), { what: 'jo holds the room' });
+    await waitFor(() => joLive.got.some((e) => e.event === 'room_message' && e.data.message.text === 'lee left the room. jo runs the room now.'), { what: 'the hand-over notice, live' });
+    assert.equal((await jo.post(`/front-door/rooms/${r3.id}/link`, {})).status, 200);
+  } finally { joLive.close(); kitLive.close(); }
+});

@@ -571,6 +571,7 @@
   "That isn't a room's invite link.": "这不是房间的邀请链接。",
   "{name} invites you": "{name} 邀请你",
   "invited by {name}": "由 {name} 邀请",
+  "Take {name} out of {room}? Their bots leave with them.": "要把 {name} 移出 {room} 吗？其机器人也会一起离开。",
   "Leave {name}?": "要离开 {name} 吗？",
   "The room and its messages go, for everyone in it.": "房间和其中的消息会对所有人删除。",
   "Your bots leave with you. The room stays with the others.": "你的机器人会和你一起离开。房间会留给其他人。",

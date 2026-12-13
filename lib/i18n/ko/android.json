@@ -571,6 +571,7 @@
   "That isn't a room's invite link.": "채팅방 초대 링크가 아니에요.",
   "{name} invites you": "{name}님이 초대했어요",
   "invited by {name}": "{name}님이 초대함",
+  "Take {name} out of {room}? Their bots leave with them.": "{name}님을 {room}에서 내보낼까요? 그 사람의 봇도 함께 나가요.",
   "Leave {name}?": "{name}에서 나갈까요?",
   "The room and its messages go, for everyone in it.": "채팅방과 메시지가 모든 참여자에게서 사라져요.",
   "Your bots leave with you. The room stays with the others.": "내 봇도 함께 나가요. 채팅방은 다른 참여자에게 남아요.",

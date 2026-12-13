@@ -1537,8 +1537,9 @@ const ROOM_ANSWER_MAX = 256 * 1024;
 // not be reached in time. A suspended or deleted account is not asked.
 // whileSuspended: the account's server is asked though the account is suspended (its deletion was just asked for, and
 // root's step hasn't stopped its server yet: eraseBoat).
-function askAccount(account, method, to, body, timeoutMs, answerMax = ROOM_ANSWER_MAX, { whileSuspended = false } = {}) {
+function askAccount(account, method, to, body, timeoutMs, answerMax = ROOM_ANSWER_MAX, { whileSuspended = false, signal = null } = {}) {
   if (!doors.accountExists(account) || (doors.isSuspended(account) && !whileSuspended)) return Promise.resolve({ status: 0, data: null });
+  if (signal?.aborted) return Promise.resolve({ status: 0, data: null });
   return new Promise((resolve) => {
     const text = body === null || body === undefined ? null : JSON.stringify(body);
     const headers = { ...ROOM_HEADERS(account), ...(text ? { 'content-type': 'application/json', 'content-length': Buffer.byteLength(text) } : {}) };
@@ -1555,6 +1556,12 @@ function askAccount(account, method, to, body, timeoutMs, answerMax = ROOM_ANSWE
     });
     up.on('timeout', () => up.destroy());
     up.on('error', () => resolve({ status: 0, data: null }));
+    // Aborted (a Stop in a room, #2294): the request is cut, and the account sees it gone.
+    if (signal) {
+      const cut = () => { up.destroy(); resolve({ status: 0, data: null }); };
+      signal.addEventListener('abort', cut, { once: true });
+      up.on('close', () => signal.removeEventListener('abort', cut));
+    }
     up.end(text || undefined);
   });
 }
@@ -1830,7 +1837,7 @@ function roomSaid(room, message) {
     if (message.kind === 'text' && (m.account !== message.account || message.bot)) askAccount(m.account, 'POST', '/api/room-notice', { room: { id: room.id, name: room.name }, message }, 10_000);
   }
 }
-const turns = roomTurns.create({ rooms: rooms || /** @type {any} */ ({}), ask: askAccount, changed: (room) => room && roomChanged(room), said: roomSaid, isOn: roomsOn });
+const turns = roomTurns.create({ rooms: rooms || /** @type {any} */ ({}), ask: (account, method, to, body, ms, { signal = null } = {}) => askAccount(account, method, to, body, ms, undefined, { signal }), changed: (room) => room && roomChanged(room), said: roomSaid, isOn: roomsOn });
 // What the accounts send to rooms after their owner's OK (ADR 067): collected every few seconds while rooms are on.
 if (rooms) turns.startCollecting(Number(process.env.BOT_DOT_ROOM_COLLECT_MS) || undefined);
 
@@ -1980,7 +1987,7 @@ async function roomRoutes(req, res, p) {
   }
   if (what === 'stop') {
     rooms.memberRoom(id, account);
-    turns.stop(id);
+    turns.stop(id, account);
     return send(res, 200, { ok: true });
   }
   return send(res, 404, { error: 'Not found' });

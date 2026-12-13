@@ -3,7 +3,11 @@
 // room-turn as #315 and #316 describe them).
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const http = require('http');
+const crypto = require('crypto');
 const passkey = require('./fixtures/soft-passkey');
 const { startFrontDoor, standIn } = require('./front-door-helpers');
 const { waitFor } = require('./helpers');
@@ -356,4 +360,118 @@ test('namedIn: names by the mention name, without case, outside code, each bot o
   const room = { bots: [{ account: 'a', id: '1', name: 'Fleet Doctor' }, { account: 'b', id: '2', name: 'fleet doctor' }, { account: 'a', id: '3', name: 'Scout' }] };
   assert.deepEqual(rooms.namedIn(room, '@fleetdoctor and @FleetDoctor, not `@Scout`, not x@Scout').map((b) => b.id), ['1', '2']);
   assert.deepEqual(rooms.namedIn(room, '```\n@Scout\n```\n@Scout.').map((b) => b.id), ['3']);
+});
+
+// #2290: each room is a file of its own under rooms/, so a change writes one room, not every room.
+// A store's folder for fn(dir), gone after.
+function withDir(prefix, fn) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  try { fn(dir); } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}
+test('each room is kept in a file of its own, mode 0600, and a change writes only that one', () => {
+  withDir('rooms-files-', (dir) => {
+    const store = rooms.open(dir);
+    store.setOn(true);
+    const a = store.create('ann', 'A');
+    const b = store.create('ann', 'B');
+    const file = (r) => path.join(dir, 'rooms', `${r.id}.json`);
+    for (const r of [a, b]) {
+      assert.equal(JSON.parse(fs.readFileSync(file(r), 'utf8')).name, r.name);
+      if (process.platform !== 'win32') assert.equal(fs.statSync(file(r)).mode & 0o777, 0o600);
+    }
+    const before = fs.statSync(file(b)).mtimeMs;
+    const bInode = fs.statSync(file(b)).ino;
+    store.post(a.id, 'ann', { text: 'hello' });
+    assert.equal(fs.statSync(file(b)).ino, bInode, 'the other room is not written again');
+    assert.equal(fs.statSync(file(b)).mtimeMs, before);
+    assert.equal(JSON.parse(fs.readFileSync(file(a), 'utf8')).messages.at(-1).text, 'hello');
+    assert.deepEqual(fs.readdirSync(path.join(dir, 'rooms')).sort(), [`${a.id}.json`, `${b.id}.json`].sort(), 'no temporary file is left');
+    // Read again: the switch and both rooms are there.
+    const again = rooms.open(dir);
+    assert.equal(again.isOn(), true);
+    assert.equal(again.messages(a.id, 'ann').messages.at(-1).text, 'hello');
+    // Deleting a room deletes its file; its last member leaving does too.
+    store.remove(a.id, 'ann');
+    assert.equal(fs.existsSync(file(a)), false);
+    store.leave(b.id, 'ann');
+    assert.equal(fs.existsSync(file(b)), false);
+    assert.deepEqual(rooms.open(dir).all(), []);
+  });
+});
+
+test('an old rooms.json is moved into a file per room on open, once, losing nothing', () => {
+  withDir('rooms-migrate-', (dir) => {
+    const old = rooms.open(path.join(dir, 'old'));
+    old.setOn(true);
+    const t0 = Date.now();
+    const r = old.create('ann', 'Kept');
+    old.invite(r.id, 'ann', 'bob', () => true);
+    old.addBot(r.id, 'ann', { id: 'scout', name: 'Scout' });
+    const { token } = old.makeLink(r.id, 'ann', t0);
+    old.post(r.id, 'ann', { text: 'first', key: 'k1' });
+    const kept = JSON.parse(JSON.stringify(old.get(r.id)));
+    fs.writeFileSync(path.join(dir, 'rooms.json'), JSON.stringify({ on: true, rooms: { [r.id]: kept } }), { mode: 0o600 });
+
+    const store = rooms.open(dir);
+    assert.equal(store.isOn(), true);
+    assert.deepEqual(store.get(r.id), kept);
+    assert.equal(store.linkPreview(token, 'cat', t0 + 1000).room.id, r.id);
+    assert.equal(store.post(r.id, 'ann', { text: 'first', key: 'k1' }).again, true, 'the resend keys came along');
+    assert.ok(fs.existsSync(path.join(dir, 'rooms', `${r.id}.json`)));
+    assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'rooms.json'), 'utf8')).rooms, undefined, 'rooms.json keeps only the switch');
+    // Once: a room deleted after the move does not come back from the old file.
+    store.remove(r.id, 'ann');
+    assert.equal(rooms.open(dir).get(r.id), null);
+  });
+});
+
+test('dropAccount writes the rooms it changed and deletes the ones it empties', () => {
+  withDir('rooms-drop-', (dir) => {
+    const store = rooms.open(dir);
+    const solo = store.create('ann', 'Solo');
+    const shared = store.create('ann', 'Shared');
+    store.invite(shared.id, 'ann', 'bob', () => true);
+    store.accept(shared.id, 'bob');
+    const out = store.dropAccount('ann');
+    assert.deepEqual(out.map((o) => o.gone).sort(), [false, true]);
+    assert.equal(fs.existsSync(path.join(dir, 'rooms', `${solo.id}.json`)), false);
+    const again = rooms.open(dir);
+    assert.equal(again.get(solo.id), null);
+    assert.deepEqual(again.get(shared.id).members.map((m) => m.account), ['bob']);
+  });
+});
+
+test("a post's write time does not grow with the number of large rooms", () => {
+  withDir('rooms-many-', (dir) => {
+    const text = 'x'.repeat(800);
+    const messages = Array.from({ length: rooms.KEPT }, (_, i) => ({ id: `${i}`.padStart(32, '0'), at: '2026-12-13T00:00:00.000Z', account: null, bot: null, text, mentions: [], kind: 'notice' }));
+    // A store of n rooms of KEPT messages of 800 characters each, from a rooms.json as it was before #2290, so a store
+    // that wrote every room on a change would write them all.
+    const store = (n) => {
+      const sub = path.join(dir, String(n));
+      const all = {};
+      for (let i = 0; i < n; i++) {
+        const id = crypto.randomBytes(16).toString('hex');
+        all[id] = { id, name: 'R', created: '2026-12-13T00:00:00.000Z', by: `a${i}`, members: [{ account: `a${i}`, joined: '2026-12-13T00:00:00.000Z' }], invites: [], bots: [], messages, keys: {} };
+      }
+      fs.mkdirSync(sub);
+      fs.writeFileSync(path.join(sub, 'rooms.json'), JSON.stringify({ on: true, rooms: all }), { mode: 0o600 });
+      return rooms.open(sub);
+    };
+    // The median of a few posts into one room, timed.
+    const time = (s) => {
+      const r = s.all().find((x) => x.by === 'a0');
+      const ts = [];
+      for (let i = 0; i < 9; i++) {
+        const t = process.hrtime.bigint();
+        s.post(r.id, 'a0', { text });
+        ts.push(Number(process.hrtime.bigint() - t) / 1e6);
+      }
+      return ts.sort((x, y) => x - y)[4];
+    };
+    const few = time(store(2));
+    const many = time(store(50));
+    // Written whole, 25 times the rooms took about 25 times as long; a room's own file takes the same.
+    assert.ok(many < few * 4 + 5, `a post took ${few.toFixed(2)} ms beside 2 rooms and ${many.toFixed(2)} ms beside 50`);
+  });
 });

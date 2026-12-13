@@ -203,6 +203,7 @@ test('an owner adds only their own bot that its settings let in (an older accoun
   assert.equal(turn[0].headers['x-botdot-account'], 'ann');
   assert.equal(turn[0].body.bot, 'scout');
   assert.deepEqual(turn[0].body.room, { id: room.id, name: 'Mixed' });
+  assert.deepEqual(turn[0].body.bots, [{ account: 'ann', name: 'Scout', id: 'scout' }, { account: 'eve', name: 'Helper Bee' }], "the room's bots, for its turn to name, another account's without its id (#2295)");
   const last = turn[0].body.messages.at(-1);
   assert.deepEqual({ ...last, at: undefined }, { account: 'ann', name: 'ann', bot: false, text: sent.data.message.text, at: undefined });
   assert.ok(turn[0].body.messages.every((m) => !/joined|added/.test(m.text)), 'no notices in a transcript');
@@ -211,7 +212,7 @@ test('an owner adds only their own bot that its settings let in (an older accoun
 
   // eve mentions ann's bot, which answers only ann: no turn, a notice. eve's bot answers anyone.
   const before2 = turnsAsked.length;
-  await eve.post(`/front-door/rooms/${room.id}/messages`, { text: '@Scout and @HelperBee, hi' });
+  await eve.post(`/front-door/rooms/${room.id}/messages`, { text: '@Scout and @helper bee, hi' });
   await waitFor(async () => (await messagesOf(eve, room.id)).some((m) => m.bot?.id === 'helper'), { what: "Helper Bee's reply" });
   await waitFor(async () => (await messagesOf(eve, room.id)).some((m) => m.kind === 'notice' && m.text === 'Scout · ann answers only ann here.'), { what: 'the refusal notice' });
   assert.deepEqual(turnsAsked.slice(before2).map((t) => `${t.account}/${t.body.bot}`), ['eve/helper']);
@@ -493,5 +494,37 @@ test("a post's write time does not grow with the number of large rooms", () => {
     const many = time(store(50));
     // Written whole, 25 times the rooms took about 25 times as long; a room's own file takes the same.
     assert.ok(many < few * 4 + 5, `a post took ${few.toFixed(2)} ms beside 2 rooms and ${many.toFixed(2)} ms beside 50`);
+  });
+});
+
+test('namedIn reads a whole name as a group does: words apart, any case, the longest name wins (#2295)', () => {
+  const room = { bots: [{ account: 'a', id: '1', name: 'Claude' }, { account: 'a', id: '2', name: 'Claude Coder' }, { account: 'b', id: '3', name: 'claude coder' }] };
+  assert.deepEqual(rooms.namedIn(room, 'Over to @Claude Coder, please').map((b) => b.id), ['2', '3']);
+  assert.deepEqual(rooms.namedIn(room, '@claude   CODER and @Claude').map((b) => b.id), ['2', '3', '1']);
+  assert.deepEqual(rooms.namedIn(room, '@Claude\nCoder').map((b) => b.id), ['1'], 'not across a line break');
+  assert.deepEqual(rooms.namedIn(room, '`@Claude Coder`').map((b) => b.id), [], 'not inside code');
+});
+
+// The same reading as every app's (test/fixtures/mentions.json): its cases that name bots alone.
+const table = require('./fixtures/mentions.json');
+for (const c of table.cases) {
+  const world = table.worlds[c.world];
+  if (!c.matches || world.all || /ChiefOfStaff/i.test(c.text) || !c.matches.every((m) => m.kind === 'bot')) continue;
+  test(`namedIn, as the mentions table: ${c.name}`, () => {
+    const room = { bots: (world.bots || []).map((b) => ({ account: 'a', id: b.id, name: b.name })) };
+    assert.deepEqual(rooms.namedIn(room, c.text).map((b) => b.id), [...new Set(c.matches.map((m) => m.bot))]);
+  });
+}
+
+test("a bot's reply that names another by its whole name hands on to it, and never to itself (#2295)", () => {
+  withDir('rooms-named-', (dir) => {
+    const store = rooms.open(dir);
+    store.setOn(true);
+    const room = store.create('bob', 'Garden club');
+    store.addBot(room.id, 'bob', { id: 'b1', name: 'Scout' });
+    store.addBot(room.id, 'bob', { id: 'b2', name: 'Claude Coder' });
+    const r = store.reply(room.id, { account: 'bob', id: 'b1' }, 'Over to @claude coder, and @Scout is me.');
+    assert.deepEqual(r.named.map((b) => b.id), ['b2']);
+    assert.deepEqual(r.message.mentions, [{ account: 'bob', bot: 'b2', name: 'Claude Coder' }]);
   });
 });

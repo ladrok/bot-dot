@@ -35,12 +35,16 @@ test('a body that is not a room turn is a 400', () => {
     body({ messages: [msg({ account: 'Ann!' })] }), body({ messages: [msg({ name: '' })] }), body({ messages: [msg({ bot: 'no' })] }),
     body({ messages: [msg({ text: 'x'.repeat(4001) })] }), body({ messages: [msg({ at: 5 })] }),
     body({ after: 'x' }), body({ after: [msg({ bot: 'no' })] }), body({ after: Array.from({ length: 21 }, () => msg()) }),
+    body({ bots: 'Scout' }), body({ bots: [{ account: 'ann', id: '', name: 'Scout' }] }), body({ bots: [{ account: 'ann', id: 5, name: 'Scout' }] }), body({ bots: [{ account: 'Ann!', id: 'b1', name: 'Scout' }] }),
+    body({ bots: [{ account: 'ann', id: 'b1', name: '' }] }), body({ bots: Array.from({ length: 31 }, () => ({ account: 'ann', id: 'b1', name: 'Scout' })) }),
   ];
   for (const b of bads) assert.throws(() => roomTurn.check(b), (e) => e.status === 400, JSON.stringify(b)?.slice(0, 80));
   const ok = roomTurn.check({ ...body(), extra: 1, messages: [{ ...msg(), extra: 2 }] });
   assert.deepEqual(ok, body(), 'only what is named is kept');
   assert.deepEqual(roomTurn.check(body({ after: [] })), body(), 'no replies before the turn is none');
   assert.deepEqual(roomTurn.check(body({ after: [{ ...msg({ bot: true, name: 'Ant' }), extra: 3 }] })).after, [msg({ bot: true, name: 'Ant' })]);
+  const bots = [{ account: 'bob', name: 'Scout', id: 'b1' }, { account: 'ann', name: 'Claude Coder' }];
+  assert.deepEqual(roomTurn.check(body({ bots: bots.map((b) => ({ ...b, emoji: 'x' })) })).bots, bots, "the room's bots, when the front door sends them (#2295)");
 });
 
 test('a turn after other bots answered the message reads their replies and repeats none of them (#2289)', () => {
@@ -78,6 +82,21 @@ test('the prompt holds the name, the description and the room as outside content
   // A text that holds the mark gets another.
   const other = roomTurn.prompt(SCOUT, roomTurn.check(body({ messages: [msg({ text: 'abcdef0123456789' })] })), 'bob', 'abcdef0123456789');
   assert.doesNotMatch(other, /\[botdot abcdef0123456789 ·/);
+});
+
+test("the prompt lists the room's bots with their mentions and says how to hand on, as a group's does (#2295)", () => {
+  const bots = [{ account: 'bob', name: 'Scout', id: 'b1' }, { account: 'ann', name: 'Claude Coder' }];
+  const p = roomTurn.prompt(SCOUT, roomTurn.check(body({ bots })), 'bob', 'abcdef0123456789');
+  assert.match(p, /\[botdot abcdef0123456789 · a bot of the room: you\] Scout \(@Scout\) · bob/);
+  assert.match(p, /\[botdot abcdef0123456789 · a bot of the room\] Claude Coder \(@ClaudeCoder\) · ann/);
+  assert.match(p, /exactly as in the brackets in the list above, in one word \(the bot "Claude Coder \(@ClaudeCoder\)" is named "@ClaudeCoder", never "@Claude Coder"\)/);
+  const c = roomTurn.runContext(roomTurn.check(body({ bots, messages: [msg(), msg({ account: 'bob', name: 'bob' })] })), 'bob', 'abcdef0123456789');
+  assert.match(c, /\[botdot abcdef0123456789 · a bot of the room: you\] Scout \(@Scout\) · bob/);
+  assert.match(c, /\[botdot abcdef0123456789 · a bot of the room\] Claude Coder \(@ClaudeCoder\) · ann/);
+  assert.match(c, /in one word/);
+  // Alone in the room, or from an older front door that sends no bots: nobody to hand on to.
+  assert.doesNotMatch(roomTurn.prompt(SCOUT, roomTurn.check(body({ bots: bots.slice(0, 1) })), 'bob'), /in one word/);
+  assert.doesNotMatch(roomTurn.prompt(SCOUT, roomTurn.check(body()), 'bob'), /a bot of the room|in one word/);
 });
 
 test('a turn asks the room settings with who wrote the last message, then Claude, and sends the reply back cut', async () => {

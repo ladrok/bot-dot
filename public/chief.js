@@ -302,7 +302,7 @@ function wireComposer(form, onSend, uploadTo, chat, reference = () => null) {
     failed = sent || null;
   };
   // Keep the actual file objects: an upload can finish while its chat is away.
-  let key = uploadTo?.();
+  let key = uploadTo?.() ?? chat; // shared rooms have a chat but no file uploads
   form._draft = () => ({ text: ta.value, files: form._files || [], failed, note: form.querySelector('.send-note')?.textContent });
   form._restore = draft => {
     ta.value = withFailed(ta.value, draft?.text || '');

@@ -361,6 +361,7 @@ if (!SOCKETS) {
 const PORT = Number(process.env.FRONT_DOOR_PORT) || 4700;
 const HOST = process.env.FRONT_DOOR_HOST || '127.0.0.1';
 const chatgpt = require('./lib/chatgpt-loopback');
+const pushSession = require('./lib/front-door/push-session');
 const chatgptPort = chatgpt.localPort({ origin: ORIGIN, host: HOST, port: PORT, account: ONE_ACCOUNT, managed: MANAGED });
 const COOKIE = 'botdot_session';
 const BODY_MAX = 64 * 1024;
@@ -1017,13 +1018,28 @@ function handoffOf(body, res) {
   }
   return { challenge: body.handoff };
 }
+// Removing delivery is best effort. Even if the account is stopped, the
+// front door has already ended access to every pending preview.
+function endBrowserSession(session) {
+  if (!session) return;
+  const account = doors.sessionAccount(session, Date.now(), { touch: false });
+  doors.endSession(session);
+  if (account) void askAccount(account, 'POST', '/api/push/end', { session: pushSession.fingerprint(session) }, 2000);
+}
+
+function endAllSessions(account) {
+  const count = doors.endAccountSessions(account);
+  void askAccount(account, 'POST', '/api/push/end', { session: null }, 2000);
+  return count;
+}
+
 // `account` is signed in, in `app`: its session's cookie, or for a native app's browser, the code that hands it on.
 // A cookie replaces the one this browser had, whose session ends with it (#466: another account, signed in on top).
 function signedIn(req, res, status, account, app, handoff) {
   doors.seen(account);
   if (!handoff.challenge) {
     const before = sessionOf(req);
-    if (before) doors.endSession(before);
+    if (before) endBrowserSession(before);
     return send(res, status, { ok: true, account }, { 'Set-Cookie': sessionCookie(doors.newSession(account, app)) });
   }
   if (handoffs.size >= HANDOFFS_MAX) handoffs.delete(handoffs.keys().next().value);
@@ -1174,7 +1190,7 @@ async function signInRoutes(req, res, p) {
     return send(res, 200, { ok: true, account: waiting.account }, { 'Set-Cookie': sessionCookie(doors.newSession(waiting.account, waiting.app)) });
   }
   if (p === '/sign-out' && req.method === 'POST') {
-    doors.endSession(sessionOf(req));
+    endBrowserSession(sessionOf(req));
     return send(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie(null) });
   }
   // "Sign out everywhere" (Settings, on the web page and in the apps): every session of this session's account ends,
@@ -1184,7 +1200,7 @@ async function signInRoutes(req, res, p) {
     if (!account) return send(res, 401, { error: 'Sign in first.', signIn: '/sign-in' });
     // The review demo's code is shared by every store reviewer: one of them must not sign the others out.
     if (doors.isDemo(account)) return send(res, 403, { error: DEMO_KEPT_SIGNED_IN });
-    const ended = doors.endAccountSessions(account);
+    const ended = endAllSessions(account);
     console.log(`[front door] account ${account} signed out everywhere (${ended} session${ended === 1 ? '' : 's'})`);
     return send(res, 200, { ok: true, ended }, { 'Set-Cookie': sessionCookie(null) });
   }
@@ -2426,7 +2442,7 @@ async function accountAction(req, res, name, action) {
   // "Sign out everywhere" (#914): every session of the account, in every app, ends; the passkeys stay. On the admin's
   // own account the admin is signed out too (the page asks first).
   if (action === 'sign-out') {
-    const ended = doors.endAccountSessions(name);
+    const ended = endAllSessions(name);
     console.log(`[front door] the admin signed the account ${name} out everywhere (${ended} session${ended === 1 ? '' : 's'})`);
     audited('sign-out', { account: name, detail: `${ended} session${ended === 1 ? '' : 's'}` });
     const self = name === ADMIN;
@@ -2450,7 +2466,7 @@ async function accountAction(req, res, name, action) {
 // and the Chief's key belongs to the Chief's tools inside the account, which never come through here. A phone's upload
 // (ADR 165) is the front door's alone to mark.
 // The sandbox's request for a file (#399) and its address are the front door's alone to say, too.
-const PASSED_OFF = new Set([chatgpt.HEADER, 'x-botdot-account', 'x-botdot-drop', 'x-botdot-link', 'x-botdot-room', 'x-chief-key', 'x-botdot-sandbox', 'x-botdot-sites', 'connection', 'keep-alive', 'proxy-connection', 'upgrade']);
+const PASSED_OFF = new Set([chatgpt.HEADER, pushSession.HEADER, 'x-botdot-account', 'x-botdot-drop', 'x-botdot-link', 'x-botdot-room', 'x-chief-key', 'x-botdot-sandbox', 'x-botdot-sites', 'connection', 'keep-alive', 'proxy-connection', 'upgrade']);
 function headersFor(req, account) {
   const out = {};
   for (const [k, v] of Object.entries(req.headers)) if (!PASSED_OFF.has(k)) out[k] = v;
@@ -2458,6 +2474,11 @@ function headersFor(req, account) {
   if (cookie) out.cookie = cookie; else delete out.cookie;
   out['x-forwarded-proto'] = ORIGIN.protocol.slice(0, -1);
   out['x-botdot-account'] = account;
+  // A non-credential for matching a notification to the signed-in browser (ADR 364).
+  const session = sessionOf(req);
+  if (session && req.url.startsWith('/api/push/')) {
+    out[pushSession.HEADER] = pushSession.fingerprint(session);
+  }
   if (chatgptPort && account === ONE_ACCOUNT) out[chatgpt.HEADER] = String(chatgptPort);
   if (SITES_ORIGIN) out['x-botdot-sites'] = SITES_ORIGIN.origin;
   return out;
@@ -2637,8 +2658,10 @@ const server = http.createServer({ requestTimeout: 0, headersTimeout: 60_000 }, 
     const connect = ownPcLink.connectOf(p);
     if (connect) return takeConnect(req, res, connect);
     if (ownPcLink.linkOf(p)) { req.resume(); return send(res, 426, { error: "This is the address of an own PC's connector, which dials it as a WebSocket." }, { Upgrade: 'websocket' }); }
-    const account = doors.sessionAccount(sessionOf(req));
-    if (account) doors.seen(account);
+    // A worker fetching a preview is not a visit and must not extend an idle session.
+    const visit = p !== '/api/push/preview';
+    const account = doors.sessionAccount(sessionOf(req), Date.now(), { touch: visit });
+    if (account && visit) doors.seen(account);
     if (account && isAdmin) return await adminRoutes(req, res, p, account);
     // A suspended account: its owner is told that and nothing else, whatever they ask, until the admin resumes it.
     if (account && doors.isSuspended(account)) {

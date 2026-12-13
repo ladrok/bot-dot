@@ -174,3 +174,37 @@ test('Activity includes group replies even when features are learned after the f
   const { activity } = await history([{ id: 'group-reply', groupId: 'team' }], { groups: null });
   assert.deepEqual(activity, ['group-reply']);
 });
+
+test('a slow group list never holds the bot list or replaces a later refresh', async () => {
+  const p = page();
+  let release;
+  p.ctx.loadGroups = () => new Promise(resolve => { release = resolve; });
+  const first = p.ctx.refresh();
+  await p.answerAll('old');
+  assert.equal(p.state.bots?.[0].id, 'old');
+  await first;
+  p.ctx.loadGroups = async () => [{ id: 'new' }];
+  const next = p.ctx.refresh();
+  await p.answerAll('new');
+  await next;
+  release([{ id: 'old' }]);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(p.state.groups[0].id, 'new');
+  assert.equal(p.state.bots[0].id, 'new');
+});
+
+test('a group opened directly starts reporting once its delayed row can draw', async () => {
+  const p = page();
+  let release;
+  const reports = [];
+  p.ctx.loadGroups = () => new Promise(resolve => { release = resolve; });
+  p.ctx.syncRead = () => reports.push(p.state.groups[0].id);
+  const first = p.ctx.refresh();
+  await p.answerAll('bots');
+  await first;
+  Object.assign(p.state, { view: 'group', groupId: 'team' });
+  assert.deepEqual(reports, []);
+  release([{ id: 'team' }]);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(reports, ['team']);
+});

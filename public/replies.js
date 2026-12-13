@@ -8,7 +8,7 @@ let lastPresence = 0;
 let presenceChat = null;
 const presencePage = Unread.appId().slice(4); // this page among the account's pages in use
 const chatInView = () => (state.view === 'chief' && state.chatId && $('#chat-thread')?.dataset.chat === state.chatId ? `chief:${state.chatId}` : state.view === 'bot' && state.botId ? `bot:${state.botId}`
-  : state.view === 'group' && state.groupId ? `group:${state.groupId}` : null);
+  : state.view === 'group' && state.groupId && $('#view-group')?.dataset.group === state.groupId ? `group:${state.groupId}` : null);
 // The panel beside the chat leaves it on screen. In a column too narrow for both, the style takes the
 // chat away under the panel: it is not on screen then, as it was not under the settings page.
 const chatView = () => $(state.view === 'chief' ? '#view-chief' : state.view === 'group' ? '#view-group' : '#view-bot');
@@ -117,7 +117,9 @@ function syncRead() {
   if (chat) hid = false;
   if (chat === readChat) return;
   readChat = chat;
-  if (!chat) { report.show(null); return; }
+  // Stop repeating the old chat immediately, even when the next lookup is slow.
+  report.show(null);
+  if (!chat) return;
   Push.clear(window, chat); // its notifications on this device go (push.js)
   // It came on screen: place the line from what the server says is new, then say the chat is being read.
   placeNewLine(chat, unreadKnown(chat), !stayed);

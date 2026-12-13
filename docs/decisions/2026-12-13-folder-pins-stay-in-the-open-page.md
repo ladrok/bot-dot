@@ -1,0 +1,1 @@
+2026-12-13: Keep pinned folder paths in the open web page so reopening Files keeps them and leaving the page discards them. Existing browser keys have no owner and are removed. A key based on the account name alone would leave paths on a shared device after sign-out and could be reused by a new account of the same name. (#2296)

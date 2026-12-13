@@ -887,3 +887,29 @@ test('web: a card of questions drawn without its reply keeps no draft, and every
   const chief = fs.readFileSync(path.join(__dirname, '..', 'android', 'app', 'src', 'main', 'java', 'dev', 'botdot', 'app', 'ui', 'ChiefScreen.kt'), 'utf8');
   for (const call of chief.match(/\bQuestions\(m\.[^{]*/g)) assert.match(call, /of = /, call);
 });
+
+test('a late failure in a shared room is restored only in that room', async () => {
+  const { ctx } = box(async () => {});
+  ctx.wireMentions = () => null;
+  ctx.boxMarks = () => [];
+  const room = (id, send) => {
+    const form = element({ '.send-btn': element(), '.send-note': element() }, { text: element({}, { scrollHeight: 22 }) });
+    ctx.wireComposer(form, send, null, 'room:' + id);
+    return form;
+  };
+  let fail, original, retried;
+  const a = room('a', (_, files, key) => new Promise((resolve, reject) => { original = key; fail = reject; }));
+  a.text.value = 'For A alone';
+  const sending = a.onsubmit({ preventDefault() {} });
+  a.isConnected = false;
+  room('b');
+  fail(unreached());
+  await sending;
+  assert.equal(room('c').text.value, '');
+  const back = room('a', async (_, files, key) => { retried = key; });
+  assert.equal(back.text.value, 'For A alone');
+  await back.onsubmit({ preventDefault() {} });
+  assert.ok(original);
+  assert.equal(retried, original);
+  assert.equal(room('a').text.value, '');
+});

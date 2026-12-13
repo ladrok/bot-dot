@@ -42,6 +42,7 @@ class ChiefChatDraftTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
     private val app get() = rule.activity.application as BotDotApp
     private val server = MockWebServer()
+    private val reads = CopyOnWriteArrayList<String>()
     private val messages = CopyOnWriteArrayList<RecordedRequest>()
     private val release = CountDownLatch(1)
     private val waiting = CountDownLatch(1)
@@ -52,6 +53,14 @@ class ChiefChatDraftTest {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val path = request.url.encodedPath
+                if (path == "/api/read") {
+                    reads += request.body!!.utf8()
+                    return MockResponse.Builder().body("""{"ok":true,"repeatMs":10000}""").build()
+                }
+                if (path == "/api/version") return MockResponse.Builder().body("""{"features":["unread"]}""").build()
+                if (path == refuse && request.url.queryParameter("limit") == "1") {
+                    return MockResponse.Builder().body("""{"id":"work","unread":1,"firstUnread":0,"messages":[{"role":"chief","text":"Hello work."}]}""").build()
+                }
                 if (path.endsWith("/messages")) messages += request
                 if (path == hold) {
                     waiting.countDown()
@@ -115,6 +124,24 @@ class ChiefChatDraftTest {
         val attachments = body.getJSONArray("attachments")
         assertEquals(files.toList(), List(attachments.length()) { attachments.getJSONObject(it).getString("file") })
         return body.getString("key").also { assertTrue(it.isNotBlank()) }
+    }
+
+    @Test fun aFailedOpenReportsNothingUntilRetryShowsTheChat() {
+        refuse = "/api/chief/chats/work"
+        rule.runOnIdle {
+            app.resumed.value = true
+            app.store.version.set(dev.botdot.app.data.VersionInfo(features = listOf("unread")))
+        }
+        launchChief("work", false, "")
+        see("Try again")
+        rule.waitForIdle()
+        assertTrue(reads.isEmpty())
+        assertTrue(app.notifier.visibleChat != "chief:work")
+        refuse = ""
+        open("Try again")
+        see("Hello work.")
+        rule.waitUntil(10_000) { rule.waitForIdle(); reads.isNotEmpty() }
+        assertEquals("chief:work", JSONObject(reads.first()).getString("chat"))
     }
 
     @Test fun switchingBackRestoresTheTextAndFileOnce() {

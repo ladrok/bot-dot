@@ -1482,7 +1482,17 @@ async function readAll() {
     const skillLib = loadSkillLib(); // for mentions
     loadMentionPages(); // for mentions of pages (#473)
     loadMentionProjects(); // and of projects (#700)
-    const groupsRead = loadGroups(); // the groups, beside the bots (groups.js): never rejects
+    // A slow group list must not block Home. Publish each answer only while this
+    // refresh is current, including when another refresh took over after a timeout.
+    loadGroups(latest).then(groups => {
+      if (!latest()) return;
+      const changed = JSON.stringify(groups) !== JSON.stringify(state.groups);
+      state.groups = groups;
+      if (state.botsKnown && (changed || state.view === 'group')) {
+        render();
+        if (state.view === 'group') syncRead();
+      }
+    });
     // The computers' state comes on its own (#1107): a slow docker never holds the list back.
     const computersRead = api('/computers').catch(() => null);
     const t0 = Date.now(); // when the Chief's read began: the first after coming back settles the catch-up line (catch-up.js)
@@ -1491,7 +1501,7 @@ async function readAll() {
     // a message is then drawn as a mention.
     if (!state.skillLib && skillLib) skillLib.then(() => { if (latest() && state.skillLib) render(); });
     if (!latest()) return; // a read that hung, and a newer one began
-    Object.assign(state, { bots, botsKnown: true, runs, activity, chats: chief.chats, chiefBusy: chief.busy, chiefUnread: Unread.count(chief), catchUpLine: chief.catchUp || null, groups: await groupsRead });
+    Object.assign(state, { bots, botsKnown: true, runs, activity, chats: chief.chats, chiefBusy: chief.busy, chiefUnread: Unread.count(chief), catchUpLine: chief.catchUp || null });
     if (typeof catchUp !== 'undefined') catchUp.settle(chief.catchUp, t0);
     if (takeChiefName(chief.chief?.name)) drawChiefName();
     if (state.view === 'group' && state.groupId) loadGroupChat(state.groupId);

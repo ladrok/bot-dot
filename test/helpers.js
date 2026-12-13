@@ -226,7 +226,7 @@ async function startServer({ dir, env = {}, broker = false, wait = true, account
 // (/call/<account>/<bot>/<job>) and a phone's upload (/drop/<account>/<token>) are passed on as the real one passes them
 // (lib/front-door/calls.js, drops.js), without their limits.
 async function frontDoorStandIn(socketPath, account, local) {
-  const headersOf = (req) => { const h = { ...req.headers, 'x-forwarded-proto': 'http', 'x-botdot-account': account }; delete h['x-botdot-drop']; delete h['x-botdot-link']; delete h['x-botdot-chatgpt-port']; if (local) h['x-botdot-chatgpt-port'] = String(server.address().port); return h; };
+  const headersOf = (req) => { const h = { ...req.headers, 'x-forwarded-proto': 'http', 'x-botdot-account': account, 'x-botdot-push-session': 'test-session' }; delete h['x-botdot-drop']; delete h['x-botdot-link']; delete h['x-botdot-chatgpt-port']; if (local) h['x-botdot-chatgpt-port'] = String(server.address().port); return h; };
   const server = http.createServer((req, res) => {
     const pathname = new URL(req.url, 'http://x').pathname;
     const call = frontDoorCalls.callOf(pathname);

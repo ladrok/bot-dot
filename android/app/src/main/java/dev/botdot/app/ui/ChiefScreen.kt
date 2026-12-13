@@ -160,13 +160,15 @@ fun ChiefScreen(app: BotDotApp, startChatId: String, shared: List<Uri>, sharedTe
         snapshotFlow { listState.layoutInfo.let { (it.visibleItemsInfo.lastOrNull()?.index ?: 0) >= it.totalItemsCount - 4 } }
             .collect { near -> if (near) vm.loadOlder() }
     }
-    DisposableEffect(chatId) {
-        val key = "chief:$chatId"
-        app.notifier.visibleChat = key
-        onDispose { if (app.notifier.visibleChat == key) app.notifier.visibleChat = null }
+    // The one-message unread lookup can succeed even when the page itself failed.
+    // Leave notifications and the read position alone until this chat is visible.
+    val covered = LocalChatCovered.current
+    val visibleChat = chat?.takeIf { it.id == chatId && !covered }?.let { "chief:${it.id}" }
+    DisposableEffect(visibleChat) {
+        if (visibleChat != null) app.notifier.visibleChat = visibleChat
+        onDispose { if (app.notifier.visibleChat == visibleChat) app.notifier.visibleChat = null }
     }
-    // New replies, as in a bot's chat. A chat that was just started here is reported as soon as it exists.
-    NewReplies(app, chatId?.let { "chief:$it" }, chats.firstOrNull { it.id == chatId }?.unread ?: 0, arrive = { vm.arrive() }, leave = { vm.leave() }) {
+    NewReplies(app, visibleChat, chats.firstOrNull { it.id == chatId }?.unread ?: 0, arrive = { vm.arrive() }, leave = { vm.leave() }) {
         if (app.jump != null || !vm.reachNew()) return@NewReplies // a search match is where the chat opens
         listState.showFromTop {
             val now = vm.chat ?: return@showFromTop null

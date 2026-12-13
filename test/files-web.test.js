@@ -23,7 +23,7 @@ const LIST = {
   ],
 };
 
-function page({ answers = {}, features = ['files-explorer', 'document-viewer', 'projects'], confirmed = true, prompted = null, bots = [], computers = {} } = {}) {
+function page({ storage, answers = {}, features = ['files-explorer', 'document-viewer', 'projects'], confirmed = true, prompted = null, bots = [], computers = {} } = {}) {
   const calls = []; const toasts = []; const asked = [];
   const ctx = vm.createContext({
     api: async (url, opts = {}) => {
@@ -35,7 +35,7 @@ function page({ answers = {}, features = ['files-explorer', 'document-viewer', '
     },
     esc, toast: (t, bad) => toasts.push([t, !!bad]), askFirst: async (t) => { asked.push(t); return confirmed; }, askName: async (t) => { asked.push(t); return prompted; },
     fmtSize: (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : n >= 1024 ? `${Math.round(n / 1024)} KB` : `${n} B`),
-    state: { features, bots, computers }, Date, encodeURIComponent, setTimeout, clearTimeout, localStorage: { getItem: () => null, setItem() {} },
+    state: { features, bots, computers }, Date, encodeURIComponent, setTimeout, clearTimeout, localStorage: storage || { getItem: () => null, setItem() {} },
     matchMedia: () => ({ matches: false }), ...words,
   });
   vm.runInContext(`${read('files.js')}\nthis.Files = Files;`, ctx);
@@ -173,4 +173,20 @@ test("web: a project's folder (#702) opens alone, at its top, under the project'
   assert.equal(JSON.stringify(F.places(c)), JSON.stringify([{ root: 'project', project: 'Fernhill Shop' }]));
   assert.equal(F.canDo(c, LIST.entries.find((e) => e.name === 'prices.csv')).del, true);
   assert.equal(F.canDo(c, LIST.entries.find((e) => e.name === 'prices.csv')).keep, false);
+});
+
+test('a different account opening the Chief’s Files gets no old pinned folder names', async () => {
+  const store = new Map([['botdot-files-pins:_chief', JSON.stringify([{ root: 'server', path: 'Private' }])]]);
+  const storage = { getItem: k => store.get(k), setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) };
+  const chief = { id: '_chief', base: '/chief', name: 'Chief' };
+  const a = page({ storage }).F;
+  await a.open(chief);
+  assert.doesNotMatch(a.html(a.now()), /Private/);
+  a.now().sel = new Set(['notes']);
+  await a.act({ dataset: { fx: 'pin-folder' } });
+  await a.open(chief);
+  assert.equal(a.now().pins.length, 1);
+  const b = page({ storage }).F;
+  await b.open(chief);
+  assert.equal(b.now().pins.length, 0);
 });

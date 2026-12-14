@@ -1,267 +1,248 @@
-// README screenshots of botdot's web page, from a staged demo scene.
-// Run from the repository's root: [SCHEME=light|dark|both] node docs/screenshots/scene.cjs <raw dir>, then node docs/screenshots/frame.cjs <raw dir> docs/screenshots
-// A real botdot server with the tests' stand-in Claude (test/fixtures/fake-claude.js) and scratch data. Only the data
-// is staged; every pixel is the app's own code. Server and browser clock: Europe/Brussels.
+// Real web UI, the test server's stand-in model and a throwaway account. No keys, devices or photo library needed.
+// With Playwright and its Chromium available to Node (locally or via NODE_PATH), run from the repository root:
+// SCHEME=both node docs/screenshots/scene.cjs /tmp/botdot-raw
+// node docs/screenshots/frame.cjs /tmp/botdot-raw docs/screenshots
+// For a single theme use SCHEME=light or dark (default). ONLY=web-board.png,phone-board.png selects shots.
+// Keep the separate Needs you and Drive Watch chats in the raw set for the launch gallery.
 process.env.TZ = 'Europe/Brussels';
 const fs = require('node:fs');
 const path = require('node:path');
-const ROOT = path.resolve(__dirname, '..', '..');
-const { chromium } = require(require.resolve('playwright', { paths: [ROOT, process.cwd()] }));
-const { startServer, makeBot, self, waitFor, writeData } = require(path.join(ROOT, 'test', 'helpers'));
-const { shortName } = require(path.join(ROOT, 'public', 'mentions.js'));
+const { chromium } = require(require.resolve('playwright', { paths: [__dirname, process.cwd()] }));
+const { startServer, makeBot, self, waitFor } = require('../../test/helpers');
+const { shortName } = require('../../public/mentions');
 
-const BASE_OUT = path.resolve(process.argv[2] || '.');
-fs.mkdirSync(BASE_OUT, { recursive: true });
-const ENV = { TZ: 'Europe/Brussels' };
-// The system's scheme the browser reports (#1854): SCHEME=light or SCHEME=dark (the default; the README's screenshots are
-// dark), or SCHEME=both: every picture in both schemes, the dark ones in <raw dir>/dark and the light in <raw dir>/light.
-const SCHEMES = process.env.SCHEME === 'both' ? ['dark', 'light'] : [process.env.SCHEME === 'light' ? 'light' : 'dark'];
-const only = process.env.ONLY ? process.env.ONLY.split(',') : null;
-const want = (name) => !only || only.includes(name);
+const output = path.resolve(process.argv[2] || '.');
+const schemes = process.env.SCHEME === 'both' ? ['dark', 'light'] : [process.env.SCHEME === 'light' ? 'light' : 'dark'];
+const only = process.env.ONLY?.split(',');
+const fence = (type, data) => `\`\`\`${type}\n${JSON.stringify(data)}\n\`\`\``;
 
-// "This morning": today at 07:00 here, or yesterday's when it is not 08:00 yet.
-const morning = (() => { const d = new Date(); if (d.getHours() < 8) d.setDate(d.getDate() - 1); d.setHours(7, 0, 0, 0); return d.getTime(); })();
-const at = (min) => new Date(morning + min * 60_000).toISOString();
-const ICONS = { 'News Monitor': 'news', 'Home Helper': 'home', 'Inbox Triage': 'inbox', 'Weekly Planner': 'calendar', 'Recipe Finder': 'food', 'Server Watch': 'server', 'Reno Planner': 'tasks', 'Quote Chaser': 'receipt', 'Style Scout': 'palette' };
-const fence = (type, v) => `\`\`\`${type}\n${JSON.stringify(v)}\n\`\`\``;
-
-const NEWS_1 = `**Good morning! Three things worth knowing today**
-
-1. **Rail strike called off.** The unions reached a deal late last night, so trains run as normal all week.
-2. **Heat pump grants extended.** The scheme now runs until the end of March, and older homes qualify too.
-3. **New Raspberry Pi announced.** Twice as fast, same size; it ships from next month.
-
-Nothing urgent on your other topics: no storm warnings, and your football club plays on Sunday as planned.`;
-const NEWS_2 = `Yes, it looks like you do. The grant now covers homes built before 2010 with an energy label of C or lower, and yours is a D.
-
-- **What it pays for:** the heat pump and its installation.
-- **Deadline:** applications close on 31 March.
-- **What you need:** the installer's quote and your energy label.
-
-Want me to remind you when the installer sends the quote?`;
-
-const PAGE = [
-  fence('hero', { eyebrow: 'Weekly report · Server Watch', title: 'Home server', lead: 'Backups, disks and updates of the last seven days. Kept up to date every Monday at 07:00.', tags: ['weekly', 'live'] }),
+// The bot writes a report with botdot's own page blocks.
+const report = [
+  fence('hero', { eyebrow: 'Drive Watch', title: 'Photo drive', lead: 'The last import took the drive past 85%. There is room for 130 GB more.' }),
   fence('kpi', [
-    { label: 'Uptime', value: 99.9, unit: '%', points: [99.5, 99.7, 99.6, 99.8, 99.9, 99.8, 99.9], sub: '7 days', color: 'ok' },
-    { label: 'Disk', value: 62, unit: '%', max: 100, sub: '380 GB free', good: 'down' },
-    { label: 'Backups', value: 7, of: 7, sub: 'all verified', change: false },
-    { label: 'Updates', value: 3, sub: 'waiting for your OK', change: false, color: 'warn' },
+    { label: 'Space used', value: 87, unit: '%', max: 100, sub: '870 GB of 1 TB', color: 'warn' },
+    { label: 'Originals', value: 18420, sub: 'across 12 albums' },
+    { label: 'Last import', value: 428, sub: 'photos from the coast' },
   ]),
   fence('grid', { columns: 2, blocks: [
-    { type: 'chart', title: 'CPU, last 7 days', style: 'bar', unit: '%', labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], series: [{ label: 'CPU', points: [18, 24, 22, 41, 33, 15, 19], color: '#3b82f6' }] },
-    { type: 'chart', title: 'Disk by folder', style: 'hbar', unit: 'GB', bars: [{ label: 'Photos', value: 410 }, { label: 'Backups', value: 260 }, { label: 'Media', value: 180 }, { label: 'Other', value: 60 }] },
+    { type: 'chart', title: 'Space used over seven days', style: 'bar', unit: '%', labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], series: [{ label: 'Used', points: [72, 73, 76, 80, 81, 83, 87], color: 'warn' }] },
+    { type: 'chart', title: 'Space by folder', style: 'hbar', unit: 'GB', bars: [{ label: 'Originals', value: 480 }, { label: 'Video', value: 260 }, { label: 'Edits', value: 105 }, { label: 'Previews', value: 25 }] },
   ] }),
-  '## Status',
-  fence('status', [{ text: 'Backups', level: 'ok' }, { text: 'Certificates', level: 'ok' }, { text: 'Kernel update', level: 'warn' }]),
-  fence('callout', { title: 'Waits for you', text: 'The kernel update needs a restart. Say **restart tonight** and I will do it at 03:00.', level: 'warn' }),
-  '## This week',
-  '- Nightly backups ran at 03:10 and were checked by restoring one file each.\n- The media disk went from 58% to 62% after the holiday photos were imported.\n- The certificate of the photo library renews itself on 2 December.',
+  fence('callout', { title: 'Before you clear any space', text: 'Compare the checksums of the originals with the copies on the new drive. A matching file name alone tells us very little.', level: 'warn' }),
 ].join('\n\n');
 
-(async () => {
-  let srv = await startServer({ env: ENV });
-  let browser;
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const ok = (r, what) => { if (r.status >= 300) throw new Error(`${what}: ${r.status} ${JSON.stringify(r.data)}`); return r.data; };
-  try {
-    await srv.api('/setup', { method: 'PUT', body: { done: true } });
-    for (const e of ((await srv.api('/whats-new')).data.entries || [])) await srv.api('/whats-new/seen', { method: 'POST', body: { id: e.id } });
+function ok(response, what) {
+  if (response.status >= 300) throw new Error(`${what}: ${response.status} ${JSON.stringify(response.data)}`);
+  return response.data;
+}
 
-    // ---- the bots ----
-    const bot = async (name, color, hat, description, prompt, more = {}) => {
-      const b = await makeBot(srv, { name, emoji: '🤖', color, description, prompt });
-      ok(await srv.api(`/bots/${b.id}`, { method: 'PUT', body: { outfit: { hat, icon: ICONS[name] }, ...more } }), `bot ${name}`);
-      return b;
-    };
-    const news = await bot('News Monitor', '#378add', 'cap', 'Morning news on the topics you follow.', 'Every morning, read the news on my topics and send me the three things worth knowing.', { pinned: 1 });
-    const home = await bot('Home Helper', '#1d9e75', 'beanie', 'Lights, heating and the house.', 'Look after the lights, the heating and the thermostats of the house.', { pinned: 2 });
-    const inbox = await bot('Inbox Triage', '#7f77dd', 'top-hat', 'Sorts the mail, drafts the answers.', 'Read my new mail, tell me which need an answer and draft them.', { group: 'Daily' });
-    const plan = await bot('Weekly Planner', '#ef9f27', 'graduate', 'Plans the week from the calendar.', 'Plan my week from the calendar and the to-dos.', { group: 'Daily' });
-    const recipe = await bot('Recipe Finder', '#d4537e', 'chef', 'Dinner ideas from what is in the fridge.', 'Suggest three dinners from what is in the fridge.', { group: 'Home' });
-    const watch = await bot('Server Watch', '#d85a30', 'hard-hat', 'Backups, disks and updates of the home server.', 'Watch the home server: backups, disks, updates.', { group: 'Tech' });
+async function makeAccount(srv) {
+  ok(await srv.api('/setup', { method: 'PUT', body: { done: true } }), 'setup');
+  for (const e of (await srv.api('/whats-new')).data.entries) {
+    ok(await srv.api('/whats-new/seen', { method: 'POST', body: { id: e.id } }), 'dismiss update');
+  }
+  const bot = async (name, color, icon, prompt, placement) => {
+    const b = await makeBot(srv, { name, color, description: prompt, prompt });
+    ok(await srv.api(`/bots/${b.id}`, { method: 'PUT', body: { outfit: { icon }, ...placement } }), name);
+    return b;
+  };
+  const drive = await bot('Drive Watch', '#d85a30', 'server', 'Watch disk use. Report changes without moving files.', { pinned: 1 });
+  const home = await bot('Home Helper', '#1d9e75', 'home', 'Read the room sensors and look after the lights.', { pinned: 2 });
+  const mail = await bot('Inbox', '#7f77dd', 'inbox', 'Flag messages that need a reply.', { group: 'Daily' });
+  const calendar = await bot('Day Planner', '#378add', 'calendar', 'Keep track of my next appointment.', { group: 'Daily' });
+  const cook = await bot('Kitchen', '#d4537e', 'food', 'Suggest dinners from my shopping list.', { group: 'Daily' });
+  const index = await bot('Librarian', '#1aa39a', 'camera', 'Index the albums on the original drive.', { group: 'Photos' });
+  const check = await bot('Copy Check', '#9373de', 'folder', 'Compare file names and checksums from two drives.', { group: 'Photos' });
+  return { drive, home, mail, calendar, cook, index, check };
+}
 
-    // ---- the Board ----
-    const add = async (body) => ok(await srv.api('/dashboard/tiles', { method: 'POST', body }), `tile ${body.title}`);
-    const val = (id, value) => srv.asChief(`/dashboard/tiles/${id}/value`, { method: 'PUT', body: { value } });
-    const mail = await add({ kind: 'value', title: 'Unread mail', section: 'Today', bot: inbox.id });
-    for (const v of [6, 9, 8, 11, 12, 14]) await val(mail.id, v);
-    const next = await add({ kind: 'value', title: 'Next up', section: 'Today', bot: plan.id, value: '09:30 Team sync' });
-    const note = await add({ kind: 'note', title: 'Morning summary', section: 'Today', bot: news.id, size: 'wide' });
-    await val(note.id, '**Rail strike called off:** trains run as normal.\n\n**Heat pump grants** extended until March.\n\nNothing urgent on your other topics.');
-    const temp = await add({ kind: 'value', title: 'Living room', section: 'Home', bot: home.id, unit: '°C', size: 'wide' });
-    for (const v of [20.4, 20.7, 20.8, 21, 21.2, 21.1, 21.4, 21.5]) await val(temp.id, v);
-    const heating = await add({ kind: 'switch', title: 'Heating', section: 'Home', bot: home.id, read: { type: 'script', script: 'echo on' }, turnOn: { type: 'script', script: 'true' }, turnOff: { type: 'script', script: 'true' } });
-    await add({ kind: 'switch', title: 'Hall light', section: 'Home', bot: home.id, read: { type: 'script', script: 'echo off' }, turnOn: { type: 'script', script: 'true' }, turnOff: { type: 'script', script: 'true' } });
-    await add({ kind: 'button', title: 'All lights off', section: 'Home', bot: home.id, do: { type: 'script', script: 'true' } });
-    await add({ kind: 'list', title: 'Shopping', section: 'Home', bot: recipe.id, value: ['Leeks', 'Potatoes', 'Gruyère', 'Oat milk', 'Lemons'] });
-    const disk = await add({ kind: 'custom', title: 'Disk', section: 'Server', bot: watch.id, every: 300, read: { type: 'script', script: 'echo \'{"used": 62, "free": "380 GB"}\'' }, face: [{ type: 'kpi', bind: 'value.used', unit: '%', max: 100, sub: '{{value.free}} free', spark: false, change: false, good: 'down' }] });
-    await add({ kind: 'custom', title: 'Backups', section: 'Server', bot: watch.id, value: { state: 'ok', last: '03:10' }, face: [{ type: 'status', text: 'All good', level: '{{value.state}}' }, { type: 'text', text: 'last {{value.last}} · 7 of 7 verified', muted: true }] });
-    const cpu = await add({ kind: 'custom', title: 'CPU and RAM', section: 'Server', bot: watch.id, size: 'wide', value: { cpu: 30, ram: 60 }, face: [{ type: 'chart', label: 'last hour', unit: '%', series: [{ bind: 'value.cpu', label: 'CPU', color: '#3b82f6' }, { bind: 'value.ram', label: 'RAM', color: 'ok' }] }] });
-    for (const [c, r] of [[22, 58], [28, 59], [35, 61], [31, 60], [44, 63], [38, 62], [27, 61], [24, 60]]) await val(cpu.id, { cpu: c, ram: r });
-    ok(await srv.api('/dashboard/layout', { method: 'PUT', body: { home: [mail.id, next.id, temp.id, heating.id, disk.id] } }), 'home tiles');
+// Photograph the question and its approval before the first reading. The script only reads a fixture
+// in the bot's own workspace. The same tile, approved below, is the one in both Board captures.
+async function proposeTile(srv, drive) {
+  const chat = ok(await srv.api('/chief/chats', { method: 'POST' }), 'chief chat');
+  const text = 'Put my photo drive on the Board. Check every five minutes and tell me if it goes above 85%.';
+  srv.reply('**Drive Watch** can read the latest percentage from your server’s disk log every five minutes.\n\nCheck the command below. Once approved, it runs without a model call.');
+  srv.hold();
+  ok(await srv.api(`/chief/chats/${chat.id}/messages`, { method: 'POST', body: { text } }), 'chief message');
+  const turn = await srv.nextRun((x) => x.stdin.includes('photo drive'), 'the Board request');
+  const tile = ok(await srv.asChief('/dashboard/tiles', { method: 'POST', body: {
+    kind: 'value', title: 'Photo drive', section: 'Storage', bot: drive.id, unit: '%', size: 'wide', every: 300,
+    read: { type: 'script', script: 'tail -n 1 drive-used.txt' }, alert: { op: 'above', value: 85 }, levels: { warn: 85, bad: 95 },
+    face: [{ type: 'kpi', bind: 'value', unit: '%', change: false, sub: 'Alert above 85%' }],
+  } }), 'proposed tile');
+  srv.release(turn);
+  srv.unhold();
+  await waitFor(async () => !(await srv.api(`/chief/chats/${chat.id}`)).data.busy, { what: 'the Chief’s reply' });
+  ok(await srv.api('/read', { method: 'POST', body: { app: 'scene', chat: `chief:${chat.id}` } }), 'read the request');
+  return { chat, tile };
+}
 
-    // ---- this morning's chats, written while botdot is stopped ----
-    await srv.stop();
-    const runs = path.join(srv.data, 'runs');
-    fs.mkdirSync(runs, { recursive: true });
-    let n = 0;
-    const run = (b, startMin, endMin, fields) => {
-      const id = `seed-${String(n++).padStart(4, '0')}`;
-      fs.writeFileSync(path.join(runs, `${id}.json`), JSON.stringify({ id, botId: b.id, botName: b.name, kind: 'ai', trigger: 'manual', status: 'success', prompt: 'p', customPrompt: true,
-        startedAt: at(startMin), endedAt: at(endMin), result: 'Done.', error: null, notificationAudience: 'owner', ...fields }));
-    };
-    // Yesterday's, all read.
-    run(recipe, -760, -759, { prompt: 'What can I cook tonight? We have leeks, potatoes and some cheese.', result: 'Three ideas from what you have:\n\n1. **Leek and potato soup** with toasted cheese bread, 35 minutes.\n2. **Potato gratin** with leeks and Gruyère, 50 minutes.\n3. **Leek tart** with a green salad, 45 minutes.\n\nThe soup is the quickest. Want the recipe?' });
-    run(watch, -1500, -1499, { prompt: 'How are the disks?', result: 'All four disks are healthy. The media disk is at 62%.' });
-    // This morning's.
-    run(news, 50, 51, { prompt: 'What is in the news this morning?', result: NEWS_1 });
-    run(news, 56, 57, { prompt: 'Anything new on the heat pump grants? Do we qualify?', result: NEWS_2 });
-    run(inbox, 30, 31, { trigger: 'schedule', jobId: 'mail', jobName: 'Morning mail', customPrompt: false, notify: 'always', reporting: 'delivered', prompt: 'Morning mail', result: '**14 new emails: 2 need an answer.**\n\n- The school asks whether you can help at the winter fair on 12 December. I drafted a yes.\n- Your landlord wants a date for the boiler check. I suggested Tuesday morning.\n\nThe other 12 are newsletters and receipts: archived.' });
-    run(inbox, 45, 46, { prompt: 'Send the answer to the school.', result: 'Sent. I also put the winter fair in your calendar for 12 December, 14:00 to 17:00.' });
-    // Done: a task the Chief handed it this morning, which the owner has not looked at.
-    run(plan, 20, 21, { startedBy: 'chief', notificationAudience: 'internal', prompt: 'Put the dentist on Tuesday into the week plan.', result: 'Added: Tuesday 10:30, dentist. I moved the gym to Wednesday.' });
-    writeData(path.join(srv.data, 'read-positions.json'), { version: 1, since: at(-120), chats: {} });
-    srv = await startServer({ dir: srv.dir, env: ENV });
+async function fillBoard(srv, { drive, home, mail, calendar, cook }, tile) {
+  const readings = path.join(srv.data, 'workspaces', drive.id, 'drive-used.txt');
+  fs.mkdirSync(path.dirname(readings), { recursive: true });
+  fs.writeFileSync(readings, '72\n');
+  const route = `/dashboard/tiles/${tile.id}`;
+  ok(await srv.api(route + '/approve', { method: 'POST', body: { approve: true } }), 'approve reading');
+  await waitFor(async () => (await srv.api('/dashboard')).data.tiles.find((t) => t.id === tile.id)?.value?.text === '72', { what: 'first reading' });
+  for (const used of [73, 76, 80, 81, 83, 87]) {
+    fs.appendFileSync(readings, used + '\n');
+    ok(await srv.api(route + '/tap', { method: 'POST', body: {} }), 'next reading');
+  }
+  const add = async (bot, section, title, fields) => ok(await srv.api('/dashboard/tiles', { method: 'POST', body: { kind: 'value', bot: bot.id, section, title, ...fields } }), title);
+  const history = async (t, values) => {
+    for (const value of values) ok(await srv.asChief(`/dashboard/tiles/${t.id}/value`, { method: 'PUT', body: { value } }), t.title);
+  };
+  await add(drive, 'Storage', 'Last import', { kind: 'custom', value: { count: 428, free: 130 }, face: [
+    { type: 'status', text: '{{value.count}} new photos', level: 'ok' }, { type: 'text', text: '{{value.free}} GB free', muted: true },
+  ] });
+  const room = await add(home, 'House', 'Living room', { size: 'wide', face: [{ type: 'kpi', bind: 'value', unit: '°C', change: false }] });
+  await history(room, [19.4, 19.8, 20.1, 20.5, 20.3, 20.9, 21.3, 21.5]);
+  const light = (title, state) => add(home, 'House', title, { kind: 'switch', read: { type: 'script', script: 'echo ' + state }, turnOn: { type: 'script', script: 'true' }, turnOff: { type: 'script', script: 'true' } });
+  const lamp = await light('Lamp', 'on');
+  await light('Porch', 'off');
+  const inbox = await add(mail, 'Today', 'Needs a reply', { face: [{ type: 'kpi', bind: 'value', change: false }] });
+  await history(inbox, [1, 2, 4, 6, 4, 3]);
+  const next = await add(calendar, 'Today', 'Next up', { value: '18:30 Photo club' });
+  await add(cook, 'Today', 'Shopping', { kind: 'list', value: ['Leeks', 'Potatoes', 'Gruyère'] });
+  ok(await srv.api('/dashboard/layout', { method: 'PUT', body: { sections: ['Storage', 'House', 'Today'], home: [tile.id, next.id, room.id, lamp.id] } }), 'home tiles');
+  ok(await srv.api('/dashboard/refresh', { method: 'POST', body: { all: true } }), 'refresh');
+}
 
-    // ---- Server Watch saves its weekly page, and asks for a tile with a script ----
-    srv.hold();
-    const pageRun = ok(await srv.api(`/bots/${watch.id}/run`, { method: 'POST', body: { prompt: 'Write this week\'s report of the home server as a page.' } }), 'page run');
-    const rec = await srv.nextRun((x) => x.self?.env && x.args.includes(`🤖 ${watch.name}`), 'Server Watch\'s run');
-    const saved = await self(srv, rec.self.env.RUN_TOKEN, 'page', { title: 'Home server', markdown: PAGE, sources: ['the server\'s logs', 'smartctl', 'the backup reports'] });
-    if (!saved.data.ok || saved.data.problems?.length) throw new Error(`page: ${JSON.stringify(saved.data)}`);
-    srv.reply('This week\'s report is ready: uptime 99.9%, all 7 backups verified, and 3 updates wait for your OK.');
-    srv.release(rec);
-    await srv.finished(pageRun.id || pageRun.run?.id);
-    srv.unhold();
+async function writeReport(srv, drive) {
+  srv.hold();
+  const run = ok(await srv.api(`/bots/${drive.id}/run`, { method: 'POST', body: { prompt: 'Make a page showing what filled up the photo drive this week.' } }), 'report');
+  const rec = await srv.nextRun((x) => x.self?.env && x.args.some((arg) => arg.includes(drive.name)), 'Drive Watch’s run');
+  const saved = await self(srv, rec.self.env.RUN_TOKEN, 'page', { title: 'Photo drive', markdown: report, sources: ['Drive usage log', 'Folder sizes', 'Import history'] });
+  if (!saved.data.ok || saved.data.problems?.length) throw new Error(`page: ${JSON.stringify(saved.data)}`);
+  srv.reply('**428 new photos** took the drive from 83% to 87%. You have 130 GB free. The weekly report shows which folders take up the most space.');
+  srv.release(rec);
+  await srv.finished(run.id || run.run?.id);
+  srv.unhold();
+  srv.reply('Export a list of file names and checksums from each drive. **The two lists are enough.** You can leave the photos on the drives.\n\nI’ll flag missing files and any copies whose contents differ from the originals.');
+  const question = ok(await srv.api(`/bots/${drive.id}/run`, { method: 'POST', body: { prompt: 'How can I check the new copy without uploading my photos?' } }), 'follow-up');
+  await srv.finished(question.id || question.run?.id);
+}
 
-    // ---- the Chief makes a bot ----
-    const chat = ok(await srv.api('/chief/chats', { method: 'POST' }), 'chief chat');
-    fs.writeFileSync(path.join(srv.out, 'events.json'), JSON.stringify([
-      { type: 'assistant', message: { content: [{ type: 'tool_use', id: 'mk', name: 'mcp__botdot__create_bot', input: { name: 'Recipe Finder' } }] } },
-      { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'mk', content: JSON.stringify({ id: recipe.id, name: 'Recipe Finder' }) }] } },
-    ]));
-    srv.reply('Done: **Recipe Finder** is on your list.\n\nEvery day at 17:00 it looks at what you told it is in the fridge and suggests three dinners, the quickest first. It never orders groceries or buys anything.\n\nTell it what you have, or say *"add it to the shopping list"* under any recipe.');
-    ok(await srv.api(`/chief/chats/${chat.id}/messages`, { method: 'POST', body: { text: 'Make me a bot that suggests three dinners each evening from what is in the fridge.' } }), 'chief message');
-    await waitFor(async () => !(await srv.api(`/chief/chats/${chat.id}`)).data.busy, { timeout: 20000, what: 'the Chief\'s reply' });
-    fs.rmSync(path.join(srv.out, 'events.json'));
-    // The second turn: the Chief puts a tile with a script on the Board, which waits for the owner's OK.
-    srv.reply('Both are set up:\n\n- **Router uptime**, a tile for Server Watch under Server. It reads the router every 5 minutes.\n- **Night mode**, a job for Home Helper, every day at 22:30: night scene on, thermostats to 17 °C.\n\nEach is one command with no AI, and runs on this computer, so both wait for your OK below.');
-    srv.hold();
-    ok(await srv.api(`/chief/chats/${chat.id}/messages`, { method: 'POST', body: { text: 'Can you also put my router\'s uptime on the Board, and have Home Helper switch the house to night mode at 22:30?' } }), 'chief message 2');
-    const chiefRun = await srv.nextRun((x) => x.stdin.includes('uptime'), 'the Chief\'s second turn');
-    ok(await srv.asChief('/dashboard/tiles', { method: 'POST', body: { kind: 'value', title: 'Router uptime', section: 'Server', bot: watch.id, every: 300, read: { type: 'script', script: 'ssh router uptime -p | sed "s/^up //"' } } }), 'router tile');
-    ok(await srv.asChief(`/bots/${home.id}/jobs`, { method: 'POST', body: { name: 'Night mode', kind: 'script', cron: '30 22 * * *', script: 'ha-cli scene apply night', assessment: 'A fixed routine at a fixed time: no AI needed.' } }), 'job');
-    srv.release(chiefRun);
-    srv.unhold();
-    await waitFor(async () => !(await srv.api(`/chief/chats/${chat.id}`)).data.busy, { timeout: 20000, what: 'the Chief\'s second reply' });
-    await srv.api('/read', { method: 'POST', body: { app: 'scene', chat: `chief:${chat.id}` } });
-    await srv.api('/read', { method: 'POST', body: { app: 'scene', chat: null } });
+async function makeProject(srv, { index, check }) {
+  const post = async (route, body) => ok(await srv.api('/company' + route, { method: 'POST', body }), route || 'project');
+  await post('', { empty: true, name: 'Photo archive' });
+  await post('/teams', { name: 'Archive team', bots: [index.id, check.id], lead: index.id });
+  ok(await srv.api('/company', { method: 'PATCH', body: { board: ['calendar', 'todo'] } }), 'project board');
+  const title = 'Copy check';
+  fs.writeFileSync(path.join(srv.out, 'card-questions.txt'), JSON.stringify({ title, questions: [] }));
+  srv.reply(fence('card', { title, show: 'table', value: '3', sub: 'originals missing', rows: [
+    { label: 'Original files', value: '18,420' },
+    { label: 'Matching copies', value: '18,417' },
+    { label: 'Changed files', value: '0' },
+  ] }));
+  const card = (await post('/cards', { ask: 'Compare the file names and checksums in the two lists in the project folder.' })).cards.at(-1);
+  await waitFor(async () => (await srv.api('/company')).data.company.cards.some((c) => c.id === card.id && c.state === 'ready'), { what: 'copy check' });
+  const day = (offset) => {
+    const d = new Date();
+    d.setDate(d.getDate() + offset);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  await post('/todos', { text: 'Copy the three missing originals', due: day(0) });
+  await post('/todos', { text: 'Check the updated file lists', bot: check.id, due: day(2) });
+  await post('/todos', { text: 'Check album names and dates', bot: index.id, due: day(3) });
+  await post('/events', { title: 'Photo club', day: day(0), time: '18:30' });
+  const group = (await srv.api('/group-chats')).data.find((g) => g.team);
+  ok(await srv.api(`/group-chats/${group.id}`, { method: 'PUT', body: { category: 'Photos' } }), 'team category');
+  const answer = (bot, text) => fs.writeFileSync(path.join(srv.out, `result-${shortName(bot.name)}.txt`), text);
+  answer(index, 'I counted **18,420 originals** in 12 albums.\n\n@CopyCheck do the checksums match?');
+  answer(check, '**18,417 match.** Three files are missing from the Coast album.\n\n- IMG_0421.RAW\n- IMG_0422.RAW\n- IMG_0423.RAW');
+  fs.writeFileSync(path.join(srv.out, 'result-if-told.json'), JSON.stringify({
+    'the last word as its lead': '**Keep the old drive.** Copy those three originals, then send us a fresh list to check.',
+  }));
+  const sent = ok(await srv.api(`/group-chats/${group.id}/messages`, { method: 'POST', body: { text: 'Is every photo on the new drive? Compare these two lists. Don’t move any files.' } }), 'team question');
+  await waitFor(async () => {
+    const chat = (await srv.api(`/group-chats/${group.id}/chat`)).data;
+    return chat.items.find((x) => x.id === sent.id)?.answer;
+  }, { timeout: 30000, what: 'the team’s comparison' });
+  // Open the same read conversation in both themes. A first visit can redraw the list and
+  // replace the team’s expand handler while its unread count clears.
+  ok(await srv.api('/read', { method: 'POST', body: { app: 'scene', chat: `group:${group.id}` } }), 'read the comparison');
+}
 
-    // ---- a project: the kitchen renovation ----
-    const reno = await bot('Reno Planner', '#1aa39a', 'sun-hat', 'Keeps the renovation on track.', 'Plan the kitchen renovation: the steps, the dates and who does what.', { group: 'Kitchen' });
-    const quotes = await bot('Quote Chaser', '#c06cd9', 'headphones', 'Asks contractors and follows up.', 'Ask contractors for quotes for the kitchen and follow up until they answer.', { group: 'Kitchen' });
-    const style = await bot('Style Scout', '#e0a526', 'beret', 'Finds tiles, fronts and colours.', 'Find tiles, cabinet fronts and colours that fit the kitchen.', { group: 'Kitchen' });
-    ok(await srv.api('/company', { method: 'POST', body: { empty: true, name: 'Kitchen renovation' } }), 'project');
-    const pq = '';
-    ok(await srv.api(`/company/teams${pq}`, { method: 'POST', body: { name: 'Kitchen crew', bots: [reno.id, quotes.id, style.id], lead: reno.id } }), 'team');
-    const c0 = (await srv.api('/company')).data.company;
-    const day = (d) => { const x = new Date(); x.setDate(x.getDate() + d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
-    ok(await srv.api('/company', { method: 'PATCH', body: { goal: 'A new kitchen by the end of January', objectives: [
-      { id: 'o1', name: 'Quotes in', current: 2, target: 3 },
-      { id: 'o2', name: 'Choices made', current: 5, target: 8 },
-    ] } }), 'goals');
-    ok(await srv.api('/company', { method: 'PATCH', body: { board: ['goals', 'teams', 'calendar', 'todo', 'files'] } }), 'board');
-    for (const t of [
-      { text: 'Pick the worktop: oak or quartz', due: day(2) },
-      { text: 'Chase the third quote', bot: quotes.id, due: day(1) },
-      { text: 'Shortlist three tile samples', bot: style.id, due: day(3) },
-      { text: 'Book the electrician for the new sockets', bot: reno.id, due: day(5) },
-      { text: 'Measure the window wall again' },
-    ]) ok(await srv.api('/company/todos', { method: 'POST', body: t }), 'todo');
-    for (const e of [{ title: 'Site visit: first contractor', day: day(1), time: '10:00' }, { title: 'Tile showroom', day: day(3), time: '15:30' }, { title: 'Decide on the quote', day: day(6) }]) ok(await srv.api('/company/events', { method: 'POST', body: e }), 'event');
-    const group = (await srv.api('/group-chats')).data.groups?.find?.((g) => g.team) || (await srv.api('/group-chats')).data.find?.((g) => g.team);
-    if (group) ok(await srv.api(`/group-chats/${group.id}`, { method: 'PUT', body: { category: 'Kitchen' } }), 'team category');
-    if (!group) throw new Error(`no team chat: ${JSON.stringify((await srv.api('/group-chats')).data).slice(0, 300)}`);
-    fs.writeFileSync(path.join(srv.out, `result-${shortName('Reno Planner')}.txt`), 'Two of three quotes are in, and the site visit is tomorrow at 10:00. @QuoteChaser can you sum up the quotes?');
-    fs.writeFileSync(path.join(srv.out, `result-${shortName('Quote Chaser')}.txt`), 'Here is where the quotes stand:\n\n| Contractor | Start | Takes |\n| --- | --- | --- |\n| Oakline Kitchens | 6 January | 3 weeks |\n| Brightwood | 13 January | 2 weeks |\n| Northside Joinery | waiting | — |\n\nI wrote to Northside again this morning; they promised an answer by Monday.');
-    ok(await srv.api(`/group-chats/${group.id}/messages`, { method: 'POST', body: { text: 'Where are we with the quotes?' } }), 'team message');
-    await waitFor(async () => { const r = (await srv.api(`/group-chats/${group.id}/chat`)).data; return JSON.stringify(r).includes('Northside again') && !(r.working || []).length; }, { timeout: 30000, what: 'the team\'s replies' }).catch(async (e) => { console.log(JSON.stringify((await srv.api(`/group-chats/${group.id}/chat`)).data).slice(0, 3000)); throw e; });
-    await sleep(500);
-    for (const f of fs.readdirSync(srv.out).filter((f) => /^result-/.test(f))) fs.rmSync(path.join(srv.out, f));
-    void c0;
-
-    // ---- Home Helper at work ----
-    fs.writeFileSync(path.join(srv.out, `hold-${shortName('Home Helper')}`), '');
-    fs.writeFileSync(path.join(srv.out, 'events.json'), JSON.stringify([
-      { type: 'assistant', message: { content: [{ type: 'text', text: 'Checking the thermostats in every room.' }, { type: 'tool_use', id: 'th', name: 'Bash', input: { command: 'ha-cli climate list', description: 'Read the thermostats' } }] } },
-    ]));
-    ok(await srv.api(`/bots/${home.id}/run`, { method: 'POST', body: { prompt: 'Which windows are open, and is it warm enough in the kids\' room?' } }), 'home run');
-    await waitFor(async () => (await srv.api('/bots')).data.find((b) => b.id === home.id)?.running, { what: 'Home Helper at work' });
-    await sleep(1500);
-    fs.rmSync(path.join(srv.out, 'events.json'));
-
-    await srv.api('/dashboard/refresh', { method: 'POST', body: { all: true } });
-    await sleep(2000);
-
-    // ---- the pictures ----
-    browser = await chromium.launch();
-    const errors = [];
-    for (const SCHEME of SCHEMES) {
-    const OUT = SCHEMES.length > 1 ? path.join(BASE_OUT, SCHEME) : BASE_OUT;
-    fs.mkdirSync(OUT, { recursive: true });
-    const wide = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: SCHEME, timezoneId: 'Europe/Brussels', locale: 'en-GB' });
-    const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, colorScheme: SCHEME, timezoneId: 'Europe/Brussels', locale: 'en-GB' });
-    const open = async (ctx, hash) => {
-      const p = await ctx.newPage();
-      p.on('pageerror', (e) => errors.push(`${hash}: ${e.message}`));
-      p.on('response', (r) => { if (r.status() >= 400 && !r.url().endsWith('/front-door/session')) errors.push(`${hash}: ${r.status()} ${r.url()}`); });
+async function capture(browser, srv, shots) {
+  for (const scheme of schemes) {
+    const dir = schemes.length > 1 ? path.join(output, scheme) : output;
+    fs.mkdirSync(dir, { recursive: true });
+    for (const [name, hash, ready, viewport] of shots) {
+      const file = name + '.png';
+      if (only && !only.includes(file)) continue;
+      const phone = name.startsWith('phone-');
+      const p = await browser.newPage({
+        viewport: viewport || (phone ? { width: 390, height: 844 } : { width: 1160, height: 808 }),
+        deviceScaleFactor: phone ? 3 : 2, isMobile: phone, hasTouch: phone, colorScheme: scheme,
+        timezoneId: process.env.TZ, locale: 'en-GB',
+      });
+      const errors = [];
+      p.on('pageerror', (e) => errors.push(e.message));
+      p.on('response', (r) => { if (r.status() >= 400 && !r.url().endsWith('/front-door/session')) errors.push(`${r.status()} ${r.url()}`); });
       await p.goto(`${srv.base}/${hash}`);
-      await p.waitForFunction(() => typeof setView === 'function' && state.bots?.length >= 9 && state.dash, null, { timeout: 20000 });
-      await p.waitForTimeout(1500);
-      return p;
-    };
-    const shot = async (p, name) => { await p.waitForTimeout(800); await p.screenshot({ path: path.join(OUT, name) }); console.log('wrote', name); };
+      await p.waitForFunction(() => typeof state !== 'undefined' && state.dash && state.bots?.length);
+      if (typeof ready === 'string') await p.locator(ready).first().waitFor();
+      else await ready(p);
+      await p.evaluate(() => document.fonts.ready);
+      await p.screenshot({ path: path.join(dir, file), animations: 'disabled' });
+      await p.close();
+      if (errors.length) throw new Error(`${file}: ${errors.join('\n')}`);
+      console.log('wrote', scheme, file);
+    }
+  }
+}
 
-    // Home, the main panel's first page: the Board's tiles as large values, Today with Needs you (ADR 283).
-    if (want('web-home.png')) { const p = await open(wide, '#home'); await p.waitForSelector('#view-home .home-tiles .home-card'); await p.waitForSelector('#home-panel .need-card'); await shot(p, 'web-home.png'); await p.close(); }
-    // A bot's chat in the main panel, with its list beside it.
-    if (want('web-bot.png')) { const p = await open(wide, `#bot/${news.id}`); await shot(p, 'web-bot.png'); await p.close(); }
-    if (want('web-board.png')) { const p = await open(wide, '#dashboard'); await p.waitForSelector('#view-dashboard .dash-grid'); await shot(p, 'web-board.png'); await p.close(); }
-    if (want('web-page.png')) {
-      const tall = await browser.newContext({ viewport: { width: 1440, height: 1250 }, deviceScaleFactor: 2, colorScheme: SCHEME, timezoneId: 'Europe/Brussels', locale: 'en-GB' });
-      const p = await open(tall, `#bot/${watch.id}`);
-      await p.locator('#bot-thread .page-chip').first().click();
-      const viewer = p.locator('#doc-viewer');
-      await viewer.locator('.dv-page .pb-title', { hasText: 'Home server' }).waitFor();
-      await viewer.locator('[data-dv="full"]').click();
-      await p.waitForTimeout(1500);
-      await viewer.screenshot({ path: path.join(OUT, 'web-page.png') }); console.log('wrote web-page.png'); await p.close();
-    }
-    if (want('web-chief.png')) { const p = await open(wide, `#chief/${chat.id}`); await shot(p, 'web-chief.png'); await p.close(); }
-    if (want('web-needs-you.png')) { const p = await open(wide, '#needs'); await shot(p, 'web-needs-you.png'); await p.close(); }
-    if (want('web-project.png')) {
-      const p = await open(wide, '#company');
-      await p.locator('#view-group #group-name', { hasText: 'Kitchen crew' }).waitFor({ timeout: 20000 });
-      await shot(p, 'web-project.png'); await p.close();
-    }
-    if (want('web-icon.png')) {
-      const p = await open(wide, `#bot/${recipe.id}`);
-      await p.locator('#bot-settings').first().click();
-      await p.locator('#bs-figure').waitFor({ timeout: 10000 });
-      await p.locator('#bs-figure').click();
-      await p.locator('#bs-icons:not(.hidden)').waitFor();
-      await shot(p, 'web-icon.png'); await p.close();
-    }
-    if (want('phone-list.png')) { const p = await open(phone, ''); await shot(p, 'phone-list.png'); await p.close(); }
-    if (want('phone-chat.png')) { const p = await open(phone, `#bot/${news.id}`); await p.evaluate(() => { const t = document.querySelector('#bot-thread'); for (let el = t; el; el = el.parentElement) if (el.scrollHeight > el.clientHeight + 4 && getComputedStyle(el).overflowY !== 'visible') { el.scrollTop = 0; break; } }); await shot(p, 'phone-chat.png'); await p.close(); }
-    if (want('phone-board.png')) { const p = await open(phone, '#dashboard'); await p.waitForSelector('#view-dashboard .dash-grid'); await shot(p, 'phone-board.png'); await p.close(); }
-    if (want('phone-needs-you.png')) { const p = await open(phone, '#needs'); await shot(p, 'phone-needs-you.png'); await p.close(); }
-    }
-    if (errors.length) console.log('browser errors:\n' + errors.join('\n'));
+(async () => {
+  const srv = await startServer({ env: { TZ: process.env.TZ } });
+  let browser;
+  try {
+    const bots = await makeAccount(srv);
+    const { chat, tile } = await proposeTile(srv, bots.drive);
+    browser = await chromium.launch();
+    await capture(browser, srv, [
+      ['web-chief', `#chief/${chat.id}`, '#chat-thread .need-card'],
+      ['web-needs-you', '#needs', '#view-needs .need-card', { width: 1280, height: 800 }],
+      ['phone-chief', `#chief/${chat.id}`, '#chat-thread .need-card'],
+      ['phone-needs-you', '#needs', '#view-needs .need-card'],
+    ]);
+    await fillBoard(srv, bots, tile);
+    await writeReport(srv, bots.drive);
+    await makeProject(srv, bots);
+    const driveChat = `#bot/${bots.drive.id}`;
+    const team = async (p) => {
+      await p.locator('[data-cf-team-chat]', { hasText: 'Archive team' }).click();
+      await p.locator('#view-group .g-fold').press('Enter');
+      await p.locator('#view-group').getByText(/IMG_0423/).first().waitFor();
+    };
+    const board = '#view-dashboard .tile-alert.passed';
+    const bot = '#bot-thread .page-chip';
+    const reportPage = async (p) => {
+      await p.locator(bot).first().click();
+      await p.locator('#doc-viewer .dv-page .pb-title', { hasText: 'Photo drive' }).waitFor();
+    };
+    await capture(browser, srv, [
+      ['web-board', '#dashboard', async (p) => {
+        await p.locator(board).waitFor();
+        // Make room for the wide chart with the list's resize handle.
+        for (let i = 0; i < 3; i++) await p.locator('#side-grip').press('ArrowLeft');
+      }, { width: 1120, height: 792 }],
+      ['web-project', '#company', team],
+      ['web-home', '#home', async (p) => {
+        await p.locator('#home-tab-activity').click();
+        await p.locator('#home-panel .act').first().waitFor();
+      }, { width: 1320, height: 880 }],
+      ['web-bot', driveChat, bot],
+      ['web-page', driveChat, reportPage, { width: 1080, height: 868 }],
+      ['phone-list', '', '#kp-phone-board .kp-card'],
+      ['phone-board', '#dashboard', board, { width: 390, height: 812 }],
+      ['phone-project', '#company', '[data-cf-team-chat]'],
+      ['phone-team', '#company', team],
+      ['phone-chat', driveChat, bot],
+      ['phone-page', driveChat, reportPage, { width: 390, height: 900 }],
+    ]);
   } finally {
     await browser?.close();
-    for (const f of fs.existsSync(srv.out) ? fs.readdirSync(srv.out).filter((f) => /^hold/.test(f)) : []) fs.rmSync(path.join(srv.out, f));
     await srv.stop();
   }
-})().catch((e) => { console.error(e); process.exit(1); });
+})().catch((e) => { console.error(e); process.exitCode = 1; });

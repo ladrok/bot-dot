@@ -256,14 +256,42 @@ test("web: the cards, the answered label and the confirmation say \"your Board\"
 
 // ---------- the docs and the descriptions ----------
 
-test('the docs: the user guide section "Board", the API section "The Board", and the terms Board and Tile', () => {
-  assert.match(source('README.md'), /^A messenger-style app for a team of \*\*bots\*\*\./m);
-  const readme = source('README.md') + '\n' + source('docs/user-guide.md');
-  assert.match(readme, /\n## Board\n\nThe \*\*Board\*\* is a page of tiles for the things you use most: [^.]+\. The strip at the top of the sidebar \(and of the Android list\), above the Chief of Staff, shows its tiles' names and values and opens it\./);
-  assert.match(readme, /While the Board is empty, the strip reads "Board · Nothing on it yet", and the page says in two lines what it is for and what to tell the Chief or a bot\./);
-  assert.match(readme, /The Chief follows its skill `chief:board`\./);
-  assert.doesNotMatch(readme, /Dashboard row|Drag the (Dashboard|Board)/);
-  assert.deepEqual(readme.split('\n').filter((line) => OLD.test(line.replace(/Composio('s)? dashboard|data\/dashboard\.json|lib\/dashboard\.js/g, ''))), [], 'neither botdot, the web page nor the Board is called a dashboard');
+// The Markdown link checker skips HTML picture sources. A missing phone capture can otherwise
+// go unnoticed even when the README looks right in a desktop browser.
+test('the README shows the Board and project at phone and desktop sizes', () => {
+  const intro = source('README.md');
+  for (const section of ['Board', 'Projects']) {
+    const example = intro.split(`\n## ${section}\n`)[1]?.split('\n## ')[0] || '';
+    assert.match(example, /<picture>[\s\S]*?<\/picture>/, `responsive screenshot for ${section}`);
+  }
+  for (const [picture] of intro.matchAll(/<picture>[\s\S]*?<\/picture>/g)) {
+    const phone = picture.match(/<source [^>]*srcset="([^"]+)"/)?.[1];
+    const desktop = picture.match(/<img [^>]*src="([^"]+)"/)?.[1];
+    assert.match(picture, /<source [^>]*media="\(max-width: \d+px\)"/);
+    assert.match(picture, /<img [^>]*alt="[^"]+"/);
+    for (const file of [phone, desktop]) {
+      assert.ok(file, `both screenshots in ${picture}`);
+      const png = fs.readFileSync(path.join(ROOT, file));
+      assert.equal(png.toString('ascii', 1, 4), 'PNG');
+      const width = png.readUInt32BE(16);
+      const height = png.readUInt32BE(20);
+      assert.ok(file === phone ? height > width : width > height, `orientation of ${file}`);
+    }
+  }
+});
+
+test('the README points to the Board and Projects in the guide, and the API and vocabulary use Board and Tile', () => {
+  const intro = source('README.md');
+  const guide = source('docs/user-guide.md');
+  const docs = intro + '\n' + guide;
+  for (const section of ['Board', 'Projects']) {
+    assert.ok(guide.includes(`\n## ${section}\n`), `guide explains ${section}`);
+    assert.ok(intro.includes(`(docs/user-guide.md#${section.toLowerCase()})`), `README links to ${section}`);
+  }
+  const board = guide.split('\n## Board\n')[1].split('\n## ')[0];
+  for (const term of ['Home', 'All tiles', 'phone', 'Chief', 'alert']) assert.ok(board.includes(term), `Board guide covers ${term}`);
+  assert.doesNotMatch(docs, /Dashboard row|Drag the (Dashboard|Board)/);
+  assert.deepEqual(docs.split('\n').filter((line) => OLD.test(line.replace(/Composio('s)? dashboard|data\/dashboard\.json|lib\/dashboard\.js/g, ''))), [], 'neither botdot, the web page nor the Board is called a dashboard');
 
   const api = source('docs/api.md');
   assert.match(api, /\n## The Board\n\nThe owner's page of tiles\. Its paths \(`\/api\/dashboard…`\), its feed event \(`dashboard`\) and its data file \(`data\/dashboard\.json`\) keep its earlier name, `dashboard`\.\n/);

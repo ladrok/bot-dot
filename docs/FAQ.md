@@ -14,7 +14,7 @@ You can run this open-source version yourself on a [Linux server](install-linux.
 
 ### Which AI models does it use?
 
-Start with [one model connection](install-linux.md#connect-one-model). Choose ChatGPT, an OpenAI project key, Claude, Google, Mistral where enabled, or a compatible provider. In **Settings → Models**, set a default or choose a model for each bot and the Chief.
+Start with [one model connection](install-linux.md#connect-one-model). You can keep several providers signed in. The Chief and bots follow the account default unless you choose individual models. Ask the Chief “Which model and provider does each bot use?” or [check the choices in Settings](user-guide.md#settings-model-and-reasoning-level).
 
 ### What does it cost?
 
@@ -106,11 +106,15 @@ No. A [script job](user-guide.md#scheduled-jobs-ai-only-when-its-needed) can run
 
 ### What is the Board?
 
-A [page of live tiles](user-guide.md#board) with values, switches, charts and notes. Try asking the Chief to “show my next three meetings on the Board.”
+Your [Board](user-guide.md#board) holds tiles for things you check or control often. Ask the Chief for a list, a reading from a service or a switch for a connected light. A tile with an alert keeps checking when the Board is closed.
+
+### When should I start a project?
+
+Start a [project](user-guide.md#projects) when the work needs its own board, files, calendar and team conversations. For example, keep daily disk use on your personal Board and use a project to check a [photo archive](../README.md#projects) before retiring a drive. For one conversation with several bots, use a [group](user-guide.md#groups-several-bots-in-one-chat).
 
 ### What is "Needs you"?
 
-A list of decisions waiting for you. Open a card to review the exact request, such as a script to run or an email to send. You can also answer in the original chat.
+A list of decisions waiting for you. Open a card to review the details, such as a script to run or an email to send. You can also answer in the original chat.
 
 ### Do bots remember things?
 
@@ -122,7 +126,7 @@ By default, the bots share an [Ubuntu desktop](user-guide.md#bots-with-a-compute
 
 ### Can bots use my apps, like Gmail or GitHub?
 
-Yes. Open **Settings → Apps** and sign in to the app through Composio. If your admin hasn't set a [shared key](install-linux.md#optional-services), add your own. **All bots get access by default.** Remove access in a bot's settings. Changes like sending mail wait for approval unless you've already allowed the action.
+Yes. Open **Settings → Apps** on the web or **Settings → Connectors** on Android and sign in to the app through Composio. If your admin hasn't set a [shared key](install-linux.md#optional-services), add your own. **All bots get access by default.** Remove access in a bot's settings. Changes like sending mail wait for approval unless you've already allowed the action.
 
 ### How do bots log in to websites?
 
@@ -156,7 +160,7 @@ Use a browser, the [Android app](../android/README.md) or the [desktop app](desk
 
 ### How do I get the Android app?
 
-Download the APK from the latest Android [release](https://github.com/ladrok/bot-dot/releases) and [sign in with your passkey](install-linux.md#the-android-apps-sign-in). That build offers updates from your server. Google Play builds update through Play.
+Download the APK under **Assets** in the newest [Android release](https://github.com/ladrok/bot-dot/releases?q=android) and [sign in with your passkey](install-linux.md#the-android-apps-sign-in). That build offers updates from your server. Google Play builds update through Play.
 
 ### Can I install the web page as an app?
 
@@ -197,11 +201,11 @@ On the server, bots run under separate Linux users. On a shared computer, they w
 
 ### What stops a bot from doing something harmful?
 
-Permissions limit access. **Needs you** asks before actions such as running a new script, making a payment or changing a connected app. Review requests carefully. Written instructions alone can't enforce a restriction.
+[Needs you](user-guide.md#review-a-card) asks before actions such as adding a bot's script to the Board, making a payment or sending mail through a connected app for the first time. Bots can already run commands and change files on the shared computer. Restrict what you make accessible there. Written instructions alone can't enforce a restriction.
 
 ### Can a web page trick the Chief?
 
-Web content can contain misleading instructions. After reading the web, the Chief must ask before [changing bots or settings](adr/033-the-chief-reads-the-web-and-what-it-changes-after-waits.md). It can still delegate work. Review each resulting approval request.
+Web content can contain misleading instructions. After reading the web, the Chief must ask before [changing bots or settings](adr/033-the-chief-reads-the-web-and-what-it-changes-after-waits.md). It can still delegate work. Review each resulting card.
 
 ### Are the images I download checked?
 

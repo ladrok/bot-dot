@@ -106,7 +106,11 @@ No. A [script job](user-guide.md#scheduled-jobs-ai-only-when-its-needed) can run
 
 ### What is the Board?
 
-A [page of live tiles](user-guide.md#board) with values, switches, charts and notes. Try asking the Chief to “show my next three meetings on the Board.”
+A [page of live tiles](user-guide.md#board) for things you check or control often. Ask the Chief to show your next three meetings, alert you when disk space runs low or build an interactive shopping list you can use on your phone.
+
+### When should I start a project?
+
+Start a [project](user-guide.md#projects) when the work needs its own board, files, calendar and team conversations. For example, one bot could compare kitchen quotes and another could plan the work. For a single conversation with several bots, use a [group](user-guide.md#groups-several-bots-in-one-chat).
 
 ### What is "Needs you"?
 
@@ -156,7 +160,7 @@ Use a browser, the [Android app](../android/README.md) or the [desktop app](desk
 
 ### How do I get the Android app?
 
-Download the APK from the latest Android [release](https://github.com/ladrok/bot-dot/releases) and [sign in with your passkey](install-linux.md#the-android-apps-sign-in). That build offers updates from your server. Google Play builds update through Play.
+Download the APK under **Assets** in the newest [Android release](https://github.com/ladrok/bot-dot/releases?q=android) and [sign in with your passkey](install-linux.md#the-android-apps-sign-in). That build offers updates from your server. Google Play builds update through Play.
 
 ### Can I install the web page as an app?
 

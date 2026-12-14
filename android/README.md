@@ -48,11 +48,11 @@ You need a [botdot server](../docs/install-linux.md) your phone can reach. A loc
 
 The app is built on GitHub once a night when it changed (or when the owner runs **Actions → Android → Run workflow**, or **Actions → Build all → Run workflow**, on `main`) and published on the repo's **Releases** page as **botdot for Android 0.1.x**. The server image, built after it the same night, carries the newest one too, so once botdot is updated the app updates itself: **A new version of the app is ready · Install** shows on the home screen, and **Settings → Updates** shows **This phone · Update available · Update**. Install downloads it from your botdot and opens Android's installer. The first time, Android asks you to allow installing apps from botdot. Your settings stay.
 
-The first install (or if something goes wrong): open the Releases page on your phone (signed in to GitHub), download the `.apk` and install it.
+For the first install or a reinstall, open [Android releases](https://github.com/ladrok/bot-dot/releases?q=android) on your phone. Under **Assets** in the newest `android-v…` release, download the `.apk` and install it. You don't need a GitHub account.
 
 **Google Play** gets the same app as a bundle without the self-updater (`./gradlew bundlePlay`, [ADR 173](../docs/adr/173-the-android-app-on-google-play-is-a-play-build-of-the-same-app.md)); how it is published: [docs/google-play](../docs/google-play/README.md). A Play install and a GitHub install don't update each other.
 
-All builds are signed with the same release key, so they update each other. The key lives in the repo's secrets and in `~/.config/bot-dot/` on the computer that made it. Keep that folder backed up: without the key, the next version can only be installed after removing the app.
+GitHub APKs are signed with the same release key, so they update each other. The key lives in the repo's secrets and in `~/.config/bot-dot/` on the computer that made it. Keep that folder backed up. Without the key, the next version can only be installed after removing the app.
 
 ## Build and install
 

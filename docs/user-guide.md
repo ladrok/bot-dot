@@ -1,6 +1,6 @@
 # User guide
 
-[First sign-in](#the-app) | [Chief of Staff](#what-it-does) | [Board](#board) | [Groups](#groups-several-bots-in-one-chat) | [Jobs](#scheduled-jobs-ai-only-when-its-needed) | [Memory](#bots-that-learn) | [Apps](#-connectors-your-apps-through-composio) | [Passwords](#-vault-logins-bots-can-use-without-seeing-them)
+[First sign-in](#the-app) | [Chief of Staff](#what-it-does) | [Board](#board) | [Projects](#projects) | [Groups](#groups-several-bots-in-one-chat) | [Jobs](#scheduled-jobs-ai-only-when-its-needed) | [Memory](#bots-that-learn) | [Models](#settings-model-and-reasoning-level) | [Apps](#-connectors-your-apps-through-composio) | [Passwords](#-vault-logins-bots-can-use-without-seeing-them)
 
 Already have a server? Open its address in your browser, the [desktop app](desktop.md) or the [Android app](../android/README.md). To run your own, see [Install on Linux](install-linux.md) or [Run on this computer](desktop.md#run-botdot-on-this-computer-preview).
 
@@ -67,7 +67,9 @@ The **Chief of Staff** creates bots, changes their assignments and coordinates t
 | “Learn how I write.” | With mail connected, the Chief can use sent mail to learn your style and draft replies. |
 | “Every Monday, give me a page of open tasks.” | The Chief can keep a [page](#pages-reports-and-overviews-your-bots-keep) up to date. |
 
-The Chief can **write to you first** about relevant news, a recent task or an upcoming meeting. The default limit is 8 a day, with a maximum of 10. Ask the Chief to change the frequency or turn these messages off. Rate them with the buttons under each message.
+### When the Chief writes first
+
+The Chief can **write to you first** about relevant news, overdue work or an upcoming meeting. The default limit is 8 a day, with a maximum of 10. It respects quiet hours and can skip a message when there's nothing useful to say. Rate a message with the buttons under it, or say “write less” or “stop writing first.”
 
 With Gmail, Google Calendar or Outlook connected, the Chief can flag an unanswered invitation, prepare you for a meeting or suggest a follow-up. Review any proposed action. The Chief's own scheduled jobs only read and report.
 
@@ -81,14 +83,30 @@ Bots can use the web, edit files, run commands, ask teammates and use the accoun
 
 ## Board
 
-The **Board** is a page of tiles for the things you use most: a light switch, the temperature or your next meeting. The strip at the top of the sidebar (and of the Android list), above the Chief of Staff, shows its tiles' names and values and opens it. While the Board is empty, the strip reads "Board · Nothing on it yet", and the page says in two lines what it is for and what to tell the Chief or a bot.
+The **Board** puts things you check or control often on one page. On a wide screen, **Home** shows your chosen tiles. Select **All tiles** for the full Board. On a phone, tap the Board above your bots.
 
-Ask the Chief to “add a switch for the hall light” or “show disk space on my server.” The Chief follows its skill `chief:board`.
+Start with a source your bot can read. With a calendar connected, ask the Chief to “show my next meeting on the Board and check every 15 minutes.” To change it later, say “Show the next three meetings instead.”
 
-- Tap a switch or button to act. Open a group of tiles to see its contents. Ask the Chief to change a tile's size, source or refresh schedule.
+- **Take action.** Tap a switch to turn on a connected light or a button to run a routine. Ask the Chief to change the source or how often a tile refreshes.
+- **Set an alert.** For a disk usage tile, try “Tell me when disk use goes above 85%.” A tile with an alert keeps checking while the Board is closed. When the value crosses the threshold, the Chief can write to you. Quiet hours still apply.
+- **Build an App card.** Ask the Chief to “make a grocery list on my Board, grouped by aisle, with a checkbox for each item.” Answer any questions or choose **Skip questions**. This interactive page can save changes across your devices. Mention the page in chat to share its current data with a bot.
 - Drag a tile to move it. On Android, press and hold first. Right-click or long-press without moving to remove it.
 - Review a bot's proposal under **Suggested** or in its chat. **Add** approves the tile, including any script. An approved tile keeps working while a proposed script change waits for you.
 - A bot's tiles use its workspace and saved logins. Deleting the bot removes its tiles.
+
+## Projects
+
+Use a project when several bots need to work towards the same goal over time. Each project has its own board and conversations. Your personal [Board](#board) stays in Home.
+
+1. Choose **New project**. Describe the outcome and attach any files or links. For example, “Compare the kitchen quotes in these files. We need the work finished by the end of January.”
+2. Discuss the first step with the Chief. Choose **Review first step** to check the proposed bots, their access and recurring jobs. Edit the proposal if needed, then choose **Approve first step**.
+3. Open a team's chat from its name on the board. Ask “Which contractor leaves us without a kitchen for the shortest time?” The bots can call on one another by name. The Chief coordinates across teams unless you choose a bot as **Project Manager** in the project settings.
+
+**Keep the comparison on the board.** Choose **New card** and ask for the start date and duration from each quote in the project folder. Use the pencil to ask for a change, such as “Add the expected finish date.” Cards can refresh daily, weekly, monthly or on demand. Put the comparison beside the calendar and assign a to-do for the missing quote.
+
+**Run work in order.** Ask the manager for a plan, for example “Have Quote Chaser compare the bids, then have Reno Planner draft a timetable from the result.” Review the steps, bots and tools before choosing **Approve**. A step that fails or needs your OK holds up the next one. Use **Stop** to end the plan.
+
+**Follow progress.** New projects send a daily update to the manager's chat with recorded work and open decisions. In the project settings, change **Project updates** to **Twice a week**, **Weekly** or **Off**. Questions and actions waiting for your OK stay in **Needs you**.
 
 ## Pages: reports and overviews your bots keep
 
@@ -171,9 +189,18 @@ Bots receive pinned notes on each run and retrieve other relevant notes automati
 
 ## Settings: model and reasoning level
 
-In **Settings → Models**, choose a default model and reasoning level. You can override them for the Chief or an individual bot. [Connect another model](install-linux.md#connect-one-model) to add choices. Run details show what actually ran.
+In **Settings → Models**, a **connection** is the account or API key that gives botdot access to a provider. You can keep several connected. For example, Claude can show **Connected** while your bots use a model from another provider.
 
-**Background model** handles short decisions such as who answers in a group. If the admin chooses Jev, those decisions use it first and fall back to the account's background model.
+Start with the model you chose in Setup. To change it, turn on **Advanced** in Settings and open **Models**.
+
+| What you want to do | Where to look |
+| --- | --- |
+| Change what the Chief and bots normally use | **Default model**. Search filters the list. Choose a model to switch. **Reasoning level** sets how much effort to use when the model supports it. |
+| See which bots have exceptions | **Bots with their own model**. Open a bot to change its model or reasoning level, or choose **Default** to follow the account again. The Chief has its own model setting too. |
+| Choose a model for short decisions, such as who answers in a group | **Background model**. Leave **Automatic choice** on to let botdot choose. Google models need another connection for these calls. If the admin chose Jev, it gets the first try for the decisions it handles. |
+| Add a sign-in or key | Open the provider's name under **Models** and [connect it](install-linux.md#connect-one-model). **Refresh models** updates the list of available models. |
+
+Open the details of a run to see which model it used.
 
 ### Usage: tokens
 
@@ -187,7 +214,8 @@ On the standard Linux install, each bot has its own screen, browser profile and 
 
 - **Update** replaces the desktop image. Files in `/home/box` and `/workspace` survive. System packages installed with `apt` need reinstalling.
 - **Reset** erases the computer for every bot sharing it. Export important files first.
-- For a **Boat PC**, the admin can [add a boat.dev key](install-linux.md#optional-services) and move an account from **Accounts**. Under **Settings → Computer** with **Advanced** enabled, an owner can also use their own key or link an **Own PC**.
+- For a **Boat PC**, the admin can [add a boat.dev key](install-linux.md#optional-services) and move an account from **Accounts**. You can also use your own key under **Settings → Computer** with **Advanced** enabled.
+- For **Own PC**, use a spare Ubuntu 24.04 Server machine you can reinstall. **Bots get root access to it.** Your PC must be able to reach your botdot server. Turn on **Advanced** and choose **Settings → Computer → Use another PC**. Run the command shown in a terminal on the spare PC. Once it connects, select **Own PC** under **Where**.
 
 ## Skills
 

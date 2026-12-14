@@ -159,6 +159,9 @@ async function makeProject(srv, { index, check }) {
     const chat = (await srv.api(`/group-chats/${group.id}/chat`)).data;
     return chat.items.find((x) => x.id === sent.id)?.answer;
   }, { timeout: 30000, what: 'the team’s comparison' });
+  // Open the same read conversation in both themes. A first visit can redraw the list and
+  // replace the team’s expand handler while its unread count clears.
+  ok(await srv.api('/read', { method: 'POST', body: { app: 'scene', chat: `group:${group.id}` } }), 'read the comparison');
 }
 
 async function capture(browser, srv, shots) {

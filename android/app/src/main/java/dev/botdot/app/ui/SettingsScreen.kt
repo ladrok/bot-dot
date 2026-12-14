@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
@@ -20,6 +21,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Icon
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -42,7 +47,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -53,6 +66,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.botdot.app.BotDotApp
 import dev.botdot.app.BuildConfig
 import dev.botdot.app.data.AppSettings
+import dev.botdot.app.data.AppSettingsRules
+import dev.botdot.app.data.Bot
+import dev.botdot.app.data.Option
 import dev.botdot.app.data.OwnPcRules
 import dev.botdot.app.data.ProviderModel
 import dev.botdot.app.data.SettingsInfo
@@ -166,9 +182,6 @@ fun SettingsScreen(
     // Advanced (ADR 205): without it, the models and the proxy are left out.
     val adv = dev.botdot.app.data.Advanced.shows(server?.features, info.settings)
     LaunchedEffect(server, info) { if (server != null) dev.botdot.app.data.Advanced.take(server?.features, info.settings) }
-    val models = dev.botdot.app.data.AppSettingsRules.models(info).map { it.id to it.label }
-    val efforts = dev.botdot.app.data.AppSettingsRules.efforts(info, edit.defaultModel).map { it.id to it.label }
-
     // Saved by itself (#636): the top says "Saved" for a moment, in place of a sentence.
     var savedAt by remember { mutableStateOf(0) }
     fun saved() { savedAt++ }
@@ -373,39 +386,10 @@ fun SettingsScreen(
                     LaunchedEffect(modelApi, discovers, setup?.claude?.provider, setup?.claude?.providers, info.provider?.main, info.providers?.map { it.preset }, info.catalog?.source) {
                         if (discovers && (info.provider != null || info.providers?.isNotEmpty() == true || info.catalog?.source == "anthropic-key")) refreshModels()
                     }
-                    val shown = info.shownModel(edit.defaultModel)
-                    if (info.mixed) {
-                        // One list of every connected provider's models, grouped by provider, searchable.
-                        ModelPick(tr("Default model"), shown, info.modelLabel(shown), dev.botdot.app.data.AppSettingsRules.models(info)) { saveModel(edit.copy(defaultModel = it)) }
-                    } else if (models.size < 12) {
-                        Choice(tr("Default model"), shown, models) { saveModel(edit.copy(defaultModel = it)) }
-                    } else {
-                        var choosing by remember { mutableStateOf(false) }
-                        Link(tr("Default model"), value = modelValue) { choosing = !choosing }
-                        if (choosing) ModelOptions(models.map { (id, label) -> ProviderModel(id, label) }, shown) {
-                            choosing = false
-                            saveModel(edit.copy(defaultModel = it))
-                        }
-                    }
-                    if (info.canThink(edit.defaultModel)) Choice(tr("Reasoning level"), info.shownEffort(edit.defaultEffort, edit.defaultModel), efforts) { saveModel(edit.copy(defaultEffort = it)) }
-                    // The model of the short background calls, asked when Jev isn't chosen or doesn't answer (ADR 357).
-                    if (dev.botdot.app.data.AppSettingsRules.showsBackgroundModel(server?.features)) {
-                        ModelPick(tr("Background model"), edit.backgroundModel.orEmpty(), dev.botdot.app.data.AppSettingsRules.backgroundModelLabel(info.copy(settings = edit)),
-                            dev.botdot.app.data.AppSettingsRules.backgroundModels(info)) { saveModel(edit.copy(backgroundModel = it)) }
-                    }
-                    if (modelStatus.isNotEmpty()) Hint(modelStatus)
-                    if ((discovers || info.provider?.refreshable == true || info.providers?.any { it.refreshable } == true) && modelApi != null) {
-                        TextButton(enabled = !checkingModels, onClick = { scope.launch { refreshModels() } }) {
-                            Text(if (discovers) tr("Refresh models") else tr("Refresh reasoning levels"), color = p.text)
-                        }
-                    }
-                    val custom = botsNow.orEmpty().filter { !it.model.isNullOrEmpty() || !it.effort.isNullOrEmpty() }
-                    if (custom.isEmpty()) Fact(tr("Bots with their own model"), tr("None"))
-                    else FoldSection(tr("Bots with their own model"), custom.size.toString()) {
-                        custom.forEach { bot ->
-                            Link(bot.name, info.summary(bot.model.orEmpty(), bot.effort.orEmpty())) { onBotSettings(bot.id) }
-                        }
-                    }
+                    ModelSelections(info.copy(settings = edit), server?.features, botsNow.orEmpty(),
+                        refreshing = checkingModels, status = modelStatus,
+                        onRefresh = if (modelApi != null) ({ scope.launch { refreshModels() } }) else null,
+                        onSave = ::saveModel, onBotSettings = onBotSettings)
                 }
 
                 ClaudeSettings()
@@ -642,7 +626,7 @@ fun SettingsScreen(
             }
             // Version (#1610): which botdot runs, read-only, only while Advanced is on.
             versionRowLine(adv, server)?.let { VersionRow(it) }
-            Link(tr("botdot's address"), value = api?.baseUrl?.let(dev.botdot.app.data.AppSettingsRules::address), onClick = onChangeServer)
+            Link(tr("botdot's address"), value = api?.baseUrl?.let(AppSettingsRules::address), onClick = onChangeServer)
         }
     }
 
@@ -817,6 +801,88 @@ fun SettingsScreen(
             },
             dismissButton = { TextButton(enabled = !deleting, onClick = { confirmDelete = false }) { Text(tr("Cancel"), color = p.text) } },
         )
+    }
+}
+
+// Keep a version such as 5.4 together in the two Settings pickers, so it never matches 4.5.
+private val settingsModelBoundary = Regex("""[\s_:/-]+""")
+
+/** Inside Models with Advanced on. A search belongs to one open picker. Connections follow even in simple mode. */
+@Composable
+internal fun ModelSelections(
+    info: SettingsInfo, features: List<String>?, bots: List<Bot>,
+    refreshing: Boolean, status: String, onRefresh: (() -> Unit)?,
+    onSave: (AppSettings) -> Unit, onBotSettings: (String) -> Unit,
+) {
+    val p = LocalPaper.current
+    val edit = info.settings
+    val discovers = "provider-model-catalog" in features.orEmpty()
+    val canRefresh = discovers || info.provider?.refreshable == true || info.providers?.any { it.refreshable } == true
+    var choosing by remember { mutableStateOf<String?>(null) }
+
+    @Composable
+    fun Heading(text: String, modifier: Modifier = Modifier) {
+        Text(text, color = p.text, fontSize = Type.s14, fontWeight = FontWeight.SemiBold, modifier = modifier.semantics { heading() })
+    }
+
+    // Give each side room to wrap, even with large text or a long provider name.
+    @Composable
+    fun ModelRow(label: String, value: String, open: Boolean = false, onClick: () -> Unit) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .clickable(role = Role.Button, onClickLabel = if (open) tr("Close") else tr("Open"), onClick = onClick).padding(vertical = Space.s8),
+            horizontalArrangement = Arrangement.spacedBy(Space.s12), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, color = p.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(2f))
+            Text(value, color = p.text, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End, modifier = Modifier.weight(3f))
+            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = p.faint,
+                modifier = Modifier.size(Space.s16).rotate(if (open) 0f else -90f))
+        }
+    }
+
+    @Composable
+    fun ModelPickerRow(label: String, id: String, shown: String, options: List<Option>, save: (String) -> Unit) {
+        val open = choosing == label
+        ModelRow(label, shown, open) { choosing = if (open) null else label }
+        if (open) ModelOptions(options.map { ProviderModel(it.id, it.label, it.group) }, id,
+            searchFrom = 12, wordBoundary = settingsModelBoundary) {
+            choosing = null
+            save(it)
+        }
+    }
+
+    Column {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Heading(tr("Selected models"), Modifier.weight(1f))
+            if (canRefresh && onRefresh != null) {
+                TextButton(enabled = !refreshing, onClick = onRefresh, modifier = Modifier.weight(1f, fill = false)) {
+                    Icon(Icons.Filled.Refresh, contentDescription = null, tint = p.muted, modifier = Modifier.size(Space.s16))
+                    Text(if (discovers) tr("Refresh model list") else tr("Refresh reasoning levels"),
+                        color = p.muted, modifier = Modifier.padding(start = Space.s4))
+                }
+            }
+        }
+        if (status.isNotEmpty()) Text(status, color = p.muted, style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        val shown = info.shownModel(edit.defaultModel)
+        ModelPickerRow(tr("Default model"), shown, info.modelLabel(shown), AppSettingsRules.models(info)) { onSave(edit.copy(defaultModel = it)) }
+        if (info.canThink(edit.defaultModel)) {
+            Choice(tr("Reasoning level"), info.shownEffort(edit.defaultEffort, edit.defaultModel),
+                AppSettingsRules.efforts(info).map { it.id to it.label }) { onSave(edit.copy(defaultEffort = it)) }
+        }
+        if (AppSettingsRules.showsBackgroundModel(features)) {
+            ModelPickerRow(tr("Background model"), info.shownModel(edit.backgroundModel.orEmpty()), AppSettingsRules.backgroundModelLabel(info),
+                AppSettingsRules.backgroundModels(info)) { onSave(edit.copy(backgroundModel = it)) }
+        }
+
+        Spacer(Modifier.height(Space.s12))
+        Rule()
+        val custom = bots.filter { !it.model.isNullOrEmpty() || !it.effort.isNullOrEmpty() }
+        if (custom.isEmpty()) Fact(tr("Bots with their own model or level"), tr("None"))
+        else FoldSection(tr("Bots with their own model or level"), custom.size.toString()) {
+            custom.forEach { bot ->
+                ModelRow(bot.name, AppSettingsRules.botModelSummary(info, bot.model, bot.effort)) { onBotSettings(bot.id) }
+            }
+        }
+        Heading(tr("Accounts and keys"), Modifier.padding(top = Space.s16))
     }
 }
 

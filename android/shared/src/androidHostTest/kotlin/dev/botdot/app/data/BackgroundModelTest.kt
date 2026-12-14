@@ -37,6 +37,7 @@ class BackgroundModelTest {
         assertEquals("Automatic choice", AppSettingsRules.backgroundModelLabel(info("")))
         assertEquals("a server without it", "Automatic choice", AppSettingsRules.backgroundModelLabel(info(null)))
         assertTrue(AppSettingsRules.backgroundModelLabel(info(plan)).contains("GPT-5.5 mini"))
+        assertEquals("Automatic choice", AppSettingsRules.backgroundModelLabel(info("provider:removed:small")))
         assertTrue(AppSettingsRules.showsBackgroundModel(listOf("background-model")))
         assertFalse(AppSettingsRules.showsBackgroundModel(listOf("chatgpt-plan")))
         assertFalse(AppSettingsRules.showsBackgroundModel(null))

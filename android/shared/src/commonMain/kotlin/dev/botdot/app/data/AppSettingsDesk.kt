@@ -22,6 +22,13 @@ fun claudeValue(c: ClaudeStatus): String = if (c.mixed) {
 
 /** The rules of the app's Settings (#636), drawn by Android's SettingsScreen and the iPhone's SettingsView. */
 object AppSettingsRules {
+    /** A bot can override just the reasoning level, or keep the account's level if its own model offers it. */
+    fun botModelSummary(info: SettingsInfo, model: String?, effort: String?): String {
+        val selected = info.shownModel(model.orEmpty()).ifEmpty { info.settings.defaultModel }
+        val level = info.shownEffort(effort.orEmpty(), selected).ifEmpty { info.settings.defaultEffort }
+        return info.summary(selected, level)
+    }
+
     /** The account's default Model: Claude Code's own first. */
     fun models(info: SettingsInfo): List<Option> = listOf(Option("", info.defaultModelLabel())) + info.models.map { Option(it.id, it.label.ifBlank { it.id }, it.group) }
 
@@ -40,8 +47,9 @@ object AppSettingsRules {
     fun backgroundModels(info: SettingsInfo): List<Option> = listOf(Option("", tr("Automatic choice"))) +
         info.models.filter { it.provider != "agy-google" && !it.id.startsWith("agy:") }.map { Option(it.id, it.label.ifBlank { it.id }, it.group) }
 
-    /** What the background model's row says: Automatic, or the chosen model's name. */
-    fun backgroundModelLabel(info: SettingsInfo): String = info.settings.backgroundModel.orEmpty().let { if (it.isEmpty()) tr("Automatic choice") else info.modelLabel(it) }
+    /** A removed provider falls back to Automatic for background calls (ADR 357). */
+    fun backgroundModelLabel(info: SettingsInfo): String = info.shownModel(info.settings.backgroundModel.orEmpty())
+        .let { if (it.isEmpty()) tr("Automatic choice") else info.modelLabel(it) }
 
     /** botdot's address as its row says it: without the scheme and the last slash. */
     fun address(baseUrl: String): String = baseUrl.removePrefix("https://").removePrefix("http://").trimEnd('/')

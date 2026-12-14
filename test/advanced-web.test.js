@@ -34,7 +34,7 @@ test('web: Settings keeps the connections accessible with Advanced off and opens
   const i = settings.indexOf('${showModel ? `<form id="settings-form"');
   assert.ok(i > 0);
   const j = settings.indexOf('id="claude-card"', i);
-  assert.match(settings.slice(i, j), /Bots with their own model/);
+  assert.match(settings.slice(i, j), /id="model-bots"/);
   assert.match(settings, /advanced\(\) && typeof Proxies !== 'undefined'/);
   assert.match(settings, /const form = \$\('#settings-form', root\);\n  if \(!form\) return;/, 'no picker: nothing to wire');
   assert.match(settings, /id="chief-model"\$\{advanced\(\) \? '' : ' hidden'\}/, "the Chief's model too");

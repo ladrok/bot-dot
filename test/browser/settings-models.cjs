@@ -1,0 +1,124 @@
+// NODE_PATH=<directory containing playwright> node test/browser/settings-models.cjs
+// A scratch account signed in to Claude with a different default, and two kinds of bot exception.
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+const { startServer, makeBot } = require('../helpers');
+const { projectKeyProvider, firstKey } = require('../fixtures/openai-project-key');
+
+(async () => {
+  const upstream = await projectKeyProvider();
+  upstream.catalogs.set(firstKey, ['gpt-4.1', 'gpt-4.5', 'gpt-4o', 'gpt-5', 'gpt-5.1', 'gpt-5.2', 'gpt-5.3', 'gpt-5.4', 'gpt-5.4-mini', 'gpt-5.4-nano']);
+  const srv = await startServer({ env: { BOT_DOT_TEST_OPENAI_URL: upstream.url, CLAUDE_CODE_OAUTH_TOKEN: 'test-only' } });
+  let browser;
+  try {
+    const put = async (path, body) => assert.equal((await srv.api(path, { method: 'PUT', body })).status, 200);
+    await put('/setup/openai-project-key', { key: firstKey });
+    await put('/setup', { done: true });
+    const initial = 'codex:project-key:gpt-5.4-mini';
+    await put('/settings', { advanced: true, defaultModel: initial, backgroundModel: 'haiku' });
+    await makeBot(srv, { name: 'Research', model: 'opus', effort: 'max' });
+    await makeBot(srv, { name: 'Calendar', effort: 'high' });
+    browser = await chromium.launch({ headless: true });
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    page.setDefaultTimeout(15_000);
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.route(/.*/, (route) => route.request().url().startsWith(srv.base) ? route.continue() : route.abort());
+    await page.goto(srv.base + '/#settings', { waitUntil: 'domcontentloaded' });
+    const section = page.locator('#settings-model');
+    await section.locator(':scope > summary').click();
+    const choices = section.getByRole('form', { name: 'Selected models' });
+    await choices.getByRole('button', { name: 'Refresh model list' }).waitFor();
+    assert.equal(await choices.getByRole('searchbox').count(), 0);
+    assert.equal(await choices.getByRole('combobox', { name: 'Reasoning level' }).count(), 0);
+    const accounts = section.getByRole('region', { name: 'Accounts and keys' });
+    await accounts.getByText('Claude', { exact: true }).click();
+    await accounts.getByText('Connected', { exact: true }).first().waitFor();
+    assert.match(await section.locator(':scope > summary').textContent(), /OpenAI/);
+    assert.equal(await accounts.locator('[name=defaultModel]').count(), 0);
+    await section.getByText('Bots with their own model or level').click();
+    const calendar = section.getByRole('button', { name: /Calendar/ });
+    assert.match(await calendar.innerText(), /OpenAI.*gpt-5.4-mini/);
+    const saved = () => page.waitForResponse((response) => response.url().endsWith('/api/settings') && response.request().method() === 'PUT');
+    const current = async () => (await srv.api('/settings')).data.settings;
+    const main = choices.getByRole('button', { name: /Default model.*OpenAI.*gpt-5.4-mini/ });
+    const background = choices.getByRole('button', { name: /Background model.*Haiku/ });
+    await main.click();
+    const search = choices.getByRole('searchbox');
+    await search.fill('no-such-model');
+    await choices.getByText('No models match your search.').waitFor();
+    await search.press('Escape');
+    assert.ok(await main.evaluate((button) => document.activeElement === button));
+    await main.click();
+    await background.click();
+    assert.equal(await search.count(), 1);
+    await search.fill('5.4');
+    assert.equal(await choices.getByRole('button', { name: /4\.5/ }).count(), 0, '5.4 does not match 4.5');
+    await search.fill('OpenAI nano');
+    await Promise.all([saved(), search.press('Enter')]);
+    assert.equal((await current()).backgroundModel, 'codex:project-key:gpt-5.4-nano');
+    assert.equal((await current()).defaultModel, initial);
+    await main.click();
+    assert.equal(await search.inputValue(), '');
+    await search.fill('5.4');
+    await choices.getByRole('group', { name: 'Default model' }).getByRole('button', { name: 'OpenAI gpt-5.4-mini' }).waitFor();
+    await search.fill('sonnet');
+    await Promise.all([saved(), choices.getByRole('button', { name: /Sonnet \(latest\)/ }).click()]);
+    assert.equal((await current()).defaultModel, 'sonnet');
+    await Promise.all([saved(), choices.getByRole('combobox', { name: 'Reasoning level' }).selectOption('max')]);
+    assert.equal((await current()).defaultEffort, 'max');
+    assert.match(await calendar.innerText(), /Sonnet.*High/);
+    assert.ok(await accounts.getByText('Connected', { exact: true }).first().isVisible());
+    // A slow catalog arriving while the owner types leaves the open search and the saved choices alone.
+    const refresh = choices.getByRole('button', { name: 'Refresh model list' });
+    const catalog = (await srv.api('/settings')).data;
+    const pending = Promise.withResolvers();
+    await page.route('**/api/settings/refresh-models?catalog', async (route) => {
+      await pending.promise;
+      await route.fulfill({ json: catalog });
+    }, { times: 1 });
+    await Promise.all([page.waitForRequest('**/api/settings/refresh-models?catalog'), refresh.click()]);
+    await choices.getByRole('button', { name: /Default model.*Sonnet/ }).click();
+    await search.fill('OpenAI 5.3');
+    pending.resolve();
+    await page.waitForFunction(() => !document.querySelector('#refresh-models').disabled);
+    assert.equal(await search.inputValue(), 'OpenAI 5.3');
+    await search.press('ArrowDown');
+    await Promise.all([saved(), page.keyboard.press('Enter')]);
+    assert.equal((await current()).defaultModel, 'codex:project-key:gpt-5.3');
+    assert.equal(await choices.getByRole('combobox', { name: 'Reasoning level' }).count(), 0);
+    assert.equal((await current()).backgroundModel, 'codex:project-key:gpt-5.4-nano');
+    // A small catalog uses native controls. Equal names from different sources remain distinguishable.
+    const models = catalog.models.filter((m) => m.id.endsWith('gpt-5.3') || m.id.endsWith('gpt-5.4-nano'));
+    models.push({ ...models[0], id: 'provider:local:test', group: 'Local', provider: 'local' });
+    await page.route('**/api/settings/refresh-models?catalog', (route) => route.fulfill({ json: { ...catalog, models } }));
+    await refresh.click();
+    const select = choices.getByRole('combobox', { name: 'Default model' });
+    assert.equal(await select.inputValue(), 'codex:project-key:gpt-5.3');
+    assert.equal(await select.evaluate((el) => el.selectedOptions[0].label), 'OpenAI · gpt-5.3');
+    assert.equal(await choices.getByRole('searchbox').count(), 0);
+    await calendar.click();
+    await page.locator('#bs-model summary').waitFor();
+    await put('/settings', { advanced: false });
+    await page.goto(srv.base + '/#settings');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await section.locator(':scope > summary').click();
+    await section.getByText('Claude', { exact: true }).waitFor();
+    assert.equal(await choices.count(), 0);
+    assert.equal(await section.getByText('Bots with their own model or level').count(), 0);
+    // Older servers only advertise a refresh of the provider's reasoning levels.
+    const version = (await srv.api('/version')).data;
+    version.features = version.features.filter((feature) => !['provider-model-catalog', 'background-model'].includes(feature));
+    await page.route('**/api/version', (route) => route.fulfill({ json: version }));
+    await put('/settings', { advanced: true });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await section.locator(':scope > summary').click();
+    assert.equal(await choices.getByRole('button', { name: 'Refresh reasoning levels' }).count(), 1);
+    assert.equal(await choices.getByText('Background model').count(), 0);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser?.close();
+    await srv.stop();
+    await upstream.close();
+  }
+})().catch((error) => { console.error(error); process.exitCode = 1; });

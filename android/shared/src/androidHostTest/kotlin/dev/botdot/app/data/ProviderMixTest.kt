@@ -50,6 +50,14 @@ class ProviderMixTest {
         assertEquals("GLM · GLM 5", info.summary(glm, "high"))
     }
 
+    @Test fun aBotCanOverrideTheModelOrJustItsReasoning() {
+        val info = info()
+        assertEquals("DeepSeek · DeepSeek V4 Pro · Max", AppSettingsRules.botModelSummary(info, null, "max"))
+        assertEquals("Opus · High", AppSettingsRules.botModelSummary(info, "opus", ""))
+        assertEquals("GLM · GLM 5", AppSettingsRules.botModelSummary(info, glm, null))
+        assertEquals("DeepSeek · DeepSeek V4 Pro · High", AppSettingsRules.botModelSummary(info, "provider:removed:x", "low"))
+    }
+
     // A bot's and the Chief's "Default" say what the model they apply to gets (the server's `pick`), as the web page's do.
     @Test fun aBotsDefaultNamesTheModelAndWhatItsReasoningComesTo() {
         val info = info()

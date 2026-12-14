@@ -64,6 +64,14 @@ function llmSummary(model, effort) {
   const chosenLevel = effort && takesEffort(model) && (!info?.efforts || info.efforts.includes(effort));
   return chosenLevel ? `${modelLabel(model)} · ${effortLabel(effort)}` : modelLabel(model);
 }
+// A bot can override just one of the two. Show the model and compatible level it gets (lib/settings.js pick).
+function botModelSummary(bot) {
+  const { defaultModel, defaultEffort } = state.settings;
+  const model = shownModel(bot.model) || shownModel(defaultModel);
+  const levels = modelInfo(model)?.efforts;
+  const effort = bot.effort && (!levels || levels.includes(bot.effort)) ? bot.effort : defaultEffort;
+  return llmSummary(model, effort);
+}
 // The value of a Model row of the Chief or a bot, which nothing set follows the default.
 function llmValue(model, effort) {
   const shown = shownModel(model);
@@ -79,42 +87,149 @@ function modelInherit() {
 // The "use the default" choice of a Reasoning select, for `model` (a bot's or the Chief's, '' = the account default's):
 // what a blank level comes to, as lib/settings.js pick decides it. A provider's model takes the account default's level
 // only when it offers it, else it runs on its own (no level is sent); Claude's takes the level the account has, if any.
-// The account default's own select keeps "Claude Code's default".
+// The account's blank level is the selected provider's default.
 function effortInherit(prefix, model = '') {
-  if (prefix === 'default') return tr("Claude Code's default");
+  if (prefix === 'default') return modelInfo(model)?.provider ? tr('Default') : tr("Claude Code's default");
   const level = state.settings?.defaultEffort || '';
   const info = modelInfo(model || state.settings?.defaultModel);
   if (info?.provider && !(level && info.efforts?.includes(level))) return tr("{provider}'s own", { provider: info.group });
   return level ? tr('Default ({level})', { level: effortLabel(level) }) : tr("Claude Code's default");
 }
 
-// Model + reasoning selects, the models in a group each: Claude's, then each connected provider's by name. One list,
-// searched by the box above it. The "use the default" choices say what the default is for this model.
-function llmFieldsHTML(prefix, { model = '', effort = '' }) {
-  const savedModel = model;
-  model = shownModel(model);
-  const models = state.models || [];
-  const known = models.some((x) => x.id === model);
+// The account's two model lists share the server's groups. A saved name outside the catalog stays selectable.
+function modelOptionsHTML(models, model, first) {
   const groups = new Map();
   for (const choice of models) {
     const group = choice.provider || choice.group;
     if (!groups.has(group)) groups.set(group, []);
     groups.get(group).push(choice);
   }
-  const modelOpts = [
-    `<option value="" ${!model ? 'selected' : ''}>${esc(prefix === 'default' ? modelLabel() : modelInherit())}</option>`,
+  return [
+    `<option value="" ${!model ? 'selected' : ''}>${esc(first)}</option>`,
     ...Array.from(groups.values(), (choices) => `<optgroup label="${esc(choices[0].group)}">${choices.map((x) => `<option value="${esc(x.id)}" ${x.id === model ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</optgroup>`),
-    model && !known ? `<option value="${esc(model)}" selected>${esc(modelLabel(model))}</option>` : '',
+    model && !models.some((x) => x.id === model) ? `<option value="${esc(model)}" selected>${esc(modelLabel(model))}</option>` : '',
   ].join('');
+}
+
+// The native select remains the form value. Long lists open a searchable choice in place, like Android's ModelPick.
+function accountModelHTML(name, label, select, count, tip = '') {
+  if (count < 12) return `<label class="model-row"${tip}><span>${label}</span>${select}</label>`;
+  return `<div class="model-row"${tip}>
+    <label id="${name}-label" for="${name}-pick">${label}</label>
+    ${select}
+    <button id="${name}-pick" type="button" class="model-pick" aria-expanded="false" aria-controls="${name}-choices" aria-labelledby="${name}-label ${name}-value">
+      <span id="${name}-value"></span><span class="bs-chev" aria-hidden="true">›</span>
+    </button>
+    <div id="${name}-choices" class="model-choices" role="group" aria-labelledby="${name}-label" hidden>
+      <input class="pick-search" type="search" data-model-search placeholder="${esc(tr('Search models'))}" aria-label="${esc(tr('Search models'))}">
+      <div class="provider-choices"></div>
+      <div role="status" class="muted"></div>
+    </div>
+  </div>`;
+}
+
+function wireAccountModel(select) {
+  const row = select.closest('.model-row');
+  const pick = $('.model-pick', row);
+  if (!pick) {
+    // A native select hides the optgroup once closed. Keep identical names from different providers distinct.
+    for (const option of select.options) if (modelInfo(option.value)?.provider) option.label = modelLabel(option.value);
+    return;
+  }
+  select.hidden = true;
+  const choices = $('.model-choices', row);
+  const search = $('input', choices);
+  const list = $('.provider-choices', choices);
+  const status = $('[role=status]', choices);
+  const display = () => {
+    $('span', pick).textContent = select.value ? modelLabel(select.value) : select.options[0].textContent;
+    pick.title = select.title || row.title;
+    pick.setAttribute('aria-description', pick.title);
+  };
+  function filter() {
+    // Keep dotted version numbers together so a search for 5.4 doesn't include 4.5.
+    const terms = search.value.toLowerCase().split(/[\s_:/-]+/).filter(Boolean);
+    let group;
+    const results = [];
+    for (const option of select.options) {
+      const provider = option.parentElement.label || '';
+      const words = `${provider} ${option.textContent} ${option.value}`.toLowerCase();
+      if (!terms.every((word) => words.includes(word))) continue;
+      if (provider && provider !== group) results.push(`<div class="model-group">${esc(provider)}</div>`);
+      group = provider;
+      results.push(`<button type="button" class="provider-option" tabindex="-1" data-index="${option.index}" aria-current="${option.selected}"${provider ? ` aria-label="${esc(provider + ' ' + option.textContent)}"` : ''}>${esc(option.textContent)}${option.selected ? ICON.copied : ''}</button>`);
+    }
+    list.innerHTML = results.join('');
+    const first = $('button', list);
+    if (first) first.tabIndex = 0;
+    list.scrollTop = 0;
+    status.textContent = results.length ? '' : tr('No models match your search.');
+  }
+  function close() {
+    pick.setAttribute('aria-expanded', 'false');
+    choices.hidden = true;
+    list.replaceChildren();
+    pick.focus();
+  }
+  pick.onclick = () => {
+    if (!choices.hidden) return close();
+    // At most one search open, even on a touch device that doesn't move focus to a tapped button.
+    $('.model-pick[aria-expanded=true]', select.form)?.click();
+    pick.setAttribute('aria-expanded', 'true');
+    choices.hidden = false;
+    search.value = '';
+    filter();
+    search.focus();
+  };
+  search.oninput = filter;
+  list.onclick = (event) => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    select.selectedIndex = Number(button.dataset.index);
+    close();
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  choices.onkeydown = (event) => {
+    if (event.key === 'Escape') { event.preventDefault(); close(); return; }
+    if (!['ArrowDown', 'ArrowUp', 'Enter'].includes(event.key)) return;
+    const buttons = [...list.querySelectorAll('button')];
+    if (event.key === 'Enter') {
+      if (event.target === search) { event.preventDefault(); if (buttons.length === 1) buttons[0].click(); }
+      return;
+    }
+    event.preventDefault();
+    const index = buttons.indexOf(event.target);
+    if (event.key === 'ArrowDown') buttons[index + 1]?.focus();
+    else (index < 0 ? buttons.at(-1) : buttons[index - 1] || search)?.focus();
+  };
+  list.addEventListener('focusin', (event) => {
+    $('button[tabindex="0"]', list).tabIndex = -1;
+    event.target.tabIndex = 0;
+  });
+  select.addEventListener('change', display);
+  display();
+}
+
+function llmFieldsHTML(prefix, { model = '', effort = '' }) {
+  const savedModel = model;
+  model = shownModel(model);
+  const models = state.models || [];
+  const modelOpts = modelOptionsHTML(models, model, prefix === 'default' ? modelLabel() : modelInherit());
+  const select = `<select name="${prefix}Model" data-saved-model="${esc(savedModel)}" data-shown-model="${esc(model)}">${modelOpts}</select>`;
   const effortOpts = [`<option value="" ${!effort ? 'selected' : ''}>${esc(effortInherit(prefix, model))}</option>`, ...(state.efforts || []).map((x) => `<option value="${esc(x.id)}" ${x.id === effort ? 'selected' : ''}>${esc(x.label)}</option>`)].join('');
+  const effortSelect = `<select name="${prefix}Effort">${effortOpts}</select>`;
+  if (prefix === 'default') return `
+    <div data-llm="default">
+      ${accountModelHTML('defaultModel', tr('Default model'), select, models.length)}
+      <label class="model-row"><span>${tr('Reasoning level')}</span>${effortSelect}</label>
+    </div>`;
   return `
     <div class="llm-fields" data-llm="${prefix}">
       <input class="pick-search" type="search" data-model-search placeholder="${esc(tr('Search models'))}" aria-label="${esc(tr('Search models'))}"${models.length < 12 ? ' hidden' : ''}>
       <div class="row">
-        <label class="field">${prefix === 'default' ? tr('Default model') : tr('Model')}<select name="${prefix}Model" data-saved-model="${esc(savedModel)}" data-shown-model="${esc(model)}">${modelOpts}</select></label>
-        <label class="field">${tr('Reasoning level')}<select name="${prefix}Effort">${effortOpts}</select></label>
+        <label class="field">${tr('Model')}${select}</label>
+        <label class="field">${tr('Reasoning level')}${effortSelect}</label>
       </div>
-
     </div>`;
 }
 
@@ -142,7 +257,7 @@ function wireLlmFields(form, prefix) {
     const noEffort = !!effective && !takesEffort(effective);
     e.disabled = noEffort;
     const levels = projectKeyModel(effective) || mistralKeyModel(effective) || googleModel(effective) || customResponsesModel(effective) ? [] : modelInfo(effective)?.efforts; // a provider's model: its own levels only
-    e.closest('label').classList.toggle('hidden', noEffort && !!levels);
+    e.closest('label').classList.toggle('hidden', noEffort && (prefix === 'default' || !!levels));
     for (const option of e.options) {
       option.disabled = option.hidden = !!levels && !!option.value && !levels.includes(option.value);
       if (option.disabled && option.selected) e.value = '';
@@ -157,9 +272,14 @@ function wireLlmFields(form, prefix) {
     update();
   };
   e.onchange = update;
-  if (search) search.oninput = filter;
   update();
-  filter();
+  if (prefix === 'default') {
+    wireAccountModel(m);
+    if (form.backgroundModel) wireAccountModel(form.backgroundModel);
+  } else if (search) {
+    search.oninput = filter;
+    filter();
+  }
 }
 
 function readLlmFields(form, prefix) {
@@ -390,32 +510,51 @@ function drawSettingsLinks(root) {
 // "Automatic choice" first, what the server did before. A server without `background-model` gets no row.
 function backgroundModelHTML() {
   if (!(state.features || []).includes('background-model')) return '';
-  const chosen = state.settings?.backgroundModel || '';
+  const chosen = shownModel(state.settings?.backgroundModel || '');
   const models = (state.models || []).filter((x) => x.provider !== 'agy-google' && !agyModel(x.id));
-  const groups = new Map();
-  for (const choice of models) {
-    const group = choice.provider || choice.group;
-    if (!groups.has(group)) groups.set(group, []);
-    groups.get(group).push(choice);
-  }
-  const known = models.some((x) => x.id === chosen);
-  const options = [
-    `<option value="" ${!chosen ? 'selected' : ''}>${esc(tr('Automatic choice'))}</option>`,
-    ...Array.from(groups.values(), (choices) => `<optgroup label="${esc(choices[0].group)}">${choices.map((x) => `<option value="${esc(x.id)}" ${x.id === chosen ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</optgroup>`),
-    chosen && !known ? `<option value="${esc(chosen)}" selected>${esc(modelLabel(chosen))}</option>` : '',
-  ].join('');
-  return `<div class="row" data-background-model><label class="field"${tipAttrs(tr("The model of botdot's short background calls, such as who answers in a group. Used when Jev isn't chosen or doesn't answer."))}>${tr('Background model')}<select name="backgroundModel">${options}</select></label></div>`;
+  const options = modelOptionsHTML(models, chosen, tr('Automatic choice'));
+  const tip = tipAttrs(tr("The model of botdot's short background calls, such as who answers in a group. Used when Jev isn't chosen or doesn't answer."));
+  return `<div data-background-model>${accountModelHTML('backgroundModel', tr('Background model'), `<select name="backgroundModel">${options}</select>`, models.length, tip)}</div>`;
 }
 
 function redrawDefaultModel(root) {
   const form = $('#settings-form', root);
   if (!form) return;
+  // Opening Models can start discovery. Keep a search the owner started while the list was in flight.
+  const active = $('.model-choices:focus-within', form);
   const { defaultModel: model, defaultEffort: effort } = state.settings;
   $('[data-llm="default"]', form).outerHTML = llmFieldsHTML('default', { model, effort });
   $('[data-llm-val]', root).textContent = llmSummary(model, effort);
-  wireLlmFields(form, 'default');
   const helper = $('[data-background-model]', form);
   if (helper) helper.outerHTML = backgroundModelHTML();
+  wireLlmFields(form, 'default');
+  if (active) {
+    const pick = $(`[aria-controls="${active.id}"]`, form);
+    if (pick) {
+      pick.click();
+      const search = $(`#${active.id} input`, form);
+      search.value = $('input', active).value;
+      search.dispatchEvent(new Event('input'));
+    }
+  }
+  updateBotModels(root);
+}
+
+function updateBotModels(root) {
+  const box = $('#model-bots', root);
+  if (!box) return;
+  const custom = state.bots.filter((b) => b.model || b.effort);
+  const title = tr('Bots with their own model or level');
+  const rows = custom.map((b) => `<button type="button" class="settings-bot" data-edit-bot="${esc(b.id)}"><span>${botLabel(b)}</span><span class="muted">${esc(botModelSummary(b))}</span>${CHEV}</button>`).join('');
+  if (box.dataset.rows === rows) return;
+  const open = $('details', box)?.open;
+  box.dataset.rows = rows;
+  box.innerHTML = custom.length ? `<details class="bs-row bs-more">
+    <summary><b>${title}</b><span class="bs-val">${custom.length}</span>${CHEV}</summary>
+    <div class="bs-body">${rows}</div>
+  </details>` : `<div class="bs-row"${tipAttrs(tr('Every bot uses the default. Change a bot in its settings.'))}><b>${title}</b><span class="bs-val">${tr('None')}</span></div>`;
+  if (open && custom.length) $('details', box).open = true;
+  $$('[data-edit-bot]', box).forEach((b) => (b.onclick = () => setView('botsettings', b.dataset.editBot)));
 }
 
 // Settings: the pages it opens, then the account's own settings, a row each; a row with more to it opens under it.
@@ -424,9 +563,12 @@ function renderSettings() {
   if (!state.settings) { root.innerHTML = `<div class="empty">${tr('Loading…')}</div>`; return; }
   const showModel = advanced() || state.openProviderSettings;
   const existing = $('#settings-model', root);
-  if (existing && showModel === !!$('#settings-form', existing)) return drawSettingsLinks(root); // don't wipe unsaved edits on refresh
+  if (existing && showModel === !!$('#settings-form', existing)) {
+    updateBotModels(root);
+    return drawSettingsLinks(root); // don't wipe unsaved edits on refresh
+  }
   const s = state.settings;
-  const custom = state.bots.filter((b) => b.model || b.effort);
+  const discovers = state.features.includes('provider-model-catalog');
   const chatgpt = state.features.includes('chatgpt-plan');
   const project = state.features.includes('openai-project-key');
   root.innerHTML = `
@@ -436,35 +578,36 @@ function renderSettings() {
       <details class="bs-row bs-more" id="settings-model"${state.openProviderSettings ? ' open' : ''}>
         <summary${tipAttrs(tr('The model and reasoning level of every bot without a choice of its own.'))}><b>${tr('Models')}</b><span class="bs-val" data-llm-val>${showModel ? esc(llmSummary(s.defaultModel, s.defaultEffort)) : ''}</span>${CHEV}</summary>
         <div class="bs-body model-settings">
-          ${showModel ? `<form id="settings-form" autocomplete="off">
+          ${showModel ? `<form id="settings-form" autocomplete="off" aria-labelledby="selected-models">
+            <div class="model-heading">
+              <h2 id="selected-models">${tr('Selected models')}</h2>
+              <button type="button" class="link-btn" id="refresh-models">${ICON.refresh}${discovers ? tr('Refresh model list') : tr('Refresh reasoning levels')}</button>
+            </div>
+            <span data-model-status role="status">${catalogLine()}</span>
             ${llmFieldsHTML('default', { model: s.defaultModel, effort: s.defaultEffort })}
             ${backgroundModelHTML()}
-            <div class="catalog-line">
-              <span data-model-status role="status">${catalogLine()}</span>
-              <button type="button" class="link-btn" id="refresh-models">${tr('Refresh models')}</button>
-            </div>
           </form>
-          ${custom.length ? `<details class="bs-row bs-more">
-            <summary><b>${tr('Bots with their own model')}</b><span class="bs-val">${custom.length}</span>${CHEV}</summary>
-            <div class="bs-body">${custom.map((b) => `<button type="button" class="settings-bot" data-edit-bot="${esc(b.id)}"><span>${botLabel(b)}</span><span class="muted">${esc(llmSummary(b.model, b.effort))}</span></button>`).join('')}</div>
-          </details>` : `<div class="bs-row"${tipAttrs(tr('Every bot uses the default. Change a bot in its settings.'))}><b>${tr('Bots with their own model')}</b><span class="bs-val">${tr('None')}</span></div>`}` : ''}
-          <details class="bs-row bs-more" id="claude-card">
-            <summary><b>Claude</b>${CHEV}</summary><div class="bs-body connection-settings" data-claude-connection role="status">${tr('Checking…')}</div>
-          </details>
-          ${chatgpt || project ? `<details class="bs-row bs-more" id="chatgpt-connections"${project ? '' : ' hidden'}>
-            <summary><b>ChatGPT</b>${CHEV}</summary>
-            <div class="bs-body connection-settings">
-              ${chatgpt ? '<div id="chatgpt-settings" hidden></div>' : ''}
-              ${project ? `<details class="bs-row bs-more" id="openai-project-key"><summary><b>${tr('OpenAI project key')}</b><span class="bs-val">${tr('Checking…')}</span>${CHEV}</summary><div class="bs-body" data-openai-project-key></div></details>` : ''}
-            </div>
-          </details>` : ''}
-          ${state.features.includes('mistral-api-key') ? `<details class="bs-row bs-more" id="mistral-api-key"><summary><b>Mistral</b><span class="bs-val">${tr('Checking…')}</span>${CHEV}</summary><div class="bs-body" data-mistral-api-key></div></details>` : ''}
-          ${state.features.includes('agy-google') ? `<details class="bs-row bs-more" id="google-sign-in"><summary><b>Google</b><span class="bs-val">${tr('Checking…')}</span>${CHEV}</summary><div class="bs-body" data-google-sign-in></div></details>` : ''}
-          <details class="bs-row bs-more" id="model-providers" hidden${state.openProviderSettings ? ' open' : ''}>
-            <summary><b>${tr('Providers')}</b><span class="bs-val"></span>${CHEV}</summary><div class="bs-body"></div>
-          </details>
-          ${state.features.includes('custom-responses') ? `<details class="bs-row bs-more" id="custom-responses"><summary><b>${customConnectionsTitle()}</b>${CHEV}</summary><div class="bs-body" data-custom-responses role="status">${tr('Checking…')}</div></details>` : ''}
-          ${state.features.includes('voice-conversation') ? `<details class="bs-row bs-more" id="voice-card"><summary><b>${tr('Voice conversation')}</b><span class="bs-val"></span>${CHEV}</summary><div class="bs-body" data-voice-settings role="status">${tr('Checking…')}</div></details>` : ''}
+          <div id="model-bots"></div>` : ''}
+          <section class="model-accounts" aria-labelledby="model-accounts">
+            <h2 id="model-accounts"${showModel ? '' : ' hidden'}>${tr('Accounts and keys')}</h2>
+            <details class="bs-row bs-more" id="claude-card">
+              <summary><b>Claude</b>${CHEV}</summary><div class="bs-body connection-settings" data-claude-connection role="status">${tr('Checking…')}</div>
+            </details>
+            ${chatgpt || project ? `<details class="bs-row bs-more" id="chatgpt-connections"${project ? '' : ' hidden'}>
+              <summary><b>ChatGPT</b>${CHEV}</summary>
+              <div class="bs-body connection-settings">
+                ${chatgpt ? '<div id="chatgpt-settings" hidden></div>' : ''}
+                ${project ? `<details class="bs-row bs-more" id="openai-project-key"><summary><b>${tr('OpenAI project key')}</b><span class="bs-val">${tr('Checking…')}</span>${CHEV}</summary><div class="bs-body" data-openai-project-key></div></details>` : ''}
+              </div>
+            </details>` : ''}
+            ${state.features.includes('mistral-api-key') ? `<details class="bs-row bs-more" id="mistral-api-key"><summary><b>Mistral</b><span class="bs-val">${tr('Checking…')}</span>${CHEV}</summary><div class="bs-body" data-mistral-api-key></div></details>` : ''}
+            ${state.features.includes('agy-google') ? `<details class="bs-row bs-more" id="google-sign-in"><summary><b>Google</b><span class="bs-val">${tr('Checking…')}</span>${CHEV}</summary><div class="bs-body" data-google-sign-in></div></details>` : ''}
+            <details class="bs-row bs-more" id="model-providers" hidden${state.openProviderSettings ? ' open' : ''}>
+              <summary><b>${tr('Providers')}</b><span class="bs-val"></span>${CHEV}</summary><div class="bs-body"></div>
+            </details>
+            ${state.features.includes('custom-responses') ? `<details class="bs-row bs-more" id="custom-responses"><summary><b>${customConnectionsTitle()}</b>${CHEV}</summary><div class="bs-body" data-custom-responses role="status">${tr('Checking…')}</div></details>` : ''}
+            ${state.features.includes('voice-conversation') ? `<details class="bs-row bs-more" id="voice-card"><summary><b>${tr('Voice conversation')}</b><span class="bs-val"></span>${CHEV}</summary><div class="bs-body" data-voice-settings role="status">${tr('Checking…')}</div></details>` : ''}
+          </section>
         </div>
       </details>
       ${advanced() && typeof Proxies !== 'undefined' ? Proxies.rowHTML() : ''}
@@ -561,7 +704,6 @@ function renderSettings() {
   const refresh = $('#refresh-models', form);
   const status = $('[data-model-status]', form);
   wireLlmFields(form, 'default');
-  const discovers = state.features.includes('provider-model-catalog');
   // The lists of Claude and of every connected provider, read again: the server asks each, and one that fails keeps its last.
   async function refreshModels() {
     if (refresh.disabled) return;
@@ -581,7 +723,7 @@ function renderSettings() {
     section.addEventListener('toggle', () => { if (section.open) refreshModels(); });
     if (section.open) refreshModels();
   }
-  $$('[data-edit-bot]', root).forEach((b) => (b.onclick = () => setView('botsettings', b.dataset.editBot)));
+  updateBotModels(root);
   // Saves by itself, like a bot's settings.
   form.onsubmit = (e) => e.preventDefault();
   form.onchange = async (event) => {
@@ -590,7 +732,7 @@ function renderSettings() {
       try {
         state.settings = (await api('/settings', { method: 'PUT', body: { backgroundModel: event.target.value } })).settings;
         flashSaved(root);
-      } catch (err) { toast(err.message, true); event.target.value = state.settings?.backgroundModel || ''; }
+      } catch (err) { toast(err.message, true); redrawDefaultModel(root); }
       return;
     }
     const d = readLlmFields(form, 'default');
@@ -598,8 +740,9 @@ function renderSettings() {
       const r = await api('/settings', { method: 'PUT', body: { defaultModel: d.model, defaultEffort: d.effort } });
       state.settings = r.settings;
       $('[data-llm-val]', root).textContent = llmSummary(r.settings.defaultModel, r.settings.defaultEffort);
+      updateBotModels(root);
       flashSaved(root);
-    } catch (err) { toast(err.message, true); }
+    } catch (err) { toast(err.message, true); redrawDefaultModel(root); }
   };
 }
 

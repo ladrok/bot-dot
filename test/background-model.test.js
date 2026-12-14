@@ -9,7 +9,7 @@ const path = require('path');
 const { startServer } = require('./helpers');
 const settingsLib = require('../lib/settings');
 const { HELPER_MODEL } = require('../lib/helper-model');
-const { cut } = require('./web-page');
+const { cut, esc } = require('./web-page');
 
 const PLAN = 'chatgpt:chatgpt-plan-0123456789abcdef:gpt-5.5-mini';
 const KEY_MODEL = 'codex:project-key:gpt-5.5-mini';
@@ -147,10 +147,8 @@ test('PUT /api/settings keeps backgroundModel, refuses a Google one, "" goes bac
 const by = (list, what) => list.find((x) => x.for === what);
 
 test('web: the background model row offers every model but Google\'s, Automatic first, only on a server that has it', () => {
-  const src = cut('function backgroundModelHTML(', 'function redrawDefaultModel(');
-  const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const draw = (state) => new Function('state', 'tr', 'esc', 'tipAttrs', 'agyModel', 'modelLabel', `${src}; return backgroundModelHTML();`)(
-    state, (x) => x, esc, () => '', (id) => String(id || '').startsWith('agy:'), (id) => id);
+  const src = cut('function shownModel(', 'function wireAccountModel(') + cut('function backgroundModelHTML(', 'function redrawDefaultModel(');
+  const draw = (state) => new Function('state', 'tr', 'esc', 'tipAttrs', `${src}; return backgroundModelHTML();`)(state, (x) => x, esc, () => '');
   const models = [
     { id: 'haiku', label: 'Haiku (latest)', group: 'Always the newest' },
     { id: PLAN, label: 'GPT-5.5 mini', group: 'ChatGPT', provider: 'chatgpt:chatgpt-plan-0123456789abcdef' },
@@ -164,4 +162,6 @@ test('web: the background model row offers every model but Google\'s, Automatic 
   assert.doesNotMatch(html, /gemini/i);
   assert.doesNotMatch(draw({ features: ['background-model'], models, settings: { backgroundModel: '' } }), /agy:|Gemini/, 'no Google model, whatever is chosen');
   assert.match(html, /Background model/);
+  const removed = draw({ features: ['background-model'], models, settings: { backgroundModel: 'provider:removed:x' } });
+  assert.match(removed, /<option value="" selected>Automatic choice/);
 });

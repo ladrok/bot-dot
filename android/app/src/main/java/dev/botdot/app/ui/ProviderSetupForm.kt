@@ -204,11 +204,11 @@ private val modelWordBoundary = Regex("""[\s._:/-]+""")
  * it (name, ID and provider), shown from [searchFrom] models on.
  */
 @Composable
-internal fun ModelOptions(models: List<ProviderModel>, selected: String, searchFrom: Int = 0, onSelect: (String) -> Unit) {
+internal fun ModelOptions(models: List<ProviderModel>, selected: String, searchFrom: Int = 0, wordBoundary: Regex = modelWordBoundary, onSelect: (String) -> Unit) {
     val p = LocalPaper.current
     var query by remember { mutableStateOf("") }
-    val visible = remember(models, query) {
-        val words = query.lowercase().split(modelWordBoundary).filter { it.isNotEmpty() }
+    val visible = remember(models, query, wordBoundary) {
+        val words = query.lowercase().split(wordBoundary).filter { it.isNotEmpty() }
         models.filter { model ->
             val text = "${model.label} ${model.id} ${model.group.orEmpty()}".lowercase()
             words.all { it in text }

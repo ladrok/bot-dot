@@ -87,6 +87,17 @@ const MODELS = [
 ];
 const EFFORTS = [{ id: 'low', label: 'Low' }, { id: 'high', label: 'High' }, { id: 'max', label: 'Max' }];
 
+test('web: a bot with just a reasoning choice names the default model, and a model can inherit the level', () => {
+  const settings = { defaultModel: MODELS[1].id, defaultEffort: 'high' };
+  const ctx = picker({ models: MODELS, efforts: EFFORTS, settings });
+  assert.equal(ctx.botModelSummary({ effort: 'max' }), 'DeepSeek · DeepSeek V4 Pro · Max');
+  assert.equal(ctx.botModelSummary({ model: 'opus' }), 'Opus (latest) · High');
+  assert.equal(ctx.botModelSummary({ model: MODELS[3].id }), 'Z.ai GLM · GLM 5.3');
+  assert.equal(ctx.botModelSummary({ model: 'provider:removed:x' }), 'DeepSeek · DeepSeek V4 Pro · High');
+  settings.defaultModel = MODELS[2].id;
+  assert.equal(ctx.botModelSummary({ effort: 'medium' }), 'DeepSeek · DeepSeek V4.1 Flash · High');
+});
+
 test('web: the Model picker groups every connected provider\'s models beside Claude\'s, and names a provider\'s model with its provider', () => {
   const ctx = picker({ models: MODELS, efforts: EFFORTS, settings: { defaultModel: 'opus' } });
   const form = ctx.llmFieldsHTML('bot', { model: 'provider:glm:glm-5.3', effort: '' });
@@ -127,9 +138,10 @@ test('web: a bot\'s Reasoning "Default" says what its own model gets, not what t
   state.settings = { defaultModel: '', defaultEffort: '' };
   assert.equal(ctx.effortInherit('bot', 'opus'), "Claude Code's default");
   assert.equal(ctx.modelInherit(), "Claude Code's default");
-  // The account default's own select keeps "Claude Code's default".
+  // The account's blank level must not attribute another connection's reasoning to Claude.
   state.settings = { defaultModel: 'opus', defaultEffort: 'high' };
-  assert.equal(ctx.effortInherit('default', 'provider:deepseek:deepseek-flash'), "Claude Code's default");
+  assert.equal(ctx.effortInherit('default', 'opus'), "Claude Code's default");
+  assert.equal(ctx.effortInherit('default', 'provider:deepseek:deepseek-flash'), 'Default');
   // The select is drawn with it, for the bot and for the Chief.
   const own = ctx.llmFieldsHTML('chief', { model: 'provider:glm:glm-5.3', effort: '' });
   assert.match(own, /name="chiefModel"[^>]*><option value="" >Default \(Opus \(latest\)\)<\/option>/);
@@ -148,9 +160,11 @@ test('web: the Reasoning "Default" follows the Model select as the owner changes
 
 test('web: the search box appears with the long list and filters by name, ID and provider', () => {
   const few = picker({ models: MODELS, efforts: EFFORTS });
-  assert.match(few.llmFieldsHTML('default', {}), /data-model-search[^>]* hidden>/, 'four models need no search');
+  assert.doesNotMatch(few.llmFieldsHTML('default', {}), /data-model-search/, 'four models need no search');
+  assert.match(few.llmFieldsHTML('bot', {}), /data-model-search[^>]* hidden>/);
   const many = picker({ models: Array.from({ length: 12 }, (_, i) => ({ id: `m${i}`, label: `Model ${i}`, group: 'G' })), efforts: EFFORTS });
-  assert.doesNotMatch(many.llmFieldsHTML('default', {}), /data-model-search[^>]* hidden>/);
+  assert.match(many.llmFieldsHTML('default', {}), /aria-expanded="false" aria-controls="defaultModel-choices"[\s\S]*id="defaultModel-choices"[^>]*hidden>[\s\S]*data-model-search/);
+  assert.doesNotMatch(many.llmFieldsHTML('chief', {}), /data-model-search[^>]* hidden>/);
   const source = read('settings.js');
   const wire = source.slice(source.indexOf('function wireLlmFields'), source.indexOf('function readLlmFields'));
   assert.match(wire, /option\.parentElement\?\.label/, 'the provider\'s name is searched too');

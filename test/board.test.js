@@ -256,6 +256,30 @@ test("web: the cards, the answered label and the confirmation say \"your Board\"
 
 // ---------- the docs and the descriptions ----------
 
+// The Markdown link checker skips HTML picture sources. A missing phone capture can otherwise
+// go unnoticed even when the README looks right in a desktop browser.
+test('the README shows the Board and project at phone and desktop sizes', () => {
+  const intro = source('README.md');
+  for (const section of ['Board', 'Projects']) {
+    const example = intro.split(`\n## ${section}\n`)[1]?.split('\n## ')[0] || '';
+    assert.match(example, /<picture>[\s\S]*?<\/picture>/, `responsive screenshot for ${section}`);
+  }
+  for (const [picture] of intro.matchAll(/<picture>[\s\S]*?<\/picture>/g)) {
+    const phone = picture.match(/<source [^>]*srcset="([^"]+)"/)?.[1];
+    const desktop = picture.match(/<img [^>]*src="([^"]+)"/)?.[1];
+    assert.match(picture, /<source [^>]*media="\(max-width: \d+px\)"/);
+    assert.match(picture, /<img [^>]*alt="[^"]+"/);
+    for (const file of [phone, desktop]) {
+      assert.ok(file, `both screenshots in ${picture}`);
+      const png = fs.readFileSync(path.join(ROOT, file));
+      assert.equal(png.toString('ascii', 1, 4), 'PNG');
+      const width = png.readUInt32BE(16);
+      const height = png.readUInt32BE(20);
+      assert.ok(file === phone ? height > width : width > height, `orientation of ${file}`);
+    }
+  }
+});
+
 test('the README points to the Board and Projects in the guide, and the API and vocabulary use Board and Tile', () => {
   const intro = source('README.md');
   const guide = source('docs/user-guide.md');

@@ -1,72 +1,89 @@
 # botdot
 
-botdot is a self-hosted team of AI bots you run by chat. Tell your **Chief of Staff** what you need. It creates bots, gives them jobs and reports back. Build a **Board** for everyday checks and start a **project** when several bots need to work together.
+botdot is a self-hosted team of AI bots you run by chat. Your **Chief of Staff** creates the bots and gives them work. Use your [Board](#board) to watch a photo drive fill up. Start a [project](#projects) to check that every photo made it to the new drive.
 
-Free and open source under the [MIT license](LICENSE). Early software (0.x). Your [model provider](#install) may charge for use.
+botdot is open source under the [MIT license](LICENSE) and still at version 0.x. Each account needs [one model connection](docs/install-linux.md#connect-one-model). Your provider may charge for use.
 
 [Install on Linux](#linux-server) | [Desktop downloads](#desktop-app) | [Android](#android) | [Screenshots](#screenshots) | [User guide](docs/user-guide.md) | [FAQ](docs/FAQ.md)
 
 ## Board
 
-> Show how full my server disk is. Check every five minutes and tell me if it goes above 85%.
+> Put my photo drive on the Board. Check every five minutes and tell me if it goes above 85%.
 
-Give a bot access to the server and ask the Chief to put disk use on your **Board**. Review the proposed script in **Needs you**. Once you approve it, the tile updates without a model call for each reading. An alert keeps checking even when the Board is closed.
+<picture>
+  <source media="(max-width: 640px)" srcset="docs/screenshots/phone-board.png">
+  <img src="docs/screenshots/web-board.png" alt="Personal Board with the photo drive at 87%, an alert above 85%, 428 new photos and 130 GB free. Below are a temperature chart and light switches. Demo data.">
+</picture>
 
-![Home with disk use, unread mail, a site visit, heating controls and two proposals to review, a router tile and a nightly job. Demo data.](docs/screenshots/hero.png)
+In this example, **Drive Watch** can read the server's disk log. Review the script in **Needs you**. Once approved, the tile checks the log without a model call, even with the Board closed. The Chief can write when the reading crosses 85%.
 
-Choose which tiles appear on Home. Put your next meeting beside a shopping list, resize a temperature chart or tap a switch to turn off a connected light.
-
-An **App card** can save your changes across devices. Ask the Chief to “build a grocery checklist on my Board, grouped by aisle.” Tick items off on your phone, then mention the list in chat so a recipe bot can see what's left.
-
-[How to set up your Board](docs/user-guide.md#board) | [See all tiles](docs/screenshots/web-board.png)
+[Build your own Board](docs/user-guide.md#board) in chat. Put your next meeting beside the drive, add a switch for a connected lamp or ask for a shopping list you can tick off on your phone. Choose which tiles appear on **Home**.
 
 ## Projects
 
-> We're redoing the kitchen in January. Compare these quotes and find out how long we'll be without a kitchen.
+> Is every photo on the new drive? Compare these two lists. Don't move any files.
 
-Choose **New project** and attach the quotes. The Chief proposes a first step and a team. Review what each bot will do, which apps and files it needs and any recurring work before you approve.
+Choose **New project** and attach a list of file names and checksums from each drive. The photos can stay on drives the bots cannot reach. Review the Chief's proposed first step, the bots and their access before approving.
 
-![Kitchen renovation project with a contractor comparison and calendar beside the team chat. Two bots work out that both contractors finish the same day. Demo data.](docs/screenshots/web-project.png)
+<picture>
+  <source media="(max-width: 640px)" srcset="docs/screenshots/phone-team.png">
+  <img src="docs/screenshots/web-project.png" alt="The Photo archive team checks 18,420 originals, finds 18,417 matching copies and names the three files missing from the Coast album. Demo data.">
+</picture>
 
-Each project has its own **board** for the calendar, files, to-dos and decisions. Ask for a card that compares the start date and duration of each quote. The comparison stays on the board as the conversation moves on.
+Each project has its own board, files, calendar and team chats. Here the **Librarian** counts the originals and asks **Copy Check** to compare them. Of 18,420 originals, **three are missing** from the copy. Use **New card** to keep the comparison in view and assign a to-do to check again.
 
-The Chief coordinates the teams, or you can pick a bot as **Project Manager**. For work that has to happen in order, review a plan. Each bot gets the previous step's result. The next step waits if a bot needs your OK. [Set up a project and choose when to get updates](docs/user-guide.md#projects).
+[Set up a project](docs/user-guide.md#projects), choose a **Project Manager** or approve a plan that passes each bot's result to the next.
 
 ## Between chats
 
-- **The Chief can [write first](docs/user-guide.md#when-the-chief-writes-first).** Before a site visit, it can bring up an unanswered question from your connected mail and calendar. It respects quiet hours. Tell it “write less” or “stop writing first.”
-- **Bots [remember](docs/user-guide.md#bots-that-learn).** Tell Recipe Finder “We only have a microwave until Friday.” A temporary note expires. Ask what it remembers, correct it or tell it to forget. You can also share a note across bots.
-- **Bots can [use a computer](docs/user-guide.md#bots-with-a-computer).** By default, bots with access share one Ubuntu computer, each with its own screen. Watch a bot work in its browser or take control to finish a step. You can also link a spare Ubuntu PC or use a Boat PC on boat.dev.
-- **[Jobs](docs/user-guide.md#scheduled-jobs-ai-only-when-its-needed) can run on a schedule or when a file arrives.** For example, have Server Watch check a backup log every morning and report only failures.
+- **[The Chief can write first](docs/user-guide.md#when-the-chief-writes-first).** With mail and calendar connected, it can flag an unanswered question before a meeting. Set quiet hours or say “stop writing first.”
+- **[Bots remember](docs/user-guide.md#bots-that-learn).** Tell a bot “I'm travelling until Friday” so it knows when that note expires. Ask what it remembers, correct a detail or tell it to forget.
+- **[Bots can use a computer](docs/user-guide.md#bots-with-a-computer).** Watch a bot work in its browser or take control to finish a step. Each bot has a screen. By default they share one Linux computer and can read each other's files and logins.
+- **[Jobs](docs/user-guide.md#scheduled-jobs-ai-only-when-its-needed)** can run on a schedule or when a file arrives. Have Drive Watch check the backup log each morning and report only failures.
 
 ## Screenshots
 
-The web page on a phone, with demo data.
+The screenshots show the web app with [demo data](docs/screenshots/scene.cjs). Open any phone view at full size.
 
-![Home, the Board, a kitchen project and a conversation with Recipe Finder on a phone.](docs/screenshots/phones.png)
+[Home](docs/screenshots/phone-list.png) | [Board](docs/screenshots/phone-board.png) | [Script review](docs/screenshots/phone-chief.png) | [Drive report](docs/screenshots/phone-page.png) | [Project board](docs/screenshots/phone-project.png) | [Team chat](docs/screenshots/phone-team.png)
 
 <details>
-<summary>See the full Board, the Chief's chat, a weekly report and bot settings</summary>
+<summary>Review the drive check in the Chief's chat</summary>
 
-![The Board shows disk use, backups, CPU and RAM, heating controls and a shopping list.](docs/screenshots/web-board.png)
+<picture>
+  <source media="(max-width: 640px)" srcset="docs/screenshots/phone-chief.png">
+  <img src="docs/screenshots/web-chief.png" alt="The Chief shows the command that reads the latest disk use, with options to approve or decline it.">
+</picture>
 
-![The Chief proposes a router uptime tile and a nightly job for Home Helper.](docs/screenshots/web-chief.png)
+</details>
 
-![Needs you shows each command before you approve or decline it.](docs/screenshots/web-needs-you.png)
+<details>
+<summary>Read the weekly report from Drive Watch</summary>
 
-![Server Watch's weekly page with disk use, backups and updates.](docs/screenshots/web-page.png)
+<picture>
+  <source media="(max-width: 640px)" srcset="docs/screenshots/phone-page.png">
+  <img src="docs/screenshots/web-page.png" alt="Drive Watch reports the last import and plots seven days of disk use, rising from 72% to 87%.">
+</picture>
 
-![Choosing an icon and colour for Recipe Finder.](docs/screenshots/web-icon.png)
+</details>
+
+<details>
+<summary>See the tiles chosen for Home</summary>
+
+<picture>
+  <source media="(max-width: 640px)" srcset="docs/screenshots/phone-list.png">
+  <img src="docs/screenshots/web-home.png" alt="Home shows the photo drive, next appointment, room temperature and lamp.">
+</picture>
 
 </details>
 
 ## Install
 
-- **[Linux server](#linux-server)** for phone access, multiple accounts or bots that work around the clock.
+- **[Linux server](#linux-server)** for phone access, multiple accounts or work that continues while your laptop sleeps.
 - **[Desktop app](#desktop-app)** to run botdot on your own computer or connect to a server.
-- **[Android](#android)** to use an existing server from your phone.
+- **[Android](#android)** or a phone browser to use an existing server.
 
-Each account needs [one model connection](docs/install-linux.md#connect-one-model). Choose an eligible ChatGPT, Claude or Google account, an OpenAI project key, an Anthropic API key, Mistral where enabled, or a compatible provider. [Choose a default, a background model or a different model for one bot](docs/user-guide.md#settings-model-and-reasoning-level). For unattended work on a Claude subscription, [check the terms](docs/install-linux.md#sign-in-to-claude).
+Choose an eligible ChatGPT, Claude or Google account, an OpenAI project key, an Anthropic API key, Mistral where enabled, or a compatible provider. [See which model runs](docs/user-guide.md#settings-model-and-reasoning-level) for each bot and how to allow background work. For unattended work on a Claude subscription, [check the terms](docs/install-linux.md#sign-in-to-claude). [Review what bots can reach](#security) before connecting apps or sharing files.
 
 ### Linux server
 
@@ -101,7 +118,7 @@ The installer asks before adding Docker, rootless Docker and gVisor. It checks i
 2. Open the **sign-up link** from the terminal and create your admin passkey. Keep the link private.
 3. In **Setup**, connect one model and choose **Meet your Chief of Staff**.
 
-At first sign-in, you can expand [**Optional admin settings**](docs/install-linux.md#optional-services) in your browser for Composio, boat.dev, Jev (OpenRouter) and Feedback to the developers. You can also set these up later on the admin page.
+For a first task, try “Make a Board list called Shopping with leeks, potatoes and cheese.” This needs no connected apps. You can skip [Optional admin settings](docs/install-linux.md#optional-services) and return through **Admin** later.
 
 [Linux install guide](docs/install-linux.md) | [Updates](docs/install-linux.md#updates) | [Backups](docs/install-linux.md#back-up-and-restore) | [Uninstall](docs/install-linux.md#uninstall) | [Troubleshooting](docs/FAQ.md#troubleshooting)
 
@@ -118,7 +135,7 @@ Windows and Mac builds are unsigned. [See how to open them](docs/desktop.md#open
 
 To connect to a server, enter its address and sign in with your passkey.
 
-**[Running locally (preview)](docs/desktop.md#run-botdot-on-this-computer-preview)** needs 12 GB RAM on Mac or Linux, 16 GB on Windows and 40 GB free disk (under `/var/lib` on Linux). Bots pause when your computer sleeps and when you sign out of Windows. [Watch the Linux installation](docs/screenshots/desktop-linux.gif).
+**[Running locally (preview)](docs/desktop.md#run-botdot-on-this-computer-preview)** needs 12 GB RAM on Mac or Linux, 16 GB on Windows and 40 GB free disk (under `/var/lib` on Linux). Only this computer can connect. Bots pause during sleep and when you sign out of Windows. [Check OS requirements](docs/desktop.md#requirements) or [watch the Linux installation](docs/screenshots/desktop-linux.gif).
 
 ## Android
 
@@ -128,8 +145,9 @@ Open [Android releases](https://github.com/ladrok/bot-dot/releases?q=android) on
 
 - **Your model provider** receives the context needed for a run, which can include files and screenshots.
 - **Each account** has its own Linux user, rootless Docker with gVisor and botdot server. Anyone with root access to the host can read every account.
-- **Bots sharing a computer** can read each other's files and browser logins there. Bots on a linked **Own PC** have root access to that PC. Use a spare machine.
-- **Connected apps** are available to all your bots by default. You can remove access per bot. Anyone with a Composio project key can access that project's connected apps.
+- **Every bot** can run commands and use the account's computer with administrator access. Bots on a linked **Own PC** get root access to that PC. Use a spare machine.
+- **Connected apps** are available to all your bots by default. Restrict access per bot. Anyone with a Composio project key can access that project's connected apps.
+- **[Needs you](docs/user-guide.md#review-a-card)** asks before a bot sends mail through a connected app, unless you already allowed that action. Written instructions alone cannot restrict file or network access.
 
 [What bots can reach](docs/what-bots-can-reach.md) | [What leaves your server](docs/FAQ.md#does-botdot-send-anything-off-my-server) | [Report a vulnerability privately](SECURITY.md)
 

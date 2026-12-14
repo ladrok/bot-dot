@@ -605,6 +605,18 @@ function toastClaude(c, said) {
   if (claudeUnknown(c)) toast(claudeUnknown(c), true); else toast(said);
 }
 
+// Keep Setup open with its unsaved name and model choices while the admin edits the machine.
+function setupAdminLinks() {
+  if (!state.adminSetup) return '';
+  const link = (section, label) => `<a href="/admin#${section}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+  return `<details class="setup-fold"><summary>${tr('Optional admin settings')}</summary>
+    ${link('composio', tr('Connect apps with Composio'))}
+    ${link('boat', tr('Boat PC on boat.dev'))}
+    ${link('group-router', tr('Jev via OpenRouter'))}
+    ${link('feedback', tr('Feedback to the developers'))}
+  </details>`;
+}
+
 function drawSetup() {
   const root = $('#view-setup');
   const s = state.setup;
@@ -665,6 +677,7 @@ function drawSetup() {
   const fold = (label, items) => items.length ? `<details class="setup-fold"><summary>${label}</summary>${items.join('')}</details>` : '';
   const finishBlock = `<div class="setup-next">
     ${chiefNameSetupItem(s, $('#chief-name', root)?.value)}
+    ${s.done ? '' : `<div id="setup-admin">${setupAdminLinks()}</div>`}
     <span class="req-error" role="alert" id="setup-save-error" hidden></span>
     <button class="btn primary" id="setup-done" ${ready ? '' : 'disabled'}>${s.done ? tr('Back to your bots') : tr('Meet your Chief of Staff')}</button>
   </div>`;
@@ -754,6 +767,10 @@ function drawSetup() {
   wireMistralKey(root, mistralKey, afterConnectionChange(mistralKey, '[data-mistral-api-key]'));
   wireGoogleSignIn($('[data-google-sign-in]', root), googleSignIn, afterConnectionChange(googleSignIn, '[data-google-sign-in]'), true);
   onClick('#restore-open', openRestoreDialog);
+  onClick('#setup-admin', (event) => {
+    // The recipient in the Feedback form can change in the other tab.
+    if (event.target.closest('a')) window.addEventListener('focus', showAdminLink, { once: true });
+  });
   onClick('#claude-login', async (e) => {
     e.target.disabled = true;
     e.target.textContent = tr('Starting…');

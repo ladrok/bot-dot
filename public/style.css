@@ -1827,6 +1827,9 @@ div.field .hint { font-weight: 400; color: var(--faint); }
 .setup-next { display: grid; justify-items: start; gap: var(--sp-12); margin-block: var(--sp-16) var(--sp-24); }
 .setup-next label { width: 100%; }
 .setup-fold > summary { padding-block: var(--sp-12); cursor: pointer; font-weight: 600; }
+#setup-admin { width: 100%; }
+#setup-admin:empty { display: none; }
+#setup-admin a { display: flex; align-items: center; min-height: 44px; padding-inline: var(--sp-16); color: var(--text); text-decoration: underline; text-underline-offset: .2em; }
 .setup-item { display: grid; grid-template-columns: 28px 1fr; gap: var(--sp-12); padding: var(--sp-16) var(--sp-16); margin-bottom: var(--sp-12); align-items: start; }
 .setup-mark { width: 24px; height: 24px; border-radius: var(--r-pill); display: grid; place-items: center; font-size: var(--fs-12); font-weight: 600; background: var(--sunk); color: var(--faint); }
 .setup-item.ok .setup-mark { background: var(--ok-soft); color: var(--ok-text); }

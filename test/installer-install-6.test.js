@@ -238,22 +238,21 @@ test('an account\'s botdot server keeps a network of its own, and its helper the
   }
 });
 
-test('a first install asks for Jev, boat.dev and Composio, checks each key, asks again after a refusal, and hands them to the front door', (t) => {
-  const done = installer(t, { dotenv: '', dockerFirst: keyChecks, input: '1\nbots.example.org\nann\ny\nwrong-key-1\ny\ngood-openrouter-1\ny\ngood-boat-1\ny\ngood-composio-1\n' });
+test('a first install skips optional services even with more input after the account name', (t) => {
+  const done = installer(t, { dotenv: '', dockerFirst: keyChecks, input: '1\nbots.example.org\nann\ny\ngood-openrouter-1\n' });
   assert.equal(done.status, 0, `${done.said}\n${done.stderr}`);
-  assert.match(done.said, /Use Jev as the decision model\? \[y\/N\]/);
-  assert.match(done.said, /OpenRouter key:/);
-  assert.match(done.said, /OpenRouter refused this key\./);
-  assert.match(done.said, /Use boat\.dev for the Boat PC\? \[y\/N\]/);
-  assert.match(done.said, /boat\.dev API key:/);
-  assert.match(done.said, /Use Composio for connectors\? \[y\/N\]/);
-  assert.match(done.said, /Composio API key:/);
-  // Where each key is made, on the line before its prompt.
-  assert.match(done.said, /https:\/\/openrouter\.ai\/settings\/keys\nOpenRouter key:/);
-  assert.match(done.said, /https:\/\/boat\.dev\/dashboard\?tab=api-keys\nboat\.dev API key:/);
-  assert.match(done.said, /https:\/\/platform\.composio\.dev\nComposio API key:/);
+  assert.doesNotMatch(done.said, /Jev|boat\.dev|OpenRouter|Composio|API key/);
+  assert.doesNotMatch(done.system, /checkKey/);
+  assert.equal(keysOf(done), null);
+  assert.match(done.said, /https:\/\/bots\.example\.org\/sign-up\//);
+});
+
+test('a first install checks only supplied keys and hands them privately to the front door', (t) => {
+  const given = { BOT_DOT_OPENROUTER_KEY: 'good-openrouter-1', BOT_DOT_BOAT_KEY: 'good-boat-1', BOT_DOT_COMPOSIO_KEY: 'good-composio-1' };
+  const done = installer(t, { dotenv: '', dockerFirst: keyChecks, input: '1\nbots.example.org\nann\n', given });
+  assert.equal(done.status, 0, `${done.said}\n${done.stderr}`);
   assert.ok(!['good-openrouter-1', 'good-boat-1', 'good-composio-1'].some((k) => done.said.includes(k)), 'a key is never shown');
-  assert.match(done.system, /checkKey group-router wrong-key-1\ncheckKey group-router good-openrouter-1\ncheckKey boat good-boat-1\ncheckKey connectors good-composio-1/);
+  assert.match(done.system, /checkKey group-router good-openrouter-1\ncheckKey boat good-boat-1\ncheckKey connectors good-composio-1/);
   assert.ok(done.calls.every((c) => !c.includes('good-')), 'a key goes on standard input, never on a command line');
   assert.deepEqual(keysOf(done), { openrouter: 'good-openrouter-1', boat: 'good-boat-1', composio: 'good-composio-1' });
   assert.equal(fs.statSync(path.join(done.dir, 'front-door', 'data', 'install-keys.json')).mode & 0o777, 0o600);
@@ -262,19 +261,14 @@ test('a first install asks for Jev, boat.dev and Composio, checks each key, asks
 
   const again = installer(t, { dotenv: fs.readFileSync(path.join(done.dir, 'front-door', '.env'), 'utf8'), dockerFirst: keyChecks });
   assert.equal(again.status, 0, again.stderr);
-  assert.doesNotMatch(again.said, /Jev|boat\.dev|Composio/, 'a rerun asks nothing again: the admin page and the Apps page set them');
+  assert.doesNotMatch(again.said, /Jev|boat\.dev|Composio/, 'a rerun asks nothing');
 });
 
-test('a first install with no answer takes neither, and an unreachable check is left to the admin page', (t) => {
-  const none = installer(t, { dotenv: '', dockerFirst: keyChecks, input: '1\nbots.example.org\nann\n' });
-  assert.equal(none.status, 0, `${none.said}\n${none.stderr}`);
-  assert.match(none.said, /Use Jev as the decision model\?/);
-  assert.equal(keysOf(none), null);
-  assert.doesNotMatch(none.system, /checkKey/);
-
-  const down = installer(t, { dotenv: '', dockerFirst: keyChecks, input: '1\nbots.example.org\nann\ny\ndown-key-1\nn\n' });
+test('an unreachable key check leaves setup to the admin page without asking about other services', (t) => {
+  const down = installer(t, { dotenv: '', dockerFirst: keyChecks, input: '1\nbots.example.org\nann\n', given: { BOT_DOT_OPENROUTER_KEY: 'down-key-1' } });
+  assert.doesNotMatch(down.said, /Use Jev|boat\.dev|Composio/);
   assert.equal(down.status, 0, `${down.said}\n${down.stderr}`);
-  assert.match(down.said, /OpenRouter couldn't be reached: set the key on the admin page\./);
+  assert.match(down.said, /OpenRouter couldn't be reached\. Set the key on the admin page\./);
   assert.equal(keysOf(down), null);
 });
 
@@ -293,12 +287,21 @@ test('BOT_DOT_OPENROUTER_KEY, BOT_DOT_BOAT_KEY and BOT_DOT_COMPOSIO_KEY answer b
   assert.deepEqual(keysOf(composio), { openrouter: null, boat: null, composio: 'good-composio-2' });
 
   const composioRefused = rerun(t, '', { BOT_DOT_COMPOSIO_KEY: 'bad-composio-2' }, { dockerFirst: keyChecks });
-  assert.match(composioRefused.said, /Composio refused BOT_DOT_COMPOSIO_KEY: set the key on the Apps page\./);
+  assert.match(composioRefused.said, /Composio refused BOT_DOT_COMPOSIO_KEY\. Set the key on the admin page\./);
   assert.equal(keysOf(composioRefused), null);
 
   const refused = rerun(t, '', { BOT_DOT_BOAT_KEY: 'bad-boat-2' }, { dockerFirst: keyChecks });
-  assert.match(refused.said, /boat\.dev refused BOT_DOT_BOAT_KEY: set the key on the admin page\./);
+  assert.match(refused.said, /boat\.dev refused BOT_DOT_BOAT_KEY\. Set the key on the admin page\./);
   assert.equal(keysOf(refused), null);
+});
+
+test('a managed install checks supplied keys without pointing to an admin page it does not have', (t) => {
+  const given = { BOT_DOT_MANAGED: '1', BOT_DOT_REACH: 'public', BOT_DOT_DOMAIN: 'bots.example.org', BOT_DOT_COMPOSIO_KEY: 'bad-composio-3', BOT_DOT_BOAT_KEY: 'good-boat-3' };
+  const done = installer(t, { dotenv: '', dockerFirst: keyChecks, given });
+  assert.equal(done.status, 0, `${done.said}\n${done.stderr}`);
+  assert.match(done.said, /Composio refused BOT_DOT_COMPOSIO_KEY/);
+  assert.doesNotMatch(done.said, /admin page|Use Jev|Use Composio|Use boat\.dev/);
+  assert.deepEqual(keysOf(done), { openrouter: null, boat: 'good-boat-3', composio: null });
 });
 
 test('botdot on this computer only never asks for Jev, boat.dev or Composio: it has no admin page', (t) => {

@@ -2,4 +2,4 @@ blank_issues_enabled: true
 contact_links:
   - name: Report a security problem
     url: https://github.com/ladrok/bot-dot/blob/main/SECURITY.md
-    about: Don't open a public issue for it. SECURITY.md says how to report it privately.
+    about: Send a private report to the maintainers.

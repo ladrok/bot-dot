@@ -9,15 +9,34 @@ const { cut, read, element, answer, words } = require('./web-page');
 function page({ features = ['accounts'], fetch = answer(200, { admin: true }) } = {}) {
   const calls = [];
   const link = element({}, { classes: ['hidden'] });
+  const setup = element();
   const ctx = vm.createContext({ ...words,
     state: { features },
-    $: (sel) => (sel === '#admin-link' ? link : null),
+    $: (sel) => (sel === '#admin-link' ? link : sel === '#setup-admin' ? setup : null),
     fetch: async (url, opts) => { calls.push([url, opts]); return fetch(url, opts); },
   });
-  vm.runInContext(`${cut('// ---------- the way to the admin page ----------', '// ---------- backups ----------')}
+  vm.runInContext(`${cut('function setupAdminLinks()', 'function drawSetup()')}
+    ${cut('// ---------- the way to the admin page ----------', '// ---------- backups ----------')}
     Object.assign(this, { showAdminLink });`, ctx);
-  return { ctx, calls, link };
+  return { ctx, calls, link, setup };
 }
+
+test('Setup offers optional services only in the first admin session, even if the session arrives late', async () => {
+  for (const session of [{ admin: true }, { admin: false, adminSetup: true }, { admin: true, adminSetup: 'yes' }]) {
+    const { ctx, setup } = page({ fetch: answer(200, session) });
+    await ctx.showAdminLink();
+    assert.ok(!setup.innerHTML);
+  }
+  const { ctx, setup, calls } = page({ fetch: answer(200, { admin: true, adminSetup: true }) });
+  await ctx.showAdminLink();
+  assert.match(setup.innerHTML, /<details[^>]*><summary>Optional admin settings<\/summary>/);
+  assert.doesNotMatch(setup.innerHTML, /<details[^>]* open|<input/);
+  for (const section of ['composio', 'boat', 'group-router', 'feedback']) {
+    assert.ok(setup.innerHTML.includes(`href="/admin#${section}"`), section);
+    assert.ok(require('../lib/front-door/pages').admin().includes(`<section id="${section}">`), section);
+  }
+  assert.deepEqual(calls.map(([url]) => url), ['/front-door/session'], 'no external requests or changes');
+});
 
 test("web: the admin's session gets the Admin icon, asked of the front door", async () => {
   const { ctx, calls, link } = page();

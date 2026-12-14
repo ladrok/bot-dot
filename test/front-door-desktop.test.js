@@ -18,7 +18,7 @@ function handoff() {
 let door;
 let stand;
 before(async () => {
-  door = await startFrontDoor({ env: { FRONT_DOOR_ANDROID_KEYS: '' } });
+  door = await startFrontDoor({ env: { FRONT_DOOR_ANDROID_KEYS: '', FRONT_DOOR_ADMIN: 'ann' } });
   stand = await standIn(door, 'dana');
 });
 after(async () => {
@@ -34,6 +34,20 @@ async function signUp(name) {
   assert.equal((await b.post(link.path, { name, credential: key.register(options.data.publicKey) })).status, 201);
   return key;
 }
+
+test('the first admin setup follows the sign-up hand-off to the desktop app', async () => {
+  const { challenge, verifier } = handoff();
+  const { path } = door.firstLink;
+  const browser = door.browser();
+  const key = passkey.create({ rpId: door.rpId, origin: door.origin });
+  const options = await browser.post(`${path}/options`, { name: 'ann' });
+  const made = await browser.post(path, { name: 'ann', credential: key.register(options.data.publicKey), app: 'desktop', handoff: challenge });
+  assert.equal(made.status, 201);
+  assert.equal((await browser.get('/front-door/session')).status, 401);
+  const app = door.browser();
+  assert.equal((await app.post('/sign-in/handoff', { code: made.data.code, verifier })).status, 200);
+  assert.equal((await app.get('/front-door/session')).data.adminSetup, true);
+});
 
 test("the desktop app's sign-in in the browser comes back as a code, and its secret makes a session of the desktop app", async () => {
   const key = await signUp('dana');

@@ -1,27 +1,22 @@
 name: Feature request
-description: An idea for something botdot should do.
+description: Suggest a change to botdot.
 labels: ["enhancement", "needs-triage"]
 body:
-  - type: markdown
-    attributes:
-      value: |
-        Thank you for the idea. botdot keeps its screens small: what the Chief of Staff can do by chat gets no new button, so say what you want to get done, not only the control you picture.
   - type: textarea
     id: problem
     attributes:
-      label: What you want to do
-      description: What you are trying to get done, and what stops you today.
+      label: What do you want to do?
+      description: What gets in the way today?
     validations:
       required: true
   - type: textarea
     id: idea
     attributes:
-      label: What botdot could do
-      description: How it could work, in a few sentences.
+      label: How could botdot help?
+      description: Include what you would ask the Chief of Staff to do in chat.
     validations:
       required: true
   - type: textarea
     id: other
     attributes:
-      label: What you tried instead
-      description: Other ways you tried, or a way around it you use now.
+      label: What have you tried?

@@ -66,7 +66,7 @@ test('a tailnet install gives the front door its Tailscale name with Serve, and 
 test('a local install is one account on localhost, made with a setup key, for the desktop app alone (#882)', (t) => {
   const done = installer(t, { dotenv: '', given: { BOT_DOT_REACH: 'local' } });
   assert.equal(done.status, 0, `${done.said}\n${done.stderr}`);
-  assert.doesNotMatch(done.said, /How will people reach|The domain botdot|account's name/, 'it asks nothing');
+  assert.doesNotMatch(done.said, /How will people reach|Domain name|account's name/, 'it asks nothing');
   assert.equal(done.env.BOT_DOT_REACH, 'local');
   assert.equal(done.env.FRONT_DOOR_ORIGIN, 'http://localhost:4700', 'a passkey can belong to localhost');
   assert.equal(done.env.FRONT_DOOR_PORT, '4700');

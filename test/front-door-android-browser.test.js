@@ -23,7 +23,7 @@ let door;
 const stands = {};
 before(async () => {
   // Any domain, and no FRONT_DOOR_ANDROID_KEYS: the browser's passkey belongs to the site.
-  door = await startFrontDoor({ env: { FRONT_DOOR_ANDROID_KEYS: '' } });
+  door = await startFrontDoor({ env: { FRONT_DOOR_ANDROID_KEYS: '', FRONT_DOOR_ADMIN: 'fern' } });
   stands.dana = await standIn(door, 'dana');
 });
 after(async () => {
@@ -88,8 +88,8 @@ test('a hand-off is for the native apps only, and its challenge must be a SHA-25
   }
 });
 
-test('a sign-up link opened from the Android app hands its new account back the same way', async () => {
-  const link = door.newLink();
+test('the admin sign-up link opened from Android hands its first session to the app', async () => {
+  const link = door.firstLink;
   const h = handoff();
   const tab = door.browser();
   assert.equal((await tab.get(`${link.path}?app=android&handoff=${h.challenge}`)).status, 200);
@@ -103,6 +103,8 @@ test('a sign-up link opened from the Android app hands its new account back the 
   const done = await phone.post('/sign-in/handoff', { code: made.data.code, verifier: h.verifier });
   assert.equal(done.status, 200, done.text);
   assert.equal(done.data.account, 'fern');
+  assert.equal((await phone.get('/front-door/session')).data.adminSetup, true);
+  assert.equal((await tab.get('/front-door/session')).status, 401);
 });
 
 // The page's own script, run with a stand-in for the browser: what it sends, and where it goes once signed in.

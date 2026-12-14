@@ -157,7 +157,7 @@ test("the front door tells the web page whether its session is the admin's, so t
   const was = seen();
   const mine = await (await admin()).get('/front-door/session');
   assert.equal(mine.status, 200, mine.text);
-  assert.deepEqual(mine.data, { account: 'ann', admin: true, deleteAccount: false, deletionRequest: false, deleteAccountPage: null, subscriptionPage: null, feedback: true, feedbackTo: 'admin', feedbackScreenshots: true, feedbackReports: false, updates: true, rooms: false, roomLinks: false, roomUnread: false, roomMembers: false });
+  assert.deepEqual(mine.data, { account: 'ann', admin: true, adminSetup: true, deleteAccount: false, deletionRequest: false, deleteAccountPage: null, subscriptionPage: null, feedback: true, feedbackTo: 'admin', feedbackScreenshots: true, feedbackReports: false, updates: true, rooms: false, roomLinks: false, roomUnread: false, roomMembers: false });
   const hers = await fay.get('/front-door/session');
   assert.equal(hers.status, 200, hers.text);
   assert.deepEqual(hers.data, { account: 'fay', admin: false, deleteAccount: true, deletionRequest: false, deleteAccountPage: null, subscriptionPage: null, feedback: true, feedbackTo: 'admin', feedbackScreenshots: true, feedbackReports: false, updates: true, rooms: false, roomLinks: false, roomUnread: false, roomMembers: false });

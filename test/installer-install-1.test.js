@@ -13,9 +13,9 @@ const { ROOT, installer, rerun } = require('./installer-helpers');
 test('a first install asks how botdot is reached and the admin\'s name, and remembers both', (t) => {
   const done = installer(t, { dotenv: '', input: '1\nBotdot.Example.com\nann\n' });
   assert.equal(done.status, 0, `${done.said}\n${done.stderr}`);
-  assert.match(done.said, /How will people reach botdot\?\n {2}1\) a public domain: HTTPS from Caddy, which fetches its own certificate \(ports 80, 443 and 8443 must be free\)\n {2}2\) a tailnet only: Tailscale Serve gives it an HTTPS name, and nothing is on the internet\n/);
-  assert.match(done.said, /The domain botdot answers on \(its DNS must point at this machine\)/);
-  assert.match(done.said, /Your own account's name, the admin's \(2 to 24 lowercase letters, digits and dashes, starting with a letter\)/);
+  assert.match(done.said, /How will people reach botdot\?\n {2}1\) Public domain .*80, 443 and 8443.*\n {2}2\) Private tailnet .*Tailscale Serve.*\n/);
+  assert.match(done.said, /Domain name .*DNS must point to this machine/);
+  assert.match(done.said, /Admin account's name \(2 to 24 lowercase letters, digits and dashes, starting with a letter\)/);
   assert.equal(done.env.BOT_DOT_REACH, 'public');
   assert.equal(done.env.BOT_DOT_DOMAIN, 'botdot.example.com', 'in lowercase');
   assert.equal(done.env.FRONT_DOOR_ORIGIN, 'https://botdot.example.com');
@@ -25,13 +25,13 @@ test('a first install asks how botdot is reached and the admin\'s name, and reme
 
   const again = installer(t, { dotenv: fs.readFileSync(path.join(done.dir, 'front-door', '.env'), 'utf8') });
   assert.equal(again.status, 0, again.stderr);
-  assert.doesNotMatch(again.said, /How will people reach|The domain botdot|account's name/, 'a rerun asks nothing again: a passkey belongs to one address');
+  assert.doesNotMatch(again.said, /How will people reach|Domain name|account's name/, 'a rerun asks nothing again: a passkey belongs to one address');
 });
 
 test('the answers can be given beforehand, and a wrong one is asked again', (t) => {
   const given = installer(t, { dotenv: '', given: { BOT_DOT_REACH: 'public', BOT_DOT_DOMAIN: 'bots.example.org', BOT_DOT_ADMIN: 'bea' } });
   assert.equal(given.status, 0, given.stderr);
-  assert.doesNotMatch(given.said, /How will people reach|The domain botdot|account's name/);
+  assert.doesNotMatch(given.said, /How will people reach|Domain name|account's name/);
   assert.equal(given.env.FRONT_DOOR_ORIGIN, 'https://bots.example.org');
   assert.equal(given.env.FRONT_DOOR_ADMIN, 'bea');
 

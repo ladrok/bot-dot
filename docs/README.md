@@ -1,20 +1,16 @@
 # botdot documentation
 
-For using and running botdot:
+## Install and use
 
-- [User guide](user-guide.md): how botdot works, from the app to every feature.
-- [FAQ](FAQ.md): short answers to common questions, with links to the details.
-- [Install on Linux](install-linux.md): what botdot needs, the installer, accounts, updates, backups and uninstalling.
-- [API](api.md): the JSON API the web page, the Android app and other clients use.
-- [What bots can reach](what-bots-can-reach.md): what the Chief of Staff and each bot can read, write and run on a Docker install.
+- [Linux server](install-linux.md) / [Desktop app](desktop.md) / [Android app](../android/README.md)
+- [Connect a model](install-linux.md#connect-one-model)
+- [User guide](user-guide.md) / [FAQ](FAQ.md) / [Troubleshooting](FAQ.md#troubleshooting)
+- [Account access](install-linux.md#more-accounts) / [Updates](install-linux.md#updates) / [Backups](install-linux.md#back-up-and-restore) / [Uninstall](install-linux.md#uninstall)
+- [What bots can reach](what-bots-can-reach.md) / [Security](../SECURITY.md)
 
-For working on botdot:
+## Develop
 
-- [Development](development.md): running it from the source, the tests and the code layout.
-- [Release signatures](release-signing.md): how updates are signed and checked.
-- [External tools](external-tools.md): every outside tool, image, package and CI action, its pinned version and how far it is from upstream.
-- [Decisions](decisions/README.md) and the [ADRs](adr/README.md): why botdot is built the way it is.
-- [Research](research/2026-11-25-selkies-as-the-screens-transport.md): findings of the research tickets, each with its recommendation.
-- [Product](product/vision.md): the vision, each milestone's scope and the owner's test lists.
-
-[Archive](archive/README.md): past working notes, kept for history.
+- [Contributing](../CONTRIBUTING.md) / [Run and test](development.md) / [API](api.md)
+- [Release signatures](release-signing.md) / [External tools](external-tools.md)
+- [Product vision](product/vision.md) / [Architecture decisions](adr/README.md) / [Other decisions](decisions/README.md)
+- [Research](research/) / [Archive](archive/README.md)

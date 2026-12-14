@@ -1,59 +1,59 @@
 name: Bug report
-description: Something in botdot doesn't work as it should.
+description: Report a problem with botdot.
 labels: ["bug", "needs-triage"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thank you for the report. A security problem doesn't go here: see SECURITY.md to report it privately.
+        This issue is public. Remove passwords, keys, tokens and personal details. [Report security problems privately](https://github.com/ladrok/bot-dot/blob/main/SECURITY.md).
   - type: input
     id: version
     attributes:
       label: botdot version
-      description: The admin page shows it under Update ("Every account runs version …"). Running from the source? Paste the output of `git rev-parse --short HEAD`.
-      placeholder: "e.g. d184dcb"
+      description: Check Update on the admin page or run `git rev-parse --short HEAD` in your checkout.
+      placeholder: d184dcb
     validations:
       required: true
   - type: dropdown
     id: install
     attributes:
-      label: How botdot was installed
+      label: Installation
       options:
-        - install.sh on a Linux server or VM
-        - The desktop app's botdot on this computer (Mac or PC)
-        - Self-built images (make images, then install.sh)
-        - From the source (npm start)
-        - Other (say how below)
+        - Linux server or VM (install.sh)
+        - Desktop app running botdot locally
+        - Self-built images (make images)
+        - From source (npm start)
+        - Other or unknown
     validations:
       required: true
   - type: dropdown
     id: where
     attributes:
-      label: Where you saw it
+      label: Where did it happen?
       multiple: true
       options:
-        - The web page
-        - The Android app
-        - The desktop app (Windows or Mac)
-        - The admin page
-        - The installer
+        - Web page
+        - Android app
+        - Desktop app (Windows, Mac or Linux)
+        - Admin page
+        - Installer
         - Somewhere else
   - type: textarea
     id: happened
     attributes:
-      label: What happened
-      description: What you did, step by step, and what botdot did.
+      label: What happened?
+      description: Include the steps to reproduce it.
     validations:
       required: true
   - type: textarea
     id: expected
     attributes:
-      label: What you expected
+      label: What did you expect?
     validations:
       required: true
   - type: textarea
     id: logs
     attributes:
-      label: Logs
-      description: The server's output around the time it happened, or the run's output from Activity. Remove passwords, keys, tokens and anything private before you paste.
+      label: Relevant logs
+      description: Paste only the relevant server or Activity output. Remove secrets first.
       render: text

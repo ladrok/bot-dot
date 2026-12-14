@@ -44,7 +44,7 @@ test('an update asks nothing: what needs an answer stops it, and says to run the
   const unanswered = installer(t, { dotenv: 'TZ=UTC\nBOT_DOT_REACH=public\n', args: ['--update'], input: 'botdot.example.com\nann\n' });
   assert.equal(unanswered.status, 1);
   assert.match(unanswered.stderr, /doesn't say how people reach botdot or the admin's name, so the update stopped\. Run the installer yourself: sudo sh install\.sh/);
-  assert.doesNotMatch(unanswered.said, /The domain botdot answers on/);
+  assert.doesNotMatch(unanswered.said, /Domain name/);
   assert.ok(!unanswered.calls.some((c) => /^compose .* up/.test(c)), 'nothing was started');
 });
 

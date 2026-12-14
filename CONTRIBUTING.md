@@ -1,45 +1,23 @@
-# Contributing
+# Contributing to botdot
 
-Thank you for helping with botdot. This page is short on purpose: the details are in the documents it links.
+[Report security problems privately](SECURITY.md). For other changes, start with a GitHub issue. Follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
-## Run it
+## Run and test
 
-botdot's server needs nothing but Node 22.13 or newer, and no packages to install.
-
-```bash
-npm start            # → http://localhost:4747
-```
-
-[Development](docs/development.md#running-it) has the setup notes (the Claude CLI, the port, the data folder) and the code layout. To run a whole botdot machine, see [Install on Linux](docs/install-linux.md).
-
-## Run the tests
+Use Node.js 22.13 or newer. No packages to install.
 
 ```bash
-npm test             # the server's and the web page's tests, with a stand-in for Claude
-make lint            # the documentation links, that the code parses, and the type checks
-make installer-test  # only the installer's tests (left out of npm test); after a change to what an install runs
+npm start    # Open the printed sign-up link on localhost:4747
+make lint
+make test
 ```
 
-Both need nothing running, and both must pass before a change is done. `make help` lists the slower suites (the Android app, a real install); run the ones that cover what you changed. [Development](docs/development.md#tests) says what the tests cover.
+Run both checks before submitting. If you change what an install runs, also run `make installer-test` and `make install-real` on Linux. See `make help` for platform checks and the [development guide](docs/development.md) for setup.
 
-## Make a change
+## Submit a change
 
-- **One change per pull request.** Fix one bug or add one thing; anything else you notice goes in a new issue.
-- **Tests come with the change.** A new feature or a fixed bug gets a test that would fail without it.
-- **Write the pull request as Before, After and How:** what was wrong or missing, what is true now, and how the change does it. Say what you did not check.
-- **A change to the API** (what the server sends or accepts) is written in [docs/api.md](docs/api.md) in the same pull request.
-- **A change to the architecture** needs an ADR in [docs/adr/](docs/adr/README.md).
-
-[AGENTS.md](AGENTS.md) holds the full rules of this repository, for people and coding agents alike.
-
-## How we write
-
-Plain words and short sentences, in the docs, the code and what the app says. Use the product's own words from [CONTEXT.md](CONTEXT.md) (bot, Chief of Staff, Board), and see [AGENTS.md](AGENTS.md) for the rest.
-
-## Security
-
-Don't open a public issue for a security problem. [SECURITY.md](SECURITY.md) says how to report one privately.
-
-## Conduct
-
-Everyone here follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+1. Branch from `main`. Keep one issue per pull request.
+2. Add a test that fails without your change.
+3. Use [botdot's vocabulary](CONTEXT.md). Translate interface text and add a [What's new note](whats-new/README.md) for visible changes.
+4. Document [API changes](docs/api.md) and record [architecture decisions](docs/adr/README.md).
+5. Follow the [local review steps](AGENTS.md#agent-workflow) before committing. Open a pull request against `main` with `Closes #123` for your issue. Explain what changed, how you tested it and what you couldn't check.

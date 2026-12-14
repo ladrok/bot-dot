@@ -67,7 +67,9 @@ test('the install prints the admin\'s sign-up link, after it says that full cont
   const link = done.said.indexOf('\n  https://botdot.example.com/sign-up/T0KEN\n');
   assert.ok(root > 0 && link > root, done.said);
   assert.ok(done.calls.includes(`compose --project-directory ${done.dir}/front-door exec -T front-door node front-door.js sign-up-link --account ann`));
-  assert.match(done.said, /Done\. botdot is at https:\/\/botdot\.example\.com\u001b\[0m\nOpen this link to make your account, ann, the admin's \(it works once, for 7 days\):\n/);
+  assert.match(done.said, /Done\. botdot is at https:\/\/botdot\.example\.com\u001b\[0m\nOpen this link to create the admin account ann\. It works once and expires in 7 days\./);
+  assert.match(done.said, /In Setup, connect one model\. Optional admin settings can wait\./);
+  assert.doesNotMatch(done.said, /sign in to Claude/);
   assert.match(done.said, /Until it is used, botdot shows only "Open the link from your server's install"\./);
 
   const made = rerun(t, '', {}, { exists: true });

@@ -256,7 +256,7 @@ test("the install's answer is taken only while the front door has none: after th
 test("the admin page has the switch, its line and the relay's address, and a change is in the audit log", async () => {
   const m = await withAdmin();
   const page = await m.ann.get('/admin');
-  assert.match(page.text, /Reports from every account on this machine go to botdot's developers instead of here\./);
+  assert.match(page.text, /Turning this on sends reports from every account to botdot's developers\./);
   assert.match(page.text, /id="feedback-developers-switch"/);
   assert.match(page.text, /id="feedback-developers-relay"/);
   assert.match(require('../lib/front-door/pages').ADMIN_SCRIPT, /call\('GET', '\/admin\/feedback-to-developers'\)/);

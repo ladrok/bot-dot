@@ -113,6 +113,16 @@ async function signIn(name, app) {
 }
 const reaches = async (b) => (await b.get('/api/bots')).status;
 
+test("only the admin's original sign-up session offers optional machine settings", async () => {
+  const first = await admin.get('/front-door/session');
+  assert.equal(first.data.adminSetup, true);
+  const later = await signIn('ann');
+  const again = await later.get('/front-door/session');
+  assert.equal(again.data.admin, true);
+  assert.equal('adminSetup' in again.data, false);
+  assert.equal((await admin.get('/front-door/session')).data.adminSetup, true, 'refresh keeps the first session');
+});
+
 test('a session unused for 90 days lands on sign-in', async () => {
   await signUp('cat', (await admin.post('/admin/links', {})).data.url);
   const cat = await signIn('cat');

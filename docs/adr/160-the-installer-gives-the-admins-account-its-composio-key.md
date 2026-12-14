@@ -1,6 +1,7 @@
 # ADR-160: The installer gives the admin's account its Composio key
 
 - **Status:** Accepted; the key is the machine's and goes to every account since [ADR 206](206-the-machines-composio-key-goes-to-every-account.md)
+- **Amended by** [ADR 366](366-optional-services-wait-for-the-admin-to-sign-in.md), which moves the interactive installer questions to the admin’s first sign-in.
 - **Owning task:** the owner's request in the project thread "Ask for Composio key at install"
 - **Builds on:** the installer's keys of [#937](https://github.com/ladrok/bot-dot/pull/937) (Jev's OpenRouter key and the boat.dev key, `data/install-keys.json`), and the rule of [#440](https://github.com/ladrok/bot-dot/issues/440) that connectors run only on a Composio key the owner made.
 

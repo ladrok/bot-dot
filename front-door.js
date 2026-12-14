@@ -428,7 +428,7 @@ const CHALLENGES_MAX = 10_000;
 // The page hands the sign-in back to the app as a code at botdot://signed-in?code=…. The app sends the code with the
 // secret whose SHA-256 the page carried (`handoff`) and gets its session: a code alone, seen by anything else (on
 // Android, another app may claim botdot:// too), signs nobody in.
-// code → { account, app, challenge, until }: each works once, for 2 minutes, and is kept in memory only.
+// code → { account, app, challenge, until, adminSetup }: each works once, for 2 minutes, and is kept in memory only.
 const handoffs = new Map();
 const HANDOFF_MS = 2 * 60_000;
 const HANDOFFS_MAX = 1000;
@@ -1038,16 +1038,16 @@ function endAllSessions(account) {
 
 // `account` is signed in, in `app`: its session's cookie, or for a native app's browser, the code that hands it on.
 // A cookie replaces the one this browser had, whose session ends with it (#466: another account, signed in on top).
-function signedIn(req, res, status, account, app, handoff) {
+function signedIn(req, res, status, account, app, handoff, { adminSetup = false } = {}) {
   doors.seen(account);
   if (!handoff.challenge) {
     const before = sessionOf(req);
     if (before) endBrowserSession(before);
-    return send(res, status, { ok: true, account }, { 'Set-Cookie': sessionCookie(doors.newSession(account, app)) });
+    return send(res, status, { ok: true, account }, { 'Set-Cookie': sessionCookie(doors.newSession(account, app, Date.now(), { adminSetup })) });
   }
   if (handoffs.size >= HANDOFFS_MAX) handoffs.delete(handoffs.keys().next().value);
   const code = crypto.randomBytes(32).toString('base64url');
-  handoffs.set(code, { account, app, challenge: handoff.challenge, until: Date.now() + HANDOFF_MS });
+  handoffs.set(code, { account, app, adminSetup, challenge: handoff.challenge, until: Date.now() + HANDOFF_MS });
   return send(res, status, { ok: true, account, code, next: `${APP_CALLBACK}?code=${code}` });
 }
 // The hand-off that `code` names, taken (each works once, right or wrong), when `verifier` is its secret.
@@ -1190,7 +1190,7 @@ async function signInRoutes(req, res, p) {
     }
     tries.succeeded(clientOf(req));
     if (waiting.account !== ADMIN && shutOut(clientOf(req))) return refusedSignIn(req, res, waiting.account);
-    return send(res, 200, { ok: true, account: waiting.account }, { 'Set-Cookie': sessionCookie(doors.newSession(waiting.account, waiting.app)) });
+    return send(res, 200, { ok: true, account: waiting.account }, { 'Set-Cookie': sessionCookie(doors.newSession(waiting.account, waiting.app, Date.now(), { adminSetup: waiting.adminSetup })) });
   }
   if (p === '/sign-out' && req.method === 'POST') {
     endBrowserSession(sessionOf(req));
@@ -1233,8 +1233,10 @@ async function signInRoutes(req, res, p) {
   // What the web page and the Android app ask of their session: whether it is the admin's, which then shows the way
   // to /admin, and whether Feedback goes anywhere (#216): to the admin page, which a machine of one account has not.
   if (p === '/front-door/session' && req.method === 'GET') {
-    const account = doors.sessionAccount(sessionOf(req));
-    if (!account) return send(res, 401, { error: 'Sign in first.', signIn: '/sign-in' });
+    const session = doors.sessionRecord(sessionOf(req));
+    if (!session) return send(res, 401, { error: 'Sign in first.', signIn: '/sign-in' });
+    const { account } = session;
+    const admin = !ONE_ACCOUNT && !!ADMIN && account === ADMIN;
     const sendsFeedbackTo = feedbackTo(account), sendsFeedback = sendsFeedbackTo !== null;
     // feedbackScreenshots (#223): Feedback takes screenshots too; an older front door leaves it out, and the apps add none.
     // updates (ADR 053): this account's owner chooses when it switches to a new version (/front-door/update).
@@ -1246,7 +1248,7 @@ async function signInRoutes(req, res, p) {
     // (#1312): where an older managed front door's owner started deleting it, a page of botdot.app; null now, since
     // a managed machine's owner asks for it in Settings (#1313), told so by deletionRequest.
     // subscriptionPage (ADR 234): the billing page the fleet console names for this account; null elsewhere.
-    return send(res, 200, { account, admin: !ONE_ACCOUNT && !!ADMIN && account === ADMIN, deleteAccount: deletesItself(account) || asksDeletion(account), deletionRequest: asksDeletion(account), deleteAccountPage: null, subscriptionPage: subscriptionLib.page(SUBSCRIPTION, account), feedback: sendsFeedback, feedbackTo: sendsFeedbackTo, feedbackScreenshots: sendsFeedback, feedbackReports: feedbackReports(account), ...(MANAGED ? { feedbackAsk: doors.feedbackAnswerOf(account) === null } : {}), updates: plansSwitches(), rooms: roomsOn(), roomLinks: roomsOn(), roomUnread: roomsOn(), roomMembers: roomsOn() });
+    return send(res, 200, { account, admin, ...(admin && session.adminSetup ? { adminSetup: true } : {}), deleteAccount: deletesItself(account) || asksDeletion(account), deletionRequest: asksDeletion(account), deleteAccountPage: null, subscriptionPage: subscriptionLib.page(SUBSCRIPTION, account), feedback: sendsFeedback, feedbackTo: sendsFeedbackTo, feedbackScreenshots: sendsFeedback, feedbackReports: feedbackReports(account), ...(MANAGED ? { feedbackAsk: doors.feedbackAnswerOf(account) === null } : {}), updates: plansSwitches(), rooms: roomsOn(), roomLinks: roomsOn(), roomUnread: roomsOn(), roomMembers: roomsOn() });
   }
   // When this account switches to a new version (ADR 053): its owner's "Update automatically", and "Update now" for a
   // version the admin installed. Only the owner signed in reaches it, never a botdot server.
@@ -1442,7 +1444,8 @@ async function signInRoutes(req, res, p) {
   if (TERMS) agreedLog(name, TERMS.version, 'at sign-up');
   if (MANAGED && typeof body.feedback === 'boolean') answerFeedback(name, body.feedback, 'at sign-up');
   askForAccount(name);
-  return signedIn(req, res, 201, name, body.app, handoff);
+  // Only the session that created the admin gets Setup's shortcuts. A replacement passkey signs in above.
+  return signedIn(req, res, 201, name, body.app, handoff, { adminSetup: !ONE_ACCOUNT && name === ADMIN });
 }
 
 // How many more accounts this machine takes (#912): { room, max, accounts, full }. room: accounts that still fit its

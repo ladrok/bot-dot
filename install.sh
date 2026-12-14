@@ -91,11 +91,8 @@
 # is otherwise asked as a question; BOT_DOT_VERBOSE=1 shows Docker's whole download output and the technical wording.
 # FRONT_DOOR_TERMS_URL, FRONT_DOOR_PRIVACY_URL and FRONT_DOOR_TERMS_VERSION (default 1), kept once given: with both
 # addresses, sign-up asks the owner to agree to the terms and the privacy policy (docs/install-linux.md).
-# A first install also asks whether to use Jev, the decision model, and boat.dev, the Boat PC, and for
-# each one's key, and for the Composio key of the admin's own account's connectors; BOT_DOT_OPENROUTER_KEY,
-# BOT_DOT_BOAT_KEY and BOT_DOT_COMPOSIO_KEY answer beforehand (empty: no). The first two are set later on the admin page
-# too, the Composio key on the Connectors page. It asks last whether to send Feedback to botdot's developers (ADR 259,
-# #1567): when nobody can answer, and on this computer only, the answer is no; a managed machine isn't asked.
+# Optional services are set on the admin page. Automation can supply BOT_DOT_OPENROUTER_KEY,
+# BOT_DOT_BOAT_KEY and BOT_DOT_COMPOSIO_KEY instead. Feedback to the developers starts off.
 #
 # BOT_DOT_REACH=local is the desktop app's botdot, in a Linux VM of its own on the owner's computer (ADR 136): one
 # account (BOT_DOT_ADMIN, default owner) at http://localhost:<port> (BOT_DOT_PORT, default 4700), and nothing else
@@ -2569,8 +2566,8 @@ if [ -z "$REACH" ]; then
     unanswered "How will people reach botdot?"
     say ""
     say "How will people reach botdot?"
-    say "  1) a public domain: HTTPS from Caddy, which fetches its own certificate (ports 80, 443 and 8443 must be free)"
-    say "  2) a tailnet only: Tailscale Serve gives it an HTTPS name, and nothing is on the internet"
+    say "  1) Public domain (HTTPS via Caddy, ports 80, 443 and 8443 must be free)"
+    say "  2) Private tailnet (HTTPS via Tailscale Serve)"
     printf 'Choose 1 or 2: '
     read_line
     case "$REPLY" in 1 | public) REACH=public ;; 2 | tailnet) REACH=tailnet ;; '') die "No answer, so nothing more was changed." ;; esac
@@ -2619,8 +2616,8 @@ if [ "$REACH" = public ]; then
   DOMAIN="${DOMAIN:-${BOT_DOT_DOMAIN:-}}"
   while ! valid_domain "$DOMAIN"; do
     [ -z "$DOMAIN" ] || warn "$DOMAIN isn't a domain name."
-    unanswered "The domain botdot answers on"
-    printf 'The domain botdot answers on (its DNS must point at this machine), e.g. botdot.example.com: '
+    unanswered "Domain name"
+    printf 'Domain name (e.g. botdot.example.com, DNS must point to this machine): '
     read_line
     DOMAIN="$(printf '%s' "$REPLY" | tr 'A-Z' 'a-z')"
     [ -n "$DOMAIN" ] || die "No domain, so nothing more was changed."
@@ -2675,25 +2672,27 @@ set_env "$ENV" FRONT_DOOR_ORIGIN "$ORIGIN"
 
 # The admin's own account: an ordinary account, made by the install's sign-up link. On this computer only, and on a
 # managed machine, it is the first account, made with the setup key, which is no admin, and its name is never asked.
-ADMIN="$(get_env "$ENV" FRONT_DOOR_ADMIN)"
-FIRST=''
-[ -n "$ADMIN" ] || FIRST=1
-ADMIN="${ADMIN:-${BOT_DOT_ADMIN:-}}"
+ADMIN_WAS="$(get_env "$ENV" FRONT_DOOR_ADMIN)"
+ADMIN="${ADMIN_WAS:-${BOT_DOT_ADMIN:-}}"
 [ "$REACH" != local ] && [ -z "$MANAGED" ] || ADMIN="${ADMIN:-owner}"
 if [ -z "$ADMIN" ]; then
   SUGGEST="$(printf '%s' "${SUDO_USER:-}" | tr 'A-Z_.' 'a-z--' | sed 's/[^a-z0-9-]//g; s/^[^a-z]*//' | cut -c1-24)"
   valid_account "$SUGGEST" || SUGGEST=''
   while ! valid_account "$ADMIN"; do
     [ -z "$ADMIN" ] || warn "An account's name is $ACCOUNT_RULE."
-    unanswered "Your own account's name, the admin's"
+    unanswered "Admin account's name"
     say ""
-    printf "Your own account's name, the admin's (%s)%s: " "$ACCOUNT_RULE" "${SUGGEST:+ [$SUGGEST]}"
+    printf "Admin account's name (%s)%s: " "$ACCOUNT_RULE" "${SUGGEST:+ [$SUGGEST]}"
     read_line
     ADMIN="${REPLY:-$SUGGEST}"
     [ -n "$ADMIN" ] || die "No name, so nothing more was changed."
   done
 fi
 valid_account "$ADMIN" || die "BOT_DOT_ADMIN: an account's name is $ACCOUNT_RULE."
+# Only a new, unmanaged install sets the default. Managed accounts choose individually (ADR 259).
+if [ -z "$MANAGED" ] && [ -z "$ADMIN_WAS" ]; then
+  set_env "$ENV" FRONT_DOOR_FEEDBACK_TO_DEVELOPERS 0
+fi
 set_env "$ENV" FRONT_DOOR_ADMIN "$ADMIN"
 [ "$REACH" != local ] || set_env "$ENV" FRONT_DOOR_ONE_ACCOUNT "$ADMIN"
 
@@ -2734,83 +2733,37 @@ if [ -n "${BOT_DOT_DEMO_CODE_SHA256:-}" ]; then
   set_env "$ENV" FRONT_DOOR_DEMO_CODE_SHA256 "$BOT_DOT_DEMO_CODE_SHA256"
 fi
 
-# Jev, the decision model, boat.dev, the Boat PC (#513, #529), and Composio for the admin's own account's
-# connectors (ADR 161): each asked once, on the first install, never on this computer only, which has no admin page.
-# BOT_DOT_OPENROUTER_KEY, BOT_DOT_BOAT_KEY and BOT_DOT_COMPOSIO_KEY answer beforehand (empty: no), on any install. A key
-# is checked as the admin page (the Connectors page for Composio) checks it, with the image's own check, and handed to
-# the front door in data/install-keys.json, which it takes and removes; one that isn't taken is set on that page.
+# Optional keys supplied by automation use the admin page's checks. The front door takes
+# the checked keys from data/install-keys.json and removes the file (ADR 206).
 # check_key LIB KEY: ok, refused, billing or unreachable. The key goes on standard input, never on a command line.
 check_key() {
   printf '%s' "$2" | $D run --rm -i --entrypoint node "$IMAGE" -e 'let s="";process.stdin.on("data",(d)=>{s+=d}).on("end",()=>{require("./lib/"+process.argv[1]).checkKey(s.trim()).then((r)=>process.stdout.write(r),()=>process.stdout.write("unreachable"))})' "$1" 2>/dev/null || true
 }
-# take_key LIB SERVICE VAR "Question" "Prompt" LINK PAGE -> KEY_TAKEN: the key VAR gives or the person pastes, once
-# checked; empty for none. LINK is where the key is made, shown before its prompt; PAGE where it is set later.
+# take_key LIB SERVICE VAR KEY -> KEY_TAKEN, empty for an absent or unchecked key.
 take_key() {
   KEY_TAKEN=''
-  eval "given_set=\${$3+1} given=\${$3:-}"
-  if [ -n "$given_set" ]; then
-    [ -n "$given" ] || return 0
-    case "$(check_key "$1" "$given")" in
-      ok) KEY_TAKEN="$given"; ok "$2 key set" ;;
-      refused) warn "$2 refused $3: set the key on the $7." ;;
-      billing) warn "boat.dev wants a plan or a payment method on this account first: set the key on the $7 then." ;;
-      *) warn "$2 couldn't be reached: set the key on the $7." ;;
-    esac
-    return 0
-  fi
-  [ -n "$FIRST" ] && [ -z "$UNATTENDED" ] && [ -z "$MANAGED" ] || return 0
-  while ask "$4" n; do
-    say "  $6"
-    ask_secret "$5"
-    [ -n "$REPLY" ] || return 0
-    case "$(check_key "$1" "$REPLY")" in
-      ok) KEY_TAKEN="$REPLY"; ok "$2 key set"; return 0 ;;
-      refused) warn "$2 refused this key." ;;
-      billing) warn "boat.dev wants a plan or a payment method on this account first: set the key on the $7 then."; return 0 ;;
-      *) warn "$2 couldn't be reached: set the key on the $7."; return 0 ;;
-    esac
-  done
+  [ -n "$4" ] || return 0
+  key_help=' Set the key on the admin page.'
+  [ -z "$MANAGED" ] || key_help=''
+  case "$(check_key "$1" "$4")" in
+    ok) KEY_TAKEN="$4"; ok "$2 key set" ;;
+    refused) warn "$2 refused $3.$key_help" ;;
+    billing) warn "boat.dev requires a plan or a payment method first.$key_help" ;;
+    *) warn "$2 couldn't be reached.$key_help" ;;
+  esac
 }
 if [ "$REACH" != local ]; then
-  # Said once before the three optional keys' questions, on a first install that asks them.
-  if [ -n "$FIRST" ] && [ -z "$UNATTENDED" ] && [ -z "$MANAGED" ] \
-    && [ -z "${BOT_DOT_OPENROUTER_KEY+1}${BOT_DOT_BOAT_KEY+1}${BOT_DOT_COMPOSIO_KEY+1}" ]; then
-    say ""
-    say "Three optional services follow. botdot works without them: answer n to skip, and set each later."
-    say "  Jev: a small model on OpenRouter that picks which bot answers in a group chat, in place of Claude Haiku."
-    say "  boat.dev: a paid cloud computer for the bots, in place of the one on this machine."
-    say "  Composio: bots use your apps, such as Gmail, Slack or GitHub."
-  fi
-  take_key group-router OpenRouter BOT_DOT_OPENROUTER_KEY "Use Jev as the decision model?" "OpenRouter key:" \
-    https://openrouter.ai/settings/keys "admin page"
+  take_key group-router OpenRouter BOT_DOT_OPENROUTER_KEY "${BOT_DOT_OPENROUTER_KEY:-}"
   OPENROUTER_KEY="$KEY_TAKEN"
-  take_key boat boat.dev BOT_DOT_BOAT_KEY "Use boat.dev for the Boat PC?" "boat.dev API key:" \
-    'https://boat.dev/dashboard?tab=api-keys' "admin page"
+  take_key boat boat.dev BOT_DOT_BOAT_KEY "${BOT_DOT_BOAT_KEY:-}"
   BOAT_KEY="$KEY_TAKEN"
-  take_key connectors Composio BOT_DOT_COMPOSIO_KEY "Use Composio for connectors?" "Composio API key:" \
-    https://platform.composio.dev "Apps page"
+  take_key connectors Composio BOT_DOT_COMPOSIO_KEY "${BOT_DOT_COMPOSIO_KEY:-}"
   COMPOSIO_KEY="$KEY_TAKEN"
   # A checked key is letters, digits, dashes and underscores alone (KEY in lib/group-router.js, lib/boat.js and
   # lib/connectors.js checkKey).
   if [ -n "$OPENROUTER_KEY$BOAT_KEY$COMPOSIO_KEY" ]; then
     json_key() { if [ -n "$1" ]; then printf '"%s"' "$1"; else printf null; fi; }
     (umask 077; printf '{"openrouter":%s,"boat":%s,"composio":%s}\n' "$(json_key "$OPENROUTER_KEY")" "$(json_key "$BOAT_KEY")" "$(json_key "$COMPOSIO_KEY")" > "$DOOR/data/install-keys.json")
-  fi
-fi
-# Feedback to the developers (ADR 259, #1567): asked once, on the first install of a machine that isn't managed (each
-# owner of a managed machine is asked at sign-in), and only when someone can answer: an update has nobody, and without a
-# terminal (get.sh piped, nothing on standard input) the answer is no, as it is on this computer only, which the desktop
-# app installs. An install never says yes for anyone. The answer goes to the front door through its environment (step
-# 4), which takes it only while its data has none: a later install or update gives nothing, and the admin page decides.
-FEEDBACK_DEVELOPERS=''
-if [ -n "$FIRST" ] && [ -z "$MANAGED" ]; then
-  FEEDBACK_DEVELOPERS=0
-  if [ "$REACH" != local ] && [ -z "$UNATTENDED" ]; then
-    say ""
-    say "Feedback: owners can send a bug or a request from the app. If you answer y, every account's Feedback goes to"
-    say "botdot's developers, with the account's and its bots' names taken out, instead of to your admin page."
-    say "You can change this later on the admin page."
-    if ask "Send Feedback to botdot's developers?" n; then FEEDBACK_DEVELOPERS=1; fi
   fi
 fi
 fi
@@ -2892,9 +2845,6 @@ for setting in FRONT_DOOR_TERMS_URL FRONT_DOOR_PRIVACY_URL FRONT_DOOR_TERMS_VERS
   eval "given=\${$setting:-}"
   [ -z "$given" ] || set_env "$ENV" "$setting" "$given"
 done
-# Feedback to the developers (#1567): the answer of the first install, once. The front door takes it only while its data
-# has none, so a rerun or an update, which gives nothing (and never asks, so never sets it), never changes what the admin page chose.
-[ -z "${FEEDBACK_DEVELOPERS:-}" ] || set_env "$ENV" FRONT_DOOR_FEEDBACK_TO_DEVELOPERS "$FEEDBACK_DEVELOPERS"
 # Bots' interactive pages (#399, ADR 072): the same name on port 8443, an origin of its own, which the front door
 # answers on its second port. An update sets it up on an install made before it.
 if [ "$REACH" = local ]; then set_env "$ENV" FRONT_DOOR_SITES_ORIGIN "http://localhost:$SITES_PORT"
@@ -5292,15 +5242,15 @@ LINK="$($DOOR_COMPOSE exec -T front-door node front-door.js sign-up-link --accou
 say ""
 bold "Done. botdot is at https://$NAME"
 if [ -n "$LINK" ]; then
-  say "Open this link to make your account, $ADMIN, the admin's (it works once, for 7 days):"
+  say "Open this link to create the admin account $ADMIN. It works once and expires in 7 days."
   say ""
   say "  $LINK"
   say ""
   say "Until it is used, botdot shows only \"Open the link from your server's install\"."
-  say "Then sign in to Claude on your account's setup page (it takes a minute)."
+  say "In Setup, connect one model. Optional admin settings can wait."
 elif [ -z "$(door_state "$ADMIN")" ]; then
   warn "The sign-up link couldn't be made. Make it with: cd $DOOR && sudo docker compose exec front-door node front-door.js sign-up-link --account $ADMIN"
 fi
 say "Make sign-up links for other people on the admin page: https://$NAME/admin"
-say "Update every account later on the admin page, or by running this installer again. Each account's data is in $ACCOUNTS/<account>/data."
+say "Account data is in $ACCOUNTS/<account>/data."
 ready_line "$LINK"

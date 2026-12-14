@@ -1266,6 +1266,10 @@ async function showAdminLink() {
     if (res.ok) session = await res.json();
   } catch { /* nothing to show */ }
   $('#admin-link').classList.toggle('hidden', session?.admin !== true);
+  state.adminSetup = session?.admin === true && session.adminSetup === true;
+  // The session and Setup load in parallel. Update just the links if the form is already in use.
+  const setup = $('#setup-admin');
+  if (setup && state.adminSetup !== !!setup.firstElementChild) setup.innerHTML = setupAdminLinks();
   $('#feedback-btn')?.classList.toggle('hidden', session?.feedback !== true);
   feedbackShots = session?.feedbackScreenshots === true;
   feedbackDevelopers = session?.feedbackTo === 'developers';

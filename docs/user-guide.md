@@ -12,7 +12,7 @@ Already have a server? Open its address in your browser, the [desktop app](deskt
 
 If you connected more than one provider, ask the Chief “Which model and provider will you use?” You can [choose a model for one bot or the whole account](#settings-model-and-reasoning-level).
 
-**Installing for others?** At first sign-in, expand **Optional admin settings** in the browser to configure [Composio, boat.dev, Jev or Feedback](install-linux.md#optional-services). You can skip all four and return through **Admin** later.
+**Running the server?** At first sign-in, expand **Optional admin settings** in the browser to configure [Composio, boat.dev, Jev or Feedback](install-linux.md#optional-services). You can skip all four. Open **Admin** (the shield near **Settings**) or go to `/admin` on your server to [invite people, manage accounts and set up backups](install-linux.md#manage-your-server).
 
 **More options** in Setup shows phone access and your time zone. **Other connections** lists additional providers. Check **Unavailable connections** if a provider is missing.
 
@@ -95,7 +95,7 @@ Use your personal **Board** for things you check or control often. A **tile** ca
 
 **Find your tiles.** On a wide screen, select **Board** above the Chief. The pencil lets you choose which tiles appear on Home. **All tiles** opens the full Board. On a phone, tap the readings above your bots. If you have no tiles yet, start in the Chief's chat.
 
-**Try a drive alert.** The [example in the README](../README.md#board) uses a server that already logs the percentage of disk space used.
+**Try a drive alert.** The photo drive in the [Board screenshot](../README.md#board) uses a server that already logs the percentage of disk space used.
 
 1. Give the bot a source it can read, such as a copy of the log that updates in its workspace. Tell the Chief where the reading comes from and which bot can read it.
 2. Ask “Put my photo drive on the Board. Check every five minutes and tell me if it goes above 85%.” If the Chief proposes a script, read the command in chat or in **Needs you** before choosing **Approve**. It runs with the bot's permissions.

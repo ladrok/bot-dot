@@ -2,7 +2,7 @@
 
 Use a Linux server for phone access or bots that work around the clock. To run botdot on your own computer, see the [desktop app](desktop.md).
 
-[Install](#install) | [Accounts](#more-accounts) | [Updates](#updates) | [Backups](#back-up-and-restore) | [Uninstall](#uninstall) | [Troubleshooting](FAQ.md#troubleshooting)
+[Install](#install) | [Admin](#manage-your-server) | [Accounts](#more-accounts) | [Updates](#updates) | [Backups](#back-up-and-restore) | [Uninstall](#uninstall) | [Troubleshooting](FAQ.md#troubleshooting)
 
 ## What botdot needs, and whom it trusts
 
@@ -116,6 +116,24 @@ sudo DOCKER_HOST=unix:///run/botdot-accounts/ann/docker.sock docker compose \
 **Verify** on test accounts with Mistral alone and alongside Claude and Codex. Check model discovery, a streaming reply and reading a test file. Ask for an action in a test app. Wait over 60 seconds, approve it in **Needs you** and confirm it runs once and finishes. Stop another turn while it waits and check that its card closes. Replace the key and test another reply. Check setup, model selection, chat and approvals on the web, desktop and Android. For iOS, connect on the web first.
 
 **Roll back** by moving defaults, the Chief and bots to another model. Disconnect the key if needed, remove `BOT_DOT_VIBE_ENABLED`, recreate the server and verify the connection is gone.
+
+## Manage your server
+
+Sign in with the admin passkey you created during installation. In the web app, choose **Admin** (the shield near **Settings**) or add `/admin` to your server address, for example `https://bots.example.org/admin`. Only the admin account sees this page. Local desktop installs and [managed machines](#managed-machines) have no admin page.
+
+| What you want to do | Where to go in Admin |
+| --- | --- |
+| Invite someone | **Sign-ups → New sign-up link**. Share it privately. It works once for seven days. Revoke unused links here. [Add accounts](#more-accounts) |
+| Help someone who lost a passkey | In **Accounts**, open their row and choose **New sign-in link**. It works once for 24 hours and ends old sessions. [Recover access, including your own](#suspend-delete-and-a-lost-passkey) |
+| Check capacity | Open **Accounts** for CPU, RAM and disk use. Select an account and choose **Change share**. Set defaults in **Settings → Machine**. [Resource limits](#shares-of-the-machine) |
+| Pause an account | In **Accounts**, choose **Suspend** to stop its bots and keep its data. **Resume** brings it back. **Delete** permanently removes the account and its data. |
+| Update botdot | Open **Settings → Update → Update every account**. Check versions and any failures here. Each account switches at its chosen time, subject to the [update deadline](#updates). |
+| Set up nightly backups | Open **Settings → Off-site backup** and [connect storage](#off-site). Keep the repository password somewhere safe off the server. For your own account, use **Settings → Backups** in the app. |
+| Check what happened | Open **Audit log** and filter by account or action. **Usage** shows activity counts. **Feedback** shows reports sent to the admin and lets you choose where new reports go. |
+
+The admin page doesn't show people's chats, files or saved passwords. People can include text and screenshots in Feedback. Anyone with root access to the machine can read account data.
+
+Self-hosted botdot sends its developers no usage telemetry or analytics. The server keeps usage counts locally. [Feedback to the developers](#feedback-to-the-developers) is off by default. See [what leaves the server](FAQ.md#does-botdot-send-anything-off-my-server) for model requests, connected apps and update checks.
 
 ## More accounts
 

@@ -18,7 +18,12 @@
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
-  <div class="app" id="app">
+  <div class="app booting" id="app">
+    <!-- The first paint (boot.js, endBoot): the logo with its dot pulsing and "Loading…", after 300 ms, until the first view is chosen. -->
+    <div class="boot-wait" id="boot-wait" role="status">
+      <div class="brand busy" aria-hidden="true">bot<i class="brand-dot"></i></div>
+      <span id="boot-wait-text" data-t>Loading…</span>
+    </div>
     <!-- A wide window's one rounded surface: the rail, the list, the grips and the main pane (the soft shell, #1855). Below 1001 px it draws nothing of its own. -->
     <div class="window" id="window">
     <!-- A wide window with projects: its first column, with Home, a square per project, "+" and the top bar's tools (company.js, drawRail; #837). -->

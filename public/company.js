@@ -783,7 +783,8 @@ const Company = (() => {
     drawPlace();
     // Opened without an address: the page shows the Chief meanwhile (boot.js), and the space remembered once loaded.
     const bare = !location.hash.slice(1);
-    if (shows()) load().then(() => {
+    // Returns when the space it opens on is known (boot.js holds the first paint until then).
+    if (shows()) return load().then(() => {
       // A remembered project that is gone: Home (#837).
       if (loaded && place === 'company' && (!projects().length || (storedId && !projects().some((p) => p.id === storedId)))) {
         place = 'bots';

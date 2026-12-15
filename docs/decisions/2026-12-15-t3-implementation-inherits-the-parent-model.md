@@ -1,0 +1,1 @@
+2026-12-15: T3 Code implementation tasks inherit the parent thread's model, because the owner's choice should carry through to delegated work. This replaces the coding defaults in the 2026-12-11 local review decision. Reviews still use Opus 5.5 at medium effort. Rejected: picking a model by task size (it could override the owner's choice). (#2312)

@@ -1,49 +1,61 @@
 # botdot
 
-botdot is a self-hosted team of AI bots you run by chat. Your **Chief of Staff** creates the bots and gives them work. Use your [Board](#board) to watch a photo drive fill up. Start a [project](#projects) to check that every photo made it to the new drive.
+botdot is a self-hosted team of AI bots you run by chat. Tell your **Chief of Staff** what you need. It creates bots, gives each one a role and brings their answers back to you. You can also talk to any bot directly.
 
-botdot is open source under the [MIT license](LICENSE) and still at version 0.x. Each account needs [one model connection](docs/install-linux.md#connect-one-model). Your provider may charge for use.
+Use your [Board](#board) for things you check often, like your next meeting or last night's backup. Start a [project](#projects) to bring bots together to plan a trip, compare offers or launch a website.
 
-[Install on Linux](#linux-server) | [Desktop downloads](#desktop-app) | [Android](#android) | [Screenshots](#screenshots) | [User guide](docs/user-guide.md) | [FAQ](docs/FAQ.md)
+**We value your privacy.** Self-hosted botdot sends us no usage telemetry or analytics. Usage counts stay on your server. Your model provider and connected services can receive data needed for your requests. [What leaves your server](docs/FAQ.md#does-botdot-send-anything-off-my-server)
+
+[Install on Linux](#linux-server) | [Desktop downloads](#desktop-app) | [Android](#android) | [Manage your server](#manage-your-server) | [Screenshots](#screenshots) | [User guide](docs/user-guide.md) | [FAQ](docs/FAQ.md)
 
 ## Board
 
-> Put my photo drive on the Board. Check every five minutes and tell me if it goes above 85%.
+You build your personal Board by chatting with the Chief. Each item is a **tile**. Put a shopping list beside a temperature chart, add a switch for a connected lamp and choose which tiles appear on **Home**.
+
+> Show the hours since my last successful backup on the Board. Tell me when that number goes above 24.
+
+Give a bot access to the backup log. Review the proposed script in **Needs you**. Once approved, it can read the log without calling a model each time. A tile with an alert keeps checking even with the Board closed. The Chief can write to you when the reading crosses the threshold.
+
+[Build your Board and set an alert](docs/user-guide.md#board)
+
+*On this demo Board, the Drive Watch bot reads a disk log and shows an alert when the photo drive crosses 85%.*
 
 <picture>
   <source media="(max-width: 640px)" srcset="docs/screenshots/phone-board.png">
   <img src="docs/screenshots/web-board.png" alt="Personal Board with the photo drive at 87%, an alert above 85%, 428 new photos and 130 GB free. Below are a temperature chart and light switches. Demo data.">
 </picture>
 
-In this example, **Drive Watch** can read the server's disk log. Review the script in **Needs you**. Once approved, the tile checks the log without a model call, even with the Board closed. The Chief can write when the reading crosses 85%.
-
-[Build your own Board](docs/user-guide.md#board) in chat. Put your next meeting beside the drive, add a switch for a connected lamp or ask for a shopping list you can tick off on your phone. Choose which tiles appear on **Home**.
-
 ## Projects
 
-> Is every photo on the new drive? Compare these two lists. Don't move any files.
+Each project has its own board, team chats, files, to-dos and calendar. You can come back to a decision or see what's due without searching through old messages.
 
-Choose **New project** and attach a list of file names and checksums from each drive. The photos can stay on drives the bots cannot reach. Review the Chief's proposed first step, the bots and their access before approving.
+> We're moving in June. Compare these three quotes, flag anything they leave out and draft questions for each mover.
+
+Choose **New project**, describe the goal and attach the quotes. Review the bots and their access before approving the first step.
+
+For work that needs to happen in order, ask for a plan. Review the steps before approving it. One bot can then compare the quotes and pass its findings to another to draft the questions.
+
+Keep the comparison on the project board and give each follow-up a due date. The Chief or a **Project Manager** you choose can send you a daily update with progress and decisions that need your input.
+
+[Set up a project and review a plan](docs/user-guide.md#projects)
+
+*In the Photo archive demo, two bots compare file lists. The board shows the result and the team chat names the three missing files.*
 
 <picture>
   <source media="(max-width: 640px)" srcset="docs/screenshots/phone-team.png">
   <img src="docs/screenshots/web-project.png" alt="The Photo archive team checks 18,420 originals, finds 18,417 matching copies and names the three files missing from the Coast album. Demo data.">
 </picture>
 
-Each project has its own board, files, calendar and team chats. Here the **Librarian** counts the originals and asks **Copy Check** to compare them. Of 18,420 originals, **three are missing** from the copy. Use **New card** to keep the comparison in view and assign a to-do to check again.
-
-[Set up a project](docs/user-guide.md#projects), choose a **Project Manager** or approve a plan that passes each bot's result to the next.
-
 ## Between chats
 
 - **[The Chief can write first](docs/user-guide.md#when-the-chief-writes-first).** With mail and calendar connected, it can flag an unanswered question before a meeting. Set quiet hours or say “stop writing first.”
 - **[Bots remember](docs/user-guide.md#bots-that-learn).** Tell a bot “I'm travelling until Friday” so it knows when that note expires. Ask what it remembers, correct a detail or tell it to forget.
-- **[Bots can use a computer](docs/user-guide.md#bots-with-a-computer).** Watch a bot work in its browser or take control to finish a step. Each bot has a screen. By default they share one Linux computer and can read each other's files and logins.
-- **[Jobs](docs/user-guide.md#scheduled-jobs-ai-only-when-its-needed)** can run on a schedule or when a file arrives. Have Drive Watch check the backup log each morning and report only failures.
+- **[Bots can use a computer](docs/user-guide.md#bots-with-a-computer).** Watch a bot work in its browser or take control to finish a step. By default, bots have separate screens on one Linux computer. They have [administrator access](#security) and can read each other's files and logins.
+- **[Jobs](docs/user-guide.md#scheduled-jobs-ai-only-when-its-needed)** can run on a schedule or when a file arrives. Ask a bot to check for train delays before your commute or summarise a report when it lands in a folder.
 
 ## Screenshots
 
-The screenshots show the web app with [demo data](docs/screenshots/scene.cjs). Open any phone view at full size.
+These screenshots show one [demo account](docs/screenshots/scene.cjs) in the web app. Open the full [Board](docs/screenshots/web-board.png) or [project](docs/screenshots/web-project.png) on a large screen, or choose a phone view below.
 
 [Home](docs/screenshots/phone-list.png) | [Board](docs/screenshots/phone-board.png) | [Script review](docs/screenshots/phone-chief.png) | [Drive report](docs/screenshots/phone-page.png) | [Project board](docs/screenshots/phone-project.png) | [Team chat](docs/screenshots/phone-team.png)
 
@@ -78,6 +90,8 @@ The screenshots show the web app with [demo data](docs/screenshots/scene.cjs). O
 </details>
 
 ## Install
+
+botdot is open source under the [MIT license](LICENSE) and still at version 0.x. Each account needs [one model connection](docs/install-linux.md#connect-one-model). Your provider may charge for use.
 
 - **[Linux server](#linux-server)** for phone access, multiple accounts or work that continues while your laptop sleeps.
 - **[Desktop app](#desktop-app)** to run botdot on your own computer or connect to a server.
@@ -122,6 +136,12 @@ For a first task, try “Make a Board list called Shopping with leeks, potatoes 
 
 [Linux install guide](docs/install-linux.md) | [Updates](docs/install-linux.md#updates) | [Backups](docs/install-linux.md#back-up-and-restore) | [Uninstall](docs/install-linux.md#uninstall) | [Troubleshooting](docs/FAQ.md#troubleshooting)
 
+### Manage your server
+
+Sign in to your Linux server's web app with the admin passkey. Choose **Admin** (the shield near **Settings**) or open `/admin` on your botdot address. Here you can create one-time sign-up links, check CPU, memory and disk use, set each account's share, configure off-site backups and update every account.
+
+The [admin guide](docs/install-linux.md#manage-your-server) explains access recovery, updates and what an admin can see. Running locally in the desktop app gives you one account with no admin page.
+
 ## Desktop app
 
 | System | Download |
@@ -143,6 +163,7 @@ Open [Android releases](https://github.com/ladrok/bot-dot/releases?q=android) on
 
 ## Security
 
+- **Feedback** goes to your server admin by default. On a self-hosted server, the admin can [send future reports to the developers](docs/install-linux.md#feedback-to-the-developers) instead. Check the recipient, text and screenshots before sending.
 - **Your model provider** receives the context needed for a run, which can include files and screenshots.
 - **Each account** has its own Linux user, rootless Docker with gVisor and botdot server. Anyone with root access to the host can read every account.
 - **Every bot** can run commands and use the account's computer with administrator access. Bots on a linked **Own PC** get root access to that PC. Use a spare machine.

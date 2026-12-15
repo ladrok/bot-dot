@@ -58,10 +58,15 @@ test("the admin page has the web page's look: its colours, its fonts from the fr
   const b = await admin();
   const was = seen();
   const page = await b.get('/admin');
+  const appearance = await b.get('/front-door/theme.js');
+  assert.equal(appearance.status, 200);
+  assert.match(appearance.headers['content-type'], /javascript/);
+  assert.equal(appearance.text, fs.readFileSync(path.join(__dirname, '../public/theme.js'), 'utf8'));
+  assert.ok(page.text.split('<style>')[0].includes('<script src="/front-door/theme.js"></script>'), 'before the first paint');
   assert.match(page.text, /--bg: #000000;/);
   assert.match(page.text, /--dot: #d85a30;/);
   assert.match(page.text, /url\("\/front-door\/fonts\/Geist\.ttf"\)/);
-  assert.match(page.text, /<nav class="nav" aria-label="Admin sections">/);
+  assert.match(page.text, /<nav class="nav" aria-label="Admin sections" id="admin-nav">/);
   assert.match(page.text, /<a class="back" href="\/">/);
   assert.match(page.text, /<table id="account-table">/);
   assert.match(page.headers['content-security-policy'], /font-src 'self'/);
@@ -72,7 +77,7 @@ test("the admin page has the web page's look: its colours, its fonts from the fr
   }
   assert.equal(seen(), was, 'no botdot server saw the page or its fonts');
   // The sign-in page keeps its own look.
-  assert.doesNotMatch(require('../lib/front-door/pages').signIn(), /Geist/);
+  assert.doesNotMatch(require('../lib/front-door/pages').signIn(), /Geist|theme\.js/);
 });
 
 test('the admin makes a sign-up link, sees it open, and it makes an account once', async () => {

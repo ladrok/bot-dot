@@ -386,6 +386,13 @@ const ASSET_LINKS = [{
   relation: ['delegate_permission/common.get_login_creds'],
   target: { namespace: 'android_app', package_name: ANDROID_PACKAGE, sha256_cert_fingerprints: ANDROID_KEYS },
 }];
+// The admin page must still open when the admin's account is stopped. Serve the
+// web page's own Appearance script here, falling back to the device if absent.
+const pageScripts = new Map([
+  ['/front-door/passkey.js', pages.SCRIPT],
+  ['/front-door/admin.js', pages.ADMIN_SCRIPT],
+]);
+try { pageScripts.set('/front-door/theme.js', fs.readFileSync(path.join(__dirname, 'public', 'theme.js'), 'utf8')); } catch { /* system colours */ }
 // Read once at start: a missing file is no font, and the page falls back to the system's.
 const FONTS = Object.fromEntries(['Geist.ttf', 'GeistMono.ttf'].flatMap((f) => {
   try { return [[`/front-door/fonts/${f}`, fs.readFileSync(path.join(__dirname, 'public', 'fonts', f))]]; } catch { return []; }
@@ -2657,13 +2664,9 @@ const server = http.createServer({ requestTimeout: 0, headersTimeout: 60_000 }, 
       refusalAudited('blocked', clientOf(req), 'no access', doors.sessionAccount(sessionOf(req)) || undefined);
       return refused(req, res, 403, BLOCKED);
     }
-    if (p === '/front-door/passkey.js' && req.method === 'GET') {
+    if (req.method === 'GET' && pageScripts.has(p)) {
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
-      return res.end(pages.SCRIPT);
-    }
-    if (p === '/front-door/admin.js' && req.method === 'GET') {
-      res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
-      return res.end(pages.ADMIN_SCRIPT);
+      return res.end(pageScripts.get(p));
     }
     // The admin page's fonts, the web page's own (#22): Geist and Geist Mono from public/fonts, under its OFL.txt.
     if (FONTS[p] && req.method === 'GET') {

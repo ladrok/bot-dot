@@ -232,7 +232,7 @@ test('the admin page lists what waits on each account, and its "Update now" asks
   assert.equal((await (await bob()).post('/admin/accounts/bob/update', {})).status, 404, 'only the admin');
   const page = (await a.get('/front-door/admin.js')).text;
   assert.match(page, /Update now/);
-  assert.match(page, /waits for its owner on /);
+  assert.match(page, /was left waiting on /);
   assert.match((await a.get('/admin')).text, /id="update-days"/);
   clear();
   fs.rmSync(path.join(status, 'account-bob.json'));

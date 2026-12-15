@@ -1,4 +1,4 @@
-// The admin page's update (#473, ADR 028): one action updates the front door and every account together. The front
+// The admin page's update (#473, ADR 028): the front door downloads a release and schedules each account. The front
 // door only asks for it, with an empty file named UPDATE in FRONT_DOOR_REQUESTS that no account can be named, and
 // shows what root's step (install.sh) says back in FRONT_DOOR_STATUS: the version installed and the last update.
 // Only the admin's session reaches it, and no botdot server sees any of it.
@@ -43,14 +43,18 @@ const seen = () => seenOf(stands);
 const said = (name, value) => fs.writeFileSync(path.join(status, name), typeof value === 'string' ? value : JSON.stringify(value));
 const asked = () => fs.readdirSync(requests);
 
-test('the admin page has the update, one button for every account', async () => {
+test('the admin page distinguishes download, scheduled switches and source builds', async () => {
   const b = await admin();
   const page = await b.get('/admin');
   assert.match(page.text, /<h2>Update<\/h2>/);
-  assert.match(page.text, /<button id="update" type="button">Update every account<\/button>/);
+  assert.match(page.text, /<button id="update" type="button" disabled>Download update<\/button>/);
   const script = await b.get('/front-door/admin.js');
   assert.match(script.text, /'\/admin\/update'/);
-  assert.match(script.text, /The front door and every account restart on the newest version/);
+  assert.match(page.text, /when idle on the schedule each owner chose/);
+  assert.match(page.text, /up to 24 hours/);
+  assert.doesNotMatch(page.text + script.text, /Update automatically|every account restart on the newest version/);
+  assert.match(script.text, /Install built version/);
+  assert.match(script.text, /may switch immediately/);
 });
 
 test('before root\'s step said anything, the page knows no version and no update', async () => {

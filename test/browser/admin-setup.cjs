@@ -54,13 +54,16 @@ const { startServer } = require('../helpers');
       await shortcut.press('Enter');
       const tab = await opened;
       await tab.locator('#' + section + ' h2').waitFor();
+      assert.equal(await tab.locator('main section:visible').count(), 1);
       if (section === 'boat') {
         await tab.getByText('Could not load the key.').waitFor();
+        assert.equal(await tab.locator('#boat .connection').innerText(), 'Unavailable');
         const key = tab.getByLabel('boat.dev API key');
         assert.ok(await key.isDisabled(), 'do not overwrite unknown settings');
         await tab.getByRole('button', { name: 'Try again' }).click();
         await tab.getByRole('button', { name: 'Save', exact: true }).waitFor();
         assert.ok(await key.isEnabled());
+        assert.equal(await tab.locator('#boat .connection').innerText(), 'Not configured');
       }
       if (section === 'group-router') {
         await tab.getByRole('combobox').selectOption('jev');

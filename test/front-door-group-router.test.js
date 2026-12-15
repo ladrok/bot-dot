@@ -47,7 +47,7 @@ test('the admin chooses Jev with a key that OpenRouter takes; the key is never a
   const bob = await signUp('bob', { path: new URL((await a.post('/admin/links', {})).data.url).pathname });
   assert.equal((await bob.get('/admin/group-router')).status, 404, 'only the admin');
   const page = (await a.get('/admin')).text;
-  assert.ok(page.includes('<h2>Decision model</h2>') && page.includes('<option value="jev">Jev latest</option>'), 'one choice of the model for every small decision (#536)');
+  assert.ok(page.includes('<h2>Decision model ') && page.includes('<option value="jev">Jev latest</option>'), 'one choice of the model for every small decision (#536)');
   assert.deepEqual((await a.get('/admin/group-router')).data, { router: 'haiku', keySet: false, wakeGate: false, replaysPerHour: 0 });
   // The accounts are handed the choice every while: Haiku until the admin chooses.
   await waitFor(() => (handed().length ? true : null), { what: 'the account to be handed the router' });
@@ -94,7 +94,9 @@ test('the admin chooses Jev with a key that OpenRouter takes; the key is never a
   // handed to each account. Its own section since #616, not in the decision model's form.
   const admin = (await a.get('/admin')).text;
   assert.ok(admin.includes('<section id="replays"><h2>Replays</h2>') && admin.includes('href="#replays"'));
-  // No section explains itself in a note since #910 (the notes of #616 are gone): each is still there.
+  assert.match(admin, /Chooses which bots answer a group message when nobody is mentioned/);
+  assert.match(admin, /Replays test changes on past tasks.*Enter 0 to turn them off/);
+  // Explanations stay specific to the controls that need them.
   for (const id of ['machine', 'accounts', 'usage', 'sign-up-links', 'update-section', 'rooms', 'group-router', 'replays', 'boat', 'feedback']) {
     const at = admin.indexOf(`<section id="${id}">`);
     assert.ok(at >= 0 && !admin.slice(at, admin.indexOf('</section>', at)).includes('class="note"'), id);

@@ -149,6 +149,20 @@ test('admin page: typing part of a name narrows the table, the state filter too,
   assert.equal(byId('account-none').hidden, true);
 });
 
+test('admin page: Needs attention combines with state and search and links to the right audit log', async () => {
+  const failed = { ...ACCOUNTS[0], update: { last: { state: 'failed' } } };
+  const { names, pick, type, byId, fire, open, row } = await page({ accounts: [failed, ...ACCOUNTS.slice(1)] });
+  byId('attention').checked = true;
+  fire(byId('attention'), 'change');
+  assert.deepEqual(names(), ['ann', 'bob'], 'failed update and resource warnings, not every stopped account');
+  assert.match(row('ann').textContent, /Update failed/);
+  pick('running');
+  assert.deepEqual(names(), ['ann', 'bob']);
+  type('bo');
+  assert.deepEqual(names(), ['bob']);
+  assert.equal(open('bob').querySelector('a').href, '#audit?account=bob');
+});
+
 test('admin page: Sign out everywhere ends the sessions and says so; on the admin\'s own account it asks first, then signs in again', async () => {
   const asked = [];
   let yes = false;

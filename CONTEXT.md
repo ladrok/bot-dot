@@ -239,7 +239,7 @@ Every fourth look of the kind that offers one bot or scheduled job for what the 
 _Avoid_: monthly look, quarterly review (a project's review is another thing)
 
 **Appearance**:
-How the web page and the Android app are drawn on one device: System (the default, light on a light device and dark on a dark one), Light or Dark whatever the device says. The owner chooses it in Settings, on the web page and in the Android app, and it is kept on that device only, never in the account, so a phone and a computer may differ. The desktop app shows the web page, so it has the web page's choice. The front door's sign-in and admin pages, the drop page and the offline page follow the device. See `docs/decisions/2026-12-06-the-appearance-is-chosen-in-settings-system-light-or-dark.md`.
+How the web page and the Android app are drawn on one device: System (the default, light on a light device and dark on a dark one), Light or Dark whatever the device says. The owner chooses it in Settings, on the web page and in the Android app, and it is kept on that device only, never in the account, so a phone and a computer may differ. The desktop app shows the web page, so it has the web page's choice. The admin page follows the web page's choice in the same browser. The sign-in page, the drop page and the offline page follow the device. See `docs/decisions/2026-12-06-the-appearance-is-chosen-in-settings-system-light-or-dark.md` and `docs/decisions/2026-12-15-the-admin-page-follows-the-web-pages-appearance.md`.
 _Avoid_: theme (the stylesheet's and the code's word for the colours themselves), dark mode switch, look (a Chief of Staff's own turn)
 
 **Unasked message**:
@@ -397,7 +397,7 @@ The person who runs the machine botdot is on: they create accounts with sign-up 
 _Avoid_: operator, owner (a person owns their account), host
 
 **Admin page**:
-Where the admin creates and revokes sign-up links, suspends or deletes accounts, sets their share of the machine, sees its load, updates botdot for every account at once and reads the Feedback owners send. It never shows what is inside an account, but for that Feedback: what an owner wrote to the admin, and the screenshots they added, on purpose.
+Where the admin creates and revokes sign-up links, suspends or deletes accounts, sets their share of the machine, sees its load, gets botdot updates for all accounts and reads the Feedback owners send. It never shows what is inside an account, but for that Feedback: what an owner wrote to the admin, and the screenshots they added, on purpose.
 _Avoid_: dashboard (the Board's old name), admin panel, console
 
 **Feedback**:

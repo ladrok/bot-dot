@@ -1,0 +1,1 @@
+2026-12-15: Refresh untouched limits and keep each edited value until Save or Discard, because leaving the form should preserve a draft. Discard restores the latest server value, including any part of the sign-up form that saved successfully. Rejected: checking only which field has focus (the next refresh erased edits). (#2317)

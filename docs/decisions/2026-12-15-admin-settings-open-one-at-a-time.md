@@ -1,0 +1,1 @@
+2026-12-15: Open one admin setting at its existing address and keep the other forms on the page, because the admin can visit another setting without losing edits. This replaces the scrolling between settings in the rail decision of 2026-11-03. Rejected: a long settings page (the last controls were several screens away on a phone). (#2317)

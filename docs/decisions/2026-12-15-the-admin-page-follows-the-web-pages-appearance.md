@@ -1,0 +1,1 @@
+2026-12-15: The front door serves the web page's Appearance script before the admin page is drawn, because the two pages must agree even if the admin's account is stopped. This replaces the admin exception of 2026-12-06. Rejected: a second selector (one browser would have two choices). (#2317)

@@ -1,7 +1,7 @@
 // Light or dark follows the system (#1854, replacing the dark-only decision of 2026-10-18): the web page, the front
 // door's sign-in and admin pages, the drop page, the desktop app's own screen and Android each have both themes and
 // choose by the system, until the owner chooses Light or Dark in Settings (#1867, test/theme-choice.test.js; the web
-// page and Android only). The colour values are in text-contrast.test.js and tests/theme-parity.test.js.
+// page, the admin page in the same browser and Android). The colour values are in text-contrast.test.js and tests/theme-parity.test.js.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -68,7 +68,11 @@ test("the front door's pages, the admin page and the drop page follow the system
   assert.match(src, /const STYLE = `\n:root \{ color-scheme: light dark; --bg: #cdcdcf;/);
   assert.match(src, /const ADMIN_STYLE = `[\s\S]*?:root \{ color-scheme: light dark; --bg: #cdcdcf;/);
   assert.equal([...src.matchAll(/@media \(prefers-color-scheme: dark\)/g)].length, 2, 'a dark block each');
-  assert.doesNotMatch(src, /(?<![-\w])color-scheme: dark/);
+  assert.doesNotMatch(pages.signIn(), /data-theme|(?<![-\w])color-scheme: dark/);
+  const admin = pages.admin();
+  assert.ok(block(admin, DARK).includes(SYSTEM_DARK));
+  assert.match(block(admin, CHOSEN_DARK), /color-scheme: dark; --bg: #000000/);
+  assert.ok(admin.includes(':root[data-theme="light"] { color-scheme: light; }'));
   for (const html of [pages.signIn(), pages.admin()]) {
     assert.match(html, /<meta name="theme-color" content="#cdcdcf" media="\(prefers-color-scheme: light\)">/);
     assert.match(html, /<meta name="theme-color" content="#(?:000000|141413)" media="\(prefers-color-scheme: dark\)">/);

@@ -27,7 +27,7 @@ function page(view = 'chief', { routed = true, sub, built = true, panel = null, 
     document: { documentElement: { dataset: {} }, addEventListener: noop },
     showChat: (id) => { state.chatId = id; drawn.push(`chat/${id}`); },
     setPanel: (what) => { panels.push(what); if (what === 'close') state.panel = null; },
-    matchMedia: () => ({ matches: false, addEventListener: noop }), requestAnimationFrame: noop,
+    matchMedia: () => ({ matches: false, addEventListener: noop }), requestAnimationFrame: noop, setTimeout: noop, clearTimeout: noop,
     addEventListener: (type, fn) => { listeners[type] = fn; },
     // As app.js: the id goes with its view, and the address then says the view (writeHash).
     setView: (next, id) => {

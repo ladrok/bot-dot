@@ -104,7 +104,7 @@ test("the front door's own /version is no answer for the account, and features l
   assert.deepEqual([...ctx.state.features], ['company', 'projects-many']);
 
   const readAll = app.slice(app.indexOf('async function readAll()'), app.indexOf('function render()'));
-  assert.match(readAll, /if \(!state\.features\.length\) loadFeatures\(\)\.then\(\(\) => \{ if \(state\.features\.length && typeof Company !== 'undefined'\) Company\.init\(\); syncRead\(\); \}\);/);
+  assert.match(readAll, /if \(!state\.features\.length\) loadFeatures\(\)\.then\(\(\) => \{ if \(state\.features\.length && typeof Company !== 'undefined'\) state\.companyRead = Company\.init\(\) \|\| state\.companyRead; syncRead\(\); \}\);/);
 });
 
 test('a fast server cannot start drawing while the browser is still loading view scripts', async () => {

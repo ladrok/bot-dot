@@ -267,6 +267,13 @@ html.kb .composer, html.kb .kp-chief { margin-bottom: var(--sp-12); }
 .brand.busy .brand-dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--dot); animation: brand-pulse 2.4s ease-out infinite; }
 @keyframes brand-pulse { from { transform: scale(1); opacity: .45; } to { transform: scale(1.8); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .brand.busy .brand-dot::after { animation: none; opacity: 0; } }
+/* The first paint (boot.js, #app.booting): the page under it is hidden until its first view is chosen, and the logo
+   with its dot pulsing and "Loading…" appear in the middle only after 300 ms, so a fast load shows nothing. */
+.app.booting > .window { visibility: hidden; }
+.app:not(.booting) > .boot-wait { display: none; }
+.boot-wait { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-12); color: var(--muted); opacity: 0; animation: boot-in var(--t2) var(--out) 300ms forwards; }
+.boot-wait .brand { font-size: var(--fs-32); color: var(--text); }
+@keyframes boot-in { to { opacity: 1; } }
 .icon-btn { width: 34px; height: 34px; border-radius: 50%; border: 0; background: transparent; display: grid; place-items: center; cursor: pointer; color: var(--muted); }
 .icon-btn:hover { background: var(--sunk); color: var(--text); }
 /* The search field: behind its icon until opened (list.js, initSearch), and open while there is a query. */

@@ -25,6 +25,7 @@ const state = {
   chiefUnread: 0, // new replies in all the Chief's chats, for its one row (unread.js)
   catchUpLine: null, // the server's line for the Chief's row after hours away, { key, text, target } (catch-up.js)
   features: [], // what this botdot server can do (GET /api/version)
+  companyRead: null, // Company.init()'s first read of the projects, once the features are known: the first paint waits on it (boot.js)
   version: null, // its version and short revision, from the same answer (Settings → Version, #1610)
   approvals: null, // what waits for the owner, as the live feed lists it (hello, approvals): a waiting job's `then` is there
   bots: [],
@@ -55,6 +56,12 @@ function setAway(on) {
 }
 function drawAway() {
   $('#away')?.classList.toggle('hidden', !away.shown);
+  // The first paint's cover (boot.js) says it in place of "Loading…", its dot still.
+  const wait = $('#boot-wait-text');
+  if (wait) {
+    wait.textContent = away.shown ? tr("Can't reach botdot") : tr('Loading…');
+    $('#boot-wait .brand').classList.toggle('busy', !away.shown);
+  }
   $$('.away-line').forEach((el) => el.classList.toggle('hidden', !away.shown));
   const out = (signedOut.on || !!signedOut.backAt || signedOut.held.length > 0) && !away.shown; // "Can't reach botdot" wins: nobody knows then what Claude is
   const line = $('#signed-out');
@@ -1515,7 +1522,7 @@ async function readAll() {
     // this answer may be older than its start.
     if (!chief.busy) for (const id of [...chiefTurns.keys()]) if (!(state.chatStream && id === state.chatId)) chiefTurns.delete(id);
     // They could not be asked at the start: once known, the projects are loaded and the rail drawn as at the start.
-    if (!state.features.length) loadFeatures().then(() => { if (state.features.length && typeof Company !== 'undefined') Company.init(); syncRead(); });
+    if (!state.features.length) loadFeatures().then(() => { if (state.features.length && typeof Company !== 'undefined') state.companyRead = Company.init() || state.companyRead; syncRead(); });
     // Counts that were fetched before this page said it shows the chat: ask the server again, now.
     if (report.shown() && Unread.count(unreadKnown(report.shown()))) report.again();
     for (const b of state.bots) Figure.saw(b.id, b.state); // a tile moves once when its bot's state changes

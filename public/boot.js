@@ -82,6 +82,19 @@ document.addEventListener('click', (e) => {
   d.showModal();
 });
 
+// The first paint (#app.booting, index.html): only the logo and "Loading…" until the first view is chosen and the
+// features say whether the page has projects, and if so they are read (state.companyRead). The list drawn before that
+// (the first refresh) is the one of a window without projects, and the page would jump from it to the rail. Features
+// learned late (the front door's /version first, or none: readAll asks again) hold it too, never past BOOT_CAP_MS.
+const BOOT_CAP_MS = 10_000;
+const endBoot = () => $('#app').classList.remove('booting');
+const projectsAsked = () => typeof Company === 'undefined' || !state.features.includes('company') || !!state.companyRead;
+async function layoutKnown() {
+  while (!state.features.length || !projectsAsked()) await new Promise((r) => setTimeout(r, 250));
+  await state.companyRead;
+}
+setTimeout(endBoot, BOOT_CAP_MS);
+
 (async () => {
   // What the first view needs is asked for at once and side by side (#1103), and each is awaited only where it is used:
   // /status (which can wait on docker) and /setup after the list is drawn, /settings by the language and by the first
@@ -97,7 +110,7 @@ document.addEventListener('click', (e) => {
   if (document.readyState === 'loading') await new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, { once: true }));
   await I18n.sync(api, state.features, settingsRead.then((s) => s || Promise.reject(new Error('no settings')))); // the account's language (#645): the page loads again when it changed
   // A document's own tab (#348): the document alone, none of the app.
-  if (location.hash.startsWith('#doc/')) return DocPage.show(location.hash, docPageTools());
+  if (location.hash.startsWith('#doc/')) return DocPage.show(location.hash, docPageTools()); // its page hides #app, the cover with it
   // And the browser's back to a document, or its address typed in: the document alone, drawn at load.
   addEventListener('hashchange', () => { if (location.hash.startsWith('#doc/')) location.reload(); });
   showAdminLink();
@@ -110,7 +123,7 @@ document.addEventListener('click', (e) => {
   await refresh();
   // Setup has its own checklist. A slow computer check must not hold its controls or the feed back.
   const statusReady = statusRead.then((status) => { state.status = status; renderStatus(); });
-  if (typeof Company !== 'undefined') Company.init(); // the switch "Bots | Company", once the features are known (#669)
+  if (typeof Company !== 'undefined') state.companyRead = Company.init() || null; // the rail, and the projects once the features are known (#669)
   // First start, or Claude isn't signed in: open the setup page.
   const setupNow = await setupRead;
   const needsSetup = opensSetup(setupNow);
@@ -125,6 +138,7 @@ document.addEventListener('click', (e) => {
     if (!known) showList(); // phones start on the contact list
   }
   if (!needsSetup) showWhatsNew(); // after an update: what changed, once (whats-new.js)
+  if (needsSetup) endBoot(); else layoutKnown().finally(endBoot); // setup needs no projects
   state.routed = true; // from now on the address opens what it names (the listener above)
   // No time zone of its own yet (#756): the botdot takes this device's, once, so bots say times in the owner's time.
   if (setupNow && !setupNow.savedTimezone && deviceTimezone()) api('/setup', { method: 'PUT', body: { deviceTimezone: deviceTimezone() } }).catch(() => {});
@@ -155,4 +169,4 @@ document.addEventListener('click', (e) => {
   }
   // A click on one of the desktop app's notifications (ADR 138): the app posts the target to this window itself.
   addEventListener('message', (e) => { if (e.source === window && e.origin === location.origin && e.data?.type === 'open') openTarget(e.data.target); });
-})();
+})().catch((e) => { endBoot(); throw e; }); // a start that fails uncovers the page: its standing line says what is wrong

@@ -40,7 +40,7 @@ final class RoomsTests: XCTestCase {
     }
 
     func testTheWordsAreAndroids() {
-        XCTAssertEqual(RoomWords.shared.rowLine(invites: 2), "2 invitations")
+        XCTAssertEqual(RoomWords.shared.rowLine(invites: 2, news: 0), "2 invitations")
         XCTAssertEqual(RoomWords.shared.askTitle(delete: false, name: "Plans"), "Leave Plans?")
         XCTAssertEqual(RoomWords.shared.TITLE, "Shared rooms")
     }

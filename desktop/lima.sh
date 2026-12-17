@@ -11,15 +11,31 @@ case "${TAURI_ENV_ARCH:-$(uname -m)}" in
 esac
 
 cd "$(dirname "$0")/src-tauri"
-[ "$(cat lima/version 2>/dev/null)" != "$VERSION $ARCH" ] || exit 0
+if [ "$(cat lima/version 2>/dev/null)" != "$VERSION $ARCH" ]; then
+  FILE="lima-$VERSION-Darwin-$ARCH.tar.gz"
+  WORK="$(mktemp -d)"
+  trap 'rm -rf "$WORK"' EXIT
+  curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 -o "$WORK/$FILE" "https://github.com/lima-vm/lima/releases/download/v$VERSION/$FILE"
+  echo "$SHA  $WORK/$FILE" | shasum -a 256 -c -
+  tar -xzf "$WORK/$FILE" -C "$WORK" ./bin/limactl "./share/lima/lima-guestagent.Linux-$GUEST.gz" ./share/lima/templates ./share/doc/lima/LICENSE
+  rm -rf lima
+  mkdir lima
+  mv "$WORK/bin" "$WORK/share" lima/
+  echo "$VERSION $ARCH" > lima/version
+fi
 
-FILE="lima-$VERSION-Darwin-$ARCH.tar.gz"
-WORK="$(mktemp -d)"
-trap 'rm -rf "$WORK"' EXIT
-curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 -o "$WORK/$FILE" "https://github.com/lima-vm/lima/releases/download/v$VERSION/$FILE"
-echo "$SHA  $WORK/$FILE" | shasum -a 256 -c -
-tar -xzf "$WORK/$FILE" -C "$WORK" ./bin/limactl "./share/lima/lima-guestagent.Linux-$GUEST.gz" ./share/lima/templates ./share/doc/lima/LICENSE
-rm -rf lima
-mkdir lima
-mv "$WORK/bin" "$WORK/share" lima/
-echo "$VERSION $ARCH" > lima/version
+# Lima's release signs limactl ad hoc, and Tauri signs only its own binaries, but Apple notarizes no app with a binary
+# inside that is not signed with a Developer ID. A build signed with one (desktop.yml sets APPLE_SIGNING_IDENTITY, #1365)
+# signs limactl with it too, with the hardened runtime and a timestamp, keeping Lima's own entitlements (virtualization
+# among them). A build signed ad hoc keeps Lima's signature.
+case "${APPLE_SIGNING_IDENTITY:--}" in
+  -) ;;
+  *)
+    PLIST="$(mktemp)"
+    codesign --display --entitlements - --xml lima/bin/limactl > "$PLIST"
+    ENTITLEMENTS=""
+    [ ! -s "$PLIST" ] || ENTITLEMENTS="$PLIST"
+    codesign --force --options runtime --timestamp ${ENTITLEMENTS:+--entitlements "$ENTITLEMENTS"} --sign "$APPLE_SIGNING_IDENTITY" lima/bin/limactl
+    rm -f "$PLIST"
+    ;;
+esac

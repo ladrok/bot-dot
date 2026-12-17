@@ -127,7 +127,16 @@ test('no job a pull request starts holds a secret or the release environment', (
   for (const [name, wf] of Object.entries(workflows)) {
     if (!triggersOf(workflows, name).some((t) => PULL_REQUEST.includes(t.event))) continue;
     for (const [id, job] of Object.entries(wf.jobs || {})) {
-      if (/\$\{\{[^}]*\bsecrets\./.test(JSON.stringify(job)) || job.environment) found.push(`${name} ${id}`);
+      // A job of a callable workflow may hold them behind a boolean input that defaults to false: a pull request
+      // passes no inputs, so its run gets no environment and skips the steps that read a secret (desktop.yml's
+      // Developer ID, #1365). Every step that reads one, and the environment, must name that input.
+      const gate = Object.entries(wf.on?.workflow_call?.inputs || {})
+        .find(([input, spec]) => spec.type === 'boolean' && spec.default === false && String(job.environment || '').startsWith(`\${{ inputs.${input} && `))?.[0];
+      const held = gate
+        ? (job.steps || []).filter((st) => /\$\{\{[^}]*\bsecrets\./.test(JSON.stringify(st)) && !String(st.if || '').startsWith(`inputs.${gate} && `)).length > 0 ||
+          /\$\{\{[^}]*\bsecrets\./.test(JSON.stringify({ ...job, steps: [] }))
+        : /\$\{\{[^}]*\bsecrets\./.test(JSON.stringify(job)) || job.environment;
+      if (held) found.push(`${name} ${id}`);
     }
   }
   assert.deepEqual(found, []);

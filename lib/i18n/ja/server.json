@@ -981,5 +981,9 @@
   "Each step needs a project bot, an assignment, and its required tools (or an empty list).": "各手順にプロジェクトのボット、作業内容、必要なツール（なければ空の一覧）を指定してください。",
   "List the required approvals for each step, or leave the list empty.": "各手順に必要な承認を指定してください。なければ一覧を空にしてください。",
   "Only this project’s manager can propose its plan.": "このプロジェクトのマネージャーだけが計画を提案できます。",
-  "Give either one project bot or one project team per step.": "各手順にはプロジェクトのボットかチームのどちらか一方を指定してください。"
+  "Give either one project bot or one project team per step.": "各手順にはプロジェクトのボットかチームのどちらか一方を指定してください。",
+  "go on without a proxy": "プロキシなしでの続行",
+  "{proxy} doesn't answer. Let {bot} go on without a proxy?": "{proxy}が応答しません。{bot}がプロキシなしで続けることを許可しますか？",
+  "Its proxy": "このボットのプロキシ",
+  "None, until you set one for it again: its browser and commands go out from its computer's own address": "なし（もう一度設定するまで）：ブラウザーとコマンドは、そのコンピューター自身のアドレスから接続します"
 }

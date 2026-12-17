@@ -990,5 +990,9 @@
   "Each step needs a project bot, an assignment, and its required tools (or an empty list).": "Elke stap heeft een projectbot, een taak en de vereiste hulpmiddelen (of een lege lijst) nodig.",
   "List the required approvals for each step, or leave the list empty.": "Vermeld per stap de nodige goedkeuringen of laat de lijst leeg.",
   "Only this project’s manager can propose its plan.": "Alleen de manager van dit project kan het plan voorstellen.",
-  "Give either one project bot or one project team per step.": "Geef per stap één projectbot of één projectteam op."
+  "Give either one project bot or one project team per step.": "Geef per stap één projectbot of één projectteam op.",
+  "go on without a proxy": "zonder proxy verdergaan",
+  "{proxy} doesn't answer. Let {bot} go on without a proxy?": "{proxy} antwoordt niet. Mag {bot} zonder proxy verdergaan?",
+  "Its proxy": "Zijn proxy",
+  "None, until you set one for it again: its browser and commands go out from its computer's own address": "Geen, tot je er weer een voor instelt: de browser en opdrachten gaan dan via het eigen adres van zijn computer naar buiten"
 }

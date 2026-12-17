@@ -1048,7 +1048,9 @@ watches.start();
 chief.mailSentWith({ sent: (sent) => require('./lib/no-reply').watchAnswer(watches, sent) });
 const ctx = { ACCOUNT, audit, watches, storage, secretFiles, callKeys, callRefusals, keys, vault, bitwarden, store, readyForSecrets, setup, updates,
   UPDATES_BY_ADMIN, BY_ADMIN, board: dashboard.valueOf(), asks, connectorApprovals, irreversibleSteps,
-  withdrawCards: require('./lib/withdraw-cards').create({ asks, loginRequests, connectorApprovals, irreversibleSteps, roomRuns }), roomRuns, backups, backupAlert, updateOffer, connectedApps, tools, chiefReview, connectAsks, PORT,
+  withdrawCards: require('./lib/withdraw-cards').create({ asks, loginRequests, connectorApprovals, irreversibleSteps, roomRuns }), roomRuns,
+  // A bot whose proxy doesn't answer asks to go on without it (ADR 367).
+  proxyAsk: require('./lib/proxy-ask').create({ asks, proxies: B.proxies, accountProxy: () => B.settings.get().proxy, asked: (runId) => B.noteAskedOwner(runId) }), backups, backupAlert, updateOffer, connectedApps, tools, chiefReview, connectAsks, PORT,
   ALLOWED_HOSTS, callAddresses, androidApp, versionInfo, sawClaude, claudeStatus, saysHeld, projectKeyChanged, projectKeyStatus,
   customResponsesChanged, customResponsesStatus, mistralChanged, mistralStatus, googleChanged, googleStatus, modelHoldsChanged, streamEvents,
   chiefChatOf, doHeldAction, holdAfterWeb, push, unlockWanted: () => unlockWanted, setUnlockWanted: (v) => { unlockWanted = v; },

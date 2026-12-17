@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (2026-11-09, the owner approved the flow drawn on the real page)
 - **Owning task:** the owner's request to let bots use a proxy
-- **Amended by:** [ADR 262](262-a-bots-commands-on-the-external-virtual-pc-go-through-the-accounts-proxy-too.md) (on the External Virtual PC the commands go through the account's proxy too)
+- **Amended by:** [ADR 262](262-a-bots-commands-on-the-external-virtual-pc-go-through-the-accounts-proxy-too.md) (on the External Virtual PC the commands go through the account's proxy too), [ADR 367](367-a-bot-whose-proxy-doesnt-answer-asks-the-owner-to-go-on-without-it.md) (a bot whose proxy doesn't answer asks the owner to go on without it; only their yes sets its proxy to none)
 - **Builds on:** [ADR 035](035-the-account-has-one-computer-all-its-bots-work-on-with-sudo.md) (one computer, a screen and a browser bridge per bot), [ADR 098](098-the-accounts-computer-is-in-one-place-for-all-its-bots.md) (the account's computer is in one place)
 
 ## Context

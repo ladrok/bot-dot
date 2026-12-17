@@ -124,6 +124,20 @@ class NeedsDeskTest {
         assertEquals("Disk check runs a script: approve it on its card.", desk.state.value.approveAllLine)
     }
 
+    @Test fun aBotWhoseProxyDoesNotAnswerAsksOnAChangedBotsCardInTheServersWords() = runTest {
+        // ADR 367: the card of a changed bot with asked "proxy", drawn as every changed bot's card is, from the server's words.
+        val (store, desk) = desk()
+        store.bots.set(emptyList())
+        store.needs.set(Needs(asks = listOf(ask("""{"id":"p1","kind":"bot-change","asked":"proxy","by":"bot","name":"Bel1","bot":{"id":"wh","name":"Web Hunter"},
+            "title":"Bel1 doesn't answer. Let Web Hunter go on without a proxy?","reason":"Bel1 refuses connections, so the shop page did not open.",
+            "parts":[{"label":"Proxy","now":"None, until you set one for it again: its browser and commands go out from its computer's own address"}],
+            "yes":"Allow","yesOn":"card","changes":{"proxy":"none"},"before":{"proxy":""}}"""))))
+        runCurrent()
+        val card = desk.state.value.cards.single()
+        assertEquals("Bel1 doesn't answer. Let Web Hunter go on without a proxy?", card.title)
+        assertEquals(listOf("Decline", "Allow"), card.buttons.map { it.label })
+    }
+
     @Test fun aCardWithdrawnByItsBotGoes() = runTest {
         val (store, desk) = desk()
         store.bots.set(emptyList())

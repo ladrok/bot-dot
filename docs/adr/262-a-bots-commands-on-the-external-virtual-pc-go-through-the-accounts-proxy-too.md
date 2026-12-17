@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (2026-11-23, the owner's request, [#1612](https://github.com/ladrok/bot-dot/issues/1612))
 - **Owning task:** [#1612](https://github.com/ladrok/bot-dot/issues/1612)
+- **Amended by:** [ADR 367](367-a-bot-whose-proxy-doesnt-answer-asks-the-owner-to-go-on-without-it.md) (off the Boat PC, the owner may let a bot go on without its proxy on a card; on the Boat PC nothing changes)
 - **Amends:** [ADR 171](171-a-bots-browser-goes-out-through-the-accounts-proxy.md) (its line on the External Virtual PC: "the account's proxy is used, browser only")
 - **Builds on:** [ADR 088](088-a-bots-computer-may-be-a-machine-of-its-own-on-boat-dev.md), [ADR 094](094-a-bots-machine-on-boat-dev-has-a-screen-and-a-browser.md) (the screen kit and the bridge on the machine), [ADR 096](096-the-accounts-boat-bots-share-one-machine-there.md) (one machine and one bridge for the account), [ADR 134](134-a-bots-commands-on-the-external-virtual-pc-end-with-its-run-and-have-its-limits.md) (how a command runs there), [ADR 261](261-a-bot-may-have-a-place-for-its-computer-of-its-own-under-advanced.md) (a bot's `computer` is where it works, and so decides that it is on boat.dev)
 

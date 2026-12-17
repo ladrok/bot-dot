@@ -1445,7 +1445,7 @@ Tiles the Chief puts together: `switch`, `button`, `value`, `list` and `note`, g
 
 `POST /api/uploads?to=bot:<botId>` (or `?to=chief`, or `?to=group:<id>` for a message in a group: see The owner's files in a group). The body is the file itself (`Content-Type: application/octet-stream`), with its name in the header `X-File-Name` (URL-encoded). The file must fit on the account’s disk. An upload that cannot fit returns `507`. A failed upload leaves no partial attachment.
 
-Returns `{ name, file, size, readable }`. Send that object, as it is, in `attachments` with the message, up to 10 per message. `readable` is set when botdot saved a readable copy (Excel, Word, PowerPoint, OpenDocument). Files over 25 MB are saved as supplied.
+Returns `{ name, file, size, readable }`. Send that object, as it is, in `attachments` with the message, up to 10 per message. `readable` is set when botdot saved a readable copy (Excel, Word, PowerPoint, OpenDocument, and a PDF with text in it, [#2319](https://github.com/ladrok/bot-dot/issues/2319)). A run on Claude reads a PDF itself; a run on another provider or engine is pointed at its readable copy and may not Read a PDF. Files over 25 MB are saved as supplied.
 
 ## Upload from phone
 

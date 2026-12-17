@@ -60,12 +60,19 @@ test('a device is checked: a hex token, a 32-byte key, an environment', () => {
   assert.throws(() => apns.checkDevice({ ...device(), environment: 'staging' }), { status: 400 });
   assert.equal(apns.relayAddress('http://relay.test/'), null, 'https only');
   assert.equal(apns.relayAddress('https://push.botdot.dev/'), 'https://push.botdot.dev');
-  assert.equal(apns.relayAddress(''), null);
+  assert.equal(apns.relayAddress(''), apns.DEFAULT_RELAY, 'unset is the project\'s relay');
+  assert.equal(apns.relayAddress(undefined), 'https://push.botdot.app');
+  assert.equal(apns.relayAddress(' OFF '), null, 'off sends iPhones nothing');
 });
 
-test('without a relay set a device is refused, and with one the account keeps at most ten', () => {
+test('with iPhone notifications off a device is refused, and with a relay the account keeps at most ten', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-apns-'));
-  const off = push.create(dir, { relay: '' });
+  assert.equal(push.create(dir).relayOn(), true, 'the project\'s relay by default');
+  const said = [];
+  const off = push.create(dir, { relay: 'off', log: { error: (m) => said.push(m) } });
+  assert.deepEqual(said, [], 'off on purpose is not an error');
+  push.create(dir, { relay: 'push.botdot.app', log: { error: (m) => said.push(m) } });
+  assert.match(said.join('\n'), /not an https address/, 'a mistyped address is said in the log');
   assert.equal(off.relayOn(), false);
   assert.throws(() => off.addDevice(device()), { status: 409 });
   const on = push.create(dir, { relay: 'https://push.botdot.dev' });
@@ -81,7 +88,8 @@ test('without a relay set a device is refused, and with one the account keeps at
 
 let relay; // the stand-in relay: what it got, and the statuses it answers next
 let srv;
-let plain; // a botdot without a relay
+let plain; // a botdot with iPhone notifications turned off
+let unset; // a botdot that sets no relay: the project's
 before(async () => {
   relay = { got: [], answers: [] };
   relay.server = http.createServer((req, res) => {
@@ -96,12 +104,13 @@ before(async () => {
   });
   await new Promise((r) => relay.server.listen(0, '127.0.0.1', r));
   const url = `http://127.0.0.1:${relay.server.address().port}`;
-  [srv, plain] = await Promise.all([startServer({ env: { BOT_DOT_PUSH_HTTP: '1', BOT_DOT_PUSH_RELAY: url } }), startServer()]);
+  [srv, plain, unset] = await Promise.all([startServer({ env: { BOT_DOT_PUSH_HTTP: '1', BOT_DOT_PUSH_RELAY: url } }), startServer({ env: { BOT_DOT_PUSH_RELAY: 'off' } }), startServer({ env: { BOT_DOT_PUSH_RELAY: '' } })]);
 });
-after(async () => { await Promise.all([srv?.stop(), plain?.stop()]); relay?.server.close(); });
+after(async () => { await Promise.all([srv?.stop(), plain?.stop(), unset?.stop()]); relay?.server.close(); });
 
-test('the route is announced only with a relay set, and is the owner’s alone', async () => {
+test('the route is announced unless the relay is turned off, and is the owner’s alone', async () => {
   assert.ok((await srv.api('/version')).data.features.includes('apns-push'));
+  assert.ok((await unset.api('/version')).data.features.includes('apns-push'), 'unset is the project\'s relay');
   assert.ok(!(await plain.api('/version')).data.features.includes('apns-push'));
   assert.equal((await plain.api('/push/apns', { method: 'POST', body: device() })).status, 409);
   assert.equal((await srv.asChief('/push/apns', { method: 'POST', body: device() })).status, 403);

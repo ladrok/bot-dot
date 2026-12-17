@@ -130,6 +130,8 @@ async function startServer({ dir, env = {}, broker = false, wait = true, account
       // What a restart cut off carries on by itself (ADR 140) only in a test file that sets this to on before it
       // starts its server: the others count the runs a restart leaves.
       BOT_DOT_RESTART_CARRY_ON: process.env.BOT_DOT_RESTART_CARRY_ON || 'off',
+      // Never the project's push relay (ADR 150, the default); test/push-apns.test.js passes a stand-in.
+      BOT_DOT_PUSH_RELAY: 'off',
       ...env,
     },
     stdio: ['ignore', 'pipe', 'pipe'],

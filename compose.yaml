@@ -52,7 +52,8 @@ services:
       BOT_DOT_AGY_SIGNIN_DIR: ${BOT_DOT_AGY_SIGNIN_DIR:-}
       # How long a command in Claude Code's Bash may run (ADR 131): empty is the default, 0 no limit.
       BOT_DOT_BASH_MAX_SECONDS: ${BOT_DOT_BASH_MAX_SECONDS:-}
-      # The push relay the iOS app's notifications go through (ADR 150): empty sends them nothing.
+      # The push relay the iOS app's notifications go through (ADR 150): empty is the project's,
+      # https://push.botdot.app; off sends iPhones nothing.
       BOT_DOT_PUSH_RELAY: ${BOT_DOT_PUSH_RELAY:-}
       # 1 when the account has a disk of its own (install.sh): Storage then counts what that disk uses in all.
       BOT_DOT_OWN_DISK: ${BOT_DOT_OWN_DISK:-}

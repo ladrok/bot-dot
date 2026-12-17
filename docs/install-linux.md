@@ -372,6 +372,7 @@ The installer writes `/var/lib/botdot/front-door/.env` and `/var/lib/botdot/acco
 | `BOT_DOT_OPENROUTER_KEY`, `BOT_DOT_BOAT_KEY`, `BOT_DOT_COMPOSIO_KEY` | Automation can supply [machine keys](#optional-services) on install or rerun. Missing or empty values skip setup. The installer warns and skips keys it can't verify. Desktop-only installs ignore them. |
 | `TZ` | Use the server's time zone for schedules, falling back to UTC. Switch to your device's time zone in Setup. |
 | `CLAUDE_CODE_OAUTH_TOKEN` | For one account, supply a token from `claude setup-token` instead of signing in through Setup. |
+| `BOT_DOT_PUSH_RELAY` | In an account's `.env`: the push relay the iOS app's notifications go through ([ADR 150](adr/150-iphone-notifications-go-sealed-through-a-project-relay.md)). Unset is the project's, `https://push.botdot.app`, which sees no notification's text. `off` sends iPhones no notifications. |
 
 The [desktop app](desktop.md) uses `BOT_DOT_REACH=local` for a single account on `http://localhost:4700` (`BOT_DOT_PORT`). Mac and Windows use a Linux VM. Linux adds `BOT_DOT_LOCAL_HOST=1` to run directly with firewall rules for private addresses and SMTP. Local installs have no admin page.
 

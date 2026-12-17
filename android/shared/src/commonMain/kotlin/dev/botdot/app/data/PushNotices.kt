@@ -11,7 +11,7 @@ import kotlinx.serialization.json.put
  * draws them, and the app hands a tap or a button here. The Android app answers its own notifications the same way.
  */
 object PushNotices {
-    /** The feature a botdot announces when it sends to iPhones: its push relay is set (`BOT_DOT_PUSH_RELAY`). */
+    /** The feature a botdot announces when it sends to iPhones: by default, unless `BOT_DOT_PUSH_RELAY=off`. */
     const val FEATURE = "apns-push"
 
     /** The buttons' ids, as the server names them in `buttons`: Reply on a chat, Decline (`no`) and Approve (`yes`) on a card. */

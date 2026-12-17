@@ -37,10 +37,12 @@ const boatBot = (name, extra = {}) => {
   return bot;
 };
 
-test('without a proxy, a boat bot\'s command is not proxied and nothing is asked of its machine', async () => {
+test('without a proxy, a boat bot\'s command is not proxied, and its machine is told so once after botdot starts', async () => {
   const bot = boatBot('Plain Boat');
   assert.equal(await B.commandProxy(bot.id), false);
-  assert.deepEqual(handed, []);
+  assert.deepEqual(handed, [[bot.id, null]], 'a proxy left there from before #2320 is taken away');
+  assert.equal(await B.commandProxy(bot.id), false);
+  assert.deepEqual(handed, [[bot.id, null]], 'and then nothing is asked of it');
 });
 
 test("with the account's proxy, a boat bot's command is proxied: the account's proxy goes to its machine, whatever the bot's own choice", async () => {
@@ -121,4 +123,29 @@ test("on this machine's computer nothing changes: its command is proxied by its 
   const choosing = B.bots.create({ name: 'Own Linux', prompt: 'Help.', computer: 'linux', proxy: own.id });
   assert.equal(await B.commandProxy(choosing.id), true);
   assert.deepEqual(handed, [], 'it asks nothing of the machine as a command starts');
+});
+
+// #2320: proxy-given.json lost bots when runs that started together each wrote back their own copy of it, and a bot it
+// didn't list was never told it has no proxy, so its bridge (and the file it reads as it starts) kept the old one.
+test('bots handed a proxy together are all remembered, so each is told when the proxy goes (#2320)', async () => {
+  useAccountProxy(add('PL', 'pl.example'));
+  const a = boatBot('Together A');
+  const b = boatBot('Together B');
+  answer = () => new Promise((resolve) => setTimeout(() => resolve({ ok: true }), 20));
+  assert.deepEqual(await Promise.all([B.commandProxy(a.id), B.commandProxy(b.id)]), [true, true]);
+  useAccountProxy(null);
+  answer = { ok: true };
+  handed = [];
+  await B.commandProxy(a.id);
+  await B.commandProxy(b.id);
+  assert.deepEqual(handed, [[a.id, null], [b.id, null]], 'both bridges are told they have none now');
+});
+
+test("a bot on the account's computer without a proxy has its bridge told so as its run starts, also when no record says it had one (#2320)", async () => {
+  const bot = B.bots.create({ name: 'Forgotten Linux', prompt: 'Help.', computer: 'linux' });
+  B.computers.ensure = async () => 'on';
+  const meta = B.startRun(bot, { prompt: 'Open a site' });
+  await B.computerForRun(meta.id);
+  assert.deepEqual(handed, [[bot.id, null]], 'a bridge or a file from before still holding a proxy loses it');
+  B.stopRun(meta.id);
 });

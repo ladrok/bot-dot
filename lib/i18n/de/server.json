@@ -1051,5 +1051,9 @@
   "Each step needs a project bot, an assignment, and its required tools (or an empty list).": "Jeder Schritt braucht einen Projektbot, eine Aufgabe und die benötigten Werkzeuge (oder eine leere Liste).",
   "List the required approvals for each step, or leave the list empty.": "Liste die nötigen Freigaben pro Schritt auf oder lass die Liste leer.",
   "Only this project’s manager can propose its plan.": "Nur der Leiter dieses Projekts kann seinen Plan vorschlagen.",
-  "Give either one project bot or one project team per step.": "Gib pro Schritt entweder einen Projektbot oder ein Projektteam an."
+  "Give either one project bot or one project team per step.": "Gib pro Schritt entweder einen Projektbot oder ein Projektteam an.",
+  "go on without a proxy": "ohne Proxy weitermachen",
+  "{proxy} doesn't answer. Let {bot} go on without a proxy?": "{proxy} antwortet nicht. Darf {bot} ohne Proxy weitermachen?",
+  "Its proxy": "Sein Proxy",
+  "None, until you set one for it again: its browser and commands go out from its computer's own address": "Keiner, bis du wieder einen dafür festlegst: Browser und Befehle gehen dann über die eigene Adresse seines Computers ins Netz"
 }

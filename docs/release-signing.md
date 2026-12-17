@@ -74,6 +74,49 @@ distribution certificate and registers the app's ids, which a lower role may not
 needs its record in App Store Connect (My Apps → New App, bundle id `app.botdot`) and an internal testing group in
 TestFlight. A revoked key is replaced by a new one in the same secrets; the builds already uploaded stay.
 
+## The Mac desktop app's Developer ID
+
+The desktop app's Mac builds (the `.dmg` a person downloads and the `.app.tar.gz` the updater installs) are signed with
+a Developer ID Application certificate and notarized by Apple, so macOS opens them without the Gatekeeper warning
+(#1365). Only a release from `main` is signed: `.github/workflows/desktop-release.yml` calls `desktop.yml` with
+`sign`, and only its two Mac build jobs run in the protected `release` environment (main only). A pull request's build
+and a `desktop-v*` tag's release are signed ad hoc, as before, and their notes tell Mac users to choose Open Anyway.
+
+The secrets, in the `release` environment:
+
+- `MAC_DEVELOPER_ID_P12`: the certificate and its private key, as a `.p12` file encoded in base64 (`base64 -i
+  developer-id.p12 | pbcopy`).
+- `MAC_DEVELOPER_ID_P12_PASSWORD`: the password the `.p12` was exported with.
+- `APPLE_TEAM_ID`, `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID` and `APP_STORE_CONNECT_KEY`: the iOS
+  release's (above), reused for notarization; the team id also picks the certificate's identity.
+
+Without `MAC_DEVELOPER_ID_P12` the release builds the Mac app signed ad hoc and says so in its notes; with it but
+another of these missing, the build fails rather than ship a Mac app that is signed but not notarized. The build puts
+the certificate in a keychain of its own run, with a random password, and the key in a mode-0600 file, and deletes
+both at the end. Tauri signs the app with the hardened runtime and `Entitlements.plist`, has Apple notarize the `.app`
+and staples it; `desktop/lima.sh` signs the bundled `limactl` with the same identity first (Lima's release signs it
+ad hoc, which notarization refuses), and the build then notarizes and staples the `.dmg` and checks both with `spctl`.
+
+Making the certificate (the owner, once; only the Account Holder can make a Developer ID certificate):
+
+1. A certificate signing request. In Keychain Access: Keychain Access → Certificate Assistant → Request a Certificate
+   From a Certificate Authority, your email, Saved to disk. Or with openssl, which keeps the key out of the keychain:
+   `openssl req -new -newkey rsa:2048 -nodes -keyout developer-id.key -out developer-id.csr -subj "/emailAddress=<you>/CN=<your name>/C=<country>"`.
+2. In the Apple Developer site: Certificates, Identifiers & Profiles → Certificates → + → Developer ID Application
+   (profile type G2 Sub-CA), upload the `.csr`, and download `developerID_application.cer`.
+3. Export it with its private key as a `.p12`. Keychain route: open the `.cer` so it lands beside its key in the login
+   keychain, then in My Certificates right-click "Developer ID Application: <name> (<team id>)" → Export, as
+   Personal Information Exchange (.p12), with a password. openssl route:
+   `openssl x509 -inform DER -in developerID_application.cer -out developer-id.pem` and
+   `openssl pkcs12 -export -legacy -inkey developer-id.key -in developer-id.pem -out developer-id.p12`
+   (`-legacy`, as macOS's `security import` reads no newer encryption).
+4. Put the base64 of the `.p12` and its password in the two secrets, then delete the `.p12`, the `.key` and the
+   `.csr` from the disk; the copy in the login keychain, if any, is the backup.
+
+The certificate is valid for five years. An expired or revoked one is replaced by a new one in the same two secrets;
+builds already notarized and stapled keep opening. The next nightly release with a desktop change, or a run by hand,
+is the first signed one.
+
 ## Where a release is published
 
 An image's signed release is an index tagged `accounts-release` in its repository, whose annotation

@@ -1,4 +1,5 @@
-# Releases the desktop app (ADR 137, #883): builds it for Windows, Mac and Linux (desktop.yml, ADR 170), signs what the updater
+# Releases the desktop app (ADR 137, #883): builds it for Windows, Mac and Linux (desktop.yml, ADR 170), on main with the
+# Mac builds signed with the Developer ID and notarized by Apple (#1365, docs/release-signing.md), signs what the updater
 # installs with the update key (secrets TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD), and
 # publishes a GitHub Release "botdot for desktop <version>" with the installers and the updater's manifest. The
 # release `desktop-latest` keeps the newest installers under fixed names, for the README's download links, and the
@@ -75,6 +76,8 @@ jobs:
     uses: ./.github/workflows/desktop.yml
     with:
       version: ${{ needs.plan.outputs.version }}
+      # The release environment, which holds the Developer ID, runs only for main: a tag's Mac builds are signed ad hoc.
+      sign: ${{ github.ref == 'refs/heads/main' }}
 
   publish:
     needs: [plan, build]
@@ -91,7 +94,8 @@ jobs:
           path: dist
           merge-multiple: true
 
-      # What the updater installs is signed; the installers a person downloads first are not (yet).
+      # What the updater installs is signed with the update key; of the installers a person downloads first, only the
+      # Mac's is signed (with the Developer ID, when the release environment holds it).
       - name: Sign the updates
         working-directory: dist
         env:
@@ -112,7 +116,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.plan.outputs.version }}
         run: |
-          NOTES="Built from ${GITHUB_SHA::7}. The builds are not signed yet. Windows: in the SmartScreen warning, choose More info, then Run anyway. Mac: open the app once, then System Settings → Privacy & Security → Open Anyway. Linux: install the .deb or the .rpm, or make the AppImage executable (chmod +x) and open it."
+          # How to open each download; the Mac's only for a build not signed with the Developer ID.
+          NOTES="$(node ../desktop/notes.js "$GITHUB_SHA")"
           TAG="desktop-v$VERSION"
           # The newest desktop release is the one the Releases page marks Latest; the Android releases, desktop-latest
           # (the updater's and the README's fixed names) and the image evidence never are.

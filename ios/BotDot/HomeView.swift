@@ -270,6 +270,7 @@ struct HomeView: View {
 
     private var withSheets: some View {
         NavigationStack(path: $path) { routed }
+        .answerViews(api: home.home.api, version: home.state?.version) // every chat's ```ui fences, from this botdot's catalog
         .task {
             home.home.keep(settings: model.settings) // the folded categories, kept on the phone
             home.start()

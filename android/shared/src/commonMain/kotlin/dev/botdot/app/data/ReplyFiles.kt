@@ -39,7 +39,19 @@ class ReplyPictures(private val api: Api, private val root: String) {
         return dest.toString()
     }
 
+    /** Where the picture at the API path [src] is saved (an answer view's, ViewDraw.picturePath): downloaded the first time. Throws when it couldn't be. */
+    @Throws(Exception::class)
+    suspend fun at(src: String): String {
+        val server = Url(api.baseUrl).let { Session.originOf(it.protocol.name, it.host, it.port) }
+        val dest = Path(root, place(server, api.session?.token(server)), viewName(src))
+        if (!SystemFileSystem.exists(dest)) api.downloadTo(src, dest)
+        return dest.toString()
+    }
+
     companion object {
+        /** The name an answer view's picture is kept by: one per API path, beside the files under replies and never one of them. */
+        internal fun viewName(src: String): String = "view-" + place(src, null)
+
         /** The folder of one botdot's [server] and one session ([account], the session's token, never written itself). */
         internal fun place(server: String, account: String?): String {
             // FNV-1a, 64 bits: a name for the folder, not a secret; the token is not in it.

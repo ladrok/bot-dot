@@ -28,6 +28,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import dev.botdot.app.answerview.AnswerViews
 import dev.botdot.app.answerview.ViewMedia
+import dev.botdot.app.answerview.ViewDraw
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -70,9 +71,9 @@ class AnswerViewUiTest {
     @Test fun aDelegatedReplyCanShowAPictureFromTheWeb() {
         val local = ViewMedia("file", "03-setup.png")
         val remote = ViewMedia("https", "https://example.com/image.png")
-        assertEquals(null, viewPicturePath(local, "manager", linkFilePaths = false))
-        assertEquals("/bots/manager/path?path=03-setup.png", viewPicturePath(local, "manager", linkFilePaths = true))
-        assertEquals("/product-image?url=https%3A%2F%2Fexample.com%2Fimage.png", viewPicturePath(remote, "manager", linkFilePaths = false))
+        assertEquals(null, ViewDraw.picturePath(local, "manager", linkFilePaths = false))
+        assertEquals("/bots/manager/path?path=03-setup.png", ViewDraw.picturePath(local, "manager", linkFilePaths = true))
+        assertEquals("/product-image?url=https%3A%2F%2Fexample.com%2Fimage.png", ViewDraw.picturePath(remote, "manager", linkFilePaths = false))
     }
 
     @Test fun aKpiAndATableAreDrawnWithWhereTheirNumbersCameFrom() {

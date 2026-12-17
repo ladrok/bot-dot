@@ -41,26 +41,16 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import dev.botdot.app.answerview.ViewDraw
 import dev.botdot.app.answerview.ViewNode
 import dev.botdot.app.answerview.ViewTable
 import dev.botdot.app.answerview.dataTable
 import dev.botdot.app.answerview.flag
-import dev.botdot.app.answerview.histogramBins
-import dev.botdot.app.answerview.number
 import dev.botdot.app.answerview.text
-import dev.botdot.app.answerview.viewNumber
 import dev.botdot.app.data.Block
-import dev.botdot.app.data.ChartBar
 import dev.botdot.app.data.ChartSeries
 import dev.botdot.app.data.tr
-import dev.botdot.app.data.trn
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import kotlin.math.max
-import kotlin.math.min
 
 /*
  * The charts of an answer view (#1626, ADR 264): line, area, bar, stacked and horizontal bars and a histogram on the block
@@ -86,18 +76,7 @@ internal fun ViewChart(n: ViewNode) {
     var data by remember(n) { mutableStateOf(false) }
     val table = n.dataTable()
     val title = n.text("title") ?: n.text("label")
-    val kind = when (n.type) {
-        "chart" -> when (n.text("style")) { "area" -> tr("Area chart"); "bar" -> tr("Bar chart"); "stacked" -> tr("Stacked bar chart"); "hbar" -> tr("Horizontal bar chart"); else -> tr("Line chart") }
-        "pie" -> if (n.flag("donut") == true) tr("Donut chart") else tr("Pie chart")
-        "scatter" -> tr("Scatter chart")
-        "histogram" -> tr("Histogram")
-        "heatmap" -> tr("Heatmap")
-        "sparkline" -> tr("Sparkline")
-        else -> tr("Gauge")
-    }
-    // A heatmap's points are its cells that hold a number (the catalog's counts: "points"), not its rows.
-    val points = if (n.type == "heatmap") table?.rows?.sumOf { r -> r.drop(1).count { it.isNotEmpty() } } else table?.rows?.size
-    val spoken = listOfNotNull(kind, title, points?.let { trn(it, "{n} point", "{n} points") }).joinToString(", ") + ". " + tr("Data shows the numbers as a table.")
+    val spoken = ViewDraw.chartSpoken(n)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s4)) {
         if (data && table != null) {
             title?.let { Text(it, color = p.muted, fontSize = Type.s12) }
@@ -122,17 +101,15 @@ private fun ChartBody(n: ViewNode) {
     when (n.type) {
         "chart" -> {
             val labels = n.strings("labels")
-            val series = n.objects("series").mapIndexed { i, s -> ChartSeries(s.points(), s.text("label"), SERIES_NAMES[i % SERIES_NAMES.size]) }
+            val series = ViewDraw.series(n).mapIndexed { i, s -> ChartSeries(s.points, s.label, SERIES_NAMES[i % SERIES_NAMES.size]) }
             val unit = n.text("unit")
             val style = n.text("style")
-            val bars = if (style == "hbar") series.firstOrNull()?.points.orEmpty().mapIndexedNotNull { i, v ->
-                v?.let { ChartBar(labels.getOrNull(i) ?: "${i + 1}", viewNumber(it) + (unit?.let { u -> " $u" } ?: ""), (it / (series.first().points.filterNotNull().maxOrNull()?.takeIf { m -> m > 0 } ?: 1.0)).coerceAtLeast(0.0)) }
-            } else emptyList()
+            val bars = if (style == "hbar") ViewDraw.bars(n) else emptyList()
             KitChart(Block(type = "chart", text = n.text("title"), unit = unit, style = style?.takeIf { it != "line" }, series = series, labels = labels, bars = bars), p.mention, axes = true)
         }
         "histogram" -> {
-            val bins = n.histogramBins()
-            val b = Block(type = "chart", text = n.text("title"), unit = n.text("unit"), style = "bar", series = listOf(ChartSeries(bins.map { it.third.toDouble() })), labels = bins.map { tr("{lo} to {hi}", "lo" to viewNumber(it.first), "hi" to viewNumber(it.second)) })
+            val h = ViewDraw.histogram(n)
+            val b = Block(type = "chart", text = n.text("title"), unit = n.text("unit"), style = "bar", series = listOf(ChartSeries(h.counts)), labels = h.labels)
             KitChart(b, p.mention, axes = true)
         }
         "sparkline" -> Column(verticalArrangement = Arrangement.spacedBy(Space.s4)) {
@@ -147,23 +124,16 @@ private fun ChartBody(n: ViewNode) {
     }
 }
 
-private fun JsonObject.points(): List<Double?> =
-    (this["points"] as? JsonArray).orEmpty().map { it.let { e -> (e as? JsonPrimitive)?.takeIf { x -> !x.isString && x !is JsonNull }?.content?.toDoubleOrNull() } }
-
-private fun JsonArray?.orEmpty(): List<JsonElement> = this ?: emptyList()
-
 /** One value on a half dial between its min and max, the value in its middle. */
 @Composable
 private fun Gauge(n: ViewNode) {
     val p = LocalPaper.current
-    val lo = n.number("min") ?: 0.0
-    val hi = (n.number("max") ?: 100.0).let { if (it > lo) it else lo + 1 }
-    val value = n.number("value") ?: lo
-    val share = ((value - lo) / (hi - lo)).coerceIn(0.0, 1.0).toFloat()
+    val g = ViewDraw.gauge(n)
+    val share = g.share.toFloat()
     val tone = toneColors(n.text("tone"))
     val arc = if (n.text("tone").isNeutralTone()) p.mention else tone.accent
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.s4)) {
-        Text(n.text("label").orEmpty(), color = p.muted, fontSize = Type.s12)
+        Text(g.label, color = p.muted, fontSize = Type.s12)
         Box(Modifier.width(160.dp).height(88.dp), contentAlignment = Alignment.BottomCenter) {
             Canvas(Modifier.width(160.dp).height(88.dp)) {
                 val stroke = 12.dp.toPx()
@@ -172,11 +142,11 @@ private fun Gauge(n: ViewNode) {
                 drawArc(p.sunk, 180f, 180f, false, at, box, style = Stroke(stroke, cap = StrokeCap.Round))
                 if (share > 0f) drawArc(arc, 180f, 180f * share, false, at, box, style = Stroke(stroke, cap = StrokeCap.Round))
             }
-            Text(viewNumber(value) + (n.text("unit")?.let { " $it" } ?: ""), color = p.text, fontSize = Type.s20, fontWeight = FontWeight.SemiBold)
+            Text(g.value, color = p.text, fontSize = Type.s20, fontWeight = FontWeight.SemiBold)
         }
         Row(Modifier.width(160.dp)) {
-            Text(viewNumber(lo), color = p.faint, fontSize = Type.s12, modifier = Modifier.weight(1f))
-            Text(viewNumber(hi), color = p.faint, fontSize = Type.s12)
+            Text(g.lo, color = p.faint, fontSize = Type.s12, modifier = Modifier.weight(1f))
+            Text(g.hi, color = p.faint, fontSize = Type.s12)
         }
     }
 }
@@ -185,10 +155,9 @@ private fun Gauge(n: ViewNode) {
 @Composable
 private fun Pie(n: ViewNode) {
     val p = LocalPaper.current
-    val slices = n.objects("slices").map { (it.text("label").orEmpty()) to max(0.0, it.number("value") ?: 0.0) }
-    val total = slices.sumOf { it.second }
+    val slices = remember(n) { ViewDraw.slices(n) }
+    val total = slices.sumOf { it.value }
     val donut = n.flag("donut") == true
-    val unit = n.text("unit")?.let { " $it" }.orEmpty()
     val colors = slices.indices.map { seriesColor(it) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
         n.text("title")?.let { Text(it, color = p.muted, fontSize = Type.s12) }
@@ -198,7 +167,7 @@ private fun Pie(n: ViewNode) {
                 var from = -90f
                 val sweepGap = if (slices.size > 1) 1.5f else 0f
                 slices.forEachIndexed { i, s ->
-                    val sweep = (s.second / total * 360.0).toFloat()
+                    val sweep = (s.share * 360.0).toFloat()
                     if (sweep <= 0f) return@forEachIndexed
                     if (donut) {
                         val w = 18.dp.toPx()
@@ -211,8 +180,8 @@ private fun Pie(n: ViewNode) {
                 slices.forEachIndexed { i, s ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
                         Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(colors[i]))
-                        Text(s.first, color = p.text, fontSize = Type.s14, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
-                        Text(viewNumber(s.second) + unit + if (total > 0) ", ${viewNumber(s.second / total * 100)}%" else "", color = p.muted, fontSize = Type.s12, maxLines = 1)
+                        Text(s.label, color = p.text, fontSize = Type.s14, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+                        Text(s.text, color = p.muted, fontSize = Type.s12, maxLines = 1)
                     }
                 }
             }
@@ -224,22 +193,12 @@ private fun Pie(n: ViewNode) {
 @Composable
 private fun Scatter(n: ViewNode) {
     val p = LocalPaper.current
-    val series = n.objects("series").map { s ->
-        (s.text("label").orEmpty()) to (s["points"] as? JsonArray).orEmpty().mapNotNull { e ->
-            val o = e as? JsonObject ?: return@mapNotNull null
-            val x = o.number("x") ?: return@mapNotNull null
-            val y = o.number("y") ?: return@mapNotNull null
-            x to y
-        }
-    }
-    val all = series.flatMap { it.second }
-    if (all.isEmpty()) return
-    val x0 = all.minOf { it.first }; val x1 = all.maxOf { it.first }.let { if (it > x0) it else x0 + 1 }
-    val y0 = all.minOf { it.second }; val y1 = all.maxOf { it.second }.let { if (it > y0) it else y0 + 1 }
+    val sc = ViewDraw.scatter(n) ?: return
+    val series = sc.series
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s4)) {
         n.text("title")?.let { Text(it, color = p.muted, fontSize = Type.s12) }
         Row(horizontalArrangement = Arrangement.spacedBy(Space.s12)) {
-            series.forEachIndexed { i, s -> if (s.first.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(8.dp).clip(RoundedCornerShape(50)).background(seriesColor(i))); Text(" ${s.first}", color = p.muted, fontSize = Type.s12) } }
+            series.forEachIndexed { i, s -> if (s.label.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(8.dp).clip(RoundedCornerShape(50)).background(seriesColor(i))); Text(" ${s.label}", color = p.muted, fontSize = Type.s12) } }
         }
         val grid = p.line2
         val colors = series.indices.map { seriesColor(it) }
@@ -248,16 +207,16 @@ private fun Scatter(n: ViewNode) {
             listOf(0f, 0.5f, 1f).forEach { f -> drawLine(grid, Offset(0f, f * size.height), Offset(size.width, f * size.height), 1f, pathEffect = dash) }
             val r = 4.dp.toPx()
             series.forEachIndexed { i, s ->
-                s.second.forEach { (x, y) ->
-                    drawCircle(colors[i], r, Offset(r + ((x - x0) / (x1 - x0)).toFloat() * (size.width - 2 * r), size.height - r - ((y - y0) / (y1 - y0)).toFloat() * (size.height - 2 * r)))
+                s.dots.forEach { d ->
+                    drawCircle(colors[i], r, Offset(r + d.x.toFloat() * (size.width - 2 * r), size.height - r - d.y.toFloat() * (size.height - 2 * r)))
                 }
             }
         }
         Row(Modifier.fillMaxWidth()) {
-            Text(listOfNotNull(n.text("xLabel"), viewNumber(x0)).joinToString(" "), color = p.faint, fontSize = Type.s12, modifier = Modifier.weight(1f))
-            Text(listOfNotNull(viewNumber(x1)).joinToString(" "), color = p.faint, fontSize = Type.s12)
+            Text(sc.xFrom, color = p.faint, fontSize = Type.s12, modifier = Modifier.weight(1f))
+            Text(sc.xTo, color = p.faint, fontSize = Type.s12)
         }
-        Text(listOfNotNull(n.text("yLabel"), tr("{lo} to {hi}", "lo" to viewNumber(y0), "hi" to viewNumber(y1))).joinToString(": "), color = p.faint, fontSize = Type.s12)
+        Text(sc.yRange, color = p.faint, fontSize = Type.s12)
     }
 }
 
@@ -272,7 +231,7 @@ internal fun DataGrid(t: ViewTable) {
     Column(Modifier.fillMaxWidth().then(scroll).background(p.sunk.copy(alpha = 0.6f), Radius.small).padding(Space.s12), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
         if (t.head.any { it.isNotEmpty() }) Row { t.head.forEachIndexed { c, h -> GridCell(h, c, wide, header = true) } }
         t.rows.forEach { row ->
-            val spoken = row.mapIndexed { c, v -> (t.head.getOrNull(c)?.takeIf { it.isNotEmpty() }?.let { "$it: " }.orEmpty()) + v }.joinToString(", ")
+            val spoken = ViewDraw.rowSpoken(t.head, row)
             Row(Modifier.semantics(mergeDescendants = true) { contentDescription = spoken }) { (0 until cols).forEach { c -> GridCell(row.getOrNull(c).orEmpty(), c, wide, header = false) } }
         }
     }

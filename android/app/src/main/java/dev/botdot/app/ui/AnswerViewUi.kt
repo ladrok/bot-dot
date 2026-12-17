@@ -86,14 +86,12 @@ import dev.botdot.app.answerview.ReplyPart
 import dev.botdot.app.answerview.AnswerViewLive
 import dev.botdot.app.answerview.ViewNode
 import dev.botdot.app.answerview.ViewMedia
+import dev.botdot.app.answerview.ViewDraw
 import dev.botdot.app.answerview.flag
 import dev.botdot.app.answerview.media
 import dev.botdot.app.answerview.number
 import dev.botdot.app.answerview.text
-import dev.botdot.app.answerview.viewNumber
-import dev.botdot.app.data.Api
 import dev.botdot.app.data.AnswerViewShelf
-import dev.botdot.app.data.DocumentView
 import dev.botdot.app.data.tr
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.ui.text.AnnotatedString
@@ -154,7 +152,7 @@ internal fun toneColors(tone: String?): ToneColors {
 /** A tone a bot did not name, or "neutral": drawn in the Paper's plain colours. */
 internal fun String?.isNeutralTone() = this == null || this == "neutral"
 
-private fun gap(g: String?) = when (g) { "s" -> Space.s8; "l" -> Space.s24; else -> Space.s12 }
+private fun gap(g: String?) = ViewDraw.gap(g).dp
 
 /** The part of a reply the validator split: a view, the code of a fence that can't be drawn under its `alt`, or "Drawing a view…". */
 @Composable
@@ -227,8 +225,6 @@ fun AnswerView(alt: String, root: ViewNode, modifier: Modifier = Modifier, at: I
     }
 }
 
-private val INLINE = setOf("badge", "status")
-
 /**
  * One component, by the tree's own name for it: no code of a component's own is the validator's, only the drawing is here. A
  * component that names a tile of the Board (#1630) is drawn from the tile's live values once the chat has them.
@@ -263,7 +259,7 @@ private fun ViewBlockOf(n: ViewNode, alt: String, path: String, top: Boolean) {
         "accordion" -> Column { n.children.orEmpty().forEachIndexed { i, c -> ViewBlock(c, alt, "$path.$i") } }
         "panel" -> ViewPanel(n, alt, path)
         "divider" -> ViewDivider(n.text("label"))
-        "spacer" -> Spacer(Modifier.height(when (n.text("size")) { "s" -> Space.s8; "l" -> Space.s32; else -> Space.s16 }))
+        "spacer" -> Spacer(Modifier.height(ViewDraw.spacer(n.text("size")).dp))
         "heading" -> {
             val level = (n.number("level") ?: 2.0).toInt()
             Text(n.text("text").orEmpty(), color = LocalPaper.current.text, fontWeight = FontWeight.SemiBold, fontSize = if (level == 1) Type.s20 else if (level == 2) Type.s16 else Type.s14,
@@ -303,7 +299,7 @@ private fun ViewBlockOf(n: ViewNode, alt: String, path: String, top: Boolean) {
         "gallery" -> ViewGallery(n)
         "video" -> ViewFileRow(n.media("src"), n.text("alt").orEmpty(), n.text("caption"), Icons.Outlined.PlayCircleOutline, tr("Video"))
         "audio" -> ViewFileRow(n.media("src"), n.text("title").orEmpty(), null, Icons.Outlined.AudioFile, tr("Audio"))
-        "file" -> ViewFileRow(n.media("src"), n.text("title") ?: n.media("src")?.value?.substringAfterLast('/').orEmpty(), null, Icons.Outlined.Description, tr("File"))
+        "file" -> ViewFileRow(n.media("src"), ViewDraw.fileTitle(n), null, Icons.Outlined.Description, tr("File"))
         "link-card" -> ViewLinkCard(n)
         "products" -> ViewProducts(n)
         "text-input", "textarea", "number", "slider", "range", "select", "multi-select", "radio", "checkbox", "toggle", "date", "time", "rating", "segmented" -> ViewInput(n, path)
@@ -331,13 +327,13 @@ private fun ViewUnknown(alt: String, whole: Boolean) {
 @Composable
 private fun ViewRow(n: ViewNode, alt: String, path: String) {
     val kids = n.children.orEmpty()
-    if (kids.isNotEmpty() && kids.all { it.type in INLINE }) {
+    if (ViewDraw.pills(n)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s8), verticalArrangement = Arrangement.spacedBy(Space.s8)) { kids.forEachIndexed { i, c -> ViewBlock(c, alt, "$path.$i") } }
         return
     }
     // Side by side where there is room, one under the other on a phone's width.
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        if (maxWidth < 480.dp || kids.isEmpty()) Column(verticalArrangement = Arrangement.spacedBy(gap(n.text("gap")))) { kids.forEachIndexed { i, c -> ViewBlock(c, alt, "$path.$i") } }
+        if (maxWidth < ViewDraw.WIDE.dp || kids.isEmpty()) Column(verticalArrangement = Arrangement.spacedBy(gap(n.text("gap")))) { kids.forEachIndexed { i, c -> ViewBlock(c, alt, "$path.$i") } }
         else Row(horizontalArrangement = Arrangement.spacedBy(gap(n.text("gap")))) { kids.forEachIndexed { i, c -> Box(Modifier.weight(1f)) { ViewBlock(c, alt, "$path.$i") } } }
     }
 }
@@ -346,8 +342,7 @@ private fun ViewRow(n: ViewNode, alt: String, path: String) {
 @Composable
 private fun ViewGrid(kids: List<ViewNode>, columns: Int, space: androidx.compose.ui.unit.Dp, alt: String, path: String, wide: Int = columns) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val fit = ((maxWidth + space) / (140.dp + space)).toInt().coerceAtLeast(1)
-        val cols = minOf(maxOf(columns, if (maxWidth >= 480.dp) wide else 1), fit).coerceAtLeast(1)
+        val cols = ViewDraw.gridColumns(columns, maxWidth.value.toDouble(), space.value.toDouble(), wide)
         Column(verticalArrangement = Arrangement.spacedBy(space)) {
             kids.withIndex().chunked(cols).forEach { rowKids ->
                 Row(horizontalArrangement = Arrangement.spacedBy(space)) {
@@ -364,8 +359,7 @@ private fun ViewGrid(kids: List<ViewNode>, columns: Int, space: androidx.compose
 private fun ViewStatRow(kids: List<ViewNode>, alt: String, path: String) {
     val space = Space.s16
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val fit = ((maxWidth + space) / (140.dp + space)).toInt()
-        val cols = if (kids.size <= fit) kids.size.coerceAtLeast(1) else 1
+        val cols = ViewDraw.statColumns(kids.size, maxWidth.value.toDouble(), space.value.toDouble())
         Column(verticalArrangement = Arrangement.spacedBy(space)) {
             kids.withIndex().chunked(cols).forEach { rowKids ->
                 Row(horizontalArrangement = Arrangement.spacedBy(space)) {
@@ -475,7 +469,7 @@ private fun ViewSteps(n: ViewNode) {
     Column(verticalArrangement = Arrangement.spacedBy(Space.s12)) {
         n.objects("items").forEachIndexed { i, step ->
             val state = step.text("state") ?: "todo"
-            val words = when (state) { "done" -> tr("Done"); "current" -> tr("Now"); else -> tr("To do") }
+            val words = ViewDraw.stepState(state)
             Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { stateDescription = words }, horizontalArrangement = Arrangement.spacedBy(Space.s12)) {
                 when (state) {
                     "done" -> Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = p.okText, modifier = Modifier.size(20.dp))
@@ -510,30 +504,19 @@ private fun ViewHero(n: ViewNode) {
 private fun ViewKpi(n: ViewNode) {
     val p = LocalPaper.current
     val c = toneColors(n.text("tone"))
-    val points = n.numbers("points").filterNotNull()
-    val label = n.text("label").orEmpty()
-    val value = n.text("value").orEmpty()
-    val unit = n.text("unit")
-    val of = n.text("of")
-    val change = if (points.size >= 2) points.last() - points.first() else null
-    val dir = change?.let { if (it > 0) "up" else if (it < 0) "down" else "flat" }
-    val moved = change?.takeIf { it != 0.0 }?.let { if (it > 0) tr("Up {amount}", "amount" to viewNumber(it)) else tr("Down {amount}", "amount" to viewNumber(kotlin.math.abs(it))) }
-    val spoken = listOfNotNull(label, value + (unit?.let { " $it" } ?: ""), moved, of?.let { tr("of {total}", "total" to it) }, n.text("sub"), n.text("source")?.let { tr("Source: {source}", "source" to it) } ?: if (n.noSource) tr("No source") else null).joinToString(", ")
-    Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = spoken }, verticalArrangement = Arrangement.spacedBy(Space.s4)) {
-        Text(label, color = p.muted, fontSize = Type.s12)
+    val k = ViewDraw.kpi(n)
+    Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = k.spoken }, verticalArrangement = Arrangement.spacedBy(Space.s4)) {
+        Text(k.label, color = p.muted, fontSize = Type.s12)
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
             Text(buildAnnotatedString {
-                append(value)
-                unit?.let { withStyle(SpanStyle(fontSize = Type.s16, fontWeight = FontWeight.Normal, color = p.faint)) { append(" $it") } }
-                of?.let { withStyle(SpanStyle(fontSize = Type.s16, fontWeight = FontWeight.Normal, color = p.faint)) { append("  " + tr("of {total}", "total" to it)) } }
+                append(k.value)
+                k.unit?.let { withStyle(SpanStyle(fontSize = Type.s16, fontWeight = FontWeight.Normal, color = p.faint)) { append(" $it") } }
+                k.ofTotal?.let { withStyle(SpanStyle(fontSize = Type.s16, fontWeight = FontWeight.Normal, color = p.faint)) { append("  $it") } }
             }, color = if (n.text("tone").isNeutralTone()) p.text else c.text, fontSize = Type.s32, lineHeight = Type.s32, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-            if (points.size >= 2) KitSpark(points, if (n.text("tone").isNeutralTone()) p.muted else c.accent, Modifier.width(64.dp).height(28.dp).padding(bottom = Space.s4))
+            if (k.points.size >= 2) KitSpark(k.points, if (n.text("tone").isNeutralTone()) p.muted else c.accent, Modifier.width(64.dp).height(28.dp).padding(bottom = Space.s4))
         }
-        if (dir != null && dir != "flat") {
-            val good = n.text("good")
-            Text((if (dir == "up") "▲ " else "▼ ") + viewNumber(kotlin.math.abs(change)), fontSize = Type.s12, color = if (good == null) p.faint else if (good == dir) p.okText else p.err)
-        }
-        n.text("sub")?.let { Text(it, color = p.muted, fontSize = Type.s12) }
+        k.arrow?.let { Text(it, fontSize = Type.s12, color = when (k.good) { null -> p.faint; true -> p.okText; false -> p.err }) }
+        k.sub?.let { Text(it, color = p.muted, fontSize = Type.s12) }
         SourceLine(n)
     }
 }
@@ -541,7 +524,7 @@ private fun ViewKpi(n: ViewNode) {
 /** Where a chart's, a table's or a KPI's numbers came from, quietly; "No source" where a bot gave none. */
 @Composable
 internal fun SourceLine(n: ViewNode, modifier: Modifier = Modifier) {
-    val text = n.text("source")?.let { tr("Source: {source}", "source" to it) } ?: if (n.noSource) tr("No source") else return
+    val text = ViewDraw.source(n) ?: return
     Text(text, color = LocalPaper.current.faint, fontSize = Type.s12, modifier = modifier)
 }
 
@@ -549,16 +532,14 @@ internal fun SourceLine(n: ViewNode, modifier: Modifier = Modifier) {
 private fun ViewProgress(n: ViewNode) {
     val p = LocalPaper.current
     val c = toneColors(n.text("tone"))
-    val value = (n.number("value") ?: 0.0).coerceIn(0.0, 100.0)
-    val label = n.text("label").orEmpty()
-    val shown = n.text("text") ?: "${viewNumber(value)}%"
-    Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "$label, $shown" }, verticalArrangement = Arrangement.spacedBy(Space.s4)) {
+    val g = ViewDraw.progress(n)
+    Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = g.spoken }, verticalArrangement = Arrangement.spacedBy(Space.s4)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
-            Text(label, color = p.text, fontSize = Type.s14, modifier = Modifier.weight(1f))
-            Text(shown, color = p.muted, fontSize = Type.s12)
+            Text(g.label, color = p.text, fontSize = Type.s14, modifier = Modifier.weight(1f))
+            Text(g.shown, color = p.muted, fontSize = Type.s12)
         }
         Box(Modifier.fillMaxWidth().height(8.dp).clip(Radius.pill).background(p.sunk)) {
-            Box(Modifier.fillMaxWidth((value / 100.0).toFloat()).height(8.dp).clip(Radius.pill).background(c.accent))
+            Box(Modifier.fillMaxWidth(g.share.toFloat()).height(8.dp).clip(Radius.pill).background(c.accent))
         }
     }
 }
@@ -637,10 +618,10 @@ private fun ViewComparison(n: ViewNode) {
                 }
             }
         }
-        n.objects("rows").forEach { row ->
-            val values = (row["values"] as? JsonArray).orEmpty().map { (it as? JsonPrimitive)?.content.orEmpty() }
+        ViewDraw.items(n, "rows").forEach { row ->
+            val values = row.cells("values")
             val label = row.text("label").orEmpty()
-            val spoken = label + ": " + options.mapIndexed { i, o -> "$o ${values.getOrNull(i).orEmpty()}" }.joinToString(", ")
+            val spoken = ViewDraw.comparisonSpoken(options, row)
             Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = spoken }, verticalArrangement = Arrangement.spacedBy(Space.s4)) {
                 Box(Modifier.fillMaxWidth().height(1.dp).background(p.line2))
                 Text(label, color = p.muted, fontSize = Type.s12)
@@ -659,7 +640,7 @@ private fun ViewChecklist(n: ViewNode) {
         n.text("title")?.let { Text(it, color = p.text, fontSize = Type.s16, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() }) }
         n.objects("items").forEach { item ->
             val done = item.flag("done") == true
-            Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { stateDescription = if (done) tr("Done") else tr("To do") }, horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
+            Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { stateDescription = ViewDraw.doneState(done) }, horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
                 Icon(if (done) Icons.Outlined.CheckBox else Icons.Outlined.CheckBoxOutlineBlank, contentDescription = null, tint = if (done) p.okText else p.muted, modifier = Modifier.size(20.dp))
                 Text(item.text("text").orEmpty(), color = if (done) p.muted else p.text, fontSize = Type.s14, textDecoration = if (done) TextDecoration.LineThrough else null)
             }
@@ -685,20 +666,13 @@ private fun ViewCallout(n: ViewNode) {
 
 // ---- media ----
 
-/** The API path of a picture, or null if the reply has no bot folder to open it from. */
-internal fun viewPicturePath(media: ViewMedia, botId: String?, linkFilePaths: Boolean): String? = when {
-    !media.isFile -> "/product-image?url=" + Api.enc(media.value)
-    linkFilePaths && botId != null -> DocumentView.pathFile(botId, media.value)
-    else -> null
-}
-
 @Composable
 internal fun ViewPicture(media: ViewMedia?, alt: String, modifier: Modifier, scale: ContentScale) {
     val p = LocalPaper.current
     val api by BotDotApp.of(LocalContext.current).api.collectAsState()
     val bot = LocalProductSaver.current
     val linkFilePaths = LocalAnswerFilePaths.current
-    val src = media?.let { viewPicturePath(it, bot, linkFilePaths) }?.let { api?.url(it) }
+    val src = media?.let { ViewDraw.picturePath(it, bot, linkFilePaths) }?.let { api?.url(it) }
     var failed by remember(src) { mutableStateOf(false) }
     // The alt is the box's own words, so it is read whether the picture came, failed or was never asked for.
     Box(modifier.clip(Radius.small).background(p.sunk).clearAndSetSemantics { contentDescription = alt }, contentAlignment = Alignment.Center) {
@@ -764,7 +738,7 @@ private fun ViewLinkCard(n: ViewNode) {
     val context = LocalContext.current
     val url = n.text("url").orEmpty()
     val title = n.text("title").orEmpty()
-    val host = url.removePrefix("https://").substringBefore('/').substringBefore('?')
+    val host = ViewDraw.host(url)
     Row(
         Modifier.fillMaxWidth().raised(Radius.card).heightIn(min = 64.dp)
             .clickable(role = Role.Button) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }

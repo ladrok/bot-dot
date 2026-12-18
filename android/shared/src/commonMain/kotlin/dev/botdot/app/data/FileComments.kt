@@ -138,6 +138,60 @@ object FileComments {
 
     /** The file's meta says when the bot edited it for a comment. */
     fun edited(comments: List<FileComment>): Boolean = comments.any { it.state == "done" && it.changed }
+
+    /** The file [text] cut into its paragraphs, with each of [state]'s comments and the card being written placed among them. */
+    fun layout(text: String, state: FileCommentsState): CommentLayout = CommentLayout(chunks(text), state)
+
+    private val DRAWN_MARK = Regex("""^\s*(?:[•☐☑]\uFE0E?\s*|\d+[.)]\s+)""")
+
+    /**
+     * The words of a passage selected where the phone draws the file (the iPhone's selection takes a list's marks with
+     * its words): each line without the bullet, box or number it is drawn with, a run of space as one, as [Chunk.plain]
+     * has them.
+     */
+    fun selected(text: String): String = text.lines().joinToString(" ") { DRAWN_MARK.replace(it, "") }.replace(Regex("""\s+"""), " ").trim()
+
+    /** The drafts' bar: how many wait. */
+    fun unsent(n: Int): String = trn(n, "{n} comment not sent yet", "{n} comments not sent yet")
+
+    /** The drafts' bar's button: [n] drafts to the bot [name]. */
+    fun sendTo(n: Int, name: String): String = if (n == 1) tr("Send to {name}", "name" to name) else tr("Send {n} to {name}", "n" to n, "name" to name)
+
+    /** Where a comment is, on its card: "draft", "sent" or "done". */
+    fun stateWord(state: String): String = when (state) { "draft" -> tr("Not sent"); "done" -> tr("Done"); else -> tr("Sent") }
+}
+
+/**
+ * A file's comments placed in it as the phones draw it: each under the paragraph ([chunks]) its passage is in, those the
+ * file no longer has at the end ([lost]); a card just opened on a passage under its paragraph ([newAt]), or at the end when
+ * the file hasn't it ([newLost]); a draft being changed stays where the draft stands ([editing]).
+ */
+class CommentLayout(val chunks: List<FileComments.Chunk>, private val state: FileCommentsState) {
+    private val byChunk: Map<Int, List<FileComment>>
+    val lost: List<FileComment>
+    /** The paragraph a new card stands under; -1 when none is being written or its passage has no place. */
+    val newAt: Int
+    /** A new card is being written on a passage the file hasn't: it stands after the paragraphs. */
+    val newLost: Boolean
+
+    init {
+        val placed = state.comments.groupBy { FileComments.placeOf(chunks, it.quote) }
+        byChunk = placed.filterKeys { it >= 0 }
+        lost = placed[-1].orEmpty()
+        val new = state.editing?.takeIf { it.id == null }
+        val at = new?.let { FileComments.placeOf(chunks, it.quote) } ?: -1
+        newAt = at
+        newLost = new != null && at < 0
+    }
+
+    /** The comments under paragraph [i], in the order they were made. */
+    fun under(i: Int): List<FileComment> = byChunk[i].orEmpty()
+
+    /** The card being written in [c]'s place (its words being changed), or null. */
+    fun editing(c: FileComment): CommentEdit? = state.editing?.takeIf { it.id == c.id }
+
+    /** The new card being written, or null. */
+    val newCard: CommentEdit? get() = state.editing?.takeIf { it.id == null }
 }
 
 @Serializable
@@ -268,7 +322,11 @@ class FileCommentsDesk(private val scope: CoroutineScope, private val api: Api, 
 
     fun errorSeen() { _state.value = _state.value.copy(error = null) }
 
-    companion object { const val MAX_QUOTE = 500 }
+    companion object {
+        const val MAX_QUOTE = 500
+        /** The most a comment says. */
+        const val MAX_TEXT = 2000
+    }
 }
 
 /** One `file_comments` event: its id, and the file it names ("" for any) with, for a project's file, `root` "project" and its name. */

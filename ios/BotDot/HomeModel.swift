@@ -35,11 +35,8 @@ final class HomeModel {
     private var figureKey: String??
     private var figureTask: Task<Void, Never>?
     /// What keeps the home-screen widget while Home is up (ADR 301): the shared layer's WidgetFollow, as Android's.
-    private let widget: WidgetFollow
+    let widget: WidgetFollow
     private var widgetTask: Task<Void, Never>?
-    /// A botdot widget is on a home screen, as WidgetKit last said: until then nothing is read or kept for it. Read by
-    /// the follower's `placed` on the shared Store's main-thread scope (HomeStore's MainScope), written on the main actor.
-    nonisolated(unsafe) private static var widgetPlaced = false
 
     init(api: Api, bundled: FigureDef? = HomeModel.bundledFigure) {
         home = HomeStore(api: api)
@@ -48,7 +45,8 @@ final class HomeModel {
         apps = AppDesk(store: home.store, api: home.api)
         firstRunDesk = home.firstRun(zone: TimeZone.current.identifier)
         figure = bundled
-        widget = home.widget(keep: WidgetShelf.keep, placed: { KotlinBoolean(value: HomeModel.widgetPlaced) }, drawn: { WidgetShelf.drawn() })
+        // Not made here: a closure made in this main-actor class is isolated to it, and the shared layer calls it on its own threads (#2418).
+        widget = WidgetShelf.follow(home)
     }
 
     /// Follows the Store: each change of a part draws Home again.
@@ -72,7 +70,7 @@ final class HomeModel {
             // WidgetKit not answering says nothing about the widgets: what is kept stays.
             guard let configurations = try? await WidgetCenter.shared.currentConfigurations() else { return }
             let placed = configurations.contains { $0.kind == WidgetShelf.kind }
-            HomeModel.widgetPlaced = placed
+            WidgetShelf.found(placed: placed)
             guard placed else { widget.removed(); return }
             widget.look()
             try? await widget.refreshLine()

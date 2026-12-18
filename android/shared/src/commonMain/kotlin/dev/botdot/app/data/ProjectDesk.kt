@@ -251,6 +251,9 @@ class ProjectState(
     val chips: List<ProjectRules.TeamChip> = emptyList(),
     /** A board never arranged on a botdot with `project-layout`: a long press on it may start the canvas ([ProjectDesk.arrangeFirst], ADR 130). */
     val arrangeable: Boolean = false,
+    /** The project's dispatch plan card (`project-dispatch`), and an Approve or Stop of it on its way: its buttons wait. */
+    val dispatch: ProjectFaces.Dispatch? = null,
+    val dispatching: Boolean = false,
 ) {
     val running: Boolean get() = project?.running == true
     /** The Files tile's one line under its title in place of a list: coming, unavailable, the computer off, none; null with files ([ProjectFiles.line]). */
@@ -298,6 +301,8 @@ class ProjectDesk(
         val recorded: OverviewState = OverviewState(),
         /** Goals on their way off: gone from the board before botdot answers, back when it refuses. */
         val removingGoals: Set<String> = emptySet(),
+        /** An Approve or Stop of the dispatch plan on its way: a second tap meanwhile sends nothing. */
+        val dispatching: Boolean = false,
     )
     private val local = MutableStateFlow(Local())
 
@@ -418,6 +423,8 @@ class ProjectDesk(
             goalChange = GoalAsk.shows(f),
             goalRemove = GoalAsk.removes(f),
             chips = if (c != null && board) ProjectRules.teamChips(c, bots, features, groups, waits) else emptyList(),
+            dispatch = c?.dispatch?.takeIf { ProjectFaces.DISPATCH in f }?.let { ProjectFaces.dispatch(it, bots, c.teams) },
+            dispatching = x.dispatching,
             logins = c != null && ProjectLogins.FEATURE in f,
             sizes = c != null && ProjectCards.TEXT_SIZE in f,
             tidying = x.tidying,
@@ -757,6 +764,26 @@ class ProjectDesk(
         try { return call { it.removeObjective(id) } } finally { local.update { it.copy(removingGoals = it.removingGoals - id) } }
     }
 
+    /** A goal's "Show as" (#690): pace, bar or status; the one it shows already sends nothing. */
+    @Throws(Exception::class)
+    suspend fun setGoalDisplay(id: String, display: String): Boolean {
+        val o = company()?.objectives?.firstOrNull { it.id == id } ?: return false
+        if (display !in CompanyFloor.DISPLAYS || display == CompanyFloor.displayOf(o)) return false
+        return call { it.setObjective(id, display = display) }
+    }
+
+    /**
+     * A tick of a goal's [index]th step, the steps sent whole ([CompanyFloor.ticked]); [index] null: the one tick, Done,
+     * of a goal without steps. A goal or step not on the board sends nothing.
+     */
+    @Throws(Exception::class)
+    suspend fun tickGoal(id: String, index: Int?, done: Boolean): Boolean {
+        val o = company()?.objectives?.firstOrNull { it.id == id } ?: return false
+        if (index == null) return if (o.steps.isEmpty()) call { it.setObjective(id, done = done) } else false
+        if (index !in o.steps.indices) return false
+        return call { it.setObjective(id, steps = CompanyFloor.ticked(o, index, done)) }
+    }
+
     /** A goal's Change (#820): [text] sent to the Chief, and the id of the Chief chat it started ("" when refused, said, or nothing typed). */
     @Throws(Exception::class)
     suspend fun askGoalChange(id: String, text: String): String {
@@ -926,6 +953,13 @@ class ProjectDesk(
 
     @Throws(Exception::class)
     suspend fun stopDispatch(review: String): Boolean = call { it.stopDispatch(review) }
+
+    /** The plan card's Approve ([approve]) or Stop of plan [review], one at a time: false when one is on its way or botdot refused (said). */
+    @Throws(Exception::class)
+    suspend fun answerDispatch(review: String, approve: Boolean): Boolean {
+        if (!claim({ it.dispatching }) { it.copy(dispatching = true) }) return false
+        try { return if (approve) approveDispatch(review) else stopDispatch(review) } finally { local.update { it.copy(dispatching = false) } }
+    }
 
     /** Archive, or Unarchive. */
     @Throws(Exception::class)

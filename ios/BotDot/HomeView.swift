@@ -38,6 +38,8 @@ struct HomeView: View {
     @State private var showing: CatchUp.Opened?
     /// What is open over Home: a chat (ChatRoute, ChiefRoute, GroupRoute), Files, or what the menu opens (Route).
     @State private var path = NavigationPath()
+    /// What holds the bots back, above every chat's message box (HeldLinesView).
+    @State private var held = HeldLinesModel()
     /// The iPad's wide layout (#2415, WideHome.swift): from 600 points of a regular window the list stands beside the chat.
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var window: CGFloat = 0
@@ -70,6 +72,7 @@ struct HomeView: View {
         withSheets
         .environment(\.tileTicks, home.home.store.tileTicks)
         .environment(\.projectUpdateWays, updateWays)
+        .heldLines(held, home: home.home) // the lines above a chat's message box (HeldLinesView)
         .environment(\.appDesk, home.apps)
         .environment(\.sharedStore, home.home.store)
         // The first run's question for the Chief's name: Save, or Skip to keep "Chief of Staff".

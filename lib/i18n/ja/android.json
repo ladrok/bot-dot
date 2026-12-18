@@ -413,7 +413,6 @@
     "other": "ボット{n}体が保有"
   },
   "since {time}": "{time}から",
-  "Nothing is on it yet. Tell the Chief or any bot, for example: ": "まだ何もありません。チーフかボットに伝えてください。例：",
   "{bot} will do it when it is free": "手が空いたら{bot}が対応します",
   "Asked {bot}": "{bot}に頼みました",
   "its bot": "担当ボット",
@@ -704,7 +703,6 @@
   },
   "Add a tile": "タイルを追加",
   "Put on my Board: ": "ボードに置いて：",
-  "“Put a shopping list on my board.”": "「ボードに買い物リストを置いて」",
   "Waiting on me": "自分の対応待ち",
   "No bot waits on you.": "対応待ちのボットはありません。",
   "{n} comments not sent yet": {

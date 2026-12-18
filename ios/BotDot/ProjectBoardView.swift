@@ -673,7 +673,7 @@ struct ProjectSettingsView: View {
                         Picker(tr("Project updates"), selection: Binding(get: { c.updates?.every ?? "existing" }, set: { v in Task { await model.setUpdates(v) } })) {
                             ForEach(ProjectSettingWords.shared.updateChoices(setting: c.updates), id: \.id) { o in Text(o.label).tag(o.id) }
                         }
-                        ForEach(c.updates?.schedules ?? [], id: \.self) { Text($0).font(.caption).foregroundStyle(.secondary) }
+                        ProjectUpdateNotes(project: c)
                     }
                 } else if s.rhythms || s.standup {
                     Section(tr("Reports")) {

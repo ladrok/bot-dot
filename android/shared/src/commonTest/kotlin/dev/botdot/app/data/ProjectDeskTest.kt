@@ -994,6 +994,85 @@ class ProjectDeskTest {
         assertTrue(sent.body.contains("\"text\":\"raise it\""), sent.body)
     }
 
+    @Test fun theDispatchPlanCardSaysEachStepAndSendsOneApproveAtATime() = runTest {
+        val plan = kitchen.dropLast(1) + ""","dispatch":{"id":"r1","manager":"b2","steps":[
+            {"bot":"b1","team":"t1","task":"Call the tilers","tools":["web"],"approvals":["send mail"],"status":"queued","available":{"tools":["web"],"connections":[],"computer":true}},
+            {"bot":"b9","task":"Sum up","status":"odd"}]}}"""
+        val gate = CompletableDeferred<Unit>()
+        val approved = plan.replace("\"manager\":\"b2\"", "\"manager\":\"b2\",\"approved\":true")
+        val fake = FakeBotdot { a -> if (a.method == "POST") { gate.await(); 200 to approved } else 200 to "{}" }
+        val (_, off) = desk(fake, all, plan)
+        until("the project") { off.state.value.project != null }
+        assertNull(off.state.value.dispatch, "only from a botdot with project-dispatch")
+        val (_, desk) = desk(fake, all + ProjectFaces.DISPATCH, plan)
+        until("the plan") { desk.state.value.dispatch != null }
+        val d = desk.state.value.dispatch!!
+        assertEquals("Bo", d.manager)
+        assertEquals(listOf("Crew · Ada", "b9"), d.rows.map { it.recipient })
+        assertEquals("Tools it uses: web", d.rows[0].tools)
+        assertEquals("Needs you: send mail", d.rows[0].approvals)
+        assertEquals(listOf("Allowed tools: web", "Connected apps: None", "Computer: Yes"), d.rows[0].available)
+        assertEquals(listOf("Planned", null), d.rows.map { it.status })
+        assertTrue(d.approve && !d.stop, "not approved yet: Approve, no Stop")
+        val first = async { desk.answerDispatch("r1", true) }
+        until("its buttons wait") { desk.state.value.dispatching }
+        assertFalse(desk.answerDispatch("r1", false), "a second tap meanwhile sends nothing")
+        gate.complete(Unit)
+        assertTrue(first.await())
+        until("approved") { desk.state.value.dispatch?.approve == false }
+        assertTrue(desk.state.value.dispatch!!.stop, "approved with a step to go: Stop")
+        assertFalse(desk.state.value.dispatching)
+        val sent = fake.asked().single { it.method == "POST" }
+        assertEquals("/company/dispatch/approve" to """{"review":"r1"}""", sent.path to sent.body)
+    }
+
+    @Test fun aGoalsShowAsAndTicksSendWhatChanged() = runTest {
+        val goals = kitchen.dropLast(1) + ""","objectives":[{"id":"o1","name":"Quotes","target":3,"current":1},
+            {"id":"o2","name":"Launch","steps":[{"text":"Site"},{"text":"Ads","done":true}]},{"id":"o3","name":"Sign"}]}"""
+        val fake = FakeBotdot { a -> if (a.method == "PUT") 200 to goals else 200 to "{}" }
+        val (_, desk) = desk(fake, all, goals)
+        until("the goals") { desk.state.value.goals.size == 3 }
+        assertFalse(desk.setGoalDisplay("o1", "pace"), "the one it shows already sends nothing")
+        assertFalse(desk.setGoalDisplay("o1", "pie"))
+        assertTrue(desk.setGoalDisplay("o1", "bar"))
+        assertTrue(desk.tickGoal("o2", 0, true))
+        assertTrue(desk.tickGoal("o3", null, true))
+        assertFalse(desk.tickGoal("o2", 5, true))
+        assertFalse(desk.tickGoal("o3", 0, true), "a goal without steps has no step to tick")
+        assertFalse(desk.tickGoal("o2", null, true), "a goal with steps has no single Done")
+        assertFalse(desk.tickGoal("gone", null, true))
+        val puts = fake.asked().filter { it.method == "PUT" }.map { it.path to it.body }
+        assertEquals(listOf(
+            "/company/objectives/o1" to """{"display":"bar"}""",
+            "/company/objectives/o2" to """{"steps":[{"text":"Site","done":true},{"text":"Ads","done":true}]}""",
+            "/company/objectives/o3" to """{"done":true}""",
+        ), puts)
+    }
+
+    @Test fun aGoalsCardDrawsWhatAndroidsDoes() {
+        val c = company("""{"id":"p1","name":"K","phase":"running","day":40,"startedAt":"2026-01-01T12:00:00Z",
+            "checkins":[{"day":30,"decision":"keep"}],"checkin":{"day":60,"objectives":[]},
+            "objectives":[{"id":"a","target":10,"current":1},{"id":"b","target":10,"current":9,"display":"bar"},{"id":"c","target":10,"display":"status"},
+            {"id":"d","steps":[{"text":"x","done":true},{"text":"y"}]}]}""")
+        val (a, b, k, d) = c.objectives
+        assertEquals(listOf(ProjectFaces.GoalBody.CHART, ProjectFaces.GoalBody.BAR, ProjectFaces.GoalBody.STATUS, ProjectFaces.GoalBody.STEPS), c.objectives.map { ProjectFaces.bodyOf(c, it) })
+        assertEquals(ProjectFaces.GoalBody.START, ProjectFaces.bodyOf(c.copy(day = 1), a), "day 1: where it starts")
+        assertEquals("Behind", ProjectFaces.paceWords(CompanyFloor.pace(a, 40)!!))
+        assertEquals("Ahead", ProjectFaces.paceWords(CompanyFloor.pace(b, 40)!!))
+        assertEquals(CompanyFloor.Pace.ON, ProjectFaces.statusPace(c.copy(day = null), k))
+        assertEquals("1/2", ProjectFaces.stepsLine(d))
+        assertNull(ProjectFaces.stepsLine(k))
+        assertNull(ProjectFaces.sourceLine(a))
+        assertEquals(listOf("Pace chart", "Bar", "Status"), CompanyFloor.DISPLAYS.map(ProjectFaces::displayName))
+        val facts = ProjectFaces.startFacts(c.copy(day = 1))
+        assertEquals("Day 1 of 90", facts[0])
+        assertTrue(facts[1].startsWith("Check-in ") && facts[1].contains("30"), facts[1])
+        assertEquals(listOf(ProjectFaces.Tone.OK, ProjectFaces.Tone.WARN, ProjectFaces.Tone.AHEAD), ProjectFaces.dayMarks(c, 40).map { it.tone })
+        assertEquals(listOf(false, true, false), ProjectFaces.dayMarks(c, 40).map { it.due })
+        assertEquals(2, ProjectFaces.updateNotes(c).size, "no rhythm picked: existing times stay combined")
+        assertNull(ProjectFaces.updateFailed(c))
+    }
+
     @Test fun theBoardsPencilOpensTheManagersChatElseTheProjectsChiefChat() = runTest {
         val running = kitchen.dropLast(1) + ""","chiefChat":"cc1"}"""
         val (store, desk) = desk(FakeBotdot { 200 to "{}" }, all + ManyProjects.CARD_EDIT, running)

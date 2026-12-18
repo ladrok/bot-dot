@@ -743,6 +743,7 @@
   "Not sent.": "Niet verstuurd.",
   "Allow the microphone to talk to botdot.": "Sta botdot toe de microfoon te gebruiken om te praten.",
   "Can't use the microphone. Allow it for botdot in Android's settings.": "De microfoon is niet te gebruiken. Sta hem toe voor botdot in de Android-instellingen.",
+  "Can't use the microphone. Allow it for botdot in the iPhone's Settings.": "De microfoon is niet te gebruiken. Sta hem toe voor botdot in Instellingen op de iPhone.",
   "Bot": "Bot",
   "Your own PC is away.": "Je eigen pc is offline.",
   "Your own PC is away": "Je eigen pc is offline",
@@ -808,5 +809,6 @@
   "Automatic choice": "Automatische keuze",
   "Not available": "Niet beschikbaar",
   "Reading the files": "Leest de bestanden",
-  "Available to this bot": "Beschikbaar voor deze bot"
+  "Available to this bot": "Beschikbaar voor deze bot",
+  "Width of the list": "Breedte van de lijst"
 }

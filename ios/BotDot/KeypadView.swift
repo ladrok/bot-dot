@@ -97,10 +97,7 @@ struct KeySections: View {
 
     /** A key let go on the page [i], before its key [at] (nil: on its heading, last there): the shared layer says where it lands. */
     private func dropped(_ ids: [String], on i: Int, at: Int?, _ drop: (KeypadKey, ListLayoutPlace) -> Void) -> Bool {
-        guard let id = ids.first, let key = state.sections.flatMap({ $0.keys }).first(where: { $0.id == id }) else { return false }
-        guard let place = state.drop(key: key, to: Int32(i), at: at.map { KotlinInt(int: Int32($0)) }) else { return false }
-        drop(key, place)
-        return true
+        state.dropped(ids, on: i, at: at, drop)
     }
 }
 
@@ -350,5 +347,16 @@ struct Flow: Layout {
         }
         if !row.items.isEmpty { rows.append(row) }
         return rows
+    }
+}
+
+extension HomeState {
+    /// A key or a row dropped on the page [i], before the one at [at] (nil: last): where it lands is the shared rule's
+    /// (HomeState.drop); nil there, it stays.
+    func dropped(_ ids: [String], on i: Int, at: Int?, _ drop: (KeypadKey, ListLayoutPlace) -> Void) -> Bool {
+        guard let id = ids.first, let key = sections.flatMap({ $0.keys }).first(where: { $0.id == id }) else { return false }
+        guard let place = self.drop(key: key, to: Int32(i), at: at.map { KotlinInt(int: Int32($0)) }) else { return false }
+        drop(key, place)
+        return true
     }
 }

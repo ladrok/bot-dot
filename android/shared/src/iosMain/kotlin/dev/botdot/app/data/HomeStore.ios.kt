@@ -12,6 +12,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -52,6 +53,13 @@ class HomeState(
     /** The cards that wait in Needs you now, each with where it opens ([ProjectUpdateCard.waiting]): a project update's Needs you rows follow them; null until read. */
     val cards: Map<String, String>? = null,
 ) {
+    /**
+     * The Chief's conversation with new replies, which its row in the iPad's list opens (Android's MainActivity); null:
+     * none, the latest. Set by [HomeStore.watch], out of the constructor, which Swift calls with every argument.
+     */
+    var chiefFresh: String? = null
+        internal set
+
     /** The pinned bots and groups in one order (`pins-shared`). */
     val shared: Boolean get() = hasPinsShared(version?.features)
     /** The rows, in the owner's order: [ListLayout.Rows]; a folded category shows its heading alone. */
@@ -259,6 +267,17 @@ class HomeStore(val api: Api) {
         scope.launch { feed.events.collect { store.handle(it) } }
     }
 
+    /** The owner's voice setup (ADR 328): whether the voice button is drawn, and Settings → Voice conversation. */
+    val voice: VoiceSetup by lazy { VoiceSetup(scope, api, store) }
+
+    /** The voice conversation of the bot's chat [chat] (ADR 328). */
+    fun voiceCall(chat: BotChat): VoiceCallDesk =
+        VoiceCallDesk(scope, voice, chat.state.map { it.voiceChat() }, chat.drafted, chat.lined) { text, unsaid -> chat.sendSpoken(text, unsaid) }
+
+    /** The voice conversation of the Chief's chat [desk]. */
+    fun voiceCall(desk: ChiefDesk): VoiceCallDesk =
+        VoiceCallDesk(scope, voice, desk.state.map { it.voice }, desk.drafted, desk.lined) { text, unsaid -> desk.sendSpoken(text, unsaid) }
+
     /**
      * The app came to front ([on]) or went behind: the feed connects, resuming after the last event it saw, or drops
      * its connection. A connection that may be half-open after the phone slept is opened anew.
@@ -270,6 +289,12 @@ class HomeStore(val api: Api) {
 
     /** The app is in front ([live]): only then does a chat on screen count as read. */
     private val inFront = MutableStateFlow(false)
+
+    init {
+        // The voice setup is read as the app comes to front and when botdot's features are known (Android's BotDotApp).
+        scope.launch { combine(store.version.value, inFront) { _, front -> front }.collectLatest { front -> if (front) voice.refresh() } }
+    }
+
     /** How botdot tells this app's report from another's on the same chat: made up at each start. */
     private val appId = Unread.appId(Random, "ios")
 
@@ -355,6 +380,7 @@ class HomeStore(val api: Api) {
             HomeState(p[0] as List<Bot>?, p[1] as List<Group>?, p[2] as List<Run>?, p[3] as Dashboard?, p[4] as VersionInfo?, w, l, e,
                 signInNeeded = s != null && s == api.baseUrl.trimEnd('/'), chiefName = n, chiefUnread = c?.unread ?: 0, chiefBusy = c?.busy == true, folded = f,
                 projects = m.projects, turnLines = m.turns, catchUpLine = c?.catchUp, kept = m.kept, waitingOnly = m.waitingOnly, cards = m.cards)
+                .also { it.chiefFresh = c?.chats?.firstOrNull { chat -> chat.unread > 0 }?.id }
         }.collect { onChange(it) }
     }
 

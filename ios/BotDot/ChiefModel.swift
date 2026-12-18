@@ -24,7 +24,11 @@ final class ChiefModel: MessageBox {
     init(home: HomeStore, chatId: String? = nil) {
         desk = home.chief(chatId: chatId)
         mentions = home.mentions(chat: Mentions.shared.CHIEF)
+        voice = VoiceCallModel(desk: home.voiceCall(desk: desk), setup: home.voice)
     }
+
+    /// The voice conversation of this chat (ADR 328).
+    let voice: VoiceCallModel?
 
     func start() {
         guard watching == nil else { return }
@@ -32,12 +36,14 @@ final class ChiefModel: MessageBox {
         watching = desk.watch { [weak self] state in
             MainActor.assumeIsolated { self?.state = state }
         }
+        voice?.watch()
     }
 
     /// A job's chip in an empty chat: the Chief's own job runs now, and the chat says so.
     func runJob(_ id: String) { desk.runJob(id: id) }
 
     func stop() {
+        voice?.unwatch() // the chat left the screen: its conversation ends
         watching?.cancel(cause: nil)
         watching = nil
         desk.stop()

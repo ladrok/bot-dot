@@ -703,6 +703,7 @@
   "Not sent.": "Gönderilmedi.",
   "Allow the microphone to talk to botdot.": "Konuşmak için botdot'un mikrofonu kullanmasına izin ver.",
   "Can't use the microphone. Allow it for botdot in Android's settings.": "Mikrofon kullanılamıyor. Android ayarlarında botdot için izin ver.",
+  "Can't use the microphone. Allow it for botdot in the iPhone's Settings.": "Mikrofon kullanılamıyor. iPhone Ayarları'nda botdot için izin ver.",
   "Bot": "Bot",
   "Your own PC is away.": "Kendi PC'n çevrimdışı.",
   "Your own PC is away": "Kendi PC'n çevrimdışı",
@@ -769,5 +770,6 @@
   "Automatic choice": "Otomatik seçim",
   "Not available": "Kullanılamıyor",
   "Reading the files": "Dosyalar okunuyor",
-  "Available to this bot": "Bu botun kullanabildikleri"
+  "Available to this bot": "Bu botun kullanabildikleri",
+  "Width of the list": "Listenin genişliği"
 }

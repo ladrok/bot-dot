@@ -21,6 +21,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.io.Buffer
 import kotlinx.io.writeString
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
@@ -87,6 +88,7 @@ class CompanySetupDeskTest {
         assertTrue(desk.addLink("https://kitchen.example"))
         assertTrue(desk.go("  A   kitchen app "))
         until("the conversation opens") { desk.state.value.phase == SetupPhase.CONVERSATION }
+        assertTrue(desk.state.value.bar.isEmpty(), "with the Chief: no step bar")
         val body = Api.JSON.parseToJsonElement(fake.asked().single { it.method == "POST" }.body).jsonObject
         assertEquals("A kitchen app", body.getValue("start").jsonPrimitive.content)
         assertEquals("true", body.getValue("conversation").jsonPrimitive.content)
@@ -301,21 +303,19 @@ class CompanySetupDeskTest {
         until("and what was saved before stays") { desk.state.value.starter.firstOrNull { it.key == "k1" }?.on == false }
     }
 
-    @Test fun onlyAConversationsSetupOpensOnThePhoneAndGoOnlyMakesOne() = runTest {
+    @Test fun everySetupOpensOnThePhoneAndOnlyARunningProjectOpensItsPage() = runTest {
         val talkingC = CompanySetup.of(talking)
-        assertTrue(CompanySetupDesk.opensSetup(talkingC, talks))
-        assertFalse(CompanySetupDesk.opensSetup(talkingC, listOf(CompanySetup.FEATURE)), "a botdot without the conversation")
-        assertFalse(CompanySetupDesk.opensSetup(CompanySetup.of(talking.replace("\"conversation\":true", "\"conversation\":false")), talks), "About and Team steps: its page")
-        assertFalse(CompanySetupDesk.opensSetup(CompanySetup.of(proposed.replace("\"phase\":\"setup\"", "\"phase\":\"running\"")), talks), "running: its page")
-        assertFalse(CompanySetupDesk.opensSetup(null, talks))
+        assertTrue(CompanySetupDesk.opensSetup(talkingC))
+        assertTrue(CompanySetupDesk.opensSetup(CompanySetup.of(talking.replace("\"conversation\":true", "\"conversation\":false"))), "About and Team steps: its setup too, as Android's")
+        assertFalse(CompanySetupDesk.opensSetup(CompanySetup.of(proposed.replace("\"phase\":\"setup\"", "\"phase\":\"running\""))), "running: its page")
+        assertFalse(CompanySetupDesk.opensSetup(null))
 
         val (_, old) = desk(FakeBotdot { 200 to "{}" }, features = listOf(CompanySetup.FEATURE, CompanySetup.EMPTY))
         runCurrent()
-        assertFalse(old.state.value.go, "without the conversation Go would make a setup the phone can't go on with")
-        assertTrue(old.state.value.scratch)
+        assertTrue(old.state.value.scratch, "without the conversation: Start from scratch beside Go, as Android's")
         val (_, talkingDesk) = desk(FakeBotdot { 200 to "{}" })
         runCurrent()
-        assertTrue(talkingDesk.state.value.go)
+        assertFalse(talkingDesk.state.value.scratch)
     }
 
     @Test fun aNewProjectLeftWithNoneMadeGivesBackTheProjectShownBefore() = runTest {
@@ -345,5 +345,157 @@ class CompanySetupDeskTest {
         val d = fake.asked().single { it.method == "DELETE" }
         assertTrue(d.path.startsWith("/company"))
         until("the start screen") { desk.state.value.phase == SetupPhase.START }
+    }
+
+    // ---------- the About and Team steps of a setup without the conversation ----------
+
+    private val steps = listOf(CompanySetup.FEATURE, CompanySetup.DELIVERY, TeamReaches.FEATURE)
+
+    /** A botdot that keeps one project: a PATCH lays its fields over it, and each step's call answers it as botdot would. */
+    private class Garden {
+        var now = Api.JSON.parseToJsonElement("""{"id":"p2","name":"Garden","kind":"idea","phase":"setup","start":"A garden app"}""").jsonObject
+        private fun with(more: String) = JsonObject(now + Api.JSON.parseToJsonElement(more).jsonObject).also { now = it }
+        val fake = FakeBotdot { a ->
+            when {
+                a.method == "POST" && a.path == "/company" -> 200 to now.toString()
+                a.method == "POST" && a.path == "/company/read" -> 200 to with("""{"about":[
+                    {"key":"who","question":"Who?","chips":["Gardeners","Kids"],"open":true},
+                    {"key":"today","question":"Today?","chips":["By hand"],"open":true},
+                    {"key":"why","question":"Why?","open":true},{"key":"signal","question":"90?","open":true},{"key":"test","question":"Test?","open":true}]}""").toString()
+                a.method == "PATCH" && a.path == "/company" -> 200 to with(a.body).toString()
+                a.method == "POST" && a.path == "/company/suggest" -> 200 to now.toString()
+                a.method == "POST" && a.path == "/company/swot" -> 200 to with("""{"swot":{"strengths":["Fresh"],"firstTest":"Ask ten gardeners"}}""").toString()
+                a.method == "POST" && a.path == "/company/stories/suggest" -> 200 to """{"stories":["Plant seeds","Water on time"],"group":"partners"}"""
+                a.method == "POST" && a.path == "/company/proposal" -> 200 to with("""{"proposal":[
+                    {"key":"a","name":"Ada","description":"Plans beds","connects":["gmail","notion"],"routines":"Every morning","routinesOn":true,"asksFirst":"rules","preview":"Drafted the beds","logins":[{"need":"Seed shop"}]},
+                    {"key":"b","name":"Bo","from":"bot9","routines":""}]}""").toString()
+                a.method == "GET" && a.path == "/connectors" -> 200 to """{"connections":[{"id":"x","toolkit":"gmail","status":"ACTIVE"}]}"""
+                a.method == "POST" && a.path == "/connectors/connect" -> 200 to """{"redirectUrl":"https://auth.example/notion"}"""
+                a.method == "POST" && a.path == "/company/start" -> 200 to with("""{"phase":"running"}""").toString()
+                else -> 200 to "{}"
+            }
+        }
+    }
+
+    @Test fun goWithoutTheConversationOpensTheAboutStepWhereTheChiefReadsTheIdea() = runTest {
+        val g = Garden()
+        val (_, desk) = desk(g.fake, features = steps)
+        runCurrent()
+        assertTrue(desk.go("A garden app"), "Go makes a setup the phone goes on with")
+        until("the first question") { desk.state.value.steps?.about?.screen == "question" }
+        assertEquals(SetupPhase.STEPS, desk.state.value.phase)
+        assertTrue(g.fake.asked().any { it.path == "/company/read" }, "the Chief read the idea by itself")
+        val a = desk.state.value.steps!!.about!!
+        assertEquals("Who is it for?", a.title, "botdot's own question in the app's words")
+        assertEquals(listOf("Gardeners", "Kids"), a.chips.map { it.text })
+        assertEquals(0, a.tick)
+        assertEquals(8, a.ticks, "five questions, the stories, the delivery date and the review")
+        assertFalse(a.nextOn, "nothing picked")
+        assertFalse(a.back, "the first question")
+        desk.steps.pick("Kids")
+        desk.steps.write("  Schools  ")
+        until("both picked") { desk.state.value.steps?.about?.chips?.filter { it.on }?.map { it.text } == listOf("Kids", "Schools") }
+        desk.steps.next()
+        until("the next question") { desk.state.value.steps?.about?.title == "How is it done today?" }
+        val saved = Api.JSON.parseToJsonElement(g.fake.asked().last { it.method == "PATCH" }.body).jsonObject
+        assertTrue(saved.toString().contains("Kids; Schools"), "the picks saved as one answer")
+        assertEquals("Kids", desk.state.value.steps!!.about!!.previous, "the answer before, over the question")
+        assertTrue(desk.state.value.steps!!.about!!.back)
+        desk.steps.back()
+        until("back to the first") { desk.state.value.steps?.about?.title == "Who is it for?" }
+    }
+
+    @Test fun theStoriesTheDeliveryDateAndTheReviewFollowTheQuestions() = runTest {
+        val g = Garden()
+        g.now = JsonObject(g.now + Api.JSON.parseToJsonElement("""{"about":[{"key":"who","answer":"Kids"},{"key":"today","answer":"By hand"},
+            {"key":"why","answer":"I garden"},{"key":"signal","answer":"Ten beds"},{"key":"test","answer":"Ask","open":false}]}""").jsonObject)
+        val (_, desk) = desk(g.fake, features = steps, c = g.now.toString())
+        runCurrent()
+        until("the stories, after the questions answered") { desk.state.value.steps?.about?.screen == "stories" }
+        until("the Chief's ideas") { desk.state.value.steps?.about?.ideas == listOf("Plant seeds", "Water on time") }
+        assertEquals("users", desk.state.value.steps!!.about!!.who)
+        desk.steps.addStory("Plant seeds")
+        until("the story is in its group") { desk.state.value.steps?.about?.stories?.singleOrNull()?.items?.map { it.text } == listOf("Plant seeds") }
+        assertEquals(listOf("Water on time"), desk.state.value.steps!!.about!!.ideas, "an idea written goes from the ideas")
+        desk.steps.chooseWho()
+        until("the chooser, the group the Chief finds missing first") { desk.state.value.steps?.about?.whoChips?.firstOrNull()?.text == "partners" }
+        desk.steps.pickWho("partners")
+        until("the partners' stories") { desk.state.value.steps?.about?.whoLabel == "partners" }
+        desk.steps.storiesDone()
+        until("the delivery date") { desk.state.value.steps?.about?.screen == "delivery" }
+        until("the SWOT, started meanwhile") { g.fake.asked().any { it.path == "/company/swot" } }
+        assertFalse(desk.state.value.steps!!.about!!.nextOn, "no date yet")
+        assertEquals(listOf("month", "quarter", "year", ProjectDelivery.PICK, ProjectDelivery.NONE), desk.state.value.steps!!.about!!.delivery.map { it.key })
+        desk.steps.deliver(ProjectDelivery.NONE)
+        until("Indefinite") { desk.state.value.steps?.about?.delivery?.firstOrNull { it.on }?.key == ProjectDelivery.NONE }
+        desk.steps.deliverOn("2027-03-04")
+        until("a day of its own, on Pick a date") { desk.state.value.steps?.about?.delivery?.firstOrNull { it.on }?.day == "2027-03-04" }
+        desk.steps.deliveryDone()
+        until("the review") { desk.state.value.steps?.about?.screen == "review" }
+        val rows = desk.state.value.steps!!.about!!.rows
+        assertEquals(listOf("about:who", "about:today", "about:why", "about:signal", "about:test", "stories", "goal", "never", "time", "deliverBy"), rows.map { it.key })
+        assertEquals("Who", rows[0].label)
+        assertEquals("2027-03-04", rows.last().day, "the day, for the phone to write")
+        assertTrue(desk.state.value.steps!!.about!!.swotShown)
+        until("the Chief's chips for the review asked") { g.fake.asked().count { it.path == "/company/suggest" } == 3 }
+        desk.steps.openRow("goal")
+        until("its editor") { desk.state.value.steps?.about?.rows?.single { it.key == "goal" }?.open == true }
+        desk.steps.rowWrite("goal", "Ten beds by May")
+        until("saved") { desk.state.value.steps?.about?.rows?.single { it.key == "goal" }?.value == "Ten beds by May" }
+        desk.steps.answerRow("about:why", "  I   love it ")
+        until("an answer changed on the review") { desk.state.value.steps?.about?.rows?.single { it.key == "about:why" }?.value == "I love it" }
+        desk.steps.buildTeam()
+        until("the Team step") { desk.state.value.steps?.at == "team" }
+    }
+
+    @Test fun theTeamStepsCardsSwitchRoutinesSetAsksFirstAndConnectTheirApps() = runTest {
+        val g = Garden()
+        g.now = JsonObject(g.now + Api.JSON.parseToJsonElement("""{"about":[{"key":"who","answer":"Kids"}],"facts":2}""").jsonObject)
+        val (_, desk) = desk(g.fake, features = steps, c = g.now.toString())
+        runCurrent()
+        desk.stepTo("team")
+        until("the Chief's proposal, asked by itself") { desk.state.value.steps?.team?.cards?.size == 2 }
+        until("the connected apps read") { g.fake.asked().any { it.path == "/connectors" } && desk.state.value.steps?.team?.cards?.first()?.connect?.isNotEmpty() == true }
+        val t = desk.state.value.steps!!.team!!
+        val ada = t.cards[0]
+        assertEquals("Every morning", ada.routines)
+        assertTrue(ada.routinesOn)
+        assertEquals("rules", ada.asksFirst)
+        assertEquals(listOf(SetupTag("Gmail", false), SetupTag("Notion", true)), ada.connects, "Notion is not connected")
+        assertEquals(listOf(SetupOption("notion", "Connect Notion")), ada.connect)
+        assertEquals(listOf(SetupGap(TeamReaches.LOGINS, "Seed shop", "Login for Seed shop")), ada.gaps)
+        assertEquals("Week one", ada.previewLabel)
+        assertEquals(null, t.cards[1].asksFirst, "a duplicate keeps its own")
+        assertEquals(listOf("rules", "every", "never"), t.asks.map { it.key })
+        assertEquals("2 facts", t.facts)
+        assertEquals("Create 2 bots", desk.state.value.approve)
+        assertEquals(listOf("About" to true, "Team" to true, "Start" to false), desk.state.value.bar.map { it.label to it.tappable }, "the bar: About and Team open their step")
+        assertEquals(listOf(false, true, false), desk.state.value.bar.map { it.on })
+        desk.steps.routines("a", false)
+        until("Routines off") { desk.state.value.steps?.team?.cards?.first()?.routinesOn == false }
+        desk.steps.asksFirst("a", "every")
+        until("Asks first: every action") { desk.state.value.steps?.team?.cards?.first()?.asksFirst == "every" }
+        val proposal = Api.JSON.parseToJsonElement(g.fake.asked().last { it.method == "PATCH" }.body).jsonObject.toString()
+        assertTrue(proposal.contains("\"routinesOn\":false") && proposal.contains("\"asksFirst\":\"every\""), proposal)
+        desk.steps.asksFirst("a", "sometimes")
+        assertEquals("https://auth.example/notion", desk.steps.connect("notion"), "its sign-in, to open")
+        assertTrue(desk.approve(), "Create 2 bots")
+        assertTrue(g.fake.asked().any { it.method == "POST" && it.path == "/company/start" })
+    }
+
+    @Test fun theDeliveryPresetsAreDaysFromToday() {
+        val today = kotlinx.datetime.LocalDate(2026, 10, 30)
+        assertEquals(kotlinx.datetime.LocalDate(2026, 11, 30), ProjectDelivery.presetDay("month", today))
+        assertEquals(kotlinx.datetime.LocalDate(2027, 1, 30), ProjectDelivery.presetDay("quarter", today))
+        assertEquals(kotlinx.datetime.LocalDate(2026, 12, 31), ProjectDelivery.presetDay("year", today))
+        assertEquals(kotlinx.datetime.LocalDate(2026, 2, 28), ProjectDelivery.presetDay("month", kotlinx.datetime.LocalDate(2026, 1, 31)))
+        assertEquals("month", ProjectDelivery.presetOf("2026-11-30", today))
+        assertEquals(null, ProjectDelivery.presetOf("2026-12-01", today))
+        assertEquals("2026-11-30", ProjectDelivery.tapped("", "month", today))
+        assertEquals("", ProjectDelivery.tapped("2026-11-30", "month", today), "the chip on, tapped off")
+        assertEquals(ProjectDelivery.NONE, ProjectDelivery.tapped("2026-11-30", ProjectDelivery.NONE, today))
+        assertEquals("", ProjectDelivery.tapped(ProjectDelivery.NONE, ProjectDelivery.NONE, today))
+        val other = ProjectDelivery.chips("2026-12-01", today)
+        assertEquals("2026-12-01", other.single { it.on }.day, "another day shows on Pick a date")
     }
 }

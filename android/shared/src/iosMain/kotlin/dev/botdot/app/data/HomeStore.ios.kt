@@ -321,6 +321,13 @@ class HomeStore(val api: Api) {
     /** The Chief's settings, following the feed while they are open. */
     fun chiefSettings(): ChiefSettingsDesk = ChiefSettingsDesk(scope, api, store, feed.events)
 
+    /**
+     * What keeps the home-screen widget (ADR 301) while the app runs: what waits, from this Store, and the Chief's line,
+     * from this botdot's feed. [placed]: a widget is on a home screen; [drawn]: what it shows changed.
+     */
+    fun widget(keep: dev.botdot.app.widget.WidgetKeep, placed: () -> Boolean, drawn: () -> Unit): dev.botdot.app.widget.WidgetFollow =
+        dev.botdot.app.widget.WidgetFollow(keep, store, feed.events, { api }, placed, drawn)
+
     /** The chat of the bot [botId], following this botdot's feed. [BotChat.stop] it when it is left. */
     fun chat(botId: String): BotChat = BotChat(scope, api, store, feed.events, botId, plans, reading)
 

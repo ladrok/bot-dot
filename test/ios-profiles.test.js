@@ -14,19 +14,20 @@ test('the app and every extension of project.yml are signed, the tests are not',
     { target: 'BotDot', bundleId: 'app.botdot' },
     { target: 'BotDotNotify', bundleId: 'app.botdot.notify' },
     { target: 'BotDotShare', bundleId: 'app.botdot.share' },
+    { target: 'BotDotWidget', bundleId: 'app.botdot.widget' },
   ]);
-  // A widget added later is an app extension of its own bundle id: it gets its profile without a change here.
-  const widget = SPEC.replace(/^schemes:/m, [
-    '  BotDotWidget:',
+  // An extension added later is an app extension of its own bundle id: it gets its profile without a change here.
+  const watch = SPEC.replace(/^schemes:/m, [
+    '  BotDotWatch:',
     '    type: app-extension',
     '    platform: iOS',
     '    settings:',
     '      base:',
-    '        PRODUCT_BUNDLE_IDENTIFIER: app.botdot.widget',
+    '        PRODUCT_BUNDLE_IDENTIFIER: app.botdot.watch',
     'schemes:',
   ].join('\n'));
-  assert.deepEqual(targets(widget).at(-1), { target: 'BotDotWidget', bundleId: 'app.botdot.widget' });
-  assert.throws(() => targets(widget.replace('PRODUCT_BUNDLE_IDENTIFIER: app.botdot.widget', 'PRODUCT_NAME: W')), /BotDotWidget names no PRODUCT_BUNDLE_IDENTIFIER/);
+  assert.deepEqual(targets(watch).at(-1), { target: 'BotDotWatch', bundleId: 'app.botdot.watch' });
+  assert.throws(() => targets(watch.replace('PRODUCT_BUNDLE_IDENTIFIER: app.botdot.watch', 'PRODUCT_NAME: W')), /BotDotWatch names no PRODUCT_BUNDLE_IDENTIFIER/);
   assert.throws(() => targets('targets:\n  T:\n    type: framework\n'), /no application target/);
 });
 
@@ -48,7 +49,7 @@ function apple({ profiles }) {
       { id: 'C-dev', attributes: { certificateContent: Buffer.from('another').toString('base64') } },
       { id: 'C-dist', attributes: { certificateContent: der.toString('base64') } },
     ],
-    bundleIds: [['B1', 'app.botdot'], ['B2', 'app.botdot.notify'], ['B3', 'app.botdot.share']].map(([id, identifier]) => ({ id, attributes: { identifier } })),
+    bundleIds: [['B1', 'app.botdot'], ['B2', 'app.botdot.notify'], ['B3', 'app.botdot.share'], ['B4', 'app.botdot.widget']].map(([id, identifier]) => ({ id, attributes: { identifier } })),
     profiles,
   };
   const calls = [];
@@ -86,7 +87,7 @@ function apple({ profiles }) {
 
 const profile = (id, bundle, { name = PREFIX + bundle, state = 'ACTIVE', until = '2027-06-01T00:00:00Z', cert = 'C-dist' } = {}) => ({
   id, attributes: { name, uuid: `uuid-${id}`, profileState: state, expirationDate: until, profileContent: 'AA==' },
-  relationships: { bundleId: { data: { type: 'bundleIds', id: bundle === 'app.botdot' ? 'B1' : bundle === 'app.botdot.notify' ? 'B2' : 'B3' } }, certificates: { data: [{ type: 'certificates', id: cert }] } },
+  relationships: { bundleId: { data: { type: 'bundleIds', id: bundle === 'app.botdot' ? 'B1' : bundle === 'app.botdot.notify' ? 'B2' : bundle === 'app.botdot.widget' ? 'B4' : 'B3' } }, certificates: { data: [{ type: 'certificates', id: cert }] } },
 });
 
 test('a usable botdot profile is kept, a stale one deleted and a missing one made, with the distribution certificate', async () => {
@@ -104,28 +105,30 @@ test('a usable botdot profile is kept, a stale one deleted and a missing one mad
     ['BotDot', 'app.botdot', 'uuid-ok'],
     ['BotDotNotify', 'app.botdot.notify', 'uuid-new1'],
     ['BotDotShare', 'app.botdot.share', 'uuid-new2'],
+    ['BotDotWidget', 'app.botdot.widget', 'uuid-new3'],
   ]);
   assert.deepEqual(calls.filter((c) => !c.startsWith('GET')), [
     'DELETE /v1/profiles/older', 'DELETE /v1/profiles/invalid', 'POST /v1/profiles',
     'DELETE /v1/profiles/soon', 'DELETE /v1/profiles/othercert', 'POST /v1/profiles',
+    'POST /v1/profiles',
   ]);
   const made = state.profiles.find((p) => p.id === 'new1');
   assert.equal(made.attributes.name, `${PREFIX}app.botdot.notify`);
   assert.equal(made.attributes.profileType, 'IOS_APP_STORE');
   assert.deepEqual(made.relationships.certificates.data, [{ type: 'certificates', id: 'C-dist' }]);
-  assert.deepEqual(state.profiles.map((p) => p.id).sort(), ['new1', 'new2', 'ok', 'xcode']);
+  assert.deepEqual(state.profiles.map((p) => p.id).sort(), ['new1', 'new2', 'new3', 'ok', 'xcode']);
 
   // Run again: everything is reused, nothing made or deleted.
   calls.length = 0;
   const again = await ensure(api, targets(SPEC), sha1, now);
-  assert.deepEqual(again.map((p) => p.uuid), ['uuid-ok', 'uuid-new1', 'uuid-new2']);
+  assert.deepEqual(again.map((p) => p.uuid), ['uuid-ok', 'uuid-new1', 'uuid-new2', 'uuid-new3']);
   assert.deepEqual(calls.filter((c) => !c.startsWith('GET')), []);
 });
 
 test("it stops on a certificate or bundle id the team lacks, and on Apple's error", async () => {
   const { api, sha1 } = apple({ profiles: [] });
   await assert.rejects(ensure(api, targets(SPEC), 'F'.repeat(40)), /no certificate with the SHA-1/);
-  await assert.rejects(ensure(api, [{ target: 'BotDotWidget', bundleId: 'app.botdot.widget' }], sha1), /app\.botdot\.widget \(BotDotWidget\) is not registered/);
+  await assert.rejects(ensure(api, [{ target: 'BotDotWatch', bundleId: 'app.botdot.watch' }], sha1), /app\.botdot\.watch \(BotDotWatch\) is not registered/);
   const failing = apple({ profiles: [profile('fail', 'app.botdot', { name: 'other' })] });
   await assert.rejects(ensure(failing.api, targets(SPEC), failing.sha1), /App Store Connect POST \/profiles: 409 Conflict: no/);
 });

@@ -113,6 +113,8 @@ struct Composer<Box: MessageBox>: View {
     @State private var picking = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
+    /// The bot's files for the "@" being typed (#604, FileMentions): found, or a folder opened; nil while none.
+    @State private var files: FileMentions.View?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -173,6 +175,13 @@ struct Composer<Box: MessageBox>: View {
         .onChange(of: box.quoted?.count) { quote() }
         .onChange(of: box.filled?.count) { fill() }
         .task { try? await box.mentions?.load() }
+        // The files for what is typed, a moment after the last key (a later key cancels the look).
+        .task(id: "\(typed)\u{0}\(Cursor.offset(of: selection, in: typed))") {
+            let cursor = Cursor.offset(of: selection, in: typed)
+            let before = String(typed.utf16.prefix(cursor)) ?? typed
+            let found = try? await box.mentions?.lookFiles(typed: before)
+            if !Task.isCancelled { files = found }
+        }
         .onChange(of: photos) { pick(photos) }
         // A picker presented from the menu's button: one placed in a Menu doesn't open reliably.
         .photosPicker(isPresented: $picking, selection: $photos, matching: .any(of: [.images, .videos]))
@@ -214,13 +223,20 @@ struct Composer<Box: MessageBox>: View {
         return out
     }
 
-    /// The "@" suggestions for what is typed (MentionBox): a tap puts the mention in place of the "@…".
+    /// The "@" suggestions for what is typed (MentionBox): a tap puts the mention in place of the "@…". In a bot's chat
+    /// its files come first (Android's FileMentionList): a folder opens in the list, with a header to go back up.
     @ViewBuilder
     private var suggestions: some View {
         let cursor = Cursor.offset(of: selection, in: typed)
-        let rows = box.mentions?.suggest(text: typed, cursor: Int32(cursor)) ?? []
-        if !rows.isEmpty {
+        let all = box.mentions?.suggest(text: typed, cursor: Int32(cursor)) ?? []
+        let found = files.flatMap { $0.empty ? nil : $0 }
+        let rows = found.map { FileMentions.companion.under(view: $0, rows: all) } ?? all
+        if found != nil || !rows.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
+                if let found {
+                    if let dir = found.dir { folderHeader(dir, cursor: cursor) }
+                    ForEach(Array(found.rows.enumerated()), id: \.offset) { _, r in fileRow(r, cursor: cursor) }
+                }
                 ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                     Button {
                         guard let picked = box.mentions?.pick(text: typed, cursor: Int32(cursor), row: row) else { return }
@@ -240,6 +256,94 @@ struct Composer<Box: MessageBox>: View {
             .padding(.horizontal, 12)
             .background(.quaternary, in: .rect(cornerRadius: 12))
             .accessibilityIdentifier("mention-suggestions")
+        }
+    }
+
+    /// A folder opened in the "@" list: back up, then its place and the folders on the way; a tap on them mentions the
+    /// folder itself.
+    private func folderHeader(_ d: FileMentions.Dir, cursor: Int) -> some View {
+        let trail = [FileMentions.companion.placeName(root: d.root, project: d.project)] + d.path.split(separator: "/").map(String.init)
+        return HStack(spacing: 6) {
+            Button { put(box.mentions?.backFolder(text: typed, cursor: Int32(cursor))) } label: {
+                Image(systemName: "chevron.left").frame(width: 32, height: 36)
+            }
+            .buttonStyle(.plain).foregroundStyle(.secondary)
+            .accessibilityLabel(tr("Back"))
+            Image(systemName: Self.placeIcon(d.root)).font(.caption).foregroundStyle(.tertiary)
+            Button {
+                if let m = box.mentions?.folderSelf() { put(box.mentions?.putFile(text: typed, cursor: Int32(cursor), mention: m)) }
+            } label: {
+                (Text(trail.dropLast().map { $0 + "  /  " }.joined()).foregroundStyle(.secondary) + Text(trail.last ?? "").bold())
+                    .font(.subheadline).lineLimit(1).truncationMode(.head)
+            }
+            .buttonStyle(.plain)
+            .disabled(d.path.isEmpty)
+            .accessibilityHint(tr("Mention this folder"))
+            Spacer(minLength: 0)
+        }
+    }
+
+    /// One file or folder of the "@" list: a folder opens, a file goes in the message as its mention.
+    private func fileRow(_ r: FileMentions.Row, cursor: Int) -> some View {
+        let kind = FileMentions.companion.kindOf(name: r.name, type: r.type)
+        return Button {
+            if r.folder { put(box.mentions?.enterFolder(text: typed, cursor: Int32(cursor), row: r)) }
+            else { put(box.mentions?.putFile(text: typed, cursor: Int32(cursor), mention: r.text)) }
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: Self.fileIcon(kind)).foregroundStyle(Self.fileTint(kind)).frame(width: 20)
+                Text(Self.lit(r.name, r.q)).font(.subheadline).lineLimit(1)
+                Spacer(minLength: 0)
+                if !r.inFolder {
+                    Label(FileMentions.companion.whereOf(ref: r.ref), systemImage: Self.placeIcon(r.ref.root))
+                        .font(.caption).foregroundStyle(.tertiary).lineLimit(1).frame(maxWidth: 140, alignment: .trailing)
+                }
+                if r.folder { Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary) }
+            }
+            .padding(.vertical, 8).contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("file-mention")
+    }
+
+    /// The text and cursor a pick in the "@" list leaves.
+    private func put(_ picked: Mentions.Picked?) {
+        guard let picked else { return }
+        typed = picked.text
+        selection = Cursor.at(Int(picked.cursor), in: picked.text)
+    }
+
+    /// [name] with what was typed in it in bold.
+    private static func lit(_ name: String, _ q: String) -> AttributedString {
+        var out = AttributedString(name)
+        if !q.isEmpty, let r = out.range(of: q, options: .caseInsensitive) { out[r].inlinePresentationIntent = .stronglyEmphasized }
+        return out
+    }
+
+    private static func fileIcon(_ kind: String) -> String {
+        switch kind {
+        case "folder": "folder.fill"
+        case "table": "tablecells"
+        case "image": "photo"
+        default: "doc.text"
+        }
+    }
+
+    /// As Files' icons: folders amber, tables green, pictures blue; the system's colours, for light and dark.
+    private static func fileTint(_ kind: String) -> AnyShapeStyle {
+        switch kind {
+        case "folder": AnyShapeStyle(Color.orange)
+        case "table": AnyShapeStyle(Color.green)
+        case "image": AnyShapeStyle(Color.blue)
+        default: AnyShapeStyle(.secondary)
+        }
+    }
+
+    private static func placeIcon(_ root: String) -> String {
+        switch root {
+        case "server": "externaldrive"
+        case "computer": "desktopcomputer"
+        default: "folder.badge.person.crop"
         }
     }
 

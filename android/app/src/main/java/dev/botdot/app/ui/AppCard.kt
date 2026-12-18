@@ -43,11 +43,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import dev.botdot.app.data.Api
+import dev.botdot.app.data.AppCards
 import dev.botdot.app.data.AppData
 import dev.botdot.app.data.DocumentView
 import dev.botdot.app.data.InteractivePages
 import dev.botdot.app.data.InteractiveView
-import dev.botdot.app.data.Mentions
 import dev.botdot.app.data.Pages
 import dev.botdot.app.data.Tile
 import dev.botdot.app.data.tr
@@ -88,7 +88,7 @@ fun AppCard(t: Tile, appData: AppData, api: Api?, botName: String, canChange: Bo
                     @Composable fun item(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, err: Boolean = false, go: () -> Unit) =
                         DropdownMenuItem(text = { Text(label, color = if (err) p.err else p.text) }, leadingIcon = { Icon(icon, contentDescription = null, tint = if (err) p.err else p.muted) }, onClick = { menu = false; go() })
                     item(Icons.Outlined.OpenInFull, tr("Open full screen")) { onFull() }
-                    if (canChange) item(Icons.Outlined.Edit, tr("Change it…")) { onChange("@${botName.takeIf { it.isNotEmpty() }?.let { Mentions.shortName(it) + "/" }.orEmpty()}${Mentions.shortName(t.title)} ") }
+                    if (canChange) item(Icons.Outlined.Edit, tr("Change it…")) { onChange(AppCards.changeWords(botName, t.title)) }
                     item(Icons.Outlined.History, tr("Versions")) {
                         val a = api ?: return@item tell(tr("Not connected to botdot"))
                         scope.launch { runCatching { a.viewFile(Pages.src(page.bot, page.slug)) }.onSuccess { v -> v.interactive?.let { versions = it } }.onFailure { tell(it.message ?: tr("Couldn't load")) } }

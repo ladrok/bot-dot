@@ -58,6 +58,15 @@ final class CompanySetupModel {
     func go(_ typed: String) async -> Bool { (try? await store.go(typed: typed))?.boolValue ?? false }
     func scratch(_ typed: String) async -> Bool { (try? await store.scratch(typed: typed))?.boolValue ?? false }
     func chiefChat() async -> String { (try? await store.chiefChat()) ?? "" }
+    /// The About and Team steps of a setup without the conversation: their taps are the shared layer's.
+    var steps: SetupSteps { store.steps }
+    func stepTo(_ step: String) { store.stepTo(to: step) }
+    func duplicate(_ bot: String) async { _ = try? await store.steps.duplicate(bot: bot) }
+    func connect(_ app: String) async -> URL? {
+        guard let address = try? await store.steps.connect(app: app), !address.isEmpty else { return nil }
+        return URL(string: address)
+    }
+    func pickable(_ kind: String) async -> [VaultItem] { (try? await store.steps.pickable(kind: kind)) ?? [] }
     func review() { store.review() }
     func back() { store.back() }
     func rename(_ key: String, _ name: String) { store.rename(key: key, name: name) }

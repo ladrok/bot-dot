@@ -30,6 +30,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlin.test.fail
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 /**
  * A project's setup as both phones draw it (CompanySetupDesk, #1366): the start screen, the conversation with the Chief
@@ -68,13 +70,16 @@ class CompanySetupDeskTest {
         return store to CompanySetupDesk(store, fake.api, backgroundScope)
     }
 
+    // A wait of real time, not of a count of tries: on a busy simulator a delay of 5 ms takes far longer, and 2000 of
+    // them ran past runTest's minute, which then failed the test without saying which wait never ended.
     private suspend fun TestScope.until(what: String, done: suspend () -> Boolean) {
-        repeat(2000) {
+        val since = TimeSource.Monotonic.markNow()
+        while (since.elapsedNow() < 20.seconds) {
             if (done()) return
             runCurrent()
             withContext(Dispatchers.Default) { delay(5) }
         }
-        fail("never: $what")
+        if (!done()) fail("never: $what")
     }
 
     private fun file(name: String, text: String) = OutgoingFile(name, text.length.toLong()) { Buffer().apply { writeString(text) } }
@@ -148,7 +153,11 @@ class CompanySetupDeskTest {
             val (_, desk) = desk(fake)
             runCurrent()
             val taps = List(2) { async(Dispatchers.Default) { desk.go("A kitchen app") } }
-            withContext(Dispatchers.Default) { while (fake.asked().none { it.path == "/company" }) delay(1); delay(20) }
+            // The first project is held until the other tap has lost (it returns at once) or, were both to win, asked for a
+            // second: a tap that waited out a fixed time could come after the first was made, and rightly go.
+            withContext(Dispatchers.Default) {
+                while (taps.none { it.isCompleted } && fake.asked().count { it.method == "POST" && it.path == "/company" } < 2) delay(1)
+            }
             held.complete(Unit)
             assertEquals(1, taps.awaitAll().count { it }, "round $round: one tap goes")
             assertEquals(1, fake.asked().count { it.method == "POST" && it.path == "/company" }, "round $round: one project")
@@ -353,8 +362,13 @@ class CompanySetupDeskTest {
 
     /** A botdot that keeps one project: a PATCH lays its fields over it, and each step's call answers it as botdot would. */
     private class Garden {
+        companion object { const val SWOT = """{"swot":{"strengths":["Fresh"],"firstTest":"Ask ten gardeners"}}""" }
         /** What botdot answers an ask for chips with: [now], unless a test answers with an older project. */
         var suggested: (() -> JsonObject)? = null
+        /** What botdot answers the SWOT with: [now] and the SWOT, unless a test holds it. */
+        var swotted: (suspend () -> JsonObject)? = null
+        /** What botdot adds to its answer to a save, for a test to see that answer taken. */
+        var patchedToo = "{}"
         var now = Api.JSON.parseToJsonElement("""{"id":"p2","name":"Garden","kind":"idea","phase":"setup","start":"A garden app"}""").jsonObject
         private fun with(more: String) = JsonObject(now + Api.JSON.parseToJsonElement(more).jsonObject).also { now = it }
         val fake = FakeBotdot { a ->
@@ -364,9 +378,9 @@ class CompanySetupDeskTest {
                     {"key":"who","question":"Who?","chips":["Gardeners","Kids"],"open":true},
                     {"key":"today","question":"Today?","chips":["By hand"],"open":true},
                     {"key":"why","question":"Why?","open":true},{"key":"signal","question":"90?","open":true},{"key":"test","question":"Test?","open":true}]}""").toString()
-                a.method == "PATCH" && a.path == "/company" -> 200 to with(a.body).toString()
+                a.method == "PATCH" && a.path == "/company" -> 200 to JsonObject(with(a.body) + Api.JSON.parseToJsonElement(patchedToo).jsonObject).toString()
                 a.method == "POST" && a.path == "/company/suggest" -> 200 to (suggested?.invoke() ?: now).toString()
-                a.method == "POST" && a.path == "/company/swot" -> 200 to with("""{"swot":{"strengths":["Fresh"],"firstTest":"Ask ten gardeners"}}""").toString()
+                a.method == "POST" && a.path == "/company/swot" -> 200 to (swotted?.invoke() ?: with(SWOT)).toString()
                 a.method == "POST" && a.path == "/company/stories/suggest" -> 200 to """{"stories":["Plant seeds","Water on time"],"group":"partners"}"""
                 a.method == "POST" && a.path == "/company/proposal" -> 200 to with("""{"proposal":[
                     {"key":"a","name":"Ada","description":"Plans beds","connects":["gmail","notion"],"routines":"Every morning","routinesOn":true,"asksFirst":"rules","preview":"Drafted the beds","logins":[{"need":"Seed shop"}]},
@@ -403,6 +417,7 @@ class CompanySetupDeskTest {
         assertTrue(saved.toString().contains("Kids; Schools"), "the picks saved as one answer")
         until("the answer before, over the question") { desk.state.value.steps?.about?.previous == "Kids" }
         until("the Chief's chips for the next question asked") { g.fake.asked().any { it.path == "/company/suggest" && it.body.contains("today") } }
+        assertTrue(g.fake.asked().none { it.path == "/company/swot" }, "no SWOT while questions are left: its answer, from before the save, would put back the project without it (#2383)")
         val asked = g.fake.asked()
         assertTrue(asked.indexOfFirst { it.method == "PATCH" } < asked.indexOfFirst { it.path == "/company/suggest" && it.body.contains("today") },
             "the answer saved before the next question's chips are asked, so their answer can't put back the project without it")
@@ -469,6 +484,34 @@ class CompanySetupDeskTest {
         until("an answer changed on the review") { desk.state.value.steps?.about?.rows?.single { it.key == "about:why" }?.value == "I love it" }
         desk.steps.buildTeam()
         until("the Team step") { desk.state.value.steps?.at == "team" }
+    }
+
+    @Test fun aSwotAnsweredLateKeepsWhatWasSavedMeanwhile() = runTest {
+        val g = Garden()
+        g.now = JsonObject(g.now + Api.JSON.parseToJsonElement("""{"about":[{"key":"who","answer":"Kids"},{"key":"today","answer":"By hand"},
+            {"key":"why","answer":"I garden"},{"key":"signal","answer":"Ten beds"},{"key":"test","answer":"Ask","open":false}],
+            "stories":[{"who":"users","items":[{"text":"Plant seeds"}]}]}""").jsonObject)
+        val held = CompletableDeferred<Unit>()
+        // The SWOT answered with the project as it was when asked, from before the date below was saved; botdot keeps it
+        // from then on, so a save's answer after it has it too.
+        g.swotted = {
+            val then = g.now
+            held.await()
+            val swot = Api.JSON.parseToJsonElement(Garden.SWOT).jsonObject
+            g.now = JsonObject(g.now + swot)
+            JsonObject(then + swot)
+        }
+        val (_, desk) = desk(g.fake, features = steps, c = g.now.toString())
+        runCurrent()
+        until("the stories") { desk.state.value.steps?.about?.screen == "stories" }
+        desk.steps.storiesDone()
+        until("the SWOT asked, on the way to the delivery date") { g.fake.asked().any { it.path == "/company/swot" } }
+        g.patchedToo = """{"name":"Garden 2"}"""
+        desk.steps.deliverOn("2027-03-04")
+        until("the date's save answered and taken, before the SWOT's answer") { desk.state.value.company?.name == "Garden 2" }
+        held.complete(Unit)
+        until("the SWOT") { desk.state.value.company?.swot != null }
+        assertEquals("2027-03-04", desk.state.value.company?.deliverBy, "the date saved while the SWOT was written stays (#2383)")
     }
 
     @Test fun theTeamStepsCardsSwitchRoutinesSetAsksFirstAndConnectTheirApps() = runTest {

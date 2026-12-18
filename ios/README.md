@@ -25,7 +25,7 @@ BotDot/           the app (app.botdot): the address and sign-in screens, Home (H
                   feed, send, Stop, waiting messages, files from Photos and Files, a failed send back in the box; a file
                   path in a reply opens in the viewer, MarkdownView(paths:); quick-answer choices and question boxes,
                   QuestionsBox, under the reply that asks, each answering its run), the Chief's chat (ChiefView: its
-                  conversations, what each message is about, 👍/👎 under the Chief's unasked messages, a bot's
+                  conversations and the latest three under its header, what each message is about, 👍/👎 under the Chief's unasked messages, a bot's
                   suggestion with Approve and Decline, question boxes under its newest reply), one message box for all
                   (Composer), a group's chat (GroupChatView: each member's reply under its own name, a tapped answer
                   with its question above it, the members at work with Stop all, who is next, Go on, waiting messages,
@@ -103,7 +103,7 @@ that builds it. A screen added on Android adds its row here. "Left" is part of #
 | `BotChatScreen` (`bot/{id}`) | Home's rows | `ChatView`: Reply to a task, "@" mentions and Quote, Steer, a task's steps, a reply's page chips and "Learned" chips |
 | `AnswerViewUi`, `AnswerCharts` (a reply's `ui` fence, ADR 264) | the replies of a bot's chat, the Chief's, a group's and a room | `AnswerView` and, one file per group, `AnswerLayout`, `AnswerText`, `AnswerData`, `AnswerCharts` (Swift Charts, with Data) and `AnswerMedia`, from the catalog `AnswerViewsLoad` asks of a botdot with `ui-catalog`; inputs, buttons and Send (`AnswerInputs`, `AnswerLive`, `ViewChats`) are #2336, the long tail (`AnswerTail`) #2337: until then one quiet line, and a heatmap its numbers as a table |
 | `PlanDock` | a chat at work | `ChatPlanDock` in a bot's chat and the Chief's, `PlanDock` in `GroupChatView` |
-| `ChiefScreen` (`chief/{id}`) | Home | `ChiefView`, with the mail draft card and its action chips (`MailCardView`), the questions' quick answers and a reply's page chips |
+| `ChiefScreen` (`chief/{id}`) | Home | `ChiefView`, with the mail draft card and its action chips (`MailCardView`), the questions' quick answers, a reply's page chips and the latest earlier chats under the header (`RecentChatsRow`); its chat counts as read only while it is loaded and on screen (`ChiefDesk` with `HomeStore.reading`) |
 | `GroupChatScreen` (`group/{id}`), `GroupSettingsScreen` | Home's group rows | `GroupChatView`, `GroupPanelView`; a new group from a bot's chat, its "+" (`NewGroupSheet`) |
 | `FilesScreen` (`files/{id}`), `DocumentViewer` | chats, settings, Home's ⋯ | `FilesView` with Move to… and Copy to… (`CarryView`), `ViewerView` with Export…, Keep up to date and On Board on a page (`PageBarView`), and Save to Google Docs in Export… |
 | `VaultScreen` (`vault`) | Settings | `VaultView`, from Home's ⋯ |

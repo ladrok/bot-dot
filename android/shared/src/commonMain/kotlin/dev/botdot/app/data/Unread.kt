@@ -80,8 +80,8 @@ object Unread {
         return bots.map { if (it.id == botId) it.copy(unread = n, firstUnread = first, readAt = at(it)) else it }
     }
 
-    /** An id this app makes up for itself at its start, so the server can tell two apps on one chat apart. */
-    fun appId(random: Random = Random): String = "android-" + CharArray(12) { "abcdefghijklmnopqrstuvwxyz0123456789"[random.nextInt(36)] }.concatToString()
+    /** An id this app ([app]: android, ios) makes up for itself at its start, so the server can tell two apps on one chat apart. */
+    fun appId(random: Random = Random, app: String = "android"): String = "$app-" + CharArray(12) { "abcdefghijklmnopqrstuvwxyz0123456789"[random.nextInt(36)] }.concatToString()
 }
 
 /**

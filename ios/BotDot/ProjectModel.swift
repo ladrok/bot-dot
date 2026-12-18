@@ -61,6 +61,13 @@ final class ProjectModel {
     func removeGoal(_ id: String) async { _ = try? await store.removeGoal(id: id) }
     /// A goal's Change, sent to the Chief: the id of the Chief chat it started, "" for none.
     func askGoalChange(_ id: String, _ text: String) async -> String { (try? await store.askGoalChange(id: id, text: text)) ?? "" }
+    /// A goal's "Show as", and a tick of its index-th step, or of Done (index nil) for a goal without steps.
+    func setGoalDisplay(_ id: String, _ display: String) async { _ = try? await store.setGoalDisplay(id: id, display: display) }
+    func tickGoal(_ id: String, _ index: Int?, _ done: Bool) async {
+        _ = try? await store.tickGoal(id: id, index: index.map { KotlinInt(int: Int32($0)) }, done: done)
+    }
+    /// The dispatch plan's Approve (true) or Stop, one at a time.
+    func answerDispatch(_ review: String, approve: Bool) async { _ = try? await store.answerDispatch(review: review, approve: approve) }
     /// What a Chief chat about a new bot starts with: the project's, or a team's.
     func newBotWords(_ team: String?) -> String { store.doNewBotWords(team: team) }
     /// A card's Remove stands as "Removed · Undo" for a few seconds before it is sent; Undo sends nothing (false: too late).

@@ -721,6 +721,7 @@
   "Not sent.": "Tidak terkirim.",
   "Allow the microphone to talk to botdot.": "Izinkan botdot memakai mikrofon untuk berbicara.",
   "Can't use the microphone. Allow it for botdot in Android's settings.": "Mikrofon tidak bisa dipakai. Izinkan untuk botdot di pengaturan Android.",
+  "Can't use the microphone. Allow it for botdot in the iPhone's Settings.": "Mikrofon tidak bisa dipakai. Izinkan untuk botdot di Pengaturan iPhone.",
   "Bot": "Bot",
   "Your own PC is away.": "PC sendiri terputus.",
   "Your own PC is away": "PC sendiri terputus",
@@ -786,5 +787,6 @@
   "Automatic choice": "Pilihan otomatis",
   "Not available": "Tidak tersedia",
   "Reading the files": "Membaca file",
-  "Available to this bot": "Tersedia untuk bot ini"
+  "Available to this bot": "Tersedia untuk bot ini",
+  "Width of the list": "Lebar daftar"
 }

@@ -767,6 +767,7 @@
   "Not sent.": "Non inviato.",
   "Allow the microphone to talk to botdot.": "Consenti a botdot di usare il microfono per parlare.",
   "Can't use the microphone. Allow it for botdot in Android's settings.": "Impossibile usare il microfono. Consentilo per botdot nelle impostazioni di Android.",
+  "Can't use the microphone. Allow it for botdot in the iPhone's Settings.": "Impossibile usare il microfono. Consentilo per botdot nelle Impostazioni dell'iPhone.",
   "Bot": "Bot",
   "Your own PC is away.": "Il tuo PC è offline.",
   "Your own PC is away": "Il tuo PC è offline",
@@ -832,5 +833,6 @@
   "Automatic choice": "Scelta automatica",
   "Not available": "Non disponibile",
   "Reading the files": "Leggo i file",
-  "Available to this bot": "Disponibile per questo bot"
+  "Available to this bot": "Disponibile per questo bot",
+  "Width of the list": "Larghezza dell'elenco"
 }

@@ -721,6 +721,7 @@
   "Not sent.": "보내지 못했어요.",
   "Allow the microphone to talk to botdot.": "말로 대화하려면 botdot에 마이크를 허용해 주세요.",
   "Can't use the microphone. Allow it for botdot in Android's settings.": "마이크를 쓸 수 없어요. Android 설정에서 botdot에 허용해 주세요.",
+  "Can't use the microphone. Allow it for botdot in the iPhone's Settings.": "마이크를 쓸 수 없어요. iPhone 설정에서 botdot에 허용해 주세요.",
   "Bot": "봇",
   "Your own PC is away.": "내 PC 연결이 끊겨 있어요.",
   "Your own PC is away": "내 PC 연결이 끊겨 있어요",
@@ -786,5 +787,6 @@
   "Automatic choice": "자동 선택",
   "Not available": "사용할 수 없음",
   "Reading the files": "파일 읽는 중",
-  "Available to this bot": "이 봇이 사용할 수 있는 기능"
+  "Available to this bot": "이 봇이 사용할 수 있는 기능",
+  "Width of the list": "목록 너비"
 }

@@ -1,11 +1,11 @@
-package dev.botdot.app.ui
+package dev.botdot.app.data
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
-/** The list beside the chat (#385): how wide the owner may drag it, and what that leaves the settings panel. */
+/** The list beside the chat (#385), on Android and the iPad (#2415): how wide the owner may drag it, and what that leaves the settings panel. */
 class ListWidthTest {
     @Test fun theListIsNeverNarrowerThan72OrWiderThan480() {
         assertEquals(72, ListWidth.fitting(20, window = 1400))

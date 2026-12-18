@@ -27,6 +27,8 @@ struct ChatView: View {
     @State private var said: (text: String?, count: Int) = (nil, 0)
     @State private var atBottom = true
     @State private var sentAt = 0
+    /// The run a jump went to, marked for a moment (NewReplies).
+    @State private var marked: String?
     @FocusState private var focused: Bool
 
     /// [words]: what its box starts with (a standup's Reply); nil, the box as it was.
@@ -80,7 +82,7 @@ struct ChatView: View {
     /// An empty chat (#727): its head and name, the box under them, its jobs under the box.
     private func empty(_ s: BotChatState) -> some View {
         EmptyChatView(name: s.bot?.name ?? name, color: s.bot?.color, state: s.bot?.state ?? "idle", outfit: s.bot?.outfit, jobs: s.jobs, onJob: model.runJob) {
-            Composer(box: model, placeholder: tr("Message"), focused: $focused) { sentAt += 1 }
+            Composer(box: model, placeholder: model.placeholder, focused: $focused) { sentAt += 1 }
         }
     }
 
@@ -133,7 +135,7 @@ struct ChatView: View {
                     if let s = model.state {
                         Color.clear.frame(height: 1).onAppear { model.loadOlder() }
                         ForEach(s.runs.reversed(), id: \.run.id) { r in
-                            RunRow(view: r, paths: s.opensFiles && r.run.linkFilePaths, stops: model.state?.boxStops == false, onStop: { model.stopRun(r.run.id) },
+                            RunRow(view: r, isNew: r.run.id == s.newFirst, paths: s.opensFiles && r.run.linkFilePaths, stops: model.state?.boxStops == false, onStop: { model.stopRun(r.run.id) },
                                    color: s.bot?.color, onAnswer: { await model.answer(r.run.id, $0) },
                                    onAnswers: { await model.answerQuestions(r.run.id, $0) },
                                    onDismiss: { await model.dismissChoices(r.run.id, $0) },
@@ -150,6 +152,8 @@ struct ChatView: View {
                                     RunMenu(view: r, replies: model.replies(r.run.id), onReply: { model.replyTo(r.run.id); focused = true },
                                             onQuote: { model.quote($0) })
                                 }
+                                .modifier(Marked(on: marked == r.run.id))
+                                .id(r.run.id)
                         }
                         waits(s)
                         if let sent = s.sent { Mine(text: sent.text, files: sent.attachments, waiting: true) }
@@ -181,6 +185,12 @@ struct ChatView: View {
                 guard on, atBottom else { return }
                 toEnd(scroll, after: .milliseconds(350))
             }
+            // A search match or a question opens the chat at its run; else at the "New" line (#2339).
+            .modifier(NewReplies(
+                jump: { home.jump.bot(botId: botId).map { run in { await model.goTo(run) ? run : nil } } },
+                arrive: { await model.arrive() },
+                toNew: { await model.reachNew() ? model.state?.newFirst : nil },
+                leave: { model.clearNew() }, scroll: scroll, marked: $marked))
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 6) {
                     if let plan = model.state?.plan {
@@ -188,7 +198,7 @@ struct ChatView: View {
                             .padding(.horizontal).padding(.top, 6)
                     }
                     if let replying = model.state?.replying { ReplyChip(text: replying, onClear: model.clearReply).padding(.horizontal) }
-                    Composer(box: model, placeholder: tr("Message"), focused: $focused) { sentAt += 1 }
+                    Composer(box: model, placeholder: model.placeholder, focused: $focused) { sentAt += 1 }
                 }
             }
         }
@@ -295,6 +305,8 @@ struct ReplyChip: View {
 /// One run: what started it on the owner's side, and what came of it on the bot's.
 struct RunRow: View {
     let view: RunView
+    /// The "New" line is at this run: above what started it, or, under the owner's own message, above the rest.
+    var isNew = false
     /// File paths in its reply open in the viewer.
     var paths = false
     /** Its working line has Stop (Send stays in the box while it works). */
@@ -315,12 +327,15 @@ struct RunRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            let mine = Unread.shared.mine(r: view.run)
+            if isNew && !mine { NewLineView(color: color) }
             // What started it: the notes it read, another bot's message or the Chief's task (folded), or the owner's words.
             if let notes = view.notes { NotesFoldView(notes: notes) }
             if let from = view.from { FromFoldView(fold: from) }
             if let asked = view.asked { Mine(text: asked, files: view.askedFiles, waiting: false, about: view.about) }
             if let chip = view.chip { Text(chip).font(.caption).foregroundStyle(.secondary) }
             ForEach(view.steered, id: \.id) { SteeredRow(steered: $0) }
+            if isNew && mine { NewLineView(color: color) }
             if let steps = view.steps, !view.working {
                 StepLineView(run: view.run, steps: steps, stops: false, onStop: onStop)
             }

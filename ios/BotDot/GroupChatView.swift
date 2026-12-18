@@ -11,7 +11,10 @@ struct GroupChatView: View {
     let name: String
     let figure: FigureDef?
     private let home: HomeStore
+    private let groupId: String
     @State private var model: GroupChatModel
+    /// The member's turn a jump went to, marked for a moment (NewReplies).
+    @State private var marked: String?
     /// A file under a reply, opened in the viewer.
     @State private var opening: DocumentView.Opening?
     @State private var atBottom = true
@@ -28,6 +31,7 @@ struct GroupChatView: View {
         self.name = name
         self.figure = figure
         self.home = home
+        self.groupId = groupId
         _model = State(initialValue: GroupChatModel(home: home, groupId: groupId))
     }
 
@@ -41,6 +45,8 @@ struct GroupChatView: View {
                             Text(s.empty).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: .infinity).padding()
                         }
                         ForEach(s.rows, id: \.id) { row in
+                            // The "New" line above the first new reply when the chat came on screen (#2339).
+                            if row.id == s.newFirst { NewLineView(color: row.reply?.color) }
                             if let m = row.message {
                                 GroupMessageRow(view: m, figure: figure, tints: tints(m.message.text)) { id in withAnimation { scroll.scrollTo(id, anchor: .center) } }.id(row.id)
                             } else if let r = row.reply {
@@ -49,6 +55,7 @@ struct GroupChatView: View {
                                     .answerFiles(bot: r.run.botId.isEmpty ? nil : r.run.botId, paths: r.run.linkFilePaths, open: r.run.botId.isEmpty ? nil : { path in
                                         opening = DocumentView.shared.ofPath(botId: r.run.botId, path: path, from: r.name, name: (path as NSString).lastPathComponent)
                                     })
+                                    .modifier(Marked(on: marked == row.id))
                                     .id(row.id)
                             } else if let f = row.fold {
                                 FoldRow(fold: f, figure: figure) { withAnimation { model.toggleFold(f.messageId) } }.id(row.id)
@@ -69,6 +76,13 @@ struct GroupChatView: View {
             .refreshable { await model.refresh() }
             .onChange(of: tailKey) { if atBottom { toEnd(scroll) } }
             .onChange(of: sentAt) { toEnd(scroll) }
+            // A search match or a question opens the chat at that member's turn, its fold opened; else at the "New" line (#2339).
+            .modifier(NewReplies(
+                covered: panel,
+                jump: { home.jump.group(groupId: groupId).map { run in { await model.goTo(run) ? run : nil } } },
+                arrive: { await model.arrive() },
+                toNew: { await model.reachNew() ? model.state?.newFirst : nil },
+                leave: { model.clearNew() }, scroll: scroll, marked: $marked))
             .safeAreaInset(edge: .bottom) { box }
         }
         .navigationBarTitleDisplayMode(.inline)
@@ -237,7 +251,7 @@ struct GroupReplyRow: View {
                 }
             }
             if !view.questions.isEmpty {
-                QuestionsBox(questions: view.questions, choices: view.questionChoices, onSend: onAnswers)
+                QuestionsBox(questions: view.questions, choices: view.questionChoices, of: view.questionsOf, onSend: onAnswers)
             }
             // Its hand-on gave no turn (a paused member, a bot outside the group, a writer that left): one faint line each.
             FaintLines(lines: view.noTurn, alignment: .leading)

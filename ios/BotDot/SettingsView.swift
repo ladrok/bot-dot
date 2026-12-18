@@ -38,6 +38,8 @@ final class SettingsModel {
     func openModels() async { try? await store.openModels() }
     func refreshModels() async { try? await store.refreshModels() }
     func readBots() async { try? await store.readBots() }
+    /// Everything read again: back from Accounts and keys, where a connection changes Claude's row and the models.
+    func reload() async { try? await store.load() }
     func setAdvanced(_ on: Bool) async { try? await store.setAdvanced(on: on) }
     func setLanguage(_ to: String) async { try? await store.setLanguage(to: to) }
     func setAutoUpdate(_ on: Bool) async { try? await store.setAutoUpdate(on: on) }
@@ -69,7 +71,7 @@ final class SettingsModel {
 }
 
 /// Settings, as Android's: one flat list, a row per setting and no helper text. Apps; with Advanced on Models
-/// (ModelSettingsView) and Proxy (ProxyView); Appearance; the language; Computer (ComputerRow); Usage; Backups; Claude's sign-in; Updates
+/// (ModelSettingsView) and Proxy (ProxyView); Appearance; the language; Computer (ComputerRow); Usage; Backups; Accounts and keys (AccountsKeysView); Updates
 /// with When, Update now and what the waiting version brings; Notifications; the Subscription of a managed account (in
 /// Safari); Feedback to the developers; Sign-ins; Advanced; with it Version; botdot's address; the privacy policy.
 struct SettingsView: View {
@@ -152,8 +154,12 @@ struct SettingsView: View {
             }
         }
         Section {
+            // Accounts and keys (#2329): Claude's sign-in and key, Mistral, Google.
             if let claude = state.claude {
-                LabeledContent("Claude", value: claude)
+                NavigationLink { AccountsKeysView(api: home.api) { Task { await model.reload() } } } label: {
+                    LabeledContent(tr("Accounts and keys"), value: claude)
+                }
+                .accessibilityIdentifier("accounts-keys")
             }
             if state.showsBackups { BackupsRow(model: model, state: state) }
             if let update = state.update { UpdatesRow(model: model, state: state, update: update) }

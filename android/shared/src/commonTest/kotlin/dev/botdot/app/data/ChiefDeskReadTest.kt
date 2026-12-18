@@ -27,7 +27,8 @@ import kotlinx.serialization.json.jsonObject
 
 /**
  * The Chief's chat reports itself read (ChiefDesk with a ReadReport, as Android's ChiefScreen with NewReplies, #2296):
- * only once the conversation picked is on screen, and not while it failed to load and shows Try again.
+ * only once the conversation picked is on screen and its "New" line is placed (arrive, #2339), and not while it
+ * failed to load and shows Try again.
  */
 class ChiefDeskReadTest {
     private class FakeBotdot(answer: suspend (method: String, path: String) -> Pair<Int, String>) {
@@ -80,6 +81,9 @@ class ChiefDeskReadTest {
         settle()
         assertEquals(emptyList(), fake.reported(), "not on screen yet: nothing is read")
         desk.start()
+        settle()
+        assertEquals(emptyList(), fake.reported(), "not before its line is placed")
+        desk.arrive()
         until("the chat is reported") { fake.reported().contains("chief:c1") }
         desk.stop()
         until("the report ends") { fake.reported().lastOrNull() == null && fake.reported().size > 1 }
@@ -96,6 +100,7 @@ class ChiefDeskReadTest {
         }
         val desk = desk(fake)
         desk.start()
+        desk.arrive()
         until("it failed") { desk.state.value.failed != null }
         settle()
         assertTrue(fake.reported().none { it != null }, "its new replies stay new: ${fake.reported()}")
@@ -115,8 +120,10 @@ class ChiefDeskReadTest {
         }
         val desk = desk(fake)
         desk.start()
+        desk.arrive()
         until("c1 is reported") { fake.reported().lastOrNull() == "chief:c1" }
         desk.open("c2")
+        desk.arrive()
         until("c2 is reported") { fake.reported().lastOrNull() == "chief:c2" }
         desk.open(null)
         until("a new chat reads nothing") { fake.reported().lastOrNull() == null }

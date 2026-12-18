@@ -3,7 +3,7 @@ import BotdotShared
 
 /// Settings → Models with Advanced on, as Android's ModelSelections (#2309, #2328): Selected models (the Default model,
 /// its Reasoning level and, from a server that has it, the Background model) with Refresh model list beside them, and
-/// the bots with their own model or level, each opening its settings. What each row says is the shared
+/// the bots with their own model or level, each opening its settings, then Accounts and keys (AccountsKeysView). What each row says is the shared
 /// AppSettingsState's; opening it reads the bots and a connected provider's model list again (AppSettingsDesk.openModels),
 /// and coming back to it the bots.
 struct ModelSettingsView: View {
@@ -20,6 +20,11 @@ struct ModelSettingsView: View {
                 }
                 selected(state)
                 ownModels(state)
+                // Accounts and keys, under the models as on Android (#2329): a connection made there adds its models.
+                Section {
+                    NavigationLink(tr("Accounts and keys")) { AccountsKeysView(api: home.api) { Task { await model.reload() } } }
+                        .accessibilityIdentifier("accounts-keys")
+                }
             }
         }
         .navigationTitle(tr("Models"))
@@ -107,7 +112,7 @@ private struct ModelPickerLink: View {
     }
 }
 
-private struct ModelPickerList: View {
+struct ModelPickerList: View {
     let title: String
     let selected: String
     let options: [Option]

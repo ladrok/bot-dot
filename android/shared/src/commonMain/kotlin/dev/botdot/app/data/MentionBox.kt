@@ -6,7 +6,40 @@ package dev.botdot.app.data
  * and the pages, tiles and projects a botdot that takes them hands to the run), the suggestions for what is typed and
  * the text once one is picked. [chat]: a bot's id, or [Mentions.CHIEF]; in a group's chat its [groupKey], with [groupId].
  */
-class MentionBox(private val store: Store, private val chat: String, private val groupId: String?) {
+class MentionBox(private val store: Store, private val chat: String, private val groupId: String?, private val api: Api? = null) {
+    private var fileMentions: FileMentions? = null
+
+    /**
+     * Files for "@" (#604, Android's rememberFileMentions): only in a bot's own chat, with [api], on a botdot whose
+     * `features` have [Mentions.FILE_MENTIONS]; null elsewhere.
+     */
+    private fun files(): FileMentions? {
+        val a = api ?: return null
+        if (groupId != null || chat == Mentions.CHIEF) return null
+        if (store.version.value.value?.features?.contains(Mentions.FILE_MENTIONS) != true) return null
+        return fileMentions ?: FileMentions(find = { q -> a.searchFiles(chat, q).results }, list = { d -> a.workspace(chat, d.apiRoot, d.path).entries })
+            .also { fileMentions = it }
+    }
+
+    /** The files and folders for the text typed before the cursor ([FileMentions.look]); empty where the box has none. */
+    @Throws(Exception::class)
+    suspend fun lookFiles(typed: String): FileMentions.View = files()?.look(typed) ?: FileMentions.View()
+
+    /** A folder row tapped: it opens, and the text says so ("@reports/"); null when no "@" is typed there. */
+    fun enterFolder(text: String, cursor: Int, row: FileMentions.Row): Mentions.Picked? =
+        files()?.enter(text, cursor.coerceIn(0, text.length), row)?.let { Mentions.Picked(it.first, it.second, false) }
+
+    /** The folder header's back: up one folder, or from a place's top to "@". */
+    fun backFolder(text: String, cursor: Int): Mentions.Picked? =
+        files()?.back(text, cursor.coerceIn(0, text.length))?.let { Mentions.Picked(it.first, it.second, false) }
+
+    /** A file or folder picked: its [mention] and a space in place of the "@" and what was typed after it. */
+    fun putFile(text: String, cursor: Int, mention: String): Mentions.Picked? =
+        files()?.put(text, cursor.coerceIn(0, text.length), mention)?.let { Mentions.Picked(it.first, it.second, false) }
+
+    /** The folder opened, as its mention (a tap on the header's path); null at a place's top. */
+    fun folderSelf(): String? = files()?.self()
+
     /**
      * Who and what can be mentioned here; null until the bots are read. In a group's chat ([groupId]) its members, and
      * "@all" on a botdot that knows it (Android's GroupChatScreen); else every bot with the Chief first, and the skills.

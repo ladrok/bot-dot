@@ -63,6 +63,7 @@ class ProjectDeskTest {
     /** [reads]: the Store reads from [fake] too, so a project read again reaches it. */
     private fun TestScope.desk(fake: FakeBotdot, features: List<String> = all, c: String = kitchen, reads: Boolean = false, wait: suspend (Long) -> Unit = { delay(it) }): Pair<Store, ProjectDesk> {
         val store = Store(backgroundScope, MutableStateFlow(if (reads) fake.api else null))
+        runCurrent() // the Store takes its botdot first, and starts from nothing: what is set here comes after (#2402)
         store.version.set(VersionInfo(features = features))
         store.bots.set(listOf(
             bot("""{"id":"b1","name":"Ada","description":"Plans"}"""),
@@ -707,16 +708,11 @@ class ProjectDeskTest {
         val fake = FakeBotdot { a ->
             when {
                 a.method == "POST" -> answer
-                a.path == "/version" -> 200 to """{"features":[${(all + BoardCanvas.FEATURE).joinToString(",") { "\"$it\"" }}]}"""
                 a.method == "GET" && a.path.startsWith("/company") -> { reads++; 500 to """{"error":"Can't read it."}""" }
                 else -> 200 to "{}"
             }
         }
-        val (store, desk) = desk(fake, reads = true)
-        // The Store reads the project on its own as the desk starts looking (it asks /version, then the project, which fails here and says
-        // so). Counting from the /version ask left that read to land after `before` was taken, so it was counted as tidy's own: wait for
-        // the project's read to be over, as it is once its failure is said.
-        until("the Store's own read of the project is over") { store.company.error.value != null }
+        val (_, desk) = desk(fake, all + BoardCanvas.FEATURE, reads = true)
         runCurrent()
         val before = reads
         assertEquals("", desk.tidy(), "refused: no chat to open")
@@ -739,7 +735,6 @@ class ProjectDeskTest {
         val fake = FakeBotdot { a ->
             when {
                 a.method == "PUT" && a.path.endsWith("/company/layout") -> if (refuse) 400 to """{"error":"Too big"}""" else 200 to kitchen
-                a.path == "/version" -> 200 to """{"features":[${(all + BoardCanvas.FEATURE).joinToString(",") { "\"$it\"" }}]}"""
                 a.method == "GET" && a.path.startsWith("/company") -> { reads++; 200 to kitchen }
                 else -> 200 to "{}"
             }
@@ -764,7 +759,6 @@ class ProjectDeskTest {
         val fake = FakeBotdot { a ->
             when {
                 a.method == "PUT" && a.path.endsWith("/company/layout") -> if (refuse) 400 to """{"error":"Too big"}""" else 200 to kitchen
-                a.path == "/version" -> 200 to """{"features":[${(all + BoardCanvas.FEATURE).joinToString(",") { "\"$it\"" }}]}"""
                 else -> 200 to kitchen
             }
         }

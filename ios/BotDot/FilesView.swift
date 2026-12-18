@@ -1,34 +1,62 @@
 import PhotosUI
-import QuickLook
 import SwiftUI
 import UniformTypeIdentifiers
 import BotdotShared
 
-/// Files on the iPhone (#1368), as Android's: one folder of a bot's, the Chief's or a project's files, folders first in
-/// the order picked under Sort. At the top: the place (on botdot, the computer, each project, what is kept in mind)
-/// and search in every place. A folder opens as the next screen, a file in the viewer; press and hold an entry for
-/// what it can do; + uploads from Photos or Files, or makes a folder. A computer that is off starts only on a tap.
+/// Files on the iPhone (#1368, #2350), as Android's: one folder of a bot's, the Chief's or a project's files, folders
+/// first in the order picked under Sort, as a list or a grid with pictures as themselves. At the top: the place (on
+/// botdot, the computer, each project with its bots, what is kept in mind, New project) and search in every place. A
+/// folder opens as the next screen, a file in the viewer; press and hold an entry for what it can do, or Select to pick
+/// several, with All and a bar of Move, Copy, Share and Delete; + uploads from Photos or Files, a whole folder, or makes
+/// a folder. A computer that is off starts only on a tap.
 struct FilesView: View {
     let at: FilesPlace
     @State private var model: FilesModel
     @State private var photos: [PhotosPickerItem] = []
     @State private var picking = false
-    @State private var importing = false
+    @State private var importing: Importing?
     @State private var naming: Naming?
     @State private var typed = ""
-    @State private var deleting: (entry: WorkspaceEntry, words: String)?
+    @State private var deleting: (entries: [WorkspaceEntry], words: String)?
     @State private var sharing: SharedFile?
     /// Move to… or Copy to… on screen.
     @State private var carrying: CarryDesk?
     /// The file asked for on the way in, opened once over the folder.
     @State private var opened: DocumentView.Opening?
     @State private var fileOpened = false
+    /// A project's Bots…: its name and the bots picked so far.
+    @State private var members: Members?
+    @State private var deletingProject: (name: String, words: String)?
 
-    /// A name asked for: a new folder, or an entry's new name.
+    /// A name asked for: a new folder, a new project, or an entry's new name.
     private enum Naming: Identifiable {
         case folder
+        case project
         case rename(WorkspaceEntry)
-        var id: String { if case .rename(let e) = self { return "rename:" + e.path } else { return "folder" } }
+        var id: String {
+            switch self {
+            case .folder: "folder"
+            case .project: "project"
+            case .rename(let e): "rename:" + e.path
+            }
+        }
+        var title: String {
+            switch self {
+            case .folder: tr("New folder")
+            case .project: tr("New project")
+            case .rename: tr("Rename")
+            }
+        }
+        var button: String { if case .rename = self { tr("Rename") } else { tr("Make") } }
+    }
+
+    /// What Files picks on the phone: files, or one whole folder.
+    private enum Importing { case files, folder }
+
+    struct Members: Identifiable {
+        let project: String
+        var picked: Set<String>
+        var id: String { project }
     }
 
     init(api: Api, at: FilesPlace) {
@@ -38,28 +66,44 @@ struct FilesView: View {
 
     var body: some View {
         content
-            .navigationTitle(model.state?.title ?? at.name)
+            .navigationTitle(model.state.map { $0.selecting ? $0.selectedWords : $0.title } ?? at.name)
             .navigationBarTitleDisplayMode(.inline)
+            .navigationBarBackButtonHidden(model.state?.selecting == true)
             .toolbar { toolbar }
-            .modifier(Searching(on: model.state?.searches == true, query: Binding(get: { model.state?.query ?? "" }, set: { model.files.search(query: $0) })))
+            .modifier(Searching(on: model.state?.searches == true && model.state?.selecting != true,
+                                query: Binding(get: { model.state?.query ?? "" }, set: { model.files.search(query: $0) })))
             .refreshable { await model.refresh() }
             .overlay(alignment: .bottom) { Notice(text: $model.notice) }
-            .alert(naming.map { if case .folder = $0 { tr("New folder") } else { tr("Rename") } } ?? "", isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } })) {
+            .alert(naming?.title ?? "", isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } })) {
                 TextField(tr("Name"), text: $typed)
                 Button(tr("Cancel"), role: .cancel) { naming = nil }
-                Button(naming.map { if case .folder = $0 { tr("Make") } else { tr("Rename") } } ?? "") { name() }
+                Button(naming?.button ?? "") { name() }
                     .disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty)
             }
             .alert(tr("Delete?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
                 Button(tr("Cancel"), role: .cancel) { deleting = nil }
                 Button(tr("Delete"), role: .destructive) {
-                    if let e = deleting?.entry { Task { await model.delete(e) } }
+                    if let list = deleting?.entries { Task { await model.delete(list) } }
                     deleting = nil
                 }
             } message: {
                 Text(deleting?.words ?? "")
             }
-            .sheet(item: $sharing) { ShareSheet(url: $0.url) }
+            .alert(tr("Delete?"), isPresented: Binding(get: { deletingProject != nil }, set: { if !$0 { deletingProject = nil } })) {
+                Button(tr("Cancel"), role: .cancel) { deletingProject = nil }
+                Button(tr("Delete"), role: .destructive) {
+                    if let name = deletingProject?.name { Task { await model.deleteProject(name) } }
+                    deletingProject = nil
+                }
+            } message: {
+                Text(deletingProject?.words ?? "")
+            }
+            .sheet(item: $members) { m in
+                ProjectBotsSheet(project: m.project, bots: model.state?.eligible ?? [], picked: m.picked) { picked in
+                    Task { await model.setBots(m.project, Array(picked)) }
+                }
+            }
+            .sheet(item: $sharing) { ShareSheet(urls: $0.urls) }
             .sheet(isPresented: Binding(get: { carrying != nil }, set: { if !$0 { carrying = nil } })) {
                 if let desk = carrying {
                     CarryView(desk: desk) { Task { await model.carried(desk) } }
@@ -68,8 +112,15 @@ struct FilesView: View {
             .onChange(of: photos) { pick(photos) }
             // A picker presented from the menu's button: one placed in a Menu doesn't open reliably.
             .photosPicker(isPresented: $picking, selection: $photos, matching: .any(of: [.images, .videos]))
-            .fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
-                if case .success(let urls) = result {
+            // One importer for files and a folder: two on one view, only the last opens.
+            .fileImporter(isPresented: Binding(get: { importing != nil }, set: { if !$0 { importing = nil } }),
+                          allowedContentTypes: importing == .folder ? [.folder] : [.item],
+                          allowsMultipleSelection: importing != .folder) { result in
+                let folder = importing == .folder
+                guard case .success(let urls) = result else { return }
+                if folder, let url = urls.first {
+                    Task { await uploadFolder(url) }
+                } else {
                     let copies = urls.map { ($0.lastPathComponent, Self.copied($0)) }
                     Task { await model.upload(copies.compactMap(\.1), unread: copies.filter { $0.1 == nil }.map(\.0)) }
                 }
@@ -109,101 +160,223 @@ struct FilesView: View {
                     Button(tr("Try again")) { model.files.retrySearch() }
                 }
             case .entries:
-                List {
-                    // Keyed by place and path: a search finds the same path in more than one place.
-                    ForEach(s.shown.indices.map { (key: s.shownAt[$0] + "\u{0}" + s.shown[$0].path, i: $0) }, id: \.key) { k in row(s, k.i, s.shown[k.i]) }
+                // Keyed by place and path: a search finds the same path in more than one place.
+                let keyed = s.shown.indices.map { (key: s.shownAt[$0] + "\u{0}" + s.shown[$0].path, i: $0) }
+                if s.grid {
+                    ScrollView {
+                        if let busy = model.progress { Text(busy).font(.footnote).foregroundStyle(.secondary).padding(.horizontal) }
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 108), spacing: 12)], spacing: 12) {
+                            ForEach(keyed, id: \.key) { k in cell(s, k.i, s.shown[k.i]) }
+                        }
+                        .padding(12)
+                    }
+                } else {
+                    List {
+                        if let busy = model.progress { Text(busy).font(.footnote).foregroundStyle(.secondary) }
+                        ForEach(keyed, id: \.key) { k in row(s, k.i, s.shown[k.i]) }
+                    }
+                    .listStyle(.plain)
                 }
-                .listStyle(.plain)
             }
         } else {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
+    /// One entry of the list: a tap opens it, or while picking picks it.
     @ViewBuilder
     private func row(_ s: FilesState, _ i: Int, _ e: WorkspaceEntry) -> some View {
-        let label = EntryRow(name: e.name, detail: s.detail(i: Int32(i)), icon: Self.icon(s.kind(e: e)))
-        Group {
-            if e.type == "folder" {
-                NavigationLink(value: FilesPlace(owner: at.owner, name: at.name, place: s.shownAt[i], path: e.path)) { label }
-            } else if e.type == "file" {
-                NavigationLink(value: s.opening(i: Int32(i))) { label }
+        let kind = s.kind(e: e)
+        let label = EntryRow(name: e.name, detail: s.detail(i: Int32(i)), icon: Self.icon(kind), tint: Self.tint(kind))
+        entry(s, i, e) {
+            if s.selecting {
+                HStack(spacing: 12) {
+                    Image(systemName: s.selected.contains(e.path) ? "checkmark.circle.fill" : "circle")
+                        .foregroundStyle(s.selected.contains(e.path) ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
+                    label
+                }
             } else {
                 label
             }
         }
-        .contextMenu { if s.found == nil { actions(s, i, e) } }
+        .listRowBackground(s.selected.contains(e.path) ? Color.accentColor.opacity(0.12) : nil)
+    }
+
+    /// One card of the grid: a picture as itself, else its icon, with its name under it.
+    @ViewBuilder
+    private func cell(_ s: FilesState, _ i: Int, _ e: WorkspaceEntry) -> some View {
+        let on = s.selected.contains(e.path)
+        entry(s, i, e) {
+            VStack(spacing: 6) {
+                Color(.systemBackground)
+                    .aspectRatio(1.2, contentMode: .fit)
+                    .overlay { Thumb(model: model, src: s.thumb(i: Int32(i)), at: e.at, icon: Self.icon(s.kind(e: e)), tint: Self.tint(s.kind(e: e))) }
+                    .clipShape(.rect(cornerRadius: 8))
+                Text(e.name).font(.caption).lineLimit(2).multilineTextAlignment(.center).foregroundStyle(.primary)
+            }
+            .padding(8)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(on ? Color.accentColor.opacity(0.18) : Color(.secondarySystemBackground), in: .rect(cornerRadius: 12))
+            .overlay(alignment: .topTrailing) {
+                if s.selecting {
+                    Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary)).padding(6)
+                }
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// An entry's tap and its press: a folder opens as the next screen, a file in the viewer; while picking, a tap picks.
+    @ViewBuilder
+    private func entry<L: View>(_ s: FilesState, _ i: Int, _ e: WorkspaceEntry, @ViewBuilder label: () -> L) -> some View {
+        Group {
+            if s.selecting {
+                Button { model.files.toggle(path: e.path) } label: { label() }
+                    .accessibilityAddTraits(s.selected.contains(e.path) ? .isSelected : [])
+            } else if e.type == "folder" {
+                NavigationLink(value: FilesPlace(owner: at.owner, name: at.name, place: s.shownAt[i], path: e.path, grid: s.grid)) { label() }
+            } else if e.type == "file" {
+                NavigationLink(value: s.opening(i: Int32(i))) { label() }
+            } else {
+                label()
+            }
+        }
+        .contextMenu { if s.selects && !s.selecting { actions(s, i, e) } }
         .accessibilityIdentifier("entry-" + e.name)
     }
 
-    /// What the entry can do where it is (FilesExplorer.can).
+    /// What the entry can do where it is (FilesExplorer.can), Select first.
     @ViewBuilder
     private func actions(_ s: FilesState, _ i: Int, _ e: WorkspaceEntry) -> some View {
         let can = s.can(e: e)
+        Button { model.files.toggle(path: e.path) } label: { Label(tr("Select"), systemImage: "checkmark.circle") }
         if can.rename { Button { typed = e.name; naming = .rename(e) } label: { Label(tr("Rename"), systemImage: "pencil") } }
         if can.download {
             Button {
                 Task { if let url = await model.saved(s.opening(i: Int32(i))) { sharing = SharedFile(url: url) } }
             } label: { Label(tr("Share…"), systemImage: "square.and.arrow.up") }
         }
-        if can.move { Button { carrying = model.carry(true, e) } label: { Label(tr("Move to…"), systemImage: "folder") } }
-        if can.copies { Button { carrying = model.carry(false, e) } label: { Label(tr("Copy to…"), systemImage: "doc.on.doc") } }
+        if can.move { Button { carrying = model.carry(true, [e]) } label: { Label(tr("Move to…"), systemImage: "folder") } }
+        if can.copies { Button { carrying = model.carry(false, [e]) } label: { Label(tr("Copy to…"), systemImage: "doc.on.doc") } }
         if can.keep { Button { Task { await model.keep(e, true) } } label: { Label(tr("Keep in mind"), systemImage: "pin") } }
         if can.unpin { Button { Task { await model.keep(e, false) } } label: { Label(tr("Unpin"), systemImage: "pin.slash") } }
         if can.delete {
-            Button(role: .destructive) {
-                Task { if let words = await model.deleteWords(e) { deleting = (e, words) } }
-            } label: { Label(tr("Delete"), systemImage: "trash") }
+            Button(role: .destructive) { ask(deleting: [e]) } label: { Label(tr("Delete"), systemImage: "trash") }
         }
     }
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItemGroup(placement: .topBarTrailing) {
-            if let s = model.state {
-                if s.path.isEmpty, s.placeChoices.count > 1 {
+        if let s = model.state, s.selecting {
+            ToolbarItem(placement: .topBarLeading) {
+                Button { model.files.clearSelection() } label: { Label(tr("Clear the selection"), systemImage: "xmark") }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(tr("All")) { model.files.selectAll() }
+            }
+            ToolbarItemGroup(placement: .bottomBar) {
+                let bar = s.bar
+                let chosen = s.chosen
+                Button { carrying = model.carry(true, chosen) } label: { Label(tr("Move"), systemImage: "folder") }.disabled(!bar.move)
+                Spacer()
+                Button { carrying = model.carry(false, chosen) } label: { Label(tr("Copy"), systemImage: "doc.on.doc") }.disabled(!bar.copies)
+                Spacer()
+                Button { Task { await share(s, chosen) } } label: { Label(tr("Share…"), systemImage: "square.and.arrow.up") }.disabled(!bar.download)
+                Spacer()
+                Button(role: .destructive) { ask(deleting: chosen) } label: { Label(tr("Delete"), systemImage: "trash") }.disabled(!bar.delete)
+            }
+        } else {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                if let s = model.state {
+                    if s.path.isEmpty, s.placeChoices.count > 1 || s.makesProjects { places(s) }
                     Menu {
-                        ForEach(s.placeChoices, id: \.self) { p in
-                            Button { model.files.go(place: p) } label: {
-                                if p == s.place { Label(s.placeName(of: p), systemImage: "checkmark") } else { Text(s.placeName(of: p)) }
+                        ForEach(FilesExplorer.Sort.allCases, id: \.self) { o in
+                            Button { model.files.sort(by: o) } label: {
+                                if o == s.sort { Label(o.label, systemImage: "checkmark") } else { Text(o.label) }
                             }
                         }
-                    } label: {
-                        Label(s.placeName, systemImage: "externaldrive")
-                    }
-                    .accessibilityIdentifier("files-place")
-                }
-                Menu {
-                    ForEach(FilesExplorer.Sort.allCases, id: \.self) { o in
-                        Button { model.files.sort(by: o) } label: {
-                            if o == s.sort { Label(o.label, systemImage: "checkmark") } else { Text(o.label) }
+                        Divider()
+                        Button { model.files.setGrid(on: !s.grid) } label: {
+                            Label(s.grid ? tr("List") : tr("Grid"), systemImage: s.grid ? "list.bullet" : "square.grid.2x2")
                         }
-                    }
-                } label: {
-                    Label(tr("Sort"), systemImage: "arrow.up.arrow.down")
-                }
-                if s.writesHere {
-                    Menu {
-                        Button { picking = true } label: { Label(tr("Photos"), systemImage: "photo") }
-                        Button { importing = true } label: { Label(tr("Files"), systemImage: "folder") }
-                        Button { typed = ""; naming = .folder } label: { Label(tr("New folder"), systemImage: "folder.badge.plus") }
                     } label: {
-                        Label(tr("Add"), systemImage: model.busy ? "hourglass" : "plus")
+                        Label(tr("Sort"), systemImage: "arrow.up.arrow.down")
                     }
-                    .accessibilityIdentifier("files-add")
+                    .accessibilityIdentifier("files-sort")
+                    if s.writesHere, model.progress == nil {
+                        Menu {
+                            Button { picking = true } label: { Label(tr("Photos"), systemImage: "photo") }
+                            Button { importing = .files } label: { Label(tr("Upload files"), systemImage: "doc.badge.plus") }
+                            Button { importing = .folder } label: { Label(tr("Upload folder"), systemImage: "folder.badge.plus") }
+                            Button { typed = ""; naming = .folder } label: { Label(tr("New folder"), systemImage: "plus.rectangle.on.folder") }
+                        } label: {
+                            Label(tr("Add"), systemImage: model.busy ? "hourglass" : "plus")
+                        }
+                        .accessibilityIdentifier("files-add")
+                    }
                 }
             }
         }
+    }
+
+    /// The place menu: each place, what is kept in mind with how many; New project and each project's bots where a bot
+    /// makes projects.
+    private func places(_ s: FilesState) -> some View {
+        Menu {
+            ForEach(s.placeChoices, id: \.self) { p in
+                Button { model.files.go(place: p) } label: {
+                    if p == s.place { Label(s.placeName(of: p), systemImage: "checkmark") } else { Text(s.placeName(of: p)) }
+                    if p == FilesExplorer.shared.KEPT, s.keptCount > 0 { Text("\(s.keptCount)") }
+                }
+            }
+            if s.makesProjects {
+                Divider()
+                ForEach(s.places.compactMap { WorkspaceFiles.shared.projectOf(root: $0) }, id: \.self) { name in
+                    Menu {
+                        Button { members = Members(project: name, picked: Set(s.botsOf(name: name))) } label: { Label(tr("Bots…"), systemImage: "person.2") }
+                        Button(role: .destructive) { Task { if let words = await model.deleteProjectWords(name) { deletingProject = (name, words) } } } label: {
+                            Label(tr("Delete project"), systemImage: "trash")
+                        }
+                    } label: {
+                        Text(name)
+                        Text(s.members(name: name))
+                    }
+                }
+                Button { typed = ""; naming = .project } label: { Label(tr("New project"), systemImage: "folder.badge.plus") }
+            }
+        } label: {
+            Label(s.placeName, systemImage: "externaldrive")
+        }
+        .accessibilityIdentifier("files-place")
     }
 
     private func name() {
         let n = typed
         switch naming {
         case .folder: Task { await model.makeFolder(n) }
+        case .project:
+            Task { if let made = await model.newProject(n) { members = Members(project: made.name, picked: Set(made.bots)) } }
         case .rename(let e): Task { await model.rename(e, to: n) }
         case nil: break
         }
         naming = nil
+    }
+
+    /// The question before [list] goes: one is counted, several asked about together.
+    private func ask(deleting list: [WorkspaceEntry]) {
+        guard !list.isEmpty else { return }
+        Task { if let words = await model.deleteWords(list) { deleting = (list, words) } }
+    }
+
+    /// Share… for what is picked: each file saved on the phone, then the share sheet with all of them.
+    private func share(_ s: FilesState, _ chosen: [WorkspaceEntry]) async {
+        var urls: [URL] = []
+        for (i, e) in s.shown.enumerated() where e.type == "file" && chosen.contains(e) {
+            if let url = await model.saved(s.opening(i: Int32(i))) { urls.append(url) }
+        }
+        model.files.clearSelection()
+        if !urls.isEmpty { sharing = SharedFile(urls: urls) }
     }
 
     /// Photos picked: each saved in the app's storage under a name of its kind, then uploaded.
@@ -230,6 +403,38 @@ struct FilesView: View {
         }
     }
 
+    /// A whole folder picked in Files (#576): its files listed (the shared layer refuses more than one upload takes,
+    /// before anything is copied), the folder copied into the app's storage, then uploaded with its folders.
+    private func uploadFolder(_ url: URL) async {
+        guard url.startAccessingSecurityScopedResource() else { model.notice = tr("Couldn't read that file."); return }
+        let name = url.lastPathComponent
+        let copy = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathComponent(name)
+        let listed = Self.files(in: url, upTo: Int(WorkspaceFiles.shared.MAX_FOLDER_FILES) + 1)
+        let fits = listed.count <= Int(WorkspaceFiles.shared.MAX_FOLDER_FILES)
+        let copied = fits
+            && (try? FileManager.default.createDirectory(at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)) != nil
+            && (try? FileManager.default.copyItem(at: url, to: copy)) != nil
+        url.stopAccessingSecurityScopedResource()
+        defer { try? FileManager.default.removeItem(at: copy.deletingLastPathComponent()) }
+        if fits, !copied { model.notice = tr("Couldn't read that file."); return }
+        let paths = listed.map { copy.appendingPathComponent($0.dir).appendingPathComponent($0.name).path }
+        await model.uploadFolder(name, paths: paths, names: listed.map { $0.name }, dirs: listed.map { $0.dir })
+    }
+
+    /// The files in [folder] and its folders, each with the folder it is in inside it ("" at its top), at most [limit].
+    private static func files(in folder: URL, upTo limit: Int) -> [(name: String, dir: String)] {
+        guard let walk = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.isDirectoryKey]) else { return [] }
+        let top = folder.standardizedFileURL.pathComponents.count
+        var out: [(name: String, dir: String)] = []
+        for case let f as URL in walk {
+            if (try? f.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true { continue }
+            let parts = f.standardizedFileURL.pathComponents.dropFirst(top)
+            out.append((f.lastPathComponent, parts.dropLast().joined(separator: "/")))
+            if out.count >= limit { break }
+        }
+        return out
+    }
+
     /// A file picked in Files, copied into the app's storage (it is read as it is sent), with its own name.
     private static func copied(_ url: URL) -> (URL, String)? {
         guard url.startAccessingSecurityScopedResource() else { return nil }
@@ -246,13 +451,26 @@ struct FilesView: View {
     /// An entry's icon by its kind, as Android's.
     static func icon(_ kind: FilesExplorer.Kind) -> String {
         switch kind {
-        case .folder: "folder"
+        case .folder: "folder.fill"
         case .lock: "lock"
         case .link: "link"
         case .sheet: "tablecells"
         case .image: "photo"
         case .doc: "doc.text"
         case .file: "doc"
+        }
+    }
+
+    /// An entry's icon's colour by its kind, as Android's and the web page's: folders amber, sheets green, pictures
+    /// blue; the system's colours, so each reads in light and dark.
+    static func tint(_ kind: FilesExplorer.Kind) -> AnyShapeStyle {
+        switch kind {
+        case .folder: AnyShapeStyle(Color.orange)
+        case .lock: AnyShapeStyle(.tertiary)
+        case .link: AnyShapeStyle(.secondary)
+        case .sheet: AnyShapeStyle(Color.green)
+        case .image: AnyShapeStyle(Color.blue)
+        case .doc, .file: AnyShapeStyle(.primary)
         }
     }
 }
@@ -262,10 +480,11 @@ struct EntryRow: View {
     let name: String
     let detail: String
     let icon: String
+    var tint: AnyShapeStyle = AnyShapeStyle(.secondary)
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: icon).frame(width: 28).foregroundStyle(.secondary)
+            Image(systemName: icon).frame(width: 28).foregroundStyle(tint)
             VStack(alignment: .leading, spacing: 2) {
                 Text(name).lineLimit(1)
                 if !detail.isEmpty { Text(detail).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
@@ -273,6 +492,65 @@ struct EntryRow: View {
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// A grid card's picture: the file itself when botdot makes it small enough ([src]), else its icon.
+private struct Thumb: View {
+    let model: FilesModel
+    let src: String?
+    let at: String?
+    let icon: String
+    let tint: AnyShapeStyle
+    @State private var image: UIImage?
+
+    var body: some View {
+        ZStack {
+            Image(systemName: icon).font(.largeTitle).foregroundStyle(tint)
+            if let image { Image(uiImage: image).resizable().scaledToFill().frame(maxWidth: .infinity, maxHeight: .infinity).clipped() }
+        }
+        .accessibilityHidden(true)
+        .task(id: (src ?? "") + "\u{0}" + (at ?? "")) {
+            image = nil
+            guard let src, let path = await model.thumbnail(src, at: at) else { return }
+            image = await Task.detached { UIImage(contentsOfFile: path)?.preparingThumbnail(of: CGSize(width: 320, height: 320)) }.value
+        }
+    }
+}
+
+/// A project's Bots…: the bots that use the computer, each picked or not; Save sets them.
+private struct ProjectBotsSheet: View {
+    let project: String
+    let bots: [Bot]
+    @State var picked: Set<String>
+    let onSave: (Set<String>) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List(bots, id: \.id) { b in
+                Button {
+                    if picked.contains(b.id) { picked.remove(b.id) } else { picked.insert(b.id) }
+                } label: {
+                    HStack {
+                        Text(b.name).foregroundStyle(.primary)
+                        Spacer()
+                        if picked.contains(b.id) { Image(systemName: "checkmark").foregroundStyle(.tint) }
+                    }
+                    .contentShape(.rect)
+                }
+                .accessibilityAddTraits(picked.contains(b.id) ? .isSelected : [])
+            }
+            .navigationTitle(tr("Bots in {name}", ["name": project]))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(tr("Save")) { onSave(picked); dismiss() }.disabled(picked.isEmpty)
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
     }
 }
 
@@ -303,300 +581,24 @@ struct Notice: View {
     }
 }
 
-/// A file saved for the share sheet.
+/// Files saved for the share sheet: one, or the selection's.
 struct SharedFile: Identifiable {
-    let url: URL
-    var id: URL { url }
+    let urls: [URL]
+    init(url: URL) { urls = [url] }
+    init(urls: [URL]) { self.urls = urls }
+    var url: URL { urls[0] }
+    var id: [URL] { urls }
 }
 
-/// The system's share sheet for one file (Save to Files, AirDrop, another app).
+/// The system's share sheet for files (Save to Files, AirDrop, another app).
 struct ShareSheet: UIViewControllerRepresentable {
-    let url: URL
+    let urls: [URL]
+    init(url: URL) { urls = [url] }
+    init(urls: [URL]) { self.urls = urls }
 
     func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        UIActivityViewController(activityItems: urls, applicationActivities: nil)
     }
 
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
-}
-
-/// The document viewer (#1368), as Android's: a file opened full screen. Text and code with line numbers, a CSV as a
-/// table (find, and a tap on a column's name sorts by it), and pictures, PDFs and the kinds the app doesn't draw in
-/// the phone's own previewer (QuickLook). The ⋯ menu copies its text and shares the file.
-struct ViewerView: View {
-    let opening: DocumentView.Opening
-    @Environment(\.openURL) var openURL
-    /// The feed's tile ticks, for a page's blocks read again while it is open.
-    @Environment(\.tileTicks) var tileTicks
-    // Not private: the interactive page's part of the view is in InteractivePageView.swift.
-    @State var model: ViewerModel
-    @State var sharing: SharedFile?
-    /// An interactive page: its frame alone, the bars hidden; its versions' sheet.
-    @State var full = false
-    @State var versions = false
-    /// Export…'s formats, and Keep up to date's sheet (with what was entered when a save failed).
-    @State var exporting = false
-    @State var keeping: KeepDraft?
-
-    init(api: Api, opening: DocumentView.Opening) {
-        self.opening = opening
-        _model = State(initialValue: ViewerModel(api: api, opening: opening))
-    }
-
-    var body: some View {
-        content
-            .navigationTitle(opening.name)
-            .navigationSubtitle(model.viewer.subtitle(view: model.viewed?.view))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                if let v = model.viewed?.view {
-                    Menu {
-                        if let text = v.text { Button { UIPasteboard.general.string = text } label: { Label(tr("Copy text"), systemImage: "doc.on.doc") } }
-                        if v.downloadable {
-                            Button { Task { if let url = await model.fetch() { sharing = SharedFile(url: url) } } } label: { Label(tr("Share…"), systemImage: "square.and.arrow.up") }
-                        }
-                        if model.exports { Button { exporting = true } label: { Label(tr("Export…"), systemImage: "arrow.down.doc") } }
-                    } label: {
-                        Label(tr("More"), systemImage: "ellipsis.circle")
-                    }
-                }
-            }
-            .overlay(alignment: .bottom) { Notice(text: $model.notice) }
-            .safeAreaInset(edge: .top) {
-                if let bar = model.bar, bar.shown, let page = model.viewed?.view?.page, let desk = model.pageDesk {
-                    PageBarView(bar: bar, desk: desk) { keeping = desk.draft() ?? KeepDraft.companion.of(page: page) }
-                }
-            }
-            .onChange(of: model.bar?.reopen) { _, draft in
-                if let draft { keeping = draft; model.pageDesk?.reopened() }
-            }
-            .confirmationDialog(tr("Export…"), isPresented: $exporting) {
-                ForEach(DocumentExport.shared.FORMATS, id: \.first) { f in
-                    Button(f.second as String? ?? "") { Task { if let url = await model.export(f.first as String? ?? "") { sharing = SharedFile(url: url) } } }
-                }
-                // Save to Google Docs (#351): connected, it saves and opens the Doc; not yet, Google's sign-in opens.
-                if model.docs != nil {
-                    Button(model.docsLabel.isEmpty ? "Google Docs" : "Google Docs · \(model.docsLabel)") {
-                        Task { if let url = await model.saveToGoogleDocs() { openURL(url) } }
-                    }
-                }
-                Button(tr("Cancel"), role: .cancel) {}
-            }
-            .sheet(item: $keeping) { draft in
-                if let page = model.viewed?.view?.page {
-                    KeepSheet(page: page, from: opening.from, draft: draft) { d in model.pageDesk?.keep(draft: d) }
-                }
-            }
-            .sheet(item: $sharing) { ShareSheet(url: $0.url) }
-            .sheet(isPresented: $versions) {
-                if let site = model.viewed?.site {
-                    VersionsSheet(title: opening.name, site: site,
-                                  onShow: { n in versions = false; Task { await model.show(version: n == Int(site.current) ? nil : n) } },
-                                  onCurrent: { n in versions = false; Task { await model.setVersion(n) } })
-                }
-            }
-            .toolbar(full ? .hidden : .visible, for: .navigationBar)
-            .task { await model.load(); model.follow(tileTicks) }
-            .onDisappear { model.unfollow() }
-    }
-
-    @ViewBuilder
-    private var content: some View {
-        if let viewed = model.viewed {
-            switch viewed.pane {
-            case .notFound:
-                ContentUnavailableView(tr("File not found"), systemImage: "doc.questionmark")
-            case .computerOff:
-                ContentUnavailableView {
-                    Label(tr("The computer is off"), systemImage: "power")
-                } actions: {
-                    if opening.botId != nil {
-                        Button(tr("Start the computer")) { Task { await model.startComputer() } }.buttonStyle(.borderedProminent)
-                    }
-                }
-            case .pcAway:
-                ContentUnavailableView(tr("Your own PC is away"), systemImage: "desktopcomputer", description: Text(viewed.failed ?? ""))
-            case .interactive:
-                if let site = viewed.site { interactive(site) }
-            case .failed:
-                ContentUnavailableView(tr("Couldn't open it"), systemImage: "exclamationmark.triangle", description: Text(viewed.failed ?? ""))
-            case .loading:
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-            case .tooLarge:
-                ContentUnavailableView(tr("Too large to bring out of the computer"), systemImage: "externaldrive.badge.exclamationmark")
-            case .pdf, .noPreview, .image:
-                Previewed(model: model)
-            case .text:
-                text(viewed)
-            }
-        } else {
-            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-    }
-
-    @ViewBuilder
-    private func text(_ viewed: Viewed) -> some View {
-        let v = viewed.view!
-        VStack(spacing: 0) {
-            if !viewed.switches.isEmpty {
-                Picker("", selection: $model.mode) {
-                    ForEach(viewed.switches, id: \.self) { Text(viewed.modeLabel(mode: $0)).tag($0) }
-                }
-                .pickerStyle(.segmented).padding(.horizontal).padding(.vertical, 6)
-            }
-            if v.truncated {
-                Text(tr("Too large to show whole. Showing its start (up to 1 MB or 1,000 lines)."))
-                    .font(.footnote).padding(10).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(.orange.opacity(0.15), in: .rect(cornerRadius: 10)).padding(.horizontal)
-            }
-            if viewed.table(mode: model.mode) {
-                CsvTable(viewer: model.viewer, text: v.text ?? "")
-            } else if viewed.rendered(mode: model.mode), let parts = model.blocks?.parts ?? v.parts {
-                // A bot's page with blocks: its Markdown and its blocks drawn (Android's PageParts).
-                ScrollView { PagePartsView(parts: parts).textSelection(.enabled).padding() }
-            } else if viewed.rendered(mode: model.mode) {
-                ScrollView { MarkdownView(text: v.text ?? "").textSelection(.enabled).padding() }
-            } else {
-                Lines(lines: model.viewer.lines(text: v.text ?? ""))
-            }
-        }
-    }
-}
-
-/// Text and code: monospace, each line with its number.
-struct Lines: View {
-    let lines: [String]
-
-    var body: some View {
-        ScrollView([.vertical, .horizontal]) {
-            LazyVStack(alignment: .leading, spacing: 2) {
-                ForEach(Array(lines.enumerated()), id: \.offset) { i, line in
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Text("\(i + 1)").foregroundStyle(.tertiary).frame(minWidth: CGFloat(String(lines.count).count) * 9, alignment: .trailing)
-                        Text(line.isEmpty ? " " : line).textSelection(.enabled).fixedSize()
-                    }
-                    .font(.caption.monospaced())
-                }
-            }
-            .padding(12)
-        }
-        .accessibilityIdentifier("viewer-lines")
-    }
-}
-
-/// A CSV as a table (DocumentView.table): find in it, and a tap on a column's name sorts by it, again the other way.
-struct CsvTable: View {
-    let viewer: DocumentViewer
-    let text: String
-    @State private var find = ""
-    @State private var sort: (col: Int, up: Bool)?
-
-    var body: some View {
-        let t = viewer.table(text: text, sortCol: Int32(sort?.col ?? -1), ascending: sort?.up ?? true, find: find)
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                TextField(tr("Find in table"), text: $find).textFieldStyle(.roundedBorder)
-                Text(viewer.tableCount(t: t)).font(.caption).foregroundStyle(.secondary)
-            }
-            .padding(.horizontal).padding(.vertical, 6)
-            ScrollView([.vertical, .horizontal]) {
-                Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
-                    GridRow {
-                        Text("")
-                        ForEach(0..<Int(t.cols), id: \.self) { c in
-                            Button { tap(c) } label: {
-                                Text((c < t.head.count ? t.head[c] : "") + arrow(c)).bold().lineLimit(2).frame(width: 140, alignment: .leading)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    Divider()
-                    ForEach(0..<t.rows.count, id: \.self) { i in
-                        let cells = viewer.rowCells(t: t, i: Int32(i))
-                        GridRow {
-                            Text("\(viewer.rowNumber(t: t, i: Int32(i)))").font(.caption.monospaced()).foregroundStyle(.tertiary)
-                            ForEach(0..<Int(t.cols), id: \.self) { c in
-                                Text(c < cells.count ? cells[c] : "").lineLimit(3).frame(width: 140, alignment: .leading)
-                            }
-                        }
-                    }
-                }
-                .font(.subheadline)
-                .padding(12)
-                if t.rows.isEmpty { Text(tr("Nothing found.")).foregroundStyle(.secondary).padding() }
-            }
-        }
-        .accessibilityIdentifier("viewer-table")
-    }
-
-    private func arrow(_ c: Int) -> String {
-        guard let sort, sort.col == c else { return "" }
-        return sort.up ? " ▲" : " ▼"
-    }
-
-    private func tap(_ c: Int) {
-        if sort?.col != c { sort = (c, true) } else if sort?.up == true { sort = (c, false) } else { sort = nil }
-    }
-}
-
-/// A picture, a PDF or another kind of file in the phone's own previewer, once the file is saved on the phone; a kind
-/// QuickLook can't show says so, with Share.
-struct Previewed: View {
-    let model: ViewerModel
-    @State private var url: URL?
-    @State private var tried = false
-    @State private var sharing: SharedFile?
-
-    var body: some View {
-        Group {
-            if let url, QLPreviewController.canPreview(url as NSURL) {
-                QuickLookPreview(url: url).ignoresSafeArea(edges: .bottom).accessibilityIdentifier("viewer-preview")
-            } else if tried {
-                ContentUnavailableView {
-                    Label(tr("No preview for this kind of file"), systemImage: "doc")
-                } actions: {
-                    if let url { Button(tr("Share…")) { sharing = SharedFile(url: url) }.buttonStyle(.borderedProminent) }
-                }
-            } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-        }
-        .sheet(item: $sharing) { ShareSheet(url: $0.url) }
-        .task {
-            url = await model.fetch()
-            tried = true
-        }
-    }
-}
-
-/// QuickLook's previewer for one file, in the viewer's place.
-struct QuickLookPreview: UIViewControllerRepresentable {
-    let url: URL
-
-    func makeCoordinator() -> Source { Source(url: url) }
-
-    func makeUIViewController(context: Context) -> QLPreviewController {
-        let controller = QLPreviewController()
-        controller.dataSource = context.coordinator
-        return controller
-    }
-
-    func updateUIViewController(_ controller: QLPreviewController, context: Context) {
-        if context.coordinator.url != url {
-            context.coordinator.url = url
-            controller.reloadData()
-        }
-    }
-
-    final class Source: NSObject, QLPreviewControllerDataSource {
-        var url: URL
-        init(url: URL) { self.url = url }
-        func numberOfPreviewItems(in controller: QLPreviewController) -> Int { 1 }
-        func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> QLPreviewItem { url as NSURL }
-    }
-}
-
-extension EnvironmentValues {
-    /// The Store's tile ticks (the feed's `dashboard`), for a page's blocks read again while it is open.
-    @Entry var tileTicks: TileTicks? = nil
 }

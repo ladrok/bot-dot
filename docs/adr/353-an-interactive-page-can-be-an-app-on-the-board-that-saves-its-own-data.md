@@ -33,7 +33,7 @@ The owner wants to ask the Chief of Staff for "a to-do list for groceries and er
 - A page that saves something it should not (a secret the owner typed) puts it in botdot's data folder, like any other of the owner's data there; it is never sent to a bot unless the owner mentions the page, and it is never in a message to a model by itself.
 - Two devices that save at the same moment: the last save wins, as any page's would; the apps tell the other devices, so the loser sees the winner's data at once.
 - A card per interactive page on the Board runs a bot's script on the Board's page all the time it is open (it ran only in the viewer before): the same sandbox, the same files, but more often. A machine that does not want that does not put the page on the Board.
-- iOS draws the tile as before (no `app`-aware code) until its catch-up ([#1355](https://github.com/ladrok/bot-dot/issues/1355)); it never receives a message from a frame it does not draw. An older web page or app ignores `app`. Android draws it since #2227 (below).
+- iOS drew the tile as before (no `app`-aware code) until its catch-up ([#1355](https://github.com/ladrok/bot-dot/issues/1355)); it draws the card as Android does since [#2347](https://github.com/ladrok/bot-dot/issues/2347), on the same shared `AppData`. An older web page or app ignores `app`. Android draws it since #2227 (below).
 - The web page's full-screen view of the page is the same app: it is handed the data and its saves are kept the same way.
 
 ## Amendment: Android draws the card (#2227, 2026-12-11)

@@ -249,16 +249,16 @@ fun FilesScreen(app: BotDotApp, ownerId: String, startRoot: String = "", startPa
         val r = root
         act(tr("upload the folder")) { a ->
             val folder = withContext(Dispatchers.IO) { PickedFolder.read(context.contentResolver, tree) }
-            if (folder.tooMany) return@act tell(tr("{name} has more than {n} files: upload at most that many at a time.", "name" to folder.name, "n" to String.format(java.util.Locale.ROOT, "%,d", WorkspaceFiles.MAX_FOLDER_FILES)))
+            if (folder.tooMany) return@act tell(FilesExplorer.folderTooManyWords(folder.name))
             val top = a.makeWorkspaceFolder(ownerId, into, folder.name, r, free = true)
             var missed = 0
             try {
                 folder.files.forEachIndexed { i, f ->
-                    busy = tr("Uploading {name}: {i} of {n}", "name" to folder.name, "i" to i + 1, "n" to folder.files.size)
+                    busy = FilesExplorer.folderProgressWords(folder.name, i + 1, folder.files.size)
                     runCatching { a.uploadToWorkspace(context.contentResolver, f.uri, ownerId, WorkspaceFiles.folderDir(top, f.dir), r, made = true) }.onError { missed++ }
                 }
             } finally { busy = null }
-            tell(if (missed > 0) tr("{name}: {failed} of {n} files didn't upload.", "name" to folder.name, "failed" to missed, "n" to folder.files.size) else tr("Uploaded {name}", "name" to folder.name))
+            tell(FilesExplorer.folderDoneWords(folder.name, missed, folder.files.size))
         }
     }
 
@@ -348,11 +348,12 @@ fun FilesScreen(app: BotDotApp, ownerId: String, startRoot: String = "", startPa
         },
         bottomBar = {
             if (selecting) Row(Modifier.fillMaxWidth().background(p.panel).navigationBarsPadding().padding(vertical = Space.s8), horizontalArrangement = Arrangement.SpaceEvenly) {
-                val cans = chosen.map { can(it) }
-                BarButton(Icons.AutoMirrored.Outlined.DriveFileMove, tr("Move"), cans.isNotEmpty() && cans.all { it.move }) { startCarry(true, chosen) }
-                BarButton(Icons.Outlined.ContentCopy, tr("Copy"), cans.isNotEmpty() && cans.all { it.copy }) { startCarry(false, chosen) }
-                BarButton(Icons.Outlined.FileDownload, tr("Download"), cans.any { it.download }) { download(chosen); selected = emptySet() }
-                BarButton(Icons.Outlined.Delete, tr("Delete"), cans.isNotEmpty() && cans.all { it.delete }, danger = true) { delete(chosen) }
+                // What the bar offers is the shared layer's (FilesExplorer.bar), as on the iPhone.
+                val bar = FilesExplorer.bar(chosen.map { can(it) })
+                BarButton(Icons.AutoMirrored.Outlined.DriveFileMove, tr("Move"), bar.move) { startCarry(true, chosen) }
+                BarButton(Icons.Outlined.ContentCopy, tr("Copy"), bar.copy) { startCarry(false, chosen) }
+                BarButton(Icons.Outlined.FileDownload, tr("Download"), bar.download) { download(chosen); selected = emptySet() }
+                BarButton(Icons.Outlined.Delete, tr("Delete"), bar.delete, danger = true) { delete(chosen) }
             }
         },
         floatingActionButton = {

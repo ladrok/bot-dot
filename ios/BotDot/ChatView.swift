@@ -2,11 +2,15 @@ import SwiftUI
 import BotdotShared
 
 /// A bot's chat, as Android's: its runs, oldest at the top, each the owner's message and the bot's reply in
-/// Markdown; what waits until the bot is free; the message on its way; the message box (Composer).
+/// Markdown; the notes that wait, what it watches, what waits until the bot is free; the message on its way; the
+/// message box (Composer). Empty, the box stands in the middle under its head and name (EmptyChatView). Its top bar:
+/// its name opens its settings, then its Files, its screen and its scheduled jobs where it has them, and "+".
 struct ChatView: View {
     let name: String
     let home: HomeStore
     let botId: String
+    /// What its heads are drawn from: Home's, else the one the app was built with.
+    let figure: FigureDef?
     /// A file path tapped in a reply: opened in the viewer.
     @State private var opening: DocumentView.Opening?
     @State private var model: ChatModel
@@ -16,21 +20,113 @@ struct ChatView: View {
     /// A "Learned" chip's tap: the bot's scheduled jobs, or its settings.
     @State private var learnedJobs = false
     @State private var learnedSkill: SkillFocus?
+    /// The top bar: its settings, its Files, its computer's screen, and what that screen said on closing.
+    @State private var settings = false
+    @State private var files: FilesPlace?
+    @State private var screen = false
+    @State private var said: (text: String?, count: Int) = (nil, 0)
     @State private var atBottom = true
     @State private var sentAt = 0
     @FocusState private var focused: Bool
 
     /// [words]: what its box starts with (a standup's Reply); nil, the box as it was.
-    init(home: HomeStore, botId: String, name: String, words: String? = nil) {
+    init(home: HomeStore, botId: String, name: String, words: String? = nil, figure: FigureDef? = nil) {
         self.name = name
         self.home = home
         self.botId = botId
+        self.figure = figure ?? HomeModel.bundledFigure
         let m = ChatModel(home: home, botId: botId)
         if let words { m.fill(words) }
         _model = State(initialValue: m)
     }
 
     var body: some View {
+        Group {
+            if let s = model.state, s.empty { empty(s) } else { chat }
+        }
+        .environment(\.chatFigure, figure)
+        .navigationTitle(name)
+        .toolbar { toolbar }
+        .sheet(isPresented: $makingGroup) {
+            if let bot = model.state?.bot {
+                NewGroupSheet(home: home, bot: bot, others: GroupMaker.shared.others(bots: allBots, bot: bot)) {
+                    group = GroupRoute(groupId: $0.id, name: $0.name)
+                }
+            }
+        }
+        .navigationDestination(item: $group) { g in GroupChatView(home: home, groupId: g.groupId, name: g.name, figure: figure) }
+        .navigationDestination(isPresented: $learnedJobs) { JobsView(home: home, botId: botId, figure: figure) }
+        .navigationDestination(item: $learnedSkill) { f in BotSettingsView(home: home, botId: botId, figure: figure, focusSkill: f.skill ?? "") }
+        .navigationDestination(isPresented: $settings) { BotSettingsView(home: home, botId: botId, figure: figure) }
+        .navigationDestination(item: $files) { FilesView(api: home.api, at: $0) }
+        .navigationDestination(isPresented: $screen) {
+            if let bot = model.state?.bot { ScreenView(home: home, botId: botId, name: ComputerScreen.shared.title(bot: bot)) { said = ($0, said.count + 1) } }
+        }
+        // A file path in a reply opens in the viewer (#251), as on Android; a web address in the browser.
+        .environment(\.openURL, OpenURLAction { url in
+            guard let path = MarkdownKt.filePathOf(link: url.absoluteString.removingPercentEncoding ?? url.absoluteString) else { return .systemAction }
+            openPath(path)
+            return .handled
+        })
+        .replyFiles(api: home.api, from: name, opening: $opening)
+        .navigationDestination(item: $opening) { ViewerView(api: home.api, opening: $0) }
+        .navigationBarTitleDisplayMode(.inline)
+        .modifier(NoticeOverlay(notice: model.state?.notice, count: Int(model.state?.noticeCount ?? 0)))
+        .modifier(NoticeOverlay(notice: said.text, count: said.count))
+        .task { model.start() }
+        .onDisappear { model.stop() }
+    }
+
+    /// An empty chat (#727): its head and name, the box under them, its jobs under the box.
+    private func empty(_ s: BotChatState) -> some View {
+        EmptyChatView(name: s.bot?.name ?? name, color: s.bot?.color, state: s.bot?.state ?? "idle", outfit: s.bot?.outfit, jobs: s.jobs, onJob: model.runJob) {
+            Composer(box: model, placeholder: tr("Message"), focused: $focused) { sentAt += 1 }
+        }
+    }
+
+    /// The top bar: the bot's head and name open its settings; its Files, its screen, its jobs (a dot when one waits for
+    /// the OK), and "+" for a new group.
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .principal) {
+            Button { settings = true } label: {
+                HStack(spacing: 6) {
+                    if let figure, let bot = model.state?.bot {
+                        FigureView(drawing: FigurePaint.shared.figure(def: figure, color: bot.color, state: bot.state, outfit: bot.outfit, dark: true))
+                            .frame(width: 24, height: 24)
+                    }
+                    Text(model.state?.bot?.name ?? name).font(.headline).lineLimit(1)
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(tr("Settings"))
+            .accessibilityIdentifier("chat-title")
+        }
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            if let s = model.state {
+                if s.showsFiles {
+                    Button { files = FilesPlace(owner: botId, name: s.bot?.name ?? name) } label: { Image(systemName: "folder") }
+                        .accessibilityLabel(tr("Files"))
+                }
+                if s.showsScreen {
+                    Button { screen = true } label: { Image(systemName: "desktopcomputer") }.accessibilityLabel(tr("Its screen"))
+                }
+                if s.hasJobs {
+                    Button { learnedJobs = true } label: {
+                        Image(systemName: "clock").overlay(alignment: .topTrailing) {
+                            if s.jobsWait { Circle().fill(.red).frame(width: 7, height: 7).offset(x: 3, y: -2) }
+                        }
+                    }
+                    .accessibilityLabel(tr("Scheduled jobs"))
+                }
+            }
+            if model.state?.bot != nil, canMakeGroup {
+                Button { makingGroup = true } label: { Image(systemName: "plus") }.accessibilityLabel(tr("New group"))
+            }
+        }
+    }
+
+    private var chat: some View {
         ScrollViewReader { scroll in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 14) {
@@ -55,15 +151,7 @@ struct ChatView: View {
                                             onQuote: { model.quote($0) })
                                 }
                         }
-                        ForEach(s.started, id: \.id) { q in Mine(text: q.text, files: q.attachments, waiting: true, about: CardEdit.shared.about(ref: q.card)) }
-                        ForEach(s.queued, id: \.id) { q in
-                            VStack(alignment: .trailing, spacing: 4) {
-                                Mine(text: q.text, files: q.attachments, waiting: true, about: CardEdit.shared.about(ref: q.card))
-                                if q.steering { Text(tr("Steering…")).font(.caption).foregroundStyle(.secondary) }
-                                else { Button(tr("Take back")) { model.takeBack(q) }.font(.caption) }
-                            }
-                            .frame(maxWidth: .infinity, alignment: .trailing)
-                        }
+                        waits(s)
                         if let sent = s.sent { Mine(text: sent.text, files: sent.attachments, waiting: true) }
                     } else {
                         ProgressView().frame(maxWidth: .infinity)
@@ -104,37 +192,19 @@ struct ChatView: View {
                 }
             }
         }
-        .navigationTitle(name)
-        .toolbar {
-            if model.state?.bot != nil, canMakeGroup {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { makingGroup = true } label: { Image(systemName: "plus") }.accessibilityLabel(tr("New group"))
-                }
-            }
-        }
-        .sheet(isPresented: $makingGroup) {
-            if let bot = model.state?.bot {
-                NewGroupSheet(home: home, bot: bot, others: GroupMaker.shared.others(bots: allBots, bot: bot)) {
-                    group = GroupRoute(groupId: $0.id, name: $0.name)
-                }
-            }
-        }
-        .navigationDestination(item: $group) { g in GroupChatView(home: home, groupId: g.groupId, name: g.name, figure: nil) }
-        .navigationDestination(isPresented: $learnedJobs) { JobsView(home: home, botId: botId, figure: nil) }
-        .navigationDestination(item: $learnedSkill) { f in BotSettingsView(home: home, botId: botId, figure: nil, focusSkill: f.skill ?? "") }
-        // A file path in a reply opens in the viewer (#251), as on Android; a web address in the browser.
-        .environment(\.openURL, OpenURLAction { url in
-            guard let path = MarkdownKt.filePathOf(link: url.absoluteString.removingPercentEncoding ?? url.absoluteString) else { return .systemAction }
-            openPath(path)
-            return .handled
-        })
-        .replyFiles(api: home.api, from: name, opening: $opening)
-        .navigationDestination(item: $opening) { ViewerView(api: home.api, opening: $0) }
-        .navigationBarTitleDisplayMode(.inline)
-        .modifier(NoticeOverlay(notice: model.state?.notice, count: Int(model.state?.noticeCount ?? 0)))
-        .task { model.start() }
-        .onDisappear { model.stop() }
     }
+    /// Under the runs, as on Android: the notes that wait, what it watches, then the owner's messages whose turn came
+    /// and those that wait, each with Steer (ADR 040) and Take back.
+    @ViewBuilder
+    private func waits(_ s: BotChatState) -> some View {
+        if let notes = s.notes {
+            NotesFoldView(notes: notes, foot: s.notesFoot, onRunNow: s.runsNotes ? { model.runNotes() } : nil)
+        }
+        if !s.watches.isEmpty { WatchChipsView(watches: s.watches) { model.stopWatch($0) } }
+        ForEach(s.started, id: \.id) { (q: Queued) in Mine(text: q.text, files: q.attachments, waiting: true, about: CardEdit.shared.about(ref: q.card)) }
+        ForEach(s.queued, id: \.id) { (q: Queued) in WaitingRow(q: q, steers: s.steers, onSteer: { model.steer(q) }, onTakeBack: { model.takeBack(q) }) }
+    }
+
     /// A path in the bot's folder, from a reply's link or an answer view's file: opened in the viewer.
     private func openPath(_ path: String) {
         opening = DocumentView.shared.ofPath(botId: botId, path: path, from: name, name: (path as NSString).lastPathComponent)
@@ -182,6 +252,28 @@ struct RunMenu: View {
     }
 }
 
+/// The owner's message that waits until the bot is free: Steer beside Take back where botdot has it (ADR 040), and
+/// "Steering…" until the run read it.
+struct WaitingRow: View {
+    let q: Queued
+    let steers: Bool
+    let onSteer: () -> Void
+    let onTakeBack: () -> Void
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 4) {
+            Mine(text: q.text, files: q.attachments, waiting: true, about: CardEdit.shared.about(ref: q.card))
+            HStack(spacing: 12) {
+                if steers && q.steering { Text(tr("Steering…")).foregroundStyle(.secondary) }
+                else if steers { Button(tr("Steer"), action: onSteer) }
+                Button(tr("Take back"), action: onTakeBack)
+            }
+            .font(.caption)
+        }
+        .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+}
+
 /// Above the message box while a reply is picked: what it replies to, and ✕.
 struct ReplyChip: View {
     let text: String
@@ -218,42 +310,64 @@ struct RunRow: View {
     var onLearned: (LearnedChip) -> Void = { _ in }
     /// A page chip under its reply opens that page in the viewer.
     var onPage: (PageRef) -> Void = { _ in }
+    /// "More" opened its folded reply.
+    @State private var more = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            // What started it: the notes it read, another bot's message or the Chief's task (folded), or the owner's words.
+            if let notes = view.notes { NotesFoldView(notes: notes) }
+            if let from = view.from { FromFoldView(fold: from) }
             if let asked = view.asked { Mine(text: asked, files: view.askedFiles, waiting: false, about: view.about) }
             if let chip = view.chip { Text(chip).font(.caption).foregroundStyle(.secondary) }
+            ForEach(view.steered, id: \.id) { SteeredRow(steered: $0) }
             if let steps = view.steps, !view.working {
                 StepLineView(run: view.run, steps: steps, stops: false, onStop: onStop)
             }
-            if view.working {
-                if let draft = view.draft, !draft.isEmpty { MarkdownView(text: draft, paths: paths, draft: true) }
-                if let steps = view.steps {
-                    StepLineView(run: view.run, steps: steps, stops: stops, onStop: onStop)
-                } else {
-                    HStack {
-                        ProgressView().controlSize(.small)
-                        Text(view.line).font(.callout).foregroundStyle(.secondary).lineLimit(2)
-                        if stops { Spacer(); Button(tr("Stop"), action: onStop).font(.callout) }
-                    }
-                }
-            } else if let reply = view.reply, !reply.isEmpty {
-                MarkdownView(text: reply, paths: paths)
-            } else if let ended = view.ended {
-                Text(ended).foregroundStyle(view.problem ? .red : .secondary)
-            }
-            ReplyFilesView(files: view.files)
-            ForEach(view.pages, id: \.slug) { page in PageChip(page: page) { onPage(page) } }
-            ForEach(Array(view.learned.enumerated()), id: \.offset) { (_, chip: LearnedChip) in
-                if chip.opens != nil {
-                    Button { onLearned(chip) } label: { LearnedChipLabel(text: chip.text) }.buttonStyle(.plain)
-                } else {
-                    LearnedChipLabel(text: chip.text)
-                }
+            // A reply between bots folds to one line (#413); any other stands with its time under it.
+            if let fold = view.exchange {
+                ExchangeFoldView(fold: fold, footer: view.footer) { theirs }
+            } else {
+                theirs
+                if !view.working && !view.footer.isEmpty { Text(view.footer).font(.caption).foregroundStyle(.tertiary) }
             }
             if !view.choices.isEmpty { Choices(choices: view.choices, yes: Int(view.yes), color: color, canDismiss: view.canDismiss, dismissed: view.dismissed, onAnswer: onAnswer, onDismiss: onDismiss) }
             if !view.questions.isEmpty {
-                QuestionsBox(questions: view.questions, choices: view.questionChoices, onSend: onAnswers)
+                QuestionsBox(questions: view.questions, choices: view.questionChoices, of: view.run.id, onSend: onAnswers)
+            }
+        }
+    }
+
+    /// Its reply, or its draft and line while it works, or why it ended; its files, pages and what it learned.
+    @ViewBuilder
+    private var theirs: some View {
+        if view.working {
+            if let draft = view.draft, !draft.isEmpty { MarkdownView(text: draft, paths: paths, draft: true) }
+            if let steps = view.steps {
+                StepLineView(run: view.run, steps: steps, stops: stops, onStop: onStop)
+            } else {
+                HStack {
+                    ProgressView().controlSize(.small)
+                    Text(view.line).font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                    if stops { Spacer(); Button(tr("Stop"), action: onStop).font(.callout) }
+                }
+            }
+        } else if let folded = view.folded, !more {
+            // A long reply folds to its first paragraph (#625).
+            MarkdownView(text: folded, paths: paths)
+            Button(tr("More")) { more = true }.font(.subheadline).foregroundStyle(.secondary).buttonStyle(.plain)
+        } else if let reply = view.reply, !reply.isEmpty {
+            MarkdownView(text: reply, paths: paths)
+        } else if let ended = view.ended {
+            Text(ended).foregroundStyle(view.problem ? .red : .secondary)
+        }
+        ReplyFilesView(files: view.files)
+        ForEach(view.pages, id: \.slug) { page in PageChip(page: page) { onPage(page) } }
+        ForEach(Array(view.learned.enumerated()), id: \.offset) { (_, chip: LearnedChip) in
+            if chip.opens != nil {
+                Button { onLearned(chip) } label: { LearnedChipLabel(text: chip.text) }.buttonStyle(.plain)
+            } else {
+                LearnedChipLabel(text: chip.text)
             }
         }
     }

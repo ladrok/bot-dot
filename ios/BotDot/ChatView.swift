@@ -316,17 +316,34 @@ struct Mine: View {
     let waiting: Bool
     /// The tile of the project's board it was about (ADR 276), small above the words.
     var about: String? = nil
+    /// What it runs and the mentions it names, "@all" among them (MentionBox.tints): drawn marked, the words as typed.
+    var tints: [MentionBox.Marked] = []
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 4) {
             CardAbout(name: about)
-            if !text.isEmpty { Text(MarkdownView.inline(text)) }
+            if !text.isEmpty { Text(tints.isEmpty ? MarkdownView.inline(text) : Mine.marked(text, tints)) }
             ForEach(files, id: \.file) { f in Label(f.name, systemImage: "paperclip").font(.caption) }
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
         .background(Color.accentColor.opacity(waiting ? 0.25 : 0.4), in: .rect(cornerRadius: 16))
         .frame(maxWidth: .infinity, alignment: .trailing)
         .textSelection(.enabled)
+    }
+
+    /// [text] with each of [marks] (UTF-16 places, as the shared layer counts them) in bold on a wash, the rest as typed.
+    static func marked(_ text: String, _ marks: [MentionBox.Marked], wash: Color = .primary.opacity(0.12)) -> AttributedString {
+        var out = AttributedString(text)
+        let utf16 = text.utf16
+        for m in marks {
+            guard m.start >= 0, m.end <= utf16.count, m.start < m.end,
+                  let from = String.Index(utf16.index(utf16.startIndex, offsetBy: Int(m.start)), within: text),
+                  let to = String.Index(utf16.index(utf16.startIndex, offsetBy: Int(m.end)), within: text),
+                  let range = Range(from..<to, in: out) else { continue }
+            out[range].inlinePresentationIntent = .stronglyEmphasized
+            out[range].backgroundColor = wash
+        }
+        return out
     }
 }
 

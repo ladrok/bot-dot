@@ -27,8 +27,10 @@ BotDot/           the app (app.botdot): the address and sign-in screens, Home (H
                   QuestionsBox, under the reply that asks, each answering its run), the Chief's chat (ChiefView: its
                   conversations, what each message is about, 👍/👎 under the Chief's unasked messages, a bot's
                   suggestion with Approve and Decline, question boxes under its newest reply), one message box for all
-                  (Composer), a group's chat (GroupChatView: each member's reply under its own name, a tapped answer
-                  with its question above it, the members at work with Stop all, who is next, Go on, waiting messages,
+                  (Composer), a group's chat (GroupChatView: each member's reply under its own name, which opens its
+                  chat, with its step line and when it ended and how long it took, a tapped answer with its question
+                  above it, who had nothing to add and who got no turn, "@all" marked in the box and the bubble, the
+                  members at work with Stop all, who is next, Go on and Stop here, waiting messages,
                   the plan dock, question boxes; its title opens the members panel, GroupPanelView: name, members,
                   notes, delete); in all three a reply's pictures show as themselves and its other files as chips,
                   each opening in the viewer (ReplyFilesView, the shared ReplyFiles),
@@ -103,7 +105,7 @@ that builds it. A screen added on Android adds its row here. "Left" is part of #
 | `AnswerViewUi`, `AnswerCharts` (a reply's `ui` fence, ADR 264) | the replies of a bot's chat, the Chief's, a group's and a room | `AnswerView` and, one file per group, `AnswerLayout`, `AnswerText`, `AnswerData`, `AnswerCharts` (Swift Charts, with Data) and `AnswerMedia`, from the catalog `AnswerViewsLoad` asks of a botdot with `ui-catalog`; inputs, buttons and Send (`AnswerInputs`, `AnswerLive`, `ViewChats`) are #2336, the long tail (`AnswerTail`) #2337: until then one quiet line, and a heatmap its numbers as a table |
 | `PlanDock` | a chat at work | `ChatPlanDock` in a bot's chat and the Chief's, `PlanDock` in `GroupChatView` |
 | `ChiefScreen` (`chief/{id}`) | Home | `ChiefView`, with the mail draft card and its action chips (`MailCardView`), the questions' quick answers and a reply's page chips |
-| `GroupChatScreen` (`group/{id}`), `GroupSettingsScreen` | Home's group rows | `GroupChatView`, `GroupPanelView`; a new group from a bot's chat, its "+" (`NewGroupSheet`) |
+| `GroupChatScreen` (`group/{id}`), `GroupSettingsScreen` | Home's group rows | `GroupChatView` (a member's name opening its chat, its step line and footer, the faint "had nothing to add" and no-turn lines, Stop here, "@all" marked in the box and the bubble from `MentionBox.marks` and `tints`), `GroupPanelView`; a new group from a bot's chat, its "+" (`NewGroupSheet`) |
 | `FilesScreen` (`files/{id}`), `DocumentViewer` | chats, settings, Home's ⋯ | `FilesView` with Move to… and Copy to… (`CarryView`), `ViewerView` with Export…, Keep up to date and On Board on a page (`PageBarView`), and Save to Google Docs in Export… |
 | `VaultScreen` (`vault`) | Settings | `VaultView`, from Home's ⋯ |
 | `SettingsScreen` (`settings`), `BotSettingsScreen`, `ChiefSettingsScreen`, `JobsScreen`, `SkillsConnectorsScreens` (`skills`, `connectors`), `PagesScreen` (`pages`), `StorageScreen` (`storage`), `KeypadView` | Home, a chat's settings | `SettingsView` with Models (`ModelSettingsView`: Selected models, Background model, Bots with their own model or level), `BotSettingsView`, Home's keys (`KeypadView.swift`), a bot's scheduled jobs (`JobsView`), every bot's pages (`PagesView`), a bot's Apps, Pages, Always approved, Rules you lifted, where its computer is and its proxy in its settings, Duplicate in a bot's settings (`DuplicateSheet`), Skills (`SkillsView`), Storage (`StorageView`, with Ask the Chief), the Chief's settings behind its chat's gear (`ChiefSettingsView`, with its files) |

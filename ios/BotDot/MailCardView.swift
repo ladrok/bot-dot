@@ -1,9 +1,11 @@
 import SwiftUI
 import BotdotShared
 
-/// A mail draft under the Chief's reply (MailView, Android's MailDraftCard): To and Subject, its state, the text, its
-/// files and buttons, and the bot that wrote it in the footer. An earlier version folds to one line; a sent mail's text
-/// to "Show the text". A button is sent as the owner's words, once; the buttons go once it went.
+/// A mail draft under the Chief's reply (MailView, Android's MailDraftCard): From (with two Gmail accounts or more), To
+/// and Subject, its state, why a send failed, the text, its files and buttons, and the bot that wrote it in the footer.
+/// An earlier version folds to one line; a sent mail's text, or one put away, to "Show the text". A button is sent as the
+/// owner's words, once, and the buttons go once it went; on a card the server keeps (ADR 291) it taps the card's route,
+/// and the card then says how it ended (Sending…, Sent, Maybe sent, or why it failed, with its buttons again).
 struct MailCardView: View {
     let mail: MailView
     var onPick: (String) async -> Bool = { _ in false }
@@ -33,11 +35,12 @@ struct MailCardView: View {
         }
     }
 
-    private var shown: Bool { textShown ?? !mail.sent }
+    private var shown: Bool { textShown ?? !mail.folded }
 
     private var card: some View {
         VStack(alignment: .leading, spacing: 10) {
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 4) {
+                if let from = mail.from { GridRow { Text(tr("From")).foregroundStyle(.secondary); Text(from).lineLimit(1) } }
                 GridRow { Text(tr("To")).foregroundStyle(.secondary); Text(mail.to).lineLimit(1) }
                 GridRow { Text(tr("Subject")).foregroundStyle(.secondary); Text(mail.subject).fontWeight(.semibold).lineLimit(1) }
             }
@@ -47,9 +50,11 @@ struct MailCardView: View {
                 Circle().fill(mail.sent ? Color.green : Color.orange).frame(width: 8, height: 8)
                 Text(mail.state).font(.caption).foregroundStyle(mail.sent ? .green : .secondary)
             }
+            if let error = mail.error { CardError(text: error) }
             if shown && !mail.text.isEmpty { Text(mail.text).font(.subheadline).textSelection(.enabled) }
             if shown || mail.text.isEmpty { files }
-            if Self.showsButtons(mail.actions, usedFor: usedFor) { buttons }
+            // A tap on the server's route hides them until it ended (Android's tapping); a message's tap only disables them.
+            if Self.showsButtons(mail.actions, usedFor: usedFor) && !(busy && mail.prepared) { buttons }
             if let bot = mail.bot { footer(bot) }
         }
         .padding(14)
@@ -97,9 +102,22 @@ struct MailCardView: View {
         guard !busy else { return }
         busy = true
         Task {
-            if await onPick(words) { usedFor = mail.actions }
+            // A card the server keeps says itself what is left: its buttons come from how the tap ended.
+            if await onPick(words), !mail.prepared { usedFor = mail.actions }
             busy = false
         }
+    }
+}
+
+/// Why a card's answer failed, or that a send may have gone: in a soft red box under its state line.
+struct CardError: View {
+    let text: String
+
+    var body: some View {
+        Text(text).font(.subheadline)
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.red.opacity(0.14), in: RoundedRectangle(cornerRadius: 8))
     }
 }
 

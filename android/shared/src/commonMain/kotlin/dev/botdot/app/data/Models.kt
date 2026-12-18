@@ -510,6 +510,12 @@ data class Run(
     /** A project update's data, for its card; null for any other run and from a server without `project-update-card`. */
     val update: ProjectUpdateCard? get() = if (kind == "project-update") ProjectUpdateCard.of(updateValue) else null
 
+    /** The card a chat draws in this run's reply's place: its [update] once it finished; a record from before it shows its text. */
+    val updateCard: ProjectUpdateCard? get() = update?.takeIf { status == "success" }
+
+    /** The key that keeps its card unfolded while the owner scrolls: the update's delivery key, else the run's id. */
+    val updateKey: String get() = projectUpdate ?: id
+
     /** Its steps, for its block's step line ([RunSteps]); null from a server without them, or for a run that took none. */
     val steps: RunSteps? get() = RunSteps.of(stepsValue)
 

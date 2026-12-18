@@ -49,6 +49,8 @@ class HomeState(
     val kept: CatchUp.Kept = CatchUp.Kept(),
     /** "Waiting on me" (#2074): only the keys that wait on the owner, kept on this phone (Settings.listWaiting). */
     val waitingOnly: Boolean = false,
+    /** The cards that wait in Needs you now, each with where it opens ([ProjectUpdateCard.waiting]): a project update's Needs you rows follow them; null until read. */
+    val cards: Map<String, String>? = null,
 ) {
     /** The pinned bots and groups in one order (`pins-shared`). */
     val shared: Boolean get() = hasPinsShared(version?.features)
@@ -319,6 +321,13 @@ class HomeStore(val api: Api) {
     /** The Chief's settings, following the feed while they are open. */
     fun chiefSettings(): ChiefSettingsDesk = ChiefSettingsDesk(scope, api, store, feed.events)
 
+    /**
+     * What keeps the home-screen widget (ADR 301) while the app runs: what waits, from this Store, and the Chief's line,
+     * from this botdot's feed. [placed]: a widget is on a home screen; [drawn]: what it shows changed.
+     */
+    fun widget(keep: dev.botdot.app.widget.WidgetKeep, placed: () -> Boolean, drawn: () -> Unit): dev.botdot.app.widget.WidgetFollow =
+        dev.botdot.app.widget.WidgetFollow(keep, store, feed.events, { api }, placed, drawn)
+
     /** The chat of the bot [botId], following this botdot's feed. [BotChat.stop] it when it is left. */
     fun chat(botId: String): BotChat = BotChat(scope, api, store, feed.events, botId, plans, reading)
 
@@ -338,18 +347,18 @@ class HomeStore(val api: Api) {
         val chief = combine(store.chief.value, store.chiefName, folded) { c, n, f -> Triple(c, n, f) }
         // The projects (a team chat's key waits on its team), the turns at work, the catch-up line's state and "Waiting on me".
         val projects = combine(store.version.value, store.projectList, store.company.value) { v, list, c -> Spaces.projects(v?.features, list, c?.company) }
-        val more = combine(projects, store.turnLines.value, kept, waitingOnly) { p, t, k, w -> More(p, t, k, w) }
+        val more = combine(projects, store.turnLines.value, kept, waitingOnly, store.needs.value) { p, t, k, w, needs -> More(p, t, k, w, ProjectUpdateCard.waiting(needs)) }
         // What Android's Home says went wrong: reading the bots.
         combine(parts, store.waiting, store.lines.lines, combine(store.bots.error, signIn) { e, s -> e to s }, combine(chief, more) { c, m -> c to m }) { p, w, l, (e, s), (ch, m) ->
             val (c, n, f) = ch
             @Suppress("UNCHECKED_CAST")
             HomeState(p[0] as List<Bot>?, p[1] as List<Group>?, p[2] as List<Run>?, p[3] as Dashboard?, p[4] as VersionInfo?, w, l, e,
                 signInNeeded = s != null && s == api.baseUrl.trimEnd('/'), chiefName = n, chiefUnread = c?.unread ?: 0, chiefBusy = c?.busy == true, folded = f,
-                projects = m.projects, turnLines = m.turns, catchUpLine = c?.catchUp, kept = m.kept, waitingOnly = m.waitingOnly)
+                projects = m.projects, turnLines = m.turns, catchUpLine = c?.catchUp, kept = m.kept, waitingOnly = m.waitingOnly, cards = m.cards)
         }.collect { onChange(it) }
     }
 
-    private class More(val projects: List<Company>, val turns: Map<String, TurnLine>, val kept: CatchUp.Kept, val waitingOnly: Boolean)
+    private class More(val projects: List<Company>, val turns: Map<String, TurnLine>, val kept: CatchUp.Kept, val waitingOnly: Boolean, val cards: Map<String, String>?)
 
     private val moveLock = Mutex()
 

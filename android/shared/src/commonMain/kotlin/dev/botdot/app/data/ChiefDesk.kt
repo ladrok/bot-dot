@@ -90,6 +90,10 @@ data class ChiefLine(
      * by a later message stands under that one alone.
      */
     val cards: List<String> = emptyList(),
+    /** A project update with its data, drawn as its card (#1755) in place of its text; null for any other message, and from an older server. */
+    val update: ProjectUpdateCard? = null,
+    /** The update's delivery key: it keeps its card unfolded while the owner scrolls. */
+    val updateKey: String = "",
 )
 
 /** A message the owner steered into a Chief reply (ADR 040): their words and files, and under them [foot] ("Steered · 13:52"). */
@@ -994,5 +998,7 @@ internal fun chiefLine(m: ChiefMessage, index: Int, draft: String, features: Col
             )
         },
         facts = FactsCard.card(m, features),
+        update = if (m.pending) null else m.update,
+        updateKey = m.projectUpdate.orEmpty(),
     )
 }

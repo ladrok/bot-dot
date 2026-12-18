@@ -148,6 +148,7 @@ struct ChatView: View {
                                    },
                                    onPage: { page in opening = DocumentView.shared.ofPage(botId: page.botId.isEmpty ? botId : page.botId, slug: page.slug, title: page.title, from: name) })
                                 .answerFiles(bot: botId, paths: r.run.linkFilePaths, open: s.opensFiles ? { path in openPath(path) } : nil)
+                                .viewReply(ViewReply(s.viewChat, id: r.run.id, bot: botId) { await model.sendView($0, $1) })
                                 .contextMenu {
                                     RunMenu(view: r, replies: model.replies(r.run.id), onReply: { model.replyTo(r.run.id); focused = true },
                                             onQuote: { model.quote($0) })

@@ -50,8 +50,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.material3.Button
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
-import dev.botdot.app.answerview.ViewForm
-import dev.botdot.app.answerview.ViewState
+import dev.botdot.app.answerview.ViewSendPlan
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
@@ -178,25 +177,17 @@ internal fun AnswerPart(part: ReplyPart, color: Color, copy: Boolean, modifier: 
 @Composable
 fun AnswerView(alt: String, root: ViewNode, modifier: Modifier = Modifier, at: Int = 0) {
     val reply = LocalViewReply.current
-    val fields = remember(root) { ViewForm.fields(root) }
-    // Several quizzes or polls and no form are picked in and sent together, as a form is (ADR 265, amendment): their choices are no button's words.
-    val picking = remember(root) { ViewForm.picking(root) }
-    val questions = remember(root) { ViewForm.questions(root) }
-    val buttons = remember(root, picking) { ViewForm.buttons(root, choices = !picking) }
-    val acts = fields.isNotEmpty() || buttons.isNotEmpty() || picking
-    val viewKey = "${reply?.id.orEmpty()}#$at"
+    // What it sends and when it may: the shared ViewSendPlan, as the iOS app reads it.
+    val plan = remember(root) { ViewSendPlan(root) }
+    val viewKey = ViewSendPlan.key(reply?.id, at)
     val values = remember(viewKey) { mutableStateMapOf<String, JsonElement>().apply { putAll(AnswerViewMemory.drafts.of(viewKey)) } }
-    val says = remember(buttons) { buttons.map { ViewForm.press(it.node) } }
-    val labels = remember(fields, picking) { if (picking) questions.map { it.node.text("question").orEmpty() } else fields.map { it.node.text("label").orEmpty() } }
     // The chat is the truth: what it shows of the owner's messages first, else what this phone posted that it does not show yet.
     val posted = AnswerViewMemory.pending[viewKey]
-    val read = if (reply != null) ViewForm.sendOf(reply.mine, says, labels, posted) else null
-    val sent = read?.sent
+    val read = if (reply != null) plan.read(reply.newest, reply.mine, posted) else null
     // Keyed on the post too: a chat that shows the message before `send` returns leaves `read` the same when the post is stored, and the post must still go.
-    LaunchedEffect(viewKey, read, posted) { if (read != null && read.pending == null) AnswerViewMemory.pending.remove(viewKey) } // the chat shows it now: forget the post
-    val state = if (reply == null) null else ViewForm.state(reply.newest, sent)
+    LaunchedEffect(viewKey, read?.forgetsPost, posted) { if (read?.forgetsPost == true) AnswerViewMemory.pending.remove(viewKey) } // the chat shows it now: forget the post
     val sending = AnswerViewMemory.sending[viewKey] == true
-    val live = state == ViewState.Open && !sending
+    val live = read?.open == true && !sending
     val scope = AnswerViewMemory.scope
     fun post(text: String) {
         if (text.isEmpty() || reply == null || !live || AnswerViewMemory.sending[viewKey] == true) return
@@ -207,18 +198,13 @@ fun AnswerView(alt: String, root: ViewNode, modifier: Modifier = Modifier, at: I
             if (went) { AnswerViewMemory.drafts.sent(viewKey); AnswerViewMemory.pending[viewKey] = text; values.clear() }
         }
     }
-    val form = remember(viewKey, live, values, reply, picking) { FormCtx(viewKey, live, values, picking) { post(it) } }
-    CompositionLocalProvider(LocalForm provides form, LocalViewSaid provides (state as? ViewState.Sent)?.said) {
+    val form = remember(viewKey, live, values, reply, plan) { FormCtx(viewKey, live, values, plan.picking) { post(it) } }
+    CompositionLocalProvider(LocalForm provides form, LocalViewSaid provides read?.said) {
         Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s12)) {
             ViewBlock(root, alt, "0", top = true)
-            if (fields.isNotEmpty()) Button({ post(ViewForm.form(root, values)) }, Modifier.heightIn(min = 48.dp), enabled = live) { Text(tr("Send")) }
-            else if (picking) {
-                val chosen = questions.mapNotNull { q -> (values[q.path] as? JsonPrimitive)?.content?.let { q.path to it } }.toMap()
-                // Send waits until every question has a choice.
-                Button({ post(ViewForm.picks(root, chosen)) }, Modifier.heightIn(min = 48.dp), enabled = live && chosen.size == questions.size) { Text(tr("Send")) }
-            }
-            if (acts && state != null && state != ViewState.Open) {
-                val line = if (state is ViewState.Sent) tr("Sent: {text}", "text" to state.said) else tr("Not sent")
+            // Several questions: Send waits until every one has a choice.
+            if (plan.sends) Button({ post(plan.message(values)) }, Modifier.heightIn(min = 48.dp), enabled = live && plan.ready(values)) { Text(tr("Send")) }
+            read?.line?.let { line ->
                 Text(line, color = LocalPaper.current.muted, fontSize = Type.s14, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }
         }

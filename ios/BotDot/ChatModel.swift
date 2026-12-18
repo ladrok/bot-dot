@@ -103,6 +103,9 @@ final class ChatModel: MessageBox {
     var placeholder: String { pointsAtWork ? tr("Ask about this work…") : tr("Message") }
     func unpoint() { if let p = pointed { CardPointer.shared.sent(p) } }
 
+    /// What an answer view's Send or button posts: the owner's own message with its key (ADR 265), not the box's.
+    func sendView(_ text: String, _ key: String) async -> Bool { (try? await chat.sendView(text: text, key: key))?.boolValue ?? false }
+
     /// Sends what is typed; false when it didn't go (it comes back to the box with the line saying why).
     func send(_ text: String) async -> Bool {
         let tile = pointed

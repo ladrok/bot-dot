@@ -1,5 +1,6 @@
 package dev.botdot.app.ui
 
+import dev.botdot.app.answerview.ViewChats
 import dev.botdot.app.data.ApiException
 import dev.botdot.app.data.NOT_CONNECTED
 import dev.botdot.app.data.hasChoicesDismiss
@@ -200,7 +201,7 @@ fun ChiefScreen(app: BotDotApp, startChatId: String, shared: List<Uri>, sharedTe
     suspend fun sendFrom(text: String, key: String): Boolean = vm.send(messageDraft, text, emptyList(), box = false, key = key).await()
     // The inputs and buttons of an answer view send through the same function, as the owner's own message (ADR 265): a busy Chief shows it as waiting.
     val viewLater = vm.queued.map { it.text } + listOfNotNull(vm.sent?.text)
-    val viewChat = remember(messageDraft, chatId, chat?.messages, chat?.offset, viewLater) { ViewChat(chiefBubbles(chatId, chat?.messages.orEmpty(), chat?.offset ?: 0, viewLater)) { t, k -> sendFrom(t, k) } }
+    val viewChat = remember(messageDraft, chatId, chat?.messages, chat?.offset, viewLater) { ViewChat(ViewChats.chief(chatId, chat?.messages.orEmpty(), chat?.offset ?: 0, viewLater)) { t, k -> sendFrom(t, k) } }
     // A new chat (#727): the box in the middle, under its head and name, and its own jobs (#408) under it. Gone with the first message.
     val empty = vm.ready && chat?.messages.isNullOrEmpty() && vm.sent == null && vm.queued.isEmpty()
     val voice = dev.botdot.app.voice.rememberVoiceControl(vm.voice, features, snack)
@@ -341,7 +342,7 @@ fun ChiefScreen(app: BotDotApp, startChatId: String, shared: List<Uri>, sharedTe
                             if (m.role == "chief") m.steered.forEach { SteeredMessage(it) }
                             if (!m.pending) m.about?.let { AboutLine(it, mine = m.role != "chief", onTeam = openTeam, onProject = onProject) }
                             val cardOpen = i == cardAt && m.answered == null // an answered message's buttons are gone (ADR 300)
-                            ViewReplyScope(chiefViewId(chatId, index)) {
+                            ViewReplyScope(ViewChats.chiefId(chatId, index)) {
                                 Message(shownNewestFirst[i], if (i == 0 && busy) activity else emptyList(), chips, waitingCards, lineSaysIt = stays, draft = if (i == 0) vm.draft else "",
                                     plan = m.plan?.takeIf { chat?.let { c -> PlanView.chiefId(c.id, m) } != planView?.id },
                                     onBuild = { scope.launch { sendFrom(PLAN_APPROVAL, approval) } },

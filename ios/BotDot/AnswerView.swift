@@ -5,11 +5,14 @@ import BotdotShared
 // validator reads (answerview/AnswerView.kt), as Android's AnswerViewUi.kt draws it. A bot sets no colour, size or style:
 // it names a tone, which this file maps to the system's colours. What is drawn is worked out by the shared ViewDraw; Swift
 // only draws it (ADR 242). One file per group of components: layout (AnswerLayout), text (AnswerText), data (AnswerData),
-// charts (AnswerCharts), media (AnswerMedia). A component not drawn here yet is one quiet line (ViewUnknown).
+// charts (AnswerCharts), media (AnswerMedia), inputs and actions (AnswerInputs, with Send here), live numbers (AnswerLive).
+// A component not drawn here yet is one quiet line (ViewUnknown).
 
 extension EnvironmentValues {
     /// The catalog of answer views, from a botdot whose features name `ui-catalog`; nil where there is none (a fence is then its code).
     @Entry var answerViews: AnswerViews? = nil
+    /// The botdot a view's live numbers are asked of: one whose features name `ui-live` (AnswerLive); nil elsewhere.
+    @Entry var answerLiveApi: Api? = nil
     /// The bot whose folder a view's pictures and files are in (a bot's chat, a group member's reply); nil in the Chief's and a room.
     @Entry var answerBot: String? = nil
     /// Whether a view opens paths in that bot's folder (its run's linkFilePaths).
@@ -45,6 +48,7 @@ private struct AnswerViewsLoad: ViewModifier {
     func body(content: Content) -> some View {
         content
             .environment(\.answerViews, on ? (views ?? AnswerViewShelf.shared.cached(baseUrl: api.baseUrl, revision: revision)) : nil)
+            .environment(\.answerLiveApi, version?.features.contains(AnswerViewLive.shared.FEATURE) == true ? api : nil)
             .task(id: key) {
                 views = on ? AnswerViewShelf.shared.cached(baseUrl: api.baseUrl, revision: revision) : nil
                 guard on, views == nil else { return }
@@ -90,10 +94,12 @@ struct ViewTone {
 /// The part of a reply the validator split that is not text: a view, the code of a fence that can't be drawn under its `alt`, or "Drawing a view…".
 struct AnswerPart: View {
     let part: ReplyPart
+    /// Its place in its reply: with the reply, it names the view's form.
+    var at = 0
 
     var body: some View {
         switch onEnum(of: part) {
-        case .view(let v): AnswerView(alt: v.alt, root: v.root)
+        case .view(let v): AnswerView(alt: v.alt, root: v.root, at: at)
         case .code(let c):
             VStack(alignment: .leading, spacing: 4) {
                 if !c.alt.isEmpty { Text(c.alt).font(.subheadline).foregroundStyle(.secondary) }
@@ -106,26 +112,99 @@ struct AnswerPart: View {
     }
 }
 
-/// One view: its tree. Its inputs and Send come with #2336.
+/// One view: its tree, and under it, for a view with inputs, one Send (#1628, ADR 265), as Android's AnswerView. [at]: its
+/// place in its reply, which names it with the reply. In a chat that wires its views (`viewReply`) the newest bot message's
+/// inputs and buttons work and post the owner's own message; an older view is read-only and says what was sent, or "Not
+/// sent". Anywhere else a view only shows.
 struct AnswerView: View {
     let alt: String
     let root: ViewNode
+    var at = 0
+    @Environment(\.viewReply) private var reply
+    @State private var values: [String: ViewRaw] = [:]
+    private let memory = AnswerViewMemory.shared
+
+    private var viewKey: String { ViewSendPlan.companion.key(replyId: reply?.id, at: Int32(at)) }
 
     var body: some View {
+        let plan = ViewSendPlan(root: root)
+        let key = viewKey
+        let posted = memory.pending[key]
+        // The chat is the truth: what it shows of the owner's messages first, else what this phone posted that it does not show yet.
+        let read = reply.map { plan.read(newest: $0.newest, mine: $0.mine, posted: posted) }
+        let live = read?.open == true && !memory.sending.contains(key)
+        let context = ViewFormContext(viewKey: key, live: live, values: values,
+                                      set: { path, raw in values[path] = raw; memory.drafts.put(view: key, path: path, raw: raw) },
+                                      press: { post($0, live: live) })
         VStack(alignment: .leading, spacing: 12) {
             ViewBlock(n: root, alt: alt, path: "0", top: true)
+            if plan.sends {
+                // Several questions: Send waits until every one has a choice.
+                Button(tr("Send")) { post(plan.message(values: values), live: live) }
+                    .buttonStyle(.borderedProminent).disabled(!live || !plan.ready(values: values))
+            }
+            if let line = read?.line { Text(line).font(.subheadline).foregroundStyle(.secondary) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .environment(\.viewForm, context)
+        .environment(\.viewSaid, read?.said)
+        .onChange(of: key, initial: true) { values = memory.drafts.of(view: key) }
+        // The chat shows the message now: the post is forgotten, so one the owner takes back opens the view again.
+        .onChange(of: read?.forgetsPost == true, initial: true) { _, shown in
+            if shown { memory.pending[key] = nil }
+        }
+        // What it sent, or that it was not sent, is said to VoiceOver when it changes, as Android's polite live region.
+        .onChange(of: read?.line) { _, line in
+            if let line { AccessibilityNotification.Announcement(line).post() }
+        }
+    }
+
+    /// [text] posted as the owner's message, once: a second tap while it is on its way finds it sending. The send outlives the view.
+    private func post(_ text: String, live: Bool) {
+        let key = viewKey
+        guard !text.isEmpty, let reply, live, !memory.sending.contains(key) else { return }
+        memory.sending.insert(key)
+        let messageKey = memory.drafts.keyFor(view: key, text: text) // the same text again is the same message
+        Task { @MainActor in
+            let went = await reply.send(text, messageKey)
+            memory.sending.remove(key)
+            if went {
+                memory.drafts.sent(view: key)
+                memory.pending[key] = text
+                if viewKey == key { values = [:] } // a view drawn again for another reply keeps what was typed there
+            }
+        }
     }
 }
 
 /// One component, by the tree's own name for it: the validator decided what it holds, only the drawing is here. [path]: where it
-/// stands in its view (`0`, then `.i` for each child), which names what an input holds. A component drawn by a later ticket is ViewUnknown.
+/// stands in its view (`0`, then `.i` for each child), which names what an input holds. A component that names a tile of the
+/// Board (#1630) is drawn from the tile's live values once the chat has them (AnswerLive). One drawn by a later ticket is ViewUnknown.
 struct ViewBlock: View {
     let n: ViewNode
     let alt: String
     let path: String
     var top = false
+
+    var body: some View {
+        if AnswerViewLive.shared.isBound(n: n) {
+            LiveBlock(n: n) { ViewBlockOf(n: $0, alt: alt, path: path, top: top) }
+        } else {
+            ViewBlockOf(n: n, alt: alt, path: path, top: top)
+        }
+    }
+
+    /// The children of [n], each at its path.
+    static func children(_ n: ViewNode, alt: String, path: String) -> some View {
+        ForEach(Array((n.children ?? []).enumerated()), id: \.offset) { i, c in ViewBlock(n: c, alt: alt, path: "\(path).\(i)") }
+    }
+}
+
+private struct ViewBlockOf: View {
+    let n: ViewNode
+    let alt: String
+    let path: String
+    let top: Bool
 
     var body: some View {
         switch n.type {
@@ -138,13 +217,14 @@ struct ViewBlock: View {
         case "table": ViewTableList(n: n)
         case "chart", "pie", "scatter", "histogram", "sparkline", "gauge", "heatmap": ViewChart(n: n)
         case "image", "gallery", "video", "audio", "file", "link-card", "products": ViewMediaView(n: n)
+        case "text-input", "textarea", "number", "slider", "range", "select", "multi-select", "radio", "checkbox", "toggle", "date", "time", "rating", "segmented":
+            ViewInput(n: n, path: path)
+        case "button": ViewButton(n: n)
+        case "button-group": ViewButtons(n: n, alt: alt, path: path)
+        case "link": ViewLink(n: n)
+        case "copy": ViewCopy(n: n)
         default: ViewUnknown(alt: alt, whole: top)
         }
-    }
-
-    /// The children of [n], each at its path.
-    static func children(_ n: ViewNode, alt: String, path: String) -> some View {
-        ForEach(Array((n.children ?? []).enumerated()), id: \.offset) { i, c in ViewBlock(n: c, alt: alt, path: "\(path).\(i)") }
     }
 }
 

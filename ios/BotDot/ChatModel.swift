@@ -21,10 +21,14 @@ final class ChatModel: MessageBox {
     func fill(_ text: String) { inbox.fill(text) }
     func takeFilled() -> String? { inbox.takeFilled() }
 
+    /// The voice conversation of this chat (ADR 328).
+    let voice: VoiceCallModel?
+
     init(home: HomeStore, botId: String) {
         chat = home.chat(botId: botId)
         self.botId = botId
         mentions = home.mentions(chat: botId)
+        voice = VoiceCallModel(desk: home.voiceCall(chat: chat), setup: home.voice)
     }
 
     func start() {
@@ -35,9 +39,11 @@ final class ChatModel: MessageBox {
         watching = chat.watch { [weak self] state in
             MainActor.assumeIsolated { self?.state = state }
         }
+        voice?.watch()
     }
 
     func stop() {
+        voice?.unwatch() // the chat left the screen: its conversation ends
         watching?.cancel(cause: nil)
         watching = nil
         chat.stop()

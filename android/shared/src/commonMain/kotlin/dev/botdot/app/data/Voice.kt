@@ -120,6 +120,9 @@ interface VoiceMic {
     fun start(onPcm: (ByteArray) -> Unit)
     fun stop()
 
+    /** What the owner is told when the microphone can't be used: where this phone allows it. */
+    val refused: String get() = tr("Can't use the microphone. Allow it for botdot in Android's settings.")
+
     /** The microphone can't be used: no permission, or another app holds it. */
     class Unavailable(message: String = "The microphone is not available.") : Exception(message)
 }

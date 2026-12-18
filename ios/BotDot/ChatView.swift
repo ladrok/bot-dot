@@ -49,6 +49,7 @@ struct ChatView: View {
                                        }
                                    },
                                    onPage: { page in opening = DocumentView.shared.ofPage(botId: page.botId.isEmpty ? botId : page.botId, slug: page.slug, title: page.title, from: name) })
+                                .answerFiles(bot: botId, paths: r.run.linkFilePaths, open: s.opensFiles ? { path in openPath(path) } : nil)
                                 .contextMenu {
                                     RunMenu(view: r, replies: model.replies(r.run.id), onReply: { model.replyTo(r.run.id); focused = true },
                                             onQuote: { model.quote($0) })
@@ -124,7 +125,7 @@ struct ChatView: View {
         // A file path in a reply opens in the viewer (#251), as on Android; a web address in the browser.
         .environment(\.openURL, OpenURLAction { url in
             guard let path = MarkdownKt.filePathOf(link: url.absoluteString.removingPercentEncoding ?? url.absoluteString) else { return .systemAction }
-            opening = DocumentView.shared.ofPath(botId: botId, path: path, from: name, name: (path as NSString).lastPathComponent)
+            openPath(path)
             return .handled
         })
         .replyFiles(api: home.api, from: name, opening: $opening)
@@ -134,6 +135,11 @@ struct ChatView: View {
         .task { model.start() }
         .onDisappear { model.stop() }
     }
+    /// A path in the bot's folder, from a reply's link or an answer view's file: opened in the viewer.
+    private func openPath(_ path: String) {
+        opening = DocumentView.shared.ofPath(botId: botId, path: path, from: name, name: (path as NSString).lastPathComponent)
+    }
+
     /// Every bot, as the store last read them.
     private var allBots: [Bot] { (home.store.bots.value.value as? [Bot]) ?? [] }
 
@@ -165,12 +171,13 @@ struct RunMenu: View {
     let replies: Bool
     let onReply: () -> Void
     var onQuote: (String) -> Void = { _ in }
+    @Environment(\.answerViews) private var views
 
     var body: some View {
         if replies { Button(action: onReply) { Label(tr("Reply to this task"), systemImage: "arrowshape.turn.up.left") } }
         if let reply = view.reply, !reply.isEmpty {
             Button { onQuote(reply) } label: { Label(tr("Quote"), systemImage: "text.quote") }
-            Button { UIPasteboard.general.string = reply } label: { Label(tr("Copy"), systemImage: "doc.on.doc") }
+            Button { UIPasteboard.general.string = views.copied(reply) } label: { Label(tr("Copy"), systemImage: "doc.on.doc") }
         }
     }
 }
@@ -220,7 +227,7 @@ struct RunRow: View {
                 StepLineView(run: view.run, steps: steps, stops: false, onStop: onStop)
             }
             if view.working {
-                if let draft = view.draft, !draft.isEmpty { MarkdownView(text: draft, paths: paths) }
+                if let draft = view.draft, !draft.isEmpty { MarkdownView(text: draft, paths: paths, draft: true) }
                 if let steps = view.steps {
                     StepLineView(run: view.run, steps: steps, stops: stops, onStop: onStop)
                 } else {

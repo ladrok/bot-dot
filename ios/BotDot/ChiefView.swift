@@ -58,6 +58,7 @@ private struct ChiefChat: View {
     let model: ChiefModel
     let onBot: (ChiefDesk.ChipBot) -> Void
     let onFile: (DocumentView.Opening) -> Void
+    @Environment(\.answerViews) private var views
     @State private var atBottom = true
     @State private var sentAt = 0
     @FocusState private var focused: Bool
@@ -86,7 +87,7 @@ private struct ChiefChat: View {
                                     // Quote and Copy a message's words (Quote), as a bot's reply has them.
                                     if !m.text.isEmpty && !m.pending {
                                         Button { model.quote(m.text) } label: { Label(tr("Quote"), systemImage: "text.quote") }
-                                        Button { UIPasteboard.general.string = m.text } label: { Label(tr("Copy"), systemImage: "doc.on.doc") }
+                                        Button { UIPasteboard.general.string = views.copied(m.text) } label: { Label(tr("Copy"), systemImage: "doc.on.doc") }
                                     }
                                 }
                                 // Its conversation in its identity: another conversation's row at the same place starts

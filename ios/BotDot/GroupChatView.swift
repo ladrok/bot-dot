@@ -40,7 +40,11 @@ struct GroupChatView: View {
                             if let m = row.message {
                                 GroupMessageRow(view: m, figure: figure) { id in withAnimation { scroll.scrollTo(id, anchor: .center) } }.id(row.id)
                             } else if let r = row.reply {
-                                GroupReplyRow(view: r, figure: figure, onAnswer: { model.answer($0) }, onAnswers: { await model.answerQuestions(r.run.id, $0) }, onDismiss: { await model.dismissChoices(r.run.id, $0) }).id(row.id)
+                                GroupReplyRow(view: r, figure: figure, onAnswer: { model.answer($0) }, onAnswers: { await model.answerQuestions(r.run.id, $0) }, onDismiss: { await model.dismissChoices(r.run.id, $0) })
+                                    .answerFiles(bot: r.run.botId.isEmpty ? nil : r.run.botId, paths: r.run.linkFilePaths, open: r.run.botId.isEmpty ? nil : { path in
+                                        opening = DocumentView.shared.ofPath(botId: r.run.botId, path: path, from: r.name, name: (path as NSString).lastPathComponent)
+                                    })
+                                    .id(row.id)
                             } else if let f = row.fold {
                                 FoldRow(fold: f, figure: figure) { withAnimation { model.toggleFold(f.messageId) } }.id(row.id)
                             }
@@ -90,7 +94,7 @@ struct GroupChatView: View {
     @ViewBuilder
     private func tail(_ s: GroupChatState) -> some View {
         ForEach(s.drafts, id: \.runId) { d in
-            MemberSide(name: d.name, color: d.color, state: "working", outfit: d.bot?.outfit, figure: figure) { MarkdownView(text: d.text) }
+            MemberSide(name: d.name, color: d.color, state: "working", outfit: d.bot?.outfit, figure: figure) { MarkdownView(text: d.text, draft: true) }
         }
         if let limit = s.limit {
             HStack {

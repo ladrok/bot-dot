@@ -227,6 +227,118 @@ class SettingsDesksTest {
         assertEquals("""{"color":"#378add","name":"Post"}""", botdot.changes().single().body)
     }
 
+    // ---------- its place, its machine, a move, May message, its skills, its screen and files (#2332) ----------
+
+    private val placeF = listOf("account-computer", "computer-place-admin", "computer-move", "bot-computer-place", "bot-own-machine", "own-pc", "own-pc-copy", "bot-own-pc", Advanced.FEATURE)
+
+    @Test fun itsPlaceAndMachineAreOfferedFromWhatTheAccountsComputerSays() = runTest {
+        val onBoat = """{"id":"a","name":"A","computer":"boat","computerPlace":"","boatOwnMachine":false}"""
+        val featuresJson = placeF.joinToString(",", "[", "]") { "\"$it\"" }
+        val botdot = MockBotdot { r ->
+            when {
+                r.method == "GET" && r.path == "/bots" -> 200 to "[$onBoat]"
+                r.path == "/version" -> 200 to """{"features":$featuresJson,"boat":true}"""
+                r.path == "/settings/computer" -> 200 to """{"place":"boat","boat":true,"ownKey":true,"ownPc":true}"""
+                r.path == "/settings" -> 200 to """{"settings":{"advanced":true},"models":[],"efforts":[]}"""
+                else -> 404 to "{}"
+            }
+        }
+        val s = Store(backgroundScope, MutableStateFlow(null))
+        val desk = BotSettingsDesk(botdot.api, "a", s, backgroundScope)
+        desk.load()
+        val st = desk.state.value
+        assertEquals("boat", st.accountPlace)
+        assertTrue(st.ownPcLinked)
+        assertEquals(listOf("" to "Account's (Boat PC)", "linux" to "This machine", "boat" to "Boat PC", "own" to "Own PC"), st.places?.map { it.id to it.label })
+        assertEquals("", st.placeValue)
+        assertEquals("linux", st.placeMove("linux"), "to this machine: its files are asked about")
+        assertNull(st.placeMove(""), "the account's is the Boat PC, where it is: nothing to ask")
+        assertEquals(listOf("", "own"), st.ownMachines?.map { it.id }, "the account pays with its own key")
+        assertEquals("", st.ownMachineValue)
+        assertTrue(st.ownMachineAsks(true), "computer-move: asked first")
+        assertFalse(st.ownMachineAsks(false), "the machine it has: nothing")
+        assertEquals("Copy its files to its own machine?", st.ownMachineQuestion(true))
+    }
+
+    @Test fun anOlderServerReadsNoPlaceAndOffersNone() = runTest {
+        val botdot = MockBotdot { r -> if (r.method == "GET" && r.path == "/bots") 200 to "[$mail]" else 404 to "{}" }
+        val desk = BotSettingsDesk(botdot.api, "mail", store(listOf("everything-allowed", Advanced.FEATURE)), backgroundScope)
+        desk.load()
+        assertFalse(botdot.sent().any { it.path == "/settings/computer" })
+        assertNull(desk.state.value.places)
+        assertNull(desk.state.value.ownMachines)
+    }
+
+    @Test fun aMoveShowsItsProgressAndAFailedOneIsTriedAgain() = runTest {
+        val copying = """{"id":"a","name":"A","computer":"boat","computerMove":{"from":"linux","to":"boat","state":"copying","done":40,"total":100}}"""
+        val failed = """{"id":"a","name":"A","computer":"boat","computerMove":{"from":"linux","to":"boat","state":"failed","error":"Away"}}"""
+        val botdot = MockBotdot { r ->
+            when {
+                r.method == "GET" && r.path == "/bots" -> 200 to "[$copying]"
+                r.method == "POST" && r.path == "/bots/a/computer/move" -> 200 to "{}"
+                else -> 404 to "{}"
+            }
+        }
+        val s = store()
+        val desk = BotSettingsDesk(botdot.api, "a", s, backgroundScope)
+        desk.load()
+        assertEquals("Copying files · 40%", desk.state.value.moveLine)
+        assertFalse(desk.state.value.moveFailed)
+        s.bots.set(listOf(bot(failed)))
+        settle { desk.state.value.moveFailed }
+        assertEquals("Files not copied", desk.state.value.moveLine, "the bot list's news reaches the open settings")
+        assertNull(desk.retryMove())
+        assertTrue(botdot.changes().any { it.method == "POST" && it.path == "/bots/a/computer/move" })
+        assertNull(BotSettingsState(bot = bot("""{"id":"a","name":"A"}""")).moveLine, "no move: no line")
+        assertEquals("Copying files…", BotSettingsState(bot = bot("""{"id":"a","name":"A","computerMove":{"state":"copying"}}""")).moveLine)
+    }
+
+    @Test fun mayMessageIsOnlyForAServerThatLimitsIt() {
+        val b = bot("""{"id":"a","name":"A","mayMessage":["b"]}""")
+        val others = listOf(bot("""{"id":"b","name":"Bea"}"""), bot("""{"id":"c","name":"Cy"}"""))
+        val old = BotSettingsState(bot = b, others = others, draft = BotSettings.draft(b, others), features = emptyList())
+        assertTrue(old.showsMayMessage)
+        assertEquals("Bea", old.mayMessageLine)
+        val all = old.draft.withMayMessage("c", on = true)
+        assertEquals(setOf("b", "c"), all.mayMessage)
+        assertEquals("Everyone", BotSettingsState(bot = b, others = others, draft = all, features = emptyList()).mayMessageLine)
+        assertEquals("Nobody", BotSettingsState(bot = b, others = others, draft = all.withMayMessage("b", false).withMayMessage("c", false), features = emptyList()).mayMessageLine)
+        assertFalse(BotSettingsState(bot = b, others = others, features = listOf("everything-allowed")).showsMayMessage, "ADR 192: every bot may")
+        assertFalse(BotSettingsState(bot = b, features = emptyList()).showsMayMessage, "no other bot")
+        assertFalse(BotSettingsState(bot = b, others = others).showsMayMessage, "features not known yet")
+    }
+
+    @Test fun itsSkillsSayWhereEachComesFromAndTheOnesEveryBotHasCanBeSwitchedOff() {
+        val b = bot("""{"id":"a","name":"A","useSkills":true,"skills":["notes"],"disabledSkills":["pdf"]}""")
+        val others = listOf(bot("""{"id":"b","name":"Bea"}"""))
+        val info = SkillsInfo(
+            library = listOf(Skill("mail", "Reads mail", createdBy = "bot:b", usedBy = listOf("b")), Skill("notes", "Takes notes", source = "github", sourceUrl = "x/notes", fileCount = 3, usedBy = listOf("a"))),
+            machine = listOf(BuiltinSkill("pdf", description = "PDFs")), builtin = listOf(BuiltinSkill("review")),
+        )
+        val st = BotSettingsState(bot = b, others = others, draft = BotSettings.draft(b, others), skillsInfo = info)
+        val rows = st.skillRows
+        assertEquals(listOf("notes", "mail", "pdf", "review"), rows.map { it.name }, "in each group the ones it has first, as saved")
+        assertEquals(listOf("library", "library", "machine", "builtin"), rows.map { it.group })
+        assertEquals(listOf(true, false, false, true), rows.map { it.on })
+        assertEquals("Installed by you from x/notes\n3 files\nUsed by A", rows[0].more)
+        assertEquals("Written by Bea\nUsed by Bea", rows[1].more)
+        assertEquals("Installed in your Claude account. Every bot has it unless you switch it off here.", rows[2].more)
+        assertEquals("notes, 1 built into Claude Code", st.skillsLine)
+        assertEquals("Your skills", st.skillGroupHead("library"))
+        assertEquals("From your Claude account", st.skillGroupHead("machine"))
+        val on = st.draft.withSkillRow(rows[2], on = true).withSkillRow(rows[1], on = true)
+        assertEquals(emptySet(), on.disabled)
+        assertEquals(setOf("notes", "mail"), on.skills)
+    }
+
+    @Test fun itsScreenAndFilesOpenWhereTheServerHasThem() {
+        val linux = bot("""{"id":"a","name":"A","computer":"linux"}""")
+        assertTrue(BotSettingsState(bot = linux, features = emptyList()).showsScreen)
+        assertFalse(BotSettingsState(bot = bot("""{"id":"a","name":"A","computer":"boat"}"""), features = emptyList()).showsScreen, "the Boat PC's page is not on the iPhone yet")
+        assertTrue(BotSettingsState(bot = linux, features = listOf(FilesExplorer.FEATURE)).showsFiles)
+        assertFalse(BotSettingsState(bot = linux, features = emptyList()).showsFiles)
+    }
+
     @Test fun aBlankNameIsNotSaved() = runTest {
         val botdot = MockBotdot { r -> if (r.method == "GET" && r.path == "/bots") 200 to "[$mail]" else 404 to "{}" }
         val desk = BotSettingsDesk(botdot.api, "mail", store(), backgroundScope)

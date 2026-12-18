@@ -222,7 +222,7 @@ struct ProjectPage: View {
         .navigationDestination(isPresented: $teamPage) { ProjectTeamView(home: home, model: model, figure: figure) }
         .navigationDestination(isPresented: $needsOpen) { NeedsYouView(home: home, figure: figure) }
         .navigationDestination(isPresented: $overview) {
-            if let c = model.state?.project { ProjectOverviewView(company: c, api: home.api, onOpen: { open($0, c) }, onWork: { open($0, c, work: true) }, onFile: { file(c, $0) }) }
+            if let c = model.state?.project { ProjectOverviewView(company: c, api: home.api, onOpen: { open($0, c) }, onWork: { open($0, c, work: true) }, onFile: { file(c, $0) }, bots: model.state?.bots, figure: figure) }
         }
         .navigationDestination(item: $files) { FilesView(api: home.api, at: $0) }
         .modifier(TeamRoutes(home: home, model: model, figure: figure, routes: routes))
@@ -328,12 +328,12 @@ struct ProjectPage: View {
             case "needs":
                 if let n = s.needsYou {
                     NavigationLink { NeedsYouView(home: home, figure: figure) } label: {
-                        NeedsYou(waiting: n.waiting, figure: figure, questions: n.questions, asks: n.asks, onQuestion: { open($0, c) }, onCardAnswer: { await model.answer($0, $1) })
+                        NeedsYou(waiting: n.waiting, figure: figure, bots: s.bots, questions: n.questions, asks: n.asks, onQuestion: { open($0, c) }, onCardAnswer: { await model.answer($0, $1) })
                     }
                     .listRowSeparator(.hidden)
                 }
             case "work", "blockers", "replies":
-                OverviewTile(key: id, state: s.recorded) { open($0, c, work: id == "work") }.listRowSeparator(.hidden)
+                OverviewTile(key: id, state: s.recorded, bots: s.bots, figure: figure, fixed: canvas) { open($0, c, work: id == "work") }.listRowSeparator(.hidden)
             case "days":
                 // The days line with the check-in under it; an ongoing project's monthly review alone (#925).
                 VStack(alignment: .leading, spacing: 12) {
@@ -350,7 +350,7 @@ struct ProjectPage: View {
             case "new-team":
                 NewTeamTile(bots: s.teamCandidates, model: model).listRowSeparator(.hidden)
             case "todo":
-                if let todo = s.todo { todoPanel(todo, s) }
+                if let todo = s.todo { todoPanel(todo, s, canvas: canvas) }
             default:
                 if id.hasPrefix("goal:"), let o = s.goals.first(where: { "goal:\($0.id)" == id }) {
                     // One goal at the full width of its tile, with its menu.
@@ -368,7 +368,7 @@ struct ProjectPage: View {
     private func goalRemove(_ s: ProjectState) -> ((Objective) -> Void)? { s.goalRemove ? { o in Task { await model.removeGoal(o.id) } } : nil }
 
     private func checkinCard(_ k: CheckinDue, _ s: ProjectState) -> some View {
-        CheckinCard(checkin: k, monthly: s.monthly, figure: figure, chiefName: s.chiefName) { decision in
+        CheckinCard(checkin: k, monthly: s.monthly, figure: figure, chiefName: s.chiefName, busy: s.answeringCheckin) { decision in
             let r = await model.answerCheckin(Int(k.day), decision)
             // Change direction goes on in a new Chief chat, with the words that name the check-in.
             if r.went, decision == "change" { chief = ChiefRoute(words: r.words) }
@@ -400,12 +400,12 @@ struct ProjectPage: View {
             // The overview is the board (overview-board, ADR 245): Needs you when something waits, then its tiles.
             if let n = s.needsYou {
                 NavigationLink { NeedsYouView(home: home, figure: figure) } label: {
-                    NeedsYou(waiting: n.waiting, figure: figure, questions: n.questions, asks: n.asks, onQuestion: { open($0, c) }, onCardAnswer: { await model.answer($0, $1) })
+                    NeedsYou(waiting: n.waiting, figure: figure, bots: s.bots, questions: n.questions, asks: n.asks, onQuestion: { open($0, c) }, onCardAnswer: { await model.answer($0, $1) })
                 }
                 .listRowSeparator(.hidden)
             }
             ForEach(s.overviewTop, id: \.self) { k in
-                OverviewTile(key: k, state: s.recorded) { open($0, c, work: k == "work") }.listRowSeparator(.hidden)
+                OverviewTile(key: k, state: s.recorded, bots: s.bots, figure: figure) { open($0, c, work: k == "work") }.listRowSeparator(.hidden)
             }
         } else if !s.needs.isEmpty {
             NavigationLink { NeedsYouView(home: home, figure: figure) } label: { NeedsYou(waiting: s.needs, figure: figure) }
@@ -430,7 +430,7 @@ struct ProjectPage: View {
         }
         if let todo = s.todo { todoPanel(todo, s) }
         if s.replies {
-            OverviewTile(key: "replies", state: s.recorded) { open($0, c) }.listRowSeparator(.hidden)
+            OverviewTile(key: "replies", state: s.recorded, bots: s.bots, figure: figure) { open($0, c) }.listRowSeparator(.hidden)
         }
     }
 
@@ -460,8 +460,8 @@ struct ProjectPage: View {
     }
 
     /// The To-do (#692): the items and the week's plan; what waits for the owner is in Needs you (#1833).
-    private func todoPanel(_ todo: ProjectTodo.Panel, _ s: ProjectState) -> some View {
-        TodoPanelView(panel: todo, adding: s.adding, figure: figure, model: model)
+    private func todoPanel(_ todo: ProjectTodo.Panel, _ s: ProjectState, canvas: Bool = false) -> some View {
+        TodoPanelView(panel: todo, adding: s.adding, figure: figure, model: model, canvas: canvas)
             .listRowSeparator(.hidden)
     }
 

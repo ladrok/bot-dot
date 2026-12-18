@@ -20,10 +20,21 @@ final class AppModel {
     private(set) var screen: Screen = .starting {
         // The share extension sends through the botdot signed in to; paused, it still does, and botdot says it is
         // paused. Another address, or a sign-in: none.
+        // The home-screen widget (ADR 301) shows the account signed in to, and nothing of a paused or signed-out one.
         didSet {
             switch screen {
-            case .signedIn(let server), .paused(let server): SharedAddress.write(server)
-            case .address, .signIn: SharedAddress.write(nil)
+            case .signedIn(let server):
+                SharedAddress.write(server)
+                WidgetShelf.account(server, blocked: false)
+            case .paused(let server):
+                SharedAddress.write(server)
+                WidgetShelf.account(server, blocked: true)
+            case .signIn(let server):
+                SharedAddress.write(nil)
+                WidgetShelf.account(server, blocked: true)
+            case .address:
+                SharedAddress.write(nil)
+                WidgetShelf.account(nil, blocked: false)
             case .starting: break
             }
         }
@@ -229,6 +240,13 @@ final class AppModel {
         case .chat(let chat): chatToOpen = chat.chat
         case .needsYou, .app: chatToOpen = nil
         }
+    }
+
+    /// A tap on the home-screen widget (WidgetModel.link): what it names opens as a notification's tap does; the
+    /// mark for more opens Needs you, at the top of Home. Any other link is not the widget's.
+    func open(_ url: URL) {
+        guard let target = WidgetModel.shared.opened(url: url.absoluteString) else { return }
+        open(PushNotices.shared.opens(target: target.isEmpty ? nil : target, thread: nil))
     }
 
     /// The chat screen showed [chatToOpen].

@@ -413,7 +413,6 @@
     "other": "{n} 个机器人拥有"
   },
   "since {time}": "自 {time} 起",
-  "Nothing is on it yet. Tell the Chief or any bot, for example: ": "这里还什么都没有。可以跟幕僚长或任意机器人说，比如：",
   "{bot} will do it when it is free": "{bot} 空闲时会处理",
   "Asked {bot}": "已交给 {bot}",
   "its bot": "它的机器人",
@@ -704,7 +703,6 @@
   },
   "Add a tile": "添加磁贴",
   "Put on my Board: ": "在我的看板上放：",
-  "“Put a shopping list on my board.”": "“在我的看板上放一个购物清单。”",
   "Waiting on me": "待我处理",
   "No bot waits on you.": "没有待你处理的机器人。",
   "{n} comments not sent yet": {

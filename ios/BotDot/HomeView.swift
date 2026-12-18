@@ -57,6 +57,7 @@ struct HomeView: View {
     var body: some View {
         withSheets
         .environment(\.tileTicks, home.home.store.tileTicks)
+        .environment(\.projectUpdateWays, updateWays)
         // The first run's question for the Chief's name: Save, or Skip to keep "Chief of Staff".
         .alert(ChiefName.shared.question, isPresented: $asking) {
             TextField(ChiefName.shared.role, text: $name).onChange(of: name) { _, n in if n.count > Int(ChiefName.shared.MAX) { name = String(n.prefix(Int(ChiefName.shared.MAX))) } }
@@ -271,6 +272,22 @@ struct HomeView: View {
         path.append(GroupRoute(groupId: id, name: state.groups?.first { $0.id == id }?.name ?? ""))
     }
 
+    /// Where a project update's rows open (Android's ProjectUpdateWays): a route of the chats or Needs you, and a project's page.
+    private var updateWays: ProjectUpdateWays {
+        let state = home.state
+        return ProjectUpdateWays(bots: state?.bots, groups: state?.groups, cards: state?.cards, figure: home.figure,
+                                 open: { route in
+                                     guard let state, let place = ProjectUpdateCard.companion.place(route: route) else { return }
+                                     switch onEnum(of: place) {
+                                     case .bot(let b): openBot(b.id, state)
+                                     case .group(let g): openGroup(g.id, state)
+                                     case .chief(let c): path.append(ChiefRoute(chatId: c.chatId))
+                                     case .needs: path.append(Route.needs)
+                                     }
+                                 },
+                                 project: { path.append(ProjectRoute(id: $0)) })
+    }
+
     private func endCatchUp() {
         if let showing { home.home.opened(what: showing) }
     }
@@ -303,6 +320,7 @@ struct HomeView: View {
             }
         }
         .navigationDestination(for: ChiefRoute.self) { r in ChiefView(home: home.home, chatId: r.chatId).catchUpOpened(CatchUp.OpenedChief.shared, showing: $showing) }
+        .navigationDestination(for: ProjectRoute.self) { r in ProjectView(home: home.home, id: r.id, figure: home.figure) }
         .navigationDestination(for: GroupRoute.self) { r in GroupChatView(home: home.home, groupId: r.groupId, name: r.name, figure: home.figure) }
         .navigationDestination(for: RoomChatRoute.self) { r in RoomChatView(rooms: home.rooms, id: r.id, figure: home.figure) }
             .toolbar { toolbar }

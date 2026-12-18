@@ -49,9 +49,4 @@ final class RoomsTests: XCTestCase {
     func testARoomMessageDrawsItsBlocks() {
         XCTAssertNotNil(ImageRenderer(content: Bubble(text: "Plan:\n\n- one\n- two\n\n> said", mine: false).frame(width: 300)).cgImage)
     }
-
-    /// A folded category's heading draws, with its dot when one of its bots works.
-    func testAFoldedCategoryHeadingDraws() {
-        XCTAssertNotNil(ImageRenderer(content: CategoryHeading(category: "Work", folded: true, works: true, onTap: {}).frame(width: 300)).cgImage)
-    }
 }

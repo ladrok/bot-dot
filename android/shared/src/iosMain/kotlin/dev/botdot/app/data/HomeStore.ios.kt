@@ -1,6 +1,10 @@
 package dev.botdot.app.data
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlin.time.Clock
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
@@ -32,6 +36,15 @@ class HomeState(
     val chiefBusy: Boolean = false,
     /** The categories folded to their heading (Settings.foldedGroups, "" for Other). */
     val folded: Set<String> = emptySet(),
+    /** The account's open projects ([Spaces.projects]): a team chat's key waits on what its team waits on. */
+    val projects: List<Company> = emptyList(),
+    /** What the turns at work in the groups said ([TurnLines]): a group's key says it while a member works. */
+    val turnLines: Map<String, TurnLine> = emptyMap(),
+    /** The server's catch-up line (`catchUp` of the Chief, ADR 299), and what this phone keeps of it ([CatchUp.Kept]). */
+    val catchUpLine: CatchUpLine? = null,
+    val kept: CatchUp.Kept = CatchUp.Kept(),
+    /** "Waiting on me" (#2074): only the keys that wait on the owner, kept on this phone (Settings.listWaiting). */
+    val waitingOnly: Boolean = false,
 ) {
     /** The pinned bots and groups in one order (`pins-shared`). */
     val shared: Boolean get() = hasPinsShared(version?.features)
@@ -53,19 +66,85 @@ class HomeState(
     val screens: List<Bot> get() = bots.orEmpty().filter { ComputerScreen.opens(it) }
     /** The Board's cards under Needs you: null before the Board has loaded ([stripTiles]). */
     val board: List<Tile>? get() = stripTiles(dashboard)
-    /** The status keypad (#1370): the list's own order cut into pages ([Keypad.pages]). */
+    /** Home's keys (#1370, #636): the list's own order cut into pages ([Keypad.pages]), the pinned first. */
     val keypad: List<Keypad.Page> get() = Keypad.pages(bots.orEmpty(), groups.orEmpty(), shared)
-    /** Which key each digit opens ([Keypad.digits]); no page is folded on the iPhone yet. */
-    val keypadDigits: Map<Int, Keypad.Key> get() = keypad.let { Keypad.digits(it, Keypad.shownKeys(it, emptySet())) }
-    /** The digit on [key]; 0: none. */
-    fun digitOf(key: Keypad.Key): Int = Keypad.digitOf(keypadDigits, key)
     /** The bots a card in Needs you waits for: their keys say Needs you (#397). */
     private val waitingBots: Set<String> by lazy { waiting.mapNotNull { it.bot?.takeIf(String::isNotEmpty) }.toSet() }
-    /** A key's pill, as Android's keypad says it ([Keypad.botStatus]); a group's without its members' turns, not read here yet. */
+    /** The bots that ask in their own chat, and the run whose reply asks (docs/api.md, "A bot that asks"). */
+    private val askingRuns: Map<String, String?> by lazy { bots.orEmpty().filter { ProjectRules.question(it) != null }.associate { it.id to it.asks?.runId } }
+    /** The team chats whose team waits on its project's page (a member's own ask too): their keys say Needs you as the chip does. */
+    private val teamKeysWaiting: Set<String> by lazy { Spaces.teamKeysWaiting(projects, waiting, groups.orEmpty(), askingRuns.keys.toList()) }
+
+    /** What a group's row and key say ([GroupLines.of]): who works and what, who asks, or its newest reply. */
+    fun groupLine(g: Group): GroupLine = GroupLines.of(g, bots.orEmpty(), turnLines)
+
+    /** A key's status ([Keypad.status], #397), as Android's Home says it: a group's with its members' turns and its team's asks. */
     fun status(key: Keypad.Key): Keypad.Status = when (key) {
         is Keypad.Key.OfBot -> Keypad.botStatus(key.bot, lastRun[key.bot.id], key.bot.id in waitingBots)
-        is Keypad.Key.OfGroup -> Keypad.groupStatus(key.group)
+        is Keypad.Key.OfGroup -> groupLine(key.group).let { Keypad.groupStatus(key.group, working = it.working, asks = it.asks || key.group.id in teamKeysWaiting) }
     }
+
+    /** What a key's status line says while it works ([status] Working): a bot's line (its question alone, as its pill says Needs you), a group's. */
+    fun keyLine(key: Keypad.Key): String = when (key) {
+        is Keypad.Key.OfBot -> sub(key.bot).removePrefix(tr("Asks:") + " ")
+        is Keypad.Key.OfGroup -> groupLine(key.group).text
+    }
+
+    /** The member named before a group's line while it works ("Coder: …"); "" for a bot. */
+    fun keyWho(key: Keypad.Key): String = when (key) {
+        is Keypad.Key.OfBot -> ""
+        is Keypad.Key.OfGroup -> groupLine(key.group).who
+    }
+
+    /** The line under a key's name, as Android's KeyState: what it does while it works and has a line, else its status's words. */
+    fun keyState(key: Keypad.Key): String {
+        val s = status(key)
+        val line = keyLine(key)
+        if (s.kind != Keypad.StatusKind.WORKING || line.isBlank()) return s.text
+        val who = keyWho(key)
+        return if (who.isNotEmpty()) "$who: $line" else line
+    }
+
+    /** The key waits on the owner ([Keypad.waits]): it asks, a card in Needs you waits for it, or it has unread replies. "Waiting on me" shows it. */
+    fun waits(key: Keypad.Key): Boolean = when (key) {
+        is Keypad.Key.OfBot -> Keypad.waits(needs = asks(key.bot) || key.bot.id in waitingBots, unread = key.bot.unread)
+        is Keypad.Key.OfGroup -> Keypad.waits(needs = groupLine(key.group).asks || key.group.id in teamKeysWaiting, unread = key.group.unread)
+    }
+
+    /** How many keys wait on the owner: the number beside "Waiting on me". */
+    val waitingCount: Int get() = keypad.sumOf { page -> page.keys.count { waits(it) } }
+
+    /** The pages Home's sections show: every key, or with "Waiting on me" only those that wait ([Keypad.only]; Pinned stays whole). */
+    val sections: List<Keypad.Page> get() = keypad.let { pages -> if (waitingOnly) Keypad.only(pages) { waits(it) } else pages }
+
+    /** "Waiting on me" with nothing that waits: it says so, with Show all ([Keypad.nothingWaits]). */
+    val nothingWaits: Boolean get() = waitingOnly && keypad.isNotEmpty() && Keypad.nothingWaits(sections, waitingCount)
+
+    /** A category's page is folded to its heading (#171); Pinned's never. */
+    fun isFolded(page: Keypad.Page): Boolean = Keypad.isFolded(page, folded)
+
+    /** Folded, one of its bots works: a green dot on its heading. */
+    fun foldedWorks(page: Keypad.Page): Boolean = isFolded(page) && page.keys.any { it is Keypad.Key.OfBot && it.bot.running }
+
+    /**
+     * Where a tap on [key] leads (Keypad.waitTarget): a key that says Needs you opens what waits, the question a bot asks or
+     * a member put in a group at its reply, or the chat a card stands in, or Needs you. null: its own chat.
+     */
+    fun opens(key: Keypad.Key): Keypad.Wait? =
+        if (status(key).kind == Keypad.StatusKind.NEEDS) Keypad.waitTarget(key, waiting, askingRuns, groups.orEmpty(), projects) else null
+
+    /** The catch-up line under the sections, over the Chief's field (CatchUp, ADR 299): the server's, while this phone shows it. */
+    val catchUp: CatchUpLine? get() = CatchUp.shown(kept, catchUpLine)
+
+    /** Where a tap on the catch-up line leads: a bot's chat while the bot is there, Needs you, else the Chief's chat (what it pointed to is gone). */
+    fun catchUpOpens(line: CatchUpLine): CatchUp.Opened = when {
+        line.target.kind == "bot" && bots.orEmpty().any { it.id == line.target.id } -> CatchUp.Opened.Bot(line.target.id)
+        line.target.kind == "needs" -> CatchUp.Opened.Needs
+        else -> CatchUp.Opened.Chief
+    }
+
+    /** Where the key [key] lands when dropped on the page [to], before the key at [at] (null: last, on its heading) ([Keypad.move]); null: it stays. */
+    fun drop(key: Keypad.Key, to: Int, at: Int?): ListLayout.Place? = Keypad.move(sections, key, to, at)
 }
 
 /**
@@ -77,13 +156,81 @@ class HomeStore(val api: Api) {
     private val scope = MainScope()
     val store = Store(scope, MutableStateFlow(api))
     private val folded = MutableStateFlow<Set<String>>(emptySet())
+    private val kept = MutableStateFlow(CatchUp.Kept())
+    private val waitingOnly = MutableStateFlow(false)
     private var settings: Settings? = null
 
-    /** The phone's settings, where the folded categories are kept: Home follows them. */
+    /** The phone's settings, where the folded categories, "Waiting on me" and the catch-up line's state are kept: Home follows them. */
     fun keep(settings: Settings) {
         if (this.settings != null) return
         this.settings = settings
         scope.launch { settings.foldedGroups.collect { folded.value = it } }
+        scope.launch { settings.catchUp.collect { kept.value = it } }
+        scope.launch { settings.listWaiting.collect { waitingOnly.value = it } }
+    }
+
+    /** "Waiting on me" (#2074) turned on or off, kept on this phone. */
+    @Throws(Exception::class)
+    suspend fun setWaiting(on: Boolean) { settings?.setListWaiting(on) }
+
+    private var front: Job? = null
+    private var settling: Job? = null
+    private var settlePending = false
+
+    /**
+     * The catch-up line (CatchUp, ADR 299), as Android's app keeps it: when the app was last in front is kept as it comes to the front
+     * ([on]) and every minute while it is, and as it leaves. Coming back that turns the line on has the Chief read at once, and a read
+     * with no line turns it off for the visit. A read that fails settles nothing: it is tried again with the next minute's tick.
+     */
+    fun front(on: Boolean) {
+        front?.cancel()
+        front = scope.launch {
+            came(on)
+            while (on) {
+                delay(CatchUp.TICK_MS)
+                came(true) // a gap far longer than a minute is being away too
+            }
+        }
+    }
+
+    private suspend fun came(inFront: Boolean) {
+        val settings = settings ?: return
+        val was = try { settings.catchUp.first() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+        val at = Clock.System.now().toEpochMilliseconds()
+        try { settings.changeCatchUp { if (inFront) CatchUp.came(it, at) else CatchUp.seen(it, at) } } catch (e: CancellationException) { throw e } catch (e: Exception) { /* not kept */ }
+        val now = try { settings.catchUp.first() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+        if (!inFront) return
+        if (was != null && now != null && CatchUp.turnedOn(was, now)) settlePending = true
+        if (now?.on == false) settlePending = false // opened since: nothing is left to settle
+        if (settlePending && settling?.isActive != true) settling = scope.launch {
+            try { if (CatchUp.settleOnRead(store.chief, settings)) settlePending = false } catch (e: CancellationException) { throw e } catch (e: Exception) { /* asked again */ }
+        }
+    }
+
+    /** The owner opened [what] (the Chief's chat, Needs you, a bot's chat), any way: the catch-up line that points to it ends ([CatchUp.opened]). */
+    fun opened(what: CatchUp.Opened) {
+        val settings = settings ?: return
+        scope.launch {
+            try { settings.changeCatchUp { CatchUp.opened(it, store.chief.value.value?.catchUp, what) } } catch (e: CancellationException) { throw e } catch (e: Exception) { /* not kept */ }
+        }
+    }
+
+    /**
+     * A key let go at [place] ([HomeState.drop]): saved as Android's Home saves it ([ListLayout.change]), then the list is read again.
+     * Null once it went, else why not.
+     */
+    @Throws(Exception::class)
+    suspend fun place(key: Keypad.Key, place: ListLayout.Place): String? = moveLock.withLock {
+        val change = ListLayout.change(place, group = key is Keypad.Key.OfGroup, pinned = key.pinned)
+        val failed = try {
+            when (key) {
+                is Keypad.Key.OfGroup -> api.updateGroup(key.group.id, change)
+                is Keypad.Key.OfBot -> api.updateBot(key.bot.id, change)
+            }
+            null
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { e.message ?: tr("Couldn't save") }
+        coroutineScope { listOf(store.bots, store.groups).forEach { launch { it.refresh() } } }
+        failed
     }
 
     /** A category's heading tapped: folded, or open again (kept on the phone). */
@@ -161,13 +308,20 @@ class HomeStore(val api: Api) {
         val parts = combine(store.bots.value, store.groups.value, store.recent.value, store.dashboard.value, store.version.value) { b, g, r, d, v -> listOf(b, g, r, d, v) }
         val signIn = api.session?.signInNeeded ?: MutableStateFlow(null)
         val chief = combine(store.chief.value, store.chiefName, folded) { c, n, f -> Triple(c, n, f) }
+        // The projects (a team chat's key waits on its team), the turns at work, the catch-up line's state and "Waiting on me".
+        val projects = combine(store.version.value, store.projectList, store.company.value) { v, list, c -> Spaces.projects(v?.features, list, c?.company) }
+        val more = combine(projects, store.turnLines.value, kept, waitingOnly) { p, t, k, w -> More(p, t, k, w) }
         // What Android's Home says went wrong: reading the bots.
-        combine(parts, store.waiting, store.lines.lines, combine(store.bots.error, signIn) { e, s -> e to s }, chief) { p, w, l, (e, s), (c, n, f) ->
+        combine(parts, store.waiting, store.lines.lines, combine(store.bots.error, signIn) { e, s -> e to s }, combine(chief, more) { c, m -> c to m }) { p, w, l, (e, s), (ch, m) ->
+            val (c, n, f) = ch
             @Suppress("UNCHECKED_CAST")
             HomeState(p[0] as List<Bot>?, p[1] as List<Group>?, p[2] as List<Run>?, p[3] as Dashboard?, p[4] as VersionInfo?, w, l, e,
-                signInNeeded = s != null && s == api.baseUrl.trimEnd('/'), chiefName = n, chiefUnread = c?.unread ?: 0, chiefBusy = c?.busy == true, folded = f)
+                signInNeeded = s != null && s == api.baseUrl.trimEnd('/'), chiefName = n, chiefUnread = c?.unread ?: 0, chiefBusy = c?.busy == true, folded = f,
+                projects = m.projects, turnLines = m.turns, catchUpLine = c?.catchUp, kept = m.kept, waitingOnly = m.waitingOnly)
         }.collect { onChange(it) }
     }
+
+    private class More(val projects: List<Company>, val turns: Map<String, TurnLine>, val kept: CatchUp.Kept, val waitingOnly: Boolean)
 
     private val moveLock = Mutex()
 

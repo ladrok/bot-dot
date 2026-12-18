@@ -83,9 +83,9 @@ final class ProjectModel {
         (try? await store.editTodo(id: id, text: text, bot: bot, due: due, repeat: r, stopRepeat: stopRepeat))?.boolValue ?? false
     }
     @discardableResult func quickEditTodo(_ id: String, _ quick: ProjectTodo.Quick) async -> Bool { (try? await store.quickEditTodo(id: id, quick: quick))?.boolValue ?? false }
-    /// True once it went in: the field empties.
-    func addTodo(_ typed: String, who: String?, due: String?, repeat r: Repeat?) async -> Bool {
-        (try? await store.addTodo(typed: typed, who: who, due: due, repeat: r))?.boolValue ?? false
+    /// True once it went in: the field empties. A day or rhythm at the end of the words is read (#1890), not the [dropped] ones.
+    func addTyped(_ typed: String, who: String?, due: String?, repeat r: Repeat?, dropped: String) async -> Bool {
+        (try? await store.addTyped(typed: typed, who: who, due: due, repeat: r, dropped: dropped))?.boolValue ?? false
     }
 
     func offered(_ team: String) -> [Bot] { store.offered(team: team) }

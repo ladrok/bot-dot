@@ -491,6 +491,8 @@ struct ContactRow: View {
 struct NeedsYou: View {
     let waiting: [Waiting]
     let figure: FigureDef?
+    /// The account's bots, whose heads stand beside the questions (Overviews.head).
+    var bots: [Bot]? = nil
     /// Allow or No on a row that asks for a permission, answered here as on Android; the rest open Needs you.
     var onAnswer: (String, Bool) -> Void = { _, _ in }
     /// On a project's board (overview-board, ADR 245): the questions in its chats, each opening its chat, and the cards
@@ -504,7 +506,7 @@ struct NeedsYou: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(tr("Needs you")).font(.headline)
-            if !questions.isEmpty { OverviewRows(items: questions, empty: nil, onOpen: onQuestion, onAnswer: onCardAnswer) }
+            if !questions.isEmpty { OverviewRows(items: questions, bots: bots, figure: figure, empty: nil, onOpen: onQuestion, onAnswer: onCardAnswer) }
             ForEach(asks, id: \.id) { a in Text(Overviews.shared.askText(a: a)).font(.subheadline).lineLimit(2) }
             ForEach(Array(waiting.enumerated()), id: \.offset) { _, w in
                 HStack(spacing: 8) {

@@ -31,7 +31,7 @@ final class ProjectTests: XCTestCase {
     func testABoardsCardsAndGoalsDraw() {
         let c = CompanySetup.shared.of(answer: kitchen)
         for card in c.cards {
-            let view = BoardCard(card: card, fresh: false, onChange: {}, onRefresh: {}, onRemove: {}).frame(width: 320)
+            let view = BoardCard(card: card, fresh: false, size: card.textSize, onChange: {}, onRefresh: {}, onRemove: {}).frame(width: 320)
             XCTAssertNotNil(ImageRenderer(content: view).cgImage, "card \(card.id) draws")
         }
         XCTAssertNotNil(ImageRenderer(content: Goals(goals: c.objectives).frame(width: 320)).cgImage)
@@ -47,15 +47,17 @@ final class ProjectTests: XCTestCase {
         XCTAssertEqual(CardBodyView.toneColor("good"), .secondary, "a word botdot does not send is not green")
     }
 
-    /// A card on the canvas shows the whole lines its height holds, one at least (Android's FitRows).
-    func testACardOnTheCanvasShowsTheWholeLinesItsHeightHolds() {
+    /// A card on the canvas shows the whole lines its height holds, one at least, and says how many more it hides (Android's
+    /// FitRows, counted by the shared Overviews.fit, #1888).
+    func testACardOnTheCanvasShowsTheWholeLinesItsHeightHoldsAndHowManyMore() {
         let rows: [CGFloat] = [20, 20, 20, 20]
-        XCTAssertEqual(FitRows.shown(heights: rows, room: 100, spacing: 4), 4, "20 x 4 and three gaps is 92")
-        XCTAssertEqual(FitRows.shown(heights: rows, room: 91, spacing: 4), 3, "the fourth would be cut: it is left out whole")
-        XCTAssertEqual(FitRows.shown(heights: rows, room: 5, spacing: 4), 1, "one at least")
-        XCTAssertEqual(FitRows.shown(heights: rows, room: nil, spacing: 4), 4, "no height to hold them: all")
-        XCTAssertEqual(FitRows.shown(heights: rows, room: .infinity, spacing: 4), 4)
-        XCTAssertEqual(FitRows.shown(heights: [], room: 50, spacing: 4), 0)
+        XCTAssertEqual(FitCount.shown(heights: rows, more: 16, room: 80), 4, "all four fit: no more line")
+        XCTAssertEqual(FitCount.shown(heights: rows, more: 16, room: 60), 2, "two and the more line are 56")
+        XCTAssertEqual(FitCount.shown(heights: rows, more: 16, room: 5), 1, "one at least")
+        XCTAssertEqual(FitCount.shown(heights: rows, more: 16, room: nil), 4, "no height to hold them: all")
+        XCTAssertEqual(FitCount.shown(heights: rows, more: 16, room: .infinity), 4)
+        XCTAssertEqual(FitCount.shown(heights: [], more: 16, room: 50), 0)
+        XCTAssertEqual(FitCount.moreWords(2), "2 more")
     }
 
     /// A card's text size steps through botdot's sizes; the menu has its row only on a botdot that has it.
@@ -85,7 +87,7 @@ final class ProjectTests: XCTestCase {
         XCTAssertEqual(c.cards.count, 7)
         for card in c.cards {
             for canvas in [false, true] {
-                let view = BoardCard(card: card, fresh: false, canvas: canvas, onChange: {}, onRefresh: {}, onRemove: {},
+                let view = BoardCard(card: card, fresh: false, size: card.textSize, canvas: canvas, onChange: {}, onRefresh: {}, onRemove: {},
                                      onSize: { _ in true }, onLogin: card.needsLogin == nil ? nil : {}).frame(width: 320, height: canvas ? 120 : nil)
                 XCTAssertNotNil(ImageRenderer(content: view).cgImage, "card \(card.id) draws, on the canvas \(canvas)")
             }
@@ -124,7 +126,7 @@ final class ProjectTests: XCTestCase {
         let row = OverviewEntry(id: "card:k1", botId: nil, chatId: nil, groupId: nil, name: "Open PRs", state: "asks", text: "Which repository?", at: "", index: nil, cardId: "k1", choices: ["acme/api", "acme/web"], kind: nil, note: nil)
         XCTAssertEqual(row.choices, ["acme/api", "acme/web"])
         XCTAssertNil(Overviews.shared.open(destination: nil), "a tap on the row opens no chat")
-        let rows = OverviewRows(items: [row], empty: nil, onOpen: { _ in }, onAnswer: { _, _ in true })
+        let rows = OverviewRows(items: [row], bots: nil, figure: nil, empty: nil, onOpen: { _ in }, onAnswer: { _, _ in true })
         XCTAssertNotNil(ImageRenderer(content: rows.frame(width: 320)).cgImage, "the row draws with its choices")
     }
 
@@ -136,7 +138,8 @@ final class ProjectTests: XCTestCase {
         let d = ProjectOverview(projectId: "p1", at: "2026-11-15T09:00:00Z", work: [work], blockers: [], replies: [])
         let s = OverviewState(snapshot: d, files: nil, error: nil, filesError: nil)
         for k in ["work", "blockers", "replies"] {
-            XCTAssertNotNil(ImageRenderer(content: OverviewTile(key: k, state: s, onOpen: { _ in }).frame(width: 320)).cgImage, "\(k) draws")
+            XCTAssertNotNil(ImageRenderer(content: OverviewTile(key: k, state: s, bots: nil, figure: nil, onOpen: { _ in }).frame(width: 320)).cgImage, "\(k) draws")
+            XCTAssertNotNil(ImageRenderer(content: OverviewTile(key: k, state: s, bots: nil, figure: nil, fixed: true, onOpen: { _ in }).frame(width: 320, height: 120)).cgImage, "\(k) draws on the canvas")
         }
         XCTAssertEqual(ProjectBoard.shared.label(k: "replies"), "Latest replies")
     }
@@ -384,10 +387,91 @@ final class ProjectTests: XCTestCase {
             let (model, s) = try await loaded(boardFeatures, company: json)
             defer { model.stop() }
             let k = try XCTUnwrap(s.checkin)
-            let card = CheckinCard(checkin: k, monthly: s.monthly, figure: nil, chiefName: s.chiefName) { _ in }.frame(width: 320)
-            XCTAssertNotNil(ImageRenderer(content: card).cgImage)
+            XCTAssertFalse(s.answeringCheckin, "nothing on its way: the answers wait for nothing")
+            for busy in [false, true] {
+                let card = CheckinCard(checkin: k, monthly: s.monthly, figure: nil, chiefName: s.chiefName, busy: busy) { _ in }.frame(width: 320)
+                XCTAssertNotNil(ImageRenderer(content: card).cgImage)
+            }
         }
         XCTAssertEqual(ProjectRules.shared.checkinWords(c: CompanySetup.shared.of(answer: ninety), day: 30, monthly: false), "Day 30 check-in of Kitchen: I want to change direction. ")
+    }
+
+    /// Each row of the Overview has its head on the left (#1460, Android's OverviewRow): its bot's, the Chief's for a Chief chat
+    /// or a card's question, the owner's for their own to-do, and an empty place for a bot the phone does not know.
+    func testEachOverviewRowHasTheHeadTheSharedLayerPicks() {
+        func entry(_ id: String, bot: String? = nil, chat: String? = nil, card: String? = nil) -> OverviewEntry {
+            OverviewEntry(id: id, botId: bot, chatId: chat, groupId: nil, name: id, state: "working", text: "", at: "", index: nil, cardId: card, choices: [], kind: nil, note: nil)
+        }
+        let ada = Api.companion.JSON.decodeFromString(deserializer: Bot.companion.serializer(), string: #"{"id":"b1","name":"Ada"}"#) as! Bot
+        let rows = [entry("bot", bot: "b1"), entry("chief", chat: "c1"), entry("card", card: "k1"), entry("you"), entry("gone", bot: "b9")]
+        let heads = rows.map { e -> String in
+            switch onEnum(of: Overviews.shared.head(e: e, bots: [ada])) {
+            case .of(let o): return o.bot.name
+            case .chief: return "chief"
+            case .you: return "you"
+            case .unknown: return "unknown"
+            }
+        }
+        XCTAssertEqual(heads, ["Ada", "chief", "chief", "you", "unknown"])
+        let view = OverviewRows(items: rows, bots: [ada], figure: nil, empty: nil, onOpen: { _ in })
+        XCTAssertNotNil(ImageRenderer(content: view.frame(width: 320)).cgImage, "the rows draw with their heads")
+    }
+
+    /// A card's text size and Add login are the project's state (Android's cards row on the shared ProjectDesk, #1904): the size picked
+    /// in its menu is drawn at once and comes back when botdot refuses it; a failed card's login only on a botdot with project logins.
+    func testACardsSizeAndLoginAreTheProjectsState() async throws {
+        let json = #"{"id":"p1","name":"Kitchen","phase":"running","cards":[{"id":"k5","ask":"Proxmox","state":"failed","needsLogin":"pve.lan"},{"id":"k1","ask":"Quotes","state":"ready","textSize":1.25,"body":{"show":"number","value":"3"}}]}"#
+        let (model, s) = try await loaded(["company", "project-cards", "card-text-size", "project-logins"], company: json)
+        defer { model.stop() }
+        let cards = try XCTUnwrap(s.project?.cards)
+        XCTAssertTrue(s.addsLogin(k: cards[0]), "a failed card that needs a login")
+        XCTAssertFalse(s.addsLogin(k: cards[1]))
+        XCTAssertEqual(s.textSize(k: cards[1]), 1.25)
+        let took = await model.sizeCard("k1", 1.5)
+        XCTAssertFalse(took, "botdot can't be reached")
+        for _ in 0..<100 where model.state?.textSize(k: cards[1]) != 1.25 { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(model.state?.textSize(k: cards[1]), 1.25, "refused: the card's own size is back")
+        XCTAssertNil(s.asking, "no ask open")
+        model.openCard(ProjectCards.shared.NEW)
+        for _ in 0..<50 where model.state?.asking == nil { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(model.state?.asking, ProjectCards.shared.NEW)
+    }
+
+    /// A to-do row is swiped as on Android (#1890): toward the end ticks, toward the start deletes on the full To-do; neither on the
+    /// canvas, where tiles move, nor on a row held for Undo. VoiceOver gets the two as actions named by the shared words.
+    func testAToDoRowIsSwipedWhereTheSharedRuleOffersIt() {
+        let flow = ProjectTodo.shared.swipes(full: true, tilesMove: false, hold: .none)
+        XCTAssertTrue(flow.toEnd && flow.toStart)
+        let small = ProjectTodo.shared.swipes(full: false, tilesMove: false, hold: .none)
+        XCTAssertTrue(small.toEnd && !small.toStart, "no Delete without the full To-do")
+        let canvas = ProjectTodo.shared.swipes(full: true, tilesMove: true, hold: .none)
+        XCTAssertFalse(canvas.toEnd || canvas.toStart)
+        XCTAssertFalse(ProjectTodo.shared.swipes(full: true, tilesMove: false, hold: .done).toEnd)
+        let c = CompanySetup.shared.of(answer: #"{"id":"c1","phase":"running","todos":[{"id":"r","text":"Report","by":"you"},{"id":"d","text":"Done one","done":true,"by":"you"}]}"#)
+        let panel = ProjectTodo.shared.panel(c: c, bots: [], filter: "all", features: [ProjectTodo.shared.FEATURE], held: ProjectTodo.Held(done: [], reopening: [], deleted: [], sent: []))
+        XCTAssertEqual(c.todos.map { ProjectTodo.shared.tickWords(t: $0) }, ["Done", "Not done"])
+        let model = ProjectModel(home: HomeStore(api: unreachableApi()))
+        for canvasOn in [false, true] {
+            let view = TodoPanelView(panel: panel, adding: false, figure: nil, model: model, canvas: canvasOn).frame(width: 360)
+            XCTAssertNotNil(ImageRenderer(content: view).cgImage, "the To-do draws, on the canvas \(canvasOn)")
+        }
+    }
+
+    /// Add a task reads a day or a rhythm at the end of the words (#1890): the row shows it in When with × to keep the words as text,
+    /// and Add sends them through the shared addTyped.
+    func testAddATaskReadsADayAtTheEndOfTheWords() async {
+        let today = ISODay.string(.now)
+        let pv = ProjectTodo.shared.preview(typed: "Call the bank tomorrow", bots: [], who: nil, due: nil, repeat: nil, dropped: "", now: today) { $0 }
+        XCTAssertEqual(pv.read, "tomorrow")
+        XCTAssertNotNil(pv.due)
+        XCTAssertEqual(TodoWords.when(pv.due, pv.repeat), tr("Tomorrow"))
+        let kept = ProjectTodo.shared.preview(typed: "Call the bank tomorrow", bots: [], who: nil, due: nil, repeat: nil, dropped: pv.read, now: today) { $0 }
+        XCTAssertEqual(kept.read, "", "× keeps the words as text")
+        XCTAssertNil(kept.due)
+        XCTAssertEqual(TodoWords.keep(pv.read), "Keep “tomorrow” as text")
+        let model = ProjectModel(home: HomeStore(api: unreachableApi()))
+        let added = await model.addTyped("Call the bank tomorrow", who: nil, due: nil, repeat: nil, dropped: "")
+        XCTAssertFalse(added, "no project shown: nothing added")
     }
 
     /// The canvas is drawn by the width the board has, never by the size class: the shared rule, at the widths of an iPad.

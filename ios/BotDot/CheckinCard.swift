@@ -19,7 +19,7 @@ struct CheckinCard: View {
                 Text(monthly ? tr("Monthly review") : tr("Day {n} check-in", ["n": "\(checkin.day)"])).font(.headline)
                 Spacer(minLength: 8)
                 if let figure {
-                    FigureView(drawing: FigurePaint.shared.small(def: figure, color: ChiefColorKt.CHIEF_COLOR, outfit: FigureDef.companion.CHIEF, dark: true)).frame(width: 20, height: 20)
+                    FigureView(drawing: FigurePaint.shared.small(def: figure, color: ChiefColorKt.CHIEF_COLOR, outfit: FigureDef.companion.CHIEF, dark: Look.dark)).frame(width: 20, height: 20)
                 }
                 Text(chiefName).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }

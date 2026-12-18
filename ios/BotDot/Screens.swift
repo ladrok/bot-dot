@@ -2,10 +2,13 @@ import SwiftUI
 import AuthenticationServices
 import BotdotShared
 
-/// The app's screens: the address, the sign-in, and Home once signed in. Dark, as the Android app (#14).
+/// The app's screens: the address, the sign-in, and Home once signed in. Light or dark as Settings → Appearance says
+/// (#2333), the phone's own by default, as the Android app.
 struct RootView: View {
     let model: AppModel
     @Environment(\.scenePhase) private var phase
+    @Environment(\.colorScheme) private var phoneScheme
+    private let look = Look.shared
 
     var body: some View {
         Group {
@@ -25,7 +28,10 @@ struct RootView: View {
             case .paused(let server): PausedView(model: model, server: server)
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(look.scheme)
+        // Under a chosen Light or Dark, this view's scheme is the choice; with System it is the phone's.
+        .onChange(of: phoneScheme, initial: true) { _, now in if look.scheme == nil { look.phoneDark = now == .dark } }
+        .onChange(of: look.scheme) { _, now in if now == nil { look.phoneDark = phoneScheme == .dark } }
         .task { await model.start() }
         .task(id: model.screen) {
             if case .signedIn(let server) = model.screen { await model.checkModelSetup(server) }

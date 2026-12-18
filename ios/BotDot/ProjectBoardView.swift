@@ -118,7 +118,7 @@ struct ChiefHead: View {
     var size: CGFloat = 28
     var body: some View {
         if let figure {
-            FigureView(drawing: FigurePaint.shared.small(def: figure, color: ChiefColorKt.CHIEF_COLOR, outfit: FigureDef.companion.CHIEF, dark: true)).frame(width: size, height: size)
+            FigureView(drawing: FigurePaint.shared.small(def: figure, color: ChiefColorKt.CHIEF_COLOR, outfit: FigureDef.companion.CHIEF, dark: Look.dark)).frame(width: size, height: size)
         }
     }
 }

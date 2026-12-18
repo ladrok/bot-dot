@@ -4,24 +4,58 @@ package dev.botdot.app.data
  * The "@" in one chat's message box (Mentions), for the iPhone as Android's rememberMentions: who and what can be
  * mentioned here, read from the store (the bots with the Chief first, the skill library and the Claude account's skills,
  * and the pages, tiles and projects a botdot that takes them hands to the run), the suggestions for what is typed and
- * the text once one is picked. [chat]: a bot's id, or [Mentions.CHIEF].
+ * the text once one is picked. [chat]: a bot's id, or [Mentions.CHIEF]; in a group's chat its [groupKey], with [groupId].
  */
-class MentionBox(private val store: Store, private val chat: String) {
-    /** Who and what can be mentioned here; null until the bots are read. */
+class MentionBox(private val store: Store, private val chat: String, private val groupId: String?) {
+    /**
+     * Who and what can be mentioned here; null until the bots are read. In a group's chat ([groupId]) its members, and
+     * "@all" on a botdot that knows it (Android's GroupChatScreen); else every bot with the Chief first, and the skills.
+     */
     fun world(): Mentions.World? {
         val bots = store.bots.value.value ?: return null
         val features = store.version.value.value?.features.orEmpty()
+        if (groupId != null) {
+            val members = store.groups.value.value?.firstOrNull { it.id == groupId }?.members.orEmpty().mapNotNull { id -> bots.firstOrNull { it.id == id } }
+            return Mentions.World(chat, members, emptyList(), hasGroupAll(features), pages = pages(features), tiles = tiles(features), projects = projects(features),
+                allAnywhere = hasGroupAllAnywhere(features))
+        }
         val skills = store.skills.value.value
         val library = skills?.library.orEmpty()
         val account = skills?.machine.orEmpty()
-        val pages = if (Mentions.PAGE_MENTIONS in features) store.pages.value.value.orEmpty().map { Mentions.PageRef(it.botId, it.slug, it.title) } else emptyList()
-        val tiles = if (Mentions.PAGE_MENTIONS in features) store.dashboard.value.value?.tiles.orEmpty().filter { it.approved }.map { Mentions.TileRef(it.id, it.title, it.kind) } else emptyList()
-        val projects = if (Mentions.PROJECT_MENTIONS in features) store.projects.value.value.orEmpty() else emptyList()
         val chief = Bot(id = Mentions.CHIEF, name = store.chiefName.value, color = CHIEF_COLOR, outfit = FigureDef.CHIEF)
         return Mentions.World(chat, listOf(chief) + bots, library.map { it.name },
             about = account.associate { it.name to it.description } + library.associate { it.name to it.description },
             runsSkills = Mentions.SKILL_COMMANDS in features, account = account.map { it.name },
-            pages = pages, tiles = tiles, projects = projects)
+            pages = pages(features), tiles = tiles(features), projects = projects(features))
+    }
+
+    private fun pages(features: Collection<String>) =
+        if (Mentions.PAGE_MENTIONS in features) store.pages.value.value.orEmpty().map { Mentions.PageRef(it.botId, it.slug, it.title) } else emptyList()
+    private fun tiles(features: Collection<String>) =
+        if (Mentions.PAGE_MENTIONS in features) store.dashboard.value.value?.tiles.orEmpty().filter { it.approved }.map { Mentions.TileRef(it.id, it.title, it.kind) } else emptyList()
+    private fun projects(features: Collection<String>) = if (Mentions.PROJECT_MENTIONS in features) store.projects.value.value.orEmpty() else emptyList()
+
+    /** A stretch of a message, from [start] until [end] (UTF-16, as Kotlin's strings count), that is drawn marked. */
+    data class Marked(val start: Int, val end: Int)
+
+    /**
+     * What the box marks in its [text] (Android's CommandChips): what its message runs ("/btw", a skill), each file
+     * mentioned and, in a group's chat, each "@all" that makes it a message for every member (#2027). The text stays as typed.
+     */
+    fun marks(text: String): List<Marked> = marked(text) { w -> Mentions.findFiles(text) + Mentions.findAll(text, w) }
+
+    /**
+     * What the owner's bubble tints in its [text] (Android's withMentions): what it runs, and each mention, "@all" among
+     * them, in order. Text that matches nothing stays as typed.
+     */
+    fun tints(text: String): List<Marked> = marked(text) { w -> Mentions.find(text, w) + Mentions.findAll(text, w) }
+
+    /** What [text] runs ([Mentions.mark]), then what [found] finds after it, in order. */
+    private fun marked(text: String, found: (Mentions.World) -> List<Mentions.Found>): List<Marked> {
+        val w = world() ?: return emptyList()
+        val m = Mentions.mark(text, w)
+        val rest = found(w).filter { m == null || it.start >= m.end }.map { Marked(it.start, it.end) }
+        return (listOfNotNull(m?.let { Marked(it.start, it.end) }) + rest).sortedBy { it.start }
     }
 
     /**
@@ -49,6 +83,7 @@ class MentionBox(private val store: Store, private val chat: String) {
         read(store.bots)
         read(store.chief)
         read(store.skills)
+        if (groupId != null) read(store.groups)
         val features = store.version.value.value?.features.orEmpty()
         if (Mentions.PAGE_MENTIONS in features) { read(store.pages); read(store.dashboard) }
         if (Mentions.PROJECT_MENTIONS in features) read(store.projects)

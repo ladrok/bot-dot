@@ -27,8 +27,10 @@ BotDot/           the app (app.botdot): the address and sign-in screens, Home (H
                   QuestionsBox, under the reply that asks, each answering its run), the Chief's chat (ChiefView: its
                   conversations and the latest three under its header, what each message is about, 👍/👎 under the Chief's unasked messages, a bot's
                   suggestion with Approve and Decline, question boxes under its newest reply), one message box for all
-                  (Composer), a group's chat (GroupChatView: each member's reply under its own name, a tapped answer
-                  with its question above it, the members at work with Stop all, who is next, Go on, waiting messages,
+                  (Composer), a group's chat (GroupChatView: each member's reply under its own name, which opens its
+                  chat, with its step line and when it ended and how long it took, a tapped answer with its question
+                  above it, who had nothing to add and who got no turn, "@all" marked in the box and the bubble, the
+                  members at work with Stop all, who is next, Go on and Stop here, waiting messages,
                   the plan dock, question boxes; its title opens the members panel, GroupPanelView: name, members,
                   notes, delete); in all three a reply's pictures show as themselves and its other files as chips,
                   each opening in the viewer (ReplyFilesView, the shared ReplyFiles),
@@ -47,8 +49,11 @@ BotDot/           the app (app.botdot): the address and sign-in screens, Home (H
                   BotSettingsDesk saves each change by itself), Settings (SettingsView:
                   Apps, Models (ModelSettingsView: Selected models with the Default model, its Reasoning level, the
                   Background model and Refresh model list, a picker searched from a dozen models on, and the bots with
-                  their own model or level, each opening its settings), language, Computer, Usage, Accounts and keys (AccountsKeysView), Updates with
-                  What's new, the Subscription of a managed account, Advanced, the address; AppSettingsDesk), Settings →
+                  their own model or level, each opening its settings), Proxy (ProxyView, ProxiesDesk), Appearance (Look:
+                  System, Light or Dark, kept on the phone), language, Computer, Usage with tokens and Custom days,
+                  Backups with Download, Accounts and keys (AccountsKeysView), Updates with When, Update now and What's new, Notifications, the
+                  Subscription of a managed account, Feedback to the developers, Sign-ins, Advanced, Version, the
+                  address; AppSettingsDesk), Settings →
                   Computer (ComputerSettingsView: the account's own boat.dev key, Where, Size, the own PC with its line to
                   paste, polled every 3 s while open; ComputerDesk and ComputerSection), Apps (AppsView: the Composio key, the connected apps and who
                   uses them, search, Connect opening the sign-in in Safari; AppsDesk), the Board (BoardView: BoardDesk's tiles, taps and Building cards), shared
@@ -109,11 +114,11 @@ that builds it. A screen added on Android adds its row here. "Left" is part of #
 | `AnswerViewUi`, `AnswerCharts` (a reply's `ui` fence, ADR 264) | the replies of a bot's chat, the Chief's, a group's and a room | `AnswerView` and, one file per group, `AnswerLayout`, `AnswerText`, `AnswerData`, `AnswerCharts` (Swift Charts, with Data) and `AnswerMedia`, from the catalog `AnswerViewsLoad` asks of a botdot with `ui-catalog`; inputs, buttons and Send (`AnswerInputs`, `AnswerLive`, `ViewChats`) are #2336, the long tail (`AnswerTail`) #2337: until then one quiet line, and a heatmap its numbers as a table |
 | `PlanDock` | a chat at work | `ChatPlanDock` in a bot's chat and the Chief's, `PlanDock` in `GroupChatView` |
 | `ChiefScreen` (`chief/{id}`) | Home | `ChiefView`, with the mail draft card and its action chips (`MailCardView`), the questions' quick answers, a reply's page chips and the latest earlier chats under the header (`RecentChatsRow`); its chat counts as read only while it is loaded and on screen (`ChiefDesk` with `HomeStore.reading`) |
-| `GroupChatScreen` (`group/{id}`), `GroupSettingsScreen` | Home's group rows | `GroupChatView`, `GroupPanelView`; a new group from a bot's chat, its "+" (`NewGroupSheet`) |
+| `GroupChatScreen` (`group/{id}`), `GroupSettingsScreen` | Home's group rows | `GroupChatView` (a member's name opening its chat, its step line and footer, the faint "had nothing to add" and no-turn lines, Stop here, "@all" marked in the box and the bubble from `MentionBox.marks` and `tints`), `GroupPanelView`; a new group from a bot's chat, its "+" (`NewGroupSheet`) |
 | `FilesScreen` (`files/{id}`), `DocumentViewer` | chats, settings, Home's ⋯ | `FilesView` with Move to… and Copy to… (`CarryView`), `ViewerView` with Export…, Keep up to date and On Board on a page (`PageBarView`), and Save to Google Docs in Export… |
 | `VaultScreen` (`vault`) | Settings | `VaultView`, from Home's ⋯ |
 | `SettingsScreen`: Accounts and keys (`ClaudeSettings`, Mistral, Google) | Settings, Models | `AccountsKeysView`: Claude's subscription, sign-in with the pasted code, Sign out, the Anthropic API key, Mistral's key, the Google sign-in (`ModelConnectionsDesk`); Providers, ChatGPT and custom connections are #2330's |
-| `SettingsScreen` (`settings`), `BotSettingsScreen`, `ChiefSettingsScreen`, `JobsScreen`, `SkillsConnectorsScreens` (`skills`, `connectors`), `PagesScreen` (`pages`), `StorageScreen` (`storage`), `KeypadView` | Home, a chat's settings | `SettingsView` with Models (`ModelSettingsView`: Selected models, Background model, Bots with their own model or level), Settings → Computer with the boat.dev key, Where, Size and the own PC (`ComputerSettingsView`, Android's `BoatKeyControls` and `OwnPcSettings`), `BotSettingsView`, Home's keys (`KeypadView.swift`), a bot's scheduled jobs (`JobsView`), every bot's pages (`PagesView`), a bot's Apps, Pages, Always approved, Rules you lifted, where its computer is, its own place and machine, a move's progress, See its screen, its skills in detail, Files, May message and its proxy in its settings, Duplicate in a bot's settings (`DuplicateSheet`), Skills (`SkillsView`), Storage (`StorageView`, with Ask the Chief), the Chief's settings behind its chat's gear (`ChiefSettingsView`, with its files) |
+| `SettingsScreen` (`settings`), `BotSettingsScreen`, `ChiefSettingsScreen`, `JobsScreen`, `SkillsConnectorsScreens` (`skills`, `connectors`), `PagesScreen` (`pages`), `StorageScreen` (`storage`), `KeypadView` | Home, a chat's settings | `SettingsView` with Appearance, Proxy, Backups, Updates' When and Update now, Notifications, Feedback to the developers, Sign-ins and Version (#2333), with Models (`ModelSettingsView`: Selected models, Background model, Bots with their own model or level), Settings → Computer with the boat.dev key, Where, Size and the own PC (`ComputerSettingsView`, Android's `BoatKeyControls` and `OwnPcSettings`), `BotSettingsView`, Home's keys (`KeypadView.swift`), a bot's scheduled jobs (`JobsView`), every bot's pages (`PagesView`), a bot's Apps, Pages, Always approved, Rules you lifted, where its computer is, its own place and machine, a move's progress, See its screen, its skills in detail, Files, May message and its proxy in its settings, Duplicate in a bot's settings (`DuplicateSheet`), Skills (`SkillsView`), Storage (`StorageView`, with Ask the Chief), the Chief's settings behind its chat's gear (`ChiefSettingsView`, with its files) |
 | `LiveScreen`, `BoatScreen` (`screen/{id}`) | a bot's settings, Home's ⋯ | `ScreenView` |
 | `ShareScreen` (`share`) | another app's Share | `BotDotShare`, the share extension |
 | `AppUpdateRow` | Home, Settings | none: the App Store updates the iPhone app |

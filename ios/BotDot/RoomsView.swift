@@ -331,7 +331,7 @@ struct RoomLineView: View {
         default:
             HStack(alignment: .top, spacing: 6) {
                 if line.bot, let figure {
-                    FigureView(drawing: FigurePaint.shared.figure(def: figure, color: line.color, state: "idle", outfit: nil, dark: true))
+                    FigureView(drawing: FigurePaint.shared.figure(def: figure, color: line.color, state: "idle", outfit: nil, dark: Look.dark))
                         .frame(width: 28, height: 28).padding(.top, 16)
                 }
                 VStack(alignment: .leading, spacing: 4) {
@@ -460,7 +460,7 @@ struct RoomSettingsView: View {
     private func botRow(_ b: RoomBotView, @ViewBuilder action: () -> some View) -> some View {
         HStack(spacing: 8) {
             if let figure {
-                FigureView(drawing: FigurePaint.shared.figure(def: figure, color: b.color, state: "idle", outfit: b.outfit, dark: true)).frame(width: 24, height: 24)
+                FigureView(drawing: FigurePaint.shared.figure(def: figure, color: b.color, state: "idle", outfit: b.outfit, dark: Look.dark)).frame(width: 24, height: 24)
             }
             Text(b.label)
             Spacer()

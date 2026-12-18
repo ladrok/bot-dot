@@ -104,12 +104,7 @@ class FirstRunDeskTest {
         assertTrue(desk.state.value.showsFixed)
         desk.fixedClosed()
         assertFalse(desk.state.value.showsFixed)
-        repeat(400) {
-            if (f.posts().any { it.path == "/front-door/feedback/$fixedId/fixed-seen" }) return@runTest
-            runCurrent()
-            withContext(Dispatchers.Default) { delay(5) }
-        }
-        fail("never seen in every app")
+        waitUntil("seen in every app") { f.posts().any { it.path == "/front-door/feedback/$fixedId/fixed-seen" } }
     }
 
     @Test fun noFixedNoticeWhereTheFrontDoorKeepsNoReports() = runTest {

@@ -199,7 +199,6 @@
   "Board": "Board",
   "Nothing on it yet": "Noch nichts darauf",
   "Tiles for the things you use most: a light switch, the temperature, a shopping list, a morning summary.": "Kacheln für das, was du am meisten nutzt: einen Lichtschalter, die Temperatur, eine Einkaufsliste, eine Morgenübersicht.",
-  "“Put a shopping list on my board.”": "„Setz eine Einkaufsliste auf mein Board.“",
   "Controls": "Steuerung",
   "written by AI": "von KI geschrieben",
   "Its bot": "Sein Bot",
@@ -1302,7 +1301,6 @@
     "other": "{n} Bots haben ihn"
   },
   "since {time}": "seit {time}",
-  "Nothing is on it yet. Tell the Chief or any bot, for example: ": "Noch ist nichts darauf. Sag es dem Stabschef oder einem beliebigen Bot, zum Beispiel: ",
   "{bot} will do it when it is free": "{bot} erledigt es, sobald er frei ist",
   "Asked {bot}": "{bot} gefragt",
   "its bot": "seinen Bot",

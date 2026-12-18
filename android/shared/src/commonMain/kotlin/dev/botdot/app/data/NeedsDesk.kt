@@ -116,6 +116,11 @@ data class NeedsState(
     val approving: Boolean = false,
     /** How many cards stand open, once the lists were read since the screen opened; -1 before. */
     val open: Int = -1,
+    /**
+     * The cards a message may name (`cards`, ADR 252; [NamedCards.of]), those answered here among them, faded. On Needs
+     * you, every card; in a chat ([NeedsDesk] with its chat), also the asks and requests named there that stand elsewhere.
+     */
+    val named: List<NeedsCard> = emptyList(),
 )
 
 /**
@@ -166,8 +171,14 @@ internal fun newMessageKey(): String = Random.nextBytes(16).joinToString("") { (
  * Needs you for one botdot: the shared [Store]'s parts as cards ([state]), and each answer sent through [api] as the
  * Android app sends it. What was answered here stays, faded, until the screen closes; why an answer did not go stays on
  * its card until the next tap on it. [time] says a moment the server wrote, as the phone shows times ("13:52").
+ *
+ * With a [chat] ("chief", a bot's id, or "group:<id>"), the cards that wait at the end of that chat, as Android's
+ * ChatNeeds draws them ([ChatPlace]): no plan, no question and no "Approve all"; a tile the bot suggested for the Board
+ * too; whose card it is only in the Chief's and a group's chat; and one answered here just leaves (#2099), but stays,
+ * faded, in [NeedsState.named] for the message that names it.
  */
-class NeedsDesk(private val store: Store, private val api: Api, scope: CoroutineScope, private val time: (String) -> String = { "" }) {
+class NeedsDesk(private val store: Store, private val api: Api, scope: CoroutineScope, chat: String? = null, private val time: (String) -> String = { "" }) {
+    private val place = chat?.let(::ChatPlace)
     private val job = SupervisorJob(scope.coroutineContext[Job])
     private val own = CoroutineScope(scope.coroutineContext + job)
 
@@ -204,8 +215,14 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
     private class Names(val cardGroups: Map<String, GroupRef>, val groups: List<Group>?, val chief: String)
     private val names: Flow<Names> = combine(store.cardGroups.value, store.groups.value, store.chiefName) { cg, g, c -> Names(cg, g, c) }
 
+    // In a chat: the ids of the cards its messages name, which stand under those messages and not at its end.
+    private val named = MutableStateFlow<Set<String>>(emptySet())
+
     /** Needs you as it is now, after every change of what botdot says or the owner does here. */
-    val state: StateFlow<NeedsState> = combine(parts, names, local) { p, n, l -> build(p, n, l) }.stateIn(own, SharingStarted.Eagerly, NeedsState())
+    val state: StateFlow<NeedsState> = combine(parts, names, local, named) { p, n, l, x -> build(p, n, l, x) }.stateIn(own, SharingStarted.Eagerly, NeedsState())
+
+    /** In a chat: the cards its messages name ([NamedCards.all]); they stand under those messages, not at its end. */
+    fun namedHere(ids: List<String>) { named.value = ids.toSet() }
 
     private var seen = false
     private var leaving: Job? = null
@@ -365,7 +382,7 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
 
     private suspend fun after() { runCatching { load() } }
 
-    private fun build(p: Parts, n: Names, l: Local): NeedsState {
+    private fun build(p: Parts, n: Names, l: Local, except: Set<String>): NeedsState {
         val acts = mutableMapOf<String, MutableMap<String, suspend () -> String?>>()
         val answers = mutableMapOf<String, suspend (List<String>) -> Unit>()
         val features = p.version?.features
@@ -374,10 +391,13 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
         val decided = l.done.map { it.key }
         val chief = NeedsWho(ChiefName.named(n.chief), CHIEF_COLOR, FigureDef.CHIEF)
         val groupName = { g: GroupRef? -> g?.let { ref -> n.groups?.firstOrNull { it.id == ref.id }?.name ?: ref.name } }
-        val inGroup = { who: NeedsWho, g: GroupRef? -> who.copy(name = nameInGroup(who.name, groupName(g))) }
+        // In a chat the group is the chat itself: a card names its bot alone.
+        val inGroup = { who: NeedsWho, g: GroupRef? -> if (place != null) who else who.copy(name = nameInGroup(who.name, groupName(g))) }
         val whoOf = { id: String?, name: String -> bots.firstOrNull { it.id == id }.let { b -> NeedsWho(name, b?.color, b?.outfit) } }
         val botWho = { b: Bot -> NeedsWho(b.name, b.color, b.outfit) }
         val cards = mutableListOf<NeedsCard>()
+        // In a chat: the keys of the cards built only for a message that names them, not for its end.
+        val aside = mutableSetOf<String>()
 
         fun on(key: String, id: String, act: suspend () -> String?) { acts.getOrPut(key) { mutableMapOf() }[id] = act }
         // The buttons of a card while one of its answers goes: the pressed one says so, none takes a tap.
@@ -399,7 +419,7 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
         val requests = needs?.requests.orEmpty()
         val bw = needs?.bitwarden
         val locked = bw?.configured == true && !bw.unlocked
-        if (locked) {
+        if (locked && (place == null || place.bitwarden(bw))) {
             val key = BITWARDEN
             if (l.unlocking) cards += NeedsCard(key, null, tr("Bitwarden is locked"), null, emptyList(), emptyList(), busy = tr("Unlocking Password Manager…"))
             else cards += NeedsCard(key, bw.wantedBy?.let { whoOf(it.id, it.name) }, tr("Bitwarden is locked"), null,
@@ -411,6 +431,7 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
         for (r in requests) {
             val key = "r:${r.id}"
             if (key in decided) continue
+            if (place != null && !place.request(r, except)) { if (r.id in except) aside += key else continue }
             val who = inGroup(if (r.bot == null && r.from == "chief") chief else whoOf(r.bot?.id, r.bot?.name ?: tr("A bot")), r.group)
             val botName = r.bot?.name ?: tr("The bot")
             val answer = { done: String, body: kotlinx.serialization.json.JsonObject ->
@@ -455,7 +476,8 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
         }
 
         // Jobs and their changes: what a card shows is what its yes approves.
-        val waitingJobs = jobsLeft(bots.flatMap { b -> b.jobs.filter { it.waits }.map { b to it } }, decided)
+        val waitingJobs = jobsLeft(bots.flatMap { b -> b.jobs.filter { it.waits }.map { b to it } }
+            .filter { (b, j) -> place == null || place.job(b, j, n.cardGroups[CardGroups.jobKey(b.id, j.id)]) }, decided)
         for ((b, j) in waitingJobs) {
             val key = jobKey(b, j)
             val who = inGroup(botWho(b), n.cardGroups[CardGroups.jobKey(b.id, j.id)])
@@ -483,7 +505,7 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
         }
 
         // Memory changes.
-        val memory = needs?.memory.orEmpty().filter { "m:${it.id}" !in decided }
+        val memory = needs?.memory.orEmpty().filter { "m:${it.id}" !in decided && (place == null || place.memory(it)) }
         val memWho = { m: MemoryChange -> inGroup(whoOf(m.botId, bots.firstOrNull { it.id == m.botId }?.name ?: m.bot?.name ?: tr("A bot")), m.group) }
         for (m in memory) {
             val key = "m:${m.id}"
@@ -497,10 +519,11 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
         }
 
         // A tile of the Board with a script, or a change to one: it runs on the botdot, so it waits for the owner.
-        val tiles = tilesLeft(p.dash?.waiting.orEmpty(), decided)
-        for (t in tiles) {
+        val tiles = tilesLeft(p.dash?.waiting.orEmpty().filter { t -> place == null || place.tile(t, n.cardGroups[CardGroups.tileKey(t.id)]) }, decided)
+        // In a chat they come last, after the tiles the bot suggested, as on Android.
+        fun tileCards() { for (t in tiles) {
             val key = tileKey(t)
-            val who = inGroup(bots.firstOrNull { it.id == t.bot }?.let(botWho) ?: chief, n.cardGroups[CardGroups.tileKey(t.id)])
+            val who = bots.firstOrNull { it.id == t.bot }?.let(botWho).let { if (it == null && place != null) null else inGroup(it ?: chief, n.cardGroups[CardGroups.tileKey(t.id)]) }
             val c = tileCard(t)
             val blocks = buildList {
                 if (c.scriptsWas.isNotEmpty()) {
@@ -514,11 +537,19 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
             on(key, YES, decide(key, who, c.title, true) { api.approveTile(t.id, true) })
             on(key, NO, decide(key, who, c.title, false) { api.approveTile(t.id, false) })
             card(NeedsCard(key, who, c.title, c.meta, blocks, yesNo(c.yes, c.no)))
-        }
+        } }
+        if (place == null) tileCards()
 
         // Permissions, skills, tools, changed bots, connected apps' actions, the Vault's switches: one card per run (#277).
         val askWho = { a: Ask -> inGroup(a.bot?.let { whoOf(it.id, it.name) } ?: chief, a.group) }
-        val asks = needs?.asks.orEmpty().filter { "a:${it.id}" !in decided }
+        // Whose card it says: in a chat, the Chief's own card names no one, as on Android.
+        val askShown = { a: Ask -> askWho(a).takeUnless { place != null && a.bot == null } }
+        val asks = needs?.asks.orEmpty().filter { "a:${it.id}" !in decided && (place == null || place.ask(it, except)) }
+        // In a chat, an ask a message of it names: its card alone, for that message, wherever it stands.
+        if (place != null) needs?.asks.orEmpty().filter { "a:${it.id}" !in decided && it.id in except && !place.ask(it, except) }.forEach { a ->
+            aside += "a:${a.id}"
+            askCard(a, askWho(a), false, l, features, ::on, ::card, ::decide)
+        }
         for (ac in askCards(asks)) when (ac) {
             is AskCard.One -> askCard(ac.ask, askWho(ac.ask), false, l, features, ::on, ::card, ::decide)
             is AskCard.Several -> {
@@ -528,7 +559,7 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
                         val r = api.answerAskBatch(ac.id, yes, ac.asks.map { it.id })
                         for (d in r.done) {
                             val a = ac.asks.firstOrNull { it.id == d.id } ?: continue
-                            if (d.error != null) tell(d.error) else record("a:${a.id}", askWho(a), askTitle(a), answeredLabel(answeredWord(null, d.answered, yes), d.answered?.carriesOn.takeIf { yes }))
+                            if (d.error != null) tell(d.error) else record("a:${a.id}", askShown(a), askTitle(a), answeredLabel(answeredWord(null, d.answered, yes), d.answered?.carriesOn.takeIf { yes }))
                         }
                         after()
                         null
@@ -537,15 +568,25 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
                 on(key, YES, all(true))
                 on(key, NO, all(false))
                 val allows = ac.asks.any { it.batch?.own != true && !it.rowsCut }
-                card(NeedsCard(key, askWho(ac.asks.first()), ac.title.ifBlank { trn(ac.asks.size, "{n} thing waits for your OK", "{n} things wait for your OK") }, null,
+                card(NeedsCard(key, askShown(ac.asks.first()), ac.title.ifBlank { trn(ac.asks.size, "{n} thing waits for your OK", "{n} things wait for your OK") }, null,
                     listOfNotNull(batchOwnLine(ac.asks)?.let { NeedsBlock(NeedsLook.MUTED, it) }),
                     if (allows) yesNo(tr("Allow all"), tr("Decline all")) else listOf(NeedsButton(NO, tr("Decline all"), NeedsButtonLook.SECONDARY))))
                 ac.asks.forEach { askCard(it, askWho(it), true, l, features, ::on, ::card, ::decide) }
             }
         }
 
-        // A bot's plan for the Chief: nothing happens until the owner approves it.
-        for (c in p.chief?.chats.orEmpty().filter { it.waiting != null && "p:${it.id}" !in decided }) {
+        // A tile a bot suggested for the Board: in its own chat alone, Add or No.
+        if (place != null) for (x in p.dash?.suggestions.orEmpty().filter { place.suggestion(it) && "s:${it.id}" !in decided }) {
+            val key = "s:${x.id}"
+            on(key, YES, decide(key, null, x.tile.title, true, tr("On your Board")) { api.answerSuggestion(x.id, true) })
+            on(key, NO, decide(key, null, x.tile.title, false, tr("Not added")) { api.answerSuggestion(x.id, false) })
+            card(NeedsCard(key, null, tr("Put “{title}” on your Board?", "title" to x.tile.title), x.reason.ifBlank { null },
+                x.tile.scripts.map { NeedsBlock(NeedsLook.CODE, it) }, yesNo(tr("Add"), tr("No"))))
+        }
+        if (place != null) tileCards()
+
+        // A bot's plan for the Chief: nothing happens until the owner approves it. Not in a chat.
+        if (place == null) for (c in p.chief?.chats.orEmpty().filter { it.waiting != null && "p:${it.id}" !in decided }) {
             val key = "p:${c.id}"
             val w = c.waiting!!
             val from = w.from
@@ -556,10 +597,11 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
             card(NeedsCard(key, who, title, null, listOf(NeedsBlock(NeedsLook.BOX, w.text.replace("**", "").replace(Regex("""(?m)^\s*[-*#]+\s+"""), ""))), yesNo(tr("Approve"), tr("Decline")), chief = c.id))
         }
 
-        cards += groupQuestions(n.groups.orEmpty(), waitingOf(bots, p.chief, needs, p.dash, n.cardGroups), bots)
+        if (place == null) cards += groupQuestions(n.groups.orEmpty(), waitingOf(bots, p.chief, needs, p.dash, n.cardGroups), bots)
 
         // A bot's open question, with its answers: in one place, once for each run that asks (ADR 211, ADR 243).
-        for (b in bots) {
+        // In a chat, the question stands under its reply, with its answers (Choices).
+        if (place == null) for (b in bots) {
             val asks = b.asks ?: continue
             for (runId in asks.runs.distinct()) {
                 val key = "q:${b.id}:$runId"
@@ -584,11 +626,11 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
             }
         }
 
-        // Answered here: faded, with what the owner said, until the screen closes.
-        l.done.forEach { d -> cards += NeedsCard("d:${d.key}", d.who, d.title, null, listOf(NeedsBlock(NeedsLook.MUTED, d.label)), emptyList(), done = true) }
+        // Answered here: faded, with what the owner said, until the screen closes. In a chat, under its message alone.
+        val done = l.done.map { d -> NeedsCard("d:${d.key}", d.who, d.title, null, listOf(NeedsBlock(NeedsLook.MUTED, d.label)), emptyList(), done = true) }
 
-        // What one tap may approve: what a card shows in words. A script is answered on its own card.
-        val all = approveAll(waitingJobs, memory, tiles)
+        // What one tap may approve: what a card shows in words. A script is answered on its own card. Not in a chat.
+        val all = if (place == null) approveAll(waitingJobs, memory, tiles) else approveAll(emptyList(), emptyList(), emptyList())
         approveAllAction = all.label?.let {
             suspend {
                 coroutineScope {
@@ -615,10 +657,17 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
         actions = acts
         answerActions = answers
         val loaded = needs != null
+        if (place != null) {
+            // Whose card it is, only where the chat is not that bot's own.
+            val drawn = if (place.names) cards else cards.map { it.copy(who = null) }
+            val doneHere = if (place.names) done else done.map { it.copy(who = null) }
+            return NeedsState(drawn.filter { it.key !in aside }, loaded, notice = l.notice, noticeId = l.noticeId, named = drawn + doneHere)
+        }
+        cards += done
         val open = cards.count { !it.done && !it.inner }
         return NeedsState(
             cards, loaded, tr("All done.").takeIf { loaded && open == 0 },
-            all.label, all.line, l.notice, l.noticeId, l.leave, l.approving, if (loaded && l.fresh) open else -1,
+            all.label, all.line, l.notice, l.noticeId, l.leave, l.approving, if (loaded && l.fresh) open else -1, cards,
         )
     }
 
@@ -634,10 +683,12 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
         decide: (String, NeedsWho?, String, Boolean, String?, suspend () -> Answered?) -> (suspend () -> String?),
     ) {
         val key = "a:${a.id}"
+        // In a chat, the Chief's own card names no one, as on Android (askShown); its words still say the Chief's name.
+        val shown = who.takeUnless { place != null && a.bot == null }
         fun one(title: String, yes: Boolean, label: String?, always: Boolean = false, everyBot: Boolean = false) =
-            decide(key, who, title, yes, label) { api.answerAsk(a.id, yes, always, everyBot) }
+            decide(key, shown, title, yes, label) { api.answerAsk(a.id, yes, always, everyBot) }
         fun add(title: String, meta: String?, blocks: List<NeedsBlock>, buttons: List<NeedsButton>, failed: String? = null) =
-            card(NeedsCard(key, who, title, meta?.ifBlank { null }, blocks, buttons, failed = failed, inner = inner), false)
+            card(NeedsCard(key, shown, title, meta?.ifBlank { null }, blocks, buttons, failed = failed, inner = inner), false)
         val decline = NeedsButton(NO, tr("Decline"), NeedsButtonLook.SECONDARY)
         val facts = { rows: List<ToolCard.Fact> -> if (rows.isEmpty()) emptyList() else listOf(NeedsBlock(NeedsLook.FACTS, rows = rows)) }
         when {

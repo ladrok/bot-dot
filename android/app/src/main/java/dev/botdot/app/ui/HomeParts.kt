@@ -336,7 +336,7 @@ internal fun NeedsRows(waiting: List<dev.botdot.app.data.Waiting>, projectOf: (S
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxWidth().padding(horizontal = Space.s12, vertical = Space.s8).raised(shape)) {
         for (w in waiting.take(NEEDS_ROWS)) Row(
-            Modifier.fillMaxWidth().then(if (w.permission == null && w.act == null) Modifier.clickable(onClickLabel = tr("Needs you"), onClick = onReview) else Modifier)
+            Modifier.fillMaxWidth().then(if (!dev.botdot.app.data.NeedsRows.opensChat(w)) Modifier.clickable(onClickLabel = tr("Needs you"), onClick = onReview) else Modifier)
                 .heightIn(min = 52.dp).padding(start = Space.s12, end = Space.s8, top = Space.s8, bottom = Space.s8),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -344,7 +344,7 @@ internal fun NeedsRows(waiting: List<dev.botdot.app.data.Waiting>, projectOf: (S
             Spacer(Modifier.size(10.dp))
             Box(Modifier.size(6.dp).clip(CircleShape).background(p.warn)) // what was the tinted frame (#723)
             Spacer(Modifier.size(Space.s8))
-            val words = if (w.permission == null && w.act == null) Modifier else Modifier.clip(Radius.small).clickable(onClickLabel = w.text) { onChat(w) }
+            val words = if (!dev.botdot.app.data.NeedsRows.opensChat(w)) Modifier else Modifier.clip(Radius.small).clickable(onClickLabel = w.text) { onChat(w) }
             Text(w.text, color = p.text, fontSize = Type.s14, lineHeight = Type.line20, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).then(words))
             // An ask from a project's bot, on Home (#841): that project's small square.
             w.bot?.let(projectOf)?.let { s -> Box(Modifier.padding(start = Space.s8).semantics { contentDescription = s.name }) { SpaceSquare(s.name, s.color, 18.dp) } }
@@ -362,13 +362,13 @@ internal fun NeedsRows(waiting: List<dev.botdot.app.data.Waiting>, projectOf: (S
                         .padding(horizontal = Space.s16, vertical = Space.s8))
             }
         }
-        if (waiting.size > NEEDS_ROWS) Text(tr("{n} more", "n" to waiting.size - NEEDS_ROWS), color = p.warnText, fontSize = Type.s14,
-            modifier = Modifier.fillMaxWidth().clickable(onClickLabel = tr("Needs you"), onClick = onReview).padding(horizontal = Space.s16, vertical = Space.s12))
+        dev.botdot.app.data.NeedsRows.more(waiting)?.let { more -> Text(more, color = p.warnText, fontSize = Type.s14,
+            modifier = Modifier.fillMaxWidth().clickable(onClickLabel = tr("Needs you"), onClick = onReview).padding(horizontal = Space.s16, vertical = Space.s12)) }
     }
 }
 
-/** How many of what waits home's Needs you shows as rows. */
-internal const val NEEDS_ROWS = 3
+/** How many of what waits home's Needs you shows as rows (the shared NeedsRows, the iPhone's too). */
+internal const val NEEDS_ROWS = dev.botdot.app.data.NeedsRows.ROWS
 
 /** "1 needs you", "3 need you": the Needs you card's first line, the web page's words. */
 internal fun needsCount(n: Int) = trn(n, "{n} needs you", "{n} need you")

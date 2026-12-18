@@ -34,6 +34,7 @@ struct ChiefView: View {
             } else { Color.clear }
         }
         .replyFiles(api: home.api, from: model?.state?.name ?? "", opening: $opening)
+        .environment(\.bubbleMentions, model?.mentions)
         .markdownChat(kind: "chief", id: model?.state?.chatId, own: Mentions.shared.CHIEF)
         .modifier(NoticeOverlay(notice: said.text.isEmpty ? nil : said.text, count: said.count))
         .navigationDestination(item: $chat) { r in ChatView(home: home, botId: r.botId, name: r.name) }

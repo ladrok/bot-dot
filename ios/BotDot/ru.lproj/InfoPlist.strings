@@ -1,0 +1,2 @@
+/* What iOS shows when it asks for the microphone, in the phone's language (#2414); English in project.yml too. */
+"NSMicrophoneUsageDescription" = "botdot слушает, пока вы говорите с ботом или Начальником штаба в голосовом разговоре.";

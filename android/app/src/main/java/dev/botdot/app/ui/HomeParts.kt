@@ -296,36 +296,19 @@ internal const val NOTE_TEXT = "board-note"
 internal const val NOTE_FADES = "board-note-fades"
 
 /** Below this width the Board's numbers stand without their sparklines, three a row. */
-private val PHONE_BOARD = 480.dp
+private val PHONE_BOARD = dev.botdot.app.data.BoardGrid.PHONE.dp
 
-/** How many columns the Board's numbers over the keys have in [width] dp: three on a phone, else one per 160 dp, two to four. */
-internal fun boardColumns(width: Float): Int = if (width < PHONE_BOARD.value) 3 else (width / 160f).toInt().coerceIn(2, 4)
+/** How many columns the Board's numbers over the keys have in [width] dp ([dev.botdot.app.data.BoardGrid], shared with the iPhone). */
+internal fun boardColumns(width: Float): Int = dev.botdot.app.data.BoardGrid.columns(width)
 
-/** How many of [cols] columns a number takes: one; a value in words two (three columns or more), and a long one, over 18 characters, the whole row, as the web page's. */
-internal fun boardSpan(text: String?, cols: Int): Int = when {
-    !BoardKit.isWords(text) || cols < 3 -> 1
-    text.orEmpty().trim().length > 18 -> cols
-    else -> 2
-}
+/** How many of [cols] columns a number takes ([dev.botdot.app.data.BoardGrid.span]). */
+internal fun boardSpan(text: String?, cols: Int): Int = dev.botdot.app.data.BoardGrid.span(text, cols)
 
-/** From this width a note's text takes two columns, else the whole row, as the web page's (list.js: side 520 px). */
-private const val NOTE_WIDE = 520f
+/** How many of [cols] columns a note's text takes in [width] dp ([dev.botdot.app.data.BoardGrid.noteSpan]). */
+internal fun boardNoteSpan(cols: Int, width: Float): Int = dev.botdot.app.data.BoardGrid.noteSpan(cols, width)
 
-/** How many of [cols] columns a note's text takes in [width] dp: the whole row on a phone and a narrow keypad, two columns where wide (#1505). */
-internal fun boardNoteSpan(cols: Int, width: Float): Int = if (width >= NOTE_WIDE) minOf(2, cols) else cols
-
-/** The rows of a grid of [cols] columns, the tiles in their order taking [spans] columns each: a tile that no longer fits starts the next row. */
-internal fun boardRows(spans: List<Int>, cols: Int): List<List<Int>> {
-    val rows = mutableListOf<MutableList<Int>>()
-    var used = cols
-    spans.forEachIndexed { i, span ->
-        val s = span.coerceIn(1, cols)
-        if (used + s > cols) { rows += mutableListOf<Int>(); used = 0 }
-        rows.last() += i
-        used += s
-    }
-    return rows
-}
+/** The rows of a grid of [cols] columns ([dev.botdot.app.data.BoardGrid.rows]). */
+internal fun boardRows(spans: List<Int>, cols: Int): List<List<Int>> = dev.botdot.app.data.BoardGrid.rows(spans, cols)
 
 /** The tag of the Board's numbers over the keys (KeypadUiTest). */
 internal const val BOARD_CARDS = "board-cards"

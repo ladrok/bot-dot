@@ -77,6 +77,8 @@ final class GroupChatModel: MessageBox {
     func reachNew() async -> Bool { (try? await chat.reachNew())?.boolValue ?? false }
     func goTo(_ runId: String) async -> Bool { (try? await chat.goTo(runId: runId))?.boolValue ?? false }
     func stopAll() { chat.stopAll() }
+    /// Stop on one member's working line: that run alone ends.
+    func stopMember(_ runId: String) { chat.stopMember(runId: runId) }
     func goOn() { chat.goOn() }
     /// "Stop here" on the stopped line (`group-stop-here`, #2022): it ends without "Go on".
     func stopHere() { chat.stopHere() }

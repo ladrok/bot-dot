@@ -32,6 +32,7 @@ struct ChiefView: View {
             } else { Color.clear }
         }
         .replyFiles(api: home.api, from: model?.state?.name ?? "", opening: $opening)
+        .markdownChat(kind: "chief", id: model?.state?.chatId, own: Mentions.shared.CHIEF)
         .modifier(NoticeOverlay(notice: said.text.isEmpty ? nil : said.text, count: said.count))
         .navigationDestination(item: $chat) { r in ChatView(home: home, botId: r.botId, name: r.name) }
         .navigationDestination(item: $screen) { s in ScreenView(home: home, botId: s.id, name: s.name) { said = ($0, said.count + 1) } }
@@ -377,7 +378,7 @@ struct ChiefRow: View {
                 Mine(text: line.text, files: line.files, waiting: false, about: line.about)
             } else {
                 if let from = line.from { Text(from).font(.footnote).foregroundStyle(.secondary) }
-                if !line.text.isEmpty { MarkdownView(text: line.text) }
+                if !line.text.isEmpty { MarkdownView(text: line.text, draft: line.pending) }
                 if let error = line.error { Text(error).foregroundStyle(.red) }
                 ReplyFilesView(files: line.files)
                 // The pages it saved, and those its bots saved for it (Android's PageChips): a tap opens one.

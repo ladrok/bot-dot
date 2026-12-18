@@ -71,6 +71,7 @@ struct ChatView: View {
             return .handled
         })
         .replyFiles(api: home.api, from: name, opening: $opening)
+        .markdownChat(kind: "bot", id: botId, own: botId)
         .navigationDestination(item: $opening) { ViewerView(api: home.api, opening: $0) }
         .navigationBarTitleDisplayMode(.inline)
         .modifier(NoticeOverlay(notice: model.state?.notice, count: Int(model.state?.noticeCount ?? 0)))

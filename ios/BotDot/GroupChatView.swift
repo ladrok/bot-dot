@@ -105,6 +105,7 @@ struct GroupChatView: View {
         }
         .onChange(of: model.state?.gone) { _, gone in if gone == true { panel = false; dismiss() } } // deleted, here or elsewhere
         .replyFiles(api: home.api, from: name, opening: $opening)
+        .markdownChat(kind: "group", id: groupId, own: nil)
         .navigationDestination(item: $opening) { ViewerView(api: home.api, opening: $0) }
         .navigationDestination(item: $memberChat) { r in ChatView(home: home, botId: r.botId, name: r.name) }
         .task { model.start() }

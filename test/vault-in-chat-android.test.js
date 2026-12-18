@@ -19,7 +19,10 @@ test('android: a chat draws the login, payment and Bitwarden cards of Needs you,
 });
 
 test('android: a locked Bitwarden stands in the chat of the bot that waits for it only', () => {
-  assert.match(chat, /val bwHere = locked && only == null && !chief && group == null && bw\?\.wantedBy\?\.id == scope/);
+  // Where a card stands is decided once for Android and iOS (ChatPlace, #2396).
+  assert.match(chat, /val bwHere = only == null && place\.bitwarden\(bw\)/);
+  const place = fs.readFileSync(path.join(__dirname, '..', 'android', 'shared', 'src', 'commonMain', 'kotlin', 'dev', 'botdot', 'app', 'data', 'ChatPlace.kt'), 'utf8');
+  assert.match(place, /bw\?\.configured == true && !bw\.unlocked && !chief && group == null && bw\.wantedBy\?\.id == scope/);
 });
 
 test('android: while a password can be typed in a chat, the window is out of screenshots, as on Needs you', () => {

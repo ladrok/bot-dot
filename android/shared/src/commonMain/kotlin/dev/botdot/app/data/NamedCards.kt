@@ -19,9 +19,19 @@ object NamedCards {
     /** The ids of the cards that the messages of a chat name: at its end these cards are left out, as they stand under their message. */
     fun all(lists: List<List<String>?>): Set<String> = lists.flatMap { it.orEmpty() }.filter { ID.matches(it) }.toSet()
 
-    /** The cards of Needs you ([cards], in their order) that [ids] name: the ask or the request of each, answered here ones too. */
+    /**
+     * The cards of Needs you ([cards], in their order) that [ids] name: the ask or the request of each, and one answered
+     * here as its faded line (`d:`), as Android keeps it under the message.
+     */
     fun of(cards: List<NeedsCard>, ids: List<String>): List<NeedsCard> {
-        val keys = ids.flatMap { listOf("a:$it", "r:$it") }.toSet()
+        val keys = ids.flatMap { listOf("a:$it", "r:$it") }.flatMap { listOf(it, "d:$it") }.toSet()
         return cards.filter { it.key in keys }
     }
+
+    /**
+     * Which cards each reply of a bot's or a group's chat shows, by its run's id ([newest]): only a reply that ended well
+     * names cards, as on Android. [runs]: the chat's runs, in any order.
+     */
+    fun ofRuns(runs: List<Run>): Map<String, List<String>> =
+        newest(runs.sortedBy { it.startedAt }.map { it.id to it.cards.takeIf { _ -> it.status == "success" } })
 }

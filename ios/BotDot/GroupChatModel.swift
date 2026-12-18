@@ -13,6 +13,10 @@ final class GroupChatModel: MessageBox {
     private var watching: Kotlinx_coroutines_coreJob?
     /// The "@" of its box: its members, and "@all" (MentionBox).
     let mentions: MentionBox?
+    private let inbox = QuoteInbox()
+    var quoted: (text: String, count: Int)? { inbox.quoted }
+    /// Quote: [text] goes into the box, after what is typed.
+    func quote(_ text: String) { inbox.quote(text) }
 
     init(home: HomeStore, groupId: String) {
         chat = home.groupChat(groupId: groupId)

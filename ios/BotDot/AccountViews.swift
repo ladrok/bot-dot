@@ -3,7 +3,7 @@ import PhotosUI
 import SwiftUI
 import BotdotShared
 
-/// "Delete account", from Home's ⋯ menu where the front door offers it, as the Android app's Settings: the confirmation
+/// "Delete account", from Settings where the front door offers it, as the Android app's Settings: the confirmation
 /// with the account's name typed, botdot.app's page that says how, or why the admin's account can't be.
 struct AccountDeletionView: View {
     let offer: AccountDeletion.Offer

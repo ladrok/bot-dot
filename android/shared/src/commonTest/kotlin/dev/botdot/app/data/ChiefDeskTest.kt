@@ -134,6 +134,14 @@ class ChiefDeskTest {
     private fun bot(id: String, name: String, computer: String = "none") =
         Api.JSON.decodeFromString(Bot.serializer(), """{"id":"$id","name":"$name","computer":"$computer"}""")
 
+    @Test fun aSkillChipOpensTheSkillsAndOneWithoutABotOpensNothing() {
+        val m = ChiefMessage("chief", text = "Done", at = "2026-11-14T09:00:00Z",
+            actions = listOf(ChiefAction("skill", "Changed the skill weekly-report"), ChiefAction("note", "Remembered it"), ChiefAction("run", "Started Coder", botId = "b1")))
+        val chips = chiefLine(m, 1, "", emptyList(), listOf(bot("b1", "Coder"))).chips
+        assertEquals(listOf(true, false, false), chips.map { it.opensSkills })
+        assertEquals(listOf(true, false, true), chips.map { it.opens }, "a skill chip is tappable, as on Android")
+    }
+
     @Test fun whatTheChiefDidIsAChipEachAndAMailDraftsBotIsInItsCard() {
         val m = ChiefMessage("chief", text = "Drafted it", at = "2026-11-14T09:00:00Z",
             actions = listOf(

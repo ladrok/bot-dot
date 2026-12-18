@@ -35,6 +35,7 @@ struct RoomsView: View {
     private var list: some View {
         List {
             if let state = rooms.state {
+                if let off = state.off { Text(off).foregroundStyle(.secondary).listRowSeparator(.hidden).accessibilityIdentifier("rooms-off") }
                 ForEach(state.invites, id: \.id) { (i: RoomInviteView) in invite(i) }
                 if state.empty {
                     Text(tr("No rooms yet")).foregroundStyle(.secondary).listRowSeparator(.hidden)
@@ -417,6 +418,7 @@ struct RoomSettingsView: View {
                     ForEach(s.addable, id: \.id) { b in
                         botRow(b) { Button(tr("Add")) { Task { await model.add(b.id) } }.disabled(s.busy) }
                     }
+                    if let none = s.noneAllowed { Text(none).font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("rooms-none-allowed") }
                 }
                 Section {
                     Button(tr("Leave"), role: .destructive) { asking = false }.disabled(s.busy)

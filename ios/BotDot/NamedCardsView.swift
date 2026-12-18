@@ -7,13 +7,15 @@ import BotdotShared
 struct NamedCardsView: View {
     let cards: [NeedsCard]
     let model: NeedsYouModel
+    /// The figure a card's bot is drawn with, beside its name; nil: its name alone.
+    var figure: FigureDef? = nil
     @Environment(\.openURL) private var openURL
     @State private var asking: NeedsYouView.Asking?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             ForEach(cards, id: \.key) { card in
-                NeedsCardView(card: card, figure: nil, model: model, tap: tap)
+                NeedsCardView(card: card, figure: figure, model: model, tap: tap)
                     .padding(.leading, card.inner ? 12 : 0)
             }
         }

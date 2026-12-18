@@ -215,6 +215,22 @@ object BotSettings {
      */
     fun everyBotInRooms(features: Collection<String>?): Boolean = features != null && "rooms-every-bot" in features
 
+    /** What the "Scheduled jobs" row says after its name: None, the jobs waiting for the owner's OK ([waits]), else "{n} · next {time}". */
+    class JobsLine(val text: String, val waits: Boolean)
+
+    /** The "Scheduled jobs" row's line for [b], as Android's BotSettingsScreen says it, the next run's time by the chats' clock. */
+    fun jobsLine(b: Bot): JobsLine = jobsLine(b, ::chatClock)
+
+    /** [jobsLine] with [clock] writing the next run's time. */
+    fun jobsLine(b: Bot, clock: (String?) -> String): JobsLine {
+        val waiting = b.jobs.count { it.waits }
+        return when {
+            b.jobs.isEmpty() -> JobsLine(tr("None"), false)
+            waiting > 0 -> JobsLine(trn(waiting, "{n} waiting for your OK", "{n} waiting for your OK"), true)
+            else -> JobsLine("${b.jobs.size}${b.nextRunAt?.let { " · " + tr("next {time}", "time" to clock(it)) } ?: ""}", false)
+        }
+    }
+
     /** Undo last change (#596): the card's change [change] undone on botdot, and the bot as it is now. */
     @Throws(Exception::class)
     suspend fun undo(api: Api, botId: String, change: String): Bot { api.undoChange(botId, change); return api.bot(botId) }

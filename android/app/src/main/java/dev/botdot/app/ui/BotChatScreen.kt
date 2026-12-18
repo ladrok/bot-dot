@@ -14,7 +14,6 @@ import dev.botdot.app.data.canSteer
 import dev.botdot.app.data.boxStops
 import dev.botdot.app.data.SentMessage
 import dev.botdot.app.markdown.draftSource
-import dev.botdot.app.data.plainText
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -502,7 +501,7 @@ private fun ExchangeFold(r: Run, to: List<SentTo>, footer: String, startOpen: Bo
 }
 
 /** The first words of a folded message between bots: its text as one plain line. */
-internal fun foldPeek(text: String?): String = plainText(text.orEmpty()).replace(Regex("\\s+"), " ").trim().take(160)
+internal fun foldPeek(text: String?): String = dev.botdot.app.data.ChatParts.peek(text)
 
 /** Notes other bots left: one folded line, "Read notes from Web Surfer, Coder" (each with its small head), that opens to what each said. */
 @Composable

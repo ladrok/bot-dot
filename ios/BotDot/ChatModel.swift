@@ -54,6 +54,12 @@ final class ChatModel: MessageBox {
         (try? await chat.dismissChoices(runId: runId, dismissed: dismissed)) != nil
     }
     func takeBack(_ q: Queued) { chat.takeBack(q: q) }
+    /// Steer on a message that waits (ADR 040): the run at work reads it at its next step.
+    func steer(_ q: Queued) { chat.steer(q: q) }
+    /// Run now under the notes that wait (#225), a job's chip in an empty chat, ✕ on a watch (ADR 248).
+    func runNotes() { chat.runNotes() }
+    func runJob(_ jobId: String) { chat.runJob(jobId: jobId) }
+    func stopWatch(_ id: String) { chat.stopWatch(id: id) }
 
     // The message box (Composer).
     var note: String? { state?.note }

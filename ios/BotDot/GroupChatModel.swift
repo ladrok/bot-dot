@@ -69,6 +69,11 @@ final class GroupChatModel: MessageBox {
     /// A fold's row tapped: the members' replies it holds open, or close.
     func toggleFold(_ messageId: String) { chat.toggleFold(messageId: messageId) }
     func takeBack(_ m: GroupMessage) { chat.takeBack(m: m) }
+    // The "New" line and a jump to a member's turn, its fold opened (NewReplies): the shared GroupChat's.
+    func arrive() async -> Bool { (try? await chat.arrive())?.boolValue ?? false }
+    func clearNew() { chat.clearNew() }
+    func reachNew() async -> Bool { (try? await chat.reachNew())?.boolValue ?? false }
+    func goTo(_ runId: String) async -> Bool { (try? await chat.goTo(runId: runId))?.boolValue ?? false }
     func stopAll() { chat.stopAll() }
     func goOn() { chat.goOn() }
     /// "Stop here" on the stopped line (`group-stop-here`, #2022): it ends without "Go on".

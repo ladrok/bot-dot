@@ -239,6 +239,7 @@ struct ProjectPage: View {
     private func open(_ e: OverviewEntry, _ c: Company) {
         let dest = e.destination(project: c, bots: home.store.bots.value.value as? [Bot], features: home.store.version.value.value?.features)
         guard let to = Overviews.shared.open(destination: dest) else { return }
+        home.jump.hit = e.jump() // a question: the chat goes to its message once it is open (ChatJump)
         overview = false
         switch onEnum(of: to) {
         case .team(let t): group = GroupRoute(groupId: t.groupId, name: e.name)

@@ -95,7 +95,9 @@ struct HomeView: View {
             guard q.count >= Int(HomeSearch.shared.MIN) else { return }
             try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled else { return }
-            hits = (try? await HomeSearch.shared.hits(api: home.home.api, q: q)) ?? []
+            // The members' turns in the groups too, where botdot finds them (Android's HomeScreen).
+            let groups = GroupsKt.hasGroups(features: home.state?.version?.features)
+            hits = (try? await HomeSearch.shared.hits(api: home.home.api, q: q, groups: groups)) ?? []
         }
     }
 
@@ -132,11 +134,16 @@ struct HomeView: View {
                 .font(.subheadline).lineLimit(2)
         }
         if let to = HomeSearch.shared.opens(h: h) {
-            switch onEnum(of: to) {
-            case .chief(let c): NavigationLink(value: ChiefRoute(chatId: c.chatId)) { label }
-            case .group(let g): NavigationLink(value: GroupRoute(groupId: g.id, name: g.name)) { label }
-            case .bot(let b): NavigationLink(value: ChatRoute(botId: b.id, name: b.name)) { label }
-            }
+            // The chat opens at the message found (ChatJump), as Android's app.jump.
+            Button {
+                home.home.jump.hit = h
+                switch onEnum(of: to) {
+                case .chief(let c): path.append(ChiefRoute(chatId: c.chatId))
+                case .group(let g): path.append(GroupRoute(groupId: g.id, name: g.name))
+                case .bot(let b): path.append(ChatRoute(botId: b.id, name: b.name))
+                }
+            } label: { label.frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect) }
+            .buttonStyle(.plain)
         } else {
             label
         }
@@ -234,9 +241,11 @@ struct HomeView: View {
     /// A key's tap: a key that says Needs you opens what waits (HomeState.opens, the shared Keypad.waitTarget): the chat a
     /// question is in, the chat a card stands at the end of, or Needs you; any other its own chat.
     private func open(_ key: KeypadKey, _ state: HomeState) {
+        home.home.jump.hit = nil
         if let to = state.opens(key: key) {
             switch onEnum(of: to) {
             case .question(let q):
+                home.home.jump.question(q: q) // at the run that asks (ChatJump)
                 if q.group { openGroup(q.id, state) } else { openBot(q.id, state) }
             case .card(let c):
                 switch c.at {

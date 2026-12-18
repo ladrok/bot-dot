@@ -423,7 +423,6 @@
     "other": "{n} bots hebben het"
   },
   "since {time}": "sinds {time}",
-  "Nothing is on it yet. Tell the Chief or any bot, for example: ": "Er staat nog niets op. Zeg tegen de Chef of een bot, bijvoorbeeld: ",
   "{bot} will do it when it is free": "{bot} doet het zodra hij vrij is",
   "Asked {bot}": "{bot} gevraagd",
   "its bot": "de bot",
@@ -725,7 +724,6 @@
   },
   "Add a tile": "Tegel toevoegen",
   "Put on my Board: ": "Zet op mijn Bord: ",
-  "“Put a shopping list on my board.”": "“Zet een boodschappenlijst op mijn bord.”",
   "Waiting on me": "Wacht op mij",
   "No bot waits on you.": "Geen bot wacht op jou.",
   "{n} comments not sent yet": {

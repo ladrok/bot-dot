@@ -685,9 +685,11 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
     suspend fun duplicateBot(botId: String, name: String): Bot =
         json.decodeFromString(send("POST", "/bots/${enc(botId)}/duplicate", buildJsonObject { if (name.isNotBlank()) put("name", name.trim()) }))
     /** The addresses of the products saved from a bot's replies (#685): lines of its Saved-products file. */
+    @Throws(Exception::class)
     suspend fun savedProducts(botId: String): Set<String> =
         (json.parseToJsonElement(get("/bots/${enc(botId)}/saved-products")).jsonObject["urls"]?.jsonArray ?: JsonArray(emptyList())).map { it.jsonPrimitive.content }.toSet()
     /** Saves a product of a product card in the bot's Saved-products file, or takes it out ([saved] false). */
+    @Throws(Exception::class)
     suspend fun saveProduct(botId: String, name: String, url: String, price: String, store: String, saved: Boolean) {
         send("POST", "/bots/${enc(botId)}/saved-products", buildJsonObject {
             put("product", buildJsonObject { put("name", name); put("url", url); put("price", price); put("store", store) })

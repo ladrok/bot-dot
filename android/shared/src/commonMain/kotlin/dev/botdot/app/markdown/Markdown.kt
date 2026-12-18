@@ -1,6 +1,7 @@
 package dev.botdot.app.markdown
 
 import dev.botdot.app.answerview.ViewNode
+import dev.botdot.app.data.BotNames
 import dev.botdot.app.data.parseUri
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -321,46 +322,60 @@ data class InlineRun(val text: String, val bold: Boolean = false, val italic: Bo
 /**
  * A line of a block as runs of text with their marks ([INLINE]: **bold**, `code`, [label](address), a web address,
  * *italic*, ~~struck~~), each web address in plain text linked and shown as its site ([chatLinks], [linkLabel]). The
- * same reading as Android's inlineText, without its file paths and site icons.
+ * same reading as Android's inlineText: with [paths] its file paths, with [bots] each bot's name a link to its chat
+ * ([BOT_LINK], [BotNames]); its site icons are [siteOf].
  */
-fun inlineRuns(s: String, bold: Boolean = false, italic: Boolean = false, strike: Boolean = false, paths: Boolean = false): List<InlineRun> {
+fun inlineRuns(s: String, bold: Boolean = false, italic: Boolean = false, strike: Boolean = false, paths: Boolean = false, bots: List<BotNames.Bot> = emptyList()): List<InlineRun> {
     val out = mutableListOf<InlineRun>()
-    // Text, with each file path in it ([paths]: a bot's reply) a link the chat opens in the viewer ([filePathOf]).
-    fun text(t: String) {
-        if (!paths) { out += InlineRun(t, bold, italic, strike = strike); return }
+    // Text, each bot's name in it ([bots]) a link to that bot's chat.
+    fun named(t: String, withBots: Boolean) {
+        if (!withBots || bots.isEmpty()) { out += InlineRun(t, bold, italic, strike = strike); return }
         var at = 0
-        for (f in dev.botdot.app.data.FilePaths.find(t)) {
+        for (f in BotNames.find(t, bots)) {
             if (f.start > at) out += InlineRun(t.substring(at, f.start), bold, italic, strike = strike)
-            out += InlineRun(f.text, bold, italic, strike = strike, link = FILE_LINK + f.text)
+            out += InlineRun(f.text, bold, italic, strike = strike, link = BOT_LINK + f.id)
             at = f.start + f.text.length
         }
         if (at < t.length) out += InlineRun(t.substring(at), bold, italic, strike = strike)
     }
-    fun plain(t: String) {
+    // Text, with each file path in it ([paths]: a bot's reply) a link the chat opens in the viewer ([filePathOf]).
+    fun text(t: String, withBots: Boolean) {
+        if (!paths) return named(t, withBots)
+        var at = 0
+        for (f in dev.botdot.app.data.FilePaths.find(t)) {
+            if (f.start > at) named(t.substring(at, f.start), withBots)
+            out += InlineRun(f.text, bold, italic, strike = strike, link = FILE_LINK + f.text)
+            at = f.start + f.text.length
+        }
+        if (at < t.length) named(t.substring(at), withBots)
+    }
+    // A bare <address> names no bot, as on Android.
+    fun plain(t: String, withBots: Boolean = true) {
         var at = 0
         for (link in chatLinks(t)) {
-            if (link.start > at) text(t.substring(at, link.start))
+            if (link.start > at) text(t.substring(at, link.start), withBots)
             out += InlineRun(linkLabel(link.text), bold, italic, strike = strike, link = link.url)
             at = link.start + link.text.length
         }
-        if (at < t.length) text(t.substring(at))
+        if (at < t.length) text(t.substring(at), withBots)
     }
     var at = 0
     for (m in INLINE.findAll(s)) {
         plain(s.substring(at, m.range.first))
         val g = m.groupValues
         when {
-            g[1].isNotEmpty() || g[2].isNotEmpty() -> out += inlineRuns(g[1].ifEmpty { g[2] }, bold = true, italic = italic, strike = strike, paths = paths)
-            g[3].isNotEmpty() -> out += InlineRun(g[4], bold, italic, code = true, strike = strike)
+            g[1].isNotEmpty() || g[2].isNotEmpty() -> out += inlineRuns(g[1].ifEmpty { g[2] }, bold = true, italic = italic, strike = strike, paths = paths, bots = bots)
+            // A path in `code` is a path too, as on Android ([paths]).
+            g[3].isNotEmpty() -> out += InlineRun(g[4], bold, italic, code = true, strike = strike, link = if (paths && dev.botdot.app.data.FilePaths.isPath(g[4])) FILE_LINK + g[4] else null)
             g[5].isNotEmpty() -> {
                 val target = parseUri(g[6])
                 if (target?.scheme?.lowercase() in listOf("http", "https") && !target?.host.isNullOrEmpty()) {
                     out += InlineRun(if (WEB_ADDRESS.matches(g[5])) linkLabel(g[5]) else g[5], bold, italic, strike = strike, link = g[6])
                 } else out += InlineRun(g[5], bold, italic, strike = strike)
             }
-            g[7].isNotEmpty() -> plain(g[7])
-            g[8].isNotEmpty() || g[9].isNotEmpty() -> out += inlineRuns(g[8].ifEmpty { g[9] }, bold = bold, italic = true, strike = strike, paths = paths)
-            g[10].isNotEmpty() -> out += inlineRuns(g[10], bold = bold, italic = italic, strike = true, paths = paths)
+            g[7].isNotEmpty() -> plain(g[7], withBots = false)
+            g[8].isNotEmpty() || g[9].isNotEmpty() -> out += inlineRuns(g[8].ifEmpty { g[9] }, bold = bold, italic = true, strike = strike, paths = paths, bots = bots)
+            g[10].isNotEmpty() -> out += inlineRuns(g[10], bold = bold, italic = italic, strike = true, paths = paths, bots = bots)
         }
         at = m.range.last + 1
     }
@@ -373,3 +388,9 @@ const val FILE_LINK = "botdot-file:"
 
 /** The file path a link in a reply names ([FILE_LINK]); null for a web address. */
 fun filePathOf(link: String): String? = link.takeIf { it.startsWith(FILE_LINK) }?.removePrefix(FILE_LINK)?.ifEmpty { null }
+
+/** How a bot's name in a reply is linked ([inlineRuns] with bots): the chat opens that bot's chat, or the Chief's. */
+const val BOT_LINK = "botdot-bot:"
+
+/** The bot a link in a reply names ([BOT_LINK]): its id, or Mentions.CHIEF; null for any other link. */
+fun botOf(link: String): String? = link.takeIf { it.startsWith(BOT_LINK) }?.removePrefix(BOT_LINK)?.ifEmpty { null }

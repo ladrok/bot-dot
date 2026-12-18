@@ -694,11 +694,33 @@ struct TeamPanel: View {
                             }
                         }
                     }
+                    // Its lead's latest report, with its bot's head and when it came (Android's Reports, #696).
+                    if let r = t.report { TeamReportRow(report: r, figure: figure) }
                 }
             }
             .navigationTitle(t?.team.name ?? "")
             .navigationBarTitleDisplayMode(.inline)
         }
+    }
+}
+
+/// A team lead's latest report: its bot's head, its words and when it came (Android's Reports).
+struct TeamReportRow: View {
+    let report: LatestReport
+    let figure: FigureDef?
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            if let figure, let b = report.bot {
+                FigureView(drawing: FigurePaint.shared.figure(def: figure, color: b.color, state: "idle", outfit: b.outfit, dark: Look.dark)).frame(width: 28, height: 28)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(report.text).font(.subheadline)
+                Text(report.time).font(.caption).foregroundStyle(.tertiary)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("team-report")
     }
 }
 

@@ -169,6 +169,23 @@ class HomeState(
 
     /** Where the key [key] lands when dropped on the page [to], before the key at [at] (null: last, on its heading) ([Keypad.move]); null: it stays. */
     fun drop(key: Keypad.Key, to: Int, at: Int?): ListLayout.Place? = Keypad.move(sections, key, to, at)
+
+    /**
+     * Which key each digit of a hardware keyboard opens on the iPad's list (#2437, [Keypad.digits]), as Android's
+     * ListPanel: counted on every page, with "Waiting on me" or not; a folded page's keys get no free digit.
+     */
+    val digits: Map<Int, Keypad.Key> by lazy { Keypad.digits(keypad, Keypad.shownKeys(keypad, folded)) }
+
+    /** The digit on [key]'s row while a hardware keyboard is attached; 0: none. */
+    fun digitOf(key: Keypad.Key): Int = Keypad.digitOf(digits, key)
+
+    /**
+     * What a press of [key] ("1" to "9", "Escape", "K") does on the iPad's list ([Keypad.action]), with Ctrl held when
+     * [ctrl]. [typing]: a text field has focus, and keeps every press but Esc and Ctrl+K. [searching]: what the search
+     * found stands in the keys' place, so no digit opens one (Android's KeypadKeys, keysShown).
+     */
+    fun press(key: String, ctrl: Boolean, typing: Boolean, searching: Boolean): Keypad.Action =
+        Keypad.action(Keypad.Press(key, ctrl = ctrl), typing, if (searching) emptySet() else digits.keys)
 }
 
 /**

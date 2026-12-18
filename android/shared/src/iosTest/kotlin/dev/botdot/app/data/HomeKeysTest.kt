@@ -100,6 +100,27 @@ class HomeKeysTest {
         assertEquals(ListLayout.Place.Pinned(2), s.drop(key(s, "a"), 0, null), "on Pinned's keys: last there")
     }
 
+    @Test fun aHardwareKeyboardsDigitsOpenTheKeysAsAndroidsDo() {
+        val bots = listOf(pinned, asking, unread, quiet, carded)
+        val s = home(bots)
+        assertEquals(listOf("p", "c", "a", "q", "u"), s.digits.values.map { it.id }, "1 to 5 in reading order")
+        assertEquals(3, s.digitOf(key(s, "a")))
+        assertEquals(Keypad.Action.Open(3), s.press("3", ctrl = false, typing = false, searching = false))
+        assertEquals(Keypad.Action.None, s.press("6", ctrl = false, typing = false, searching = false), "no key has 6")
+        assertEquals(Keypad.Action.None, s.press("3", ctrl = false, typing = true, searching = false), "a text field keeps it")
+        assertEquals(Keypad.Action.None, s.press("3", ctrl = false, typing = false, searching = true), "the search's results stand in the keys' place")
+        assertEquals(Keypad.Action.Chief, s.press("Escape", ctrl = false, typing = true, searching = true))
+        assertEquals(Keypad.Action.Search, s.press("K", ctrl = true, typing = true, searching = false))
+        assertEquals(Keypad.Action.None, s.press("K", ctrl = false, typing = false, searching = false))
+        val waiting = listOf(Waiting(null, "Cy wants a login", bot = "c"))
+        val only = home(bots, waiting = waiting, waitingOnly = true)
+        assertEquals(s.digits.values.map { it.id }, only.digits.values.map { it.id }, "Waiting on me counts every page, as Android's list")
+        val folded = HomeState(bots, emptyList(), emptyList(), null, null, emptyList(), emptyMap(), null, signInNeeded = false, chiefName = "", chiefUnread = 0, chiefBusy = false,
+            folded = setOf("Work"), projects = emptyList(), turnLines = emptyMap(), catchUpLine = null, kept = CatchUp.Kept(), waitingOnly = false)
+        assertEquals(listOf("p", "c"), folded.digits.values.map { it.id }, "a folded page's keys get none")
+        assertEquals(0, folded.digitOf(key(folded, "a")))
+    }
+
     @Test fun waitingOnMeIsKeptOnThePhone() = runTest {
         val dir = Path(SystemTemporaryDirectory, "home-keys-" + newMessageKey()).toString()
         SystemFileSystem.createDirectories(Path(dir))

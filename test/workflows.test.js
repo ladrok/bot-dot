@@ -395,6 +395,22 @@ test('the iOS app is released to TestFlight only by hand, after its tests, with 
   }
   const archive = release.steps.find((st) => st.id === 'archive');
   assert.match(archive.run, /^\s*scripts\/ios-archive\.sh --upload$/m);
+  // Signed by hand (the team has no devices for automatic signing's development profiles): the Apple Distribution
+  // certificate in a keychain of the run with a random password, made before the archive and deleted after it.
+  const names = release.steps.map((st) => st.name || st.uses);
+  const cert = release.steps.find((st) => st.name === 'Distribution certificate');
+  assert.ok(names.indexOf('Distribution certificate') < names.indexOf('Archive and upload'));
+  assert.equal(cert.env.P12, '${{ secrets.IOS_DISTRIBUTION_P12 }}');
+  assert.equal(cert.env.P12_PASSWORD, '${{ secrets.IOS_DISTRIBUTION_P12_PASSWORD }}');
+  assert.match(cert.run, /\[ -z "\$APP_STORE_CONNECT_KEY" \][^\n]*exit 0/, 'without the key nothing is signed');
+  assert.match(cert.run, /is missing[^\n]*exit 1/, 'the key without the certificate fails');
+  assert.match(cert.run, /KEYCHAIN_PASSWORD="\$\(openssl rand -hex 24\)"/);
+  assert.match(cert.run, /rm -f "\$RUNNER_TEMP\/ios-distribution\.p12"/);
+  assert.match(cert.run, /echo "IOS_KEYCHAIN=\$KEYCHAIN" >> "\$GITHUB_ENV"/);
+  const forget = release.steps.find((st) => st.name === 'Forget the distribution certificate');
+  assert.ok(names.indexOf('Forget the distribution certificate') > names.indexOf('Archive and upload'));
+  assert.equal(forget.if, "always() && env.IOS_KEYCHAIN != ''");
+  assert.match(forget.run, /security delete-keychain "\$IOS_KEYCHAIN"/);
   assert.match(archive.run, /\[ -z "\$APP_STORE_CONNECT_KEY" \][\s\S]*scripts\/ios-archive\.sh --unsigned[\s\S]*exit 0/, 'without the key nothing is uploaded');
   assert.equal(archive.env.IOS_BUILD, '${{ github.run_number }}', 'a build number that only grows');
   assert.equal(release.steps.find((st) => st.name === 'Tag the commit').if, "steps.archive.outputs.uploaded == 'true'");
@@ -407,7 +423,7 @@ test('the iOS app is released to TestFlight only by hand, after its tests, with 
   assert.match(ios.jobs.changes.steps.find((st) => st.id === 'which').run, /if \[ "\$ARCHIVE" = no \]; then A=false/);
 });
 
-test('ios-archive.sh archives the Release build with the Release framework, and signs and uploads only with --upload', () => {
+test('ios-archive.sh archives the Release build with the Release framework, and signs by hand only with --upload or --export', () => {
   const { spawnSync } = require('child_process');
   const os = require('os');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ios-archive-'));
@@ -422,7 +438,18 @@ test('ios-archive.sh archives the Release build with the Release framework, and 
   for (const tool of ['gradlew', 'xcodegen', 'xcodebuild']) {
     fs.writeFileSync(path.join(dir, 'bin', tool), `#!/usr/bin/env bash\necho "${tool} $*" >> ${JSON.stringify(log)}\n`, { mode: 0o755 });
   }
+  // The keychain holds a development identity and this team's distribution one; the profiles come from a stand-in.
+  const sha1 = '0123456789ABCDEF0123456789ABCDEF01234567';
+  fs.writeFileSync(path.join(dir, 'bin', 'security'), `#!/usr/bin/env bash
+echo '  1) FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF "Apple Development: Someone (TEAM123)"'
+echo '  2) ${sha1} "Apple Distribution: Some One (TEAM123)"'
+echo '     2 valid identities found'
+`, { mode: 0o755 });
+  fs.writeFileSync(path.join(dir, 'scripts', 'ios-profiles.js'), `require('fs').appendFileSync(${JSON.stringify(log)}, 'ios-profiles ' + process.argv.slice(2).join(' ') + '\\n');
+console.log('BotDot app.botdot uuid-app'); console.log('BotDotShare app.botdot.share uuid-share');
+`);
   fs.writeFileSync(path.join(dir, 'AuthKey.p8'), 'not a key');
+  fs.writeFileSync(path.join(dir, 'dist.keychain-db'), '');
   const script = path.join(dir, 'scripts', 'ios-archive.sh');
   const env = { ...process.env, PATH: `${path.join(dir, 'bin')}:${process.env.PATH}`, IOS_ARCHIVE_GRADLEW: 'gradlew', IOS_VERSION: '1.0', IOS_BUILD: '7' };
   const run = (args, extra = {}) => { fs.rmSync(log, { force: true }); return spawnSync('bash', [script, ...args], { env: { ...env, ...extra }, encoding: 'utf8' }); };
@@ -440,24 +467,48 @@ test('ios-archive.sh archives the Release build with the Release framework, and 
   const spec = fs.readFileSync(path.join(dir, 'ios', 'project-release.yml'), 'utf8');
   assert.equal(spec.match(/XCFrameworks\/release\/BotdotShared\.xcframework/g).length, 2, 'the app and the share extension');
   assert.doesNotMatch(spec, /XCFrameworks\/debug|CODE_SIGNING_ALLOWED\[sdk=iphoneos/);
+  // An App Store profile carries the production push service; the simulator's project.yml keeps development.
+  assert.match(spec, /^ {8}aps-environment: production$/m);
+  assert.doesNotMatch(spec, /aps-environment: development/);
+  assert.match(fs.readFileSync(path.join(dir, 'ios', 'project.yml'), 'utf8'), /aps-environment: development/);
 
-  const signing = { APPLE_TEAM_ID: 'TEAM123', ASC_KEY_ID: 'KEY123', ASC_ISSUER_ID: 'issuer', ASC_KEY_PATH: path.join(dir, 'AuthKey.p8') };
-  r = run(['--upload'], signing);
+  const profilesDir = path.join(dir, 'profiles');
+  const signing = { APPLE_TEAM_ID: 'TEAM123', ASC_KEY_ID: 'KEY123', ASC_ISSUER_ID: 'issuer', ASC_KEY_PATH: path.join(dir, 'AuthKey.p8'), IOS_KEYCHAIN: path.join(dir, 'dist.keychain-db'), IOS_PROFILES_DIR: profilesDir };
+  for (const [mode, destination] of [['--upload', 'upload'], ['--export', 'export']]) {
+    r = run([mode], signing);
+    assert.equal(r.status, 0, r.stderr);
+    let profiles;
+    [, gen, profiles, archive, ...rest] = lines();
+    assert.equal(profiles, `ios-profiles profiles ${path.join(dir, 'ios', 'project-release.yml')} ${sha1} ${profilesDir}`, 'the distribution identity\'s certificate');
+    assert.doesNotMatch(archive, /-authenticationKey|allowProvisioningUpdates/, 'signed by hand: nothing to fetch');
+    assert.match(archive, / CODE_SIGNING_ALLOWED=YES CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=TEAM123 CODE_SIGN_IDENTITY=0123456789ABCDEF0123456789ABCDEF01234567 OTHER_CODE_SIGN_FLAGS=--keychain \S+dist\.keychain-db /);
+    assert.match(archive, / PROVISIONING_PROFILE_SPECIFIER=\$\(BOTDOT_PROFILE_\$\(TARGET_NAME\)\) BOTDOT_PROFILE_BotDot=uuid-app BOTDOT_PROFILE_BotDotShare=uuid-share$/);
+    assert.equal(rest.length, 1);
+    assert.match(rest[0], /^xcodebuild -exportArchive .* -exportOptionsPlist \S+ExportOptions\.plist .*-authenticationKeyID KEY123/);
+    const options = fs.readFileSync(path.join(dir, 'ios', 'build', 'release', 'ExportOptions.plist'), 'utf8');
+    assert.match(options, /<key>method<\/key><string>app-store-connect<\/string>/);
+    assert.match(options, new RegExp(`<key>destination</key><string>${destination}</string>`));
+    assert.match(options, /<key>teamID<\/key><string>TEAM123<\/string>/);
+    assert.match(options, /<key>signingStyle<\/key><string>manual<\/string>/);
+    assert.match(options, /<key>signingCertificate<\/key><string>0123456789ABCDEF0123456789ABCDEF01234567<\/string>/);
+    assert.match(options, /<key>provisioningProfiles<\/key>\s*<dict>\s*<key>app\.botdot<\/key><string>uuid-app<\/string>\s*<key>app\.botdot\.share<\/key><string>uuid-share<\/string>\s*<\/dict>/);
+  }
+
+  // A keychain named from the caller's folder reaches codesign, which runs in ios/, as an absolute path.
+  fs.rmSync(log, { force: true });
+  r = spawnSync('bash', [script, '--export'], { cwd: dir, env: { ...env, ...signing, IOS_KEYCHAIN: 'dist.keychain-db' }, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
-  [, , archive, ...rest] = lines();
-  assert.match(archive, / -allowProvisioningUpdates -authenticationKeyPath \S+AuthKey\.p8 -authenticationKeyID KEY123 -authenticationKeyIssuerID issuer /);
-  assert.match(archive, / CODE_SIGNING_ALLOWED=YES CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM=TEAM123$/);
-  assert.equal(rest.length, 1);
-  assert.match(rest[0], /^xcodebuild -exportArchive .* -exportOptionsPlist \S+ExportOptions\.plist .*-authenticationKeyID KEY123/);
-  const options = fs.readFileSync(path.join(dir, 'ios', 'build', 'release', 'ExportOptions.plist'), 'utf8');
-  assert.match(options, /<key>method<\/key><string>app-store-connect<\/string>/);
-  assert.match(options, /<key>destination<\/key><string>upload<\/string>/);
-  assert.match(options, /<key>teamID<\/key><string>TEAM123<\/string>/);
+  const keychain = lines().find((l) => l.startsWith('xcodebuild archive')).match(/ OTHER_CODE_SIGN_FLAGS=--keychain (\S+) /)[1];
+  assert.ok(path.isAbsolute(keychain));
+  assert.equal(fs.realpathSync(keychain), fs.realpathSync(path.join(dir, 'dist.keychain-db')));
 
   // What it refuses, before building anything.
   for (const [args, extra, why] of [
     [['--upload'], { ...signing, ASC_KEY_ID: '' }, /ASC_KEY_ID is missing/],
+    [['--export'], { ...signing, IOS_KEYCHAIN: '' }, /IOS_KEYCHAIN is missing/],
+    [['--export'], { ...signing, IOS_KEYCHAIN: 'no.keychain-db' }, /No keychain at IOS_KEYCHAIN/],
     [['--upload'], { ...signing, ASC_KEY_PATH: path.join(dir, 'none.p8') }, /No key file/],
+    [['--upload'], { ...signing, APPLE_TEAM_ID: 'OTHER' }, /no Apple Distribution identity of team OTHER/],
     [['--unsigned'], { IOS_VERSION: 'v1' }, /Not a version/],
     [['--unsigned'], { IOS_BUILD: '0' }, /Not a build number/],
     [[], {}, /usage/],

@@ -61,18 +61,41 @@ key in a release signed with the old one first.
 
 ## The iOS app's App Store Connect key
 
-The iOS app (ADR 242) goes to TestFlight and the App Store signed by Apple's own certificates, which Xcode makes and
-fetches with automatic signing (#1365): the workflow holds no certificate or profile of its own, only an App Store
-Connect API key. Its secrets, in the protected `release` environment (main only), are `APPLE_TEAM_ID` (the team's ten
-characters), `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID` and `APP_STORE_CONNECT_KEY` (the text of the
-`.p8` file Apple lets you download once). Only the release job of `.github/workflows/ios-release.yml` reads them; it
-writes the key to a mode-0600 file on GitHub's throwaway Mac for the archive and the upload.
+The iOS app (ADR 242) goes to TestFlight and the App Store signed by hand (#1365): with the team's Apple Distribution
+certificate and, for each app and extension target, an App Store provisioning profile with that certificate.
+Automatic signing is not used: it wants an iOS App Development profile for each target, which Apple makes only for a
+team with registered devices, and this team has none (TestFlight is the way to phones). The secrets, in the protected
+`release` environment (main only):
 
-Making the key (the owner, once the Apple Developer account is active): App Store Connect → Users and Access →
-Integrations → App Store Connect API → Team Keys → Generate, with the Admin role (automatic signing makes the
-distribution certificate and registers the app's ids, which a lower role may not). Before the first upload the app
-needs its record in App Store Connect (My Apps → New App, bundle id `app.botdot`) and an internal testing group in
-TestFlight. A revoked key is replaced by a new one in the same secrets; the builds already uploaded stay.
+- `APPLE_TEAM_ID` (the team's ten characters), `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID` and
+  `APP_STORE_CONNECT_KEY` (the text of the `.p8` file Apple lets you download once).
+- `IOS_DISTRIBUTION_P12`: the "Apple Distribution: <name> (<team id>)" certificate with its private key and the WWDR
+  G3 intermediate, as a `.p12` encoded in base64.
+- `IOS_DISTRIBUTION_P12_PASSWORD`: the password it was exported with.
+
+Only the release job of `.github/workflows/ios-release.yml` reads them. It puts the certificate in a keychain of its
+own run, with a random password, and the key in a mode-0600 file, and deletes both at the end. Then
+`scripts/ios-archive.sh --upload` asks `scripts/ios-profiles.js` for the profiles: for each app and extension target of
+`ios/project.yml` (a widget target added later included), a profile named `botdot App Store <bundle id>` of type
+`IOS_APP_STORE` with this certificate, found or made with the API key and installed where Xcode looks; a botdot profile
+of the bundle id that is expired, invalid, ends within a week or has another certificate is deleted rather than kept.
+Each bundle id must already be registered (Certificates, Identifiers & Profiles → Identifiers). The archive is signed
+with `CODE_SIGN_STYLE=Manual`, the distribution identity and each target's profile, with `aps-environment` set to
+`production` in the release copy of the spec (`project-release.yml`) as an App Store profile carries it, and exported
+with `app-store-connect`, manual signing and the bundle id → profile map, then uploaded. Without
+`APP_STORE_CONNECT_KEY` the run archives unsigned and uploads nothing; with it but without the certificate it fails.
+`scripts/ios-archive.sh --export` signs the same way on a Mac and keeps the `.ipa` in `ios/build/release/export`,
+uploading nothing (`IOS_KEYCHAIN` names a keychain in the search list that holds the identity).
+
+Making the key (the owner, once): App Store Connect → Users and Access → Integrations → App Store Connect API → Team
+Keys → Generate, with the Admin role (it makes and deletes the profiles). Before the first upload the app needs its
+record in App Store Connect (My Apps → New App, bundle id `app.botdot`) and an internal testing group in TestFlight.
+A revoked key is replaced by a new one in the same secrets; the builds already uploaded stay.
+
+Making the certificate (the owner, once): a certificate signing request as for the Developer ID below (step 1), then
+Certificates, Identifiers & Profiles → Certificates → + → Apple Distribution, and the `.p12` exported and put in the
+two secrets as in steps 3 and 4 there. It is valid for a year; a renewed one goes in the same secrets, and the next
+release replaces the profiles of the old one by itself.
 
 ## The Mac desktop app's Developer ID
 

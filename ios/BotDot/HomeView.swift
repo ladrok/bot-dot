@@ -38,6 +38,8 @@ struct HomeView: View {
     @State private var showing: CatchUp.Opened?
     /// What is open over Home: a chat (ChatRoute, ChiefRoute, GroupRoute), Files, or what the menu opens (Route).
     @State private var path = NavigationPath()
+    /// What holds the bots back, above every chat's message box (HeldLinesView).
+    @State private var held = HeldLinesModel()
 
     /// What Home's menu opens.
     enum Route: Hashable {
@@ -58,6 +60,7 @@ struct HomeView: View {
         withSheets
         .environment(\.tileTicks, home.home.store.tileTicks)
         .environment(\.projectUpdateWays, updateWays)
+        .heldLines(held, home: home.home) // the lines above a chat's message box (HeldLinesView)
         // The first run's question for the Chief's name: Save, or Skip to keep "Chief of Staff".
         .alert(ChiefName.shared.question, isPresented: $asking) {
             TextField(ChiefName.shared.role, text: $name).onChange(of: name) { _, n in if n.count > Int(ChiefName.shared.MAX) { name = String(n.prefix(Int(ChiefName.shared.MAX))) } }

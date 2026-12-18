@@ -340,6 +340,15 @@ class HomeStore(val api: Api) {
     /** The chat of the group [groupId], following this botdot's feed. [GroupChat.stop] it when it is left. */
     fun groupChat(groupId: String): GroupChat = GroupChat(scope, api, store, feed.events, groupId, reading)
 
+    /**
+     * Calls [onChange] with the lines above a chat's message box ([HeldLines]: Claude signed out, a usage limit, the other
+     * connections held) now and after every change of this botdot's `claude`, until the returned job is cancelled.
+     */
+    fun watchHeld(onChange: (HeldLines) -> Unit): Job = scope.launch {
+        val c = store.claude
+        combine(c.signedOut, c.backAt, c.backAtName, c.held) { out, at, name, held -> HeldLines.of(out, at, name, held) }.collect { onChange(it) }
+    }
+
     /** Calls [onChange] with Home's state now and after every change, until the returned job is cancelled or [close]. */
     fun watch(onChange: (HomeState) -> Unit): Job = scope.launch {
         val parts = combine(store.bots.value, store.groups.value, store.recent.value, store.dashboard.value, store.version.value) { b, g, r, d, v -> listOf(b, g, r, d, v) }

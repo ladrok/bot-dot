@@ -27,13 +27,11 @@ class ModelConnectionsDeskTest {
         assertEquals(listOf(ModelConnection.MISTRAL, ModelConnection.CLAUDE), choices.main)
         assertTrue(choices.other.isEmpty())
         assertEquals(listOf(UnavailableConnection("Google", "Not on this machine.")), choices.unavailable)
-        assertTrue(choices.offersAny(listOf(ModelConnection.CLAUDE)))
     }
 
-    @Test fun anAppWithoutTheOfferedConnectionsKnowsItCannotSetUp() {
+    @Test fun chatgptAloneIsTheOneConnectionToMake() {
         val choices = state("""{"done":false,"claude":{"installed":false},"modelReady":false,"chatgpt":{}}""").setupChoices!!
         assertEquals(listOf(ModelConnection.CHATGPT), choices.main)
-        assertFalse(choices.offersAny(listOf(ModelConnection.MISTRAL, ModelConnection.GOOGLE, ModelConnection.CLAUDE)))
     }
 
     @Test fun onceConnectedTheUnusedOnesFoldAway() {

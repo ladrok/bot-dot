@@ -40,7 +40,8 @@ final class WideLayoutTests: XCTestCase {
 }
 
 /// With WIDE_SHOTS set (TEST_RUNNER_WIDE_SHOTS for xcodebuild) and WIDE_BOTDOT the address of a botdot, the iPad's list
-/// beside the Chief's chat (WideSplit, ListColumn, ChiefView, as HomeView puts them) drawn in the app's window, upright and
+/// beside Home's page or the Chief's chat, the rail of spaces and a bot's settings beside its chat (WideSplit, ListColumn, HomePageView,
+/// ChiefView, SpaceRail, SettingsPanelView, as HomeView puts them) drawn in the app's window, upright and
 /// on its side, light and dark, to that folder. Skipped otherwise, and on an iPhone.
 @MainActor
 final class WideLayoutShots: XCTestCase {
@@ -61,22 +62,48 @@ final class WideLayoutShots: XCTestCase {
         let state = try XCTUnwrap(box.state)
         let settings = settingsIn(directory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path)
         let none = ListColumn.Ways(board: {}, chief: {}, needs: {}, rooms: {}, catchUp: { _ in }, open: { _ in }, fold: { _ in }, drop: nil, waiting: { _ in })
-        // iPadOS's windowing mode turns down a rotation asked by the app: the side view is drawn in a window of its own, as wide as the screen is high.
-        let upright = window.bounds.size
-        let side = UIWindow(windowScene: scene)
-        side.frame = CGRect(x: 0, y: 0, width: upright.height, height: upright.width)
-        for (name, shown) in [("portrait", window), ("landscape", side)] {
-            let width = shown.bounds.width
+        // iPadOS's windowing mode turns down a rotation asked by the app: each view is drawn in a window of its own size.
+        let shown = UIWindow(windowScene: scene)
+        let bot = try XCTUnwrap(state.bots?.first)
+        // (name, window, list shown, a bot's chat with its settings beside it)
+        let sizes: [(String, CGSize, Bool, Bool)] = [
+            ("portrait", CGSize(width: 1032, height: 1376), true, false), ("landscape", CGSize(width: 1376, height: 1032), true, false), // an iPad Pro 13": Home's page
+            ("settings", CGSize(width: 1376, height: 1032), true, true), // a bot's chat with its settings beside it
+            ("mini", CGSize(width: 744, height: 1133), true, false), ("mini-hidden", CGSize(width: 744, height: 1133), false, false), // an iPad mini: the Chief's chat
+        ]
+        for (name, size, listShown, beside) in sizes {
+            shown.frame = CGRect(origin: .zero, size: size)
+            let panel = WideLayout.home(width: size.width, sizeClass: .regular, pad: true) == .panel
             for scheme in [UIUserInterfaceStyle.light, .dark] {
                 shown.overrideUserInterfaceStyle = scheme
-                shown.rootViewController = UIHostingController(rootView: WideSplit(settings: settings, window: width) { w in
+                shown.rootViewController = UIHostingController(rootView: HStack(spacing: 0) {
+                    if panel { SpaceRail(home: store, here: nil, pick: { _ in }, newProject: {}, settings: {}) }
+                    WideSplit(settings: settings, window: size.width, shown: listShown, show: {}) { w in
                     NavigationStack {
-                        ListColumn(state: state, figure: HomeModel.bundledFigure, shows: ListWidth.shared.shows(width: Int32(w)), active: SettingsPanel.shared.CHIEF,
-                                   error: nil, rooms: nil, ways: none)
+                        ListColumn(state: state, figure: HomeModel.bundledFigure, shows: ListWidth.shared.shows(width: Int32(w)),
+                                   active: beside ? bot.id : panel ? WideLayout.BOARD : SettingsPanel.shared.CHIEF, error: nil, rooms: nil, ways: none)
                             .navigationTitle("botdot").navigationBarTitleDisplayMode(.inline)
+                            .toolbar { if !panel { ToolbarItem(placement: .topBarLeading) { ListToggle {} } } }
                     }
-                } detail: {
-                    NavigationStack { ChiefView(home: store) }
+                } detail: { _ in
+                    if beside {
+                        HStack(spacing: 0) {
+                            NavigationStack { ChatView(home: store, botId: bot.id, name: bot.name, figure: HomeModel.bundledFigure) }
+                            Divider()
+                            SettingsPanelView(panel: SettingsPanel.shared.settings(chat: bot.id, skill: nil), home: store, figure: HomeModel.bundledFigure,
+                                              close: { _ in }, chief: { _ in })
+                                .frame(width: CGFloat(SettingsPanel.shared.WIDTH))
+                        }
+                    } else {
+                        NavigationStack {
+                            if panel {
+                                HomePageView(home: store, state: state, figure: HomeModel.bundledFigure, allTiles: {}, editTiles: {})
+                            } else {
+                                ChiefView(home: store)
+                            }
+                        }
+                    }
+                }
                 })
                 shown.makeKeyAndVisible()
                 try await Task.sleep(for: .seconds(5))
@@ -84,7 +111,7 @@ final class WideLayoutShots: XCTestCase {
                 try XCTUnwrap(image.pngData()).write(to: URL(fileURLWithPath: dir).appendingPathComponent("ipad-\(name)-\(scheme == .dark ? "dark" : "light").png"))
             }
         }
-        side.isHidden = true
+        shown.isHidden = true
         window.makeKeyAndVisible()
     }
 }

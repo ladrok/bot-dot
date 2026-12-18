@@ -223,6 +223,9 @@ object TodayRuns {
     fun startedOn(iso: String, zone: TimeZone = TimeZone.currentSystemDefault()): LocalDate? =
         runCatching { Instant.parse(iso).toLocalDateTime(zone).date }.getOrNull()
 
+    /** How the bot's figure stands on the run's line: working while it runs, else idle. */
+    fun figureState(r: Run): String = if (r.status == "running") "working" else "idle"
+
     /** What the run did, in one line: what it is doing, the words it ended with, or that it stopped or did not finish. */
     fun said(r: Run): String = when {
         r.status == "running" -> tr("Working…")

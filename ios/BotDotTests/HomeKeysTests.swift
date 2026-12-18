@@ -18,7 +18,7 @@ final class HomeKeysTests: XCTestCase {
         ]
         return HomeState(bots: bots, groups: [], recent: [], dashboard: nil, version: nil, waiting: [], lines: [:], error: nil, signInNeeded: false,
                          chiefName: "Chief of Staff", chiefUnread: 1, chiefBusy: false, folded: folded, projects: [], turnLines: [:], catchUpLine: line, kept: kept,
-                         waitingOnly: waitingOnly)
+                         waitingOnly: waitingOnly, cards: nil)
     }
 
     func testWaitingOnMeKeepsTheKeysThatWait() {

@@ -141,6 +141,8 @@ private struct ChiefChat: View {
             .defaultScrollAnchor(.bottom)
             .scrollDismissesKeyboard(.interactively)
             .refreshable { await model.refresh() }
+            // A project update's row that points to this chat reads Reply: to the newest message and the box.
+            .environment(\.chatHere, ChatHere(route: model.state?.chatId.map { "chief/\($0)" } ?? "") { toEnd(scroll); focused = true })
             .safeAreaInset(edge: .top, spacing: 0) {
                 // The three latest earlier chats, one line under the header; a tap opens one and the row follows.
                 RecentChatsRow(chats: RecentChats.shared.of(chats: model.state?.chats ?? [], openId: model.state?.chatId)) { model.open($0) }
@@ -346,7 +348,11 @@ struct ChiefRow: View {
                 AboutLine(team: team, color: line.teamColor, project: line.project)
                     .frame(maxWidth: .infinity, alignment: line.role == "user" ? .trailing : .leading)
             }
-            if line.role == "user" {
+            if let update = line.update {
+                // A project update with its data: its card alone, with its time, as on Android (#1755).
+                ProjectUpdateCardView(card: update, key: line.updateKey)
+                if !line.time.isEmpty { Text(line.time).font(.caption2).foregroundStyle(.tertiary) }
+            } else if line.role == "user" {
                 Mine(text: line.text, files: line.files, waiting: false, about: line.about)
             } else {
                 if let from = line.from { Text(from).font(.footnote).foregroundStyle(.secondary) }

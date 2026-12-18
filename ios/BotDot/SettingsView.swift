@@ -71,7 +71,7 @@ final class SettingsModel {
 }
 
 /// Settings, as Android's: one flat list, a row per setting and no helper text. Apps; with Advanced on Models
-/// (ModelSettingsView) and Proxy (ProxyView); Appearance; the language; Computer (ComputerRow); Usage; Backups; Accounts and keys (AccountsKeysView); Updates
+/// (ModelSettingsView) and Proxy (ProxyView); Appearance; the language; Computer (ComputerRow); Usage; Accounts and keys (AccountsKeysView); Voice conversation (VoiceRow); Backups; Updates
 /// with When, Update now and what the waiting version brings; Notifications; the Subscription of a managed account (in
 /// Safari); Feedback to the developers; Sign-ins; Advanced; with it Version; botdot's address; the privacy policy.
 struct SettingsView: View {
@@ -163,6 +163,8 @@ struct SettingsView: View {
                 }
                 .accessibilityIdentifier("accounts-keys")
             }
+            // Voice conversation (ADR 328, #2334): the ElevenLabs key and the voice, from a botdot that offers it.
+            VoiceRow(setup: home.voice)
             if state.showsBackups { BackupsRow(model: model, state: state) }
             if let update = state.update { UpdatesRow(model: model, state: state, update: update) }
             NotificationsRow()

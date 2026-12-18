@@ -82,6 +82,7 @@ private struct ChiefChat: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { chats } }
         .modifier(NoticeOverlay(notice: model.state?.notice, count: Int(model.state?.noticeCount ?? 0)))
+        .modifier(NoticeOverlay(notice: model.voice?.notice.text, count: model.voice?.notice.count ?? 0))
     }
 
     /// Nothing in it yet (as Android's): the Chief's head and name in the middle, the box under them, its own jobs under that.

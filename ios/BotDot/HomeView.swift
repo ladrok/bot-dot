@@ -23,6 +23,8 @@ struct HomeView: View {
     /// Home's search: the Chief, bots and groups that match, then the messages botdot finds (HomeSearch).
     @State private var query = ""
     @State private var hits: [ChatHit] = []
+    /// The search box has focus: Ctrl+K of a hardware keyboard puts the owner in it (HardwareKeys.swift).
+    @FocusState private var searchFocused: Bool
 
     struct ScreenOpen: Hashable {
         let id: String
@@ -64,6 +66,11 @@ struct HomeView: View {
     // The body in steps, each of a stated type: one long chain of modifiers is slow to type-check.
     var body: some View {
         withSheets
+        // An iPad's hardware keyboard, from 840 points (#2437): digits open the list's keys, Esc the Chief's chat, Ctrl+K the search.
+        .hardwareKeys(on: WideLayout.home(width: window, sizeClass: sizeClass) == .panel, state: home.state,
+                      searching: !HomeSearch.shared.query(typed: query).isEmpty,
+                      open: { key in if let state = home.state { open(key, state) } },
+                      chief: { show(ChiefRoute(chatId: home.state?.chiefFresh)) }, search: { searchFocused = true })
         .environment(\.tileTicks, home.home.store.tileTicks)
         .environment(\.projectUpdateWays, updateWays)
         .environment(\.appDesk, home.apps)
@@ -102,6 +109,7 @@ struct HomeView: View {
             if HomeSearch.shared.query(typed: query).isEmpty { keys } else { found }
         }
         .searchable(text: $query)
+        .searchFocused($searchFocused)
         .task(id: HomeSearch.shared.query(typed: query)) {
             let q = HomeSearch.shared.query(typed: query)
             hits = []

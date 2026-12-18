@@ -1,5 +1,6 @@
 package dev.botdot.app.ui
 
+import dev.botdot.app.data.FilesExplorer
 import dev.botdot.app.data.uploadToWorkspace
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -107,16 +108,16 @@ fun WorkspaceSection(api: Api?, botId: String, botName: String, usesComputer: Bo
         val r = root
         act(tr("upload the folder")) { a ->
             val picked = withContext(Dispatchers.IO) { PickedFolder.read(context.contentResolver, tree) }
-            if (picked.tooMany) return@act tell(tr("{name} has more than {n} files: upload at most that many at a time.", "name" to picked.name, "n" to String.format(java.util.Locale.ROOT, "%,d", WorkspaceFiles.MAX_FOLDER_FILES)))
+            if (picked.tooMany) return@act tell(FilesExplorer.folderTooManyWords(picked.name))
             val top = a.makeWorkspaceFolder(botId, into, picked.name, r, free = true)
             var failed = 0
             try {
                 picked.files.forEachIndexed { i, f ->
-                    busy = tr("Uploading {name}: {i} of {n}", "name" to picked.name, "i" to i + 1, "n" to picked.files.size)
+                    busy = FilesExplorer.folderProgressWords(picked.name, i + 1, picked.files.size)
                     runCatching { a.uploadToWorkspace(context.contentResolver, f.uri, botId, WorkspaceFiles.folderDir(top, f.dir), r, made = true) }.onError { failed++ }
                 }
             } finally { busy = null }
-            tell(if (failed > 0) tr("{name}: {failed} of {n} files didn't upload.", "name" to picked.name, "failed" to failed, "n" to picked.files.size) else tr("Uploaded {name}", "name" to picked.name))
+            tell(FilesExplorer.folderDoneWords(picked.name, failed, picked.files.size))
         }
     }
     fun open(e: WorkspaceEntry) {

@@ -111,7 +111,10 @@ extension ViewNode: @retroactive @unchecked Sendable {}
 extension AnswerLiveMemory.Got: @retroactive @unchecked Sendable {}
 extension ModelConnectionsStore: @retroactive @unchecked Sendable {}
 extension ModelConnectionsState: @retroactive @unchecked Sendable {}
+extension AppDesk: @retroactive @unchecked Sendable {}
+extension AppVersionsRead: @retroactive @unchecked Sendable {}
 extension WidgetKeep: @retroactive @unchecked Sendable {}
 extension WidgetFollow: @retroactive @unchecked Sendable {}
 extension WidgetState: @retroactive @unchecked Sendable {}
 extension WidgetWords: @retroactive @unchecked Sendable {}
+extension ViewerComments: @retroactive @unchecked Sendable {}

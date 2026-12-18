@@ -471,55 +471,35 @@ fun SettingsScreen(
                 Rule()
             }
 
-            // The account's own PC (ADR 330, #2127) is drawn with Advanced on, as the account's own boat.dev key is; "own" is a place
-            // only where it is shown.
-            val pcShown = dev.botdot.app.data.OwnPcRules.shows(server?.features, adv) && ownPc != null
-            val shownPlace = if (pcShown) computerPlace else computerPlace?.takeUnless { it.place == "own" }
-            // From the real place, not the one shown: with Advanced off an account on the own PC shows no boat.dev size.
-            val sizeShown = boatSizes != null && (computerPlace == null || computerPlace?.place == "boat")
-            // The account's own boat.dev key (ADR 263), with Advanced on: added, replaced or removed here, and while the account
-            // pays with it the owner moves the account's computer and chooses its size, not the admin.
-            if ((dev.botdot.app.data.BoatKey.shows(server?.features, adv) && boatKey != null) || pcShown) {
-                val chooses = dev.botdot.app.data.ComputerPlace.byOwner(server?.features, shownPlace)
-                FoldSection(tr("Computer"), shownPlace?.let { dev.botdot.app.data.ComputerPlace.name(it.place) }) {
-                    if (dev.botdot.app.data.BoatKey.shows(server?.features, adv) && boatKey != null) BoatKeyControls()
+            // Settings → Computer (#579): which parts show is the shared ComputerSection's, as on the iPhone (#2331). The account's
+            // own boat.dev key (ADR 263) and own PC (ADR 330) are drawn with Advanced on; while the account pays with its own key
+            // the owner moves the account's computer and chooses its size, not the admin.
+            val computer = dev.botdot.app.data.ComputerSection.of(server?.features, adv, computerPlace, boatSizes, ownPc, boatKey)
+            when (computer.kind) {
+                dev.botdot.app.data.ComputerSection.Kind.FACT -> Fact(tr("Computer"), computer.value.orEmpty())
+                dev.botdot.app.data.ComputerSection.Kind.SECTION -> FoldSection(tr("Computer"), computer.value) {
+                    if (computer.boatKey) BoatKeyControls()
                     val pcApi = api
-                    if (pcShown && pcApi != null) ownPc?.let { pc ->
-                        OwnPcControls(pcApi, pc, shownPlace, botsNow, server?.features, reload = { reloadOwnPc() }, tell = ::tell, saved = ::saved,
+                    if (computer.ownPc && pcApi != null) ownPc?.let { pc ->
+                        OwnPcControls(pcApi, pc, computer.place, botsNow, server?.features, reload = { reloadOwnPc() }, tell = ::tell, saved = ::saved,
                             botsChanged = { scope.launch { app.store.bots.refresh() } }, askCopy = { to -> askPlace = to })
                     }
-                    // Linked, the own PC's section has its own Where, with the PC among its choices.
-                    shownPlace?.takeIf { chooses && !it.ownPc }?.let { c ->
+                    computer.where?.let { c ->
                         Choice(tr("Where"), c.place, dev.botdot.app.data.ComputerPlace.options) { to ->
                             if (to == c.place) return@Choice
-                            if (botsNow.orEmpty().any { it.computer == "linux" || it.computer == "boat" }) askPlace = to
+                            // Every bot with a computer moves along: whether their files go too is asked first (#556).
+                            if (dev.botdot.app.data.ComputerSection.ask(false, botsNow, server?.features, c.place, to) != dev.botdot.app.data.ComputerSection.Ask.NONE) askPlace = to
                             else scope.launch { runCatching { api!!.setComputerPlace(to, false) }.onSuccess { computerPlace = it; saved() }.onError { tell(it.message ?: tr("Couldn't save")) } }
                         }
                     }
-                    boatSizes?.takeIf { chooses && shownPlace?.place == "boat" }?.let { b ->
+                    computer.size?.let { b ->
+                        // A new size reaches each machine when it starts next.
                         Choice(tr("Size"), b.size, b.offered) { size ->
                             scope.launch { runCatching { api!!.setBoatSize(size) }.onSuccess { boatSizes = it; saved() }.onError { tell(it.message ?: tr("Couldn't save")) } }
                         }
                     }
                 }
-            } else if (dev.botdot.app.data.BoatSizes.byAdmin(server?.features)) {
-                if (sizeShown) Fact(tr("Computer"), listOfNotNull(tr("Boat PC"), boatSizes?.sizeName).joinToString(" · "))
-            } else if (sizeShown || (shownPlace != null && !dev.botdot.app.data.ComputerPlace.byAdmin(server?.features))) FoldSection(tr("Computer"), shownPlace?.let { c -> dev.botdot.app.data.ComputerPlace.options.firstOrNull { it.first == c.place }?.second }) {
-                // Only the admin moves it, on the admin page, on a server that says so (ADR 146): then it is the section's value alone.
-                shownPlace?.takeUnless { dev.botdot.app.data.ComputerPlace.byAdmin(server?.features) }?.let { c ->
-                    Choice(tr("Where"), c.place, dev.botdot.app.data.ComputerPlace.options) { to ->
-                        if (to == c.place) return@Choice
-                        // Every bot with a computer moves along: whether their files go too is asked first (#556).
-                        if (botsNow.orEmpty().any { it.computer == "linux" || it.computer == "boat" }) askPlace = to
-                        else scope.launch { runCatching { api!!.setComputerPlace(to, false) }.onSuccess { computerPlace = it; saved() }.onError { tell(it.message ?: tr("Couldn't save")) } }
-                    }
-                }
-                boatSizes?.takeIf { computerPlace == null || computerPlace?.place == "boat" }?.let { b ->
-                    // A new size reaches each machine when it starts next.
-                    Choice(tr("Size"), b.size, b.offered) { size ->
-                        scope.launch { runCatching { api!!.setBoatSize(size) }.onSuccess { boatSizes = it; saved() }.onError { tell(it.message ?: tr("Couldn't save")) } }
-                    }
-                }
+                dev.botdot.app.data.ComputerSection.Kind.NONE -> Unit
             }
 
             // Usage (#301): only from a server that counts it; without Advanced (ADR 205) without tokens.
@@ -703,7 +683,7 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { confirmRemoveBoatKey = false },
             title = { Text(tr("Remove your boat.dev key?")) },
-            text = { Text(if (boatKey?.machineKey == true) { if (made > 0) trn(made, "Your bots then go on with the admin's key on the Boat PC. It made {n} machine on boat.dev: delete it with its files, or keep it there.", "Your bots then go on with the admin's key on the Boat PC. It made {n} machines on boat.dev: delete them with their files, or keep them there.") else tr("Your bots then go on with the admin's key on the Boat PC.") } else if (made > 0) trn(made, "Your bots then work on this machine. It made {n} machine on boat.dev: delete it with its files, or keep it there.", "Your bots then work on this machine. It made {n} machines on boat.dev: delete them with their files, or keep them there.") else tr("Your bots then work on this machine.")) },
+            text = { Text(dev.botdot.app.data.ComputerSection.removeKeyText(boatKey)) },
             confirmButton = {
                 if (made > 0) Row {
                     TextButton(onClick = { remove("keep") }) { Text(tr("Keep them"), color = p.text) }
@@ -724,7 +704,7 @@ fun SettingsScreen(
             confirmButton = { TextButton(onClick = { move(true) }) { Text(tr("Copy files"), color = p.text) } },
             dismissButton = {
                 Row {
-                    if (to == "own" || computerPlace?.place == "own") {
+                    if (dev.botdot.app.data.ComputerSection.cancels(computerPlace?.place, to)) {
                         TextButton(onClick = { askPlace = null }) { Text(tr("Cancel"), color = p.muted) }
                     }
                     TextButton(onClick = { move(false) }) { Text(tr("Start empty"), color = p.text) }

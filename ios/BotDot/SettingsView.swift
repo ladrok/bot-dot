@@ -45,7 +45,7 @@ final class SettingsModel {
 }
 
 /// Settings, as Android's: one flat list, a row per setting and no helper text. Apps; with Advanced on Models
-/// (ModelSettingsView); the language; Usage; Claude's sign-in; Updates with what the waiting version brings; the
+/// (ModelSettingsView); the language; Computer (ComputerRow); Usage; Claude's sign-in; Updates with what the waiting version brings; the
 /// Subscription of a managed account (in Safari); Advanced; botdot's address; the privacy policy (in Safari).
 struct SettingsView: View {
     let app: AppModel
@@ -53,6 +53,7 @@ struct SettingsView: View {
     /// The bots' figure, for a bot's settings opened from Models.
     var figure: FigureDef? = nil
     @State private var model: SettingsModel?
+    @State private var computer: ComputerModel?
     @State private var saved = false
     @Environment(\.openURL) private var openURL
 
@@ -74,6 +75,11 @@ struct SettingsView: View {
                 let made = SettingsModel(home: home)
                 made.start()
                 model = made
+            }
+            if computer == nil {
+                let made = ComputerModel(home: home)
+                made.start()
+                computer = made
             }
         }
         .task(id: model?.state?.savedAt) {
@@ -112,6 +118,8 @@ struct SettingsView: View {
                 }
             }
         }
+        // Computer (#2331): the account's own boat.dev key, Where, Size and the own PC, behind one row.
+        if let computer { Section { ComputerRow(model: computer) } }
         if state.showsUsage {
             Section(tr("Usage")) { UsageRows(state: state) { preset in Task { await model.pick(preset) } } }
         }

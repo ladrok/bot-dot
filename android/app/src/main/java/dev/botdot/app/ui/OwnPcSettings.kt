@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import dev.botdot.app.data.Api
 import dev.botdot.app.data.Bot
 import dev.botdot.app.data.ComputerPlace
+import dev.botdot.app.data.ComputerSection
 import dev.botdot.app.data.OwnPc
 import dev.botdot.app.data.OwnPcLine
 import dev.botdot.app.data.OwnPcRules
@@ -96,10 +97,10 @@ fun OwnPcControls(
                 place?.takeIf { it.ownPc }?.let { w ->
                     Choice(tr("Where"), w.place, OwnPcRules.places(w)) { to ->
                         if (to == w.place) return@Choice
-                        when {
-                            !OwnPcRules.asksBeforeMove(bots) -> moveEmpty(to)
-                            OwnPcRules.canCopy(features, w.place, to) -> askCopy(to)
-                            else -> askMoveTo = to
+                        when (ComputerSection.ask(true, bots, features?.toList(), w.place, to)) {
+                            ComputerSection.Ask.NONE -> moveEmpty(to)
+                            ComputerSection.Ask.FILES -> askCopy(to)
+                            ComputerSection.Ask.EMPTY -> askMoveTo = to
                         }
                     }
                 }

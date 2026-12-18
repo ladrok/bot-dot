@@ -4,6 +4,8 @@ import BotdotShared
 
 /// A bot's computer screen, as the Android app's: botdot's own screen page (noVNC) in a web view with the phone's
 /// session. Watching only, unless you take control; then "I'm done" hands the screen back and the bot carries on.
+/// Reset erases the account's computer after a question in the server's words; Update makes it again from a newer
+/// desktop when one is offered; a bot's old computer of its own is shown above the screen, with Copy its files and Erase it.
 /// "I'm done" always closes the screen (#1743); when it did not go back to the bot, [onSaid] gets botdot's words, for
 /// the screen below to show once this one is gone.
 struct ScreenView: View {
@@ -12,15 +14,28 @@ struct ScreenView: View {
     let name: String
     let onSaid: (String) -> Void
     @State private var model: ScreenModel?
+    @State private var askReset = false
+    @State private var askUpdate = false
+    @State private var askErase = false
+    @State private var toast: String?
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        ZStack {
-            Color.black.ignoresSafeArea()
-            if let model, let state = model.state {
-                content(model, state)
-            } else {
-                ProgressView().tint(.white)
+        VStack(spacing: 0) {
+            if let model, let state = model.state, let old = state.old { oldComputer(model, state, old) }
+            ZStack {
+                Color.black.ignoresSafeArea()
+                if let model, let state = model.state {
+                    content(model, state)
+                } else {
+                    ProgressView().tint(.white)
+                }
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if let toast {
+                Text(toast).padding(12).background(.regularMaterial, in: .capsule).padding(.bottom, 16)
+                    .accessibilityIdentifier("screen-toast")
             }
         }
         .navigationTitle(name)
@@ -36,7 +51,38 @@ struct ScreenView: View {
                         .tint(state.control ? .red : nil)
                         .accessibilityIdentifier("screen-control")
                 }
+                if let update = state.updateLabel {
+                    Button(update) { askUpdate = true }.accessibilityIdentifier("screen-update")
+                }
+                if state.resets {
+                    Button(tr("Reset")) { askReset = true }.tint(.red).accessibilityIdentifier("screen-reset")
+                }
             }
+        }
+        // The question names the bots that work on the account's computer and what is lost: the server's words.
+        .alert(resetWords?.title ?? "", isPresented: $askReset, presenting: resetWords) { words in
+            Button(words.yes, role: .destructive) { Task { await model?.reset() } }
+            Button(tr("Keep"), role: .cancel) {}
+        } message: { words in
+            Text(words.text)
+        }
+        .alert("", isPresented: $askUpdate) {
+            Button(model?.state?.updateLabel ?? tr("Update")) { Task { await model?.update() } }
+            Button(tr("Not now"), role: .cancel) {}
+        } message: {
+            Text(model?.state?.updateText ?? "")
+        }
+        .alert("", isPresented: $askErase) {
+            Button(model?.state?.oldErase ?? tr("Erase it"), role: .destructive) { Task { await model?.eraseOld() } }
+            Button(tr("Keep"), role: .cancel) {}
+        } message: {
+            Text(model?.state?.old?.confirm ?? "")
+        }
+        .task(id: model?.state?.toastId) {
+            guard let text = model?.state?.toast else { return }
+            toast = text
+            try? await Task.sleep(for: .seconds(3))
+            if toast == text { toast = nil }
         }
         .task {
             if model == nil {
@@ -66,12 +112,35 @@ struct ScreenView: View {
             .padding(24)
         } else if state.failed {
             Text(state.errorLine).foregroundStyle(.white).padding(24).accessibilityIdentifier("screen-error")
+        } else if state.state == ComputerScreen.shared.RESET {
+            Text(state.resetLine).foregroundStyle(.white).multilineTextAlignment(.center).padding(24)
         } else {
             VStack(spacing: 12) {
                 ProgressView().tint(.white)
                 Text(state.waitLine).foregroundStyle(.white)
             }
         }
+    }
+}
+
+extension ScreenView {
+    /// Reset's question for this bot: the server's words, or the words for its own computer on a server from before.
+    fileprivate var resetWords: ComputerWords? { model?.state?.resetWords(botName: name) }
+
+    /// The bot's old computer of its own, kept and stopped until its files are copied and it is erased (#107).
+    @ViewBuilder
+    fileprivate func oldComputer(_ model: ScreenModel, _ state: ScreenState, _ old: OldComputer) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(old.text).font(.subheadline)
+            HStack {
+                Spacer()
+                Button(state.oldCopy) { Task { await model.copyOld() } }.buttonStyle(.borderless)
+                Button(state.oldErase, role: .destructive) { askErase = true }.buttonStyle(.borderless)
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.bar)
     }
 }
 

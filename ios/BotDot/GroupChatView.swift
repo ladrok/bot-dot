@@ -24,6 +24,8 @@ struct GroupChatView: View {
     @State private var memberChat: ChatRoute?
     @State private var notice: String?
     @State private var noticeTimer: Task<Void, Never>?
+    /// What waits for the owner's OK in this group: at the chat's end, and under a reply that names it (ChatNeedsView).
+    @State private var needs: NeedsYouModel?
     @FocusState private var focused: Bool
     @Environment(\.dismiss) private var dismiss
     @Environment(\.answerViews) private var views
@@ -41,6 +43,7 @@ struct GroupChatView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 14) {
                     if let s = model.state {
+                        let named = namedHere
                         Color.clear.frame(height: 1).onAppear { model.loadOlder() }
                         if s.showsEmpty {
                             Text(s.empty).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: .infinity).padding()
@@ -66,11 +69,13 @@ struct GroupChatView: View {
                                     }
                                     .modifier(Marked(on: marked == row.id))
                                     .id(row.id)
+                                ChatNamedCardsView(ids: named[r.run.id] ?? [], model: needs, figure: figure) // the cards it names (ADR 252)
                             } else if let f = row.fold {
                                 FoldRow(fold: f, figure: figure) { withAnimation { model.toggleFold(f.messageId) } }.id(row.id)
                             }
                         }
                         tail(s)
+                        ChatNeedsView(model: needs, figure: figure) // what a reply names stands under it, not again here
                     } else {
                         ProgressView().frame(maxWidth: .infinity)
                     }
@@ -128,7 +133,11 @@ struct GroupChatView: View {
         .navigationDestination(item: $memberChat) { r in ChatView(home: home, botId: r.botId, name: r.name) }
         .task { model.start() }
         .onDisappear { model.stop() }
+        .chatNeeds(home: home, chat: GroupsKt.groupKey(id: groupId), names: namedHere.values.flatMap { $0 }.sorted(), model: $needs)
     }
+
+    /// The cards each reply names (NamedCards.ofRuns), by its run's id.
+    private var namedHere: [String: [String]] { NamedCards.shared.ofRuns(runs: model.state?.rows.compactMap { $0.reply?.run } ?? []) }
 
     /// Last in the chat: what is being written, the stopped line, who works, who is next, and what waits.
     @ViewBuilder

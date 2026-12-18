@@ -34,7 +34,7 @@ final class ProjectTests: XCTestCase {
             let view = BoardCard(card: card, fresh: false, size: card.textSize, onChange: {}, onRefresh: {}, onRemove: {}).frame(width: 320)
             XCTAssertNotNil(ImageRenderer(content: view).cgImage, "card \(card.id) draws")
         }
-        XCTAssertNotNil(ImageRenderer(content: Goals(goals: c.objectives).frame(width: 320)).cgImage)
+        XCTAssertNotNil(ImageRenderer(content: Goals(goals: c.objectives, project: c).frame(width: 320)).cgImage)
         XCTAssertNotNil(ImageRenderer(content: QuestionsCard(card: c.cards[1], figure: nil, onClose: {}, onAnswer: { _ in true }).frame(width: 320)).cgImage)
     }
 
@@ -343,7 +343,7 @@ final class ProjectTests: XCTestCase {
     }
 
     /// A tile's card or goal fills the width its tile gives it: a card is not a half beside a clear filler (the flow's
-    /// CardsRow), nor a goal the left half of a two-column grid. Read in the pixels, on the right of the drawn view.
+    /// CardsRow), and a goal's bar runs its card's width. Read in the pixels, on the right of the drawn view.
     func testASingleCardAndASingleGoalTakeTheFullWidthOfTheirTile() async throws {
         let (model, s) = try await loaded(boardFeatures, company: ninety)
         defer { model.stop() }
@@ -354,9 +354,11 @@ final class ProjectTests: XCTestCase {
         let row = CardsRow(model: model, state: s, slots: [number], figure: nil, pieces: false)
         XCTAssertGreaterThan(reach(of: tile), 300, "the card fills its tile")
         XCTAssertLessThan(reach(of: row), 200, "the flow's row leaves the other half of its line clear")
-        let o = try XCTUnwrap(s.goals.first)
-        XCTAssertGreaterThan(reach(of: GoalCard(goal: o), green: true), 290, "the goal's bar runs the tile's width")
-        XCTAssertLessThan(reach(of: Goals(goals: [o]), green: true), 200, "the flow's grid has two columns")
+        // Shown as a bar, so its green runs as far as the card does.
+        let bar = CompanySetup.shared.of(answer: ninety.replacingOccurrences(of: #""current":3,"#, with: #""current":3,"display":"bar","#))
+        let o = try XCTUnwrap(bar.objectives.first)
+        XCTAssertGreaterThan(reach(of: GoalCard(goal: o, project: bar), green: true), 290, "the goal's bar runs the tile's width")
+        XCTAssertGreaterThan(reach(of: Goals(goals: [o], project: bar), green: true), 290, "the flow's goals are one under the other, each the full width, as Android's")
     }
 
     /// How far right, in points of the 320 a view is proposed, it draws something [counting] (any visible pixel, or its goal's green).
@@ -553,7 +555,7 @@ final class ProjectTests: XCTestCase {
         defer { model.stop() }
         XCTAssertTrue(s.goalChange && s.goalRemove)
         let o = try XCTUnwrap(s.goals.first)
-        XCTAssertNotNil(ImageRenderer(content: GoalCard(goal: o, onChange: { _ in }, onRemove: { _ in }).frame(width: 320)).cgImage)
+        XCTAssertNotNil(ImageRenderer(content: GoalCard(goal: o, project: try XCTUnwrap(s.project), ways: GoalWays(onChange: { _ in }, onRemove: { _ in })).frame(width: 320)).cgImage)
         XCTAssertNotNil(ImageRenderer(content: GoalAskSheet(goal: o, onSend: { _ in "" }, onOpen: { _ in }).frame(width: 320, height: 300)).cgImage)
         let (plain, p) = try await loaded(["company", "project-cards"], company: ninety)
         defer { plain.stop() }
@@ -564,5 +566,42 @@ final class ProjectTests: XCTestCase {
         let chips = ProjectRules.shared.teamChips(c: c, bots: [bot], features: ["team-chats"], groups: [group], waits: [:])
         XCTAssertNotNil(ImageRenderer(content: TeamChipsRow(chips: chips, figure: nil, onOpen: { _ in }).frame(width: 320)).cgImage)
         XCTAssertEqual(chips.map { $0.chat }, ["g1"])
+    }
+
+    // ---------- the dispatch plan and the goals' cards (#2411) ----------
+
+    private let dispatched = #"""
+    {"id":"p1","name":"Kitchen","phase":"running","day":40,"startedAt":"2026-01-01T12:00:00Z","teams":[{"id":"t1","name":"Crew","bots":["b1"]}],
+     "checkins":[{"day":30,"decision":"keep"}],"lastUpdate":{"key":"k","at":"2026-02-01T08:00:00Z","error":"no chat"},
+     "dispatch":{"id":"r1","steps":[{"bot":"b1","team":"t1","task":"Call the tilers","tools":["web"],"status":"queued",
+       "available":{"tools":["web"],"connections":[],"computer":true}}]},
+     "objectives":[{"id":"a","name":"Quotes","target":10,"current":1,"color":"#34c759","history":[{"day":20,"value":1}]},
+                   {"id":"b","name":"Visits","target":10,"current":9,"display":"bar","color":"#34c759"},
+                   {"id":"c","name":"Calls","target":10,"current":2,"display":"status","source":{"app":"hubspot","readAt":"2026-02-01T08:00:00Z"}},
+                   {"id":"d","name":"Launch","steps":[{"text":"Site","done":true},{"text":"Ads"}]},{"id":"e","name":"Sign"}]}
+    """#
+
+    /// The plan card says each step as Android's and offers Approve before it is approved; each goal's card draws as
+    /// the owner picked it; the days line and the settings' failed update draw.
+    func testTheDispatchPlanGoalsAndDaysLineDraw() async throws {
+        let (model, s) = try await loaded(boardFeatures + [ProjectFaces.shared.DISPATCH, "project-updates"], company: dispatched)
+        defer { model.stop() }
+        let plan = try XCTUnwrap(s.dispatch, "the plan, from a botdot with project-dispatch")
+        XCTAssertEqual(plan.rows.first?.status, "Planned")
+        XCTAssertTrue(plan.approve && !plan.stop)
+        XCTAssertNotNil(ImageRenderer(content: DispatchCard(plan: plan, busy: false) { _ in }.frame(width: 320)).cgImage)
+        let c = try XCTUnwrap(s.project)
+        XCTAssertEqual(c.objectives.map { ProjectFaces.shared.bodyOf(c: c, o: $0) }, [.chart, .bar, .status, .steps, .steps])
+        for o in c.objectives {
+            let card = GoalCard(goal: o, project: c, ways: GoalWays(onShow: { _, _ in }, onTick: { _, _, _ in })).frame(width: 320)
+            XCTAssertNotNil(ImageRenderer(content: card).cgImage, "goal \(o.id) draws")
+        }
+        XCTAssertNotNil(ProjectFaces.shared.sourceLine(o: c.objectives[2]))
+        XCTAssertNotNil(ImageRenderer(content: GoalCard(goal: c.objectives[0], project: CompanySetup.shared.of(answer: dispatched.replacingOccurrences(of: #""day":40"#, with: #""day":1"#))).frame(width: 320)).cgImage, "day 1: where it starts")
+        XCTAssertNotNil(ImageRenderer(content: DaysLine(project: c, day: 40).frame(width: 320)).cgImage)
+        XCTAssertNotNil(ImageRenderer(content: VStack { ProjectUpdateNotes(project: c) }.frame(width: 320)).cgImage)
+        let (plain, p) = try await loaded(boardFeatures, company: dispatched)
+        defer { plain.stop() }
+        XCTAssertNil(p.dispatch, "no plan without project-dispatch")
     }
 }

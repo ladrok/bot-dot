@@ -73,6 +73,18 @@ class ChiefDeskTest {
         assertEquals("", line.time)
     }
 
+    @Test fun aNewVersionsNoteIsItsCardWhoseButtonShowsWhileItsCardWaits() {
+        val m = Api.JSON.decodeFromString(ChiefMessage.serializer(), """{"role":"chief","text":"A new version of botdot is ready","at":"2026-11-14T09:00:00Z",
+            "versionUpdate":{"head":"A new version of botdot is ready","version":"1.4","body":"Tonight at 3:00.","heading":"What's new","notes":[{"title":"Groups"}],"cardId":"abcd1234"}}""")
+        val waits = chiefLine(m, 0, "", rates, waitingCards = setOf("abcd1234"))
+        assertEquals("1.4", waits.version?.version)
+        assertEquals(listOf("Groups"), waits.version?.notes)
+        assertTrue(waits.versionOpens)
+        assertFalse(chiefLine(m, 0, "", rates).versionOpens, "its card answered or dropped: no button")
+        assertNull(chiefLine(m.copy(pending = true), 0, "", rates).version, "a reply still being written")
+        assertNull(chiefLine(ChiefMessage("chief", text = "Hi"), 0, "", rates).version, "an older server's: its text alone")
+    }
+
     @Test fun aFailedReplySaysWhyUnderItsText() {
         val line = chiefLine(ChiefMessage("chief", text = "Half done", errorValue = JsonPrimitive("Stopped")), 0, "", rates)
         assertEquals("Half done", line.text)

@@ -364,7 +364,7 @@ class CompanySetupDeskTest {
     private class Garden {
         companion object { const val SWOT = """{"swot":{"strengths":["Fresh"],"firstTest":"Ask ten gardeners"}}""" }
         /** What botdot answers an ask for chips with: [now], unless a test answers with an older project. */
-        var suggested: (() -> JsonObject)? = null
+        var suggested: (suspend () -> JsonObject)? = null
         /** What botdot answers the SWOT with: [now] and the SWOT, unless a test holds it. */
         var swotted: (suspend () -> JsonObject)? = null
         /** What botdot adds to its answer to a save, for a test to see that answer taken. */
@@ -441,6 +441,27 @@ class CompanySetupDeskTest {
         val shown = desk.state.value.company!!
         assertEquals("Kids", shown.card("who")?.answer, "the answer saved before stays over the Chief's older project")
         assertEquals(listOf("who", "today", "why"), shown.about.map { it.key }, "the question the Chief dropped stays dropped")
+    }
+
+    @Test fun anAnswerChangedWhileTheChipsAreAskedForGetsChipsOfItsOwnWhenTheAskEnds() = runTest {
+        val g = Garden()
+        g.now = JsonObject(g.now + Api.JSON.parseToJsonElement("""{"about":[{"key":"who","question":"Who?","answer":"Kids"},
+            {"key":"today","question":"Today?","open":true},{"key":"why","question":"Why?","open":true},{"key":"test","question":"Test?","open":true}]}""").jsonObject)
+        val failing = CompletableDeferred<Unit>()
+        g.suggested = { failing.await(); error("botdot is down") }
+        val (store, desk) = desk(g.fake, features = steps, c = g.now.toString())
+        runCurrent()
+        until("the second question") { desk.state.value.steps?.about?.title == "How is it done today?" }
+        until("its chips asked") { "suggest:today" in desk.steps.held.value.asking }
+        // The other half of #2397, react reading the project from the store rather than from a state that lags it,
+        // shows only when the state is late, which a test can't make happen on purpose.
+        // The project read again while the ask is out: the answer before has changed, and so have the chips it wants.
+        val changed = CompanySetup.of(g.now.toString().replace("\"Kids\"", "\"Kids; Schools\""))
+        store.company.set(CompanyHeld(changed))
+        runCurrent()
+        g.suggested = null
+        failing.complete(Unit)
+        until("the chips asked again, for the changed answer (#2397)") { g.fake.asked().count { it.path == "/company/suggest" && it.body.contains("today") } == 2 }
     }
 
     @Test fun theStoriesTheDeliveryDateAndTheReviewFollowTheQuestions() = runTest {

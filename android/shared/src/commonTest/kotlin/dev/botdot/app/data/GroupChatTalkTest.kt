@@ -280,6 +280,49 @@ class GroupChatTalkTest {
         assertTrue(fake.asked().none { it.path == "/group-chats/g1/stop" || it.path == "/runs/r5/stop" }, "the group and the other run are not stopped")
     }
 
+    @Test fun eachOfTwoMembersAtWorkHasAStopOfItsOwnAndOneAloneHasNone() = runTest {
+        var working = """[{"botId":"b1","runId":"r5"},{"botId":"b2","runId":"r6"}]"""
+        val fake = FakeBotdot { a ->
+            when (a.path) {
+                "/group-chats/g1/chat" -> 200 to page(emptyList(), working = working)
+                else -> 404 to "{}"
+            }
+        }
+        val (_, chat) = chat(fake)
+        chat.start()
+        until("two runs are at work") { chat.state.value.turns.size == 2 }
+        assertEquals(listOf(true, true), chat.state.value.turns.map { it.stops })
+        assertEquals(listOf("Stop Coder", "Stop Reviewer"), chat.state.value.turns.map { it.stopLabel })
+        working = """[{"botId":"b1","runId":"r5"}]"""
+        chat.load()
+        until("one is left") { chat.state.value.turns.size == 1 }
+        assertFalse(chat.state.value.turns.single().stops, "one alone: Stop all ends it")
+    }
+
+    @Test fun aBotOutsideTheGroupThatATurnAskedIsOneFoldedLineAboveItsReply() = runTest {
+        val asked = ""","asked":[{"id":"b2","name":"Reviewer","color":"#111111","text":"Is **the PR** ready?","reply":"Yes,\n  merged."},""" +
+            """{"id":"b9","name":"Mail Steward","color":"#123456","text":"Any mail?"},{"id":"b8","name":"Quiet","text":"  "}]"""
+        val fake = FakeBotdot { a ->
+            when (a.path) {
+                "/group-chats/g1/chat" -> 200 to page(listOf(message("m1", "Ship it?", "2026-11-14T09:00:00Z"), reply("r1", "b1", "Shipped.", "2026-11-14T09:01:00Z", asked)))
+                else -> 404 to "{}"
+            }
+        }
+        val (_, chat) = chat(fake)
+        chat.start()
+        until("the reply is in") { chat.state.value.rows.any { it.reply != null } }
+        val folds = chat.state.value.rows.last().reply!!.asked
+        assertEquals(listOf("Reviewer", "Mail Steward"), folds.map { it.who.name }, "an ask with no words is none")
+        assertEquals("#d4537e", folds[0].who.color, "a bot that is there now: its colour now")
+        assertEquals("b2", folds[0].who.id)
+        assertEquals("Yes, merged.", folds[0].peek, "the first words of its answer")
+        assertEquals("Yes,\n  merged.", folds[0].reply)
+        assertEquals("#123456", folds[1].who.color, "a bot the app does not know: the colour it came with")
+        assertNull(folds[1].reply)
+        assertEquals("Any mail?", folds[1].peek, "no answer yet: the question's words")
+        assertEquals(2, folds.map { it.key }.toSet().size, "each ask its own key")
+    }
+
     @Test fun aSendThatEndsAfterTheChatWasLeftFollowsNoRun() = runTest {
         val answer = CompletableDeferred<Unit>()
         var sent = false

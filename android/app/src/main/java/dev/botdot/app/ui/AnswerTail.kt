@@ -117,7 +117,6 @@ internal fun ViewCalendar(n: ViewNode) {
             Row(Modifier.fillMaxWidth().clearAndSetSemantics { }) {
                 (1..7).forEach { d -> Text(java.time.DayOfWeek.of(d).getDisplayName(TextStyle.SHORT, I18n.locale), color = p.faint, fontSize = Type.s12, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.weight(1f)) }
             }
-            val prefix = "%04d-%02d-".format(month.year, month.month)
             val cells: List<Int?> = List(month.start) { null } + (1..month.days).toList()
             val padded = cells + List((7 - cells.size % 7) % 7) { null }
             padded.chunked(7).forEach { week ->
@@ -125,7 +124,7 @@ internal fun ViewCalendar(n: ViewNode) {
                     week.forEach { day ->
                         if (day == null) Spacer(Modifier.weight(1f).heightIn(min = 40.dp).clearAndSetSemantics { })
                         else {
-                            val here = events.filter { it.text("date") == prefix + "%02d".format(day) }
+                            val here = events.filter { it.text("date") == ViewTail.dayOf(month, day) }
                             val c = toneColors(here.firstOrNull()?.text("tone"))
                             val plain = here.firstOrNull()?.text("tone").isNeutralTone()
                             Box(
@@ -206,7 +205,7 @@ internal fun HeatmapGrid(n: ViewNode) {
     val p = LocalPaper.current
     val rows = n.strings("rows")
     val columns = n.strings("columns")
-    val values = n.items("values").map { r -> (r as? JsonArray).orEmpty().map { (it as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { x -> !x.isString && x !is kotlinx.serialization.json.JsonNull }?.content?.toDoubleOrNull() } }
+    val values = ViewTail.heatValues(n)
     val shades = ViewTail.shade(values)
     Column(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -235,7 +234,7 @@ internal fun HeatmapGrid(n: ViewNode) {
 @Composable
 internal fun ViewAlert(n: ViewNode) {
     val p = LocalPaper.current
-    val tone = n.text("tone")?.takeIf { it in listOf("neutral", "good", "warn", "bad", "accent") } ?: "warn"
+    val tone = ViewTail.alertTone(n.text("tone"))
     val c = toneColors(tone)
     val word = when (tone) { "good" -> tr("Done"); "warn" -> tr("Warning"); "bad" -> tr("Problem"); else -> tr("Note") }
     val icon = when (tone) { "good" -> Icons.Outlined.CheckCircle; "warn" -> Icons.Outlined.Warning; "bad" -> Icons.Outlined.ErrorOutline; else -> Icons.Outlined.Info }
@@ -311,7 +310,7 @@ internal fun ViewPoll(n: ViewNode, path: String) {
         Text(n.text("question").orEmpty(), color = p.text, fontSize = Type.s16, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
         options.forEachIndexed { i, o ->
             val went = said == o || picked == o
-            val choose = { if (picking) f?.set(path, JsonPrimitive(o)) else f?.press?.invoke(ViewForm.press(ViewNode("button", JsonObject(mapOf("label" to JsonPrimitive(o)))))); Unit }
+            val choose = { if (picking) f?.set(path, JsonPrimitive(o)) else f?.press?.invoke(ViewTail.choice(o)); Unit }
             val right = verdict != null && (verdict.first && went || !verdict.first && answer == i)
             val wrong = verdict != null && !verdict.first && went
             val c = toneColors(if (right) "good" else if (wrong) "bad" else null)

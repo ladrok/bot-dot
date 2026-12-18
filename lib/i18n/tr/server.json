@@ -1030,5 +1030,9 @@
   "Each step needs a project bot, an assignment, and its required tools (or an empty list).": "Her adım için bir proje botu, bir görev ve gerekli araçları belirt (araç yoksa listeyi boş bırak).",
   "List the required approvals for each step, or leave the list empty.": "Her adım için gerekli onayları belirt veya listeyi boş bırak.",
   "Only this project’s manager can propose its plan.": "Yalnızca bu projenin yöneticisi plan önerebilir.",
-  "Give either one project bot or one project team per step.": "Her adım için bir proje botu veya bir proje ekibi belirt."
+  "Give either one project bot or one project team per step.": "Her adım için bir proje botu veya bir proje ekibi belirt.",
+  "go on without a proxy": "proxy olmadan devam etme",
+  "{proxy} doesn't answer. Let {bot} go on without a proxy?": "{proxy} yanıt vermiyor. {bot} proxy olmadan devam etsin mi?",
+  "Its proxy": "Proxy’si",
+  "None, until you set one for it again: its browser and commands go out from its computer's own address": "Yok, sen yeniden ayarlayana kadar: tarayıcısı ve komutları kendi bilgisayarının adresinden çıkar"
 }

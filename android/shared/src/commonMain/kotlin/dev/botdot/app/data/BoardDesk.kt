@@ -53,7 +53,19 @@ data class BoardCell(
     val askable: Boolean = false,
     /** A group: how many tiles are in it, which its Remove asks about. */
     val holds: Int = 0,
+    /** Its bell after the title (ADR 303): the server's words for it, and whether the value is past the mark; null: none. */
+    val alert: TileAlert? = null,
 )
+
+/** One step of a build's run in words, [going] while it is the one at work (an older botdot's newest step). */
+data class BoardBuildStep(val text: String, val going: Boolean)
+
+/**
+ * An app the Chief is building onto the Board, or failed to (ADR 354, ADR 360), as its Building card above the tiles:
+ * [build] itself (its [AppBuild.name], its [AppBuild.error], and [AppBuilds.elapsed] as the clock goes), its [badge], the
+ * ✕'s words ([endWords]), what its run does now ([doing]), its last [steps], and whether Try again shows ([canTryAgain], #2249).
+ */
+data class BoardBuild(val build: AppBuild, val badge: String, val endWords: String, val doing: String, val steps: List<BoardBuildStep>, val canTryAgain: Boolean)
 
 /** A tile a bot suggested: its title, who suggested it and why, in that bot's colour, and its scripts. */
 data class BoardSuggestion(val id: String, val title: String, val who: String?, val color: String, val reason: String, val scripts: List<String>)
@@ -67,6 +79,8 @@ data class BoardState(
     val filters: List<String> = emptyList(),
     val filter: String = "",
     val suggestions: List<BoardSuggestion> = emptyList(),
+    /** The apps the Chief is building, or failed to: a card each above the tiles. */
+    val building: List<BoardBuild> = emptyList(),
     /** The refresh button shows: a tile reads its value from somewhere. [newestAt]: when the newest value came. */
     val refreshable: Boolean = false,
     val newestAt: Long = 0,
@@ -269,6 +283,28 @@ class BoardDesk(
         quietly()
     }
 
+    /**
+     * The ✕ of a Building card: Stop ends a build at work, Dismiss clears a failed one; its card goes at once. False when
+     * botdot refused, which is said, and the card stays.
+     */
+    @Throws(Exception::class)
+    suspend fun endBuild(id: String): Boolean = changeBuild({ api.endAppBuild(id) }) { list -> list.filter { it.id != id } }
+
+    /** Try again on a failed build (#2249): its card is at work again at once. False when botdot refused, which is said. */
+    @Throws(Exception::class)
+    suspend fun buildAgain(id: String): Boolean = changeBuild({ api.appBuildAgain(id) }) { list -> AppBuilds.tried(list, id) }
+
+    private suspend fun changeBuild(send: suspend () -> Unit, after: (List<AppBuild>) -> List<AppBuild>): Boolean = try {
+        send()
+        store.dashboard.update { d -> d.copy(building = after(d.building)) }
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        tell(e.message ?: tr("That didn't work"))
+        false
+    }
+
     fun close() = job.cancel()
 
     private suspend fun quietly() = try { store.dashboard.refresh() } catch (e: CancellationException) { throw e } catch (_: Exception) { }
@@ -330,6 +366,7 @@ class BoardDesk(
                         ai = ai,
                         askable = askable,
                         holds = d.tiles.count { it.parent == t.id },
+                        alert = t.alert?.takeIf { it.text.isNotEmpty() },
                     )
                 }
             }
@@ -344,6 +381,15 @@ class BoardDesk(
             suggestions = d.suggestions.map { x ->
                 val b = bots.firstOrNull { it.id == x.bot }
                 BoardSuggestion(x.id, x.tile.title, b?.name, b?.color ?: CHIEF_COLOR, x.reason, x.tile.scripts)
+            },
+            building = d.building.map { b ->
+                val steps = AppBuilds.steps(b)
+                BoardBuild(
+                    build = b, badge = AppBuilds.badge(b), endWords = AppBuilds.endWords(b), doing = AppBuilds.doing(b),
+                    // An older botdot does not say what it does now: its newest step is the one at work.
+                    steps = steps.mapIndexed { i, x -> BoardBuildStep(AppBuilds.stepWords(x), going = b.now == null && i == steps.lastIndex) },
+                    canTryAgain = AppBuilds.canTryAgain(features, b),
+                )
             },
             refreshable = d.tiles.any { it.source != null },
             newestAt = BoardKit.newestAt(d.tiles),

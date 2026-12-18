@@ -981,5 +981,9 @@
   "Each step needs a project bot, an assignment, and its required tools (or an empty list).": "每个步骤都需要指定项目机器人、任务和所需工具；没有工具时可留空。",
   "List the required approvals for each step, or leave the list empty.": "列出每个步骤所需的批准；无需批准时可留空。",
   "Only this project’s manager can propose its plan.": "只有此项目的负责人可以提出计划。",
-  "Give either one project bot or one project team per step.": "每个步骤只能指定一个项目机器人或一个项目团队。"
+  "Give either one project bot or one project team per step.": "每个步骤只能指定一个项目机器人或一个项目团队。",
+  "go on without a proxy": "不用代理继续",
+  "{proxy} doesn't answer. Let {bot} go on without a proxy?": "{proxy} 没有响应。允许 {bot} 不用代理继续吗？",
+  "Its proxy": "它的代理",
+  "None, until you set one for it again: its browser and commands go out from its computer's own address": "无，直到你再次为它设置代理：它的浏览器和命令将从其电脑自身的地址访问网络"
 }

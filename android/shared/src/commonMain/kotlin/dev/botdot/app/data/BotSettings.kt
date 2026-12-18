@@ -101,6 +101,11 @@ data class BotDraft(
     fun withAllowRooms(on: Boolean) = copy(rooms = rooms.copy(allowRooms = on))
     /** Who may mention it there: [BotRooms.OWNER] or [BotRooms.MEMBERS]. */
     fun withWhoMayMention(who: String) = copy(rooms = rooms.copy(whoMayMention = who))
+    /** May message the bot [id] or not: a server from before ADR 192 only. */
+    fun withMayMessage(id: String, on: Boolean) = copy(mayMessage = if (on) mayMessage + id else mayMessage - id)
+    /** One of its skills ticked ([on]) or not: a library skill given or taken back, one every bot has switched on or off. */
+    fun withSkillRow(row: SkillRow, on: Boolean) =
+        if (row.group == SkillRow.LIBRARY) withSkill(row.name, on) else copy(disabled = if (on) disabled - row.name else disabled + row.name)
 
     companion object {
         /** A draft with nothing in it, for Swift, which sees no default arguments. */
@@ -328,9 +333,66 @@ object BotSettings {
         return Revoked({ b -> b.copy(overrides = left) }, REVOKED)
     }
 
+    /**
+     * Whether the settings read where the account has its computer ([ComputerPlace], `GET /settings/computer`): for its
+     * own place (ADR 261) or machine (ADR 263) on a botdot with boat.dev, or for the own PC as its place (ADR 333).
+     */
+    fun readsPlace(features: List<String>?, boat: Boolean?): Boolean {
+        val f = features.orEmpty()
+        val boatKnown = ("bot-computer-place" in f || "bot-own-machine" in f) && ComputerPlace.shows(features, boat)
+        return boatKnown || ("bot-computer-place" in f && ComputerPlace.asksOwnPc(f))
+    }
+
+    /** Its files on their way to a new computer (#556), in words: how far the copy is, or that it failed. Null: no move. */
+    fun moveLine(move: ComputerMove?): String? = when {
+        move == null -> null
+        move.state == "copying" -> tr("Copying files") + if (move.total > 0) " · ${move.done * 100 / move.total}%" else "…"
+        else -> tr("Files not copied")
+    }
+
+    /** Under a skill of the library: where it comes from, its files, who uses it, and the start of its instructions. */
+    fun skillMore(k: Skill, botName: (String) -> String): String {
+        val from = when {
+            k.source == "github" -> tr("Installed by you from {source}", "source" to (k.sourceUrl ?: "GitHub"))
+            k.createdBy?.startsWith("bot:") == true -> tr("Written by {name}", "name" to botName(k.createdBy.removePrefix("bot:")))
+            k.createdBy == "chief" -> tr("Written by the Chief")
+            else -> tr("Written by you")
+        }
+        return listOfNotNull(from, if (k.fileCount > 1) trn(k.fileCount, "{n} file", "{n} files") else null,
+            if (k.usedBy.isNotEmpty()) tr("Used by {names}", "names" to k.usedBy.joinToString(", ") { botName(it) }) else tr("No bot uses it yet")).joinToString("\n") +
+            if (k.instructions.isNotBlank()) "\n\n" + k.instructions.take(600) + (if (k.instructions.length > 600) "…" else "") else ""
+    }
+
+    /** Under a skill every bot has ([group] "machine" or "builtin"): where it comes from, and that it can be switched off. */
+    fun systemSkillMore(group: String): String =
+        (if (group == SkillRow.BUILTIN) tr("Comes with Claude Code.") else tr("Installed in your Claude account.")) + " " + tr("Every bot has it unless you switch it off here.")
+
+    /** The heading of a group of its skills. */
+    fun skillGroupHead(group: String): String = when (group) {
+        SkillRow.LIBRARY -> tr("Your skills")
+        SkillRow.BUILTIN -> I18n.upperFirst(tr("built into Claude Code"))
+        else -> I18n.upperFirst(tr("from your Claude account"))
+    }
+
+    /** The Skills summary: the library's it has, and how many of those every bot has stay on, from each source. */
+    fun skillsLine(skills: Set<String>, machineOn: Int, builtinOn: Int): String = listOfNotNull(
+        skills.sorted().joinToString(", ").ifBlank { null },
+        machineOn.takeIf { it > 0 }?.let { tr("{n} from your Claude account", "n" to it) },
+        builtinOn.takeIf { it > 0 }?.let { tr("{n} built into Claude Code", "n" to it) },
+    ).joinToString(", ").ifBlank { tr("None") }
+
     /** The choices of its key on the keypad (#366): by its place, or a digit, saying which bot holds it now. */
     fun hotkeys(others: List<Bot>): List<Option> = listOf(Option("0", tr("By its place"))) +
         (1..9).map { d -> Option("$d", others.firstOrNull { it.hotkey == d }?.let { "$d · " + tr("Now {name}'s", "name" to it.name) } ?: "$d") }
+}
+
+/** One of a bot's skills in its settings: [group] [LIBRARY], [MACHINE] or [BUILTIN]; [on] as the draft stands. */
+class SkillRow(val name: String, val description: String, val more: String, val group: String, val on: Boolean) {
+    companion object {
+        const val LIBRARY = "library"
+        const val MACHINE = "machine"
+        const val BUILTIN = "builtin"
+    }
 }
 
 /**
@@ -363,6 +425,11 @@ class BotSettingsState(
     val proxyList: ProxyList? = null,
     /** The account pays for boat.dev with its own key (ADR 263, [ComputerPlace.ownKey]). */
     val ownKey: Boolean = false,
+    /** Where the account has its computer ([ComputerPlace.place]), once read; and whether an own PC is linked (ADR 333). */
+    val accountPlace: String? = null,
+    val ownPcLinked: Boolean = false,
+    /** The skills it may have: the library's and the ones every bot has; null until read. */
+    val skillsInfo: SkillsInfo? = null,
 ) {
     /** Computer and proxy pickers ([BotSettings.computerChoices], [BotSettings.proxyChoices]); null: no row. */
     val computers: List<Option>? get() = bot?.let { BotSettings.computerChoices(advanced, features, boat, it) }
@@ -371,6 +438,46 @@ class BotSettingsState(
     fun moveQuestion(to: String): String = BotSettings.moveQuestion(to)
     /** Its machine on the Boat PC ([BotSettings.ownMachineChoices]); null: no row. */
     val ownMachines: List<Option>? get() = bot?.let { BotSettings.ownMachineChoices(advanced, features, ownKey, it) }
+    val ownMachineValue: String get() = if (draft.boatOwnMachine) "own" else ""
+    /** A change of its machine asks first whether its files go along (ADR 091). */
+    fun ownMachineAsks(own: Boolean): Boolean = own != draft.boatOwnMachine && "computer-move" in features.orEmpty()
+    fun ownMachineQuestion(own: Boolean): String = BotSettings.ownMachineQuestion(own)
+    /** Its place of its own ([BotSettings.placeChoices]); null: no row. */
+    val places: List<Option>? get() = bot?.let { BotSettings.placeChoices(advanced, features, boat, it, accountPlace, ownPcLinked) }
+    val placeValue: String get() = draft.computerPlace
+    /** Where its files would go for the place [to] ("" the account's) when that is asked first ([moveQuestion]); null: set it. */
+    fun placeMove(to: String): String? {
+        val b = bot ?: return null
+        val where = to.ifEmpty { accountPlace ?: b.computer }
+        return where.takeIf { BotSettings.asksMove(features, b, it) }
+    }
+    /** Its files on their way to a new computer (#556): the line, and whether it failed (Try again). */
+    val moveLine: String? get() = BotSettings.moveLine(bot?.computerMove)
+    val moveFailed: Boolean get() = bot?.computerMove.let { it != null && it.state != "copying" }
+    /** "See its screen": a seat on the account's computer, the screen the iPhone draws (ComputerScreen.opens). */
+    val showsScreen: Boolean get() = bot?.let(ComputerScreen::opens) == true
+    /** Its files, every place of them in Files (#603). */
+    val showsFiles: Boolean get() = bot != null && FilesExplorer.opensFor(bot.id, features)
+    /** May message: a server from before every bot may message every other (ADR 192), and another bot. */
+    val showsMayMessage: Boolean get() = features != null && BotSettings.limits(features) && others.isNotEmpty()
+    val mayMessageLine: String get() = if (others.size > 1 && others.all { it.id in draft.mayMessage }) tr("Everyone")
+        else others.filter { it.id in draft.mayMessage }.joinToString(", ") { it.name }.ifBlank { tr("Nobody") }
+    /** Its skills, one row each: the library's, then the ones every bot has; in each group the ones it has first, as saved. */
+    val skillRows: List<SkillRow> get() {
+        val b = bot ?: return emptyList()
+        val info = skillsInfo ?: return emptyList()
+        val name = { id: String -> (others + b).firstOrNull { it.id == id }?.name ?: tr("a deleted bot") }
+        val lib = info.library.sortedBy { it.name !in b.skills }.map { k -> SkillRow(k.name, k.description, BotSettings.skillMore(k, name), SkillRow.LIBRARY, k.name in draft.skills) }
+        val sys = listOf(SkillRow.MACHINE to info.machine, SkillRow.BUILTIN to info.builtin).flatMap { (group, list) ->
+            list.sortedBy { it.name in b.disabledSkills }.map { k -> SkillRow(k.name, k.description, BotSettings.systemSkillMore(group), group, k.name !in draft.disabled) }
+        }
+        return lib + sys
+    }
+    val skillsLine: String get() {
+        val info = skillsInfo
+        return BotSettings.skillsLine(draft.skills, info?.machine.orEmpty().count { it.name !in draft.disabled }, info?.builtin.orEmpty().count { it.name !in draft.disabled })
+    }
+    fun skillGroupHead(group: String): String = BotSettings.skillGroupHead(group)
     val proxies: List<Option>? get() = bot?.let { BotSettings.proxyChoices(advanced, features, it, proxyList) }
     /** Whether it has app [c] as the draft stands. */
     fun hasApp(c: Connection): Boolean = BotSettings.appPicked(c, draft.connectors, draft.accounts, bot?.id)
@@ -412,7 +519,8 @@ class BotSettingsState(
         advanced: Boolean = this.advanced, saving: Boolean = this.saving, savedAt: Int = this.savedAt, error: String? = this.error,
         deleted: Boolean = this.deleted, library: List<String> = this.library, features: List<String>? = this.features,
         apps: List<Connection> = this.apps, pages: List<PageInfo>? = this.pages, boat: Boolean = this.boat, proxyList: ProxyList? = this.proxyList,
-    ) = BotSettingsState(bot, draft, others, info, advanced, saving, savedAt, library, features, error, deleted, apps, pages, boat, proxyList)
+        ownKey: Boolean = this.ownKey, accountPlace: String? = this.accountPlace, ownPcLinked: Boolean = this.ownPcLinked, skillsInfo: SkillsInfo? = this.skillsInfo,
+    ) = BotSettingsState(bot, draft, others, info, advanced, saving, savedAt, library, features, error, deleted, apps, pages, boat, proxyList, ownKey, accountPlace, ownPcLinked, skillsInfo)
 }
 
 /**
@@ -426,11 +534,13 @@ class BotSettingsDesk(private val api: Api, val botId: String, private val store
     val state: StateFlow<BotSettingsState> = _state.asStateFlow()
     private var refused: JsonObject? = null
     private var waiting: Job? = null
+    private var following: Job? = null
 
     private val features: List<String>? get() = store.version.value.value?.features
 
     /** Reads the bot, its teammates and the account's models, all at once (one round trip each over Tailscale). */
     suspend fun load() {
+        follow()
         coroutineScope {
             launch {
                 try {
@@ -448,6 +558,10 @@ class BotSettingsDesk(private val api: Api, val botId: String, private val store
             launch {
                 val version = store.version.value.value ?: runCatching { api.version() }.getOrNull()?.also { store.version.set(it) }
                 version?.let { _state.value = _state.value.copy(features = it.features, boat = it.boat) }
+                // Where the account has its computer, for its own place and machine (ADR 261, ADR 263, ADR 333).
+                if (BotSettings.readsPlace(version?.features, version?.boat)) runCatching { api.computerPlace() }.onSuccess { p ->
+                    _state.update { it.copy(accountPlace = p.place, ownKey = p.ownKey, ownPcLinked = p.ownPc) }
+                }
                 if (Proxies.shows(version?.features)) runCatching { api.proxies() }.onSuccess { _state.value = _state.value.copy(proxyList = it) }
                 runCatching { api.settings() }.onSuccess { info ->
                     Advanced.take(version?.features, info.settings)
@@ -457,7 +571,7 @@ class BotSettingsDesk(private val api: Api, val botId: String, private val store
             launch {
                 // The library, for the skills it may use: as the store has it, else read once.
                 val skills = store.skills.value.value ?: try { store.skills.refresh(); store.skills.value.value } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
-                _state.value = _state.value.copy(library = skills?.library.orEmpty().map { it.name })
+                _state.value = _state.value.copy(library = skills?.library.orEmpty().map { it.name }, skillsInfo = skills)
             }
             launch { runCatching { api.connectors() }.onSuccess { _state.value = _state.value.copy(apps = BotSettings.appChoices(it.connections)) } }
             launch {
@@ -465,6 +579,29 @@ class BotSettingsDesk(private val api: Api, val botId: String, private val store
                 if (Pages.shows(version?.features)) runCatching { api.pages(botId) }.onSuccess { _state.value = _state.value.copy(pages = it) }
             }
         }
+    }
+
+    /** Its files' move as the bot list has it now (#556): the copy's progress reaches the open settings. */
+    private fun follow() {
+        if (following != null) return
+        following = scope.launch {
+            store.bots.value.collect { all ->
+                val fresh = all?.firstOrNull { it.id == botId } ?: return@collect
+                _state.update { s -> if (s.bot == null || s.bot.computerMove == fresh.computerMove) s else s.copy(bot = s.bot.copy(computerMove = fresh.computerMove)) }
+            }
+        }
+    }
+
+    /** Try again a copy of its files that failed (#556): null once botdot started it, else why not. */
+    @Throws(Exception::class)
+    suspend fun retryMove(): String? = try {
+        api.retryComputerMove(botId)
+        try { store.bots.refresh() } catch (e: CancellationException) { throw e } catch (_: Exception) {}
+        null
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        e.message ?: tr("Couldn't try again")
     }
 
     /**

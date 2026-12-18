@@ -1,11 +1,24 @@
 package dev.botdot.app.answerview
 
+import dev.botdot.app.data.Api
 import dev.botdot.app.data.fixture
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
+import io.ktor.http.headersOf
+import dev.botdot.app.data.TileTicks
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -58,5 +71,68 @@ class AnswerViewLiveTest {
         assertEquals(listOf(null, null), AnswerViewLive.filled(views, asked, "not json"))
         assertEquals(listOf(null, null), AnswerViewLive.filled(views, asked, """{"error":"nope"}"""))
         assertEquals(emptySet(), AnswerViewLive.tiles("""{"nodes":[]}"""))
+    }
+
+    private fun api(answer: (String) -> Pair<Int, String>, asked: MutableList<String> = mutableListOf()) = Api("https://botdot.test", MockEngine { req ->
+        asked += "${req.method.value} ${req.url.encodedPath} ${(req.body as? TextContent)?.text.orEmpty()}"
+        val (status, body) = answer(req.url.encodedPath)
+        respond(body, HttpStatusCode.fromValue(status), headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()))
+    })
+
+    @Test fun aBoundNodeIsAskedOfBotdotWithItsBotAndTheAnswerIsKeptForTheNextDraw() = runTest {
+        val kpi = AnswerViewLive.boundIn(tree).first().node
+        val asked = mutableListOf<String>()
+        val a = api({ 200 to """{"nodes":[{"type":"kpi","label":"Queue","value":"9","tile":"t_q","bind":"value"}],"tiles":["t_q"]}""" }, asked)
+        val key = AnswerViewLive.key("shopper", kpi)
+        assertNull(AnswerLiveMemory.of(key))
+        val got = assertNotNull(AnswerViewLive.ask(a, views, "shopper", kpi))
+        assertEquals("9", got.node!!.text("value"))
+        assertEquals(setOf("t_q"), got.tiles)
+        assertTrue(asked.single().startsWith("POST /api/dashboard/live") && "\"bot\":\"shopper\"" in asked.single(), asked.single())
+        assertEquals("9", AnswerLiveMemory.of(key)?.node?.text("value"), "kept: a chat drawn again shows it at once")
+        assertTrue(AnswerViewLive.key(null, kpi) != key, "another bot's chat is another answer")
+    }
+
+    @Test fun aBotdotThatFailsLeavesTheWrittenValues() = runTest {
+        val kpi = AnswerViewLive.boundIn(tree).first().node
+        assertNull(AnswerViewLive.ask(api({ 500 to """{"error":"no"}""" }), views, "other", kpi))
+        assertNull(AnswerLiveMemory.of(AnswerViewLive.key("other", kpi)))
+    }
+
+    @Test fun aChangeOfTheBoardOrOfATileItReadAsksAgainAndAnotherTileDoesNot() {
+        val got = AnswerLiveMemory.Got(null, setOf("t_q"))
+        assertTrue(AnswerViewLive.asksAgain(null, got), "the Board itself changed")
+        assertTrue(AnswerViewLive.asksAgain("t_q", got))
+        assertFalse(AnswerViewLive.asksAgain("t_other", got))
+        assertFalse(AnswerViewLive.asksAgain("t_q", null), "no answer yet: it read no tile")
+        assertTrue(AnswerViewLive.asksAgain(null, null))
+    }
+
+    @Test fun theMemoryKeepsTheNewestAnswersUpToItsCap() {
+        repeat(AnswerLiveMemory.CAP + 5) { AnswerLiveMemory.put("cap-$it", AnswerLiveMemory.Got(null, emptySet())) }
+        assertNull(AnswerLiveMemory.of("cap-0"))
+        assertNotNull(AnswerLiveMemory.of("cap-${AnswerLiveMemory.CAP + 4}"))
+    }
+
+    @Test fun aWaitForAChangeEndsAtTheNextTickOfATileItReadOrOfTheBoard() = runTest {
+        val ticks = TileTicks()
+        val got = AnswerLiveMemory.Got(null, setOf("t_q"))
+        ticks.tick("t_q") // before the wait: not a change it waits for
+        val since = AnswerViewLive.ticked(ticks)
+        val waiting = async { AnswerViewLive.changed(ticks, since, got) }
+        runCurrent()
+        ticks.tick("t_other")
+        runCurrent()
+        assertFalse(waiting.isCompleted, "another tile changed")
+        ticks.tick("t_q")
+        assertEquals(since + 2, waiting.await())
+        val board = async { AnswerViewLive.changed(ticks, since + 2, got) }
+        runCurrent()
+        ticks.tick(null)
+        assertEquals(since + 3, board.await(), "the Board itself changed")
+        // Two changes before the wait looks: the one in between is unknown, so it asks again.
+        ticks.tick("t_q")
+        ticks.tick("t_other")
+        assertEquals(since + 5, AnswerViewLive.changed(ticks, since + 3, got))
     }
 }

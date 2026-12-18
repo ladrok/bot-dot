@@ -104,6 +104,26 @@ class GroupChatTalkTest {
         assertEquals("Ship it?", chat.state.value.rows.single().message?.message?.text)
     }
 
+    @Test fun anAnswerViewsSendGoesAsTheOwnersOwnMessageWithItsKeyAndTheChatReadsItAfterTheReply() = runTest {
+        var sent = false
+        val first = listOf(message("m1", "Plan it", "2026-11-14T09:00:00Z"), reply("r1", "b1", "Budget?", "2026-11-14T09:01:00Z"))
+        val fake = FakeBotdot { a ->
+            when {
+                a.method == "POST" && a.path == "/group-chats/g1/messages" -> { sent = true; 200 to message("m2", "Budget: 500", "2026-11-14T09:02:00Z") }
+                a.path == "/group-chats/g1/chat" -> 200 to page(if (sent) first + message("m2", "Budget: 500", "2026-11-14T09:02:00Z") else first)
+                else -> 404 to "{}"
+            }
+        }
+        val (_, chat) = chat(fake)
+        chat.start()
+        until("the chat is read") { chat.state.value.rows.size == 2 }
+        assertTrue(chat.state.value.viewChat.isNewest("r1"), "the member's reply is the one a view answers")
+        assertTrue(chat.sendView("Budget: 500", "k-view"))
+        val post = fake.asked().single { it.method == "POST" }
+        assertTrue("\"text\":\"Budget: 500\"" in post.body && "\"key\":\"k-view\"" in post.body, post.body)
+        until("the chat reads it after the reply") { chat.state.value.viewChat.mine("r1") == listOf("Budget: 500") }
+    }
+
     @Test fun eachMembersTurnHasItsLineAndItsReplyStandsUnderItsName() = runTest {
         var done = false
         val fake = FakeBotdot { a ->
@@ -464,6 +484,24 @@ class GroupChatTalkTest {
         assertEquals(1, keys.toSet().size, "the same answers: one key, taken once")
     }
 
+    @Test fun aGroupsQuestionsCardIsNamedByItsRunAsAndroidNamesIt() = runTest {
+        // Android keeps a card's unsent answers under the run's id (Questions(of = r.id)); iOS's QuestionsBox(of:) takes this name.
+        val older = reply("r1", "b1", "Two things", "2026-11-14T09:01:00Z", ""","questions":["When?","Where?"]""")
+        val asking = reply("r2", "b1", "Two more", "2026-11-14T09:02:00Z", ""","questions":["Who?","How?"]""")
+        val fake = FakeBotdot { a ->
+            when {
+                a.path == "/group-chats/g1/chat" -> 200 to page(listOf(older, asking), asks = """{"botId":"b1","botName":"Coder","text":"Two more","runId":"r2"}""")
+                else -> 404 to "{}"
+            }
+        }
+        val (_, chat) = chat(fake)
+        chat.start()
+        until("its questions") { chat.state.value.rows.any { it.reply?.questions?.isNotEmpty() == true } }
+        val replies = chat.state.value.rows.mapNotNull { it.reply }.associateBy { it.id }
+        assertEquals("r2", replies.getValue("r2").questionsOf, "the open card: its run's id")
+        assertEquals(null, replies.getValue("r1").questionsOf, "a card no longer asking keeps no answers")
+    }
+
     @Test fun aTeamChatsPanelMakesAnotherBotItsLead() = runTest {
         val fake = FakeBotdot { a ->
             when {
@@ -533,5 +571,62 @@ class GroupChatTalkTest {
         assertEquals("1 of 3", p.doneLine)
         assertEquals("Fixing the test", p.now)
         assertEquals(listOf(Plan.DONE, Plan.DOING, Plan.TODO), p.steps.map { it.status })
+    }
+
+    @Test fun stopHereEndsTheStoppedLineOnABotdotThatHasIt() = runTest {
+        var stopped = true
+        val fake = FakeBotdot { a ->
+            when {
+                a.method == "POST" && a.path == "/group-chats/g1/stop-here" -> { stopped = false; 200 to "{}" }
+                a.path == "/group-chats/g1/chat" -> 200 to page(emptyList(), limit = if (stopped) """{"replies":12,"waits":["b2"],"messages":["m1"]}""" else "null")
+                else -> 404 to "{}"
+            }
+        }
+        val (store, chat) = chat(fake, features = listOf(GROUP_STOP_HERE))
+        chat.start()
+        until("the limit line is drawn") { chat.state.value.limit != null }
+        assertTrue(chat.state.value.canStopHere, "the botdot has group-stop-here")
+        chat.stopHere()
+        until("the line goes") { chat.state.value.limit == null }
+        assertTrue(fake.asked().any { it.method == "POST" && it.path == "/group-chats/g1/stop-here" })
+        store.version.set(VersionInfo(features = emptyList()))
+        until("a botdot without it offers no Stop here") { !chat.state.value.canStopHere }
+    }
+
+    @Test fun aMembersNameOpensItsChatAndItsFooterSaysWhenAndHowLong() = runTest {
+        val plain = reply("r1", "b1", "Tests pass.", "2026-11-14T09:00:00Z", ""","endedAt":"2026-11-14T09:07:37Z"""")
+        val stepped = reply("r2", "b2", "Reviewed.", "2026-11-14T09:00:00Z", ""","endedAt":"2026-11-14T09:07:37Z","steps":{"count":4,"rows":[{"at":"2026-11-14T09:01:00Z","text":"Read the diff"}]}""")
+        val gone = reply("r3", "b9", "Bye.", "2026-11-14T09:08:00Z", ""","botName":"Old"""")
+        val fake = FakeBotdot { a -> if (a.path == "/group-chats/g1/chat") 200 to page(listOf(plain, stepped, gone)) else 404 to "{}" }
+        val (_, chat) = chat(fake)
+        chat.start()
+        until("the replies are in") { chat.state.value.rows.size == 3 }
+        val (a, b, c) = chat.state.value.rows.map { it.reply!! }
+        assertEquals("b1", a.opens, "a member that is there: its name opens its chat")
+        assertNull(c.opens, "a bot that is gone: its name is plain text")
+        assertNull(a.steps, "no steps: no step line")
+        assertTrue(a.footer.endsWith(" · 7m 37s"), a.footer)
+        assertEquals(chatClock("2026-11-14T09:07:37Z"), b.footer, "the step line says how long: the footer has the time alone")
+        val steps = b.steps!!
+        assertEquals(4, steps.count)
+        assertEquals(listOf("Read the diff"), steps.timeline.map { it.text })
+    }
+
+    @Test fun aWaitingMessageCarriesItsNoTurnLines() = runTest {
+        val waiting = message("m1", "Ship it?", "2026-11-14T09:00:00Z", ""","canTakeBack":true,"waitsFor":["b1"],"noTurn":{"paused":[{"id":"b2","name":"Reviewer"}]}""")
+        val fake = FakeBotdot { a -> if (a.path == "/group-chats/g1/chat") 200 to page(listOf(waiting)) else 404 to "{}" }
+        val (_, chat) = chat(fake)
+        chat.start()
+        until("it waits") { chat.state.value.waiting.isNotEmpty() }
+        assertEquals(listOf("Reviewer is paused and got no turn."), chat.state.value.waiting.single().noTurn)
+    }
+
+    @Test fun underAMessageStandsForWhomItWaitsElseWhoHadNothingToAdd() = runTest {
+        val unanswered = message("m1", "Anything else?", "2026-11-14T09:00:00Z", ""","silent":["b1","b2"]""")
+        val fake = FakeBotdot { a -> if (a.path == "/group-chats/g1/chat") 200 to page(listOf(unanswered)) else 404 to "{}" }
+        val (_, chat) = chat(fake)
+        chat.start()
+        until("it is in") { chat.state.value.rows.isNotEmpty() }
+        assertEquals("Coder and Reviewer had nothing to add", chat.state.value.rows.single().message!!.under)
     }
 }

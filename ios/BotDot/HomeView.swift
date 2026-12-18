@@ -1,10 +1,11 @@
 import SwiftUI
 import BotdotShared
 
-/// Home on the iPhone, as the Android app's on a phone: what went wrong, Needs you, the Board's numbers under it, then
-/// the bots and groups in the owner's order: the pinned ones first, then each category. Press and hold a row to drag
-/// it to its place; pull down to refresh. Its ⋯ menu opens each bot's computer screen, the Chief's and each bot's
-/// Files, Passwords (VaultView), Settings, Apps, the keypad and each bot's settings.
+/// Home on the iPhone, as the Android app's on a phone (KeypadSections): what went wrong, Needs you, the Board's numbers
+/// under it, Rooms, "All" or "Waiting on me", then the bots and groups as keys in sections in the owner's order: the
+/// pinned ones first, then each category, which folds. A key that says Needs you opens what waits; press and hold a key to
+/// drag it to its place; pull down to refresh. Under the keys the catch-up line and the Chief's field. Its ⋯ menu opens
+/// each bot's computer screen, the Chief's and each bot's Files, Passwords (VaultView), Settings, Apps and each bot's settings.
 struct HomeView: View {
     let model: AppModel
     let server: String
@@ -31,6 +32,10 @@ struct HomeView: View {
     @State private var vault = false
     /// The tiles-on-home sheet, from a long press on the Board's cards.
     @State private var choosingTiles = false
+    /// How wide Home's keys and the Board's numbers stand, measured.
+    @State private var width: CGFloat = 0
+    /// What the screen on show opens (a chat, Needs you): it ends the catch-up line that points to it, also one that comes on while it is open.
+    @State private var showing: CatchUp.Opened?
     /// What is open over Home: a chat (ChatRoute, ChiefRoute, GroupRoute), Files, or what the menu opens (Route).
     @State private var path = NavigationPath()
 
@@ -38,7 +43,7 @@ struct HomeView: View {
     enum Route: Hashable {
         case settings
         case apps
-        case keypad
+        case needs
         case bot(String)
     }
 
@@ -69,9 +74,14 @@ struct HomeView: View {
         // The live feed and the rooms' while the app is in front; back to front, it reconnects after the last event it saw.
         .onChange(of: phase) { _, now in
             home.home.live(on: now == .active)
+            home.home.front(on: now != .background) // the catch-up line: when the app was last in front (CatchUp), as Android's onStart and onStop
             home.rooms.front(now == .active)
         }
         .onChange(of: home.state?.signInNeeded) { _, needed in if needed == true { model.signInNeeded(server) } }
+        // Whatever way a chat is opened, the screen on show is what ends the catch-up line; asked again when the line turns on or its key comes (Android's MainActivity).
+        .onChange(of: showing, initial: true) { endCatchUp() }
+        .onChange(of: home.state?.kept.on) { endCatchUp() }
+        .onChange(of: home.state?.catchUpLine?.key) { endCatchUp() }
     }
 
     private var list: some View {
@@ -85,7 +95,9 @@ struct HomeView: View {
             guard q.count >= Int(HomeSearch.shared.MIN) else { return }
             try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled else { return }
-            hits = (try? await HomeSearch.shared.hits(api: home.home.api, q: q)) ?? []
+            // The members' turns in the groups too, where botdot finds them (Android's HomeScreen).
+            let groups = GroupsKt.hasGroups(features: home.state?.version?.features)
+            hits = (try? await HomeSearch.shared.hits(api: home.home.api, q: q, groups: groups)) ?? []
         }
     }
 
@@ -122,73 +134,154 @@ struct HomeView: View {
                 .font(.subheadline).lineLimit(2)
         }
         if let to = HomeSearch.shared.opens(h: h) {
-            switch onEnum(of: to) {
-            case .chief(let c): NavigationLink(value: ChiefRoute(chatId: c.chatId)) { label }
-            case .group(let g): NavigationLink(value: GroupRoute(groupId: g.id, name: g.name)) { label }
-            case .bot(let b): NavigationLink(value: ChatRoute(botId: b.id, name: b.name)) { label }
-            }
+            // The chat opens at the message found (ChatJump), as Android's app.jump.
+            Button {
+                home.home.jump.hit = h
+                switch onEnum(of: to) {
+                case .chief(let c): path.append(ChiefRoute(chatId: c.chatId))
+                case .group(let g): path.append(GroupRoute(groupId: g.id, name: g.name))
+                case .bot(let b): path.append(ChatRoute(botId: b.id, name: b.name))
+                }
+            } label: { label.frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect) }
+            .buttonStyle(.plain)
         } else {
             label
         }
     }
 
+    /// Home as Android's phone Home (KeypadSections): what went wrong, Needs you, the Board's numbers, Rooms, "Waiting on
+    /// me", then the keys in sections; under them the catch-up line and the Chief's field.
     private var lists: some View {
-        List {
-            if let error = home.state?.error ?? home.error {
-                Text(error).foregroundStyle(.red).accessibilityIdentifier("error")
-            }
-            if let state = home.state, NeedsDeskKt.needsYouOpens(waiting: state.waiting, bots: state.bots) {
-                // A tap opens Needs you, where each card is answered.
-                NavigationLink {
-                    NeedsYouView(home: home.home, figure: home.figure)
-                } label: {
-                    NeedsYou(waiting: state.waiting, figure: home.figure) { id, yes in Task { await home.answer(id, yes: yes) } }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                aboveKeys
+                if let state = home.state {
+                    if !state.keypad.isEmpty {
+                        WaitingSwitch(on: state.waitingOnly, count: Int(state.waitingCount)) { on in Task { try? await home.home.setWaiting(on: on) } }
+                            .padding(.horizontal, 12)
+                    }
+                    if state.nothingWaits { NothingWaits { Task { try? await home.home.setWaiting(on: false) } }.padding(.horizontal, 16) }
+                    if state.bots != nil && state.keypad.isEmpty {
+                        Text(tr("No bots yet. Ask the Chief of Staff to make one.")).foregroundStyle(.secondary).padding(16)
+                    }
+                    if width > 0 {
+                        KeySections(state: state, figure: home.figure, width: width, open: { open($0, state) },
+                                    fold: { page in
+                                        guard let name = Keypad.shared.foldName(page: page) else { return }
+                                        Task { try? await home.home.toggleFolded(category: name) }
+                                    },
+                                    drop: state.waitingOnly ? nil : { key, place in Task { await home.place(key, place) } })
+                        .padding(12)
+                    }
+                } else {
+                    ProgressView().frame(maxWidth: .infinity).padding()
                 }
-                .accessibilityIdentifier("needs-you")
-                .listRowSeparator(.hidden)
             }
-            if let state = home.state, let board = state.board {
-                // A tap opens the Board, where each tile does its thing.
-                NavigationLink {
-                    BoardView(home: home.home, figure: home.figure)
-                } label: {
-                    BoardCards(tiles: board)
-                }
-                // A long press picks the tiles on home (#447), on a botdot with home-tiles.
-                .simultaneousGesture(LongPressGesture().onEnded { _ in
-                    if HomeTiles.shared.shows(features: state.version?.features) { choosingTiles = true }
-                })
-                .accessibilityIdentifier("board")
-                .listRowSeparator(.hidden)
-            }
-            if let rooms = home.rooms.state, rooms.on {
-                // "Shared rooms" under Needs you and the Board, as on Android, with the invitations that wait.
-                NavigationLink {
-                    RoomsView(rooms: home.rooms, figure: home.figure)
-                } label: {
-                    Text("\(Text(RoomWords.shared.TITLE).bold())\(Text(rooms.row.map { " · " + $0 } ?? "").foregroundStyle(.orange))").lineLimit(1)
-                }
-                .accessibilityIdentifier("rooms")
-                .listRowSeparator(.hidden)
-            }
+            .padding(.bottom, 24)
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width - 24 } action: { width = $0 }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             if let state = home.state {
-                // The Chief first, as on Android: its chat is one conversation.
-                NavigationLink(value: ChiefRoute()) {
-                    ContactRow(name: state.chiefName, sub: "", unread: Int(state.chiefUnread), color: ChiefColorKt.CHIEF_COLOR, asks: false,
-                               drawing: home.figure.map { FigurePaint.shared.figure(def: $0, color: ChiefColorKt.CHIEF_COLOR, state: state.chiefBusy ? "working" : "idle", outfit: FigureDef.companion.CHIEF, dark: true) })
+                VStack(spacing: 0) {
+                    if let line = state.catchUp {
+                        CatchUpRow(line: line) { openCatchUp(line, state) }
+                    }
+                    ChiefField(name: state.chiefName, busy: state.chiefBusy, unread: Int(state.chiefUnread), figure: home.figure) { path.append(ChiefRoute()) }
+                        .padding(.horizontal, 12).padding(.vertical, 8)
                 }
-                .navigationLinkIndicatorVisibility(.hidden)
-                .moveDisabled(true)
-                ForEach(home.order, id: \.self) { key in
-                    row(key, state)
-                        .moveDisabled(key == ListLayout.shared.PINS || ListLayout.shared.isHeading(key: key))
-                }
-                .onMove { from, to in home.move(from: from, to: to) }
-            } else {
-                ProgressView().frame(maxWidth: .infinity)
+                .background(.bar)
             }
         }
-        .listStyle(.plain)
+    }
+
+    /// Over the keys: what went wrong, Needs you (the one thing that waits for the owner, #1187), the Board's numbers under it, and Rooms.
+    @ViewBuilder
+    private var aboveKeys: some View {
+        if let error = home.state?.error ?? home.error {
+            Text(error).foregroundStyle(.red).padding(.horizontal, 16).accessibilityIdentifier("error")
+        }
+        if let state = home.state, NeedsDeskKt.needsYouOpens(waiting: state.waiting, bots: state.bots) {
+            // A tap opens Needs you, where each card is answered.
+            NavigationLink(value: Route.needs) {
+                NeedsYou(waiting: state.waiting, figure: home.figure) { id, yes in Task { await home.answer(id, yes: yes) } }
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 12)
+            .accessibilityIdentifier("needs-you")
+        }
+        if let state = home.state, let board = state.board {
+            // A tap opens the Board, where each tile does its thing.
+            NavigationLink {
+                BoardView(home: home.home, figure: home.figure)
+            } label: {
+                BoardCards(tiles: board, width: width)
+            }
+            .buttonStyle(.plain)
+            // A long press picks the tiles on home (#447), on a botdot with home-tiles.
+            .simultaneousGesture(LongPressGesture().onEnded { _ in
+                if HomeTiles.shared.shows(features: state.version?.features) { choosingTiles = true }
+            })
+            .padding(.horizontal, 12)
+            .accessibilityIdentifier("board")
+        }
+        if let rooms = home.rooms.state, rooms.on {
+            // "Shared rooms" under Needs you and the Board, as on Android, with the invitations that wait.
+            NavigationLink {
+                RoomsView(rooms: home.rooms, figure: home.figure)
+            } label: {
+                Text("\(Text(RoomWords.shared.TITLE).bold())\(Text(rooms.row.map { " · " + $0 } ?? "").foregroundStyle(.orange))").lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 16).padding(.vertical, 8)
+            .accessibilityIdentifier("rooms")
+        }
+    }
+
+    /// A key's tap: a key that says Needs you opens what waits (HomeState.opens, the shared Keypad.waitTarget): the chat a
+    /// question is in, the chat a card stands at the end of, or Needs you; any other its own chat.
+    private func open(_ key: KeypadKey, _ state: HomeState) {
+        home.home.jump.hit = nil
+        if let to = state.opens(key: key) {
+            switch onEnum(of: to) {
+            case .question(let q):
+                home.home.jump.question(q: q) // at the run that asks (ChatJump)
+                if q.group { openGroup(q.id, state) } else { openBot(q.id, state) }
+            case .card(let c):
+                switch c.at {
+                case .bot: openBot(c.id, state)
+                case .group: openGroup(c.id, state)
+                case .chief: path.append(ChiefRoute())
+                case .needs: path.append(Route.needs)
+                }
+            }
+            return
+        }
+        switch onEnum(of: key) {
+        case .ofBot(let k): path.append(ChatRoute(botId: k.bot.id, name: k.bot.name))
+        case .ofGroup(let k): path.append(GroupRoute(groupId: k.group.id, name: k.group.name))
+        }
+    }
+
+    private func openBot(_ id: String, _ state: HomeState) {
+        path.append(ChatRoute(botId: id, name: state.bot(id: id)?.name ?? ""))
+    }
+
+    private func openGroup(_ id: String, _ state: HomeState) {
+        path.append(GroupRoute(groupId: id, name: state.groups?.first { $0.id == id }?.name ?? ""))
+    }
+
+    private func endCatchUp() {
+        if let showing { home.home.opened(what: showing) }
+    }
+
+    /// The catch-up line's tap: what it points to (a bot's chat, Needs you), else the Chief's chat; opening it ends the line.
+    private func openCatchUp(_ line: CatchUpLine, _ state: HomeState) {
+        switch onEnum(of: state.catchUpOpens(line: line)) {
+        case .bot(let b): openBot(b.id, state)
+        case .needs: path.append(Route.needs)
+        case .chief: path.append(ChiefRoute())
+        }
     }
 
     private var routed: some View {
@@ -199,16 +292,17 @@ struct HomeView: View {
         .navigationTitle("botdot")
         .modifier(NoticeOverlay(notice: said.text.isEmpty ? nil : said.text, count: said.count))
         .navigationDestination(item: $screen) { s in ScreenView(home: home.home, botId: s.id, name: s.name) { said = ($0, said.count + 1) } }
-        .navigationDestination(for: ChatRoute.self) { r in ChatView(home: home.home, botId: r.botId, name: r.name) }
+        // Whatever way a chat is opened, the screen on show is what ends the catch-up line that points to it (CatchUp.opened).
+        .navigationDestination(for: ChatRoute.self) { r in ChatView(home: home.home, botId: r.botId, name: r.name, figure: home.figure).catchUpOpened(CatchUp.OpenedBot(id: r.botId), showing: $showing) }
         .navigationDestination(for: Route.self) { route in
             switch route {
-            case .settings: SettingsView(app: model, home: home.home)
+            case .settings: SettingsView(app: model, home: home.home, figure: home.figure)
             case .apps: AppsView(home: home.home)
-            case .keypad: KeypadView(home: home) { path.append(Route.bot($0)) }
+            case .needs: NeedsYouView(home: home.home, figure: home.figure).catchUpOpened(CatchUp.OpenedNeeds.shared, showing: $showing)
             case .bot(let id): BotSettingsView(home: home.home, botId: id, figure: home.figure)
             }
         }
-        .navigationDestination(for: ChiefRoute.self) { r in ChiefView(home: home.home, chatId: r.chatId) }
+        .navigationDestination(for: ChiefRoute.self) { r in ChiefView(home: home.home, chatId: r.chatId).catchUpOpened(CatchUp.OpenedChief.shared, showing: $showing) }
         .navigationDestination(for: GroupRoute.self) { r in GroupChatView(home: home.home, groupId: r.groupId, name: r.name, figure: home.figure) }
         .navigationDestination(for: RoomChatRoute.self) { r in RoomChatView(rooms: home.rooms, id: r.id, figure: home.figure) }
             .toolbar { toolbar }
@@ -250,7 +344,6 @@ struct HomeView: View {
         }
         Button(tr("Settings")) { path.append(Route.settings) }
         Button(tr("Apps")) { path.append(Route.apps) }
-        Button(tr("Keypad")) { path.append(Route.keypad) }
         if let bots = home.state?.bots, !bots.isEmpty {
             Menu(tr("Bots")) {
                 ForEach(bots, id: \.id) { b in Button(b.name) { path.append(Route.bot(b.id)) } }
@@ -270,10 +363,12 @@ struct HomeView: View {
 
     private var withSheets: some View {
         NavigationStack(path: $path) { routed }
+        .answerViews(api: home.home.api, version: home.state?.version) // every chat's ```ui fences, from this botdot's catalog
         .task {
             home.home.keep(settings: model.settings) // the folded categories, kept on the phone
             home.start()
             home.home.live(on: true)
+            home.home.front(on: true)
             await Notifications.shared.start(home.home.api) // asks and registers once this botdot sends to iPhones
         }
         .overlay(alignment: .bottom) {
@@ -335,30 +430,13 @@ struct HomeView: View {
         return (FilesExplorer.shared.opensFor(ownerId: chief, features: features) ? [FilesPlace(owner: chief, name: home.home.store.chiefName.value)] : [])
             + bots.map { FilesPlace(owner: $0.id, name: $0.name) }
     }
+}
 
-    @ViewBuilder
-    private func row(_ key: String, _ state: HomeState) -> some View {
-        if key == ListLayout.shared.PINS {
-            // The line under the pinned bots: drag a row above it to pin it.
-            Rectangle().fill(.separator).frame(height: 1).frame(maxWidth: .infinity)
-                .listRowSeparator(.hidden).accessibilityHidden(true)
-        } else if ListLayout.shared.isHeading(key: key) {
-            CategoryHeading(category: ListLayout.shared.categoryOf(key: key), folded: state.isFolded(category: ListLayout.shared.categoryOf(key: key)),
-                            works: state.foldedWorks(category: ListLayout.shared.categoryOf(key: key))) {
-                Task { try? await home.home.toggleFolded(category: ListLayout.shared.categoryOf(key: key)) }
-            }
-            .listRowSeparator(.hidden)
-        } else if let g = state.group(key: key) {
-            NavigationLink(value: GroupRoute(groupId: g.id, name: g.name)) {
-                ContactRow(name: g.name, sub: g.last?.text ?? "", unread: Int(g.unread), color: Groups.shared.members(g: g, bots: state.bots ?? []).first?.color, asks: false,
-                           drawing: home.figure.map { FigurePaint.shared.figure(def: $0, color: Groups.shared.members(g: g, bots: state.bots ?? []).first?.color, state: "idle", outfit: nil, dark: true) })
-            }
-            .navigationLinkIndicatorVisibility(.hidden)
-        } else if let b = state.bot(id: key) {
-            NavigationLink(value: ChatRoute(botId: b.id, name: b.name)) { ContactRow(name: b.name, sub: state.sub(b: b), unread: Int(b.unread), color: b.color, asks: state.asks(b: b),
-                       drawing: home.figure.map { FigurePaint.shared.figure(def: $0, color: b.color, state: b.state, outfit: b.outfit, dark: true) }) }
-                .navigationLinkIndicatorVisibility(.hidden) // Android's rows have no arrow
-        }
+extension View {
+    /// This screen is on show as [what] (a chat, Needs you) while it is: Home ends the catch-up line that points to it (CatchUp.opened).
+    func catchUpOpened(_ what: CatchUp.Opened, showing: Binding<CatchUp.Opened?>) -> some View {
+        onAppear { showing.wrappedValue = what }
+            .onDisappear { if showing.wrappedValue == what { showing.wrappedValue = nil } }
     }
 }
 
@@ -418,30 +496,6 @@ struct ContactRow: View {
     }
 }
 
-/// A category's heading: a tap folds it to the heading alone, or opens it; folded, a green dot says one of its bots
-/// works (Android's Home).
-struct CategoryHeading: View {
-    let category: String
-    let folded: Bool
-    let works: Bool
-    let onTap: () -> Void
-
-    var body: some View {
-        Button(action: onTap) {
-            HStack(spacing: 6) {
-                Text(category.isEmpty ? tr("Other") : category).font(.footnote.weight(.semibold)).textCase(.uppercase)
-                Image(systemName: "chevron.down").font(.caption2).rotationEffect(.degrees(folded ? -90 : 0))
-                if works { Circle().fill(.green).frame(width: 7, height: 7).accessibilityLabel(tr("Working")) }
-                Spacer(minLength: 0)
-            }
-            .foregroundStyle(.secondary)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint(folded ? tr("Show this category") : tr("Hide this category"))
-    }
-}
-
 /// Needs you, above the Board: one line for each thing that waits, with the small mark of the bot it is about.
 struct NeedsYou: View {
     let waiting: [Waiting]
@@ -464,7 +518,7 @@ struct NeedsYou: View {
             ForEach(Array(waiting.enumerated()), id: \.offset) { _, w in
                 HStack(spacing: 8) {
                     if let figure {
-                        FigureView(drawing: FigurePaint.shared.small(def: figure, color: w.color ?? ChiefColorKt.CHIEF_COLOR, outfit: w.color == nil ? FigureDef.companion.CHIEF : w.outfit, dark: true))
+                        FigureView(drawing: FigurePaint.shared.small(def: figure, color: w.color ?? ChiefColorKt.CHIEF_COLOR, outfit: w.color == nil ? FigureDef.companion.CHIEF : w.outfit, dark: Look.dark))
                             .frame(width: 20, height: 20)
                     }
                     Text(w.text).font(.subheadline).lineLimit(2)
@@ -484,31 +538,75 @@ struct NeedsYou: View {
     }
 }
 
-/// The Board's numbers under Needs you: each tile on home as its title and its number, or its dot.
+/// The Board's numbers under Needs you (#397, #636): each tile on home as its title over its number, or its dot, or a
+/// note's text folded to its lines (#1505), in columns of one grid (the shared BoardGrid): a value in words two of them
+/// wide, a long one and a note the whole row on a phone. With no tile it says so.
 struct BoardCards: View {
     let tiles: [Tile]
+    /// How wide the grid stands: it decides the columns and a note's span.
+    let width: CGFloat
 
     var body: some View {
-        Group {
-            if tiles.isEmpty {
-                (Text(tr("Board")).bold() + Text(" · " + tr("Nothing on it yet"))).foregroundStyle(.secondary)
-            } else {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .topLeading), count: 3), alignment: .leading, spacing: 12) {
-                    ForEach(tiles, id: \.id) { t in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(t.title).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                            if let kpi = HomeListKt.stripKpi(t: t) {
-                                Text(kpi.text ?? "").font(.title3.weight(.semibold)).lineLimit(1)
-                            } else if let dot = t.look?.dot {
-                                Text(dot.filled?.boolValue == true ? tr("On") : dot.filled?.boolValue == false ? tr("Off") : "·")
-                                    .font(.title3.weight(.semibold))
-                            }
+        if tiles.isEmpty {
+            (Text(tr("Board")).bold() + Text(" · " + tr("Nothing on it yet"))).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8).contentShape(.rect)
+        } else {
+            let w = max(width, 1)
+            let cols = Int(BoardGrid.shared.columns(width: Float(w)))
+            let spans = tiles.map { Int(BoardGrid.shared.spanOf(t: $0, cols: Int32(cols), width: Float(w))) }
+            let rows = BoardGrid.shared.rows(spans: spans.map { KotlinInt(int: Int32($0)) }, cols: Int32(cols)).map { $0.map { $0.intValue } }
+            VStack(alignment: .leading, spacing: 12) {
+                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                    HStack(alignment: .top, spacing: 0) {
+                        ForEach(row, id: \.self) { n in
+                            cell(tiles[n]).frame(width: w * CGFloat(spans[n]) / CGFloat(cols), alignment: .topLeading)
                         }
+                        Spacer(minLength: 0)
                     }
                 }
             }
+            .contentShape(.rect)
         }
-        .listRowSeparator(.hidden)
+    }
+
+    @ViewBuilder
+    private func cell(_ t: Tile) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(t.title).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            if let kpi = HomeListKt.stripKpi(t: t) {
+                Text(kpi.text ?? "").font(.title3.weight(.semibold)).lineLimit(1)
+            } else if let note = HomeListKt.stripNote(t: t) {
+                NoteText(text: BoardKit.shared.plain(md: note.text ?? ""), lines: note.lines?.intValue ?? Int(HomeListKt.NOTE_LINES))
+            } else if let dot = t.look?.dot {
+                Text(dot.filled?.boolValue == true ? tr("On") : dot.filled?.boolValue == false ? tr("Off") : "·")
+                    .font(.title3.weight(.semibold))
+            }
+        }
+        .padding(.trailing, 8)
+    }
+}
+
+/// A note's text on the Board's numbers (#1505): plain, folded to its block's lines, fading at the bottom when there is more.
+struct NoteText: View {
+    let text: String
+    let lines: Int
+    @State private var full: CGFloat = 0
+    @State private var shown: CGFloat = 0
+
+    var body: some View {
+        let more = full > shown + 1
+        Text(text).font(.caption).lineLimit(lines).frame(maxWidth: .infinity, alignment: .leading)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { shown = $0 }
+            // The whole text, unseen, measured at the same width: taller than the shown lines, there is more.
+            .background(alignment: .topLeading) {
+                Text(text).font(.caption).fixedSize(horizontal: false, vertical: true).hidden()
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { full = $0 }
+            }
+            .mask {
+                LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: more ? 0.5 : 1), .init(color: more ? .clear : .black, location: 1)],
+                               startPoint: .top, endPoint: .bottom)
+            }
+            .accessibilityIdentifier(more ? "board-note-fades" : "board-note")
     }
 }
 

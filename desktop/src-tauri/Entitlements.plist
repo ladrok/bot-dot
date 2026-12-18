@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- The microphone, for the voice conversation. Signing is ad hoc now; this holds if the hardened runtime is turned on. -->
+	<!-- The microphone, for the voice conversation: the hardened runtime, which notarization needs (#1365), refuses it without this. WKWebView needs no exception of its own (its JIT runs in WebKit's processes, signed by Apple), so there is none. -->
 	<key>com.apple.security.device.audio-input</key>
 	<true/>
 </dict>

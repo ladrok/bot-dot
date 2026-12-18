@@ -40,11 +40,14 @@ protocol MessageBox: AnyObject, Observable {
     var pointedLabel: String? { get }
     /// The chip's ✕: a plain message.
     func unpoint()
+    /// The chip names a row of Current work (ADR 337): two lines, and the box waits for a tap rather than taking the focus.
+    var pointsAtWork: Bool { get }
 }
 
 extension MessageBox {
     var pointedLabel: String? { nil }
     func unpoint() {}
+    var pointsAtWork: Bool { false }
     var mentions: MentionBox? { nil }
     var quoted: (text: String, count: Int)? { nil }
     var filled: (text: String, count: Int)? { nil }
@@ -109,7 +112,7 @@ struct Composer<Box: MessageBox>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             if let note = box.note { Text(note).font(.footnote).foregroundStyle(.red) }
-            if let label = box.pointedLabel { CardChip(label: label) { box.unpoint() } }
+            if let label = box.pointedLabel { CardChip(label: label, lines: box.pointsAtWork ? 2 : 1) { box.unpoint() } }
             suggestions
             if !box.files.isEmpty {
                 ScrollView(.horizontal) {
@@ -132,6 +135,7 @@ struct Composer<Box: MessageBox>: View {
                 TextField(placeholder, text: $typed, selection: $selection, axis: .vertical)
                     .lineLimit(1...6)
                     .focused($focused)
+                    .background(alignment: .topLeading) { marks }
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     .background(.quaternary, in: .rect(cornerRadius: 18))
                     .onChange(of: typed) { _, now in
@@ -160,10 +164,28 @@ struct Composer<Box: MessageBox>: View {
         .fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             if case .success(let urls) = result { for url in urls { Task { await importFile(url) } } }
         }
-        .task { take(); unsent(); fill(); if box.pointedLabel != nil { focused = true } }
+        .task { take(); unsent(); fill(); if box.pointedLabel != nil && !box.pointsAtWork { focused = true } }
         // The pencil on a board's tile opened this chat: the box takes the focus.
-        .onChange(of: box.pointedLabel) { _, label in if label != nil { focused = true } }
+        .onChange(of: box.pointedLabel) { _, label in if label != nil && !box.pointsAtWork { focused = true } }
         .onDisappear { box.leave(typed) }
+    }
+
+    /// What the box marks behind its words (Android's CommandChips): what the message runs, a file mentioned and, in a
+    /// group's chat, each "@all" (MentionBox.marks); the words themselves stay as typed, drawn by the field over it.
+    @ViewBuilder
+    private var marks: some View {
+        let found = box.mentions?.marks(text: typed) ?? []
+        if !found.isEmpty {
+            Text(Composer.washes(typed, found)).accessibilityHidden(true).allowsHitTesting(false)
+        }
+    }
+
+    /// [text] in no ink, with a wash of the accent under each of [marks]: the layer behind the field's own words.
+    static func washes(_ text: String, _ marks: [MentionBox.Marked]) -> AttributedString {
+        var out = Mine.marked(text, marks, wash: Color.accentColor.opacity(0.26))
+        out.foregroundColor = .clear
+        out.inlinePresentationIntent = nil // the same widths as the field's words: no bold
+        return out
     }
 
     /// The "@" suggestions for what is typed (MentionBox): a tap puts the mention in place of the "@…".

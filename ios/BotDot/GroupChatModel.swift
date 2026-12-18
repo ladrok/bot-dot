@@ -11,9 +11,12 @@ final class GroupChatModel: MessageBox {
     private(set) var state: GroupChatState?
     private let chat: GroupChat
     private var watching: Kotlinx_coroutines_coreJob?
+    /// The "@" of its box: its members, and "@all" (MentionBox).
+    let mentions: MentionBox?
 
     init(home: HomeStore, groupId: String) {
         chat = home.groupChat(groupId: groupId)
+        mentions = home.groupMentions(groupId: groupId)
     }
 
     func start() {
@@ -38,6 +41,8 @@ final class GroupChatModel: MessageBox {
     var boxStops: Bool { false }
     var back: FailedSend? { state?.back }
     func send(_ text: String) async -> Bool { (try? await chat.send(text: text))?.boolValue ?? false }
+    /// What an answer view's Send or button posts: the owner's own message to the group with its key (ADR 265), not the box's.
+    func sendView(_ text: String, _ key: String) async -> Bool { (try? await chat.sendView(text: text, key: key))?.boolValue ?? false }
     func takeFailed(typed: String) -> String? {
         guard let failed = chat.takeFailed() else { return nil }
         return OutboxKt.withFailed(failed: failed, typedSince: typed)
@@ -66,8 +71,15 @@ final class GroupChatModel: MessageBox {
     /// A fold's row tapped: the members' replies it holds open, or close.
     func toggleFold(_ messageId: String) { chat.toggleFold(messageId: messageId) }
     func takeBack(_ m: GroupMessage) { chat.takeBack(m: m) }
+    // The "New" line and a jump to a member's turn, its fold opened (NewReplies): the shared GroupChat's.
+    func arrive() async -> Bool { (try? await chat.arrive())?.boolValue ?? false }
+    func clearNew() { chat.clearNew() }
+    func reachNew() async -> Bool { (try? await chat.reachNew())?.boolValue ?? false }
+    func goTo(_ runId: String) async -> Bool { (try? await chat.goTo(runId: runId))?.boolValue ?? false }
     func stopAll() { chat.stopAll() }
     func goOn() { chat.goOn() }
+    /// "Stop here" on the stopped line (`group-stop-here`, #2022): it ends without "Go on".
+    func stopHere() { chat.stopHere() }
 
     // The members panel.
     func rename(_ typed: String) { chat.rename(typed: typed) }

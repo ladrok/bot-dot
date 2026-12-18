@@ -1,5 +1,6 @@
 package dev.botdot.app.data
 
+import dev.botdot.app.answerview.ViewChats
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.ContentType
@@ -156,6 +157,29 @@ class ChiefDeskTalkTest {
         desk.decline()
         until("declined") { desk.state.value.messages.single().declined }
         assertFalse(desk.state.value.messages.single().suggests)
+    }
+
+    @Test fun anAnswerViewsSendGoesAsTheOwnersOwnMessageWithItsKeyAndTheChatReadsItAfterTheReply() = runTest {
+        var sent = false
+        val before = """{"id":"c1","messages":[{"role":"user","text":"Plan my trip"},{"role":"chief","text":"Budget?"}],"total":2}"""
+        val after = """{"id":"c1","messages":[{"role":"user","text":"Plan my trip"},{"role":"chief","text":"Budget?"},{"role":"user","text":"Budget: 500"}],"total":3}"""
+        val fake = FakeBotdot { method, path ->
+            when {
+                path == "/chief" -> 200 to """{"chats":[{"id":"c1","title":"Trip"}]}"""
+                method == "POST" && path == "/chief/chats/c1/messages" -> { sent = true; 200 to after }
+                path == "/chief/chats/c1" -> 200 to if (sent) after else before
+                else -> 404 to "{}"
+            }
+        }
+        val desk = desk(fake)
+        desk.start()
+        until("the chat is read") { desk.state.value.loaded && desk.state.value.messages.size == 2 }
+        val id = ViewChats.chiefId("c1", 1)
+        assertTrue(desk.state.value.viewChat.isNewest(id), "the Chief's reply is the one a view answers")
+        assertTrue(desk.sendView("Budget: 500", "k-view"))
+        val body = fake.bodiesOf("/chief/chats/c1/messages").single()
+        assertTrue("Budget: 500" in body && "\"key\":\"k-view\"" in body, body)
+        until("the chat reads it after the reply") { desk.state.value.viewChat.mine(id) == listOf("Budget: 500") }
     }
 
     @Test fun theNewestRepliesQuestionsAreAnsweredInOneMessage() = runTest {

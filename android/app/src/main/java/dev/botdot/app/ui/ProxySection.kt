@@ -35,8 +35,8 @@ import androidx.compose.ui.unit.dp
 import dev.botdot.app.data.Api
 import dev.botdot.app.data.Bot
 import dev.botdot.app.data.Proxies
+import dev.botdot.app.data.ProxiesDesk
 import dev.botdot.app.data.Proxy
-import dev.botdot.app.data.ProxyForm
 import dev.botdot.app.data.ProxyList
 import dev.botdot.app.data.ProxyTest
 import dev.botdot.app.data.tr
@@ -105,7 +105,7 @@ private fun ProxyItem(x: Proxy, testing: Boolean, onEdit: () -> Unit, onTest: ()
         Column(Modifier.weight(1f)) {
             Text(x.name, color = p.text, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                if (t != null && !t.ok) Proxies.said(t.error) else Proxies.where(t).ifEmpty { "${x.host}:${x.port}" },
+                ProxiesDesk.line(x),
                 color = if (t != null && !t.ok) p.err else p.muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
@@ -134,18 +134,18 @@ private fun TestLine(r: ProxyTest) {
 private fun ProxyDialog(api: Api, x: Proxy?, tell: (String) -> Unit, onClose: () -> Unit, onDone: (String?) -> Unit) {
     val p = LocalPaper.current
     val scope = rememberCoroutineScope()
-    var f by remember { mutableStateOf(ProxyForm(name = x?.name.orEmpty(), type = x?.type ?: "socks5", host = x?.host.orEmpty(), port = x?.port?.takeIf { it > 0 }?.toString().orEmpty(), username = x?.username.orEmpty())) }
+    var f by remember { mutableStateOf(ProxiesDesk.form(x)) }
     var result by remember { mutableStateOf(x?.lastTest) }
     var busy by remember { mutableStateOf(false) }
     var askRemove by remember { mutableStateOf(false) }
-    val ready = f.host.isNotBlank() && f.port.toIntOrNull() != null
+    val ready = ProxiesDesk.ready(f)
 
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(if (x == null) tr("Add proxy") else tr("Edit proxy")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Space.s12)) {
-                Field(f.name, { f = f.copy(name = it.take(60)) }, label = { Text(tr("Name")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Field(f.name, { f = ProxiesDesk.typedName(f, it) }, label = { Text(tr("Name")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
                     listOf("socks5" to "SOCKS5", "http" to "HTTP").forEach { (v, label) ->
                         if (f.type == v) androidx.compose.material3.Button(onClick = {}, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = p.ink, contentColor = p.inkText)) { Text(label) }
@@ -153,9 +153,9 @@ private fun ProxyDialog(api: Api, x: Proxy?, tell: (String) -> Unit, onClose: ()
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.s12)) {
-                    Field(f.host, { typed -> f = (if (Regex("[:@]").containsMatchIn(typed)) Proxies.pasted(typed, f) else null) ?: f.copy(host = typed.trim()) },
+                    Field(f.host, { typed -> f = ProxiesDesk.typedHost(f, typed) },
                         label = { Text(tr("Host")) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false), modifier = Modifier.weight(1f))
-                    Field(f.port, { f = f.copy(port = it.filter(Char::isDigit).take(5)) }, label = { Text(tr("Port")) }, singleLine = true,
+                    Field(f.port, { f = ProxiesDesk.typedPort(f, it) }, label = { Text(tr("Port")) }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.width(96.dp))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.s12)) {

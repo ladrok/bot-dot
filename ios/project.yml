@@ -60,12 +60,15 @@ targets:
           - CFBundleURLName: app.botdot.sign-in
             CFBundleURLSchemes: [botdot]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        # An iPad app that allows multitasking must allow all four orientations, or App Store Connect refuses the upload.
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
     entitlements:
       path: BotDot/BotDot.entitlements
       properties:
         com.apple.security.application-groups: [group.app.botdot]
         keychain-access-groups: [$(AppIdentifierPrefix)app.botdot]
-        # Apple's push service (ADR 150). An archive for TestFlight and the App Store is exported with "production".
+        # Apple's push service (ADR 150). scripts/ios-archive.sh makes it "production" for TestFlight and the App Store,
+        # as their profiles carry; keep this line as it is.
         aps-environment: development
   # The notification extension (ADR 150): it opens a push's seal with the key the app keeps in their shared Keychain
   # group and shows botdot's words and buttons. Swift alone, without the shared data layer (BotDotNotify/Seal.swift).

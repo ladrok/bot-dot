@@ -32,6 +32,7 @@
     ],
     "macOS": {
       "signingIdentity": "-",
+      "hardenedRuntime": true,
       "entitlements": "Entitlements.plist"
     }
   },

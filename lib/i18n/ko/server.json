@@ -981,5 +981,9 @@
   "Each step needs a project bot, an assignment, and its required tools (or an empty list).": "각 단계에 프로젝트 봇, 작업, 필요한 도구 목록(없으면 빈 목록)을 지정하세요.",
   "List the required approvals for each step, or leave the list empty.": "각 단계에 필요한 승인을 나열하거나 목록을 비워 두세요.",
   "Only this project’s manager can propose its plan.": "이 프로젝트의 관리자만 계획을 제안할 수 있습니다.",
-  "Give either one project bot or one project team per step.": "각 단계에 프로젝트 봇 또는 팀 하나만 지정하세요."
+  "Give either one project bot or one project team per step.": "각 단계에 프로젝트 봇 또는 팀 하나만 지정하세요.",
+  "go on without a proxy": "프록시 없이 계속 진행",
+  "{proxy} doesn't answer. Let {bot} go on without a proxy?": "{proxy}이(가) 응답하지 않아요. {bot}이(가) 프록시 없이 계속하도록 허용할까요?",
+  "Its proxy": "이 봇의 프록시",
+  "None, until you set one for it again: its browser and commands go out from its computer's own address": "없음(다시 설정할 때까지): 브라우저와 명령이 해당 컴퓨터의 자체 주소로 나가요"
 }

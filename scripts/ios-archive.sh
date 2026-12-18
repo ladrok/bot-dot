@@ -2,21 +2,25 @@
 # The iOS app's App Store archive (#1365, #1409, ADR 242), on a Mac with Xcode, XcodeGen, a JDK 21 and the Android SDK.
 #
 #   IOS_VERSION=1.0 IOS_BUILD=7 scripts/ios-archive.sh --unsigned
-#   IOS_VERSION=1.0 IOS_BUILD=7 APPLE_TEAM_ID=… ASC_KEY_ID=… ASC_ISSUER_ID=… ASC_KEY_PATH=AuthKey.p8 scripts/ios-archive.sh --upload
+#   IOS_VERSION=1.0 IOS_BUILD=7 APPLE_TEAM_ID=… ASC_KEY_ID=… ASC_ISSUER_ID=… ASC_KEY_PATH=AuthKey.p8 \
+#     IOS_KEYCHAIN=~/dist.keychain-db scripts/ios-archive.sh --upload | --export
 #
 # It builds the shared data layer's Release framework (make ios and the iOS CI job link the Debug one, which links in
 # seconds where Release takes minutes), makes the Xcode project from ios/project.yml with that framework, and archives
 # the Release configuration for a device. --unsigned stops there: no Apple account, the check that the Release build
-# links (ios.yml). --upload signs with the App Store Connect API key (automatic signing: Xcode makes or fetches the
-# distribution certificate and the profiles) and uploads the build to App Store Connect, where TestFlight's internal
-# testers get it (ios-release.yml).
+# links (ios.yml). --upload signs by hand for the App Store and uploads the build to App Store Connect, where
+# TestFlight's internal testers get it (ios-release.yml); --export does the same but keeps the .ipa in
+# ios/build/release/export and uploads nothing. Signing by hand: the Apple Distribution identity of APPLE_TEAM_ID in the
+# keychain IOS_KEYCHAIN (which must be in the search list), and for each app and extension target an App Store profile
+# with that certificate, found or made with the App Store Connect API key (scripts/ios-profiles.js) and installed where
+# Xcode looks (IOS_PROFILES_DIR). Automatic signing would want development profiles, which need a registered device.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 MODE="${1:-}"
 case "$MODE" in
-  --unsigned|--upload) ;;
-  *) echo "usage: $0 --unsigned | --upload" >&2; exit 2 ;;
+  --unsigned|--upload|--export) ;;
+  *) echo "usage: $0 --unsigned | --upload | --export" >&2; exit 2 ;;
 esac
 
 VERSION="${IOS_VERSION:-}"
@@ -25,63 +29,102 @@ BUILD="${IOS_BUILD:-}"
 echo "$VERSION" | grep -qE '^(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){0,2}$' || { echo "Not a version: '$VERSION' (IOS_VERSION, like 1.0 or 1.0.1)" >&2; exit 2; }
 echo "$BUILD" | grep -qE '^[1-9][0-9]*$' || { echo "Not a build number: '$BUILD' (IOS_BUILD)" >&2; exit 2; }
 
-AUTH=()
-if [ "$MODE" = --upload ]; then
-  for NAME in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_PATH; do
-    [ -n "${!NAME:-}" ] || { echo "$NAME is missing: --upload needs the team and the App Store Connect API key" >&2; exit 2; }
+CERT_SHA1=""
+if [ "$MODE" != --unsigned ]; then
+  for NAME in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_PATH IOS_KEYCHAIN; do
+    [ -n "${!NAME:-}" ] || { echo "$NAME is missing: $MODE needs the team, the App Store Connect API key and the keychain with the distribution certificate" >&2; exit 2; }
   done
   [ -f "$ASC_KEY_PATH" ] || { echo "No key file at ASC_KEY_PATH" >&2; exit 2; }
-  AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+  [ -f "$IOS_KEYCHAIN" ] || { echo "No keychain at IOS_KEYCHAIN" >&2; exit 2; }
+  # Absolute, as the archive runs in ios/; and without spaces, as xcodebuild splits OTHER_CODE_SIGN_FLAGS on them.
+  IOS_KEYCHAIN="$(cd "$(dirname "$IOS_KEYCHAIN")" && pwd)/$(basename "$IOS_KEYCHAIN")"
+  case "$IOS_KEYCHAIN" in *' '*) echo "IOS_KEYCHAIN has a space in its path" >&2; exit 2 ;; esac
+  # "  1) <SHA-1> "Apple Distribution: <name> (<team>)"": the one of this team.
+  FOUND="$(security find-identity -v -p codesigning "$IOS_KEYCHAIN" | sed -n "s/^ *[0-9]*) \([0-9A-F]\{40\}\) \"\(Apple Distribution: .* ($APPLE_TEAM_ID)\)\"\$/\1 \2/p" | head -1)"
+  [ -n "$FOUND" ] || { echo "IOS_KEYCHAIN holds no Apple Distribution identity of team $APPLE_TEAM_ID" >&2; exit 2; }
+  # Named by its SHA-1: after a renewal the old and the new certificate share the name.
+  CERT_SHA1="${FOUND%% *}"
+  echo "Signing with \"${FOUND#* }\" ($CERT_SHA1)."
 fi
 
 # The Release framework, as the archive links it.
 (cd "$ROOT/android" && "${IOS_ARCHIVE_GRADLEW:-./gradlew}" :shared:assembleBotdotSharedReleaseXCFramework --console=plain)
 
-# The project from project.yml with the Release framework for the app and the share extension, and a device build that
-# may be signed (project.yml turns signing off for a device, as make ios builds no device app). The copy is not in git.
+# The project from project.yml with the Release framework for the app and the share extension, a device build that
+# may be signed (project.yml turns signing off for a device, as make ios builds no device app), and the production
+# push service, which an App Store profile carries (the simulator's build keeps development). Not in git.
 SPEC="$ROOT/ios/project-release.yml"
 sed -e 's#XCFrameworks/debug/BotdotShared\.xcframework#XCFrameworks/release/BotdotShared.xcframework#' \
-    -e '/CODE_SIGNING_ALLOWED\[sdk=iphoneos\*\]/d' "$ROOT/ios/project.yml" > "$SPEC"
+    -e '/CODE_SIGNING_ALLOWED\[sdk=iphoneos\*\]/d' \
+    -e 's#^\( *aps-environment:\) development$#\1 production#' "$ROOT/ios/project.yml" > "$SPEC"
 if grep -q 'XCFrameworks/debug' "$SPEC" || ! grep -q 'XCFrameworks/release/BotdotShared\.xcframework' "$SPEC"; then
   echo "ios/project.yml no longer names XCFrameworks/debug/BotdotShared.xcframework: change $0 with it" >&2
   exit 1
 fi
-(cd "$ROOT/ios" && xcodegen generate --spec project-release.yml --quiet)
-
-SETTINGS=(MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD")
-if [ "$MODE" = --unsigned ]; then
-  SETTINGS+=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO)
-else
-  SETTINGS+=(CODE_SIGNING_ALLOWED=YES CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM="$APPLE_TEAM_ID")
+if grep -q 'aps-environment: development' "$SPEC" || ! grep -q 'aps-environment: production' "$SPEC"; then
+  echo "ios/project.yml no longer sets aps-environment: development: change $0 with it" >&2
+  exit 1
 fi
+(cd "$ROOT/ios" && xcodegen generate --spec project-release.yml --quiet)
 
 OUT="$ROOT/ios/build/release"
 ARCHIVE="$OUT/BotDot.xcarchive"
 rm -rf "$OUT"
 mkdir -p "$OUT"
-# ${AUTH[@]+…}: an empty list under set -u, in the Mac's own bash 3.2 too.
+
+SETTINGS=(MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD")
+PROFILES_PLIST=""
+if [ "$MODE" = --unsigned ]; then
+  SETTINGS+=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO)
+else
+  # Each app and extension target's App Store profile, installed where Xcode looks for profiles. A target's profile
+  # reaches it through BOTDOT_PROFILE_<target>, as a setting on xcodebuild's command line applies to every target.
+  PROFILES_DIR="${IOS_PROFILES_DIR:-$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles}"
+  node "$ROOT/scripts/ios-profiles.js" profiles "$SPEC" "$CERT_SHA1" "$PROFILES_DIR" > "$OUT/profiles.txt"
+  SETTINGS+=(CODE_SIGNING_ALLOWED=YES CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="$APPLE_TEAM_ID"
+    CODE_SIGN_IDENTITY="$CERT_SHA1" OTHER_CODE_SIGN_FLAGS="--keychain $IOS_KEYCHAIN"
+    'PROVISIONING_PROFILE_SPECIFIER=$(BOTDOT_PROFILE_$(TARGET_NAME))')
+  while read -r TARGET BUNDLE_ID UUID; do
+    SETTINGS+=("BOTDOT_PROFILE_$TARGET=$UUID")
+    PROFILES_PLIST="$PROFILES_PLIST    <key>$BUNDLE_ID</key><string>$UUID</string>
+"
+  done < "$OUT/profiles.txt"
+  [ -n "$PROFILES_PLIST" ] || { echo "scripts/ios-profiles.js gave no profile" >&2; exit 1; }
+fi
+
 (cd "$ROOT/ios" && xcodebuild archive -project BotDot.xcodeproj -scheme BotDot -configuration Release \
-  -destination 'generic/platform=iOS' -archivePath "$ARCHIVE" ${AUTH[@]+"${AUTH[@]}"} "${SETTINGS[@]}")
+  -destination 'generic/platform=iOS' -archivePath "$ARCHIVE" "${SETTINGS[@]}")
 
 if [ "$MODE" = --unsigned ]; then
   echo "botdot $VERSION ($BUILD): the Release archive is built, unsigned; nothing is uploaded."
   exit 0
 fi
 
-# Exported for App Store Connect and uploaded in the same step; the export changes the push entitlement to production.
+# Exported for App Store Connect with the same identity and profiles: uploaded in the same step, or kept as an .ipa.
+DESTINATION=upload
+[ "$MODE" = --export ] && DESTINATION=export
 cat > "$OUT/ExportOptions.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
   <key>method</key><string>app-store-connect</string>
-  <key>destination</key><string>upload</string>
+  <key>destination</key><string>$DESTINATION</string>
   <key>teamID</key><string>$APPLE_TEAM_ID</string>
-  <key>signingStyle</key><string>automatic</string>
+  <key>signingStyle</key><string>manual</string>
+  <key>signingCertificate</key><string>$CERT_SHA1</string>
+  <key>provisioningProfiles</key>
+  <dict>
+$PROFILES_PLIST  </dict>
   <key>uploadSymbols</key><true/>
   <key>manageAppVersionAndBuildNumber</key><false/>
 </dict>
 </plist>
 PLIST
+AUTH=(-authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
 xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportOptionsPlist "$OUT/ExportOptions.plist" -exportPath "$OUT/export" "${AUTH[@]}"
-echo "botdot $VERSION ($BUILD) is uploaded to App Store Connect: TestFlight's internal testers get it once Apple has processed it."
+if [ "$MODE" = --export ]; then
+  echo "botdot $VERSION ($BUILD): signed for the App Store in $OUT/export; nothing is uploaded."
+else
+  echo "botdot $VERSION ($BUILD) is uploaded to App Store Connect: TestFlight's internal testers get it once Apple has processed it."
+fi

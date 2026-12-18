@@ -61,18 +61,84 @@ key in a release signed with the old one first.
 
 ## The iOS app's App Store Connect key
 
-The iOS app (ADR 242) goes to TestFlight and the App Store signed by Apple's own certificates, which Xcode makes and
-fetches with automatic signing (#1365): the workflow holds no certificate or profile of its own, only an App Store
-Connect API key. Its secrets, in the protected `release` environment (main only), are `APPLE_TEAM_ID` (the team's ten
-characters), `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID` and `APP_STORE_CONNECT_KEY` (the text of the
-`.p8` file Apple lets you download once). Only the release job of `.github/workflows/ios-release.yml` reads them; it
-writes the key to a mode-0600 file on GitHub's throwaway Mac for the archive and the upload.
+The iOS app (ADR 242) goes to TestFlight and the App Store signed by hand (#1365): with the team's Apple Distribution
+certificate and, for each app and extension target, an App Store provisioning profile with that certificate.
+Automatic signing is not used: it wants an iOS App Development profile for each target, which Apple makes only for a
+team with registered devices, and this team has none (TestFlight is the way to phones). The secrets, in the protected
+`release` environment (main only):
 
-Making the key (the owner, once the Apple Developer account is active): App Store Connect → Users and Access →
-Integrations → App Store Connect API → Team Keys → Generate, with the Admin role (automatic signing makes the
-distribution certificate and registers the app's ids, which a lower role may not). Before the first upload the app
-needs its record in App Store Connect (My Apps → New App, bundle id `app.botdot`) and an internal testing group in
-TestFlight. A revoked key is replaced by a new one in the same secrets; the builds already uploaded stay.
+- `APPLE_TEAM_ID` (the team's ten characters), `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID` and
+  `APP_STORE_CONNECT_KEY` (the text of the `.p8` file Apple lets you download once).
+- `IOS_DISTRIBUTION_P12`: the "Apple Distribution: <name> (<team id>)" certificate with its private key and the WWDR
+  G3 intermediate, as a `.p12` encoded in base64.
+- `IOS_DISTRIBUTION_P12_PASSWORD`: the password it was exported with.
+
+Only the release job of `.github/workflows/ios-release.yml` reads them. It puts the certificate in a keychain of its
+own run, with a random password, and the key in a mode-0600 file, and deletes both at the end. Then
+`scripts/ios-archive.sh --upload` asks `scripts/ios-profiles.js` for the profiles: for each app and extension target of
+`ios/project.yml` (a widget target added later included), a profile named `botdot App Store <bundle id>` of type
+`IOS_APP_STORE` with this certificate, found or made with the API key and installed where Xcode looks; a botdot profile
+of the bundle id that is expired, invalid, ends within a week or has another certificate is deleted rather than kept.
+Each bundle id must already be registered (Certificates, Identifiers & Profiles → Identifiers). The archive is signed
+with `CODE_SIGN_STYLE=Manual`, the distribution identity and each target's profile, with `aps-environment` set to
+`production` in the release copy of the spec (`project-release.yml`) as an App Store profile carries it, and exported
+with `app-store-connect`, manual signing and the bundle id → profile map, then uploaded. Without
+`APP_STORE_CONNECT_KEY` the run archives unsigned and uploads nothing; with it but without the certificate it fails.
+`scripts/ios-archive.sh --export` signs the same way on a Mac and keeps the `.ipa` in `ios/build/release/export`,
+uploading nothing (`IOS_KEYCHAIN` names a keychain in the search list that holds the identity).
+
+Making the key (the owner, once): App Store Connect → Users and Access → Integrations → App Store Connect API → Team
+Keys → Generate, with the Admin role (it makes and deletes the profiles). Before the first upload the app needs its
+record in App Store Connect (My Apps → New App, bundle id `app.botdot`) and an internal testing group in TestFlight.
+A revoked key is replaced by a new one in the same secrets; the builds already uploaded stay.
+
+Making the certificate (the owner, once): a certificate signing request as for the Developer ID below (step 1), then
+Certificates, Identifiers & Profiles → Certificates → + → Apple Distribution, and the `.p12` exported and put in the
+two secrets as in steps 3 and 4 there. It is valid for a year; a renewed one goes in the same secrets, and the next
+release replaces the profiles of the old one by itself.
+
+## The Mac desktop app's Developer ID
+
+The desktop app's Mac builds (the `.dmg` a person downloads and the `.app.tar.gz` the updater installs) are signed with
+a Developer ID Application certificate and notarized by Apple, so macOS opens them without the Gatekeeper warning
+(#1365). Only a release from `main` is signed: `.github/workflows/desktop-release.yml` calls `desktop.yml` with
+`sign`, and only its two Mac build jobs run in the protected `release` environment (main only). A pull request's build
+and a `desktop-v*` tag's release are signed ad hoc, as before, and their notes tell Mac users to choose Open Anyway.
+
+The secrets, in the `release` environment:
+
+- `MAC_DEVELOPER_ID_P12`: the certificate and its private key, as a `.p12` file encoded in base64 (`base64 -i
+  developer-id.p12 | pbcopy`).
+- `MAC_DEVELOPER_ID_P12_PASSWORD`: the password the `.p12` was exported with.
+- `APPLE_TEAM_ID`, `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID` and `APP_STORE_CONNECT_KEY`: the iOS
+  release's (above), reused for notarization; the team id also picks the certificate's identity.
+
+Without `MAC_DEVELOPER_ID_P12` the release builds the Mac app signed ad hoc and says so in its notes; with it but
+another of these missing, the build fails rather than ship a Mac app that is signed but not notarized. The build puts
+the certificate in a keychain of its own run, with a random password, and the key in a mode-0600 file, and deletes
+both at the end. Tauri signs the app with the hardened runtime and `Entitlements.plist`, has Apple notarize the `.app`
+and staples it; `desktop/lima.sh` signs the bundled `limactl` with the same identity first (Lima's release signs it
+ad hoc, which notarization refuses), and the build then notarizes and staples the `.dmg` and checks both with `spctl`.
+
+Making the certificate (the owner, once; only the Account Holder can make a Developer ID certificate):
+
+1. A certificate signing request. In Keychain Access: Keychain Access → Certificate Assistant → Request a Certificate
+   From a Certificate Authority, your email, Saved to disk. Or with openssl, which keeps the key out of the keychain:
+   `openssl req -new -newkey rsa:2048 -nodes -keyout developer-id.key -out developer-id.csr -subj "/emailAddress=<you>/CN=<your name>/C=<country>"`.
+2. In the Apple Developer site: Certificates, Identifiers & Profiles → Certificates → + → Developer ID Application
+   (profile type G2 Sub-CA), upload the `.csr`, and download `developerID_application.cer`.
+3. Export it with its private key as a `.p12`. Keychain route: open the `.cer` so it lands beside its key in the login
+   keychain, then in My Certificates right-click "Developer ID Application: <name> (<team id>)" → Export, as
+   Personal Information Exchange (.p12), with a password. openssl route:
+   `openssl x509 -inform DER -in developerID_application.cer -out developer-id.pem` and
+   `openssl pkcs12 -export -legacy -inkey developer-id.key -in developer-id.pem -out developer-id.p12`
+   (`-legacy`, as macOS's `security import` reads no newer encryption).
+4. Put the base64 of the `.p12` and its password in the two secrets, then delete the `.p12`, the `.key` and the
+   `.csr` from the disk; the copy in the login keychain, if any, is the backup.
+
+The certificate is valid for five years. An expired or revoked one is replaced by a new one in the same two secrets;
+builds already notarized and stapled keep opening. The next nightly release with a desktop change, or a run by hand,
+is the first signed one.
 
 ## Where a release is published
 

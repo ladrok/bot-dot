@@ -14,7 +14,7 @@ class MentionBoxTest {
     @Test fun theBotsAndTheChiefAreSuggestedAndAPickTakesThePlaceOfWhatIsTyped() = runTest {
         val store = Store(backgroundScope, MutableStateFlow(unreachable()))
         runCurrent()
-        val box = MentionBox(store, "b1")
+        val box = MentionBox(store, "b1", null)
         assertTrue(box.suggest("@Fl", 3).isEmpty(), "nothing before the bots are read")
         store.bots.set(listOf(bot("b1", "Fleet Doctor"), bot("b2", "Web Surfer")))
         store.version.set(VersionInfo(features = emptyList()))
@@ -49,12 +49,39 @@ class MentionBoxTest {
         }
         val store = Store(backgroundScope, MutableStateFlow(server.api))
         runCurrent()
-        val box = MentionBox(store, "b1")
+        val box = MentionBox(store, "b1", null)
         box.load()
         val w = box.world()!!
         assertEquals(listOf("issues"), w.pages.map { it.slug }, "pages, the skills' failure notwithstanding")
         assertEquals(listOf("t1"), w.tiles.map { it.id })
         assertEquals(listOf("p1"), w.projects.map { it.id })
         assertEquals("Alfred", w.bots.first { it.id == Mentions.CHIEF }.name, "the Chief by its name, read too")
+    }
+
+    @Test fun aGroupsBoxSuggestsItsMembersAndAllAndMarksEachAll() = runTest {
+        val store = Store(backgroundScope, MutableStateFlow(unreachable()))
+        runCurrent()
+        store.bots.set(listOf(bot("b1", "Coder"), bot("b2", "Reviewer"), bot("b3", "Outsider")))
+        store.groups.set(Group.list("""[{"id":"g1","name":"Dev","members":["b1","b2"]}]"""))
+        store.version.set(VersionInfo(features = listOf(GROUP_ALL, GROUP_ALL_ANYWHERE)))
+        val box = MentionBox(store, groupKey("g1"), "g1")
+        assertEquals(listOf("b1", "b2"), box.world()!!.bots.map { it.id }, "its members, not the Chief nor another bot")
+        assertEquals("@all", box.suggest("@a", 2).first().text, "\"@all\" first at the start of a message")
+        val text = "Hi @all and @Coder, see `@all`"
+        assertEquals(listOf(3 until 7), box.marks(text).map { it.start until it.end }, "the box marks \"@all\", not in code")
+        assertEquals(listOf(3 until 7, 12 until 18), box.tints(text).map { it.start until it.end }, "the bubble tints \"@all\" and the member")
+        store.version.set(VersionInfo(features = listOf(GROUP_ALL)))
+        assertTrue(box.marks("Hi @all").isEmpty(), "a botdot that reads only a leading \"@all\"")
+        assertEquals(listOf(0 until 4), box.marks("@all go").map { it.start until it.end })
+    }
+
+    @Test fun aBotsBoxMarksWhatItsMessageRuns() = runTest {
+        val store = Store(backgroundScope, MutableStateFlow(unreachable()))
+        runCurrent()
+        store.bots.set(listOf(bot("b1", "Coder")))
+        store.version.set(VersionInfo(features = emptyList()))
+        val box = MentionBox(store, "b1", null)
+        assertTrue(box.marks("@all of it").isEmpty(), "no \"@all\" outside a group")
+        assertEquals(listOf(0 until 4), box.marks("/btw it is late").map { it.start until it.end }, "\"/btw\" in a bot's own chat")
     }
 }

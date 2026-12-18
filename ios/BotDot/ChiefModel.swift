@@ -44,6 +44,11 @@ final class ChiefModel: MessageBox {
     func loadOlder() { desk.loadOlder() }
     func reload() async { try? await desk.load() }
     func takeBack(_ q: Queued) { desk.takeBack(q: q) }
+    // The "New" line and a jump to a message (NewReplies): the shared ChiefDesk's.
+    func arrive() async -> Bool { (try? await desk.arrive())?.boolValue ?? false }
+    func clearNew() { desk.clearNew() }
+    func reachNew() async -> Bool { (try? await desk.reachNew())?.boolValue ?? false }
+    func reachIndex(_ index: Int32) async -> Bool { (try? await desk.reachIndex(index: index))?.boolValue ?? false }
     func steer(_ q: Queued) { desk.steer(q: q) }
     func rate(_ index: Int32, _ tapped: String) { desk.rate(index: index, tapped: tapped) }
     func stopReply() { desk.stopReply() }
@@ -57,7 +62,21 @@ final class ChiefModel: MessageBox {
     func mailFile(_ f: Attachment) -> DocumentView.Opening? { desk.mailFile(f: f) }
     func foldPlan(_ folded: Bool) { desk.foldPlan(folded: folded) }
     func dismissPlan() { desk.dismissPlan() }
+    /// What an answer view's Send or button posts: the owner's own message with its key (ADR 265), not the box's.
+    func sendView(_ text: String, _ key: String) async -> Bool { (try? await desk.sendView(text: text, key: key))?.boolValue ?? false }
     func answer(_ index: Int32, _ answers: [String]) async -> Bool { (try? await desk.answer(index: index, answers: answers))?.boolValue ?? false }
+    /// A prepared card's button (ADR 308): its answer taps the card's route; whether botdot took it.
+    func tapPrepared(_ index: Int32, _ answer: String) async -> Bool { (try? await desk.tapPrepared(index: index, answer: answer))?.boolValue ?? false }
+    /// The "Remember these" card (ADR 290): the places of the lines kept, or nil for Not now; whether botdot took it.
+    func answerFacts(_ index: Int32, _ keep: [Int]?) async -> Bool {
+        (try? await desk.answerFacts(index: index, keep: keep?.map { KotlinInt(int: Int32($0)) }))?.boolValue ?? false
+    }
+    /// A quick answer under the newest reply, sent with the message's own key (`answerKey`, ADR 300).
+    func choose(_ index: Int32, _ words: String) async -> Bool { (try? await desk.choose(index: index, words: words))?.boolValue ?? false }
+    /// The quick answers put away (true) or back (false): whether botdot kept it; the shared layer undoes it when not.
+    func dismissChoices(_ index: Int32, _ dismissed: Bool) async -> Bool {
+        do { try await desk.dismissChoices(index: index, dismissed: dismissed); return true } catch { return false }
+    }
 
     // The message box (Composer).
     var note: String? { state?.note }

@@ -15,7 +15,7 @@ The iOS app (#961) is the desktop app's window on the iPhone: a WKWebView onto t
 - **What rings is decided once.** Where `lib/push.js` sends a Web Push, it sends the same notification to every registered device: no new rules. The tag is the collapse id, so a newer notification of the same chat or card replaces the older one; the target is the thread.
 - **The relay refuses abuse:** a request or a push over 4 KB (`413`), what botdot never sends (`400`), and more than a burst of 30 pushes to one token, then one every 10 s (`429`). Its log has the status and Apple's reason, never a token or a payload.
 - **A token Apple calls gone** (`410`, `BadDeviceToken`, `Unregistered`, `DeviceTokenNotForTopic`) comes back as `410`, and the botdot forgets that device, as it drops a Web Push subscription its push service calls gone.
-- **The relay's address is a setting of the server** (`BOT_DOT_PUSH_RELAY`, an https address). Unset, nothing goes to APNs, `features` has no `apns-push`, and the route answers `409`. Once the project's relay is up, the address becomes the default, so an admin sets nothing up (#961, story 17).
+- **The relay's address is a setting of the server** (`BOT_DOT_PUSH_RELAY`, an https address). Unset or empty, it is the project's relay, `https://push.botdot.app` (live since 17 December 2026, [#2355](https://github.com/ladrok/bot-dot/issues/2355)), so an admin sets nothing up (#961, story 17). `off` turns iPhone notifications off: nothing goes to APNs, `features` has no `apns-push`, and the route answers `409`.
 
 ## Alternatives
 

@@ -2,15 +2,32 @@ import SwiftUI
 import BotdotShared
 
 /// A reply's Markdown, read by the shared layer as the web page and Android read it (parseBlocks, inlineRuns), drawn
-/// with SwiftUI: headings, paragraphs, lists and tasks, quotes, code and tables; links open in the browser.
+/// with SwiftUI: headings, paragraphs, lists and tasks, quotes, code and tables; links open in the browser. A ```ui fence
+/// is an answer view (ADR 264), drawn from the catalog of a botdot that has one (AnswerView.swift); elsewhere it is code.
 struct MarkdownView: View {
     let text: String
     /// File paths in it are links the chat opens in the viewer (a bot's reply, on a botdot that shows them).
     var paths = false
+    /// The reply is still being written: a fence not closed yet waits as "Drawing a view…".
+    var draft = false
+    @Environment(\.answerViews) private var views
 
     var body: some View {
+        if let views, text.contains("```ui") {
+            // A reply with a view is split into its text, its views and the code of what can't be drawn, as Android's MarkdownText.
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(Array(views.split(reply: text, done: !draft).enumerated()), id: \.offset) { i, part in
+                    if case .text(let t) = onEnum(of: part) { prose(t.text) } else { AnswerPart(part: part, at: i) }
+                }
+            }
+        } else {
+            prose(text)
+        }
+    }
+
+    private func prose(_ text: String) -> some View {
         let blocks = MarkdownKt.parseBlocks(src: text)
-        VStack(alignment: .leading, spacing: 8) {
+        return VStack(alignment: .leading, spacing: 8) {
             ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
                 view(block)
             }

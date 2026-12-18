@@ -22,6 +22,7 @@ object AnswerViewShelf {
     fun cached(baseUrl: String?, revision: String?): AnswerViews? = kept?.takeIf { it.from == key(baseUrl, revision) }?.views
 
     /** The catalog of [api]'s botdot, asked once per revision; null when it can't be asked or read (asked again at the next screen). */
+    @Throws(Exception::class)
     suspend fun load(api: Api, revision: String?): AnswerViews? {
         cached(api.baseUrl, revision)?.let { return it }
         val views = runCatching { AnswerViews.of(api.uiCatalog(), KNOWN) }.getOrNull() ?: return null

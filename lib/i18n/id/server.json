@@ -981,5 +981,9 @@
   "Each step needs a project bot, an assignment, and its required tools (or an empty list).": "Setiap langkah memerlukan bot proyek, tugas, dan alat yang dibutuhkan (atau daftar kosong).",
   "List the required approvals for each step, or leave the list empty.": "Cantumkan persetujuan yang diperlukan untuk tiap langkah atau kosongkan daftarnya.",
   "Only this project’s manager can propose its plan.": "Hanya manajer proyek ini yang dapat mengusulkan rencananya.",
-  "Give either one project bot or one project team per step.": "Pilih satu bot atau satu tim proyek untuk setiap langkah."
+  "Give either one project bot or one project team per step.": "Pilih satu bot atau satu tim proyek untuk setiap langkah.",
+  "go on without a proxy": "lanjut tanpa proxy",
+  "{proxy} doesn't answer. Let {bot} go on without a proxy?": "{proxy} tidak merespons. Izinkan {bot} lanjut tanpa proxy?",
+  "Its proxy": "Proxy-nya",
+  "None, until you set one for it again: its browser and commands go out from its computer's own address": "Tidak ada, sampai kamu memasang proxy lagi untuknya: browser dan perintahnya keluar dari alamat komputernya sendiri"
 }

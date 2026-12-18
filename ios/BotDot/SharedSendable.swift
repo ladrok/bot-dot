@@ -46,6 +46,8 @@ extension BotDraft: @retroactive @unchecked Sendable {}
 extension Bot: @retroactive @unchecked Sendable {}
 extension AppSettingsStore: @retroactive @unchecked Sendable {}
 extension AppSettingsState: @retroactive @unchecked Sendable {}
+extension ComputerStore: @retroactive @unchecked Sendable {}
+extension ComputerState: @retroactive @unchecked Sendable {}
 extension AppsStore: @retroactive @unchecked Sendable {}
 extension AppsState: @retroactive @unchecked Sendable {}
 extension ScreenStore: @retroactive @unchecked Sendable {}
@@ -100,3 +102,8 @@ extension CalendarDesk: @retroactive @unchecked Sendable {}
 extension CalendarState: @retroactive @unchecked Sendable {}
 extension CardEdit.Target: @retroactive @unchecked Sendable {}
 extension ProjectDesk.CheckinResult: @retroactive @unchecked Sendable {}
+extension AnswerViews: @retroactive @unchecked Sendable {}
+extension ViewNode: @retroactive @unchecked Sendable {}
+extension AnswerLiveMemory.Got: @retroactive @unchecked Sendable {}
+extension ModelConnectionsStore: @retroactive @unchecked Sendable {}
+extension ModelConnectionsState: @retroactive @unchecked Sendable {}

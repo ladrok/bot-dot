@@ -298,6 +298,8 @@ struct ProjectPage: View {
         if !s.chips.isEmpty {
             TeamChipsRow(chips: s.chips, figure: figure) { group = GroupRoute(groupId: $0.chat, name: $0.team.name) }.listRowSeparator(.hidden)
         }
+        // The dispatch plan over the board, arranged or not, as Android's.
+        dispatchCard(s)
         if let canvas = s.canvas, canvasWidth {
             // Needs you is never an arranged tile: always first, above them (ADR 252).
             tile("needs", s, c)
@@ -337,7 +339,7 @@ struct ProjectPage: View {
             case "days":
                 // The days line with the check-in under it; an ongoing project's monthly review alone (#925).
                 VStack(alignment: .leading, spacing: 12) {
-                    if let day = s.day?.intValue { dayLine(day) }
+                    if let day = s.day?.intValue { dayLine(day); DaysLine(project: c, day: day) }
                     if let k = s.checkin { checkinCard(k, s) }
                 }
                 .listRowSeparator(.hidden)
@@ -354,7 +356,7 @@ struct ProjectPage: View {
             default:
                 if id.hasPrefix("goal:"), let o = s.goals.first(where: { "goal:\($0.id)" == id }) {
                     // One goal at the full width of its tile, with its menu.
-                    GoalCard(goal: o, onChange: goalChange(s), onRemove: goalRemove(s)).listRowSeparator(.hidden)
+                    GoalCard(goal: o, project: c, ways: goalWays(s)).listRowSeparator(.hidden)
                 } else if let slots = s.cards, let one = slots.first(where: { ProjectCards.shared.tileOf(s: $0) == id }) {
                     // One card, New card, the ask or the questions, filling its tile (not a half of a line of two).
                     CardTile(model: model, state: s, slot: one, figure: figure, canvas: canvas, pieces: id == "new-card", onLogin: { settings = true }).listRowSeparator(.hidden)
@@ -363,9 +365,22 @@ struct ProjectPage: View {
         }
     }
 
-    /// A goal's Change and Remove, each only on a botdot that has it.
-    private func goalChange(_ s: ProjectState) -> ((Objective) -> Void)? { s.goalChange ? { asking = GoalRoute(goal: $0) } : nil }
-    private func goalRemove(_ s: ProjectState) -> ((Objective) -> Void)? { s.goalRemove ? { o in Task { await model.removeGoal(o.id) } } : nil }
+    /// A goal's Show as and ticks, and its Change and Remove, each only on a botdot that has it.
+    private func goalWays(_ s: ProjectState) -> GoalWays {
+        GoalWays(
+            onShow: { o, k in Task { await model.setGoalDisplay(o.id, k) } },
+            onTick: { o, i, done in Task { await model.tickGoal(o.id, i, done) } },
+            onChange: s.goalChange ? { asking = GoalRoute(goal: $0) } : nil,
+            onRemove: s.goalRemove ? { o in Task { await model.removeGoal(o.id) } } : nil)
+    }
+
+    /// The dispatch plan over the board (`project-dispatch`), as Android's.
+    @ViewBuilder
+    private func dispatchCard(_ s: ProjectState) -> some View {
+        if let plan = s.dispatch {
+            DispatchCard(plan: plan, busy: s.dispatching) { await model.answerDispatch(plan.id, approve: $0) }.listRowSeparator(.hidden)
+        }
+    }
 
     private func checkinCard(_ k: CheckinDue, _ s: ProjectState) -> some View {
         CheckinCard(checkin: k, monthly: s.monthly, figure: figure, chiefName: s.chiefName, busy: s.answeringCheckin) { decision in
@@ -394,7 +409,7 @@ struct ProjectPage: View {
     /// The board never arranged: its pieces in their usual order.
     @ViewBuilder
     private func flow(_ s: ProjectState, _ c: Company) -> some View {
-        if let day = s.day?.intValue { dayLine(day) }
+        if let day = s.day?.intValue { dayLine(day); DaysLine(project: c, day: day).listRowSeparator(.hidden) }
         if let k = s.checkin { checkinCard(k, s) }
         if s.board {
             // The overview is the board (overview-board, ADR 245): Needs you when something waits, then its tiles.
@@ -412,7 +427,7 @@ struct ProjectPage: View {
                 .listRowSeparator(.hidden)
         }
         if !s.goals.isEmpty {
-            Goals(goals: s.goals, onChange: goalChange(s), onRemove: goalRemove(s)).listRowSeparator(.hidden)
+            Goals(goals: s.goals, project: c, ways: goalWays(s)).listRowSeparator(.hidden)
         } else if !s.goal.isEmpty && s.cards == nil {
             Text(s.goal).foregroundStyle(.secondary).listRowSeparator(.hidden)
         }

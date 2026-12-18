@@ -30,9 +30,9 @@ class NeedsRowsTest {
         val asks = listOf(Ask("a1", kind = "connect-app"))
         assertNull(NeedsRows.act(w(1), asks, emptyMap()))
         assertEquals(NeedsRows.Act("a1", "Connect", true), NeedsRows.act(row, asks, emptyMap()))
-        assertEquals(NeedsRows.Act("a1", "Opening…", false), NeedsRows.act(row, asks, mapOf("a1" to NeedsRows.Step.OPENING)))
-        assertEquals(NeedsRows.Act("a1", "Connect", true), NeedsRows.act(row, asks, mapOf("a1" to NeedsRows.Step.WAITING)))
-        assertEquals(NeedsRows.Act("a1", "Try again", true), NeedsRows.act(row, asks, mapOf("a1" to NeedsRows.Step.FAILED)))
+        assertEquals(NeedsRows.Act("a1", "Opening…", false), NeedsRows.act(row, asks, mapOf("a1" to Connects.At(NeedsRows.Step.OPENING))))
+        assertEquals(NeedsRows.Act("a1", "Connect", true), NeedsRows.act(row, asks, mapOf("a1" to Connects.At(NeedsRows.Step.WAITING))))
+        assertEquals(NeedsRows.Act("a1", "Try again", true), NeedsRows.act(row, asks, mapOf("a1" to Connects.At(NeedsRows.Step.FAILED))))
         // Its card not read yet: the button shows, and does nothing.
         assertEquals(NeedsRows.Act("a1", "Connect", false), NeedsRows.act(row, null, emptyMap()))
     }

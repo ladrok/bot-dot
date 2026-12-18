@@ -48,7 +48,7 @@ struct GroupChatView: View {
                             // The "New" line above the first new reply when the chat came on screen (#2339).
                             if row.id == s.newFirst { NewLineView(color: row.reply?.color) }
                             if let m = row.message {
-                                GroupMessageRow(view: m, figure: figure, tints: tints(m.message.text)) { id in withAnimation { scroll.scrollTo(id, anchor: .center) } }.id(row.id)
+                                GroupMessageRow(view: m, figure: figure) { id in withAnimation { scroll.scrollTo(id, anchor: .center) } }.id(row.id)
                             } else if let r = row.reply {
                                 GroupReplyRow(view: r, figure: figure, onAnswer: { model.answer($0) }, onAnswers: { await model.answerQuestions(r.run.id, $0) }, onDismiss: { await model.dismissChoices(r.run.id, $0) },
                                               onName: r.opens.map { id in { memberChat = ChatRoute(botId: id, name: r.name) } })
@@ -105,6 +105,7 @@ struct GroupChatView: View {
         }
         .onChange(of: model.state?.gone) { _, gone in if gone == true { panel = false; dismiss() } } // deleted, here or elsewhere
         .replyFiles(api: home.api, from: name, opening: $opening)
+        .environment(\.bubbleMentions, model.mentions)
         .navigationDestination(item: $opening) { ViewerView(api: home.api, opening: $0) }
         .navigationDestination(item: $memberChat) { r in ChatView(home: home, botId: r.botId, name: r.name) }
         .task { model.start() }
@@ -127,7 +128,7 @@ struct GroupChatView: View {
             }
         }
         if let sent = s.sent, s.turns.isEmpty {
-            Mine(text: sent.text, files: sent.attachments, waiting: true, tints: tints(sent.text))
+            Mine(text: sent.text, files: sent.attachments, waiting: true)
             HStack { ProgressView().controlSize(.small); Text(OutboxKt.WORKING).font(.callout).foregroundStyle(.secondary) }
         }
         ForEach(Array(s.turns.enumerated()), id: \.element.runId) { i, t in
@@ -143,14 +144,14 @@ struct GroupChatView: View {
         }
         ForEach(s.waiting, id: \.message.id) { w in
             VStack(alignment: .trailing, spacing: 4) {
-                Mine(text: w.message.text, files: w.message.attachments, waiting: true, tints: tints(w.message.text))
+                Mine(text: w.message.text, files: w.message.attachments, waiting: true)
                 Text(w.words).font(.caption).foregroundStyle(.secondary)
                 Button(tr("Take back")) { model.takeBack(w.message) }.font(.caption)
                 FaintLines(lines: w.noTurn, alignment: .trailing)
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
-        if let sent = s.sent, !s.turns.isEmpty { Mine(text: sent.text, files: sent.attachments, waiting: true, tints: tints(sent.text)) }
+        if let sent = s.sent, !s.turns.isEmpty { Mine(text: sent.text, files: sent.attachments, waiting: true) }
     }
 
     /// The group's message box: the shared Composer, as a bot's chat and the Chief's have it, with files.
@@ -160,9 +161,6 @@ struct GroupChatView: View {
             Composer(box: model, placeholder: tr("Message {name}…", ["name": model.state?.group?.name ?? name]), focused: $focused) { sentAt += 1 }
         }
     }
-
-    /// What the owner's bubble tints of its words: "@all" and the members it names (MentionBox).
-    private func tints(_ text: String) -> [MentionBox.Marked] { model.mentions?.tints(text: text) ?? [] }
 
     private var tailKey: String {
         guard let s = model.state else { return "" }
@@ -264,8 +262,6 @@ struct GroupReplyRow: View {
 struct GroupMessageRow: View {
     let view: GroupMessageView
     let figure: FigureDef?
-    /// What the owner's bubble tints: "@all" and the members it names.
-    var tints: [MentionBox.Marked] = []
     let onQuestion: (String) -> Void
 
     var body: some View {
@@ -288,7 +284,7 @@ struct GroupMessageRow: View {
                     MarkdownView(text: view.message.text)
                 }
             } else {
-                Mine(text: view.message.text, files: view.message.attachments, waiting: false, tints: tints)
+                Mine(text: view.message.text, files: view.message.attachments, waiting: false)
             }
             // It still waits for a busy member: for whom. Or nobody answered it: who had nothing to add.
             if !view.under.isEmpty { Text(view.under).font(.caption).foregroundStyle(.tertiary) }

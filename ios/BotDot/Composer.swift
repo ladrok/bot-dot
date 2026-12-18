@@ -265,7 +265,7 @@ struct Composer<Box: MessageBox>: View {
             else { put(box.mentions?.putFile(text: typed, cursor: Int32(cursor), mention: r.text)) }
         } label: {
             HStack(spacing: 10) {
-                Image(systemName: Self.fileIcon(kind)).foregroundStyle(Self.fileTint(kind)).frame(width: 20)
+                Image(systemName: MentionedFile.icon(kind)).foregroundStyle(MentionedFile.tint(kind)).frame(width: 20)
                 Text(Self.lit(r.name, r.q)).font(.subheadline).lineLimit(1)
                 Spacer(minLength: 0)
                 if !r.inFolder {
@@ -292,25 +292,6 @@ struct Composer<Box: MessageBox>: View {
         var out = AttributedString(name)
         if !q.isEmpty, let r = out.range(of: q, options: .caseInsensitive) { out[r].inlinePresentationIntent = .stronglyEmphasized }
         return out
-    }
-
-    private static func fileIcon(_ kind: String) -> String {
-        switch kind {
-        case "folder": "folder.fill"
-        case "table": "tablecells"
-        case "image": "photo"
-        default: "doc.text"
-        }
-    }
-
-    /// As Files' icons: folders amber, tables green, pictures blue; the system's colours, for light and dark.
-    private static func fileTint(_ kind: String) -> AnyShapeStyle {
-        switch kind {
-        case "folder": AnyShapeStyle(Color.orange)
-        case "table": AnyShapeStyle(Color.green)
-        case "image": AnyShapeStyle(Color.blue)
-        default: AnyShapeStyle(.secondary)
-        }
     }
 
     private static func placeIcon(_ root: String) -> String {
@@ -403,5 +384,28 @@ struct NoticeOverlay: ViewModifier {
                 timer?.cancel()
                 timer = Task { try? await Task.sleep(for: .seconds(3)); if !Task.isCancelled { shown = nil } }
             }
+    }
+}
+
+/// A file or folder mentioned with "@": its icon by its kind (FileMentions.kindOf), in the "@" list and on the owner's
+/// bubble's chip.
+enum MentionedFile {
+    static func icon(_ kind: String) -> String {
+        switch kind {
+        case "folder": "folder.fill"
+        case "table": "tablecells"
+        case "image": "photo"
+        default: "doc.text"
+        }
+    }
+
+    /// As Files' icons: folders amber, tables green, pictures blue; the system's colours, for light and dark.
+    static func tint(_ kind: String) -> AnyShapeStyle {
+        switch kind {
+        case "folder": AnyShapeStyle(Color.orange)
+        case "table": AnyShapeStyle(Color.green)
+        case "image": AnyShapeStyle(Color.blue)
+        default: AnyShapeStyle(.secondary)
+        }
     }
 }

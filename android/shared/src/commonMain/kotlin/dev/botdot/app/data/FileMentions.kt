@@ -156,6 +156,11 @@ class FileMentions(private val find: suspend (String) -> List<FoundFile>, privat
             }
         }
 
+        /** Whether a mention names a file, which opens, rather than a folder: a path whose name has an extension. */
+        fun isFile(ref: Mentions.FileRef): Boolean = ref.path.isNotEmpty() && EXTENSION.containsMatchIn(ref.name)
+
+        private val EXTENSION = Regex("\\.[^./]+$")
+
         /** Where a found file lives, beside its name: its folder, or its place. */
         fun whereOf(ref: Mentions.FileRef): String = ref.path.substringBeforeLast('/', "").substringAfterLast('/').ifEmpty { placeName(ref.root, ref.project) }
 

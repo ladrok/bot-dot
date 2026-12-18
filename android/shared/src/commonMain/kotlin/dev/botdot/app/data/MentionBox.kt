@@ -78,10 +78,47 @@ class MentionBox(private val store: Store, private val chat: String, private val
     fun marks(text: String): List<Marked> = marked(text) { w -> Mentions.findFiles(text) + Mentions.findAll(text, w) }
 
     /**
-     * What the owner's bubble tints in its [text] (Android's withMentions): what it runs, and each mention, "@all" among
-     * them, in order. Text that matches nothing stays as typed.
+     * A file or folder the owner's bubble mentions (#604, Android's fileChip): drawn as its icon [kind]
+     * ([FileMentions.kindOf], "folder" for a folder) and [name] in place of its mention. [open]: what a tap opens in the
+     * viewer, a file (not a folder) in a bot's own chat; null elsewhere.
      */
-    fun tints(text: String): List<Marked> = marked(text) { w -> Mentions.find(text, w) + Mentions.findAll(text, w) }
+    data class FileChip(val name: String, val kind: String, val open: DocumentView.Opening?)
+
+    /** One stretch of the owner's bubble: [text] as typed, [marked] (what it runs, a mention, "@all"), or a [file]'s chip. */
+    data class Piece(val text: String, val marked: Boolean = false, val file: FileChip? = null)
+
+    /**
+     * The owner's bubble of [text] in pieces (Android's withMentions): what it runs and each mention, "@all" among them,
+     * marked, each file mentioned as its chip, in order. Text that matches nothing stays as typed; one piece of it while
+     * the bots are not read.
+     */
+    fun bubble(text: String): List<Piece> {
+        val w = world() ?: return listOf(Piece(text))
+        val m = Mentions.mark(text, w)
+        val found = (Mentions.find(text, w) + Mentions.findAll(text, w)).filter { m == null || it.start >= m.end }.sortedBy { it.start }
+        val out = mutableListOf<Piece>()
+        var at = 0
+        fun plain(until: Int) { if (until > at) out += Piece(text.substring(at, until)) }
+        if (m != null) { plain(m.start); out += Piece(text.substring(m.start, m.end), marked = true); at = m.end }
+        for (f in found) {
+            if (f.start < at) continue
+            plain(f.start)
+            out += Piece(f.text, marked = true, file = f.file?.let { chip(it, w) })
+            at = f.end
+        }
+        plain(text.length)
+        return out
+    }
+
+    /** [f]'s chip: a file opens in a bot's own chat, through the bot's workspace (Android's fileChip). */
+    private fun chip(f: Mentions.FileRef, w: Mentions.World): FileChip {
+        val file = FileMentions.isFile(f)
+        val bot = w.chat.takeIf { c -> c != Mentions.CHIEF && groupId == null && w.bots.any { it.id == c } }
+        val open = if (file && bot != null)
+            DocumentView.Opening(WorkspaceFiles.file(bot, FileMentions.Dir(f.root, f.path, f.project).apiRoot, f.path), f.name, botId = bot)
+        else null
+        return FileChip(f.name, if (file) FileMentions.kindOf(f.name, "file") else "folder", open)
+    }
 
     /** What [text] runs ([Mentions.mark]), then what [found] finds after it, in order. */
     private fun marked(text: String, found: (Mentions.World) -> List<Mentions.Found>): List<Marked> {

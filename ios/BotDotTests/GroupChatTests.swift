@@ -75,12 +75,23 @@ final class GroupChatTests: XCTestCase {
                                     waits: "", silent: "Coder had nothing to add", noTurn: ["Writer is not in this group."])
         XCTAssertEqual(mine.under, "Coder had nothing to add", "nothing waits: who had nothing to add")
         let tints = [MentionBox.Marked(start: 0, end: 4)]
-        XCTAssertNotNil(ImageRenderer(content: GroupMessageRow(view: mine, figure: nil, tints: tints, onQuestion: { _ in }).frame(width: 320)).cgImage,
-                        "the owner's message with \"@all\" marked, who had nothing to add and who got no turn draws")
+        XCTAssertNotNil(ImageRenderer(content: GroupMessageRow(view: mine, figure: nil, onQuestion: { _ in }).frame(width: 320)).cgImage,
+                        "the owner's message, who had nothing to add and who got no turn draws")
         let marked = Mine.marked("@all ship it", tints)
         XCTAssertEqual(String(marked.characters), "@all ship it", "the words stay as typed")
         XCTAssertNotNil(marked.runs.first { $0.backgroundColor != nil }, "\"@all\" is marked")
         XCTAssertNotNil(Composer<GroupChatModel>.washes("@all ship it", tints).runs.first { $0.backgroundColor != nil }, "and marked in the box")
+    }
+
+    func testASentBubbleDrawsAFileAsAChipThatOpens() {
+        let open = DocumentView.Opening(src: "/bots/b1/workspace/file?root=server&path=a.md", name: "a.md", from: "", botId: "b1", path: nil, slug: nil)
+        let pieces = [MentionBox.Piece(text: "See ", marked: false, file: nil),
+                      MentionBox.Piece(text: "@[botdot:a.md]", marked: true, file: MentionBox.FileChip(name: "a.md", kind: "doc", open: open)),
+                      MentionBox.Piece(text: " and ", marked: false, file: nil),
+                      MentionBox.Piece(text: "@[botdot:docs]", marked: true, file: MentionBox.FileChip(name: "docs", kind: "folder", open: nil))]
+        XCTAssertNotNil(ImageRenderer(content: Mine.drawn(pieces).frame(width: 320)).cgImage, "a bubble with a file's chip and a folder's draws")
+        XCTAssertEqual(Mine.chipIndex(URL(string: "botdot-chip:1")!), 1, "a chip's link names its piece")
+        XCTAssertNil(Mine.chipIndex(URL(string: "https://botdot.app")!), "another link is none")
     }
 
     func testAFoldAndAPlanDraw() {

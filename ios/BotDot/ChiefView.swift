@@ -32,6 +32,7 @@ struct ChiefView: View {
             } else { Color.clear }
         }
         .replyFiles(api: home.api, from: model?.state?.name ?? "", opening: $opening)
+        .environment(\.bubbleMentions, model?.mentions)
         .modifier(NoticeOverlay(notice: said.text.isEmpty ? nil : said.text, count: said.count))
         .navigationDestination(item: $chat) { r in ChatView(home: home, botId: r.botId, name: r.name) }
         .navigationDestination(item: $screen) { s in ScreenView(home: home, botId: s.id, name: s.name) { said = ($0, said.count + 1) } }

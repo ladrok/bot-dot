@@ -71,6 +71,7 @@ struct ChatView: View {
             return .handled
         })
         .replyFiles(api: home.api, from: name, opening: $opening)
+        .environment(\.bubbleMentions, model.mentions)
         .navigationDestination(item: $opening) { ViewerView(api: home.api, opening: $0) }
         .navigationBarTitleDisplayMode(.inline)
         .modifier(NoticeOverlay(notice: model.state?.notice, count: Int(model.state?.noticeCount ?? 0)))
@@ -452,19 +453,72 @@ struct Mine: View {
     let waiting: Bool
     /// The tile of the project's board it was about (ADR 276), small above the words.
     var about: String? = nil
-    /// What it runs and the mentions it names, "@all" among them (MentionBox.tints): drawn marked, the words as typed.
-    var tints: [MentionBox.Marked] = []
+    /// The chat's "@": what it runs and the mentions it names, "@all" among them, drawn marked, and each file it
+    /// mentions as a chip of its icon and name, a tap opening it (MentionBox.bubble, Android's withMentions and fileChip).
+    @Environment(\.bubbleMentions) private var mentions
+    @Environment(\.openDocument) private var openDocument
+    /// The chat's own link handler (a file path in the viewer, a web address in the browser), for the bubble's other links.
+    @Environment(\.openURL) private var openLink
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 4) {
             CardAbout(name: about)
-            if !text.isEmpty { Text(tints.isEmpty ? MarkdownView.inline(text) : Mine.marked(text, tints)) }
+            if !text.isEmpty {
+                let pieces = mentions?.bubble(text: text) ?? []
+                if pieces.contains(where: { $0.marked }) {
+                    Mine.drawn(pieces)
+                        .environment(\.openURL, OpenURLAction { url in
+                            if let i = Mine.chipIndex(url) {
+                                if pieces.indices.contains(i), let open = pieces[i].file?.open { openDocument?(open) }
+                            } else {
+                                openLink(url)
+                            }
+                            return .handled
+                        })
+                } else {
+                    Text(MarkdownView.inline(text))
+                }
+            }
             ForEach(files, id: \.file) { f in Label(f.name, systemImage: "paperclip").font(.caption) }
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
         .background(Color.accentColor.opacity(waiting ? 0.25 : 0.4), in: .rect(cornerRadius: 16))
         .frame(maxWidth: .infinity, alignment: .trailing)
         .textSelection(.enabled)
+    }
+
+    /// The bubble's [pieces] in one text: the words with their inline Markdown and links, what is marked in bold on a
+    /// wash, a file as its icon and name on a wash, a link to its piece (chipIndex) where it opens.
+    static func drawn(_ pieces: [MentionBox.Piece], wash: Color = .primary.opacity(0.12)) -> some View {
+        pieces.enumerated().reduce(Text(verbatim: "")) { out, e in
+            let (i, p) = e
+            if let f = p.file {
+                var name = AttributedString("\u{00A0}" + f.name + "\u{00A0}")
+                name.backgroundColor = wash
+                if f.open != nil { name.link = URL(string: chipScheme + ":\(i)") }
+                let icon = Text(Image(systemName: MentionedFile.icon(f.kind))).foregroundStyle(MentionedFile.tint(f.kind))
+                return Text("\(out)\u{00A0}\(icon)\(name)")
+            }
+            guard p.marked else {
+                // Its links underlined: the bubble's tint is the text's, so the chips read as text, not as links.
+                var words = MarkdownView.inline(p.text)
+                for run in words.runs where run.link != nil { words[run.range].underlineStyle = .single }
+                return Text("\(out)\(words)")
+            }
+            var piece = AttributedString(p.text)
+            piece.inlinePresentationIntent = .stronglyEmphasized
+            piece.backgroundColor = wash
+            return Text("\(out)\(piece)")
+        }
+        .tint(.primary)
+    }
+
+    private static let chipScheme = "botdot-chip"
+
+    /// The piece a chip's link names, or nil for another link.
+    static func chipIndex(_ url: URL) -> Int? {
+        guard url.scheme == chipScheme else { return nil }
+        return Int(url.absoluteString.dropFirst(chipScheme.count + 1))
     }
 
     /// [text] with each of [marks] (UTF-16 places, as the shared layer counts them) in bold on a wash, the rest as typed.

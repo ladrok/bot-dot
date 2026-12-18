@@ -35,6 +35,13 @@ object FigurePaint {
         return Drawing(listOf(0f, 0f, def.box.first, def.box.second), def.opacity(state), ops)
     }
 
+    /**
+     * A bot's picture for where a notification or the home-screen widget shows it: its mark in the default state, framed
+     * so that a crop to a circle cuts nothing ([FigureDef.portrait]), as Android's figureBitmap draws it.
+     */
+    fun portrait(def: FigureDef, color: String?, outfit: kotlinx.serialization.json.JsonElement?, dark: Boolean): Drawing =
+        Drawing(def.portrait(def.wears(outfit)).toList(), 1f, figure(def, color, null, outfit, dark).ops)
+
     /** The small mark beside a name and in Needs you: the head and its hat (or the tile and its icon), no face, no state. */
     fun small(def: FigureDef, color: String?, outfit: kotlinx.serialization.json.JsonElement?, dark: Boolean = true): Drawing {
         val tones = tones(def, color, dark)

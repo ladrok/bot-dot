@@ -32,7 +32,7 @@ class MentionBoxTest {
         assertEquals(15, picked.cursor)
     }
 
-    private fun unreachable() = Api("https://127.0.0.1:9")
+    private fun unreachable() = unreachableApi()
 
     @Test fun loadReadsWhatTheFeaturesHandToTheRunFromEmptyStores() = runTest {
         val server = FakeServer { t ->

@@ -108,7 +108,11 @@ test("a job that may run on a machine other than GitHub's is found, however it g
     '    runs-on: ubuntu-24.04-arm',
     '  mac:',
     '    runs-on: macos-15',
-  ].join('\n') })), ['a.yml group on pull_request', 'a.yml input on pull_request', 'a.yml part on pull_request', 'a.yml remote on pull_request']);
+    '  xcode:',
+    '    runs-on: xcode-27',
+    '  xcodebox:',
+    '    runs-on: xcode-box',
+  ].join('\n') })), ['a.yml group on pull_request', 'a.yml input on pull_request', 'a.yml part on pull_request', 'a.yml remote on pull_request', 'a.yml xcodebox on pull_request']);
 });
 
 // The repository is public (#528): a fork's pull request can change a workflow, so any runner but GitHub's own
@@ -375,6 +379,54 @@ test("the Android release builds on GitHub's machines, and no workflow builds or
   }
 });
 
+// App Store Connect takes only builds made with the iOS 27 SDK from April 2027 (#2376): every iOS job on a Mac runs on
+// GitHub's image with Xcode 27 and selects its newest Xcode 27+ before anything runs simctl or xcodebuild.
+test('the iOS jobs build with the newest Xcode 27 or later, and fail without one', () => {
+  const jobs = [['ios.yml', 'app'], ['ios.yml', 'release-build'], ['ios-release.yml', 'release']];
+  for (const [file, id] of jobs) {
+    const job = workflow(file).jobs[id];
+    assert.equal(job['runs-on'], 'xcode-27', `${file} ${id}`);
+    assert.equal(job.steps[0].uses.split('@')[0], 'actions/checkout', `${file} ${id}`);
+    assert.equal(job.steps[1].uses, './.github/actions/xcode27', `${file} ${id}: Xcode is selected first`);
+  }
+  const action = fs.readFileSync(path.join(__dirname, '..', '.github', 'actions', 'xcode27', 'action.yml'), 'utf8');
+  assert.match(action, /-ge 27/);
+  assert.match(action, /\*\[Bb\]eta\* \]\] && continue/, 'no beta');
+  assert.match(action, /if \[ -z "\$best" \]; then[\s\S]*No Xcode 27 or later[\s\S]*exit 1/);
+  assert.match(action, /sudo xcode-select -s "\$best\/Contents\/Developer"/);
+  assert.match(action, /^\s*xcodebuild -version$/m);
+});
+
+// The selection itself, on a made-up /Applications as the xcode-27 image lays it out (2026-12-16), under the shell
+// GitHub runs a step with (bash -eo pipefail): the newest non-beta 27+, through a symlink-free path, else the error.
+test('the Xcode step picks the newest Xcode 27 that is no beta, and says so when there is none', { skip: process.platform === 'darwin' ? false : 'macOS only: PlistBuddy reads the version' }, () => {
+  const { execFileSync, spawnSync } = require('child_process');
+  const os = require('os');
+  const action = parseYaml(fs.readFileSync(path.join(__dirname, '..', '.github', 'actions', 'xcode27', 'action.yml'), 'utf8'));
+  const step = action.runs.steps[0].run;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xcode27-'));
+  const make = (name, version) => {
+    fs.mkdirSync(path.join(dir, name, 'Contents'), { recursive: true });
+    execFileSync('/usr/libexec/PlistBuddy', ['-c', `Add :CFBundleShortVersionString string ${version}`, path.join(dir, name, 'Contents', 'Info.plist')]);
+  };
+  // Up to the xcode-select: the rest needs sudo. The selected app is the last line it prints.
+  const run = () => spawnSync('bash', ['-eo', 'pipefail', '-c', `${step.split('sudo xcode-select')[0].replaceAll('/Applications/', `${dir}/`)}echo "$best"`], { encoding: 'utf8' });
+  try {
+    make('Xcode_26.6.app', '26.6');
+    let r = run();
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /No Xcode 27 or later on this runner image[^\n]*Xcode_26\.6\.app/);
+    for (const [name, v] of [['Xcode_27.1.app', '27.1'], ['Xcode_27.2.app', '27.2'], ['Xcode_27.3_Release_Candidate.app', '27.3'], ['Xcode_27.10_beta.app', '27.10'], ['Xcode_27.4_Beta.app', '27.4']]) make(name, v);
+    fs.symlinkSync(path.join(dir, 'Xcode_27.1.app'), path.join(dir, 'Xcode.app'));
+    fs.symlinkSync(path.join(dir, 'Xcode_27.3_Release_Candidate.app'), path.join(dir, 'Xcode_27.3.app'));
+    r = run();
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout.trim(), path.join(dir, 'Xcode_27.3_Release_Candidate.app'));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 // The iOS app to TestFlight (#1365, #1409): only by hand on main, after ios.yml's tests of the commit, and the App Store
 // Connect key only in the release environment's job, which archives the Release build that ios.yml checks unsigned.
 test('the iOS app is released to TestFlight only by hand, after its tests, with the key only in the release environment', () => {
@@ -389,7 +441,7 @@ test('the iOS app is released to TestFlight only by hand, after its tests, with 
   assert.equal(wf.jobs.approve.environment, 'release-approval', 'the one approval of the release');
   assert.equal(release.if, undefined, 'a failed test uploads nothing');
   assert.equal(release.environment, 'release');
-  assert.equal(release['runs-on'], 'macos-latest');
+  assert.equal(release['runs-on'], 'xcode-27');
   for (const [id, job] of Object.entries(wf.jobs)) {
     if (id !== 'release') assert.doesNotMatch(JSON.stringify(job), /secrets\./, id);
   }
@@ -446,7 +498,7 @@ echo '  2) ${sha1} "Apple Distribution: Some One (TEAM123)"'
 echo '     2 valid identities found'
 `, { mode: 0o755 });
   fs.writeFileSync(path.join(dir, 'scripts', 'ios-profiles.js'), `require('fs').appendFileSync(${JSON.stringify(log)}, 'ios-profiles ' + process.argv.slice(2).join(' ') + '\\n');
-console.log('BotDot app.botdot uuid-app'); console.log('BotDotShare app.botdot.share uuid-share');
+console.log('BotDot app.botdot uuid-app'); console.log('BotDotNotify app.botdot.notify uuid-notify'); console.log('BotDotShare app.botdot.share uuid-share'); console.log('BotDotWidget app.botdot.widget uuid-widget');
 `);
   fs.writeFileSync(path.join(dir, 'AuthKey.p8'), 'not a key');
   fs.writeFileSync(path.join(dir, 'dist.keychain-db'), '');
@@ -465,7 +517,7 @@ console.log('BotDot app.botdot uuid-app'); console.log('BotDotShare app.botdot.s
   assert.doesNotMatch(archive, /-authenticationKey|allowProvisioningUpdates/);
   assert.deepEqual(rest, [], 'nothing exported or uploaded');
   const spec = fs.readFileSync(path.join(dir, 'ios', 'project-release.yml'), 'utf8');
-  assert.equal(spec.match(/XCFrameworks\/release\/BotdotShared\.xcframework/g).length, 2, 'the app and the share extension');
+  assert.equal(spec.match(/XCFrameworks\/release\/BotdotShared\.xcframework/g).length, 3, 'the app, the share extension and the widget');
   assert.doesNotMatch(spec, /XCFrameworks\/debug|CODE_SIGNING_ALLOWED\[sdk=iphoneos/);
   // An App Store profile carries the production push service; the simulator's project.yml keeps development.
   assert.match(spec, /^ {8}aps-environment: production$/m);
@@ -482,7 +534,7 @@ console.log('BotDot app.botdot uuid-app'); console.log('BotDotShare app.botdot.s
     assert.equal(profiles, `ios-profiles profiles ${path.join(dir, 'ios', 'project-release.yml')} ${sha1} ${profilesDir}`, 'the distribution identity\'s certificate');
     assert.doesNotMatch(archive, /-authenticationKey|allowProvisioningUpdates/, 'signed by hand: nothing to fetch');
     assert.match(archive, / CODE_SIGNING_ALLOWED=YES CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=TEAM123 CODE_SIGN_IDENTITY=0123456789ABCDEF0123456789ABCDEF01234567 OTHER_CODE_SIGN_FLAGS=--keychain \S+dist\.keychain-db /);
-    assert.match(archive, / PROVISIONING_PROFILE_SPECIFIER=\$\(BOTDOT_PROFILE_\$\(TARGET_NAME\)\) BOTDOT_PROFILE_BotDot=uuid-app BOTDOT_PROFILE_BotDotShare=uuid-share$/);
+    assert.match(archive, / PROVISIONING_PROFILE_SPECIFIER=\$\(BOTDOT_PROFILE_\$\(TARGET_NAME\)\) BOTDOT_PROFILE_BotDot=uuid-app BOTDOT_PROFILE_BotDotNotify=uuid-notify BOTDOT_PROFILE_BotDotShare=uuid-share BOTDOT_PROFILE_BotDotWidget=uuid-widget$/);
     assert.equal(rest.length, 1);
     assert.match(rest[0], /^xcodebuild -exportArchive .* -exportOptionsPlist \S+ExportOptions\.plist .*-authenticationKeyID KEY123/);
     const options = fs.readFileSync(path.join(dir, 'ios', 'build', 'release', 'ExportOptions.plist'), 'utf8');
@@ -491,7 +543,7 @@ console.log('BotDot app.botdot uuid-app'); console.log('BotDotShare app.botdot.s
     assert.match(options, /<key>teamID<\/key><string>TEAM123<\/string>/);
     assert.match(options, /<key>signingStyle<\/key><string>manual<\/string>/);
     assert.match(options, /<key>signingCertificate<\/key><string>0123456789ABCDEF0123456789ABCDEF01234567<\/string>/);
-    assert.match(options, /<key>provisioningProfiles<\/key>\s*<dict>\s*<key>app\.botdot<\/key><string>uuid-app<\/string>\s*<key>app\.botdot\.share<\/key><string>uuid-share<\/string>\s*<\/dict>/);
+    assert.match(options, /<key>provisioningProfiles<\/key>\s*<dict>\s*<key>app\.botdot<\/key><string>uuid-app<\/string>\s*<key>app\.botdot\.notify<\/key><string>uuid-notify<\/string>\s*<key>app\.botdot\.share<\/key><string>uuid-share<\/string>\s*<key>app\.botdot\.widget<\/key><string>uuid-widget<\/string>\s*<\/dict>/);
   }
 
   // A keychain named from the caller's folder reaches codesign, which runs in ios/, as an absolute path.

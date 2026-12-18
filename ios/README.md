@@ -56,7 +56,7 @@ BotDot/           the app (app.botdot): the address and sign-in screens, Home (H
                   address; AppSettingsDesk), Settings →
                   Computer (ComputerSettingsView: the account's own boat.dev key, Where, Size, the own PC with its line to
                   paste, polled every 3 s while open; ComputerDesk and ComputerSection), Apps (AppsView: the Composio key, the connected apps and who
-                  uses them, search, Connect opening the sign-in in Safari; AppsDesk), the Board (BoardView: BoardDesk's tiles, taps and Building cards), shared
+                  uses them, search, Connect opening the sign-in in Safari, your own MCP servers with Bots… and Remove; AppsDesk), the Board (BoardView: BoardDesk's tiles, taps and Building cards), shared
                   rooms (RoomsView: RoomsDesk's list, a room's chat and its settings), the account's parts (AccountViews:
                   Delete account, Feedback, the paused account), What's new once after an update (WhatsNewSheet),
                   projects (ProjectView, from Home's switch of spaces, and while one is not running its setup instead,
@@ -76,6 +76,8 @@ BotDot/           the app (app.botdot): the address and sign-in screens, Home (H
                   settings, Feedback and Delete account
 BotDotNotify/     the notification service extension (app.botdot.notify): opens a push's seal (Seal.swift, CryptoKit) with the
                   key in the shared Keychain group (PushKey.swift) and shows botdot's words and buttons; no shared layer
+BotDotWidget/     the home-screen widget (app.botdot.widget, ADR 301): the heads that wait and the Chief's line, as the app
+                  keeps them in the App Group (WidgetShelf, the shared layer's WidgetFollow), read again four times a day
 BotDotTests/      XCTest: Swift reaches the shared layer and gets the Android app's answers, a project's board draws; the
                   extension's opener reads the seals the server made (test/fixtures/push-seals.json)
 ```
@@ -101,12 +103,12 @@ that builds it. A screen added on Android adds its row here. "Left" is part of #
 | `PausedScreen` (`paused`) | an account the admin paused | `PausedView` |
 | `ModelSetupScreen` (`model-setup`) | the first run, while botdot asks for it (`SetupInfo.opensModelSetup`) | `ModelSetupView` in Home's place: the OpenAI project key, ChatGPT with its models to use, Mistral, Google, custom connections and Claude's settings, Other and Unavailable connections, the Chief's name (`ModelConnectionsDesk`) |
 | `HomeScreen` (`home`), `HomeParts` | start | `HomeView`, with search (the members' turns in groups too): Home as `KeypadSections` (`KeySections`, `QuietKey` in `KeypadView.swift`), "Waiting on me", keys that open what waits, the catch-up line (`CatchUpRow`) and note tiles in `BoardCards` |
-| `NeedsYouScreen` (`needs`) | Home's Needs you, the Board | `NeedsYouView` |
+| `NeedsYouScreen` (`needs`) | Home's Needs you, the Board | `NeedsYouView`, with Open chat on a bot's plan for the Chief, and on a login's card the logins saved for other websites (each used after a second question, `OtherLoginConfirm`), what a save replaces and Pick its file |
 | `DashboardScreen` (`dashboard`), `TileBlocks`, `BlockKit` | Home's Board cards | `BoardView` with table and picture blocks (`BoardBlocks`), the colour wheel (`ColorWheel`), drag to move, the Building cards of the apps the Chief builds with Stop, Dismiss and Try again (`BuildingCard`, ADR 354, ADR 360) and a tile's alert bell, with its words in the tile's pop-up and its change sheet (ADR 303) |
 | `InteractivePage`, `PageBlocks` | a page tile, a chat's page link | `ViewerView`: a page in Markdown, an interactive page in its own isolated frame with Full screen, Versions and Download (`InteractivePageView`), from a page tile or a chat's page chip, a page's blocks (`PagePartsView`), read again while it is open |
 | `HomeTilesSheet` | holding Home's Board cards | `HomeTilesView` |
 | `WhatsNewDialog` | after an update | `WhatsNewSheet` |
-| `FeedbackDialog` | Home's ⋯ | `FeedbackView` |
+| `FeedbackDialog` | Home's ⋯ | `FeedbackView`, with My reports (`MyReportsView`), and the Fixed notice once after What's new (`FixedNoticeSheet`) |
 | `ChiefNameQuestion` | the first run | the alert in `HomeView` |
 | `SettingsScreen`: Delete account | Settings | `AccountDeletionView`, from Home's ⋯ until Settings is there |
 | `RoomsScreens`: `RoomsScreen`, `RoomChatScreen`, `RoomSettingsScreen` (`rooms`, `room/{id}`, `room/{id}/settings`) | Home's Rooms row | `RoomsView`, `RoomChatView`, `RoomSettingsView` |
@@ -119,9 +121,10 @@ that builds it. A screen added on Android adds its row here. "Left" is part of #
 | `GroupChatScreen` (`group/{id}`), `GroupSettingsScreen` | Home's group rows | `GroupChatView` (a member's name opening its chat, its step line and footer, the faint "had nothing to add" and no-turn lines, Stop here, "@all" marked in the box and the bubble from `MentionBox.marks` and `tints`, a questions card keeping its unsent answers through `QuestionsBox(of:)` and the shared `GroupReplyView.questionsOf`), `GroupPanelView`; a new group from a bot's chat, its "+" (`NewGroupSheet`) |
 | `ProjectUpdateCardUi` (with `BlockKit`'s levels) | a project update in a bot's chat or the Chief's | `ProjectUpdateCardView`: the head with Board, the status pills, and unfolded Needs you (Open card, Open chat or Reply, faded once it no longer waits), Blockers, Goals, Done, In progress, Decisions, Latest replies and the faint line; what each row does is the shared `ProjectUpdateCard` (`need`, `blocker`, `row`), where it opens Home's `ProjectUpdateWays` |
 | `FilesScreen` (`files/{id}`), `DocumentViewer`, `FileMentionsUi` | chats, settings, Home's ⋯ | `FilesView` with Move to… and Copy to… (`CarryView`), Select with All and the bar of Move, Copy, Share and Delete, Upload folder, the grid with pictures as themselves, New project and a project's Bots… and Delete project in the place menu; `ViewerView` with an HTML file rendered in its sandboxed frame (ADR 281), Export…, Keep up to date and On Board on a page (`PageBarView`), and Save to Google Docs in Export…; a bot's files and folders under "@" in its chat (`Composer`) |
-| `VaultScreen` (`vault`) | Settings | `VaultView`, from Home's ⋯ |
+| `VaultScreen` (`vault`) | Settings | `VaultView`, from Home's ⋯: Bitwarden's setup, unlock, Sync and Lock, ＋ File, ＋ SSH key with its public key to copy, a GitHub App's key, who may use a card, an identity, a key or a file, and Remove the file |
 | `SettingsScreen`: Accounts and keys (`ClaudeSettings`, `ChatgptControls`, the OpenAI project key, Mistral, Google, `ProviderSettings` with `ProviderSetupForm`, `CustomResponsesControls`) | Settings, Models | `AccountsKeysView`: Claude's subscription, sign-in with the pasted code, Sign out, the Anthropic API key, ChatGPT (`ChatgptControls`: Continue with ChatGPT in Safari and the address pasted back, Check connection, Sign out, Allow background work) with the OpenAI project key, Mistral's key, the Google sign-in, other providers (`ProvidersSection`) and custom connections (`CustomConnectionsSection`) (`ModelConnectionsDesk`); the iPhone doesn't catch ChatGPT's redirect itself, as Android does (ADR 346): Safari is in front |
 | `SettingsScreen` (`settings`), `BotSettingsScreen`, `ChiefSettingsScreen`, `JobsScreen`, `SkillsConnectorsScreens` (`skills`, `connectors`), `PagesScreen` (`pages`), `StorageScreen` (`storage`), `KeypadView` | Home, a chat's settings | `SettingsView` with Appearance, Proxy, Backups, Updates' When and Update now, Notifications, Feedback to the developers, Sign-ins and Version (#2333), with Models (`ModelSettingsView`: Selected models, Background model, Bots with their own model or level), Settings → Computer with the boat.dev key, Where, Size and the own PC (`ComputerSettingsView`, Android's `BoatKeyControls` and `OwnPcSettings`), `BotSettingsView`, Home's keys (`KeypadView.swift`), a bot's scheduled jobs (`JobsView`), every bot's pages (`PagesView`), a bot's Apps, Pages, Always approved, Rules you lifted, where its computer is, its own place and machine, a move's progress, See its screen, its skills in detail, Files, May message and its proxy in its settings, Duplicate in a bot's settings (`DuplicateSheet`), Skills (`SkillsView`), Storage (`StorageView`, with Ask the Chief), the Chief's settings behind its chat's gear (`ChiefSettingsView`, with its files) |
-| `LiveScreen`, `BoatScreen` (`screen/{id}`) | a bot's settings, Home's ⋯ | `ScreenView` |
+| `LiveScreen`, `BoatScreen` (`screen/{id}`) | a bot's settings, Home's ⋯ | `ScreenView`, with Reset, Update, and a bot's old computer of its own with Copy its files and Erase it |
 | `ShareScreen` (`share`) | another app's Share | `BotDotShare`, the share extension |
+| `BotWidget` (`widget/`, ADR 301) | the home screen | `BotDotWidget`, the widget extension: the shared `WidgetModel` and `WidgetFollow`, a tap opening the chat through `botdot://widget` |
 | `AppUpdateRow` | Home, Settings | none: the App Store updates the iPhone app |

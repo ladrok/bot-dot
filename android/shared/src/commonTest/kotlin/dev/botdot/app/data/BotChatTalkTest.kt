@@ -60,15 +60,7 @@ class BotChatTalkTest {
     }
 
     /** Waits (the chat's own timers on the test's clock, botdot's answers on real threads) until [done]. */
-    private suspend fun TestScope.until(what: String, done: suspend () -> Boolean) {
-        repeat(400) {
-            if (done()) return
-            advanceTimeBy(50)
-            runCurrent()
-            withContext(Dispatchers.Default) { delay(5) }
-        }
-        fail("never: $what")
-    }
+    private suspend fun TestScope.until(what: String, done: suspend () -> Boolean) = waitUntil(what, advanceBy = 50, done = done)
 
     private fun run(id: String, status: String = "success", prompt: String = "hi", result: String = "ok") =
         """{"id":"$id","botId":"b1","status":"$status","prompt":"$prompt","result":"$result","startedAt":"2026-11-14T09:00:00Z"}"""

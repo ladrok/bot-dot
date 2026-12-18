@@ -63,11 +63,16 @@ struct AccountDeletionView: View {
 }
 
 /// Feedback, from Home's ⋯ menu where the front door takes it: Bug or Feature request and the text, for the admin of this
-/// machine, and up to three screenshots where it takes them. A failed send keeps everything and says why.
+/// machine or botdot's developers ([developers], #1566), and up to three screenshots where it takes them. A failed send
+/// keeps everything and says why. Where the front door lists the owner's reports ([reports], #1568), My reports opens
+/// them over the form, which keeps what was typed.
 struct FeedbackView: View {
     let api: Api
     let shotsOn: Bool
+    let developers: Bool
+    let reports: Bool
     let sent: () -> Void
+    @State private var showReports = false
     @State private var kind = Feedback.Kind.bug
     @State private var text = ""
     @State private var error: String?
@@ -80,7 +85,7 @@ struct FeedbackView: View {
         NavigationStack {
             Form {
                 Section {
-                    Text(Feedback.shared.intro(shotsOn: shotsOn)).foregroundStyle(.secondary)
+                    Text(Feedback.shared.intro(shotsOn: shotsOn, developers: developers)).foregroundStyle(.secondary)
                     Picker("", selection: $kind) {
                         ForEach([Feedback.Kind.bug, Feedback.Kind.feature], id: \.self) { Text($0.label).tag($0) }
                     }
@@ -114,7 +119,11 @@ struct FeedbackView: View {
                     }
                 }
                 if let error { Text(error).foregroundStyle(.red).accessibilityIdentifier("error") }
+                if reports {
+                    Button(tr("My reports")) { showReports = true }.accessibilityIdentifier("my-reports")
+                }
             }
+            .sheet(isPresented: $showReports) { MyReportsView(api: api) }
             .navigationTitle(Feedback.shared.TITLE)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -154,6 +163,71 @@ struct FeedbackView: View {
     }
 
     private func bytes(_ data: Data) -> KotlinByteArray { bytesOf(data: data) }
+}
+
+/// My reports (#1568, ADR 259): what the owner sent to the developers and where each report stands (Sent, Seen, Fixed,
+/// Won't fix), a fixed one with its public issue as a link, and the developers' one line, drawn as text.
+struct MyReportsView: View {
+    let api: Api
+    @State private var mine: Feedback.MyReports?
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if let mine {
+                    if let said = mine.said {
+                        Text(said).foregroundStyle(.red).accessibilityIdentifier("reports-error")
+                    } else if mine.reports.isEmpty {
+                        Text(tr("You have not sent any report yet.")).foregroundStyle(.secondary)
+                    } else {
+                        ForEach(mine.reports, id: \.id) { r in
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack(spacing: 8) {
+                                    Text(r.status.label).fontWeight(.semibold)
+                                    Text(r.sub).foregroundStyle(.secondary)
+                                }
+                                Text(r.text).lineLimit(4)
+                                if let note = r.note { Text(note).foregroundStyle(.secondary) }
+                                if let link = r.issueLink.flatMap(URL.init(string:)) {
+                                    Link(r.issueLabel ?? "", destination: link)
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Text(tr("Loading…")).foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle(tr("My reports"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button(tr("Close")) { dismiss() } }
+            .task { mine = try? await FrontDoorDesk(api: api).myReports() }
+        }
+    }
+}
+
+/// The Fixed notice (#1569, ADR 259): once the account runs the update that fixed a report, once per report, as What's new
+/// is: "Fixed: your report from 3 Nov" and the first words of what the owner wrote, drawn as text. Closed any way, the
+/// notices are seen in every app of the account.
+struct FixedNoticeSheet: View {
+    let reports: [Feedback.Report]
+    let close: () -> Void
+
+    var body: some View {
+        NavigationStack {
+            List(reports, id: \.id) { r in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(r.fixedLine).fontWeight(.semibold)
+                    Text(r.firstWords).foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle(tr("Fixed"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button(tr("Got it"), action: close).accessibilityIdentifier("fixed-got-it") }
+        }
+        .presentationDetents([.medium, .large])
+    }
 }
 
 /// An account the admin paused: the front door's one sentence and its one way out. "Use another account" signs this

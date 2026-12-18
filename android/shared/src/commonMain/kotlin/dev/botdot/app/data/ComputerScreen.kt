@@ -119,6 +119,14 @@ object ComputerScreen {
     /** What the button that starts its own screen reads: the server's word, or the app's. */
     fun startLabel(info: ComputerInfo?): String = info?.screenOff?.start?.ifBlank { null } ?: tr("Start its screen")
 
+    /** Reset (#107): on a running or failed screen, never on the owner's own PC. */
+    fun resets(state: String, info: ComputerInfo?): Boolean = (state == RUNNING || state == ERROR) && info?.kind != "own"
+
+    /** What the screen says once Reset erased it: the account's computer for every bot, or, on a server from before, the bot's own. */
+    fun resetLine(info: ComputerInfo?): String =
+        if (info?.resetsAll == true) tr("The account's computer was erased. The next computer tool of any bot starts it again, fresh.")
+        else tr("Its computer was erased. The next run starts from a fresh desktop.")
+
 }
 
 /** [read]'s answer, or null when it failed; a cancellation goes on. */
@@ -138,7 +146,11 @@ class ScreenDesk(private val api: Api, val botId: String, private val scope: Cor
     private data class Own(val state: String = ComputerScreen.CHECKING, val control: Boolean = false, val info: ComputerInfo? = null,
         val error: String? = null, val notice: String? = null, val noticeId: Int = 0, val closed: Boolean = false,
         /** "I'm done" is on its way: not sent twice. */
-        val handing: Boolean = false)
+        val handing: Boolean = false,
+        /** What happened for a moment on the open screen (a copy, a reset or update that failed); new with each [toastId]. */
+        val toast: String? = null, val toastId: Int = 0) {
+        fun say(text: String) = copy(toast = text, toastId = toastId + 1)
+    }
 
     private val own = MutableStateFlow(Own())
 
@@ -149,7 +161,7 @@ class ScreenDesk(private val api: Api, val botId: String, private val scope: Cor
         o.state, o.control, o.info, o.error,
         url = if (o.state == ComputerScreen.RUNNING) ComputerScreen.url(api, botId, o.control) else null,
         handBack = ComputerScreen.canHandBack(o.state, o.control, features) && !o.handing && !o.closed,
-        notice = o.notice, noticeId = o.noticeId, closed = o.closed,
+        notice = o.notice, noticeId = o.noticeId, closed = o.closed, toast = o.toast, toastId = o.toastId,
     )
 
     /** Opens the screen ([ComputerScreen.open]). */
@@ -168,10 +180,7 @@ class ScreenDesk(private val api: Api, val botId: String, private val scope: Cor
             val o = ComputerScreen.start(api, botId)
             own.update { it.copy(state = o.state, error = o.error) }
             // The server's words read again, as Android's: kept as they were when that read fails.
-            if (o.state == ComputerScreen.RUNNING) {
-                val info = quietly { api.computer(botId) }
-                if (info != null) own.update { it.copy(info = info) }
-            }
+            if (o.state == ComputerScreen.RUNNING) describe()
         }
     }
 
@@ -208,6 +217,77 @@ class ScreenDesk(private val api: Api, val botId: String, private val scope: Cor
 
     /** The cookie the page carries ([ComputerScreen.cookie]). */
     fun cookie(): ComputerScreen.Cookie? = ComputerScreen.cookie(api)
+
+    /** The server's words for the computer read again; kept as they were when that read fails. */
+    private suspend fun describe() {
+        val info = quietly { api.computer(botId) }
+        if (info != null) own.update { it.copy(info = info) }
+    }
+
+    /** What [call] threw, as the screen says it: the server's words, or [otherwise]; null once it went. */
+    private suspend fun failed(otherwise: String, call: suspend () -> Unit): String? = try {
+        call()
+        null
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        e.message ?: otherwise
+    }
+
+    /**
+     * Reset, once the owner said yes to [ScreenState.resetWords]: erases the account's computer for every bot that works on
+     * it, or, on a server from before, the bot's own (#107). A failure leaves the screen as it was and says why.
+     */
+    @Throws(Exception::class)
+    suspend fun reset() {
+        // Checked and claimed in one step: of two taps at once, one sends it.
+        var before: Own? = null
+        own.update {
+            before = if (ComputerScreen.resets(it.state, it.info)) it else null
+            if (before != null) it.copy(state = ComputerScreen.RESETTING, control = false) else it
+        }
+        val was = before ?: return
+        val why = failed(tr("Couldn't reset")) { if (was.info?.resetsAll == true) api.resetAccountComputer() else api.resetComputer(botId) }
+        if (why == null) { own.update { it.copy(state = ComputerScreen.RESET) }; describe() }
+        else own.update { it.copy(state = was.state).say(why) }
+    }
+
+    /** Update, once the owner said yes: the account's computer made again from the newer desktop the server offers. */
+    @Throws(Exception::class)
+    suspend fun update() {
+        var claimed = false
+        own.update {
+            claimed = it.state == ComputerScreen.RUNNING && it.info?.update != null
+            if (claimed) it.copy(state = ComputerScreen.UPDATING, control = false) else it
+        }
+        if (!claimed) return
+        var answer: ComputerChanged? = null
+        val why = failed(tr("Couldn't update")) { answer = api.updateAccountComputer() }
+        val r = answer
+        if (why != null || r == null) { own.update { it.copy(state = ComputerScreen.RUNNING).say(why ?: tr("Couldn't update")) }; return }
+        own.update {
+            val next = it.copy(state = if (r.state == ComputerScreen.RUNNING) ComputerScreen.RUNNING else ComputerScreen.ERROR, error = if (r.updated) it.error else r.error)
+            r.error?.let(next::say) ?: next
+        }
+        describe()
+    }
+
+    /** Copy its files: the home of the bot's old computer of its own into its folder on the account's computer. */
+    @Throws(Exception::class)
+    suspend fun copyOld() {
+        if (own.value.info?.old == null) return
+        var copied = ""
+        val why = failed(tr("Couldn't copy its files")) { copied = api.copyOldComputer(botId).copied }
+        own.update { it.say(why ?: tr("Copied into {place}", "place" to copied)) }
+    }
+
+    /** Erase it, once the owner said yes to [OldComputer.confirm]: the bot's old computer of its own is gone. */
+    @Throws(Exception::class)
+    suspend fun eraseOld() {
+        if (own.value.info?.old == null) return
+        val why = failed(tr("Couldn't erase it")) { api.resetComputer(botId) }
+        if (why == null) describe() else own.update { it.say(why) }
+    }
 }
 
 /**
@@ -225,6 +305,9 @@ data class ScreenState(
     val notice: String?,
     val noticeId: Int,
     val closed: Boolean,
+    /** What happened on the open screen, said for a moment; new with each [toastId]. */
+    val toast: String? = null,
+    val toastId: Int = 0,
 ) {
     val waiting: Boolean get() = state == ComputerScreen.CHECKING || state == ComputerScreen.STARTING
     /** Take control and Stop controlling show only on a running screen. */
@@ -239,4 +322,19 @@ data class ScreenState(
     val startLabel: String get() = ComputerScreen.startLabel(info)
     val controlLabel: String get() = ComputerScreen.controlLabel(control)
     val doneLabel: String get() = tr("I'm done")
+
+    /** Reset shows on a running or failed screen, not on the owner's own PC. */
+    val resets: Boolean get() = ComputerScreen.resets(state, info)
+    /** Reset's question, with [botName] for a server from before that erases the bot's own computer; its yes is never empty. */
+    fun resetWords(botName: String): ComputerWords = (info ?: ComputerInfo()).resetWords(botName).let { it.copy(yes = it.yes.ifBlank { tr("Reset") }) }
+    /** What the screen says once it was erased. */
+    val resetLine: String get() = ComputerScreen.resetLine(info)
+    /** Update's button while a newer desktop is offered and the screen runs; null without it. */
+    val updateLabel: String? get() = info?.update?.takeIf { state == ComputerScreen.RUNNING }?.let { it.yes.ifBlank { tr("Update") } }
+    /** Update's question, in the server's words. */
+    val updateText: String get() = info?.update?.text.orEmpty()
+    /** The bot's old computer of its own, kept and stopped until its files are copied and it is erased (#107). */
+    val old: OldComputer? get() = info?.old
+    val oldCopy: String get() = info?.old?.copy?.ifBlank { null } ?: tr("Copy its files")
+    val oldErase: String get() = info?.old?.erase?.ifBlank { null } ?: tr("Erase it")
 }

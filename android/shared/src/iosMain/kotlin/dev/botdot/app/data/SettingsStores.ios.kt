@@ -166,6 +166,16 @@ class AppsStore(home: HomeStore) {
     @Throws(Exception::class)
     suspend fun removeKey() = desk.removeKey()
 
+    /** One of the owner's MCP servers added: whether botdot kept it. */
+    @Throws(Exception::class)
+    suspend fun addServer(name: String, url: String, key: String): Boolean = desk.addServer(name, url, key)
+
+    @Throws(Exception::class)
+    suspend fun removeServer(id: String) = desk.removeServer(id)
+
+    @Throws(Exception::class)
+    suspend fun setServerBots(id: String, bots: List<String>) = desk.setServerBots(id, bots)
+
     fun close() = scope.cancel()
 }
 

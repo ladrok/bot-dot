@@ -125,7 +125,13 @@ class GroupAskedView(val key: String, val who: ChatWho, val text: String, val re
  * The plan of a member at work, above the message box (docs/api.md, "The plan"; Android's PlanDock): whose it is, the
  * step it is at in words ("step 2 of 4"), what that step does, and every step with its status (Plan.DONE, DOING, TODO).
  */
-class GroupPlanView(val name: String, val color: String, val stepLine: String, val doneLine: String, val now: String, val steps: List<Plan.Step>)
+class GroupPlanView(val name: String, val color: String, val stepLine: String, val doneLine: String, val now: String, val steps: List<Plan.Step>) {
+    private val plan = Plan(steps)
+    /** Open: the steps listed, a long plan's done ones folded until [showDone] ([Plan.shown]). */
+    fun shown(showDone: Boolean): List<Plan.Step> = plan.shown(showDone)
+    /** Open: "4 steps done · show", the row they fold into; null when nothing folds ([Plan.doneRow]). */
+    fun doneRow(showDone: Boolean): String? = plan.doneRow(showDone)
+}
 
 /** A member's reply as it is written (ReplyDraft), in the bubble its reply will have. */
 class GroupDraftView(val runId: String, val bot: Bot?, val name: String, val color: String, val text: String)

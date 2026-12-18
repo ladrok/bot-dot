@@ -23,10 +23,11 @@ class BotChatTest {
         assertFalse(s.running)
     }
 
-    // Nothing listens on port 1 of this device: every send fails at once, before botdot could have taken it.
-    // The chat's own reads run in the test's background, cancelled when it ends.
+    // Nothing answers: every send fails at once, before botdot could have taken it (no real socket: on the iOS
+    // simulator one to a port where nothing listens could hang, #2385). The chat's own reads run in the test's
+    // background, cancelled when it ends.
     private fun TestScope.offline(): BotChat {
-        val api = Api("http://127.0.0.1:1")
+        val api = unreachableApi()
         return BotChat(backgroundScope, api, Store(backgroundScope, MutableStateFlow(api)), emptyFlow(), "b1")
     }
 

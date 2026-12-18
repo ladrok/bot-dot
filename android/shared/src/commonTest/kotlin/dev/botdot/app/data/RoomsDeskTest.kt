@@ -1,15 +1,12 @@
 package dev.botdot.app.data
 
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -60,14 +57,7 @@ class RoomsDeskTest {
     private fun TestScope.hub(s: FakeServer) = RoomsHub(backgroundScope, MutableStateFlow(s.api), MutableStateFlow(VersionInfo(features = listOf("accounts"))), MutableStateFlow(false))
 
     /** Runs what is due until [ready]: the fake front door answers on a thread of its own. */
-    private suspend fun TestScope.until(ready: () -> Boolean) {
-        repeat(400) {
-            runCurrent()
-            if (ready()) return
-            withContext(Dispatchers.Default) { delay(5) }
-        }
-        throw AssertionError("never ready")
-    }
+    private suspend fun TestScope.until(ready: () -> Boolean) = waitUntil("ready") { ready() }
 
     private fun body(t: Took): JsonObject = Api.JSON.parseToJsonElement(t.body).jsonObject
 

@@ -105,3 +105,5 @@ extension ProjectDesk.CheckinResult: @retroactive @unchecked Sendable {}
 extension AnswerViews: @retroactive @unchecked Sendable {}
 extension ViewNode: @retroactive @unchecked Sendable {}
 extension AnswerLiveMemory.Got: @retroactive @unchecked Sendable {}
+extension ModelConnectionsStore: @retroactive @unchecked Sendable {}
+extension ModelConnectionsState: @retroactive @unchecked Sendable {}

@@ -256,6 +256,87 @@ class BoardDeskTest {
         assertTrue(server.sent().any { it.method == "DELETE" && it.path == "/api/dashboard/tiles/g" })
     }
 
+    // The apps the Chief builds onto the Board, or failed to (ADR 354, ADR 360, #2346): one at work, one that failed.
+    private val building = board.dropLast(1) + ""","building":[
+        {"id":"b1","title":"Habit tracker","state":"building","startedAt":"2026-12-18T10:00:00Z","now":{"kind":"write","what":"app.js"},"steps":[{"kind":"read"},{"kind":"odd"},{"kind":"write","what":"index.html"}]},
+        {"id":"b2","ask":"A plant log","state":"failed","error":"It did not start."}]}"""
+
+    @Test fun theAppsTheChiefBuildsAreCardsAboveTheTiles() = runTest {
+        val (store, desk, _) = desk(FakeServer { 200 to building })
+        store.version.set(VersionInfo(features = listOf(TileAsk.FEATURE, AppBuilds.AGAIN)))
+        desk.active(false) // only the reads below: the poll's would race them
+        desk.load()
+        runCurrent()
+        val (b1, b2) = desk.state.value.building
+        assertEquals("Habit tracker", b1.build.name)
+        assertEquals("Building", b1.badge)
+        assertEquals("Stop", b1.endWords)
+        assertEquals("Writing app.js", b1.doing)
+        assertEquals(listOf(BoardBuildStep("Reading the files", false), BoardBuildStep("Writing index.html", false)), b1.steps, "a step it can't say is left out")
+        assertFalse(b1.canTryAgain)
+        assertEquals("1 min", AppBuilds.elapsed(b1.build, kotlin.time.Instant.parse("2026-12-18T10:01:30Z").toEpochMilliseconds()))
+        // Failed: named by its ask, its reason, Dismiss, and Try again on a botdot that builds one again.
+        assertEquals("A plant log", b2.build.name)
+        assertEquals("Not built", b2.badge)
+        assertEquals("Dismiss", b2.endWords)
+        assertEquals("", b2.doing)
+        assertEquals("It did not start.", b2.build.error)
+        assertTrue(b2.canTryAgain)
+        store.version.set(VersionInfo(features = listOf(TileAsk.FEATURE)))
+        runCurrent()
+        assertFalse(desk.state.value.building[1].canTryAgain, "an older botdot has no Try again")
+    }
+
+    @Test fun onAnOlderBotdotTheNewestStepIsTheOneAtWork() = runTest {
+        val (_, desk, _) = desk(FakeServer { 200 to board.dropLast(1) + ""","building":[{"id":"b","title":"Log","steps":[{"kind":"read"},{"kind":"try"}]}]}""" })
+        desk.active(false) // only the reads below: the poll's would race them
+        desk.load()
+        runCurrent()
+        assertEquals(listOf(BoardBuildStep("Reading the files", false), BoardBuildStep("Trying it", true)), desk.state.value.building.single().steps)
+    }
+
+    @Test fun stopDismissAndTryAgainGoToBotdotAndShowAtOnce() = runTest {
+        val (_, desk, server) = desk(FakeServer { t -> if (t.method != "GET" && t.path.contains("/app-builds/b2")) 409 to """{"error":"Not now"}""" else 200 to building })
+        desk.active(false) // only the reads below: the poll's would race them
+        desk.load()
+        runCurrent()
+        assertTrue(desk.endBuild("b1"))
+        assertTrue(server.sent().any { it.method == "DELETE" && it.path == "/api/app-builds/b1" })
+        runCurrent()
+        assertEquals(listOf("b2"), desk.state.value.building.map { it.build.id }, "gone before the Board is read again")
+        // Refused: said, and the card stays as it was.
+        assertFalse(desk.buildAgain("b2"))
+        runCurrent()
+        assertEquals("Not now", desk.state.value.notice)
+        assertTrue(desk.state.value.building.single().build.failed)
+    }
+
+    @Test fun tryAgainPutsTheCardBackAtWork() = runTest {
+        val (_, desk, server) = desk(FakeServer { 200 to building })
+        desk.active(false) // only the reads below: the poll's would race them
+        desk.load()
+        runCurrent()
+        assertTrue(desk.buildAgain("b2"))
+        assertTrue(server.posts().any { it.path == "/api/app-builds/b2/again" })
+        runCurrent()
+        val b2 = desk.state.value.building.single { it.build.id == "b2" }
+        assertEquals("Building", b2.badge)
+        assertNull(b2.build.error)
+    }
+
+    @Test fun aTileWithAnAlertShowsItsBell() = runTest {
+        val alerted = board.replace(""""title":"Temperature",""", """"title":"Temperature","alert":{"op":"above","value":30,"text":"Alerts above 30","passed":true},""")
+            .replace(""""title":"Doorbell",""", """"title":"Doorbell","alert":{"text":""},""")
+        val (_, desk, _) = desk(FakeServer { 200 to alerted })
+        desk.active(false) // only the reads below: the poll's would race them
+        desk.load()
+        runCurrent()
+        val cells = desk.state.value.rows.flatten().associateBy { it.key }
+        assertEquals(TileAlert("Alerts above 30", true), cells.getValue("t3").alert)
+        assertNull(cells.getValue("t2").alert, "an alert without words shows no bell")
+        assertNull(cells.getValue("t1").alert)
+    }
+
     @Test fun aSliderLandsOnItsSteps() {
         val b = Block(type = "slider", min = 10.0, max = 30.0, step = 5.0, unit = "°C")
         assertEquals(20.0, BoardKit.snap(b, 21.9))

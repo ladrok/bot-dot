@@ -63,6 +63,33 @@ final class BoardTests: XCTestCase {
         XCTAssertTrue(HomeTiles.shared.shows(features: ["home-tiles"]))
     }
 
+    /// The apps the Chief builds (ADR 354, ADR 360) and a tile's alert bell (ADR 303) reach Swift as the shared layer's
+    /// cards and cells; a ✕ botdot can't be reached for is refused and the card stays.
+    func testBuildingCardsAndTheAlertBellReachSwift() async throws {
+        let home = HomeStore(api: unreachableApi())
+        let model = BoardModel(home: home)
+        model.start()
+        defer { model.stop() }
+        try await Task.sleep(for: .milliseconds(300)) // as the tiles on home's test: the Store set up first
+        let json = """
+        {"tiles":[{"id":"t","kind":"value","title":"Heat","alert":{"text":"Alerts above 30","passed":true}}],
+         "building":[{"id":"b","title":"Habit tracker","state":"building","now":{"kind":"write","what":"app.js"},"steps":[{"kind":"read"}]}]}
+        """
+        let dash = Api.companion.JSON.decodeFromString(deserializer: Dashboard.companion.serializer(), string: json) as! Dashboard
+        home.store.dashboard.set(v: dash)
+        for _ in 0..<250 where model.state?.building.isEmpty != false { try await Task.sleep(for: .milliseconds(20)) }
+        let b = try XCTUnwrap(model.state?.building.first)
+        XCTAssertEqual(b.build.name, "Habit tracker")
+        XCTAssertEqual(b.badge, "Building")
+        XCTAssertEqual(b.endWords, "Stop")
+        XCTAssertEqual(b.doing, "Writing app.js")
+        XCTAssertEqual(b.steps.map(\.text), ["Reading the files"])
+        XCTAssertEqual(model.state?.rows.flatMap { $0 }.first { $0.key == "t" }?.alert?.text, "Alerts above 30")
+        let ended = await model.endBuild("b")
+        XCTAssertFalse(ended, "no botdot answered")
+        XCTAssertEqual(model.state?.building.count, 1)
+    }
+
     /// The colour wheel: the shared BoardKit's colours and marks, and a swatch's own block found on a tile's face.
     func testTheColourWheelIsTheSharedOne() {
         XCTAssertEqual(BoardKit.shared.wheelHex(x: 1, y: 0.5), "#ff0000")

@@ -13,7 +13,7 @@ final class ChiefTests: XCTestCase {
                       canDismiss: Bool = false, cards: [String] = []) -> ChiefLine {
         ChiefLine(index: 0, role: role, text: text, error: nil, files: [], from: from, team: team, teamColor: "#1d9e75",
                   project: team == nil ? nil : "Spring beds", rates: rates, rating: rating, pending: false, time: "09:00",
-                  suggests: suggests, declined: declined, questions: questions, choices: choices, chips: chips, mail: mail, pages: pages, about: nil,
+                  suggests: suggests, declined: declined, questions: questions, choices: choices, questionsOf: nil, chips: chips, mail: mail, pages: pages, about: nil,
                   steered: steered, prepared: prepared, facts: facts, quickAnswers: quickAnswers, yes: yes, canDismiss: canDismiss,
                   dismissed: false, cards: cards)
     }

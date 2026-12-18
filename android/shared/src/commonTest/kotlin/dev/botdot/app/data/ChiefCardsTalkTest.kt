@@ -154,6 +154,23 @@ class ChiefCardsTalkTest {
         assertEquals("""{"dismissed":true}""", fake.bodiesOf("PUT /chief/chats/c1/messages/0/choices-dismissed").single())
     }
 
+    @Test fun theQuestionsCardIsNamedByItsChatAndMessageAsOnAndroid() = runTest {
+        val fake = FakeBotdot(emptyList()) { _, path, _ ->
+            when (path) {
+                "/chief" -> 200 to """{"chats":[{"id":"c1","title":"Plan"}]}"""
+                "/chief/chats/c1" -> 200 to """{"id":"c1","messages":[{"role":"chief","text":"Earlier","questions":["Why?"],"at":"2026-12-18T08:00:00Z"},
+                    {"role":"chief","text":"Two things","questions":["When?","Where?"],"at":"2026-12-18T09:00:00Z"}],"total":2}"""
+                else -> 404 to "{}"
+            }
+        }
+        val desk = desk(fake)
+        desk.start()
+        until("read") { desk.state.value.messages.size == 2 }
+        val (older, newest) = desk.state.value.messages
+        assertEquals("chief:c1:2026-12-18T09:00:00Z", newest.questionsOf, "its unsent answers are kept under this name (CardDrafts)")
+        assertEquals(null, older.questionsOf, "a closed card has no box")
+    }
+
     @Test fun anAnsweredMessageHasNoButtons() = runTest {
         val fake = FakeBotdot(emptyList()) { _, path, _ ->
             when (path) {

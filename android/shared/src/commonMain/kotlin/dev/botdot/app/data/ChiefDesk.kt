@@ -50,6 +50,11 @@ data class ChiefLine(
     val questions: List<String> = emptyList(),
     /** Each question's choices, drawn under its box (empty for one without). */
     val choices: List<List<String>> = emptyList(),
+    /**
+     * The name of its questions' card, under which the owner's unsent answers are kept (CardDrafts): its chat and when it
+     * was written, as Android's Chief chat names it; null without a card.
+     */
+    val questionsOf: String? = null,
     /** What it did while replying, a chip each; the bot whose run wrote a mail draft is in the draft's card instead. */
     val chips: List<ChiefChip> = emptyList(),
     /** A mail draft under the Chief's reply, its card; null for none. */
@@ -796,6 +801,7 @@ class ChiefDesk(
                     l.copy(
                         questions = m.questions.orEmpty(),
                         choices = m.questions.orEmpty().indices.map { q -> m.questionChoices?.getOrNull(q).orEmpty() },
+                        questionsOf = if (m.questions.isNullOrEmpty()) null else chiefQuestionsOf(c.id, m.at),
                         quickAnswers = m.choices.orEmpty(),
                         yes = m.yes ?: -1,
                         canDismiss = !m.choices.isNullOrEmpty() && hasChoicesDismiss(features),
@@ -829,6 +835,12 @@ class ChiefDesk(
         const val TAIL = 6 // the last few can still change (a reply finishing, its actions)
     }
 }
+
+/**
+ * The name of the questions' card under the Chief's message written [at] in chat [chatId], under which the owner's
+ * unsent answers are kept (CardDrafts): one for both phones.
+ */
+fun chiefQuestionsOf(chatId: String, at: String?): String = "chief:$chatId:${at.orEmpty()}"
 
 /** How the Chief's chat draws [m], the message at [index] of the whole chat ([draft]: a pending reply's so far). */
 internal fun chiefLine(m: ChiefMessage, index: Int, draft: String, features: Collection<String>?, bots: List<Bot> = emptyList()): ChiefLine {

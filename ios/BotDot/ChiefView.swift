@@ -374,7 +374,7 @@ struct ChiefRow: View {
                     Choices(choices: line.quickAnswers, yes: Int(line.yes), color: ChiefColorKt.CHIEF_COLOR,
                             canDismiss: line.canDismiss, dismissed: line.dismissed, onAnswer: onChoose, onDismiss: onDismissChoices)
                 }
-                if !line.questions.isEmpty { QuestionsBox(questions: line.questions, choices: line.choices, onSend: onAnswer) }
+                if !line.questions.isEmpty { QuestionsBox(questions: line.questions, choices: line.choices, of: line.questionsOf, onSend: onAnswer) }
                 if !line.time.isEmpty || line.rates {
                     HStack(spacing: 12) {
                         if !line.time.isEmpty { Text(line.time).font(.caption2).foregroundStyle(.tertiary) }

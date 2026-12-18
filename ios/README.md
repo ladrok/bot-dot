@@ -22,7 +22,7 @@ BotDot/           the app (app.botdot): the address and sign-in screens, Home (H
                   KeySections, QuietKey), a category folded by a tap on its heading, a key that says Needs you opening
                   what waits, press, hold and drag a key to its place, the catch-up line over the Chief's field, pull to refresh), Needs you (NeedsYouView: the shared
                   layer's cards, NeedsDesk, with their buttons), a bot's chat (ChatView: its replies' Markdown, the live
-                  feed, send, Stop, waiting messages, files from Photos and Files, a failed send back in the box; a file
+                  feed, send, Stop, waiting messages with Steer, notes waiting, watches, folds (ChatParts), the empty chat, files from Photos and Files, a failed send back in the box; a file
                   path in a reply opens in the viewer, MarkdownView(paths:); quick-answer choices and question boxes,
                   QuestionsBox, under the reply that asks, each answering its run), the Chief's chat (ChiefView: its
                   conversations and the latest three under its header, what each message is about, 👍/👎 under the Chief's unasked messages, a bot's

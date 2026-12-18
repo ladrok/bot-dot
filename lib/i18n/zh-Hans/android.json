@@ -785,5 +785,6 @@
   "Automatic choice": "自动选择",
   "Not available": "不可用",
   "Reading the files": "正在读取文件",
-  "Available to this bot": "此机器人可用的功能"
+  "Available to this bot": "此机器人可用的功能",
+  "Width of the list": "列表宽度"
 }

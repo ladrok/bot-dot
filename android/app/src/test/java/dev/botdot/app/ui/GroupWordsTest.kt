@@ -1,5 +1,7 @@
 package dev.botdot.app.ui
 
+import dev.botdot.app.data.SettingsPanel
+import dev.botdot.app.data.Panel
 import dev.botdot.app.data.without
 import dev.botdot.app.data.ListLayout
 import dev.botdot.app.data.Api

@@ -201,6 +201,7 @@ private struct ChiefChat: View {
         }
         .onDisappear { needs?.stop(); needs = nil }
         .modifier(NoticeOverlay(notice: model.state?.notice, count: Int(model.state?.noticeCount ?? 0)))
+        .modifier(NoticeOverlay(notice: model.voice?.notice.text, count: model.voice?.notice.count ?? 0))
     }
 
     /// A message's row: its conversation and its place in the whole chat.

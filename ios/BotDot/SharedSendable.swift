@@ -104,3 +104,6 @@ extension CardEdit.Target: @retroactive @unchecked Sendable {}
 extension ProjectDesk.CheckinResult: @retroactive @unchecked Sendable {}
 extension ModelConnectionsStore: @retroactive @unchecked Sendable {}
 extension ModelConnectionsState: @retroactive @unchecked Sendable {}
+extension VoiceSetup: @retroactive @unchecked Sendable {}
+extension VoiceInfo: @retroactive @unchecked Sendable {}
+extension VoiceList: @retroactive @unchecked Sendable {}

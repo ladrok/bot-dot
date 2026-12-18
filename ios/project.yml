@@ -55,6 +55,8 @@ targets:
         # Export compliance (#1365): the app's encryption is Apple's own (HTTPS, the Keychain, CryptoKit for a push's
         # seal), which is exempt, so App Store Connect asks no question for each TestFlight build.
         ITSAppUsesNonExemptEncryption: false
+        # A voice conversation (ADR 328, #2334): the microphone goes to ElevenLabs' speech to text while one goes.
+        NSMicrophoneUsageDescription: botdot listens while you talk to a bot or the Chief of Staff in a voice conversation.
         # The front door's sign-in hands back to botdot://signed-in?code=… (ASWebAuthenticationSession takes it first).
         CFBundleURLTypes:
           - CFBundleURLName: app.botdot.sign-in

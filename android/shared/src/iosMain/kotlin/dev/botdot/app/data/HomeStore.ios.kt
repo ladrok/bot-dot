@@ -12,6 +12,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -257,6 +258,17 @@ class HomeStore(val api: Api) {
         scope.launch { feed.events.collect { store.handle(it) } }
     }
 
+    /** The owner's voice setup (ADR 328): whether the voice button is drawn, and Settings → Voice conversation. */
+    val voice: VoiceSetup by lazy { VoiceSetup(scope, api, store) }
+
+    /** The voice conversation of the bot's chat [chat] (ADR 328). */
+    fun voiceCall(chat: BotChat): VoiceCallDesk =
+        VoiceCallDesk(scope, voice, chat.state.map { it.voiceChat() }, chat.drafted, chat.lined) { text, unsaid -> chat.sendSpoken(text, unsaid) }
+
+    /** The voice conversation of the Chief's chat [desk]. */
+    fun voiceCall(desk: ChiefDesk): VoiceCallDesk =
+        VoiceCallDesk(scope, voice, desk.state.map { it.voice }, desk.drafted, desk.lined) { text, unsaid -> desk.sendSpoken(text, unsaid) }
+
     /**
      * The app came to front ([on]) or went behind: the feed connects, resuming after the last event it saw, or drops
      * its connection. A connection that may be half-open after the phone slept is opened anew.
@@ -268,6 +280,12 @@ class HomeStore(val api: Api) {
 
     /** The app is in front ([live]): only then does a chat on screen count as read. */
     private val inFront = MutableStateFlow(false)
+
+    init {
+        // The voice setup is read as the app comes to front and when botdot's features are known (Android's BotDotApp).
+        scope.launch { combine(store.version.value, inFront) { _, front -> front }.collectLatest { front -> if (front) voice.refresh() } }
+    }
+
     /** How botdot tells this app's report from another's on the same chat: made up at each start. */
     private val appId = Unread.appId(Random, "ios")
 

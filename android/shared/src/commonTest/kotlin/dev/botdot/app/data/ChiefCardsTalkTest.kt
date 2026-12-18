@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -40,6 +41,7 @@ class ChiefCardsTalkTest {
 
     private fun TestScope.desk(fake: FakeBotdot): ChiefDesk {
         val store = Store(backgroundScope, MutableStateFlow(fake.api))
+        runCurrent() // the Store takes its botdot first, which clears what it holds: what is set here comes after
         store.version.set(VersionInfo(features = fake.features))
         return ChiefDesk(backgroundScope, fake.api, store, emptyFlow())
     }

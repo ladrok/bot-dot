@@ -60,6 +60,7 @@ class ChiefDeskTalkTest {
             }
         }
         val store = Store(backgroundScope, MutableStateFlow(fake.api))
+        runCurrent() // the Store takes its botdot first, which clears what it holds: what is set here comes after
         store.version.set(VersionInfo(features = emptyList()))
         val desk = ChiefDesk(backgroundScope, fake.api, store, emptyFlow())
         desk.start()
@@ -84,6 +85,7 @@ class ChiefDeskTalkTest {
             }
         }
         val store = Store(backgroundScope, MutableStateFlow(fake.api))
+        runCurrent() // the Store takes its botdot first, which clears what it holds: what is set here comes after
         store.version.set(VersionInfo(features = emptyList()))
         val desk = ChiefDesk(backgroundScope, fake.api, store, emptyFlow(), startChat = "c2")
         desk.start()
@@ -95,6 +97,7 @@ class ChiefDeskTalkTest {
 
     private fun TestScope.desk(fake: FakeBotdot): ChiefDesk {
         val store = Store(backgroundScope, MutableStateFlow(fake.api))
+        runCurrent() // the Store takes its botdot first, which clears what it holds: what is set here comes after
         store.version.set(VersionInfo(features = emptyList()))
         return ChiefDesk(backgroundScope, fake.api, store, emptyFlow())
     }
@@ -303,6 +306,7 @@ class ChiefDeskTalkTest {
         val plans = PlanMemory()
         fun desk(chat: String?): ChiefDesk {
             val store = Store(backgroundScope, MutableStateFlow(fake.api))
+            runCurrent() // the Store takes its botdot first, which clears what it holds: what is set here comes after
             store.version.set(VersionInfo(features = emptyList()))
             return ChiefDesk(backgroundScope, fake.api, store, emptyFlow(), chat, plans)
         }

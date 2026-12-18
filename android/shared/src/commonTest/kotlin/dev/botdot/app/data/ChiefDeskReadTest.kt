@@ -55,6 +55,7 @@ class ChiefDeskReadTest {
 
     private fun TestScope.desk(fake: FakeBotdot): ChiefDesk {
         val store = Store(backgroundScope, MutableStateFlow(fake.api))
+        runCurrent() // the Store takes its botdot first, which clears what it holds: what is set here comes after
         store.version.set(VersionInfo(features = listOf("unread")))
         val reading = ReadReport(backgroundScope, MutableStateFlow(true), MutableStateFlow(true), post = { fake.api.read("test", it) })
         return ChiefDesk(backgroundScope, fake.api, store, emptyFlow(), null, PlanMemory(), reading)

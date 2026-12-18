@@ -377,7 +377,7 @@ fun DashboardScreen(app: BotDotApp, onBot: (String) -> Unit, onNeeds: () -> Unit
                     }
                 }
                 val colorOf = { t: Tile -> tileColor(t, d?.tiles.orEmpty(), bots) }
-                items(rows.toList(), key = { it }, span = { k -> GridItemSpan(if (k.contains(':') || ctl(k)) maxLineSpan else tilesById[k]?.let { if (AppCards.isApp(server?.features, it)) maxOf(BoardKit.span(it, maxLineSpan), minOf(2, maxLineSpan)) else BoardKit.span(it, maxLineSpan) } ?: maxLineSpan) }) { k ->
+                items(rows.toList(), key = { it }, span = { k -> GridItemSpan(if (k.contains(':') || ctl(k)) maxLineSpan else tilesById[k]?.let { if (AppCards.isApp(server?.features, it)) AppCards.span(it, maxLineSpan) else BoardKit.span(it, maxLineSpan) } ?: maxLineSpan) }) { k ->
                     val i = rows.indexOf(k)
                     val firstRow = ctl(k) && !ctl(rows.getOrNull(i - 1) ?: "")
                     val lastRow = ctl(k) && !ctl(rows.getOrNull(i + 1) ?: "")

@@ -15,6 +15,15 @@ final class NeedsYouModel {
         store = NeedsYouStore(home: home)
     }
 
+    /// The cards that wait inside the chat [chat] ("chief", a bot's id, "group:<id>"; Android's ChatNeeds): `cards` at its
+    /// end, `named` for the messages that name them (ChatNeedsView).
+    init(home: HomeStore, chat: String) {
+        store = NeedsYouStore(home: home, chat: chat)
+    }
+
+    /// In a chat: the cards its messages name, which stand under them and not at its end.
+    func namedHere(_ ids: [String]) { store.namedHere(ids: ids) }
+
     func start() {
         guard watching == nil else { return }
         watching = store.watch { [weak self] state in

@@ -53,9 +53,9 @@ class NeedsDeskTest {
         suspend fun posts(): List<Sent> = sent().filter { it.method == "POST" }
     }
 
-    private fun TestScope.desk(on: Api = api): Pair<Store, NeedsDesk> {
+    private fun TestScope.desk(on: Api = api, chat: String? = null): Pair<Store, NeedsDesk> {
         val store = Store(backgroundScope, MutableStateFlow(null))
-        val desk = NeedsDesk(store, on, backgroundScope) { "13:52" }
+        val desk = NeedsDesk(store, on, backgroundScope, chat) { "13:52" }
         store.version.set(VersionInfo(features = listOf(VaultTypes.FEATURE)))
         store.chief.set(ChiefOverview())
         store.dashboard.set(Dashboard())
@@ -514,5 +514,64 @@ class NeedsDeskTest {
         assertEquals(listOf("u2"), list.map { it.id })
         assertEquals(true, list.single().busy)
         assertNull(list.single().actLabel, "its buttons are its own, not one main button")
+    }
+
+    // ---------- in a chat (Android's ChatNeeds) ----------
+
+    @Test fun aBotsChatHasItsOwnCardsUnnamedWithItsSuggestionAndNoApproveAll() = runTest {
+        val (store, desk) = desk(chat = "coder")
+        store.bots.set(listOf(
+            bot("""{"id":"coder","name":"Coder","jobs":[{"id":"1","name":"Digest","approved":false,"prompt":"Sum up the news"},{"id":"2","name":"Summary","approved":false,"prompt":"Sum up the mail"}]}"""),
+            bot("""{"id":"mail","name":"Mail","jobs":[{"id":"3","name":"Sort","approved":false,"prompt":"Sort the mail"}]}"""),
+        ))
+        store.dashboard.set(Dashboard(
+            pending = listOf(Tile("t1", title = "Disk", bot = "coder", approved = false, changedBy = "bot")),
+            suggestions = listOf(TileSuggestion("s1", bot = "coder", reason = "You check it daily", tile = SuggestedTile(title = "Weather")), TileSuggestion("s2", bot = "mail")),
+        ))
+        store.chief.set(ChiefOverview(chats = listOf(Api.JSON.decodeFromString(ChiefChatSummary.serializer(), """{"id":"c1","title":"Plan","waiting":{"text":"Do it","from":{"id":"coder","name":"Coder"}}}"""))))
+        store.needs.set(Needs())
+        runCurrent()
+        val s = desk.state.value
+        // Its jobs, then its suggestion, then the tile it asked for; another bot's job and the plan are not here.
+        assertEquals(listOf("j:coder:1", "j:coder:2", "s:s1", "t:t1"), s.cards.map { it.key })
+        assertTrue(s.cards.all { it.who == null }, "in a bot's chat a card needs no name")
+        val suggestion = s.cards[2]
+        assertEquals("Put “Weather” on your Board?", suggestion.title)
+        assertEquals("You check it daily", suggestion.meta)
+        assertEquals(listOf("No", "Add"), suggestion.buttons.map { it.label })
+        assertNull(s.approveAll)
+        assertNull(s.allDone)
+    }
+
+    @Test fun theChiefsChatNamesTheBotAndLeavesWhatAMessageNamesToThatMessage() = runTest {
+        val (store, desk) = desk(chat = "chief")
+        store.bots.set(listOf(bot("""{"id":"coder","name":"Coder","jobs":[{"id":"1","name":"Digest","approved":false,"prompt":"Sum up","changedBy":"chief"}]}""")))
+        store.needs.set(Needs(
+            asks = listOf(ask("""{"id":"a1","kind":"chief-action","title":"Send it"}"""), ask("""{"id":"a2","kind":"permission","permission":"web","bot":{"id":"coder","name":"Coder"}}""")),
+            requests = listOf(LoginRequest("r1", site = "github.com", from = "chief")),
+        ))
+        desk.namedHere(listOf("a1", "a2"))
+        runCurrent()
+        val s = desk.state.value
+        assertEquals(listOf("r:r1", "j:coder:1"), s.cards.map { it.key })
+        assertEquals("Coder", s.cards[1].who?.name)
+        // Under the message that names them: a1, the Chief's own, and a2 too, though it stands in Coder's chat.
+        assertEquals(listOf("a:a1", "a:a2"), NamedCards.of(s.named, listOf("a1", "a2")).map { it.key })
+        assertNull(s.named.first { it.key == "a:a1" }.who, "the Chief's own card names no one in its chat, as on Android")
+    }
+
+    @Test fun aCardAnsweredInAChatLeavesItsEndAndStaysFadedUnderItsMessage() = runTest {
+        val botdot = FakeBotdot { 200 to "{}" }
+        val (store, desk) = desk(botdot.api, chat = "b")
+        store.bots.set(emptyList())
+        store.needs.set(Needs(asks = listOf(ask(permission))))
+        runCurrent()
+        assertEquals(listOf("a:a1"), desk.state.value.cards.map { it.key })
+        desk.press("a:a1", NeedsDesk.YES)
+        runCurrent()
+        assertTrue(desk.state.value.cards.isEmpty(), "at the end of the chat it just leaves (#2099)")
+        val faded = NamedCards.of(desk.state.value.named, listOf("a1")).single()
+        assertEquals("d:a:a1", faded.key)
+        assertTrue(faded.done)
     }
 }

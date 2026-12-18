@@ -140,10 +140,9 @@ import dev.botdot.app.data.memoryCard
 import dev.botdot.app.data.OtherLogin
 import dev.botdot.app.data.LoginReplaces
 import dev.botdot.app.data.OtherLogins
-import dev.botdot.app.data.standsInChat
 import dev.botdot.app.data.CardGroups
+import dev.botdot.app.data.ChatPlace
 import dev.botdot.app.data.GroupRef
-import dev.botdot.app.data.groupOfChat
 import dev.botdot.app.data.ToolCard
 import dev.botdot.app.data.AskAct
 import dev.botdot.app.data.actLabel
@@ -477,23 +476,21 @@ fun ChatNeeds(app: BotDotApp, scope: String, only: Set<String>? = null, except: 
         answered()
     }
 
-    val chief = scope == "chief"
-    val group = groupOfChat(scope)
+    // Which cards stand at the end of this chat: decided once for Android and iOS (ChatPlace).
+    val place = remember(scope) { ChatPlace(scope) }
     // In a bot's chat it's all that bot's: no need to name it. In the Chief's, say which bot a job is for; in a
     // group's, which member asked.
-    val whoOf = { b: Bot? -> if (chief || group != null) b?.named() else null }
-    // A card asked in a group stands at the end of that group's chat, and in no other.
-    val here = { asked: GroupRef? -> chatCards(scope, asked) }
+    val whoOf = { b: Bot? -> if (place.names) b?.named() else null }
     val jobs = if (only != null) emptyList() else jobsLeft(bots.flatMap { b -> b.jobs.filter { it.waits }.map { b to it } }
-        .filter { (b, j) -> here(cardGroups[CardGroups.jobKey(b.id, j.id)]) && (group != null || if (chief) j.askedBy == "chief" else b.id == scope && j.askedBy != "chief") }, decided.map { it.key })
-    val mems = if (chief || only != null) emptyList() else memory.filter { here(it.group) && (group != null || it.botId == scope) && decided.none { d -> d.key == "m:${it.id}" } }
+        .filter { (b, j) -> place.job(b, j, cardGroups[CardGroups.jobKey(b.id, j.id)]) }, decided.map { it.key })
+    val mems = if (only != null) emptyList() else memory.filter { place.memory(it) && decided.none { d -> d.key == "m:${it.id}" } }
     // Under a message that names cards (`only`, ADR 252): those cards alone, wherever they stand. At the end of the
     // chat: none of the cards a message of it names (`except`), which stand under that message.
-    val myAsks = asks.filter { a -> (if (only != null) a.id in only else a.standsInChat(scope) && a.id !in except) && decided.none { it.key == "a:${a.id}" } }
-    val reqs = requests.filter { r -> (if (only != null) r.id in only else here(r.group) && (group != null || r.standsInChat(chief, scope)) && r.id !in except) && decided.none { it.key == "r:${r.id}" } }
+    val myAsks = asks.filter { a -> (if (only != null) a.id in only else place.ask(a, except)) && decided.none { it.key == "a:${a.id}" } }
+    val reqs = requests.filter { r -> (if (only != null) r.id in only else place.request(r, except)) && decided.none { it.key == "r:${r.id}" } }
     // A locked Bitwarden stands in the chat of the bot that waits for it, where it is unlocked.
     val locked = bw?.configured == true && bw.unlocked == false
-    val bwHere = locked && only == null && !chief && group == null && bw?.wantedBy?.id == scope
+    val bwHere = only == null && place.bitwarden(bw)
     // A login's or a payment's answer: its card leaves at once, as the other cards' do.
     fun answerRequest(r: LoginRequest, done: String, block: suspend () -> Unit) = cs.launch {
         runCatching { block() }
@@ -502,8 +499,8 @@ fun ChatNeeds(app: BotDotApp, scope: String, only: Set<String>? = null, except: 
         load()
         answered()
     }
-    val mySuggestions = if (only != null || chief || group != null) emptyList() else suggestions.filter { x -> x.bot == scope && decided.none { it.key == "s:${x.id}" } }
-    val myTiles = if (only != null) emptyList() else tilesLeft(tiles.filter { t -> here(cardGroups[CardGroups.tileKey(t.id)]) && (group != null || if (chief) t.askedBy != "bot" else t.bot == scope && t.askedBy == "bot") }, decided.map { it.key })
+    val mySuggestions = if (only != null) emptyList() else suggestions.filter { x -> place.suggestion(x) && decided.none { it.key == "s:${x.id}" } }
+    val myTiles = if (only != null) emptyList() else tilesLeft(tiles.filter { t -> place.tile(t, cardGroups[CardGroups.tileKey(t.id)]) }, decided.map { it.key })
     var scriptWarning by remember { mutableStateOf<Pair<Bot, Job>?>(null) }
     fun alwaysJob(b: Bot, j: Job) = decide(jobKey(b, j), jobCard(j).title, true, tr("Always approved")) { api!!.approveJob(b.id, j.id, true, always = true) }
     scriptWarning?.let { (b, j) ->
@@ -527,7 +524,7 @@ fun ChatNeeds(app: BotDotApp, scope: String, only: Set<String>? = null, except: 
             else BitwardenCard(bw, null, unlockError) { pw -> api?.let { app.unlockBitwarden(it, pw) } }
         }
         reqs.forEach { r ->
-            val shown = chief || group != null
+            val shown = place.names
             val who = if (r.bot == null && r.from == "chief") chiefNamed() else named(bots.firstOrNull { it.id == r.bot?.id }, r.bot?.name ?: tr("A bot"), null)
             val botName = r.bot?.name ?: tr("The bot")
             if (r.kind == "card") CardRequest(r, who.takeIf { shown },
@@ -550,12 +547,12 @@ fun ChatNeeds(app: BotDotApp, scope: String, only: Set<String>? = null, except: 
         }
         mems.forEach { m ->
             val card = memoryCard(m, features)
-            MemoryApproval(card, if (group != null) whoOf(bots.firstOrNull { it.id == m.botId }) else null,
+            MemoryApproval(card, if (place.group != null) whoOf(bots.firstOrNull { it.id == m.botId }) else null,
                 onApprove = { decide("m:${m.id}", card.title, true) { api!!.settleMemoryChange(m.id, true) } },
                 onDecline = { decide("m:${m.id}", card.title, false) { api!!.settleMemoryChange(m.id, false) } })
         }
         // In the Chief's chat the card of a tool, and of a changed bot, says which bot it is for, as it looks now.
-        val askWho = { a: Ask -> if (chief || group != null) a.bot?.let { named(bots.firstOrNull { b -> b.id == it.id }, it.name, it.color) } else null }
+        val askWho = { a: Ask -> if (place.names) a.bot?.let { named(bots.firstOrNull { b -> b.id == it.id }, it.name, it.color) } else null }
         val oneAsk: @Composable (Ask) -> Unit = { a ->
             AskApproval(a, askWho(a), reveal = { api!!.askSecret(a.id) }) { title, yes, label, always, all -> decide("a:${a.id}", title, yes, label) { api!!.answerAsk(a.id, yes, always, all) } }
         }
@@ -593,7 +590,7 @@ fun ChatNeeds(app: BotDotApp, scope: String, only: Set<String>? = null, except: 
  * the group it was [asked] in goes: a card asked in a group stands in that group's chat alone, and a card asked
  * anywhere else in no group's (docs/api.md, "A card and a question in a group").
  */
-internal fun chatCards(scope: String, asked: GroupRef?): Boolean = groupOfChat(scope) == asked?.id
+internal fun chatCards(scope: String, asked: GroupRef?): Boolean = ChatPlace(scope).here(asked)
 
 // ---------- the cards ----------
 

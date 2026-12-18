@@ -9,13 +9,20 @@ import kotlinx.coroutines.launch
  * Needs you on the iPhone, for the botdot of [home]: its [NeedsDesk] on the same shared [Store] as Home, and the live
  * feed while the screen is open, so that a card answered elsewhere, or withdrawn by its bot, goes from the list as it
  * does on Android. [watch] hands the screen a new [NeedsState] after every change, on the main thread. [close] it when
- * the screen goes.
+ * the screen goes. With a [chat], the same for the cards that wait inside that chat.
  */
-class NeedsYouStore(home: HomeStore) {
+class NeedsYouStore(home: HomeStore, chat: String?) {
+    /** Needs you, every card. */
+    constructor(home: HomeStore) : this(home, null)
+
     private val scope = MainScope()
     private val store = home.store
     private val api = home.api
-    private val desk = NeedsDesk(store, api, scope) { shortClock(it) }
+    // With a chat ("chief", a bot's id, "group:<id>"): the cards at its end and those its messages name (Android's ChatNeeds).
+    private val desk = NeedsDesk(store, api, scope, chat) { shortClock(it) }
+
+    /** In a chat: the ids of the cards its messages name ([NamedCards.all]), which stand under them and not at its end. */
+    fun namedHere(ids: List<String>) = desk.namedHere(ids)
 
     init {
         // The live feed: a card answered elsewhere, or withdrawn by its bot, goes from the list.

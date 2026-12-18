@@ -4,6 +4,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -179,6 +183,11 @@ data class ChiefState(
     val plan: DockPlan? = null,
     /** Its replies as a voice conversation sees them (ADR 328). */
     val voice: VoiceChat = VoiceChat.EMPTY,
+    /**
+     * The "New" line ([ChiefDesk.arrive]): drawn above the message at this place in the whole chat ([ChiefLine.index]),
+     * the one botdot named or the next one loaded; null for none.
+     */
+    val newAt: Int? = null,
 )
 
 /**
@@ -199,8 +208,8 @@ class ChiefDesk(
     private val plans: PlanMemory = PlanMemory(),
     /**
      * Where the chat on screen is told to botdot, which reads it everywhere (ADR 005); null: nowhere. Only the
-     * conversation picked, once its messages are drawn and while it is on screen ([start] to [stop]): one that failed
-     * to load and shows Try again keeps its new replies, as on Android (#2296).
+     * conversation picked, once its "New" line is placed ([arrive]) and its messages are drawn, while it is on screen
+     * ([start] to [stop]): one that failed to load and shows Try again keeps its new replies, as on Android (#2296).
      */
     private val reading: ReadReport? = null,
 ) {
@@ -240,6 +249,9 @@ class ChiefDesk(
     // The chat told to [reading] as on screen, and its new replies as the list last had them.
     private var reported: String? = null
     private var reportedUnread = 0
+    // The conversation whose "New" line is placed ([arrive]): only then is it reported. And the place the line is at.
+    private var arrived: String? = null
+    private var newFirst: Int? = null
     private val _drafted = MutableSharedFlow<VoiceDraft>(extraBufferCapacity = 64)
     /** Every draft of the reply being written as its stream sends it, none missed or merged (a voice conversation speaks them, ADR 328). */
     val drafted: SharedFlow<VoiceDraft> = _drafted
@@ -293,6 +305,8 @@ class ChiefDesk(
         stream?.cancel()
         stream = null
         following = null
+        arrived = null // left: no longer on screen, and its line goes (placed again when it arrives)
+        newFirst = null
         report()
         keep()
     }
@@ -334,6 +348,8 @@ class ChiefDesk(
         confirmed = false
         loaded = id == null || chat != null
         failed = null
+        newFirst = null // another chat: the line was the one before's, and this one is placed when it arrives
+        arrived = null
         cardKeys.clear()
         follow()
         publish()
@@ -543,6 +559,66 @@ class ChiefDesk(
             follow()
         }.onFailure { say(it.message ?: tr("Couldn't load")) }
         publish()
+    }
+
+    /**
+     * The conversation came on screen, with the app in front: the "New" line goes where botdot says its new replies
+     * begin now, asked before the conversation is reported as read (Android's ChiefChatModel.arrive). Waits for the
+     * latest conversation to be known. True when the line was placed or moved.
+     */
+    @Throws(Exception::class)
+    suspend fun arrive(): Boolean {
+        state.first { it.chatId != null || it.loaded || it.failed != null }
+        val id = chatId ?: return false
+        // Not answered in a moment (a poor connection): what the list knows, so the report isn't kept waiting.
+        val now = runCatching { withTimeoutOrNull(ASK_MS) { api.chiefChat(id, limit = 1) } }.getOrNull()
+        currentCoroutineContext().ensureActive() // the chat was left meanwhile: nothing is placed, nothing reported
+        if (id != chatId) return false
+        val known = store.chief.value.value?.chats?.firstOrNull { it.id == id }
+        val first = if (now != null) Unread.line(newFirst, now.unread, now.firstUnread) else Unread.line(newFirst, known?.unread ?: 0, known?.firstUnread)
+        val moved = first != newFirst
+        newFirst = first
+        arrived = id
+        publish()
+        return moved
+    }
+
+    /** The conversation was left: its "New" line goes, and it is no longer reported as on screen. */
+    fun clearNew() {
+        newFirst = null
+        arrived = null
+        publish()
+    }
+
+    /** Waits for the chat, and brings in the message the line is at: a reply from while the app was away, or an older part. */
+    @Throws(Exception::class)
+    suspend fun reachNew(): Boolean {
+        val id = chatId ?: return false
+        val at = newFirst ?: return false
+        return reachIndex(at) && chatId == id && newFirst == at
+    }
+
+    /**
+     * Waits for the conversation, and brings in its message at [index] of the whole chat (a search match, the line):
+     * what came while the app was away, then the older part down to it. True when it is loaded.
+     */
+    @Throws(Exception::class)
+    suspend fun reachIndex(index: Int): Boolean {
+        val id = chatId ?: return false
+        state.first { it.loaded || it.failed != null }
+        refresh() // what came while the app was away, all of it, before the chat is scrolled
+        val c = chat?.takeIf { it.id == id && id == chatId } ?: return false
+        if (index < c.offset) {
+            val r = runCatching { api.chiefChat(id, offset = index, limit = c.offset - index) }
+            r.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+            r.getOrNull()?.let { older ->
+                val now = chat
+                if (now != null && now.id == c.id && now.offset == c.offset) chat = now.copy(offset = older.offset, messages = older.messages + now.messages)
+            }
+            publish()
+        }
+        val now = chat?.takeIf { it.id == id } ?: return false
+        return index in now.offset until now.offset + now.messages.size
     }
 
     /** The page before what's loaded: the chat was scrolled to its top. */
@@ -769,7 +845,7 @@ class ChiefDesk(
      */
     private fun report() {
         val reading = reading ?: return
-        val shown = chat?.id?.takeIf { !stopped && jobs.isNotEmpty() && it == chatId }
+        val shown = chat?.id?.takeIf { !stopped && jobs.isNotEmpty() && it == chatId && it == arrived }
         val now = shown?.let { "chief:$it" }
         val unread = shown?.let { id -> store.chief.value.value?.chats?.firstOrNull { it.id == id }?.unread } ?: 0
         if (now != reported) {
@@ -831,6 +907,7 @@ class ChiefDesk(
             chats = store.chief.value.value?.chats.orEmpty(),
             plan = c?.let { PlanView.ofChief(it.id, messages, plans::dismissed) }?.let { DockPlan(it, plans.folded(planChat)) },
             voice = c.voiceChat(isNew = chatId == null && !pickLatest),
+            newAt = c?.let { ch -> Unread.rowFrom(List(messages.size) { ch.offset + it }, newFirst).takeIf { it >= 0 }?.let { ch.offset + it } },
         )
     }
 

@@ -26,7 +26,7 @@ struct ChiefView: View {
     var body: some View {
         Group {
             if let model {
-                ChiefChat(model: model, home: home, onBot: { b in
+                ChiefChat(model: model, home: home, jump: { chatId.flatMap { home.jump.chief(chatId: $0)?.int32Value } }, onBot: { b in
                     if b.screen { screen = .init(id: b.id, name: b.name) } else { chat = ChatRoute(botId: b.id, name: b.name) }
                 }, onFile: { opening = $0 })
             } else { Color.clear }
@@ -57,6 +57,8 @@ struct ChiefView: View {
 private struct ChiefChat: View {
     let model: ChiefModel
     let home: HomeStore
+    /// The message a search match or a project's question opens the conversation at (ChatJump), taken once.
+    let jump: () -> Int32?
     let onBot: (ChiefDesk.ChipBot) -> Void
     let onFile: (DocumentView.Opening) -> Void
     @Environment(\.answerViews) private var views
@@ -64,6 +66,8 @@ private struct ChiefChat: View {
     @State private var needs: NeedsYouModel?
     @State private var atBottom = true
     @State private var sentAt = 0
+    /// The message a jump went to, marked for a moment (NewReplies).
+    @State private var marked: String?
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -73,6 +77,8 @@ private struct ChiefChat: View {
                     if let s = model.state, s.loaded {
                         Color.clear.frame(height: 1).onAppear { model.loadOlder() }
                         ForEach(s.messages, id: \.index) { m in
+                            // The "New" line above the message botdot named, or the next one loaded (#2339).
+                            if m.index == s.newAt?.int32Value { NewLineView(color: ChiefColorKt.CHIEF_COLOR) }
                             ChiefRow(line: m, onRate: { model.rate(m.index, $0) },
                                      onApprove: { await model.approve(m.index) }, onDecline: { await model.decline() },
                                      onAnswer: { await model.answer(m.index, $0) },
@@ -98,9 +104,10 @@ private struct ChiefChat: View {
                                         Button { UIPasteboard.general.string = views.copied(m.text) } label: { Label(tr("Copy"), systemImage: "doc.on.doc") }
                                     }
                                 }
+                                .modifier(Marked(on: marked == rowId(m.index)))
                                 // Its conversation in its identity: another conversation's row at the same place starts
                                 // anew (its card's Send and Approve), not with this one's taps.
-                                .id("\(s.chatId ?? "new")-\(m.index)")
+                                .id(rowId(m.index))
                         }
                         if s.busy {
                             HStack {
@@ -162,6 +169,16 @@ private struct ChiefChat: View {
                 guard on, atBottom else { return }
                 toEnd(scroll, after: .milliseconds(350))
             }
+            // A search match or a project's question opens the conversation at its message; else at the "New" line (#2339).
+            .modifier(NewReplies(
+                key: model.state?.chatId ?? "",
+                jump: { jump().map { k in { await model.reachIndex(k) ? rowId(k) : nil } } },
+                arrive: { await model.arrive() },
+                toNew: {
+                    guard await model.reachNew(), let at = model.state?.newAt else { return nil }
+                    return rowId(at.int32Value)
+                },
+                leave: { model.clearNew() }, scroll: scroll, marked: $marked))
             .safeAreaInset(edge: .bottom) {
                 // Not before the chat is read: a message would start a new conversation instead of the latest.
                 if model.state?.loaded == true {
@@ -187,6 +204,9 @@ private struct ChiefChat: View {
         .onDisappear { needs?.stop(); needs = nil }
         .modifier(NoticeOverlay(notice: model.state?.notice, count: Int(model.state?.noticeCount ?? 0)))
     }
+
+    /// A message's row: its conversation and its place in the whole chat.
+    private func rowId(_ index: Int32) -> String { "\(model.state?.chatId ?? "new")-\(index)" }
 
     /// A message of the chat names a card of Needs you.
     private var namesCards: Bool { model.state?.messages.contains { !$0.cards.isEmpty } == true }

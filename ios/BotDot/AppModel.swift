@@ -99,6 +99,7 @@ final class AppModel {
                 error = refused.words
             case .connected(let connected):
                 _ = try await settings.setServer(url: connected.url)
+                CardPointer.shared.forget() // another botdot: no chat is about the last one's rows and tiles
                 // A front door without this phone's session asks for the sign-in first; a botdot without one doesn't.
                 screen = connected.frontDoor && session.token(server: connected.url) == nil ? .signIn(connected.url) : home(connected.url)
             }
@@ -140,6 +141,7 @@ final class AppModel {
         case .done:
             ReplyPictures.forgetAll() // another account may be signing in: none of the last one's pictures
             setupChecked = nil // another account's model setup may still be to do
+            CardPointer.shared.forget() // nor the rows and tiles its chats were about
             screen = home(server)
         case .failed(let failed): error = failed.words
         default: break
@@ -156,6 +158,7 @@ final class AppModel {
         try? await api.signOut()
         sessions.write(server: server, token: nil)
         ReplyPictures.forgetAll() // signed out: none of this account's pictures stay
+        CardPointer.shared.forget() // nor the rows and tiles its chats were about
         // Another address may have been chosen meanwhile: its screen stays.
         if screen == .signedIn(server) || screen == .paused(server) { screen = .signIn(server) }
     }
@@ -176,12 +179,14 @@ final class AppModel {
         }
         sessions.write(server: server, token: nil)
         ReplyPictures.forgetAll() // signed out: none of this account's pictures stay
+        CardPointer.shared.forget() // nor the rows and tiles its chats were about
         if screen == .signedIn(server) || screen == .paused(server) { screen = .signIn(server) }
         return nil
     }
 
     /// The front door of [server] ended this phone's session (signed out everywhere, or never signed in): its sign-in.
     func signInNeeded(_ server: String) {
+        CardPointer.shared.forget() // whoever signs in next sees nothing the chats were about
         if screen == .signedIn(server) || screen == .paused(server) { screen = .signIn(server) }
     }
 
@@ -189,6 +194,7 @@ final class AppModel {
     func accountDeleted(_ server: String, _ words: String) {
         sessions.write(server: server, token: nil)
         ReplyPictures.forgetAll() // signed out: none of this account's pictures stay
+        CardPointer.shared.forget() // nor the rows and tiles its chats were about
         notice = words
         if screen == .signedIn(server) || screen == .paused(server) { screen = .signIn(server) }
     }

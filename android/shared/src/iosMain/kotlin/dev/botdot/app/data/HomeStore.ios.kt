@@ -286,6 +286,9 @@ class HomeStore(val api: Api) {
         onRead = { store.read(it) },
     )
 
+    /** The message the next chat to open goes to (Android's `app.jump`): a search match, a question, a group's notification. */
+    val jump: ChatJump = ChatJump()
+
     /** Each chat's plan fold and the stopped plans dismissed (PlanMemory): the app gives one kept on the phone. */
     var plans: PlanMemory = PlanMemory()
     /**
@@ -319,7 +322,7 @@ class HomeStore(val api: Api) {
     fun chiefSettings(): ChiefSettingsDesk = ChiefSettingsDesk(scope, api, store, feed.events)
 
     /** The chat of the bot [botId], following this botdot's feed. [BotChat.stop] it when it is left. */
-    fun chat(botId: String): BotChat = BotChat(scope, api, store, feed.events, botId, plans)
+    fun chat(botId: String): BotChat = BotChat(scope, api, store, feed.events, botId, plans, reading)
 
     /** The Chief's chat, following this botdot's feed. [ChiefDesk.stop] it when it is left. */
     fun chief(chatId: String? = null): ChiefDesk = ChiefDesk(scope, api, store, feed.events, chatId, plans, reading)
@@ -328,7 +331,7 @@ class HomeStore(val api: Api) {
     fun firstRun(zone: String): FirstRunDesk = FirstRunDesk(api, scope, zone)
 
     /** The chat of the group [groupId], following this botdot's feed. [GroupChat.stop] it when it is left. */
-    fun groupChat(groupId: String): GroupChat = GroupChat(scope, api, store, feed.events, groupId)
+    fun groupChat(groupId: String): GroupChat = GroupChat(scope, api, store, feed.events, groupId, reading)
 
     /** Calls [onChange] with Home's state now and after every change, until the returned job is cancelled or [close]. */
     fun watch(onChange: (HomeState) -> Unit): Job = scope.launch {

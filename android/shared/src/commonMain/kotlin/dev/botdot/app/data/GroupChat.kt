@@ -48,6 +48,8 @@ class GroupReplyView(
     val questions: List<String> = emptyList(),
     /** Each question's choices, drawn under its box (empty for one without). */
     val questionChoices: List<List<String>> = emptyList(),
+    /** The name its [questions]' unsent answers are kept under ([CardDrafts]): the run's id, as Android's `Questions(of = r.id)`; null with no card open. */
+    val questionsOf: String? = null,
     /** Under it, one faint line each: what its hand-on gave no turn ([GroupNoTurn.lines]); empty for none. */
     val noTurn: List<String> = emptyList(),
     /** The bot whose chat its name opens ([GroupChat.replyNameOpens], #2024); null for a bot that is gone: plain text. */
@@ -755,6 +757,7 @@ class GroupChat(
             dismissed = away,
             questions = if (asking) r.questions.orEmpty() else emptyList(),
             questionChoices = if (asking) r.questions.orEmpty().indices.map { r.questionChoices?.getOrNull(it).orEmpty() } else emptyList(),
+            questionsOf = if (asking && !r.questions.isNullOrEmpty()) r.id else null,
             noTurn = x.noTurn?.lines().orEmpty(),
             opens = replyNameOpens(bots, r.botId),
             steps = steps,

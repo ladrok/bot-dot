@@ -60,15 +60,7 @@ class BotChatTalkTest {
     }
 
     /** Waits (the chat's own timers on the test's clock, botdot's answers on real threads) until [done]. */
-    private suspend fun TestScope.until(what: String, done: suspend () -> Boolean) {
-        repeat(400) {
-            if (done()) return
-            advanceTimeBy(50)
-            runCurrent()
-            withContext(Dispatchers.Default) { delay(5) }
-        }
-        fail("never: $what")
-    }
+    private suspend fun TestScope.until(what: String, done: suspend () -> Boolean) = waitUntil(what, advanceBy = 50, done = done)
 
     private fun run(id: String, status: String = "success", prompt: String = "hi", result: String = "ok") =
         """{"id":"$id","botId":"b1","status":"$status","prompt":"$prompt","result":"$result","startedAt":"2026-11-14T09:00:00Z"}"""
@@ -353,6 +345,30 @@ class BotChatTalkTest {
         assertTrue(posts.all { "\"answers\":\"r2\"" in it.body }, "each answers its run: ${posts.map { it.body }}")
         assertTrue("\"prompt\":\"Now\"" in posts[0].body)
         assertTrue("When?\\n→ Mon\\n\\nWhere?\\n→ –" in posts[1].body, posts[1].body)
+    }
+
+    @Test fun anAnswerViewsSendGoesAsTheOwnersOwnMessageWithItsKeyAndTheChatReadsItAfterTheReply() = runTest {
+        var sent = false
+        // The owner's own messages: each run's prompt is what they wrote.
+        fun mine(id: String, prompt: String, at: Int, status: String = "success") =
+            """{"id":"$id","botId":"b1","status":"$status","prompt":"$prompt","customPrompt":true,"result":"ok","startedAt":"2026-11-14T09:0$at:00Z"}"""
+        val fake = FakeBotdot { a ->
+            when {
+                a.path == "/runs" -> 200 to (if (sent) "[${mine("r3", "Budget: 500", 3)},${mine("r2", "Plan", 2)},${mine("r1", "hi", 1)}]" else "[${mine("r2", "Plan", 2)},${mine("r1", "hi", 1)}]")
+                a.method == "POST" && a.path == "/bots/b1/run" -> { sent = true; 200 to mine("r3", "Budget: 500", 3, status = "running") }
+                else -> 404 to "{}"
+            }
+        }
+        val (_, chat) = chat(fake)
+        chat.start()
+        until("its runs") { chat.state.value.runs.size == 2 }
+        val read = chat.state.value.viewChat
+        assertTrue(read.isNewest("r2") && !read.isNewest("r1"), "the newest whole reply is the one a view answers")
+        assertTrue(chat.sendView("Budget: 500", "k-view"))
+        val post = fake.asked().single { it.method == "POST" }
+        assertTrue("\"prompt\":\"Budget: 500\"" in post.body && "\"key\":\"k-view\"" in post.body, post.body)
+        assertTrue("answers" !in post.body, "a view's message is the owner's own, no answer to a question: ${post.body}")
+        until("the chat reads it after the reply") { "Budget: 500" in chat.state.value.viewChat.mine("r2") }
     }
 
     @Test fun theSmallCrossPutsTheNewestRepliesAnswersAwayAndUndoBringsThemBack() = runTest {

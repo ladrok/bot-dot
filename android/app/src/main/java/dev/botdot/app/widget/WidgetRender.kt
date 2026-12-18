@@ -12,9 +12,7 @@ import android.widget.RemoteViews
 import dev.botdot.app.MainActivity
 import dev.botdot.app.R
 import dev.botdot.app.data.CHIEF_COLOR
-import dev.botdot.app.data.ChiefName
 import dev.botdot.app.data.FigureDef
-import dev.botdot.app.data.tr
 import dev.botdot.app.feed.Notifier
 import dev.botdot.app.ui.figureBitmap
 
@@ -27,6 +25,7 @@ internal object WidgetRender {
     private val heads = intArrayOf(R.id.widget_head_1, R.id.widget_head_2, R.id.widget_head_3, R.id.widget_head_4, R.id.widget_head_5)
 
     fun views(context: Context, state: WidgetState?, def: FigureDef?): RemoteViews {
+        val words = WidgetModel.words()
         val v = RemoteViews(context.packageName, R.layout.widget_botdot)
         val dark = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
         val s = state ?: WidgetState(server = "")
@@ -36,13 +35,13 @@ internal object WidgetRender {
             if (place == null) { v.setViewVisibility(id, View.GONE); return@forEachIndexed }
             v.setViewVisibility(id, View.VISIBLE)
             v.setImageViewBitmap(id, bitmap(place, def, dark))
-            v.setContentDescription(id, says(place))
+            v.setContentDescription(id, WidgetModel.says(place, words))
             v.setOnClickPendingIntent(id, opens(context, WidgetModel.opens(place)))
         }
-        val chief = places.singleOrNull() as? Place.Chief
+        val chief = places.singleOrNull() as? WidgetPlace.Chief
         if (chief != null) {
             v.setViewVisibility(R.id.widget_name, View.VISIBLE)
-            v.setTextViewText(R.id.widget_name, chief.name ?: ChiefName.role)
+            v.setTextViewText(R.id.widget_name, WidgetModel.chiefName(chief, words))
             v.setOnClickPendingIntent(R.id.widget_name, opens(context, WidgetModel.opens(chief)))
         } else v.setViewVisibility(R.id.widget_name, View.GONE)
         val line = s.line
@@ -55,16 +54,10 @@ internal object WidgetRender {
         return v
     }
 
-    private fun says(p: Place): String = when (p) {
-        is Place.Head -> p.head.name ?: if (p.head.bot == null) ChiefName.role else tr("A bot")
-        Place.More -> WidgetModel.moreSays()
-        is Place.Chief -> p.name ?: ChiefName.role
-    }
-
-    private fun bitmap(p: Place, def: FigureDef?, dark: Boolean): Bitmap = when (p) {
-        Place.More -> more(dark)
-        is Place.Chief -> head(def, CHIEF_COLOR, FigureDef.CHIEF, dark)
-        is Place.Head -> if (p.head.bot == null) head(def, CHIEF_COLOR, FigureDef.CHIEF, dark) else head(def, p.head.color, p.head.outfit, dark)
+    private fun bitmap(p: WidgetPlace, def: FigureDef?, dark: Boolean): Bitmap = when (p) {
+        WidgetPlace.More -> more(dark)
+        is WidgetPlace.Chief -> head(def, CHIEF_COLOR, FigureDef.CHIEF, dark)
+        is WidgetPlace.Head -> if (p.head.bot == null) head(def, CHIEF_COLOR, FigureDef.CHIEF, dark) else head(def, p.head.color, p.head.outfit, dark)
     }
 
     private fun head(def: FigureDef?, color: String?, outfit: kotlinx.serialization.json.JsonElement?, dark: Boolean): Bitmap =

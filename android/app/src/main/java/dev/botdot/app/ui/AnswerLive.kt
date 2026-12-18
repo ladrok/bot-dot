@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import dev.botdot.app.BotDotApp
+import dev.botdot.app.answerview.AnswerLiveMemory
 import dev.botdot.app.answerview.AnswerViewLive
 import dev.botdot.app.answerview.ViewNode
 import kotlinx.coroutines.delay
@@ -25,19 +26,6 @@ import kotlinx.serialization.json.JsonPrimitive
  * a room, a tile and a document show what was written.
  */
 
-/** What this app run knows of the live nodes: the last answer for a component, so that a chat drawn again shows it at once. */
-internal object AnswerLiveMemory {
-    class Got(val node: ViewNode?, val tiles: Set<String>)
-    private val got = LinkedHashMap<String, Got>()
-    fun of(key: String): Got? = got[key]
-    fun put(key: String, g: Got) {
-        got.remove(key)
-        got[key] = g
-        while (got.size > CAP) got.remove(got.keys.first())
-    }
-    const val CAP = 300
-}
-
 /** [n] with the tile's live values over its written ones, or [n] itself while they are not there. */
 @Composable
 internal fun rememberLive(n: ViewNode): ViewNode {
@@ -47,7 +35,7 @@ internal fun rememberLive(n: ViewNode): ViewNode {
     val server by app.store.version.value.collectAsState()
     val views = LocalAnswerViews.current
     val on = server?.features?.contains(AnswerViewLive.FEATURE) == true && views != null
-    val key = remember(n, reply.bot) { "${reply.bot.orEmpty()}\u0000${n.toJson()}" }
+    val key = remember(n, reply.bot) { AnswerViewLive.key(reply.bot, n) }
     var got by remember(key) { mutableStateOf(AnswerLiveMemory.of(key)) }
     var changed by remember(key) { mutableIntStateOf(0) }
     // The feed says a tile changed (`dashboard`, with its id; none: the Board): a component that read it asks again.
@@ -56,17 +44,14 @@ internal fun rememberLive(n: ViewNode): ViewNode {
         app.feed.events.collect { ev ->
             if (ev.type != "dashboard") return@collect
             val id = ((ev.data["tile"] as? JsonObject)?.get("id") as? JsonPrimitive)?.takeIf { it.isString }?.content
-            if (id == null || got?.tiles?.contains(id) == true) changed++
+            if (AnswerViewLive.asksAgain(id, got)) changed++
         }
     }
     LaunchedEffect(key, on, api, changed) {
         val a = api
         if (!on || a == null || views == null) return@LaunchedEffect
         if (changed > 0) delay(400) // a tile that changes often is asked for once the changes have come
-        val answer = runCatching { a.answerLive(AnswerViewLive.body(reply.bot, listOf(n))) }.getOrNull() ?: return@LaunchedEffect // the written values stay
-        val next = AnswerLiveMemory.Got(AnswerViewLive.filled(views, listOf(n), answer).firstOrNull(), AnswerViewLive.tiles(answer))
-        AnswerLiveMemory.put(key, next)
-        got = next
+        got = AnswerViewLive.ask(a, views, reply.bot, n) ?: return@LaunchedEffect // the written values stay
     }
     return got?.node ?: n
 }

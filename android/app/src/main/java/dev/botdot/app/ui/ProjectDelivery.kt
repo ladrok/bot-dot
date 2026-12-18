@@ -19,6 +19,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import dev.botdot.app.data.I18n
+import dev.botdot.app.data.ProjectDelivery
+import kotlinx.datetime.toJavaLocalDate
+import kotlinx.datetime.toKotlinLocalDate
 import dev.botdot.app.data.tr
 import java.time.Instant
 import java.time.LocalDate
@@ -31,26 +34,18 @@ import java.time.format.FormatStyle
  * The presets (#800) are days the app works out from today; the server sees only the day.
  */
 internal object Delivery {
-    const val NONE = "none"
-    val PRESETS = listOf("month", "quarter", "year")
-    fun day(deliverBy: String): LocalDate? = runCatching { LocalDate.parse(deliverBy) }.getOrNull()
+    const val NONE = ProjectDelivery.NONE
+    val PRESETS = ProjectDelivery.PRESETS
+    fun day(deliverBy: String): LocalDate? = ProjectDelivery.day(deliverBy)?.toJavaLocalDate()
     fun dayText(d: LocalDate): String = d.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(I18n.locale))
 
-    /** The day of [preset] from [today]: in one month, in three months, the last day of the year. */
-    fun presetDay(preset: String, today: LocalDate): LocalDate = when (preset) {
-        "month" -> today.plusMonths(1)
-        "quarter" -> today.plusMonths(3)
-        else -> LocalDate.of(today.year, 12, 31)
-    }
+    /** The day of [preset] from [today] (the shared rule): in one month, in three months, the last day of the year. */
+    fun presetDay(preset: String, today: LocalDate): LocalDate = ProjectDelivery.presetDay(preset, today.toKotlinLocalDate()).toJavaLocalDate()
 
     /** The preset [deliverBy] is from [today], or null for another day (shown on Pick a date) or none. */
-    fun presetOf(deliverBy: String, today: LocalDate): String? = day(deliverBy)?.let { d -> PRESETS.firstOrNull { presetDay(it, today) == d } }
+    fun presetOf(deliverBy: String, today: LocalDate): String? = ProjectDelivery.presetOf(deliverBy, today.toKotlinLocalDate())
 
-    fun presetName(preset: String): String = when (preset) {
-        "month" -> tr("In 1 month")
-        "quarter" -> tr("In 3 months")
-        else -> tr("End of year")
-    }
+    fun presetName(preset: String): String = ProjectDelivery.presetName(preset)
 
     /** The review's value, or null while not answered. */
     fun value(deliverBy: String): String? = if (deliverBy == NONE) tr("Indefinite") else day(deliverBy)?.let(::dayText)

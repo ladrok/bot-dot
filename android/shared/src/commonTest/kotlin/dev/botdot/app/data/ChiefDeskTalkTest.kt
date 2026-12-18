@@ -1,5 +1,6 @@
 package dev.botdot.app.data
 
+import dev.botdot.app.answerview.ViewChats
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.ContentType
@@ -12,7 +13,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.test.fail
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -46,15 +46,7 @@ class ChiefDeskTalkTest {
         suspend fun bodiesOf(path: String): List<String> = lock.withLock { bodies.filter { it.first == path }.map { it.second } }
     }
 
-    private suspend fun TestScope.until(what: String, done: suspend () -> Boolean) {
-        repeat(400) {
-            if (done()) return
-            advanceTimeBy(50)
-            runCurrent()
-            withContext(Dispatchers.Default) { delay(5) }
-        }
-        fail("never: $what")
-    }
+    private suspend fun TestScope.until(what: String, done: suspend () -> Boolean) = waitUntil(what, advanceBy = 50, done = done)
 
     @Test fun aSendThatEndsAfterTheChatWasLeftFollowsNoReply() = runTest {
         val answer = CompletableDeferred<Unit>()
@@ -69,6 +61,7 @@ class ChiefDeskTalkTest {
             }
         }
         val store = Store(backgroundScope, MutableStateFlow(fake.api))
+        runCurrent() // the Store takes its botdot first, which clears what it holds: what is set here comes after
         store.version.set(VersionInfo(features = emptyList()))
         val desk = ChiefDesk(backgroundScope, fake.api, store, emptyFlow())
         desk.start()
@@ -93,6 +86,7 @@ class ChiefDeskTalkTest {
             }
         }
         val store = Store(backgroundScope, MutableStateFlow(fake.api))
+        runCurrent() // the Store takes its botdot first, which clears what it holds: what is set here comes after
         store.version.set(VersionInfo(features = emptyList()))
         val desk = ChiefDesk(backgroundScope, fake.api, store, emptyFlow(), startChat = "c2")
         desk.start()
@@ -104,6 +98,7 @@ class ChiefDeskTalkTest {
 
     private fun TestScope.desk(fake: FakeBotdot): ChiefDesk {
         val store = Store(backgroundScope, MutableStateFlow(fake.api))
+        runCurrent() // the Store takes its botdot first, which clears what it holds: what is set here comes after
         store.version.set(VersionInfo(features = emptyList()))
         return ChiefDesk(backgroundScope, fake.api, store, emptyFlow())
     }
@@ -156,6 +151,29 @@ class ChiefDeskTalkTest {
         desk.decline()
         until("declined") { desk.state.value.messages.single().declined }
         assertFalse(desk.state.value.messages.single().suggests)
+    }
+
+    @Test fun anAnswerViewsSendGoesAsTheOwnersOwnMessageWithItsKeyAndTheChatReadsItAfterTheReply() = runTest {
+        var sent = false
+        val before = """{"id":"c1","messages":[{"role":"user","text":"Plan my trip"},{"role":"chief","text":"Budget?"}],"total":2}"""
+        val after = """{"id":"c1","messages":[{"role":"user","text":"Plan my trip"},{"role":"chief","text":"Budget?"},{"role":"user","text":"Budget: 500"}],"total":3}"""
+        val fake = FakeBotdot { method, path ->
+            when {
+                path == "/chief" -> 200 to """{"chats":[{"id":"c1","title":"Trip"}]}"""
+                method == "POST" && path == "/chief/chats/c1/messages" -> { sent = true; 200 to after }
+                path == "/chief/chats/c1" -> 200 to if (sent) after else before
+                else -> 404 to "{}"
+            }
+        }
+        val desk = desk(fake)
+        desk.start()
+        until("the chat is read") { desk.state.value.loaded && desk.state.value.messages.size == 2 }
+        val id = ViewChats.chiefId("c1", 1)
+        assertTrue(desk.state.value.viewChat.isNewest(id), "the Chief's reply is the one a view answers")
+        assertTrue(desk.sendView("Budget: 500", "k-view"))
+        val body = fake.bodiesOf("/chief/chats/c1/messages").single()
+        assertTrue("Budget: 500" in body && "\"key\":\"k-view\"" in body, body)
+        until("the chat reads it after the reply") { desk.state.value.viewChat.mine(id) == listOf("Budget: 500") }
     }
 
     @Test fun theNewestRepliesQuestionsAreAnsweredInOneMessage() = runTest {
@@ -312,6 +330,7 @@ class ChiefDeskTalkTest {
         val plans = PlanMemory()
         fun desk(chat: String?): ChiefDesk {
             val store = Store(backgroundScope, MutableStateFlow(fake.api))
+            runCurrent() // the Store takes its botdot first, which clears what it holds: what is set here comes after
             store.version.set(VersionInfo(features = emptyList()))
             return ChiefDesk(backgroundScope, fake.api, store, emptyFlow(), chat, plans)
         }

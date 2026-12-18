@@ -161,7 +161,9 @@ test('Android picks its paper by the choice, keeps it on the device, and the bar
   assert.match(main, /LaunchedEffect\(appearance\) \{ showBars\(appearance\) \}/, 'and again when it is chosen');
   assert.match(main, /window\.setBackgroundDrawable\(ColorDrawable\(paperOf\(appearance\.dark\(device\)\)\.bg\.toArgb\(\)\)\)/);
   const settings = read(`${A}/ui/SettingsScreen.kt`);
-  assert.match(settings, /Choice\(tr\("Appearance"\), app\.appearance\.current\.id, listOf\("system" to tr\("System"\), "light" to tr\("Light"\), "dark" to tr\("Dark"\)\)\)/);
+  assert.match(settings, /Choice\(tr\("Appearance"\), app\.appearance\.current\.id, dev\.botdot\.app\.data\.Appearance\.choices\.map \{ it\.id to it\.label \}\)/);
+  // The choices and their words are the shared layer's, which the iPhone draws too (#2333).
+  assert.match(read('android/shared/src/commonMain/kotlin/dev/botdot/app/data/Appearance.kt'), /System -> tr\("System"\)\n\s+Light -> tr\("Light"\)\n\s+Dark -> tr\("Dark"\)/);
   const row = settings.slice(settings.indexOf('tr("Appearance")') - 200, settings.indexOf('The interface\'s language (#645)'));
   assert.doesNotMatch(row, /server\?\.features|api!!/, 'no server feature and no request: it is the device\'s');
 });

@@ -61,7 +61,7 @@ private struct PiecePicks: View {
     let state: ProjectState
 
     var body: some View {
-        if !state.pieces.isEmpty {
+        if state.asking == ProjectCards.shared.NEW && !state.pieces.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack {
                     ForEach(state.pieces, id: \.self) { k in
@@ -102,12 +102,13 @@ struct CardSlotView: View {
                 .frame(maxWidth: .infinity, minHeight: 44).background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 14))
         case .card(let k):
             let id = k.card.id
-            BoardCard(card: k.card, fresh: state.fresh.contains(id), figure: figure, canvas: canvas,
+            // Its size is the project's state: the one just picked, drawn at once until botdot answers (ProjectState.textSize).
+            BoardCard(card: k.card, fresh: state.fresh.contains(id), size: state.textSize(k: k.card), figure: figure, canvas: canvas,
                       onChange: { model.openCard(id) },
                       onRefresh: { Task { await model.refreshCard(id) } },
                       onRemove: { Task { await model.removeCard(id) } },
                       onSize: state.sizes ? { to in await model.sizeCard(id, to) } : nil,
-                      onLogin: state.logins && k.card.failed && k.card.needsLogin != nil ? onLogin : nil)
+                      onLogin: state.addsLogin(k: k.card) ? onLogin : nil)
         }
     }
 }
@@ -118,7 +119,7 @@ struct ChiefHead: View {
     var size: CGFloat = 28
     var body: some View {
         if let figure {
-            FigureView(drawing: FigurePaint.shared.small(def: figure, color: ChiefColorKt.CHIEF_COLOR, outfit: FigureDef.companion.CHIEF, dark: true)).frame(width: size, height: size)
+            FigureView(drawing: FigurePaint.shared.small(def: figure, color: ChiefColorKt.CHIEF_COLOR, outfit: FigureDef.companion.CHIEF, dark: Look.dark)).frame(width: size, height: size)
         }
     }
 }
@@ -266,22 +267,20 @@ extension View {
 struct BoardCard: View {
     let card: ProjectCard
     let fresh: Bool
+    /// The size its text is drawn at (ProjectState.textSize): the one just picked in its menu, else botdot's.
+    let size: Double
     var figure: FigureDef? = nil
     var canvas = false
     let onChange: () -> Void
     let onRefresh: () -> Void
     let onRemove: () -> Void
-    /// A step of its text size, from a botdot with `card-text-size`: whether botdot took it. Nil: no size row.
+    /// A step of its text size, from a botdot with `card-text-size`: whether botdot took it (a refusal puts the size back, ProjectDesk.sizeCard). Nil: no size row.
     var onSize: ((Double) async -> Bool)? = nil
     /// A failed card that needs a login the project has none of: Add login. Nil otherwise.
     var onLogin: (() -> Void)? = nil
-    /// Its text size as the owner just chose it, until botdot's answer brings the card's own back (nil: the card's).
-    @State private var chosen: Double?
-    /// Only the last step's refusal takes a size back: an earlier one is already overtaken.
-    @State private var sent = 0
     @State private var spinning = false
 
-    private var scale: Double { chosen ?? card.textSize }
+    private var scale: Double { size }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -324,7 +323,6 @@ struct BoardCard: View {
         .cardRing("card:\(card.id)")
         .accessibilityIdentifier("card-\(card.id)")
         .onChange(of: card.building, initial: true) { _, now in spinning = now }
-        .onChange(of: card.textSize) { chosen = nil }
     }
 
     /// A small A and a large A at the top of the menu: its text a step smaller or larger; the menu stays open.
@@ -338,19 +336,10 @@ struct BoardCard: View {
 
     private func sizeStep(_ by: Int, _ label: String, _ icon: String) -> some View {
         let to = ProjectCards.shared.stepSize(now: scale, by: Int32(by))?.doubleValue
-        return Button { if let to { choose(to) } } label: { Label(label, systemImage: icon) }
+        return Button { if let to, let onSize { Task { _ = await onSize(to) } } } label: { Label(label, systemImage: icon) }
             .disabled(to == nil)
             .menuActionDismissBehavior(.disabled)
             .accessibilityIdentifier("card-size-\(by < 0 ? "smaller" : "larger")")
-    }
-
-    /// Drawn at once, and back to botdot's if botdot refuses it.
-    private func choose(_ to: Double) {
-        guard let onSize else { return }
-        sent += 1
-        let mine = sent
-        chosen = to
-        Task { if !(await onSize(to)), mine == sent { chosen = nil } }
     }
 
     /// Why a failed card failed, or that it needs a login of the project's (#804) with Add login. Over a body kept from before, quieter.
@@ -419,47 +408,57 @@ private struct BuildingCard: View {
     }
 }
 
-/// The whole lines a height holds, one at least (Android's FitRows, web's ProjectCards.fit): the rest are not drawn.
-struct FitRows: Layout {
+/// How many lines [FitLines] shows, and what it says of the rest.
+enum FitCount {
+    /// How many of the lines of [heights] to show in [room] beside the line of [more] height: all when they fit or there is no room to measure.
+    static func shown(heights: [CGFloat], more: CGFloat, room: CGFloat?) -> Int {
+        guard let room, room.isFinite else { return heights.count }
+        let h = heights.map { KotlinInt(int: Int32($0.rounded(.up))) }
+        return Int(Overviews.shared.fit(heights: h, moreHeight: Int32(more.rounded(.up)), available: Int32(max(0, room).rounded(.down))))
+    }
+
+    /// The muted line under the lines shown: "2 more".
+    static func moreWords(_ n: Int) -> String { tr("{n} more", ["n": "\(n)"]) }
+}
+
+/// The whole lines a height holds, one at least, then a muted "{n} more" for the rest (Android's FitRows and
+/// OverviewRowsFit, web's ProjectCards.fit; the count is the shared Overviews.fit, #1888): a card or an overview tile on
+/// the canvas, taller, shows more. Every line is measured as a hidden probe, which is nothing for VoiceOver or a tap;
+/// only the lines that fit are drawn as themselves.
+struct FitLines<Line: View, More: View>: View {
+    let count: Int
     var spacing: CGFloat = 4
+    let more: (Int) -> More
+    @ViewBuilder let line: (Int) -> Line
+    @State private var heights: [Int: CGFloat] = [:]
+    @State private var moreHeight: CGFloat = 0
+    @State private var room: CGFloat?
 
-    /// How many of the lines of [heights] fit [room]: whole ones, one at least; all when there is no room to measure.
-    static func shown(heights: [CGFloat], room: CGFloat?, spacing: CGFloat) -> Int {
-        var used: CGFloat = 0
-        var n = 0
-        for (i, h) in heights.enumerated() {
-            let add = h + (i > 0 ? spacing : 0)
-            if let room, room.isFinite, n > 0, used + add > room { break }
-            used += add
-            n += 1
+    var body: some View {
+        let measured = (0..<count).compactMap { heights[$0] }
+        let n = measured.count == count ? FitCount.shown(heights: measured, more: moreHeight, room: room) : count
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(0..<n, id: \.self) { i in line(i).padding(.top, i > 0 ? spacing : 0) }
+            if n < count { more(count - n).padding(.top, 4) }
         }
-        return n
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { room = $0 }
+        .background(alignment: .topLeading) { probes }
+        .clipped()
     }
 
-    private func lines(_ proposal: ProposedViewSize, _ subviews: Subviews) -> (sizes: [CGSize], shown: Int) {
-        let sizes = subviews.map { $0.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) }
-        return (sizes, Self.shown(heights: sizes.map { $0.height }, room: proposal.height, spacing: spacing))
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let (sizes, shown) = lines(proposal, subviews)
-        let used = sizes.prefix(shown)
-        let width = proposal.width ?? used.map { $0.width }.max() ?? 0
-        return CGSize(width: width, height: used.map { $0.height }.reduce(0, +) + spacing * CGFloat(max(0, shown - 1)))
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let (sizes, shown) = lines(ProposedViewSize(width: bounds.width, height: bounds.height), subviews)
-        var y = bounds.minY
-        for (i, s) in subviews.enumerated() {
-            if i < shown {
-                s.place(at: CGPoint(x: bounds.minX, y: y), anchor: .topLeading, proposal: ProposedViewSize(width: bounds.width, height: sizes[i].height))
-                y += sizes[i].height + spacing
-            } else {
-                // Out of the tile, which clips: a line that doesn't fit is not drawn.
-                s.place(at: CGPoint(x: bounds.minX, y: bounds.maxY + 10_000), anchor: .topLeading, proposal: ProposedViewSize(width: bounds.width, height: sizes[i].height))
+    /// Each line at its own height, and the more line, hidden: what [shown] counts with.
+    private var probes: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(0..<count, id: \.self) { i in
+                line(i).padding(.top, i > 0 ? spacing : 0).fixedSize(horizontal: false, vertical: true)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights[i] = $0 }
             }
+            more(max(1, count - 1)).padding(.top, 4).fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { moreHeight = $0 }
         }
+        .hidden()
+        .allowsHitTesting(false)
     }
 }
 
@@ -484,18 +483,15 @@ struct CardBodyView: View {
         let body = content
         switch body.show {
         case "list":
-            lines(body.list.count, flow: Int(ProjectCards.shared.FLOW_LIST)) { n in
-                ForEach(Array(body.list.prefix(n).enumerated()), id: \.offset) { _, x in listLine(x) }
-            }
+            lines(body.list.count, flow: Int(ProjectCards.shared.FLOW_LIST)) { i in listLine(body.list[i]) }
         case "table":
-            lines(body.rows.count, flow: Int(ProjectCards.shared.FLOW_ROWS)) { n in
-                ForEach(Array(body.rows.prefix(n).enumerated()), id: \.offset) { _, r in
-                    HStack {
-                        Text(r.label).cardFont(.subheadline, scale: scale).lineLimit(1)
-                        Spacer(minLength: 8)
-                        Text(r.value).cardFont(.subheadline, scale: scale).monospacedDigit()
-                        if let change = r.change { Text(change).cardFont(.caption, scale: scale).foregroundStyle(Self.toneColor(r.tone)) }
-                    }
+            lines(body.rows.count, flow: Int(ProjectCards.shared.FLOW_ROWS)) { i in
+                let r = body.rows[i]
+                HStack {
+                    Text(r.label).cardFont(.subheadline, scale: scale).lineLimit(1)
+                    Spacer(minLength: 8)
+                    Text(r.value).cardFont(.subheadline, scale: scale).monospacedDigit()
+                    if let change = r.change { Text(change).cardFont(.caption, scale: scale).foregroundStyle(Self.toneColor(r.tone)) }
                 }
             }
         case "bars":
@@ -530,14 +526,15 @@ struct CardBodyView: View {
         }
     }
 
-    /// A card's lines one under another: the first [flow] in the row of cards; on an arranged board as many whole ones as its height holds.
+    /// A card's lines one under another: the first [flow] in the row of cards; on an arranged board as many whole ones as its
+    /// height holds and "{n} more" for the rest.
     @ViewBuilder
-    private func lines<Rows: View>(_ count: Int, flow: Int, @ViewBuilder rows: (Int) -> Rows) -> some View {
+    private func lines<Row: View>(_ count: Int, flow: Int, @ViewBuilder line: @escaping (Int) -> Row) -> some View {
         let n = Int(ProjectCards.shared.shownLines(n: Int32(count), flow: Int32(flow), fit: canvas))
         if canvas {
-            FitRows { rows(n) }.clipped()
+            FitLines(count: n, more: { k in Text(FitCount.moreWords(k)).cardFont(.caption, scale: scale).foregroundStyle(.tertiary) }, line: line)
         } else {
-            VStack(spacing: 4) { rows(n) }
+            VStack(spacing: 4) { ForEach(0..<n, id: \.self) { i in line(i) } }
         }
     }
 

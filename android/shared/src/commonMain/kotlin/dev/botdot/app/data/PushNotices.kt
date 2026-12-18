@@ -11,7 +11,7 @@ import kotlinx.serialization.json.put
  * draws them, and the app hands a tap or a button here. The Android app answers its own notifications the same way.
  */
 object PushNotices {
-    /** The feature a botdot announces when it sends to iPhones: its push relay is set (`BOT_DOT_PUSH_RELAY`). */
+    /** The feature a botdot announces when it sends to iPhones: by default, unless `BOT_DOT_PUSH_RELAY=off`. */
     const val FEATURE = "apns-push"
 
     /** The buttons' ids, as the server names them in `buttons`: Reply on a chat, Decline (`no`) and Approve (`yes`) on a card. */
@@ -52,6 +52,7 @@ object PushNotices {
     fun opens(target: String?, thread: String? = null): Opens {
         val t = target?.trim()?.ifEmpty { null } ?: thread?.trim()?.ifEmpty { null } ?: return Opens.App
         if (t == "needs") return Opens.NeedsYou
+        if (t == CHIEF_LATEST) return Opens.Chat(t)
         return if (chatOf(t) != null || roomOf(t) != null) Opens.Chat(t) else Opens.App
     }
 
@@ -72,7 +73,7 @@ object PushNotices {
      * itself). What is let go leaves Home showing.
      */
     fun opening(chat: String?, bots: List<Bot>?, groups: List<Group>?): Opening = when (val to = chat?.let { chatOf(it) }) {
-        null -> if (chat == null) Opening.Unasked else roomOf(chat)?.let { Opening.RoomChat(it) } ?: Opening.LetGo
+        null -> if (chat == null) Opening.Unasked else if (chat == CHIEF_LATEST) Opening.ChiefLatest else roomOf(chat)?.let { Opening.RoomChat(it) } ?: Opening.LetGo
         is ReplyTo.Bot -> when {
             bots == null -> Opening.Wait
             else -> bots.firstOrNull { it.id == to.id }?.let { Opening.BotChat(it.id, it.name) } ?: Opening.LetGo
@@ -93,6 +94,8 @@ object PushNotices {
         data object LetGo : Opening()
         data class BotChat(val id: String, val name: String) : Opening()
         data class ChiefChat(val chatId: String) : Opening()
+        /** The Chief's latest conversation: `"chief:"`, the home-screen widget's Chief (ADR 301). */
+        data object ChiefLatest : Opening()
         data class GroupChat(val id: String, val name: String) : Opening()
         /** A shared room's chat (ADR 060). */
         data class RoomChat(val id: String) : Opening()
@@ -177,6 +180,8 @@ object PushNotices {
         device?.trim()?.ifEmpty { null }?.let { put("device", it.take(80)) }
     }
 
+    /** The Chief without a conversation named: its latest (the home-screen widget's, as Android's MainActivity opens it). */
+    const val CHIEF_LATEST = "chief:"
     private val ID = Regex("""[\w.-]{1,80}""")
 
     /** The room `"room:<id>"` names; null for anything else. A room is no chat a reply goes to: it has no Reply. */

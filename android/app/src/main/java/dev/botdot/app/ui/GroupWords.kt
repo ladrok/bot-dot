@@ -6,7 +6,6 @@ import dev.botdot.app.data.GroupMessage
 import dev.botdot.app.data.Groups
 import dev.botdot.app.data.OpeningLine
 import dev.botdot.app.data.Run
-import dev.botdot.app.data.RunSteps
 import dev.botdot.app.data.TurnLine
 import dev.botdot.app.data.TurnLines
 import dev.botdot.app.data.tr
@@ -17,7 +16,7 @@ import dev.botdot.app.data.plainText
 // a group and a bot stand in the list. Nothing here asks the botdot server anything.
 
 /** The grey of a bot that is gone, and of a group whose bots are all gone. */
-internal const val GONE_COLOR = "#888780"
+internal const val GONE_COLOR = dev.botdot.app.data.GroupLines.GONE_COLOR
 
 /** "Coder", "Coder and Reviewer", "Coder, Reviewer and Issue Writer". */
 internal fun namesList(names: List<String>): String =
@@ -27,49 +26,25 @@ internal fun namesList(names: List<String>): String =
 internal fun nextWords(names: List<String>): String = if (names.isEmpty()) "" else tr("Next: {names}", "names" to namesList(names))
 
 /** A member's name now, or as the server [said] it for a bot that is gone. */
-internal fun memberName(bots: List<Bot>, botId: String?, said: String? = null): String =
-    bots.firstOrNull { it.id == botId }?.name ?: said?.trim()?.ifEmpty { null } ?: tr("A bot")
+internal fun memberName(bots: List<Bot>, botId: String?, said: String? = null): String = dev.botdot.app.data.GroupLines.memberName(bots, botId, said)
 
 /** A member's colour now, or as the server [said] it for a bot that is gone. */
-internal fun memberColor(bots: List<Bot>, botId: String?, said: String? = null): String =
-    bots.firstOrNull { it.id == botId }?.color ?: said?.trim()?.ifEmpty { null } ?: GONE_COLOR
+internal fun memberColor(bots: List<Bot>, botId: String?, said: String? = null): String = dev.botdot.app.data.GroupLines.memberColor(bots, botId, said)
 
-/**
- * The bot the name above a member's reply opens the chat of (`groupNameHTML` in public/groups.js): its id while the
- * bot is still there, null for a bot that is gone, whose name is plain text (#2024).
- */
-internal fun replyNameOpens(bots: List<Bot>, botId: String?): String? = botId?.takeIf { id -> id.isNotEmpty() && bots.any { it.id == id } }
+/** The bot the name above a member's reply opens the chat of, null for a bot that is gone (#2024): the shared [dev.botdot.app.data.GroupChat.replyNameOpens]. */
+internal fun replyNameOpens(bots: List<Bot>, botId: String?): String? = dev.botdot.app.data.GroupChat.replyNameOpens(bots, botId)
 
-/** How long a member's turn took, for its reply's footer: "" when its step line says it ([stepLine]), or the times are not known. */
-internal fun groupReplyTook(r: Run, stepLine: Boolean): String = if (stepLine) "" else RunSteps.took(r.startedAt, r.endedAt)
+/** How long a member's turn took, for its reply's footer: the shared [dev.botdot.app.data.GroupChat.replyTook]. */
+internal fun groupReplyTook(r: Run, stepLine: Boolean): String = dev.botdot.app.data.GroupChat.replyTook(r, stepLine)
 
-/** Under a member's reply: when it ended, and how long the turn took (the web page's reply meta), the duration being in the step line when there is one. */
-internal fun groupReplyFooter(r: Run, stepLine: Boolean): String =
-    listOf(shortTime(r.endedAt ?: r.startedAt), groupReplyTook(r, stepLine)).filter { it.isNotEmpty() }.joinToString(" · ")
+/** Under a member's reply: when it ended, and how long the turn took: the shared [dev.botdot.app.data.GroupChat.replyFooter]. */
+internal fun groupReplyFooter(r: Run, stepLine: Boolean): String = dev.botdot.app.data.GroupChat.replyFooter(r, stepLine)
 
-/**
- * The line under a group's name in the list. [who]: the bot named before it ("Coder: …"), or "". [working]: a member
- * works, and the line is what it does. [asks]: a member asks the owner something, and the row has the mark in place
- * of the dots. [color]: the colour of the dots and of the mark.
- */
-internal data class GroupLine(val who: String, val text: String, val working: Boolean = false, val asks: Boolean = false, val color: String = GONE_COLOR)
+/** The line under a group's name in the list ([dev.botdot.app.data.GroupLine], shared with the iPhone). */
+internal typealias GroupLine = dev.botdot.app.data.GroupLine
 
-/**
- * What a group's row says: while a member works, who it is and its line; else "… asks" when a member asks
- * the owner something; else its newest reply, with the bot's name before it. [lines]: what the turns at work said.
- */
-internal fun groupLine(g: Group, bots: List<Bot>, lines: Map<String, TurnLine>): GroupLine {
-    val one = { text: String -> plainText(text).replace('\n', ' ').take(120) }
-    val dots = memberColor(bots, g.last?.botId ?: g.members.firstOrNull { id -> bots.any { it.id == id } })
-    val at = g.working.firstNotNullOfOrNull { id -> bots.firstOrNull { it.id == id } }
-    if (at != null) return GroupLine(at.name, "${TurnLines.of(lines, g.id, at.id).ifEmpty { tr("Working") }}…", working = true, color = dots)
-    g.asks?.let { a ->
-        val text = one(a.text)
-        return GroupLine("", tr("{name} asks", "name" to memberName(bots, a.botId, a.botName)) + if (text.isNotEmpty()) ": $text" else "", asks = true, color = memberColor(bots, a.botId))
-    }
-    g.last?.let { l -> return GroupLine(memberName(bots, l.botId, l.botName), one(l.text).ifBlank { if (l.status == "success") tr("Done.") else tr("Couldn't finish") }, color = dots) }
-    return GroupLine("", "", color = dots) // nothing said yet: the row is its name alone (#636)
-}
+/** What a group's row says ([dev.botdot.app.data.GroupLines.of]). [lines]: what the turns at work said. */
+internal fun groupLine(g: Group, bots: List<Bot>, lines: Map<String, TurnLine>): GroupLine = dev.botdot.app.data.GroupLines.of(g, bots, lines)
 
 /** What the search box finds a group by: its name, its category and its members' names. */
 internal fun groupSearchText(g: Group, bots: List<Bot>): String = dev.botdot.app.data.HomeSearch.groupText(g, bots)

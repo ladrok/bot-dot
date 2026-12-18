@@ -433,6 +433,21 @@ test("a bot's proxy goes to its own bridge, which an older one is started again 
   bridgeSays = () => '{"ok": false, "down": true}';
   assert.deepEqual(await computers.setProxy(seat('a1'), null), { ok: true });
   assert.ok(calls.some((a) => a.join(' ').endsWith('rm -f /home/browser/proxy-11.json')));
+  // One that was starting as it was first asked read the file before it went: asked again after, it drops it (#2320).
+  calls = [];
+  let asks = 0;
+  bridgeSays = () => (++asks === 1 ? '{"ok": false, "down": true}' : '{"ok": true, "proxyTaken": true, "proxy": "none"}');
+  assert.deepEqual(await computers.setProxy(seat('a1'), null), { ok: true });
+  assert.equal(asks, 2, 'asked again after its file went');
+  const removed = calls.findIndex((a) => a.join(' ').endsWith('rm -f /home/browser/proxy-11.json'));
+  const lastAsk = calls.findLastIndex((a) => a[0] === 'exec' && a.includes('-I')); // the helper that asks the bridge
+  assert.ok(removed >= 0 && removed < lastAsk, 'its file went before it was asked again');
+  // Told every run, "no proxy" ends and starts no bridge: one that answers otherwise is left as it is, and only logged.
+  calls = [];
+  bridgeSays = () => '{"ok": false, "error": "Camoufox isn\'t open."}';
+  assert.equal((await computers.setProxy(seat('a1'), null)).ok, false);
+  assert.ok(!calls.some((a) => a.some((x) => String(x).includes('camoufox-[b]rowser --serve'))), 'no bridge ended');
+  assert.ok(!calls.some((a) => a.includes('/usr/local/bin/camoufox-browser')), 'and none started');
 
   calls = [];
   await computers.runShell(seat('a1'), { command: 'curl -s https://example.com', proxied: true });

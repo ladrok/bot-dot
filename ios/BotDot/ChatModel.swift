@@ -28,6 +28,8 @@ final class ChatModel: MessageBox {
     }
 
     func start() {
+        // Opened from a row of Current work: the message is about that row, not a reply to a task (as Android's).
+        if CardPointer.shared.work[botId] != nil { chat.clearReply() }
         guard watching == nil else { return }
         chat.start()
         watching = chat.watch { [weak self] state in
@@ -54,6 +56,18 @@ final class ChatModel: MessageBox {
         (try? await chat.dismissChoices(runId: runId, dismissed: dismissed)) != nil
     }
     func takeBack(_ q: Queued) { chat.takeBack(q: q) }
+    /// Steer on a message that waits (ADR 040): the run at work reads it at its next step.
+    func steer(_ q: Queued) { chat.steer(q: q) }
+    /// Run now under the notes that wait (#225), a job's chip in an empty chat, ✕ on a watch (ADR 248).
+    func runNotes() { chat.runNotes() }
+    func runJob(_ jobId: String) { chat.runJob(jobId: jobId) }
+    func stopWatch(_ id: String) { chat.stopWatch(id: id) }
+
+    // The "New" line and a jump to a run (NewReplies): the shared BotChat's.
+    func arrive() async -> Bool { (try? await chat.arrive())?.boolValue ?? false }
+    func clearNew() { chat.clearNew() }
+    func reachNew() async -> Bool { (try? await chat.reachNew())?.boolValue ?? false }
+    func goTo(_ runId: String) async -> Bool { (try? await chat.goTo(runId: runId))?.boolValue ?? false }
 
     // The message box (Composer).
     var note: String? { state?.note }
@@ -68,19 +82,34 @@ final class ChatModel: MessageBox {
     func takeUnsent() -> String { chat.takeUnsent() }
     func stopFromBox() { chat.stopRun(runId: nil) }
     func replies(_ runId: String) -> Bool { chat.replies(runId: runId) }
-    func replyTo(_ runId: String) { chat.replyTo(runId: runId) }
+    /// Reply to a task: the next message is not about a row of Current work (as Android's).
+    func replyTo(_ runId: String) {
+        if let work = CardPointer.shared.work[botId] { CardPointer.shared.sent(work) }
+        chat.replyTo(runId: runId)
+    }
     func clearReply() { chat.clearReply() }
     func foldPlan(_ folded: Bool) { chat.foldPlan(folded: folded) }
     func dismissPlan() { chat.dismissPlan() }
 
-    /// Sends what is typed; false when it didn't go (it comes back to the box with the line saying why).
-    /// The board tile pointed at while this is the project's chat (ADR 276): the message carries it, and sending clears it.
-    private var pointed: CardEdit.Target? { CardPointer.shared.pointed(in: ProjectChats.Open(kind: ProjectChats.shared.BOT, id: botId)) }
-    var pointedLabel: String? { pointed?.label }
-    func unpoint() { CardPointer.shared.target = nil }
+    /// The Current work row this chat was opened from (ADR 337), else the board tile pointed at while this is the
+    /// project's chat (ADR 276): the message carries it, and sending clears it.
+    private var pointed: CardEdit.Target? { CardPointer.shared.pointed(bot: botId) }
+    var pointedLabel: String? {
+        guard let p = pointed else { return nil }
+        return p.isWork ? tr("About {name}", ["name": p.label]) : p.label
+    }
+    var pointsAtWork: Bool { pointed?.isWork == true }
+    /// The empty box's words: a question about the row, or a message.
+    var placeholder: String { pointsAtWork ? tr("Ask about this work…") : tr("Message") }
+    func unpoint() { if let p = pointed { CardPointer.shared.sent(p) } }
 
+    /// What an answer view's Send or button posts: the owner's own message with its key (ADR 265), not the box's.
+    func sendView(_ text: String, _ key: String) async -> Bool { (try? await chat.sendView(text: text, key: key))?.boolValue ?? false }
+
+    /// Sends what is typed; false when it didn't go (it comes back to the box with the line saying why).
     func send(_ text: String) async -> Bool {
         let tile = pointed
+        if tile?.isWork == true { chat.clearReply() } // a message about a row of Current work is never also a reply (as Android's)
         let went = (try? await chat.send(text: text, card: tile))?.boolValue ?? false
         if went, let tile { CardPointer.shared.sent(tile) }
         return went

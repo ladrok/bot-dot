@@ -23,10 +23,7 @@ class ChiefSettingsDeskTest {
     private val all = listOf(ChiefName.FEATURE, ChiefSkills.FEATURE, ChiefJobs.FEATURE)
 
     /** Waits (the desk's timer on the test's clock, botdot's answers on real threads) until [done]. */
-    private suspend fun TestScope.until(what: String, done: suspend () -> Boolean) {
-        repeat(300) { if (done()) return; advanceTimeBy(50); runCurrent(); withContext(Dispatchers.Default) { delay(5) } }
-        fail("never: $what")
-    }
+    private suspend fun TestScope.until(what: String, done: suspend () -> Boolean) = waitUntil(what, advanceBy = 50, done = done)
 
     private fun server(refuseName: Boolean = false) = FakeServer { t ->
         when {

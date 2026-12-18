@@ -69,7 +69,10 @@ async function setup({ kit = 'ready', kitAfter = 'ready', looks = 0, early = fal
         const payload = JSON.parse(un(c.stdin).toString());
         sim.secrets.push({ payload, user: c.user, socket: c.argv[4] });
         if (sim.proxyFails && payload.op === 'proxy') return out('{"ok":false,"error":"the proxy was refused"}\n');
-        if (sim.bridgeDown) return out('{"ok":false,"down":true,"error":"Camoufox isn\'t open."}\n');
+        if (sim.bridgeDown) {
+          if (typeof sim.bridgeDown === 'number') sim.bridgeDown -= 1; // a number: down for that many asks
+          return out('{"ok":false,"down":true,"error":"Camoufox isn\'t open."}\n');
+        }
         return out(`${JSON.stringify(payload.op === 'proxy' ? { ok: true, proxyTaken: true } : { ok: true, op: payload.op })}\n`);
       }
       return out();
@@ -447,6 +450,21 @@ async function pcReboots(s) {
   s.link = await s.dial();
 }
 const PROXY = { name: 'p', server: 'x', user: 'u', pass: 'p4ss' };
+
+test("no proxy for a bot whose bridge seemed down takes its file away and asks it again, so one that was starting drops the proxy it read (#2320)", async () => {
+  const s = await setup();
+  try {
+    await s.facade.request('ann', '/status');
+    const before = proxyHands(s).length;
+    const rms = proxyFileRms(s).length;
+    s.sim.bridgeDown = 1; // starting: not listening yet as it is first asked
+    assert.deepEqual(await s.facade.setProxy('ann', null), { ok: true });
+    assert.equal(proxyFileRms(s).length, rms + 1, 'its file is taken away');
+    const hands = proxyHands(s).slice(before);
+    assert.equal(hands.length, 2, 'and the bridge is asked again after');
+    assert.equal(hands[1].payload.proxy, null);
+  } finally { await s.done(); }
+});
 
 test("a bot with a proxy whose PC reconnects: its next screen tool hands the proxy to the new bridge, and its proxy file is not taken away", async () => {
   const s = await setup();

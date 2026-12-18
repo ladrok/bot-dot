@@ -45,6 +45,20 @@ class ReplyFilesTest {
         assertFalse(SystemFileSystem.exists(Path(dir)))
     }
 
+    @Test
+    fun anAnswerViewsPictureIsDownloadedOnceByItsPath() = runTest {
+        val server = FakeServer { 200 to "view picture" }
+        val dir = Path(SystemTemporaryDirectory, "reply-pictures-" + newMessageKey()).toString()
+        val pictures = ReplyPictures(server.api, dir)
+        val src = "/product-image?url=https%3A%2F%2Fx.test%2Fa.png"
+        val first = pictures.at(src)
+        assertEquals("view picture", SystemFileSystem.source(Path(first)).buffered().use { it.readString() })
+        assertEquals(first, pictures.at(src))
+        assertTrue(first != pictures.at("/bots/b1/path?path=a.png"), "another path: another file")
+        assertEquals(listOf("/api/product-image", "/api/bots/b1/path"), server.sent().map { it.path })
+        ReplyPictures.forget(dir)
+    }
+
     /** A session kept in memory, as the Keychain keeps it. */
     private class Kept(var token: String?) : Session.Keep {
         override fun read(server: String) = token

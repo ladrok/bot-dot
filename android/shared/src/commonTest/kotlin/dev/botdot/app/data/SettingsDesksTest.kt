@@ -227,6 +227,118 @@ class SettingsDesksTest {
         assertEquals("""{"color":"#378add","name":"Post"}""", botdot.changes().single().body)
     }
 
+    // ---------- its place, its machine, a move, May message, its skills, its screen and files (#2332) ----------
+
+    private val placeF = listOf("account-computer", "computer-place-admin", "computer-move", "bot-computer-place", "bot-own-machine", "own-pc", "own-pc-copy", "bot-own-pc", Advanced.FEATURE)
+
+    @Test fun itsPlaceAndMachineAreOfferedFromWhatTheAccountsComputerSays() = runTest {
+        val onBoat = """{"id":"a","name":"A","computer":"boat","computerPlace":"","boatOwnMachine":false}"""
+        val featuresJson = placeF.joinToString(",", "[", "]") { "\"$it\"" }
+        val botdot = MockBotdot { r ->
+            when {
+                r.method == "GET" && r.path == "/bots" -> 200 to "[$onBoat]"
+                r.path == "/version" -> 200 to """{"features":$featuresJson,"boat":true}"""
+                r.path == "/settings/computer" -> 200 to """{"place":"boat","boat":true,"ownKey":true,"ownPc":true}"""
+                r.path == "/settings" -> 200 to """{"settings":{"advanced":true},"models":[],"efforts":[]}"""
+                else -> 404 to "{}"
+            }
+        }
+        val s = Store(backgroundScope, MutableStateFlow(null))
+        val desk = BotSettingsDesk(botdot.api, "a", s, backgroundScope)
+        desk.load()
+        val st = desk.state.value
+        assertEquals("boat", st.accountPlace)
+        assertTrue(st.ownPcLinked)
+        assertEquals(listOf("" to "Account's (Boat PC)", "linux" to "This machine", "boat" to "Boat PC", "own" to "Own PC"), st.places?.map { it.id to it.label })
+        assertEquals("", st.placeValue)
+        assertEquals("linux", st.placeMove("linux"), "to this machine: its files are asked about")
+        assertNull(st.placeMove(""), "the account's is the Boat PC, where it is: nothing to ask")
+        assertEquals(listOf("", "own"), st.ownMachines?.map { it.id }, "the account pays with its own key")
+        assertEquals("", st.ownMachineValue)
+        assertTrue(st.ownMachineAsks(true), "computer-move: asked first")
+        assertFalse(st.ownMachineAsks(false), "the machine it has: nothing")
+        assertEquals("Copy its files to its own machine?", st.ownMachineQuestion(true))
+    }
+
+    @Test fun anOlderServerReadsNoPlaceAndOffersNone() = runTest {
+        val botdot = MockBotdot { r -> if (r.method == "GET" && r.path == "/bots") 200 to "[$mail]" else 404 to "{}" }
+        val desk = BotSettingsDesk(botdot.api, "mail", store(listOf("everything-allowed", Advanced.FEATURE)), backgroundScope)
+        desk.load()
+        assertFalse(botdot.sent().any { it.path == "/settings/computer" })
+        assertNull(desk.state.value.places)
+        assertNull(desk.state.value.ownMachines)
+    }
+
+    @Test fun aMoveShowsItsProgressAndAFailedOneIsTriedAgain() = runTest {
+        val copying = """{"id":"a","name":"A","computer":"boat","computerMove":{"from":"linux","to":"boat","state":"copying","done":40,"total":100}}"""
+        val failed = """{"id":"a","name":"A","computer":"boat","computerMove":{"from":"linux","to":"boat","state":"failed","error":"Away"}}"""
+        val botdot = MockBotdot { r ->
+            when {
+                r.method == "GET" && r.path == "/bots" -> 200 to "[$copying]"
+                r.method == "POST" && r.path == "/bots/a/computer/move" -> 200 to "{}"
+                else -> 404 to "{}"
+            }
+        }
+        val s = store()
+        val desk = BotSettingsDesk(botdot.api, "a", s, backgroundScope)
+        desk.load()
+        assertEquals("Copying files · 40%", desk.state.value.moveLine)
+        assertFalse(desk.state.value.moveFailed)
+        s.bots.set(listOf(bot(failed)))
+        settle { desk.state.value.moveFailed }
+        assertEquals("Files not copied", desk.state.value.moveLine, "the bot list's news reaches the open settings")
+        assertNull(desk.retryMove())
+        assertTrue(botdot.changes().any { it.method == "POST" && it.path == "/bots/a/computer/move" })
+        assertNull(BotSettingsState(bot = bot("""{"id":"a","name":"A"}""")).moveLine, "no move: no line")
+        assertEquals("Copying files…", BotSettingsState(bot = bot("""{"id":"a","name":"A","computerMove":{"state":"copying"}}""")).moveLine)
+    }
+
+    @Test fun mayMessageIsOnlyForAServerThatLimitsIt() {
+        val b = bot("""{"id":"a","name":"A","mayMessage":["b"]}""")
+        val others = listOf(bot("""{"id":"b","name":"Bea"}"""), bot("""{"id":"c","name":"Cy"}"""))
+        val old = BotSettingsState(bot = b, others = others, draft = BotSettings.draft(b, others), features = emptyList())
+        assertTrue(old.showsMayMessage)
+        assertEquals("Bea", old.mayMessageLine)
+        val all = old.draft.withMayMessage("c", on = true)
+        assertEquals(setOf("b", "c"), all.mayMessage)
+        assertEquals("Everyone", BotSettingsState(bot = b, others = others, draft = all, features = emptyList()).mayMessageLine)
+        assertEquals("Nobody", BotSettingsState(bot = b, others = others, draft = all.withMayMessage("b", false).withMayMessage("c", false), features = emptyList()).mayMessageLine)
+        assertFalse(BotSettingsState(bot = b, others = others, features = listOf("everything-allowed")).showsMayMessage, "ADR 192: every bot may")
+        assertFalse(BotSettingsState(bot = b, features = emptyList()).showsMayMessage, "no other bot")
+        assertFalse(BotSettingsState(bot = b, others = others).showsMayMessage, "features not known yet")
+    }
+
+    @Test fun itsSkillsSayWhereEachComesFromAndTheOnesEveryBotHasCanBeSwitchedOff() {
+        val b = bot("""{"id":"a","name":"A","useSkills":true,"skills":["notes"],"disabledSkills":["pdf"]}""")
+        val others = listOf(bot("""{"id":"b","name":"Bea"}"""))
+        val info = SkillsInfo(
+            library = listOf(Skill("mail", "Reads mail", createdBy = "bot:b", usedBy = listOf("b")), Skill("notes", "Takes notes", source = "github", sourceUrl = "x/notes", fileCount = 3, usedBy = listOf("a"))),
+            machine = listOf(BuiltinSkill("pdf", description = "PDFs")), builtin = listOf(BuiltinSkill("review")),
+        )
+        val st = BotSettingsState(bot = b, others = others, draft = BotSettings.draft(b, others), skillsInfo = info)
+        val rows = st.skillRows
+        assertEquals(listOf("notes", "mail", "pdf", "review"), rows.map { it.name }, "in each group the ones it has first, as saved")
+        assertEquals(listOf("library", "library", "machine", "builtin"), rows.map { it.group })
+        assertEquals(listOf(true, false, false, true), rows.map { it.on })
+        assertEquals("Installed by you from x/notes\n3 files\nUsed by A", rows[0].more)
+        assertEquals("Written by Bea\nUsed by Bea", rows[1].more)
+        assertEquals("Installed in your Claude account. Every bot has it unless you switch it off here.", rows[2].more)
+        assertEquals("notes, 1 built into Claude Code", st.skillsLine)
+        assertEquals("Your skills", st.skillGroupHead("library"))
+        assertEquals("From your Claude account", st.skillGroupHead("machine"))
+        val on = st.draft.withSkillRow(rows[2], on = true).withSkillRow(rows[1], on = true)
+        assertEquals(emptySet(), on.disabled)
+        assertEquals(setOf("notes", "mail"), on.skills)
+    }
+
+    @Test fun itsScreenAndFilesOpenWhereTheServerHasThem() {
+        val linux = bot("""{"id":"a","name":"A","computer":"linux"}""")
+        assertTrue(BotSettingsState(bot = linux, features = emptyList()).showsScreen)
+        assertFalse(BotSettingsState(bot = bot("""{"id":"a","name":"A","computer":"boat"}"""), features = emptyList()).showsScreen, "the Boat PC's page is not on the iPhone yet")
+        assertTrue(BotSettingsState(bot = linux, features = listOf(FilesExplorer.FEATURE)).showsFiles)
+        assertFalse(BotSettingsState(bot = linux, features = emptyList()).showsFiles)
+    }
+
     @Test fun aBlankNameIsNotSaved() = runTest {
         val botdot = MockBotdot { r -> if (r.method == "GET" && r.path == "/bots") 200 to "[$mail]" else 404 to "{}" }
         val desk = BotSettingsDesk(botdot.api, "mail", store(), backgroundScope)
@@ -303,6 +415,132 @@ class SettingsDesksTest {
         assertEquals("deep", body["defaultModel"]?.jsonPrimitive?.content)
         assertEquals("deep", desk.state.value.info.settings.defaultModel)
         assertEquals(1, desk.state.value.savedAt)
+    }
+
+    // ---------- Settings → Models (#2328) ----------
+
+    // A botdot on Claude and DeepSeek (ADR 267), with the background model (ADR 357) and the model catalog.
+    private fun modelsBotdot(features: String = "\"advanced\",\"background-model\",\"provider-model-catalog\"", background: String = "") = MockBotdot { r ->
+        val info = { more: String ->
+            """{"settings":{"advanced":true,"defaultModel":"claude-sonnet-5-5","defaultEffort":"high","backgroundModel":"$background"},
+               "models":[{"id":"claude-sonnet-5-5","label":"Claude Sonnet 5.5"},{"id":"provider:deepseek:v4","label":"DeepSeek V4 Pro","group":"DeepSeek","provider":"deepseek","efforts":["high"]},
+                         {"id":"agy:google:gemini-3","label":"Gemini 3","group":"Google","provider":"agy-google"}$more],
+               "efforts":[{"id":"low","label":"Low"},{"id":"high","label":"High"}],
+               "providers":[{"preset":"deepseek","name":"DeepSeek","refreshable":true}]}"""
+        }
+        when {
+            r.method == "PUT" && r.path == "/settings" -> 200 to """{"settings":${Api.JSON.parseToJsonElement(r.body)},"models":[{"id":"claude-sonnet-5-5","label":"Claude Sonnet 5.5"},{"id":"provider:deepseek:v4","label":"DeepSeek V4 Pro","group":"DeepSeek","provider":"deepseek"}],"providers":[]}"""
+            r.path == "/settings/refresh-models?catalog" -> 200 to info(""",{"id":"provider:deepseek:v5","label":"DeepSeek V5","group":"DeepSeek","provider":"deepseek"}""")
+            r.path == "/settings/refresh-models" -> 200 to info("")
+            r.path == "/settings" -> 200 to info("")
+            r.path == "/version" -> 200 to """{"features":[$features]}"""
+            else -> 404 to "{}"
+        }
+    }
+
+    @Test fun modelsShowTheDefaultItsLevelAndTheBackgroundModelWithoutGoogle() = runTest {
+        val desk = AppSettingsDesk(modelsBotdot().api, store())
+        desk.load()
+        val s = desk.state.value
+        assertTrue(s.advanced)
+        assertEquals("Claude Sonnet 5.5 · High", s.modelsValue)
+        assertEquals("Claude Sonnet 5.5", s.defaultModelLabel)
+        assertEquals("high", s.effort)
+        assertTrue(s.showsBackgroundModel)
+        assertEquals("Automatic choice", s.backgroundModelLabel)
+        assertEquals(listOf("", "claude-sonnet-5-5", "provider:deepseek:v4"), s.backgroundModels.map { it.id }, "never Google's")
+        assertEquals("Refresh model list", s.refreshLabel)
+    }
+
+    @Test fun noBackgroundModelFromAServerWithoutItAndAnOlderServerRefreshesLevels() = runTest {
+        val desk = AppSettingsDesk(modelsBotdot(features = "\"advanced\"").api, store())
+        desk.load()
+        assertFalse(desk.state.value.showsBackgroundModel)
+        assertEquals("Refresh reasoning levels", desk.state.value.refreshLabel, "a refreshable provider, without the catalog")
+    }
+
+    @Test fun aRemovedBackgroundProviderShowsAutomaticChoice() = runTest {
+        val desk = AppSettingsDesk(modelsBotdot(background = "provider:gone:x").api, store())
+        desk.load()
+        assertEquals("Automatic choice", desk.state.value.backgroundModelLabel)
+        assertEquals("", desk.state.value.backgroundModel)
+    }
+
+    @Test fun theBackgroundModelIsSavedAsPicked() = runTest {
+        val botdot = modelsBotdot()
+        val desk = AppSettingsDesk(botdot.api, store())
+        desk.load()
+        desk.setBackgroundModel("provider:deepseek:v4")
+        val body = Api.JSON.parseToJsonElement(botdot.changes().single().body).jsonObject
+        assertEquals("provider:deepseek:v4", body["backgroundModel"]?.jsonPrimitive?.content)
+        assertEquals("DeepSeek · DeepSeek V4 Pro", desk.state.value.backgroundModelLabel)
+        assertEquals(1, desk.state.value.savedAt)
+    }
+
+    @Test fun openingModelsFetchesTheCatalogOfAConnectedProviderAndListsBotsWithTheirOwnModel() = runTest {
+        val botdot = modelsBotdot()
+        val store = store(listOf("advanced", "background-model", "provider-model-catalog"))
+        store.bots.set(listOf(
+            bot("""{"id":"mail","name":"Mail","model":"provider:deepseek:v4"}"""),
+            bot("""{"id":"plain","name":"Plain"}"""),
+            bot("""{"id":"deep","name":"Deep","effort":"low"}"""),
+        ))
+        val desk = AppSettingsDesk(botdot.api, store)
+        desk.load()
+        desk.openModels()
+        val s = desk.state.value
+        assertTrue(botdot.sent().any { it.path == "/settings/refresh-models?catalog" })
+        assertTrue(s.models.any { it.id == "provider:deepseek:v5" }, "the new list")
+        assertFalse(s.refreshing)
+        assertEquals("", s.modelStatus)
+        assertEquals(listOf("mail" to "DeepSeek · DeepSeek V4 Pro · High", "deep" to "Claude Sonnet 5.5 · Low"), s.ownModelBots.map { it.id to it.summary })
+        assertEquals(listOf("Mail", "Deep"), s.ownModelBots.map { it.name })
+    }
+
+    @Test fun aServerWithoutTheCatalogIsNotAskedForItOnOpening() = runTest {
+        val botdot = modelsBotdot(features = "\"advanced\"")
+        val desk = AppSettingsDesk(botdot.api, store())
+        desk.load()
+        desk.openModels()
+        assertFalse(botdot.sent().any { it.path.startsWith("/settings/refresh-models") })
+        assertTrue(desk.state.value.ownModelBots.isEmpty())
+        desk.refreshModels()
+        assertTrue(botdot.sent().any { it.path == "/settings/refresh-models" }, "Refresh reasoning levels")
+    }
+
+    @Test fun aRefreshTakesTheListsAndKeepsWhatWasPicked() = runTest {
+        val desk = AppSettingsDesk(modelsBotdot().api, store())
+        desk.load()
+        desk.setEffort("low")
+        desk.refreshModels()
+        assertEquals("low", desk.state.value.info.settings.defaultEffort, "the list's answer read the settings before the pick")
+        assertTrue(desk.state.value.models.any { it.id == "provider:deepseek:v5" })
+    }
+
+    @Test fun aFailedRefreshSaysWhy() = runTest {
+        val botdot = MockBotdot { r ->
+            when {
+                r.path.startsWith("/settings/refresh-models") -> 502 to """{"error":"DeepSeek did not answer."}"""
+                r.path == "/settings" -> 200 to """{"settings":{"advanced":true},"providers":[{"preset":"deepseek","name":"DeepSeek","refreshable":true}]}"""
+                r.path == "/version" -> 200 to """{"features":["advanced"]}"""
+                else -> 404 to "{}"
+            }
+        }
+        val desk = AppSettingsDesk(botdot.api, store())
+        desk.load()
+        desk.refreshModels()
+        assertEquals("DeepSeek did not answer.", desk.state.value.modelStatus)
+        assertFalse(desk.state.value.refreshing)
+    }
+
+    @Test fun aModelSearchKeepsAVersionTogether() {
+        val options = listOf(Option("a", "GPT 5.4", "OpenAI"), Option("b", "GPT 4.5", "OpenAI"), Option("provider:deepseek:v4", "V4 Pro", "DeepSeek"))
+        assertEquals(listOf("a"), AppSettingsRules.searchModels(options, "5.4").map { it.id })
+        assertEquals(listOf("a", "b"), AppSettingsRules.searchModels(options, "openai gpt").map { it.id })
+        assertEquals(listOf("provider:deepseek:v4"), AppSettingsRules.searchModels(options, "deepseek v4").map { it.id })
+        assertEquals(options, AppSettingsRules.searchModels(options, "  "))
+        assertFalse(AppSettingsRules.searchesModels(11))
+        assertTrue(AppSettingsRules.searchesModels(12))
     }
 
     // ---------- Apps ----------

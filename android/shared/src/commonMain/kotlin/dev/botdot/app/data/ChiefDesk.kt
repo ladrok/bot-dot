@@ -1,9 +1,15 @@
 package dev.botdot.app.data
 
+import dev.botdot.app.answerview.ViewChatRead
+import dev.botdot.app.answerview.ViewChats
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,6 +56,11 @@ data class ChiefLine(
     val questions: List<String> = emptyList(),
     /** Each question's choices, drawn under its box (empty for one without). */
     val choices: List<List<String>> = emptyList(),
+    /**
+     * The name of its questions' card, under which the owner's unsent answers are kept (CardDrafts): its chat and when it
+     * was written, as Android's Chief chat names it; null without a card.
+     */
+    val questionsOf: String? = null,
     /** What it did while replying, a chip each; the bot whose run wrote a mail draft is in the draft's card instead. */
     val chips: List<ChiefChip> = emptyList(),
     /** A mail draft under the Chief's reply, its card; null for none. */
@@ -61,6 +72,45 @@ data class ChiefLine(
     val pages: List<PageRef> = emptyList(),
     /** The tile of the project's board an owner's message pointed at, named small above it ([CardEdit.about], ADR 276). */
     val about: String? = null,
+    /** What the owner steered into this reply while the Chief worked (ADR 040), drawn before it in the order read. */
+    val steered: List<ChiefSteered> = emptyList(),
+    /** A prepared action's card the server hands out as data (ADR 308), with its own buttons ([ChiefDesk.tapPrepared]); null for none. */
+    val prepared: ChiefPreparedCard? = null,
+    /** The "Remember these" card (ADR 290), drawn by [FactsCard] and answered with [ChiefDesk.answerFacts]; null for none. */
+    val facts: Facts? = null,
+    /** Quick answers to its closing question ([ChiefDesk.choose]): only under the newest finished reply, until it is answered. */
+    val quickAnswers: List<String> = emptyList(),
+    /** The place of the choice that says yes, filled with the Chief's colour; -1 for none. */
+    val yes: Int = -1,
+    /** The small × after [quickAnswers] is offered ([QuickAnswers]), and the owner put them away ([ChiefDesk.dismissChoices]). */
+    val canDismiss: Boolean = false,
+    val dismissed: Boolean = false,
+    /**
+     * The cards of Needs you it names (ADR 252, [NamedCards]), drawn right under it while they wait: a card named again
+     * by a later message stands under that one alone.
+     */
+    val cards: List<String> = emptyList(),
+    /** A project update with its data, drawn as its card (#1755) in place of its text; null for any other message, and from an older server. */
+    val update: ProjectUpdateCard? = null,
+    /** The update's delivery key: it keeps its card unfolded while the owner scrolls. */
+    val updateKey: String = "",
+)
+
+/** A message the owner steered into a Chief reply (ADR 040): their words and files, and under them [foot] ("Steered · 13:52"). */
+data class ChiefSteered(val text: String, val attachments: List<Attachment>, val foot: String)
+
+/**
+ * A prepared action's card as the server hands it out (ADR 308; Android's PreparedDataCard): every word is the server's.
+ * [lines] (the first is its title line; a card put away keeps only that one), its [status] line, green once [done], why an
+ * answer failed ([error]), and its [buttons], each tapping the card's route with its answer.
+ */
+data class ChiefPreparedCard(
+    val title: String,
+    val lines: List<String>,
+    val status: String,
+    val done: Boolean,
+    val error: String?,
+    val buttons: List<PreparedButton>,
 )
 
 /**
@@ -76,7 +126,8 @@ data class ChiefChip(val text: String, val waits: String?, val after: String, va
  * A mail draft's card (docs/api.md, "A mail draft", #415; Android's MailDraftCard): To and Subject, [state] ("Sent
  * 13:52", "In Drafts · not sent"), the text, its files, its buttons ([actions], each sent as the owner's words with
  * [ChiefDesk.mail]) and in its footer the bot whose run wrote it, with its screen for one on a Linux computer. An
- * [earlier] version folds to one line; a sent mail's text folds under "Show the text".
+ * [earlier] version folds to one line; a sent mail's text, or one put away, folds under "Show the text". A card the
+ * server keeps ([prepared], ADR 291) says how its send ended ([state], [error]).
  */
 data class MailView(
     val to: String,
@@ -92,6 +143,14 @@ data class MailView(
     val botId: String?,
     val runId: String?,
     val screen: Boolean,
+    /** The Gmail account that sends it, said while the owner has two or more ([MailCard.from]); null otherwise. */
+    val from: String? = null,
+    /** Why the server's send failed, or that it may have gone ([MailCard.error]); null otherwise. */
+    val error: String? = null,
+    /** Its text folds under "Show the text": sent, or put away ([MailCard.folded]). */
+    val folded: Boolean = false,
+    /** The server keeps its action (ADR 291): its buttons tap the card's route, not a message to the Chief ([ChiefDesk.mail]). */
+    val prepared: Boolean = false,
 )
 
 /** The Chief's chat as the phone shows it, for one draw ([ChiefDesk.state]). */
@@ -126,6 +185,13 @@ data class ChiefState(
     val plan: DockPlan? = null,
     /** Its replies as a voice conversation sees them (ADR 328). */
     val voice: VoiceChat = VoiceChat.EMPTY,
+    /** The chat as its answer views read them (ADR 265): a reply's id is [ViewChats.chiefId] of [chatId] and its [ChiefLine.index]. */
+    val viewChat: ViewChatRead = ViewChatRead(emptyList()),
+    /**
+     * The "New" line ([ChiefDesk.arrive]): drawn above the message at this place in the whole chat ([ChiefLine.index]),
+     * the one botdot named or the next one loaded; null for none.
+     */
+    val newAt: Int? = null,
 )
 
 /**
@@ -144,6 +210,12 @@ class ChiefDesk(
     startChat: String? = null,
     /** Each chat's plan fold and the stopped plans dismissed, on this phone. */
     private val plans: PlanMemory = PlanMemory(),
+    /**
+     * Where the chat on screen is told to botdot, which reads it everywhere (ADR 005); null: nowhere. Only the
+     * conversation picked, once its "New" line is placed ([arrive]) and its messages are drawn, while it is on screen
+     * ([start] to [stop]): one that failed to load and shows Try again keeps its new replies, as on Android (#2296).
+     */
+    private val reading: ReadReport? = null,
 ) {
     // The messages it last had of this conversation, if this botdot has them (#2067): drawn at once, until botdot's own
     // page comes. For the latest conversation, the one the list of conversations names first, when that is held.
@@ -155,6 +227,8 @@ class ChiefDesk(
     private var pickLatest = startChat == null && kept == null
     // One key per card while it is shown: a second tap on the same answer is taken once.
     private val cardKeys = HashMap<String, Pair<String, String>>()
+    // Quick answers the owner put away or brought back here, by QuickAnswers.chiefKey: ahead of the server's list.
+    private val choicesPut = HashMap<String, Boolean>()
     private var chat: ChiefChat? = kept
     private var loaded = kept != null
     // Botdot's last page of it is in: what the chat holds is no longer the kept page.
@@ -176,6 +250,12 @@ class ChiefDesk(
     private var stopped = false
     private var following: String? = null
     private var stream: Job? = null
+    // The chat told to [reading] as on screen, and its new replies as the list last had them.
+    private var reported: String? = null
+    private var reportedUnread = 0
+    // The conversation whose "New" line is placed ([arrive]): only then is it reported. And the place the line is at.
+    private var arrived: String? = null
+    private var newFirst: Int? = null
     private val _drafted = MutableSharedFlow<VoiceDraft>(extraBufferCapacity = 64)
     /** Every draft of the reply being written as its stream sends it, none missed or merged (a voice conversation speaks them, ADR 328). */
     val drafted: SharedFlow<VoiceDraft> = _drafted
@@ -212,6 +292,7 @@ class ChiefDesk(
         jobs += scope.launch { store.lines.lines.map { it["chief:${chatId.orEmpty()}"] }.distinctUntilChanged().collect { publish() } }
         jobs += scope.launch { store.chiefName.collect { publish() } }
         jobs += scope.launch { store.chief.value.collect { publish() } } // its conversations, as the list draws them
+        jobs += scope.launch { store.version.value.collect { publish() } } // its features: which cards it draws, read after the chat
         // The bots, for the chips' live screen and a mail card's bot: drawn again when the list comes or changes, and
         // read once when nothing has read it yet.
         jobs += scope.launch { store.bots.value.collect { publish() } } // a StateFlow: only changes come
@@ -228,6 +309,9 @@ class ChiefDesk(
         stream?.cancel()
         stream = null
         following = null
+        arrived = null // left: no longer on screen, and its line goes (placed again when it arrives)
+        newFirst = null
+        report()
         keep()
     }
 
@@ -268,6 +352,8 @@ class ChiefDesk(
         confirmed = false
         loaded = id == null || chat != null
         failed = null
+        newFirst = null // another chat: the line was the one before's, and this one is placed when it arrives
+        arrived = null
         cardKeys.clear()
         follow()
         publish()
@@ -311,13 +397,87 @@ class ChiefDesk(
 
     /**
      * A mail card's button ([MailView.actions]: Send now, Not now) sent as the owner's words, with the card's key while
-     * it is shown: a second tap is taken once. Whether it went.
+     * it is shown: a second tap is taken once. A card the server keeps ([MailView.prepared], ADR 291) taps its own route
+     * instead: Send now sends that mail and nothing else, Not now puts it away. Whether it went.
      */
     @Throws(Exception::class)
     suspend fun mail(index: Int, words: String): Boolean {
-        val line = state.value.messages.firstOrNull { it.index == index } ?: return false
-        if (words !in line.mail?.actions.orEmpty()) return false
+        val mail = state.value.messages.firstOrNull { it.index == index }?.mail ?: return false
+        if (words !in mail.actions) return false
+        if (mail.prepared) return tap(index, if (words == MailCard.SEND) "yes" else "no")
         return sendFrom("mail:$index:$words", words)
+    }
+
+    /**
+     * A button of the prepared card under the message at [index] ([ChiefPreparedCard], ADR 308): its [answer] ("accept",
+     * "decline", "no") taps the card's route. Whether botdot took it; the chat is read again for how it ended, also
+     * when it was refused (a second tap in another app found it done), and a refusal is said.
+     */
+    @Throws(Exception::class)
+    suspend fun tapPrepared(index: Int, answer: String): Boolean {
+        val card = state.value.messages.firstOrNull { it.index == index }?.prepared ?: return false
+        if (card.buttons.none { it.answer == answer }) return false
+        return tap(index, answer)
+    }
+
+    private suspend fun tap(index: Int, answer: String): Boolean =
+        answerCard(tr("Not sent: can't reach botdot."), whole = false) { id -> api.tapPrepared(id, index, answer) }
+
+    /**
+     * A card's answer sent to botdot with [send] (the open chat's id): whether it took it. A refusal is said ([failed]
+     * when it has no words), and the chat is read again either way ([whole]: all of it) for how the card now stands.
+     */
+    private suspend fun answerCard(failed: String, whole: Boolean, send: suspend (String) -> Unit): Boolean {
+        val id = chat?.id ?: return false
+        val taken = try {
+            send(id); true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            say(e.message ?: failed); false
+        }
+        refresh(whole)
+        return taken
+    }
+
+    /**
+     * The owner's answer on the "Remember these" card of the message at [index] (ADR 290): [keep], the places of the lines
+     * they kept ([FactsCard.keep]), or null for Not now. The chat is read again, whole, so that the card is as botdot has
+     * it: saved, or gone. Whether botdot took it; a refusal is said.
+     */
+    @Throws(Exception::class)
+    suspend fun answerFacts(index: Int, keep: List<Int>?): Boolean =
+        answerCard(tr("Couldn't save"), whole = true) { id -> api.answerFacts(id, index, keep) }
+
+    /**
+     * A quick answer tapped under the message at [index] ([ChiefLine.quickAnswers]): its words go to the Chief, with the
+     * message's own key when it has one (`answerKey`, ADR 300), the one its notification's buttons send with, so a tap
+     * here and one there are sent once. Whether it went.
+     */
+    @Throws(Exception::class)
+    suspend fun choose(index: Int, words: String): Boolean {
+        val line = state.value.messages.firstOrNull { it.index == index } ?: return false
+        if (words !in line.quickAnswers) return false
+        val key = chat?.let { c -> c.messages.getOrNull(index - c.offset)?.answerKey }
+        return sendFrom("choice:$index", words, key)
+    }
+
+    /**
+     * The small × under the quick answers of the message at [index] ([dismissed] true), or Undo (false): the row goes or
+     * comes back at once, then it is kept on the server with the message; when that fails it goes back and the error is thrown.
+     */
+    @Throws(Exception::class)
+    suspend fun dismissChoices(index: Int, dismissed: Boolean) {
+        val id = chat?.id ?: return // the chat drawn, whose id the answers' key has
+        val key = QuickAnswers.chiefKey(id, index)
+        val before = choicesPut[key]
+        choicesPut[key] = dismissed
+        publish()
+        try { api.dismissChiefChoices(id, index, dismissed) } catch (e: Exception) {
+            if (before == null) choicesPut.remove(key) else choicesPut[key] = before
+            publish()
+            throw e
+        }
     }
 
     /** Where a chip's tap goes: the bot, and whether to its screen (a run on a Linux computer). */
@@ -365,9 +525,25 @@ class ChiefDesk(
         MailCard.Opens.NONE -> null
     }
 
-    /** A card's words sent as a message of their own (not the box's), with its card's key while the words stay the same. */
-    private suspend fun sendFrom(card: String, text: String): Boolean {
-        val key = (cardKeys[card]?.takeIf { it.first == text } ?: (text to newMessageKey()).also { cardKeys[card] = it }).second
+    /**
+     * A card's words sent as a message of their own (not the box's), with its card's key while the words stay the same,
+     * or with [own], the message's own key, when it has one.
+     */
+    private suspend fun sendFrom(card: String, text: String, own: String? = null): Boolean =
+        sendKeyed(
+            text,
+            own?.takeIf { it.isNotBlank() }
+                ?: (cardKeys[card]?.takeIf { it.first == text } ?: (text to newMessageKey()).also { cardKeys[card] = it }).second,
+        )
+
+    /**
+     * What an answer view's Send or button posts (ADR 265): [text] as the owner's own message, not the box's, taken once by
+     * [key] (ViewDrafts.keyFor), so a busy Chief shows it as waiting. Whether it went.
+     */
+    @Throws(Exception::class)
+    suspend fun sendView(text: String, key: String): Boolean = sendKeyed(text, key)
+
+    private suspend fun sendKeyed(text: String, key: String): Boolean {
         val known = ownWords(chat).mapTo(HashSet()) { it.id }
         val went = outbox.send(text, emptyList(), box = false, key = key, once = takesOnce(store.version.value.value?.features), chat = chatId, known = known) { k ->
             publish()
@@ -399,6 +575,66 @@ class ChiefDesk(
             follow()
         }.onFailure { say(it.message ?: tr("Couldn't load")) }
         publish()
+    }
+
+    /**
+     * The conversation came on screen, with the app in front: the "New" line goes where botdot says its new replies
+     * begin now, asked before the conversation is reported as read (Android's ChiefChatModel.arrive). Waits for the
+     * latest conversation to be known. True when the line was placed or moved.
+     */
+    @Throws(Exception::class)
+    suspend fun arrive(): Boolean {
+        state.first { it.chatId != null || it.loaded || it.failed != null }
+        val id = chatId ?: return false
+        // Not answered in a moment (a poor connection): what the list knows, so the report isn't kept waiting.
+        val now = runCatching { withTimeoutOrNull(ASK_MS) { api.chiefChat(id, limit = 1) } }.getOrNull()
+        currentCoroutineContext().ensureActive() // the chat was left meanwhile: nothing is placed, nothing reported
+        if (id != chatId) return false
+        val known = store.chief.value.value?.chats?.firstOrNull { it.id == id }
+        val first = if (now != null) Unread.line(newFirst, now.unread, now.firstUnread) else Unread.line(newFirst, known?.unread ?: 0, known?.firstUnread)
+        val moved = first != newFirst
+        newFirst = first
+        arrived = id
+        publish()
+        return moved
+    }
+
+    /** The conversation was left: its "New" line goes, and it is no longer reported as on screen. */
+    fun clearNew() {
+        newFirst = null
+        arrived = null
+        publish()
+    }
+
+    /** Waits for the chat, and brings in the message the line is at: a reply from while the app was away, or an older part. */
+    @Throws(Exception::class)
+    suspend fun reachNew(): Boolean {
+        val id = chatId ?: return false
+        val at = newFirst ?: return false
+        return reachIndex(at) && chatId == id && newFirst == at
+    }
+
+    /**
+     * Waits for the conversation, and brings in its message at [index] of the whole chat (a search match, the line):
+     * what came while the app was away, then the older part down to it. True when it is loaded.
+     */
+    @Throws(Exception::class)
+    suspend fun reachIndex(index: Int): Boolean {
+        val id = chatId ?: return false
+        state.first { it.loaded || it.failed != null }
+        refresh() // what came while the app was away, all of it, before the chat is scrolled
+        val c = chat?.takeIf { it.id == id && id == chatId } ?: return false
+        if (index < c.offset) {
+            val r = runCatching { api.chiefChat(id, offset = index, limit = c.offset - index) }
+            r.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+            r.getOrNull()?.let { older ->
+                val now = chat
+                if (now != null && now.id == c.id && now.offset == c.offset) chat = now.copy(offset = older.offset, messages = older.messages + now.messages)
+            }
+            publish()
+        }
+        val now = chat?.takeIf { it.id == id } ?: return false
+        return index in now.offset until now.offset + now.messages.size
     }
 
     /** The page before what's loaded: the chat was scrolled to its top. */
@@ -617,7 +853,24 @@ class ChiefDesk(
 
     private fun say(words: String) { notice = words; noticeCount++; publish() }
 
-    private fun publish() { _state.value = snapshot() }
+    private fun publish() { report(); _state.value = snapshot() }
+
+    /**
+     * Tells [reading] which conversation is on screen: the one picked, once what is drawn is its own (botdot's page or
+     * the one kept, #2067), while the chat is started. A list that still counts new replies in it says so again.
+     */
+    private fun report() {
+        val reading = reading ?: return
+        val shown = chat?.id?.takeIf { !stopped && jobs.isNotEmpty() && it == chatId && it == arrived }
+        val now = shown?.let { "chief:$it" }
+        val unread = shown?.let { id -> store.chief.value.value?.chats?.firstOrNull { it.id == id }?.unread } ?: 0
+        if (now != reported) {
+            reported?.let { reading.hide(it) }
+            reported = now
+            now?.let { reading.show(it) }
+        } else if (now != null && unread > 0 && unread != reportedUnread) reading.again(now)
+        reportedUnread = unread
+    }
 
     private fun snapshot(): ChiefState {
         val c = chat
@@ -626,17 +879,31 @@ class ChiefDesk(
         val last = messages.lastIndex
         val sent = outbox.sent?.takeIf { it.chat == chatId }?.unlessIn(ownWords(c))
         val line = OpeningLine.chiefLine(store.lines.lines.value["chief:${chatId.orEmpty()}"], activity, busy)
-        // The questions' card: under the newest message, past the project updates after it, a finished reply of the Chief's.
-        // A mail draft's card has its own buttons in their place.
-        val asking = chiefCardAt(messages)?.takeIf { i -> !busy && messages[i].draft == null }
+        // The questions' card and the quick answers: under the newest message, past the project updates after it, a
+        // finished reply of the Chief's, until it is answered (ADR 300). A mail draft's card has its own buttons in their place.
+        val asking = chiefCardAt(messages)?.takeIf { i -> !busy && messages[i].draft == null && messages[i].answered == null }
         val shown = withClosedCards(messages) // an older reply's card is closed: its questions are part of its text
         val bots = store.bots.value.value.orEmpty()
+        // The cards each message names (ADR 252): under the newest that names a card, a finished one of the Chief or a bot's report.
+        val named = NamedCards.newest(messages.mapIndexed { i, m -> "$i" to m.cards.takeIf { !m.pending && !m.failed && m.role in setOf("chief", "report") } })
         return ChiefState(
             chatId = chatId,
             messages = messages.mapIndexed { i, m ->
-                val l = chiefLine(shown[i], c!!.offset + i, if (i == last) draft else "", features, bots)
-                if (i != asking || m.questions.isNullOrEmpty()) l
-                else l.copy(questions = m.questions.orEmpty(), choices = m.questions.orEmpty().indices.map { q -> m.questionChoices?.getOrNull(q).orEmpty() })
+                val index = c!!.offset + i
+                val l = chiefLine(shown[i], index, if (i == last) draft else "", features, bots).copy(cards = named["$i"].orEmpty())
+                if (i != asking) l
+                else {
+                    val away = QuickAnswers.away(choicesPut, QuickAnswers.chiefKey(c.id, index), m.choicesDismissed)
+                    l.copy(
+                        questions = m.questions.orEmpty(),
+                        choices = m.questions.orEmpty().indices.map { q -> m.questionChoices?.getOrNull(q).orEmpty() },
+                        questionsOf = if (m.questions.isNullOrEmpty()) null else chiefQuestionsOf(c.id, m.at),
+                        quickAnswers = m.choices.orEmpty(),
+                        yes = m.yes ?: -1,
+                        canDismiss = !m.choices.isNullOrEmpty() && hasChoicesDismiss(features),
+                        dismissed = away,
+                    )
+                }
             },
             loaded = loaded,
             failed = failed,
@@ -656,6 +923,8 @@ class ChiefDesk(
             chats = store.chief.value.value?.chats.orEmpty(),
             plan = c?.let { PlanView.ofChief(it.id, messages, plans::dismissed) }?.let { DockPlan(it, plans.folded(planChat)) },
             voice = c.voiceChat(isNew = chatId == null && !pickLatest),
+            viewChat = ViewChatRead(ViewChats.chief(chatId, c?.messages.orEmpty(), c?.offset ?: 0, c?.queued.orEmpty().map { it.text } + listOfNotNull(sent?.text))),
+            newAt = c?.let { ch -> Unread.rowFrom(List(messages.size) { ch.offset + it }, newFirst).takeIf { it >= 0 }?.let { ch.offset + it } },
         )
     }
 
@@ -665,12 +934,19 @@ class ChiefDesk(
     }
 }
 
+/**
+ * The name of the questions' card under the Chief's message written [at] in chat [chatId], under which the owner's
+ * unsent answers are kept (CardDrafts): one for both phones.
+ */
+fun chiefQuestionsOf(chatId: String, at: String?): String = "chief:$chatId:${at.orEmpty()}"
+
 /** How the Chief's chat draws [m], the message at [index] of the whole chat ([draft]: a pending reply's so far). */
 internal fun chiefLine(m: ChiefMessage, index: Int, draft: String, features: Collection<String>?, bots: List<Bot> = emptyList()): ChiefLine {
     val team = m.about?.team?.takeIf { it.name.isNotBlank() }
     fun bot(id: String?) = id?.let { bots.firstOrNull { b -> b.id == it } }
-    // The mail draft's card: under the Chief's finished reply.
+    // The mail draft's card: under the Chief's finished reply; its action kept by the server on a botdot that keeps them (ADR 291).
     val card = MailCard.card(m)
+    val kept = MailCard.prepared(m, features)
     return ChiefLine(
         index = index,
         role = m.role,
@@ -700,14 +976,29 @@ internal fun chiefLine(m: ChiefMessage, index: Int, draft: String, features: Col
             val by = bot(d.botId)
             MailView(
                 to = d.to, subject = d.subject, text = d.text, sent = d.state == "sent",
-                state = if (d.state == "sent") tr("Sent {time}", "time" to chatClock(d.sentAt)).trimEnd() else MailCard.state(d),
-                earlier = d.earlier, actions = MailCard.actions(d), files = d.attachments,
+                state = if (d.state == "sent") tr("Sent {time}", "time" to chatClock(d.sentAt)).trimEnd() else MailCard.state(d, kept),
+                earlier = d.earlier, actions = MailCard.actions(d, kept), files = d.attachments,
                 bot = d.bot ?: by?.name, botId = d.botId, runId = d.runId, screen = by?.computer == "linux",
+                from = MailCard.from(kept), error = MailCard.error(kept), folded = MailCard.folded(d, kept), prepared = kept != null,
             )
         },
         pages = if (m.pending) emptyList() else
             Pages.chips(Pages.CHIEF, m.pages, features).map { it.copy(botId = Pages.CHIEF) } +
                 m.botPages.flatMap { (botId, pages) -> Pages.chips(botId, pages, features) },
         about = if (m.role == "user") CardEdit.about(m.card) else null,
+        steered = if (m.role != "chief") emptyList() else m.steered.map { st ->
+            val at = st.at?.let { chatClock(it) }.orEmpty()
+            ChiefSteered(st.text, st.attachments, if (at.isEmpty()) tr("Steered") else "${tr("Steered")} · $at")
+        },
+        prepared = MailCard.dataCard(m, features)?.let { p ->
+            val data = p.card!!
+            ChiefPreparedCard(
+                title = data.title, lines = if (data.folded) p.lines.take(1) else p.lines, status = data.status,
+                done = p.state == "sent", error = PreparedCards.error(p), buttons = data.buttons,
+            )
+        },
+        facts = FactsCard.card(m, features),
+        update = if (m.pending) null else m.update,
+        updateKey = m.projectUpdate.orEmpty(),
     )
 }

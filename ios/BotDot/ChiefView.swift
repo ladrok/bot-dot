@@ -26,7 +26,7 @@ struct ChiefView: View {
     var body: some View {
         Group {
             if let model {
-                ChiefChat(model: model, onBot: { b in
+                ChiefChat(model: model, home: home, jump: { chatId.flatMap { home.jump.chief(chatId: $0)?.int32Value } }, onBot: { b in
                     if b.screen { screen = .init(id: b.id, name: b.name) } else { chat = ChatRoute(botId: b.id, name: b.name) }
                 }, onFile: { opening = $0 })
             } else { Color.clear }
@@ -56,10 +56,18 @@ struct ChiefView: View {
 
 private struct ChiefChat: View {
     let model: ChiefModel
+    let home: HomeStore
+    /// The message a search match or a project's question opens the conversation at (ChatJump), taken once.
+    let jump: () -> Int32?
     let onBot: (ChiefDesk.ChipBot) -> Void
     let onFile: (DocumentView.Opening) -> Void
+    @Environment(\.answerViews) private var views
+    /// Needs you, for the cards a message names (ADR 252): made once a message of this chat names one.
+    @State private var needs: NeedsYouModel?
     @State private var atBottom = true
     @State private var sentAt = 0
+    /// The message a jump went to, marked for a moment (NewReplies).
+    @State private var marked: String?
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -69,10 +77,16 @@ private struct ChiefChat: View {
                     if let s = model.state, s.loaded {
                         Color.clear.frame(height: 1).onAppear { model.loadOlder() }
                         ForEach(s.messages, id: \.index) { m in
+                            // The "New" line above the message botdot named, or the next one loaded (#2339).
+                            if m.index == s.newAt?.int32Value { NewLineView(color: ChiefColorKt.CHIEF_COLOR) }
                             ChiefRow(line: m, onRate: { model.rate(m.index, $0) },
                                      onApprove: { await model.approve(m.index) }, onDecline: { await model.decline() },
                                      onAnswer: { await model.answer(m.index, $0) },
                                      onMail: { await model.mail(m.index, $0) },
+                                     onPrepared: { await model.tapPrepared(m.index, $0) },
+                                     onFacts: { await model.answerFacts(m.index, $0) },
+                                     onChoose: { await model.choose(m.index, $0) },
+                                     onDismissChoices: { await model.dismissChoices(m.index, $0) },
                                      onChip: { chip in Task { if let b = await model.chipBot(chip) { onBot(b) } } },
                                      onMailBot: { screen in
                                          // Found as a chip's bot is: read again, or said to be gone.
@@ -81,17 +95,20 @@ private struct ChiefChat: View {
                                              onBot(ChiefDesk.ChipBot(id: b.id, name: b.name, screen: screen && b.screen))
                                          }
                                      },
-                                     mailFile: { model.mailFile($0) }, onFile: onFile, chiefName: s.name)
+                                     mailFile: { model.mailFile($0) }, onFile: onFile, chiefName: s.name,
+                                     named: named(m.cards), needs: needs)
+                                .viewReply(m.role == "user" ? nil : ViewReply(s.viewChat, id: ViewChats.shared.chiefId(chatId: s.chatId, index: m.index)) { await model.sendView($0, $1) })
                                 .contextMenu {
                                     // Quote and Copy a message's words (Quote), as a bot's reply has them.
                                     if !m.text.isEmpty && !m.pending {
                                         Button { model.quote(m.text) } label: { Label(tr("Quote"), systemImage: "text.quote") }
-                                        Button { UIPasteboard.general.string = m.text } label: { Label(tr("Copy"), systemImage: "doc.on.doc") }
+                                        Button { UIPasteboard.general.string = views.copied(m.text) } label: { Label(tr("Copy"), systemImage: "doc.on.doc") }
                                     }
                                 }
+                                .modifier(Marked(on: marked == rowId(m.index)))
                                 // Its conversation in its identity: another conversation's row at the same place starts
                                 // anew (its card's Send and Approve), not with this one's taps.
-                                .id("\(s.chatId ?? "new")-\(m.index)")
+                                .id(rowId(m.index))
                         }
                         if s.busy {
                             HStack {
@@ -132,6 +149,12 @@ private struct ChiefChat: View {
             .defaultScrollAnchor(.bottom)
             .scrollDismissesKeyboard(.interactively)
             .refreshable { await model.refresh() }
+            // A project update's row that points to this chat reads Reply: to the newest message and the box.
+            .environment(\.chatHere, ChatHere(route: model.state?.chatId.map { "chief/\($0)" } ?? "") { toEnd(scroll); focused = true })
+            .safeAreaInset(edge: .top, spacing: 0) {
+                // The three latest earlier chats, one line under the header; a tap opens one and the row follows.
+                RecentChatsRow(chats: RecentChats.shared.of(chats: model.state?.chats ?? [], openId: model.state?.chatId)) { model.open($0) }
+            }
             .overlay(alignment: .bottomTrailing) {
                 if !atBottom {
                     Button { withAnimation { scroll.scrollTo("end", anchor: .bottom) } } label: {
@@ -147,6 +170,16 @@ private struct ChiefChat: View {
                 guard on, atBottom else { return }
                 toEnd(scroll, after: .milliseconds(350))
             }
+            // A search match or a project's question opens the conversation at its message; else at the "New" line (#2339).
+            .modifier(NewReplies(
+                key: model.state?.chatId ?? "",
+                jump: { jump().map { k in { await model.reachIndex(k) ? rowId(k) : nil } } },
+                arrive: { await model.arrive() },
+                toNew: {
+                    guard await model.reachNew(), let at = model.state?.newAt else { return nil }
+                    return rowId(at.int32Value)
+                },
+                leave: { model.clearNew() }, scroll: scroll, marked: $marked))
             .safeAreaInset(edge: .bottom) {
                 // Not before the chat is read: a message would start a new conversation instead of the latest.
                 if model.state?.loaded == true {
@@ -163,7 +196,26 @@ private struct ChiefChat: View {
         .navigationTitle(model.state?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { chats } }
+        .task(id: namesCards) {
+            guard namesCards, needs == nil else { return }
+            let made = NeedsYouModel(home: home)
+            made.start()
+            needs = made
+        }
+        .onDisappear { needs?.stop(); needs = nil }
         .modifier(NoticeOverlay(notice: model.state?.notice, count: Int(model.state?.noticeCount ?? 0)))
+    }
+
+    /// A message's row: its conversation and its place in the whole chat.
+    private func rowId(_ index: Int32) -> String { "\(model.state?.chatId ?? "new")-\(index)" }
+
+    /// A message of the chat names a card of Needs you.
+    private var namesCards: Bool { model.state?.messages.contains { !$0.cards.isEmpty } == true }
+
+    /// The cards of Needs you [ids] name, as Needs you has them now.
+    private func named(_ ids: [String]) -> [NeedsCard] {
+        guard !ids.isEmpty, let cards = needs?.state?.cards else { return [] }
+        return NamedCards.shared.of(cards: cards, ids: ids)
     }
 
     /// The Chief's conversations, newest first, and New chat (made by its first message).
@@ -203,6 +255,73 @@ private struct ChiefChat: View {
     }
 }
 
+/// Under the Chief's header (Android's RecentChatsRow): a chip for each of the latest earlier chats, its title and,
+/// wider than a phone, its short time, with a round mark before the title when it has new replies. The row scrolls
+/// sideways; no earlier chat, no row.
+struct RecentChatsRow: View {
+    let chats: [ChiefChatSummary]
+    let onOpen: (String) -> Void
+    @State private var width: CGFloat = 0
+
+    var body: some View {
+        if !chats.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                RecentChatChips(chats: chats, phone: width < 640, onOpen: onOpen)
+                    .padding(.horizontal).padding(.vertical, 6)
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .accessibilityIdentifier("chief-recent-chats")
+        }
+    }
+}
+
+/// The row's chips: [phone] drops the times and keeps each chip narrower.
+struct RecentChatChips: View {
+    let chats: [ChiefChatSummary]
+    let phone: Bool
+    let onOpen: (String) -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(chats, id: \.id) { (c: ChiefChatSummary) in
+                let marked = RecentChats.shared.marked(chat: c)
+                Button { onOpen(c.id) } label: {
+                    HStack(spacing: 8) {
+                        if marked { Circle().fill(.primary).frame(width: 7, height: 7) }
+                        Text(c.title).foregroundStyle(.secondary).lineLimit(1)
+                        if !phone { Text(BotChatKt.chatClock(iso: c.updatedAt)).foregroundStyle(.tertiary).lineLimit(1) }
+                    }
+                    .font(.caption)
+                    .padding(.horizontal, 12).padding(.vertical, 5)
+                    .modifier(AtMost(width: phone ? 160 : 220))
+                    .background(.thinMaterial, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(marked ? tr("New reply") + ", " + c.title : c.title)
+            }
+        }
+    }
+}
+
+/// A view as wide as it would be, but at most [width] (Android's widthIn(max)): a short chip hugs its title, a long one cuts it.
+private struct AtMost: ViewModifier {
+    let width: CGFloat
+    func body(content: Content) -> some View { Capped(width: width) { content } }
+
+    private struct Capped: Layout {
+        let width: CGFloat
+        private func proposal(_ subviews: Subviews) -> ProposedViewSize {
+            ProposedViewSize(width: min(subviews.first?.sizeThatFits(.unspecified).width ?? 0, width), height: nil)
+        }
+        func sizeThatFits(proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
+            subviews.first?.sizeThatFits(proposal(subviews)) ?? .zero
+        }
+        func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
+            subviews.first?.place(at: bounds.origin, proposal: proposal(subviews))
+        }
+    }
+}
+
 /// One message of the Chief's chat: the owner's on the right; the Chief's, a bot's suggestion or report on the left,
 /// with what it is about above it.
 struct ChiefRow: View {
@@ -212,6 +331,13 @@ struct ChiefRow: View {
     var onDecline: () async -> Void = {}
     var onAnswer: ([String]) async -> Bool = { _ in false }
     var onMail: (String) async -> Bool = { _ in false }
+    /// A prepared card's button: its answer (ADR 308).
+    var onPrepared: (String) async -> Bool = { _ in false }
+    /// The "Remember these" card: the places of the lines kept, or nil for Not now (ADR 290).
+    var onFacts: ([Int]?) async -> Bool = { _ in false }
+    /// A quick answer, and the × that puts them away (true) or Undo (false).
+    var onChoose: (String) async -> Bool = { _ in false }
+    var onDismissChoices: (Bool) async -> Bool = { _ in false }
     var onChip: (ChiefChip) -> Void = { _ in }
     /// The mail card's bot tapped: its chat, or its screen (true).
     var onMailBot: (Bool) -> Void = { _ in }
@@ -219,6 +345,9 @@ struct ChiefRow: View {
     var onFile: (DocumentView.Opening) -> Void = { _ in }
     /// Whose pages the Chief's own are, in the viewer's way back.
     var chiefName: String = ""
+    /// The cards of Needs you it names (ADR 252), and Needs you that answers them.
+    var named: [NeedsCard] = []
+    var needs: NeedsYouModel? = nil
 
     /// A page chip's page in the viewer: at the Chief's routes with its name for the Chief's own, at its bot's for a bot's.
     static func opening(_ page: PageRef, chiefName: String) -> DocumentView.Opening {
@@ -228,11 +357,23 @@ struct ChiefRow: View {
 
     var body: some View {
         VStack(alignment: line.role == "user" ? .trailing : .leading, spacing: 6) {
+            // What the owner steered into this reply while the Chief worked (ADR 040), before it, in the order read.
+            ForEach(Array(line.steered.enumerated()), id: \.offset) { _, st in
+                VStack(alignment: .trailing, spacing: 4) {
+                    Mine(text: st.text, files: st.attachments, waiting: false)
+                    Text(st.foot).font(.caption).foregroundStyle(.tertiary)
+                }
+                .frame(maxWidth: .infinity, alignment: .trailing)
+            }
             if let team = line.team, !line.pending {
                 AboutLine(team: team, color: line.teamColor, project: line.project)
                     .frame(maxWidth: .infinity, alignment: line.role == "user" ? .trailing : .leading)
             }
-            if line.role == "user" {
+            if let update = line.update {
+                // A project update with its data: its card alone, with its time, as on Android (#1755).
+                ProjectUpdateCardView(card: update, key: line.updateKey)
+                if !line.time.isEmpty { Text(line.time).font(.caption2).foregroundStyle(.tertiary) }
+            } else if line.role == "user" {
                 Mine(text: line.text, files: line.files, waiting: false, about: line.about)
             } else {
                 if let from = line.from { Text(from).font(.footnote).foregroundStyle(.secondary) }
@@ -244,13 +385,23 @@ struct ChiefRow: View {
                     PageChip(page: page) { onFile(Self.opening(page, chiefName: chiefName)) }
                 }
                 if !line.chips.isEmpty { ChiefChips(chips: line.chips, onTap: onChip) }
+                // The cards it names, under it, to answer here (ADR 252).
+                if let needs, !named.isEmpty { NamedCardsView(cards: named, model: needs) }
                 if let mail = line.mail {
                     MailCardView(mail: mail, onPick: onMail, onBot: { onMailBot(false) }, onScreen: { onMailBot(true) },
                                  opening: mailFile, onFile: onFile)
                 }
+                // A prepared action's card the server hands out as data (ADR 308), with its own buttons.
+                if let card = line.prepared { PreparedCardView(card: card, onTap: onPrepared) }
+                // The "Remember these" card (ADR 290): above its message's answer buttons, which stay.
+                if let facts = line.facts { FactsCardView(facts: facts, onAnswer: onFacts) }
                 if line.suggests { SuggestionButtons(onApprove: onApprove, onDecline: onDecline) }
                 if line.declined { Text(tr("You declined it")).font(.footnote).foregroundStyle(.secondary) }
-                if !line.questions.isEmpty { QuestionsBox(questions: line.questions, choices: line.choices, onSend: onAnswer) }
+                if !line.quickAnswers.isEmpty {
+                    Choices(choices: line.quickAnswers, yes: Int(line.yes), color: ChiefColorKt.CHIEF_COLOR,
+                            canDismiss: line.canDismiss, dismissed: line.dismissed, onAnswer: onChoose, onDismiss: onDismissChoices)
+                }
+                if !line.questions.isEmpty { QuestionsBox(questions: line.questions, choices: line.choices, of: line.questionsOf, onSend: onAnswer) }
                 if !line.time.isEmpty || line.rates {
                     HStack(spacing: 12) {
                         if !line.time.isEmpty { Text(line.time).font(.caption2).foregroundStyle(.tertiary) }

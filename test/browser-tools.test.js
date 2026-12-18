@@ -317,6 +317,14 @@ test('open_browser says at once that the bot\'s proxy is down, and opens nothing
   const began = Date.now();
   const out = await mcp.request('tools/call', { name: 'open_browser', arguments: { url: 'allegro.pl' } });
   assert.ok(Date.now() - began < 5000, 'without waiting out its time');
+  assert.equal(out.content[0].text, "The proxy PL didn't answer (ConnectionRefusedError), so the browser stayed closed. Nothing went out directly. Ask the owner with ask_without_proxy whether to go on without it, and tell them they can test it in Settings → Proxy.");
+});
+
+test("open_browser on the Boat PC, whose proxy is the account's, only points the owner at Settings → Proxy (ADR 367)", async (t) => {
+  const { url } = await openBrowserStub(t, { openAfter: 1e9, downSays: "The proxy PL didn't answer (ConnectionRefusedError), so the browser stayed closed. Nothing went out directly." });
+  const mcp = rpcClient(t, 'computer-mcp.js', { VAULT_URL: url, VAULT_TOKEN: 'fixture', COMPUTER_CONTAINER: 'botdot.account.computer', COMPUTER_KIND: 'boat', BOT_DOT_OPEN_BROWSER_WAIT_MS: '20000' });
+  await mcp.request('initialize', {});
+  const out = await mcp.request('tools/call', { name: 'open_browser', arguments: { url: 'allegro.pl' } });
   assert.equal(out.content[0].text, "The proxy PL didn't answer (ConnectionRefusedError), so the browser stayed closed. Nothing went out directly. Tell the owner: they can test it in Settings → Proxy.");
 });
 

@@ -327,7 +327,13 @@ test("a failed copy's line says so plainly, without Docker's words, and wraps in
   const css = fs.readFileSync(path.join(__dirname, '..', 'public/style.css'), 'utf8');
   assert.match(css, /\.bs-note \{ display: block;[^}]*overflow-wrap: anywhere; \}/);
   const kt = fs.readFileSync(path.join(__dirname, '..', 'android/app/src/main/java/dev/botdot/app/ui/BotSettingsScreen.kt'), 'utf8');
-  assert.match(kt, /Text\(tr\("Files not copied"\), color = p\.err/);
+  // The line is the shared layer's (BotSettings.moveLine, the iPhone's too); Android draws it in the error colour.
+  const shared = fs.readFileSync(path.join(__dirname, '..', 'android/shared/src/commonMain/kotlin/dev/botdot/app/data/BotSettings.kt'), 'utf8');
+  const line = shared.slice(shared.indexOf('fun moveLine('), shared.indexOf('fun skillMore('));
+  assert.match(line, /else -> tr\("Files not copied"\)/);
+  assert.doesNotMatch(line, /move\.error/);
+  assert.match(kt, /BotSettings\.moveLine\(move\)/);
+  assert.match(kt, /else \{\s*Text\(moveLine, color = p\.err/);
   assert.doesNotMatch(kt, /move\.error/);
 });
 

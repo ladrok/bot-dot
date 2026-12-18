@@ -34,19 +34,53 @@ final class SettingsModel {
 
     func setModel(_ id: String) async { try? await store.setModel(id: id) }
     func setEffort(_ id: String) async { try? await store.setEffort(id: id) }
+    func setBackgroundModel(_ id: String) async { try? await store.setBackgroundModel(id: id) }
+    func openModels() async { try? await store.openModels() }
+    func refreshModels() async { try? await store.refreshModels() }
+    func readBots() async { try? await store.readBots() }
+    /// Everything read again: back from Accounts and keys, where a connection changes Claude's row and the models.
+    func reload() async { try? await store.load() }
     func setAdvanced(_ on: Bool) async { try? await store.setAdvanced(on: on) }
     func setLanguage(_ to: String) async { try? await store.setLanguage(to: to) }
     func setAutoUpdate(_ on: Bool) async { try? await store.setAutoUpdate(on: on) }
     func pick(_ preset: Usage.Preset) async { try? await store.pickUsage(preset: preset) }
+    func showUsage(_ from: String, _ to: String, _ changed: String) async { try? await store.showUsage(from: from, to: to, changed: changed) }
+    func setUpdateWhen(_ to: String) async { try? await store.setUpdateWhen(updateWhen: to) }
+    func updateNow() async { try? await store.updateNow() }
+    func followUpdate() async { try? await store.followUpdate() }
+    func setFeedbackToDevelopers(_ on: Bool) async { try? await store.setFeedbackToDevelopers(on: on) }
+    /// Backups → Download: where to fetch it once, or nil (the state says why).
+    func downloadBackup(_ passphrase: String, _ again: String) async -> BackupDownloadAsked? {
+        try? await store.downloadBackup(passphrase: passphrase, again: again)
+    }
+
+    /// The backup's file, fetched with the session's cookie into a folder of its own, under its own name.
+    nonisolated func fetchBackup(_ asked: BackupDownloadAsked) async throws -> URL {
+        guard let url = URL(string: store.backupUrl(asked: asked)) else { throw URLError(.badURL) }
+        var request = URLRequest(url: url)
+        request.httpShouldHandleCookies = false
+        if let cookie = store.cookie() { request.setValue(cookie, forHTTPHeaderField: "Cookie") }
+        let (got, response) = try await URLSession.shared.download(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appendingPathComponent(asked.name)
+        try FileManager.default.moveItem(at: got, to: file)
+        return file
+    }
 }
 
-/// Settings, as Android's: one flat list, a row per setting and no helper text. Apps; with Advanced on the default
-/// model and reasoning; the language; Usage; Claude's sign-in; Updates with what the waiting version brings; the
-/// Subscription of a managed account (in Safari); Advanced; botdot's address; the privacy policy (in Safari).
+/// Settings, as Android's: one flat list, a row per setting and no helper text. Apps; with Advanced on Models
+/// (ModelSettingsView) and Proxy (ProxyView); Appearance; the language; Computer (ComputerRow); Usage; Backups; Accounts and keys (AccountsKeysView); Updates
+/// with When, Update now and what the waiting version brings; Notifications; the Subscription of a managed account (in
+/// Safari); Feedback to the developers; Sign-ins; Advanced; with it Version; botdot's address; the privacy policy.
 struct SettingsView: View {
     let app: AppModel
     let home: HomeStore
+    /// The bots' figure, for a bot's settings opened from Models.
+    var figure: FigureDef? = nil
     @State private var model: SettingsModel?
+    @State private var computer: ComputerModel?
     @State private var saved = false
     @Environment(\.openURL) private var openURL
 
@@ -68,6 +102,11 @@ struct SettingsView: View {
                 let made = SettingsModel(home: home)
                 made.start()
                 model = made
+            }
+            if computer == nil {
+                let made = ComputerModel(home: home)
+                made.start()
+                computer = made
             }
         }
         .task(id: model?.state?.savedAt) {
@@ -93,93 +132,54 @@ struct SettingsView: View {
                 NavigationLink(tr("Storage")) { StorageView(home: home) }
             }
         }
-        if state.advanced || state.showsLanguage {
-            Section {
-                if state.advanced {
-                    Picker(tr("Model"), selection: Binding(get: { state.info.settings.defaultModel }, set: { v in Task { await model.setModel(v) } })) {
-                        ForEach(state.models, id: \.id) { Text($0.label).tag($0.id) }
-                    }
-                }
-                if state.showsEffort {
-                    Picker(tr("Reasoning"), selection: Binding(get: { state.info.settings.defaultEffort }, set: { v in Task { await model.setEffort(v) } })) {
-                        ForEach(state.efforts, id: \.id) { Text($0.label).tag($0.id) }
-                    }
-                }
-                if state.showsLanguage {
-                    Picker(tr("Language"), selection: Binding(get: { state.language }, set: { v in Task { await model.setLanguage(v) } })) {
-                        ForEach(state.languages, id: \.id) { Text($0.label).tag($0.id) }
-                    }
+        Section {
+            if let value = state.modelsValue {
+                NavigationLink { ModelSettingsView(home: home, model: model, figure: figure) } label: { LabeledContent(tr("Models"), value: value) }
+                    .accessibilityIdentifier("models")
+            }
+            // Proxy (ADR 171), with Advanced on, from a server that has proxies.
+            if state.showsProxy { ProxyRow(home: home) }
+            AppearanceRow()
+            if state.showsLanguage {
+                Picker(tr("Language"), selection: Binding(get: { state.language }, set: { v in Task { await model.setLanguage(v) } })) {
+                    ForEach(state.languages, id: \.id) { Text($0.label).tag($0.id) }
                 }
             }
         }
+        // Computer (#2331): the account's own boat.dev key, Where, Size and the own PC, behind one row.
+        if let computer { Section { ComputerRow(model: computer) } }
         if state.showsUsage {
-            Section(tr("Usage")) { UsageRows(state: state) { preset in Task { await model.pick(preset) } } }
+            Section(tr("Usage")) {
+                UsageRows(state: state, pick: { preset in Task { await model.pick(preset) } }, show: { f, t, c in Task { await model.showUsage(f, t, c) } })
+            }
         }
         Section {
+            // Accounts and keys (#2329): Claude's sign-in and key, Mistral, Google.
             if let claude = state.claude {
-                LabeledContent("Claude", value: claude)
-            }
-            if let value = state.updateValue, let update = state.update {
-                DisclosureGroup {
-                    Toggle(tr("Update automatically"), isOn: Binding(get: { update.autoUpdate }, set: { on in Task { await model.setAutoUpdate(on) } }))
-                    if let text = state.updateText { Text(text).font(.footnote).foregroundStyle(.secondary) }
-                    if !state.updateNotes.isEmpty { WhatsNewNotes(entries: state.updateNotes) }
-                } label: {
-                    LabeledContent(tr("Updates"), value: value)
+                NavigationLink { AccountsKeysView(api: home.api) { Task { await model.reload() } } } label: {
+                    LabeledContent(tr("Accounts and keys"), value: claude)
                 }
+                .accessibilityIdentifier("accounts-keys")
             }
+            if state.showsBackups { BackupsRow(model: model, state: state) }
+            if let update = state.update { UpdatesRow(model: model, state: state, update: update) }
+            NotificationsRow()
             // "Subscription" (ADR 234): a managed machine's billing page, in Safari.
             if let page = state.subscription, let url = URL(string: page) {
                 Button(tr("Subscription")) { openURL(url) }.accessibilityIdentifier("subscription")
             }
+            if let on = state.feedbackToDevelopers { FeedbackSwitch(model: model, on: on.boolValue) }
+            if state.showsSignIns { SignInsRow(app: app, server: home.api.baseUrl) }
             if state.showsAdvanced {
                 Toggle(tr("Advanced"), isOn: Binding(get: { state.advanced }, set: { on in Task { await model.setAdvanced(on) } }))
             }
+            if let line = state.versionLine(appVersion: VersionRow.app) { VersionRow(line: line) }
             Button { app.otherAddress() } label: {
                 LabeledContent(tr("botdot's address"), value: state.address)
             }
             .foregroundStyle(.primary)
             // App Review 5.1.1(i): the privacy policy, linked inside the app too.
             Link(tr("Privacy policy"), destination: Legal.privacyPolicy).accessibilityIdentifier("privacy-policy")
-        }
-    }
-}
-
-/// Settings → Usage: Today, 7 days or 30 days, the days it covers and a row a bot with its share; tokens only with
-/// Advanced on.
-private struct UsageRows: View {
-    let state: AppSettingsState
-    let pick: (Usage.Preset) -> Void
-
-    var body: some View {
-        Picker(tr("Usage"), selection: Binding(get: { state.usage.preset }, set: { pick($0) })) {
-            ForEach(state.presets, id: \.self) { Text($0.label).tag($0) }
-        }
-        .pickerStyle(.segmented)
-        if let error = state.usage.error {
-            Text(error).font(.footnote).foregroundStyle(.red)
-        } else if let range = state.usageRange {
-            Text(range).font(.footnote).foregroundStyle(.secondary)
-            if let none = state.usageNone {
-                Text(none).font(.footnote).foregroundStyle(.secondary)
-            }
-            ForEach(Array(state.usageRows.enumerated()), id: \.offset) { _, row in
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text(row.name).font(.subheadline)
-                        Spacer()
-                        Text(row.amount).font(.footnote).foregroundStyle(.secondary)
-                    }
-                    GeometryReader { g in
-                        Capsule().fill(.quaternary).overlay(alignment: .leading) {
-                            Capsule().fill(.secondary).frame(width: g.size.width * CGFloat(min(max(row.share, 0), 1)))
-                        }
-                    }
-                    .frame(height: 4)
-                }
-            }
-        } else {
-            ProgressView()
         }
     }
 }

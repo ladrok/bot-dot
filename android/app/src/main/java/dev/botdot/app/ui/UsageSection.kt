@@ -110,11 +110,7 @@ fun UsageSection(api: Api) {
 
 @Composable
 private fun Totals(t: Usage.Totals) {
-    val cells = listOf(
-        tr("Input tokens") to Usage.tokens(t.inputTokens), tr("Output tokens") to Usage.tokens(t.outputTokens),
-        tr("Cache read") to Usage.tokens(t.cacheReadTokens), tr("Cache write") to Usage.tokens(t.cacheWriteTokens),
-        tr("All tokens") to Usage.tokens(t.totalTokens),
-    )
+    val cells = Usage.cells(t).map { it.label to it.value }
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s8), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
         cells.forEach { (label, value) -> Stat(label, value) }
     }

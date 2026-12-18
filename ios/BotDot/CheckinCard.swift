@@ -9,9 +9,10 @@ struct CheckinCard: View {
     let monthly: Bool
     let figure: FigureDef?
     let chiefName: String
+    /// An answer on its way (ProjectState.answeringCheckin): the buttons wait, and the shared desk sends one at a time.
+    let busy: Bool
     /// "keep", "change" or "stop".
     let onAnswer: (String) async -> Void
-    @State private var busy = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -19,7 +20,7 @@ struct CheckinCard: View {
                 Text(monthly ? tr("Monthly review") : tr("Day {n} check-in", ["n": "\(checkin.day)"])).font(.headline)
                 Spacer(minLength: 8)
                 if let figure {
-                    FigureView(drawing: FigurePaint.shared.small(def: figure, color: ChiefColorKt.CHIEF_COLOR, outfit: FigureDef.companion.CHIEF, dark: true)).frame(width: 20, height: 20)
+                    FigureView(drawing: FigurePaint.shared.small(def: figure, color: ChiefColorKt.CHIEF_COLOR, outfit: FigureDef.companion.CHIEF, dark: Look.dark)).frame(width: 20, height: 20)
                 }
                 Text(chiefName).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
@@ -52,7 +53,6 @@ struct CheckinCard: View {
 
     private func answer(_ decision: String) {
         guard !busy else { return }
-        busy = true
-        Task { await onAnswer(decision); busy = false }
+        Task { await onAnswer(decision) }
     }
 }

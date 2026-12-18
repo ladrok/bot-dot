@@ -1,16 +1,15 @@
 import Foundation
 import Observation
+import WidgetKit
 import BotdotShared
 
 /// Home for one signed-in botdot: the shared Store's state (HomeStore), the figure definition its bots are drawn from,
-/// and the list's order while a row is dragged. What it shows and saves is the shared layer's, as on Android.
+/// and a key dropped in its place. What it shows and saves is the shared layer's, as on Android.
 @MainActor
 @Observable
 final class HomeModel {
     private(set) var state: HomeState?
     private(set) var figure: FigureDef?
-    /// The list as drawn: the pinned rows, the line under them (ListLayout.PINS), then each category and its rows.
-    private(set) var order: [String] = []
     var error: String?
     /// Home's first reads, as the shared layer keeps them (FirstRunDesk): the front door's offers, What's new, the name.
     private(set) var firstRun: FirstRunState?
@@ -30,6 +29,12 @@ final class HomeModel {
     private var watching: Kotlinx_coroutines_coreJob?
     private var figureKey: String??
     private var figureTask: Task<Void, Never>?
+    /// What keeps the home-screen widget while Home is up (ADR 301): the shared layer's WidgetFollow, as Android's.
+    private let widget: WidgetFollow
+    private var widgetTask: Task<Void, Never>?
+    /// A botdot widget is on a home screen, as WidgetKit last said: until then nothing is read or kept for it. Read by
+    /// the follower's `placed` on the shared Store's main-thread scope (HomeStore's MainScope), written on the main actor.
+    nonisolated(unsafe) private static var widgetPlaced = false
 
     init(api: Api, bundled: FigureDef? = HomeModel.bundledFigure) {
         home = HomeStore(api: api)
@@ -37,6 +42,7 @@ final class HomeModel {
         rooms = RoomsModel(home: home)
         firstRunDesk = home.firstRun(zone: TimeZone.current.identifier)
         figure = bundled
+        widget = home.widget(keep: WidgetShelf.keep, placed: { KotlinBoolean(value: HomeModel.widgetPlaced) }, drawn: { WidgetShelf.drawn() })
     }
 
     /// Follows the Store: each change of a part draws Home again.
@@ -49,6 +55,22 @@ final class HomeModel {
         firstRunWatch = firstRunDesk.watch { [weak self] run in
             MainActor.assumeIsolated { self?.firstRun = run }
         }
+        WidgetShelf.follower = widget
+        widgetTask = Task { [widget] in try? await widget.follow() }
+    }
+
+    /// The app came to front: whether a widget is on a home screen, then what it shows read again (the Chief's line,
+    /// what waits), as Android reads the line when the app comes to front. The last widget taken away: nothing is kept.
+    func widgetFront() {
+        Task { [widget] in
+            // WidgetKit not answering says nothing about the widgets: what is kept stays.
+            guard let configurations = try? await WidgetCenter.shared.currentConfigurations() else { return }
+            let placed = configurations.contains { $0.kind == WidgetShelf.kind }
+            HomeModel.widgetPlaced = placed
+            guard placed else { widget.removed(); return }
+            widget.look()
+            try? await widget.refreshLine()
+        }
     }
 
     func stop() {
@@ -56,6 +78,9 @@ final class HomeModel {
         watching = nil
         firstRunWatch?.cancel(cause: nil)
         firstRunWatch = nil
+        widgetTask?.cancel()
+        widgetTask = nil
+        if WidgetShelf.follower === widget { WidgetShelf.follower = nil }
         figureTask?.cancel()
         figureTask = nil
         figureKey = nil
@@ -71,27 +96,19 @@ final class HomeModel {
         try? await home.refresh()
     }
 
-    /// A row was let go at its new place: saved as Android's list saves it, then the list is read again.
-    func move(from: IndexSet, to: Int) {
-        guard state != nil, let first = from.first else { return }
-        let key = order[first]
-        order.move(fromOffsets: from, toOffset: to)
-        let now = order
-        Task {
-            do {
-                try await home.move(order: now, key: key)
-            } catch {
-                self.error = error.localizedDescription
-            }
-            // The list as read again; as it was when nothing was saved or nothing changed.
-            if let s = self.state { self.order = Self.order(s) }
+    /// A key let go at its new place (HomeState.drop): saved as Android's Home saves it, then the list is read again.
+    func place(_ key: KeypadKey, _ place: ListLayoutPlace) async {
+        do {
+            // A key and a place are the shared layer's values, read only: KeypadKey is a protocol, which SharedSendable cannot mark.
+            nonisolated(unsafe) let key = key, place = place
+            if let failed = try await home.place(key: key, place: place) { error = failed }
+        } catch {
+            self.error = error.localizedDescription
         }
     }
 
-
     private func show(_ s: HomeState) {
         state = s
-        order = Self.order(s)
         // Once the features are known, the first reads; a front door not reached yet is asked again (FirstRunDesk).
         firstRunDesk.saw(features: s.version?.features)
         let key = s.version?.figureKey
@@ -127,11 +144,6 @@ final class HomeModel {
         do { failed = try await firstRunDesk.nameChief(given: given) } catch { failed = tr("Couldn't save the name") }
         if failed == nil { await refresh() }
         return failed
-    }
-
-    private static func order(_ s: HomeState) -> [String] {
-        let rows = s.rows
-        return rows.pins + rows.layout
     }
 
     /// The definition the app was built with (lib/figure.json, a copy in the app), until the server hands out its own.

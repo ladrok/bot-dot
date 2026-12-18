@@ -999,5 +999,9 @@
   "Each step needs a project bot, an assignment, and its required tools (or an empty list).": "Для каждого шага укажите бота проекта, задачу и необходимые инструменты (или оставьте список пустым).",
   "List the required approvals for each step, or leave the list empty.": "Укажите необходимые согласования для каждого шага или оставьте список пустым.",
   "Only this project’s manager can propose its plan.": "Предложить план может только руководитель этого проекта.",
-  "Give either one project bot or one project team per step.": "Укажите для каждого шага либо одного бота, либо одну команду проекта."
+  "Give either one project bot or one project team per step.": "Укажите для каждого шага либо одного бота, либо одну команду проекта.",
+  "go on without a proxy": "продолжать без прокси",
+  "{proxy} doesn't answer. Let {bot} go on without a proxy?": "{proxy} не отвечает. Разрешить боту {bot} продолжать без прокси?",
+  "Its proxy": "Его прокси",
+  "None, until you set one for it again: its browser and commands go out from its computer's own address": "Нет, пока вы снова не зададите прокси: браузер и команды выходят в сеть с собственного адреса его компьютера"
 }

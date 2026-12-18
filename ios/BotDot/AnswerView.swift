@@ -5,8 +5,8 @@ import BotdotShared
 // validator reads (answerview/AnswerView.kt), as Android's AnswerViewUi.kt draws it. A bot sets no colour, size or style:
 // it names a tone, which this file maps to the system's colours. What is drawn is worked out by the shared ViewDraw; Swift
 // only draws it (ADR 242). One file per group of components: layout (AnswerLayout), text (AnswerText), data (AnswerData),
-// charts (AnswerCharts), media (AnswerMedia), inputs and actions (AnswerInputs, with Send here), live numbers (AnswerLive).
-// A component not drawn here yet is one quiet line (ViewUnknown).
+// charts (AnswerCharts), media (AnswerMedia), inputs and actions (AnswerInputs, with Send here), live numbers (AnswerLive),
+// and the long tail (AnswerTail). A component this app does not know is one quiet line (ViewUnknown).
 
 extension EnvironmentValues {
     /// The catalog of answer views, from a botdot whose features name `ui-catalog`; nil where there is none (a fence is then its code).
@@ -135,7 +135,7 @@ struct AnswerView: View {
         let live = read?.open == true && !memory.sending.contains(key)
         let context = ViewFormContext(viewKey: key, live: live, values: values,
                                       set: { path, raw in values[path] = raw; memory.drafts.put(view: key, path: path, raw: raw) },
-                                      press: { post($0, live: live) })
+                                      press: { post($0, live: live) }, picking: plan.picking)
         VStack(alignment: .leading, spacing: 12) {
             ViewBlock(n: root, alt: alt, path: "0", top: true)
             if plan.sends {
@@ -179,7 +179,7 @@ struct AnswerView: View {
 
 /// One component, by the tree's own name for it: the validator decided what it holds, only the drawing is here. [path]: where it
 /// stands in its view (`0`, then `.i` for each child), which names what an input holds. A component that names a tile of the
-/// Board (#1630) is drawn from the tile's live values once the chat has them (AnswerLive). One drawn by a later ticket is ViewUnknown.
+/// Board (#1630) is drawn from the tile's live values once the chat has them (AnswerLive). One this app does not know is ViewUnknown.
 struct ViewBlock: View {
     let n: ViewNode
     let alt: String
@@ -223,6 +223,13 @@ private struct ViewBlockOf: View {
         case "button-group": ViewButtons(n: n, alt: alt, path: path)
         case "link": ViewLink(n: n)
         case "copy": ViewCopy(n: n)
+        case "tree": ViewTree(n: n)
+        case "calendar": ViewCalendar(n: n)
+        case "kanban": ViewKanban(n: n)
+        case "alert": ViewAlert(n: n)
+        case "empty-state": ViewEmptyState(n: n, alt: alt, path: path)
+        case "countdown": CountdownView(n: n)
+        case "poll", "quiz": ViewPoll(n: n, path: path)
         default: ViewUnknown(alt: alt, whole: top)
         }
     }

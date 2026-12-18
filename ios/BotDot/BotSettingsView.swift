@@ -38,6 +38,11 @@ final class BotSettingsModel {
         store.close() // the screen is gone for good
     }
 
+    /// Try again a copy of its files that failed (#556): nil once botdot started it, else why not.
+    func retryMove() async -> String? {
+        do { return try await store.retryMove() } catch { return error.localizedDescription }
+    }
+
     /// Undo last change: nil when it went, else botdot's sentence.
     func undo() async -> String? {
         do { return try await store.undo() } catch { return error.localizedDescription }
@@ -74,6 +79,12 @@ struct BotSettingsView: View {
     @State private var failed: String?
     /// The computer a switch asks about first: whether its files go along (#556).
     @State private var askMove: String?
+    /// Its place of its own a switch asks about first (ADR 261): the place picked, and where its files would go.
+    @State private var askPlace: (to: String, where: String)?
+    /// Its machine on the Boat PC a switch asks about first (ADR 263): its own (true) or the account's.
+    @State private var askOwn: Bool?
+    /// Its computer's screen, open.
+    @State private var screen = false
     /// Duplicate's confirmation, while it is open; then the copy's chat.
     @State private var duplicating: DuplicateDesk?
     @State private var copy: ChatRoute?
@@ -87,7 +98,7 @@ struct BotSettingsView: View {
     @State private var seeded = false
     @Environment(\.dismiss) private var dismiss
 
-    /// The row a "Learned" chip's skill scrolls to: its row in the library, else nil (the Skills section), as Android's focusRow.
+    /// The row a "Learned" chip's skill scrolls to: its row among its skills, else nil (the Skills section), as Android's focusRow.
     static func focusRow(_ skill: String, library: [String]) -> String? {
         skill.isEmpty || !library.contains(skill) ? nil : "skill-\(skill)"
     }
@@ -106,7 +117,7 @@ struct BotSettingsView: View {
         // From a "Learned" chip: once the bot is read, its Skills in view, on the skill's row when it is there.
         .task(id: model?.state?.bot?.id) {
             guard let f = focusSkill, let state = model?.state, state.bot != nil else { return }
-            let row = state.draft.useSkills ? BotSettingsView.focusRow(f, library: state.library) : nil
+            let row = state.draft.useSkills ? BotSettingsView.focusRow(f, library: state.skillRows.map(\.name)) : nil
             try? await Task.sleep(for: .milliseconds(350))
             withAnimation { proxy.scrollTo(row ?? "skills", anchor: .center) }
         }
@@ -119,6 +130,25 @@ struct BotSettingsView: View {
                 Button(tr("Start empty")) { model?.edit { $0.withComputerOn(to: to, move: false) }; askMove = nil }
             }
             Button(tr("Cancel"), role: .cancel) { askMove = nil }
+        }
+        .confirmationDialog(askPlace.map { model?.state?.moveQuestion(to: $0.where) ?? "" } ?? "", isPresented: Binding(get: { askPlace != nil }, set: { if !$0 { askPlace = nil } }), titleVisibility: .visible) {
+            if let ask = askPlace {
+                Button(tr("Copy files")) { model?.edit { $0.withComputerPlace(place: ask.to, move: true) }; askPlace = nil }
+                Button(tr("Start empty")) { model?.edit { $0.withComputerPlace(place: ask.to, move: false) }; askPlace = nil }
+            }
+            Button(tr("Cancel"), role: .cancel) { askPlace = nil }
+        }
+        .confirmationDialog(askOwn.map { model?.state?.ownMachineQuestion(own: $0) ?? "" } ?? "", isPresented: Binding(get: { askOwn != nil }, set: { if !$0 { askOwn = nil } }), titleVisibility: .visible) {
+            if let own = askOwn {
+                Button(tr("Copy files")) { model?.edit { $0.withOwnMachine(own: own, move: true) }; askOwn = nil }
+                Button(tr("Start empty")) { model?.edit { $0.withOwnMachine(own: own, move: false) }; askOwn = nil }
+            }
+            Button(tr("Cancel"), role: .cancel) { askOwn = nil }
+        }
+        .navigationDestination(isPresented: $screen) {
+            if let bot = model?.state?.bot {
+                ScreenView(home: home, botId: bot.id, name: ComputerScreen.shared.title(bot: bot)) { said = ($0, said.count + 1) }
+            }
         }
         .navigationDestination(item: $copy) { r in ChatView(home: home, botId: r.botId, name: r.name) }
         .modifier(NoticeOverlay(notice: said.text.isEmpty ? nil : said.text, count: said.count))
@@ -227,41 +257,96 @@ struct BotSettingsView: View {
             }
         }
         // A server from before every bot has a computer (ADR 192): whether it has one, as Android's "Browser".
-        // Where its computer is, with Advanced on (ADR 088), else Browser; its proxy (ADR 171) on this machine.
-        if let computers = state.computers {
-            Section {
+        // Where its computer is, with Advanced on (ADR 088), else Browser; its place of its own (ADR 261, ADR 333) and
+        // its machine on the Boat PC (ADR 263); its proxy (ADR 171) on this machine; a move of its files (#556); its screen.
+        Section {
+            if let computers = state.computers {
                 Picker(tr("Computer"), selection: Binding(get: { state.computerValue }, set: { to in
                     if state.asksMove(to: to) { askMove = to } else { model.edit { $0.withComputerOn(to: to, move: false) } }
                 })) {
                     ForEach(computers, id: \.id) { Text($0.label).tag($0.id) }
                 }
-                if let proxies = state.proxies {
-                    proxyPicker(proxies, draft, model)
-                }
-            }
-        } else if state.showsBrowser {
-            Section {
+            } else if state.showsBrowser {
                 Toggle(tr("Browser"), isOn: Binding(get: { draft.computer }, set: { on in model.edit { $0.withComputer(on: on) } }))
-                if let proxies = state.proxies {
-                    proxyPicker(proxies, draft, model)
-                }
             }
-        } else if let proxies = state.proxies {
-            Section {
+            if let places = state.places {
+                Picker(tr("Computer"), selection: Binding(get: { state.placeValue }, set: { to in
+                    if let move = state.placeMove(to: to) { askPlace = (to, move) } else { model.edit { $0.withComputerPlace(place: to, move: false) } }
+                })) {
+                    ForEach(places, id: \.id) { Text($0.label).tag($0.id) }
+                }
+                .accessibilityIdentifier("place")
+            }
+            if let machines = state.ownMachines {
+                Picker(tr("Machine on the Boat PC"), selection: Binding(get: { state.ownMachineValue }, set: { to in
+                    let own = to == "own"
+                    if own == draft.boatOwnMachine { return }
+                    if state.ownMachineAsks(own: own) { askOwn = own } else { model.edit { $0.withOwnMachine(own: own, move: false) } }
+                })) {
+                    ForEach(machines, id: \.id) { Text($0.label).tag($0.id) }
+                }
+                .accessibilityIdentifier("own-machine")
+            }
+            if let proxies = state.proxies {
                 proxyPicker(proxies, draft, model)
             }
+            if let line = state.moveLine {
+                HStack {
+                    Text(line).font(.footnote).foregroundStyle(state.moveFailed ? Color.red : Color.secondary)
+                    Spacer()
+                    if state.moveFailed {
+                        Button(tr("Try again")) { Task { if let words = await model.retryMove() { said = (words, said.count + 1) } } }
+                            .buttonStyle(.bordered)
+                    }
+                }
+            }
+            if state.showsScreen {
+                Button("🖥 " + tr("See its screen")) { screen = true }
+                    .tint(.primary)
+                    .accessibilityIdentifier("see-screen")
+            }
         }
-        Section(tr("Skills")) {
+        Section {
             Toggle(tr("Use skills"), isOn: Binding(get: { draft.useSkills }, set: { on in model.edit { $0.withUseSkills(on: on) } }))
-            if draft.useSkills {
-                ForEach(state.library, id: \.self) { name in
-                    Toggle(name, isOn: Binding(get: { draft.skills.contains(name) }, set: { on in model.edit { $0.withSkill(name: name, on: on) } }))
-                        .id("skill-\(name)")
-                        .listRowBackground(name == focusSkill ? Color.accentColor.opacity(0.12) : nil)
+        } header: {
+            Text(tr("Skills"))
+        } footer: {
+            Text(draft.useSkills ? state.skillsLine : tr("Skills are off for this bot."))
+        }
+        .id("skills")
+        // One list, as on Android: your library's skills, then the ones every bot has unless switched off here; a tap
+        // on a row's arrow says where it comes from and who uses it.
+        if draft.useSkills {
+            ForEach([SkillRow.companion.LIBRARY, SkillRow.companion.MACHINE, SkillRow.companion.BUILTIN], id: \.self) { group in
+                let rows = state.skillRows.filter { $0.group == group }
+                if !rows.isEmpty {
+                    Section(state.skillGroupHead(group: group)) {
+                        ForEach(rows, id: \.name) { row in
+                            DisclosureGroup {
+                                Text(row.more).font(.caption).foregroundStyle(.secondary)
+                            } label: {
+                                Toggle(isOn: Binding(get: { row.on }, set: { on in model.edit { $0.withSkillRow(row: row, on: on) } })) {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(row.name)
+                                        if !row.description_.isEmpty {
+                                            Text(row.description_).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                                        }
+                                    }
+                                }
+                            }
+                            .id("skill-\(row.name)")
+                            .listRowBackground(row.name == focusSkill ? Color.accentColor.opacity(0.12) : nil)
+                        }
+                    }
                 }
             }
         }
-        .id("skills")
+        // Its files (#603): every place of them in Files.
+        if state.showsFiles {
+            Section {
+                NavigationLink(tr("Files")) { FilesView(api: home.api, at: FilesPlace(owner: bot.id, name: bot.name)) }
+            }
+        }
         // Its apps (Android's Apps): one row per connected app, and per account of an app with two or more (ADR 174).
         if !state.apps.isEmpty {
             Section(tr("Apps")) {
@@ -306,6 +391,18 @@ struct BotSettingsView: View {
                 ForEach(state.overrides, id: \.id) { o in
                     revokeRow(o.action, state.overrideLine(o: o)) { try await model.store.revokeOverride(id: o.id) }
                 }
+            }
+        }
+        // May message: a server from before every bot may message every other (ADR 192) still limits it here.
+        if state.showsMayMessage {
+            Section {
+                ForEach(state.others, id: \.id) { o in
+                    Toggle(o.name, isOn: Binding(get: { draft.mayMessage.contains(o.id) }, set: { on in model.edit { $0.withMayMessage(id: o.id, on: on) } }))
+                }
+            } header: {
+                Text(tr("May message"))
+            } footer: {
+                Text(state.mayMessageLine)
             }
         }
         if state.showsOthersMayAsk || state.showsRooms {

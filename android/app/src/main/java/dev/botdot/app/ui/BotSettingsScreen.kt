@@ -1,6 +1,5 @@
 package dev.botdot.app.ui
 
-import dev.botdot.app.data.I18n
 import dev.botdot.app.data.scheduleWords
 import dev.botdot.app.data.without
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -161,10 +160,8 @@ fun BotSettingsScreen(app: BotDotApp, botId: String, focusSkill: String? = null,
     // Where the account has its computer, for the first choice of a bot's own place (ADR 261).
     LaunchedEffect(api, server?.features) {
         val a = api ?: return@LaunchedEffect
-        val f = server?.features
-        val boatKnown = ("bot-computer-place" in f.orEmpty() || "bot-own-machine" in f.orEmpty()) && dev.botdot.app.data.ComputerPlace.shows(f, server?.boat)
         // The own PC is a place only while one is linked, which the account's answer says (ADR 333).
-        if (boatKnown || ("bot-computer-place" in f.orEmpty() && dev.botdot.app.data.ComputerPlace.asksOwnPc(f))) runCatching { a.computerPlace() }.onSuccess { accountPlace = it.place; accountOwnKey = it.ownKey; ownPcLinked = it.ownPc }
+        if (BotSettings.readsPlace(server?.features, server?.boat)) runCatching { a.computerPlace() }.onSuccess { accountPlace = it.place; accountOwnKey = it.ownKey; ownPcLinked = it.ownPc }
     }
 
     val keepsFiles = UploadedFiles.shows(server?.features)
@@ -298,10 +295,11 @@ fun BotSettingsScreen(app: BotDotApp, botId: String, focusSkill: String? = null,
                 val proxyApi = api
                 if (advOn && proxyApi != null && b.computer == "linux" && dev.botdot.app.data.Proxies.shows(server?.features)) BotProxyRow(proxyApi, b, proxy) { proxy = it }
                 val move = botsNow?.firstOrNull { it.id == botId }?.computerMove ?: b.computerMove
-                if (move != null) androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (move.state == "copying") Text(tr("Copying files") + (if (move.total > 0) " · ${move.done * 100 / move.total}%" else "…"), color = p.muted, style = MaterialTheme.typography.bodySmall)
+                val moveLine = BotSettings.moveLine(move)
+                if (move != null && moveLine != null) androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (move.state == "copying") Text(moveLine, color = p.muted, style = MaterialTheme.typography.bodySmall)
                     else {
-                        Text(tr("Files not copied"), color = p.err, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                        Text(moveLine, color = p.err, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                         TextButton(onClick = { scope.launch { runCatching { api!!.retryComputerMove(botId) }.onError { tell(it.message ?: tr("Couldn't try again")) } } }) { Text(tr("Try again"), color = p.text) }
                     }
                 }
@@ -330,33 +328,21 @@ fun BotSettingsScreen(app: BotDotApp, botId: String, focusSkill: String? = null,
                 } else {
                     // One list, as on the web: your library's skills, then the ones every bot has unless switched off here.
                     val count = { from: String -> sysSkills.count { (k, f) -> f == from && k.name !in disabled } }
-                    val summary = listOfNotNull(
-                        skills.sorted().joinToString(", ").ifBlank { null },
-                        count("machine").takeIf { it > 0 }?.let { tr("{n} from your Claude account", "n" to it) },
-                        count("builtin").takeIf { it > 0 }?.let { tr("{n} built into Claude Code", "n" to it) },
-                    ).joinToString(", ").ifBlank { tr("None") }
+                    val summary = BotSettings.skillsLine(skills, count("machine"), count("builtin"))
                     FoldSection(tr("Skills"), summary, startOpen = focusSkill != null, modifier = Modifier.bringIntoViewRequester(skillsView)) {
                         val botName = { id: String -> (others + b).firstOrNull { it.id == id }?.name ?: tr("a deleted bot") }
-                        if (library.isNotEmpty()) GroupHead(tr("Your skills"))
+                        if (library.isNotEmpty()) GroupHead(BotSettings.skillGroupHead(dev.botdot.app.data.SkillRow.LIBRARY))
                         // In each group the ones it has come first (as saved, so rows don't jump while you tick them).
                         library.sortedBy { it.name !in b.skills }.forEach { k ->
-                            val from = when {
-                                k.source == "github" -> tr("Installed by you from {source}", "source" to (k.sourceUrl ?: "GitHub"))
-                                k.createdBy?.startsWith("bot:") == true -> tr("Written by {name}", "name" to botName(k.createdBy!!.removePrefix("bot:")))
-                                k.createdBy == "chief" -> tr("Written by the Chief")
-                                else -> tr("Written by you")
-                            }
-                            val more = listOfNotNull(from, if (k.fileCount > 1) trn(k.fileCount, "{n} file", "{n} files") else null,
-                                if (k.usedBy.isNotEmpty()) tr("Used by {names}", "names" to k.usedBy.joinToString(", ") { botName(it) }) else tr("No bot uses it yet")).joinToString("\n") +
-                                if (k.instructions.isNotBlank()) "\n\n" + k.instructions.take(600) + (if (k.instructions.length > 600) "…" else "") else ""
+                            val more = BotSettings.skillMore(k, botName)
                             key(k.name) { SkillRow(k.name, k.description, more, k.name in skills, focus = k.name == focusRow) { on -> skills = if (on) skills + k.name else skills - k.name } } // its row keeps its open/closed state when the order changes
                         }
                         for (group in listOf("machine", "builtin")) {
                             val list = sysSkills.filter { it.second == group }.sortedBy { it.first.name in b.disabledSkills }
                             if (list.isEmpty()) continue
-                            GroupHead(I18n.upperFirst(if (group == "builtin") tr("built into Claude Code") else tr("from your Claude account")))
+                            GroupHead(BotSettings.skillGroupHead(group))
                             list.forEach { (k, _) ->
-                                val more = (if (group == "builtin") tr("Comes with Claude Code.") else tr("Installed in your Claude account.")) + " " + tr("Every bot has it unless you switch it off here.")
+                                val more = BotSettings.systemSkillMore(group)
                                 key(k.name) { SkillRow(k.name, k.description, more, k.name !in disabled, focus = k.name == focusRow) { on -> disabled = if (on) disabled - k.name else disabled + k.name } }
                             }
                         }

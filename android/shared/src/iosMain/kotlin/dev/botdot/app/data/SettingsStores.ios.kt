@@ -50,6 +50,7 @@ class BotSettingsStore(home: HomeStore, private val botId: String) {
 
 /** The app's Settings on the iPhone (#1370): its [AppSettingsDesk] on Home's Store. */
 class AppSettingsStore(home: HomeStore) {
+    private val api = home.api
     private val scope = MainScope()
     private val desk = AppSettingsDesk(home.api, home.store)
 
@@ -87,6 +88,48 @@ class AppSettingsStore(home: HomeStore) {
 
     @Throws(Exception::class)
     suspend fun pickUsage(preset: Usage.Preset) = desk.pickUsage(preset)
+
+    /** Usage's Custom days (#2333). */
+    @Throws(Exception::class)
+    suspend fun showUsage(from: String, to: String, changed: String) = desk.showUsage(from, to, changed)
+
+    /** Updates (#2333): When, Update now, and the section following a move. */
+    @Throws(Exception::class)
+    suspend fun setUpdateWhen(updateWhen: String) = desk.setUpdateWhen(updateWhen)
+
+    @Throws(Exception::class)
+    suspend fun updateNow() = desk.updateNow()
+
+    @Throws(Exception::class)
+    suspend fun followUpdate() = desk.followUpdate(10_000)
+
+    @Throws(Exception::class)
+    suspend fun setFeedbackToDevelopers(on: Boolean) = desk.setFeedbackToDevelopers(on)
+
+    /** Backups → Download (#2333): where to fetch the file once, or null (the state says why). */
+    @Throws(Exception::class)
+    suspend fun downloadBackup(passphrase: String, again: String): BackupDownloadAsked? = desk.downloadBackup(passphrase, again)
+
+    /** The download's address, and the session's cookie the front door lets it in with. */
+    fun backupUrl(asked: BackupDownloadAsked): String = api.backupUrl(asked)
+    fun cookie(): String? = api.sessionCookie()
+
+    fun close() = scope.cancel()
+}
+
+/** Settings → Proxy on the iPhone (#2333): its [ProxiesDesk]. */
+class ProxiesStore(home: HomeStore) {
+    private val scope = MainScope()
+    private val desk = ProxiesDesk(home.api)
+
+    fun watch(onChange: (ProxiesState) -> Unit): Job = scope.launch { desk.state.collect { onChange(it) } }
+
+    @Throws(Exception::class) suspend fun load() = desk.load()
+    @Throws(Exception::class) suspend fun setDefault(id: String) = desk.setDefault(id)
+    @Throws(Exception::class) suspend fun test(id: String) = desk.test(id)
+    @Throws(Exception::class) suspend fun testForm(form: ProxyForm, id: String?): ProxyTest = desk.testForm(form, id)
+    @Throws(Exception::class) suspend fun save(form: ProxyForm, id: String?): Boolean = desk.save(form, id)
+    @Throws(Exception::class) suspend fun remove(id: String): Boolean = desk.remove(id)
 
     fun close() = scope.cancel()
 }

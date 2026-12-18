@@ -407,7 +407,7 @@ struct BotHead: View {
     var body: some View {
         Group {
             if let figure {
-                FigureView(drawing: FigurePaint.shared.small(def: figure, color: color, outfit: nil, dark: true))
+                FigureView(drawing: FigurePaint.shared.small(def: figure, color: color, outfit: nil, dark: Look.dark))
             } else {
                 Circle().fill(ContactRow.tint(color))
             }

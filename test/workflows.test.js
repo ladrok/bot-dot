@@ -446,7 +446,7 @@ echo '  2) ${sha1} "Apple Distribution: Some One (TEAM123)"'
 echo '     2 valid identities found'
 `, { mode: 0o755 });
   fs.writeFileSync(path.join(dir, 'scripts', 'ios-profiles.js'), `require('fs').appendFileSync(${JSON.stringify(log)}, 'ios-profiles ' + process.argv.slice(2).join(' ') + '\\n');
-console.log('BotDot app.botdot uuid-app'); console.log('BotDotShare app.botdot.share uuid-share');
+console.log('BotDot app.botdot uuid-app'); console.log('BotDotNotify app.botdot.notify uuid-notify'); console.log('BotDotShare app.botdot.share uuid-share'); console.log('BotDotWidget app.botdot.widget uuid-widget');
 `);
   fs.writeFileSync(path.join(dir, 'AuthKey.p8'), 'not a key');
   fs.writeFileSync(path.join(dir, 'dist.keychain-db'), '');
@@ -465,7 +465,7 @@ console.log('BotDot app.botdot uuid-app'); console.log('BotDotShare app.botdot.s
   assert.doesNotMatch(archive, /-authenticationKey|allowProvisioningUpdates/);
   assert.deepEqual(rest, [], 'nothing exported or uploaded');
   const spec = fs.readFileSync(path.join(dir, 'ios', 'project-release.yml'), 'utf8');
-  assert.equal(spec.match(/XCFrameworks\/release\/BotdotShared\.xcframework/g).length, 2, 'the app and the share extension');
+  assert.equal(spec.match(/XCFrameworks\/release\/BotdotShared\.xcframework/g).length, 3, 'the app, the share extension and the widget');
   assert.doesNotMatch(spec, /XCFrameworks\/debug|CODE_SIGNING_ALLOWED\[sdk=iphoneos/);
   // An App Store profile carries the production push service; the simulator's project.yml keeps development.
   assert.match(spec, /^ {8}aps-environment: production$/m);
@@ -482,7 +482,7 @@ console.log('BotDot app.botdot uuid-app'); console.log('BotDotShare app.botdot.s
     assert.equal(profiles, `ios-profiles profiles ${path.join(dir, 'ios', 'project-release.yml')} ${sha1} ${profilesDir}`, 'the distribution identity\'s certificate');
     assert.doesNotMatch(archive, /-authenticationKey|allowProvisioningUpdates/, 'signed by hand: nothing to fetch');
     assert.match(archive, / CODE_SIGNING_ALLOWED=YES CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=TEAM123 CODE_SIGN_IDENTITY=0123456789ABCDEF0123456789ABCDEF01234567 OTHER_CODE_SIGN_FLAGS=--keychain \S+dist\.keychain-db /);
-    assert.match(archive, / PROVISIONING_PROFILE_SPECIFIER=\$\(BOTDOT_PROFILE_\$\(TARGET_NAME\)\) BOTDOT_PROFILE_BotDot=uuid-app BOTDOT_PROFILE_BotDotShare=uuid-share$/);
+    assert.match(archive, / PROVISIONING_PROFILE_SPECIFIER=\$\(BOTDOT_PROFILE_\$\(TARGET_NAME\)\) BOTDOT_PROFILE_BotDot=uuid-app BOTDOT_PROFILE_BotDotNotify=uuid-notify BOTDOT_PROFILE_BotDotShare=uuid-share BOTDOT_PROFILE_BotDotWidget=uuid-widget$/);
     assert.equal(rest.length, 1);
     assert.match(rest[0], /^xcodebuild -exportArchive .* -exportOptionsPlist \S+ExportOptions\.plist .*-authenticationKeyID KEY123/);
     const options = fs.readFileSync(path.join(dir, 'ios', 'build', 'release', 'ExportOptions.plist'), 'utf8');
@@ -491,7 +491,7 @@ console.log('BotDot app.botdot uuid-app'); console.log('BotDotShare app.botdot.s
     assert.match(options, /<key>teamID<\/key><string>TEAM123<\/string>/);
     assert.match(options, /<key>signingStyle<\/key><string>manual<\/string>/);
     assert.match(options, /<key>signingCertificate<\/key><string>0123456789ABCDEF0123456789ABCDEF01234567<\/string>/);
-    assert.match(options, /<key>provisioningProfiles<\/key>\s*<dict>\s*<key>app\.botdot<\/key><string>uuid-app<\/string>\s*<key>app\.botdot\.share<\/key><string>uuid-share<\/string>\s*<\/dict>/);
+    assert.match(options, /<key>provisioningProfiles<\/key>\s*<dict>\s*<key>app\.botdot<\/key><string>uuid-app<\/string>\s*<key>app\.botdot\.notify<\/key><string>uuid-notify<\/string>\s*<key>app\.botdot\.share<\/key><string>uuid-share<\/string>\s*<key>app\.botdot\.widget<\/key><string>uuid-widget<\/string>\s*<\/dict>/);
   }
 
   // A keychain named from the caller's folder reaches codesign, which runs in ios/, as an absolute path.

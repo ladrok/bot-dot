@@ -50,7 +50,7 @@ fi
 # The Release framework, as the archive links it.
 (cd "$ROOT/android" && "${IOS_ARCHIVE_GRADLEW:-./gradlew}" :shared:assembleBotdotSharedReleaseXCFramework --console=plain)
 
-# The project from project.yml with the Release framework for the app and the share extension, a device build that
+# The project from project.yml with the Release framework for the app, the share extension and the widget, a device build that
 # may be signed (project.yml turns signing off for a device, as make ios builds no device app), and the production
 # push service, which an App Store profile carries (the simulator's build keeps development). Not in git.
 SPEC="$ROOT/ios/project-release.yml"

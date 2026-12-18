@@ -416,23 +416,15 @@ fun NeedsYouScreen(app: BotDotApp, onGroup: (String) -> Unit, onChat: (String) -
 /** The cards a message names (`cards`, ADR 252), drawn right under it while they wait; [scope] is its chat's. */
 @Composable
 fun NamedCards(app: BotDotApp, scope: String, ids: List<String>?) {
-    val set = ids.orEmpty().filter { NAMED_CARD.matches(it) }.toSet()
+    val set = dev.botdot.app.data.NamedCards.all(listOf(ids))
     if (set.isNotEmpty()) Box(Modifier.fillMaxWidth().padding(top = Space.s8)) { ChatNeeds(app, scope, only = set) }
 }
 
-/**
- * Which cards each message of a chat shows, by its key: a card named by several messages stands under the newest
- * alone, as on the web page (ADR 252). [named]: each message's key and `cards`, oldest first.
- */
-fun newestNames(named: List<Pair<String, List<String>?>>): Map<String, List<String>> {
-    val seen = mutableSetOf<String>()
-    return named.asReversed().associate { (k, ids) -> k to ids.orEmpty().filter { NAMED_CARD.matches(it) && seen.add(it) } }
-}
+/** Which cards each message of a chat shows, by its key ([NamedCards.newest], shared with the iOS app). */
+fun newestNames(named: List<Pair<String, List<String>?>>): Map<String, List<String>> = dev.botdot.app.data.NamedCards.newest(named)
 
-/** The ids of the cards that the messages of a chat name: at its end these cards are left out, as they stand under their message. */
-fun namedCards(lists: List<List<String>?>): Set<String> = lists.flatMap { it.orEmpty() }.filter { NAMED_CARD.matches(it) }.toSet()
-
-private val NAMED_CARD = Regex("^[0-9a-fA-F]{8}$")
+/** The ids of the cards that the messages of a chat name ([NamedCards.all]). */
+fun namedCards(lists: List<List<String>?>): Set<String> = dev.botdot.app.data.NamedCards.all(lists)
 
 /**
  * What waits for your OK, at the bottom of the chat it belongs to: in a bot's chat, the jobs it set up,

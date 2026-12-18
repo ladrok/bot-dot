@@ -46,11 +46,16 @@ final class AppsModel {
     func revoke(_ action: String) async { try? await store.revoke(action: action) }
     func saveKey(_ key: String) async -> Bool { (try? await store.saveKey(key: key))?.boolValue ?? false }
     func removeKey() async { try? await store.removeKey() }
+    func addServer(_ name: String, _ url: String, _ key: String) async -> Bool {
+        (try? await store.addServer(name: name, url: url, key: key))?.boolValue ?? false
+    }
+    func removeServer(_ id: String) async { try? await store.removeServer(id: id) }
+    func setServerBots(_ id: String, _ bots: [String]) async { try? await store.setServerBots(id: id, bots: bots) }
 }
 
 /// Apps, as Android's Connectors: the Composio key at the top, the connected apps with which bots use them ("used by all
-/// bots" when every bot does), what every bot may do without asking, and a search. Connect opens the app's sign-in in
-/// Safari; back in the app, the list is read again.
+/// bots" when every bot does), what every bot may do without asking, the owner's own MCP servers (ADR 266, also without
+/// a Composio key), and a search. Connect opens the app's sign-in in Safari; back in the app, the list is read again.
 struct AppsView: View {
     let home: HomeStore
     @State private var model: AppsModel?
@@ -59,6 +64,12 @@ struct AppsView: View {
     @State private var replacing = false
     @State private var askRemove: String?
     @State private var askRemoveKey = false
+    @State private var askRemoveServer: CustomServer?
+    @State private var serverBots: CustomServer?
+    @State private var serverName = ""
+    @State private var serverUrl = ""
+    @State private var serverKey = ""
+    @State private var addingServer = false
     @State private var notice: String?
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var phase
@@ -85,6 +96,18 @@ struct AppsView: View {
             Button(tr("Keep"), role: .cancel) {}
         } message: { _ in
             Text(tr("Bots lose access to it, unless you connect it again."))
+        }
+        .alert(askRemoveServer.map { tr("Remove {name}?", ["name": $0.name]) } ?? "",
+               isPresented: Binding(get: { askRemoveServer != nil }, set: { if !$0 { askRemoveServer = nil } }), presenting: askRemoveServer) { s in
+            Button(tr("Remove"), role: .destructive) { Task { await model?.removeServer(s.id) } }
+            Button(tr("Keep"), role: .cancel) {}
+        } message: { _ in
+            Text(tr("Bots and your Chief of Staff lose its tools."))
+        }
+        .sheet(item: Binding(get: { serverBots.map(ServerPick.init) }, set: { if $0 == nil { serverBots = nil } })) { pick in
+            if let model, let bots = model.state?.bots {
+                ServerBotsSheet(server: pick.server, bots: bots) { picked in Task { await model.setServerBots(pick.server.id, picked) } }
+            }
         }
         .alert(tr("Remove your Composio key?"), isPresented: $askRemoveKey) {
             Button(tr("Remove"), role: .destructive) { Task { await model?.removeKey() } }
@@ -114,6 +137,7 @@ struct AppsView: View {
         if let title = state.keyTitle {
             // No key yet, or Composio refuses it (#409): botdot makes no Composio account, so the owner pastes one.
             Section(title) { keyField(model) }
+            servers(model, state)
         } else {
             Section {
                 if replacing {
@@ -165,6 +189,7 @@ struct AppsView: View {
                     }
                 }
             }
+            servers(model, state)
             Section {
                 TextField(tr("Find an app: Gmail, Notion, Slack…"), text: $query)
                     .submitLabel(.search)
@@ -182,6 +207,51 @@ struct AppsView: View {
                             Text(tr("Connect")).font(.callout)
                         }
                     }
+                }
+            }
+        }
+    }
+
+    /// The owner's own MCP servers (ADR 266): each with the bots that have it, Bots… and Remove, then the form that adds one
+    /// with its address and a key if it needs one. Nothing on a botdot that has none of it.
+    @ViewBuilder
+    private func servers(_ model: AppsModel, _ state: AppsState) -> some View {
+        if let servers = state.servers {
+            Section(tr("Your MCP servers")) {
+                if servers.isEmpty {
+                    Text(tr("No MCP servers yet. Add one below: a remote server whose address starts with https://."))
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+                ForEach(servers, id: \.id) { s in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(s.name)
+                            Text(s.url).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                            Text(state.serverLine(s: s)).font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button(tr("Bots…")) { serverBots = s }.buttonStyle(.borderless)
+                        Button(tr("Remove"), role: .destructive) { askRemoveServer = s }.buttonStyle(.borderless)
+                    }
+                }
+                TextField(tr("Name, e.g. Linear"), text: $serverName).autocorrectionDisabled()
+                TextField("https://…/mcp", text: $serverUrl)
+                    .keyboardType(.URL).textContentType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .accessibilityIdentifier("server-url")
+                SecureField(tr("Key, if it needs one"), text: $serverKey).textContentType(.password)
+                HStack {
+                    Spacer()
+                    Button(tr("Add")) {
+                        let (name, url, key) = (serverName, serverUrl, serverKey)
+                        addingServer = true
+                        Task {
+                            // Kept by botdot: the form is cleared; refused, it keeps what was typed and the notice says why.
+                            if await model.addServer(name, url, key) { serverName = ""; serverUrl = ""; serverKey = "" }
+                            addingServer = false
+                        }
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(addingServer || serverUrl.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
         }
@@ -212,5 +282,53 @@ struct AppsView: View {
         Task {
             if let url = await model?.connect(slug, another: another) { openURL(url) }
         }
+    }
+}
+
+/// A server whose bots are being picked, as a sheet's item.
+private struct ServerPick: Identifiable {
+    let server: CustomServer
+    var id: String { server.id }
+}
+
+/// Bots that have one of the owner's MCP servers: a row per bot, ticked when it has it; Save sends the ticked ones.
+private struct ServerBotsSheet: View {
+    let server: CustomServer
+    let bots: [Bot]
+    let save: ([String]) -> Void
+    @State private var picked: Set<String>
+    @Environment(\.dismiss) private var dismiss
+
+    init(server: CustomServer, bots: [Bot], save: @escaping ([String]) -> Void) {
+        self.server = server
+        self.bots = bots
+        self.save = save
+        _picked = State(initialValue: Set(server.usedBy))
+    }
+
+    var body: some View {
+        NavigationStack {
+            List(bots, id: \.id) { b in
+                Button {
+                    if picked.contains(b.id) { picked.remove(b.id) } else { picked.insert(b.id) }
+                } label: {
+                    HStack {
+                        Text(b.name).foregroundStyle(.primary)
+                        Spacer()
+                        if picked.contains(b.id) { Image(systemName: "checkmark").foregroundStyle(.tint) }
+                    }
+                }
+                .accessibilityAddTraits(picked.contains(b.id) ? .isSelected : [])
+            }
+            .navigationTitle(tr("Bots that have {name}", ["name": server.name]))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(tr("Save")) { save(bots.map(\.id).filter(picked.contains)); dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
     }
 }

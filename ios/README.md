@@ -17,8 +17,10 @@ Native SwiftUI on the Android app's shared data layer ([ADR 242](../docs/adr/242
 ```
 project.yml       the Xcode project: the app, its notification extension and its tests; iOS 26 and later
 BotDot/           the app (app.botdot): the address and sign-in screens, Home (HomeView: Needs you, with Allow and No
-                  on a permission, the Board's numbers, the bots in the owner's order, a category folded by a tap on its
-                  heading, drag to reorder, pull to refresh), Needs you (NeedsYouView: the shared
+                  on a permission, the Board's numbers with note tiles (BoardCards, the shared BoardGrid), "All" or
+                  "Waiting on me", the bots and groups as keys in sections in the owner's order (KeypadView.swift:
+                  KeySections, QuietKey), a category folded by a tap on its heading, a key that says Needs you opening
+                  what waits, press, hold and drag a key to its place, the catch-up line over the Chief's field, pull to refresh), Needs you (NeedsYouView: the shared
                   layer's cards, NeedsDesk, with their buttons), a bot's chat (ChatView: its replies' Markdown, the live
                   feed, send, Stop, waiting messages, files from Photos and Files, a failed send back in the box; a file
                   path in a reply opens in the viewer, MarkdownView(paths:); quick-answer choices and question boxes,
@@ -46,8 +48,7 @@ BotDot/           the app (app.botdot): the address and sign-in screens, Home (H
                   What's new, the Subscription of a managed account, Advanced, the address; AppSettingsDesk), Settings →
                   Computer (ComputerSettingsView: the account's own boat.dev key, Where, Size, the own PC with its line to
                   paste, polled every 3 s while open; ComputerDesk and ComputerSection), Apps (AppsView: the Composio key, the connected apps and who
-                  uses them, search, Connect opening the sign-in in Safari; AppsDesk), the status keypad (KeypadView:
-                  the shared Keypad's pages, digits and pills), the Board (BoardView: BoardDesk's tiles and taps), shared
+                  uses them, search, Connect opening the sign-in in Safari; AppsDesk), the Board (BoardView: BoardDesk's tiles and taps), shared
                   rooms (RoomsView: RoomsDesk's list, a room's chat and its settings), the account's parts (AccountViews:
                   Delete account, Feedback, the paused account), What's new once after an update (WhatsNewSheet),
                   projects (ProjectView, from Home's switch of spaces: a project's page with its board (with overview-board
@@ -60,7 +61,7 @@ BotDot/           the app (app.botdot): the address and sign-in screens, Home (H
                   report rhythm and the morning standup, Never without asking, Time, Archive and Delete project),
                   answer views in replies (AnswerView: a ui fence drawn from the catalog, AnswerLayout, AnswerText,
                   AnswerData, AnswerCharts, AnswerMedia; what is drawn is the shared ViewDraw's),
-                  bots drawn by FigureView, and tr(). Home's ⋯ menu opens Settings, Apps, the keypad, each bot's
+                  bots drawn by FigureView, and tr(). Home's ⋯ menu opens Settings, Apps, each bot's
                   settings, Feedback and Delete account
 BotDotNotify/     the notification service extension (app.botdot.notify): opens a push's seal (Seal.swift, CryptoKit) with the
                   key in the shared Keychain group (PushKey.swift) and shows botdot's words and buttons; no shared layer
@@ -87,7 +88,7 @@ that builds it. A screen added on Android adds its row here. "Left" is part of #
 | `ConnectScreen` (`connect`) | first run, ⋯ | `AddressView` |
 | `SignInScreen` (`sign-in`) | the front door asks | `SignInView` |
 | `PausedScreen` (`paused`) | an account the admin paused | `PausedView` |
-| `HomeScreen` (`home`), `HomeParts` | start | `HomeView`, with search |
+| `HomeScreen` (`home`), `HomeParts` | start | `HomeView`, with search: Home as `KeypadSections` (`KeySections`, `QuietKey` in `KeypadView.swift`), "Waiting on me", keys that open what waits, the catch-up line (`CatchUpRow`) and note tiles in `BoardCards` |
 | `NeedsYouScreen` (`needs`) | Home's Needs you, the Board | `NeedsYouView` |
 | `DashboardScreen` (`dashboard`), `TileBlocks`, `BlockKit` | Home's Board cards | `BoardView` with table and picture blocks (`BoardBlocks`), the colour wheel (`ColorWheel`) and drag to move |
 | `InteractivePage`, `PageBlocks` | a page tile, a chat's page link | `ViewerView`: a page in Markdown, an interactive page in its own isolated frame with Full screen, Versions and Download (`InteractivePageView`), from a page tile or a chat's page chip, a page's blocks (`PagePartsView`), read again while it is open |
@@ -106,7 +107,7 @@ that builds it. A screen added on Android adds its row here. "Left" is part of #
 | `GroupChatScreen` (`group/{id}`), `GroupSettingsScreen` | Home's group rows | `GroupChatView`, `GroupPanelView`; a new group from a bot's chat, its "+" (`NewGroupSheet`) |
 | `FilesScreen` (`files/{id}`), `DocumentViewer` | chats, settings, Home's ⋯ | `FilesView` with Move to… and Copy to… (`CarryView`), `ViewerView` with Export…, Keep up to date and On Board on a page (`PageBarView`), and Save to Google Docs in Export… |
 | `VaultScreen` (`vault`) | Settings | `VaultView`, from Home's ⋯ |
-| `SettingsScreen` (`settings`), `BotSettingsScreen`, `ChiefSettingsScreen`, `JobsScreen`, `SkillsConnectorsScreens` (`skills`, `connectors`), `PagesScreen` (`pages`), `StorageScreen` (`storage`), `KeypadView` | Home, a chat's settings | `SettingsView` with Models (`ModelSettingsView`: Selected models, Background model, Bots with their own model or level), Settings → Computer with the boat.dev key, Where, Size and the own PC (`ComputerSettingsView`, Android's `BoatKeyControls` and `OwnPcSettings`), `BotSettingsView`, `KeypadView`, a bot's scheduled jobs (`JobsView`), every bot's pages (`PagesView`), a bot's Apps, Pages, Always approved, Rules you lifted, where its computer is and its proxy in its settings, Duplicate in a bot's settings (`DuplicateSheet`), Skills (`SkillsView`), Storage (`StorageView`, with Ask the Chief), the Chief's settings behind its chat's gear (`ChiefSettingsView`, with its files) |
+| `SettingsScreen` (`settings`), `BotSettingsScreen`, `ChiefSettingsScreen`, `JobsScreen`, `SkillsConnectorsScreens` (`skills`, `connectors`), `PagesScreen` (`pages`), `StorageScreen` (`storage`), `KeypadView` | Home, a chat's settings | `SettingsView` with Models (`ModelSettingsView`: Selected models, Background model, Bots with their own model or level), Settings → Computer with the boat.dev key, Where, Size and the own PC (`ComputerSettingsView`, Android's `BoatKeyControls` and `OwnPcSettings`), `BotSettingsView`, Home's keys (`KeypadView.swift`), a bot's scheduled jobs (`JobsView`), every bot's pages (`PagesView`), a bot's Apps, Pages, Always approved, Rules you lifted, where its computer is and its proxy in its settings, Duplicate in a bot's settings (`DuplicateSheet`), Skills (`SkillsView`), Storage (`StorageView`, with Ask the Chief), the Chief's settings behind its chat's gear (`ChiefSettingsView`, with its files) |
 | `LiveScreen`, `BoatScreen` (`screen/{id}`) | a bot's settings, Home's ⋯ | `ScreenView` |
 | `ShareScreen` (`share`) | another app's Share | `BotDotShare`, the share extension |
 | `AppUpdateRow` | Home, Settings | none: the App Store updates the iPhone app |

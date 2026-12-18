@@ -512,6 +512,41 @@ final class ProjectTests: XCTestCase {
         XCTAssertNil(model.pointedLabel)
     }
 
+    /// A Current work row (ADR 337) opens its bot's chat with "About …" above the box; it stays with that bot while
+    /// the owner moves between chats, ✕ or a reply takes it off, and the board's pencil on that chat replaces it.
+    func testACurrentWorkRowStandsAboveItsBotsBoxUntilSentOrTakenOff() throws {
+        defer { CardPointer.shared.forget() }
+        let row = OverviewEntry(id: "todo", botId: "b1", chatId: nil, groupId: nil, name: "Writer", state: "planned", text: "Review\nthe copy", at: "", index: nil, cardId: nil, choices: [], kind: nil, note: nil)
+        XCTAssertNil(CardEdit.shared.workTarget(project: "p1", row: row, features: []), "an older botdot has no work-chat")
+        let work = try XCTUnwrap(CardEdit.shared.workTarget(project: "p1", row: row, features: ["work-chat"]))
+        CardPointer.shared.target = CardEdit.Target(project: "p1", id: "replies", label: "Latest replies", chat: ProjectChats.Open(kind: ProjectChats.shared.CHIEF, id: "cc1"))
+        CardPointer.shared.point(work: work)
+        XCTAssertNil(CardPointer.shared.target, "the row replaces the pencil's tile")
+        let model = ChatModel(home: HomeStore(api: unreachableApi()), botId: "b1")
+        XCTAssertEqual(model.pointedLabel, "About Review the copy")
+        XCTAssertTrue(model.pointsAtWork)
+        let other = ChatModel(home: HomeStore(api: unreachableApi()), botId: "b2")
+        XCTAssertNil(other.pointedLabel, "another bot's chat carries nothing")
+        XCTAssertFalse(other.pointsAtWork)
+        XCTAssertEqual(ChatModel(home: HomeStore(api: unreachableApi()), botId: "b1").pointedLabel, "About Review the copy", "it stays with the bot's draft")
+        model.unpoint()
+        XCTAssertNil(model.pointedLabel)
+        CardPointer.shared.point(work: work)
+        model.replyTo("r1")
+        XCTAssertNil(model.pointedLabel, "Reply to a task takes the row off")
+        CardPointer.shared.point(work: work)
+        CardPointer.shared.sent(work)
+        XCTAssertNil(model.pointedLabel, "a send that went takes it off")
+        CardPointer.shared.point(work: work)
+        CardPointer.shared.point(card: CardEdit.Target(project: "p1", id: "card:k1", label: "Budget", chat: ProjectChats.Open(kind: ProjectChats.shared.BOT, id: "b1")))
+        XCTAssertEqual(model.pointedLabel, "Budget", "the pencil on that bot's chat replaces the row")
+        XCTAssertFalse(model.pointsAtWork)
+        CardPointer.shared.point(work: work)
+        CardPointer.shared.forget()
+        XCTAssertNil(model.pointedLabel, "signing out forgets it")
+        XCTAssertNotNil(ImageRenderer(content: CardChip(label: "About Review the copy", lines: 2) {}.frame(width: 320)).cgImage)
+    }
+
     /// Change and Remove are on a goal's menu only where botdot has them; the team chips draw one per team.
     func testGoalMenusAndTeamChipsFollowTheirFeatures() async throws {
         let (model, s) = try await loaded(boardFeatures + ["team-chats"], company: ninety)

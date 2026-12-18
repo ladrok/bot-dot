@@ -29,6 +29,8 @@ struct ProjectOverviewView: View {
     let api: Api
     /// Where an entry opens: the project's screen does it.
     let onOpen: (OverviewEntry) -> Void
+    /// A row of Current work: its bot's chat about that row (ADR 337).
+    let onWork: (OverviewEntry) -> Void
     /// A file of its folder, or the folder itself (nil).
     let onFile: (String?) -> Void
     /// The account's bots, for each row's head; the Chief's and theirs are drawn from [figure].
@@ -44,7 +46,7 @@ struct ProjectOverviewView: View {
                 if let d = s.snapshot {
                     // The questions waiting for the owner, in Needs you, not again under Blockers (as Android's).
                     if !d.questions().isEmpty { entries(tr("Needs you"), d.questions(), "") }
-                    entries(tr("Current work"), d.work, Overviews.shared.noWork)
+                    entries(tr("Current work"), d.work, Overviews.shared.noWork, onWork)
                     entries(tr("Blockers"), d.failures(), Overviews.shared.noBlockers)
                     entries(tr("Latest replies"), d.replies, Overviews.shared.noReplies)
                 }
@@ -78,8 +80,8 @@ struct ProjectOverviewView: View {
         }
     }
 
-    private func entries(_ title: String, _ items: [OverviewEntry], _ empty: String) -> some View {
-        Section(title) { OverviewRows(items: items, bots: bots, figure: figure, empty: empty, onOpen: onOpen) }
+    private func entries(_ title: String, _ items: [OverviewEntry], _ empty: String, _ open: ((OverviewEntry) -> Void)? = nil) -> some View {
+        Section(title) { OverviewRows(items: items, bots: bots, figure: figure, empty: empty, onOpen: open ?? onOpen) }
     }
 }
 

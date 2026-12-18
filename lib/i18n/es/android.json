@@ -1971,5 +1971,8 @@
   "Not available": "No disponible",
   "Reading the files": "Leyendo los archivos",
   "Available to this bot": "Disponible para este bot",
-  "Width of the list": "Ancho de la lista"
+  "Width of the list": "Ancho de la lista",
+  "All tiles": "Todos los mosaicos",
+  "Activity": "Actividad",
+  "No runs today yet.": "Hoy aún no hay ejecuciones"
 }

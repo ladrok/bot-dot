@@ -8,6 +8,9 @@ import BotdotShared
 
 @MainActor
 enum WideLayout {
+    /// The Board's row of the list: raised while Home's page is in the main panel.
+    static let BOARD = "board"
+
     /// What a window [width] points wide shows as its home (the shared Keypad.home): a compact window is a phone's, and so
     /// is every iPhone's, also a large one on its side, whose width class is regular.
     static func home(width: CGFloat, sizeClass: UserInterfaceSizeClass?, pad: Bool = UIDevice.current.userInterfaceIdiom == .pad) -> Keypad.Home {
@@ -31,25 +34,43 @@ enum WideLayout {
 struct WideSplit<ListColumn: View, Detail: View>: View {
     let settings: Settings
     let window: CGFloat
+    /// The list stands beside the chat; hidden (between 600 and 840 points), a tab on the chat's edge shows it again.
+    let shown: Bool
+    let show: () -> Void
     @ViewBuilder let list: (Int) -> ListColumn
-    @ViewBuilder let detail: () -> Detail
+    /// The chat, told how wide the list beside it stands (0: hidden), for the room the settings panel needs.
+    @ViewBuilder let detail: (Int) -> Detail
     /// The width the owner wants, as dragged; nil: the standard one.
     @State private var wanted: Int?
 
     var body: some View {
         let width = Int(ListWidth.shared.fitting(wanted: wanted.map { KotlinInt(int: Int32($0)) }, window: Int32(window)))
         HStack(spacing: 0) {
-            list(width).frame(width: CGFloat(width))
-            ListGrip(width: width) { to in
-                // What is kept is the width the list ended at, not how far the finger went past its limits.
-                wanted = to.map { Int(ListWidth.shared.fitting(wanted: KotlinInt(int: Int32($0)), window: Int32(window))) }
-            } keep: {
-                let kept = wanted
-                Task { _ = try? await settings.setListWidth(dp: kept.map { KotlinInt(int: Int32($0)) }) }
+            if shown {
+                list(width).frame(width: CGFloat(width))
+                grip(width)
             }
-            detail().frame(maxWidth: .infinity)
+            detail(shown ? width : 0).frame(maxWidth: .infinity)
+                .overlay(alignment: .leading) {
+                    if !shown {
+                        ListToggle(action: show)
+                            .padding(.vertical, 6).padding(.leading, 2).padding(.trailing, 4)
+                            .background(.regularMaterial, in: UnevenRoundedRectangle(bottomTrailingRadius: 12, topTrailingRadius: 12))
+                    }
+                }
         }
+        .animation(.snappy, value: shown)
         .task { wanted = (try? await settings.listWidthNow())?.intValue }
+    }
+
+    private func grip(_ width: Int) -> some View {
+        ListGrip(width: width) { to in
+            // What is kept is the width the list ended at, not how far the finger went past its limits.
+            wanted = to.map { Int(ListWidth.shared.fitting(wanted: KotlinInt(int: Int32($0)), window: Int32(window))) }
+        } keep: {
+            let kept = wanted
+            Task { _ = try? await settings.setListWidth(dp: kept.map { KotlinInt(int: Int32($0)) }) }
+        }
     }
 }
 
@@ -96,5 +117,16 @@ struct ListGrip: View {
             }
             .zIndex(1)
             .accessibilityIdentifier("list-grip")
+    }
+}
+
+/// The button that hides or shows the list (Android's in the chat's top bar): a window with its left side filled.
+struct ListToggle: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) { Image(systemName: "sidebar.left") }
+            .accessibilityLabel(tr("Show or hide the list"))
+            .accessibilityIdentifier("list-toggle")
     }
 }

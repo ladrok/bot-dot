@@ -7,6 +7,10 @@ extension EnvironmentValues {
     @Entry var openReplyFile: ((Attachment) -> Void)? = nil
     /// Where the pictures under replies are downloaded and kept.
     @Entry var replyPictures: ReplyPictures? = nil
+    /// A tap on a file chip in the owner's bubble: the chat opens it in the viewer.
+    @Entry var openDocument: ((DocumentView.Opening) -> Void)? = nil
+    /// The chat's "@" (MentionBox): what the owner's bubbles mark and draw as file chips; nil draws them as typed.
+    @Entry var bubbleMentions: MentionBox? = nil
 }
 
 extension View {

@@ -22,6 +22,8 @@ struct ChatView: View {
     @State private var learnedSkill: SkillFocus?
     /// The top bar: its settings, its Files, its computer's screen, and what that screen said on closing.
     @State private var settings = false
+    /// On the iPad with room, the settings and jobs open beside the chat instead (SettingsBeside).
+    @Environment(\.settingsBeside) private var beside
     @State private var files: FilesPlace?
     @State private var screen = false
     @State private var said: (text: String?, count: Int) = (nil, 0)
@@ -77,6 +79,7 @@ struct ChatView: View {
             return .handled
         })
         .replyFiles(api: home.api, from: name, opening: $opening)
+        .environment(\.bubbleMentions, model.mentions)
         .markdownChat(kind: "bot", id: botId, own: botId)
         .navigationDestination(item: $opening) { ViewerView(api: home.api, opening: $0) }
         .navigationBarTitleDisplayMode(.inline)
@@ -108,7 +111,7 @@ struct ChatView: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .principal) {
-            Button { settings = true } label: {
+            Button { if beside?.toggle(botId) != true { settings = true } } label: {
                 HStack(spacing: 6) {
                     if let figure, let bot = model.state?.bot {
                         FigureView(drawing: FigurePaint.shared.figure(def: figure, color: bot.color, state: bot.state, outfit: bot.outfit, dark: true))
@@ -131,7 +134,7 @@ struct ChatView: View {
                     Button { screen = true } label: { Image(systemName: "desktopcomputer") }.accessibilityLabel(tr("Its screen"))
                 }
                 if s.hasJobs {
-                    Button { learnedJobs = true } label: {
+                    Button { if beside?.jobs(botId) != true { learnedJobs = true } } label: {
                         Image(systemName: "clock").overlay(alignment: .topTrailing) {
                             if s.jobsWait { Circle().fill(.red).frame(width: 7, height: 7).offset(x: 3, y: -2) }
                         }
@@ -160,8 +163,8 @@ struct ChatView: View {
                                    onLearned: { chip in
                                        guard let to = LearnedChips.shared.open(c: chip) else { return }
                                        switch onEnum(of: to) {
-                                       case .jobs: learnedJobs = true
-                                       case .settings(let s): learnedSkill = SkillFocus(skill: s.skill)
+                                       case .jobs: if beside?.jobs(botId) != true { learnedJobs = true }
+                                       case .settings(let s): if beside?.settings(botId, s.skill) != true { learnedSkill = SkillFocus(skill: s.skill) }
                                        }
                                    },
                                    onPage: { page in opening = DocumentView.shared.ofPage(botId: page.botId.isEmpty ? botId : page.botId, slug: page.slug, title: page.title, from: name) },
@@ -502,19 +505,72 @@ struct Mine: View {
     let waiting: Bool
     /// The tile of the project's board it was about (ADR 276), small above the words.
     var about: String? = nil
-    /// What it runs and the mentions it names, "@all" among them (MentionBox.tints): drawn marked, the words as typed.
-    var tints: [MentionBox.Marked] = []
+    /// The chat's "@": what it runs and the mentions it names, "@all" among them, drawn marked, and each file it
+    /// mentions as a chip of its icon and name, a tap opening it (MentionBox.bubble, Android's withMentions and fileChip).
+    @Environment(\.bubbleMentions) private var mentions
+    @Environment(\.openDocument) private var openDocument
+    /// The chat's own link handler (a file path in the viewer, a web address in the browser), for the bubble's other links.
+    @Environment(\.openURL) private var openLink
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 4) {
             CardAbout(name: about)
-            if !text.isEmpty { Text(tints.isEmpty ? MarkdownView.inline(text) : Mine.marked(text, tints)) }
+            if !text.isEmpty {
+                let pieces = mentions?.bubble(text: text) ?? []
+                if pieces.contains(where: { $0.marked }) {
+                    Mine.drawn(pieces)
+                        .environment(\.openURL, OpenURLAction { url in
+                            if let i = Mine.chipIndex(url) {
+                                if pieces.indices.contains(i), let open = pieces[i].file?.open { openDocument?(open) }
+                            } else {
+                                openLink(url)
+                            }
+                            return .handled
+                        })
+                } else {
+                    Text(MarkdownView.inline(text))
+                }
+            }
             ForEach(files, id: \.file) { f in Label(f.name, systemImage: "paperclip").font(.caption) }
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
         .background(Color.accentColor.opacity(waiting ? 0.25 : 0.4), in: .rect(cornerRadius: 16))
         .frame(maxWidth: .infinity, alignment: .trailing)
         .textSelection(.enabled)
+    }
+
+    /// The bubble's [pieces] in one text: the words with their inline Markdown and links, what is marked in bold on a
+    /// wash, a file as its icon and name on a wash, a link to its piece (chipIndex) where it opens.
+    static func drawn(_ pieces: [MentionBox.Piece], wash: Color = .primary.opacity(0.12)) -> some View {
+        pieces.enumerated().reduce(Text(verbatim: "")) { out, e in
+            let (i, p) = e
+            if let f = p.file {
+                var name = AttributedString("\u{00A0}" + f.name + "\u{00A0}")
+                name.backgroundColor = wash
+                if f.open != nil { name.link = URL(string: chipScheme + ":\(i)") }
+                let icon = Text(Image(systemName: MentionedFile.icon(f.kind))).foregroundStyle(MentionedFile.tint(f.kind))
+                return Text("\(out)\u{00A0}\(icon)\(name)")
+            }
+            guard p.marked else {
+                // Its links underlined: the bubble's tint is the text's, so the chips read as text, not as links.
+                var words = MarkdownView.inline(p.text)
+                for run in words.runs where run.link != nil { words[run.range].underlineStyle = .single }
+                return Text("\(out)\(words)")
+            }
+            var piece = AttributedString(p.text)
+            piece.inlinePresentationIntent = .stronglyEmphasized
+            piece.backgroundColor = wash
+            return Text("\(out)\(piece)")
+        }
+        .tint(.primary)
+    }
+
+    private static let chipScheme = "botdot-chip"
+
+    /// The piece a chip's link names, or nil for another link.
+    static func chipIndex(_ url: URL) -> Int? {
+        guard url.scheme == chipScheme else { return nil }
+        return Int(url.absoluteString.dropFirst(chipScheme.count + 1))
     }
 
     /// [text] with each of [marks] (UTF-16 places, as the shared layer counts them) in bold on a wash, the rest as typed.

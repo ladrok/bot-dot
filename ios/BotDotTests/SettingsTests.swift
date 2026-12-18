@@ -23,6 +23,23 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(state.presets.count, 3)
     }
 
+    /// Settings → Models (#2328): opening it with no botdot to answer says nothing is refreshing and lists no bots;
+    /// its picker searches with Android's rules.
+    func testModelsOpenWithoutABotdotAndSearchAsAndroids() async throws {
+        let model = SettingsModel(home: home())
+        model.start()
+        defer { model.stop() }
+        try await wait { model.state != nil }
+        await model.openModels()
+        let state = try XCTUnwrap(model.state)
+        XCTAssertFalse(state.refreshing)
+        XCTAssertEqual(state.modelsValue, "Claude Code's default", "a server not heard from counts as one before Advanced")
+        XCTAssertTrue(state.ownModelBots.isEmpty)
+        let options = [Option(id: "a", label: "GPT 5.4", group: "OpenAI"), Option(id: "b", label: "GPT 4.5", group: "OpenAI")]
+        XCTAssertEqual(AppSettingsRules.shared.searchModels(options: options, query: "5.4").map(\.id), ["a"])
+        XCTAssertTrue(AppSettingsRules.shared.searchesModels(count: 12))
+    }
+
     func testABotThatCannotBeReadSaysSoAndSavesNothing() async throws {
         let model = BotSettingsModel(home: home(), botId: "gone")
         model.start()

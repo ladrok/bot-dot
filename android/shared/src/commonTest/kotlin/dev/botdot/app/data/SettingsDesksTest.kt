@@ -305,6 +305,132 @@ class SettingsDesksTest {
         assertEquals(1, desk.state.value.savedAt)
     }
 
+    // ---------- Settings → Models (#2328) ----------
+
+    // A botdot on Claude and DeepSeek (ADR 267), with the background model (ADR 357) and the model catalog.
+    private fun modelsBotdot(features: String = "\"advanced\",\"background-model\",\"provider-model-catalog\"", background: String = "") = MockBotdot { r ->
+        val info = { more: String ->
+            """{"settings":{"advanced":true,"defaultModel":"claude-sonnet-5-5","defaultEffort":"high","backgroundModel":"$background"},
+               "models":[{"id":"claude-sonnet-5-5","label":"Claude Sonnet 5.5"},{"id":"provider:deepseek:v4","label":"DeepSeek V4 Pro","group":"DeepSeek","provider":"deepseek","efforts":["high"]},
+                         {"id":"agy:google:gemini-3","label":"Gemini 3","group":"Google","provider":"agy-google"}$more],
+               "efforts":[{"id":"low","label":"Low"},{"id":"high","label":"High"}],
+               "providers":[{"preset":"deepseek","name":"DeepSeek","refreshable":true}]}"""
+        }
+        when {
+            r.method == "PUT" && r.path == "/settings" -> 200 to """{"settings":${Api.JSON.parseToJsonElement(r.body)},"models":[{"id":"claude-sonnet-5-5","label":"Claude Sonnet 5.5"},{"id":"provider:deepseek:v4","label":"DeepSeek V4 Pro","group":"DeepSeek","provider":"deepseek"}],"providers":[]}"""
+            r.path == "/settings/refresh-models?catalog" -> 200 to info(""",{"id":"provider:deepseek:v5","label":"DeepSeek V5","group":"DeepSeek","provider":"deepseek"}""")
+            r.path == "/settings/refresh-models" -> 200 to info("")
+            r.path == "/settings" -> 200 to info("")
+            r.path == "/version" -> 200 to """{"features":[$features]}"""
+            else -> 404 to "{}"
+        }
+    }
+
+    @Test fun modelsShowTheDefaultItsLevelAndTheBackgroundModelWithoutGoogle() = runTest {
+        val desk = AppSettingsDesk(modelsBotdot().api, store())
+        desk.load()
+        val s = desk.state.value
+        assertTrue(s.advanced)
+        assertEquals("Claude Sonnet 5.5 · High", s.modelsValue)
+        assertEquals("Claude Sonnet 5.5", s.defaultModelLabel)
+        assertEquals("high", s.effort)
+        assertTrue(s.showsBackgroundModel)
+        assertEquals("Automatic choice", s.backgroundModelLabel)
+        assertEquals(listOf("", "claude-sonnet-5-5", "provider:deepseek:v4"), s.backgroundModels.map { it.id }, "never Google's")
+        assertEquals("Refresh model list", s.refreshLabel)
+    }
+
+    @Test fun noBackgroundModelFromAServerWithoutItAndAnOlderServerRefreshesLevels() = runTest {
+        val desk = AppSettingsDesk(modelsBotdot(features = "\"advanced\"").api, store())
+        desk.load()
+        assertFalse(desk.state.value.showsBackgroundModel)
+        assertEquals("Refresh reasoning levels", desk.state.value.refreshLabel, "a refreshable provider, without the catalog")
+    }
+
+    @Test fun aRemovedBackgroundProviderShowsAutomaticChoice() = runTest {
+        val desk = AppSettingsDesk(modelsBotdot(background = "provider:gone:x").api, store())
+        desk.load()
+        assertEquals("Automatic choice", desk.state.value.backgroundModelLabel)
+        assertEquals("", desk.state.value.backgroundModel)
+    }
+
+    @Test fun theBackgroundModelIsSavedAsPicked() = runTest {
+        val botdot = modelsBotdot()
+        val desk = AppSettingsDesk(botdot.api, store())
+        desk.load()
+        desk.setBackgroundModel("provider:deepseek:v4")
+        val body = Api.JSON.parseToJsonElement(botdot.changes().single().body).jsonObject
+        assertEquals("provider:deepseek:v4", body["backgroundModel"]?.jsonPrimitive?.content)
+        assertEquals("DeepSeek · DeepSeek V4 Pro", desk.state.value.backgroundModelLabel)
+        assertEquals(1, desk.state.value.savedAt)
+    }
+
+    @Test fun openingModelsFetchesTheCatalogOfAConnectedProviderAndListsBotsWithTheirOwnModel() = runTest {
+        val botdot = modelsBotdot()
+        val store = store(listOf("advanced", "background-model", "provider-model-catalog"))
+        store.bots.set(listOf(
+            bot("""{"id":"mail","name":"Mail","model":"provider:deepseek:v4"}"""),
+            bot("""{"id":"plain","name":"Plain"}"""),
+            bot("""{"id":"deep","name":"Deep","effort":"low"}"""),
+        ))
+        val desk = AppSettingsDesk(botdot.api, store)
+        desk.load()
+        desk.openModels()
+        val s = desk.state.value
+        assertTrue(botdot.sent().any { it.path == "/settings/refresh-models?catalog" })
+        assertTrue(s.models.any { it.id == "provider:deepseek:v5" }, "the new list")
+        assertFalse(s.refreshing)
+        assertEquals("", s.modelStatus)
+        assertEquals(listOf("mail" to "DeepSeek · DeepSeek V4 Pro · High", "deep" to "Claude Sonnet 5.5 · Low"), s.ownModelBots.map { it.id to it.summary })
+        assertEquals(listOf("Mail", "Deep"), s.ownModelBots.map { it.name })
+    }
+
+    @Test fun aServerWithoutTheCatalogIsNotAskedForItOnOpening() = runTest {
+        val botdot = modelsBotdot(features = "\"advanced\"")
+        val desk = AppSettingsDesk(botdot.api, store())
+        desk.load()
+        desk.openModels()
+        assertFalse(botdot.sent().any { it.path.startsWith("/settings/refresh-models") })
+        assertTrue(desk.state.value.ownModelBots.isEmpty())
+        desk.refreshModels()
+        assertTrue(botdot.sent().any { it.path == "/settings/refresh-models" }, "Refresh reasoning levels")
+    }
+
+    @Test fun aRefreshTakesTheListsAndKeepsWhatWasPicked() = runTest {
+        val desk = AppSettingsDesk(modelsBotdot().api, store())
+        desk.load()
+        desk.setEffort("low")
+        desk.refreshModels()
+        assertEquals("low", desk.state.value.info.settings.defaultEffort, "the list's answer read the settings before the pick")
+        assertTrue(desk.state.value.models.any { it.id == "provider:deepseek:v5" })
+    }
+
+    @Test fun aFailedRefreshSaysWhy() = runTest {
+        val botdot = MockBotdot { r ->
+            when {
+                r.path.startsWith("/settings/refresh-models") -> 502 to """{"error":"DeepSeek did not answer."}"""
+                r.path == "/settings" -> 200 to """{"settings":{"advanced":true},"providers":[{"preset":"deepseek","name":"DeepSeek","refreshable":true}]}"""
+                r.path == "/version" -> 200 to """{"features":["advanced"]}"""
+                else -> 404 to "{}"
+            }
+        }
+        val desk = AppSettingsDesk(botdot.api, store())
+        desk.load()
+        desk.refreshModels()
+        assertEquals("DeepSeek did not answer.", desk.state.value.modelStatus)
+        assertFalse(desk.state.value.refreshing)
+    }
+
+    @Test fun aModelSearchKeepsAVersionTogether() {
+        val options = listOf(Option("a", "GPT 5.4", "OpenAI"), Option("b", "GPT 4.5", "OpenAI"), Option("provider:deepseek:v4", "V4 Pro", "DeepSeek"))
+        assertEquals(listOf("a"), AppSettingsRules.searchModels(options, "5.4").map { it.id })
+        assertEquals(listOf("a", "b"), AppSettingsRules.searchModels(options, "openai gpt").map { it.id })
+        assertEquals(listOf("provider:deepseek:v4"), AppSettingsRules.searchModels(options, "deepseek v4").map { it.id })
+        assertEquals(options, AppSettingsRules.searchModels(options, "  "))
+        assertFalse(AppSettingsRules.searchesModels(11))
+        assertTrue(AppSettingsRules.searchesModels(12))
+    }
+
     // ---------- Apps ----------
 
     private fun connection(json: String) = Api.JSON.decodeFromString(Connection.serializer(), json)

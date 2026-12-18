@@ -61,6 +61,18 @@ class AppSettingsStore(home: HomeStore) {
     suspend fun setEffort(id: String) = desk.setEffort(id)
 
     @Throws(Exception::class)
+    suspend fun setBackgroundModel(id: String) = desk.setBackgroundModel(id)
+
+    @Throws(Exception::class)
+    suspend fun openModels() = desk.openModels()
+
+    @Throws(Exception::class)
+    suspend fun refreshModels() = desk.refreshModels()
+
+    @Throws(Exception::class)
+    suspend fun readBots() = desk.bots()
+
+    @Throws(Exception::class)
     suspend fun setAdvanced(on: Boolean) = desk.setAdvanced(on)
 
     @Throws(Exception::class)

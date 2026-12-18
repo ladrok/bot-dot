@@ -202,7 +202,7 @@ struct HomeView: View {
         .navigationDestination(for: ChatRoute.self) { r in ChatView(home: home.home, botId: r.botId, name: r.name) }
         .navigationDestination(for: Route.self) { route in
             switch route {
-            case .settings: SettingsView(app: model, home: home.home)
+            case .settings: SettingsView(app: model, home: home.home, figure: home.figure)
             case .apps: AppsView(home: home.home)
             case .keypad: KeypadView(home: home) { path.append(Route.bot($0)) }
             case .bot(let id): BotSettingsView(home: home.home, botId: id, figure: home.figure)

@@ -102,6 +102,8 @@ class UnreadTest {
         val id = Unread.appId(Random(1))
         assertTrue(id, Regex("android-[a-z0-9]{12}").matches(id))
         assertTrue(Unread.appId(Random(1)) != Unread.appId(Random(2)))
+        val ios = Unread.appId(Random(1), "ios")
+        assertTrue(ios, Regex("ios-[a-z0-9]{12}").matches(ios))
     }
 
     // ---------- the report ----------

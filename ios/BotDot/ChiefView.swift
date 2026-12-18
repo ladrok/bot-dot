@@ -133,6 +133,10 @@ private struct ChiefChat: View {
             .defaultScrollAnchor(.bottom)
             .scrollDismissesKeyboard(.interactively)
             .refreshable { await model.refresh() }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                // The three latest earlier chats, one line under the header; a tap opens one and the row follows.
+                RecentChatsRow(chats: RecentChats.shared.of(chats: model.state?.chats ?? [], openId: model.state?.chatId)) { model.open($0) }
+            }
             .overlay(alignment: .bottomTrailing) {
                 if !atBottom {
                     Button { withAnimation { scroll.scrollTo("end", anchor: .bottom) } } label: {
@@ -201,6 +205,73 @@ private struct ChiefChat: View {
         guard let s = model.state else { return "" }
         let m = s.messages.last
         return "\(s.messages.count)|\(m?.text.count ?? 0)|\(s.line)|\(s.queued.count)|\(s.sent?.text ?? "")"
+    }
+}
+
+/// Under the Chief's header (Android's RecentChatsRow): a chip for each of the latest earlier chats, its title and,
+/// wider than a phone, its short time, with a round mark before the title when it has new replies. The row scrolls
+/// sideways; no earlier chat, no row.
+struct RecentChatsRow: View {
+    let chats: [ChiefChatSummary]
+    let onOpen: (String) -> Void
+    @State private var width: CGFloat = 0
+
+    var body: some View {
+        if !chats.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                RecentChatChips(chats: chats, phone: width < 640, onOpen: onOpen)
+                    .padding(.horizontal).padding(.vertical, 6)
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .accessibilityIdentifier("chief-recent-chats")
+        }
+    }
+}
+
+/// The row's chips: [phone] drops the times and keeps each chip narrower.
+struct RecentChatChips: View {
+    let chats: [ChiefChatSummary]
+    let phone: Bool
+    let onOpen: (String) -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(chats, id: \.id) { (c: ChiefChatSummary) in
+                let marked = RecentChats.shared.marked(chat: c)
+                Button { onOpen(c.id) } label: {
+                    HStack(spacing: 8) {
+                        if marked { Circle().fill(.primary).frame(width: 7, height: 7) }
+                        Text(c.title).foregroundStyle(.secondary).lineLimit(1)
+                        if !phone { Text(BotChatKt.chatClock(iso: c.updatedAt)).foregroundStyle(.tertiary).lineLimit(1) }
+                    }
+                    .font(.caption)
+                    .padding(.horizontal, 12).padding(.vertical, 5)
+                    .modifier(AtMost(width: phone ? 160 : 220))
+                    .background(.thinMaterial, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(marked ? tr("New reply") + ", " + c.title : c.title)
+            }
+        }
+    }
+}
+
+/// A view as wide as it would be, but at most [width] (Android's widthIn(max)): a short chip hugs its title, a long one cuts it.
+private struct AtMost: ViewModifier {
+    let width: CGFloat
+    func body(content: Content) -> some View { Capped(width: width) { content } }
+
+    private struct Capped: Layout {
+        let width: CGFloat
+        private func proposal(_ subviews: Subviews) -> ProposedViewSize {
+            ProposedViewSize(width: min(subviews.first?.sizeThatFits(.unspecified).width ?? 0, width), height: nil)
+        }
+        func sizeThatFits(proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
+            subviews.first?.sizeThatFits(proposal(subviews)) ?? .zero
+        }
+        func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
+            subviews.first?.place(at: bounds.origin, proposal: proposal(subviews))
+        }
     }
 }
 

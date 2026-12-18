@@ -144,6 +144,12 @@ class ChiefDesk(
     startChat: String? = null,
     /** Each chat's plan fold and the stopped plans dismissed, on this phone. */
     private val plans: PlanMemory = PlanMemory(),
+    /**
+     * Where the chat on screen is told to botdot, which reads it everywhere (ADR 005); null: nowhere. Only the
+     * conversation picked, once its messages are drawn and while it is on screen ([start] to [stop]): one that failed
+     * to load and shows Try again keeps its new replies, as on Android (#2296).
+     */
+    private val reading: ReadReport? = null,
 ) {
     // The messages it last had of this conversation, if this botdot has them (#2067): drawn at once, until botdot's own
     // page comes. For the latest conversation, the one the list of conversations names first, when that is held.
@@ -176,6 +182,9 @@ class ChiefDesk(
     private var stopped = false
     private var following: String? = null
     private var stream: Job? = null
+    // The chat told to [reading] as on screen, and its new replies as the list last had them.
+    private var reported: String? = null
+    private var reportedUnread = 0
     private val _drafted = MutableSharedFlow<VoiceDraft>(extraBufferCapacity = 64)
     /** Every draft of the reply being written as its stream sends it, none missed or merged (a voice conversation speaks them, ADR 328). */
     val drafted: SharedFlow<VoiceDraft> = _drafted
@@ -228,6 +237,7 @@ class ChiefDesk(
         stream?.cancel()
         stream = null
         following = null
+        report()
         keep()
     }
 
@@ -617,7 +627,24 @@ class ChiefDesk(
 
     private fun say(words: String) { notice = words; noticeCount++; publish() }
 
-    private fun publish() { _state.value = snapshot() }
+    private fun publish() { report(); _state.value = snapshot() }
+
+    /**
+     * Tells [reading] which conversation is on screen: the one picked, once what is drawn is its own (botdot's page or
+     * the one kept, #2067), while the chat is started. A list that still counts new replies in it says so again.
+     */
+    private fun report() {
+        val reading = reading ?: return
+        val shown = chat?.id?.takeIf { !stopped && jobs.isNotEmpty() && it == chatId }
+        val now = shown?.let { "chief:$it" }
+        val unread = shown?.let { id -> store.chief.value.value?.chats?.firstOrNull { it.id == id }?.unread } ?: 0
+        if (now != reported) {
+            reported?.let { reading.hide(it) }
+            reported = now
+            now?.let { reading.show(it) }
+        } else if (now != null && unread > 0 && unread != reportedUnread) reading.again(now)
+        reportedUnread = unread
+    }
 
     private fun snapshot(): ChiefState {
         val c = chat

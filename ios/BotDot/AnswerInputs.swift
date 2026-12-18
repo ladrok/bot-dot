@@ -38,6 +38,8 @@ struct ViewFormContext {
     let values: [String: ViewRaw]
     let set: (String, ViewRaw) -> Void
     let press: (String) -> Void
+    /// A view of several quizzes and polls: a choice is only picked, and its one Send sends them all (ViewSendPlan.picking).
+    var picking = false
 }
 
 extension EnvironmentValues {

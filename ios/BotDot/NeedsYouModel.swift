@@ -59,6 +59,11 @@ final class NeedsYouModel {
         if saved { typed[key] = nil }
     }
 
+    /// The line above a login's new fields when saving them replaces the login its bot already uses; nil otherwise.
+    func replacesLine(_ key: String, type: String, username: String) -> String? {
+        store.replacesLine(key: key, type: type, username: username)
+    }
+
     func unlock(_ key: String, _ master: String) async {
         let unlocked = (try? await store.unlock(master: master))?.boolValue ?? false
         if unlocked { typed[key] = nil }

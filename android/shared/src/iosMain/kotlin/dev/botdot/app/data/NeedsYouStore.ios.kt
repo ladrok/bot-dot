@@ -51,6 +51,9 @@ class NeedsYouStore(home: HomeStore, chat: String?) {
     @Throws(Exception::class)
     suspend fun saveLogin(key: String, type: String, username: String, secret: String, master: String): Boolean = desk.saveLogin(key, type, username, secret, master)
 
+    /** The line above a login's new fields when its save replaces the login its bot already uses; null otherwise. */
+    fun replacesLine(key: String, type: String, username: String): String? = desk.replacesLine(key, type, username)
+
     /** Bitwarden's master password: whether it unlocked. */
     @Throws(Exception::class)
     suspend fun unlock(master: String): Boolean = desk.unlock(master)

@@ -58,13 +58,30 @@ data class NeedsOption(val id: String, val label: String)
 /**
  * The new-login fields of a login's card (VaultTypes): the type, when the server keeps types, the username's label (null:
  * none), the secret's label, in a box of several lines when [multiline], and Bitwarden's master password when it is
- * locked ([master]). Save takes a tap only with a secret typed.
+ * locked ([master]). Save takes a tap only with a secret typed. Above them, "Use another saved login": the logins
+ * saved for other websites ([others], OtherLogins), [usingOther] while the one picked is on its way.
  */
 data class NeedsLoginForm(
     val types: List<NeedsOption>, val typeLabel: String, val type: String,
     val username: String?, val typed: String, val secret: String, val multiline: Boolean, val master: String?,
     val save: String, val decline: String, val busy: Boolean,
-)
+    val others: List<NeedsOtherLogin> = emptyList(), val usingOther: Boolean = false,
+) {
+    /** A list longer than [OtherLogins.SEARCH_ABOVE] gets a search field and scrolls inside the card. */
+    val searches: Boolean get() = OtherLogins.hasSearch(others.map { it.login })
+    /** The rows left for what was typed in the search, in the server's order. */
+    fun shown(typed: String): List<NeedsOtherLogin> = if (searches) others.filter { OtherLogins.matches(it.login, typed) } else others
+}
+
+/**
+ * A login saved for another website, as a row of "Use another saved login": its [label] and [site], the second question
+ * before it is used ([confirm]), and the button id [NeedsDesk.press] takes once that question was answered with yes.
+ */
+data class NeedsOtherLogin(val login: OtherLogin, val confirm: OtherLogins.Confirm, val press: String) {
+    val id: String get() = login.id
+    val label: String get() = OtherLogins.label(login)
+    val site: String get() = login.site
+}
 
 /** A locked Bitwarden's card: its master password and Unlock. */
 data class NeedsUnlockForm(val label: String, val button: String)
@@ -81,6 +98,8 @@ data class NeedsCard(
     val failed: String? = null, val done: Boolean = false, val inner: Boolean = false, val busy: String? = null,
     val replyTo: ChatHit? = null,
     val login: NeedsLoginForm? = null, val unlock: NeedsUnlockForm? = null, val answer: NeedsAnswerForm? = null,
+    /** The Chief's chat it waits in, opened by "Open chat" (a bot's plan for the Chief). */
+    val chief: String? = null,
 )
 
 /**
@@ -273,11 +292,22 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
         if (r.id in local.value.saving) return false
         val features = store.version.value.value?.features
         local.update { it.copy(saving = it.saving + r.id, types = it.types + (key to type), typed = it.typed + (key to username)) }
-        val error = runCatching { api.answerRequest(r.id, VaultTypes.requestSave(VaultTypes.sent(type, username, features), secret, master)) }.exceptionOrNull()
+        val sent = VaultTypes.sent(type, username, features)
+        // A save of the login it replaces names it, so the server updates that item (LoginReplaces).
+        val error = runCatching { api.answerRequest(r.id, VaultTypes.requestSave(sent, secret, master, LoginReplaces.idSent(r, sent))) }.exceptionOrNull()
         runCatching { store.needs.refresh() }
         local.update { it.copy(saving = it.saving - r.id) }
         tell(error?.let(::loginNotSaved) ?: tr("Saved. {botName} will continue.", "botName" to (r.bot?.name ?: tr("The bot"))))
         return error == null
+    }
+
+    /**
+     * The line above a login's new fields when a save, as [type] and [username] would send it, replaces the login already
+     * shared with its bot (LoginReplaces); null when it replaces none.
+     */
+    fun replacesLine(key: String, type: String, username: String): String? {
+        val r = store.needs.value.value?.requests?.firstOrNull { "r:${it.id}" == key } ?: return null
+        return LoginReplaces.line(r, VaultTypes.sent(type, username, store.version.value.value?.features))
     }
 
     /** Bitwarden's master password: unlocked, the bots can use the saved logins. Returns whether it unlocked: a wrong one stays typed. */
@@ -424,6 +454,11 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
             val fields = VaultTypes.requestFields(type, features)
             val usable = r.existing.filter { !it.allowed }
             usable.forEach { e -> on(key, "use:${e.id}", answer(tr("{name} can use it now", "name" to botName), buildJsonObject { put("action", "allow"); put("loginId", e.id) })) }
+            // A login saved for another website: pressed only after its second question (OtherLogins.confirm).
+            val others = OtherLogins.of(r).map { e ->
+                on(key, "$OTHER_LOGIN${e.id}", answer(tr("{name} can use it on {site} now", "name" to botName, "site" to r.site), buildJsonObject { put("action", "allow"); put("loginId", e.id) }))
+                NeedsOtherLogin(e, OtherLogins.confirm(r, e, who.name), "$OTHER_LOGIN${e.id}")
+            }
             on(key, NO, decline)
             val blocks = buildList {
                 if (r.reason.isNotBlank()) add(NeedsBlock(NeedsLook.MUTED, "“${r.reason}”"))
@@ -436,6 +471,7 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
                     if (VaultTypes.shows(features)) VaultTypes.options(features, r.type).map { NeedsOption(it.first, it.second) } else emptyList(),
                     VaultTypes.CONTROL, type, fields.username, l.typed[key] ?: r.username, fields.secret, fields.multiline,
                     if (locked) tr("Bitwarden master password (it's locked)") else null, tr("Save"), tr("Decline"), key in l.pressing,
+                    others, l.pressing[key]?.startsWith(OTHER_LOGIN) == true,
                 )))
         }
 
@@ -558,7 +594,7 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
             val title = tr("A plan for the Chief: {title}", "title" to c.title)
             on(key, YES, decide(key, who, title, true, tr("Approved · the Chief is on it")) { api.sendToChief(c.id, PLAN_APPROVAL, emptyList()); null })
             on(key, NO, decide(key, who, title, false) { api.dismissSuggestion(c.id); null })
-            card(NeedsCard(key, who, title, null, listOf(NeedsBlock(NeedsLook.BOX, w.text.replace("**", "").replace(Regex("""(?m)^\s*[-*#]+\s+"""), ""))), yesNo(tr("Approve"), tr("Decline"))))
+            card(NeedsCard(key, who, title, null, listOf(NeedsBlock(NeedsLook.BOX, w.text.replace("**", "").replace(Regex("""(?m)^\s*[-*#]+\s+"""), ""))), yesNo(tr("Approve"), tr("Decline")), chief = c.id))
         }
 
         if (place == null) cards += groupQuestions(n.groups.orEmpty(), waitingOf(bots, p.chief, needs, p.dash, n.cardGroups), bots)
@@ -831,6 +867,8 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
         const val REVEAL = "reveal"
         /** After a button's id: the second answer of its question ([NeedsQuestion.other]). */
         const val OTHER = ":other"
+        /** Before a login's id: the button that lets the bot use a login saved for another website (NeedsOtherLogin). */
+        const val OTHER_LOGIN = "other:"
         private const val SEND = "send"
         private const val BITWARDEN = "bitwarden"
         private val VAULT_KINDS = setOf("vault-switch", "vault-remove", "vault-save", "vault-file", "override", "computer-step")

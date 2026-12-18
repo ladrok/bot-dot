@@ -37,6 +37,20 @@ object AppCards {
     fun isApp(features: Collection<String>?, t: Tile): Boolean =
         shows(features) && t.kind == "page" && t.page?.kind == "interactive" && t.page.bot != Pages.CHIEF && isFrame(t.app?.frame)
 
+    /**
+     * An app's page open in the viewer is held as the same app as its card, handed its data and its saves kept: on a botdot
+     * with `app-tiles`, a bot's page (not the Chief's), and the version the page shows (an older one shown keeps nothing).
+     */
+    fun holdsPage(features: Collection<String>?, botId: String?, site: InteractiveView): Boolean =
+        shows(features) && !botId.isNullOrEmpty() && botId != Pages.CHIEF && site.shown == site.current
+
+    /** "Change it…" in an app card's menu: the Chief's new chat starts with the page named, under its bot's name when there is one. */
+    fun changeWords(botName: String, title: String): String =
+        "@" + botName.takeIf { it.isNotEmpty() }?.let { Mentions.shortName(it) + "/" }.orEmpty() + Mentions.shortName(title) + " "
+
+    /** The columns an app's card takes of [cols]: as its size says, but at least two where there are two. */
+    fun span(t: Tile, cols: Int): Int = maxOf(BoardKit.span(t, cols), minOf(2, cols))
+
     fun clamp(height: Double): Int = height.let { kotlin.math.round(it) }.coerceIn(HEIGHT_MIN.toDouble(), HEIGHT_MAX.toDouble()).toInt()
 
     /** Whether [data] is JSON of a size botdot keeps (bytes, as botdot counts them). */

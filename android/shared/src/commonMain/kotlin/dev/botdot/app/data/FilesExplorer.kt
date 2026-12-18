@@ -147,6 +147,33 @@ object FilesExplorer {
         )
     }
 
+    /** The bar under a selection: Move, Copy and Delete when every one picked can, Download when any can. */
+    data class Bar(val move: Boolean, val copy: Boolean, val download: Boolean, val delete: Boolean) {
+        /** [copy] for Swift, where `copy` is NSObject's. */
+        val copies: Boolean get() = copy
+    }
+
+    fun bar(cans: List<Can>): Bar = Bar(
+        move = cans.isNotEmpty() && cans.all { it.move },
+        copy = cans.isNotEmpty() && cans.all { it.copy },
+        download = cans.any { it.download },
+        delete = cans.isNotEmpty() && cans.all { it.delete },
+    )
+
+    /** The address of [e]'s picture in the grid, in [at]; null when the grid shows its icon ([thumbs]). */
+    fun thumbOf(ownerId: String, at: String, e: WorkspaceEntry): String? = if (thumbs(e)) WorkspaceFiles.thumb(ownerId, at, e.path) else null
+
+    /** A whole folder's upload (#576): how far it is. */
+    fun folderProgressWords(name: String, i: Int, n: Int): String = tr("Uploading {name}: {i} of {n}", "name" to name, "i" to i, "n" to n)
+
+    /** A whole folder's upload done: all of it, or how many of its files didn't go. */
+    fun folderDoneWords(name: String, missed: Int, n: Int): String =
+        if (missed > 0) tr("{name}: {failed} of {n} files didn't upload.", "name" to name, "failed" to missed, "n" to n) else tr("Uploaded {name}", "name" to name)
+
+    /** A folder with more files than one upload takes ([WorkspaceFiles.MAX_FOLDER_FILES]). */
+    fun folderTooManyWords(name: String): String =
+        tr("{name} has more than {n} files: upload at most that many at a time.", "name" to name, "n" to formatIn("en", "%,d", WorkspaceFiles.MAX_FOLDER_FILES))
+
     /** What is kept in mind, as entries of the place: each a file in uploads/ on botdot. */
     fun keptEntries(files: List<UploadedFile>): List<WorkspaceEntry> =
         files.filter { it.pinned }.map { WorkspaceEntry(it.name, it.file, "file", it.size, at = it.at.ifBlank { null }) }

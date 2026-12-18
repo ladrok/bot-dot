@@ -4,6 +4,7 @@ import dev.botdot.app.answerview.ViewChatRead
 import dev.botdot.app.answerview.ViewChats
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -16,6 +17,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -176,7 +179,7 @@ data class ReplyingTo(val runId: String, val text: String)
  * [apiOf] is botdot as the app has it now (null while it is not connected); a [scope] that outlives the screen lets a
  * send, a Take back or a Stop go on when the chat is left.
  */
-@OptIn(FlowPreview::class)
+@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 class BotChat(
     private val scope: CoroutineScope,
     private val apiOf: () -> Api?,
@@ -208,6 +211,8 @@ class BotChat(
     private var waiting: List<InboxNote> = emptyList()
     private var watches: List<Watch> = emptyList()
     private var newFirst: String? = null
+    // A run of the chat has Reconnect cards: only then is Needs you followed, as Android's cards follow it while drawn.
+    private val drawsCards = MutableStateFlow(false)
     private var starting: List<Queued> = emptyList()
     private val takenBack = HashSet<String>()
     private val taking = HashSet<String>()
@@ -252,8 +257,9 @@ class BotChat(
         if (jobs.isNotEmpty()) return
         stopped = false
         jobs += scope.launch { load() }
-        // A missing app's card in Needs you connects an app a run found signed out: its Reconnect card goes, and comes back after.
-        jobs += scope.launch { store.needs.value.collect { if (all.any { it.reconnect.isNotEmpty() }) publish() } }
+        // A missing app's card in Needs you connects an app a run found signed out: its Reconnect card goes, and comes
+        // back after. Followed only while there is such a card: following Needs you makes the Store read it.
+        jobs += scope.launch { drawsCards.flatMapLatest { if (it) store.needs.value else emptyFlow() }.collect { publish() } }
         jobs += scope.launch {
             store.bots.value.collect { bots ->
                 bots?.firstOrNull { it.id == botId }?.let { b ->
@@ -729,7 +735,11 @@ class BotChat(
 
     private fun say(words: String) { notice = words; noticeCount++; _notices.tryEmit(words); publish() }
 
-    private fun publish() { _state.value = snapshot() }
+    private fun publish() {
+        val features = store.version.value.value?.features
+        drawsCards.value = all.any { !it.quiet && !it.isQueued && it.reconnect.isNotEmpty() && drawsReconnect(it, features) }
+        _state.value = snapshot()
+    }
 
     private fun snapshot(): BotChatState {
         val runs = all.filterNot { it.quiet || it.isQueued }
@@ -808,7 +818,7 @@ class BotChat(
         val chiefName: String,
         /** The run whose plan the dock above the box shows: not folded under its reply as well. */
         val docked: String?,
-        /** What waits in Needs you: a missing app's card there connects the app, and its Reconnect card goes. */
+        /** What waits in Needs you as last read: a missing app's card there connects the app, and its Reconnect card goes. */
         val asks: List<Ask>,
     )
 
@@ -854,8 +864,7 @@ class BotChat(
             steered = ChatParts.steered(r, x.bots),
             footer = ChatParts.footer(r, timed = RunSteps.shows(r)),
             folded = ChatParts.folded(r, answerable),
-            // A stopped run says only that; a reply, or a problem, has its Reconnect cards (Android's TheirSide).
-            reconnect = if (r.status == "success" || ended is Ended.Problem) Reconnects.shown(r.reconnect, x.asks, r.botId) else emptyList(),
+            reconnect = if (drawsReconnect(r, features)) Reconnects.shown(r.reconnect, x.asks, r.botId) else emptyList(),
             plan = r.plan?.takeIf { !r.isRunning && r.id != x.docked && (r.status == "success" || ended != null) },
             screenshots = r.screenshots > 0 && !r.isRunning,
             document = r.status == "success" && DocumentExport.shows(features),
@@ -868,6 +877,10 @@ class BotChat(
         const val NEWEST = 8
     }
 }
+
+/** Whether a run draws its Reconnect cards: under its reply, or its problem; a stopped run says only that (Android's TheirSide). */
+private fun drawsReconnect(r: Run, features: Collection<String>?): Boolean =
+    r.status == "success" || (!r.isRunning && r.status != "running" && endedWords(r, features) is Ended.Problem)
 
 /** How long a chat that came on screen waits for botdot to say what is new in it, before it goes by what the app knows. */
 internal const val ASK_MS = 3_000L

@@ -6,11 +6,16 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -119,6 +124,61 @@ class ReplyExtrasTest {
         next.start()
         until("its runs") { next.state.value.runs.size == 2 }
         assertNull(next.state.value.runs[0].quote, "the question stands right above it")
+    }
+
+    /** What a fake botdot was asked, by path: added on the engine's threads, read under the same lock. */
+    private class Asked {
+        private val lock = Mutex()
+        private val paths = mutableListOf<String>()
+        suspend fun add(path: String) = lock.withLock { paths += path }
+        suspend fun all(): List<String> = lock.withLock { paths.toList() }
+    }
+
+    /**
+     * A chat on a botdot that answers [runs], Needs you's [asks] when given, and nothing else; Needs you not yet read.
+     * What was asked of it is in [asked].
+     */
+    private fun TestScope.unread(runs: String, asked: Asked, asks: String? = null): Pair<Store, BotChat> {
+        val api = Api("https://botdot.test", MockEngine { req ->
+            val path = req.url.encodedPath.removePrefix("/api")
+            asked.add(path)
+            val body = when (path) { "/runs" -> runs; "/asks" -> asks; else -> null }
+            respond(body ?: "{}", if (body != null) HttpStatusCode.OK else HttpStatusCode.NotFound,
+                headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()))
+        })
+        val store = Store(backgroundScope, MutableStateFlow(api))
+        runCurrent()
+        store.version.set(VersionInfo(features = emptyList()))
+        store.bots.set(listOf(Bot("b1", "Ops")))
+        return store to BotChat(backgroundScope, api, store, MutableSharedFlow(), "b1")
+    }
+
+    @Test fun aChatWithoutReconnectCardsDoesNotMakeTheStoreReadNeedsYou() = runTest {
+        val asked = Asked()
+        // A stopped run's Reconnect cards are not drawn: they don't make Needs you read either.
+        val (_, chat) = unread("""[
+            {"id":"r2","botId":"b1","status":"stopped","prompt":"Again","startedAt":"2026-12-18T09:01:00Z","reconnect":[{"app":"gmail","name":"Gmail"}]},
+            {"id":"r1","botId":"b1","status":"success","prompt":"Go","result":"Done.","startedAt":"2026-12-18T09:00:00Z"}
+        ]""", asked)
+        chat.start()
+        until("its runs") { chat.state.value.runs.size == 2 }
+        assertTrue(chat.state.value.runs.all { it.reconnect.isEmpty() })
+        repeat(20) { runCurrent(); withContext(Dispatchers.Default) { delay(5) } }
+        val all = asked.all()
+        assertTrue(all.none { it.startsWith("/asks") || it.startsWith("/vault/") || it.startsWith("/memory") }, "Needs you was read: $all")
+    }
+
+    @Test fun aReconnectCardGoesOnceNeedsYouHasTheAppsCardWhileTheChatIsOpen() = runTest {
+        val asked = Asked()
+        val (store, chat) = unread("""[{"id":"r1","botId":"b1","status":"success","prompt":"Go","result":"Done.","startedAt":"2026-12-18T09:00:00Z",
+            "reconnect":[{"app":"gmail","name":"Gmail"}]}]""", asked,
+            asks = """[{"id":"c1","kind":"connect-app","title":"Connect Gmail","app":"gmail","name":"Gmail","mode":"connect","act":{"verb":"connect"},"bot":{"id":"b1","name":"Ops"}}]""")
+        chat.start()
+        // The card drawn makes the Store read Needs you, whose connect card for the app takes the run's card away.
+        until("the card in Needs you, read, connects it") { chat.state.value.runs.singleOrNull()?.reconnect?.isEmpty() == true && store.needs.value.value != null }
+        assertTrue(asked.all().any { it == "/asks" })
+        store.needs.set(Needs())
+        until("answered, the run's card is back") { chat.state.value.runs.single().reconnect.isNotEmpty() }
     }
 
     @Test fun reconnectOpensTheSignInBotdotGivesOrSaysWhyNot() = runTest {

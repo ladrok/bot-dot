@@ -3,7 +3,7 @@ import SwiftUI
 import BotdotShared
 @testable import BotDot
 
-/// The first run's model setup and Accounts and keys on the iPhone (#2329) draw the shared layer's ModelConnectionsDesk.
+/// The first run's model setup and Accounts and keys on the iPhone (#2329, #2330) draw the shared layer's ModelConnectionsDesk.
 @MainActor
 final class ModelConnectionsTests: XCTestCase {
     func testASetupThatCannotBeReadSaysWhyAndOffersTryAgain() async throws {
@@ -19,6 +19,25 @@ final class ModelConnectionsTests: XCTestCase {
         XCTAssertFalse(state.canFinish)
         let finished = await model.run { try await $0.finish(name: "") }
         XCTAssertFalse(finished, "nothing to finish before a model is connected")
+    }
+
+    /// ChatGPT, providers and custom connections (#2330): the boxes open and close in the shared layer, which names the API types.
+    func testTheBoxesOfTheOtherConnectionsAreTheSharedLayers() async throws {
+        let model = ModelConnectionsModel(api: unreachableApi(), zone: nil)
+        model.start()
+        model.store.customOpen(id: nil)
+        for _ in 0..<100 where model.state?.customForm == nil { try await Task.sleep(for: .milliseconds(20)) }
+        let form = try XCTUnwrap(model.state?.customForm)
+        XCTAssertNil(form.id, "a new connection")
+        XCTAssertFalse(form.canSave(name: "Lab", url: "https://lab/v1", model: ""))
+        XCTAssertTrue(form.canSave(name: "Lab", url: "https://lab/v1", model: "m"))
+        model.store.customCancel()
+        for _ in 0..<100 where model.state?.customForm != nil { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertNil(model.state?.customForm)
+        XCTAssertEqual(CustomForm.companion.protocols.map { CustomForm.companion.protocolLabel(of: $0) }, ["Responses", "Chat Completions"])
+        XCTAssertEqual(model.store.providerOpen(), "", "no setup read: no provider to connect")
+        XCTAssertNil(model.state?.providerForm)
+        XCTAssertNil(model.state?.chatgptSignInStep)
     }
 
     func testSigningOutOfClaudeSaysWhatStops() {

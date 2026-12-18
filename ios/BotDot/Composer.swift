@@ -169,6 +169,7 @@ struct Composer<Box: MessageBox>: View {
                 }
             }
         }
+        .heldLinesAbove() // Claude signed out, a usage limit, the other connections held (HeldLinesView)
         .padding(.horizontal).padding(.vertical, 8)
         .background(.bar)
         .onChange(of: box.back) { take() }

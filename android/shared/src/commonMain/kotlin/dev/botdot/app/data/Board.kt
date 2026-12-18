@@ -233,9 +233,6 @@ object BoardWords {
     val NOTHING: String get() = tr("Nothing on it yet")
     /** The empty page, its first line: what the Board is for. */
     val WHAT_FOR: String get() = tr("Tiles for the things you use most: a light switch, the temperature, a shopping list, a morning summary.")
-    /** The iOS app's empty page, its second line, up to the example, until it has Add as Android has (#1355). */
-    val TELL: String get() = tr("Nothing is on it yet. Tell the Chief or any bot, for example: ")
-    val EXAMPLE: String get() = tr("“Put a shopping list on my board.”")
     /** Add, in the Board's head: a new chat with the Chief, its message box started with [START]. */
     val ADD: String get() = tr("Add")
     /** The same, the empty page's one button. */

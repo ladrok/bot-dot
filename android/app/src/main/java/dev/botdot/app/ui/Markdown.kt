@@ -1,5 +1,11 @@
 package dev.botdot.app.ui
 
+import dev.botdot.app.markdown.SearchWords
+import dev.botdot.app.markdown.numericColumns
+import dev.botdot.app.markdown.siteHostOf
+import dev.botdot.app.markdown.webLinkUnder
+import dev.botdot.app.markdown.Product
+import dev.botdot.app.markdown.Products
 import dev.botdot.app.data.without
 import dev.botdot.app.markdown.WEB_ADDRESS
 import dev.botdot.app.markdown.INLINE
@@ -87,22 +93,15 @@ import kotlinx.coroutines.delay
 object SearchMarks {
     var terms by androidx.compose.runtime.mutableStateOf(emptyList<String>())
     private val MARK = Color(0x6BE8B83A)
-    fun of(query: String): List<String> =
-        if (query.trim().length < 2) emptyList() else Regex("[\\p{L}\\p{N}]+").findAll(query.lowercase()).map { it.value }.filter { it.length > 1 }.distinct().toList()
-
-    // Made once per search, not for every piece of text marked.
-    private var reFor: List<String>? = null
-    private var re: Regex? = null
-    private fun regexOf(t: List<String>): Regex = re?.takeIf { reFor == t }
-        ?: Regex("(?<![\\p{L}\\p{N}])(?:${t.joinToString("|") { Regex.escape(it) }})[\\p{L}\\p{N}]*", RegexOption.IGNORE_CASE).also { re = it; reFor = t }
+    fun of(query: String): List<String> = SearchWords.of(query)
 
     /** The text with the searched words marked (unchanged when nothing is searched). */
     fun mark(s: AnnotatedString): AnnotatedString {
         val t = terms
         if (t.isEmpty()) return s
-        val found = regexOf(t).findAll(s.text).toList()
+        val found = SearchWords.find(s.text, t)
         if (found.isEmpty()) return s
-        return buildAnnotatedString { append(s); found.forEach { addStyle(SpanStyle(background = MARK), it.range.first, it.range.last + 1) } }
+        return buildAnnotatedString { append(s); found.forEach { addStyle(SpanStyle(background = MARK), it.start, it.end) } }
     }
     fun mark(s: String): AnnotatedString = mark(AnnotatedString(s))
 }
@@ -110,17 +109,6 @@ object SearchMarks {
 /** Where the chat on screen opens on the web page ([chatOnWeb]). A chat gives it to its messages; a board tile or a
  *  skill is in no chat and has none. */
 val LocalChatOnWeb = compositionLocalOf<String?> { null }
-
-/** A chat's address on the web page, which opens it from `#chief/<chatId>`, `#bot/<id>` or `#group/<id>` (public/boot.js). */
-internal fun chatOnWeb(baseUrl: String, kind: String, id: String) = baseUrl.trimEnd('/') + "/#$kind/" + id
-
-/** The link under a block: the app draws no diagram, so a `mermaid` block is its code with "Open on web" under it,
- *  where the web page draws it (#177). Only in a chat: null for any other block or without [onWeb]. */
-internal fun webLinkUnder(b: Block, onWeb: String?): String? = onWeb?.takeIf { b is Block.Code && b.lang == "mermaid" }
-
-/** What a block's Copy button copies (#285): a code block's text as written, a diagram's block its source; null for
- *  every other block, so an inline `code` has none (test/code-copy-web.test.js on the web page). */
-internal fun copyTextOf(b: Block): String? = (b as? Block.Code)?.text
 
 /** A code block's Copy button: [text] to the system clipboard, and a check for 1.5 s. */
 @Composable
@@ -156,8 +144,6 @@ private const val SITE_TAG = "site"
 /** Site icons before the links of a reply: a chat's screen turns them on for the replies in it ([sitesShown]), not
  *  for a tile or a page. */
 val LocalSiteIcons = compositionLocalOf { false }
-/** Whether a chat shows site icons: only from a server whose features name `site-icons` (#530). */
-internal fun sitesShown(features: List<String>?) = features?.contains("site-icons") == true
 
 /** Enough Markdown for bots' replies: headings, lists, quotes, code, tables, bold, links. [onWeb]: where this chat
  *  opens on the web page, for the link under a diagram's code ([webLinkUnder]). [paths]: what a file path does.
@@ -381,19 +367,6 @@ private fun Table(rows: List<List<String>>, cells: List<AnnotatedString>, color:
     }
 }
 
-private val NUM_CELL = Regex("""^[-+−]?\d[\d\s.,:]*%?$""")
-
-/** Which columns hold only numbers below the header (at least one, blanks allowed): they line up on the right, as on
- *  the web (app.js tableHTML). */
-internal fun numericColumns(rows: List<List<String>>): BooleanArray {
-    val cols = rows.maxOf { it.size }
-    val body = rows.drop(1)
-    return BooleanArray(cols) { c ->
-        val cells = body.map { it.getOrElse(c) { "" } }
-        cells.any { it.isNotEmpty() } && cells.all { it.isEmpty() || NUM_CELL.matches(it) }
-    }
-}
-
 
 /** Link plain chat text, each address shown as its site ([linkLabel]), keeping the rest of its characters, mentions
  *  and search marks; with [sites], each link has its site's icon before it ([siteIcon]). */
@@ -424,14 +397,6 @@ private fun AnnotatedString.Builder.appendWithBots(text: AnnotatedString, bots: 
     }
     append(text.subSequence(at, text.length))
 }
-
-/** The host botdot is asked for a link's icon, or null for one it would refuse (an IP address, a local name): the
- *  web page's linkHost (test/fixtures/site-hosts.json). */
-internal fun siteHostOf(url: String): String? {
-    val host = runCatching { java.net.URI(url).host }.getOrNull()?.lowercase() ?: return null
-    return host.takeIf { it.contains('.') && !NOT_A_SITE.containsMatchIn(it) }
-}
-private val NOT_A_SITE = Regex("""^[\d.]+$|^\[|\.(local|localhost|lan|internal|home\.arpa)$""")
 
 /** A site's icon before a link: drawn by [SiteIcon] where the text's inlineContent has [siteIconsIn]. */
 private fun AnnotatedString.Builder.siteIcon(url: String) {

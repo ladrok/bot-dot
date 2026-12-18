@@ -9,9 +9,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import dev.botdot.app.BotDotApp
 import dev.botdot.app.data.ApiException
 import dev.botdot.app.data.Ask
-import dev.botdot.app.data.AskAct
 import dev.botdot.app.data.AskConnect
-import dev.botdot.app.data.CONNECT_CARDS
 import dev.botdot.app.data.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -50,7 +48,7 @@ internal object ConnectAsks {
      */
     fun press(scope: CoroutineScope, app: BotDotApp, context: Context, a: Ask, openConnectors: (() -> Unit)?) {
         val act = a.act ?: return
-        if (act.verb == AskAct.OPEN || CONNECT_CARDS !in app.store.version.value.value?.features.orEmpty()) { openConnectors?.invoke(); return }
+        if (dev.botdot.app.data.NeedsRows.opensApps(a, app.store.version.value.value?.features)) { openConnectors?.invoke(); return }
         if (at[a.id]?.step == Step.Opening) return
         at[a.id] = At(Step.Opening)
         scope.launch {

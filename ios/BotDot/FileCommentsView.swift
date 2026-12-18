@@ -297,7 +297,7 @@ struct SelectableMarkdown: UIViewRepresentable {
     /// A line's runs of marked text (inlineRuns) in [font]: bold, italic, code, struck through and links.
     private static func runs(_ text: String, font: UIFont, color: UIColor = .label) -> NSMutableAttributedString {
         let out = NSMutableAttributedString()
-        for run in MarkdownKt.inlineRuns(s: text, bold: false, italic: false, strike: false, paths: false) {
+        for run in MarkdownKt.inlineRuns(s: text, bold: false, italic: false, strike: false, paths: false, bots: []) {
             var f = font
             if run.code { f = .monospacedSystemFont(ofSize: font.pointSize, weight: .regular) }
             var traits = f.fontDescriptor.symbolicTraits

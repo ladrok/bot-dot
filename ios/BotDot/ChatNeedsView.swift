@@ -33,8 +33,8 @@ struct ChatNamedCardsView: View {
 
 extension View {
     /// The cards that wait inside the chat [chat] ("chief", a bot's id, "group:<id>"), kept in [model] while the chat is
-    /// on screen; [names]: the cards its messages name (NamedCards.all), which stand under those messages.
-    func chatNeeds(home: HomeStore, chat: String, names: [String], model: Binding<NeedsYouModel?>) -> some View {
+    /// on screen; [names]: the cards each of its messages names, which stand under those messages.
+    func chatNeeds(home: HomeStore, chat: String, names: [[String]], model: Binding<NeedsYouModel?>) -> some View {
         modifier(ChatNeedsKeeper(home: home, chat: chat, names: names, model: model))
     }
 }
@@ -42,7 +42,7 @@ extension View {
 private struct ChatNeedsKeeper: ViewModifier {
     let home: HomeStore
     let chat: String
-    let names: [String]
+    let names: [[String]]
     @Binding var model: NeedsYouModel?
 
     func body(content: Content) -> some View {

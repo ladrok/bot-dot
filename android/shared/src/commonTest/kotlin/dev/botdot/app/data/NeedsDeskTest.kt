@@ -15,6 +15,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.TimeZone
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
@@ -601,7 +602,7 @@ class NeedsDeskTest {
             asks = listOf(ask("""{"id":"a1","kind":"chief-action","title":"Send it"}"""), ask("""{"id":"a2","kind":"permission","permission":"web","bot":{"id":"coder","name":"Coder"}}""")),
             requests = listOf(LoginRequest("r1", site = "github.com", from = "chief")),
         ))
-        desk.namedHere(listOf("a1", "a2"))
+        desk.namedHere(listOf(listOf("a1", "a2")))
         runCurrent()
         val s = desk.state.value
         assertEquals(listOf("r:r1", "j:coder:1"), s.cards.map { it.key })
@@ -624,5 +625,35 @@ class NeedsDeskTest {
         val faded = NamedCards.of(desk.state.value.named, listOf("a1")).single()
         assertEquals("d:a:a1", faded.key)
         assertTrue(faded.done)
+    }
+
+    @Test fun severalAsksOfOneRunThatAMessageNamesAreItsOneCardUnderThatMessage() = runTest {
+        val botdot = FakeBotdot { r -> if (r.path == "/asks/batch/run1") 200 to """{"answers":[{"id":"a1","ok":true},{"id":"a2","ok":true}]}""" else 404 to "{}" }
+        val (store, desk) = desk(botdot.api, chat = "b")
+        store.bots.set(listOf(bot("""{"id":"b","name":"B"}""")))
+        val batch = ""","batch":{"id":"run1","title":"B waits for 4 things"}}"""
+        store.needs.set(Needs(asks = listOf("a1" to "web", "a2" to "mail", "a3" to "files", "a4" to "calendar").map { (id, what) ->
+            ask("""{"id":"$id","kind":"permission","permission":"$what","bot":{"id":"b","name":"B"}""" + batch)
+        } + ask("""{"id":"a5","kind":"permission","permission":"shell","bot":{"id":"b","name":"B"}}""")))
+        // One reply names a1 and a2, another a5; a3 and a4 of the same run stand at the chat's end.
+        desk.namedHere(listOf(listOf("a1", "a2"), listOf("a5")))
+        runCurrent()
+        val s = desk.state.value
+        assertEquals(listOf("b:run1", "a:a3", "a:a4"), s.cards.map { it.key }, "at the end: the run's other asks under their own card")
+        val under = NamedCards.of(s.named, listOf("a1", "a2"))
+        assertEquals(listOf("b:run1:a1", "a:a1", "a:a2"), under.map { it.key }, "under the reply: one card for what it names, each ask's own under it (Android's AskBatchCard)")
+        assertEquals("B waits for 4 things", under[0].title)
+        assertEquals(listOf("Decline all", "Allow all"), under[0].buttons.map { it.label })
+        assertTrue(under.drop(1).all { it.inner })
+        assertEquals(listOf("a:a5"), NamedCards.of(s.named, listOf("a5")).map { it.key }, "another reply's ask alone")
+        assertEquals(listOf(listOf("a1", "a2"), listOf("a5")), NamedCards.lists(mapOf("r2" to listOf("a5"), "r1" to listOf("a1", "a2"), "r3" to emptyList())))
+
+        desk.press("b:run1:a1", NeedsDesk.YES)
+        runCurrent()
+        val sent = botdot.posts().single { it.path == "/asks/batch/run1" }
+        assertEquals(listOf("a1", "a2"), Api.JSON.parseToJsonElement(sent.body).jsonObject["ids"]!!.jsonArray.map { it.jsonPrimitive.content }, "Allow all answers only what the reply shows")
+        val after = desk.state.value
+        assertEquals(listOf("d:a:a1", "d:a:a2"), NamedCards.of(after.named, listOf("a1", "a2")).map { it.key }, "answered: faded lines under the reply")
+        assertEquals(listOf("b:run1", "a:a3", "a:a4"), after.cards.map { it.key }, "the end's card is untouched")
     }
 }

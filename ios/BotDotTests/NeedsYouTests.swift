@@ -30,7 +30,7 @@ final class NeedsYouTests: XCTestCase {
     /// A chat's cards (ChatNeedsView) come from the same shared desk, for that chat: nothing waits yet, and no Approve all.
     func testAChatGetsItsOwnCardsFromTheSharedLayer() async throws {
         let model = NeedsYouModel(home: HomeStore(api: unreachableApi()), chat: "coder")
-        model.namedHere(["0a1b2c3d"])
+        model.namedHere([["0a1b2c3d"]])
         model.start()
         defer { model.stop() }
         for _ in 0..<50 where model.state == nil { try await Task.sleep(for: .milliseconds(20)) }

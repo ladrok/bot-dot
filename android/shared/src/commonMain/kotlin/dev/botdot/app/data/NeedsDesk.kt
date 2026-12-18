@@ -215,14 +215,17 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
     private class Names(val cardGroups: Map<String, GroupRef>, val groups: List<Group>?, val chief: String)
     private val names: Flow<Names> = combine(store.cardGroups.value, store.groups.value, store.chiefName) { cg, g, c -> Names(cg, g, c) }
 
-    // In a chat: the ids of the cards its messages name, which stand under those messages and not at its end.
-    private val named = MutableStateFlow<Set<String>>(emptySet())
+    // In a chat: the ids of the cards each of its messages names, which stand under those messages and not at its end.
+    private val named = MutableStateFlow<List<List<String>>>(emptyList())
 
     /** Needs you as it is now, after every change of what botdot says or the owner does here. */
     val state: StateFlow<NeedsState> = combine(parts, names, local, named) { p, n, l, x -> build(p, n, l, x) }.stateIn(own, SharingStarted.Eagerly, NeedsState())
 
-    /** In a chat: the cards its messages name ([NamedCards.all]); they stand under those messages, not at its end. */
-    fun namedHere(ids: List<String>) { named.value = ids.toSet() }
+    /**
+     * In a chat: the cards each of its messages names ([NamedCards.newest]); they stand under those messages, not at its
+     * end, several asks of one run a message names as one card (#2414).
+     */
+    fun namedHere(lists: List<List<String>>) { named.value = lists }
 
     private var seen = false
     private var leaving: Job? = null
@@ -382,7 +385,8 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
 
     private suspend fun after() { runCatching { load() } }
 
-    private fun build(p: Parts, n: Names, l: Local, except: Set<String>): NeedsState {
+    private fun build(p: Parts, n: Names, l: Local, namedLists: List<List<String>>): NeedsState {
+        val except = namedLists.flatten().toSet()
         val acts = mutableMapOf<String, MutableMap<String, suspend () -> String?>>()
         val answers = mutableMapOf<String, suspend (List<String>) -> Unit>()
         val features = p.version?.features
@@ -545,15 +549,10 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
         // Whose card it says: in a chat, the Chief's own card names no one, as on Android.
         val askShown = { a: Ask -> askWho(a).takeUnless { place != null && a.bot == null } }
         val asks = needs?.asks.orEmpty().filter { "a:${it.id}" !in decided && (place == null || place.ask(it, except)) }
-        // In a chat, an ask a message of it names: its card alone, for that message, wherever it stands.
-        if (place != null) needs?.asks.orEmpty().filter { "a:${it.id}" !in decided && it.id in except && !place.ask(it, except) }.forEach { a ->
-            aside += "a:${a.id}"
-            askCard(a, askWho(a), false, l, features, ::on, ::card, ::decide)
-        }
-        for (ac in askCards(asks)) when (ac) {
+        // One card, or the card of one run's asks with each ask's own card under it (#277).
+        fun askCardOf(ac: AskCard, key: String = ac.key) { when (ac) {
             is AskCard.One -> askCard(ac.ask, askWho(ac.ask), false, l, features, ::on, ::card, ::decide)
             is AskCard.Several -> {
-                val key = "b:${ac.id}"
                 val all = { yes: Boolean ->
                     suspend {
                         val r = api.answerAskBatch(ac.id, yes, ac.asks.map { it.id })
@@ -573,7 +572,20 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
                     if (allows) yesNo(tr("Allow all"), tr("Decline all")) else listOf(NeedsButton(NO, tr("Decline all"), NeedsButtonLook.SECONDARY))))
                 ac.asks.forEach { askCard(it, askWho(it), true, l, features, ::on, ::card, ::decide) }
             }
+        } }
+        // In a chat, the asks each message of it names: their cards for that message, wherever they stand, several asks of
+        // one run that it names as one card of their own (Android's ChatNeeds with `only`, #2414), keyed apart from the
+        // card of that run's other asks at the chat's end. An ask two messages name is drawn once, with the first.
+        if (place != null) {
+            val left = needs?.asks.orEmpty().filter { "a:${it.id}" !in decided && it.id in except && !place.ask(it, except) }
+            val drawnHere = mutableSetOf<String>()
+            for (ids in namedLists) for (ac in askCards(left.filter { it.id in ids && drawnHere.add(it.id) })) {
+                val before = cards.size
+                askCardOf(ac, if (ac is AskCard.Several) "b:${ac.id}:${ac.asks.first().id}" else ac.key)
+                cards.drop(before).forEach { aside += it.key }
+            }
         }
+        for (ac in askCards(asks)) askCardOf(ac)
 
         // A tile a bot suggested for the Board: in its own chat alone, Add or No.
         if (place != null) for (x in p.dash?.suggestions.orEmpty().filter { place.suggestion(it) && "s:${it.id}" !in decided }) {

@@ -61,6 +61,12 @@ final class ChatModel: MessageBox {
     func runJob(_ jobId: String) { chat.runJob(jobId: jobId) }
     func stopWatch(_ id: String) { chat.stopWatch(id: id) }
 
+    // The "New" line and a jump to a run (NewReplies): the shared BotChat's.
+    func arrive() async -> Bool { (try? await chat.arrive())?.boolValue ?? false }
+    func clearNew() { chat.clearNew() }
+    func reachNew() async -> Bool { (try? await chat.reachNew())?.boolValue ?? false }
+    func goTo(_ runId: String) async -> Bool { (try? await chat.goTo(runId: runId))?.boolValue ?? false }
+
     // The message box (Composer).
     var note: String? { state?.note }
     var files: [Attachment] { state?.files ?? [] }

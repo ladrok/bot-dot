@@ -44,6 +44,11 @@ final class ChiefModel: MessageBox {
     func loadOlder() { desk.loadOlder() }
     func reload() async { try? await desk.load() }
     func takeBack(_ q: Queued) { desk.takeBack(q: q) }
+    // The "New" line and a jump to a message (NewReplies): the shared ChiefDesk's.
+    func arrive() async -> Bool { (try? await desk.arrive())?.boolValue ?? false }
+    func clearNew() { desk.clearNew() }
+    func reachNew() async -> Bool { (try? await desk.reachNew())?.boolValue ?? false }
+    func reachIndex(_ index: Int32) async -> Bool { (try? await desk.reachIndex(index: index))?.boolValue ?? false }
     func steer(_ q: Queued) { desk.steer(q: q) }
     func rate(_ index: Int32, _ tapped: String) { desk.rate(index: index, tapped: tapped) }
     func stopReply() { desk.stopReply() }

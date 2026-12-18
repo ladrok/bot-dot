@@ -424,7 +424,8 @@ struct BotSettingsView: View {
             }
         }
         Section {
-            NavigationLink(tr("Scheduled jobs")) { JobsView(home: home, botId: bot.id, figure: figure) }
+            // With what they come to (#2413): None, what waits for the owner's OK, or "{n} · next {time}" (BotSettings.jobsLine).
+            NavigationLink { JobsView(home: home, botId: bot.id, figure: figure) } label: { JobsRowLabel(line: BotSettings.shared.jobsLine(b: bot)) }
         }
         Section {
             if Duplicate.shared.shows(features: state.features) {

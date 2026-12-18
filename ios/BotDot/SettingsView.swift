@@ -79,6 +79,9 @@ struct SettingsView: View {
     let home: HomeStore
     /// The bots' figure, for a bot's settings opened from Models.
     var figure: FigureDef? = nil
+    /// Delete account, where the front door offers it (#2413), and what follows a deletion.
+    var deletion: AccountDeletion.Offer? = nil
+    var deleted: (String) -> Void = { _ in }
     @State private var model: SettingsModel?
     @State private var computer: ComputerModel?
     @State private var saved = false
@@ -183,6 +186,7 @@ struct SettingsView: View {
             // App Review 5.1.1(i): the privacy policy, linked inside the app too.
             Link(tr("Privacy policy"), destination: Legal.privacyPolicy).accessibilityIdentifier("privacy-policy")
         }
+        if let deletion { Section(tr("Delete account")) { DeleteAccountRow(offer: deletion, api: home.api, deleted: deleted) } }
     }
 }
 

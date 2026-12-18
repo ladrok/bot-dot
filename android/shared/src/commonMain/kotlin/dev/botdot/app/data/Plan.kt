@@ -28,6 +28,13 @@ data class Plan(val steps: List<Step>) {
     /** The steps after the one it is on that are not done: "N steps not started" of a stopped plan. */
     val left: Int get() = steps.drop(step).count { it.status != DONE }
 
+    /** Open in a dock: a long plan folds its done steps into one row until [showDone] (more than [MANY] steps, two done). */
+    fun foldsDone(showDone: Boolean): Boolean = !showDone && total > MANY && done > 1
+    /** The steps an open dock lists: without the done ones while they are folded ([foldsDone]). */
+    fun shown(showDone: Boolean): List<Step> = if (foldsDone(showDone)) steps.filter { it.status != DONE } else steps
+    /** The row the done steps fold into, "4 steps done · show"; null when they are not folded. */
+    fun doneRow(showDone: Boolean): String? = if (foldsDone(showDone)) trn(done, "{n} step done · show", "{n} steps done · show") else null
+
     companion object {
         const val DONE = "done"
         const val DOING = "doing"
@@ -111,6 +118,10 @@ class DockPlan(val view: PlanView, val folded: Boolean) {
     private val plan get() = view.plan
     val stopped: Boolean get() = view.stopped
     val steps: List<Plan.Step> get() = plan.steps
+    /** Open: the steps listed, a long plan's done ones folded until [showDone] ([Plan.shown]). */
+    fun shown(showDone: Boolean): List<Plan.Step> = plan.shown(showDone)
+    /** Open: "4 steps done · show", the row they fold into; null when nothing folds ([Plan.doneRow]). */
+    fun doneRow(showDone: Boolean): String? = plan.doneRow(showDone)
     /** Folded: "step 2 of 5". */
     val stepLine: String get() = tr("step {step} of {total}", "step" to plan.step, "total" to plan.total)
     /** Open: "1 of 5". */

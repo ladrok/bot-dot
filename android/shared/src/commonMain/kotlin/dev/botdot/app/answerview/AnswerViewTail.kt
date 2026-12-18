@@ -1,7 +1,9 @@
 package dev.botdot.app.answerview
 
 import dev.botdot.app.data.tr
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlin.math.floor
 
 // The long tail of the answer views (#1629, wave 3), for both phones: what the web page reads in public/answer-text.js
@@ -11,6 +13,15 @@ import kotlin.math.floor
 
 /** A calendar's month: its [days], and the weekday of its first day ([start], Monday 0). */
 data class ViewMonth(val year: Int, val month: Int, val days: Int, val start: Int)
+
+/** A heatmap's numbers and their shades row by row, an empty cell as NaN in both: for a drawing that takes no nulls in a list (Swift's). */
+class ViewHeat(val values: List<List<Double>>, val shades: List<List<Double>>)
+
+/** An item of a tree and the [depth] it is drawn at ([ViewTail.outline]). */
+class ViewTreeRow(val item: ViewItem, val depth: Int)
+
+/** A kanban's column: its title and its cards, each read as [ViewItem]. */
+class ViewColumn(val title: String, val cards: List<ViewItem>)
 
 /** The time left to a countdown's moment: [ms] (0 once it has [over]) and the words it shows, or '' when over. */
 data class ViewCountdown(val ms: Long, val over: Boolean, val shows: String)
@@ -43,6 +54,30 @@ object ViewTail {
     /** A tree's depths as its items carry them (an item with no depth is 0). */
     fun outlineOf(items: List<JsonObject>): List<Int> = outline(items.map { it.number("depth")?.let { d -> floor(d + 0.5).toInt() } ?: 0 })
 
+    // Swift hands a JsonObject back to Kotlin as a plain map, which no JsonObject reader takes: Swift reads a node's lists
+    // through these, which read them on this side.
+
+    /** A tree's items, each with the depth it is drawn at ([outlineOf]). */
+    fun tree(n: ViewNode): List<ViewTreeRow> {
+        val items = n.objects("items")
+        return items.zip(outlineOf(items)) { o, d -> ViewTreeRow(ViewItem(o), d) }
+    }
+
+    /** A calendar's events in [agenda] order, each read as [ViewItem]. */
+    fun events(n: ViewNode): List<ViewItem> = agenda(n.objects("events")).map { ViewItem(it) }
+
+    /** A kanban's columns with their cards. */
+    fun columns(n: ViewNode): List<ViewColumn> = n.objects("columns").map { c ->
+        ViewColumn(c.text("title").orEmpty(), ((c["cards"] as? JsonArray) ?: emptyList()).mapNotNull { (it as? JsonObject)?.let(::ViewItem) })
+    }
+
+    /** The date of [day] of [month] as a calendar's events write it, "2026-11-03": how a day finds its events. */
+    fun dayOf(month: ViewMonth, day: Int): String =
+        "${month.year.toString().padStart(4, '0')}-${month.month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}"
+
+    /** An alert's tone: the one it names when the catalog knows it, else "warn". */
+    fun alertTone(tone: String?): String = tone?.takeIf { it in listOf("neutral", "good", "warn", "bad", "accent") } ?: "warn"
+
     /** A calendar's month, "2026-11": its days and the weekday of its first (Monday is 0); null for a text that is no month. */
     fun month(text: String?): ViewMonth? {
         val m = MONTH.matchEntire(text.orEmpty().jsTrim()) ?: return null
@@ -71,6 +106,15 @@ object ViewTail {
         val lo = all.minOrNull() ?: 0.0
         val hi = all.maxOrNull() ?: 0.0
         return values.map { row -> row.map { v -> if (v == null) null else if (hi == lo) 0.5 else floor((v - lo) / (hi - lo) * 1000 + 0.5) / 1000 } }
+    }
+
+    /** A heatmap's numbers row by row, as its `values` hold them: a cell that is no number is null. */
+    fun heatValues(n: ViewNode): List<List<Double?>> = n.items("values").map { r -> ((r as? JsonArray) ?: emptyList()).map { it.asNumber() } }
+
+    /** A heatmap's numbers and [shade]s with an empty cell as NaN rather than null, for Swift. */
+    fun heatGrid(n: ViewNode): ViewHeat {
+        val values = heatValues(n)
+        return ViewHeat(values.map { r -> r.map { it ?: Double.NaN } }, shade(values).map { r -> r.map { it ?: Double.NaN } })
     }
 
     /**
@@ -120,6 +164,9 @@ object ViewTail {
         }
         return ViewCountdown(ms, false, shows)
     }
+
+    /** What a poll's or a quiz's choice [option] posts when it is pressed: its own words, as a button of that label posts them. */
+    fun choice(option: String): String = ViewForm.press(ViewNode("button", JsonObject(mapOf("label" to JsonPrimitive(option)))))
 
     /** What a quiz says of the choice that was sent: whether it was the right one and the words; null while nothing was sent that is one of its choices, and for a quiz that names no answer. */
     fun verdict(options: List<String>, answer: Int?, explain: String?, said: String): Pair<Boolean, String>? {

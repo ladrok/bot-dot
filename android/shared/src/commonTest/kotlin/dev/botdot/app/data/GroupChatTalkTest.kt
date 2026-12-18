@@ -464,6 +464,24 @@ class GroupChatTalkTest {
         assertEquals(1, keys.toSet().size, "the same answers: one key, taken once")
     }
 
+    @Test fun aGroupsQuestionsCardIsNamedByItsRunAsAndroidNamesIt() = runTest {
+        // Android keeps a card's unsent answers under the run's id (Questions(of = r.id)); iOS's QuestionsBox(of:) takes this name.
+        val older = reply("r1", "b1", "Two things", "2026-11-14T09:01:00Z", ""","questions":["When?","Where?"]""")
+        val asking = reply("r2", "b1", "Two more", "2026-11-14T09:02:00Z", ""","questions":["Who?","How?"]""")
+        val fake = FakeBotdot { a ->
+            when {
+                a.path == "/group-chats/g1/chat" -> 200 to page(listOf(older, asking), asks = """{"botId":"b1","botName":"Coder","text":"Two more","runId":"r2"}""")
+                else -> 404 to "{}"
+            }
+        }
+        val (_, chat) = chat(fake)
+        chat.start()
+        until("its questions") { chat.state.value.rows.any { it.reply?.questions?.isNotEmpty() == true } }
+        val replies = chat.state.value.rows.mapNotNull { it.reply }.associateBy { it.id }
+        assertEquals("r2", replies.getValue("r2").questionsOf, "the open card: its run's id")
+        assertEquals(null, replies.getValue("r1").questionsOf, "a card no longer asking keeps no answers")
+    }
+
     @Test fun aTeamChatsPanelMakesAnotherBotItsLead() = runTest {
         val fake = FakeBotdot { a ->
             when {

@@ -38,7 +38,8 @@ struct WideSplit<ListColumn: View, Detail: View>: View {
     let shown: Bool
     let show: () -> Void
     @ViewBuilder let list: (Int) -> ListColumn
-    @ViewBuilder let detail: () -> Detail
+    /// The chat, told how wide the list beside it stands (0: hidden), for the room the settings panel needs.
+    @ViewBuilder let detail: (Int) -> Detail
     /// The width the owner wants, as dragged; nil: the standard one.
     @State private var wanted: Int?
 
@@ -49,7 +50,7 @@ struct WideSplit<ListColumn: View, Detail: View>: View {
                 list(width).frame(width: CGFloat(width))
                 grip(width)
             }
-            detail().frame(maxWidth: .infinity)
+            detail(shown ? width : 0).frame(maxWidth: .infinity)
                 .overlay(alignment: .leading) {
                     if !shown {
                         ListToggle(action: show)

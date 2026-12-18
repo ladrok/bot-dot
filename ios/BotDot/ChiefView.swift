@@ -68,6 +68,8 @@ private struct ChiefChat: View {
     @State private var sentAt = 0
     /// The message a jump went to, marked for a moment (NewReplies).
     @State private var marked: String?
+    /// The Skills, opened by a chip of a skill the Chief changed (ChiefChip.opensSkills).
+    @State private var skills = false
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -82,6 +84,7 @@ private struct ChiefChat: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { chats } }
         .modifier(NoticeOverlay(notice: model.state?.notice, count: Int(model.state?.noticeCount ?? 0)))
+        .modifier(NoticeOverlay(notice: model.voice?.notice.text, count: model.voice?.notice.count ?? 0))
     }
 
     /// Nothing in it yet (as Android's): the Chief's head and name in the middle, the box under them, its own jobs under that.
@@ -110,7 +113,7 @@ private struct ChiefChat: View {
                                      onFacts: { await model.answerFacts(m.index, $0) },
                                      onChoose: { await model.choose(m.index, $0) },
                                      onDismissChoices: { await model.dismissChoices(m.index, $0) },
-                                     onChip: { chip in Task { if let b = await model.chipBot(chip) { onBot(b) } } },
+                                     onChip: { chip in if chip.opensSkills { skills = true } else { Task { if let b = await model.chipBot(chip) { onBot(b) } } } },
                                      onMailBot: { screen in
                                          // Found as a chip's bot is: read again, or said to be gone.
                                          Task {
@@ -215,6 +218,7 @@ private struct ChiefChat: View {
             }
         }
         .chatNeeds(home: home, chat: "chief", names: namedIds, model: $needs)
+        .navigationDestination(isPresented: $skills) { SkillsView(home: home) }
     }
 
     /// A message's row: its conversation and its place in the whole chat.

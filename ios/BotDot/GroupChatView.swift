@@ -28,6 +28,7 @@ struct GroupChatView: View {
     @State private var needs: NeedsYouModel?
     @FocusState private var focused: Bool
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.answerViews) private var views
 
     init(home: HomeStore, groupId: String, name: String, figure: FigureDef?) {
         self.name = name
@@ -59,6 +60,13 @@ struct GroupChatView: View {
                                         opening = DocumentView.shared.ofPath(botId: r.run.botId, path: path, from: r.name, name: (path as NSString).lastPathComponent)
                                     })
                                     .viewReply(ViewReply(s.viewChat, id: row.id) { await model.sendView($0, $1) })
+                                    .contextMenu {
+                                        // Quote and Copy a member's words (Quote), as a bot's reply has them.
+                                        if let reply = r.reply, !reply.isEmpty {
+                                            Button { model.quote(reply) } label: { Label(tr("Quote"), systemImage: "text.quote") }
+                                            Button { UIPasteboard.general.string = views.copied(reply) } label: { Label(tr("Copy"), systemImage: "doc.on.doc") }
+                                        }
+                                    }
                                     .modifier(Marked(on: marked == row.id))
                                     .id(row.id)
                                 ChatNamedCardsView(ids: named[r.run.id] ?? [], model: needs, figure: figure) // the cards it names (ADR 252)
@@ -80,6 +88,16 @@ struct GroupChatView: View {
             .defaultScrollAnchor(.bottom)
             .scrollDismissesKeyboard(.interactively)
             .refreshable { await model.refresh() }
+            .overlay(alignment: .bottomTrailing) {
+                // Scrolled up: to the newest message (Android's ToLatestButton).
+                if !atBottom {
+                    Button { withAnimation { scroll.scrollTo("end", anchor: .bottom) } } label: {
+                        Image(systemName: "arrow.down").padding(10)
+                    }
+                    .buttonStyle(.bordered).clipShape(Circle()).padding()
+                    .accessibilityLabel(tr("Latest"))
+                }
+            }
             .onChange(of: tailKey) { if atBottom { toEnd(scroll) } }
             .onChange(of: sentAt) { toEnd(scroll) }
             // A search match or a question opens the chat at that member's turn, its fold opened; else at the "New" line (#2339).
@@ -361,6 +379,8 @@ struct FoldRow: View {
 struct PlanDock: View {
     let plan: GroupPlanView
     @State private var open = false
+    /// A long plan's done steps, shown after a tap on the row they fold into (GroupPlanView.doneRow).
+    @State private var showDone = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -378,7 +398,8 @@ struct PlanDock: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("plan-dock")
             if open {
-                ForEach(Array(plan.steps.enumerated()), id: \.offset) { (_, step: Plan.Step) in
+                if let doneRow = plan.doneRow(showDone: showDone) { DoneStepsRow(words: doneRow) { withAnimation { showDone = true } } }
+                ForEach(Array(plan.shown(showDone: showDone).enumerated()), id: \.offset) { (_, step: Plan.Step) in
                     HStack(alignment: .top, spacing: 8) {
                         Image(systemName: step.status == Plan.companion.DONE ? "checkmark.circle.fill" : step.status == Plan.companion.DOING ? "circle.dotted" : "circle")
                             .foregroundStyle(step.status == Plan.companion.DONE ? ContactRow.tint(plan.color) : .secondary)
@@ -391,5 +412,6 @@ struct PlanDock: View {
         }
         .padding(12)
         .background(.bar, in: .rect(cornerRadius: 14))
+        .onChange(of: plan.steps.count) { showDone = false } // another plan: its done steps fold again
     }
 }

@@ -77,6 +77,7 @@ struct ChatView: View {
         .navigationBarTitleDisplayMode(.inline)
         .modifier(NoticeOverlay(notice: model.state?.notice, count: Int(model.state?.noticeCount ?? 0)))
         .modifier(NoticeOverlay(notice: said.text, count: said.count))
+        .modifier(NoticeOverlay(notice: model.voice?.notice.text, count: model.voice?.notice.count ?? 0))
         .task { model.start() }
         .onDisappear { model.stop() }
         .chatNeeds(home: home, chat: botId, names: namedHere.values.flatMap { $0 }.sorted(), model: $needs)

@@ -1,0 +1,90 @@
+import SwiftUI
+import XCTest
+import BotdotShared
+@testable import BotDot
+
+/// The iPad's wide layout (#2415): which windows show the list beside the chat, and that its width and what its rows show
+/// are the shared layer's rules, read from Swift as Android reads them. An iPhone keeps its Home.
+@MainActor
+final class WideLayoutTests: XCTestCase {
+    func testAnIPhoneKeepsItsHomeInEveryOrientation() {
+        XCTAssertEqual(WideLayout.home(width: 402, sizeClass: .compact, pad: false), .phone)
+        XCTAssertEqual(WideLayout.home(width: 956, sizeClass: .regular, pad: false), .phone) // a Pro Max on its side is regular
+    }
+
+    func testAnIPadWindowShowsTheListBesideTheChatFrom600Points() {
+        XCTAssertEqual(WideLayout.home(width: 0, sizeClass: .regular, pad: true), .phone) // not measured yet
+        XCTAssertEqual(WideLayout.home(width: 599, sizeClass: .regular, pad: true), .phone) // Slide Over, a narrow Split View
+        XCTAssertEqual(WideLayout.home(width: 744, sizeClass: .regular, pad: true), .list) // an iPad mini upright
+        XCTAssertEqual(WideLayout.home(width: 1032, sizeClass: .regular, pad: true), .panel)
+        XCTAssertEqual(WideLayout.home(width: 1032, sizeClass: nil, pad: true), .phone)
+    }
+
+    func testTheListsWidthIsTheSharedRule() {
+        let w = ListWidth.shared
+        XCTAssertEqual(w.fitting(wanted: nil, window: 1032), 300)
+        XCTAssertEqual(w.fitting(wanted: KotlinInt(int: 20), window: 1032), 72)
+        XCTAssertEqual(w.fitting(wanted: KotlinInt(int: 900), window: 1032), 480)
+        XCTAssertEqual(w.fitting(wanted: KotlinInt(int: 480), window: 600), 319) // the chat keeps 280 and the line
+        XCTAssertEqual(w.shows(width: 300), .all)
+        XCTAssertEqual(w.shows(width: 200), .names)
+        XCTAssertEqual(w.shows(width: 100), .figures)
+    }
+
+    func testTheRowBesideTheListIsTheChatOnShow() {
+        XCTAssertEqual(WideLayout.row(of: AnyHashable(ChatRoute(botId: "b1", name: "Coder"))), "b1")
+        XCTAssertEqual(WideLayout.row(of: AnyHashable(GroupRoute(groupId: "g1", name: "Team"))), "group:g1")
+        XCTAssertEqual(WideLayout.row(of: AnyHashable(ChiefRoute(chatId: "c1"))), "chief")
+        XCTAssertNil(WideLayout.row(of: AnyHashable(HomeView.Route.settings)))
+    }
+}
+
+/// With WIDE_SHOTS set (TEST_RUNNER_WIDE_SHOTS for xcodebuild) and WIDE_BOTDOT the address of a botdot, the iPad's list
+/// beside the Chief's chat (WideSplit, ListColumn, ChiefView, as HomeView puts them) drawn in the app's window, upright and
+/// on its side, light and dark, to that folder. Skipped otherwise, and on an iPhone.
+@MainActor
+final class WideLayoutShots: XCTestCase {
+    private final class Box { var state: HomeState? }
+
+    func testShots() async throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let dir = env["WIDE_SHOTS"], let botdot = env["WIDE_BOTDOT"] else { throw XCTSkip("no WIDE_SHOTS") }
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("not an iPad") }
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = try XCTUnwrap(scene.windows.first)
+        let store = HomeStore(api: Api(baseUrl: botdot, session: nil, quietMs: 1_000))
+        let box = Box()
+        let watching = store.watch { box.state = $0 }
+        defer { watching.cancel(cause: nil) }
+        try await store.refresh()
+        for _ in 0..<250 where box.state?.bots == nil || box.state?.chiefName.isEmpty == true { try await Task.sleep(for: .milliseconds(20)) }
+        let state = try XCTUnwrap(box.state)
+        let settings = settingsIn(directory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path)
+        let none = ListColumn.Ways(board: {}, chief: {}, needs: {}, rooms: {}, catchUp: { _ in }, open: { _ in }, fold: { _ in }, drop: nil, waiting: { _ in })
+        // iPadOS's windowing mode turns down a rotation asked by the app: the side view is drawn in a window of its own, as wide as the screen is high.
+        let upright = window.bounds.size
+        let side = UIWindow(windowScene: scene)
+        side.frame = CGRect(x: 0, y: 0, width: upright.height, height: upright.width)
+        for (name, shown) in [("portrait", window), ("landscape", side)] {
+            let width = shown.bounds.width
+            for scheme in [UIUserInterfaceStyle.light, .dark] {
+                shown.overrideUserInterfaceStyle = scheme
+                shown.rootViewController = UIHostingController(rootView: WideSplit(settings: settings, window: width) { w in
+                    NavigationStack {
+                        ListColumn(state: state, figure: HomeModel.bundledFigure, shows: ListWidth.shared.shows(width: Int32(w)), active: SettingsPanel.shared.CHIEF,
+                                   error: nil, rooms: nil, ways: none)
+                            .navigationTitle("botdot").navigationBarTitleDisplayMode(.inline)
+                    }
+                } detail: {
+                    NavigationStack { ChiefView(home: store) }
+                })
+                shown.makeKeyAndVisible()
+                try await Task.sleep(for: .seconds(5))
+                let image = UIGraphicsImageRenderer(bounds: shown.bounds).image { _ in _ = shown.drawHierarchy(in: shown.bounds, afterScreenUpdates: true) }
+                try XCTUnwrap(image.pngData()).write(to: URL(fileURLWithPath: dir).appendingPathComponent("ipad-\(name)-\(scheme == .dark ? "dark" : "light").png"))
+            }
+        }
+        side.isHidden = true
+        window.makeKeyAndVisible()
+    }
+}

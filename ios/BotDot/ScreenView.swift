@@ -7,8 +7,29 @@ import BotdotShared
 /// Reset erases the account's computer after a question in the server's words; Update makes it again from a newer
 /// desktop when one is offered; a bot's old computer of its own is shown above the screen, with Copy its files and Erase it.
 /// "I'm done" always closes the screen (#1743); when it did not go back to the bot, [onSaid] gets botdot's words, for
-/// the screen below to show once this one is gone.
+/// the screen below to show once this one is gone. A bot with a machine of its own on boat.dev shows its desktop (BoatView).
 struct ScreenView: View {
+    let home: HomeStore
+    let botId: String
+    let name: String
+    let onSaid: (String) -> Void
+    /// Which page it is, decided once by the shared layer (BoatStore.opens); nil until then.
+    @State private var boat: Bool?
+
+    var body: some View {
+        switch boat {
+        case true?: BoatView(home: home, botId: botId, name: name, onSaid: onSaid)
+        case false?: ComputerScreenView(home: home, botId: botId, name: name, onSaid: onSaid)
+        case nil:
+            ZStack { Color.black.ignoresSafeArea(edges: .bottom); ProgressView().tint(.white) }
+                .navigationTitle(name).navigationBarTitleDisplayMode(.inline)
+                .task { boat = (try? await BoatStore.companion.opens(home: home, botId: botId))?.boolValue ?? false }
+        }
+    }
+}
+
+/// A seat on the account's computer, or the owner's own PC (ADR 335): botdot's screen page.
+struct ComputerScreenView: View {
     let home: HomeStore
     let botId: String
     let name: String
@@ -24,7 +45,7 @@ struct ScreenView: View {
         VStack(spacing: 0) {
             if let model, let state = model.state, let old = state.old { oldComputer(model, state, old) }
             ZStack {
-                Color.black.ignoresSafeArea()
+                Color.black.ignoresSafeArea(edges: .bottom)
                 if let model, let state = model.state {
                     content(model, state)
                 } else {
@@ -123,7 +144,7 @@ struct ScreenView: View {
     }
 }
 
-extension ScreenView {
+extension ComputerScreenView {
     /// Reset's question for this bot: the server's words, or the words for its own computer on a server from before.
     fileprivate var resetWords: ComputerWords? { model?.state?.resetWords(botName: name) }
 

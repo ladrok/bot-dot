@@ -48,6 +48,11 @@ class ProjectStore(private val home: HomeStore) {
     /** A goal's Remove (false, said, when refused), and Change: the Chief chat it started ("" when none). */
     @Throws(Exception::class) suspend fun removeGoal(id: String): Boolean = desk.removeGoal(id)
     @Throws(Exception::class) suspend fun askGoalChange(id: String, text: String): String = desk.askGoalChange(id, text)
+    /** A goal's "Show as", and a tick of its [index]th step (null: Done of a goal without steps); false when nothing went. */
+    @Throws(Exception::class) suspend fun setGoalDisplay(id: String, display: String): Boolean = desk.setGoalDisplay(id, display)
+    @Throws(Exception::class) suspend fun tickGoal(id: String, index: Int?, done: Boolean): Boolean = desk.tickGoal(id, index, done)
+    /** The dispatch plan card's Approve (true) or Stop, one at a time. */
+    @Throws(Exception::class) suspend fun answerDispatch(review: String, approve: Boolean): Boolean = desk.answerDispatch(review, approve)
     /** A card's Remove stands as "Removed · Undo" for a few seconds, then it is sent; [undoRemoveCard] sends nothing (false: too late). */
     @Throws(Exception::class) suspend fun removeCard(card: String) = desk.removeCard(card)
     fun undoRemoveCard(card: String): Boolean = desk.undoRemoveCard(card)

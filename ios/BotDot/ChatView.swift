@@ -82,7 +82,7 @@ struct ChatView: View {
     /// An empty chat (#727): its head and name, the box under them, its jobs under the box.
     private func empty(_ s: BotChatState) -> some View {
         EmptyChatView(name: s.bot?.name ?? name, color: s.bot?.color, state: s.bot?.state ?? "idle", outfit: s.bot?.outfit, jobs: s.jobs, onJob: model.runJob) {
-            Composer(box: model, placeholder: tr("Message"), focused: $focused) { sentAt += 1 }
+            Composer(box: model, placeholder: model.placeholder, focused: $focused) { sentAt += 1 }
         }
     }
 
@@ -148,6 +148,7 @@ struct ChatView: View {
                                    },
                                    onPage: { page in opening = DocumentView.shared.ofPage(botId: page.botId.isEmpty ? botId : page.botId, slug: page.slug, title: page.title, from: name) })
                                 .answerFiles(bot: botId, paths: r.run.linkFilePaths, open: s.opensFiles ? { path in openPath(path) } : nil)
+                                .viewReply(ViewReply(s.viewChat, id: r.run.id, bot: botId) { await model.sendView($0, $1) })
                                 .contextMenu {
                                     RunMenu(view: r, replies: model.replies(r.run.id), onReply: { model.replyTo(r.run.id); focused = true },
                                             onQuote: { model.quote($0) })
@@ -198,7 +199,7 @@ struct ChatView: View {
                             .padding(.horizontal).padding(.top, 6)
                     }
                     if let replying = model.state?.replying { ReplyChip(text: replying, onClear: model.clearReply).padding(.horizontal) }
-                    Composer(box: model, placeholder: tr("Message"), focused: $focused) { sentAt += 1 }
+                    Composer(box: model, placeholder: model.placeholder, focused: $focused) { sentAt += 1 }
                 }
             }
         }

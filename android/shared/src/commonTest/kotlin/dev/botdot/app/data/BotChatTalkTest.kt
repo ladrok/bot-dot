@@ -355,6 +355,30 @@ class BotChatTalkTest {
         assertTrue("When?\\n→ Mon\\n\\nWhere?\\n→ –" in posts[1].body, posts[1].body)
     }
 
+    @Test fun anAnswerViewsSendGoesAsTheOwnersOwnMessageWithItsKeyAndTheChatReadsItAfterTheReply() = runTest {
+        var sent = false
+        // The owner's own messages: each run's prompt is what they wrote.
+        fun mine(id: String, prompt: String, at: Int, status: String = "success") =
+            """{"id":"$id","botId":"b1","status":"$status","prompt":"$prompt","customPrompt":true,"result":"ok","startedAt":"2026-11-14T09:0$at:00Z"}"""
+        val fake = FakeBotdot { a ->
+            when {
+                a.path == "/runs" -> 200 to (if (sent) "[${mine("r3", "Budget: 500", 3)},${mine("r2", "Plan", 2)},${mine("r1", "hi", 1)}]" else "[${mine("r2", "Plan", 2)},${mine("r1", "hi", 1)}]")
+                a.method == "POST" && a.path == "/bots/b1/run" -> { sent = true; 200 to mine("r3", "Budget: 500", 3, status = "running") }
+                else -> 404 to "{}"
+            }
+        }
+        val (_, chat) = chat(fake)
+        chat.start()
+        until("its runs") { chat.state.value.runs.size == 2 }
+        val read = chat.state.value.viewChat
+        assertTrue(read.isNewest("r2") && !read.isNewest("r1"), "the newest whole reply is the one a view answers")
+        assertTrue(chat.sendView("Budget: 500", "k-view"))
+        val post = fake.asked().single { it.method == "POST" }
+        assertTrue("\"prompt\":\"Budget: 500\"" in post.body && "\"key\":\"k-view\"" in post.body, post.body)
+        assertTrue("answers" !in post.body, "a view's message is the owner's own, no answer to a question: ${post.body}")
+        until("the chat reads it after the reply") { "Budget: 500" in chat.state.value.viewChat.mine("r2") }
+    }
+
     @Test fun theSmallCrossPutsTheNewestRepliesAnswersAwayAndUndoBringsThemBack() = runTest {
         var saved = true
         val bodies = mutableListOf<String>()

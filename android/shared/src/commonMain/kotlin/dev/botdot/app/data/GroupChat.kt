@@ -1,5 +1,8 @@
 package dev.botdot.app.data
 
+import dev.botdot.app.answerview.ViewBubble
+import dev.botdot.app.answerview.ViewChatRead
+import dev.botdot.app.answerview.ViewChats
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
@@ -175,7 +178,12 @@ class GroupChatState(
     val pinned: Boolean = false,
     /** The reply the "New" line is drawn above ([GroupChat.arrive]): the first new one when the chat came on screen; null for none. */
     val newFirst: String? = null,
-)
+    /** How [viewChat] is made: only when read. */
+    bubbles: () -> List<ViewBubble> = { emptyList() },
+) {
+    /** The chat as its answer views read it (ADR 265): a member's reply by its row's id, and what the owner said after it. */
+    val viewChat: ViewChatRead by lazy { ViewChatRead(bubbles()) }
+}
 
 /**
  * A group's chat, kept while it is on screen, for both phones (ADR 242): its newest items and older ones as it is
@@ -414,6 +422,13 @@ class GroupChat(
         files = emptyList()
         return sendWith(text, attachments, box = true)
     }
+
+    /**
+     * What an answer view's Send or button posts (ADR 265): [text] as the owner's own message to the group, not the box's, taken
+     * once by [key] (ViewDrafts.keyFor). Whether it went.
+     */
+    @Throws(Exception::class)
+    suspend fun sendView(text: String, key: String): Boolean = sendWith(text, emptyList(), box = false, key = key)
 
     /** An answer button under the group's open question was tapped: its words are the owner's message to the group. */
     @Throws(Exception::class)
@@ -733,6 +748,7 @@ class GroupChat(
             }
         }
         val next = Groups.heads(Groups.next(messages, working), bots)
+        val sent = outbox.sent?.unlessIn(ownWords())
         return GroupChatState(
             group = g,
             gone = groups != null && g == null,
@@ -758,7 +774,7 @@ class GroupChat(
             limit = limit?.let { it.words(it.names(bots)) },
             canStopHere = canStopHere(features),
             waiting = waits.map { GroupWaitingView(it, waitsWords(it, bots), canSteerGroup(features) && waitsLine(it, bots).isNotEmpty(), it.noTurn?.lines().orEmpty()) },
-            sent = outbox.sent?.unlessIn(ownWords()),
+            sent = sent,
             sending = outbox.sending,
             note = outbox.note,
             back = outbox.back,
@@ -779,6 +795,7 @@ class GroupChat(
             deletes = g != null && Groups.deletes(g, features),
             picksLead = g != null && Groups.picksLead(g, features),
             pinned = (g?.pinned ?: 0) > 0,
+            bubbles = { ViewChats.group(rows, listOfNotNull(sent?.text)) },
             newFirst = newFirst,
         )
     }

@@ -1,5 +1,11 @@
 package dev.botdot.app.answerview
 
+import dev.botdot.app.data.Api
+import dev.botdot.app.data.TileTicks
+import kotlinx.coroutines.flow.first
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -47,4 +53,51 @@ object AnswerViewLive {
     /** The ids of the tiles the server read, to ask again when the live feed says one changed. */
     fun tiles(answer: String): Set<String> =
         ((StrictJson.parse(answer) as? JsonObject)?.get("tiles") as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }.toSet()
+
+    /** What [AnswerLiveMemory] keeps [n]'s answer by, in [bot]'s chat (null: the Chief's or a group's). */
+    fun key(bot: String?, n: ViewNode): String = "${bot.orEmpty()}\u0000${n.toJson()}"
+
+    /**
+     * [n]'s live values asked of botdot ([Api.answerLive]) for [bot]'s chat, and kept in [AnswerLiveMemory]; null where botdot
+     * couldn't be asked: the written values stay, with nothing said.
+     */
+    @Throws(Exception::class)
+    suspend fun ask(api: Api, views: AnswerViews, bot: String?, n: ViewNode): AnswerLiveMemory.Got? {
+        val answer = try { api.answerLive(body(bot, listOf(n))) } catch (e: CancellationException) { throw e } catch (e: Exception) { return null }
+        return AnswerLiveMemory.Got(filled(views, listOf(n), answer).firstOrNull(), tiles(answer)).also { AnswerLiveMemory.put(key(bot, n), it) }
+    }
+
+    /**
+     * Whether a change the live feed tells of (`dashboard`, with the tile's id; null: the Board itself) asks [got] again: the
+     * Board changed, or a tile it read.
+     */
+    fun asksAgain(tile: String?, got: AnswerLiveMemory.Got?): Boolean = tile == null || got?.tiles?.contains(tile) == true
+
+    /** How many changes the live feed has told of so far ([TileTicks]): where a wait for the next one starts ([changed]). */
+    fun ticked(ticks: TileTicks): Long = ticks.value.value.second
+
+    /**
+     * Waits until the live feed tells of a change after the [since]th that asks [got] again ([asksAgain]), for a screen that
+     * follows [TileTicks] itself (the iOS app); its count, for the next wait. [TileTicks] keeps only the newest change: when
+     * more than one came since, those in between are unknown, and it asks again.
+     */
+    @Throws(Exception::class)
+    suspend fun changed(ticks: TileTicks, since: Long, got: AnswerLiveMemory.Got?): Long =
+        ticks.value.first { (tile, n) -> n > since && (n > since + 1 || asksAgain(tile, got)) }.second
+}
+
+/**
+ * What this app run knows of the live nodes: the last answer for a component, so that a chat drawn again shows it at once.
+ * Locked: an answer may be kept from the thread botdot's answer came on while a screen reads it on the main one.
+ */
+object AnswerLiveMemory : SynchronizedObject() {
+    class Got(val node: ViewNode?, val tiles: Set<String>)
+    private val got = LinkedHashMap<String, Got>()
+    fun of(key: String): Got? = synchronized(this) { got[key] }
+    fun put(key: String, g: Got) = synchronized(this) {
+        got.remove(key)
+        got[key] = g
+        while (got.size > CAP) got.remove(got.keys.first())
+    }
+    const val CAP = 300
 }

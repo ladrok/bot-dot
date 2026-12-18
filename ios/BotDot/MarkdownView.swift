@@ -16,8 +16,8 @@ struct MarkdownView: View {
         if let views, text.contains("```ui") {
             // A reply with a view is split into its text, its views and the code of what can't be drawn, as Android's MarkdownText.
             VStack(alignment: .leading, spacing: 8) {
-                ForEach(Array(views.split(reply: text, done: !draft).enumerated()), id: \.offset) { _, part in
-                    if case .text(let t) = onEnum(of: part) { prose(t.text) } else { AnswerPart(part: part) }
+                ForEach(Array(views.split(reply: text, done: !draft).enumerated()), id: \.offset) { i, part in
+                    if case .text(let t) = onEnum(of: part) { prose(t.text) } else { AnswerPart(part: part, at: i) }
                 }
             }
         } else {

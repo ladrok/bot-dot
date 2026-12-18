@@ -40,11 +40,14 @@ protocol MessageBox: AnyObject, Observable {
     var pointedLabel: String? { get }
     /// The chip's ✕: a plain message.
     func unpoint()
+    /// The chip names a row of Current work (ADR 337): two lines, and the box waits for a tap rather than taking the focus.
+    var pointsAtWork: Bool { get }
 }
 
 extension MessageBox {
     var pointedLabel: String? { nil }
     func unpoint() {}
+    var pointsAtWork: Bool { false }
     var mentions: MentionBox? { nil }
     var quoted: (text: String, count: Int)? { nil }
     var filled: (text: String, count: Int)? { nil }
@@ -109,7 +112,7 @@ struct Composer<Box: MessageBox>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             if let note = box.note { Text(note).font(.footnote).foregroundStyle(.red) }
-            if let label = box.pointedLabel { CardChip(label: label) { box.unpoint() } }
+            if let label = box.pointedLabel { CardChip(label: label, lines: box.pointsAtWork ? 2 : 1) { box.unpoint() } }
             suggestions
             if !box.files.isEmpty {
                 ScrollView(.horizontal) {
@@ -161,9 +164,9 @@ struct Composer<Box: MessageBox>: View {
         .fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             if case .success(let urls) = result { for url in urls { Task { await importFile(url) } } }
         }
-        .task { take(); unsent(); fill(); if box.pointedLabel != nil { focused = true } }
+        .task { take(); unsent(); fill(); if box.pointedLabel != nil && !box.pointsAtWork { focused = true } }
         // The pencil on a board's tile opened this chat: the box takes the focus.
-        .onChange(of: box.pointedLabel) { _, label in if label != nil { focused = true } }
+        .onChange(of: box.pointedLabel) { _, label in if label != nil && !box.pointsAtWork { focused = true } }
         .onDisappear { box.leave(typed) }
     }
 

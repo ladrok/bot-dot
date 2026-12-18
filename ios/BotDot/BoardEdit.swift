@@ -6,12 +6,16 @@ import BotdotShared
 // holds the tile pointed at, from the board to the chat it opened, and draws the pencil, the ring and the chip.
 
 /// The tile the owner pointed at with its pencil, until it is sent or taken off. One for the app, as Android's
-/// `app.cardTarget`: the board sets it, the chat it opens reads it.
+/// `app.cardTarget`: the board sets it, the chat it opens reads it. Beside it the Current work rows each bot's chat
+/// was opened from (ADR 337, Android's `app.workTargets`): one per bot, kept with its draft while the owner moves
+/// between chats.
 @MainActor
 @Observable
 final class CardPointer {
     static let shared = CardPointer()
     var target: CardEdit.Target?
+    /// The Current work row each bot's next message is about, by the bot's id.
+    private(set) var work: [String: CardEdit.Target] = [:]
 
     /// The tile pointed at while [open] is the chat it stands in; nil in any other chat.
     func pointed(in open: ProjectChats.Open) -> CardEdit.Target? {
@@ -19,9 +23,34 @@ final class CardPointer {
         return t
     }
 
-    /// A send that went clears the chip, unless the owner pointed at another tile meanwhile.
+    /// What a bot's next message is about: the Current work row it was opened from, else the tile pointed at in its chat.
+    func pointed(bot: String) -> CardEdit.Target? {
+        work[bot] ?? pointed(in: ProjectChats.Open(kind: ProjectChats.shared.BOT, id: bot))
+    }
+
+    /// A row of Current work opened its bot's chat ([CardEdit.workTarget]): the pencil's tile is off.
+    func point(work t: CardEdit.Target) {
+        target = nil
+        work[t.chat.id] = t
+    }
+
+    /// The pencil on a tile: a bot's chat it opens is about that tile, not a row it was opened from before.
+    func point(card t: CardEdit.Target) {
+        target = t
+        if t.chat.kind == ProjectChats.shared.BOT { work[t.chat.id] = nil }
+    }
+
+    /// A send that went clears the chip, unless the owner pointed at another tile or row meanwhile.
     func sent(_ t: CardEdit.Target) {
-        if target?.isEqual(t) == true { target = nil }
+        if t.isWork {
+            if work[t.chat.id]?.isEqual(t) == true { work[t.chat.id] = nil }
+        } else if target?.isEqual(t) == true { target = nil }
+    }
+
+    /// Signed out, or another botdot: no chat is about anything the last one showed.
+    func forget() {
+        target = nil
+        work = [:]
     }
 }
 
@@ -83,11 +112,13 @@ extension View {
 /// Above the message box while a tile is pointed at: its name, and ✕ to send a plain message.
 struct CardChip: View {
     let label: String
+    /// A row of Current work takes two lines, a tile one (as Android's).
+    var lines = 1
     let onClear: () -> Void
 
     var body: some View {
         HStack(spacing: 0) {
-            Text(label).font(.caption).lineLimit(1).padding(.leading, 12)
+            Text(label).font(.caption).lineLimit(lines).padding(.leading, 12).padding(.vertical, 4)
             Button(action: onClear) { Image(systemName: "xmark").font(.caption2).frame(width: 28, height: 28) }
                 .buttonStyle(.borderless)
                 .accessibilityLabel(tr("Remove {name} from this message", ["name": label]))

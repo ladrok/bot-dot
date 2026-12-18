@@ -179,7 +179,7 @@ struct ProjectPage: View {
         guard let s = model.state, let c = s.project, c.id == id, let open = s.editChat else { return nil }
         let target = CardPointer.shared.pointed(in: open).flatMap { $0.project == c.id ? $0 : nil }
         return CardEditHandle(target: target) { tile, label in
-            CardPointer.shared.target = CardEdit.Target(project: c.id, id: tile, label: label, chat: open)
+            CardPointer.shared.point(card: CardEdit.Target(project: c.id, id: tile, label: label, chat: open))
             if open.kind == ProjectChats.shared.BOT { chat = ChatRoute(botId: open.id, name: s.manager?.name ?? "") } else { chief = ChiefRoute(chatId: open.id) }
         }
     }
@@ -222,7 +222,7 @@ struct ProjectPage: View {
         .navigationDestination(isPresented: $teamPage) { ProjectTeamView(home: home, model: model, figure: figure) }
         .navigationDestination(isPresented: $needsOpen) { NeedsYouView(home: home, figure: figure) }
         .navigationDestination(isPresented: $overview) {
-            if let c = model.state?.project { ProjectOverviewView(company: c, api: home.api, onOpen: { open($0, c) }, onFile: { file(c, $0) }) }
+            if let c = model.state?.project { ProjectOverviewView(company: c, api: home.api, onOpen: { open($0, c) }, onWork: { open($0, c, work: true) }, onFile: { file(c, $0) }) }
         }
         .navigationDestination(item: $files) { FilesView(api: home.api, at: $0) }
         .modifier(TeamRoutes(home: home, model: model, figure: figure, routes: routes))
@@ -235,8 +235,12 @@ struct ProjectPage: View {
         .task { model.start(); model.show(id); model.follow(true) }
     }
 
-    /// An Overview entry's chat (Overviews.open): a team's, a bot's, a Chief chat, or the project's own Chief chat.
-    private func open(_ e: OverviewEntry, _ c: Company) {
+    /// An Overview entry's chat (Overviews.open): a team's, a bot's, a Chief chat, or the project's own Chief chat. A
+    /// row of Current work ([work]) opens its bot's chat about that row, with the About chip (ADR 337).
+    private func open(_ e: OverviewEntry, _ c: Company, work: Bool = false) {
+        if work, let t = CardEdit.shared.workTarget(project: c.id, row: e, features: home.store.version.value.value?.features ?? []) {
+            CardPointer.shared.point(work: t)
+        }
         let dest = e.destination(project: c, bots: home.store.bots.value.value as? [Bot], features: home.store.version.value.value?.features)
         guard let to = Overviews.shared.open(destination: dest) else { return }
         overview = false
@@ -328,7 +332,7 @@ struct ProjectPage: View {
                     .listRowSeparator(.hidden)
                 }
             case "work", "blockers", "replies":
-                OverviewTile(key: id, state: s.recorded) { open($0, c) }.listRowSeparator(.hidden)
+                OverviewTile(key: id, state: s.recorded) { open($0, c, work: id == "work") }.listRowSeparator(.hidden)
             case "days":
                 // The days line with the check-in under it; an ongoing project's monthly review alone (#925).
                 VStack(alignment: .leading, spacing: 12) {
@@ -400,7 +404,7 @@ struct ProjectPage: View {
                 .listRowSeparator(.hidden)
             }
             ForEach(s.overviewTop, id: \.self) { k in
-                OverviewTile(key: k, state: s.recorded) { open($0, c) }.listRowSeparator(.hidden)
+                OverviewTile(key: k, state: s.recorded) { open($0, c, work: k == "work") }.listRowSeparator(.hidden)
             }
         } else if !s.needs.isEmpty {
             NavigationLink { NeedsYouView(home: home, figure: figure) } label: { NeedsYou(waiting: s.needs, figure: figure) }

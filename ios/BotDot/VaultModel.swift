@@ -75,6 +75,73 @@ final class VaultModel {
         }
     }
 
+    /// What the last Sync, Lock or "Remove the file" said, at the bottom for a few seconds.
+    var notice: String?
+    /// Sync or Lock while it runs: its words ("Syncing…").
+    private(set) var working: String?
+
+    /// Connects Bitwarden with its API key. Nil when it connected, else what to say. The secret goes in this call only.
+    func setUp(server: String, url: String, clientId: String, secret: String) async -> String? {
+        do {
+            if let refused = try await vault.setUp(server: server, url: url, clientId: clientId, clientSecret: secret) { return refused }
+            notice = tr("Connected. Now unlock it.")
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    /// Sync: Bitwarden reads its vault again.
+    func sync() async { await work(tr("Syncing…")) { try await self.vault.sync() } }
+
+    /// Lock: Bitwarden forgets its master password.
+    func lock() async { await work(tr("Locking…")) { try await self.vault.lock() } }
+
+    /// "Remove the file" (#253), after its question.
+    func removeFile(_ place: SecretFilePlace) async { await work(nil) { try await self.vault.removeFile(place: place) } }
+
+    private func work(_ words: String?, _ run: @escaping () async throws -> String) async {
+        working = words
+        defer { working = nil }
+        do {
+            notice = try await run()
+        } catch {
+            notice = error.localizedDescription
+        }
+    }
+
+    /// Adds an SSH key: [key] pasted or read from its file, or empty for a new one botdot makes. The key with its
+    /// public key, else the server's sentence.
+    func addSshKey(name: String, key: String, bots: [String]) async -> Result<VaultItem, Error> {
+        do {
+            return .success(try await vault.addSshKey(name: name, key: key, bots: bots))
+        } catch {
+            return .failure(error)
+        }
+    }
+
+    /// Adds the file the owner picked. Nil when it was saved, else what to say.
+    func addFile(name: String, fileName: String, data: Data, bots: [String]) async -> String? {
+        do {
+            try await vault.addFile(name: name, fileName: fileName, data: data, bots: bots)
+            notice = tr("Saved")
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    /// Which bots may use a card, an identity, an SSH key or a file, and its category. Nil when saved, else what to say.
+    func setBots(_ item: VaultItem, bots: [String], category: String) async -> String? {
+        do {
+            try await vault.setBots(item: item, bots: bots, category: category)
+            notice = tr("Saved")
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
     /// Unlocks Bitwarden. Nil when it opened, else what to say.
     func unlock(_ master: String) async -> String? {
         do {

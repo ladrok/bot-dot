@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import platform.Foundation.NSData
 
 /**
  * The iPhone's Vault (Settings → Passwords on Android): its entries, Bitwarden's state, the server's features and the
@@ -70,6 +71,66 @@ class VaultStore(val api: Api, private val settings: Settings) {
         val error = tried { api.unlockBitwarden(master) }.exceptionOrNull()?.let(Vault::unlockError)
         refresh()
         return error
+    }
+
+    /**
+     * Connects Bitwarden with its API key ([server]: us, eu, or custom at [url]), then reads the Vault again. Null when
+     * it connected, else what to say. The secret is sent once and kept nowhere here.
+     */
+    @Throws(Exception::class)
+    suspend fun setUp(server: String, url: String, clientId: String, clientSecret: String): String? {
+        val error = tried { api.setUpBitwarden(server, url.trim(), clientId.trim(), clientSecret.trim()) }.exceptionOrNull()?.let { it.message ?: tr("Couldn't connect") }
+        refresh()
+        return error
+    }
+
+    /** Sync: Bitwarden reads its vault again, then the list is read. What to say: done, or what went wrong. */
+    @Throws(Exception::class)
+    suspend fun sync(): String = said(tr("Couldn't do it")) { api.syncBitwarden(); tr("Synced") }
+
+    /** Lock: Bitwarden forgets its master password, then the list is read. What to say: done, or what went wrong. */
+    @Throws(Exception::class)
+    suspend fun lock(): String = said(tr("Couldn't do it")) { api.lockBitwarden(); tr("Locked") }
+
+    /**
+     * Adds an SSH key to Bitwarden's bot-dot folder: the private [key] pasted or read from its file, or, empty, a new one
+     * botdot makes; then reads the Vault again. Returns it with its public key. A refusal throws the server's sentence.
+     */
+    @Throws(Exception::class)
+    suspend fun addSshKey(name: String, key: String, bots: List<String>): VaultItem =
+        api.addSshKey(name.trim(), key.trim().ifEmpty { null }, bots).also { refresh() }
+
+    /**
+     * Adds the file the owner picked ([data], named [fileName]) to Bitwarden's bot-dot folder, sent once, then reads the
+     * Vault again. Over 64 KB it is not sent. A refusal throws the server's sentence.
+     */
+    @Throws(Exception::class)
+    suspend fun addFile(name: String, fileName: String, data: NSData, bots: List<String>) {
+        Vault.addedFileError(data.length.toLong())?.let { throw ApiException(it) }
+        api.addFile(name.trim(), fileName, bytesOf(data), bots)
+        refresh()
+    }
+
+    /**
+     * Which bots may use a card, an identity, an SSH key or a file, and its [category] to a server that keeps them;
+     * then reads the Vault again. A refusal throws the server's sentence.
+     */
+    @Throws(Exception::class)
+    suspend fun setBots(item: VaultItem, bots: List<String>, category: String) {
+        val features = parts.value.features ?: api.version().features
+        api.setVaultBots(item.id, bots, if (VaultTypes.categories(features)) category.trim() else null)
+        refresh()
+    }
+
+    /** "Remove the file" (#253), then reads the Vault again. What to say: removed, botdot's words when it could not, or what went wrong. */
+    @Throws(Exception::class)
+    suspend fun removeFile(place: SecretFilePlace): String = said(tr("Couldn't remove it")) { api.removeSecretFile(place.id) ?: tr("Removed") }
+
+    /** Runs [block], reads the Vault again, and says what happened: [block]'s words, or what went wrong ([failed] when botdot said nothing). */
+    private suspend fun said(failed: String, block: suspend () -> String): String {
+        val r = tried { block() }
+        refresh()
+        return r.getOrElse { it.message ?: failed }
     }
 
     fun close() = scope.cancel()

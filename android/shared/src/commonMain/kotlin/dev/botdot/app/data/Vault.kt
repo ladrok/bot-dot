@@ -73,6 +73,46 @@ object Vault {
     /** Why a secret read from a file of [bytes] can't be taken (over [VaultTypes.SECRET_FILE_MAX]), or null. */
     fun secretFileError(bytes: Long): String? = if (bytes > VaultTypes.SECRET_FILE_MAX) tr("That file is too big for Passwords (64 KB at most).") else null
 
+    /** The line at the top of Passwords: what it holds, with Bitwarden connected or without. */
+    fun intro(bitwarden: Boolean): String =
+        if (bitwarden) tr("Your Bitwarden's bot-dot folder: logins, cards and identities your bots can use without ever seeing them.")
+        else tr("Saved logins your bots can use without ever seeing the password.")
+
+    /** What an empty list says, with Bitwarden connected or without. */
+    fun empty(bitwarden: Boolean): String =
+        if (bitwarden) tr("Nothing in the bot-dot folder yet. Move the logins, cards and identities bots may use into that folder in Bitwarden, or add a login here.")
+        else tr("No saved logins yet. Add one so a bot can sign in to a site for you.")
+
+    /** Bitwarden open: its account, how many entries it has, and when it last synced. */
+    fun bitwardenLine(b: BitwardenStatus): String =
+        "🛡 ${b.email ?: b.server ?: "Bitwarden"} · " + trn(b.items ?: 0, "{n} item", "{n} items") +
+            (b.lastSync?.let { " · " + tr("synced {time}", "time" to chatClock(it)) } ?: "")
+
+    /** Bitwarden's servers to connect to: its US and EU clouds, or a self-hosted one at its own address. */
+    fun bitwardenServers(): List<Pair<String, String>> = listOf("us" to "bitwarden.com", "eu" to "bitwarden.eu", "custom" to tr("Self-hosted"))
+
+    /** How to connect Bitwarden, above its setup form. */
+    val SETUP_WORDS: String get() = tr("Bots will use the logins, payment cards and identities in a folder called bot-dot in your Bitwarden, and nothing else in it. Your master password is only used to unlock and is never saved.\n\n1. In the Bitwarden web vault, open Settings → Security → Keys → View API key.\n2. Copy the client_id and client_secret here.")
+
+    /** Connect can be tapped: the API key's two halves, and a self-hosted server's address. */
+    fun canConnect(server: String, url: String, clientId: String, clientSecret: String): Boolean =
+        clientId.isNotBlank() && clientSecret.isNotBlank() && (server != "custom" || url.isNotBlank())
+
+    /** Where botdot keeps an entry in a file (#253): written there, or allowed and not written yet, for which bot and when. */
+    fun placedLine(f: SecretFilePlace, bots: List<Bot>): String =
+        "📍 " + (if (f.written) tr("Placed in") else tr("Allowed, not written yet:")) +
+            " ${f.where} (${bots.firstOrNull { it.id == f.botId }?.name ?: f.botId}${if (f.at.isNotEmpty()) ", ${chatClock(f.at)}" else ""})"
+
+    /** What "Remove the file" asks before it deletes it. */
+    fun removeFileWords(f: SecretFilePlace): String = tr("botdot deletes {where}. The bot can't write it again without asking you on a card.", "where" to f.where)
+
+    /** Why a file of [bytes] can't be added to Passwords (over [VaultTypes.FILE_MAX_BYTES]), or null. */
+    fun addedFileError(bytes: Long): String? =
+        if (bytes > VaultTypes.FILE_MAX_BYTES) tr("That file is bigger than 64 KB, the most a file in Passwords can be.") else null
+
+    /** Why an SSH private key read from a file of [bytes] can't be taken (over 64 KB), or null. */
+    fun sshKeyFileError(bytes: Long): String? = if (bytes > VaultTypes.SECRET_FILE_MAX) tr("That file is too big for an SSH private key.") else null
+
     /** The entries of a `GET /api/vault` answer. */
     fun read(json: String): List<VaultItem> = Api.JSON.decodeFromString(json)
 }
@@ -143,12 +183,34 @@ class VaultState(
     /** Bitwarden holds the entries: a save says so, and a deletion moves to its trash. */
     val inBitwarden: Boolean get() = bitwarden?.configured == true
     val searches: Boolean get() = Vault.searches(items.orEmpty())
+    /** The search field shows: over a list longer than eight, while Bitwarden is not locked. */
+    val showsSearch: Boolean get() = searches && !locked
     fun sections(query: String): List<Vault.Section> = Vault.sections(items.orEmpty(), query, folded)
     fun noMatches(query: String): Boolean = Vault.noMatches(items.orEmpty(), query)
     fun lines(i: VaultItem): List<String> = Vault.lines(i, features)
     fun botsLine(i: VaultItem): String? = Vault.botsLine(i, bots)
-    /** A login-kind entry opens its editor; the bots of any other kind are the Android app's and the web page's for now. */
+    /** A login-kind entry opens its editor; any other kind opens who may use it ([picksBots]). */
     fun edits(i: VaultItem): Boolean = i.kind == "login"
+    /** A card, an identity, an SSH key or a file: a tap opens which bots may use it, and its category. */
+    fun picksBots(i: VaultItem): Boolean = !edits(i)
+    /** Above those bots: what sharing it lets a bot do, and that its details change in Bitwarden. */
+    fun botsHint(i: VaultItem): String = VaultTypes.itemBotsHint(i.kind) + " " + tr("Change the details themselves in Bitwarden.")
+    /** Where botdot keeps [i] in a file, a line each ([Vault.placedLine]); each has its "Remove the file". */
+    fun placed(i: VaultItem): List<String> = i.placedIn.map { Vault.placedLine(it, bots) }
+    /** Bitwarden's command-line tool is not on botdot's computer: the list says to install it. */
+    val needsInstall: Boolean get() = bitwarden?.let { !it.configured && !it.installed } == true
+    /** Bitwarden can be connected: its setup form. */
+    val needsSetup: Boolean get() = bitwarden?.let { !it.configured && it.installed } == true
+    /** Bitwarden connected and unlocked: its line with Sync and Lock, and a file or an SSH key can be added. */
+    val unlocked: Boolean get() = bitwarden?.let { it.configured && it.unlocked } == true
+    val bitwardenLine: String? get() = bitwarden?.takeIf { unlocked }?.let(Vault::bitwardenLine)
+    /** What Bitwarden says went wrong, for one that is set up. */
+    val bitwardenError: String? get() = bitwarden?.takeIf { it.configured }?.error?.takeIf { it.isNotBlank() }
+    val intro: String get() = Vault.intro(inBitwarden)
+    /** What the list says while it has nothing, or null. */
+    val empty: String? get() = if (items?.isEmpty() == true) Vault.empty(inBitwarden) else null
+    val addsFiles: Boolean get() = unlocked && VaultTypes.addsFiles(features)
+    val addsSshKeys: Boolean get() = unlocked && VaultTypes.addsSshKeys(features)
     /** The Type control: only for a server that keeps types, with its options for [current] ([VaultTypes.options]). */
     val showsType: Boolean get() = VaultTypes.shows(features)
     fun typeIds(current: String?): List<String> = VaultTypes.options(features, current).map { it.first }

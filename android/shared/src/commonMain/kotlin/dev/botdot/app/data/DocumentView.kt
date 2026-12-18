@@ -76,6 +76,14 @@ object DocumentView {
     fun frameStale(view: FileView?, now: kotlin.time.Instant): Boolean =
         view?.preview?.expires?.let { runCatching { kotlin.time.Instant.parse(it) < now }.getOrNull() } == true
 
+    /** The line beside an HTML file rendered: what its frame lets load. */
+    fun frameNote(view: FileView): String =
+        if (view.preview?.bundle == true) tr("The files beside it load, nothing from the internet") else tr("Only what is in this file loads")
+
+    /** What a file cut short says above it ([framed]: shown rendered in its frame, which is the whole file); null for one read whole. */
+    fun cutWords(view: FileView, framed: Boolean): String? = if (!view.truncated || framed) null
+        else tr("Too large to show whole. Showing its start (up to 1 MB or 1,000 lines).") + if (view.downloadable) " " + tr("Save it to see everything.") else ""
+
     /** How a file is first shown, an HTML file with a frame rendered ([modeOf] for the rest). */
     fun modeFor(view: FileView, name: String, features: Collection<String>?): String =
         if (htmlFrame(view, name, features) != null) "rendered" else modeOf(view.kind)

@@ -22,6 +22,8 @@ struct ChiefView: View {
     @State private var opening: DocumentView.Opening?
     /// Its settings (Android's ChiefSettingsScreen), behind the gear.
     @State private var settings = false
+    /// On the iPad with room, beside the chat instead (SettingsBeside).
+    @Environment(\.settingsBeside) private var beside
 
     var body: some View {
         Group {
@@ -40,7 +42,7 @@ struct ChiefView: View {
         .navigationDestination(isPresented: $settings) { ChiefSettingsView(home: home) { id in settings = false; model?.open(id) } }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { settings = true } label: { Image(systemName: "gearshape") }.accessibilityLabel(tr("Settings"))
+                Button { if beside?.toggle(SettingsPanel.shared.CHIEF) != true { settings = true } } label: { Image(systemName: "gearshape") }.accessibilityLabel(tr("Settings"))
             }
         }
         .task {

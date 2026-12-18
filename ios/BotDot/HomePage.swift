@@ -23,6 +23,8 @@ struct HomePageView: View {
             case .activity: activity
             }
         }
+        // The grid's width is the page's less the top's margins, not its own, which is drawn from it.
+        .onGeometryChange(for: CGFloat.self) { $0.size.width - 2 * Self.MARGIN } action: { width = $0 }
         .toolbar(.hidden, for: .navigationBar) // as Android's: the page has no bar
         .accessibilityIdentifier("home-page")
     }
@@ -37,7 +39,10 @@ struct HomePageView: View {
             tabs
             Divider()
         }
+        .listRowInsets(EdgeInsets(top: 0, leading: Self.MARGIN, bottom: 0, trailing: Self.MARGIN))
     }
+
+    private static let MARGIN: CGFloat = 20
 
     /// The Board's heading with its tools, then its tiles; a tap opens the Board's page.
     private var board: some View {
@@ -63,7 +68,6 @@ struct HomePageView: View {
             }
         }
         .padding(.top, 16)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 
     /// Needs you, with how many wait, and Activity: the picked one heavier, a line under it.

@@ -39,7 +39,6 @@ import dev.botdot.app.data.FileComment
 import dev.botdot.app.data.FileComments
 import dev.botdot.app.data.FileCommentsDesk
 import dev.botdot.app.data.tr
-import dev.botdot.app.data.trn
 
 /**
  * A Markdown file of a bot's folder, drawn rendered with comments (#2109, ADR 329): cut into its paragraphs, each its own
@@ -52,41 +51,33 @@ import dev.botdot.app.data.trn
 internal fun CommentedDocument(desk: FileCommentsDesk, text: String, bot: String, modifier: Modifier = Modifier) {
     val p = LocalPaper.current
     val state by desk.state.collectAsState()
-    val chunks = remember(text) { FileComments.chunks(text) }
     val name = bot.ifBlank { tr("Bot") }
-    val places = remember(chunks, state.comments, state.editing) {
-        val byChunk = HashMap<Int, MutableList<FileComment>>()
-        val lost = mutableListOf<FileComment>()
-        state.comments.forEach { c -> val i = FileComments.placeOf(chunks, c.quote); if (i < 0) lost += c else byChunk.getOrPut(i) { mutableListOf() }.add(c) }
-        val editAt = state.editing?.let { FileComments.placeOf(chunks, it.quote) }
-        Triple(byChunk, lost, editAt)
-    }
-    val (byChunk, lost, editAt) = places
+    val layout = remember(text, state) { FileComments.layout(text, state) }
     Column(modifier.fillMaxSize()) {
         val drafts = state.drafts.size
         if (drafts > 0) Row(Modifier.fillMaxWidth().padding(horizontal = Space.s16, vertical = Space.s8), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
-            Text(trn(drafts, "{n} comment not sent yet", "{n} comments not sent yet"), color = p.muted, fontSize = Type.s14, modifier = Modifier.weight(1f))
+            Text(FileComments.unsent(drafts), color = p.muted, fontSize = Type.s14, modifier = Modifier.weight(1f))
             SecondaryButton(onClick = { desk.discard() }, enabled = !state.sending) { Text(tr("Discard"), color = p.text) }
             Button(onClick = { desk.send() }, enabled = !state.sending, colors = ButtonDefaults.buttonColors(containerColor = p.ink, contentColor = p.inkText)) {
-                Text(if (drafts == 1) tr("Send to {name}", "name" to name) else tr("Send {n} to {name}", "n" to drafts, "name" to name), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(FileComments.sendTo(drafts, name), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         state.error?.takeIf { it.isNotBlank() }?.let { Text(it, color = p.err, fontSize = Type.s14, modifier = Modifier.padding(horizontal = Space.s16, vertical = Space.s4).clickable { desk.errorSeen() }) }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.s16, vertical = Space.s12)) {
-            chunks.forEachIndexed { i, chunk ->
+            layout.chunks.forEachIndexed { i, chunk ->
                 val comment = remember(desk, chunk) { CommentBox { q -> desk.comment(q, chunk.plain) } }
                 Column(Modifier.padding(top = if (i == 0) 0.dp else Space.s12)) {
                     CompositionLocalProvider(LocalComment provides comment) { MarkdownText(chunk.text, onWeb = null, paths = null) }
-                    byChunk[i].orEmpty().forEach { c -> CommentThread(desk, c, state.editing?.takeIf { it.id == c.id }, name) }
+                    layout.under(i).forEach { c -> CommentThread(desk, c, layout.editing(c), name) }
                     // A passage just selected: its card, empty, under its paragraph.
-                    state.editing?.takeIf { it.id == null && editAt == i }?.let { CommentThread(desk, null, it, name) }
+                    layout.newCard?.takeIf { layout.newAt == i }?.let { CommentThread(desk, null, it, name) }
                 }
             }
             // A comment with no place (the file was edited) still shows, with the passage it was made on.
-            state.editing?.takeIf { it.id == null && (editAt == null || editAt < 0) }?.let { CommentThread(desk, null, it, name) }
-            if (lost.isNotEmpty()) {
+            layout.newCard?.takeIf { layout.newLost }?.let { CommentThread(desk, null, it, name) }
+            if (layout.lost.isNotEmpty()) {
                 Text(tr("These passages aren't in this version of the file"), color = p.muted, fontSize = Type.s14, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = Space.s24, bottom = Space.s8))
-                lost.forEach { c -> CommentThread(desk, c, state.editing?.takeIf { it.id == c.id }, name) }
+                layout.lost.forEach { c -> CommentThread(desk, c, layout.editing(c), name) }
             }
             Spacer(Modifier.height(Space.s32))
         }
@@ -104,7 +95,7 @@ private fun CommentThread(desk: FileCommentsDesk, c: FileComment?, editing: Comm
         c ?: return@Column
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(tr("You"), color = p.text, fontWeight = FontWeight.SemiBold, fontSize = Type.s14, modifier = Modifier.weight(1f))
-            Text(when (c.state) { "draft" -> tr("Not sent"); "done" -> tr("Done"); else -> tr("Sent") }, color = p.muted, fontSize = Type.s12)
+            Text(FileComments.stateWord(c.state), color = p.muted, fontSize = Type.s12)
         }
         Text(c.text, color = p.text, fontSize = Type.s14)
         if (c.state == "sent") Row(horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
@@ -129,7 +120,7 @@ private fun CommentField(desk: FileCommentsDesk, e: CommentEdit, bot: String) {
     var text by remember(e.id, e.quote) { mutableStateOf(e.text) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(e.id, e.quote) { runCatching { focus.requestFocus() } }
-    BasicTextField(text, { text = it.take(2000); desk.typing(text) }, textStyle = TextStyle(color = p.text, fontSize = Type.s14), cursorBrush = SolidColor(p.text),
+    BasicTextField(text, { text = it.take(FileCommentsDesk.MAX_TEXT); desk.typing(text) }, textStyle = TextStyle(color = p.text, fontSize = Type.s14), cursorBrush = SolidColor(p.text),
         modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 72.dp).focusRequester(focus).background(p.sunk, Radius.small).padding(Space.s12),
         decorationBox = { inner -> if (text.isEmpty()) Text(tr("Comment for {name}", "name" to bot), color = p.faint, fontSize = Type.s14); inner() })
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s8)) {

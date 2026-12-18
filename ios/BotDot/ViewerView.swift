@@ -55,6 +55,14 @@ final class ViewerModel {
 
     func unfollow() { reblocking?.cancel(cause: nil); reblocking = nil }
 
+    /// Comments on a Markdown file (#2349, FileCommentsView.swift); nil until read, and for a file that takes none.
+    var comments: FileCommentsModel?
+
+    /// The file read again in place (the bot edited it for a comment): the mode shown and where it is scrolled stay.
+    func reread() async {
+        if let v = try? await viewer.load(), v.view != nil { viewed = v }
+    }
+
     /// A Markdown page's bar, and its desk; nil for any other file.
     private(set) var bar: PageBarState?
     private(set) var pageDesk: PageDesk?
@@ -162,7 +170,7 @@ struct ViewerView: View {
     var body: some View {
         content
             .navigationTitle(opening.name)
-            .navigationSubtitle(model.viewer.subtitle(view: model.viewed?.view))
+            .navigationSubtitle(model.commentedSubtitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { more }
             .overlay(alignment: .bottom) { Notice(text: $model.notice) }
@@ -293,7 +301,7 @@ struct ViewerView: View {
                 // A bot's page with blocks: its Markdown and its blocks drawn (Android's PageParts).
                 ScrollView { PagePartsView(parts: parts).textSelection(.enabled).padding() }
             } else if viewed.rendered(mode: model.mode) {
-                ScrollView { MarkdownView(text: v.text ?? "").textSelection(.enabled).padding() }
+                CommentedMarkdown(model: model, text: v.text ?? "")
             } else {
                 Lines(lines: model.viewer.lines(text: v.text ?? ""))
             }

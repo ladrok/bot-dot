@@ -786,6 +786,7 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
     suspend fun runChiefJob(id: String) { send("POST", "/chief/jobs/${enc(id)}/run") }
     suspend fun chiefGrants(kind: ChiefGrant.Kind): List<ChiefGrant> = ChiefGrant.of(kind, get(kind.path))
     suspend fun revokeChiefGrant(g: ChiefGrant): List<ChiefGrant> = ChiefGrant.of(g.kind, send("DELETE", g.kind.path, buildJsonObject { put(g.kind.key, g.id) }))
+    @Throws(Exception::class)
     suspend fun setup(): SetupInfo = json.decodeFromString(get("/setup?fresh"))
     suspend fun finishSetup(chiefName: String? = null) {
         send("PUT", "/setup", buildJsonObject {

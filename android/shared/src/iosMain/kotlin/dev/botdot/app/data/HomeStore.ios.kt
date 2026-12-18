@@ -1,5 +1,6 @@
 package dev.botdot.app.data
 
+import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -10,7 +11,10 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -258,8 +262,27 @@ class HomeStore(val api: Api) {
      * its connection. A connection that may be half-open after the phone slept is opened anew.
      */
     fun live(on: Boolean) {
+        inFront.value = on
         if (on) { feed.connect(api); feed.reconnect() } else feed.connect(null)
     }
+
+    /** The app is in front ([live]): only then does a chat on screen count as read. */
+    private val inFront = MutableStateFlow(false)
+    /** How botdot tells this app's report from another's on the same chat: made up at each start. */
+    private val appId = Unread.appId(Random, "ios")
+
+    /**
+     * Tells botdot which chat is on screen while the app is in front, so it counts as read everywhere and rings
+     * nothing for it (ADR 005), as Android's BotDotApp.reading: only to a botdot that keeps read positions (`unread`).
+     * A chat's desk shows and hides its chat here.
+     */
+    val reading: ReadReport = ReadReport(
+        scope,
+        on = store.version.value.map { it != null && "unread" in it.features }.stateIn(scope, SharingStarted.Eagerly, false),
+        front = inFront,
+        post = { chat -> api.read(appId, chat) },
+        onRead = { store.read(it) },
+    )
 
     /** Each chat's plan fold and the stopped plans dismissed (PlanMemory): the app gives one kept on the phone. */
     var plans: PlanMemory = PlanMemory()
@@ -297,7 +320,7 @@ class HomeStore(val api: Api) {
     fun chat(botId: String): BotChat = BotChat(scope, api, store, feed.events, botId, plans)
 
     /** The Chief's chat, following this botdot's feed. [ChiefDesk.stop] it when it is left. */
-    fun chief(chatId: String? = null): ChiefDesk = ChiefDesk(scope, api, store, feed.events, chatId, plans)
+    fun chief(chatId: String? = null): ChiefDesk = ChiefDesk(scope, api, store, feed.events, chatId, plans, reading)
 
     /** Home's first reads (FirstRunDesk): the front door's offers, What's new and the Chief's name, in this phone's [zone]. */
     fun firstRun(zone: String): FirstRunDesk = FirstRunDesk(api, scope, zone)

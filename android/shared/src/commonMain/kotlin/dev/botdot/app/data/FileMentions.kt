@@ -142,6 +142,10 @@ class FileMentions(private val find: suspend (String) -> List<FoundFile>, privat
         const val WAIT_MS = 150L // after the last key, before a search goes
         const val KEEP_MS = 15_000L // a search or a folder is asked again after this
 
+        /** The other mentions under the files found, as many as fit beside them; none in a folder opened. */
+        fun under(view: View, rows: List<Mentions.Row>): List<Mentions.Row> =
+            if (view.dir != null) emptyList() else rows.take(maxOf(0, maxOf(Mentions.MAX_ROWS, view.rows.size) - view.rows.size))
+
         /** What a file looks like by its name: a table, an image, a document; a folder is a folder. */
         fun kindOf(name: String, type: String): String {
             if (type == "folder") return "folder"

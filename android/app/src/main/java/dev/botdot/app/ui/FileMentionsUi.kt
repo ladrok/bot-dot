@@ -107,7 +107,7 @@ fun FileMentionList(view: FileMentions.View, mentions: List<Mentions.Row>, w: Me
         }
         Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
             view.rows.forEach { r -> FileRowItem(r, onFile) }
-            if (view.dir == null && w != null && mentions.isNotEmpty()) MentionRows(mentions.take(maxOf(0, maxOf(Mentions.MAX_ROWS, view.rows.size) - view.rows.size)), w, onMention)
+            if (view.dir == null && w != null && mentions.isNotEmpty()) MentionRows(FileMentions.under(view, mentions), w, onMention)
         }
     }
 }

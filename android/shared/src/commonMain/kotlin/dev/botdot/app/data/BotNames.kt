@@ -45,4 +45,8 @@ object BotNames {
     }
 
     private fun escape(name: String) = name.map { if (it in REGEX_MARKS) "\\$it" else it.toString() }.joinToString("")
+
+    /** The bots a chat links: [bots], and the Chief when the owner gave it a name (not its [role]); not [own], the bot whose chat it is. */
+    fun linked(bots: List<Bot>, chief: String, role: String, own: String?): List<Bot> =
+        ((if (chief == role) emptyList() else listOf(Bot(Mentions.CHIEF, chief))) + bots).filter { it.id != own }
 }

@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import dev.botdot.app.BotDotApp
 import dev.botdot.app.data.BoardKit
 import dev.botdot.app.data.BoardTap
+import dev.botdot.app.data.HomeTab
 import dev.botdot.app.data.HomeTap
 import dev.botdot.app.data.Bot
 import dev.botdot.app.data.ChiefChatSummary
@@ -79,12 +80,6 @@ import kotlinx.coroutines.launch
  * [state], so that the list's Needs you row can scroll to Today ([HomePage]).
  */
 class HomeEmbed(val state: LazyListState, val top: LazyListScope.() -> Unit)
-
-/** The tabs of Home's Today: [id] is what the device remembers. */
-internal enum class HomeTab(val id: String) {
-    NEEDS("needs"), ACTIVITY("activity");
-    companion object { fun of(id: String?) = entries.firstOrNull { it.id == id } ?: NEEDS }
-}
 
 /** The tag of Home's page, of its tabs and of an Activity line (the tests of Home). */
 internal const val HOME_PAGE = "home-page"
@@ -152,7 +147,7 @@ internal fun HomeTabs(selected: HomeTab, needs: Int, onPick: (HomeTab) -> Unit) 
                     .padding(top = Space.s8, bottom = Space.s12),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s8),
             ) {
-                Text(if (t == HomeTab.NEEDS) tr("Needs you") else tr("Activity"), color = if (on) p.text else p.muted, fontSize = Type.s16)
+                Text(t.label, color = if (on) p.text else p.muted, fontSize = Type.s16)
                 if (t == HomeTab.NEEDS) CountChip(needs, hot = true)
             }
         }
@@ -303,7 +298,7 @@ internal fun ActivityLine(r: Run, bot: Bot?) {
         Modifier.fillMaxWidth().widthIn(max = 720.dp).testTag(ACTIVITY_LINE).drawBehind { drawLine(p.line, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }.padding(vertical = Space.s12),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s12),
     ) {
-        BotFigure(bot?.color, if (r.status == "running") "working" else "idle", 24, bot?.outfit)
+        BotFigure(bot?.color, TodayRuns.figureState(r), 24, bot?.outfit)
         Text(buildAnnotatedString {
             withStyle(SpanStyle(color = p.text, fontWeight = FontWeight.SemiBold)) { append(bot?.name ?: r.botName) }
             append("  $said")

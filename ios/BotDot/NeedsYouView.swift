@@ -7,6 +7,10 @@ import BotdotShared
 struct NeedsYouView: View {
     let home: HomeStore
     let figure: FigureDef?
+    /// In Home's page on an iPad (#2415), the page's top (the Board, Today and its tabs) as its first rows, scrolled with the
+    /// cards: no title of its own, Approve all over the cards where the bar would hold it, and no going back after the last.
+    var top: AnyView? = nil
+    private var inHome: Bool { top != nil }
     // Made when the screen opens, not each time Home draws its link: each one follows the live feed until it closes.
     @State private var model: NeedsYouModel?
     @Environment(\.dismiss) private var dismiss
@@ -22,9 +26,17 @@ struct NeedsYouView: View {
         var id: String { key + "/" + button.id }
     }
 
+    private func approveAll(_ label: String, _ model: NeedsYouModel, _ state: NeedsState) -> some View {
+        Button(label) { Task { await model.approveAll() } }.buttonStyle(.borderedProminent).disabled(state.approving)
+    }
+
     var body: some View {
         List {
+            if let top { top.listRowSeparator(.hidden) }
             if let model, let state = model.state {
+                if inHome, let label = state.approveAll {
+                    approveAll(label, model, state).frame(maxWidth: .infinity, alignment: .trailing).listRowSeparator(.hidden)
+                }
                 if let line = state.approveAllLine {
                     Text(line).font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .trailing)
                         .listRowSeparator(.hidden)
@@ -43,12 +55,10 @@ struct NeedsYouView: View {
         }
         .listStyle(.plain)
         .refreshable { await model?.refresh() }
-        .navigationTitle(tr("Needs you"))
+        .navigationTitle(inHome ? "" : tr("Needs you"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if let model, let state = model.state, let label = state.approveAll {
-                Button(label) { Task { await model.approveAll() } }.buttonStyle(.borderedProminent).disabled(state.approving)
-            }
+            if !inHome, let model, let state = model.state, let label = state.approveAll { approveAll(label, model, state) }
         }
         .overlay(alignment: .bottom) {
             if let notice {
@@ -73,7 +83,7 @@ struct NeedsYouView: View {
             }
         }
         .onDisappear { model?.stop(); model = nil }
-        .onChange(of: model?.state?.leave) { _, leave in if leave == true { dismiss() } }
+        .onChange(of: model?.state?.leave) { _, leave in if leave == true, !inHome { dismiss() } }
         .onChange(of: phase) { _, now in if now == .active { Task { await model?.back() } } }
         .task(id: model?.state?.noticeId) {
             guard let text = model?.state?.notice else { return }

@@ -22,6 +22,8 @@ struct ChatView: View {
     @State private var learnedSkill: SkillFocus?
     /// The top bar: its settings, its Files, its computer's screen, and what that screen said on closing.
     @State private var settings = false
+    /// On the iPad with room, the settings and jobs open beside the chat instead (SettingsBeside).
+    @Environment(\.settingsBeside) private var beside
     @State private var files: FilesPlace?
     @State private var screen = false
     @State private var said: (text: String?, count: Int) = (nil, 0)
@@ -73,6 +75,7 @@ struct ChatView: View {
             return .handled
         })
         .replyFiles(api: home.api, from: name, opening: $opening)
+        .markdownChat(kind: "bot", id: botId, own: botId)
         .navigationDestination(item: $opening) { ViewerView(api: home.api, opening: $0) }
         .navigationBarTitleDisplayMode(.inline)
         .modifier(NoticeOverlay(notice: model.state?.notice, count: Int(model.state?.noticeCount ?? 0)))
@@ -103,7 +106,7 @@ struct ChatView: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .principal) {
-            Button { settings = true } label: {
+            Button { if beside?.toggle(botId) != true { settings = true } } label: {
                 HStack(spacing: 6) {
                     if let figure, let bot = model.state?.bot {
                         FigureView(drawing: FigurePaint.shared.figure(def: figure, color: bot.color, state: bot.state, outfit: bot.outfit, dark: true))
@@ -126,7 +129,7 @@ struct ChatView: View {
                     Button { screen = true } label: { Image(systemName: "desktopcomputer") }.accessibilityLabel(tr("Its screen"))
                 }
                 if s.hasJobs {
-                    Button { learnedJobs = true } label: {
+                    Button { if beside?.jobs(botId) != true { learnedJobs = true } } label: {
                         Image(systemName: "clock").overlay(alignment: .topTrailing) {
                             if s.jobsWait { Circle().fill(.red).frame(width: 7, height: 7).offset(x: 3, y: -2) }
                         }
@@ -155,8 +158,8 @@ struct ChatView: View {
                                    onLearned: { chip in
                                        guard let to = LearnedChips.shared.open(c: chip) else { return }
                                        switch onEnum(of: to) {
-                                       case .jobs: learnedJobs = true
-                                       case .settings(let s): learnedSkill = SkillFocus(skill: s.skill)
+                                       case .jobs: if beside?.jobs(botId) != true { learnedJobs = true }
+                                       case .settings(let s): if beside?.settings(botId, s.skill) != true { learnedSkill = SkillFocus(skill: s.skill) }
                                        }
                                    },
                                    onPage: { page in opening = DocumentView.shared.ofPage(botId: page.botId.isEmpty ? botId : page.botId, slug: page.slug, title: page.title, from: name) })

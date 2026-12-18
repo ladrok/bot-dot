@@ -1,5 +1,6 @@
 package dev.botdot.app.ui
 
+import dev.botdot.app.markdown.siteHostOf
 import dev.botdot.app.markdown.linkLabel
 import dev.botdot.app.markdown.chatLinks
 import kotlinx.serialization.json.Json

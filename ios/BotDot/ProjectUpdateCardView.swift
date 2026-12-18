@@ -37,7 +37,7 @@ struct ProjectUpdateCardView: View {
     let key: String
     @Environment(\.projectUpdateWays) private var ways
     @Environment(\.chatHere) private var here
-    private var unfolded = UnfoldedUpdates.shared
+    private let unfolded = UnfoldedUpdates.shared
 
     private var open: Bool { card.hasBody && unfolded.keys.contains(key) }
 

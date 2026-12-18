@@ -19,6 +19,9 @@ final class HomeModel {
     /// The first run's question for the Chief's name (ChiefName.firstRun); What's new waits for it.
     var askName: Bool { firstRun?.askName ?? false }
     var showsWhatsNew: Bool { firstRun?.showsWhatsNew ?? false }
+    /// The owner's reports fixed in the version this account runs (#1569), said once after What's new.
+    var fixed: [Feedback.Report] { firstRun?.fixed ?? [] }
+    var showsFixed: Bool { firstRun?.showsFixed ?? false }
     private let firstRunDesk: FirstRunDesk
     private var firstRunWatch: Kotlinx_coroutines_coreJob?
 
@@ -101,6 +104,9 @@ final class HomeModel {
 
     /// What's new closed, any way: its notes are seen, here and in every other app.
     func whatsNewClosed() { firstRunDesk.whatsNewClosed() }
+
+    /// The Fixed notice closed, any way: its reports are seen, here and in every other app.
+    func fixedClosed() { firstRunDesk.fixedClosed() }
 
     /// Allow or No on a Needs you row that asks for a permission; why not, when it didn't go.
     func answer(_ permission: String, yes: Bool) async {

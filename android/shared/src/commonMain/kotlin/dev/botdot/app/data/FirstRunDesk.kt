@@ -13,10 +13,12 @@ import kotlin.time.Clock
 /**
  * What Home reads once botdot's features are known (#1372): what the front door offers ([offers]: Feedback, Delete
  * account; null while not read), the notes of What's new not seen yet, and the first run's question for the Chief's
- * name ([askName]). What's new shows only once the name was answered ([showsWhatsNew]).
+ * name ([askName]). What's new shows only once the name was answered ([showsWhatsNew]); the Fixed notice of the
+ * owner's reports fixed in the version this account runs ([fixed], #1569) only once What's new is closed ([showsFixed]).
  */
-data class FirstRunState(val offers: FrontDoorOffers?, val whatsNew: List<WhatsNew.Entry>, val askName: Boolean) {
+data class FirstRunState(val offers: FrontDoorOffers?, val whatsNew: List<WhatsNew.Entry>, val askName: Boolean, val fixed: List<Feedback.Report> = emptyList()) {
     val showsWhatsNew: Boolean get() = whatsNew.isNotEmpty() && !askName
+    val showsFixed: Boolean get() = fixed.isNotEmpty() && whatsNew.isEmpty() && !askName
 }
 
 /**
@@ -49,8 +51,9 @@ class FirstRunDesk(
                 val offers = async { quiet { FrontDoorDesk(api).read(features) } }
                 val notes = async { quiet { WhatsNew.unseen(api, features) }.orEmpty() }
                 val ask = async { quiet { ChiefName.firstRun(api, features, zone) } == true }
-                // All at once: the name's question first, What's new after it is answered.
-                _state.value = FirstRunState(offers.await(), notes.await(), ask.await())
+                val read = offers.await()
+                // All at once: the name's question first, What's new after it is answered, the Fixed notice last.
+                _state.value = FirstRunState(read, notes.await(), ask.await(), fixedOf(read))
                 asked.update { it.copy(offersAt = now(), offersReading = false) }
             }
             return
@@ -70,7 +73,10 @@ class FirstRunDesk(
         if (!claimed) return
         scope.launch {
             val o = quiet { FrontDoorDesk(api).read(features) }
-            if (o != null) _state.update { if (it.offers == null) it.copy(offers = o) else it }
+            if (o != null && _state.value.offers == null) {
+                val fixed = fixedOf(o)
+                _state.update { if (it.offers == null) it.copy(offers = o, fixed = fixed) else it }
+            }
             asked.update { it.copy(offersAt = now(), offersReading = false) }
         }
     }
@@ -88,6 +94,17 @@ class FirstRunDesk(
         val shown = _state.value.whatsNew
         _state.update { it.copy(whatsNew = emptyList()) }
         scope.launch { quiet { WhatsNew.seen(api, shown) } }
+    }
+
+    /** The Fixed notices still to say, asked only where the front door keeps the owner's reports. */
+    private suspend fun fixedOf(offers: FrontDoorOffers?): List<Feedback.Report> =
+        if (offers?.reports == true) FrontDoorDesk(api).fixedNotices() else emptyList()
+
+    /** The Fixed notice closed, any way: its reports are seen, here and in every other app. */
+    fun fixedClosed() {
+        val shown = _state.value.fixed
+        _state.update { it.copy(fixed = emptyList()) }
+        scope.launch { quiet { FrontDoorDesk(api).fixedSeen(shown) } }
     }
 
     private suspend fun <T> quiet(read: suspend () -> T): T? = try { read() } catch (e: CancellationException) { throw e } catch (_: Exception) { null }

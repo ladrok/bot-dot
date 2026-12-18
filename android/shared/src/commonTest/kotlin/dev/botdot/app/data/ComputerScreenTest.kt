@@ -249,4 +249,89 @@ class ComputerScreenTest {
         assertFalse(ComputerScreen.shows(Bot(id = "b", name = "Ann", computer = "boat"), listOf(ComputerScreen.OWN_PC_VIEWER)))
         assertFalse(ComputerScreen.shows(null, listOf(ComputerScreen.OWN_PC_VIEWER)))
     }
+
+    // Reset, Update, and a bot's old computer of its own (#107), as Android's LiveScreen offers them.
+    private val accountComputer = """{"state":"running","reset":{"title":"Reset the account's computer?","text":"Ann and Bo work on it.","yes":"Reset it"},
+        "update":{"text":"A newer desktop is ready.","yes":""},"old":{"state":"stopped","folder":"/workspace/old","text":"Its old computer is kept.","copy":"","erase":"","confirm":"Erase its old computer?"}}"""
+
+    @Test fun resetErasesTheAccountsComputerInTheServersWords() = runTest {
+        val botdot = FakeBotdot { r -> if (r.path == "/computer/reset") 200 to """{"state":"none","erased":true}""" else 200 to accountComputer }
+        val desk = desk(botdot)
+        val s = desk.settled()
+        assertTrue(s.resets)
+        assertEquals("Reset the account's computer?", s.resetWords("Ann").title)
+        assertEquals("Reset it", s.resetWords("Ann").yes)
+        desk.control()
+        desk.reset()
+        val after = desk.state.first { it.state == ComputerScreen.RESET }
+        assertFalse(after.control, "nothing to control on an erased computer")
+        assertEquals("The account's computer was erased. The next computer tool of any bot starts it again, fresh.", after.resetLine)
+        assertEquals(listOf("/computer/reset"), botdot.posts().map { it.path })
+    }
+
+    @Test fun resetOnAServerFromBeforeErasesTheBotsOwnComputer() = runTest {
+        val botdot = FakeBotdot { 200 to running }
+        val desk = desk(botdot)
+        val s = desk.settled()
+        assertEquals("Reset Ann's computer?", s.resetWords("Ann").title)
+        assertEquals("Reset", s.resetWords("Ann").yes)
+        desk.reset()
+        assertEquals("/bots/b/computer" to """{"action":"reset"}""", botdot.posts().single().let { it.path to it.body })
+        assertEquals("Its computer was erased. The next run starts from a fresh desktop.", desk.state.first { it.state == ComputerScreen.RESET }.resetLine)
+    }
+
+    @Test fun aResetThatFailsKeepsTheScreenAndSaysWhy() = runTest {
+        val botdot = FakeBotdot { r -> if (r.method == "POST") 409 to """{"error":"A bot is working on it."}""" else 200 to accountComputer }
+        val desk = desk(botdot)
+        desk.settled()
+        desk.reset()
+        val s = desk.state.first { it.toastId == 1 }
+        assertEquals(ComputerScreen.RUNNING, s.state)
+        assertEquals("A bot is working on it.", s.toast)
+        assertEquals(1, s.toastId)
+    }
+
+    @Test fun updateMakesTheComputerAgainOrSaysWhyNot() = runTest {
+        var answer = """{"state":"running","updated":true}"""
+        val botdot = FakeBotdot { r -> if (r.path == "/computer/update") 200 to answer else 200 to accountComputer }
+        val desk = desk(botdot)
+        val s = desk.settled()
+        assertEquals("Update", s.updateLabel, "the server's yes is empty: the app's word")
+        assertEquals("A newer desktop is ready.", s.updateText)
+        desk.update()
+        assertNull(desk.state.first { it.state == ComputerScreen.RUNNING }.toast)
+        answer = """{"state":"error","updated":false,"error":"No room for the new desktop."}"""
+        desk.update()
+        val failed = desk.state.first { it.state == ComputerScreen.ERROR }
+        assertEquals("No room for the new desktop.", failed.errorLine)
+        assertEquals("No room for the new desktop.", failed.toast)
+    }
+
+    @Test fun anOwnPcHasNoReset() = runTest {
+        val s = desk(FakeBotdot { 200 to """{"kind":"own","state":"running"}""" }).settled()
+        assertFalse(s.resets)
+        assertNull(s.updateLabel)
+    }
+
+    @Test fun itsOldComputersFilesAreCopiedAndItIsErased() = runTest {
+        var erased = false
+        val botdot = FakeBotdot { r ->
+            when {
+                r.body.contains("copy-old") -> 200 to """{"copied":"/workspace/old"}"""
+                r.body.contains("reset") -> { erased = true; 200 to "{}" }
+                erased -> 200 to running
+                else -> 200 to accountComputer
+            }
+        }
+        val desk = desk(botdot)
+        val s = desk.settled()
+        assertEquals("Its old computer is kept.", s.old?.text)
+        assertEquals("Copy its files", s.oldCopy)
+        assertEquals("Erase it", s.oldErase)
+        desk.copyOld()
+        assertEquals("Copied into /workspace/old", desk.state.first { it.toastId == 1 }.toast)
+        desk.eraseOld()
+        val after = desk.state.first { it.old == null }
+        assertEquals(ComputerScreen.RUNNING, after.state, "read again: the old computer is gone, the screen stays")
+    }
 }

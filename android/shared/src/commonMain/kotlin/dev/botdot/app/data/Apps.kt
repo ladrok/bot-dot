@@ -66,6 +66,8 @@ class AppsState(
     val everyBot: List<AlwaysAllowed> = emptyList(),
     val found: List<CatalogApp> = emptyList(),
     val advanced: Boolean = false,
+    /** The owner's own MCP servers (ADR 266), drawn also without a Composio key; null on a botdot that has none of them. */
+    val servers: List<CustomServer>? = null,
     /** What happened last, said for a moment; [noticeId] tells one from the next. */
     val notice: String? = null,
     val noticeId: Int = 0,
@@ -76,18 +78,20 @@ class AppsState(
     fun line(c: Connection): String = Apps.line(c, bots)
     fun warns(c: Connection): Boolean = Apps.warns(c)
     fun addsAccount(c: Connection): Boolean = Apps.addsAccount(c, info?.connections.orEmpty())
+    fun serverLine(s: CustomServer): String = Apps.serverLine(s, bots)
 
     internal fun copy(
         info: ConnectorsInfo? = this.info, bots: List<Bot> = this.bots, everyBot: List<AlwaysAllowed> = this.everyBot,
-        found: List<CatalogApp> = this.found, advanced: Boolean = this.advanced,
-    ) = AppsState(info, bots, everyBot, found, advanced, notice, noticeId)
+        found: List<CatalogApp> = this.found, advanced: Boolean = this.advanced, servers: List<CustomServer>? = this.servers,
+    ) = AppsState(info, bots, everyBot, found, advanced, servers, notice, noticeId)
 
-    internal fun say(text: String) = AppsState(info, bots, everyBot, found, advanced, text, noticeId + 1)
+    internal fun say(text: String) = AppsState(info, bots, everyBot, found, advanced, servers, text, noticeId + 1)
 }
 
 /**
  * Apps on the iPhone (#1370), with Android's rules: botdot's connections, a search of Composio's apps, Connect (the
- * app's sign-in page to open in the browser, or connected at once), Remove, Revoke and the Composio key.
+ * app's sign-in page to open in the browser, or connected at once), Remove, Revoke, the Composio key, and the owner's
+ * own MCP servers (ADR 266) with the bots that have each.
  */
 class AppsDesk(private val api: Api, private val store: Store) {
     private val _state = MutableStateFlow(AppsState())
@@ -108,6 +112,15 @@ class AppsDesk(private val api: Api, private val store: Store) {
         }
         val features = store.version.value.value?.features ?: runCatching { api.version() }.getOrNull()?.features
         if ("every-bot-always" in features.orEmpty()) runCatching { api.everyBotGrants() }.onSuccess { _state.value = _state.value.copy(everyBot = it) }
+        // A list that can't be read is told, and the servers drawn before stay.
+        if (Apps.CUSTOM_SERVERS !in features.orEmpty()) _state.value = _state.value.copy(servers = null)
+        else try {
+            _state.value = _state.value.copy(servers = api.customServers())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            say(e.message ?: tr("Couldn't load"))
+        }
     }
 
     private suspend fun attempt(otherwise: String, done: String? = null, then: Boolean = true, call: suspend () -> Unit): Boolean {
@@ -159,6 +172,20 @@ class AppsDesk(private val api: Api, private val store: Store) {
     suspend fun saveKey(key: String): Boolean = attempt(tr("Couldn't save"), tr("Saved")) {
         api.setComposioKey(key.trim())
         _state.value = _state.value.copy(found = emptyList())
+    }
+
+    /** Adds one of the owner's MCP servers: whether botdot kept it, which clears the form. */
+    suspend fun addServer(name: String, url: String, key: String): Boolean =
+        attempt(tr("Couldn't add"), tr("Added")) { api.addCustomServer(name.trim(), url.trim(), key.trim()) }
+
+    /** Removes one of the owner's MCP servers, once the owner said yes: bots and the Chief lose its tools. */
+    suspend fun removeServer(id: String) {
+        attempt(tr("Couldn't remove"), tr("Removed")) { api.removeCustomServer(id) }
+    }
+
+    /** The bots that have a server, as the owner ticked them. */
+    suspend fun setServerBots(id: String, bots: List<String>) {
+        attempt(tr("Couldn't save"), tr("Saved")) { api.setCustomServerBots(id, bots) }
     }
 
     /** Removes the Composio key, once the owner said yes. */

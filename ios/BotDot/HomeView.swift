@@ -384,11 +384,16 @@ struct HomeView: View {
         }
         .sheet(isPresented: $choosingTiles) { HomeTilesView(home: home.home) }
         .sheet(isPresented: $feedback) {
-            FeedbackView(api: home.home.api, shotsOn: home.offers?.shots == true) { sent = tr("Sent") }
+            FeedbackView(api: home.home.api, shotsOn: home.offers?.shots == true, developers: home.offers?.developers == true,
+                         reports: home.offers?.reports == true) { sent = tr("Sent") }
         }
         // What's new after an update, once, after the Chief's name; closed any way, its notes are seen.
         .sheet(isPresented: whatsNewShown) {
             WhatsNewSheet(entries: home.whatsNew) { home.whatsNewClosed() }
+        }
+        // The Fixed notice (#1569), once What's new and the form are closed; closed any way, it is seen in every app.
+        .sheet(isPresented: Binding(get: { home.showsFixed && !feedback }, set: { if !$0 { home.fixedClosed() } })) {
+            FixedNoticeSheet(reports: home.fixed) { home.fixedClosed() }
         }
     }
 

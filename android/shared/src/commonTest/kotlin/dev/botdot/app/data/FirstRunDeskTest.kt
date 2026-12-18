@@ -86,4 +86,49 @@ class FirstRunDeskTest {
         runCurrent()
         assertEquals(2, doorAsks(), "read: not asked again")
     }
+
+    // The Fixed notice (#1569): a report fixed in the version this account runs, said once after What's new, in every app.
+    private val fixedId = "0123456789abcdef0123456789abcdef"
+
+    private fun reporting(reports: Boolean = true) = FakeServer { t ->
+        when {
+            t.path == "/front-door/session" -> 200 to """{"account":"ann","feedback":true,"feedbackReports":$reports}"""
+            t.path == "/front-door/feedback" && t.method == "GET" -> 200 to """{"reports":[
+                {"id":"$fixedId","kind":"bug","text":"The list jumps when a bot replies","status":"fixed","created":"2026-11-03T10:00:00Z","fixed":true},
+                {"id":"fedcba9876543210fedcba9876543210","kind":"feature","text":"Dark mode","status":"seen","created":"2026-11-04T10:00:00Z"}]}"""
+            t.path == "/api/whats-new" -> 200 to notes
+            t.path == "/api/setup" && t.method == "GET" -> 200 to """{"done":true,"chiefNameAsked":true,"savedTimezone":"UTC"}"""
+            else -> 200 to "{}"
+        }
+    }
+
+    @Test fun aFixedReportIsSaidOnceAfterWhatsNew() = runTest {
+        val f = reporting()
+        val desk = FirstRunDesk(f.api, backgroundScope, "Europe/Warsaw")
+        desk.saw(features)
+        until("the first reads are in") { desk.state.value.fixed.isNotEmpty() }
+        val s = desk.state.value
+        assertEquals(listOf(fixedId), s.fixed.map { it.id }, "only the fixed one not seen yet")
+        assertTrue(s.showsWhatsNew)
+        assertFalse(s.showsFixed, "it waits for What's new")
+        desk.whatsNewClosed()
+        assertTrue(desk.state.value.showsFixed)
+        desk.fixedClosed()
+        assertFalse(desk.state.value.showsFixed)
+        repeat(400) {
+            if (f.posts().any { it.path == "/front-door/feedback/$fixedId/fixed-seen" }) return@runTest
+            runCurrent()
+            withContext(Dispatchers.Default) { delay(5) }
+        }
+        fail("never seen in every app")
+    }
+
+    @Test fun noFixedNoticeWhereTheFrontDoorKeepsNoReports() = runTest {
+        val f = reporting(reports = false)
+        val desk = FirstRunDesk(f.api, backgroundScope, "Europe/Warsaw")
+        desk.saw(features)
+        until("the first reads are in") { desk.state.value.offers != null }
+        assertTrue(desk.state.value.fixed.isEmpty())
+        assertTrue(f.sent().none { it.path == "/front-door/feedback" }, "not asked")
+    }
 }

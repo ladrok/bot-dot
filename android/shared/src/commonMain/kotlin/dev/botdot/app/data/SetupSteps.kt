@@ -287,10 +287,25 @@ class SetupSteps internal constructor(
         }
         if (!go) return
         scope.launch {
-            try { store.tookProject(api.suggestForCompany(key)) } catch (e: CancellationException) { throw e } catch (_: Exception) {}
+            try {
+                val r = api.suggestForCompany(key)
+                val now = store.company.value.value?.company
+                store.tookProject(if (now?.id == r.id) chipsOf(now, r) else r)
+            } catch (e: CancellationException) { throw e } catch (_: Exception) {}
             finally { local.update { it.copy(asking = it.asking - id) } }
         }
     }
+
+    /**
+     * The Chief's answer [r] to an ask for chips, laid over the project shown [now]: its cards (one it dropped when the
+     * questions ended early stays dropped) with their chips and words, its suggestions and screens, and [now]'s answers
+     * and everything else, so what was saved while the chips were on their way stays.
+     */
+    private fun chipsOf(now: Company, r: Company): Company = now.copy(
+        about = r.about.map { card -> now.card(card.key)?.let { card.copy(answer = it.answer, open = it.open) } ?: card },
+        suggestions = r.suggestions ?: now.suggestions,
+        screens = r.screens ?: now.screens,
+    )
 
     /** True while [key]'s chips are on their way, when the chips there are are not shown. */
     private fun waiting(l: Local, key: String, stale: Boolean, basis: String): Boolean =
@@ -401,9 +416,11 @@ class SetupSteps internal constructor(
         val a = c.card(key) ?: AboutCard(key, SetupWords.ideaQuestion(c, key))
         local.update { it.copy(picked = it.picked - key) }
         val next = CompanySetup.answered(c.about, key, text, a.question.ifEmpty { SetupWords.ideaQuestion(c, key) })
+        // Saved first: the next screen asks for its chips only once no save is on its way (Android's order), so an
+        // answer to that ask can't put back the project without this answer.
+        save(CompanySetup.patchAbout(next)) { it.copy(about = next) }
         val then = CompanySetup.after(c, AboutScreen.Question(i), delivery(c, features()))
         if (then == AboutScreen.Stories) local.update { it.copy(screen = then) } else leave(c, then)
-        save(CompanySetup.patchAbout(next)) { it.copy(about = next) }
     }
 
     /** The "<who>" of the stories tapped: its chooser opens or closes. */

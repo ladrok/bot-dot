@@ -69,7 +69,7 @@ class CompanySetupDeskTest {
     }
 
     private suspend fun TestScope.until(what: String, done: suspend () -> Boolean) {
-        repeat(400) {
+        repeat(2000) {
             if (done()) return
             runCurrent()
             withContext(Dispatchers.Default) { delay(5) }
@@ -353,6 +353,8 @@ class CompanySetupDeskTest {
 
     /** A botdot that keeps one project: a PATCH lays its fields over it, and each step's call answers it as botdot would. */
     private class Garden {
+        /** What botdot answers an ask for chips with: [now], unless a test answers with an older project. */
+        var suggested: (() -> JsonObject)? = null
         var now = Api.JSON.parseToJsonElement("""{"id":"p2","name":"Garden","kind":"idea","phase":"setup","start":"A garden app"}""").jsonObject
         private fun with(more: String) = JsonObject(now + Api.JSON.parseToJsonElement(more).jsonObject).also { now = it }
         val fake = FakeBotdot { a ->
@@ -363,7 +365,7 @@ class CompanySetupDeskTest {
                     {"key":"today","question":"Today?","chips":["By hand"],"open":true},
                     {"key":"why","question":"Why?","open":true},{"key":"signal","question":"90?","open":true},{"key":"test","question":"Test?","open":true}]}""").toString()
                 a.method == "PATCH" && a.path == "/company" -> 200 to with(a.body).toString()
-                a.method == "POST" && a.path == "/company/suggest" -> 200 to now.toString()
+                a.method == "POST" && a.path == "/company/suggest" -> 200 to (suggested?.invoke() ?: now).toString()
                 a.method == "POST" && a.path == "/company/swot" -> 200 to with("""{"swot":{"strengths":["Fresh"],"firstTest":"Ask ten gardeners"}}""").toString()
                 a.method == "POST" && a.path == "/company/stories/suggest" -> 200 to """{"stories":["Plant seeds","Water on time"],"group":"partners"}"""
                 a.method == "POST" && a.path == "/company/proposal" -> 200 to with("""{"proposal":[
@@ -387,7 +389,7 @@ class CompanySetupDeskTest {
         assertTrue(g.fake.asked().any { it.path == "/company/read" }, "the Chief read the idea by itself")
         val a = desk.state.value.steps!!.about!!
         assertEquals("Who is it for?", a.title, "botdot's own question in the app's words")
-        assertEquals(listOf("Gardeners", "Kids"), a.chips.map { it.text })
+        until("its chips, once the Chief's ask for them is answered") { desk.state.value.steps?.about?.chips?.map { it.text } == listOf("Gardeners", "Kids") }
         assertEquals(0, a.tick)
         assertEquals(8, a.ticks, "five questions, the stories, the delivery date and the review")
         assertFalse(a.nextOn, "nothing picked")
@@ -399,10 +401,31 @@ class CompanySetupDeskTest {
         until("the next question") { desk.state.value.steps?.about?.title == "How is it done today?" }
         val saved = Api.JSON.parseToJsonElement(g.fake.asked().last { it.method == "PATCH" }.body).jsonObject
         assertTrue(saved.toString().contains("Kids; Schools"), "the picks saved as one answer")
-        assertEquals("Kids", desk.state.value.steps!!.about!!.previous, "the answer before, over the question")
+        until("the answer before, over the question") { desk.state.value.steps?.about?.previous == "Kids" }
+        until("the Chief's chips for the next question asked") { g.fake.asked().any { it.path == "/company/suggest" && it.body.contains("today") } }
+        val asked = g.fake.asked()
+        assertTrue(asked.indexOfFirst { it.method == "PATCH" } < asked.indexOfFirst { it.path == "/company/suggest" && it.body.contains("today") },
+            "the answer saved before the next question's chips are asked, so their answer can't put back the project without it")
+        until("its chips taken") { desk.state.value.steps?.about?.chips?.map { it.text } == listOf("By hand") && "suggest:today" !in desk.steps.held.value.asking }
+        assertEquals("Kids", desk.state.value.steps?.about?.previous, "and the answer stays")
         assertTrue(desk.state.value.steps!!.about!!.back)
         desk.steps.back()
         until("back to the first") { desk.state.value.steps?.about?.title == "Who is it for?" }
+    }
+
+    @Test fun chipsAnsweredFromBeforeASaveKeepTheSavedAnswerAndTakeTheChiefsCards() = runTest {
+        val g = Garden()
+        g.now = JsonObject(g.now + Api.JSON.parseToJsonElement("""{"about":[{"key":"who","question":"Who?","answer":"Kids"},
+            {"key":"today","question":"Today?","open":true},{"key":"why","question":"Why?","open":true},{"key":"test","question":"Test?","open":true}]}""").jsonObject)
+        g.suggested = { JsonObject(g.now + Api.JSON.parseToJsonElement("""{"about":[{"key":"who","question":"Who?","open":true},
+            {"key":"today","question":"Today?","chips":["From seed"],"basis":"b1","open":true},{"key":"why","question":"Why?","open":true}]}""").jsonObject) }
+        val (_, desk) = desk(g.fake, features = steps, c = g.now.toString())
+        runCurrent()
+        until("the second question") { desk.state.value.steps?.about?.title == "How is it done today?" }
+        until("the Chief's chips") { desk.state.value.steps?.about?.chips?.map { it.text } == listOf("From seed") }
+        val shown = desk.state.value.company!!
+        assertEquals("Kids", shown.card("who")?.answer, "the answer saved before stays over the Chief's older project")
+        assertEquals(listOf("who", "today", "why"), shown.about.map { it.key }, "the question the Chief dropped stays dropped")
     }
 
     @Test fun theStoriesTheDeliveryDateAndTheReviewFollowTheQuestions() = runTest {

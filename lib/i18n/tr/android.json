@@ -769,5 +769,12 @@
   "Not available": "Kullanılamıyor",
   "Reading the files": "Dosyalar okunuyor",
   "Available to this bot": "Bu botun kullanabildikleri",
-  "Width of the list": "Listenin genişliği"
+  "Width of the list": "Listenin genişliği",
+  "All tiles": "Tüm kutucuklar",
+  "Activity": "Etkinlik",
+  "No runs today yet.": "Bugün henüz çalışma yok",
+  "Home": "Ana Sayfa",
+  "Tiles on home": "Ana ekrandaki kutucuklar",
+  "Today": "Bugün",
+  "Needs you": "Seni bekliyor"
 }

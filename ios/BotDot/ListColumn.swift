@@ -66,7 +66,7 @@ struct ListColumn: View {
     /// The top group, as the web page's: the Board, the Chief and Needs you with how many wait; under it a line.
     @ViewBuilder
     private var topGroup: some View {
-        NavRow(name: BoardWords.shared.NAME, active: false, shows: shows, tag: "nav-board", action: ways.board) {
+        NavRow(name: BoardWords.shared.NAME, active: active == WideLayout.BOARD, shows: shows, tag: "nav-board", action: ways.board) {
             Image(systemName: "square.grid.2x2").font(.title3).foregroundStyle(.secondary)
         } after: { EmptyView() }
         NavRow(name: state.chiefName, active: active == SettingsPanel.shared.CHIEF, shows: shows, tag: "nav-chief", action: ways.chief) {
@@ -80,10 +80,7 @@ struct ListColumn: View {
         NavRow(name: tr("Needs you"), active: false, shows: shows, tag: "nav-needs", action: ways.needs) {
             Image(systemName: "bell").font(.title3).foregroundStyle(.secondary)
         } after: {
-            if !state.waiting.isEmpty {
-                Text("\(state.waiting.count)").font(.caption.weight(.semibold)).padding(.horizontal, 8).padding(.vertical, 2)
-                    .background(.orange.opacity(0.2), in: .capsule).foregroundStyle(.orange)
-            }
+            if !state.waiting.isEmpty { CountChip(count: state.waiting.count) }
         }
         Divider().padding(.horizontal, 16).padding(.vertical, 8)
     }
@@ -273,5 +270,15 @@ struct UnreadDots: View {
             .accessibilityElement()
             .accessibilityLabel(dots == 1 ? tr("New reply") : tr("New replies"))
         }
+    }
+}
+
+/// How many wait, in an orange capsule (Android's CountChip): the list's Needs you and Home's Needs you tab.
+struct CountChip: View {
+    let count: Int
+
+    var body: some View {
+        Text("\(count)").font(.caption.weight(.semibold)).padding(.horizontal, 8).padding(.vertical, 2)
+            .background(.orange.opacity(0.2), in: .capsule).foregroundStyle(.orange)
     }
 }

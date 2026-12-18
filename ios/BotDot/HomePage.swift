@@ -1,0 +1,119 @@
+import SwiftUI
+import BotdotShared
+
+// Home's page in the iPad's main panel (#2415), as the Android app's from 840 dp (HomeMain.kt, ADR 283): the Board's
+// tiles, then "Today" with its tabs, Needs you (its cards, answered here as on the Needs you screen) and Activity (today's
+// runs, the shared TodayRuns). The tab picked is kept on this device (Settings.homeTab).
+
+struct HomePageView: View {
+    let home: HomeStore
+    let state: HomeState?
+    let figure: FigureDef?
+    /// The Board's own page, from "All tiles" and a tile.
+    let allTiles: () -> Void
+    /// The sheet of the tiles on home, on a botdot with home-tiles; nil: none.
+    let editTiles: (() -> Void)?
+    @State private var width: CGFloat = 0
+
+    var body: some View {
+        // One page that scrolls, as Android's: the Board, Today and its tabs are the first rows of the tab's list.
+        Group {
+            switch tab {
+            case .needs: NeedsYouView(home: home, figure: figure, top: AnyView(top))
+            case .activity: activity
+            }
+        }
+        .toolbar(.hidden, for: .navigationBar) // as Android's: the page has no bar
+        .accessibilityIdentifier("home-page")
+    }
+
+    private var tab: HomeTab { state?.homeTab ?? .needs }
+
+    /// The Board, then "Today" with its tabs and the line under them.
+    private var top: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            board
+            Text(tr("Today")).font(.title2.bold()).padding(.top, 24)
+            tabs
+            Divider()
+        }
+    }
+
+    /// The Board's heading with its tools, then its tiles; a tap opens the Board's page.
+    private var board: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Text(BoardWords.shared.NAME).font(.largeTitle.bold())
+                Spacer(minLength: 0)
+                if let editTiles {
+                    Button(action: editTiles) { Image(systemName: "pencil") }
+                        .buttonStyle(.bordered).buttonBorderShape(.circle)
+                        .accessibilityLabel(tr("Tiles on home"))
+                }
+                Button(tr("All tiles"), action: allTiles).buttonStyle(.bordered)
+            }
+            if let tiles = state?.board {
+                if tiles.isEmpty {
+                    Text(tr("Nothing on it yet")).foregroundStyle(.secondary) // the heading already says Board
+                } else {
+                    Button(action: allTiles) { BoardCards(tiles: tiles, width: width) }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("board")
+                }
+            }
+        }
+        .padding(.top, 16)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+
+    /// Needs you, with how many wait, and Activity: the picked one heavier, a line under it.
+    private var tabs: some View {
+        HStack(spacing: 32) {
+            ForEach(HomeTab.allCases, id: \.self) { t in
+                let on = t == tab
+                Button { Task { try? await home.setHomeTab(tab: t) } } label: {
+                    HStack(spacing: 8) {
+                        Text(t.label).foregroundStyle(on ? .primary : .secondary)
+                        if t == .needs, let count = state?.waiting.count, count > 0 { CountChip(count: count) }
+                    }
+                    .padding(.top, 8).padding(.bottom, 12)
+                    .overlay(alignment: .bottom) {
+                        if on { Capsule().fill(.primary.opacity(0.7)).frame(height: 3) }
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? [.isSelected] : [])
+                .accessibilityIdentifier("home-tab-" + t.id)
+            }
+        }
+        .padding(.top, 8)
+    }
+
+    /// Today's runs, newest first: the bot's small head, its name and what it did, the time after. With none, one plain line.
+    private var activity: some View {
+        let runs = state?.today ?? []
+        return List {
+            top.listRowSeparator(.hidden)
+            if runs.isEmpty {
+                Text(tr("No runs today yet.")).foregroundStyle(.secondary).listRowSeparator(.hidden)
+            }
+            ForEach(runs, id: \.id) { r in
+                let bot = state?.bot(id: r.botId)
+                HStack(spacing: 12) {
+                    if let figure {
+                        FigureView(drawing: FigurePaint.shared.figure(def: figure, color: bot?.color, state: TodayRuns.shared.figureState(r: r), outfit: bot?.outfit, dark: Look.dark))
+                            .frame(width: 24, height: 24)
+                    }
+                    (Text(bot?.name ?? r.botName).bold().foregroundStyle(.primary) + Text("  " + TodayRuns.shared.said(r: r)).foregroundStyle(.secondary))
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                    Text(BotChatKt.chatClock(iso: r.startedAt)).font(.caption).foregroundStyle(.tertiary).lineLimit(1)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("activity-line")
+            }
+        }
+        .listStyle(.plain)
+    }
+}

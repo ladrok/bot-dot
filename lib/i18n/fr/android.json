@@ -832,5 +832,12 @@
   "Not available": "Non disponible",
   "Reading the files": "Lecture des fichiers",
   "Available to this bot": "Disponible pour ce bot",
-  "Width of the list": "Largeur de la liste"
+  "Width of the list": "Largeur de la liste",
+  "All tiles": "Toutes les tuiles",
+  "Activity": "Activité",
+  "No runs today yet.": "Aucune exécution aujourd'hui",
+  "Home": "Accueil",
+  "Tiles on home": "Tuiles de l'accueil",
+  "Today": "Aujourd'hui",
+  "Needs you": "Pour toi"
 }

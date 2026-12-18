@@ -1676,5 +1676,8 @@
   "Not available": "Nicht verfügbar",
   "Reading the files": "Liest die Dateien",
   "Available to this bot": "Für diesen Bot verfügbar",
-  "Width of the list": "Breite der Liste"
+  "Width of the list": "Breite der Liste",
+  "All tiles": "Alle Kacheln",
+  "Activity": "Aktivität",
+  "No runs today yet.": "Heute noch keine Durchläufe"
 }

@@ -59,6 +59,10 @@ class HomeState(
     var chiefFresh: String? = null
         internal set
 
+    /** The tab of Home's Today on the iPad's Home page (Settings.homeTab, kept on this device): Needs you or Activity. */
+    var homeTab: HomeTab = HomeTab.NEEDS
+        internal set
+
     /** The pinned bots and groups in one order (`pins-shared`). */
     val shared: Boolean get() = hasPinsShared(version?.features)
     /** The rows, in the owner's order: [ListLayout.Rows]; a folded category shows its heading alone. */
@@ -77,6 +81,8 @@ class HomeState(
     fun asks(b: Bot): Boolean = botAsks(b, lastRun[b.id]) != null
     /** The bots whose computer screen opens from Home's ⋯ menu ([ComputerScreen.opens]). */
     val screens: List<Bot> get() = bots.orEmpty().filter { ComputerScreen.opens(it) }
+    /** Today's runs, newest first ([TodayRuns.of]): the Activity tab of the iPad's Home page. */
+    val today: List<Run> get() = TodayRuns.of(recent.orEmpty())
     /** The Board's cards under Needs you: null before the Board has loaded ([stripTiles]). */
     val board: List<Tile>? get() = stripTiles(dashboard)
     /** Home's keys (#1370, #636): the list's own order cut into pages ([Keypad.pages]), the pinned first. */
@@ -171,6 +177,7 @@ class HomeStore(val api: Api) {
     private val folded = MutableStateFlow<Set<String>>(emptySet())
     private val kept = MutableStateFlow(CatchUp.Kept())
     private val waitingOnly = MutableStateFlow(false)
+    private val homeTab = MutableStateFlow(HomeTab.NEEDS)
     private var settings: Settings? = null
 
     /** The phone's settings, where the folded categories, "Waiting on me" and the catch-up line's state are kept: Home follows them. */
@@ -180,11 +187,16 @@ class HomeStore(val api: Api) {
         scope.launch { settings.foldedGroups.collect { folded.value = it } }
         scope.launch { settings.catchUp.collect { kept.value = it } }
         scope.launch { settings.listWaiting.collect { waitingOnly.value = it } }
+        scope.launch { settings.homeTab.collect { homeTab.value = HomeTab.of(it) } }
     }
 
     /** "Waiting on me" (#2074) turned on or off, kept on this phone. */
     @Throws(Exception::class)
     suspend fun setWaiting(on: Boolean) { settings?.setListWaiting(on) }
+
+    /** A tab of Home's Today picked on the iPad's Home page, kept on this device. */
+    @Throws(Exception::class)
+    suspend fun setHomeTab(tab: HomeTab) { homeTab.value = tab; settings?.setHomeTab(tab.id) }
 
     private var front: Job? = null
     private var settling: Job? = null
@@ -351,21 +363,23 @@ class HomeStore(val api: Api) {
     fun watch(onChange: (HomeState) -> Unit): Job = scope.launch {
         val parts = combine(store.bots.value, store.groups.value, store.recent.value, store.dashboard.value, store.version.value) { b, g, r, d, v -> listOf(b, g, r, d, v) }
         val signIn = api.session?.signInNeeded ?: MutableStateFlow(null)
-        val chief = combine(store.chief.value, store.chiefName, folded) { c, n, f -> Triple(c, n, f) }
+        val chief = combine(store.chief.value, store.chiefName, folded, homeTab) { c, n, f, t -> ChiefAndKept(c, n, f, t) }
         // The projects (a team chat's key waits on its team), the turns at work, the catch-up line's state and "Waiting on me".
         val projects = combine(store.version.value, store.projectList, store.company.value) { v, list, c -> Spaces.projects(v?.features, list, c?.company) }
         val more = combine(projects, store.turnLines.value, kept, waitingOnly, store.needs.value) { p, t, k, w, needs -> More(p, t, k, w, ProjectUpdateCard.waiting(needs)) }
         // What Android's Home says went wrong: reading the bots.
         combine(parts, store.waiting, store.lines.lines, combine(store.bots.error, signIn) { e, s -> e to s }, combine(chief, more) { c, m -> c to m }) { p, w, l, (e, s), (ch, m) ->
-            val (c, n, f) = ch
+            val (c, n, f, tab) = ch
             @Suppress("UNCHECKED_CAST")
             HomeState(p[0] as List<Bot>?, p[1] as List<Group>?, p[2] as List<Run>?, p[3] as Dashboard?, p[4] as VersionInfo?, w, l, e,
                 signInNeeded = s != null && s == api.baseUrl.trimEnd('/'), chiefName = n, chiefUnread = c?.unread ?: 0, chiefBusy = c?.busy == true, folded = f,
                 projects = m.projects, turnLines = m.turns, catchUpLine = c?.catchUp, kept = m.kept, waitingOnly = m.waitingOnly, cards = m.cards)
-                .also { it.chiefFresh = c?.chats?.firstOrNull { chat -> chat.unread > 0 }?.id }
+                .also { it.chiefFresh = c?.chats?.firstOrNull { chat -> chat.unread > 0 }?.id; it.homeTab = tab }
         }.collect { onChange(it) }
     }
 
+    /** The Chief's overview and name, and what this device keeps for Home: the folded categories and Today's tab. */
+    private data class ChiefAndKept(val chief: ChiefOverview?, val name: String, val folded: Set<String>, val tab: HomeTab)
     private class More(val projects: List<Company>, val turns: Map<String, TurnLine>, val kept: CatchUp.Kept, val waitingOnly: Boolean, val cards: Map<String, String>?)
 
     private val moveLock = Mutex()

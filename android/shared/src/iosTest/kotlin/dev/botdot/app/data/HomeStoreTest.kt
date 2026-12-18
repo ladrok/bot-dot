@@ -53,6 +53,18 @@ class HomeStoreTest {
         assertEquals(emptySet(), settings.foldedGroups.first())
     }
 
+    @Test fun todaysTabIsKeptOnThePhone() = runTest {
+        val dir = Path(SystemTemporaryDirectory, "home-store-" + newMessageKey()).toString()
+        SystemFileSystem.createDirectories(Path(dir))
+        val settings = settingsIn(dir)
+        val store = HomeStore(Api("https://127.0.0.1:9"))
+        store.keep(settings)
+        store.setHomeTab(HomeTab.ACTIVITY)
+        assertEquals(HomeTab.ACTIVITY, HomeTab.of(settings.homeTab.first()))
+        store.setHomeTab(HomeTab.NEEDS)
+        assertEquals(HomeTab.NEEDS, HomeTab.of(settings.homeTab.first()))
+    }
+
     @Test fun anAnswerThatFailsSaysBotdotsWordsAndWhatWaitsIsReadAgain() = runTest {
         val server = FakeServer { t ->
             if (t.method == "POST" && t.path == "/api/asks/ask1") 409 to """{"error":"It was answered already"}""" else 200 to "[]"

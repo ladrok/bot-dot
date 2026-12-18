@@ -786,5 +786,12 @@
   "Not available": "不可用",
   "Reading the files": "正在读取文件",
   "Available to this bot": "此机器人可用的功能",
-  "Width of the list": "列表宽度"
+  "Width of the list": "列表宽度",
+  "All tiles": "全部磁贴",
+  "Activity": "动态",
+  "No runs today yet.": "今天还没有运行记录",
+  "Home": "主页",
+  "Tiles on home": "主页上的磁贴",
+  "Today": "今天",
+  "Needs you": "待你处理"
 }

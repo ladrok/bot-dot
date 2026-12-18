@@ -132,6 +132,7 @@ class VaultListTest {
     fun theStateOfTheScreenFollowsTheServer() {
         val s = VaultState(long, BitwardenStatus(configured = true, unlocked = false), listOf(VaultTypes.FEATURE, VaultTypes.CATEGORIES_FEATURE), emptyList(), setOf("Servers"), null)
         assertTrue(s.locked)
+        assertFalse(s.showsSearch, "locked: no search over what it can't show")
         assertTrue(s.inBitwarden)
         assertTrue(s.searches)
         assertTrue(s.categories)
@@ -151,5 +152,61 @@ class VaultListTest {
     fun aWrongMasterPasswordIsSaidInTheAppsWords() {
         assertEquals("Wrong master password", Vault.unlockError(ApiException("The master password is not right")))
         assertEquals("Bitwarden is busy", Vault.unlockError(ApiException("Bitwarden is busy")))
+    }
+
+    @Test
+    fun bitwardenNotInstalledNotSetUpLockedOrOpenIsWhatTheTopOfTheListSays() {
+        fun at(b: BitwardenStatus?, features: List<String> = listOf(VaultTypes.FILES_FEATURE, VaultTypes.SSH_KEY_ADD_FEATURE), list: List<VaultItem> = items) =
+            VaultState(list, b, features, emptyList(), emptySet(), null)
+        val missing = at(BitwardenStatus(installed = false))
+        assertTrue(missing.needsInstall)
+        assertFalse(missing.needsSetup)
+        assertEquals("Saved logins your bots can use without ever seeing the password.", missing.intro)
+        val setup = at(BitwardenStatus())
+        assertTrue(setup.needsSetup)
+        assertFalse(setup.needsInstall)
+        assertFalse(setup.addsFiles, "a file and a key go to Bitwarden: not without it")
+        assertNull(setup.bitwardenLine)
+        val locked = at(BitwardenStatus(configured = true, error = "Bitwarden is busy"))
+        assertFalse(locked.needsSetup)
+        assertFalse(locked.addsSshKeys)
+        assertEquals("Bitwarden is busy", locked.bitwardenError)
+        assertNull(at(BitwardenStatus(error = "never set up")).bitwardenError, "said only of a Bitwarden that is set up")
+        val open = at(BitwardenStatus(configured = true, unlocked = true, email = "me@example.com", items = 3))
+        assertEquals("🛡 me@example.com · 3 items", open.bitwardenLine)
+        assertEquals("Your Bitwarden's bot-dot folder: logins, cards and identities your bots can use without ever seeing them.", open.intro)
+        assertTrue(open.addsFiles)
+        assertTrue(open.addsSshKeys)
+        assertFalse(at(open.bitwarden, features = emptyList()).addsFiles, "a server from before files")
+        assertNull(open.empty)
+        assertEquals("No saved logins yet. Add one so a bot can sign in to a site for you.", at(BitwardenStatus(), list = emptyList()).empty)
+        assertTrue(at(open.bitwarden, list = emptyList()).empty!!.startsWith("Nothing in the bot-dot folder yet."))
+        assertEquals("🛡 eu · 1 item", Vault.bitwardenLine(BitwardenStatus(configured = true, unlocked = true, server = "eu", items = 1)))
+    }
+
+    @Test
+    fun bitwardenConnectsWithItsKeyAndASelfHostedOneWithItsAddress() {
+        assertEquals(listOf("us", "eu", "custom"), Vault.bitwardenServers().map { it.first })
+        assertTrue(Vault.canConnect("us", "", "user.1", "s3cret"))
+        assertFalse(Vault.canConnect("us", "", "user.1", " "))
+        assertFalse(Vault.canConnect("us", "", "", "s3cret"))
+        assertFalse(Vault.canConnect("custom", "", "user.1", "s3cret"))
+        assertTrue(Vault.canConnect("custom", "https://vault.example.com", "user.1", "s3cret"))
+    }
+
+    @Test
+    fun aCardAnIdentityAKeyOrAFileOpensWhoMayUseItAndWhereItIsPlacedIsSaid() {
+        val bots = listOf(Bot(id = "b1", name = "Ops"))
+        val s = VaultState(items, BitwardenStatus(configured = true, unlocked = true), emptyList(), bots, emptySet(), null)
+        assertTrue(s.picksBots(VaultItem(id = "k", name = "Key", kind = VaultTypes.SSH_KEY)))
+        assertFalse(s.picksBots(items.first()), "a login opens its editor")
+        assertEquals(VaultTypes.FILE_SHARE_NOTE + " Change the details themselves in Bitwarden.", s.botsHint(VaultItem(id = "f", name = "F", kind = VaultTypes.FILE)))
+        val placed = VaultItem(id = "l", name = "Food", placedIn = listOf(SecretFilePlace("p1", "~/.netrc", "b1"), SecretFilePlace("p2", "~/.pgpass", "gone", written = false)))
+        assertEquals(listOf("📍 Placed in ~/.netrc (Ops)", "📍 Allowed, not written yet: ~/.pgpass (gone)"), s.placed(placed))
+        assertEquals("botdot deletes ~/.netrc. The bot can't write it again without asking you on a card.", Vault.removeFileWords(placed.placedIn.first()))
+        assertNull(Vault.sshKeyFileError(64L * 1024))
+        assertEquals("That file is too big for an SSH private key.", Vault.sshKeyFileError(64L * 1024 + 1))
+        assertNull(Vault.addedFileError(64L * 1024))
+        assertEquals("That file is bigger than 64 KB, the most a file in Passwords can be.", Vault.addedFileError(64L * 1024 + 1))
     }
 }

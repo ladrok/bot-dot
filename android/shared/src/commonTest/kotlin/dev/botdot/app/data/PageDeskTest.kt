@@ -2,27 +2,20 @@ package dev.botdot.app.data
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.test.fail
 
 /** A page's bar in the viewer for both phones (PageDesk, #346, #451, #475): Board, Keep up to date, Refresh now, Stop. */
 class PageDeskTest {
     private val page = PageInfo(slug = "menu", title = "Menu", sources = "the menu file", onBoard = false)
     private val on = listOf(Pages.FEATURE, DocumentView.FEATURE, Pages.FEATURE_BOARD)
 
-    private suspend fun TestScope.until(what: String, done: suspend () -> Boolean) {
-        repeat(200) { if (done()) return; runCurrent(); withContext(Dispatchers.Default) { delay(5) } }
-        fail("never: $what")
-    }
+    private suspend fun TestScope.until(what: String, done: suspend () -> Boolean) = waitUntil(what, done = done)
 
     @Test fun keepUpToDateOpensOnWhatKeepsItElseEveryMorningFromItsSources() {
         assertEquals(KeepDraft("day", "07:00", "report-only", "the menu file"), KeepDraft.of(page))

@@ -86,4 +86,21 @@ final class VaultTests: XCTestCase {
         XCTAssertNotNil(Vault.shared.secretFileError(bytes: 64 * 1024 + 1))
         XCTAssertEqual(Vault.shared.deleteWords(bitwarden: true), "It moves to Bitwarden's trash, where you can restore it for 30 days.")
     }
+
+    /// Bitwarden's setup, its line with Sync and Lock, ＋ File and ＋ SSH key, and who may use a card reach Swift as Android draws them.
+    func testBitwardenAndWhoMayUseEachReachSwift() throws {
+        let features = ["vault-files", "vault-ssh-key-add"]
+        let setup = VaultState(items: [], bitwarden: BitwardenStatus(installed: true, configured: false, unlocked: false, email: nil, server: nil, items: nil, lastSync: nil, error: nil, wantedBy: nil), features: features, bots: [], folded: [], error: nil)
+        XCTAssertTrue(setup.needsSetup)
+        XCTAssertFalse(setup.addsFiles)
+        XCTAssertEqual(setup.empty, "No saved logins yet. Add one so a bot can sign in to a site for you.")
+        XCTAssertFalse(Vault.shared.canConnect(server: "custom", url: "", clientId: "user.1", clientSecret: "s3cret"))
+        let open = VaultState(items: try items(), bitwarden: BitwardenStatus(installed: true, configured: true, unlocked: true, email: "me@example.com", server: nil, items: KotlinInt(int: 6), lastSync: nil, error: nil, wantedBy: nil), features: features, bots: [], folded: [], error: nil)
+        XCTAssertEqual(open.bitwardenLine, "🛡 me@example.com · 6 items")
+        XCTAssertTrue(open.addsFiles)
+        XCTAssertTrue(open.addsSshKeys)
+        let card = Vault.shared.read(json: #"[{"id":"c","name":"Visa","kind":"card"}]"#)[0]
+        XCTAssertTrue(open.picksBots(i: card))
+        XCTAssertFalse(open.edits(i: card))
+    }
 }

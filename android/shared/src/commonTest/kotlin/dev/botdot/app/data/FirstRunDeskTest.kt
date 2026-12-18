@@ -1,17 +1,13 @@
 package dev.botdot.app.data
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.test.fail
 
 /**
  * Home's first reads on the iPhone (FirstRunDesk, #1372) against a fake botdot: the Chief's name is asked before What's
@@ -31,14 +27,7 @@ class FirstRunDeskTest {
         }
     }
 
-    private suspend fun TestScope.until(what: String, done: () -> Boolean) {
-        repeat(400) {
-            if (done()) return
-            runCurrent()
-            withContext(Dispatchers.Default) { delay(5) }
-        }
-        fail("never: $what")
-    }
+    private suspend fun TestScope.until(what: String, done: () -> Boolean) = waitUntil(what) { done() }
 
     @Test fun theChiefsNameIsAskedBeforeWhatsNewShows() = runTest {
         val desk = FirstRunDesk(botdot().api, backgroundScope, "Europe/Warsaw")
@@ -85,5 +74,45 @@ class FirstRunDeskTest {
         desk.saw(features)
         runCurrent()
         assertEquals(2, doorAsks(), "read: not asked again")
+    }
+
+    // The Fixed notice (#1569): a report fixed in the version this account runs, said once after What's new, in every app.
+    private val fixedId = "0123456789abcdef0123456789abcdef"
+
+    private fun reporting(reports: Boolean = true) = FakeServer { t ->
+        when {
+            t.path == "/front-door/session" -> 200 to """{"account":"ann","feedback":true,"feedbackReports":$reports}"""
+            t.path == "/front-door/feedback" && t.method == "GET" -> 200 to """{"reports":[
+                {"id":"$fixedId","kind":"bug","text":"The list jumps when a bot replies","status":"fixed","created":"2026-11-03T10:00:00Z","fixed":true},
+                {"id":"fedcba9876543210fedcba9876543210","kind":"feature","text":"Dark mode","status":"seen","created":"2026-11-04T10:00:00Z"}]}"""
+            t.path == "/api/whats-new" -> 200 to notes
+            t.path == "/api/setup" && t.method == "GET" -> 200 to """{"done":true,"chiefNameAsked":true,"savedTimezone":"UTC"}"""
+            else -> 200 to "{}"
+        }
+    }
+
+    @Test fun aFixedReportIsSaidOnceAfterWhatsNew() = runTest {
+        val f = reporting()
+        val desk = FirstRunDesk(f.api, backgroundScope, "Europe/Warsaw")
+        desk.saw(features)
+        until("the first reads are in") { desk.state.value.fixed.isNotEmpty() }
+        val s = desk.state.value
+        assertEquals(listOf(fixedId), s.fixed.map { it.id }, "only the fixed one not seen yet")
+        assertTrue(s.showsWhatsNew)
+        assertFalse(s.showsFixed, "it waits for What's new")
+        desk.whatsNewClosed()
+        assertTrue(desk.state.value.showsFixed)
+        desk.fixedClosed()
+        assertFalse(desk.state.value.showsFixed)
+        waitUntil("seen in every app") { f.posts().any { it.path == "/front-door/feedback/$fixedId/fixed-seen" } }
+    }
+
+    @Test fun noFixedNoticeWhereTheFrontDoorKeepsNoReports() = runTest {
+        val f = reporting(reports = false)
+        val desk = FirstRunDesk(f.api, backgroundScope, "Europe/Warsaw")
+        desk.saw(features)
+        until("the first reads are in") { desk.state.value.offers != null }
+        assertTrue(desk.state.value.fixed.isEmpty())
+        assertTrue(f.sent().none { it.path == "/front-door/feedback" }, "not asked")
     }
 }

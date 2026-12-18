@@ -5,7 +5,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.test.fail
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -195,7 +194,7 @@ class BoardDeskTest {
         val ticks = Channel<Unit>() // each one is the 15 seconds between two reads; taken only by a poll that waits
         val desk = BoardDesk(store, server.api, backgroundScope) { ticks.receive() }
         suspend fun reads() = server.sent().count { it.path.contains("/dashboard") }
-        suspend fun until(n: Int) { repeat(400) { if (reads() >= n) return; runCurrent(); withContext(Dispatchers.Default) { delay(5) } }; fail("never $n reads") }
+        suspend fun until(n: Int) = waitUntil("$n reads") { reads() >= n }
         suspend fun stays(n: Int) { repeat(20) { runCurrent(); withContext(Dispatchers.Default) { delay(5) } }; assertEquals(n, reads()) }
 
         until(1) // read as it opens

@@ -61,15 +61,7 @@ class GroupChatTalkTest {
         return store to GroupChat(backgroundScope, fake.api, store, events, "g1")
     }
 
-    private suspend fun TestScope.until(what: String, done: suspend () -> Boolean) {
-        repeat(400) {
-            if (done()) return
-            advanceTimeBy(50)
-            runCurrent()
-            withContext(Dispatchers.Default) { delay(5) }
-        }
-        fail("never: $what")
-    }
+    private suspend fun TestScope.until(what: String, done: suspend () -> Boolean) = waitUntil(what, advanceBy = 50, done = done)
 
     private fun bot(id: String, name: String, color: String) = Api.JSON.decodeFromString(Bot.serializer(), """{"id":"$id","name":"$name","color":"$color"}""")
 

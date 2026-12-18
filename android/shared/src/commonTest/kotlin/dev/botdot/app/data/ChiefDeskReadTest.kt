@@ -10,7 +10,6 @@ import io.ktor.http.headersOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlin.test.fail
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,15 +47,7 @@ class ChiefDeskReadTest {
         suspend fun reported(): List<String?> = lock.withLock { reads.toList() }
     }
 
-    private suspend fun TestScope.until(what: String, done: suspend () -> Boolean) {
-        repeat(400) {
-            if (done()) return
-            advanceTimeBy(50)
-            runCurrent()
-            withContext(Dispatchers.Default) { delay(5) }
-        }
-        fail("never: $what")
-    }
+    private suspend fun TestScope.until(what: String, done: suspend () -> Boolean) = waitUntil(what, advanceBy = 50, done = done)
 
     private suspend fun TestScope.settle() {
         repeat(10) { advanceTimeBy(50); runCurrent(); withContext(Dispatchers.Default) { delay(5) } }

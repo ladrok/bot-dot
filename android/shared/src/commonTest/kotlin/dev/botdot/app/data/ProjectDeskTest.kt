@@ -30,7 +30,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.test.fail
 
 /**
  * A project's page as both phones draw it (ProjectDesk, #1366): the Android app's Company rules, from the shared Store,
@@ -79,25 +78,10 @@ class ProjectDeskTest {
         return store to ProjectDesk(store, fake.api, backgroundScope, wait = wait)
     }
 
-    private suspend fun TestScope.until(what: String, done: suspend () -> Boolean) {
-        repeat(400) {
-            if (done()) return
-            advanceTimeBy(50)
-            runCurrent()
-            withContext(Dispatchers.Default) { delay(5) }
-        }
-        fail("never: $what")
-    }
+    private suspend fun TestScope.until(what: String, done: suspend () -> Boolean) = waitUntil(what, advanceBy = 50, done = done)
 
     /** Like [until] without moving the virtual clock: for what must be seen while an Undo still stands, waiting on botdot's answer in real time. */
-    private suspend fun TestScope.untilAnswered(what: String, done: suspend () -> Boolean) {
-        repeat(400) {
-            runCurrent()
-            if (done()) return
-            withContext(Dispatchers.Default) { delay(5) }
-        }
-        fail("never: $what")
-    }
+    private suspend fun TestScope.untilAnswered(what: String, done: suspend () -> Boolean) = waitUntil(what, done = done)
 
     @Test fun theProjectIsOneSpaceWithWhatWaitsInIt() = runTest {
         val (_, desk) = desk(FakeBotdot { 200 to "{}" })

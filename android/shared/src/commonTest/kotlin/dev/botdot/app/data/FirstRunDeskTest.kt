@@ -1,17 +1,13 @@
 package dev.botdot.app.data
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.test.fail
 
 /**
  * Home's first reads on the iPhone (FirstRunDesk, #1372) against a fake botdot: the Chief's name is asked before What's
@@ -31,14 +27,7 @@ class FirstRunDeskTest {
         }
     }
 
-    private suspend fun TestScope.until(what: String, done: () -> Boolean) {
-        repeat(400) {
-            if (done()) return
-            runCurrent()
-            withContext(Dispatchers.Default) { delay(5) }
-        }
-        fail("never: $what")
-    }
+    private suspend fun TestScope.until(what: String, done: () -> Boolean) = waitUntil(what) { done() }
 
     @Test fun theChiefsNameIsAskedBeforeWhatsNewShows() = runTest {
         val desk = FirstRunDesk(botdot().api, backgroundScope, "Europe/Warsaw")

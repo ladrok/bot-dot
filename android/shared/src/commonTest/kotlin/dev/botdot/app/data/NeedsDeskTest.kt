@@ -34,7 +34,7 @@ import kotlin.time.Instant
  */
 class NeedsDeskTest {
     // No botdot is reached: the Store has no Api, and the parts are set as the server would send them.
-    private val api = Api("https://botdot.invalid")
+    private val api = unreachableApi("https://botdot.invalid") // no real socket (#2385)
 
     /** One request the fake botdot took: its method, its path under /api, and its JSON body. */
     private data class Sent(val method: String, val path: String, val body: String)

@@ -302,7 +302,7 @@ class HomeStore(val api: Api) {
         return failed
     }
     /** The "@" of a chat's message box: [chat] a bot's id, or Mentions.CHIEF for the Chief's (MentionBox). */
-    fun mentions(chat: String): MentionBox = MentionBox(store, chat, null)
+    fun mentions(chat: String): MentionBox = MentionBox(store, chat, null, api)
     /** The "@" of a group's chat: its members, and "@all" (Android's GroupChatScreen). */
     fun groupMentions(groupId: String): MentionBox = MentionBox(store, groupKey(groupId), groupId)
     /** The scheduled jobs of the bot [botId] (JobsDesk), from the bots as the feed keeps them. */

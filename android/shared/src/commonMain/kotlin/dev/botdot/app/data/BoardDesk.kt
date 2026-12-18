@@ -55,6 +55,8 @@ data class BoardCell(
     val holds: Int = 0,
     /** Its bell after the title (ADR 303): the server's words for it, and whether the value is past the mark; null: none. */
     val alert: TileAlert? = null,
+    /** An interactive page drawn as its app (ADR 353, [AppCards.isApp]): the page itself in a card, at least two columns wide. */
+    val app: Boolean = false,
 )
 
 /** One step of a build's run in words, [going] while it is the one at work (an older botdot's newest step). */
@@ -351,11 +353,12 @@ class BoardDesk(
                     val kpi = BoardKit.isKpiTile(t)
                     val ai = t.ai && BoardKit.hasMarkdown(t.look?.face.orEmpty())
                     val control = ctl(k)
+                    val app = !control && AppCards.isApp(features, t)
                     BoardCell(
                         k, if (control) BoardCellKind.CONTROL else BoardCellKind.TILE, t,
                         readAt = if (!ai && t.source != null && !kpi && !sourced) BoardKit.newestAt(listOf(t)) else 0,
                         color = tileColor(t, d.tiles, bots),
-                        span = if (control) l.columns else BoardKit.span(t, l.columns),
+                        span = if (control) l.columns else if (app) AppCards.span(t, l.columns) else BoardKit.span(t, l.columns),
                         where = BoardKit.where(t, l.columns),
                         waiting = t.id in waiting,
                         note = BoardKit.note(t, t.id in waiting, l.flash[t.id]),
@@ -367,6 +370,7 @@ class BoardDesk(
                         askable = askable,
                         holds = d.tiles.count { it.parent == t.id },
                         alert = t.alert?.takeIf { it.text.isNotEmpty() },
+                        app = app,
                     )
                 }
             }

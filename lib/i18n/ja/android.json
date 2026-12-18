@@ -786,5 +786,6 @@
   "Automatic choice": "自動で選択",
   "Not available": "利用できません",
   "Reading the files": "ファイルを読んでいます",
-  "Available to this bot": "このボットが利用できる機能"
+  "Available to this bot": "このボットが利用できる機能",
+  "Width of the list": "一覧の幅"
 }

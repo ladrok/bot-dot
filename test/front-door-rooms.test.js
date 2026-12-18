@@ -462,38 +462,33 @@ test('dropAccount writes the rooms it changed and deletes the ones it empties', 
   });
 });
 
-test("a post's write time does not grow with the number of large rooms", () => {
+test("a post writes its own room's file and no other, beside many large rooms (#2290)", (t) => {
   withDir('rooms-many-', (dir) => {
     const text = 'x'.repeat(800);
-    const messages = Array.from({ length: rooms.KEPT }, (_, i) => ({ id: `${i}`.padStart(32, '0'), at: '2026-12-13T00:00:00.000Z', account: null, bot: null, text, mentions: [], kind: 'notice' }));
-    // A store of n rooms of KEPT messages of 800 characters each, from a rooms.json as it was before #2290, so a store
-    // that wrote every room on a change would write them all.
-    const store = (n) => {
-      const sub = path.join(dir, String(n));
-      const all = {};
-      for (let i = 0; i < n; i++) {
-        const id = crypto.randomBytes(16).toString('hex');
-        all[id] = { id, name: 'R', created: '2026-12-13T00:00:00.000Z', by: `a${i}`, members: [{ account: `a${i}`, joined: '2026-12-13T00:00:00.000Z' }], invites: [], bots: [], messages, keys: {} };
-      }
-      fs.mkdirSync(sub);
-      fs.writeFileSync(path.join(sub, 'rooms.json'), JSON.stringify({ on: true, rooms: all }), { mode: 0o600 });
-      return rooms.open(sub);
-    };
-    // The median of a few posts into one room, timed.
-    const time = (s) => {
-      const r = s.all().find((x) => x.by === 'a0');
-      const ts = [];
-      for (let i = 0; i < 9; i++) {
-        const t = process.hrtime.bigint();
-        s.post(r.id, 'a0', { text });
-        ts.push(Number(process.hrtime.bigint() - t) / 1e6);
-      }
-      return ts.sort((x, y) => x - y)[4];
-    };
-    const few = time(store(2));
-    const many = time(store(50));
-    // Written whole, 25 times the rooms took about 25 times as long; a room's own file takes the same.
-    assert.ok(many < few * 4 + 5, `a post took ${few.toFixed(2)} ms beside 2 rooms and ${many.toFixed(2)} ms beside 50`);
+    const messages = Array.from({ length: 20 }, (_, i) => ({ id: `${i}`.padStart(32, '0'), at: '2026-12-13T00:00:00.000Z', account: null, bot: null, text, mentions: [], kind: 'notice' }));
+    // 50 rooms of 20 messages of 800 characters each, from a rooms.json as it was before #2290, so a store that wrote
+    // every room on a change would write them all. Writes are counted, not timed, so the rooms need not be huge.
+    const all = {};
+    for (let i = 0; i < 50; i++) {
+      const id = crypto.randomBytes(16).toString('hex');
+      all[id] = { id, name: 'R', created: '2026-12-13T00:00:00.000Z', by: `a${i}`, members: [{ account: `a${i}`, joined: '2026-12-13T00:00:00.000Z' }], invites: [], bots: [], messages, keys: {} };
+    }
+    fs.writeFileSync(path.join(dir, 'rooms.json'), JSON.stringify({ on: true, rooms: all }), { mode: 0o600 });
+    const store = rooms.open(dir);
+    const r = store.all().find((x) => x.by === 'a0');
+    const other = fs.statSync(path.join(dir, 'rooms', `${store.all().find((x) => x.by === 'a1').id}.json`)).size;
+    // What the post writes, counted rather than timed: which files and how many bytes.
+    const written = [];
+    const original = fs.writeFileSync;
+    t.mock.method(fs, 'writeFileSync', (file, value, ...rest) => {
+      written.push({ room: path.basename(String(file)).split('.')[0], bytes: Buffer.byteLength(value) });
+      return original.call(fs, file, value, ...rest);
+    });
+    store.post(r.id, 'a0', { text });
+    t.mock.restoreAll();
+    assert.deepEqual(written.map((w) => w.room), [r.id], 'only the room posted to is written');
+    // One room's worth of bytes (its message more than another room), not every room's data under its name.
+    assert.ok(written[0].bytes < other * 1.5, `a post wrote ${written[0].bytes} bytes; one room is ${other}`);
   });
 });
 

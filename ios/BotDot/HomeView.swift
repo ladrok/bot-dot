@@ -78,6 +78,7 @@ struct HomeView: View {
             home.home.live(on: now == .active)
             home.home.front(on: now != .background) // the catch-up line: when the app was last in front (CatchUp), as Android's onStart and onStop
             home.rooms.front(now == .active)
+            if now == .active { home.widgetFront() }
         }
         .onChange(of: home.state?.signInNeeded) { _, needed in if needed == true { model.signInNeeded(server) } }
         // Whatever way a chat is opened, the screen on show is what ends the catch-up line; asked again when the line turns on or its key comes (Android's MainActivity).
@@ -388,6 +389,7 @@ struct HomeView: View {
             home.start()
             home.home.live(on: true)
             home.home.front(on: true)
+            home.widgetFront()
             await Notifications.shared.start(home.home.api) // asks and registers once this botdot sends to iPhones
         }
         .overlay(alignment: .bottom) {
@@ -430,6 +432,8 @@ struct HomeView: View {
             path.append(ChatRoute(botId: b.id, name: b.name))
         case .chiefChat(let c):
             path.append(ChiefRoute(chatId: c.chatId))
+        case .chiefLatest:
+            path.append(ChiefRoute()) // the home-screen widget's Chief: its latest conversation
         case .groupChat(let g):
             path.append(GroupRoute(groupId: g.id, name: g.name))
         case .roomChat(let r):

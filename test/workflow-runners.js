@@ -265,9 +265,9 @@ function runnersOf(job, event) {
   return hasExpression(value) ? [ANY] : [value];
 }
 
-// GitHub's own machines: ubuntu-24.04, ubuntu-latest, ubuntu-24.04-arm, windows-2025, macos-15 and the like. A falsy runs-on names
-// no runner (GitHub refuses the job), so it cannot reach one either.
-const HOSTED = /^(ubuntu|windows|macos)-[\w.-]+$/;
+// GitHub's own machines: ubuntu-24.04, ubuntu-latest, ubuntu-24.04-arm, windows-2025, macos-15, xcode-27 (the Mac with
+// Xcode 27, #2376) and the like. A falsy runs-on names no runner (GitHub refuses the job), so it cannot reach one either.
+const HOSTED = /^((ubuntu|windows|macos)-[\w.-]+|xcode-\d+)$/;
 function githubHosted(runner) {
   if (runner === FALSY || runner === null || runner === false || runner === '') return true;
   if (typeof runner === 'string') return HOSTED.test(runner);

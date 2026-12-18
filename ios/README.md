@@ -76,6 +76,8 @@ BotDot/           the app (app.botdot): the address and sign-in screens, Home (H
                   settings, Feedback and Delete account
 BotDotNotify/     the notification service extension (app.botdot.notify): opens a push's seal (Seal.swift, CryptoKit) with the
                   key in the shared Keychain group (PushKey.swift) and shows botdot's words and buttons; no shared layer
+BotDotWidget/     the home-screen widget (app.botdot.widget, ADR 301): the heads that wait and the Chief's line, as the app
+                  keeps them in the App Group (WidgetShelf, the shared layer's WidgetFollow), read again four times a day
 BotDotTests/      XCTest: Swift reaches the shared layer and gets the Android app's answers, a project's board draws; the
                   extension's opener reads the seals the server made (test/fixtures/push-seals.json)
 ```
@@ -124,4 +126,5 @@ that builds it. A screen added on Android adds its row here. "Left" is part of #
 | `SettingsScreen` (`settings`), `BotSettingsScreen`, `ChiefSettingsScreen`, `JobsScreen`, `SkillsConnectorsScreens` (`skills`, `connectors`), `PagesScreen` (`pages`), `StorageScreen` (`storage`), `KeypadView` | Home, a chat's settings | `SettingsView` with Appearance, Proxy, Backups, Updates' When and Update now, Notifications, Feedback to the developers, Sign-ins and Version (#2333), with Models (`ModelSettingsView`: Selected models, Background model, Bots with their own model or level), Settings → Computer with the boat.dev key, Where, Size and the own PC (`ComputerSettingsView`, Android's `BoatKeyControls` and `OwnPcSettings`), `BotSettingsView`, Home's keys (`KeypadView.swift`), a bot's scheduled jobs (`JobsView`), every bot's pages (`PagesView`), a bot's Apps, Pages, Always approved, Rules you lifted, where its computer is, its own place and machine, a move's progress, See its screen, its skills in detail, Files, May message and its proxy in its settings, Duplicate in a bot's settings (`DuplicateSheet`), Skills (`SkillsView`), Storage (`StorageView`, with Ask the Chief), the Chief's settings behind its chat's gear (`ChiefSettingsView`, with its files) |
 | `LiveScreen`, `BoatScreen` (`screen/{id}`) | a bot's settings, Home's ⋯ | `ScreenView` |
 | `ShareScreen` (`share`) | another app's Share | `BotDotShare`, the share extension |
+| `BotWidget` (`widget/`, ADR 301) | the home screen | `BotDotWidget`, the widget extension: the shared `WidgetModel` and `WidgetFollow`, a tap opening the chat through `botdot://widget` |
 | `AppUpdateRow` | Home, Settings | none: the App Store updates the iPhone app |

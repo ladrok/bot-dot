@@ -7,5 +7,7 @@ BotDot/Info.plist
 BotDot/BotDot.entitlements
 BotDotNotify/Info.plist
 BotDotNotify/BotDotNotify.entitlements
+BotDotWidget/Info.plist
+BotDotWidget/BotDotWidget.entitlements
 # scripts/ios-archive.sh makes it from project.yml
 project-release.yml

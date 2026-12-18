@@ -46,6 +46,8 @@ extension BotDraft: @retroactive @unchecked Sendable {}
 extension Bot: @retroactive @unchecked Sendable {}
 extension AppSettingsStore: @retroactive @unchecked Sendable {}
 extension AppSettingsState: @retroactive @unchecked Sendable {}
+extension ComputerStore: @retroactive @unchecked Sendable {}
+extension ComputerState: @retroactive @unchecked Sendable {}
 extension AppsStore: @retroactive @unchecked Sendable {}
 extension AppsState: @retroactive @unchecked Sendable {}
 extension ScreenStore: @retroactive @unchecked Sendable {}

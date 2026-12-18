@@ -57,6 +57,8 @@ final class ChiefModel: MessageBox {
     func mailFile(_ f: Attachment) -> DocumentView.Opening? { desk.mailFile(f: f) }
     func foldPlan(_ folded: Bool) { desk.foldPlan(folded: folded) }
     func dismissPlan() { desk.dismissPlan() }
+    /// What an answer view's Send or button posts: the owner's own message with its key (ADR 265), not the box's.
+    func sendView(_ text: String, _ key: String) async -> Bool { (try? await desk.sendView(text: text, key: key))?.boolValue ?? false }
     func answer(_ index: Int32, _ answers: [String]) async -> Bool { (try? await desk.answer(index: index, answers: answers))?.boolValue ?? false }
 
     // The message box (Composer).

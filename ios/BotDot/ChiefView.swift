@@ -83,6 +83,7 @@ private struct ChiefChat: View {
                                          }
                                      },
                                      mailFile: { model.mailFile($0) }, onFile: onFile, chiefName: s.name)
+                                .viewReply(m.role == "user" ? nil : ViewReply(s.viewChat, id: ViewChats.shared.chiefId(chatId: s.chatId, index: m.index)) { await model.sendView($0, $1) })
                                 .contextMenu {
                                     // Quote and Copy a message's words (Quote), as a bot's reply has them.
                                     if !m.text.isEmpty && !m.pending {

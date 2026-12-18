@@ -38,6 +38,8 @@ final class GroupChatModel: MessageBox {
     var boxStops: Bool { false }
     var back: FailedSend? { state?.back }
     func send(_ text: String) async -> Bool { (try? await chat.send(text: text))?.boolValue ?? false }
+    /// What an answer view's Send or button posts: the owner's own message to the group with its key (ADR 265), not the box's.
+    func sendView(_ text: String, _ key: String) async -> Bool { (try? await chat.sendView(text: text, key: key))?.boolValue ?? false }
     func takeFailed(typed: String) -> String? {
         guard let failed = chat.takeFailed() else { return nil }
         return OutboxKt.withFailed(failed: failed, typedSince: typed)

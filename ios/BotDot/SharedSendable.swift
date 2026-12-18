@@ -102,3 +102,6 @@ extension CalendarDesk: @retroactive @unchecked Sendable {}
 extension CalendarState: @retroactive @unchecked Sendable {}
 extension CardEdit.Target: @retroactive @unchecked Sendable {}
 extension ProjectDesk.CheckinResult: @retroactive @unchecked Sendable {}
+extension AnswerViews: @retroactive @unchecked Sendable {}
+extension ViewNode: @retroactive @unchecked Sendable {}
+extension AnswerLiveMemory.Got: @retroactive @unchecked Sendable {}

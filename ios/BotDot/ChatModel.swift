@@ -79,6 +79,9 @@ final class ChatModel: MessageBox {
     var pointedLabel: String? { pointed?.label }
     func unpoint() { CardPointer.shared.target = nil }
 
+    /// What an answer view's Send or button posts: the owner's own message with its key (ADR 265), not the box's.
+    func sendView(_ text: String, _ key: String) async -> Bool { (try? await chat.sendView(text: text, key: key))?.boolValue ?? false }
+
     func send(_ text: String) async -> Bool {
         let tile = pointed
         let went = (try? await chat.send(text: text, card: tile))?.boolValue ?? false

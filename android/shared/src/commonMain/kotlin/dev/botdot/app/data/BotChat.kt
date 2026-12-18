@@ -1,5 +1,7 @@
 package dev.botdot.app.data
 
+import dev.botdot.app.answerview.ViewChatRead
+import dev.botdot.app.answerview.ViewChats
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
@@ -120,6 +122,9 @@ class BotChatState(
 ) {
     /** Each run of [shown] as a chat draws it. */
     val runs: List<RunView> by lazy(views)
+
+    /** The chat as its answer views read it (ADR 265): the newest reply they answer, and what the owner said after each, with what is still on its way. */
+    val viewChat: ViewChatRead by lazy { ViewChatRead(ViewChats.bot(shown, started.map { it.text } + queued.map { it.text } + listOfNotNull(sent?.text))) }
 }
 
 /** The run the next message replies to (#627), until the message goes or ✕: [text] names its block's request. */
@@ -422,6 +427,13 @@ class BotChat(
             throw e
         }
     }
+
+    /**
+     * What an answer view's Send or button posts (ADR 265): [text] as the owner's own message, not the box's, taken once by
+     * [key] (ViewDrafts.keyFor), so a busy bot shows it as waiting. Whether it went.
+     */
+    @Throws(Exception::class)
+    suspend fun sendView(text: String, key: String): Boolean = submit(text, emptyList(), box = false, key = key)
 
     /** A quick answer tapped under [runId]: its words go to the bot as the answer to that run. Whether it went. */
     @Throws(Exception::class)

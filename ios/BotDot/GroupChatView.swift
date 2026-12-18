@@ -44,6 +44,7 @@ struct GroupChatView: View {
                                     .answerFiles(bot: r.run.botId.isEmpty ? nil : r.run.botId, paths: r.run.linkFilePaths, open: r.run.botId.isEmpty ? nil : { path in
                                         opening = DocumentView.shared.ofPath(botId: r.run.botId, path: path, from: r.name, name: (path as NSString).lastPathComponent)
                                     })
+                                    .viewReply(ViewReply(s.viewChat, id: row.id) { await model.sendView($0, $1) })
                                     .id(row.id)
                             } else if let f = row.fold {
                                 FoldRow(fold: f, figure: figure) { withAnimation { model.toggleFold(f.messageId) } }.id(row.id)

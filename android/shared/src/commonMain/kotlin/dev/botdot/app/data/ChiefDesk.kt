@@ -1,5 +1,7 @@
 package dev.botdot.app.data
 
+import dev.botdot.app.answerview.ViewChatRead
+import dev.botdot.app.answerview.ViewChats
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
@@ -126,6 +128,8 @@ data class ChiefState(
     val plan: DockPlan? = null,
     /** Its replies as a voice conversation sees them (ADR 328). */
     val voice: VoiceChat = VoiceChat.EMPTY,
+    /** The chat as its answer views read them (ADR 265): a reply's id is [ViewChats.chiefId] of [chatId] and its [ChiefLine.index]. */
+    val viewChat: ViewChatRead = ViewChatRead(emptyList()),
 )
 
 /**
@@ -376,8 +380,17 @@ class ChiefDesk(
     }
 
     /** A card's words sent as a message of their own (not the box's), with its card's key while the words stay the same. */
-    private suspend fun sendFrom(card: String, text: String): Boolean {
-        val key = (cardKeys[card]?.takeIf { it.first == text } ?: (text to newMessageKey()).also { cardKeys[card] = it }).second
+    private suspend fun sendFrom(card: String, text: String): Boolean =
+        sendKeyed(text, (cardKeys[card]?.takeIf { it.first == text } ?: (text to newMessageKey()).also { cardKeys[card] = it }).second)
+
+    /**
+     * What an answer view's Send or button posts (ADR 265): [text] as the owner's own message, not the box's, taken once by
+     * [key] (ViewDrafts.keyFor), so a busy Chief shows it as waiting. Whether it went.
+     */
+    @Throws(Exception::class)
+    suspend fun sendView(text: String, key: String): Boolean = sendKeyed(text, key)
+
+    private suspend fun sendKeyed(text: String, key: String): Boolean {
         val known = ownWords(chat).mapTo(HashSet()) { it.id }
         val went = outbox.send(text, emptyList(), box = false, key = key, once = takesOnce(store.version.value.value?.features), chat = chatId, known = known) { k ->
             publish()
@@ -683,6 +696,7 @@ class ChiefDesk(
             chats = store.chief.value.value?.chats.orEmpty(),
             plan = c?.let { PlanView.ofChief(it.id, messages, plans::dismissed) }?.let { DockPlan(it, plans.folded(planChat)) },
             voice = c.voiceChat(isNew = chatId == null && !pickLatest),
+            viewChat = ViewChatRead(ViewChats.chief(chatId, c?.messages.orEmpty(), c?.offset ?: 0, c?.queued.orEmpty().map { it.text } + listOfNotNull(sent?.text))),
         )
     }
 

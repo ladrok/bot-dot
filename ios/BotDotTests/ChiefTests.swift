@@ -8,10 +8,70 @@ import BotdotShared
 final class ChiefTests: XCTestCase {
     private func line(role: String, text: String, team: String? = nil, rates: Bool = false, rating: String? = nil, from: String? = nil,
                       suggests: Bool = false, declined: Bool = false, questions: [String] = [], choices: [[String]] = [],
-                      chips: [ChiefChip] = [], mail: MailView? = nil, pages: [PageRef] = []) -> ChiefLine {
+                      chips: [ChiefChip] = [], mail: MailView? = nil, pages: [PageRef] = [], steered: [ChiefSteered] = [],
+                      prepared: ChiefPreparedCard? = nil, facts: Facts? = nil, quickAnswers: [String] = [], yes: Int32 = -1,
+                      canDismiss: Bool = false, cards: [String] = []) -> ChiefLine {
         ChiefLine(index: 0, role: role, text: text, error: nil, files: [], from: from, team: team, teamColor: "#1d9e75",
                   project: team == nil ? nil : "Spring beds", rates: rates, rating: rating, pending: false, time: "09:00",
-                  suggests: suggests, declined: declined, questions: questions, choices: choices, chips: chips, mail: mail, pages: pages, about: nil)
+                  suggests: suggests, declined: declined, questions: questions, choices: choices, chips: chips, mail: mail, pages: pages, about: nil,
+                  steered: steered, prepared: prepared, facts: facts, quickAnswers: quickAnswers, yes: yes, canDismiss: canDismiss,
+                  dismissed: false, cards: cards)
+    }
+
+    private func mail(state: String, error: String? = nil, actions: [String] = ["Send now", "Not now"], from: String? = nil,
+                      sent: Bool = false, folded: Bool = false, prepared: Bool = true) -> MailView {
+        MailView(to: "ann@example.test", subject: "Dinner", text: "Friday?", sent: sent, state: state, earlier: false, actions: actions,
+                 files: [], bot: nil, botId: nil, runId: nil, screen: false, from: from, error: error, folded: folded, prepared: prepared)
+    }
+
+    private var invitation: ChiefPreparedCard {
+        ChiefPreparedCard(title: "Invitation", lines: ["Dinner on Friday at 19:00", "From Ann"], status: "Waiting for your answer", done: false,
+                          error: nil, buttons: [PreparedButton(answer: "accept", label: "Accept", primary: true),
+                                                PreparedButton(answer: "decline", label: "Decline", primary: false),
+                                                PreparedButton(answer: "no", label: "Not now", primary: false)])
+    }
+
+    /// The Chief's cards (#2341): a mail card the server keeps in each of its states, a prepared card as data, the
+    /// "Remember these" card open and saved, a steered message and the quick answers: each draws, in light and dark.
+    func testTheChiefsCardsDraw() throws {
+        let facts = Facts(lines: ["You live in Gdańsk", "You have a dog called Burek", "You play tennis on Thursdays"], state: "open", kept: [], saved: 0, already: 0)
+        let saved = Facts(lines: facts.lines, state: "saved", kept: [KotlinInt(int: 0), KotlinInt(int: 1)], saved: 2, already: 0)
+        XCTAssertEqual(FactsCard.shared.keep(f: facts, struck: [KotlinInt(int: 1)]).map(\.intValue), [0, 2], "the lines not struck")
+        XCTAssertTrue(FactsCard.shared.open(f: facts))
+        XCTAssertFalse(FactsCard.shared.open(f: saved))
+        let rows = [
+            line(role: "chief", text: "I drafted it.", mail: mail(state: "In Drafts · not sent", from: "me@example.test")),
+            line(role: "chief", text: "Sending.", mail: mail(state: "Sending…", actions: [])),
+            line(role: "chief", text: "It failed.", mail: mail(state: "In Drafts · not sent", error: "Gmail refused the send: the address is not valid.")),
+            line(role: "chief", text: "It may have gone.", mail: mail(state: "Maybe sent", error: "The connection dropped. Look in Sent mail.", actions: [])),
+            line(role: "chief", text: "Put away.", mail: mail(state: "Not sent", actions: [], folded: true)),
+            line(role: "chief", text: "Ann invited you.", prepared: invitation),
+            line(role: "chief", text: "From your mail I learned:", facts: facts, quickAnswers: ["Yes, go on", "Later"], yes: 0, canDismiss: true),
+            line(role: "chief", text: "Saved.", facts: saved),
+            line(role: "chief", text: "Faster then.", steered: [ChiefSteered(text: "Make it quicker", attachments: [], foot: "Steered · 09:02")]),
+        ]
+        for l in rows {
+            XCTAssertNotNil(ImageRenderer(content: ChiefRow(line: l, onRate: { _ in }).frame(width: 360)).cgImage, l.text)
+        }
+        try cardShots(rows)
+    }
+
+    /// With CARD_SHOTS set (TEST_RUNNER_CARD_SHOTS for xcodebuild), the Chief's cards as the simulator draws them, light and dark.
+    private func cardShots(_ rows: [ChiefLine]) throws {
+        guard let dir = ProcessInfo.processInfo.environment["CARD_SHOTS"] else { return }
+        let parts = [("mail", Array(rows[0..<5])), ("prepared-facts", Array(rows[5..<9]))]
+        for (name, part) in parts {
+            for scheme in [ColorScheme.light, .dark] {
+                let page = VStack(alignment: .leading, spacing: 14) {
+                    ForEach(Array(part.enumerated()), id: \.offset) { _, l in ChiefRow(line: l, onRate: { _ in }) }
+                }
+                .padding().frame(width: 390).background(Color(.systemBackground)).environment(\.colorScheme, scheme)
+                let r = ImageRenderer(content: page)
+                r.scale = 3
+                let data = try XCTUnwrap(r.uiImage?.pngData())
+                try data.write(to: URL(fileURLWithPath: dir).appendingPathComponent("chief-\(name)-\(scheme == .dark ? "dark" : "light").png"))
+            }
+        }
     }
 
     func testEveryKindOfMessageDraws() {
@@ -56,11 +116,11 @@ final class ChiefTests: XCTestCase {
         XCTAssertEqual(chips.map(\.opens), [true, false], "a chip opens only a bot")
         let mail = MailView(to: "ann@example.test", subject: "Dinner", text: "Friday?", sent: false, state: "In Drafts · not sent",
                             earlier: false, actions: ["Send now", "Not now"], files: [Attachment(name: "menu.pdf", file: "r1/menu.pdf", size: 0, readable: nil)],
-                            bot: "Mailer", botId: "b3", runId: nil, screen: true)
+                            bot: "Mailer", botId: "b3", runId: nil, screen: true, from: nil, error: nil, folded: false, prepared: false)
         let l = line(role: "chief", text: "Drafted it", chips: chips, mail: mail)
         XCTAssertNotNil(ImageRenderer(content: ChiefRow(line: l, onRate: { _ in }).frame(width: 360)).cgImage)
         let sent = MailView(to: "ann@example.test", subject: "Dinner", text: "Friday?", sent: true, state: "Sent 09:30",
-                            earlier: false, actions: [], files: [], bot: nil, botId: nil, runId: nil, screen: false)
+                            earlier: false, actions: [], files: [], bot: nil, botId: nil, runId: nil, screen: false, from: nil, error: nil, folded: true, prepared: false)
         XCTAssertNotNil(ImageRenderer(content: MailCardView(mail: sent).frame(width: 360)).cgImage)
     }
 

@@ -58,6 +58,18 @@ final class ChiefModel: MessageBox {
     func foldPlan(_ folded: Bool) { desk.foldPlan(folded: folded) }
     func dismissPlan() { desk.dismissPlan() }
     func answer(_ index: Int32, _ answers: [String]) async -> Bool { (try? await desk.answer(index: index, answers: answers))?.boolValue ?? false }
+    /// A prepared card's button (ADR 308): its answer taps the card's route; whether botdot took it.
+    func tapPrepared(_ index: Int32, _ answer: String) async -> Bool { (try? await desk.tapPrepared(index: index, answer: answer))?.boolValue ?? false }
+    /// The "Remember these" card (ADR 290): the places of the lines kept, or nil for Not now; whether botdot took it.
+    func answerFacts(_ index: Int32, _ keep: [Int]?) async -> Bool {
+        (try? await desk.answerFacts(index: index, keep: keep?.map { KotlinInt(int: Int32($0)) }))?.boolValue ?? false
+    }
+    /// A quick answer under the newest reply, sent with the message's own key (`answerKey`, ADR 300).
+    func choose(_ index: Int32, _ words: String) async -> Bool { (try? await desk.choose(index: index, words: words))?.boolValue ?? false }
+    /// The quick answers put away (true) or back (false): whether botdot kept it; the shared layer undoes it when not.
+    func dismissChoices(_ index: Int32, _ dismissed: Bool) async -> Bool {
+        do { try await desk.dismissChoices(index: index, dismissed: dismissed); return true } catch { return false }
+    }
 
     // The message box (Composer).
     var note: String? { state?.note }

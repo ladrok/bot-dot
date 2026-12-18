@@ -1,5 +1,7 @@
 package dev.botdot.app.ui
 
+import dev.botdot.app.markdown.Product
+import dev.botdot.app.markdown.Products
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background

@@ -21,7 +21,7 @@ struct BoardView: View {
     @State private var chat: ChatRoute?
     /// A page tile's page, open in the viewer.
     @State private var page: DocumentView.Opening?
-    /// An app card's Change it…: a new chat with the Chief, its box started.
+    /// An app card's Change it…, and Add: a new chat with the Chief, its box started.
     @State private var chief: ChiefRoute?
     @Environment(\.scenePhase) private var phase
 
@@ -36,6 +36,8 @@ struct BoardView: View {
     var body: some View {
         sheets
             .environment(\.openTileColor) { tile, block in panelOnly = block; panel = tile }
+            .environment(\.openTileChat) { bot in panel = nil; chat = ChatRoute(botId: bot.id, name: bot.name) }
+            .environment(\.tileFigure, figure)
             .onDisappear { model?.stop(); model = nil }
             // Read only while the app is in front, as Android reads only while its screen is resumed.
             .onChange(of: phase) { _, now in model?.active(now == .active) }
@@ -102,7 +104,18 @@ struct BoardView: View {
         if let model, let state = model.state, state.refreshable {
             ToolbarItem(placement: .topBarTrailing) { RefreshButton(state: state) { Task { await model.refresh() } } }
         }
+        // Add, while tiles are there (the empty page has Add a tile): the Chief, its box started.
+        if let state = model?.state, state.loaded, !state.empty {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { add() } label: { Image(systemName: "plus") }
+                    .accessibilityLabel(BoardWords.shared.ADD)
+                    .accessibilityIdentifier("board-add")
+            }
+        }
     }
+
+    /// Add and Add a tile: a new chat with the Chief, its box started with the Board's words, for the owner to finish.
+    private func add() { chief = ChiefRoute(words: BoardWords.shared.START) }
 
     @ViewBuilder
     private var noticeLine: some View {
@@ -165,11 +178,7 @@ struct BoardView: View {
         // The apps the Chief is building, or failed to (ADR 354, ADR 360): a card each above the tiles.
         ForEach(state.building, id: \.build.id) { b in BuildingCard(b: b, model: model) }
         if state.empty {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(BoardWords.shared.WHAT_FOR).foregroundStyle(.secondary)
-                (Text(BoardWords.shared.TELL).foregroundStyle(.secondary) + Text(BoardWords.shared.EXAMPLE))
-            }
-            .accessibilityIdentifier("board-empty")
+            BoardEmpty(onAdd: add)
         }
         if !state.filters.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
@@ -601,14 +610,58 @@ struct BlockView: View {
             TableBlock(b: b)
         case "image":
             PictureBlock(b: b, model: model)
+        case "chat":
+            ChatBlock(b: b, bot: model.chatBot(key))
         default:
-            // A block this phone doesn't draw yet (a chat link): the tile stays readable.
+            // A block this phone doesn't know: the tile stays readable.
             EmptyView()
         }
     }
 }
 
+/// The empty Board (Android's Empty): what it is for, and Add a tile.
+struct BoardEmpty: View {
+    let onAdd: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(BoardWords.shared.WHAT_FOR).foregroundStyle(.secondary)
+            Button(BoardWords.shared.ADD_TILE, action: onAdd).buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("board-add-tile")
+        }
+        .accessibilityIdentifier("board-empty")
+    }
+}
+
+/// A chat block: the tile's bot, its small head and name (or the block's label), a tap opening its chat (Android's
+/// TileBlocks "chat"); nothing when the tile has no bot the list knows.
+struct ChatBlock: View {
+    let b: Block
+    let bot: Bot?
+    @Environment(\.openTileChat) private var open
+    @Environment(\.tileFigure) private var figure
+
+    var body: some View {
+        if let bot {
+            Button { open?(bot) } label: {
+                HStack(spacing: 4) {
+                    if let figure {
+                        FigureView(drawing: FigurePaint.shared.small(def: figure, color: bot.color, outfit: bot.outfit, dark: Look.dark)).frame(width: 17, height: 17)
+                    }
+                    Text((b.label ?? bot.name) + " ›").font(.subheadline).foregroundStyle(.secondary)
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+}
+
 extension EnvironmentValues {
+    /// A chat block's tap: opens its bot's chat, closing the tile's pop-up.
+    @Entry var openTileChat: ((Bot) -> Void)? = nil
+    /// The heads' drawing, for a chat block's small head.
+    @Entry var tileFigure: FigureDef? = nil
     /// Inside a cell of a row: a kpi draws its sparkline under its number, at the cell's width.
     @Entry var inRow = false
 }

@@ -435,7 +435,7 @@ struct ProjectPage: View {
         if let s = model.state, s.project?.id == id, let field = s.chat {
             let label = HStack(spacing: 12) {
                 if let b = field.bot { head(b, 28) } else if let figure {
-                    FigureView(drawing: FigurePaint.shared.small(def: figure, color: ChiefColorKt.CHIEF_COLOR, outfit: FigureDef.companion.CHIEF, dark: true)).frame(width: 28, height: 28)
+                    FigureView(drawing: FigurePaint.shared.small(def: figure, color: ChiefColorKt.CHIEF_COLOR, outfit: FigureDef.companion.CHIEF, dark: Look.dark)).frame(width: 28, height: 28)
                 }
                 Text(field.name).foregroundStyle(.secondary).lineLimit(1)
                 Spacer(minLength: 0)
@@ -558,7 +558,7 @@ struct KeyRow: View {
         Button(action: open) {
             HStack(spacing: 10) {
                 ZStack(alignment: .topTrailing) {
-                    if let figure { FigureView(drawing: FigurePaint.shared.figure(def: figure, color: key.bot.color, state: key.bot.state, outfit: key.bot.outfit, dark: true)).frame(width: 32, height: 32) }
+                    if let figure { FigureView(drawing: FigurePaint.shared.figure(def: figure, color: key.bot.color, state: key.bot.state, outfit: key.bot.outfit, dark: Look.dark)).frame(width: 32, height: 32) }
                     if key.crown { Image(systemName: "crown.fill").font(.caption2).foregroundStyle(.yellow).offset(x: 6, y: -4) }
                 }
                 VStack(alignment: .leading, spacing: 2) {
@@ -701,7 +701,7 @@ struct BotPickerView: View {
                     if let i = picked.firstIndex(of: b.id) { picked.remove(at: i) } else { picked.append(b.id) }
                 } label: {
                     HStack(spacing: 12) {
-                        if let figure { FigureView(drawing: FigurePaint.shared.figure(def: figure, color: b.color, state: b.state, outfit: b.outfit, dark: true)).frame(width: 32, height: 32) }
+                        if let figure { FigureView(drawing: FigurePaint.shared.figure(def: figure, color: b.color, state: b.state, outfit: b.outfit, dark: Look.dark)).frame(width: 32, height: 32) }
                         VStack(alignment: .leading) {
                             Text(b.name)
                             if !b.description_.isEmpty { Text(b.description_).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
@@ -757,7 +757,7 @@ struct ProjectHead: View {
 
     var body: some View {
         Group {
-            if let figure { FigureView(drawing: FigurePaint.shared.figure(def: figure, color: bot.color, state: bot.state, outfit: bot.outfit, dark: true)) }
+            if let figure { FigureView(drawing: FigurePaint.shared.figure(def: figure, color: bot.color, state: bot.state, outfit: bot.outfit, dark: Look.dark)) }
             else { Circle().fill(ContactRow.tint(bot.color)) }
         }
         .frame(width: size, height: size)

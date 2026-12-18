@@ -21,7 +21,7 @@ final class SettingsTests: XCTestCase {
         let state = try XCTUnwrap(model.state)
         XCTAssertEqual(state.address, "127.0.0.1:9")
         XCTAssertNil(state.subscription, "no front door answered: no Subscription row")
-        XCTAssertEqual(state.presets.count, 3)
+        XCTAssertEqual(state.presets.count, 4, "Today, 7 days, 30 days and Custom, as Android")
     }
 
     /// Settings → Models (#2328): opening it with no botdot to answer says nothing is refreshing and lists no bots;

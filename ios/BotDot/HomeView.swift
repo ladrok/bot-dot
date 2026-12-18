@@ -284,7 +284,7 @@ struct HomeView: View {
         .modifier(NoticeOverlay(notice: said.text.isEmpty ? nil : said.text, count: said.count))
         .navigationDestination(item: $screen) { s in ScreenView(home: home.home, botId: s.id, name: s.name) { said = ($0, said.count + 1) } }
         // Whatever way a chat is opened, the screen on show is what ends the catch-up line that points to it (CatchUp.opened).
-        .navigationDestination(for: ChatRoute.self) { r in ChatView(home: home.home, botId: r.botId, name: r.name).catchUpOpened(CatchUp.OpenedBot(id: r.botId), showing: $showing) }
+        .navigationDestination(for: ChatRoute.self) { r in ChatView(home: home.home, botId: r.botId, name: r.name, figure: home.figure).catchUpOpened(CatchUp.OpenedBot(id: r.botId), showing: $showing) }
         .navigationDestination(for: Route.self) { route in
             switch route {
             case .settings: SettingsView(app: model, home: home.home, figure: home.figure)
@@ -509,7 +509,7 @@ struct NeedsYou: View {
             ForEach(Array(waiting.enumerated()), id: \.offset) { _, w in
                 HStack(spacing: 8) {
                     if let figure {
-                        FigureView(drawing: FigurePaint.shared.small(def: figure, color: w.color ?? ChiefColorKt.CHIEF_COLOR, outfit: w.color == nil ? FigureDef.companion.CHIEF : w.outfit, dark: true))
+                        FigureView(drawing: FigurePaint.shared.small(def: figure, color: w.color ?? ChiefColorKt.CHIEF_COLOR, outfit: w.color == nil ? FigureDef.companion.CHIEF : w.outfit, dark: Look.dark))
                             .frame(width: 20, height: 20)
                     }
                     Text(w.text).font(.subheadline).lineLimit(2)

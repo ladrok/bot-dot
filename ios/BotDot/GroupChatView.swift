@@ -126,7 +126,7 @@ struct GroupChatView: View {
         if !s.next.isEmpty, let figure {
             HStack(spacing: 8) {
                 ForEach(s.next, id: \.id) { b in
-                    FigureView(drawing: FigurePaint.shared.small(def: figure, color: b.color, outfit: b.outfit, dark: true)).frame(width: 16, height: 16)
+                    FigureView(drawing: FigurePaint.shared.small(def: figure, color: b.color, outfit: b.outfit, dark: Look.dark)).frame(width: 16, height: 16)
                 }
             }
             .accessibilityElement().accessibilityLabel(s.nextWords)
@@ -179,7 +179,7 @@ struct MemberSide<Content: View>: View {
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
             if let figure {
-                FigureView(drawing: FigurePaint.shared.figure(def: figure, color: color, state: state, outfit: outfit, dark: true))
+                FigureView(drawing: FigurePaint.shared.figure(def: figure, color: color, state: state, outfit: outfit, dark: Look.dark))
                     .frame(width: 28, height: 28).padding(.top, 16)
             }
             VStack(alignment: .leading, spacing: 4) {
@@ -262,7 +262,7 @@ struct GroupMessageRow: View {
                 Button { onQuestion(q.runId) } label: {
                     HStack(spacing: 6) {
                         if let figure {
-                            FigureView(drawing: FigurePaint.shared.small(def: figure, color: view.questionColor, outfit: view.questionBot?.outfit, dark: true)).frame(width: 20, height: 20)
+                            FigureView(drawing: FigurePaint.shared.small(def: figure, color: view.questionColor, outfit: view.questionBot?.outfit, dark: Look.dark)).frame(width: 20, height: 20)
                         }
                         Text(q.text).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
@@ -318,7 +318,7 @@ struct FoldRow: View {
                 Image(systemName: fold.open ? "chevron.down" : "chevron.right").font(.caption2)
                 ForEach(Array(fold.heads.enumerated()), id: \.offset) { (_, h: GroupFoldHead) in
                     Group {
-                        if let figure { FigureView(drawing: FigurePaint.shared.small(def: figure, color: h.color, outfit: h.bot?.outfit, dark: true)) }
+                        if let figure { FigureView(drawing: FigurePaint.shared.small(def: figure, color: h.color, outfit: h.bot?.outfit, dark: Look.dark)) }
                         else { Circle().fill(ContactRow.tint(h.color)) }
                     }
                     .frame(width: 14, height: 14)

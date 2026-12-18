@@ -66,6 +66,18 @@ class RunView(
     val learned: List<LearnedChip> = emptyList(),
     /** The tile of the project's board the owner's message pointed at, named small above it ([CardEdit.about], ADR 276). */
     val about: String? = null,
+    /** Another bot's message or a Chief task that started it, folded ([ChatParts.from]); null for any other start. */
+    val from: ChatFold? = null,
+    /** Its reply folded as one between bots ([ChatParts.exchange]); null when it is drawn as itself. */
+    val exchange: ChatFold? = null,
+    /** The notes other bots left that it read at its start, folded; null for none. */
+    val notes: NotesView? = null,
+    /** The messages that steered it while it worked, after what started it. */
+    val steered: List<SteeredView> = emptyList(),
+    /** Under its reply: when and how long it took; "" when its step line says it. */
+    val footer: String = "",
+    /** A long reply folded to its first paragraph, with "More" ([ChatParts.folded]); null when it is shown whole. */
+    val folded: String? = null,
 )
 
 /** A run's step line (#625, #636): [label] in words, [count] steps so far, [held] while it waits for an OK, its [timeline]. */
@@ -119,6 +131,22 @@ class BotChatState(
     val newFirst: String? = null,
     /** The reply of each run at work as it is written so far, by its run id, as the server sent it. */
     val drafts: Map<String, String> = emptyMap(),
+    /** Nothing in it yet (#727): the box in the middle under its head and name, with [jobs] under it. */
+    val empty: Boolean = false,
+    /** The jobs an empty chat offers to run now: those on and approved ([EmptyChatJobs]). */
+    val jobs: List<JobChip> = emptyList(),
+    /** [waiting] folded as "Notes waiting:" and who left them; null for none. */
+    val notes: NotesView? = null,
+    /** Under the notes that wait: how long the oldest has waited ([NotesWake.line]), and whether "Run now" is offered. */
+    val notesFoot: String = "",
+    val runsNotes: Boolean = false,
+    /** "Steer" under a message that waits (ADR 040). */
+    val steers: Boolean = false,
+    /** Its top bar's buttons: its Files (#603), its computer's screen, its scheduled jobs, with a dot when one waits for the OK. */
+    val showsFiles: Boolean = false,
+    val showsScreen: Boolean = false,
+    val hasJobs: Boolean = false,
+    val jobsWait: Boolean = false,
 ) {
     /** Each run of [shown] as a chat draws it. */
     val runs: List<RunView> by lazy(views)
@@ -583,6 +611,19 @@ class BotChat(
         }
     }
 
+    /** A job's chip in an empty chat: it runs now, and the chat says what botdot did (the jobs screen's Run now). */
+    fun runJob(jobId: String) {
+        scope.launch {
+            try {
+                say(Jobs.runNowSays(api.runJob(botId, jobId)))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                say(e.message ?: tr("Couldn't start it"))
+            }
+        }
+    }
+
     /** Stop the run [runId] (its working line's Stop), or the one that is going (the message box's). */
     fun stopRun(runId: String? = null) {
         val id = runId ?: all.firstOrNull { it.isRunning }?.id ?: return
@@ -655,19 +696,23 @@ class BotChat(
         val askedIn = store.bots.value.value?.firstOrNull { it.id == botId }?.asks?.runs.orEmpty()
         val newest = runs.firstOrNull()?.id
         val features = store.version.value.value?.features
+        val bots = store.bots.value.value.orEmpty()
+        val bot = bots.firstOrNull { it.id == botId }
         // What a run is drawn from, as it stands now: the views are made when read, and read what was true here.
-        val inputs = ViewInputs(features, store.lines.lines.value["bot:$botId"], store.lines.runSteps.value, store.lines.runLines.value, store.lines.heldRuns.value, drafts, HashMap(choicesPut))
+        val inputs = ViewInputs(features, store.lines.lines.value["bot:$botId"], store.lines.runSteps.value, store.lines.runLines.value, store.lines.heldRuns.value, drafts, HashMap(choicesPut), bots, store.chiefName.value)
+        val sent = outbox.sent?.unlessIn(ownWords(all, queued))
+        val started = stillStarting(starting, all)
         return BotChatState(
-            bot = store.bots.value.value?.firstOrNull { it.id == botId },
+            bot = bot,
             opensFiles = DocumentView.opensChatFiles(features),
             shown = runs,
             views = { runs.map { r -> view(r, inputs, answerable = (r.id in askedIn || (r.id == newest && !r.asks)) && r.status == "success") } },
             queued = queued,
-            started = stillStarting(starting, all),
+            started = started,
             loaded = loaded,
             running = runs.any { it.isRunning },
             boxStops = boxStops(runs.any { it.isRunning }, features),
-            sent = outbox.sent?.unlessIn(ownWords(all, queued)),
+            sent = sent,
             sending = outbox.sending,
             note = outbox.note,
             back = outbox.back,
@@ -682,6 +727,16 @@ class BotChat(
             watches = watches,
             newFirst = newFirst,
             drafts = drafts,
+            empty = loaded && runs.isEmpty() && waiting.isEmpty() && sent == null && queued.isEmpty() && started.isEmpty(),
+            jobs = EmptyChatJobs.botJobs(bot?.jobs.orEmpty()).map { (id, name) -> JobChip(id, name) },
+            notes = waiting.takeIf { it.isNotEmpty() }?.let { ChatParts.notes(it, tr("Notes waiting:"), bots) },
+            notesFoot = NotesWake.line(waiting),
+            runsNotes = waiting.isNotEmpty() && announces(features, NotesWake.FEATURE),
+            steers = canSteer(features),
+            showsFiles = bot != null && FilesExplorer.shows(features),
+            showsScreen = ComputerScreen.shows(bot, features),
+            hasJobs = !bot?.jobs.isNullOrEmpty(),
+            jobsWait = bot?.jobs.orEmpty().any { it.waits },
         )
     }
 
@@ -699,17 +754,14 @@ class BotChat(
         val heldRuns: Set<String>,
         val drafts: Map<String, String>,
         val choicesPut: Map<String, Boolean>,
+        val bots: List<Bot>,
+        val chiefName: String,
     )
 
     private fun view(r: Run, x: ViewInputs, answerable: Boolean = false): RunView {
         val features = x.features
         val asked = Unread.asked(r)
-        val chip = when (asked) {
-            Unread.Asked.JOB -> "${Unread.jobChip(r)} · ${chatClock(r.startedAt)}"
-            Unread.Asked.SCHEDULE -> "⏰ " + tr("Scheduled run") + " · ${chatClock(r.startedAt)}"
-            Unread.Asked.USUAL -> "▶ " + tr("Ran its main assignment")
-            else -> null
-        }
+        val chip = ChatParts.chip(r)
         val ended = if (r.status == "running" || r.status == "success" || r.isRunning) null else endedWords(r, features)
         val nothingElse = r.files.isNullOrEmpty() && r.pages.isEmpty() && r.reconnect.isEmpty()
         // Answers put away end the reply's question (the server's `asks`), yet the row stays drawn so that "Answers
@@ -723,7 +775,7 @@ class BotChat(
             working = r.isRunning,
             line = if (r.isRunning) OpeningLine.status(x.line, working = true) else "",
             draft = x.drafts[r.id]?.let { markdownDraft(it) },
-            reply = if (r.status == "success") r.result.orEmpty().ifBlank { if (nothingElse) tr("Done.") else "" } else null,
+            reply = if (r.status == "success") replyText(r, answerable).ifBlank { if (nothingElse) tr("Done.") else "" } else null, // a closed card's questions at its end
             ended = ended?.text,
             problem = ended is Ended.Problem,
             files = r.files.orEmpty(),
@@ -742,6 +794,12 @@ class BotChat(
             pages = if (r.status == "success") Pages.chips(r.botId, r.pages, features) else emptyList(),
             learned = if (r.isRunning) emptyList() else LearnedChips.of(r, features),
             about = if (asked == Unread.Asked.MINE) CardEdit.about(r.card) else null,
+            from = ChatParts.from(r, x.bots, x.chiefName),
+            exchange = ChatParts.exchange(r, x.bots, x.chiefName),
+            notes = r.inbox?.takeIf { it.isNotEmpty() }?.let { ChatParts.notes(it, ChatParts.readHeading(it.size), x.bots) },
+            steered = ChatParts.steered(r, x.bots),
+            footer = ChatParts.footer(r, timed = RunSteps.shows(r)),
+            folded = ChatParts.folded(r, answerable),
         )
     }
 

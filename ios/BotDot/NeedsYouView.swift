@@ -108,7 +108,7 @@ struct NeedsCardView: View {
             if let who = card.who {
                 HStack(spacing: 6) {
                     if let figure {
-                        FigureView(drawing: FigurePaint.shared.small(def: figure, color: who.color, outfit: who.outfit, dark: true)).frame(width: 16, height: 16)
+                        FigureView(drawing: FigurePaint.shared.small(def: figure, color: who.color, outfit: who.outfit, dark: Look.dark)).frame(width: 16, height: 16)
                     }
                     Text(who.name).font(.caption).foregroundStyle(.secondary)
                 }

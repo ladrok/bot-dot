@@ -38,6 +38,8 @@ final class SettingsModel {
     func openModels() async { try? await store.openModels() }
     func refreshModels() async { try? await store.refreshModels() }
     func readBots() async { try? await store.readBots() }
+    /// Everything read again: back from Accounts and keys, where a connection changes Claude's row and the models.
+    func reload() async { try? await store.load() }
     func setAdvanced(_ on: Bool) async { try? await store.setAdvanced(on: on) }
     func setLanguage(_ to: String) async { try? await store.setLanguage(to: to) }
     func setAutoUpdate(_ on: Bool) async { try? await store.setAutoUpdate(on: on) }
@@ -45,7 +47,7 @@ final class SettingsModel {
 }
 
 /// Settings, as Android's: one flat list, a row per setting and no helper text. Apps; with Advanced on Models
-/// (ModelSettingsView); the language; Computer (ComputerRow); Usage; Claude's sign-in; Updates with what the waiting version brings; the
+/// (ModelSettingsView); the language; Computer (ComputerRow); Usage; Accounts and keys (AccountsKeysView); Updates with what the waiting version brings; the
 /// Subscription of a managed account (in Safari); Advanced; botdot's address; the privacy policy (in Safari).
 struct SettingsView: View {
     let app: AppModel
@@ -124,8 +126,12 @@ struct SettingsView: View {
             Section(tr("Usage")) { UsageRows(state: state) { preset in Task { await model.pick(preset) } } }
         }
         Section {
+            // Accounts and keys (#2329): Claude's sign-in and key, Mistral, Google.
             if let claude = state.claude {
-                LabeledContent("Claude", value: claude)
+                NavigationLink { AccountsKeysView(api: home.api) { Task { await model.reload() } } } label: {
+                    LabeledContent(tr("Accounts and keys"), value: claude)
+                }
+                .accessibilityIdentifier("accounts-keys")
             }
             if let value = state.updateValue, let update = state.update {
                 DisclosureGroup {

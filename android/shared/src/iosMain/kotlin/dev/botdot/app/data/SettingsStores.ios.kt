@@ -125,3 +125,40 @@ class AppsStore(home: HomeStore) {
 
     fun close() = scope.cancel()
 }
+
+/**
+ * The first run's model setup and Settings → Accounts and keys on the iPhone (#2329): a [ModelConnectionsDesk] on [api].
+ * [zone] is the phone's time zone, for a botdot with none of its own; null where it is not given (Settings).
+ */
+class ModelConnectionsStore(api: Api, zone: String?) {
+    private val scope = MainScope()
+    private val desk = ModelConnectionsDesk(api, zone)
+
+    fun watch(onChange: (ModelConnectionsState) -> Unit): Job = scope.launch { desk.state.collect { onChange(it) } }
+
+    @Throws(Exception::class) suspend fun load() = desk.load()
+    @Throws(Exception::class) suspend fun open() = desk.open()
+    @Throws(Exception::class) suspend fun finish(name: String): Boolean = desk.finish(name)
+
+    @Throws(Exception::class) suspend fun claudeSignIn(): Boolean = desk.claudeSignIn()
+    fun claudeCancel() = desk.claudeCancel()
+    @Throws(Exception::class) suspend fun claudeCode(code: String): Boolean = desk.claudeCode(code)
+    @Throws(Exception::class) suspend fun claudeUseSubscription(): Boolean = desk.claudeUseSubscription()
+    @Throws(Exception::class) suspend fun claudeUseKey(): Boolean = desk.claudeUseKey()
+    @Throws(Exception::class) suspend fun claudeSaveKey(key: String): Boolean = desk.claudeSaveKey(key)
+    @Throws(Exception::class) suspend fun claudeRemoveKey(): Boolean = desk.claudeRemoveKey()
+    @Throws(Exception::class) suspend fun claudeRunning(): Int = desk.claudeRunning()
+    @Throws(Exception::class) suspend fun claudeSignOut(): Boolean = desk.claudeSignOut()
+
+    @Throws(Exception::class) suspend fun saveKey(of: ModelConnection, key: String): Boolean = desk.saveKey(of, key)
+    @Throws(Exception::class) suspend fun verifyKey(of: ModelConnection): Boolean = desk.verifyKey(of)
+    @Throws(Exception::class) suspend fun removeKey(of: ModelConnection): Boolean = desk.removeKey(of)
+
+    @Throws(Exception::class) suspend fun googleStart(): Boolean = desk.googleStart()
+    @Throws(Exception::class) suspend fun googlePaste(code: String): Boolean = desk.googlePaste(code)
+    @Throws(Exception::class) suspend fun googleCancel(): Boolean = desk.googleCancel()
+    @Throws(Exception::class) suspend fun googleCheck(): Boolean = desk.googleCheck()
+    @Throws(Exception::class) suspend fun googleSignOut(): Boolean = desk.googleSignOut()
+
+    fun close() = scope.cancel()
+}

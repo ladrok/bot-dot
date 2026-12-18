@@ -139,6 +139,7 @@ final class AppModel {
         switch onEnum(of: flow.state.value) {
         case .done:
             ReplyPictures.forgetAll() // another account may be signing in: none of the last one's pictures
+            setupChecked = nil // another account's model setup may still be to do
             screen = home(server)
         case .failed(let failed): error = failed.words
         default: break
@@ -207,6 +208,23 @@ final class AppModel {
     /// The chat screen showed [chatToOpen].
     func chatOpened() {
         chatToOpen = nil
+    }
+
+    /// The botdot whose first-run model setup shows in Home's place (#2329): asked once per botdot while the app runs,
+    /// as Android asks once per API, when Home first shows; nil while botdot doesn't ask for it (SetupInfo.opensModelSetup).
+    private(set) var modelSetup: String?
+    private var setupChecked: String?
+
+    /// Asks [server] whether its model setup is still to do; a botdot that doesn't answer is asked again next time.
+    func checkModelSetup(_ server: String) async {
+        guard setupChecked != server, let setup = try? await api(server).setup() else { return }
+        setupChecked = server
+        modelSetup = setup.opensModelSetup ? server : nil
+    }
+
+    /// Setup is done: Home shows.
+    func modelSetupDone(_ server: String) {
+        if modelSetup == server { modelSetup = nil }
     }
 
 }

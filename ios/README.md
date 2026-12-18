@@ -47,7 +47,7 @@ BotDot/           the app (app.botdot): the address and sign-in screens, Home (H
                   BotSettingsDesk saves each change by itself), Settings (SettingsView:
                   Apps, Models (ModelSettingsView: Selected models with the Default model, its Reasoning level, the
                   Background model and Refresh model list, a picker searched from a dozen models on, and the bots with
-                  their own model or level, each opening its settings), language, Computer, Usage, Claude, Updates with
+                  their own model or level, each opening its settings), language, Computer, Usage, Accounts and keys (AccountsKeysView), Updates with
                   What's new, the Subscription of a managed account, Advanced, the address; AppSettingsDesk), Settings →
                   Computer (ComputerSettingsView: the account's own boat.dev key, Where, Size, the own PC with its line to
                   paste, polled every 3 s while open; ComputerDesk and ComputerSection), Apps (AppsView: the Composio key, the connected apps and who
@@ -92,6 +92,7 @@ that builds it. A screen added on Android adds its row here. "Left" is part of #
 | `ConnectScreen` (`connect`) | first run, ⋯ | `AddressView` |
 | `SignInScreen` (`sign-in`) | the front door asks | `SignInView` |
 | `PausedScreen` (`paused`) | an account the admin paused | `PausedView` |
+| `ModelSetupScreen` (`model-setup`) | the first run, while botdot asks for it (`SetupInfo.opensModelSetup`) | `ModelSetupView` in Home's place: Mistral, Google and Claude's settings, Other and Unavailable connections, the Chief's name (`ModelConnectionsDesk`); ChatGPT, the OpenAI project key and custom connections are #2330's |
 | `HomeScreen` (`home`), `HomeParts` | start | `HomeView`, with search: Home as `KeypadSections` (`KeySections`, `QuietKey` in `KeypadView.swift`), "Waiting on me", keys that open what waits, the catch-up line (`CatchUpRow`) and note tiles in `BoardCards` |
 | `NeedsYouScreen` (`needs`) | Home's Needs you, the Board | `NeedsYouView` |
 | `DashboardScreen` (`dashboard`), `TileBlocks`, `BlockKit` | Home's Board cards | `BoardView` with table and picture blocks (`BoardBlocks`), the colour wheel (`ColorWheel`), drag to move, the Building cards of the apps the Chief builds with Stop, Dismiss and Try again (`BuildingCard`, ADR 354, ADR 360) and a tile's alert bell, with its words in the tile's pop-up and its change sheet (ADR 303) |
@@ -111,6 +112,7 @@ that builds it. A screen added on Android adds its row here. "Left" is part of #
 | `GroupChatScreen` (`group/{id}`), `GroupSettingsScreen` | Home's group rows | `GroupChatView`, `GroupPanelView`; a new group from a bot's chat, its "+" (`NewGroupSheet`) |
 | `FilesScreen` (`files/{id}`), `DocumentViewer` | chats, settings, Home's ⋯ | `FilesView` with Move to… and Copy to… (`CarryView`), `ViewerView` with Export…, Keep up to date and On Board on a page (`PageBarView`), and Save to Google Docs in Export… |
 | `VaultScreen` (`vault`) | Settings | `VaultView`, from Home's ⋯ |
+| `SettingsScreen`: Accounts and keys (`ClaudeSettings`, Mistral, Google) | Settings, Models | `AccountsKeysView`: Claude's subscription, sign-in with the pasted code, Sign out, the Anthropic API key, Mistral's key, the Google sign-in (`ModelConnectionsDesk`); Providers, ChatGPT and custom connections are #2330's |
 | `SettingsScreen` (`settings`), `BotSettingsScreen`, `ChiefSettingsScreen`, `JobsScreen`, `SkillsConnectorsScreens` (`skills`, `connectors`), `PagesScreen` (`pages`), `StorageScreen` (`storage`), `KeypadView` | Home, a chat's settings | `SettingsView` with Models (`ModelSettingsView`: Selected models, Background model, Bots with their own model or level), Settings → Computer with the boat.dev key, Where, Size and the own PC (`ComputerSettingsView`, Android's `BoatKeyControls` and `OwnPcSettings`), `BotSettingsView`, Home's keys (`KeypadView.swift`), a bot's scheduled jobs (`JobsView`), every bot's pages (`PagesView`), a bot's Apps, Pages, Always approved, Rules you lifted, where its computer is, its own place and machine, a move's progress, See its screen, its skills in detail, Files, May message and its proxy in its settings, Duplicate in a bot's settings (`DuplicateSheet`), Skills (`SkillsView`), Storage (`StorageView`, with Ask the Chief), the Chief's settings behind its chat's gear (`ChiefSettingsView`, with its files) |
 | `LiveScreen`, `BoatScreen` (`screen/{id}`) | a bot's settings, Home's ⋯ | `ScreenView` |
 | `ShareScreen` (`share`) | another app's Share | `BotDotShare`, the share extension |

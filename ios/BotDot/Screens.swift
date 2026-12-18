@@ -17,6 +17,8 @@ struct RootView: View {
                 // Nothing goes to the bots before the notice that it goes to Anthropic was accepted (AiNotice).
                 if model.showsNotice {
                     AiNoticeView { Task { await model.acceptNotice() } }
+                } else if model.modelSetup == server {
+                    ModelSetupView(app: model, server: server, api: model.api(server)).id(server)
                 } else {
                     HomeView(model: model, server: server, api: model.api(server)).id(server)
                 }
@@ -25,6 +27,9 @@ struct RootView: View {
         }
         .preferredColorScheme(.dark)
         .task { await model.start() }
+        .task(id: model.screen) {
+            if case .signedIn(let server) = model.screen { await model.checkModelSetup(server) }
+        }
         .onChange(of: phase, initial: true) { _, now in if now == .active { Notifications.shared.appOpened() } }
     }
 }

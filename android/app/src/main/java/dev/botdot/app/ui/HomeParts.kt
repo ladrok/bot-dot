@@ -1,5 +1,6 @@
 package dev.botdot.app.ui
 
+import dev.botdot.app.data.ListWidth
 import dev.botdot.app.data.BoardKit
 import dev.botdot.app.data.BoardWords
 import dev.botdot.app.data.tileColor

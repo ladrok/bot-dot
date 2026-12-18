@@ -52,6 +52,13 @@ class HomeState(
     /** The cards that wait in Needs you now, each with where it opens ([ProjectUpdateCard.waiting]): a project update's Needs you rows follow them; null until read. */
     val cards: Map<String, String>? = null,
 ) {
+    /**
+     * The Chief's conversation with new replies, which its row in the iPad's list opens (Android's MainActivity); null:
+     * none, the latest. Set by [HomeStore.watch], out of the constructor, which Swift calls with every argument.
+     */
+    var chiefFresh: String? = null
+        internal set
+
     /** The pinned bots and groups in one order (`pins-shared`). */
     val shared: Boolean get() = hasPinsShared(version?.features)
     /** The rows, in the owner's order: [ListLayout.Rows]; a folded category shows its heading alone. */
@@ -355,6 +362,7 @@ class HomeStore(val api: Api) {
             HomeState(p[0] as List<Bot>?, p[1] as List<Group>?, p[2] as List<Run>?, p[3] as Dashboard?, p[4] as VersionInfo?, w, l, e,
                 signInNeeded = s != null && s == api.baseUrl.trimEnd('/'), chiefName = n, chiefUnread = c?.unread ?: 0, chiefBusy = c?.busy == true, folded = f,
                 projects = m.projects, turnLines = m.turns, catchUpLine = c?.catchUp, kept = m.kept, waitingOnly = m.waitingOnly, cards = m.cards)
+                .also { it.chiefFresh = c?.chats?.firstOrNull { chat -> chat.unread > 0 }?.id }
         }.collect { onChange(it) }
     }
 

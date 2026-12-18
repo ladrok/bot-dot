@@ -19,6 +19,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+/** Home's words that depend on nothing it holds. */
+object HomeWords {
+    /** "New bot": a new chat with the Chief, who makes bots, its box started with these words (#853, Android's startBot). */
+    val NEW_BOT: String get() = tr("A new bot that ")
+}
+
 /**
  * Everything Home draws, at one moment: the shared [Store]'s parts as they are now. null: not loaded yet. The rows
  * come from [ListLayout] and what each says from [botSub], as on Android.
@@ -52,6 +58,11 @@ class HomeState(
     /** The cards that wait in Needs you now, each with where it opens ([ProjectUpdateCard.waiting]): a project update's Needs you rows follow them; null until read. */
     val cards: Map<String, String>? = null,
 ) {
+    /** The live feed is trying again: botdot can't be reached ([Feed.State.Retrying]). Set after it is made, so the constructor Swift calls stays as it was. */
+    var unreachable: Boolean = false
+    /** What Home says while botdot can't be reached, as Android's ConnectionDot; null while all is well. */
+    val unreachableLine: String? get() = if (unreachable) tr("Can't reach botdot") else null
+
     /** The pinned bots and groups in one order (`pins-shared`). */
     val shared: Boolean get() = hasPinsShared(version?.features)
     /** The rows, in the owner's order: [ListLayout.Rows]; a folded category shows its heading alone. */
@@ -344,19 +355,21 @@ class HomeStore(val api: Api) {
     fun watch(onChange: (HomeState) -> Unit): Job = scope.launch {
         val parts = combine(store.bots.value, store.groups.value, store.recent.value, store.dashboard.value, store.version.value) { b, g, r, d, v -> listOf(b, g, r, d, v) }
         val signIn = api.session?.signInNeeded ?: MutableStateFlow(null)
-        val chief = combine(store.chief.value, store.chiefName, folded) { c, n, f -> Triple(c, n, f) }
+        val chief = combine(store.chief.value, store.chiefName, folded, feed.state) { c, n, f, fs -> ChiefPart(c, n, f, fs == Feed.State.Retrying) }
         // The projects (a team chat's key waits on its team), the turns at work, the catch-up line's state and "Waiting on me".
         val projects = combine(store.version.value, store.projectList, store.company.value) { v, list, c -> Spaces.projects(v?.features, list, c?.company) }
         val more = combine(projects, store.turnLines.value, kept, waitingOnly, store.needs.value) { p, t, k, w, needs -> More(p, t, k, w, ProjectUpdateCard.waiting(needs)) }
         // What Android's Home says went wrong: reading the bots.
         combine(parts, store.waiting, store.lines.lines, combine(store.bots.error, signIn) { e, s -> e to s }, combine(chief, more) { c, m -> c to m }) { p, w, l, (e, s), (ch, m) ->
-            val (c, n, f) = ch
+            val (c, n, f, off) = ch
             @Suppress("UNCHECKED_CAST")
             HomeState(p[0] as List<Bot>?, p[1] as List<Group>?, p[2] as List<Run>?, p[3] as Dashboard?, p[4] as VersionInfo?, w, l, e,
                 signInNeeded = s != null && s == api.baseUrl.trimEnd('/'), chiefName = n, chiefUnread = c?.unread ?: 0, chiefBusy = c?.busy == true, folded = f,
-                projects = m.projects, turnLines = m.turns, catchUpLine = c?.catchUp, kept = m.kept, waitingOnly = m.waitingOnly, cards = m.cards)
+                projects = m.projects, turnLines = m.turns, catchUpLine = c?.catchUp, kept = m.kept, waitingOnly = m.waitingOnly, cards = m.cards).also { it.unreachable = off }
         }.collect { onChange(it) }
     }
+
+    private data class ChiefPart(val chat: ChiefOverview?, val name: String, val folded: Set<String>, val unreachable: Boolean)
 
     private class More(val projects: List<Company>, val turns: Map<String, TurnLine>, val kept: CatchUp.Kept, val waitingOnly: Boolean, val cards: Map<String, String>?)
 
@@ -394,6 +407,7 @@ class HomeStore(val api: Api) {
     }
 
     fun close() {
+        store.chatPages.clear() // signed out or another botdot: no chat's page stays in memory (#2067, #1375 C50)
         feed.connect(null)
         scope.cancel()
     }

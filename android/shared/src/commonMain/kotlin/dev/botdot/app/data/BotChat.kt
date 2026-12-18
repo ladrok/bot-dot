@@ -175,12 +175,20 @@ class BotChat(
     val botId: String,
     /** Each chat's plan fold and the stopped plans dismissed, on this phone. */
     private val plans: PlanMemory = PlanMemory(),
+    /**
+     * Where the chat on screen is told to botdot, which reads it everywhere (ADR 005): from [arrive], once its "New"
+     * line is placed, to [clearNew] or [stop]. Null: nowhere (Android's screen reports it itself, NewReplies).
+     */
+    private val reading: ReadReport? = null,
 ) {
-    constructor(scope: CoroutineScope, api: Api, store: Store, events: Flow<FeedEvent>, botId: String, plans: PlanMemory = PlanMemory()) :
-        this(scope, { api }, store, events, botId, plans)
+    constructor(scope: CoroutineScope, api: Api, store: Store, events: Flow<FeedEvent>, botId: String, plans: PlanMemory = PlanMemory(), reading: ReadReport? = null) :
+        this(scope, { api }, store, events, botId, plans, reading)
 
     private val api: Api get() = apiOf() ?: throw ApiException(NOT_CONNECTED)
     private val planChat = "bot:$botId"
+    // Told to [reading] as on screen ([arrive]), and its new replies as the list last had them.
+    private var reported = false
+    private var reportedUnread = 0
     // The newest page it had when it was left, if this botdot has it (#2067): drawn at once, until botdot's own page comes.
     // And the generation of the pages it keeps its own with: a sign-out in between drops them (ADR 028).
     private val pagesGeneration = store.chatPages.generation
@@ -237,6 +245,9 @@ class BotChat(
         jobs += scope.launch {
             store.bots.value.collect { bots ->
                 bots?.firstOrNull { it.id == botId }?.let { b ->
+                    // New replies while it is on screen: read too, said again (Android's NewReplies).
+                    if (reported && b.unread > 0 && b.unread != reportedUnread) reading?.again(planChat)
+                    reportedUnread = b.unread
                     val left = leftQueue(starting, queued, b.queued, taking + takenBack)
                     queued = b.queued
                     if (left.size > starting.size) { starting = left; scope.launch { findStarted() } }
@@ -284,7 +295,13 @@ class BotChat(
         jobs.clear()
         streams.values.forEach { it.cancel() }
         streams.clear()
+        unreport()
         keep()
+    }
+
+    private fun unreport() {
+        if (reported) reading?.hide(planChat)
+        reported = false
     }
 
     /** What the chat holds of its newest runs, for the next time it opens (#2067): only what botdot has said. */
@@ -353,6 +370,7 @@ class BotChat(
     }
 
     /** Older pages until this run is in the chat (a search match), a few at most. True when it is. */
+    @Throws(Exception::class)
     suspend fun reach(runId: String): Boolean {
         repeat(10) {
             if (all.any { it.id == runId }) return true
@@ -369,29 +387,41 @@ class BotChat(
 
     /**
      * The chat came on screen, with the app in front: the "New" line goes where the server says the new replies begin
-     * now, asked before the app reports the chat as read. True when the line was placed or moved.
+     * now, asked before the app reports the chat as read ([reading], when it has one). True when the line was
+     * placed or moved.
      */
+    @Throws(Exception::class)
     suspend fun arrive(): Boolean {
         // Not answered in a moment (a poor connection): what the app knows, so the report isn't kept waiting.
         val asked = runCatching { withTimeoutOrNull(ASK_MS) { apiOf()?.bot(botId) } }.getOrNull()
         currentCoroutineContext().ensureActive() // the chat was left meanwhile: nothing is placed, nothing reported
-        val now = asked ?: store.bots.value.value?.firstOrNull { it.id == botId } ?: return false
-        val first = Unread.line(newFirst, now.unread, now.firstUnread)
-        if (first == newFirst) return false
+        val now = asked ?: store.bots.value.value?.firstOrNull { it.id == botId }
+        val first = now?.let { Unread.line(newFirst, it.unread, it.firstUnread) } ?: newFirst
+        val moved = first != newFirst
         newFirst = first
-        publish()
-        return true
+        if (moved) publish()
+        reading?.show(planChat)
+        reported = true
+        reportedUnread = now?.unread ?: 0
+        return moved
     }
 
-    /** The chat was left: its "New" line goes. */
-    fun clearNew() { newFirst = null; publish() }
+    /** The chat was left: its "New" line goes, and it is no longer reported as on screen. */
+    fun clearNew() { newFirst = null; unreport(); publish() }
 
     /** Waits for the chat, and brings in the run the "New" line is at: a reply from while the app was away, or an older page. */
-    suspend fun reachNew(): Boolean {
-        val id = newFirst ?: return false
+    @Throws(Exception::class)
+    suspend fun reachNew(): Boolean = goTo(newFirst ?: return false)
+
+    /**
+     * Waits for the chat, and brings in the run [runId] (a search match, a question the owner was taken to): what came
+     * while the app was away, then older pages until it is there. True when it is in the chat.
+     */
+    @Throws(Exception::class)
+    suspend fun goTo(runId: String): Boolean {
         state.first { it.loaded }
         refresh() // what came while the app was away, all of it, before the chat is scrolled
-        return reach(id)
+        return reach(runId)
     }
 
     /**
@@ -810,7 +840,7 @@ class BotChat(
 }
 
 /** How long a chat that came on screen waits for botdot to say what is new in it, before it goes by what the app knows. */
-private const val ASK_MS = 3_000L
+internal const val ASK_MS = 3_000L
 
 /** A draft as it can be drawn while it grows (the Markdown package's draftSource). */
 private fun markdownDraft(text: String): String = dev.botdot.app.markdown.draftSource(text)

@@ -7,6 +7,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -51,6 +55,8 @@ class GroupReplyView(
     val questions: List<String> = emptyList(),
     /** Each question's choices, drawn under its box (empty for one without). */
     val questionChoices: List<List<String>> = emptyList(),
+    /** The name its [questions]' unsent answers are kept under ([CardDrafts]): the run's id, as Android's `Questions(of = r.id)`; null with no card open. */
+    val questionsOf: String? = null,
     /** Under it, one faint line each: what its hand-on gave no turn ([GroupNoTurn.lines]); empty for none. */
     val noTurn: List<String> = emptyList(),
     /** The bot whose chat its name opens ([GroupChat.replyNameOpens], #2024); null for a bot that is gone: plain text. */
@@ -170,6 +176,8 @@ class GroupChatState(
     val picksLead: Boolean = false,
     /** Pinned below the Chief on Home ([GroupChat.pin]), as a bot's switch: a team's chat too. */
     val pinned: Boolean = false,
+    /** The reply the "New" line is drawn above ([GroupChat.arrive]): the first new one when the chat came on screen; null for none. */
+    val newFirst: String? = null,
     /** How [viewChat] is made: only when read. */
     bubbles: () -> List<ViewBubble> = { emptyList() },
 ) {
@@ -191,6 +199,11 @@ class GroupChat(
     private val store: Store,
     private val events: Flow<FeedEvent>,
     val groupId: String,
+    /**
+     * Where the chat on screen is told to botdot, which reads it everywhere (ADR 005): from [arrive], once its "New"
+     * line is placed, to [clearNew] or [stop]. Null: nowhere.
+     */
+    private val reading: ReadReport? = null,
 ) {
     // The newest items it had when it was left, if this botdot has them (#2067): drawn at once, until botdot's own page
     // comes. Not who was at work, nor the question and the limit: those are said by botdot's page.
@@ -223,6 +236,14 @@ class GroupChat(
     private val jobs = mutableListOf<Job>()
     private val streams = mutableMapOf<String, Job>()
     private var stopped = false
+    // What the owner chose with the small × here, by run: it wins over a list the server has not changed yet.
+    private val choicesPut = HashMap<String, Boolean>()
+    // One key per question card while its answers stay the same.
+    private val cardKeys = HashMap<String, Pair<String, String>>()
+    // The reply the "New" line is at; told to [reading] as on screen, and its new replies as the list last had them.
+    private var newFirst: String? = null
+    private var reported = false
+    private var reportedUnread = 0
 
     // After every field it reads: Kotlin sets a class's properties in order.
     private val _state = MutableStateFlow(snapshot())
@@ -240,6 +261,10 @@ class GroupChat(
         jobs += scope.launch {
             combine(store.bots.value, store.groups.value, store.turnLines.value, store.claude.signedOut, store.version.value) { _, _, _, _, v -> v }.collect { v ->
                 if (GroupNotes.FEATURE in v?.features.orEmpty() && !notesAsked) { notesAsked = true; scope.launch { readNotes() } }
+                // New replies while it is on screen: read too, said again (Android's NewReplies).
+                val unread = store.groups.value.value?.firstOrNull { it.id == groupId }?.unread ?: 0
+                if (reported && unread > 0 && unread != reportedUnread) reading?.again(groupKey(groupId))
+                reportedUnread = unread
                 publish()
             }
         }
@@ -257,7 +282,59 @@ class GroupChat(
         streams.clear()
         heldDrafts.clear()
         notesAsked = false
+        unreport()
         keep()
+    }
+
+    private fun unreport() {
+        if (reported) reading?.hide(groupKey(groupId))
+        reported = false
+    }
+
+    /**
+     * The chat came on screen, with the app in front: the "New" line goes where botdot says the group's new replies
+     * begin now, asked before the chat is reported as read (Android's GroupChatModel.arrive). True when it was placed or moved.
+     */
+    @Throws(Exception::class)
+    suspend fun arrive(): Boolean {
+        // Not answered in a moment (a poor connection): what the list knows, so the report isn't kept waiting.
+        val asked = runCatching { withTimeoutOrNull(ASK_MS) { api.group(groupId) } }.getOrNull()
+        currentCoroutineContext().ensureActive() // the chat was left meanwhile: nothing is placed, nothing reported
+        val now = asked ?: store.groups.value.value?.firstOrNull { it.id == groupId }
+        val first = now?.let { Unread.line(newFirst, it.unread, it.firstUnread) } ?: newFirst
+        val moved = first != newFirst
+        newFirst = first
+        if (moved) publish()
+        reading?.show(groupKey(groupId))
+        reported = true
+        reportedUnread = now?.unread ?: 0
+        return moved
+    }
+
+    /** The chat was left: its "New" line goes, and it is no longer reported as on screen. */
+    fun clearNew() { newFirst = null; unreport(); publish() }
+
+    /** Waits for the chat, and brings in the reply the line is at: one from while the app was away, or one further back. */
+    @Throws(Exception::class)
+    suspend fun reachNew(): Boolean = reach(newFirst ?: return false)
+
+    /**
+     * Waits for the chat, and brings in the reply of run [runId] (a search match, a question in Needs you, a tapped
+     * notification), opening the fold it is in (`state.jump.group` of the web page). True when it is in the chat.
+     */
+    @Throws(Exception::class)
+    suspend fun goTo(runId: String): Boolean {
+        if (!reach(runId)) return false
+        Groups.folded(held.rows())[runId]?.let { if (it !in openFolds) { openFolds = openFolds + it; publish() } }
+        return true
+    }
+
+    // The newest page again when it isn't there, then as far back as one request reads.
+    private suspend fun reach(id: String): Boolean {
+        state.first { it.loaded }
+        if (!held.has(id)) read(PAGE)
+        if (!held.has(id) && held.more) read(REACH)
+        return held.has(id)
     }
 
     /** What the chat holds of its newest items, for the next time it opens (#2067): only what botdot has said. */
@@ -297,9 +374,12 @@ class GroupChat(
 
     /** The chat's newest items (again). */
     @Throws(Exception::class)
-    suspend fun load() {
+    suspend fun load() = read(PAGE)
+
+    // The newest [count] items: what is held of them is put in place.
+    private suspend fun read(count: Int) {
         val mine = ++asked
-        val page = try { api.groupChat(groupId, PAGE) } catch (e: CancellationException) { throw e } catch (e: Exception) {
+        val page = try { api.groupChat(groupId, count) } catch (e: CancellationException) { throw e } catch (e: Exception) {
             if (!loaded) say(e.message ?: tr("Couldn't load"))
             return
         }
@@ -367,9 +447,6 @@ class GroupChat(
         return sendWith(text, emptyList(), box = false, key = key)
     }
 
-    // What the owner chose with the small × here, by run: it wins over a list the server has not changed yet.
-    private val choicesPut = HashMap<String, Boolean>()
-
     /** As [BotChat.dismissChoices], for a member's reply in the group. */
     @Throws(Exception::class)
     suspend fun dismissChoices(runId: String, dismissed: Boolean) {
@@ -382,9 +459,6 @@ class GroupChat(
             throw e
         }
     }
-
-    // One key per question card while its answers stay the same.
-    private val cardKeys = HashMap<String, Pair<String, String>>()
 
     private suspend fun sendWith(text: String, attachments: List<Attachment>, box: Boolean, key: String? = null): Boolean {
         val known = ownWords().mapTo(HashSet()) { it.id }
@@ -722,6 +796,7 @@ class GroupChat(
             picksLead = g != null && Groups.picksLead(g, features),
             pinned = (g?.pinned ?: 0) > 0,
             bubbles = { ViewChats.group(rows, listOfNotNull(sent?.text)) },
+            newFirst = newFirst,
         )
     }
 
@@ -772,6 +847,7 @@ class GroupChat(
             dismissed = away,
             questions = if (asking) r.questions.orEmpty() else emptyList(),
             questionChoices = if (asking) r.questions.orEmpty().indices.map { r.questionChoices?.getOrNull(it).orEmpty() } else emptyList(),
+            questionsOf = if (asking && !r.questions.isNullOrEmpty()) r.id else null,
             noTurn = x.noTurn?.lines().orEmpty(),
             opens = replyNameOpens(bots, r.botId),
             steps = steps,
@@ -781,6 +857,7 @@ class GroupChat(
 
     companion object {
         const val PAGE = 50
+        const val REACH = 200 // the most one request reads: for a "New" line or a jump further back
         /** The grey of a bot that is gone, and of a group whose bots are all gone. */
         const val GONE_COLOR = "#888780"
         private val SPACES = Regex("\\s+")

@@ -25,6 +25,8 @@ final class HomeModel {
     let home: HomeStore
     /// Shared rooms, where the front door has them on for this account: Home's row, and the screens it opens.
     let rooms: RoomsModel
+    /// The apps on the Board (ADR 353), for an app's page in the viewer to be the same app as its card.
+    let apps: AppDesk
     private var watching: Kotlinx_coroutines_coreJob?
     private var figureKey: String??
     private var figureTask: Task<Void, Never>?
@@ -33,6 +35,7 @@ final class HomeModel {
         home = HomeStore(api: api)
         home.plans = PlanMemory(keep: PlanKeep())
         rooms = RoomsModel(home: home)
+        apps = AppDesk(store: home.store, api: home.api)
         firstRunDesk = home.firstRun(zone: TimeZone.current.identifier)
         figure = bundled
     }

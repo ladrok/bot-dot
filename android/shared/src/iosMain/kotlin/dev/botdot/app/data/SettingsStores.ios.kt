@@ -170,7 +170,7 @@ class AppsStore(home: HomeStore) {
 }
 
 /**
- * The first run's model setup and Settings → Accounts and keys on the iPhone (#2329): a [ModelConnectionsDesk] on [api].
+ * The first run's model setup and Settings → Accounts and keys on the iPhone (#2329, #2330): a [ModelConnectionsDesk] on [api].
  * [zone] is the phone's time zone, for a botdot with none of its own; null where it is not given (Settings).
  */
 class ModelConnectionsStore(api: Api, zone: String?) {
@@ -202,6 +202,35 @@ class ModelConnectionsStore(api: Api, zone: String?) {
     @Throws(Exception::class) suspend fun googleCancel(): Boolean = desk.googleCancel()
     @Throws(Exception::class) suspend fun googleCheck(): Boolean = desk.googleCheck()
     @Throws(Exception::class) suspend fun googleSignOut(): Boolean = desk.googleSignOut()
+
+    @Throws(Exception::class) suspend fun chatgptSignIn(id: String?, consent: Boolean): Boolean = desk.chatgptSignIn(id, consent)
+    @Throws(Exception::class) suspend fun chatgptPaste(address: String): Boolean = desk.chatgptPaste(address)
+    fun chatgptPasteInstead() = desk.chatgptPasteInstead()
+    @Throws(Exception::class) suspend fun chatgptCancel(): Boolean = desk.chatgptCancel()
+    @Throws(Exception::class) suspend fun chatgptCheck(id: String): Boolean = desk.chatgptCheck(id)
+    @Throws(Exception::class) suspend fun chatgptSignOut(id: String): Boolean = desk.chatgptSignOut(id)
+    @Throws(Exception::class) suspend fun chatgptBackground(id: String, allowed: Boolean): Boolean = desk.chatgptBackground(id, allowed)
+    @Throws(Exception::class) suspend fun chatgptUse(model: String): Boolean = desk.chatgptUse(model)
+    @Throws(Exception::class) suspend fun chatgptWait() = desk.chatgptWait()
+
+    fun providerOpen(): String = desk.providerOpen()
+    fun providerClose() = desk.providerClose()
+    fun providerChoose(id: String): String = desk.providerChoose(id)
+    fun providerEdited() = desk.providerEdited()
+    fun providerMain(id: String) = desk.providerMain(id)
+    fun providerHelper(id: String) = desk.providerHelper(id)
+    @Throws(Exception::class) suspend fun providerGo(key: String, address: String): Boolean = desk.providerGo(key, address)
+    @Throws(Exception::class) suspend fun providerUse(): Boolean = desk.providerUse()
+    @Throws(Exception::class) suspend fun providerRemove(preset: String): Boolean = desk.providerRemove(preset)
+
+    fun customOpen(id: String?) = desk.customOpen(id)
+    fun customCancel() = desk.customCancel()
+    fun customEdited() = desk.customEdited()
+    @Throws(Exception::class) suspend fun customLoadModels(url: String, key: String, clearKey: Boolean, apiType: String) =
+        desk.customLoadModels(url, key, clearKey, apiType)
+    @Throws(Exception::class) suspend fun customSave(name: String, url: String, model: String, key: String, clearKey: Boolean, apiType: String): Boolean =
+        desk.customSave(name, url, model, key, clearKey, apiType)
+    @Throws(Exception::class) suspend fun customRemove(id: String): Boolean = desk.customRemove(id)
 
     fun close() = scope.cancel()
 }

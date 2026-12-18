@@ -36,10 +36,6 @@ struct ModelSetupView: View {
             made.start()
             model = made
             await made.open()
-            // Only connections this app can't draw yet (#2330): Home, as before, rather than a setup with nothing to tap.
-            if let state = made.state, !state.connected, state.setupChoices?.offersAny(drawn: Self.drawn) == false {
-                app.modelSetupDone(server)
-            }
         }
     }
 
@@ -86,14 +82,14 @@ struct ModelSetupView: View {
         }
     }
 
-    /// The connections the iPhone has controls for.
-    static let drawn: [ModelConnection] = [.mistral, .google, .claude]
-
-    /// One connection; those with controls on the iPhone. ChatGPT, the OpenAI project key and custom connections come
-    /// with #2330.
+    /// One connection, with its controls (#2329, #2330).
     @ViewBuilder
     private func choice(_ model: ModelConnectionsModel, _ state: ModelConnectionsState, _ account: ModelConnection) -> some View {
         switch account {
+        case .openaiKey:
+            KeyControls(model: model, state: state, account: .openaiKey, title: tr("OpenAI project key"), line: state.hint(of: .openaiKey))
+        case .chatgpt:
+            ChatgptControls(model: model, state: state, inSetup: true)
         case .mistral:
             KeyControls(model: model, state: state, account: .mistral, title: "Mistral", line: state.hint(of: .mistral))
         case .google:
@@ -104,7 +100,9 @@ struct ModelSetupView: View {
                 if let error = state.setup?.claude.error, !error.isEmpty { Text(error).foregroundStyle(.red) }
                 Button(tr("Claude settings")) { claudeOpen = true }.accessibilityIdentifier("claude-settings")
             }
-        case .openaiKey, .chatgpt, .custom:
+        case .custom:
+            CustomConnectionsSection(model: model, state: state)
+        case .providers:
             EmptyView()
         }
     }

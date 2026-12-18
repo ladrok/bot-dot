@@ -40,8 +40,9 @@ final class ModelConnectionsModel {
 }
 
 /// Settings → Accounts and keys, as Android's (SettingsScreen under Models): Claude's subscription and its sign-in with
-/// the pasted code, the Anthropic API key, Mistral's API key and the Google sign-in. Each says what came of a tap under
-/// it. The other connections (ChatGPT, the OpenAI project key, other providers, custom connections) are #2330's.
+/// the pasted code, the Anthropic API key, ChatGPT (ChatgptControls) with the OpenAI project key, Mistral's API key, the
+/// Google sign-in, other providers (ProvidersSection) and custom connections (CustomConnectionsSection). Each says what
+/// came of a tap under it.
 struct AccountsKeysView: View {
     /// Settings opens it on Home's botdot; Setup hands its own model, so both show the same.
     private let api: Api?
@@ -68,11 +69,24 @@ struct AccountsKeysView: View {
         Form {
             if let model, let state = model.state, let setup = state.setup {
                 ClaudeSection(model: model, state: state)
+                // ChatGPT with the OpenAI project key under it, as Android's Settings (#2330).
+                if setup.chatgpt != nil {
+                    ChatgptControls(model: model, state: state, inSetup: false)
+                }
+                if setup.openaiProjectKey != nil {
+                    KeyControls(model: model, state: state, account: .openaiKey, title: tr("OpenAI project key"), line: state.value(of: .openaiKey))
+                }
                 if setup.mistralApiKey != nil {
                     KeyControls(model: model, state: state, account: .mistral, title: "Mistral", line: state.value(of: .mistral))
                 }
                 if setup.agyGoogle != nil {
                     GoogleControls(model: model, state: state, line: state.value(of: .google))
+                }
+                if state.providersShown {
+                    ProvidersSection(model: model, state: state)
+                }
+                if setup.customResponses != nil {
+                    CustomConnectionsSection(model: model, state: state)
                 }
             } else if let error = model?.state?.error, !error.isEmpty {
                 Text(error).foregroundStyle(.red)
@@ -207,7 +221,7 @@ private struct ClaudeSection: View {
     }
 }
 
-/// An API key's controls, as Android's ModelApiKeyControls (Mistral's; the OpenAI project key's with #2330): Connect or
+/// An API key's controls, as Android's ModelApiKeyControls (Mistral's and the OpenAI project key's): Connect or
 /// Replace key opens a box that botdot checks before it keeps the key, then Verify key and Remove key.
 struct KeyControls: View {
     let model: ModelConnectionsModel

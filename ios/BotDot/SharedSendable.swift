@@ -116,4 +116,7 @@ extension WidgetFollow: @retroactive @unchecked Sendable {}
 extension WidgetState: @retroactive @unchecked Sendable {}
 extension WidgetWords: @retroactive @unchecked Sendable {}
 extension ReconnectCard: @retroactive @unchecked Sendable {}
+extension VoiceSetup: @retroactive @unchecked Sendable {}
+extension VoiceInfo: @retroactive @unchecked Sendable {}
+extension VoiceList: @retroactive @unchecked Sendable {}
 extension ViewerComments: @retroactive @unchecked Sendable {}

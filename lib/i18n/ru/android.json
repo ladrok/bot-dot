@@ -767,6 +767,7 @@
   "Not sent.": "Не отправлено.",
   "Allow the microphone to talk to botdot.": "Разрешите botdot использовать микрофон, чтобы говорить.",
   "Can't use the microphone. Allow it for botdot in Android's settings.": "Не удаётся использовать микрофон. Разрешите его для botdot в настройках Android.",
+  "Can't use the microphone. Allow it for botdot in the iPhone's Settings.": "Не удаётся использовать микрофон. Разрешите его для botdot в Настройках iPhone.",
   "Bot": "Бот",
   "Your own PC is away.": "Нет связи с твоим ПК.",
   "Your own PC is away": "Нет связи с твоим ПК",
@@ -832,5 +833,6 @@
   "Automatic choice": "Автоматический выбор",
   "Not available": "Недоступно",
   "Reading the files": "Читает файлы",
-  "Available to this bot": "Доступно этому боту"
+  "Available to this bot": "Доступно этому боту",
+  "Width of the list": "Ширина списка"
 }

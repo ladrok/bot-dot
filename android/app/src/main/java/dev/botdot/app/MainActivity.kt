@@ -67,7 +67,7 @@ import dev.botdot.app.data.Keypad
 import dev.botdot.app.ui.openBeside
 import dev.botdot.app.ui.LocalListToggle
 import dev.botdot.app.ui.ListGrip
-import dev.botdot.app.ui.ListWidth
+import dev.botdot.app.data.ListWidth
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -123,8 +123,9 @@ import dev.botdot.app.ui.LocalChatCovered
 import dev.botdot.app.ui.LocalPanelClose
 import dev.botdot.app.ui.LocalPaper
 import dev.botdot.app.ui.Motion
-import dev.botdot.app.ui.Panel
-import dev.botdot.app.ui.SettingsPanel
+import dev.botdot.app.data.Panel
+import dev.botdot.app.data.SettingsPanel
+import dev.botdot.app.ui.PanelSaver
 import dev.botdot.app.ui.RoomChatScreen
 import dev.botdot.app.ui.RoomSettingsScreen
 import dev.botdot.app.ui.RoomsScreen
@@ -298,7 +299,7 @@ class MainActivity : ComponentActivity() {
                 }
                 // The settings panel (a bot's settings, its jobs, the Chief's settings, a group's) belongs to the chat on screen.
                 // With room it stands right of that chat, which stays in use; without, it covers the chat.
-                var panelKept by rememberSaveable(stateSaver = SettingsPanel.Saver) { mutableStateOf<Panel?>(null) }
+                var panelKept by rememberSaveable(stateSaver = PanelSaver) { mutableStateOf<Panel?>(null) }
                 // The chat open in the sheet over a project's page, while the sheet is up: its panel is that chat's.
                 var dockedChat by remember { mutableStateOf<String?>(null) }
                 val chat = SettingsPanel.chatOf(route, entry?.arguments?.getString("id"), wide && !homePage, dockedChat)

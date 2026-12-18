@@ -68,6 +68,8 @@ private struct ChiefChat: View {
     @State private var sentAt = 0
     /// The message a jump went to, marked for a moment (NewReplies).
     @State private var marked: String?
+    /// The Skills, opened by a chip of a skill the Chief changed (ChiefChip.opensSkills).
+    @State private var skills = false
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -110,7 +112,7 @@ private struct ChiefChat: View {
                                      onFacts: { await model.answerFacts(m.index, $0) },
                                      onChoose: { await model.choose(m.index, $0) },
                                      onDismissChoices: { await model.dismissChoices(m.index, $0) },
-                                     onChip: { chip in Task { if let b = await model.chipBot(chip) { onBot(b) } } },
+                                     onChip: { chip in if chip.opensSkills { skills = true } else { Task { if let b = await model.chipBot(chip) { onBot(b) } } } },
                                      onMailBot: { screen in
                                          // Found as a chip's bot is: read again, or said to be gone.
                                          Task {
@@ -219,6 +221,7 @@ private struct ChiefChat: View {
             needs = made
         }
         .onDisappear { needs?.stop(); needs = nil }
+        .navigationDestination(isPresented: $skills) { SkillsView(home: home) }
     }
 
     /// A message's row: its conversation and its place in the whole chat.

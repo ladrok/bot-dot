@@ -114,8 +114,8 @@ private fun Open(plan: Plan, accent: Color, onFold: () -> Unit) {
         Spacer(Modifier.weight(1f))
         Ring(plan, accent)
     }
-    val hide = !showDone && plan.total > Plan.MANY && plan.done > 1
-    val shown = if (hide) plan.steps.filter { it.status != Plan.DONE } else plan.steps
+    val doneRow = plan.doneRow(showDone)
+    val shown = plan.shown(showDone)
     val long = plan.total > Plan.MANY
     Column(
         Modifier.fillMaxWidth().heightIn(max = 280.dp)
@@ -126,12 +126,12 @@ private fun Open(plan: Plan, accent: Color, onFold: () -> Unit) {
             } else Modifier)
             .verticalScroll(rememberScrollState()).padding(bottom = if (long) Space.s16 else Space.s8),
     ) {
-        if (hide) Row(
+        if (doneRow != null) Row(
             Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(onClickLabel = tr("Show the steps that are done"), role = Role.Button) { showDone = true }.padding(horizontal = Space.s16),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s16),
         ) {
             Icon(Icons.Filled.Check, null, tint = p.ok, modifier = Modifier.size(20.dp))
-            Text(trn(plan.done, "{n} step done · show", "{n} steps done · show"), color = p.muted, fontSize = Type.s14)
+            Text(doneRow, color = p.muted, fontSize = Type.s14)
         }
         shown.forEach { StepRow(it, accent) }
     }

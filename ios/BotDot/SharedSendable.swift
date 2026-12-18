@@ -53,6 +53,8 @@ extension AppsStore: @retroactive @unchecked Sendable {}
 extension AppsState: @retroactive @unchecked Sendable {}
 extension ScreenStore: @retroactive @unchecked Sendable {}
 extension ScreenState: @retroactive @unchecked Sendable {}
+extension BoatStore: @retroactive @unchecked Sendable {}
+extension BoatState: @retroactive @unchecked Sendable {}
 extension BotChat: @retroactive @unchecked Sendable {}
 extension VersionInfo: @retroactive @unchecked Sendable {}
 extension VaultStore: @retroactive @unchecked Sendable {}

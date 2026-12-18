@@ -46,7 +46,6 @@ import dev.botdot.app.data.Bot
 import dev.botdot.app.data.CHIEF_COLOR
 import dev.botdot.app.data.FigureDef
 import dev.botdot.app.data.Group
-import dev.botdot.app.data.OverviewEntry
 import dev.botdot.app.data.Overviews
 import dev.botdot.app.data.ProjectUpdateCard
 import dev.botdot.app.data.tr
@@ -88,9 +87,10 @@ fun ProjectUpdateCardUi(u: ProjectUpdateCard, key: String) {
     val ways = LocalProjectUpdateWays.current
     val bots = ways?.bots
     val here = LocalChatHere.current
-    // Where a row goes: into the chat it points to, or, when that is the chat open, to its newest message and its box.
-    val go: (String) -> Unit = { to -> if (here != null && here.route == to) here.reply() else ways?.open(to) }
-    val hasBody = u.needs.isNotEmpty() || u.blockers.isNotEmpty() || u.goals.isNotEmpty() || u.done.isNotEmpty() || u.work.isNotEmpty() || u.decisions.isNotEmpty() || u.replies.isNotEmpty() || u.quiet != null || u.notes.isNotEmpty()
+    // What a row's tap does (ProjectUpdateCard.need, blocker, row): into the chat it points to, or, when that is the chat
+    // open, to its newest message and its box.
+    val act: (ProjectUpdateCard.Act) -> (() -> Unit)? = { a -> if (a.reply) { { here?.reply() } } else a.opens?.let { to -> { ways?.open(to) } } }
+    val hasBody = u.hasBody
     var open by rememberSaveable(key) { mutableStateOf(false) }
     val unfolded = open && hasBody
     Column(Modifier.fillMaxWidth().raised(Radius.card).testTag("project-update")) {
@@ -105,7 +105,7 @@ fun ProjectUpdateCardUi(u: ProjectUpdateCard, key: String) {
                 }
                 Column(Modifier.weight(1f)) {
                     Text(u.projectName, color = p.text, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(if (u.since.isNotBlank()) tr("Update since {when}", "when" to shortTime(u.since)) else tr("Project update"), color = p.muted, fontSize = Type.s12)
+                    Text(u.subtitle, color = p.muted, fontSize = Type.s12)
                 }
                 if (hasBody) Icon(Icons.Outlined.ExpandMore, contentDescription = null, tint = p.faint, modifier = Modifier.size(Space.s24).rotate(if (unfolded) 180f else 0f))
             }
@@ -123,17 +123,13 @@ fun ProjectUpdateCardUi(u: ProjectUpdateCard, key: String) {
         if (unfolded) {
             if (u.needs.isNotEmpty()) UpdateSection(tr("Needs you")) {
                 u.needs.forEach { x ->
-                    // A row with a card follows it: Open card (that card's chat) while it waits, a faded line once it does not.
-                    val card = x.cardId?.let { id -> ways?.cards.let { held -> if (held == null) "needs" else held[id] } }
-                    // A question of a bot or a group follows it the same way: faded, with no button, once it is no longer asked.
-                    val asked = ProjectUpdateCard.stillAsks(x, ways?.bots, ways?.groups)
-                    UpdateCallout("warn", tr("{name} asks", "name" to x.name), x.text, if (x.cardId != null) tr("Open card") else if (x.destination != null && x.destination == here?.route) tr("Reply") else tr("Open chat"), primary = true,
-                        gone = if (x.cardId != null && card == null) tr("This no longer waits for your OK.") else if (!asked) tr("This no longer waits for you.") else null,
-                        onClick = if (x.cardId != null) card?.let { to -> { ways?.open(to) } } else if (!asked) null else x.destination?.let { d -> { go(d) } })
+                    // A row with a card follows it, a question its bot or group: faded, with no button, once it no longer waits.
+                    val a = ProjectUpdateCard.need(x, ways?.cards, ways?.bots, ways?.groups, here?.route)
+                    UpdateCallout("warn", tr("{name} asks", "name" to x.name), x.text, a.button, primary = true, gone = a.gone, onClick = act(a))
                 }
             }
             if (u.blockers.isNotEmpty()) UpdateSection(tr("Blockers")) {
-                u.blockers.forEach { x -> UpdateCallout("err", tr("{name} failed", "name" to x.name), x.text, if (x.destination != null && x.destination == here?.route) tr("Reply") else tr("Open chat"), primary = false, onClick = x.destination?.let { d -> { go(d) } }) }
+                u.blockers.forEach { x -> ProjectUpdateCard.blocker(x, here?.route).let { a -> UpdateCallout("err", tr("{name} failed", "name" to x.name), x.text, a.button, primary = false, onClick = act(a)) } }
             }
             if (u.goals.isNotEmpty()) UpdateSection(tr("Goals")) {
                 u.goals.forEach { g ->
@@ -143,7 +139,7 @@ fun ProjectUpdateCardUi(u: ProjectUpdateCard, key: String) {
                             Text(g.value, color = p.text, fontWeight = FontWeight.SemiBold)
                             if (g.of.isNotBlank()) Text(g.of, color = p.faint, fontSize = Type.s12, modifier = Modifier.padding(start = Space.s4))
                         }
-                        g.ratio?.let { UpdateBar(it, if (g.level == "warn") p.warn else if (g.level == "err") p.err else p.ok) }
+                        g.ratio?.let { UpdateBar(it, when (ProjectUpdateCard.barLevel(g.level)) { "warn" -> p.warn; "err" -> p.err; else -> p.ok }) }
                     }
                 }
             }
@@ -157,15 +153,12 @@ fun ProjectUpdateCardUi(u: ProjectUpdateCard, key: String) {
             }
             if (u.work.isNotEmpty()) UpdateSection(tr("In progress"), u.work.size) {
                 u.work.forEach { x ->
-                    UpdateRow(x, bots, go, trailing = {
-                        val (level, label) = when (x.state) { "planned" -> "plan" to tr("To-do"); "asks" -> "warn" to tr("Asks"); else -> "info" to tr("Working") }
-                        UpdatePill(level, label)
-                    })
+                    UpdateRow(x, bots, act(ProjectUpdateCard.row(x, here?.route)), trailing = { ProjectUpdateCard.statePill(x.state).let { UpdatePill(it.level, it.text) } })
                 }
             }
             if (u.decisions.isNotEmpty()) UpdateSection(tr("Decisions")) { u.decisions.forEach { UpdateText(it, p.text, Modifier.fillMaxWidth()) } }
             if (u.replies.isNotEmpty()) UpdateSection(tr("Latest replies"), u.replies.size) {
-                u.replies.forEach { x -> UpdateRow(x, bots, go, trailing = { Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = p.faint, modifier = Modifier.size(16.dp)) }, when_ = x.at?.let { shortTime(it) }.orEmpty()) }
+                u.replies.forEach { x -> UpdateRow(x, bots, act(ProjectUpdateCard.row(x, here?.route)), trailing = { Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = p.faint, modifier = Modifier.size(16.dp)) }, when_ = x.at?.let { shortTime(it) }.orEmpty()) }
             }
             (listOfNotNull(u.quiet) + u.notes).forEach { Text(it, color = p.faint, fontSize = Type.s12, modifier = Modifier.fillMaxWidth().padding(horizontal = Space.s16, vertical = Space.s12)) }
         }
@@ -238,17 +231,15 @@ private fun UpdateText(text: String, color: androidx.compose.ui.graphics.Color, 
 
 /** A row of In progress or Latest replies: its head, its name (a button to its chat), its words, and [trailing]. */
 @Composable
-private fun UpdateRow(x: ProjectUpdateCard.Row, bots: List<Bot>?, go: (String) -> Unit, trailing: @Composable () -> Unit, when_: String = "") {
+private fun UpdateRow(x: ProjectUpdateCard.Row, bots: List<Bot>?, onClick: (() -> Unit)?, trailing: @Composable () -> Unit, when_: String = "") {
     val p = LocalPaper.current
-    val to = x.destination
     Row(
-        Modifier.fillMaxWidth().then(if (to != null) Modifier.clip(Radius.small).clickable(role = Role.Button) { go(to) } else Modifier),
+        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clip(Radius.small).clickable(role = Role.Button, onClick = onClick) else Modifier),
         horizontalArrangement = Arrangement.spacedBy(Space.s12), verticalAlignment = Alignment.Top,
     ) {
         Box(Modifier.size(Space.s24), contentAlignment = Alignment.Center) {
-            val entry = OverviewEntry(id = x.runId.orEmpty(), botId = x.botId, chatId = x.chatId, groupId = x.groupId, name = x.name, state = x.state)
-            if (to == null) Box(Modifier.size(Space.s24).clip(CircleShape).background(p.sunk))
-            else when (val h = Overviews.head(entry, bots)) {
+            when (val h = ProjectUpdateCard.head(x, bots)) {
+                null -> Box(Modifier.size(Space.s24).clip(CircleShape).background(p.sunk))
                 is Overviews.Head.Of -> BotFigure(h.bot.color, h.bot.state, 24, h.bot.outfit)
                 Overviews.Head.Chief -> BotFigure(CHIEF_COLOR, "idle", 24, FigureDef.CHIEF)
                 Overviews.Head.You -> YouHead(24)
@@ -260,7 +251,7 @@ private fun UpdateRow(x: ProjectUpdateCard.Row, bots: List<Bot>?, go: (String) -
                 Text(x.name, color = p.text, fontWeight = FontWeight.SemiBold)
                 if (when_.isNotBlank()) Text(when_, color = p.faint, fontSize = Type.s12)
             }
-            if (x.text.isBlank()) Text(when (x.state) { "planned" -> tr("To-do"); "asks" -> tr("Asks"); else -> tr("Working") }, color = p.muted)
+            if (x.text.isBlank()) Text(ProjectUpdateCard.statePill(x.state).text, color = p.muted)
             else UpdateText(x.text, p.muted, Modifier.fillMaxWidth())
         }
         trailing()

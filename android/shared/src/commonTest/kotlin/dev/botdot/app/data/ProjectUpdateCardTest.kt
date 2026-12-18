@@ -123,4 +123,88 @@ class ProjectUpdateCardTest {
         assertEquals(true, ProjectUpdateCard.stillAsks(row(chat = "c1", run = "r7"), emptyList(), emptyList()), "a question of the Chief's is drawn as recorded")
         assertEquals(true, ProjectUpdateCard.stillAsks(row(bot = "mk"), emptyList(), emptyList()), "no run: as recorded")
     }
+
+    // What a row does when tapped (Android's ProjectUpdateCardUi, iOS's ProjectUpdateCardView), for the chat it is drawn in.
+    @Test fun aNeedsYouRowWithACardOpensItWhileItWaits() {
+        val x = ProjectUpdateCard.Row("infra", null, null, null, "ask9", "Infra Admin", "May I?", "working", null)
+        assertEquals(ProjectUpdateCard.Act("Open card", "bot/infra", reply = false, gone = null), ProjectUpdateCard.need(x, mapOf("ask9" to "bot/infra"), null, null, "bot/infra"),
+            "a card opens where it waits, also from its own chat")
+        assertEquals(ProjectUpdateCard.Act("Open card", "needs", reply = false, gone = null), ProjectUpdateCard.need(x, null, null, null, null), "cards not read yet: Needs you")
+        val gone = ProjectUpdateCard.need(x, emptyMap(), null, null, null)
+        assertEquals("This no longer waits for your OK.", gone.gone)
+        assertEquals(false, gone.acts, "a card that no longer waits has no button")
+    }
+
+    @Test fun aNeedsYouQuestionOpensItsChatOrRepliesInIt() {
+        val asking = Bot(id = "mk", name = "M", description = "", asksValue = Json.parseToJsonElement("""{"text":"Q?","runId":"r7"}"""))
+        val x = ProjectUpdateCard.Row("mk", null, null, "r7", null, "M", "Q?", "working", null)
+        assertEquals(ProjectUpdateCard.Act("Open chat", "bot/mk", reply = false, gone = null), ProjectUpdateCard.need(x, emptyMap(), listOf(asking), null, "chief/c1"))
+        assertEquals(ProjectUpdateCard.Act("Reply", null, reply = true, gone = null), ProjectUpdateCard.need(x, emptyMap(), listOf(asking), null, "bot/mk"), "in its own chat: Reply")
+        val answered = ProjectUpdateCard.need(x, emptyMap(), listOf(asking.copy(asksValue = null)), null, "chief/c1")
+        assertEquals("This no longer waits for you.", answered.gone)
+        assertEquals(false, answered.acts)
+        assertEquals(false, ProjectUpdateCard.need(x.copy(botId = null), emptyMap(), null, null, null).acts, "nowhere to go: no button")
+    }
+
+    @Test fun aBlockerAndARowOpenTheirChat() {
+        val x = ProjectUpdateCard.Row("infra", null, null, "r5", null, "Infra Admin", "No access", "working", null)
+        assertEquals(ProjectUpdateCard.Act("Open chat", "bot/infra", reply = false, gone = null), ProjectUpdateCard.blocker(x, null))
+        assertEquals(ProjectUpdateCard.Act("Reply", null, reply = true, gone = null), ProjectUpdateCard.blocker(x, "bot/infra"))
+        assertEquals(ProjectUpdateCard.Act("", "bot/infra", reply = false, gone = null), ProjectUpdateCard.row(x, "group/g1"))
+        assertEquals(true, ProjectUpdateCard.row(x, "bot/infra").reply)
+        assertEquals(false, ProjectUpdateCard.row(x.copy(botId = null), null).acts)
+    }
+
+    @Test fun aRowsHeadIsItsBotsTheChiefsOrNone() {
+        val bot = Bot(id = "qa", name = "QA", description = "")
+        val u = card(busy)
+        assertEquals(Overviews.Head.Chief, ProjectUpdateCard.head(u.work[0], listOf(bot)))
+        assertEquals(Overviews.Head.Of(bot), ProjectUpdateCard.head(card(quiet).replies.single(), listOf(bot)))
+        assertNull(ProjectUpdateCard.head(card(quiet).work[1], listOf(bot)), "nowhere to go: no head")
+    }
+
+    @Test fun aRouteIsAPlace() {
+        assertEquals(ProjectUpdateCard.Place.Bot("b1"), ProjectUpdateCard.place("bot/b1"))
+        assertEquals(ProjectUpdateCard.Place.Group("g1"), ProjectUpdateCard.place("group/g1"))
+        assertEquals(ProjectUpdateCard.Place.Chief("c1"), ProjectUpdateCard.place("chief/c1"))
+        assertEquals(ProjectUpdateCard.Place.Chief(null), ProjectUpdateCard.place("chief/"))
+        assertEquals(ProjectUpdateCard.Place.Needs, ProjectUpdateCard.place("needs"))
+        assertNull(ProjectUpdateCard.place("bot/"))
+        assertNull(ProjectUpdateCard.place("room/r1"))
+    }
+
+    @Test fun aGoalsBarIsOkUnlessItWarnsOrFails() {
+        assertEquals(listOf("ok", "warn", "err", "ok", "ok"), listOf("ok", "warn", "err", "info", "plan").map { ProjectUpdateCard.barLevel(it) })
+    }
+
+    @Test fun aRunShowsItsCardOnceItFinished() {
+        val run = Run(id = "r", botId = "m", kind = "project-update", status = "success", projectUpdate = "k", updateValue = Json.parseToJsonElement(quiet))
+        assertEquals("Qwotz Development", run.updateCard?.projectName)
+        assertEquals("k", run.updateKey)
+        assertEquals("r", run.copy(projectUpdate = null).updateKey)
+        assertNull(run.copy(status = "error").updateCard, "one that failed shows why")
+    }
+
+    @Test fun aRowInProgressSaysItsStateInAPill() {
+        assertEquals(ProjectUpdateCard.Pill("info", "Working"), ProjectUpdateCard.statePill("working"))
+        assertEquals(ProjectUpdateCard.Pill("plan", "To-do"), ProjectUpdateCard.statePill("planned"))
+        assertEquals(ProjectUpdateCard.Pill("warn", "Asks"), ProjectUpdateCard.statePill("asks"))
+    }
+
+    @Test fun aCardWithNothingButItsPillsDoesNotUnfold() {
+        assertEquals(true, card(quiet).hasBody)
+        val bare = ProjectUpdateCard.of(Json.parseToJsonElement("""{"project":{"id":"p","name":"P"},"pills":[{"level":"ok","text":"Nothing needs you"}]}"""))!!
+        assertEquals(false, bare.hasBody)
+        assertEquals("Project update", bare.subtitle, "no period: what it is")
+        assertTrue(card(quiet).subtitle.startsWith("Update since "))
+    }
+
+    @Test fun theChiefsLineCarriesTheUpdateForItsCard() {
+        val m = ChiefMessage(role = "chief", text = "Project update: Qwotz", projectUpdate = "k1", updateValue = Json.parseToJsonElement(quiet))
+        val line = chiefLine(m, 0, "", emptySet())
+        assertEquals("Qwotz Development", line.update?.projectName)
+        assertEquals("k1", line.updateKey)
+        assertNull(chiefLine(m.copy(pending = true), 0, "", emptySet()).update, "a reply being written has no card")
+        assertNull(chiefLine(m.copy(updateValue = null), 0, "", emptySet()).update, "an older server's: its text")
+    }
 }

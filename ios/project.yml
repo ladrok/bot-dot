@@ -65,7 +65,8 @@ targets:
       properties:
         com.apple.security.application-groups: [group.app.botdot]
         keychain-access-groups: [$(AppIdentifierPrefix)app.botdot]
-        # Apple's push service (ADR 150). An archive for TestFlight and the App Store is exported with "production".
+        # Apple's push service (ADR 150). scripts/ios-archive.sh makes it "production" for TestFlight and the App Store,
+        # as their profiles carry; keep this line as it is.
         aps-environment: development
   # The notification extension (ADR 150): it opens a push's seal with the key the app keeps in their shared Keychain
   # group and shows botdot's words and buttons. Swift alone, without the shared data layer (BotDotNotify/Seal.swift).

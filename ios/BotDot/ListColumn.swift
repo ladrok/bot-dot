@@ -16,6 +16,8 @@ struct ListColumn: View {
     /// The shared rooms' row (its words after the title), nil where this botdot has none.
     let rooms: String?
     let ways: Ways
+    /// A hardware keyboard's digits open the rows (HardwareKeys.swift): each row shows its own.
+    @Environment(\.keypadDigits) private var digits
 
     /// What the list's taps lead to; Home opens each beside the list.
     struct Ways {
@@ -91,7 +93,8 @@ struct ListColumn: View {
             if page.kind != .pinned { heading(page) }
             if !state.isFolded(page: page) {
                 ForEach(Array(page.keys.enumerated()), id: \.element.id) { n, key in
-                    let row = PanelRow(key: key, state: state, figure: figure, shows: shows, active: key.id == active) { ways.open(key) }
+                    let row = PanelRow(key: key, state: state, figure: figure, shows: shows, active: key.id == active,
+                                       number: digits ? Int(state.digitOf(key: key)) : 0) { ways.open(key) }
                     if let drop = ways.drop {
                         row.draggable(key.id)
                             .dropDestination(for: String.self) { ids, _ in dropped(ids, on: i, at: n, drop) }
@@ -186,6 +189,8 @@ struct PanelRow: View {
     let figure: FigureDef?
     let shows: ListWidth.Shows
     let active: Bool
+    /// Its digit (1 to 9), shown while a hardware keyboard opens the rows by it (#2437); 0: none.
+    var number = 0
     let tap: () -> Void
 
     var body: some View {
@@ -208,6 +213,10 @@ struct PanelRow: View {
                                 Text(name).font(.body.weight(.semibold)).lineLimit(1)
                                 // What asks the owner says so in its status line: the dots are for what is only new.
                                 if status.kind != .needs { UnreadDots(unread: unread, color: color) }
+                                if number > 0 {
+                                    Spacer(minLength: 0)
+                                    Text("\(number)").font(.caption.monospaced()).foregroundStyle(.tertiary)
+                                }
                             }
                             if shows == .all {
                                 HStack(spacing: 8) {
@@ -234,12 +243,7 @@ struct PanelRow: View {
         .accessibilityIdentifier("row-" + key.id)
     }
 
-    private var name: String {
-        switch onEnum(of: key) {
-        case .ofBot(let k): k.bot.name
-        case .ofGroup(let k): k.group.name
-        }
-    }
+    private var name: String { KeypadKeyName.of(key) }
 
     private var unread: Int {
         switch onEnum(of: key) {

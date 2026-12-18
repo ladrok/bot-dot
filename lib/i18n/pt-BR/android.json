@@ -433,7 +433,6 @@
     "other": "{n} bots têm"
   },
   "since {time}": "desde {time}",
-  "Nothing is on it yet. Tell the Chief or any bot, for example: ": "Ainda não há nada nele. Diga ao Chefe ou a qualquer bot, por exemplo: ",
   "{bot} will do it when it is free": "{bot} vai fazer quando estiver livre",
   "Asked {bot}": "Pedido a {bot}",
   "its bot": "o bot dele",
@@ -748,7 +747,6 @@
   },
   "Add a tile": "Adicionar bloco",
   "Put on my Board: ": "Coloque no meu Quadro: ",
-  "“Put a shopping list on my board.”": "“Coloque uma lista de compras no meu quadro.”",
   "Waiting on me": "Esperando por mim",
   "No bot waits on you.": "Nenhum bot está esperando você.",
   "{n} comments not sent yet": {

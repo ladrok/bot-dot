@@ -413,7 +413,6 @@
     "other": "dimiliki {n} bot"
   },
   "since {time}": "sejak {time}",
-  "Nothing is on it yet. Tell the Chief or any bot, for example: ": "Belum ada apa-apa di sini. Bilang ke Kepala Staf atau bot mana saja, misalnya: ",
   "{bot} will do it when it is free": "{bot} akan mengerjakannya saat senggang",
   "Asked {bot}": "Sudah diminta ke {bot}",
   "its bot": "botnya",
@@ -704,7 +703,6 @@
   },
   "Add a tile": "Tambah ubin",
   "Put on my Board: ": "Taruh di Papanku: ",
-  "“Put a shopping list on my board.”": "“Taruh daftar belanja di papanku.”",
   "Waiting on me": "Menungguku",
   "No bot waits on you.": "Tidak ada bot yang menunggumu.",
   "{n} comments not sent yet": {

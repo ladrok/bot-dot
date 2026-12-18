@@ -16,6 +16,7 @@ class BoardStore(home: HomeStore) {
     private val scope = MainScope()
     private val desk = BoardDesk(home.store, home.api, scope)
     private val bots = home.store.bots
+    private val tiles = home.store.dashboard
     private val api = home.api
 
     init {
@@ -29,6 +30,14 @@ class BoardStore(home: HomeStore) {
 
     /** The name of the bot [id], for its chat's title when a chat tile opens it; null when the list doesn't know it. */
     fun botName(id: String): String? = bots.value.value?.firstOrNull { it.id == id }?.name
+    /**
+     * The bot a chat block of the tile [tile] opens (Android's TileControls.openChat): the tile's bot, by its id; null
+     * when the tile has none or the list doesn't know it, and the block is not drawn.
+     */
+    fun chatBot(tile: String): Bot? {
+        val id = tiles.value.value?.tiles?.firstOrNull { it.id == tile }?.bot ?: return null
+        return bots.value.value?.firstOrNull { it.id == id }
+    }
     /** The app in front ([on]) or in the background: the Board is read only while it is in front. */
     fun active(on: Boolean) = desk.active(on)
     fun filter(name: String) = desk.filter(name)

@@ -34,18 +34,24 @@ final class SettingsModel {
 
     func setModel(_ id: String) async { try? await store.setModel(id: id) }
     func setEffort(_ id: String) async { try? await store.setEffort(id: id) }
+    func setBackgroundModel(_ id: String) async { try? await store.setBackgroundModel(id: id) }
+    func openModels() async { try? await store.openModels() }
+    func refreshModels() async { try? await store.refreshModels() }
+    func readBots() async { try? await store.readBots() }
     func setAdvanced(_ on: Bool) async { try? await store.setAdvanced(on: on) }
     func setLanguage(_ to: String) async { try? await store.setLanguage(to: to) }
     func setAutoUpdate(_ on: Bool) async { try? await store.setAutoUpdate(on: on) }
     func pick(_ preset: Usage.Preset) async { try? await store.pickUsage(preset: preset) }
 }
 
-/// Settings, as Android's: one flat list, a row per setting and no helper text. Apps; with Advanced on the default
-/// model and reasoning; the language; Usage; Claude's sign-in; Updates with what the waiting version brings; the
+/// Settings, as Android's: one flat list, a row per setting and no helper text. Apps; with Advanced on Models
+/// (ModelSettingsView); the language; Usage; Claude's sign-in; Updates with what the waiting version brings; the
 /// Subscription of a managed account (in Safari); Advanced; botdot's address; the privacy policy (in Safari).
 struct SettingsView: View {
     let app: AppModel
     let home: HomeStore
+    /// The bots' figure, for a bot's settings opened from Models.
+    var figure: FigureDef? = nil
     @State private var model: SettingsModel?
     @State private var saved = false
     @Environment(\.openURL) private var openURL
@@ -95,15 +101,9 @@ struct SettingsView: View {
         }
         if state.advanced || state.showsLanguage {
             Section {
-                if state.advanced {
-                    Picker(tr("Model"), selection: Binding(get: { state.info.settings.defaultModel }, set: { v in Task { await model.setModel(v) } })) {
-                        ForEach(state.models, id: \.id) { Text($0.label).tag($0.id) }
-                    }
-                }
-                if state.showsEffort {
-                    Picker(tr("Reasoning"), selection: Binding(get: { state.info.settings.defaultEffort }, set: { v in Task { await model.setEffort(v) } })) {
-                        ForEach(state.efforts, id: \.id) { Text($0.label).tag($0.id) }
-                    }
+                if let value = state.modelsValue {
+                    NavigationLink { ModelSettingsView(home: home, model: model, figure: figure) } label: { LabeledContent(tr("Models"), value: value) }
+                        .accessibilityIdentifier("models")
                 }
                 if state.showsLanguage {
                     Picker(tr("Language"), selection: Binding(get: { state.language }, set: { v in Task { await model.setLanguage(v) } })) {

@@ -417,6 +417,16 @@ object CompanySetup {
     fun questions(c: Company): List<String> = screens(c).filter { it.screen == "question" }.mapNotNull { it.key }
     fun hasStories(c: Company): Boolean = screens(c).any { it.screen == "stories" }
     fun hasSwot(c: Company): Boolean = screens(c).lastOrNull { it.screen == "review" }?.swot == true
+    /**
+     * Whether going on to [to] starts the SWOT: past the questions and the stories, once the answers it is written from
+     * are all given. It is written once, so one started after the first question kept only that answer (#2383).
+     */
+    fun startsSwot(to: AboutScreen): Boolean = to !is AboutScreen.Question && to != AboutScreen.Stories
+    /**
+     * The SWOT's answer [r] taken over the project shown [now]: its SWOT and the count of facts it adds to, so what
+     * was saved while it was written stays (#2383).
+     */
+    fun withSwot(now: Company?, r: Company): Company = if (now != null && now.id == r.id) now.copy(swot = r.swot, facts = r.facts) else r
     /** The question screen of [key], with its words and its basis, or null. */
     fun questionScreen(c: Company, key: String): SetupScreen? = screens(c).firstOrNull { it.screen == "question" && it.key == key }
 

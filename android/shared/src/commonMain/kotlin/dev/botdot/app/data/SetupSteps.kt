@@ -357,7 +357,7 @@ class SetupSteps internal constructor(
         local.update { l -> if (l.swotting) { go = false; l } else { go = true; l.copy(swotting = true) } }
         if (!go) return
         scope.launch {
-            try { store.tookProject(api.companySwot()) } catch (e: CancellationException) { throw e } catch (_: Exception) {}
+            try { val r = api.companySwot(); store.tookProject(CompanySetup.withSwot(company(), r)) } catch (e: CancellationException) { throw e } catch (_: Exception) {}
             finally { local.update { it.copy(swotting = false) } }
         }
     }
@@ -420,7 +420,7 @@ class SetupSteps internal constructor(
         // answer to that ask can't put back the project without this answer.
         save(CompanySetup.patchAbout(next)) { it.copy(about = next) }
         val then = CompanySetup.after(c, AboutScreen.Question(i), delivery(c, features()))
-        if (then == AboutScreen.Stories) local.update { it.copy(screen = then) } else leave(c, then)
+        if (CompanySetup.startsSwot(then)) leave(c, then) else local.update { it.copy(screen = then) }
     }
 
     /** The "<who>" of the stories tapped: its chooser opens or closes. */

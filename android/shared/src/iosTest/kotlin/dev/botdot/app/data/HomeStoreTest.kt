@@ -11,7 +11,7 @@ import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 import kotlinx.io.files.SystemTemporaryDirectory
 
-/** Home on the iPhone (HomeStore, HomeState, BoardStore): the folded categories, Allow and No, a chat tile's bot. */
+/** Home on the iPhone (HomeStore, HomeState, BoardStore): the folded categories, Allow and No, Connect, a chat tile's bot. */
 class HomeStoreTest {
     private fun bot(id: String, name: String, group: String = "", running: Boolean = false, pinned: Int = 0) =
         Api.JSON.decodeFromString(Bot.serializer(), """{"id":"$id","name":"$name","group":"$group","running":$running,"pinned":$pinned}""")
@@ -84,6 +84,51 @@ class HomeStoreTest {
         val board = BoardStore(home)
         assertEquals("Keeper", board.botName("keeper"))
         assertNull(board.botName("gone"))
+        board.close()
+    }
+
+    private fun connectCard(verb: String = AskAct.CONNECT) = Ask("a1", kind = "connect-app",
+        actValue = kotlinx.serialization.json.buildJsonObject { put("verb", kotlinx.serialization.json.JsonPrimitive(verb)); if (verb == AskAct.OPEN) put("screen", kotlinx.serialization.json.JsonPrimitive(AskAct.CONNECTORS)) })
+
+    /** A missing app's Connect on a Needs you row (#2436), as Android's ConnectAsks: the sign-in page for the browser, then its button again. */
+    @Test fun connectOnARowOpensTheSignInAndSaysWhereItStands() = runTest {
+        val server = FakeServer { t ->
+            if (t.method == "POST" && t.path == "/api/asks/a1/connect") 200 to """{"redirectUrl":"https://sign.in/gmail"}""" else 200 to "{}"
+        }
+        val home = HomeStore(server.api)
+        home.store.version.set(VersionInfo(features = listOf(CONNECT_CARDS)))
+        home.store.needs.set(Needs(asks = listOf(connectCard())))
+        assertEquals(NeedsRows.Press.Page("https://sign.in/gmail"), home.connect("a1"))
+        assertTrue(server.posts().any { it.path == "/api/asks/a1/connect" })
+    }
+
+    @Test fun aRefusedConnectReadsWhatWaitsAgainAndAnOlderBotdotOrOpenAppsOpensTheAppsScreen() = runTest {
+        val refused = FakeServer { t -> if (t.method == "POST") 502 to """{"error":"Composio is down"}""" else 200 to "{}" }
+        val home = HomeStore(refused.api)
+        home.store.version.set(VersionInfo(features = listOf(CONNECT_CARDS)))
+        home.store.needs.set(Needs(asks = listOf(connectCard())))
+        assertEquals(NeedsRows.Press.Done, home.connect("a1"))
+        val sent = refused.sent()
+        val post = sent.indexOfFirst { it.method == "POST" }
+        assertTrue(post >= 0 && sent.drop(post + 1).any { it.method == "GET" }, "needs read again after it: ${sent.map { it.method + " " + it.path }}")
+
+        val older = HomeStore(Api("https://127.0.0.1:9"))
+        older.store.needs.set(Needs(asks = listOf(connectCard())))
+        assertEquals(NeedsRows.Press.Apps, older.connect("a1"), "a botdot without connect cards")
+        older.store.version.set(VersionInfo(features = listOf(CONNECT_CARDS)))
+        older.store.needs.set(Needs(asks = listOf(connectCard(AskAct.OPEN))))
+        assertEquals(NeedsRows.Press.Apps, older.connect("a1"), "Open Apps")
+        assertEquals(NeedsRows.Press.Done, older.connect("gone"), "a card no longer there")
+    }
+
+    @Test fun aChatBlockOpensItsTilesBot() {
+        val home = HomeStore(Api("https://127.0.0.1:9"))
+        home.store.bots.set(listOf(bot("keeper", "Keeper")))
+        home.store.dashboard.set(Dashboard(tiles = listOf(Tile(id = "t1", bot = "keeper"), Tile(id = "t2"))))
+        val board = BoardStore(home)
+        assertEquals("Keeper", board.chatBot("t1")?.name)
+        assertNull(board.chatBot("t2"))
+        assertNull(board.chatBot("gone"))
         board.close()
     }
 }

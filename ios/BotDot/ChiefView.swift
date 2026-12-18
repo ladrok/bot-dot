@@ -64,7 +64,7 @@ private struct ChiefChat: View {
     let onBot: (ChiefDesk.ChipBot) -> Void
     let onFile: (DocumentView.Opening) -> Void
     @Environment(\.answerViews) private var views
-    /// Needs you, for the cards a message names (ADR 252): made once a message of this chat names one.
+    /// What waits for the owner's OK in this chat: at its end, and under a message that names it (ADR 252, ChatNeedsView).
     @State private var needs: NeedsYouModel?
     @State private var atBottom = true
     @State private var sentAt = 0
@@ -159,6 +159,8 @@ private struct ChiefChat: View {
                             .frame(maxWidth: .infinity, alignment: .trailing)
                         }
                         if let sent = s.sent { Mine(text: sent.text, files: sent.attachments, waiting: true) }
+                        // What a message names stands under it, not again here; a new, empty chat shows none, as on Android.
+                        if !s.messages.isEmpty || s.sent != nil { ChatNeedsView(model: needs) }
                     } else if let failed = model.state?.failed {
                         VStack(spacing: 12) {
                             Text(failed).foregroundStyle(.secondary).multilineTextAlignment(.center)
@@ -217,25 +219,19 @@ private struct ChiefChat: View {
                 }
             }
         }
-        .task(id: namesCards) {
-            guard namesCards, needs == nil else { return }
-            let made = NeedsYouModel(home: home)
-            made.start()
-            needs = made
-        }
-        .onDisappear { needs?.stop(); needs = nil }
+        .chatNeeds(home: home, chat: "chief", names: namedIds, model: $needs)
         .navigationDestination(isPresented: $skills) { SkillsView(home: home) }
     }
 
     /// A message's row: its conversation and its place in the whole chat.
     private func rowId(_ index: Int32) -> String { "\(model.state?.chatId ?? "new")-\(index)" }
 
-    /// A message of the chat names a card of Needs you.
-    private var namesCards: Bool { model.state?.messages.contains { !$0.cards.isEmpty } == true }
+    /// The cards the messages of the chat name (NamedCards.all): they stand under those messages, not at its end.
+    private var namedIds: [String] { NamedCards.shared.all(lists: model.state?.messages.map { $0.cards } ?? []).sorted() }
 
-    /// The cards of Needs you [ids] name, as Needs you has them now.
+    /// The cards of Needs you [ids] name, as this chat has them now, one answered here faded.
     private func named(_ ids: [String]) -> [NeedsCard] {
-        guard !ids.isEmpty, let cards = needs?.state?.cards else { return [] }
+        guard !ids.isEmpty, let cards = needs?.state?.named else { return [] }
         return NamedCards.shared.of(cards: cards, ids: ids)
     }
 

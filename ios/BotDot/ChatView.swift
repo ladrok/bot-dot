@@ -31,6 +31,8 @@ struct ChatView: View {
     @State private var sentAt = 0
     /// The run a jump went to, marked for a moment (NewReplies).
     @State private var marked: String?
+    /// What waits for the owner's OK in this chat: at its end, and under a reply that names it (ChatNeedsView).
+    @State private var needs: NeedsYouModel?
     @FocusState private var focused: Bool
 
     /// [words]: what its box starts with (a standup's Reply); nil, the box as it was.
@@ -80,12 +82,21 @@ struct ChatView: View {
         .modifier(NoticeOverlay(notice: model.voice?.notice.text, count: model.voice?.notice.count ?? 0))
         .task { model.start() }
         .onDisappear { model.stop() }
+        .chatNeeds(home: home, chat: botId, names: namedHere.values.flatMap { $0 }.sorted(), model: $needs)
     }
 
-    /// An empty chat (#727): its head and name, the box under them, its jobs under the box.
+    /// The cards each reply names (NamedCards.ofRuns), by its run's id.
+    private var namedHere: [String: [String]] { NamedCards.shared.ofRuns(runs: model.state?.runs.map { $0.run } ?? []) }
+
+    /// An empty chat (#727): its head and name, the box under them, its jobs under the box; what waits above them.
     private func empty(_ s: BotChatState) -> some View {
         EmptyChatView(name: s.bot?.name ?? name, color: s.bot?.color, state: s.bot?.state ?? "idle", outfit: s.bot?.outfit, jobs: s.jobs, onJob: model.runJob) {
             Composer(box: model, placeholder: model.placeholder, focused: $focused) { sentAt += 1 }
+        }
+        .safeAreaInset(edge: .top) {
+            if needs?.state?.cards.isEmpty == false {
+                ScrollView { ChatNeedsView(model: needs).padding() }.scrollBounceBehavior(.basedOnSize).frame(maxHeight: 420)
+            }
         }
     }
 
@@ -136,6 +147,7 @@ struct ChatView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 14) {
                     if let s = model.state {
+                        let named = namedHere
                         Color.clear.frame(height: 1).onAppear { model.loadOlder() }
                         ForEach(s.runs.reversed(), id: \.run.id) { r in
                             RunRow(view: r, isNew: r.run.id == s.newFirst, paths: s.opensFiles && r.run.linkFilePaths, stops: model.state?.boxStops == false, onStop: { model.stopRun(r.run.id) },
@@ -158,9 +170,11 @@ struct ChatView: View {
                                 }
                                 .modifier(Marked(on: marked == r.run.id))
                                 .id(r.run.id)
+                            ChatNamedCardsView(ids: named[r.run.id] ?? [], model: needs) // the cards it names, to answer here (ADR 252)
                         }
                         waits(s)
                         if let sent = s.sent { Mine(text: sent.text, files: sent.attachments, waiting: true) }
+                        ChatNeedsView(model: needs) // what a reply names stands under it, not again here
                     } else {
                         ProgressView().frame(maxWidth: .infinity)
                     }

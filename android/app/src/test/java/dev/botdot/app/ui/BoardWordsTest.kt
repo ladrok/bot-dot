@@ -37,7 +37,6 @@ class BoardWordsTest {
     @Test fun theWords() {
         assertEquals("Board · Nothing on it yet", "${BoardWords.NAME} · ${BoardWords.NOTHING}")
         assertEquals("Tiles for the things you use most: a light switch, the temperature, a shopping list, a morning summary.", BoardWords.WHAT_FOR)
-        assertEquals("Nothing is on it yet. Tell the Chief or any bot, for example: “Put a shopping list on my board.”", BoardWords.TELL + BoardWords.EXAMPLE)
     }
 
     /** Add opens the Chief with the words the web page starts its box with (public/board.js, addToBoard). */

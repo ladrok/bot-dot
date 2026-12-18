@@ -1,3 +1,4 @@
+import ImageIO
 import PhotosUI
 import SwiftUI
 import BotdotShared
@@ -136,14 +137,17 @@ struct FeedbackView: View {
         }
     }
 
-    /// The picked screenshots, each checked by the shared layer's rule (a PNG, JPEG or WebP picture, at most 5 MB).
+    /// The picked screenshots, each checked by the shared layer's rule (a PNG, JPEG or WebP picture, at most 5 MB); a
+    /// picture over 5 MB is first scaled down to 2560 px and made a JPEG, as Android's, so a large photo still goes; on
+    /// the iPhone a photo in another format (HEIC, the camera's) is made a JPEG the same way, so it goes too.
     private func read(_ items: [PhotosPickerItem]) async {
         guard !items.isEmpty else { return }
         var refused: [String] = []
         let before = shots.count // numbered from the ones held before this pick: those accepted now count once
         for (i, item) in items.enumerated() {
             if shots.count >= Int(Feedback.shared.SHOTS_MAX) { refused.append(Feedback.shared.TOO_MANY); break }
-            let data = try? await item.loadTransferable(type: Data.self)
+            var data = try? await item.loadTransferable(type: Data.self)
+            if let picked = data { data = await Task.detached { Self.shrunk(picked) }.value }
             let name = Feedback.shared.shotName(existing: Int32(before), index: Int32(i))
             if let no = Feedback.shared.refusal(name: name, bytes: data.map(bytes)) { refused.append(no) } else if let data { shots.append(data) }
         }
@@ -163,6 +167,24 @@ struct FeedbackView: View {
     }
 
     private func bytes(_ data: Data) -> KotlinByteArray { bytesOf(data: data) }
+
+    /// The longest side a picture over the front door's limit is scaled down to before it is sent.
+    nonisolated static let shotSide = 2560
+
+    /// [data] as it is sent: itself when the shared rule takes it as it is, else at most [shotSide] on its longest
+    /// side as a JPEG; itself again if that can't be made (the rule then says why).
+    nonisolated static func shrunk(_ data: Data) -> Data {
+        if data.count <= Int(Feedback.shared.SHOT_BYTES), Feedback.shared.pictureType(b: bytesOf(data: data)) != nil { return data }
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return data }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: shotSide,
+        ]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
+              let jpeg = UIImage(cgImage: image).jpegData(compressionQuality: 0.85) else { return data }
+        return jpeg
+    }
 }
 
 /// My reports (#1568, ADR 259): what the owner sent to the developers and where each report stands (Sent, Seen, Fixed,

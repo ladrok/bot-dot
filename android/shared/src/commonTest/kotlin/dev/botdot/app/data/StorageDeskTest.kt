@@ -31,9 +31,11 @@ class StorageDeskTest {
             assertEquals(listOf("bots", "caches"), groups.map { it.id }, "a group with nothing in it is left out")
             assertEquals("big.zip", largest.single().name)
             assertTrue(largest.single().deletable)
+            assertEquals(listOf("bots" to 2f / 3, "caches" to 1f / 3), bar.map { it.id to it.share }, "the bar: each group's share")
         }
         assertFalse(desk.back(), "at the groups: the screen goes")
         desk.open("bots")
+        assertTrue(desk.state.value.bar.isEmpty(), "no bar inside a folder")
         assertEquals(listOf("Ada"), desk.state.value.rows.map { it.name })
         assertFalse(desk.state.value.rows.single().deletable, "a whole bot's folder is never deleted from here")
         desk.open("Ada")

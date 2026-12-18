@@ -31,6 +31,7 @@ struct SkillsView: View {
             if let s = model?.state, s.loaded {
                 if let error = s.error { Text(error).foregroundStyle(.red) }
                 Section {
+                    Text(tr("Instructions a bot loads when a task needs them. Choose which bots get which in each bot's settings, and the Chief's in its settings.")).font(.subheadline).foregroundStyle(.secondary)
                     if s.library.isEmpty { Text(tr("Your library is empty. Ask the Chief to make or import one.")).foregroundStyle(.secondary) }
                     ForEach(s.library, id: \.name) { k in
                         NavigationLink { detail(k) } label: {

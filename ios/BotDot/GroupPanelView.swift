@@ -146,7 +146,7 @@ private struct AddBots: View {
                     }
                 }
             }
-            .navigationTitle(tr("Add a bot"))
+            .navigationTitle(model.state?.group.map { $0.team != nil ? tr("Add to {team}", ["team": $0.name]) : tr("Add a bot") } ?? tr("Add a bot"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } }

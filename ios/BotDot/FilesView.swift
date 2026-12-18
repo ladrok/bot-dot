@@ -146,7 +146,11 @@ struct FilesView: View {
             case .pcAway:
                 ContentUnavailableView(tr("Your own PC is away."), systemImage: "desktopcomputer")
             case .gone:
-                ContentUnavailableView(tr("This folder is gone."), systemImage: "folder.badge.questionmark")
+                ContentUnavailableView {
+                    Label(tr("This folder is gone."), systemImage: "folder.badge.questionmark")
+                } actions: {
+                    Button(tr("Back to the top")) { model.files.go(place: s.place) }.accessibilityIdentifier("back-to-top")
+                }
             case .failed:
                 ContentUnavailableView(s.failedWords, systemImage: "exclamationmark.triangle")
             case .loading:

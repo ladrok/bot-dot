@@ -108,7 +108,10 @@ struct ShareView: View {
         Button { send(to: p.id) } label: {
             HStack(spacing: 12) {
                 Circle().fill(Color(hex: p.color)).frame(width: 28, height: 28)
-                Text(p.name)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(p.name)
+                    if !p.line.isEmpty { Text(p.line).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
+                }
                 Spacer(minLength: 0)
                 if sending == p.id { ProgressView() }
             }

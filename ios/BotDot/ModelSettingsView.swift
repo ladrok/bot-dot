@@ -112,7 +112,7 @@ private struct ModelPickerLink: View {
     }
 }
 
-private struct ModelPickerList: View {
+struct ModelPickerList: View {
     let title: String
     let selected: String
     let options: [Option]

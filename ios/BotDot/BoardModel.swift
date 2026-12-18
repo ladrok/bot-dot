@@ -9,10 +9,13 @@ import BotdotShared
 final class BoardModel {
     private(set) var state: BoardState?
     let store: BoardStore
+    /// The apps on the Board (ADR 353): their cards' frames and menus, on Home's Store.
+    let apps: AppDesk
     private var watching: Kotlinx_coroutines_coreJob?
 
     init(home: HomeStore) {
         store = BoardStore(home: home)
+        apps = AppDesk(store: home.store, api: home.api)
     }
 
     /// Starts it at the screen's [width] (its columns): the width's changes after come through [width(_:)].

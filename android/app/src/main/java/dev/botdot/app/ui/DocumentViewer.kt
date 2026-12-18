@@ -334,7 +334,7 @@ private fun ViewerScreen(req: DocViewer.Request, onBack: () -> Unit) {
             }
             // An app's page in full screen is the same app as its card (ADR 353): handed the data, its saves kept. An older version shown, or the Chief's page, keeps nothing.
             DocumentView.Pane.INTERACTIVE -> InteractiveFrame(site!!, values, onDownload = download,
-                hold = req.page?.takeIf { dev.botdot.app.data.AppCards.shows(server?.features) && it.botId != Pages.CHIEF && site.shown == site.current }?.let { AppHold(app.store.appData, it.botId, it.slug) })
+                hold = req.page?.takeIf { dev.botdot.app.data.AppCards.holdsPage(server?.features, it.botId, site) }?.let { AppHold(app.store.appData, it.botId, it.slug) })
             DocumentView.Pane.PDF -> PdfPages(req.src, req.name, noPreview)
             DocumentView.Pane.NO_PREVIEW -> noPreview()
             DocumentView.Pane.IMAGE -> Box(Modifier.fillMaxSize().padding(Space.s12), contentAlignment = Alignment.Center) {

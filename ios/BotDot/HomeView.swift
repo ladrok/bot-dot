@@ -61,6 +61,7 @@ struct HomeView: View {
         .environment(\.tileTicks, home.home.store.tileTicks)
         .environment(\.projectUpdateWays, updateWays)
         .heldLines(held, home: home.home) // the lines above a chat's message box (HeldLinesView)
+        .environment(\.appDesk, home.apps)
         // The first run's question for the Chief's name: Save, or Skip to keep "Chief of Staff".
         .alert(ChiefName.shared.question, isPresented: $asking) {
             TextField(ChiefName.shared.role, text: $name).onChange(of: name) { _, n in if n.count > Int(ChiefName.shared.MAX) { name = String(n.prefix(Int(ChiefName.shared.MAX))) } }

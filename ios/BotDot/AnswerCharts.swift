@@ -62,8 +62,7 @@ private struct ChartBody: View {
         case "gauge": GaugeView(n: n)
         case "pie": PieView(n: n)
         case "scatter": ScatterView(n: n)
-        // A heatmap's grid comes with the long tail (#2337); until then its numbers, as its Data shows them (ios/README.md).
-        case "heatmap": if let t = n.dataTable() { DataGrid(t: t) }
+        case "heatmap": HeatmapGrid(n: n)
         default: EmptyView()
         }
     }

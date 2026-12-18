@@ -462,5 +462,31 @@ class AnswerViewTest {
     @Test fun theNumbersOfAHeatmapAreReadAsATable() {
         val r = assertIs<ViewResult.Drawn>(views.validate("""{"alt":"A","root":{"type":"heatmap","title":"Visits","rows":["Mon","Tue"],"columns":["9","12"],"values":[[1,null],[2.5,0]],"unit":"v","source":"s"}}"""))
         assertEquals(ViewTable("Visits", listOf("", "9", "12"), listOf(listOf("Mon", "1 v", ""), listOf("Tue", "2.5 v", "0 v"))), r.root.dataTable())
+        // the grid reads the same numbers, an empty cell as null, and for Swift as NaN
+        assertEquals(listOf(listOf(1.0, null), listOf(2.5, 0.0)), ViewTail.heatValues(r.root))
+        val heat = ViewTail.heatGrid(r.root)
+        assertEquals(1.0, heat.values[0][0]); assertTrue(heat.values[0][1].isNaN()); assertTrue(heat.shades[0][1].isNaN())
+        assertEquals(listOf(0.4, 1.0, 0.0), listOf(heat.shades[0][0], heat.shades[1][0], heat.shades[1][1]))
+    }
+
+    @Test fun aTreesACalendarsAndAKanbansListsAreReadForSwift() {
+        val tree = assertIs<ViewResult.Drawn>(views.validate("""{"alt":"A","root":{"type":"tree","items":[{"text":"a"},{"text":"b","depth":3}]}}""")).root
+        assertEquals(listOf("a" to 0, "b" to 1), ViewTail.tree(tree).map { it.item.text("text") to it.depth })
+        val cal = assertIs<ViewResult.Drawn>(views.validate("""{"alt":"A","root":{"type":"calendar","month":"2026-12","events":[{"date":"2026-12-24","title":"b"},{"date":"2026-12-03","title":"a"}]}}""")).root
+        assertEquals(listOf("a", "b"), ViewTail.events(cal).map { it.text("title") })
+        val board = assertIs<ViewResult.Drawn>(views.validate("""{"alt":"A","root":{"type":"kanban","columns":[{"title":"To do","cards":[{"title":"x","tone":"warn"}]},{"title":"Done","cards":[]}]}}""")).root
+        assertEquals(listOf("To do" to listOf("x"), "Done" to emptyList()), ViewTail.columns(board).map { c -> c.title to c.cards.map { it.text("title") } })
+    }
+
+    @Test fun aDayFindsItsEventsByItsDateAndAnAlertIsAWarningUnlessItNamesAKnownTone() {
+        assertEquals("2026-03-07", ViewTail.dayOf(ViewTail.month("2026-03")!!, 7))
+        assertEquals("good", ViewTail.alertTone("good"))
+        assertEquals("warn", ViewTail.alertTone("pink"))
+        assertEquals("warn", ViewTail.alertTone(null))
+    }
+
+    @Test fun aChoiceOfAPollPostsItsOwnWordsAsAButtonOfThatLabel() {
+        assertEquals("Tuesday", ViewTail.choice("Tuesday"))
+        assertEquals(200, ViewTail.choice("x".repeat(300)).length)
     }
 }

@@ -104,6 +104,26 @@ class GroupChatTalkTest {
         assertEquals("Ship it?", chat.state.value.rows.single().message?.message?.text)
     }
 
+    @Test fun anAnswerViewsSendGoesAsTheOwnersOwnMessageWithItsKeyAndTheChatReadsItAfterTheReply() = runTest {
+        var sent = false
+        val first = listOf(message("m1", "Plan it", "2026-11-14T09:00:00Z"), reply("r1", "b1", "Budget?", "2026-11-14T09:01:00Z"))
+        val fake = FakeBotdot { a ->
+            when {
+                a.method == "POST" && a.path == "/group-chats/g1/messages" -> { sent = true; 200 to message("m2", "Budget: 500", "2026-11-14T09:02:00Z") }
+                a.path == "/group-chats/g1/chat" -> 200 to page(if (sent) first + message("m2", "Budget: 500", "2026-11-14T09:02:00Z") else first)
+                else -> 404 to "{}"
+            }
+        }
+        val (_, chat) = chat(fake)
+        chat.start()
+        until("the chat is read") { chat.state.value.rows.size == 2 }
+        assertTrue(chat.state.value.viewChat.isNewest("r1"), "the member's reply is the one a view answers")
+        assertTrue(chat.sendView("Budget: 500", "k-view"))
+        val post = fake.asked().single { it.method == "POST" }
+        assertTrue("\"text\":\"Budget: 500\"" in post.body && "\"key\":\"k-view\"" in post.body, post.body)
+        until("the chat reads it after the reply") { chat.state.value.viewChat.mine("r1") == listOf("Budget: 500") }
+    }
+
     @Test fun eachMembersTurnHasItsLineAndItsReplyStandsUnderItsName() = runTest {
         var done = false
         val fake = FakeBotdot { a ->

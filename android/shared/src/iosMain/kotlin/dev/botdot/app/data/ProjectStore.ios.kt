@@ -72,7 +72,8 @@ class ProjectStore(private val home: HomeStore) {
         desk.editTodo(id, ProjectTodo.Edit(text, bot, due, repeat, stopRepeat))
     /** A quick pick over an item's When sheet (Tomorrow, Next week, No date, Stop repeating). */
     @Throws(Exception::class) suspend fun quickEditTodo(id: String, quick: ProjectTodo.Quick): Boolean = desk.editTodo(id, ProjectTodo.quickEdit(quick))
-    @Throws(Exception::class) suspend fun addTodo(typed: String, who: String?, due: String?, repeat: Repeat?): Boolean = desk.addTodo(typed, who, due, repeat)
+    /** Add a task that also reads a day or a rhythm at the end of [typed] (#1890); the words the owner [dropped] stay text. */
+    @Throws(Exception::class) suspend fun addTyped(typed: String, who: String?, due: String?, repeat: Repeat?, dropped: String): Boolean = desk.addTyped(typed, who, due, repeat, dropped)
 
     fun offered(team: String): List<Bot> = desk.offered(team)
     fun newBotWords(team: String?): String = desk.newBotWords(team)

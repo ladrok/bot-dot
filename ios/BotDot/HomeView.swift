@@ -57,6 +57,7 @@ struct HomeView: View {
     var body: some View {
         withSheets
         .environment(\.tileTicks, home.home.store.tileTicks)
+        .environment(\.projectUpdateWays, updateWays)
         // The first run's question for the Chief's name: Save, or Skip to keep "Chief of Staff".
         .alert(ChiefName.shared.question, isPresented: $asking) {
             TextField(ChiefName.shared.role, text: $name).onChange(of: name) { _, n in if n.count > Int(ChiefName.shared.MAX) { name = String(n.prefix(Int(ChiefName.shared.MAX))) } }
@@ -271,6 +272,22 @@ struct HomeView: View {
         path.append(GroupRoute(groupId: id, name: state.groups?.first { $0.id == id }?.name ?? ""))
     }
 
+    /// Where a project update's rows open (Android's ProjectUpdateWays): a route of the chats or Needs you, and a project's page.
+    private var updateWays: ProjectUpdateWays {
+        let state = home.state
+        return ProjectUpdateWays(bots: state?.bots, groups: state?.groups, cards: state?.cards, figure: home.figure,
+                                 open: { route in
+                                     guard let state, let place = ProjectUpdateCard.companion.place(route: route) else { return }
+                                     switch onEnum(of: place) {
+                                     case .bot(let b): openBot(b.id, state)
+                                     case .group(let g): openGroup(g.id, state)
+                                     case .chief(let c): path.append(ChiefRoute(chatId: c.chatId))
+                                     case .needs: path.append(Route.needs)
+                                     }
+                                 },
+                                 project: { path.append(ProjectRoute(id: $0)) })
+    }
+
     private func endCatchUp() {
         if let showing { home.home.opened(what: showing) }
     }
@@ -303,6 +320,7 @@ struct HomeView: View {
             }
         }
         .navigationDestination(for: ChiefRoute.self) { r in ChiefView(home: home.home, chatId: r.chatId).catchUpOpened(CatchUp.OpenedChief.shared, showing: $showing) }
+        .navigationDestination(for: ProjectRoute.self) { r in ProjectView(home: home.home, id: r.id, figure: home.figure) }
         .navigationDestination(for: GroupRoute.self) { r in GroupChatView(home: home.home, groupId: r.groupId, name: r.name, figure: home.figure) }
         .navigationDestination(for: RoomChatRoute.self) { r in RoomChatView(rooms: home.rooms, id: r.id, figure: home.figure) }
             .toolbar { toolbar }
@@ -505,6 +523,8 @@ struct ContactRow: View {
 struct NeedsYou: View {
     let waiting: [Waiting]
     let figure: FigureDef?
+    /// The account's bots, whose heads stand beside the questions (Overviews.head).
+    var bots: [Bot]? = nil
     /// Allow or No on a row that asks for a permission, answered here as on Android; the rest open Needs you.
     var onAnswer: (String, Bool) -> Void = { _, _ in }
     /// On a project's board (overview-board, ADR 245): the questions in its chats, each opening its chat, and the cards
@@ -518,7 +538,7 @@ struct NeedsYou: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(tr("Needs you")).font(.headline)
-            if !questions.isEmpty { OverviewRows(items: questions, empty: nil, onOpen: onQuestion, onAnswer: onCardAnswer) }
+            if !questions.isEmpty { OverviewRows(items: questions, bots: bots, figure: figure, empty: nil, onOpen: onQuestion, onAnswer: onCardAnswer) }
             ForEach(asks, id: \.id) { a in Text(Overviews.shared.askText(a: a)).font(.subheadline).lineLimit(2) }
             ForEach(Array(waiting.enumerated()), id: \.offset) { _, w in
                 HStack(spacing: 8) {

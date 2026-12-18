@@ -69,18 +69,17 @@ import dev.botdot.app.answerview.Held
 import dev.botdot.app.answerview.ViewBubble
 import dev.botdot.app.answerview.ViewDrafts
 import dev.botdot.app.answerview.ViewForm
+import dev.botdot.app.answerview.ViewInputs
 import dev.botdot.app.answerview.ViewNode
 import dev.botdot.app.answerview.number
 import dev.botdot.app.answerview.text
 import dev.botdot.app.data.tr
 import kotlinx.coroutines.delay
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
-import kotlin.math.roundToInt
 
 /*
  * The inputs and actions of answer views (#1628, ADR 265), drawn from the same catalog and the same `sends` cases as the web
@@ -155,8 +154,6 @@ private fun Labelled(label: String, shown: String? = null, group: Boolean = fals
     }
 }
 
-private fun JsonElement.asText() = (this as? JsonPrimitive)?.content.orEmpty()
-
 /** One input of a view, by its type, with its label for TalkBack. */
 @Composable
 internal fun ViewInput(n: ViewNode, path: String) {
@@ -170,37 +167,36 @@ internal fun ViewInput(n: ViewNode, path: String) {
     val unit = n.text("unit")
     when (n.type) {
         "text-input", "textarea" -> Field(
-            (held as Held.Text).v, { set(JsonPrimitive(it.take(if (n.type == "textarea") 2000 else 200))) }, Modifier.fillMaxWidth().semantics { contentDescription = label }, enabled = on,
+            (held as Held.Text).v, { set(ViewInputs.typed(n, it)) }, Modifier.fillMaxWidth().semantics { contentDescription = label }, enabled = on,
             label = { Text(label) }, placeholder = n.text("placeholder")?.let { ph -> { Text(ph) } },
             singleLine = n.type == "text-input", minLines = if (n.type == "textarea") 3 else 1, maxLines = if (n.type == "textarea") 8 else 1,
         )
         "number" -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
             // What is typed stays as typed ("1." on the way to "1.5"); the form reads it as a number.
-            Field(raw?.asText() ?: (held as Held.Num).v?.let { viewNumberText(it) }.orEmpty(), { set(JsonPrimitive(it.take(24))) }, Modifier.weight(1f, fill = false).widthIn(max = 240.dp).semantics { contentDescription = label }, enabled = on,
+            Field(ViewInputs.numberBox(n, raw), { set(ViewInputs.numberTyped(it)) }, Modifier.weight(1f, fill = false).widthIn(max = 240.dp).semantics { contentDescription = label }, enabled = on,
                 label = { Text(label) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
             if (!unit.isNullOrEmpty()) Text(unit, color = p.muted, fontSize = Type.s14)
         }
         "slider" -> {
             val (lo, hi) = ViewForm.ends(n)
             val v = (held as Held.Num).v ?: lo
-            val step = n.number("step")?.takeIf { it > 0 }
+            val step = ViewInputs.step(n)
             Labelled(label, ViewForm.valueOf(n, raw)) {
-                Slider(v.toFloat(), { x -> set(JsonPrimitive(snap(x.toDouble(), lo, hi, step))) }, Modifier.semantics { contentDescription = label; stateDescription = ViewForm.valueOf(n, raw) }, enabled = on,
-                    valueRange = lo.toFloat()..hi.toFloat(), steps = stepsOf(lo, hi, step), colors = sliderColors())
+                Slider(v.toFloat(), { x -> set(JsonPrimitive(ViewInputs.snap(x.toDouble(), lo, hi, step))) }, Modifier.semantics { contentDescription = label; stateDescription = ViewForm.valueOf(n, raw) }, enabled = on,
+                    valueRange = lo.toFloat()..hi.toFloat(), steps = ViewInputs.stops(lo, hi, step), colors = sliderColors())
             }
         }
         "range" -> {
             val (lo, hi) = ViewForm.ends(n)
             val span = held as Held.Span
-            val step = n.number("step")?.takeIf { it > 0 }
+            val step = ViewInputs.step(n)
             Labelled(label, ViewForm.valueOf(n, raw)) {
-                fun pair(a: Double, b: Double) = set(JsonArray(listOf(JsonPrimitive(a), JsonPrimitive(b))))
                 val from = tr("{label}, from", "label" to label)
                 val to = tr("{label}, to", "label" to label)
-                Slider(span.low.toFloat(), { x -> val a = snap(x.toDouble(), lo, hi, step); pair(a, maxOf(a, span.high)) }, Modifier.semantics { contentDescription = from; stateDescription = viewNumberText(span.low) }, enabled = on,
-                    valueRange = lo.toFloat()..hi.toFloat(), steps = stepsOf(lo, hi, step), colors = sliderColors())
-                Slider(span.high.toFloat(), { x -> val b = snap(x.toDouble(), lo, hi, step); pair(minOf(span.low, b), b) }, Modifier.semantics { contentDescription = to; stateDescription = viewNumberText(span.high) }, enabled = on,
-                    valueRange = lo.toFloat()..hi.toFloat(), steps = stepsOf(lo, hi, step), colors = sliderColors())
+                Slider(span.low.toFloat(), { x -> set(ViewInputs.spanFrom(span, ViewInputs.snap(x.toDouble(), lo, hi, step))) }, Modifier.semantics { contentDescription = from; stateDescription = viewNumberText(span.low) }, enabled = on,
+                    valueRange = lo.toFloat()..hi.toFloat(), steps = ViewInputs.stops(lo, hi, step), colors = sliderColors())
+                Slider(span.high.toFloat(), { x -> set(ViewInputs.spanTo(span, ViewInputs.snap(x.toDouble(), lo, hi, step))) }, Modifier.semantics { contentDescription = to; stateDescription = viewNumberText(span.high) }, enabled = on,
+                    valueRange = lo.toFloat()..hi.toFloat(), steps = ViewInputs.stops(lo, hi, step), colors = sliderColors())
             }
         }
         "select" -> ViewSelect(n, label, (held as Held.Text).v, on) { set(JsonPrimitive(it)) }
@@ -211,8 +207,7 @@ internal fun ViewInput(n: ViewNode, path: String) {
                     n.strings("options").forEach { o ->
                         val ticked = o in picked
                         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(ticked, enabled = on, role = Role.Checkbox) { now ->
-                            val next = n.strings("options").filter { x -> if (x == o) now else x in picked }
-                            set(JsonArray(next.map { JsonPrimitive(it) }))
+                            set(ViewInputs.toggled(n, picked, o, now))
                         }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
                             Checkbox(ticked, null, enabled = on)
                             Text(o, color = if (on) p.text else p.faint, fontSize = Type.s16)
@@ -276,18 +271,6 @@ internal fun ViewInput(n: ViewNode, path: String) {
 /** A number as it stands in a box: whole as it is. */
 private fun viewNumberText(d: Double) = dev.botdot.app.answerview.viewNumber(d)
 
-/** [v] moved to the nearest step from [lo] (none without a step) and kept between the ends. */
-private fun snap(v: Double, lo: Double, hi: Double, step: Double?): Double {
-    val x = if (step != null) lo + ((v - lo) / step).roundToInt() * step else v
-    return minOf(maxOf(x, lo), hi)
-}
-
-/** The stops a slider has between its ends for [step]: none for a smooth one, and none when they would be too many to tell apart. */
-private fun stepsOf(lo: Double, hi: Double, step: Double?): Int {
-    if (step == null) return 0
-    val n = ((hi - lo) / step).roundToInt() - 1
-    return if (n in 1..100) n else 0
-}
 
 @Composable
 private fun sliderColors(): androidx.compose.material3.SliderColors {
@@ -398,8 +381,7 @@ internal fun ViewButton(n: ViewNode) {
 internal fun ViewLink(n: ViewNode) {
     val context = LocalContext.current
     val label = n.text("label").orEmpty()
-    val url = n.text("url").orEmpty()
-    if (!url.startsWith("https://")) return
+    val url = ViewInputs.linkUrl(n) ?: return
     SecondaryButton({ runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = tr("{label}, opens in the browser", "label" to label) }) {
         Text(label)
         Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.padding(start = Space.s8).size(16.dp))

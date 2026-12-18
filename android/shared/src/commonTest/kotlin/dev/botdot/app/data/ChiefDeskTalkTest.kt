@@ -127,6 +127,49 @@ class ChiefDeskTalkTest {
         assertEquals(asked, fake.asked().size, "nothing is read for a new chat")
     }
 
+    @Test fun anEmptyChatOffersTheChiefsOwnJobsThatAreOnAndATapRunsOne() = runTest {
+        val fake = FakeBotdot { method, path ->
+            when {
+                path == "/chief" -> 200 to """{"chats":[{"id":"c1","title":"Week"}]}"""
+                path == "/chief/chats/c1" -> 200 to """{"id":"c1","messages":[],"total":0}"""
+                path == "/chief/jobs" -> 200 to """{"jobs":[{"id":"j1","name":"Morning brief"},{"id":"j2","name":"Paused one","on":false}]}"""
+                method == "POST" && path == "/chief/jobs/j1/run" -> 200 to "{}"
+                else -> 404 to "{}"
+            }
+        }
+        val store = Store(backgroundScope, MutableStateFlow(fake.api))
+        runCurrent() // the Store takes its botdot first, which clears what it holds: what is set here comes after
+        store.version.set(VersionInfo(features = listOf(ChiefJobs.FEATURE)))
+        val desk = ChiefDesk(backgroundScope, fake.api, store, emptyFlow())
+        desk.start()
+        until("its jobs are read") { desk.state.value.jobs.isNotEmpty() }
+        assertTrue(desk.state.value.empty)
+        assertEquals(listOf("Morning brief"), desk.state.value.jobs.map { it.name }, "only the jobs that are on")
+        desk.runJob("j1")
+        until("it says it started") { desk.state.value.notice == "Started" }
+        assertTrue(fake.asked().contains("POST /chief/jobs/j1/run"))
+    }
+
+    @Test fun aChatWithMessagesIsNotEmptyAndABotdotWithoutTheChiefsJobsIsNotAsked() = runTest {
+        val fake = FakeBotdot { _, path ->
+            when (path) {
+                "/chief" -> 200 to """{"chats":[{"id":"c1","title":"Week"},{"id":"c2","title":"Trip"}]}"""
+                "/chief/chats/c1" -> 200 to """{"id":"c1","messages":[{"role":"chief","text":"Your week"}],"total":1}"""
+                "/chief/chats/c2" -> 200 to """{"id":"c2","messages":[],"total":0}"""
+                else -> 404 to "{}"
+            }
+        }
+        val desk = desk(fake)
+        desk.start()
+        until("the latest is read") { desk.state.value.messages.isNotEmpty() }
+        assertFalse(desk.state.value.empty)
+        desk.open("c2")
+        until("the empty one is read") { desk.state.value.chatId == "c2" && desk.state.value.empty }
+        advanceTimeBy(1_000); runCurrent()
+        assertTrue(desk.state.value.jobs.isEmpty())
+        assertTrue(fake.asked().none { it.contains("/chief/jobs") }, "no chief-jobs: nothing asked")
+    }
+
     @Test fun aSuggestionIsApprovedOnceOrDeclined() = runTest {
         var declined = false
         val fake = FakeBotdot { method, path ->

@@ -454,8 +454,8 @@ class BotSettingsState(
     /** Its files on their way to a new computer (#556): the line, and whether it failed (Try again). */
     val moveLine: String? get() = BotSettings.moveLine(bot?.computerMove)
     val moveFailed: Boolean get() = bot?.computerMove.let { it != null && it.state != "copying" }
-    /** "See its screen": a seat on the account's computer, the screen the iPhone draws (ComputerScreen.opens). */
-    val showsScreen: Boolean get() = bot?.let(ComputerScreen::opens) == true
+    /** "See its screen": its computer's screen or its boat.dev desktop, as Android's ([ComputerScreen.offers]). */
+    val showsScreen: Boolean get() = ComputerScreen.offers(bot, features)
     /** Its files, every place of them in Files (#603). */
     val showsFiles: Boolean get() = bot != null && FilesExplorer.opensFor(bot.id, features)
     /** May message: a server from before every bot may message every other (ADR 192), and another bot. */

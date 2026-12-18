@@ -70,6 +70,23 @@ class HomeState(
     var chiefFresh: String? = null
         internal set
 
+    /** The cards that wait in Needs you, for a missing app's button on its row; set by [HomeStore.watch], as [chiefFresh]. */
+    var asks: List<Ask>? = null
+        internal set
+    /** The Connects pressed on Needs you's rows, each where it stands; set by [HomeStore.watch]. */
+    var connects: Map<String, NeedsRows.Step> = emptyMap()
+        internal set
+
+    /** Needs you's rows: the first [NeedsRows.ROWS] of what waits. */
+    val needsRows: List<Waiting> get() = NeedsRows.shown(waiting)
+    /** "{n} more" under them, or null. */
+    val needsMore: String? get() = NeedsRows.more(waiting)
+    /** A missing app's button on its row ([NeedsRows.act]); null for any other row. */
+    fun act(w: Waiting): NeedsRows.Act? = NeedsRows.act(w, asks, connects)
+    private val spaceOfBot: Map<String, Spaces.Space> by lazy { Spaces.spaceOfBot(projects) }
+    /** The project of the bot a row is about, whose small square stands at its end (#841); null for none. */
+    fun projectOf(w: Waiting): Spaces.Space? = w.bot?.let { spaceOfBot[it] }
+
     /** The pinned bots and groups in one order (`pins-shared`). */
     val shared: Boolean get() = hasPinsShared(version?.features)
     /** The rows, in the owner's order: [ListLayout.Rows]; a folded category shows its heading alone. */
@@ -350,9 +367,49 @@ class HomeStore(val api: Api) {
     @Throws(Exception::class)
     suspend fun answer(permission: String, yes: Boolean): String? {
         val failed = try { api.answerAsk(permission, yes); null } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { e.message ?: tr("Couldn't answer") }
-        try { store.needs.refresh() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) {}
+        refreshNeeds()
         return failed
     }
+    private val connects = MutableStateFlow<Map<String, NeedsRows.Step>>(emptyMap())
+
+    /**
+     * A missing app's button on a Needs you row ([Waiting.act]), as Android's ConnectAsks: Open Apps, or Connect on a
+     * botdot without connect cards, leaves the Apps screen to the app ([NeedsRows.Press.Apps]). Connect asks botdot for
+     * the app's sign-in page ([NeedsRows.Press.Page], for the browser) and waits for it there; an app with no sign-in is
+     * connected at once. A refusal says Try again on the button, and what waits is read again.
+     */
+    @Throws(Exception::class)
+    suspend fun connect(id: String): NeedsRows.Press {
+        val a = store.needs.value.value?.asks?.firstOrNull { it.id == id } ?: return NeedsRows.Press.Done
+        if (a.act == null) return NeedsRows.Press.Done
+        if (NeedsRows.opensApps(a, store.version.value.value?.features)) return NeedsRows.Press.Apps
+        if (connects.value[id] == NeedsRows.Step.OPENING) return NeedsRows.Press.Done
+        connects.value += id to NeedsRows.Step.OPENING
+        return try {
+            val c = api.connectAsk(id)
+            val url = c.redirectUrl
+            if (c.outcome == AskConnect.Outcome.Connected || url == null) {
+                connects.value -= id
+                refreshNeeds()
+                NeedsRows.Press.Done
+            } else {
+                connects.value += id to NeedsRows.Step.WAITING
+                NeedsRows.Press.Page(url)
+            }
+        } catch (e: CancellationException) {
+            connects.value -= id
+            throw e
+        } catch (_: Exception) {
+            connects.value += id to NeedsRows.Step.FAILED
+            refreshNeeds()
+            NeedsRows.Press.Done
+        }
+    }
+
+    private suspend fun refreshNeeds() {
+        try { store.needs.refresh() } catch (e: CancellationException) { throw e } catch (_: Exception) {}
+    }
+
     /** The "@" of a chat's message box: [chat] a bot's id, or Mentions.CHIEF for the Chief's (MentionBox). */
     fun mentions(chat: String): MentionBox = MentionBox(store, chat, null, api)
     /** The "@" of a group's chat: its members, and "@all" (Android's GroupChatScreen). */
@@ -408,7 +465,8 @@ class HomeStore(val api: Api) {
         val chief = combine(store.chief.value, store.chiefName, folded, feed.state) { c, n, f, fs -> ChiefPart(c, n, f, fs == Feed.State.Retrying) }
         // The projects (a team chat's key waits on its team), the turns at work, the catch-up line's state and "Waiting on me".
         val projects = combine(store.version.value, store.projectList, store.company.value) { v, list, c -> Spaces.projects(v?.features, list, c?.company) }
-        val more = combine(projects, store.turnLines.value, kept, waitingOnly, store.needs.value) { p, t, k, w, needs -> More(p, t, k, w, ProjectUpdateCard.waiting(needs)) }
+        val needs = combine(store.needs.value, connects) { n, c -> n to c }
+        val more = combine(projects, store.turnLines.value, kept, waitingOnly, needs) { p, t, k, w, (n, c) -> More(p, t, k, w, ProjectUpdateCard.waiting(n), n?.asks, c) }
         // What Android's Home says went wrong: reading the bots.
         combine(parts, store.waiting, store.lines.lines, combine(store.bots.error, signIn) { e, s -> e to s }, combine(chief, more) { c, m -> c to m }) { p, w, l, (e, s), (ch, m) ->
             val (c, n, f, off) = ch
@@ -417,13 +475,14 @@ class HomeStore(val api: Api) {
                 signInNeeded = s != null && s == api.baseUrl.trimEnd('/'), chiefName = n, chiefUnread = c?.unread ?: 0, chiefBusy = c?.busy == true, folded = f,
                 projects = m.projects, turnLines = m.turns, catchUpLine = c?.catchUp, kept = m.kept, waitingOnly = m.waitingOnly, cards = m.cards)
                 .also { it.unreachable = off }
-                .also { it.chiefFresh = c?.chats?.firstOrNull { chat -> chat.unread > 0 }?.id }
+                .also { it.chiefFresh = c?.chats?.firstOrNull { chat -> chat.unread > 0 }?.id; it.asks = m.asks; it.connects = m.connects }
         }.collect { onChange(it) }
     }
 
     private data class ChiefPart(val chat: ChiefOverview?, val name: String, val folded: Set<String>, val unreachable: Boolean)
 
-    private class More(val projects: List<Company>, val turns: Map<String, TurnLine>, val kept: CatchUp.Kept, val waitingOnly: Boolean, val cards: Map<String, String>?)
+    private class More(val projects: List<Company>, val turns: Map<String, TurnLine>, val kept: CatchUp.Kept, val waitingOnly: Boolean, val cards: Map<String, String>?,
+                       val asks: List<Ask>?, val connects: Map<String, NeedsRows.Step>)
 
     private val moveLock = Mutex()
 

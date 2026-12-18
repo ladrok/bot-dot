@@ -46,6 +46,7 @@ struct HomeView: View {
     @State private var window: CGFloat = 0
     /// The list's row whose chat stands beside it (WideLayout.row): the Chief's, below them all.
     @State private var active: String? = SettingsPanel.shared.CHIEF
+    @Environment(\.openURL) private var openURL
 
     /// What Home's menu opens.
     enum Route: Hashable {
@@ -234,7 +235,9 @@ struct HomeView: View {
         if let state = home.state, NeedsDeskKt.needsYouOpens(waiting: state.waiting, bots: state.bots) {
             // A tap opens Needs you, where each card is answered.
             NavigationLink(value: Route.needs) {
-                NeedsYou(waiting: state.waiting, figure: home.figure) { id, yes in Task { await home.answer(id, yes: yes) } }
+                NeedsYou(waiting: state.needsRows, figure: home.figure, onAnswer: { id, yes in Task { await home.answer(id, yes: yes) } },
+                         rows: NeedsYou.Rows(more: state.needsMore, act: { state.act(w: $0) }, onAct: connect,
+                                             project: { state.projectOf(w: $0) }, onChat: { openNeeds($0, state) }))
             }
             .buttonStyle(.plain)
             .padding(.horizontal, 12)
@@ -291,6 +294,28 @@ struct HomeView: View {
         switch onEnum(of: key) {
         case .ofBot(let k): show(ChatRoute(botId: k.bot.id, name: k.bot.name))
         case .ofGroup(let k): show(GroupRoute(groupId: k.group.id, name: k.group.name))
+        }
+    }
+
+    /// The words of a Needs you row answered on Home: the chat its card stands in, at the question when it is one (Android's onChat).
+    private func openNeeds(_ w: Waiting, _ state: HomeState) {
+        home.home.jump.hit = w.question
+        switch onEnum(of: NeedsRows.shared.opens(w: w)) {
+        case .group(let g): openGroup(g.id, state)
+        case .bot(let b): openBot(b.id, state)
+        case .needs: show(Route.needs)
+        }
+    }
+
+    /// A missing app's button on its Needs you row: Apps, or its sign-in page in Safari (HomeStore.connect).
+    private func connect(_ id: String) {
+        Task {
+            guard let press = try? await home.home.connect(id: id) else { return }
+            switch onEnum(of: press) {
+            case .apps: show(Route.apps)
+            case .page(let p): if let url = URL(string: p.url) { openURL(url) }
+            case .done: break
+            }
         }
     }
 
@@ -633,6 +658,18 @@ struct NeedsYou: View {
     var onQuestion: (OverviewEntry) -> Void = { _ in }
     /// A board card's question answered with one of its choices (card-asks-in-needs): the card's id and the choice.
     var onCardAnswer: ((String, String) async -> Bool)? = nil
+    /// On Home: what its rows add (Android's NeedsRows); nil elsewhere.
+    var rows: Rows? = nil
+
+    /// Home's rows: "{n} more" under them, a missing app's button and its tap (its card's id), the small square of the
+    /// project a row's bot is in, and the chat a row answered on Home opens from its words.
+    struct Rows {
+        let more: String?
+        let act: (Waiting) -> NeedsRows.Act?
+        let onAct: (String) -> Void
+        let project: (Waiting) -> Spaces.Space?
+        let onChat: (Waiting) -> Void
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -645,14 +682,35 @@ struct NeedsYou: View {
                         FigureView(drawing: FigurePaint.shared.small(def: figure, color: w.color ?? ChiefColorKt.CHIEF_COLOR, outfit: w.color == nil ? FigureDef.companion.CHIEF : w.outfit, dark: Look.dark))
                             .frame(width: 20, height: 20)
                     }
-                    Text(w.text).font(.subheadline).lineLimit(2)
+                    if let rows {
+                        // Home's row (Android's NeedsRows): its words take the room, then the project's square and its buttons.
+                        if NeedsRows.shared.opensChat(w: w) {
+                            // Borderless: its words open the chat its card stands in, not the row's link to Needs you.
+                            Button { rows.onChat(w) } label: { Text(w.text).font(.subheadline).lineLimit(2).multilineTextAlignment(.leading) }
+                                .buttonStyle(.borderless).foregroundStyle(.primary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        } else {
+                            Text(w.text).font(.subheadline).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        if let s = rows.project(w) {
+                            SpaceSquare(name: s.name, color: s.color, size: 18).accessibilityElement(children: .ignore).accessibilityLabel(s.name)
+                        }
+                    } else {
+                        Text(w.text).font(.subheadline).lineLimit(2)
+                    }
                     if let id = w.permission {
-                        Spacer(minLength: 4)
+                        if rows == nil { Spacer(minLength: 4) }
                         // Borderless: a tap on the button is the answer, not the row's link to Needs you.
                         Button(tr("No")) { onAnswer(id, false) }.buttonStyle(.borderless).foregroundStyle(.secondary)
                         Button(tr("Allow")) { onAnswer(id, true) }.buttonStyle(.borderedProminent).controlSize(.small)
                     }
+                    if let rows, let a = rows.act(w) {
+                        Button(a.label) { rows.onAct(a.id) }.buttonStyle(.borderedProminent).controlSize(.small).disabled(!a.enabled)
+                    }
                 }
+            }
+            if let more = rows?.more {
+                Text(more).font(.subheadline).foregroundStyle(.orange)
             }
         }
         .padding(12)

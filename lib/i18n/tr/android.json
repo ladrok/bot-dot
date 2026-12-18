@@ -404,7 +404,6 @@
     "other": "{n} botta var"
   },
   "since {time}": "başlangıç: {time}",
-  "Nothing is on it yet. Tell the Chief or any bot, for example: ": "Henüz üzerinde bir şey yok. Şefe ya da herhangi bir bota söyle, örneğin: ",
   "{bot} will do it when it is free": "{bot} boşalınca yapacak",
   "Asked {bot}": "İstendi: {bot}",
   "its bot": "botu",
@@ -685,7 +684,6 @@
   },
   "Add a tile": "Kutucuk ekle",
   "Put on my Board: ": "Panoma ekle: ",
-  "“Put a shopping list on my board.”": "“Panoma bir alışveriş listesi koy.”",
   "Waiting on me": "Beni bekleyenler",
   "No bot waits on you.": "Seni bekleyen bot yok.",
   "{n} comments not sent yet": {

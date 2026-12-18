@@ -10,7 +10,6 @@ struct HomeView: View {
     let model: AppModel
     let server: String
     @State private var home: HomeModel
-    @State private var deleting = false
     @State private var feedback = false
     @State private var sent: String?
     @State private var name = ""
@@ -38,6 +37,8 @@ struct HomeView: View {
     @State private var showing: CatchUp.Opened?
     /// What is open over Home: a chat (ChatRoute, ChiefRoute, GroupRoute), Files, or what the menu opens (Route).
     @State private var path = NavigationPath()
+    /// What holds the bots back, above every chat's message box (HeldLinesView).
+    @State private var held = HeldLinesModel()
     /// The iPad's wide layout (#2415, WideHome.swift): from 600 points of a regular window the list stands beside the chat.
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var window: CGFloat = 0
@@ -66,6 +67,7 @@ struct HomeView: View {
         withSheets
         .environment(\.tileTicks, home.home.store.tileTicks)
         .environment(\.projectUpdateWays, updateWays)
+        .heldLines(held, home: home.home) // the lines above a chat's message box (HeldLinesView)
         .environment(\.appDesk, home.apps)
         .environment(\.sharedStore, home.home.store)
         // The first run's question for the Chief's name: Save, or Skip to keep "Chief of Staff".
@@ -217,6 +219,7 @@ struct HomeView: View {
     /// Over the keys: what went wrong, Needs you (the one thing that waits for the owner, #1187), the Board's numbers under it, and Rooms.
     @ViewBuilder
     private var aboveKeys: some View {
+        if let line = home.state?.unreachableLine { UnreachableLine(text: line) }
         if let error = home.state?.error ?? home.error {
             Text(error).foregroundStyle(.red).padding(.horizontal, 16).accessibilityIdentifier("error")
         }
@@ -384,7 +387,7 @@ struct HomeView: View {
         .navigationDestination(for: ChatRoute.self) { r in ChatView(home: home.home, botId: r.botId, name: r.name, figure: home.figure).catchUpOpened(CatchUp.OpenedBot(id: r.botId), showing: $showing) }
         .navigationDestination(for: Route.self) { route in
             switch route {
-            case .settings: SettingsView(app: model, home: home.home, figure: home.figure)
+            case .settings: SettingsView(app: model, home: home.home, figure: home.figure, deletion: home.offers?.deletion) { words in model.accountDeleted(server, words) }
             case .apps: AppsView(home: home.home)
             case .needs: NeedsYouView(home: home.home, figure: home.figure).catchUpOpened(CatchUp.OpenedNeeds.shared, showing: $showing)
             case .bot(let id): BotSettingsView(home: home.home, botId: id, figure: home.figure)
@@ -401,6 +404,9 @@ struct HomeView: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            HomeNewMenu(newChat: { path.append(ChiefRoute.newChat) }, newBot: { path.append(ChiefRoute.newBot) })
+        }
         ToolbarItem(placement: .topBarTrailing) {
             Menu { menu } label: {
                 Image(systemName: "ellipsis.circle").accessibilityLabel(tr("More"))
@@ -439,7 +445,6 @@ struct HomeView: View {
             }
         }
         if home.offers?.feedback == true { Button(Feedback.shared.TITLE) { feedback = true } }
-        if home.offers?.deletion != nil { Button(tr("Delete account"), role: .destructive) { deleting = true } }
         Button(tr("Passwords")) { vault = true }
         Divider()
         Button(tr("Change botdot's address")) { model.otherAddress() }
@@ -485,11 +490,6 @@ struct HomeView: View {
             if let sent {
                 Text(sent).padding(12).background(.regularMaterial, in: .capsule).padding(.bottom, 16).accessibilityIdentifier("notice")
                     .task { try? await Task.sleep(for: .seconds(3)); self.sent = nil }
-            }
-        }
-        .sheet(isPresented: $deleting) {
-            if let offer = home.offers?.deletion {
-                AccountDeletionView(offer: offer, api: home.home.api) { words in model.accountDeleted(server, words) }
             }
         }
         .sheet(isPresented: $choosingTiles) { HomeTilesView(home: home.home) }

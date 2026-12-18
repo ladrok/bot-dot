@@ -215,6 +215,22 @@ object BotSettings {
      */
     fun everyBotInRooms(features: Collection<String>?): Boolean = features != null && "rooms-every-bot" in features
 
+    /** What the "Scheduled jobs" row says after its name: None, the jobs waiting for the owner's OK ([waits]), else "{n} · next {time}". */
+    class JobsLine(val text: String, val waits: Boolean)
+
+    /** The "Scheduled jobs" row's line for [b], as Android's BotSettingsScreen says it, the next run's time by the chats' clock. */
+    fun jobsLine(b: Bot): JobsLine = jobsLine(b, ::chatClock)
+
+    /** [jobsLine] with [clock] writing the next run's time. */
+    fun jobsLine(b: Bot, clock: (String?) -> String): JobsLine {
+        val waiting = b.jobs.count { it.waits }
+        return when {
+            b.jobs.isEmpty() -> JobsLine(tr("None"), false)
+            waiting > 0 -> JobsLine(trn(waiting, "{n} waiting for your OK", "{n} waiting for your OK"), true)
+            else -> JobsLine("${b.jobs.size}${b.nextRunAt?.let { " · " + tr("next {time}", "time" to clock(it)) } ?: ""}", false)
+        }
+    }
+
     /** Undo last change (#596): the card's change [change] undone on botdot, and the bot as it is now. */
     @Throws(Exception::class)
     suspend fun undo(api: Api, botId: String, change: String): Bot { api.undoChange(botId, change); return api.bot(botId) }
@@ -454,8 +470,8 @@ class BotSettingsState(
     /** Its files on their way to a new computer (#556): the line, and whether it failed (Try again). */
     val moveLine: String? get() = BotSettings.moveLine(bot?.computerMove)
     val moveFailed: Boolean get() = bot?.computerMove.let { it != null && it.state != "copying" }
-    /** "See its screen": a seat on the account's computer, the screen the iPhone draws (ComputerScreen.opens). */
-    val showsScreen: Boolean get() = bot?.let(ComputerScreen::opens) == true
+    /** "See its screen": its computer's screen or its boat.dev desktop, as Android's ([ComputerScreen.offers]). */
+    val showsScreen: Boolean get() = ComputerScreen.offers(bot, features)
     /** Its files, every place of them in Files (#603). */
     val showsFiles: Boolean get() = bot != null && FilesExplorer.opensFor(bot.id, features)
     /** May message: a server from before every bot may message every other (ADR 192), and another bot. */

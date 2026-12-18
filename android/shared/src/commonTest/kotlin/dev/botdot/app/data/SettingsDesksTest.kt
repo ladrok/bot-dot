@@ -334,7 +334,11 @@ class SettingsDesksTest {
     @Test fun itsScreenAndFilesOpenWhereTheServerHasThem() {
         val linux = bot("""{"id":"a","name":"A","computer":"linux"}""")
         assertTrue(BotSettingsState(bot = linux, features = emptyList()).showsScreen)
-        assertFalse(BotSettingsState(bot = bot("""{"id":"a","name":"A","computer":"boat"}"""), features = emptyList()).showsScreen, "the Boat PC's page is not on the iPhone yet")
+        val boat = bot("""{"id":"a","name":"A","computer":"boat"}""")
+        assertFalse(BotSettingsState(bot = boat, features = emptyList()).showsScreen, "a botdot without its desktop on boat.dev")
+        assertTrue(BotSettingsState(bot = boat, features = listOf(BoatPage.FEATURE)).showsScreen)
+        val own = bot("""{"id":"a","name":"A","computer":"own"}""")
+        assertTrue(BotSettingsState(bot = own, features = listOf(ComputerScreen.OWN_PC_VIEWER)).showsScreen, "the own PC's screen, as on Android")
         assertTrue(BotSettingsState(bot = linux, features = listOf(FilesExplorer.FEATURE)).showsFiles)
         assertFalse(BotSettingsState(bot = linux, features = emptyList()).showsFiles)
     }

@@ -31,14 +31,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.botdot.app.BotDotApp
+import dev.botdot.app.data.BoatPage
 import dev.botdot.app.data.SCREEN_DONE
 import dev.botdot.app.data.tr
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** How often the app asks for the desktop again while it is open: keeps the machine on, and is under boat.dev's 10 minutes. */
-private const val ASK_AGAIN_MS = 4 * 60_000L
-private const val STARTING_MS = 3_000L
 
 /**
  * The desktop of a bot's machine on boat.dev (#564): boat.dev's stream in a web view, from a new address botdot asks
@@ -65,9 +63,9 @@ fun BoatScreen(app: BotDotApp, botId: String, botName: String, onBack: () -> Uni
             val wait = runCatching { a.boatDesktop(botId) }.fold(
                 onSuccess = { d ->
                     error = null
-                    if (d.running) { if (url == null) url = d.url; ASK_AGAIN_MS } else { url = null; control = false; STARTING_MS }
+                    if (d.running) { if (url == null) url = d.url; BoatPage.ASK_AGAIN_MS } else { url = null; control = false; BoatPage.STARTING_MS }
                 },
-                onFailure = { e -> url = null; control = false; error = e.message ?: tr("Couldn't open its screen."); ASK_AGAIN_MS },
+                onFailure = { e -> url = null; control = false; error = e.message ?: tr("Couldn't open its screen."); BoatPage.ASK_AGAIN_MS },
             )
             delay(wait)
         }

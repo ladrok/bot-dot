@@ -69,7 +69,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
-import kotlin.math.floor
 import androidx.compose.ui.zIndex
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -180,10 +179,10 @@ private val PHONE_GAP = Space.s4
  * How many keys a phone's row holds in [width] dp: as many [PHONE_KEY]s as fit, never fewer than three. Every key of
  * every page is a column of that grid ([phoneKeyWidth]), so the keys line up row under row and fill the whole width.
  */
-internal fun phoneColumns(width: Float): Int = ((width + PHONE_GAP.value) / (PHONE_KEY.width.value + PHONE_GAP.value)).toInt().coerceAtLeast(3)
+internal fun phoneColumns(width: Float): Int = dev.botdot.app.data.KeyGrid.columns(width)
 
 /** How wide each of a phone's keys is in a row [widthPx] px wide with [gapPx] between keys: a column of [phoneColumns], whole pixels, so a full row never wraps. */
-internal fun phoneKeyWidth(widthPx: Float, gapPx: Float, columns: Int): Float = floor((widthPx - gapPx * (columns - 1)) / columns)
+internal fun phoneKeyWidth(widthPx: Float, gapPx: Float, columns: Int): Float = dev.botdot.app.data.KeyGrid.keyWidth(widthPx, gapPx, columns)
 
 /**
  * [pages] as quiet keys: the pinned page's keys in the first row with no heading, then each other page, its name over

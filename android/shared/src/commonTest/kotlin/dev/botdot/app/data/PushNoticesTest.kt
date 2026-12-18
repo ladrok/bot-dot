@@ -103,6 +103,10 @@ class PushNoticesTest {
     @Test fun aChiefConversationOpensAtOnceAndAGroupOnceItsGroupIsKnown() {
         val groups = Group.list("""[{"id":"g1","name":"Dev","members":["b1"]}]""")
         assertEquals(PushNotices.Opening.ChiefChat("c7"), PushNotices.opening("chief:c7", null, null))
+        // The home-screen widget's Chief (ADR 301): its latest conversation, as Android's MainActivity opens "chief:".
+        assertEquals(PushNotices.Opens.Chat("chief:"), PushNotices.opens("chief:"))
+        assertEquals(PushNotices.Opening.ChiefLatest, PushNotices.opening("chief:", null, null))
+        assertNull(PushNotices.replyTo("chief:"), "a reply goes to no conversation it doesn't name")
         assertEquals(PushNotices.Opening.Wait, PushNotices.opening("group:g1", emptyList(), null), "the groups aren't read yet")
         assertEquals(PushNotices.Opening.GroupChat("g1", "Dev"), PushNotices.opening("group:g1", emptyList(), groups))
         assertEquals(PushNotices.Opening.LetGo, PushNotices.opening("group:gone", emptyList(), groups), "a group no longer there")

@@ -7,8 +7,6 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -16,14 +14,12 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.test.fail
 
 /** The project's calendar for both phones (CalendarDesk, #695): the tile's week and what comes, the month and its events. */
 class CalendarDeskTest {
@@ -53,15 +49,7 @@ class CalendarDeskTest {
         return store to CalendarDesk(store, fake.api, backgroundScope) { today }
     }
 
-    private suspend fun TestScope.until(what: String, done: suspend () -> Boolean) {
-        repeat(400) {
-            if (done()) return
-            advanceTimeBy(50)
-            runCurrent()
-            withContext(Dispatchers.Default) { delay(5) }
-        }
-        fail("never: $what")
-    }
+    private suspend fun TestScope.until(what: String, done: suspend () -> Boolean) = waitUntil(what, advanceBy = 50, done = done)
 
     @Test fun theTilesWeekLightsTodayAndListsWhatComes() = runTest {
         val fake = FakeBotdot { a -> if (a.path == "/company/calendar") 200 to items else 200 to project }

@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import WidgetKit
 import BotdotShared
 
 /// Home for one signed-in botdot: the shared Store's state (HomeStore), the figure definition its bots are drawn from,
@@ -19,6 +20,9 @@ final class HomeModel {
     /// The first run's question for the Chief's name (ChiefName.firstRun); What's new waits for it.
     var askName: Bool { firstRun?.askName ?? false }
     var showsWhatsNew: Bool { firstRun?.showsWhatsNew ?? false }
+    /// The owner's reports fixed in the version this account runs (#1569), said once after What's new.
+    var fixed: [Feedback.Report] { firstRun?.fixed ?? [] }
+    var showsFixed: Bool { firstRun?.showsFixed ?? false }
     private let firstRunDesk: FirstRunDesk
     private var firstRunWatch: Kotlinx_coroutines_coreJob?
 
@@ -28,6 +32,12 @@ final class HomeModel {
     private var watching: Kotlinx_coroutines_coreJob?
     private var figureKey: String??
     private var figureTask: Task<Void, Never>?
+    /// What keeps the home-screen widget while Home is up (ADR 301): the shared layer's WidgetFollow, as Android's.
+    private let widget: WidgetFollow
+    private var widgetTask: Task<Void, Never>?
+    /// A botdot widget is on a home screen, as WidgetKit last said: until then nothing is read or kept for it. Read by
+    /// the follower's `placed` on the shared Store's main-thread scope (HomeStore's MainScope), written on the main actor.
+    nonisolated(unsafe) private static var widgetPlaced = false
 
     init(api: Api, bundled: FigureDef? = HomeModel.bundledFigure) {
         home = HomeStore(api: api)
@@ -35,6 +45,7 @@ final class HomeModel {
         rooms = RoomsModel(home: home)
         firstRunDesk = home.firstRun(zone: TimeZone.current.identifier)
         figure = bundled
+        widget = home.widget(keep: WidgetShelf.keep, placed: { KotlinBoolean(value: HomeModel.widgetPlaced) }, drawn: { WidgetShelf.drawn() })
     }
 
     /// Follows the Store: each change of a part draws Home again.
@@ -47,6 +58,22 @@ final class HomeModel {
         firstRunWatch = firstRunDesk.watch { [weak self] run in
             MainActor.assumeIsolated { self?.firstRun = run }
         }
+        WidgetShelf.follower = widget
+        widgetTask = Task { [widget] in try? await widget.follow() }
+    }
+
+    /// The app came to front: whether a widget is on a home screen, then what it shows read again (the Chief's line,
+    /// what waits), as Android reads the line when the app comes to front. The last widget taken away: nothing is kept.
+    func widgetFront() {
+        Task { [widget] in
+            // WidgetKit not answering says nothing about the widgets: what is kept stays.
+            guard let configurations = try? await WidgetCenter.shared.currentConfigurations() else { return }
+            let placed = configurations.contains { $0.kind == WidgetShelf.kind }
+            HomeModel.widgetPlaced = placed
+            guard placed else { widget.removed(); return }
+            widget.look()
+            try? await widget.refreshLine()
+        }
     }
 
     func stop() {
@@ -54,6 +81,9 @@ final class HomeModel {
         watching = nil
         firstRunWatch?.cancel(cause: nil)
         firstRunWatch = nil
+        widgetTask?.cancel()
+        widgetTask = nil
+        if WidgetShelf.follower === widget { WidgetShelf.follower = nil }
         figureTask?.cancel()
         figureTask = nil
         figureKey = nil
@@ -101,6 +131,9 @@ final class HomeModel {
 
     /// What's new closed, any way: its notes are seen, here and in every other app.
     func whatsNewClosed() { firstRunDesk.whatsNewClosed() }
+
+    /// The Fixed notice closed, any way: its reports are seen, here and in every other app.
+    func fixedClosed() { firstRunDesk.fixedClosed() }
 
     /// Allow or No on a Needs you row that asks for a permission; why not, when it didn't go.
     func answer(_ permission: String, yes: Bool) async {

@@ -1,0 +1,44 @@
+import XCTest
+import BotdotShared
+@testable import BotDot
+
+/// The home-screen widget (#2353, ADR 301) at the app's seams: what the app keeps for it in the App Group, nothing of
+/// an account it left, and a tap on it opening what it names, as a notification's tap does.
+@MainActor
+final class WidgetTests: XCTestCase {
+    private let server = "https://hq.example.com"
+
+    override func tearDown() async throws {
+        _ = WidgetShelf.keep.change { _ in nil }
+    }
+
+    func testWhatIsKeptIsTheBotdotsAndNothingOfAnAccountLeft() {
+        _ = WidgetShelf.keep.change { _ in WidgetState(server: self.server, heads: [WidgetHead(bot: "news", color: "#1d9e75", outfit: nil, name: "News")], more: false, line: nil, chief: "Alfred") }
+        XCTAssertEqual(WidgetShelf.state(server)?.heads.map { $0.bot }, ["news"])
+        XCTAssertNil(WidgetShelf.state("https://other.example"), "another botdot's is never shown")
+        XCTAssertNil(WidgetShelf.state(nil))
+        WidgetShelf.account(server, blocked: false)
+        XCTAssertNotNil(WidgetShelf.state(server), "still the account signed in to")
+        WidgetShelf.account(server, blocked: true)
+        XCTAssertNil(WidgetShelf.keep.read(), "a paused or signed-out account's is deleted")
+    }
+
+    func testTheWidgetsWordsAreKeptForIt() {
+        WidgetShelf.drawn()
+        XCTAssertEqual(WidgetShelf.words, WidgetModel.shared.words())
+    }
+
+    func testATapOnTheWidgetOpensWhatItNames() {
+        let m = AppModel(directory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString), sessions: KeychainSessions(service: "app.botdot.session.widget-tests"))
+        m.open(URL(string: WidgetModel.shared.link(target: "bot:news"))!)
+        XCTAssertEqual(m.chatToOpen, "bot:news")
+        m.chatOpened()
+        m.open(URL(string: WidgetModel.shared.link(target: "chief:"))!)
+        XCTAssertEqual(m.chatToOpen, "chief:", "the Chief's head: its latest conversation")
+        if case .chiefLatest = onEnum(of: PushNotices.shared.opening(chat: m.chatToOpen, bots: nil, groups: nil)) {} else { XCTFail("opens the Chief's latest") }
+        m.open(URL(string: WidgetModel.shared.link(target: "needs"))!)
+        XCTAssertNil(m.chatToOpen, "Needs you is at the top of Home")
+        m.open(URL(string: "botdot://signed-in?code=1")!)
+        XCTAssertNil(m.chatToOpen, "not the widget's link")
+    }
+}

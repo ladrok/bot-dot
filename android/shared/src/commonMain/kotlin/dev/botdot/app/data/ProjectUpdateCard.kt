@@ -36,6 +36,22 @@ data class ProjectUpdateCard(
 ) {
     data class Pill(val level: String, val text: String)
 
+    /** It has more than its head and pills: a tap on the head unfolds it. */
+    val hasBody: Boolean get() = needs.isNotEmpty() || blockers.isNotEmpty() || goals.isNotEmpty() || done.isNotEmpty() || work.isNotEmpty() || decisions.isNotEmpty() || replies.isNotEmpty() || quiet != null || notes.isNotEmpty()
+
+    /** The line under the project's name: the period it covers, or what it is. */
+    val subtitle: String get() = if (since.isNotBlank()) tr("Update since {when}", "when" to chatClock(since)) else tr("Project update")
+
+    /**
+     * What a row does when tapped, in the chat the card is drawn in: [button]'s words ("" for a row that is itself the
+     * button), the route it [opens] ("bot/<id>", "group/<id>", "chief/<id>", "needs"), or [reply] when it points to that
+     * very chat (to its newest message and its box). [gone]: it no longer waits, said under it, faded and with no button.
+     */
+    data class Act(val button: String, val opens: String?, val reply: Boolean, val gone: String?) {
+        /** A tap does something: a row with nowhere to go has no button. */
+        val acts: Boolean get() = opens != null || reply
+    }
+
     /** A goal: [value] with [of] after it ("of 6 steps", "/ 10") and a bar filled to [ratio], when it has one. */
     data class Goal(val name: String, val value: String, val of: String, val ratio: Float?, val level: String)
 
@@ -51,6 +67,15 @@ data class ProjectUpdateCard(
             botId != null -> "bot/$botId"
             else -> null
         }
+    }
+
+    /** Where a route of [Act.opens] goes, for a phone that does not navigate by routes ([place]). */
+    sealed class Place {
+        data class Bot(val id: String) : Place()
+        data class Group(val id: String) : Place()
+        /** A Chief chat; null: the latest. */
+        data class Chief(val chatId: String?) : Place()
+        data object Needs : Place()
     }
 
     companion object {
@@ -118,6 +143,59 @@ data class ProjectUpdateCard(
                 x.botId != null -> bots?.let { bs -> bs.firstOrNull { it.id == x.botId }?.asks?.runs?.contains(run) == true } ?: true
                 else -> true
             }
+        }
+
+        /**
+         * A Needs you row ([here]: the route of the chat the card is in, or null). One with a card opens it where it waits
+         * ([cards], [waiting]; Needs you until they are read) and fades once it does not (#1810); a question opens its chat,
+         * or Reply in that chat, and fades once it is no longer asked ([stillAsks], #2068).
+         */
+        fun need(x: Row, cards: Map<String, String>?, bots: List<Bot>?, groups: List<Group>?, here: String?): Act {
+            if (x.cardId != null) {
+                val at = if (cards == null) "needs" else cards[x.cardId]
+                return Act(tr("Open card"), at, reply = false, gone = if (at == null) tr("This no longer waits for your OK.") else null)
+            }
+            val go = go(x.destination, here)
+            if (!stillAsks(x, bots, groups)) return Act(go.button, null, reply = false, gone = tr("This no longer waits for you."))
+            return go
+        }
+
+        /** A Blockers row: its chat, or Reply in it. */
+        fun blocker(x: Row, here: String?): Act = go(x.destination, here)
+
+        /** A row of In progress or Latest replies, itself the button: its chat, or to the newest message of this one. */
+        fun row(x: Row, here: String?): Act = go(x.destination, here).copy(button = "")
+
+        private fun go(to: String?, here: String?): Act =
+            if (to != null && to == here) Act(tr("Reply"), null, reply = true, gone = null) else Act(tr("Open chat"), to, reply = false, gone = null)
+
+        /** The place of [route] ("bot/<id>", "group/<id>", "chief/<id>", "needs"), or null for one it does not know. */
+        fun place(route: String): Place? {
+            val kind = route.substringBefore('/')
+            val id = route.substringAfter('/', "")
+            return when {
+                kind == "needs" -> Place.Needs
+                kind == "chief" -> Place.Chief(id.ifEmpty { null })
+                id.isEmpty() -> null
+                kind == "bot" -> Place.Bot(id)
+                kind == "group" -> Place.Group(id)
+                else -> null
+            }
+        }
+
+        /** A goal's bar colour by level: warn and err as they are, anything else the kit's ok. */
+        fun barLevel(level: String): String = if (level == "warn" || level == "err") level else "ok"
+
+        /** A row's head as the Overview draws its entries ([Overviews.head]); null for a row with nowhere to go (a plain circle). */
+        fun head(x: Row, bots: List<Bot>?): Overviews.Head? = x.destination?.let {
+            Overviews.head(OverviewEntry(id = x.runId.orEmpty(), botId = x.botId, chatId = x.chatId, groupId = x.groupId, name = x.name, state = x.state), bots)
+        }
+
+        /** A row in progress's pill: what it is at, in the kit's level. */
+        fun statePill(state: String): Pill = when (state) {
+            "planned" -> Pill("plan", tr("To-do"))
+            "asks" -> Pill("warn", tr("Asks"))
+            else -> Pill("info", tr("Working"))
         }
 
         /** The block kit's level, `ok` for what it does not know. */

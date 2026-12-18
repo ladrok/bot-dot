@@ -588,6 +588,51 @@ class SettingsDesksTest {
         assertEquals("weather", Api.JSON.parseToJsonElement(botdot.changes().last().body).jsonObject["app"]?.jsonPrimitive?.content)
     }
 
+    @Test fun theOwnersMcpServersAreReadAddedGivenToBotsAndRemoved() = runTest {
+        val botdot = MockBotdot { r ->
+            when {
+                // Without a Composio key the servers are drawn all the same (ADR 266).
+                r.path == "/connectors" -> 200 to """{"configured":false,"connections":[]}"""
+                r.path == "/bots" -> 200 to """[{"id":"a","name":"A"},{"id":"b","name":"B"}]"""
+                r.path == "/connectors/servers" && r.method == "GET" -> 200 to """{"servers":[{"id":"mcp-1","name":"Linear","url":"https://mcp.linear.example/mcp","hasKey":true,"usedBy":["a","b"]}]}"""
+                r.path == "/connectors/servers" && r.body.contains("http://") -> 400 to """{"error":"The address must start with https://."}"""
+                r.path == "/connectors/servers" -> 201 to """{"id":"mcp-2","name":"Docs","url":"https://docs.example/mcp"}"""
+                else -> 200 to "{}"
+            }
+        }
+        val desk = AppsDesk(botdot.api, store(listOf(Apps.CUSTOM_SERVERS)))
+        desk.load()
+        val s = desk.state.value
+        val linear = s.servers.orEmpty().single()
+        assertEquals("Linear", linear.name)
+        assertEquals("has a key · all bots have it", s.serverLine(linear))
+        assertEquals("Add your Composio key", s.keyTitle)
+
+        assertTrue(desk.addServer("Docs", "https://docs.example/mcp", ""))
+        assertEquals("Added", desk.state.value.notice)
+        assertEquals("""{"name":"Docs","url":"https://docs.example/mcp"}""", botdot.changes().last().body)
+        assertFalse(desk.addServer("Old", "http://old.example/mcp", "k"), "refused: the form keeps what was typed")
+        assertEquals("The address must start with https://.", desk.state.value.notice)
+
+        desk.setServerBots("mcp-1", listOf("a"))
+        assertEquals("PUT" to "/connectors/servers/mcp-1/bots", botdot.changes().last().let { it.method to it.path })
+        assertEquals("""{"bots":["a"]}""", botdot.changes().last().body)
+        assertEquals("Saved", desk.state.value.notice)
+
+        desk.removeServer("mcp-1")
+        assertEquals("DELETE" to "/connectors/servers/mcp-1", botdot.changes().last().let { it.method to it.path })
+        assertEquals("Removed", desk.state.value.notice)
+        assertEquals(5, botdot.sent().count { it.method == "GET" && it.path == "/connectors/servers" }, "read again after each change")
+    }
+
+    @Test fun aBotdotWithoutOwnMcpServersShowsNoneAndIsNotAsked() = runTest {
+        val botdot = MockBotdot { r -> if (r.path == "/connectors") 200 to """{"configured":true,"connections":[]}""" else 200 to "[]" }
+        val desk = AppsDesk(botdot.api, store())
+        desk.load()
+        assertNull(desk.state.value.servers)
+        assertTrue(botdot.sent().none { it.path.startsWith("/connectors/servers") })
+    }
+
     @Test fun aSearchShowsAtMostThirtyApps() = runTest {
         val items = (1..40).joinToString(",") { """{"slug":"app$it"}""" }
         val botdot = MockBotdot { r -> if (r.path.startsWith("/connectors/catalog")) 200 to """{"items":[$items]}""" else 404 to "{}" }

@@ -1,5 +1,6 @@
 package dev.botdot.app.ui
 
+import dev.botdot.app.answerview.ViewChats
 import dev.botdot.app.data.NOT_CONNECTED
 import dev.botdot.app.data.hasChoicesDismiss
 import dev.botdot.app.data.Ended
@@ -506,7 +507,7 @@ fun GroupChatScreen(app: BotDotApp, groupId: String, onSettings: () -> Unit, onN
     // The inputs and buttons of an answer view send through the same function, as the owner's own message (ADR 265): a busy member shows it as waiting.
     val sendView by rememberUpdatedState<suspend (String, String) -> Boolean> { t, k -> sendFrom(t, k) }
     val viewLater = listOfNotNull(vm.sent?.text)
-    val viewChat = remember(vm.rows, viewLater) { ViewChat(groupBubbles(vm.rows, viewLater)) { t, k -> sendView(t, k) } }
+    val viewChat = remember(vm.rows, viewLater) { ViewChat(ViewChats.group(vm.rows, viewLater)) { t, k -> sendView(t, k) } }
 
     // Typing "@" in a group suggests its members, and "@all" first at the start of a message (#124); a member named in
     // the owner's message is drawn as a mention.

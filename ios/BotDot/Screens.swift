@@ -37,6 +37,7 @@ struct RootView: View {
             if case .signedIn(let server) = model.screen { await model.checkModelSetup(server) }
         }
         .onChange(of: phase, initial: true) { _, now in if now == .active { Notifications.shared.appOpened() } }
+        .onOpenURL { model.open($0) } // a tap on the home-screen widget
     }
 }
 

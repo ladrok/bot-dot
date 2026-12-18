@@ -29,6 +29,7 @@ extension FrontDoorDesk: @retroactive @unchecked Sendable {}
 extension FirstRunDesk: @retroactive @unchecked Sendable {}
 extension FirstRunState: @retroactive @unchecked Sendable {}
 extension FrontDoorDesk.Deleted: @retroactive @unchecked Sendable {}
+extension Feedback.MyReports: @retroactive @unchecked Sendable {}
 extension WhatsNew.Entry: @retroactive @unchecked Sendable {}
 extension PausedWatch: @retroactive @unchecked Sendable {}
 extension KotlinByteArray: @retroactive @unchecked Sendable {}
@@ -102,8 +103,15 @@ extension CalendarDesk: @retroactive @unchecked Sendable {}
 extension CalendarState: @retroactive @unchecked Sendable {}
 extension CardEdit.Target: @retroactive @unchecked Sendable {}
 extension ProjectDesk.CheckinResult: @retroactive @unchecked Sendable {}
+extension AnswerViews: @retroactive @unchecked Sendable {}
+extension ViewNode: @retroactive @unchecked Sendable {}
+extension AnswerLiveMemory.Got: @retroactive @unchecked Sendable {}
 extension ModelConnectionsStore: @retroactive @unchecked Sendable {}
 extension ModelConnectionsState: @retroactive @unchecked Sendable {}
+extension WidgetKeep: @retroactive @unchecked Sendable {}
+extension WidgetFollow: @retroactive @unchecked Sendable {}
+extension WidgetState: @retroactive @unchecked Sendable {}
+extension WidgetWords: @retroactive @unchecked Sendable {}
 extension VoiceSetup: @retroactive @unchecked Sendable {}
 extension VoiceInfo: @retroactive @unchecked Sendable {}
 extension VoiceList: @retroactive @unchecked Sendable {}

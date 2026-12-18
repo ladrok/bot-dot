@@ -34,7 +34,7 @@ import kotlin.time.Instant
  */
 class NeedsDeskTest {
     // No botdot is reached: the Store has no Api, and the parts are set as the server would send them.
-    private val api = Api("https://botdot.invalid")
+    private val api = unreachableApi("https://botdot.invalid") // no real socket (#2385)
 
     /** One request the fake botdot took: its method, its path under /api, and its JSON body. */
     private data class Sent(val method: String, val path: String, val body: String)
@@ -364,6 +364,57 @@ class NeedsDeskTest {
         val card = desk.state.value.cards.single()
         assertNull(card.busy)
         assertEquals("me", assertNotNull(card.login).typed, "the card is back as it was left")
+    }
+
+    @Test fun aBotsPlanForTheChiefOpensItsChat() = runTest {
+        val (store, desk) = desk()
+        store.bots.set(emptyList())
+        store.chief.set(Api.JSON.decodeFromString(ChiefOverview.serializer(), """{"chats":[{"id":"c1","title":"Tidy the inbox","waiting":{"from":{"id":"b","name":"B"},"text":"- **Sort** the mail"}}]}"""))
+        store.needs.set(Needs())
+        runCurrent()
+        val card = desk.state.value.cards.single()
+        assertEquals("A plan for the Chief: Tidy the inbox", card.title)
+        assertEquals("c1", card.chief, "Open chat opens the Chief's chat it waits in")
+        assertEquals(listOf("Decline", "Approve"), card.buttons.map { it.label })
+    }
+
+    private fun others() = Needs(requests = listOf(Api.JSON.decodeFromString(LoginRequest.serializer(),
+        """{"id":"r2","site":"shop.example","bot":{"id":"b","name":"B"},"others":[{"id":"o1","name":"Work mail","username":"me","site":"mail.example"},{"id":"o2","name":"Bank"}]}""")))
+
+    @Test fun aLoginSavedForAnotherWebsiteIsUsedAfterTheSecondQuestion() = runTest {
+        val botdot = FakeBotdot { 200 to "{}" }
+        val (store, desk) = desk(botdot.api)
+        store.bots.set(emptyList())
+        store.needs.set(others())
+        runCurrent()
+        val form = assertNotNull(desk.state.value.cards.single().login)
+        assertEquals(listOf("Work mail · me", "Bank"), form.others.map { it.label })
+        assertEquals(listOf("mail.example", ""), form.others.map { it.site })
+        val confirm = form.others.first().confirm
+        assertEquals("saved for mail.example", confirm.savedFor)
+        assertEquals("Use it on shop.example", confirm.yes)
+        assertTrue(confirm.warning.contains("by B"))
+        assertFalse(form.usingOther)
+        desk.press("r:r2", form.others.first().press)
+        runCurrent()
+        val sent = botdot.posts().single()
+        assertEquals("/vault/requests/r2", sent.path)
+        assertEquals("""{"action":"allow","loginId":"o1"}""", sent.body)
+        assertEquals("B can use it on shop.example now", desk.state.value.notice)
+    }
+
+    @Test fun aSaveOfTheLoginItReplacesSaysSoAndNamesIt() = runTest {
+        val botdot = FakeBotdot { 200 to "{}" }
+        val (store, desk) = desk(botdot.api)
+        store.bots.set(emptyList())
+        store.needs.set(Needs(requests = listOf(Api.JSON.decodeFromString(LoginRequest.serializer(),
+            """{"id":"r2","type":"api-token","site":"api.example","bot":{"id":"b","name":"Coder"},"replaces":{"id":"e1","name":"OpenRouter prod","username":"qwotz","type":"api-token"}}"""))))
+        runCurrent()
+        assertEquals("Saving replaces the secret of OpenRouter prod, which Coder already uses. Its bots and its name stay.", desk.replacesLine("r:r2", "api-token", "QWOTZ"))
+        assertNull(desk.replacesLine("r:r2", "api-token", "someone"), "another username saves a new login")
+        assertTrue(desk.saveLogin("r:r2", "api-token", "qwotz", "sk-1", ""))
+        runCurrent()
+        assertEquals("e1", Api.JSON.parseToJsonElement(botdot.posts().single().body).jsonObject["replaces"]?.jsonPrimitive?.content)
     }
 
     private fun locked() = Needs(bitwarden = Api.JSON.decodeFromString(BitwardenStatus.serializer(), """{"configured":true,"unlocked":false}"""))

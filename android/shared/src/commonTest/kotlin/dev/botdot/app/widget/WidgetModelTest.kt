@@ -12,11 +12,12 @@ import dev.botdot.app.data.Waiting
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 /**
  * The home-screen widget (ADR 301): the heads of the bots that wait for the owner, and the Chief's latest unasked line.
@@ -48,7 +49,7 @@ class WidgetModelTest {
         // The places of the row: four heads, then the mark; never a digit.
         val places = WidgetModel.places(WidgetState(server, heads, more))
         assertEquals(5, places.size)
-        assertTrue(places.last() is Place.More)
+        assertTrue(places.last() is WidgetPlace.More)
         assertFalse(WidgetModel.moreSays().any { it.isDigit() })
     }
 
@@ -69,17 +70,17 @@ class WidgetModelTest {
 
     @Test fun nothingWaitingAndNoLineIsTheChiefsHeadAndName() {
         val places = WidgetModel.places(WidgetState(server, chief = "Alfred"))
-        assertEquals(listOf<Place>(Place.Chief("Alfred")), places)
+        assertEquals(listOf<WidgetPlace>(WidgetPlace.Chief("Alfred")), places)
         assertEquals("chief:", WidgetModel.opens(places.single()))
     }
 
     @Test fun withoutTheChiefsNameItIsTheRole() {
-        assertEquals(Place.Chief(null), WidgetModel.places(WidgetState(server)).single())
+        assertEquals(WidgetPlace.Chief(null), WidgetModel.places(WidgetState(server)).single())
     }
 
     @Test fun aLineWithNothingWaitingAlsoShowsTheChiefsHead() {
         val s = WidgetState(server, line = WidgetLine("Your brief", "chief:c1", 5), chief = "Alfred")
-        assertEquals(Place.Chief("Alfred"), WidgetModel.places(s).single())
+        assertEquals(WidgetPlace.Chief("Alfred"), WidgetModel.places(s).single())
     }
 
     @Test fun aTapOnAHeadOpensThatBotsChatAndOnTheLineTheChiefChatItIsIn() {
@@ -98,17 +99,17 @@ class WidgetModelTest {
     }
 
     @Test fun aLongLineIsCutOnACharacterNotInsideOne() {
-        val long = "a".repeat(WidgetModel.LINE_MAX - 1) + "😀" + "tail"
+        val long = "a".repeat(WidgetModel.LONGEST_LINE - 1) + "😀" + "tail"
         val cut = WidgetModel.firstLine(long)!!
-        assertTrue(cut.length <= WidgetModel.LINE_MAX)
-        assertFalse("no lone half of a pair", cut.last().isHighSurrogate())
+        assertTrue(cut.length <= WidgetModel.LONGEST_LINE)
+        assertFalse(cut.last().isHighSurrogate(), "no lone half of a pair")
     }
 
     private fun event(json: String, id: String? = "boot.9") = FeedEvent(id, "chief_reply", Json.parseToJsonElement(json).jsonObject)
 
     @Test fun anUnaskedChiefReplyIsTheNewLine() {
         val line = WidgetModel.lineOf(event("""{"chatId":"c1","status":"success","text":"Your brief\nmore","unasked":true,"at":"2026-12-07T08:00:00Z"}"""), replay = false, now = 5L)
-        assertEquals(WidgetLine("Your brief", "chief:c1", java.time.Instant.parse("2026-12-07T08:00:00Z").toEpochMilli(), heard = 5L), line)
+        assertEquals(WidgetLine("Your brief", "chief:c1", Instant.parse("2026-12-07T08:00:00Z").toEpochMilliseconds(), heard = 5L), line)
     }
 
     @Test fun aReplyFromAServerThatSendsNoTimeHasNoServerTimeAndNoGuessOfOne() {
@@ -118,15 +119,15 @@ class WidgetModelTest {
 
     @Test fun nothingElseIsTheLine() {
         fun of(json: String, replay: Boolean = false) = WidgetModel.lineOf(event(json), replay, now = 1L)
-        assertNull("an answer the owner asked for", of("""{"chatId":"c1","status":"success","text":"Done"}"""))
-        assertNull("a reply that failed", of("""{"chatId":"c1","status":"error","text":"x","error":"no","unasked":true}"""))
-        assertNull("one the owner stopped", of("""{"chatId":"c1","status":"stopped","text":"x","unasked":true}"""))
-        assertNull("a bot's own message in the chat", of("""{"chatId":"c1","status":"success","text":"x","unasked":true,"from":{"id":"news","name":"News"}}"""))
-        assertNull("a side answer", of("""{"chatId":"c1","status":"success","text":"x","unasked":true,"btw":true}"""))
-        assertNull("one the feed replays", of("""{"chatId":"c1","status":"success","text":"x","unasked":true}""", replay = true))
-        assertNull("no chat to open", of("""{"status":"success","text":"x","unasked":true}"""))
-        assertNull("no words", of("""{"chatId":"c1","status":"success","text":" ","unasked":true}"""))
-        assertNull("another kind of event", WidgetModel.lineOf(FeedEvent("boot.9", "run_finished", Json.parseToJsonElement("""{"chatId":"c1","unasked":true,"text":"x"}""").jsonObject), false, 1L))
+        assertNull(of("""{"chatId":"c1","status":"success","text":"Done"}"""), "an answer the owner asked for")
+        assertNull(of("""{"chatId":"c1","status":"error","text":"x","error":"no","unasked":true}"""), "a reply that failed")
+        assertNull(of("""{"chatId":"c1","status":"stopped","text":"x","unasked":true}"""), "one the owner stopped")
+        assertNull(of("""{"chatId":"c1","status":"success","text":"x","unasked":true,"from":{"id":"news","name":"News"}}"""), "a bot's own message in the chat")
+        assertNull(of("""{"chatId":"c1","status":"success","text":"x","unasked":true,"btw":true}"""), "a side answer")
+        assertNull(of("""{"chatId":"c1","status":"success","text":"x","unasked":true}""", replay = true), "one the feed replays")
+        assertNull(of("""{"status":"success","text":"x","unasked":true}"""), "no chat to open")
+        assertNull(of("""{"chatId":"c1","status":"success","text":" ","unasked":true}"""), "no words")
+        assertNull(WidgetModel.lineOf(FeedEvent("boot.9", "run_finished", Json.parseToJsonElement("""{"chatId":"c1","unasked":true,"text":"x"}""").jsonObject), false, 1L), "another kind of event")
     }
 
     @Test fun theLatestUnaskedMessageOfTheChatsIsTheLine() {
@@ -137,7 +138,7 @@ class WidgetModelTest {
             m("Newest look\nmore", "2026-12-07T07:00:00Z"),
             m("Mine", "2026-12-07T10:00:00Z", unasked = false, role = "user"),
         ))
-        assertEquals(WidgetLine("Newest look", "chief:c1", java.time.Instant.parse("2026-12-07T07:00:00Z").toEpochMilli()), WidgetModel.latest(listOf(chat)))
+        assertEquals(WidgetLine("Newest look", "chief:c1", Instant.parse("2026-12-07T07:00:00Z").toEpochMilliseconds()), WidgetModel.latest(listOf(chat)))
         assertNull(WidgetModel.latest(emptyList()))
         assertNull(WidgetModel.latest(listOf(ChiefChat(id = "c2", messages = listOf(m("Failed", "2026-12-07T07:00:00Z").copy(errorValue = JsonPrimitive("no")))))))
     }
@@ -145,13 +146,13 @@ class WidgetModelTest {
     @Test fun aKeepingRunsMessageIsAnUnaskedLineToo() {
         val kept = ChiefMessage(role = "chief", text = "Your page is fresh", at = "2026-12-07T09:00:00Z", kept = Json.parseToJsonElement("""{"slug":"news","title":"News"}"""))
         val look = ChiefMessage(role = "chief", text = "Older look", at = "2026-12-07T07:00:00Z", unasked = true)
-        assertEquals(WidgetLine("Your page is fresh", "chief:c1", java.time.Instant.parse("2026-12-07T09:00:00Z").toEpochMilli()), WidgetModel.latest(listOf(ChiefChat(id = "c1", messages = listOf(look, kept)))))
+        assertEquals(WidgetLine("Your page is fresh", "chief:c1", Instant.parse("2026-12-07T09:00:00Z").toEpochMilliseconds()), WidgetModel.latest(listOf(ChiefChat(id = "c1", messages = listOf(look, kept)))))
     }
 
     @Test fun aJobsMessageIsAnUnaskedLineToo() {
         val job = ChiefMessage(role = "chief", text = "Your job found two things", at = "2026-12-07T09:00:00Z", job = Json.parseToJsonElement("""{"id":"j1","name":"Morning news"}"""))
         val look = ChiefMessage(role = "chief", text = "Older look", at = "2026-12-07T07:00:00Z", unasked = true)
-        assertEquals(WidgetLine("Your job found two things", "chief:c1", java.time.Instant.parse("2026-12-07T09:00:00Z").toEpochMilli()), WidgetModel.latest(listOf(ChiefChat(id = "c1", messages = listOf(look, job)))))
+        assertEquals(WidgetLine("Your job found two things", "chief:c1", Instant.parse("2026-12-07T09:00:00Z").toEpochMilliseconds()), WidgetModel.latest(listOf(ChiefChat(id = "c1", messages = listOf(look, job)))))
     }
 
     @Test fun aKeptOrJobMessageThatFailedOrIsNotTheChiefsIsNotTheLine() {
@@ -227,11 +228,11 @@ class WidgetModelTest {
 
     @Test fun whatWaitsIsKnownOnlyOnceEverythingWasRead() {
         val bots = listOf(Bot(id = "news", name = "News"))
-        assertNull("bots not read", WidgetModel.waitingRead(null, ChiefOverview(), Needs(), Dashboard()))
-        assertNull("the Chief's chats not read", WidgetModel.waitingRead(bots, null, Needs(), Dashboard()))
-        assertNull("no cards read", WidgetModel.waitingRead(bots, ChiefOverview(), null, Dashboard()))
-        assertNull("the Board not read", WidgetModel.waitingRead(bots, ChiefOverview(), Needs(), null))
-        assertNull("a list of cards that failed is not a list of none", WidgetModel.waitingRead(bots, ChiefOverview(), Needs(cardsRead = false), Dashboard()))
+        assertNull(WidgetModel.waitingRead(null, ChiefOverview(), Needs(), Dashboard()), "bots not read")
+        assertNull(WidgetModel.waitingRead(bots, null, Needs(), Dashboard()), "the Chief's chats not read")
+        assertNull(WidgetModel.waitingRead(bots, ChiefOverview(), null, Dashboard()), "no cards read")
+        assertNull(WidgetModel.waitingRead(bots, ChiefOverview(), Needs(), null), "the Board not read")
+        assertNull(WidgetModel.waitingRead(bots, ChiefOverview(), Needs(cardsRead = false), Dashboard()), "a list of cards that failed is not a list of none")
         assertEquals(emptyList<Waiting>(), WidgetModel.waitingRead(bots, ChiefOverview(), Needs(), Dashboard()))
     }
 
@@ -244,7 +245,7 @@ class WidgetModelTest {
     @Test fun theChiefsNameIsTheOneReadNowAndNoNameIsTheRole() {
         val held = WidgetState(server, chief = "Alfred")
         assertEquals("Berta", WidgetModel.refreshed(held, server, "Berta", waiting = emptyList()).chief)
-        assertNull("renamed back to the role", WidgetModel.refreshed(held, server, null, waiting = emptyList()).chief)
+        assertNull(WidgetModel.refreshed(held, server, null, waiting = emptyList()).chief, "renamed back to the role")
     }
 
     @Test fun aHeadKnowsItsBotsNameForTheOneWhoListens() {
@@ -269,9 +270,9 @@ class WidgetModelTest {
     @Test fun nothingIsKeptForAnAccountThatIsSignedOutPausedOrNotThere() {
         val held = WidgetState(server, heads = listOf(WidgetHead("news")), line = old)
         assertEquals(held, WidgetModel.forAccount(held, server, blocked = false))
-        assertNull("sign-in needed or paused", WidgetModel.forAccount(held, server, blocked = true))
-        assertNull("another botdot", WidgetModel.forAccount(held, "https://other.example", blocked = false))
-        assertNull("no botdot", WidgetModel.forAccount(held, null, blocked = false))
+        assertNull(WidgetModel.forAccount(held, server, blocked = true), "sign-in needed or paused")
+        assertNull(WidgetModel.forAccount(held, "https://other.example", blocked = false), "another botdot")
+        assertNull(WidgetModel.forAccount(held, null, blocked = false), "no botdot")
     }
 
     @Test fun aNewLineFromTheFeedReplacesTheOldOneUnlessItIsOlder() {
@@ -291,10 +292,52 @@ class WidgetModelTest {
         var text: String? = null
         val keep = WidgetKeep(object : WidgetKeep.Disk { override fun read() = text; override fun write(value: String?) { text = value } })
         assertTrue(keep.change { WidgetState(server, chief = "A") })
-        assertFalse("the same again changes nothing", keep.change { WidgetState(server, chief = "A") })
+        assertFalse(keep.change { WidgetState(server, chief = "A") }, "the same again changes nothing")
         assertEquals("A", keep.read()?.chief)
         assertTrue(keep.change { null })
         assertNull(text)
         assertNull(keep.read())
+    }
+
+    @Test fun aChangeReadsWhatAnotherProcessWroteSinceTheLastOne() {
+        // The iPhone's widget writes from its own process: the app's next step starts from that, not an older copy.
+        var text: String? = null
+        val keep = WidgetKeep(object : WidgetKeep.Disk { override fun read() = text; override fun write(value: String?) { text = value } })
+        keep.change { WidgetState(server, chief = "A") }
+        text = WidgetModel.encode(WidgetState(server, chief = "A", line = fresh))
+        keep.change { it!!.copy(more = true) }
+        assertEquals(fresh, keep.read()?.line)
+        assertTrue(keep.read()!!.more)
+    }
+
+    // ---------- the words, and a tap on the iPhone ----------
+
+    @Test fun eachPlaceSaysItsNameOrTheWordsKept() {
+        val w = WidgetWords(chief = "Szef sztabu", more = "Czekają kolejne boty", bot = "Bot")
+        assertEquals("News", WidgetModel.says(WidgetPlace.Head(WidgetHead("news", name = "News")), w))
+        assertEquals("Bot", WidgetModel.says(WidgetPlace.Head(WidgetHead("news")), w))
+        assertEquals("Szef sztabu", WidgetModel.says(WidgetPlace.Head(WidgetHead(null)), w))
+        assertEquals("Czekają kolejne boty", WidgetModel.says(WidgetPlace.More, w))
+        assertEquals("Alfred", WidgetModel.says(WidgetPlace.Chief("Alfred"), w))
+        assertEquals("Szef sztabu", WidgetModel.chiefName(WidgetPlace.Chief(null), w))
+    }
+
+    @Test fun theWordsKeptReadBackAndNoneAreTheReadersOwn() {
+        val w = WidgetWords("Szef sztabu", "Czekają kolejne boty", "Bot")
+        assertEquals(w, WidgetModel.decodeWords(WidgetModel.encodeWords(w)))
+        assertEquals(WidgetModel.words(), WidgetModel.decodeWords(null))
+        assertEquals(WidgetModel.words(), WidgetModel.decodeWords("not json"))
+        assertFalse(WidgetModel.words().more.any { it.isDigit() })
+    }
+
+    @Test fun aTapsLinkCarriesWhatItOpens() {
+        for (target in listOf("bot:news", "chief:", "chief:c 7/ą&x=1", "needs")) {
+            val link = WidgetModel.link(target)
+            assertTrue(link.startsWith("botdot://widget?"), link)
+            assertEquals(target, WidgetModel.opened(link))
+        }
+        assertEquals("", WidgetModel.opened(WidgetModel.link(null)), "the app as it is")
+        assertNull(WidgetModel.opened("botdot://signed-in?code=1"), "the sign-in's link is not the widget's")
+        assertNull(WidgetModel.opened("botdot://widgetx?open=bot:a"))
     }
 }

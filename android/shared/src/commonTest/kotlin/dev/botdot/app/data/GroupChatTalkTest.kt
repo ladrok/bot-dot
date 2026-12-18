@@ -61,15 +61,7 @@ class GroupChatTalkTest {
         return store to GroupChat(backgroundScope, fake.api, store, events, "g1")
     }
 
-    private suspend fun TestScope.until(what: String, done: suspend () -> Boolean) {
-        repeat(400) {
-            if (done()) return
-            advanceTimeBy(50)
-            runCurrent()
-            withContext(Dispatchers.Default) { delay(5) }
-        }
-        fail("never: $what")
-    }
+    private suspend fun TestScope.until(what: String, done: suspend () -> Boolean) = waitUntil(what, advanceBy = 50, done = done)
 
     private fun bot(id: String, name: String, color: String) = Api.JSON.decodeFromString(Bot.serializer(), """{"id":"$id","name":"$name","color":"$color"}""")
 
@@ -102,6 +94,26 @@ class GroupChatTalkTest {
         until("the message is in the chat") { chat.state.value.rows.map { it.id } == listOf("m1") }
         assertNull(chat.state.value.sent, "drawn once: as the server's message, not also as the one on its way")
         assertEquals("Ship it?", chat.state.value.rows.single().message?.message?.text)
+    }
+
+    @Test fun anAnswerViewsSendGoesAsTheOwnersOwnMessageWithItsKeyAndTheChatReadsItAfterTheReply() = runTest {
+        var sent = false
+        val first = listOf(message("m1", "Plan it", "2026-11-14T09:00:00Z"), reply("r1", "b1", "Budget?", "2026-11-14T09:01:00Z"))
+        val fake = FakeBotdot { a ->
+            when {
+                a.method == "POST" && a.path == "/group-chats/g1/messages" -> { sent = true; 200 to message("m2", "Budget: 500", "2026-11-14T09:02:00Z") }
+                a.path == "/group-chats/g1/chat" -> 200 to page(if (sent) first + message("m2", "Budget: 500", "2026-11-14T09:02:00Z") else first)
+                else -> 404 to "{}"
+            }
+        }
+        val (_, chat) = chat(fake)
+        chat.start()
+        until("the chat is read") { chat.state.value.rows.size == 2 }
+        assertTrue(chat.state.value.viewChat.isNewest("r1"), "the member's reply is the one a view answers")
+        assertTrue(chat.sendView("Budget: 500", "k-view"))
+        val post = fake.asked().single { it.method == "POST" }
+        assertTrue("\"text\":\"Budget: 500\"" in post.body && "\"key\":\"k-view\"" in post.body, post.body)
+        until("the chat reads it after the reply") { chat.state.value.viewChat.mine("r1") == listOf("Budget: 500") }
     }
 
     @Test fun eachMembersTurnHasItsLineAndItsReplyStandsUnderItsName() = runTest {

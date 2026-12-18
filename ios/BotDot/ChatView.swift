@@ -149,6 +149,7 @@ struct ChatView: View {
                                    },
                                    onPage: { page in opening = DocumentView.shared.ofPage(botId: page.botId.isEmpty ? botId : page.botId, slug: page.slug, title: page.title, from: name) })
                                 .answerFiles(bot: botId, paths: r.run.linkFilePaths, open: s.opensFiles ? { path in openPath(path) } : nil)
+                                .viewReply(ViewReply(s.viewChat, id: r.run.id, bot: botId) { await model.sendView($0, $1) })
                                 .contextMenu {
                                     RunMenu(view: r, replies: model.replies(r.run.id), onReply: { model.replyTo(r.run.id); focused = true },
                                             onQuote: { model.quote($0) })
@@ -170,6 +171,8 @@ struct ChatView: View {
             .defaultScrollAnchor(.bottom)
             .scrollDismissesKeyboard(.interactively)
             .refreshable { await model.refresh() }
+            // A project update's row that points to this chat reads Reply: to the newest message and the box.
+            .environment(\.chatHere, ChatHere(route: "bot/\(botId)") { toEnd(scroll); focused = true })
             .overlay(alignment: .bottomTrailing) {
                 if !atBottom {
                     Button { withAnimation { scroll.scrollTo("end", anchor: .bottom) } } label: {
@@ -340,8 +343,12 @@ struct RunRow: View {
             if let steps = view.steps, !view.working {
                 StepLineView(run: view.run, steps: steps, stops: false, onStop: onStop)
             }
-            // A reply between bots folds to one line (#413); any other stands with its time under it.
-            if let fold = view.exchange {
+            // A project update with its data: one card of the block kit (#1755); a record from before it shows its text.
+            if let card = view.run.updateCard {
+                ProjectUpdateCardView(card: card, key: view.run.updateKey)
+                if !view.footer.isEmpty { Text(view.footer).font(.caption).foregroundStyle(.tertiary) }
+            } else if let fold = view.exchange {
+                // A reply between bots folds to one line (#413); any other stands with its time under it.
                 ExchangeFoldView(fold: fold, footer: view.footer) { theirs }
             } else {
                 theirs

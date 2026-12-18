@@ -57,6 +57,7 @@ struct HomeView: View {
     var body: some View {
         withSheets
         .environment(\.tileTicks, home.home.store.tileTicks)
+        .environment(\.projectUpdateWays, updateWays)
         // The first run's question for the Chief's name: Save, or Skip to keep "Chief of Staff".
         .alert(ChiefName.shared.question, isPresented: $asking) {
             TextField(ChiefName.shared.role, text: $name).onChange(of: name) { _, n in if n.count > Int(ChiefName.shared.MAX) { name = String(n.prefix(Int(ChiefName.shared.MAX))) } }
@@ -76,6 +77,7 @@ struct HomeView: View {
             home.home.live(on: now == .active)
             home.home.front(on: now != .background) // the catch-up line: when the app was last in front (CatchUp), as Android's onStart and onStop
             home.rooms.front(now == .active)
+            if now == .active { home.widgetFront() }
         }
         .onChange(of: home.state?.signInNeeded) { _, needed in if needed == true { model.signInNeeded(server) } }
         // Whatever way a chat is opened, the screen on show is what ends the catch-up line; asked again when the line turns on or its key comes (Android's MainActivity).
@@ -271,6 +273,22 @@ struct HomeView: View {
         path.append(GroupRoute(groupId: id, name: state.groups?.first { $0.id == id }?.name ?? ""))
     }
 
+    /// Where a project update's rows open (Android's ProjectUpdateWays): a route of the chats or Needs you, and a project's page.
+    private var updateWays: ProjectUpdateWays {
+        let state = home.state
+        return ProjectUpdateWays(bots: state?.bots, groups: state?.groups, cards: state?.cards, figure: home.figure,
+                                 open: { route in
+                                     guard let state, let place = ProjectUpdateCard.companion.place(route: route) else { return }
+                                     switch onEnum(of: place) {
+                                     case .bot(let b): openBot(b.id, state)
+                                     case .group(let g): openGroup(g.id, state)
+                                     case .chief(let c): path.append(ChiefRoute(chatId: c.chatId))
+                                     case .needs: path.append(Route.needs)
+                                     }
+                                 },
+                                 project: { path.append(ProjectRoute(id: $0)) })
+    }
+
     private func endCatchUp() {
         if let showing { home.home.opened(what: showing) }
     }
@@ -303,6 +321,7 @@ struct HomeView: View {
             }
         }
         .navigationDestination(for: ChiefRoute.self) { r in ChiefView(home: home.home, chatId: r.chatId).catchUpOpened(CatchUp.OpenedChief.shared, showing: $showing) }
+        .navigationDestination(for: ProjectRoute.self) { r in ProjectView(home: home.home, id: r.id, figure: home.figure) }
         .navigationDestination(for: GroupRoute.self) { r in GroupChatView(home: home.home, groupId: r.groupId, name: r.name, figure: home.figure) }
         .navigationDestination(for: RoomChatRoute.self) { r in RoomChatView(rooms: home.rooms, id: r.id, figure: home.figure) }
             .toolbar { toolbar }
@@ -369,6 +388,7 @@ struct HomeView: View {
             home.start()
             home.home.live(on: true)
             home.home.front(on: true)
+            home.widgetFront()
             await Notifications.shared.start(home.home.api) // asks and registers once this botdot sends to iPhones
         }
         .overlay(alignment: .bottom) {
@@ -384,11 +404,16 @@ struct HomeView: View {
         }
         .sheet(isPresented: $choosingTiles) { HomeTilesView(home: home.home) }
         .sheet(isPresented: $feedback) {
-            FeedbackView(api: home.home.api, shotsOn: home.offers?.shots == true) { sent = tr("Sent") }
+            FeedbackView(api: home.home.api, shotsOn: home.offers?.shots == true, developers: home.offers?.developers == true,
+                         reports: home.offers?.reports == true) { sent = tr("Sent") }
         }
         // What's new after an update, once, after the Chief's name; closed any way, its notes are seen.
         .sheet(isPresented: whatsNewShown) {
             WhatsNewSheet(entries: home.whatsNew) { home.whatsNewClosed() }
+        }
+        // The Fixed notice (#1569), once What's new and the form are closed; closed any way, it is seen in every app.
+        .sheet(isPresented: Binding(get: { home.showsFixed && !feedback }, set: { if !$0 { home.fixedClosed() } })) {
+            FixedNoticeSheet(reports: home.fixed) { home.fixedClosed() }
         }
     }
 
@@ -411,6 +436,8 @@ struct HomeView: View {
             path.append(ChatRoute(botId: b.id, name: b.name))
         case .chiefChat(let c):
             path.append(ChiefRoute(chatId: c.chatId))
+        case .chiefLatest:
+            path.append(ChiefRoute()) // the home-screen widget's Chief: its latest conversation
         case .groupChat(let g):
             path.append(GroupRoute(groupId: g.id, name: g.name))
         case .roomChat(let r):
@@ -500,6 +527,8 @@ struct ContactRow: View {
 struct NeedsYou: View {
     let waiting: [Waiting]
     let figure: FigureDef?
+    /// The account's bots, whose heads stand beside the questions (Overviews.head).
+    var bots: [Bot]? = nil
     /// Allow or No on a row that asks for a permission, answered here as on Android; the rest open Needs you.
     var onAnswer: (String, Bool) -> Void = { _, _ in }
     /// On a project's board (overview-board, ADR 245): the questions in its chats, each opening its chat, and the cards
@@ -513,7 +542,7 @@ struct NeedsYou: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(tr("Needs you")).font(.headline)
-            if !questions.isEmpty { OverviewRows(items: questions, empty: nil, onOpen: onQuestion, onAnswer: onCardAnswer) }
+            if !questions.isEmpty { OverviewRows(items: questions, bots: bots, figure: figure, empty: nil, onOpen: onQuestion, onAnswer: onCardAnswer) }
             ForEach(asks, id: \.id) { a in Text(Overviews.shared.askText(a: a)).font(.subheadline).lineLimit(2) }
             ForEach(Array(waiting.enumerated()), id: \.offset) { _, w in
                 HStack(spacing: 8) {

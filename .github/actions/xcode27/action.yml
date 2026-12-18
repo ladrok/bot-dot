@@ -1,0 +1,25 @@
+# Xcode 27 or newer for the iOS jobs (#2376): App Store Connect takes only builds made with the iOS 27 SDK from April
+# 2027. GitHub's macos-26 image (macos-latest) has no Xcode 27; it is on the image of the xcode-27 label, whose default
+# is not always its newest. This selects the newest Xcode 27+ that is no beta (Apple takes a release candidate, not a
+# beta), so xcodebuild, xcrun simctl and Kotlin/Native all use it, and fails saying so when the image has none.
+name: Xcode 27
+description: The newest Xcode 27 or later on the runner image, selected with xcode-select
+runs:
+  using: composite
+  steps:
+    - name: Select Xcode 27 or newer
+      shell: bash
+      run: |
+        best="$(for app in /Applications/Xcode*.app; do
+          [ -d "$app" ] && [ ! -L "$app" ] || continue
+          [[ "$app" == *[Bb]eta* ]] && continue
+          v="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist" 2>/dev/null)" || continue
+          if [ "${v%%.*}" -ge 27 ] 2>/dev/null; then printf '%s\t%s\n' "$v" "$app"; fi
+        done | sort -t "$(printf '\t')" -k1,1V | tail -n 1 | cut -f 2)"
+        if [ -z "$best" ]; then
+          echo "::error::No Xcode 27 or later on this runner image (App Store Connect needs the iOS 27 SDK). Installed: $(ls -d /Applications/Xcode*.app 2>/dev/null | xargs -n1 basename | tr '\n' ' ')" >&2
+          exit 1
+        fi
+        sudo xcode-select -s "$best/Contents/Developer"
+        echo "Selected $best"
+        xcodebuild -version

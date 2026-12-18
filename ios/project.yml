@@ -30,6 +30,8 @@ targets:
       # The address the share extension sends through, written where it can read it.
       - BotDotShare/SharedAddress.swift
       - BotDotShare/AiNoticeView.swift
+      # Where the home-screen widget's state is kept, which the app writes and the widget reads.
+      - BotDotWidget/WidgetShelf.swift
       # The figure definition every app draws its bots from (ADR 003), the server's own file: a copy in the app, until
       # the server hands out its own.
       - path: ../lib/figure.json
@@ -41,6 +43,7 @@ targets:
         embed: false
       - target: BotDotNotify
       - target: BotDotShare
+      - target: BotDotWidget
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.botdot
@@ -129,6 +132,42 @@ targets:
               NSExtensionActivationSupportsText: true
     entitlements:
       path: BotDotShare/BotDotShare.entitlements
+      properties:
+        com.apple.security.application-groups: [group.app.botdot]
+        keychain-access-groups: [$(AppIdentifierPrefix)app.botdot]
+  # The home-screen widget (ADR 301, #2353): what the app keeps for it in their App Group, drawn by WidgetKit, and read
+  # again on its own schedule through the botdot the app is signed in to (its address in the App Group, its session in
+  # their Keychain group), with the shared data layer's rules (WidgetModel, WidgetRead), linked here as in the app.
+  BotDotWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - BotDotWidget
+      - BotDot/FigureView.swift
+      - BotDot/KeychainSessions.swift
+      - BotDot/SharedSendable.swift
+      - BotDotShare/SharedAddress.swift
+      # The figure definition its heads are drawn from (ADR 003), as in the app.
+      - path: ../lib/figure.json
+        buildPhase: resources
+    dependencies:
+      - framework: ../android/shared/build/XCFrameworks/debug/BotdotShared.xcframework
+        embed: false
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.botdot.widget
+        PRODUCT_NAME: BotDotWidget
+        OTHER_LDFLAGS: [-lc++]
+    info:
+      path: BotDotWidget/Info.plist
+      properties:
+        CFBundleDisplayName: botdot
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: BotDotWidget/BotDotWidget.entitlements
       properties:
         com.apple.security.application-groups: [group.app.botdot]
         keychain-access-groups: [$(AppIdentifierPrefix)app.botdot]

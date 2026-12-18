@@ -9,6 +9,8 @@ struct TodoPanelView: View {
     let adding: Bool
     let figure: FigureDef?
     let model: ProjectModel
+    /// On the canvas, where tiles move: its rows are not swiped (ProjectTodo.swipes).
+    var canvas = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -25,7 +27,7 @@ struct TodoPanelView: View {
                 .pickerStyle(.segmented)
             }
             if let plan = panel.plan { PlanCardView(plan: plan, rows: panel.planRows, model: model) }
-            ForEach(panel.rows, id: \.todo.id) { r in TodoRowView(row: r, full: panel.full, forBots: panel.forBots, figure: figure, model: model) }
+            ForEach(panel.rows, id: \.todo.id) { r in TodoRowView(row: r, full: panel.full, canvas: canvas, forBots: panel.forBots, figure: figure, model: model) }
             AddTodoRow(full: panel.full, forBots: panel.forBots, adding: adding, figure: figure, model: model)
             if let decisions = panel.decisions { DecisionsView(decisions: decisions, ongoing: panel.ongoing, model: model) }
         }
@@ -71,6 +73,9 @@ enum TodoWords {
 
     /// The name of the repeat mark: "Repeats Weekly".
     static func repeatWords(_ r: Repeat) -> String { ProjectTodo.shared.repeatWords(r: r) { weekday($0.int32Value) } }
+
+    /// The × beside the day or rhythm read from the typed words: they stay text.
+    static func keep(_ words: String) -> String { tr("Keep “{words}” as text", ["words": words]) }
 }
 
 /// "Done · Undo", "Deleted · Undo" or "Removed · Undo" (#1882): the line stands a few seconds, and Undo sends nothing the owner would lose.
@@ -91,6 +96,7 @@ struct UndoLine: View {
 private struct TodoRowView: View {
     let row: ProjectTodo.Row
     let full: Bool
+    let canvas: Bool
     let forBots: [Bot]
     let figure: FigureDef?
     let model: ProjectModel
@@ -153,6 +159,9 @@ private struct TodoRowView: View {
                     }
                 }
             }
+            .todoSwipe(ProjectTodo.shared.swipes(full: full, tilesMove: canvas, hold: row.hold), done: t.done,
+                       tickWords: ProjectTodo.shared.tickWords(t: t), deleteWords: row.deleteWords,
+                       onTick: { Task { await model.tickTodo(t.id, !t.done) } }, onDelete: { Task { await model.deleteTodo(t.id) } })
             .sheet(isPresented: $picking) { ItemWhenSheet(todo: t, model: model).presentationDetents([.medium]) }
         }
     }
@@ -184,6 +193,63 @@ private struct TodoRowView: View {
         busy = true
         let words = typed
         Task { if await model.editTodo(t.id, text: words) { editing = false }; busy = false }
+    }
+}
+
+extension View {
+    /// A swipe on a to-do row (#1890, Android's SwipeRow), where [ProjectTodo.swipes] offers it.
+    func todoSwipe(_ swipes: ProjectTodo.Swipes, done: Bool, tickWords: String, deleteWords: String, onTick: @escaping () -> Void, onDelete: @escaping () -> Void) -> some View {
+        modifier(TodoSwipe(swipes: swipes, done: done, tickWords: tickWords, deleteWords: deleteWords, onTick: onTick, onDelete: onDelete))
+    }
+}
+
+/// Toward the end ticks (or unticks), toward the start deletes: the row springs back, and the "Done · Undo" or "Deleted · Undo"
+/// line the desk holds stands in its place. The tick and Delete buttons stay; VoiceOver gets the two as actions of the row. The row
+/// is a part of the To-do's tile, not a row of the List, so the swipe is drawn here: a horizontal drag only, the List still scrolls.
+private struct TodoSwipe: ViewModifier {
+    let swipes: ProjectTodo.Swipes
+    let done: Bool
+    let tickWords: String
+    let deleteWords: String
+    let onTick: () -> Void
+    let onDelete: () -> Void
+    @State private var dx: CGFloat = 0
+    /// How far a row is dragged before letting go acts.
+    private static let far: CGFloat = 80
+
+    func body(content: Content) -> some View {
+        if !swipes.toEnd && !swipes.toStart {
+            content
+        } else {
+            content
+                .offset(x: dx)
+                .background {
+                    let toEnd = dx > 0
+                    ZStack(alignment: toEnd ? .leading : .trailing) {
+                        RoundedRectangle(cornerRadius: 8).fill(toEnd ? Color.green.opacity(0.18) : dx < 0 ? Color.red.opacity(0.18) : .clear)
+                        if toEnd { Image(systemName: done ? "arrow.uturn.backward" : "checkmark").foregroundStyle(.green).padding(.horizontal, 16) }
+                        if dx < 0 { Image(systemName: "trash").foregroundStyle(.red).padding(.horizontal, 16) }
+                    }
+                    .accessibilityHidden(true)
+                }
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 20)
+                        .onChanged { g in
+                            let x = g.translation.width
+                            // Only a drag that is more across than down, and only the ways that are offered.
+                            guard abs(x) > abs(g.translation.height) * 1.5 else { dx = 0; return }
+                            dx = x > 0 ? (swipes.toEnd ? x : 0) : (swipes.toStart ? x : 0)
+                        }
+                        .onEnded { _ in
+                            if dx >= Self.far { onTick() } else if dx <= -Self.far { onDelete() }
+                            withAnimation(.spring(duration: 0.25)) { dx = 0 }
+                        }
+                )
+                .accessibilityActions {
+                    if swipes.toEnd { Button(tickWords, action: onTick) }
+                    if swipes.toStart { Button(deleteWords, action: onDelete) }
+                }
+        }
     }
 }
 
@@ -249,9 +315,18 @@ private struct AddTodoRow: View {
     @State private var who: Bot?
     @State private var due: String?
     @State private var repeat_: Repeat?
+    /// The words the owner kept as text with ×: they are not read again.
+    @State private var dropped = ""
     @State private var picking = false
 
+    /// What adding gives (#1890, ProjectTodo.preview): the day and rhythm picked, else those read at the end of the words, the
+    /// words read, and what Add says.
+    private var preview: ProjectTodo.Preview {
+        ProjectTodo.shared.preview(typed: typed, bots: forBots, who: who?.id, due: due, repeat: repeat_, dropped: dropped, now: ISODay.string(.now)) { TodoWords.date($0) }
+    }
+
     var body: some View {
+        let pv = preview
         HStack(spacing: 8) {
             if full {
                 Menu {
@@ -266,25 +341,35 @@ private struct AddTodoRow: View {
                 .onSubmit(go)
                 .disabled(adding)
             if full {
-                Button { picking = true } label: {
-                    if let w = TodoWords.when(due, repeat_) { Text(w).font(.caption).lineLimit(1) } else { Image(systemName: "calendar") }
+                Button(action: openWhen) {
+                    if let w = TodoWords.when(pv.due, pv.repeat) { Text(w).font(.caption).lineLimit(1) } else { Image(systemName: "calendar") }
                 }
                 .accessibilityLabel(tr("Due"))
+                // The words it understood stay text if the owner says so: a misread day would delay a bot's start.
+                if !pv.read.isEmpty {
+                    Button { dropped = pv.read } label: { Image(systemName: "xmark").foregroundStyle(.secondary).frame(minWidth: 44, minHeight: 44) }
+                        .accessibilityLabel(TodoWords.keep(pv.read))
+                }
             }
             // Says that adding sends the bot to work, or starts it on a day (ADR 190): "Send to Ada", "Add · starts Ada on Fri".
-            Button(addWords, action: go).lineLimit(1).disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty || adding)
+            Button(pv.addWords, action: go).lineLimit(1).disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty || adding)
         }
         .sheet(isPresented: $picking) { WhenSheet(due: $due, repeat_: $repeat_).presentationDetents([.medium]) }
     }
 
-    private var addWords: String {
-        ProjectTodo.shared.addWords(typed: typed, bots: forBots, who: who?.id, due: due, repeat: repeat_, now: ISODay.string(.now)) { TodoWords.date($0) }
+    /// Opening When over typed words takes them over (ProjectTodo.takeOver): what was read becomes the pick and leaves the text.
+    private func openWhen() {
+        let t = ProjectTodo.shared.takeOver(typed: typed, bots: forBots, due: due, repeat: repeat_, dropped: dropped, now: ISODay.string(.now))
+        typed = t.typed
+        due = t.due
+        repeat_ = t.repeat
+        picking = true
     }
 
     private func go() {
         let text = typed
         Task {
-            if await model.addTodo(text, who: who?.id, due: due, repeat: repeat_) { typed = ""; who = nil; due = nil; repeat_ = nil }
+            if await model.addTyped(text, who: who?.id, due: due, repeat: repeat_, dropped: dropped) { typed = ""; who = nil; due = nil; repeat_ = nil; dropped = "" }
         }
     }
 }

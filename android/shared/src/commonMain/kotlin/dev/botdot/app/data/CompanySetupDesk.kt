@@ -6,6 +6,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -98,9 +100,11 @@ class CompanySetupDesk(private val store: Store, private val api: Api, private v
     }.stateIn(scope, SharingStarted.Eagerly, of(null, null, emptyList(), emptyList(), Local(), steps.held.value))
 
     init {
-        // What the step on screen waits for, asked of botdot as it shows (Android's LaunchedEffects).
+        // What the step on screen waits for, asked of botdot as it shows (Android's LaunchedEffects). Also when a save
+        // ends, which need not change the state: the next question's chips wait for it (#2383). The count of saves is
+        // read as it is now, not as the flow last carried it, so a change drawn before its save is counted waits too.
         scope.launch {
-            state.collect { s ->
+            combine(state, local.map { it.saving }.distinctUntilChanged()) { s, _ -> s }.collect { s ->
                 val c = s.company
                 if (s.phase == SetupPhase.STEPS && c != null) steps.react(c, s.steps?.at ?: "about", local.value.saving)
             }

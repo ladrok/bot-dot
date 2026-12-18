@@ -33,6 +33,9 @@ struct ProjectOverviewView: View {
     let onWork: (OverviewEntry) -> Void
     /// A file of its folder, or the folder itself (nil).
     let onFile: (String?) -> Void
+    /// The account's bots, for each row's head; the Chief's and theirs are drawn from [figure].
+    let bots: [Bot]?
+    let figure: FigureDef?
     @State private var model: OverviewModel?
 
     var body: some View {
@@ -78,13 +81,16 @@ struct ProjectOverviewView: View {
     }
 
     private func entries(_ title: String, _ items: [OverviewEntry], _ empty: String, _ open: ((OverviewEntry) -> Void)? = nil) -> some View {
-        Section(title) { OverviewRows(items: items, empty: empty, onOpen: open ?? onOpen) }
+        Section(title) { OverviewRows(items: items, bots: bots, figure: figure, empty: empty, onOpen: open ?? onOpen) }
     }
 }
 
-/// The Overview's entries (Android's OverviewRows): each its name, its state and when, and its words, opening its chat.
+/// The Overview's entries (Android's OverviewRows): each its head, its name, its state and when, and its words, opening its chat.
 struct OverviewRows: View {
     let items: [OverviewEntry]
+    /// The account's bots, whose heads stand beside their rows (Overviews.head).
+    let bots: [Bot]?
+    let figure: FigureDef?
     /// In place of none; nil draws nothing.
     let empty: String?
     let onOpen: (OverviewEntry) -> Void
@@ -94,7 +100,21 @@ struct OverviewRows: View {
 
     var body: some View {
         if items.isEmpty, let empty { Text(empty).foregroundStyle(.secondary) }
-        ForEach(items, id: \.id) { e in
+        ForEach(items, id: \.id) { e in OverviewRow(e: e, bots: bots, figure: figure, onOpen: onOpen, onAnswer: onAnswer) }
+    }
+}
+
+/// One entry of the Overview (Android's OverviewRow): whose it is on the left, then its name, state and words, opening its chat.
+struct OverviewRow: View {
+    let e: OverviewEntry
+    let bots: [Bot]?
+    let figure: FigureDef?
+    let onOpen: (OverviewEntry) -> Void
+    var onAnswer: ((String, String) async -> Bool)? = nil
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            OverviewHead(e: e, bots: bots, figure: figure)
             VStack(alignment: .leading, spacing: 8) {
                 Button { onOpen(e) } label: {
                     VStack(alignment: .leading, spacing: 2) {
@@ -105,6 +125,8 @@ struct OverviewRows: View {
                         // A to-do someone is doing: its note, plain text (ADR 286).
                         if let note = e.note, !note.isEmpty { Text(note).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
                     }
+                    // A button's label centres its lines: a row's words read from the left, as Android's.
+                    .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .buttonStyle(.borderless)
@@ -114,6 +136,33 @@ struct OverviewRows: View {
                 }
             }
         }
+    }
+}
+
+/// Whose an entry is, 28 points on the left of its row (web: head in public/project-overview.js; the choice is the shared
+/// Overviews.head): its bot in its state, the Chief's (working while the entry is), the owner's, or an empty place that
+/// keeps the rows aligned.
+struct OverviewHead: View {
+    let e: OverviewEntry
+    let bots: [Bot]?
+    let figure: FigureDef?
+
+    var body: some View {
+        Group {
+            switch onEnum(of: Overviews.shared.head(e: e, bots: bots)) {
+            case .of(let o): ProjectHead(bot: o.bot, figure: figure, size: 28)
+            case .chief:
+                if let figure {
+                    FigureView(drawing: FigurePaint.shared.figure(def: figure, color: ChiefColorKt.CHIEF_COLOR, state: e.state == "working" ? "working" : "idle", outfit: FigureDef.companion.CHIEF, dark: Look.dark))
+                } else {
+                    Circle().fill(ContactRow.tint(ChiefColorKt.CHIEF_COLOR))
+                }
+            case .you: YouHead(size: 28)
+            case .unknown: Color.clear
+            }
+        }
+        .frame(width: 28, height: 28)
+        .accessibilityHidden(true)
     }
 }
 
@@ -147,6 +196,10 @@ struct OverviewTile: View {
     /// "work", "blockers" or "replies".
     let key: String
     let state: OverviewState
+    let bots: [Bot]?
+    let figure: FigureDef?
+    /// On the canvas, where the tile has the height the owner gave it: the whole rows that fit, then "{n} more".
+    var fixed = false
     let onOpen: (OverviewEntry) -> Void
 
     var body: some View {
@@ -158,19 +211,32 @@ struct OverviewTile: View {
             }
             if let problem = state.problem { Text(problem).font(.caption).foregroundStyle(.red) }
             if let d = state.snapshot {
-                switch key {
-                case "work": OverviewRows(items: d.work, empty: Overviews.shared.noWork, onOpen: onOpen)
-                case "blockers": OverviewRows(items: d.failures(), empty: Overviews.shared.noBlockers, onOpen: onOpen)
-                default: OverviewRows(items: d.replies, empty: Overviews.shared.noReplies, onOpen: onOpen)
+                let (items, none) = Self.rows(key, d)
+                // On the canvas the tile's height is the owner's: whole rows and "N more" (Android's OverviewRowsFit). In the column every row is shown.
+                if fixed && items.count > 1 {
+                    FitLines(count: items.count, spacing: 0, more: { n in Text(FitCount.moreWords(n)).font(.subheadline).foregroundStyle(.secondary) }) { i in
+                        OverviewRow(e: items[i], bots: bots, figure: figure, onOpen: onOpen).padding(.vertical, 4)
+                    }
+                } else {
+                    OverviewRows(items: items, bots: bots, figure: figure, empty: none, onOpen: onOpen)
                 }
             } else {
                 Text(state.status).foregroundStyle(.secondary)
             }
         }
         .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: fixed ? .infinity : nil, alignment: .topLeading)
         .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 12))
         .cardRing(key)
         .accessibilityIdentifier("overview-\(key)")
+    }
+
+    /// The tile's entries and its line when it has none.
+    private static func rows(_ key: String, _ d: ProjectOverview) -> ([OverviewEntry], String) {
+        switch key {
+        case "work": (d.work, Overviews.shared.noWork)
+        case "blockers": (d.failures(), Overviews.shared.noBlockers)
+        default: (d.replies, Overviews.shared.noReplies)
+        }
     }
 }

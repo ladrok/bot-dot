@@ -64,12 +64,15 @@ jobs:
   release:
     needs: [plan, approve, test]
     environment: release # for the App Store Connect key; no approval of its own
-    runs-on: macos-latest
+    # App Store Connect takes only builds made with the iOS 27 SDK from April 2027 (#2376): GitHub's Mac with Xcode 27,
+    # the newest one on it selected; the job fails, saying so, if the image has no Xcode 27.
+    runs-on: xcode-27
     timeout-minutes: 60
     permissions:
       contents: write # the tag
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/xcode27
       - uses: ./.github/actions/jdk21 # the image's Temurin 21, no download
       - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
         with:
@@ -83,7 +86,7 @@ jobs:
           path: ~/.konan
           key: konan-${{ runner.os }}-${{ runner.arch }}-${{ steps.kotlin.outputs.version }}
       - name: XcodeGen
-        run: brew install xcodegen && xcodegen --version && xcodebuild -version
+        run: brew install xcodegen && xcodegen --version
       # The Apple Distribution certificate (docs/release-signing.md) in a keychain of this run only, with a random
       # password, in the search list so Xcode finds the identity; the step at the end deletes it.
       - name: Distribution certificate

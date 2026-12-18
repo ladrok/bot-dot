@@ -75,6 +75,17 @@ class FigurePaintTest {
         assertEquals(0x75746E, (small.ops.first() as FigurePaint.Op.RoundRect).color, "a bot without a colour is grey (#888780), muted")
     }
 
+    @Test fun aPortraitIsTheFigureInItsDefaultStateFramedAsANotificationsPicture() {
+        // The widget's heads (ADR 301), as Android's figureBitmap: the default state, framed by FigureDef.portrait.
+        val tile = FigurePaint.portrait(def, "#1d9e75", null, dark = false)
+        assertEquals(listOf(0f, 0f, 24f, 24f), tile.view, "a tile's portrait is its box")
+        assertEquals(FigurePaint.figure(def, "#1d9e75", null, null, dark = false).ops.size, tile.ops.size)
+        assertEquals(1f, tile.opacity)
+        val bare = FigurePaint.portrait(FigureDef.BARE, "#1d9e75", null, dark = true)
+        assertEquals(listOf(4.5f, 9f, 15f, 15f), bare.view, "the bare head fills the picture")
+        assertTrue(bare.ops.any { it is FigurePaint.Op.Circle && it.color == 0x1D9E75 })
+    }
+
     @Test fun withoutATileABareHeadIsItsCircle() {
         val bare = FigurePaint.figure(FigureDef.BARE, "#1d9e75", null, null)
         assertTrue(bare.ops.any { it is FigurePaint.Op.Circle && it.color == 0x1D9E75 })

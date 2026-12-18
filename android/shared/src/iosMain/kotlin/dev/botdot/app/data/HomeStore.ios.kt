@@ -76,8 +76,8 @@ class HomeState(
     fun sub(b: Bot): String = botSub(b, lastRun[b.id], lines["bot:${b.id}"])
     /** Its row reads "Asks: …", with the mark. */
     fun asks(b: Bot): Boolean = botAsks(b, lastRun[b.id]) != null
-    /** The bots whose computer screen opens from Home's ⋯ menu ([ComputerScreen.opens]). */
-    val screens: List<Bot> get() = bots.orEmpty().filter { ComputerScreen.opens(it) }
+    /** The bots whose screen opens from Home's ⋯ menu ([ComputerScreen.offers]). */
+    val screens: List<Bot> get() = bots.orEmpty().filter { ComputerScreen.offers(it, version?.features) }
     /** The Board's cards under Needs you: null before the Board has loaded ([stripTiles]). */
     val board: List<Tile>? get() = stripTiles(dashboard)
     /** Home's keys (#1370, #636): the list's own order cut into pages ([Keypad.pages]), the pinned first. */

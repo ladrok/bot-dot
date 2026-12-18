@@ -79,9 +79,9 @@ class ChiefDeskTest {
         assertEquals("Stopped", line.error)
     }
 
-    // Nothing listens on port 1 of this device: every send fails at once. Its reads run in the test's background.
+    // Nothing answers: every send fails at once, without a real socket (#2385). Its reads run in the test's background.
     private fun TestScope.offline(): ChiefDesk {
-        val api = Api("http://127.0.0.1:1")
+        val api = unreachableApi()
         return ChiefDesk(backgroundScope, api, Store(backgroundScope, MutableStateFlow(api)), emptyFlow())
     }
 

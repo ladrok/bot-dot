@@ -31,6 +31,12 @@ final class ScreenModel {
     func startScreen() { store.start() }
     func control() { store.control() }
 
+    func reset() async { try? await store.reset() }
+    func update() async { try? await store.update() }
+    // Kotlin/Native names a method that starts with "copy" doCopy…, for Objective-C's ownership rule.
+    func copyOld() async { try? await store.doCopyOld() }
+    func eraseOld() async { try? await store.eraseOld() }
+
     /// "I'm done": whether the screen went back to the bot.
     func done() async -> Bool { (try? await store.done())?.boolValue ?? false }
 

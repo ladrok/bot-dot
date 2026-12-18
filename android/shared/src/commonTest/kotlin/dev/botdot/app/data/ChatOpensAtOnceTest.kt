@@ -14,22 +14,13 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlin.test.fail
 
 /**
  * A chat opened again draws the newest page it last had at once, then botdot's page replaces it (#2067): a bot's chat,
  * the Chief's and a group's, each against a fake botdot whose answer waits until the test lets it through.
  */
 class ChatOpensAtOnceTest {
-    private suspend fun TestScope.until(what: String, done: suspend () -> Boolean) {
-        repeat(400) {
-            if (done()) return
-            advanceTimeBy(50)
-            runCurrent()
-            withContext(Dispatchers.Default) { delay(5) }
-        }
-        fail("never: $what")
-    }
+    private suspend fun TestScope.until(what: String, done: suspend () -> Boolean) = waitUntil(what, advanceBy = 50, done = done)
 
     /** A moment for the chat's own reads to have been tried: its answers are held, so nothing may change. */
     private suspend fun TestScope.moment() {

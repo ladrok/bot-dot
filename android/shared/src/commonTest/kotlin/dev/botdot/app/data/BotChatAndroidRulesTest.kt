@@ -8,7 +8,6 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
@@ -26,7 +25,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.test.fail
 
 /**
  * What Android's bot chat did before it moved onto BotChat (#1391), now the shared chat's: the notes and watches that
@@ -57,15 +55,7 @@ class BotChatAndroidRulesTest {
         return store to BotChat(backgroundScope, fake.api, store, events, "b1")
     }
 
-    private suspend fun TestScope.until(what: String, done: suspend () -> Boolean) {
-        repeat(400) {
-            if (done()) return
-            advanceTimeBy(50)
-            runCurrent()
-            withContext(Dispatchers.Default) { delay(5) }
-        }
-        fail("never: $what")
-    }
+    private suspend fun TestScope.until(what: String, done: suspend () -> Boolean) = waitUntil(what, advanceBy = 50, done = done)
 
     private fun run(id: String, status: String = "success", prompt: String = "hi", extra: String = "") =
         """{"id":"$id","botId":"b1","status":"$status","prompt":"$prompt","result":"ok","startedAt":"2026-11-14T09:00:00Z"$extra}"""

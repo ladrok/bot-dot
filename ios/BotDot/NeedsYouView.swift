@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import BotdotShared
 
 /// Needs you, opened from Home's Needs you card, as the Android app's screen: a card for each thing that waits, with its
@@ -121,6 +122,11 @@ struct NeedsCardView: View {
                 HStack(spacing: 8) { ProgressView(); Text(busy).foregroundStyle(.secondary) }
             } else {
                 ForEach(Array(card.blocks.enumerated()), id: \.offset) { _, b in NeedsBlockView(block: b) }
+                // A bot's plan for the Chief: its chat, where it can be answered in the owner's own words too.
+                if let chief = card.chief {
+                    NavigationLink(value: ChiefRoute(chatId: chief)) { Text(tr("Open chat")).font(.subheadline) }
+                        .foregroundStyle(.secondary)
+                }
                 if let form = card.unlock { UnlockForm(key: card.key, form: form, model: model) }
                 if let form = card.login { LoginForm(key: card.key, form: form, wide: card.buttons, model: model, tap: tap) }
                 if let form = card.answer { AnswerForm(key: card.key, form: form, model: model) }
@@ -250,7 +256,8 @@ struct UnlockForm: View {
     }
 }
 
-/// A login's card: the saved logins it may use, then a new one's fields as its type asks, Save and Decline.
+/// A login's card: the saved logins it may use, the logins saved for other websites (each used only after a second
+/// question), then a new one's fields as its type asks, with what a save replaces, Save and Decline.
 struct LoginForm: View {
     let key: String
     let form: NeedsLoginForm
@@ -258,12 +265,41 @@ struct LoginForm: View {
     let model: NeedsYouModel
     let tap: (String, NeedsButton) -> Void
     @State private var username: String?
+    @State private var othersOpen = false
+    @State private var search = ""
+    /// The login of another website picked from the list, by its id: gone from the list, the question is gone too.
+    @State private var picked: String?
+    @State private var picking = false
+    @State private var fileError: String?
 
     var body: some View {
+        if let other = form.others.first(where: { $0.id == picked }) {
+            OtherLoginConfirm(confirm: other.confirm, back: { picked = nil }) {
+                picked = nil
+                Task { _ = await model.press(key, other.press) }
+            }
+        } else {
+            fields
+        }
+    }
+
+    @ViewBuilder
+    private var fields: some View {
         // The secret and the master password are kept by the model until the login is saved: a failed save loses neither.
         let secret = Binding(get: { model.typed[key]?.secret ?? "" }, set: { model.typed[key, default: .init()].secret = $0 })
         let master = Binding(get: { model.typed[key]?.master ?? "" }, set: { model.typed[key, default: .init()].master = $0 })
         NeedsButtons(key: key, buttons: wide, tap: tap)
+        if form.usingOther {
+            HStack(spacing: 8) { ProgressView(); Text(OtherLogins.shared.SENDING).font(.subheadline).foregroundStyle(.secondary) }
+        } else if !form.others.isEmpty {
+            Button(OtherLogins.shared.OPEN) { othersOpen.toggle() }
+                .buttonStyle(.borderless).font(.subheadline).foregroundStyle(.secondary)
+                .accessibilityHint(othersOpen ? tr("Hide the list") : tr("Show the list"))
+            if othersOpen { otherLogins }
+        }
+        if let line = model.replacesLine(key, type: form.type, username: username ?? form.typed) {
+            Text(line).font(.subheadline).foregroundStyle(.secondary)
+        }
         if !form.types.isEmpty {
             Picker(form.typeLabel, selection: Binding(get: { form.type }, set: { model.choose(key, $0) })) {
                 ForEach(form.types, id: \.id) { Text($0.label).tag($0.id) }
@@ -278,6 +314,9 @@ struct LoginForm: View {
                 .overlay(alignment: .topLeading) { if secret.wrappedValue.isEmpty { Text(form.secret).foregroundStyle(.tertiary).padding(6).allowsHitTesting(false) } }
                 .background(.quaternary, in: .rect(cornerRadius: 8))
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
+            Button(tr("Pick its file")) { picking = true }.buttonStyle(.borderless)
+                .fileImporter(isPresented: $picking, allowedContentTypes: [.item]) { picked in read(picked, into: secret) }
+            if let fileError { Text(fileError).font(.subheadline).foregroundStyle(.red) }
         } else {
             SecureField(form.secret, text: secret).textContentType(.password).textFieldStyle(.roundedBorder)
         }
@@ -293,6 +332,94 @@ struct LoginForm: View {
                 Task { await model.saveLogin(key, type: form.type, username: u, secret: s, master: m) }
             }
             .buttonStyle(.borderedProminent).disabled(secret.wrappedValue.isEmpty || form.busy)
+        }
+    }
+}
+
+extension LoginForm {
+    /// The logins saved for other websites: a row each, with its name, username and website. A long list has a search
+    /// field above it and scrolls inside the card, so the new-login fields below stay near (OtherLogins).
+    @ViewBuilder
+    fileprivate var otherLogins: some View {
+        let rows = form.shown(typed: search)
+        Text(OtherLogins.shared.HEADING).font(.subheadline).foregroundStyle(.secondary)
+        if form.searches {
+            TextField(OtherLogins.shared.SEARCH, text: $search)
+                .textInputAutocapitalization(.never).autocorrectionDisabled().textFieldStyle(.roundedBorder)
+        }
+        if rows.isEmpty {
+            Text(OtherLogins.shared.NO_MATCH).font(.subheadline).foregroundStyle(.secondary)
+        } else {
+            let list = VStack(spacing: 8) {
+                ForEach(rows, id: \.id) { e in
+                    Button { picked = e.id } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(e.label).font(.subheadline).foregroundStyle(.primary).lineLimit(1)
+                            if !e.site.isEmpty { Text(e.site).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                        }
+                        .padding(.horizontal, 12).padding(.vertical, 8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(.quaternary, in: .rect(cornerRadius: 8))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint(OtherLogins.shared.USE)
+                }
+            }
+            if form.searches { ScrollView { list }.frame(maxHeight: 240) } else { list }
+        }
+    }
+
+    /// The secret read from the file the owner picked (a private key): at most 64 KB, its text as it is.
+    fileprivate func read(_ picked: Result<URL, Error>, into secret: Binding<String>) {
+        guard case .success(let url) = picked else { return }
+        let open = url.startAccessingSecurityScopedResource()
+        defer { if open { url.stopAccessingSecurityScopedResource() } }
+        if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, let big = Vault.shared.secretFileError(bytes: Int64(size)) {
+            fileError = big
+            return
+        }
+        guard let data = try? Data(contentsOf: url) else {
+            fileError = tr("Couldn't read that file.")
+            return
+        }
+        if let big = Vault.shared.secretFileError(bytes: Int64(data.count)) {
+            fileError = big
+            return
+        }
+        secret.wrappedValue = String(decoding: data, as: UTF8.self)
+        fileError = nil
+    }
+}
+
+/// The second question before a login of another website is used, in the card's place: only its button sends the answer,
+/// Back returns to the card. The button takes a tap only after a moment, so that a second tap on the list's row, which
+/// stood where it now is, answers nothing.
+struct OtherLoginConfirm: View {
+    let confirm: OtherLogins.Confirm
+    let back: () -> Void
+    let yes: () -> Void
+    @State private var armed = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(confirm.lead).font(.subheadline).foregroundStyle(.secondary)
+            Text(confirm.login).font(.headline)
+            Text(confirm.savedFor).font(.subheadline).foregroundStyle(.secondary)
+            Text(confirm.on).font(.subheadline).foregroundStyle(.secondary)
+            Text(confirm.host).font(.headline)
+            Text("⚠️ " + confirm.warning).font(.subheadline).padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                .background(.quaternary, in: .rect(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(.orange.opacity(0.6)))
+            HStack(spacing: 8) {
+                Spacer()
+                Button(OtherLogins.shared.BACK, action: back).buttonStyle(.bordered)
+                Button(confirm.yes, action: yes).buttonStyle(.borderedProminent).disabled(!armed)
+                    .accessibilityIdentifier("use-other-login")
+            }
+        }
+        .task {
+            try? await Task.sleep(for: .milliseconds(OtherLogins.shared.CONFIRM_AFTER_MS))
+            armed = true
         }
     }
 }

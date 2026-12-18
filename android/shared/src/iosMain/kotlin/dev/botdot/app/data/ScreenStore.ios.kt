@@ -31,6 +31,22 @@ class ScreenStore(home: HomeStore, botId: String) {
     @Throws(Exception::class)
     suspend fun done(): Boolean = desk.done()
 
+    /** Reset, once the owner said yes. */
+    @Throws(Exception::class)
+    suspend fun reset() = desk.reset()
+
+    /** Update, once the owner said yes. */
+    @Throws(Exception::class)
+    suspend fun update() = desk.update()
+
+    /** Copy its files from its old computer of its own. */
+    @Throws(Exception::class)
+    suspend fun copyOld() = desk.copyOld()
+
+    /** Erase its old computer of its own, once the owner said yes. */
+    @Throws(Exception::class)
+    suspend fun eraseOld() = desk.eraseOld()
+
     /** The session's cookie the page carries, or null. */
     fun cookie(): ComputerScreen.Cookie? = desk.cookie()
 

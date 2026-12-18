@@ -6,7 +6,6 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.update
-import kotlin.test.fail
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -19,16 +18,10 @@ class PageReblockTest {
     private val blocks = """{"parts":[{"md":"# Week"}],"tiles":["t1"]}"""
 
     /** botdot answers on its own thread: wait a little for what it brought. */
-    private suspend fun TestScope.until(what: String, done: () -> Boolean) {
-        repeat(200) { if (done()) return; runCurrent(); withContext(Dispatchers.Default) { delay(5) } }
-        fail("never: $what")
-    }
+    private suspend fun TestScope.until(what: String, done: () -> Boolean) = waitUntil(what) { done() }
 
     // On a real clock, short: botdot's answer comes on its own thread, and a virtual one would run past its timeout.
-    private suspend fun waitFor(what: String, done: suspend () -> Boolean) {
-        repeat(200) { if (done()) return; withContext(Dispatchers.Default) { delay(10) } }
-        fail("never: $what")
-    }
+    private suspend fun waitFor(what: String, done: suspend () -> Boolean) = waitReal(what, done)
 
     @Test fun aTileTheBlocksReadReadsThemAgain() = runTest {
         val server = FakeServer { 200 to blocks }

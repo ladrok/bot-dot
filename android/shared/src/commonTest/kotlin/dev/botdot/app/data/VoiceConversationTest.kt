@@ -35,7 +35,7 @@ class VoiceConversationTest {
         fun finish() { val d = done; done = null; d?.invoke() }
     }
 
-    private class Mic(var fails: Throwable? = null) : VoiceMic {
+    private open class Mic(var fails: Throwable? = null) : VoiceMic {
         var onPcm: ((ByteArray) -> Unit)? = null
         var stopped = false
         override fun start(onPcm: (ByteArray) -> Unit) { fails?.let { throw it }; this.onPcm = onPcm }
@@ -55,9 +55,8 @@ class VoiceConversationTest {
 
     private val fillers = Voice.fillerTexts().let { it.ack + it.still }
 
-    private inner class Rig(val test: TestScope, val replyChat: VoiceChat = VoiceChat(loaded = true)) {
+    private inner class Rig(val test: TestScope, val replyChat: VoiceChat = VoiceChat(loaded = true), val mic: Mic = Mic()) {
         val out = Out()
-        val mic = Mic()
         val sockets = Sockets()
         val asked = mutableListOf<String>() // every text botdot was asked to speak, fillers too
         val cancelled = mutableListOf<String>()
@@ -463,6 +462,12 @@ class VoiceConversationTest {
         assertFalse(r.conversation.bar.value.open)
         assertEquals(listOf("Can't use the microphone. Allow it for botdot in Android's settings."), r.notices)
         assertTrue(r.sockets.opened.isEmpty())
+    }
+
+    @Test fun aMicrophoneThatCantBeUsedSaysWhereThisPhoneAllowsIt() = runTest {
+        val r = Rig(this, mic = object : Mic(VoiceMic.Unavailable()) { override val refused = "Allow it in the iPhone's Settings." })
+        r.conversation.start(); r.go()
+        assertEquals(listOf("Allow it in the iPhone's Settings."), r.notices)
     }
 
     @Test fun hangingUpStopsTheVoiceAndClosesTheMicrophoneAndTheConnection() = runTest {

@@ -53,6 +53,8 @@ extension AppsStore: @retroactive @unchecked Sendable {}
 extension AppsState: @retroactive @unchecked Sendable {}
 extension ScreenStore: @retroactive @unchecked Sendable {}
 extension ScreenState: @retroactive @unchecked Sendable {}
+extension BoatStore: @retroactive @unchecked Sendable {}
+extension BoatState: @retroactive @unchecked Sendable {}
 extension BotChat: @retroactive @unchecked Sendable {}
 extension VersionInfo: @retroactive @unchecked Sendable {}
 extension VaultStore: @retroactive @unchecked Sendable {}
@@ -115,4 +117,7 @@ extension WidgetKeep: @retroactive @unchecked Sendable {}
 extension WidgetFollow: @retroactive @unchecked Sendable {}
 extension WidgetState: @retroactive @unchecked Sendable {}
 extension WidgetWords: @retroactive @unchecked Sendable {}
+extension VoiceSetup: @retroactive @unchecked Sendable {}
+extension VoiceInfo: @retroactive @unchecked Sendable {}
+extension VoiceList: @retroactive @unchecked Sendable {}
 extension ViewerComments: @retroactive @unchecked Sendable {}

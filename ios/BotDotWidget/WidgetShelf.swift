@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import WidgetKit
 import BotdotShared
 
@@ -47,8 +48,22 @@ enum WidgetShelf {
         return true
     }
 
+    /// A botdot widget is on a home screen, as WidgetKit last said: until then nothing is read or kept for it.
+    private static let isPlaced = Atomic<Bool>(false)
+
+    /// What WidgetKit said: a widget is on a home screen, or none is.
+    static func found(placed: Bool) { isPlaced.store(placed, ordering: .relaxed) }
+
+    /// What keeps the widget while Home is up (ADR 301): the shared layer's WidgetFollow on [home]'s Store and feed.
+    /// Its hooks are called on the shared layer's threads, not only the main one (#2418): they are nonisolated and
+    /// touch nothing of the main actor.
+    static func follow(_ home: HomeStore) -> WidgetFollow {
+        home.widget(keep: keep, placed: { @Sendable in KotlinBoolean(value: isPlaced.load(ordering: .relaxed)) }, drawn: { @Sendable in drawn() })
+    }
+
     /// What keeps the widget while Home is up (HomeModel): an account change goes through it, so a step it is making
-    /// for the account left changes nothing (WidgetFollow.account).
+    /// for the account left changes nothing (WidgetFollow.account). Only the main actor reads and writes it (HomeModel,
+    /// AppModel): the shared layer never does.
     nonisolated(unsafe) static weak var follower: WidgetFollow?
 
     /// The account the app is on: another botdot's, and a signed-out or paused one's, are not kept or shown.

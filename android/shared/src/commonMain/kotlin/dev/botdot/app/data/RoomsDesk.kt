@@ -48,6 +48,9 @@ data class RoomsState(
 ) {
     /** "No rooms yet": read, and nothing in it. */
     val empty: Boolean get() = on && loaded && rooms.isEmpty() && invites.isEmpty()
+
+    /** The hint over the list while the rooms are off ([RoomWords.OFF]), as Android's RoomsScreen; null while on. */
+    val off: String? get() = if (on) null else RoomWords.OFF
 }
 
 /** What an action on the list came to: the room to open ([room]), or why it did not go ([failed]); both null: done. */
@@ -466,6 +469,8 @@ data class RoomSettingsState(
     val notice: String? = null,
     val noticeId: Int = 0,
     val gone: Boolean = false,
+    /** Under the bots, where none can be added: none of this account's bots may be in shared rooms yet ([RoomWords.NONE_ALLOWED]); null otherwise. */
+    val noneAllowed: String? = null,
 )
 
 /**
@@ -481,7 +486,7 @@ class RoomSettingsDesk(private val hub: RoomsHub, private val api: Api, private 
 
     private val local = MutableStateFlow(Local())
 
-    val state: StateFlow<RoomSettingsState> = combine(hub.list, hub.account, combine(hub.links, hub.members) { a, b -> a to b }, store.bots.value, local) { list, mine, (links, members), bots, l -> build(list, mine, links, members, bots, l) }
+    val state: StateFlow<RoomSettingsState> = combine(hub.list, hub.account, combine(hub.links, hub.members, store.version.value) { a, b, v -> Triple(a, b, v?.features) }, store.bots.value, local) { list, mine, (links, members, features), bots, l -> build(list, mine, links, members, features, bots, l) }
         .stateIn(own, SharingStarted.Eagerly, RoomSettingsState())
 
     init {
@@ -496,8 +501,9 @@ class RoomSettingsDesk(private val hub: RoomsHub, private val api: Api, private 
     /** Calls [onChange] with the settings now and after every change, on the scope's thread. */
     fun watch(onChange: (RoomSettingsState) -> Unit): Job = own.launch { state.collect { onChange(it) } }
 
-    private fun build(list: RoomsAnswer?, mine: String?, links: Boolean, members: Boolean, bots: List<Bot>?, l: Local): RoomSettingsState {
+    private fun build(list: RoomsAnswer?, mine: String?, links: Boolean, members: Boolean, features: List<String>?, bots: List<Bot>?, l: Local): RoomSettingsState {
         val r = list?.rooms?.firstOrNull { it.id == roomId } ?: return RoomSettingsState(busy = l.busy, notice = l.notice, noticeId = l.noticeId, gone = l.gone)
+        val addable = Rooms.addable(r, bots.orEmpty(), mine)
         return RoomSettingsState(
             room = true,
             name = r.name,
@@ -506,12 +512,13 @@ class RoomSettingsDesk(private val hub: RoomsHub, private val api: Api, private 
             linkShown = Rooms.maker(r, mine, links) && l.linkRead,
             link = l.link,
             bots = r.bots.map { RoomBotView(it.id, Rooms.label(it.name, it.account), it.color, null, it.account == mine) },
-            addable = Rooms.addable(r, bots.orEmpty(), mine).map { RoomBotView(it.id, it.name, it.color, it.outfit, false) },
+            addable = addable.map { RoomBotView(it.id, it.name, it.color, it.outfit, false) },
             mayDelete = Rooms.mayDelete(r, mine),
             busy = l.busy,
             notice = l.notice,
             noticeId = l.noticeId,
             gone = l.gone,
+            noneAllowed = Rooms.noneAllowedHint(addable, bots, features),
         )
     }
 

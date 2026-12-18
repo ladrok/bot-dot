@@ -247,6 +247,13 @@ object Rooms {
     /** Whether none of the owner's bots may be in shared rooms ([BotRooms.allowRooms]), on a server before ADR 269: the settings say where to switch it on. */
     fun noneAllowed(mine: List<Bot>?): Boolean = mine.orEmpty().none { it.rooms?.allowRooms == true }
 
+    /**
+     * A room's settings' hint under its bots, as Android's RoomSettingsScreen: none can be [addable], the server keeps
+     * the switch per bot (no `rooms-every-bot` in [features]) and none of [mine] has it on; null otherwise.
+     */
+    fun noneAllowedHint(addable: List<Bot>, mine: List<Bot>?, features: Collection<String>?): String? =
+        if (addable.isEmpty() && !BotSettings.everyBotInRooms(features) && noneAllowed(mine)) RoomWords.NONE_ALLOWED else null
+
     /** This account's own messages among [messages], for [SentMessage]'s look: a person's message by [mine]. */
     fun own(messages: List<RoomMessage>, mine: String?): List<Queued> =
         messages.filter { it.bot == null && !it.notice && it.account == mine }.map { Queued(it.id, it.text) }
@@ -301,6 +308,12 @@ object RoomWords {
     val TITLE: String get() = tr("Shared rooms")
 
     val NOT_CONNECTED: String get() = tr("Not connected to botdot")
+
+    /** The list's hint while the front door has the rooms off for this account. */
+    val OFF: String get() = tr("Shared rooms are off on this machine. The admin turns them on.")
+
+    /** A room's settings' hint where none of this account's bots may be in a room yet (ADR 269 before `rooms-every-bot`). */
+    val NONE_ALLOWED: String get() = tr("None of your bots may be in shared rooms yet: switch it on in a bot's settings.")
 
     /** What the row says after its name: the invitations that wait (#493), else the rooms with [news] (#2292), nothing otherwise. */
     fun rowLine(invites: Int, news: Int = 0): String? = when {

@@ -12,12 +12,19 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+
+/** Home's words that depend on nothing it holds. */
+object HomeWords {
+    /** "New bot": a new chat with the Chief, who makes bots, its box started with these words (#853, Android's startBot). */
+    val NEW_BOT: String get() = tr("A new bot that ")
+}
 
 /**
  * Everything Home draws, at one moment: the shared [Store]'s parts as they are now. null: not loaded yet. The rows
@@ -52,6 +59,10 @@ class HomeState(
     /** The cards that wait in Needs you now, each with where it opens ([ProjectUpdateCard.waiting]): a project update's Needs you rows follow them; null until read. */
     val cards: Map<String, String>? = null,
 ) {
+    /** The live feed is trying again: botdot can't be reached ([Feed.State.Retrying]). Set after it is made, so the constructor Swift calls stays as it was. */
+    var unreachable: Boolean = false
+    /** What Home says while botdot can't be reached, as Android's ConnectionDot; null while all is well. */
+    val unreachableLine: String? get() = if (unreachable) tr("Can't reach botdot") else null
     /**
      * The Chief's conversation with new replies, which its row in the iPad's list opens (Android's MainActivity); null:
      * none, the latest. Set by [HomeStore.watch], out of the constructor, which Swift calls with every argument.
@@ -79,8 +90,8 @@ class HomeState(
     fun sub(b: Bot): String = botSub(b, lastRun[b.id], lines["bot:${b.id}"])
     /** Its row reads "Asks: …", with the mark. */
     fun asks(b: Bot): Boolean = botAsks(b, lastRun[b.id]) != null
-    /** The bots whose computer screen opens from Home's ⋯ menu ([ComputerScreen.opens]). */
-    val screens: List<Bot> get() = bots.orEmpty().filter { ComputerScreen.opens(it) }
+    /** The bots whose screen opens from Home's ⋯ menu ([ComputerScreen.offers]). */
+    val screens: List<Bot> get() = bots.orEmpty().filter { ComputerScreen.offers(it, version?.features) }
     /** Today's runs, newest first ([TodayRuns.of]): the Activity tab of the iPad's Home page. */
     val today: List<Run> get() = TodayRuns.of(recent.orEmpty())
     /** The Board's cards under Needs you: null before the Board has loaded ([stripTiles]). */
@@ -278,6 +289,17 @@ class HomeStore(val api: Api) {
         scope.launch { feed.events.collect { store.handle(it) } }
     }
 
+    /** The owner's voice setup (ADR 328): whether the voice button is drawn, and Settings → Voice conversation. */
+    val voice: VoiceSetup by lazy { VoiceSetup(scope, api, store) }
+
+    /** The voice conversation of the bot's chat [chat] (ADR 328). */
+    fun voiceCall(chat: BotChat): VoiceCallDesk =
+        VoiceCallDesk(scope, voice, chat.state.map { it.voiceChat() }, chat.drafted, chat.lined) { text, unsaid -> chat.sendSpoken(text, unsaid) }
+
+    /** The voice conversation of the Chief's chat [desk]. */
+    fun voiceCall(desk: ChiefDesk): VoiceCallDesk =
+        VoiceCallDesk(scope, voice, desk.state.map { it.voice }, desk.drafted, desk.lined) { text, unsaid -> desk.sendSpoken(text, unsaid) }
+
     /**
      * The app came to front ([on]) or went behind: the feed connects, resuming after the last event it saw, or drops
      * its connection. A connection that may be half-open after the phone slept is opened anew.
@@ -289,6 +311,12 @@ class HomeStore(val api: Api) {
 
     /** The app is in front ([live]): only then does a chat on screen count as read. */
     private val inFront = MutableStateFlow(false)
+
+    init {
+        // The voice setup is read as the app comes to front and when botdot's features are known (Android's BotDotApp).
+        scope.launch { combine(store.version.value, inFront) { _, front -> front }.collectLatest { front -> if (front) voice.refresh() } }
+    }
+
     /** How botdot tells this app's report from another's on the same chat: made up at each start. */
     private val appId = Unread.appId(Random, "ios")
 
@@ -359,27 +387,38 @@ class HomeStore(val api: Api) {
     /** The chat of the group [groupId], following this botdot's feed. [GroupChat.stop] it when it is left. */
     fun groupChat(groupId: String): GroupChat = GroupChat(scope, api, store, feed.events, groupId, reading)
 
+    /**
+     * Calls [onChange] with the lines above a chat's message box ([HeldLines]: Claude signed out, a usage limit, the other
+     * connections held) now and after every change of this botdot's `claude`, until the returned job is cancelled.
+     */
+    fun watchHeld(onChange: (HeldLines) -> Unit): Job = scope.launch {
+        val c = store.claude
+        combine(c.signedOut, c.backAt, c.backAtName, c.held) { out, at, name, held -> HeldLines.of(out, at, name, held) }.collect { onChange(it) }
+    }
+
     /** Calls [onChange] with Home's state now and after every change, until the returned job is cancelled or [close]. */
     fun watch(onChange: (HomeState) -> Unit): Job = scope.launch {
         val parts = combine(store.bots.value, store.groups.value, store.recent.value, store.dashboard.value, store.version.value) { b, g, r, d, v -> listOf(b, g, r, d, v) }
         val signIn = api.session?.signInNeeded ?: MutableStateFlow(null)
-        val chief = combine(store.chief.value, store.chiefName, folded, homeTab) { c, n, f, t -> ChiefAndKept(c, n, f, t) }
+        val chief = combine(store.chief.value, store.chiefName, folded, homeTab, feed.state) { c, n, f, t, fs -> ChiefPart(c, n, f, t, fs == Feed.State.Retrying) }
         // The projects (a team chat's key waits on its team), the turns at work, the catch-up line's state and "Waiting on me".
         val projects = combine(store.version.value, store.projectList, store.company.value) { v, list, c -> Spaces.projects(v?.features, list, c?.company) }
         val more = combine(projects, store.turnLines.value, kept, waitingOnly, store.needs.value) { p, t, k, w, needs -> More(p, t, k, w, ProjectUpdateCard.waiting(needs)) }
         // What Android's Home says went wrong: reading the bots.
         combine(parts, store.waiting, store.lines.lines, combine(store.bots.error, signIn) { e, s -> e to s }, combine(chief, more) { c, m -> c to m }) { p, w, l, (e, s), (ch, m) ->
-            val (c, n, f, tab) = ch
+            val (c, n, f, tab, off) = ch
             @Suppress("UNCHECKED_CAST")
             HomeState(p[0] as List<Bot>?, p[1] as List<Group>?, p[2] as List<Run>?, p[3] as Dashboard?, p[4] as VersionInfo?, w, l, e,
                 signInNeeded = s != null && s == api.baseUrl.trimEnd('/'), chiefName = n, chiefUnread = c?.unread ?: 0, chiefBusy = c?.busy == true, folded = f,
                 projects = m.projects, turnLines = m.turns, catchUpLine = c?.catchUp, kept = m.kept, waitingOnly = m.waitingOnly, cards = m.cards)
+                .also { it.unreachable = off }
                 .also { it.chiefFresh = c?.chats?.firstOrNull { chat -> chat.unread > 0 }?.id; it.homeTab = tab }
         }.collect { onChange(it) }
     }
 
-    /** The Chief's overview and name, and what this device keeps for Home: the folded categories and Today's tab. */
-    private data class ChiefAndKept(val chief: ChiefOverview?, val name: String, val folded: Set<String>, val tab: HomeTab)
+    /** The Chief's overview and name, what this device keeps for Home (the folded categories and Today's tab), and whether botdot can't be reached. */
+    private data class ChiefPart(val chat: ChiefOverview?, val name: String, val folded: Set<String>, val tab: HomeTab, val unreachable: Boolean)
+
     private class More(val projects: List<Company>, val turns: Map<String, TurnLine>, val kept: CatchUp.Kept, val waitingOnly: Boolean, val cards: Map<String, String>?)
 
     private val moveLock = Mutex()
@@ -416,6 +455,7 @@ class HomeStore(val api: Api) {
     }
 
     fun close() {
+        store.chatPages.clear() // signed out or another botdot: no chat's page stays in memory (#2067, #1375 C50)
         feed.connect(null)
         scope.cancel()
     }

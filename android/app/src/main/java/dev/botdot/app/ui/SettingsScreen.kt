@@ -456,7 +456,7 @@ fun SettingsScreen(
             if (adv && proxyApi != null && dev.botdot.app.data.Proxies.shows(server?.features)) ProxySection(proxyApi, ::tell, ::saved)
 
             // The appearance of the app on this device (#1867): System, Light or Dark, kept here and not in the account, drawn at once.
-            Choice(tr("Appearance"), app.appearance.current.id, listOf("system" to tr("System"), "light" to tr("Light"), "dark" to tr("Dark"))) { to ->
+            Choice(tr("Appearance"), app.appearance.current.id, dev.botdot.app.data.Appearance.choices.map { it.id to it.label }) { to ->
                 app.appearance.choose(dev.botdot.app.data.Appearance.of(to))
                 saved()
             }
@@ -508,17 +508,15 @@ fun SettingsScreen(
 
             backups?.let { b ->
                 FoldSection(tr("Backups"), backupValue(b, preparing)) {
-                    val o = b.offsite
-                    val lastGood = o?.lastSuccess
-                    if (o?.state == "failed" && lastGood != null) Hint(tr("Last backup {ago}", "ago" to shortTime(lastGood)))
+                    dev.botdot.app.data.Backups.lastGood(b)?.let { Hint(it) }
                     // A download of this account made now (ADR 158), with a passphrase chosen for it, to Downloads.
-                    if (server?.features?.contains("backup-download") == true) {
+                    if (dev.botdot.app.data.Backups.downloads(server?.features)) {
                         Field(pass1, { pass1 = it }, placeholder = { Text(tr("Passphrase")) }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false), modifier = Modifier.fillMaxWidth())
                         Field(pass2, { pass2 = it }, placeholder = { Text(tr("Again")) }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false), modifier = Modifier.fillMaxWidth())
-                        SecondaryButton(enabled = !preparing && !b.preparing && pass1.length >= b.minPassphrase, onClick = {
-                            if (pass1 != pass2) { tell(tr("The two don't match")); return@SecondaryButton }
+                        SecondaryButton(enabled = dev.botdot.app.data.Backups.canDownload(b, pass1, preparing), onClick = {
+                            dev.botdot.app.data.Backups.refusal(pass1, pass2)?.let { tell(it); return@SecondaryButton }
                             preparing = true
                             val phrase = pass1
                             scope.launch {
@@ -928,13 +926,4 @@ internal fun Fact(text: String, value: String, warn: Boolean = false) {
 }
 
 /** The Backups row's value: the off-site backup's state, or when the account's data last went off-site (ADR 158). */
-internal fun backupValue(b: dev.botdot.app.data.BackupInfo, preparing: Boolean): String {
-    val o = b.offsite
-    return when {
-        preparing || b.preparing -> tr("Preparing…")
-        o == null || o.state == "off" -> tr("Off")
-        o.state == "backing-up" -> tr("Backing up…")
-        o.state == "failed" -> tr("Failed")
-        else -> o.lastSuccess?.let { shortTime(it) } ?: tr("No backup yet")
-    }
-}
+internal fun backupValue(b: dev.botdot.app.data.BackupInfo, preparing: Boolean): String = dev.botdot.app.data.Backups.value(b, preparing)

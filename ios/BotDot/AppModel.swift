@@ -159,6 +159,26 @@ final class AppModel {
         if screen == .signedIn(server) || screen == .paused(server) { screen = .signIn(server) }
     }
 
+    /// Settings → Sign-ins → "Sign out everywhere" (ADR 028): every session of the account ends, this phone's too, and
+    /// its sign-in follows. Nil once done, else why not (the phone stays signed in).
+    func signOutEverywhere(_ server: String) async -> String? {
+        guard !busy else { return nil }
+        busy = true
+        defer { busy = false }
+        let api = Api(baseUrl: server, session: session, quietMs: Api.companion.QUIET_MS)
+        await Notifications.shared.signOut(api) // while the session still lets it in
+        do {
+            try await api.signOutEverywhere()
+        } catch {
+            await Notifications.shared.start(api) // still signed in: this phone gets its notifications again
+            return error.localizedDescription
+        }
+        sessions.write(server: server, token: nil)
+        ReplyPictures.forgetAll() // signed out: none of this account's pictures stay
+        if screen == .signedIn(server) || screen == .paused(server) { screen = .signIn(server) }
+        return nil
+    }
+
     /// The front door of [server] ended this phone's session (signed out everywhere, or never signed in): its sign-in.
     func signInNeeded(_ server: String) {
         if screen == .signedIn(server) || screen == .paused(server) { screen = .signIn(server) }

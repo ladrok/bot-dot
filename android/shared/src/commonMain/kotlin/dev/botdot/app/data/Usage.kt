@@ -94,6 +94,16 @@ object Usage {
         }
     }
 
+    /** One of the totals above the bars, with Advanced on: its name and its tokens. */
+    data class Cell(val label: String, val value: String)
+
+    /** The timeframe's totals, as Android's Usage and the iPhone's show them (#2333). */
+    fun cells(t: Totals): List<Cell> = listOf(
+        Cell(tr("Input tokens"), tokens(t.inputTokens)), Cell(tr("Output tokens"), tokens(t.outputTokens)),
+        Cell(tr("Cache read"), tokens(t.cacheReadTokens)), Cell(tr("Cache write"), tokens(t.cacheWriteTokens)),
+        Cell(tr("All tokens"), tokens(t.totalTokens)),
+    )
+
     /** What "By bot" says with no bot in the timeframe. */
     fun none(advanced: Boolean): String = if (advanced) tr("No tokens used in this timeframe.") else tr("Nothing in this timeframe.")
 }

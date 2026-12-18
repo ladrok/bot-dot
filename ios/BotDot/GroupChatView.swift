@@ -131,11 +131,7 @@ struct GroupChatView: View {
             HStack { ProgressView().controlSize(.small); Text(OutboxKt.WORKING).font(.callout).foregroundStyle(.secondary) }
         }
         ForEach(Array(s.turns.enumerated()), id: \.element.runId) { i, t in
-            HStack {
-                ProgressView().controlSize(.small).tint(ContactRow.tint(t.color))
-                Text(t.line).font(.callout).foregroundStyle(t.held ? .orange : .secondary).lineLimit(2)
-                if i == s.turns.count - 1 { Spacer(); Button(tr("Stop all")) { model.stopAll() }.font(.callout) }
-            }
+            TurnLine(turn: t, stopsAll: i == s.turns.count - 1, onStop: { model.stopMember(t.runId) }, onStopAll: model.stopAll)
         }
         if !s.next.isEmpty, let figure {
             HStack(spacing: 8) {
@@ -226,6 +222,8 @@ struct GroupReplyRow: View {
     var body: some View {
         MemberSide(name: view.name, color: view.color, state: view.figureState, outfit: view.bot?.outfit, figure: figure, onName: onName) {
             if let steps = view.steps { StepLineView(run: view.run, steps: steps, stops: false, onStop: {}) }
+            // Keyed by the bot and its question, as Android's remember(a.id, a.at): a fold left open stays with its ask.
+            ForEach(Array(view.asked.enumerated()), id: \.element.key) { _, a in AskedFold(asked: a, figure: figure) }
             if let reply = view.reply, !reply.isEmpty {
                 MarkdownView(text: reply)
             } else if let ended = view.ended {

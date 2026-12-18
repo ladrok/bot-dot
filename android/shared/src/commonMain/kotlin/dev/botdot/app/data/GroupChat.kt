@@ -65,6 +65,8 @@ class GroupReplyView(
     val steps: StepLine? = null,
     /** Under it: when it ended, and how long the turn took when [steps] does not say it ([GroupChat.replyFooter]). */
     val footer: String = "",
+    /** The bots outside the group its turn asked, each one folded line above the reply ([GroupAskedView]). */
+    val asked: List<GroupAskedView> = emptyList(),
     /** Its plan folded under its reply: "Plan · 5 of 5 done" ([Plan]); null for none, and for a turn that did not end well. */
     val plan: Plan? = null,
     /** Its tools took screenshots: "Screenshots ›" under it ([ReplyPictures.screenshots]). */
@@ -111,8 +113,19 @@ class GroupFoldView(val messageId: String, val heads: List<GroupFoldHead>, val w
 /** One member whose reply a fold holds. */
 class GroupFoldHead(val bot: Bot?, val color: String)
 
-/** A member at work in the group: its line, "Name · what it does…", in the server's words. */
-class GroupTurnView(val runId: String, val botId: String, val bot: Bot?, val name: String, val color: String, val line: String, val held: Boolean)
+/**
+ * A member at work in the group: its line, "Name · what it does…", in the server's words. [stops]: the line has a Stop of
+ * its own ([Groups.stoppable], [GroupChat.stopMember]), said to a screen reader as [stopLabel] ("Stop Coder").
+ */
+class GroupTurnView(val runId: String, val botId: String, val bot: Bot?, val name: String, val color: String, val line: String, val held: Boolean, val stops: Boolean = false, val stopLabel: String = "")
+
+/**
+ * A bot outside the group a member's turn asked (ADR 219; Android's AskedFold): one folded line, "Asked" and [who] with its
+ * head and, folded, [peek] (the first words of its answer, or of the question while none came), that opens to the
+ * question ([text]) and the answer ([reply], null while none came). [key]: the bot and when it was asked, which keeps a
+ * fold open with its own ask (Android's `remember(a.id, a.at)`).
+ */
+class GroupAskedView(val key: String, val who: ChatWho, val text: String, val reply: String?, val peek: String)
 
 /**
  * The plan of a member at work, above the message box (docs/api.md, "The plan"; Android's PlanDock): whose it is, the
@@ -767,10 +780,13 @@ class GroupChat(
                     tr("{done} of {total}", "done" to p.done.toString(), "total" to p.total.toString()),
                     p.now?.let { it.doing.ifEmpty { it.text } }.orEmpty(), p.steps)
             },
-            turns = working.map { w ->
-                val line = lines[w.runId]
-                GroupTurnView(w.runId, w.botId, bots.firstOrNull { it.id == w.botId }, memberName(bots, w.botId), memberColor(bots, w.botId),
-                    workingWords(memberName(bots, w.botId), line, OpeningLine.ofRun(w.workingLine, w.openingLine, store.lines.features)), line?.held == true)
+            turns = Groups.stoppable(working).let { stoppable ->
+                working.map { w ->
+                    val line = lines[w.runId]
+                    GroupTurnView(w.runId, w.botId, bots.firstOrNull { it.id == w.botId }, memberName(bots, w.botId), memberColor(bots, w.botId),
+                        workingWords(memberName(bots, w.botId), line, OpeningLine.ofRun(w.workingLine, w.openingLine, store.lines.features)), line?.held == true,
+                        stops = w.runId in stoppable, stopLabel = tr("Stop {name}", "name" to memberName(bots, w.botId)))
+                }
             },
             drafts = heldDrafts.shown(rows.filterIsInstance<GroupItem.Reply>().mapTo(HashSet()) { it.id }).map { (w, text) ->
                 GroupDraftView(w.runId, bots.firstOrNull { it.id == w.botId }, memberName(bots, w.botId), memberColor(bots, w.botId), draftSource(text))
@@ -861,10 +877,17 @@ class GroupChat(
             plan = r.plan?.takeIf { r.status == "success" },
             screenshots = r.screenshots > 0 && !r.isRunning,
             document = r.status == "success" && DocumentExport.shows(features),
+            asked = askedOf(r, bots),
         )
     }
 
     companion object {
+        /** The bots outside the group [r] asked, as Android's AskedFold draws them: one with no words is none; the name is the one it was asked by, the head the bot's now. */
+        fun askedOf(r: Run, bots: List<Bot>): List<GroupAskedView> = r.asked.orEmpty().filter { it.text.isNotBlank() }.map { a ->
+            val now = bots.firstOrNull { it.id == a.id }
+            GroupAskedView("${a.id}|${a.at.orEmpty()}|${a.text.hashCode()}", ChatWho(a.id, a.name, now?.color ?: a.color, now?.outfit), a.text, a.reply?.takeIf { it.isNotBlank() }, ChatParts.peek(a.reply ?: a.text))
+        }
+
         const val PAGE = 50
         const val REACH = 200 // the most one request reads: for a "New" line or a jump further back
         /** The grey of a bot that is gone, and of a group whose bots are all gone. */

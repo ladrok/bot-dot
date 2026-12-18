@@ -94,6 +94,10 @@ data class ChiefLine(
     val update: ProjectUpdateCard? = null,
     /** The update's delivery key: it keeps its card unfolded while the owner scrolls. */
     val updateKey: String = "",
+    /** The note of a new version with its data, drawn as its card (#1759) in place of its text; null for any other message, and from an older server. */
+    val version: VersionUpdateCard? = null,
+    /** Its card waits in Needs you: the note's "Open card" is drawn, opening Needs you. */
+    val versionOpens: Boolean = false,
     /** The Chief's plan folded under its finished reply: "Plan · 5 of 5 done" ([Plan]); null while the dock shows it, or for none. */
     val plan: Plan? = null,
     /** "Open as document" can stand under it (#348), from botdot that exports documents: who wrote it, for the viewer; null where it can't. Whether it is long is [DocumentExport.isDocument]'s. */
@@ -196,6 +200,13 @@ data class ChiefState(
      * the one botdot named or the next one loaded; null for none.
      */
     val newAt: Int? = null,
+    /**
+     * Nothing in it yet (as Android's ChiefScreen): its head and name in the middle, the message box right under them
+     * and the Chief's own jobs under that ([jobs]), a tap runs one now ([ChiefDesk.runJob]).
+     */
+    val empty: Boolean = false,
+    /** The Chief's own jobs that are on, for an empty chat (`chief-jobs`, [EmptyChatJobs.chiefJobs]); empty from an older server. */
+    val jobs: List<JobChip> = emptyList(),
 )
 
 /**
@@ -251,6 +262,9 @@ class ChiefDesk(
     private val kicks = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private var wholeDue = false
     private val jobs = mutableListOf<Job>()
+    // The Chief's own jobs an empty chat offers, read each time the chat on screen is empty (Android's LaunchedEffect(empty)).
+    private var ownJobs: List<JobChip> = emptyList()
+    private var jobsRead = false
     private var stopped = false
     private var following: String? = null
     private var stream: Job? = null
@@ -297,6 +311,7 @@ class ChiefDesk(
         jobs += scope.launch { store.chiefName.collect { publish() } }
         jobs += scope.launch { store.chief.value.collect { publish() } } // its conversations, as the list draws them
         jobs += scope.launch { store.version.value.collect { publish() } } // its features: which cards it draws, read after the chat
+        jobs += scope.launch { store.needs.value.collect { publish() } } // the cards that wait: a new version's note opens its card while it does
         // The bots, for the chips' live screen and a mail card's bot: drawn again when the list comes or changes, and
         // read once when nothing has read it yet.
         jobs += scope.launch { store.bots.value.collect { publish() } } // a StateFlow: only changes come
@@ -314,6 +329,7 @@ class ChiefDesk(
         stream = null
         following = null
         arrived = null // left: no longer on screen, and its line goes (placed again when it arrives)
+        jobsRead = false // its own jobs are read again when it comes back empty
         newFirst = null
         report()
         keep()
@@ -855,9 +871,37 @@ class ChiefDesk(
         }
     }
 
+    /** A job's chip in an empty chat: the Chief's own job runs now, and the chat says it started or why not (Android's runOwnJob). */
+    fun runJob(id: String) {
+        scope.launch {
+            val r = runCatching { api.runChiefJob(id) }
+            r.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+            say(r.fold({ tr("Started") }, { it.message ?: tr("Couldn't start it") }))
+        }
+    }
+
     private fun say(words: String) { notice = words; noticeCount++; publish() }
 
-    private fun publish() { report(); _state.value = snapshot() }
+    private fun publish() {
+        report()
+        val now = snapshot()
+        _state.value = now
+        readJobs(now.empty)
+    }
+
+    /** The Chief's own jobs, read once each time the chat turns empty on a botdot that has them; none when it is not empty. */
+    private fun readJobs(empty: Boolean) {
+        if (!empty) { jobsRead = false; return }
+        // `jobs` here are the desk's own coroutines: none, it is not started.
+        if (jobsRead || stopped || jobs.isEmpty() || !ChiefJobs.shows(store.version.value.value?.features)) return
+        jobsRead = true
+        jobs += scope.launch { // with the desk's coroutines: leaving the chat ends the read
+            val read = runCatching { api.chiefJobs() }
+            read.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+            ownJobs = read.getOrNull()?.let { EmptyChatJobs.chiefJobs(it) }?.map { (id, name) -> JobChip(id, name) } ?: emptyList()
+            if (!stopped) publish()
+        }
+    }
 
     /**
      * Tells [reading] which conversation is on screen: the one picked, once what is drawn is its own (botdot's page or
@@ -891,11 +935,13 @@ class ChiefDesk(
         // The cards each message names (ADR 252): under the newest that names a card, a finished one of the Chief or a bot's report.
         val named = NamedCards.newest(messages.mapIndexed { i, m -> "$i" to m.cards.takeIf { !m.pending && !m.failed && m.role in setOf("chief", "report") } })
         val dock = c?.let { PlanView.ofChief(it.id, messages, plans::dismissed) }
+        val waitingCards = store.needs.value.value?.asks.orEmpty().mapTo(HashSet()) { it.id }
+        val empty = loaded && failed == null && messages.isEmpty() && sent == null && c?.queued.isNullOrEmpty()
         return ChiefState(
             chatId = chatId,
             messages = messages.mapIndexed { i, m ->
                 val index = c!!.offset + i
-                val l = chiefLine(shown[i], index, if (i == last) draft else "", features, bots, store.chiefName.value).copy(cards = named["$i"].orEmpty(),
+                val l = chiefLine(shown[i], index, if (i == last) draft else "", features, bots, waitingCards, store.chiefName.value).copy(cards = named["$i"].orEmpty(),
                     plan = m.plan?.takeIf { chiefPlanFolds(m) && PlanView.chiefId(c.id, m) != dock?.id })
                 if (i != asking) l
                 else {
@@ -931,6 +977,8 @@ class ChiefDesk(
             voice = c.voiceChat(isNew = chatId == null && !pickLatest),
             viewChat = ViewChatRead(ViewChats.chief(chatId, c?.messages.orEmpty(), c?.offset ?: 0, c?.queued.orEmpty().map { it.text } + listOfNotNull(sent?.text))),
             newAt = c?.let { ch -> Unread.rowFrom(List(messages.size) { ch.offset + it }, newFirst).takeIf { it >= 0 }?.let { ch.offset + it } },
+            empty = empty,
+            jobs = if (empty) ownJobs else emptyList(),
         )
     }
 
@@ -947,12 +995,16 @@ class ChiefDesk(
 fun chiefQuestionsOf(chatId: String, at: String?): String = "chief:$chatId:${at.orEmpty()}"
 
 /** How the Chief's chat draws [m], the message at [index] of the whole chat ([draft]: a pending reply's so far). */
-internal fun chiefLine(m: ChiefMessage, index: Int, draft: String, features: Collection<String>?, bots: List<Bot> = emptyList(), chiefName: String = ""): ChiefLine {
+internal fun chiefLine(
+    m: ChiefMessage, index: Int, draft: String, features: Collection<String>?, bots: List<Bot> = emptyList(),
+    waitingCards: Set<String> = emptySet(), chiefName: String = "",
+): ChiefLine {
     val team = m.about?.team?.takeIf { it.name.isNotBlank() }
     fun bot(id: String?) = id?.let { bots.firstOrNull { b -> b.id == it } }
     // The mail draft's card: under the Chief's finished reply; its action kept by the server on a botdot that keeps them (ADR 291).
     val card = MailCard.card(m)
     val kept = MailCard.prepared(m, features)
+    val version = if (m.pending || m.update != null) null else m.versionUpdate
     return ChiefLine(
         index = index,
         role = m.role,
@@ -1007,6 +1059,9 @@ internal fun chiefLine(m: ChiefMessage, index: Int, draft: String, features: Col
         update = if (m.pending) null else m.update,
         updateKey = m.projectUpdate.orEmpty(),
         document = chiefDocumentFrom(m, chiefName).takeIf { DocumentExport.shows(features) },
+        // The note of a new version with its data: one card (#1759), unless it is a project update; its button while its card waits.
+        version = version,
+        versionOpens = version?.cardId?.let { it in waitingCards } == true,
     )
 }
 

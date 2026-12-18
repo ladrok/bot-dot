@@ -39,6 +39,10 @@ class CompanySetupStore(private val home: HomeStore) {
     @Throws(Exception::class) suspend fun scratch(typed: String): Boolean = desk.scratch(typed)
     @Throws(Exception::class) suspend fun chiefChat(): String = desk.chiefChat()
 
+    /** The About and Team steps of a setup without the conversation: their taps. */
+    val steps: SetupSteps get() = desk.steps
+    fun stepTo(to: String) = desk.stepTo(to)
+
     fun review() = desk.review()
     fun back() = desk.back()
     fun rename(key: String, name: String) = desk.rename(key, name)

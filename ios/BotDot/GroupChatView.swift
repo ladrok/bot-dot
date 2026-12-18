@@ -2,9 +2,11 @@ import SwiftUI
 import BotdotShared
 
 /// A group's chat, as Android's: the owner's messages, and every reply under its member's name, in its colour, with
-/// its head beside it. A tapped answer has the question it answers above it. At the end: the replies being written,
-/// the line that the group stopped with "Go on", one line per member at work with one "Stop all", the heads of who is
-/// next, and the messages that wait with "Take back". The title opens the members panel: its name, members, notes.
+/// its head beside it; a member's name opens its chat, and its step line and footer say what it did and how long. A
+/// tapped answer has the question it answers above it; under the owner's message, who had nothing to add and who got no
+/// turn. At the end: the replies being written, the line that the group stopped with "Go on" and "Stop here", one line
+/// per member at work with one "Stop all", the heads of who is next, and the messages that wait with "Take back". The
+/// title opens the members panel: its name, members, notes.
 struct GroupChatView: View {
     let name: String
     let figure: FigureDef?
@@ -15,6 +17,8 @@ struct GroupChatView: View {
     @State private var atBottom = true
     @State private var sentAt = 0
     @State private var panel = false
+    /// A member's chat, opened by its name above its reply (#2024).
+    @State private var memberChat: ChatRoute?
     @State private var notice: String?
     @State private var noticeTimer: Task<Void, Never>?
     @FocusState private var focused: Bool
@@ -38,9 +42,10 @@ struct GroupChatView: View {
                         }
                         ForEach(s.rows, id: \.id) { row in
                             if let m = row.message {
-                                GroupMessageRow(view: m, figure: figure) { id in withAnimation { scroll.scrollTo(id, anchor: .center) } }.id(row.id)
+                                GroupMessageRow(view: m, figure: figure, tints: tints(m.message.text)) { id in withAnimation { scroll.scrollTo(id, anchor: .center) } }.id(row.id)
                             } else if let r = row.reply {
-                                GroupReplyRow(view: r, figure: figure, onAnswer: { model.answer($0) }, onAnswers: { await model.answerQuestions(r.run.id, $0) }, onDismiss: { await model.dismissChoices(r.run.id, $0) })
+                                GroupReplyRow(view: r, figure: figure, onAnswer: { model.answer($0) }, onAnswers: { await model.answerQuestions(r.run.id, $0) }, onDismiss: { await model.dismissChoices(r.run.id, $0) },
+                                              onName: r.opens.map { id in { memberChat = ChatRoute(botId: id, name: r.name) } })
                                     .answerFiles(bot: r.run.botId.isEmpty ? nil : r.run.botId, paths: r.run.linkFilePaths, open: r.run.botId.isEmpty ? nil : { path in
                                         opening = DocumentView.shared.ofPath(botId: r.run.botId, path: path, from: r.name, name: (path as NSString).lastPathComponent)
                                     })
@@ -87,6 +92,7 @@ struct GroupChatView: View {
         .onChange(of: model.state?.gone) { _, gone in if gone == true { panel = false; dismiss() } } // deleted, here or elsewhere
         .replyFiles(api: home.api, from: name, opening: $opening)
         .navigationDestination(item: $opening) { ViewerView(api: home.api, opening: $0) }
+        .navigationDestination(item: $memberChat) { r in ChatView(home: home, botId: r.botId, name: r.name) }
         .task { model.start() }
         .onDisappear { model.stop() }
     }
@@ -102,10 +108,12 @@ struct GroupChatView: View {
                 Text(limit).font(.callout).foregroundStyle(.secondary)
                 Spacer()
                 Button(tr("Go on")) { model.goOn() }.buttonStyle(.bordered)
+                // Quieter beside it: the stopped line ends instead (#2022).
+                if s.canStopHere { Button(tr("Stop here")) { model.stopHere() }.foregroundStyle(.secondary) }
             }
         }
         if let sent = s.sent, s.turns.isEmpty {
-            Mine(text: sent.text, files: sent.attachments, waiting: true)
+            Mine(text: sent.text, files: sent.attachments, waiting: true, tints: tints(sent.text))
             HStack { ProgressView().controlSize(.small); Text(OutboxKt.WORKING).font(.callout).foregroundStyle(.secondary) }
         }
         ForEach(Array(s.turns.enumerated()), id: \.element.runId) { i, t in
@@ -125,13 +133,14 @@ struct GroupChatView: View {
         }
         ForEach(s.waiting, id: \.message.id) { w in
             VStack(alignment: .trailing, spacing: 4) {
-                Mine(text: w.message.text, files: w.message.attachments, waiting: true)
+                Mine(text: w.message.text, files: w.message.attachments, waiting: true, tints: tints(w.message.text))
                 Text(w.words).font(.caption).foregroundStyle(.secondary)
                 Button(tr("Take back")) { model.takeBack(w.message) }.font(.caption)
+                FaintLines(lines: w.noTurn, alignment: .trailing)
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
-        if let sent = s.sent, !s.turns.isEmpty { Mine(text: sent.text, files: sent.attachments, waiting: true) }
+        if let sent = s.sent, !s.turns.isEmpty { Mine(text: sent.text, files: sent.attachments, waiting: true, tints: tints(sent.text)) }
     }
 
     /// The group's message box: the shared Composer, as a bot's chat and the Chief's have it, with files.
@@ -141,6 +150,9 @@ struct GroupChatView: View {
             Composer(box: model, placeholder: tr("Message {name}…", ["name": model.state?.group?.name ?? name]), focused: $focused) { sentAt += 1 }
         }
     }
+
+    /// What the owner's bubble tints of its words: "@all" and the members it names (MentionBox).
+    private func tints(_ text: String) -> [MentionBox.Marked] { model.mentions?.tints(text: text) ?? [] }
 
     private var tailKey: String {
         guard let s = model.state else { return "" }
@@ -160,6 +172,8 @@ struct MemberSide<Content: View>: View {
     let state: String
     let outfit: Kotlinx_serialization_jsonJsonElement?
     let figure: FigureDef?
+    /// A tap on the name opens the bot's chat; nil: the name is plain text.
+    var onName: (() -> Void)? = nil
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -169,7 +183,12 @@ struct MemberSide<Content: View>: View {
                     .frame(width: 28, height: 28).padding(.top, 16)
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text(name).font(.caption.weight(.semibold)).foregroundStyle(ContactRow.tint(color))
+                if let onName {
+                    Button(action: onName) { Text(name).font(.caption.weight(.semibold)).foregroundStyle(ContactRow.tint(color)) }
+                        .buttonStyle(.plain)
+                } else {
+                    Text(name).font(.caption.weight(.semibold)).foregroundStyle(ContactRow.tint(color))
+                }
                 content
             }
         }
@@ -186,16 +205,20 @@ struct GroupReplyRow: View {
     var onAnswers: ([String]) async -> Bool = { _ in false }
     /// The small × after its answers, and Undo: whether it was kept on the server.
     var onDismiss: (Bool) async -> Bool = { _ in false }
+    /// Its name opens its bot's chat (#2024); nil for a bot that is gone, whose name is plain text.
+    var onName: (() -> Void)? = nil
     @State private var undo = false // "Answers hidden · Undo" stands where the row was
 
     var body: some View {
-        MemberSide(name: view.name, color: view.color, state: view.figureState, outfit: view.bot?.outfit, figure: figure) {
+        MemberSide(name: view.name, color: view.color, state: view.figureState, outfit: view.bot?.outfit, figure: figure, onName: onName) {
+            if let steps = view.steps { StepLineView(run: view.run, steps: steps, stops: false, onStop: {}) }
             if let reply = view.reply, !reply.isEmpty {
                 MarkdownView(text: reply)
             } else if let ended = view.ended {
                 Text(ended).foregroundStyle(view.problem ? .red : .secondary)
             }
             ReplyFilesView(files: view.files)
+            if !view.footer.isEmpty { Text(view.footer).font(.caption2).foregroundStyle(.tertiary) }
             if !view.choices.isEmpty {
                 if view.dismissed {
                     if undo { AnswersHidden { undo = false; Task { _ = await onDismiss(false) } } }
@@ -217,6 +240,8 @@ struct GroupReplyRow: View {
             if !view.questions.isEmpty {
                 QuestionsBox(questions: view.questions, choices: view.questionChoices, onSend: onAnswers)
             }
+            // Its hand-on gave no turn (a paused member, a bot outside the group, a writer that left): one faint line each.
+            FaintLines(lines: view.noTurn, alignment: .leading)
         }
         .undoEnds($undo)
     }
@@ -227,6 +252,8 @@ struct GroupReplyRow: View {
 struct GroupMessageRow: View {
     let view: GroupMessageView
     let figure: FigureDef?
+    /// What the owner's bubble tints: "@all" and the members it names.
+    var tints: [MentionBox.Marked] = []
     let onQuestion: (String) -> Void
 
     var body: some View {
@@ -249,11 +276,26 @@ struct GroupMessageRow: View {
                     MarkdownView(text: view.message.text)
                 }
             } else {
-                Mine(text: view.message.text, files: view.message.attachments, waiting: false)
+                Mine(text: view.message.text, files: view.message.attachments, waiting: false, tints: tints)
             }
-            if !view.waits.isEmpty { Text(view.waits).font(.caption).foregroundStyle(.tertiary) }
+            // It still waits for a busy member: for whom. Or nobody answered it: who had nothing to add.
+            if !view.under.isEmpty { Text(view.under).font(.caption).foregroundStyle(.tertiary) }
+            // And what it named that got no turn (a paused member, a bot outside the group), also when others replied (#2018).
+            FaintLines(lines: view.noTurn, alignment: .trailing)
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+}
+
+/// Faint lines under a message or a reply: one each, as the shared layer words them (GroupNoTurn.lines()).
+struct FaintLines: View {
+    let lines: [String]
+    let alignment: HorizontalAlignment
+
+    var body: some View {
+        ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+            Text(line).font(.caption).foregroundStyle(.tertiary).multilineTextAlignment(alignment == .trailing ? .trailing : .leading)
+        }
     }
 }
 

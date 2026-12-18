@@ -15,7 +15,7 @@ import kotlin.random.Random
 /**
  * Where a project's setup is on a phone (Android's CompanyScreen): botdot not read yet, the start screen, the
  * conversation with the Chief before its first step, the review of that step and its team, the team being made, the
- * About and Team steps of a setup started without the conversation, and a running project (its page).
+ * About and Team steps of a setup started without the conversation ([SetupState.steps]), and a running project (its page).
  */
 enum class SetupPhase { LOADING, START, CONVERSATION, REVIEW, CREATING, STEPS, RUNNING }
 
@@ -35,8 +35,6 @@ data class SetupState(
     val name: String,
     val error: String?,
     val conversation: Boolean,
-    /** Go is offered: a project the iPhone can set up, with the Chief (its About and Team steps are Android's and the web's). */
-    val go: Boolean,
     val scratch: Boolean,
     val sources: List<SourceDraft>,
     val going: Boolean,
@@ -55,6 +53,10 @@ data class SetupState(
     val sending: Boolean,
     val folder: Boolean,
     val made: List<MadeBot>,
+    /** The About and Team steps, in [SetupPhase.STEPS]. */
+    val steps: StepsState?,
+    /** About, Team, Start over a setup without the conversation (its steps and the team being made); else empty. */
+    val bar: List<StepTab>,
     val notice: String?,
     val noticeId: Int,
 )
@@ -86,9 +88,24 @@ class CompanySetupDesk(private val store: Store, private val api: Api, private v
     private var creationKey = newKey()
     private var creationBasis = ""
 
-    val state: StateFlow<SetupState> = combine(store.company.value, store.company.error, store.version.value, store.bots.value, local) { held, error, v, bots, l ->
-        of(held, error, v?.features.orEmpty(), bots.orEmpty(), l)
-    }.stateIn(scope, SharingStarted.Eagerly, of(null, null, emptyList(), emptyList(), Local()))
+    /** The About and Team steps of a setup without the conversation. */
+    val steps = SetupSteps(store, api, scope, ::save, ::call, ::say) { to -> local.update { it.copy(step = to) } }
+
+    private val both = combine(local, steps.held) { l, s -> l to s }
+
+    val state: StateFlow<SetupState> = combine(store.company.value, store.company.error, store.version.value, store.bots.value, both) { held, error, v, bots, (l, s) ->
+        of(held, error, v?.features.orEmpty(), bots.orEmpty(), l, s)
+    }.stateIn(scope, SharingStarted.Eagerly, of(null, null, emptyList(), emptyList(), Local(), steps.held.value))
+
+    init {
+        // What the step on screen waits for, asked of botdot as it shows (Android's LaunchedEffects).
+        scope.launch {
+            state.collect { s ->
+                val c = s.company
+                if (s.phase == SetupPhase.STEPS && c != null) steps.react(c, s.steps?.at ?: "about", local.value.saving)
+            }
+        }
+    }
 
     /** Reads the project shown again (the screen opened). */
     fun start() { scope.launch { runCatching { store.company.refresh() } } }
@@ -223,6 +240,11 @@ class CompanySetupDesk(private val store: Store, private val api: Api, private v
     /** "Review first step": the proposal the Chief staged, its team's cards. */
     fun review() = local.update { it.copy(step = "team") }
 
+    /** The step bar's About or Team, in a setup without the conversation. */
+    fun stepTo(to: String) {
+        if (to in listOf("about", "team")) local.update { it.copy(step = to) }
+    }
+
     /** Back from the review: to the conversation, or to About in a setup without it. */
     fun back() = local.update { it.copy(step = if (company()?.conversation == true) null else "about") }
 
@@ -325,7 +347,7 @@ class CompanySetupDesk(private val store: Store, private val api: Api, private v
         say(e.message); false
     }
 
-    private fun of(held: CompanyHeld?, error: String?, features: List<String>, bots: List<Bot>, l: Local): SetupState {
+    private fun of(held: CompanyHeld?, error: String?, features: List<String>, bots: List<Bot>, l: Local, sl: SetupSteps.Local): SetupState {
         val c = held?.company
         val talks = CONVERSATION in features
         val phase = when {
@@ -347,7 +369,6 @@ class CompanySetupDesk(private val store: Store, private val api: Api, private v
             name = c?.let(ManyProjects::nameOf).orEmpty(),
             error = error.takeIf { held == null },
             conversation = talks,
-            go = talks,
             scratch = CompanySetup.EMPTY in features && !talks,
             sources = l.sources,
             going = l.going,
@@ -366,9 +387,17 @@ class CompanySetupDesk(private val store: Store, private val api: Api, private v
             sending = l.sending,
             folder = c?.folder != null,
             made = proposed.map { b -> MadeBot(bots.firstOrNull { it.id == b.bot }?.name ?: b.name, bots.firstOrNull { it.id == b.bot }?.color ?: b.color, false) },
+            steps = c?.takeIf { phase == SetupPhase.STEPS }?.let { steps.view(it, CompanySetup.stepOf(it, l.step), features, bots, sl) },
+            bar = c?.takeIf { !it.conversation && (phase == SetupPhase.STEPS || phase == SetupPhase.CREATING) }?.let { bar(CompanySetup.stepOf(it, l.step), !it.running) }.orEmpty(),
             notice = l.notice,
             noticeId = l.noticeId,
         )
+    }
+
+    /** The bar's three steps, [at] on screen; About and Team open their step while setting up ([enabled]). */
+    private fun bar(at: String, enabled: Boolean): List<StepTab> {
+        val i = CompanySetup.STEPS.indexOf(at)
+        return CompanySetup.STEPS.mapIndexed { n, k -> StepTab(k, SetupWords.stepLabel(k), n <= i, n == i, enabled && k != "start") }
     }
 
     companion object {
@@ -376,11 +405,10 @@ class CompanySetupDesk(private val store: Store, private val api: Api, private v
         const val CONVERSATION = "project-conversation"
 
         /**
-         * Whether [c] opens its setup on a phone that draws only the conversation's (the iPhone): a project not running
-         * yet, set up with the Chief on a botdot that has that. Another one (About and Team steps) opens its page.
+         * Whether [c] opens its setup in place of its page (the iPhone's ProjectView): a project not running yet, set
+         * up with the Chief or by the About and Team steps, as Android's Company screen.
          */
-        fun opensSetup(c: Company?, features: List<String>?): Boolean =
-            c != null && !c.running && c.conversation && CONVERSATION in features.orEmpty()
+        fun opensSetup(c: Company?): Boolean = c != null && !c.running
 
         private fun newKey(): String = (1..16).map { "0123456789abcdef"[Random.nextInt(16)] }.joinToString("")
     }

@@ -27,14 +27,14 @@ final class GroupChatTests: XCTestCase {
 
         let view = GroupReplyView(id: reply.id, run: reply.run, bot: nil, name: "Coder", color: "#7f77dd", figureState: "idle", reply: reply.run.result, ended: nil, problem: false,
                                   files: [], choices: reply.run.choices ?? [], yes: 0, canDismiss: true, dismissed: false,
-                                  questions: ["When?", "Where?"], questionChoices: [["Mon", "Tue"], []], noTurn: [])
+                                  questions: ["When?", "Where?"], questionChoices: [["Mon", "Tue"], []], noTurn: [], opens: nil, steps: nil, footer: "")
         let figure = HomeModel.bundledFigure
         let drawn = ImageRenderer(content: GroupReplyRow(view: view, figure: figure, onAnswer: { _ in }).frame(width: 320))
         XCTAssertNotNil(drawn.cgImage, "a reply under its name, with its answer buttons and its questions, draws")
         // The small × after the answers, put away, and Undo: both draw, and the shared layer reads the flag.
         let away = GroupReplyView(id: reply.id, run: reply.run, bot: nil, name: "Coder", color: "#7f77dd", figureState: "idle", reply: reply.run.result, ended: nil, problem: false,
                                   files: [], choices: reply.run.choices ?? [], yes: 0, canDismiss: true, dismissed: true,
-                                  questions: [], questionChoices: [], noTurn: [])
+                                  questions: [], questionChoices: [], noTurn: [], opens: nil, steps: nil, footer: "")
         XCTAssertNotNil(ImageRenderer(content: GroupReplyRow(view: away, figure: HomeModel.bundledFigure, onAnswer: { _ in }).frame(width: 320)).cgImage, "a reply whose answers were put away draws")
         XCTAssertNotNil(ImageRenderer(content: AnswersHidden {}.frame(width: 320)).cgImage, "Answers hidden · Undo draws")
         XCTAssertNotNil(ImageRenderer(content: Choices(choices: ["Yes", "No"], yes: 0, color: "#7f77dd", canDismiss: true, onAnswer: { _ in true }).frame(width: 320)).cgImage, "answers with the × after them draw")
@@ -44,6 +44,43 @@ final class GroupChatTests: XCTestCase {
                                      byName: nil, byColor: nil, byBot: nil, byOutfit: nil, waits: "", silent: "", noTurn: [])
         let answer = ImageRenderer(content: GroupMessageRow(view: asked, figure: figure, onQuestion: { _ in }).frame(width: 320))
         XCTAssertNotNil(answer.cgImage, "a tapped answer with its question above it draws")
+    }
+
+    /// The catch-up of #2344: a member's name that opens its chat, its step line and footer, the faint lines under a
+    /// reply and under the owner's message, "@all" marked in the bubble and the box, and the rules behind them shared.
+    func testTheNameStepsFooterAndFaintLinesDraw() throws {
+        let page = GroupChatPage.companion.of(answer: """
+        {"items":[
+          {"type":"reply","id":"r1","at":"2026-11-14T09:01:00Z","run":{"id":"r1","botId":"b1","status":"success","result":"Reviewed.","startedAt":"2026-11-14T09:00:00Z","endedAt":"2026-11-14T09:07:37Z","steps":{"count":4,"rows":[{"at":"2026-11-14T09:01:00Z","text":"Read the diff"}]}}},
+          {"type":"message","id":"m1","text":"@all ship it","at":"2026-11-14T09:08:00Z"}
+        ],"more":false}
+        """)
+        let reply = try XCTUnwrap(page.items[0] as? GroupItemReply)
+        let footer = GroupChat.companion.replyFooter(r: reply.run, stepLine: false)
+        XCTAssertTrue(footer.hasSuffix(" · 7m 37s"), footer)
+        XCTAssertFalse(GroupChat.companion.replyFooter(r: reply.run, stepLine: true).contains("7m 37s"), "the step line says how long")
+        let bot = Api.companion.JSON.decodeFromString(deserializer: Bot.companion.serializer(), string: #"{"id":"b1","name":"Coder"}"#) as! Bot
+        XCTAssertEqual(GroupChat.companion.replyNameOpens(bots: [bot], botId: "b1"), "b1")
+        XCTAssertNil(GroupChat.companion.replyNameOpens(bots: [bot], botId: "gone"))
+
+        let steps = StepLine(label: "4 steps · 7m 37s", now: "", count: 4, held: false, timeline: [])
+        let view = GroupReplyView(id: reply.id, run: reply.run, bot: nil, name: "Coder", color: "#7f77dd", figureState: "idle", reply: "Reviewed.", ended: nil, problem: false,
+                                  files: [], choices: [], yes: -1, canDismiss: false, dismissed: false, questions: [], questionChoices: [],
+                                  noTurn: ["Reviewer is paused and got no turn."], opens: "b1", steps: steps, footer: "09:07")
+        XCTAssertNotNil(ImageRenderer(content: GroupReplyRow(view: view, figure: HomeModel.bundledFigure, onAnswer: { _ in }, onName: {}).frame(width: 320)).cgImage,
+                        "a reply with its name to tap, its step line, its footer and a no-turn line draws")
+
+        let message = try XCTUnwrap(page.items[1] as? GroupItemMessage).message
+        let mine = GroupMessageView(message: message, question: nil, questionColor: "#7f77dd", questionBot: nil, byName: nil, byColor: nil, byBot: nil, byOutfit: nil,
+                                    waits: "", silent: "Coder had nothing to add", noTurn: ["Writer is not in this group."])
+        XCTAssertEqual(mine.under, "Coder had nothing to add", "nothing waits: who had nothing to add")
+        let tints = [MentionBox.Marked(start: 0, end: 4)]
+        XCTAssertNotNil(ImageRenderer(content: GroupMessageRow(view: mine, figure: nil, tints: tints, onQuestion: { _ in }).frame(width: 320)).cgImage,
+                        "the owner's message with \"@all\" marked, who had nothing to add and who got no turn draws")
+        let marked = Mine.marked("@all ship it", tints)
+        XCTAssertEqual(String(marked.characters), "@all ship it", "the words stay as typed")
+        XCTAssertNotNil(marked.runs.first { $0.backgroundColor != nil }, "\"@all\" is marked")
+        XCTAssertNotNil(Composer<GroupChatModel>.washes("@all ship it", tints).runs.first { $0.backgroundColor != nil }, "and marked in the box")
     }
 
     func testAFoldAndAPlanDraw() {

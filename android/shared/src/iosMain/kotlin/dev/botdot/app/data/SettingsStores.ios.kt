@@ -33,6 +33,10 @@ class BotSettingsStore(home: HomeStore, private val botId: String) {
 
     fun deleteText(): String = desk.deleteText()
 
+    /** Try again a copy of its files that failed (#556): null once started, else why not. */
+    @Throws(Exception::class)
+    suspend fun retryMove(): String? = desk.retryMove()
+
     /** Revoke in Always approved or Rules you lifted: what to say. */
     @Throws(Exception::class) suspend fun revokeJob(jobId: String): String = desk.revokeJob(jobId)
     @Throws(Exception::class) suspend fun revokeGrant(action: String): String = desk.revokeGrant(action)

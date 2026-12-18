@@ -27,8 +27,10 @@ BotDot/           the app (app.botdot): the address and sign-in screens, Home (H
                   QuestionsBox, under the reply that asks, each answering its run), the Chief's chat (ChiefView: its
                   conversations and the latest three under its header, what each message is about, 👍/👎 under the Chief's unasked messages, a bot's
                   suggestion with Approve and Decline, question boxes under its newest reply), one message box for all
-                  (Composer), a group's chat (GroupChatView: each member's reply under its own name, a tapped answer
-                  with its question above it, the members at work with Stop all, who is next, Go on, waiting messages,
+                  (Composer), a group's chat (GroupChatView: each member's reply under its own name, which opens its
+                  chat, with its step line and when it ended and how long it took, a tapped answer with its question
+                  above it, who had nothing to add and who got no turn, "@all" marked in the box and the bubble, the
+                  members at work with Stop all, who is next, Go on and Stop here, waiting messages,
                   the plan dock, question boxes; its title opens the members panel, GroupPanelView: name, members,
                   notes, delete); in all three a reply's pictures show as themselves and its other files as chips,
                   each opening in the viewer (ReplyFilesView, the shared ReplyFiles),
@@ -39,19 +41,23 @@ BotDot/           the app (app.botdot): the address and sign-in screens, Home (H
                   numbers, a CSV as a table, the rest in QuickLook), a bot's computer screen (ScreenView: the shared
                   layer's ScreenStore, noVNC in a WKWebView with the session's cookie, Take control and I'm done, opened
                   from Home's ⋯ menu), a bot's settings (BotSettingsView: icon, colour, name, assignment, pinned, its
-                  Browser on a server from before every bot has a computer, its skills, other bots asking it, shared
-                  rooms and who may mention it, Undo last change, its key, with Advanced its model; BotSettingsDesk
-                  saves each change by itself), Settings (SettingsView:
+                  Browser on a server from before every bot has a computer, with Advanced its place of its own (this
+                  machine, the Boat PC, its own PC) and its machine on the Boat PC, each move asking about its files,
+                  a move's progress with Try again, See its screen on this machine (ScreenView has no Boat PC or own PC page yet), its skills with where each comes from and the ones
+                  every bot has, its Files, May message on a server from before every bot may, other bots asking it,
+                  shared rooms and who may mention it, Undo last change, its key, with Advanced its model;
+                  BotSettingsDesk saves each change by itself), Settings (SettingsView:
                   Apps, Models (ModelSettingsView: Selected models with the Default model, its Reasoning level, the
                   Background model and Refresh model list, a picker searched from a dozen models on, and the bots with
                   their own model or level, each opening its settings), language, Computer, Usage, Claude, Updates with
                   What's new, the Subscription of a managed account, Advanced, the address; AppSettingsDesk), Settings →
                   Computer (ComputerSettingsView: the account's own boat.dev key, Where, Size, the own PC with its line to
                   paste, polled every 3 s while open; ComputerDesk and ComputerSection), Apps (AppsView: the Composio key, the connected apps and who
-                  uses them, search, Connect opening the sign-in in Safari; AppsDesk), the Board (BoardView: BoardDesk's tiles and taps), shared
+                  uses them, search, Connect opening the sign-in in Safari; AppsDesk), the Board (BoardView: BoardDesk's tiles, taps and Building cards), shared
                   rooms (RoomsView: RoomsDesk's list, a room's chat and its settings), the account's parts (AccountViews:
                   Delete account, Feedback, the paused account), What's new once after an update (WhatsNewSheet),
-                  projects (ProjectView, from Home's switch of spaces: a project's page with its board (with overview-board
+                  projects (ProjectView, from Home's switch of spaces, and while one is not running its setup instead,
+                  CompanySetupView, with the Chief or by the About and Team steps of SetupStepsView; a project's page with its board (with overview-board
                   also Needs you, Current work, Blockers and Latest replies as its tiles, ADR 245, and its teams behind
                   Team, ADR 238), its cards, Tidy,
                   its teams with the lead first and their panel and chat, its own bots with Add bot, the Files tile and
@@ -92,7 +98,7 @@ that builds it. A screen added on Android adds its row here. "Left" is part of #
 | `PausedScreen` (`paused`) | an account the admin paused | `PausedView` |
 | `HomeScreen` (`home`), `HomeParts` | start | `HomeView`, with search: Home as `KeypadSections` (`KeySections`, `QuietKey` in `KeypadView.swift`), "Waiting on me", keys that open what waits, the catch-up line (`CatchUpRow`) and note tiles in `BoardCards` |
 | `NeedsYouScreen` (`needs`) | Home's Needs you, the Board | `NeedsYouView` |
-| `DashboardScreen` (`dashboard`), `TileBlocks`, `BlockKit` | Home's Board cards | `BoardView` with table and picture blocks (`BoardBlocks`), the colour wheel (`ColorWheel`) and drag to move |
+| `DashboardScreen` (`dashboard`), `TileBlocks`, `BlockKit` | Home's Board cards | `BoardView` with table and picture blocks (`BoardBlocks`), the colour wheel (`ColorWheel`), drag to move, the Building cards of the apps the Chief builds with Stop, Dismiss and Try again (`BuildingCard`, ADR 354, ADR 360) and a tile's alert bell, with its words in the tile's pop-up and its change sheet (ADR 303) |
 | `InteractivePage`, `PageBlocks` | a page tile, a chat's page link | `ViewerView`: a page in Markdown, an interactive page in its own isolated frame with Full screen, Versions and Download (`InteractivePageView`), from a page tile or a chat's page chip, a page's blocks (`PagePartsView`), read again while it is open |
 | `HomeTilesSheet` | holding Home's Board cards | `HomeTilesView` |
 | `WhatsNewDialog` | after an update | `WhatsNewSheet` |
@@ -100,16 +106,16 @@ that builds it. A screen added on Android adds its row here. "Left" is part of #
 | `ChiefNameQuestion` | the first run | the alert in `HomeView` |
 | `SettingsScreen`: Delete account | Settings | `AccountDeletionView`, from Home's ⋯ until Settings is there |
 | `RoomsScreens`: `RoomsScreen`, `RoomChatScreen`, `RoomSettingsScreen` (`rooms`, `room/{id}`, `room/{id}/settings`) | Home's Rooms row | `RoomsView`, `RoomChatView`, `RoomSettingsView` |
-| `CompanyScreen` (`company`) with `CompanyHome`, `CompanyAbout`, `CompanyTeam`, `CompanyGoals`, `CompanyTodo`, `CompanyCalendar` | a project's space | `ProjectView` and `CompanySetupView` (the row below), its To-do (`TodoPanelView`) with its week plan and decisions, its calendar tile and month (`CalendarTileView`), the Chief's suggested bot and New team (`ProjectTeamTiles`) |
+| `CompanyScreen` (`company`) with `CompanyHome`, `CompanyAbout`, `CompanyTeam`, `CompanyGoals`, `CompanyTodo`, `CompanyCalendar` | a project's space | `ProjectView` and `CompanySetupView` (the row below), with a setup started without the conversation its About and Team steps (`SetupStepsPage`: the questions with their chips, the stories, the delivery date with its presets and calendar, the review with the SWOT; the bots' cards with Routines, Asks first and Connect, Add existing bot, the starter board, Create N bots), its To-do (`TodoPanelView`) with its week plan and decisions, its calendar tile and month (`CalendarTileView`), the Chief's suggested bot and New team (`ProjectTeamTiles`) |
 | `SpaceSwitch` (the rail and sheet of spaces), `ProjectTree`, `ProjectSettings`, `ProjectOverview`, `ProjectCardsRow`, `ProjectChatSheet`, `ProjectCreation` | the spaces | `ProjectView` (with overview-board the Overview's tiles on its board and the teams under Team, `ProjectTeamView`, ADR 238), its Overview page (`ProjectOverviewView`, without it), `ProjectSettingsView`, `CompanySetupView`, an arranged board as one column in the canvas's reading order where the canvas would be drawn under 0.8 of its size (`BoardCanvas.column(width)` on the board's measured width, never the size class: ADR 147, ADR 273) and, from 960 wide, the canvas itself, a tile moved or resized by a long press and a drag (`BoardCanvasView`), zoomed in by two fingers; each card, goal and New card fills its tile; a long press on a board never arranged starts the canvas (ADR 130); the check-in and the monthly review (`CheckinCard`, in the days tile and the flow); a goal's Change and Remove (`GoalCard`, `GoalAskSheet`); a chip per team under the title (`TeamChipsRow`, #1513); the pencil on a titled tile (`CardPencil`, ADR 276) with its chip above the message box and the tile's name above the message; New bot in Add bot |
 | `BotChatScreen` (`bot/{id}`) | Home's rows | `ChatView`: Reply to a task, "@" mentions and Quote, Steer, a task's steps, a reply's page chips and "Learned" chips |
 | `AnswerViewUi`, `AnswerCharts` (a reply's `ui` fence, ADR 264) | the replies of a bot's chat, the Chief's, a group's and a room | `AnswerView` and, one file per group, `AnswerLayout`, `AnswerText`, `AnswerData`, `AnswerCharts` (Swift Charts, with Data) and `AnswerMedia`, from the catalog `AnswerViewsLoad` asks of a botdot with `ui-catalog`; `AnswerInputs` (inputs, buttons, links, copy, with one Send in `AnswerView`, wired in each chat by `viewReply` from the shared `ViewChats`) and `AnswerLive` (a tile's live numbers, with `ui-live`); the long tail (`AnswerTail`) is #2337: until then one quiet line, and a heatmap its numbers as a table |
 | `PlanDock` | a chat at work | `ChatPlanDock` in a bot's chat and the Chief's, `PlanDock` in `GroupChatView` |
 | `ChiefScreen` (`chief/{id}`) | Home | `ChiefView`, with the mail draft card and its action chips (`MailCardView`), the questions' quick answers, a reply's page chips and the latest earlier chats under the header (`RecentChatsRow`); its chat counts as read only while it is loaded and on screen (`ChiefDesk` with `HomeStore.reading`) |
-| `GroupChatScreen` (`group/{id}`), `GroupSettingsScreen` | Home's group rows | `GroupChatView`, `GroupPanelView`; a new group from a bot's chat, its "+" (`NewGroupSheet`) |
+| `GroupChatScreen` (`group/{id}`), `GroupSettingsScreen` | Home's group rows | `GroupChatView` (a member's name opening its chat, its step line and footer, the faint "had nothing to add" and no-turn lines, Stop here, "@all" marked in the box and the bubble from `MentionBox.marks` and `tints`), `GroupPanelView`; a new group from a bot's chat, its "+" (`NewGroupSheet`) |
 | `FilesScreen` (`files/{id}`), `DocumentViewer` | chats, settings, Home's ⋯ | `FilesView` with Move to… and Copy to… (`CarryView`), `ViewerView` with Export…, Keep up to date and On Board on a page (`PageBarView`), and Save to Google Docs in Export… |
 | `VaultScreen` (`vault`) | Settings | `VaultView`, from Home's ⋯ |
-| `SettingsScreen` (`settings`), `BotSettingsScreen`, `ChiefSettingsScreen`, `JobsScreen`, `SkillsConnectorsScreens` (`skills`, `connectors`), `PagesScreen` (`pages`), `StorageScreen` (`storage`), `KeypadView` | Home, a chat's settings | `SettingsView` with Models (`ModelSettingsView`: Selected models, Background model, Bots with their own model or level), Settings → Computer with the boat.dev key, Where, Size and the own PC (`ComputerSettingsView`, Android's `BoatKeyControls` and `OwnPcSettings`), `BotSettingsView`, Home's keys (`KeypadView.swift`), a bot's scheduled jobs (`JobsView`), every bot's pages (`PagesView`), a bot's Apps, Pages, Always approved, Rules you lifted, where its computer is and its proxy in its settings, Duplicate in a bot's settings (`DuplicateSheet`), Skills (`SkillsView`), Storage (`StorageView`, with Ask the Chief), the Chief's settings behind its chat's gear (`ChiefSettingsView`, with its files) |
+| `SettingsScreen` (`settings`), `BotSettingsScreen`, `ChiefSettingsScreen`, `JobsScreen`, `SkillsConnectorsScreens` (`skills`, `connectors`), `PagesScreen` (`pages`), `StorageScreen` (`storage`), `KeypadView` | Home, a chat's settings | `SettingsView` with Models (`ModelSettingsView`: Selected models, Background model, Bots with their own model or level), Settings → Computer with the boat.dev key, Where, Size and the own PC (`ComputerSettingsView`, Android's `BoatKeyControls` and `OwnPcSettings`), `BotSettingsView`, Home's keys (`KeypadView.swift`), a bot's scheduled jobs (`JobsView`), every bot's pages (`PagesView`), a bot's Apps, Pages, Always approved, Rules you lifted, where its computer is, its own place and machine, a move's progress, See its screen, its skills in detail, Files, May message and its proxy in its settings, Duplicate in a bot's settings (`DuplicateSheet`), Skills (`SkillsView`), Storage (`StorageView`, with Ask the Chief), the Chief's settings behind its chat's gear (`ChiefSettingsView`, with its files) |
 | `LiveScreen`, `BoatScreen` (`screen/{id}`) | a bot's settings, Home's ⋯ | `ScreenView` |
 | `ShareScreen` (`share`) | another app's Share | `BotDotShare`, the share extension |
 | `AppUpdateRow` | Home, Settings | none: the App Store updates the iPhone app |

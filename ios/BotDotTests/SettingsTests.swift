@@ -1,4 +1,5 @@
 import XCTest
+import SwiftUI
 import BotdotShared
 @testable import BotDot
 
@@ -172,6 +173,23 @@ final class SettingsTests: XCTestCase {
         XCTAssertNil(BotSettings.shared.proxyChoices(advanced: false, features: ["proxies"], b: Api.companion.JSON.decodeFromString(deserializer: Bot.companion.serializer(), string: #"{"id":"a","name":"A","computer":"linux"}"#) as! Bot, list: nil))
     }
 
+    /// Its place, its own machine, a move's line, May message and its skills (#2332): the shared rules reach Swift.
+    func testPlacesMachinesMovesAndSkillsAreTheSharedRules() {
+        let bot = Api.companion.JSON.decodeFromString(deserializer: Bot.companion.serializer(), string: #"{"id":"a","name":"A","computer":"linux","computerMove":{"state":"failed"}}"#) as! Bot
+        let places = BotSettings.shared.placeChoices(advanced: true, features: ["bot-computer-place", "bot-own-pc"], boat: false, b: bot, account: "linux", ownPc: true)
+        XCTAssertEqual(places?.map(\.id), ["", "linux", "own"])
+        XCTAssertEqual(places?.first?.label, "Account's (This machine)")
+        XCTAssertEqual(BotSettings.shared.ownMachineQuestion(own: false), "Copy its files to the account's machine?")
+        XCTAssertEqual(BotSettings.shared.moveLine(move: bot.computerMove), "Files not copied")
+        XCTAssertNil(BotSettings.shared.moveLine(move: nil))
+        let d = BotDraft.companion.empty().withMayMessage(id: "b", on: true)
+        XCTAssertTrue(d.mayMessage.contains("b"))
+        let builtin = SkillRow(name: "review", description: "", more: "", group: SkillRow.companion.BUILTIN, on: true)
+        XCTAssertTrue(d.withSkillRow(row: builtin, on: false).disabled.contains("review"))
+        XCTAssertTrue(d.withSkillRow(row: SkillRow(name: "mail", description: "", more: "", group: SkillRow.companion.LIBRARY, on: false), on: true).skills.contains("mail"))
+        XCTAssertEqual(BotSettings.shared.skillGroupHead(group: SkillRow.companion.LIBRARY), "Your skills")
+    }
+
     /// Duplicate: the shared desk and words reach Swift.
     func testDuplicateIsTheSharedDesk() {
         let desk = BotSettingsStore(home: home(), botId: "b1").duplicate(name: "Coder")
@@ -185,5 +203,33 @@ final class SettingsTests: XCTestCase {
     func testTheChiefsFilesOpenInFilesWithBothFeatures() {
         XCTAssertTrue(FilesExplorer.shared.opensFor(ownerId: UploadedFiles.shared.CHIEF, features: [UploadedFiles.shared.CHIEF_FEATURE, FilesExplorer.shared.FEATURE]))
         XCTAssertFalse(FilesExplorer.shared.opensFor(ownerId: UploadedFiles.shared.CHIEF, features: [FilesExplorer.shared.FEATURE]))
+    }
+}
+
+/// Screenshots of a bot's settings for a pull request (#2332): the real view in the app's window against a fake botdot
+/// given in BOT_SETTINGS_BOTDOT, written to BOT_SETTINGS_SHOTS (light and dark). Skipped without them.
+@MainActor
+final class BotSettingsShots: XCTestCase {
+    func testShots() async throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let dir = env["BOT_SETTINGS_SHOTS"], let botdot = env["BOT_SETTINGS_BOTDOT"] else { throw XCTSkip("no BOT_SETTINGS_SHOTS") }
+        let home = HomeStore(api: Api(baseUrl: botdot, session: nil, quietMs: 1_000))
+        for id in ["scout", "coder"] {
+            try await shot(dir, "\(id)-top", NavigationStack { BotSettingsView(home: home, botId: id, figure: nil) })
+            try await shot(dir, "\(id)-computer", NavigationStack { BotSettingsView(home: home, botId: id, figure: nil, focusSkill: "") })
+        }
+    }
+
+    private func shot<V: View>(_ dir: String, _ name: String, _ view: V) async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = try XCTUnwrap(scene.windows.first)
+        for scheme in [UIUserInterfaceStyle.light, .dark] {
+            window.overrideUserInterfaceStyle = scheme
+            window.rootViewController = UIHostingController(rootView: view)
+            window.makeKeyAndVisible()
+            try await Task.sleep(for: .seconds(3))
+            let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in _ = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
+            try XCTUnwrap(image.pngData()).write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name)-\(scheme == .dark ? "dark" : "light").png"))
+        }
     }
 }

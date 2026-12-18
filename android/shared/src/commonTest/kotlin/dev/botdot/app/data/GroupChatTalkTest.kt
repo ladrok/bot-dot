@@ -554,4 +554,61 @@ class GroupChatTalkTest {
         assertEquals("Fixing the test", p.now)
         assertEquals(listOf(Plan.DONE, Plan.DOING, Plan.TODO), p.steps.map { it.status })
     }
+
+    @Test fun stopHereEndsTheStoppedLineOnABotdotThatHasIt() = runTest {
+        var stopped = true
+        val fake = FakeBotdot { a ->
+            when {
+                a.method == "POST" && a.path == "/group-chats/g1/stop-here" -> { stopped = false; 200 to "{}" }
+                a.path == "/group-chats/g1/chat" -> 200 to page(emptyList(), limit = if (stopped) """{"replies":12,"waits":["b2"],"messages":["m1"]}""" else "null")
+                else -> 404 to "{}"
+            }
+        }
+        val (store, chat) = chat(fake, features = listOf(GROUP_STOP_HERE))
+        chat.start()
+        until("the limit line is drawn") { chat.state.value.limit != null }
+        assertTrue(chat.state.value.canStopHere, "the botdot has group-stop-here")
+        chat.stopHere()
+        until("the line goes") { chat.state.value.limit == null }
+        assertTrue(fake.asked().any { it.method == "POST" && it.path == "/group-chats/g1/stop-here" })
+        store.version.set(VersionInfo(features = emptyList()))
+        until("a botdot without it offers no Stop here") { !chat.state.value.canStopHere }
+    }
+
+    @Test fun aMembersNameOpensItsChatAndItsFooterSaysWhenAndHowLong() = runTest {
+        val plain = reply("r1", "b1", "Tests pass.", "2026-11-14T09:00:00Z", ""","endedAt":"2026-11-14T09:07:37Z"""")
+        val stepped = reply("r2", "b2", "Reviewed.", "2026-11-14T09:00:00Z", ""","endedAt":"2026-11-14T09:07:37Z","steps":{"count":4,"rows":[{"at":"2026-11-14T09:01:00Z","text":"Read the diff"}]}""")
+        val gone = reply("r3", "b9", "Bye.", "2026-11-14T09:08:00Z", ""","botName":"Old"""")
+        val fake = FakeBotdot { a -> if (a.path == "/group-chats/g1/chat") 200 to page(listOf(plain, stepped, gone)) else 404 to "{}" }
+        val (_, chat) = chat(fake)
+        chat.start()
+        until("the replies are in") { chat.state.value.rows.size == 3 }
+        val (a, b, c) = chat.state.value.rows.map { it.reply!! }
+        assertEquals("b1", a.opens, "a member that is there: its name opens its chat")
+        assertNull(c.opens, "a bot that is gone: its name is plain text")
+        assertNull(a.steps, "no steps: no step line")
+        assertTrue(a.footer.endsWith(" · 7m 37s"), a.footer)
+        assertEquals(chatClock("2026-11-14T09:07:37Z"), b.footer, "the step line says how long: the footer has the time alone")
+        val steps = b.steps!!
+        assertEquals(4, steps.count)
+        assertEquals(listOf("Read the diff"), steps.timeline.map { it.text })
+    }
+
+    @Test fun aWaitingMessageCarriesItsNoTurnLines() = runTest {
+        val waiting = message("m1", "Ship it?", "2026-11-14T09:00:00Z", ""","canTakeBack":true,"waitsFor":["b1"],"noTurn":{"paused":[{"id":"b2","name":"Reviewer"}]}""")
+        val fake = FakeBotdot { a -> if (a.path == "/group-chats/g1/chat") 200 to page(listOf(waiting)) else 404 to "{}" }
+        val (_, chat) = chat(fake)
+        chat.start()
+        until("it waits") { chat.state.value.waiting.isNotEmpty() }
+        assertEquals(listOf("Reviewer is paused and got no turn."), chat.state.value.waiting.single().noTurn)
+    }
+
+    @Test fun underAMessageStandsForWhomItWaitsElseWhoHadNothingToAdd() = runTest {
+        val unanswered = message("m1", "Anything else?", "2026-11-14T09:00:00Z", ""","silent":["b1","b2"]""")
+        val fake = FakeBotdot { a -> if (a.path == "/group-chats/g1/chat") 200 to page(listOf(unanswered)) else 404 to "{}" }
+        val (_, chat) = chat(fake)
+        chat.start()
+        until("it is in") { chat.state.value.rows.isNotEmpty() }
+        assertEquals("Coder and Reviewer had nothing to add", chat.state.value.rows.single().message!!.under)
+    }
 }

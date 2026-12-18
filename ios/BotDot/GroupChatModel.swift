@@ -11,9 +11,12 @@ final class GroupChatModel: MessageBox {
     private(set) var state: GroupChatState?
     private let chat: GroupChat
     private var watching: Kotlinx_coroutines_coreJob?
+    /// The "@" of its box: its members, and "@all" (MentionBox).
+    let mentions: MentionBox?
 
     init(home: HomeStore, groupId: String) {
         chat = home.groupChat(groupId: groupId)
+        mentions = home.groupMentions(groupId: groupId)
     }
 
     func start() {
@@ -70,6 +73,8 @@ final class GroupChatModel: MessageBox {
     func takeBack(_ m: GroupMessage) { chat.takeBack(m: m) }
     func stopAll() { chat.stopAll() }
     func goOn() { chat.goOn() }
+    /// "Stop here" on the stopped line (`group-stop-here`, #2022): it ends without "Go on".
+    func stopHere() { chat.stopHere() }
 
     // The members panel.
     func rename(_ typed: String) { chat.rename(typed: typed) }

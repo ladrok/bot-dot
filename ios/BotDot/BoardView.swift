@@ -10,7 +10,7 @@ struct BoardView: View {
     let figure: FigureDef?
     @State private var model: BoardModel?
     @State private var notice: String?
-    @State private var asking: Asking?
+    @State private var asking: TileAskAlert.Ask?
     @State private var panel: String?
     /// The one block a tile's pop-up shows (a colour swatch's wheel); nil: its whole panel.
     @State private var panelOnly: String?
@@ -24,13 +24,8 @@ struct BoardView: View {
     /// An app card's Change it…, and Add: a new chat with the Chief, its box started.
     @State private var chief: ChiefRoute?
     @Environment(\.scenePhase) private var phase
-
-    /// A tile whose question is on screen before its tap goes.
-    struct Asking: Identifiable {
-        let tile: Tile
-        let on: KotlinBoolean?
-        var id: String { tile.id }
-    }
+    /// The tile Home's page asked for, scrolled to once its row is drawn.
+    @State private var revealing: String?
 
     // The body in steps, each of a stated type: one long chain of modifiers is slow to type-check.
     var body: some View {
@@ -64,6 +59,7 @@ struct BoardView: View {
     /// The tiles, in a scroll view as wide as the screen; the model is made where that width is known.
     private var scroller: some View {
         GeometryReader { geo in
+          ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     if let model, let state = model.state, state.loaded {
@@ -81,8 +77,18 @@ struct BoardView: View {
                     made.start(width: geo.size.width)
                     model = made
                 }
+                // A tile tapped on the iPad's Home page (ADR 283): its heading shown, its group opened, then scrolled to.
+                if let key = model?.reveal() { revealing = key }
             }
             .onChange(of: geo.size.width) { _, w in model?.width(w) }
+            .onChange(of: model?.state?.rows.flatMap({ $0 }).map(\.key), initial: true) { _, keys in
+                // Asked before the Board was read: tried again as it comes.
+                if revealing == nil, let key = model?.reveal() { revealing = key }
+                guard let key = revealing, keys?.contains(key) == true else { return }
+                revealing = nil
+                withAnimation { proxy.scrollTo(key, anchor: .center) }
+            }
+          }
         }
     }
 
@@ -125,17 +131,13 @@ struct BoardView: View {
         }
     }
 
-    private var askTitle: String { asking.map { BoardKit.shared.askTitle(t: $0.tile, on: $0.on) } ?? "" }
-    private var askShown: Binding<Bool> { Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }) }
     private var removeTitle: String { removing.map { tr("Remove “{title}”?", ["title": $0.tile?.title ?? ""]) } ?? "" }
     private var removeShown: Binding<Bool> { Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }) }
 
     private var asked: some View {
         framed
-            .alert(askTitle, isPresented: askShown, presenting: asking) { (a: Asking) in
-                Button(BoardKit.shared.askYes(on: a.on), role: a.on?.boolValue == false ? .destructive : nil) { tap(a.tile.id, asked: true) }
-                Button(tr("Cancel"), role: .cancel) {}
-            }
+            // A tile whose question is on screen before its tap goes.
+            .modifier(TileAskAlert(ask: $asking) { tap($0.id, asked: true) })
             .confirmationDialog(removeTitle, isPresented: removeShown, titleVisibility: .visible, presenting: removing) { (cell: BoardCell) in
                 removeButtons(cell)
             } message: { (cell: BoardCell) in
@@ -202,7 +204,7 @@ struct BoardView: View {
             HStack(alignment: .top, spacing: gap) {
                 ForEach(row, id: \.key) { cell in
                     let span = CGFloat(min(Int(cell.span), columns))
-                    self.cell(cell, model).frame(width: unit * span + gap * (span - 1), alignment: .leading)
+                    self.cell(cell, model).frame(width: unit * span + gap * (span - 1), alignment: .leading).id(cell.key)
                 }
             }
             // The rows of one Controls box touch, so they read as one.
@@ -259,7 +261,7 @@ struct BoardView: View {
             guard let what = await model.tap(key, asked: asked) else { return }
             switch onEnum(of: what) {
             case .ask(let ask):
-                if let t = model.state?.rows.flatMap({ $0 }).first(where: { $0.key == key })?.tile { asking = Asking(tile: t, on: ask.on) }
+                if let t = model.state?.rows.flatMap({ $0 }).first(where: { $0.key == key })?.tile { asking = TileAskAlert.Ask(tile: t, on: ask.on) }
             case .panel: panel = key
             case .needs: needs = true
             case .chat(let c): chat = ChatRoute(botId: c.bot, name: model.botName(c.bot) ?? "")

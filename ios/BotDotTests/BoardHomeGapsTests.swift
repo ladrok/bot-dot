@@ -4,7 +4,8 @@ import BotdotShared
 @testable import BotDot
 
 /// The gaps of the parity re-audit (#2436): Add on the Board, a tile's chat block, Home's Needs you rows as Android's
-/// (the action button, the project's square, three rows and "{n} more"), and a team lead's latest report. What each
+/// (the action button, the project's square, three rows and "{n} more"), a team lead's latest report, and the iPad Home
+/// page's tiles, each its own tap. What each
 /// says is the shared layer's; these check that the iPhone draws it.
 @MainActor
 final class BoardHomeGapsTests: XCTestCase {
@@ -39,7 +40,22 @@ final class BoardHomeGapsTests: XCTestCase {
         ChatBlock(b: block(##"{"type":"chat"}"##), bot: bot(##"{"id":"b1","name":"Scout","color":"#1d9e75"}"##)).environment(\.tileFigure, HomeModel.bundledFigure)
     }
 
+    /// The iPad Home page's tiles (ADR 283): each its own button, a waiting one faded with its line.
+    private var homeTiles: some View {
+        let d = Api.companion.JSON.decodeFromString(deserializer: Dashboard.companion.serializer(), string: ##"""
+        {"tiles":[{"id":"t1","kind":"switch","title":"Lamp","look":{"dot":{"filled":true,"big":true},"tap":"toggle"}},
+          {"id":"t2","kind":"button","title":"Doorbell","look":{"tap":"act"}},
+          {"id":"t3","kind":"value","title":"Temperature","look":{"face":[{"type":"value","text":"21.5"}]}}],
+         "pending":[{"id":"t2","kind":"button","title":"Doorbell"}]}
+        """##) as! Dashboard
+        let state = HomeState(bots: [], groups: [], recent: [], dashboard: d, version: nil, waiting: [], lines: [:], error: nil, signInNeeded: false,
+                              chiefName: "", chiefUnread: 0, chiefBusy: false, folded: [], projects: [], turnLines: [:], catchUpLine: nil,
+                              kept: CatchUp.Kept(front: nil, on: false, done: ""), waitingOnly: false, cards: nil)
+        return BoardCards(tiles: d.tiles, width: 340, taps: BoardCards.Taps(tap: { _ in }, state: state))
+    }
+
     func testTheyDraw() {
+        XCTAssertNotNil(ImageRenderer(content: homeTiles.frame(width: 360)).cgImage)
         XCTAssertNotNil(ImageRenderer(content: needs(rows).frame(width: 360)).cgImage)
         XCTAssertNotNil(ImageRenderer(content: BoardEmpty(onAdd: {}).frame(width: 360)).cgImage)
         XCTAssertNotNil(ImageRenderer(content: chat.frame(width: 200)).cgImage)
@@ -59,6 +75,7 @@ final class BoardHomeGapsTests: XCTestCase {
                 chat
             }.padding(12).frame(width: 220, alignment: .leading).background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 12)))),
             ("team-report", AnyView(TeamReportRow(report: report, figure: HomeModel.bundledFigure))),
+            ("ipad-home-tiles", AnyView(homeTiles)),
         ]
         for (name, view) in parts {
             for scheme in [ColorScheme.light, .dark] {

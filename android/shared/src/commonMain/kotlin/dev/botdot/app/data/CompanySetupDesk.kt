@@ -103,9 +103,16 @@ class CompanySetupDesk(private val store: Store, private val api: Api, private v
         // What the step on screen waits for, asked of botdot as it shows (Android's LaunchedEffects). Also when a save
         // ends, which need not change the state: the next question's chips wait for it (#2383). The count of saves is
         // read as it is now, not as the flow last carried it, so a change drawn before its save is counted waits too.
+        // The project is read as it is now too: the state can still carry it from before an answer, and chips asked
+        // on that would be built on the old answers (#2397). And when an ask for chips ends, which also need not
+        // change the state, it is looked at again: an answer saved while the ask was out wants chips of its own.
         scope.launch {
-            combine(state, local.map { it.saving }.distinctUntilChanged()) { s, _ -> s }.collect { s ->
-                val c = s.company
+            combine(
+                state,
+                local.map { it.saving }.distinctUntilChanged(),
+                steps.held.map { it.asking }.distinctUntilChanged(),
+            ) { s, _, _ -> s }.collect { s ->
+                val c = company()?.takeIf { it.id == s.company?.id }
                 if (s.phase == SetupPhase.STEPS && c != null) steps.react(c, s.steps?.at ?: "about", local.value.saving)
             }
         }

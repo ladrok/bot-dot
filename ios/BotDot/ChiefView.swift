@@ -72,6 +72,29 @@ private struct ChiefChat: View {
     @FocusState private var focused: Bool
 
     var body: some View {
+        Group {
+            if let s = model.state, s.empty { empty(s) } else { chat }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            // The three latest earlier chats, one line under the header; a tap opens one and the row follows.
+            RecentChatsRow(chats: RecentChats.shared.of(chats: model.state?.chats ?? [], openId: model.state?.chatId)) { model.open($0) }
+        }
+        .navigationTitle(model.state?.name ?? "")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { chats } }
+        .modifier(NoticeOverlay(notice: model.state?.notice, count: Int(model.state?.noticeCount ?? 0)))
+    }
+
+    /// Nothing in it yet (as Android's): the Chief's head and name in the middle, the box under them, its own jobs under that.
+    private func empty(_ s: ChiefState) -> some View {
+        EmptyChatView(name: s.name, color: ChiefColorKt.CHIEF_COLOR, state: s.busy ? "working" : "idle", outfit: FigureDef.companion.CHIEF,
+                      jobs: s.jobs, onJob: model.runJob) {
+            Composer(box: model, placeholder: tr("Message the Chief…"), focused: $focused) { sentAt += 1 }
+        }
+        .environment(\.chatFigure, HomeModel.bundledFigure)
+    }
+
+    private var chat: some View {
         ScrollViewReader { scroll in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 14) {
@@ -152,10 +175,6 @@ private struct ChiefChat: View {
             .refreshable { await model.refresh() }
             // A project update's row that points to this chat reads Reply: to the newest message and the box.
             .environment(\.chatHere, ChatHere(route: model.state?.chatId.map { "chief/\($0)" } ?? "") { toEnd(scroll); focused = true })
-            .safeAreaInset(edge: .top, spacing: 0) {
-                // The three latest earlier chats, one line under the header; a tap opens one and the row follows.
-                RecentChatsRow(chats: RecentChats.shared.of(chats: model.state?.chats ?? [], openId: model.state?.chatId)) { model.open($0) }
-            }
             .overlay(alignment: .bottomTrailing) {
                 if !atBottom {
                     Button { withAnimation { scroll.scrollTo("end", anchor: .bottom) } } label: {
@@ -194,9 +213,6 @@ private struct ChiefChat: View {
                 }
             }
         }
-        .navigationTitle(model.state?.name ?? "")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { chats } }
         .task(id: namesCards) {
             guard namesCards, needs == nil else { return }
             let made = NeedsYouModel(home: home)
@@ -204,7 +220,6 @@ private struct ChiefChat: View {
             needs = made
         }
         .onDisappear { needs?.stop(); needs = nil }
-        .modifier(NoticeOverlay(notice: model.state?.notice, count: Int(model.state?.noticeCount ?? 0)))
     }
 
     /// A message's row: its conversation and its place in the whole chat.
@@ -373,6 +388,10 @@ struct ChiefRow: View {
             if let update = line.update {
                 // A project update with its data: its card alone, with its time, as on Android (#1755).
                 ProjectUpdateCardView(card: update, key: line.updateKey)
+                if !line.time.isEmpty { Text(line.time).font(.caption2).foregroundStyle(.tertiary) }
+            } else if let version = line.version {
+                // The note of a new version with its data: its card alone, with its time, as on Android (#1759).
+                VersionUpdateCardView(card: version, opens: line.versionOpens)
                 if !line.time.isEmpty { Text(line.time).font(.caption2).foregroundStyle(.tertiary) }
             } else if line.role == "user" {
                 Mine(text: line.text, files: line.files, waiting: false, about: line.about)

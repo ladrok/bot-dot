@@ -34,6 +34,9 @@ final class ChiefModel: MessageBox {
         }
     }
 
+    /// A job's chip in an empty chat: the Chief's own job runs now, and the chat says so.
+    func runJob(_ id: String) { desk.runJob(id: id) }
+
     func stop() {
         watching?.cancel(cause: nil)
         watching = nil

@@ -1,7 +1,8 @@
 # The iOS app (ADR 242, #1358): the Android app's shared data layer (android/shared) tested in the simulator and built
 # as BotdotShared.xcframework, the app made from ios/project.yml, built and tested in the simulator (make ios), and a
 # screenshot of it there as an artifact. On GitHub's own Mac. Nothing is signed with a team and no job holds a secret: neither the
-# simulator nor these builds need an Apple account. The JDK is the one on the runner image (.github/actions/jdk21).
+# simulator nor these builds need an Apple account. The JDK is the one on the runner image (.github/actions/jdk21), and
+# Xcode the newest 27 or later on it (.github/actions/xcode27, #2376).
 # The job release-build archives the Release configuration with the Release framework, unsigned (scripts/ios-archive.sh,
 # #1409), on main and on a pull request that changes what that archive is made of; ios-release.yml calls this workflow
 # for its tests and archives signed itself.
@@ -18,6 +19,7 @@ on:
       - 'scripts/ios-archive.sh'
       - 'Makefile'
       - '.github/actions/jdk21/**'
+      - '.github/actions/xcode27/**'
       - '.github/workflows/ios.yml'
       - '.github/workflows/ios-release.yml'
   # A run on main writes the Gradle and Kotlin/Native caches every pull request then reads (a pull request's own run
@@ -33,6 +35,7 @@ on:
       - 'scripts/ios-archive.sh'
       - 'Makefile'
       - '.github/actions/jdk21/**'
+      - '.github/actions/xcode27/**'
       - '.github/workflows/ios.yml'
       - '.github/workflows/ios-release.yml'
   workflow_dispatch:
@@ -50,10 +53,12 @@ concurrency:
 
 jobs:
   app:
-    runs-on: macos-latest
+    runs-on: xcode-27 # GitHub's Mac with Xcode 27 (#2376); macos-latest (macOS 26) has none
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Before anything runs simctl or xcodebuild: the simulator, Kotlin/Native and make ios all use this Xcode.
+      - uses: ./.github/actions/xcode27
       # The simulator boots while Gradle builds (a cold boot is about two minutes on GitHub's Mac); make ios and the
       # screenshot use the same one.
       - name: Boot the simulator
@@ -76,7 +81,7 @@ jobs:
           path: ~/.konan
           key: konan-${{ runner.os }}-${{ runner.arch }}-${{ steps.kotlin.outputs.version }}
       - name: XcodeGen
-        run: brew install xcodegen && xcodegen --version && xcodebuild -version
+        run: brew install xcodegen && xcodegen --version
       # The shared fixtures' tests in the simulator (the iOS side of every rule, against the files the web page and
       # Android are tested with), the device slice compiled, and both slices linked into the framework make ios uses,
       # in one Gradle run.
@@ -124,7 +129,7 @@ jobs:
         run: |
           if [ "$ARCHIVE" = no ]; then A=false
           elif [ "$EVENT" = workflow_dispatch ]; then A=true
-          elif git diff --name-only HEAD^1 HEAD | grep -qE '^(scripts/ios-archive\.sh|ios/project\.yml|\.github/workflows/ios(-release)?\.yml|\.github/actions/jdk21/action\.yml|android/shared/build\.gradle\.kts|android/gradle/libs\.versions\.toml)$'; then A=true
+          elif git diff --name-only HEAD^1 HEAD | grep -qE '^(scripts/ios-archive\.sh|ios/project\.yml|\.github/workflows/ios(-release)?\.yml|\.github/actions/(jdk21|xcode27)/action\.yml|android/shared/build\.gradle\.kts|android/gradle/libs\.versions\.toml)$'; then A=true
           else A=false
           fi
           echo "Release archive: $A"
@@ -135,10 +140,11 @@ jobs:
   release-build:
     needs: changes
     if: needs.changes.outputs.archive == 'true'
-    runs-on: macos-latest
+    runs-on: xcode-27 # as TestFlight gets it: built with Xcode 27 (#2376)
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/xcode27
       - uses: ./.github/actions/jdk21 # the image's Temurin 21, no download
       - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
         with:
@@ -152,6 +158,6 @@ jobs:
           path: ~/.konan
           key: konan-${{ runner.os }}-${{ runner.arch }}-${{ steps.kotlin.outputs.version }}
       - name: XcodeGen
-        run: brew install xcodegen && xcodegen --version && xcodebuild -version
+        run: brew install xcodegen && xcodegen --version
       - name: Release archive, unsigned
         run: IOS_VERSION=1.0 IOS_BUILD=1 scripts/ios-archive.sh --unsigned

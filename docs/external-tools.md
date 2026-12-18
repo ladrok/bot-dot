@@ -17,7 +17,7 @@ Status: **ok** = newest stable, **behind** = a newer stable exists, **held** = b
 | Rust crates (ranges) | `desktop/src-tauri/Cargo.toml` | Semver ranges (`"2"`, `"0.22"`) | Held exactly by the committed `Cargo.lock`, so builds are reproducible. Fine as is. |
 | Lima VM image | `desktop/src-tauri/src/local/lima.rs:117` | `template:ubuntu-24.04`, the cloud image of the day | The local Mac server's OS. |
 | WSL distribution | `desktop/src-tauri/src/local/wsl.rs:11` | `Ubuntu-24.04` from the Microsoft Store | The local Windows server's OS. |
-| GitHub runners | all workflows | `ubuntu-latest`, `macos-latest`, `windows-latest`, `ubuntu-24.04-arm` | Kept on purpose: GitHub announces a `-latest` move weeks ahead and rolls it out gradually, while a pinned image is retired on a date and then fails every job. |
+| GitHub runners | all workflows | `ubuntu-latest`, `macos-latest`, `windows-latest`, `ubuntu-24.04-arm`; the iOS jobs `xcode-27` | Kept on purpose: GitHub announces a `-latest` move weeks ahead and rolls it out gradually, while a pinned image is retired on a date and then fails every job. The iOS jobs need Xcode 27, which GitHub ships only on the `xcode-27` image ([decision](decisions/2026-12-18-the-ios-jobs-run-on-the-xcode-27-image.md)). |
 | bge-m3 model | `Dockerfile:66` | Hugging Face `resolve/main` | Pinned by sha256, so a changed file fails the build instead of slipping in. |
 
 ### Risky or far behind

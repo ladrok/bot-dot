@@ -117,8 +117,23 @@ object ProjectRules {
  */
 data class ProjectKey(val bot: Bot, val line: String, val asks: Boolean, val lead: Boolean, val crown: Boolean = false)
 
-/** A team's row: its keys (the lead first), what it is at ([word]), and its chat's group, when there is one. */
-data class ProjectTeam(val team: CompanyTeam, val keys: List<ProjectKey>, val word: String, val asks: Boolean, val chat: String?, val objective: Objective?)
+/**
+ * A team's row: its keys (the lead first), what it is at ([word]), and its chat's group, when there is one. [report]: its
+ * lead's latest report, which its panel shows under the bots (`company-leads`, #696); null: none, or a botdot without leads.
+ */
+data class ProjectTeam(val team: CompanyTeam, val keys: List<ProjectKey>, val word: String, val asks: Boolean, val chat: String?, val objective: Objective?, val report: LatestReport? = null)
+
+/** A team lead's latest report as its panel shows it (Android's Reports): its words, when it came ([time]), and the bot that wrote it, when it is known. */
+data class LatestReport(val text: String, val time: String, val bot: Bot?) {
+    companion object {
+        /** [team]'s latest report, on a botdot with `company-leads` ([features]); null when there is none to show. */
+        fun of(team: CompanyTeam, bots: List<Bot>, features: Collection<String>?): LatestReport? {
+            if (CompanyFloor.LEADS !in features.orEmpty()) return null
+            val r = team.lastReport?.takeIf { it.text.isNotBlank() } ?: return null
+            return LatestReport(r.text, chatClock(r.at), bots.firstOrNull { it.id == r.bot })
+        }
+    }
+}
 
 /** The project's default chat (ADR 235), as its field at the bottom shows it. [bot]: the Project Manager's chat; else the Chief's ([route]). */
 data class ProjectChat(val route: String, val bot: Bot?, val name: String, val waiting: Int)
@@ -374,7 +389,8 @@ class ProjectDesk(
         val teams = if (c == null) emptyList() else ManyProjects.branches(c, bots).map { br ->
             val t = br.team
             val word = ProjectRules.teamWord(waits[t.id] ?: Spaces.TeamWait(), bots, ProjectRules.workingCount(info, br.bots))
-            ProjectTeam(t, br.bots.mapIndexed { i, b -> key(b, b.id == t.lead || (t.lead == null && i == 0), b.id == t.lead && br.bots.size > 1) }, word.text, word.asks, ProjectRules.teamChat(features, groups, t.id), CompanyFloor.objectiveOf(t, c.objectives))
+            ProjectTeam(t, br.bots.mapIndexed { i, b -> key(b, b.id == t.lead || (t.lead == null && i == 0), b.id == t.lead && br.bots.size > 1) }, word.text, word.asks, ProjectRules.teamChat(features, groups, t.id), CompanyFloor.objectiveOf(t, c.objectives),
+                LatestReport.of(t, bots, features))
         }
         val route = Spaces.defaultChat(c, botsNow, features)
         val chat = if (c == null || route == null) null else {

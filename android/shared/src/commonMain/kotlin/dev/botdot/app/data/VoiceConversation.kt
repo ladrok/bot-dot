@@ -135,7 +135,7 @@ class VoiceConversation(
                 throw e
             } catch (e: Exception) {
                 if (closed) return@launch
-                _notices.trySend(if (e is VoiceMic.Unavailable) tr("Can't use the microphone. Allow it for botdot in Android's settings.") else e.message ?: tr("Couldn't start the voice conversation."))
+                _notices.trySend(if (e is VoiceMic.Unavailable) ports.mic.refused else e.message ?: tr("Couldn't start the voice conversation."))
                 hangUp()
                 return@launch
             }

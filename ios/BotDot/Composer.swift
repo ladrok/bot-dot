@@ -42,12 +42,15 @@ protocol MessageBox: AnyObject, Observable {
     func unpoint()
     /// The chip names a row of Current work (ADR 337): two lines, and the box waits for a tap rather than taking the focus.
     var pointsAtWork: Bool { get }
+    /// The chat's voice conversation (ADR 328): nil where a chat has none.
+    var voice: VoiceCallModel? { get }
 }
 
 extension MessageBox {
     var pointedLabel: String? { nil }
     func unpoint() {}
     var pointsAtWork: Bool { false }
+    var voice: VoiceCallModel? { nil }
     var mentions: MentionBox? { nil }
     var quoted: (text: String, count: Int)? { nil }
     var filled: (text: String, count: Int)? { nil }
@@ -108,6 +111,8 @@ struct Composer<Box: MessageBox>: View {
     @State private var photos: [PhotosPickerItem] = []
     @State private var importing = false
     @State private var picking = false
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openURL) private var openURL
     /// The bot's files for the "@" being typed (#604, FileMentions): found, or a folder opened; nil while none.
     @State private var files: FileMentions.View?
 
@@ -126,6 +131,9 @@ struct Composer<Box: MessageBox>: View {
                     }
                 }
             }
+            if let voice = box.voice, let bar = voice.bar {
+                VoiceBarView(bar: bar, onMute: voice.mute, onHangUp: voice.hangUp)
+            }
             HStack(alignment: .bottom, spacing: 8) {
                 Menu {
                     Button { picking = true } label: { Label(tr("Photos"), systemImage: "photo") }
@@ -143,6 +151,13 @@ struct Composer<Box: MessageBox>: View {
                     .onChange(of: typed) { _, now in
                         if now == restored { restored = nil } else { box.edited() } // the box taking a message back is no edit
                     }
+                // Talk instead of typing (ADR 328): while a conversation goes, its bar above has the way to end it.
+                if let voice = box.voice, voice.offered, voice.bar == nil {
+                    Button { voice.start() } label: { Image(systemName: "mic").frame(width: 44, height: 44) }
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel(tr("Voice conversation"))
+                        .accessibilityIdentifier("voice-start")
+                }
                 if box.boxStops {
                     Button { box.stopFromBox() } label: { Image(systemName: "stop.fill").frame(width: 36, height: 36) }
                         .accessibilityLabel(tr("Stop"))
@@ -177,6 +192,17 @@ struct Composer<Box: MessageBox>: View {
         // The pencil on a board's tile opened this chat: the box takes the focus.
         .onChange(of: box.pointedLabel) { _, label in if label != nil && !box.pointsAtWork { focused = true } }
         .onDisappear { box.leave(typed) }
+        // The phone lets no app in the background listen, and a voice with nobody listening would be a mistake.
+        .onChange(of: scenePhase) { _, phase in if phase == .background { box.voice?.hangUp() } }
+        .alert(tr("Allow the microphone to talk to botdot."), isPresented: refused) {
+            Button(tr("Settings")) { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }
+            Button(tr("Cancel"), role: .cancel) {}
+        }
+    }
+
+    /// The microphone was refused: where to allow it (the app's page of the iPhone's Settings).
+    private var refused: Binding<Bool> {
+        Binding(get: { box.voice?.refused == true }, set: { box.voice?.refused = $0 })
     }
 
     /// What the box marks behind its words (Android's CommandChips): what the message runs, a file mentioned and, in a

@@ -16,6 +16,8 @@ struct ChatPlanDock: View {
     let color: String?
     var onFold: (Bool) -> Void = { _ in }
     var onDismiss: () -> Void = {}
+    /// A long plan's done steps, shown after a tap on the row they fold into (DockPlan.doneRow).
+    @State private var showDone = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -24,6 +26,7 @@ struct ChatPlanDock: View {
         .padding(12)
         .background(.bar, in: .rect(cornerRadius: 14))
         .accessibilityIdentifier("plan-dock")
+        .onChange(of: plan.steps.count) { showDone = false } // another plan: its done steps fold again
     }
 
     private var accent: Color { ContactRow.tint(color) }
@@ -62,7 +65,8 @@ struct ChatPlanDock: View {
             .accessibilityHint(tr("Fold the plan"))
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
-                    ForEach(Array(plan.steps.enumerated()), id: \.offset) { (_, step: Plan.Step) in row(step) }
+                    if let doneRow = plan.doneRow(showDone: showDone) { DoneStepsRow(words: doneRow) { withAnimation { showDone = true } } }
+                    ForEach(Array(plan.shown(showDone: showDone).enumerated()), id: \.offset) { (_, step: Plan.Step) in row(step) }
                 }
             }
             .frame(maxHeight: 280)
@@ -97,5 +101,25 @@ struct ChatPlanDock: View {
             Button(tr("Dismiss"), action: onDismiss).buttonStyle(.bordered)
         }
         .font(.subheadline)
+    }
+}
+
+/// The row a long plan's done steps fold into (Android's PlanDock): "4 steps done · show", a tap lists them.
+struct DoneStepsRow: View {
+    let words: String
+    let onShow: () -> Void
+
+    var body: some View {
+        Button(action: onShow) {
+            HStack(spacing: 8) {
+                Image(systemName: "checkmark").foregroundStyle(.green)
+                Text(words).font(.subheadline).foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(tr("Show the steps that are done"))
+        .accessibilityIdentifier("plan-done-steps")
     }
 }

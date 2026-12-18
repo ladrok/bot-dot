@@ -794,7 +794,7 @@ class BotChat(
             runsNotes = waiting.isNotEmpty() && announces(features, NotesWake.FEATURE),
             steers = canSteer(features),
             showsFiles = bot != null && FilesExplorer.shows(features),
-            showsScreen = ComputerScreen.shows(bot, features),
+            showsScreen = ComputerScreen.offers(bot, features),
             hasJobs = !bot?.jobs.isNullOrEmpty(),
             jobsWait = bot?.jobs.orEmpty().any { it.waits },
         )

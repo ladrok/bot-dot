@@ -27,7 +27,7 @@ object ComputerScreen {
 
     /**
      * Whether [bot] has this screen: a seat on the account's computer. A machine of its own on boat.dev shows another
-     * page (Android's BoatScreen), not on the iPhone yet.
+     * page ([BoatPage]).
      */
     fun opens(bot: Bot): Boolean = bot.computer == "linux"
 
@@ -40,6 +40,11 @@ object ComputerScreen {
      */
     fun shows(bot: Bot?, features: List<String>?): Boolean =
         bot?.computer == "linux" || (bot?.computer == "own" && features?.contains(OWN_PC_VIEWER) == true)
+
+    /**
+     * Whether "Its screen" shows for [bot]: this screen ([shows]), or the desktop of its machine on boat.dev ([BoatPage]).
+     */
+    fun offers(bot: Bot?, features: List<String>?): Boolean = shows(bot, features) || BoatPage.opens(bot, features)
 
     /** The screen's title: the bot's emoji and name, as Android's. */
     fun title(bot: Bot): String = "${bot.emoji} ${bot.name}"

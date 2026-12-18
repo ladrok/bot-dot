@@ -109,11 +109,11 @@ final class ChiefTests: XCTestCase {
         XCTAssertEqual(bots.name, "Menu")
     }
 
-    /// A reply with what the Chief did as chips and a mail draft's card under it: drawn, the chips that name a bot tappable.
+    /// A reply with what the Chief did as chips and a mail draft's card under it: drawn, the chips that name a bot or a skill tappable.
     func testAMailDraftsCardAndTheChiefsChipsAreDrawn() {
         let chips = [ChiefChip(text: "→ Started Coder", waits: nil, after: " · View live screen", kind: "run", botId: "b1", runId: nil),
                      ChiefChip(text: "✦ Learned a skill", waits: "waits for your OK", after: "", kind: "skill", botId: nil, runId: nil)]
-        XCTAssertEqual(chips.map(\.opens), [true, false], "a chip opens only a bot")
+        XCTAssertEqual(chips.map(\.opens), [true, true], "a chip opens its bot, or the Skills for a skill (#2435)")
         let mail = MailView(to: "ann@example.test", subject: "Dinner", text: "Friday?", sent: false, state: "In Drafts · not sent",
                             earlier: false, actions: ["Send now", "Not now"], files: [Attachment(name: "menu.pdf", file: "r1/menu.pdf", size: 0, readable: nil)],
                             bot: "Mailer", botId: "b3", runId: nil, screen: true, from: nil, error: nil, folded: false, prepared: false)

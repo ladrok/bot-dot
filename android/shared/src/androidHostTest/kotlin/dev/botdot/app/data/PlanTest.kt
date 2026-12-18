@@ -45,6 +45,22 @@ class PlanTest {
     }
 
     @Test
+    fun aLongPlanFoldsItsDoneStepsIntoOneRowUntilShown() {
+        fun steps(done: Int, total: Int) = Plan((1..total).map { Plan.Step("s$it", if (it <= done) Plan.DONE else if (it == done + 1) Plan.DOING else Plan.TODO) })
+        val long = steps(4, 7)
+        assertEquals("4 steps done · show", long.doneRow(showDone = false))
+        assertEquals(listOf("s5", "s6", "s7"), long.shown(showDone = false).map { it.text })
+        assertNull("shown: no row", long.doneRow(showDone = true))
+        assertEquals(7, long.shown(showDone = true).size)
+        assertNull("six steps: nothing folds", steps(4, 6).doneRow(false))
+        assertNull("one done step: nothing folds", steps(1, 7).doneRow(false))
+        assertEquals("the dock a phone draws says the same", "4 steps done · show", DockPlan(PlanView(long, stopped = false, id = "r1"), folded = false).doneRow(false))
+        val group = GroupPlanView("Coder", "#fff", "", "", "", long.steps)
+        assertEquals(listOf("s5", "s6", "s7"), group.shown(false).map { it.text })
+        assertEquals("4 steps done · show", group.doneRow(false))
+    }
+
+    @Test
     fun theDockShowsTheRunAtWorkElseTheNewestRunThatWasStopped() {
         val working = run("""{"id":"r2","status":"running","plan":$plan}""")
         val stopped = run("""{"id":"r1","status":"stopped","plan":$plan}""")

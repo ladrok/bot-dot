@@ -76,8 +76,8 @@ class HomeState(
     fun sub(b: Bot): String = botSub(b, lastRun[b.id], lines["bot:${b.id}"])
     /** Its row reads "Asks: …", with the mark. */
     fun asks(b: Bot): Boolean = botAsks(b, lastRun[b.id]) != null
-    /** The bots whose computer screen opens from Home's ⋯ menu ([ComputerScreen.opens]). */
-    val screens: List<Bot> get() = bots.orEmpty().filter { ComputerScreen.opens(it) }
+    /** The bots whose screen opens from Home's ⋯ menu ([ComputerScreen.offers]). */
+    val screens: List<Bot> get() = bots.orEmpty().filter { ComputerScreen.offers(it, version?.features) }
     /** The Board's cards under Needs you: null before the Board has loaded ([stripTiles]). */
     val board: List<Tile>? get() = stripTiles(dashboard)
     /** Home's keys (#1370, #636): the list's own order cut into pages ([Keypad.pages]), the pinned first. */
@@ -364,6 +364,15 @@ class HomeStore(val api: Api) {
 
     /** The chat of the group [groupId], following this botdot's feed. [GroupChat.stop] it when it is left. */
     fun groupChat(groupId: String): GroupChat = GroupChat(scope, api, store, feed.events, groupId, reading)
+
+    /**
+     * Calls [onChange] with the lines above a chat's message box ([HeldLines]: Claude signed out, a usage limit, the other
+     * connections held) now and after every change of this botdot's `claude`, until the returned job is cancelled.
+     */
+    fun watchHeld(onChange: (HeldLines) -> Unit): Job = scope.launch {
+        val c = store.claude
+        combine(c.signedOut, c.backAt, c.backAtName, c.held) { out, at, name, held -> HeldLines.of(out, at, name, held) }.collect { onChange(it) }
+    }
 
     /** Calls [onChange] with Home's state now and after every change, until the returned job is cancelled or [close]. */
     fun watch(onChange: (HomeState) -> Unit): Job = scope.launch {

@@ -126,8 +126,10 @@ data class ChiefPreparedCard(
  * OK in the warning colour ([waits]), then [after] (" · View live screen" for a run on a Linux computer).
  */
 data class ChiefChip(val text: String, val waits: String?, val after: String, val kind: String, val botId: String?, val runId: String?) {
-    /** A tap opens its bot ([ChiefDesk.chipBot]): a chip that names a bot or one of its runs. */
-    val opens: Boolean get() = botId != null || runId != null
+    /** A tap opens the Skills: a chip of a skill the Chief changed (as Android's chip, before a bot it names). */
+    val opensSkills: Boolean get() = kind == "skill"
+    /** A tap opens something: the Skills ([opensSkills]), else its bot ([ChiefDesk.chipBot]), a chip that names a bot or one of its runs. */
+    val opens: Boolean get() = opensSkills || botId != null || runId != null
 }
 
 /**

@@ -237,7 +237,7 @@ struct GroupReplyRow: View {
                 }
             }
             if !view.questions.isEmpty {
-                QuestionsBox(questions: view.questions, choices: view.questionChoices, onSend: onAnswers)
+                QuestionsBox(questions: view.questions, choices: view.questionChoices, of: view.questionsOf, onSend: onAnswers)
             }
             // Its hand-on gave no turn (a paused member, a bot outside the group, a writer that left): one faint line each.
             FaintLines(lines: view.noTurn, alignment: .leading)

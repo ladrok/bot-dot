@@ -115,6 +115,7 @@ struct HomeView: View {
         .searchFocused($searchFocused)
         .task(id: HomeSearch.shared.query(typed: query)) {
             let q = HomeSearch.shared.query(typed: query)
+            SearchMarks.shared.terms = SearchWords.shared.of(query: q) // marked in the chats opened from here
             hits = []
             guard q.count >= Int(HomeSearch.shared.MIN) else { return }
             try? await Task.sleep(for: .milliseconds(250))
@@ -295,6 +296,16 @@ struct HomeView: View {
         case .ofBot(let k): show(ChatRoute(botId: k.bot.id, name: k.bot.name))
         case .ofGroup(let k): show(GroupRoute(groupId: k.group.id, name: k.group.name))
         }
+    }
+
+    /// What every chat's Markdown links and shows (MarkdownExtras): a bot's name opens its chat, the Chief's its own.
+    private var markdownHome: MarkdownHome {
+        let state = home.state
+        return MarkdownHome(api: home.home.api, features: state?.version?.features ?? [],
+                            bots: (state?.bots ?? []).map { BotNames.Bot(id: $0.id, name: $0.name) }, chiefName: state?.chiefName ?? "",
+                            open: { id in
+                                if id == Mentions.shared.CHIEF { path.append(ChiefRoute()) } else if let state = home.state { openBot(id, state) }
+                            })
     }
 
     /// The words of a Needs you row answered on Home: the chat its card stands in, at the question when it is one (Android's onChat).
@@ -508,6 +519,7 @@ struct HomeView: View {
         // Back to the chat below them all: the Chief's row.
         .onChange(of: path.count) { _, count in if count == 0 { active = SettingsPanel.shared.CHIEF } }
         .answerViews(api: home.home.api, version: home.state?.version) // every chat's ```ui fences, from this botdot's catalog
+        .environment(\.markdownHome, markdownHome) // what each chat adds to its Markdown (markdownChat)
         .task {
             home.home.keep(settings: model.settings) // the folded categories, kept on the phone
             home.start()

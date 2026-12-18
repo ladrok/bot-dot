@@ -1,5 +1,7 @@
 package dev.botdot.app.ui
 
+import dev.botdot.app.markdown.sitesShown
+import dev.botdot.app.markdown.productCardsShown
 import dev.botdot.app.data.without
 import dev.botdot.app.data.SentMessage
 import dev.botdot.app.data.Outbox

@@ -135,11 +135,11 @@ struct BoardView: View {
         asked
             .sheet(item: panelKey) { (key: Key) in
                 if let model, let cell = cellOf(key.id), let tile = cell.tile {
-                    TilePanel(tile: tile, color: cell.color, only: panelOnly, model: model)
+                    TilePanel(tile: tile, color: cell.color, alert: cell.alert?.text, only: panelOnly, model: model)
                 }
             }
             .sheet(item: changingKey) { (key: Key) in
-                if let model { AskChangeSheet(title: cellOf(key.id)?.tile?.title ?? "", key: key.id, model: model) }
+                if let model { AskChangeSheet(title: cellOf(key.id)?.tile?.title ?? "", alert: cellOf(key.id)?.alert?.text, key: key.id, model: model) }
             }
     }
 
@@ -147,6 +147,8 @@ struct BoardView: View {
 
     @ViewBuilder
     private func content(_ state: BoardState, _ model: BoardModel, width: CGFloat) -> some View {
+        // The apps the Chief is building, or failed to (ADR 354, ADR 360): a card each above the tiles.
+        ForEach(state.building, id: \.build.id) { b in BuildingCard(b: b, model: model) }
         if state.empty {
             VStack(alignment: .leading, spacing: 12) {
                 Text(BoardWords.shared.WHAT_FOR).foregroundStyle(.secondary)
@@ -336,6 +338,11 @@ private struct TileCard: View {
                     if let dot = t.look?.dot { TileDot(filled: dot.filled?.boolValue, color: Board.tint(dot.color, own), big: false) }
                     if t.kind == "page" { Image(systemName: "doc.text").font(.caption).foregroundStyle(.secondary) }
                     Text(t.title).font(kpi ? .subheadline : .subheadline.weight(.semibold)).foregroundStyle(kpi ? .secondary : .primary).lineLimit(1)
+                    // An alert (ADR 303): a small bell after the title, in a warning's colour while the value is past the mark; its words are the server's.
+                    if let a = cell.alert {
+                        Image(systemName: "bell").font(.caption).foregroundStyle(a.passed ? AnyShapeStyle(.orange) : AnyShapeStyle(.tertiary))
+                            .accessibilityLabel(a.text)
+                    }
                     Spacer(minLength: 0)
                     if cell.ai {
                         Text(BoardWords.shared.WRITTEN_BY_AI).font(.caption2.monospaced()).foregroundStyle(.tertiary)
@@ -355,6 +362,62 @@ private struct TileCard: View {
         .background(cell.open ? Color.secondary.opacity(0.22) : Color.secondary.opacity(0.12), in: .rect(cornerRadius: 16))
         .opacity(cell.waiting ? 0.55 : 1)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// An app the Chief is building onto the Board, or failed to (ADR 354, ADR 360), as Android's BuildingCard: its name, a
+/// badge, what its run does now and for how long, its last steps, or the line of its failure, the ✕ that stops or
+/// dismisses it, and Try again on a failed one (#2249). The words are the shared layer's (BoardBuild, AppBuilds).
+private struct BuildingCard: View {
+    let b: BoardBuild
+    let model: BoardModel
+    @State private var busy = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Text(b.build.name).font(.subheadline.weight(.semibold)).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                Text(b.badge).font(.caption).foregroundStyle(.secondary)
+                    .padding(.horizontal, 8).padding(.vertical, 1).background(Color.secondary.opacity(0.15), in: .capsule)
+                Button { act { await model.endBuild(b.build.id) } } label: {
+                    Image(systemName: "xmark").font(.subheadline).foregroundStyle(.secondary).frame(width: 32, height: 32)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(b.endWords)
+            }
+            if b.build.failed {
+                Text(b.build.error ?? "").font(.subheadline).foregroundStyle(.secondary)
+                if b.canTryAgain {
+                    Button(tr("Try again")) { act { await model.buildAgain(b.build.id) } }.buttonStyle(.bordered).font(.subheadline)
+                }
+            } else {
+                TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                    let elapsed = AppBuilds.shared.elapsed(b: b.build, nowMs: Int64(ctx.date.timeIntervalSince1970 * 1000))
+                    if !b.doing.isEmpty || !elapsed.isEmpty {
+                        HStack(spacing: 8) {
+                            Text(b.doing).font(.subheadline).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                            if !elapsed.isEmpty { Text(elapsed).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary) }
+                        }
+                    }
+                }
+                ForEach(Array(b.steps.enumerated()), id: \.offset) { _, s in
+                    Text(s.text + (s.going ? "…" : "")).font(.subheadline).foregroundStyle(s.going ? .primary : .secondary)
+                }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.secondary.opacity(0.12), in: .rect(cornerRadius: 16))
+        .disabled(busy)
+        .accessibilityIdentifier("building-card")
+        .onChange(of: b.build.state) { busy = false }
+    }
+
+    /// One tap at a time: the card waits for botdot's answer, and takes taps again if it refused.
+    private func act(_ send: @escaping () async -> Bool) {
+        guard !busy else { return }
+        busy = true
+        Task { if !(await send()) { busy = false } }
     }
 }
 
@@ -661,6 +724,8 @@ private struct SliderBlock: View {
 private struct TilePanel: View {
     let tile: Tile
     let color: String
+    /// Its alert in the server's words (ADR 303); nil: it has none.
+    let alert: String?
     /// The one block of its face to show (a colour swatch's wheel), or nil for its whole panel.
     let only: String?
     let model: BoardModel
@@ -672,7 +737,8 @@ private struct TilePanel: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Blocks(list: list, color: ContactRow.tint(color), where: "panel", key: tile.id, model: model)
-                    // How often it refreshes, and who changes it; not under one block's own pop-up.
+                    // Its alert's words (ADR 303), how often it refreshes, and who changes it; not under one block's own pop-up.
+                    if only == nil, let alert { Text(alert).font(.caption).foregroundStyle(.tertiary) }
                     if only == nil, let line = BoardKt.refreshLine(t: tile) { Text(line).font(.caption).foregroundStyle(.tertiary) }
                 }
                 .padding(16)
@@ -689,6 +755,8 @@ private struct TilePanel: View {
 /// What should change in a tile, sent to the Chief: its title over a field, and Send.
 private struct AskChangeSheet: View {
     let title: String
+    /// The tile's alert in the server's words (ADR 303), above the field, as on Android; nil: it has none.
+    let alert: String?
     let key: String
     let model: BoardModel
     @State private var text = ""
@@ -698,10 +766,13 @@ private struct AskChangeSheet: View {
 
     var body: some View {
         NavigationStack {
-            TextField(TileAsk.shared.PLACEHOLDER, text: $text, axis: .vertical)
-                .lineLimit(3...8)
-                .focused($typing)
-                .onAppear { typing = true }
+            VStack(alignment: .leading, spacing: 12) {
+                if let alert { Text(alert).font(.caption).foregroundStyle(.tertiary) }
+                TextField(TileAsk.shared.PLACEHOLDER, text: $text, axis: .vertical)
+                    .lineLimit(3...8)
+                    .focused($typing)
+                    .onAppear { typing = true }
+            }
                 .padding(16)
                 .frame(maxHeight: .infinity, alignment: .top)
                 .navigationTitle(title)

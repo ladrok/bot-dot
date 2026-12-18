@@ -77,6 +77,14 @@ class BoardStore(home: HomeStore) {
     @Throws(Exception::class)
     suspend fun remove(key: String, withTiles: Boolean) = desk.remove(key, withTiles)
 
+    /** A Building card's ✕ (Stop or Dismiss); false when botdot refused ([BoardDesk.endBuild]). */
+    @Throws(Exception::class)
+    suspend fun endBuild(id: String): Boolean = desk.endBuild(id)
+
+    /** A failed build's Try again; false when botdot refused ([BoardDesk.buildAgain]). */
+    @Throws(Exception::class)
+    suspend fun buildAgain(id: String): Boolean = desk.buildAgain(id)
+
     @Throws(Exception::class)
     suspend fun askChange(key: String, text: String): Boolean = desk.askChange(key, text)
 

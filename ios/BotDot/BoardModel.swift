@@ -58,6 +58,9 @@ final class BoardModel {
     func remove(_ key: String, withTiles: Bool) async { try? await store.remove(key: key, withTiles: withTiles) }
     func askChange(_ key: String, _ text: String) async -> Bool { (try? await store.askChange(key: key, text: text))?.boolValue ?? false }
     func answer(_ suggestion: String, add: Bool) async { try? await store.answer(suggestion: suggestion, add: add) }
+    /// A Building card's ✕ (Stop or Dismiss) and a failed one's Try again: false when botdot refused (the notice says why).
+    func endBuild(_ id: String) async -> Bool { (try? await store.endBuild(id: id))?.boolValue ?? false }
+    func buildAgain(_ id: String) async -> Bool { (try? await store.buildAgain(id: id))?.boolValue ?? false }
 
     /// Where tiles' pictures (camera snapshots) are kept: the caches, so the phone may clear them.
     nonisolated static let pictures = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("tile-pictures")

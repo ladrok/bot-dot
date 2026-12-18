@@ -48,7 +48,7 @@ BotDot/           the app (app.botdot): the address and sign-in screens, Home (H
                   What's new, the Subscription of a managed account, Advanced, the address; AppSettingsDesk), Settings →
                   Computer (ComputerSettingsView: the account's own boat.dev key, Where, Size, the own PC with its line to
                   paste, polled every 3 s while open; ComputerDesk and ComputerSection), Apps (AppsView: the Composio key, the connected apps and who
-                  uses them, search, Connect opening the sign-in in Safari; AppsDesk), the Board (BoardView: BoardDesk's tiles and taps), shared
+                  uses them, search, Connect opening the sign-in in Safari; AppsDesk), the Board (BoardView: BoardDesk's tiles, taps and Building cards), shared
                   rooms (RoomsView: RoomsDesk's list, a room's chat and its settings), the account's parts (AccountViews:
                   Delete account, Feedback, the paused account), What's new once after an update (WhatsNewSheet),
                   projects (ProjectView, from Home's switch of spaces, and while one is not running its setup instead,
@@ -91,7 +91,7 @@ that builds it. A screen added on Android adds its row here. "Left" is part of #
 | `PausedScreen` (`paused`) | an account the admin paused | `PausedView` |
 | `HomeScreen` (`home`), `HomeParts` | start | `HomeView`, with search: Home as `KeypadSections` (`KeySections`, `QuietKey` in `KeypadView.swift`), "Waiting on me", keys that open what waits, the catch-up line (`CatchUpRow`) and note tiles in `BoardCards` |
 | `NeedsYouScreen` (`needs`) | Home's Needs you, the Board | `NeedsYouView` |
-| `DashboardScreen` (`dashboard`), `TileBlocks`, `BlockKit` | Home's Board cards | `BoardView` with table and picture blocks (`BoardBlocks`), the colour wheel (`ColorWheel`) and drag to move |
+| `DashboardScreen` (`dashboard`), `TileBlocks`, `BlockKit` | Home's Board cards | `BoardView` with table and picture blocks (`BoardBlocks`), the colour wheel (`ColorWheel`), drag to move, the Building cards of the apps the Chief builds with Stop, Dismiss and Try again (`BuildingCard`, ADR 354, ADR 360) and a tile's alert bell, with its words in the tile's pop-up and its change sheet (ADR 303) |
 | `InteractivePage`, `PageBlocks` | a page tile, a chat's page link | `ViewerView`: a page in Markdown, an interactive page in its own isolated frame with Full screen, Versions and Download (`InteractivePageView`), from a page tile or a chat's page chip, a page's blocks (`PagePartsView`), read again while it is open |
 | `HomeTilesSheet` | holding Home's Board cards | `HomeTilesView` |
 | `WhatsNewDialog` | after an update | `WhatsNewSheet` |

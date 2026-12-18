@@ -84,4 +84,34 @@ class MentionBoxTest {
         assertTrue(box.marks("@all of it").isEmpty(), "no \"@all\" outside a group")
         assertEquals(listOf(0 until 4), box.marks("/btw it is late").map { it.start until it.end }, "\"/btw\" in a bot's own chat")
     }
+
+    /** Files for "@" (#604) on the iPhone as Android's FileMentionList: only in a bot's own chat on a botdot with them. */
+    @Test fun aBotsChatFindsItsFilesOpensAFolderAndPutsThePickedOneInTheMessage() = runTest {
+        val server = FakeServer { t ->
+            when {
+                t.path.endsWith("/workspace/search") -> 200 to """{"results":[{"name":"reports","path":"reports","type":"folder","root":"server"},{"name":"report.md","path":"report.md","type":"file","root":"server"}]}"""
+                t.path.endsWith("/workspace") -> 200 to """{"entries":[{"name":"w43.csv","path":"reports/w43.csv","type":"file"}]}"""
+                else -> 404 to "{}"
+            }
+        }
+        val store = Store(backgroundScope, MutableStateFlow(server.api))
+        runCurrent()
+        store.bots.set(listOf(bot("b1", "Fleet Doctor")))
+        val box = MentionBox(store, "b1", null, server.api)
+        store.version.set(VersionInfo(features = emptyList()))
+        assertTrue(box.lookFiles("Send @rep").empty, "a botdot without file mentions")
+        store.version.set(VersionInfo(features = listOf(Mentions.FILE_MENTIONS)))
+        assertTrue(MentionBox(store, Mentions.CHIEF, null, server.api).lookFiles("Send @rep").empty, "not in the Chief's chat")
+        val found = box.lookFiles("Send @rep")
+        assertEquals(listOf("@[botdot:reports]", "@[botdot:report.md]"), found.rows.map { it.text })
+        val opened = box.enterFolder("Send @rep", 9, found.rows.first())!!
+        assertEquals("Send @reports/", opened.text)
+        assertEquals(14, opened.cursor)
+        val inside = box.lookFiles(opened.text)
+        assertEquals("reports", inside.dir?.path)
+        assertEquals("@[botdot:reports]", box.folderSelf())
+        assertEquals("Send @[botdot:reports/w43.csv] ", box.putFile(opened.text, opened.cursor, inside.rows.single().text)?.text)
+        assertEquals(listOf("a", "b", "c", "d"), FileMentions.under(found, listOf("a", "b", "c", "d", "e", "f", "g", "h").map { Mentions.Row(Mentions.Kind.BOT, it, it) }).map { it.text }, "as many others as fit beside the files")
+        assertTrue(FileMentions.under(inside, listOf(Mentions.Row(Mentions.Kind.BOT, "a", "a"))).isEmpty(), "a folder opened lists its own")
+    }
 }

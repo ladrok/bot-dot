@@ -21,6 +21,8 @@ struct BoardView: View {
     @State private var chat: ChatRoute?
     /// A page tile's page, open in the viewer.
     @State private var page: DocumentView.Opening?
+    /// An app card's Change it…: a new chat with the Chief, its box started.
+    @State private var chief: ChiefRoute?
     @Environment(\.scenePhase) private var phase
 
     /// A tile whose question is on screen before its tap goes.
@@ -37,12 +39,24 @@ struct BoardView: View {
             .onDisappear { model?.stop(); model = nil }
             // Read only while the app is in front, as Android reads only while its screen is resumed.
             .onChange(of: phase) { _, now in model?.active(now == .active) }
+            // What an app on the Board could not save (ADR 353).
+            .task(id: model == nil) {
+                guard let model else { return }
+                for await e in model.apps.data.errors { say(e) }
+            }
             .task(id: model?.state?.noticeId) {
                 guard let text = model?.state?.notice else { return }
                 notice = text
                 try? await Task.sleep(for: .seconds(3))
                 if notice == text { notice = nil }
             }
+    }
+
+    /// A line said for a moment at the bottom (an app card's answer); nothing for an empty one.
+    private func say(_ text: String) {
+        guard !text.isEmpty else { return }
+        notice = text
+        Task { try? await Task.sleep(for: .seconds(3)); if notice == text { notice = nil } }
     }
 
     /// The tiles, in a scroll view as wide as the screen; the model is made where that width is known.
@@ -79,6 +93,7 @@ struct BoardView: View {
             .navigationDestination(isPresented: $needs) { NeedsYouView(home: home, figure: figure) }
             .navigationDestination(item: $chat) { r in ChatView(home: home, botId: r.botId, name: r.name) }
             .navigationDestination(item: $page) { ViewerView(api: home.api, opening: $0) }
+            .navigationDestination(item: $chief) { r in ChiefView(home: home, chatId: r.chatId, words: r.words) }
             .overlay(alignment: .bottom) { noticeLine }
     }
 
@@ -197,6 +212,15 @@ struct BoardView: View {
         case .groupTop:
             if cell.empty { Text(tr("Nothing in it yet.")).font(.subheadline).foregroundStyle(.tertiary) }
         case .groupEnd: Divider()
+        // An interactive page is its app (ADR 353): the page itself in a card; the head takes the tap, the hold and the drag, the page its own.
+        case .tile where cell.app:
+            AppCardView(cell: cell, desk: model.apps, onFull: { tap(cell.key) }, onChange: { chief = ChiefRoute(words: $0) },
+                        onShow: { page = $0 }, onChanged: { Task { await model.refresh() } }, tell: say)
+                .dropDestination(for: String.self) { keys, _ in
+                    guard let from = keys.first, from != cell.key else { return false }
+                    Task { await model.drop(from, cell.key) }
+                    return true
+                }
         case .control, .tile:
             Group {
                 if cell.kind == .control { ControlRowView(cell: cell) } else { TileCard(cell: cell, model: model) }

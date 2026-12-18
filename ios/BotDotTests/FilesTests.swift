@@ -55,11 +55,11 @@ final class FilesTests: XCTestCase {
     }
 
     func testACsvSwitchesBetweenItsTableAndItsTextAndMarkdownIsRenderedOrItsSource() {
-        let csv = Viewed(view: FileView(name: "a.csv", size: 1, at: nil, kind: "csv", type: "", text: "a", truncated: false, downloadable: true, page: nil, parts: nil, tiles: [], plain: nil, interactive: nil, preview: nil, place: nil), pane: .text, failed: nil)
+        let csv = Viewed(view: FileView(name: "a.csv", size: 1, at: nil, kind: "csv", type: "", text: "a", truncated: false, downloadable: true, page: nil, parts: nil, tiles: [], plain: nil, interactive: nil, preview: nil, place: nil), pane: .text, failed: nil, name: "a", features: nil)
         XCTAssertEqual(csv.mode, "table")
         XCTAssertEqual(csv.switches, ["table", "source"])
         XCTAssertTrue(csv.table(mode: "table"))
-        let md = Viewed(view: FileView(name: "a.md", size: 1, at: nil, kind: "markdown", type: "", text: "# a", truncated: false, downloadable: true, page: nil, parts: nil, tiles: [], plain: nil, interactive: nil, preview: nil, place: nil), pane: .text, failed: nil)
+        let md = Viewed(view: FileView(name: "a.md", size: 1, at: nil, kind: "markdown", type: "", text: "# a", truncated: false, downloadable: true, page: nil, parts: nil, tiles: [], plain: nil, interactive: nil, preview: nil, place: nil), pane: .text, failed: nil, name: "a", features: nil)
         XCTAssertEqual(md.switches, ["rendered", "source"], "Markdown is drawn, or its source")
         XCTAssertEqual(md.mode, "rendered")
         XCTAssertTrue(md.rendered(mode: md.mode))
@@ -67,8 +67,34 @@ final class FilesTests: XCTestCase {
         XCTAssertFalse(md.table(mode: md.mode))
     }
 
+    /// An HTML file with a frame, from a botdot that shows it (ADR 281): rendered in its frame first, or its source.
+    func testAnHtmlFileIsRenderedInItsFrameOrItsSource() {
+        let frame = "https://sandbox.test/acct1/abc.def/index.html"
+        let html = Viewed(view: FileView(name: "a.html", size: 1, at: nil, kind: "text", type: "", text: "<p>hi</p>", truncated: false, downloadable: true, page: nil, parts: nil, tiles: [], plain: nil, interactive: nil, preview: HtmlPreview(frame: frame, expires: nil, bundle: false), place: nil), pane: .text, failed: nil, name: "a.html", features: ["document-viewer", "html-preview"])
+        XCTAssertEqual(html.mode, "rendered")
+        XCTAssertEqual(html.switches, ["rendered", "source"])
+        XCTAssertEqual(html.frame(mode: "rendered"), frame)
+        XCTAssertNil(html.frame(mode: "source"))
+        XCTAssertEqual(html.frameNote, "Only what is in this file loads")
+    }
+
+    /// Several picked: the bar offers what each can, and Share takes them all to the share sheet.
+    func testTheBarOffersWhatEachPickedCanAndShareTakesThemAll() {
+        let listing = WorkspaceListing(root: "server", path: "", entries: [], more: 0, readOnly: false)
+        let file = WorkspaceEntry(name: "a.txt", path: "a.txt", type: "file", size: nil, at: nil, kept: false, keepsName: false, items: nil)
+        let kept = WorkspaceEntry(name: "CLAUDE.md", path: "CLAUDE.md", type: "file", size: nil, at: nil, kept: true, keepsName: false, items: nil)
+        let can = { (e: WorkspaceEntry) in FilesExplorer.shared.can(place: "server", listing: listing, e: e, pinned: []) }
+        let bar = FilesExplorer.shared.bar(cans: [can(file), can(kept)])
+        XCTAssertTrue(bar.download)
+        XCTAssertFalse(bar.move, "what botdot keeps doesn't move")
+        XCTAssertTrue(bar.copies)
+        let two = SharedFile(urls: [URL(fileURLWithPath: "/tmp/a"), URL(fileURLWithPath: "/tmp/b")])
+        XCTAssertEqual(two.urls.count, 2)
+        XCTAssertEqual(SharedFile(url: URL(fileURLWithPath: "/tmp/a")).url.path, "/tmp/a")
+    }
+
     func testEachKindHasItsIcon() {
-        XCTAssertEqual(FilesView.icon(.folder), "folder")
+        XCTAssertEqual(FilesView.icon(.folder), "folder.fill")
         XCTAssertEqual(FilesView.icon(.sheet), "tablecells")
         XCTAssertEqual(FilesView.icon(FilesExplorer.shared.kindOf(e: WorkspaceEntry(name: "a.png", path: "a.png", type: "file", size: nil, at: nil, kept: false, keepsName: false, items: nil))), "photo")
     }

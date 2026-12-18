@@ -4,16 +4,31 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.cancel
 import kotlinx.io.files.Path
 
-/** A file as the viewer read it: its start ([view]), what its body shows ([pane]) and, when it failed, why. */
-class Viewed(val view: FileView?, val pane: DocumentView.Pane, val failed: String?) {
-    /** How it is first shown ([DocumentView.modeOf]) and the switches over it. */
-    val mode: String get() = DocumentView.modeOf(view?.kind.orEmpty())
-    val modes: List<String> get() = DocumentView.modes(view?.kind.orEmpty()).map { it.first }
-    fun modeLabel(mode: String): String = DocumentView.modes(view?.kind.orEmpty()).firstOrNull { it.first == mode }?.second.orEmpty()
-    /** The switches the iPhone shows: a CSV's, and Markdown's, rendered or its source. */
+/**
+ * A file as the viewer read it: its start ([view]), what its body shows ([pane]) and, when it failed, why. [name] and
+ * [features] decide whether an HTML file is shown rendered in its frame (ADR 281).
+ */
+class Viewed(val view: FileView?, val pane: DocumentView.Pane, val failed: String?, val name: String, val features: List<String>?) {
+    private val frameAt: String? get() = DocumentView.htmlFrame(view, name, features)
+    /** How it is first shown ([DocumentView.modeFor]) and the switches over it. */
+    val mode: String get() = view?.let { DocumentView.modeFor(it, name, features) } ?: "source"
+    private val labelled: List<Pair<String, String>> get() = view?.let { DocumentView.modes(it, name, features) }.orEmpty()
+    val modes: List<String> get() = labelled.map { it.first }
+    fun modeLabel(mode: String): String = labelled.firstOrNull { it.first == mode }?.second.orEmpty()
+    /** The switches the iPhone shows: a CSV's, Markdown's and an HTML file's with a frame, rendered or its source. */
     val switches: List<String> get() = modes
     /** Whether [mode] draws the file as Markdown. */
     fun rendered(mode: String): Boolean = view?.kind == "markdown" && mode == "rendered"
+    /** The frame an HTML file is rendered in for [mode] (ADR 281); null when it shows as text. */
+    fun frame(mode: String): String? = frameAt?.takeIf { mode == "rendered" }
+    /** The line beside the switches of an HTML file rendered: what its frame lets load. */
+    val frameNote: String get() = view?.takeIf { frameAt != null }?.let { DocumentView.frameNote(it) }.orEmpty()
+    /** Whether the frame's address has run out: rendered again, it is read anew, which signs another. */
+    fun stale(): Boolean = frameAt != null && DocumentView.frameStale(view, kotlin.time.Clock.System.now())
+    /** What a file cut short says above it in [mode]; null when it is shown whole. */
+    fun cutWords(mode: String): String? = view?.let { DocumentView.cutWords(it, frame(mode) != null) }
+    /** What Copy text copies in [mode]: a page with blocks rendered, its blocks as text; else the file's text. */
+    fun textToCopy(mode: String): String? = if (mode == "rendered") view?.plain ?: view?.text else view?.text
     /** A bot's interactive page (#399), drawn in its own isolated frame. */
     val site: InteractiveView? get() = view?.interactive
     /** Whether [mode] draws the file as a table. */
@@ -45,11 +60,12 @@ class DocumentViewer(val api: Api, val opening: DocumentView.Opening) {
         Viewed(FileView(name = opening.name, kind = "markdown", text = text, downloadable = false), DocumentView.Pane.TEXT, null)
     } ?: try {
         val v = api.viewFile(version?.let { DocumentView.withQuery(opening.src, "version=$it") } ?: opening.src)
-        Viewed(v, DocumentView.pane(v, null, page), null)
+        // The features are asked for only when the file carries a frame: whether botdot shows it rendered (ADR 281).
+        Viewed(v, DocumentView.pane(v, null, page), null, opening.name, if (v.preview != null) features() else null)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        Viewed(null, DocumentView.pane(null, e, page), e.message ?: tr("Couldn't open it"))
+        Viewed(null, DocumentView.pane(null, e, page), e.message ?: tr("Couldn't open it"), opening.name, null)
     }
 
     /** Version [n] made what the page shows again (Go back to it); what to say after. */

@@ -57,7 +57,7 @@ class DocumentViewer(val api: Api, val opening: DocumentView.Opening) {
     @Throws(Exception::class)
     suspend fun load(): Viewed = opening.text?.let { text ->
         // A long reply opened as a document (#348): its own words, as Markdown, with nothing to read or download.
-        Viewed(FileView(name = opening.name, kind = "markdown", text = text, downloadable = false), DocumentView.Pane.TEXT, null)
+        Viewed(FileView(name = opening.name, kind = "markdown", text = text, downloadable = false), DocumentView.Pane.TEXT, null, opening.name, null)
     } ?: try {
         val v = api.viewFile(version?.let { DocumentView.withQuery(opening.src, "version=$it") } ?: opening.src)
         // The features are asked for only when the file carries a frame: whether botdot shows it rendered (ADR 281).

@@ -1,6 +1,7 @@
 package dev.botdot.app.ui
 
 import dev.botdot.app.data.ClaudeHeld
+import dev.botdot.app.data.HeldLines
 import dev.botdot.app.data.without
 import dev.botdot.app.data.chatClock
 import dev.botdot.app.data.withFailed
@@ -595,7 +596,7 @@ fun SteeredMessage(m: dev.botdot.app.data.Steered) {
 }
 
 /** The standing line above the message box while Claude is signed out; its end leads to where the owner signs in. */
-val SIGNED_OUT: String get() = tr("Claude is signed out: bots can't work.")
+val SIGNED_OUT: String get() = HeldLines.signedOutText
 
 /**
  * What a chat's screen does about new replies (ADR 005). Each time the screen is in front (its lifecycle resumed,
@@ -951,40 +952,26 @@ fun Composer(
             onBack = { moved(fileMentions.back(text.text, text.selection.start)) },
             onSelf = { fileMentions.self()?.let { moved(fileMentions.put(text.text, text.selection.start, it)) } })
         else if (rows.isNotEmpty() && mentions != null) MentionList(rows, mentions) { row -> pickMention(text, row).let { (v, end) -> text = v; picked = end } }
-        // Claude is signed out ([onSignIn] is given while it is): one standing line, and the way to sign in.
-        if (onSignIn != null) Text(
-            AnnotatedString.Builder().apply { append("$SIGNED_OUT "); pushStyle(SpanStyle(fontWeight = FontWeight.SemiBold)); append(tr("Sign in")); pop() }.toAnnotatedString(),
-            color = p.warnText, fontSize = Type.s12, lineHeight = Type.line16,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(Radius.small).clickable(onClickLabel = tr("Sign in"), role = Role.Button, onClick = onSignIn)
-                .padding(start = Space.s8, end = Space.s8).wrapContentHeight(Alignment.CenterVertically),
-        )
-        // Over Claude's usage limit (#1090): the same line says when the bots carry on, until then. A sign-out wins.
-        else if (backAt != null) Text(
-            if (backAtName != null) tr("{name}'s usage limit is reached: its bots carry on at {time}.", "name" to backAtName, "time" to shortTime(backAt))
-            else tr("Claude's usage limit is reached: bots carry on at {time}.", "time" to shortTime(backAt)),
-            color = p.warnText, fontSize = Type.s12, lineHeight = Type.line16,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = Space.s8, end = Space.s8).wrapContentHeight(Alignment.CenterVertically)
-                .semantics { liveRegion = LiveRegionMode.Polite },
-        )
-        // What a connection other than the account default's holds (#1668): a provider's usage limit, or Claude's sign-out or
-        // limit while the default runs on a provider. One line each.
-        held.forEach { h ->
-            if (h.signedOut) Text(
-                AnnotatedString.Builder().apply { append("${tr("Claude is signed out: bots that use it can't work.")} "); pushStyle(SpanStyle(fontWeight = FontWeight.SemiBold)); append(tr("Sign in")); pop() }.toAnnotatedString(),
+        // What holds the bots back (HeldLines, #1090, #1668): Claude signed out ([onSignIn] is given while it is), or else
+        // the usage limit and when the bots carry on; a line for each other connection held; "Change provider" under a limit.
+        val holds = HeldLines.of(onSignIn != null, backAt, backAtName, held)
+        holds.lines.forEach { line ->
+            val tap = if (!line.signIn) null else if (line.ofHeld) onSignInHeld else onSignIn
+            if (line.signIn) Text(
+                AnnotatedString.Builder().apply { append("${line.text} "); pushStyle(SpanStyle(fontWeight = FontWeight.SemiBold)); append(HeldLines.signInText); pop() }.toAnnotatedString(),
                 color = p.warnText, fontSize = Type.s12, lineHeight = Type.line16,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(Radius.small)
-                    .then(if (onSignInHeld != null) Modifier.clickable(onClickLabel = tr("Sign in"), role = Role.Button, onClick = onSignInHeld) else Modifier)
+                    .then(if (tap != null) Modifier.clickable(onClickLabel = HeldLines.signInText, role = Role.Button, onClick = tap) else Modifier)
                     .padding(start = Space.s8, end = Space.s8).wrapContentHeight(Alignment.CenterVertically),
             ) else Text(
-                if (h.disconnected) h.problem ?: tr("Connect an OpenAI project key or choose another model.")
-                else tr("{name}'s usage limit is reached: its bots carry on at {time}.", "name" to h.name, "time" to shortTime(h.backAt ?: "")),
+                line.text,
                 color = p.warnText, fontSize = Type.s12, lineHeight = Type.line16,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = Space.s8, end = Space.s8).wrapContentHeight(Alignment.CenterVertically)
                     .semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
-        if (onChangeProvider != null && (backAt != null || held.any { it.backAt != null && !it.signedOut && !it.disconnected })) {
-            androidx.compose.material3.TextButton(onClick = onChangeProvider) { Text(tr("Change provider")) }
+        if (onChangeProvider != null && holds.changeProvider) {
+            androidx.compose.material3.TextButton(onClick = onChangeProvider) { Text(HeldLines.changeProviderText) }
         }
         // Why the last send failed, until the owner sends or edits.
         outbox.note?.let { note ->

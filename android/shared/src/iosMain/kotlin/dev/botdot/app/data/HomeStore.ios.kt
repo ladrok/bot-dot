@@ -58,6 +58,9 @@ class HomeState(
      */
     var chiefFresh: String? = null
         internal set
+    /** The language Home is drawn in ([I18n.language]): what Home draws again when the account's language changes. */
+    var language: String = "en"
+        internal set
 
     /** The pinned bots and groups in one order (`pins-shared`). */
     val shared: Boolean get() = hasPinsShared(version?.features)
@@ -262,8 +265,13 @@ class HomeStore(val api: Api) {
         override fun write(server: String, lastId: String?) { this.server = server; id = lastId }
     }
 
+    /** The language the feed last brought ([AccountSync]): Home is drawn again in it. */
+    private val languageNow = MutableStateFlow(I18n.language)
+
     init {
         scope.launch { feed.events.collect { store.handle(it) } }
+        // The account's language and Advanced, read again each time the feed connects and when another app changes the language, as on Android.
+        scope.launch { feed.events.collect { AccountSync.follow(api, it); languageNow.value = I18n.language } }
     }
 
     /**
@@ -351,7 +359,7 @@ class HomeStore(val api: Api) {
     fun watch(onChange: (HomeState) -> Unit): Job = scope.launch {
         val parts = combine(store.bots.value, store.groups.value, store.recent.value, store.dashboard.value, store.version.value) { b, g, r, d, v -> listOf(b, g, r, d, v) }
         val signIn = api.session?.signInNeeded ?: MutableStateFlow(null)
-        val chief = combine(store.chief.value, store.chiefName, folded) { c, n, f -> Triple(c, n, f) }
+        val chief = combine(store.chief.value, store.chiefName, combine(folded, languageNow) { f, _ -> f }) { c, n, f -> Triple(c, n, f) }
         // The projects (a team chat's key waits on its team), the turns at work, the catch-up line's state and "Waiting on me".
         val projects = combine(store.version.value, store.projectList, store.company.value) { v, list, c -> Spaces.projects(v?.features, list, c?.company) }
         val more = combine(projects, store.turnLines.value, kept, waitingOnly, store.needs.value) { p, t, k, w, needs -> More(p, t, k, w, ProjectUpdateCard.waiting(needs)) }
@@ -362,7 +370,7 @@ class HomeStore(val api: Api) {
             HomeState(p[0] as List<Bot>?, p[1] as List<Group>?, p[2] as List<Run>?, p[3] as Dashboard?, p[4] as VersionInfo?, w, l, e,
                 signInNeeded = s != null && s == api.baseUrl.trimEnd('/'), chiefName = n, chiefUnread = c?.unread ?: 0, chiefBusy = c?.busy == true, folded = f,
                 projects = m.projects, turnLines = m.turns, catchUpLine = c?.catchUp, kept = m.kept, waitingOnly = m.waitingOnly, cards = m.cards)
-                .also { it.chiefFresh = c?.chats?.firstOrNull { chat -> chat.unread > 0 }?.id }
+                .also { it.chiefFresh = c?.chats?.firstOrNull { chat -> chat.unread > 0 }?.id; it.language = languageNow.value }
         }.collect { onChange(it) }
     }
 

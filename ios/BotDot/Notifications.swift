@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     let model = AppModel()
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        if !BotDotApp.hostsTests { I18n.shared.start(k: KeptWords()) } // the account's language, kept from the last start (#645)
         Notifications.shared.model = model
         UNUserNotificationCenter.current().delegate = Notifications.shared
         return true

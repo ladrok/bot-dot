@@ -278,16 +278,8 @@ class BotDotApp : Application(), SingletonImageLoader.Factory {
         // While the app is in front it follows what it holds and the feed for the widget, and reads the Chief's line once (the feed's service does the same while it runs).
         scope.launch { resumed.collectLatest { front -> if (front) { launch { widget.refreshLine() }; widget.follow() } } }
         scope.launch { feed.events.collect { store.handle(it) } }
-        // The account's language, asked again each time the feed connects and when another app changes it (#645).
-        scope.launch {
-            feed.events.collect { ev ->
-                if (ev.type != "hello" && dev.botdot.app.data.I18n.event(ev) == null) return@collect
-                val a = api.value ?: return@collect
-                val features = runCatching { a.version().features }.getOrNull()
-                dev.botdot.app.data.I18n.sync(a, features)
-                if (ev.type == "hello") dev.botdot.app.data.Advanced.sync(a, features) // Advanced (ADR 205)
-            }
-        }
+        // The account's language, asked again each time the feed connects and when another app changes it (#645), and Advanced (ADR 205) on each "hello".
+        scope.launch { feed.events.collect { ev -> api.value?.let { dev.botdot.app.data.AccountSync.follow(it, ev) } } }
         val bundled = runCatching { FigureDef.parse(assets.open("figure.json").bufferedReader().use { it.readText() }) }.getOrNull()
         figure.value = bundled
         scope.launch { followFigure(bundled) }

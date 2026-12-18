@@ -48,6 +48,10 @@ class ReplyPictures(private val api: Api, private val root: String) {
         return dest.toString()
     }
 
+    /** The screenshots a run's tools took (Android's RunScreenshots), in order: API paths, each kept by [at]. Throws when they couldn't be read. */
+    @Throws(Exception::class)
+    suspend fun screenshots(runId: String): List<String> = api.runImages(runId)
+
     companion object {
         /** The name an answer view's picture is kept by: one per API path, beside the files under replies and never one of them. */
         internal fun viewName(src: String): String = "view-" + place(src, null)

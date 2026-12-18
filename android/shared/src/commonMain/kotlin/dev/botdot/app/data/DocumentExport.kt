@@ -1,9 +1,11 @@
 package dev.botdot.app.data
 
+import dev.botdot.app.markdown.Block
+import dev.botdot.app.markdown.parseBlocks
 
 /**
  * A long reply opened as a document and exported (#348): Word, PDF or Markdown made by the server (POST /api/export).
- * Only from a server whose `features` name `document-export`. Which reply is long is [dev.botdot.app.ui.isDocument].
+ * Only from a server whose `features` name `document-export`. Which reply is long is [isDocument].
  */
 object DocumentExport {
     const val FEATURE = "document-export"
@@ -15,6 +17,16 @@ object DocumentExport {
     val FORMATS: List<Triple<String, String, String>> get() = listOf(Triple("docx", tr("Word document"), ".docx"), Triple("pdf", "PDF", ".pdf"), Triple("md", "Markdown", ".md"))
 
     fun shows(features: Collection<String>?): Boolean = features != null && FEATURE in features
+
+    /** Whether a reply is a document (#348), with "Open as document" under it: the rule the web page shares (test/fixtures/document-cases.json). */
+    fun isDocument(text: String): Boolean {
+        val n = words(text)
+        if (n >= LONG_WORDS) return true
+        return n >= SECTIONED_WORDS && parseBlocks(text).any { it is Block.Heading || it is Block.Table }
+    }
+
+    /** A document's title from its text: its first heading, else its first line. */
+    fun documentTitle(text: String): String = title((parseBlocks(text).firstOrNull { it is Block.Heading } as? Block.Heading)?.text, text)
 
     /** Save to Google Docs (#351), from a server whose `features` name it. */
     const val GOOGLE_DOCS = "document-google-docs"

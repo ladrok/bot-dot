@@ -65,6 +65,12 @@ class GroupReplyView(
     val steps: StepLine? = null,
     /** Under it: when it ended, and how long the turn took when [steps] does not say it ([GroupChat.replyFooter]). */
     val footer: String = "",
+    /** Its plan folded under its reply: "Plan · 5 of 5 done" ([Plan]); null for none, and for a turn that did not end well. */
+    val plan: Plan? = null,
+    /** Its tools took screenshots: "Screenshots ›" under it ([ReplyPictures.screenshots]). */
+    val screenshots: Boolean = false,
+    /** "Open as document" can stand under its reply (#348): botdot exports documents; whether it is long is [DocumentExport.isDocument]'s. */
+    val document: Boolean = false,
 )
 
 /**
@@ -852,6 +858,9 @@ class GroupChat(
             opens = replyNameOpens(bots, r.botId),
             steps = steps,
             footer = replyFooter(r, steps != null),
+            plan = r.plan?.takeIf { r.status == "success" },
+            screenshots = r.screenshots > 0 && !r.isRunning,
+            document = r.status == "success" && DocumentExport.shows(features),
         )
     }
 

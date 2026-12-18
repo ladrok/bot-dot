@@ -94,6 +94,10 @@ data class ChiefLine(
     val update: ProjectUpdateCard? = null,
     /** The update's delivery key: it keeps its card unfolded while the owner scrolls. */
     val updateKey: String = "",
+    /** The Chief's plan folded under its finished reply: "Plan · 5 of 5 done" ([Plan]); null while the dock shows it, or for none. */
+    val plan: Plan? = null,
+    /** "Open as document" can stand under it (#348), from botdot that exports documents: who wrote it, for the viewer; null where it can't. Whether it is long is [DocumentExport.isDocument]'s. */
+    val document: String? = null,
 )
 
 /** A message the owner steered into a Chief reply (ADR 040): their words and files, and under them [foot] ("Steered · 13:52"). */
@@ -886,11 +890,13 @@ class ChiefDesk(
         val bots = store.bots.value.value.orEmpty()
         // The cards each message names (ADR 252): under the newest that names a card, a finished one of the Chief or a bot's report.
         val named = NamedCards.newest(messages.mapIndexed { i, m -> "$i" to m.cards.takeIf { !m.pending && !m.failed && m.role in setOf("chief", "report") } })
+        val dock = c?.let { PlanView.ofChief(it.id, messages, plans::dismissed) }
         return ChiefState(
             chatId = chatId,
             messages = messages.mapIndexed { i, m ->
                 val index = c!!.offset + i
-                val l = chiefLine(shown[i], index, if (i == last) draft else "", features, bots).copy(cards = named["$i"].orEmpty())
+                val l = chiefLine(shown[i], index, if (i == last) draft else "", features, bots, store.chiefName.value).copy(cards = named["$i"].orEmpty(),
+                    plan = m.plan?.takeIf { chiefPlanFolds(m) && PlanView.chiefId(c.id, m) != dock?.id })
                 if (i != asking) l
                 else {
                     val away = QuickAnswers.away(choicesPut, QuickAnswers.chiefKey(c.id, index), m.choicesDismissed)
@@ -921,7 +927,7 @@ class ChiefDesk(
             noticeCount = noticeCount,
             name = store.chiefName.value,
             chats = store.chief.value.value?.chats.orEmpty(),
-            plan = c?.let { PlanView.ofChief(it.id, messages, plans::dismissed) }?.let { DockPlan(it, plans.folded(planChat)) },
+            plan = dock?.let { DockPlan(it, plans.folded(planChat)) },
             voice = c.voiceChat(isNew = chatId == null && !pickLatest),
             viewChat = ViewChatRead(ViewChats.chief(chatId, c?.messages.orEmpty(), c?.offset ?: 0, c?.queued.orEmpty().map { it.text } + listOfNotNull(sent?.text))),
             newAt = c?.let { ch -> Unread.rowFrom(List(messages.size) { ch.offset + it }, newFirst).takeIf { it >= 0 }?.let { ch.offset + it } },
@@ -941,7 +947,7 @@ class ChiefDesk(
 fun chiefQuestionsOf(chatId: String, at: String?): String = "chief:$chatId:${at.orEmpty()}"
 
 /** How the Chief's chat draws [m], the message at [index] of the whole chat ([draft]: a pending reply's so far). */
-internal fun chiefLine(m: ChiefMessage, index: Int, draft: String, features: Collection<String>?, bots: List<Bot> = emptyList()): ChiefLine {
+internal fun chiefLine(m: ChiefMessage, index: Int, draft: String, features: Collection<String>?, bots: List<Bot> = emptyList(), chiefName: String = ""): ChiefLine {
     val team = m.about?.team?.takeIf { it.name.isNotBlank() }
     fun bot(id: String?) = id?.let { bots.firstOrNull { b -> b.id == it } }
     // The mail draft's card: under the Chief's finished reply; its action kept by the server on a botdot that keeps them (ADR 291).
@@ -1000,5 +1006,18 @@ internal fun chiefLine(m: ChiefMessage, index: Int, draft: String, features: Col
         facts = FactsCard.card(m, features),
         update = if (m.pending) null else m.update,
         updateKey = m.projectUpdate.orEmpty(),
+        document = chiefDocumentFrom(m, chiefName).takeIf { DocumentExport.shows(features) },
     )
+}
+
+/** A Chief reply's plan folds under it once written, with words or a problem to stand under (Android's Chief chat). */
+private fun chiefPlanFolds(m: ChiefMessage): Boolean =
+    m.role == "chief" && !m.pending && m.update == null && m.versionUpdate == null && (m.text.isNotBlank() || !m.error.isNullOrBlank())
+
+/** Who wrote a message that can open as a document (#348): the Chief's finished reply that did not fail, or a bot's report that did not; null for any other. */
+private fun chiefDocumentFrom(m: ChiefMessage, chiefName: String): String? = when {
+    m.pending || m.update != null || m.versionUpdate != null || m.text.isBlank() -> null
+    m.role == "chief" && m.error.isNullOrBlank() -> chiefName
+    m.role == "report" && !m.failed -> m.from?.name.orEmpty()
+    else -> null
 }

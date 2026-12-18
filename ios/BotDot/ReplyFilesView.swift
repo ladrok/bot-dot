@@ -10,10 +10,13 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// The chat's files under replies: pictures saved in the app's caches, a tap opens one in the viewer ([opening]).
+    /// The chat's files under replies: pictures saved in the app's caches, a tap opens one in the viewer ([opening]);
+    /// and what else stands under a reply (ReplyExtras): a long one opened as a document, a Reconnect card's botdot.
     func replyFiles(api: Api, from: String, opening: Binding<DocumentView.Opening?>) -> some View {
         environment(\.replyPictures, ReplyPictures(api: api, root: ReplyPictures.cache.path))
             .environment(\.openReplyFile) { opening.wrappedValue = ReplyFiles.shared.opening(f: $0, from: from) }
+            .environment(\.openDocument) { opening.wrappedValue = $0 }
+            .environment(\.replyApi, api)
     }
 }
 

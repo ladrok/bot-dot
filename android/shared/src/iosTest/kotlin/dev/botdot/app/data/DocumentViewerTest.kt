@@ -24,6 +24,19 @@ class DocumentViewerTest {
         assertEquals(DocumentView.Pane.NO_PREVIEW, file.load().pane, "a file is never drawn as a page")
     }
 
+    @Test fun aLongReplyOpensAsItsOwnWordsWithExportAndNothingIsRead() = runTest {
+        val server = FakeServer { 200 to "{}" }
+        val viewer = DocumentViewer(server.api, DocumentView.ofDocument("# Week\n\nMonday, then Tuesday.", "Ops"))
+        val viewed = viewer.load()
+        assertEquals(DocumentView.Pane.TEXT, viewed.pane)
+        assertEquals("rendered", viewed.mode)
+        assertEquals("# Week\n\nMonday, then Tuesday.", viewed.view?.text)
+        assertFalse(viewed.view!!.downloadable, "no Share of a file there is not")
+        assertEquals("Ops · 5 words", viewer.subtitle(viewed.view))
+        assertEquals("Week", viewer.opening.name)
+        assertTrue(server.sent().none { it.path.contains("/files") || it.path.contains("view") }, "its words are read from nowhere")
+    }
+
     @Test fun goingBackToAVersionShowsThePagesOwnAgainOrSaysWhyNot() = runTest {
         var refuse = false
         val server = FakeServer { t ->

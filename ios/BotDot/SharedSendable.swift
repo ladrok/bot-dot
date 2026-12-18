@@ -59,6 +59,7 @@ extension VaultStore: @retroactive @unchecked Sendable {}
 extension VaultState: @retroactive @unchecked Sendable {}
 extension VaultItem: @retroactive @unchecked Sendable {}
 extension VaultLogin: @retroactive @unchecked Sendable {}
+extension SecretFilePlace: @retroactive @unchecked Sendable {}
 extension ProjectStore: @retroactive @unchecked Sendable {}
 extension CompanySetupStore: @retroactive @unchecked Sendable {}
 extension SetupState: @retroactive @unchecked Sendable {}

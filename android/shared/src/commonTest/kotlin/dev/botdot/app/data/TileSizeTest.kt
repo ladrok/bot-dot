@@ -15,17 +15,20 @@ import kotlinx.coroutines.test.runTest
  * PUT /api/dashboard/tiles/:id/size, drawn at once and drawn back when botdot refuses.
  */
 class TileSizeTest {
-    private val board = """{"sections":[],"tiles":[
-        {"id":"a","kind":"value","title":"Temperature","size":"small","look":{"face":[{"type":"value","text":"21"}]}},
-        {"id":"b","kind":"value","title":"Rain","wide":true,"look":{"face":[{"type":"value","text":"3"}]}}
-        ],"pending":[]}"""
-
-    private fun TestScope.desk(features: List<String>, server: FakeServer): Pair<Store, BoardDesk> {
+    /**
+     * The Board's desk on [server], read from it once and then left alone: its poll is stopped before it starts. The
+     * poll's read is answered on the MockEngine's own thread, so runCurrent does not wait for it, and it could land at
+     * any moment of the test, before a size is picked or after botdot's answer to it, with the Board as it was before.
+     */
+    private suspend fun TestScope.desk(features: List<String>, server: FakeServer): Pair<Store, BoardDesk> {
         val store = Store(backgroundScope, MutableStateFlow(null))
         store.bots.set(emptyList())
         store.version.set(VersionInfo(features = features))
-        store.dashboard.set(Api.JSON.decodeFromString(Dashboard.serializer(), board))
-        return store to BoardDesk(store, server.api, backgroundScope)
+        val desk = BoardDesk(store, server.api, backgroundScope)
+        desk.active(false)
+        desk.load()
+        runCurrent()
+        return store to desk
     }
 
     private fun BoardDesk.cell(key: String) = state.value.rows.flatten().single { it.key == key }
@@ -43,11 +46,11 @@ class TileSizeTest {
         assertEquals("small", TileSize.of(wide.copy(wide = false, size = "huge")), "a size it doesn't know is small")
     }
 
-    /** botdot's side: the Board as it has it now ([aSize] for the tile "a"), read by the Board's poll at any moment. */
+    /** botdot's side: the Board as it has it now ([aSize] for the tile "a"), each tile a value with a face (as one column when small). */
     private class Botdot(var aSize: String = "small") {
         fun board() = """{"sections":[],"tiles":[
-            {"id":"a","kind":"value","title":"Temperature","size":"$aSize","wide":${aSize != "small"}},
-            {"id":"b","kind":"value","title":"Rain","wide":true}
+            {"id":"a","kind":"value","title":"Temperature","size":"$aSize","wide":${aSize != "small"},"look":{"face":[{"type":"value","text":"21"}]}},
+            {"id":"b","kind":"value","title":"Rain","wide":true,"look":{"face":[{"type":"value","text":"3"}]}}
             ],"pending":[]}"""
     }
 
@@ -57,7 +60,6 @@ class TileSizeTest {
             if (t.method == "PUT") { botdot.aSize = "big"; 200 to """{"id":"a","kind":"value","title":"Temperature","size":"big","wide":true}""" } else 200 to botdot.board()
         }
         val (store, desk) = desk(listOf(TileSize.FEATURE), server)
-        runCurrent()
         assertTrue(desk.cell("a").sizable)
         assertEquals(1, desk.cell("a").span)
         assertNull(desk.resize("a", "big"))
@@ -76,7 +78,6 @@ class TileSizeTest {
         val botdot = Botdot()
         val server = FakeServer { t -> if (t.method == "PUT") 400 to """{"error":"size is one of small, wide, big, row"}""" else 200 to botdot.board() }
         val (store, desk) = desk(listOf(TileSize.FEATURE), server)
-        runCurrent()
         assertEquals("size is one of small, wide, big, row", desk.resize("b", "row"))
         runCurrent()
         val b = store.dashboard.value.value!!.tiles.single { it.id == "b" }
@@ -96,18 +97,15 @@ class TileSizeTest {
                 400 to """{"error":"Not now"}"""
             }
         }
+        // No read of the Board in between: the Board as botdot had it before, read once.
         val (s, desk) = desk(listOf(TileSize.FEATURE), server)
         store = s
-        // No read of the Board in between: the Board as botdot had it before, read once.
-        desk.active(false)
-        desk.load()
         assertEquals("Not now", desk.resize("a", "big"))
         assertEquals("row", TileSize.of(store.dashboard.value.value!!.tiles.single { it.id == "a" }))
     }
 
     @Test fun anOlderBotdotOffersNoSize() = runTest {
-        val (_, desk) = desk(emptyList(), FakeServer { 200 to board })
-        runCurrent()
+        val (_, desk) = desk(emptyList(), FakeServer { 200 to Botdot().board() })
         assertFalse(desk.cell("a").sizable)
         assertFalse(TileSize.shows(null))
     }

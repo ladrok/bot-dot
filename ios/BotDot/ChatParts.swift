@@ -65,7 +65,7 @@ struct FromFoldView: View {
         VStack(alignment: .trailing, spacing: 8) {
             Button { open = !isOpen } label: { FoldHeading(lead: fold.lead, who: fold.who, open: isOpen, peek: fold.peek) }
                 .buttonStyle(.plain)
-            if isOpen { Mine(text: fold.text, files: fold.attachments, waiting: false) }
+            if isOpen { Mine(text: fold.text, files: fold.attachments, waiting: false, owners: false) }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
         .padding(.leading, 48)
@@ -188,7 +188,7 @@ struct SteeredRow: View {
                 Button { open.toggle() } label: { FoldHeading(lead: tr("Message from"), who: [from], open: open, peek: steered.peek) }
                     .buttonStyle(.plain)
                 if open {
-                    Mine(text: steered.text, files: steered.attachments, waiting: false)
+                    Mine(text: steered.text, files: steered.attachments, waiting: false, owners: false)
                     Text(steered.foot).font(.caption).foregroundStyle(.tertiary)
                 }
             } else {

@@ -8,7 +8,7 @@ The answers for App Store Connect, matching the app as `ios/project.yml` builds 
 
 ## App Privacy
 
-Data leaves the iPhone only for the botdot server the user signs in to: their own, or a machine that gives them an account. Apple counts that as collected by the developer where the developer runs the machine, so it is declared, linked to the user, for App Functionality only, never for tracking.
+Data leaves the iPhone for the botdot server the user signs in to: their own, or a machine that gives them an account. Apple counts that as collected by the developer where the developer runs the machine, so it is declared, linked to the user, for App Functionality only, never for tracking. The one exception is a voice conversation (ADR 328), which the owner turns on by saving their own ElevenLabs key and tapping the microphone button: while it goes on, the app streams what the owner says from the phone to ElevenLabs' realtime speech to text, with a single-use token the owner's botdot mints from that key, and the botdot sends each sentence of the reply to ElevenLabs to be read aloud. Neither the app nor the botdot keeps the audio; ElevenLabs handles it under the owner's own account.
 
 - Do you or your third-party partners collect data from this app? **Yes.**
 - Used for tracking? **No**, for every type. No tracking domains.
@@ -17,6 +17,7 @@ Data leaves the iPhone only for the botdot server the user signs in to: their ow
 | --- | --- | --- | --- | --- |
 | User Content → Other User Content (messages to bots, answers on cards, settings) | `NSPrivacyCollectedDataTypeOtherUserContent` | Yes | No | App Functionality |
 | User Content → Photos or Videos (picked or shared into a chat) | `NSPrivacyCollectedDataTypePhotosorVideos` | Yes | No | App Functionality |
+| User Content → Audio Data (what the owner says in a voice conversation, streamed to ElevenLabs' speech to text) | `NSPrivacyCollectedDataTypeAudioData` | Yes | No | App Functionality |
 | Identifiers → User ID (the account on the botdot) | `NSPrivacyCollectedDataTypeUserID` | Yes | No | App Functionality |
 
 Not collected: contact info, health, financial info, location, sensitive info, contacts, browsing and search history, purchases, usage data, diagnostics, device ID. The push token goes to the user's botdot and, with the sealed notification, through the project's relay to Apple (ADR 150): it is sent to deliver the notification and not kept.
@@ -27,7 +28,7 @@ All questions **None** or **No**, except:
 
 - Unrestricted web access: **No** (links open in Safari).
 - User-generated content / messaging: **Yes**, the user chats with their own bots, and with other people of the same botdot in shared rooms and groups.
-- AI-generated content: **Yes**, bot replies come from Claude through the user's own botdot.
+- AI-generated content: **Yes**, bot replies come from Claude through the user's own botdot; in a voice conversation the reply is read aloud by ElevenLabs.
 
 Then pick the age rating Apple proposes, at least **18+** (the service's terms are for adults).
 

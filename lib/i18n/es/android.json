@@ -1221,7 +1221,7 @@
   "Your account is being deleted.": "Tu cuenta se está eliminando.",
   "Your account is deleted, but not all its machines on boat.dev were ({why}). Tell the admin of this machine.": "Tu cuenta se eliminó, pero no todas sus máquinas en boat.dev ({why}). Avisa al administrador de esta máquina.",
   "Your account is deleted.": "Tu cuenta está eliminada.",
-  "Your bots run on Claude by Anthropic. What you send them goes to Anthropic.": "Tus bots funcionan con Claude, de Anthropic. Lo que les envías llega a Anthropic.",
+  "Your bots run on Claude by Anthropic. What you send them goes to Anthropic. In a voice conversation, what you say goes to ElevenLabs.": "Tus bots funcionan con Claude, de Anthropic. Lo que les envías llega a Anthropic. En una conversación por voz, lo que dices llega a ElevenLabs.",
   "Continue": "Continuar",
   "Can't reach botdot. Check the connection, or Tailscale if you use it. ({why})": "No se puede conectar con botdot. Revisa la conexión, o Tailscale si lo usas. ({why})",
   "Couldn't tell whether your account was deleted. Open botdot again: if it asks you to sign in, it was.": "No se pudo saber si tu cuenta se eliminó. Vuelve a abrir botdot: si te pide iniciar sesión, se eliminó.",

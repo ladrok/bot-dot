@@ -84,7 +84,7 @@ final class StoreTests: XCTestCase {
     }
 
     func testTheNoticeBeforeTheFirstMessageSaysWhereItGoes() {
-        XCTAssertEqual(AiNotice.shared.text, "Your bots run on Claude by Anthropic. What you send them goes to Anthropic.")
+        XCTAssertEqual(AiNotice.shared.text, "Your bots run on Claude by Anthropic. What you send them goes to Anthropic. In a voice conversation, what you say goes to ElevenLabs.")
         XCTAssertNotNil(ImageRenderer(content: AiNoticeView {}.frame(width: 390, height: 400)).cgImage)
     }
 }

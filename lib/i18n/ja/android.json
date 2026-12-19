@@ -382,7 +382,7 @@
   "Maximum": "最大",
   "Your account is being deleted.": "アカウントを削除しています。",
   "Your account is deleted.": "アカウントを削除しました。",
-  "Your bots run on Claude by Anthropic. What you send them goes to Anthropic.": "ボットはAnthropicのClaudeで動いています。ボットに送った内容はAnthropicに送信されます。",
+  "Your bots run on Claude by Anthropic. What you send them goes to Anthropic. In a voice conversation, what you say goes to ElevenLabs.": "ボットはAnthropicのClaudeで動いています。ボットに送った内容はAnthropicに送信されます。音声会話では、話した内容はElevenLabsに送信されます。",
   "Continue": "続ける",
   "Can't reach botdot. Check the connection, or Tailscale if you use it. ({why})": "botdotに接続できません。接続を確認してください（Tailscaleを使っている場合はそちらも）。（{why}）",
   "Couldn't tell whether your account was deleted. Open botdot again: if it asks you to sign in, it was.": "アカウントが削除されたか確認できませんでした。もう一度botdotを開いてください。サインインを求められたら、削除済みです。",

@@ -584,7 +584,7 @@
   "Remove from Board": "Usuń z Tablicy",
   "Couldn't send": "Nie udało się wysłać",
   "Continue": "Dalej",
-  "Your bots run on Claude by Anthropic. What you send them goes to Anthropic.": "Twoje boty działają na Claude od Anthropic. To, co im wysyłasz, trafia do Anthropic.",
+  "Your bots run on Claude by Anthropic. What you send them goes to Anthropic. In a voice conversation, what you say goes to ElevenLabs.": "Twoje boty działają na Claude od Anthropic. To, co im wysyłasz, trafia do Anthropic. W rozmowie głosowej to, co mówisz, trafia do ElevenLabs.",
   "Nothing to send": "Nie ma nic do wysłania",
   "Refresh": "Odśwież",
   "Couldn't move it": "Nie udało się przenieść",

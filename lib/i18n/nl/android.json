@@ -390,7 +390,7 @@
   "Maximum": "Maximum",
   "Your account is being deleted.": "Je account wordt verwijderd.",
   "Your account is deleted.": "Je account is verwijderd.",
-  "Your bots run on Claude by Anthropic. What you send them goes to Anthropic.": "Je bots draaien op Claude van Anthropic. Wat je ze stuurt, gaat naar Anthropic.",
+  "Your bots run on Claude by Anthropic. What you send them goes to Anthropic. In a voice conversation, what you say goes to ElevenLabs.": "Je bots draaien op Claude van Anthropic. Wat je ze stuurt, gaat naar Anthropic. In een spraakgesprek gaat wat je zegt naar ElevenLabs.",
   "Continue": "Doorgaan",
   "Can't reach botdot. Check the connection, or Tailscale if you use it. ({why})": "botdot is niet bereikbaar. Controleer de verbinding, of Tailscale als je dat gebruikt. ({why})",
   "Couldn't tell whether your account was deleted. Open botdot again: if it asks you to sign in, it was.": "Kon niet nagaan of je account is verwijderd. Open botdot opnieuw: als je moet inloggen, is het verwijderd.",

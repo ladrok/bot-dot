@@ -42,7 +42,7 @@ Apple's reviewers get the same review demo as Google's ([ADR 216](../adr/216-man
 | 4.2 Minimum functionality | A native SwiftUI app with chats, Needs you, the Board, files, a share extension and notifications, not a web view |
 | 5.1.1(i) Privacy policy | `https://botdot.app/privacy` in App Store Connect (App Privacy → Privacy Policy URL), and inside the app: "Privacy policy" under the address screen, before any sign-in, and as the last row of Settings, both in Safari (`Legal.privacyPolicy` in `ios/BotDot/Screens.swift`) |
 | 5.1.1(v) Account deletion | Home's ⋯ menu → Delete account, on a managed account; a self-hosted owner deletes in the admin page |
-| 5.1.2(i) Data sent to third-party AI | The full-screen notice before anything goes to the bots (AiNoticeView), in the app and in the share extension |
+| 5.1.2(i) Data sent to third-party AI | The full-screen notice before anything goes to the bots (AiNoticeView), in the app and in the share extension: what is sent to the bots goes to Anthropic, and what the owner says in a voice conversation goes to ElevenLabs |
 | 3.1.1 In-app purchase | No purchase in the app and no link or call to action to one. **Kept:** Settings → Subscription opens a managed account's billing page in Safari (ADR 234), shown only on a managed machine. The owner chose to keep it (2026-11-16). Review may reject such a link outside the US; then the row is hidden in the iOS app |
 | 4.8 Login services | No third-party or social login: sign-in is a passkey (or the demo code) on the user's own botdot |
 

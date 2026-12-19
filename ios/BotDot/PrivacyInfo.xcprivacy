@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- What this target collects and why (App Store privacy manifest, #1374). It tracks nobody. The messages, files and pictures sent to its bots go to the owner's botdot, under its account; the shared layer reads the times of the files in its own container (fstat, lstat), and it keeps the address and the notice in the App Group it shares with its share extension (UserDefaults, 1C8F.1). -->
+<!-- What this target collects and why (App Store privacy manifest, #1374). It tracks nobody. The messages, files and pictures sent to its bots go to the owner's botdot, under its account. In a voice conversation the microphone's audio goes from the phone to ElevenLabs' speech to text, with a single-use token the owner's botdot mints from the owner's own ElevenLabs key (ADR 328), and neither the app nor the botdot keeps it. The shared layer reads the times of the files in its own container (fstat, lstat), and it keeps the address and the notice in the App Group it shares with its share extension (UserDefaults, 1C8F.1). -->
 <plist version="1.0">
 <dict>
 	<key>NSPrivacyTracking</key>
@@ -22,6 +22,16 @@
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypePhotosorVideos</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array><string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string></array>
+		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeAudioData</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>
 			<true/>
 			<key>NSPrivacyCollectedDataTypeTracking</key>

@@ -458,8 +458,15 @@ class HomeStore(val api: Api) {
     /** The chat of the bot [botId], following this botdot's feed. [BotChat.stop] it when it is left. */
     fun chat(botId: String): BotChat = BotChat(scope, api, store, feed.events, botId, plans, reading)
 
+    // The Chief's drafts of this account, one per conversation, as Android's BotDotApp keeps them (#2449): a sign-in
+    // again, maybe another person's, starts with none (ADR 028).
+    private var chiefDrafts: ChiefDrafts<ChiefPicked>? = null
+
     /** The Chief's chat, following this botdot's feed. [ChiefDesk.stop] it when it is left. */
-    fun chief(chatId: String? = null): ChiefDesk = ChiefDesk(scope, api, store, feed.events, chatId, plans, reading)
+    fun chief(chatId: String? = null): ChiefDesk {
+        val drafts = chiefDrafts?.takeIf { it.isCurrent } ?: ChiefDrafts({ api }) { ChiefPicked() }.also { chiefDrafts = it }
+        return ChiefDesk(scope, api, store, feed.events, chatId, plans, reading, drafts)
+    }
 
     /** Home's first reads (FirstRunDesk): the front door's offers, What's new and the Chief's name, in this phone's [zone]. */
     fun firstRun(zone: String): FirstRunDesk = FirstRunDesk(api, scope, zone)

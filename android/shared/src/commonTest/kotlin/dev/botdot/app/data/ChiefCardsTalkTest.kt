@@ -132,7 +132,6 @@ class ChiefCardsTalkTest {
         assertEquals(0, line.yes)
         assertTrue(line.canDismiss)
         assertFalse(desk.choose(0, "Maybe"), "only its own answers")
-        Outbox.of("chief").untilFree() // one outbox for all the Chief's chats: another test's send still on its way would refuse this one
         assertTrue(desk.choose(0, "Yes"))
         val body = Api.JSON.parseToJsonElement(fake.bodiesOf("POST /chief/chats/c1/messages").single()).jsonObject
         assertEquals("Yes", body["text"]!!.jsonPrimitive.content)

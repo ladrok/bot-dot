@@ -67,6 +67,7 @@ test('the build run is told the ask, the answers and the kit as data, and knows 
   assert.match(system, /botdot\.save/);
   assert.match(system, /botdot\.load/);
   assert.match(system, /botdot\.onData/);
+  assert.doesNotMatch(system, /nothing reaches outside/);
   assert.match(system, /over https only/, 'it may reach the internet over https (ADR 363)');
   assert.match(system, /public https API that needs no key/);
   assert.match(system, /Never put a key, a token, a password/, 'and never holds a secret');

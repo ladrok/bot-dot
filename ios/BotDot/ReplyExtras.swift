@@ -3,8 +3,6 @@ import UIKit
 import BotdotShared
 
 extension EnvironmentValues {
-    /// "Open as document" tapped under a reply: the chat opens it in the viewer.
-    @Entry var openDocument: ((DocumentView.Opening) -> Void)? = nil
     /// botdot as the chat has it: what a Reconnect card's button calls.
     @Entry var replyApi: Api? = nil
 }

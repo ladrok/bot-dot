@@ -47,6 +47,7 @@ struct StorageView: View {
                 } else {
                     Text(s.total).font(.largeTitle.weight(.semibold)).listRowSeparator(.hidden)
                     if s.trail.isEmpty {
+                        if !s.bar.isEmpty { bar(s.bar).listRowSeparator(.hidden) }
                         groups(s)
                         if !s.largest.isEmpty { Section(tr("Largest")) { ForEach(s.largest, id: \.key) { row($0) } } }
                     } else {
@@ -113,33 +114,75 @@ struct StorageView: View {
         }
     }
 
-    private func row(_ r: StorageRow) -> some View {
-        Button {
-            if r.opens { model?.desk.open(name: r.into) }
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: r.dir ? "folder" : "doc").foregroundStyle(.secondary)
-                Text(r.name).lineLimit(1)
-                if let owner = r.owner { Text(owner).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
-                Spacer(minLength: 4)
-                ProgressView(value: Double(r.share)).frame(width: 40)
-                Text(Storage.shared.size(bytes: r.bytes)).font(.callout).foregroundStyle(.secondary).frame(minWidth: 64, alignment: .trailing)
-                if r.opens { Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary) }
+    /// The groups' bar, as Android's: each group's share of the total, in its colour.
+    private func bar(_ parts: [Storage.Part]) -> some View {
+        GeometryReader { g in
+            let all = parts.reduce(CGFloat(0)) { $0 + CGFloat(max($1.share, 0.004)) }
+            let room = max(0, g.size.width - CGFloat(parts.count - 1))
+            HStack(spacing: 1) {
+                ForEach(parts, id: \.id) { p in
+                    StorageView.color(p.id).frame(width: room * CGFloat(max(p.share, 0.004)) / all)
+                }
             }
         }
-        .buttonStyle(.plain)
-        .contextMenu {
-            if let w = r.`where` {
-                if !w.place.gone {
-                    Button { files = FilesPlace(owner: Storage.shared.ownerOf(p: w.place), name: "", place: Storage.shared.rootOf(p: w.place), path: model?.desk.filesFolder(r: r) ?? "") } label: {
-                        Label(tr("Open in Files"), systemImage: "folder")
-                    }
-                }
-                Button {
-                    if let model { asked = Asked(words: home.askChief(desk: model.desk, r: r)) }
-                } label: { Label(tr("Ask the Chief"), systemImage: "bubble.left") }
-                if r.deletable { Button(role: .destructive) { asking = r } label: { Label(tr("Delete…"), systemImage: "trash") } }
+        .frame(height: 24)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .accessibilityHidden(true)
+    }
+
+    /// A row: a folder that holds more opens, with its menu behind ⋯ and a long press when Files opens it; one that
+    /// opens nothing but has a menu opens it on a tap, as Android's.
+    @ViewBuilder
+    private func row(_ r: StorageRow) -> some View {
+        if r.opens {
+            HStack(spacing: 10) {
+                Button { model?.desk.open(name: r.into) } label: { rowLabel(r).contentShape(Rectangle()) }.buttonStyle(.plain)
+                if r.`where` != nil { dots(r) }
             }
+            .contextMenu { menu(r) }
+        } else if r.`where` != nil {
+            Menu { menu(r) } label: { HStack(spacing: 10) { rowLabel(r); ellipsis }.contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .accessibilityLabel(r.name)
+                .accessibilityHint(tr("More"))
+        } else {
+            rowLabel(r)
+        }
+    }
+
+    private func rowLabel(_ r: StorageRow) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: r.dir ? "folder" : "doc").foregroundStyle(.secondary)
+            Text(r.name).lineLimit(1)
+            if let owner = r.owner { Text(owner).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+            Spacer(minLength: 4)
+            ProgressView(value: Double(r.share)).frame(width: 40)
+            Text(Storage.shared.size(bytes: r.bytes)).font(.callout).foregroundStyle(.secondary).frame(minWidth: 64, alignment: .trailing)
+            if r.opens && r.`where` == nil { Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary) }
+        }
+    }
+
+    private var ellipsis: some View { Image(systemName: "ellipsis").frame(minWidth: 44, minHeight: 44) }
+
+    /// The ⋯ beside a row that opens and has a menu too.
+    private func dots(_ r: StorageRow) -> some View {
+        Menu { menu(r) } label: { ellipsis }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(tr("More"))
+    }
+
+    @ViewBuilder
+    private func menu(_ r: StorageRow) -> some View {
+        if let w = r.`where` {
+            if !w.place.gone {
+                Button { files = FilesPlace(owner: Storage.shared.ownerOf(p: w.place), name: "", place: Storage.shared.rootOf(p: w.place), path: model?.desk.filesFolder(r: r) ?? "") } label: {
+                    Label(tr("Open in Files"), systemImage: "folder")
+                }
+            }
+            Button {
+                if let model { asked = Asked(words: home.askChief(desk: model.desk, r: r)) }
+            } label: { Label(tr("Ask the Chief"), systemImage: "bubble.left") }
+            if r.deletable { Button(role: .destructive) { asking = r } label: { Label(tr("Delete…"), systemImage: "trash") } }
         }
     }
 

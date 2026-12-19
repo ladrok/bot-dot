@@ -414,6 +414,7 @@ struct RoomSettingsView: View {
                     ForEach(s.bots, id: \.id) { b in
                         botRow(b) { if b.removable { Button(tr("Remove")) { Task { await model.remove(b.id) } }.disabled(s.busy) } }
                     }
+                    if !s.addable.isEmpty { Text(tr("Add one of yours")).font(.subheadline).foregroundStyle(.secondary) }
                     ForEach(s.addable, id: \.id) { b in
                         botRow(b) { Button(tr("Add")) { Task { await model.add(b.id) } }.disabled(s.busy) }
                     }

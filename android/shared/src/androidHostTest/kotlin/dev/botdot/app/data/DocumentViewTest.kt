@@ -55,6 +55,23 @@ class DocumentViewTest {
         assertEquals(null, DocumentView.groupUpload("g1", "uploads/a/b.md"))
     }
 
+    @Test fun aFileOnTheOwnersOwnMessageOpensInTheViewerInEachChat() {
+        val viewer = listOf("document-viewer")
+        val both = listOf("document-viewer", "chat-attachments")
+        val sent = Attachment("notes.md", "uploads/2026-ab-notes.md")
+        assertEquals("a bot's chat: from its folder, by its name",
+            DocumentView.Opening("/bots/b1/path?path=uploads%2F2026-ab-notes.md", "notes.md", "Scout", "b1", "uploads/2026-ab-notes.md"),
+            DocumentView.ownBotFile(sent, "b1", "Scout", viewer))
+        assertEquals("no viewer: named only", null, DocumentView.ownBotFile(sent, "b1", "Scout", null))
+        assertEquals("a file named only", null, DocumentView.ownBotFile(Attachment("draft.md"), "b1", "Scout", viewer))
+        assertEquals(DocumentView.Opening("/chief/chats/c1/uploads/2026-ab-notes.md", "notes.md"), DocumentView.ownChiefFile(sent, "c1", both))
+        assertEquals("no chat yet", null, DocumentView.ownChiefFile(sent, null, both))
+        assertEquals("a server that doesn't serve them", null, DocumentView.ownChiefFile(sent, "c1", viewer))
+        assertEquals(DocumentView.Opening("/group-chats/g1/uploads/2026-ab-notes.md", "notes.md"), DocumentView.ownGroupFile(sent, "g1", both))
+        assertEquals(null, DocumentView.ownGroupFile(sent, "g1", viewer))
+        assertEquals("not one of botdot's copies", null, DocumentView.ownGroupFile(Attachment("x", "../g.json"), "g1", both))
+    }
+
     @Test fun aFileComesAsJsonAndAGoneOrOffOneThrowsItsStatus() = runBlocking {
         server.enqueue(json("""{"name":"report.md","size":42,"at":"2026-10-21T09:14:00.000Z","kind":"markdown","type":"text/markdown","truncated":false,"text":"# Hi\n<script>x</script>"}"""))
         val v = api.viewFile("/files/r1/report.md")

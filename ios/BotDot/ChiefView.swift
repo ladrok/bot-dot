@@ -34,6 +34,8 @@ struct ChiefView: View {
             } else { Color.clear }
         }
         .replyFiles(api: home.api, from: model?.state?.name ?? "", opening: $opening)
+        // A file the owner sent in this chat opens in the viewer from botdot's copy (#268).
+        .environment(\.ownFile) { [chat = model?.state?.chatId, home] in DocumentView.shared.ownChiefFile(f: $0, chatId: chat, features: home.store.version.value.value?.features) }
         .environment(\.bubbleMentions, model?.mentions)
         .markdownChat(kind: "chief", id: model?.state?.chatId, own: Mentions.shared.CHIEF)
         .modifier(NoticeOverlay(notice: said.text.isEmpty ? nil : said.text, count: said.count))

@@ -292,7 +292,8 @@ fun FileChip(name: String, note: String? = null, onDark: Boolean = false, onCard
 
 /**
  * Where a file the owner sent in a Chief chat or a group opens (#268): its address in the viewer, null for one botdot
- * doesn't serve. Those chats give it to their bubbles, from a server with `chat-attachments`.
+ * doesn't serve or from a server without `chat-attachments` ([DocumentView.ownChiefFile], [DocumentView.ownGroupFile]).
+ * Those chats give it to their bubbles.
  */
 val LocalOwnFiles = compositionLocalOf<((Attachment) -> String?)?> { null }
 

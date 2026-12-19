@@ -135,8 +135,8 @@ test('a pull request that changes the app builds it; a release is nightly, by ha
 });
 
 // The Mac app signed with the Developer ID and notarized (#1365, #2447, docs/release-signing.md): by desktop-release.yml's
-// mac-sign job, in the release environment, only on main and only the Mac builds; with no certificate the release still
-// goes out, signed ad hoc, as before.
+// mac-sign job, in the release environment, only on main and only the Mac builds; with a secret missing it fails and
+// nothing is published.
 test('a release on main signs the Mac builds with the Developer ID and has Apple notarize the .app and the .dmg', () => {
   const release = workflow('desktop-release.yml');
   const job = release.jobs['mac-sign'];
@@ -154,7 +154,13 @@ test('a release on main signs the Mac builds with the Developer ID and has Apple
     '${{ secrets.APPLE_TEAM_ID }}', '${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}', '${{ secrets.APP_STORE_CONNECT_KEY }}',
     '${{ secrets.APP_STORE_CONNECT_KEY_ID }}', '${{ secrets.MAC_DEVELOPER_ID_P12 }}', '${{ secrets.MAC_DEVELOPER_ID_P12_PASSWORD }}',
   ]);
-  assert.match(id.run, /^\s*if \[ -z "\$P12" \]; then echo "::warning::[^\n]*exit 0; fi$/m, 'no certificate: signed ad hoc, as before, and said so');
+  // Every secret, the certificate's included, or the job fails: a release from main is never shipped ad hoc.
+  const named = [...id.run.matchAll(/\b([A-Z_0-9]+)=([A-Z_0-9]+)\b/g)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(named.map(([, secret]) => `\${{ secrets.${secret} }}`).sort(), Object.values(id.env).sort(), 'every secret checked, by its own name');
+  for (const [name, secret] of named) assert.equal(id.env[name], `\${{ secrets.${secret} }}`, name);
+  assert.match(id.run, /\[ -n "\$\{!NAME\}" \] \|\| MISSING="\$MISSING \$\{PAIR#\*=\}"/);
+  assert.match(id.run, /echo "::error::The release environment lacks\$MISSING[^\n]*"\n\s*exit 1\n/);
+  assert.doesNotMatch(id.run, /exit 0|::warning::/, 'no way out but signed');
   assert.match(id.run, /security create-keychain -p "\$KEYCHAIN_PASSWORD" "\$KEYCHAIN"/, 'a keychain of this run only');
   assert.match(id.run, /Developer ID Application: \.\* \(\$TEAM_ID\)/, 'the team’s Developer ID Application identity');
   assert.match(id.run, /\(umask 077 && printf '%s\\n' "\$KEY" > "\$KEY_PATH"\)/, 'the .p8 in a mode-0600 file');
@@ -163,7 +169,7 @@ test('a release on main signs the Mac builds with the Developer ID and has Apple
   assert.equal(job.outputs.signed, '${{ steps.developer-id.outputs.signed }}');
 
   const sign = step('Sign and notarize');
-  assert.equal(sign.if, "env.MAC_SIGNED == 'true'");
+  assert.equal(sign.if, undefined, 'no secret, no release: never skipped');
   const run = sign.run;
   const at = (re) => { const m = re.exec(run); assert.ok(m, String(re)); return m.index; };
   // Inside out: every other Mach-O file (Lima's limactl) keeping its entitlements, then the app with Entitlements.plist.
@@ -182,11 +188,31 @@ test('a release on main signs the Mac builds with the Developer ID and has Apple
   assert.match(run, /xcrun notarytool submit "\$1" [^\n]*--wait [^\n]*--output-format json/);
   assert.match(run, /if \[ "\$STATUS" != Accepted \]; then/, 'only Accepted passes');
   assert.match(run, /echo "notarytool: the \$2 is \$\{STATUS:-not submitted\}"/, 'what the run logs');
-  assert.match(run, /spctl --assess --type execute/);
-  assert.match(run, /spctl --assess --type open --context context:primary-signature/);
   assert.match(run, /touch "\$OUT\/\$BUILD\.signed"/, 'the publish job learns it');
   assert.equal(step('Forget the Developer ID').if, "always() && env.DEVELOPER_ID_KEYCHAIN != ''");
+
+  // What ships is checked as it is uploaded: the .dmg, and the .app inside it and inside the .app.tar.gz.
+  const check = step('Check what ships');
+  const names = job.steps.map((st) => st.name || st.uses);
+  assert.ok(names.indexOf('Sign and notarize') < names.indexOf('Check what ships'));
+  assert.ok(names.indexOf('Check what ships') < names.findIndex((n) => /upload-artifact/.test(n)), 'checked before it is uploaded');
+  assert.equal(check.if, undefined);
+  assert.equal(check.env, undefined, 'no secret');
+  for (const re of [
+    /codesign --verify --strict --verbose=2 "\$DMG"/,
+    /xcrun stapler validate "\$DMG"/,
+    /gatekeeper --type open --context context:primary-signature "\$DMG"/,
+    /codesign --verify --deep --strict --verbose=2 "\$1"/,
+    /\^Authority=Developer ID Application: /,
+    /grep -q '\^CodeDirectory \.\*flags=\.\*\(runtime\)'/,
+    /xcrun stapler validate "\$1"/,
+    /gatekeeper --type execute "\$1"/,
+    /grep -q 'source=Notarized Developer ID'/,
+    /app "\$MOUNT\/botdot\.app"/,
+    /tar -xzf "signed\/botdot-\$VERSION-\$BUILD\.app\.tar\.gz" -C "\$UPDATE"\n\s*app "\$UPDATE\/botdot\.app"/,
+  ]) assert.match(check.run, re);
   const upload = job.steps.find((st) => /upload-artifact/.test(st.uses || ''));
+  assert.equal(upload.if, undefined);
   assert.equal(upload.with.name, 'signed-${{ matrix.build }}-${{ github.run_id }}-${{ github.run_attempt }}');
 
   // publish takes the signed builds in place of the ad hoc ones, before the update key signs the .app.tar.gz.

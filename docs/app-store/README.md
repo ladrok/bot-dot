@@ -4,7 +4,7 @@ How the iOS app ([ADR 242](../adr/242-the-ios-app-is-native-swiftui-on-the-andro
 
 | File | What |
 | --- | --- |
-| [listing-en.md](listing-en.md), [listing-pl.md](listing-pl.md) | The App Store listing texts, English and Polish |
+| [listing-en.md](listing-en.md), `listing-<lang>.md` | The App Store listing texts: English, and one translation for each language the app speaks (step 7) |
 | [connect-answers.md](connect-answers.md) | The answers for App Store Connect: App Privacy, age rating, App Review Information, export compliance, the EU trader status |
 
 The privacy policy and the account deletion page are the site's: `https://botdot.app/privacy` and `https://botdot.app/account-deletion`.
@@ -25,7 +25,26 @@ The upload workflow, its script, the export compliance key and the key's section
 4. **Create the app.** App Store Connect → Apps → + → New App: iOS, name `botdot`, primary language English (U.S.), bundle id `app.botdot`, SKU `botdot-ios`, full access.
 5. **First build.** Run the iOS release workflow (step "Upload" above). After Apple's processing (10 to 30 minutes) it shows under TestFlight → iOS builds.
 6. **Internal testers.** TestFlight → Internal Testing → + → a group "Team", automatic distribution on, add yourself. Install TestFlight on the iPhone and accept the invite. Every later upload reaches the group by itself.
-7. **Store listing.** App Store → the version → paste [listing-en.md](listing-en.md); add the Polish localisation with [listing-pl.md](listing-pl.md). Category: Productivity (secondary: Business). Screenshots: 6.9-inch iPhone (1320 × 2868), 3 to 10, from the app on the demo server; **the owner approves them before they are uploaded**.
+7. **Store listing.** App Store → the version → paste [listing-en.md](listing-en.md); add a localisation for each other listing (App Information → Localizable Information → +, then the version's page in that language). Category: Productivity (secondary: Business). Screenshots: 6.9-inch iPhone (1320 × 2868), 3 to 10, from the app on the demo server; **the owner approves them before they are uploaded**.
+
+   Each file and the App Store Connect locale it goes in:
+
+   | File | Locale |
+   | --- | --- |
+   | [listing-en.md](listing-en.md) | `en-US` (primary) |
+   | [listing-de.md](listing-de.md) | `de-DE` |
+   | [listing-es.md](listing-es.md) | `es-ES` |
+   | [listing-fr.md](listing-fr.md) | `fr-FR` |
+   | [listing-id.md](listing-id.md) | `id` |
+   | [listing-it.md](listing-it.md) | `it` |
+   | [listing-ja.md](listing-ja.md) | `ja` |
+   | [listing-ko.md](listing-ko.md) | `ko` |
+   | [listing-nl.md](listing-nl.md) | `nl-NL` |
+   | [listing-pl.md](listing-pl.md) | `pl` |
+   | [listing-pt-BR.md](listing-pt-BR.md) | `pt-BR` |
+   | [listing-ru.md](listing-ru.md) | `ru` |
+   | [listing-tr.md](listing-tr.md) | `tr` |
+   | [listing-zh-Hans.md](listing-zh-Hans.md) | `zh-Hans` |
 8. **App Privacy, age rating, trader status.** As [connect-answers.md](connect-answers.md) says. The EU trader / non-trader declaration (Digital Services Act) is the owner's own: App Store Connect asks it once per account under Business.
 9. **App Review Information.** The demo server and its demo code, and the notes in [connect-answers.md](connect-answers.md#app-review-information). The owner types the demo code into App Store Connect himself; it is not kept in this repository or in botdot's Vault.
 10. **Submit for review.** Add the build to the version, Add for Review, Submit. A first review takes one to three days. Release: manual, so the owner picks the moment.

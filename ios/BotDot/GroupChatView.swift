@@ -5,8 +5,8 @@ import BotdotShared
 /// its head beside it; a member's name opens its chat, and its step line and footer say what it did and how long. A
 /// tapped answer has the question it answers above it; under the owner's message, who had nothing to add and who got no
 /// turn. At the end: the replies being written, the line that the group stopped with "Go on" and "Stop here", one line
-/// per member at work with one "Stop all", the heads of who is next, and the messages that wait with "Take back". The
-/// title opens the members panel: its name, members, notes.
+/// per member at work with one "Stop all", the heads of who is next, and the messages that wait with "Take back" and,
+/// while a busy member can still read them, "Steer". The title opens the members panel: its name, members, notes.
 struct GroupChatView: View {
     let name: String
     let figure: FigureDef?
@@ -177,8 +177,12 @@ struct GroupChatView: View {
         ForEach(s.waiting, id: \.message.id) { w in
             VStack(alignment: .trailing, spacing: 4) {
                 Mine(text: w.message.text, files: w.message.attachments, waiting: true)
-                Text(w.words).font(.caption).foregroundStyle(.secondary)
-                Button(tr("Take back")) { model.takeBack(w.message) }.font(.caption)
+                HStack {
+                    Text(w.words).foregroundStyle(.secondary)
+                    if w.steerable { Button(tr("Steer")) { model.steer(w.message) } }
+                    Button(tr("Take back")) { model.takeBack(w.message) }
+                }
+                .font(.caption)
                 FaintLines(lines: w.noTurn, alignment: .trailing)
             }
             .frame(maxWidth: .infinity, alignment: .trailing)

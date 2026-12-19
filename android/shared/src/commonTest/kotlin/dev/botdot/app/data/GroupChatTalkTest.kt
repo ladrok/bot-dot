@@ -323,6 +323,25 @@ class GroupChatTalkTest {
         assertEquals(2, folds.map { it.key }.toSet().size, "each ask its own key")
     }
 
+    @Test fun aRepliesFilePathsOpenWhereBotdotHasTheViewer() = runTest {
+        val failed = """{"type":"reply","id":"r2","at":"2026-11-14T09:02:00Z","run":{"id":"r2","botId":"b2","status":"error","error":"Broke","startedAt":"2026-11-14T09:02:00Z","groupMessageId":"m1"}}"""
+        val fake = FakeBotdot { a ->
+            when (a.path) {
+                "/group-chats/g1/chat" -> 200 to page(listOf(message("m1", "Ship it?", "2026-11-14T09:00:00Z"), reply("r1", "b1", "See out/report.md", "2026-11-14T09:01:00Z"), failed, reply("r3", "", "See a.md", "2026-11-14T09:03:00Z")))
+                else -> 404 to "{}"
+            }
+        }
+        val (store, chat) = chat(fake, listOf(DocumentView.FEATURE))
+        chat.start()
+        until("the replies are in") { chat.state.value.rows.count { it.reply != null } == 3 }
+        val (done, broke, nobody) = chat.state.value.rows.mapNotNull { it.reply }
+        assertTrue(done.paths, "a reply's paths open in the viewer")
+        assertFalse(broke.paths, "a reply that failed has no paths to open")
+        assertFalse(nobody.paths, "a reply of no bot has no folder to open them from")
+        store.version.set(VersionInfo(features = emptyList()))
+        until("a botdot without the viewer") { chat.state.value.rows.mapNotNull { it.reply }.none { it.paths } }
+    }
+
     @Test fun aSendThatEndsAfterTheChatWasLeftFollowsNoRun() = runTest {
         val answer = CompletableDeferred<Unit>()
         var sent = false

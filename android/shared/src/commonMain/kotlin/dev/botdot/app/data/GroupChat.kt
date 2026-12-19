@@ -73,6 +73,8 @@ class GroupReplyView(
     val screenshots: Boolean = false,
     /** "Open as document" can stand under its reply (#348): botdot exports documents; whether it is long is [DocumentExport.isDocument]'s. */
     val document: Boolean = false,
+    /** Each file path in its reply opens in the viewer from its member's folder, and a long press offers Open and Copy path (#251): botdot has the viewer, and the reply its member. */
+    val paths: Boolean = false,
 )
 
 /**
@@ -884,6 +886,7 @@ class GroupChat(
             screenshots = r.screenshots > 0 && !r.isRunning,
             document = r.status == "success" && DocumentExport.shows(features),
             asked = askedOf(r, bots),
+            paths = r.status == "success" && r.botId.isNotBlank() && DocumentView.shows(features),
         )
     }
 

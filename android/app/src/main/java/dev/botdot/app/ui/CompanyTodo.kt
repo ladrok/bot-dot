@@ -74,8 +74,6 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.botdot.app.data.Bot
-import dev.botdot.app.data.BotRef
-import dev.botdot.app.data.ChatHit
 import dev.botdot.app.data.Company
 import dev.botdot.app.data.Decision
 import dev.botdot.app.data.I18n
@@ -271,11 +269,11 @@ private fun SwipeRow(swipes: ProjectTodo.Swipes, done: Boolean, deleteWords: Str
 @Composable
 private fun TodoResult(ui: CompanyUi, c: Company, res: ProjectTodo.Result, ways: CompanyWays) {
     val p = LocalPaper.current
-    val open: (() -> Unit)? = when (res.kind) {
-        "file" -> c.folder?.let { f -> { ways.onFolderFile(f.name, res.ref) } }
-        // the chat of the bot that made the run (the item's bot may be another, or none); no bot said, no tap target
-        "run" -> res.bot?.let { b -> { ui.app.jump = ChatHit(runId = res.ref, bot = BotRef(id = b)); ways.onBot(b) } }
-        else -> null
+    val open: (() -> Unit)? = when (val o = ProjectTodo.opens(res, c.folder?.name)) {
+        is ProjectTodo.Opens.File -> { { ways.onFolderFile(o.folder, o.path) } }
+        // the chat of the bot that made the run (the item's bot may be another, or none)
+        is ProjectTodo.Opens.Run -> { { ui.app.jump = o.hit; ways.onBot(o.bot) } }
+        null -> null
     }
     val icon = if (res.kind == "run") Icons.Filled.PlayArrow else Icons.Filled.Description
     Row(Modifier.heightIn(min = if (open != null) 44.dp else 0.dp).then(if (open != null) Modifier.clickable(onClickLabel = ProjectTodo.resultOpenWords(res), onClick = open) else Modifier),

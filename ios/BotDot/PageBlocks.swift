@@ -48,7 +48,7 @@ struct PageBlockView: View {
         case "kpi":
             card { Kpi(b: b, color: own, compact: false) }
         case "chart":
-            card { ChartBlock(b: b, color: own, tall: true) }
+            card { ChartBlock(b: b, color: own, axes: true) }
         case "status":
             StatusPill(text: b.text ?? "", level: b.level)
         case "callout":

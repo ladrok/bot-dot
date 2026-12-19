@@ -94,6 +94,19 @@ class HomeState(
     /** The project of the bot a row is about, whose small square stands at its end (#841); null for none. */
     fun projectOf(w: Waiting): Spaces.Space? = w.bot?.let { spaceOfBot[it] }
 
+    /** What Home's tiles say after a tap ([HomeTileTaps.words]); set by [HomeStore.watch], as [chiefFresh]. */
+    var tileWords: TileWords = TileWords()
+        internal set
+    private val pendingTiles: Set<String> by lazy { dashboard?.pending.orEmpty().map { it.id }.toSet() }
+    /** A tile on Home's page waits for the owner's OK: it is drawn faded, and a tap is for Needs you. */
+    fun tileWaits(t: Tile): Boolean = t.id in pendingTiles
+    /** The line under a tile on Home's page ([BoardKit.note]): that it waits, what a tap just said, or that it couldn't update. */
+    fun tileNote(t: Tile): String? = BoardKit.note(t, tileWaits(t), tileWords.said[t.id])
+    /** A button tile that just worked: it pops once. */
+    fun tilePopped(t: Tile): Boolean = t.id in tileWords.popped
+    /** A switch tile, toggled by a tap: it is a switch to VoiceOver, on or off. */
+    fun tileToggles(t: Tile): Boolean = BoardTap.actsInPlace(t) && t.look?.tap == "toggle"
+
     /** The pinned bots and groups in one order (`pins-shared`). */
     val shared: Boolean get() = hasPinsShared(version?.features)
     /** The rows, in the owner's order: [ListLayout.Rows]; a folded category shows its heading alone. */
@@ -393,6 +406,12 @@ class HomeStore(val api: Api) {
     private val connects = MutableStateFlow<Map<String, NeedsRows.Step>>(emptyMap())
 
     /**
+     * The taps on the tiles of the iPad's Home page (ADR 283, Android's homeTap), and the tile the Board is to show when
+     * it opens (HomeTileTaps).
+     */
+    val tileTaps = HomeTileTaps(scope, api, store)
+
+    /**
      * A missing app's button on a Needs you row ([Waiting.act]), as Android's ConnectAsks: Open Apps, or Connect on a
      * botdot without connect cards, leaves the Apps screen to the app ([NeedsRows.Press.Apps]). Connect asks botdot for
      * the app's sign-in page ([NeedsRows.Press.Page], for the browser) and waits for it there; an app with no sign-in is
@@ -485,8 +504,8 @@ class HomeStore(val api: Api) {
         val chief = combine(store.chief.value, store.chiefName, combine(folded, languageNow) { f, _ -> f }, homeTab, feed.state) { c, n, f, t, fs -> ChiefPart(c, n, f, t, fs == Feed.State.Retrying) }
         // The projects (a team chat's key waits on its team), the turns at work, the catch-up line's state and "Waiting on me".
         val projects = combine(store.version.value, store.projectList, store.company.value) { v, list, c -> Spaces.projects(v?.features, list, c?.company) }
-        val needs = combine(store.needs.value, connects) { n, c -> n to c }
-        val more = combine(projects, store.turnLines.value, kept, waitingOnly, needs) { p, t, k, w, (n, c) -> More(p, t, k, w, ProjectUpdateCard.waiting(n), n?.asks, c) }
+        val needs = combine(store.needs.value, connects, tileTaps.words) { n, c, words -> Triple(n, c, words) }
+        val more = combine(projects, store.turnLines.value, kept, waitingOnly, needs) { p, t, k, w, (n, c, words) -> More(p, t, k, w, ProjectUpdateCard.waiting(n), n?.asks, c, words) }
         // What Android's Home says went wrong: reading the bots.
         combine(parts, store.waiting, store.lines.lines, combine(store.bots.error, signIn) { e, s -> e to s }, combine(chief, more) { c, m -> c to m }) { p, w, l, (e, s), (ch, m) ->
             val (c, n, f, tab, off) = ch
@@ -495,7 +514,7 @@ class HomeStore(val api: Api) {
                 signInNeeded = s != null && s == api.baseUrl.trimEnd('/'), chiefName = n, chiefUnread = c?.unread ?: 0, chiefBusy = c?.busy == true, folded = f,
                 projects = m.projects, turnLines = m.turns, catchUpLine = c?.catchUp, kept = m.kept, waitingOnly = m.waitingOnly, cards = m.cards)
                 .also { it.unreachable = off }
-                .also { it.chiefFresh = c?.chats?.firstOrNull { chat -> chat.unread > 0 }?.id; it.homeTab = tab; it.language = languageNow.value; it.asks = m.asks; it.connects = m.connects }
+                .also { it.chiefFresh = c?.chats?.firstOrNull { chat -> chat.unread > 0 }?.id; it.homeTab = tab; it.language = languageNow.value; it.asks = m.asks; it.connects = m.connects; it.tileWords = m.words }
         }.collect { onChange(it) }
     }
 
@@ -503,7 +522,7 @@ class HomeStore(val api: Api) {
     private data class ChiefPart(val chat: ChiefOverview?, val name: String, val folded: Set<String>, val tab: HomeTab, val unreachable: Boolean)
 
     private class More(val projects: List<Company>, val turns: Map<String, TurnLine>, val kept: CatchUp.Kept, val waitingOnly: Boolean, val cards: Map<String, String>?,
-                       val asks: List<Ask>?, val connects: Map<String, NeedsRows.Step>)
+                       val asks: List<Ask>?, val connects: Map<String, NeedsRows.Step>, val words: TileWords)
 
     private val moveLock = Mutex()
 

@@ -14,7 +14,7 @@ struct SuggestedTeamCard: View {
         let color = ManyProjects.shared.suggestedColor(c: project, s: suggested)
         HStack(spacing: 12) {
             Group {
-                if let figure { FigureView(drawing: FigurePaint.shared.figure(def: figure, color: color, state: "idle", outfit: nil, dark: Look.dark)) }
+                if let figure { BotFigureView(def: figure, color: color, state: "idle", outfit: nil, dark: Look.dark) }
                 else { Circle().fill(ContactRow.tint(color)) }
             }
             .frame(width: 40, height: 40)

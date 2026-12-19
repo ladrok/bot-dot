@@ -217,7 +217,7 @@ struct EmptyChatView<Box: View>: View {
         VStack(spacing: 0) {
             Spacer()
             if let figure {
-                FigureView(drawing: FigurePaint.shared.figure(def: figure, color: color, state: state, outfit: outfit, dark: true))
+                BotFigureView(def: figure, color: color, state: state, outfit: outfit, dark: true)
                     .frame(width: 56, height: 56)
             }
             Text(name).font(.title3.weight(.semibold)).multilineTextAlignment(.center)

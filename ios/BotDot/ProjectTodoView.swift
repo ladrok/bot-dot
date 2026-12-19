@@ -11,6 +11,9 @@ struct TodoPanelView: View {
     let model: ProjectModel
     /// On the canvas, where tiles move: its rows are not swiped (ProjectTodo.swipes).
     var canvas = false
+    /// The project's folder, where a result's file opens; nil, a file is named only.
+    let folder: String?
+    let onResult: (ProjectTodo.Opens) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -27,7 +30,7 @@ struct TodoPanelView: View {
                 .pickerStyle(.segmented)
             }
             if let plan = panel.plan { PlanCardView(plan: plan, rows: panel.planRows, model: model) }
-            ForEach(panel.rows, id: \.todo.id) { r in TodoRowView(row: r, full: panel.full, canvas: canvas, forBots: panel.forBots, figure: figure, model: model) }
+            ForEach(panel.rows, id: \.todo.id) { r in TodoRowView(row: r, full: panel.full, canvas: canvas, forBots: panel.forBots, figure: figure, model: model, folder: folder, onResult: onResult) }
             AddTodoRow(full: panel.full, forBots: panel.forBots, adding: adding, figure: figure, model: model)
             if let decisions = panel.decisions { DecisionsView(decisions: decisions, ongoing: panel.ongoing, model: model) }
         }
@@ -100,6 +103,8 @@ private struct TodoRowView: View {
     let forBots: [Bot]
     let figure: FigureDef?
     let model: ProjectModel
+    let folder: String?
+    let onResult: (ProjectTodo.Opens) -> Void
     @State private var editing = false
     @State private var typed = ""
     @State private var picking = false
@@ -138,6 +143,9 @@ private struct TodoRowView: View {
                         .accessibilityAction(named: tr("Edit")) { if canEdit { typed = t.text; editing = true } }
                     // Who added, edited or ticked it, when that was not the owner (#1887).
                     if let by = row.by { Text(by).font(.caption).foregroundStyle(.tertiary).lineLimit(1) }
+                    // What the bot or the Chief recorded (ADR 286): its note, plain text, and what came out of it as a tap target.
+                    if !row.note.isEmpty { Text(row.note).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
+                    if let res = row.result { TodoResultView(result: res, opens: ProjectTodo.shared.opens(r: res, folder: folder), onOpen: onResult) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if row.hold == .done {
@@ -193,6 +201,31 @@ private struct TodoRowView: View {
         busy = true
         let words = typed
         Task { if await model.editTodo(t.id, text: words) { editing = false }; busy = false }
+    }
+}
+
+/// What came out of an item (ADR 286, Android's TodoResult): a file opens in Files over the project's folder, a run in the chat
+/// of the bot that made it; a card, or what has nowhere to open, is named only.
+private struct TodoResultView: View {
+    let result: ProjectTodo.Result
+    let opens: ProjectTodo.Opens?
+    let onOpen: (ProjectTodo.Opens) -> Void
+
+    var body: some View {
+        if let opens {
+            Button { onOpen(opens) } label: { label.underline() }
+                .tint(.primary).frame(minHeight: 44)
+                .accessibilityLabel(ProjectTodo.shared.resultOpenWords(r: result))
+        } else {
+            label
+        }
+    }
+
+    private var label: some View {
+        Label { Text(ProjectTodo.shared.resultWords(r: result)).lineLimit(1) } icon: {
+            Image(systemName: result.kind == "run" ? "play.fill" : "doc.text").foregroundStyle(.secondary)
+        }
+        .font(.caption)
     }
 }
 

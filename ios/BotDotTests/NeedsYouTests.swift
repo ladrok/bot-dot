@@ -23,6 +23,34 @@ final class NeedsYouTests: XCTestCase {
         XCTAssertNil(url)
     }
 
+    /// The app switcher's cover (#2462) stays while any place holds a secret, until the last lets go.
+    func testTheSecretsCoverCountsEachPlaceThatHoldsASecret() {
+        let secrets = Secrets()
+        secrets.hold()
+        secrets.hold()
+        XCTAssertEqual(secrets.held, 2)
+        secrets.release()
+        XCTAssertEqual(secrets.held, 1, "one place still holds one")
+        secrets.release()
+        XCTAssertEqual(secrets.held, 0)
+    }
+
+    /// The cover is a window of its own over the scene, raised and taken down again.
+    func testTheCoverIsAWindowOverTheScene() throws {
+        let cover = CoverWindow()
+        cover.show(true) // no scene yet: nothing to cover
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let before = scene.windows.count
+        cover.scene = scene
+        cover.show(true)
+        XCTAssertEqual(scene.windows.count, before + 1)
+        let raised = try XCTUnwrap(scene.windows.last)
+        XCTAssertGreaterThan(raised.windowLevel, .alert)
+        XCTAssertFalse(raised.isHidden)
+        cover.show(false)
+        XCTAssertTrue(raised.isHidden, "active again: the cover goes")
+    }
+
     func testSeveralQuestionsAreOneMessageAsOnAndroid() {
         XCTAssertEqual(NeedsDeskKt.questionsAnswer(questions: ["Which day?"], answers: [""]), "Which day?\n→ –")
     }

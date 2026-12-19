@@ -252,6 +252,22 @@ object ProjectTodo {
         }
     }
 
+    /** Where a tap on a result goes (ADR 286): a [File] opens in Files over the project's folder, a [Run] in the chat of the bot that made it. */
+    sealed class Opens {
+        data class File(val folder: String, val path: String) : Opens()
+        data class Run(val bot: String, val runId: String) : Opens() {
+            /** The chat opens at the run (ChatJump). */
+            val hit: ChatHit get() = ChatHit(runId = runId, bot = BotRef(id = bot))
+        }
+    }
+
+    /** What a tap on [r] opens: null for a card (named only), a file of a project with no folder, and a run no bot is said to have made. */
+    fun opens(r: Result, folder: String?): Opens? = when (r.kind) {
+        "file" -> folder?.let { Opens.File(it, r.ref) }
+        "run" -> r.bot?.let { Opens.Run(it, r.ref) }
+        else -> null
+    }
+
     /** What a result button says: the file's name, the card's title, or "Run". */
     fun resultWords(r: Result): String = r.name.ifEmpty { tr("Run") }
 

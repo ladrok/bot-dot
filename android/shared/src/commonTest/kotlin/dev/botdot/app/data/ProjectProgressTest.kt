@@ -82,6 +82,17 @@ class ProjectProgressTest {
         assertEquals("Open q3.md", ProjectTodo.resultOpenWords(ProjectTodo.Result("file", "reports/q3.md", "q3.md")))
     }
 
+    @Test fun aFileOpensOverTheFolderARunInTheChatOfTheBotThatMadeItACardNowhere() {
+        val file = ProjectTodo.Result("file", "reports/q3.md", "q3.md")
+        assertEquals(ProjectTodo.Opens.File("acme", "reports/q3.md"), ProjectTodo.opens(file, "acme"))
+        assertNull(ProjectTodo.opens(file, null), "a project with no folder: no tap target")
+        val run = ProjectTodo.opens(ProjectTodo.Result("run", "r1", "", "b2"), "acme") as ProjectTodo.Opens.Run
+        assertEquals("b2", run.bot)
+        assertEquals(ChatHit(runId = "r1", bot = BotRef(id = "b2")), run.hit, "the chat opens at the run")
+        assertNull(ProjectTodo.opens(ProjectTodo.Result("run", "r2", ""), "acme"), "no bot said: no chat to open")
+        assertNull(ProjectTodo.opens(ProjectTodo.Result("card", "k1", "Open issues"), "acme"), "a card is named only")
+    }
+
     // ---------- the overview's working row ----------
 
     @Test fun aWorkingTodoRowIsDrawnAndOpenedAsWhoIsDoingIt() {

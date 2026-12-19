@@ -153,7 +153,7 @@ struct OverviewHead: View {
             case .of(let o): ProjectHead(bot: o.bot, figure: figure, size: 28)
             case .chief:
                 if let figure {
-                    FigureView(drawing: FigurePaint.shared.figure(def: figure, color: ChiefColorKt.CHIEF_COLOR, state: e.state == "working" ? "working" : "idle", outfit: FigureDef.companion.CHIEF, dark: Look.dark))
+                    BotFigureView(def: figure, color: ChiefColorKt.CHIEF_COLOR, state: e.state == "working" ? "working" : "idle", outfit: FigureDef.companion.CHIEF, dark: Look.dark)
                 } else {
                     Circle().fill(ContactRow.tint(ChiefColorKt.CHIEF_COLOR))
                 }

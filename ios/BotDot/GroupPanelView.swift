@@ -36,7 +36,7 @@ struct GroupPanelView: View {
                         ForEach(s.members, id: \.id) { b in
                             HStack(spacing: 10) {
                                 if let figure {
-                                    FigureView(drawing: FigurePaint.shared.figure(def: figure, color: b.color, state: b.state, outfit: b.outfit, dark: Look.dark)).frame(width: 32, height: 32)
+                                    BotFigureView(def: figure, color: b.color, state: b.state, outfit: b.outfit, dark: Look.dark).frame(width: 32, height: 32)
                                 }
                                 Text(b.name).lineLimit(1)
                                 Spacer()
@@ -120,24 +120,26 @@ struct GroupPanelView: View {
     }
 }
 
-/// The bots that can join, to tick; Add saves them, up to what the group holds.
+/// The bots that can join, to tick, with a search past eight of them; Add saves them, up to what the group holds.
 private struct AddBots: View {
     let model: GroupChatModel
     let figure: FigureDef?
     @State private var picked: [String] = []
+    @State private var query = ""
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
+        let addable = model.state?.addable ?? []
         NavigationStack {
             List {
-                ForEach(model.state?.addable ?? [], id: \.id) { b in
+                ForEach(GroupMaker.shared.matching(bots: addable, query: query), id: \.id) { b in
                     let on = picked.contains(b.id)
                     Button {
                         if on { picked.removeAll { $0 == b.id } } else if picked.count < room { picked.append(b.id) }
                     } label: {
                         HStack(spacing: 10) {
                             if let figure {
-                                FigureView(drawing: FigurePaint.shared.figure(def: figure, color: b.color, state: b.state, outfit: b.outfit, dark: Look.dark)).frame(width: 32, height: 32)
+                                BotFigureView(def: figure, color: b.color, state: b.state, outfit: b.outfit, dark: Look.dark).frame(width: 32, height: 32)
                             }
                             Text(b.name).foregroundStyle(.primary)
                             Spacer()
@@ -146,6 +148,7 @@ private struct AddBots: View {
                     }
                 }
             }
+            .modifier(PickerSearch(shows: GroupMaker.shared.searches(count: Int32(addable.count)), query: $query))
             .navigationTitle(model.state?.group.map { $0.team != nil ? tr("Add to {team}", ["team": $0.name]) : tr("Add a bot") } ?? tr("Add a bot"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

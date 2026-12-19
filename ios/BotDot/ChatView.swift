@@ -116,7 +116,7 @@ struct ChatView: View {
             Button { if beside?.toggle(botId) != true { settings = true } } label: {
                 HStack(spacing: 6) {
                     if let figure, let bot = model.state?.bot {
-                        FigureView(drawing: FigurePaint.shared.figure(def: figure, color: bot.color, state: bot.state, outfit: bot.outfit, dark: true))
+                        BotFigureView(def: figure, color: bot.color, state: bot.state, outfit: bot.outfit, dark: true)
                             .frame(width: 24, height: 24)
                     }
                     Text(model.state?.bot?.name ?? name).font(.headline).lineLimit(1)
@@ -175,7 +175,7 @@ struct ChatView: View {
                                 .viewReply(ViewReply(s.viewChat, id: r.run.id, bot: botId) { await model.sendView($0, $1) })
                                 .contextMenu {
                                     RunMenu(view: r, replies: model.replies(r.run.id), onReply: { model.replyTo(r.run.id); focused = true },
-                                            onQuote: { model.quote($0, source: s.bot?.name ?? name) }, onDetails: { details[r.run.id, default: 0] += 1 })
+                                            source: s.bot?.name ?? name, onQuote: { model.quote($0, source: s.bot?.name ?? name) }, onDetails: { details[r.run.id, default: 0] += 1 })
                                 }
                                 .modifier(Marked(on: marked == r.run.id))
                                 .id(r.run.id)
@@ -200,6 +200,7 @@ struct ChatView: View {
             .scrollDismissesKeyboard(.interactively)
             .refreshable { await model.refresh() }
             // A project update's row that points to this chat reads Reply: to the newest message and the box.
+            .passageSheet() // "Select text" on a message's long press: a passage of it quoted
             .environment(\.chatHere, ChatHere(route: "bot/\(botId)") { source, text in model.quote(text, source: source); toEnd(scroll); focused = true })
             .overlay(alignment: .bottomTrailing) {
                 if !atBottom {
@@ -290,11 +291,13 @@ struct ChatView: View {
 }
 
 /// A run's long press (Android's RunBlock): Reply to this task, where the botdot takes replies; Details, its steps
-/// unfolded; Quote its reply into the box (Quote), and Copy it.
+/// unfolded; Quote its reply into the box (Quote), Select text to quote a passage of it, and Copy it.
 struct RunMenu: View {
     let view: RunView
     let replies: Bool
     let onReply: () -> Void
+    /// Whose reply it is, over a passage quoted from it: the bot's name.
+    var source = ""
     var onQuote: (String) -> Void = { _ in }
     /// Details: its steps unfold, where it has a step line.
     var onDetails: () -> Void = {}
@@ -305,6 +308,7 @@ struct RunMenu: View {
         if view.steps != nil { Button(action: onDetails) { Label(tr("Details"), systemImage: "chevron.down") } }
         if let reply = view.reply, !reply.isEmpty {
             Button { onQuote(reply) } label: { Label(tr("Quote"), systemImage: "text.quote") }
+            SelectTextButton(text: views.copied(reply), source: source)
             Button { UIPasteboard.general.string = views.copied(reply) } label: { Label(tr("Copy"), systemImage: "doc.on.doc") }
         }
     }
@@ -499,6 +503,8 @@ struct Mine: View {
     var about: String? = nil
     var work = false
     var reply: Quote.Ref? = nil
+    /// The owner wrote it (false: a bot's message drawn as one, which is not quoted as "You").
+    var owners = true
     /// The chat's "@": what it runs and the mentions it names, "@all" among them, drawn marked, and each file it
     /// mentions as a chip of its icon and name, a tap opening it (MentionBox.bubble, Android's withMentions and fileChip).
     @Environment(\.bubbleMentions) private var mentions
@@ -551,6 +557,8 @@ struct Mine: View {
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
         .background(Color.accentColor.opacity(waiting ? 0.25 : 0.4), in: .rect(cornerRadius: 16))
+        // Quote, Select text and Copy of the owner's words, in a chat; another bot's words drawn so are not the owner's.
+        .modifier(QuoteMenu(text: owners ? QuoteMenu.ownWords(self.text) : "", source: tr("You")))
         .frame(maxWidth: .infinity, alignment: .trailing)
         .textSelection(.enabled)
     }

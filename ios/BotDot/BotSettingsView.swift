@@ -197,7 +197,7 @@ struct BotSettingsView: View {
             HStack(spacing: 12) {
                 Button { picking.toggle() } label: {
                     if let figure {
-                        FigureView(drawing: FigurePaint.shared.figure(def: figure, color: draft.color, state: bot.state, outfit: BotSettingsKt.withIcon(outfit: bot.outfit, icon: draft.icon), dark: Look.dark))
+                        BotFigureView(def: figure, color: draft.color, state: bot.state, outfit: BotSettingsKt.withIcon(outfit: bot.outfit, icon: draft.icon), dark: Look.dark)
                             .frame(width: 56, height: 56)
                     }
                 }
@@ -521,7 +521,7 @@ private struct BotIconPicker: View {
                 let name = pair.first as String? ?? ""
                 let on = name == selected
                 Button { pick(name) } label: {
-                    FigureView(drawing: FigurePaint.shared.figure(def: figure, color: color, state: "idle", outfit: BotSettingsKt.withIcon(outfit: nil, icon: name), dark: Look.dark))
+                    BotFigureView(def: figure, color: color, state: "idle", outfit: BotSettingsKt.withIcon(outfit: nil, icon: name), dark: Look.dark)
                         .frame(width: 40, height: 40)
                         .padding(4)
                         .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(on ? Color.primary : .clear, lineWidth: 2))

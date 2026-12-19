@@ -1,5 +1,8 @@
 package dev.botdot.app.data
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -89,5 +92,63 @@ class FigurePaintTest {
     @Test fun withoutATileABareHeadIsItsCircle() {
         val bare = FigurePaint.figure(FigureDef.BARE, "#1d9e75", null, null)
         assertTrue(bare.ops.any { it is FigurePaint.Op.Circle && it.color == 0x1D9E75 })
+    }
+
+    // The head, as a definition without a tile draws it; and the tile with a ring for working, as a definition may give one.
+    private val full = Json.parseToJsonElement(fixture("figureDefinition")).jsonObject
+    private val head = FigureDef.parse(JsonObject(full - "tile").toString())
+    private val ringed = full["tile"]!!.jsonObject.let { t ->
+        FigureDef.parse(JsonObject(full + ("tile" to JsonObject(t + ("states" to JsonObject(t["states"]!!.jsonObject +
+            ("working" to Json.parseToJsonElement("""{"ring":"#5fb98f"}"""))))))).toString())
+    }
+    private fun pushes(d: FigurePaint.Drawing) = d.ops.filterIsInstance<FigurePaint.Op.Push>().map { listOf(it.a, it.b, it.c, it.d, it.e, it.f) }
+
+    @Test fun aHeadMovesWithTheClockAndHoldsItsPoseWithoutIt() {
+        // An idle head blinks: part of the way through the stretch that moves, its layers are not where they rest.
+        val (wait, run) = head.nextMove("idle", 0.0)!!
+        val t = wait + run / 2
+        val still = FigurePaint.figure(head, "#1d9e75", "idle", null)
+        assertEquals(pushes(still), pushes(FigurePaint.figureAt(head, "#1d9e75", "idle", null, true, null, null)), "no clock: the still pose")
+        val moving = FigurePaint.figureAt(head, "#1d9e75", "idle", null, true, t, null)
+        assertTrue(pushes(moving) != pushes(still), "it moves")
+        assertTrue(FigurePaint.moves(head, "idle"))
+        assertTrue(!FigurePaint.moves(head, "paused"), "a paused head never moves")
+    }
+
+    @Test fun aRingTurnsOnceEveryRingSeconds() {
+        val s = ringed.tile!!.ringSeconds
+        fun start(seconds: Double?) = FigurePaint.figureAt(ringed, "#1d9e75", "working", null, true, seconds, null).ops.filterIsInstance<FigurePaint.Op.Arc>().single().start
+        assertEquals(-90f, start(null), 0.01f, "still: from the top")
+        assertEquals(0f, start(s / 4), 0.01f, "a quarter turn")
+        assertEquals(-90f, start(s), 0.01f, "round again")
+        assertTrue(FigurePaint.moves(ringed, "working"))
+        assertTrue(!FigurePaint.moves(def, "working"), "lib/figure.json gives working no ring: its tile stands still")
+        assertTrue(!FigurePaint.moves(def, "idle"))
+    }
+
+    @Test fun aTileMovesOnceForAChangeOfStateAsAndroidDrawsIt() {
+        assertEquals(1.14, FigurePaint.changeSeconds(def), 0.001, "lib/figure.json's longest move: done's 1.14 seconds")
+        assertEquals(0.0, FigurePaint.changeSeconds(head), "a head has no change to move for")
+        // Needs you: the dot grew in, then one thin circle goes out from it, fading.
+        val needs = FigurePaint.figureAt(def, "#1d9e75", "needs_you", null, true, 0.5, def.moment("idle", "needs_you", 0.5, false))
+        val pulse = needs.ops.filterIsInstance<FigurePaint.Op.Circle>().single { it.stroke != null }
+        assertEquals(0xE0A23A, pulse.color)
+        assertTrue(pulse.alpha in 0f..0.8f && pulse.r > def.tile!!.dot[2])
+        // A run that ended well: the icon gives way to a check drawn part of the way.
+        val done = FigurePaint.figureAt(def, "#1d9e75", "idle", null, true, 0.2 * 1.14, def.moment("working", "idle", 0.2 * 1.14, false))
+        val check = done.ops.filterIsInstance<FigurePaint.Op.Shape>().last()
+        assertEquals(0xFFFFFF, check.color)
+        assertTrue(check.trim > 0f && check.trim < 1f, "drawn part of the way")
+        val fading = FigurePaint.figureAt(def, "#1d9e75", "idle", null, true, 0.05 * 1.14, def.moment("working", "idle", 0.05 * 1.14, false))
+        val icon = fading.ops.filterIsInstance<FigurePaint.Op.Shape>()
+        assertTrue(icon.isNotEmpty() && icon.all { it.alpha > 0f && it.alpha < 1f }, "the icon fades")
+        // Paused fades in: the drawing's opacity is the moment's.
+        val paused = FigurePaint.figureAt(ringed, "#1d9e75", "paused", null, true, 0.05, ringed.moment("working", "paused", 0.05, false))
+        assertTrue(paused.opacity < 1f && paused.opacity > def.opacity("paused"))
+        val gone = paused.ops.filterIsInstance<FigurePaint.Op.Arc>().single()
+        assertEquals(0x5FB98F, gone.color)
+        assertTrue(gone.alpha < 1f, "the old ring goes")
+        // Without a moment the tile is drawn as it stands.
+        assertEquals(FigurePaint.figure(def, "#1d9e75", "needs_you", null).ops.size, FigurePaint.figureAt(def, "#1d9e75", "needs_you", null, true, 0.5, null).ops.size)
     }
 }

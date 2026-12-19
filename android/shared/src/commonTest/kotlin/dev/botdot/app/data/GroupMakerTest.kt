@@ -29,6 +29,14 @@ class GroupMakerTest {
         assertFalse(GroupMaker.ready(6), "a group has six bots at most")
     }
 
+    @Test fun thePickerSearchesPastEightBotsByNameInAnyCase() {
+        assertFalse(GroupMaker.searches(8))
+        assertTrue(GroupMaker.searches(9))
+        assertEquals(listOf("w"), GroupMaker.matching(bots, " wE ").map { it.id })
+        assertEquals(listOf("c", "z", "a"), GroupMaker.matching(bots, "D").map { it.id })
+        assertEquals(bots, GroupMaker.matching(bots, "  "), "a blank search shows them all")
+    }
+
     @Test fun aGroupIsMadeOfThisBotAndThePickedOrBotdotSaysWhyNot() = runTest {
         var refuse = false
         val server = FakeServer { t ->

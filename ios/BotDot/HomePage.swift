@@ -112,7 +112,7 @@ struct HomePageView: View {
                 let bot = state?.bot(id: r.botId)
                 HStack(spacing: 12) {
                     if let figure {
-                        FigureView(drawing: FigurePaint.shared.figure(def: figure, color: bot?.color, state: TodayRuns.shared.figureState(r: r), outfit: bot?.outfit, dark: Look.dark))
+                        BotFigureView(def: figure, color: bot?.color, state: TodayRuns.shared.figureState(r: r), outfit: bot?.outfit, dark: Look.dark)
                             .frame(width: 24, height: 24)
                     }
                     (Text(bot?.name ?? r.botName).bold().foregroundStyle(.primary) + Text("  " + TodayRuns.shared.said(r: r)).foregroundStyle(.secondary))
@@ -141,7 +141,7 @@ struct HomeQuestionCard: View {
             Button { open(chat.id) } label: {
                 HStack(spacing: 12) {
                     if let figure {
-                        FigureView(drawing: FigurePaint.shared.figure(def: figure, color: ChiefColorKt.CHIEF_COLOR, state: "idle", outfit: FigureDef.companion.CHIEF, dark: Look.dark))
+                        BotFigureView(def: figure, color: ChiefColorKt.CHIEF_COLOR, state: "idle", outfit: FigureDef.companion.CHIEF, dark: Look.dark)
                             .frame(width: 48, height: 48)
                     }
                     VStack(alignment: .leading, spacing: 2) {

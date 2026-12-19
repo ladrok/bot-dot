@@ -191,6 +191,7 @@ fun ChiefScreen(app: BotDotApp, startChatId: String, shared: List<Uri>, sharedTe
 
     // While the Chief replies: what it's doing, in the server's words ("Reading nytimes.com…").
     val busy = vm.busy
+    val watches by vm.watches.collectAsState() // what the Chief watches: chips at the end of the chat
     val lines by app.store.lines.lines.collectAsState() // what it said it is about to do
 
     // From the message box: a message that did not go comes back into it, with the line that says why.
@@ -303,7 +304,7 @@ fun ChiefScreen(app: BotDotApp, startChatId: String, shared: List<Uri>, sharedTe
                     // working state (what it is doing in the server's words, its opening line first, else "Thinking…"), with Stop at its end;
                     // against a botdot from before, the line is its opening line and the reply's bubble says the rest.
                     val sent = vm.sent // the owner's message on its way, as in a bot's chat: also the first of a new chat
-                    if (messages.isNotEmpty() || sent != null) item(key = "needs") {
+                    if (messages.isNotEmpty() || sent != null || watches.isNotEmpty()) item(key = "needs") {
                         Column {
                             if (sent != null && !busy) SentBubble(sent, above = true, sentArrives)
                             if (stays) StatusLine(lineWith(dev.botdot.app.data.OpeningLine.chiefLine(lines["chief:$chatId"], activity.lastOrNull(), busy), sent), CHIEF_COLOR, onStop = if (busy) ({ vm.stop() }) else null, room = true)
@@ -311,6 +312,8 @@ fun ChiefScreen(app: BotDotApp, startChatId: String, shared: List<Uri>, sharedTe
                             WaitingMessages(vm.queued, tr("the Chief"), onSteer = if (canSteerChief(features)) ({ vm.steer(it) }) else null) { vm.takeBack(it) }
                             if (sent != null && busy) SentBubble(sent, above = false, sentArrives)
                             ChatNeeds(app, "chief", except = namedHere.values.flatten().toSet()) // what stands under a message, not again here
+                            // What the Chief watches, the answer to a mail the owner sent among them: under its chat, each with Stop.
+                            if (watches.isNotEmpty()) Box(Modifier.padding(top = Space.s8)) { WatchChips(watches) { vm.stopWatch(it) } }
                         }
                     }
                     itemsIndexed(newestFirst, key = { i, m -> "${first + messages.size - 1 - i}:${m.at}" }) { i, m ->

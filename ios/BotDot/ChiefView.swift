@@ -175,6 +175,8 @@ private struct ChiefChat: View {
                         if let sent = s.sent { Mine(text: sent.text, files: sent.attachments, waiting: true, about: CardEdit.shared.about(ref: sent.card)) }
                         // What a message names stands under it, not again here; a new, empty chat shows none, as on Android.
                         if !s.messages.isEmpty || s.sent != nil { ChatNeedsView(model: needs) }
+                        // What the Chief watches, the answer to a mail the owner sent among them (ADR 311): under its chat, as Android's.
+                        if !s.watches.isEmpty { WatchChipsView(watches: s.watches) { model.stopWatch($0) } }
                     } else if let failed = model.state?.failed {
                         VStack(spacing: 12) {
                             Text(failed).foregroundStyle(.secondary).multilineTextAlignment(.center)

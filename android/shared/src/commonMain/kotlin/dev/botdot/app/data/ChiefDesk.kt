@@ -231,6 +231,8 @@ data class ChiefState(
     val empty: Boolean = false,
     /** The Chief's own jobs that are on, for an empty chat (`chief-jobs`, [EmptyChatJobs.chiefJobs]); empty from an older server. */
     val jobs: List<JobChip> = emptyList(),
+    /** What the Chief watches (ChiefWatches): a chip each at the end of the chat, with ✕ ([ChiefDesk.stopWatch]); none from an older botdot. */
+    val watches: List<Watch> = emptyList(),
 )
 
 /**
@@ -309,6 +311,8 @@ class ChiefDesk(
     private val jobs = mutableListOf<Job>()
     // The Chief's own jobs an empty chat offers, read each time the chat on screen is empty (Android's LaunchedEffect(empty)).
     private var ownJobs: List<JobChip> = emptyList()
+    // What the Chief watches, read and followed while the chat is on screen.
+    private val watches = ChiefWatches(scope, { api }, store) { say(it) }
     private var jobsRead = false
     private var stopped = false
     private var following: String? = null
@@ -352,6 +356,8 @@ class ChiefDesk(
             }
         }
         jobs += scope.launch { kicks.debounce(250).collect { val whole = wholeDue; wholeDue = false; refresh(whole) } }
+        jobs += watches.follow(events)
+        jobs += scope.launch { watches.list.collect { publish() } }
         jobs += scope.launch { store.lines.lines.map { it["chief:${chatId.orEmpty()}"] }.distinctUntilChanged().collect { publish() } }
         jobs += scope.launch { store.chiefName.collect { publish() } }
         jobs += scope.launch { store.chief.value.collect { publish() } } // its conversations, as the list draws them
@@ -920,6 +926,9 @@ class ChiefDesk(
         }
     }
 
+    /** ✕ on one of the Chief's watches: gone at once, and stopped on botdot. */
+    fun stopWatch(id: String) = watches.stop(id)
+
     /** A job's chip in an empty chat: the Chief's own job runs now, and the chat says it started or why not (Android's runOwnJob). */
     fun runJob(id: String) {
         scope.launch {
@@ -1030,6 +1039,7 @@ class ChiefDesk(
             newAt = c?.let { ch -> Unread.rowFrom(List(messages.size) { ch.offset + it }, newFirst).takeIf { it >= 0 }?.let { ch.offset + it } },
             empty = empty,
             jobs = if (empty) ownJobs else emptyList(),
+            watches = watches.list.value,
         )
     }
 

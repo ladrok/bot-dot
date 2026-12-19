@@ -29,6 +29,7 @@ import dev.botdot.app.data.ApiException
 import dev.botdot.app.data.Attachment
 import dev.botdot.app.data.ChiefChat
 import dev.botdot.app.data.ChiefDrafts
+import dev.botdot.app.data.ChiefWatches
 import dev.botdot.app.data.CardEdit
 import dev.botdot.app.data.withFailed
 import dev.botdot.app.data.InboxNote
@@ -60,6 +61,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -313,6 +315,11 @@ class ChiefChatModel(private val app: BotDotApp, start: String) : ViewModel() {
         }
         viewModelScope.launch { kicks.debounce(250).collect { val whole = wholeDue; wholeDue = false; refresh(whole) } }
     }
+
+    /** What the Chief watches (ChiefWatches, ADR 248, ADR 311): chips at the end of its chat, each with Stop. */
+    private val chiefWatches = ChiefWatches(viewModelScope, { app.api.value }, app.store) { _notes.tryEmit(it) }.also { it.follow(app.feed.events) }
+    val watches: StateFlow<List<dev.botdot.app.data.Watch>> get() = chiefWatches.list
+    fun stopWatch(id: String) = chiefWatches.stop(id)
 
     override fun onCleared() { voice.hangUp(); keep() }
 

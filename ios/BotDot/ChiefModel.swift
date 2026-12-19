@@ -41,6 +41,8 @@ final class ChiefModel: MessageBox {
 
     /// A job's chip in an empty chat: the Chief's own job runs now, and the chat says so.
     func runJob(_ id: String) { desk.runJob(id: id) }
+    /// ✕ on one of the Chief's watches (ADR 248, ADR 311): gone at once, and stopped on botdot.
+    func stopWatch(_ id: String) { desk.stopWatch(id: id) }
 
     func stop() {
         voice?.unwatch() // the chat left the screen: its conversation ends

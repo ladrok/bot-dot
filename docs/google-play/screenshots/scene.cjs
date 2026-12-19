@@ -1,7 +1,7 @@
 // The Play screenshots' scene (docs/google-play/README.md): a real botdot server with the tests' stand-in Claude
 // (test/fixtures/fake-claude.js) and scratch data, staged as the README's screenshots are. Only the data is staged;
 // every pixel is the Android app's own code (drive.cjs takes the pictures on an emulator).
-// node docs/google-play/screenshots/scene.cjs <dir> [video]: writes <dir>/scene.json ({ port, bots }) once it serves, and
+// node docs/google-play/screenshots/scene.cjs <dir> [video]: writes <dir>/scene.json ({ port, base, bots, chief, team, project }) once it serves, and
 // stops when <dir>/stop appears. With "video" (the foreground-service video, docs/google-play/video/record.cjs) no bot
 // is at work at the start, and Weekly Planner holds its next reply until <dir>/reply appears, then gives the scripted one.
 process.env.TZ = 'Europe/Brussels';
@@ -170,7 +170,6 @@ Want me to remind you when the installer sends the quote?`;
     await waitFor(async () => { const r = (await srv.api(`/group-chats/${group.id}/chat`)).data; return JSON.stringify(r).includes('Northside promised') && !(r.working || []).length; }, { timeout: 30000, what: 'the team\'s replies' }).catch(async (e) => { console.log(JSON.stringify((await srv.api(`/group-chats/${group.id}/chat`)).data).slice(0, 3000)); throw e; });
     await sleep(500);
     for (const f of fs.readdirSync(srv.out).filter((f) => /^result-/.test(f))) fs.rmSync(path.join(srv.out, f));
-    void c0;
 
     if (VIDEO) {
       // ---- Weekly Planner's next reply is scripted, and held until the video asks for it ----
@@ -198,7 +197,7 @@ Want me to remind you when the installer sends the quote?`;
     }
 
     // ---- served until drive.cjs is done ----
-    fs.writeFileSync(path.join(OUT, 'scene.json'), JSON.stringify({ port: Number(new URL(srv.base).port), base: srv.base, bots: { news: news.id, planner: plan.id, home: home.id, watch: watch.id, recipe: recipe.id, money: money.id, spanish: spanish.id }, chief: chat.id, team: group.id }));
+    fs.writeFileSync(path.join(OUT, 'scene.json'), JSON.stringify({ port: Number(new URL(srv.base).port), base: srv.base, bots: { news: news.id, planner: plan.id, home: home.id, watch: watch.id, recipe: recipe.id, money: money.id, spanish: spanish.id }, chief: chat.id, team: group.id, project: c0.id }));
     console.log('serving', srv.base);
     while (!fs.existsSync(path.join(OUT, 'stop'))) {
       if (fs.existsSync(path.join(OUT, 'reply'))) { fs.rmSync(path.join(OUT, 'reply')); fs.rmSync(path.join(srv.out, `hold-${shortName('Weekly Planner')}`), { force: true }); }

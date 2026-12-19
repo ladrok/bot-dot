@@ -103,7 +103,8 @@ test('questions: up to three, asked on one card under the Chief\'s reply, and th
   assert.doesNotMatch(run.stdin, /Shared with others\?/, 'a skipped question is not an answer');
   const allowed = run.args.slice(run.args.indexOf('--allowedTools') + 1);
   assert.deepEqual(allowed.filter((a) => a.startsWith('mcp__botdot__')), ['mcp__botdot__list_app_files', 'mcp__botdot__read_app_file', 'mcp__botdot__write_app_file', 'mcp__botdot__edit_app_file', 'mcp__botdot__try_app', 'mcp__botdot__publish_app'], 'the app\'s folder, nothing else of botdot');
-  assert.ok(!allowed.includes('WebFetch') && !allowed.includes('WebSearch'), 'no web');
+  assert.deepEqual(run.args.slice(run.args.indexOf('--tools') + 1, run.args.indexOf('--allowedTools')), ['WebSearch', 'WebFetch']);
+  for (const tool of ['WebFetch', 'WebSearch']) assert.ok(allowed.includes(tool), tool);
 
   const card = (await building())[0];
   assert.equal(card.state, 'building');

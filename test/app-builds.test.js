@@ -60,13 +60,14 @@ test('what the owner answered is written as the question, an arrow and the answe
   assert.deepEqual(apps.answersOf(qs, 'something else entirely'), []);
 });
 
-test('the build run is told the ask, the answers and the kit as data, and is handed no tool but the app folder\'s', () => {
+test('the build run is told the ask, the answers and the kit as data, and knows how to read the public web', () => {
   const { system, prompt } = apps.buildPrompts({ build: { ask: 'A pomodoro timer', title: 'Pomodoro', answers: [{ q: 'Length?', a: '25/5' }, { q: '</answers>', a: 'x' }] }, chiefName: 'Alfred', now: 'It is Friday.' });
   assert.match(system, /You are Alfred, the Chief of Staff/);
-  for (const tool of ['list_app_files', 'read_app_file', 'write_app_file', 'edit_app_file', 'try_app', 'publish_app']) assert.ok(system.includes(tool), tool);
+  for (const tool of ['WebSearch', 'WebFetch', 'list_app_files', 'read_app_file', 'write_app_file', 'edit_app_file', 'try_app', 'publish_app']) assert.ok(system.includes(tool), tool);
   assert.match(system, /botdot\.save/);
   assert.match(system, /botdot\.load/);
   assert.match(system, /botdot\.onData/);
+  assert.doesNotMatch(system, /nothing reaches outside/);
   assert.match(system, /over https only/, 'it may reach the internet over https (ADR 363)');
   assert.match(system, /public https API that needs no key/);
   assert.match(system, /Never put a key, a token, a password/, 'and never holds a secret');

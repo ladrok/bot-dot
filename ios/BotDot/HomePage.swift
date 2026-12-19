@@ -3,7 +3,8 @@ import BotdotShared
 
 // Home's page in the iPad's main panel (#2415), as the Android app's from 840 dp (HomeMain.kt, ADR 283): the Board's
 // tiles, then "Today" with its tabs, Needs you (its cards, answered here as on the Needs you screen) and Activity (today's
-// runs, the shared TodayRuns). The tab picked is kept on this device (Settings.homeTab).
+// runs, the shared TodayRuns). The tab picked is kept on this device (Settings.homeTab). An empty Home shows the Chief's first
+// question in the empty Board's place (HomeQuestionCard).
 
 struct HomePageView: View {
     let home: HomeStore
@@ -15,6 +16,8 @@ struct HomePageView: View {
     let onTile: (Tile) -> Void
     /// The sheet of the tiles on home, on a botdot with home-tiles; nil: none.
     let editTiles: (() -> Void)?
+    /// The Chief's chat of this id: the first question's card, on an empty Home.
+    let chiefChat: (String) -> Void
     @State private var width: CGFloat = 0
 
     var body: some View {
@@ -60,7 +63,9 @@ struct HomePageView: View {
                 Button(tr("All tiles"), action: allTiles).buttonStyle(.bordered)
             }
             if let tiles = state?.board {
-                if tiles.isEmpty {
+                if tiles.isEmpty, let state, let first = state.homeQuestion {
+                    HomeQuestionCard(chat: first, chiefName: state.chiefName, figure: figure, open: chiefChat)
+                } else if tiles.isEmpty {
                     Text(tr("Nothing on it yet")).foregroundStyle(.secondary) // the heading already says Board
                 } else {
                     BoardCards(tiles: tiles, width: width, taps: BoardCards.Taps(tap: onTile, state: state))
@@ -120,5 +125,42 @@ struct HomePageView: View {
             }
         }
         .listStyle(.plain)
+    }
+}
+
+/// The Chief's first unanswered question, in the place of an empty Home (HomeState.homeQuestion), on the iPhone's Home,
+/// the iPad's list and Home's page, as Android's HomeQuestion: the Chief's head, its name and the question; a tap opens that chat.
+struct HomeQuestionCard: View {
+    let chat: ChiefChatSummary
+    let chiefName: String
+    let figure: FigureDef?
+    let open: (String) -> Void
+
+    var body: some View {
+        if let question = chat.firstQuestion {
+            Button { open(chat.id) } label: {
+                HStack(spacing: 12) {
+                    if let figure {
+                        FigureView(drawing: FigurePaint.shared.figure(def: figure, color: ChiefColorKt.CHIEF_COLOR, state: "idle", outfit: FigureDef.companion.CHIEF, dark: Look.dark))
+                            .frame(width: 48, height: 48)
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(chiefName).foregroundStyle(.secondary)
+                        Text(question).fontWeight(.semibold).foregroundStyle(.primary).multilineTextAlignment(.leading)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                }
+                .padding(16)
+                .frame(maxWidth: 480, alignment: .leading)
+                .background(.background.secondary, in: RoundedRectangle(cornerRadius: 16))
+                .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color(.separator), lineWidth: 0.5))
+                .contentShape(RoundedRectangle(cornerRadius: 16))
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier("home-question")
+        }
     }
 }

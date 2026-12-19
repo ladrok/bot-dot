@@ -61,7 +61,7 @@ final class WideLayoutShots: XCTestCase {
         for _ in 0..<250 where box.state?.bots == nil || box.state?.chiefName.isEmpty == true { try await Task.sleep(for: .milliseconds(20)) }
         let state = try XCTUnwrap(box.state)
         let settings = settingsIn(directory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path)
-        let none = ListColumn.Ways(board: {}, chief: {}, needs: {}, rooms: {}, catchUp: { _ in }, open: { _ in }, fold: { _ in }, drop: nil, waiting: { _ in })
+        let none = ListColumn.Ways(board: {}, chief: {}, chiefChat: { _ in }, needs: {}, rooms: {}, catchUp: { _ in }, open: { _ in }, fold: { _ in }, drop: nil, waiting: { _ in })
         // iPadOS's windowing mode turns down a rotation asked by the app: each view is drawn in a window of its own size.
         let shown = UIWindow(windowScene: scene)
         let bot = try XCTUnwrap(state.bots?.first)
@@ -97,7 +97,7 @@ final class WideLayoutShots: XCTestCase {
                     } else {
                         NavigationStack {
                             if panel {
-                                HomePageView(home: store, state: state, figure: HomeModel.bundledFigure, allTiles: {}, onTile: { _ in }, editTiles: {})
+                                HomePageView(home: store, state: state, figure: HomeModel.bundledFigure, allTiles: {}, onTile: { _ in }, editTiles: {}, chiefChat: { _ in })
                             } else {
                                 ChiefView(home: store)
                             }

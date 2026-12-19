@@ -31,6 +31,10 @@ struct ChatView: View {
     @State private var sentAt = 0
     /// The run a jump went to, marked for a moment (NewReplies).
     @State private var marked: String?
+    /// Details picked on a run's long press, counted by run: its steps unfold.
+    @State private var details: [String: Int] = [:]
+    /// The replies a quote over an answer was tapped to: unfolded.
+    @State private var unfolded: Set<String> = []
     /// What waits for the owner's OK in this chat: at its end, and under a reply that names it (ChatNeedsView).
     @State private var needs: NeedsYouModel?
     @FocusState private var focused: Bool
@@ -163,12 +167,13 @@ struct ChatView: View {
                                        case .settings(let s): if beside?.settings(botId, s.skill) != true { learnedSkill = SkillFocus(skill: s.skill) }
                                        }
                                    },
-                                   onPage: { page in opening = DocumentView.shared.ofPage(botId: page.botId.isEmpty ? botId : page.botId, slug: page.slug, title: page.title, from: name) })
+                                   onPage: { page in opening = DocumentView.shared.ofPage(botId: page.botId.isEmpty ? botId : page.botId, slug: page.slug, title: page.title, from: name) },
+                                   onQuote: { showQuestion($0, scroll) }, details: details[r.run.id] ?? 0, unfolded: unfolded.contains(r.run.id))
                                 .answerFiles(bot: botId, paths: r.run.linkFilePaths, open: s.opensFiles ? { path in openPath(path) } : nil)
                                 .viewReply(ViewReply(s.viewChat, id: r.run.id, bot: botId) { await model.sendView($0, $1) })
                                 .contextMenu {
                                     RunMenu(view: r, replies: model.replies(r.run.id), onReply: { model.replyTo(r.run.id); focused = true },
-                                            onQuote: { model.quote($0) })
+                                            onQuote: { model.quote($0) }, onDetails: { details[r.run.id, default: 0] += 1 })
                                 }
                                 .modifier(Marked(on: marked == r.run.id))
                                 .id(r.run.id)
@@ -237,6 +242,20 @@ struct ChatView: View {
         ForEach(s.queued, id: \.id) { (q: Queued) in WaitingRow(q: q, steers: s.steers, onSteer: { model.steer(q) }, onTakeBack: { model.takeBack(q) }) }
     }
 
+    /// The question an answer quotes, tapped (AnswerQuote): the reply that asked it, read in when older, comes into
+    /// sight and is marked for a moment, as Android's.
+    private func showQuestion(_ runId: String, _ scroll: ScrollViewProxy) {
+        Task {
+            guard await model.goTo(runId) else { return }
+            unfolded.insert(runId)
+            try? await Task.sleep(for: .milliseconds(150))
+            withAnimation { scroll.scrollTo(runId, anchor: .top) }
+            marked = runId
+            try? await Task.sleep(for: .milliseconds(1400))
+            if marked == runId { marked = nil }
+        }
+    }
+
     /// A path in the bot's folder, from a reply's link or an answer view's file: opened in the viewer.
     private func openPath(_ path: String) {
         opening = DocumentView.shared.ofPath(botId: botId, path: path, from: name, name: (path as NSString).lastPathComponent)
@@ -266,17 +285,20 @@ struct ChatView: View {
     }
 }
 
-/// A run's long press (Android's RunBlock): Reply to this task, where the botdot takes replies; Quote its reply into
-/// the box (Quote), and Copy it.
+/// A run's long press (Android's RunBlock): Reply to this task, where the botdot takes replies; Details, its steps
+/// unfolded; Quote its reply into the box (Quote), and Copy it.
 struct RunMenu: View {
     let view: RunView
     let replies: Bool
     let onReply: () -> Void
     var onQuote: (String) -> Void = { _ in }
+    /// Details: its steps unfold, where it has a step line.
+    var onDetails: () -> Void = {}
     @Environment(\.answerViews) private var views
 
     var body: some View {
         if replies { Button(action: onReply) { Label(tr("Reply to this task"), systemImage: "arrowshape.turn.up.left") } }
+        if view.steps != nil { Button(action: onDetails) { Label(tr("Details"), systemImage: "chevron.down") } }
         if let reply = view.reply, !reply.isEmpty {
             Button { onQuote(reply) } label: { Label(tr("Quote"), systemImage: "text.quote") }
             Button { UIPasteboard.general.string = views.copied(reply) } label: { Label(tr("Copy"), systemImage: "doc.on.doc") }
@@ -344,6 +366,12 @@ struct RunRow: View {
     var onLearned: (LearnedChip) -> Void = { _ in }
     /// A page chip under its reply opens that page in the viewer.
     var onPage: (PageRef) -> Void = { _ in }
+    /// The question its owner's message answers, tapped: the chat goes to the reply that asked it.
+    var onQuote: (String) -> Void = { _ in }
+    /// Details on its long press, counted: each unfolds its steps.
+    var details = 0
+    /// A quote over an answer was tapped to it: its folded reply opens, as Android's.
+    var unfolded = false
     /// "More" opened its folded reply.
     @State private var more = false
 
@@ -354,12 +382,13 @@ struct RunRow: View {
             // What started it: the notes it read, another bot's message or the Chief's task (folded), or the owner's words.
             if let notes = view.notes { NotesFoldView(notes: notes) }
             if let from = view.from { FromFoldView(fold: from) }
+            if let quote = view.quote { AnswerQuoteLine(quote: quote, onTap: onQuote) }
             if let asked = view.asked { Mine(text: asked, files: view.askedFiles, waiting: false, about: view.about) }
             if let chip = view.chip { Text(chip).font(.caption).foregroundStyle(.secondary) }
             ForEach(view.steered, id: \.id) { SteeredRow(steered: $0) }
             if isNew && mine { NewLineView(color: color) }
             if let steps = view.steps, !view.working {
-                StepLineView(run: view.run, steps: steps, stops: false, onStop: onStop)
+                StepLineView(run: view.run, steps: steps, stops: false, onStop: onStop, details: details)
             }
             // A project update with its data: one card of the block kit (#1755); a record from before it shows its text.
             if let card = view.run.updateCard {
@@ -372,11 +401,13 @@ struct RunRow: View {
                 theirs
                 if !view.working && !view.footer.isEmpty { Text(view.footer).font(.caption).foregroundStyle(.tertiary) }
             }
+            if view.screenshots && view.run.updateCard == nil { RunScreenshotsView(runId: view.run.id) }
             if !view.choices.isEmpty { Choices(choices: view.choices, yes: Int(view.yes), color: color, canDismiss: view.canDismiss, dismissed: view.dismissed, onAnswer: onAnswer, onDismiss: onDismiss) }
             if !view.questions.isEmpty {
                 QuestionsBox(questions: view.questions, choices: view.questionChoices, of: view.run.id, onSend: onAnswers)
             }
         }
+        .onChange(of: unfolded, initial: true) { if unfolded { more = true } }
     }
 
     /// Its reply, or its draft and line while it works, or why it ended; its files, pages and what it learned.
@@ -385,7 +416,7 @@ struct RunRow: View {
         if view.working {
             if let draft = view.draft, !draft.isEmpty { MarkdownView(text: draft, paths: paths, draft: true) }
             if let steps = view.steps {
-                StepLineView(run: view.run, steps: steps, stops: stops, onStop: onStop)
+                StepLineView(run: view.run, steps: steps, stops: stops, onStop: onStop, details: details)
             } else {
                 HStack {
                     ProgressView().controlSize(.small)
@@ -402,8 +433,11 @@ struct RunRow: View {
         } else if let ended = view.ended {
             Text(ended).foregroundStyle(view.problem ? .red : .secondary)
         }
+        if !view.working, view.document, let reply = view.reply { OpenAsDocumentButton(text: reply, from: view.run.botName) }
         ReplyFilesView(files: view.files)
         ForEach(view.pages, id: \.slug) { page in PageChip(page: page) { onPage(page) } }
+        ForEach(view.reconnect, id: \.app) { ReconnectCardView(card: $0) }
+        if let plan = view.plan { PlanFoldView(plan: plan) }
         ForEach(Array(view.learned.enumerated()), id: \.offset) { (_, chip: LearnedChip) in
             if chip.opens != nil {
                 Button { onLearned(chip) } label: { LearnedChipLabel(text: chip.text) }.buttonStyle(.plain)
@@ -563,6 +597,8 @@ struct StepLineView: View {
     let steps: StepLine
     let stops: Bool
     let onStop: () -> Void
+    /// Details on the run's long press, counted: each one unfolds its steps.
+    var details = 0
     /// Opened, and whether the run was at work then; nil while folded.
     @State private var opened: Bool?
 
@@ -603,6 +639,7 @@ struct StepLineView: View {
                 .overlay(alignment: .leading) { Rectangle().fill(.quaternary).frame(width: 1) }
             }
         }
+        .onChange(of: details) { withAnimation { opened = run.isRunning } }
     }
 }
 

@@ -7,18 +7,20 @@ extension EnvironmentValues {
     @Entry var openReplyFile: ((Attachment) -> Void)? = nil
     /// Where the pictures under replies are downloaded and kept.
     @Entry var replyPictures: ReplyPictures? = nil
-    /// A tap on a file chip in the owner's bubble: the chat opens it in the viewer.
+    /// A tap on a file chip in the owner's bubble, or "Open as document" under a reply: the chat opens it in the viewer.
     @Entry var openDocument: ((DocumentView.Opening) -> Void)? = nil
     /// The chat's "@" (MentionBox): what the owner's bubbles mark and draw as file chips; nil draws them as typed.
     @Entry var bubbleMentions: MentionBox? = nil
 }
 
 extension View {
-    /// The chat's files under replies: pictures saved in the app's caches, a tap opens one in the viewer ([opening]).
+    /// The chat's files under replies: pictures saved in the app's caches, a tap opens one in the viewer ([opening]);
+    /// and what else stands under a reply (ReplyExtras): a long one opened as a document, a Reconnect card's botdot.
     func replyFiles(api: Api, from: String, opening: Binding<DocumentView.Opening?>) -> some View {
         environment(\.replyPictures, ReplyPictures(api: api, root: ReplyPictures.cache.path))
             .environment(\.openReplyFile) { opening.wrappedValue = ReplyFiles.shared.opening(f: $0, from: from) }
             .environment(\.openDocument) { opening.wrappedValue = $0 }
+            .environment(\.replyApi, api)
     }
 }
 

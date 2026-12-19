@@ -4,6 +4,7 @@ import dev.botdot.app.answerview.ViewChatRead
 import dev.botdot.app.answerview.ViewChats
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -16,6 +17,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -78,6 +81,16 @@ class RunView(
     val footer: String = "",
     /** A long reply folded to its first paragraph, with "More" ([ChatParts.folded]); null when it is shown whole. */
     val folded: String? = null,
+    /** The apps it found signed out, a Reconnect card each under its reply or its problem (#431), but one a missing app's card in Needs you connects ([Reconnects.shown]). */
+    val reconnect: List<ReconnectCard> = emptyList(),
+    /** Its plan folded under its reply, or under why it ended: "Plan · 5 of 5 done" ([Plan]); null while the dock shows it, or for none. */
+    val plan: Plan? = null,
+    /** Its tools took screenshots: "Screenshots ›" under it, which reads them ([ReplyPictures.screenshots]). */
+    val screenshots: Boolean = false,
+    /** "Open as document" can stand under its reply (#348): botdot exports documents; whether the reply is long is [DocumentExport.isDocument]'s. */
+    val document: Boolean = false,
+    /** The question the owner's message answers, one line over it, a tap going to the reply that asked ([AnswerQuote]); null for none. */
+    val quote: AnswerQuote.Quote? = null,
 )
 
 /** A run's step line (#625, #636): [label] in words, [count] steps so far, [held] while it waits for an OK, its [timeline]. */
@@ -166,7 +179,7 @@ data class ReplyingTo(val runId: String, val text: String)
  * [apiOf] is botdot as the app has it now (null while it is not connected); a [scope] that outlives the screen lets a
  * send, a Take back or a Stop go on when the chat is left.
  */
-@OptIn(FlowPreview::class)
+@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 class BotChat(
     private val scope: CoroutineScope,
     private val apiOf: () -> Api?,
@@ -198,6 +211,8 @@ class BotChat(
     private var waiting: List<InboxNote> = emptyList()
     private var watches: List<Watch> = emptyList()
     private var newFirst: String? = null
+    // A run of the chat has Reconnect cards: only then is Needs you followed, as Android's cards follow it while drawn.
+    private val drawsCards = MutableStateFlow(false)
     private var starting: List<Queued> = emptyList()
     private val takenBack = HashSet<String>()
     private val taking = HashSet<String>()
@@ -242,6 +257,9 @@ class BotChat(
         if (jobs.isNotEmpty()) return
         stopped = false
         jobs += scope.launch { load() }
+        // A missing app's card in Needs you connects an app a run found signed out: its Reconnect card goes, and comes
+        // back after. Followed only while there is such a card: following Needs you makes the Store read it.
+        jobs += scope.launch { drawsCards.flatMapLatest { if (it) store.needs.value else emptyFlow() }.collect { publish() } }
         jobs += scope.launch {
             store.bots.value.collect { bots ->
                 bots?.firstOrNull { it.id == botId }?.let { b ->
@@ -717,7 +735,11 @@ class BotChat(
 
     private fun say(words: String) { notice = words; noticeCount++; _notices.tryEmit(words); publish() }
 
-    private fun publish() { _state.value = snapshot() }
+    private fun publish() {
+        val features = store.version.value.value?.features
+        drawsCards.value = all.any { !it.quiet && !it.isQueued && it.reconnect.isNotEmpty() && drawsReconnect(it, features) }
+        _state.value = snapshot()
+    }
 
     private fun snapshot(): BotChatState {
         val runs = all.filterNot { it.quiet || it.isQueued }
@@ -729,14 +751,22 @@ class BotChat(
         val bots = store.bots.value.value.orEmpty()
         val bot = bots.firstOrNull { it.id == botId }
         // What a run is drawn from, as it stands now: the views are made when read, and read what was true here.
-        val inputs = ViewInputs(features, store.lines.lines.value["bot:$botId"], store.lines.runSteps.value, store.lines.runLines.value, store.lines.heldRuns.value, drafts, HashMap(choicesPut), bots, store.chiefName.value)
+        val dock = PlanView.ofBot(runs, plans::dismissed)
+        val inputs = ViewInputs(features, store.lines.lines.value["bot:$botId"], store.lines.runSteps.value, store.lines.runLines.value, store.lines.heldRuns.value, drafts, HashMap(choicesPut), bots, store.chiefName.value, dock?.id, store.needs.value.value?.asks.orEmpty())
         val sent = outbox.sent?.unlessIn(ownWords(all, queued))
         val started = stillStarting(starting, all)
         return BotChatState(
             bot = bot,
             opensFiles = DocumentView.opensChatFiles(features),
             shown = runs,
-            views = { runs.map { r -> view(r, inputs, answerable = (r.id in askedIn || (r.id == newest && !r.asks)) && r.status == "success") } },
+            views = {
+                // The question an answer quotes is its reply's (AnswerQuote), unless that reply is drawn right above it.
+                val held = runs.associateBy { it.id }
+                runs.mapIndexed { i, r ->
+                    view(r, inputs, answerable = (r.id in askedIn || (r.id == newest && !r.asks)) && r.status == "success",
+                        quote = AnswerQuote.of(r, held, setOfNotNull(runs.getOrNull(i + 1)?.id, r.id)))
+                }
+            },
             queued = queued,
             started = started,
             loaded = loaded,
@@ -751,7 +781,7 @@ class BotChat(
             notice = notice,
             noticeCount = noticeCount,
             replying = replying?.let { tr("Reply to: {text}", "text" to it.text) },
-            plan = PlanView.ofBot(runs, plans::dismissed)?.let { DockPlan(it, plans.folded(planChat)) },
+            plan = dock?.let { DockPlan(it, plans.folded(planChat)) },
             reply = replying,
             waiting = waiting,
             watches = watches,
@@ -786,9 +816,13 @@ class BotChat(
         val choicesPut: Map<String, Boolean>,
         val bots: List<Bot>,
         val chiefName: String,
+        /** The run whose plan the dock above the box shows: not folded under its reply as well. */
+        val docked: String?,
+        /** What waits in Needs you as last read: a missing app's card there connects the app, and its Reconnect card goes. */
+        val asks: List<Ask>,
     )
 
-    private fun view(r: Run, x: ViewInputs, answerable: Boolean = false): RunView {
+    private fun view(r: Run, x: ViewInputs, answerable: Boolean = false, quote: AnswerQuote.Quote? = null): RunView {
         val features = x.features
         val asked = Unread.asked(r)
         val chip = ChatParts.chip(r)
@@ -830,6 +864,11 @@ class BotChat(
             steered = ChatParts.steered(r, x.bots),
             footer = ChatParts.footer(r, timed = RunSteps.shows(r)),
             folded = ChatParts.folded(r, answerable),
+            reconnect = if (drawsReconnect(r, features)) Reconnects.shown(r.reconnect, x.asks, r.botId) else emptyList(),
+            plan = r.plan?.takeIf { !r.isRunning && r.id != x.docked && (r.status == "success" || ended != null) },
+            screenshots = r.screenshots > 0 && !r.isRunning,
+            document = r.status == "success" && DocumentExport.shows(features),
+            quote = quote.takeIf { asked == Unread.Asked.MINE },
         )
     }
 
@@ -838,6 +877,10 @@ class BotChat(
         const val NEWEST = 8
     }
 }
+
+/** Whether a run draws its Reconnect cards: under its reply, or its problem; a stopped run says only that (Android's TheirSide). */
+private fun drawsReconnect(r: Run, features: Collection<String>?): Boolean =
+    r.status == "success" || (!r.isRunning && r.status != "running" && endedWords(r, features) is Ended.Problem)
 
 /** How long a chat that came on screen waits for botdot to say what is new in it, before it goes by what the app knows. */
 internal const val ASK_MS = 3_000L

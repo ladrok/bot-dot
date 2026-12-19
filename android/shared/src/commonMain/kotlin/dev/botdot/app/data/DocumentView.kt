@@ -30,7 +30,9 @@ object DocumentView {
      */
     data class Opening(val src: String, val name: String, val from: String = "", val botId: String? = null, val path: String? = null,
                        /** A bot's page (#346): its slug, beside [botId]; null for a file. */
-                       val slug: String? = null)
+                       val slug: String? = null,
+                       /** A long reply opened as a document (#348): its words, drawn as they are with no [src] to read. */
+                       val text: String? = null)
 
     /**
      * A file path in [botId]'s reply ([FilePaths]) as a tap opens it (#251): the file it names, relative to the bot's
@@ -38,6 +40,9 @@ object DocumentView {
      */
     fun ofPath(botId: String, path: String, from: String = "", name: String = path.substringAfterLast('/')): Opening =
         Opening(pathFile(botId, path), name, from, botId, path)
+
+    /** A long reply opened as a document (#348, "Open as document"): its [text] as Markdown, titled by it, from [from]. */
+    fun ofDocument(text: String, from: String): Opening = Opening("", DocumentExport.documentTitle(text), from, text = text)
 
     /** A bot's page (#346) as a tap opens it: its address, its title, from [from]. */
     fun ofPage(botId: String, slug: String, title: String, from: String = ""): Opening =
@@ -116,6 +121,10 @@ object DocumentView {
     /** The header's second line: "From <bot> · 12 KB · 09:14", each part only when known. */
     fun subtitle(from: String, view: FileView?, time: String): String =
         listOfNotNull(from.ifBlank { null }?.let { tr("From {name}", "name" to it) }, view?.let { UploadedFiles.size(it.size) }, time.ifBlank { null }).joinToString(" · ")
+
+    /** A long reply opened as a document (#348): who wrote it and how many words it has, as Android's viewer heads it. */
+    fun documentSubtitle(from: String, text: String): String =
+        listOfNotNull(from.ifBlank { null }, trn(DocumentExport.words(text), "{n} word", "{n} words")).joinToString(" · ")
 
     /** A CSV's rows, each a list of cells: a quoted cell may hold the separator, "" and line breaks. */
     fun csvRows(text: String, sep: Char = ','): List<List<String>> {

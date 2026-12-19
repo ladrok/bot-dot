@@ -27,14 +27,14 @@ final class GroupChatTests: XCTestCase {
 
         let view = GroupReplyView(id: reply.id, run: reply.run, bot: nil, name: "Coder", color: "#7f77dd", figureState: "idle", reply: reply.run.result, ended: nil, problem: false,
                                   files: [], choices: reply.run.choices ?? [], yes: 0, canDismiss: true, dismissed: false,
-                                  questions: ["When?", "Where?"], questionChoices: [["Mon", "Tue"], []], questionsOf: reply.run.id, noTurn: [], opens: nil, steps: nil, footer: "", asked: [])
+                                  questions: ["When?", "Where?"], questionChoices: [["Mon", "Tue"], []], questionsOf: reply.run.id, noTurn: [], opens: nil, steps: nil, footer: "", asked: [], plan: nil, screenshots: false, document: false)
         let figure = HomeModel.bundledFigure
         let drawn = ImageRenderer(content: GroupReplyRow(view: view, figure: figure, onAnswer: { _ in }).frame(width: 320))
         XCTAssertNotNil(drawn.cgImage, "a reply under its name, with its answer buttons and its questions, draws")
         // The small × after the answers, put away, and Undo: both draw, and the shared layer reads the flag.
         let away = GroupReplyView(id: reply.id, run: reply.run, bot: nil, name: "Coder", color: "#7f77dd", figureState: "idle", reply: reply.run.result, ended: nil, problem: false,
                                   files: [], choices: reply.run.choices ?? [], yes: 0, canDismiss: true, dismissed: true,
-                                  questions: [], questionChoices: [], questionsOf: nil, noTurn: [], opens: nil, steps: nil, footer: "", asked: [])
+                                  questions: [], questionChoices: [], questionsOf: nil, noTurn: [], opens: nil, steps: nil, footer: "", asked: [], plan: nil, screenshots: false, document: false)
         XCTAssertNotNil(ImageRenderer(content: GroupReplyRow(view: away, figure: HomeModel.bundledFigure, onAnswer: { _ in }).frame(width: 320)).cgImage, "a reply whose answers were put away draws")
         XCTAssertNotNil(ImageRenderer(content: AnswersHidden {}.frame(width: 320)).cgImage, "Answers hidden · Undo draws")
         XCTAssertNotNil(ImageRenderer(content: Choices(choices: ["Yes", "No"], yes: 0, color: "#7f77dd", canDismiss: true, onAnswer: { _ in true }).frame(width: 320)).cgImage, "answers with the × after them draw")
@@ -66,7 +66,8 @@ final class GroupChatTests: XCTestCase {
         let steps = StepLine(label: "4 steps · 7m 37s", now: "", count: 4, held: false, timeline: [])
         let view = GroupReplyView(id: reply.id, run: reply.run, bot: nil, name: "Coder", color: "#7f77dd", figureState: "idle", reply: "Reviewed.", ended: nil, problem: false,
                                   files: [], choices: [], yes: -1, canDismiss: false, dismissed: false, questions: [], questionChoices: [], questionsOf: nil,
-                                  noTurn: ["Reviewer is paused and got no turn."], opens: "b1", steps: steps, footer: "09:07", asked: [])
+                                  noTurn: ["Reviewer is paused and got no turn."], opens: "b1", steps: steps, footer: "09:07", asked: [],
+                                  plan: Plan(steps: [Plan.Step(text: "Read", status: "done", doing: "")]), screenshots: true, document: true)
         XCTAssertNotNil(ImageRenderer(content: GroupReplyRow(view: view, figure: HomeModel.bundledFigure, onAnswer: { _ in }, onName: {}).frame(width: 320)).cgImage,
                         "a reply with its name to tap, its step line, its footer and a no-turn line draws")
 
@@ -84,7 +85,7 @@ final class GroupChatTests: XCTestCase {
     }
 
     func testASentBubbleDrawsAFileAsAChipThatOpens() {
-        let open = DocumentView.Opening(src: "/bots/b1/workspace/file?root=server&path=a.md", name: "a.md", from: "", botId: "b1", path: nil, slug: nil)
+        let open = DocumentView.Opening(src: "/bots/b1/workspace/file?root=server&path=a.md", name: "a.md", from: "", botId: "b1", path: nil, slug: nil, text: nil)
         let pieces = [MentionBox.Piece(text: "See ", marked: false, file: nil),
                       MentionBox.Piece(text: "@[botdot:a.md]", marked: true, file: MentionBox.FileChip(name: "a.md", kind: "doc", open: open)),
                       MentionBox.Piece(text: " and ", marked: false, file: nil),

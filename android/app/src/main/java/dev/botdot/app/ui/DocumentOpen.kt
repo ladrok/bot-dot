@@ -1,7 +1,5 @@
 package dev.botdot.app.ui
 
-import dev.botdot.app.markdown.parseBlocks
-import dev.botdot.app.markdown.Block
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -18,16 +16,11 @@ import dev.botdot.app.answerview.copyText
 import dev.botdot.app.data.DocumentExport
 import dev.botdot.app.data.tr
 
-/** Whether a reply is a document (#348): the rule the web page shares (test/fixtures/document-cases.json). */
-internal fun isDocument(text: String): Boolean {
-    val n = DocumentExport.words(text)
-    if (n >= DocumentExport.LONG_WORDS) return true
-    return n >= DocumentExport.SECTIONED_WORDS && parseBlocks(text).any { it is Block.Heading || it is Block.Table }
-}
+/** Whether a reply is a document (#348): the shared rule ([DocumentExport.isDocument]). */
+internal fun isDocument(text: String): Boolean = DocumentExport.isDocument(text)
 
 /** A document's title from its text: its first heading, else its first line. */
-internal fun documentTitle(text: String): String =
-    DocumentExport.title((parseBlocks(text).firstOrNull { it is Block.Heading } as? Block.Heading)?.text, text)
+internal fun documentTitle(text: String): String = DocumentExport.documentTitle(text)
 
 /** "Open as document" under a long reply, from a server with `document-export`: the reply full screen in the viewer,
  *  with Export. [from]: who wrote it. */

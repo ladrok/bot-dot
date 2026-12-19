@@ -23,7 +23,7 @@ final class ChiefGroupLeftoversTests: XCTestCase {
         ChiefLine(index: 0, role: "chief", text: "A new version of botdot is ready", error: nil, files: [], from: nil, team: nil, teamColor: nil,
                   project: nil, rates: false, rating: nil, pending: false, time: "09:00", suggests: false, declined: false, questions: [], choices: [],
                   questionsOf: nil, chips: [], mail: nil, pages: [], about: nil, steered: [], prepared: nil, facts: nil, quickAnswers: [], yes: -1,
-                  canDismiss: false, dismissed: false, cards: [], update: nil, updateKey: "", version: version, versionOpens: opens)
+                  canDismiss: false, dismissed: false, cards: [], update: nil, updateKey: "", version: version, versionOpens: opens, plan: nil, document: nil)
     }
 
     private var ways: ProjectUpdateWays {
@@ -50,7 +50,7 @@ final class ChiefGroupLeftoversTests: XCTestCase {
         let r = try XCTUnwrap(page.items.first as? GroupItemReply)
         return GroupReplyView(id: r.id, run: r.run, bot: nil, name: "Coder", color: "#7f77dd", figureState: "idle", reply: "Paid it.", ended: nil, problem: false,
                               files: [], choices: [], yes: -1, canDismiss: false, dismissed: false, questions: [], questionChoices: [], questionsOf: nil,
-                              noTurn: [], opens: nil, steps: nil, footer: "09:01", asked: asked)
+                              noTurn: [], opens: nil, steps: nil, footer: "09:01", asked: asked, plan: nil, screenshots: false, document: false)
     }
 
     func testANewVersionsNoteIsItsCardWithOpenCardWhileItsCardWaits() throws {

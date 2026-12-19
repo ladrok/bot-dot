@@ -255,8 +255,11 @@ struct GroupReplyRow: View {
             } else if let ended = view.ended {
                 Text(ended).foregroundStyle(view.problem ? .red : .secondary)
             }
+            if view.document, let reply = view.reply { OpenAsDocumentButton(text: reply, from: view.name) }
             ReplyFilesView(files: view.files)
+            if let plan = view.plan { PlanFoldView(plan: plan) }
             if !view.footer.isEmpty { Text(view.footer).font(.caption2).foregroundStyle(.tertiary) }
+            if view.screenshots { RunScreenshotsView(runId: view.run.id) }
             if !view.choices.isEmpty {
                 if view.dismissed {
                     if undo { AnswersHidden { undo = false; Task { _ = await onDismiss(false) } } }

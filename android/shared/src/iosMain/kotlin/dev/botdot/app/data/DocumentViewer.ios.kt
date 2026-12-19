@@ -55,7 +55,10 @@ class DocumentViewer(val api: Api, val opening: DocumentView.Opening) {
 
     /** The file's start, or what went wrong reading it: only a cancelled read throws. */
     @Throws(Exception::class)
-    suspend fun load(): Viewed = try {
+    suspend fun load(): Viewed = opening.text?.let { text ->
+        // A long reply opened as a document (#348): its own words, as Markdown, with nothing to read or download.
+        Viewed(FileView(name = opening.name, kind = "markdown", text = text, downloadable = false), DocumentView.Pane.TEXT, null, opening.name, null)
+    } ?: try {
         val v = api.viewFile(version?.let { DocumentView.withQuery(opening.src, "version=$it") } ?: opening.src)
         // The features are asked for only when the file carries a frame: whether botdot shows it rendered (ADR 281).
         Viewed(v, DocumentView.pane(v, null, page), null, opening.name, if (v.preview != null) features() else null)
@@ -84,8 +87,9 @@ class DocumentViewer(val api: Api, val opening: DocumentView.Opening) {
     /** Where a navigation in an interactive page's frame goes ([InteractivePages.go]). */
     fun go(frame: String, url: String): InteractivePages.Go = InteractivePages.go(frame, url)
 
-    /** The header's second line: who it is from, its size and when it changed. */
-    fun subtitle(view: FileView?): String = DocumentView.subtitle(opening.from, view, FilesExplorer.whenOf(view?.at))
+    /** The header's second line: who it is from, its size and when it changed; a document's, who wrote it and its words. */
+    fun subtitle(view: FileView?): String = opening.text?.let { DocumentView.documentSubtitle(opening.from, it) }
+        ?: DocumentView.subtitle(opening.from, view, FilesExplorer.whenOf(view?.at))
 
     /** The file itself, saved in the folder [dir] under its name; answers where it is. */
     @Throws(Exception::class)

@@ -402,12 +402,14 @@ struct ChiefRow: View {
             } else {
                 if let from = line.from { Text(from).font(.footnote).foregroundStyle(.secondary) }
                 if !line.text.isEmpty { MarkdownView(text: line.text, draft: line.pending) }
+                if let from = line.document { OpenAsDocumentButton(text: line.text, from: from) }
                 if let error = line.error { Text(error).foregroundStyle(.red) }
                 ReplyFilesView(files: line.files)
                 // The pages it saved, and those its bots saved for it (Android's PageChips): a tap opens one.
                 ForEach(line.pages, id: \.self) { page in
                     PageChip(page: page) { onFile(Self.opening(page, chiefName: chiefName)) }
                 }
+                if let plan = line.plan { PlanFoldView(plan: plan) }
                 if !line.chips.isEmpty { ChiefChips(chips: line.chips, onTap: onChip) }
                 // The cards it names, under it, to answer here (ADR 252).
                 if let needs, !named.isEmpty { NamedCardsView(cards: named, model: needs) }

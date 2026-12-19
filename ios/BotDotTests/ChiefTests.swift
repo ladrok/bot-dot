@@ -15,7 +15,7 @@ final class ChiefTests: XCTestCase {
                   project: team == nil ? nil : "Spring beds", rates: rates, rating: rating, pending: false, time: "09:00",
                   suggests: suggests, declined: declined, questions: questions, choices: choices, questionsOf: nil, chips: chips, mail: mail, pages: pages, about: nil,
                   steered: steered, prepared: prepared, facts: facts, quickAnswers: quickAnswers, yes: yes, canDismiss: canDismiss,
-                  dismissed: false, cards: cards, update: nil, updateKey: "", version: nil, versionOpens: false)
+                  dismissed: false, cards: cards, update: nil, updateKey: "", version: nil, versionOpens: false, plan: nil, document: nil)
     }
 
     private func mail(state: String, error: String? = nil, actions: [String] = ["Send now", "Not now"], from: String? = nil,

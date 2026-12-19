@@ -201,10 +201,14 @@ private struct CommentField: View {
 }
 
 /// A paragraph of the file drawn as text the owner can select, with Comment first in the selection's menu (Android's
-/// selection with Comment in place of Quote). Its Markdown is read by the shared layer (parseBlocks, inlineRuns) and
-/// drawn in the phone's own text styles and colours, light or dark as the app is.
+/// selection with Comment in place of Quote); a message in its passage sheet has Quote there instead (SelectPassageView).
+/// Its Markdown is read by the shared layer (parseBlocks, inlineRuns) and drawn in the phone's own text styles and
+/// colours, light or dark as the app is.
 struct SelectableMarkdown: UIViewRepresentable {
     let markdown: String
+    /// The selection menu's first item: its words and its symbol.
+    var action = tr("Comment")
+    var symbol = "text.bubble"
     let take: (String) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -225,6 +229,7 @@ struct SelectableMarkdown: UIViewRepresentable {
 
     func updateUIView(_ view: UITextView, context: Context) {
         context.coordinator.take = take
+        context.coordinator.action = (action, symbol)
         if context.coordinator.drawn != markdown {
             context.coordinator.drawn = markdown
             view.attributedText = Self.attributed(markdown)
@@ -239,16 +244,22 @@ struct SelectableMarkdown: UIViewRepresentable {
 
     final class Coordinator: NSObject, UITextViewDelegate {
         var take: (String) -> Void = { _ in }
+        var action = (title: tr("Comment"), symbol: "text.bubble")
         var drawn: String?
 
         func textView(_ textView: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
-            guard range.length > 0, let text = textView.text, let r = Range(range, in: text) else { return nil }
-            let selected = String(text[r])
-            let comment = UIAction(title: tr("Comment"), image: UIImage(systemName: "text.bubble")) { [weak self, weak textView] _ in
+            guard let selected = Self.selected(textView.text, range) else { return nil }
+            let first = UIAction(title: action.title, image: UIImage(systemName: action.symbol)) { [weak self, weak textView] _ in
                 textView?.selectedRange = NSRange(location: range.location, length: 0)
                 self?.take(selected)
             }
-            return UIMenu(children: [comment] + suggestedActions)
+            return UIMenu(children: [first] + suggestedActions)
+        }
+
+        /// The words of [text] in the selected [range]; nil for none.
+        static func selected(_ text: String?, _ range: NSRange) -> String? {
+            guard range.length > 0, let text, let r = Range(range, in: text) else { return nil }
+            return String(text[r])
         }
     }
 

@@ -604,4 +604,24 @@ final class ProjectTests: XCTestCase {
         defer { plain.stop() }
         XCTAssertNil(p.dispatch, "no plan without project-dispatch")
     }
+
+    /// The dashed New team's editor searches past eight bots by name in any case, as Android's New team (its BotPicker,
+    /// #2501, the shared GroupMaker.searches and matching); Team's New team and Edit list them all, as Android's TeamEditor.
+    func testNewTeamSearchesPastEightBotsByName() {
+        let names = ["Coder", "Writer", "Reader", "Tester", "Mailer", "Planner", "Booker", "Seller", "Wedder"]
+        let bots = names.enumerated().map { i, n in
+            Api.companion.JSON.decodeFromString(deserializer: Bot.companion.serializer(), string: #"{"id":"b\#(i)","name":"\#(n)"}"#) as! Bot
+        }
+        let model = ProjectModel(home: HomeStore(api: unreachableApi()))
+        defer { model.stop() }
+        let fresh = TeamDraft(id: nil, name: "", bots: [], lead: nil)
+        XCTAssertFalse(TeamEditorView(draft: fresh, bots: Array(bots.prefix(8)), model: model, picker: true).searches, "eight bots: no search")
+        let nine = TeamEditorView(draft: fresh, bots: bots, model: model, picker: true)
+        XCTAssertTrue(nine.searches)
+        XCTAssertEqual(nine.rows(" wE ").map(\.name), ["Wedder"])
+        XCTAssertEqual(nine.rows("  ").count, 9, "a blank search shows them all")
+        XCTAssertFalse(TeamEditorView(draft: fresh, bots: bots, model: model).searches, "Team's New team has no search, as Android's TeamEditor")
+        XCTAssertFalse(TeamEditorView(draft: TeamDraft(id: "t1", name: "Crew", bots: [], lead: nil), bots: bots, model: model).searches,
+                       "a team's Edit has no search, as Android's TeamEditor")
+    }
 }

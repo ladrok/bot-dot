@@ -774,13 +774,24 @@ struct TeamDraft: Identifiable {
 }
 
 /// A team's editor (Android's TeamEditor): its name, which bots are in it, its lead, and Delete team for one that is
-/// there. What is saved is the shared ProjectDesk's ([ManyProjects.teamBody]).
+/// there; opened from the dashed New team ([picker]) it searches its bots past eight of them, as Android's New team
+/// (its BotPicker). What is saved is the shared ProjectDesk's ([ManyProjects.teamBody]).
 struct TeamEditorView: View {
     @State var draft: TeamDraft
     let bots: [Bot]
     let model: ProjectModel
+    /// Opened from the dashed New team, Android's BotPicker; elsewhere (Team's New team, Edit) Android's TeamEditor.
+    var picker = false
     @State private var deleting = false
+    @State private var query = ""
     @Environment(\.dismiss) private var dismiss
+
+    /// Whether the editor has a search field: the dashed New team's past eight bots (the shared GroupMaker.searches);
+    /// Team's New team and Edit have none, as Android's TeamEditor.
+    var searches: Bool { picker && GroupMaker.shared.searches(count: Int32(bots.count)) }
+
+    /// The rows for [query]: the bots whose name holds it, in any case (the shared GroupMaker.matching).
+    func rows(_ query: String) -> [Bot] { GroupMaker.shared.matching(bots: bots, query: query) }
 
     var body: some View {
         NavigationStack {
@@ -790,7 +801,7 @@ struct TeamEditorView: View {
                         .accessibilityIdentifier("team-name")
                 }
                 Section(tr("Bots")) {
-                    ForEach(bots, id: \.id) { b in
+                    ForEach(rows(query), id: \.id) { b in
                         Button { draft.bots = ManyProjects.shared.toggle(bots: draft.bots, id: b.id) } label: {
                             HStack {
                                 Text(b.name)
@@ -811,6 +822,7 @@ struct TeamEditorView: View {
                     Section { Button(tr("Delete team"), role: .destructive) { deleting = true } }
                 }
             }
+            .modifier(PickerSearch(shows: searches, query: $query))
             .navigationTitle(draft.id == nil ? tr("New team") : draft.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

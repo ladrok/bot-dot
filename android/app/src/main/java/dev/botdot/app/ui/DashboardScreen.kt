@@ -159,7 +159,7 @@ fun DashboardScreen(app: BotDotApp, onBot: (String) -> Unit, onNeeds: () -> Unit
     suspend fun load(quiet: Boolean = false, all: Boolean = false) {
         if (quiet) return store.dashboard.refresh()
         val a = api ?: return
-        runCatching { a.dashboard(quiet = false, all = all) }.onSuccess { store.dashboard.set(it) }.onError { tell(it.message ?: tr("Couldn't load")) }
+        runCatching { store.dashboard.load { a.dashboard(quiet = false, all = all) } }.onError { tell(it.message ?: tr("Couldn't load")) }
     }
     fun refreshAll() { if (!refreshing) scope.launch { refreshing = true; load(all = true); delay(300); refreshing = false } }
     val owner = LocalLifecycleOwner.current
@@ -378,8 +378,8 @@ fun DashboardScreen(app: BotDotApp, onBot: (String) -> Unit, onNeeds: () -> Unit
                 items(d?.building.orEmpty(), key = { "build:${it.id}" }, span = { GridItemSpan(maxLineSpan) }) { b ->
                     Box(Modifier.padding(bottom = gap)) {
                         BuildingCard(b, now, AppBuilds.canTryAgain(server?.features, b),
-                            onEnd = { failed -> scope.launch { runCatching { api!!.endAppBuild(b.id) }.onSuccess { store.dashboard.update { x -> x.copy(building = x.building.filter { it.id != b.id }) } }.onError { failed(); tell(it.message ?: tr("That didn't work")) } } },
-                            onAgain = { failed -> scope.launch { runCatching { api!!.appBuildAgain(b.id) }.onSuccess { store.dashboard.update { x -> x.copy(building = AppBuilds.tried(x.building, b.id)) } }.onError { failed(); tell(it.message ?: tr("That didn't work")) } } })
+                            onEnd = { failed -> scope.launch { runCatching { api!!.endAppBuild(b.id) }.onSuccess { store.dashboard.change { x -> x.copy(building = x.building.filter { it.id != b.id }) } }.onError { failed(); tell(it.message ?: tr("That didn't work")) } } },
+                            onAgain = { failed -> scope.launch { runCatching { api!!.appBuildAgain(b.id) }.onSuccess { store.dashboard.change { x -> x.copy(building = AppBuilds.tried(x.building, b.id)) } }.onError { failed(); tell(it.message ?: tr("That didn't work")) } } })
                     }
                 }
                 if (d != null && d.tiles.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Empty(onAdd) }

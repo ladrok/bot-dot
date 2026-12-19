@@ -34,7 +34,7 @@ internal class TileTaps(private val app: BotDotApp, private val scope: Coroutine
     var sure by mutableStateOf<Pair<Tile, Boolean?>?>(null)
 
     /** The tile as the server now says it is, in the store both screens draw from. */
-    fun replace(t: Tile) { app.store.dashboard.update { d -> d.copy(tiles = d.tiles.map { if (it.id == t.id) t else it }) } }
+    fun replace(t: Tile) { app.store.dashboard.change { d -> d.copy(tiles = d.tiles.map { if (it.id == t.id) t else it }) } }
     fun blink(t: Tile, text: String) = scope.launch { flash[t.id] = text; delay(2500); if (flash[t.id] == text) flash.remove(t.id) } // a later word stays its own time
     fun pop(t: Tile) = scope.launch { popped[t.id] = true; delay(180); popped.remove(t.id) }
 

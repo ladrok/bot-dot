@@ -162,7 +162,7 @@ class BoardDesk(
     suspend fun load(all: Boolean = false) {
         if (all) { if (local.value.refreshing) return; local.update { it.copy(refreshing = true) } }
         try {
-            store.dashboard.set(api.dashboard(quiet = false, all = all))
+            store.dashboard.load { api.dashboard(quiet = false, all = all) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -307,7 +307,7 @@ class BoardDesk(
 
     private suspend fun changeBuild(send: suspend () -> Unit, after: (List<AppBuild>) -> List<AppBuild>): Boolean = try {
         send()
-        store.dashboard.update { d -> d.copy(building = after(d.building)) }
+        store.dashboard.change { d -> d.copy(building = after(d.building)) }
         true
     } catch (e: CancellationException) {
         throw e

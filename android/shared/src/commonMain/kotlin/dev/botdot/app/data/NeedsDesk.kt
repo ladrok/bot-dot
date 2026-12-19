@@ -100,7 +100,16 @@ data class NeedsCard(
     val login: NeedsLoginForm? = null, val unlock: NeedsUnlockForm? = null, val answer: NeedsAnswerForm? = null,
     /** The Chief's chat it waits in, opened by "Open chat" (a bot's plan for the Chief). */
     val chief: String? = null,
-)
+    /** A card that takes a password while it is busy unlocking or saving it, and so has no form for now. */
+    val keepsSecret: Boolean = false,
+) {
+    /**
+     * It takes or shows a secret: Bitwarden's master password, a login's password (also while it unlocks or saves), a
+     * secret behind Show. While it stands on screen the phone keeps it out of the app switcher's preview, as Android's
+     * `Secure` does on Needs you (#2462).
+     */
+    val secret: Boolean get() = keepsSecret || unlock != null || login != null || blocks.any { it.look == NeedsLook.SECRET }
+}
 
 /**
  * Needs you at one moment. [approveAll]: what the one button above the cards reads ("Approve 3"), null without it;
@@ -410,7 +419,7 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
         val locked = bw?.configured == true && !bw.unlocked
         if (locked && (place == null || place.bitwarden(bw))) {
             val key = BITWARDEN
-            if (l.unlocking) cards += NeedsCard(key, null, tr("Bitwarden is locked"), null, emptyList(), emptyList(), busy = tr("Unlocking Password Manager…"))
+            if (l.unlocking) cards += NeedsCard(key, null, tr("Bitwarden is locked"), null, emptyList(), emptyList(), busy = tr("Unlocking Password Manager…"), keepsSecret = true)
             else cards += NeedsCard(key, bw.wantedBy?.let { whoOf(it.id, it.name) }, tr("Bitwarden is locked"), null,
                 listOfNotNull(
                     NeedsBlock(NeedsLook.MUTED, bw.wantedBy?.let { tr("{name} needs a saved login. Unlock Bitwarden so bots can use your logins.", "name" to it.name) }
@@ -438,7 +447,7 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
                 ), yesNo(tr("Allow"), tr("Decline"))))
                 continue
             }
-            if (r.id in l.saving) { cards += NeedsCard(key, who, tr("A login for {site}", "site" to r.site), null, emptyList(), emptyList(), busy = tr("Saving login…")); continue }
+            if (r.id in l.saving) { cards += NeedsCard(key, who, tr("A login for {site}", "site" to r.site), null, emptyList(), emptyList(), busy = tr("Saving login…"), keepsSecret = true); continue }
             val type = l.types[key] ?: VaultTypes.of(r.type).id
             val fields = VaultTypes.requestFields(type, features)
             val usable = r.existing.filter { !it.allowed }

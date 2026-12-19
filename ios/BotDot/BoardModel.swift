@@ -66,6 +66,8 @@ final class BoardModel {
     @discardableResult func drop(_ from: String, _ onto: String) async -> Bool { (try? await store.drop(from: from, onto: onto))?.boolValue ?? false }
     func remove(_ key: String, withTiles: Bool) async { try? await store.remove(key: key, withTiles: withTiles) }
     func askChange(_ key: String, _ text: String) async -> Bool { (try? await store.askChange(key: key, text: text))?.boolValue ?? false }
+    /// One of the four sizes from the change sheet (ADR 323, #2053): drawn at once; nil when it took, else botdot's refusal.
+    func resize(_ key: String, _ size: String) async -> String? { try? await store.resize(key: key, size: size) }
     func answer(_ suggestion: String, add: Bool) async { try? await store.answer(suggestion: suggestion, add: add) }
     /// A Building card's ✕ (Stop or Dismiss) and a failed one's Try again: false when botdot refused (the notice says why).
     func endBuild(_ id: String) async -> Bool { (try? await store.endBuild(id: id))?.boolValue ?? false }

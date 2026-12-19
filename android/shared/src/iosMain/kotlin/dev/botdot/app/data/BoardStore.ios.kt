@@ -109,6 +109,10 @@ class BoardStore(private val home: HomeStore) {
     @Throws(Exception::class)
     suspend fun askChange(key: String, text: String): Boolean = desk.askChange(key, text)
 
+    /** One of the four sizes from the change sheet; null when it took, else botdot's refusal ([BoardDesk.resize]). */
+    @Throws(Exception::class)
+    suspend fun resize(key: String, size: String): String? = desk.resize(key, size)
+
     @Throws(Exception::class)
     suspend fun answer(suggestion: String, add: Boolean) = desk.answer(suggestion, add)
 

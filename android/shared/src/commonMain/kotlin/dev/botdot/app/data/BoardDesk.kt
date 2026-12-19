@@ -51,6 +51,8 @@ data class BoardCell(
     val ai: Boolean = false,
     /** Ask for a change on a hold, beside Remove (`tile-ask`); a botdot before it offers only Remove. */
     val askable: Boolean = false,
+    /** The four sizes in its change sheet (`tile-size`, ADR 323, [TileSize]); a botdot before it offers none. */
+    val sizable: Boolean = false,
     /** A group: how many tiles are in it, which its Remove asks about. */
     val holds: Int = 0,
     /** Its bell after the title (ADR 303): the server's words for it, and whether the value is past the mark; null: none. */
@@ -281,6 +283,10 @@ class BoardDesk(
         }
     }
 
+    /** One of the four sizes from the tile's change sheet ([TileSize]): drawn at once; null when it took, else botdot's refusal, which is also said. */
+    @Throws(Exception::class)
+    suspend fun resize(key: String, size: String): String? = TileSize.set(api, store, key, size)?.also { tell(it) }
+
     /** Add (true) or ✕ on a suggested tile. */
     @Throws(Exception::class)
     suspend fun answer(suggestion: String, add: Boolean) {
@@ -339,6 +345,7 @@ class BoardDesk(
         fun under(name: String) = d.tiles.filter { it.parent == null && it.section == name }
         fun ctl(k: String?) = k != null && byId[k]?.let { it.parent == null && BoardKit.isControlRow(it) } == true
         val askable = TileAsk.shows(features)
+        val sizable = TileSize.shows(features)
         val cells = keys.mapIndexed { i, k ->
             when {
                 k.startsWith(BoardKit.HEADING) -> {
@@ -371,6 +378,7 @@ class BoardDesk(
                         last = control && !ctl(keys.getOrNull(i + 1)),
                         ai = ai,
                         askable = askable,
+                        sizable = sizable,
                         holds = d.tiles.count { it.parent == t.id },
                         alert = t.alert?.takeIf { it.text.isNotEmpty() },
                         app = app,

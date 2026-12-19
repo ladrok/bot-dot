@@ -86,6 +86,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -104,6 +109,7 @@ import dev.botdot.app.data.Bot
 import dev.botdot.app.data.Dashboard
 import dev.botdot.app.data.Tile
 import dev.botdot.app.data.TileAsk
+import dev.botdot.app.data.TileSize
 import dev.botdot.app.data.tr
 import dev.botdot.app.data.trn
 import kotlinx.coroutines.delay
@@ -244,6 +250,7 @@ fun DashboardScreen(app: BotDotApp, onBot: (String) -> Unit, onNeeds: () -> Unit
     asking?.let { t ->
         var text by remember(t.id) { mutableStateOf("") }
         var sending by remember(t.id) { mutableStateOf(false) }
+        var sizeRefused by remember(t.id) { mutableStateOf<String?>(null) } // said here: the sheet covers the snackbar
         ModalBottomSheet(onDismissRequest = { asking = null }) {
             Column(Modifier.fillMaxWidth().padding(start = Space.s16, end = Space.s16, bottom = Space.s24).imePadding()) {
                 Text(t.title, color = p.text, fontSize = Type.s16, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -255,6 +262,16 @@ fun DashboardScreen(app: BotDotApp, onBot: (String) -> Unit, onNeeds: () -> Unit
                     modifier = Modifier.fillMaxWidth().padding(top = Space.s12).heightIn(min = 88.dp),
                     decorationBox = { inner -> Box { if (text.isEmpty()) Text(TileAsk.PLACEHOLDER, color = p.faint, fontSize = Type.s16); inner() } },
                 )
+                // Its size (ADR 323, #2053), as the web page's change pop: drawn at once, and back as it was when refused.
+                if (TileSize.shows(server?.features)) {
+                    val live = dash?.tiles.orEmpty().firstOrNull { it.id == t.id } ?: t
+                    TileSizeChoice(TileSize.of(live), Modifier.padding(top = Space.s12)) { size ->
+                        val a = api ?: return@TileSizeChoice
+                        sizeRefused = null
+                        scope.launch { sizeRefused = TileSize.set(a, store, t.id, size) }
+                    }
+                    sizeRefused?.let { Text(it, color = p.err, fontSize = Type.s12, modifier = Modifier.padding(top = Space.s4)) }
+                }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { asking = null; removing = t }) { Icon(Icons.Outlined.Delete, contentDescription = tr("Remove from Board"), tint = p.faint) }
                     Spacer(Modifier.weight(1f))
@@ -625,3 +642,21 @@ fun SuggestedCard(x: dev.botdot.app.data.TileSuggestion, bot: Bot?, onAnswer: (B
 @Composable
 internal fun Title(text: String, lines: Int = 1) =
     Text(text, color = LocalPaper.current.text, fontSize = Type.s14, fontWeight = FontWeight.SemiBold, maxLines = lines, overflow = TextOverflow.Ellipsis)
+
+/**
+ * A Board tile's four sizes (ADR 323, #2053), in its change sheet as on the web page's change pop: small, wide, big and
+ * full width, [now] on. A segmented group: TalkBack names it Size and says which is on.
+ */
+@Composable
+internal fun TileSizeChoice(now: String, modifier: Modifier = Modifier, onPick: (String) -> Unit) {
+    val p = LocalPaper.current
+    Row(modifier.fillMaxWidth().clip(Radius.card).background(p.raise2).padding(Space.s4).semantics { contentDescription = TileSize.LABEL }.selectableGroup()) {
+        TileSize.SIZES.forEach { s ->
+            val on = s == now
+            Box(Modifier.weight(1f).clip(Radius.small).background(if (on) p.fill else Color.Transparent).selectable(selected = on, role = Role.RadioButton) { if (!on) onPick(s) }
+                .heightIn(min = 36.dp), contentAlignment = Alignment.Center) {
+                Text(TileSize.words(s), color = if (on) p.text else p.muted, fontSize = Type.s12, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+            }
+        }
+    }
+}

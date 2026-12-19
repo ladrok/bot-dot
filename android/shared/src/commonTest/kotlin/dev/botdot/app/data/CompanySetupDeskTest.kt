@@ -190,6 +190,59 @@ class CompanySetupDeskTest {
         until("it runs") { desk.state.value.phase == SetupPhase.RUNNING }
     }
 
+    @Test fun theReviewsCardsShowWhatEachBotIsMadeWithAndChangeItAsTheTeamStepDoes() = runTest {
+        // #2450: the review with the Chief draws Android's BotCard with CreationBotDetails, not only names.
+        val detailed = proposed.replace("\"creationReview\":\"r1\",", "\"creationReview\":\"r1\",\"creationZone\":\"Europe/Warsaw\",")
+            .replace("""{"key":"a","name":"Ada","description":"Writes the menu","color":"#7f77dd"}""",
+                """{"key":"a","name":"Ada","description":"Writes the menu","color":"#7f77dd","prompt":"Write the week's menu","tools":["Read","WebSearch"],
+                   "schedule":"Mondays at 9:00","owns":["Menu"],"connects":["gmail","notion"],"routines":"Every Monday","routinesOn":true,"asksFirst":"rules",
+                   "preview":"Drafted the menu","computer":true,"logins":[{"need":"Supplier"}],"ssh":[{"need":"Kitchen server","id":"k1","name":"kitchen key"}]}""")
+        var now = detailed
+        val fake = FakeBotdot { a ->
+            when {
+                a.method == "PATCH" && a.path == "/company" -> {
+                    now = JsonObject(Api.JSON.parseToJsonElement(now).jsonObject + Api.JSON.parseToJsonElement(a.body).jsonObject).toString()
+                    200 to now
+                }
+                a.method == "GET" && a.path == "/connectors" -> 200 to """{"connections":[{"id":"x","toolkit":"gmail","status":"ACTIVE"}]}"""
+                else -> 200 to "{}"
+            }
+        }
+        val (_, desk) = desk(fake, features = talks + TeamReaches.FEATURE, c = detailed)
+        runCurrent()
+        assertTrue(desk.state.value.cards.isEmpty(), "no cards before the review")
+        desk.review()
+        until("the connected apps read, Connect offered") { desk.state.value.cards.firstOrNull()?.connect?.isNotEmpty() == true }
+        val r = desk.state.value
+        assertEquals(SetupPhase.REVIEW, r.phase)
+        val ada = r.cards[0]
+        assertEquals("Write the week's menu", ada.assignment)
+        assertEquals(listOf("Read", "WebSearch"), ada.tools)
+        assertEquals("Mondays at 9:00 · Europe/Warsaw", ada.schedule, "with the project's time zone")
+        assertEquals(listOf("Menu"), ada.owns)
+        assertEquals(listOf(SetupTag("Gmail", false), SetupTag("Notion", true)), ada.connects)
+        assertEquals(listOf(SetupOption("notion", "Connect Notion")), ada.connect)
+        assertTrue(ada.computer)
+        assertEquals(listOf(SetupTag("Supplier", true), SetupTag("kitchen key", false)), ada.access, "a login missing, a key picked")
+        assertEquals(listOf(SetupGap(TeamReaches.LOGINS, "Supplier", "Login for Supplier")), ada.gaps)
+        assertEquals("Every Monday", ada.routines)
+        assertEquals("rules", ada.asksFirst)
+        assertEquals("Week one", ada.previewLabel)
+        assertEquals("Drafted the menu", ada.preview)
+        assertEquals("Checks prices", r.cards[1].assignment, "no prompt: its description")
+        assertEquals(null, r.cards[1].schedule, "no schedule: no line")
+        assertEquals(listOf("rules", "every", "never"), r.asks.map { it.key })
+        desk.steps.routines("a", false)
+        until("Routines off") { desk.state.value.cards.first().routinesOn == false }
+        desk.steps.asksFirst("a", "never")
+        until("Asks first: never") { desk.state.value.cards.first().asksFirst == "never" }
+        desk.steps.fill("a", TeamReaches.LOGINS, "Supplier", "v1")
+        until("the login picked from the Vault") { desk.state.value.cards.first().gaps.isEmpty() }
+        until("saved") { desk.state.value.approveOn }
+        val sent = fake.asked().last { it.method == "PATCH" }.body
+        assertTrue(sent.contains("\"routinesOn\":false") && sent.contains("\"asksFirst\":\"never\"") && sent.contains("\"v1\""), sent)
+    }
+
     @Test fun anEditOnItsWayHoldsApproveAndARefusalGoesBackToTheReview() = runTest {
         val held = CompletableDeferred<Unit>()
         val fake = FakeBotdot { a ->

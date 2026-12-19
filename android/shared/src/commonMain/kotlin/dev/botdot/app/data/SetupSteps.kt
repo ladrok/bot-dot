@@ -99,9 +99,11 @@ data class SetupOption(val key: String, val label: String)
 data class SetupGap(val kind: String, val need: String, val label: String)
 
 /**
- * One bot of the proposal on the Team step: a new one ([existing] false) with what the owner edits, or one of the
- * owner's bots joining as it is (ADR 244). [asksFirst] null: not offered (a duplicate keeps its own); [connect] the
- * apps to connect, each its slug with its button's words.
+ * One bot of the proposal on the Team step or the review of a first step: a new one ([existing] false) with what the
+ * owner edits, or one of the owner's bots joining as it is (ADR 244). [asksFirst] null: not offered (a duplicate keeps
+ * its own); [connect] the apps to connect, each its slug with its button's words. [assignment] the effective grant
+ * shown before a conversational project's first step is approved (Android's CreationBotDetails), with its [tools] and
+ * its [schedule] in the project's time zone; null in a setup without the conversation.
  */
 data class SetupBotCard(
     val key: String,
@@ -109,6 +111,9 @@ data class SetupBotCard(
     val name: String,
     val description: String,
     val color: String?,
+    val assignment: String?,
+    val tools: List<String>,
+    val schedule: String?,
     val owns: List<String>,
     val connects: List<SetupTag>,
     val routines: String,
@@ -710,17 +715,50 @@ class SetupSteps internal constructor(
 
     private fun team(c: Company, features: List<String>, bots: List<Bot>, l: Local): TeamStepState {
         val proposed = c.proposed()
+        return TeamStepState(
+            proposing = proposed == null,
+            wait = if (l.long) tr("Almost there…") else tr("Putting your team together…"),
+            failed = l.proposeFailed,
+            cards = cards(c, features, bots, l),
+            asks = asks(),
+            adding = l.adding,
+            existing = if (l.adding) CompanySetup.existing(bots, proposed.orEmpty()).map { ExistingBot(it.id, it.name, it.description, it.color, CompanySetup.added(proposed.orEmpty(), it.id)) } else emptyList(),
+            facts = trn(c.facts, "{n} fact", "{n} facts"),
+        )
+    }
+
+    /** The choices of "Asks first", each its key and words. */
+    internal fun asks(): List<SetupOption> = SetupWords.asks().map { (k, w) -> SetupOption(k, w) }
+
+    /**
+     * The review of a conversational project's first step (#2450): its bots' cards as the Team step draws them, with
+     * the assignment, tools and schedule each is made with, and Connect once [reviewing] read the connected apps.
+     */
+    internal fun review(c: Company, features: List<String>, bots: List<Bot>, l: Local): List<SetupBotCard> =
+        cards(c, features, bots, if (l.forId == c.id) l else Local(apps = l.apps))
+
+    /** Called with every change while the review shows: the apps the account has connected, read once, for Connect. */
+    internal fun reviewing(c: Company) {
+        follow(c)
+        if (!local.value.appsAsked) connectedApps()
+    }
+
+    private fun cards(c: Company, features: List<String>, bots: List<Bot>, l: Local): List<SetupBotCard> {
         val reaches = TeamReaches.FEATURE in features
-        val cards = proposed.orEmpty().map { b ->
+        return c.proposed().orEmpty().map { b ->
             if (b.existing) {
                 val bot = bots.firstOrNull { it.id == b.bot }
-                SetupBotCard(b.key, true, bot?.name ?: b.name, bot?.description ?: b.description, bot?.color ?: b.color, emptyList(), emptyList(), "", false,
+                SetupBotCard(b.key, true, bot?.name ?: b.name, bot?.description ?: b.description, bot?.color ?: b.color, null, emptyList(), null,
+                    emptyList(), emptyList(), "", false,
                     emptyList(), false, null, "", "", false, emptyList(), emptyList())
             } else {
                 val missing = CompanySetup.missing(b, l.apps)
                 val gaps = if (reaches) TeamReaches.gaps(b) else emptyList()
                 SetupBotCard(
                     key = b.key, existing = false, name = b.name, description = b.description, color = b.color,
+                    assignment = if (c.conversation) b.prompt.ifBlank { b.description } else null,
+                    tools = if (c.conversation) b.tools else emptyList(),
+                    schedule = if (c.conversation) b.schedule?.let { words -> listOf(words, c.creationZone).filter { it.isNotBlank() }.joinToString(" · ") } else null,
                     owns = b.owns,
                     connects = b.connects.map { SetupTag(CompanySetup.appName(it), it in missing) },
                     routines = b.routines, routinesOn = b.routinesOn,
@@ -735,15 +773,5 @@ class SetupSteps internal constructor(
                 )
             }
         }
-        return TeamStepState(
-            proposing = proposed == null,
-            wait = if (l.long) tr("Almost there…") else tr("Putting your team together…"),
-            failed = l.proposeFailed,
-            cards = cards,
-            asks = SetupWords.asks().map { (k, w) -> SetupOption(k, w) },
-            adding = l.adding,
-            existing = if (l.adding) CompanySetup.existing(bots, proposed.orEmpty()).map { ExistingBot(it.id, it.name, it.description, it.color, CompanySetup.added(proposed.orEmpty(), it.id)) } else emptyList(),
-            facts = trn(c.facts, "{n} fact", "{n} facts"),
-        )
     }
 }

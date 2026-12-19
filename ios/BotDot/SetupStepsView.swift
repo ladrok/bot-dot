@@ -456,8 +456,9 @@ struct TeamStepView: View {
     }
 }
 
-/// One proposed bot: its name (renamed in place), what it owns, the apps it connects, its routine with its switch,
-/// what it reaches, when it asks first, and its preview line with Connect and the Vault's gaps. One of the owner's bots
+/// One proposed bot, on the Team step and on the review of a first step with the Chief: its name (renamed in place),
+/// with the Chief its main assignment, allowed tools and schedule, what it owns, the apps it connects, its routine with
+/// its switch, what it reaches, when it asks first, and its preview line with Connect and the Vault's gaps. One of the owner's bots
 /// that joins as it is shows its head, name and description, and Remove.
 struct SetupBotCardView: View {
     let card: SetupBotCard
@@ -509,6 +510,13 @@ struct SetupBotCardView: View {
 
     @ViewBuilder
     private var details: some View {
+        // What it is made with, shown before a conversational project's first step is approved (Android's
+        // CreationBotDetails, #2450).
+        if let assignment = card.assignment {
+            words(tr("Main assignment"), assignment)
+            line(tr("Allowed tools")) { if card.tools.isEmpty { none } else { ForEach(card.tools, id: \.self) { Tag(text: $0) } } }
+            if let schedule = card.schedule { words(tr("Schedule"), schedule) }
+        }
         line(tr("Owns")) { if card.owns.isEmpty { none } else { ForEach(card.owns, id: \.self) { Tag(text: $0) } } }
         line(tr("Connects")) {
             if card.connects.isEmpty { none } else { ForEach(card.connects, id: \.text) { Tag(text: $0.text, off: $0.off, icon: "link") } }
@@ -544,7 +552,7 @@ struct SetupBotCardView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top) {
                 Text(card.previewLabel).font(.caption).foregroundStyle(.secondary).frame(width: 84, alignment: .leading)
-                Text(card.preview).font(.subheadline)
+                Text(card.preview).font(.subheadline).fixedSize(horizontal: false, vertical: true)
             }
             ForEach(card.connect, id: \.key) { (app: SetupOption) in
                 Button(app.label) { Task { if let url = await model.connect(app.key) { openURL(url) } } }.buttonStyle(.borderless)
@@ -565,6 +573,14 @@ struct SetupBotCardView: View {
     }
 
     private var none: some View { Text(tr("None")).font(.subheadline).foregroundStyle(.tertiary) }
+
+    /// A line of the card: its label, then its words, wrapped.
+    private func words(_ label: String, _ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(label).font(.caption).foregroundStyle(.secondary).frame(width: 84, alignment: .leading)
+            Text(text).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
 
     /// A line of the card: its label, then its tags in lines ([flow]) or its one control.
     private func line<Content: View>(_ label: String, flow: Bool = true, @ViewBuilder _ content: () -> Content) -> some View {

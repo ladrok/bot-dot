@@ -30,11 +30,11 @@ final class CompanySetupTests: XCTestCase {
     """
 
     /// A review of the first step, as CompanySetupDesk hands it: the Chief's proposal of two bots, Approve on.
-    private func review(made: [MadeBot] = []) -> SetupState {
+    private func review(made: [MadeBot] = [], cards: [SetupBotCard] = []) -> SetupState {
         let c = CompanySetup.shared.of(answer: proposed)
         return SetupState(phase: .review, company: c, name: "Kitchen", error: nil, conversation: true, scratch: false,
                           sources: [], going: false, start: c.start, firstStep: c.firstStep, review: true, proposed: c.proposed() ?? [],
-                          teamChat: [], canUndo: false, starter: [], never: c.never, facts: 0, approve: "Approve first step", approveOn: true,
+                          cards: cards, asks: asks, teamChat: [], canUndo: false, starter: [], never: c.never, facts: 0, approve: "Approve first step", approveOn: true,
                           creating: false, sending: false, folder: false, made: made, steps: nil, bar: [], notice: nil, noticeId: 0)
     }
 
@@ -91,7 +91,8 @@ final class CompanySetupTests: XCTestCase {
             let page = AboutStepView(model: model, about: about).frame(width: 390, height: 800)
             XCTAssertNotNil(ImageRenderer(content: page).cgImage, screen)
         }
-        let ada = SetupBotCard(key: "a", existing: false, name: "Ada", description: "Plans beds", color: "#7f77dd", owns: ["Beds"],
+        let ada = SetupBotCard(key: "a", existing: false, name: "Ada", description: "Plans beds", color: "#7f77dd", assignment: nil,
+                               tools: [], schedule: nil, owns: ["Beds"],
                                connects: [SetupTag(text: "Notion", off: true)], routines: "Every morning", routinesOn: true,
                                access: [SetupTag(text: "Seed shop", off: true)], computer: true, asksFirst: "rules", previewLabel: "Week one",
                                preview: "Drafted the beds", previewShown: true, connect: [SetupOption(key: "notion", label: "Connect Notion")],
@@ -104,5 +105,69 @@ final class CompanySetupTests: XCTestCase {
         XCTAssertNotNil(ImageRenderer(content: StepBar(tabs: [StepTab(key: "about", label: "About", done: true, on: false, tappable: true),
                                                                  StepTab(key: "team", label: "Team", done: true, on: true, tappable: true),
                                                                  StepTab(key: "start", label: "Start", done: false, on: false, tappable: false)]) { _ in }.frame(width: 390)).cgImage)
+    }
+
+    private let asks = [SetupOption(key: "rules", label: "Project rules"), SetupOption(key: "every", label: "Every action"),
+                        SetupOption(key: "never", label: "Never")]
+
+    /// Two bots of a first step with the Chief, as the shared layer hands them (CompanySetupDesk's review cards).
+    private func detailed() -> [SetupBotCard] {
+        let ada = SetupBotCard(key: "a", existing: false, name: "Ada", description: "Writes the menu", color: "#7f77dd",
+                               assignment: "Write the week's menu from what sold and what is in season, and keep it under budget.",
+                               tools: ["Read", "WebSearch", "Write"], schedule: "Mondays at 9:00 · Europe/Warsaw", owns: ["Menu", "Recipes"],
+                               connects: [SetupTag(text: "Gmail", off: false), SetupTag(text: "Notion", off: true)],
+                               routines: "Every Monday morning", routinesOn: true,
+                               access: [SetupTag(text: "Supplier", off: true), SetupTag(text: "kitchen key", off: false)], computer: true,
+                               asksFirst: "rules", previewLabel: "Week one", preview: "Drafted next week's menu with three new dishes",
+                               previewShown: true, connect: [SetupOption(key: "notion", label: "Connect Notion")],
+                               gaps: [SetupGap(kind: "logins", need: "Supplier", label: "Login for Supplier"),
+                                      SetupGap(kind: "ssh", need: "Kitchen server", label: "SSH key for Kitchen server")])
+        let bo = SetupBotCard(key: "b", existing: false, name: "Bo", description: "Checks prices", color: "#1d9e75",
+                              assignment: "Checks prices", tools: [], schedule: nil, owns: [], connects: [], routines: "", routinesOn: false,
+                              access: [], computer: false, asksFirst: "every", previewLabel: "Week one", preview: "—", previewShown: false,
+                              connect: [], gaps: [])
+        return [ada, bo]
+    }
+
+    /// #2450: the review with the Chief draws each bot as the Team step does, with what it is made with; with
+    /// SETUP_SHOTS set (TEST_RUNNER_SETUP_SHOTS for xcodebuild), light and dark, to that folder.
+    func testTheReviewWithTheChiefShowsEachBotsDetails() throws {
+        let cards = detailed()
+        let s = review(cards: cards)
+        XCTAssertEqual(s.cards.map(\.name), ["Ada", "Bo"])
+        XCTAssertEqual(s.cards[0].schedule, "Mondays at 9:00 · Europe/Warsaw")
+        XCTAssertEqual(s.asks.map(\.key), ["rules", "every", "never"])
+        let model = CompanySetupModel(home: home())
+        XCTAssertNotNil(ImageRenderer(content: SetupBotCardView(card: cards[0], asks: asks, model: model, figure: nil).frame(width: 358)).cgImage)
+        for scheme in [ColorScheme.light, .dark] {
+            let image = shot(NavigationStack { SetupReview(model: model, state: s, figure: HomeModel.bundledFigure) }, scheme: scheme)
+            XCTAssertGreaterThan(image.size.height, 100)
+            if let dir = ProcessInfo.processInfo.environment["SETUP_SHOTS"], let data = image.pngData() {
+                try data.write(to: URL(fileURLWithPath: dir).appendingPathComponent("review-\(scheme == .dark ? "dark" : "light").png"))
+            }
+        }
+    }
+
+    /// [view] drawn in a window of its own, as the screen draws it, the height of a long scroll.
+    private func shot(_ view: some View, scheme: ColorScheme) -> UIImage {
+        let host = UIHostingController(rootView: view)
+        host.overrideUserInterfaceStyle = scheme == .dark ? .dark : .light
+        let frame = CGRect(x: 0, y: 0, width: 390, height: 1500)
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        let window = scene.map { UIWindow(windowScene: $0) } ?? UIWindow(frame: frame)
+        window.frame = frame
+        window.overrideUserInterfaceStyle = host.overrideUserInterfaceStyle
+        window.rootViewController = host
+        window.isHidden = false
+        host.view.frame = window.bounds
+        host.view.layoutIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.8))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2
+        let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
+            _ = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        window.isHidden = true
+        return image
     }
 }

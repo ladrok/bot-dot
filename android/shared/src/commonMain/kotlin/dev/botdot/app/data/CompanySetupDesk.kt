@@ -44,6 +44,9 @@ data class SetupState(
     val firstStep: String,
     val review: Boolean,
     val proposed: List<Proposed>,
+    /** The review's bots as cards (#2450), as the Team step draws them, and the choices of their "Asks first". */
+    val cards: List<SetupBotCard>,
+    val asks: List<SetupOption>,
     val teamChat: List<TeamLine>,
     val canUndo: Boolean,
     val starter: List<StarterRow>,
@@ -114,6 +117,7 @@ class CompanySetupDesk(private val store: Store, private val api: Api, private v
             ) { s, _, _ -> s }.collect { s ->
                 val c = company()?.takeIf { it.id == s.company?.id }
                 if (s.phase == SetupPhase.STEPS && c != null) steps.react(c, s.steps?.at ?: "about", local.value.saving)
+                if (s.phase == SetupPhase.REVIEW && c != null) steps.reviewing(c)
             }
         }
     }
@@ -387,6 +391,8 @@ class CompanySetupDesk(private val store: Store, private val api: Api, private v
             firstStep = c?.firstStep.orEmpty(),
             review = !c?.proposal.isNullOrEmpty(),
             proposed = proposed,
+            cards = c?.takeIf { phase == SetupPhase.REVIEW }?.let { steps.review(it, features, bots, sl) }.orEmpty(),
+            asks = if (phase == SetupPhase.REVIEW) steps.asks() else emptyList(),
             teamChat = c?.teamChat.orEmpty(),
             canUndo = c?.canUndo == true,
             starter = starter?.let { s -> s.goals.map { StarterRow(it.key, ProjectStarter.label(it), it.on, true) } + s.cards.map { StarterRow(it.key, it.ask, it.on, false) } }.orEmpty(),

@@ -21,6 +21,16 @@ final class HomeTilesModel {
 
     func toggle(_ id: String) async { try? await desk.toggle(id: id) }
 
+    /// VoiceOver's "Move up" and "Move down" a row on home can take (the shared HomeTiles.canStep), as Android's TalkBack.
+    func steps(_ id: String) -> [HomeTileStep] {
+        let on = (state?.on ?? []).map(\.id)
+        return [HomeTileStep(by: -1, words: tr("Move up")), HomeTileStep(by: 1, words: tr("Move down"))]
+            .filter { HomeTiles.shared.canStep(on: on, id: id, by: $0.by) }
+    }
+
+    /// One of [steps]: the row one place up or down, saved at once.
+    func step(_ id: String, _ by: Int32) async { try? await desk.step(id: id, by: by) }
+
     /// Rows on home moved in the list: the new order shown, then saved.
     func move(_ from: IndexSet, _ to: Int) async {
         var ids = (state?.on ?? []).map(\.id)
@@ -30,8 +40,16 @@ final class HomeTilesModel {
     }
 }
 
+/// A row's "Move up" (-1) or "Move down" (+1) for VoiceOver.
+struct HomeTileStep {
+    let by: Int32
+    let words: String
+}
+
 /// The tiles on home (Android's HomeTilesSheet, #447): every approved tile of the Board, those on home first in their
-/// order, which drag to another place; a tap puts one on home or takes it off. Each change is saved at once.
+/// order, which drag to another place (VoiceOver: "Move up" and "Move down", as Android's TalkBack); a tap puts one on home
+/// or takes it off. Each change is saved at once. A drag on the Board's strip itself is not offered: its long press opens this
+/// sheet (docs/decisions, #2197).
 struct HomeTilesView: View {
     let home: HomeStore
     @State private var model: HomeTilesModel?
@@ -73,5 +91,10 @@ struct HomeTilesView: View {
         .buttonStyle(.plain)
         .accessibilityLabel("\(t.title), " + (checked ? tr("on home") : tr("not on home")))
         .accessibilityHint(checked ? tr("Take off home") : tr("Put on home"))
+        .accessibilityActions {
+            ForEach(checked ? (model?.steps(t.id) ?? []) : [], id: \.by) { s in
+                Button(s.words) { Task { await model?.step(t.id, s.by) } }
+            }
+        }
     }
 }

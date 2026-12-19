@@ -274,6 +274,10 @@ struct HomeView: View {
             .simultaneousGesture(LongPressGesture().onEnded { _ in
                 if HomeTiles.shared.shows(features: state.version?.features) { choosingTiles = true }
             })
+            // VoiceOver's way to it, as Android's long-click label (#2197).
+            .accessibilityActions {
+                if HomeTiles.shared.shows(features: state.version?.features) { Button(tr("Tiles on home")) { choosingTiles = true } }
+            }
             .padding(.horizontal, 12)
             .accessibilityIdentifier("board")
         }

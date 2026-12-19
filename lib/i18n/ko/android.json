@@ -794,6 +794,8 @@
   "Tiles on home": "홈에 표시할 타일",
   "Today": "오늘",
   "Needs you": "확인 필요",
+  "Move up": "위로 이동",
+  "Move down": "아래로 이동",
   "Select text": "텍스트 선택",
   "Select the words to quote.": "인용할 부분을 선택해 주세요."
 }

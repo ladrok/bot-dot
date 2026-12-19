@@ -131,4 +131,19 @@ class HomeStoreTest {
         assertNull(board.chatBot("gone"))
         board.close()
     }
+
+    @Test fun anEmptyHomeShowsTheChiefsFirstQuestionAsAndroidsDoes() {
+        val chief = Api.JSON.decodeFromString(ChiefOverview.serializer(), """{"chats":[{"id":"newer","unread":1},{"id":"c1","firstQuestion":"What do you do?"}]}""")
+        fun empty(bots: List<Bot>? = emptyList(), groups: List<Group>? = emptyList(), dash: Dashboard? = Dashboard(), waiting: List<Waiting> = emptyList()) =
+            HomeState(bots, groups, emptyList(), dash, null, waiting, emptyMap(), null).also { it.chief = chief }
+        assertEquals("c1", empty().homeQuestion?.id, "the chat it asked in, not the newer one")
+        assertEquals("What do you do?", empty().homeQuestion?.firstQuestion)
+        assertEquals("c1", empty(groups = null).homeQuestion?.id, "groups not read: none, as Android's orEmpty")
+        assertNull(empty(bots = listOf(bot("a", "Ada"))).homeQuestion, "a bot")
+        assertNull(empty(groups = listOf(Group("g"))).homeQuestion, "a group")
+        assertNull(empty(dash = Dashboard(tiles = listOf(Tile(id = "t", title = "Inbox")))).homeQuestion, "a tile")
+        assertNull(empty(waiting = listOf(Waiting(null, "Allow?"))).homeQuestion, "something waits")
+        assertNull(empty(bots = null).homeQuestion, "the bots not read yet")
+        assertNull(HomeState(emptyList(), emptyList(), emptyList(), Dashboard(), null, emptyList(), emptyMap(), null).homeQuestion, "the Chief not read yet")
+    }
 }

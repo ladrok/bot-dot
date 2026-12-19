@@ -23,6 +23,8 @@ struct ListColumn: View {
     struct Ways {
         let board: () -> Void
         let chief: () -> Void
+        /// The Chief's chat of this id: the first question's card, on an empty Home.
+        let chiefChat: (String) -> Void
         let needs: () -> Void
         let rooms: () -> Void
         let catchUp: (CatchUpLine) -> Void
@@ -55,7 +57,9 @@ struct ListColumn: View {
                     WaitingSwitch(on: state.waitingOnly, count: Int(state.waitingCount), change: ways.waiting).padding(.horizontal, 8).padding(.vertical, 4)
                 }
                 if state.nothingWaits && !figures { NothingWaits { ways.waiting(false) }.padding(.horizontal, 16) }
-                if state.bots != nil && state.keypad.isEmpty && !figures {
+                if let first = state.homeQuestion, !figures {
+                    HomeQuestionCard(chat: first, chiefName: state.chiefName, figure: figure, open: ways.chiefChat).padding(16)
+                } else if state.bots != nil && state.keypad.isEmpty && !figures {
                     Text(tr("No bots yet. Ask the Chief of Staff to make one.")).foregroundStyle(.secondary).padding(16)
                 }
                 pages

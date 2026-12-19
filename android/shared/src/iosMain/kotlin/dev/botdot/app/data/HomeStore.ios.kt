@@ -61,6 +61,13 @@ class HomeState(
 ) {
     /** The live feed is trying again: botdot can't be reached ([Feed.State.Retrying]). Set after it is made, so the constructor Swift calls stays as it was. */
     var unreachable: Boolean = false
+    /** The Chief's overview (`GET /api/chief`), for its first question on an empty Home. Set after it is made, as [unreachable]. */
+    var chief: ChiefOverview? = null
+    /**
+     * The Chief's first unanswered question, in the place of an empty Home (no bots, groups or tiles, nothing waits): the
+     * shared [homeQuestion], as Android's HomeScreen and HomeMain; null: Home is not empty, or there is no such question.
+     */
+    val homeQuestion: ChiefChatSummary? get() = chief?.homeQuestion(dashboard, bots, groups.orEmpty(), waiting.size)
     /** What Home says while botdot can't be reached, as Android's ConnectionDot; null while all is well. */
     val unreachableLine: String? get() = if (unreachable) tr("Can't reach botdot") else null
     /**
@@ -492,7 +499,7 @@ class HomeStore(val api: Api) {
             HomeState(p[0] as List<Bot>?, p[1] as List<Group>?, p[2] as List<Run>?, p[3] as Dashboard?, p[4] as VersionInfo?, w, l, e,
                 signInNeeded = s != null && s == api.baseUrl.trimEnd('/'), chiefName = n, chiefUnread = c?.unread ?: 0, chiefBusy = c?.busy == true, folded = f,
                 projects = m.projects, turnLines = m.turns, catchUpLine = c?.catchUp, kept = m.kept, waitingOnly = m.waitingOnly, cards = m.cards)
-                .also { it.unreachable = off }
+                .also { it.unreachable = off; it.chief = c }
                 .also { it.chiefFresh = c?.chats?.firstOrNull { chat -> chat.unread > 0 }?.id; it.homeTab = tab; it.language = languageNow.value; it.asks = m.asks; it.connects = m.connects; it.tileWords = m.words }
         }.collect { onChange(it) }
     }

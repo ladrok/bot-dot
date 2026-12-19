@@ -212,7 +212,9 @@ struct HomeView: View {
                             .padding(.horizontal, 12)
                     }
                     if state.nothingWaits { NothingWaits { Task { try? await home.home.setWaiting(on: false) } }.padding(.horizontal, 16) }
-                    if state.bots != nil && state.keypad.isEmpty {
+                    if let first = state.homeQuestion {
+                        HomeQuestionCard(chat: first, chiefName: state.chiefName, figure: home.figure) { show(ChiefRoute(chatId: $0)) }.padding(16)
+                    } else if state.bots != nil && state.keypad.isEmpty {
                         Text(tr("No bots yet. Ask the Chief of Staff to make one.")).foregroundStyle(.secondary).padding(16)
                     }
                     if width > 0 {
@@ -484,7 +486,7 @@ struct HomeView: View {
                        rooms: home.rooms.state.flatMap { $0.on ? ($0.row ?? "") : nil },
                        ways: ListColumn.Ways(
                            board: { if panel { showHome() } else { show(Route.board) } }, chief: { show(ChiefRoute(chatId: state.chiefFresh)) },
-                           needs: openNeeds, rooms: { show(Route.rooms) },
+                           chiefChat: { show(ChiefRoute(chatId: $0)) }, needs: openNeeds, rooms: { show(Route.rooms) },
                            catchUp: { openCatchUp($0, state) }, open: { open($0, state) },
                            fold: fold,
                            drop: state.waitingOnly ? nil : { key, place in Task { await home.place(key, place) } },
@@ -584,7 +586,8 @@ struct HomeView: View {
             NavigationStack(path: $path) {
                 if panel {
                     routes(HomePageView(home: home.home, state: home.state, figure: home.figure, allTiles: { show(Route.board) }, onTile: { tapTile($0) },
-                                        editTiles: home.state?.board != nil && HomeTiles.shared.shows(features: home.state?.version?.features) ? { choosingTiles = true } : nil))
+                                        editTiles: home.state?.board != nil && HomeTiles.shared.shows(features: home.state?.version?.features) ? { choosingTiles = true } : nil,
+                                        chiefChat: { show(ChiefRoute(chatId: $0)) }))
                 } else {
                     routes(ChiefView(home: home.home, chatId: nil).catchUpOpened(CatchUp.OpenedChief.shared, showing: $showing)
                         .projectSpaces(home: home.home, figure: home.figure))

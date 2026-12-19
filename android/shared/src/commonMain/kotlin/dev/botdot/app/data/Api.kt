@@ -403,6 +403,10 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
     suspend fun watches(botId: String): List<Watch> = json.decodeFromString(get("/bots/${enc(botId)}/watches"))
     /** Stop one of its watches: it is gone, waking nobody. */
     suspend fun stopWatch(botId: String, id: String) { send("DELETE", "/bots/${enc(botId)}/watches/${enc(id)}") }
+    /** What the Chief watches, the answer botdot waits for to a mail the owner sent among them (ADR 248, ADR 311, feature `watches`). */
+    suspend fun chiefWatches(): List<Watch> = json.decodeFromString(get("/chief/watches"))
+    /** Stop one of the Chief's watches: it is gone, starting no look. */
+    suspend fun stopChiefWatch(id: String) { send("DELETE", "/chief/watches/${enc(id)}") }
     /** "Run now" under the notes that wait (#225, feature `notes-wake`): the bot starts with them now, or once it is free. */
     suspend fun runNotes(botId: String): NotesRun = json.decodeFromString(send("POST", "/bots/${enc(botId)}/inbox/run"))
     /**

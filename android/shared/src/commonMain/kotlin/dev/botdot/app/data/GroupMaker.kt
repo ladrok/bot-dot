@@ -23,6 +23,19 @@ object GroupMaker {
         if (n > 0) trn(n + 1, "{n} bot in the group, with {bot}.", "{n} bots in the group, with {bot}.", "bot" to bot)
         else tr("Pick one to five bots to join {bot}. Its own chat stays as it is.", "bot" to bot)
 
+    /** Above this many bots the picker of bots (New group, Add a bot) has a search field. */
+    const val PICK_SEARCH = 8
+
+    /** The most a search in the picker holds. */
+    const val SEARCH_LONGEST = 60
+
+    /** Whether the picker of [count] bots has a search field: more than [PICK_SEARCH]. */
+    fun searches(count: Int): Boolean = count > PICK_SEARCH
+
+    /** The picker's rows for [query]: the bots whose name holds it, in any case; all of them for a blank one. */
+    fun matching(bots: List<Bot>, query: String): List<Bot> =
+        if (query.isBlank()) bots else bots.filter { it.name.contains(query.trim(), ignoreCase = true) }
+
     /** What a group can be made of now: one to [PICKS] picked. */
     fun ready(picked: Int): Boolean = picked in 1..PICKS
 

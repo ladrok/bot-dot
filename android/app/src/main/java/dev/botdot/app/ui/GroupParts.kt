@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.botdot.app.data.Bot
+import dev.botdot.app.data.GroupMaker
 import dev.botdot.app.data.tr
 import kotlinx.coroutines.launch
 
@@ -106,7 +107,7 @@ internal fun SmallPlus(label: String, onClick: () -> Unit) {
  * The picker of bots: rows to tick, at most [max], and with [name] a name to give. [done] saves what was picked, in
  * the order it was ticked, and throws with the botdot server's sentence when it is refused: the sentence is then
  * shown here, with nothing lost. [hint]: the line under the rows, by how many are ticked. With more than
- * [PICK_SEARCH] bots a search field filters the rows by name. [more]: a button beside Cancel, its words and what it
+ * [GroupMaker.PICK_SEARCH] bots a search field filters the rows by name. [more]: a button beside Cancel, its words and what it
  * does once the picker is closed (a team's "New bot", which asks the Chief).
  */
 @Composable
@@ -124,9 +125,9 @@ fun BotPicker(title: String, bots: List<Bot>, max: Int, action: String, hint: (I
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Space.s8)) {
                 if (name != null) Field(named, { named = it.take(60) }, label = { Text(tr("Name")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                if (bots.size > PICK_SEARCH) Field(query, { query = it.take(60) }, label = { Text(tr("Search")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                if (GroupMaker.searches(bots.size)) Field(query, { query = it.take(GroupMaker.SEARCH_LONGEST) }, label = { Text(tr("Search")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
-                    bots.filter { query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) }.forEach { b ->
+                    GroupMaker.matching(bots, query).forEach { b ->
                         val on = b.id in picked
                         val can = on || picked.size < max // full: nothing more can be ticked
                         Row(Modifier.fillMaxWidth().clickable(enabled = can, role = Role.Checkbox) { picked = if (on) picked - b.id else picked + b.id }.padding(vertical = Space.s4),
@@ -163,6 +164,3 @@ fun BotPicker(title: String, bots: List<Bot>, max: Int, action: String, hint: (I
         },
     )
 }
-
-/** Above this many bots the picker has a search field. */
-internal const val PICK_SEARCH = 8

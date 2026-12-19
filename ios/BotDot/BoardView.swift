@@ -565,7 +565,7 @@ struct BlockView: View {
                 if let text = b.text, !text.isEmpty { Text(text).font(.caption).foregroundStyle(.secondary) }
             }
         case "chart":
-            ChartBlock(b: b, color: own, tall: `where` == "panel" || `where` == "wide")
+            ChartBlock(b: b, color: own, axes: `where` == "panel" || `where` == "wide")
         case "status":
             StatusPill(text: b.text ?? "", level: b.level)
         case "callout":
@@ -900,31 +900,6 @@ private struct SuggestionCard: View {
         }
         .padding(16)
         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.secondary.opacity(0.3)))
-    }
-}
-
-/// A chart block: bars across with their labels, or a line of its points.
-struct ChartBlock: View {
-    let b: Block
-    let color: Color
-    /// Taller: in a pop-up, a wide tile or on a page.
-    let tall: Bool
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if let text = b.text { Text(text).font(.caption).foregroundStyle(.secondary) }
-            if b.style == "hbar" {
-                ForEach(Array(b.bars.enumerated()), id: \.offset) { _, bar in
-                    HStack {
-                        Text(bar.label).font(.subheadline).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                        ProgressView(value: min(max(bar.ratio, 0), 1)).tint(color).frame(maxWidth: .infinity)
-                        Text(bar.text).font(.caption.monospaced()).foregroundStyle(.secondary)
-                    }
-                }
-            } else {
-                Spark(points: b.points.map { $0.doubleValue }, color: color).frame(height: tall ? 80 : 44)
-            }
-        }
     }
 }
 

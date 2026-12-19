@@ -22,7 +22,7 @@ final class NeedsYouModel {
     }
 
     /// In a chat: the cards its messages name, which stand under them and not at its end.
-    func namedHere(_ ids: [String]) { store.namedHere(ids: ids) }
+    func namedHere(_ lists: [[String]]) { store.namedHere(lists: lists) }
 
     func start() {
         guard watching == nil else { return }

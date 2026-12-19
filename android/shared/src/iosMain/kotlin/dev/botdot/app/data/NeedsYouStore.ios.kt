@@ -21,8 +21,8 @@ class NeedsYouStore(home: HomeStore, chat: String?) {
     // With a chat ("chief", a bot's id, "group:<id>"): the cards at its end and those its messages name (Android's ChatNeeds).
     private val desk = NeedsDesk(store, api, scope, chat) { shortClock(it) }
 
-    /** In a chat: the ids of the cards its messages name ([NamedCards.all]), which stand under them and not at its end. */
-    fun namedHere(ids: List<String>) = desk.namedHere(ids)
+    /** In a chat: the ids of the cards each of its messages names, which stand under them and not at its end. */
+    fun namedHere(lists: List<List<String>>) = desk.namedHere(lists)
 
     init {
         // The live feed: a card answered elsewhere, or withdrawn by its bot, goes from the list.

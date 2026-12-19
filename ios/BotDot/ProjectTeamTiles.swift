@@ -50,6 +50,6 @@ struct NewTeamTile: View {
                 .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.secondary.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
         }
         .buttonStyle(.plain)
-        .sheet(item: $draft) { d in TeamEditorView(draft: d, bots: bots, model: model) }
+        .sheet(item: $draft) { d in TeamEditorView(draft: d, bots: bots, model: model, picker: true) }
     }
 }

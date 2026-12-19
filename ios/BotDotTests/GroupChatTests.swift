@@ -85,7 +85,7 @@ final class GroupChatTests: XCTestCase {
     }
 
     func testASentBubbleDrawsAFileAsAChipThatOpens() {
-        let open = DocumentView.Opening(src: "/bots/b1/workspace/file?root=server&path=a.md", name: "a.md", from: "", botId: "b1", path: nil, slug: nil)
+        let open = DocumentView.Opening(src: "/bots/b1/workspace/file?root=server&path=a.md", name: "a.md", from: "", botId: "b1", path: nil, slug: nil, text: nil)
         let pieces = [MentionBox.Piece(text: "See ", marked: false, file: nil),
                       MentionBox.Piece(text: "@[botdot:a.md]", marked: true, file: MentionBox.FileChip(name: "a.md", kind: "doc", open: open)),
                       MentionBox.Piece(text: " and ", marked: false, file: nil),

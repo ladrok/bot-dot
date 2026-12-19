@@ -490,6 +490,21 @@ test('ios-archive.sh archives the Release build with the Release framework, and 
   for (const tool of ['gradlew', 'xcodegen', 'xcodebuild']) {
     fs.writeFileSync(path.join(dir, 'bin', tool), `#!/usr/bin/env bash\necho "${tool} $*" >> ${JSON.stringify(log)}\n`, { mode: 0o755 });
   }
+  // xcodebuild archive leaves the app and its extensions with the versions it was given (#2456), but the widget's
+  // build is WIDGET_BUILD when set, as an Info.plist that names its own would; PlistBuddy reads them back.
+  fs.appendFileSync(path.join(dir, 'bin', 'xcodebuild'), `[ "$1" = archive ] || exit 0
+for a in "$@"; do case "$prev" in -archivePath) ARCHIVE="$a" ;; esac; case "$a" in MARKETING_VERSION=*) V="\${a#*=}" ;; CURRENT_PROJECT_VERSION=*) B="\${a#*=}" ;; esac; prev="$a"; done
+APP="$ARCHIVE/Products/Applications/BotDot.app"
+for BUNDLE in "$APP" "$APP/PlugIns/BotDotNotify.appex" "$APP/PlugIns/BotDotShare.appex" "$APP/PlugIns/BotDotWidget.appex"; do
+  BB="$B"; case "$BUNDLE" in *Widget*) BB="\${WIDGET_BUILD:-$B}" ;; esac
+  mkdir -p "$BUNDLE"
+  printf '<plist><dict><key>CFBundleShortVersionString</key><string>%s</string><key>CFBundleVersion</key><string>%s</string></dict></plist>\\n' "$V" "$BB" > "$BUNDLE/Info.plist"
+done
+`);
+  fs.writeFileSync(path.join(dir, 'bin', 'PlistBuddy'), `#!/usr/bin/env bash
+KEY="\${2#Print :}"
+sed -n "s#.*<key>$KEY</key><string>\\([^<]*\\)</string>.*#\\1#p" "$3"
+`, { mode: 0o755 });
   // The keychain holds a development identity and this team's distribution one; the profiles come from a stand-in.
   const sha1 = '0123456789ABCDEF0123456789ABCDEF01234567';
   fs.writeFileSync(path.join(dir, 'bin', 'security'), `#!/usr/bin/env bash
@@ -503,7 +518,7 @@ console.log('BotDot app.botdot uuid-app'); console.log('BotDotNotify app.botdot.
   fs.writeFileSync(path.join(dir, 'AuthKey.p8'), 'not a key');
   fs.writeFileSync(path.join(dir, 'dist.keychain-db'), '');
   const script = path.join(dir, 'scripts', 'ios-archive.sh');
-  const env = { ...process.env, PATH: `${path.join(dir, 'bin')}:${process.env.PATH}`, IOS_ARCHIVE_GRADLEW: 'gradlew', IOS_VERSION: '1.0', IOS_BUILD: '7' };
+  const env = { ...process.env, PATH: `${path.join(dir, 'bin')}:${process.env.PATH}`, IOS_ARCHIVE_GRADLEW: 'gradlew', IOS_ARCHIVE_PLISTBUDDY: path.join(dir, 'bin', 'PlistBuddy'), IOS_VERSION: '1.0', IOS_BUILD: '7' };
   const run = (args, extra = {}) => { fs.rmSync(log, { force: true }); return spawnSync('bash', [script, ...args], { env: { ...env, ...extra }, encoding: 'utf8' }); };
   const lines = () => fs.readFileSync(log, 'utf8').trim().split('\n');
 
@@ -523,6 +538,12 @@ console.log('BotDot app.botdot uuid-app'); console.log('BotDotNotify app.botdot.
   assert.match(spec, /^ {8}aps-environment: production$/m);
   assert.doesNotMatch(spec, /aps-environment: development/);
   assert.match(fs.readFileSync(path.join(dir, 'ios', 'project.yml'), 'utf8'), /aps-environment: development/);
+  // An extension the archive left at another build stops the script (#2456).
+  r = run(['--unsigned'], { WIDGET_BUILD: '1' });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /BotDotWidget\.appex is 1\.0 \(1\), not 1\.0 \(7\)/);
+  assert.doesNotMatch(r.stderr, /BotDot\.app is|BotDotNotify|BotDotShare/, 'only the one that differs');
+  assert.doesNotMatch(r.stdout, /archive is built/);
 
   const profilesDir = path.join(dir, 'profiles');
   const signing = { APPLE_TEAM_ID: 'TEAM123', ASC_KEY_ID: 'KEY123', ASC_ISSUER_ID: 'issuer', ASC_KEY_PATH: path.join(dir, 'AuthKey.p8'), IOS_KEYCHAIN: path.join(dir, 'dist.keychain-db'), IOS_PROFILES_DIR: profilesDir };
@@ -545,6 +566,13 @@ console.log('BotDot app.botdot uuid-app'); console.log('BotDotNotify app.botdot.
     assert.match(options, /<key>signingCertificate<\/key><string>0123456789ABCDEF0123456789ABCDEF01234567<\/string>/);
     assert.match(options, /<key>provisioningProfiles<\/key>\s*<dict>\s*<key>app\.botdot<\/key><string>uuid-app<\/string>\s*<key>app\.botdot\.notify<\/key><string>uuid-notify<\/string>\s*<key>app\.botdot\.share<\/key><string>uuid-share<\/string>\s*<key>app\.botdot\.widget<\/key><string>uuid-widget<\/string>\s*<\/dict>/);
   }
+
+  // With --upload too, before anything is exported or uploaded.
+  r = run(['--upload'], { ...signing, WIDGET_BUILD: '1' });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /BotDotWidget\.appex is 1\.0 \(1\), not 1\.0 \(7\)/);
+  assert.ok(lines().some((l) => l.startsWith('xcodebuild archive')));
+  assert.ok(!lines().some((l) => l.includes('-exportArchive')), 'nothing exported');
 
   // A keychain named from the caller's folder reaches codesign, which runs in ios/, as an absolute path.
   fs.rmSync(log, { force: true });

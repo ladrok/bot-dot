@@ -101,11 +101,13 @@ fi
 # refuses after the first.
 APP="$ARCHIVE/Products/Applications/BotDot.app"
 [ -d "$APP" ] || { echo "No app in the archive at $APP" >&2; exit 1; }
+# IOS_ARCHIVE_PLISTBUDDY: a stand-in for the tests (test/workflows.test.js), which run where there is no PlistBuddy.
+PLISTBUDDY="${IOS_ARCHIVE_PLISTBUDDY:-/usr/libexec/PlistBuddy}"
 WRONG=0
 for BUNDLE in "$APP" "$APP"/PlugIns/*.appex; do
   [ -d "$BUNDLE" ] || continue
-  HAS_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$BUNDLE/Info.plist" 2>/dev/null || true)"
-  HAS_BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$BUNDLE/Info.plist" 2>/dev/null || true)"
+  HAS_VERSION="$("$PLISTBUDDY" -c 'Print :CFBundleShortVersionString' "$BUNDLE/Info.plist" 2>/dev/null || true)"
+  HAS_BUILD="$("$PLISTBUDDY" -c 'Print :CFBundleVersion' "$BUNDLE/Info.plist" 2>/dev/null || true)"
   if [ "$HAS_VERSION" != "$VERSION" ] || [ "$HAS_BUILD" != "$BUILD" ]; then
     echo "$(basename "$BUNDLE") is $HAS_VERSION ($HAS_BUILD), not $VERSION ($BUILD): its Info.plist in ios/project.yml must take CFBundleShortVersionString from \$(MARKETING_VERSION) and CFBundleVersion from \$(CURRENT_PROJECT_VERSION)" >&2
     WRONG=1

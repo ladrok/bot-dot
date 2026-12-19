@@ -340,6 +340,42 @@ test('every layer of both images is scanned for secrets before evidence, signing
   assert.ok([].concat(jobs.evidence.needs).includes('build'));
 });
 
+test('iOS runs automatically on relevant main pushes and on demand, never from a pull request', () => {
+  const workflows = readWorkflows(WORKFLOWS);
+  const ios = workflows['ios.yml'];
+  assert.deepEqual(triggersOf(workflows, 'ios.yml').map(({ event, via }) => [event, via]).sort(), [
+    ['push', 'ios.yml'], ['workflow_dispatch', 'ios-release.yml'], ['workflow_dispatch', 'ios.yml'],
+  ]);
+  assert.deepEqual(ios.on.push.branches, ['main']);
+  for (const input of ['ios/**', 'android/shared/**', 'scripts/ios-archive.sh', '.github/workflows/ios.yml']) {
+    assert.ok(ios.on.push.paths.includes(input), input);
+  }
+  // The required changes check still runs on Linux for pull requests.
+  assert.ok('pull_request' in workflows['tests.yml'].on);
+  assert.equal(workflows['tests.yml'].jobs.changes['runs-on'], 'ubuntu-latest');
+});
+
+test('a main push supersedes the same iOS job, leaving other builds and TestFlight alone', () => {
+  const ios = workflow('ios.yml');
+  assert.equal(ios.concurrency, undefined, 'a simulator-only push must not cancel an archive');
+  const groups = new Set();
+  for (const job of [ios.jobs.app, ios.jobs['release-build']]) {
+    const { group, 'cancel-in-progress': cancel } = job.concurrency;
+    assert.equal(cancel, true);
+    const key = (event_name, run_id) => group.replace(/\$\{\{(.*?)\}\}/g, (_, expr) => {
+      const [value] = evaluate(expr.trim(), { github: { event_name, run_id } });
+      return value;
+    });
+    const main = key('push', '1');
+    assert.equal(key('push', '2'), main);
+    groups.add(main);
+    // TestFlight calls the workflow from its own manual run.
+    groups.add(key('workflow_dispatch', '3'));
+    groups.add(key('workflow_dispatch', '4'));
+  }
+  assert.equal(groups.size, 6, 'each job has its own main group and two independent manual runs');
+});
+
 // A Mac runs only the desktop app's Tauri builds and their signing (ADR 137) and the iOS app with the Android app's
 // shared data layer (ADR 242), never the stopped native Mac app.
 test("the Android release builds on GitHub's machines, and no workflow builds or tests the Mac app (ADR 031)", () => {
@@ -360,7 +396,6 @@ test("the Android release builds on GitHub's machines, and no workflow builds or
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'Makefile'), 'utf8'), /:shared:assembleBotdotSharedDebugXCFramework/);
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'ios', 'project.yml'), 'utf8'), /XCFrameworks\/debug\/BotdotShared\.xcframework/);
   assert.match(ios.steps.find((st) => st.name === 'Save Kotlin/Native').if, /^github\.event_name == 'push' &&/);
-  assert.deepEqual(workflow('ios.yml').on.push.branches, ['main']);
   assert.doesNotMatch(runs, /make mac-|working-directory: macos|codesign|CODE_SIGN_IDENTITY=[^"]/, 'nothing is signed');
   assert.equal(fs.readFileSync(path.join(WORKFLOWS, 'ios.yml'), 'utf8').includes('secrets.'), false, 'no secret');
   for (const name of fs.readdirSync(WORKFLOWS)) {
@@ -772,15 +807,15 @@ test('@claude runs only from comments and reviews, never for a fork', () => {
 });
 
 // A failed job stops the rest of its run (docs/decisions/2026-12-08-a-failed-job-stops-its-run.md). The watcher is a
-// workflow of its own because tests.yml and ios.yml are called by workflows whose token has less than `actions: write`.
+// workflow of its own because tests.yml is called by workflows whose token has less than `actions: write`.
 test('a failed job cancels the rest of its run, from a workflow that only that run starts', () => {
   const workflows = readWorkflows(WORKFLOWS);
   const stop = workflows['stop-failed-run.yml'];
   assert.deepEqual(Object.keys(stop.on), ['workflow_run']);
   assert.deepEqual(stop.on.workflow_run.types, ['in_progress']);
-  assert.deepEqual(stop.on.workflow_run.workflows, [workflows['tests.yml'].name, workflows['ios.yml'].name]);
+  assert.deepEqual(stop.on.workflow_run.workflows, [workflows['tests.yml'].name]);
   assert.deepEqual(stop.permissions, { actions: 'write' });
-  // Pull requests only: a push to main shows its own full result, and ios.yml's `app` saves the caches near its end.
+  // Pull requests only: the Tests run on main keeps its full result.
   assert.equal(stop.jobs.watch.if, "github.event.workflow_run.event == 'pull_request'");
   // The token has 1,000 calls an hour for every workflow: one call a loop (the attempt's jobs), a minute apart, and an
   // end after a few errors in a row instead of a loop that hides them.

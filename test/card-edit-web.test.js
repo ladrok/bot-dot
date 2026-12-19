@@ -16,15 +16,15 @@ const PL = JSON.parse(source('lib/i18n/pl/web.json'));
 // The page around it: a project with a card, the Dock open on the manager bot's chat, elements that hold what is set on them.
 function page({ features = ['card-edit'], chat = 'open', polish = false } = {}) {
   const state = { features, view: 'bot', botId: 'pm', company: { id: 'p1', phase: 'running', chiefChat: 'cc', cards: [{ id: 'k7f2' }] } };
-  const composer = element({ '.composer-box': element(), '.card-chip': null }, { text: element() });
+  const composer = element({ '.ref-list': element(), '.card-chip': null }, { text: element() });
   composer.inserted = [];
   composer.contains = (x) => composer.inserted.includes(x);
-  composer.querySelector = (sel) => (sel === '.card-chip' ? composer.inserted[0] || null : sel === '.composer-box' ? { before: (chip) => composer.inserted.unshift(chip) } : null);
+  composer.querySelector = (sel) => (sel === '.card-chip' ? composer.inserted[0] || null : sel === '.ref-list' ? { prepend: (chip) => composer.inserted.unshift(chip) } : null);
   const chips = () => composer.inserted;
   const opened = [];
   const Dock = { defaultChat: () => ({ kind: 'bot', id: 'pm' }), docked: () => chat === 'open', openDefault: async () => { opened.push('default'); } };
   const made = [];
-  const document = { createElement: () => { const el = element({ button: element() }, { setAttribute(k, v) { this[k] = v; }, after() {}, append() {}, remove() { composer.inserted = composer.inserted.filter((x) => x !== this); } }); el.dataset = {}; made.push(el); return el; } };
+  const document = { createElement: () => { const el = element({ ".ref-remove": element() }, { setAttribute(k, v) { this[k] = v; }, after() {}, append() {}, remove() { composer.inserted = composer.inserted.filter((x) => x !== this); } }); el.dataset = {}; made.push(el); return el; } };
   const tiles = (root) => root;
   const ctx = vm.createContext({
     state, Dock, document, esc, tr: (t, v) => String(polish ? PL[t] ?? t : t).replace(/\{(\w+)\}/g, (m, k) => v?.[k] ?? m), CSS: { escape: (x) => x },
@@ -35,6 +35,7 @@ function page({ features = ['card-edit'], chat = 'open', polish = false } = {}) 
   });
   // The page's own naming of a piece (public/company.js), with the page's tr.
   ctx.Company.pieceLabel = vm.runInContext(`(${source('public/company.js').match(/const pieceLabel = (.*);/)[1]})`, ctx);
+  vm.runInContext(read('quote.js'), ctx);
   vm.runInContext(read('board-edit.js'), ctx);
   return { ctx, state, composer, chips, opened, made, BoardEdit: ctx.window.BoardEdit, document, setChat: (v) => { chat = v; } };
 }
@@ -54,7 +55,7 @@ test('the chip names the tile, a message about it carries the tile and its proje
   await pencil.onclick({ stopPropagation() {} });
   assert.deepEqual(p.opened, ['default'], "the project's own chat opened");
   assert.equal(p.chips().length, 1, 'one chip above the message box');
-  assert.match(p.chips()[0].innerHTML, /Latest replies/);
+  assert.match(p.chips()[0].innerHTML, /ref-source.*Board.*ref-text.*Latest replies/);
   assert.deepEqual({ ...p.BoardEdit.cardFor('bot', 'pm') }, { card: 'replies', project: 'p1', label: 'Latest replies' });
   assert.equal(p.BoardEdit.cardFor('bot', 'someone-else'), null, 'only the project manager\'s chat carries it');
   assert.equal(p.BoardEdit.cardFor('chief', 'cc'), null, 'and not the Chief chat while the manager is a bot');
@@ -145,17 +146,19 @@ test("the tile's name above a message is drawn as text", () => {
   const { BoardEdit } = page();
   assert.equal(BoardEdit.aboutHTML(null), '');
   assert.equal(BoardEdit.aboutHTML({ id: 'replies' }), '');
-  assert.equal(BoardEdit.aboutHTML({ id: 'card:k', label: '</span><b>x' }), '<span class="card-about">&lt;/span&gt;&lt;b&gt;x</span>');
+  assert.match(BoardEdit.aboutHTML({ id: 'card:k', label: '</span><b>x' }), /ref-source.*Board.*ref-text.*&lt;\/span&gt;&lt;b&gt;x/);
+  assert.match(BoardEdit.aboutHTML({ id: 'work:r1', label: 'Backups' }), /ref-source.*Current work.*ref-text.*About Backups/);
 });
 
 test("a fixed tile's name is drawn in the owner's language, by its id, once the server has stored it in English", () => {
   const { BoardEdit } = page({ polish: true });
-  assert.equal(BoardEdit.aboutHTML({ id: 'replies', label: 'Latest replies' }), '<span class="card-about">Ostatnie odpowiedzi</span>');
+  const labelOf = html => html.match(/class="ref-text">([^<]+)</)?.[1];
+  assert.equal(labelOf(BoardEdit.aboutHTML({ id: 'replies', label: 'Latest replies' })), 'Ostatnie odpowiedzi');
   for (const [id, label] of [['work', 'Current work'], ['blockers', 'Blockers'], ['calendar', 'Calendar'], ['todo', 'To-do'], ['files', 'Files']]) {
-    assert.notEqual(BoardEdit.aboutHTML({ id, label }), `<span class="card-about">${label}</span>`, `${id} is drawn in Polish`);
+    assert.equal(labelOf(BoardEdit.aboutHTML({ id, label })), PL[label], id);
   }
-  assert.equal(BoardEdit.aboutHTML({ id: 'card:k7f2', label: 'Decisions' }), '<span class="card-about">Decisions</span>', "a card made by Claude keeps its own title: it is the owner's and Claude's word, not ours");
-  assert.equal(page().BoardEdit.aboutHTML({ id: 'replies', label: 'Latest replies' }), '<span class="card-about">Latest replies</span>', 'and in English as it is');
+  assert.equal(labelOf(BoardEdit.aboutHTML({ id: 'card:k7f2', label: 'Decisions' })), 'Decisions');
+  assert.equal(labelOf(page().BoardEdit.aboutHTML({ id: 'replies', label: 'Latest replies' })), 'Latest replies');
 });
 
 test('the chats send the tile, keep it on the waiting and the sent bubble, and clear it when the message went', () => {
@@ -165,7 +168,7 @@ test('the chats send the tile, keep it on the waiting and the sent bubble, and c
   assert.match(bot, /globalThis\.BoardEdit\?\.sent\(card\)/);
   assert.match(bot, /globalThis\.BoardEdit\?\.aboutHTML\(r\.card\)/);
   const chief = source('public/chief.js');
-  assert.match(chief, /sendToChiefAbout\(text, attachments, key, globalThis\.BoardEdit\?\.cardFor\('chief', state\.chatId\)\)/);
+  assert.match(chief, /sendToChiefAbout\(text, attachments, key, card\).*globalThis\.BoardEdit\?\.cardFor\('chief', state\.chatId\)/);
   assert.match(chief, /body: \{ text, attachments, key, \.\.\.\(card \? \{ card: card\.card, project: card\.project \} : \{\}\), \.\.\.\(voice \? \{ voice: true, \.\.\.\(unsaid \? \{ unsaid \} : \{\}\) \} : \{\}\) \}/);
   assert.match(chief, /globalThis\.BoardEdit\?\.aboutHTML\(m\.card\)/);
   const replies = source('public/replies.js');
@@ -175,12 +178,12 @@ test('the chats send the tile, keep it on the waiting and the sent bubble, and c
   assert.match(source('public/company-home.js'), /globalThis\.BoardEdit\?\.apply\(root, c\)/);
 });
 
-test('the styles follow the mockup: a 28px round pencil in the faint colour, a ring of the muted colour, a chip on --fill', () => {
+test('the styles follow the mockup: a 28px round pencil in the faint colour, a ring of the muted colour, the selection inside the box', () => {
   const css = source('public/style.css');
   assert.match(css, /\.be-pencil \{[^}]*width: 28px; height: 28px;[^}]*border-radius: 50%;[^}]*color: var\(--faint\)/);
   assert.match(css, /\.be-pencil:hover[^{]*\{[^}]*background: var\(--fill\)/);
   assert.match(css, /\[data-be-ring\] \{ box-shadow: var\(--lift\), 0 0 0 1px var\(--muted\); \}/);
-  assert.match(css, /\.card-chip \{[^}]*border-radius: var\(--r-8\); background: var\(--fill\); font-size: var\(--fs-12\)/);
+  assert.match(css, /\.composer-box:has\(\.ref-row:not\(\.hidden\)\) \{[^}]*border-radius: var\(--r-14\)/);
 });
 
 test('the server announces it, and Android asks for it', () => {

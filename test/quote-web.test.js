@@ -1,7 +1,7 @@
 // Quote on the web page (#97): public/quote.js loaded the way the browser loads it (a plain script, window.Quote),
 // checked against the table every app follows (test/fixtures/quote-cases.json); the text of a selection read from a
 // message as the owner saw it; and the Quote button (chief.js, initQuote) run against stand-in elements: it shows for
-// text selected in one message of a chat, and a tap adds the quote to that chat's message box after the draft.
+// text selected in one message of a chat, and a tap adds the quote to that chat's message box above the draft.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -16,7 +16,7 @@ const { Quote } = page;
 const plain = (x) => JSON.parse(JSON.stringify(x)); // out of the page's realm, for deepEqual
 
 test('web: the page gets Quote as window.Quote, loaded before app.js, and boot.js starts the button', () => {
-  assert.equal(typeof Quote.add, 'function');
+  assert.equal(typeof Quote.passage, 'function');
   assert.equal(page.module, undefined);
   const html = read('index.html');
   const at = (src) => html.indexOf(`<script src="${src}">`);
@@ -25,14 +25,6 @@ test('web: the page gets Quote as window.Quote, loaded before app.js, and boot.j
 });
 
 for (const c of table.blocks) test(`web table: ${c.name}`, () => assert.equal(Quote.block(c.selected), c.quote));
-
-for (const c of table.adds) {
-  test(`web table add: ${c.name}`, () => {
-    const done = Quote.add(c.draft, c.selected);
-    if (c.text === null) return assert.equal(done, null);
-    assert.deepEqual(plain(done), { text: c.text, cursor: c.text.length });
-  });
-}
 
 // ---------- reading a selection ----------
 
@@ -106,7 +98,8 @@ function chat() {
   const events = [];
   const ta = { value: '', scrollHeight: 120, scrollTop: 0, focused: false, cursor: null,
     dispatchEvent: (e) => events.push(e.type), focus() { ta.focused = true; }, setSelectionRange(a, b) { ta.cursor = [a, b]; } };
-  const form = { text: ta };
+  const refs = [];
+  const form = { text: ta, isConnected: true, _quote(source, text) { refs.push(Quote.passage(source, text)); } };
   const view = h('section', { class: 'view' });
   const thread = h('div', { class: 'chat-thread' });
   const bot = h('div', { class: 'bubble from-bot' }, h('div', { class: 'md' }, h('p', {}, 'The backup ran at 3:00.')));
@@ -144,20 +137,19 @@ function chat() {
   };
   const shown = () => !btn.classList.has('hidden');
   const tap = () => { btn.onpointerdown({ preventDefault() {} }); btn.onclick(); };
-  return { bot, mine, box, ta, btn, events, select, shown, tap, fire, cleared: () => cleared };
+  return { bot, mine, box, ta, btn, refs, events, select, shown, tap, fire, cleared: () => cleared };
 }
 
-test('web: text selected in a bot reply shows Quote above it; a tap adds the quote to the box, the cursor after it', () => {
+test('web: text selected in a bot reply shows Quote above it; a tap adds a reference and focuses the unchanged field', () => {
   const c = chat();
   assert.equal(c.shown(), false);
   c.select(c.bot);
   assert.equal(c.shown(), true);
   assert.deepEqual([c.btn.style.left, c.btn.style.top], ['120px', '262px'], 'above the selection, where the mouse is');
   c.tap();
-  assert.equal(c.ta.value, '> The backup ran at 3:00.\n\n');
-  assert.deepEqual(c.ta.cursor, [c.ta.value.length, c.ta.value.length]);
+  assert.equal(c.ta.value, '');
+  assert.equal(c.refs[0].text, 'The backup ran at 3:00.');
   assert.equal(c.ta.focused, true);
-  assert.deepEqual(c.events, ['input'], 'the box grows, as after typing');
   assert.equal(c.shown(), false);
   assert.equal(c.cleared(), 1, 'the selection goes');
 });
@@ -169,7 +161,9 @@ test('web: a draft stays, and quoting twice keeps the first quote', () => {
   c.tap();
   c.select(c.mine);
   c.tap();
-  assert.equal(c.ta.value, 'Is this right?\n\n> The backup ran at 3:00.\n\n> Check it\n> again\n\n', "the owner's own message too, its line breaks kept");
+  assert.equal(c.ta.value, 'Is this right?');
+  assert.deepEqual(c.refs.map(q => q.text), ['The backup ran at 3:00.', 'Check it\nagain']);
+  assert.equal(c.refs[1].source, 'You');
 });
 
 test('web: no Quote over two messages, in the message box, while the mouse still selects, or for spaces only', () => {
@@ -199,4 +193,27 @@ test('web: a click that ends a selection in a folded message of yours does not u
 test('web: the Quote button is drawn dark like the page', () => {
   const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'style.css'), 'utf8');
   assert.match(css, /\.quote-btn \{[^}]*position: fixed;[^}]*background: var\(--fill\);[^}]*color: var\(--text\);/, 'a secondary button\'s fill, no ring (#723)');
+});
+
+test('a selection ending at the start of the next row has no stray bullet', () => {
+  const part = frag(h('li', {}, '107 staging, 113 embed'), h('li', {}, h('strong', {}, '')));
+  assert.equal(Quote.read(part).trim(), '107 staging, 113 embed');
+  assert.equal(Quote.read(frag(h('li', {}, h('br')))).trim(), '');
+});
+
+test('the text sent to a bot is readable by older apps, history separates only marked excerpts', () => {
+  for (const { text, refs, sent } of table.messages) {
+    assert.equal(Quote.message(text, refs), sent);
+    assert.deepEqual(plain(Quote.split(sent)), { text, refs });
+  }
+});
+
+test('quoted sources and passages are always text, including a selection containing markup', () => {
+  const { esc } = require('./web-page');
+  const ctx = vm.createContext({ ...words, esc });
+  vm.runInContext(read('quote.js'), ctx);
+  const html = ctx.Quote.history('Why?\n\n> ↩ <script>\n> <img onerror=alert(1)>');
+  assert.match(html, /&lt;script&gt;/);
+  assert.match(html, /&lt;img onerror=alert\(1\)&gt;/);
+  assert.doesNotMatch(html, /<img|<script/);
 });

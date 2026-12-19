@@ -92,8 +92,12 @@ object Mentions {
         return "@[$place:$where]"
     }
 
+    // Preserve offsets while ignoring names and files inside quoted lines, as the server does.
+    private val quotedLine = Regex("(?m)^[ \\t]*>.*$")
+    private fun unquoted(text: String) = quotedLine.replace(text) { " ".repeat(it.value.length) }
+
     /** The file mentions in a text, in order. */
-    fun findFiles(text: String): List<Found> = if (!text.contains("@[")) emptyList() else FILE.findAll(text).mapNotNull { m ->
+    fun findFiles(text: String): List<Found> = if (!text.contains("@[")) emptyList() else FILE.findAll(unquoted(text)).mapNotNull { m ->
         fileRef(m.groupValues[1], m.groupValues[2])?.let { Found(Kind.FILE, m.value, m.range.first, m.range.last + 1, file = it) }
     }.toList()
 
@@ -221,7 +225,7 @@ object Mentions {
         val files = findFiles(text)
         val out = mutableListOf<Found>()
         var upto = 0 // where the last mention ended: a whole name's words are no mentions of their own
-        for (m in TOKEN.findAll(text)) {
+        for (m in TOKEN.findAll(unquoted(text))) {
             if (m.range.first < upto || files.any { m.range.first >= it.start && m.range.first < it.end }) continue
             val token = tokenFound(m, w)
             val named = if (w.all && same(m.groupValues[1], ALL)) null else wholeName(text, m.range.first, w)

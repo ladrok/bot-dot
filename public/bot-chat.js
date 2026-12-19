@@ -30,6 +30,8 @@ function botThreadHTML(bot, runs, newFirst = null) {
     const day = when ? new Date(when).toDateString() : '';
     // An answer to a question of a reply quotes the question above it, unless that reply stands right above it, on the same day.
     const quote = (x) => {
+      const original = x.replyTo && byId.get(x.replyTo);
+      if (original?.result) return Quote.sent(bot.name, original.result, original.id);
       const q = x.answers && !/\n→ /.test(x.prompt || '') ? byId.get(x.answers) : null; // a card of questions answers with the questions in it
       if (!q || (day === lastDay && [...(blocks[i - 1] || []), ...rounds].some((y) => y.id === q.id))) return '';
       return answerQuoteHTML(questionOf(q.result, q.questions), q.id);
@@ -226,12 +228,12 @@ function runParts(bot, r, last, newest, canReply = false, quote = '') {
     : r.continues ? '' // it carries on after your OK: the request stands once, above the reply of the run that stopped (docs/api.md, "What follows a yes")
     : r.customPrompt === false
       ? `<div class="bubble-row from-me"><span class="chip">${ICON.play} ${tr('Ran its main assignment')}</span></div>`
-      : (mine = true, `<div class="bubble-row from-me"><div class="stack mine">${quote}${globalThis.BoardEdit?.aboutHTML(r.card) || ''}<div class="bubble from-me" data-expand data-text="${esc(r.prompt)}"><div class="clamp">${escMentions(r.prompt, r.botId)}</div>${filesHTML(r.attachments, `bot:${r.botId}`)}</div><div class="bubble-meta on-hover">${copyBtn(r.prompt)}</div></div></div>`));
+      : (mine = true, `<div class="bubble-row from-me"><div class="stack mine">${quote}${globalThis.BoardEdit?.aboutHTML(r.card) || ''}${globalThis.Quote?.history(r.prompt) || ''}<div class="bubble from-me" data-expand data-text="${esc(r.prompt)}"><div class="clamp">${escMentions(r.prompt, r.botId)}</div>${filesHTML(r.attachments, `bot:${r.botId}`)}</div><div class="bubble-meta on-hover">${copyBtn(r.prompt)}</div></div></div>`));
   // What the owner steered into it while it worked (ADR 040): their messages, after its request, without buttons. A
   // teammate's (#1278, `fromBot`) folds as a message from that bot does.
   const steered = (Array.isArray(r.steered) ? r.steered : []).map((x) => x.fromBot
     ? `<div class="bubble-row from-me"><details class="notes-fold">${foldSummary(tr('Message from {name}', { name: botLabel(x.fromBot) }), String(x.text || ''))}<div class="note"><div class="bubble from-other-bot">${esc(String(x.text || ''))}${filesHTML(Array.isArray(x.attachments) ? x.attachments : [])}</div><div class="bubble-meta"><span>${tr('Steered · {time}', { time: esc(msgTime(x.at)) })}</span>${copyBtn(String(x.text || ''))}</div></div></details></div>`
-    : `<div class="bubble-row from-me"><div class="stack mine"><div class="bubble from-me" data-expand data-text="${esc(String(x.text || ''))}"><div class="clamp">${escMentions(String(x.text || ''), r.botId)}</div>${filesHTML(Array.isArray(x.attachments) ? x.attachments : [], `bot:${r.botId}`)}</div><div class="bubble-meta on-hover"><span>${tr('Steered · {time}', { time: esc(msgTime(x.at)) })}</span>${copyBtn(String(x.text || ''))}</div></div></div>`);
+    : `<div class="bubble-row from-me"><div class="stack mine">${globalThis.Quote?.history(String(x.text || '')) || ''}<div class="bubble from-me" data-expand data-text="${esc(String(x.text || ''))}"><div class="clamp">${escMentions(String(x.text || ''), r.botId)}</div>${filesHTML(Array.isArray(x.attachments) ? x.attachments : [], `bot:${r.botId}`)}</div><div class="bubble-meta on-hover"><span>${tr('Steered · {time}', { time: esc(msgTime(x.at)) })}</span>${copyBtn(String(x.text || ''))}</div></div></div>`);
   let reply, stop = '';
   if (r.status === 'running') {
     // No bubble while it works: its step line says it. Only what it attached so far. From a server with drafts, the
@@ -496,7 +498,7 @@ function renderBotChat(root = $('#view-bot'), botId = state.botId, docked = null
     const form = $('form.composer', root);
     wireComposer(form, (text, files, key, card) => runBotAbout(bot.id, text, files, key, replyingTo.get(bot.id)?.runId, null, card),
       () => `bot:${bot.id}`, bot.id, () => globalThis.BoardEdit?.cardFor('bot', bot.id));
-    $('.attach-list', form).insertAdjacentHTML('beforebegin', '<div class="reply-chip hidden"></div>');
+    $('.ref-list', form).insertAdjacentHTML('afterbegin', '<div class="ref-row reply-chip hidden"></div>');
     putCarried(form, `bot:${bot.id}`);
     if (typeof Voice === 'object') Voice.attach(form, bot); // the voice button, with a key saved (voice.js, ADR 328)
     drawReplyChip(bot.id);
@@ -592,7 +594,7 @@ function renderBotChat(root = $('#view-bot'), botId = state.botId, docked = null
 const carried = new Map();
 function carry(root, chat) {
   const draft = $('form.composer', root)?._draft?.() || { text: $('textarea', root)?.value };
-  if (draft.text?.trim() || draft.files?.length || draft.note) carried.set(chat, draft);
+  if (draft.text?.trim() || draft.refs?.length || draft.files?.length || draft.note) carried.set(chat, draft);
 }
 function putCarried(form, chat) {
   if (!carried.has(chat)) return;
@@ -621,7 +623,7 @@ async function runBot(botId, text, attachments = [], key = messageKey(), replyTo
 // The message box's send: the same, with the board tile the owner pointed at (board-edit.js), if any.
 async function runBotAbout(botId, text, attachments, key, replyTo, answers, card, voice = false, unsaid = '') {
   const at = `bot:${botId}`;
-  sentAtOnce(at, { key, text, attachments, card: card && { id: card.card, label: card.label } });
+  sentAtOnce(at, { key, text, attachments, card, replyTo });
   showSent(botThread(botId));
   let took;
   try {
@@ -655,7 +657,7 @@ function tookRun(botId, run, text, attachments) {
   if (run.status !== 'queued') { state.runs = [run, ...state.runs]; return; }
   const at = `bot:${botId}`;
   if (queuedIn(at).some((q) => q.id === run.id)) return;
-  setQueued(at, [...queuedIn(at), { id: run.id, text: String(text || '').trim(), attachments: Array.isArray(run.attachments) ? run.attachments : attachments, at: run.queuedAt, ...(run.card ? { card: run.card } : {}) }]);
+  setQueued(at, [...queuedIn(at), { id: run.id, text: String(text || '').trim(), attachments: Array.isArray(run.attachments) ? run.attachments : attachments, at: run.queuedAt, ...(run.replyTo ? { replyTo: run.replyTo } : {}), ...(run.card ? { card: run.card } : {}) }]);
 }
 
 // The thread a bot's message goes to: the open view's.
@@ -673,13 +675,14 @@ function followBotRuns(running, root = $('#view-bot')) {
 }
 // The run of a bot's chat the owner picked Reply on (#627), by bot: { runId, text }, until it is sent or ✕.
 const replyingTo = new Map();
-// Reply on a block: the chip above the box names the request of the block's first round, and the box takes the words.
+// Reply on a block: the box shows the picked reply, falling back to the first request, and the box takes the words.
 function pickReply(botId, runId, root = $('#view-bot')) {
   globalThis.BoardEdit?.clearWork(botId);
   const runs = state.runs.filter((r) => r.botId === botId);
-  let first = runs.find((r) => r.id === runId);
+  const target = runs.find((r) => r.id === runId);
+  let first = target;
   for (let i = 0; first?.replyTo && i < 50; i++) first = runs.find((r) => r.id === first.replyTo) || first;
-  replyingTo.set(botId, { runId, text: firstLine(first?.prompt) || tr('this task') });
+  replyingTo.set(botId, { runId, text: target?.result || firstLine(first?.prompt) || tr('this task') });
   drawReplyChip(botId);
   $('textarea', root)?.focus();
 }
@@ -690,8 +693,9 @@ function drawReplyChip(botId) {
     if (!chip) continue;
     const to = replyingTo.get(botId);
     chip.classList.toggle('hidden', !to);
-    chip.innerHTML = to ? `<span class="grow">${tr('Reply to: {text}', { text: esc(to.text) })}</span><button type="button" aria-label="${tr("Don't reply to it")}">✕</button>` : '';
-    if (to) $('button', chip).onclick = () => { replyingTo.delete(botId); drawReplyChip(botId); };
+    chip.closest('form').dataset.reply = to?.runId || '';
+    chip.innerHTML = to ? Quote.preview(botById(botId)?.name || tr('Reply'), to.text, tr("Don't reply to it")) : '';
+    if (to) $('.ref-remove', chip).onclick = () => { replyingTo.delete(botId); drawReplyChip(botId); $('textarea', chat)?.focus(); };
   }
 }
 

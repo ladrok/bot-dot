@@ -158,9 +158,11 @@ function fileText({ root, project, path }) {
   return `@[${place}:${where}]`;
 }
 // The file mentions in a text: [{ kind: 'file', text, start, end, root, project?, path, name }].
+// A passage is context. Leave its offsets intact but never address a bot or attach a file from it.
+const unquoted = text => String(text || '').replace(/^[ \t]*>.*$/gm, blank);
 function findFiles(text) {
   const out = [];
-  for (const m of String(text || '').matchAll(FILE)) {
+  for (const m of unquoted(text).matchAll(FILE)) {
     const ref = fileRef(m[1], m[2]);
     if (ref) out.push({ kind: 'file', text: m[0], start: m.index, end: m.index + m[0].length, ...ref, name: (ref.path || ref.project).split('/').pop() });
   }
@@ -195,7 +197,7 @@ function findMentions(text, ctx) {
   const files = findFiles(text);
   const out = [];
   let upto = 0; // where the last mention ended: a whole name's words are no mentions of their own
-  for (const m of String(text || '').matchAll(TOKEN)) {
+  for (const m of unquoted(text).matchAll(TOKEN)) {
     if (m.index < upto || files.some((f) => m.index >= f.start && m.index < f.end)) continue;
     const r = resolve(m[1], m[2], ctx, skills);
     const t = !r ? '' : r.whole ? m[0] : `@${m[1]}`;

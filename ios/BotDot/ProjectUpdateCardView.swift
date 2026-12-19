@@ -20,7 +20,7 @@ struct ProjectUpdateWays {
 /// reads Reply, and [reply] takes the owner to its newest message and its box.
 struct ChatHere {
     let route: String
-    let reply: () -> Void
+    let reply: (String, String) -> Void
 }
 
 extension EnvironmentValues {
@@ -94,7 +94,7 @@ struct ProjectUpdateCardView: View {
             UpdateSection(title: tr("Needs you")) {
                 ForEach(Array(card.needs.enumerated()), id: \.offset) { _, x in
                     let a = ProjectUpdateCard.companion.need(x: x, cards: ways?.cards, bots: ways?.bots, groups: ways?.groups, here: route)
-                    UpdateCallout(level: "warn", title: tr("{name} asks", ["name": x.name]), text: x.text, act: a, primary: true, onTap: tap(a))
+                    UpdateCallout(level: "warn", title: tr("{name} asks", ["name": x.name]), text: x.text, act: a, primary: true, onTap: tap(a, x))
                 }
             }
         }
@@ -102,7 +102,7 @@ struct ProjectUpdateCardView: View {
             UpdateSection(title: tr("Blockers")) {
                 ForEach(Array(card.blockers.enumerated()), id: \.offset) { _, x in
                     let a = ProjectUpdateCard.companion.blocker(x: x, here: route)
-                    UpdateCallout(level: "err", title: tr("{name} failed", ["name": x.name]), text: x.text, act: a, primary: false, onTap: tap(a))
+                    UpdateCallout(level: "err", title: tr("{name} failed", ["name": x.name]), text: x.text, act: a, primary: false, onTap: tap(a, x))
                 }
             }
         }
@@ -136,7 +136,7 @@ struct ProjectUpdateCardView: View {
             UpdateSection(title: tr("In progress"), count: card.work.count) {
                 ForEach(Array(card.work.enumerated()), id: \.offset) { _, x in
                     let pill = ProjectUpdateCard.companion.statePill(state: x.state)
-                    UpdateRow(row: x, head: ProjectUpdateCard.companion.head(x: x, bots: ways?.bots), figure: ways?.figure, onTap: tap(ProjectUpdateCard.companion.row(x: x, here: route))) {
+                    UpdateRow(row: x, head: ProjectUpdateCard.companion.head(x: x, bots: ways?.bots), figure: ways?.figure, onTap: tap(ProjectUpdateCard.companion.row(x: x, here: route), x)) {
                         UpdatePill(level: pill.level, text: pill.text)
                     }
                 }
@@ -150,7 +150,7 @@ struct ProjectUpdateCardView: View {
         if !card.replies.isEmpty {
             UpdateSection(title: tr("Latest replies"), count: card.replies.count) {
                 ForEach(Array(card.replies.enumerated()), id: \.offset) { _, x in
-                    UpdateRow(row: x, head: ProjectUpdateCard.companion.head(x: x, bots: ways?.bots), figure: ways?.figure, onTap: tap(ProjectUpdateCard.companion.row(x: x, here: route)),
+                    UpdateRow(row: x, head: ProjectUpdateCard.companion.head(x: x, bots: ways?.bots), figure: ways?.figure, onTap: tap(ProjectUpdateCard.companion.row(x: x, here: route), x),
                               when: BotChatKt.chatClock(iso: x.at)) {
                         Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
                     }
@@ -164,8 +164,8 @@ struct ProjectUpdateCardView: View {
     }
 
     /// What a row's tap does (the shared Act): this chat's newest message and box, the route it opens, or nothing.
-    private func tap(_ a: ProjectUpdateCard.Act) -> (() -> Void)? {
-        if a.reply { return here?.reply }
+    private func tap(_ a: ProjectUpdateCard.Act, _ row: ProjectUpdateCard.Row) -> (() -> Void)? {
+        if a.reply, let here { return { here.reply(row.name, row.text) } }
         guard let to = a.opens, let ways else { return nil }
         return { ways.open(to) }
     }

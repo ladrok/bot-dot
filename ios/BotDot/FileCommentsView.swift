@@ -127,7 +127,8 @@ private struct CommentCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(editing?.quote ?? comment?.quote ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(2)
+            MessageReference(source: (desk.target.path as NSString).lastPathComponent, text: editing?.quote ?? comment?.quote ?? "")
+            if editing != nil { Divider() }
             if let editing {
                 // Another passage selected, or another draft changed: a new field, with that card's words.
                 CommentField(desk: desk, edit: editing, bot: bot).id("\(editing.id ?? "")|\(editing.quote)")

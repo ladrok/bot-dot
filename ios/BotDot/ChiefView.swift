@@ -139,7 +139,7 @@ private struct ChiefChat: View {
                                 .contextMenu {
                                     // Quote and Copy a message's words (Quote), as a bot's reply has them.
                                     if !m.text.isEmpty && !m.pending {
-                                        Button { model.quote(m.text) } label: { Label(tr("Quote"), systemImage: "text.quote") }
+                                        Button { model.quote(m.role == "user" ? Quote.shared.split(raw: m.text).text : m.text, source: m.role == "user" ? tr("You") : s.name) } label: { Label(tr("Quote"), systemImage: "text.quote") }
                                         Button { UIPasteboard.general.string = views.copied(m.text) } label: { Label(tr("Copy"), systemImage: "doc.on.doc") }
                                     }
                                 }
@@ -168,7 +168,7 @@ private struct ChiefChat: View {
                             }
                             .frame(maxWidth: .infinity, alignment: .trailing)
                         }
-                        if let sent = s.sent { Mine(text: sent.text, files: sent.attachments, waiting: true) }
+                        if let sent = s.sent { Mine(text: sent.text, files: sent.attachments, waiting: true, about: CardEdit.shared.about(ref: sent.card)) }
                         // What a message names stands under it, not again here; a new, empty chat shows none, as on Android.
                         if !s.messages.isEmpty || s.sent != nil { ChatNeedsView(model: needs) }
                     } else if let failed = model.state?.failed {
@@ -190,7 +190,7 @@ private struct ChiefChat: View {
             .scrollDismissesKeyboard(.interactively)
             .refreshable { await model.refresh() }
             // A project update's row that points to this chat reads Reply: to the newest message and the box.
-            .environment(\.chatHere, ChatHere(route: model.state?.chatId.map { "chief/\($0)" } ?? "") { toEnd(scroll); focused = true })
+            .environment(\.chatHere, ChatHere(route: model.state?.chatId.map { "chief/\($0)" } ?? "") { source, text in model.quote(text, source: source); toEnd(scroll); focused = true })
             .overlay(alignment: .bottomTrailing) {
                 if !atBottom {
                     Button { withAnimation { scroll.scrollTo("end", anchor: .bottom) } } label: {

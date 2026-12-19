@@ -508,11 +508,23 @@ a.more-btn { text-decoration: none; }
 .stack.mine { position: relative; }
 .stack.mine > .bubble-meta.on-hover { position: absolute; right: 100%; bottom: 0; margin: 0 var(--sp-8) 0 0; flex-wrap: nowrap; white-space: nowrap; }
 .round-rule { height: 6px; }
-.reply-chip { display: flex; align-items: center; gap: var(--sp-8); margin: 0 0 var(--sp-8); padding: var(--sp-8) var(--sp-8) var(--sp-8) var(--sp-12); border-radius: var(--r-14); background: var(--raise-2); box-shadow: var(--lift); color: var(--muted); font-size: var(--fs-12); }
-.reply-chip .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.reply-chip button { border: 0; background: none; color: var(--muted); font: inherit; padding: var(--sp-4) var(--sp-8); border-radius: var(--r-8); cursor: pointer; }
-.reply-chip button:hover { color: var(--text); background: var(--sunk); }
-.reply-chip.hidden { display: none; }
+/* References are part of the box. A hidden Reply slot alone does not change its shape. */
+.composer-box:has(.ref-row:not(.hidden)) { flex-wrap: wrap; border-radius: var(--r-14); }
+.ref-list { display: none; flex: 0 0 100%; max-height: 28dvh; overflow-y: auto; overscroll-behavior: contain; }
+.ref-list:has(.ref-row:not(.hidden)) { display: block; }
+.ref-row { display: flex; align-items: flex-start; gap: var(--sp-8); padding: var(--sp-8); min-width: 0; }
+.ref-body, .ref-remove { border: 0; background: none; font: inherit; color: var(--muted); text-align: left; cursor: pointer; border-radius: var(--r-8); padding: 0; }
+.ref-body { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.ref-source { display: flex; align-items: center; gap: var(--sp-8); color: var(--text); font-weight: 600; font-size: var(--fs-12); }
+.ref-row svg { width: 16px; height: 16px; }
+.ref-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: var(--sp-4) 0 0 var(--sp-24); font-size: var(--fs-14); line-height: 1.45; white-space: pre-line; }
+.ref-body[aria-expanded="true"] .ref-text { -webkit-line-clamp: unset; }
+.ref-body:hover .ref-source { text-decoration: underline; }
+.ref-remove { display: grid; place-items: center; width: var(--sp-48); height: var(--sp-48); flex: none; }
+.ref-remove:hover { color: var(--text); background: var(--sunk); }
+.ref-sent, .card-about { align-self: flex-end; max-width: 100%; padding: 0 0 var(--sp-4); }
+.ref-sent .ref-text, .card-about .ref-text, .dv-q .ref-text { margin-top: 0; font-size: var(--fs-12); }
+.ref-found { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
 /* The pencil on a board tile and the chip it puts above the message box (ADR 276, board-edit.js). */
 .be-pencil { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--faint); cursor: pointer; }
@@ -521,13 +533,6 @@ a.more-btn { text-decoration: none; }
 .be-has { position: relative; }
 .be-abs { position: absolute; top: var(--sp-12); right: var(--sp-12); }
 .cf-home [data-be-ring] { box-shadow: var(--lift), 0 0 0 1px var(--muted); }
-.card-chip { display: flex; align-items: center; gap: var(--sp-4); width: fit-content; max-width: 100%; margin: 0 0 var(--sp-8); padding: var(--sp-4) var(--sp-4) var(--sp-4) var(--sp-8); border-radius: var(--r-8); background: var(--fill); font-size: var(--fs-12); }
-.card-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.work-chip .card-chip-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
-.card-chip button { display: grid; place-items: center; flex: none; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
-.card-chip button:hover { background: var(--line-2); color: var(--text); }
-.card-chip svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
-.card-about { align-self: flex-end; max-width: 100%; margin: 0 var(--sp-4) var(--sp-4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-12); color: var(--muted); }
 .reply-more { display: none; border: 0; background: none; padding: var(--sp-8) 0 0; color: var(--muted); font: inherit; font-size: var(--fs-12); cursor: pointer; }
 @container main (max-width: 480px) {
   .md.long:not(.more) > :not(:first-child):not(.keep) { display: none; }
@@ -2568,7 +2573,8 @@ mark.dv-mark.done { background: var(--mark-done); }
 .dv-thread { display: grid; gap: var(--sp-8); background: var(--raise-2); box-shadow: var(--sh-md); border-radius: var(--r-14); padding: var(--sp-12); font-size: var(--fs-14); line-height: 1.5; min-width: 0; }
 .dv-thread.on { box-shadow: var(--sh-md), 0 0 0 1px var(--line-2); }
 .dv-thread.done { opacity: .8; }
-.dv-thread .dv-q { color: var(--faint); font-size: var(--fs-12); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.dv-thread .dv-q { padding: 0 0 var(--sp-8); }
+.ref-list, .dv-thread .dv-q { box-shadow: inset 0 -1px var(--line-2); }
 .dv-thread .dv-who { display: flex; align-items: center; gap: var(--sp-8); font-weight: 600; font-size: var(--fs-12); min-width: 0; }
 .dv-thread .dv-who .dv-st { margin-left: auto; color: var(--faint); font-weight: 400; display: inline-flex; gap: var(--sp-4); align-items: center; white-space: nowrap; }
 .dv-thread .dv-who .dv-st.ok { color: var(--ok-text); }

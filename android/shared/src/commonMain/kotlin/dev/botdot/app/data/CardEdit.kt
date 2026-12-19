@@ -48,7 +48,7 @@ object CardEdit {
      * by its id in the owner's language, as the chip was; only a card made by Claude has a name of its own (its title).
      */
     fun nameOf(ref: TileRef): String = when {
-        ref.id.startsWith("work:") -> tr("About {name}", "name" to ref.label)
+        ref.isWork -> tr("About {name}", "name" to ref.label)
         ref.id in PIECES -> ProjectBoard.label(ref.id)
         else -> ref.label
     }
@@ -62,4 +62,6 @@ object CardEdit {
 
 /** What a message that pointed at a tile keeps: shown small above it, and so the history names the tile. */
 @Serializable
-data class TileRef(val id: String = "", val label: String = "")
+data class TileRef(val id: String = "", val label: String = "") {
+    val isWork: Boolean get() = id.startsWith("work:")
+}

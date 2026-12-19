@@ -67,6 +67,7 @@ function compoundMatches(el, simples, selector) {
     else if (s[0] === '#') ok = el.id === s.slice(1);
     else if (s[0] === '[') { const [, name, , value] = s.match(/^\[([\w-]+)(=["']?([^"'\]]*)["']?)?\]$/) || []; if (!name) { unknown.push(s); continue; } ok = name in (el.attrs || {}) && (value === undefined || el.attrs[name] === value); }
     else if (s.startsWith('::') || /^:(before|after)$/.test(s)) ok = false; // a part of the element, not the element
+    else if (s.startsWith(':has(') && el.descendants) ok = el.descendants.some(child => compoundMatches(child, simplesOf(s.slice(5, -1)), selector));
     else if (s.startsWith(':not(')) ok = !compoundMatches(el, simplesOf(s.slice(5, -1)), selector);
     else if (s.startsWith(':nth-child(')) ok = nth(s.slice(11, -1), el.index);
     else if (s === ':first-child') ok = el.index === 1;

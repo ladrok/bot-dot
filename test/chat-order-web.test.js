@@ -34,6 +34,7 @@ function page() {
     choicesHTML: (c) => (c ? `<div class="choices">${c.map(esc).join('|')}</div>` : ''),
     said: (v) => (typeof v === 'string' ? v.trim() : ''), plain: (t) => String(t || ''), OpeningLine: { WAITING: 'Waiting for your OK', ofRun: () => '' }, state: { keepOpen: null, features: [] },
   });
+  vm.runInContext(read('quote.js'), ctx);
   vm.runInContext(`${cut('function messagedLabel(r) {', '// Notes other bots left')}\n${cut('function botThreadHTML(bot, runs, newFirst = null) {', '// "Run now" under the notes that wait')}\nthis.botThreadHTML = botThreadHTML; this.tookFor = tookFor; this.openSteps = openSteps;`, ctx);
   return ctx;
 }
@@ -137,6 +138,7 @@ test('web: a reply to a run is a further round of its block, which stands where 
   assert.doesNotMatch(html, /data-reply-run/, 'no Reply against a botdot that does not take it');
   ctx.state.features = ['reply-to'];
   const withReply = ctx.botThreadHTML(bot, [first, other, again]);
+  assert.match(withReply, /ref-source.*Quotz Manager.*ref-text.*It is 80% full\..*Clean the old snapshots/);
   assert.deepEqual([...withReply.matchAll(/data-reply-run="([^"]+)"/g)].map((m) => m[1]), ['other', 'again'], 'on each block, for its last round');
   const lost = ctx.botThreadHTML(bot, [other, again]); // the run it replies to is further back than the chat shows
   assert.deepEqual(blocks(lost), ['other', 'again']);

@@ -109,30 +109,11 @@ extension View {
     func cardRing(_ id: String) -> some View { modifier(CardRing(id: id)) }
 }
 
-/// Above the message box while a tile is pointed at: its name, and ✕ to send a plain message.
-struct CardChip: View {
-    let label: String
-    /// A row of Current work takes two lines, a tile one (as Android's).
-    var lines = 1
-    let onClear: () -> Void
-
-    var body: some View {
-        HStack(spacing: 0) {
-            Text(label).font(.caption).lineLimit(lines).padding(.leading, 12).padding(.vertical, 4)
-            Button(action: onClear) { Image(systemName: "xmark").font(.caption2).frame(width: 28, height: 28) }
-                .buttonStyle(.borderless)
-                .accessibilityLabel(tr("Remove {name} from this message", ["name": label]))
-        }
-        .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 8))
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityIdentifier("card-chip")
-    }
-}
-
 /// The tile's name, small, above an owner's message that was about it.
 struct CardAbout: View {
     let name: String?
+    var work = false
     var body: some View {
-        if let name, !name.isEmpty { Text(name).font(.caption).foregroundStyle(.tertiary).lineLimit(1) }
+        if let name, !name.isEmpty { MessageReference(source: work ? tr("Current work") : tr("Board"), text: name) }
     }
 }

@@ -63,7 +63,7 @@ struct GroupChatView: View {
                                     .contextMenu {
                                         // Quote and Copy a member's words (Quote), as a bot's reply has them.
                                         if let reply = r.reply, !reply.isEmpty {
-                                            Button { model.quote(reply) } label: { Label(tr("Quote"), systemImage: "text.quote") }
+                                            Button { model.quote(reply, source: r.name) } label: { Label(tr("Quote"), systemImage: "text.quote") }
                                             Button { UIPasteboard.general.string = views.copied(reply) } label: { Label(tr("Copy"), systemImage: "doc.on.doc") }
                                         }
                                     }
@@ -107,6 +107,11 @@ struct GroupChatView: View {
                 arrive: { await model.arrive() },
                 toNew: { await model.reachNew() ? model.state?.newFirst : nil },
                 leave: { model.clearNew() }, scroll: scroll, marked: $marked))
+            .environment(\.chatHere, ChatHere(route: "group/\(groupId)") { source, text in
+                model.quote(text, source: source)
+                toEnd(scroll)
+                focused = true
+            })
             .safeAreaInset(edge: .bottom) { box }
         }
         .navigationBarTitleDisplayMode(.inline)

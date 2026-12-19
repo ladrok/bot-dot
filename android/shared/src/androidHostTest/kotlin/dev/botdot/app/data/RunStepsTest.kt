@@ -108,6 +108,19 @@ class RunStepsTest {
         assertEquals(LearnedChips.CHARS, before[1].text.length)
         assertTrue(before[1].text.endsWith("…"))
     }
+    @Test fun aGroupRepliesLearnedChipsShowEverythingItLearnedAndOpenNothing() {
+        val r = run(
+            """{"id":"r1","botId":"b","prompt":"Ship it","status":"done","result":"Done",
+               "learned":[{"kind":"skill","skill":"deploy","text":"Used deploy"},{"kind":"job","text":"Every morning","chip":"Made a job: every morning"},
+                          {"kind":"memory","text":"${"x".repeat(120)}"}]}""",
+        )
+        val chips = LearnedChips.inGroup(r, listOf(MEMORY_CHIPS))
+        assertEquals(3, chips.size)
+        assertTrue("the skills too", chips[0].endsWith("Used deploy"))
+        assertTrue(chips[1].endsWith("Made a job: every morning"))
+        assertTrue("whole from a server that writes them", chips[2].length > LearnedChips.CHARS)
+        assertEquals(LearnedChips.CHARS, LearnedChips.inGroup(r, listOf("pages"))[2].length)
+    }
     @Test fun aLearnedChipsTapGoesToJobsToTheSkillsSettingsOrNowhere() {
         assertEquals(LearnedChips.Open.Jobs, LearnedChips.open(LearnedChip("Made a job", Learned.Opens.JOBS, null)))
         assertEquals(LearnedChips.Open.Settings("deploy"), LearnedChips.open(LearnedChip("Changed deploy", Learned.Opens.SETTINGS, "deploy")))

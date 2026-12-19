@@ -75,6 +75,8 @@ class GroupReplyView(
     val document: Boolean = false,
     /** Each file path in its reply opens in the viewer from its member's folder, and a long press offers Open and Copy path (#251): botdot has the viewer, and the reply its member. */
     val paths: Boolean = false,
+    /** What its turn learned, a chip each under it, that opens nothing ([LearnedChips.inGroup]). */
+    val learned: List<String> = emptyList(),
 )
 
 /**
@@ -887,6 +889,7 @@ class GroupChat(
             document = r.status == "success" && DocumentExport.shows(features),
             asked = askedOf(r, bots),
             paths = r.status == "success" && r.botId.isNotBlank() && DocumentView.shows(features),
+            learned = LearnedChips.inGroup(r, features),
         )
     }
 

@@ -4,6 +4,7 @@ import dev.botdot.app.markdown.chatOnWeb
 import dev.botdot.app.markdown.sitesShown
 import dev.botdot.app.markdown.productCardsShown
 import dev.botdot.app.answerview.ViewChats
+import dev.botdot.app.data.LearnedChips
 import dev.botdot.app.data.NOT_CONNECTED
 import dev.botdot.app.data.hasChoicesDismiss
 import dev.botdot.app.data.Ended
@@ -761,7 +762,7 @@ private fun GroupReply(r: Run, bot: Bot?, features: Collection<String>?, onBot: 
     val footer = groupReplyFooter(r, steps)
     val whole = announces(features, MEMORY_CHIPS)
     val text = replyText(r, asks) // a closed card's questions stand at the end of the reply
-    val learned: List<Pair<CharSequence, (() -> Unit)?>> = r.learned.orEmpty().map { it.line(features) to null }
+    val learned: List<Pair<CharSequence, (() -> Unit)?>> = LearnedChips.inGroup(r, features).map { it to null }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
         Box(Modifier.padding(top = Space.s16)) { BotFigure(color, if (r.status == "error") "failed" else "idle", 28, bot?.outfit) }
         Spacer(Modifier.size(6.dp))

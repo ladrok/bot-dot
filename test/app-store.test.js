@@ -16,7 +16,15 @@ const block = (md, heading) => {
 
 const LIMITS = [['App name', 30], ['Subtitle', 30], ['Promotional text', 170], ['Description', 4000], ['Keywords', 100]];
 
-for (const file of ['listing-en.md', 'listing-pl.md']) {
+// One listing for each language the app speaks: English, and each folder of lib/i18n (pl included).
+const LANGUAGES = fs.readdirSync(path.join(__dirname, '../lib/i18n'), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+
+test('every language the app speaks has an App Store listing', () => {
+  assert.ok(LANGUAGES.includes('pl') && LANGUAGES.length > 2, 'lib/i18n lists the languages beside English');
+  for (const code of ['en', ...LANGUAGES]) assert.ok(fs.existsSync(path.join(DIR, `listing-${code}.md`)), `no listing-${code}.md`);
+});
+
+for (const file of fs.readdirSync(DIR).filter((f) => /^listing-.+\.md$/.test(f))) {
   test(`${file} keeps to the App Store's lengths and says nothing review rejects`, () => {
     const md = read(file);
     for (const [heading, max] of LIMITS) {
@@ -26,9 +34,11 @@ for (const file of ['listing-en.md', 'listing-pl.md']) {
     }
     // 3.1.1 and 2.3.10: no price, purchase or other platform; 2.3.7: no other company's trademark as a keyword.
     const all = LIMITS.map(([h]) => block(md, h)).join('\n');
-    assert.doesNotMatch(all, /€|\$|\bprice|\bcena|\bsubscribe now|google play|android/i);
+    assert.doesNotMatch(all, /€|\$|\bprice|\bcena|\bpreis|\bprix|\bprecio|\bpreço|\bprezzo|\bprijs|\bharga|\bfiyat|цена|価格|가격|价格|\bsubscribe now|google play|android/i);
     assert.doesNotMatch(block(md, 'Keywords'), /claude|anthropic|openai|chatgpt|apple|iphone/i);
     assert.doesNotMatch(block(md, 'Keywords'), /, /, 'keywords are separated by commas alone');
+    // Voice goes to ElevenLabs (VoiceConversation, ios/BotDot/VoiceAudio.swift): the privacy paragraph says so (#2455).
+    assert.match(block(md, 'Description'), /ElevenLabs/, `${file} says where voice goes`);
     for (const heading of ['Support URL', 'Marketing URL']) assert.match(block(md, heading), /^https:\/\/\S+$/);
   });
 }

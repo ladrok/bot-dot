@@ -268,47 +268,34 @@ struct SetupConversation: View {
     }
 }
 
-/// The review of the first step and the team the Chief proposed: each bot's card (rename, ✕), Change the team… with
-/// the Chief's answers and Undo, the starter board to untick, Never without asking, and Approve.
+/// The review of the first step and the team the Chief proposed: each bot's card as the Team step draws it (its main
+/// assignment, tools and schedule, Owns, Connects with Connect, Access with the Vault's gaps, Routines, Asks first, the
+/// preview; rename, remove), Change the team… with the Chief's answers and Undo, the starter board to untick, Never
+/// without asking, and Approve.
 struct SetupReview: View {
     let model: CompanySetupModel
     let state: SetupState
     let figure: FigureDef?
     @State private var draft = ""
-    @State private var renaming: Proposed?
-    @State private var newName = ""
 
     var body: some View {
         List {
             if !state.firstStep.isEmpty {
                 Section(tr("First step")) { Text(state.firstStep) }
             }
-            Section { ForEach(state.proposed, id: \.key) { (b: Proposed) in botRow(b) } }
+            Section {
+                ForEach(state.cards, id: \.key) { (b: SetupBotCard) in
+                    SetupBotCardView(card: b, asks: state.asks, model: model, figure: figure)
+                        .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                }
+            }
             Section { change }
             starter
             never
         }
         .safeAreaInset(edge: .bottom) { foot }
-        .alert(tr("Rename"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
-            TextField(tr("Name"), text: $newName)
-            Button(tr("Rename")) { if let b = renaming { model.rename(b.key, newName) }; renaming = nil }
-            Button(tr("Cancel"), role: .cancel) { renaming = nil }
-        }
-    }
-
-    private func botRow(_ b: Proposed) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            BotHead(figure: figure, color: b.color, size: 32)
-            VStack(alignment: .leading, spacing: 4) {
-                if b.existing { Text(b.name).font(.headline) } // one of the owner's bots, as it is (ADR 244)
-                else { Button(b.name) { newName = b.name; renaming = b }.font(.headline).buttonStyle(.plain) }
-                if !b.description_.isEmpty { Text(b.description_).font(.subheadline).foregroundStyle(.secondary) }
-                if !b.routines.isEmpty { Text(b.routines).font(.caption).foregroundStyle(.secondary) }
-            }
-            Spacer(minLength: 0)
-            Button { model.remove(b.key) } label: { Image(systemName: "xmark") }.buttonStyle(.borderless).accessibilityLabel(tr("Remove"))
-        }
-        .accessibilityIdentifier("proposed-\(b.key)")
     }
 
     @ViewBuilder

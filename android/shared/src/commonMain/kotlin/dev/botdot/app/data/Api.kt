@@ -569,6 +569,8 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
     /** withTiles: a group goes with the tiles in it (otherwise they stay, loose). */
     /** Asks the Chief to change this tile (#430, with `tile-change`): a new Chief chat whose message names the tile. */
     suspend fun askTileChange(id: String, text: String) { send("POST", "/dashboard/tiles/${enc(id)}/change", buildJsonObject { put("text", text) }) }
+    /** The tile's size (ADR 323, with `tile-size`): small, wide, big or row; the tile as botdot now has it. */
+    suspend fun setTileSize(id: String, size: String): Tile = json.decodeFromString(send("PUT", "/dashboard/tiles/${enc(id)}/size", buildJsonObject { put("size", size) }))
     suspend fun removeTile(id: String, withTiles: Boolean = false) { send("DELETE", "/dashboard/tiles/${enc(id)}${if (withTiles) "?all" else ""}") }
     /** Dragged: under this heading, or into this group (parent), before this tile (null: at the end there). */
     suspend fun moveTile(id: String, section: String?, parent: String?, before: String?) {

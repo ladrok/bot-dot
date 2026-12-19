@@ -831,7 +831,8 @@ private struct TilePanel: View {
     }
 }
 
-/// What should change in a tile, sent to the Chief: its title over a field, and Send.
+/// What should change in a tile, sent to the Chief: its title over a field, and Send; under it the tile's four sizes
+/// (ADR 323, #2053, with `tile-size`), as Android's change sheet and the web page's change pop: a pick is drawn at once.
 private struct AskChangeSheet: View {
     let title: String
     /// The tile's alert in the server's words (ADR 303), above the field, as on Android; nil: it has none.
@@ -840,6 +841,9 @@ private struct AskChangeSheet: View {
     let model: BoardModel
     @State private var text = ""
     @State private var sending = false
+    /// The size just picked, shown until the Board has it; and why botdot refused one, said here (the sheet covers the notice).
+    @State private var picked: String?
+    @State private var sizeRefused: String?
     @FocusState private var typing: Bool
     @Environment(\.dismiss) private var dismiss
 
@@ -851,6 +855,23 @@ private struct AskChangeSheet: View {
                     .lineLimit(3...8)
                     .focused($typing)
                     .onAppear { typing = true }
+                if let cell = model.state?.rows.flatMap({ $0 }).first(where: { $0.key == key }), cell.sizable, let tile = cell.tile {
+                    Picker(TileSize.shared.LABEL, selection: Binding(
+                        get: { picked ?? TileSize.shared.of(t: tile) },
+                        set: { size in
+                            picked = size
+                            sizeRefused = nil
+                            Task {
+                                if let refused = await model.resize(key, size) { sizeRefused = refused }
+                                if picked == size { picked = nil }
+                            }
+                        }
+                    )) {
+                        ForEach(TileSize.shared.SIZES, id: \.self) { size in Text(TileSize.shared.words(size: size)).tag(size) }
+                    }
+                    .pickerStyle(.segmented)
+                    if let sizeRefused { Text(sizeRefused).font(.caption).foregroundStyle(.red) }
+                }
             }
                 .padding(16)
                 .frame(maxHeight: .infinity, alignment: .top)

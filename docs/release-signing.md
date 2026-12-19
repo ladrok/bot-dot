@@ -119,20 +119,26 @@ The secrets, in the `release` environment:
 - `APPLE_TEAM_ID`, `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID` and `APP_STORE_CONNECT_KEY`: the iOS
   release's (above), reused for notarization; the team id also picks the certificate's identity.
 
-Without `MAC_DEVELOPER_ID_P12` the release publishes the ad hoc Mac builds, warns in its run and says so in its notes;
-with it but another of these missing, or with Apple refusing a submission, `mac-sign` fails and nothing is published,
-rather than ship a Mac app that is signed but not notarized. For each Mac build `mac-sign` puts the certificate in a
+With any of these six missing, or with Apple refusing a submission, `mac-sign` fails, naming the missing secrets, and
+nothing is published, rather than ship from `main` a Mac app that is signed ad hoc or signed but not notarized.
+For each Mac build `mac-sign` puts the certificate in a
 keychain of its own run, with a random password, and the key in a mode-0600 file, and deletes both at the end. It takes
 the `.app` out of the build's `.app.tar.gz` and signs it inside out with the hardened runtime and a timestamp: each
 Mach-O file in the bundle with the entitlements it already has (the bundled `limactl` keeps Lima's virtualization one,
 `desktop/lima.sh`), then the app with `Entitlements.plist`. Apple notarizes the `.app` (`notarytool`, the App Store
 Connect key) and it is stapled; the `.dmg` is made again from Tauri's, with the signed `.app` in place of the old one,
 then signed, notarized and stapled; and the `.app.tar.gz` is made again from the stapled `.app`, so the update key in
-the `publish` job signs what is shipped. `spctl` checks both. The publish job takes these in place of the ad hoc ones.
+the `publish` job signs what is shipped. Then its step `Check what ships` checks the files as they are uploaded: the
+`.dmg` (`codesign --verify --strict`, `xcrun stapler validate`, `spctl -a -t open --context
+context:primary-signature`) and the `botdot.app` inside it and inside the `.app.tar.gz` (`codesign --verify --deep
+--strict`, a `Developer ID Application` authority and the hardened runtime, `xcrun stapler validate`, `spctl -a -t
+exec`), each `spctl` having to say `source=Notarized Developer ID`. The publish job takes these in place of the ad hoc
+ones.
 
 A release run shows it worked when each `mac-sign` job logs `Signing with "Developer ID Application: … (<team id>)" and
 notarizing.`, `notarytool: the .app is Accepted` and `notarytool: the .dmg is Accepted`, `The staple and validate
-action worked!` twice, and `spctl` says `source=Notarized Developer ID` for both.
+action worked!` twice, and `Check what ships` passes, its `spctl` saying `source=Notarized Developer ID` for the
+`.dmg` and both copies of the `.app`; the release's notes then say `Mac: signed and notarized by Apple`.
 
 Making the certificate (the owner, once; only the Account Holder can make a Developer ID certificate):
 

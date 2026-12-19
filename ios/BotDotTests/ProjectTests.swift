@@ -605,6 +605,21 @@ final class ProjectTests: XCTestCase {
         XCTAssertNil(p.dispatch, "no plan without project-dispatch")
     }
 
+    /// Add bot's and a team's picker searches past eight bots by name in any case, as the group pickers (#2479, the
+    /// shared GroupMaker.searches and matching, as #2485).
+    func testTheProjectsBotPickerSearchesPastEightBotsByName() {
+        let names = ["Coder", "Writer", "Reader", "Tester", "Mailer", "Planner", "Booker", "Seller", "Wedder"]
+        let bots = names.enumerated().map { i, n in
+            Api.companion.JSON.decodeFromString(deserializer: Bot.companion.serializer(), string: #"{"id":"b\#(i)","name":"\#(n)"}"#) as! Bot
+        }
+        let eight = BotPickerView(title: "Add bot", bots: Array(bots.prefix(8)), figure: nil) { _ in }
+        XCTAssertFalse(eight.searches, "eight bots: no search")
+        let nine = BotPickerView(title: "Add bot", bots: bots, figure: nil) { _ in }
+        XCTAssertTrue(nine.searches)
+        XCTAssertEqual(nine.rows(" wE ").map(\.name), ["Wedder"])
+        XCTAssertEqual(nine.rows("  ").count, 9, "a blank search shows them all")
+    }
+
     /// The dashed New team's editor searches past eight bots by name in any case, as Android's New team (its BotPicker,
     /// #2501, the shared GroupMaker.searches and matching); Team's New team and Edit list them all, as Android's TeamEditor.
     func testNewTeamSearchesPastEightBotsByName() {

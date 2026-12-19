@@ -985,5 +985,7 @@
   "go on without a proxy": "不用代理继续",
   "{proxy} doesn't answer. Let {bot} go on without a proxy?": "{proxy} 没有响应。允许 {bot} 不用代理继续吗？",
   "Its proxy": "它的代理",
-  "None, until you set one for it again: its browser and commands go out from its computer's own address": "无，直到你再次为它设置代理：它的浏览器和命令将从其电脑自身的地址访问网络"
+  "None, until you set one for it again: its browser and commands go out from its computer's own address": "无，直到你再次为它设置代理：它的浏览器和命令将从其电脑自身的地址访问网络",
+  "Bitwarden is locked": "Bitwarden 已锁定",
+  "{name} wants a saved login. Bots can't use them until you unlock it.": "{name} 需要一个已保存的登录信息。解锁前，机器人无法使用。"
 }

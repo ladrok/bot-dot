@@ -25,6 +25,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.layout.Arrangement
 import dev.botdot.app.answerview.copyText
 import androidx.compose.foundation.layout.Box
@@ -539,6 +541,8 @@ fun WordButton(word: String, color: Color, onClick: () -> Unit) {
     }
 }
 
+internal val LocalReplyRuns = androidx.compose.runtime.compositionLocalOf<List<dev.botdot.app.data.Run>> { emptyList() }
+
 /**
  * A message of the owner that waits its turn, at the end of its chat: their bubble at half strength, and under it
  * what it waits for and "Take back", which puts it in the message box again. [who]: the bot's name, or "the Chief".
@@ -547,7 +551,7 @@ fun WordButton(word: String, color: Color, onClick: () -> Unit) {
 fun WaitingMessage(q: dev.botdot.app.data.Queued, who: String, onSteer: (() -> Unit)? = null, onTakeBack: () -> Unit) {
     // Steered (ADR 040): "Steering…" until the run read it, and Take back alone; else "Steer" beside Take back, where the server has it.
     val steering = onSteer != null && q.steering
-    WaitingMessage(q.text, q.attachments, if (steering) STEERING else waitsUntil(who), onSteer.takeUnless { steering }, about = q.card, onTakeBack = onTakeBack)
+    WaitingMessage(q.text, q.attachments, if (steering) STEERING else waitsUntil(who), onSteer.takeUnless { steering }, about = q.card, reply = Quote.reply(q.replyTo, LocalReplyRuns.current), onTakeBack = onTakeBack)
 }
 
 /**
@@ -557,15 +561,15 @@ fun WaitingMessage(q: dev.botdot.app.data.Queued, who: String, onSteer: (() -> U
  */
 @Composable
 fun SentBubble(m: SentMessage, above: Boolean, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().padding(top = if (above) 0.dp else Space.s8, bottom = if (above) Space.s12 else 0.dp).alpha(0.5f)) { MyBubble(m.text, m.attachments) }
+    Box(modifier.fillMaxWidth().padding(top = if (above) 0.dp else Space.s8, bottom = if (above) Space.s12 else 0.dp).alpha(0.5f)) { MyBubble(m.text, m.attachments, about = m.card, reply = Quote.reply(m.replyTo, LocalReplyRuns.current)) }
 }
 
 /** A waiting message with its words given: [waits] says what it waits for (in a group: for which members). */
 @Composable
-fun WaitingMessage(text: String, attachments: List<Attachment>, waits: String, onSteer: (() -> Unit)? = null, about: dev.botdot.app.data.TileRef? = null, onTakeBack: () -> Unit) {
+fun WaitingMessage(text: String, attachments: List<Attachment>, waits: String, onSteer: (() -> Unit)? = null, about: dev.botdot.app.data.TileRef? = null, reply: Quote.Ref? = null, onTakeBack: () -> Unit) {
     val p = LocalPaper.current
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
-        Box(Modifier.alpha(0.5f)) { MyBubble(text, attachments, about = about) }
+        Box(Modifier.alpha(0.5f)) { MyBubble(text, attachments, about = about, reply = reply) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(waits, color = p.faint, fontSize = Type.s12)
             if (onSteer != null) WordButton(tr("Steer"), p.muted, onSteer)
@@ -654,26 +658,49 @@ suspend fun LazyListState.showFromTop(index: () -> Int?) {
 // ---------- bubbles ----------
 
 @Composable
-fun MyBubble(text: String, files: List<Attachment>? = null, quote: String? = null, onQuote: (() -> Unit)? = null, about: dev.botdot.app.data.TileRef? = null) {
+fun MyBubble(text: String, files: List<Attachment>? = null, quote: String? = null, onQuote: (() -> Unit)? = null, about: dev.botdot.app.data.TileRef? = null, reply: Quote.Ref? = null) {
     val p = LocalPaper.current
     Column(Modifier.fillMaxWidth().padding(start = Space.s48), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Space.s4)) {
+    val parts = remember(text) { Quote.split(text) }
     // The question this answers (AnswerQuote): one quiet line over the bubble, a tap goes to the reply that asked.
-    if (quote != null) AnswerQuoteLine(quote, onQuote)
+    if (reply != null) ReferenceRow(reply.source, reply.text, jump = onQuote)
+    else if (quote != null) AnswerQuoteLine(quote, onQuote)
     // The board tile it was about (ADR 276), small above it.
     CardAbout(about)
+    parts.refs.forEach { ReferenceRow(it.source, it.text) }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
         Column(
             Modifier.clip(Radius.mine).holdToCopy(text).background(p.ink).padding(horizontal = Space.s16, vertical = Space.s12),
         ) {
             val mentions = LocalMentions.current
-            val shown = remember(text, mentions, p.mention) { withMentions(text, mentions, p.mention) }
+            val shown = remember(parts.text, mentions, p.mention) { withMentions(parts.text, mentions, p.mention) }
             // Selectable, with Quote in its menu (QuoteUi.kt), as a bot's reply is.
-            if (text.isNotBlank()) QuotableSelection {
+            if (parts.text.isNotBlank()) QuotableSelection(source = tr("You")) {
                 Text(SearchMarks.mark(linkedChatText(shown, p.inkText)), color = p.inkText, style = MaterialTheme.typography.bodyLarge, inlineContent = figureInlines(shown) + fileInlines(shown))
             }
             if (!files.isNullOrEmpty()) FilesRow(files, onDark = true)
         }
     }
+    }
+}
+
+/** One passage, reply or project reference. Only optional draft references have a remove button. */
+@Composable
+internal fun ReferenceRow(source: String, text: String, removeLabel: String? = null, jump: (() -> Unit)? = null, remove: (() -> Unit)? = null) {
+    val p = LocalPaper.current
+    var expanded by remember(source, text) { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.Top) {
+        Row(Modifier.weight(1f, fill = remove != null).clip(Radius.small).clickable(role = Role.Button, onClickLabel = if (jump != null) null else if (expanded) tr("Show less") else tr("Show more")) { if (jump != null) jump() else expanded = !expanded }
+            .padding(vertical = Space.s8), horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
+            Icon(Icons.AutoMirrored.Outlined.Reply, null, tint = p.muted, modifier = Modifier.size(16.dp))
+            Column {
+                Text(source, color = p.text, fontSize = Type.s12, lineHeight = Type.line16, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(text, color = p.muted, fontSize = if (remove == null) Type.s12 else Type.s14, maxLines = if (expanded) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        if (remove != null) Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = remove), contentAlignment = Alignment.Center) {
+            Icon(Icons.Filled.Close, removeLabel ?: tr("Remove {name} from this message", "name" to source), tint = p.muted, modifier = Modifier.size(16.dp))
+        }
     }
 }
 
@@ -877,6 +904,7 @@ fun Composer(
     held: List<ClaudeHeld> = emptyList(), // the other connections botdot holds (#1668): a line each
     onSignInHeld: (() -> Unit)? = null, // the way to sign in to Claude, for a held line that says it is signed out
     onChangeProvider: (() -> Unit)? = null,
+    reference: (@Composable () -> Unit)? = null,
     focusOn: Any? = null, // a board tile's pencil was pressed (ADR 276): the box takes the focus when this changes to something
     voice: dev.botdot.app.voice.VoiceControl? = null, // the voice conversation (ADR 328): null while botdot offers none or no key is saved
 ) {
@@ -901,7 +929,9 @@ fun Composer(
     val back = outbox.back
     LaunchedEffect(back) {
         val failed = outbox.take() ?: return@LaunchedEffect
-        val now = withFailed(failed.text, text.text)
+        val parts = Quote.split(failed.text)
+        outbox.references = parts.refs + outbox.references
+        val now = withFailed(parts.text, text.text)
         text = TextFieldValue(now, TextRange(now.length))
         picked = -1
         files?.put(failed.attachments)
@@ -922,14 +952,13 @@ fun Composer(
         }
         DisposableEffect(outbox) { onDispose { outbox.leave(typed) } }
     }
-    // Text quoted from a message of this chat (QuoteUi.kt): after what is typed, the cursor after it, ready to write.
+    // The selection belongs to this draft. Leave the text and cursor alone.
     val quotes = LocalQuote.current
     val focus = remember { FocusRequester() }
     val quoted = quotes?.pending
     LaunchedEffect(quoted) {
-        val added = quotes?.take()?.let { Quote.add(text.text, it) } ?: return@LaunchedEffect
-        text = TextFieldValue(added.text, TextRange(added.cursor))
-        picked = -1
+        val added = quotes?.take() ?: return@LaunchedEffect
+        outbox.references = outbox.references + added
         outbox.edited()
         runCatching { focus.requestFocus() }
     }
@@ -985,53 +1014,72 @@ fun Composer(
         voice?.bar?.let { VoiceBarRow(it, voice.onMute, voice.onHangUp, Modifier.padding(bottom = Space.s8)) }
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
             if (files != null) RoundButton(Icons.Filled.Add, tr("Attach files"), size = 48.dp) { pick.launch("*/*") }
-            Row(
-                // 2 dp around Send's 48 dp: the box stays as tall as it was, and its circle where it was (#1113).
-                Modifier.weight(1f).lifted(if (tall) Radius.card else Radius.pill).padding(start = Space.s16, top = 2.dp, end = 2.dp, bottom = 2.dp),
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                BasicTextField(
-                    value = text,
-                    onValueChange = { v ->
-                        if (v.text != text.text || v.selection != text.selection) { // not only the keyboard's composing
-                            if (v.text != text.text) outbox.edited()
-                            text = slashAfterPick(text, v, picked) ?: v
-                            picked = -1
-                        } else text = v
-                    },
-                    textStyle = TextStyle(color = p.text, fontSize = Type.s16, lineHeight = Type.line24, fontFamily = Geist),
-                    cursorBrush = SolidColor(p.text),
-                    maxLines = 6,
-                    onTextLayout = { tall = it.lineCount > 1 },
-                    visualTransformation = remember(mentions, p.mention) { CommandChips(mentions, p.mention) },
-                    modifier = Modifier.weight(1f).padding(vertical = 10.dp).heightIn(min = 22.dp).focusRequester(focus),
-                    decorationBox = { inner ->
-                        Box { if (text.text.isEmpty()) Text(placeholder, color = p.faint, fontSize = Type.s16); inner() }
-                    },
-                )
-                // Talk instead of typing (ADR 328): while a conversation goes, its bar above has the way to end it.
-                if (voice != null && voice.bar == null) Box(
-                    Modifier.size(48.dp).clip(CircleShape).clickable(onClickLabel = tr("Voice conversation"), role = Role.Button, onClick = voice.onStart),
-                    contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Filled.Mic, contentDescription = tr("Voice conversation"), tint = p.muted, modifier = Modifier.size(22.dp)) }
-                // One message at a time: while one is on its way, Send waits for it.
-                val canSend = !outbox.sending && (text.text.isNotBlank() || files?.items?.any { it.status == "ready" } == true)
-                // Send (or Stop) is tapped over 48 dp, Android's least, and drawn as the 36 dp circle inside it (#1113).
-                Box(
-                    Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) {
-                        if (busy) return@clickable onStop()
-                        if (files?.uploading == true) return@clickable onError(tr("Wait a moment: the files are still uploading."))
-                        if (!canSend) return@clickable
-                        // The box empties at once, for the next message; a message that did not go comes back (above).
-                        val t = text.text.trim()
-                        text = TextFieldValue() // no edit: sent as it failed, the message keeps its key (the send takes the line away)
-                        onSend(t, files?.take().orEmpty())
-                    },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(Modifier.size(36.dp).clip(CircleShape).background(if (busy) p.err else if (canSend) p.ink else p.line), contentAlignment = Alignment.Center) {
-                        Icon(if (busy) Icons.Filled.Stop else Icons.Filled.ArrowUpward, contentDescription = if (busy) tr("Stop") else tr("Send"),
-                            tint = if (busy) Color.White else if (canSend) p.inkText else p.faint, modifier = Modifier.size(20.dp))
+            val refs = outbox.references
+            val hasReferences = reference != null || refs.isNotEmpty()
+            Column(Modifier.weight(1f).lifted(if (tall || hasReferences) Radius.card else Radius.pill)
+                .padding(start = Space.s16, top = 2.dp, end = 2.dp, bottom = 2.dp)) {
+                if (hasReferences) {
+                    val scroll = rememberScrollState()
+                    LaunchedEffect(refs.size) { scroll.scrollTo(scroll.maxValue) }
+                    Column(Modifier.fillMaxWidth().heightIn(max = 160.dp).verticalScroll(scroll)) {
+                        reference?.invoke()
+                        refs.forEachIndexed { index, ref ->
+                            // Identical passages can be expanded separately.
+                            androidx.compose.runtime.key(System.identityHashCode(ref)) {
+                                ReferenceRow(ref.source, ref.text) {
+                                    outbox.references = refs.filterIndexed { i, _ -> i != index }
+                                    outbox.edited()
+                                }
+                            }
+                        }
+                    }
+                    HorizontalDivider(Modifier.padding(end = Space.s12), color = p.line)
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                    BasicTextField(
+                        value = text,
+                        onValueChange = { v ->
+                            if (v.text != text.text || v.selection != text.selection) { // not only the keyboard's composing
+                                if (v.text != text.text) outbox.edited()
+                                text = slashAfterPick(text, v, picked) ?: v
+                                picked = -1
+                            } else text = v
+                        },
+                        textStyle = TextStyle(color = p.text, fontSize = Type.s16, lineHeight = Type.line24, fontFamily = Geist),
+                        cursorBrush = SolidColor(p.text),
+                        maxLines = 6,
+                        onTextLayout = { tall = it.lineCount > 1 },
+                        visualTransformation = remember(mentions, p.mention) { CommandChips(mentions, p.mention) },
+                        modifier = Modifier.weight(1f).padding(vertical = 10.dp).heightIn(min = 22.dp).focusRequester(focus),
+                        decorationBox = { inner ->
+                            Box { if (text.text.isEmpty()) Text(placeholder, color = p.faint, fontSize = Type.s16); inner() }
+                        },
+                    )
+                    // Talk instead of typing (ADR 328): while a conversation goes, its bar above has the way to end it.
+                    if (voice != null && voice.bar == null) Box(
+                        Modifier.size(48.dp).clip(CircleShape).clickable(onClickLabel = tr("Voice conversation"), role = Role.Button, onClick = voice.onStart),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Icons.Filled.Mic, contentDescription = tr("Voice conversation"), tint = p.muted, modifier = Modifier.size(22.dp)) }
+                    // One message at a time: while one is on its way, Send waits for it.
+                    val canSend = !outbox.sending && (text.text.isNotBlank() || files?.items?.any { it.status == "ready" } == true)
+                    // Send (or Stop) is tapped over 48 dp, Android's least, and drawn as the 36 dp circle inside it (#1113).
+                    Box(
+                        Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) {
+                            if (busy) return@clickable onStop()
+                            if (files?.uploading == true) return@clickable onError(tr("Wait a moment: the files are still uploading."))
+                            if (!canSend) return@clickable
+                            // The box empties at once, for the next message; a message that did not go comes back (above).
+                            val t = Quote.message(text.text.trim(), refs)
+                            outbox.references = emptyList()
+                            text = TextFieldValue() // no edit: sent as it failed, the message keeps its key (the send takes the line away)
+                            onSend(t, files?.take().orEmpty())
+                        },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(Modifier.size(36.dp).clip(CircleShape).background(if (busy) p.err else if (canSend) p.ink else p.line), contentAlignment = Alignment.Center) {
+                            Icon(if (busy) Icons.Filled.Stop else Icons.Filled.ArrowUpward, contentDescription = if (busy) tr("Stop") else tr("Send"),
+                                tint = if (busy) Color.White else if (canSend) p.inkText else p.faint, modifier = Modifier.size(20.dp))
+                        }
                     }
                 }
             }

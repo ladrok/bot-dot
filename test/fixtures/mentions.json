@@ -239,6 +239,8 @@
       "matches": [{ "kind": "bot", "text": "@ChiefOfStaff", "bot": "chief" }, { "kind": "bot", "text": "@chiefofstaff", "bot": "chief" }] },
     { "name": "a renamed Chief is suggested by its name only", "world": "renamed", "chat": "fleet", "typed": "Ask @Chief",
       "suggestions": [] },
+    { "name": "a typed greater-than line names a bot, an attached passage does not", "world": "group", "chat": "group:g1", "text": "> @Ana check\n\n> ↩ @Allie\n> ask @Allie\n> @[botdot:a.md]",
+      "matches": [{ "kind": "bot", "text": "@Ana", "bot": "ana" }] },
     { "name": "in a group @all is no member's mention", "world": "group", "chat": "group:g1", "text": "@all and @Ana, @Allie: look",
       "matches": [{ "kind": "bot", "text": "@Ana", "bot": "ana" }, { "kind": "bot", "text": "@Allie", "bot": "allie" }] },
     { "name": "in a group @all is offered first at the start", "world": "group", "chat": "group:g1", "typed": "@",

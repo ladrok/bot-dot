@@ -1,13 +1,53 @@
 package dev.botdot.app.data
 
-/**
- * Quote (#97): text selected in one chat message, added to the message box as a Markdown quote, so the bot sees which
- * part the owner means: "> " in front of each line, then a blank line, after whatever was typed already. No author name.
- * The same rules as public/quote.js on the web page, both checked against test/fixtures/quote-cases.json.
- */
+/** A readable Markdown suffix, shared with public/quote.js. The label is plain display text, never a route. */
 object Quote {
-    /** The message box after Quote: its text, and the cursor at its end. */
-    data class Added(val text: String, val cursor: Int)
+    private const val HEADER = "> ↩ "
+    data class Ref(val source: String, val text: String)
+    data class Parts(val text: String, val refs: List<Ref>)
+
+    /** The name is shown on an explicit Reply. A quick answer has just its question. */
+    fun explicit(run: Run, quote: AnswerQuote.Quote?): Ref? =
+        quote?.takeIf { it.runId == run.replyTo }?.let { Ref(run.botName.ifBlank { tr("Reply") }, it.text) }
+
+    /** A reply still on its way or waiting may point at a run with no result yet. */
+    fun reply(id: String?, runs: List<Run>): Ref? {
+        if (id == null) return null
+        val run = runs.firstOrNull { it.id == id } ?: return null
+        return Ref(run.botName.ifBlank { tr("Reply") }, run.result.orEmpty().ifBlank { run.prompt.orEmpty().ifBlank { tr("this task") } })
+    }
+
+    fun passage(source: String, selection: String): Ref? {
+        val name = source.replace(Regex("\\s+"), " ").trim()
+        val words = block(selection)
+        if (name.isEmpty() || words.isEmpty()) return null
+        return Ref(name, words.lines().joinToString("\n") { it.drop(2) })
+    }
+
+    /** The owner's words stay first so a command still starts the message. */
+    fun message(text: String, refs: List<Ref>): String = buildString {
+        append(text)
+        refs.forEach { ref ->
+            if (isNotEmpty()) append("\n\n")
+            append(HEADER).append(ref.source).append('\n').append(block(ref.text))
+        }
+    }
+
+    /** Leave old messages, ordinary Markdown and incomplete passages alone. */
+    fun split(raw: String): Parts {
+        if (HEADER !in raw) return Parts(raw, emptyList())
+        val parts = raw.split(Regex("\n\n(?=> ↩ )"))
+        val refs = mutableListOf<Ref>()
+        for (part in parts.asReversed()) {
+            val rows = part.split('\n')
+            val head = rows.first()
+            if (!head.startsWith(HEADER) || head.drop(HEADER.length).isBlank() || rows.size < 2) break
+            val lines = rows.drop(1)
+            if (lines.any { it != ">" && !it.startsWith("> ") }) break
+            refs.add(Ref(head.drop(HEADER.length), lines.joinToString("\n") { it.drop(2) }))
+        }
+        return Parts(parts.dropLast(refs.size).joinToString("\n\n"), refs.reversed())
+    }
 
     /** The quote of the selected text: "" when there is nothing to quote. */
     fun block(selected: String): String {
@@ -17,14 +57,5 @@ object Quote {
         // Several blank lines in a row are one.
         val kept = lines.filterIndexed { i, l -> l.isNotEmpty() || lines[i - 1].isNotEmpty() }
         return kept.joinToString("\n") { if (it.isEmpty()) ">" else "> $it" }
-    }
-
-    /** [draft] with the quote of [selected] after it; null when there is nothing to quote (the box stays as it is). */
-    fun add(draft: String, selected: String): Added? {
-        val quote = block(selected)
-        if (quote.isEmpty()) return null
-        val kept = draft.trimEnd()
-        val text = (if (kept.isEmpty()) "" else "$kept\n\n") + quote + "\n\n"
-        return Added(text, text.length)
     }
 }

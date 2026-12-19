@@ -12,6 +12,7 @@ function composerHTML(placeholder, ctx = '') {
         <div class="send-note hidden" role="status"></div>
         <div class="attach-list hidden"></div>
         <div class="composer-box">
+          <div class="ref-list"><div class="quote-list"></div></div>
           <button class="attach-btn" type="button" aria-label="${tr('Attach files')}" title="${tr('Attach files (or drop them here)')}">${ICON.clip}</button>
           <input type="file" name="files" multiple hidden>
           <div class="ta-wrap"><div class="ta-mark" aria-hidden="true"></div><textarea name="text" rows="1" placeholder="${esc(boxWords(placeholder))}" data-placeholder="${esc(placeholder)}"></textarea></div>
@@ -294,7 +295,39 @@ function wireComposer(form, onSend, uploadTo, chat, reference = () => null) {
   let failed = null;
   const same = (a, b) => a.length === b.length && a.every((f, i) => f === b[i]);
   ta.oninput = () => { grow(); showSendNote(form, null); failed = null; }; // edited: the line goes, and its key
+  const list = $('.quote-list', form);
+  let refs = [];
+  const expanded = new WeakSet();
+  const drawRefs = () => {
+    if (!list) return;
+    list.innerHTML = refs.map(q => '<div class="ref-row">' + Quote.preview(q.source, q.text, tr('Remove {name} from this message', { name: q.source })) + '</div>').join('');
+    $$('.ref-body', list).forEach((button, i) => {
+      const ref = refs[i];
+      if (expanded.has(ref)) button.setAttribute('aria-expanded', 'true');
+      button.onclick = () => { if (expanded.has(ref)) expanded.delete(ref); else expanded.add(ref); };
+    });
+    $$('.ref-remove', list).forEach((button, i) => (button.onclick = () => {
+      refs.splice(i, 1);
+      drawRefs();
+      ta.oninput();
+      ta.focus();
+    }));
+  };
+  form._quote = (source, selection) => {
+    const ref = Quote.passage(source, selection);
+    if (!ref) return;
+    refs.push(ref);
+    drawRefs();
+    if (list) list.parentElement.scrollTop = list.parentElement.scrollHeight;
+    ta.oninput();
+  };
   const giveBack = ({ text, held, err, sent }) => {
+    if (typeof Quote !== 'undefined') {
+      const prior = Quote.split(text);
+      refs = prior.refs.concat(refs);
+      text = prior.text;
+      drawRefs();
+    }
     ta.value = withFailed(text, ta.value);
     grow();
     files?.put(held);
@@ -303,8 +336,10 @@ function wireComposer(form, onSend, uploadTo, chat, reference = () => null) {
   };
   // Keep the actual file objects: an upload can finish while its chat is away.
   let key = uploadTo?.() ?? chat; // shared rooms have a chat but no file uploads
-  form._draft = () => ({ text: ta.value, files: form._files || [], failed, note: form.querySelector('.send-note')?.textContent });
+  form._draft = () => ({ text: ta.value, refs: refs.slice(), files: form._files || [], failed, note: form.querySelector('.send-note')?.textContent });
   form._restore = draft => {
+    refs = refs.concat(draft?.refs || []);
+    drawRefs();
     ta.value = withFailed(ta.value, draft?.text || '');
     files?.put(draft?.files || []);
     if (!failed) { failed = draft?.failed || null; showBoxNote(form, draft?.note); }
@@ -324,7 +359,7 @@ function wireComposer(form, onSend, uploadTo, chat, reference = () => null) {
         if (state.questionChat?.id !== firstAnswer.id) return;
         const draft = key === firstAnswer.key ? form._draft() : drafts.get(firstAnswer.key);
         const files = draft?.files.filter((f) => f.status === 'ready') || [];
-        if (draft?.text || files.length) sessionStorage.setItem(slot, JSON.stringify({ answer: firstAnswer.answer, text: draft.text, files }));
+        if (draft?.text || draft?.refs.length || files.length) sessionStorage.setItem(slot, JSON.stringify({ answer: firstAnswer.answer, text: draft.text, refs: draft.refs, files }));
       } catch { /* storage unavailable */ }
     });
     form._switchChat = (id, answer) => {
@@ -334,13 +369,14 @@ function wireComposer(form, onSend, uploadTo, chat, reference = () => null) {
         try {
           const saved = JSON.parse(sessionStorage.getItem(slot));
           sessionStorage.removeItem(slot);
-          if (saved?.answer === answer && typeof saved.text === 'string') drafts.set(next, { text: saved.text, files: readyFiles(saved.files) });
+          if (saved?.answer === answer && typeof saved.text === 'string') drafts.set(next, { text: saved.text, refs: Array.isArray(saved.refs) ? saved.refs.map(q => Quote.passage(q?.source, q?.text)).filter(Boolean) : [], files: readyFiles(saved.files) });
         } catch { /* storage unavailable */ }
       }
       if (key === next) return;
       const old = form._draft();
-      if (old.text || old.files.length || old.note) drafts.set(key, old);
+      if (old.text || old.refs.length || old.files.length || old.note) drafts.set(key, old);
       key = next;
+      refs = [];
       mentions?.close();
       ta.value = '';
       files?.replace([]);
@@ -362,20 +398,23 @@ function wireComposer(form, onSend, uploadTo, chat, reference = () => null) {
     if (mentions?.key(e)) return;
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !matchMedia('(pointer: coarse)').matches) { e.preventDefault(); form.requestSubmit(); }
   };
+  const outgoing = () => refs.length ? Quote.message(ta.value.trim(), refs) : ta.value.trim();
   form.onsubmit = async (e) => {
     e.preventDefault();
     if (form.inert || btn.classList.contains('stop') || sendingIn.has(form)) return; // one message at a time: a second Send waits for the first
-    const text = ta.value.trim();
+    const text = outgoing();
     if (files?.busy()) return toast(tr('Wait a moment: the files are still uploading.'));
-    if (!text && !files?.count()) return;
+    if (!ta.value.trim() && !files?.count()) return;
     const destination = key;
     if (looksLikeSecret(text) && !(await askFirst(tr('This looks like it contains a password.\n\nMessages are sent to the AI and saved on disk. Let the bot ask for it instead: it opens a secure box that goes straight into your Passwords.\n\nSend anyway?'), tr('Send')))) return;
-    if (destination !== key) return;
+    if (destination !== key || text !== outgoing()) return;
     const held = files ? files.held() : [];
     const ref = reference();
-    const context = ref ? JSON.stringify([ref.project, ref.card, ref.label]) : '';
+    const context = JSON.stringify([ref?.project, ref?.card, ref?.label, form.dataset?.reply]);
     const sent = failed && failed.text === text && same(failed.files, held) && failed.context === context ? failed : { text, files: held, context, key: messageKey() };
     failed = null;
+    refs = [];
+    drawRefs();
     ta.value = '';
     grow();
     mentions?.close();
@@ -401,7 +440,7 @@ function wireComposer(form, onSend, uploadTo, chat, reference = () => null) {
 }
 
 // Quote (#97, quote.js): text selected in one message of a chat (the Chief's, a bot's, a group's) shows a Quote button
-// by it; a tap adds the text to that chat's message box as a Markdown quote, after what was typed, the cursor after it.
+// by it. Add the passage to that chat's references without moving or editing the owner's words.
 // Nothing for a selection in the message box, over two messages, or of spaces only. Above the selection with a mouse
 // (the browser's own buttons sit at its end); below it on a touch screen, where the phone's menu is above.
 function initQuote() {
@@ -410,6 +449,30 @@ function initQuote() {
   btn.className = 'quote-btn hidden';
   btn.textContent = tr('Quote');
   document.body.append(btn);
+  document.addEventListener('click', e => {
+    const ref = e.target.closest?.('.ref-body');
+    if (!ref) return;
+    ref.setAttribute('aria-expanded', String(ref.getAttribute('aria-expanded') !== 'true'));
+    if (!ref.closest('.ref-sent') || ref.closest('[data-answer-of]')) return;
+    const thread = ref.closest('.chat-thread');
+    if (!thread) return;
+    const words = ref.querySelector('.ref-text').textContent;
+    const norm = s => s.replace(/^[ \t]*(?:- |\d+\. )/gm, '').replace(/\s+/g, ' ').trim();
+    const matches = $$('.bubble', thread).filter(b => (b.compareDocumentPosition(ref) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+      norm(b.innerText).includes(norm(words)));
+    // A name or excerpt is never a route. Only jump to an unambiguous earlier message in this chat.
+    if (matches.length !== 1) return;
+    const original = matches[0];
+    original.querySelector('.clamp')?.classList.remove('clamp');
+    const folded = original.querySelector('.md.long:not(.more)');
+    if (folded) {
+      folded.classList.add('more');
+      if (folded.nextElementSibling?.matches('.reply-more')) folded.nextElementSibling.remove();
+    }
+    original.scrollIntoView({ block: 'center' });
+    original.classList.add('ref-found');
+    setTimeout(() => original.classList.remove('ref-found'), 1800);
+  });
   // picked: { form, text, range } of the selection shown; held: that one as the button was pressed (a tap may clear
   // the selection before its click); down: a pointer still selecting.
   let picked = null, held = null, down = false;
@@ -423,7 +486,10 @@ function initQuote() {
     if (!form) return null;
     const range = sel.getRangeAt(0);
     const text = Quote.read(range.cloneContents(), getComputedStyle(bubble).whiteSpace.startsWith('pre'));
-    return Quote.block(text) ? { form, text, range } : null;
+    const source = bubble.classList.contains('from-me') ? tr('You') :
+      bubble.closest('.stack')?.querySelector('.g-name, .bot-msg-label')?.textContent ||
+      $('.chat-head h2', bubble.closest('.view'))?.textContent || tr('Quote');
+    return Quote.block(text) ? { form, text, range, source } : null;
   };
   const place = () => {
     picked = pick();
@@ -451,13 +517,9 @@ function initQuote() {
     btn.classList.add('hidden');
     getSelection().removeAllRanges();
     const ta = was?.form.text;
-    const done = ta && Quote.add(ta.value, was.text);
-    if (!done) return;
-    ta.value = done.text;
-    ta.dispatchEvent(new Event('input')); // the box grows, and it is an edit: a failed message's line goes
+    if (!ta || !was.form.isConnected || was.range.startContainer?.isConnected === false) return;
+    was.form._quote(was.source, was.text);
     ta.focus();
-    ta.setSelectionRange(done.cursor, done.cursor);
-    ta.scrollTop = ta.scrollHeight;
   };
 }
 
@@ -496,7 +558,7 @@ function renderChief() {
       <div class="chief-watches" id="chief-watch-chips"></div>
       ${composerHTML(messageChief())}
       <div class="job-chips" id="chief-job-chips"></div>`;
-    wireComposer($('form.composer', root), (text, attachments, key) => sendToChiefAbout(text, attachments, key, globalThis.BoardEdit?.cardFor('chief', state.chatId)), () => 'chief', CHIEF_BOT.id);
+    wireComposer($('form.composer', root), (text, attachments, key, card) => sendToChiefAbout(text, attachments, key, card), () => 'chief', CHIEF_BOT.id, () => globalThis.BoardEdit?.cardFor('chief', state.chatId));
     holdChatEnd($('#chat-thread', root), () => chiefFigure());
     $('#chat-thread', root).addEventListener('scroll', (e) => { if (e.target.scrollTop < 400) loadOlder(e.target); }, { passive: true });
     $('#chief-new').onclick = () => { state.chatNew = true; showChat(null); };
@@ -832,9 +894,9 @@ function aboutHTML(m) {
 const aboutColor = (c) => (/^#[0-9a-f]{6}$/i.test(String(c || '')) ? c : 'var(--muted)');
 const messageHTML = (m, i, all, at = i) => (m.role === 'user' ? userBubble(m) : m.role === 'suggestion' ? suggestionBubble(m) : m.role === 'report' ? reportBubble(m, at) : steeredBubbles(m.steered) + chiefBubble(m, !m.projectUpdate && all.slice(i + 1).every((x) => x.projectUpdate), at));
 // What the owner steered into a reply while the Chief worked (ADR 040): their messages, before that reply, without buttons.
-const steeredBubbles = (list) => (Array.isArray(list) ? list : []).map((x) => `<div class="bubble-row from-me" data-steered><div class="stack mine"><div class="bubble from-me" data-text="${esc(String(x.text || ''))}">${escMentions(String(x.text || ''), CHIEF_BOT.id)}${filesHTML(Array.isArray(x.attachments) ? x.attachments : [], `chief:${state.chatId}`)}</div><div class="bubble-meta on-hover"><span>${tr('Steered · {time}', { time: esc(msgTime(x.at)) })}</span>${copyBtn(String(x.text || ''))}</div></div></div>`).join('');
+const steeredBubbles = (list) => (Array.isArray(list) ? list : []).map((x) => `<div class="bubble-row from-me" data-steered><div class="stack mine">${globalThis.Quote?.history(String(x.text || '')) || ''}<div class="bubble from-me" data-text="${esc(String(x.text || ''))}">${escMentions(String(x.text || ''), CHIEF_BOT.id)}${filesHTML(Array.isArray(x.attachments) ? x.attachments : [], `chief:${state.chatId}`)}</div><div class="bubble-meta on-hover"><span>${tr('Steered · {time}', { time: esc(msgTime(x.at)) })}</span>${copyBtn(String(x.text || ''))}</div></div></div>`).join('');
 
-const userBubble = (m) => `<div class="bubble-row from-me"><div class="stack mine">${globalThis.aboutHTML?.(m) || ''}${globalThis.BoardEdit?.aboutHTML(m.card) || ''}<div class="bubble from-me" data-text="${esc(m.text)}">${escMentions(m.text, CHIEF_BOT.id)}${filesHTML(m.attachments, `chief:${state.chatId}`)}</div>${m.text ? `<div class="bubble-meta on-hover">${copyBtn(m.text)}</div>` : ''}</div></div>`;
+const userBubble = (m) => `<div class="bubble-row from-me"><div class="stack mine">${globalThis.aboutHTML?.(m) || ''}${globalThis.BoardEdit?.aboutHTML(m.card) || ''}${globalThis.Quote?.history(m.text) || ''}<div class="bubble from-me" data-text="${esc(m.text)}">${escMentions(m.text, CHIEF_BOT.id)}${filesHTML(m.attachments, `chief:${state.chatId}`)}</div>${m.text ? `<div class="bubble-meta on-hover">${copyBtn(m.text)}</div>` : ''}</div></div>`;
 
 function wireActions(root) {
   wireMail(root);

@@ -33,18 +33,30 @@ final class ChatTests: XCTestCase {
         XCTAssertEqual(OutboxKt.withFailed(failed: "", typedSince: "and April"), "and April")
     }
 
-    /// "Reply to this task": the chip above the box says what the next message replies to, and draws.
-    func testTheReplyChipDraws() {
-        XCTAssertNotNil(ImageRenderer(content: ReplyChip(text: "Reply to: Plan my week", onClear: {}).frame(width: 360)).cgImage)
+    func testLeavingAChatRestoresItsQuoteSeparatelyFromTheWords() {
+        let home = HomeStore(api: unreachableApi())
+        let ops = ChatModel(home: home, botId: "ops")
+        let writer = ChatModel(home: home, botId: "writer")
+        let draft = Quote.shared.message(text: "When?", refs: [Quote.Ref(source: "Ops", text: "Restart")])
+        ops.leave(draft)
+        XCTAssertEqual(writer.takeUnsent(), "")
+        let restored = Quote.shared.split(raw: ops.takeUnsent())
+        XCTAssertEqual(restored.text, "When?")
+        XCTAssertEqual(restored.refs.first?.text, "Restart")
+        XCTAssertEqual(ops.takeUnsent(), "")
     }
 
-    /// Quote: the same words quoted twice come twice; the box takes them as Markdown after what is typed.
-    func testAQuoteGoesIntoTheBoxAfterWhatIsTyped() {
+    func testAReferenceDrawsInTheBoxAndAboveTheSentWords() throws {
         let inbox = QuoteInbox()
-        inbox.quote("Ship it")
-        inbox.quote("Ship it")
+        inbox.quote("Ship it", source: "Ops")
+        inbox.quote("Ship it", source: "Ops")
         XCTAssertEqual(inbox.quoted?.count, 2)
-        XCTAssertEqual(Quote.shared.add(draft: "Yes", selected: "Ship it")?.text, "Yes\n\n> Ship it\n\n")
+        let ref = try XCTUnwrap(inbox.quoted?.ref)
+        let sent = Quote.shared.message(text: "Why?", refs: [ref])
+        XCTAssertEqual(sent, "Why?\n\n> ↩ Ops\n> Ship it")
+        XCTAssertEqual(Quote.shared.split(raw: sent).text, "Why?")
+        XCTAssertNotNil(ImageRenderer(content: MessageReference(source: ref.source, text: ref.text, remove: {}).frame(width: 350)).cgImage)
+        XCTAssertNotNil(ImageRenderer(content: Mine(text: sent, files: [], waiting: true).frame(width: 350)).cgImage)
     }
 
     /// A bot's chat and the Chief's offer "@" (MentionBox); the group's box offers none yet.
@@ -92,17 +104,6 @@ final class ChatTests: XCTestCase {
         model.accountDeleted("https://botdot.test", "Deleted")
         XCTAssertFalse(FileManager.default.fileExists(atPath: ReplyPictures.cache.path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: BoardModel.pictures.path), "a Board tile's pictures go too")
-    }
-
-    /// Quote after "Ask @we": the cursor goes to the quote's end, where no "@" is being typed.
-    func testAQuoteMovesTheCursorToItsEnd() throws {
-        let (text, cursor) = try XCTUnwrap(Cursor.quoting("Ship it", into: "Ask @we"))
-        XCTAssertEqual(text, "Ask @we\n\n> Ship it\n\n")
-        let at = Cursor.offset(of: cursor, in: text)
-        XCTAssertEqual(at, text.utf16.count)
-        let before = String(text.utf16.prefix(at)) ?? ""
-        XCTAssertFalse(before.hasSuffix("@we"), "no mention is being typed at the cursor")
-        XCTAssertNil(Cursor.quoting("  ", into: "Ask"), "nothing to quote")
     }
 
     /// A run's step line: its words are the shared RunSteps' (what it shows is RunStepsTest's).

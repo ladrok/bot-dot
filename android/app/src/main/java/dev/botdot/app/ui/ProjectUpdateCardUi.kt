@@ -89,7 +89,9 @@ fun ProjectUpdateCardUi(u: ProjectUpdateCard, key: String) {
     val here = LocalChatHere.current
     // What a row's tap does (ProjectUpdateCard.need, blocker, row): into the chat it points to, or, when that is the chat
     // open, to its newest message and its box.
-    val act: (ProjectUpdateCard.Act) -> (() -> Unit)? = { a -> if (a.reply) { { here?.reply() } } else a.opens?.let { to -> { ways?.open(to) } } }
+    val quote = LocalQuote.current
+    fun act(a: ProjectUpdateCard.Act, row: ProjectUpdateCard.Row): (() -> Unit)? =
+        if (a.reply) ({ quote?.quote(row.name, row.text); here?.reply() }) else a.opens?.let { to -> { ways?.open(to) } }
     val hasBody = u.hasBody
     var open by rememberSaveable(key) { mutableStateOf(false) }
     val unfolded = open && hasBody
@@ -125,11 +127,11 @@ fun ProjectUpdateCardUi(u: ProjectUpdateCard, key: String) {
                 u.needs.forEach { x ->
                     // A row with a card follows it, a question its bot or group: faded, with no button, once it no longer waits.
                     val a = ProjectUpdateCard.need(x, ways?.cards, ways?.bots, ways?.groups, here?.route)
-                    UpdateCallout("warn", tr("{name} asks", "name" to x.name), x.text, a.button, primary = true, gone = a.gone, onClick = act(a))
+                    UpdateCallout("warn", tr("{name} asks", "name" to x.name), x.text, a.button, primary = true, gone = a.gone, onClick = act(a, x))
                 }
             }
             if (u.blockers.isNotEmpty()) UpdateSection(tr("Blockers")) {
-                u.blockers.forEach { x -> ProjectUpdateCard.blocker(x, here?.route).let { a -> UpdateCallout("err", tr("{name} failed", "name" to x.name), x.text, a.button, primary = false, onClick = act(a)) } }
+                u.blockers.forEach { x -> ProjectUpdateCard.blocker(x, here?.route).let { a -> UpdateCallout("err", tr("{name} failed", "name" to x.name), x.text, a.button, primary = false, onClick = act(a, x)) } }
             }
             if (u.goals.isNotEmpty()) UpdateSection(tr("Goals")) {
                 u.goals.forEach { g ->
@@ -153,12 +155,12 @@ fun ProjectUpdateCardUi(u: ProjectUpdateCard, key: String) {
             }
             if (u.work.isNotEmpty()) UpdateSection(tr("In progress"), u.work.size) {
                 u.work.forEach { x ->
-                    UpdateRow(x, bots, act(ProjectUpdateCard.row(x, here?.route)), trailing = { ProjectUpdateCard.statePill(x.state).let { UpdatePill(it.level, it.text) } })
+                    UpdateRow(x, bots, act(ProjectUpdateCard.row(x, here?.route), x), trailing = { ProjectUpdateCard.statePill(x.state).let { UpdatePill(it.level, it.text) } })
                 }
             }
             if (u.decisions.isNotEmpty()) UpdateSection(tr("Decisions")) { u.decisions.forEach { UpdateText(it, p.text, Modifier.fillMaxWidth()) } }
             if (u.replies.isNotEmpty()) UpdateSection(tr("Latest replies"), u.replies.size) {
-                u.replies.forEach { x -> UpdateRow(x, bots, act(ProjectUpdateCard.row(x, here?.route)), trailing = { Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = p.faint, modifier = Modifier.size(16.dp)) }, when_ = x.at?.let { shortTime(it) }.orEmpty()) }
+                u.replies.forEach { x -> UpdateRow(x, bots, act(ProjectUpdateCard.row(x, here?.route), x), trailing = { Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = p.faint, modifier = Modifier.size(16.dp)) }, when_ = x.at?.let { shortTime(it) }.orEmpty()) }
             }
             (listOfNotNull(u.quiet) + u.notes).forEach { Text(it, color = p.faint, fontSize = Type.s12, modifier = Modifier.fillMaxWidth().padding(horizontal = Space.s16, vertical = Space.s12)) }
         }

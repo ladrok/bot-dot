@@ -297,8 +297,9 @@ function loadMentionPages() {
 // A skill it runs or a "/btw" at its start is a chip (markOf); a file mentioned is one too (#604, file-mentions.js).
 // "@all" wherever it stands in a group's chat is tinted, as a message for every member at once (#2027); in the Project
 // Manager's message (`pmText`, ADR 217) only at its very start, then a space, a line or its end, as the server reads it.
+// Owner bubbles draw the marked passages separately above these words (Quote.history).
 function escMentions(text, chat, pmText = false) {
-  const s = String(text ?? '');
+  const s = !pmText && globalThis.Quote ? Quote.split(text).text : String(text ?? '');
   const mark = markOf(s, chat);
   if (!mark && (!chat || !s.includes('@'))) return esc(s);
   const ctx = mentionCtx(chat);

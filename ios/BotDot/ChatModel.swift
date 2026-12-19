@@ -13,9 +13,9 @@ final class ChatModel: MessageBox {
     private var watching: Kotlinx_coroutines_coreJob?
     let mentions: MentionBox?
     private let inbox = QuoteInbox()
-    var quoted: (text: String, count: Int)? { inbox.quoted }
+    var quoted: (ref: Quote.Ref, count: Int)? { inbox.quoted }
     /// Quote: [text] goes into the box, after what is typed.
-    func quote(_ text: String) { inbox.quote(text) }
+    func quote(_ text: String, source: String = tr("Quote")) { inbox.quote(text, source: source) }
     var filled: (text: String, count: Int)? { inbox.filled }
     /// The chat opens with [text] in its box (a standup's Reply).
     func fill(_ text: String) { inbox.fill(text) }
@@ -92,6 +92,10 @@ final class ChatModel: MessageBox {
     func replyTo(_ runId: String) {
         if let work = CardPointer.shared.work[botId] { CardPointer.shared.sent(work) }
         chat.replyTo(runId: runId)
+    }
+    var replyReference: Quote.Ref? {
+        guard !pointsAtWork, let reply = state?.reply else { return nil }
+        return reply.preview(name: state?.bot?.name)
     }
     func clearReply() { chat.clearReply() }
     func foldPlan(_ folded: Bool) { chat.foldPlan(folded: folded) }

@@ -12,9 +12,9 @@ final class ChiefModel: MessageBox {
     private var watching: Kotlinx_coroutines_coreJob?
     let mentions: MentionBox?
     private let inbox = QuoteInbox()
-    var quoted: (text: String, count: Int)? { inbox.quoted }
+    var quoted: (ref: Quote.Ref, count: Int)? { inbox.quoted }
     /// Quote: [text] goes into the box, after what is typed.
-    func quote(_ text: String) { inbox.quote(text) }
+    func quote(_ text: String, source: String = tr("Quote")) { inbox.quote(text, source: source) }
     var filled: (text: String, count: Int)? { inbox.filled }
     /// A new chat that starts with [text] in its box (Storage's Ask the Chief).
     func fill(_ text: String) { inbox.fill(text) }

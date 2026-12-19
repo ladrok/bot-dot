@@ -5,10 +5,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -334,6 +336,77 @@ class BoardDeskTest {
         assertEquals(TileAlert("Alerts above 30", true), cells.getValue("t3").alert)
         assertNull(cells.getValue("t2").alert, "an alert without words shows no bell")
         assertNull(cells.getValue("t1").alert)
+    }
+
+    /**
+     * botdot whose first read of the Board is held (#2504): it is answered with the Board as it was when it was sent,
+     * only once [answer] is let go, so a change can be made while it is on its way. Later reads get the Board as it is.
+     */
+    private class HeldRead(var board: String) {
+        val asked = CompletableDeferred<Unit>()
+        val answer = CompletableDeferred<Unit>()
+        suspend fun read(): Pair<Int, String> {
+            val then = board
+            if (asked.complete(Unit)) answer.await()
+            return 200 to then
+        }
+    }
+
+    @Test fun aPollSentBeforeASizeChangeDoesNotDrawTheOldSizeBack() = runTest {
+        val botdot = HeldRead(board)
+        val big = """{"id":"t3","kind":"value","title":"Temperature","section":"Garden","size":"big","wide":true,"look":{"face":[{"type":"value","text":"21.5"}],"tap":"refresh"},"bot":"keeper"}"""
+        val (store, desk, _) = desk(FakeServer { t ->
+            if (t.method == "PUT") { botdot.board = botdot.board.replace(""""title":"Temperature",""", """"title":"Temperature","size":"big","wide":true,"""); 200 to big }
+            else botdot.read()
+        })
+        desk.active(false) // the poll's read is the one below, at a moment the test picks
+        val poll = launch { desk.load() }
+        botdot.asked.await()
+        assertNull(desk.resize("t3", "big"))
+        botdot.answer.complete(Unit)
+        poll.join()
+        assertEquals("big", TileSize.of(store.dashboard.value.value!!.tiles.single { it.id == "t3" }))
+    }
+
+    @Test fun aReadSentBeforeASwitchIsTappedDoesNotDrawItBack() = runTest {
+        val botdot = HeldRead(board)
+        val off = """{"id":"g1","kind":"switch","title":"Hall","parent":"g","bot":"keeper","look":{"dot":{"filled":false},"tap":"toggle"}}"""
+        val server = FakeServer { t ->
+            if (t.method == "POST") { botdot.board = botdot.board.replace(""""filled":true""", """"filled":false"""); 200 to off }
+            else botdot.read()
+        }
+        val store = Store(backgroundScope, MutableStateFlow(server.api))
+        runCurrent() // the botdot it starts on: what is set below stays
+        store.bots.set(listOf(Api.JSON.decodeFromString(Bot.serializer(), """{"id":"keeper","name":"Home Keeper","color":"#336699"}""")))
+        store.version.set(VersionInfo(features = emptyList()))
+        store.dashboard.set(dash(board))
+        val desk = BoardDesk(store, server.api, backgroundScope)
+        desk.active(false)
+        val read = launch { store.dashboard.refresh() } // as the live feed's, or Android's quiet look
+        botdot.asked.await()
+        assertEquals(BoardTap.Send(false), desk.tap("g1"))
+        botdot.answer.complete(Unit)
+        read.join()
+        assertEquals(false, store.dashboard.value.value!!.tiles.single { it.id == "g1" }.look?.dot?.filled)
+        // The dropped read is made again soon, and botdot has the switch off by then.
+        advanceTimeBy(1_000)
+        repeat(100) { if (server.sent().count { it.method == "GET" } < 2) withContext(Dispatchers.Default) { delay(20) } }
+        assertEquals(2, server.sent().count { it.method == "GET" })
+        store.dashboard.refresh() // waits for that read to land
+        assertEquals(false, store.dashboard.value.value!!.tiles.single { it.id == "g1" }.look?.dot?.filled)
+    }
+
+    @Test fun aTileFromTheFeedDoesNotDropAReadOnItsWay() = runTest {
+        // botdot sends a tile's event before it answers the read that read the tile again.
+        val botdot = HeldRead(board.replace(""""text":"21.5"""", """"text":"22""""))
+        val (store, desk, _) = desk(FakeServer { botdot.read() })
+        desk.active(false)
+        val poll = launch { desk.load() }
+        botdot.asked.await()
+        store.dashboard.update { d -> d.copy(tiles = d.tiles.map { if (it.id == "t1") it.copy(title = "Lamp!") else it }) }
+        botdot.answer.complete(Unit)
+        poll.join()
+        assertEquals("Lamp", store.dashboard.value.value!!.tiles.single { it.id == "t1" }.title, "the read's Board is drawn")
     }
 
     @Test fun aSliderLandsOnItsSteps() {

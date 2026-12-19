@@ -28,7 +28,7 @@ internal object TileSend {
     }
 
     /** The tile as botdot now says it is, in the store every screen draws from. */
-    fun replace(store: Store, t: Tile) = store.dashboard.update { d -> d.copy(tiles = d.tiles.map { if (it.id == t.id) t else it }) }
+    fun replace(store: Store, t: Tile) = store.dashboard.change { d -> d.copy(tiles = d.tiles.map { if (it.id == t.id) t else it }) }
 }
 
 /** What Home's tiles say after a tap: the word under a tile for a moment ([said], "Asked Home Keeper"), and a button that just worked, popping once ([popped]). */

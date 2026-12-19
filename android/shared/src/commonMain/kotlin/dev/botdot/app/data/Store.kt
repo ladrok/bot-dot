@@ -94,8 +94,9 @@ class Store(
                     synchronized(this) { if (queued === mine) queued = null } // started: who asks from now on gets the next read
                     from = a.baseUrl // first: the botdot's clear from here on sees this read and leaves it
                     stale = false
+                    val at = synchronized(this) { changes }
                     runCatching { fetch(a) }
-                        .onSuccess { if (api.value === a) { _value.value = it; _error.value = null; loadedAt = elapsedRealtimeMs() } }
+                        .onSuccess { if (api.value === a && !keepUnlessChanged(at, it)) changed() }
                         .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; stale = true; _error.value = it.message }
                 }
             } finally {
@@ -115,7 +116,33 @@ class Store(
 
         /** What an event said, without asking botdot. */
         fun set(v: T) { _value.value = v; stale = false; loadedAt = elapsedRealtimeMs() }
+
+        /** What botdot said (an event's tile, a bot's unread count): not a [change], so a read on its way still lands. */
         fun update(f: (T) -> T) { _value.value?.let { _value.value = f(it) } }
+
+        // How many changes were drawn before botdot had them (#2504): a read sent before one, such as a tile switched or resized,
+        // is answered with botdot as it was then, and would draw the change back until the next read.
+        private var changes = 0
+
+        /** A change the owner made, drawn at once before botdot has it (a switch, a size): a read already on its way is dropped when it lands. */
+        fun change(f: (T) -> T) { synchronized(this) { _value.value?.let { _value.value = f(it); changes++ } } }
+
+        /**
+         * A read of botdot's own ([get]: the Board's poll, its refresh button): kept unless a [change] was made
+         * meanwhile; then it is dropped, and read again soon.
+         */
+        @Throws(Exception::class)
+        suspend fun load(get: suspend () -> T) {
+            val at = synchronized(this) { changes }
+            if (!keepUnlessChanged(at, get())) changed()
+        }
+
+        /** [v], read after [at] changes: kept only if none was made since. */
+        private fun keepUnlessChanged(at: Int, v: T): Boolean = synchronized(this) {
+            if (changes != at) return@synchronized false
+            _value.value = v; _error.value = null; stale = false; loadedAt = elapsedRealtimeMs()
+            true
+        }
 
         /** Another botdot: forget what this one had. Not when what it has, or is reading, is from [baseUrl] already. */
         fun clear(baseUrl: String? = null) {

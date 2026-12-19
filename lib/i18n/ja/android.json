@@ -786,5 +786,12 @@
   "Not available": "利用できません",
   "Reading the files": "ファイルを読んでいます",
   "Available to this bot": "このボットが利用できる機能",
-  "Width of the list": "一覧の幅"
+  "Width of the list": "一覧の幅",
+  "All tiles": "すべてのタイル",
+  "Activity": "アクティビティ",
+  "No runs today yet.": "今日の実行はまだありません",
+  "Home": "ホーム",
+  "Tiles on home": "ホームのタイル",
+  "Today": "今日",
+  "Needs you": "対応待ち"
 }

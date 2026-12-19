@@ -45,7 +45,13 @@ struct HomeView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var window: CGFloat = 0
     /// The list's row whose chat stands beside it (WideLayout.row): the Chief's, below them all.
-    @State private var active: String? = SettingsPanel.shared.CHIEF
+    @State private var active: String?
+    /// What the iPad opened beside the list (show), nil for the screen below them all: across 840 points it is looked at again.
+    @State private var beside: AnyHashable?
+    /// The settings panel beside the chat (the shared SettingsPanel), on an iPad with room for it.
+    @State private var panelKept: Panel?
+    /// Between 600 and 840 points the list can be hidden, for a wider chat (Android's list button).
+    @State private var listShown = true
     @Environment(\.openURL) private var openURL
 
     /// What Home's menu opens.
@@ -57,6 +63,8 @@ struct HomeView: View {
         /// The Board and the shared rooms, which the iPad's list opens beside it.
         case board
         case rooms
+        /// A new project's start, from the iPad's rail of spaces.
+        case newProject
     }
 
     init(model: AppModel, server: String, api: Api) {
@@ -119,6 +127,7 @@ struct HomeView: View {
         .searchFocused($searchFocused)
         .task(id: HomeSearch.shared.query(typed: query)) {
             let q = HomeSearch.shared.query(typed: query)
+            SearchMarks.shared.terms = SearchWords.shared.of(query: q) // marked in the chats opened from here
             hits = []
             guard q.count >= Int(HomeSearch.shared.MIN) else { return }
             try? await Task.sleep(for: .milliseconds(250))
@@ -290,7 +299,7 @@ struct HomeView: View {
                 case .bot: openBot(c.id, state)
                 case .group: openGroup(c.id, state)
                 case .chief: show(ChiefRoute())
-                case .needs: show(Route.needs)
+                case .needs: openNeeds()
                 }
             }
             return
@@ -299,6 +308,16 @@ struct HomeView: View {
         case .ofBot(let k): show(ChatRoute(botId: k.bot.id, name: k.bot.name))
         case .ofGroup(let k): show(GroupRoute(groupId: k.group.id, name: k.group.name))
         }
+    }
+
+    /// What every chat's Markdown links and shows (MarkdownExtras): a bot's name opens its chat, the Chief's its own.
+    private var markdownHome: MarkdownHome {
+        let state = home.state
+        return MarkdownHome(api: home.home.api, features: state?.version?.features ?? [],
+                            bots: (state?.bots ?? []).map { BotNames.Bot(id: $0.id, name: $0.name) }, chiefName: state?.chiefName ?? "",
+                            open: { id in
+                                if id == Mentions.shared.CHIEF { path.append(ChiefRoute()) } else if let state = home.state { openBot(id, state) }
+                            })
     }
 
     /// The words of a Needs you row answered on Home: the chat its card stands in, at the question when it is one (Android's onChat).
@@ -341,7 +360,7 @@ struct HomeView: View {
                                      case .bot(let b): openBot(b.id, state)
                                      case .group(let g): openGroup(g.id, state)
                                      case .chief(let c): show(ChiefRoute(chatId: c.chatId))
-                                     case .needs: show(Route.needs)
+                                     case .needs: openNeeds()
                                      }
                                  },
                                  project: { show(ProjectRoute(id: $0)) })
@@ -355,7 +374,7 @@ struct HomeView: View {
     private func openCatchUp(_ line: CatchUpLine, _ state: HomeState) {
         switch onEnum(of: state.catchUpOpens(line: line)) {
         case .bot(let b): openBot(b.id, state)
-        case .needs: show(Route.needs)
+        case .needs: openNeeds()
         case .chief: show(ChiefRoute())
         }
     }
@@ -372,11 +391,26 @@ struct HomeView: View {
     /// the Chief's latest chat being the one below them all.
     private func show(_ route: some Hashable) {
         guard wide else { path.append(route); return }
-        active = WideLayout.row(of: AnyHashable(route)) // a screen that is no chat raises no row
-        var beside = NavigationPath()
-        if let chief = route as? ChiefRoute, chief.chatId == nil, chief.words == nil { path = beside; return }
-        beside.append(route)
-        path = beside
+        // From 840 points Home's page is below them all, and the Chief's latest chat opens over it.
+        if belowAll(AnyHashable(route)) { path = NavigationPath(); beside = nil; active = bottomRow; return }
+        beside = AnyHashable(route)
+        active = raised
+        var opened = NavigationPath()
+        opened.append(route)
+        path = opened
+    }
+
+    /// Under 840 points the Chief's latest chat is the one below them all: it is not opened over itself.
+    private func belowAll(_ route: AnyHashable) -> Bool {
+        guard !panel, let chief = route.base as? ChiefRoute else { return false }
+        return chief.chatId == nil && chief.words == nil
+    }
+
+    /// The list's row raised for what is beside it: a chat's; the Board's for its page from 840 points, as for Home's page;
+    /// none for another screen; with nothing opened, the one below them all.
+    private var raised: String? {
+        guard let beside else { return bottomRow }
+        return panel && beside == AnyHashable(Route.board) ? WideLayout.BOARD : WideLayout.row(of: beside)
     }
 
     /// A category's heading tapped: folded or unfolded, kept on this device.
@@ -385,8 +419,27 @@ struct HomeView: View {
         Task { try? await home.home.toggleFolded(category: name) }
     }
 
+    /// Home's page in the main panel (from 840 points), with Today at [tab]: the Board's row, and the list's Needs you there.
+    private func showHome(_ tab: HomeTab? = nil) {
+        if let tab { Task { try? await home.home.setHomeTab(tab: tab) } }
+        if tab == .needs { home.home.opened(what: CatchUp.OpenedNeeds.shared) } // it ends the catch-up line that points there
+        path = NavigationPath()
+        beside = nil
+        active = WideLayout.BOARD
+    }
+
+    /// Needs you: its screen, or from 840 points Home's page at its tab (Android's onNeedsYou in the main panel).
+    private func openNeeds() {
+        if panel { showHome(.needs) } else { show(Route.needs) }
+    }
+
     /// The list stands beside the chat.
-    private var wide: Bool { WideLayout.home(width: window, sizeClass: sizeClass) != .phone }
+    private var wide: Bool { layout != .phone }
+    /// From 840 points: the list and one main panel, Home's page or the chat that is open (ADR 283).
+    private var panel: Bool { layout == .panel }
+    private var layout: Keypad.Home { WideLayout.home(width: window, sizeClass: sizeClass) }
+    /// The row below them all: the Board's beside Home's page, else the Chief's.
+    private var bottomRow: String { panel ? WideLayout.BOARD : SettingsPanel.shared.CHIEF }
 
     /// The iPad's list, beside the chat: its own column with the title, search and the ⋯ menu.
     private func wideList(_ width: Int) -> some View {
@@ -395,6 +448,11 @@ struct HomeView: View {
             .navigationTitle("botdot")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
+            .toolbar {
+                if layout == .list {
+                    ToolbarItem(placement: .topBarLeading) { ListToggle { listShown.toggle() } }
+                }
+            }
     }
 
     @ViewBuilder
@@ -403,7 +461,8 @@ struct HomeView: View {
             ListColumn(state: state, figure: home.figure, shows: shows, active: active, error: state.error ?? home.error,
                        rooms: home.rooms.state.flatMap { $0.on ? ($0.row ?? "") : nil },
                        ways: ListColumn.Ways(
-                           board: { show(Route.board) }, chief: { show(ChiefRoute(chatId: state.chiefFresh)) }, needs: { show(Route.needs) }, rooms: { show(Route.rooms) },
+                           board: { if panel { showHome() } else { show(Route.board) } }, chief: { show(ChiefRoute(chatId: state.chiefFresh)) },
+                           needs: openNeeds, rooms: { show(Route.rooms) },
                            catchUp: { openCatchUp($0, state) }, open: { open($0, state) },
                            fold: fold,
                            drop: state.waitingOnly ? nil : { key, place in Task { await home.place(key, place) } },
@@ -430,6 +489,7 @@ struct HomeView: View {
             case .bot(let id): BotSettingsView(home: home.home, botId: id, figure: home.figure)
             case .board: BoardView(home: home.home, figure: home.figure)
             case .rooms: RoomsView(rooms: home.rooms, figure: home.figure)
+            case .newProject: CompanySetupView(home: home.home, figure: home.figure, fresh: true)
             }
         }
         .navigationDestination(for: ChiefRoute.self) { r in ChiefView(home: home.home, chatId: r.chatId).catchUpOpened(CatchUp.OpenedChief.shared, showing: $showing) }
@@ -492,16 +552,81 @@ struct HomeView: View {
         Binding(get: { home.showsWhatsNew && !feedback }, set: { if !$0 { home.whatsNewClosed() } })
     }
 
+    /// Beside the list the Chief's latest chat, or from 840 points Home's page: below every chat the list opens in its
+    /// place. With room, the chat's settings panel right of it ([list]: the list's width, 0 hidden).
+    private func besideList(_ list: Int) -> some View {
+        let room = SettingsPanel.shared.room(width: Int32(window), listShown: list > 0, list: Int32(list))
+        let chat = besideChat
+        let open = room && chat != nil ? panelKept : nil
+        return HStack(spacing: 0) {
+            NavigationStack(path: $path) {
+                if panel {
+                    routes(HomePageView(home: home.home, state: home.state, figure: home.figure, allTiles: { show(Route.board) },
+                                        editTiles: home.state?.board != nil && HomeTiles.shared.shows(features: home.state?.version?.features) ? { choosingTiles = true } : nil))
+                } else {
+                    routes(ChiefView(home: home.home, chatId: nil).catchUpOpened(CatchUp.OpenedChief.shared, showing: $showing)
+                        .projectSpaces(home: home.home, figure: home.figure))
+                }
+            }
+            .environment(\.settingsBeside, room ? SettingsBeside(
+                toggle: { asked in take(asked, beside: chat) { SettingsPanel.shared.toggle(panel: open, chat: asked) } },
+                jobs: { asked in take(asked, beside: chat) { SettingsPanel.shared.jobs(panel: open, chat: asked) } },
+                settings: { asked, skill in take(asked, beside: chat) { SettingsPanel.shared.settings(chat: asked, skill: skill) } }) : nil)
+            if let open {
+                Divider()
+                SettingsPanelView(panel: open, home: home.home, figure: home.figure, close: { panelKept = $0 },
+                                  chief: { id in panelKept = SettingsPanel.shared.chosen(panel: panelKept, room: room); show(ChiefRoute(chatId: id)) })
+                    .frame(width: CGFloat(SettingsPanel.shared.WIDTH))
+                    .transition(.move(edge: .trailing))
+            }
+        }
+        .animation(.snappy, value: open == nil)
+        // Beside the chat the panel stays, on the settings of whichever chat is chosen (SettingsPanel.follow); without
+        // room it makes way, and the chat opens its settings over itself.
+        .onChange(of: chat) { panelKept = SettingsPanel.shared.follow(panel: panelKept, chat: chat, room: room) }
+        .onChange(of: room) { if !room { panelKept = nil } }
+        // A bot deleted from its settings beside its chat: both make way for the screen below them all (Android's onDeleted).
+        .onChange(of: home.state?.bots?.map(\.id)) { _, ids in
+            guard let ids, let kept = panelKept, kept.chat != SettingsPanel.shared.CHIEF, !ids.contains(kept.chat) else { return }
+            panelKept = nil
+            path = NavigationPath()
+        }
+    }
+
+    /// A chat asked for its panel: taken, as [panel], when it is the chat beside the list; else it opens its own.
+    private func take(_ asked: String, beside chat: String?, _ panel: () -> Panel?) -> Bool {
+        guard asked == chat else { return false }
+        panelKept = panel()
+        return true
+    }
+
+    /// The chat beside the list (SettingsPanel.chatOf): a bot's, the Chief's; below them all under 840 points the Chief's
+    /// latest; nil for Home's page and a screen that is no chat. A group's chat opens its panel over itself (GroupPanelView),
+    /// so it is none here and keeps the panel for the way back.
+    private var besideChat: String? {
+        let (route, id): (String?, String?) = switch beside?.base {
+        case let r as ChatRoute: ("bot/", r.botId)
+        case is ChiefRoute: ("chief", nil)
+        case nil: ("home", nil)
+        default: (nil, nil)
+        }
+        return SettingsPanel.shared.chatOf(route: route, id: id, wide: !panel, docked: nil)
+    }
+
     private var withSheets: some View {
         Group {
             if wide {
-                WideSplit(settings: model.settings, window: window) { width in
-                    NavigationStack { wideList(width) }
-                } detail: {
-                    // Beside the list the Chief's latest chat, below every chat the list opens in its place.
-                    NavigationStack(path: $path) {
-                        routes(ChiefView(home: home.home, chatId: nil).catchUpOpened(CatchUp.OpenedChief.shared, showing: $showing)
-                            .projectSpaces(home: home.home, figure: home.figure))
+                HStack(spacing: 0) {
+                    // From 840 points the rail of spaces, on a botdot with projects; the switch of spaces over the chat makes way.
+                    if panel {
+                        SpaceRail(home: home.home, here: (beside?.base as? ProjectRoute)?.id,
+                                  pick: { id in if let id { show(ProjectRoute(id: id)) } else { showHome() } },
+                                  newProject: { show(Route.newProject) }, settings: { show(Route.settings) })
+                    }
+                    WideSplit(settings: model.settings, window: window, shown: listShown || panel, show: { listShown = true }) { width in
+                        NavigationStack { wideList(width) }
+                    } detail: { list in
+                        besideList(list)
                     }
                 }
             } else {
@@ -510,8 +635,15 @@ struct HomeView: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { window = $0 }
         // Back to the chat below them all: the Chief's row.
-        .onChange(of: path.count) { _, count in if count == 0 { active = SettingsPanel.shared.CHIEF } }
+        .onChange(of: path.count) { _, count in if count == 0 { beside = nil; active = bottomRow } }
+        // Across 840 points (an iPad turned) the screen below them all changes: the Chief's latest chat opened over Home's
+        // page is the one below them all under 840, and the Board's row stays raised only with Home's page beside it.
+        .onChange(of: panel, initial: true) {
+            if let beside, belowAll(beside) { path = NavigationPath(); self.beside = nil }
+            active = raised
+        }
         .answerViews(api: home.home.api, version: home.state?.version) // every chat's ```ui fences, from this botdot's catalog
+        .environment(\.markdownHome, markdownHome) // what each chat adds to its Markdown (markdownChat)
         .task {
             home.home.keep(settings: model.settings) // the folded categories, kept on the phone
             home.start()

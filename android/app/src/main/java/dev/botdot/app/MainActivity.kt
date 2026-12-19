@@ -52,7 +52,7 @@ import dev.botdot.app.ui.Space
 import dev.botdot.app.ui.SpaceRail
 import dev.botdot.app.ui.BOARD
 import dev.botdot.app.ui.HomePage
-import dev.botdot.app.ui.HomeTab
+import dev.botdot.app.data.HomeTab
 import dev.botdot.app.ui.rememberSpaceWays
 import dev.botdot.app.data.Appearance
 import dev.botdot.app.data.Spaces

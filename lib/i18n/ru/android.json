@@ -832,5 +832,12 @@
   "Not available": "Недоступно",
   "Reading the files": "Читает файлы",
   "Available to this bot": "Доступно этому боту",
-  "Width of the list": "Ширина списка"
+  "Width of the list": "Ширина списка",
+  "All tiles": "Все плитки",
+  "Activity": "Активность",
+  "No runs today yet.": "Сегодня запусков пока нет",
+  "Home": "Главная",
+  "Tiles on home": "Плитки на главной",
+  "Today": "Сегодня",
+  "Needs you": "Ждёт вас"
 }

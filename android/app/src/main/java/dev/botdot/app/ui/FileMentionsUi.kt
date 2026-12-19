@@ -138,7 +138,7 @@ private fun FileRowItem(r: FileMentions.Row, onPick: (FileMentions.Row) -> Unit)
 /** A file's chip in running text (#604): its icon (see [fileInlines]) and name, on a wash; a tap opens it in the viewer
  *  when [botId] (the bot whose chat it is) is given. */
 fun AnnotatedString.Builder.fileChip(f: Mentions.FileRef, botId: String?, wash: Color) {
-    val file = f.path.isNotEmpty() && Regex("\\.[^./]+$").containsMatchIn(f.name)
+    val file = FileMentions.isFile(f)
     val kind = if (file) FileMentions.kindOf(f.name, "file") else "folder"
     val chip = SpanStyle(background = wash, fontWeight = FontWeight.Normal)
     val body: AnnotatedString.Builder.() -> Unit = {

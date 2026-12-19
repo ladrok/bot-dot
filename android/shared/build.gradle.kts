@@ -82,6 +82,8 @@ val fixtures = (mapOf(
     "speechTextCases" to "test/fixtures/speech-text-cases.json",
     "markdownCases" to "test/fixtures/markdown-cases.json",
     "chatLinks" to "test/fixtures/chat-links.json",
+    "siteHosts" to "test/fixtures/site-hosts.json",
+    "productsCases" to "test/fixtures/products-cases.json",
     "botNames" to "test/fixtures/bot-names.json",
     "pluralRules" to "test/fixtures/plural-rules.json",
     "polishPhrases" to "lib/i18n/pl/phrases.json",

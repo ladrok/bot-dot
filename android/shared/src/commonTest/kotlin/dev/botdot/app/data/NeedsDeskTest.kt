@@ -164,6 +164,9 @@ class NeedsDeskTest {
         )))
         runCurrent()
         val (pay, login) = desk.state.value.cards
+        // A login's password is typed on its card: it is kept out of the app switcher's preview (#2462); a payment's is not.
+        assertFalse(pay.secret)
+        assertTrue(login.secret)
         assertEquals("Pay on shop.example", pay.title)
         assertEquals(listOf("Decline", "Allow"), pay.buttons.map { it.label })
         assertEquals("A login for api.example", login.title)
@@ -179,6 +182,21 @@ class NeedsDeskTest {
         val other = assertNotNull(desk.state.value.cards[1].login)
         assertNull(other.username)
         assertTrue(other.multiline)
+    }
+
+    @Test fun aLockedBitwardensCardAndAShownSecretAreSecret() = runTest {
+        val (store, desk) = desk()
+        store.bots.set(emptyList())
+        store.needs.set(Needs(bitwarden = BitwardenStatus(configured = true, unlocked = false)))
+        runCurrent()
+        val bw = desk.state.value.cards.single()
+        assertEquals("Bitwarden is locked", bw.title)
+        assertTrue(bw.secret, "the master password is typed on it (#2462)")
+        val shown = NeedsCard("v", null, "Save a secret", null, listOf(NeedsBlock(NeedsLook.SECRET, "••••••••", label = "Token")), emptyList())
+        assertTrue(shown.secret)
+        assertFalse(shown.copy(blocks = listOf(NeedsBlock(NeedsLook.MUTED, "Nothing secret"))).secret)
+        val unlocking = NeedsCard("bw", null, "Bitwarden is locked", null, emptyList(), emptyList(), busy = "Unlocking…", keepsSecret = true)
+        assertTrue(unlocking.secret, "still secret while it unlocks, as Android keeps Secure while Bitwarden is locked")
     }
 
     @Test fun whatOneRunWaitsOnIsOneCardWithEachAskUnderIt() = runTest {

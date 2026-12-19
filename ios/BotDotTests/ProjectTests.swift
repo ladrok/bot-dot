@@ -454,7 +454,7 @@ final class ProjectTests: XCTestCase {
         XCTAssertEqual(c.todos.map { ProjectTodo.shared.tickWords(t: $0) }, ["Done", "Not done"])
         let model = ProjectModel(home: HomeStore(api: unreachableApi()))
         for canvasOn in [false, true] {
-            let view = TodoPanelView(panel: panel, adding: false, figure: nil, model: model, canvas: canvasOn).frame(width: 360)
+            let view = TodoPanelView(panel: panel, adding: false, figure: nil, model: model, canvas: canvasOn, folder: nil, onResult: { _ in }).frame(width: 360)
             XCTAssertNotNil(ImageRenderer(content: view).cgImage, "the To-do draws, on the canvas \(canvasOn)")
         }
     }

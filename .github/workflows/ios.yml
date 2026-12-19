@@ -160,4 +160,6 @@ jobs:
       - name: XcodeGen
         run: brew install xcodegen && xcodegen --version
       - name: Release archive, unsigned
-        run: IOS_VERSION=1.0 IOS_BUILD=1 scripts/ios-archive.sh --unsigned
+        # Not XcodeGen's default 1.0 (1): the archive's version check then fails on a target whose Info.plist names
+        # its own versions (#2456).
+        run: IOS_VERSION=0.9 IOS_BUILD=2 scripts/ios-archive.sh --unsigned

@@ -612,6 +612,15 @@ object LearnedChips {
         return r.learned.orEmpty().filter { it.kind !in RunSteps.SKILL_KINDS }.map { x -> LearnedChip(shown(x.line(features), whole), x.opens, x.opensSkill) }
     }
 
+    /**
+     * The "Learned" chips under a member's reply in a group (Android's GroupReply): everything [r] learned, the skills
+     * too, in [Learned.line]'s words, cut as [shown] cuts them. None opens anything.
+     */
+    fun inGroup(r: Run, features: Collection<String>?): List<String> {
+        val whole = announces(features, MEMORY_CHIPS)
+        return r.learned.orEmpty().map { shown(it.line(features), whole) }
+    }
+
     /** Where a chip's tap goes: a job's to the bot's scheduled jobs, a skill's, its instructions' or an app's to its settings (on that skill); a note's nowhere. */
     sealed class Open {
         data object Jobs : Open()

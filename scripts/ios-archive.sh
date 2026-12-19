@@ -7,13 +7,14 @@
 #
 # It builds the shared data layer's Release framework (make ios and the iOS CI job link the Debug one, which links in
 # seconds where Release takes minutes), makes the Xcode project from ios/project.yml with that framework, and archives
-# the Release configuration for a device. --unsigned stops there: no Apple account, the check that the Release build
-# links (ios.yml). --upload signs by hand for the App Store and uploads the build to App Store Connect, where
-# TestFlight's internal testers get it (ios-release.yml); --export does the same but keeps the .ipa in
-# ios/build/release/export and uploads nothing. Signing by hand: the Apple Distribution identity of APPLE_TEAM_ID in the
-# keychain IOS_KEYCHAIN (which must be in the search list), and for each app and extension target an App Store profile
-# with that certificate, found or made with the App Store Connect API key (scripts/ios-profiles.js) and installed where
-# Xcode looks (IOS_PROFILES_DIR). Automatic signing would want development profiles, which need a registered device.
+# the Release configuration for a device, then checks that the app and each extension in the archive say IOS_VERSION and
+# IOS_BUILD. --unsigned stops there: no Apple account, the check that the Release build links (ios.yml). --upload signs
+# by hand for the App Store and uploads the build to App Store Connect, where TestFlight's internal testers get it
+# (ios-release.yml); --export does the same but keeps the .ipa in ios/build/release/export and uploads nothing. Signing
+# by hand: the Apple Distribution identity of APPLE_TEAM_ID in the keychain IOS_KEYCHAIN (which must be in the search
+# list), and for each app and extension target an App Store profile with that certificate, found or made with the App
+# Store Connect API key (scripts/ios-profiles.js) and installed where Xcode looks (IOS_PROFILES_DIR). Automatic signing
+# would want development profiles, which need a registered device.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -94,6 +95,23 @@ fi
 
 (cd "$ROOT/ios" && xcodebuild archive -project BotDot.xcodeproj -scheme BotDot -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$ARCHIVE" "${SETTINGS[@]}")
+
+# The app and each of its extensions carry this version and build (#2456): an Info.plist that names its own numbers
+# instead of $(MARKETING_VERSION) and $(CURRENT_PROJECT_VERSION) uploads build 1 every time, which App Store Connect
+# refuses after the first.
+APP="$ARCHIVE/Products/Applications/BotDot.app"
+[ -d "$APP" ] || { echo "No app in the archive at $APP" >&2; exit 1; }
+WRONG=0
+for BUNDLE in "$APP" "$APP"/PlugIns/*.appex; do
+  [ -d "$BUNDLE" ] || continue
+  HAS_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$BUNDLE/Info.plist" 2>/dev/null || true)"
+  HAS_BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$BUNDLE/Info.plist" 2>/dev/null || true)"
+  if [ "$HAS_VERSION" != "$VERSION" ] || [ "$HAS_BUILD" != "$BUILD" ]; then
+    echo "$(basename "$BUNDLE") is $HAS_VERSION ($HAS_BUILD), not $VERSION ($BUILD): its Info.plist in ios/project.yml must take CFBundleShortVersionString from \$(MARKETING_VERSION) and CFBundleVersion from \$(CURRENT_PROJECT_VERSION)" >&2
+    WRONG=1
+  fi
+done
+[ "$WRONG" = 0 ] || exit 1
 
 if [ "$MODE" = --unsigned ]; then
   echo "botdot $VERSION ($BUILD): the Release archive is built, unsigned; nothing is uploaded."

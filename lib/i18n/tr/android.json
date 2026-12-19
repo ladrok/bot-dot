@@ -372,7 +372,7 @@
   "Maximum": "En çok",
   "Your account is being deleted.": "Hesabın siliniyor.",
   "Your account is deleted.": "Hesabın silindi.",
-  "Your bots run on Claude by Anthropic. What you send them goes to Anthropic.": "Botların Anthropic'in Claude modeliyle çalışır. Onlara gönderdiklerin Anthropic'e gider.",
+  "Your bots run on Claude by Anthropic. What you send them goes to Anthropic. In a voice conversation, what you say goes to ElevenLabs.": "Botların Anthropic'in Claude modeliyle çalışır. Onlara gönderdiklerin Anthropic'e gider. Sesli görüşmede söylediklerin ElevenLabs'e gider.",
   "Continue": "Devam",
   "Can't reach botdot. Check the connection, or Tailscale if you use it. ({why})": "botdot'a ulaşılamıyor. Bağlantını kontrol et, kullanıyorsan Tailscale'i de. ({why})",
   "Couldn't tell whether your account was deleted. Open botdot again: if it asks you to sign in, it was.": "Hesabının silinip silinmediği anlaşılamadı. botdot'u yeniden aç: giriş yapmanı isterse silinmiştir.",

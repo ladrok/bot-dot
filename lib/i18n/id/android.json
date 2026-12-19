@@ -382,7 +382,7 @@
   "Maximum": "Maksimum",
   "Your account is being deleted.": "Akunmu sedang dihapus.",
   "Your account is deleted.": "Akunmu sudah dihapus.",
-  "Your bots run on Claude by Anthropic. What you send them goes to Anthropic.": "Botmu berjalan dengan Claude dari Anthropic. Yang kamu kirim ke bot akan sampai ke Anthropic.",
+  "Your bots run on Claude by Anthropic. What you send them goes to Anthropic. In a voice conversation, what you say goes to ElevenLabs.": "Botmu berjalan dengan Claude dari Anthropic. Yang kamu kirim ke bot akan sampai ke Anthropic. Dalam percakapan suara, yang kamu ucapkan akan sampai ke ElevenLabs.",
   "Continue": "Lanjut",
   "Can't reach botdot. Check the connection, or Tailscale if you use it. ({why})": "Tidak bisa terhubung ke botdot. Periksa koneksi, atau Tailscale jika kamu memakainya. ({why})",
   "Couldn't tell whether your account was deleted. Open botdot again: if it asks you to sign in, it was.": "Tidak bisa dipastikan apakah akunmu sudah terhapus. Buka botdot lagi: kalau diminta masuk, berarti sudah.",

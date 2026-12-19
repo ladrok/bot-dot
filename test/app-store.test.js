@@ -46,6 +46,14 @@ test('App Privacy names every data type the privacy manifests declare, and no tr
   assert.match(answers, /^`https:\/\/botdot\.app\/privacy`$/m);
 });
 
+test('the voice conversation\'s audio is declared, and the answers and the AI notice name where it goes (#2455)', () => {
+  const manifest = fs.readFileSync(path.join(__dirname, '../ios/BotDot/PrivacyInfo.xcprivacy'), 'utf8');
+  assert.match(manifest, /<string>NSPrivacyCollectedDataTypeAudioData<\/string>\s*<key>NSPrivacyCollectedDataTypeLinked<\/key>\s*<true\/>\s*<key>NSPrivacyCollectedDataTypeTracking<\/key>\s*<false\/>\s*<key>NSPrivacyCollectedDataTypePurposes<\/key>\s*<array><string>NSPrivacyCollectedDataTypePurposeAppFunctionality<\/string><\/array>/);
+  assert.match(read('connect-answers.md'), /\| User Content → Audio Data [^\n]*ElevenLabs[^\n]*\| `NSPrivacyCollectedDataTypeAudioData` \| Yes \| No \| App Functionality \|/);
+  const notice = fs.readFileSync(path.join(__dirname, '../android/shared/src/commonMain/kotlin/dev/botdot/app/data/AiNotice.kt'), 'utf8');
+  assert.match(notice, /tr\("[^"]*In a voice conversation, what you say goes to ElevenLabs\."\)/, 'the 5.1.2(i) notice names ElevenLabs');
+});
+
 test('the app links the same privacy policy App Store Connect names, on the address screen and in Settings (5.1.1(i))', () => {
   const url = read('connect-answers.md').match(/## Privacy Policy URL\n+`([^`]+)`/)[1];
   const ios = (f) => fs.readFileSync(path.join(__dirname, '../ios/BotDot', f), 'utf8');

@@ -10,7 +10,7 @@ enum SharedAddress {
 
     private static let noticeKey = "app.botdot.ai-notice"
 
-    /// The notice that what is sent goes to Anthropic was accepted on this phone, in the app or a share (AiNotice).
+    /// The notice that what is sent goes to Anthropic (and a voice conversation to ElevenLabs) was accepted on this phone, in the app or a share (AiNotice).
     static var noticeSeen: Bool {
         get { group?.bool(forKey: noticeKey) ?? false }
         set { group?.set(newValue, forKey: noticeKey) }

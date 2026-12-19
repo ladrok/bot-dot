@@ -17,7 +17,7 @@ struct RootView: View {
             case .address: AddressView(model: model)
             case .signIn(let server): SignInView(model: model, server: server)
             case .signedIn(let server):
-                // Nothing goes to the bots before the notice that it goes to Anthropic was accepted (AiNotice).
+                // Nothing goes to the bots before the notice that it goes to Anthropic (and a voice conversation to ElevenLabs) was accepted (AiNotice).
                 if model.showsNotice {
                     AiNoticeView { Task { await model.acceptNotice() } }
                 } else if model.modelSetup == server {

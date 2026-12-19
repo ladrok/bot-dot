@@ -985,5 +985,7 @@
   "go on without a proxy": "프록시 없이 계속 진행",
   "{proxy} doesn't answer. Let {bot} go on without a proxy?": "{proxy}이(가) 응답하지 않아요. {bot}이(가) 프록시 없이 계속하도록 허용할까요?",
   "Its proxy": "이 봇의 프록시",
-  "None, until you set one for it again: its browser and commands go out from its computer's own address": "없음(다시 설정할 때까지): 브라우저와 명령이 해당 컴퓨터의 자체 주소로 나가요"
+  "None, until you set one for it again: its browser and commands go out from its computer's own address": "없음(다시 설정할 때까지): 브라우저와 명령이 해당 컴퓨터의 자체 주소로 나가요",
+  "Bitwarden is locked": "Bitwarden이 잠겨 있어요",
+  "{name} wants a saved login. Bots can't use them until you unlock it.": "{name}이(가) 저장된 로그인을 쓰려고 해요. 잠금을 해제할 때까지 봇이 쓸 수 없어요."
 }

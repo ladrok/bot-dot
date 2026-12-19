@@ -13,6 +13,7 @@ function page(features = ['document-viewer', 'file-comments'], answers = {}) {
     ...words, esc, state: { features, bots: [{ id: 'qa', name: 'QA Tester', color: '#2f9e6e' }] }, msgTime: () => '09:14',
     api: async (p, o = {}) => { calls.push([p, o.method || 'GET', o.body]); const a = answers[`${o.method || 'GET'} ${p}`]; if (a instanceof Error) throw a; return a ?? {}; },
   });
+  vm.runInContext(read('quote.js'), ctx);
   vm.runInContext(`${read('file-comments.js')}\nthis.FileComments = FileComments;`, ctx);
   return { FC: ctx.FileComments, ctx, calls };
 }
@@ -77,6 +78,7 @@ test('web: a draft can be edited or deleted, a sent one waits for the bot, a car
   assert.doesNotMatch(sent, /data-fc="edit"/);
   const editing = FC.threadHTML(c, { id: '', quote: 'q', text: 'x < y', state: 'editing' });
   assert.match(editing, /<textarea aria-label="Comment" placeholder="Comment for QA Tester">x &lt; y<\/textarea>/);
+  assert.match(editing, /ref-source.*ref-text.*q.*textarea/);
   assert.match(editing, /data-fc="save"/);
   assert.match(editing, /data-fc="cancel"/);
 });

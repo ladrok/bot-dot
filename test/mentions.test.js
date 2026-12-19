@@ -215,3 +215,11 @@ test('a Chief message gets the note, with the whole library', async () => {
   assert.equal(turn.stdin.trim(), 'Give @tone to @TodoKeeper');
 });
 
+
+test('quoted bots, files and @all are inert, ordinary mentions keep their offsets', () => {
+  const ctx = { chat: null, bots: [{ id: 'ops', name: 'Ops' }], all: true, allAnywhere: true };
+  const msg = 'Ask @Ops\n\n> ↩ @Ops\n> @Ops @all @[botdot:a.md]';
+  assert.deepEqual(findMentions(msg, ctx).map(x => x.start), [4]);
+  assert.deepEqual(findFiles(msg), []);
+  assert.deepEqual(findAll(msg, ctx), []);
+});

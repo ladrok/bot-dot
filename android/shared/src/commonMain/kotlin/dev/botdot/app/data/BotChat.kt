@@ -169,7 +169,9 @@ class BotChatState(
 }
 
 /** The run the next message replies to (#627), until the message goes or ✕: [text] names its block's request. */
-data class ReplyingTo(val runId: String, val text: String)
+data class ReplyingTo(val runId: String, val text: String, val passage: String = "") {
+    fun preview(name: String?): Quote.Ref? = Quote.passage(name.orEmpty().ifBlank { tr("Reply") }, passage.ifBlank { text })
+}
 
 /**
  * A bot's chat, kept while it is on screen, for both phones (ADR 242): its newest runs first, older ones as it is
@@ -465,7 +467,7 @@ class BotChat(
     suspend fun submit(text: String, attachments: List<Attachment>, box: Boolean = true, key: String? = null, replyTo: String? = null, answers: String? = null, card: CardEdit.Target? = null, voice: Boolean = false, unsaid: String = ""): Boolean {
         var waits = false // the answer was a message that waits its turn: it is in the bot's list, not among its runs
         val known = ownWords(all, queued).mapTo(HashSet()) { it.id }
-        val went = outbox.send(text, attachments, box, key, once = takesOnce(store.version.value.value?.features), known = known, context = card) { k ->
+        val went = outbox.send(text, attachments, box, key, once = takesOnce(store.version.value.value?.features), known = known, context = card, replyTo = replyTo) { k ->
             publish() // the message on its way is drawn at once
             val run = api.runBot(botId, text, attachments, k, replyTo, answers, card, voice, unsaid)
             if (replyTo != null && replying?.runId == replyTo) replying = null
@@ -558,7 +560,7 @@ class BotChat(
         val rounds = ChatOrder.rounds(all.filterNot { it.quiet || it.isQueued }).firstOrNull { b -> b.any { it.id == runId } } ?: return null
         val last = rounds.last()
         if (last.kind == "script" || last.btw || last.isQueued) return null
-        return ReplyingTo(last.id, RunSteps.firstLine(rounds.first().prompt).ifEmpty { tr("this task") })
+        return ReplyingTo(last.id, RunSteps.firstLine(rounds.first().prompt).ifEmpty { tr("this task") }, last.result.orEmpty())
     }
 
     /** ✕ on the reply above the box: the next message is a new one. */
@@ -695,7 +697,7 @@ class BotChat(
 
     private fun took(run: Run, text: String, attachments: List<Attachment>) {
         if (!run.isQueued) { all = withAnswer(all, run); follow(); publish(); return }
-        val q = Queued(run.id, text, attachments)
+        val q = Queued(run.id, text, attachments, card = run.card, replyTo = run.replyTo)
         queued = withWaiting(queued, q)
         store.bots.update { bots -> bots.map { if (it.id == botId) it.copy(queuedValue = withWaiting(it.queuedValue, q)) else it } }
         publish()

@@ -36,7 +36,7 @@ const { startServer, makeBot, writeData } = require('../helpers');
       const tile = page.locator('[data-cf-ov="work"]');
       const form = page.locator('#view-bot form.composer');
       const box = form.locator('textarea');
-      const chip = form.locator('.work-chip');
+      const chip = form.locator('.composer-box .work-chip');
       await tile.getByText(work[0].text, { exact: true }).click();
       await chip.getByText(`About ${work[0].text}`).waitFor();
       assert.equal(await box.getAttribute('placeholder'), 'Ask about this work…');
@@ -60,7 +60,7 @@ const { startServer, makeBot, writeData } = require('../helpers');
       assert.equal(attempts[0].prompt, 'What is still missing?');
       assert.equal(attempts[0].workLabel, work[1].text);
 
-      await chip.getByRole('button').click();
+      await chip.locator('.ref-remove').click();
       await chip.waitFor({ state: 'detached' });
       assert.equal(await box.inputValue(), 'What is still missing?');
       await send.click();

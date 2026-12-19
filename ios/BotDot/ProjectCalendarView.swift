@@ -93,7 +93,12 @@ private struct CalendarItemRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Text(when).font(.caption.monospaced()).foregroundStyle(.tertiary).lineLimit(1).frame(width: 72, alignment: .leading)
+            // A to-do that is past its day stands on today too, in words and in the warning tone: "Late since 2 Dec" (ADR 116, #1890).
+            if let late = ProjectCalendar.shared.lateWords(x: item, day: { TodoWords.date($0) }) {
+                Text(late).font(.caption.monospaced()).foregroundStyle(.orange).lineLimit(2).frame(width: 88, alignment: .leading)
+            } else {
+                Text(when).font(.caption.monospaced()).foregroundStyle(.tertiary).lineLimit(1).frame(width: 72, alignment: .leading)
+            }
             head
             Text(ProjectCalendar.shared.titleOf(x: item)).font(.subheadline).lineLimit(2)
                 .foregroundStyle(item.done ? .tertiary : .primary).frame(maxWidth: .infinity, alignment: .leading)

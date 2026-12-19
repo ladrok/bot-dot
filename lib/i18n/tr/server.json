@@ -1034,5 +1034,7 @@
   "go on without a proxy": "proxy olmadan devam etme",
   "{proxy} doesn't answer. Let {bot} go on without a proxy?": "{proxy} yanıt vermiyor. {bot} proxy olmadan devam etsin mi?",
   "Its proxy": "Proxy’si",
-  "None, until you set one for it again: its browser and commands go out from its computer's own address": "Yok, sen yeniden ayarlayana kadar: tarayıcısı ve komutları kendi bilgisayarının adresinden çıkar"
+  "None, until you set one for it again: its browser and commands go out from its computer's own address": "Yok, sen yeniden ayarlayana kadar: tarayıcısı ve komutları kendi bilgisayarının adresinden çıkar",
+  "Bitwarden is locked": "Bitwarden kilitli",
+  "{name} wants a saved login. Bots can't use them until you unlock it.": "{name} kayıtlı bir giriş istiyor. Sen kilidi açana kadar botlar kayıtlı girişleri kullanamaz."
 }

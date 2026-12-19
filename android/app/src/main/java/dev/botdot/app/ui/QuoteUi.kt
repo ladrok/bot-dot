@@ -19,24 +19,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.Clipboard
 import androidx.compose.ui.platform.LocalClipboard
+import dev.botdot.app.data.Quote
 import dev.botdot.app.data.tr
 
 /**
  * Quote (#97, [dev.botdot.app.data.Quote]): text selected in one message of a chat (the Chief's, a bot's, a group's)
- * has Quote in its selection menu, beside Copy; a tap adds the text to that chat's message box as a Markdown quote,
- * after what was typed, the cursor after it. A selection is always inside one message: each message is a selection of
+ * has Quote in its selection menu, beside Copy; a tap adds a removable passage inside that chat's message box. A selection is always inside one message: each message is a selection of
  * its own. The chat gives its box to the messages as [LocalQuote]; text outside a chat has no Quote.
  */
 class QuoteBox {
     /** Text quoted and not yet in the box. The [Composer] takes it. */
-    var pending by mutableStateOf<String?>(null)
+    var pending by mutableStateOf<Quote.Ref?>(null)
         private set
 
-    fun quote(text: String) { pending = text }
+    fun quote(source: String, text: String) { pending = Quote.passage(source, text) }
 
-    fun take(): String? = pending.also { pending = null }
+    fun take(): Quote.Ref? = pending.also { pending = null }
 }
 
+val LocalQuoteSource = compositionLocalOf<String?> { null }
 val LocalQuote = compositionLocalOf<QuoteBox?> { null }
 
 /**
@@ -59,7 +60,7 @@ private object QuoteKey
  * Copy, and the text Copy hands the clipboard goes to the box instead (any other copy reaches the clipboard as before).
  */
 @Composable
-fun QuotableSelection(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun QuotableSelection(modifier: Modifier = Modifier, source: String? = LocalQuoteSource.current, content: @Composable () -> Unit) {
     val box = LocalQuote.current
     val comment = LocalComment.current
     if (box == null && comment == null) return SelectionContainer(modifier) { content() }
@@ -77,7 +78,7 @@ fun QuotableSelection(modifier: Modifier = Modifier, content: @Composable () -> 
                 item(if (comment != null) CommentKey else QuoteKey, if (comment != null) tr("Comment") else tr("Quote")) {
                     val copyNow = copy[0]
                     if (copyNow != null) {
-                        taker.next = { if (comment != null) comment.take(it) else box?.quote(it) } // the copy's text, when it comes (it may come after run returns)
+                        taker.next = { if (comment != null) comment.take(it) else box?.quote(source ?: tr("Quote"), it) } // the copy's text, when it comes (it may come after run returns)
                         copyNow()
                     }
                     close()

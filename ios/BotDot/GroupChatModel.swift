@@ -14,9 +14,9 @@ final class GroupChatModel: MessageBox {
     /// The "@" of its box: its members, and "@all" (MentionBox).
     let mentions: MentionBox?
     private let inbox = QuoteInbox()
-    var quoted: (text: String, count: Int)? { inbox.quoted }
+    var quoted: (ref: Quote.Ref, count: Int)? { inbox.quoted }
     /// Quote: [text] goes into the box, after what is typed.
-    func quote(_ text: String) { inbox.quote(text) }
+    func quote(_ text: String, source: String = tr("Quote")) { inbox.quote(text, source: source) }
 
     init(home: HomeStore, groupId: String) {
         chat = home.groupChat(groupId: groupId)

@@ -79,6 +79,8 @@ struct ChatView: View {
             return .handled
         })
         .replyFiles(api: home.api, from: name, opening: $opening)
+        // A file the owner attached opens in the viewer from the bot's folder (#251).
+        .environment(\.ownFile) { [botId, name, home] in DocumentView.shared.ownBotFile(f: $0, botId: botId, from: name, features: home.store.version.value.value?.features) }
         .environment(\.bubbleMentions, model.mentions)
         .markdownChat(kind: "bot", id: botId, own: botId)
         .navigationDestination(item: $opening) { ViewerView(api: home.api, opening: $0) }
@@ -173,14 +175,17 @@ struct ChatView: View {
                                 .viewReply(ViewReply(s.viewChat, id: r.run.id, bot: botId) { await model.sendView($0, $1) })
                                 .contextMenu {
                                     RunMenu(view: r, replies: model.replies(r.run.id), onReply: { model.replyTo(r.run.id); focused = true },
-                                            onQuote: { model.quote($0) }, onDetails: { details[r.run.id, default: 0] += 1 })
+                                            onQuote: { model.quote($0, source: s.bot?.name ?? name) }, onDetails: { details[r.run.id, default: 0] += 1 })
                                 }
                                 .modifier(Marked(on: marked == r.run.id))
                                 .id(r.run.id)
                             ChatNamedCardsView(ids: named[r.run.id] ?? [], model: needs) // the cards it names, to answer here (ADR 252)
                         }
                         waits(s)
-                        if let sent = s.sent { Mine(text: sent.text, files: sent.attachments, waiting: true) }
+                        if let sent = s.sent {
+                            Mine(text: sent.text, files: sent.attachments, waiting: true, about: CardEdit.shared.about(ref: sent.card),
+                                 work: sent.card?.isWork == true, reply: Quote.shared.reply(id: sent.replyTo, runs: s.shown))
+                        }
                         ChatNeedsView(model: needs) // what a reply names stands under it, not again here
                     } else {
                         ProgressView().frame(maxWidth: .infinity)
@@ -195,7 +200,7 @@ struct ChatView: View {
             .scrollDismissesKeyboard(.interactively)
             .refreshable { await model.refresh() }
             // A project update's row that points to this chat reads Reply: to the newest message and the box.
-            .environment(\.chatHere, ChatHere(route: "bot/\(botId)") { toEnd(scroll); focused = true })
+            .environment(\.chatHere, ChatHere(route: "bot/\(botId)") { source, text in model.quote(text, source: source); toEnd(scroll); focused = true })
             .overlay(alignment: .bottomTrailing) {
                 if !atBottom {
                     Button { withAnimation { scroll.scrollTo("end", anchor: .bottom) } } label: {
@@ -224,7 +229,6 @@ struct ChatView: View {
                         ChatPlanDock(plan: plan, color: model.state?.bot?.color, onFold: model.foldPlan, onDismiss: model.dismissPlan)
                             .padding(.horizontal).padding(.top, 6)
                     }
-                    if let replying = model.state?.replying { ReplyChip(text: replying, onClear: model.clearReply).padding(.horizontal) }
                     Composer(box: model, placeholder: model.placeholder, focused: $focused) { sentAt += 1 }
                 }
             }
@@ -238,8 +242,8 @@ struct ChatView: View {
             NotesFoldView(notes: notes, foot: s.notesFoot, onRunNow: s.runsNotes ? { model.runNotes() } : nil)
         }
         if !s.watches.isEmpty { WatchChipsView(watches: s.watches) { model.stopWatch($0) } }
-        ForEach(s.started, id: \.id) { (q: Queued) in Mine(text: q.text, files: q.attachments, waiting: true, about: CardEdit.shared.about(ref: q.card)) }
-        ForEach(s.queued, id: \.id) { (q: Queued) in WaitingRow(q: q, steers: s.steers, onSteer: { model.steer(q) }, onTakeBack: { model.takeBack(q) }) }
+        ForEach(s.started, id: \.id) { (q: Queued) in Mine(text: q.text, files: q.attachments, waiting: true, about: CardEdit.shared.about(ref: q.card), work: q.card?.isWork == true, reply: Quote.shared.reply(id: q.replyTo, runs: s.shown)) }
+        ForEach(s.queued, id: \.id) { (q: Queued) in WaitingRow(q: q, reply: Quote.shared.reply(id: q.replyTo, runs: s.shown), steers: s.steers, onSteer: { model.steer(q) }, onTakeBack: { model.takeBack(q) }) }
     }
 
     /// The question an answer quotes, tapped (AnswerQuote): the reply that asked it, read in when older, comes into
@@ -310,13 +314,14 @@ struct RunMenu: View {
 /// "Steering…" until the run read it.
 struct WaitingRow: View {
     let q: Queued
+    let reply: Quote.Ref?
     let steers: Bool
     let onSteer: () -> Void
     let onTakeBack: () -> Void
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 4) {
-            Mine(text: q.text, files: q.attachments, waiting: true, about: CardEdit.shared.about(ref: q.card))
+            Mine(text: q.text, files: q.attachments, waiting: true, about: CardEdit.shared.about(ref: q.card), work: q.card?.isWork == true, reply: reply)
             HStack(spacing: 12) {
                 if steers && q.steering { Text(tr("Steering…")).foregroundStyle(.secondary) }
                 else if steers { Button(tr("Steer"), action: onSteer) }
@@ -325,24 +330,6 @@ struct WaitingRow: View {
             .font(.caption)
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
-    }
-}
-
-/// Above the message box while a reply is picked: what it replies to, and ✕.
-struct ReplyChip: View {
-    let text: String
-    let onClear: () -> Void
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Text(text).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-            Spacer(minLength: 0)
-            Button(action: onClear) { Image(systemName: "xmark").font(.caption) }
-                .accessibilityLabel(tr("Don't reply to it"))
-        }
-        .padding(.horizontal, 12).padding(.vertical, 8)
-        .background(.bar, in: .rect(cornerRadius: 12))
-        .accessibilityIdentifier("reply-chip")
     }
 }
 
@@ -382,8 +369,13 @@ struct RunRow: View {
             // What started it: the notes it read, another bot's message or the Chief's task (folded), or the owner's words.
             if let notes = view.notes { NotesFoldView(notes: notes) }
             if let from = view.from { FromFoldView(fold: from) }
-            if let quote = view.quote { AnswerQuoteLine(quote: quote, onTap: onQuote) }
-            if let asked = view.asked { Mine(text: asked, files: view.askedFiles, waiting: false, about: view.about) }
+            if let quote = view.quote {
+                if let ref = Quote.shared.explicit(run: view.run, quote: quote) {
+                    MessageReference(source: ref.source, text: ref.text, jump: { onQuote(quote.runId) })
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                } else { AnswerQuoteLine(quote: quote, onTap: onQuote) }
+            }
+            if let asked = view.asked { Mine(text: asked, files: view.askedFiles, waiting: false, about: view.about, work: view.run.card?.isWork == true) }
             if let chip = view.chip { Text(chip).font(.caption).foregroundStyle(.secondary) }
             ForEach(view.steered, id: \.id) { SteeredRow(steered: $0) }
             if isNew && mine { NewLineView(color: color) }
@@ -505,16 +497,31 @@ struct Mine: View {
     let waiting: Bool
     /// The tile of the project's board it was about (ADR 276), small above the words.
     var about: String? = nil
+    var work = false
+    var reply: Quote.Ref? = nil
     /// The chat's "@": what it runs and the mentions it names, "@all" among them, drawn marked, and each file it
     /// mentions as a chip of its icon and name, a tap opening it (MentionBox.bubble, Android's withMentions and fileChip).
     @Environment(\.bubbleMentions) private var mentions
     @Environment(\.openDocument) private var openDocument
+    /// What a tap on one of its files opens in the viewer (Android's FilesRow): nil, the file is named only.
+    @Environment(\.ownFile) private var ownFile
     /// The chat's own link handler (a file path in the viewer, a web address in the browser), for the bubble's other links.
     @Environment(\.openURL) private var openLink
 
     var body: some View {
+        let parts = Quote.shared.split(raw: text)
         VStack(alignment: .trailing, spacing: 4) {
-            CardAbout(name: about)
+            if let reply { MessageReference(source: reply.source, text: reply.text) }
+            CardAbout(name: about, work: work)
+            ForEach(Array(parts.refs.enumerated()), id: \.offset) { _, ref in
+                MessageReference(source: ref.source, text: ref.text)
+            }
+            message(parts.text)
+        }
+    }
+
+    private func message(_ text: String) -> some View {
+        VStack(alignment: .trailing, spacing: 4) {
             if !text.isEmpty {
                 let pieces = mentions?.bubble(text: text) ?? []
                 if pieces.contains(where: { $0.marked }) {
@@ -531,7 +538,16 @@ struct Mine: View {
                     Text(MarkdownView.inline(text))
                 }
             }
-            ForEach(files, id: \.file) { f in Label(f.name, systemImage: "paperclip").font(.caption) }
+            ForEach(files, id: \.file) { f in
+                // A chip of its icon and name, as Android's FileChip.
+                let label = Label(f.name, systemImage: "paperclip").font(.caption).lineLimit(1)
+                    .padding(.horizontal, 8).padding(.vertical, 4).background(.primary.opacity(0.12), in: .capsule)
+                if let open = ownFile?(f), let openDocument {
+                    Button { openDocument(open) } label: { label }.buttonStyle(.plain).frame(minHeight: 44).accessibilityAddTraits(.isLink)
+                } else {
+                    label
+                }
+            }
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
         .background(Color.accentColor.opacity(waiting ? 0.25 : 0.4), in: .rect(cornerRadius: 16))

@@ -1,10 +1,10 @@
-# A failed job stops the rest of its run: Tests and iOS check pull requests, and a failing server shard used to leave
+# A failed job stops the rest of its run: a failing server shard on a pull request used to leave
 # the Android jobs (minutes each) running to their end while nobody could re-run the failed job, because GitHub
 # offers "Re-run failed jobs" only once the whole run has finished (docs/decisions/2026-12-08-a-failed-job-stops-its-run.md).
 #
-# Why a workflow of its own and not a last step in each job: tests.yml and ios.yml are also called by the release
-# workflows (images.yml, android.yml, ios-release.yml), and a called workflow can't ask for more of the token than its
-# caller gave it, so a job there with `actions: write` stops images.yml and ios-release.yml at startup. This one is
+# Why a workflow of its own and not a last step in each job: tests.yml is also called by the release
+# workflows (images.yml, android.yml), and a called workflow can't ask for more of the token than its
+# caller gave it, so a job there with `actions: write` stops images.yml and android.yml at startup. This one is
 # started by the run itself (workflow_run), holds `actions: write` alone, and checks out nothing: it reads job
 # results through the API and cancels the run. It runs from main, so a change to it takes effect after the merge.
 # GitHub runs a workflow_run workflow with a write token also for a fork's pull request, which a step in the pull
@@ -16,8 +16,7 @@ name: Stop failed run
 
 on:
   workflow_run:
-    # The names (`name:`) of the workflows whose own runs it watches: not the runs the release workflows call them in.
-    workflows: [Tests, iOS]
+    workflows: [Tests]
     types: [in_progress]
 
 permissions:
@@ -25,11 +24,10 @@ permissions:
 
 jobs:
   watch:
-    # Pull requests only: a push to main shows its own full result, and `app` in ios.yml saves the caches every pull
-    # request reads late in its run, which a cancel would skip (docs/decisions/2026-12-08-a-failed-job-stops-its-run.md).
+    # A push to main keeps its full result (docs/decisions/2026-12-08-a-failed-job-stops-its-run.md).
     if: github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
-    # Longer than the longest job (the iOS jobs: 60 minutes) and the wait for a machine; it ends when the run does.
+    # Allow for the 45-minute Android emulator job and the wait for a runner.
     timeout-minutes: 90
     steps:
       - name: Cancel the run when a job in it fails
@@ -40,7 +38,7 @@ jobs:
           ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
         run: |
           # One API call a minute: GITHUB_TOKEN has 1,000 calls an hour for the repository, shared by every workflow, and
-          # two calls every 15 seconds in each of the two watchers would use it up and starve the rest.
+          # polling more often could starve the other workflows.
           errors=0
           while :; do
             if jobs="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" \

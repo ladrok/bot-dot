@@ -72,3 +72,31 @@ test('the app links the same privacy policy App Store Connect names, on the addr
   assert.match(address, /Link\(tr\("Privacy policy"\), destination: Legal\.privacyPolicy\)/, 'the address screen');
   assert.match(ios('SettingsView.swift'), /Link\(tr\("Privacy policy"\), destination: Legal\.privacyPolicy\)/, 'Settings');
 });
+
+test('the App Store screenshots are the sizes App Store Connect takes, without alpha (docs/app-store/screenshots)', () => {
+  const { info } = require('../docs/google-play/png.cjs');
+  const subjects = ['home', 'chief', 'needs-you', 'server', 'spending', 'group', 'project', 'board'];
+  // The iPad's Home shows Needs you's cards beside its list, so it has no picture of its own there.
+  for (const [device, width, height, shown] of [['iphone', 1320, 2868, subjects], ['ipad', 2064, 2752, subjects.filter((s) => s !== 'needs-you')]]) {
+    const dir = path.join(DIR, 'screenshots', device);
+    assert.deepEqual(fs.readdirSync(dir).filter((f) => f.endsWith('.png')).sort(), shown.map((s, i) => `${i + 1}-${s}.png`).sort(), device);
+    for (const f of fs.readdirSync(dir)) {
+      const i = info(fs.readFileSync(path.join(dir, f)));
+      assert.deepEqual([i.width, i.height, i.alpha], [width, height, false], `${device}/${f}`);
+    }
+  }
+});
+
+test('the iPad group screenshot shows the conversation beside the list, not an empty Board', () => {
+  const { decode } = require('../docs/google-play/png.cjs');
+  const { width, height, rgba } = decode(fs.readFileSync(path.join(DIR, 'screenshots/ipad/5-group.png')));
+  // Only the chat pane, clear of the list, header and message field. The quotes table has white text.
+  let ink = 0;
+  for (let y = Math.floor(height / 4); y < height * 0.9; y++) {
+    for (let x = Math.floor(width / 2); x < width; x++) {
+      const i = (y * width + x) * 4;
+      if (rgba[i] > 200 && rgba[i + 1] > 200 && rgba[i + 2] > 200) ink++;
+    }
+  }
+  assert.ok(ink > 1000, 'the group reply must be visible in the iPad chat pane');
+});

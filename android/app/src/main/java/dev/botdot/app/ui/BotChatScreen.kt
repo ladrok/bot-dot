@@ -209,11 +209,15 @@ fun BotChatScreen(app: BotDotApp, botId: String, shared: List<Uri>, sharedText: 
     val empty = loaded && runs.isEmpty() && waiting.isEmpty() && vm.sent == null && vm.queued.isEmpty() && vm.started.isEmpty()
     val voice = dev.botdot.app.voice.rememberVoiceControl(vm.voice, features, snack)
     @Composable fun box() {
-        pointed?.let {
-            val label = if (it.isWork) tr("About {name}", "name" to it.label) else it.label
-            CardChip(label, maxLines = if (it.isWork) 2 else 1) { clearPointed(it) }
-        }
+        val reply = vm.reply.takeIf { work == null }?.preview(bot?.name)
         Composer(
+            reference = if (pointed == null && reply == null) null else ({
+                pointed?.let {
+                    val label = if (it.isWork) tr("About {name}", "name" to it.label) else it.label
+                    ReferenceRow(if (it.isWork) tr("Current work") else tr("Board"), label, removeLabel = tr("Remove {name} from this message", "name" to it.label)) { clearPointed(it) }
+                }
+                reply?.let { ReferenceRow(it.source, it.text, removeLabel = tr("Don't reply to it")) { vm.clearReply() } }
+            }),
             placeholder = if (work != null) tr("Ask about this work…") else tr("Message"),
             files = files,
             busy = boxStops(running != null, features),
@@ -254,7 +258,7 @@ fun BotChatScreen(app: BotDotApp, botId: String, shared: List<Uri>, sharedText: 
     // A path in its replies, and a file you sent it, open in the viewer (#251).
     val here = remember(botId) { ChatHere("bot/$botId") }
     LaunchedEffect(here.asked) { if (here.asked > 0) listState.scrollToItem(0) } // Reply on a row of this chat: the newest message
-    CompositionLocalProvider(LocalChatHere provides here, LocalMentions provides rememberMentions(app, botId), LocalFileMentions provides rememberFileMentions(app, botId), LocalQuote provides remember(botId) { QuoteBox() }, LocalChatOnWeb provides api?.let { chatOnWeb(it.baseUrl, "bot", botId) },
+    CompositionLocalProvider(LocalChatHere provides here, LocalMentions provides rememberMentions(app, botId), LocalFileMentions provides rememberFileMentions(app, botId), LocalReplyRuns provides runs, LocalQuoteSource provides bot?.name, LocalQuote provides remember(botId) { QuoteBox() }, LocalChatOnWeb provides api?.let { chatOnWeb(it.baseUrl, "bot", botId) },
         LocalPathActions provides rememberPathActions(botId, bot?.name.orEmpty()), LocalSiteIcons provides sitesShown(features),
         LocalProductCards provides productCardsShown(features), LocalAnswerViews provides rememberAnswerViews(features), LocalViewChat provides viewChat, LocalProductSaver provides botId, LocalBotLinks provides rememberBotLinks(app, botId)) {
         Scaffold(
@@ -276,7 +280,6 @@ fun BotChatScreen(app: BotDotApp, botId: String, shared: List<Uri>, sharedText: 
                 PlanDock(planView, bot?.color, bot?.name ?: tr("It"), vm.planFolded,
                     onFold = { vm.foldPlan(it) },
                     onDismiss = { vm.dismissPlan() })
-                if (work == null) vm.reply?.let { ReplyChip(it.text) { vm.clearReply() } }
                 box()
             } },
         ) { pad ->
@@ -308,7 +311,7 @@ fun BotChatScreen(app: BotDotApp, botId: String, shared: List<Uri>, sharedText: 
                                 if (stays) StatusLine(lineWith(dev.botdot.app.data.OpeningLine.botLine(lines[chatKey], null), sent), bot?.color, room = true)
                                 else StatusLine(lineWith(dev.botdot.app.data.OpeningLine.status(lines[chatKey], false), sent), bot?.color)
                             }
-                            vm.started.forEach { q -> androidx.compose.runtime.key(q.id) { SentBubble(SentMessage(q.id, q.text, q.attachments), above = false) } } // its turn came: until its run is here
+                            vm.started.forEach { q -> androidx.compose.runtime.key(q.id) { SentBubble(SentMessage(q.id, q.text, q.attachments, card = q.card, replyTo = q.replyTo), above = false) } } // its turn came: until its run is here
                             WaitingMessages(vm.queued, bot?.name ?: "it", onSteer = if (canSteer(features)) ({ vm.steer(it) }) else null) { vm.takeBack(it) }
                             if (sent != null && running != null) SentBubble(sent, above = false, sentArrives)
                             ChatNeeds(app, botId, except = namedHere.values.flatten().toSet()) // what stands under a reply, not again here
@@ -398,7 +401,7 @@ private fun YourSide(r: Run, open: Boolean = false, quote: AnswerQuote.Quote? = 
         Unread.Asked.WATCH -> Chip("${r.watchName.orEmpty()} · ${shortTime(r.startedAt)}")
         Unread.Asked.CARRIED_ON -> {} // it goes on after your OK: your request stands once, above the first reply
         Unread.Asked.USUAL -> Chip("▶ " + tr("Ran its main assignment"))
-        Unread.Asked.MINE -> MyBubble(r.prompt, r.attachments, quote = quote?.text, onQuote = quote?.let { q -> { onQuote(q.runId) } }, about = r.card)
+        Unread.Asked.MINE -> MyBubble(r.prompt, r.attachments, quote = quote?.text, onQuote = quote?.let { q -> { onQuote(q.runId) } }, about = r.card, reply = dev.botdot.app.data.Quote.explicit(r, quote))
     }
 }
 

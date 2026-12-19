@@ -209,8 +209,8 @@ fun ChiefScreen(app: BotDotApp, startChatId: String, shared: List<Uri>, sharedTe
     val empty = vm.ready && chat?.messages.isNullOrEmpty() && vm.sent == null && vm.queued.isEmpty()
     val voice = dev.botdot.app.voice.rememberVoiceControl(vm.voice, features, snack)
     @Composable fun box() = androidx.compose.runtime.key(messageDraft) {
-        pointed?.let { CardChip(it.label) { app.cardTarget = null } }
         Composer(
+            reference = if (pointed == null) null else ({ ReferenceRow(tr("Board"), pointed.label, removeLabel = tr("Remove {name} from this message", "name" to pointed.label)) { app.cardTarget = null } }),
             placeholder = tr("Message the Chief…"),
             files = messageDraft.input.files,
             busy = boxStops(busy, features),
@@ -243,10 +243,10 @@ fun ChiefScreen(app: BotDotApp, startChatId: String, shared: List<Uri>, sharedTe
     // Where this chat opens on the web page, for the link under a diagram (Markdown.kt).
     val onWeb = api?.let { a -> chatId?.let { chatOnWeb(a.baseUrl, "chief", it) } }
     // A file you sent in this chat opens in the viewer (#268).
-    val ownFiles = remember(chatId, server?.features) { chatId?.takeIf { DocumentView.opensChatFiles(server?.features) }?.let { id -> { f: Attachment -> DocumentView.chiefUpload(id, f.file) } } }
+    val ownFiles = remember(chatId, server?.features) { { f: Attachment -> DocumentView.ownChiefFile(f, chatId, server?.features)?.src } }
     val here = remember(chatId) { ChatHere("chief/${chatId.orEmpty()}") }
     LaunchedEffect(here.asked) { if (here.asked > 0) listState.scrollToItem(0) } // Reply on a row of this chat: the newest message
-    CompositionLocalProvider(LocalChatHere provides here, LocalMentions provides rememberMentions(app, Mentions.CHIEF), LocalQuote provides remember(messageDraft) { QuoteBox() }, LocalChatOnWeb provides onWeb, LocalOwnFiles provides ownFiles, LocalSiteIcons provides sitesShown(features), LocalProductCards provides productCardsShown(features), LocalAnswerViews provides rememberAnswerViews(features), LocalViewChat provides viewChat, LocalBotLinks provides rememberBotLinks(app, Mentions.CHIEF)) {
+    CompositionLocalProvider(LocalChatHere provides here, LocalMentions provides rememberMentions(app, Mentions.CHIEF), LocalQuoteSource provides chiefName, LocalQuote provides remember(messageDraft) { QuoteBox() }, LocalChatOnWeb provides onWeb, LocalOwnFiles provides ownFiles, LocalSiteIcons provides sitesShown(features), LocalProductCards provides productCardsShown(features), LocalAnswerViews provides rememberAnswerViews(features), LocalViewChat provides viewChat, LocalBotLinks provides rememberBotLinks(app, Mentions.CHIEF)) {
         Scaffold(
             containerColor = p.bg,
             snackbarHost = { BotSnackbarHost(snack) },

@@ -36,7 +36,7 @@ struct GroupPanelView: View {
                         ForEach(s.members, id: \.id) { b in
                             HStack(spacing: 10) {
                                 if let figure {
-                                    FigureView(drawing: FigurePaint.shared.figure(def: figure, color: b.color, state: b.state, outfit: b.outfit, dark: Look.dark)).frame(width: 32, height: 32)
+                                    BotFigureView(def: figure, color: b.color, state: b.state, outfit: b.outfit, dark: Look.dark).frame(width: 32, height: 32)
                                 }
                                 Text(b.name).lineLimit(1)
                                 Spacer()
@@ -139,7 +139,7 @@ private struct AddBots: View {
                     } label: {
                         HStack(spacing: 10) {
                             if let figure {
-                                FigureView(drawing: FigurePaint.shared.figure(def: figure, color: b.color, state: b.state, outfit: b.outfit, dark: Look.dark)).frame(width: 32, height: 32)
+                                BotFigureView(def: figure, color: b.color, state: b.state, outfit: b.outfit, dark: Look.dark).frame(width: 32, height: 32)
                             }
                             Text(b.name).foregroundStyle(.primary)
                             Spacer()

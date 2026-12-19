@@ -2,20 +2,23 @@ package dev.botdot.app.data
 
 /**
  * A bot's mark as a list of things to paint, in the definition's own units, for a phone that paints them as they
- * come (the iOS app's Canvas, ADR 242): what Android's ui/BotFigure.kt drawFigure draws, still (no movement yet).
- * The tile in the bot's muted colour with its icon and the ring or dot of its state; without a tile, the head with
- * its face and hat, each layer in its place. public/figure.js is the reference.
+ * come (the iOS app's Canvas, ADR 242): what Android's ui/BotFigure.kt drawFigure draws, still or at a time on the
+ * clock ([figureAt]). The tile in the bot's muted colour with its icon and the ring or dot of its state; without a tile,
+ * the head with its face and hat, each layer in its place. public/figure.js is the reference.
  */
 object FigurePaint {
-    /** One thing to paint. [color] is 0xRRGGBB; [stroke] null fills it, else it is a line that wide. */
+    /**
+     * One thing to paint. [color] is 0xRRGGBB and [alpha] its strength (0 to 1); [stroke] null fills it, else it is a
+     * line that wide.
+     */
     sealed interface Op {
-        /** A circle; [cut]: it clears what was painted under it (the gap around a tile's dot). */
-        data class Circle(val x: Float, val y: Float, val r: Float, val color: Int, val stroke: Float? = null, val cut: Boolean = false) : Op
-        /** A path of [steps] (M, L, Q, C, Z with their points), filled or stroked with round ends. */
-        class Shape(val steps: List<Step>, val color: Int, val stroke: Float? = null) : Op
+        /** A circle; [cut]: it clears what was painted under it (the gap around a tile's dot), as much as [alpha]. */
+        data class Circle(val x: Float, val y: Float, val r: Float, val color: Int, val stroke: Float? = null, val cut: Boolean = false, val alpha: Float = 1f) : Op
+        /** A path of [steps] (M, L, Q, C, Z with their points), filled or stroked with round ends; only its first [trim] of the way drawn. */
+        class Shape(val steps: List<Step>, val color: Int, val stroke: Float? = null, val alpha: Float = 1f, val trim: Float = 1f) : Op
         class RoundRect(val x: Float, val y: Float, val width: Float, val height: Float, val radius: Float, val color: Int) : Op
         /** An arc of the circle at ([x], [y]) of radius [r], from [start] degrees for [sweep] degrees (0 is right, clockwise). */
-        class Arc(val x: Float, val y: Float, val r: Float, val start: Float, val sweep: Float, val color: Int, val width: Float) : Op
+        class Arc(val x: Float, val y: Float, val r: Float, val start: Float, val sweep: Float, val color: Int, val width: Float, val alpha: Float = 1f) : Op
         /** What follows until [Pop] is moved: a point (x, y) goes to (a·x + c·y + e, b·x + d·y + f). */
         class Push(val a: Float, val b: Float, val c: Float, val d: Float, val e: Float, val f: Float) : Op
         data object Pop : Op
@@ -24,16 +27,34 @@ object FigurePaint {
     /** What to paint: the part [view] (x, y, width, height) of the definition fills the canvas, faded to [opacity]. */
     class Drawing(val view: List<Float>, val opacity: Float, val ops: List<Op>)
 
-    /** A bot's mark in its [state] (null: the default), as on Home. [dark]: drawn on a dark background. */
-    fun figure(def: FigureDef, color: String?, state: String?, outfit: kotlinx.serialization.json.JsonElement?, dark: Boolean = true): Drawing {
+    /** A bot's mark in its [state] (null: the default), as on Home, still. [dark]: drawn on a dark background. */
+    fun figure(def: FigureDef, color: String?, state: String?, outfit: kotlinx.serialization.json.JsonElement?, dark: Boolean = true): Drawing =
+        figureAt(def, color, state, outfit, dark, null, null)
+
+    /**
+     * A bot's mark as Android's BotFigure draws it at [seconds] on the clock (null: still, with reduced motion): a head
+     * where its state's movement is then (a blink, a working face), a tile's ring turned as far as it has; and a tile
+     * part of the way through the move of a change of state ([moment], from [FigureDef.moment]; null: none).
+     */
+    fun figureAt(def: FigureDef, color: String?, state: String?, outfit: kotlinx.serialization.json.JsonElement?, dark: Boolean, seconds: Double?, moment: Moment?): Drawing {
         val tones = tones(def, color, dark)
         val hat = def.wears(outfit)
         val ops = mutableListOf<Op>()
         val tile = def.tile
-        if (tile != null) tile(tile, hat, tones, def.signal(state), def.box, ops)
-        else head(def, def.face(state), def.layers(state), hat, tones, ops)
-        return Drawing(listOf(0f, 0f, def.box.first, def.box.second), def.opacity(state), ops)
+        if (tile != null) tile(tile, hat, tones, def.signal(state), def.box, ops, seconds, moment)
+        else head(def, def.face(state), def.layers(state, seconds), hat, tones, ops)
+        return Drawing(listOf(0f, 0f, def.box.first, def.box.second), moment?.opacity ?: def.opacity(state), ops)
     }
+
+    /**
+     * Whether a mark in [state] moves while it stays in it, so it needs a clock: a tile whose state turns a ring, a head
+     * whose state has a movement (an idle head between its blinks asks for none: [FigureDef.nextMove]).
+     */
+    fun moves(def: FigureDef, state: String?): Boolean =
+        if (def.tile != null) def.signal(state)?.ring != null else def.nextMove(state, 0.0) != null
+
+    /** How long a tile moves after its bot's state changes, in seconds (0: it doesn't, as a head or a tile without motion). */
+    fun changeSeconds(def: FigureDef): Double = def.tile?.motion?.longest ?: 0.0
 
     /**
      * A bot's picture for where a notification or the home-screen widget shows it: its mark in the default state, framed
@@ -69,19 +90,47 @@ object FigurePaint {
         return Tones(main, FigureDef.deep(main, dark), def.white, def.ink)
     }
 
-    private fun tile(t: FigureTile, icon: List<Mark>, tones: Tones, signal: Signal?, box: Pair<Float, Float>, ops: MutableList<Op>) {
+    /**
+     * The tile, as Android's drawTile: its ring turned as far as [seconds] says (null: still, from the top), and part of
+     * the way through [moment] (the old ring or dot going, the new one coming, the pulse, the check of a run that ended well).
+     */
+    private fun tile(t: FigureTile, icon: List<Mark>, tones: Tones, signal: Signal?, box: Pair<Float, Float>, ops: MutableList<Op>, seconds: Double? = null, moment: Moment? = null) {
         val r = t.rect
+        val m = moment ?: Moment()
+        val motion = t.motion
         ops += Op.RoundRect(r[0], r[1], r[2], r[3], r[4], t.muted(tones.main))
-        marks(icon, Tones(t.ink, t.ink, t.ink, t.ink), ops)
+        if (m.icon > 0f) marks(icon, Tones(t.ink, t.ink, t.ink, t.ink), ops, m.icon)
+        if (m.checkAlpha > 0f && motion != null && m.check > 0f) {
+            val steps = motion.check.mapIndexed { i, (x, y) -> Step(if (i == 0) 'M' else 'L', floatArrayOf(x, y)) }
+            ops += Op.Shape(steps, t.ink, stroke = motion.doneWidth, alpha = m.checkAlpha, trim = m.check)
+        }
         val d = t.dot
-        signal?.dot?.let { dot ->
-            ops += Op.Circle(d[0], d[1], d[2] + d[3], 0, cut = true) // the gap: what is behind shows through
-            ops += Op.Circle(d[0], d[1], d[2], dot)
+        // A dot, cut out of what is behind the tile: as large as [grow], or as strong as [grow] when it only fades.
+        fun dotAt(color: Int, grow: Float) {
+            val k = if (m.dotFades) 1f else grow
+            val a = if (m.dotFades) grow else 1f
+            if (k <= 0f || a <= 0f) return
+            val scaled = k != 1f
+            if (scaled) ops += Op.Push(k, 0f, 0f, k, d[0] * (1 - k), d[1] * (1 - k))
+            ops += Op.Circle(d[0], d[1], d[2] + d[3], 0, cut = true, alpha = a) // the gap: what is behind shows through
+            ops += Op.Circle(d[0], d[1], d[2], color, alpha = a)
+            if (scaled) ops += Op.Pop
         }
-        signal?.ring?.let { ring ->
-            // Still: the arc starts at the top, as the web page draws it before it turns.
-            ops += Op.Arc(box.first / 2, box.second / 2, t.ringR, -90f, t.ringArc * 360f, ring, t.ringWidth)
+        val dot = signal?.dot
+        if (dot != null) dotAt(dot, m.dot)
+        m.dotWasColor?.takeIf { m.dotWas > 0f }?.let { dotAt(it, m.dotWas) }
+        val pulse = m.pulse
+        if (dot != null && pulse != null && motion != null && pulse > 0f) {
+            // One thin circle in the dot's colour, from the dot outwards, fading as it goes.
+            ops += Op.Circle(d[0], d[1], d[2] * (1 + (motion.pulseGrow - 1) * pulse), dot, stroke = motion.pulseWidth, alpha = 0.8f * (1 - pulse))
         }
+        // Still, the arc starts at the top, as the web page draws it before it turns.
+        val turn = if (seconds == null) 0.0 else (seconds % t.ringSeconds) / t.ringSeconds * 360.0
+        fun ringOf(color: Int, alpha: Float) {
+            if (alpha > 0f) ops += Op.Arc(box.first / 2, box.second / 2, t.ringR, (-90.0 + turn).toFloat(), t.ringArc * 360f, color, t.ringWidth, alpha)
+        }
+        signal?.ring?.let { ringOf(it, m.ring) }
+        m.ringWasColor?.let { ringOf(it, m.ringWas) }
     }
 
     private fun head(def: FigureDef, face: Face?, layers: Layers?, hat: List<Mark>, tones: Tones, ops: MutableList<Op>) {
@@ -105,15 +154,15 @@ object FigurePaint {
         ops += Op.Pop
     }
 
-    private fun marks(marks: List<Mark>, tones: Tones, ops: MutableList<Op>) {
+    private fun marks(marks: List<Mark>, tones: Tones, ops: MutableList<Op>, alpha: Float = 1f) {
         for (m in marks) when (m) {
             is Mark.Disc -> {
-                m.fill?.let { ops += Op.Circle(m.x, m.y, m.r, tones.of(it)) }
-                m.stroke?.let { ops += Op.Circle(m.x, m.y, m.r, tones.of(it), stroke = m.width) }
+                m.fill?.let { ops += Op.Circle(m.x, m.y, m.r, tones.of(it), alpha = alpha) }
+                m.stroke?.let { ops += Op.Circle(m.x, m.y, m.r, tones.of(it), stroke = m.width, alpha = alpha) }
             }
             is Mark.Outline -> {
-                m.fill?.let { ops += Op.Shape(m.steps, tones.of(it)) }
-                m.stroke?.let { ops += Op.Shape(m.steps, tones.of(it), stroke = m.width) }
+                m.fill?.let { ops += Op.Shape(m.steps, tones.of(it), alpha = alpha) }
+                m.stroke?.let { ops += Op.Shape(m.steps, tones.of(it), stroke = m.width, alpha = alpha) }
             }
         }
     }

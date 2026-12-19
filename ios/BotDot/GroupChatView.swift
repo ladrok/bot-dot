@@ -228,7 +228,7 @@ struct MemberSide<Content: View>: View {
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
             if let figure {
-                FigureView(drawing: FigurePaint.shared.figure(def: figure, color: color, state: state, outfit: outfit, dark: Look.dark))
+                BotFigureView(def: figure, color: color, state: state, outfit: outfit, dark: Look.dark)
                     .frame(width: 28, height: 28).padding(.top, 16)
             }
             VStack(alignment: .leading, spacing: 4) {

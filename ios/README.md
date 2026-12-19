@@ -74,8 +74,10 @@ BotDot/           the app (app.botdot): the address and sign-in screens, Home (H
                   AnswerData, AnswerCharts, AnswerMedia; AnswerInputs: inputs, buttons, links and copy, with one Send,
                   posting the owner's own message in the newest reply's views, "Sent: …" or "Not sent" under an older
                   one; AnswerLive: a tile's live numbers; what is drawn and sent is the shared ViewDraw's and ViewForm's),
-                  bots drawn by FigureView, and tr(). Home's ⋯ menu opens Settings, Apps, each bot's
-                  settings and Feedback; Settings has Delete account
+                  bots drawn by FigureView, moving as Android's BotFigure (BotFigureView: a head blinks, works
+                  and waits, a tile's ring turns and a tile moves once for a change of state, the shared
+                  FigurePaint.figureAt; still with Reduce Motion), and tr(). Home's ⋯ menu opens Settings, Apps, each
+                  bot's settings and Feedback; Settings has Delete account
 BotDotNotify/     the notification service extension (app.botdot.notify): opens a push's seal (Seal.swift, CryptoKit) with the
                   key in the shared Keychain group (PushKey.swift) and shows botdot's words and buttons; no shared layer
 BotDotWidget/     the home-screen widget (app.botdot.widget, ADR 301): the heads that wait and the Chief's line, as the app

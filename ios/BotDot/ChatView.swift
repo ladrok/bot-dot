@@ -116,7 +116,7 @@ struct ChatView: View {
             Button { if beside?.toggle(botId) != true { settings = true } } label: {
                 HStack(spacing: 6) {
                     if let figure, let bot = model.state?.bot {
-                        FigureView(drawing: FigurePaint.shared.figure(def: figure, color: bot.color, state: bot.state, outfit: bot.outfit, dark: true))
+                        BotFigureView(def: figure, color: bot.color, state: bot.state, outfit: bot.outfit, dark: true)
                             .frame(width: 24, height: 24)
                     }
                     Text(model.state?.bot?.name ?? name).font(.headline).lineLimit(1)

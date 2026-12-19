@@ -77,7 +77,7 @@ struct ListColumn: View {
         } after: { EmptyView() }
         NavRow(name: state.chiefName, active: active == SettingsPanel.shared.CHIEF, shows: shows, tag: "nav-chief", action: ways.chief) {
             if let figure {
-                FigureView(drawing: FigurePaint.shared.figure(def: figure, color: ChiefColorKt.CHIEF_COLOR, state: state.chiefBusy ? "working" : "idle", outfit: FigureDef.companion.CHIEF, dark: Look.dark))
+                BotFigureView(def: figure, color: ChiefColorKt.CHIEF_COLOR, state: state.chiefBusy ? "working" : "idle", outfit: FigureDef.companion.CHIEF, dark: Look.dark)
             }
         } after: { UnreadDots(unread: Int(state.chiefUnread), color: ChiefColorKt.CHIEF_COLOR) }
         if let line = state.catchUp, !figures {

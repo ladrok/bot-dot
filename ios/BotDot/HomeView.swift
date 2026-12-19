@@ -651,6 +651,9 @@ struct HomeView: View {
                 NavigationStack(path: $path) { routed }
             }
         }
+        // The account's language changed (the feed's "hello", another app): every word is drawn again in it. What is open
+        // stays open (path is Home's), but the screens under it start again, as they would after a restart.
+        .id(home.state?.language ?? I18n.shared.language)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { window = $0 }
         // Back to the chat below them all: the Chief's row.
         .onChange(of: path.count) { _, count in if count == 0 { beside = nil; active = bottomRow } }

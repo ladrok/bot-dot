@@ -69,6 +69,9 @@ class HomeState(
      */
     var chiefFresh: String? = null
         internal set
+    /** The language Home is drawn in ([I18n.language]): what Home draws again when the account's language changes. */
+    var language: String = "en"
+        internal set
 
     /** The tab of Home's Today on the iPad's Home page (Settings.homeTab, kept on this device): Needs you or Activity. */
     var homeTab: HomeTab = HomeTab.NEEDS
@@ -332,8 +335,13 @@ class HomeStore(val api: Api) {
         override fun write(server: String, lastId: String?) { this.server = server; id = lastId }
     }
 
+    /** The language the feed last brought ([AccountSync]): Home is drawn again in it. */
+    private val languageNow = MutableStateFlow(I18n.language)
+
     init {
         scope.launch { feed.events.collect { store.handle(it) } }
+        // The account's language and Advanced, read again each time the feed connects and when another app changes the language, as on Android.
+        scope.launch { feed.events.collect { AccountSync.follow(api, it); languageNow.value = I18n.language } }
     }
 
     /** The owner's voice setup (ADR 328): whether the voice button is drawn, and Settings → Voice conversation. */
@@ -493,7 +501,7 @@ class HomeStore(val api: Api) {
     fun watch(onChange: (HomeState) -> Unit): Job = scope.launch {
         val parts = combine(store.bots.value, store.groups.value, store.recent.value, store.dashboard.value, store.version.value) { b, g, r, d, v -> listOf(b, g, r, d, v) }
         val signIn = api.session?.signInNeeded ?: MutableStateFlow(null)
-        val chief = combine(store.chief.value, store.chiefName, folded, homeTab, feed.state) { c, n, f, t, fs -> ChiefPart(c, n, f, t, fs == Feed.State.Retrying) }
+        val chief = combine(store.chief.value, store.chiefName, combine(folded, languageNow) { f, _ -> f }, homeTab, feed.state) { c, n, f, t, fs -> ChiefPart(c, n, f, t, fs == Feed.State.Retrying) }
         // The projects (a team chat's key waits on its team), the turns at work, the catch-up line's state and "Waiting on me".
         val projects = combine(store.version.value, store.projectList, store.company.value) { v, list, c -> Spaces.projects(v?.features, list, c?.company) }
         val needs = combine(store.needs.value, connects, tileTaps.words) { n, c, words -> Triple(n, c, words) }
@@ -506,7 +514,7 @@ class HomeStore(val api: Api) {
                 signInNeeded = s != null && s == api.baseUrl.trimEnd('/'), chiefName = n, chiefUnread = c?.unread ?: 0, chiefBusy = c?.busy == true, folded = f,
                 projects = m.projects, turnLines = m.turns, catchUpLine = c?.catchUp, kept = m.kept, waitingOnly = m.waitingOnly, cards = m.cards)
                 .also { it.unreachable = off }
-                .also { it.chiefFresh = c?.chats?.firstOrNull { chat -> chat.unread > 0 }?.id; it.homeTab = tab; it.asks = m.asks; it.connects = m.connects; it.tileWords = m.words }
+                .also { it.chiefFresh = c?.chats?.firstOrNull { chat -> chat.unread > 0 }?.id; it.homeTab = tab; it.language = languageNow.value; it.asks = m.asks; it.connects = m.connects; it.tileWords = m.words }
         }.collect { onChange(it) }
     }
 

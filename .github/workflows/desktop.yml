@@ -5,11 +5,10 @@
 # that run where they are built.
 #
 # When: on a pull request that changes the app or its workflows, and called by desktop-release.yml with the version
-# it releases. The update key is never here: the release workflow signs what these builds hand it, so a pull
-# request's code never reaches it. The only secrets are the Mac's Developer ID and the App Store Connect key that notarizes it (#1365,
-# docs/release-signing.md): only a
-# release on main sets `sign`, which gives the two Mac builds the release environment, and a pull request, which
-# passes no inputs, builds them signed ad hoc as before.
+# it releases. Nothing here is signed with a key of the project and no job holds a secret or an environment: the Mac
+# builds are signed ad hoc, and the release workflow signs what these builds hand it, the Mac's with the Developer ID
+# and all of them with the update key (#1365, #2447, docs/release-signing.md), so a pull request's code reaches
+# neither.
 name: Desktop
 
 on:
@@ -22,9 +21,6 @@ on:
     inputs:
       # The version the builds carry; a pull request builds tauri.conf.json's own.
       version: { type: string, default: '' }
-      # Sign the Mac builds with the Developer ID and have Apple notarize them. The release environment that holds it
-      # runs only for main, so desktop-release.yml sets it only there.
-      sign: { type: boolean, default: false }
 
 permissions:
   contents: read
@@ -40,8 +36,6 @@ env:
 jobs:
   build:
     runs-on: ${{ matrix.runner }}
-    # A signed release's Mac builds read the Developer ID from the release environment; every other build is in none.
-    environment: ${{ inputs.sign && startsWith(matrix.name, 'mac-') && 'release' || '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -118,54 +112,6 @@ jobs:
         if: matrix.check
         run: cargo test --locked
 
-      # The Developer ID (#1365, docs/release-signing.md): the certificate in a keychain of this run only, made here
-      # rather than by Tauri, as lima.sh signs limactl with it before Tauri's bundler starts, and the App Store Connect
-      # key of the iOS release, in a mode-0600 file, for notarization. Tauri signs the app with it (the hardened
-      # runtime, Entitlements.plist), has Apple notarize the .app and staples it; the step after the build does the
-      # same for the .dmg. Without the certificate the Mac build is signed ad hoc, as a pull request's is.
-      - name: Developer ID
-        if: inputs.sign && runner.os == 'macOS'
-        env:
-          P12: ${{ secrets.MAC_DEVELOPER_ID_P12 }}
-          P12_PASSWORD: ${{ secrets.MAC_DEVELOPER_ID_P12_PASSWORD }}
-          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
-          ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
-          KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
-        run: |
-          if [ -z "$P12" ]; then echo "No MAC_DEVELOPER_ID_P12 secret: the Mac build is signed ad hoc and macOS asks to Open Anyway."; exit 0; fi
-          for NAME in P12_PASSWORD TEAM_ID KEY_ID ISSUER_ID KEY; do
-            [ -n "${!NAME}" ] || { echo "MAC_DEVELOPER_ID_P12 is set, but the secret for $NAME is missing (docs/release-signing.md)" >&2; exit 1; }
-          done
-          KEYCHAIN="$RUNNER_TEMP/developer-id.keychain-db"
-          KEYCHAIN_PASSWORD="$(openssl rand -hex 24)"
-          (umask 077 && printf '%s' "$P12" | base64 --decode > "$RUNNER_TEMP/developer-id.p12")
-          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
-          echo "DEVELOPER_ID_KEYCHAIN=$KEYCHAIN" >> "$GITHUB_ENV"
-          security set-keychain-settings -lut 21600 "$KEYCHAIN"
-          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
-          security import "$RUNNER_TEMP/developer-id.p12" -k "$KEYCHAIN" -P "$P12_PASSWORD" -f pkcs12 -T /usr/bin/codesign
-          rm -f "$RUNNER_TEMP/developer-id.p12"
-          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
-          # codesign finds an identity only in a keychain of the search list.
-          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
-          IDENTITY="$(security find-identity -v -p codesigning "$KEYCHAIN" | sed -n "s/^ *[0-9]*) [0-9A-F]* \"\(Developer ID Application: .* ($TEAM_ID)\)\"$/\1/p" | head -1)"
-          if [ -z "$IDENTITY" ]; then
-            echo "The .p12 holds no Developer ID Application certificate of team $TEAM_ID:" >&2
-            security find-identity -v -p codesigning "$KEYCHAIN" >&2
-            exit 1
-          fi
-          KEY_PATH="$RUNNER_TEMP/AuthKey_$KEY_ID.p8"
-          (umask 077 && printf '%s\n' "$KEY" > "$KEY_PATH")
-          {
-            echo "APPLE_SIGNING_IDENTITY=$IDENTITY"
-            echo "APPLE_API_KEY=$KEY_ID"
-            echo "APPLE_API_ISSUER=$ISSUER_ID"
-            echo "APPLE_API_KEY_PATH=$KEY_PATH"
-            echo "MAC_SIGNED=true"
-          } >> "$GITHUB_ENV"
-          echo "Signing with \"$IDENTITY\" and notarizing."
-
       - name: Version
         env:
           VERSION: ${{ inputs.version }}
@@ -190,21 +136,9 @@ jobs:
           done
           exit 1
 
-      # Tauri notarized and stapled the .app, and signs the .dmg but leaves it to this: Apple notarizes the outer one
-      # too, so a downloaded .dmg opens without asking anyone online. Then what Gatekeeper checks on a downloaded copy.
-      - name: Notarize the .dmg
-        if: env.MAC_SIGNED == 'true'
-        run: |
-          BUNDLE="target/${{ matrix.target }}/release/bundle"
-          DMG="$(ls "$BUNDLE"/dmg/botdot_"$VERSION"_*.dmg)"
-          xcrun notarytool submit "$DMG" --key "$APPLE_API_KEY_PATH" --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER" --wait --timeout 30m
-          xcrun stapler staple "$DMG"
-          codesign --verify --deep --strict --verbose=2 "$BUNDLE/macos/botdot.app"
-          spctl --assess --type execute --verbose=2 "$BUNDLE/macos/botdot.app"
-          spctl --assess --type open --context context:primary-signature --verbose=2 "$DMG"
-
       # Named for the people who download them. The Mac's .app goes as a .tar.gz made here, which keeps its
-      # permissions: the updater installs it, and the release workflow signs it.
+      # permissions: the updater installs it, and the release workflow signs it with the Developer ID and the update
+      # key.
       - name: Collect
         run: |
           OUT="$GITHUB_WORKSPACE/out"
@@ -217,8 +151,6 @@ jobs:
             mac-*)
               cp "$BUNDLE"/dmg/botdot_"$VERSION"_*.dmg "$OUT/botdot-$VERSION-${{ matrix.name }}.dmg"
               tar -czf "$OUT/botdot-$VERSION-${{ matrix.name }}.app.tar.gz" -C "$BUNDLE/macos" botdot.app
-              # For the release notes (desktop/notes.js): this Mac's build needs no Open Anyway.
-              [ "$MAC_SIGNED" != true ] || touch "$OUT/${{ matrix.name }}.signed"
               ;;
             linux-*)
               cp "$BUNDLE"/appimage/botdot_"$VERSION"_*.AppImage "$OUT/botdot-$VERSION-${{ matrix.name }}.AppImage"
@@ -227,13 +159,6 @@ jobs:
               ;;
           esac
           ls -l "$OUT"
-
-      # The runner is thrown away, but the certificate and the key go first.
-      - name: Forget the Developer ID
-        if: always() && env.DEVELOPER_ID_KEYCHAIN != ''
-        run: |
-          security delete-keychain "$DEVELOPER_ID_KEYCHAIN" || true
-          rm -f "$RUNNER_TEMP"/AuthKey_*.p8
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

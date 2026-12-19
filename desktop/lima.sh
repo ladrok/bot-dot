@@ -24,18 +24,5 @@ if [ "$(cat lima/version 2>/dev/null)" != "$VERSION $ARCH" ]; then
   echo "$VERSION $ARCH" > lima/version
 fi
 
-# Lima's release signs limactl ad hoc, and Tauri signs only its own binaries, but Apple notarizes no app with a binary
-# inside that is not signed with a Developer ID. A build signed with one (desktop.yml sets APPLE_SIGNING_IDENTITY, #1365)
-# signs limactl with it too, with the hardened runtime and a timestamp, keeping Lima's own entitlements (virtualization
-# among them). A build signed ad hoc keeps Lima's signature.
-case "${APPLE_SIGNING_IDENTITY:--}" in
-  -) ;;
-  *)
-    PLIST="$(mktemp)"
-    codesign --display --entitlements - --xml lima/bin/limactl > "$PLIST"
-    ENTITLEMENTS=""
-    [ ! -s "$PLIST" ] || ENTITLEMENTS="$PLIST"
-    codesign --force --options runtime --timestamp ${ENTITLEMENTS:+--entitlements "$ENTITLEMENTS"} --sign "$APPLE_SIGNING_IDENTITY" lima/bin/limactl
-    rm -f "$PLIST"
-    ;;
-esac
+# Lima's release signs limactl ad hoc, and so it stays here: a release on main signs it again with the Developer ID,
+# keeping its entitlements (virtualization among them), when it signs the whole app (desktop-release.yml, #2447).

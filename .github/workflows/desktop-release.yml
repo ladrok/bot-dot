@@ -1,6 +1,6 @@
-# Releases the desktop app (ADR 137, #883): builds it for Windows, Mac and Linux (desktop.yml, ADR 170), on main with the
-# Mac builds signed with the Developer ID and notarized by Apple (#1365, docs/release-signing.md), signs what the updater
-# installs with the update key (secrets TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD), and
+# Releases the desktop app (ADR 137, #883): builds it for Windows, Mac and Linux (desktop.yml, ADR 170), on main signs
+# the Mac builds with the Developer ID and has Apple notarize them (#1365, #2447, docs/release-signing.md), signs what
+# the updater installs with the update key (secrets TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD), and
 # publishes a GitHub Release "botdot for desktop <version>" with the installers and the updater's manifest. The
 # release `desktop-latest` keeps the newest installers under fixed names, for the README's download links, and the
 # manifest the installed apps read (tauri.conf.json, plugins.updater).
@@ -9,6 +9,10 @@
 # runs it by hand (Actions → Desktop release → Run workflow, on main), and on a tag desktop-v<version> on a commit of
 # main. A merge to main releases nothing. A nightly or a run by hand releases <major>.<minor> of tauri.conf.json's
 # version and this workflow's run number; a tag releases its own version, which must be newer than the last.
+#
+# Secrets: the six builds hold none (desktop.yml is called without `secrets:`). The mac-sign job runs in the protected
+# release environment (main only) and reads only the Developer ID and the App Store Connect key; the publish job reads
+# only the update key.
 name: Desktop release
 
 on:
@@ -69,18 +73,187 @@ jobs:
           if [ -n "$CHANGED" ]; then newer; release "Changed since $TAG: $(printf '%s ' $CHANGED)" true; fi
           release "Nothing in desktop/ changed since $TAG: no release tonight." false
 
-  # The checks and the six builds; nothing is published when one fails.
+  # The checks and the six builds; nothing is published when one fails. The Mac's come signed ad hoc.
   build:
     needs: plan
     if: needs.plan.outputs.release == 'true'
     uses: ./.github/workflows/desktop.yml
     with:
       version: ${{ needs.plan.outputs.version }}
-      # The release environment, which holds the Developer ID, runs only for main: a tag's Mac builds are signed ad hoc.
-      sign: ${{ github.ref == 'refs/heads/main' }}
 
-  publish:
+  # The Developer ID (#1365, #2447, docs/release-signing.md): each Mac build's .app signed again, inside out, with the
+  # hardened runtime and a timestamp (limactl in its Resources with Lima's own entitlements, the app with
+  # Entitlements.plist), notarized by Apple and stapled; then the .dmg made again around it, signed, notarized and
+  # stapled; and the .app.tar.gz the updater installs made again from the stapled .app, so the update key in publish
+  # signs what is shipped. Here and not in desktop.yml: a called workflow gets no secret, the environment's included,
+  # unless its caller hands them over, and `secrets: inherit` would hand the builds the update key as well. The release
+  # environment runs only for main, so a tag's release stays signed ad hoc and its notes say Open Anyway.
+  mac-sign:
     needs: [plan, build]
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-latest
+    environment: release
+    strategy:
+      matrix:
+        build: [mac-apple-silicon, mac-intel]
+    outputs:
+      # Both Mac builds read the same secrets: both are signed, or neither is.
+      signed: ${{ steps.developer-id.outputs.signed }}
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      BUILD: ${{ matrix.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: desktop/src-tauri/Entitlements.plist
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: desktop-${{ matrix.build }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: unsigned
+
+      # The certificate in a keychain of this run only, with a random password, and the App Store Connect key of the iOS
+      # release in a mode-0600 file. Without the certificate the release goes out signed ad hoc, as before, and says so.
+      - name: Developer ID
+        id: developer-id
+        env:
+          P12: ${{ secrets.MAC_DEVELOPER_ID_P12 }}
+          P12_PASSWORD: ${{ secrets.MAC_DEVELOPER_ID_P12_PASSWORD }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
+        run: |
+          if [ -z "$P12" ]; then echo "::warning::No MAC_DEVELOPER_ID_P12 secret: the Mac build is signed ad hoc and macOS asks to Open Anyway."; exit 0; fi
+          for NAME in P12_PASSWORD TEAM_ID KEY_ID ISSUER_ID KEY; do
+            [ -n "${!NAME}" ] || { echo "MAC_DEVELOPER_ID_P12 is set, but the secret for $NAME is missing (docs/release-signing.md)" >&2; exit 1; }
+          done
+          KEYCHAIN="$RUNNER_TEMP/developer-id.keychain-db"
+          KEYCHAIN_PASSWORD="$(openssl rand -hex 24)"
+          (umask 077 && printf '%s' "$P12" | base64 --decode > "$RUNNER_TEMP/developer-id.p12")
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          echo "DEVELOPER_ID_KEYCHAIN=$KEYCHAIN" >> "$GITHUB_ENV"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/developer-id.p12" -k "$KEYCHAIN" -P "$P12_PASSWORD" -f pkcs12 -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/developer-id.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
+          # codesign finds an identity only in a keychain of the search list.
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          IDENTITY="$(security find-identity -v -p codesigning "$KEYCHAIN" | sed -n "s/^ *[0-9]*) [0-9A-F]* \"\(Developer ID Application: .* ($TEAM_ID)\)\"$/\1/p" | head -1)"
+          if [ -z "$IDENTITY" ]; then
+            echo "The .p12 holds no Developer ID Application certificate of team $TEAM_ID:" >&2
+            security find-identity -v -p codesigning "$KEYCHAIN" >&2
+            exit 1
+          fi
+          KEY_PATH="$RUNNER_TEMP/AuthKey_$KEY_ID.p8"
+          (umask 077 && printf '%s\n' "$KEY" > "$KEY_PATH")
+          {
+            echo "IDENTITY=$IDENTITY"
+            echo "API_KEY_ID=$KEY_ID"
+            echo "API_ISSUER=$ISSUER_ID"
+            echo "API_KEY_PATH=$KEY_PATH"
+            echo "MAC_SIGNED=true"
+          } >> "$GITHUB_ENV"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+          echo "Signing with \"$IDENTITY\" and notarizing."
+
+      # Inside out, then the .app notarized by Apple and stapled; the .dmg as Tauri made it (its window, its background,
+      # the Applications link) made again around the signed .app, under the same volume name, which its layout names,
+      # then signed, notarized and stapled itself, so a downloaded .dmg opens without asking anyone online; and the
+      # .app.tar.gz, as desktop.yml makes it, from the stapled .app. Apple's answer is read from notarytool's JSON, as
+      # `--wait` ends with status 0 for an Invalid submission too; a refused one prints Apple's log, which names each
+      # file it refused and why.
+      - name: Sign and notarize
+        if: env.MAC_SIGNED == 'true'
+        run: |
+          notarize() {
+            xcrun notarytool submit "$1" --key "$API_KEY_PATH" --key-id "$API_KEY_ID" --issuer "$API_ISSUER" --wait --timeout 30m --output-format json > "$RUNNER_TEMP/notary.json" || true
+            cat "$RUNNER_TEMP/notary.json"; echo
+            STATUS="$(plutil -extract status raw -o - "$RUNNER_TEMP/notary.json" 2>/dev/null || true)"
+            ID="$(plutil -extract id raw -o - "$RUNNER_TEMP/notary.json" 2>/dev/null || true)"
+            echo "notarytool: the $2 is ${STATUS:-not submitted}"
+            if [ "$STATUS" != Accepted ]; then
+              [ -z "$ID" ] || xcrun notarytool log "$ID" --key "$API_KEY_PATH" --key-id "$API_KEY_ID" --issuer "$API_ISSUER" >&2
+              exit 1
+            fi
+          }
+          WORK="$RUNNER_TEMP/app"
+          OUT="$GITHUB_WORKSPACE/signed"
+          mkdir -p "$WORK" "$OUT"
+
+          # The .app. codesign refuses a bundle whose files carry extended attributes (Finder info, quarantine).
+          tar -xzf "unsigned/botdot-$VERSION-$BUILD.app.tar.gz" -C "$WORK"
+          APP="$WORK/botdot.app"
+          xattr -cr "$APP"
+          # Every Mach-O file but the app's own, each keeping the entitlements it has (Lima's limactl, in Resources,
+          # its virtualization one); then the app, with Entitlements.plist, which seals them all.
+          MAIN="$APP/Contents/MacOS/$(plutil -extract CFBundleExecutable raw -o - "$APP/Contents/Info.plist")"
+          find "$APP/Contents" -type f ! -path "$MAIN" | while read -r FILE; do
+            case "$(file -b "$FILE")" in Mach-O*) ;; *) continue ;; esac
+            PLIST="$(mktemp)"
+            codesign --display --entitlements - --xml "$FILE" > "$PLIST" 2>/dev/null || true
+            ENTITLEMENTS=""
+            [ ! -s "$PLIST" ] || ENTITLEMENTS="$PLIST"
+            echo "Signing ${FILE#"$WORK/"}${ENTITLEMENTS:+, keeping its entitlements}"
+            codesign --force --options runtime --timestamp ${ENTITLEMENTS:+--entitlements "$ENTITLEMENTS"} --sign "$IDENTITY" "$FILE"
+            rm -f "$PLIST"
+          done
+          codesign --force --options runtime --timestamp --entitlements desktop/src-tauri/Entitlements.plist --sign "$IDENTITY" "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          codesign --display --verbose=2 "$APP" 2>&1 | grep -E '^(Authority|TeamIdentifier|Timestamp|Runtime Version)='
+          ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/botdot.zip"
+          notarize "$RUNNER_TEMP/botdot.zip" .app
+          xcrun stapler staple "$APP"
+          xcrun stapler validate "$APP"
+          spctl --assess --type execute --verbose=2 "$APP"
+
+          # The .dmg.
+          DMG="$OUT/botdot-$VERSION-$BUILD.dmg"
+          MOUNT="$RUNNER_TEMP/dmg"
+          STAGE="$RUNNER_TEMP/stage"
+          mkdir -p "$MOUNT"
+          hdiutil attach -nobrowse -noautoopen -readonly -mountpoint "$MOUNT" "unsigned/botdot-$VERSION-$BUILD.dmg"
+          VOLUME="$(diskutil info -plist "$MOUNT" | plutil -extract VolumeName raw -o - -)"
+          ditto "$MOUNT" "$STAGE"
+          hdiutil detach "$MOUNT"
+          rm -rf "$STAGE/.fseventsd" "$STAGE/.Trashes"
+          [ -d "$STAGE/botdot.app" ] || { echo "The .dmg holds no botdot.app:" >&2; ls -la "$STAGE" >&2; exit 1; }
+          rm -rf "$STAGE/botdot.app"
+          ditto "$APP" "$STAGE/botdot.app"
+          hdiutil create -volname "$VOLUME" -srcfolder "$STAGE" -fs HFS+ -format UDZO -ov "$DMG"
+          codesign --force --timestamp --sign "$IDENTITY" "$DMG"
+          notarize "$DMG" .dmg
+          xcrun stapler staple "$DMG"
+          xcrun stapler validate "$DMG"
+          spctl --assess --type open --context context:primary-signature --verbose=2 "$DMG"
+
+          # What the updater installs, and for the release notes (desktop/notes.js) that this Mac's build needs no
+          # Open Anyway.
+          COPYFILE_DISABLE=1 tar -czf "$OUT/botdot-$VERSION-$BUILD.app.tar.gz" -C "$WORK" botdot.app
+          touch "$OUT/$BUILD.signed"
+          ls -l "$OUT"
+
+      # The runner is thrown away, but the certificate and the key go first.
+      - name: Forget the Developer ID
+        if: always() && env.DEVELOPER_ID_KEYCHAIN != ''
+        run: |
+          security delete-keychain "$DEVELOPER_ID_KEYCHAIN" || true
+          rm -f "$RUNNER_TEMP"/AuthKey_*.p8
+
+      # Named apart from desktop.yml's, so publish takes these in place of the unsigned ones.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: env.MAC_SIGNED == 'true'
+        with:
+          name: signed-${{ matrix.build }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: signed/
+          if-no-files-found: error
+
+  # A tag's release has no mac-sign (skipped); a failed one stops the release rather than ship the ad hoc Mac build.
+  publish:
+    needs: [plan, build, mac-sign]
+    if: always() && needs.build.result == 'success' && (needs.mac-sign.result == 'success' || needs.mac-sign.result == 'skipped')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -94,8 +267,29 @@ jobs:
           path: dist
           merge-multiple: true
 
-      # What the updater installs is signed with the update key; of the installers a person downloads first, only the
-      # Mac's is signed (with the Developer ID, when the release environment holds it).
+      # The Mac builds signed with the Developer ID, in place of desktop.yml's ad hoc ones, which a tag's release and a
+      # release without the certificate keep.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.mac-sign.outputs.signed == 'true'
+        with:
+          pattern: signed-mac-*-${{ github.run_id }}-${{ github.run_attempt }}
+          path: signed
+          merge-multiple: true
+      - name: Take the signed Mac builds
+        if: needs.mac-sign.outputs.signed == 'true'
+        run: |
+          for BUILD in mac-apple-silicon mac-intel; do
+            for FILE in "botdot-$VERSION-$BUILD.dmg" "botdot-$VERSION-$BUILD.app.tar.gz" "$BUILD.signed"; do
+              [ -f "signed/$FILE" ] || { echo "The signed Mac builds lack $FILE" >&2; exit 1; }
+              cp -f "signed/$FILE" "dist/$FILE"
+            done
+          done
+          ls -l dist
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+
+      # What the updater installs is signed with the update key, the Mac's .app.tar.gz as mac-sign made it again; of the
+      # installers a person downloads first, only the Mac's is signed (with the Developer ID, by mac-sign).
       - name: Sign the updates
         working-directory: dist
         env:

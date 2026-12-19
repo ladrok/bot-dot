@@ -42,10 +42,10 @@ class HomeStoreTest {
     }
 
     @Test fun theChiefsDraftsAreThisAccountsOnePerConversation() {
-        var token: String? = "first"
+        var kept: String? = "first"
         val session = Session(object : Session.Keep {
-            override fun read(server: String) = token
-            override fun write(server: String, token: String?) { this.token = token }
+            override fun read(server: String) = kept
+            override fun write(server: String, token: String?) { kept = token }
         })
         val home = HomeStore(Api("https://127.0.0.1:9", session))
         home.chief("c1").leave("Half a plan")

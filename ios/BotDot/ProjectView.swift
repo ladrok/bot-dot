@@ -738,7 +738,7 @@ struct TeamReportRow: View {
     }
 }
 
-/// A list of bots to pick from, with Add: Add bot's and a team's "+".
+/// A list of bots to pick from, with a search past eight of them, and Add: Add bot's and a team's "+".
 struct BotPickerView: View {
     let title: String
     let bots: [Bot]
@@ -747,12 +747,19 @@ struct BotPickerView: View {
     var onNewBot: (() -> Void)? = nil
     let done: ([String]) -> Void
     @State private var picked: [String] = []
+    @State private var query = ""
     @Environment(\.dismiss) private var dismiss
+
+    /// Whether the picker has a search field: past eight bots, as the group pickers (the shared GroupMaker.searches).
+    var searches: Bool { GroupMaker.shared.searches(count: Int32(bots.count)) }
+
+    /// The rows for [query]: the bots whose name holds it, in any case (the shared GroupMaker.matching).
+    func rows(_ query: String) -> [Bot] { GroupMaker.shared.matching(bots: bots, query: query) }
 
     var body: some View {
         NavigationStack {
             List {
-                ForEach(bots, id: \.id) { b in
+                ForEach(rows(query), id: \.id) { b in
                 Button {
                     if let i = picked.firstIndex(of: b.id) { picked.remove(at: i) } else { picked.append(b.id) }
                 } label: {
@@ -773,6 +780,7 @@ struct BotPickerView: View {
                         .accessibilityIdentifier("new-bot")
                 }
             }
+            .modifier(PickerSearch(shows: searches, query: $query))
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

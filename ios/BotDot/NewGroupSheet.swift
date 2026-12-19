@@ -63,8 +63,9 @@ struct NewGroupSheet: View {
     }
 }
 
-/// The picker of bots' search field (New group, Add a bot), as Android's BotPicker: only past eight bots
-/// ([GroupMaker.searches]), filtering the rows by name; a ticked bot stays ticked while it is filtered out.
+/// The picker of bots' search field (New group, Add a bot, a project's Add bot and Add to {team}), as Android's
+/// BotPicker: only past eight bots ([GroupMaker.searches]), filtering the rows by name; a ticked bot stays ticked while
+/// it is filtered out.
 struct PickerSearch: ViewModifier {
     let shows: Bool
     @Binding var query: String

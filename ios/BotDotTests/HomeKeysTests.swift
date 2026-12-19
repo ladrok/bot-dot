@@ -77,7 +77,7 @@ final class HomeKeysTests: XCTestCase {
         let row = PanelRow(key: ada, state: s, figure: nil, shows: .all, active: false, number: 3) {}.frame(width: 300)
         XCTAssertNotNil(ImageRenderer(content: row).cgImage)
         let list = ListColumn(state: s, figure: nil, shows: .all, active: nil, error: nil, rooms: nil,
-                              ways: .init(board: {}, chief: {}, needs: {}, rooms: {}, catchUp: { _ in }, open: { _ in }, fold: { _ in }, drop: nil, waiting: { _ in }))
+                              ways: .init(board: {}, chief: {}, chiefChat: { _ in }, needs: {}, rooms: {}, catchUp: { _ in }, open: { _ in }, fold: { _ in }, drop: nil, waiting: { _ in }))
             .hardwareKeys(on: true, state: s, searching: false, open: { _ in }, chief: {}, search: {})
             .frame(width: 300, height: 600)
         XCTAssertNotNil(ImageRenderer(content: list).cgImage)
@@ -104,7 +104,7 @@ final class HardwareKeysShots: XCTestCase {
         let state = HomeState(bots: bots, groups: [], recent: [], dashboard: nil, version: nil, waiting: [], lines: [:], error: nil, signInNeeded: false,
                               chiefName: "Chief of Staff", chiefUnread: 0, chiefBusy: false, folded: [], projects: [], turnLines: [:], catchUpLine: nil,
                               kept: CatchUp.Kept(front: nil, on: false, done: ""), waitingOnly: false, cards: nil)
-        let none = ListColumn.Ways(board: {}, chief: {}, needs: {}, rooms: {}, catchUp: { _ in }, open: { _ in }, fold: { _ in }, drop: nil, waiting: { _ in })
+        let none = ListColumn.Ways(board: {}, chief: {}, chiefChat: { _ in }, needs: {}, rooms: {}, catchUp: { _ in }, open: { _ in }, fold: { _ in }, drop: nil, waiting: { _ in })
         for scheme in [UIUserInterfaceStyle.light, .dark] {
             window.overrideUserInterfaceStyle = scheme
             window.rootViewController = UIHostingController(rootView: NavigationStack {

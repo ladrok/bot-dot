@@ -1701,5 +1701,7 @@
   "Width of the list": "Szerokość listy",
   "All tiles": "Wszystkie kafelki",
   "Activity": "Aktywność",
-  "No runs today yet.": "Dziś jeszcze brak przebiegów"
+  "No runs today yet.": "Dziś jeszcze brak przebiegów",
+  "Move up": "Przesuń wyżej",
+  "Move down": "Przesuń niżej"
 }

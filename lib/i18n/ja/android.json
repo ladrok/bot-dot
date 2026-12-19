@@ -793,5 +793,7 @@
   "Home": "ホーム",
   "Tiles on home": "ホームのタイル",
   "Today": "今日",
-  "Needs you": "対応待ち"
+  "Needs you": "対応待ち",
+  "Move up": "上へ移動",
+  "Move down": "下へ移動"
 }

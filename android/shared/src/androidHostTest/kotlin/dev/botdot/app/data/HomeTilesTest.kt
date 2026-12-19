@@ -35,6 +35,17 @@ class HomeTilesTest {
         assertEquals(listOf("g", "cpu", "led"), HomeTiles.move(listOf("led", "g", "cpu"), "led", "cpu"))
         assertEquals(listOf("led", "g"), HomeTiles.move(listOf("led", "g"), "led", "nope"))
     }
+
+    @Test fun steppedOnePlaceByAScreenReadersAction() {
+        val on = listOf("led", "g", "cpu")
+        assertEquals(listOf("g", "led", "cpu"), HomeTiles.step(on, "g", -1))
+        assertEquals(listOf("led", "cpu", "g"), HomeTiles.step(on, "g", 1))
+        assertEquals("the first goes no higher", on, HomeTiles.step(on, "led", -1))
+        assertEquals("the last goes no lower", on, HomeTiles.step(on, "cpu", 1))
+        assertEquals("a tile not on home", on, HomeTiles.step(on, "w", 1))
+        assertEquals(listOf(false, true, true), on.map { HomeTiles.canStep(on, it, -1) })
+        assertEquals(listOf(true, true, false), on.map { HomeTiles.canStep(on, it, 1) })
+    }
 }
 
 /** The bot a tile of Home belongs to, whose head the tile shows (ADR 283). */

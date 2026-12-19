@@ -1679,5 +1679,7 @@
   "Width of the list": "Breite der Liste",
   "All tiles": "Alle Kacheln",
   "Activity": "Aktivität",
-  "No runs today yet.": "Heute noch keine Durchläufe"
+  "No runs today yet.": "Heute noch keine Durchläufe",
+  "Move up": "Nach oben",
+  "Move down": "Nach unten"
 }

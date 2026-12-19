@@ -38,6 +38,19 @@ class HomeTilesDeskTest {
         assertEquals(1, desk.state.value.noticeCount)
     }
 
+    @Test fun aStepMovesARowOnePlaceAndSavesAtOnce() = runTest {
+        val server = FakeServer { 200 to "{}" }
+        val store = Store(backgroundScope, MutableStateFlow(null))
+        store.dashboard.set(Dashboard(tiles = tiles, home = listOf("led", "g")))
+        val desk = HomeTilesDesk(backgroundScope, server.api, store)
+        runCurrent()
+        desk.step("g", -1)
+        assertEquals(listOf("g", "led"), desk.state.value.on.map { it.id })
+        assertEquals(listOf("""{"home":["g","led"]}"""), server.posts().map { it.body })
+        desk.step("g", -1)
+        assertEquals(1, server.posts().size, "already first: nothing to save")
+    }
+
     @Test fun aChangeOfTheBoardsListFromElsewhereTakesThePlaceOfTheRows() = runTest {
         val store = Store(backgroundScope, MutableStateFlow(null))
         store.dashboard.set(Dashboard(tiles = tiles, home = listOf("led")))

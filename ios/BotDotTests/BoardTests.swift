@@ -53,12 +53,16 @@ final class BoardTests: XCTestCase {
         model.start()
         defer { model.stop() }
         try await Task.sleep(for: .milliseconds(300))
-        let json = #"{"tiles":[{"id":"led","title":"LED strip"},{"id":"g","title":"Servers"},{"id":"w","title":"Disk","approved":false}],"home":["led"]}"#
+        let json = #"{"tiles":[{"id":"led","title":"LED strip"},{"id":"cpu","title":"CPU"},{"id":"g","title":"Servers"},{"id":"w","title":"Disk","approved":false}],"home":["led","cpu"]}"#
         let dash = Api.companion.JSON.decodeFromString(deserializer: Dashboard.companion.serializer(), string: json) as! Dashboard
         home.store.dashboard.set(v: dash)
         for _ in 0..<250 where model.state?.on.isEmpty != false { try await Task.sleep(for: .milliseconds(20)) }
-        XCTAssertEqual(model.state?.on.map(\.title), ["LED strip"], "on home first, in their order")
+        XCTAssertEqual(model.state?.on.map(\.title), ["LED strip", "CPU"], "on home first, in their order")
         XCTAssertEqual(model.state?.rest.map(\.title), ["Servers"], "then the other approved tiles")
+        // VoiceOver's "Move up" and "Move down" (#2197), as Android's TalkBack: none past an end.
+        XCTAssertEqual(model.steps("led").map(\.by), [1])
+        XCTAssertEqual(model.steps("cpu").map(\.by), [-1])
+        XCTAssertEqual(model.steps("g").map(\.by), [], "not on home")
         XCTAssertFalse(HomeTiles.shared.shows(features: []), "a botdot without home-tiles: no long press")
         XCTAssertTrue(HomeTiles.shared.shows(features: ["home-tiles"]))
     }

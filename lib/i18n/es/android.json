@@ -1974,5 +1974,7 @@
   "Width of the list": "Ancho de la lista",
   "All tiles": "Todos los mosaicos",
   "Activity": "Actividad",
-  "No runs today yet.": "Hoy aún no hay ejecuciones"
+  "No runs today yet.": "Hoy aún no hay ejecuciones",
+  "Move up": "Subir",
+  "Move down": "Bajar"
 }

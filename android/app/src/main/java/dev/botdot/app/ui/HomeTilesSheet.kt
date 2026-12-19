@@ -35,8 +35,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -47,8 +49,9 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /**
  * The tiles on home (#447): every approved tile of the Board, those on home first in their order with a handle, then
- * the rest. A tap checks or unchecks one, the handle drags a checked one to another place, and each change is saved
- * at once ([save]); the strip over the keys follows when the Board is read again.
+ * the rest. A tap checks or unchecks one, the handle drags a checked one to another place (TalkBack: "Move up" and
+ * "Move down", as the iPhone's VoiceOver), and each change is saved at once; the strip over the keys follows when the
+ * Board is read again. A drag on the strip itself is not offered: its long press opens this sheet (docs/decisions).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,6 +67,9 @@ internal fun HomeTilesSheet(desk: dev.botdot.app.data.HomeTilesDesk, onDismiss: 
     val rest = state.rest.map { it.id }
     LaunchedEffect(state.noticeCount) { state.notice?.takeIf { state.noticeCount > 0 }?.let { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show() } }
     fun toggle(id: String) { scope.launch { desk.toggle(id) } }
+    fun steps(id: String) = listOf(-1 to tr("Move up"), 1 to tr("Move down"))
+        .filter { (by, _) -> dev.botdot.app.data.HomeTiles.canStep(on, id, by) }
+        .map { (by, words) -> CustomAccessibilityAction(words) { scope.launch { desk.step(id, by) }; true } }
     val listState = rememberLazyListState()
     val reorder = rememberReorderableLazyListState(listState) { from, to ->
         val a = from.key as? String ?: return@rememberReorderableLazyListState
@@ -75,7 +81,7 @@ internal fun HomeTilesSheet(desk: dev.botdot.app.data.HomeTilesDesk, onDismiss: 
         LazyColumn(Modifier.fillMaxWidth().testTag(HOME_TILES), state = listState, contentPadding = PaddingValues(start = Space.s12, end = Space.s12, bottom = Space.s24)) {
             items(on, key = { it }) { id ->
                 ReorderableItem(reorder, key = id) { lifted ->
-                    HomeTileRow(titles[id].orEmpty(), checked = true, lifted = lifted, handle = Modifier.draggableHandle(
+                    HomeTileRow(titles[id].orEmpty(), checked = true, lifted = lifted, steps = steps(id), handle = Modifier.draggableHandle(
                         onDragStarted = { haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate) },
                         onDragStopped = { scope.launch { desk.drop() } },
                     )) { toggle(id) }
@@ -88,12 +94,12 @@ internal fun HomeTilesSheet(desk: dev.botdot.app.data.HomeTilesDesk, onDismiss: 
 }
 
 @Composable
-private fun HomeTileRow(title: String, checked: Boolean, lifted: Boolean = false, handle: Modifier? = null, onToggle: () -> Unit) {
+private fun HomeTileRow(title: String, checked: Boolean, lifted: Boolean = false, steps: List<CustomAccessibilityAction> = emptyList(), handle: Modifier? = null, onToggle: () -> Unit) {
     val p = LocalPaper.current
     Row(
         Modifier.fillMaxWidth().clip(Radius.small).background(if (lifted) p.sunk else p.panel)
             .clickable(role = Role.Checkbox, onClickLabel = if (checked) tr("Take off home") else tr("Put on home"), onClick = onToggle)
-            .semantics { contentDescription = "$title, " + if (checked) tr("on home") else tr("not on home") }
+            .semantics { contentDescription = "$title, " + if (checked) tr("on home") else tr("not on home"); if (steps.isNotEmpty()) customActions = steps }
             .padding(horizontal = Space.s12, vertical = Space.s12),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.s12),

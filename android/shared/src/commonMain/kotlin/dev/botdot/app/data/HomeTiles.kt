@@ -41,6 +41,13 @@ object HomeTiles {
         if (a < 0 || b < 0) return on
         return on.toMutableList().apply { add(b, removeAt(a)) }
     }
+
+    /** Whether [id] can go one place up ([by] -1) or down (+1): a screen reader's action, as the web's Alt and an arrow. */
+    fun canStep(on: List<String>, id: String, by: Int): Boolean = on.indexOf(id).let { it >= 0 && it + by in on.indices }
+
+    /** [id] one place up or down ([canStep]); unchanged at an end or when it is not on home. */
+    fun step(on: List<String>, id: String, by: Int): List<String> =
+        if (!canStep(on, id, by)) on else move(on, id, on[on.indexOf(id) + by])
 }
 
 /** One row of the tiles-on-home sheet: a Board tile and its title. */
@@ -87,6 +94,13 @@ class HomeTilesDesk(private val scope: CoroutineScope, private val api: Api, pri
 
     /** The order of the rows on home as [ids] (a whole list from a drag the phone did itself): shown, saved at [drop]. */
     fun order(ids: List<String>) { if (on != null && ids.toSet() == on!!.toSet()) { on = ids; publish() } }
+
+    /** A screen reader's "Move up" (-1) or "Move down" (+1) on a row on home ([HomeTiles.step]): saved at once. */
+    @Throws(Exception::class)
+    suspend fun step(id: String, by: Int) {
+        val now = on ?: return
+        if (HomeTiles.canStep(now, id, by)) save(now, HomeTiles.step(now, id, by))
+    }
 
     /** A drag let go: the order saved. */
     @Throws(Exception::class)

@@ -143,44 +143,65 @@ struct Composer<Box: MessageBox>: View {
             if let voice = box.voice, let bar = voice.bar {
                 VoiceBarView(bar: bar, onMute: voice.mute, onHangUp: voice.hangUp)
             }
-            HStack(alignment: .bottom, spacing: 8) {
+            // The one-line field is 52 points tall. Keep its end caps round as a longer draft grows upward.
+            let field = RoundedRectangle(cornerRadius: 26)
+            HStack(alignment: .bottom, spacing: 0) {
                 Menu {
                     Button { picking = true } label: { Label(tr("Photos"), systemImage: "photo") }
                     Button { importing = true } label: { Label(tr("Files"), systemImage: "folder") }
                 } label: {
-                    Image(systemName: box.uploading ? "hourglass" : "paperclip").frame(width: 36, height: 36)
+                    Image(systemName: box.uploading ? "hourglass" : "paperclip")
+                        .font(.system(size: 19))
+                        .foregroundStyle(.primary)
+                        .frame(width: 44, height: 44)
+                        .contentShape(.rect)
                 }
                 .accessibilityLabel(tr("Attach"))
-                TextField(placeholder, text: $typed, selection: $selection, axis: .vertical)
+                TextField(placeholder, text: $typed, selection: $selection, prompt: Text(placeholder).foregroundColor(Color(.secondaryLabel)), axis: .vertical)
+                    .textFieldStyle(.plain)
                     .lineLimit(1...6)
                     .focused($focused)
                     .background(alignment: .topLeading) { marks }
-                    .padding(.horizontal, 12).padding(.vertical, 8)
-                    .background(.quaternary, in: .rect(cornerRadius: 18))
+                    .padding(.vertical, 8)
+                    .frame(minHeight: 44)
+                    .padding(.horizontal, 4)
                     .onChange(of: typed) { _, now in
                         if now == restored { restored = nil } else { box.edited() } // the box taking a message back is no edit
                     }
                 // Talk instead of typing (ADR 328): while a conversation goes, its bar above has the way to end it.
                 if let voice = box.voice, voice.offered, voice.bar == nil {
-                    Button { voice.start() } label: { Image(systemName: "mic").frame(width: 44, height: 44) }
+                    Button { voice.start() } label: { Image(systemName: "mic").frame(width: 44, height: 44).contentShape(.rect) }
                         .foregroundStyle(.secondary)
                         .accessibilityLabel(tr("Voice conversation"))
                         .accessibilityIdentifier("voice-start")
                 }
                 if box.boxStops {
-                    Button { box.stopFromBox() } label: { Image(systemName: "stop.fill").frame(width: 36, height: 36) }
+                    Button { box.stopFromBox() } label: { Image(systemName: "stop.fill").frame(width: 44, height: 44).contentShape(.rect) }
+                        .foregroundStyle(.tint)
                         .accessibilityLabel(tr("Stop"))
                 } else {
-                    Button(action: send) { Image(systemName: "arrow.up").frame(width: 36, height: 36) }
-                        .buttonStyle(.borderedProminent).clipShape(Circle())
-                        .disabled(typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && box.files.isEmpty)
-                        .accessibilityLabel(tr("Send"))
+                    let canSend = !message.isEmpty || !box.files.isEmpty
+                    Button(action: send) {
+                        Image(systemName: "arrow.up")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(canSend ? Color.white : Color.primary)
+                            .frame(width: 34, height: 34)
+                            .background(canSend ? Color.accentColor : Color(.systemGray3), in: .circle)
+                            .frame(width: 44, height: 44)
+                            .contentShape(.rect)
+                    }
+                    .disabled(!canSend)
+                    .accessibilityLabel(tr("Send"))
                 }
             }
+            .buttonStyle(.plain)
+            .padding(4)
+            .background(Color(.secondarySystemBackground), in: field)
+            .overlay { field.strokeBorder(Color(.separator)).allowsHitTesting(false) }
         }
         .heldLinesAbove() // Claude signed out, a usage limit, the other connections held (HeldLinesView)
-        .padding(.horizontal).padding(.vertical, 8)
-        .background(.bar)
+        .padding(.horizontal, 12).padding(.vertical, 8)
+        .background(Color(.systemBackground))
         .onChange(of: box.back) { take() }
         .onChange(of: box.quoted?.count) { quote() }
         .onChange(of: box.filled?.count) { fill() }
@@ -356,8 +377,10 @@ struct Composer<Box: MessageBox>: View {
         focused = true
     }
 
+    private var message: String { typed.trimmingCharacters(in: .whitespacesAndNewlines) }
+
     private func send() {
-        let text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = message
         if !typed.isEmpty { restored = "" } // emptied by Send, not edited: a retry keeps the failed message's key
         typed = ""
         onSent()

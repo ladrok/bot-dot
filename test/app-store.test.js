@@ -86,3 +86,17 @@ test('the App Store screenshots are the sizes App Store Connect takes, without a
     }
   }
 });
+
+test('the iPad group screenshot shows the conversation beside the list, not an empty Board', () => {
+  const { decode } = require('../docs/google-play/png.cjs');
+  const { width, height, rgba } = decode(fs.readFileSync(path.join(DIR, 'screenshots/ipad/5-group.png')));
+  // Only the chat pane, clear of the list, header and message field. The quotes table has white text.
+  let ink = 0;
+  for (let y = Math.floor(height / 4); y < height * 0.9; y++) {
+    for (let x = Math.floor(width / 2); x < width; x++) {
+      const i = (y * width + x) * 4;
+      if (rgba[i] > 200 && rgba[i + 1] > 200 && rgba[i + 2] > 200) ink++;
+    }
+  }
+  assert.ok(ink > 1000, 'the group reply must be visible in the iPad chat pane');
+});

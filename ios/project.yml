@@ -53,6 +53,10 @@ targets:
     info:
       path: BotDot/Info.plist
       properties:
+        # The versions come from the build settings, which scripts/ios-archive.sh sets from IOS_VERSION and IOS_BUILD
+        # (#2456): XcodeGen's own Info.plist says 1.0 (1), and App Store Connect takes each build number once.
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: botdot
         UILaunchScreen: {}
         # Export compliance (#1365): the app's encryption is Apple's own (HTTPS, the Keychain, CryptoKit for a push's
@@ -88,6 +92,9 @@ targets:
     info:
       path: BotDotNotify/Info.plist
       properties:
+        # An extension carries the app's versions, or App Store Connect refuses the build.
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: botdot
         NSExtension:
           NSExtensionPointIdentifier: com.apple.usernotifications.service
@@ -119,6 +126,9 @@ targets:
     info:
       path: BotDotShare/Info.plist
       properties:
+        # An extension carries the app's versions, or App Store Connect refuses the build.
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: botdot
         NSExtension:
           NSExtensionPointIdentifier: com.apple.share-services
@@ -163,6 +173,9 @@ targets:
     info:
       path: BotDotWidget/Info.plist
       properties:
+        # An extension carries the app's versions, or App Store Connect refuses the build.
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: botdot
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension

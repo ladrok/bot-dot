@@ -44,20 +44,24 @@ final class StoreShots: XCTestCase {
         await model.refresh()
         func alone(_ view: some View) -> AnyView { AnyView(NavigationStack { view }) }
 
-        var shots: [(String, AnyView)] = [("home", homeOpening(nil)), ("chief", homeOpening("chief:\(scene.chief)"))]
+        // Make one screen at a time. Keeping the Home views in the list also keeps their live feeds open.
+        var shots: [(String, () -> AnyView)] = [
+            ("home", { homeOpening(nil) }),
+            ("chief", { homeOpening("chief:\(scene.chief)") }),
+        ]
         // The iPad's Home shows Needs you's cards beside its list already.
-        if !pad { shots.append(("needs-you", alone(NeedsYouView(home: model.home, figure: model.figure)))) }
+        if !pad { shots.append(("needs-you", { alone(NeedsYouView(home: model.home, figure: model.figure)) })) }
         shots += [
-            ("server", homeOpening("bot:\(scene.bots.watch)")),
-            ("spending", homeOpening("bot:\(scene.bots.money)")),
-            ("group", homeOpening("group:\(scene.group)")),
-            ("project", alone(ProjectView(home: model.home, id: scene.project, figure: model.figure))),
-            ("board", alone(BoardView(home: model.home, figure: model.figure))),
+            ("server", { homeOpening("bot:\(scene.bots.watch)") }),
+            ("spending", { homeOpening("bot:\(scene.bots.money)") }),
+            ("group", { homeOpening("group:\(scene.group)") }),
+            ("project", { alone(ProjectView(home: model.home, id: scene.project, figure: model.figure)) }),
+            ("board", { alone(BoardView(home: model.home, figure: model.figure)) }),
         ]
         let ready = URL(fileURLWithPath: dir).appendingPathComponent("ready")
         for (i, (subject, view)) in shots.enumerated() {
             let name = "\(i + 1)-\(subject)"
-            window.rootViewController = UIHostingController(rootView: view)
+            window.rootViewController = UIHostingController(rootView: view())
             window.makeKeyAndVisible()
             try await Task.sleep(for: .seconds(6))
             try Data(name.utf8).write(to: ready, options: .atomic)

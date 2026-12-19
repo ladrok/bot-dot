@@ -68,12 +68,21 @@ final class HeldLinesTests: XCTestCase {
     func testOneFieldEnclosesAttachAndSend() throws {
         for scheme in [ColorScheme.light, .dark] {
             let image = try shot(Chat(), scheme: scheme)
+            let attachment = XCTAttachment(image: image)
+            attachment.name = scheme == .light ? "light" : "dark"
+            attachment.lifetime = .keepAlways
+            add(attachment)
             // Compare the clear space beside each button with the middle of the field and the chat outside it.
             let besideButton: CGFloat = 58 // inside the 44-point tap target, outside the symbol or circle
             let field = try color(image, x: image.size.width / 2)
-            XCTAssertNotEqual(field, try color(image, x: 4))
-            XCTAssertEqual(field, try color(image, x: besideButton))
-            XCTAssertEqual(field, try color(image, x: image.size.width - besideButton))
+            // The simulator can dither a flat fill by a couple of levels per channel.
+            func difference(at x: CGFloat) throws -> Int {
+                let sample = try color(image, x: x)
+                return zip(field, sample).map { abs(Int($0) - Int($1)) }.max() ?? 0
+            }
+            XCTAssertGreaterThan(try difference(at: 4), 8)
+            XCTAssertLessThanOrEqual(try difference(at: besideButton), 4)
+            XCTAssertLessThanOrEqual(try difference(at: image.size.width - besideButton), 4)
         }
     }
 
@@ -114,7 +123,9 @@ final class HeldLinesTests: XCTestCase {
 
     /// [view] drawn in a window of its own, as the screen draws it (the text box is UIKit's, which an ImageRenderer leaves out).
     private func shot(_ view: some View, scheme: ColorScheme) throws -> UIImage {
-        let host = UIHostingController(rootView: view.frame(width: 390).background(Color(.systemBackground)))
+        // Render away from the window edges, where iOS shades scrollable text under the status bar.
+        let margin: CGFloat = 120
+        let host = UIHostingController(rootView: view.frame(width: 390).padding(.vertical, margin).background(Color(.systemBackground)))
         host.overrideUserInterfaceStyle = scheme == .dark ? .dark : .light
         host.safeAreaRegions = []
         let size = host.sizeThatFits(in: CGSize(width: 390, height: CGFloat.greatestFiniteMagnitude))
@@ -135,7 +146,7 @@ final class HeldLinesTests: XCTestCase {
         host.view.layoutIfNeeded()
         let format = UIGraphicsImageRendererFormat()
         format.scale = 3
-        let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
+        let image = UIGraphicsImageRenderer(bounds: window.bounds.insetBy(dx: 0, dy: margin), format: format).image { _ in
             _ = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }
         window.isHidden = true

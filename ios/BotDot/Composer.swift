@@ -157,7 +157,7 @@ struct Composer<Box: MessageBox>: View {
                         .contentShape(.rect)
                 }
                 .accessibilityLabel(tr("Attach"))
-                TextField(placeholder, text: $typed, selection: $selection, prompt: Text(placeholder).foregroundStyle(.secondary), axis: .vertical)
+                TextField(placeholder, text: $typed, selection: $selection, prompt: Text(placeholder).foregroundColor(Color(.secondaryLabel)), axis: .vertical)
                     .textFieldStyle(.plain)
                     .lineLimit(1...6)
                     .focused($focused)
@@ -184,9 +184,9 @@ struct Composer<Box: MessageBox>: View {
                     Button(action: send) {
                         Image(systemName: "arrow.up")
                             .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(canSend ? Color.white : Color(.secondaryLabel))
+                            .foregroundStyle(canSend ? Color.white : Color.primary)
                             .frame(width: 34, height: 34)
-                            .background(canSend ? Color.accentColor : Color(.systemFill), in: .circle)
+                            .background(canSend ? Color.accentColor : Color(.systemGray3), in: .circle)
                             .frame(width: 44, height: 44)
                             .contentShape(.rect)
                     }

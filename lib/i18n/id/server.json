@@ -985,5 +985,7 @@
   "go on without a proxy": "lanjut tanpa proxy",
   "{proxy} doesn't answer. Let {bot} go on without a proxy?": "{proxy} tidak merespons. Izinkan {bot} lanjut tanpa proxy?",
   "Its proxy": "Proxy-nya",
-  "None, until you set one for it again: its browser and commands go out from its computer's own address": "Tidak ada, sampai kamu memasang proxy lagi untuknya: browser dan perintahnya keluar dari alamat komputernya sendiri"
+  "None, until you set one for it again: its browser and commands go out from its computer's own address": "Tidak ada, sampai kamu memasang proxy lagi untuknya: browser dan perintahnya keluar dari alamat komputernya sendiri",
+  "Bitwarden is locked": "Bitwarden terkunci",
+  "{name} wants a saved login. Bots can't use them until you unlock it.": "{name} ingin memakai login tersimpan. Bot tidak bisa memakainya sampai kamu membuka kuncinya."
 }

@@ -109,12 +109,16 @@ test('web: a message the owner takes back is tall when it has several lines', ()
 
 test('web: the stylesheet: the box is a pill, tall is a rounded rectangle of a token radius, on a phone as well', () => {
   const css = read('style.css');
-  const BOX = [{ tag: 'div', classes: ['composer-box'], index: 1 }];
-  const TALL = [{ tag: 'div', classes: ['composer-box', 'tall'], index: 1 }];
-  const TA = [{ tag: 'div', classes: ['composer-box'], index: 1 }, { tag: 'textarea', classes: [], index: 1 }];
+  const BOX = [{ tag: 'div', classes: ['composer-box'], index: 1, descendants: [] }];
+  const TALL = [{ tag: 'div', classes: ['composer-box', 'tall'], index: 1, descendants: [] }];
+  const TA = [{ tag: 'div', classes: ['composer-box'], index: 1, descendants: [] }, { tag: 'textarea', classes: [], index: 1 }];
   for (const wide of [1400, 390]) {
     const rules = rulesAt(css, wide);
     assert.equal(winner(rules, BOX, 'border-radius').value, 'var(--r-pill)', `${wide}: one line`);
+    const ref = { ...BOX[0], descendants: [{ tag: 'div', classes: ['ref-row'] }] };
+    assert.equal(winner(rules, [ref], 'border-radius').value, 'var(--r-14)', 'a reference needs corners');
+    ref.descendants[0].classes.push('hidden');
+    assert.equal(winner(rules, [ref], 'border-radius').value, 'var(--r-pill)', 'removing the reference restores the pill');
     assert.equal(winner(rules, TALL, 'border-radius').value, 'var(--r-14)', `${wide}: more lines`);
     assert.equal(winner(rules, [{ tag: 'form', classes: ['composer'], index: 1 }, ...TA], 'overflow-y').value, 'hidden', `${wide}: the scrollbar is the script's to ask for`);
   }

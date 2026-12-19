@@ -34,6 +34,8 @@ struct ChiefView: View {
             } else { Color.clear }
         }
         .replyFiles(api: home.api, from: model?.state?.name ?? "", opening: $opening)
+        // A file the owner sent in this chat opens in the viewer from botdot's copy (#268).
+        .environment(\.ownFile) { [chat = model?.state?.chatId, home] in DocumentView.shared.ownChiefFile(f: $0, chatId: chat, features: home.store.version.value.value?.features) }
         .environment(\.bubbleMentions, model?.mentions)
         .markdownChat(kind: "chief", id: model?.state?.chatId, own: Mentions.shared.CHIEF)
         .modifier(NoticeOverlay(notice: said.text.isEmpty ? nil : said.text, count: said.count))
@@ -74,6 +76,9 @@ private struct ChiefChat: View {
     @State private var marked: String?
     /// The Skills, opened by a chip of a skill the Chief changed (ChiefChip.opensSkills).
     @State private var skills = false
+    /// What a message's about line opens: its team's chat, or its project.
+    @State private var group: GroupRoute?
+    @State private var project: ProjectRoute?
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -118,6 +123,11 @@ private struct ChiefChat: View {
                                      onChoose: { await model.choose(m.index, $0) },
                                      onDismissChoices: { await model.dismissChoices(m.index, $0) },
                                      onChip: { chip in if chip.opensSkills { skills = true } else { Task { if let b = await model.chipBot(chip) { onBot(b) } } } },
+                                     onTopic: { topic in
+                                         if let team = topic.teamId {
+                                             Task { if let g = await model.teamChat(team) { group = GroupRoute(groupId: g.id, name: g.name) } }
+                                         } else if let id = topic.projectId { project = ProjectRoute(id: id) }
+                                     },
                                      onMailBot: { screen in
                                          // Found as a chip's bot is: read again, or said to be gone.
                                          Task {
@@ -131,7 +141,7 @@ private struct ChiefChat: View {
                                 .contextMenu {
                                     // Quote and Copy a message's words (Quote), as a bot's reply has them.
                                     if !m.text.isEmpty && !m.pending {
-                                        Button { model.quote(m.text) } label: { Label(tr("Quote"), systemImage: "text.quote") }
+                                        Button { model.quote(m.role == "user" ? Quote.shared.split(raw: m.text).text : m.text, source: m.role == "user" ? tr("You") : s.name) } label: { Label(tr("Quote"), systemImage: "text.quote") }
                                         Button { UIPasteboard.general.string = views.copied(m.text) } label: { Label(tr("Copy"), systemImage: "doc.on.doc") }
                                     }
                                 }
@@ -160,7 +170,7 @@ private struct ChiefChat: View {
                             }
                             .frame(maxWidth: .infinity, alignment: .trailing)
                         }
-                        if let sent = s.sent { Mine(text: sent.text, files: sent.attachments, waiting: true) }
+                        if let sent = s.sent { Mine(text: sent.text, files: sent.attachments, waiting: true, about: CardEdit.shared.about(ref: sent.card)) }
                         // What a message names stands under it, not again here; a new, empty chat shows none, as on Android.
                         if !s.messages.isEmpty || s.sent != nil { ChatNeedsView(model: needs) }
                     } else if let failed = model.state?.failed {
@@ -182,7 +192,7 @@ private struct ChiefChat: View {
             .scrollDismissesKeyboard(.interactively)
             .refreshable { await model.refresh() }
             // A project update's row that points to this chat reads Reply: to the newest message and the box.
-            .environment(\.chatHere, ChatHere(route: model.state?.chatId.map { "chief/\($0)" } ?? "") { toEnd(scroll); focused = true })
+            .environment(\.chatHere, ChatHere(route: model.state?.chatId.map { "chief/\($0)" } ?? "") { source, text in model.quote(text, source: source); toEnd(scroll); focused = true })
             .overlay(alignment: .bottomTrailing) {
                 if !atBottom {
                     Button { withAnimation { scroll.scrollTo("end", anchor: .bottom) } } label: {
@@ -223,6 +233,8 @@ private struct ChiefChat: View {
         }
         .chatNeeds(home: home, chat: "chief", names: namedIds, model: $needs)
         .navigationDestination(isPresented: $skills) { SkillsView(home: home) }
+        .navigationDestination(item: $group) { r in GroupChatView(home: home, groupId: r.groupId, name: r.name, figure: HomeModel.bundledFigure) }
+        .navigationDestination(item: $project) { r in ProjectView(home: home, id: r.id, figure: HomeModel.bundledFigure) }
     }
 
     /// A message's row: its conversation and its place in the whole chat.
@@ -359,6 +371,8 @@ struct ChiefRow: View {
     var onChoose: (String) async -> Bool = { _ in false }
     var onDismissChoices: (Bool) async -> Bool = { _ in false }
     var onChip: (ChiefChip) -> Void = { _ in }
+    /// The line of what it is about tapped: its team's chat, or with no team its project (Android's AboutLine).
+    var onTopic: (ChiefTopic) -> Void = { _ in }
     /// The mail card's bot tapped: its chat, or its screen (true).
     var onMailBot: (Bool) -> Void = { _ in }
     var mailFile: (Attachment) -> DocumentView.Opening? = { _ in nil }
@@ -385,9 +399,10 @@ struct ChiefRow: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .trailing)
             }
-            if let team = line.team, !line.pending {
-                AboutLine(team: team, color: line.teamColor, project: line.project)
-                    .frame(maxWidth: .infinity, alignment: line.role == "user" ? .trailing : .leading)
+            if let topic = line.topic, !line.pending {
+                // On the right above all but the Chief's own, as Android's (`mine`: not the Chief's).
+                AboutLine(topic: topic) { onTopic(topic) }
+                    .frame(maxWidth: .infinity, alignment: line.role == "chief" ? .leading : .trailing)
             }
             if let update = line.update {
                 // A project update with its data: its card alone, with its time, as on Android (#1755).
@@ -439,22 +454,27 @@ struct ChiefRow: View {
     }
 }
 
-/// What a message is about (ADR 223): the project, then the team in its colour.
+/// What a message is about (ADR 223, ADR 260), as Android's AboutLine: the project, then the team in its colour, or with no
+/// team the project in its colour. A tap opens the team's chat, or the project.
 struct AboutLine: View {
-    let team: String
-    let color: String?
-    let project: String?
+    let topic: ChiefTopic
+    let open: () -> Void
 
     var body: some View {
-        HStack(spacing: 6) {
-            RoundedRectangle(cornerRadius: 4).fill(ContactRow.tint(color)).frame(width: 14, height: 14)
-            if let project {
-                Text(project).foregroundStyle(.secondary).lineLimit(1)
-                Text("›").foregroundStyle(.tertiary)
+        Button(action: open) {
+            HStack(spacing: 6) {
+                RoundedRectangle(cornerRadius: 4).fill(ContactRow.tint(topic.color)).frame(width: 14, height: 14)
+                if let project = topic.project {
+                    Text(project).foregroundStyle(.secondary).lineLimit(1)
+                    Text("›").foregroundStyle(.tertiary)
+                }
+                Text(topic.name).fontWeight(.semibold).foregroundStyle(ContactRow.tint(topic.color)).lineLimit(1)
             }
-            Text(team).fontWeight(.semibold).foregroundStyle(ContactRow.tint(color)).lineLimit(1)
+            .font(.caption)
+            .padding(.horizontal, 4).padding(.vertical, 2)
+            .contentShape(.rect)
         }
-        .font(.caption)
+        .buttonStyle(.plain)
     }
 }
 

@@ -67,7 +67,7 @@ struct GroupChatView: View {
                                     .contextMenu {
                                         // Quote and Copy a member's words (Quote), as a bot's reply has them.
                                         if let reply = r.reply, !reply.isEmpty {
-                                            Button { model.quote(reply) } label: { Label(tr("Quote"), systemImage: "text.quote") }
+                                            Button { model.quote(reply, source: r.name) } label: { Label(tr("Quote"), systemImage: "text.quote") }
                                             Button { UIPasteboard.general.string = views.copied(reply) } label: { Label(tr("Copy"), systemImage: "doc.on.doc") }
                                         }
                                     }
@@ -111,6 +111,11 @@ struct GroupChatView: View {
                 arrive: { await model.arrive() },
                 toNew: { await model.reachNew() ? model.state?.newFirst : nil },
                 leave: { model.clearNew() }, scroll: scroll, marked: $marked))
+            .environment(\.chatHere, ChatHere(route: "group/\(groupId)") { source, text in
+                model.quote(text, source: source)
+                toEnd(scroll)
+                focused = true
+            })
             .safeAreaInset(edge: .bottom) { box }
         }
         .navigationBarTitleDisplayMode(.inline)
@@ -132,6 +137,8 @@ struct GroupChatView: View {
         }
         .onChange(of: model.state?.gone) { _, gone in if gone == true { panel = false; dismiss() } } // deleted, here or elsewhere
         .replyFiles(api: home.api, from: name, opening: $opening)
+        // A file the owner sent opens in the viewer from botdot's copy (#268).
+        .environment(\.ownFile) { [groupId, home] in DocumentView.shared.ownGroupFile(f: $0, groupId: groupId, features: home.store.version.value.value?.features) }
         .environment(\.bubbleMentions, model.mentions)
         .markdownChat(kind: "group", id: groupId, own: nil)
         .navigationDestination(item: $opening) { ViewerView(api: home.api, opening: $0) }

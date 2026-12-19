@@ -50,7 +50,7 @@ final class ParityGapsTests: XCTestCase {
         let model = GroupChatModel(home: HomeStore(api: unreachableApi()), groupId: "g1")
         XCTAssertNil(model.quoted)
         model.quote("Ship it now")
-        XCTAssertEqual(model.quoted?.text, "Ship it now")
+        XCTAssertEqual(model.quoted?.ref.text, "Ship it now")
         model.quote("Ship it now")
         XCTAssertEqual(model.quoted?.count, 2)
     }

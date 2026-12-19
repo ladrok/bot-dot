@@ -1003,5 +1003,7 @@
   "go on without a proxy": "continuar sem proxy",
   "{proxy} doesn't answer. Let {bot} go on without a proxy?": "{proxy} não responde. Deixar {bot} continuar sem proxy?",
   "Its proxy": "O proxy dele",
-  "None, until you set one for it again: its browser and commands go out from its computer's own address": "Nenhum, até você definir outro para ele: o navegador e os comandos saem pelo endereço do próprio computador"
+  "None, until you set one for it again: its browser and commands go out from its computer's own address": "Nenhum, até você definir outro para ele: o navegador e os comandos saem pelo endereço do próprio computador",
+  "Bitwarden is locked": "O Bitwarden está bloqueado",
+  "{name} wants a saved login. Bots can't use them until you unlock it.": "{name} quer um login salvo. Os bots só podem usá-los depois que você desbloquear."
 }

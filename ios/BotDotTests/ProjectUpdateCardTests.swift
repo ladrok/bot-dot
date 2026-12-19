@@ -33,7 +33,7 @@ final class ProjectUpdateCardTests: XCTestCase {
         UnfoldedUpdates.shared.toggle("k1")
         defer { UnfoldedUpdates.shared.toggle("k1") }
         let unfolded = ImageRenderer(content: ProjectUpdateCardView(card: card, key: "k1").environment(\.projectUpdateWays, ways)
-            .environment(\.chatHere, ChatHere(route: "bot/infra") {}).frame(width: 360))
+            .environment(\.chatHere, ChatHere(route: "bot/infra") { _, _ in }).frame(width: 360))
         let open = try XCTUnwrap(unfolded.cgImage)
         XCTAssertGreaterThan(open.height, shut.height, "unfolded, its sections show")
     }

@@ -985,5 +985,7 @@
   "go on without a proxy": "プロキシなしでの続行",
   "{proxy} doesn't answer. Let {bot} go on without a proxy?": "{proxy}が応答しません。{bot}がプロキシなしで続けることを許可しますか？",
   "Its proxy": "このボットのプロキシ",
-  "None, until you set one for it again: its browser and commands go out from its computer's own address": "なし（もう一度設定するまで）：ブラウザーとコマンドは、そのコンピューター自身のアドレスから接続します"
+  "None, until you set one for it again: its browser and commands go out from its computer's own address": "なし（もう一度設定するまで）：ブラウザーとコマンドは、そのコンピューター自身のアドレスから接続します",
+  "Bitwarden is locked": "Bitwardenがロックされています",
+  "{name} wants a saved login. Bots can't use them until you unlock it.": "{name}が保存済みのログインを求めています。ロックを解除するまで、ボットはログインを使えません。"
 }

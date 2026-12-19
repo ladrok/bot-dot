@@ -3,27 +3,11 @@
 # screenshot of it there as an artifact. On GitHub's own Mac. Nothing is signed with a team and no job holds a secret: neither the
 # simulator nor these builds need an Apple account. The JDK is the one on the runner image (.github/actions/jdk21), and
 # Xcode the newest 27 or later on it (.github/actions/xcode27, #2376).
-# The job release-build archives the Release configuration with the Release framework, unsigned (scripts/ios-archive.sh,
-# #1409), on main and on a pull request that changes what that archive is made of; ios-release.yml calls this workflow
-# for its tests and archives signed itself.
+# Pull requests keep the Linux checks in tests.yml. Run this workflow on a branch by hand to test it before merging.
+# ios-release.yml calls it for the tests and makes its own signed archive.
 name: iOS
 
 on:
-  pull_request:
-    paths:
-      - 'ios/**'
-      - 'android/shared/**'
-      - 'android/gradle/**'
-      - 'android/*.kts'
-      - 'scripts/ios-simulator.sh'
-      - 'scripts/ios-archive.sh'
-      - 'Makefile'
-      - '.github/actions/jdk21/**'
-      - '.github/actions/xcode27/**'
-      - '.github/workflows/ios.yml'
-      - '.github/workflows/ios-release.yml'
-  # A run on main writes the Gradle and Kotlin/Native caches every pull request then reads (a pull request's own run
-  # only reads them).
   push:
     branches: [main]
     paths:
@@ -47,12 +31,12 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ios-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: true
-
 jobs:
   app:
+    # Only automatic main builds replace each other. Manual builds and TestFlight each keep their own run.
+    concurrency:
+      group: ios-app-${{ github.event_name == 'push' && 'main' || github.run_id }}
+      cancel-in-progress: true
     runs-on: xcode-27 # GitHub's Mac with Xcode 27 (#2376); macos-latest (macOS 26) has none
     timeout-minutes: 60
     steps:
@@ -112,8 +96,7 @@ jobs:
           path: ios-skeleton.png
           if-no-files-found: error
 
-  # Whether this run archives the Release build: always by hand, never for ios-release.yml, and on a pull request or a
-  # merge to main only when it changes what the archive is made of (it takes a Mac about a quarter of an hour).
+  # Check the unsigned archive on demand and when its inputs change on main. TestFlight signs its own archive.
   changes:
     runs-on: ubuntu-latest
     outputs:
@@ -121,7 +104,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 2 # the commit and its first parent: the pull request's base, or main before the merge
+          fetch-depth: 2 # the merge and its first parent on main
       - id: which
         env:
           EVENT: ${{ github.event_name }}
@@ -138,6 +121,10 @@ jobs:
   # The Release configuration with the Release framework, as TestFlight gets it, unsigned (#1409): Kotlin/Native's
   # Release-only problems (the optimiser, dead-code removal) show here, not first in a release.
   release-build:
+    # A push that needs only the simulator must leave the previous archive running.
+    concurrency:
+      group: ios-archive-${{ github.event_name == 'push' && 'main' || github.run_id }}
+      cancel-in-progress: true
     needs: changes
     if: needs.changes.outputs.archive == 'true'
     runs-on: xcode-27 # as TestFlight gets it: built with Xcode 27 (#2376)

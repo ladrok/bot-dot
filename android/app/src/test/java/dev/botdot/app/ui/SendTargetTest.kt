@@ -1,6 +1,15 @@
 package dev.botdot.app.ui
 
 import dev.botdot.app.data.Outbox
+import dev.botdot.app.data.ChiefDrafts
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.key
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.assertTextEquals
+import org.junit.Assert.assertEquals
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
@@ -32,5 +41,41 @@ class SendTargetTest {
         rule.onNodeWithContentDescription("Send").assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
         busy = true
         rule.onNodeWithContentDescription("Stop").assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+    }
+
+    @Test fun removingAPassageKeepsTheWordsAndSwitchingChiefChatsKeepsTheOtherPassage() {
+        val drafts = ChiefDrafts({ null }) { Unit }
+        val inbox = QuoteBox()
+        var id by mutableStateOf("one")
+        var sent = ""
+        rule.setContent {
+            val current = drafts.forChat(id)
+            key(current) {
+                CompositionLocalProvider(LocalQuote provides inbox) {
+                    Composer("Message", files = null, busy = false, outbox = current.outbox,
+                        onSend = { text, _ -> sent = text }, onStop = {}, onError = {})
+                }
+            }
+        }
+        rule.onNode(hasSetTextAction()).performTextInput("When?")
+        rule.runOnIdle { inbox.quote("Ops", "Restart") }
+        rule.onNodeWithText("Restart").assertExists()
+        rule.runOnIdle { inbox.quote("QA", "Checks") }
+        rule.onNodeWithContentDescription("Remove QA from this message").performClick()
+        rule.onNode(hasSetTextAction()).assertTextEquals("When?")
+        rule.runOnIdle { id = "two" }
+        rule.onNodeWithText("Restart").assertDoesNotExist()
+        rule.runOnIdle { id = "one" }
+        rule.onNodeWithText("Restart").assertExists()
+        rule.onNodeWithContentDescription("Send").performClick()
+        rule.runOnIdle { assertEquals("When?\n\n> ↩ Ops\n> Restart", sent) }
+        rule.onNodeWithText("Restart").assertDoesNotExist()
+    }
+
+    @Test fun historyKeepsTheReferenceOutOfTheOwnersWords() {
+        rule.setContent { MyBubble("When?\n\n> ↩ Ops\n> Restart") }
+        rule.onNodeWithText("When?").assertExists()
+        rule.onNodeWithText("Restart", useUnmergedTree = true).assertExists()
+        rule.onNodeWithText("Ops", useUnmergedTree = true).assertExists()
     }
 }

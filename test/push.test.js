@@ -169,6 +169,31 @@ test("a Boat PC boat.dev can't save rings once per machine, also while the web p
   assert.deepEqual(take(f, ev('boat_unsaved', {})), [], 'no list, nothing changes');
 });
 
+test('Bitwarden locked rings once per bot that wants a saved login, in the phone\'s words, and goes once unlocked (#2461)', () => {
+  const rung = new Set();
+  const f = push.follower({ rung });
+  const bw = (wantedBy, extra = {}, more) => ev('bitwarden', { configured: true, unlocked: false, wantedBy, ...extra }, more);
+  assert.deepEqual(take(f, bw(null)), [], 'locked with no bot waiting rings nothing');
+  const ann = { id: 'b1', name: 'Ann', color: '#f00' };
+  assert.deepEqual(take(f, bw(ann)).map((n) => [n.title, n.body, n.target, n.tag, n.urgency]),
+    [['Bitwarden is locked', "Ann wants a saved login. Bots can't use them until you unlock it.", 'needs', 'bitwarden', 'high']]);
+  assert.deepEqual(take(f, bw(ann)), [], 'once');
+  assert.deepEqual(take(f, bw(null)), [], 'nobody waits any more: nothing new');
+  assert.deepEqual(take(f, bw({ id: 'b2', name: 'Bo' }, {}, { webActive: true })), [], 'not while the web page is in use');
+  assert.deepEqual(take(f, bw({ id: '../x', name: 'X' })), [], 'an id is only an id');
+  const unlocked = f.take(bw(null, { unlocked: true }));
+  assert.deepEqual([unlocked.notices, unlocked.closed], [[], ['bitwarden']]);
+  assert.equal([...rung].some((k) => k.startsWith('bitwarden:')), false);
+  assert.deepEqual(f.take(bw(null, { unlocked: true })).closed, [], 'closed once');
+  assert.equal(take(f, bw(ann)).length, 1, 'locked again, it rings again');
+  assert.deepEqual(f.take(bw(null, { configured: false })).closed, ['bitwarden'], 'no longer used: it goes');
+  const kept = new Set(['bitwarden:b1', 'login:l1']);
+  push.follower({ rung: kept });
+  assert.deepEqual([...kept], ['login:l1'], 'a restart forgets what rang of Bitwarden: it is locked anew');
+  const pl = push.follower({ rung: new Set(), language: () => 'pl' });
+  assert.deepEqual(take(pl, bw(ann)).map((n) => n.title), ['Bitwarden jest zablokowany']);
+});
+
 test('a notification ends when its card is answered or its chat is read in any app (ADR 138)', () => {
   const f = push.follower({ rung: new Set() });
   const job = { botId: 'b1', botName: 'News', jobId: 'j1', jobName: 'Digest', text: 'Wants to run “Digest”' };

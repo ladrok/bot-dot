@@ -340,3 +340,13 @@ test('web: sync follows a question as the bots change, and the list redraws it',
   assert.deepEqual([cls.has('gone'), button.hidden, line.hidden], [true, true, false], 'answered: faded, no button, the line');
   assert.match(read('list.js'), /function renderContacts\(\) \{\s*\n\s*tellTab\(\);\s*\n\s*if \(typeof ProjectUpdate === 'object'\) ProjectUpdate\.sync\(document\)/, "the feed's asks and group_asks redraw the list: the rows follow");
 });
+
+test('Reply in a project update puts the selected row in this chat only', () => {
+  const b = pick({ puBot: 'pm' }, false);
+  const added = [];
+  b.closest = sel => sel === '.view' ? {} : { querySelector: q => ({ innerText: q.includes('pu-who') ? 'Ops' : 'Restart' }) };
+  page({ chatOnScreen: () => 'bot:pm', replyHere() {}, $: () => ({ _quote: (...args) => added.push(args) }), state: {} })
+    .wire({ querySelectorAll: sel => sel.includes('data-pu-bot') ? [b] : [] });
+  b.onclick({ target: { closest: () => null } });
+  assert.deepEqual(added, [['Ops', 'Restart']]);
+});

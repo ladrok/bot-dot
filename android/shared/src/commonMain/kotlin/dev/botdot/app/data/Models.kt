@@ -265,7 +265,7 @@ data class Asks(val text: String, val runId: String? = null, val at: String? = n
  * owner wrote it, its files, and when it was sent. [id] is what "Take back" and "Steer" name. [steering]: the owner
  * steered it into the run that is going, which has not read it yet (`steer`, ADR 040).
  */
-data class Queued(val id: String, val text: String = "", val attachments: List<Attachment> = emptyList(), val at: String? = null, val steering: Boolean = false, val card: TileRef? = null) {
+data class Queued(val id: String, val text: String = "", val attachments: List<Attachment> = emptyList(), val at: String? = null, val steering: Boolean = false, val card: TileRef? = null, val replyTo: String? = null) {
     companion object {
         /** The list as the server sent it, each entry read by itself: one without an id cannot be taken back, and is left out. */
         fun list(v: JsonElement?): List<Queued> = (v as? JsonArray).orEmpty().mapNotNull { e ->
@@ -277,6 +277,7 @@ data class Queued(val id: String, val text: String = "", val attachments: List<A
                 o["at"].textOrNull(),
                 isTrue(o["steering"]),
                 (o["card"] as? JsonObject)?.let { c -> TileRef(c["id"].textOrNull().orEmpty(), c["label"].textOrNull().orEmpty()) }?.takeIf { it.label.isNotEmpty() },
+                o["replyTo"].textOrNull(),
             )
         }
 

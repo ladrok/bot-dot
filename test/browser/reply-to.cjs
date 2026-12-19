@@ -1,7 +1,7 @@
 // Optional browser check of Reply on a run's block (#627), at 412 and at 1280 pixels wide:
 //   NODE_PATH=<directory containing playwright> node test/browser/reply-to.cjs
 // It runs in no gate: the repository does not carry Playwright. A run that replies to another is a further round of
-// its block. Reply on the block puts "Reply to: <its request>" with ✕ above the box; the next message carries `replyTo`
+// its block. Reply on the block previews its newest reply in the box; the next message carries `replyTo`
 // and the chip goes. The server's side is stood in for on /api/runs. Scratch data and fake Claude only.
 //   REPLY_TO_SHOTS=<folder>  also save screenshots there
 const assert = require('node:assert/strict');
@@ -52,8 +52,8 @@ const t = (m) => new Date(Date.UTC(2026, 9, 27, 9, m)).toISOString();
       assert.ok(await reply.isVisible(), 'Reply on the block');
       await shot('block');
       await reply.click();
-      const chip = page.locator('#view-bot .reply-chip');
-      assert.equal(await chip.locator('.grow').innerText(), 'Reply to: Check why the backup failed last night.');
+      const chip = page.locator('#view-bot .composer-box .reply-chip');
+      assert.equal(await chip.locator('.ref-text').innerText(), 'Removed 14 snapshots, 90 GB free now.');
       await shot('chip');
       await page.locator('#view-bot textarea').fill('Also check tonight\'s run.');
       await page.locator('#view-bot .send-btn').click();

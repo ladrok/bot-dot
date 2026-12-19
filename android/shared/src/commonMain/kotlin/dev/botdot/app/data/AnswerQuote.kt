@@ -55,6 +55,11 @@ object AnswerQuote {
      * has none. The web page also lets a day divider between them bring the quote back; the phone draws none.
      */
     fun of(r: Run, held: Map<String, Run>, above: Set<String>): Quote? {
+        // An explicit Reply keeps its target even within one block, unlike an automatic quick answer.
+        r.replyTo?.let { id ->
+            val text = held[id]?.result?.takeIf { it.isNotBlank() } ?: return@let
+            return Quote(id, text)
+        }
         val id = r.answers ?: return null
         if ("\n→ " in r.prompt || id in above) return null
         val q = held[id] ?: return null

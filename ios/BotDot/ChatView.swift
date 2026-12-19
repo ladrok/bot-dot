@@ -79,6 +79,8 @@ struct ChatView: View {
             return .handled
         })
         .replyFiles(api: home.api, from: name, opening: $opening)
+        // A file the owner attached opens in the viewer from the bot's folder (#251).
+        .environment(\.ownFile) { [botId, name, home] in DocumentView.shared.ownBotFile(f: $0, botId: botId, from: name, features: home.store.version.value.value?.features) }
         .environment(\.bubbleMentions, model.mentions)
         .markdownChat(kind: "bot", id: botId, own: botId)
         .navigationDestination(item: $opening) { ViewerView(api: home.api, opening: $0) }
@@ -509,6 +511,8 @@ struct Mine: View {
     /// mentions as a chip of its icon and name, a tap opening it (MentionBox.bubble, Android's withMentions and fileChip).
     @Environment(\.bubbleMentions) private var mentions
     @Environment(\.openDocument) private var openDocument
+    /// What a tap on one of its files opens in the viewer (Android's FilesRow): nil, the file is named only.
+    @Environment(\.ownFile) private var ownFile
     /// The chat's own link handler (a file path in the viewer, a web address in the browser), for the bubble's other links.
     @Environment(\.openURL) private var openLink
 
@@ -531,7 +535,16 @@ struct Mine: View {
                     Text(MarkdownView.inline(text))
                 }
             }
-            ForEach(files, id: \.file) { f in Label(f.name, systemImage: "paperclip").font(.caption) }
+            ForEach(files, id: \.file) { f in
+                // A chip of its icon and name, as Android's FileChip.
+                let label = Label(f.name, systemImage: "paperclip").font(.caption).lineLimit(1)
+                    .padding(.horizontal, 8).padding(.vertical, 4).background(.primary.opacity(0.12), in: .capsule)
+                if let open = ownFile?(f), let openDocument {
+                    Button { openDocument(open) } label: { label }.buttonStyle(.plain).frame(minHeight: 44).accessibilityAddTraits(.isLink)
+                } else {
+                    label
+                }
+            }
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
         .background(Color.accentColor.opacity(waiting ? 0.25 : 0.4), in: .rect(cornerRadius: 16))

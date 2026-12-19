@@ -31,6 +31,8 @@ class StorageState(
     val noticeCount: Int,
 ) {
     val checking: Boolean get() = answer?.checking == true
+    /** The groups' bar ([Storage.parts]), shown above the groups; empty inside a folder. */
+    val bar: List<Storage.Part> get() = if (trail.isEmpty()) answer?.let(Storage::parts).orEmpty() else emptyList()
 }
 
 /**

@@ -143,6 +143,16 @@ class BoardDesk(
     fun filter(name: String) = local.update { it.copy(filter = name) }
 
     /**
+     * Home asked for the tile [id] (ADR 283): its heading shown and its group opened ([BoardKit.reveal]), so the screen
+     * can scroll to it. False for a tile the Board doesn't have.
+     */
+    fun reveal(id: String): Boolean {
+        val r = BoardKit.reveal(store.dashboard.value.value, id, local.value.filter) ?: return false
+        local.update { l -> l.copy(filter = r.filter, open = r.open?.let { l.open + it } ?: l.open) }
+        return true
+    }
+
+    /**
      * Reads the Board; botdot reads its stale tiles again first. [all] (the refresh button, a pull): every tile, but one
      * read seconds ago. A failure is said, and what was there stays.
      */
@@ -179,15 +189,8 @@ class BoardDesk(
     }
 
     private suspend fun send(t: Tile, on: Boolean?) {
-        // At once; the answer says whether it took.
-        if (on != null) replace(t.copy(value = JsonPrimitive(on), look = t.look?.let { l -> l.copy(dot = l.dot?.copy(filled = on)) }))
-        val bot = store.bots.value.value?.firstOrNull { it.id == t.bot }?.name
-        if (t.asks) flash(t.id, tileAsked(bot, queued = false))
         try {
-            val a = api.tapTile(t.id, on)
-            a.tile?.let { replace(it) }
-            // Its bot was busy: the tile says so in place of "Asked …".
-            if (a.queued) flash(t.id, tileAsked(bot, queued = true))
+            TileSend.send(api, store, t, on, ::flash)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -311,7 +314,7 @@ class BoardDesk(
 
     private suspend fun quietly() = try { store.dashboard.refresh() } catch (e: CancellationException) { throw e } catch (_: Exception) { }
 
-    private fun replace(t: Tile) = store.dashboard.update { d -> d.copy(tiles = d.tiles.map { if (it.id == t.id) t else it }) }
+    private fun replace(t: Tile) = TileSend.replace(store, t)
 
     /** A tile's word for a moment after a tap; a later word stays its own time. */
     private fun flash(id: String, text: String) {

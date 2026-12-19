@@ -131,6 +131,8 @@ struct SettingsView: View {
             if Pages.shared.shows(features: home.store.version.value.value?.features) {
                 NavigationLink(tr("Pages")) { PagesView(home: home) }
             }
+            // Passwords (VaultView), here as on Android, besides Home's ⋯ menu.
+            NavigationLink(tr("Passwords")) { VaultView(api: home.api, settings: app.settings) }.accessibilityIdentifier("passwords")
             if Storage.shared.shows(features: home.store.version.value.value?.features) {
                 NavigationLink(tr("Storage")) { StorageView(home: home) }
             }

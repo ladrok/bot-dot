@@ -19,3 +19,11 @@ private func pairs(_ vars: [String: String]) -> KotlinArray<KotlinPair<NSString,
         KotlinPair(first: list[Int(truncating: i)].key as NSString, second: list[Int(truncating: i)].value as NSString)
     }
 }
+
+/// Where the account's language and its dictionary are kept between starts (I18n.Keep, #645): the words are there from
+/// the first screen, as on Android, and the feed's "hello" reads them again (AccountSync).
+final class KeptWords: NSObject, I18nKeep {
+    private static let key = "i18n.kept"
+    func read() -> String? { UserDefaults.standard.string(forKey: Self.key) }
+    func write(value: String) { UserDefaults.standard.set(value, forKey: Self.key) }
+}

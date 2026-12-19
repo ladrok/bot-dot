@@ -909,7 +909,7 @@ struct TeamKeysView: View {
                     // Nothing to offer: straight to the Chief's chat about a new bot for this team.
                     let offered = model.offered(t.team.id)
                     if offered.isEmpty { routes.chief.wrappedValue = ChiefRoute(words: model.newBotWords(t.team.id)) }
-                    else { routes.picking.wrappedValue = ProjectPage.Picking(team: t.team.id, title: tr("Add bots to {team}", ["team": t.team.name]), bots: offered) }
+                    else { routes.picking.wrappedValue = ProjectPage.Picking(team: t.team.id, title: tr("Add to {team}", ["team": t.team.name]), bots: offered) }
                 } label: { Label(tr("Add bots to {team}", ["team": t.team.name]), systemImage: "plus") }
                 .buttonStyle(.borderless).font(.subheadline)
             }

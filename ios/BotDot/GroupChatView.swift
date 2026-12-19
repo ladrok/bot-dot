@@ -134,7 +134,7 @@ struct GroupChatView: View {
         .navigationDestination(item: $memberChat) { r in ChatView(home: home, botId: r.botId, name: r.name) }
         .task { model.start() }
         .onDisappear { model.stop() }
-        .chatNeeds(home: home, chat: GroupsKt.groupKey(id: groupId), names: namedHere.values.flatMap { $0 }.sorted(), model: $needs)
+        .chatNeeds(home: home, chat: GroupsKt.groupKey(id: groupId), names: NamedCards.shared.lists(named: namedHere), model: $needs)
     }
 
     /// The cards each reply names (NamedCards.ofRuns), by its run's id.

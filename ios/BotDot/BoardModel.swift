@@ -46,6 +46,9 @@ final class BoardModel {
     /// The name of the bot [id], for the chat a chat tile opens.
     func botName(_ id: String) -> String? { store.botName(id: id) }
 
+    /// The tile Home's page asked for, once, shown (its heading, its group open): its key to scroll to; nil: none.
+    func reveal() -> String? { store.reveal() }
+
     /// The bot a chat block of the tile [tile] opens; nil: the block is not drawn.
     func chatBot(_ tile: String) -> Bot? { store.chatBot(tile: tile) }
 

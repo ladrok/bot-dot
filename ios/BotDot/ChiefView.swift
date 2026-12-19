@@ -228,8 +228,9 @@ private struct ChiefChat: View {
     /// A message's row: its conversation and its place in the whole chat.
     private func rowId(_ index: Int32) -> String { "\(model.state?.chatId ?? "new")-\(index)" }
 
-    /// The cards the messages of the chat name (NamedCards.all): they stand under those messages, not at its end.
-    private var namedIds: [String] { NamedCards.shared.all(lists: model.state?.messages.map { $0.cards } ?? []).sorted() }
+    /// The cards each message of the chat names (its line's cards, NamedCards.newest in ChiefDesk): they stand under
+    /// those messages, not at its end.
+    private var namedIds: [[String]] { (model.state?.messages ?? []).map { $0.cards }.filter { !$0.isEmpty } }
 
     /// The cards of Needs you [ids] name, as this chat has them now, one answered here faded.
     private func named(_ ids: [String]) -> [NeedsCard] {

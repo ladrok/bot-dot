@@ -155,6 +155,9 @@ struct AppsView: View {
                 if let error = info.error, !error.isEmpty { Text(error).foregroundStyle(.red) }
             }
             Section(tr("Connected")) {
+                if info.connections.isEmpty && info.reconnect.isEmpty {
+                    Text(tr("No apps yet. Search for one below.")).foregroundStyle(.secondary)
+                }
                 ForEach(info.reconnect, id: \.slug) { a in
                     HStack {
                         Text(a.name.isEmpty ? a.slug : a.name)

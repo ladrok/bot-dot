@@ -88,7 +88,7 @@ struct ChatView: View {
         .modifier(NoticeOverlay(notice: model.voice?.notice.text, count: model.voice?.notice.count ?? 0))
         .task { model.start() }
         .onDisappear { model.stop() }
-        .chatNeeds(home: home, chat: botId, names: namedHere.values.flatMap { $0 }.sorted(), model: $needs)
+        .chatNeeds(home: home, chat: botId, names: NamedCards.shared.lists(named: namedHere), model: $needs)
     }
 
     /// The cards each reply names (NamedCards.ofRuns), by its run's id.

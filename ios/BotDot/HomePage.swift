@@ -9,8 +9,10 @@ struct HomePageView: View {
     let home: HomeStore
     let state: HomeState?
     let figure: FigureDef?
-    /// The Board's own page, from "All tiles" and a tile.
+    /// The Board's own page, from "All tiles".
     let allTiles: () -> Void
+    /// A tap on a tile, acting in place as Android's homeTap (HomeTileTaps).
+    let onTile: (Tile) -> Void
     /// The sheet of the tiles on home, on a botdot with home-tiles; nil: none.
     let editTiles: (() -> Void)?
     @State private var width: CGFloat = 0
@@ -44,7 +46,7 @@ struct HomePageView: View {
 
     private static let MARGIN: CGFloat = 20
 
-    /// The Board's heading with its tools, then its tiles; a tap opens the Board's page.
+    /// The Board's heading with its tools, then its tiles, each tap its own (ADR 283).
     private var board: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
@@ -61,8 +63,7 @@ struct HomePageView: View {
                 if tiles.isEmpty {
                     Text(tr("Nothing on it yet")).foregroundStyle(.secondary) // the heading already says Board
                 } else {
-                    Button(action: allTiles) { BoardCards(tiles: tiles, width: width) }
-                        .buttonStyle(.plain)
+                    BoardCards(tiles: tiles, width: width, taps: BoardCards.Taps(tap: onTile, state: state))
                         .accessibilityIdentifier("board")
                 }
             }

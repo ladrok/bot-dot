@@ -33,6 +33,9 @@ struct HomeView: View {
     @State private var vault = false
     /// The tiles-on-home sheet, from a long press on the Board's cards.
     @State private var choosingTiles = false
+    /// A tile of the iPad's Home page that asks first, its question on screen (BoardKit.askTitle) before its tap goes.
+    @State private var tileAsk: TileAskAlert.Ask?
+
     /// How wide Home's keys and the Board's numbers stand, measured.
     @State private var width: CGFloat = 0
     /// What the screen on show opens (a chat, Needs you): it ends the catch-up line that points to it, also one that comes on while it is open.
@@ -95,6 +98,7 @@ struct HomeView: View {
             Text(nameError.map { ChiefName.shared.explain + "\n\n" + $0 } ?? ChiefName.shared.explain)
         }
         .onChange(of: home.askName) { _, ask in asking = ask }
+        .modifier(TileAskAlert(ask: $tileAsk) { tapTile($0, asked: true) })
         // A notification's tap: its chat, once Home knows its bots and groups (AppModel.chatToOpen).
         .onChange(of: model.chatToOpen, initial: true) { openAsked() } // a cold start's tap too
         .onChange(of: home.state?.bots?.count) { openAsked() }
@@ -323,6 +327,24 @@ struct HomeView: View {
         case .group(let g): openGroup(g.id, state)
         case .bot(let b): openBot(b.id, state)
         case .needs: show(Route.needs)
+        }
+    }
+
+    /// A tap on a tile of the iPad's Home page, as Android's homeTap (ADR 283): a switch or a button acts in place
+    /// (HomeTileTaps), a tile that waits opens Needs you, one that asks first asks, and any other opens the Board at it.
+    private func tapTile(_ t: Tile, asked: Bool = false) {
+        Task {
+            do {
+                let a = try await home.home.tileTaps.tap(id: t.id, asked: asked)
+                switch onEnum(of: a) {
+                case .needs: show(Route.needs)
+                case .onBoard: show(Route.board)
+                case .ask(let q): tileAsk = TileAskAlert.Ask(tile: t, on: q.on)
+                case .send, .quiet: break
+                }
+            } catch {
+                said = (error.localizedDescription, said.count + 1)
+            }
         }
     }
 
@@ -557,7 +579,7 @@ struct HomeView: View {
         return HStack(spacing: 0) {
             NavigationStack(path: $path) {
                 if panel {
-                    routes(HomePageView(home: home.home, state: home.state, figure: home.figure, allTiles: { show(Route.board) },
+                    routes(HomePageView(home: home.home, state: home.state, figure: home.figure, allTiles: { show(Route.board) }, onTile: { tapTile($0) },
                                         editTiles: home.state?.board != nil && HomeTiles.shared.shows(features: home.state?.version?.features) ? { choosingTiles = true } : nil))
                 } else {
                     routes(ChiefView(home: home.home, chatId: nil).catchUpOpened(CatchUp.OpenedChief.shared, showing: $showing)
@@ -629,6 +651,9 @@ struct HomeView: View {
                 NavigationStack(path: $path) { routed }
             }
         }
+        // The account's language changed (the feed's "hello", another app): every word is drawn again in it. What is open
+        // stays open (path is Home's), but the screens under it start again, as they would after a restart.
+        .id(home.state?.language ?? I18n.shared.language)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { window = $0 }
         // Back to the chat below them all: the Chief's row.
         .onChange(of: path.count) { _, count in if count == 0 { beside = nil; active = bottomRow } }
@@ -859,6 +884,16 @@ struct BoardCards: View {
     let tiles: [Tile]
     /// How wide the grid stands: it decides the columns and a note's span.
     let width: CGFloat
+    /// The iPad's Home page (ADR 283): each tile its own button, its tap acting in place; nil: the strip is one link to the Board.
+    var taps: Taps? = nil
+
+    /// A tile's tap on the iPad's Home page, and what it draws from Home's state: the line under the tile (that it
+    /// waits, what a tap just said), whether it waits (faded), whether a button just worked (it pops), and whether it
+    /// is a switch.
+    struct Taps {
+        let tap: (Tile) -> Void
+        let state: HomeState?
+    }
 
     var body: some View {
         if tiles.isEmpty {
@@ -873,13 +908,37 @@ struct BoardCards: View {
                 ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                     HStack(alignment: .top, spacing: 0) {
                         ForEach(row, id: \.self) { n in
-                            cell(tiles[n]).frame(width: w * CGFloat(spans[n]) / CGFloat(cols), alignment: .topLeading)
+                            tapped(tiles[n]).frame(width: w * CGFloat(spans[n]) / CGFloat(cols), alignment: .topLeading)
                         }
                         Spacer(minLength: 0)
                     }
                 }
             }
             .contentShape(.rect)
+        }
+    }
+
+    /// A tile with its own tap on the iPad's Home page; else as it is, the strip's link taking the tap.
+    @ViewBuilder
+    private func tapped(_ t: Tile) -> some View {
+        if let taps {
+            let state = taps.state
+            Button { taps.tap(t) } label: {
+                VStack(alignment: .leading, spacing: 4) {
+                    cell(t)
+                    if let line = state?.tileNote(t: t) { Text(line).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .opacity(state?.tileWaits(t: t) == true ? 0.55 : 1)
+            .scaleEffect(state?.tilePopped(t: t) == true ? 1.05 : 1)
+            .animation(.easeOut(duration: 0.18), value: state?.tilePopped(t: t) == true)
+            .accessibilityAddTraits(state?.tileToggles(t: t) == true ? .isToggle : [])
+            .accessibilityIdentifier("home-tile")
+        } else {
+            cell(t)
         }
     }
 
@@ -897,6 +956,26 @@ struct BoardCards: View {
             }
         }
         .padding(.trailing, 8)
+    }
+}
+
+/// The question of a Home tile that asks first (BoardKit.askTitle), its yes the tap again ([yes]).
+struct TileAskAlert: ViewModifier {
+    struct Ask: Identifiable {
+        let tile: Tile
+        let on: KotlinBoolean?
+        var id: String { tile.id }
+    }
+
+    @Binding var ask: Ask?
+    let yes: (Tile) -> Void
+
+    func body(content: Content) -> some View {
+        content.alert(ask.map { BoardKit.shared.askTitle(t: $0.tile, on: $0.on) } ?? "",
+                      isPresented: Binding(get: { ask != nil }, set: { if !$0 { ask = nil } }), presenting: ask) { (a: Ask) in
+            Button(BoardKit.shared.askYes(on: a.on), role: a.on?.boolValue == false ? .destructive : nil) { yes(a.tile) }
+            Button(tr("Cancel"), role: .cancel) {}
+        }
     }
 }
 

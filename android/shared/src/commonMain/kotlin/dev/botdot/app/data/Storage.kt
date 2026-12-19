@@ -91,6 +91,10 @@ object Storage {
         return shown.map { it.id to it.bytes.toFloat() / all }
     }
 
+    /** One part of the bar: a group and its share (0 to 1). [bar] as the iPhone draws it, typed (a Pair reaches Swift untyped). */
+    class Part(val id: String, val share: Float)
+    fun parts(a: Answer): List<Part> = bar(a).map { (id, share) -> Part(id, share) }
+
     private fun join(a: String, b: String) = listOf(a, b).filter { it.isNotEmpty() }.joinToString("/")
 
 }

@@ -47,14 +47,24 @@ android-lint: android-tools ## Lint the Android app; known problems are in app/l
 # Xcode project made from ios/project.yml, then built and tested in a simulator (IOS_SIMULATOR is its UDID, else the
 # first iPhone on iOS 26 or later: scripts/ios-simulator.sh). No Apple account needed: the simulator's build is signed ad hoc.
 .PHONY: ios
-ios: android-tools ## Build the iOS app and run its tests in the simulator
-	@command -v xcodegen >/dev/null || { echo "XcodeGen is missing: the iOS target needs it (brew install xcodegen)"; exit 1; }
-	@command -v xcodebuild >/dev/null || { echo "Xcode is missing: the iOS target needs it"; exit 1; }
+ios: ios-project ## Build the iOS app and run its tests in the simulator
 	$(eval IOS_SIMULATOR := $(shell bash scripts/ios-simulator.sh))
 	@[ -n "$(IOS_SIMULATOR)" ] || { echo "No iPhone simulator: add one in Xcode (Settings, Components)"; exit 1; }
+	cd ios && xcodebuild test -project BotDot.xcodeproj -scheme BotDot -destination 'platform=iOS Simulator,id=$(IOS_SIMULATOR)' -derivedDataPath build
+
+# The App Store screenshots (docs/app-store/README.md, step 7): the iOS app's own screens on made-up data, on a
+# 6.9-inch iPhone and a 13-inch iPad simulator made for the run, into docs/app-store/screenshots/.
+.PHONY: ios-store-screenshots
+ios-store-screenshots: ios-project ## Make the App Store screenshots of the iOS app (iPhone and iPad simulators)
+	bash scripts/ios-store-screenshots.sh
+
+# The shared layer's framework and the Xcode project made from ios/project.yml, which the iOS targets build on.
+.PHONY: ios-project
+ios-project: android-tools
+	@command -v xcodegen >/dev/null || { echo "XcodeGen is missing: the iOS target needs it (brew install xcodegen)"; exit 1; }
+	@command -v xcodebuild >/dev/null || { echo "Xcode is missing: the iOS target needs it"; exit 1; }
 	cd android && ./gradlew :shared:assembleBotdotSharedDebugXCFramework --console=plain
 	cd ios && xcodegen generate --quiet
-	cd ios && xcodebuild test -project BotDot.xcodeproj -scheme BotDot -destination 'platform=iOS Simulator,id=$(IOS_SIMULATOR)' -derivedDataPath build
 
 # The desktop app (ADR 137). A target whose tool is missing fails saying which one.
 .PHONY: desktop-tools

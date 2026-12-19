@@ -157,10 +157,19 @@ function fileText({ root, project, path }) {
   if (!place || !where || /[\]\n]/.test(where) || (root === 'project' && (!project || project.includes('/')))) return null;
   return `@[${place}:${where}]`;
 }
+// A manually typed ">" line can address a bot (#2020). Exclude only the attached passages at
+// the end (#2491). What remains is an exact prefix, so every mention keeps its original offsets.
+function ownerWords(text) {
+  const s = String(text || '');
+  if (!s.includes('> ↩ ')) return s;
+  const quote = typeof module === 'object' && module.exports ? require('./quote.js') : root.Quote;
+  return quote.split(s).text;
+}
+
 // The file mentions in a text: [{ kind: 'file', text, start, end, root, project?, path, name }].
 function findFiles(text) {
   const out = [];
-  for (const m of String(text || '').matchAll(FILE)) {
+  for (const m of ownerWords(text).matchAll(FILE)) {
     const ref = fileRef(m[1], m[2]);
     if (ref) out.push({ kind: 'file', text: m[0], start: m.index, end: m.index + m[0].length, ...ref, name: (ref.path || ref.project).split('/').pop() });
   }
@@ -182,7 +191,7 @@ function findAll(text, ctx) {
   const s = String(text || '');
   if (!s.includes('@')) return [];
   const files = findFiles(s); // a file's path is no message to anyone
-  return [...withoutCodeKept(s).matchAll(ALL_TOKEN)].filter((m) => !files.some((f) => m.index >= f.start && m.index < f.end))
+  return [...withoutCodeKept(ownerWords(s)).matchAll(ALL_TOKEN)].filter((m) => !files.some((f) => m.index >= f.start && m.index < f.end))
     // On a botdot that only knows "@all" (no `group-all-anywhere`, ctx.allAnywhere) only the one at the very start counts, then a space, a line or the end.
     .filter((m) => ctx.allAnywhere || (!s.slice(0, m.index).trim() && /^(?:\s|$)/.test(s.slice(m.index + m[0].length))))
     .map((m) => ({ kind: 'all', text: m[0], start: m.index, end: m.index + m[0].length }));
@@ -195,7 +204,7 @@ function findMentions(text, ctx) {
   const files = findFiles(text);
   const out = [];
   let upto = 0; // where the last mention ended: a whole name's words are no mentions of their own
-  for (const m of String(text || '').matchAll(TOKEN)) {
+  for (const m of ownerWords(text).matchAll(TOKEN)) {
     if (m.index < upto || files.some((f) => m.index >= f.start && m.index < f.end)) continue;
     const r = resolve(m[1], m[2], ctx, skills);
     const t = !r ? '' : r.whole ? m[0] : `@${m[1]}`;

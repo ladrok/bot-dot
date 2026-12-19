@@ -166,7 +166,7 @@ const FileComments = (() => {
   function threadHTML(c, k) {
     const bot = botOf(c.fc);
     const botAv = `<span class="dv-av bot" style="--bc:${esc(/^#[0-9a-f]{3,8}$/i.test(bot.color || '') ? bot.color : '')}" aria-hidden="true">${esc([...(bot.name || '?')][0] || '?')}</span>`;
-    const quote = `<div class="dv-q">${esc(k.quote)}</div>`;
+    const quote = `<div class="dv-q ref-row">${Quote.preview(c.fc.path?.split('/').pop() || tr('File'), k.quote)}</div>`;
     if (k.state === 'editing') {
       return `${quote}<textarea aria-label="${esc(tr('Comment'))}" placeholder="${esc(tr('Comment for {name}', { name: bot.name }))}">${esc(k.text)}</textarea>
         <div class="dv-tacts"><button type="button" class="btn sm ghost" data-fc="cancel">${esc(tr('Cancel'))}</button><button type="button" class="btn sm primary" data-fc="save">${esc(tr('Comment'))}</button></div>`;

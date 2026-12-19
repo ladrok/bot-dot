@@ -9,6 +9,9 @@ extension EnvironmentValues {
     @Entry var replyPictures: ReplyPictures? = nil
     /// A tap on a file chip in the owner's bubble, or "Open as document" under a reply: the chat opens it in the viewer.
     @Entry var openDocument: ((DocumentView.Opening) -> Void)? = nil
+    /// What a tap on a file of the owner's own message opens in the viewer (DocumentView.ownBotFile, ownChiefFile,
+    /// ownGroupFile); nil, or nil for a file, draws it named only.
+    @Entry var ownFile: ((Attachment) -> DocumentView.Opening?)? = nil
     /// The chat's "@" (MentionBox): what the owner's bubbles mark and draw as file chips; nil draws them as typed.
     @Entry var bubbleMentions: MentionBox? = nil
 }

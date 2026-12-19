@@ -325,7 +325,11 @@ struct RoomLineView: View {
             Text(line.text).font(.caption).foregroundStyle(.tertiary).multilineTextAlignment(.center).frame(maxWidth: .infinity)
         case .mine:
             VStack(alignment: .trailing, spacing: 4) {
-                Bubble(text: line.text, mine: true)
+                let parts = Quote.shared.split(raw: line.text)
+                ForEach(Array(parts.refs.enumerated()), id: \.offset) { _, ref in
+                    MessageReference(source: ref.source, text: ref.text)
+                }
+                Bubble(text: parts.text, mine: true)
                 if !line.mentioned.isEmpty { Text(line.mentioned).font(.caption).foregroundStyle(.tertiary) }
             }
             .frame(maxWidth: .infinity, alignment: .trailing)

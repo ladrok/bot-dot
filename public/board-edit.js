@@ -6,7 +6,6 @@
 // Sending clears the chip and the ring. Drawn only when the server says `card-edit` (docs/api.md).
 (() => {
   const PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg>';
-  const X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   const on = () => (state.features || []).includes('card-edit');
 
   // The tile the pencil points at, and the work reference in each bot's draft (ADR 337).
@@ -123,7 +122,7 @@
     let chip = $('.card-chip', mine);
     if (!chip) {
       chip = document.createElement('div');
-      chip.className = work ? 'card-chip work-chip' : 'card-chip';
+      chip.className = work ? 'ref-row card-chip work-chip' : 'ref-row card-chip';
       chip.setAttribute('role', 'group');
       if (work) {
         chip.dataset.work = '1';
@@ -131,16 +130,17 @@
         mine.text.setAttribute('aria-describedby', 'work-context');
         ring();
       }
-      $('.composer-box', mine).before(chip);
+      $('.ref-list', mine).prepend(chip);
     }
     const sig = `${choice.project}\n${choice.id}\n${choice.label}`;
     if (chip.dataset.sig === sig) return;
     chip.dataset.sig = sig;
     const about = tr('About {name}', { name: choice.label });
-    const title = work ? ` id="work-context" title="${esc(about)}"` : '';
+    if (work) chip.id = 'work-context';
     chip.setAttribute('aria-label', about);
-    chip.innerHTML = `<span class="card-chip-name"${title}>${esc(work ? about : choice.label)}</span><button type="button" aria-label="${esc(tr('Remove {name} from this message', { name: choice.label }))}" title="${esc(tr('Remove'))}">${X}</button>`;
-    $('button', chip).onclick = () => { if (work) clearWork(work.botId); else clear(); mine.text?.focus(); };
+    chip.innerHTML = Quote.preview(work ? tr('Current work') : tr('Board'), work ? about : choice.label,
+      tr('Remove {name} from this message', { name: choice.label }));
+    $('.ref-remove', chip).onclick = () => { if (work) clearWork(work.botId); else clear(); mine.text?.focus(); };
   }
 
   function clear() {
@@ -179,7 +179,8 @@
   // language, as the chip was; only a card made by Claude has a name of its own, which is its title.
   const PIECES = ['work', 'blockers', 'replies', 'calendar', 'todo', 'files'];
   const nameOf = (card) => (card.id?.startsWith('work:') ? tr('About {name}', { name: card.label }) : PIECES.includes(card.id) ? Company.pieceLabel(card.id) || card.label : card.label);
-  const aboutHTML = (card) => (card && typeof card.label === 'string' && card.label ? `<span class="card-about">${esc(nameOf(card))}</span>` : '');
+  const aboutHTML = card => card && typeof card.label === 'string' && card.label
+    ? '<div class="ref-row card-about">' + Quote.preview(card.id?.startsWith('work:') ? tr('Current work') : tr('Board'), nameOf(card)) + '</div>' : '';
 
   window.BoardEdit = { apply, sync, clear, pickWork, clearWork, cardFor, sent, aboutHTML };
 })();

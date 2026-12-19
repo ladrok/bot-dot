@@ -134,7 +134,12 @@ const ProjectUpdate = (() => {
       b.onclick = (e) => {
         if (e.target.closest('a')) return;
         if (b.dataset.puCard) return openCard(b.dataset.puCard);
-        if (here(b) && typeof replyHere === 'function') return replyHere();
+        if (here(b) && typeof replyHere === 'function') {
+          const row = b.closest?.('.pu-row, .kit-callout');
+          const passage = row?.querySelector('.pu-what, .pu-call')?.innerText;
+          if (passage) $('form.composer', b.closest('.view'))?._quote?.(row.querySelector('.pu-name, .pu-who')?.innerText || tr('Project update'), passage);
+          return replyHere();
+        }
         if (b.dataset.puGroup) return setView('group', b.dataset.puGroup);
         if (b.dataset.puChief) return Dock.openChief(b.dataset.puChief);
         if (b.dataset.puBot) setView('bot', b.dataset.puBot);

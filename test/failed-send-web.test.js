@@ -25,7 +25,7 @@ function box(onSend, { secret = false } = {}) {
   const list = element({}, { classes: ['hidden'] });
   const form = element({ '.send-btn': btn, '.send-note': note, '.attach-list': list, '.attach-btn': element() }, { text: ta, files: element() });
   const said = { toasts: [], confirms: [] };
-  const ctx = vm.createContext({ ...words, fitHeight,
+  const ctx = vm.createContext({ ...words, fitHeight, Quote: require('../public/quote'),
     ...finders(), Math, String, Promise, Map, WeakSet, crypto: globalThis.crypto,
     toast: (...a) => said.toasts.push(a),
     askFirst: async (q) => { said.confirms.push(q); return true; },
@@ -380,7 +380,7 @@ test('web: every quick answer, question card and plan approval sends that way, i
   assert.match(app, /wireComposer\(form, \(text, files, key, card\) => runBotAbout\(bot\.id, text, files, key, replyingTo\.get\(bot\.id\)\?\.runId, null, card\),/);
   const calls = [...app.matchAll(/(?<!function )\b(sendToChief|runBot)\(/g)].map((m) => app.slice(app.lastIndexOf('\n', m.index) + 1, app.indexOf('\n', m.index)));
   for (const line of calls) assert.match(line, /sendFrom\(|wireComposer\(/, `a send that can fail is caught: ${line.trim()}`);
-  assert.match(app, /wireComposer\(\$\('form.composer', root\), \(text, attachments, key\) => sendToChiefAbout\(text, attachments, key, globalThis\.BoardEdit\?\.cardFor\('chief', state\.chatId\)\), \(\) => 'chief', CHIEF_BOT\.id\);/);
+  assert.match(app, /wireComposer\(\$\('form.composer', root\), \(text, attachments, key, card\) => sendToChiefAbout\(text, attachments, key, card\), \(\) => 'chief', CHIEF_BOT\.id, \(\) => globalThis\.BoardEdit\?\.cardFor\('chief', state\.chatId\)\);/);
 });
 
 // The two senders, with botdot's answers given per request.
@@ -912,4 +912,22 @@ test('a late failure in a shared room is restored only in that room', async () =
   assert.ok(original);
   assert.equal(retried, original);
   assert.equal(room('a').text.value, '');
+});
+
+test('a passage stays out of the editable text, survives a chat switch and a failed send, and retries once', async () => {
+  const calls = [];
+  const b = box(async (text, files, key) => { calls.push({ text, key }); if (calls.length === 1) throw unreached(); });
+  b.form._switchChat('one');
+  b.type('Why?');
+  b.form._quote('Ops', '107 staging');
+  b.form._switchChat('two');
+  assert.equal(b.form._draft().refs.length, 0);
+  b.form._switchChat('one');
+  await b.submit();
+  assert.equal(b.ta.value, 'Why?');
+  assert.equal(b.form._draft().refs[0].text, '107 staging');
+  await b.submit();
+  assert.equal(calls[0].text, 'Why?\n\n> ↩ Ops\n> 107 staging');
+  assert.deepEqual(calls[0], calls[1]);
+  assert.equal(b.form._draft().refs.length, 0);
 });

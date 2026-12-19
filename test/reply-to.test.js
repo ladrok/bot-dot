@@ -28,6 +28,7 @@ test('a reply to a run at work waits steered into it, and nothing is sorted', as
   const sorted = asks();
   const sent = await send(bot, 'only the last week', { replyTo: long.run.id, key: 'k-reply-1' });
   assert.deepEqual([sent.status, sent.data.status, sent.data.steering], [201, 'queued', long.run.id]);
+  const shown = (await srv.api('/bots')).data.find(b => b.id === bot.id).queued;
   assert.equal(asks(), sorted, 'not sorted: the owner said where it goes');
   assert.deepEqual(waitingIn(bot).map((x) => [x.text, x.steering]), [['only the last week', long.run.id]]);
   const again = await send(bot, 'only the last week', { replyTo: long.run.id, key: 'k-reply-1' });
@@ -35,6 +36,7 @@ test('a reply to a run at work waits steered into it, and nothing is sorted', as
   srv.unhold();
   srv.release(long.rec);
   await srv.finished(long.run.id);
+  assert.equal(shown[0].replyTo, long.run.id, 'the waiting message still points at this run');
 });
 
 test('a reply to a finished run starts a run that carries it on, handed that run whole', async () => {

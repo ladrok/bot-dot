@@ -524,10 +524,10 @@ fun GroupChatScreen(app: BotDotApp, groupId: String, onSettings: () -> Unit, onN
     // Where this chat opens on the web page, for the link under a diagram (Markdown.kt).
     val api by app.api.collectAsState()
     // A file you sent in this group opens in the viewer (#268).
-    val ownFiles = remember(groupId, server?.features) { { f: Attachment -> DocumentView.groupUpload(groupId, f.file) }.takeIf { DocumentView.opensChatFiles(server?.features) } }
+    val ownFiles = remember(groupId, server?.features) { { f: Attachment -> DocumentView.ownGroupFile(f, groupId, server?.features)?.src } }
     val here = remember(groupId) { ChatHere("group/$groupId") }
     LaunchedEffect(here.asked) { if (here.asked > 0) listState.scrollToItem(0) } // Reply on a row of this chat: the newest message
-    CompositionLocalProvider(LocalChatHere provides here, LocalMentions provides mentions, LocalQuote provides remember(chatKey) { QuoteBox() }, LocalChatOnWeb provides api?.let { chatOnWeb(it.baseUrl, "group", groupId) }, LocalOwnFiles provides ownFiles, LocalSiteIcons provides sitesShown(features), LocalProductCards provides productCardsShown(features), LocalAnswerViews provides rememberAnswerViews(features), LocalViewChat provides viewChat, LocalBotLinks provides rememberBotLinks(app)) {
+    CompositionLocalProvider(LocalChatHere provides here, LocalMentions provides mentions, LocalQuoteSource provides group?.name, LocalQuote provides remember(chatKey) { QuoteBox() }, LocalChatOnWeb provides api?.let { chatOnWeb(it.baseUrl, "group", groupId) }, LocalOwnFiles provides ownFiles, LocalSiteIcons provides sitesShown(features), LocalProductCards provides productCardsShown(features), LocalAnswerViews provides rememberAnswerViews(features), LocalViewChat provides viewChat, LocalBotLinks provides rememberBotLinks(app)) {
         Scaffold(
             containerColor = p.bg,
             snackbarHost = { BotSnackbarHost(snack) },
@@ -637,7 +637,9 @@ fun GroupChatScreen(app: BotDotApp, groupId: String, onSettings: () -> Unit, onN
                                     // Its name opens its bot's chat while the bot is there (#2024), where the app can open one.
                                     val openChat = LocalOpenChat.current
                                     val onBot = replyNameOpens(bots, x.run.botId)?.let { id -> openChat?.let { open -> { open(id) } } }
-                                    GroupReply(x.run, bot, features, onBot, asks = vm.asks?.runId == x.run.id, putaway = if (hasChoicesDismiss(features)) Putaway(x.run.id, x.run.choicesDismissed) { app.api.value?.dismissChoices(x.run.id, it) ?: throw ApiException(NOT_CONNECTED) } else null) { text, key -> sendFrom(text, key) }
+                                    CompositionLocalProvider(LocalQuoteSource provides (bot?.name ?: x.run.botName)) {
+                                        GroupReply(x.run, bot, features, onBot, asks = vm.asks?.runId == x.run.id, putaway = if (hasChoicesDismiss(features)) Putaway(x.run.id, x.run.choicesDismissed) { app.api.value?.dismissChoices(x.run.id, it) ?: throw ApiException(NOT_CONNECTED) } else null) { text, key -> sendFrom(text, key) }
+                                    }
                                 }
                                 if (x.run.status == "success") NamedCards(app, chatKey, namedHere[x.run.id])
                                 // Its hand-on gave no turn (a paused member, a bot outside the group, a writer that left): one faint line each.

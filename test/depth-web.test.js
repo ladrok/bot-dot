@@ -38,7 +38,7 @@ test('the light surfaces are the soft grey of the mockup, higher is lighter, and
 });
 
 test('raised parts have a lighter surface and the light on their top edge, no border', () => {
-  for (const sel of ['.key.active', '.kp-needs', '.composer-box', '.kp-chief', '.card', '.chat-menu', '.mention-list', '.doc-menu', '.reply-chip', '.plan-card', '.mail-card', '.tile']) {
+  for (const sel of ['.key.active', '.kp-needs', '.composer-box', '.kp-chief', '.card', '.chat-menu', '.mention-list', '.doc-menu', '.plan-card', '.mail-card', '.tile']) {
     const d = rule(sel);
     ringless(d, sel);
     assert.match(`${d.background || ''} ${d['--key-bg'] || ''}`, /var\(--raise-2\)/, `${sel}: on --raise-2`);

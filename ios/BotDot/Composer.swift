@@ -33,13 +33,15 @@ protocol MessageBox: AnyObject, Observable {
     /// The "@" of this box (MentionBox): nil where the chat offers no mentions.
     var mentions: MentionBox? { get }
     /// Text quoted from the chat for the box, once (Quote); counted, so the same words quoted again come again.
-    var quoted: (text: String, count: Int)? { get }
+    var quoted: (ref: Quote.Ref, count: Int)? { get }
     /// Words a new chat starts with (Storage's Ask the Chief), put in the box as they are, once.
     var filled: (text: String, count: Int)? { get }
     /// Those words, the first time they are asked for; nil after (they are in the box, maybe changed).
     func takeFilled() -> String?
     /// The tile of the project's board the next message points at (ADR 276): its name, for the chip above the box; nil for none.
     var pointedLabel: String? { get }
+    var replyReference: Quote.Ref? { get }
+    func clearReply()
     /// The chip's ✕: a plain message.
     func unpoint()
     /// The chip names a row of Current work (ADR 337): two lines, and the box waits for a tap rather than taking the focus.
@@ -53,13 +55,15 @@ protocol MessageBox: AnyObject, Observable {
 
 extension MessageBox {
     var pointedLabel: String? { nil }
+    var replyReference: Quote.Ref? { nil }
+    func clearReply() {}
     func unpoint() {}
     var pointsAtWork: Bool { false }
     var voice: VoiceCallModel? { nil }
     var draftKey: String { "" }
     func leave(_ typed: String, draftKey: String) { leave(typed) }
     var mentions: MentionBox? { nil }
-    var quoted: (text: String, count: Int)? { nil }
+    var quoted: (ref: Quote.Ref, count: Int)? { nil }
     var filled: (text: String, count: Int)? { nil }
     func takeFilled() -> String? { nil }
 }
@@ -70,12 +74,6 @@ enum Cursor {
     static func offset(of selection: TextSelection?, in text: String) -> Int {
         guard let selection, case .selection(let range) = selection.indices, range.upperBound <= text.endIndex else { return text.utf16.count }
         return text.utf16.distance(from: text.startIndex, to: range.upperBound)
-    }
-
-    /// [draft] with the quote of [words] after it (Quote), and the cursor at its end; nil when there is nothing to quote.
-    static func quoting(_ words: String, into draft: String) -> (String, TextSelection)? {
-        guard let added = Quote.shared.add(draft: draft, selected: words) else { return nil }
-        return (added.text, at(added.text.utf16.count, in: added.text))
     }
 
     /// A cursor at [offset] (UTF-16) in [text].
@@ -89,8 +87,11 @@ enum Cursor {
 @MainActor
 @Observable
 final class QuoteInbox {
-    private(set) var quoted: (text: String, count: Int)?
-    func quote(_ text: String) { quoted = (text, (quoted?.count ?? 0) + 1) }
+    private(set) var quoted: (ref: Quote.Ref, count: Int)?
+    func quote(_ text: String, source: String) {
+        guard let ref = Quote.shared.passage(source: source, selection: text) else { return }
+        quoted = (ref, (quoted?.count ?? 0) + 1)
+    }
     private(set) var filled: (text: String, count: Int)?
     func fill(_ text: String) { filled = (text, (filled?.count ?? 0) + 1) }
     /// The fill not yet put in the box.
@@ -99,6 +100,41 @@ final class QuoteInbox {
         guard let f = filled, f.count > taken else { return nil }
         taken = f.count
         return f.text
+    }
+}
+
+/// Shared by the message field, sent messages and the file viewer. A file comment always needs its passage.
+struct MessageReference: View {
+    let source: String
+    let text: String
+    var removeLabel: String? = nil
+    var remove: (() -> Void)? = nil
+    var jump: (() -> Void)? = nil
+    @State private var expanded = false
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Button { if let jump { jump() } else { expanded.toggle() } } label: {
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "arrowshape.turn.up.left").font(.caption)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: source).font(.caption.weight(.semibold)).lineLimit(1)
+                        Text(verbatim: text).font(remove == nil ? .caption : .subheadline)
+                            .foregroundStyle(.secondary).lineLimit(expanded ? nil : 2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .multilineTextAlignment(.leading)
+                .padding(.vertical, 8)
+            }
+            if let remove {
+                Spacer(minLength: 0)
+                Button(action: remove) { Image(systemName: "xmark").font(.subheadline).frame(width: 44, height: 44).contentShape(.rect) }
+                    .accessibilityLabel(removeLabel ?? tr("Remove {name} from this message", ["name": source]))
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("message-reference")
     }
 }
 
@@ -112,6 +148,12 @@ struct Composer<Box: MessageBox>: View {
     /// One's own message left: the chat goes to its end.
     let onSent: () -> Void
     @State private var typed = ""
+    // Two identical selections are still independently expandable and removable.
+    private struct Passage: Identifiable {
+        let id = UUID()
+        let ref: Quote.Ref
+    }
+    @State private var refs: [Passage] = []
     /// Where the cursor is: the "@" suggestions are for the word before it.
     @State private var selection: TextSelection?
     @State private var restored: String?
@@ -125,10 +167,81 @@ struct Composer<Box: MessageBox>: View {
     /// The bot's files for the "@" being typed (#604, FileMentions): found, or a folder opened; nil while none.
     @State private var files: FileMentions.View?
 
+    private var references: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let label = box.pointedLabel {
+                MessageReference(source: box.pointsAtWork ? tr("Current work") : tr("Board"), text: label,
+                                 removeLabel: tr("Remove {name} from this message", ["name": label]), remove: box.unpoint)
+            }
+            if let reply = box.replyReference {
+                MessageReference(source: reply.source, text: reply.text, removeLabel: tr("Don't reply to it"), remove: box.clearReply)
+            }
+            ForEach(refs) { passage in
+                MessageReference(source: passage.ref.source, text: passage.ref.text, remove: {
+                    refs.removeAll { $0.id == passage.id }
+                    box.edited()
+                    focused = true
+                })
+            }
+        }
+        .padding(.leading, 12)
+    }
+
+    private var input: some View {
+        HStack(alignment: .bottom, spacing: 0) {
+            Menu {
+                Button { picking = true } label: { Label(tr("Photos"), systemImage: "photo") }
+                Button { importing = true } label: { Label(tr("Files"), systemImage: "folder") }
+            } label: {
+                Image(systemName: box.uploading ? "hourglass" : "paperclip")
+                    .font(.system(size: 19))
+                    .foregroundStyle(.primary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(.rect)
+            }
+            .accessibilityLabel(tr("Attach"))
+            TextField(placeholder, text: $typed, selection: $selection, prompt: Text(placeholder).foregroundColor(Color(.secondaryLabel)), axis: .vertical)
+                .textFieldStyle(.plain)
+                .lineLimit(1...6)
+                .focused($focused)
+                .background(alignment: .topLeading) { marks }
+                .padding(.vertical, 8)
+                .frame(minHeight: 44)
+                .padding(.horizontal, 4)
+                .onChange(of: typed) { _, now in
+                    if now == restored { restored = nil } else { box.edited() } // the box taking a message back is no edit
+                }
+            // Talk instead of typing (ADR 328): while a conversation goes, its bar above has the way to end it.
+            if let voice = box.voice, voice.offered, voice.bar == nil {
+                Button { voice.start() } label: { Image(systemName: "mic").frame(width: 44, height: 44).contentShape(.rect) }
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel(tr("Voice conversation"))
+                    .accessibilityIdentifier("voice-start")
+            }
+            if box.boxStops {
+                Button { box.stopFromBox() } label: { Image(systemName: "stop.fill").frame(width: 44, height: 44).contentShape(.rect) }
+                    .foregroundStyle(.tint)
+                    .accessibilityLabel(tr("Stop"))
+            } else {
+                let canSend = !message.isEmpty || !box.files.isEmpty
+                Button(action: send) {
+                    Image(systemName: "arrow.up")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(canSend ? Color.white : Color.primary)
+                        .frame(width: 34, height: 34)
+                        .background(canSend ? Color.accentColor : Color(.systemGray3), in: .circle)
+                        .frame(width: 44, height: 44)
+                        .contentShape(.rect)
+                }
+                .disabled(!canSend)
+                .accessibilityLabel(tr("Send"))
+            }
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             if let note = box.note { Text(note).font(.footnote).foregroundStyle(.red) }
-            if let label = box.pointedLabel { CardChip(label: label, lines: box.pointsAtWork ? 2 : 1) { box.unpoint() } }
             suggestions
             if !box.files.isEmpty {
                 ScrollView(.horizontal) {
@@ -143,56 +256,19 @@ struct Composer<Box: MessageBox>: View {
             if let voice = box.voice, let bar = voice.bar {
                 VoiceBarView(bar: bar, onMute: voice.mute, onHangUp: voice.hangUp)
             }
-            // The one-line field is 52 points tall. Keep its end caps round as a longer draft grows upward.
-            let field = RoundedRectangle(cornerRadius: 26)
-            HStack(alignment: .bottom, spacing: 0) {
-                Menu {
-                    Button { picking = true } label: { Label(tr("Photos"), systemImage: "photo") }
-                    Button { importing = true } label: { Label(tr("Files"), systemImage: "folder") }
-                } label: {
-                    Image(systemName: box.uploading ? "hourglass" : "paperclip")
-                        .font(.system(size: 19))
-                        .foregroundStyle(.primary)
-                        .frame(width: 44, height: 44)
-                        .contentShape(.rect)
-                }
-                .accessibilityLabel(tr("Attach"))
-                TextField(placeholder, text: $typed, selection: $selection, prompt: Text(placeholder).foregroundColor(Color(.secondaryLabel)), axis: .vertical)
-                    .textFieldStyle(.plain)
-                    .lineLimit(1...6)
-                    .focused($focused)
-                    .background(alignment: .topLeading) { marks }
-                    .padding(.vertical, 8)
-                    .frame(minHeight: 44)
-                    .padding(.horizontal, 4)
-                    .onChange(of: typed) { _, now in
-                        if now == restored { restored = nil } else { box.edited() } // the box taking a message back is no edit
+            let hasReferences = !refs.isEmpty || box.pointedLabel != nil || box.replyReference != nil
+            let field = RoundedRectangle(cornerRadius: hasReferences ? 16 : 26)
+            VStack(spacing: 0) {
+                if hasReferences {
+                    ViewThatFits(in: .vertical) {
+                        references.fixedSize(horizontal: false, vertical: true)
+                        ScrollView { references }
                     }
-                // Talk instead of typing (ADR 328): while a conversation goes, its bar above has the way to end it.
-                if let voice = box.voice, voice.offered, voice.bar == nil {
-                    Button { voice.start() } label: { Image(systemName: "mic").frame(width: 44, height: 44).contentShape(.rect) }
-                        .foregroundStyle(.secondary)
-                        .accessibilityLabel(tr("Voice conversation"))
-                        .accessibilityIdentifier("voice-start")
+                    .frame(maxHeight: 160)
+                    .fixedSize(horizontal: false, vertical: true)
+                    Divider().padding(.horizontal, 8)
                 }
-                if box.boxStops {
-                    Button { box.stopFromBox() } label: { Image(systemName: "stop.fill").frame(width: 44, height: 44).contentShape(.rect) }
-                        .foregroundStyle(.tint)
-                        .accessibilityLabel(tr("Stop"))
-                } else {
-                    let canSend = !message.isEmpty || !box.files.isEmpty
-                    Button(action: send) {
-                        Image(systemName: "arrow.up")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(canSend ? Color.white : Color.primary)
-                            .frame(width: 34, height: 34)
-                            .background(canSend ? Color.accentColor : Color(.systemGray3), in: .circle)
-                            .frame(width: 44, height: 44)
-                            .contentShape(.rect)
-                    }
-                    .disabled(!canSend)
-                    .accessibilityLabel(tr("Send"))
-                }
+                input
             }
             .buttonStyle(.plain)
             .padding(4)
@@ -222,7 +298,7 @@ struct Composer<Box: MessageBox>: View {
         .task { shownKey = box.draftKey; take(); unsent(); fill(); if box.pointedLabel != nil && !box.pointsAtWork { focused = true } }
         // The pencil on a board's tile opened this chat: the box takes the focus.
         .onChange(of: box.pointedLabel) { _, label in if label != nil && !box.pointsAtWork { focused = true } }
-        .onDisappear { box.leave(typed, draftKey: shownKey ?? box.draftKey) }
+        .onDisappear { box.leave(Quote.shared.message(text: typed, refs: refs.map(\.ref)), draftKey: shownKey ?? box.draftKey) }
         // Another of the Chief's conversations: what is typed is kept with the one it was typed in (#2449).
         .onChange(of: box.draftKey) { _, now in switchDraft(to: now) }
         // The phone lets no app in the background listen, and a voice with nobody listening would be a mistake.
@@ -369,18 +445,18 @@ struct Composer<Box: MessageBox>: View {
         selection = Cursor.at(words.utf16.count, in: words)
     }
 
-    /// A quote from the chat: after what is typed, as Markdown, the cursor in the box (Quote).
     private func quote() {
-        guard let words = box.quoted?.text, let quoted = Cursor.quoting(words, into: typed) else { return }
-        typed = quoted.0
-        selection = quoted.1 // the cursor after the quote: an "@" before it is no longer being typed
+        guard let ref = box.quoted?.ref else { return }
+        refs.append(Passage(ref: ref))
+        box.edited()
         focused = true
     }
 
     private var message: String { typed.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     private func send() {
-        let text = message
+        let text = Quote.shared.message(text: message, refs: refs.map(\.ref))
+        refs = []
         if !typed.isEmpty { restored = "" } // emptied by Send, not edited: a retry keeps the failed message's key
         typed = ""
         onSent()
@@ -390,8 +466,9 @@ struct Composer<Box: MessageBox>: View {
     /// The box shows another draft: what is typed is left with the one before, and the new one's failed and unsent words come in.
     private func switchDraft(to now: String) {
         guard let before = shownKey, before != now else { return } // not shown yet: its first .task takes the draft
-        box.leave(typed, draftKey: before)
+        box.leave(Quote.shared.message(text: typed, refs: refs.map(\.ref)), draftKey: before)
         shownKey = now
+        refs = []
         restored = ""
         typed = ""
         take()
@@ -402,7 +479,13 @@ struct Composer<Box: MessageBox>: View {
     private func unsent() {
         let left = box.takeUnsent()
         guard !left.isEmpty else { return }
-        let now = OutboxKt.withFailed(failed: left, typedSince: typed)
+        restore(left)
+    }
+
+    private func restore(_ raw: String) {
+        let parts = Quote.shared.split(raw: raw)
+        refs = parts.refs.map { Passage(ref: $0) } + refs
+        let now = OutboxKt.withFailed(failed: parts.text, typedSince: typed)
         restored = now
         typed = now
     }
@@ -411,7 +494,7 @@ struct Composer<Box: MessageBox>: View {
     private func take() {
         // Until the box has switched to the draft open now, its failed message is that draft's, not the one typed in.
         guard (shownKey ?? box.draftKey) == box.draftKey else { return }
-        if let back = box.takeFailed(typed: typed) { restored = back; typed = back }
+        if let back = box.takeFailed(typed: "") { restore(back) }
     }
 
     private func pick(_ items: [PhotosPickerItem]) {

@@ -34,6 +34,12 @@ class AnswerQuoteTest {
     private val asked = Run(id = "q", botId = "iw", status = "success", result = "Done.\n\nShould I post both?", choices = listOf("Post both", "Wait"))
     private fun answer(id: String = "a", prompt: String = "Wait", answers: String? = "q") = Run(id = id, botId = "iw", status = "success", prompt = prompt, answers = answers)
 
+    @Test fun aReplyNamesItsOriginalEvenInTheSameBlock() {
+        val sent = answer(answers = null).copy(replyTo = "q")
+        assertEquals(AnswerQuote.Quote("q", asked.result!!), AnswerQuote.of(sent, mapOf("q" to asked), setOf("q")))
+        assertNull(AnswerQuote.of(sent, emptyMap(), emptySet()))
+    }
+
     @Test fun anAnswerQuotesTheQuestionOfItsReply() {
         assertEquals(AnswerQuote.Quote("q", "Should I post both?"), AnswerQuote.of(answer(), mapOf("q" to asked), emptySet()))
     }

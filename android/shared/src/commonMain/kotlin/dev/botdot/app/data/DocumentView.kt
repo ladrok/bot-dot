@@ -115,6 +115,24 @@ object DocumentView {
     /** A file the owner sent in a group (#268), as [chiefUpload]. */
     fun groupUpload(groupId: String, file: String): String? = upload(file)?.let { "/group-chats/${Api.enc(groupId)}/uploads/$it" }
 
+    /**
+     * A file the owner attached to their own message in [botId]'s chat, as a tap opens it in the viewer (#251): from the bot's
+     * folder, titled by its name; null from a server with no viewer, and for a file named only.
+     */
+    fun ownBotFile(f: Attachment, botId: String, from: String, features: Collection<String>?): Opening? =
+        if (shows(features) && f.file.isNotBlank()) ofPath(botId, f.file, from, f.name) else null
+
+    /** A file the owner sent in the Chief chat [chatId], as a tap opens it (#268): botdot's copy; null where it is not served. */
+    fun ownChiefFile(f: Attachment, chatId: String?, features: Collection<String>?): Opening? =
+        chatId?.let { id -> ownUpload(f, features) { chiefUpload(id, it) } }
+
+    /** A file the owner sent in the group [groupId], as [ownChiefFile]. */
+    fun ownGroupFile(f: Attachment, groupId: String, features: Collection<String>?): Opening? =
+        ownUpload(f, features) { groupUpload(groupId, it) }
+
+    private fun ownUpload(f: Attachment, features: Collection<String>?, src: (String) -> String?): Opening? =
+        if (opensChatFiles(features)) src(f.file)?.let { Opening(it, f.name) } else null
+
     private val UPLOAD = Regex("^uploads/[^/]+$")
     private fun upload(file: String): String? = file.takeIf { UPLOAD.matches(it) }?.let { Api.enc(it.removePrefix("uploads/")) }
 

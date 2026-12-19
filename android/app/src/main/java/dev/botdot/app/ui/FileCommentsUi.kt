@@ -18,13 +18,13 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -90,7 +90,8 @@ private fun CommentThread(desk: FileCommentsDesk, c: FileComment?, editing: Comm
     val p = LocalPaper.current
     Column(Modifier.padding(top = Space.s8).fillMaxWidth().background(p.raise2, Radius.card).padding(Space.s12), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
         val quote = editing?.quote ?: c?.quote.orEmpty()
-        Text(quote, color = p.muted, fontSize = Type.s12, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        ReferenceRow(desk.target.path.substringAfterLast('/'), quote)
+        if (editing != null) androidx.compose.material3.HorizontalDivider(color = p.line)
         if (editing != null) return@Column CommentField(desk, editing, bot)
         c ?: return@Column
         Row(verticalAlignment = Alignment.CenterVertically) {

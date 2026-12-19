@@ -546,7 +546,7 @@ final class ProjectTests: XCTestCase {
         CardPointer.shared.point(work: work)
         CardPointer.shared.forget()
         XCTAssertNil(model.pointedLabel, "signing out forgets it")
-        XCTAssertNotNil(ImageRenderer(content: CardChip(label: "About Review the copy", lines: 2) {}.frame(width: 320)).cgImage)
+        XCTAssertNotNil(ImageRenderer(content: MessageReference(source: "Current work", text: "About Review the copy", remove: {}).frame(width: 320)).cgImage)
     }
 
     /// Change and Remove are on a goal's menu only where botdot has them; the team chips draw one per team.

@@ -19,7 +19,7 @@ import kotlinx.serialization.json.JsonObject
  * version of this message, and takes its place. [chat]: the chat it was sent in, where one outbox serves several
  * (the Chief's chats). [known]: the ids of the owner's messages the chat held on Send.
  */
-data class SentMessage(val key: String, val text: String, val attachments: List<Attachment> = emptyList(), val chat: String? = null, val known: Set<String> = emptySet()) {
+data class SentMessage(val key: String, val text: String, val attachments: List<Attachment> = emptyList(), val chat: String? = null, val known: Set<String> = emptySet(), val card: TileRef? = null, val replyTo: String? = null) {
     /**
      * This message, or null once the server's own version of it is among [theirs], the owner's messages the chat
      * holds now. The feed can bring it before the request answers, or when its answer was lost: it is then one the
@@ -76,6 +76,8 @@ fun withWaiting(list: kotlinx.serialization.json.JsonElement?, q: Queued): kotli
         put("text", kotlinx.serialization.json.JsonPrimitive(q.text))
         put("attachments", dev.botdot.app.data.Api.JSON.encodeToJsonElement(kotlinx.serialization.builtins.ListSerializer(Attachment.serializer()), q.attachments))
         q.at?.let { put("at", kotlinx.serialization.json.JsonPrimitive(it)) }
+        q.replyTo?.let { put("replyTo", kotlinx.serialization.json.JsonPrimitive(it)) }
+        q.card?.let { put("card", Api.JSON.encodeToJsonElement(TileRef.serializer(), it)) }
     })
 }
 
@@ -320,6 +322,12 @@ data class FailedSend(val text: String, val attachments: List<Attachment>)
  * the owner changes it: sent again as it is, botdot takes it once.
  */
 class Outbox {
+    /** Belongs to this chat's draft, including a Chief conversation kept across screens. */
+    private val draftRefs = observed<List<Quote.Ref>>(emptyList())
+    var references: List<Quote.Ref>
+        get() = draftRefs.value
+        set(value) { draftRefs.value = value }
+
     /** A send is under way. */
     private val sendingState = observed<Boolean>(false)
     var sending: Boolean
@@ -336,7 +344,7 @@ class Outbox {
         get() = backState.value
         private set(v) { backState.value = v }
     /** The message from the box that failed last, including what it pointed at. */
-    private data class Attempt(val message: FailedSend, val context: CardEdit.Target?, val key: String)
+    private data class Attempt(val message: FailedSend, val context: CardEdit.Target?, val replyTo: String?, val key: String)
     private var failed: Attempt? = null
     /**
      * The message that is on its way, as its chat draws it from Send until botdot answered ([SentMessage]). It goes
@@ -364,7 +372,7 @@ class Outbox {
      */
     suspend fun send(
         text: String, attachments: List<Attachment>, box: Boolean, key: String? = null, once: Boolean = false,
-        chat: String? = null, known: Set<String> = emptySet(), draw: Boolean = true, context: CardEdit.Target? = null,
+        chat: String? = null, known: Set<String> = emptySet(), draw: Boolean = true, context: CardEdit.Target? = null, replyTo: String? = null,
         request: suspend (String) -> Unit,
     ): Boolean {
         if (sending) {
@@ -372,10 +380,10 @@ class Outbox {
             return false
         }
         val message = FailedSend(text, attachments)
-        val k = key ?: failed?.takeIf { box && it.message == message && it.context == context }?.key ?: messageKey()
+        val k = key ?: failed?.takeIf { box && it.message == message && it.context == context && it.replyTo == replyTo }?.key ?: messageKey()
         sending = true
         note = null
-        sent = if (draw) SentMessage(k, text, attachments, chat, known) else null
+        sent = if (draw) SentMessage(k, text, attachments, chat, known, context?.let { TileRef(it.id, it.label) }, replyTo) else null
         try {
             request(k)
             if (box) failed = null
@@ -384,7 +392,7 @@ class Outbox {
             throw e
         } catch (e: Exception) {
             if (delivered(e)) { if (box) failed = null; return true }
-            if (box) { giveBack(text, attachments); failed = Attempt(message, context, k) }
+            if (box) { giveBack(text, attachments); failed = Attempt(message, context, replyTo, k) }
             note = sendNote(e, once)
             return false
         } finally {

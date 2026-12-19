@@ -23,6 +23,25 @@ import kotlinx.coroutines.launch
 import dev.botdot.app.markdown.draftSource
 import kotlinx.serialization.json.JsonNull
 
+/**
+ * What a message is about, the line above it, as Android's AboutLine (ADR 223, ADR 260): [name] in [color]. With a team,
+ * its name, the project's name before it ([project]), and a tap opens the team's chat ([teamId],
+ * [ChiefDesk.teamChat]); with a project and no team, the project's name, and a tap opens the project ([projectId]).
+ */
+data class ChiefTopic(val name: String, val color: String?, val project: String?, val teamId: String?, val projectId: String?) {
+    companion object {
+        fun of(about: MessageAbout?): ChiefTopic? {
+            val team = about?.team?.takeIf { it.name.isNotBlank() }
+            val project = about?.project?.takeIf { it.name.isNotBlank() }
+            return when {
+                team != null -> ChiefTopic(team.name, team.color, project?.name, team.id, null)
+                project != null -> ChiefTopic(project.name, project.color, null, null, project.id)
+                else -> null
+            }
+        }
+    }
+}
+
 /** One message of the Chief's chat as a phone draws it. */
 data class ChiefLine(
     /** Its place in the whole chat (what a rating names). */
@@ -36,10 +55,8 @@ data class ChiefLine(
     val files: List<Attachment>,
     /** Above a bot's suggestion or report: "Suggestion from Fleet Doctor". */
     val from: String?,
-    /** What it is about (ADR 223): the team in its colour, the project before it; null for none. */
-    val team: String?,
-    val teamColor: String?,
-    val project: String?,
+    /** What it is about, the line above it (ADR 223, ADR 260); null for none. */
+    val topic: ChiefTopic?,
     /** 👍 and 👎 under it (Ratings): an unasked message of the Chief's, on a botdot that takes them. */
     val rates: Boolean,
     /** Ratings.UP, Ratings.DOWN or null. */
@@ -548,6 +565,17 @@ class ChiefDesk(
         return openBot(mail.botId, mail.runId) { it.computer == "linux" }
     }
 
+    /**
+     * The chat of the team [teamId] an about line opens (Android's ChiefScreen openTeam, which looks only in the groups
+     * it has): here the groups are read again when it isn't among them, a team chat made since included. Null when the team has no chat: the tap does nothing, as on Android.
+     */
+    @Throws(Exception::class)
+    suspend fun teamChat(teamId: String): Group? {
+        Groups.teamChat(store.groups.value.value.orEmpty(), teamId)?.let { return it }
+        store.groups.refresh()
+        return Groups.teamChat(store.groups.value.value.orEmpty(), teamId)
+    }
+
     /** The bot [botId], or the one whose run is [runId]: the list read again when it isn't in it (made just now). */
     private suspend fun openBot(botId: String?, runId: String?, screen: (Bot) -> Boolean): ChipBot? = try {
         val id = botId ?: runId?.let { api.run(it).botId }
@@ -1022,7 +1050,6 @@ internal fun chiefLine(
     m: ChiefMessage, index: Int, draft: String, features: Collection<String>?, bots: List<Bot> = emptyList(),
     waitingCards: Set<String> = emptySet(), chiefName: String = "",
 ): ChiefLine {
-    val team = m.about?.team?.takeIf { it.name.isNotBlank() }
     fun bot(id: String?) = id?.let { bots.firstOrNull { b -> b.id == it } }
     // The mail draft's card: under the Chief's finished reply; its action kept by the server on a botdot that keeps them (ADR 291).
     val card = MailCard.card(m)
@@ -1039,9 +1066,7 @@ internal fun chiefLine(
             "report" -> "${tr("Message from")} ${m.from?.name ?: tr("a bot")}"
             else -> null
         },
-        team = team?.name,
-        teamColor = team?.color,
-        project = team?.let { m.about?.project?.name?.takeIf { it.isNotBlank() } },
+        topic = ChiefTopic.of(m.about),
         rates = Ratings.shows(m, features, index),
         rating = Ratings.value(m.rating),
         pending = m.pending,

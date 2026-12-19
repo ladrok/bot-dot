@@ -3,6 +3,7 @@ package dev.botdot.app.data
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
@@ -48,12 +49,21 @@ class ChiefDeskTest {
     @Test fun whatAMessageIsAboutIsItsTeamAndProject() {
         val about = MessageAbout(AboutTeam("t1", "Garden", "#1d9e75"), AboutProject("p1", "Spring beds"))
         val line = chiefLine(ChiefMessage("chief", text = "Ordered the seeds.", about = about), 0, "", rates)
-        assertEquals("Garden", line.team)
-        assertEquals("#1d9e75", line.teamColor)
-        assertEquals("Spring beds", line.project)
-        val nameless = chiefLine(ChiefMessage("chief", text = "x", about = MessageAbout(AboutTeam("t1", ""), AboutProject("p1", "Spring beds"))), 0, "", rates)
-        assertNull(nameless.team, "a team without a name is not drawn")
-        assertNull(nameless.project)
+        assertEquals(ChiefTopic("Garden", "#1d9e75", "Spring beds", "t1", null), line.topic, "a tap opens the team's chat")
+        val nameless = chiefLine(ChiefMessage("chief", text = "x", about = MessageAbout(AboutTeam("t1", ""), AboutProject("p1", "Spring beds", "#c1440e"))), 0, "", rates)
+        assertEquals(ChiefTopic("Spring beds", "#c1440e", null, null, "p1"), nameless.topic, "no team: the project in its colour, and a tap opens it (ADR 260)")
+        assertNull(chiefLine(ChiefMessage("chief", text = "x", about = MessageAbout(project = AboutProject("p1", ""))), 0, "", rates).topic, "nothing with a name: no line")
+        assertNull(chiefLine(ChiefMessage("chief", text = "x"), 0, "", rates).topic)
+    }
+
+    @Test fun anAboutLinesTeamOpensItsTeamsChat() = runTest {
+        val api = unreachableApi()
+        val store = Store(backgroundScope, MutableStateFlow(api))
+        runCurrent() // the Store takes its botdot first, which clears what it holds
+        store.groups.set(listOf(Api.JSON.decodeFromString(Group.serializer(), """{"id":"g1","name":"Crew","team":"t1"}""")))
+        val desk = ChiefDesk(backgroundScope, api, store, emptyFlow())
+        assertEquals("g1", desk.teamChat("t1")?.id)
+        assertNull(desk.teamChat("t2"), "a team without a chat opens nothing, as on Android")
     }
 
     @Test fun aBotsSuggestionAndReportSayWhoSentThem() {

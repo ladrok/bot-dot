@@ -1055,5 +1055,6 @@
   "go on without a proxy": "ohne Proxy weitermachen",
   "{proxy} doesn't answer. Let {bot} go on without a proxy?": "{proxy} antwortet nicht. Darf {bot} ohne Proxy weitermachen?",
   "Its proxy": "Sein Proxy",
-  "None, until you set one for it again: its browser and commands go out from its computer's own address": "Keiner, bis du wieder einen dafür festlegst: Browser und Befehle gehen dann über die eigene Adresse seines Computers ins Netz"
+  "None, until you set one for it again: its browser and commands go out from its computer's own address": "Keiner, bis du wieder einen dafür festlegst: Browser und Befehle gehen dann über die eigene Adresse seines Computers ins Netz",
+  "{name} wants a saved login. Bots can't use them until you unlock it.": "{name} möchte einen gespeicherten Login. Bots können sie erst nutzen, wenn du ihn entsperrst."
 }

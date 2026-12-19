@@ -20,8 +20,8 @@ final class ChiefGroupLeftoversTests: XCTestCase {
     }
 
     private func line(_ version: VersionUpdateCard, opens: Bool) -> ChiefLine {
-        ChiefLine(index: 0, role: "chief", text: "A new version of botdot is ready", error: nil, files: [], from: nil, team: nil, teamColor: nil,
-                  project: nil, rates: false, rating: nil, pending: false, time: "09:00", suggests: false, declined: false, questions: [], choices: [],
+        ChiefLine(index: 0, role: "chief", text: "A new version of botdot is ready", error: nil, files: [], from: nil, topic: nil,
+                  rates: false, rating: nil, pending: false, time: "09:00", suggests: false, declined: false, questions: [], choices: [],
                   questionsOf: nil, chips: [], mail: nil, pages: [], about: nil, steered: [], prepared: nil, facts: nil, quickAnswers: [], yes: -1,
                   canDismiss: false, dismissed: false, cards: [], update: nil, updateKey: "", version: version, versionOpens: opens, plan: nil, document: nil)
     }

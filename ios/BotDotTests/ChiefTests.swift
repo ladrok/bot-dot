@@ -11,8 +11,8 @@ final class ChiefTests: XCTestCase {
                       chips: [ChiefChip] = [], mail: MailView? = nil, pages: [PageRef] = [], steered: [ChiefSteered] = [],
                       prepared: ChiefPreparedCard? = nil, facts: Facts? = nil, quickAnswers: [String] = [], yes: Int32 = -1,
                       canDismiss: Bool = false, cards: [String] = []) -> ChiefLine {
-        ChiefLine(index: 0, role: role, text: text, error: nil, files: [], from: from, team: team, teamColor: "#1d9e75",
-                  project: team == nil ? nil : "Spring beds", rates: rates, rating: rating, pending: false, time: "09:00",
+        ChiefLine(index: 0, role: role, text: text, error: nil, files: [], from: from, topic: team.map { ChiefTopic(name: $0, color: "#1d9e75", project: "Spring beds", teamId: "t1", projectId: nil) },
+                  rates: rates, rating: rating, pending: false, time: "09:00",
                   suggests: suggests, declined: declined, questions: questions, choices: choices, questionsOf: nil, chips: chips, mail: mail, pages: pages, about: nil,
                   steered: steered, prepared: prepared, facts: facts, quickAnswers: quickAnswers, yes: yes, canDismiss: canDismiss,
                   dismissed: false, cards: cards, update: nil, updateKey: "", version: nil, versionOpens: false, plan: nil, document: nil)
@@ -99,6 +99,18 @@ final class ChiefTests: XCTestCase {
             let renderer = ImageRenderer(content: ChiefRow(line: l, onRate: { _ in }).frame(width: 360))
             XCTAssertNotNil(renderer.cgImage, l.role)
         }
+    }
+
+    /// The line of what a message is about (Android's AboutLine): a team's with its project, a project's alone, each a button.
+    func testTheAboutLineDrawsATeamOrAProjectAndOpensIt() {
+        var opened: [String] = []
+        for topic in [ChiefTopic(name: "Garden", color: "#1d9e75", project: "Spring beds", teamId: "t1", projectId: nil),
+                      ChiefTopic(name: "Spring beds", color: "#c1440e", project: nil, teamId: nil, projectId: "p1")] {
+            let line = AboutLine(topic: topic) { opened.append(topic.teamId ?? topic.projectId ?? "") }
+            XCTAssertNotNil(ImageRenderer(content: line.frame(width: 360)).cgImage, topic.name)
+            line.open()
+        }
+        XCTAssertEqual(opened, ["t1", "p1"])
     }
 
     func testASuggestionsButtonsAndAQuestionsCardDraw() {

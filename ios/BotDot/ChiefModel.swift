@@ -68,6 +68,8 @@ final class ChiefModel: MessageBox {
     func mail(_ index: Int32, _ words: String) async -> Bool { (try? await desk.mail(index: index, words: words))?.boolValue ?? false }
     func chipBot(_ chip: ChiefChip) async -> ChiefDesk.ChipBot? { (try? await desk.chipBot(chip: chip)) ?? nil }
     func mailBot(_ index: Int32) async -> ChiefDesk.ChipBot? { (try? await desk.mailBot(index: index)) ?? nil }
+    /// The chat of a team an about line names; nil when it has none.
+    func teamChat(_ teamId: String) async -> BotdotShared.Group? { (try? await desk.teamChat(teamId: teamId)) ?? nil }
     func mailFile(_ f: Attachment) -> DocumentView.Opening? { desk.mailFile(f: f) }
     func foldPlan(_ folded: Bool) { desk.foldPlan(folded: folded) }
     func dismissPlan() { desk.dismissPlan() }

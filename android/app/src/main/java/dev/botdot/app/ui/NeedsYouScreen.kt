@@ -1166,15 +1166,16 @@ private fun AskApproval(a: Ask, who: Named?, reveal: suspend () -> String = { ""
         val app = BotDotApp.of(context)
         val openConnectors = LocalOpenConnectors.current
         val scope = rememberCoroutineScope()
-        val step = ConnectAsks.at[a.id]?.step
+        val at = app.store.connects.at.collectAsState().value[a.id]
+        val opening = at?.step == dev.botdot.app.data.NeedsRows.Step.OPENING
         val no = a.no ?: tr("Not now")
-        Failing(ConnectAsks.error(a)) {
-            Card(who, a.title, ConnectAsks.line(a)) {
+        Failing(dev.botdot.app.data.Connects.error(at)) {
+            Card(who, a.title, dev.botdot.app.data.Connects.line(at)) {
                 ToolCard.text(a.body).takeIf { it.isNotEmpty() }?.let { Body(it) }
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s8, Alignment.End)) {
-                    SecondaryButton(onClick = { decide(a.title, false, no) }, enabled = step != ConnectAsks.Step.Opening) { Text(no, color = LocalPaper.current.text) }
-                    Button(onClick = { ConnectAsks.press(scope, app, context, a, openConnectors) }, enabled = step != ConnectAsks.Step.Opening,
-                        colors = ButtonDefaults.buttonColors(containerColor = LocalPaper.current.ink, contentColor = LocalPaper.current.inkText)) { Text(ConnectAsks.button(a, label)) }
+                    SecondaryButton(onClick = { decide(a.title, false, no) }, enabled = !opening) { Text(no, color = LocalPaper.current.text) }
+                    Button(onClick = { ConnectAsks.press(scope, app, context, a, openConnectors) }, enabled = !opening,
+                        colors = ButtonDefaults.buttonColors(containerColor = LocalPaper.current.ink, contentColor = LocalPaper.current.inkText)) { Text(dev.botdot.app.data.Connects.button(at, label)) }
                 }
             }
         }

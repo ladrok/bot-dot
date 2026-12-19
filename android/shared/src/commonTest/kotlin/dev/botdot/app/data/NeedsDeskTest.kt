@@ -8,6 +8,8 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.TestScope
@@ -465,6 +467,60 @@ class NeedsDeskTest {
         runCurrent()
         assertEquals(listOf("POST /asks/c1/connect", "GET /asks/c1/connect"), botdot.sent().map { "${it.method} ${it.path}" })
         assertNull(desk.state.value.cards.single().meta, "connected: it waits for no sign-in any more")
+    }
+
+    @Test fun aConnectPressedOnHomesRowWaitsOnNeedsYouToo() = runTest {
+        // One Connect state for the botdot (Store.connects, #2443): Home's row and Needs you's card read the same one.
+        val botdot = FakeBotdot { r ->
+            when (r.method) {
+                "POST" -> 200 to """{"redirectUrl":"https://auth.example/sign-in"}"""
+                else -> if (r.path == "/asks/c1/connect") 200 to """{"status":"INITIATED"}""" else 404 to "{}"
+            }
+        }
+        val (store, desk) = desk(botdot.api)
+        store.version.set(VersionInfo(features = listOf(CONNECT_CARDS)))
+        store.bots.set(emptyList())
+        val card = ask("""{"id":"c1","kind":"connect-app","title":"Connect Gmail","app":"gmail","name":"Gmail","mode":"connect","act":{"verb":"connect","label":"Connect"},"bot":{"id":"b","name":"B"}}""")
+        store.needs.set(Needs(asks = listOf(card)))
+        runCurrent()
+        // Pressed on Home's row (HomeStore.connect, Android's ConnectAsks).
+        assertEquals(NeedsRows.Press.Page("https://auth.example/sign-in"), store.connects.press(botdot.api, card, store.version.value.value?.features))
+        runCurrent()
+        assertEquals("Waiting for sign-in", desk.state.value.cards.single().meta)
+        val row = Waiting("#000", "B: Connect Gmail", act = "c1", actLabel = "Connect")
+        assertEquals(NeedsRows.Act("c1", "Connect", true), NeedsRows.act(row, listOf(card), store.connects.at.value))
+        // Back to the front, from Needs you: still waiting, so it still says so on both.
+        desk.back()
+        runCurrent()
+        assertEquals("Waiting for sign-in", desk.state.value.cards.single().meta)
+        // A failed one on Home says Try again on the card too.
+        store.connects.notOpened(card)
+        runCurrent()
+        assertEquals("Try again", desk.state.value.cards.single().buttons.last().label)
+        assertEquals("Couldn't connect Gmail.", desk.state.value.cards.single().failed)
+        assertEquals(NeedsRows.Act("c1", "Try again", true), NeedsRows.act(row, listOf(card), store.connects.at.value))
+    }
+
+    @Test fun backFromTheSignInSettlesTheConnectOnceAndForEveryScreen() = runTest {
+        val botdot = FakeBotdot { r ->
+            when (r.method) {
+                "POST" -> 200 to """{"redirectUrl":"https://auth.example/sign-in"}"""
+                else -> if (r.path == "/asks/c1/connect") 200 to """{"status":"ACTIVE"}""" else 404 to "{}"
+            }
+        }
+        val (store, desk) = desk(botdot.api)
+        store.version.set(VersionInfo(features = listOf(CONNECT_CARDS)))
+        store.bots.set(emptyList())
+        val card = ask("""{"id":"c1","kind":"connect-app","title":"Connect Gmail","app":"gmail","name":"Gmail","mode":"connect","act":{"verb":"connect"},"bot":{"id":"b","name":"B"}}""")
+        store.needs.set(Needs(asks = listOf(card)))
+        runCurrent()
+        store.connects.press(botdot.api, card, store.version.value.value?.features)
+        // Home's check (HomeStore.checkConnects) and Needs you's (NeedsDesk.back), both as the app comes to the front.
+        joinAll(launch { store.connects.check(botdot.api) }, launch { desk.back() })
+        runCurrent()
+        assertTrue(store.connects.at.value.isEmpty(), "connected: no screen waits for it")
+        assertNull(desk.state.value.cards.single().meta)
+        assertEquals(1, botdot.sent().count { it.method == "GET" && it.path == "/asks/c1/connect" })
     }
 
     @Test fun theScreenLeavesAMomentAfterTheLastCardIsAnswered() = runTest {

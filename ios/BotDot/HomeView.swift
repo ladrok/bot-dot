@@ -109,7 +109,11 @@ struct HomeView: View {
             home.home.live(on: now == .active)
             home.home.front(on: now != .background) // the catch-up line: when the app was last in front (CatchUp), as Android's onStart and onStop
             home.rooms.front(now == .active)
-            if now == .active { home.widgetFront() }
+            if now == .active {
+                home.widgetFront()
+                // Back from a missing app's sign-in page: how its Connect stands, on Home's row and Needs you alike (Connects).
+                Task { try? await home.home.checkConnects() }
+            }
         }
         .onChange(of: home.state?.signInNeeded) { _, needed in if needed == true { model.signInNeeded(server) } }
         // Whatever way a chat is opened, the screen on show is what ends the catch-up line; asked again when the line turns on or its key comes (Android's MainActivity).

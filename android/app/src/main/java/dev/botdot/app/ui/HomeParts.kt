@@ -334,6 +334,7 @@ internal fun NeedsRows(waiting: List<dev.botdot.app.data.Waiting>, projectOf: (S
     val needs by app.store.needs.value.collectAsState()
     val openConnectors = LocalOpenConnectors.current
     val scope = rememberCoroutineScope()
+    val connects by app.store.connects.at.collectAsState()
     Column(Modifier.fillMaxWidth().padding(horizontal = Space.s12, vertical = Space.s8).raised(shape)) {
         for (w in waiting.take(NEEDS_ROWS)) Row(
             Modifier.fillMaxWidth().then(if (!dev.botdot.app.data.NeedsRows.opensChat(w)) Modifier.clickable(onClickLabel = tr("Needs you"), onClick = onReview) else Modifier)
@@ -355,9 +356,9 @@ internal fun NeedsRows(waiting: List<dev.botdot.app.data.Waiting>, projectOf: (S
             }
             w.act?.let { id ->
                 val a = needs?.asks?.firstOrNull { it.id == id }
-                val opening = ConnectAsks.at[id]?.step == ConnectAsks.Step.Opening
+                val opening = connects[id]?.step == dev.botdot.app.data.NeedsRows.Step.OPENING
                 Spacer(Modifier.size(6.dp))
-                Text(a?.let { ConnectAsks.button(it, w.actLabel.orEmpty()) } ?: w.actLabel.orEmpty(), color = p.inkText, fontSize = Type.s14, fontWeight = FontWeight.Normal,
+                Text(a?.let { dev.botdot.app.data.Connects.button(connects[id], w.actLabel.orEmpty()) } ?: w.actLabel.orEmpty(), color = p.inkText, fontSize = Type.s14, fontWeight = FontWeight.Normal,
                     modifier = Modifier.clip(Radius.card).background(p.ink).clickable(enabled = a != null && !opening) { a?.let { ConnectAsks.press(scope, app, context, it, openConnectors) } }
                         .padding(horizontal = Space.s16, vertical = Space.s8))
             }

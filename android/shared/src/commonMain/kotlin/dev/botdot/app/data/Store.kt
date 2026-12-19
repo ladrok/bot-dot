@@ -190,6 +190,8 @@ class Store(
                 cardsRead = requests.await().isSuccess && asks.await().isSuccess)
         }
     }
+    /** Where each missing app's Connect stands, for Home's rows, Needs you and a chat's cards alike (Connects). */
+    val connects = Connects { needs.refresh() }
 
     /**
      * The account's company (#674): none from a botdot without `company`, which is asked nothing about it. From one with
@@ -286,7 +288,7 @@ class Store(
         // The botdot is known (right after the app starts) or another one was chosen: what's looked at loads (again).
         scope.launch {
             var had: String? = null
-            api.collect { a -> if (a?.baseUrl != had) { lines.serverHas(null); lines.clear(); jobThens.clear(); claude.clear(); _chiefName.value = ChiefName.role; turnLines.clear(); cardGroups.clear(); pageSaves.clear(); appData.clear(); fileCommentSaves.clear(); chatPages.clear(); parts.forEach { it.clear(a?.baseUrl) }; _projectList.value = emptyList(); _addingProject.value = false; had = a?.baseUrl }
+            api.collect { a -> if (a?.baseUrl != had) { lines.serverHas(null); lines.clear(); jobThens.clear(); claude.clear(); _chiefName.value = ChiefName.role; turnLines.clear(); cardGroups.clear(); pageSaves.clear(); appData.clear(); fileCommentSaves.clear(); chatPages.clear(); connects.clear(); parts.forEach { it.clear(a?.baseUrl) }; _projectList.value = emptyList(); _addingProject.value = false; had = a?.baseUrl }
                 // A new Api for the same botdot (signed in again) acts on the project shown, as the one before it.
                 else if (a != null && many) a.project = company.value.value?.company?.id
             }

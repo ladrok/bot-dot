@@ -80,8 +80,8 @@ class HomeState(
     /** The cards that wait in Needs you, for a missing app's button on its row; set by [HomeStore.watch], as [chiefFresh]. */
     var asks: List<Ask>? = null
         internal set
-    /** The Connects pressed on Needs you's rows, each where it stands; set by [HomeStore.watch]. */
-    var connects: Map<String, NeedsRows.Step> = emptyMap()
+    /** The Connects pressed, on Home's rows, Needs you or a chat, each where it stands ([Connects]); set by [HomeStore.watch]. */
+    var connects: Map<String, Connects.At> = emptyMap()
         internal set
 
     /** Needs you's rows: the first [NeedsRows.ROWS] of what waits. */
@@ -403,8 +403,6 @@ class HomeStore(val api: Api) {
         refreshNeeds()
         return failed
     }
-    private val connects = MutableStateFlow<Map<String, NeedsRows.Step>>(emptyMap())
-
     /**
      * The taps on the tiles of the iPad's Home page (ADR 283, Android's homeTap), and the tile the Board is to show when
      * it opens (HomeTileTaps).
@@ -412,38 +410,19 @@ class HomeStore(val api: Api) {
     val tileTaps = HomeTileTaps(scope, api, store)
 
     /**
-     * A missing app's button on a Needs you row ([Waiting.act]), as Android's ConnectAsks: Open Apps, or Connect on a
-     * botdot without connect cards, leaves the Apps screen to the app ([NeedsRows.Press.Apps]). Connect asks botdot for
-     * the app's sign-in page ([NeedsRows.Press.Page], for the browser) and waits for it there; an app with no sign-in is
-     * connected at once. A refusal says Try again on the button, and what waits is read again.
+     * A missing app's button on a Needs you row ([Waiting.act]), as Android's ConnectAsks, in the one state Needs you
+     * reads too ([Connects.press]): Open Apps, or Connect on a botdot without connect cards, leaves the Apps screen to the
+     * app ([NeedsRows.Press.Apps]); Connect hands back the app's sign-in page ([NeedsRows.Press.Page], for the browser).
      */
     @Throws(Exception::class)
     suspend fun connect(id: String): NeedsRows.Press {
         val a = store.needs.value.value?.asks?.firstOrNull { it.id == id } ?: return NeedsRows.Press.Done
-        if (a.act == null) return NeedsRows.Press.Done
-        if (NeedsRows.opensApps(a, store.version.value.value?.features)) return NeedsRows.Press.Apps
-        if (connects.value[id] == NeedsRows.Step.OPENING) return NeedsRows.Press.Done
-        connects.value += id to NeedsRows.Step.OPENING
-        return try {
-            val c = api.connectAsk(id)
-            val url = c.redirectUrl
-            if (c.outcome == AskConnect.Outcome.Connected || url == null) {
-                connects.value -= id
-                refreshNeeds()
-                NeedsRows.Press.Done
-            } else {
-                connects.value += id to NeedsRows.Step.WAITING
-                NeedsRows.Press.Page(url)
-            }
-        } catch (e: CancellationException) {
-            connects.value -= id
-            throw e
-        } catch (_: Exception) {
-            connects.value += id to NeedsRows.Step.FAILED
-            refreshNeeds()
-            NeedsRows.Press.Done
-        }
+        return store.connects.press(api, a, store.version.value.value?.features)
     }
+
+    /** Back to the front, after a sign-in page in the browser: how each Connect that waits stands ([Connects.check]), as Android's. */
+    @Throws(Exception::class)
+    suspend fun checkConnects() = store.connects.check(api)
 
     private suspend fun refreshNeeds() {
         try { store.needs.refresh() } catch (e: CancellationException) { throw e } catch (_: Exception) {}
@@ -504,7 +483,7 @@ class HomeStore(val api: Api) {
         val chief = combine(store.chief.value, store.chiefName, combine(folded, languageNow) { f, _ -> f }, homeTab, feed.state) { c, n, f, t, fs -> ChiefPart(c, n, f, t, fs == Feed.State.Retrying) }
         // The projects (a team chat's key waits on its team), the turns at work, the catch-up line's state and "Waiting on me".
         val projects = combine(store.version.value, store.projectList, store.company.value) { v, list, c -> Spaces.projects(v?.features, list, c?.company) }
-        val needs = combine(store.needs.value, connects, tileTaps.words) { n, c, words -> Triple(n, c, words) }
+        val needs = combine(store.needs.value, store.connects.at, tileTaps.words) { n, c, words -> Triple(n, c, words) }
         val more = combine(projects, store.turnLines.value, kept, waitingOnly, needs) { p, t, k, w, (n, c, words) -> More(p, t, k, w, ProjectUpdateCard.waiting(n), n?.asks, c, words) }
         // What Android's Home says went wrong: reading the bots.
         combine(parts, store.waiting, store.lines.lines, combine(store.bots.error, signIn) { e, s -> e to s }, combine(chief, more) { c, m -> c to m }) { p, w, l, (e, s), (ch, m) ->
@@ -522,7 +501,7 @@ class HomeStore(val api: Api) {
     private data class ChiefPart(val chat: ChiefOverview?, val name: String, val folded: Set<String>, val tab: HomeTab, val unreachable: Boolean)
 
     private class More(val projects: List<Company>, val turns: Map<String, TurnLine>, val kept: CatchUp.Kept, val waitingOnly: Boolean, val cards: Map<String, String>?,
-                       val asks: List<Ask>?, val connects: Map<String, NeedsRows.Step>, val words: TileWords)
+                       val asks: List<Ask>?, val connects: Map<String, Connects.At>, val words: TileWords)
 
     private val moveLock = Mutex()
 

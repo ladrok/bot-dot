@@ -183,7 +183,6 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
     private val own = CoroutineScope(scope.coroutineContext + job)
 
     private data class Done(val key: String, val who: NeedsWho?, val title: String, val label: String)
-    private enum class Connect { OPENING, WAITING, FAILED }
 
     /** What the owner did on this screen, beside what botdot says. */
     private data class Local(
@@ -196,7 +195,6 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
         val unlocking: Boolean = false,
         val unlockError: String? = null,
         val revealed: Map<String, String> = emptyMap(),
-        val connect: Map<String, Pair<Connect, String?>> = emptyMap(),
         val runs: Map<String, Run> = emptyMap(),
         val fresh: Boolean = false,
         val notice: String? = null,
@@ -219,7 +217,7 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
     private val named = MutableStateFlow<List<List<String>>>(emptyList())
 
     /** Needs you as it is now, after every change of what botdot says or the owner does here. */
-    val state: StateFlow<NeedsState> = combine(parts, names, local, named) { p, n, l, x -> build(p, n, l, x) }.stateIn(own, SharingStarted.Eagerly, NeedsState())
+    val state: StateFlow<NeedsState> = combine(parts, names, local, named, store.connects.at) { p, n, l, x, c -> build(p, n, l, x, c) }.stateIn(own, SharingStarted.Eagerly, NeedsState())
 
     /**
      * In a chat: the cards each of its messages names ([NamedCards.newest]); they stand under those messages, not at its
@@ -347,20 +345,7 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
      * meanwhile: the card goes with the next list. Failed or expired: its button again.
      */
     @Throws(Exception::class)
-    suspend fun back() {
-        val waiting = local.value.connect.filterValues { it.first == Connect.WAITING }.keys.toList()
-        if (waiting.isEmpty()) return
-        var changed = false
-        for (id in waiting) {
-            val s = runCatching { api.askConnectStatus(id) }.getOrElse { e -> if ((e as? ApiException)?.status == 404) AskConnect(settled = true) else null } ?: continue
-            when (s.outcome) {
-                AskConnect.Outcome.Connected -> { local.update { it.copy(connect = it.connect - id) }; changed = true }
-                AskConnect.Outcome.Ended -> local.update { it.copy(connect = it.connect - id) }
-                AskConnect.Outcome.Waiting -> {}
-            }
-        }
-        if (changed) runCatching { store.needs.refresh() }
-    }
+    suspend fun back() = store.connects.check(api)
 
     fun close() = job.cancel()
 
@@ -385,7 +370,7 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
 
     private suspend fun after() { runCatching { load() } }
 
-    private fun build(p: Parts, n: Names, l: Local, namedLists: List<List<String>>): NeedsState {
+    private fun build(p: Parts, n: Names, l: Local, namedLists: List<List<String>>, connects: Map<String, Connects.At>): NeedsState {
         val except = namedLists.flatten().toSet()
         val acts = mutableMapOf<String, MutableMap<String, suspend () -> String?>>()
         val answers = mutableMapOf<String, suspend (List<String>) -> Unit>()
@@ -551,7 +536,7 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
         val asks = needs?.asks.orEmpty().filter { "a:${it.id}" !in decided && (place == null || place.ask(it, except)) }
         // One card, or the card of one run's asks with each ask's own card under it (#277).
         fun askCardOf(ac: AskCard, key: String = ac.key) { when (ac) {
-            is AskCard.One -> askCard(ac.ask, askWho(ac.ask), false, l, features, ::on, ::card, ::decide)
+            is AskCard.One -> askCard(ac.ask, askWho(ac.ask), false, l, connects, features, ::on, ::card, ::decide)
             is AskCard.Several -> {
                 val all = { yes: Boolean ->
                     suspend {
@@ -570,7 +555,7 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
                 card(NeedsCard(key, askShown(ac.asks.first()), ac.title.ifBlank { trn(ac.asks.size, "{n} thing waits for your OK", "{n} things wait for your OK") }, null,
                     listOfNotNull(batchOwnLine(ac.asks)?.let { NeedsBlock(NeedsLook.MUTED, it) }),
                     if (allows) yesNo(tr("Allow all"), tr("Decline all")) else listOf(NeedsButton(NO, tr("Decline all"), NeedsButtonLook.SECONDARY))))
-                ac.asks.forEach { askCard(it, askWho(it), true, l, features, ::on, ::card, ::decide) }
+                ac.asks.forEach { askCard(it, askWho(it), true, l, connects, features, ::on, ::card, ::decide) }
             }
         } }
         // In a chat, the asks each message of it names: their cards for that message, wherever they stand, several asks of
@@ -689,7 +674,7 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
      * and a computer's step, a permission, a skill the bot wrote, and a skill to install.
      */
     private fun askCard(
-        a: Ask, who: NeedsWho, inner: Boolean, l: Local, features: Collection<String>?,
+        a: Ask, who: NeedsWho, inner: Boolean, l: Local, connects: Map<String, Connects.At>, features: Collection<String>?,
         on: (String, String, suspend () -> String?) -> Unit,
         card: (NeedsCard, Boolean) -> Unit,
         decide: (String, NeedsWho?, String, Boolean, String?, suspend () -> Answered?) -> (suspend () -> String?),
@@ -726,38 +711,16 @@ class NeedsDesk(private val store: Store, private val api: Api, scope: Coroutine
             a.act != null -> {
                 // Its title, Not now and the server's verb: Connect opens the app's sign-in page in the browser.
                 val label = a.actLabel ?: return
-                val step = l.connect[a.id]
+                val at = connects[a.id]
                 val no = a.no ?: tr("Not now")
                 on(key, NO, one(a.title, false, no))
-                val connects = a.act?.verb == AskAct.CONNECT && CONNECT_CARDS in features.orEmpty()
-                if (connects) on(key, YES) {
-                    if (l.connect[a.id]?.first == Connect.OPENING) return@on null
-                    local.update { it.copy(connect = it.connect + (a.id to (Connect.OPENING to null))) }
-                    try {
-                        val c = api.connectAsk(a.id)
-                        val url = c.redirectUrl
-                        if (c.outcome == AskConnect.Outcome.Connected || url == null) {
-                            local.update { it.copy(connect = it.connect - a.id) }
-                            runCatching { store.needs.refresh() }
-                            null
-                        } else {
-                            local.update { it.copy(connect = it.connect + (a.id to (Connect.WAITING to null))) }
-                            url
-                        }
-                    } catch (e: kotlinx.coroutines.CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        local.update { it.copy(connect = it.connect + (a.id to (Connect.FAILED to (e.message ?: tr("Couldn't connect {name}.", "name" to a.appName))))) }
-                        runCatching { store.needs.refresh() }
-                        null
-                    }
-                }
-                val word = when (step?.first) { Connect.OPENING -> tr("Opening…"); Connect.FAILED -> tr("Try again"); else -> label }
-                val opening = step?.first == Connect.OPENING
-                add(a.title, if (step?.first == Connect.WAITING) tr("Waiting for sign-in") else null,
+                val connectable = a.act?.verb == AskAct.CONNECT && CONNECT_CARDS in features.orEmpty()
+                if (connectable) on(key, YES) { (store.connects.press(api, a, features) as? NeedsRows.Press.Page)?.url }
+                val opening = at?.step == NeedsRows.Step.OPENING
+                add(a.title, Connects.line(at),
                     listOfNotNull(ToolCard.text(a.body).takeIf { it.isNotEmpty() }?.let { NeedsBlock(NeedsLook.BOX, it) }),
-                    listOfNotNull(NeedsButton(NO, no, NeedsButtonLook.SECONDARY, enabled = !opening), if (connects) NeedsButton(YES, word, NeedsButtonLook.PRIMARY, enabled = !opening) else null),
-                    failed = step?.takeIf { it.first == Connect.FAILED }?.second)
+                    listOfNotNull(NeedsButton(NO, no, NeedsButtonLook.SECONDARY, enabled = !opening), if (connectable) NeedsButton(YES, Connects.button(at, label), NeedsButtonLook.PRIMARY, enabled = !opening) else null),
+                    failed = Connects.error(at))
             }
             a.kind == "connector-action" -> {
                 val always = a.always?.takeIf { it.isNotBlank() } ?: tr("Always allow")

@@ -34,16 +34,13 @@ object NeedsRows {
     /** A missing app's button on its row: its card's id, its words now, and whether a tap does anything. */
     data class Act(val id: String, val label: String, val enabled: Boolean)
 
-    /** [w]'s button, from the cards that wait ([asks]) and the Connects pressed ([steps]); null for a row without one. */
-    fun act(w: Waiting, asks: List<Ask>?, steps: Map<String, Step>): Act? {
+    /** [w]'s button, from the cards that wait ([asks]) and the Connects pressed ([connects], [Connects.at]); null for a row without one. */
+    fun act(w: Waiting, asks: List<Ask>?, connects: Map<String, Connects.At>): Act? {
         val id = w.act ?: return null
         val label = w.actLabel.orEmpty()
         if (asks?.any { it.id == id } != true) return Act(id, label, false)
-        return when (steps[id]) {
-            Step.OPENING -> Act(id, tr("Opening…"), false)
-            Step.FAILED -> Act(id, tr("Try again"), true)
-            else -> Act(id, label, true)
-        }
+        val at = connects[id]
+        return Act(id, Connects.button(at, label), at?.step != Step.OPENING)
     }
 
     /** A press that opens the Apps screen instead of connecting on the row: an Open verb, or a botdot without connect cards. */

@@ -12,7 +12,7 @@ import kotlinx.io.files.Path
  * feed while the screen is open, so a tile's new value comes in by itself, as on Android. [watch] hands the screen a
  * new [BoardState] after every change, on the main thread. [close] it when the screen goes.
  */
-class BoardStore(home: HomeStore) {
+class BoardStore(private val home: HomeStore) {
     private val scope = MainScope()
     private val desk = BoardDesk(home.store, home.api, scope)
     private val bots = home.store.bots
@@ -27,6 +27,18 @@ class BoardStore(home: HomeStore) {
     fun watch(onChange: (BoardState) -> Unit): Job = scope.launch { desk.state.collect { onChange(it) } }
 
     fun width(points: Float) = desk.width(points)
+
+    /**
+     * The tile Home's page asked for (a tap on it, [HomeTileTaps.boardTile]), once: its heading shown and its group
+     * opened, and its key to scroll to. Null when none was asked for, or the Board doesn't have it; until the Board is
+     * read the tile is kept, for the next try.
+     */
+    fun reveal(): String? {
+        val id = home.tileTaps.boardTile ?: return null
+        if (tiles.value.value == null) return null
+        home.tileTaps.takeBoardTile()
+        return id.takeIf { desk.reveal(it) }
+    }
 
     /** The name of the bot [id], for its chat's title when a chat tile opens it; null when the list doesn't know it. */
     fun botName(id: String): String? = bots.value.value?.firstOrNull { it.id == id }?.name

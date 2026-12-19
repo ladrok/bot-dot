@@ -97,7 +97,7 @@ final class WideLayoutShots: XCTestCase {
                     } else {
                         NavigationStack {
                             if panel {
-                                HomePageView(home: store, state: state, figure: HomeModel.bundledFigure, allTiles: {}, editTiles: {})
+                                HomePageView(home: store, state: state, figure: HomeModel.bundledFigure, allTiles: {}, onTile: { _ in }, editTiles: {})
                             } else {
                                 ChiefView(home: store)
                             }

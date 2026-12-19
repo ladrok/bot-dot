@@ -269,6 +269,8 @@ struct GroupReplyRow: View {
             if view.document, let reply = view.reply { OpenAsDocumentButton(text: reply, from: view.name) }
             ReplyFilesView(files: view.files)
             if let plan = view.plan { PlanFoldView(plan: plan) }
+            // What its turn learned, a chip each, as Android's: none opens anything in a group.
+            ForEach(Array(view.learned.enumerated()), id: \.offset) { _, chip in LearnedChipLabel(text: chip) }
             if !view.footer.isEmpty { Text(view.footer).font(.caption2).foregroundStyle(.tertiary) }
             if view.screenshots { RunScreenshotsView(runId: view.run.id) }
             if !view.choices.isEmpty {
